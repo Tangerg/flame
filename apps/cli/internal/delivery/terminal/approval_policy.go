@@ -101,43 +101,43 @@ func newApprovalScreens(host screenHost, service ApprovalPolicy, busy func() boo
 
 const approvalModeColumn = 14
 
-func (p *approvalScreens) changeSession() {
-	p.current = approvalModes{}
-	p.refresh()
+func (s *approvalScreens) changeSession() {
+	s.current = approvalModes{}
+	s.refresh()
 }
 
-func (p *approvalScreens) refresh() {
-	sessionID := p.session.Info.ID
-	p.tasks.application(approvalModeReadOperation,
-		retry.UntilReached(func(ctx context.Context) (approvalModes, error) { return readApprovalModes(ctx, p.service, sessionID) }),
+func (s *approvalScreens) refresh() {
+	sessionID := s.session.Info.ID
+	s.tasks.application(approvalModeReadOperation,
+		retry.UntilReached(func(ctx context.Context) (approvalModes, error) { return readApprovalModes(ctx, s.service, sessionID) }),
 		func(result approvalModes, err error) {
-			previous := p.current
-			p.current = result
+			previous := s.current
+			s.current = result
 			if err != nil {
-				p.modes.dialog.Dismiss()
-				warnFailed(p, "read the approval modes", err)
+				s.modes.dialog.Dismiss()
+				warnFailed(s, "read the approval modes", err)
 				return
 			}
-			if p.modes.dialog.Open() {
-				p.modes.picker.List().SetItems(p.choices())
+			if s.modes.dialog.Open() {
+				s.modes.picker.List().SetItems(s.choices())
 				if previous.session.Version == "" {
-					p.selectCurrentMode()
+					s.selectCurrentMode()
 				}
 			}
 		})
 }
 
-func (p *approvalScreens) choices() []approvalModeChoice {
-	items := make([]approvalModeChoice, 0, len(p.current.defaults.Allowed)+1)
-	for _, mode := range p.current.defaults.Allowed {
+func (s *approvalScreens) choices() []approvalModeChoice {
+	items := make([]approvalModeChoice, 0, len(s.current.defaults.Allowed)+1)
+	for _, mode := range s.current.defaults.Allowed {
 		items = append(items, approvalModeChoice{mode: string(mode), detail: approvalModeDetail(mode)})
 	}
-	if p.current.session.Version != "" && p.service.SupportsFeature(protocol.FeaturePlan) {
+	if s.current.session.Version != "" && s.service.SupportsFeature(protocol.FeaturePlan) {
 		detail := "Investigate without making changes, in this session only"
-		if p.busy() {
+		if s.busy() {
 			detail = "Finish the active run or pending review first"
-		} else if p.current.session.PlanOnly {
-			detail = "Leave Plan and follow the default, " + approvalModeTitle(p.current.defaults.Mode)
+		} else if s.current.session.PlanOnly {
+			detail = "Leave Plan and follow the default, " + approvalModeTitle(s.current.defaults.Mode)
 		}
 		items = append(items, approvalModeChoice{mode: "plan", detail: detail})
 	}
@@ -158,101 +158,101 @@ func approvalModeDetail(mode protocol.ApprovalMode) string {
 	return ""
 }
 
-func (p *approvalScreens) selectCurrentMode() {
-	current := func(choice approvalModeChoice) bool { return choice.mode == p.current.selected() }
-	if index := slices.IndexFunc(p.choices(), current); index >= 0 {
-		p.modes.picker.List().Select(index)
+func (s *approvalScreens) selectCurrentMode() {
+	current := func(choice approvalModeChoice) bool { return choice.mode == s.current.selected() }
+	if index := slices.IndexFunc(s.choices(), current); index >= 0 {
+		s.modes.picker.List().Select(index)
 	}
 }
 
-func (p *approvalScreens) ChooseApprovalMode(name string) error {
+func (s *approvalScreens) ChooseApprovalMode(name string) error {
 	name = strings.ToLower(strings.TrimSpace(name))
 	if name == "" {
-		p.modes.show(p.choices())
-		p.selectCurrentMode()
-		p.refresh()
+		s.modes.show(s.choices())
+		s.selectCurrentMode()
+		s.refresh()
 		return nil
 	}
-	if p.current.session.Version == "" {
-		p.refresh()
+	if s.current.session.Version == "" {
+		s.refresh()
 		return errors.New("approval modes unavailable, use /mode to reload")
 	}
 	if name == "plan" || name == "default" {
-		if !p.service.SupportsFeature(protocol.FeaturePlan) {
+		if !s.service.SupportsFeature(protocol.FeaturePlan) {
 			return errors.New("plan mode is unavailable")
 		}
-		p.confirmPlanMode(name != "default")
+		s.confirmPlanMode(name != "default")
 		return nil
 	}
-	for _, choice := range p.choices() {
+	for _, choice := range s.choices() {
 		if choice.mode == name {
-			p.confirmMode(choice)
+			s.confirmMode(choice)
 			return nil
 		}
 	}
 	return errors.New("unknown approval mode, use /mode to see available modes")
 }
 
-func (p *approvalScreens) toggleApprovalMode(target protocol.ApprovalMode) error {
-	if p.current.defaults.Mode == target {
+func (s *approvalScreens) toggleApprovalMode(target protocol.ApprovalMode) error {
+	if s.current.defaults.Mode == target {
 		target = protocol.ApprovalModeSafe
 	}
-	return p.ChooseApprovalMode(string(target))
+	return s.ChooseApprovalMode(string(target))
 }
 
-func (p *approvalScreens) confirmMode(choice approvalModeChoice) {
+func (s *approvalScreens) confirmMode(choice approvalModeChoice) {
 	mode := protocol.ApprovalMode(choice.mode)
 	target := approvalModeTitle(mode)
-	if mode == p.current.defaults.Mode {
-		p.tell(target + " is already the default approval mode")
+	if mode == s.current.defaults.Mode {
+		s.tell(target + " is already the default approval mode")
 		return
 	}
 	detail := "This affects future tool checks in all sessions and clients. Pending approvals still need an answer."
 	if mode == protocol.ApprovalModeAuto {
 		detail += "\n\nThe utility model sees eligible tool arguments. Uncertain or failed reviews ask you."
 	}
-	if p.current.session.PlanOnly {
+	if s.current.session.PlanOnly {
 		detail += "\n\nThis session stays in read-only Plan."
 	}
-	request := protocol.SetApprovalModeRequest{Version: p.current.defaults.Version, Mode: mode}
-	p.confirm("Make "+target+" the default approval mode?", "Set default to "+target, detail, func() { p.setApprovalMode(request) })
+	request := protocol.SetApprovalModeRequest{Version: s.current.defaults.Version, Mode: mode}
+	s.confirm("Make "+target+" the default approval mode?", "Set default to "+target, detail, func() { s.setApprovalMode(request) })
 }
 
-func (p *approvalScreens) confirmPlanMode(enabled bool) {
-	if p.busy() {
-		p.warn(errRunFirst.Error())
+func (s *approvalScreens) confirmPlanMode(enabled bool) {
+	if s.busy() {
+		s.warn(errRunFirst.Error())
 		return
 	}
-	if enabled == p.current.session.PlanOnly {
-		p.tell("this session is already in " + p.current.label())
+	if enabled == s.current.session.PlanOnly {
+		s.tell("this session is already in " + s.current.label())
 		return
 	}
 	action := "Enter Plan"
 	detail := "Read-only investigation. Writes, commands and network access are blocked. Use /mode default to leave."
 	if !enabled {
 		action = "Leave Plan"
-		detail = "It follows the default approval mode again, " + approvalModeTitle(p.current.defaults.Mode) + ". This starts no work and leaves the saved plan unchanged."
+		detail = "It follows the default approval mode again, " + approvalModeTitle(s.current.defaults.Mode) + ". This starts no work and leaves the saved plan unchanged."
 	}
-	request := protocol.SetPlanModeRequest{SessionID: p.session.Info.ID, Version: p.current.session.Version, Enabled: enabled}
-	p.confirm(action+" for this session only?", action, detail, func() {
-		if err := p.setPlanMode(request, nil); err != nil {
-			p.warn(err.Error())
+	request := protocol.SetPlanModeRequest{SessionID: s.session.Info.ID, Version: s.current.session.Version, Enabled: enabled}
+	s.confirm(action+" for this session only?", action, detail, func() {
+		if err := s.setPlanMode(request, nil); err != nil {
+			s.warn(err.Error())
 		}
 	})
 }
 
-func (p *approvalScreens) setPlanMode(request protocol.SetPlanModeRequest, after func()) error {
-	if p.session.Info.ID != request.SessionID {
+func (s *approvalScreens) setPlanMode(request protocol.SetPlanModeRequest, after func()) error {
+	if s.session.Info.ID != request.SessionID {
 		return errors.New("session changed, reopen the approval modes")
 	}
-	if !p.tasks.sessionSettlement(approvalModeOperation,
+	if !s.tasks.sessionSettlement(approvalModeOperation,
 		func(ctx context.Context) (protocol.EffectiveMode, error) {
-			return p.service.SetPlanMode(ctx, request)
+			return s.service.SetPlanMode(ctx, request)
 		},
 		func(_ protocol.EffectiveMode, err error) {
-			p.refresh()
+			s.refresh()
 			if err != nil {
-				warnFailed(p, "change Plan mode", err)
+				warnFailed(s, "change Plan mode", err)
 				return
 			}
 			if after != nil {
@@ -288,20 +288,20 @@ func (a *app) enterPlan(description string) error {
 	})
 }
 
-func (p *approvalScreens) setApprovalMode(request protocol.SetApprovalModeRequest) {
-	if !p.tasks.admissionMutation(approvalModeOperation,
+func (s *approvalScreens) setApprovalMode(request protocol.SetApprovalModeRequest) {
+	if !s.tasks.admissionMutation(approvalModeOperation,
 		func(ctx context.Context) (protocol.Policy, error) {
-			return p.service.SetApprovalMode(ctx, request)
+			return s.service.SetApprovalMode(ctx, request)
 		},
 		func(applied protocol.Policy, err error) {
-			p.refresh()
+			s.refresh()
 			if err != nil {
-				warnFailed(p, "set the approval mode", err)
+				warnFailed(s, "set the approval mode", err)
 				return
 			}
-			p.tell(approvalModeTitle(applied.Mode) + " is now the default approval mode")
+			s.tell(approvalModeTitle(applied.Mode) + " is now the default approval mode")
 		}) {
-		p.warn(approvalModeOperation.busy().Error())
+		s.warn(approvalModeOperation.busy().Error())
 	}
 }
 
@@ -331,26 +331,26 @@ func ruleEffect(rule protocol.Rule) string {
 	return effect
 }
 
-func (p *approvalScreens) ShowRules(identity string) error {
+func (s *approvalScreens) ShowRules(identity string) error {
 	identity = strings.TrimSpace(identity)
-	sessionID := p.session.Info.ID
-	if !p.tasks.announcing(p, "loading the approval rules").session(approvalRuleOperation,
-		func(ctx context.Context) ([]protocol.Rule, error) { return p.service.ListRules(ctx, sessionID) },
+	sessionID := s.session.Info.ID
+	if !s.tasks.announcing(s, "loading the approval rules").session(approvalRuleOperation,
+		func(ctx context.Context) ([]protocol.Rule, error) { return s.service.ListRules(ctx, sessionID) },
 		func(rules []protocol.Rule, err error) {
 			switch {
 			case err != nil:
-				warnFailed(p, "load the approval rules", err)
+				warnFailed(s, "load the approval rules", err)
 			case identity != "":
 				rule, err := resolveApprovalRule(rules, identity)
 				if err != nil {
-					p.warn(err.Error())
+					s.warn(err.Error())
 					return
 				}
-				p.confirmForget(rule)
+				s.confirmForget(rule)
 			case len(rules) == 0:
-				p.tell("there are no remembered approval rules")
+				s.tell("there are no remembered approval rules")
 			default:
-				p.rules.show(rules)
+				s.rules.show(rules)
 			}
 		}) {
 		return approvalRuleOperation.busy()
@@ -358,58 +358,58 @@ func (p *approvalScreens) ShowRules(identity string) error {
 	return nil
 }
 
-func (p *approvalScreens) confirmForget(rule protocol.Rule) {
+func (s *approvalScreens) confirmForget(rule protocol.Rule) {
 	effect, subject := rememberedRule(rule.RuleSpec, "")
 	var stale string
 	if rule.Stale {
 		stale = "It no longer applies. The tool changed or the rule expired."
 	}
 	content := strings.Join(nonEmptyStrings([]string{effect, subject, stale}), "\n\n")
-	p.confirm("Forget this rule?", "Forget", content, func() {
-		p.deleteApprovalRule(protocol.RuleTarget{RuleID: rule.ID, Version: rule.Version})
+	s.confirm("Forget this rule?", "Forget", content, func() {
+		s.deleteApprovalRule(protocol.RuleTarget{RuleID: rule.ID, Version: rule.Version})
 	})
 }
 
-func (p *approvalScreens) deleteApprovalRule(rule protocol.RuleTarget) {
-	sessionID := p.session.Info.ID
-	if !p.tasks.announcing(p, "forgetting the rule").admissionMutation(approvalRuleOperation,
+func (s *approvalScreens) deleteApprovalRule(rule protocol.RuleTarget) {
+	sessionID := s.session.Info.ID
+	if !s.tasks.announcing(s, "forgetting the rule").admissionMutation(approvalRuleOperation,
 		func(ctx context.Context) (struct{}, error) {
-			return struct{}{}, p.service.RemoveRule(ctx, rule)
+			return struct{}{}, s.service.RemoveRule(ctx, rule)
 		},
 		func(_ struct{}, err error) {
 			if err != nil {
-				warnFailed(p, "forget the rule", err)
+				warnFailed(s, "forget the rule", err)
 				return
 			}
-			if p.session.Info.ID != sessionID {
+			if s.session.Info.ID != sessionID {
 				return
 			}
-			if err := p.ShowRules(""); err != nil {
-				p.warn(err.Error())
+			if err := s.ShowRules(""); err != nil {
+				s.warn(err.Error())
 			}
 		}) {
-		p.warn(approvalRuleOperation.busy().Error())
+		s.warn(approvalRuleOperation.busy().Error())
 	}
 }
 
-func (p *approvalScreens) setApprovalRule(request protocol.PutRuleRequest) {
+func (s *approvalScreens) setApprovalRule(request protocol.PutRuleRequest) {
 	source := conversation.ToolLabel(request.Spec.Tool)
 	action := "global " + string(request.Spec.Decision)
-	p.confirm("Apply "+action+" to all calls to this tool?", "Remember "+action, source, func() {
+	s.confirm("Apply "+action+" to all calls to this tool?", "Remember "+action, source, func() {
 		rule := action + " for " + source
-		if !p.tasks.announcing(p, "remembering "+rule).admissionMutation(approvalRuleOperation,
+		if !s.tasks.announcing(s, "remembering "+rule).admissionMutation(approvalRuleOperation,
 			func(ctx context.Context) (struct{}, error) {
-				return struct{}{}, p.service.PutRule(ctx, request)
+				return struct{}{}, s.service.PutRule(ctx, request)
 			},
 			func(_ struct{}, err error) {
 				if err != nil {
-					warnFailed(p, "remember "+rule, err)
+					warnFailed(s, "remember "+rule, err)
 					return
 				}
-				p.tell("remembered " + rule)
+				s.tell("remembered " + rule)
 			},
 		) {
-			p.warn(approvalRuleOperation.busy().Error())
+			s.warn(approvalRuleOperation.busy().Error())
 		}
 	})
 }

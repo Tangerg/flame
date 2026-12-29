@@ -145,23 +145,23 @@ func (t *transcriptView) begin(block conversation.Block) error {
 	return nil
 }
 
-func (live *liveText) prepare(snapshot content.SourceSnapshot) error {
+func (t *liveText) prepare(snapshot content.SourceSnapshot) error {
 	// The next frame inherits the reader's folding choice. Only the owner is
 	// mutable, so later input cannot change rows already published to Oolong.
-	next := *live.block
+	next := *t.block
 	next.streaming = !snapshot.Final()
 	prepared := snapshot.Prepare(context.Background(), func(ctx context.Context, source string, _ grid.Drawable) (grid.Drawable, error) {
-		if next.doc == nil || source != next.source || next.streaming != live.block.streaming {
+		if next.doc == nil || source != next.source || next.streaming != t.block.streaming {
 			next.setSource(ctx, source)
 		}
-		return live.entry.showing(&next), next.diagnostic
+		return t.entry.showing(&next), next.diagnostic
 	})
-	if err := live.document.Accept(prepared); err != nil {
+	if err := t.document.Accept(prepared); err != nil {
 		return err
 	}
-	*live.block = next
-	if live.onChange != nil {
-		live.onChange()
+	*t.block = next
+	if t.onChange != nil {
+		t.onChange()
 	}
 	return nil
 }

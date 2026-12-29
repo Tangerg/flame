@@ -28,19 +28,19 @@ type checkWire struct {
 	} `json:"output"`
 }
 
-func (wire checkWire) admit() (contractwire.CheckRun, error) {
-	if wire.ID <= 0 || wire.Name == "" || wire.HeadSHA == "" || wire.Status == "" || wire.Output == nil || wire.Output.AnnotationsCount == nil || *wire.Output.AnnotationsCount < 0 {
+func (w checkWire) admit() (contractwire.CheckRun, error) {
+	if w.ID <= 0 || w.Name == "" || w.HeadSHA == "" || w.Status == "" || w.Output == nil || w.Output.AnnotationsCount == nil || *w.Output.AnnotationsCount < 0 {
 		return contractwire.CheckRun{}, errors.New("github: incomplete check run representation")
 	}
-	result := contractwire.CheckRun{ID: wire.ID, Name: wire.Name, HeadSHA: wire.HeadSHA, Status: wire.Status, Conclusion: wire.Conclusion, URL: wire.URL, StartedAt: wire.StartedAt, CompletedAt: wire.CompletedAt, AnnotationsCount: *wire.Output.AnnotationsCount}
-	if wire.Output.Title != nil {
-		result.Title = *wire.Output.Title
+	result := contractwire.CheckRun{ID: w.ID, Name: w.Name, HeadSHA: w.HeadSHA, Status: w.Status, Conclusion: w.Conclusion, URL: w.URL, StartedAt: w.StartedAt, CompletedAt: w.CompletedAt, AnnotationsCount: *w.Output.AnnotationsCount}
+	if w.Output.Title != nil {
+		result.Title = *w.Output.Title
 	}
-	if wire.Output.Summary != nil {
-		result.Summary = *wire.Output.Summary
+	if w.Output.Summary != nil {
+		result.Summary = *w.Output.Summary
 	}
-	if wire.Output.Text != nil {
-		result.Text = *wire.Output.Text
+	if w.Output.Text != nil {
+		result.Text = *w.Output.Text
 	}
 	return result, nil
 }
@@ -96,14 +96,14 @@ type annotationWire struct {
 	RawDetails  *string `json:"raw_details"`
 }
 
-func (wire annotationWire) admit() (contractwire.Annotation, error) {
-	if wire.Path == "" || wire.StartLine < 1 || wire.EndLine < wire.StartLine || wire.Level == "" || wire.Message == nil {
+func (w annotationWire) admit() (contractwire.Annotation, error) {
+	if w.Path == "" || w.StartLine < 1 || w.EndLine < w.StartLine || w.Level == "" || w.Message == nil {
 		return contractwire.Annotation{}, errors.New("github: incomplete check annotation")
 	}
-	if wire.StartColumn != nil && *wire.StartColumn < 1 || wire.EndColumn != nil && *wire.EndColumn < 1 {
+	if w.StartColumn != nil && *w.StartColumn < 1 || w.EndColumn != nil && *w.EndColumn < 1 {
 		return contractwire.Annotation{}, errors.New("github: invalid check annotation column")
 	}
-	return contractwire.Annotation{Path: wire.Path, StartLine: wire.StartLine, EndLine: wire.EndLine, StartColumn: wire.StartColumn, EndColumn: wire.EndColumn, Level: wire.Level, Message: *wire.Message, Title: wire.Title, RawDetails: wire.RawDetails}, nil
+	return contractwire.Annotation{Path: w.Path, StartLine: w.StartLine, EndLine: w.EndLine, StartColumn: w.StartColumn, EndColumn: w.EndColumn, Level: w.Level, Message: *w.Message, Title: w.Title, RawDetails: w.RawDetails}, nil
 }
 
 func (c *connector) listAnnotations(ctx context.Context, input contractwire.CheckInput) (contractwire.AnnotationPage, error) {
@@ -126,11 +126,11 @@ type statusWire struct {
 	UpdatedAt   time.Time `json:"updated_at"`
 }
 
-func (wire statusWire) admit() (contractwire.CommitStatus, error) {
-	if wire.ID <= 0 || wire.State == "" || wire.Context == "" || wire.CreatedAt.IsZero() || wire.UpdatedAt.IsZero() {
+func (w statusWire) admit() (contractwire.CommitStatus, error) {
+	if w.ID <= 0 || w.State == "" || w.Context == "" || w.CreatedAt.IsZero() || w.UpdatedAt.IsZero() {
 		return contractwire.CommitStatus{}, errors.New("github: incomplete commit status representation")
 	}
-	return contractwire.CommitStatus{ID: wire.ID, State: wire.State, Context: wire.Context, Description: wire.Description, URL: wire.URL, CreatedAt: wire.CreatedAt, UpdatedAt: wire.UpdatedAt}, nil
+	return contractwire.CommitStatus{ID: w.ID, State: w.State, Context: w.Context, Description: w.Description, URL: w.URL, CreatedAt: w.CreatedAt, UpdatedAt: w.UpdatedAt}, nil
 }
 
 func (c *connector) listStatuses(ctx context.Context, input contractwire.CommitInput) (contractwire.StatusPage, error) {

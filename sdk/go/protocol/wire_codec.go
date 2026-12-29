@@ -65,33 +65,33 @@ type wireFields struct {
 	fields   map[string]wireSpan
 }
 
-func (o wireFields) lookup(name string) jsontext.Value {
-	span, ok := o.fields[name]
+func (f wireFields) lookup(name string) jsontext.Value {
+	span, ok := f.fields[name]
 	if !ok {
 		return nil
 	}
-	return span.value(o.document)
+	return span.value(f.document)
 }
 
-func (members WireMembers) lookup(path jsontext.Pointer) jsontext.Value {
+func (m WireMembers) lookup(path jsontext.Pointer) jsontext.Value {
 	if !path.IsValid() {
 		return nil
 	}
-	return members.objects[path.Parent()].lookup(path.LastToken())
+	return m.objects[path.Parent()].lookup(path.LastToken())
 }
 
 // CanonicalDocument preserves field presence, array order and exact JSON
 // numbers, including documents whose professional schema is opaque to Go.
-func (members WireMembers) CanonicalDocument() (framevalue.JSON, error) {
-	return framevalue.ParseJSON(members.document)
+func (m WireMembers) CanonicalDocument() (framevalue.JSON, error) {
+	return framevalue.ParseJSON(m.document)
 }
 
-func (members WireMembers) Has(path jsontext.Pointer) bool {
-	return members.lookup(path) != nil
+func (m WireMembers) Has(path jsontext.Pointer) bool {
+	return m.lookup(path) != nil
 }
 
-func (members WireMembers) StringEquals(path jsontext.Pointer, expected string) bool {
-	return wireStringEquals(members.lookup(path), expected)
+func (m WireMembers) StringEquals(path jsontext.Pointer, expected string) bool {
+	return wireStringEquals(m.lookup(path), expected)
 }
 
 func wireStringEquals(encoded jsontext.Value, expected string) bool {
@@ -102,11 +102,11 @@ func wireStringEquals(encoded jsontext.Value, expected string) bool {
 	return json.Unmarshal(encoded, &actual) == nil && actual == expected
 }
 
-func (members WireMembers) IsTrue(path jsontext.Pointer) bool {
-	return members.lookup(path).Kind() == jsontext.KindTrue
+func (m WireMembers) IsTrue(path jsontext.Pointer) bool {
+	return m.lookup(path).Kind() == jsontext.KindTrue
 }
 
-func (members WireMembers) inspect(encoded jsontext.Value, value reflect.Value, path jsontext.Pointer) ([]FieldError, error) {
+func (m WireMembers) inspect(encoded jsontext.Value, value reflect.Value, path jsontext.Pointer) ([]FieldError, error) {
 	owner := value.Type()
 	for owner.Kind() == reflect.Pointer {
 		owner = owner.Elem()
@@ -125,13 +125,13 @@ func (members WireMembers) inspect(encoded jsontext.Value, value reflect.Value, 
 	}
 	switch owner.Kind() {
 	case reflect.Struct:
-		return members.inspectObject(encoded, value, path)
+		return m.inspectObject(encoded, value, path)
 	case reflect.Slice, reflect.Array:
 		if owner.Elem().Kind() != reflect.Uint8 {
-			return members.inspectArray(encoded, value, path)
+			return m.inspectArray(encoded, value, path)
 		}
 	case reflect.Map:
-		return members.inspectMap(encoded, value, path)
+		return m.inspectMap(encoded, value, path)
 	case reflect.String:
 		if field := enumViolation(value, path); field.Detail != "" {
 			return []FieldError{field}, nil
@@ -157,14 +157,14 @@ func (s wireSpan) value(document jsontext.Value) jsontext.Value {
 	return document[s.start:s.end]
 }
 
-func (members WireMembers) inspectArray(encoded jsontext.Value, value reflect.Value, path jsontext.Pointer) ([]FieldError, error) {
+func (m WireMembers) inspectArray(encoded jsontext.Value, value reflect.Value, path jsontext.Pointer) ([]FieldError, error) {
 	var values []wireSpan
 	if err := json.Unmarshal(encoded, &values); err != nil {
 		return nil, err
 	}
 	var violations []FieldError
 	for index, child := range values {
-		fields, err := members.inspect(child.value(encoded), value.Index(index), path.AppendToken(strconv.Itoa(index)))
+		fields, err := m.inspect(child.value(encoded), value.Index(index), path.AppendToken(strconv.Itoa(index)))
 		if err != nil {
 			return nil, err
 		}
@@ -173,7 +173,7 @@ func (members WireMembers) inspectArray(encoded jsontext.Value, value reflect.Va
 	return violations, nil
 }
 
-func (members WireMembers) inspectMap(encoded jsontext.Value, value reflect.Value, path jsontext.Pointer) ([]FieldError, error) {
+func (m WireMembers) inspectMap(encoded jsontext.Value, value reflect.Value, path jsontext.Pointer) ([]FieldError, error) {
 	var object map[string]wireSpan
 	if err := json.Unmarshal(encoded, &object); err != nil {
 		return nil, err
@@ -181,7 +181,7 @@ func (members WireMembers) inspectMap(encoded jsontext.Value, value reflect.Valu
 	var violations []FieldError
 	for _, key := range slices.Sorted(maps.Keys(object)) {
 		item := value.MapIndex(reflect.ValueOf(key).Convert(value.Type().Key()))
-		fields, err := members.inspect(object[key].value(encoded), item, path.AppendToken(key))
+		fields, err := m.inspect(object[key].value(encoded), item, path.AppendToken(key))
 		if err != nil {
 			return nil, err
 		}
@@ -190,12 +190,12 @@ func (members WireMembers) inspectMap(encoded jsontext.Value, value reflect.Valu
 	return violations, nil
 }
 
-func (members WireMembers) inspectObject(encoded jsontext.Value, value reflect.Value, path jsontext.Pointer) ([]FieldError, error) {
+func (m WireMembers) inspectObject(encoded jsontext.Value, value reflect.Value, path jsontext.Pointer) ([]FieldError, error) {
 	object := wireFields{document: encoded}
 	if err := json.Unmarshal(encoded, &object.fields); err != nil {
 		return nil, err
 	}
-	members.objects[path] = object
+	m.objects[path] = object
 	var nested []FieldError
 	for _, field := range mustWireLayout(value.Type()).fields {
 		child := object.lookup(field.Name)
@@ -208,12 +208,12 @@ func (members WireMembers) inspectObject(encoded jsontext.Value, value reflect.V
 		if field.Nullable && child.Kind() == jsontext.KindNull {
 			continue
 		}
-		fields, err := members.inspect(child, field.value(value), path.AppendToken(field.Name))
+		fields, err := m.inspect(child, field.value(value), path.AppendToken(field.Name))
 		if err != nil {
 			return nil, err
 		}
 		nested = append(nested, fields...)
 	}
-	owner := wireObject{value: value, path: path, members: members}
+	owner := wireObject{value: value, path: path, members: m}
 	return owner.validate(nested), nil
 }

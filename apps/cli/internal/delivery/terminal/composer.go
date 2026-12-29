@@ -320,9 +320,9 @@ func editorDraft(editor *base.Editor) (workbench.Draft, error) {
 
 // Stored positions count full labels. Only the editor sees shortened paths.
 // Elements are atomic, so neither endpoint can fall inside a label.
-func (f composerAttachment) hiddenBytes() int {
-	name := text.Printable(text.SingleLine(f.item.Name))
-	return len("@") + len(name) - len(f.element.Text())
+func (a composerAttachment) hiddenBytes() int {
+	name := text.Printable(text.SingleLine(a.item.Name))
+	return len("@") + len(name) - len(a.element.Text())
 }
 
 func savedDraftPoint(pos text.Position, files []composerAttachment) workbench.DraftPoint {

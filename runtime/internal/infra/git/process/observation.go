@@ -41,9 +41,9 @@ func (q repositoryQuery) run(input io.Reader, args ...string) (Result, error) {
 }
 
 // ObserveWorktree lets related queries share a private index and object store.
-func (g Executable) ObserveWorktree(ctx context.Context, dir string, inspect func(WorktreeQuery) (Result, error)) (_ Result, err error) {
+func (e Executable) ObserveWorktree(ctx context.Context, dir string, inspect func(WorktreeQuery) (Result, error)) (_ Result, err error) {
 	prefix, env := worktreeInvocation(dir)
-	q := repositoryQuery{git: g, ctx: ctx, env: env, prefix: prefix}
+	q := repositoryQuery{git: e, ctx: ctx, env: env, prefix: prefix}
 	var settings Result
 	var reads errgroup.Group
 	reads.Go(func() (err error) {

@@ -47,8 +47,8 @@ func wireSessionErr(err error) error {
 	return dependencyError(err)
 }
 
-func (s *handler) ListSessions(ctx context.Context, q protocol.ListSessionsRequest) (*protocol.Page[protocol.SessionCard], error) {
-	limit, position, err := s.pageRequest(ctx, q.PageQuery)
+func (h *handler) ListSessions(ctx context.Context, q protocol.ListSessionsRequest) (*protocol.Page[protocol.SessionCard], error) {
+	limit, position, err := h.pageRequest(ctx, q.PageQuery)
 	if err != nil {
 		return nil, err
 	}
@@ -64,7 +64,7 @@ func (s *handler) ListSessions(ctx context.Context, q protocol.ListSessionsReque
 		Search: search, IDPrefix: q.IDPrefix, WorkspaceID: q.WorkspaceID, Project: project,
 		Favorite: q.Favorite, Activity: sessions.Activity(q.Activity), HasFailedChild: q.HasFailedChild,
 	}
-	page, err := s.Sessions.ListPage(ctx, filter, position, limit, s.RunStreams.RootControlState)
+	page, err := h.Sessions.ListPage(ctx, filter, position, limit, h.RunStreams.RootControlState)
 	if err != nil {
 		return nil, wirePageError(err)
 	}
@@ -72,35 +72,35 @@ func (s *handler) ListSessions(ctx context.Context, q protocol.ListSessionsReque
 	for _, view := range page.Rows {
 		data = append(data, presentCard(view))
 	}
-	return protocol.NewPageWithCursor(data, s.pageCursor(ctx, page.NextCursor)), nil
+	return protocol.NewPageWithCursor(data, h.pageCursor(ctx, page.NextCursor)), nil
 }
 
-func (s *handler) GetSession(ctx context.Context, in protocol.GetSessionRequest) (*protocol.SessionInfo, error) {
+func (h *handler) GetSession(ctx context.Context, in protocol.GetSessionRequest) (*protocol.SessionInfo, error) {
 	sessionID, err := sessionParameter(in.SessionID)
 	if err != nil {
 		return nil, err
 	}
-	view, err := s.Sessions.Info(ctx, sessionID)
+	view, err := h.Sessions.Info(ctx, sessionID)
 	if err != nil {
 		return nil, wireSessionErr(err)
 	}
-	return s.presentInfo(ctx, view)
+	return h.presentInfo(ctx, view)
 }
 
-func (s *handler) GetSessionSnapshot(ctx context.Context, in protocol.GetSessionSnapshotRequest) (*protocol.SessionView, error) {
-	reader, err := s.viewReader(in)
+func (h *handler) GetSessionSnapshot(ctx context.Context, in protocol.GetSessionSnapshotRequest) (*protocol.SessionView, error) {
+	reader, err := h.viewReader(in)
 	if err != nil {
 		return nil, err
 	}
 	return reader.read(ctx)
 }
 
-func (s *handler) viewReader(in protocol.GetSessionSnapshotRequest) (*viewReader, error) {
+func (h *handler) viewReader(in protocol.GetSessionSnapshotRequest) (*viewReader, error) {
 	id, err := sessionParameter(in.SessionID)
 	if err != nil {
 		return nil, err
 	}
-	window, err := s.itemWindow(in.ItemLimit, in.ItemBytes)
+	window, err := h.itemWindow(in.ItemLimit, in.ItemBytes)
 	if err != nil {
 		return nil, err
 	}
@@ -139,23 +139,23 @@ func (r *viewReader) read(ctx context.Context) (*protocol.SessionView, error) {
 	return view, err
 }
 
-func (s *handler) commitCreateSession(ctx context.Context, in protocol.CreateSessionRequest, outcome atomicOutcome) error {
+func (h *handler) commitCreateSession(ctx context.Context, in protocol.CreateSessionRequest, outcome atomicOutcome) error {
 	reply := atomicReply(outcome.complete, func(saved sessions.Info) ([]byte, error) {
-		info, err := s.presentInfo(ctx, saved)
+		info, err := h.presentInfo(ctx, saved)
 		if err != nil {
 			return nil, err
 		}
 		return encodeAtomicResult(outcome.method, info)
 	})
-	draft, err := s.sessionDraft(ctx, in)
+	draft, err := h.sessionDraft(ctx, in)
 	if err != nil {
 		return err
 	}
-	return wireSessionErr(s.Sessions.Create(ctx, draft, reply))
+	return wireSessionErr(h.Sessions.Create(ctx, draft, reply))
 }
 
-func (s *handler) sessionDraft(ctx context.Context, in protocol.CreateSessionRequest) (session.Draft, error) {
-	draft, err := s.sessionDestination(ctx, in.SessionDestination)
+func (h *handler) sessionDraft(ctx context.Context, in protocol.CreateSessionRequest) (session.Draft, error) {
+	draft, err := h.sessionDestination(ctx, in.SessionDestination)
 	if err != nil || in.Model == nil {
 		return draft, err
 	}
@@ -163,13 +163,13 @@ func (s *handler) sessionDraft(ctx context.Context, in protocol.CreateSessionReq
 	return draft, err
 }
 
-func (s *handler) sessionDestination(ctx context.Context, in protocol.SessionDestination) (session.Draft, error) {
+func (h *handler) sessionDestination(ctx context.Context, in protocol.SessionDestination) (session.Draft, error) {
 	project, err := wireIdentity("projectId", in.ProjectID, identity.ParseOptionalProject)
 	if err != nil {
 		return session.Draft{}, err
 	}
 	isolated := in.Isolated != nil && *in.Isolated
-	bound, err := s.sessionWorkspace(ctx, in.WorkspaceID, isolated)
+	bound, err := h.sessionWorkspace(ctx, in.WorkspaceID, isolated)
 	if err != nil {
 		return session.Draft{}, err
 	}
@@ -180,7 +180,7 @@ func presentRemoval(saved sessions.Removal) *protocol.Removed {
 	return &protocol.Removed{ID: saved.ID.String(), RemovedAt: saved.RemovedAt}
 }
 
-func (s *handler) commitDeleteSession(ctx context.Context, in protocol.DeleteSessionRequest, outcome atomicOutcome) error {
+func (h *handler) commitDeleteSession(ctx context.Context, in protocol.DeleteSessionRequest, outcome atomicOutcome) error {
 	reply := atomicReply(outcome.complete, func(saved sessions.Removal) ([]byte, error) {
 		return encodeAtomicResult(outcome.method, presentRemoval(saved))
 	})
@@ -195,7 +195,7 @@ func (s *handler) commitDeleteSession(ctx context.Context, in protocol.DeleteSes
 			return err
 		}
 	}
-	err = s.Sessions.DeleteSession(ctx, target, reply)
+	err = h.Sessions.DeleteSession(ctx, target, reply)
 	if errors.Is(err, sessions.ErrMaintenancePending) {
 		return protocol.ErrMaintenancePending
 	}
@@ -213,7 +213,7 @@ func presentDefaults(value session.Defaults) protocol.SessionDefaults {
 	return defaults
 }
 
-func (s *handler) commitSessionDefaults(ctx context.Context, in protocol.SetSessionDefaultsRequest, outcome atomicOutcome) error {
+func (h *handler) commitSessionDefaults(ctx context.Context, in protocol.SetSessionDefaultsRequest, outcome atomicOutcome) error {
 	id, err := sessionParameter(in.SessionID)
 	if err != nil {
 		return err
@@ -241,14 +241,14 @@ func (s *handler) commitSessionDefaults(ctx context.Context, in protocol.SetSess
 		value := presentDefaults(saved)
 		return encodeAtomicResult(outcome.method, &value)
 	})
-	err = s.Sessions.SetDefaults(ctx, id, in.Version, choice, limit, reply)
+	err = h.Sessions.SetDefaults(ctx, id, in.Version, choice, limit, reply)
 	if errors.Is(err, session.ErrInvalid) {
 		return protocol.ErrInvalidParams
 	}
 	return wireSessionMutationErr(err, id)
 }
 
-func (s *handler) commitFavorite(ctx context.Context, in protocol.SetFavoriteRequest, outcome atomicOutcome) error {
+func (h *handler) commitFavorite(ctx context.Context, in protocol.SetFavoriteRequest, outcome atomicOutcome) error {
 	id, err := sessionParameter(in.SessionID)
 	if err != nil {
 		return err
@@ -257,17 +257,17 @@ func (s *handler) commitFavorite(ctx context.Context, in protocol.SetFavoriteReq
 		preferences := protocol.Preferences(saved)
 		return encodeAtomicResult(outcome.method, &preferences)
 	})
-	err = s.Sessions.SetFavorite(ctx, id, sessions.Preferences(in.Preferences), reply)
+	err = h.Sessions.SetFavorite(ctx, id, sessions.Preferences(in.Preferences), reply)
 	return wireSessionMutationErr(err, id)
 }
 
-func (s *handler) commitUpdateSession(ctx context.Context, in protocol.UpdateSessionRequest, outcome atomicOutcome) error {
+func (h *handler) commitUpdateSession(ctx context.Context, in protocol.UpdateSessionRequest, outcome atomicOutcome) error {
 	sessionID, parseErr := sessionParameter(in.SessionID)
 	if parseErr != nil {
 		return parseErr
 	}
 	patch := sessions.Patch{Title: in.Title, Version: in.Version, Isolated: in.Isolated}
-	if in.Isolated != nil && *in.Isolated && !s.IsolationAvailable {
+	if in.Isolated != nil && *in.Isolated && !h.IsolationAvailable {
 		return protocol.ErrIsolationUnavailable
 	}
 	if id, present := in.WorkspaceID.Get(); present {
@@ -276,7 +276,7 @@ func (s *handler) commitUpdateSession(ctx context.Context, in protocol.UpdateSes
 			if *id == "" {
 				return protocol.ErrInvalidParams
 			}
-			observed, err := s.sessionWorkspace(ctx, *id, false)
+			observed, err := h.sessionWorkspace(ctx, *id, false)
 			if errors.Is(err, protocol.ErrWorkspaceUnavailable) {
 				return protocol.ErrBindingInvalid
 			}
@@ -301,7 +301,7 @@ func (s *handler) commitUpdateSession(ctx context.Context, in protocol.UpdateSes
 	if patch.Title == nil && patch.Workspace == nil && patch.Project == nil && patch.Isolated == nil {
 		return protocol.ErrInvalidParams
 	}
-	err := s.Sessions.Update(ctx, sessionID, patch, outcome.sessionView())
+	err := h.Sessions.Update(ctx, sessionID, patch, outcome.sessionView())
 	if errors.Is(err, rundomain.ErrSessionBusy) {
 		return protocol.ErrBindingLocked
 	}
@@ -312,11 +312,11 @@ func (s *handler) commitUpdateSession(ctx context.Context, in protocol.UpdateSes
 	return err
 }
 
-func (s *handler) sessionWorkspace(ctx context.Context, id string, isolated bool) (session.Workspace, error) {
-	if isolated && !s.IsolationAvailable {
+func (h *handler) sessionWorkspace(ctx context.Context, id string, isolated bool) (session.Workspace, error) {
+	if isolated && !h.IsolationAvailable {
 		return session.Workspace{}, protocol.ErrIsolationUnavailable
 	}
-	bound, err := s.WorkspaceDiscovery.Require(ctx, id)
+	bound, err := h.WorkspaceDiscovery.Require(ctx, id)
 	return bound, wireWorkspaceError(workspaceTargetError(err, protocol.ErrWorkspaceUnavailable))
 }
 

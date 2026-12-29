@@ -71,12 +71,12 @@ func observeReceiptCommit(t *testing.T, host *Instance, key string, after func(c
 	host.application.delivery.Store = observedReceiptCommit{store, operation.Identity(ctx), after}
 }
 
-func (s observedReceiptCommit) Transact(ctx context.Context, write func(context.Context) error) error {
-	if err := s.CommandStore.Transact(ctx, write); err != nil {
+func (c observedReceiptCommit) Transact(ctx context.Context, write func(context.Context) error) error {
+	if err := c.CommandStore.Transact(ctx, write); err != nil {
 		return err
 	}
-	if operation.Identity(ctx) == s.commandID {
-		return s.after(ctx)
+	if operation.Identity(ctx) == c.commandID {
+		return c.after(ctx)
 	}
 	return nil
 }

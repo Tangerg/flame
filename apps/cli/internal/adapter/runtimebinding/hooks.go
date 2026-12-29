@@ -7,8 +7,8 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func (r *Connection) RepositoryTrust(ctx context.Context, workspaceID string) (workspace.RepositoryHookTrust, error) {
-	result, err := r.client.ListHooks(ctx, protocol.WorkspaceRequest{WorkspaceID: workspaceID})
+func (c *Connection) RepositoryTrust(ctx context.Context, workspaceID string) (workspace.RepositoryHookTrust, error) {
+	result, err := c.client.ListHooks(ctx, protocol.WorkspaceRequest{WorkspaceID: workspaceID})
 	if err != nil {
 		return workspace.RepositoryHookTrust{}, classifyError(err)
 	}
@@ -22,10 +22,10 @@ func (r *Connection) RepositoryTrust(ctx context.Context, workspaceID string) (w
 	return value, nil
 }
 
-func (r *Connection) SetRepositoryTrust(ctx context.Context, current workspace.RepositoryHookTrust, trusted bool) error {
-	result, err := r.change(ctx, "hooks.setTrust", current.WorkspaceID, protocol.SetHookTrustRequest{
+func (c *Connection) SetRepositoryTrust(ctx context.Context, current workspace.RepositoryHookTrust, trusted bool) error {
+	result, err := c.change(ctx, "hooks.setTrust", current.WorkspaceID, protocol.SetHookTrustRequest{
 		WorkspaceID: current.WorkspaceID, Version: current.Version, Trusted: trusted,
-	}, r.client.SetHookTrust)
+	}, c.client.SetHookTrust)
 	if err != nil {
 		return err
 	}

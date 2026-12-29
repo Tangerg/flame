@@ -35,32 +35,32 @@ func (e *TransportError) Unwrap() error {
 	return e.Problem.Cause()
 }
 
-func (r *Client) ensureScope(ctx context.Context) error {
-	if r.scope.Load() != nil {
+func (c *Client) ensureScope(ctx context.Context) error {
+	if c.scope.Load() != nil {
 		return nil
 	}
-	_, err := r.Discover(ctx)
+	_, err := c.Discover(ctx)
 	return err
 }
 
-func (r *Client) invokeOperation(ctx context.Context, name string, parameters any, options protocol.CommandOptions) (result protocol.OperationResult, err error) {
+func (c *Client) invokeOperation(ctx context.Context, name string, parameters any, options protocol.CommandOptions) (result protocol.OperationResult, err error) {
 	meta, found := lookupMethod(name)
 	if !found {
 		return protocol.OperationResult{}, protocol.NewFailure(protocol.ErrMethodNotFound, "unknown runtime operation")
 	}
 	operation := invocationOperation(meta, options)
-	if name != "runtime.describe" && (r.runtime == nil || options.IdempotencyNamespace != "") {
-		if err := r.ensureScope(ctx); err != nil {
+	if name != "runtime.describe" && (c.runtime == nil || options.IdempotencyNamespace != "") {
+		if err := c.ensureScope(ctx); err != nil {
 			return protocol.OperationResult{}, err
 		}
 	}
-	if r.runtime != nil {
-		if _, err := r.boundScope(options.IdempotencyNamespace); err != nil {
+	if c.runtime != nil {
+		if _, err := c.boundScope(options.IdempotencyNamespace); err != nil {
 			return protocol.OperationResult{}, err
 		}
-		result, err = r.invokeFrame(ctx, meta, name, parameters, options, operation)
+		result, err = c.invokeFrame(ctx, meta, name, parameters, options, operation)
 	} else {
-		result, err = r.invokeHTTP(ctx, meta, name, parameters, options, operation)
+		result, err = c.invokeHTTP(ctx, meta, name, parameters, options, operation)
 	}
 	if result.Events != nil {
 		result.Events = checkedEvents(result.Value, result.Events)
@@ -70,15 +70,15 @@ func (r *Client) invokeOperation(ctx context.Context, name string, parameters an
 		if discovery.Revision != protocol.Version || scope == "" {
 			return protocol.OperationResult{}, invalidRemote("incompatible runtime discovery")
 		}
-		if !r.scope.CompareAndSwap(nil, &scope) && *r.scope.Load() != scope {
+		if !c.scope.CompareAndSwap(nil, &scope) && *c.scope.Load() != scope {
 			return protocol.OperationResult{}, invalidRemote("connection scope changed")
 		}
 	}
 	return result, err
 }
 
-func (r *Client) invokeHTTP(ctx context.Context, meta methodMeta, name string, parameters any, options protocol.CommandOptions, operation operation) (result protocol.OperationResult, err error) {
-	call, err := r.begin(ctx)
+func (c *Client) invokeHTTP(ctx context.Context, meta methodMeta, name string, parameters any, options protocol.CommandOptions, operation operation) (result protocol.OperationResult, err error) {
+	call, err := c.begin(ctx)
 	if err != nil {
 		return protocol.OperationResult{}, err
 	}
@@ -92,8 +92,8 @@ func (r *Client) invokeHTTP(ctx context.Context, meta methodMeta, name string, p
 			err = commandDeliveryError(err)
 		}
 	}()
-	if name == "runtime.describe" && r.scope.Load() == nil {
-		if err := r.checkRevision(call.ctx); err != nil {
+	if name == "runtime.describe" && c.scope.Load() == nil {
+		if err := c.checkRevision(call.ctx); err != nil {
 			return protocol.OperationResult{}, call.readError(err)
 		}
 	}
@@ -101,7 +101,7 @@ func (r *Client) invokeHTTP(ctx context.Context, meta methodMeta, name string, p
 	if err != nil {
 		return protocol.OperationResult{}, err
 	}
-	request, err := r.newRPCRequest(call.ctx, id, meta, parameters, options)
+	request, err := c.newRPCRequest(call.ctx, id, meta, parameters, options)
 	if err != nil {
 		return protocol.OperationResult{}, err
 	}
@@ -109,7 +109,7 @@ func (r *Client) invokeHTTP(ctx context.Context, meta methodMeta, name string, p
 		return protocol.OperationResult{}, err
 	}
 	dispatched = true
-	response, err := r.send(request)
+	response, err := c.send(request)
 	if err != nil {
 		return protocol.OperationResult{}, call.readError(err)
 	}
@@ -119,13 +119,13 @@ func (r *Client) invokeHTTP(ctx context.Context, meta methodMeta, name string, p
 	}
 	if response.StatusCode != protocol.RPCCallStatus {
 		mediaType, _, _ := mime.ParseMediaType(response.Header.Get(headerContentType))
-		return protocol.OperationResult{}, call.readError(decodeTransportError(response, mediaType, r.maxMessageBytes))
+		return protocol.OperationResult{}, call.readError(decodeTransportError(response, mediaType, c.maxMessageBytes))
 	}
-	confirmed, err := r.confirmResponse(request, response)
+	confirmed, err := c.confirmResponse(request, response)
 	if err != nil {
 		return protocol.OperationResult{}, err
 	}
-	result, err = r.readAcknowledgement(call, response, id, meta, parameters, options.IdempotencyKey)
+	result, err = c.readAcknowledgement(call, response, id, meta, parameters, options.IdempotencyKey)
 	if discovery, ok := result.Value.(*protocol.DiscoverResponse); ok {
 		if discovery.Scope != confirmed {
 			return protocol.OperationResult{}, invalidRemote("discovery disagrees with the HTTP connection")
@@ -136,25 +136,25 @@ func (r *Client) invokeHTTP(ctx context.Context, meta methodMeta, name string, p
 
 // No credentials or client metadata may leave this connection before the
 // destination has advertised the only revision this build understands.
-func (r *Client) checkRevision(ctx context.Context) error {
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, r.endpoint+protocol.InfoPath, nil)
+func (c *Client) checkRevision(ctx context.Context) error {
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, c.endpoint+protocol.InfoPath, nil)
 	if err != nil {
 		return err
 	}
 	request.Header.Set(headerAccept, protocol.RPCDocumentMediaType)
-	response, err := r.send(request)
+	response, err := c.send(request)
 	if err != nil {
 		return err
 	}
 	defer response.Body.Close()
 	mediaType, _, _ := mime.ParseMediaType(response.Header.Get(headerContentType))
 	if response.StatusCode != http.StatusOK {
-		return decodeTransportError(response, mediaType, r.maxMessageBytes)
+		return decodeTransportError(response, mediaType, c.maxMessageBytes)
 	}
 	if mediaType != protocol.RPCDocumentMediaType {
 		return invalidRemote("expected runtime info as json")
 	}
-	raw, err := readRemoteMessage(response.Body, r.maxMessageBytes)
+	raw, err := readRemoteMessage(response.Body, c.maxMessageBytes)
 	if err != nil {
 		return err
 	}
@@ -168,13 +168,13 @@ func (r *Client) checkRevision(ctx context.Context) error {
 	return nil
 }
 
-func (r *Client) newRPCRequest(ctx context.Context, id jsonrpc.ID, meta methodMeta, parameters any, options protocol.CommandOptions) (*http.Request, error) {
+func (c *Client) newRPCRequest(ctx context.Context, id jsonrpc.ID, meta methodMeta, parameters any, options protocol.CommandOptions) (*http.Request, error) {
 	name := meta.Name
 	body, err := protocol.EncodeRPCRequest(id, name, parameters, options)
 	if err != nil {
 		return nil, protocol.InvalidParameters(err)
 	}
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, r.endpoint+rpcPath, bytes.NewReader(body))
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, c.endpoint+rpcPath, bytes.NewReader(body))
 	if err != nil {
 		return nil, err
 	}
@@ -188,19 +188,19 @@ func (r *Client) newRPCRequest(ctx context.Context, id jsonrpc.ID, meta methodMe
 		accept = protocol.RPCStreamMediaType + ", " + accept
 	}
 	request.Header.Set(headerAccept, accept)
-	if err := r.authorize(request, options.IdempotencyNamespace); err != nil {
+	if err := c.authorize(request, options.IdempotencyNamespace); err != nil {
 		return nil, err
 	}
 	return request, nil
 }
 
-func (r *Client) readAcknowledgement(call *remoteCall, response *http.Response, id jsonrpc.ID, meta methodMeta, parameters any, key string) (protocol.OperationResult, error) {
+func (c *Client) readAcknowledgement(call *remoteCall, response *http.Response, id jsonrpc.ID, meta methodMeta, parameters any, key string) (protocol.OperationResult, error) {
 	mediaType, _, err := mime.ParseMediaType(response.Header.Get(headerContentType))
 	if err != nil {
 		return protocol.OperationResult{}, invalidRemote("response content type is invalid")
 	}
 	if mediaType == protocol.RPCDocumentMediaType {
-		encoded, err := readRemoteMessage(response.Body, r.maxMessageBytes)
+		encoded, err := readRemoteMessage(response.Body, c.maxMessageBytes)
 		if err != nil {
 			return protocol.OperationResult{}, call.readError(err)
 		}
@@ -213,10 +213,10 @@ func (r *Client) readAcknowledgement(call *remoteCall, response *http.Response, 
 	if mediaType != protocol.RPCStreamMediaType || meta.Kind != streamMethod {
 		return protocol.OperationResult{}, invalidRemote("response content type does not match the operation")
 	}
-	return r.readStreamAcknowledgement(call, response, id, meta, parameters, key)
+	return c.readStreamAcknowledgement(call, response, id, meta, parameters, key)
 }
 
-func (r *Client) readStreamAcknowledgement(call *remoteCall, response *http.Response, id jsonrpc.ID, meta methodMeta, parameters any, key string) (protocol.OperationResult, error) {
+func (c *Client) readStreamAcknowledgement(call *remoteCall, response *http.Response, id jsonrpc.ID, meta methodMeta, parameters any, key string) (protocol.OperationResult, error) {
 	body := response.Body
 	// SSE's web-standard decoder repairs malformed UTF-8. Runtime JSON is exact,
 	// so reject those bytes before the SSE reader can replace their meaning.
@@ -224,8 +224,8 @@ func (r *Client) readStreamAcknowledgement(call *remoteCall, response *http.Resp
 	// The wire line includes the SSE field prefix. Only the assembled
 	// JSON-RPC envelope counts against the message budget.
 	const prefix = len("data: ")
-	reader.MaxLineBytes = min(r.maxMessageBytes, math.MaxInt-prefix) + prefix
-	reader.MaxEventBytes = r.maxMessageBytes
+	reader.MaxLineBytes = min(c.maxMessageBytes, math.MaxInt-prefix) + prefix
+	reader.MaxEventBytes = c.maxMessageBytes
 	for frame, err := range reader.Messages() {
 		if err != nil {
 			return protocol.OperationResult{}, call.readError(err)
@@ -386,8 +386,8 @@ func invalidRemote(detail string) error {
 	return fmt.Errorf("runtime: %s: %w", detail, protocol.ErrInvalidResponse)
 }
 
-func (r *Client) boundScope(scope string) (string, error) {
-	if bound := r.scope.Load(); bound != nil {
+func (c *Client) boundScope(scope string) (string, error) {
+	if bound := c.scope.Load(); bound != nil {
 		if scope != "" && scope != *bound {
 			return "", protocol.NewFailure(protocol.ErrScopeMismatch, "command belongs to a different runtime scope")
 		}
@@ -396,18 +396,18 @@ func (r *Client) boundScope(scope string) (string, error) {
 	return scope, nil
 }
 
-func (r *Client) authorize(request *http.Request, scope string) error {
+func (c *Client) authorize(request *http.Request, scope string) error {
 	request.Header.Set(headerRevision, protocol.Version)
-	if r.token != "" {
-		request.Header.Set(headerAuthorization, "Bearer "+r.token)
+	if c.token != "" {
+		request.Header.Set(headerAuthorization, "Bearer "+c.token)
 	}
-	scope, err := r.boundScope(scope)
+	scope, err := c.boundScope(scope)
 	if err != nil {
 		return err
 	}
 	setOptionalHeader(request.Header, headerScope, scope)
 	if principal, ok := request.Context().Value(browserKey{}).(browserPrincipal); ok {
-		if principal.client != r || scope == "" {
+		if principal.client != c || scope == "" {
 			return protocol.ErrForbidden
 		}
 		setOptionalHeader(request.Header, headerRealmCredential, principal.credential)
@@ -423,7 +423,7 @@ func (r *Client) authorize(request *http.Request, scope string) error {
 	return nil
 }
 
-func (r *Client) confirmResponse(request *http.Request, response *http.Response) (string, error) {
+func (c *Client) confirmResponse(request *http.Request, response *http.Response) (string, error) {
 	confirmed := response.Header.Get(headerScope)
 	if confirmed == "" || response.Header.Get(headerRevision) != protocol.Version || (request.Header.Get(headerScope) != "" && request.Header.Get(headerScope) != confirmed) {
 		return "", invalidRemote("response does not confirm revision and scope")
@@ -440,8 +440,8 @@ type browserPrincipal struct {
 // BrowserContext confines an original Realm credential to the connection
 // that opened it. A control call has no use. During module preparation
 // the trusted loader supplies "plan." followed by the planned execution's ID.
-func (r *Client) BrowserContext(ctx context.Context, credential, use string) (context.Context, error) {
-	if r.runtime != nil || r.scope.Load() == nil || credential == "" {
+func (c *Client) BrowserContext(ctx context.Context, credential, use string) (context.Context, error) {
+	if c.runtime != nil || c.scope.Load() == nil || credential == "" {
 		return nil, protocol.ErrForbidden
 	}
 	if err := validateHeaderValue(headerRealmCredential, credential); err != nil {
@@ -450,5 +450,5 @@ func (r *Client) BrowserContext(ctx context.Context, credential, use string) (co
 	if err := validateHeaderValue(headerUse, use); err != nil {
 		return nil, err
 	}
-	return context.WithValue(ctx, browserKey{}, browserPrincipal{client: r, credential: credential, use: use}), nil
+	return context.WithValue(ctx, browserKey{}, browserPrincipal{client: c, credential: credential, use: use}), nil
 }

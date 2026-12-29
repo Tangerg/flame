@@ -58,35 +58,35 @@ func newRunEndingRow(ending rundomain.Ending) runEndingRow {
 	return row
 }
 
-func (row runEndingRow) ending() (rundomain.Ending, error) {
-	evidence := runEndingRow{Outcome: row.Outcome}
+func (r runEndingRow) ending() (rundomain.Ending, error) {
+	evidence := runEndingRow{Outcome: r.Outcome}
 	var ending rundomain.Ending
-	switch row.Outcome {
+	switch r.Outcome {
 	case runoutcome.Completed:
 		ending = rundomain.Completed{}
 	case runoutcome.TimedOut:
 		ending = rundomain.TimedOut{}
 	case runoutcome.Canceled:
-		evidence.Detail, ending = row.Detail, rundomain.Canceled{Detail: row.Detail}
+		evidence.Detail, ending = r.Detail, rundomain.Canceled{Detail: r.Detail}
 	case runoutcome.Failed:
-		if row.Failure == nil {
+		if r.Failure == nil {
 			return nil, errors.New("a failed Run stores no failure")
 		}
-		failure, err := row.Failure.failure()
+		failure, err := r.Failure.failure()
 		if err != nil {
 			return nil, err
 		}
-		evidence.Failure, ending = row.Failure, rundomain.Failed{Failure: failure}
+		evidence.Failure, ending = r.Failure, rundomain.Failed{Failure: failure}
 	case runoutcome.Lost:
-		if row.Loss == nil {
+		if r.Loss == nil {
 			return nil, errors.New("a lost Run stores no loss")
 		}
-		evidence.Loss, ending = row.Loss, rundomain.Lost{Loss: rundomain.Loss{Reason: row.Loss.Reason, Detail: row.Loss.Detail}}
+		evidence.Loss, ending = r.Loss, rundomain.Lost{Loss: rundomain.Loss{Reason: r.Loss.Reason, Detail: r.Loss.Detail}}
 	default:
-		return nil, fmt.Errorf("unknown outcome %q", row.Outcome)
+		return nil, fmt.Errorf("unknown outcome %q", r.Outcome)
 	}
-	if row != evidence {
-		return nil, fmt.Errorf("a %s Run stores the evidence of another outcome", row.Outcome)
+	if r != evidence {
+		return nil, fmt.Errorf("a %s Run stores the evidence of another outcome", r.Outcome)
 	}
 	return ending, nil
 }
@@ -100,8 +100,8 @@ const (
 	allowMissingPendingSet
 )
 
-func (policy pendingReadPolicy) check(id identity.RunID, state rundomain.State, hasPending bool) error {
-	if policy == requirePendingSet && state == rundomain.Waiting && !hasPending {
+func (p pendingReadPolicy) check(id identity.RunID, state rundomain.State, hasPending bool) error {
+	if p == requirePendingSet && state == rundomain.Waiting && !hasPending {
 		return fmt.Errorf("run %q is waiting with no root-owned Pending set", id)
 	}
 	return nil
@@ -234,15 +234,15 @@ func (r runRow) lifecycle() (rundomain.Lifecycle, error) {
 	return rundomain.Parked{}, nil
 }
 
-func (row runProblemRow) failure() (rundomain.Failure, error) {
-	if !row.Kind.Valid() {
-		return rundomain.Failure{}, fmt.Errorf("unknown run failure kind %q", row.Kind)
+func (r runProblemRow) failure() (rundomain.Failure, error) {
+	if !r.Kind.Valid() {
+		return rundomain.Failure{}, fmt.Errorf("unknown run failure kind %q", r.Kind)
 	}
-	retryAfter, err := rundomain.RetryAfterFromSeconds(row.RetryAfterSeconds)
+	retryAfter, err := rundomain.RetryAfterFromSeconds(r.RetryAfterSeconds)
 	if err != nil {
 		return rundomain.Failure{}, fmt.Errorf("decode run failure: %w", err)
 	}
-	return rundomain.Failure{Kind: row.Kind, Detail: row.Detail, RetryAfter: retryAfter}, nil
+	return rundomain.Failure{Kind: r.Kind, Detail: r.Detail, RetryAfter: retryAfter}, nil
 }
 
 func messageMarkValue(mark rundomain.MessageMark) sql.NullInt64 {

@@ -70,12 +70,12 @@ func wirePluginError(err error) error {
 	}
 }
 
-func (s *handler) GetPluginRelease(ctx context.Context, in protocol.ReleaseID) (*protocol.Release, error) {
+func (h *handler) GetPluginRelease(ctx context.Context, in protocol.ReleaseID) (*protocol.Release, error) {
 	id, digest, err := parseInstallationRelease(in.InstallationID, in.Release)
 	if err != nil {
 		return nil, err
 	}
-	release, err := s.Plugins.Release(ctx, plugin.Dependency{InstallationID: id, Digest: digest})
+	release, err := h.Plugins.Release(ctx, plugin.Dependency{InstallationID: id, Digest: digest})
 	if errors.Is(err, plugin.ErrNotFound) || errors.Is(err, plugin.ErrUnavailable) || errors.Is(err, plugin.ErrStale) {
 		return nil, protocol.ErrReleaseUnavailable
 	}
@@ -83,21 +83,21 @@ func (s *handler) GetPluginRelease(ctx context.Context, in protocol.ReleaseID) (
 		return nil, err
 	}
 
-	return s.presentPluginRelease(id, release), nil
+	return h.presentPluginRelease(id, release), nil
 }
 
-func (s *handler) ListPluginCatalog(ctx context.Context, in protocol.ListPluginCatalogRequest) (*protocol.Page[protocol.CatalogEntry], error) {
-	entries, err := s.Plugins.Catalog(ctx, in.CatalogID, in.Search)
+func (h *handler) ListPluginCatalog(ctx context.Context, in protocol.ListPluginCatalogRequest) (*protocol.Page[protocol.CatalogEntry], error) {
+	entries, err := h.Plugins.Catalog(ctx, in.CatalogID, in.Search)
 	if err != nil {
 		return nil, directoryError(protocol.ErrInvalidParams, err)
 	}
-	return catalogPage(ctx, s, presentAll(entries, func(entry plugins.CatalogEntry) protocol.CatalogEntry {
+	return catalogPage(ctx, h, presentAll(entries, func(entry plugins.CatalogEntry) protocol.CatalogEntry {
 		return protocol.CatalogEntry{PluginLabel: protocol.PluginLabel(entry.Label), CatalogID: entry.Source.CatalogID, EntryID: entry.Source.EntryID, Name: entry.Name, Version: entry.Version, SHA256: entry.Source.SHA256.String()}
 	}), PluginsCatalog, in.PageQuery, []string{in.CatalogID, in.Search}, func(v protocol.CatalogEntry) string { return v.CatalogID + "\x00" + v.EntryID })
 }
 
-func (s *handler) ListPlugins(ctx context.Context, in protocol.ListPluginsRequest) (*protocol.Page[protocol.PluginInstallation], error) {
-	records, err := s.Plugins.List(ctx)
+func (h *handler) ListPlugins(ctx context.Context, in protocol.ListPluginsRequest) (*protocol.Page[protocol.PluginInstallation], error) {
+	records, err := h.Plugins.List(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -108,17 +108,17 @@ func (s *handler) ListPlugins(ctx context.Context, in protocol.ListPluginsReques
 		}
 		result = append(result, *presentInstallation(inspection))
 	}
-	return catalogPage(ctx, s, result, PluginsList, in.PageQuery, []any{in.InstallationID, in.Enabled}, func(v protocol.PluginInstallation) string { return v.ID })
+	return catalogPage(ctx, h, result, PluginsList, in.PageQuery, []any{in.InstallationID, in.Enabled}, func(v protocol.PluginInstallation) string { return v.ID })
 }
 
-func (s *handler) packageInput(ctx context.Context, in protocol.PackageSource) (plugins.PackageInput, error) {
+func (h *handler) packageInput(ctx context.Context, in protocol.PackageSource) (plugins.PackageInput, error) {
 	digest, err := parseReleaseDigest(in.SHA256)
 	if err != nil {
 		return plugins.PackageInput{}, err
 	}
 	input := plugins.PackageInput{Source: plugin.PackageSource{CatalogID: in.CatalogID, EntryID: in.EntryID, Ref: in.Ref, SHA256: digest}}
 	if in.Kind == protocol.PackageUpload {
-		content, err := readStagedContent(ctx, s.Store, in.Ref)
+		content, err := readStagedContent(ctx, h.Store, in.Ref)
 		if errors.Is(err, ErrContentGone) {
 			return input, protocol.ErrContentGone
 		}
@@ -175,43 +175,43 @@ func directoryError(refused protocol.ProblemKind, err error) error {
 	return err
 }
 
-func (s *handler) commitPluginInstall(ctx context.Context, in protocol.InstallPluginRequest, o atomicOutcome) error {
-	input, err := s.packageInput(ctx, in.Source)
+func (h *handler) commitPluginInstall(ctx context.Context, in protocol.InstallPluginRequest, o atomicOutcome) error {
+	input, err := h.packageInput(ctx, in.Source)
 	if err == nil {
-		err = s.Plugins.Install(ctx, plugins.InstallRequest{PackageInput: input, RequireIsolation: in.Isolated != nil && *in.Isolated}, o.installation())
+		err = h.Plugins.Install(ctx, plugins.InstallRequest{PackageInput: input, RequireIsolation: in.Isolated != nil && *in.Isolated}, o.installation())
 	}
 	return directoryError(protocol.ErrPackageInvalid, err)
 }
 
-func (s *handler) commitPluginStage(ctx context.Context, in protocol.StagePluginRequest, o atomicOutcome) error {
+func (h *handler) commitPluginStage(ctx context.Context, in protocol.StagePluginRequest, o atomicOutcome) error {
 	id, err := parseInstallationID(in.InstallationID)
 	if err != nil {
 		return err
 	}
-	input, err := s.packageInput(ctx, in.Source)
+	input, err := h.packageInput(ctx, in.Source)
 	if err == nil {
-		err = s.Plugins.Stage(ctx, plugins.InstallationTarget{ID: id, Version: in.Version}, input, o.installation())
+		err = h.Plugins.Stage(ctx, plugins.InstallationTarget{ID: id, Version: in.Version}, input, o.installation())
 	}
 	return directoryError(protocol.ErrPackageInvalid, err)
 }
 
-func (s *handler) commitPluginSelection(ctx context.Context, in protocol.SelectPluginRequest, o atomicOutcome) error {
+func (h *handler) commitPluginSelection(ctx context.Context, in protocol.SelectPluginRequest, o atomicOutcome) error {
 	id, digest, err := parseInstallationRelease(in.InstallationID, in.Release)
 	if err == nil {
-		err = s.Plugins.Select(ctx, plugins.InstallationTarget{ID: id, Version: in.Version}, digest, o.installation())
+		err = h.Plugins.Select(ctx, plugins.InstallationTarget{ID: id, Version: in.Version}, digest, o.installation())
 	}
 	return directoryError(protocol.ErrConfigInvalid, err)
 }
 
-func (s *handler) commitPluginManagement(ctx context.Context, in protocol.SetPluginManagementRequest, o atomicOutcome) error {
+func (h *handler) commitPluginManagement(ctx context.Context, in protocol.SetPluginManagementRequest, o atomicOutcome) error {
 	id, digest, err := parseInstallationRelease(in.InstallationID, in.Release)
 	if err != nil {
 		return err
 	}
-	return directoryError(protocol.ErrInvalidParams, s.Plugins.SetManagement(ctx, plugins.InstallationTarget{ID: id, Version: in.Version}, digest, plugin.Management(in.Management), o.installation()))
+	return directoryError(protocol.ErrInvalidParams, h.Plugins.SetManagement(ctx, plugins.InstallationTarget{ID: id, Version: in.Version}, digest, plugin.Management(in.Management), o.installation()))
 }
 
-func (s *handler) commitPluginReleaseTracking(ctx context.Context, in protocol.SetPluginReleaseTrackingRequest, o atomicOutcome) error {
+func (h *handler) commitPluginReleaseTracking(ctx context.Context, in protocol.SetPluginReleaseTrackingRequest, o atomicOutcome) error {
 	id, digest, err := parseInstallationRelease(in.InstallationID, in.Release)
 	if err != nil {
 		return err
@@ -223,18 +223,18 @@ func (s *handler) commitPluginReleaseTracking(ctx context.Context, in protocol.S
 			return protocol.ErrSourceUntrusted
 		}
 	}
-	return directoryError(protocol.ErrInvalidParams, s.Plugins.SetReleaseTracking(ctx, plugins.InstallationTarget{ID: id, Version: in.Version}, digest, catalog, o.installation()))
+	return directoryError(protocol.ErrInvalidParams, h.Plugins.SetReleaseTracking(ctx, plugins.InstallationTarget{ID: id, Version: in.Version}, digest, catalog, o.installation()))
 }
 
-func (s *handler) commitPluginEnablement(ctx context.Context, in protocol.SetPluginEnablementRequest, o atomicOutcome) error {
+func (h *handler) commitPluginEnablement(ctx context.Context, in protocol.SetPluginEnablementRequest, o atomicOutcome) error {
 	id, digest, err := parseInstallationRelease(in.InstallationID, in.Release)
 	if err == nil {
-		err = s.Plugins.SetEnablement(ctx, plugins.InstallationTarget{ID: id, Version: in.Version}, digest, in.Enabled, o.installation())
+		err = h.Plugins.SetEnablement(ctx, plugins.InstallationTarget{ID: id, Version: in.Version}, digest, in.Enabled, o.installation())
 	}
 	return directoryError(protocol.ErrConfigInvalid, err)
 }
 
-func (s *handler) commitPluginUninstall(ctx context.Context, in protocol.UninstallPluginRequest, o atomicOutcome) error {
+func (h *handler) commitPluginUninstall(ctx context.Context, in protocol.UninstallPluginRequest, o atomicOutcome) error {
 	id, err := parseInstallationID(in.InstallationID)
 	if err != nil {
 		return err
@@ -242,5 +242,5 @@ func (s *handler) commitPluginUninstall(ctx context.Context, in protocol.Uninsta
 	reply := atomicReply(o.complete, func(struct{}) ([]byte, error) {
 		return encodeAtomicResult(o.method, &protocol.Removed{ID: in.InstallationID, RemovedAt: time.Now().UTC()})
 	})
-	return directoryError(protocol.ErrInvalidParams, s.Plugins.Uninstall(ctx, plugins.InstallationTarget{ID: id, Version: in.Version}, reply))
+	return directoryError(protocol.ErrInvalidParams, h.Plugins.Uninstall(ctx, plugins.InstallationTarget{ID: id, Version: in.Version}, reply))
 }

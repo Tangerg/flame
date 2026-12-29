@@ -318,9 +318,9 @@ func startRunWithHeldHook(t *testing.T, event hook.Event) heldRunHook {
 	}
 }
 
-func (f heldRunHook) waitForHookFile(t *testing.T, marker string) {
+func (h heldRunHook) waitForHookFile(t *testing.T, marker string) {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(f.ctx, 5*time.Second)
+	ctx, cancel := context.WithTimeout(h.ctx, 5*time.Second)
 	defer cancel()
 	for {
 		if _, err := os.Stat(marker); !errors.Is(err, os.ErrNotExist) {
@@ -330,8 +330,8 @@ func (f heldRunHook) waitForHookFile(t *testing.T, marker string) {
 			return
 		}
 		select {
-		case <-f.watcher.Events:
-		case err := <-f.watcher.Errors:
+		case <-h.watcher.Events:
+		case err := <-h.watcher.Errors:
 			t.Fatalf("observe the installed hook: %v", err)
 		case <-ctx.Done():
 			t.Fatalf("the installed hook did not create %s", filepath.Base(marker))

@@ -15,15 +15,15 @@ import (
 )
 
 // answers are the decisions of a review that the Run still waits for.
-func (review *interruptReview) answers(source conversation.View) (conversation.InterruptDecisions, error) {
-	if !review.completed() {
+func (i *interruptReview) answers(source conversation.View) (conversation.InterruptDecisions, error) {
+	if !i.completed() {
 		return nil, errors.New("interrupt review is incomplete")
 	}
 	current, _ := source.ActiveRun()
-	if current.ID != review.decisions[0].Interrupt.Target().RootRunID || current.Status != protocol.RunStatusWaiting || !conversation.InterruptsEqual(source.Interrupts, review.decisions.Interrupts()) {
+	if current.ID != i.decisions[0].Interrupt.Target().RootRunID || current.Status != protocol.RunStatusWaiting || !conversation.InterruptsEqual(source.Interrupts, i.decisions.Interrupts()) {
 		return nil, errors.New("resume blocked: interrupt review no longer matches the waiting root")
 	}
-	return review.decisions, nil
+	return i.decisions, nil
 }
 
 func (r *runs) resumeInterrupts(review *interruptReview) {

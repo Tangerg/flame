@@ -18,7 +18,7 @@ type sideEvidence struct {
 
 // Blob ids belong to Git's object format. Public digests identify raw bytes
 // regardless of the repository hash algorithm.
-func (v treeComparison) attachDigests(files []diff.File, summary []comparisonFile) error {
+func (c treeComparison) attachDigests(files []diff.File, summary []comparisonFile) error {
 	var input strings.Builder
 	sides := map[string]sideEvidence{}
 	for _, value := range summary {
@@ -36,11 +36,11 @@ func (v treeComparison) attachDigests(files []diff.File, summary []comparisonFil
 	if input.Len() == 0 {
 		return nil
 	}
-	data, err := privateRead(v.query, strings.NewReader(input.String()), "cat-file", "--batch")
+	data, err := privateRead(c.query, strings.NewReader(input.String()), "cat-file", "--batch")
 	if err != nil {
 		return err
 	}
-	remaining := v.budget.Bytes
+	remaining := c.budget.Bytes
 	for len(data) > 0 {
 		head, body, ok := bytes.Cut(data, []byte{'\n'})
 		fields := strings.Fields(string(head))

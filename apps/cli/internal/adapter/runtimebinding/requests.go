@@ -53,7 +53,7 @@ func projectRequest(req protocol.Request, block conversation.Block) (conversatio
 	}
 }
 
-func (r *Connection) PreviewApproval(ctx context.Context, a conversation.Approval, d conversation.ApprovalAnswer) (*protocol.ApprovalPreview, error) {
+func (c *Connection) PreviewApproval(ctx context.Context, a conversation.Approval, d conversation.ApprovalAnswer) (*protocol.ApprovalPreview, error) {
 	if err := a.Accept(d); err != nil {
 		return nil, err
 	}
@@ -63,7 +63,7 @@ func (r *Connection) PreviewApproval(ctx context.Context, a conversation.Approva
 			rememberID = choice.ID
 		}
 	}
-	preview, err := r.client.PreviewApproval(ctx, protocol.PreviewRequest{
+	preview, err := c.client.PreviewApproval(ctx, protocol.PreviewRequest{
 		SessionKey: a.SessionKey, RequestID: a.RequestID, Condition: a.Condition, Decision: protocol.ApprovalRuleDecision(d.Decision),
 		Arguments: d.ArgumentOverride.JSON(), RememberID: rememberID,
 	})
@@ -89,12 +89,12 @@ func wireAnswer(decision conversation.InterruptDecision) (protocol.Answer, error
 	return answer, nil
 }
 
-func (r *Connection) RespondRun(decisions conversation.InterruptDecisions) mutation.Delivery[run.Admission] {
+func (c *Connection) RespondRun(decisions conversation.InterruptDecisions) mutation.Delivery[run.Admission] {
 	var target conversation.ReviewTarget
 	if len(decisions) != 0 {
 		target = decisions[0].Interrupt.Target()
 	}
-	return r.admission("runs.respond", run.Admission{SessionID: target.SessionID, RootRunID: target.RootRunID}, func(ctx context.Context, options protocol.CommandOptions) (run.Admission, error) {
+	return c.admission("runs.respond", run.Admission{SessionID: target.SessionID, RootRunID: target.RootRunID}, func(ctx context.Context, options protocol.CommandOptions) (run.Admission, error) {
 		if err := decisions.Validate(); err != nil {
 			return run.Admission{}, err
 		}
@@ -106,7 +106,7 @@ func (r *Connection) RespondRun(decisions conversation.InterruptDecisions) mutat
 			}
 			request.Answers = append(request.Answers, answer)
 		}
-		responded, err := r.client.RespondRun(ctx, request, options)
+		responded, err := c.client.RespondRun(ctx, request, options)
 		if err != nil {
 			return run.Admission{}, err
 		}

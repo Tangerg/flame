@@ -81,10 +81,10 @@ func (c *Coordinator) Steer(ctx context.Context, cmd SteerCommand) (identity.Ite
 	return itemID, nil
 }
 
-func (c *Segments) steerTarget(ctx context.Context, runID identity.RunID, segmentID identity.SegmentID) (ExecutorRef, error) {
+func (s *Segments) steerTarget(ctx context.Context, runID identity.RunID, segmentID identity.SegmentID) (ExecutorRef, error) {
 	// Keep the addressed owner even if the pump retires it during the read.
 	// The Run may have parked or ended while activation was in progress.
-	owner := c.registry.owner(runID)
+	owner := s.registry.owner(runID)
 	addressed := owner != nil && owner.segmentID == segmentID
 	var executor *ExecutorRef
 	if addressed {
@@ -94,7 +94,7 @@ func (c *Segments) steerTarget(ctx context.Context, runID identity.RunID, segmen
 			return ExecutorRef{}, err
 		}
 	}
-	current, found, err := c.runs.Run(ctx, runID)
+	current, found, err := s.runs.Run(ctx, runID)
 	if err != nil {
 		return ExecutorRef{}, fmt.Errorf("runs: read run %q: %w", runID, err)
 	}
@@ -107,7 +107,7 @@ func (c *Segments) steerTarget(ctx context.Context, runID identity.RunID, segmen
 	if !addressed {
 		return ExecutorRef{}, fmt.Errorf("%w: %q", ErrSegmentRecovering, segmentID)
 	}
-	if executor == nil || c.ControlState(current).Stopping {
+	if executor == nil || s.ControlState(current).Stopping {
 		return ExecutorRef{}, ErrRunStopping
 	}
 	return *executor, nil

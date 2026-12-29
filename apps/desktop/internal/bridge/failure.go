@@ -37,8 +37,8 @@ func Reject(code FailureCode, cause error) error {
 	return &DesktopFailure{Code: code, Message: cause.Error(), cause: cause}
 }
 
-func (e *DesktopFailure) Error() string { return e.Message }
-func (e *DesktopFailure) Unwrap() error { return e.cause }
+func (f *DesktopFailure) Error() string { return f.Message }
+func (f *DesktopFailure) Unwrap() error { return f.cause }
 
 // Wails transports one JSON cause per returned error. Preserve outer context
 // and cleanup failures without exposing native error objects to the renderer.

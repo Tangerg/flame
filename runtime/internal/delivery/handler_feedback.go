@@ -15,7 +15,7 @@ import (
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
-func (s *handler) commitFeedback(ctx context.Context, in protocol.FeedbackRequest, outcome atomicOutcome) error {
+func (h *handler) commitFeedback(ctx context.Context, in protocol.FeedbackRequest, outcome atomicOutcome) error {
 	complete := atomicReply(outcome.complete, func(note annotation.Entry) ([]byte, error) {
 		value, err := presentAnnotation(note)
 		if err != nil {
@@ -23,14 +23,14 @@ func (s *handler) commitFeedback(ctx context.Context, in protocol.FeedbackReques
 		}
 		return encodeAtomicResult(outcome.method, value)
 	})
-	cmd, err := s.feedbackCommand(ctx, in)
+	cmd, err := h.feedbackCommand(ctx, in)
 	if err != nil {
 		return err
 	}
-	err = s.Feedback.Record(ctx, cmd, func(ctx context.Context, write func(context.Context) (annotation.Entry, error)) error {
+	err = h.Feedback.Record(ctx, cmd, func(ctx context.Context, write func(context.Context) (annotation.Entry, error)) error {
 		return complete(ctx, func(tx context.Context) (annotation.Entry, error) {
 			// The item may have changed during external preparation.
-			if _, err := s.feedbackCommand(tx, in); err != nil {
+			if _, err := h.feedbackCommand(tx, in); err != nil {
 				return annotation.Entry{}, err
 			}
 			return write(tx)
@@ -66,7 +66,7 @@ func validSpan(text string, span protocol.Span) bool {
 	return valid(span.StartLine, span.StartColumn) && valid(span.EndLine, span.EndColumn) && (span.EndLine > span.StartLine || span.EndLine == span.StartLine && span.EndColumn > span.StartColumn)
 }
 
-func (s *handler) feedbackCommand(ctx context.Context, in protocol.FeedbackRequest) (feedback.Command, error) {
+func (h *handler) feedbackCommand(ctx context.Context, in protocol.FeedbackRequest) (feedback.Command, error) {
 	var zero feedback.Command
 
 	if in.Target.Type != "Item" || in.Target.ID == "" {
@@ -83,14 +83,14 @@ func (s *handler) feedbackCommand(ctx context.Context, in protocol.FeedbackReque
 	if err != nil {
 		return zero, protocol.InvalidParameters(err)
 	}
-	row, err := s.readItem(ctx, protocol.GetItemRequest{SessionKey: in.SessionKey, ItemID: in.Target.ID})
+	row, err := h.readItem(ctx, protocol.GetItemRequest{SessionKey: in.SessionKey, ItemID: in.Target.ID})
 	if errors.Is(err, protocol.ErrItemNotCommitted) {
 		return zero, protocol.ErrSourceUnsettled
 	}
 	if err != nil {
 		return zero, err
 	}
-	item, err := s.items().publicItem(ctx, row)
+	item, err := h.items().publicItem(ctx, row)
 	if err != nil {
 		return zero, err
 	}
@@ -113,7 +113,7 @@ func (s *handler) feedbackCommand(ctx context.Context, in protocol.FeedbackReque
 		}
 	}
 	if in.Location != nil {
-		if err := s.validateReviewLocation(ctx, in.SessionKey, *in.Location); err != nil {
+		if err := h.validateReviewLocation(ctx, in.SessionKey, *in.Location); err != nil {
 			return zero, err
 		}
 	}

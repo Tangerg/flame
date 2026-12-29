@@ -20,14 +20,14 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func (r *Connection) ReadRunTranscript(ctx context.Context, key protocol.SessionKey, runID string) ([]conversation.Block, error) {
+func (c *Connection) ReadRunTranscript(ctx context.Context, key protocol.SessionKey, runID string) ([]conversation.Block, error) {
 	request := protocol.ListItemsRequest{
 		SessionKey: key, RunID: runID,
 		IncludeChildren: new(false),
 		Order:           protocol.ItemOrderAsc,
 	}
 	var blocks []conversation.Block
-	for page, err := range r.itemPages(ctx, request) {
+	for page, err := range c.itemPages(ctx, request) {
 		if err != nil {
 			return nil, err
 		}
@@ -35,10 +35,10 @@ func (r *Connection) ReadRunTranscript(ctx context.Context, key protocol.Session
 			if item.RunID != runID {
 				return nil, runtimeContractViolation("list items for run %q returned item %q from %q", runID, item.ID, item.RunID)
 			}
-			if err := r.resolveItemBody(ctx, &item); err != nil {
+			if err := c.resolveItemBody(ctx, &item); err != nil {
 				return nil, err
 			}
-			block, err := r.projectItem(ctx, item)
+			block, err := c.projectItem(ctx, item)
 			if err != nil {
 				return nil, runtimeContractViolation("list run items: %v", err)
 			}
@@ -52,18 +52,18 @@ const openingPromptRuneLimit = 400
 
 // ReadOpeningPrompts returns the start of the prompt that opened each root Run.
 // A Run that Runtime opened by itself has none.
-func (r *Connection) ReadOpeningPrompts(ctx context.Context, key protocol.SessionKey) (map[string]string, error) {
+func (c *Connection) ReadOpeningPrompts(ctx context.Context, key protocol.SessionKey) (map[string]string, error) {
 	request := protocol.ListItemsRequest{
 		SessionKey: key, IncludeChildren: new(false), Kind: []protocol.ItemKind{protocol.ItemUser},
 		PageQuery: protocol.PageQuery{Limit: new(conversation.MaximumPageRows)}, Order: protocol.ItemOrderDesc,
 	}
 	prompts := make(map[string]string)
-	for page, err := range r.itemPages(ctx, request) {
+	for page, err := range c.itemPages(ctx, request) {
 		if err != nil {
 			return nil, err
 		}
 		for _, item := range page.Data {
-			if err := r.resolveItemBody(ctx, &item); err != nil {
+			if err := c.resolveItemBody(ctx, &item); err != nil {
 				return nil, err
 			}
 			if delivery := item.Body.Delivery; delivery == nil || delivery.Origin != protocol.DeliveryOpening {
@@ -88,13 +88,13 @@ func openingPrompt(blocks []protocol.Block) string {
 	return cmp.Or(strings.TrimSpace(strings.Join(prompt, "\n\n")), strings.Join(files, " "))
 }
 
-func (r *Connection) RecentAssistantReplies(ctx context.Context, key protocol.SessionKey) iter.Seq2[conversation.Block, error] {
+func (c *Connection) RecentAssistantReplies(ctx context.Context, key protocol.SessionKey) iter.Seq2[conversation.Block, error] {
 	request := protocol.ListItemsRequest{
 		SessionKey: key, IncludeChildren: new(false), Kind: []protocol.ItemKind{protocol.ItemAssistant},
 		Order: protocol.ItemOrderDesc,
 	}
 	return func(yield func(conversation.Block, error) bool) {
-		for page, err := range r.itemPages(ctx, request) {
+		for page, err := range c.itemPages(ctx, request) {
 			if err != nil {
 				yield(conversation.Block{}, err)
 				return
@@ -103,14 +103,14 @@ func (r *Connection) RecentAssistantReplies(ctx context.Context, key protocol.Se
 				if item.Kind != protocol.ItemAssistant || item.State != protocol.ItemSettled {
 					continue
 				}
-				if err := r.resolveItemBody(ctx, &item); err != nil {
+				if err := c.resolveItemBody(ctx, &item); err != nil {
 					yield(conversation.Block{}, err)
 					return
 				}
 				if item.Body.Phase != protocol.MessagePhaseFinalAnswer {
 					continue
 				}
-				reply, err := r.projectItem(ctx, item)
+				reply, err := c.projectItem(ctx, item)
 				if err != nil {
 					yield(conversation.Block{}, runtimeContractViolation("read assistant reply: %v", err))
 					return
@@ -123,13 +123,13 @@ func (r *Connection) RecentAssistantReplies(ctx context.Context, key protocol.Se
 	}
 }
 
-func (r *Connection) itemPages(ctx context.Context, first protocol.ListItemsRequest) iter.Seq2[*protocol.ItemPage, error] {
+func (c *Connection) itemPages(ctx context.Context, first protocol.ListItemsRequest) iter.Seq2[*protocol.ItemPage, error] {
 	return func(yield func(*protocol.ItemPage, error) bool) {
 		request := first
 		pages := pagination.FromCursor(request.Cursor)
 		for {
 			request.Cursor = pages.Cursor()
-			page, err := r.readItemPage(ctx, request, &pages)
+			page, err := c.readItemPage(ctx, request, &pages)
 			if !yield(page, err) || err != nil || page.NextCursor == "" {
 				return
 			}
@@ -137,8 +137,8 @@ func (r *Connection) itemPages(ctx context.Context, first protocol.ListItemsRequ
 	}
 }
 
-func (r *Connection) readItemPage(ctx context.Context, request protocol.ListItemsRequest, pages *pagination.Traversal) (*protocol.ItemPage, error) {
-	page, err := r.client.ListItems(ctx, request)
+func (c *Connection) readItemPage(ctx context.Context, request protocol.ListItemsRequest, pages *pagination.Traversal) (*protocol.ItemPage, error) {
+	page, err := c.client.ListItems(ctx, request)
 	if err != nil {
 		return nil, classifyError(err)
 	}
@@ -151,9 +151,9 @@ func (r *Connection) readItemPage(ctx context.Context, request protocol.ListItem
 	return page, nil
 }
 
-func (r *Connection) resolveItemBody(ctx context.Context, item *protocol.Item) error {
+func (c *Connection) resolveItemBody(ctx context.Context, item *protocol.Item) error {
 	if item.Body.Type == protocol.BodyDeferred {
-		data, err := r.readContent(ctx, item.Body.Content)
+		data, err := c.readContent(ctx, item.Body.Content)
 		if err != nil {
 			return err
 		}
@@ -166,7 +166,7 @@ func (r *Connection) resolveItemBody(ctx context.Context, item *protocol.Item) e
 	return nil
 }
 
-func (r *Connection) projectItem(ctx context.Context, item protocol.Item) (conversation.Block, error) {
+func (c *Connection) projectItem(ctx context.Context, item protocol.Item) (conversation.Block, error) {
 	body := item.Body
 	b := conversation.Block{EvidenceDigest: item.EvidenceDigest, ID: item.ID, RunID: item.RunID, CreatedAt: item.CreatedAt, Status: conversation.BlockStatusCompleted}
 	switch body.Type {
@@ -185,11 +185,11 @@ func (r *Connection) projectItem(ctx context.Context, item protocol.Item) (conve
 		if item.Kind == protocol.ItemUser {
 			b.Kind = conversation.BlockUser
 		}
-		if err := r.messageContent(ctx, &b, body.Blocks); err != nil {
+		if err := c.messageContent(ctx, &b, body.Blocks); err != nil {
 			return conversation.Block{}, err
 		}
 	case protocol.BodyTool:
-		tool, err := r.projectTool(ctx, item)
+		tool, err := c.projectTool(ctx, item)
 		if err != nil {
 			return conversation.Block{}, err
 		}
@@ -214,7 +214,7 @@ func (r *Connection) projectItem(ctx context.Context, item protocol.Item) (conve
 	return b, nil
 }
 
-func (r *Connection) messageContent(ctx context.Context, b *conversation.Block, parts []protocol.Block) error {
+func (c *Connection) messageContent(ctx context.Context, b *conversation.Block, parts []protocol.Block) error {
 	var prose strings.Builder
 	var notes, prompt []string
 	for i, part := range parts {
@@ -239,7 +239,7 @@ func (r *Connection) messageContent(ctx context.Context, b *conversation.Block, 
 			kind := protocol.InputAttachment
 			if part.Kind == protocol.BlockImage {
 				kind = protocol.InputImage
-				data, err := r.readContent(ctx, ref)
+				data, err := c.readContent(ctx, ref)
 				if err != nil {
 					return err
 				}
@@ -279,7 +279,7 @@ func (r *Connection) messageContent(ctx context.Context, b *conversation.Block, 
 	return nil
 }
 
-func (r *Connection) projectTool(ctx context.Context, item protocol.Item) (conversation.ToolCall, error) {
+func (c *Connection) projectTool(ctx context.Context, item protocol.Item) (conversation.ToolCall, error) {
 	body := item.Body
 	if body.Tool == nil || body.Target == nil {
 		return conversation.ToolCall{}, errors.New("tool identity missing")
@@ -312,7 +312,7 @@ func (r *Connection) projectTool(ctx context.Context, item protocol.Item) (conve
 	summarizeToolArguments(&tool, *body.Target)
 	tool.ResultJSON = bytes.Clone(body.Structured)
 	if body.ResultRef != nil {
-		data, err := r.readContent(ctx, body.ResultRef)
+		data, err := c.readContent(ctx, body.ResultRef)
 		if err != nil {
 			return tool, err
 		}
@@ -326,7 +326,7 @@ func (r *Connection) projectTool(ctx context.Context, item protocol.Item) (conve
 		var text []string
 		for _, part := range body.Result {
 			if part.Kind == protocol.BlockExcerpt {
-				data, err := r.readContent(ctx, part.Content)
+				data, err := c.readContent(ctx, part.Content)
 				if err != nil {
 					return tool, err
 				}

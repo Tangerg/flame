@@ -64,30 +64,30 @@ type taskCheckout struct {
 
 func taskRecordName(id string) string { return id + taskRecordSuffix }
 
-func (b *TaskWorktrees) checkoutPath(id string) string { return filepath.Join(b.root, id) }
+func (w *TaskWorktrees) checkoutPath(id string) string { return filepath.Join(w.root, id) }
 
-func (b *TaskWorktrees) CheckoutPath(id string) (string, error) {
+func (w *TaskWorktrees) CheckoutPath(id string) (string, error) {
 	if !isTaskID(id) {
 		return "", work.ErrTaskWorktreeNotFound
 	}
-	return b.checkoutPath(id), nil
+	return w.checkoutPath(id), nil
 }
 
-func (b *TaskWorktrees) taskRepository(ctx context.Context, source session.Workspace) (string, error) {
+func (w *TaskWorktrees) taskRepository(ctx context.Context, source session.Workspace) (string, error) {
 	if err := directoryid.Verify(source); err != nil {
 		return "", errors.Join(work.ErrTaskWorktreeChanged, err)
 	}
-	root, err := b.git.WorktreeRoot(ctx, source.Path())
+	root, err := w.git.WorktreeRoot(ctx, source.Path())
 	if err != nil || root == "" {
 		return "", errors.Join(work.ErrVCSUnavailable, err)
 	}
 	if root != source.Path() {
 		return "", work.ErrTaskWorktreeInput
 	}
-	if _, inside := filesystem.RelativeTo(root, b.root); inside {
+	if _, inside := filesystem.RelativeTo(root, w.root); inside {
 		return "", fmt.Errorf("%w: task storage must be outside the source checkout", work.ErrTaskWorktreeInput)
 	}
-	return b.git.commonDirectory(ctx, root)
+	return w.git.commonDirectory(ctx, root)
 }
 
 func newTaskID() (string, error) {
@@ -98,11 +98,11 @@ func newTaskID() (string, error) {
 	return hex.EncodeToString(key[:]), nil
 }
 
-func (b *TaskWorktrees) Classify(id, path string) (work.TaskState, error) {
-	if filepath.Dir(path) != b.root || !isTaskID(filepath.Base(path)) {
+func (w *TaskWorktrees) Classify(id, path string) (work.TaskState, error) {
+	if filepath.Dir(path) != w.root || !isTaskID(filepath.Base(path)) {
 		return 0, nil
 	}
-	task, err := b.openCheckout(filepath.Base(path))
+	task, err := w.openCheckout(filepath.Base(path))
 	if errors.Is(err, work.ErrTaskWorktreeNotFound) {
 		return 0, nil
 	}
@@ -115,8 +115,8 @@ func (b *TaskWorktrees) Classify(id, path string) (work.TaskState, error) {
 	return task.record.State, nil
 }
 
-func (b *TaskWorktrees) List(ctx context.Context, filter work.TaskFilter) (work.TaskCatalog, error) {
-	records, err := b.taskRecords(ctx)
+func (w *TaskWorktrees) List(ctx context.Context, filter work.TaskFilter) (work.TaskCatalog, error) {
+	records, err := w.taskRecords(ctx)
 	if err != nil {
 		return work.TaskCatalog{}, err
 	}
@@ -134,7 +134,7 @@ func (b *TaskWorktrees) List(ctx context.Context, filter work.TaskFilter) (work.
 		if err := ctx.Err(); err != nil {
 			return work.TaskCatalog{}, err
 		}
-		task, err := b.checkout(record).Inspect(ctx)
+		task, err := w.checkout(record).Inspect(ctx)
 		if err != nil {
 			return work.TaskCatalog{}, err
 		}
@@ -143,8 +143,8 @@ func (b *TaskWorktrees) List(ctx context.Context, filter work.TaskFilter) (work.
 	return catalog, nil
 }
 
-func (b *TaskWorktrees) taskRecords(ctx context.Context) ([]taskRecord, error) {
-	root, err := os.OpenRoot(b.root)
+func (w *TaskWorktrees) taskRecords(ctx context.Context) ([]taskRecord, error) {
+	root, err := os.OpenRoot(w.root)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, nil
 	}
@@ -177,19 +177,19 @@ func (b *TaskWorktrees) taskRecords(ctx context.Context) ([]taskRecord, error) {
 	return records, nil
 }
 
-func (b *TaskWorktrees) OpenCheckout(id string) (work.TaskCheckout, error) {
-	checkout, err := b.openCheckout(id)
+func (w *TaskWorktrees) OpenCheckout(id string) (work.TaskCheckout, error) {
+	checkout, err := w.openCheckout(id)
 	if err != nil {
 		return nil, err
 	}
 	return checkout, nil
 }
 
-func (b *TaskWorktrees) openCheckout(id string) (*taskCheckout, error) {
+func (w *TaskWorktrees) openCheckout(id string) (*taskCheckout, error) {
 	if !isTaskID(id) {
 		return nil, work.ErrTaskWorktreeNotFound
 	}
-	root, err := os.OpenRoot(b.root)
+	root, err := os.OpenRoot(w.root)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, work.ErrTaskWorktreeNotFound
 	}
@@ -201,7 +201,7 @@ func (b *TaskWorktrees) openCheckout(id string) (*taskCheckout, error) {
 	if err != nil {
 		return nil, err
 	}
-	return b.checkout(record), nil
+	return w.checkout(record), nil
 }
 
 func readTaskRecord(root *os.Root, id string) (taskRecord, error) {
@@ -223,8 +223,8 @@ func readTaskRecord(root *os.Root, id string) (taskRecord, error) {
 	return record, nil
 }
 
-func (b *TaskWorktrees) checkout(record taskRecord) *taskCheckout {
-	return &taskCheckout{path: b.checkoutPath(record.ID), record: record, git: b.git}
+func (w *TaskWorktrees) checkout(record taskRecord) *taskCheckout {
+	return &taskCheckout{path: w.checkoutPath(record.ID), record: record, git: w.git}
 }
 
 func (t *taskCheckout) SourcePath() string { return t.record.Source }

@@ -34,8 +34,8 @@ const (
 
 type ProblemKind string
 
-func (kind ProblemKind) Code() string  { return string(kind) }
-func (kind ProblemKind) Error() string { return kind.Code() }
+func (k ProblemKind) Code() string  { return string(k) }
+func (k ProblemKind) Error() string { return k.Code() }
 
 const (
 	ErrParseError            = ProblemKind("parse_error")

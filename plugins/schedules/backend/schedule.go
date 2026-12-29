@@ -77,24 +77,24 @@ func modelTools(schedules definitions, firings *runs) ([]pluginsdk.Tool, error) 
 	return []pluginsdk.Tool{list, create, update, remove, run}, errors.Join(listErr, createErr, updateErr, removeErr, runErr)
 }
 
-func (in createScheduleArgs) draft(hostTimeZone func() (string, error)) (schedule.Draft, error) {
-	selection, err := flamemodel.NewWithReasoningEffort(in.Provider, in.Model, in.ReasoningEffort)
+func (a createScheduleArgs) draft(hostTimeZone func() (string, error)) (schedule.Draft, error) {
+	selection, err := flamemodel.NewWithReasoningEffort(a.Provider, a.Model, a.ReasoningEffort)
 	if err != nil {
 		return schedule.Draft{}, fmt.Errorf("%s: %w", createScheduleTool, err)
 	}
-	timeZone := in.TimeZone
+	timeZone := a.TimeZone
 	if timeZone == "" {
 		if timeZone, err = hostTimeZone(); err != nil {
 			return schedule.Draft{}, fmt.Errorf("%s: %w; set time_zone", createScheduleTool, schedule.ErrInvalidTimeZone.Wrap(err))
 		}
 	}
 	return schedule.Draft{
-		Title:          in.Title,
-		Instructions:   in.Instructions,
-		CWD:            in.CWD,
-		ProjectID:      in.ProjectID,
+		Title:          a.Title,
+		Instructions:   a.Instructions,
+		CWD:            a.CWD,
+		ProjectID:      a.ProjectID,
 		ModelSelection: selection,
-		Cron:           in.Cron,
+		Cron:           a.Cron,
 		TimeZone:       timeZone,
 		Enabled:        true,
 	}, nil

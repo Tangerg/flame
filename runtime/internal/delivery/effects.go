@@ -27,7 +27,7 @@ func presentEffects(items []transcript.Item) []protocol.Effect {
 	return effects
 }
 
-func (s *handler) commitAcknowledgement(ctx context.Context, in protocol.AcknowledgeEffectsRequest, outcome atomicOutcome) error {
+func (h *handler) commitAcknowledgement(ctx context.Context, in protocol.AcknowledgeEffectsRequest, outcome atomicOutcome) error {
 	id, err := sessionParameter(in.SessionID)
 	if err != nil {
 		return err
@@ -41,7 +41,7 @@ func (s *handler) commitAcknowledgement(ctx context.Context, in protocol.Acknowl
 	reply := atomicReply(outcome.complete, func(acknowledged []transcript.Item) ([]byte, error) {
 		return encodeAtomicResult(outcome.method, &protocol.AcknowledgedEffects{Effects: presentEffects(acknowledged)})
 	})
-	err = s.Sessions.AcknowledgeOutcomes(ctx, id, in.HistoryID, calls, reply)
+	err = h.Sessions.AcknowledgeOutcomes(ctx, id, in.HistoryID, calls, reply)
 	switch {
 	case errors.Is(err, sessions.ErrOutcomeKnown):
 		return protocol.ErrNotFound

@@ -32,10 +32,10 @@ type githubBackend struct {
 
 type githubUpstream struct{ *httptest.Server }
 
-func (s githubUpstream) RoundTrip(request *http.Request) (*http.Response, error) {
+func (u githubUpstream) RoundTrip(request *http.Request) (*http.Response, error) {
 	local := request.Clone(request.Context())
-	local.URL.Scheme, local.URL.Host = "http", s.Listener.Addr().String()
-	return s.Client().Transport.RoundTrip(local)
+	local.URL.Scheme, local.URL.Host = "http", u.Listener.Addr().String()
+	return u.Client().Transport.RoundTrip(local)
 }
 
 func openGitHub(t *testing.T, upstream *httptest.Server, database, gitOrigin string) *githubBackend {

@@ -45,18 +45,18 @@ func (s Session) StartTarget() (protocol.StartTarget, error) {
 	return protocol.StartTarget{Kind: protocol.StartExisting, SessionID: s.ID, HistoryID: s.HistoryID, Condition: action.Condition}, nil
 }
 
-func (s Card) DefaultModel() protocol.SessionModel {
-	if s.Defaults.Model == nil {
+func (c Card) DefaultModel() protocol.SessionModel {
+	if c.Defaults.Model == nil {
 		return protocol.SessionModel{}
 	}
-	return *s.Defaults.Model
+	return *c.Defaults.Model
 }
 
-func (s Card) LastEnding() runoutcome.Kind {
-	if s.LastRootOutcome == nil {
+func (c Card) LastEnding() runoutcome.Kind {
+	if c.LastRootOutcome == nil {
 		return ""
 	}
-	return s.LastRootOutcome.Kind
+	return c.LastRootOutcome.Kind
 }
 
 type ModelRef struct {
@@ -160,8 +160,8 @@ type DeleteSession struct {
 	LatestRootID string
 }
 
-func (s Card) Deletion() DeleteSession {
-	return DeleteSession{SessionID: s.ID, HistoryID: s.HistoryID, Version: s.Version, LatestRootID: s.LastRootID}
+func (c Card) Deletion() DeleteSession {
+	return DeleteSession{SessionID: c.ID, HistoryID: c.HistoryID, Version: c.Version, LatestRootID: c.LastRootID}
 }
 
 func (d DeleteSession) Validate() error {

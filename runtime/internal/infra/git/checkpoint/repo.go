@@ -93,20 +93,20 @@ type sourceRepositorySeed struct {
 	cwd     string
 }
 
-func (seed sourceRepositorySeed) apply() error {
-	sourceObjects, present, err := seed.sourceObjectStore()
+func (s sourceRepositorySeed) apply() error {
+	sourceObjects, present, err := s.sourceObjectStore()
 	if err != nil || !present {
 		return err
 	}
-	alternates, err := seed.resolveAlternates(sourceObjects)
+	alternates, err := s.resolveAlternates(sourceObjects)
 	if err != nil {
 		return err
 	}
-	return seed.writeAlternates(alternates)
+	return s.writeAlternates(alternates)
 }
 
-func (seed sourceRepositorySeed) sourceObjectStore() (string, bool, error) {
-	sourceObjects, err := gitIn(seed.ctx, seed.command, seed.cwd, "rev-parse", "--path-format=absolute", "--git-path", "objects")
+func (s sourceRepositorySeed) sourceObjectStore() (string, bool, error) {
+	sourceObjects, err := gitIn(s.ctx, s.command, s.cwd, "rev-parse", "--path-format=absolute", "--git-path", "objects")
 	if err != nil {
 		return "", false, fmt.Errorf("checkpoint: discover source object store: %w", err)
 	}
@@ -126,17 +126,17 @@ func (seed sourceRepositorySeed) sourceObjectStore() (string, bool, error) {
 	return sourceObjects, true, nil
 }
 
-func (seed sourceRepositorySeed) resolveAlternates(sourceObjects string) ([]string, error) {
+func (s sourceRepositorySeed) resolveAlternates(sourceObjects string) ([]string, error) {
 	// Share the real object DB plus any store it already borrows, keeping only
 	// stores that still exist so the chain resolves. Git interprets relative
 	// entries relative to the object database that owns the alternates file.
 	alternates := []string{sourceObjects}
-	data, err := readSourceAlternates(seed.ctx, alternatesFile(sourceObjects))
+	data, err := readSourceAlternates(s.ctx, alternatesFile(sourceObjects))
 	if err != nil {
 		return nil, fmt.Errorf("checkpoint: read source alternates: %w", err)
 	}
 	for line := range strings.SplitSeq(strings.TrimSpace(string(data)), "\n") {
-		if err := frame.ContextError(seed.ctx); err != nil {
+		if err := frame.ContextError(s.ctx); err != nil {
 			return nil, err
 		}
 		alternate, present, err := resolveSourceAlternate(sourceObjects, line)
@@ -176,11 +176,11 @@ func resolveSourceAlternate(sourceObjects, line string) (string, bool, error) {
 	return alternate, info.IsDir(), nil
 }
 
-func (seed sourceRepositorySeed) writeAlternates(alternates []string) error {
-	if err := frame.ContextError(seed.ctx); err != nil {
+func (s sourceRepositorySeed) writeAlternates(alternates []string) error {
+	if err := frame.ContextError(s.ctx); err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(alternatesFile(objectDatabase(seed.gitDir))), filesystem.SharedDirectoryMode); err != nil {
+	if err := os.MkdirAll(filepath.Dir(alternatesFile(objectDatabase(s.gitDir))), filesystem.SharedDirectoryMode); err != nil {
 		return fmt.Errorf("checkpoint: create alternates directory: %w", err)
 	}
 	encodedAlternates := []byte(strings.Join(alternates, "\n") + "\n")
@@ -190,7 +190,7 @@ func (seed sourceRepositorySeed) writeAlternates(alternates []string) error {
 			errSnapshotTooLarge, maxSourceAlternatesBytes,
 		)
 	}
-	if err := os.WriteFile(alternatesFile(objectDatabase(seed.gitDir)), encodedAlternates, filesystem.SharedFileMode); err != nil {
+	if err := os.WriteFile(alternatesFile(objectDatabase(s.gitDir)), encodedAlternates, filesystem.SharedFileMode); err != nil {
 		return fmt.Errorf("checkpoint: write source alternates: %w", err)
 	}
 	return nil

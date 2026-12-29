@@ -23,21 +23,21 @@ var rowKinds = wireVocabulary[diff.RowType, protocol.DiffRowKind]{
 	{diff.RowHunk, protocol.DiffRowHunk}, {diff.RowContext, protocol.DiffRowContext}, {diff.RowAdded, protocol.DiffRowAdded}, {diff.RowDeleted, protocol.DiffRowDeleted},
 }
 
-func (s *handler) comparison(ctx context.Context, workspace string, mode protocol.ComparisonMode) (protocol.Comparison, *workspaceapp.Comparison, error) {
+func (h *handler) comparison(ctx context.Context, workspace string, mode protocol.ComparisonMode) (protocol.Comparison, *workspaceapp.Comparison, error) {
 	var out protocol.Comparison
 	kind, ok := comparisonModes.domain(mode)
 	if !ok || workspace == "" {
 		return out, nil, protocol.ErrInvalidParams
 	}
-	location, err := s.WorkspaceDiscovery.Require(ctx, workspace)
+	location, err := h.WorkspaceDiscovery.Require(ctx, workspace)
 	if err != nil {
 		return out, nil, comparisonError(err)
 	}
-	value, err := s.WorkspaceVCS.Compare(ctx, location.Path(), kind)
+	value, err := h.WorkspaceVCS.Compare(ctx, location.Path(), kind)
 	if err != nil || value == nil {
 		return out, nil, comparisonError(err)
 	}
-	if _, err := s.WorkspaceDiscovery.Require(ctx, workspace); err != nil {
+	if _, err := h.WorkspaceDiscovery.Require(ctx, workspace); err != nil {
 		return out, nil, protocol.ErrWorkspaceChanged
 	}
 	out = protocol.Comparison{WorkspaceID: workspace, RepositoryID: value.RepositoryID, Mode: mode, Branch: value.Branch, Head: value.Head, IndexDigest: value.IndexDigest, TreeDigest: value.TreeDigest, After: protocol.AfterWorktree, Before: protocol.BeforeHead}
@@ -65,28 +65,28 @@ func comparisonError(err error) error {
 	return wireWorkspaceError(workspaceTargetError(err, protocol.ErrWorkspaceChanged))
 }
 
-func (s *handler) GetWorkspaceCheckout(ctx context.Context, in protocol.WorkspaceRequest) (*protocol.Checkout, error) {
-	checkout, err := s.checkout(ctx, in)
+func (h *handler) GetWorkspaceCheckout(ctx context.Context, in protocol.WorkspaceRequest) (*protocol.Checkout, error) {
+	checkout, err := h.checkout(ctx, in)
 	if errors.Is(err, protocol.ErrWorkspaceChanged) || errors.Is(err, protocol.ErrVcsUnavailable) {
 		return nil, protocol.NewFailure(protocol.ErrWorkspaceUnavailable, "the current checkout is unavailable", err)
 	}
 	return checkout, err
 }
 
-func (s *handler) checkout(ctx context.Context, in protocol.WorkspaceRequest) (*protocol.Checkout, error) {
-	comparison, state, err := s.comparison(ctx, in.WorkspaceID, protocol.CompareAll)
+func (h *handler) checkout(ctx context.Context, in protocol.WorkspaceRequest) (*protocol.Checkout, error) {
+	comparison, state, err := h.comparison(ctx, in.WorkspaceID, protocol.CompareAll)
 	if err != nil || state == nil {
 		return nil, err
 	}
-	branch, url, err := s.WorkspaceVCS.Upstream(ctx, state.Checkout)
+	branch, url, err := h.WorkspaceVCS.Upstream(ctx, state.Checkout)
 	if err != nil {
 		return nil, comparisonError(err)
 	}
 	return &protocol.Checkout{WorkspaceID: in.WorkspaceID, RepositoryID: state.RepositoryID, Revision: comparison.Revision, Branch: state.Branch, Head: state.Head, Detached: state.Branch == "" && state.Head != "", Linked: state.Linked, Dirty: len(state.Files) > 0, UpstreamBranch: branch, UpstreamURL: url, ObservedAt: time.Now().UTC()}, nil
 }
 
-func (s *handler) checkCheckoutRevision(ctx context.Context, workspaceID, revision string) error {
-	comparison, state, err := s.comparison(ctx, workspaceID, protocol.CompareAll)
+func (h *handler) checkCheckoutRevision(ctx context.Context, workspaceID, revision string) error {
+	comparison, state, err := h.comparison(ctx, workspaceID, protocol.CompareAll)
 	if err != nil {
 		return err
 	}
@@ -104,8 +104,8 @@ func presentChange(comparison protocol.Comparison, value diff.Change) protocol.F
 	return change
 }
 
-func (s *handler) currentComparison(ctx context.Context, workspaceID string, mode protocol.ComparisonMode, revision string) (protocol.Comparison, []diff.File, error) {
-	comparison, state, err := s.comparison(ctx, workspaceID, mode)
+func (h *handler) currentComparison(ctx context.Context, workspaceID string, mode protocol.ComparisonMode, revision string) (protocol.Comparison, []diff.File, error) {
+	comparison, state, err := h.comparison(ctx, workspaceID, mode)
 	if err != nil {
 		return protocol.Comparison{}, nil, err
 	}
@@ -118,16 +118,16 @@ func (s *handler) currentComparison(ctx context.Context, workspaceID string, mod
 	return comparison, state.Files, nil
 }
 
-func (s *handler) ListChanges(ctx context.Context, in protocol.ListChangesRequest) (*protocol.Changes, error) {
-	size, position, err := s.pageRequest(ctx, in.PageQuery)
+func (h *handler) ListChanges(ctx context.Context, in protocol.ListChangesRequest) (*protocol.Changes, error) {
+	size, position, err := h.pageRequest(ctx, in.PageQuery)
 	if err != nil {
 		return nil, err
 	}
-	comparison, files, err := s.currentComparison(ctx, in.WorkspaceID, in.Mode, in.Revision)
+	comparison, files, err := h.currentComparison(ctx, in.WorkspaceID, in.Mode, in.Revision)
 	if err != nil {
 		return nil, err
 	}
-	page, err := revisionPage(ctx, s, WorkspaceChangesList, position, comparison.Revision, []string{in.WorkspaceID, string(in.Mode)}, len(files), size, func(i int) protocol.FileChange { return presentChange(comparison, files[i].Change) })
+	page, err := revisionPage(ctx, h, WorkspaceChangesList, position, comparison.Revision, []string{in.WorkspaceID, string(in.Mode)}, len(files), size, func(i int) protocol.FileChange { return presentChange(comparison, files[i].Change) })
 	if errors.Is(err, protocol.ErrCursorExpired) {
 		return nil, protocol.ErrWorkspaceChanged
 	}
@@ -170,11 +170,11 @@ func revisionPage[T any](ctx context.Context, s *handler, method Name, cursor, r
 	return protocol.NewPageWithCursor(rows, s.pageCursor(ctx, next)), nil
 }
 
-func (s *handler) GetDiff(ctx context.Context, in protocol.GetDiffRequest) (*protocol.Diff, error) {
+func (h *handler) GetDiff(ctx context.Context, in protocol.GetDiffRequest) (*protocol.Diff, error) {
 	if in.Format != protocol.DiffFormatRows && in.Format != protocol.DiffFormatUnified && in.Format != protocol.DiffFormatSummary {
 		return nil, protocol.ErrInvalidParams
 	}
-	comparison, files, err := s.currentComparison(ctx, in.WorkspaceID, in.Mode, in.Revision)
+	comparison, files, err := h.currentComparison(ctx, in.WorkspaceID, in.Mode, in.Revision)
 	if err != nil {
 		return nil, err
 	}
@@ -226,7 +226,7 @@ func (s *handler) GetDiff(ctx context.Context, in protocol.GetDiffRequest) (*pro
 		return nil, err
 	}
 	if len(data) > maxInlineWindowBytes {
-		manifest, err := s.publishContent(ctx, "result", "diff.json", "application/json", data)
+		manifest, err := h.publishContent(ctx, "result", "diff.json", "application/json", data)
 		if err != nil {
 			return nil, err
 		}
@@ -236,8 +236,8 @@ func (s *handler) GetDiff(ctx context.Context, in protocol.GetDiffRequest) (*pro
 	return out, nil
 }
 
-func (s *handler) checkedComparison(ctx context.Context, expected protocol.Comparison) ([]diff.File, error) {
-	current, value, err := s.comparison(ctx, expected.WorkspaceID, expected.Mode)
+func (h *handler) checkedComparison(ctx context.Context, expected protocol.Comparison) ([]diff.File, error) {
+	current, value, err := h.comparison(ctx, expected.WorkspaceID, expected.Mode)
 	if err != nil {
 		return nil, err
 	}
@@ -247,7 +247,7 @@ func (s *handler) checkedComparison(ctx context.Context, expected protocol.Compa
 	return value.Files, nil
 }
 
-func (s *handler) validateReviewLocation(ctx context.Context, key protocol.SessionKey, location protocol.ReviewLocation) error {
+func (h *handler) validateReviewLocation(ctx context.Context, key protocol.SessionKey, location protocol.ReviewLocation) error {
 	if location.FirstLine < 1 || location.LastLine < location.FirstLine {
 		return protocol.ErrLocationInvalid
 	}
@@ -255,14 +255,14 @@ func (s *handler) validateReviewLocation(ctx context.Context, key protocol.Sessi
 	if err != nil {
 		return err
 	}
-	info, err := s.Sessions.Info(ctx, session)
+	info, err := h.Sessions.Info(ctx, session)
 	if err != nil {
 		return wireSessionErr(err)
 	}
 	if info.Session.Workspace().ID() != location.Comparison.WorkspaceID {
 		return protocol.ErrLocationInvalid
 	}
-	files, err := s.checkedComparison(ctx, location.Comparison)
+	files, err := h.checkedComparison(ctx, location.Comparison)
 	if err != nil {
 		return err
 	}

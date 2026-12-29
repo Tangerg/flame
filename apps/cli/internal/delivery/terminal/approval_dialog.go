@@ -60,8 +60,8 @@ type approvalOffer struct {
 	action approvalAction
 }
 
-func (action approvalAction) answer(reason string, override *conversation.ToolArgumentOverride) conversation.ApprovalAnswer {
-	decision := conversation.ApprovalAnswer{Decision: action.decision, Remember: action.remember}
+func (a approvalAction) answer(reason string, override *conversation.ToolArgumentOverride) conversation.ApprovalAnswer {
+	decision := conversation.ApprovalAnswer{Decision: a.decision, Remember: a.remember}
 	if decision.Decision == protocol.DecisionDeny {
 		decision.Reason = strings.TrimSpace(reason)
 	} else {
@@ -262,16 +262,16 @@ func (a *approvalPane) decision() text.Line {
 	return a.choice.action().heading(a.theme, a.edited)
 }
 
-func (action approvalAction) heading(theme kit.Theme, edited bool) text.Line {
+func (a approvalAction) heading(theme kit.Theme, edited bool) text.Line {
 	style := theme.Success
-	switch action.decision {
+	switch a.decision {
 	case protocol.DecisionAllow:
 	case protocol.DecisionDeny:
 		style = theme.Danger
 	default:
 		style = theme.Accent
 	}
-	verdict, scope := action.label(edited)
+	verdict, scope := a.label(edited)
 	return append(text.Of(verdict, style), text.Of(scope, theme.Warning)...)
 }
 

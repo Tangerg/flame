@@ -100,19 +100,19 @@ type ControlState struct {
 	Recovering bool
 }
 
-func (c *Segments) ControlState(value run.Run) ControlState {
+func (s *Segments) ControlState(value run.Run) ControlState {
 	if value.State().IsTerminal() {
 		return ControlState{}
 	}
-	return c.controlState(value.ID(), value.Lineage().TreeRootID(value.ID()), value.ActiveSegmentID())
+	return s.controlState(value.ID(), value.Lineage().TreeRootID(value.ID()), value.ActiveSegmentID())
 }
 
-func (c *Segments) RootControlState(root ActiveRoot) ControlState {
-	return c.controlState(root.ID, root.ID, root.SegmentID)
+func (s *Segments) RootControlState(root ActiveRoot) ControlState {
+	return s.controlState(root.ID, root.ID, root.SegmentID)
 }
 
-func (c *Segments) controlState(id, root identity.RunID, segment identity.SegmentID) ControlState {
-	registry := &c.registry
+func (s *Segments) controlState(id, root identity.RunID, segment identity.SegmentID) ControlState {
+	registry := &s.registry
 	registry.mu.Lock()
 	defer registry.mu.Unlock()
 	state := ControlState{Stopping: registry.cancellationLocked(id, root) != nil}

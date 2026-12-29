@@ -70,7 +70,7 @@ type fileCatalog struct {
 	closed int
 }
 
-func (scope fileSelection) openCatalog(ctx context.Context, backend git.Workspace, pattern string, includeIgnored bool) (_ fileCatalog, err error) {
+func (s fileSelection) openCatalog(ctx context.Context, backend git.Workspace, pattern string, includeIgnored bool) (_ fileCatalog, err error) {
 	if err := frame.ContextError(ctx); err != nil {
 		return fileCatalog{}, err
 	}
@@ -78,20 +78,20 @@ func (scope fileSelection) openCatalog(ctx context.Context, backend git.Workspac
 	if err != nil {
 		return fileCatalog{}, fmt.Errorf("%w: %w", workspaceapp.ErrInvalidFileGlob, err)
 	}
-	handle, err := openBoundRoot(scope.root)
+	handle, err := openBoundRoot(s.root)
 	if err != nil {
 		return fileCatalog{}, fmt.Errorf("open listing root: %w", err)
 	}
-	scope.directories = &directoryTrail{root: handle}
+	s.directories = &directoryTrail{root: handle}
 	defer func() {
 		if err != nil {
-			err = errors.Join(err, scope.directories.Close())
+			err = errors.Join(err, s.directories.Close())
 		}
 	}()
-	if insideGitMetadata(scope.physical) {
-		return fileCatalog{scope: scope}, nil
+	if insideGitMetadata(s.physical) {
+		return fileCatalog{scope: s}, nil
 	}
-	paths, tracked, err := scope.trackedFiles(ctx, backend, includeIgnored)
+	paths, tracked, err := s.trackedFiles(ctx, backend, includeIgnored)
 	if err != nil {
 		return fileCatalog{}, err
 	}
@@ -101,12 +101,12 @@ func (scope fileSelection) openCatalog(ctx context.Context, backend git.Workspac
 	closed := 0
 	if !tracked {
 		switch {
-		case !includeIgnored && scope.backstopExcluded():
-			return fileCatalog{scope: scope}, nil
-		case !scope.directory:
-			paths = []string{scope.logical}
+		case !includeIgnored && s.backstopExcluded():
+			return fileCatalog{scope: s}, nil
+		case !s.directory:
+			paths = []string{s.logical}
 		default:
-			paths, closed, err = walkFiles(ctx, scope, includeIgnored, maxListEntries)
+			paths, closed, err = walkFiles(ctx, s, includeIgnored, maxListEntries)
 			if err != nil {
 				return fileCatalog{}, err
 			}
@@ -118,22 +118,22 @@ func (scope fileSelection) openCatalog(ctx context.Context, backend git.Workspac
 			if err := frame.ContextError(ctx); err != nil {
 				return fileCatalog{}, err
 			}
-			if relative, ok := listingRelativePath(candidate, scope.logical); ok && glob.matches(relative) {
+			if relative, ok := listingRelativePath(candidate, s.logical); ok && glob.matches(relative) {
 				matches = append(matches, candidate)
 			}
 		}
 		paths = matches
 	}
-	return fileCatalog{scope: scope, paths: paths, closed: closed}, nil
+	return fileCatalog{scope: s, paths: paths, closed: closed}, nil
 }
 
-func (scope fileSelection) trackedFiles(ctx context.Context, backend git.Workspace, includeIgnored bool) ([]string, bool, error) {
+func (s fileSelection) trackedFiles(ctx context.Context, backend git.Workspace, includeIgnored bool) ([]string, bool, error) {
 	if includeIgnored {
 		return nil, false, nil
 	}
 	// A pathspec in the enclosing repository stops at a Git link.
-	directory, selectedFile := scope.selectedPath(), ""
-	if !scope.directory {
+	directory, selectedFile := s.selectedPath(), ""
+	if !s.directory {
 		directory, selectedFile = filepath.Split(directory)
 	}
 	files, err := backend.ListFiles(ctx, directory, selectedFile)
@@ -147,21 +147,21 @@ func (scope fileSelection) trackedFiles(ctx context.Context, backend git.Workspa
 	}
 	if selectedFile != "" {
 		if slices.Contains(files, selectedFile) {
-			return []string{scope.logical}, true, nil
+			return []string{s.logical}, true, nil
 		}
 		return nil, true, nil
 	}
-	if scope.logical != "" {
+	if s.logical != "" {
 		for index, file := range files {
-			files[index] = scope.logical + "/" + file
+			files[index] = s.logical + "/" + file
 		}
 	}
 	return files, true, nil
 }
 
-func (scope fileSelection) backstopExcluded() bool {
-	directory := scope.physical
-	if !scope.directory {
+func (s fileSelection) backstopExcluded() bool {
+	directory := s.physical
+	if !s.directory {
 		directory = path.Dir(directory)
 	}
 	for _, part := range strings.Split(directory, "/") {
@@ -211,12 +211,12 @@ func resolveFileSelection(root session.Workspace, sub string) (fileSelection, er
 	}, nil
 }
 
-func (scope fileSelection) selectedPath() string {
-	return filepath.Join(scope.root.Path(), filepath.FromSlash(scope.physical))
+func (s fileSelection) selectedPath() string {
+	return filepath.Join(s.root.Path(), filepath.FromSlash(s.physical))
 }
 
-func (scope fileSelection) inspect(logical string) (workspaceapp.FileEntry, bool, error) {
-	found, exists, err := scope.find(logical)
+func (s fileSelection) inspect(logical string) (workspaceapp.FileEntry, bool, error) {
+	found, exists, err := s.find(logical)
 	if errors.Is(err, fs.ErrPermission) {
 		// Git also lists the files of a folder that cannot be opened.
 		return workspaceapp.FileEntry{}, false, nil
@@ -258,20 +258,20 @@ func (e foundEntry) entry(logical string) (workspaceapp.FileEntry, bool) {
 	}, true
 }
 
-func (scope fileSelection) find(logical string) (foundEntry, bool, error) {
+func (s fileSelection) find(logical string) (foundEntry, bool, error) {
 	physical := logical
-	if scope.logical != scope.physical {
-		if !scope.directory && logical == scope.logical {
-			physical = scope.physical
+	if s.logical != s.physical {
+		if !s.directory && logical == s.logical {
+			physical = s.physical
 		} else {
-			relative, ok := listingRelativePath(logical, scope.logical)
+			relative, ok := listingRelativePath(logical, s.logical)
 			if !ok {
 				return foundEntry{}, false, nil
 			}
-			physical = path.Join(scope.physical, relative)
+			physical = path.Join(s.physical, relative)
 		}
 	}
-	directory, exists, err := scope.directories.enter(path.Dir(physical))
+	directory, exists, err := s.directories.enter(path.Dir(physical))
 	if err != nil {
 		return foundEntry{}, false, fmt.Errorf("inspect %q: %w", logical, err)
 	}

@@ -136,13 +136,13 @@ func (c Config) validate() error {
 	return nil
 }
 
-func (s *handler) featureKeys() []string {
+func (h *handler) featureKeys() []string {
 	keys := slices.DeleteFunc(protocol.FeatureKeys(), func(key string) bool {
 		switch key {
 		case protocol.FeatureGit, protocol.FeatureCheckpoints:
-			return !s.GitAvailable
+			return !h.GitAvailable
 		case protocol.FeatureIsolation:
-			return !s.IsolationAvailable
+			return !h.IsolationAvailable
 		}
 		return false
 	})

@@ -25,7 +25,7 @@ type itemWindow struct {
 	items     []protocol.Item
 }
 
-func (s *handler) itemWindow(count, bytes *int) (itemWindow, error) {
+func (h *handler) itemWindow(count, bytes *int) (itemWindow, error) {
 	limit, err := pagination.PageSize(count)
 	if err != nil {
 		return itemWindow{}, wirePageError(err)
@@ -37,7 +37,7 @@ func (s *handler) itemWindow(count, bytes *int) (itemWindow, error) {
 		}
 		remaining = min(remaining, *bytes)
 	}
-	return itemWindow{handler: s, limit: limit, remaining: remaining}, nil
+	return itemWindow{handler: h, limit: limit, remaining: remaining}, nil
 }
 
 // Even a one-byte window must advance, so its first item always gets in.
@@ -94,16 +94,16 @@ func (w *itemWindow) place(ctx context.Context, item protocol.Item, size int) er
 	return nil
 }
 
-func (s *handler) presentHistory(ctx context.Context, key protocol.SessionKey, items []protocol.Item, page sessions.HistoryPage) (*protocol.ItemPage, error) {
+func (h *handler) presentHistory(ctx context.Context, key protocol.SessionKey, items []protocol.Item, page sessions.HistoryPage) (*protocol.ItemPage, error) {
 	inputs := make([]protocol.InputRecord, len(page.Inputs))
 	for i, input := range page.Inputs {
-		record, err := s.presentInput(ctx, key, input)
+		record, err := h.presentInput(ctx, key, input)
 		if err != nil {
 			return nil, err
 		}
 		inputs[i] = *record
 	}
-	return &protocol.ItemPage{Page: *protocol.NewPageWithCursor(items, s.pageCursor(ctx, page.NextItems)), Runs: s.presentRuns(ctx, page.Runs), Inputs: inputs}, nil
+	return &protocol.ItemPage{Page: *protocol.NewPageWithCursor(items, h.pageCursor(ctx, page.NextItems)), Runs: h.presentRuns(ctx, page.Runs), Inputs: inputs}, nil
 }
 
 func wirePageError(err error) error {
@@ -119,7 +119,7 @@ func wirePageError(err error) error {
 	return err
 }
 
-func (s *handler) readItem(ctx context.Context, in protocol.GetItemRequest) (sessions.ItemRecord, error) {
+func (h *handler) readItem(ctx context.Context, in protocol.GetItemRequest) (sessions.ItemRecord, error) {
 	var zero sessions.ItemRecord
 	id, err := sessionParameter(in.SessionID)
 	if err != nil {
@@ -129,7 +129,7 @@ func (s *handler) readItem(ctx context.Context, in protocol.GetItemRequest) (ses
 	if err != nil {
 		return zero, err
 	}
-	row, found, err := s.Queries.Item(ctx, id, in.HistoryID, itemID)
+	row, found, err := h.Queries.Item(ctx, id, in.HistoryID, itemID)
 	if errors.Is(err, sessions.ErrItemNotCommitted) {
 		return zero, protocol.ErrItemNotCommitted
 	}
@@ -142,12 +142,12 @@ func (s *handler) readItem(ctx context.Context, in protocol.GetItemRequest) (ses
 	return row, nil
 }
 
-func (s *handler) GetItem(ctx context.Context, in protocol.GetItemRequest) (*protocol.Item, error) {
-	row, err := s.readItem(ctx, in)
+func (h *handler) GetItem(ctx context.Context, in protocol.GetItemRequest) (*protocol.Item, error) {
+	row, err := h.readItem(ctx, in)
 	if err != nil {
 		return nil, err
 	}
-	window, err := s.itemWindow(new(1), nil)
+	window, err := h.itemWindow(new(1), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -157,15 +157,15 @@ func (s *handler) GetItem(ctx context.Context, in protocol.GetItemRequest) (*pro
 	return &window.items[0], nil
 }
 
-func (s *handler) GetItemResult(ctx context.Context, in protocol.GetItemRequest) (*protocol.ResultRecord, error) {
-	row, err := s.readItem(ctx, in)
+func (h *handler) GetItemResult(ctx context.Context, in protocol.GetItemRequest) (*protocol.ResultRecord, error) {
+	row, err := h.readItem(ctx, in)
 	if errors.Is(err, protocol.ErrItemNotCommitted) {
 		return nil, protocol.ErrResultUnavailable
 	}
 	if err != nil {
 		return nil, err
 	}
-	record, err := s.resultRecord(ctx, row)
+	record, err := h.resultRecord(ctx, row)
 	if err != nil {
 		return nil, err
 	}
@@ -189,7 +189,7 @@ func itemFilter(key protocol.SessionKey, runID string, children *bool, order pro
 	return f, err
 }
 
-func (s *handler) ListItems(ctx context.Context, in protocol.ListItemsRequest) (*protocol.ItemPage, error) {
+func (h *handler) ListItems(ctx context.Context, in protocol.ListItemsRequest) (*protocol.ItemPage, error) {
 	f, err := itemFilter(in.SessionKey, in.RunID, in.IncludeChildren, in.Order)
 	if err != nil {
 		return nil, err
@@ -197,22 +197,22 @@ func (s *handler) ListItems(ctx context.Context, in protocol.ListItemsRequest) (
 	for _, kind := range in.Kind {
 		f.Kinds = append(f.Kinds, string(kind))
 	}
-	position, err := s.pagePosition(ctx, in.Cursor)
+	position, err := h.pagePosition(ctx, in.Cursor)
 	if err != nil {
 		return nil, err
 	}
-	window, err := s.itemWindow(in.Limit, in.ItemBytes)
+	window, err := h.itemWindow(in.Limit, in.ItemBytes)
 	if err != nil {
 		return nil, err
 	}
-	page, err := s.Queries.History(ctx, f, position, window.limit, window.consume(ctx))
+	page, err := h.Queries.History(ctx, f, position, window.limit, window.consume(ctx))
 	if err != nil {
 		return nil, wireItemScopeError(wirePageError(err))
 	}
-	return s.presentHistory(ctx, in.SessionKey, window.items, page)
+	return h.presentHistory(ctx, in.SessionKey, window.items, page)
 }
 
-func (s *handler) ListItemResults(ctx context.Context, in protocol.ListResultsRequest) (*protocol.Page[protocol.ResultRecord], error) {
+func (h *handler) ListItemResults(ctx context.Context, in protocol.ListResultsRequest) (*protocol.Page[protocol.ResultRecord], error) {
 	f, err := itemFilter(protocol.SessionKey{SessionID: in.SessionID, HistoryID: in.HistoryID}, in.RunID, in.IncludeChildren, in.Order)
 	if err != nil {
 		return nil, err
@@ -220,13 +220,13 @@ func (s *handler) ListItemResults(ctx context.Context, in protocol.ListResultsRe
 	if f.ResultsOf, err = identifyTool(in.Tool); err != nil {
 		return nil, err
 	}
-	limit, position, err := s.pageRequest(ctx, in.PageQuery)
+	limit, position, err := h.pageRequest(ctx, in.PageQuery)
 	if err != nil {
 		return nil, err
 	}
 	results := make([]protocol.ResultRecord, 0, limit)
-	next, err := s.Queries.Items(ctx, f, position, limit, func(row sessions.ItemRecord) (bool, error) {
-		record, err := s.resultRecord(ctx, row)
+	next, err := h.Queries.Items(ctx, f, position, limit, func(row sessions.ItemRecord) (bool, error) {
+		record, err := h.resultRecord(ctx, row)
 		if err != nil {
 			return false, err
 		}
@@ -236,7 +236,7 @@ func (s *handler) ListItemResults(ctx context.Context, in protocol.ListResultsRe
 	if err != nil {
 		return nil, wireItemScopeError(wirePageError(err))
 	}
-	return protocol.NewPageWithCursor(results, s.pageCursor(ctx, next)), nil
+	return protocol.NewPageWithCursor(results, h.pageCursor(ctx, next)), nil
 }
 
 func sequenceOrderFromWire(order protocol.ItemOrder) (transcript.SequenceOrder, error) {

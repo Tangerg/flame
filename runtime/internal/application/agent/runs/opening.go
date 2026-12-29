@@ -95,31 +95,31 @@ func NewOpenings(deps OpeningDependencies) (*Openings, error) {
 	}, nil
 }
 
-func (c *Openings) AdmitSelection(ctx context.Context, selection flamemodel.Selection) error {
-	if err := c.models.AdmitSelection(ctx, selection); err != nil {
+func (o *Openings) AdmitSelection(ctx context.Context, selection flamemodel.Selection) error {
+	if err := o.models.AdmitSelection(ctx, selection); err != nil {
 		return fmt.Errorf("runs: admit model selection: %w", err)
 	}
 	return nil
 }
 
-func (c *Openings) WaitSessionStartable(ctx context.Context, sessionID identity.SessionID) error {
+func (o *Openings) WaitSessionStartable(ctx context.Context, sessionID identity.SessionID) error {
 	for {
 		if err := frame.ContextError(ctx); err != nil {
 			return err
 		}
 		// A Session edit can change which tree blocks the Run. Its release
 		// must invalidate both the Session read and the readiness observation.
-		changed := c.admission.Changes()
-		sess, err := c.sessionReader.Get(ctx, sessionID)
+		changed := o.admission.Changes()
+		sess, err := o.sessionReader.Get(ctx, sessionID)
 		if err != nil {
 			return err
 		}
-		ready, err := c.admission.RunStartable(sess.ID(), sess.Workspace().Path())
+		ready, err := o.admission.RunStartable(sess.ID(), sess.Workspace().Path())
 		if err != nil {
 			return err
 		}
 		if ready {
-			active, err := c.rootRuns.ActiveRoot(ctx, sess.ID())
+			active, err := o.rootRuns.ActiveRoot(ctx, sess.ID())
 			if err := errors.Join(err, frame.ContextError(ctx)); err != nil {
 				return err
 			}
@@ -152,7 +152,7 @@ type rootStartPreparation struct {
 	openingUserText string
 }
 
-func (c *Openings) Start(ctx context.Context, cmd StartCommand) (StartResult, error) {
+func (o *Openings) Start(ctx context.Context, cmd StartCommand) (StartResult, error) {
 	if cmd.NewSession != nil {
 		if !cmd.SessionID.IsZero() || cmd.Acceptance == nil {
 			return StartResult{}, fmt.Errorf("%w: new Session opening requires its own target and command identity", ErrInvalidStart)
@@ -164,12 +164,12 @@ func (c *Openings) Start(ctx context.Context, cmd StartCommand) (StartResult, er
 		if err := cmd.Acceptance.Validate(); err != nil {
 			return StartResult{}, fmt.Errorf("%w: %w", ErrInvalidStart, err)
 		}
-		release, err := c.startAdmissions.Acquire(ctx, cmd.Acceptance.Key)
+		release, err := o.startAdmissions.Acquire(ctx, cmd.Acceptance.Key)
 		if err != nil {
 			return StartResult{}, err
 		}
 		defer release()
-		reopened, found, err := lookupAcceptedCommand(ctx, c.commandAcceptances, *cmd.Acceptance, startOperation(cmd.Acceptance.Key, cmd.GoalIncarnationID))
+		reopened, found, err := lookupAcceptedCommand(ctx, o.commandAcceptances, *cmd.Acceptance, startOperation(cmd.Acceptance.Key, cmd.GoalIncarnationID))
 		if err != nil {
 			return StartResult{}, err
 		}
@@ -177,13 +177,13 @@ func (c *Openings) Start(ctx context.Context, cmd StartCommand) (StartResult, er
 			return reopened, nil
 		}
 	}
-	return c.startRoot(ctx, cmd.clone())
+	return o.startRoot(ctx, cmd.clone())
 }
 
-func (c *Openings) startRoot(ctx context.Context, cmd StartCommand) (result StartResult, err error) {
-	segmentID := c.segments.newSegmentID()
+func (o *Openings) startRoot(ctx context.Context, cmd StartCommand) (result StartResult, err error) {
+	segmentID := o.segments.newSegmentID()
 	modelOnlyInput := !cmd.GoalIncarnationID.IsZero()
-	runAdmission, preparation, err := c.admitRootStart(ctx, cmd)
+	runAdmission, preparation, err := o.admitRootStart(ctx, cmd)
 	if err != nil {
 		return StartResult{}, err
 	}
@@ -192,18 +192,18 @@ func (c *Openings) startRoot(ctx context.Context, cmd StartCommand) (result Star
 	cmd = preparation.command
 	sess := preparation.session
 	draft := preparation.draft
-	hasRootRun, err := c.rootRuns.HasRootRun(ctx, sess.ID())
+	hasRootRun, err := o.rootRuns.HasRootRun(ctx, sess.ID())
 	if err != nil {
 		return StartResult{}, err
 	}
-	draft.RunID = c.segments.newRunID()
-	history, err := c.conversation.View(ctx, sess.ID())
+	draft.RunID = o.segments.newRunID()
+	history, err := o.conversation.View(ctx, sess.ID())
 	if err != nil {
 		return StartResult{}, fmt.Errorf(
 			"runs: read conversation for session %q: %w", sess.ID(), err,
 		)
 	}
-	if err := c.sessionReader.RequireWorkspace(sess.Workspace()); err != nil {
+	if err := o.sessionReader.RequireWorkspace(sess.Workspace()); err != nil {
 		return StartResult{}, err
 	}
 	draft.ExecutionScope = ExecutionScope{
@@ -211,12 +211,12 @@ func (c *Openings) startRoot(ctx context.Context, cmd StartCommand) (result Star
 		Project: sess.Project(), GoalIncarnationID: cmd.GoalIncarnationID,
 	}
 	if sess.Isolated() {
-		draft.IsolatedCopy, err = c.isolation.Isolate(ctx, sess.ID(), sess.Workspace())
+		draft.IsolatedCopy, err = o.isolation.Isolate(ctx, sess.ID(), sess.Workspace())
 		if err != nil {
 			return StartResult{}, fmt.Errorf("%w: %w", ErrIsolationUnavailable, err)
 		}
 	}
-	composed, err := c.workingContexts.ComposeWorkingContext(ctx, WorkingContextInput{
+	composed, err := o.workingContexts.ComposeWorkingContext(ctx, WorkingContextInput{
 		ExecutionScope: draft.ExecutionScope,
 		Message:        preparation.message,
 		FirstRun:       !hasRootRun,
@@ -229,7 +229,7 @@ func (c *Openings) startRoot(ctx context.Context, cmd StartCommand) (result Star
 	if draft.Options != nil {
 		request.Options = draft.Options.Clone()
 	}
-	selected, err := c.modelSelector.SelectModel(ctx, models.SelectionInput{Use: flamemodel.Interaction, Proposed: draft.ModelSelection, Request: request.Clone()})
+	selected, err := o.modelSelector.SelectModel(ctx, models.SelectionInput{Use: flamemodel.Interaction, Proposed: draft.ModelSelection, Request: request.Clone()})
 	if err != nil {
 		return StartResult{}, fmt.Errorf("runs: select opening model: %w", err)
 	}
@@ -237,16 +237,16 @@ func (c *Openings) startRoot(ctx context.Context, cmd StartCommand) (result Star
 		return StartResult{}, err
 	}
 	if selected != draft.ModelSelection {
-		if err := c.AdmitSelection(ctx, selected); err != nil {
+		if err := o.AdmitSelection(ctx, selected); err != nil {
 			return StartResult{}, err
 		}
 		draft.ModelSelection = selected
 	}
-	ref, err := c.rootStarts.StageRoot(ctx, draft)
+	ref, err := o.rootStarts.StageRoot(ctx, draft)
 	if err != nil {
 		return StartResult{}, err
 	}
-	staged := ownStagedExecution(c.releases, ref)
+	staged := ownStagedExecution(o.releases, ref)
 	defer func() {
 		err = staged.abandon(ctx, err, "staged root execution")
 		if err != nil {
@@ -255,12 +255,12 @@ func (c *Openings) startRoot(ctx context.Context, cmd StartCommand) (result Star
 	}()
 
 	runID := draft.RunID
-	createdAt := c.segments.publications.nowUTC()
+	createdAt := o.segments.publications.nowUTC()
 	var initial *session.Session
 	if cmd.NewSession != nil {
 		initial = &sess
 	}
-	owner, err := c.segments.openSegment(ctx, segmentSpec{
+	owner, err := o.segments.openSegment(ctx, segmentSpec{
 		RunID:      runID,
 		SegmentID:  segmentID,
 		SessionID:  sess.ID(),
@@ -286,13 +286,13 @@ func (c *Openings) startRoot(ctx context.Context, cmd StartCommand) (result Star
 		staged:            staged,
 		DetachActivation:  true,
 		BeginExecution: func(beginCtx context.Context) error {
-			return c.rootStarts.BeginRoot(beginCtx, ref)
+			return o.rootStarts.BeginRoot(beginCtx, ref)
 		},
 	})
 	if err != nil {
-		return StartResult{}, c.resolveOpeningError(ctx, sess.ID(), err)
+		return StartResult{}, o.resolveOpeningError(ctx, sess.ID(), err)
 	}
-	c.segments.publications.publishRunMoved(sess.ID(), runID)
+	o.segments.publications.publishRunMoved(sess.ID(), runID)
 	return StartResult{
 		RunID: runID,
 		Wait: func(ctx context.Context) (*run.Run, error) {
@@ -304,23 +304,23 @@ func (c *Openings) startRoot(ctx context.Context, cmd StartCommand) (result Star
 // An edit committed between the read and the claim would stage the Segment under a
 // policy no admission covers, so preparation is re-derived until the admitted
 // Session is the prepared one.
-func (c *Openings) admitRootStart(
+func (o *Openings) admitRootStart(
 	ctx context.Context,
 	cmd StartCommand,
 ) (ownership.RunAdmission, rootStartPreparation, error) {
 	for {
-		preparation, err := c.prepareRootStart(ctx, cmd)
+		preparation, err := o.prepareRootStart(ctx, cmd)
 		if err != nil {
 			return ownership.RunAdmission{}, rootStartPreparation{}, err
 		}
-		runAdmission, err := c.claimFreshRun(ctx, preparation.session.ID(), preparation.session.Workspace().Path())
+		runAdmission, err := o.claimFreshRun(ctx, preparation.session.ID(), preparation.session.Workspace().Path())
 		if err != nil {
 			return ownership.RunAdmission{}, rootStartPreparation{}, err
 		}
 		if cmd.NewSession != nil {
 			return runAdmission, preparation, nil
 		}
-		committed, err := c.sessionReader.Get(ctx, preparation.session.ID())
+		committed, err := o.sessionReader.Get(ctx, preparation.session.ID())
 		if err != nil {
 			runAdmission.Discard()
 			return ownership.RunAdmission{}, rootStartPreparation{}, err
@@ -332,7 +332,7 @@ func (c *Openings) admitRootStart(
 	}
 }
 
-func (c *Openings) prepareRootStart(
+func (o *Openings) prepareRootStart(
 	ctx context.Context,
 	cmd StartCommand,
 ) (rootStartPreparation, error) {
@@ -340,7 +340,7 @@ func (c *Openings) prepareRootStart(
 	if err != nil {
 		return rootStartPreparation{}, err
 	}
-	sess, effectiveSelection, err := c.resolveSessionSelection(ctx, cmd)
+	sess, effectiveSelection, err := o.resolveSessionSelection(ctx, cmd)
 	if err != nil {
 		return rootStartPreparation{}, err
 	}
@@ -367,56 +367,56 @@ func (c *Openings) prepareRootStart(
 	}, nil
 }
 
-func (c *Openings) resolveOpeningError(ctx context.Context, sessionID identity.SessionID, err error) error {
+func (o *Openings) resolveOpeningError(ctx context.Context, sessionID identity.SessionID, err error) error {
 	if !errors.Is(err, run.ErrSessionBusy) {
 		return err
 	}
-	if conflict, lookupErr := c.activeRootConflict(ctx, sessionID); lookupErr == nil && conflict != nil {
+	if conflict, lookupErr := o.activeRootConflict(ctx, sessionID); lookupErr == nil && conflict != nil {
 		return conflict
 	}
 	return err
 }
 
-func (c *Openings) resolveSessionSelection(
+func (o *Openings) resolveSessionSelection(
 	ctx context.Context,
 	cmd StartCommand,
 ) (session.Session, flamemodel.Selection, error) {
-	sess, err := c.resolveSession(ctx, cmd)
+	sess, err := o.resolveSession(ctx, cmd)
 	if err != nil {
 		return session.Session{}, flamemodel.Selection{}, err
 	}
-	if err := c.sessionCreator.CheckProjectWork(ctx, sess.Project()); err != nil {
+	if err := o.sessionCreator.CheckProjectWork(ctx, sess.Project()); err != nil {
 		return session.Session{}, flamemodel.Selection{}, err
 	}
 	effective := cmd.ModelSelection
 	if !effective.Configured() {
-		effective = sess.Defaults().EffectiveModel(c.sessionCreator.DefaultModelSelection())
+		effective = sess.Defaults().EffectiveModel(o.sessionCreator.DefaultModelSelection())
 	}
 	if err := effective.ValidateExact(); err != nil {
 		return session.Session{}, flamemodel.Selection{}, fmt.Errorf("runs: effective model selection: %w", err)
 	}
-	if err := c.AdmitSelection(ctx, effective); err != nil {
+	if err := o.AdmitSelection(ctx, effective); err != nil {
 		return session.Session{}, flamemodel.Selection{}, err
 	}
 	return sess, effective, nil
 }
 
-func (c *Openings) resolveSession(
+func (o *Openings) resolveSession(
 	ctx context.Context,
 	cmd StartCommand,
 ) (session.Session, error) {
 	if cmd.NewSession != nil {
-		return c.sessionCreator.PrepareOpening(ctx, *cmd.NewSession)
+		return o.sessionCreator.PrepareOpening(ctx, *cmd.NewSession)
 	}
-	return c.sessionReader.Get(ctx, cmd.SessionID)
+	return o.sessionReader.Get(ctx, cmd.SessionID)
 }
 
-func (c *Openings) claimFreshRun(ctx context.Context, sessionID identity.SessionID, cwd string) (ownership.RunAdmission, error) {
-	runAdmission, ok, leaseErr := c.admission.AcquireRun(ctx, sessionID, cwd)
+func (o *Openings) claimFreshRun(ctx context.Context, sessionID identity.SessionID, cwd string) (ownership.RunAdmission, error) {
+	runAdmission, ok, leaseErr := o.admission.AcquireRun(ctx, sessionID, cwd)
 	if leaseErr != nil {
 		return ownership.RunAdmission{}, leaseErr
 	}
-	conflict, err := c.activeRootConflict(ctx, sessionID)
+	conflict, err := o.activeRootConflict(ctx, sessionID)
 	if err != nil {
 		runAdmission.Discard()
 		return ownership.RunAdmission{}, err
@@ -431,8 +431,8 @@ func (c *Openings) claimFreshRun(ctx context.Context, sessionID identity.Session
 	return runAdmission, nil
 }
 
-func (c *Openings) activeRootConflict(ctx context.Context, sessionID identity.SessionID) (*ActiveRunConflictError, error) {
-	root, err := c.rootRuns.ActiveRoot(ctx, sessionID)
+func (o *Openings) activeRootConflict(ctx context.Context, sessionID identity.SessionID) (*ActiveRunConflictError, error) {
+	root, err := o.rootRuns.ActiveRoot(ctx, sessionID)
 	if err != nil || root == nil {
 		return nil, err
 	}

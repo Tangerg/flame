@@ -18,32 +18,32 @@ func mcpTarget(in protocol.MCPServerTarget) (mcpapp.DirectoryTarget, error) {
 	return mcpapp.DirectoryTarget{Server: name, Version: in.Version}, nil
 }
 
-func (s *handler) mcpDraft(ctx context.Context, in protocol.MCPServerDraft) (mcpapp.ServerInput, error) {
+func (h *handler) mcpDraft(ctx context.Context, in protocol.MCPServerDraft) (mcpapp.ServerInput, error) {
 	name, err := mcpserver.ParseName(in.Name)
 	if err != nil {
 		return mcpapp.ServerInput{}, protocol.InvalidParameters(err)
 	}
-	connection, err := s.mcpConnection(ctx, in.Connection)
+	connection, err := h.mcpConnection(ctx, in.Connection)
 	if err != nil {
 		return mcpapp.ServerInput{}, err
 	}
 	return mcpapp.ServerInput{Name: name, Enabled: in.Enabled, Description: in.Description, Connection: connection, HandshakeMS: in.HandshakeMS}, nil
 }
 
-func (s *handler) mcpConnection(ctx context.Context, in protocol.MCPConnectionWrite) (mcpserver.ConnectionChange, error) {
+func (h *handler) mcpConnection(ctx context.Context, in protocol.MCPConnectionWrite) (mcpserver.ConnectionChange, error) {
 	var change mcpserver.ConnectionChange
 	switch in.Transport {
 	case protocol.MCPTransportHTTP:
 		change.Transport = mcpserver.TransportStreamableHTTP
 		change.URL = in.URL
 		if in.Authorization != nil {
-			slot, err := s.mcpSlot(*in.Authorization)
+			slot, err := h.mcpSlot(*in.Authorization)
 			if err != nil {
 				return change, err
 			}
 			change.Authorization = &slot
 		}
-		slots, err := s.mcpSlots(in.Headers)
+		slots, err := h.mcpSlots(in.Headers)
 		if err != nil {
 			return change, err
 		}
@@ -58,18 +58,18 @@ func (s *handler) mcpConnection(ctx context.Context, in protocol.MCPConnectionWr
 		change.Transport = mcpserver.TransportStdio
 		var dir string
 		if in.WorkspaceID != "" {
-			workspace, err := s.WorkspaceDiscovery.Require(ctx, in.WorkspaceID)
+			workspace, err := h.WorkspaceDiscovery.Require(ctx, in.WorkspaceID)
 			if err != nil {
 				return change, protocol.ErrLaunchForbidden
 			}
 			dir = workspace.Path()
 		}
-		process, err := s.MCP.Process(ctx, in.Executable.ID, in.Executable.Version, in.Args, in.WorkspaceID, dir)
+		process, err := h.MCP.Process(ctx, in.Executable.ID, in.Executable.Version, in.Args, in.WorkspaceID, dir)
 		if err != nil {
 			return change, wireMCPError(err)
 		}
 		change.Process = process
-		slots, err := s.mcpSlots(in.Env)
+		slots, err := h.mcpSlots(in.Env)
 		if err != nil {
 			return change, err
 		}
@@ -80,10 +80,10 @@ func (s *handler) mcpConnection(ctx context.Context, in protocol.MCPConnectionWr
 	return change, nil
 }
 
-func (s *handler) mcpSlots(in map[string]protocol.SecretEdit) (map[string]mcpserver.SlotEdit, error) {
+func (h *handler) mcpSlots(in map[string]protocol.SecretEdit) (map[string]mcpserver.SlotEdit, error) {
 	edits := make(map[string]mcpserver.SlotEdit, len(in))
 	for name, edit := range in {
-		slot, err := s.mcpSlot(edit)
+		slot, err := h.mcpSlot(edit)
 		if err != nil {
 			return nil, err
 		}
@@ -92,7 +92,7 @@ func (s *handler) mcpSlots(in map[string]protocol.SecretEdit) (map[string]mcpser
 	return edits, nil
 }
 
-func (s *handler) mcpSlot(edit protocol.SecretEdit) (mcpserver.SlotEdit, error) {
+func (h *handler) mcpSlot(edit protocol.SecretEdit) (mcpserver.SlotEdit, error) {
 	switch edit.Op {
 	case protocol.SecretSet:
 		if edit.Value != nil {
@@ -100,7 +100,7 @@ func (s *handler) mcpSlot(edit protocol.SecretEdit) (mcpserver.SlotEdit, error) 
 		}
 	case protocol.SecretReference:
 		if edit.SecretID != "" {
-			return mcpserver.SlotEdit{Value: new(s.ManagedSecrets.Reference(edit.SecretID))}, nil
+			return mcpserver.SlotEdit{Value: new(h.ManagedSecrets.Reference(edit.SecretID))}, nil
 		}
 	case protocol.SecretClear:
 		if edit.Value == nil {

@@ -16,7 +16,7 @@ import (
 	"github.com/Tangerg/scope/core/chat"
 )
 
-func (s *handler) UsageReport(ctx context.Context, in protocol.UsageReportRequest) (*protocol.UsageReport, error) {
+func (h *handler) UsageReport(ctx context.Context, in protocol.UsageReportRequest) (*protocol.UsageReport, error) {
 	sessionID, err := optionalSessionParameter(in.SessionID)
 	if err != nil {
 		return nil, err
@@ -51,11 +51,11 @@ func (s *handler) UsageReport(ctx context.Context, in protocol.UsageReportReques
 		}
 		filter.GroupBy = append(filter.GroupBy, string(group))
 	}
-	limit, position, err := s.pageRequest(ctx, in.PageQuery)
+	limit, position, err := h.pageRequest(ctx, in.PageQuery)
 	if err != nil {
 		return nil, err
 	}
-	report, err := s.Usage.Report(ctx, filter, limit, position)
+	report, err := h.Usage.Report(ctx, filter, limit, position)
 	if errors.Is(err, sessions.ErrUsageRange) {
 		return nil, protocol.ErrRangeInvalid
 	}
@@ -64,7 +64,7 @@ func (s *handler) UsageReport(ctx context.Context, in protocol.UsageReportReques
 	}
 	out := &protocol.UsageReport{ObservedAt: report.ObservedAt, Until: report.Until, Zone: report.Zone,
 		Totals: presentUsage(report.Totals), Sessions: report.Sessions, Runs: report.Runs,
-		Page: *protocol.NewPageWithCursor(make([]protocol.UsageBucket, len(report.Page.Rows)), s.pageCursor(ctx, report.Page.NextCursor))}
+		Page: *protocol.NewPageWithCursor(make([]protocol.UsageBucket, len(report.Page.Rows)), h.pageCursor(ctx, report.Page.NextCursor))}
 	if in.From != nil {
 		out.From = &filter.From
 	}

@@ -269,10 +269,10 @@ type changedSessionFrame struct {
 	transform func(string) string
 }
 
-func (w *changedSessionFrame) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+func (f *changedSessionFrame) Unwrap() http.ResponseWriter { return f.ResponseWriter }
 
-func (w *changedSessionFrame) Write(data []byte) (int, error) {
-	if _, err := w.ResponseWriter.Write([]byte(w.transform(string(data)))); err != nil {
+func (f *changedSessionFrame) Write(data []byte) (int, error) {
+	if _, err := f.ResponseWriter.Write([]byte(f.transform(string(data)))); err != nil {
 		return 0, err
 	}
 	return len(data), nil

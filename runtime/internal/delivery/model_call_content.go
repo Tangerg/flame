@@ -89,26 +89,26 @@ func exchangeBody(exchange modelcall.Exchange, response bool) ([]byte, error) {
 	return json.Marshal(out, json.Deterministic(true))
 }
 
-func (s *handler) exchangeReference(ctx context.Context, source exchangeSource, data []byte) (*protocol.Content, error) {
+func (h *handler) exchangeReference(ctx context.Context, source exchangeSource, data []byte) (*protocol.Content, error) {
 	source.Digest = protocol.ContentDigest(data)
-	ref, err := s.signReference(ctx, exchangePrefix, source)
+	ref, err := h.signReference(ctx, exchangePrefix, source)
 	if err != nil {
 		return nil, err
 	}
 	return &protocol.Content{Ref: ref, Purpose: protocol.ContentResult, MediaType: exchangeMediaType, Bytes: strconv.Itoa(len(data)), SHA256: source.Digest}, nil
 }
 
-func (s *handler) readExchangeContent(ctx context.Context, ref string) (operation.StagedContent, error) {
+func (h *handler) readExchangeContent(ctx context.Context, ref string) (operation.StagedContent, error) {
 	var empty operation.StagedContent
 	var source exchangeSource
-	if _, delegated := operation.ActorFrom(ctx); delegated || !s.openReference(ctx, exchangePrefix, ref, &source) || !componentHistory(ctx, source.SessionKey, "") {
+	if _, delegated := operation.ActorFrom(ctx); delegated || !h.openReference(ctx, exchangePrefix, ref, &source) || !componentHistory(ctx, source.SessionKey, "") {
 		return empty, ErrContentGone
 	}
 	id, err := identity.ParseSession(source.SessionID)
 	if err != nil {
 		return empty, ErrContentGone
 	}
-	call, found, err := s.Queries.ModelCall(ctx, id, source.HistoryID, source.CallID)
+	call, found, err := h.Queries.ModelCall(ctx, id, source.HistoryID, source.CallID)
 	if errors.Is(err, session.ErrNotFound) || errors.Is(err, sessions.ErrHistoryChanged) || err == nil && !found {
 		return empty, ErrContentGone
 	}

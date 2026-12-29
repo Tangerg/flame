@@ -16,7 +16,7 @@ import (
 	"github.com/google/uuid"
 )
 
-func (o *CallComposition) SelectModel(ctx context.Context, proposal models.SelectionInput) (flamemodel.Selection, error) {
+func (c *CallComposition) SelectModel(ctx context.Context, proposal models.SelectionInput) (flamemodel.Selection, error) {
 	if proposal.Request == nil {
 		return flamemodel.Selection{}, errors.New("model selection: the request to route is required")
 	}
@@ -27,7 +27,7 @@ func (o *CallComposition) SelectModel(ctx context.Context, proposal models.Selec
 	if err != nil {
 		return flamemodel.Selection{}, err
 	}
-	source, chosen, err := o.selectedModelRoute(ctx, contract)
+	source, chosen, err := c.selectedModelRoute(ctx, contract)
 	if err != nil {
 		return flamemodel.Selection{}, err
 	}
@@ -52,7 +52,7 @@ func (o *CallComposition) SelectModel(ctx context.Context, proposal models.Selec
 	if err := input.Validate(); err != nil {
 		return flamemodel.Selection{}, err
 	}
-	result, err := callContribution(ctx, o.calls.backends, source, method, input)
+	result, err := callContribution(ctx, c.calls.backends, source, method, input)
 	if err != nil {
 		return flamemodel.Selection{}, err
 	}
@@ -66,11 +66,11 @@ func (o *CallComposition) SelectModel(ctx context.Context, proposal models.Selec
 	return selected, nil
 }
 
-func (o *CallComposition) selectedModelRoute(ctx context.Context, contract *plugincontract.Capability) (plugin.ContributionSource, bool, error) {
+func (c *CallComposition) selectedModelRoute(ctx context.Context, contract *plugincontract.Capability) (plugin.ContributionSource, bool, error) {
 	var source plugin.ContributionSource
 	chosen := false
-	err := o.calls.framework.Admission().Admit(ctx, func(ctx context.Context) error {
-		resolved, err := o.calls.role(ctx, contract)
+	err := c.calls.framework.Admission().Admit(ctx, func(ctx context.Context) error {
+		resolved, err := c.calls.role(ctx, contract)
 		if err != nil || resolved.Availability == plugin.Unselected {
 			return err
 		}

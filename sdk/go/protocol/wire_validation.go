@@ -112,9 +112,9 @@ func (o wireObject) field(path string) reflect.Value {
 	return current
 }
 
-func (field boundField) value(object reflect.Value) reflect.Value {
-	v := object.FieldByIndex(field.index)
-	if field.patch {
+func (f boundField) value(object reflect.Value) reflect.Value {
+	v := object.FieldByIndex(f.index)
+	if f.patch {
 		return reflect.ValueOf(v.Interface().(wirePatch).patchValue())
 	}
 	return v

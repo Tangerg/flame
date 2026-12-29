@@ -77,12 +77,12 @@ func (i *invocationGroup) attach(parent context.Context) (context.Context, func(
 
 // Retirement wakes an idle stream too. Heartbeats cover changes outside the
 // catalog, including the retirement of the captured history.
-func (s *handler) guardComponentStream(parent context.Context, release func()) (context.Context, func()) {
+func (h *handler) guardComponentStream(parent context.Context, release func()) (context.Context, func()) {
 	if _, ok := operation.ComponentFrom(parent); !ok {
 		return parent, release
 	}
 	ctx, cancel := context.WithCancelCause(parent)
-	sub, remove := s.runtimeEvents.register(nil, true)
+	sub, remove := h.runtimeEvents.register(nil, true)
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
@@ -96,7 +96,7 @@ func (s *handler) guardComponentStream(parent context.Context, release func()) (
 			case <-sub.recheck:
 			case <-pulse.C:
 			}
-			if err := s.checkComponentAccess(ctx); err != nil {
+			if err := h.checkComponentAccess(ctx); err != nil {
 				cancel(projectError(err))
 				return
 			}

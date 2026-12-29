@@ -18,7 +18,7 @@ import (
 
 const forkCheckoutCommitted = "checkout_registered"
 
-func (b *TaskWorktrees) PreviewFork(ctx context.Context, source session.Workspace, id string) (work.WorktreeFork, error) {
+func (w *TaskWorktrees) PreviewFork(ctx context.Context, source session.Workspace, id string) (work.WorktreeFork, error) {
 	var err error
 	if id == "" {
 		id, err = newTaskID()
@@ -29,25 +29,25 @@ func (b *TaskWorktrees) PreviewFork(ctx context.Context, source session.Workspac
 	if !isTaskID(id) {
 		return work.WorktreeFork{}, work.ErrTaskWorktreeInput
 	}
-	common, err := b.taskRepository(ctx, source)
+	common, err := w.taskRepository(ctx, source)
 	if err != nil {
 		return work.WorktreeFork{}, err
 	}
-	head, err := b.git.value(ctx, source.Path(), "rev-parse", "--verify", "HEAD")
+	head, err := w.git.value(ctx, source.Path(), "rev-parse", "--verify", "HEAD")
 	if err != nil {
 		return work.WorktreeFork{}, err
 	}
-	patch, err := b.git.WorktreePatch(ctx, source.Path(), head, maxHandoffPatchBytes)
+	patch, err := w.git.WorktreePatch(ctx, source.Path(), head, maxHandoffPatchBytes)
 	if err != nil {
 		return work.WorktreeFork{}, vcsError(err)
 	}
 	return work.WorktreeFork{
-		ID: id, Source: source, Repository: common, Head: head, Path: b.checkoutPath(id), Patch: string(patch.Bytes),
+		ID: id, Source: source, Repository: common, Head: head, Path: w.checkoutPath(id), Patch: string(patch.Bytes),
 	}, nil
 }
 
-func (b *TaskWorktrees) RequireVacantCheckout(id string) error {
-	for _, path := range []string{b.checkoutPath(id), filepath.Join(b.root, taskRecordName(id))} {
+func (w *TaskWorktrees) RequireVacantCheckout(id string) error {
+	for _, path := range []string{w.checkoutPath(id), filepath.Join(w.root, taskRecordName(id))} {
 		if _, err := os.Lstat(path); err == nil {
 			return work.ErrTaskWorktreeChanged
 		} else if !errors.Is(err, os.ErrNotExist) {
@@ -57,7 +57,7 @@ func (b *TaskWorktrees) RequireVacantCheckout(id string) error {
 	return nil
 }
 
-func (b *TaskWorktrees) WriteFork(ctx context.Context, id uuid.UUID, fork work.WorktreeFork) (refusal []byte, err error) {
+func (w *TaskWorktrees) WriteFork(ctx context.Context, id uuid.UUID, fork work.WorktreeFork) (refusal []byte, err error) {
 	plan, err := encodeTaskPlan(writeFork, forkWrite{
 		ID: fork.ID, SourceID: fork.Source.ID(), Source: fork.Source.Path(),
 		Head: fork.Head, Path: fork.Path, Patch: fork.Patch, Repository: fork.Repository,
@@ -65,7 +65,7 @@ func (b *TaskWorktrees) WriteFork(ctx context.Context, id uuid.UUID, fork work.W
 	if err != nil {
 		return nil, err
 	}
-	receipt, err := b.Write(ctx, id, plan)
+	receipt, err := w.Write(ctx, id, plan)
 	if err != nil || bytes.Equal(receipt, []byte(forkCheckoutCommitted)) {
 		return nil, err
 	}

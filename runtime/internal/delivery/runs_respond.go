@@ -18,17 +18,17 @@ import (
 	"github.com/Tangerg/flame/sdk/go/question"
 )
 
-func (s *handler) admitResponse(ctx context.Context, in protocol.RespondRunRequest, intent runs.CommandIdentity) error {
-	input, err := s.decodeRunInput(ctx, in.Input)
+func (h *handler) admitResponse(ctx context.Context, in protocol.RespondRunRequest, intent runs.CommandIdentity) error {
+	input, err := h.decodeRunInput(ctx, in.Input)
 	if err != nil {
 		return err
 	}
-	caller := s.runCapabilities()
-	set, err := s.readOpenSet(ctx, in.SessionKey, in.RootRunID)
+	caller := h.runCapabilities()
+	set, err := h.readOpenSet(ctx, in.SessionKey, in.RootRunID)
 	if err != nil {
 		return err
 	}
-	action := s.answerAction(ctx, set.Root)
+	action := h.answerAction(ctx, set.Root)
 	if err := requireAnswerAction(action, in.Condition); err != nil {
 		return err
 	}
@@ -50,13 +50,13 @@ func (s *handler) admitResponse(ctx context.Context, in protocol.RespondRunReque
 		if !ok {
 			return protocol.ErrRequestClosed
 		}
-		response, err := s.answer(ctx, sessions.RequestRow{Set: &set, Request: request}, action, answer)
+		response, err := h.answer(ctx, sessions.RequestRow{Set: &set, Request: request}, action, answer)
 		if err != nil {
 			return err
 		}
 		responses = append(responses, response)
 	}
-	err = s.Runs.Resume(ctx, runs.ResumeCommand{SessionID: set.Root.SessionID(), HistoryID: in.HistoryID, SetVersion: set.Root.RequestVersion,
+	err = h.Runs.Resume(ctx, runs.ResumeCommand{SessionID: set.Root.SessionID(), HistoryID: in.HistoryID, SetVersion: set.Root.RequestVersion,
 		RunID: set.Root.ID(), Responses: responses, Acceptance: &intent, Input: input, CallerCapabilities: caller})
 	return responseError(err)
 }
@@ -110,10 +110,10 @@ func responseError(err error) error {
 	}
 }
 
-func (s *handler) answer(ctx context.Context, row sessions.RequestRow, action protocol.Action, answer protocol.Answer) (runs.ResumeResponse, error) {
+func (h *handler) answer(ctx context.Context, row sessions.RequestRow, action protocol.Action, answer protocol.Answer) (runs.ResumeResponse, error) {
 	response := runs.ResumeResponse{ItemID: row.Request.Item.ID()}
 	if row.Request.Approval != nil {
-		return s.approvalAnswer(ctx, row, action, answer, response)
+		return h.approvalAnswer(ctx, row, action, answer, response)
 	}
 	prompt, ok := row.Request.Item.Question()
 	if !ok {
@@ -134,14 +134,14 @@ func (s *handler) answer(ctx context.Context, row sessions.RequestRow, action pr
 	return response, nil
 }
 
-func (s *handler) approvalAnswer(ctx context.Context, row sessions.RequestRow, action protocol.Action, answer protocol.Answer, response runs.ResumeResponse) (runs.ResumeResponse, error) {
+func (h *handler) approvalAnswer(ctx context.Context, row sessions.RequestRow, action protocol.Action, answer protocol.Answer, response runs.ResumeResponse) (runs.ResumeResponse, error) {
 	if answer.Decision != protocol.DecisionAllow && answer.Decision != protocol.DecisionDeny {
 		return response, protocol.ErrAnswerInvalid
 	}
 	var scope approval.Scope
 	var edit *tool.Arguments
 	if answer.Preview != nil {
-		captured, err := s.confirmedApproval(ctx, row, action.Condition, answer)
+		captured, err := h.confirmedApproval(ctx, row, action.Condition, answer)
 		if err != nil {
 			return response, err
 		}

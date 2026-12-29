@@ -15,8 +15,8 @@ const CompactionReference = "flame.compaction.v1"
 
 type CompactionInstructions string
 
-func (s CompactionInstructions) Validate() error {
-	if len(s) > 16<<10 || !utf8.ValidString(string(s)) || strings.TrimSpace(string(s)) == "" {
+func (i CompactionInstructions) Validate() error {
+	if len(i) > 16<<10 || !utf8.ValidString(string(i)) || strings.TrimSpace(string(i)) == "" {
 		return errors.New("compaction instructions must be nonempty UTF-8 of at most 16 KiB")
 	}
 	return nil

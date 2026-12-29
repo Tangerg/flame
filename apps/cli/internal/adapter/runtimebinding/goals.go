@@ -7,8 +7,8 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func (r *Connection) GetGoal(ctx context.Context, key protocol.SessionKey) (protocol.GoalSlot, error) {
-	slot, err := r.client.GetGoal(ctx, key)
+func (c *Connection) GetGoal(ctx context.Context, key protocol.SessionKey) (protocol.GoalSlot, error) {
+	slot, err := c.client.GetGoal(ctx, key)
 	if err != nil {
 		return protocol.GoalSlot{}, classifyError(err)
 	}
@@ -18,12 +18,12 @@ func (r *Connection) GetGoal(ctx context.Context, key protocol.SessionKey) (prot
 	return *slot, nil
 }
 
-func (r *Connection) ClearGoal(ctx context.Context, target protocol.GoalTarget) error {
-	_, err := r.change(ctx, "goals.clear", target.GoalID, target, r.client.ClearGoal)
+func (c *Connection) ClearGoal(ctx context.Context, target protocol.GoalTarget) error {
+	_, err := c.change(ctx, "goals.clear", target.GoalID, target, c.client.ClearGoal)
 	return err
 }
 
-func (r *Connection) StartGoal(ctx context.Context, in protocol.StartGoalRequest) error {
+func (c *Connection) StartGoal(ctx context.Context, in protocol.StartGoalRequest) error {
 	const method = "goals.start"
 	// A goal does not start over because nobody saw it start.
 	action := in
@@ -32,21 +32,21 @@ func (r *Connection) StartGoal(ctx context.Context, in protocol.StartGoalRequest
 		action.Replace = new(*in.Replace)
 		action.Replace.Version = ""
 	}
-	_, err := r.carryOut(ctx, journal.Write{Method: method, Action: action}, r.command(method, in, r.client.StartGoal))
+	_, err := c.carryOut(ctx, journal.Write{Method: method, Action: action}, c.command(method, in, c.client.StartGoal))
 	return err
 }
 
-func (r *Connection) ReviseGoal(ctx context.Context, in protocol.ReviseGoalRequest) error {
-	_, err := r.change(ctx, "goals.revise", in.GoalID, in, r.client.ReviseGoal)
+func (c *Connection) ReviseGoal(ctx context.Context, in protocol.ReviseGoalRequest) error {
+	_, err := c.change(ctx, "goals.revise", in.GoalID, in, c.client.ReviseGoal)
 	return err
 }
 
-func (r *Connection) StopGoal(ctx context.Context, in protocol.GoalTarget) error {
-	_, err := r.change(ctx, "goals.stop", in.GoalID, in, r.client.StopGoal)
+func (c *Connection) StopGoal(ctx context.Context, in protocol.GoalTarget) error {
+	_, err := c.change(ctx, "goals.stop", in.GoalID, in, c.client.StopGoal)
 	return err
 }
 
-func (r *Connection) ResumeGoal(ctx context.Context, in protocol.GoalTarget) error {
-	_, err := r.change(ctx, "goals.resume", in.GoalID, in, r.client.ResumeGoal)
+func (c *Connection) ResumeGoal(ctx context.Context, in protocol.GoalTarget) error {
+	_, err := c.change(ctx, "goals.resume", in.GoalID, in, c.client.ResumeGoal)
 	return err
 }

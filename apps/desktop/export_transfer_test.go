@@ -12,8 +12,8 @@ import (
 
 type selectedExportDestination string
 
-func (p selectedExportDestination) ChooseFileDestination(string) (string, error) {
-	return string(p), nil
+func (d selectedExportDestination) ChooseFileDestination(string) (string, error) {
+	return string(d), nil
 }
 
 func beginExport(t *testing.T, destination string, size int) (*DesktopHost, string) {

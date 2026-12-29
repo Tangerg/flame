@@ -41,18 +41,18 @@ type executorRoutes struct {
 	admissionOrder []*executorRoute
 }
 
-func (c *Segments) openingRoutes(spec segmentSpec) (*executorRoutes, error) {
+func (s *Segments) openingRoutes(spec segmentSpec) (*executorRoutes, error) {
 	switch opening := spec.Opening.(type) {
 	case rootOpening:
-		return c.rootExecutorRoutes(spec, opening)
+		return s.rootExecutorRoutes(spec, opening)
 	case treeResumption:
-		return c.resumedExecutorRoutes(spec, opening)
+		return s.resumedExecutorRoutes(spec, opening)
 	default:
 		return nil, fmt.Errorf("runs: unknown Segment opening %T", spec.Opening)
 	}
 }
 
-func (c *Segments) rootExecutorRoutes(spec segmentSpec, opening rootOpening) (*executorRoutes, error) {
+func (s *Segments) rootExecutorRoutes(spec segmentSpec, opening rootOpening) (*executorRoutes, error) {
 	if opening.ModelOnlyInput && opening.GoalIncarnationID.IsZero() {
 		return nil, errors.New("runs: model-only opening input requires a Goal root")
 	}
@@ -70,7 +70,7 @@ func (c *Segments) rootExecutorRoutes(spec segmentSpec, opening rootOpening) (*e
 		rootRunID: spec.RunID,
 		reducer: newReducer(reducerConfig{
 			Opened: opened, Workspace: spec.Workspace, Isolated: spec.Isolated,
-			Now: c.publications.nowUTC,
+			Now: s.publications.nowUTC,
 		}),
 	}
 	return &executorRoutes{

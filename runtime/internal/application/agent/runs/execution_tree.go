@@ -81,9 +81,9 @@ func (u ExecutionTreeUpdate) Admit(current ExecutionTreeHead) (replayed bool, er
 // compares them when it repeats an append.
 type ExecutionEntries []scoperun.EncodedEntry
 
-func (entries ExecutionEntries) Decode() ([]scoperun.Entry, error) {
-	result := make([]scoperun.Entry, len(entries))
-	for index, encoded := range entries {
+func (e ExecutionEntries) Decode() ([]scoperun.Entry, error) {
+	result := make([]scoperun.Entry, len(e))
+	for index, encoded := range e {
 		entry, err := encoded.Decode()
 		if err != nil {
 			return nil, err
@@ -128,14 +128,14 @@ type ExecutionTreeCommit struct {
 	Events           []EventCommit
 }
 
-func (t ExecutionTreeSettled) validateFor(rootID identity.RunID) error {
-	if t.Context != nil {
-		if err := t.Context.ValidateOwnership(t.Update.head.RootID, t.Update.head.SessionID); err != nil {
+func (e ExecutionTreeSettled) validateFor(rootID identity.RunID) error {
+	if e.Context != nil {
+		if err := e.Context.ValidateOwnership(e.Update.head.RootID, e.Update.head.SessionID); err != nil {
 			return err
 		}
 	}
-	for _, acceptance := range t.InputAcceptances {
-		if acceptance.Operation != CommandSteerInput || acceptance.SessionID != t.Update.head.SessionID || acceptance.RunID != rootID {
+	for _, acceptance := range e.InputAcceptances {
+		if acceptance.Operation != CommandSteerInput || acceptance.SessionID != e.Update.head.SessionID || acceptance.RunID != rootID {
 			return errors.New("runs: foreign steer acceptance")
 		}
 		if err := acceptance.Validate(); err != nil {
@@ -145,20 +145,20 @@ func (t ExecutionTreeSettled) validateFor(rootID identity.RunID) error {
 	return nil
 }
 
-func (t ExecutionTreeCommit) validatePublications() error {
-	for _, started := range t.StartedChildren {
-		if started.Reservation().SessionID != t.Update.head.SessionID {
+func (c ExecutionTreeCommit) validatePublications() error {
+	for _, started := range c.StartedChildren {
+		if started.Reservation().SessionID != c.Update.head.SessionID {
 			return errors.New("runs: foreign child Run publication")
 		}
 	}
-	for _, aborted := range t.AbortedChildren {
-		if aborted.SessionID != t.Update.head.SessionID {
+	for _, aborted := range c.AbortedChildren {
+		if aborted.SessionID != c.Update.head.SessionID {
 			return errors.New("runs: foreign child Run withdrawal")
 		}
 	}
-	for index, commit := range t.Events {
+	for index, commit := range c.Events {
 		if commit.endsRoot() &&
-			(commit.ObsoleteCheckpointRootID != t.Update.head.RootID || index != len(t.Events)-1) {
+			(commit.ObsoleteCheckpointRootID != c.Update.head.RootID || index != len(c.Events)-1) {
 			return errors.New("runs: execution tree requires its root terminal after child facts")
 		}
 	}

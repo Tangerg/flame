@@ -21,9 +21,9 @@ func NewCallComposition(calls *CommandCalls) *CallComposition {
 
 // Reach lets work be refused before it starts, while a contribution that it was
 // given cannot run.
-func (o *CallComposition) Reach(ctx context.Context, sources []plugin.ContributionSource) error {
+func (c *CallComposition) Reach(ctx context.Context, sources []plugin.ContributionSource) error {
 	for _, source := range sources {
-		if err := reach(ctx, o.calls.backends, source); err != nil {
+		if err := reach(ctx, c.calls.backends, source); err != nil {
 			return err
 		}
 	}
@@ -31,6 +31,6 @@ func (o *CallComposition) Reach(ctx context.Context, sources []plugin.Contributi
 }
 
 // Pending names a backend of one of the releases that cannot run yet.
-func (o *CallComposition) Pending(releases []plugin.Dependency) error {
-	return o.calls.backends.Pending(releases)
+func (c *CallComposition) Pending(releases []plugin.Dependency) error {
+	return c.calls.backends.Pending(releases)
 }

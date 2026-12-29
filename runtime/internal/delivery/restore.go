@@ -16,15 +16,15 @@ type restoreReview struct {
 	BlockedBy string
 }
 
-func (s *handler) PreviewRestore(ctx context.Context, in protocol.PreviewRestoreRequest) (*protocol.RestorePreview, error) {
-	snapshot, err := s.restoreSnapshot(ctx, in)
+func (h *handler) PreviewRestore(ctx context.Context, in protocol.PreviewRestoreRequest) (*protocol.RestorePreview, error) {
+	snapshot, err := h.restoreSnapshot(ctx, in)
 	if err != nil {
 		return nil, err
 	}
 	review := restoreReview{Request: in}
 	result := &protocol.RestorePreview{PreviewRestoreRequest: in, SessionID: snapshot.Session.ID().String(), Items: len(snapshot.Items)}
 	result.Roots, result.Unresolved = archiveOverview(snapshot)
-	review.Basis, err = s.Sessions.CheckRestore(ctx, snapshot)
+	review.Basis, err = h.Sessions.CheckRestore(ctx, snapshot)
 	if err != nil {
 		if !errors.Is(err, sessions.ErrUnresolvedHistory) && !errors.Is(err, run.ErrSessionBusy) {
 			return nil, restoreError(err)
@@ -40,16 +40,16 @@ func (s *handler) PreviewRestore(ctx context.Context, in protocol.PreviewRestore
 			return nil, protocol.ErrIdentityConflict
 		}
 	}
-	result.Preview, err = s.issuePreview(ctx, historyRestore, in.Existing, review)
+	result.Preview, err = h.issuePreview(ctx, historyRestore, in.Existing, review)
 	if err != nil {
 		return nil, err
 	}
 	return result, nil
 }
 
-func (s *handler) restoreSnapshot(ctx context.Context, in protocol.PreviewRestoreRequest) (sessions.Snapshot, error) {
+func (h *handler) restoreSnapshot(ctx context.Context, in protocol.PreviewRestoreRequest) (sessions.Snapshot, error) {
 	var zero sessions.Snapshot
-	stored, err := readStagedContent(ctx, s.Store, in.Ref)
+	stored, err := readStagedContent(ctx, h.Store, in.Ref)
 	if errors.Is(err, ErrContentGone) {
 		return zero, protocol.ErrContentGone
 	}
@@ -66,7 +66,7 @@ func (s *handler) restoreSnapshot(ctx context.Context, in protocol.PreviewRestor
 	if in.Existing != nil && in.Existing.SessionID != art.Session.ID {
 		return zero, protocol.ErrIdentityConflict
 	}
-	workspace, err := s.sessionWorkspace(ctx, in.WorkspaceID, art.Session.Isolated)
+	workspace, err := h.sessionWorkspace(ctx, in.WorkspaceID, art.Session.Isolated)
 	if errors.Is(err, protocol.ErrIsolationUnavailable) {
 		return zero, protocol.ErrCapabilityUnavailable
 	}
@@ -96,9 +96,9 @@ func archiveOverview(snapshot sessions.Snapshot) (int, []protocol.Effect) {
 	return roots, unresolved
 }
 
-func (s *handler) commitRestore(ctx context.Context, in protocol.Confirmation, outcome atomicOutcome) error {
+func (h *handler) commitRestore(ctx context.Context, in protocol.Confirmation, outcome atomicOutcome) error {
 	var review restoreReview
-	if err := s.inspectPreview(ctx, historyRestore, in.Preview, &review); err != nil {
+	if err := h.inspectPreview(ctx, historyRestore, in.Preview, &review); err != nil {
 		return err
 	}
 	switch review.BlockedBy {
@@ -110,7 +110,7 @@ func (s *handler) commitRestore(ctx context.Context, in protocol.Confirmation, o
 	default:
 		return protocol.ErrPreviewChanged
 	}
-	snapshot, err := s.restoreSnapshot(ctx, review.Request)
+	snapshot, err := h.restoreSnapshot(ctx, review.Request)
 	if err != nil {
 		return restoreCommitError(err)
 	}
@@ -122,7 +122,7 @@ func (s *handler) commitRestore(ctx context.Context, in protocol.Confirmation, o
 		}
 		return encodeAtomicResult(outcome.method, result)
 	})
-	err = s.Sessions.RestoreSession(ctx, snapshot, review.Basis, reply)
+	err = h.Sessions.RestoreSession(ctx, snapshot, review.Basis, reply)
 	return restoreCommitError(restoreError(err))
 }
 

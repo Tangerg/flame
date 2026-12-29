@@ -6,14 +6,14 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func (r *Connection) ListTools(ctx context.Context, workspaceID string) ([]protocol.Tool, error) {
+func (c *Connection) ListTools(ctx context.Context, workspaceID string) ([]protocol.Tool, error) {
 	return catalogItems(func(page protocol.PageQuery) (*protocol.Page[protocol.Tool], error) {
-		return r.client.ListTools(ctx, protocol.ListToolsRequest{PageQuery: page, WorkspaceID: workspaceID})
+		return c.client.ListTools(ctx, protocol.ListToolsRequest{PageQuery: page, WorkspaceID: workspaceID})
 	}, func(tool protocol.Tool) string { return tool.Name })
 }
 
-func (r *Connection) SetToolEnabled(ctx context.Context, change protocol.ToolSwitch) error {
-	accepted, err := r.change(ctx, "tools.setEnabled", change.Tool, change, r.client.SetToolEnabled)
+func (c *Connection) SetToolEnabled(ctx context.Context, change protocol.ToolSwitch) error {
+	accepted, err := c.change(ctx, "tools.setEnabled", change.Tool, change, c.client.SetToolEnabled)
 	if err != nil {
 		return err
 	}
@@ -23,8 +23,8 @@ func (r *Connection) SetToolEnabled(ctx context.Context, change protocol.ToolSwi
 	return nil
 }
 
-func (r *Connection) InspectTool(ctx context.Context, request protocol.InspectToolRequest) (protocol.Diagnostic, error) {
-	result, err := r.client.InspectTool(ctx, request)
+func (c *Connection) InspectTool(ctx context.Context, request protocol.InspectToolRequest) (protocol.Diagnostic, error) {
+	result, err := c.client.InspectTool(ctx, request)
 	if err != nil {
 		return protocol.Diagnostic{}, classifyError(err)
 	}

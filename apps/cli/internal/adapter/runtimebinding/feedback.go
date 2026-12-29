@@ -12,16 +12,16 @@ import (
 
 // RecordLatestFeedback returns the reply that has it. This is an earlier one
 // when the same feedback for that had no answer yet.
-func (r *Connection) RecordLatestFeedback(ctx context.Context, key protocol.SessionKey, source protocol.Source, payload jsontext.Value) (string, error) {
+func (c *Connection) RecordLatestFeedback(ctx context.Context, key protocol.SessionKey, source protocol.Source, payload jsontext.Value) (string, error) {
 	const method = "feedback.record"
 	request := protocol.FeedbackRequest{SessionKey: key, Observation: protocol.Observation{Source: source, Payload: payload}}
 	action := request
-	reply, err := r.latestReply(ctx, key)
+	reply, err := c.latestReply(ctx, key)
 	if err != nil {
 		return "", err
 	}
 	request.Target, request.Digest = protocol.Ref{Type: "Item", ID: reply.ID}, reply.EvidenceDigest
-	note, err := r.carryOut(ctx, journal.Write{Method: method, Action: action}, r.command(method, request, r.client.RecordFeedback))
+	note, err := c.carryOut(ctx, journal.Write{Method: method, Action: action}, c.command(method, request, c.client.RecordFeedback))
 	if err != nil {
 		return "", err
 	}
@@ -31,8 +31,8 @@ func (r *Connection) RecordLatestFeedback(ctx context.Context, key protocol.Sess
 	return note.Target.ID, nil
 }
 
-func (r *Connection) latestReply(ctx context.Context, key protocol.SessionKey) (conversation.Block, error) {
-	for reply, err := range r.RecentAssistantReplies(ctx, key) {
+func (c *Connection) latestReply(ctx context.Context, key protocol.SessionKey) (conversation.Block, error) {
+	for reply, err := range c.RecentAssistantReplies(ctx, key) {
 		switch {
 		case err != nil:
 			return conversation.Block{}, err

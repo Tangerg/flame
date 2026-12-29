@@ -99,28 +99,28 @@ func (e *Endpoint) BindBrowser(ctx context.Context) (context.Context, error) {
 	return operation.WithComponent(ctx, binding), nil
 }
 
-func (s *handler) componentUse(ctx context.Context, id string) (pluginbrowser.Binding, error) {
-	b, err := s.PluginBrowser.Use(ctx, id)
+func (h *handler) componentUse(ctx context.Context, id string) (pluginbrowser.Binding, error) {
+	b, err := h.PluginBrowser.Use(ctx, id)
 	if err != nil {
 		return pluginbrowser.Binding{}, err
 	}
-	if err := s.verifyComponentContext(ctx, b.Installation.String(), b.Context); err != nil {
+	if err := h.verifyComponentContext(ctx, b.Installation.String(), b.Context); err != nil {
 		return pluginbrowser.Binding{}, err
 	}
 	if b.Context != b.Effective && b.Effective.Scope != extension.ComponentScopeInstallation {
-		if err := s.verifyComponentContext(ctx, b.Installation.String(), b.Effective); err != nil {
+		if err := h.verifyComponentContext(ctx, b.Installation.String(), b.Effective); err != nil {
 			return pluginbrowser.Binding{}, err
 		}
 	}
 	return b, nil
 }
 
-func (s *handler) checkComponentAccess(ctx context.Context) error {
+func (h *handler) checkComponentAccess(ctx context.Context) error {
 	b, ok := operation.ComponentFrom(ctx)
 	if !ok {
 		return nil
 	}
-	if _, err := s.componentUse(ctx, b.Acquired.ID); err != nil {
+	if _, err := h.componentUse(ctx, b.Acquired.ID); err != nil {
 		if errors.Is(err, plugin.ErrStale) || errors.Is(err, pluginbrowser.ErrRealm) || errors.Is(err, protocol.ErrComponentInvalid) || errors.Is(err, pluginbrowser.ErrComponent) {
 			return protocol.NewFailure(protocol.ErrForbidden, "the component is no longer authorized", err)
 		}
@@ -216,7 +216,7 @@ func allowsComponentTopic(ctx context.Context, topic protocol.Topic) bool {
 	return true
 }
 
-func (s *handler) checkComponentTarget(ctx context.Context, name Name, members protocol.WireMembers, params any) error {
+func (h *handler) checkComponentTarget(ctx context.Context, name Name, members protocol.WireMembers, params any) error {
 	b, ok := operation.ComponentFrom(ctx)
 	if !ok {
 		return nil
@@ -225,12 +225,12 @@ func (s *handler) checkComponentTarget(ctx context.Context, name Name, members p
 	if target.Scope == extension.ComponentScopeWorkspace {
 		switch in := params.(type) {
 		case protocol.ListSessionsRequest:
-			return s.requireTaskWorkspace(ctx, in.WorkspaceID)
+			return h.requireTaskWorkspace(ctx, in.WorkspaceID)
 		case protocol.CreateSessionRequest:
 			if in.Model != nil || in.Isolated != nil {
 				return protocol.ErrAudienceForbidden
 			}
-			return s.requireTaskWorkspace(ctx, in.WorkspaceID)
+			return h.requireTaskWorkspace(ctx, in.WorkspaceID)
 		case protocol.ListWorkspacesRequest:
 			if in.WorkspaceID == "" || in.ProjectID != "" {
 				return protocol.ErrAudienceForbidden
@@ -260,15 +260,15 @@ func (s *handler) checkComponentTarget(ctx context.Context, name Name, members p
 }
 
 // Cross-checkout Session access requires a ready task on every request.
-func (s *handler) requireTaskWorkspace(ctx context.Context, workspaceID string) error {
+func (h *handler) requireTaskWorkspace(ctx context.Context, workspaceID string) error {
 	if workspaceID == "" {
 		return protocol.ErrAudienceForbidden
 	}
-	location, err := s.WorkspaceDiscovery.Require(ctx, workspaceID)
+	location, err := h.WorkspaceDiscovery.Require(ctx, workspaceID)
 	if err != nil {
 		return wireWorkspaceError(err)
 	}
-	state, err := s.TaskWorktrees.Classify(location)
+	state, err := h.TaskWorktrees.Classify(location)
 	if err != nil {
 		return taskWorktreeError(err)
 	}

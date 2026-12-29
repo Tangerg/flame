@@ -112,8 +112,8 @@ type Entry struct {
 
 // The logical entry survives a move. A replacement at the same path must
 // never satisfy a review of the previous directory or document.
-func (e Slot) ID() string {
-	return identity.DigestStrings("managed-skill", e.RootID, e.Name).String()
+func (s Slot) ID() string {
+	return identity.DigestStrings("managed-skill", s.RootID, s.Name).String()
 }
 
 func (e Entry) Version() string {

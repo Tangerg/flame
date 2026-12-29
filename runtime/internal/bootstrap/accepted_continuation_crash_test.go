@@ -174,9 +174,9 @@ const committedAnswerCount = `(SELECT count(*) FROM ` + earlierEntries + ` AND e
 
 // treePredicate selects the execution-tree write that triggers the crash; an
 // empty predicate leaves the tree untouched.
-func (phase acceptedCrashPoint) treePredicate() string {
+func (p acceptedCrashPoint) treePredicate() string {
 	const resumeCommitted = `EXISTS (SELECT 1 FROM ` + earlierEntries + ` AND entry.kind = 'control_requested' AND entry.body ->> '$.kind' = 'resume')`
-	switch phase {
+	switch p {
 	case crashAtRelease:
 		return committedAnswerCount + ` > 0`
 	case crashAfterResumeCommitted:

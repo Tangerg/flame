@@ -27,8 +27,8 @@ func NewToolResults(backends *backend.Backends) (*ToolResults, error) {
 	return &ToolResults{backends: backends}, nil
 }
 
-func (s *ToolResults) OriginalToolResult(ctx context.Context, called tool.Identity, callID string, arguments tool.Arguments) (_ *pluginsdk.ToolResult, err error) {
-	lease, err := s.borrowSource(ctx, called)
+func (r *ToolResults) OriginalToolResult(ctx context.Context, called tool.Identity, callID string, arguments tool.Arguments) (_ *pluginsdk.ToolResult, err error) {
+	lease, err := r.borrowSource(ctx, called)
 	if err != nil {
 		return nil, err
 	}
@@ -56,18 +56,18 @@ func (s *ToolResults) OriginalToolResult(ctx context.Context, called tool.Identi
 
 // ReachOriginalToolSource fails while the source that took a call cannot answer
 // for it.
-func (s *ToolResults) ReachOriginalToolSource(ctx context.Context, called tool.Identity) error {
-	lease, err := s.borrowSource(ctx, called)
+func (r *ToolResults) ReachOriginalToolSource(ctx context.Context, called tool.Identity) error {
+	lease, err := r.borrowSource(ctx, called)
 	if err != nil {
 		return err
 	}
 	return lease.Close()
 }
 
-func (s *ToolResults) borrowSource(ctx context.Context, called tool.Identity) (*backend.Lease, error) {
+func (r *ToolResults) borrowSource(ctx context.Context, called tool.Identity) (*backend.Lease, error) {
 	release, installed := plugin.ToolRelease(called)
 	if !installed {
 		return nil, fmt.Errorf("%w: %s belongs to no plugin", plugin.ErrInvalid, called.Ref)
 	}
-	return s.backends.BorrowRelease(ctx, release)
+	return r.backends.BorrowRelease(ctx, release)
 }

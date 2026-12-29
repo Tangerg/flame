@@ -26,15 +26,15 @@ const gitWatchDebounce = 200 * time.Millisecond
 
 const gitObservationTimeout = 10 * time.Second
 
-func (g Workspace) WatchChanges(lifetime context.Context, roots []string, notify func([]string), report func(error)) (io.Closer, error) {
+func (w Workspace) WatchChanges(lifetime context.Context, roots []string, notify func([]string), report func(error)) (io.Closer, error) {
 	if lifetime == nil || notify == nil || report == nil {
 		return nil, errors.New("git: watcher lifetime, notifier and reporter are required")
 	}
-	if g.Command.Path() == "" {
+	if w.Command.Path() == "" {
 		return nopWatch{}, nil
 	}
 	lifetime, stop := context.WithCancel(lifetime)
-	workspaces, err := g.watchedWorkspaces(lifetime, roots)
+	workspaces, err := w.watchedWorkspaces(lifetime, roots)
 	if err != nil {
 		stop()
 		return nil, err
@@ -48,17 +48,17 @@ func (g Workspace) WatchChanges(lifetime context.Context, roots []string, notify
 		stop()
 		return nil, err
 	}
-	w := &gitWatch{
-		backend: g,
+	watch := &gitWatch{
+		backend: w,
 		fsw:     fsw, notify: notify, report: report, workspaces: workspaces, lifetime: lifetime, stop: stop,
 		done: make(chan struct{}), exited: make(chan struct{}),
 	}
-	if _, err := w.reconcileInputs(); err != nil {
+	if _, err := watch.reconcileInputs(); err != nil {
 		stop()
 		return nil, closeFailedWatch(fsw, err)
 	}
-	go w.run()
-	return w, nil
+	go watch.run()
+	return watch, nil
 }
 
 type watchedWorkspace struct {
@@ -67,7 +67,7 @@ type watchedWorkspace struct {
 	pending  bool
 }
 
-func (g Workspace) watchedWorkspaces(lifetime context.Context, roots []string) ([]watchedWorkspace, error) {
+func (w Workspace) watchedWorkspaces(lifetime context.Context, roots []string) ([]watchedWorkspace, error) {
 	seen := make(map[string]struct{}, len(roots))
 	workspaces := make([]watchedWorkspace, 0, len(roots))
 	for _, root := range roots {
@@ -76,7 +76,7 @@ func (g Workspace) watchedWorkspaces(lifetime context.Context, roots []string) (
 			continue
 		}
 		seen[root] = struct{}{}
-		observed, err := g.observeComparison(lifetime, root)
+		observed, err := w.observeComparison(lifetime, root)
 		if err != nil {
 			return nil, fmt.Errorf("read initial git state for %q: %w", root, err)
 		}
@@ -273,8 +273,8 @@ const (
 	watchFile
 )
 
-func (inputs watchInputs) changed(event fsnotify.Event) bool {
-	switch inputs[event.Name] {
+func (i watchInputs) changed(event fsnotify.Event) bool {
+	switch i[event.Name] {
 	case watchGitMarker:
 		if event.Op&(fsnotify.Remove|fsnotify.Rename) != 0 {
 			return true
@@ -283,13 +283,13 @@ func (inputs watchInputs) changed(event fsnotify.Event) bool {
 		locator := filepath.Join(event.Name, repository.MetadataDirectory)
 		_, err := os.Lstat(locator)
 		if err == nil {
-			return inputs[locator] == 0
+			return i[locator] == 0
 		}
-		return !errors.Is(err, os.ErrNotExist) || inputs[locator] != 0
+		return !errors.Is(err, os.ErrNotExist) || i[locator] != 0
 	case watchDirectoryContents, watchFile:
 		return true
 	}
-	parent := inputs[filepath.Dir(event.Name)]
+	parent := i[filepath.Dir(event.Name)]
 	return parent == watchDirectoryContents || parent == watchGitMarker && filepath.Base(event.Name) == repository.MetadataDirectory
 }
 
@@ -368,13 +368,13 @@ func discoveryInputs(workspace, worktree string) (watchInputs, error) {
 	}
 }
 
-func (inputs watchInputs) addPath(path string, parentKind watchInputKind) (isDirectory bool, err error) {
+func (i watchInputs) addPath(path string, parentKind watchInputKind) (isDirectory bool, err error) {
 	target, linkParents, err := filesystem.CanonicalPathWithLinkParents(path)
 	if err != nil {
 		return false, err
 	}
 	for _, parent := range linkParents {
-		inputs[parent] = watchDirectoryContents
+		i[parent] = watchDirectoryContents
 	}
 	directory := filepath.Dir(target)
 	parent, err := fileobservation.NearestExistingDirectory(directory)
@@ -384,8 +384,8 @@ func (inputs watchInputs) addPath(path string, parentKind watchInputKind) (isDir
 	if len(linkParents) > 0 || parent != directory {
 		parentKind = watchDirectoryContents
 	}
-	if inputs[parent] != watchDirectoryContents {
-		inputs[parent] = parentKind
+	if i[parent] != watchDirectoryContents {
+		i[parent] = parentKind
 	}
 	info, err := os.Stat(target)
 	if errors.Is(err, os.ErrNotExist) {
@@ -395,10 +395,10 @@ func (inputs watchInputs) addPath(path string, parentKind watchInputKind) (isDir
 		return false, fmt.Errorf("inspect git watch input %q: %w", path, err)
 	}
 	if info.IsDir() {
-		inputs[target] = watchDirectoryContents
+		i[target] = watchDirectoryContents
 		return true, nil
 	}
-	inputs[target] = watchFile
+	i[target] = watchFile
 	return false, nil
 }
 

@@ -18,12 +18,12 @@ import (
 
 const maximumWorkspaceFilePageRequests = 40
 
-func (r *Connection) Resolve(ctx context.Context, path string) (workspace.Binding, error) {
+func (c *Connection) Resolve(ctx context.Context, path string) (workspace.Binding, error) {
 	locator := protocol.Locator{Kind: protocol.LocatorDefault}
 	if path != "" {
 		locator = protocol.Locator{Kind: protocol.LocatorHostPath, Path: path}
 	}
-	resolved, err := r.client.ResolveWorkspace(ctx, protocol.ResolveWorkspaceRequest{Locator: locator})
+	resolved, err := c.client.ResolveWorkspace(ctx, protocol.ResolveWorkspaceRequest{Locator: locator})
 	if path != "" && errors.Is(err, protocol.ErrWorkspaceUnavailable) {
 		return workspace.Binding{}, fmt.Errorf("workspace %s: %w", path, classifyError(err))
 	}
@@ -36,22 +36,22 @@ func (r *Connection) Resolve(ctx context.Context, path string) (workspace.Bindin
 	return workspace.BindingOf(*resolved), nil
 }
 
-func (r *Connection) ListWorkspaces(ctx context.Context) ([]protocol.Workspace, error) {
+func (c *Connection) ListWorkspaces(ctx context.Context) ([]protocol.Workspace, error) {
 	return catalogItems(func(q protocol.PageQuery) (*protocol.Page[protocol.Workspace], error) {
-		return r.client.ListWorkspaces(ctx, protocol.ListWorkspacesRequest{PageQuery: q})
+		return c.client.ListWorkspaces(ctx, protocol.ListWorkspacesRequest{PageQuery: q})
 	}, func(w protocol.Workspace) string { return w.ID })
 }
 
-func (r *Connection) ListTaskWorktrees(ctx context.Context, path string) (workspace.TaskCatalog, error) {
+func (c *Connection) ListTaskWorktrees(ctx context.Context, path string) (workspace.TaskCatalog, error) {
 	var out workspace.TaskCatalog
-	if err := r.requireFeature(protocol.FeatureGit); err != nil {
+	if err := c.requireFeature(protocol.FeatureGit); err != nil {
 		return out, err
 	}
-	source, err := r.Resolve(ctx, path)
+	source, err := c.Resolve(ctx, path)
 	if err != nil {
 		return out, err
 	}
-	current, err := r.client.ListTasks(ctx, protocol.ListTasksRequest{WorkspaceID: source.ID})
+	current, err := c.client.ListTasks(ctx, protocol.ListTasksRequest{WorkspaceID: source.ID})
 	if err != nil {
 		return out, classifyError(err)
 	}
@@ -63,7 +63,7 @@ func (r *Connection) ListTaskWorktrees(ctx context.Context, path string) (worksp
 		}
 		source = workspace.BindingOf(current.Sources[index])
 	}
-	checkout, err := r.client.GetWorkspaceCheckout(ctx, protocol.WorkspaceRequest{WorkspaceID: source.ID})
+	checkout, err := c.client.GetWorkspaceCheckout(ctx, protocol.WorkspaceRequest{WorkspaceID: source.ID})
 	if err != nil {
 		return out, classifyError(err)
 	}
@@ -72,7 +72,7 @@ func (r *Connection) ListTaskWorktrees(ctx context.Context, path string) (worksp
 	}
 	out.Source, out.Revision = source, checkout.Revision
 	tasks, err := catalogItems(func(q protocol.PageQuery) (*protocol.Page[protocol.TaskTree], error) {
-		page, err := r.client.ListTasks(ctx, protocol.ListTasksRequest{SourceID: source.ID, PageQuery: q})
+		page, err := c.client.ListTasks(ctx, protocol.ListTasksRequest{SourceID: source.ID, PageQuery: q})
 		if err != nil {
 			return nil, err
 		}
@@ -85,7 +85,7 @@ func (r *Connection) ListTaskWorktrees(ctx context.Context, path string) (worksp
 		if !task.Available {
 			continue
 		}
-		located, err := r.taskDirectory(ctx, task)
+		located, err := c.taskDirectory(ctx, task)
 		if err != nil {
 			return workspace.TaskCatalog{}, err
 		}
@@ -96,47 +96,47 @@ func (r *Connection) ListTaskWorktrees(ctx context.Context, path string) (worksp
 	return out, nil
 }
 
-func (r *Connection) taskDirectory(ctx context.Context, task protocol.TaskTree) (workspace.TaskDirectory, error) {
-	location, err := r.sessionWorkspace(ctx, task.WorkspaceID)
+func (c *Connection) taskDirectory(ctx context.Context, task protocol.TaskTree) (workspace.TaskDirectory, error) {
+	location, err := c.sessionWorkspace(ctx, task.WorkspaceID)
 	if err != nil {
 		return workspace.TaskDirectory{}, err
 	}
 	return workspace.TaskDirectory{ID: task.ID, BaseCommit: task.BaseCommit, Workspace: location}, nil
 }
 
-func (r *Connection) CreateTaskWorktree(ctx context.Context, request protocol.CreateTaskRequest) (workspace.TaskDirectory, error) {
+func (c *Connection) CreateTaskWorktree(ctx context.Context, request protocol.CreateTaskRequest) (workspace.TaskDirectory, error) {
 	const method = "tasks.create"
-	if err := r.requireFeature(protocol.FeatureGit); err != nil {
+	if err := c.requireFeature(protocol.FeatureGit); err != nil {
 		return workspace.TaskDirectory{}, err
 	}
 	action := request
 	action.Revision = ""
-	task, err := r.carryOut(ctx, journal.Write{Method: method, Action: action}, r.command(method, request, r.client.CreateTask))
+	task, err := c.carryOut(ctx, journal.Write{Method: method, Action: action}, c.command(method, request, c.client.CreateTask))
 	if err != nil {
 		return workspace.TaskDirectory{}, err
 	}
 	if task.SourceID != request.SourceID || task.WorkspaceID == "" {
 		return workspace.TaskDirectory{}, runtimeContractViolation("create task returned an invalid checkout")
 	}
-	created, err := r.taskDirectory(ctx, *task)
+	created, err := c.taskDirectory(ctx, *task)
 	if err != nil {
 		return workspace.TaskDirectory{}, fmt.Errorf("the worktree is created, but could not be found: %w", err)
 	}
 	return created, nil
 }
 
-func (r *Connection) gitWorkspace(ctx context.Context, path string) (string, error) {
-	if err := r.requireFeature(protocol.FeatureGit); err != nil {
+func (c *Connection) gitWorkspace(ctx context.Context, path string) (string, error) {
+	if err := c.requireFeature(protocol.FeatureGit); err != nil {
 		return "", err
 	}
-	root, err := r.Resolve(ctx, path)
+	root, err := c.Resolve(ctx, path)
 	return root.ID, err
 }
 
-func (r *Connection) changes(ctx context.Context, workspaceID string, mode protocol.ComparisonMode) (*protocol.Changes, error) {
+func (c *Connection) changes(ctx context.Context, workspaceID string, mode protocol.ComparisonMode) (*protocol.Changes, error) {
 	var result protocol.Changes
 	files, err := catalogItems(func(q protocol.PageQuery) (*protocol.Page[protocol.FileChange], error) {
-		page, err := r.client.ListChanges(ctx, protocol.ListChangesRequest{
+		page, err := c.client.ListChanges(ctx, protocol.ListChangesRequest{
 			WorkspaceID: workspaceID, Mode: mode, Revision: result.Comparison.Revision, PageQuery: q,
 		})
 		if err != nil {
@@ -155,12 +155,12 @@ func (r *Connection) changes(ctx context.Context, workspaceID string, mode proto
 	return &result, nil
 }
 
-func (r *Connection) Changes(ctx context.Context, path string) ([]workspace.Change, error) {
-	workspaceID, err := r.gitWorkspace(ctx, path)
+func (c *Connection) Changes(ctx context.Context, path string) ([]workspace.Change, error) {
+	workspaceID, err := c.gitWorkspace(ctx, path)
 	if err != nil {
 		return nil, err
 	}
-	list, err := r.changes(ctx, workspaceID, protocol.CompareAll)
+	list, err := c.changes(ctx, workspaceID, protocol.CompareAll)
 	if err != nil {
 		return nil, err
 	}
@@ -171,11 +171,11 @@ func (r *Connection) Changes(ctx context.Context, path string) ([]workspace.Chan
 	return changes, nil
 }
 
-func (r *Connection) Diff(ctx context.Context, request workspace.DiffRequest) (workspace.Diff, error) {
+func (c *Connection) Diff(ctx context.Context, request workspace.DiffRequest) (workspace.Diff, error) {
 	if err := request.Validate(); err != nil {
 		return workspace.Diff{}, err
 	}
-	workspaceID, err := r.gitWorkspace(ctx, request.Workspace)
+	workspaceID, err := c.gitWorkspace(ctx, request.Workspace)
 	if err != nil {
 		return workspace.Diff{}, err
 	}
@@ -185,7 +185,7 @@ func (r *Connection) Diff(ctx context.Context, request workspace.DiffRequest) (w
 		return workspace.Diff{}, err
 	}
 	if path != "" {
-		list, err := r.changes(ctx, workspaceID, query.Mode)
+		list, err := c.changes(ctx, workspaceID, query.Mode)
 		if err != nil {
 			return workspace.Diff{}, err
 		}
@@ -196,7 +196,7 @@ func (r *Connection) Diff(ctx context.Context, request workspace.DiffRequest) (w
 			}
 		}
 	}
-	value, err := r.client.GetDiff(ctx, query)
+	value, err := c.client.GetDiff(ctx, query)
 	if err != nil {
 		return workspace.Diff{}, classifyError(err)
 	}
@@ -206,7 +206,7 @@ func (r *Connection) Diff(ctx context.Context, request workspace.DiffRequest) (w
 	}
 	files := value.Files
 	if value.Manifest != nil {
-		raw, err := r.readContent(ctx, value.Manifest)
+		raw, err := c.readContent(ctx, value.Manifest)
 		if err != nil {
 			return workspace.Diff{}, err
 		}
@@ -236,15 +236,15 @@ func (r *Connection) Diff(ctx context.Context, request workspace.DiffRequest) (w
 	return result, result.Validate()
 }
 
-func (r *Connection) Search(ctx context.Context, request workspace.SearchRequest) (protocol.Search, error) {
+func (c *Connection) Search(ctx context.Context, request workspace.SearchRequest) (protocol.Search, error) {
 	if err := request.Validate(); err != nil {
 		return protocol.Search{}, err
 	}
-	root, path, err := r.locate(ctx, request.Workspace, request.Path)
+	root, path, err := c.locate(ctx, request.Workspace, request.Path)
 	if err != nil {
 		return protocol.Search{}, err
 	}
-	value, err := r.client.SearchFiles(ctx, protocol.SearchFilesRequest{
+	value, err := c.client.SearchFiles(ctx, protocol.SearchFilesRequest{
 		WorkspaceID: root.ID, Query: request.Query, In: protocol.SearchContent, Directory: path,
 		PageQuery: protocol.PageQuery{Limit: new(pagination.MaximumPageSize)},
 	})
@@ -262,8 +262,8 @@ func (r *Connection) Search(ctx context.Context, request workspace.SearchRequest
 	return *value, nil
 }
 
-func (r *Connection) locate(ctx context.Context, root, name string) (workspace.Binding, string, error) {
-	target, err := r.Resolve(ctx, root)
+func (c *Connection) locate(ctx context.Context, root, name string) (workspace.Binding, string, error) {
+	target, err := c.Resolve(ctx, root)
 	if err != nil {
 		return workspace.Binding{}, "", err
 	}
@@ -305,12 +305,12 @@ func validateFilePage(page *protocol.Files, cursor string, limit int) error {
 	return nil
 }
 
-func (r *Connection) FileNames(ctx context.Context, root, folder string) (workspace.FileNames, error) {
-	target, directory, err := r.locate(ctx, root, folder)
+func (c *Connection) FileNames(ctx context.Context, root, folder string) (workspace.FileNames, error) {
+	target, directory, err := c.locate(ctx, root, folder)
 	if err != nil {
 		return workspace.FileNames{}, err
 	}
-	named, err := r.client.ListFilePaths(ctx, protocol.ListFilePathsRequest{WorkspaceID: target.ID, Directory: directory})
+	named, err := c.client.ListFilePaths(ctx, protocol.ListFilePathsRequest{WorkspaceID: target.ID, Directory: directory})
 	if err != nil {
 		return workspace.FileNames{}, classifyError(err)
 	}
@@ -329,11 +329,11 @@ func (r *Connection) FileNames(ctx context.Context, root, folder string) (worksp
 	return workspace.FileNames{Paths: named.Paths, More: named.Truncated}, nil
 }
 
-func (r *Connection) Files(ctx context.Context, request workspace.FilesRequest) (workspace.FileListing, error) {
+func (c *Connection) Files(ctx context.Context, request workspace.FilesRequest) (workspace.FileListing, error) {
 	if err := request.Validate(); err != nil {
 		return workspace.FileListing{}, err
 	}
-	root, path, err := r.locate(ctx, request.Workspace, request.Path)
+	root, path, err := c.locate(ctx, request.Workspace, request.Path)
 	if err != nil {
 		return workspace.FileListing{}, err
 	}
@@ -343,7 +343,7 @@ func (r *Connection) Files(ctx context.Context, request workspace.FilesRequest) 
 		if err := context.Cause(ctx); err != nil {
 			return workspace.FileListing{}, err
 		}
-		page, err := r.client.ListFiles(ctx, protocol.ListFilesRequest{
+		page, err := c.client.ListFiles(ctx, protocol.ListFilesRequest{
 			WorkspaceID: root.ID, Directory: path, Glob: request.Glob,
 			Recursive: request.Recursive, IncludeIgnored: request.IncludeIgnored,
 			PageQuery: protocol.PageQuery{Limit: new(pagination.MaximumPageSize), Cursor: pages.Cursor()},
@@ -369,11 +369,11 @@ func (r *Connection) Files(ctx context.Context, request workspace.FilesRequest) 
 	return result, nil
 }
 
-func (r *Connection) Read(ctx context.Context, request workspace.ReadRequest) (workspace.FileContent, error) {
+func (c *Connection) Read(ctx context.Context, request workspace.ReadRequest) (workspace.FileContent, error) {
 	if err := request.Validate(); err != nil {
 		return workspace.FileContent{}, err
 	}
-	root, path, err := r.locate(ctx, request.Workspace, request.Path)
+	root, path, err := c.locate(ctx, request.Workspace, request.Path)
 	if err != nil {
 		return workspace.FileContent{}, err
 	}
@@ -381,7 +381,7 @@ func (r *Connection) Read(ctx context.Context, request workspace.ReadRequest) (w
 	if request.FirstLine != 0 {
 		query.FirstLine = &request.FirstLine
 	}
-	value, err := r.client.ReadFile(ctx, query)
+	value, err := c.client.ReadFile(ctx, query)
 	if err != nil {
 		return workspace.FileContent{}, classifyError(err)
 	}
@@ -398,11 +398,11 @@ func (r *Connection) Read(ctx context.Context, request workspace.ReadRequest) (w
 	return result, nil
 }
 
-func (r *Connection) sessionWorkspace(ctx context.Context, id string) (workspace.Binding, error) {
+func (c *Connection) sessionWorkspace(ctx context.Context, id string) (workspace.Binding, error) {
 	if id == "" {
 		return workspace.Binding{}, nil
 	}
-	page, err := r.client.ListWorkspaces(ctx, protocol.ListWorkspacesRequest{WorkspaceID: id})
+	page, err := c.client.ListWorkspaces(ctx, protocol.ListWorkspacesRequest{WorkspaceID: id})
 	if err != nil {
 		return workspace.Binding{}, classifyError(err)
 	}

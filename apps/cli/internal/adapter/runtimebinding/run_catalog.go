@@ -10,11 +10,11 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func (r *Connection) GetRun(ctx context.Context, target protocol.GetRunRequest) (*protocol.RunDetail, error) {
+func (c *Connection) GetRun(ctx context.Context, target protocol.GetRunRequest) (*protocol.RunDetail, error) {
 	if err := protocol.ValidateRunID(target.RunID); err != nil {
 		return nil, fmt.Errorf("get run: %w", err)
 	}
-	value, err := r.client.GetRun(ctx, target)
+	value, err := c.client.GetRun(ctx, target)
 	if err != nil {
 		return nil, classifyError(err)
 	}
@@ -24,13 +24,13 @@ func (r *Connection) GetRun(ctx context.Context, target protocol.GetRunRequest) 
 	return value, nil
 }
 
-func (r *Connection) ListRuns(ctx context.Context, query protocol.ListRunsRequest) (protocol.Page[protocol.Run], error) {
+func (c *Connection) ListRuns(ctx context.Context, query protocol.ListRunsRequest) (protocol.Page[protocol.Run], error) {
 	if query.IncludeChildren {
-		if err := r.requireFeature(protocol.FeatureChildRuns); err != nil {
+		if err := c.requireFeature(protocol.FeatureChildRuns); err != nil {
 			return protocol.Page[protocol.Run]{}, err
 		}
 	}
-	page, err := r.runPage(ctx, query)
+	page, err := c.runPage(ctx, query)
 	if err != nil {
 		return protocol.Page[protocol.Run]{}, classifyError(err)
 	}
@@ -44,11 +44,11 @@ func (r *Connection) ListRuns(ctx context.Context, query protocol.ListRunsReques
 	return *page, nil
 }
 
-func (r *Connection) ReadSessionRuns(ctx context.Context, key protocol.SessionKey) ([]protocol.Run, error) {
-	children := r.SupportsFeature(protocol.FeatureChildRuns)
+func (c *Connection) ReadSessionRuns(ctx context.Context, key protocol.SessionKey) ([]protocol.Run, error) {
+	children := c.SupportsFeature(protocol.FeatureChildRuns)
 	runs, err := catalogItems(func(q protocol.PageQuery) (*protocol.Page[protocol.Run], error) {
 		q.Limit = new(conversation.MaximumPageRows)
-		return r.runPage(ctx, protocol.ListRunsRequest{
+		return c.runPage(ctx, protocol.ListRunsRequest{
 			SessionID: key.SessionID, HistoryID: key.HistoryID, IncludeChildren: children, PageQuery: q,
 		})
 	}, func(run protocol.Run) string { return run.ID })
@@ -59,8 +59,8 @@ func (r *Connection) ReadSessionRuns(ctx context.Context, key protocol.SessionKe
 	return runs, nil
 }
 
-func (r *Connection) runPage(ctx context.Context, query protocol.ListRunsRequest) (*protocol.Page[protocol.Run], error) {
-	page, err := r.client.ListRuns(ctx, query)
+func (c *Connection) runPage(ctx context.Context, query protocol.ListRunsRequest) (*protocol.Page[protocol.Run], error) {
+	page, err := c.client.ListRuns(ctx, query)
 	if err != nil {
 		return nil, err
 	}

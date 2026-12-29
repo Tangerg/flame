@@ -11,12 +11,12 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func (a *protocolFixture) exportFile(ctx context.Context, id string, format protocol.ExportFormat) ([]byte, error) {
-	info, err := a.query[*protocol.SessionInfo](ctx, "sessions.get", protocol.GetSessionRequest{SessionID: id})
+func (f *protocolFixture) exportFile(ctx context.Context, id string, format protocol.ExportFormat) ([]byte, error) {
+	info, err := f.query[*protocol.SessionInfo](ctx, "sessions.get", protocol.GetSessionRequest{SessionID: id})
 	if err != nil {
 		return nil, err
 	}
-	endpoint := a.host.Endpoint()
+	endpoint := f.host.Endpoint()
 	result, err := endpoint.Call[protocol.ExportHistoryRequest, *protocol.Exported](ctx, "history.export", protocol.ExportHistoryRequest{SessionKey: info.Key(), Format: format}, protocol.CommandOptions{IdempotencyKey: rand.Text()})
 	if err != nil {
 		return nil, err
@@ -30,8 +30,8 @@ func (a *protocolFixture) exportFile(ctx context.Context, id string, format prot
 	}
 	return file.Data, nil
 }
-func (a *protocolFixture) exportArchive(ctx context.Context, id string) (*protocol.Archive, error) {
-	data, err := a.exportFile(ctx, id, protocol.ExportArchive)
+func (f *protocolFixture) exportArchive(ctx context.Context, id string) (*protocol.Archive, error) {
+	data, err := f.exportFile(ctx, id, protocol.ExportArchive)
 	if err != nil {
 		return nil, err
 	}

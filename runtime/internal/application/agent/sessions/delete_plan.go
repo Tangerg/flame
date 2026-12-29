@@ -40,8 +40,8 @@ type Removal struct {
 	RemovedAt time.Time
 }
 
-func (target DeleteTarget) check(entry Info) error {
-	if entry.Session.ID() != target.SessionID || entry.HistoryID != target.HistoryID {
+func (t DeleteTarget) check(entry Info) error {
+	if entry.Session.ID() != t.SessionID || entry.HistoryID != t.HistoryID {
 		return ErrHistoryChanged
 	}
 	if entry.Maintenance != nil {
@@ -53,7 +53,7 @@ func (target DeleteTarget) check(entry Info) error {
 	if len(entry.Unresolved) > 0 {
 		return ErrUnresolvedHistory
 	}
-	if entry.LastRootID() != target.LatestRootID || entry.Version() != target.Version {
+	if entry.LastRootID() != t.LatestRootID || entry.Version() != t.Version {
 		return session.ErrRevisionConflict
 	}
 	return nil

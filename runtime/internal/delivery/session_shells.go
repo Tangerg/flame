@@ -34,22 +34,22 @@ func registerSessionShells(registry *Registry) {
 	registerExternalCommand(registry, MethodMeta{Name: sessionShellsRelease, GoName: "ReleaseShell", Errors: []protocol.ProblemKind{missing, protocol.ErrShellRunning}}, (*handler).releaseShell)
 }
 
-func (s *handler) shellSession(ctx context.Context, id string) (identity.SessionID, error) {
+func (h *handler) shellSession(ctx context.Context, id string) (identity.SessionID, error) {
 	sessionID, err := sessionParameter(id)
 	if err != nil {
 		return sessionID, err
 	}
-	_, err = s.Sessions.Get(ctx, sessionID)
+	_, err = h.Sessions.Get(ctx, sessionID)
 	return sessionID, wireSessionErr(err)
 }
 
-func (s *handler) ListShells(ctx context.Context, in protocol.ListShellsRequest) (*protocol.Page[protocol.Shell], error) {
-	id, err := s.shellSession(ctx, in.SessionID)
+func (h *handler) ListShells(ctx context.Context, in protocol.ListShellsRequest) (*protocol.Page[protocol.Shell], error) {
+	id, err := h.shellSession(ctx, in.SessionID)
 	if err != nil {
 		return nil, err
 	}
 	var rows []protocol.Shell
-	for _, shell := range s.SessionShells.RetainedForSession(id.String()) {
+	for _, shell := range h.SessionShells.RetainedForSession(id.String()) {
 		if in.ShellID != "" && in.ShellID != shell.ID || in.RunID != "" && shell.RunID != in.RunID {
 			continue
 		}
@@ -58,7 +58,7 @@ func (s *handler) ListShells(ctx context.Context, in protocol.ListShellsRequest)
 			rows = append(rows, value)
 		}
 	}
-	return catalogPage(ctx, s, rows, sessionShellsList, in.PageQuery, []string{in.SessionID, in.RunID, in.ShellID, string(in.State)}, func(sh protocol.Shell) string { return sh.ID })
+	return catalogPage(ctx, h, rows, sessionShellsList, in.PageQuery, []string{in.SessionID, in.RunID, in.ShellID, string(in.State)}, func(sh protocol.Shell) string { return sh.ID })
 }
 
 func presentShell(shell session.Shell) protocol.Shell {
@@ -81,8 +81,8 @@ func presentShell(shell session.Shell) protocol.Shell {
 	return out
 }
 
-func (s *handler) WatchShell(ctx context.Context, in protocol.WatchShellRequest) (*protocol.ShellStart, iter.Seq2[protocol.ShellEvent, error], error) {
-	id, err := s.shellSession(ctx, in.SessionID)
+func (h *handler) WatchShell(ctx context.Context, in protocol.WatchShellRequest) (*protocol.ShellStart, iter.Seq2[protocol.ShellEvent, error], error) {
+	id, err := h.shellSession(ctx, in.SessionID)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -94,7 +94,7 @@ func (s *handler) WatchShell(ctx context.Context, in protocol.WatchShellRequest)
 		}
 	}
 	read := func(at int64) (session.ShellOutput, <-chan struct{}, error) {
-		page, changed, err := s.SessionShells.ObserveOutput(id.String(), in.ShellID, at)
+		page, changed, err := h.SessionShells.ObserveOutput(id.String(), in.ShellID, at)
 		return page, changed, wireShellError(err, protocol.ErrUnavailable, "the shell output is unreadable")
 	}
 	first, ready, err := read(offset)
@@ -138,27 +138,27 @@ func (s *handler) WatchShell(ctx context.Context, in protocol.WatchShellRequest)
 	}, nil
 }
 
-func (s *handler) stopShell(ctx context.Context, in protocol.ShellKey) (*protocol.Shell, error) {
-	sessionID, err := s.shellSession(ctx, in.SessionID)
+func (h *handler) stopShell(ctx context.Context, in protocol.ShellKey) (*protocol.Shell, error) {
+	sessionID, err := h.shellSession(ctx, in.SessionID)
 	if err != nil {
 		return nil, err
 	}
-	shell, _, err := s.SessionShells.Stop(sessionID.String(), in.ShellID)
+	shell, _, err := h.SessionShells.Stop(sessionID.String(), in.ShellID)
 	if err != nil {
 		return nil, wireShellError(err, protocol.ErrOutcomeUnknown, "the command could not be stopped")
 	}
 	return new(presentShell(shell)), nil
 }
 
-func (s *handler) releaseShell(ctx context.Context, in protocol.ReleaseShellRequest) (*protocol.Removed, error) {
-	sessionID, err := s.shellSession(ctx, in.SessionID)
+func (h *handler) releaseShell(ctx context.Context, in protocol.ReleaseShellRequest) (*protocol.Removed, error) {
+	sessionID, err := h.shellSession(ctx, in.SessionID)
 	if err != nil {
 		return nil, err
 	}
 	if in.Version == "" {
 		return nil, protocol.ErrInvalidParams
 	}
-	err = s.SessionShells.Release(sessionID.String(), in.ShellID, in.Version)
+	err = h.SessionShells.Release(sessionID.String(), in.ShellID, in.Version)
 	switch {
 	case errors.Is(err, session.ErrShellNotFound):
 		return nil, protocol.ErrNotFound

@@ -11,7 +11,7 @@ import (
 	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
 )
 
-func (c *Segments) resumedExecutorRoutes(spec segmentSpec, resumption treeResumption) (*executorRoutes, error) {
+func (s *Segments) resumedExecutorRoutes(spec segmentSpec, resumption treeResumption) (*executorRoutes, error) {
 	continuation := resumption.Continuation
 	if err := validateResumedRouteRequest(spec, continuation); err != nil {
 		return nil, err
@@ -19,9 +19,9 @@ func (c *Segments) resumedExecutorRoutes(spec segmentSpec, resumption treeResump
 	builder := resumedRouteBuilder{
 		spec:         spec,
 		resumption:   resumption,
-		newSegmentID: c.newSegmentID,
-		now:          c.publications.nowUTC,
-		resumedAt:    c.publications.nowUTC(),
+		newSegmentID: s.newSegmentID,
+		now:          s.publications.nowUTC,
+		resumedAt:    s.publications.nowUTC(),
 		routes: &executorRoutes{
 			byMember: make(map[string]*executorRoute, len(continuation.continuations)),
 			byRunID:  make(map[identity.RunID]*executorRoute, len(continuation.continuations)),

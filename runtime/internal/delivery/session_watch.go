@@ -161,14 +161,14 @@ func revised[T any](known digests, records []T, key func(T) string) ([]T, digest
 	return changed, current, nil
 }
 
-func (s *handler) WatchSession(ctx context.Context, request protocol.WatchSessionRequest) (*protocol.SessionView, iter.Seq2[protocol.SessionEvent, error], error) {
-	reader, err := s.viewReader(request.GetSessionSnapshotRequest)
+func (h *handler) WatchSession(ctx context.Context, request protocol.WatchSessionRequest) (*protocol.SessionView, iter.Seq2[protocol.SessionEvent, error], error) {
+	reader, err := h.viewReader(request.GetSessionSnapshotRequest)
 	if err != nil {
 		return nil, nil, err
 	}
 	// Register first so a commit racing this read is either in the view or
 	// leaves a pending wakeup, including before iteration begins.
-	dirty, remove := s.views.subscribe(ctx, request.SessionID)
+	dirty, remove := h.views.subscribe(ctx, request.SessionID)
 	first, _, err := reader.next(ctx)
 	if err != nil {
 		remove()
@@ -178,7 +178,7 @@ func (s *handler) WatchSession(ctx context.Context, request protocol.WatchSessio
 	var previews *runs.PreviewReader
 	var stopPreviews func()
 	if request.Previews == nil || *request.Previews {
-		previews, stopPreviews = s.RunStreams.ObservePreviews(ctx, reader.sessionID, reader.children)
+		previews, stopPreviews = h.RunStreams.ObservePreviews(ctx, reader.sessionID, reader.children)
 	}
 	return first, func(yield func(protocol.SessionEvent, error) bool) {
 		defer remove()

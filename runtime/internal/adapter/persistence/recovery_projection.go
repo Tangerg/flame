@@ -14,8 +14,8 @@ const withoutAcceptedContinuation = ` AND NOT EXISTS (
 	WHERE accepted.root_run_id = COALESCE(NULLIF(r.root_run_id, ''), r.run_id)
 )`
 
-func (p *RecoveryStore) ListRecoveryCandidates(ctx context.Context) ([]run.Run, error) {
-	db := p.runs.db
+func (s *RecoveryStore) ListRecoveryCandidates(ctx context.Context) ([]run.Run, error) {
+	db := s.runs.db
 	return scopedValue(ctx, db.read, func(ctx context.Context) ([]run.Run, error) {
 		rows, err := db.connection(ctx).QueryContext(ctx, `SELECT `+runColumns+`
 		   FROM runs AS r

@@ -60,15 +60,15 @@ func NewPathWatcher() (PathWatcher, error) {
 	return PathWatcher{registry: hints, Events: hints.events, Errors: hints.errors}, nil
 }
 
-func (d *pathHints) Add(path string) error {
-	d.mu.Lock()
-	defer d.mu.Unlock()
+func (h *pathHints) Add(path string) error {
+	h.mu.Lock()
+	defer h.mu.Unlock()
 	select {
-	case <-d.done:
+	case <-h.done:
 		return fsnotify.ErrClosed
 	default:
 	}
-	if _, present := d.paths[path]; present {
+	if _, present := h.paths[path]; present {
 		return nil
 	}
 	// The entry may have been replaced with a FIFO since the scan.
@@ -79,11 +79,11 @@ func (d *pathHints) Add(path string) error {
 	binding := &pathBinding{fd: fd, identity: new(byte)}
 	binding.pin.Pin(binding.identity)
 	event := unix.Kevent_t{Ident: uint64(fd), Filter: unix.EVFILT_VNODE, Flags: unix.EV_ADD | unix.EV_CLEAR, Fflags: unix.NOTE_WRITE | unix.NOTE_DELETE | unix.NOTE_RENAME | unix.NOTE_ATTRIB | unix.NOTE_REVOKE, Udata: binding.identity}
-	if _, err := unix.Kevent(d.queue, []unix.Kevent_t{event}, nil, nil); err != nil {
+	if _, err := unix.Kevent(h.queue, []unix.Kevent_t{event}, nil, nil); err != nil {
 		return errors.Join(err, binding.close())
 	}
-	d.paths[path] = binding
-	d.pathsByIdentity[binding.identity] = path
+	h.paths[path] = binding
+	h.pathsByIdentity[binding.identity] = path
 	return nil
 }
 
@@ -91,64 +91,64 @@ func metadataWatchPath(path string, _ os.FileMode) string { return path }
 
 func registrationPath(event fsnotify.Event) string { return event.Name }
 
-func (d *pathHints) Remove(path string) error {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	binding, present := d.paths[path]
+func (h *pathHints) Remove(path string) error {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	binding, present := h.paths[path]
 	if !present {
 		return fsnotify.ErrNonExistentWatch
 	}
-	return d.removeLocked(path, binding)
+	return h.removeLocked(path, binding)
 }
 
-func (d *pathHints) WatchList() []string {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	paths := make([]string, 0, len(d.paths))
-	for path := range d.paths {
+func (h *pathHints) WatchList() []string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	paths := make([]string, 0, len(h.paths))
+	for path := range h.paths {
 		paths = append(paths, path)
 	}
 	return paths
 }
 
-func (d *pathHints) run() {
-	defer close(d.exited)
-	defer close(d.events)
-	defer close(d.errors)
+func (h *pathHints) run() {
+	defer close(h.exited)
+	defer close(h.events)
+	defer close(h.errors)
 	events := make([]unix.Kevent_t, 16)
 	for {
-		count, err := unix.Kevent(d.queue, nil, events, nil)
+		count, err := unix.Kevent(h.queue, nil, events, nil)
 		if errors.Is(err, unix.EINTR) {
 			continue
 		}
 		if err != nil {
-			d.report(err)
+			h.report(err)
 			return
 		}
 		for _, event := range events[:count] {
-			if !d.handle(event) {
+			if !h.handle(event) {
 				return
 			}
 		}
 	}
 }
 
-func (d *pathHints) handle(event unix.Kevent_t) bool {
+func (h *pathHints) handle(event unix.Kevent_t) bool {
 	select {
-	case <-d.done:
+	case <-h.done:
 		return false
 	default:
 	}
 	if event.Flags&unix.EV_ERROR != 0 && event.Data != 0 {
-		d.report(unix.Errno(event.Data))
+		h.report(unix.Errno(event.Data))
 		return false
 	}
 	if event.Filter == unix.EVFILT_USER {
 		return true
 	}
 	retired := event.Fflags&(unix.NOTE_DELETE|unix.NOTE_RENAME|unix.NOTE_REVOKE) != 0
-	path, err := d.pathForHint(event.Udata, retired)
-	if err != nil && !d.report(err) {
+	path, err := h.pathForHint(event.Udata, retired)
+	if err != nil && !h.report(err) {
 		return false
 	}
 	if path == "" {
@@ -162,62 +162,62 @@ func (d *pathHints) handle(event unix.Kevent_t) bool {
 		hint.Op |= fsnotify.Remove
 	}
 	select {
-	case d.events <- hint:
+	case h.events <- hint:
 		return true
-	case <-d.done:
+	case <-h.done:
 		return false
 	}
 }
 
-func (d *pathHints) pathForHint(identity *byte, retired bool) (string, error) {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	path, present := d.pathsByIdentity[identity]
+func (h *pathHints) pathForHint(identity *byte, retired bool) (string, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	path, present := h.pathsByIdentity[identity]
 	if present && retired {
-		return path, d.removeLocked(path, d.paths[path])
+		return path, h.removeLocked(path, h.paths[path])
 	}
 	return path, nil
 }
 
-func (d *pathHints) removeLocked(path string, binding *pathBinding) error {
-	delete(d.paths, path)
-	delete(d.pathsByIdentity, binding.identity)
+func (h *pathHints) removeLocked(path string, binding *pathBinding) error {
+	delete(h.paths, path)
+	delete(h.pathsByIdentity, binding.identity)
 	return binding.close()
 }
 
-func (d *pathHints) report(err error) bool {
+func (h *pathHints) report(err error) bool {
 	select {
-	case d.errors <- err:
+	case h.errors <- err:
 		return true
-	case <-d.done:
+	case <-h.done:
 		return false
 	}
 }
 
-func (d *pathHints) wake() error {
+func (h *pathHints) wake() error {
 	for {
-		_, err := unix.Kevent(d.queue, []unix.Kevent_t{{Ident: shutdownHint, Filter: unix.EVFILT_USER, Fflags: unix.NOTE_TRIGGER}}, nil, nil)
+		_, err := unix.Kevent(h.queue, []unix.Kevent_t{{Ident: shutdownHint, Filter: unix.EVFILT_USER, Fflags: unix.NOTE_TRIGGER}}, nil, nil)
 		if !errors.Is(err, unix.EINTR) {
 			return err
 		}
 	}
 }
 
-func (d *pathHints) Close() error {
-	d.closeOnce.Do(func() {
-		d.mu.Lock()
-		close(d.done)
-		wakeErr := d.wake()
-		d.mu.Unlock()
-		<-d.exited
-		d.mu.Lock()
-		defer d.mu.Unlock()
+func (h *pathHints) Close() error {
+	h.closeOnce.Do(func() {
+		h.mu.Lock()
+		close(h.done)
+		wakeErr := h.wake()
+		h.mu.Unlock()
+		<-h.exited
+		h.mu.Lock()
+		defer h.mu.Unlock()
 		var errs []error
 		errs = append(errs, wakeErr)
-		for path, binding := range d.paths {
-			errs = append(errs, d.removeLocked(path, binding))
+		for path, binding := range h.paths {
+			errs = append(errs, h.removeLocked(path, binding))
 		}
-		d.closeErr = errors.Join(append(errs, unix.Close(d.queue))...)
+		h.closeErr = errors.Join(append(errs, unix.Close(h.queue))...)
 	})
-	return d.closeErr
+	return h.closeErr
 }

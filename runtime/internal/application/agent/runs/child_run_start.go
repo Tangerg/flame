@@ -185,7 +185,7 @@ type preparedChildStart struct {
 	reservation  ChildRunStartReservation
 }
 
-func (c *Segments) prepareChildStart(
+func (s *Segments) prepareChildStart(
 	spec segmentSpec,
 	routes *executorRoutes,
 	member ExecutorMember,
@@ -211,8 +211,8 @@ func (c *Segments) prepareChildStart(
 			spec.SessionID,
 		)
 	}
-	childRunID := c.newRunID()
-	childSegmentID := c.newSegmentID()
+	childRunID := s.newRunID()
+	childSegmentID := s.newSegmentID()
 	lineage, validateErr := rundomain.NewLineage(spawningItem.ID(), parent.runID, parent.rootRunID)
 	if validateErr != nil {
 		return nil, fmt.Errorf("runs: open child member %q lineage: %w", member.MemberID, validateErr)
@@ -227,7 +227,7 @@ func (c *Segments) prepareChildStart(
 		SessionID: spec.SessionID, ExecutorID: spec.ExecutorID, Member: member,
 		RunID: child.runID, ParentRunID: child.lineage.ParentRunID(), RootRunID: child.rootRunID,
 		SegmentID: child.segmentID, SpawnedByItemID: spawningItem.ID(),
-		ReservedAt: c.publications.nowUTC().UTC(),
+		ReservedAt: s.publications.nowUTC().UTC(),
 	}
 	if err := reservation.Validate(); err != nil {
 		return nil, err
@@ -238,7 +238,7 @@ func (c *Segments) prepareChildStart(
 	}, nil
 }
 
-func (c *Segments) finalizeChildOpening(
+func (s *Segments) finalizeChildOpening(
 	spec segmentSpec,
 	prepared *preparedChildStart,
 	startedAt time.Time,
@@ -262,7 +262,7 @@ func (c *Segments) finalizeChildOpening(
 		Opened:    opened,
 		Workspace: spec.Workspace,
 		Isolated:  spec.Isolated,
-		Now:       c.publications.nowUTC,
+		Now:       s.publications.nowUTC,
 	})
 	projected, err := child.reducer.open(spec.Opening)
 	if err != nil {
@@ -286,12 +286,12 @@ func (c *Segments) finalizeChildOpening(
 	return nil
 }
 
-func (c *Segments) activatePreparedChild(
+func (s *Segments) activatePreparedChild(
 	spec segmentSpec,
 	routes *executorRoutes,
 	prepared *preparedChildStart,
 ) {
-	prepared.route.segmentStartedAt = c.publications.nowUTC()
+	prepared.route.segmentStartedAt = s.publications.nowUTC()
 	routes.installChild(prepared.member, prepared.route)
-	c.publications.publishRunMoved(spec.SessionID, prepared.route.runID)
+	s.publications.publishRunMoved(spec.SessionID, prepared.route.runID)
 }

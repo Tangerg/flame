@@ -7,8 +7,8 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func (r *Connection) Subscribe(ctx context.Context, request protocol.WatchRuntimeRequest) (iter.Seq2[protocol.CatalogEvent, error], error) {
-	start, events, err := r.client.WatchRuntime(ctx, request)
+func (c *Connection) Subscribe(ctx context.Context, request protocol.WatchRuntimeRequest) (iter.Seq2[protocol.CatalogEvent, error], error) {
+	start, events, err := c.client.WatchRuntime(ctx, request)
 	if err != nil {
 		return nil, classifyError(err)
 	}

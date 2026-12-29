@@ -101,29 +101,29 @@ func AdmitPoint(descriptor PointDescriptor) (*Point, error) {
 	return &Point{descriptor: descriptor, identity: identity, value: value, applicability: applicability}, nil
 }
 
-func (c *Point) Definition() PointDescriptor { return c.descriptor.clone() }
-func (c *Point) Identity() framevalue.JSON   { return c.identity }
+func (p *Point) Definition() PointDescriptor { return p.descriptor.clone() }
+func (p *Point) Identity() framevalue.JSON   { return p.identity }
 
 // MarshalJSON writes the descriptor, from which UnmarshalJSON admits the same
 // contract again.
-func (c *Point) MarshalJSON() ([]byte, error) { return c.identity.MarshalJSON() }
+func (p *Point) MarshalJSON() ([]byte, error) { return p.identity.MarshalJSON() }
 
-func (c *Point) UnmarshalJSON(data []byte) error {
+func (p *Point) UnmarshalJSON(data []byte) error {
 	parsed, err := ParsePoint(data)
 	if err != nil {
 		return err
 	}
-	*c = *parsed
+	*p = *parsed
 	return nil
 }
 
 func (Point) JSONSchemaModel() any { return PointDescriptor{} }
 
-func (c *Point) ValidateValue(value framevalue.JSON) error {
+func (p *Point) ValidateValue(value framevalue.JSON) error {
 	if err := value.Validate(); err != nil {
 		return err
 	}
-	return c.value.Validate(value.Bytes())
+	return p.value.Validate(value.Bytes())
 }
 
 type PointContext struct {
@@ -131,11 +131,11 @@ type PointContext struct {
 	Attributes jsontext.Value   `json:"attributes"`
 }
 
-func (c *Point) Applicable(context PointContext) (bool, error) {
+func (p *Point) Applicable(context PointContext) (bool, error) {
 	if err := context.Target.Validate(); err != nil {
 		return false, err
 	}
-	if context.Target.Scope != c.descriptor.Scope {
+	if context.Target.Scope != p.descriptor.Scope {
 		return false, errors.New("point: target scope differs from its contract")
 	}
 	attributes, err := framevalue.ParseJSON(context.Attributes)
@@ -147,7 +147,7 @@ func (c *Point) Applicable(context PointContext) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	if err := c.applicability.Validate(input.Bytes()); err != nil {
+	if err := p.applicability.Validate(input.Bytes()); err != nil {
 		if errors.Is(err, framevalue.ErrLimit) {
 			return false, err
 		}
@@ -165,12 +165,12 @@ type PointValue struct {
 
 // Resolve enumerates eligible sources when order is absent. An explicit
 // list chooses a selection or orders the entire collection or decoration.
-func (c *Point) Resolve(values []PointValue, order []string) ([]PointValue, error) {
-	byKey, err := c.indexValues(values)
+func (p *Point) Resolve(values []PointValue, order []string) ([]PointValue, error) {
+	byKey, err := p.indexValues(values)
 	if err != nil {
 		return nil, err
 	}
-	if len(values) == 0 && !c.descriptor.Optional {
+	if len(values) == 0 && !p.descriptor.Optional {
 		return nil, errors.New("point: required point has no applicable contributions")
 	}
 	if order == nil {
@@ -178,26 +178,26 @@ func (c *Point) Resolve(values []PointValue, order []string) ([]PointValue, erro
 		slices.SortFunc(result, func(a, b PointValue) int { return strings.Compare(a.Key, b.Key) })
 		return result, nil
 	}
-	if c.descriptor.Ordering == CanonicalKeys {
+	if p.descriptor.Ordering == CanonicalKeys {
 		return nil, errors.New("point: canonical collection rejects an explicit order")
 	}
-	if c.descriptor.Composition == Selection && len(order) > 1 {
+	if p.descriptor.Composition == Selection && len(order) > 1 {
 		return nil, errors.New("point: selection requires one explicit contribution")
 	}
 	result, err := orderedValues(byKey, order)
 	if err != nil {
 		return nil, err
 	}
-	if c.descriptor.Composition != Selection && len(result) != len(values) {
+	if p.descriptor.Composition != Selection && len(result) != len(values) {
 		return nil, errors.New("point: explicit order omits an applicable contribution")
 	}
-	if len(result) == 0 && !c.descriptor.Optional {
+	if len(result) == 0 && !p.descriptor.Optional {
 		return nil, errors.New("point: required point needs an explicit composition")
 	}
 	return result, nil
 }
 
-func (c *Point) indexValues(values []PointValue) (map[string]PointValue, error) {
+func (p *Point) indexValues(values []PointValue) (map[string]PointValue, error) {
 	byKey := make(map[string]PointValue, len(values))
 	for _, value := range values {
 		if value.Key == "" || len(value.Key) > maxContributionKeyBytes {
@@ -206,7 +206,7 @@ func (c *Point) indexValues(values []PointValue) (map[string]PointValue, error) 
 		if _, exists := byKey[value.Key]; exists {
 			return nil, fmt.Errorf("point: duplicate contribution %s", value.Key)
 		}
-		if err := c.ValidateValue(value.Data); err != nil {
+		if err := p.ValidateValue(value.Data); err != nil {
 			return nil, fmt.Errorf("point: contribution %s: %w", value.Key, err)
 		}
 		byKey[value.Key] = value

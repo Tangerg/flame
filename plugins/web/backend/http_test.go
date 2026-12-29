@@ -42,7 +42,7 @@ func TestHTTPPolicyRefusalsNeverReachTransport(t *testing.T) {
 
 type httpTransport func(*http.Request) (*http.Response, error)
 
-func (f httpTransport) RoundTrip(request *http.Request) (*http.Response, error) { return f(request) }
+func (t httpTransport) RoundTrip(request *http.Request) (*http.Response, error) { return t(request) }
 
 func TestHTTPHostGrantDoesNotAuthorizePrivateAddresses(t *testing.T) {
 	var calls atomic.Int32

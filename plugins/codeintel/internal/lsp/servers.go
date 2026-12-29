@@ -146,13 +146,13 @@ func replaceClient(ctx context.Context, root string, spec ServerSpec, previous *
 	return c, err
 }
 
-func (slot *clientSlot) wait(ctx context.Context) (*client, error) {
+func (s *clientSlot) wait(ctx context.Context) (*client, error) {
 	select {
-	case <-slot.done:
-		if slot.err != nil {
-			return nil, slot.err
+	case <-s.done:
+		if s.err != nil {
+			return nil, s.err
 		}
-		return slot.client, nil
+		return s.client, nil
 	case <-ctx.Done():
 		return nil, frame.ContextError(ctx)
 	}

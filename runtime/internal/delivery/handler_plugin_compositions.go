@@ -42,14 +42,14 @@ func parseChoice(in protocol.BindingChoice) (plugin.BindingChoice, error) {
 	return plugin.BindingChoice{Installation: installation, Contribution: contribution, ContractDigest: digest}, nil
 }
 
-func (s *handler) ResolveBindings(ctx context.Context, in protocol.ResolveBindingsRequest) (*protocol.Resolved, error) {
+func (h *handler) ResolveBindings(ctx context.Context, in protocol.ResolveBindingsRequest) (*protocol.Resolved, error) {
 	var result protocol.Resolved
 	switch in.Kind {
 	case protocol.BindingComposition:
 		if in.Contract == nil || in.Owner != nil {
 			return nil, protocol.InvalidParameters(plugin.ErrInvalid)
 		}
-		sources, ready, err := s.PluginBindings.ResolveComposition(ctx, *in.Contract)
+		sources, ready, err := h.PluginBindings.ResolveComposition(ctx, *in.Contract)
 		if err != nil {
 			return nil, bindingError(err, protocol.ErrContractInvalid)
 		}
@@ -65,7 +65,7 @@ func (s *handler) ResolveBindings(ctx context.Context, in protocol.ResolveBindin
 		if err != nil {
 			return nil, err
 		}
-		resolved, err := s.PluginBindings.ResolveRequirements(ctx, owner)
+		resolved, err := h.PluginBindings.ResolveRequirements(ctx, owner)
 		if err != nil {
 			return nil, bindingError(err, protocol.ErrContractInvalid)
 		}
@@ -153,14 +153,14 @@ func presentRole(value plugins.Role) protocol.Role {
 	return row
 }
 
-func (s *handler) ListRoles(ctx context.Context, in protocol.ListRolesRequest) (*protocol.Page[protocol.Role], error) {
-	rows, err := s.PluginBindings.Roles(ctx, in.Role)
+func (h *handler) ListRoles(ctx context.Context, in protocol.ListRolesRequest) (*protocol.Page[protocol.Role], error) {
+	rows, err := h.PluginBindings.Roles(ctx, in.Role)
 	if err != nil {
 		return nil, err
 	}
-	return catalogPage(ctx, s, presentAll(rows, presentRole), BindingsRoles, in.PageQuery, in.Role, func(v protocol.Role) string { return v.Role })
+	return catalogPage(ctx, h, presentAll(rows, presentRole), BindingsRoles, in.PageQuery, in.Role, func(v protocol.Role) string { return v.Role })
 }
-func (s *handler) commitRole(ctx context.Context, in protocol.ChooseRoleRequest, o atomicOutcome) error {
+func (h *handler) commitRole(ctx context.Context, in protocol.ChooseRoleRequest, o atomicOutcome) error {
 	var selected plugin.ContributionSource
 	if in.Selected != nil {
 		source, err := parseContributionSource(*in.Selected)
@@ -170,7 +170,7 @@ func (s *handler) commitRole(ctx context.Context, in protocol.ChooseRoleRequest,
 		selected = source
 	}
 	reply := atomicReply(o.complete, func(row plugins.Role) ([]byte, error) { return encodeAtomicResult(o.method, new(presentRole(row))) })
-	err := s.PluginBindings.Choose(ctx, in.Role, in.Version, selected, reply)
+	err := h.PluginBindings.Choose(ctx, in.Role, in.Version, selected, reply)
 	return bindingError(err, protocol.ErrRoleInvalid)
 }
 
@@ -180,14 +180,14 @@ func presentComposition(row plugins.Composition) protocol.Composition {
 	}), Candidates: presentAll(row.Candidates, presentBindingSource)}
 }
 
-func (s *handler) ListCompositions(ctx context.Context, in protocol.ListCompositionsRequest) (*protocol.Page[protocol.Composition], error) {
-	rows, err := s.PluginBindings.ListCompositions(ctx, in.Contract)
+func (h *handler) ListCompositions(ctx context.Context, in protocol.ListCompositionsRequest) (*protocol.Page[protocol.Composition], error) {
+	rows, err := h.PluginBindings.ListCompositions(ctx, in.Contract)
 	if err != nil {
 		return nil, err
 	}
-	return catalogPage(ctx, s, presentAll(rows, presentComposition), BindingsCompositions, in.PageQuery, in.Contract, func(v protocol.Composition) string { return v.Contract })
+	return catalogPage(ctx, h, presentAll(rows, presentComposition), BindingsCompositions, in.PageQuery, in.Contract, func(v protocol.Composition) string { return v.Contract })
 }
-func (s *handler) commitComposition(ctx context.Context, in protocol.ComposeRequest, o atomicOutcome) error {
+func (h *handler) commitComposition(ctx context.Context, in protocol.ComposeRequest, o atomicOutcome) error {
 	members, err := parseBindingSources(in.Members)
 	if err != nil {
 		return err
@@ -195,11 +195,11 @@ func (s *handler) commitComposition(ctx context.Context, in protocol.ComposeRequ
 	reply := atomicReply(o.complete, func(row plugins.Composition) ([]byte, error) {
 		return encodeAtomicResult(o.method, new(presentComposition(row)))
 	})
-	err = s.PluginBindings.Compose(ctx, in.Contract, in.Version, members, reply)
+	err = h.PluginBindings.Compose(ctx, in.Contract, in.Version, members, reply)
 	return bindingError(err, protocol.ErrCompositionInvalid)
 }
 
-func (s *handler) ResolvePluginPoint(ctx context.Context, in protocol.ResolvePluginPointRequest) (*protocol.PointResult, error) {
+func (h *handler) ResolvePluginPoint(ctx context.Context, in protocol.ResolvePluginPointRequest) (*protocol.PointResult, error) {
 	installation, release, err := parseInstallationRelease(in.Owner.InstallationID, in.Owner.Release)
 	if err != nil {
 		return nil, err
@@ -214,14 +214,14 @@ func (s *handler) ResolvePluginPoint(ctx context.Context, in protocol.ResolvePlu
 	if err != nil {
 		return nil, protocol.InvalidParameters(err)
 	}
-	if err := s.authorizePluginTarget(ctx, in.Target); err != nil {
+	if err := h.authorizePluginTarget(ctx, in.Target); err != nil {
 		return nil, err
 	}
 	order, err := parseBindingSources(in.Order)
 	if err != nil {
 		return nil, err
 	}
-	values, err := s.PluginBindings.ResolvePoint(ctx, plugin.Dependency{InstallationID: installation, Digest: release}, id, plugincontract.PointContext{Target: in.Target, Attributes: in.Attributes}, order)
+	values, err := h.PluginBindings.ResolvePoint(ctx, plugin.Dependency{InstallationID: installation, Digest: release}, id, plugincontract.PointContext{Target: in.Target, Attributes: in.Attributes}, order)
 	if err != nil {
 		return nil, bindingError(err, protocol.ErrContractInvalid)
 	}

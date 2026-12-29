@@ -30,8 +30,8 @@ type sourceFailure struct {
 	cause     error
 }
 
-func (e *sourceFailure) Error() string { return "web: " + e.operation + " provider request failed" }
-func (e *sourceFailure) Unwrap() error { return e.cause }
+func (f *sourceFailure) Error() string { return "web: " + f.operation + " provider request failed" }
+func (f *sourceFailure) Unwrap() error { return f.cause }
 
 func jinaSource(ctx context.Context, key apiKey, httpClient *http.Client) (fetchPage, error) {
 	if !key.configured() {

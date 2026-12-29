@@ -196,14 +196,14 @@ func resultReferences(value any) []protocol.Ref {
 	return nil
 }
 
-func (stored *storedOutcome) result(ctx context.Context, store operation.ContentStore, meta MethodMeta, include bool) (any, error) {
+func (o *storedOutcome) result(ctx context.Context, store operation.ContentStore, meta MethodMeta, include bool) (any, error) {
 	if meta.Name != sessionsRollback {
-		return meta.DecodeResult(stored.Value)
+		return meta.DecodeResult(o.Value)
 	}
 	// Private draft blocks are never part of the command record. A status
 	// lookup only needs the maintenance identity and cannot request them.
 	var rollback protocol.RollbackResult
-	if err := decodeStoredJSON(stored.Value, &rollback); err != nil {
+	if err := decodeStoredJSON(o.Value, &rollback); err != nil {
 		return nil, err
 	}
 	if include {
@@ -217,7 +217,7 @@ func (stored *storedOutcome) result(ctx context.Context, store operation.Content
 		if err != nil {
 			return nil, err
 		}
-		stored.Value = data
+		o.Value = data
 	}
 	return &rollback, nil
 }

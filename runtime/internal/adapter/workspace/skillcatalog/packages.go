@@ -89,14 +89,14 @@ type skillResourceBytes struct {
 	name string
 }
 
-func (f *skillResourceBytes) Close() error               { return nil }
-func (f *skillResourceBytes) Stat() (fs.FileInfo, error) { return f, nil }
-func (f *skillResourceBytes) Name() string               { return f.name }
-func (f *skillResourceBytes) Size() int64                { return f.Reader.Size() }
-func (f *skillResourceBytes) Mode() fs.FileMode          { return filesystem.ReadOnlyFileMode }
-func (f *skillResourceBytes) ModTime() time.Time         { return time.Time{} }
-func (f *skillResourceBytes) IsDir() bool                { return false }
-func (f *skillResourceBytes) Sys() any                   { return nil }
+func (b *skillResourceBytes) Close() error               { return nil }
+func (b *skillResourceBytes) Stat() (fs.FileInfo, error) { return b, nil }
+func (b *skillResourceBytes) Name() string               { return b.name }
+func (b *skillResourceBytes) Size() int64                { return b.Reader.Size() }
+func (b *skillResourceBytes) Mode() fs.FileMode          { return filesystem.ReadOnlyFileMode }
+func (b *skillResourceBytes) ModTime() time.Time         { return time.Time{} }
+func (b *skillResourceBytes) IsDir() bool                { return false }
+func (b *skillResourceBytes) Sys() any                   { return nil }
 
 func (s *packageSkillSource) documentPath(name string) string {
 	return filepath.Join(s.bundle.Root, name, skillspec.FileName)

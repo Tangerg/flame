@@ -172,11 +172,11 @@ func (t *transcriptView) setSelectedExpanded(expanded bool) bool {
 	return true
 }
 
-func (entry *transcriptEntry) metadata() string {
-	if entry == nil {
+func (e *transcriptEntry) metadata() string {
+	if e == nil {
 		return ""
 	}
-	if tools, ok := entry.content.(*toolBlock); ok {
+	if tools, ok := e.content.(*toolBlock); ok {
 		var lines []string
 		for _, row := range tools.rows {
 			call := row.call
@@ -184,7 +184,7 @@ func (entry *transcriptEntry) metadata() string {
 		}
 		return printableSource(strings.Join(lines, "\n"))
 	}
-	return printableSource(strings.TrimSpace(entry.origin.run + " " + entry.origin.block))
+	return printableSource(strings.TrimSpace(e.origin.run + " " + e.origin.block))
 }
 
 func (a *app) quoteSelection() {
@@ -275,22 +275,22 @@ func (t *transcriptView) copy(value string) {
 }
 
 // title names what is read outside its place in the conversation.
-func (entry *transcriptEntry) title(speaker string) string {
+func (e *transcriptEntry) title(speaker string) string {
 	switch {
-	case entry.subagent.task == "":
+	case e.subagent.task == "":
 		return speaker
 	case speaker == assistantSpeaker:
-		return entry.subagent.task
+		return e.subagent.task
 	default:
-		return speaker + format.Separator + entry.subagent.task
+		return speaker + format.Separator + e.subagent.task
 	}
 }
 
-func (entry *transcriptEntry) readerTarget(width int, mode readerMode) readerTarget {
-	if entry == nil || entry.content == nil {
+func (e *transcriptEntry) readerTarget(width int, mode readerMode) readerTarget {
+	if e == nil || e.content == nil {
 		return nil
 	}
-	switch block := entry.content.(type) {
+	switch block := e.content.(type) {
 	case *toolBlock:
 		switch {
 		case !block.hasLog() && mode != readerSource:
@@ -301,16 +301,16 @@ func (entry *transcriptEntry) readerTarget(width int, mode readerMode) readerTar
 	case *markdownBlock:
 		if mode == readerSource {
 			return readerDocument{
-				Title:    entry.title(assistantSpeaker) + " · Markdown",
+				Title:    e.title(assistantSpeaker) + " · Markdown",
 				Sections: []toolSection{{Style: toolSectionCode, Text: block.source}},
 				live:     block.streaming, alternate: "rendered",
 			}
 		}
-		return readerDocument{Title: entry.title(assistantSpeaker), body: block.readerBody(), prose: true, live: block.streaming, alternate: "source"}
+		return readerDocument{Title: e.title(assistantSpeaker), body: block.readerBody(), prose: true, live: block.streaming, alternate: "source"}
 	case *userMessageBlock:
-		return readerDocument{Title: entry.title(block.speaker), Sections: []toolSection{{Style: toolSectionCode, Text: block.source}}}
+		return readerDocument{Title: e.title(block.speaker), Sections: []toolSection{{Style: toolSectionCode, Text: block.source}}}
 	}
-	return readerTargetForBlock(entry.content, width)
+	return readerTargetForBlock(e.content, width)
 }
 
 func (t *transcriptView) readerWidth() int {

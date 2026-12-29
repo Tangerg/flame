@@ -349,16 +349,16 @@ type heldOpeningEvents struct {
 	stopped   chan struct{}
 }
 
-func (r *heldOpeningEvents) CancelRun(ctx context.Context, request protocol.CancelRunRequest) (protocol.Cancellation, error) {
-	receipt, err := r.Connection.CancelRun(ctx, request)
-	close(r.stopped)
+func (e *heldOpeningEvents) CancelRun(ctx context.Context, request protocol.CancelRunRequest) (protocol.Cancellation, error) {
+	receipt, err := e.Connection.CancelRun(ctx, request)
+	close(e.stopped)
 	return receipt, err
 }
 
 // Hold the first Run change until the terminal has had to use its receipt
 // as the cancellation target. Then let the same stream report the outcome.
-func (r *heldOpeningEvents) ObserveSession(ctx context.Context, id string) (conversation.Observation, error) {
-	watch, err := r.Connection.ObserveSession(ctx, id)
+func (e *heldOpeningEvents) ObserveSession(ctx context.Context, id string) (conversation.Observation, error) {
+	watch, err := e.Connection.ObserveSession(ctx, id)
 	if err != nil {
 		return conversation.Observation{}, err
 	}
@@ -376,12 +376,12 @@ func (r *heldOpeningEvents) ObserveSession(ctx context.Context, id string) (conv
 				if root, ok := initial.ActiveRun(); ok {
 					held = true
 					select {
-					case r.observing <- root.ID:
+					case e.observing <- root.ID:
 					case <-ctx.Done():
 						return
 					}
 					select {
-					case <-r.stopped:
+					case <-e.stopped:
 					case <-ctx.Done():
 						return
 					}

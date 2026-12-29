@@ -96,63 +96,63 @@ func newFindBar(stack *workspaceScene, theme kit.Theme, config findConfig) *find
 	return p
 }
 
-func (p *findBar) show() {
-	search, _ := p.config.target()
-	p.field.Session().Reset(search.Query())
-	p.field.SelectAll()
-	p.opener = p.layers.Content().RememberFocus()
-	p.layers.Show(p.bar)
-	if err := p.field.Element().RequestFocus(); err != nil {
-		p.dismiss()
-		warnFailed(p.config.notices, "focus the search", err)
+func (b *findBar) show() {
+	search, _ := b.config.target()
+	b.field.Session().Reset(search.Query())
+	b.field.SelectAll()
+	b.opener = b.layers.Content().RememberFocus()
+	b.layers.Show(b.bar)
+	if err := b.field.Element().RequestFocus(); err != nil {
+		b.dismiss()
+		warnFailed(b.config.notices, "focus the search", err)
 	}
 }
 
-func (p *findBar) dismiss() {
-	if p.layers.Dismiss(p.bar) {
-		p.opener.Restore()
-		p.opener = scene.FocusBookmark{}
-		search, content := p.config.target()
+func (b *findBar) dismiss() {
+	if b.layers.Dismiss(b.bar) {
+		b.opener.Restore()
+		b.opener = scene.FocusBookmark{}
+		search, content := b.config.target()
 		search.cancelPreview(content)
 	}
 }
 
-func (p *findBar) handleKey(key input.Key) bool {
+func (b *findBar) handleKey(key input.Key) bool {
 	switch {
 	case key.Is(input.Esc, 0):
 		if key.Transition == input.Press {
-			p.do(base.Cancel)
+			b.do(base.Cancel)
 		}
 	case key.Is(input.Tab, 0):
-		if shown, ok := p.footer.Presented(p.bar); ok && key.Transition == input.Press {
-			p.prompts.resumeReview(shown.review)
+		if shown, ok := b.footer.Presented(b.bar); ok && key.Transition == input.Press {
+			b.prompts.resumeReview(shown.review)
 		}
 	case key.Is(input.Enter, 0):
 		if key.Transition == input.Press {
-			p.do(base.Submit)
+			b.do(base.Submit)
 		}
 	case key.Is(input.F3, 0), key.Is(input.Down, 0), key.Chord() == input.Ctrl.Rune('n'):
-		p.do(nextMatch)
+		b.do(nextMatch)
 	case key.Is(input.F3, input.Shift), key.Is(input.Up, 0), key.Chord() == input.Ctrl.Rune('p'):
-		p.do(previousMatch)
+		b.do(previousMatch)
 	default:
 		return false
 	}
 	return true
 }
 
-func (p *findBar) do(action keymap.Action) {
-	search, content := p.config.target()
+func (b *findBar) do(action keymap.Action) {
+	search, content := b.config.target()
 	switch action {
 	case base.Submit:
 		search.preview = nil
 		if search.Query() != "" {
 			search.Step(content, 0)
 		}
-		p.dismiss()
-		p.config.accept()
+		b.dismiss()
+		b.config.accept()
 	case base.Cancel:
-		p.dismiss()
+		b.dismiss()
 	case previousMatch, nextMatch:
 		if search.Query() == "" {
 			return
@@ -198,19 +198,19 @@ func (s *readingSearch) countWidth() int {
 }
 
 // Keep the controls still while edits change the number of matches.
-func (p *findBar) compact(width int) bool {
+func (b *findBar) compact(width int) bool {
 	needed := text.Width(shortNoMatches+"esc") + controlGap
-	if review := p.prompts.shortcut(); review.dialog != nil {
+	if review := b.prompts.shortcut(); review.dialog != nil {
 		needed += text.Width("tab "+review.label) + controlGap
 	}
 	return width < needed
 }
 
-func (p *findBar) heading(width int, theme kit.Theme) string {
-	if !p.compact(width) {
-		return fitPromptLabel(width, " "+p.config.title+" ", " Find ")
+func (b *findBar) heading(width int, theme kit.Theme) string {
+	if !b.compact(width) {
+		return fitPromptLabel(width, " "+b.config.title+" ", " Find ")
 	}
-	search, _ := p.config.target()
+	search, _ := b.config.target()
 	if search.Query() == "" {
 		return " Find "
 	}
@@ -224,21 +224,21 @@ func (p *findBar) heading(width int, theme kit.Theme) string {
 	return fitPromptLabel(width, " Find  "+count+" ", " Find "+count+" ", "Find "+count, count)
 }
 
-func (p *findBar) drawFooter(frame scene.Frame, theme kit.Theme) {
-	search, _ := p.config.target()
-	shown := footerControls{query: search.Query(), review: p.prompts.shortcut()}
+func (b *findBar) drawFooter(frame scene.Frame, theme kit.Theme) {
+	search, _ := b.config.target()
+	shown := footerControls{query: search.Query(), review: b.prompts.shortcut()}
 
 	keep := keyHint{key: "enter", label: "keep", action: base.Submit}
 	cancel := keyHint{key: "esc", label: "cancel", action: base.Cancel}
 
-	if w, _ := frame.Size(); p.compact(w) {
+	if w, _ := frame.Size(); b.compact(w) {
 		width := shown.review.draw(frame.View, theme, text.Width(cancel.key), &shown.controls)
 		if cancel.line(theme).Width() > width {
 			cancel.label = ""
 		}
 		keys := frame.View.Sub(grid.Area(0, 0, width, 1))
 		shown.controls = append(shown.controls, drawKeyHints(keys, theme, []keyHint{cancel}, keyHint{}, controlGap)...)
-		p.footer.Stage(frame, shown)
+		b.footer.Stage(frame, shown)
 		return
 	}
 	// Leave space for a count before deciding whether to show both actions.
@@ -293,23 +293,23 @@ func (p *findBar) drawFooter(frame scene.Frame, theme kit.Theme) {
 		control.area = control.area.Add(image.Pt(x, 0))
 		shown.controls = append(shown.controls, control)
 	}
-	p.footer.Stage(frame, shown)
+	b.footer.Stage(frame, shown)
 }
 
-func (p *findBar) click(event scene.Event) scene.EventResult {
+func (b *findBar) click(event scene.Event) scene.EventResult {
 	mouse, ok := event.Input().(input.Mouse)
 	if !ok || !mouse.Presses(input.ButtonLeft) {
 		return event.Result(false)
 	}
-	target, _ := event.Read(&p.footer, func(footer footerControls) footerTarget { return footer.at(mouse.Pos) })
-	search, _ := p.config.target()
-	if !p.bar.FocusedWithin() || !target.current(search.Query()) {
+	target, _ := event.Read(&b.footer, func(footer footerControls) footerTarget { return footer.at(mouse.Pos) })
+	search, _ := b.config.target()
+	if !b.bar.FocusedWithin() || !target.current(search.Query()) {
 		return event.Result(true)
 	}
 	if target.action == openReview {
-		p.prompts.resumeReview(target.review)
+		b.prompts.resumeReview(target.review)
 	} else {
-		p.do(target.action)
+		b.do(target.action)
 	}
 	return event.Result(true)
 }

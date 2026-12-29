@@ -97,8 +97,8 @@ type distributionChange struct {
 	candidate Candidate
 }
 
-func (item DistributionPackage) prepare(ctx context.Context, packages packages, before plugin.Snapshot) (_ distributionChange, err error) {
-	candidate, err := item.Acquire(ctx, packages)
+func (p DistributionPackage) prepare(ctx context.Context, packages packages, before plugin.Snapshot) (_ distributionChange, err error) {
+	candidate, err := p.Acquire(ctx, packages)
 	if err != nil {
 		return distributionChange{}, err
 	}
@@ -108,7 +108,7 @@ func (item DistributionPackage) prepare(ctx context.Context, packages packages, 
 		}
 	}()
 	release := candidate.Release()
-	next, err := before.Upgrade(item.Entry.Source, release)
+	next, err := before.Upgrade(p.Entry.Source, release)
 	if err != nil {
 		return distributionChange{}, err
 	}

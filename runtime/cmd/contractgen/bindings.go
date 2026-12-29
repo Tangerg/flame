@@ -20,8 +20,8 @@ import (
 )
 
 type goBindingTarget struct {
-	directory, pkg, receiver string
-	remote                   bool
+	directory, pkg, owner string
+	remote                bool
 }
 
 func writeGoBindings(local, remote, protocol, revision string) error {
@@ -96,15 +96,16 @@ func writeGoOperation(body *strings.Builder, meta delivery.MethodMeta, target go
 	if !target.remote {
 		name = "delivery.Name(" + name + ")"
 	}
-	fmt.Fprintf(body, "func (r *%s) %s(ctx context.Context%s) ", target.receiver, meta.GoName, request)
+	receiver := strings.ToLower(target.owner[:1])
+	fmt.Fprintf(body, "func (%s *%s) %s(ctx context.Context%s) ", receiver, target.owner, meta.GoName, request)
 	switch {
 	case meta.Kind() == delivery.KindStream:
 		event := goType(meta.Event)
-		fmt.Fprintf(body, "(%s, iter.Seq2[%s,error], error) { return r.invokeStream[%s,%s,%s](ctx,%s,%s,%s) }\n", result, event, goType(meta.Params), result, event, name, argument, metadata)
+		fmt.Fprintf(body, "(%s, iter.Seq2[%s,error], error) { return %s.invokeStream[%s,%s,%s](ctx,%s,%s,%s) }\n", result, event, receiver, goType(meta.Params), result, event, name, argument, metadata)
 	case !meta.ReturnsValue():
-		fmt.Fprintf(body, "error { return r.invokeAck[%s](ctx,%s,%s,%s) }\n", goType(meta.Params), name, argument, metadata)
+		fmt.Fprintf(body, "error { return %s.invokeAck[%s](ctx,%s,%s,%s) }\n", receiver, goType(meta.Params), name, argument, metadata)
 	default:
-		fmt.Fprintf(body, "(%s,error) { return r.invoke[%s,%s](ctx,%s,%s,%s) }\n", result, goType(meta.Params), result, name, argument, metadata)
+		fmt.Fprintf(body, "(%s,error) { return %s.invoke[%s,%s](ctx,%s,%s,%s) }\n", result, receiver, goType(meta.Params), result, name, argument, metadata)
 	}
 }
 

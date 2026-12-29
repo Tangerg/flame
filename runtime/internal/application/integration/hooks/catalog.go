@@ -53,8 +53,8 @@ func NewCatalog(inspector inspector, trust TrustStore, invalidations invalidatio
 	return &Catalog{inspector: inspector, trust: trust, invalidations: invalidations}, nil
 }
 
-func (h *Catalog) SetRepositoryTrust(ctx context.Context, location session.Workspace, version string, trusted bool, complete operation.Reply[Inspection]) error {
-	inspection, err := h.Inspect(ctx, location)
+func (c *Catalog) SetRepositoryTrust(ctx context.Context, location session.Workspace, version string, trusted bool, complete operation.Reply[Inspection]) error {
+	inspection, err := c.Inspect(ctx, location)
 	if err != nil {
 		return err
 	}
@@ -69,7 +69,7 @@ func (h *Catalog) SetRepositoryTrust(ctx context.Context, location session.Works
 		configuration = inspection.configuration
 	}
 	if err := complete(ctx, func(tx context.Context) (Inspection, error) {
-		saved, err := h.trust.Replace(tx, inspection.RepositoryID, inspection.Grant.Revision, configuration)
+		saved, err := c.trust.Replace(tx, inspection.RepositoryID, inspection.Grant.Revision, configuration)
 		if err != nil {
 			return Inspection{}, err
 		}
@@ -78,6 +78,6 @@ func (h *Catalog) SetRepositoryTrust(ctx context.Context, location session.Works
 	}); err != nil {
 		return err
 	}
-	h.invalidations.Notify(invalidation.Notice{Resource: invalidation.Hooks}, invalidation.Notice{Resource: invalidation.Approvals})
+	c.invalidations.Notify(invalidation.Notice{Resource: invalidation.Hooks}, invalidation.Notice{Resource: invalidation.Approvals})
 	return nil
 }

@@ -47,43 +47,43 @@ type promptParagraph struct {
 	rows      []text.Row
 }
 
-func (b *promptParagraph) display(width int) []text.Row {
-	if !b.reflow {
+func (p *promptParagraph) display(width int) []text.Row {
+	if !p.reflow {
 		return nil
 	}
-	if width != b.width {
-		b.width = width
-		lines := b.paragraph.Rows(width)
-		b.rows = make([]text.Row, 0, len(lines))
+	if width != p.width {
+		p.width = width
+		lines := p.paragraph.Rows(width)
+		p.rows = make([]text.Row, 0, len(lines))
 		for _, group := range paragraphs(lines) {
 			// A submitted line that fits can keep the layout the author typed.
-			b.rows, _ = appendParagraph(b.rows, group, width, width)
+			p.rows, _ = appendParagraph(p.rows, group, width, width)
 		}
 	}
-	return b.rows
+	return p.rows
 }
 
-func (b *promptParagraph) HeightForWidth(width int) int {
-	if rows := b.display(width); rows != nil {
+func (p *promptParagraph) HeightForWidth(width int) int {
+	if rows := p.display(width); rows != nil {
 		return len(rows)
 	}
-	return b.paragraph.HeightForWidth(width)
+	return p.paragraph.HeightForWidth(width)
 }
 
-func (b *promptParagraph) Rows(width int) []text.Row {
-	if rows := b.display(width); rows != nil {
+func (p *promptParagraph) Rows(width int) []text.Row {
+	if rows := p.display(width); rows != nil {
 		return text.CloneRows(rows)
 	}
-	return b.paragraph.Rows(width)
+	return p.paragraph.Rows(width)
 }
 
-func (b *promptParagraph) Draw(view grid.View) {
+func (p *promptParagraph) Draw(view grid.View) {
 	width, _ := view.Size()
-	if rows := b.display(width); rows != nil {
+	if rows := p.display(width); rows != nil {
 		drawRows(view, rows)
 		return
 	}
-	b.paragraph.Draw(view)
+	p.paragraph.Draw(view)
 }
 
 func drawRows(view grid.View, rows []text.Row) {

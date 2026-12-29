@@ -11,26 +11,26 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func (r *Connection) GetSession(ctx context.Context, id string) (conversation.View, error) {
-	view, err := r.client.GetSessionSnapshot(ctx, protocol.GetSessionSnapshotRequest{SessionID: id})
+func (c *Connection) GetSession(ctx context.Context, id string) (conversation.View, error) {
+	view, err := c.client.GetSessionSnapshot(ctx, protocol.GetSessionSnapshotRequest{SessionID: id})
 	if err != nil {
 		return conversation.View{}, classifyError(err)
 	}
-	return r.openView(ctx, id, view)
+	return c.openView(ctx, id, view)
 }
 
-func (r *Connection) ReadSessionTranscript(ctx context.Context, id string) (conversation.View, error) {
-	view, err := r.GetSession(ctx, id)
+func (c *Connection) ReadSessionTranscript(ctx context.Context, id string) (conversation.View, error) {
+	view, err := c.GetSession(ctx, id)
 	if err != nil {
 		return conversation.View{}, err
 	}
-	return r.LoadHistory(ctx, view)
+	return c.LoadHistory(ctx, view)
 }
 
-func (r *Connection) LoadHistory(ctx context.Context, view conversation.View) (conversation.View, error) {
+func (c *Connection) LoadHistory(ctx context.Context, view conversation.View) (conversation.View, error) {
 	pages := pagination.FromCursor(view.Items.NextCursor)
 	for pages.Cursor() != "" {
-		page, err := r.earlierPage(ctx, view.Info.Key(), &pages, new(conversation.MaximumPageRows))
+		page, err := c.earlierPage(ctx, view.Info.Key(), &pages, new(conversation.MaximumPageRows))
 		if err != nil {
 			return conversation.View{}, err
 		}
@@ -39,13 +39,13 @@ func (r *Connection) LoadHistory(ctx context.Context, view conversation.View) (c
 	return view, nil
 }
 
-func (r *Connection) ReadEarlier(ctx context.Context, key protocol.SessionKey, cursor string) (conversation.HistoryPage, error) {
+func (c *Connection) ReadEarlier(ctx context.Context, key protocol.SessionKey, cursor string) (conversation.HistoryPage, error) {
 	pages := pagination.FromCursor(cursor)
-	return r.earlierPage(ctx, key, &pages, nil)
+	return c.earlierPage(ctx, key, &pages, nil)
 }
 
-func (r *Connection) earlierPage(ctx context.Context, key protocol.SessionKey, pages *pagination.Traversal, limit *int) (conversation.HistoryPage, error) {
-	page, err := r.readItemPage(ctx, protocol.ListItemsRequest{
+func (c *Connection) earlierPage(ctx context.Context, key protocol.SessionKey, pages *pagination.Traversal, limit *int) (conversation.HistoryPage, error) {
+	page, err := c.readItemPage(ctx, protocol.ListItemsRequest{
 		SessionKey: key, Order: protocol.ItemOrderDesc,
 		PageQuery: protocol.PageQuery{Cursor: pages.Cursor(), Limit: limit},
 	}, pages)
@@ -53,22 +53,22 @@ func (r *Connection) earlierPage(ctx context.Context, key protocol.SessionKey, p
 		return conversation.HistoryPage{}, err
 	}
 	blocks := make(map[string]conversation.Block, len(page.Data))
-	if err := r.bindItems(ctx, key, *page, blocks); err != nil {
+	if err := c.bindItems(ctx, key, *page, blocks); err != nil {
 		return conversation.HistoryPage{}, err
 	}
 	return conversation.HistoryPage{Items: *page, Blocks: blocks}, nil
 }
 
-func (r *Connection) openView(ctx context.Context, id string, source *protocol.SessionView) (conversation.View, error) {
+func (c *Connection) openView(ctx context.Context, id string, source *protocol.SessionView) (conversation.View, error) {
 	if source == nil || source.Info.ID != id {
 		return conversation.View{}, runtimeContractViolation("invalid snapshot for %q", id)
 	}
-	bound, err := r.sessionWorkspace(ctx, source.Info.WorkspaceID)
+	bound, err := c.sessionWorkspace(ctx, source.Info.WorkspaceID)
 	if err != nil {
 		return conversation.View{}, err
 	}
 	blocks := make(map[string]conversation.Block, len(source.Items.Data))
-	if err := r.bindItems(ctx, source.Info.Key(), source.Items, blocks); err != nil {
+	if err := c.bindItems(ctx, source.Info.Key(), source.Items, blocks); err != nil {
 		return conversation.View{}, err
 	}
 	return projectView(*source, bound, blocks)
@@ -90,7 +90,7 @@ func projectView(source protocol.SessionView, bound workspace.Binding, blocks ma
 	return view, nil
 }
 
-func (r *Connection) bindItems(ctx context.Context, key protocol.SessionKey, page protocol.ItemPage, blocks map[string]conversation.Block) error {
+func (c *Connection) bindItems(ctx context.Context, key protocol.SessionKey, page protocol.ItemPage, blocks map[string]conversation.Block) error {
 	for _, run := range page.Runs {
 		if run.Key() != key {
 			return runtimeContractViolation("run %q has the wrong session history", run.ID)
@@ -100,10 +100,10 @@ func (r *Connection) bindItems(ctx context.Context, key protocol.SessionKey, pag
 		if item.SessionKey != key {
 			return runtimeContractViolation("item %s belongs to another session history", item.ID)
 		}
-		if err := r.resolveItemBody(ctx, &page.Data[i]); err != nil {
+		if err := c.resolveItemBody(ctx, &page.Data[i]); err != nil {
 			return err
 		}
-		block, err := r.projectItem(ctx, page.Data[i])
+		block, err := c.projectItem(ctx, page.Data[i])
 		if err != nil {
 			return err
 		}
@@ -112,14 +112,14 @@ func (r *Connection) bindItems(ctx context.Context, key protocol.SessionKey, pag
 	return nil
 }
 
-func (r *Connection) ObserveSession(ctx context.Context, id string) (conversation.Observation, error) {
+func (c *Connection) ObserveSession(ctx context.Context, id string) (conversation.Observation, error) {
 	streamCtx, cancel := context.WithCancel(ctx)
-	source, events, err := r.client.WatchSession(streamCtx, protocol.WatchSessionRequest{GetSessionSnapshotRequest: protocol.GetSessionSnapshotRequest{SessionID: id}})
+	source, events, err := c.client.WatchSession(streamCtx, protocol.WatchSessionRequest{GetSessionSnapshotRequest: protocol.GetSessionSnapshotRequest{SessionID: id}})
 	if err != nil {
 		cancel()
 		return conversation.Observation{}, classifyError(err)
 	}
-	view, err := r.openView(streamCtx, id, source)
+	view, err := c.openView(streamCtx, id, source)
 	if err != nil {
 		cancel()
 		return conversation.Observation{}, err
@@ -132,7 +132,7 @@ func (r *Connection) ObserveSession(ctx context.Context, id string) (conversatio
 				yield(conversation.SessionEvent{}, classifyError(err))
 				return
 			}
-			update, err := r.follow(streamCtx, &bound, event)
+			update, err := c.follow(streamCtx, &bound, event)
 			if !yield(update, err) || err != nil {
 				return
 			}
@@ -140,7 +140,7 @@ func (r *Connection) ObserveSession(ctx context.Context, id string) (conversatio
 	}}, nil
 }
 
-func (r *Connection) follow(ctx context.Context, bound *workspace.Binding, event protocol.SessionEvent) (conversation.SessionEvent, error) {
+func (c *Connection) follow(ctx context.Context, bound *workspace.Binding, event protocol.SessionEvent) (conversation.SessionEvent, error) {
 	switch {
 	case event.Preview != nil:
 		return conversation.SessionEvent{Preview: event.Preview}, nil
@@ -149,7 +149,7 @@ func (r *Connection) follow(ctx context.Context, bound *workspace.Binding, event
 	case event.Change != nil:
 		change := *event.Change
 		if bound.ID != change.Info.WorkspaceID {
-			updated, err := r.sessionWorkspace(ctx, change.Info.WorkspaceID)
+			updated, err := c.sessionWorkspace(ctx, change.Info.WorkspaceID)
 			if err != nil {
 				return conversation.SessionEvent{}, err
 			}
@@ -157,7 +157,7 @@ func (r *Connection) follow(ctx context.Context, bound *workspace.Binding, event
 		}
 		page := protocol.ItemPage{Page: protocol.Page[protocol.Item]{Data: change.Items}, Runs: change.Runs}
 		blocks := make(map[string]conversation.Block, len(change.Items))
-		if err := r.bindItems(ctx, change.Info.Key(), page, blocks); err != nil {
+		if err := c.bindItems(ctx, change.Info.Key(), page, blocks); err != nil {
 			return conversation.SessionEvent{}, err
 		}
 		resolved := *bound

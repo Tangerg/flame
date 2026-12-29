@@ -205,10 +205,10 @@ func startChromium(ctx context.Context, data, configured string) (_ *chromium, e
 	return process, nil
 }
 
-func (p *chromium) navigated() {
-	p.document.Add(1)
-	p.history.Add(1)
-	p.diagnostics.reset()
+func (c *chromium) navigated() {
+	c.document.Add(1)
+	c.history.Add(1)
+	c.diagnostics.reset()
 }
 
 type debugger struct {
@@ -220,18 +220,18 @@ type debugger struct {
 func (d debugger) GetSessionID() proto.TargetSessionID { return d.session }
 func (d debugger) GetContext() context.Context         { return d.ctx }
 
-func (p *chromium) close() error {
+func (c *chromium) close() error {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
-	_ = (proto.BrowserClose{}).Call(debugger{Client: p.client, ctx: ctx})
+	_ = (proto.BrowserClose{}).Call(debugger{Client: c.client, ctx: ctx})
 	var err error
 	select {
-	case <-p.exited:
+	case <-c.exited:
 	case <-ctx.Done():
-		if kill := p.cmd.Process.Kill(); !errors.Is(kill, os.ErrProcessDone) {
+		if kill := c.cmd.Process.Kill(); !errors.Is(kill, os.ErrProcessDone) {
 			err = kill
 		}
-		<-p.exited
+		<-c.exited
 	}
-	return errors.Join(err, p.input.Close(), p.reader.Close(), os.RemoveAll(p.directory))
+	return errors.Join(err, c.input.Close(), c.reader.Close(), os.RemoveAll(c.directory))
 }

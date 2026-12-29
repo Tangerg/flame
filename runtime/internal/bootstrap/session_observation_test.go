@@ -21,32 +21,32 @@ type protocolFixture struct {
 	host *Instance
 }
 
-func (a *protocolFixture) command[T any](ctx context.Context, method delivery.Name, input any) (T, error) {
-	return a.host.Endpoint().Call[any, T](ctx, method, input, protocol.CommandOptions{IdempotencyKey: rand.Text()})
+func (f *protocolFixture) command[T any](ctx context.Context, method delivery.Name, input any) (T, error) {
+	return f.host.Endpoint().Call[any, T](ctx, method, input, protocol.CommandOptions{IdempotencyKey: rand.Text()})
 }
 
-func (a *protocolFixture) query[T any](ctx context.Context, method delivery.Name, input any) (T, error) {
-	return a.host.Endpoint().Call[any, T](ctx, method, input, protocol.CommandOptions{})
+func (f *protocolFixture) query[T any](ctx context.Context, method delivery.Name, input any) (T, error) {
+	return f.host.Endpoint().Call[any, T](ctx, method, input, protocol.CommandOptions{})
 }
 
-func (a *protocolFixture) subscribe[T, Event any](ctx context.Context, method delivery.Name, input any) (T, iter.Seq2[Event, error], error) {
-	result := a.host.Endpoint().Invoke(ctx, method, input, protocol.CommandOptions{})
+func (f *protocolFixture) subscribe[T, Event any](ctx context.Context, method delivery.Name, input any) (T, iter.Seq2[Event, error], error) {
+	result := f.host.Endpoint().Invoke(ctx, method, input, protocol.CommandOptions{})
 	return result.Stream[T, Event](method.String())
 }
 
 // modelCalls reads what Runtime recorded about the model calls of a Run, in the
 // order they started.
-func (a *protocolFixture) modelCalls(t *testing.T, key protocol.SessionKey, runID string) []protocol.ModelCall {
+func (f *protocolFixture) modelCalls(t *testing.T, key protocol.SessionKey, runID string) []protocol.ModelCall {
 	t.Helper()
 	request := protocol.ListTrajectoryRequest{SessionKey: key, RunID: runID, Kind: "modelCall"}
 	var calls []protocol.ModelCall
 	for {
-		page, err := a.query[*protocol.Page[protocol.Trace]](t.Context(), delivery.TrajectoryList, request)
+		page, err := f.query[*protocol.Page[protocol.Trace]](t.Context(), delivery.TrajectoryList, request)
 		if err != nil {
 			t.Fatal(err)
 		}
 		for _, trace := range page.Data {
-			call, err := a.query[*protocol.ModelCall](t.Context(), delivery.ModelCallsGet, protocol.GetModelCallRequest{SessionKey: key, CallID: trace.CallID})
+			call, err := f.query[*protocol.ModelCall](t.Context(), delivery.ModelCallsGet, protocol.GetModelCallRequest{SessionKey: key, CallID: trace.CallID})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -66,9 +66,9 @@ type sessionObservation struct {
 	rootID  string
 }
 
-func (a *protocolFixture) observe(ctx context.Context, id string) (*sessionObservation, error) {
+func (f *protocolFixture) observe(ctx context.Context, id string) (*sessionObservation, error) {
 	observed, cancel := context.WithCancel(ctx)
-	view, changes, err := a.subscribe[*protocol.SessionView, protocol.SessionEvent](observed, "sessions.watch", protocol.WatchSessionRequest{GetSessionSnapshotRequest: protocol.GetSessionSnapshotRequest{SessionID: id}, Previews: new(false)})
+	view, changes, err := f.subscribe[*protocol.SessionView, protocol.SessionEvent](observed, "sessions.watch", protocol.WatchSessionRequest{GetSessionSnapshotRequest: protocol.GetSessionSnapshotRequest{SessionID: id}, Previews: new(false)})
 	if err != nil {
 		cancel()
 		return nil, err
@@ -90,8 +90,8 @@ func existingTarget(info *protocol.SessionInfo) protocol.StartTarget {
 	return protocol.StartTarget{Kind: protocol.StartExisting, SessionID: info.ID, HistoryID: info.HistoryID, Condition: info.Current.Start.Condition}
 }
 
-func (a *protocolFixture) startObserved(ctx context.Context, id string, input []protocol.InputBlock, options *protocol.RunOptions) (*protocol.Started, *sessionObservation, error) {
-	observation, err := a.observe(ctx, id)
+func (f *protocolFixture) startObserved(ctx context.Context, id string, input []protocol.InputBlock, options *protocol.RunOptions) (*protocol.Started, *sessionObservation, error) {
+	observation, err := f.observe(ctx, id)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -101,7 +101,7 @@ func (a *protocolFixture) startObserved(ctx context.Context, id string, input []
 	}
 	request := protocol.StartRunRequest{Target: existingTarget(&observation.view.Info), Input: input, Options: options}
 
-	started, err := a.host.Endpoint().Call[protocol.StartRunRequest, *protocol.Started](ctx, delivery.RunsStart, request, protocol.CommandOptions{IdempotencyKey: rand.Text()})
+	started, err := f.host.Endpoint().Call[protocol.StartRunRequest, *protocol.Started](ctx, delivery.RunsStart, request, protocol.CommandOptions{IdempotencyKey: rand.Text()})
 	if err != nil {
 		observation.cancel()
 		return nil, nil, err
@@ -110,13 +110,13 @@ func (a *protocolFixture) startObserved(ctx context.Context, id string, input []
 	return started, observation, nil
 }
 
-func (a *protocolFixture) respondObserved(ctx context.Context, request protocol.RespondRunRequest) (*protocol.Responded, *sessionObservation, error) {
-	observation, err := a.observe(ctx, request.SessionID)
+func (f *protocolFixture) respondObserved(ctx context.Context, request protocol.RespondRunRequest) (*protocol.Responded, *sessionObservation, error) {
+	observation, err := f.observe(ctx, request.SessionID)
 	if err != nil {
 		return nil, nil, err
 	}
 
-	resumed, err := a.host.Endpoint().Call[protocol.RespondRunRequest, *protocol.Responded](ctx, delivery.RunsRespond, request, protocol.CommandOptions{IdempotencyKey: rand.Text()})
+	resumed, err := f.host.Endpoint().Call[protocol.RespondRunRequest, *protocol.Responded](ctx, delivery.RunsRespond, request, protocol.CommandOptions{IdempotencyKey: rand.Text()})
 	if err != nil {
 		observation.cancel()
 		return nil, nil, err

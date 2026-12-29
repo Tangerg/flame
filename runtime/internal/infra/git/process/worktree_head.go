@@ -68,9 +68,9 @@ func (r WorktreeRefs) WithHead(ctx context.Context, git Executable, directory, e
 	})
 }
 
-func (git Executable) linkedHeadBranch(ctx context.Context, env, prefix []string, head string) (string, error) {
+func (e Executable) linkedHeadBranch(ctx context.Context, env, prefix []string, head string) (string, error) {
 	const detachedHeadExit = 1
-	symbolic, err := git.Run(ctx, env, nil, append(prefix, "symbolic-ref", "--quiet", "--no-recurse", head)...)
+	symbolic, err := e.Run(ctx, env, nil, append(prefix, "symbolic-ref", "--quiet", "--no-recurse", head)...)
 	if err != nil {
 		return "", err
 	}
@@ -101,7 +101,7 @@ type refCheck struct {
 	stderr  *capture.Writer
 }
 
-func (git Executable) prepareRefCheck(ctx context.Context, env, prefix []string, ref, expected string, mode refCheckMode) (_ *refCheck, err error) {
+func (e Executable) prepareRefCheck(ctx context.Context, env, prefix []string, ref, expected string, mode refCheckMode) (_ *refCheck, err error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -113,7 +113,7 @@ func (git Executable) prepareRefCheck(ctx context.Context, env, prefix []string,
 
 	// The pipe, rather than the caller's context, owns the prepared transaction.
 	args := append(prefix, "update-ref", "--stdin", "-z")
-	command := git.gitCommand(context.WithoutCancel(ctx), env, args...)
+	command := e.gitCommand(context.WithoutCancel(ctx), env, args...)
 	command.Stdin = reader
 	stderr := capture.NewWriter(maxErrorBytes)
 	command.Stderr = stderr

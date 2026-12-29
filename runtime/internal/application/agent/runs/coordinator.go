@@ -86,8 +86,8 @@ func NewCoordinator(deps Dependencies) (*Coordinator, error) {
 	}, nil
 }
 
-func (c *Segments) openSegment(reqCtx context.Context, spec segmentSpec) (*runTreeOwner, error) {
-	startup, err := c.prepareSegmentStartup(reqCtx, spec)
+func (s *Segments) openSegment(reqCtx context.Context, spec segmentSpec) (*runTreeOwner, error) {
+	startup, err := s.prepareSegmentStartup(reqCtx, spec)
 	if err != nil {
 		return nil, err
 	}
@@ -110,7 +110,7 @@ type segmentStartup struct {
 	routes           *executorRoutes
 }
 
-func (c *Segments) prepareSegmentStartup(
+func (s *Segments) prepareSegmentStartup(
 	requestContext context.Context,
 	spec segmentSpec,
 ) (*segmentStartup, error) {
@@ -118,20 +118,20 @@ func (c *Segments) prepareSegmentStartup(
 		return nil, errors.New("runs: Segment startup requires an execution start")
 	}
 	if resumption, ok := spec.Opening.(treeResumption); ok && resumption.restoresSegments(spec.RunID) {
-		attempts, err := c.toolAttempts.ListOpenToolInvocations(requestContext)
+		attempts, err := s.toolAttempts.ListOpenToolInvocations(requestContext)
 		if err != nil {
 			return nil, spec.staged.abandon(requestContext, err, "read restored Segment Tool attempts")
 		}
 		resumption.toolAttempts = attempts
 		spec.Opening = resumption
 	}
-	taskContext, releaseTask, attached := c.tasks.Attach(requestContext)
+	taskContext, releaseTask, attached := s.tasks.Attach(requestContext)
 	if !attached {
 		return nil, spec.staged.abandon(requestContext, errClosed, "unadmitted executor")
 	}
 	runContext, cancelRun := context.WithCancel(taskContext)
 	startup := &segmentStartup{
-		segments:    c,
+		segments:    s,
 		spec:        spec,
 		taskContext: taskContext,
 		runContext:  runContext,
@@ -140,7 +140,7 @@ func (c *Segments) prepareSegmentStartup(
 	}
 	var err error
 	if _, deferred := spec.liveContinuationStage(); !deferred {
-		startup.executorEvents, err = c.observations.Observe(runContext, spec.executorRef())
+		startup.executorEvents, err = s.observations.Observe(runContext, spec.executorRef())
 		if err != nil {
 			return nil, startup.abort(err)
 		}
@@ -154,7 +154,7 @@ func (c *Segments) prepareSegmentStartup(
 			}
 		}
 	}
-	startup.routes, err = c.openingRoutes(spec)
+	startup.routes, err = s.openingRoutes(spec)
 	if err != nil {
 		return nil, startup.abort(err)
 	}
@@ -248,7 +248,7 @@ func (s *segmentStartup) activateExecutor(ctx context.Context) error {
 	return s.spec.BeginExecution(ctx)
 }
 
-func (c *Segments) commitOpening(ctx context.Context, spec segmentSpec, routes *executorRoutes) error {
+func (s *Segments) commitOpening(ctx context.Context, spec segmentSpec, routes *executorRoutes) error {
 	if spec.restoresSegments() {
 		return nil
 	}
@@ -260,7 +260,7 @@ func (c *Segments) commitOpening(ctx context.Context, spec segmentSpec, routes *
 	if err != nil {
 		return err
 	}
-	opening, commit, err := c.openingCommit(spec, ordered, events)
+	opening, commit, err := s.openingCommit(spec, ordered, events)
 	if err != nil {
 		return err
 	}
@@ -294,14 +294,14 @@ func reduceOpenings(spec segmentSpec, ordered []*executorRoute) ([]EventCommit, 
 	return events, nil
 }
 
-func (c *Segments) openingCommit(spec segmentSpec, ordered []*executorRoute, events []EventCommit) (OpeningCommit, func(context.Context, OpeningCommit) error, error) {
+func (s *Segments) openingCommit(spec segmentSpec, ordered []*executorRoute, events []EventCommit) (OpeningCommit, func(context.Context, OpeningCommit) error, error) {
 	commitID := newRunCommitID()
 	switch value := spec.Opening.(type) {
 	case rootOpening:
 		opening, err := newAdmissionOpeningCommit(
 			commitID, value.draft(spec), value.InitialSession, value.Basis, value.Actor, events,
 		)
-		return opening, c.publications.openings.CommitOpening, err
+		return opening, s.publications.openings.CommitOpening, err
 	case treeResumption:
 		resume := rundomain.TreeResumeDraft{Runs: make([]rundomain.Replacement, 0, len(ordered))}
 		for _, route := range ordered {
@@ -314,7 +314,7 @@ func (c *Segments) openingCommit(spec segmentSpec, ordered []*executorRoute, eve
 		if err == nil && value.ResumeAcceptance != nil {
 			opening, err = opening.WithResumeAcceptance(*value.ResumeAcceptance)
 		}
-		commit := c.publications.openings.CommitOpening
+		commit := s.publications.openings.CommitOpening
 		if value.CommitOpening != nil {
 			commit = value.CommitOpening
 		}
@@ -345,8 +345,8 @@ func RequireRunningSegment(current rundomain.Run, segmentID identity.SegmentID) 
 	return nil
 }
 
-func (c *Segments) BeginShutdown() { c.tasks.Cancel() }
+func (s *Segments) BeginShutdown() { s.tasks.Cancel() }
 
-func (c *Segments) AwaitShutdown(ctx context.Context) error {
-	return c.tasks.Wait(ctx)
+func (s *Segments) AwaitShutdown(ctx context.Context) error {
+	return s.tasks.Wait(ctx)
 }

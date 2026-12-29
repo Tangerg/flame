@@ -243,11 +243,11 @@ func (e *Endpoint) invoke(ctx context.Context, name Name, options protocol.Comma
 	return result
 }
 
-func (meta MethodMeta) needsReceipt(failure protocol.Failure) bool {
+func (m MethodMeta) needsReceipt(failure protocol.Failure) bool {
 	if failure == nil {
 		return true
 	}
-	switch meta.handling {
+	switch m.handling {
 	case externalCommand:
 		return failure.Recorded() || errors.Is(failure, protocol.ErrDispatchUnconfirmed) ||
 			errors.Is(failure, protocol.ErrCommandProcessing)
@@ -341,7 +341,7 @@ func (e *Endpoint) dispatch(ctx context.Context, method *Method, parameters admi
 	return protocol.OperationResult{Value: raw.value, Events: e.target.validateEvents(ctx, method.Meta, raw.events)}
 }
 
-func (s *handler) validateEvents(ctx context.Context, method MethodMeta, events iter.Seq2[any, error]) iter.Seq2[any, error] {
+func (h *handler) validateEvents(ctx context.Context, method MethodMeta, events iter.Seq2[any, error]) iter.Seq2[any, error] {
 	if events == nil {
 		return nil
 	}
@@ -359,7 +359,7 @@ func (s *handler) validateEvents(ctx context.Context, method MethodMeta, events 
 				fail(projectError(err))
 				return
 			}
-			if err := s.checkComponentAccess(ctx); err != nil {
+			if err := h.checkComponentAccess(ctx); err != nil {
 				fail(projectError(err))
 				return
 			}

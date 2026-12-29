@@ -89,44 +89,44 @@ func invocationOperation(meta methodMeta, options protocol.CommandOptions) opera
 	return queryOperation
 }
 
-func (r *Client) invoke[Request, Response any](
+func (c *Client) invoke[Request, Response any](
 	ctx context.Context,
 	name string,
 	request Request,
 	options protocol.CommandOptions,
 ) (Response, error) {
 	var zero Response
-	if r == nil {
+	if c == nil {
 		return zero, ErrClosed
 	}
-	result, err := r.invokeOperation(ctx, name, request, options)
+	result, err := c.invokeOperation(ctx, name, request, options)
 	if err != nil {
 		return zero, err
 	}
 	return result.Response[Response](name)
 }
 
-func (r *Client) invokeAck[Request any](
+func (c *Client) invokeAck[Request any](
 	ctx context.Context,
 	name string,
 	request Request,
 	options protocol.CommandOptions,
 ) error {
-	_, err := r.invoke[Request, struct{}](ctx, name, request, options)
+	_, err := c.invoke[Request, struct{}](ctx, name, request, options)
 	return err
 }
 
-func (r *Client) invokeStream[Request, Ack, Event any](
+func (c *Client) invokeStream[Request, Ack, Event any](
 	ctx context.Context,
 	name string,
 	request Request,
 	options protocol.CommandOptions,
 ) (Ack, iter.Seq2[Event, error], error) {
 	var zero Ack
-	if r == nil {
+	if c == nil {
 		return zero, nil, ErrClosed
 	}
-	result, err := r.invokeOperation(ctx, name, request, options)
+	result, err := c.invokeOperation(ctx, name, request, options)
 	if err != nil {
 		return zero, nil, err
 	}

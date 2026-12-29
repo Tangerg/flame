@@ -76,14 +76,14 @@ func developerGit(ctx context.Context, environment []string) string {
 	return path
 }
 
-func (g Executable) Path() string { return g.path }
+func (e Executable) Path() string { return e.path }
 
-func (g Executable) Environment() []string { return g.environment }
+func (e Executable) Environment() []string { return e.environment }
 
 // Leased returns Git whose commands each hold a lease of the directory.
-func (g Executable) Leased(directory string) Executable {
-	g.lease = directory
-	return g
+func (e Executable) Leased(directory string) Executable {
+	e.lease = directory
+	return e
 }
 
 type Result struct {
@@ -92,36 +92,36 @@ type Result struct {
 	ExitCode int
 }
 
-func (g Executable) Run(ctx context.Context, overrides []string, input io.Reader, args ...string) (Result, error) {
-	if g.path == "" {
+func (e Executable) Run(ctx context.Context, overrides []string, input io.Reader, args ...string) (Result, error) {
+	if e.path == "" {
 		return Result{}, ErrUnavailable
 	}
-	command := g.gitCommand(ctx, overrides, args...)
+	command := e.gitCommand(ctx, overrides, args...)
 	command.Stdin = input
-	return g.run(ctx, command)
+	return e.run(ctx, command)
 }
 
-func (g Executable) gitCommand(ctx context.Context, overrides []string, args ...string) *exec.Cmd {
-	command := exec.CommandContext(ctx, g.path, args...)
-	command.Env = environment.With(g.environment, overrides...)
+func (e Executable) gitCommand(ctx context.Context, overrides []string, args ...string) *exec.Cmd {
+	command := exec.CommandContext(ctx, e.path, args...)
+	command.Env = environment.With(e.environment, overrides...)
 	command.WaitDelay = processWaitDelay
 	procgroup.Prepare(command)
 	command.Cancel = func() error { return procgroup.Stop(command) }
 	return command
 }
 
-func (g Executable) run(ctx context.Context, command *exec.Cmd) (Result, error) {
+func (e Executable) run(ctx context.Context, command *exec.Cmd) (Result, error) {
 	if err := frame.ContextError(ctx); err != nil {
 		return Result{}, err
 	}
-	if g.lease != "" {
-		lease, err := filesystem.At(g.lease).LeaseTo(command)
+	if e.lease != "" {
+		lease, err := filesystem.At(e.lease).LeaseTo(command)
 		switch {
 		case err == nil:
 			defer lease.Release()
 		// A system without inherited leases ends the command with its caller.
 		case !errors.Is(err, errors.ErrUnsupported):
-			return Result{}, fmt.Errorf("process: lease %q to the command: %w", g.lease, err)
+			return Result{}, fmt.Errorf("process: lease %q to the command: %w", e.lease, err)
 		}
 	}
 	stdout, stdoutWriter, err := os.Pipe()
@@ -214,25 +214,25 @@ func readOutput(ctx context.Context, source io.Reader) ([]byte, error) {
 
 var parsingLocale = []string{"LC_ALL=C", "LANG=C"}
 
-func (g Executable) At(ctx context.Context, dir string, args ...string) (Result, error) {
+func (e Executable) At(ctx context.Context, dir string, args ...string) (Result, error) {
 	if len(args) > 0 {
 		switch args[0] {
 		case "status", "diff", "ls-files":
-			return g.ObserveWorktree(ctx, dir, func(query WorktreeQuery) (Result, error) {
+			return e.ObserveWorktree(ctx, dir, func(query WorktreeQuery) (Result, error) {
 				return query(nil, args...)
 			})
 		}
 	}
 	prefix, env := worktreeInvocation(dir)
-	return g.Run(ctx, env, nil, append(prefix, args...)...)
+	return e.Run(ctx, env, nil, append(prefix, args...)...)
 }
 
 const preservePatchWhitespace = "--whitespace=nowarn"
 
 // Read-only status refreshes a private index. A file restored byte-for-byte
 // can still have stale stat data in the real index used by apply --index.
-func (write WorktreeWrite) RefreshIndex(gitDir, worktree string) error {
-	result, err := write(nil, "--git-dir="+gitDir, "--work-tree="+worktree, "update-index", "--refresh")
+func (w WorktreeWrite) RefreshIndex(gitDir, worktree string) error {
+	result, err := w(nil, "--git-dir="+gitDir, "--work-tree="+worktree, "update-index", "--refresh")
 	if err != nil {
 		return err
 	}
@@ -242,19 +242,19 @@ func (write WorktreeWrite) RefreshIndex(gitDir, worktree string) error {
 	return nil
 }
 
-func (write WorktreeWrite) StagePatch(gitDir, worktree, patch string) (Result, error) {
-	return write(strings.NewReader(patch), "--git-dir="+gitDir, "--work-tree="+worktree,
+func (w WorktreeWrite) StagePatch(gitDir, worktree, patch string) (Result, error) {
+	return w(strings.NewReader(patch), "--git-dir="+gitDir, "--work-tree="+worktree,
 		"apply", "--index", preservePatchWhitespace, "-")
 }
 
-func (g Executable) PrepareCheckoutTree(ctx context.Context, repository, head, patch, index string) (string, error) {
+func (e Executable) PrepareCheckoutTree(ctx context.Context, repository, head, patch, index string) (string, error) {
 	if patch == "" {
 		return head, nil
 	}
 	prefix, env := worktreeInvocation(repository)
 	env = append(env, "GIT_INDEX_FILE="+index)
 	run := func(input io.Reader, args ...string) (string, error) {
-		result, err := g.Run(ctx, env, input, append(prefix, args...)...)
+		result, err := e.Run(ctx, env, input, append(prefix, args...)...)
 		if err != nil {
 			return "", err
 		}

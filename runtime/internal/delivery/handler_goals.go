@@ -16,16 +16,16 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func (s *handler) commitReviseGoal(ctx context.Context, in protocol.ReviseGoalRequest, outcome atomicOutcome) error {
+func (h *handler) commitReviseGoal(ctx context.Context, in protocol.ReviseGoalRequest, outcome atomicOutcome) error {
 	target, parseErr := goalTargetParameter(in.GoalTarget)
 	if parseErr != nil {
 		return parseErr
 	}
-	caller := s.runCapabilities()
-	return mapGoalErr(s.Goals.UpdateObjective(ctx, target, in.Objective, caller, outcome.goal(in.HistoryID)))
+	caller := h.runCapabilities()
+	return mapGoalErr(h.Goals.UpdateObjective(ctx, target, in.Objective, caller, outcome.goal(in.HistoryID)))
 }
 
-func (s *handler) commitClearGoal(ctx context.Context, in protocol.GoalTarget, outcome atomicOutcome) error {
+func (h *handler) commitClearGoal(ctx context.Context, in protocol.GoalTarget, outcome atomicOutcome) error {
 	reply := atomicReply(outcome.complete, func(result goal.Slot) ([]byte, error) {
 		view, err := presentGoalSlot(result)
 		if err != nil {
@@ -37,17 +37,17 @@ func (s *handler) commitClearGoal(ctx context.Context, in protocol.GoalTarget, o
 	if err != nil {
 		return err
 	}
-	return mapGoalErr(s.Goals.Clear(ctx, target, reply))
+	return mapGoalErr(h.Goals.Clear(ctx, target, reply))
 }
 
-func (s *handler) commitStartGoal(ctx context.Context, in protocol.StartGoalRequest, outcome atomicOutcome) error {
+func (h *handler) commitStartGoal(ctx context.Context, in protocol.StartGoalRequest, outcome atomicOutcome) error {
 	sessionID, parseErr := sessionParameter(in.SessionID)
 	if parseErr != nil {
 		return parseErr
 	}
 	command := goals.StartCommand{
 		SessionID: sessionID, HistoryID: in.HistoryID, SlotVersion: in.SlotVersion,
-		Objective: in.Objective, Capabilities: s.runCapabilities(),
+		Objective: in.Objective, Capabilities: h.runCapabilities(),
 	}
 	if in.MaxModelCalls != nil {
 		command.MaxModelCalls = *in.MaxModelCalls
@@ -66,15 +66,15 @@ func (s *handler) commitStartGoal(ctx context.Context, in protocol.StartGoalRequ
 		}
 		command.Selection = selection
 	}
-	return mapGoalErr(s.Goals.Start(ctx, command, outcome.goal(in.HistoryID)))
+	return mapGoalErr(h.Goals.Start(ctx, command, outcome.goal(in.HistoryID)))
 }
 
-func (s *handler) GetGoal(ctx context.Context, in protocol.SessionKey) (*protocol.GoalSlot, error) {
+func (h *handler) GetGoal(ctx context.Context, in protocol.SessionKey) (*protocol.GoalSlot, error) {
 	id, err := sessionParameter(in.SessionID)
 	if err != nil {
 		return nil, err
 	}
-	slot, err := s.Goals.Slot(ctx, id)
+	slot, err := h.Goals.Slot(ctx, id)
 	if err != nil {
 		return nil, mapGoalErr(err)
 	}
@@ -84,21 +84,21 @@ func (s *handler) GetGoal(ctx context.Context, in protocol.SessionKey) (*protoco
 	return presentGoalSlot(slot)
 }
 
-func (s *handler) commitStopGoal(ctx context.Context, in protocol.GoalTarget, outcome atomicOutcome) error {
+func (h *handler) commitStopGoal(ctx context.Context, in protocol.GoalTarget, outcome atomicOutcome) error {
 	target, err := goalTargetParameter(in)
 	if err != nil {
 		return err
 	}
-	return mapGoalErr(s.Goals.Stop(ctx, target, outcome.goal(in.HistoryID)))
+	return mapGoalErr(h.Goals.Stop(ctx, target, outcome.goal(in.HistoryID)))
 }
 
-func (s *handler) commitResumeGoal(ctx context.Context, in protocol.GoalTarget, outcome atomicOutcome) error {
+func (h *handler) commitResumeGoal(ctx context.Context, in protocol.GoalTarget, outcome atomicOutcome) error {
 	target, parseErr := goalTargetParameter(in)
 	if parseErr != nil {
 		return parseErr
 	}
-	caller := s.runCapabilities()
-	return mapGoalErr(s.Goals.Resume(ctx, target, caller, outcome.goal(in.HistoryID)))
+	caller := h.runCapabilities()
+	return mapGoalErr(h.Goals.Resume(ctx, target, caller, outcome.goal(in.HistoryID)))
 }
 
 func goalTargetParameter(in protocol.GoalTarget) (goalref.Target, error) {

@@ -92,19 +92,19 @@ func (a *app) newShellPicker() *shellCatalog {
 	return d
 }
 
-func (d *shellCatalog) hints() []keyHint {
+func (c *shellCatalog) hints() []keyHint {
 	hint := func(action keymap.Action, label string) keyHint {
-		return keyHint{key: firstKey(&d.keys, action), label: label, action: action}
+		return keyHint{key: firstKey(&c.keys, action), label: label, action: action}
 	}
 	var hints []keyHint
-	if sh, selected := d.picker.visibleChoice(); selected {
+	if sh, selected := c.picker.visibleChoice(); selected {
 		if shellAction(sh) == stopShell {
 			hints = append(hints, hint(stopShell, "stop"))
 		} else {
 			hints = append(hints, hint(releaseShell, "discard"))
 		}
 	}
-	if d.runningOnly {
+	if c.runningOnly {
 		return append(hints, hint(toggleRunningShells, "show all"))
 	}
 	return append(hints, hint(toggleRunningShells, "running only"))
@@ -137,20 +137,20 @@ func (a *app) reopenShells() {
 	d.display()
 }
 
-func (d *shellCatalog) running() int {
+func (c *shellCatalog) running() int {
 	running := 0
-	for running < len(d.shells) && d.shells[running].EndedAt == nil {
+	for running < len(c.shells) && c.shells[running].EndedAt == nil {
 		running++
 	}
 	return running
 }
 
-func (d *shellCatalog) display() {
-	items := d.shells
-	if d.runningOnly {
-		items = items[:d.running()]
+func (c *shellCatalog) display() {
+	items := c.shells
+	if c.runningOnly {
+		items = items[:c.running()]
 	}
-	d.picker.List().SetItems(items)
+	c.picker.List().SetItems(items)
 }
 
 func (a *app) refreshShells() {

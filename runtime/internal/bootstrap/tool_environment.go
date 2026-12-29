@@ -47,7 +47,7 @@ type toolEnvironmentDependencies struct {
 
 type toolEnvironmentBuilder func(context.Context, toolEnvironmentDependencies) (toolEnvironment, error)
 
-func (environment *toolEnvironment) composeModels(deps toolEnvironmentDependencies, commandCalls *pluginservices.CommandCalls) error {
+func (e *toolEnvironment) composeModels(deps toolEnvironmentDependencies, commandCalls *pluginservices.CommandCalls) error {
 	cfg := deps.config
 	registry := modeladapter.WithLaunchConnections(cfg.stores.Providers, cfg.connections)
 	providers := cfg.modelProviders
@@ -65,8 +65,8 @@ func (environment *toolEnvironment) composeModels(deps toolEnvironmentDependenci
 	if err != nil {
 		return err
 	}
-	environment.callComposition = pluginservices.NewCallComposition(commandCalls)
-	independent, err := pluginservices.NewIndependentModels(environment.callComposition, modelServices.chats, modelServices.utilityRole, cfg.defaultSelection)
+	e.callComposition = pluginservices.NewCallComposition(commandCalls)
+	independent, err := pluginservices.NewIndependentModels(e.callComposition, modelServices.chats, modelServices.utilityRole, cfg.defaultSelection)
 	if err != nil {
 		return err
 	}
@@ -74,15 +74,15 @@ func (environment *toolEnvironment) composeModels(deps toolEnvironmentDependenci
 	if err != nil {
 		return err
 	}
-	environment.models = modelServices
+	e.models = modelServices
 	generation, generationErr := independent.Implementation()
 	embedding, embeddingErr := pluginservices.EmbeddingRoleImplementation(modelServices.embedder.Embed)
 	conversation, conversationErr := pluginservices.ConversationImplementation(cfg.stores.Conversations)
-	environment.publishedServices = append(environment.publishedServices, generation, embedding, conversation)
+	e.publishedServices = append(e.publishedServices, generation, embedding, conversation)
 	return errors.Join(generationErr, embeddingErr, conversationErr)
 }
 
-func (environment *toolEnvironment) composeSkills(deps toolEnvironmentDependencies, reviews *pluginservices.SkillGovernance) (skillcatalog.Sources, error) {
+func (e *toolEnvironment) composeSkills(deps toolEnvironmentDependencies, reviews *pluginservices.SkillGovernance) (skillcatalog.Sources, error) {
 	personalLibrary := deps.workspace.skillStore
 	personalRoot := personalLibrary.Library()
 	skillSources := skillcatalog.Sources{Packages: deps.packageSkills, Discover: reviews.Discover}
@@ -90,7 +90,7 @@ func (environment *toolEnvironment) composeSkills(deps toolEnvironmentDependenci
 	if err != nil {
 		return skillcatalog.Sources{}, err
 	}
-	environment.skills, err = workspace.NewSkills(skillCatalog, personalLibrary, reviews)
+	e.skills, err = workspace.NewSkills(skillCatalog, personalLibrary, reviews)
 	if err != nil {
 		return skillcatalog.Sources{}, err
 	}
@@ -98,7 +98,7 @@ func (environment *toolEnvironment) composeSkills(deps toolEnvironmentDependenci
 	if err != nil {
 		return skillcatalog.Sources{}, err
 	}
-	environment.publishedServices = append(environment.publishedServices, library...)
+	e.publishedServices = append(e.publishedServices, library...)
 	return skillSources, nil
 }
 

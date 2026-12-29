@@ -13,9 +13,9 @@ func (c Continuation) Equal(other Continuation) bool {
 	return c.RunID == other.RunID && c.MemberID == other.MemberID && slices.Equal(c.DrainedTools, other.DrainedTools)
 }
 
-func (i OpenInterrupt) Equal(other OpenInterrupt) bool {
-	if i.ItemID != other.ItemID || i.MemberID != other.MemberID || i.RequestID != other.RequestID || (i.Approval == nil) != (other.Approval == nil) {
+func (o OpenInterrupt) Equal(other OpenInterrupt) bool {
+	if o.ItemID != other.ItemID || o.MemberID != other.MemberID || o.RequestID != other.RequestID || (o.Approval == nil) != (other.Approval == nil) {
 		return false
 	}
-	return i.Approval == nil || *i.Approval == *other.Approval
+	return o.Approval == nil || *o.Approval == *other.Approval
 }

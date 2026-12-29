@@ -15,15 +15,15 @@ import (
 	"github.com/Tangerg/scope/core/chat"
 )
 
-func (o *CallComposition) ResolveInput(ctx context.Context) ([]plugin.ContributionSource, error) {
+func (c *CallComposition) ResolveInput(ctx context.Context) ([]plugin.ContributionSource, error) {
 	contract, err := pluginsdk.ModelInputContract()
 	if err != nil {
 		return nil, err
 	}
-	return plugins.ResolveComposition(ctx, o.calls.installations, o.calls.compositions, contract)
+	return plugins.ResolveComposition(ctx, c.calls.installations, c.calls.compositions, contract)
 }
 
-func (o *CallComposition) PrepareInput(ctx context.Context, sources []plugin.ContributionSource, selection flamemodel.Selection, request *chat.Request) (*chat.Request, error) {
+func (c *CallComposition) PrepareInput(ctx context.Context, sources []plugin.ContributionSource, selection flamemodel.Selection, request *chat.Request) (*chat.Request, error) {
 	if len(sources) == 0 {
 		return request, nil
 	}
@@ -34,7 +34,7 @@ func (o *CallComposition) PrepareInput(ctx context.Context, sources []plugin.Con
 	current := request
 	for _, source := range sources {
 		input := pluginsdk.ModelInputRequest{Selection: pluginsdk.ModelSelection{Provider: selection.Provider(), Model: selection.Model(), ReasoningEffort: selection.ReasoningEffort()}, Request: *current}
-		projected, err := callContribution(ctx, o.calls.backends, source, method, input)
+		projected, err := callContribution(ctx, c.calls.backends, source, method, input)
 		if err != nil {
 			return nil, err
 		}

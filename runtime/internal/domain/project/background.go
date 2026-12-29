@@ -59,8 +59,8 @@ type BackgroundEvent struct {
 
 const maxBackgroundSourceFieldBytes = 512
 
-func (s BackgroundEvent) Validate() error {
-	for _, value := range []string{s.Name, s.ID, s.Version, s.Title} {
+func (e BackgroundEvent) Validate() error {
+	for _, value := range []string{e.Name, e.ID, e.Version, e.Title} {
 		if strings.TrimSpace(value) == "" || len(value) > maxBackgroundSourceFieldBytes {
 			return fmt.Errorf("%w: background event requires a bounded source name, ID, version and title", ErrInvalid)
 		}

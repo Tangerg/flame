@@ -22,6 +22,6 @@ type classified struct {
 	cause error
 }
 
-func (e *classified) Error() string        { return e.kind.message + ": " + e.cause.Error() }
-func (e *classified) Is(target error) bool { return target == e.kind }
-func (e *classified) Unwrap() error        { return e.cause }
+func (c *classified) Error() string        { return c.kind.message + ": " + c.cause.Error() }
+func (c *classified) Is(target error) bool { return target == c.kind }
+func (c *classified) Unwrap() error        { return c.cause }

@@ -75,8 +75,8 @@ func (t comparedTrees) digest() string {
 	return fmt.Sprintf("%x", sha256.Sum256([]byte(strings.Join(append([]string{t.worktree}, t.repositories...), "\x00"))))
 }
 
-func (v treeComparison) capture(withWorktree bool) (comparedTrees, error) {
-	q := v.query
+func (c treeComparison) capture(withWorktree bool) (comparedTrees, error) {
+	q := c.query
 	entries, err := privateRead(q, nil, "ls-files", "--stage", "-z", "--", comparedPaths)
 	if err != nil {
 		return comparedTrees{}, err
@@ -108,7 +108,7 @@ func (v treeComparison) capture(withWorktree bool) (comparedTrees, error) {
 	})
 	if withWorktree {
 		reads.Go(func() (err error) {
-			files, err = readUnindexedFiles(q, v.dir, comparedPaths)
+			files, err = readUnindexedFiles(q, c.dir, comparedPaths)
 			return err
 		})
 	}
@@ -136,10 +136,10 @@ func (v treeComparison) capture(withWorktree bool) (comparedTrees, error) {
 	return trees, err
 }
 
-func (v treeComparison) compare(mode diff.Mode, baseline diff.Baseline, head string) (diff.Result, error) {
+func (c treeComparison) compare(mode diff.Mode, baseline diff.Baseline, head string) (diff.Result, error) {
 	result := diff.Result{Baseline: baseline}
-	q := v.query
-	trees, err := v.capture(mode != diff.Staged)
+	q := c.query
+	trees, err := c.capture(mode != diff.Staged)
 	if err != nil {
 		return result, err
 	}
@@ -168,12 +168,12 @@ func (v treeComparison) compare(mode diff.Mode, baseline diff.Baseline, head str
 	var data []byte
 	var reads errgroup.Group
 	reads.Go(func() (err error) {
-		staged, err = v.paths(head, trees.index)
+		staged, err = c.paths(head, trees.index)
 		return err
 	})
 	if trees.worktree != "" {
 		reads.Go(func() (err error) {
-			unstaged, err = v.paths(trees.index, trees.worktree)
+			unstaged, err = c.paths(trees.index, trees.worktree)
 			return err
 		})
 	}
@@ -186,18 +186,18 @@ func (v treeComparison) compare(mode diff.Mode, baseline diff.Baseline, head str
 	if err := reads.Wait(); err != nil {
 		return result, err
 	}
-	if len(data) > v.budget.Bytes {
+	if len(data) > c.budget.Bytes {
 		return result, ErrResultTooLarge
 	}
-	summary, err := splitComparison(data, trees.untracked).comparisonFiles(v.budget.Files)
+	summary, err := splitComparison(data, trees.untracked).comparisonFiles(c.budget.Files)
 	if err != nil {
 		return result, err
 	}
-	result.Files, err = parseUnifiedDiff(summary, v.budget)
+	result.Files, err = parseUnifiedDiff(summary, c.budget)
 	if err != nil {
 		return result, err
 	}
-	if err := v.attachDigests(result.Files, summary); err != nil {
+	if err := c.attachDigests(result.Files, summary); err != nil {
 		return result, err
 	}
 	seen := make(map[string]bool)
@@ -229,7 +229,7 @@ func (v treeComparison) compare(mode diff.Mode, baseline diff.Baseline, head str
 	for _, path := range trees.repositories {
 		result.Files = append(result.Files, diff.File{Change: diff.Change{Path: path, Status: diff.StatusUntracked, Repository: true, Unstaged: true}})
 	}
-	if len(result.Files) > v.budget.Files {
+	if len(result.Files) > c.budget.Files {
 		return result, ErrResultTooLarge
 	}
 	for _, file := range result.Files {
@@ -241,12 +241,12 @@ func (v treeComparison) compare(mode diff.Mode, baseline diff.Baseline, head str
 	return result, nil
 }
 
-func (v treeComparison) paths(left, right string) (map[string]bool, error) {
+func (c treeComparison) paths(left, right string) (map[string]bool, error) {
 	paths := make(map[string]bool)
 	if left == right {
 		return paths, nil
 	}
-	data, err := privateRead(v.query, nil, "diff", "--relative", "--no-renames", "--name-only", "-z", left, right, "--", comparedPaths)
+	data, err := privateRead(c.query, nil, "diff", "--relative", "--no-renames", "--name-only", "-z", left, right, "--", comparedPaths)
 	if err != nil {
 		return nil, err
 	}

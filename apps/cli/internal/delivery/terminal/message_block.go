@@ -220,11 +220,11 @@ type promptEdge struct {
 	last  bool
 }
 
-func (l promptEdge) HeightForWidth(int) int { return promptFoldRows }
+func (e promptEdge) HeightForWidth(int) int { return promptFoldRows }
 
-func (l promptEdge) Rows(width int) []text.Row {
-	rows := l.whole.Rows(width)
-	if !l.last {
+func (e promptEdge) Rows(width int) []text.Row {
+	rows := e.whole.Rows(width)
+	if !e.last {
 		return rows[:promptFoldRows]
 	}
 	rows = rows[len(rows)-promptFoldRows:]
@@ -232,14 +232,14 @@ func (l promptEdge) Rows(width int) []text.Row {
 	return rows
 }
 
-func (l promptEdge) Draw(view grid.View) {
+func (e promptEdge) Draw(view grid.View) {
 	width, _ := view.Size()
-	height := l.whole.HeightForWidth(width)
+	height := e.whole.HeightForWidth(width)
 	top := 0
-	if l.last {
+	if e.last {
 		top = promptFoldRows - height
 	}
-	l.whole.Draw(view.Sub(grid.Area(0, top, width, height)))
+	e.whole.Draw(view.Sub(grid.Area(0, top, width, height)))
 }
 
 // markdownBlock is what an agent wrote.
@@ -424,15 +424,15 @@ type messageTail struct {
 	rows int
 }
 
-func (r messageTail) HeightForWidth(int) int { return messagePreviewRows }
+func (t messageTail) HeightForWidth(int) int { return messagePreviewRows }
 
-func (r messageTail) Draw(view grid.View) {
+func (t messageTail) Draw(view grid.View) {
 	width, _ := view.Size()
-	r.body.Draw(view.Sub(grid.Area(0, messagePreviewRows-r.rows, width, r.rows)))
+	t.body.Draw(view.Sub(grid.Area(0, messagePreviewRows-t.rows, width, t.rows)))
 }
 
-func (r messageTail) Rows(width int) []text.Row {
-	rows := r.body.Rows(width)
+func (t messageTail) Rows(width int) []text.Row {
+	rows := t.body.Rows(width)
 	tail := rows[max(0, len(rows)-messagePreviewRows):]
 	if len(tail) > 0 {
 		tail[0].Joined, tail[0].Gap = false, ""

@@ -91,22 +91,22 @@ func (m *mcpScreens) showMCPFormStep(flow *mcpFormFlow) {
 	dialog.Show()
 }
 
-func (f *mcpFormFlow) title() string {
-	switch f.mode {
+func (m *mcpFormFlow) title() string {
+	switch m.mode {
 	case mcpFormProbe:
 		return "Test MCP candidate"
 	case mcpFormUpdate:
-		return "Configure MCP server · " + f.server.Name
+		return "Configure MCP server · " + m.server.Name
 	default:
 		return "Create MCP server"
 	}
 }
 
-func (f *mcpFormFlow) submitLabel() string {
-	if step, total := f.progress(); step < total {
+func (m *mcpFormFlow) submitLabel() string {
+	if step, total := m.progress(); step < total {
 		return "next"
 	}
-	switch f.mode {
+	switch m.mode {
 	case mcpFormProbe:
 		return "test"
 	case mcpFormUpdate:

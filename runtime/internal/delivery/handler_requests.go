@@ -46,7 +46,7 @@ func requestError(err error) error {
 	return wireSessionErr(wirePageError(err))
 }
 
-func (s *handler) ListRequests(ctx context.Context, in protocol.ListRequestsRequest) (*protocol.Page[protocol.Request], error) {
+func (h *handler) ListRequests(ctx context.Context, in protocol.ListRequestsRequest) (*protocol.Page[protocol.Request], error) {
 	id, err := optionalSessionParameter(in.SessionID)
 	if err != nil {
 		return nil, err
@@ -55,40 +55,40 @@ func (s *handler) ListRequests(ctx context.Context, in protocol.ListRequestsRequ
 	if err != nil {
 		return nil, err
 	}
-	limit, position, err := s.pageRequest(ctx, in.PageQuery)
+	limit, position, err := h.pageRequest(ctx, in.PageQuery)
 	if err != nil {
 		return nil, err
 	}
-	page, err := s.Queries.Requests(ctx, sessions.RequestFilter{SessionID: id, HistoryID: in.HistoryID, RootRunID: rootID, Kind: string(in.Kind)}, position, limit)
+	page, err := h.Queries.Requests(ctx, sessions.RequestFilter{SessionID: id, HistoryID: in.HistoryID, RootRunID: rootID, Kind: string(in.Kind)}, position, limit)
 	if err != nil {
 		return nil, requestError(err)
 	}
-	return s.presentRequestPage(ctx, page)
+	return h.presentRequestPage(ctx, page)
 }
 
-func (s *handler) presentRequestPage(ctx context.Context, page pagination.Page[sessions.RequestRow]) (*protocol.Page[protocol.Request], error) {
+func (h *handler) presentRequestPage(ctx context.Context, page pagination.Page[sessions.RequestRow]) (*protocol.Page[protocol.Request], error) {
 	items := make([]protocol.Request, 0, len(page.Rows))
 	actions := make(map[*sessions.RequestSet]protocol.Action)
 	for _, row := range page.Rows {
 		action, ok := actions[row.Set]
 		if !ok {
-			action = s.answerAction(ctx, row.Set.Root)
+			action = h.answerAction(ctx, row.Set.Root)
 			actions[row.Set] = action
 		}
-		request, err := presentRequest(s.Approvals, row, action)
+		request, err := presentRequest(h.Approvals, row, action)
 		if err != nil {
 			return nil, err
 		}
 		items = append(items, request)
 	}
-	return protocol.NewPageWithCursor(items, s.pageCursor(ctx, page.NextCursor)), nil
+	return protocol.NewPageWithCursor(items, h.pageCursor(ctx, page.NextCursor)), nil
 }
 
-func (s *handler) answerAction(ctx context.Context, root sessions.RunRecord) protocol.Action {
-	return s.presentRun(ctx, root).Actions.Respond
+func (h *handler) answerAction(ctx context.Context, root sessions.RunRecord) protocol.Action {
+	return h.presentRun(ctx, root).Actions.Respond
 }
 
-func (s *handler) readRequest(ctx context.Context, key protocol.SessionKey, id string) (sessions.RequestRow, error) {
+func (h *handler) readRequest(ctx context.Context, key protocol.SessionKey, id string) (sessions.RequestRow, error) {
 	sessionID, err := sessionParameter(key.SessionID)
 	if err != nil {
 		return sessions.RequestRow{}, err
@@ -97,7 +97,7 @@ func (s *handler) readRequest(ctx context.Context, key protocol.SessionKey, id s
 	if err != nil {
 		return sessions.RequestRow{}, err
 	}
-	page, err := s.Queries.Requests(ctx, sessions.RequestFilter{SessionID: sessionID, HistoryID: key.HistoryID, ItemID: item}, "", 1)
+	page, err := h.Queries.Requests(ctx, sessions.RequestFilter{SessionID: sessionID, HistoryID: key.HistoryID, ItemID: item}, "", 1)
 	if err != nil {
 		return sessions.RequestRow{}, requestError(err)
 	}
@@ -107,19 +107,19 @@ func (s *handler) readRequest(ctx context.Context, key protocol.SessionKey, id s
 	return page.Rows[0], nil
 }
 
-func (s *handler) GetRequest(ctx context.Context, in protocol.GetRequestRequest) (*protocol.Request, error) {
-	row, err := s.readRequest(ctx, in.SessionKey, in.RequestID)
+func (h *handler) GetRequest(ctx context.Context, in protocol.GetRequestRequest) (*protocol.Request, error) {
+	row, err := h.readRequest(ctx, in.SessionKey, in.RequestID)
 	if err != nil {
 		return nil, err
 	}
-	out, err := presentRequest(s.Approvals, row, s.answerAction(ctx, row.Set.Root))
+	out, err := presentRequest(h.Approvals, row, h.answerAction(ctx, row.Set.Root))
 	if err != nil {
 		return nil, err
 	}
 	return &out, nil
 }
 
-func (s *handler) readOpenSet(ctx context.Context, key protocol.SessionKey, root string) (sessions.RequestSet, error) {
+func (h *handler) readOpenSet(ctx context.Context, key protocol.SessionKey, root string) (sessions.RequestSet, error) {
 	sessionID, err := sessionParameter(key.SessionID)
 	if err != nil {
 		return sessions.RequestSet{}, err
@@ -128,7 +128,7 @@ func (s *handler) readOpenSet(ctx context.Context, key protocol.SessionKey, root
 	if err != nil {
 		return sessions.RequestSet{}, err
 	}
-	set, err := s.Queries.OpenRequests(ctx, sessionID, key.HistoryID, id)
+	set, err := h.Queries.OpenRequests(ctx, sessionID, key.HistoryID, id)
 	if err != nil {
 		return sessions.RequestSet{}, requestError(err)
 	}

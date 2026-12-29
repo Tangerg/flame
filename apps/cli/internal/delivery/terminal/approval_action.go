@@ -30,8 +30,8 @@ func approvalOptions(approval *conversation.Approval, scope int) []approvalActio
 	return options
 }
 
-func (action approvalAction) verb(edited bool) (verdict string) {
-	switch action.decision {
+func (a approvalAction) verb(edited bool) (verdict string) {
+	switch a.decision {
 	case protocol.DecisionAllow:
 		verdict = "Allow"
 		if edited {
@@ -53,19 +53,19 @@ func (action approvalAction) verb(edited bool) (verdict string) {
 
 // label keeps the scope apart, so that a caller can stress how far a lasting
 // verdict reaches.
-func (action approvalAction) label(edited bool) (verdict, scope string) {
-	verdict = action.verb(edited)
-	if action.decision == "" {
+func (a approvalAction) label(edited bool) (verdict, scope string) {
+	verdict = a.verb(edited)
+	if a.decision == "" {
 		return verdict, ""
 	}
-	if action.remember == "" {
+	if a.remember == "" {
 		return verdict + " once", ""
 	}
-	return "Always " + strings.ToLower(verdict), " " + rememberedSpan(action.remember)
+	return "Always " + strings.ToLower(verdict), " " + rememberedSpan(a.remember)
 }
 
-func (action approvalAction) compact(edited bool, width int) string {
-	if action.decision == "" {
+func (a approvalAction) compact(edited bool, width int) string {
+	if a.decision == "" {
 		label := "Edit arguments"
 		if edited {
 			label = "Edit again"
@@ -75,16 +75,16 @@ func (action approvalAction) compact(edited bool, width int) string {
 		}
 		return label
 	}
-	if label, _ := action.label(edited); text.Width(label) <= width {
+	if label, _ := a.label(edited); text.Width(label) <= width {
 		return label
 	}
-	if label, _ := action.label(false); text.Width(label) <= width {
+	if label, _ := a.label(false); text.Width(label) <= width {
 		return label
 	}
-	if action.remember != "" {
-		return action.verb(false) + "+save"
+	if a.remember != "" {
+		return a.verb(false) + "+save"
 	}
-	return action.verb(false)
+	return a.verb(false)
 }
 
 func rememberedSpan(scope protocol.ApprovalRuleScope) string {

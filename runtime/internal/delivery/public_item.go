@@ -22,17 +22,17 @@ type itemProjection struct {
 	children  bool
 }
 
-func (s *handler) items() itemProjection {
-	return itemProjection{reference: s.itemReference, children: true}
+func (h *handler) items() itemProjection {
+	return itemProjection{reference: h.itemReference, children: true}
 }
-func (s itemProjection) blocks(ctx context.Context, key protocol.SessionKey, id string, parts []transcript.ContentBlock) ([]protocol.Block, error) {
+func (p itemProjection) blocks(ctx context.Context, key protocol.SessionKey, id string, parts []transcript.ContentBlock) ([]protocol.Block, error) {
 	blocks := make([]protocol.Block, 0, len(parts))
 	for index, part := range parts {
 		switch part.Kind {
 		case transcript.TextContent:
 			blocks = append(blocks, protocol.Block{Kind: protocol.BlockText, Text: part.Text})
 		case transcript.ImageContent, transcript.AttachmentContent:
-			ref, err := s.reference(ctx, key, id, index, part.Bytes, part.MediaType, part.Name)
+			ref, err := p.reference(ctx, key, id, index, part.Bytes, part.MediaType, part.Name)
 			if err != nil {
 				return nil, err
 			}
@@ -65,7 +65,7 @@ func itemKey(row sessions.ItemRecord) protocol.SessionKey {
 	return protocol.SessionKey{SessionID: row.SessionID().String(), HistoryID: row.HistoryID}
 }
 
-func (s itemProjection) publicItem(ctx context.Context, row sessions.ItemRecord) (protocol.Item, error) {
+func (p itemProjection) publicItem(ctx context.Context, row sessions.ItemRecord) (protocol.Item, error) {
 	out := protocol.Item{
 		SessionKey: itemKey(row), ID: row.ID().String(), RunID: row.RunID().String(),
 		Ordinal: strconv.FormatInt(row.Position.Ordinal, 10), Revision: strconv.FormatInt(row.Revision, 10),
@@ -83,11 +83,11 @@ func (s itemProjection) publicItem(ctx context.Context, row sessions.ItemRecord)
 	case transcript.UserMessageBody:
 		out.Kind, body.Type = protocol.ItemUser, protocol.BodyMessage
 		body.Delivery = new(presentDelivery(*row.Delivery))
-		body.Blocks, err = s.blocks(ctx, out.SessionKey, out.ID, stored.Content)
+		body.Blocks, err = p.blocks(ctx, out.SessionKey, out.ID, stored.Content)
 	case transcript.AgentMessageBody:
 		out.Kind, body.Type = protocol.ItemAssistant, protocol.BodyMessage
 		body.Phase = messagePhases.mustWire(cmp.Or(stored.Phase, transcript.MessageCommentary))
-		body.Blocks, err = s.blocks(ctx, out.SessionKey, out.ID, stored.Content)
+		body.Blocks, err = p.blocks(ctx, out.SessionKey, out.ID, stored.Content)
 	case transcript.ToolCallBody:
 		out.Kind = protocol.ItemTool
 		out.FinishedAt = stored.FinishedAt
@@ -110,7 +110,7 @@ func (s itemProjection) publicItem(ctx context.Context, row sessions.ItemRecord)
 			body.Arguments = jsontext.Value(inv.Input.Arguments().Canonical())
 		}
 		body.ChildIDs = []string{}
-		if s.children {
+		if p.children {
 			for _, child := range row.Children {
 				body.ChildIDs = append(body.ChildIDs, child.String())
 			}
@@ -120,7 +120,7 @@ func (s itemProjection) publicItem(ctx context.Context, row sessions.ItemRecord)
 			body.Effects = append(body.Effects, presentEffect(row.Item))
 		}
 		if inv.Result != nil {
-			body.Result, body.Structured, body.ResultRef, err = s.resultContent(ctx, out.SessionKey, out.ID, *inv.Result)
+			body.Result, body.Structured, body.ResultRef, err = p.resultContent(ctx, out.SessionKey, out.ID, *inv.Result)
 		}
 	case transcript.QuestionBody:
 		if review := stored.Question.Review; review != nil {
@@ -246,7 +246,7 @@ func excerpt(data []byte, limit int) string {
 	return string(data[:end])
 }
 
-func (s itemProjection) resultContent(ctx context.Context, key protocol.SessionKey, id string, result tool.Result) ([]protocol.Block, jsontext.Value, *protocol.Content, error) {
+func (p itemProjection) resultContent(ctx context.Context, key protocol.SessionKey, id string, result tool.Result) ([]protocol.Block, jsontext.Value, *protocol.Content, error) {
 	data, mediaType := toolResultBytes(result)
 	if len(data) <= 32<<10 {
 		if result.IsText() {
@@ -254,7 +254,7 @@ func (s itemProjection) resultContent(ctx context.Context, key protocol.SessionK
 		}
 		return []protocol.Block{}, jsontext.Value(data), nil, nil
 	}
-	ref, err := s.reference(ctx, key, id, toolResultPart, data, mediaType, "")
+	ref, err := p.reference(ctx, key, id, toolResultPart, data, mediaType, "")
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -264,7 +264,7 @@ func (s itemProjection) resultContent(ctx context.Context, key protocol.SessionK
 	return []protocol.Block{}, nil, ref, nil
 }
 
-func (s *handler) resultRecord(ctx context.Context, row sessions.ItemRecord) (protocol.ResultRecord, error) {
+func (h *handler) resultRecord(ctx context.Context, row sessions.ItemRecord) (protocol.ResultRecord, error) {
 	call, ok := row.ToolCall()
 	inv := call.Invocation
 	if !ok || inv.Result == nil || inv.Tool.IsZero() {
@@ -272,6 +272,6 @@ func (s *handler) resultRecord(ctx context.Context, row sessions.ItemRecord) (pr
 	}
 	record := protocol.ResultRecord{SessionKey: itemKey(row), ItemID: row.ID().String(), Tool: presentToolID(inv.Tool)}
 	var err error
-	record.Blocks, record.Structured, record.Content, err = s.items().resultContent(ctx, record.SessionKey, record.ItemID, *inv.Result)
+	record.Blocks, record.Structured, record.Content, err = h.items().resultContent(ctx, record.SessionKey, record.ItemID, *inv.Result)
 	return record, err
 }

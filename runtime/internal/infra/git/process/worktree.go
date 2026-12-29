@@ -22,9 +22,9 @@ const OutsideWorktree = "false\n"
 
 // WorktreeAt asks for everything that locates a checkout in one process.
 // Without a checkout the Worktree is empty and the Result holds Git's refusal.
-func (g Executable) WorktreeAt(ctx context.Context, dir string) (Worktree, Result, error) {
+func (e Executable) WorktreeAt(ctx context.Context, dir string) (Worktree, Result, error) {
 	prefix, env := worktreeInvocation(dir)
-	return repositoryQuery{git: g, ctx: ctx, env: env, prefix: prefix}.worktree()
+	return repositoryQuery{git: e, ctx: ctx, env: env, prefix: prefix}.worktree()
 }
 
 func (q repositoryQuery) worktree() (Worktree, Result, error) {

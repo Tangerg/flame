@@ -85,19 +85,19 @@ func newRunUsageRow(usage sessions.RunUsage) runUsageRow {
 	}
 }
 
-func (row runUsageRow) usage() (sessions.RunUsage, error) {
-	cost, err := modelcall.RestoreCost(row.CostNanoUSD)
+func (r runUsageRow) usage() (sessions.RunUsage, error) {
+	cost, err := modelcall.RestoreCost(r.CostNanoUSD)
 	if err != nil {
 		return sessions.RunUsage{}, err
 	}
 	usage := sessions.RunUsage{
 		Summary: modelcall.Summary{
-			Calls: row.Calls, Completed: row.Completed, Failed: row.Failed, Unknown: row.Unknown,
-			Reported: row.Reported, Priced: row.Priced,
-			Tokens: modelcall.Tokens{Input: row.Input, Output: row.Output, Reasoning: row.Reasoning, CacheRead: row.CacheRead, CacheWrite: row.CacheWrite},
+			Calls: r.Calls, Completed: r.Completed, Failed: r.Failed, Unknown: r.Unknown,
+			Reported: r.Reported, Priced: r.Priced,
+			Tokens: modelcall.Tokens{Input: r.Input, Output: r.Output, Reasoning: r.Reasoning, CacheRead: r.CacheRead, CacheWrite: r.CacheWrite},
 			Cost:   cost,
 		},
-		ContextTokens: row.ContextTokens,
+		ContextTokens: r.ContextTokens,
 	}
 	return usage, usage.Validate()
 }

@@ -64,21 +64,21 @@ func openResearchFixture(t *testing.T) *researchFixture {
 	}
 }
 
-func (study *researchFixture) call(method string, input any, key string) *protocol.PluginOutput {
-	study.runtime.t.Helper()
-	return study.runtime.mustPluginOutput(study.knowledgeRequest(method, input), key)
+func (f *researchFixture) call(method string, input any, key string) *protocol.PluginOutput {
+	f.runtime.t.Helper()
+	return f.runtime.mustPluginOutput(f.knowledgeRequest(method, input), key)
 }
 
-func (study *researchFixture) importSource(id, project, text string, expected int, key string) {
-	t := study.runtime.t
+func (f *researchFixture) importSource(id, project, text string, expected int, key string) {
+	t := f.runtime.t
 	t.Helper()
-	study.call(testsupport.KnowledgebaseImportV1Method, map[string]any{
+	f.call(testsupport.KnowledgebaseImportV1Method, map[string]any{
 		"content":          map[string]any{"id": id, "title": "Payment guide", "source": id + ".txt", "project": project, "text": text},
 		"expectedRevision": expected,
 	}, key)
 }
 
-func (study *researchFixture) refusal(method string, input any, key string) protocol.PluginFailure {
-	study.runtime.t.Helper()
-	return study.runtime.pluginRefusal(study.knowledgeRequest(method, input), key)
+func (f *researchFixture) refusal(method string, input any, key string) protocol.PluginFailure {
+	f.runtime.t.Helper()
+	return f.runtime.pluginRefusal(f.knowledgeRequest(method, input), key)
 }

@@ -7,8 +7,8 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func (r *Connection) modelRole(ctx context.Context, kind models.RoleKind) (*protocol.RoleModel, error) {
-	result, err := r.client.GetModelRole(ctx, protocol.GetModelRoleRequest{Role: protocol.ModelRole(kind)})
+func (c *Connection) modelRole(ctx context.Context, kind models.RoleKind) (*protocol.RoleModel, error) {
+	result, err := c.client.GetModelRole(ctx, protocol.GetModelRoleRequest{Role: protocol.ModelRole(kind)})
 	if err != nil {
 		return nil, classifyError(err)
 	}
@@ -18,10 +18,10 @@ func (r *Connection) modelRole(ctx context.Context, kind models.RoleKind) (*prot
 	return result, nil
 }
 
-func (r *Connection) Roles(ctx context.Context) (models.Roles, error) {
+func (c *Connection) Roles(ctx context.Context) (models.Roles, error) {
 	var roles models.Roles
 	for _, kind := range []models.RoleKind{models.UtilityRole, models.EmbeddingRole} {
-		value, err := r.modelRole(ctx, kind)
+		value, err := c.modelRole(ctx, kind)
 		if err != nil {
 			return models.Roles{}, err
 		}
@@ -38,11 +38,11 @@ func (r *Connection) Roles(ctx context.Context) (models.Roles, error) {
 	return roles, roles.Validate()
 }
 
-func (r *Connection) SetRole(ctx context.Context, role models.Role) (models.Role, error) {
+func (c *Connection) SetRole(ctx context.Context, role models.Role) (models.Role, error) {
 	if err := role.Validate(); err != nil {
 		return models.Role{}, err
 	}
-	current, err := r.modelRole(ctx, role.Kind())
+	current, err := c.modelRole(ctx, role.Kind())
 	if err != nil {
 		return models.Role{}, err
 	}
@@ -50,7 +50,7 @@ func (r *Connection) SetRole(ctx context.Context, role models.Role) (models.Role
 	if provider, model, configured := role.ProviderModel(); configured {
 		next.Model = &protocol.SessionModel{Provider: provider, Model: model, ReasoningEffort: role.ReasoningEffort()}
 	}
-	saved, err := r.change(ctx, "models.setRole", next.Role, next, r.client.SetModelRole)
+	saved, err := c.change(ctx, "models.setRole", next.Role, next, c.client.SetModelRole)
 	if err != nil {
 		return models.Role{}, err
 	}
@@ -74,8 +74,8 @@ func projectModelRole(value *protocol.RoleModel) (models.Role, error) {
 	return role, nil
 }
 
-func (r *Connection) UpdateProvider(ctx context.Context, request protocol.UpdateProviderRequest) (protocol.Provider, error) {
-	saved, err := r.change(ctx, "providers.update", request.Provider, request, r.client.UpdateProvider)
+func (c *Connection) UpdateProvider(ctx context.Context, request protocol.UpdateProviderRequest) (protocol.Provider, error) {
+	saved, err := c.change(ctx, "providers.update", request.Provider, request, c.client.UpdateProvider)
 	if err != nil {
 		return protocol.Provider{}, err
 	}
@@ -85,8 +85,8 @@ func (r *Connection) UpdateProvider(ctx context.Context, request protocol.Update
 	return *saved, nil
 }
 
-func (r *Connection) TestProvider(ctx context.Context, request protocol.TestProviderRequest) (protocol.ProbeState, error) {
-	result, err := r.ask(ctx, "providers.test", request, r.client.TestProvider)
+func (c *Connection) TestProvider(ctx context.Context, request protocol.TestProviderRequest) (protocol.ProbeState, error) {
+	result, err := c.ask(ctx, "providers.test", request, c.client.TestProvider)
 	if err != nil {
 		return "", err
 	}

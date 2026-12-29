@@ -68,8 +68,8 @@ func acceptHeaders(w http.ResponseWriter, r *http.Request, endpoint *delivery.En
 	return r.WithContext(ctx)
 }
 
-func (s *rpcHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	if r = acceptHeaders(w, r, s.endpoint, true); r == nil {
+func (h *rpcHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if r = acceptHeaders(w, r, h.endpoint, true); r == nil {
 		return
 	}
 	scope := r.Header.Get(headerScope)
@@ -117,7 +117,7 @@ func (s *rpcHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	methodLabel := request.Method
 	ctx := operation.WithRequestID(r.Context(), w.Header().Get(headerRequestID))
-	reply := s.router.Call(ctx, request)
+	reply := h.router.Call(ctx, request)
 	if reply.EventStream != nil {
 		serveStream(w, r, &reply.Response, reply.EventStream, methodLabel, cancel)
 		return

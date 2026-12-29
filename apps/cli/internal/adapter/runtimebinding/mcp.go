@@ -10,40 +10,40 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func (r *Connection) Servers(ctx context.Context) ([]protocol.MCPServer, error) {
+func (c *Connection) Servers(ctx context.Context) ([]protocol.MCPServer, error) {
 	return catalogItems(func(page protocol.PageQuery) (*protocol.Page[protocol.MCPServer], error) {
-		return r.client.ListMCPServers(ctx, protocol.ListMCPServersRequest{PageQuery: page})
+		return c.client.ListMCPServers(ctx, protocol.ListMCPServersRequest{PageQuery: page})
 	}, func(server protocol.MCPServer) string { return server.Name })
 }
 
-func (r *Connection) Executables(ctx context.Context) ([]protocol.Executable, error) {
+func (c *Connection) Executables(ctx context.Context) ([]protocol.Executable, error) {
 	return catalogItems(func(page protocol.PageQuery) (*protocol.Page[protocol.Executable], error) {
-		return r.client.ListExecutables(ctx, page)
+		return c.client.ListExecutables(ctx, page)
 	}, func(program protocol.Executable) string { return program.ID })
 }
 
-func (r *Connection) CreateServer(ctx context.Context, draft protocol.MCPServerDraft) error {
-	_, err := r.change(ctx, "mcp.create", draft.Name, draft, r.client.CreateMCPServer)
+func (c *Connection) CreateServer(ctx context.Context, draft protocol.MCPServerDraft) error {
+	_, err := c.change(ctx, "mcp.create", draft.Name, draft, c.client.CreateMCPServer)
 	return err
 }
 
-func (r *Connection) UpdateServer(ctx context.Context, update protocol.UpdateMCPServerRequest) error {
-	_, err := r.change(ctx, "mcp.update", update.Server, update, r.client.UpdateMCPServer)
+func (c *Connection) UpdateServer(ctx context.Context, update protocol.UpdateMCPServerRequest) error {
+	_, err := c.change(ctx, "mcp.update", update.Server, update, c.client.UpdateMCPServer)
 	return err
 }
 
-func (r *Connection) DeleteServer(ctx context.Context, target protocol.MCPServerTarget) error {
-	_, err := r.change(ctx, "mcp.delete", target.Server, target, r.client.DeleteMCPServer)
+func (c *Connection) DeleteServer(ctx context.Context, target protocol.MCPServerTarget) error {
+	_, err := c.change(ctx, "mcp.delete", target.Server, target, c.client.DeleteMCPServer)
 	return err
 }
 
-func (r *Connection) ReconnectServer(ctx context.Context, target protocol.MCPServerTarget) error {
-	_, err := r.change(ctx, "mcp.reconnect", target.Server, target, r.client.ReconnectMCPServer)
+func (c *Connection) ReconnectServer(ctx context.Context, target protocol.MCPServerTarget) error {
+	_, err := c.change(ctx, "mcp.reconnect", target.Server, target, c.client.ReconnectMCPServer)
 	return err
 }
 
-func (r *Connection) TestServer(ctx context.Context, draft protocol.MCPServerDraft) (protocol.MCPStatus, error) {
-	result, err := r.ask(ctx, "mcp.test", protocol.TestMCPServerRequest{Draft: &draft}, r.client.TestMCPServer)
+func (c *Connection) TestServer(ctx context.Context, draft protocol.MCPServerDraft) (protocol.MCPStatus, error) {
+	result, err := c.ask(ctx, "mcp.test", protocol.TestMCPServerRequest{Draft: &draft}, c.client.TestMCPServer)
 	if err != nil {
 		return protocol.MCPStatus{}, err
 	}
@@ -53,13 +53,13 @@ func (r *Connection) TestServer(ctx context.Context, draft protocol.MCPServerDra
 	return *result, nil
 }
 
-func (r *Connection) OpenAuthorization(ctx context.Context, server protocol.MCPServer) (mcp.AuthorizationReference, error) {
+func (c *Connection) OpenAuthorization(ctx context.Context, server protocol.MCPServer) (mcp.AuthorizationReference, error) {
 	const method = "mcp.authorize"
 	request := mcp.Target(server)
 	if server.CurrentAttemptID != "" {
 		// The directory identifies the sign-in to follow, but only the
 		// command ledger can settle a lost reply to our earlier start.
-		commands, err := r.Journal()
+		commands, err := c.Journal()
 		if err != nil {
 			return mcp.AuthorizationReference{}, err
 		}
@@ -68,14 +68,14 @@ func (r *Connection) OpenAuthorization(ctx context.Context, server protocol.MCPS
 			return mcp.AuthorizationReference{}, err
 		}
 		if earlier != nil {
-			delivery := r.command(method, request, r.client.AuthorizeMCPServer)
+			delivery := c.command(method, request, c.client.AuthorizeMCPServer)
 			if _, err := commands.Withdraw(ctx, *earlier, delivery.Settlement); err != nil {
 				return mcp.AuthorizationReference{}, err
 			}
 		}
 		return mcp.AuthorizationReference{ID: server.CurrentAttemptID, Server: server.Name}, nil
 	}
-	result, err := r.change(ctx, method, request.Server, request, r.client.AuthorizeMCPServer)
+	result, err := c.change(ctx, method, request.Server, request, c.client.AuthorizeMCPServer)
 	if err != nil {
 		return mcp.AuthorizationReference{}, err
 	}
@@ -89,17 +89,17 @@ func (r *Connection) OpenAuthorization(ctx context.Context, server protocol.MCPS
 	return reference, nil
 }
 
-func (r *Connection) WaitForAuthorization(ctx context.Context, reference mcp.AuthorizationReference, observed string) (protocol.MCPAuthDetail, error) {
+func (c *Connection) WaitForAuthorization(ctx context.Context, reference mcp.AuthorizationReference, observed string) (protocol.MCPAuthDetail, error) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	stream, err := r.Subscribe(ctx, protocol.WatchRuntimeRequest{Topics: []protocol.Topic{{Name: protocol.TopicMCP}}})
+	stream, err := c.Subscribe(ctx, protocol.WatchRuntimeRequest{Topics: []protocol.Topic{{Name: protocol.TopicMCP}}})
 	if err != nil {
 		return protocol.MCPAuthDetail{}, err
 	}
 	next, stop := iter.Pull2(stream)
 	defer stop()
 	for {
-		attempt, err := r.GetAuthorization(ctx, reference)
+		attempt, err := c.GetAuthorization(ctx, reference)
 		if err != nil || attempt.Attempt.FinishedAt != nil || attempt.Attempt.Version != observed {
 			return attempt, err
 		}
@@ -111,12 +111,12 @@ func (r *Connection) WaitForAuthorization(ctx context.Context, reference mcp.Aut
 	}
 }
 
-func (r *Connection) GetAuthorization(ctx context.Context, reference mcp.AuthorizationReference) (protocol.MCPAuthDetail, error) {
+func (c *Connection) GetAuthorization(ctx context.Context, reference mcp.AuthorizationReference) (protocol.MCPAuthDetail, error) {
 	if err := reference.Validate(); err != nil {
 		return protocol.MCPAuthDetail{}, fmt.Errorf("get MCP authorization: %w", err)
 	}
 	request := protocol.MCPAuthorizationRequest{AttemptID: reference.ID}
-	result, err := r.client.GetMCPAuthorization(ctx, request)
+	result, err := c.client.GetMCPAuthorization(ctx, request)
 	if err != nil {
 		return protocol.MCPAuthDetail{}, classifyError(err)
 	}

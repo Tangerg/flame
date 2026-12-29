@@ -23,16 +23,16 @@ func registerProjectBackground(registry *Registry) {
 	}, atomicReplay((*handler).commitProjectBackground))
 }
 
-func (s *handler) GetProjectBackground(ctx context.Context, in protocol.GetBackgroundRequest) (*protocol.Background, error) {
+func (h *handler) GetProjectBackground(ctx context.Context, in protocol.GetBackgroundRequest) (*protocol.Background, error) {
 	id, err := wireIdentity("projectId", in.ProjectID, identity.ParseProject)
 	if err != nil {
 		return nil, err
 	}
-	limit, position, err := s.pageRequest(ctx, in.PageQuery)
+	limit, position, err := h.pageRequest(ctx, in.PageQuery)
 	if err != nil {
 		return nil, err
 	}
-	state, err := s.Projects.Background(ctx, id, position, limit)
+	state, err := h.Projects.Background(ctx, id, position, limit)
 	if err != nil {
 		return nil, wireProjectErr(wirePageError(err))
 	}
@@ -49,11 +49,11 @@ func (s *handler) GetProjectBackground(ctx context.Context, in protocol.GetBackg
 	}
 	return &protocol.Background{
 		Policy: presentBackgroundPolicy(state.Policy), Active: state.Active, AdmittedToday: state.AdmittedToday,
-		DailyResetAt: state.DailyResetAt, Recent: *protocol.NewPageWithCursor(recent, s.pageCursor(ctx, state.Recent.NextCursor)),
+		DailyResetAt: state.DailyResetAt, Recent: *protocol.NewPageWithCursor(recent, h.pageCursor(ctx, state.Recent.NextCursor)),
 	}, nil
 }
 
-func (s *handler) commitProjectBackground(ctx context.Context, in protocol.SetBackgroundPolicyRequest, outcome atomicOutcome) error {
+func (h *handler) commitProjectBackground(ctx context.Context, in protocol.SetBackgroundPolicyRequest, outcome atomicOutcome) error {
 	reply := atomicReply(outcome.complete, func(saved project.BackgroundPolicy) ([]byte, error) {
 		view := presentBackgroundPolicy(saved)
 		return encodeAtomicResult(outcome.method, &view)
@@ -81,7 +81,7 @@ func (s *handler) commitProjectBackground(ctx context.Context, in protocol.SetBa
 	if policy.Validate() != nil {
 		return protocol.ErrVersionConflict
 	}
-	return wireProjectErr(s.Projects.SetBackground(ctx, id, policy, reply))
+	return wireProjectErr(h.Projects.SetBackground(ctx, id, policy, reply))
 }
 
 func presentBackgroundPolicy(value project.BackgroundPolicy) protocol.BackgroundPolicy {

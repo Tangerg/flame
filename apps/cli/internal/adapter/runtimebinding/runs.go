@@ -13,11 +13,11 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func (r *Connection) PrepareStart(ctx context.Context, destination authoring.Destination) (protocol.StartTarget, error) {
+func (c *Connection) PrepareStart(ctx context.Context, destination authoring.Destination) (protocol.StartTarget, error) {
 	if opening := destination.Opening; opening != nil {
 		create := &protocol.CreateSessionRequest{}
 		if opening.Workspace != "" {
-			resolved, err := r.Resolve(ctx, opening.Workspace)
+			resolved, err := c.Resolve(ctx, opening.Workspace)
 			if err != nil {
 				return protocol.StartTarget{}, err
 			}
@@ -25,7 +25,7 @@ func (r *Connection) PrepareStart(ctx context.Context, destination authoring.Des
 		}
 		return protocol.StartTarget{Kind: protocol.StartNew, Opening: create}, nil
 	}
-	session, err := r.sessionInfo(ctx, destination.SessionID)
+	session, err := c.sessionInfo(ctx, destination.SessionID)
 	if err != nil {
 		return protocol.StartTarget{}, classifyError(err)
 	}
@@ -34,8 +34,8 @@ func (r *Connection) PrepareStart(ctx context.Context, destination authoring.Des
 
 // admission still finds a Run that has been removed. An answer about another
 // Run than the expected one proves nothing.
-func (r *Connection) admission(method string, expected run.Admission, send func(context.Context, protocol.CommandOptions) (run.Admission, error)) mutation.Delivery[run.Admission] {
-	return r.delivery(send, func(record protocol.CommandLookup, scope, key string) (run.Admission, error) {
+func (c *Connection) admission(method string, expected run.Admission, send func(context.Context, protocol.CommandOptions) (run.Admission, error)) mutation.Delivery[run.Admission] {
+	return c.delivery(send, func(record protocol.CommandLookup, scope, key string) (run.Admission, error) {
 		sessionID, runID, itemID, err := record.RunReferences(scope, method, key)
 		removed := record.Body != nil && record.Body.State == protocol.BodyExpired
 		return run.Admission{SessionID: sessionID, RootRunID: runID, UserItemID: itemID, Retired: removed}, err
@@ -47,9 +47,9 @@ func (r *Connection) admission(method string, expected run.Admission, send func(
 	})
 }
 
-func (r *Connection) StartRun(input authoring.StartRun) mutation.Delivery[run.Admission] {
-	return r.admission("runs.start", run.Admission{SessionID: input.Target.SessionID}, func(ctx context.Context, options protocol.CommandOptions) (run.Admission, error) {
-		if err := errors.Join(input.Validate(), r.requireInputCapabilities(input.Input)); err != nil {
+func (c *Connection) StartRun(input authoring.StartRun) mutation.Delivery[run.Admission] {
+	return c.admission("runs.start", run.Admission{SessionID: input.Target.SessionID}, func(ctx context.Context, options protocol.CommandOptions) (run.Admission, error) {
+		if err := errors.Join(input.Validate(), c.requireInputCapabilities(input.Input)); err != nil {
 			return run.Admission{}, err
 		}
 		settings := input.Options
@@ -60,7 +60,7 @@ func (r *Connection) StartRun(input authoring.StartRun) mutation.Delivery[run.Ad
 		if settings.MaxModelCalls != 0 {
 			opts.MaxModelCalls = new(settings.MaxModelCalls)
 		}
-		started, err := r.client.StartRun(ctx, protocol.StartRunRequest{Target: input.Target, Input: input.Input, Options: &opts}, options)
+		started, err := c.client.StartRun(ctx, protocol.StartRunRequest{Target: input.Target, Input: input.Input, Options: &opts}, options)
 		if err != nil {
 			return run.Admission{}, err
 		}
@@ -68,12 +68,12 @@ func (r *Connection) StartRun(input authoring.StartRun) mutation.Delivery[run.Ad
 	})
 }
 
-func (r *Connection) SteerRun(input authoring.SteerRun) mutation.Delivery[run.Admission] {
-	return r.admission("runs.steer", run.Admission{SessionID: input.SessionID, RootRunID: input.RunID}, func(ctx context.Context, options protocol.CommandOptions) (run.Admission, error) {
-		if err := errors.Join(input.Validate(), r.requireInputCapabilities(input.Input)); err != nil {
+func (c *Connection) SteerRun(input authoring.SteerRun) mutation.Delivery[run.Admission] {
+	return c.admission("runs.steer", run.Admission{SessionID: input.SessionID, RootRunID: input.RunID}, func(ctx context.Context, options protocol.CommandOptions) (run.Admission, error) {
+		if err := errors.Join(input.Validate(), c.requireInputCapabilities(input.Input)); err != nil {
 			return run.Admission{}, err
 		}
-		delivery, err := r.client.SteerRun(ctx, protocol.SteerRunRequest{
+		delivery, err := c.client.SteerRun(ctx, protocol.SteerRunRequest{
 			SessionKey: protocol.SessionKey{SessionID: input.SessionID, HistoryID: input.HistoryID}, RootRunID: input.RunID, Condition: input.Condition, Input: input.Input,
 		}, options)
 		if err != nil {
@@ -83,19 +83,19 @@ func (r *Connection) SteerRun(input authoring.SteerRun) mutation.Delivery[run.Ad
 	})
 }
 
-func (r *Connection) CancelRun(ctx context.Context, input protocol.CancelRunRequest) (protocol.Cancellation, error) {
+func (c *Connection) CancelRun(ctx context.Context, input protocol.CancelRunRequest) (protocol.Cancellation, error) {
 	// A retry by ID and a retry from a view are the same Stop.
 	action := struct {
 		protocol.SessionKey
 		RunID, Reason string
 	}{input.SessionKey, input.RunID, input.Reason}
-	return r.carryOut(ctx, journal.Write{Method: cancelRun, Action: action}, r.cancellation(input))
+	return c.carryOut(ctx, journal.Write{Method: cancelRun, Action: action}, c.cancellation(input))
 }
 
 // CancelOpeningRun stops a Run whose prompt was canceled before the Run was
 // known. The queue keeps the command.
-func (r *Connection) CancelOpeningRun(ctx context.Context, input protocol.CancelRunRequest, command mutation.Command) (protocol.Cancellation, error) {
-	return r.cancellation(input).Resume(ctx, command)
+func (c *Connection) CancelOpeningRun(ctx context.Context, input protocol.CancelRunRequest, command mutation.Command) (protocol.Cancellation, error) {
+	return c.cancellation(input).Resume(ctx, command)
 }
 
 const (
@@ -104,11 +104,11 @@ const (
 	cancellationWait = 2 * time.Second
 )
 
-func (r *Connection) cancellation(input protocol.CancelRunRequest) mutation.Delivery[protocol.Cancellation] {
-	return r.delivery(func(ctx context.Context, options protocol.CommandOptions) (*protocol.Cancellation, error) {
+func (c *Connection) cancellation(input protocol.CancelRunRequest) mutation.Delivery[protocol.Cancellation] {
+	return c.delivery(func(ctx context.Context, options protocol.CommandOptions) (*protocol.Cancellation, error) {
 		request := input
 		if request.Condition == "" {
-			detail, err := r.GetRun(ctx, protocol.GetRunRequest{SessionKey: input.SessionKey, RunID: input.RunID})
+			detail, err := c.GetRun(ctx, protocol.GetRunRequest{SessionKey: input.SessionKey, RunID: input.RunID})
 			if err != nil {
 				return nil, err
 			}
@@ -124,7 +124,7 @@ func (r *Connection) cancellation(input protocol.CancelRunRequest) mutation.Deli
 			request.Condition = action.Condition
 		}
 		options.WaitMs = new(int(cancellationWait.Milliseconds()))
-		return r.client.CancelRun(ctx, request, options)
+		return c.client.CancelRun(ctx, request, options)
 	}, resultOf[protocol.Cancellation](cancelRun)).Reading(func(result *protocol.Cancellation) (protocol.Cancellation, error) {
 		if result == nil || result.RunID != input.RunID {
 			return protocol.Cancellation{}, runtimeContractViolation("cancel run did not acknowledge %q", input.RunID)
@@ -133,8 +133,8 @@ func (r *Connection) cancellation(input protocol.CancelRunRequest) mutation.Deli
 	})
 }
 
-func (r *Connection) ReadInputDelivery(ctx context.Context, req protocol.GetInputRequest) (protocol.Delivery, error) {
-	input, err := r.client.GetInput(ctx, req)
+func (c *Connection) ReadInputDelivery(ctx context.Context, req protocol.GetInputRequest) (protocol.Delivery, error) {
+	input, err := c.client.GetInput(ctx, req)
 	if err != nil {
 		return protocol.Delivery{}, classifyError(err)
 	}

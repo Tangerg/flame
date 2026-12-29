@@ -145,28 +145,28 @@ func TestUnknownOutcomeHoldsItsSessionUntilAcknowledged(t *testing.T) {
 
 // refusesToStart checks that a refused start leaves its command key unused and
 // reaches no model.
-func (f *callingRuntime) refusesToStart() {
-	f.t.Helper()
-	asked := f.asked.Load()
-	session := f.sessionInfo(f.session.ID)
+func (r *callingRuntime) refusesToStart() {
+	r.t.Helper()
+	asked := r.asked.Load()
+	session := r.sessionInfo(r.session.ID)
 	input, err := framevalue.EncodeJSON(protocol.StartRunRequest{
 		Target: protocol.StartTarget{Kind: protocol.StartExisting, SessionID: session.ID, HistoryID: session.HistoryID, Condition: "unissued"},
 		Input:  []protocol.InputBlock{{Kind: protocol.InputText, Text: "Go on."}},
 	})
 	if err != nil {
-		f.t.Fatal(err)
+		r.t.Fatal(err)
 	}
 	command, err := frame.NewCommandInvocation(rand.Text(), string(delivery.RunsStart), input)
 	if err != nil {
-		f.t.Fatal(err)
+		r.t.Fatal(err)
 	}
-	_, err = f.Endpoint().InvokeFrame(f.t.Context(), command, nil)
-	if refusal, ok := frame.RefusalOf(err); !ok || refusal.Code != protocol.ErrEffectUnresolved.Code() || f.asked.Load() != asked {
-		f.t.Fatalf("a held session started: %v", err)
+	_, err = r.Endpoint().InvokeFrame(r.t.Context(), command, nil)
+	if refusal, ok := frame.RefusalOf(err); !ok || refusal.Code != protocol.ErrEffectUnresolved.Code() || r.asked.Load() != asked {
+		r.t.Fatalf("a held session started: %v", err)
 	}
-	lookup, err := f.api.query[*protocol.CommandLookup](f.t.Context(), "commands.get", protocol.GetCommandRequest{Key: command.CommandID()})
+	lookup, err := r.api.query[*protocol.CommandLookup](r.t.Context(), "commands.get", protocol.GetCommandRequest{Key: command.CommandID()})
 	if err != nil || lookup.State != protocol.LookupAbsent {
-		f.t.Fatalf("the refusal consumed the command: %+v, %v", lookup, err)
+		r.t.Fatalf("the refusal consumed the command: %+v, %v", lookup, err)
 	}
 }
 

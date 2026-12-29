@@ -16,11 +16,11 @@ const maxWatchRetry = 30 * time.Second
 // again after it was lost. A Runtime that asks to wait, as one that is shutting
 // down does, has not failed; every other failure is passed to failed, and a
 // refusal or a closed client ends the observation.
-func (r *Client) WatchRuntimeTopics(ctx context.Context, topics []protocol.Topic, changed func(protocol.CatalogEvent), failed func(error)) {
+func (c *Client) WatchRuntimeTopics(ctx context.Context, topics []protocol.Topic, changed func(protocol.CatalogEvent), failed func(error)) {
 	topics = protocol.CloneTopics(topics)
 	failures := 0
 	for {
-		opened, err := r.watchRuntimeTopics(ctx, topics, changed)
+		opened, err := c.watchRuntimeTopics(ctx, topics, changed)
 		if ctx.Err() != nil {
 			return
 		}
@@ -46,8 +46,8 @@ func (r *Client) WatchRuntimeTopics(ctx context.Context, topics []protocol.Topic
 	}
 }
 
-func (r *Client) watchRuntimeTopics(ctx context.Context, topics []protocol.Topic, changed func(protocol.CatalogEvent)) (opened bool, err error) {
-	start, events, err := r.WatchRuntime(ctx, protocol.WatchRuntimeRequest{Topics: topics})
+func (c *Client) watchRuntimeTopics(ctx context.Context, topics []protocol.Topic, changed func(protocol.CatalogEvent)) (opened bool, err error) {
+	start, events, err := c.WatchRuntime(ctx, protocol.WatchRuntimeRequest{Topics: topics})
 	if err != nil {
 		return false, err
 	}

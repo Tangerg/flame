@@ -91,12 +91,12 @@ func (d Distribution) receive(ctx context.Context, framework *FrameworkDefinitio
 	return store.MarkReceived(ctx, names)
 }
 
-func (item DistributionPackage) Acquire(ctx context.Context, packages packages) (Candidate, error) {
-	candidate, err := packages.Materialize(ctx, item.Directory)
+func (p DistributionPackage) Acquire(ctx context.Context, packages packages) (Candidate, error) {
+	candidate, err := packages.Materialize(ctx, p.Directory)
 	if err != nil {
-		return nil, fmt.Errorf("plugins: preflight distribution source %q: %w", item.Directory, err)
+		return nil, fmt.Errorf("plugins: preflight distribution source %q: %w", p.Directory, err)
 	}
-	if candidate.Release().Digest() != item.Entry.Source.SHA256 || candidate.Release().Name() != item.Entry.Name {
+	if candidate.Release().Digest() != p.Entry.Source.SHA256 || candidate.Release().Name() != p.Entry.Name {
 		return nil, errors.Join(plugin.ErrUntrusted, candidate.Discard(ctx))
 	}
 	return candidate, nil
@@ -142,8 +142,8 @@ type distributionCandidate struct {
 	candidate Candidate
 }
 
-func (entry distributionCandidate) install(ctx context.Context, framework *FrameworkDefinitions, store Store) error {
-	release := entry.candidate.Release()
+func (c distributionCandidate) install(ctx context.Context, framework *FrameworkDefinitions, store Store) error {
+	release := c.candidate.Release()
 	id, err := firstPartyID(release.Name())
 	if err != nil {
 		return err
@@ -151,11 +151,11 @@ func (entry distributionCandidate) install(ctx context.Context, framework *Frame
 	if _, found, err := store.Get(ctx, id); err != nil || found {
 		return err
 	}
-	installation, err := plugin.New(id, entry.Entry.Source, release)
+	installation, err := plugin.New(id, c.Entry.Source, release)
 	if err != nil {
 		return err
 	}
-	if entry.Enabled {
+	if c.Enabled {
 		installation, err = installation.Enable(release)
 		if err != nil {
 			return err

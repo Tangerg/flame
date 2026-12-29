@@ -110,11 +110,11 @@ type CatalogEvent struct {
 	Resync     *CatalogResync `json:"resync,omitzero"`
 }
 
-func (event CatalogEvent) Affects(names ...TopicName) bool {
-	if event.Resync != nil {
-		return slices.ContainsFunc(event.Resync.Topics, func(topic Topic) bool { return slices.Contains(names, topic.Name) })
+func (e CatalogEvent) Affects(names ...TopicName) bool {
+	if e.Resync != nil {
+		return slices.ContainsFunc(e.Resync.Topics, func(topic Topic) bool { return slices.Contains(names, topic.Name) })
 	}
-	return event.Invalidate != nil && slices.Contains(names, event.Invalidate.Topic.Name)
+	return e.Invalidate != nil && slices.Contains(names, e.Invalidate.Topic.Name)
 }
 
 func (t Topic) Equal(other Topic) bool {

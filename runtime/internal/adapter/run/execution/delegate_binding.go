@@ -61,10 +61,10 @@ func (m *managedDelegateCall) answered() bool {
 	return m.parentToolFinished
 }
 
-func (s *interactionState) projectedDelegate(processID scoperun.ProcessID) bool {
-	s.mu.Lock()
-	managed := s.delegateChildren[processID]
-	s.mu.Unlock()
+func (i *interactionState) projectedDelegate(processID scoperun.ProcessID) bool {
+	i.mu.Lock()
+	managed := i.delegateChildren[processID]
+	i.mu.Unlock()
 	return managed != nil && managed.projected()
 }
 

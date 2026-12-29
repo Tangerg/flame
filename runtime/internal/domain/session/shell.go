@@ -49,6 +49,6 @@ type ShellOutput struct {
 	Fault error
 }
 
-func (p ShellOutput) NextOffset() int64 { return p.Offset + int64(len(p.Bytes)) }
+func (o ShellOutput) NextOffset() int64 { return o.Offset + int64(len(o.Bytes)) }
 
-func (p ShellOutput) HasMore() bool { return p.NextOffset() < p.Shell.Next }
+func (o ShellOutput) HasMore() bool { return o.NextOffset() < o.Shell.Next }

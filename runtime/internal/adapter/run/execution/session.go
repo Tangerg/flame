@@ -49,8 +49,8 @@ type interactionSession struct {
 	observations       *taskgroup.Group
 }
 
-func (s *interactionSession) resolveChat(ctx context.Context) (modeladapter.Chat, error) {
-	return s.chatResolver.ResolveChat(ctx, flamemodel.Interaction, s.start.ModelSelection)
+func (i *interactionSession) resolveChat(ctx context.Context) (modeladapter.Chat, error) {
+	return i.chatResolver.ResolveChat(ctx, flamemodel.Interaction, i.start.ModelSelection)
 }
 
 type interactionState struct {
@@ -81,13 +81,13 @@ type interactionState struct {
 
 var errDeploymentsUnbound = errors.New("execution: Interaction deployments are unavailable")
 
-func (s *interactionState) boundDeployments() (*interactionDeploymentSet, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.deployments == nil {
+func (i *interactionState) boundDeployments() (*interactionDeploymentSet, error) {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	if i.deployments == nil {
 		return nil, errDeploymentsUnbound
 	}
-	return s.deployments, nil
+	return i.deployments, nil
 }
 
 type interactionPhase uint8

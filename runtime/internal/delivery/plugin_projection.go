@@ -60,7 +60,7 @@ func releaseSummary(release plugin.Release) protocol.ReleaseSummary {
 	return protocol.ReleaseSummary{PluginLabel: protocol.PluginLabel(release.Label()), Digest: release.Digest().String(), Name: release.Name(), PackageVersion: release.Version(), Isolated: release.Isolated()}
 }
 
-func (s *handler) presentPluginRelease(id identity.InstallationID, release plugin.Release) *protocol.Release {
+func (h *handler) presentPluginRelease(id identity.InstallationID, release plugin.Release) *protocol.Release {
 	v, omitted := release.Declaration(), release.Omissions()
 	presented := &protocol.Release{
 		ReleaseID: protocol.ReleaseID{InstallationID: id.String(), Release: release.Digest().String()},
@@ -71,7 +71,7 @@ func (s *handler) presentPluginRelease(id identity.InstallationID, release plugi
 		},
 		ReleaseDeclarations: protocol.ReleaseDeclarations{
 			Contributions: presentAll(v.Contributions, func(contribution plugin.Contribution) protocol.PluginContribution {
-				return s.presentContribution(plugin.SourceOf(id, release, contribution), contribution)
+				return h.presentContribution(plugin.SourceOf(id, release, contribution), contribution)
 			}),
 			Points: presentAll(v.Points, presentPoint),
 			Values: presentAll(v.PointValues, func(value plugin.PointValue) protocol.PluginPointValue {
@@ -118,7 +118,7 @@ func presentClientComponent(value plugin.ClientComponent) protocol.PluginClientC
 	return protocol.PluginClientComponent{Selector: selector, ID: value.ID.String(), Title: value.Title, LocalizedTitles: value.LocalizedTitles, ToolCategory: value.ToolCategory, TargetView: value.TargetView.String(), Scope: value.Scope, Placement: value.Placement, Entry: value.Entry, Export: value.Export, ContributionID: value.Contribution.String(), Material: value.Material, SettingsIntent: value.SettingsIntent, Resources: value.Resources, InlineResult: value.InlineResult}
 }
 
-func (s *handler) presentContribution(source plugin.ContributionSource, value plugin.Contribution) protocol.PluginContribution {
+func (h *handler) presentContribution(source plugin.ContributionSource, value plugin.Contribution) protocol.PluginContribution {
 	config := value.Contract.Config()
 	return protocol.PluginContribution{
 		ID: value.ID.String(), Source: presentBindingSource(source), Composition: string(config.Composition), Scope: config.Scope,
@@ -127,7 +127,7 @@ func (s *handler) presentContribution(source plugin.ContributionSource, value pl
 			return protocol.PluginRequirement{ID: requirement.ID.String(), Contract: requirement.Contract.Config().Reference, Optional: requirement.Optional}
 		}),
 		Operations: presentAll(value.Contract.Methods(), func(method frame.Method) protocol.PluginMethod {
-			return s.pluginMethod(value.Contract, method)
+			return h.pluginMethod(value.Contract, method)
 		}),
 	}
 }

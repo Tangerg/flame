@@ -285,18 +285,18 @@ func failureData(code, detail string, recovery Recovery) FailureData {
 }
 
 // Text describes a problem where a text is required.
-func (data FailureData) Text() string { return cmp.Or(data.Message, data.Code) }
+func (d FailureData) Text() string { return cmp.Or(d.Message, d.Code) }
 
 // Refusal carries a problem through Frame. DecodeProblem reads it again.
-func (data FailureData) Refusal() *frame.Refusal {
-	return &frame.Refusal{Code: data.Code, Message: data.Text()}
+func (d FailureData) Refusal() *frame.Refusal {
+	return &frame.Refusal{Code: d.Code, Message: d.Text()}
 }
 
 // Undecided reports a problem that leaves open what became of its command. A
 // problem that the method declares is always a decision, even if it sends the
 // caller to look up an earlier effect.
-func (data FailureData) Undecided() bool {
-	spec, ok := problemSpecForType(data.Code)
+func (d FailureData) Undecided() bool {
+	spec, ok := problemSpecForType(d.Code)
 	return ok && !spec.methodDeclarable && spec.recovery == RecoverLookup
 }
 
@@ -349,19 +349,19 @@ func decodedFailure(data FailureData) (Failure, error) {
 	return &operationFailure{cause: spec.sentinel, data: data}, nil
 }
 
-func (data *FailureData) Clone() *FailureData {
-	if data == nil {
+func (d *FailureData) Clone() *FailureData {
+	if d == nil {
 		return nil
 	}
-	copy := *data
-	if data.Recorded != nil {
-		copy.Recorded = new(*data.Recorded)
+	copy := *d
+	if d.Recorded != nil {
+		copy.Recorded = new(*d.Recorded)
 	}
-	if data.Plugin != nil {
-		copy.Plugin = new(*data.Plugin)
+	if d.Plugin != nil {
+		copy.Plugin = new(*d.Plugin)
 	}
-	if data.Ref != nil {
-		copy.Ref = new(*data.Ref)
+	if d.Ref != nil {
+		copy.Ref = new(*d.Ref)
 	}
 	return &copy
 }

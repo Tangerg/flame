@@ -51,19 +51,19 @@ type journaledChat struct {
 	next chat.Streamer
 }
 
-func (m *journaledChat) begin(ctx context.Context, request *chat.Request) (modelcall.Call, error) {
+func (c *journaledChat) begin(ctx context.Context, request *chat.Request) (modelcall.Call, error) {
 	sent, err := modelcall.ChatRequest(request)
 	if err != nil {
 		return modelcall.Call{}, err
 	}
-	call, err := m.journaledModel.begin(ctx, sent)
+	call, err := c.journaledModel.begin(ctx, sent)
 	if err == nil {
 		logRequestDiagnostics(ctx, call, request)
 	}
 	return call, err
 }
 
-func (m *journaledChat) end(ctx context.Context, call modelcall.Call, response *chat.Response, firstOutput *time.Duration, cause error) error {
+func (c *journaledChat) end(ctx context.Context, call modelcall.Call, response *chat.Response, firstOutput *time.Duration, cause error) error {
 	logResponseDiagnostics(ctx, call, response)
 	var answered *modelcall.Response
 	if response != nil {
@@ -73,13 +73,13 @@ func (m *journaledChat) end(ctx context.Context, call modelcall.Call, response *
 		}
 		cause = errors.Join(cause, err)
 	}
-	return m.journaledModel.end(ctx, call, answered, firstOutput, cause)
+	return c.journaledModel.end(ctx, call, answered, firstOutput, cause)
 }
 
-func (m *journaledChat) Stream(ctx context.Context, request *chat.Request) iter.Seq2[*chat.ResponseDelta, error] {
+func (c *journaledChat) Stream(ctx context.Context, request *chat.Request) iter.Seq2[*chat.ResponseDelta, error] {
 	frozen := request.Clone()
 	return func(yield func(*chat.ResponseDelta, error) bool) {
-		call, err := m.begin(ctx, frozen)
+		call, err := c.begin(ctx, frozen)
 		if err != nil {
 			yield(nil, &coreinvocation.Failure{Kind: coreinvocation.FailureNotExecuted, Cause: err})
 			return
@@ -88,15 +88,15 @@ func (m *journaledChat) Stream(ctx context.Context, request *chat.Request) iter.
 		ended := false
 		defer func() {
 			if !ended {
-				m.abandon(ctx, call, &answer)
+				c.abandon(ctx, call, &answer)
 			}
 		}()
-		consumed, err := answer.relay(m.next.Stream(ctx, frozen.Clone()), yield)
+		consumed, err := answer.relay(c.next.Stream(ctx, frozen.Clone()), yield)
 		if !consumed {
 			return
 		}
 		response, err := answer.settle(err)
-		err = m.end(ctx, call, response, answer.firstOutput, err)
+		err = c.end(ctx, call, response, answer.firstOutput, err)
 		ended = true
 		if err != nil {
 			yield(nil, err)
@@ -104,10 +104,10 @@ func (m *journaledChat) Stream(ctx context.Context, request *chat.Request) iter.
 	}
 }
 
-func (m *journaledChat) abandon(ctx context.Context, call modelcall.Call, answer *streamedAnswer) {
+func (c *journaledChat) abandon(ctx context.Context, call modelcall.Call, answer *streamedAnswer) {
 	response, _ := answer.received.Response()
 	cause := errors.Join(frame.ContextError(ctx), errors.New("model: nobody read the answer to its end"))
-	trace.SpanFromContext(ctx).RecordError(m.end(ctx, call, response, answer.firstOutput, cause))
+	trace.SpanFromContext(ctx).RecordError(c.end(ctx, call, response, answer.firstOutput, cause))
 }
 
 // streamedAnswer is what a streaming call has delivered so far.

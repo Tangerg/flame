@@ -30,12 +30,12 @@ func selectionFromWire(value protocol.SessionModel) (flamemodel.Selection, error
 	return selection, nil
 }
 
-func (s *handler) ListModels(ctx context.Context, in protocol.ListModelsRequest) (*protocol.Page[protocol.ModelInfo], error) {
-	models, err := s.Models.ListModels(ctx, in.Provider)
+func (h *handler) ListModels(ctx context.Context, in protocol.ListModelsRequest) (*protocol.Page[protocol.ModelInfo], error) {
+	models, err := h.Models.ListModels(ctx, in.Provider)
 	if err != nil {
 		return nil, mapModelError(err)
 	}
-	selected := s.Sessions.DefaultModelSelection()
+	selected := h.Sessions.DefaultModelSelection()
 	out := make([]protocol.ModelInfo, 0, len(models.Models))
 	search := strings.ToLower(in.Search)
 	for _, model := range models.Models {
@@ -49,7 +49,7 @@ func (s *handler) ListModels(ctx context.Context, in protocol.ListModelsRequest)
 		presented.Default = selected.Provider() == in.Provider && selected.Model() == model.ID
 		out = append(out, presented)
 	}
-	return catalogPage(ctx, s, out, modelsList, in.PageQuery, []string{in.Provider, in.Capability, in.Search}, func(m protocol.ModelInfo) string { return m.Model })
+	return catalogPage(ctx, h, out, modelsList, in.PageQuery, []string{in.Provider, in.Capability, in.Search}, func(m protocol.ModelInfo) string { return m.Model })
 }
 
 func supports(c protocol.ModelCapabilities, capability string) bool {
@@ -67,15 +67,15 @@ func supports(c protocol.ModelCapabilities, capability string) bool {
 	}
 }
 
-func (s *handler) GetModelRole(ctx context.Context, in protocol.GetModelRoleRequest) (*protocol.RoleModel, error) {
-	setting, err := s.Models.Role(ctx, modelapp.RoleKind(in.Role))
+func (h *handler) GetModelRole(ctx context.Context, in protocol.GetModelRoleRequest) (*protocol.RoleModel, error) {
+	setting, err := h.Models.Role(ctx, modelapp.RoleKind(in.Role))
 	if err != nil {
 		return nil, mapModelError(err)
 	}
 	return presentModelRole(in.Role, setting), nil
 }
 
-func (s *handler) commitModelRole(ctx context.Context, in protocol.RoleModel, outcome atomicOutcome) error {
+func (h *handler) commitModelRole(ctx context.Context, in protocol.RoleModel, outcome atomicOutcome) error {
 	next := modelref.RoleSetting{Version: in.Version}
 	if in.Model != nil {
 		role, err := selectionFromWire(*in.Model)
@@ -90,7 +90,7 @@ func (s *handler) commitModelRole(ctx context.Context, in protocol.RoleModel, ou
 	reply := atomicReply(outcome.complete, func(setting modelref.RoleSetting) ([]byte, error) {
 		return encodeAtomicResult(outcome.method, presentModelRole(in.Role, setting))
 	})
-	err := s.Models.SetRole(ctx, modelapp.RoleKind(in.Role), next, reply)
+	err := h.Models.SetRole(ctx, modelapp.RoleKind(in.Role), next, reply)
 	if unavailable := modelSelectionProblem(err); unavailable != nil {
 		return unavailable
 	}

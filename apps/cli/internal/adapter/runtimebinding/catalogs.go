@@ -39,9 +39,9 @@ func catalogItems[T any](load func(protocol.PageQuery) (*protocol.Page[T], error
 }
 
 // ListModels returns what it could read, even if it could not ask every provider.
-func (r *Connection) ListModels(ctx context.Context) (models.Catalog, error) {
+func (c *Connection) ListModels(ctx context.Context) (models.Catalog, error) {
 	providers, err := catalogItems(func(q protocol.PageQuery) (*protocol.Page[protocol.Provider], error) {
-		return r.client.ListProviders(ctx, protocol.ListProvidersRequest{PageQuery: q})
+		return c.client.ListProviders(ctx, protocol.ListProvidersRequest{PageQuery: q})
 	}, func(p protocol.Provider) string { return p.ID })
 	if err != nil {
 		return models.Catalog{}, err
@@ -54,7 +54,7 @@ func (r *Connection) ListModels(ctx context.Context) (models.Catalog, error) {
 		}
 		id := provider.ID
 		values, err := catalogItems(func(q protocol.PageQuery) (*protocol.Page[protocol.ModelInfo], error) {
-			return r.client.ListModels(ctx, protocol.ListModelsRequest{Provider: id, PageQuery: q})
+			return c.client.ListModels(ctx, protocol.ListModelsRequest{Provider: id, PageQuery: q})
 		}, func(m protocol.ModelInfo) string { return m.Model })
 		if err != nil {
 			if ctx.Err() != nil {
@@ -79,8 +79,8 @@ func (r *Connection) ListModels(ctx context.Context) (models.Catalog, error) {
 	return catalog, errors.Join(discoveryErrors...)
 }
 
-func (r *Connection) GetApprovalMode(ctx context.Context) (protocol.Policy, error) {
-	result, err := r.client.GetApprovalMode(ctx)
+func (c *Connection) GetApprovalMode(ctx context.Context) (protocol.Policy, error) {
+	result, err := c.client.GetApprovalMode(ctx)
 	if err != nil {
 		return protocol.Policy{}, classifyError(err)
 	}
@@ -90,12 +90,12 @@ func (r *Connection) GetApprovalMode(ctx context.Context) (protocol.Policy, erro
 	return *result, nil
 }
 
-func (r *Connection) GetSessionApprovalMode(ctx context.Context, sessionID string) (protocol.EffectiveMode, error) {
+func (c *Connection) GetSessionApprovalMode(ctx context.Context, sessionID string) (protocol.EffectiveMode, error) {
 	request := protocol.GetSessionRequest{SessionID: sessionID}
 	if err := protocol.ValidateWireTree(request); err != nil {
 		return protocol.EffectiveMode{}, err
 	}
-	result, err := r.client.GetSessionApprovalMode(ctx, request)
+	result, err := c.client.GetSessionApprovalMode(ctx, request)
 	if err != nil {
 		return protocol.EffectiveMode{}, classifyError(err)
 	}
@@ -105,9 +105,9 @@ func (r *Connection) GetSessionApprovalMode(ctx context.Context, sessionID strin
 	return *result, nil
 }
 
-func (r *Connection) SetApprovalMode(ctx context.Context, request protocol.SetApprovalModeRequest) (protocol.Policy, error) {
+func (c *Connection) SetApprovalMode(ctx context.Context, request protocol.SetApprovalModeRequest) (protocol.Policy, error) {
 	const theOnlyMode = ""
-	result, err := r.change(ctx, "policy.setMode", theOnlyMode, request, r.client.SetApprovalMode)
+	result, err := c.change(ctx, "policy.setMode", theOnlyMode, request, c.client.SetApprovalMode)
 	if err != nil {
 		return protocol.Policy{}, err
 	}
@@ -117,11 +117,11 @@ func (r *Connection) SetApprovalMode(ctx context.Context, request protocol.SetAp
 	return *result, nil
 }
 
-func (r *Connection) SetPlanMode(ctx context.Context, request protocol.SetPlanModeRequest) (protocol.EffectiveMode, error) {
-	if err := r.requireFeature(protocol.FeaturePlan); err != nil {
+func (c *Connection) SetPlanMode(ctx context.Context, request protocol.SetPlanModeRequest) (protocol.EffectiveMode, error) {
+	if err := c.requireFeature(protocol.FeaturePlan); err != nil {
 		return protocol.EffectiveMode{}, err
 	}
-	result, err := r.change(ctx, "policy.setPlanMode", request.SessionID, request, r.client.SetPlanMode)
+	result, err := c.change(ctx, "policy.setPlanMode", request.SessionID, request, c.client.SetPlanMode)
 	if err != nil {
 		return protocol.EffectiveMode{}, err
 	}
@@ -131,14 +131,14 @@ func (r *Connection) SetPlanMode(ctx context.Context, request protocol.SetPlanMo
 	return *result, nil
 }
 
-func (r *Connection) ListRules(ctx context.Context, sessionID string) ([]protocol.Rule, error) {
+func (c *Connection) ListRules(ctx context.Context, sessionID string) ([]protocol.Rule, error) {
 	return catalogItems(func(page protocol.PageQuery) (*protocol.Page[protocol.Rule], error) {
-		return r.client.ListRules(ctx, protocol.ListRulesRequest{SessionID: sessionID, PageQuery: page})
+		return c.client.ListRules(ctx, protocol.ListRulesRequest{SessionID: sessionID, PageQuery: page})
 	}, func(rule protocol.Rule) string { return rule.ID })
 }
 
-func (r *Connection) RemoveRule(ctx context.Context, rule protocol.RuleTarget) error {
-	removed, err := r.change(ctx, "rules.remove", rule.RuleID, rule, r.client.RemoveRule)
+func (c *Connection) RemoveRule(ctx context.Context, rule protocol.RuleTarget) error {
+	removed, err := c.change(ctx, "rules.remove", rule.RuleID, rule, c.client.RemoveRule)
 	if err != nil {
 		return err
 	}
@@ -148,11 +148,11 @@ func (r *Connection) RemoveRule(ctx context.Context, rule protocol.RuleTarget) e
 	return nil
 }
 
-func (r *Connection) PutRule(ctx context.Context, request protocol.PutRuleRequest) error {
+func (c *Connection) PutRule(ctx context.Context, request protocol.PutRuleRequest) error {
 	// Whatever a rule decides, it is known by the calls that it covers.
 	covered := request.Spec
 	covered.Decision, covered.ExpiresAt = "", time.Time{}
-	saved, err := r.change(ctx, "rules.put", covered, request, r.client.PutRule)
+	saved, err := c.change(ctx, "rules.put", covered, request, c.client.PutRule)
 	if err != nil {
 		return err
 	}

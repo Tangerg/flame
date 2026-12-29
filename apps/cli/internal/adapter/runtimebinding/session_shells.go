@@ -8,25 +8,25 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func (r *Connection) ListSessionShells(ctx context.Context, sessionID string) ([]protocol.Shell, error) {
+func (c *Connection) ListSessionShells(ctx context.Context, sessionID string) ([]protocol.Shell, error) {
 	return catalogItems(func(q protocol.PageQuery) (*protocol.Page[protocol.Shell], error) {
-		return r.client.ListShells(ctx, protocol.ListShellsRequest{SessionID: sessionID, PageQuery: q})
+		return c.client.ListShells(ctx, protocol.ListShellsRequest{SessionID: sessionID, PageQuery: q})
 	}, func(sh protocol.Shell) string { return sh.ID })
 }
 
-func (r *Connection) StopSessionShell(ctx context.Context, ref protocol.ShellKey) error {
-	_, err := r.submit(ctx, "shells.stop", ref, r.client.StopShell)
+func (c *Connection) StopSessionShell(ctx context.Context, ref protocol.ShellKey) error {
+	_, err := c.submit(ctx, "shells.stop", ref, c.client.StopShell)
 	return err
 }
 
-func (r *Connection) ReleaseSessionShell(ctx context.Context, ref protocol.ReleaseShellRequest) error {
-	_, err := r.change(ctx, "shells.release", ref.ShellKey, ref, r.client.ReleaseShell)
+func (c *Connection) ReleaseSessionShell(ctx context.Context, ref protocol.ReleaseShellRequest) error {
+	_, err := c.change(ctx, "shells.release", ref.ShellKey, ref, c.client.ReleaseShell)
 	return err
 }
 
-func (r *Connection) FollowSessionShell(ctx context.Context, request protocol.WatchShellRequest) iter.Seq2[conversation.ShellOutput, error] {
+func (c *Connection) FollowSessionShell(ctx context.Context, request protocol.WatchShellRequest) iter.Seq2[conversation.ShellOutput, error] {
 	return func(yield func(conversation.ShellOutput, error) bool) {
-		_, events, err := r.client.WatchShell(ctx, request)
+		_, events, err := c.client.WatchShell(ctx, request)
 		if err != nil {
 			yield(conversation.ShellOutput{}, classifyError(err))
 			return
@@ -53,15 +53,15 @@ func (r *Connection) FollowSessionShell(ctx context.Context, request protocol.Wa
 	}
 }
 
-func (r *Connection) ReadShellCommand(ctx context.Context, key protocol.SessionKey, sh protocol.Shell) (string, error) {
-	item, err := r.client.GetItem(ctx, protocol.GetItemRequest{SessionKey: key, ItemID: sh.ItemID})
+func (c *Connection) ReadShellCommand(ctx context.Context, key protocol.SessionKey, sh protocol.Shell) (string, error) {
+	item, err := c.client.GetItem(ctx, protocol.GetItemRequest{SessionKey: key, ItemID: sh.ItemID})
 	if err != nil {
 		return "", classifyError(err)
 	}
 	if item.SessionKey != key || item.ID != sh.ItemID || item.RunID != sh.RunID {
 		return "", runtimeContractViolation("unexpected item for shell %q", sh.ID)
 	}
-	if err := r.resolveItemBody(ctx, item); err != nil {
+	if err := c.resolveItemBody(ctx, item); err != nil {
 		return "", err
 	}
 	if item.Body.Type != protocol.BodyTool || item.Body.Target == nil || *item.Body.Target == "" {

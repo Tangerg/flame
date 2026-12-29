@@ -10,11 +10,11 @@ import (
 
 // toolsFrom reads the Tools of one source: an installed plugin by its ID, an MCP
 // server by its name, and Flame itself by neither.
-func (p *protocolFixture) toolsFrom(ctx context.Context, source string) ([]protocol.Tool, error) {
+func (f *protocolFixture) toolsFrom(ctx context.Context, source string) ([]protocol.Tool, error) {
 	var tools []protocol.Tool
 	var query protocol.ListToolsRequest
 	for {
-		page, err := p.query[*protocol.Page[protocol.Tool]](ctx, "tools.list", query)
+		page, err := f.query[*protocol.Page[protocol.Tool]](ctx, "tools.list", query)
 		if err != nil {
 			return nil, err
 		}

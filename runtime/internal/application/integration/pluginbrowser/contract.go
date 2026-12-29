@@ -82,9 +82,9 @@ type ComponentContext struct {
 	ClientID, WorkspaceID, SessionID, HistoryID, Path, Version, ItemID, InstallationID string
 }
 
-func (parent ComponentContext) Allows(child ComponentContext) bool {
+func (c ComponentContext) Allows(child ComponentContext) bool {
 	// A reader cannot delegate to an export with a wider surface.
-	return parent == child || parent.Scope != extension.ComponentScopeFile && child.Scope == extension.ComponentScopeInstallation
+	return c == child || c.Scope != extension.ComponentScopeFile && child.Scope == extension.ComponentScopeInstallation
 }
 
 type Binding struct {

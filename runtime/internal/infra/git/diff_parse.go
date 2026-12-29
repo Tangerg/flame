@@ -55,82 +55,82 @@ type patchRowReader struct {
 	lastRow *diff.Row
 }
 
-func (parser *patchRowReader) read(patch string) (bool, error) {
+func (r *patchRowReader) read(patch string) (bool, error) {
 	for line := range strings.SplitSeq(patch, "\n") {
-		stop, err := parser.consume(line)
+		stop, err := r.consume(line)
 		if err != nil || stop {
 			return false, err
 		}
 	}
-	if parser.left.remaining != 0 || parser.right.remaining != 0 {
+	if r.left.remaining != 0 || r.right.remaining != 0 {
 		return false, fmt.Errorf("git: incomplete diff hunk")
 	}
 	return true, nil
 }
 
-func (parser *patchRowReader) consume(line string) (bool, error) {
+func (r *patchRowReader) consume(line string) (bool, error) {
 	if line == noNewlineMarker {
-		return false, parser.markNoNewline()
+		return false, r.markNoNewline()
 	}
-	if parser.left.remaining > 0 || parser.right.remaining > 0 {
-		return parser.appendRow(line)
+	if r.left.remaining > 0 || r.right.remaining > 0 {
+		return r.appendRow(line)
 	}
 	if strings.HasPrefix(line, diffFileHeader) {
-		parser.lastRow = nil
+		r.lastRow = nil
 	}
 	if strings.HasPrefix(line, hunkHeader) {
-		return parser.appendHunk(line)
+		return r.appendHunk(line)
 	}
 	return false, nil
 }
 
-func (parser *patchRowReader) markNoNewline() error {
-	if parser.lastRow == nil {
+func (r *patchRowReader) markNoNewline() error {
+	if r.lastRow == nil {
 		return fmt.Errorf("git: newline marker without a code row")
 	}
-	row := parser.lastRow
+	row := r.lastRow
 	if row.Type == diff.RowHunk || row.NoNewline ||
-		row.LeftLine > 0 && parser.left.remaining != 0 || row.RightLine > 0 && parser.right.remaining != 0 {
+		row.LeftLine > 0 && r.left.remaining != 0 || row.RightLine > 0 && r.right.remaining != 0 {
 		return fmt.Errorf("git: newline marker without a terminal code row")
 	}
 	row.NoNewline = true
 	return nil
 }
 
-func (parser *patchRowReader) appendHunk(line string) (bool, error) {
-	if parser.count >= parser.limit {
+func (r *patchRowReader) appendHunk(line string) (bool, error) {
+	if r.count >= r.limit {
 		return true, nil
 	}
 	left, right, err := parseHunkHeader(line)
 	if err != nil {
 		return false, err
 	}
-	parser.left = left
-	parser.right = right
-	parser.recordRow(diff.Row{Type: diff.RowHunk, Text: line})
+	r.left = left
+	r.right = right
+	r.recordRow(diff.Row{Type: diff.RowHunk, Text: line})
 	return false, nil
 }
 
-func (parser *patchRowReader) appendRow(line string) (bool, error) {
+func (r *patchRowReader) appendRow(line string) (bool, error) {
 	if len(line) == 0 {
 		return false, fmt.Errorf("git: incomplete diff hunk")
 	}
 	rowType, left, right := codeRowSides(line[0])
-	if !left && !right || left && parser.left.remaining == 0 || right && parser.right.remaining == 0 {
+	if !left && !right || left && r.left.remaining == 0 || right && r.right.remaining == 0 {
 		return false, fmt.Errorf("git: row exceeds diff hunk range: %q", line)
 	}
-	if parser.count >= parser.limit {
+	if r.count >= r.limit {
 		return true, nil
 	}
 	row := diff.Row{Type: rowType}
 	row.Text = line[1:]
 	if left {
-		row.LeftLine = parser.left.advance()
+		row.LeftLine = r.left.advance()
 	}
 	if right {
-		row.RightLine = parser.right.advance()
+		row.RightLine = r.right.advance()
 	}
-	parser.recordRow(row)
+	r.recordRow(row)
 	return false, nil
 }
 
@@ -147,10 +147,10 @@ func codeRowSides(marker byte) (rowType diff.RowType, left, right bool) {
 	}
 }
 
-func (parser *patchRowReader) recordRow(row diff.Row) {
-	parser.count++
-	parser.rows = append(parser.rows, row)
-	parser.lastRow = &parser.rows[len(parser.rows)-1]
+func (r *patchRowReader) recordRow(row diff.Row) {
+	r.count++
+	r.rows = append(r.rows, row)
+	r.lastRow = &r.rows[len(r.rows)-1]
 }
 
 type hunkRange struct {

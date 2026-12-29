@@ -92,24 +92,24 @@ func openConnection(ctx context.Context, cfg Config, target settings.Runtime) (*
 }
 
 // Journal opens with the first command, so reading needs no local state.
-func (r *Connection) Journal() (*journal.Journal, error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.openJournal == nil {
+func (c *Connection) Journal() (*journal.Journal, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.openJournal == nil {
 		return nil, conversation.ErrDisconnected
 	}
-	if r.journal == nil {
-		opened, err := r.openJournal()
+	if c.journal == nil {
+		opened, err := c.openJournal()
 		if err != nil {
 			return nil, err
 		}
-		r.journal = opened
+		c.journal = opened
 	}
-	return r.journal, nil
+	return c.journal, nil
 }
 
 // NewCommand identifies a change whose caller keeps the command itself.
-func (r *Connection) NewCommand() mutation.Command { return r.policy.NewCommand() }
+func (c *Connection) NewCommand() mutation.Command { return c.policy.NewCommand() }
 
 func validateDiscovery(discovery *protocol.DiscoverResponse) error {
 	if discovery == nil {
@@ -161,8 +161,8 @@ func (o *Owner) Connection(ctx context.Context, target settings.Runtime) (*Conne
 	return opened, nil
 }
 
-func (r *Connection) requireFeature(name string) error {
-	if r.SupportsFeature(name) {
+func (c *Connection) requireFeature(name string) error {
+	if c.SupportsFeature(name) {
 		return nil
 	}
 	return fmt.Errorf("%w: runtime capability %q is unavailable", conversation.ErrIncompatibleRuntime, name)

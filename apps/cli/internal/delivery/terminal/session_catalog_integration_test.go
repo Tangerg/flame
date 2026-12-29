@@ -18,10 +18,10 @@ type heldSessionPreview struct {
 	read          heldSessionRead
 }
 
-func (r *heldSessionPreview) GetSession(ctx context.Context, id string) (conversation.View, error) {
-	snapshot, err := r.Connection.GetSession(ctx, id)
-	if err == nil && id == r.destinationID {
-		err = r.read.wait(ctx)
+func (p *heldSessionPreview) GetSession(ctx context.Context, id string) (conversation.View, error) {
+	snapshot, err := p.Connection.GetSession(ctx, id)
+	if err == nil && id == p.destinationID {
+		err = p.read.wait(ctx)
 	}
 	return snapshot, err
 }
@@ -220,25 +220,25 @@ type heldSessionCatalog struct {
 	favorited chan<- string
 }
 
-func (r *heldSessionCatalog) SetFavorite(ctx context.Context, request protocol.SetFavoriteRequest) (protocol.Preferences, error) {
-	saved, err := r.Connection.SetFavorite(ctx, request)
+func (c *heldSessionCatalog) SetFavorite(ctx context.Context, request protocol.SetFavoriteRequest) (protocol.Preferences, error) {
+	saved, err := c.Connection.SetFavorite(ctx, request)
 	if err == nil && saved.Favorite {
-		r.favorited <- request.SessionID
+		c.favorited <- request.SessionID
 	}
 	return saved, err
 }
 
-func (r *heldSessionCatalog) ListSessions(ctx context.Context, query conversation.SessionQuery) (conversation.SessionPage, error) {
-	page, err := r.Connection.ListSessions(ctx, query)
-	if err != nil || !slices.ContainsFunc(page.Items, func(entry conversation.Card) bool { return entry.Title == r.title }) {
+func (c *heldSessionCatalog) ListSessions(ctx context.Context, query conversation.SessionQuery) (conversation.SessionPage, error) {
+	page, err := c.Connection.ListSessions(ctx, query)
+	if err != nil || !slices.ContainsFunc(page.Items, func(entry conversation.Card) bool { return entry.Title == c.title }) {
 		return page, err
 	}
 	select {
-	case r.captured <- ctx:
+	case c.captured <- ctx:
 	default:
 	}
 	select {
-	case <-r.release:
+	case <-c.release:
 		return page, nil
 	case <-ctx.Done():
 		return conversation.SessionPage{}, context.Cause(ctx)

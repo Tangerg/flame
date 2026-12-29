@@ -78,76 +78,76 @@ func newTranscriptItemPayload(item transcript.Item) (transcriptItemPayload, erro
 	return payload, nil
 }
 
-func (payload *transcriptItemPayload) recordToolCall(call transcript.ToolCallBody) {
-	payload.Tool, payload.Approval = new(newToolInvocationPayload(call.Invocation)), call.Approval
+func (p *transcriptItemPayload) recordToolCall(call transcript.ToolCallBody) {
+	p.Tool, p.Approval = new(newToolInvocationPayload(call.Invocation)), call.Approval
 	if !call.FinishedAt.IsZero() {
-		payload.FinishedAt = new(call.FinishedAt.UnixNano())
+		p.FinishedAt = new(call.FinishedAt.UnixNano())
 	}
 	if call.ExecutionDuration != nil {
-		payload.ExecutionDurationNanos = new(call.ExecutionDuration.Nanoseconds())
+		p.ExecutionDurationNanos = new(call.ExecutionDuration.Nanoseconds())
 	}
 	if call.Failure != nil {
-		payload.Failure = &toolFailurePayload{Kind: call.Failure.Kind, Detail: call.Failure.Detail}
+		p.Failure = &toolFailurePayload{Kind: call.Failure.Kind, Detail: call.Failure.Detail}
 	}
 	if !call.AcknowledgedAt.IsZero() {
-		payload.AcknowledgedAt = new(call.AcknowledgedAt.UnixNano())
+		p.AcknowledgedAt = new(call.AcknowledgedAt.UnixNano())
 	}
 }
 
-func (payload transcriptItemPayload) snapshot() (transcript.ItemSnapshot, error) {
-	if !payload.Status.Valid() {
-		return transcript.ItemSnapshot{}, fmt.Errorf("unknown item status %q", payload.Status)
+func (p transcriptItemPayload) snapshot() (transcript.ItemSnapshot, error) {
+	if !p.Status.Valid() {
+		return transcript.ItemSnapshot{}, fmt.Errorf("unknown item status %q", p.Status)
 	}
-	snapshot := transcript.ItemSnapshot{Decision: payload.Decision, Status: payload.Status}
-	switch payload.Kind {
+	snapshot := transcript.ItemSnapshot{Decision: p.Decision, Status: p.Status}
+	switch p.Kind {
 	case transcript.UserMessage:
-		snapshot.Body = transcript.UserMessageBody{Origin: payload.InputOrigin, Content: payload.Content}
+		snapshot.Body = transcript.UserMessageBody{Origin: p.InputOrigin, Content: p.Content}
 	case transcript.AgentMessage:
-		snapshot.Body = transcript.AgentMessageBody{Phase: payload.Phase, Content: payload.Content}
+		snapshot.Body = transcript.AgentMessageBody{Phase: p.Phase, Content: p.Content}
 	case transcript.Reasoning:
-		snapshot.Body = transcript.ReasoningBody{Text: payload.Text, Redacted: payload.Redacted}
+		snapshot.Body = transcript.ReasoningBody{Text: p.Text, Redacted: p.Redacted}
 	case transcript.QuestionItem:
-		if payload.Question == nil {
+		if p.Question == nil {
 			return transcript.ItemSnapshot{}, errors.New("question item has no prompt")
 		}
-		snapshot.Body = transcript.QuestionBody{Question: transcript.Question(*payload.Question)}
+		snapshot.Body = transcript.QuestionBody{Question: transcript.Question(*p.Question)}
 	case transcript.Compaction:
-		if payload.Compaction == nil {
+		if p.Compaction == nil {
 			return transcript.ItemSnapshot{}, errors.New("compaction item has no summary")
 		}
-		snapshot.Body = transcript.CompactionBody{Compaction: *payload.Compaction}
+		snapshot.Body = transcript.CompactionBody{Compaction: *p.Compaction}
 	case transcript.ToolCall:
-		call, err := payload.toolCall()
+		call, err := p.toolCall()
 		if err != nil {
 			return transcript.ItemSnapshot{}, err
 		}
 		snapshot.Body = call
 	default:
-		return transcript.ItemSnapshot{}, fmt.Errorf("unknown item kind %q", payload.Kind)
+		return transcript.ItemSnapshot{}, fmt.Errorf("unknown item kind %q", p.Kind)
 	}
 	return snapshot, nil
 }
 
-func (payload transcriptItemPayload) toolCall() (transcript.ToolCallBody, error) {
-	if payload.Tool == nil {
+func (p transcriptItemPayload) toolCall() (transcript.ToolCallBody, error) {
+	if p.Tool == nil {
 		return transcript.ToolCallBody{}, errors.New("tool call item has no invocation")
 	}
-	invocation, err := payload.Tool.invocation()
+	invocation, err := p.Tool.invocation()
 	if err != nil {
 		return transcript.ToolCallBody{}, err
 	}
-	call := transcript.ToolCallBody{Invocation: invocation, Approval: payload.Approval}
-	if payload.FinishedAt != nil {
-		call.FinishedAt = time.Unix(0, *payload.FinishedAt).UTC()
+	call := transcript.ToolCallBody{Invocation: invocation, Approval: p.Approval}
+	if p.FinishedAt != nil {
+		call.FinishedAt = time.Unix(0, *p.FinishedAt).UTC()
 	}
-	if payload.ExecutionDurationNanos != nil {
-		call.ExecutionDuration = new(time.Duration(*payload.ExecutionDurationNanos))
+	if p.ExecutionDurationNanos != nil {
+		call.ExecutionDuration = new(time.Duration(*p.ExecutionDurationNanos))
 	}
-	if payload.Failure != nil {
-		call.Failure = &tool.Failure{Kind: payload.Failure.Kind, Detail: payload.Failure.Detail}
+	if p.Failure != nil {
+		call.Failure = &tool.Failure{Kind: p.Failure.Kind, Detail: p.Failure.Detail}
 	}
-	if payload.AcknowledgedAt != nil {
-		call.AcknowledgedAt = time.Unix(0, *payload.AcknowledgedAt).UTC()
+	if p.AcknowledgedAt != nil {
+		call.AcknowledgedAt = time.Unix(0, *p.AcknowledgedAt).UTC()
 	}
 	return call, nil
 }
@@ -165,18 +165,18 @@ func newToolInvocationPayload(invocation transcript.ToolInvocation) toolInvocati
 	return payload
 }
 
-func (payload toolInvocationPayload) invocation() (transcript.ToolInvocation, error) {
-	invocation := transcript.ToolInvocation{Tool: payload.Identity, Name: payload.Name, Title: payload.Title}
+func (p toolInvocationPayload) invocation() (transcript.ToolInvocation, error) {
+	invocation := transcript.ToolInvocation{Tool: p.Identity, Name: p.Name, Title: p.Title}
 	switch {
-	case payload.Arguments != nil && payload.ArgumentsText == "":
-		invocation.Input = transcript.AdmittedInput(*payload.Arguments)
-	case payload.Arguments == nil && payload.ArgumentsText != "":
-		invocation.Input = transcript.RejectedInput(payload.ArgumentsText)
+	case p.Arguments != nil && p.ArgumentsText == "":
+		invocation.Input = transcript.AdmittedInput(*p.Arguments)
+	case p.Arguments == nil && p.ArgumentsText != "":
+		invocation.Input = transcript.RejectedInput(p.ArgumentsText)
 	default:
 		return transcript.ToolInvocation{}, errors.New("tool invocation requires either arguments or rejected arguments text")
 	}
-	if len(payload.Result) > 0 {
-		result, err := tool.ParseResult(payload.Result)
+	if len(p.Result) > 0 {
+		result, err := tool.ParseResult(p.Result)
 		if err != nil {
 			return transcript.ToolInvocation{}, fmt.Errorf("tool result: %w", err)
 		}

@@ -10,31 +10,31 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
-func (state Snapshot) WorkflowValue() goalworkflow.Value {
-	status := goalworkflow.GoalStatus(state.Status)
-	if state.Status == StatusComplete {
+func (s Snapshot) WorkflowValue() goalworkflow.Value {
+	status := goalworkflow.GoalStatus(s.Status)
+	if s.Status == StatusComplete {
 		status = goalworkflow.GoalCompleting
 	}
-	return goalworkflow.Value{Objective: state.Objective, Status: status, Reason: state.ReasonCode, Outcome: state.ReasonRunOutcome, Explanation: state.ReasonExplanation}
+	return goalworkflow.Value{Objective: s.Objective, Status: status, Reason: s.ReasonCode, Outcome: s.ReasonRunOutcome, Explanation: s.ReasonExplanation}
 }
 
-func (state Snapshot) Publish(value goalworkflow.Value, incarnation goalref.IncarnationID, now time.Time) (Goal, error) {
-	if now.Before(state.UpdatedAt) {
+func (s Snapshot) Publish(value goalworkflow.Value, incarnation goalref.IncarnationID, now time.Time) (Goal, error) {
+	if now.Before(s.UpdatedAt) {
 		return Goal{}, errors.New("goal: decision predates captured state")
 	}
-	state.UpdatedAt = now
+	s.UpdatedAt = now
 
-	state.Objective, state.Status, state.ReasonCode = value.Objective, Status(value.Status), value.Reason
+	s.Objective, s.Status, s.ReasonCode = value.Objective, Status(value.Status), value.Reason
 	if value.Status == goalworkflow.GoalCompleting {
-		state.Status = StatusComplete
+		s.Status = StatusComplete
 	}
-	state.ReasonRunOutcome, state.ReasonExplanation = value.Outcome, value.Explanation
-	if state.Revision == 0 || incarnation != state.IncarnationID {
-		state.IncarnationID, state.Revision, state.Used = incarnation, exactint.First().Value(), Usage{}
-		state.CreatedAt = now
-		state.CurrentRunID = identity.RunID{}
+	s.ReasonRunOutcome, s.ReasonExplanation = value.Outcome, value.Explanation
+	if s.Revision == 0 || incarnation != s.IncarnationID {
+		s.IncarnationID, s.Revision, s.Used = incarnation, exactint.First().Value(), Usage{}
+		s.CreatedAt = now
+		s.CurrentRunID = identity.RunID{}
 	} else {
-		next, err := exactint.Restore(state.Revision)
+		next, err := exactint.Restore(s.Revision)
 		if err != nil {
 			return Goal{}, err
 		}
@@ -42,7 +42,7 @@ func (state Snapshot) Publish(value goalworkflow.Value, incarnation goalref.Inca
 		if err != nil {
 			return Goal{}, err
 		}
-		state.Revision = next.Value()
+		s.Revision = next.Value()
 	}
-	return Restore(state)
+	return Restore(s)
 }

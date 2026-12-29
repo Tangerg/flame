@@ -30,19 +30,19 @@ type pluginCallUseCases interface {
 	Replay(plugin.CommandRecord) plugins.Call
 }
 
-func (s *handler) GetPluginContract(ctx context.Context, in protocol.GetPluginContractRequest) (*protocol.ContractDoc, error) {
+func (h *handler) GetPluginContract(ctx context.Context, in protocol.GetPluginContractRequest) (*protocol.ContractDoc, error) {
 	source, err := parseContributionSource(in.Source)
 	if err != nil {
 		return nil, err
 	}
-	contract, err := s.Plugins.Contract(ctx, source)
+	contract, err := h.Plugins.Contract(ctx, source)
 	if err != nil {
 		return nil, bindingError(err, protocol.ErrContractInvalid)
 	}
 	reason := ""
 	if !allowsProfessionalCalls(ctx) || !componentAllowsSource(ctx, in.Source) {
 		reason = protocol.ErrAudienceForbidden.Code()
-	} else if err := s.Plugins.CheckActive(ctx, source); err != nil {
+	} else if err := h.Plugins.CheckActive(ctx, source); err != nil {
 		switch {
 		case errors.Is(err, plugin.ErrNotFound), errors.Is(err, plugin.ErrStale):
 			reason = protocol.ErrSourceChanged.Code()
@@ -55,7 +55,7 @@ func (s *handler) GetPluginContract(ctx context.Context, in protocol.GetPluginCo
 	doc := &protocol.ContractDoc{Source: in.Source}
 	for _, method := range contract.Methods() {
 		descriptor := method.Descriptor()
-		op, err := describePluginOperation(s.pluginMethod(contract, method), in.Source, method, reason)
+		op, err := describePluginOperation(h.pluginMethod(contract, method), in.Source, method, reason)
 		if err != nil {
 			return nil, err
 		}
@@ -66,7 +66,7 @@ func (s *handler) GetPluginContract(ctx context.Context, in protocol.GetPluginCo
 		return nil, err
 	}
 	if len(body) > MaxRPCBodyBytes/2 {
-		content, err := s.publishContent(ctx, protocol.ContentContract, "signatures.json", "application/json", body)
+		content, err := h.publishContent(ctx, protocol.ContentContract, "signatures.json", "application/json", body)
 		if err != nil {
 			return nil, err
 		}
@@ -77,8 +77,8 @@ func (s *handler) GetPluginContract(ctx context.Context, in protocol.GetPluginCo
 	return doc, nil
 }
 
-func (s *handler) pluginMethod(contract *plugincontract.Capability, method frame.Method) protocol.PluginMethod {
-	audience := s.PluginCalls.Audience(contract.Config().Reference, method)
+func (h *handler) pluginMethod(contract *plugincontract.Capability, method frame.Method) protocol.PluginMethod {
+	audience := h.PluginCalls.Audience(contract.Config().Reference, method)
 	op := protocol.PluginMethod{Name: method.Name(), Kind: string(method.Kind()), Target: method.Target(), Delivery: "single", Resume: "none", Audience: string(audience)}
 	if method.Streaming() {
 		op.Delivery = "stream"
@@ -107,12 +107,12 @@ func describePluginOperation(declaration protocol.PluginMethod, source protocol.
 	return op, nil
 }
 
-func (s *handler) resolvePlugin(ctx context.Context, meta MethodMeta, in protocol.CallPluginRequest, recorded *plugin.Command) (*Method, error) {
+func (h *handler) resolvePlugin(ctx context.Context, meta MethodMeta, in protocol.CallPluginRequest, recorded *plugin.Command) (*Method, error) {
 	delivery := plugins.Unary
 	if meta.Kind() == KindStream {
 		delivery = plugins.Streaming
 	}
-	call, err := s.preparePlugin(ctx, in, delivery, recorded)
+	call, err := h.preparePlugin(ctx, in, delivery, recorded)
 	if err != nil {
 		return nil, err
 	}
@@ -127,16 +127,16 @@ func (s *handler) resolvePlugin(ctx context.Context, meta MethodMeta, in protoco
 	return &Method{Meta: meta, plugin: call}, nil
 }
 
-func (s *handler) preparePlugin(ctx context.Context, in protocol.CallPluginRequest, delivery plugins.Delivery, recorded *plugin.Command) (plugins.Call, error) {
+func (h *handler) preparePlugin(ctx context.Context, in protocol.CallPluginRequest, delivery plugins.Delivery, recorded *plugin.Command) (plugins.Call, error) {
 	if recorded != nil {
 		// The release that accepted the command may be gone.
-		return s.PluginCalls.Replay(recorded.Snapshot()), nil
+		return h.PluginCalls.Replay(recorded.Snapshot()), nil
 	}
 	source, err := parseContributionSource(in.Source)
 	if err != nil {
 		return nil, err
 	}
-	contract, err := s.Plugins.Contract(ctx, source)
+	contract, err := h.Plugins.Contract(ctx, source)
 	if err != nil {
 		return nil, wirePluginError(err)
 	}
@@ -144,7 +144,7 @@ func (s *handler) preparePlugin(ctx context.Context, in protocol.CallPluginReque
 	if !ok {
 		return nil, protocol.ErrOperationUnknown
 	}
-	if s.PluginCalls.Audience(contract.Config().Reference, method) == plugins.Professional {
+	if h.PluginCalls.Audience(contract.Config().Reference, method) == plugins.Professional {
 		budget, err := pluginBudget(in.Source, method)
 		if err != nil {
 			return nil, err
@@ -158,11 +158,11 @@ func (s *handler) preparePlugin(ctx context.Context, in protocol.CallPluginReque
 		return nil, protocol.InvalidParameters(err)
 	}
 	request := plugins.CallRequest{Installation: source.Installation, Digest: source.Release, Contribution: source.Contribution, Contract: contract, Method: in.Operation, Target: in.Target, Input: input}
-	call, err := s.PluginCalls.Prepare(ctx, request, delivery)
+	call, err := h.PluginCalls.Prepare(ctx, request, delivery)
 	if err != nil {
 		return nil, wirePluginError(err)
 	}
-	if err := s.authorizePluginTarget(ctx, in.Target); err != nil {
+	if err := h.authorizePluginTarget(ctx, in.Target); err != nil {
 		return nil, err
 	}
 	return call, nil
@@ -297,19 +297,19 @@ func (e *Endpoint) invokePluginCommand(ctx context.Context, call plugins.Call, t
 	return rawResult{err: protocol.ErrCommandProcessing}
 }
 
-func (s *handler) commitInvalidation(ctx context.Context, in protocol.InvalidateContributionRequest, outcome atomicOutcome) error {
+func (h *handler) commitInvalidation(ctx context.Context, in protocol.InvalidateContributionRequest, outcome atomicOutcome) error {
 	source, err := parseContributionSource(in.Source)
 	if err != nil {
 		return err
 	}
-	err = s.PluginCalls.Invalidate(ctx, source, outcome.acknowledgement())
+	err = h.PluginCalls.Invalidate(ctx, source, outcome.acknowledgement())
 	if errors.Is(err, plugin.ErrStale) {
 		return protocol.ErrBindingStale
 	}
 	return wirePluginError(err)
 }
 
-func (s *handler) authorizePluginTarget(ctx context.Context, target framecall.Target) error {
+func (h *handler) authorizePluginTarget(ctx context.Context, target framecall.Target) error {
 	if target.Scope == extension.ScopeCall || target.Validate() != nil {
 		return protocol.ErrTargetInvalid
 	}
@@ -321,7 +321,7 @@ func (s *handler) authorizePluginTarget(ctx context.Context, target framecall.Ta
 		if err != nil {
 			return protocol.ErrTargetInvalid
 		}
-		if _, err := s.Sessions.Info(ctx, session); err != nil {
+		if _, err := h.Sessions.Info(ctx, session); err != nil {
 			if errors.Is(wireSessionErr(err), protocol.ErrNotFound) {
 				return protocol.ErrTargetInvalid
 			}

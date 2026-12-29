@@ -14,9 +14,9 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func (s *handler) replaySkillReview(ctx context.Context, in protocol.ReviewSkillRequest, call keyedCall) protocol.OperationResult {
+func (h *handler) replaySkillReview(ctx context.Context, in protocol.ReviewSkillRequest, call keyedCall) protocol.OperationResult {
 	payload, err := call.replay.InvokeDeferred(ctx, call.key, call.fingerprint, operation.WorkflowSettlement, call.admit, func() (settlement, outcome []byte, err error) {
-		review, err := s.prepareSkillReview(ctx, in)
+		review, err := h.prepareSkillReview(ctx, in)
 		if err != nil {
 			outcome, err = encodeAcknowledgement(err)
 			return nil, outcome, err
@@ -32,7 +32,7 @@ func (s *handler) replaySkillReview(ctx context.Context, in protocol.ReviewSkill
 		if err := review.Validate(); err != nil {
 			return nil, err
 		}
-		root, err := s.skillRoot(work, in.WorkspaceID, protocol.ErrPathForbidden)
+		root, err := h.skillRoot(work, in.WorkspaceID, protocol.ErrPathForbidden)
 		if err != nil {
 			if recovering {
 				return nil, errors.Join(operation.ErrOutcomePending, err)
@@ -40,18 +40,18 @@ func (s *handler) replaySkillReview(ctx context.Context, in protocol.ReviewSkill
 			return encodeAcknowledgement(err)
 		}
 		if in.Decision == protocol.SkillApprove {
-			err = s.WorkspaceSkills.Approve(work, root, review)
+			err = h.WorkspaceSkills.Approve(work, root, review)
 		} else {
-			err = s.WorkspaceSkills.Reject(work, review)
+			err = h.WorkspaceSkills.Reject(work, review)
 		}
 		return settleSkillReview(call, in, err, recovering)
 	})
 	return call.result(ctx, payload, err)
 }
 
-func (s *handler) prepareSkillReview(ctx context.Context, in protocol.ReviewSkillRequest) (workspace.SkillReview, error) {
+func (h *handler) prepareSkillReview(ctx context.Context, in protocol.ReviewSkillRequest) (workspace.SkillReview, error) {
 	var zero workspace.SkillReview
-	root, err := s.skillRoot(ctx, in.WorkspaceID, protocol.ErrPathForbidden)
+	root, err := h.skillRoot(ctx, in.WorkspaceID, protocol.ErrPathForbidden)
 	if err != nil {
 		return zero, err
 	}
@@ -59,7 +59,7 @@ func (s *handler) prepareSkillReview(ctx context.Context, in protocol.ReviewSkil
 	if err != nil {
 		return zero, err
 	}
-	review, err := s.WorkspaceSkills.Review(ctx, root, author, in.ProposalID)
+	review, err := h.WorkspaceSkills.Review(ctx, root, author, in.ProposalID)
 	if err != nil {
 		return zero, skillDecisionError(err)
 	}

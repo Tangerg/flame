@@ -34,7 +34,7 @@ func validateLookupKey(key string) error {
 	return protocol.InvalidParameters(&protocol.ConstraintError{Fields: []protocol.FieldError{{Field: "/key", Detail: err.Error()}}})
 }
 
-func (registry *Registry) getCommand(s *handler, ctx context.Context, in protocol.GetCommandRequest) (*protocol.CommandLookup, error) {
+func (r *Registry) getCommand(s *handler, ctx context.Context, in protocol.GetCommandRequest) (*protocol.CommandLookup, error) {
 	if err := validateLookupKey(in.Key); err != nil {
 		return nil, err
 	}
@@ -67,7 +67,7 @@ func (registry *Registry) getCommand(s *handler, ctx context.Context, in protoco
 		}
 		result := &protocol.CommandLookup{Key: in.Key, State: protocol.LookupAbsent}
 		if found {
-			if err := registry.presentCommand(s, ctx, result, record, key, scope, include); err != nil {
+			if err := r.presentCommand(s, ctx, result, record, key, scope, include); err != nil {
 				return nil, err
 			}
 			if in.Component != nil {
@@ -122,13 +122,13 @@ func CommandDecision(receipt protocol.Receipt, value any, err error) (*protocol.
 	return &protocol.CommandDecision{Receipt: receipt, State: protocol.DecisionDone, Value: encoded}, nil
 }
 
-func (registry *Registry) presentCommand(s *handler, ctx context.Context, lookup *protocol.CommandLookup, record operation.CommandEvidence, key, scope string, include bool) error {
+func (r *Registry) presentCommand(s *handler, ctx context.Context, lookup *protocol.CommandLookup, record operation.CommandEvidence, key, scope string, include bool) error {
 	if record.Expired {
 		lookup.State = protocol.LookupExpired
 		return nil
 	}
 	if record.RunOperation != "" {
-		return registry.presentRunCommand(lookup, record, scope, include)
+		return r.presentRunCommand(lookup, record, scope, include)
 	}
 	receipt := commandReceipt(scope, lookup.Key, record)
 	lookup.Receipt = receipt
@@ -150,7 +150,7 @@ func (registry *Registry) presentCommand(s *handler, ctx context.Context, lookup
 		return s.presentPluginCommand(ctx, lookup, record.Plugin.Snapshot(), include)
 	case len(record.Payload) == 0:
 		if record.External {
-			method, ok := registry.lookup(Name(record.Method))
+			method, ok := r.lookup(Name(record.Method))
 			if !ok || method.Meta.handling != externalCommand {
 				return operation.ErrOutcomeConflict
 			}
@@ -226,7 +226,7 @@ func (registry *Registry) presentCommand(s *handler, ctx context.Context, lookup
 		}
 		receipt.Refs = stage.Receipt.Refs
 	default:
-		method, ok := registry.lookup(Name(receipt.Method))
+		method, ok := r.lookup(Name(receipt.Method))
 		if !ok {
 			return operation.ErrOutcomeConflict
 		}
@@ -254,7 +254,7 @@ func (registry *Registry) presentCommand(s *handler, ctx context.Context, lookup
 
 // presentPluginCommand asks the plugin for the reply, and for the end of a
 // command whose end Runtime has not learned.
-func (s *handler) presentPluginCommand(ctx context.Context, lookup *protocol.CommandLookup, command plugin.CommandRecord, include bool) error {
+func (h *handler) presentPluginCommand(ctx context.Context, lookup *protocol.CommandLookup, command plugin.CommandRecord, include bool) error {
 	lookup.State = protocol.LookupAccepted
 	lookup.Body = &protocol.CommandBody{State: protocol.BodyNotRequested}
 	if include {
@@ -262,7 +262,7 @@ func (s *handler) presentPluginCommand(ctx context.Context, lookup *protocol.Com
 	}
 	observed := plugins.CommandReceipt{Phase: command.Phase}
 	if include || !command.Phase.Settled() {
-		read, err := s.PluginCalls.Receipt(ctx, command)
+		read, err := h.PluginCalls.Receipt(ctx, command)
 		if ctx.Err() != nil {
 			return context.Cause(ctx)
 		}
@@ -298,16 +298,16 @@ func (s *handler) presentPluginCommand(ctx context.Context, lookup *protocol.Com
 	return nil
 }
 
-func (s *handler) retireCommand(ctx context.Context, in protocol.RetireCommandRequest, outcome atomicOutcome) error {
+func (h *handler) retireCommand(ctx context.Context, in protocol.RetireCommandRequest, outcome atomicOutcome) error {
 	target := operation.ScopedKey(ctx, in.Key)
-	id := operation.Identity(operation.Bind(ctx, s.Store.StoreIdentity().Scope(ctx), target))
+	id := operation.Identity(operation.Bind(ctx, h.Store.StoreIdentity().Scope(ctx), target))
 	if err := validateLookupKey(in.Key); err != nil {
 		return err
 	}
 	if id == operation.Identity(ctx) {
 		return protocol.ErrInvalidParams
 	}
-	record, found, err := s.Store.InspectCommand(ctx, target)
+	record, found, err := h.Store.InspectCommand(ctx, target)
 	if err != nil {
 		return err
 	}
@@ -318,7 +318,7 @@ func (s *handler) retireCommand(ctx context.Context, in protocol.RetireCommandRe
 	// transaction, which a command that was sent under the key refuses.
 	receipt := func(ctx context.Context, write func(context.Context) (struct{}, error)) error {
 		return outcome.complete.Commit(ctx, func(tx context.Context) ([]byte, error) {
-			previous, found, err := s.Store.InspectCommand(tx, target)
+			previous, found, err := h.Store.InspectCommand(tx, target)
 			if err != nil {
 				return nil, err
 			}
@@ -332,7 +332,7 @@ func (s *handler) retireCommand(ctx context.Context, in protocol.RetireCommandRe
 			if _, err := write(tx); err != nil {
 				return nil, err
 			}
-			fence, found, err := s.Store.InspectCommand(tx, target)
+			fence, found, err := h.Store.InspectCommand(tx, target)
 			if err != nil {
 				return nil, err
 			}
@@ -342,7 +342,7 @@ func (s *handler) retireCommand(ctx context.Context, in protocol.RetireCommandRe
 			return encodeAtomicResult(outcome.method, &protocol.Retirement{Key: in.Key, RetiredAt: fence.RetiredAt, Prior: prior})
 		})
 	}
-	err = s.PluginCalls.RetireCommand(operation.BindPlugin(ctx, target, id, id), id, receipt)
+	err = h.PluginCalls.RetireCommand(operation.BindPlugin(ctx, target, id, id), id, receipt)
 	switch {
 	case errors.Is(err, plugin.ErrCommandUnconfirmed):
 		return protocol.ErrDispatchUnconfirmed

@@ -32,15 +32,15 @@ type createWrite struct {
 	ToolDirs   []string `json:"toolDirs,omitzero"`
 }
 
-func (b *TaskWorktrees) PrepareCreate(ctx context.Context, source session.Workspace, base, setup string) ([]byte, error) {
-	common, err := b.taskRepository(ctx, source)
+func (w *TaskWorktrees) PrepareCreate(ctx context.Context, source session.Workspace, base, setup string) ([]byte, error) {
+	common, err := w.taskRepository(ctx, source)
 	if err != nil {
 		return nil, err
 	}
 	if setup != "" && !sandbox.Available() {
 		return nil, work.ErrSetupForbidden
 	}
-	commit, err := b.git.value(ctx, source.Path(), "rev-parse", "--verify", "--end-of-options", base+"^{commit}")
+	commit, err := w.git.value(ctx, source.Path(), "rev-parse", "--verify", "--end-of-options", base+"^{commit}")
 	if err != nil {
 		return nil, errors.Join(work.ErrTaskWorktreeInput, err)
 	}
@@ -49,8 +49,8 @@ func (b *TaskWorktrees) PrepareCreate(ctx context.Context, source session.Worksp
 		return nil, err
 	}
 	return encodeTaskPlan(writeCreate, createWrite{
-		SourceID: source.ID(), Checkout: b.checkoutPath(id), Source: source.Path(), Repository: common, Base: commit,
-		Setup: setup, ToolDirs: b.toolDirs,
+		SourceID: source.ID(), Checkout: w.checkoutPath(id), Source: source.Path(), Repository: common, Base: commit,
+		Setup: setup, ToolDirs: w.toolDirs,
 	})
 }
 

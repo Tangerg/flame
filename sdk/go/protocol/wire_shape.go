@@ -83,8 +83,8 @@ func WireFieldNamed(owner reflect.Type, name string) (WireField, bool) {
 	return field.WireField, found
 }
 
-func (d *wireLayout) named(name string) (boundField, bool) {
-	for _, field := range d.fields {
+func (l *wireLayout) named(name string) (boundField, bool) {
+	for _, field := range l.fields {
 		if field.Name == name {
 			return field, true
 		}
@@ -236,7 +236,7 @@ func describeWireStruct(owner reflect.Type) (*wireLayout, error) {
 	return stored.(*wireLayout), nil
 }
 
-func (d *wireLayout) include(owner reflect.Type, prefix []int, visiting map[reflect.Type]bool) error {
+func (l *wireLayout) include(owner reflect.Type, prefix []int, visiting map[reflect.Type]bool) error {
 	if visiting[owner] {
 		return fmt.Errorf("protocol: recursive embedding of %s", owner)
 	}
@@ -244,14 +244,14 @@ func (d *wireLayout) include(owner reflect.Type, prefix []int, visiting map[refl
 	defer delete(visiting, owner)
 	for field := range owner.Fields() {
 		field.Index = slices.Concat(prefix, field.Index)
-		if err := d.add(owner, field, visiting); err != nil {
+		if err := l.add(owner, field, visiting); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func (d *wireLayout) add(owner reflect.Type, field reflect.StructField, visiting map[reflect.Type]bool) error {
+func (l *wireLayout) add(owner reflect.Type, field reflect.StructField, visiting map[reflect.Type]bool) error {
 	tag, tagged := field.Tag.Lookup("json")
 	if tag == "-" {
 		return nil
@@ -278,8 +278,8 @@ func (d *wireLayout) add(owner reflect.Type, field reflect.StructField, visiting
 		if base.Kind() != reflect.Struct || wireCustomCodec(base) {
 			return fmt.Errorf("protocol: embedded %s.%s must be a plain struct", owner, field.Name)
 		}
-		d.embeds = append(d.embeds, base)
-		return d.include(base, field.Index, visiting)
+		l.embeds = append(l.embeds, base)
+		return l.include(base, field.Index, visiting)
 	}
 
 	if name == "" {
@@ -301,7 +301,7 @@ func (d *wireLayout) add(owner reflect.Type, field reflect.StructField, visiting
 	case member.Nullable && field.Type.Kind() != reflect.Pointer:
 		return fmt.Errorf("protocol: nullable field %s must be a pointer", field.Name)
 	}
-	d.fields = append(d.fields, boundField{WireField: member, index: field.Index})
+	l.fields = append(l.fields, boundField{WireField: member, index: field.Index})
 	return nil
 }
 

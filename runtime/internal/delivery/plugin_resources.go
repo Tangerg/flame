@@ -23,7 +23,7 @@ type assetSource struct {
 	Digest string                      `json:"digest"`
 }
 
-func (s *handler) componentAsset(ctx context.Context, in protocol.PluginAssetRequest) (plugins.ComponentAsset, error) {
+func (h *handler) componentAsset(ctx context.Context, in protocol.PluginAssetRequest) (plugins.ComponentAsset, error) {
 	var empty plugins.ComponentAsset
 	id, digest, err := parseInstallationRelease(in.InstallationID, in.Release)
 	if err != nil {
@@ -35,7 +35,7 @@ func (s *handler) componentAsset(ctx context.Context, in protocol.PluginAssetReq
 	}
 	credentials := pluginbrowser.FromContext(ctx)
 	if _, preparing := credentials.Preparation(); preparing {
-		err = s.PluginBrowser.AuthorizeModule(ctx, pluginbrowser.Asset{Installation: id, Digest: digest, Component: component, Path: in.Path})
+		err = h.PluginBrowser.AuthorizeModule(ctx, pluginbrowser.Asset{Installation: id, Digest: digest, Component: component, Path: in.Path})
 		if errors.Is(err, plugin.ErrAssetForbidden) {
 			return empty, protocol.ErrAssetForbidden
 		}
@@ -48,7 +48,7 @@ func (s *handler) componentAsset(ctx context.Context, in protocol.PluginAssetReq
 			return empty, protocol.ErrAssetForbidden
 		}
 	}
-	asset, err := s.Plugins.Asset(ctx, id, digest, component, in.Path)
+	asset, err := h.Plugins.Asset(ctx, id, digest, component, in.Path)
 	switch {
 	case errors.Is(err, plugin.ErrStale):
 		return empty, protocol.ErrBindingStale
@@ -61,26 +61,26 @@ func (s *handler) componentAsset(ctx context.Context, in protocol.PluginAssetReq
 	}
 }
 
-func (s *handler) ReadPluginAsset(ctx context.Context, in protocol.PluginAssetRequest) (*protocol.Content, error) {
-	asset, err := s.componentAsset(ctx, in)
+func (h *handler) ReadPluginAsset(ctx context.Context, in protocol.PluginAssetRequest) (*protocol.Content, error) {
+	asset, err := h.componentAsset(ctx, in)
 	if err != nil {
 		return nil, err
 	}
 	claim := assetSource{Asset: in, Proof: identity.DigestStrings(pluginbrowser.FromContext(ctx).Use).String(), Digest: asset.Digest.String()}
-	ref, err := s.signReference(ctx, assetPrefix, claim)
+	ref, err := h.signReference(ctx, assetPrefix, claim)
 	if err != nil {
 		return nil, err
 	}
 	return &protocol.Content{Ref: ref, Purpose: protocol.ContentModule, SHA256: claim.Digest, Bytes: strconv.FormatInt(asset.Bytes, 10), MediaType: assetMediaType(asset.Path), Name: path.Base(asset.Path)}, nil
 }
 
-func (s *handler) readAssetContent(ctx context.Context, ref string) (operation.StagedContent, error) {
+func (h *handler) readAssetContent(ctx context.Context, ref string) (operation.StagedContent, error) {
 	var claim assetSource
 	var empty operation.StagedContent
-	if !s.openReference(ctx, assetPrefix, ref, &claim) || claim.Proof != identity.DigestStrings(pluginbrowser.FromContext(ctx).Use).String() {
+	if !h.openReference(ctx, assetPrefix, ref, &claim) || claim.Proof != identity.DigestStrings(pluginbrowser.FromContext(ctx).Use).String() {
 		return empty, ErrContentGone
 	}
-	asset, err := s.componentAsset(ctx, claim.Asset)
+	asset, err := h.componentAsset(ctx, claim.Asset)
 	if errors.Is(err, protocol.ErrBindingStale) || errors.Is(err, protocol.ErrReleaseUnavailable) || errors.Is(err, protocol.ErrAssetForbidden) {
 		return empty, ErrContentGone
 	}
@@ -90,7 +90,7 @@ func (s *handler) readAssetContent(ctx context.Context, ref string) (operation.S
 	if asset.Digest.String() != claim.Digest {
 		return empty, ErrContentGone
 	}
-	data, err := s.Plugins.ReadAsset(ctx, asset)
+	data, err := h.Plugins.ReadAsset(ctx, asset)
 	if errors.Is(err, plugin.ErrStale) {
 		return empty, ErrContentGone
 	}
@@ -100,12 +100,12 @@ func (s *handler) readAssetContent(ctx context.Context, ref string) (operation.S
 	return operation.StagedContent{Ref: ref, Purpose: string(protocol.ContentModule), SHA256: claim.Digest, Name: path.Base(asset.Path), MediaType: assetMediaType(asset.Path), Data: data}, nil
 }
 
-func (s *handler) ReadPluginLocale(ctx context.Context, in protocol.ReadPluginLocaleRequest) (*protocol.PluginLocaleCatalog, error) {
+func (h *handler) ReadPluginLocale(ctx context.Context, in protocol.ReadPluginLocaleRequest) (*protocol.PluginLocaleCatalog, error) {
 	id, digest, err := parseInstallationRelease(in.InstallationID, in.Release)
 	if err != nil {
 		return nil, err
 	}
-	messages, err := s.Plugins.Locale(ctx, id, digest, in.Tag)
+	messages, err := h.Plugins.Locale(ctx, id, digest, in.Tag)
 	switch {
 	case errors.Is(err, plugin.ErrLocaleMissing):
 		return nil, protocol.ErrLocaleMissing

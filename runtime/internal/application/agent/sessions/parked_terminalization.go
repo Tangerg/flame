@@ -175,38 +175,38 @@ func newParkedTerminalItemProjection(owner parkedRunTerminalization) *parkedTerm
 	}
 }
 
-func (projection *parkedTerminalItemProjection) project(item transcript.Item) error {
-	if request, found := projection.interrupts[item.ID()]; found {
-		return projection.projectInterrupt(item, request)
+func (p *parkedTerminalItemProjection) project(item transcript.Item) error {
+	if request, found := p.interrupts[item.ID()]; found {
+		return p.projectInterrupt(item, request)
 	}
-	if _, found := projection.drained[item.ID()]; found {
-		return projection.projectDrained(item)
+	if _, found := p.drained[item.ID()]; found {
+		return p.projectDrained(item)
 	}
-	if _, pending := projection.pendingRunIDs[item.RunID()]; pending && item.Status() == transcript.ItemRunning {
+	if _, pending := p.pendingRunIDs[item.RunID()]; pending && item.Status() == transcript.ItemRunning {
 		return fmt.Errorf(
 			"sessions: terminalize parked Run tree %q: Running Item %q has no matching interrupt",
-			projection.owner.pending.Root().RunID,
+			p.owner.pending.Root().RunID,
 			item.ID(),
 		)
 	}
 	return nil
 }
 
-func (projection *parkedTerminalItemProjection) projectDrained(item transcript.Item) error {
-	settled, err := projection.owner.terminalDrainedItem(item)
+func (p *parkedTerminalItemProjection) projectDrained(item transcript.Item) error {
+	settled, err := p.owner.terminalDrainedItem(item)
 	if err != nil {
 		return err
 	}
-	projection.items = append(projection.items, settled)
-	delete(projection.drained, item.ID())
+	p.items = append(p.items, settled)
+	delete(p.drained, item.ID())
 	return nil
 }
 
-func (projection *parkedTerminalItemProjection) projectInterrupt(
+func (p *parkedTerminalItemProjection) projectInterrupt(
 	item transcript.Item,
 	request parkedInterrupt,
 ) error {
-	owner := projection.owner
+	owner := p.owner
 	if item.SessionID() != owner.sessionID || item.RunID() != request.runID {
 		return fmt.Errorf(
 			"sessions: terminalize parked Run tree %q: interrupt Item %q is not owned by Run %q",
@@ -229,23 +229,23 @@ func (projection *parkedTerminalItemProjection) projectInterrupt(
 	if err != nil {
 		return fmt.Errorf("sessions: withdraw prompt %q: %w", item.ID(), err)
 	}
-	projection.items = append(projection.items, change)
-	delete(projection.interrupts, item.ID())
+	p.items = append(p.items, change)
+	delete(p.interrupts, item.ID())
 	return nil
 }
 
-func (projection *parkedTerminalItemProjection) validateComplete() error {
-	if len(projection.interrupts) != 0 {
+func (p *parkedTerminalItemProjection) validateComplete() error {
+	if len(p.interrupts) != 0 {
 		return fmt.Errorf(
 			"sessions: terminalize parked Run tree %q: transcript is missing an interrupt Item",
-			projection.owner.pending.Root().RunID,
+			p.owner.pending.Root().RunID,
 		)
 	}
-	if len(projection.drained) != 0 {
+	if len(p.drained) != 0 {
 		return fmt.Errorf(
 			"sessions: terminalize parked Run tree %q: transcript is missing %d drained Tool Items",
-			projection.owner.pending.Root().RunID,
-			len(projection.drained),
+			p.owner.pending.Root().RunID,
+			len(p.drained),
 		)
 	}
 	return nil

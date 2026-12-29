@@ -42,7 +42,7 @@ func TestProviderFailureKeepsItsCauseWithoutPublishingCredentials(t *testing.T) 
 
 type sourceTransport func(*http.Request) (*http.Response, error)
 
-func (f sourceTransport) RoundTrip(request *http.Request) (*http.Response, error) { return f(request) }
+func (t sourceTransport) RoundTrip(request *http.Request) (*http.Response, error) { return t(request) }
 
 func TestProviderHTTPClientBlocksCredentialRedirectAcrossOrigins(t *testing.T) {
 	var targetHit atomic.Bool

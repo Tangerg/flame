@@ -21,7 +21,7 @@ func registerInputs(registry *Registry) {
 	}}, (*handler).GetInput)
 }
 
-func (s *handler) GetInput(ctx context.Context, in protocol.GetInputRequest) (*protocol.InputRecord, error) {
+func (h *handler) GetInput(ctx context.Context, in protocol.GetInputRequest) (*protocol.InputRecord, error) {
 	sessionID, err := sessionParameter(in.SessionID)
 	if err != nil {
 		return nil, err
@@ -30,15 +30,15 @@ func (s *handler) GetInput(ctx context.Context, in protocol.GetInputRequest) (*p
 	if err != nil {
 		return nil, err
 	}
-	input, err := s.Queries.Input(ctx, sessionID, in.HistoryID, itemID)
+	input, err := h.Queries.Input(ctx, sessionID, in.HistoryID, itemID)
 	if err != nil {
 		return nil, wireHistoryError(err)
 	}
-	return s.presentInput(ctx, in.SessionKey, input)
+	return h.presentInput(ctx, in.SessionKey, input)
 }
 
-func (s *handler) presentInput(ctx context.Context, key protocol.SessionKey, input sessions.InputRecord) (*protocol.InputRecord, error) {
-	blocks, err := s.items().blocks(ctx, key, input.ItemID.String(), input.Blocks)
+func (h *handler) presentInput(ctx context.Context, key protocol.SessionKey, input sessions.InputRecord) (*protocol.InputRecord, error) {
+	blocks, err := h.items().blocks(ctx, key, input.ItemID.String(), input.Blocks)
 	if err != nil {
 		return nil, err
 	}

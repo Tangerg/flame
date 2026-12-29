@@ -196,25 +196,25 @@ func entryWidth(width, depth int) int {
 	return max(1, width-entryPadding(width, depth).Size().X)
 }
 
-func (t *transcriptEntry) view(width int) kit.Stack {
-	box := kit.Box{Frame: kit.Frame{Border: kit.NoBorder, Padding: entryPadding(width, t.subagent.depth)}}
-	body := kit.Framed{Box: box, Body: t.content}
-	if prompt, ok := t.content.(*userMessageBlock); ok && prompt.speaker == selfSpeaker {
+func (e *transcriptEntry) view(width int) kit.Stack {
+	box := kit.Box{Frame: kit.Frame{Border: kit.NoBorder, Padding: entryPadding(width, e.subagent.depth)}}
+	body := kit.Framed{Box: box, Body: e.content}
+	if prompt, ok := e.content.(*userMessageBlock); ok && prompt.speaker == selfSpeaker {
 		body.Box.Theme.Surface = prompt.theme.Sunken
 	}
-	if !t.lead.headed {
-		return kit.Stack{kit.Gap(t.lead.gap), body}
+	if !e.lead.headed {
+		return kit.Stack{kit.Gap(e.lead.gap), body}
 	}
-	if t.subagent.depth > 0 {
+	if e.subagent.depth > 0 {
 		box.Padding.Left = max(box.Padding.Left-subagentInset, 0)
 	}
-	heading := kit.Framed{Box: box, Body: t.heading}
-	return kit.Stack{kit.Gap(t.lead.gap), heading, body}
+	heading := kit.Framed{Box: box, Body: e.heading}
+	return kit.Stack{kit.Gap(e.lead.gap), heading, body}
 }
 
-func (t *transcriptEntry) HeightForWidth(width int) int { return t.view(width).HeightForWidth(width) }
-func (t *transcriptEntry) Draw(view grid.View) {
+func (e *transcriptEntry) HeightForWidth(width int) int { return e.view(width).HeightForWidth(width) }
+func (e *transcriptEntry) Draw(view grid.View) {
 	width, _ := view.Size()
-	t.view(width).Draw(view)
+	e.view(width).Draw(view)
 }
-func (t *transcriptEntry) Rows(width int) []text.Row { return t.view(width).Rows(width) }
+func (e *transcriptEntry) Rows(width int) []text.Row { return e.view(width).Rows(width) }

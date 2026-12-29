@@ -111,15 +111,15 @@ func (b *Bindings) checkActivation(tx context.Context, id identity.InstallationI
 	return catalog.checkActivation(id)
 }
 
-func (catalog requirementCatalog) checkActivation(id identity.InstallationID) error {
-	snapshot, found := catalog.installations[id]
+func (c requirementCatalog) checkActivation(id identity.InstallationID) error {
+	snapshot, found := c.installations[id]
 	if !found {
 		return plugin.ErrStale
 	}
 	if _, serves := snapshot.Selected.Backend(); !serves || !snapshot.Installation.Enabled() {
 		return nil
 	}
-	_, err := catalog.graph(snapshot)
+	_, err := c.graph(snapshot)
 	if errors.Is(err, plugin.ErrUnavailable) {
 		return errors.Join(ErrDependencyMissing, err)
 	}

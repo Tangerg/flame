@@ -25,21 +25,21 @@ var fileKinds = wireVocabulary[workspace.FileEntryKind, protocol.FileKind]{
 	{workspace.FileEntrySymlink, protocol.FileEntrySymlink},
 }
 
-func (s *handler) fileRoot(ctx context.Context, id, name string) (session.Workspace, error) {
+func (h *handler) fileRoot(ctx context.Context, id, name string) (session.Workspace, error) {
 	if id == "" {
 		return session.Workspace{}, protocol.ErrInvalidParams
 	}
 	if name != "" && (!fs.ValidPath(name) || name == "." || strings.ContainsAny(name, "\\\x00")) {
 		return session.Workspace{}, protocol.ErrPathForbidden
 	}
-	source, err := s.WorkspaceDiscovery.Require(ctx, id)
+	source, err := h.WorkspaceDiscovery.Require(ctx, id)
 	if err != nil {
 		return session.Workspace{}, wireWorkspaceError(err)
 	}
 	return source, nil
 }
 
-func (s *handler) verifyFileRead(ctx context.Context, id string, err error) error {
+func (h *handler) verifyFileRead(ctx context.Context, id string, err error) error {
 	missing := errors.Is(err, fs.ErrNotExist)
 	switch {
 	case errors.Is(err, filesystem.ErrChanged):
@@ -50,7 +50,7 @@ func (s *handler) verifyFileRead(ctx context.Context, id string, err error) erro
 		return wireWorkspaceError(err)
 	}
 	// A file is only missing from a folder that is still there.
-	if _, err := s.WorkspaceDiscovery.Require(ctx, id); err != nil {
+	if _, err := h.WorkspaceDiscovery.Require(ctx, id); err != nil {
 		return wireWorkspaceError(err)
 	}
 	if missing {
@@ -59,20 +59,20 @@ func (s *handler) verifyFileRead(ctx context.Context, id string, err error) erro
 	return nil
 }
 
-func (s *handler) ListFiles(ctx context.Context, in protocol.ListFilesRequest) (*protocol.Files, error) {
-	limit, position, err := s.pageRequest(ctx, in.PageQuery)
+func (h *handler) ListFiles(ctx context.Context, in protocol.ListFilesRequest) (*protocol.Files, error) {
+	limit, position, err := h.pageRequest(ctx, in.PageQuery)
 	if err != nil {
 		return nil, err
 	}
-	root, err := s.fileRoot(ctx, in.WorkspaceID, in.Directory)
+	root, err := h.fileRoot(ctx, in.WorkspaceID, in.Directory)
 	if err != nil {
 		return nil, err
 	}
-	page, err := s.WorkspaceFiles.List(ctx, root, workspace.FileListInput{
+	page, err := h.WorkspaceFiles.List(ctx, root, workspace.FileListInput{
 		FileCatalogSelection: workspace.FileCatalogSelection{Path: in.Directory, Glob: in.Glob, IncludeIgnored: in.IncludeIgnored},
 		NameQuery:            in.NameQuery, Recursive: in.Recursive, Cursor: position, Limit: limit, Revision: in.Revision,
 	})
-	if err := s.verifyFileRead(ctx, in.WorkspaceID, err); err != nil {
+	if err := h.verifyFileRead(ctx, in.WorkspaceID, err); err != nil {
 		return nil, err
 	}
 	entries := make([]protocol.FileEntry, len(page.Entries))
@@ -83,16 +83,16 @@ func (s *handler) ListFiles(ctx context.Context, in protocol.ListFilesRequest) (
 		}
 		entries[i] = value
 	}
-	return &protocol.Files{Page: *protocol.NewPageWithCursor(entries, s.pageCursor(ctx, page.NextCursor)), Revision: page.Revision, Directory: in.Directory, Scanned: page.ScannedEntries, Excluded: page.ExcludedEntries, BudgetExhausted: page.BudgetExhausted}, nil
+	return &protocol.Files{Page: *protocol.NewPageWithCursor(entries, h.pageCursor(ctx, page.NextCursor)), Revision: page.Revision, Directory: in.Directory, Scanned: page.ScannedEntries, Excluded: page.ExcludedEntries, BudgetExhausted: page.BudgetExhausted}, nil
 }
 
-func (s *handler) ListFilePaths(ctx context.Context, in protocol.ListFilePathsRequest) (*protocol.FilePaths, error) {
-	root, err := s.fileRoot(ctx, in.WorkspaceID, in.Directory)
+func (h *handler) ListFilePaths(ctx context.Context, in protocol.ListFilePathsRequest) (*protocol.FilePaths, error) {
+	root, err := h.fileRoot(ctx, in.WorkspaceID, in.Directory)
 	if err != nil {
 		return nil, err
 	}
-	names, err := s.WorkspaceFiles.Names(ctx, root, in.Directory)
-	if err := s.verifyFileRead(ctx, in.WorkspaceID, err); err != nil {
+	names, err := h.WorkspaceFiles.Names(ctx, root, in.Directory)
+	if err := h.verifyFileRead(ctx, in.WorkspaceID, err); err != nil {
 		return nil, err
 	}
 	// JSON cannot carry a name in another encoding, and no request could ask for it.
@@ -100,7 +100,7 @@ func (s *handler) ListFilePaths(ctx context.Context, in protocol.ListFilePathsRe
 	return &protocol.FilePaths{Paths: paths, Truncated: names.Truncated}, nil
 }
 
-func (s *handler) ReadFile(ctx context.Context, in protocol.ReadFileRequest) (*protocol.FileRead, error) {
+func (h *handler) ReadFile(ctx context.Context, in protocol.ReadFileRequest) (*protocol.FileRead, error) {
 	mode := workspace.ReadText
 	switch in.Mode {
 	case protocol.ReadText:
@@ -115,20 +115,20 @@ func (s *handler) ReadFile(ctx context.Context, in protocol.ReadFileRequest) (*p
 	default:
 		return nil, protocol.ErrInvalidParams
 	}
-	root, err := s.fileRoot(ctx, in.WorkspaceID, in.Path)
+	root, err := h.fileRoot(ctx, in.WorkspaceID, in.Path)
 	if err != nil {
 		return nil, err
 	}
-	read, err := s.WorkspaceFiles.Read(ctx, root, workspace.FileReadPlan{
+	read, err := h.WorkspaceFiles.Read(ctx, root, workspace.FileReadPlan{
 		Path: in.Path, Version: in.Version, Mode: mode,
 		FirstLine: lo.FromPtr(in.FirstLine), LineCount: lo.FromPtr(in.LineCount), MaxBytes: lo.FromPtr(in.ByteLimit), FromEnd: in.FromEnd,
 	})
-	if err := s.verifyFileRead(ctx, in.WorkspaceID, err); err != nil {
+	if err := h.verifyFileRead(ctx, in.WorkspaceID, err); err != nil {
 		return nil, err
 	}
 	out := protocol.FileRead{Path: read.Path, Version: read.Version, Bytes: strconv.FormatInt(read.Size, 10), Range: protocol.Range{Start: strconv.FormatInt(read.Start, 10), End: strconv.FormatInt(read.End, 10)}}
 	if in.Mode == protocol.ReadRaw {
-		file, err := s.publishContent(ctx, "file", path.Base(read.Path), http.DetectContentType(read.Raw), read.Raw)
+		file, err := h.publishContent(ctx, "file", path.Base(read.Path), http.DetectContentType(read.Raw), read.Raw)
 		if err != nil {
 			return nil, err
 		}
@@ -140,22 +140,22 @@ func (s *handler) ReadFile(ctx context.Context, in protocol.ReadFileRequest) (*p
 	return &out, nil
 }
 
-func (s *handler) SearchFiles(ctx context.Context, in protocol.SearchFilesRequest) (*protocol.Search, error) {
+func (h *handler) SearchFiles(ctx context.Context, in protocol.SearchFilesRequest) (*protocol.Search, error) {
 	if in.In != protocol.SearchName && in.In != protocol.SearchContent {
 		return nil, protocol.ErrInvalidParams
 	}
-	limit, position, err := s.pageRequest(ctx, in.PageQuery)
+	limit, position, err := h.pageRequest(ctx, in.PageQuery)
 	if err != nil {
 		return nil, err
 	}
-	root, err := s.fileRoot(ctx, in.WorkspaceID, in.Directory)
+	root, err := h.fileRoot(ctx, in.WorkspaceID, in.Directory)
 	if err != nil {
 		return nil, err
 	}
-	result, err := s.WorkspaceFiles.Search(ctx, root, workspace.SearchInput{
+	result, err := h.WorkspaceFiles.Search(ctx, root, workspace.SearchInput{
 		Path: in.Directory, Query: in.Query, Names: in.In == protocol.SearchName, CaseSensitive: in.CaseSensitive, IncludeIgnored: in.IncludeIgnored, Limit: limit, ScanAll: in.ScanAll, Cursor: position, Revision: in.Revision,
 	})
-	if err := s.verifyFileRead(ctx, in.WorkspaceID, err); err != nil {
+	if err := h.verifyFileRead(ctx, in.WorkspaceID, err); err != nil {
 		return nil, err
 	}
 	entries := make([]protocol.Match, len(result.Matches))
@@ -166,7 +166,7 @@ func (s *handler) SearchFiles(ctx context.Context, in protocol.SearchFilesReques
 		}
 	}
 	coverage := result.Coverage
-	out := protocol.Search{Page: *protocol.NewPageWithCursor(entries, s.pageCursor(ctx, result.NextCursor)), Revision: result.Revision, ScannedPaths: coverage.ScannedFiles + coverage.SkippedFiles, SkippedFiles: coverage.SkippedFiles, SourceBytes: strconv.FormatInt(coverage.SourceBytes, 10), RemainingPaths: coverage.RemainingPaths, Partial: !coverage.Complete()}
+	out := protocol.Search{Page: *protocol.NewPageWithCursor(entries, h.pageCursor(ctx, result.NextCursor)), Revision: result.Revision, ScannedPaths: coverage.ScannedFiles + coverage.SkippedFiles, SkippedFiles: coverage.SkippedFiles, SourceBytes: strconv.FormatInt(coverage.SourceBytes, 10), RemainingPaths: coverage.RemainingPaths, Partial: !coverage.Complete()}
 	if coverage.RemainingPaths != 0 {
 		out.Reason = protocol.PartialBudget
 	} else if coverage.SkippedFiles != 0 {

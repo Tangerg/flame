@@ -355,25 +355,25 @@ func newLiveSearch(stack *workspaceScene, theme kit.Theme, tasks taskRunner, she
 	return p
 }
 
-func (p *liveSearch) find(query string) {
+func (s *liveSearch) find(query string) {
 	if query == "" {
-		p.show()
+		s.show()
 		return
 	}
-	view := p.transcript()
+	view := s.transcript()
 	view.search.begin(view.content, query)
 }
 
-func (p *liveSearch) clear() {
-	view := p.transcript()
+func (s *liveSearch) clear() {
+	view := s.transcript()
 	view.search.begin(view.content, "")
-	p.config.accept()
+	s.config.accept()
 }
 
-func (p *liveSearch) step(delta int) {
-	view := p.transcript()
+func (s *liveSearch) step(delta int) {
+	view := s.transcript()
 	if view.search.Query() == "" {
-		p.show()
+		s.show()
 	} else if view.search.Step(view.content, delta) {
 		view.selectSearchMatch()
 	}
@@ -390,16 +390,16 @@ func (t *transcriptView) selectSearchMatch() {
 	}
 }
 
-func (p *liveSearch) listen() {
-	view := p.transcript()
-	p.tasks.watchSearch(searchOperation, &view.search, func() *base.Transcript { return view.content }, func(update base.SearchUpdate) {
+func (s *liveSearch) listen() {
+	view := s.transcript()
+	s.tasks.watchSearch(searchOperation, &view.search, func() *base.Transcript { return view.content }, func(update base.SearchUpdate) {
 		navigate := update.Initial || view.search.selectAfterScan
 		view.search.selectAfterScan = false
 		if view.search.preview != nil {
 			return
 		}
 		if update.Err != nil {
-			warnFailed(p.config.notices, searchConversation, update.Err)
+			warnFailed(s.config.notices, searchConversation, update.Err)
 		} else if navigate {
 			view.selectSearchMatch()
 		}

@@ -44,10 +44,10 @@ type encodedSizeLimit struct {
 	data      bytes.Buffer
 }
 
-func (w *encodedSizeLimit) Write(value []byte) (int, error) {
-	if len(value) > w.remaining {
+func (l *encodedSizeLimit) Write(value []byte) (int, error) {
+	if len(value) > l.remaining {
 		return 0, sessions.ErrExportTooLarge
 	}
-	w.remaining -= len(value)
-	return w.data.Write(value)
+	l.remaining -= len(value)
+	return l.data.Write(value)
 }

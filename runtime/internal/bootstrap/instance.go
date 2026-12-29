@@ -117,25 +117,25 @@ func prepareInstance(ctx context.Context, cfg InstanceConfig) (_ assemblyConfig,
 	return assembly, settings, nil
 }
 
-func (h *Instance) start(ctx context.Context, build string) error {
-	if err := h.application.recoverStartup(ctx); err != nil {
+func (i *Instance) start(ctx context.Context, build string) error {
+	if err := i.application.recoverStartup(ctx); err != nil {
 		return err
 	}
-	if err := h.bindEndpoint(build); err != nil {
+	if err := i.bindEndpoint(build); err != nil {
 		return err
 	}
-	if err := h.Endpoint().RecoverCommands(ctx); err != nil {
+	if err := i.Endpoint().RecoverCommands(ctx); err != nil {
 		return err
 	}
-	if err := h.publishHostServices(); err != nil {
+	if err := i.publishHostServices(); err != nil {
 		return err
 	}
 	// Backend host units serve the delivery endpoint only from here on, so only
 	// now may uncertain-execution revival query their backends.
-	if err := h.recoverExecutions(ctx); err != nil {
+	if err := i.recoverExecutions(ctx); err != nil {
 		return err
 	}
-	h.startWorkers()
+	i.startWorkers()
 	return nil
 }
 

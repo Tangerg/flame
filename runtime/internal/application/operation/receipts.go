@@ -73,18 +73,18 @@ type CommandEvidence struct {
 
 // AwaitedDispatch names the dispatch that can still bring the result of the
 // command under key. It is empty once the result is recorded.
-func (r CommandEvidence) AwaitedDispatch(key string) string {
+func (e CommandEvidence) AwaitedDispatch(key string) string {
 	switch {
-	case r.External && len(r.Payload) == 0:
+	case e.External && len(e.Payload) == 0:
 		return key
-	case r.Plugin != nil && r.Plugin.Snapshot().Phase == plugin.CommandDispatched:
-		return r.Plugin.Snapshot().ID()
+	case e.Plugin != nil && e.Plugin.Snapshot().Phase == plugin.CommandDispatched:
+		return e.Plugin.Snapshot().ID()
 	default:
 		return ""
 	}
 }
 
-func (r CommandEvidence) Retired() bool { return r.Plugin != nil && r.Plugin.Retired() }
+func (e CommandEvidence) Retired() bool { return e.Plugin != nil && e.Plugin.Retired() }
 
 // Wakeups only invalidate reads. A subscriber must re-read the committed key
 // after every wakeup, including wakeups caused by other commands.

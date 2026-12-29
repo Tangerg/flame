@@ -92,11 +92,11 @@ type observedSessionCreations struct {
 	created chan<- protocol.Session
 }
 
-func (r *observedSessionCreations) CreateSession(ctx context.Context, workspacePath string) (protocol.Session, error) {
-	session, err := r.Connection.CreateSession(ctx, workspacePath)
+func (c *observedSessionCreations) CreateSession(ctx context.Context, workspacePath string) (protocol.Session, error) {
+	session, err := c.Connection.CreateSession(ctx, workspacePath)
 	if err == nil {
 		select {
-		case r.created <- session:
+		case c.created <- session:
 		case <-ctx.Done():
 		}
 	}

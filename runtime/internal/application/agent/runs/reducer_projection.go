@@ -25,8 +25,8 @@ func (r *reducer) newEventCommit() *EventCommit {
 	}
 }
 
-func (p *reduction) completeItem(write ItemWrite) {
-	p.commit.Items = append(p.commit.Items, write)
+func (r *reduction) completeItem(write ItemWrite) {
+	r.commit.Items = append(r.commit.Items, write)
 }
 
 func (r *reducer) settleItem(p *reduction, settlement transcript.Replacement, paths []string) {

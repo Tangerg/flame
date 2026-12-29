@@ -28,16 +28,16 @@ type TrajectoryModelCall struct{ modelcall.Record }
 
 type TrajectoryItem struct{ Item ItemRecord }
 
-func (s TrajectoryRun) Position() TrajectoryPosition {
-	return TrajectoryPosition{OccurredAt: s.Run.CreatedAt(), Kind: TrajectoryKindRun, ID: s.Run.ID().String()}
+func (r TrajectoryRun) Position() TrajectoryPosition {
+	return TrajectoryPosition{OccurredAt: r.Run.CreatedAt(), Kind: TrajectoryKindRun, ID: r.Run.ID().String()}
 }
 
-func (s TrajectoryModelCall) Position() TrajectoryPosition {
-	return TrajectoryPosition{OccurredAt: s.StartedAt, Kind: TrajectoryKindModelCall, ID: s.ID}
+func (c TrajectoryModelCall) Position() TrajectoryPosition {
+	return TrajectoryPosition{OccurredAt: c.StartedAt, Kind: TrajectoryKindModelCall, ID: c.ID}
 }
 
-func (s TrajectoryItem) Position() TrajectoryPosition {
-	return TrajectoryPosition{OccurredAt: s.Item.OccurredAt(), Kind: TrajectoryKindItem, ID: s.Item.ID().String()}
+func (i TrajectoryItem) Position() TrajectoryPosition {
+	return TrajectoryPosition{OccurredAt: i.Item.OccurredAt(), Kind: TrajectoryKindItem, ID: i.Item.ID().String()}
 }
 
 type TrajectoryPosition struct {

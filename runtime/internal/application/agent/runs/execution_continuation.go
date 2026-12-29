@@ -21,26 +21,26 @@ func (r WaitingSubtreeCancellationRequest) ExecutorRef() ExecutorRef {
 	return ExecutorRef{SessionID: r.continuation.Session.ID(), ExecutorID: r.continuation.ExecutorID}
 }
 
-func (w ExecutionContinuation) cancelChild(target identity.RunID, reason string) (WaitingSubtreeCancellationRequest, error) {
-	for _, member := range w.Members {
+func (c ExecutionContinuation) cancelChild(target identity.RunID, reason string) (WaitingSubtreeCancellationRequest, error) {
+	for _, member := range c.Members {
 		if member.RunID != target {
 			continue
 		}
 		if member.ParentRunID.IsZero() {
 			return WaitingSubtreeCancellationRequest{}, errors.New("runs: waiting subtree target is the root member")
 		}
-		return WaitingSubtreeCancellationRequest{continuation: w, memberID: member.MemberID, reason: reason}, nil
+		return WaitingSubtreeCancellationRequest{continuation: c, memberID: member.MemberID, reason: reason}, nil
 	}
 	return WaitingSubtreeCancellationRequest{}, fmt.Errorf("runs: waiting subtree target %q is absent from the continuation", target)
 }
 
-func (w WaitingSubtreeCancellationRequest) Continuation() ExecutionContinuation {
-	return w.continuation.Clone()
+func (r WaitingSubtreeCancellationRequest) Continuation() ExecutionContinuation {
+	return r.continuation.Clone()
 }
 
-func (w WaitingSubtreeCancellationRequest) MemberID() string { return w.memberID }
+func (r WaitingSubtreeCancellationRequest) MemberID() string { return r.memberID }
 
-func (w WaitingSubtreeCancellationRequest) Reason() string { return w.reason }
+func (r WaitingSubtreeCancellationRequest) Reason() string { return r.reason }
 
 func NewExecutionContinuation(draft ExecutionContinuation) (ExecutionContinuation, error) {
 	continuation := draft.Clone()
@@ -50,14 +50,14 @@ func NewExecutionContinuation(draft ExecutionContinuation) (ExecutionContinuatio
 	return continuation, nil
 }
 
-func (w ExecutionContinuation) Clone() ExecutionContinuation {
-	w.Members = append([]ExecutionMember(nil), w.Members...)
-	for index := range w.Members {
-		w.Members[index].DrainedTools = slices.Clone(w.Members[index].DrainedTools)
+func (c ExecutionContinuation) Clone() ExecutionContinuation {
+	c.Members = append([]ExecutionMember(nil), c.Members...)
+	for index := range c.Members {
+		c.Members[index].DrainedTools = slices.Clone(c.Members[index].DrainedTools)
 	}
-	w.Checkpoint = w.Checkpoint.Clone()
-	w.Capabilities = w.Capabilities.Clone()
-	return w
+	c.Checkpoint = c.Checkpoint.Clone()
+	c.Capabilities = c.Capabilities.Clone()
+	return c
 }
 
 func waitingContinuationFromPending(
@@ -104,51 +104,51 @@ func waitingMembersFromPending(pending Pending, runs map[identity.RunID]run.Run)
 	return members, nil
 }
 
-func (w ExecutionMember) Validate() error {
-	if err := w.RunID.Validate(); err != nil {
+func (m ExecutionMember) Validate() error {
+	if err := m.RunID.Validate(); err != nil {
 		return fmt.Errorf("runs: waiting member: %w", err)
 	}
-	if err := ValidateMember(w.MemberID); err != nil {
+	if err := ValidateMember(m.MemberID); err != nil {
 		return fmt.Errorf("runs: waiting member: %w", err)
 	}
-	if (w.ParentRunID.IsZero()) != (w.SpawnedByItemID.IsZero()) {
+	if (m.ParentRunID.IsZero()) != (m.SpawnedByItemID.IsZero()) {
 		return errors.New("runs: waiting member child lineage is incomplete")
 	}
-	if !w.ParentRunID.IsZero() {
-		if err := w.ParentRunID.Validate(); err != nil {
+	if !m.ParentRunID.IsZero() {
+		if err := m.ParentRunID.Validate(); err != nil {
 			return fmt.Errorf("runs: waiting member parent: %w", err)
 		}
-		if err := w.SpawnedByItemID.Validate(); err != nil {
+		if err := m.SpawnedByItemID.Validate(); err != nil {
 			return fmt.Errorf("runs: waiting member spawned-by: %w", err)
 		}
 	}
-	if w.ParentRunID == w.RunID {
+	if m.ParentRunID == m.RunID {
 		return errors.New("runs: waiting member refers to itself as parent")
 	}
-	if err := w.ModelSelection.ValidateExact(); err != nil {
+	if err := m.ModelSelection.ValidateExact(); err != nil {
 		return fmt.Errorf("runs: waiting member: %w", err)
 	}
-	if err := validateDrainedTools(w.DrainedTools); err != nil {
+	if err := validateDrainedTools(m.DrainedTools); err != nil {
 		return fmt.Errorf("runs: waiting member tools: %w", err)
 	}
 	return nil
 }
 
-func (w ExecutionContinuation) Validate() error {
-	if err := validateExecutionContinuationEnvelope(w); err != nil {
+func (c ExecutionContinuation) Validate() error {
+	if err := validateExecutionContinuationEnvelope(c); err != nil {
 		return err
 	}
-	topology, err := buildExecutionContinuationTopology(w)
+	topology, err := buildExecutionContinuationTopology(c)
 	if err != nil {
 		return err
 	}
-	if err := validateExecutionContinuationOrder(w.Members, topology.tree.Postorder()); err != nil {
+	if err := validateExecutionContinuationOrder(c.Members, topology.tree.Postorder()); err != nil {
 		return err
 	}
-	if len(w.Members) > 1 && !w.Capabilities.ChildRuns {
+	if len(c.Members) > 1 && !c.Capabilities.ChildRuns {
 		return errors.New("runs: waiting continuation has child members without child-Run capability")
 	}
-	return w.Checkpoint.ValidateOwnership(topology.rootMemberID, w.Session.ID())
+	return c.Checkpoint.ValidateOwnership(topology.rootMemberID, c.Session.ID())
 }
 
 func validateExecutionContinuationEnvelope(continuation ExecutionContinuation) error {
@@ -234,9 +234,9 @@ func validateExecutionContinuationOrder(members []ExecutionMember, canonicalRunI
 	return nil
 }
 
-func (w ExecutionContinuation) RootModelSelection() flamemodel.Selection {
-	for _, member := range w.Members {
-		if member.RunID == w.RootRunID {
+func (c ExecutionContinuation) RootModelSelection() flamemodel.Selection {
+	for _, member := range c.Members {
+		if member.RunID == c.RootRunID {
 			return member.ModelSelection
 		}
 	}

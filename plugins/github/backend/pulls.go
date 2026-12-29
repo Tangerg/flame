@@ -19,13 +19,13 @@ type branchWire struct {
 	} `json:"repo"`
 }
 
-func (wire branchWire) admit() (contractwire.Branch, error) {
-	if wire.Ref == "" || wire.SHA == "" {
+func (w branchWire) admit() (contractwire.Branch, error) {
+	if w.Ref == "" || w.SHA == "" {
 		return contractwire.Branch{}, errors.New("github: incomplete pull request branch")
 	}
-	result := contractwire.Branch{Label: wire.Label, Ref: wire.Ref, SHA: wire.SHA}
-	if wire.Repo != nil {
-		repository, err := newRepository(wire.Repo.FullName)
+	result := contractwire.Branch{Label: w.Label, Ref: w.Ref, SHA: w.SHA}
+	if w.Repo != nil {
+		repository, err := newRepository(w.Repo.FullName)
 		if err != nil {
 			return contractwire.Branch{}, errors.New("github: invalid pull request branch repository")
 		}
@@ -55,11 +55,11 @@ type pullWire struct {
 	ChangedFiles        *int64             `json:"changed_files"`
 }
 
-func (wire pullWire) validate() error {
-	if wire.Number <= 0 || wire.Title == "" || wire.URL == "" || wire.UpdatedAt.IsZero() || !wire.State.Valid() || wire.Draft == nil || wire.Head == nil || wire.Base == nil {
+func (w pullWire) validate() error {
+	if w.Number <= 0 || w.Title == "" || w.URL == "" || w.UpdatedAt.IsZero() || !w.State.Valid() || w.Draft == nil || w.Head == nil || w.Base == nil {
 		return errors.New("github: incomplete pull request representation")
 	}
-	for _, count := range []*int64{wire.Additions, wire.Deletions, wire.ChangedFiles} {
+	for _, count := range []*int64{w.Additions, w.Deletions, w.ChangedFiles} {
 		if count != nil && *count < 0 {
 			return errors.New("github: invalid pull request change count")
 		}
@@ -67,25 +67,25 @@ func (wire pullWire) validate() error {
 	return nil
 }
 
-func (wire pullWire) admit(repository repository) (contractwire.PullRequest, error) {
-	if err := wire.validate(); err != nil {
+func (w pullWire) admit(repository repository) (contractwire.PullRequest, error) {
+	if err := w.validate(); err != nil {
 		return contractwire.PullRequest{}, err
 	}
-	head, err := wire.Head.admit()
+	head, err := w.Head.admit()
 	if err != nil {
 		return contractwire.PullRequest{}, err
 	}
-	base, err := wire.Base.admit()
+	base, err := w.Base.admit()
 	if err != nil {
 		return contractwire.PullRequest{}, err
 	}
 	if base.Repository == nil || *base.Repository != repository.String() {
 		return contractwire.PullRequest{}, errors.New("github: returned pull request repository differs")
 	}
-	result := contractwire.PullRequest{Repository: repository.String(), Number: wire.Number, Title: wire.Title, State: wire.State, URL: wire.URL, Author: author(wire.User), Draft: *wire.Draft, Head: head, Base: base, UpdatedAt: wire.UpdatedAt, MergedAt: wire.MergedAt, Mergeable: wire.Mergeable, MergeableState: wire.MergeableState, Additions: wire.Additions, Deletions: wire.Deletions, ChangedFiles: wire.ChangedFiles}
-	result.MaintainerCanModify = wire.MaintainerCanModify
-	if wire.Body != nil {
-		result.Body = *wire.Body
+	result := contractwire.PullRequest{Repository: repository.String(), Number: w.Number, Title: w.Title, State: w.State, URL: w.URL, Author: author(w.User), Draft: *w.Draft, Head: head, Base: base, UpdatedAt: w.UpdatedAt, MergedAt: w.MergedAt, Mergeable: w.Mergeable, MergeableState: w.MergeableState, Additions: w.Additions, Deletions: w.Deletions, ChangedFiles: w.ChangedFiles}
+	result.MaintainerCanModify = w.MaintainerCanModify
+	if w.Body != nil {
+		result.Body = *w.Body
 	}
 	return result, nil
 }

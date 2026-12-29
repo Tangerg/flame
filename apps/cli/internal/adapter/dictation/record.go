@@ -132,27 +132,27 @@ type recognitionUpdates struct {
 	result   *capture.Writer
 }
 
-func (w *recognitionUpdates) Write(data []byte) (int, error) {
-	w.pending = append(w.pending, data...)
+func (u *recognitionUpdates) Write(data []byte) (int, error) {
+	u.pending = append(u.pending, data...)
 	for {
-		line, rest, found := bytes.Cut(w.pending, []byte{'\n'})
+		line, rest, found := bytes.Cut(u.pending, []byte{'\n'})
 		if len(line) > authoring.MaxMessageTextBytes {
 			return 0, errors.New("dictation exceeds the prompt limit")
 		}
 		if !found {
 			return len(data), nil
 		}
-		w.pending = rest
+		u.pending = rest
 		if len(line) == 0 {
 			continue
 		}
 		switch line[0] {
 		case '=':
-			_, _ = w.result.Write(line[1:])
+			_, _ = u.result.Write(line[1:])
 		case '!':
-			w.failure = string(line[1:])
+			u.failure = string(line[1:])
 		case '+':
-			w.progress(string(line[1:]))
+			u.progress(string(line[1:]))
 		default:
 			return 0, errors.New("unexpected response from local recognizer")
 		}

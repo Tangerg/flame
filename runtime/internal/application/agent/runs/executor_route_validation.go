@@ -9,14 +9,14 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 )
 
-func (p reduction) validateRoute(route *executorRoute, sessionID identity.SessionID) error {
+func (r reduction) validateRoute(route *executorRoute, sessionID identity.SessionID) error {
 	if route == nil || route.runID.IsZero() || route.segmentID.IsZero() {
 		return fmt.Errorf("%w: executor route has incomplete run or segment identity", errReducerInvariant)
 	}
 	if err := route.lineage.Validate(route.runID); err != nil {
 		return fmt.Errorf("%w: executor route %q lineage: %w", errReducerInvariant, route.runID, err)
 	}
-	return validateRouteCommit(route, sessionID, p.commit)
+	return validateRouteCommit(route, sessionID, r.commit)
 }
 
 func validateRouteCommit(route *executorRoute, sessionID identity.SessionID, commit *EventCommit) error {

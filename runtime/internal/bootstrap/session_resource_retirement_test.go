@@ -108,11 +108,11 @@ type retirementLedger struct {
 	beforeComplete func()
 }
 
-func (s retirementLedger) Complete(ctx context.Context, value sessions.ResourceRetirement) error {
-	if s.beforeComplete != nil {
-		s.beforeComplete()
+func (l retirementLedger) Complete(ctx context.Context, value sessions.ResourceRetirement) error {
+	if l.beforeComplete != nil {
+		l.beforeComplete()
 	}
-	return s.ResourceRetirementStore.Complete(ctx, value)
+	return l.ResourceRetirementStore.Complete(ctx, value)
 }
 
 type retirementWrites struct {
@@ -120,12 +120,12 @@ type retirementWrites struct {
 	afterDelete func()
 }
 
-func (s retirementWrites) ApplyDelete(ctx context.Context, value sessions.DeletePlan) error {
-	if err := s.SessionStores.ApplyDelete(ctx, value); err != nil {
+func (w retirementWrites) ApplyDelete(ctx context.Context, value sessions.DeletePlan) error {
+	if err := w.SessionStores.ApplyDelete(ctx, value); err != nil {
 		return err
 	}
-	if s.afterDelete != nil {
-		s.afterDelete()
+	if w.afterDelete != nil {
+		w.afterDelete()
 	}
 	return nil
 }

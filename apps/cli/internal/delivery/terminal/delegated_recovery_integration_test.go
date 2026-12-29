@@ -162,12 +162,12 @@ type observedAnswers struct {
 	observed  chan workbench.PendingAnswers
 }
 
-func (r *observedAnswers) RespondRun(decisions conversation.InterruptDecisions) mutation.Delivery[runworkflow.Admission] {
-	delivery := r.Connection.RespondRun(decisions)
+func (a *observedAnswers) RespondRun(decisions conversation.InterruptDecisions) mutation.Delivery[runworkflow.Admission] {
+	delivery := a.Connection.RespondRun(decisions)
 	send := delivery.Send
 	delivery.Send = func(ctx context.Context, id mutation.CommandID) (runworkflow.Admission, error) {
-		if pending, found := r.workbench().PendingAnswers(r.sessionID); found && pending.ID == id {
-			r.observed <- pending
+		if pending, found := a.workbench().PendingAnswers(a.sessionID); found && pending.ID == id {
+			a.observed <- pending
 		}
 		return send(ctx, id)
 	}

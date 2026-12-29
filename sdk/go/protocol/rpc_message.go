@@ -19,7 +19,7 @@ func EncodeRPCRequest(id jsonrpc.ID, name string, parameters any, options Comman
 
 // A local call has no transport ID. Count the shortest valid one and its
 // command metadata without re-encoding the validated business document.
-func (members WireMembers) RequestBytes(name string, options CommandOptions) (int, error) {
+func (m WireMembers) RequestBytes(name string, options CommandOptions) (int, error) {
 	id, err := jsonrpc.MakeID("1")
 	if err != nil {
 		return 0, err
@@ -28,7 +28,7 @@ func (members WireMembers) RequestBytes(name string, options CommandOptions) (in
 	if err != nil {
 		return 0, err
 	}
-	fields := len(members.document) - len("{}")
+	fields := len(m.document) - len("{}")
 	if fields > 0 && options.IdempotencyKey != "" {
 		fields++
 	}

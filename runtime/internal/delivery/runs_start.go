@@ -34,14 +34,14 @@ func startAdmission(evidence operation.CommandEvidence) (*protocol.Started, erro
 	}, nil
 }
 
-func (s *handler) admitStart(ctx context.Context, in protocol.StartRunRequest, intent runs.CommandIdentity) error {
+func (h *handler) admitStart(ctx context.Context, in protocol.StartRunRequest, intent runs.CommandIdentity) error {
 	command := runs.StartCommand{Acceptance: &intent}
 	switch target := in.Target; target.Kind {
 	case protocol.StartNew:
 		if target.Opening == nil {
 			return protocol.ErrInvalidParams
 		}
-		draft, err := s.sessionDraft(ctx, *target.Opening)
+		draft, err := h.sessionDraft(ctx, *target.Opening)
 		if err != nil {
 			return err
 		}
@@ -51,14 +51,14 @@ func (s *handler) admitStart(ctx context.Context, in protocol.StartRunRequest, i
 		if err != nil {
 			return err
 		}
-		info, err := s.Sessions.Info(ctx, id)
+		info, err := h.Sessions.Info(ctx, id)
 		if err != nil {
 			return wireSessionErr(err)
 		}
 		if info.HistoryID != target.HistoryID {
 			return protocol.ErrHistoryChanged
 		}
-		action, basis, err := s.startAction(ctx, info)
+		action, basis, err := h.startAction(ctx, info)
 		if err != nil {
 			return err
 		}
@@ -83,12 +83,12 @@ func (s *handler) admitStart(ctx context.Context, in protocol.StartRunRequest, i
 			command.MaxModelCalls = *options.MaxModelCalls
 		}
 	}
-	input, err := s.decodeRunInput(ctx, in.Input)
+	input, err := h.decodeRunInput(ctx, in.Input)
 	if err != nil {
 		return err
 	}
 	command.Input = input
-	command.Capabilities = s.runCapabilities()
+	command.Capabilities = h.runCapabilities()
 	// Host-owned preparation runs with its own authority. The opening
 	// transaction rechecks the caller's grant before committing the work.
 	opening, actor := operation.DetachActor(ctx)
@@ -98,7 +98,7 @@ func (s *handler) admitStart(ctx context.Context, in protocol.StartRunRequest, i
 			return err
 		}
 	}
-	if _, err := s.RunOpenings.Start(opening, command); err != nil {
+	if _, err := h.RunOpenings.Start(opening, command); err != nil {
 		return wireRunStartErr(err)
 	}
 	return nil
@@ -146,7 +146,7 @@ func bindTrigger(command *runs.StartCommand, trigger protocol.Trigger) error {
 	return nil
 }
 
-func (s *handler) decodeRunInput(ctx context.Context, blocks []protocol.InputBlock) ([]transcript.ContentBlock, error) {
+func (h *handler) decodeRunInput(ctx context.Context, blocks []protocol.InputBlock) ([]transcript.ContentBlock, error) {
 	input := make([]transcript.ContentBlock, len(blocks))
 	var bytes int64
 	for i, block := range blocks {
@@ -154,7 +154,7 @@ func (s *handler) decodeRunInput(ctx context.Context, blocks []protocol.InputBlo
 		case protocol.InputText:
 			input[i] = transcript.ContentBlock{Kind: transcript.TextContent, Text: block.Text}
 		case protocol.InputImage, protocol.InputAttachment:
-			value, err := s.readContent(ctx, block.Ref)
+			value, err := h.readContent(ctx, block.Ref)
 			if err != nil {
 				if errors.Is(err, ErrContentGone) {
 					return nil, protocol.ErrInputInvalid

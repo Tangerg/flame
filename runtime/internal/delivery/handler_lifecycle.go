@@ -22,7 +22,7 @@ func (e *Endpoint) RuntimeInfo() protocol.RuntimeInfo {
 	return protocol.RuntimeInfo{Product: "flame", Revision: protocol.Version, Build: e.target.server.Build}
 }
 
-func (registry *Registry) discover(s *handler, ctx context.Context, _ struct{}) (*protocol.DiscoverResponse, error) {
+func (r *Registry) discover(s *handler, ctx context.Context, _ struct{}) (*protocol.DiscoverResponse, error) {
 	actor, err := callerActor(ctx)
 	if err != nil {
 		return nil, err
@@ -49,9 +49,9 @@ func (registry *Registry) discover(s *handler, ctx context.Context, _ struct{}) 
 			features = []string{}
 		}
 	}
-	methods := make([]string, 0, len(registry.names))
-	for _, name := range registry.names {
-		meta := registry.byName[name].Meta
+	methods := make([]string, 0, len(r.names))
+	for _, name := range r.names {
+		meta := r.byName[name].Meta
 		if meta.serves(ctx) && meta.available(features) {
 			methods = append(methods, name.String())
 		}

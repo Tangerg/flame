@@ -59,14 +59,14 @@ type ToolCallBody struct {
 	AcknowledgedAt time.Time
 }
 
-func (p ToolCallBody) OutcomeUnknown() bool {
-	return p.Failure != nil && p.Failure.Kind == tool.FailureUnknown
+func (b ToolCallBody) OutcomeUnknown() bool {
+	return b.Failure != nil && b.Failure.Kind == tool.FailureUnknown
 }
 
 // Denied reports that a person refused the call, which then never ran. Their
 // decision holds the reason, however the Run ended.
-func (p ToolCallBody) Denied() bool {
-	return p.Approval != nil && p.Approval.Decision() == approval.Deny
+func (b ToolCallBody) Denied() bool {
+	return b.Approval != nil && b.Approval.Decision() == approval.Deny
 }
 
 type CompactionBody struct{ conversation.Compaction }
@@ -78,127 +78,127 @@ func (QuestionBody) Kind() ItemKind     { return QuestionItem }
 func (ToolCallBody) Kind() ItemKind     { return ToolCall }
 func (CompactionBody) Kind() ItemKind   { return Compaction }
 
-func (p UserMessageBody) validate(status ItemStatus, _ time.Time) error {
+func (b UserMessageBody) validate(status ItemStatus, _ time.Time) error {
 	if status != ItemCompleted {
 		return errors.New("transcript: userMessage must be complete")
 	}
-	switch p.Origin {
+	switch b.Origin {
 	case UserInputOpening, UserInputResume, UserInputSteer:
 	default:
-		return fmt.Errorf("transcript: unknown user input origin %q", p.Origin)
+		return fmt.Errorf("transcript: unknown user input origin %q", b.Origin)
 	}
-	return validateMessageContent(p.Content, ContentBlock.ValidateUserInput)
+	return validateMessageContent(b.Content, ContentBlock.ValidateUserInput)
 }
 
-func (p AgentMessageBody) validate(status ItemStatus, _ time.Time) error {
+func (b AgentMessageBody) validate(status ItemStatus, _ time.Time) error {
 	if status != ItemCompleted && status != ItemIncomplete {
 		return errors.New("transcript: agentMessage must be complete or incomplete")
 	}
-	if !p.Phase.Valid() {
-		return fmt.Errorf("transcript: unknown AgentMessage phase %q", p.Phase)
+	if !b.Phase.Valid() {
+		return fmt.Errorf("transcript: unknown AgentMessage phase %q", b.Phase)
 	}
-	return validateMessageContent(p.Content, ContentBlock.Validate)
+	return validateMessageContent(b.Content, ContentBlock.Validate)
 }
 
-func (p ReasoningBody) validate(status ItemStatus, _ time.Time) error {
+func (b ReasoningBody) validate(status ItemStatus, _ time.Time) error {
 	if status != ItemCompleted && status != ItemIncomplete {
 		return errors.New("transcript: reasoning must be complete or incomplete")
 	}
-	if p.Text == "" {
+	if b.Text == "" {
 		return errors.New("transcript: reasoning has no text")
 	}
 	return nil
 }
 
-func (p QuestionBody) validate(status ItemStatus, _ time.Time) error {
+func (b QuestionBody) validate(status ItemStatus, _ time.Time) error {
 	if status != ItemCompleted {
 		return errors.New("transcript: question must be complete")
 	}
-	return p.Question.Validate()
+	return b.Question.Validate()
 }
 
-func (p ToolCallBody) validate(status ItemStatus, occurredAt time.Time) error {
-	if err := p.Invocation.Validate(status == ItemRunning); err != nil {
+func (b ToolCallBody) validate(status ItemStatus, occurredAt time.Time) error {
+	if err := b.Invocation.Validate(status == ItemRunning); err != nil {
 		return err
 	}
-	if p.Approval != nil && !p.Approval.Decision().Valid() {
+	if b.Approval != nil && !b.Approval.Decision().Valid() {
 		return errors.New("transcript: Tool approval requires a decision")
 	}
-	if p.Failure != nil {
-		if err := p.Failure.Validate(); err != nil {
+	if b.Failure != nil {
+		if err := b.Failure.Validate(); err != nil {
 			return fmt.Errorf("transcript: Tool failure: %w", err)
 		}
 	}
-	if err := p.validateTerminalFacts(status); err != nil {
+	if err := b.validateTerminalFacts(status); err != nil {
 		return err
 	}
-	if err := p.validateAcknowledgement(); err != nil {
+	if err := b.validateAcknowledgement(); err != nil {
 		return err
 	}
-	return p.validateTiming(occurredAt)
+	return b.validateTiming(occurredAt)
 }
 
-func (p ToolCallBody) validateAcknowledgement() error {
-	if p.AcknowledgedAt.IsZero() {
+func (b ToolCallBody) validateAcknowledgement() error {
+	if b.AcknowledgedAt.IsZero() {
 		return nil
 	}
-	if !p.OutcomeUnknown() {
+	if !b.OutcomeUnknown() {
 		return errors.New("transcript: only an unknown ToolCall outcome can be acknowledged")
 	}
-	if p.AcknowledgedAt.Before(p.FinishedAt) {
+	if b.AcknowledgedAt.Before(b.FinishedAt) {
 		return errors.New("transcript: ToolCall acknowledgement precedes its end")
 	}
-	return instant.Validate(p.AcknowledgedAt)
+	return instant.Validate(b.AcknowledgedAt)
 }
 
-func (p ToolCallBody) validateTerminalFacts(status ItemStatus) error {
+func (b ToolCallBody) validateTerminalFacts(status ItemStatus) error {
 	switch status {
 	case ItemRunning:
-		if !p.FinishedAt.IsZero() || p.ExecutionDuration != nil || p.Failure != nil {
+		if !b.FinishedAt.IsZero() || b.ExecutionDuration != nil || b.Failure != nil {
 			return errors.New("transcript: running ToolCall carries terminal facts")
 		}
 	case ItemCompleted:
-		if p.FinishedAt.IsZero() || p.ExecutionDuration == nil || p.Failure != nil || p.Denied() {
+		if b.FinishedAt.IsZero() || b.ExecutionDuration == nil || b.Failure != nil || b.Denied() {
 			return errors.New("transcript: completed ToolCall has invalid terminal facts")
 		}
 	case ItemIncomplete:
-		if p.FinishedAt.IsZero() || p.Failure == nil {
+		if b.FinishedAt.IsZero() || b.Failure == nil {
 			return errors.New("transcript: incomplete ToolCall has invalid terminal facts")
 		}
-		if p.Denied() && (p.Failure.Kind != tool.FailureRejected || p.ExecutionDuration != nil || p.Invocation.Result != nil) {
+		if b.Denied() && (b.Failure.Kind != tool.FailureRejected || b.ExecutionDuration != nil || b.Invocation.Result != nil) {
 			return errors.New("transcript: denied ToolCall ran")
 		}
-		if p.OutcomeUnknown() && p.Invocation.Result != nil {
+		if b.OutcomeUnknown() && b.Invocation.Result != nil {
 			return errors.New("transcript: ToolCall has a result and an unknown outcome")
 		}
 	}
 	return nil
 }
 
-func (p ToolCallBody) validateTiming(occurredAt time.Time) error {
-	if err := instant.Validate(p.FinishedAt); err != nil {
+func (b ToolCallBody) validateTiming(occurredAt time.Time) error {
+	if err := instant.Validate(b.FinishedAt); err != nil {
 		return fmt.Errorf("transcript: %w", err)
 	}
-	if !p.FinishedAt.IsZero() && p.FinishedAt.Before(occurredAt) {
+	if !b.FinishedAt.IsZero() && b.FinishedAt.Before(occurredAt) {
 		return errors.New("transcript: ToolCall finish time precedes its occurrence")
 	}
-	if p.ExecutionDuration == nil {
+	if b.ExecutionDuration == nil {
 		return nil
 	}
-	if *p.ExecutionDuration < 0 {
+	if *b.ExecutionDuration < 0 {
 		return errors.New("transcript: ToolCall execution duration is negative")
 	}
-	if *p.ExecutionDuration > p.FinishedAt.Sub(occurredAt) {
+	if *b.ExecutionDuration > b.FinishedAt.Sub(occurredAt) {
 		return errors.New("transcript: ToolCall execution duration exceeds its lifecycle")
 	}
 	return nil
 }
 
-func (p CompactionBody) validate(status ItemStatus, _ time.Time) error {
+func (b CompactionBody) validate(status ItemStatus, _ time.Time) error {
 	if status != ItemCompleted {
 		return errors.New("transcript: compaction must be complete")
 	}
-	return p.Compaction.Validate()
+	return b.Compaction.Validate()
 }
 
 func validateMessageContent(content []ContentBlock, validate func(ContentBlock) error) error {
@@ -213,69 +213,69 @@ func validateMessageContent(content []ContentBlock, validate func(ContentBlock) 
 	return nil
 }
 
-func (p UserMessageBody) clone() Body {
-	return UserMessageBody{Origin: p.Origin, Content: CloneContent(p.Content)}
+func (b UserMessageBody) clone() Body {
+	return UserMessageBody{Origin: b.Origin, Content: CloneContent(b.Content)}
 }
 
-func (p AgentMessageBody) clone() Body {
-	return AgentMessageBody{Phase: p.Phase, Content: CloneContent(p.Content)}
+func (b AgentMessageBody) clone() Body {
+	return AgentMessageBody{Phase: b.Phase, Content: CloneContent(b.Content)}
 }
 
-func (p ReasoningBody) clone() Body { return p }
+func (b ReasoningBody) clone() Body { return b }
 
-func (p QuestionBody) clone() Body {
-	return QuestionBody{Question: p.Question.Clone()}
+func (b QuestionBody) clone() Body {
+	return QuestionBody{Question: b.Question.Clone()}
 }
 
-func (p ToolCallBody) clone() Body { return p.cloned() }
+func (b ToolCallBody) clone() Body { return b.cloned() }
 
-func (p ToolCallBody) cloned() ToolCallBody {
-	p.Invocation = p.Invocation.clone()
-	if p.Approval != nil {
-		p.Approval = new(*p.Approval)
+func (b ToolCallBody) cloned() ToolCallBody {
+	b.Invocation = b.Invocation.clone()
+	if b.Approval != nil {
+		b.Approval = new(*b.Approval)
 	}
-	if p.ExecutionDuration != nil {
-		p.ExecutionDuration = new(*p.ExecutionDuration)
+	if b.ExecutionDuration != nil {
+		b.ExecutionDuration = new(*b.ExecutionDuration)
 	}
-	if p.Failure != nil {
-		p.Failure = new(*p.Failure)
+	if b.Failure != nil {
+		b.Failure = new(*b.Failure)
 	}
-	return p
+	return b
 }
 
-func (p CompactionBody) clone() Body { return CompactionBody{p.Compaction.Clone()} }
+func (b CompactionBody) clone() Body { return CompactionBody{b.Compaction.Clone()} }
 
-func (p UserMessageBody) equal(other Body) bool {
+func (b UserMessageBody) equal(other Body) bool {
 	o, ok := other.(UserMessageBody)
-	return ok && p.Origin == o.Origin && slices.EqualFunc(p.Content, o.Content, ContentBlock.Equal)
+	return ok && b.Origin == o.Origin && slices.EqualFunc(b.Content, o.Content, ContentBlock.Equal)
 }
 
-func (p AgentMessageBody) equal(other Body) bool {
+func (b AgentMessageBody) equal(other Body) bool {
 	o, ok := other.(AgentMessageBody)
-	return ok && p.Phase == o.Phase && slices.EqualFunc(p.Content, o.Content, ContentBlock.Equal)
+	return ok && b.Phase == o.Phase && slices.EqualFunc(b.Content, o.Content, ContentBlock.Equal)
 }
 
-func (p ReasoningBody) equal(other Body) bool {
+func (b ReasoningBody) equal(other Body) bool {
 	o, ok := other.(ReasoningBody)
-	return ok && p == o
+	return ok && b == o
 }
 
-func (p QuestionBody) equal(other Body) bool {
+func (b QuestionBody) equal(other Body) bool {
 	o, ok := other.(QuestionBody)
-	return ok && p.Question.Equal(o.Question)
+	return ok && b.Question.Equal(o.Question)
 }
 
-func (p ToolCallBody) equal(other Body) bool {
+func (b ToolCallBody) equal(other Body) bool {
 	o, ok := other.(ToolCallBody)
-	return ok && p.Invocation.Equal(o.Invocation) &&
-		equalPointers(p.Approval, o.Approval) && p.FinishedAt.Equal(o.FinishedAt) &&
-		equalPointers(p.ExecutionDuration, o.ExecutionDuration) && equalPointers(p.Failure, o.Failure) &&
-		p.AcknowledgedAt.Equal(o.AcknowledgedAt)
+	return ok && b.Invocation.Equal(o.Invocation) &&
+		equalPointers(b.Approval, o.Approval) && b.FinishedAt.Equal(o.FinishedAt) &&
+		equalPointers(b.ExecutionDuration, o.ExecutionDuration) && equalPointers(b.Failure, o.Failure) &&
+		b.AcknowledgedAt.Equal(o.AcknowledgedAt)
 }
 
-func (p CompactionBody) equal(other Body) bool {
+func (b CompactionBody) equal(other Body) bool {
 	o, ok := other.(CompactionBody)
-	return ok && reflect.DeepEqual(p.Compaction, o.Compaction)
+	return ok && reflect.DeepEqual(b.Compaction, o.Compaction)
 }
 
 func equalPointers[T comparable](left, right *T) bool {

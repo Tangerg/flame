@@ -33,10 +33,10 @@ func approvalDefaultModeSchema() string {
 		)`, strings.Join(names, "', '"))
 }
 
-func (p *ModeStore) Policy(ctx context.Context, id identity.SessionID) (approvals.Policy, error) {
-	return scopedValue(ctx, p.db.read, func(ctx context.Context) (approvals.Policy, error) {
+func (s *ModeStore) Policy(ctx context.Context, id identity.SessionID) (approvals.Policy, error) {
+	return scopedValue(ctx, s.db.read, func(ctx context.Context) (approvals.Policy, error) {
 		var value approvals.Policy
-		err := p.db.connection(ctx).QueryRowContext(ctx, `SELECT coalesce(p.mode,''), p.mode_version,
+		err := s.db.connection(ctx).QueryRowContext(ctx, `SELECT coalesce(p.mode,''), p.mode_version,
 			coalesce(s.plan_only,0), coalesce(s.history_id || '.' || s.plan_mode_version,'')
 			FROM approval_policy p LEFT JOIN sessions s ON s.id=?
 			WHERE p.id=1 AND (?='' OR s.id IS NOT NULL)`, id, id).
@@ -53,9 +53,9 @@ func (p *ModeStore) Policy(ctx context.Context, id identity.SessionID) (approval
 
 // InPlanMode is false for a Session that is not recorded yet: one that opens
 // with its first Run resolves its Tools before both are committed.
-func (p *ModeStore) InPlanMode(ctx context.Context, id identity.SessionID) (bool, error) {
-	return scopedValue(ctx, p.db.read, func(ctx context.Context) (held bool, err error) {
-		err = p.db.connection(ctx).QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM sessions WHERE id=? AND plan_only)`, id).Scan(&held)
+func (s *ModeStore) InPlanMode(ctx context.Context, id identity.SessionID) (bool, error) {
+	return scopedValue(ctx, s.db.read, func(ctx context.Context) (held bool, err error) {
+		err = s.db.connection(ctx).QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM sessions WHERE id=? AND plan_only)`, id).Scan(&held)
 		if err != nil {
 			return false, fmt.Errorf("sqlite: read session Plan mode: %w", err)
 		}
@@ -63,9 +63,9 @@ func (p *ModeStore) InPlanMode(ctx context.Context, id identity.SessionID) (bool
 	})
 }
 
-func (p *ModeStore) SetDefaultMode(ctx context.Context, mode approval.Mode) error {
-	return p.db.write(ctx, func(ctx context.Context) error {
-		_, err := p.db.connection(ctx).ExecContext(ctx, `UPDATE approval_policy
+func (s *ModeStore) SetDefaultMode(ctx context.Context, mode approval.Mode) error {
+	return s.db.write(ctx, func(ctx context.Context) error {
+		_, err := s.db.connection(ctx).ExecContext(ctx, `UPDATE approval_policy
 			SET mode=?, mode_version=lower(hex(randomblob(16))) WHERE id=1`, mode)
 		if err != nil {
 			return fmt.Errorf("sqlite: save default approval mode: %w", err)
@@ -76,8 +76,8 @@ func (p *ModeStore) SetDefaultMode(ctx context.Context, mode approval.Mode) erro
 
 // A plan-only restriction belongs to the Session, independently of whether a
 // Plan document exists. Preserve its generation across both entry and exit.
-func (p *ModeStore) setPlanMode(ctx context.Context, id identity.SessionID, enabled bool, approved *uint64) (bool, error) {
-	return scopedValue(ctx, p.db.write, func(ctx context.Context) (bool, error) {
+func (s *ModeStore) setPlanMode(ctx context.Context, id identity.SessionID, enabled bool, approved *uint64) (bool, error) {
+	return scopedValue(ctx, s.db.write, func(ctx context.Context) (bool, error) {
 		if err := validateResource("change Session Plan mode", id); err != nil {
 			return false, err
 		}
@@ -88,7 +88,7 @@ func (p *ModeStore) setPlanMode(ctx context.Context, id identity.SessionID, enab
 			statement += ` AND EXISTS(SELECT 1 FROM session_plans WHERE session_id=sessions.id AND revision=?)`
 			args = append(args, *approved)
 		}
-		result, err := p.db.connection(ctx).ExecContext(ctx, statement, args...)
+		result, err := s.db.connection(ctx).ExecContext(ctx, statement, args...)
 		if err != nil {
 			return false, fmt.Errorf("sqlite: change session Plan mode: %w", err)
 		}
@@ -96,16 +96,16 @@ func (p *ModeStore) setPlanMode(ctx context.Context, id identity.SessionID, enab
 	})
 }
 
-func (p *ModeStore) StartPlanMode(ctx context.Context, id identity.SessionID) (bool, error) {
-	return p.setPlanMode(ctx, id, true, nil)
+func (s *ModeStore) StartPlanMode(ctx context.Context, id identity.SessionID) (bool, error) {
+	return s.setPlanMode(ctx, id, true, nil)
 }
 
-func (p *ModeStore) EndPlanMode(ctx context.Context, id identity.SessionID, revision uint64) (bool, error) {
-	return p.setPlanMode(ctx, id, false, &revision)
+func (s *ModeStore) EndPlanMode(ctx context.Context, id identity.SessionID, revision uint64) (bool, error) {
+	return s.setPlanMode(ctx, id, false, &revision)
 }
 
-func (p *ModeStore) ClearPlanMode(ctx context.Context, id identity.SessionID) (bool, error) {
-	return p.setPlanMode(ctx, id, false, nil)
+func (s *ModeStore) ClearPlanMode(ctx context.Context, id identity.SessionID) (bool, error) {
+	return s.setPlanMode(ctx, id, false, nil)
 }
 
 func rowChanged(result sql.Result, operation string) (bool, error) {

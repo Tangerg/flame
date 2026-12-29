@@ -10,6 +10,6 @@ const (
 	InterruptQuestion InterruptType = "question"
 )
 
-func (k InterruptType) Valid() bool {
-	return k == InterruptApproval || k == InterruptQuestion
+func (t InterruptType) Valid() bool {
+	return t == InterruptApproval || t == InterruptQuestion
 }

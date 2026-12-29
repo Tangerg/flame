@@ -48,19 +48,19 @@ func (e completedEditor) reflowDraft(field image.Point, glyphs kit.Glyphs, promp
 
 // Give the editor and its scroll indicator the same target in the new viewport.
 // Moving the caret itself would split the undo group.
-func (view draftViewport) reflow(editor *base.Editor, field image.Point) {
+func (v draftViewport) reflow(editor *base.Editor, field image.Point) {
 	if field.X <= 0 || field.Y <= 0 {
 		return
 	}
-	if field.X == view.field.X && field.Y >= view.field.Y {
+	if field.X == v.field.X && field.Y >= v.field.Y {
 		return
 	}
 	anchor, rows := editor.Cursor(), 1
 	// Preserve a manual scroll only within the same revision. Expanding
 	// a paste after a resize must reveal the new insertion point.
-	if view.revision == editor.Revision() && view.field.X > 0 && view.field.Y > 0 {
-		first, fromOK := editor.At(0, 0, view.field.X)
-		last, toOK := editor.At(view.field.X-1, view.field.Y-1, view.field.X)
+	if v.revision == editor.Revision() && v.field.X > 0 && v.field.Y > 0 {
+		first, fromOK := editor.At(0, 0, v.field.X)
+		last, toOK := editor.At(v.field.X-1, v.field.Y-1, v.field.X)
 		if fromOK && toOK && (anchor.Compare(first) < 0 || anchor.Compare(last) > 0) {
 			anchor, rows = first, field.Y
 		}

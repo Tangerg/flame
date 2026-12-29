@@ -6,30 +6,30 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func (s *handler) observeNotificationSources() {
-	s.ShellChanges(func(sessionID string) {
+func (h *handler) observeNotificationSources() {
+	h.ShellChanges(func(sessionID string) {
 		for _, topic := range CatalogTopics(invalidation.Shells) {
-			s.runtimeEvents.publish(catalogChange{name: topic, session: sessionID})
+			h.runtimeEvents.publish(catalogChange{name: topic, session: sessionID})
 		}
 	})
-	s.FileChanges(func(change workspaceapp.FileChangeNotice) {
+	h.FileChanges(func(change workspaceapp.FileChangeNotice) {
 		for _, topic := range CatalogTopics(invalidation.WorkspaceFiles) {
-			s.runtimeEvents.publish(catalogChange{name: topic, root: change.CWD, paths: change.Paths})
+			h.runtimeEvents.publish(catalogChange{name: topic, root: change.CWD, paths: change.Paths})
 		}
 	})
-	s.Invalidations(func(notice invalidation.Notice) {
-		s.views.changed(notice)
+	h.Invalidations(func(notice invalidation.Notice) {
+		h.views.changed(notice)
 		if notice.Resource == invalidation.Resync {
-			s.runtimeEvents.resync()
+			h.runtimeEvents.resync()
 			return
 		}
 		for _, topic := range CatalogTopics(notice.Resource) {
-			s.publishCatalogChange(topic, notice)
+			h.publishCatalogChange(topic, notice)
 		}
 	})
 }
 
-func (s *handler) publishCatalogChange(topic protocol.TopicName, n invalidation.Notice) {
+func (h *handler) publishCatalogChange(topic protocol.TopicName, n invalidation.Notice) {
 	change := catalogChange{name: topic, source: n.Source, changedSources: n.ChangedSources, project: n.ProjectID.String(), previous: n.Previous}
 	if !n.ProjectID.IsZero() {
 		change.ref = protocol.Ref{Type: "Project", ID: n.ProjectID.String()}
@@ -38,7 +38,7 @@ func (s *handler) publishCatalogChange(topic protocol.TopicName, n invalidation.
 	case topic == protocol.TopicMCP && len(n.Servers) > 0:
 		for _, name := range n.Servers {
 			change.ref = protocol.Ref{Type: "Server", ID: name.String()}
-			s.runtimeEvents.publish(change)
+			h.runtimeEvents.publish(change)
 		}
 	case (topic == protocol.TopicRuns || topic == protocol.TopicRequests) && len(n.RunIDs) > 0 && len(n.SessionIDs) <= 1:
 		if len(n.SessionIDs) == 1 {
@@ -46,15 +46,15 @@ func (s *handler) publishCatalogChange(topic protocol.TopicName, n invalidation.
 		}
 		for _, run := range n.RunIDs {
 			change.ref = protocol.Ref{Type: "Run", ID: run.String()}
-			s.runtimeEvents.publish(change)
+			h.runtimeEvents.publish(change)
 		}
 	case len(n.SessionIDs) > 0:
 		for _, id := range n.SessionIDs {
 			change.session = id.String()
-			s.runtimeEvents.publish(change)
+			h.runtimeEvents.publish(change)
 		}
 	default:
-		s.runtimeEvents.publish(change)
+		h.runtimeEvents.publish(change)
 	}
 }
 

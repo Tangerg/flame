@@ -96,31 +96,31 @@ func connect(ctx context.Context, cfg RemoteConfig, transport *http.Transport) (
 	return client, nil
 }
 
-func (r *Client) Close() error {
-	if r == nil {
+func (c *Client) Close() error {
+	if c == nil {
 		return nil
 	}
-	r.mu.Lock()
-	if done := r.closeDone; done != nil {
-		r.mu.Unlock()
+	c.mu.Lock()
+	if done := c.closeDone; done != nil {
+		c.mu.Unlock()
 		<-done
 		return nil
 	}
 	done := make(chan struct{})
-	r.closeDone = done
-	calls := make([]*remoteCall, 0, len(r.calls))
-	for call := range r.calls {
+	c.closeDone = done
+	calls := make([]*remoteCall, 0, len(c.calls))
+	for call := range c.calls {
 		calls = append(calls, call)
 	}
-	r.mu.Unlock()
+	c.mu.Unlock()
 	for _, call := range calls {
 		call.cancel(ErrClosed)
 	}
 	for _, call := range calls {
 		<-call.done
 	}
-	if r.http != nil {
-		r.http.CloseIdleConnections()
+	if c.http != nil {
+		c.http.CloseIdleConnections()
 	}
 	close(done)
 	return nil

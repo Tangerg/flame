@@ -14,12 +14,12 @@ import (
 
 const draftLifetime = operation.StagingLifetime
 
-func (s *handler) HistoryOperation(ctx context.Context, in protocol.HistoryOperationRequest) (*protocol.Maintenance, error) {
+func (h *handler) HistoryOperation(ctx context.Context, in protocol.HistoryOperationRequest) (*protocol.Maintenance, error) {
 	id, err := sessionParameter(in.SessionID)
 	if err != nil {
 		return nil, err
 	}
-	m, err := s.Sessions.HistoryOperation(ctx, id, in.OperationID)
+	m, err := h.Sessions.HistoryOperation(ctx, id, in.OperationID)
 	if errors.Is(err, sessions.ErrOperationNotFound) {
 		return nil, protocol.ErrNotFound
 	}
@@ -36,9 +36,9 @@ func presentMaintenance(m sessions.Maintenance) protocol.Maintenance {
 	}
 }
 
-func (s *handler) replayRollback(ctx context.Context, in protocol.Confirmation, call keyedCall) protocol.OperationResult {
+func (h *handler) replayRollback(ctx context.Context, in protocol.Confirmation, call keyedCall) protocol.OperationResult {
 	var intent historyIntent
-	reviewErr := s.inspectPreview(ctx, sessionsRollback, in.Preview, &intent)
+	reviewErr := h.inspectPreview(ctx, sessionsRollback, in.Preview, &intent)
 	owner := operation.ContentOwner(ctx)
 	if reviewErr == nil && intent.Proposal.Scope == protocol.RollbackHistory {
 		return call.invokeAtomic(ctx, func(outcome atomicOutcome) error {
@@ -47,15 +47,15 @@ func (s *handler) replayRollback(ctx context.Context, in protocol.Confirmation, 
 				return err
 			}
 			reply := atomicWriteReply(outcome.complete, func(tx context.Context, result sessions.RollbackResult) ([]byte, error) {
-				return encodeRollback(tx, s.Store, owner, result, call.method)
+				return encodeRollback(tx, h.Store, owner, result, call.method)
 			})
-			return historyError(s.Sessions.RollbackHistory(ctx, id, intent.Through, intent.Source, reply))
+			return historyError(h.Sessions.RollbackHistory(ctx, id, intent.Through, intent.Source, reply))
 		})
 	}
 	receipt := sessions.WorkspaceRollbackReceipt{Owner: owner, Key: call.key, Fingerprint: call.fingerprint}
 	payload, err := call.replay.InvokeRecoverable(ctx, call.key, call.fingerprint, call.admit, func(retained bool) error {
 		if retained {
-			return s.Sessions.ResumeRollback(call.dispatch(), receipt)
+			return h.Sessions.ResumeRollback(call.dispatch(), receipt)
 		}
 		if reviewErr != nil {
 			return reviewErr
@@ -64,18 +64,18 @@ func (s *handler) replayRollback(ctx context.Context, in protocol.Confirmation, 
 		if err != nil {
 			return err
 		}
-		current, err := s.Sessions.Info(ctx, id)
+		current, err := h.Sessions.Info(ctx, id)
 		if err != nil {
 			return historyError(err)
 		}
 		if current.Maintenance != nil {
 			return protocol.ErrSessionBusy
 		}
-		if err := s.checkCheckoutRevision(ctx, intent.TargetID, intent.CheckoutRevision); err != nil {
+		if err := h.checkCheckoutRevision(ctx, intent.TargetID, intent.CheckoutRevision); err != nil {
 			return historyError(err)
 		}
 		spec := sessions.WorkspaceRollbackSpec{SessionID: id, ToRunID: intent.Through, RestoreHistory: intent.Proposal.Scope == protocol.RollbackHistoryAndFiles, Receipt: receipt, Evidence: intent.Evidence}
-		return historyError(s.Sessions.RollbackWorkspace(ctx, spec, intent.Source, call.dispatch))
+		return historyError(h.Sessions.RollbackWorkspace(ctx, spec, intent.Source, call.dispatch))
 	}, encodeAcknowledgement)
 	return call.result(ctx, payload, err)
 }

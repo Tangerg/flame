@@ -13,12 +13,12 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func (s *handler) ListRules(ctx context.Context, in protocol.ListRulesRequest) (*protocol.Page[protocol.Rule], error) {
+func (h *handler) ListRules(ctx context.Context, in protocol.ListRulesRequest) (*protocol.Page[protocol.Rule], error) {
 	sessionID, err := optionalSessionParameter(in.SessionID)
 	if err != nil {
 		return nil, err
 	}
-	rules, err := s.Approvals.ListRules(ctx, sessionID, in.WorkspaceID)
+	rules, err := h.Approvals.ListRules(ctx, sessionID, in.WorkspaceID)
 	if errors.Is(err, approval.ErrInvalidRule) {
 		return nil, protocol.ErrInvalidParams
 	}
@@ -36,7 +36,7 @@ func (s *handler) ListRules(ctx context.Context, in protocol.ListRulesRequest) (
 	if in.Stale != nil {
 		stale = strconv.FormatBool(*in.Stale)
 	}
-	return catalogPage(ctx, s, rows, ApprovalListRules, in.PageQuery, []string{in.SessionID, in.WorkspaceID, string(in.Scope), stale}, func(entry protocol.Rule) string { return entry.ID })
+	return catalogPage(ctx, h, rows, ApprovalListRules, in.PageQuery, []string{in.SessionID, in.WorkspaceID, string(in.Scope), stale}, func(entry protocol.Rule) string { return entry.ID })
 }
 
 func presentRule(view approvals.RuleView) protocol.Rule {
@@ -96,7 +96,7 @@ func parseMatchSubject(ref tool.Ref, wire protocol.MatchSubject) (approval.Subje
 	return value, nil
 }
 
-func (s *handler) commitRule(ctx context.Context, in protocol.PutRuleRequest, outcome atomicOutcome) error {
+func (h *handler) commitRule(ctx context.Context, in protocol.PutRuleRequest, outcome atomicOutcome) error {
 	reply := atomicReply(outcome.complete, func(saved approvals.RuleView) ([]byte, error) {
 		return encodeAtomicResult(outcome.method, new(presentRule(saved)))
 	})
@@ -121,12 +121,12 @@ func (s *handler) commitRule(ctx context.Context, in protocol.PutRuleRequest, ou
 		return protocol.ErrRuleInvalid
 	}
 	if scope == approval.ScopeWorkspace {
-		if _, err = s.WorkspaceDiscovery.Require(ctx, binding.Key()); err != nil {
+		if _, err = h.WorkspaceDiscovery.Require(ctx, binding.Key()); err != nil {
 			return workspaceTargetError(err, protocol.ErrRuleInvalid)
 		}
 	}
 	if subject.WorkspaceID != "" && scope != approval.ScopeWorkspace {
-		if _, err = s.WorkspaceDiscovery.Require(ctx, subject.WorkspaceID); err != nil {
+		if _, err = h.WorkspaceDiscovery.Require(ctx, subject.WorkspaceID); err != nil {
 			return workspaceTargetError(err, protocol.ErrRuleInvalid)
 		}
 	}
@@ -134,18 +134,18 @@ func (s *handler) commitRule(ctx context.Context, in protocol.PutRuleRequest, ou
 	if in.Replaces != nil {
 		change.Replaces = ruleTarget(*in.Replaces)
 	}
-	return wireRuleError(s.Approvals.PutRule(ctx, change, reply))
+	return wireRuleError(h.Approvals.PutRule(ctx, change, reply))
 }
 
 func ruleTarget(wire protocol.RuleTarget) approval.RuleTarget {
 	return approval.RuleTarget{ID: wire.RuleID, Version: wire.Version}
 }
 
-func (s *handler) commitRemoveRule(ctx context.Context, in protocol.RuleTarget, outcome atomicOutcome) error {
+func (h *handler) commitRemoveRule(ctx context.Context, in protocol.RuleTarget, outcome atomicOutcome) error {
 	reply := atomicReply(outcome.complete, func(at time.Time) ([]byte, error) {
 		return encodeAtomicResult(outcome.method, &protocol.Removed{ID: in.RuleID, RemovedAt: at})
 	})
-	return wireRuleError(s.Approvals.RemoveRule(ctx, ruleTarget(in), reply))
+	return wireRuleError(h.Approvals.RemoveRule(ctx, ruleTarget(in), reply))
 }
 
 func wireRuleError(err error) error {

@@ -22,69 +22,69 @@ type exportAttempt struct {
 
 var errUnownedExport = bridge.Reject(bridge.SaveMissing, errors.New("export does not belong to this transfer"))
 
-func (s *exportTransfer) abort() error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.discard()
+func (t *exportTransfer) abort() error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.discard()
 }
 
-func (s *exportTransfer) discard() error {
+func (t *exportTransfer) discard() error {
 	var err error
-	if s.current != nil && s.current.file != nil {
-		err = s.current.file.discard()
-		if s.current.file.ownsStagingFile() {
+	if t.current != nil && t.current.file != nil {
+		err = t.current.file.discard()
+		if t.current.file.ownsStagingFile() {
 			return err
 		}
 	}
-	s.current = nil
+	t.current = nil
 	return err
 }
 
-func (s *exportTransfer) begin(name string, size int, picker exportDestinationPicker) (string, error) {
+func (t *exportTransfer) begin(name string, size int, picker exportDestinationPicker) (string, error) {
 	if err := bridge.ValidateFileName(name); err != nil {
 		return "", bridge.Reject(bridge.InvalidArgs, err)
 	}
 	if size < 0 {
 		return "", bridge.Reject(bridge.InvalidArgs, errors.New("export size cannot be negative"))
 	}
-	s.mu.Lock()
-	if s.current != nil {
-		s.mu.Unlock()
+	t.mu.Lock()
+	if t.current != nil {
+		t.mu.Unlock()
 		return "", bridge.Reject(bridge.SaveBusy, errors.New("another file export is in progress"))
 	}
 	attempt := &exportAttempt{id: rand.Text()}
-	s.current = attempt
-	s.mu.Unlock()
+	t.current = attempt
+	t.mu.Unlock()
 	// Navigation can revoke the originating document while the native picker is open.
 	destination, err := picker.ChooseFileDestination(name)
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.current != attempt {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.current != attempt {
 		return "", nil
 	}
 	if err != nil || destination == "" {
-		s.current = nil
+		t.current = nil
 		return "", err
 	}
 	attempt.file, err = prepareExport(destination, size)
 	if err != nil {
-		s.current = nil
+		t.current = nil
 		return "", err
 	}
 	return attempt.id, nil
 }
 
-func (s *exportTransfer) stagedFile(id string) *exportFile {
-	if s.current != nil && s.current.id == id {
-		return s.current.file
+func (t *exportTransfer) stagedFile(id string) *exportFile {
+	if t.current != nil && t.current.id == id {
+		return t.current.file
 	}
 	return nil
 }
 
-func (s *exportTransfer) appendChunk(id string, offset int, encoded string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	file := s.stagedFile(id)
+func (t *exportTransfer) appendChunk(id string, offset int, encoded string) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	file := t.stagedFile(id)
 	if file == nil {
 		return errUnownedExport
 	}
@@ -93,27 +93,27 @@ func (s *exportTransfer) appendChunk(id string, offset int, encoded string) erro
 		err = file.appendChunk(offset, contents)
 	}
 	if err != nil {
-		return errors.Join(err, s.discard())
+		return errors.Join(err, t.discard())
 	}
 	return nil
 }
 
-func (s *exportTransfer) finish(id string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	file := s.stagedFile(id)
+func (t *exportTransfer) finish(id string) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	file := t.stagedFile(id)
 	if file == nil {
 		return errUnownedExport
 	}
 	err := file.publish()
-	return errors.Join(err, s.discard())
+	return errors.Join(err, t.discard())
 }
 
-func (s *exportTransfer) cancel(id string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.stagedFile(id) == nil {
+func (t *exportTransfer) cancel(id string) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.stagedFile(id) == nil {
 		return errUnownedExport
 	}
-	return s.discard()
+	return t.discard()
 }

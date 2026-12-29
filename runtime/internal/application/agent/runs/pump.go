@@ -11,7 +11,7 @@ import (
 	"go.opentelemetry.io/otel/trace"
 )
 
-func (c *Segments) pump(
+func (s *Segments) pump(
 	ctx context.Context,
 	ownerCtx context.Context,
 	spec segmentSpec,
@@ -20,7 +20,7 @@ func (c *Segments) pump(
 	routes *executorRoutes,
 ) {
 	pump := &segmentPump{
-		segments: c,
+		segments: s,
 		ctx:      ctx,
 		ownerCtx: ownerCtx,
 		spec:     spec,
@@ -28,7 +28,7 @@ func (c *Segments) pump(
 		owner:    owner,
 		routes:   routes,
 	}
-	pump.publisher = treePublisher{publications: &c.publications, rootSpec: spec, owner: owner}
+	pump.publisher = treePublisher{publications: &s.publications, rootSpec: spec, owner: owner}
 	defer pump.recoverAbandonedRun()
 	pump.run()
 }

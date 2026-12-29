@@ -7,12 +7,12 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func (r *Connection) Discovery() protocol.DiscoverResponse { return cloneDiscovery(r.discovery) }
+func (c *Connection) Discovery() protocol.DiscoverResponse { return cloneDiscovery(c.discovery) }
 
-func (r *Connection) OnThisMachine() bool { return r.target.OnThisMachine() }
+func (c *Connection) OnThisMachine() bool { return c.target.OnThisMachine() }
 
-func (r *Connection) SupportsFeature(feature string) bool {
-	return slices.Contains(r.discovery.Features, feature)
+func (c *Connection) SupportsFeature(feature string) bool {
+	return slices.Contains(c.discovery.Features, feature)
 }
 
 func cloneDiscovery(discovery protocol.DiscoverResponse) protocol.DiscoverResponse {

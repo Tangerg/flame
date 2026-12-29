@@ -15,18 +15,18 @@ import (
 	"github.com/Tangerg/scope/core/chat"
 )
 
-func (o *CallComposition) Resolve(ctx context.Context) ([]plugin.ContributionSource, error) {
+func (c *CallComposition) Resolve(ctx context.Context) ([]plugin.ContributionSource, error) {
 	contract, err := pluginsdk.ModelObserverContract()
 	if err != nil {
 		return nil, err
 	}
-	return plugins.ResolveComposition(ctx, o.calls.installations, o.calls.compositions, contract)
+	return plugins.ResolveComposition(ctx, c.calls.installations, c.calls.compositions, contract)
 }
 
 // Bind lets each observer see every exchange with next, the first one outermost.
-func (o *CallComposition) Bind(next chat.Streamer, sources []plugin.ContributionSource) chat.Streamer {
+func (c *CallComposition) Bind(next chat.Streamer, sources []plugin.ContributionSource) chat.Streamer {
 	for _, source := range slices.Backward(sources) {
-		next = &observedModel{owner: o, source: source, next: next}
+		next = &observedModel{owner: c, source: source, next: next}
 	}
 	return next
 }

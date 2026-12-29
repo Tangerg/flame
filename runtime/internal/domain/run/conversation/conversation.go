@@ -37,30 +37,30 @@ func FindOpenToolCalls(messages []chat.Message) (*OpenToolCalls, error) {
 	return calls, nil
 }
 
-func (calls *OpenToolCalls) observe(part chat.Part) {
+func (c *OpenToolCalls) observe(part chat.Part) {
 	if call := part.ToolCall; call != nil {
-		calls.open(*call)
+		c.open(*call)
 	}
 	if result := part.ToolResult; result != nil {
-		delete(calls.current, result.ID)
+		delete(c.current, result.ID)
 	}
 }
 
-func (calls *OpenToolCalls) open(call chat.ToolCall) {
-	if _, alreadyOpen := calls.current[call.ID]; alreadyOpen {
+func (c *OpenToolCalls) open(call chat.ToolCall) {
+	if _, alreadyOpen := c.current[call.ID]; alreadyOpen {
 		return
 	}
-	calls.current[call.ID] = len(calls.ordered)
-	calls.ordered = append(calls.ordered, call)
+	c.current[call.ID] = len(c.ordered)
+	c.ordered = append(c.ordered, call)
 }
 
-func (calls *OpenToolCalls) Empty() bool { return len(calls.current) == 0 }
+func (c *OpenToolCalls) Empty() bool { return len(c.current) == 0 }
 
 // Unanswered lists the open calls without one of these results, in call order.
-func (calls *OpenToolCalls) Unanswered(results []chat.ToolResult) []chat.ToolCall {
+func (c *OpenToolCalls) Unanswered(results []chat.ToolResult) []chat.ToolCall {
 	var unanswered []chat.ToolCall
-	for position, call := range calls.ordered {
-		if opened, present := calls.current[call.ID]; !present || opened != position {
+	for position, call := range c.ordered {
+		if opened, present := c.current[call.ID]; !present || opened != position {
 			continue
 		}
 		if !slices.ContainsFunc(results, func(result chat.ToolResult) bool { return result.ID == call.ID }) {
@@ -71,7 +71,7 @@ func (calls *OpenToolCalls) Unanswered(results []chat.ToolResult) []chat.ToolCal
 }
 
 // Close answers every open call in one Tool message.
-func (calls *OpenToolCalls) Close(results []chat.ToolResult) ([]chat.Message, error) {
+func (c *OpenToolCalls) Close(results []chat.ToolResult) ([]chat.Message, error) {
 	byCall := make(map[string]chat.ToolResult, len(results))
 	for _, result := range results {
 		if _, repeated := byCall[result.ID]; repeated {
@@ -79,7 +79,7 @@ func (calls *OpenToolCalls) Close(results []chat.ToolResult) ([]chat.Message, er
 		}
 		byCall[result.ID] = result
 	}
-	open := calls.Unanswered(nil)
+	open := c.Unanswered(nil)
 	ordered := make([]chat.ToolResult, 0, len(open))
 	for _, call := range open {
 		result, found := byCall[call.ID]

@@ -28,7 +28,7 @@ type Message struct {
 
 type AlreadyAttached struct{ Name string }
 
-func (e *AlreadyAttached) Error() string { return e.Name + " is already attached" }
+func (a *AlreadyAttached) Error() string { return a.Name + " is already attached" }
 
 func (m Message) ValidateForSend() error {
 	if !m.HasInput() {

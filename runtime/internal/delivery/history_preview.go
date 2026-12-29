@@ -22,7 +22,7 @@ type historyIntent struct {
 	Evidence         sessions.CheckpointEvidence
 }
 
-func (s *handler) PreviewHistory(ctx context.Context, in protocol.HistoryProposal) (*protocol.HistoryPreview, error) {
+func (h *handler) PreviewHistory(ctx context.Context, in protocol.HistoryProposal) (*protocol.HistoryPreview, error) {
 	id, err := sessionParameter(in.SessionID)
 	if err != nil {
 		return nil, err
@@ -39,7 +39,7 @@ func (s *handler) PreviewHistory(ctx context.Context, in protocol.HistoryProposa
 		if in.Destination == nil {
 			return nil, protocol.ErrInvalidParams
 		}
-		draft, err := s.sessionDestination(ctx, *in.Destination)
+		draft, err := h.sessionDestination(ctx, *in.Destination)
 		if err != nil {
 			return nil, historyError(err)
 		}
@@ -47,7 +47,7 @@ func (s *handler) PreviewHistory(ctx context.Context, in protocol.HistoryProposa
 		selection.Destination = &draft
 		intent.TargetID = draft.Workspace.ID()
 	}
-	review, err := s.Sessions.ReviewHistory(ctx, selection)
+	review, err := h.Sessions.ReviewHistory(ctx, selection)
 	if err != nil {
 		return nil, historyError(err)
 	}
@@ -59,7 +59,7 @@ func (s *handler) PreviewHistory(ctx context.Context, in protocol.HistoryProposa
 	}
 	if selection.Files {
 		intent.TargetID = review.Workspace.ID()
-		comparison, observed, err := s.comparison(ctx, intent.TargetID, protocol.CompareAll)
+		comparison, observed, err := h.comparison(ctx, intent.TargetID, protocol.CompareAll)
 		if err != nil {
 			return nil, historyError(err)
 		}
@@ -74,7 +74,7 @@ func (s *handler) PreviewHistory(ctx context.Context, in protocol.HistoryProposa
 		if intent.TargetID != review.Workspace.ID() {
 			return nil, protocol.ErrInvalidParams
 		}
-		tree, err := s.previewForkTree(ctx, &intent)
+		tree, err := h.previewForkTree(ctx, &intent)
 		if err != nil {
 			return nil, err
 		}
@@ -85,37 +85,37 @@ func (s *handler) PreviewHistory(ctx context.Context, in protocol.HistoryProposa
 		return nil, err
 	}
 	if len(roots) > maxInlineWindowBytes {
-		manifest, err := s.publishSessionContent(ctx, in.SessionKey, "result", "affected-roots.json", "application/json", roots)
+		manifest, err := h.publishSessionContent(ctx, in.SessionKey, "result", "affected-roots.json", "application/json", roots)
 		if err != nil {
 			return nil, err
 		}
 		out.Manifest = &manifest
 		out.AffectedRoots = []string{}
 	}
-	out.Preview, err = s.issuePreview(ctx, method, &in.SessionKey, intent)
+	out.Preview, err = h.issuePreview(ctx, method, &in.SessionKey, intent)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-func (s *handler) previewForkTree(ctx context.Context, intent *historyIntent) (*protocol.ForkCheckout, error) {
-	source, err := s.WorkspaceDiscovery.ResolveRepository(ctx, intent.TargetID)
+func (h *handler) previewForkTree(ctx context.Context, intent *historyIntent) (*protocol.ForkCheckout, error) {
+	source, err := h.WorkspaceDiscovery.ResolveRepository(ctx, intent.TargetID)
 	if err != nil {
 		return nil, historyError(wireWorkspaceError(err))
 	}
-	checkout, err := s.checkout(ctx, protocol.WorkspaceRequest{WorkspaceID: source.Workspace.ID()})
+	checkout, err := h.checkout(ctx, protocol.WorkspaceRequest{WorkspaceID: source.Workspace.ID()})
 	if err != nil {
 		return nil, historyError(err)
 	}
 	if checkout == nil {
 		return nil, protocol.ErrBoundaryInvalid
 	}
-	tree, approval, err := s.TaskWorktrees.ReviewFork(ctx, source.Workspace, "")
+	tree, approval, err := h.TaskWorktrees.ReviewFork(ctx, source.Workspace, "")
 	if err != nil {
 		return nil, historyError(err)
 	}
-	patch, err := s.publishSessionContent(ctx, intent.Proposal.SessionKey, "result", "worktree.patch", "text/x-diff", []byte(tree.Patch))
+	patch, err := h.publishSessionContent(ctx, intent.Proposal.SessionKey, "result", "worktree.patch", "text/x-diff", []byte(tree.Patch))
 	if err != nil {
 		return nil, err
 	}

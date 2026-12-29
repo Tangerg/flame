@@ -19,13 +19,13 @@ type exportDocument struct {
 	data        []byte
 }
 
-func (s *handler) commitExport(ctx context.Context, in protocol.ExportHistoryRequest, outcome atomicOutcome) error {
-	document, err := s.prepareExport(ctx, in)
+func (h *handler) commitExport(ctx context.Context, in protocol.ExportHistoryRequest, outcome atomicOutcome) error {
+	document, err := h.prepareExport(ctx, in)
 	if err != nil {
 		return err
 	}
 	return outcome.complete.Commit(ctx, func(tx context.Context) ([]byte, error) {
-		file, err := s.publishSessionContent(tx, in.SessionKey, document.purpose, document.name, document.media, document.data)
+		file, err := h.publishSessionContent(tx, in.SessionKey, document.purpose, document.name, document.media, document.data)
 		if err != nil {
 			return nil, err
 		}
@@ -34,16 +34,16 @@ func (s *handler) commitExport(ctx context.Context, in protocol.ExportHistoryReq
 	})
 }
 
-func (s *handler) prepareExport(ctx context.Context, in protocol.ExportHistoryRequest) (*exportDocument, error) {
+func (h *handler) prepareExport(ctx context.Context, in protocol.ExportHistoryRequest) (*exportDocument, error) {
 	id, err := sessionParameter(in.SessionID)
 	if err != nil {
 		return nil, err
 	}
 	out := &exportDocument{Exported: protocol.Exported{SessionKey: in.SessionKey, Format: in.Format}}
 	if in.Format == protocol.ExportTrajectory {
-		err = s.exportTrajectory(ctx, id, in, out)
+		err = h.exportTrajectory(ctx, id, in, out)
 	} else {
-		err = s.exportSession(ctx, id, in, out)
+		err = h.exportSession(ctx, id, in, out)
 	}
 	switch {
 	case errors.Is(err, run.ErrSessionBusy):
@@ -56,13 +56,13 @@ func (s *handler) prepareExport(ctx context.Context, in protocol.ExportHistoryRe
 	return out, nil
 }
 
-func (s *handler) exportTrajectory(ctx context.Context, id identity.SessionID, in protocol.ExportHistoryRequest, out *exportDocument) error {
-	release, err := s.Sessions.ClaimIdleSession(ctx, id)
+func (h *handler) exportTrajectory(ctx context.Context, id identity.SessionID, in protocol.ExportHistoryRequest, out *exportDocument) error {
+	release, err := h.Sessions.ClaimIdleSession(ctx, id)
 	if err != nil {
 		return err
 	}
 	defer release()
-	trace, err := s.trajectory(ctx, sessions.TrajectoryFilter{SessionID: id, HistoryID: in.HistoryID, RootsOnly: in.IncludeChildren == nil || !*in.IncludeChildren}, true)
+	trace, err := h.trajectory(ctx, sessions.TrajectoryFilter{SessionID: id, HistoryID: in.HistoryID, RootsOnly: in.IncludeChildren == nil || !*in.IncludeChildren}, true)
 	if err != nil {
 		return err
 	}
@@ -80,8 +80,8 @@ func (s *handler) exportTrajectory(ctx context.Context, id identity.SessionID, i
 	return nil
 }
 
-func (s *handler) exportSession(ctx context.Context, id identity.SessionID, in protocol.ExportHistoryRequest, out *exportDocument) error {
-	snapshot, err := s.Sessions.ExportSession(ctx, id, in.HistoryID)
+func (h *handler) exportSession(ctx context.Context, id identity.SessionID, in protocol.ExportHistoryRequest, out *exportDocument) error {
+	snapshot, err := h.Sessions.ExportSession(ctx, id, in.HistoryID)
 	if err != nil {
 		return err
 	}
@@ -108,7 +108,7 @@ func (s *handler) exportSession(ctx context.Context, id identity.SessionID, in p
 		out.purpose, out.name, out.media, out.data = "archive", in.SessionID+".flame.json", "application/json", data
 		return nil
 	}
-	document, err := s.PluginCalls.RenderSessionMarkdown(ctx, id, data)
+	document, err := h.PluginCalls.RenderSessionMarkdown(ctx, id, data)
 	if err != nil {
 		if ctx.Err() != nil {
 			return ctx.Err()

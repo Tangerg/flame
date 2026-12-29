@@ -11,13 +11,13 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func (s *handler) ListTools(ctx context.Context, in protocol.ListToolsRequest) (*protocol.Page[protocol.Tool], error) {
+func (h *handler) ListTools(ctx context.Context, in protocol.ListToolsRequest) (*protocol.Page[protocol.Tool], error) {
 	id, err := optionalSessionParameter(in.SessionID)
 	if err != nil {
 		return nil, err
 	}
 	if !id.IsZero() {
-		view, err := s.Sessions.Info(ctx, id)
+		view, err := h.Sessions.Info(ctx, id)
 		if err != nil {
 			return nil, wireSessionErr(err)
 		}
@@ -27,11 +27,11 @@ func (s *handler) ListTools(ctx context.Context, in protocol.ListToolsRequest) (
 		}
 		in.WorkspaceID = workspaceID
 	}
-	bound, err := s.WorkspaceDiscovery.Require(ctx, in.WorkspaceID)
+	bound, err := h.WorkspaceDiscovery.Require(ctx, in.WorkspaceID)
 	if err != nil {
 		return nil, workspaceTargetError(err, protocol.ErrNotFound)
 	}
-	catalog, err := s.Tools.List(ctx, id, bound)
+	catalog, err := h.Tools.List(ctx, id, bound)
 	if err != nil {
 		return nil, workspaceTargetError(err, protocol.ErrNotFound)
 	}
@@ -49,15 +49,15 @@ func (s *handler) ListTools(ctx context.Context, in protocol.ListToolsRequest) (
 			MatchFields: []protocol.MatchField{protocol.MatchField(ref.MatchField())},
 		})
 	}
-	return catalogPage(ctx, s, rows, ToolsList, in.PageQuery, []string{bound.ID(), in.SessionID}, func(t protocol.Tool) string { return t.Name })
+	return catalogPage(ctx, h, rows, ToolsList, in.PageQuery, []string{bound.ID(), in.SessionID}, func(t protocol.Tool) string { return t.Name })
 }
 
-func (s *handler) commitToolSwitch(ctx context.Context, in protocol.ToolSwitch, outcome atomicOutcome) error {
+func (h *handler) commitToolSwitch(ctx context.Context, in protocol.ToolSwitch, outcome atomicOutcome) error {
 	offered, err := identifyTool(in.Tool)
 	if err != nil {
 		return err
 	}
-	err = s.Tools.SetEnabled(ctx, offered, in.Enabled, atomicReply(outcome.complete, func(struct{}) ([]byte, error) {
+	err = h.Tools.SetEnabled(ctx, offered, in.Enabled, atomicReply(outcome.complete, func(struct{}) ([]byte, error) {
 		return encodeAtomicResult(outcome.method, &in)
 	}))
 	if errors.Is(err, tools.ErrNotOffered) {
@@ -70,7 +70,7 @@ var toolSafeties = wireVocabulary[tool.SafetyClass, protocol.ToolSafety]{
 	{tool.SafetyClassSafe, protocol.ToolRead}, {tool.SafetyClassWrite, protocol.ToolEdit}, {tool.SafetyClassExec, protocol.ToolExec}, {tool.SafetyClassNetwork, protocol.ToolNetwork},
 }
 
-func (s *handler) InspectTool(ctx context.Context, in protocol.InspectToolRequest) (*protocol.Diagnostic, error) {
+func (h *handler) InspectTool(ctx context.Context, in protocol.InspectToolRequest) (*protocol.Diagnostic, error) {
 	offered, err := identifyTool(in.Tool)
 	if err != nil {
 		return nil, err
@@ -78,7 +78,7 @@ func (s *handler) InspectTool(ctx context.Context, in protocol.InspectToolReques
 	if in.WorkspaceID == "" {
 		return nil, protocol.ErrInvalidParams
 	}
-	bound, err := s.sessionWorkspace(ctx, in.WorkspaceID, false)
+	bound, err := h.sessionWorkspace(ctx, in.WorkspaceID, false)
 	if err != nil {
 		return nil, err
 	}
@@ -86,7 +86,7 @@ func (s *handler) InspectTool(ctx context.Context, in protocol.InspectToolReques
 	if err != nil {
 		return nil, protocol.InvalidParameters(err)
 	}
-	result, err := s.Tools.Invoke(ctx, bound, offered.Ref, args)
+	result, err := h.Tools.Invoke(ctx, bound, offered.Ref, args)
 	switch {
 	case errors.Is(err, tools.ErrDiagnosticForbidden):
 		return nil, protocol.ErrDiagnosticForbidden

@@ -20,33 +20,33 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func (study *researchFixture) renderPDF(source []byte, title, key string) map[string]string {
-	t := study.runtime.t
+func (f *researchFixture) renderPDF(source []byte, title, key string) map[string]string {
+	t := f.runtime.t
 	t.Helper()
 	digest := sha256.Sum256(source)
 	var upload struct {
 		ID string `json:"id"`
 	}
-	study.nativeCall("upload", map[string]any{"size": len(source), "sha256": hex.EncodeToString(digest[:])}, fixtureCommandKey(key+"-upload"), &upload)
+	f.nativeCall("upload", map[string]any{"size": len(source), "sha256": hex.EncodeToString(digest[:])}, fixtureCommandKey(key+"-upload"), &upload)
 	offset := 0
 	for chunk := range slices.Chunk(source, 128<<10) {
 		var appended any
-		study.nativeCall("append", map[string]any{"uploadId": upload.ID, "offset": offset, "base64": base64.StdEncoding.EncodeToString(chunk)}, fixtureCommandKey(key+"-append-"+strconv.Itoa(offset)), &appended)
+		f.nativeCall("append", map[string]any{"uploadId": upload.ID, "offset": offset, "base64": base64.StdEncoding.EncodeToString(chunk)}, fixtureCommandKey(key+"-append-"+strconv.Itoa(offset)), &appended)
 		offset += len(chunk)
 	}
 	var pdf struct {
 		ID         string `json:"id"`
 		DocumentID string `json:"documentId"`
 	}
-	study.nativeCall("import", map[string]any{
-		"title": title, "format": "pdf", "project": study.project, "uploadId": upload.ID,
+	f.nativeCall("import", map[string]any{
+		"title": title, "format": "pdf", "project": f.project, "uploadId": upload.ID,
 		"provenance": map[string]any{"sources": []string{}, "assumptions": []string{}, "units": "", "reproduction": ""},
 	}, fixtureCommandKey(key+"-native-import"), &pdf)
 	var render struct {
 		ID string `json:"id"`
 	}
-	study.nativeCall("render", map[string]string{"id": pdf.DocumentID, "revision": pdf.ID}, fixtureCommandKey(key+"-render"), &render)
-	return map[string]string{"installationId": study.deliverablesID, "id": pdf.DocumentID, "revision": pdf.ID, "render": render.ID}
+	f.nativeCall("render", map[string]string{"id": pdf.DocumentID, "revision": pdf.ID}, fixtureCommandKey(key+"-render"), &render)
+	return map[string]string{"installationId": f.deliverablesID, "id": pdf.DocumentID, "revision": pdf.ID, "render": render.ID}
 }
 
 func TestResearchImportsImageOnlyPDFWithManualPageText(t *testing.T) {

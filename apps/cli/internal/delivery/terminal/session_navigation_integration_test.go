@@ -523,12 +523,12 @@ type unavailableForkSnapshot struct {
 	injected atomic.Bool
 }
 
-func (r *unavailableForkSnapshot) ObserveSession(ctx context.Context, id string) (conversation.Observation, error) {
-	observed, err := r.Connection.ObserveSession(ctx, id)
-	if err == nil && observed.Snapshot.Info.Title == r.title && r.injected.CompareAndSwap(false, true) {
-		r.captured <- id
+func (s *unavailableForkSnapshot) ObserveSession(ctx context.Context, id string) (conversation.Observation, error) {
+	observed, err := s.Connection.ObserveSession(ctx, id)
+	if err == nil && observed.Snapshot.Info.Title == s.title && s.injected.CompareAndSwap(false, true) {
+		s.captured <- id
 		select {
-		case <-r.release:
+		case <-s.release:
 			return conversation.Observation{}, errors.New("snapshot unavailable")
 		case <-ctx.Done():
 			return conversation.Observation{}, context.Cause(ctx)

@@ -29,8 +29,8 @@ func (p PendingSteer) Request() authoring.SteerRun {
 	return authoring.SteerRun{SteerTarget: p.Target, Input: p.Prompt.Message.Input(p.Prompt.Uploaded)}
 }
 
-func (s PendingSteer) Key() protocol.SessionKey {
-	return protocol.SessionKey{SessionID: s.Target.SessionID, HistoryID: s.Target.HistoryID}
+func (p PendingSteer) Key() protocol.SessionKey {
+	return protocol.SessionKey{SessionID: p.Target.SessionID, HistoryID: p.Target.HistoryID}
 }
 
 // A command may be refused before the watch shows how its Run ended.
@@ -209,15 +209,15 @@ type SteerSettlement struct {
 	actions   map[mutation.CommandID]steerAction
 }
 
-func (r SteerSettlement) Ready() bool { return len(r.actions) != 0 }
+func (s SteerSettlement) Ready() bool { return len(s.actions) != 0 }
 
 // ReturnedDraft can combine only instructions that fit in one editor.
 // Each original message is already in the input history.
-func (r SteerSettlement) ReturnedDraft() (*authoring.Message, error) {
-	if len(r.returned) == 0 {
+func (s SteerSettlement) ReturnedDraft() (*authoring.Message, error) {
+	if len(s.returned) == 0 {
 		return nil, nil
 	}
-	draft := authoring.Join(r.returned...)
+	draft := authoring.Join(s.returned...)
 	if err := draft.ValidateDraft(); err != nil {
 		return nil, err
 	}

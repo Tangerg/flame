@@ -60,11 +60,11 @@ const (
 	directoryScanPerItem = 4
 )
 
-func (scope fileSelection) readPage(ctx context.Context, backend git.Workspace, directory *filesystem.File, plan workspaceapp.DirectoryListPlan, stamp string) (workspaceapp.DirectoryPage, error) {
+func (s fileSelection) readPage(ctx context.Context, backend git.Workspace, directory *filesystem.File, plan workspaceapp.DirectoryListPlan, stamp string) (workspaceapp.DirectoryPage, error) {
 	budget := max(minimumDirectoryScan, plan.Limit*directoryScanPerItem)
 	digest := sha256.New()
 	digest.Write([]byte(stamp))
-	children, err := scope.orderedDirectoryWindow(ctx, directory, plan.After, budget+1, digest)
+	children, err := s.orderedDirectoryWindow(ctx, directory, plan.After, budget+1, digest)
 	if err != nil {
 		return workspaceapp.DirectoryPage{}, err
 	}
@@ -75,7 +75,7 @@ func (scope fileSelection) readPage(ctx context.Context, backend git.Workspace, 
 	candidates := children[:min(budget, len(children))]
 	var ignored map[string]bool
 	if len(candidates) > 0 {
-		ignored, err = scope.ignoredChildren(ctx, backend, candidates)
+		ignored, err = s.ignoredChildren(ctx, backend, candidates)
 		if err != nil {
 			return workspaceapp.DirectoryPage{}, err
 		}
@@ -97,7 +97,7 @@ func (scope fileSelection) readPage(ctx context.Context, backend git.Workspace, 
 			result.ExcludedEntries++
 			continue
 		}
-		entry, exists, err := scope.inspect(path.Join(scope.logical, child.name))
+		entry, exists, err := s.inspect(path.Join(s.logical, child.name))
 		if err != nil {
 			return workspaceapp.DirectoryPage{}, err
 		}
@@ -144,7 +144,7 @@ func compareDirectoryChildren(left, right directoryChild) int {
 	return cmp.Compare(left.name, right.name)
 }
 
-func (scope fileSelection) orderedDirectoryWindow(ctx context.Context, directory *filesystem.File, position *workspaceapp.DirectoryPosition, size int, digest io.Writer) ([]directoryChild, error) {
+func (s fileSelection) orderedDirectoryWindow(ctx context.Context, directory *filesystem.File, position *workspaceapp.DirectoryPosition, size int, digest io.Writer) ([]directoryChild, error) {
 	var after directoryChild
 	if position != nil {
 		after = newDirectoryChild(position.Name, position.Directory)
@@ -163,8 +163,8 @@ func (scope fileSelection) orderedDirectoryWindow(ctx context.Context, directory
 		for _, entry := range entries {
 			if entry.Name() != repository.MetadataDirectory {
 				// A child can be rewritten without updating its parent directory timestamp.
-				name := path.Join(scope.logical, entry.Name())
-				found, exists, err := scope.find(name)
+				name := path.Join(s.logical, entry.Name())
+				found, exists, err := s.find(name)
 				if err != nil {
 					return nil, err
 				}

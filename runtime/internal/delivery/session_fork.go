@@ -13,13 +13,13 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func (s *handler) reviewedFork(ctx context.Context, intent historyIntent) (sessions.ForkSpec, error) {
+func (h *handler) reviewedFork(ctx context.Context, intent historyIntent) (sessions.ForkSpec, error) {
 	proposal := intent.Proposal
 	id, err := sessionParameter(proposal.SessionID)
 	if err != nil {
 		return sessions.ForkSpec{}, err
 	}
-	draft, err := s.sessionDestination(ctx, *proposal.Destination)
+	draft, err := h.sessionDestination(ctx, *proposal.Destination)
 	if errors.Is(err, protocol.ErrWorkspaceUnavailable) || errors.Is(err, protocol.ErrIsolationUnavailable) {
 		return sessions.ForkSpec{}, protocol.ErrBindingInvalid
 	}
@@ -32,17 +32,17 @@ func (s *handler) reviewedFork(ctx context.Context, intent historyIntent) (sessi
 	return sessions.ForkSpec{ParentID: id, FromRunID: intent.Through, Basis: intent.Source, Destination: draft}, nil
 }
 
-func (s *handler) replayFork(ctx context.Context, in protocol.Confirmation, call keyedCall) protocol.OperationResult {
+func (h *handler) replayFork(ctx context.Context, in protocol.Confirmation, call keyedCall) protocol.OperationResult {
 	var intent historyIntent
-	reviewErr := s.inspectPreview(ctx, sessionsFork, in.Preview, &intent)
+	reviewErr := h.inspectPreview(ctx, sessionsFork, in.Preview, &intent)
 	if reviewErr == nil && !intent.Proposal.NewTask {
 		return call.invokeAtomic(ctx, func(outcome atomicOutcome) error {
-			spec, err := s.reviewedFork(ctx, intent)
+			spec, err := h.reviewedFork(ctx, intent)
 			if err != nil {
 				return err
 			}
-			err = s.Sessions.Fork(ctx, spec, atomicWriteReply(outcome.complete, func(tx context.Context, child sessions.ForkResult) ([]byte, error) {
-				return encodeFork(tx, s.Store, child, call.method)
+			err = h.Sessions.Fork(ctx, spec, atomicWriteReply(outcome.complete, func(tx context.Context, child sessions.ForkResult) ([]byte, error) {
+				return encodeFork(tx, h.Store, child, call.method)
 			}))
 			return forkError(err)
 		})
@@ -50,23 +50,23 @@ func (s *handler) replayFork(ctx context.Context, in protocol.Confirmation, call
 	submission := call.workflow()
 	payload, err := call.replay.InvokeRecoverable(ctx, call.key, call.fingerprint, call.admit, func(retained bool) error {
 		if retained {
-			return s.WorktreeForks.Resume(call.dispatch(), submission.Receipt)
+			return h.WorktreeForks.Resume(call.dispatch(), submission.Receipt)
 		}
 		if reviewErr != nil {
 			return reviewErr
 		}
-		spec, err := s.reviewedFork(ctx, intent)
+		spec, err := h.reviewedFork(ctx, intent)
 		if err != nil {
 			return err
 		}
-		source, err := s.WorkspaceDiscovery.ResolveRepository(ctx, intent.TargetID)
+		source, err := h.WorkspaceDiscovery.ResolveRepository(ctx, intent.TargetID)
 		if err != nil {
 			return historyError(wireWorkspaceError(err))
 		}
-		if err := s.checkCheckoutRevision(ctx, source.Workspace.ID(), intent.CheckoutRevision); err != nil {
+		if err := h.checkCheckoutRevision(ctx, source.Workspace.ID(), intent.CheckoutRevision); err != nil {
 			return historyError(err)
 		}
-		return forkError(s.WorktreeForks.Fork(ctx, spec, source.Workspace, intent.Task, submission))
+		return forkError(h.WorktreeForks.Fork(ctx, spec, source.Workspace, intent.Task, submission))
 	}, encodeAcknowledgement)
 	return call.result(ctx, payload, err)
 }

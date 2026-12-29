@@ -11,20 +11,20 @@ import (
 
 // A reference fixes the source, bytes and caller. The reader must still
 // check current access and compare the content digest before returning it.
-func (s *handler) referenceSignature(ctx context.Context, prefix string, encoded []byte) []byte {
-	mac := hmac.New(sha256.New, s.actions[:])
-	mac.Write([]byte(prefix + "\x00" + s.Store.StoreIdentity().Scope(ctx)))
+func (h *handler) referenceSignature(ctx context.Context, prefix string, encoded []byte) []byte {
+	mac := hmac.New(sha256.New, h.actions[:])
+	mac.Write([]byte(prefix + "\x00" + h.Store.StoreIdentity().Scope(ctx)))
 	mac.Write(encoded)
 	return mac.Sum(nil)
 }
-func (s *handler) signReference(ctx context.Context, prefix string, claim any) (string, error) {
+func (h *handler) signReference(ctx context.Context, prefix string, claim any) (string, error) {
 	encoded, err := json.Marshal(claim, json.Deterministic(true))
 	if err != nil {
 		return "", err
 	}
-	return prefix + base64.RawURLEncoding.EncodeToString(append(encoded, s.referenceSignature(ctx, prefix, encoded)...)), nil
+	return prefix + base64.RawURLEncoding.EncodeToString(append(encoded, h.referenceSignature(ctx, prefix, encoded)...)), nil
 }
-func (s *handler) openReference(ctx context.Context, prefix, ref string, claim any) bool {
+func (h *handler) openReference(ctx context.Context, prefix, ref string, claim any) bool {
 	token, ok := strings.CutPrefix(ref, prefix)
 	if !ok || len(ref) > 4096 {
 		return false
@@ -34,5 +34,5 @@ func (s *handler) openReference(ctx context.Context, prefix, ref string, claim a
 		return false
 	}
 	encoded := raw[:len(raw)-sha256.Size]
-	return hmac.Equal(s.referenceSignature(ctx, prefix, encoded), raw[len(encoded):]) && json.Unmarshal(encoded, claim, json.RejectUnknownMembers(true)) == nil
+	return hmac.Equal(h.referenceSignature(ctx, prefix, encoded), raw[len(encoded):]) && json.Unmarshal(encoded, claim, json.RejectUnknownMembers(true)) == nil
 }

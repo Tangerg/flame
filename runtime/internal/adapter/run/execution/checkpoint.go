@@ -76,12 +76,12 @@ func (i interactionCheckpointState) restoredStart(continuation runs.ExecutionCon
 	}
 }
 
-func (wire interactionCheckpointPayloadWire) encode() ([]byte, error) {
-	if _, err := wire.restore(); err != nil {
+func (w interactionCheckpointPayloadWire) encode() ([]byte, error) {
+	if _, err := w.restore(); err != nil {
 		return nil, fmt.Errorf("execution: capture Interaction checkpoint: %w", err)
 	}
 	// Map iteration must not change the identity of the same captured checkpoint.
-	payload, err := json.Marshal(wire, json.Deterministic(true))
+	payload, err := json.Marshal(w, json.Deterministic(true))
 	if err != nil {
 		return nil, fmt.Errorf("execution: encode Interaction checkpoint: %w", err)
 	}
@@ -118,38 +118,38 @@ func decodeInteractionCheckpointPayload(payload []byte) (interactionCheckpointSt
 	return wire.restore()
 }
 
-func (wire interactionCheckpointPayloadWire) restore() (interactionCheckpointState, error) {
-	if err := wire.Composition.validate(); err != nil {
+func (w interactionCheckpointPayloadWire) restore() (interactionCheckpointState, error) {
+	if err := w.Composition.validate(); err != nil {
 		return interactionCheckpointState{}, err
 	}
-	if wire.Options == nil || wire.Instructions == "" {
+	if w.Options == nil || w.Instructions == "" {
 		return interactionCheckpointState{}, errors.New("execution: frozen options and instructions are required")
 	}
-	if err := validateCapturedToolGroups(wire.ToolGroups); err != nil {
+	if err := validateCapturedToolGroups(w.ToolGroups); err != nil {
 		return interactionCheckpointState{}, err
 	}
-	if err := wire.Options.Validate(); err != nil {
+	if err := w.Options.Validate(); err != nil {
 		return interactionCheckpointState{}, err
 	}
-	handoff, err := decodeInteractionHandoff(wire.Handoff)
+	handoff, err := decodeInteractionHandoff(w.Handoff)
 	if err != nil {
 		return interactionCheckpointState{}, fmt.Errorf("execution: Interaction checkpoint handoff: %w", err)
 	}
-	pendingInputs, err := decodeInteractionPendingInputs(wire.PendingInputs)
+	pendingInputs, err := decodeInteractionPendingInputs(w.PendingInputs)
 	if err != nil {
 		return interactionCheckpointState{}, fmt.Errorf("execution: Interaction checkpoint pending inputs: %w", err)
 	}
-	recoverableCalls, err := decodeRecoverableToolCalls(wire.ToolCalls, handoff.progress)
+	recoverableCalls, err := decodeRecoverableToolCalls(w.ToolCalls, handoff.progress)
 	if err != nil {
 		return interactionCheckpointState{}, err
 	}
 	state := interactionCheckpointState{
-		composition: wire.Composition, toolGroups: wire.ToolGroups, handoff: handoff,
-		instructions: wire.Instructions, options: wire.Options.Clone(),
+		composition: w.Composition, toolGroups: w.ToolGroups, handoff: handoff,
+		instructions: w.Instructions, options: w.Options.Clone(),
 		pendingInputs: pendingInputs, recoverableCalls: recoverableCalls,
 	}
-	if wire.RestrictedTools != nil {
-		restrictions, err := domaintool.NewRestrictions(*wire.RestrictedTools, false)
+	if w.RestrictedTools != nil {
+		restrictions, err := domaintool.NewRestrictions(*w.RestrictedTools, false)
 		if err != nil {
 			return interactionCheckpointState{}, fmt.Errorf("execution: captured tool restrictions: %w", err)
 		}

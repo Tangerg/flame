@@ -12,15 +12,15 @@ import (
 	"github.com/Tangerg/scope/core/chat"
 )
 
-func (o *CallComposition) ResolveToolProposals(ctx context.Context) ([]plugin.ContributionSource, error) {
+func (c *CallComposition) ResolveToolProposals(ctx context.Context) ([]plugin.ContributionSource, error) {
 	contract, err := pluginsdk.ToolProposalContract()
 	if err != nil {
 		return nil, err
 	}
-	return plugins.ResolveComposition(ctx, o.calls.installations, o.calls.compositions, contract)
+	return plugins.ResolveComposition(ctx, c.calls.installations, c.calls.compositions, contract)
 }
 
-func (o *CallComposition) PrepareToolProposal(ctx context.Context, sources []plugin.ContributionSource, proposal chat.ToolCall) (chat.ToolCall, error) {
+func (c *CallComposition) PrepareToolProposal(ctx context.Context, sources []plugin.ContributionSource, proposal chat.ToolCall) (chat.ToolCall, error) {
 	if err := proposal.Validate(); err != nil {
 		return chat.ToolCall{}, err
 	}
@@ -37,7 +37,7 @@ func (o *CallComposition) PrepareToolProposal(ctx context.Context, sources []plu
 	}
 	current := proposal
 	for _, source := range sources {
-		result, err := callContribution(ctx, o.calls.backends, source, method, current)
+		result, err := callContribution(ctx, c.calls.backends, source, method, current)
 		if err != nil {
 			return chat.ToolCall{}, err
 		}

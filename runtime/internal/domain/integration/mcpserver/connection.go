@@ -59,12 +59,12 @@ func PlainSlots(raw map[string]string) Slots {
 	return slots
 }
 
-func (slots Slots) literals() map[string]string {
-	if slots == nil {
+func (s Slots) literals() map[string]string {
+	if s == nil {
 		return nil
 	}
-	values := make(map[string]string, len(slots))
-	for k, v := range slots {
+	values := make(map[string]string, len(s))
+	for k, v := range s {
 		values[k] = v.Literal()
 	}
 	return values
@@ -184,35 +184,35 @@ type ConnectionChange struct {
 	Environment   map[string]SlotEdit
 }
 
-func (change ConnectionChange) Apply(current Connection) (Connection, error) {
+func (c ConnectionChange) Apply(current Connection) (Connection, error) {
 	previousHTTP, wasHTTP := current.(HTTPConnection)
 	previousProcess, wasProcess := current.(StdioConnection)
-	switch change.Transport {
+	switch c.Transport {
 	case TransportStreamableHTTP:
 		if len(previousProcess.Env) > 0 {
 			return nil, ErrInvalidSecret
 		}
-		for name := range change.Headers {
+		for name := range c.Headers {
 			if err := ValidateHTTPHeaders("", map[string]string{name: ""}); err != nil {
 				return nil, ErrInvalidSecret
 			}
 		}
-		target := HTTPConnection{URL: change.URL}
+		target := HTTPConnection{URL: c.URL}
 		same := wasHTTP && target.URL == previousHTTP.URL
-		if change.Authorization == nil {
+		if c.Authorization == nil {
 			if !same && previousHTTP.Authorization.Present() {
 				return nil, ErrInvalidSecret
 			}
 			target.Authorization = previousHTTP.Authorization
-		} else if change.Authorization.Value != nil {
-			target.Authorization = *change.Authorization.Value
+		} else if c.Authorization.Value != nil {
+			target.Authorization = *c.Authorization.Value
 			if !target.Authorization.Present() {
 				return nil, ErrInvalidSecret
 			}
 		} else if current == nil {
 			return nil, ErrInvalidSecret
 		}
-		headers, err := editSlots(previousHTTP.Headers, change.Headers, same, current != nil, strings.ToLower)
+		headers, err := editSlots(previousHTTP.Headers, c.Headers, same, current != nil, strings.ToLower)
 		if err != nil {
 			return nil, err
 		}
@@ -228,14 +228,14 @@ func (change ConnectionChange) Apply(current Connection) (Connection, error) {
 		if previousHTTP.Authorization.Present() || len(previousHTTP.Headers) > 0 {
 			return nil, ErrInvalidSecret
 		}
-		for name := range change.Environment {
+		for name := range c.Environment {
 			if err := ValidateEnvironment(map[string]string{name: ""}); err != nil {
 				return nil, ErrLaunchForbidden
 			}
 		}
-		process := change.Process
+		process := c.Process
 		same := wasProcess && slices.Equal(previousProcess.authorityFields(), process.authorityFields())
-		env, err := editSlots(previousProcess.Env, change.Environment, same, current != nil, func(name string) string { return name })
+		env, err := editSlots(previousProcess.Env, c.Environment, same, current != nil, func(name string) string { return name })
 		if err != nil {
 			return nil, err
 		}

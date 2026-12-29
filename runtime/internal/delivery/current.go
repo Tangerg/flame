@@ -21,8 +21,8 @@ type actionKey [32]byte
 
 // condition binds a decision to its principal and the facts that can invalidate it.
 // Counters, progress and read-window positions never enter it.
-func (key actionKey) condition(ctx context.Context, method Name, parts ...string) string {
-	mac := hmac.New(sha256.New, key[:])
+func (k actionKey) condition(ctx context.Context, method Name, parts ...string) string {
+	mac := hmac.New(sha256.New, k[:])
 	mac.Write([]byte("action\x00"))
 	for _, part := range append([]string{operation.ScopedKey(ctx, string(method))}, parts...) {
 		mac.Write(binary.BigEndian.AppendUint64(nil, uint64(len(part))))
@@ -31,20 +31,20 @@ func (key actionKey) condition(ctx context.Context, method Name, parts ...string
 	return base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
 }
 
-func (key actionKey) allow(ctx context.Context, method Name, parts ...string) protocol.Action {
-	return protocol.Action{Condition: key.condition(ctx, method, parts...)}
+func (k actionKey) allow(ctx context.Context, method Name, parts ...string) protocol.Action {
+	return protocol.Action{Condition: k.condition(ctx, method, parts...)}
 }
 
-func (key actionKey) respondAction(ctx context.Context, root sessions.RunRecord) protocol.Action {
-	return key.allow(ctx, RunsRespond, root.SessionID().String(), root.HistoryID, root.ID().String(), root.RequestVersion)
+func (k actionKey) respondAction(ctx context.Context, root sessions.RunRecord) protocol.Action {
+	return k.allow(ctx, RunsRespond, root.SessionID().String(), root.HistoryID, root.ID().String(), root.RequestVersion)
 }
 
-func (key actionKey) steerAction(ctx context.Context, session protocol.SessionKey, rootID, segment string) protocol.Action {
-	return key.allow(ctx, RunsSteer, session.SessionID, session.HistoryID, rootID, segment)
+func (k actionKey) steerAction(ctx context.Context, session protocol.SessionKey, rootID, segment string) protocol.Action {
+	return k.allow(ctx, RunsSteer, session.SessionID, session.HistoryID, rootID, segment)
 }
 
-func (key actionKey) cancelAction(ctx context.Context, session protocol.SessionKey, id string, child bool) protocol.Action {
-	return key.allow(ctx, RunsCancel, session.SessionID, session.HistoryID, id, strconv.FormatBool(child))
+func (k actionKey) cancelAction(ctx context.Context, session protocol.SessionKey, id string, child bool) protocol.Action {
+	return k.allow(ctx, RunsCancel, session.SessionID, session.HistoryID, id, strconv.FormatBool(child))
 }
 
 func matchesCondition(action protocol.Action, condition string) bool {
@@ -55,22 +55,22 @@ func unavailableAction(reason error) protocol.Action {
 	return protocol.Action{Reason: projectError(reason).Problem().Code}
 }
 
-func (s *handler) startAction(ctx context.Context, entry sessions.Info) (protocol.Action, runs.OpeningBasis, error) {
+func (h *handler) startAction(ctx context.Context, entry sessions.Info) (protocol.Action, runs.OpeningBasis, error) {
 	basis, err := entry.OpeningBasis()
 	if err != nil {
 		err = wireRunStartErr(err)
 		return unavailableAction(err), basis, err
 	}
-	if basis.Isolated && !s.IsolationAvailable {
+	if basis.Isolated && !h.IsolationAvailable {
 		return unavailableAction(protocol.ErrIsolationUnavailable), basis, protocol.ErrIsolationUnavailable
 	}
-	return s.actions.allow(ctx, RunsStart, basis.SessionID.String(), basis.HistoryID, basis.LatestRoot.String(), basis.WorkspaceID, basis.Project.String(), strconv.FormatUint(basis.ProjectRevision, 10), strconv.FormatBool(basis.Isolated), basis.DefaultsVersion), basis, nil
+	return h.actions.allow(ctx, RunsStart, basis.SessionID.String(), basis.HistoryID, basis.LatestRoot.String(), basis.WorkspaceID, basis.Project.String(), strconv.FormatUint(basis.ProjectRevision, 10), strconv.FormatBool(basis.Isolated), basis.DefaultsVersion), basis, nil
 }
 
-func (s *handler) presentInfo(ctx context.Context, entry sessions.Info) (*protocol.SessionInfo, error) {
-	card := presentCard(entry.Card(s.RunStreams.RootControlState))
-	start, _, _ := s.startAction(ctx, entry)
-	current := protocol.Current{Start: start, Policy: *presentEffectiveMode(s.Approvals.Resolve(entry.Policy), card.ID), Unresolved: presentEffects(entry.Unresolved)}
+func (h *handler) presentInfo(ctx context.Context, entry sessions.Info) (*protocol.SessionInfo, error) {
+	card := presentCard(entry.Card(h.RunStreams.RootControlState))
+	start, _, _ := h.startAction(ctx, entry)
+	current := protocol.Current{Start: start, Policy: *presentEffectiveMode(h.Approvals.Resolve(entry.Policy), card.ID), Unresolved: presentEffects(entry.Unresolved)}
 	if entry.Goal != nil {
 		goal, err := presentGoal(*entry.Goal, entry.HistoryID)
 		if err != nil {
@@ -98,17 +98,17 @@ func presentSessionModel(model flamemodel.Selection) protocol.SessionModel {
 	return protocol.SessionModel{Provider: model.Provider(), Model: model.Model(), ReasoningEffort: model.ReasoningEffort()}
 }
 
-func (s *handler) presentRuns(ctx context.Context, records []sessions.RunRecord) []protocol.Run {
+func (h *handler) presentRuns(ctx context.Context, records []sessions.RunRecord) []protocol.Run {
 	out := make([]protocol.Run, len(records))
 	for i, record := range records {
-		out[i] = s.presentRun(ctx, record)
+		out[i] = h.presentRun(ctx, record)
 	}
 	return out
 }
 
-func (s *handler) presentRun(ctx context.Context, record sessions.RunRecord) protocol.Run {
+func (h *handler) presentRun(ctx context.Context, record sessions.RunRecord) protocol.Run {
 	value := record.Run
-	lineage, control := value.Lineage(), s.RunStreams.ControlState(value)
+	lineage, control := value.Lineage(), h.RunStreams.ControlState(value)
 	out := protocol.Run{
 		ID: value.ID().String(), SessionID: value.SessionID().String(), HistoryID: record.HistoryID, RootRunID: lineage.TreeRootID(value.ID()).String(),
 		ParentRunID: lineage.ParentRunID().String(), SpawnedByItemID: lineage.SpawnedByItemID().String(), TaskLabel: record.TaskLabel,
@@ -128,11 +128,11 @@ func (s *handler) presentRun(ctx context.Context, record sessions.RunRecord) pro
 	if value.State().IsTerminal() {
 		out.Outcome = new(presentOutcome(value))
 	}
-	out.Actions = s.runActions(ctx, record, out)
+	out.Actions = h.runActions(ctx, record, out)
 	return out
 }
 
-func (s *handler) runActions(ctx context.Context, record sessions.RunRecord, work protocol.Run) protocol.RunActions {
+func (h *handler) runActions(ctx context.Context, record sessions.RunRecord, work protocol.Run) protocol.RunActions {
 	blocked := func(reason error) protocol.RunActions {
 		denied := unavailableAction(reason)
 		return protocol.RunActions{Steer: denied, Respond: denied, Cancel: denied}
@@ -143,7 +143,7 @@ func (s *handler) runActions(ctx context.Context, record sessions.RunRecord, wor
 	case work.Stopping:
 		return blocked(protocol.ErrRunStopping)
 	}
-	actions := protocol.RunActions{Cancel: s.actions.cancelAction(ctx, work.Key(), work.ID, record.Lineage().IsChild())}
+	actions := protocol.RunActions{Cancel: h.actions.cancelAction(ctx, work.Key(), work.ID, record.Lineage().IsChild())}
 	if work.Recovering {
 		actions.Steer = unavailableAction(protocol.ErrSessionBusy)
 		actions.Respond = unavailableAction(protocol.ErrSessionBusy)
@@ -156,16 +156,16 @@ func (s *handler) runActions(ctx context.Context, record sessions.RunRecord, wor
 	}
 	if record.State() == run.Waiting {
 		actions.Steer = unavailableAction(protocol.ErrRunWaiting)
-		if !record.Capabilities().MissingFrom(s.runCapabilities()).IsEmpty() {
+		if !record.Capabilities().MissingFrom(h.runCapabilities()).IsEmpty() {
 			actions.Respond = unavailableAction(protocol.ErrCapabilityUnavailable)
 		} else if record.RequiredCount == 0 || record.RequestVersion == "" {
 			actions.Respond = unavailableAction(protocol.ErrNotResumable)
 		} else {
-			actions.Respond = s.actions.respondAction(ctx, record)
+			actions.Respond = h.actions.respondAction(ctx, record)
 		}
 		return actions
 	}
-	actions.Steer = s.actions.steerAction(ctx, work.Key(), work.ID, record.ActiveSegmentID().String())
+	actions.Steer = h.actions.steerAction(ctx, work.Key(), work.ID, record.ActiveSegmentID().String())
 	actions.Respond = unavailableAction(protocol.ErrRequestClosed)
 	return actions
 }

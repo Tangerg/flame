@@ -43,8 +43,8 @@ func (r *changeSummaryReader) field() string {
 	return string(field)
 }
 
-func (output Patch) comparisonFiles(maxFiles int) ([]comparisonFile, error) {
-	reader := changeSummaryReader{unread: output.metadata}
+func (p Patch) comparisonFiles(maxFiles int) ([]comparisonFile, error) {
+	reader := changeSummaryReader{unread: p.metadata}
 	var files []comparisonFile
 	for len(reader.unread) != 0 && reader.unread[0] == ':' {
 		if len(files) >= maxFiles {
@@ -54,13 +54,13 @@ func (output Patch) comparisonFiles(maxFiles int) ([]comparisonFile, error) {
 		if err != nil {
 			return nil, err
 		}
-		if _, untracked := output.untracked[file.Path]; untracked && file.Status == diff.StatusAdded {
+		if _, untracked := p.untracked[file.Path]; untracked && file.Status == diff.StatusAdded {
 			file.Status = diff.StatusUntracked
 		}
 		files = append(files, file)
 	}
 	// One Git diff queue orders all three streams. Paths come only from the raw records.
-	patch := string(output.Bytes)
+	patch := string(p.Bytes)
 	for i := range files {
 		file := &files[i]
 		if err := reader.lineCounts(&file.Change); err != nil {

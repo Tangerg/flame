@@ -41,110 +41,110 @@ func (b *Bundle) Recovery() *RecoveryStore {
 	}
 }
 
-func (p *RecoveryStore) SessionByID(ctx context.Context, sessionID identity.SessionID) (session.Session, error) {
-	return p.sessions.Get(ctx, sessionID)
+func (s *RecoveryStore) SessionByID(ctx context.Context, sessionID identity.SessionID) (session.Session, error) {
+	return s.sessions.Get(ctx, sessionID)
 }
 
-func (p *RecoveryStore) RecoveryTree(ctx context.Context, runID identity.RunID) ([]run.Run, error) {
-	return p.runs.readTree(ctx, runID, withoutAcceptedContinuation)
+func (s *RecoveryStore) RecoveryTree(ctx context.Context, runID identity.RunID) ([]run.Run, error) {
+	return s.runs.readTree(ctx, runID, withoutAcceptedContinuation)
 }
 
-func (p *RecoveryStore) ListPendingInterrupts(ctx context.Context) ([]runs.Pending, error) {
-	return p.interrupts.ListOpen(ctx)
+func (s *RecoveryStore) ListPendingInterrupts(ctx context.Context) ([]runs.Pending, error) {
+	return s.interrupts.ListOpen(ctx)
 }
 
-func (p *RecoveryStore) ListOpenToolInvocations(ctx context.Context) ([]runs.OwnedToolAttempt, error) {
-	return p.toolInvocations.ListOpenToolInvocations(ctx)
+func (s *RecoveryStore) ListOpenToolInvocations(ctx context.Context) ([]runs.OwnedToolAttempt, error) {
+	return s.toolInvocations.ListOpenToolInvocations(ctx)
 }
 
-func (p *RecoveryStore) ListTranscript(ctx context.Context, sessionID identity.SessionID) ([]transcript.Item, error) {
-	return p.transcript.List(ctx, sessionID)
+func (s *RecoveryStore) ListTranscript(ctx context.Context, sessionID identity.SessionID) ([]transcript.Item, error) {
+	return s.transcript.List(ctx, sessionID)
 }
 
-func (p *RecoveryStore) UnpublishedToolResults(ctx context.Context, sessionID identity.SessionID, runID identity.RunID) ([]corechat.ToolResult, error) {
-	return p.runs.UnpublishedToolResults(ctx, sessionID, runID)
+func (s *RecoveryStore) UnpublishedToolResults(ctx context.Context, sessionID identity.SessionID, runID identity.RunID) ([]corechat.ToolResult, error) {
+	return s.runs.UnpublishedToolResults(ctx, sessionID, runID)
 }
 
-func (p *RecoveryStore) ReadMessages(ctx context.Context, sessionID identity.SessionID) ([]corechat.Message, error) {
-	return p.messages.Read(ctx, sessionID)
+func (s *RecoveryStore) ReadMessages(ctx context.Context, sessionID identity.SessionID) ([]corechat.Message, error) {
+	return s.messages.Read(ctx, sessionID)
 }
 
-func (p *RecoveryStore) LoadExecutorCheckpoint(
+func (s *RecoveryStore) LoadExecutorCheckpoint(
 	ctx context.Context,
 	rootMemberID string,
 ) (runs.ExecutorCheckpoint, error) {
-	return p.executorCheckpoints.LoadCheckpoint(ctx, rootMemberID)
+	return s.executorCheckpoints.LoadCheckpoint(ctx, rootMemberID)
 }
 
-func (p *RecoveryStore) CommitRecovery(ctx context.Context, commit runs.RecoveryCommit) error {
-	return p.tx(ctx, func(ctx context.Context) error { return p.applyRecovery(ctx, commit) })
+func (s *RecoveryStore) CommitRecovery(ctx context.Context, commit runs.RecoveryCommit) error {
+	return s.tx(ctx, func(ctx context.Context) error { return s.applyRecovery(ctx, commit) })
 }
 
-func (p *RecoveryStore) applyRecovery(ctx context.Context, commit runs.RecoveryCommit) error {
-	if err := p.markToolInvocationsIncomplete(ctx, commit); err != nil {
+func (s *RecoveryStore) applyRecovery(ctx context.Context, commit runs.RecoveryCommit) error {
+	if err := s.markToolInvocationsIncomplete(ctx, commit); err != nil {
 		return err
 	}
 	for tree := range commit.LostTrees() {
-		if err := p.recoverLostTree(ctx, tree); err != nil {
+		if err := s.recoverLostTree(ctx, tree); err != nil {
 			return err
 		}
 	}
-	return p.deleteChildRunStartReservations(ctx, commit)
+	return s.deleteChildRunStartReservations(ctx, commit)
 }
 
-func (p *RecoveryStore) markToolInvocationsIncomplete(ctx context.Context, commit runs.RecoveryCommit) error {
+func (s *RecoveryStore) markToolInvocationsIncomplete(ctx context.Context, commit runs.RecoveryCommit) error {
 	for _, attempt := range commit.ToolAttempts() {
 		ended := runs.ToolInvocationCommit{ToolAttempt: attempt.ToolAttempt}
-		if err := p.toolInvocations.RecordToolInvocation(ctx, attempt.SessionID, attempt.RunID, ended); err != nil {
+		if err := s.toolInvocations.RecordToolInvocation(ctx, attempt.SessionID, attempt.RunID, ended); err != nil {
 			return fmt.Errorf("recovery: mark Tool invocation %q incomplete: %w", attempt.CallID, err)
 		}
 	}
 	return nil
 }
 
-func (p *RecoveryStore) recoverLostTree(ctx context.Context, tree runs.LostTreeRecovery) error {
+func (s *RecoveryStore) recoverLostTree(ctx context.Context, tree runs.LostTreeRecovery) error {
 	root := tree.Root()
-	if err := p.closeRecoveryConversation(ctx, tree); err != nil {
+	if err := s.closeRecoveryConversation(ctx, tree); err != nil {
 		return err
 	}
 	for replacement := range tree.ItemReplacements() {
-		if err := p.transcript.ReplaceItem(ctx, replacement); err != nil {
+		if err := s.transcript.ReplaceItem(ctx, replacement); err != nil {
 			return fmt.Errorf("recovery: replace transcript Item %q: %w", replacement.Expected().ID(), err)
 		}
 	}
 	for replacement := range tree.RunReplacements() {
-		if err := p.runs.Terminalize(ctx, replacement); err != nil {
+		if err := s.runs.Terminalize(ctx, replacement); err != nil {
 			return fmt.Errorf("recovery: recover lost Run %q: %w", replacement.State().ID(), err)
 		}
 	}
-	if err := p.interrupts.Delete(ctx, root.ID()); err != nil {
+	if err := s.interrupts.Delete(ctx, root.ID()); err != nil {
 		return fmt.Errorf("recovery: delete interrupt for root Run %q: %w", root.ID(), err)
 	}
-	if err := p.executorCheckpoints.DeleteSessionCheckpoints(ctx, root.SessionID()); err != nil {
+	if err := s.executorCheckpoints.DeleteSessionCheckpoints(ctx, root.SessionID()); err != nil {
 		return fmt.Errorf("recovery: delete executor checkpoints for Session %q: %w", root.SessionID(), err)
 	}
 	return nil
 }
 
-func (p *RecoveryStore) closeRecoveryConversation(ctx context.Context, tree runs.LostTreeRecovery) error {
+func (s *RecoveryStore) closeRecoveryConversation(ctx context.Context, tree runs.LostTreeRecovery) error {
 	root := tree.Root()
 	expectedCount, messages := tree.ConversationClosure()
-	count, err := p.messages.Count(ctx, root.SessionID())
+	count, err := s.messages.Count(ctx, root.SessionID())
 	if err != nil {
 		return fmt.Errorf("recovery: count conversation for root Run %q: %w", root.ID(), err)
 	}
 	if count != expectedCount {
 		return fmt.Errorf("recovery: conversation for root Run %q moved from %d to %d messages", root.ID(), expectedCount, count)
 	}
-	if err := p.messages.Write(ctx, root.SessionID(), messages...); err != nil {
+	if err := s.messages.Write(ctx, root.SessionID(), messages...); err != nil {
 		return fmt.Errorf("recovery: close conversation for root Run %q: %w", root.ID(), err)
 	}
 	return nil
 }
 
-func (p *RecoveryStore) deleteChildRunStartReservations(ctx context.Context, commit runs.RecoveryCommit) error {
+func (s *RecoveryStore) deleteChildRunStartReservations(ctx context.Context, commit runs.RecoveryCommit) error {
 	for sessionID := range commit.RecoveredSessionIDs() {
-		if err := p.childRunStarts.DeleteSession(ctx, sessionID); err != nil {
+		if err := s.childRunStarts.DeleteSession(ctx, sessionID); err != nil {
 			return fmt.Errorf(
 				"recovery: delete child Run start reservations for Session %q: %w",
 				sessionID,

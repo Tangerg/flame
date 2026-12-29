@@ -13,8 +13,8 @@ type invalidRequest struct {
 	cause     error
 }
 
-func (e *invalidRequest) Error() string { return "web: invalid " + e.operation + " request" }
-func (e *invalidRequest) Unwrap() error { return e.cause }
+func (r *invalidRequest) Error() string { return "web: invalid " + r.operation + " request" }
+func (r *invalidRequest) Unwrap() error { return r.cause }
 
 func classify(err error) (string, bool) {
 	if _, invalid := errors.AsType[*invalidRequest](err); invalid {

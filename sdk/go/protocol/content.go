@@ -53,18 +53,18 @@ type Upload struct {
 }
 
 // Intent describes the bytes before the store assigns a reference and expiry.
-func (upload Upload) Intent() (Content, error) {
-	media, params, err := mime.ParseMediaType(upload.MediaType)
-	name := upload.Name
+func (u Upload) Intent() (Content, error) {
+	media, params, err := mime.ParseMediaType(u.MediaType)
+	name := u.Name
 	if err != nil || !strings.Contains(media, "/") || strings.Contains(media, "*") ||
 		!utf8.ValidString(name) || len(name) > 255 || strings.ContainsAny(name, `/\:`) || name == "." || name == ".." || strings.IndexFunc(name, unicode.IsControl) >= 0 {
 		return Content{}, InvalidParameters(errors.New("invalid upload metadata"))
 	}
-	return Content{Purpose: upload.Purpose, MediaType: mime.FormatMediaType(media, params), Name: name, SHA256: ContentDigest(upload.Data), Bytes: strconv.Itoa(len(upload.Data))}, nil
+	return Content{Purpose: u.Purpose, MediaType: mime.FormatMediaType(media, params), Name: name, SHA256: ContentDigest(u.Data), Bytes: strconv.Itoa(len(u.Data))}, nil
 }
 
-func (content Content) MatchesUpload(intent Content) bool {
-	return content.Ref != "" && content.SHA256 == intent.SHA256 && content.Purpose == intent.Purpose && content.Name == intent.Name && content.Bytes == intent.Bytes && content.MediaType == intent.MediaType
+func (c Content) MatchesUpload(intent Content) bool {
+	return c.Ref != "" && c.SHA256 == intent.SHA256 && c.Purpose == intent.Purpose && c.Name == intent.Name && c.Bytes == intent.Bytes && c.MediaType == intent.MediaType
 }
 
 func ContentDigest(data []byte) string {

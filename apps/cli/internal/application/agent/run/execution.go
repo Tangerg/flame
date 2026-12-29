@@ -54,8 +54,8 @@ type Invocation struct {
 
 // Each one-shot invocation expresses a new intent. Retain its identity for
 // inspection after exit without copying the prompt or interactive answers.
-func (invocation Invocation) once(ctx context.Context, method string, delivery mutation.Delivery[Admission]) (Admission, error) {
-	commands, err := invocation.Runtime.Journal()
+func (i Invocation) once(ctx context.Context, method string, delivery mutation.Delivery[Admission]) (Admission, error) {
+	commands, err := i.Runtime.Journal()
 	if err != nil {
 		return Admission{}, err
 	}

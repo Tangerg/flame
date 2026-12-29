@@ -24,43 +24,43 @@ type databaseScope struct {
 	active atomic.Bool
 }
 
-func (d *database) scope(ctx context.Context) (*databaseScope, bool) {
-	scope, found := ctx.Value(databaseScopeKey{d}).(*databaseScope)
+func (db *database) scope(ctx context.Context) (*databaseScope, bool) {
+	scope, found := ctx.Value(databaseScopeKey{db}).(*databaseScope)
 	return scope, found
 }
 
-func (d *database) withReader(ctx context.Context, reader sqlite.Reader, read func(context.Context) error) error {
-	return d.withScope(ctx, &databaseScope{reader: reader}, read)
+func (db *database) withReader(ctx context.Context, reader sqlite.Reader, read func(context.Context) error) error {
+	return db.withScope(ctx, &databaseScope{reader: reader}, read)
 }
 
-func (d *database) withExecutor(ctx context.Context, executor sqlite.Executor, write func(context.Context) error) error {
-	return d.withScope(ctx, &databaseScope{reader: executor, writer: executor}, write)
+func (db *database) withExecutor(ctx context.Context, executor sqlite.Executor, write func(context.Context) error) error {
+	return db.withScope(ctx, &databaseScope{reader: executor, writer: executor}, write)
 }
 
-func (d *database) withScope(ctx context.Context, scope *databaseScope, work func(context.Context) error) error {
+func (db *database) withScope(ctx context.Context, scope *databaseScope, work func(context.Context) error) error {
 	scope.active.Store(true)
 	defer scope.active.Store(false)
-	return work(context.WithValue(ctx, databaseScopeKey{d}, scope))
+	return work(context.WithValue(ctx, databaseScopeKey{db}, scope))
 }
 
-func (d *database) read(ctx context.Context, read func(context.Context) error) error {
+func (db *database) read(ctx context.Context, read func(context.Context) error) error {
 	if err := frame.ContextError(ctx); err != nil {
 		return err
 	}
-	if original, found := d.scope(ctx); found {
+	if original, found := db.scope(ctx); found {
 		if !original.active.Load() {
 			return sql.ErrTxDone
 		}
-		return d.withReader(ctx, original.reader, read)
+		return db.withReader(ctx, original.reader, read)
 	}
-	return d.store.Read(ctx, func(reader sqlite.Reader) error { return d.withReader(ctx, reader, read) })
+	return db.store.Read(ctx, func(reader sqlite.Reader) error { return db.withReader(ctx, reader, read) })
 }
 
-func (d *database) write(ctx context.Context, write func(context.Context) error) error {
+func (db *database) write(ctx context.Context, write func(context.Context) error) error {
 	if err := frame.ContextError(ctx); err != nil {
 		return err
 	}
-	if original, found := d.scope(ctx); found {
+	if original, found := db.scope(ctx); found {
 		if !original.active.Load() {
 			return sql.ErrTxDone
 		}
@@ -69,21 +69,23 @@ func (d *database) write(ctx context.Context, write func(context.Context) error)
 		}
 		return write(ctx)
 	}
-	if d.store.Admission().CheckAdmitted(ctx) == nil {
+	if db.store.Admission().CheckAdmitted(ctx) == nil {
 		return errors.New("persistence: admitted mutation requires its original transaction capability")
 	}
-	return d.owner.Update(ctx, func(ctx context.Context, executor sqlite.Executor) error { return d.withExecutor(ctx, executor, write) })
+	return db.owner.Update(ctx, func(ctx context.Context, executor sqlite.Executor) error {
+		return db.withExecutor(ctx, executor, write)
+	})
 }
 
-func (d *database) independent(ctx context.Context, write func(context.Context) error) error {
-	if _, active := d.scope(ctx); active {
+func (db *database) independent(ctx context.Context, write func(context.Context) error) error {
+	if _, active := db.scope(ctx); active {
 		return errors.New("persistence: independent write cannot enter an active transaction")
 	}
-	return d.write(ctx, write)
+	return db.write(ctx, write)
 }
 
-func (d *database) connection(ctx context.Context) sqlite.Executor {
-	scope, found := d.scope(ctx)
+func (db *database) connection(ctx context.Context) sqlite.Executor {
+	scope, found := db.scope(ctx)
 	if !found || !scope.active.Load() {
 		panic("persistence: SQL requires an active database scope")
 	}

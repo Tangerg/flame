@@ -7,10 +7,10 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func (r *Connection) Discover(ctx context.Context, workspaceID string) (protocol.Discovered, error) {
+func (c *Connection) Discover(ctx context.Context, workspaceID string) (protocol.Discovered, error) {
 	var catalog protocol.Discovered
 	items, err := catalogItems(func(page protocol.PageQuery) (*protocol.Page[protocol.Skill], error) {
-		part, err := r.client.ListDiscoveredSkills(ctx, protocol.DiscoverSkillsRequest{WorkspaceID: workspaceID, PageQuery: page})
+		part, err := c.client.ListDiscoveredSkills(ctx, protocol.DiscoverSkillsRequest{WorkspaceID: workspaceID, PageQuery: page})
 		if err != nil {
 			return nil, err
 		}
@@ -29,8 +29,8 @@ func (r *Connection) Discover(ctx context.Context, workspaceID string) (protocol
 	return catalog, nil
 }
 
-func (r *Connection) InspectSkill(ctx context.Context, workspaceID, name string) (protocol.SkillDetail, error) {
-	found, err := r.Discover(ctx, workspaceID)
+func (c *Connection) InspectSkill(ctx context.Context, workspaceID, name string) (protocol.SkillDetail, error) {
+	found, err := c.Discover(ctx, workspaceID)
 	if err != nil {
 		return protocol.SkillDetail{}, err
 	}
@@ -38,7 +38,7 @@ func (r *Connection) InspectSkill(ctx context.Context, workspaceID, name string)
 		if skill.Name != name {
 			continue
 		}
-		detail, err := r.client.GetDiscoveredSkill(ctx, protocol.SkillDetailRequest{WorkspaceID: workspaceID, SkillID: skill.ID, Version: skill.Version})
+		detail, err := c.client.GetDiscoveredSkill(ctx, protocol.SkillDetailRequest{WorkspaceID: workspaceID, SkillID: skill.ID, Version: skill.Version})
 		if err != nil {
 			return protocol.SkillDetail{}, classifyError(err)
 		}
@@ -50,15 +50,15 @@ func (r *Connection) InspectSkill(ctx context.Context, workspaceID, name string)
 	return protocol.SkillDetail{}, conversation.ErrNotFound
 }
 
-func (r *Connection) Proposals(ctx context.Context, workspaceID string) ([]protocol.SkillProposal, error) {
+func (c *Connection) Proposals(ctx context.Context, workspaceID string) ([]protocol.SkillProposal, error) {
 	return catalogItems(func(page protocol.PageQuery) (*protocol.Page[protocol.SkillProposal], error) {
-		return r.client.ListSkillProposals(ctx, protocol.ListSkillProposalsRequest{WorkspaceID: workspaceID, Status: protocol.ProposalOpen, PageQuery: page})
+		return c.client.ListSkillProposals(ctx, protocol.ListSkillProposalsRequest{WorkspaceID: workspaceID, Status: protocol.ProposalOpen, PageQuery: page})
 	}, func(p protocol.SkillProposal) string { return p.ID })
 }
 
-func (r *Connection) SetSkillState(ctx context.Context, name string, state protocol.SkillState) error {
+func (c *Connection) SetSkillState(ctx context.Context, name string, state protocol.SkillState) error {
 	items, err := catalogItems(func(page protocol.PageQuery) (*protocol.Page[protocol.ManagedSkill], error) {
-		return r.client.ListManagedSkills(ctx, protocol.ListManagedSkillsRequest{PageQuery: page})
+		return c.client.ListManagedSkills(ctx, protocol.ListManagedSkillsRequest{PageQuery: page})
 	}, func(item protocol.ManagedSkill) string { return item.Name })
 	if err != nil {
 		return err
@@ -67,15 +67,15 @@ func (r *Connection) SetSkillState(ctx context.Context, name string, state proto
 		if row.Name != name {
 			continue
 		}
-		_, err := r.change(ctx, "skills.setState", row.ID, protocol.SetSkillStateRequest{SkillID: row.ID, Version: row.Version, State: state}, r.client.SetSkillState)
+		_, err := c.change(ctx, "skills.setState", row.ID, protocol.SetSkillStateRequest{SkillID: row.ID, Version: row.Version, State: state}, c.client.SetSkillState)
 		return err
 	}
 	return conversation.ErrNotFound
 }
 
-func (r *Connection) ReviewSkill(ctx context.Context, proposal protocol.SkillProposal, decision protocol.SkillDecision) (protocol.Publication, error) {
+func (c *Connection) ReviewSkill(ctx context.Context, proposal protocol.SkillProposal, decision protocol.SkillDecision) (protocol.Publication, error) {
 	request := protocol.ReviewSkillRequest{WorkspaceID: proposal.WorkspaceID, ProposalID: proposal.ID, Version: proposal.Version, Digest: proposal.Digest, Author: proposal.Author, Decision: decision}
-	result, err := r.change(ctx, "skills.review", proposal.ID, request, r.client.ReviewSkill)
+	result, err := c.change(ctx, "skills.review", proposal.ID, request, c.client.ReviewSkill)
 	if err != nil {
 		return protocol.Publication{}, err
 	}

@@ -191,33 +191,33 @@ type rejectionScript struct {
 	history  func(context.Context) ([]chat.Message, error)
 }
 
-func (test *rejectionScript) Call(ctx context.Context, request *chat.Request) (*chat.Response, error) {
+func (s *rejectionScript) Call(ctx context.Context, request *chat.Request) (*chat.Response, error) {
 	if len(request.Tools) == 0 {
 		return completedTextResponse("tool rejection"), nil
 	}
 	results := clonedToolResults(request.Messages)
 	if len(results) == 0 {
-		return toolBatchResponse(test.finish, test.calls)
+		return toolBatchResponse(s.finish, s.calls)
 	}
-	messages, err := test.history(ctx)
+	messages, err := s.history(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if len(results) < len(test.calls) || !reflect.DeepEqual(results, clonedToolResults(messages)) {
+	if len(results) < len(s.calls) || !reflect.DeepEqual(results, clonedToolResults(messages)) {
 		return nil, fmt.Errorf("model received incomplete or uncommitted results: %+v", results)
 	}
-	for i, call := range test.calls {
+	for i, call := range s.calls {
 		if results[i].ID != call.ID || !results[i].IsError {
 			return nil, fmt.Errorf("missing rejection for %s: %+v", call.ID, results[i])
 		}
 	}
-	if test.planMode && !reflect.DeepEqual(results[0].Output, toolcontract.NewTextOutput(planRefusalText)) {
+	if s.planMode && !reflect.DeepEqual(results[0].Output, toolcontract.NewTextOutput(planRefusalText)) {
 		return nil, fmt.Errorf("Plan refusal lost its recovery instructions: %+v", results[0])
 	}
-	if len(results) == len(test.calls) {
+	if len(results) == len(s.calls) {
 		return toolCallResponse(chat.ToolCall{ID: "valid", Name: "read", Arguments: `{"path":"input.txt"}`}), nil
 	}
-	if last := results[len(results)-1]; len(results) != len(test.calls)+1 || last.ID != "valid" || last.IsError {
+	if last := results[len(results)-1]; len(results) != len(s.calls)+1 || last.ID != "valid" || last.IsError {
 		return nil, fmt.Errorf("unexpected results after the valid read: %+v", results)
 	}
 	return completedTextResponse("done"), nil

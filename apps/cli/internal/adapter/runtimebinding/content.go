@@ -16,15 +16,15 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func (r *Connection) stage(ctx context.Context, upload protocol.Upload) (*protocol.Content, error) {
+func (c *Connection) stage(ctx context.Context, upload protocol.Upload) (*protocol.Content, error) {
 	intent, err := upload.Intent()
 	if err != nil {
 		return nil, err
 	}
 	const method = "content.stage"
-	staged, err := r.carryOut(ctx, journal.Write{Method: method, Action: intent}, r.delivery(func(ctx context.Context, options protocol.CommandOptions) (*protocol.Content, error) {
+	staged, err := c.carryOut(ctx, journal.Write{Method: method, Action: intent}, c.delivery(func(ctx context.Context, options protocol.CommandOptions) (*protocol.Content, error) {
 		upload.Scope, upload.Key = options.IdempotencyNamespace, options.IdempotencyKey
-		decision, err := r.client.StageContent(ctx, upload)
+		decision, err := c.client.StageContent(ctx, upload)
 		if err != nil {
 			return nil, err
 		}
@@ -39,7 +39,7 @@ func (r *Connection) stage(ctx context.Context, upload protocol.Upload) (*protoc
 	return staged, nil
 }
 
-func (r *Connection) CaptureAttachments(ctx context.Context, message authoring.Message, transfers retry.Mode) ([]protocol.InputBlock, error) {
+func (c *Connection) CaptureAttachments(ctx context.Context, message authoring.Message, transfers retry.Mode) ([]protocol.InputBlock, error) {
 	if err := message.ValidateForSend(); err != nil {
 		return nil, err
 	}
@@ -53,7 +53,7 @@ func (r *Connection) CaptureAttachments(ctx context.Context, message authoring.M
 		if attachment.DraftRef != "" {
 			ref := &protocol.Content{Ref: attachment.DraftRef, Bytes: strconv.FormatInt(attachment.Size, 10), SHA256: attachment.Digest}
 			data, err = transfers.Do(ctx, func(ctx context.Context) ([]byte, error) {
-				return r.readContent(ctx, ref)
+				return c.readContent(ctx, ref)
 			})
 		} else {
 			data, err = localfile.Read(ctx, attachment.Path, authoring.MaxAttachmentBytes)
@@ -69,7 +69,7 @@ func (r *Connection) CaptureAttachments(ctx context.Context, message authoring.M
 		}
 		upload := protocol.Upload{Purpose: protocol.ContentAttachment, Name: filepath.Base(attachment.Name), MediaType: attachment.MimeType, Data: data}
 		staged, err := transfers.Do(ctx, func(ctx context.Context) (*protocol.Content, error) {
-			return r.stage(ctx, upload)
+			return c.stage(ctx, upload)
 		})
 		if err != nil {
 			return nil, unattached(attachment, err)
@@ -80,7 +80,7 @@ func (r *Connection) CaptureAttachments(ctx context.Context, message authoring.M
 		}
 		blocks = append(blocks, block)
 	}
-	if err := r.requireInputCapabilities(blocks); err != nil {
+	if err := c.requireInputCapabilities(blocks); err != nil {
 		return nil, err
 	}
 	return blocks, nil
@@ -90,20 +90,20 @@ func unattached(file authoring.PlacedAttachment, err error) error {
 	return fmt.Errorf("could not attach %s: %w", file.Name, err)
 }
 
-func (r *Connection) requireInputCapabilities(input []protocol.InputBlock) error {
+func (c *Connection) requireInputCapabilities(input []protocol.InputBlock) error {
 	for _, block := range input {
 		if block.Kind == protocol.InputImage {
-			return r.requireFeature(protocol.FeatureMultimodal)
+			return c.requireFeature(protocol.FeatureMultimodal)
 		}
 	}
 	return nil
 }
 
-func (r *Connection) readContent(ctx context.Context, content *protocol.Content) ([]byte, error) {
+func (c *Connection) readContent(ctx context.Context, content *protocol.Content) ([]byte, error) {
 	if content == nil || content.Ref == "" {
 		return nil, runtimeContractViolation("missing content reference")
 	}
-	data, err := r.client.ReadContent(ctx, content.Ref)
+	data, err := c.client.ReadContent(ctx, content.Ref)
 	if err != nil {
 		return nil, classifyError(err)
 	}

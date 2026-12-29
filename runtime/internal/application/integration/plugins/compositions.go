@@ -99,12 +99,12 @@ func (c requirementCatalog) compositionRows() map[string]Composition {
 	return rows
 }
 
-func (row *Composition) resolve(c requirementCatalog, stored plugin.OrderedComposition) {
-	row.Members = nil
+func (c *Composition) resolve(catalog requirementCatalog, stored plugin.OrderedComposition) {
+	c.Members = nil
 	for _, choice := range stored.Members() {
-		row.Members = append(row.Members, c.resolve(choice, row.Candidates))
+		c.Members = append(c.Members, catalog.resolve(choice, c.Candidates))
 	}
-	row.Version = c.bindingVersion(row.Contract, stored.Revision(), row.Candidates, row.Members...)
+	c.Version = catalog.bindingVersion(c.Contract, stored.Revision(), c.Candidates, c.Members...)
 }
 
 func (b *Bindings) ResolveComposition(ctx context.Context, ref string) ([]plugin.ContributionSource, bool, error) {

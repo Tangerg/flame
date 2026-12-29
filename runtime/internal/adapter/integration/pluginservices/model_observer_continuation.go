@@ -40,30 +40,30 @@ type observedContinuation struct {
 	pending   *observedChunk
 }
 
-func (a *observedContinuation) enter(id string, request chat.Request) error {
+func (c *observedContinuation) enter(id string, request chat.Request) error {
 	input, err := framevalue.EncodeJSON(request)
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	if a.state != awaitingContinuation || id != a.id || err != nil || input != a.request {
-		a.violation = errors.Join(err, &frame.Refusal{Code: refusalObserverContract, Message: "transparent observer cannot repeat or change its continuation"})
-		return a.violation
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.state != awaitingContinuation || id != c.id || err != nil || input != c.request {
+		c.violation = errors.Join(err, &frame.Refusal{Code: refusalObserverContract, Message: "transparent observer cannot repeat or change its continuation"})
+		return c.violation
 	}
-	a.state = runningContinuation
+	c.state = runningContinuation
 	return nil
 }
 
-func (a *observedContinuation) finish(failure error) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	a.failure = failure
-	a.state = settledContinuation
+func (c *observedContinuation) finish(failure error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.failure = failure
+	c.state = settledContinuation
 }
 
-func (a *observedContinuation) outcome(observerErr error) error {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	observerErr = errors.Join(observerErr, a.violation)
-	switch a.state {
+func (c *observedContinuation) outcome(observerErr error) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	observerErr = errors.Join(observerErr, c.violation)
+	switch c.state {
 	case awaitingContinuation:
 		if observerErr == nil {
 			observerErr = errors.New("model observer omitted its captured continuation")
@@ -71,13 +71,13 @@ func (a *observedContinuation) outcome(observerErr error) error {
 		return notExecuted(observerErr)
 	case settledContinuation:
 		if observerErr == nil {
-			return a.failure
+			return c.failure
 		}
-		kind := coreinvocation.ClassifyFailure(a.failure)
+		kind := coreinvocation.ClassifyFailure(c.failure)
 		if kind == coreinvocation.FailureNone {
 			kind = coreinvocation.FailureFailed
 		}
-		return &coreinvocation.Failure{Kind: kind, Cause: errors.Join(a.failure, observerErr)}
+		return &coreinvocation.Failure{Kind: kind, Cause: errors.Join(c.failure, observerErr)}
 	default:
 		return errors.Join(errors.New("model observer continuation did not settle"), observerErr)
 	}
@@ -87,10 +87,10 @@ func notExecuted(cause error) error {
 	return &coreinvocation.Failure{Kind: coreinvocation.FailureNotExecuted, Cause: cause}
 }
 
-func (a *observedContinuation) relay(ctx context.Context, stream iter.Seq2[*chat.ResponseDelta, error], yield func(*chat.ResponseDelta, error) bool) {
+func (c *observedContinuation) relay(ctx context.Context, stream iter.Seq2[*chat.ResponseDelta, error], yield func(*chat.ResponseDelta, error) bool) {
 	var accumulated chat.ResponseAccumulator
 	failure := errStreamUnconfirmed
-	defer func() { a.finish(failure) }()
+	defer func() { c.finish(failure) }()
 	if stream == nil {
 		failure = chat.ErrNilStream
 		yield(nil, failure)
@@ -105,7 +105,7 @@ func (a *observedContinuation) relay(ctx context.Context, stream iter.Seq2[*chat
 			yield(nil, err)
 			return
 		}
-		chunk, err := a.captureChunk(delta)
+		chunk, err := c.captureChunk(delta)
 		if err != nil {
 			failure = err
 			yield(nil, err)
@@ -124,46 +124,46 @@ func (a *observedContinuation) relay(ctx context.Context, stream iter.Seq2[*chat
 	_, failure = accumulated.Response()
 }
 
-func (a *observedContinuation) captureChunk(delta *chat.ResponseDelta) (*observedChunk, error) {
+func (c *observedContinuation) captureChunk(delta *chat.ResponseDelta) (*observedChunk, error) {
 	wire, err := framevalue.EncodeJSON(delta)
 	if err != nil {
 		return nil, err
 	}
 	// The observer and the original consumer can run concurrently.
 	chunk := &observedChunk{delta: delta.Clone(), wire: wire, acknowledged: make(chan struct{})}
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	a.pending = chunk
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.pending = chunk
 	return chunk, nil
 }
 
-func (a *observedContinuation) matchChunk(wire framevalue.JSON) (*observedChunk, error) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	if a.pending == nil || wire != a.pending.wire {
+func (c *observedContinuation) matchChunk(wire framevalue.JSON) (*observedChunk, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.pending == nil || wire != c.pending.wire {
 		return nil, errors.New("model observer changed or reordered its captured chunk")
 	}
-	return a.pending, nil
+	return c.pending, nil
 }
 
-func (a *observedContinuation) acknowledgeChunk(chunk *observedChunk) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	a.pending = nil
+func (c *observedContinuation) acknowledgeChunk(chunk *observedChunk) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.pending = nil
 	close(chunk.acknowledged)
 }
 
-func (a *observedContinuation) forward(ctx context.Context, lease *backend.Lease, export string, invocation frame.Invocation, next frame.Implementation, sender *modelStreamSender) error {
+func (c *observedContinuation) forward(ctx context.Context, lease *backend.Lease, export string, invocation frame.Invocation, next frame.Implementation, sender *modelStreamSender) error {
 	return lease.Call(ctx, export, func(ctx context.Context, service frame.Service) error {
 		_, err := service.Stream(ctx, invocation, func(_ context.Context, encoded framevalue.JSON) error {
-			chunk, err := a.matchChunk(encoded)
+			chunk, err := c.matchChunk(encoded)
 			if err != nil {
 				return err
 			}
 			if !sender.send(chunk.delta) {
 				return errStreamAbandoned
 			}
-			a.acknowledgeChunk(chunk)
+			c.acknowledgeChunk(chunk)
 			return nil
 		})
 		return err

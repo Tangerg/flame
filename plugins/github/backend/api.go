@@ -270,29 +270,29 @@ type issueWire struct {
 	StateReason *string    `json:"state_reason"`
 }
 
-func (wire issueWire) admit(repository repository) (contractwire.Issue, error) {
-	if wire.ID <= 0 || wire.Number <= 0 || wire.Title == "" || wire.URL == "" || wire.UpdatedAt.IsZero() || !wire.State.Valid() {
+func (w issueWire) admit(repository repository) (contractwire.Issue, error) {
+	if w.ID <= 0 || w.Number <= 0 || w.Title == "" || w.URL == "" || w.UpdatedAt.IsZero() || !w.State.Valid() {
 		return contractwire.Issue{}, errors.New("github: invalid issue representation")
 	}
-	if wire.Labels == nil || wire.Assignees == nil {
+	if w.Labels == nil || w.Assignees == nil {
 		return contractwire.Issue{}, errors.New("github: issue metadata arrays are missing")
 	}
-	result := contractwire.Issue{ID: wire.ID, Repository: repository.String(), Number: wire.Number, Title: wire.Title, State: wire.State, URL: wire.URL, Author: author(wire.User), PullRequest: wire.PullRequest != nil, UpdatedAt: wire.UpdatedAt}
-	result.Labels, result.Assignees, result.StateReason = make([]string, len(wire.Labels)), make([]string, len(wire.Assignees)), wire.StateReason
-	for i, label := range wire.Labels {
+	result := contractwire.Issue{ID: w.ID, Repository: repository.String(), Number: w.Number, Title: w.Title, State: w.State, URL: w.URL, Author: author(w.User), PullRequest: w.PullRequest != nil, UpdatedAt: w.UpdatedAt}
+	result.Labels, result.Assignees, result.StateReason = make([]string, len(w.Labels)), make([]string, len(w.Assignees)), w.StateReason
+	for i, label := range w.Labels {
 		if !textPresent(label.Name) {
 			return contractwire.Issue{}, errors.New("github: issue label name is missing")
 		}
 		result.Labels[i] = label.Name
 	}
-	for i, assignee := range wire.Assignees {
+	for i, assignee := range w.Assignees {
 		if !textPresent(assignee.Login) {
 			return contractwire.Issue{}, errors.New("github: issue assignee login is missing")
 		}
 		result.Assignees[i] = assignee.Login
 	}
-	if wire.Body != nil {
-		result.Body = *wire.Body
+	if w.Body != nil {
+		result.Body = *w.Body
 	}
 	return result, nil
 }

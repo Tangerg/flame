@@ -22,15 +22,15 @@ type remoteCall struct {
 	done   chan struct{}
 }
 
-func (r *Client) begin(parent context.Context) (*remoteCall, error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.closeDone != nil {
+func (c *Client) begin(parent context.Context) (*remoteCall, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.closeDone != nil {
 		return nil, ErrClosed
 	}
 	ctx, cancel := context.WithCancelCause(parent)
-	call := &remoteCall{client: r, ctx: ctx, cancel: cancel, done: make(chan struct{})}
-	r.calls[call] = struct{}{}
+	call := &remoteCall{client: c, ctx: ctx, cancel: cancel, done: make(chan struct{})}
+	c.calls[call] = struct{}{}
 	return call, nil
 }
 
@@ -80,9 +80,9 @@ func (c *remoteCall) readError(err error) error {
 
 // send reports a connection that ended before any answer as lost. net/http has
 // no exported error for one that the server closed.
-func (r *Client) send(request *http.Request) (*http.Response, error) {
+func (c *Client) send(request *http.Request) (*http.Response, error) {
 	var connected, answered atomic.Bool
-	response, err := r.http.Do(request.WithContext(httptrace.WithClientTrace(request.Context(), &httptrace.ClientTrace{
+	response, err := c.http.Do(request.WithContext(httptrace.WithClientTrace(request.Context(), &httptrace.ClientTrace{
 		GotConn:              func(httptrace.GotConnInfo) { connected.Store(true) },
 		GotFirstResponseByte: func() { answered.Store(true) },
 	})))

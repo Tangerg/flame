@@ -272,14 +272,14 @@ func (r EmbeddingResult) Validate() error {
 	return r.Response.Validate()
 }
 
-func (r TokenCount) Validate() error {
-	if r.Failure != nil {
-		if r.Count != nil {
+func (c TokenCount) Validate() error {
+	if c.Failure != nil {
+		if c.Count != nil {
 			return errors.New("model provider: conflicting token count outcomes")
 		}
-		return r.Failure.Validate()
+		return c.Failure.Validate()
 	}
-	if r.Count == nil || *r.Count < 0 {
+	if c.Count == nil || *c.Count < 0 {
 		return errors.New("model provider: missing or negative token count")
 	}
 	return nil

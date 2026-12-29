@@ -54,22 +54,22 @@ func startObservation[S any](
 	return w, nil
 }
 
-func (w *observation[S]) reconcile(paths map[string]struct{}, publish bool) ([]string, error) {
+func (o *observation[S]) reconcile(paths map[string]struct{}, publish bool) ([]string, error) {
 	var changed []string
 	keys := make(map[string]struct{})
 	var sampled bool
-	for i := range w.sources {
-		source := &w.sources[i]
+	for i := range o.sources {
+		source := &o.sources[i]
 		if paths != nil && !pathsIntersect(source.paths, paths) {
 			continue
 		}
 		sampled = true
 		dependencies := make(map[string]struct{})
-		snapshot, err := source.read(w.roots, dependencies)
+		snapshot, err := source.read(o.roots, dependencies)
 		if err != nil {
 			return nil, err
 		}
-		if _, seen := keys[source.key]; publish && !seen && !w.equal(source.snapshot, snapshot) {
+		if _, seen := keys[source.key]; publish && !seen && !o.equal(source.snapshot, snapshot) {
 			keys[source.key] = struct{}{}
 			changed = append(changed, source.key)
 		}
@@ -80,15 +80,15 @@ func (w *observation[S]) reconcile(paths map[string]struct{}, publish bool) ([]s
 		return nil, nil
 	}
 	watching := make(map[string]struct{})
-	for _, source := range w.sources {
+	for _, source := range o.sources {
 		maps.Copy(watching, source.paths)
 	}
-	added, err := w.replacePaths(watching)
+	added, err := o.replacePaths(watching)
 	if err != nil {
 		return nil, err
 	}
 	if len(changed) != 0 {
-		w.notify(changed)
+		o.notify(changed)
 	}
 	return added, nil
 }
@@ -102,6 +102,6 @@ func pathsIntersect(watched, changed map[string]struct{}) bool {
 	return false
 }
 
-func (w *observation[S]) Close() error {
-	return errors.Join(w.observerLifecycle.Close(), w.roots.Close())
+func (o *observation[S]) Close() error {
+	return errors.Join(o.observerLifecycle.Close(), o.roots.Close())
 }

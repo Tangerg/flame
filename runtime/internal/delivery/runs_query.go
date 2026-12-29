@@ -24,7 +24,7 @@ func wireRunAccessError(err error) error {
 	}
 }
 
-func (s *handler) GetRun(ctx context.Context, in protocol.GetRunRequest) (*protocol.RunDetail, error) {
+func (h *handler) GetRun(ctx context.Context, in protocol.GetRunRequest) (*protocol.RunDetail, error) {
 	sessionID, err := sessionParameter(in.SessionID)
 	if err != nil {
 		return nil, err
@@ -33,7 +33,7 @@ func (s *handler) GetRun(ctx context.Context, in protocol.GetRunRequest) (*proto
 	if err != nil {
 		return nil, err
 	}
-	detail, err := s.Queries.RunDetail(ctx, runID, sessionID, in.HistoryID)
+	detail, err := h.Queries.RunDetail(ctx, runID, sessionID, in.HistoryID)
 	if errors.Is(err, sessions.ErrHistoryChanged) {
 		return nil, protocol.ErrHistoryChanged
 	}
@@ -41,7 +41,7 @@ func (s *handler) GetRun(ctx context.Context, in protocol.GetRunRequest) (*proto
 		return nil, wireRunAccessError(err)
 	}
 	out := &protocol.RunDetail{
-		Run:              s.presentRun(ctx, detail.RunRecord),
+		Run:              h.presentRun(ctx, detail.RunRecord),
 		Options:          protocol.RunSettings{GenerationParams: protocol.GenerationParams(detail.Generation())},
 		LocalCallsUsed:   detail.LocalCallsUsed,
 		Effects:          presentEffects(detail.UnknownOutcomes),
@@ -53,7 +53,7 @@ func (s *handler) GetRun(ctx context.Context, in protocol.GetRunRequest) (*proto
 	return out, nil
 }
 
-func (s *handler) ListRuns(ctx context.Context, in protocol.ListRunsRequest) (*protocol.Page[protocol.Run], error) {
+func (h *handler) ListRuns(ctx context.Context, in protocol.ListRunsRequest) (*protocol.Page[protocol.Run], error) {
 	sessionID, parseErr := optionalSessionParameter(in.SessionID)
 	if parseErr != nil {
 		return nil, parseErr
@@ -66,7 +66,7 @@ func (s *handler) ListRuns(ctx context.Context, in protocol.ListRunsRequest) (*p
 	if err != nil {
 		return nil, err
 	}
-	limit, position, err := s.pageRequest(ctx, in.PageQuery)
+	limit, position, err := h.pageRequest(ctx, in.PageQuery)
 	if err != nil {
 		return nil, err
 	}
@@ -74,7 +74,7 @@ func (s *handler) ListRuns(ctx context.Context, in protocol.ListRunsRequest) (*p
 	if err != nil {
 		return nil, err
 	}
-	page, err := s.Queries.ListRunPage(ctx, sessions.RunPageFilter{
+	page, err := h.Queries.ListRunPage(ctx, sessions.RunPageFilter{
 		SessionID: sessionID, HistoryID: in.HistoryID, RootRunID: root, ParentRunID: parent,
 		Statuses: statuses, IncludeChildren: in.IncludeChildren,
 	}, position, limit)
@@ -84,7 +84,7 @@ func (s *handler) ListRuns(ctx context.Context, in protocol.ListRunsRequest) (*p
 	if err != nil {
 		return nil, wirePageError(wireSessionErr(err))
 	}
-	return protocol.NewPageWithCursor(s.presentRuns(ctx, page.Rows), s.pageCursor(ctx, page.NextCursor)), nil
+	return protocol.NewPageWithCursor(h.presentRuns(ctx, page.Rows), h.pageCursor(ctx, page.NextCursor)), nil
 }
 
 // Go's decoder puts any string into a named string type, so an unknown value must

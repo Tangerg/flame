@@ -466,10 +466,10 @@ func holdSteerDispatch(runtime Runtime) *heldTerminalSteerDispatch {
 	}
 }
 
-func (r *heldTerminalSteerDispatch) waitForDispatch(t *testing.T, ctx context.Context) authoring.SteerRun {
+func (d *heldTerminalSteerDispatch) waitForDispatch(t *testing.T, ctx context.Context) authoring.SteerRun {
 	t.Helper()
 	select {
-	case request := <-r.arrived:
+	case request := <-d.arrived:
 		return request
 	case <-ctx.Done():
 		t.Fatal("the instruction never left the terminal", context.Cause(ctx))
@@ -477,11 +477,11 @@ func (r *heldTerminalSteerDispatch) waitForDispatch(t *testing.T, ctx context.Co
 	}
 }
 
-func (r *heldTerminalSteerDispatch) expectRefusal(t *testing.T, ctx context.Context) {
+func (d *heldTerminalSteerDispatch) expectRefusal(t *testing.T, ctx context.Context) {
 	t.Helper()
-	close(r.release)
+	close(d.release)
 	select {
-	case err := <-r.result:
+	case err := <-d.result:
 		if err == nil {
 			t.Fatal("Runtime accepted a steer for a finished Run")
 		}
@@ -490,18 +490,18 @@ func (r *heldTerminalSteerDispatch) expectRefusal(t *testing.T, ctx context.Cont
 	}
 }
 
-func (r *heldTerminalSteerDispatch) SteerRun(request authoring.SteerRun) mutation.Delivery[runworkflow.Admission] {
-	delivery := r.Runtime.SteerRun(request)
+func (d *heldTerminalSteerDispatch) SteerRun(request authoring.SteerRun) mutation.Delivery[runworkflow.Admission] {
+	delivery := d.Runtime.SteerRun(request)
 	send := delivery.Send
 	delivery.Send = func(ctx context.Context, id mutation.CommandID) (runworkflow.Admission, error) {
-		r.arrived <- request
+		d.arrived <- request
 		select {
-		case <-r.release:
+		case <-d.release:
 		case <-ctx.Done():
 			return runworkflow.Admission{}, context.Cause(ctx)
 		}
 		receipt, err := send(ctx, id)
-		r.result <- err
+		d.result <- err
 		return receipt, err
 	}
 	return delivery

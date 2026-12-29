@@ -28,7 +28,7 @@ var modelCallStates = wireVocabulary[modelcall.State, protocol.ModelCallState]{
 	{modelcall.Unknown, protocol.ModelCallUnknown},
 }
 
-func (s *handler) GetModelCall(ctx context.Context, in protocol.GetModelCallRequest) (*protocol.ModelCall, error) {
+func (h *handler) GetModelCall(ctx context.Context, in protocol.GetModelCallRequest) (*protocol.ModelCall, error) {
 	sessionID, err := sessionParameter(in.SessionID)
 	if err != nil {
 		return nil, err
@@ -36,14 +36,14 @@ func (s *handler) GetModelCall(ctx context.Context, in protocol.GetModelCallRequ
 	if err := modelcall.ValidateID(in.CallID); err != nil {
 		return nil, protocol.InvalidParameters(err)
 	}
-	call, found, err := s.Queries.ModelCall(ctx, sessionID, in.HistoryID, in.CallID)
+	call, found, err := h.Queries.ModelCall(ctx, sessionID, in.HistoryID, in.CallID)
 	if err != nil {
 		return nil, wireItemScopeError(err)
 	}
 	if !found {
 		return nil, protocol.ErrNotFound
 	}
-	return presentModelCall(ctx, in.SessionKey, call, s.exchangeReference)
+	return presentModelCall(ctx, in.SessionKey, call, h.exchangeReference)
 }
 
 func presentModelCall(ctx context.Context, key protocol.SessionKey, call sessions.ModelCall, reference exchangeReference) (*protocol.ModelCall, error) {

@@ -156,27 +156,27 @@ func (e *Endpoint) ReadContent(ctx context.Context, ref string) (operation.Stage
 	return e.target.readContent(ctx, ref)
 }
 
-func (s *handler) readContent(ctx context.Context, ref string) (operation.StagedContent, error) {
+func (h *handler) readContent(ctx context.Context, ref string) (operation.StagedContent, error) {
 	if b, ok := operation.ComponentFrom(ctx); ok && b.Effective.Scope == extension.ComponentScopeFile {
-		content, err := readStagedContent(ctx, s.Store, ref)
+		content, err := readStagedContent(ctx, h.Store, ref)
 		if err == nil && content.Purpose != string(protocol.ContentFile) {
 			return operation.StagedContent{}, ErrContentGone
 		}
 		return content, err
 	}
 	if operation.GrantFrom(ctx) != nil {
-		return readStagedContent(ctx, s.Store, ref)
+		return readStagedContent(ctx, h.Store, ref)
 	}
 	if strings.HasPrefix(ref, assetPrefix) {
-		return s.readAssetContent(ctx, ref)
+		return h.readAssetContent(ctx, ref)
 	}
 	if strings.HasPrefix(ref, exchangePrefix) {
-		return s.readExchangeContent(ctx, ref)
+		return h.readExchangeContent(ctx, ref)
 	}
 	if strings.HasPrefix(ref, itemContentPrefix) {
-		return s.readItemContent(ctx, ref)
+		return h.readItemContent(ctx, ref)
 	}
-	return readStagedContent(ctx, s.Store, ref)
+	return readStagedContent(ctx, h.Store, ref)
 }
 
 func readStagedContent(ctx context.Context, store operation.ContentStore, ref string) (operation.StagedContent, error) {
@@ -190,11 +190,11 @@ func readStagedContent(ctx context.Context, store operation.ContentStore, ref st
 	return c, nil
 }
 
-func (s *handler) publishContent(ctx context.Context, purpose protocol.ContentPurpose, name, media string, data []byte) (protocol.Content, error) {
-	return s.publishSessionContent(ctx, protocol.SessionKey{}, purpose, name, media, data)
+func (h *handler) publishContent(ctx context.Context, purpose protocol.ContentPurpose, name, media string, data []byte) (protocol.Content, error) {
+	return h.publishSessionContent(ctx, protocol.SessionKey{}, purpose, name, media, data)
 }
-func (s *handler) publishSessionContent(ctx context.Context, source protocol.SessionKey, purpose protocol.ContentPurpose, name, media string, data []byte) (protocol.Content, error) {
-	return publishFor(ctx, s.Store, operation.ContentOwner(ctx), source, purpose, name, media, data, time.Now().UTC().Truncate(time.Millisecond).Add(operation.StagingLifetime))
+func (h *handler) publishSessionContent(ctx context.Context, source protocol.SessionKey, purpose protocol.ContentPurpose, name, media string, data []byte) (protocol.Content, error) {
+	return publishFor(ctx, h.Store, operation.ContentOwner(ctx), source, purpose, name, media, data, time.Now().UTC().Truncate(time.Millisecond).Add(operation.StagingLifetime))
 }
 
 func publishFor(ctx context.Context, store operation.ContentStore, owner string, source protocol.SessionKey, purpose protocol.ContentPurpose, name, media string, data []byte, expires time.Time) (protocol.Content, error) {

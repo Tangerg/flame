@@ -12,7 +12,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func (r *Connection) ListSessions(ctx context.Context, query conversation.SessionQuery) (conversation.SessionPage, error) {
+func (c *Connection) ListSessions(ctx context.Context, query conversation.SessionQuery) (conversation.SessionPage, error) {
 	limit := query.PageSize.Rows()
 	request := protocol.ListSessionsRequest{
 		PageQuery: protocol.PageQuery{Limit: &limit, Cursor: query.Cursor},
@@ -22,14 +22,14 @@ func (r *Connection) ListSessions(ctx context.Context, query conversation.Sessio
 	}
 	var selected workspace.Binding
 	if query.Workspace != "" {
-		resolved, err := r.Resolve(ctx, query.Workspace)
+		resolved, err := c.Resolve(ctx, query.Workspace)
 		if err != nil {
 			return conversation.SessionPage{}, err
 		}
 		selected = resolved
 		request.WorkspaceID = selected.ID
 	}
-	page, err := r.client.ListSessions(ctx, request)
+	page, err := c.client.ListSessions(ctx, request)
 	if err != nil {
 		return conversation.SessionPage{}, classifyError(err)
 	}
@@ -48,7 +48,7 @@ func (r *Connection) ListSessions(ctx context.Context, query conversation.Sessio
 	if selected.ID != "" {
 		byID[selected.ID] = selected
 	} else if len(page.Data) > 0 {
-		catalog, err := r.ListWorkspaces(ctx)
+		catalog, err := c.ListWorkspaces(ctx)
 		if err != nil {
 			return conversation.SessionPage{}, err
 		}
@@ -63,7 +63,7 @@ func (r *Connection) ListSessions(ctx context.Context, query conversation.Sessio
 		_, found := byID[value.WorkspaceID]
 		if !found && value.WorkspaceID != "" {
 			// The final binding may have moved after the page was read.
-			bound, err := r.sessionWorkspace(ctx, value.WorkspaceID)
+			bound, err := c.sessionWorkspace(ctx, value.WorkspaceID)
 			if err != nil {
 				return conversation.SessionPage{}, err
 			}
@@ -81,16 +81,16 @@ func (r *Connection) ListSessions(ctx context.Context, query conversation.Sessio
 	return result, nil
 }
 
-func (r *Connection) CreateSession(ctx context.Context, workspacePath string) (protocol.Session, error) {
+func (c *Connection) CreateSession(ctx context.Context, workspacePath string) (protocol.Session, error) {
 	var request protocol.CreateSessionRequest
 	if workspacePath != "" {
-		resolved, err := r.Resolve(ctx, workspacePath)
+		resolved, err := c.Resolve(ctx, workspacePath)
 		if err != nil {
 			return protocol.Session{}, err
 		}
 		request.WorkspaceID = resolved.ID
 	}
-	created, err := r.submit(ctx, "sessions.create", request, r.client.CreateSession)
+	created, err := c.submit(ctx, "sessions.create", request, c.client.CreateSession)
 	if err != nil {
 		return protocol.Session{}, err
 	}
@@ -100,8 +100,8 @@ func (r *Connection) CreateSession(ctx context.Context, workspacePath string) (p
 	return created.Session, nil
 }
 
-func (r *Connection) SetFavorite(ctx context.Context, request protocol.SetFavoriteRequest) (protocol.Preferences, error) {
-	saved, err := r.change(ctx, "sessions.setFavorite", request.SessionID, request, r.client.SetFavorite)
+func (c *Connection) SetFavorite(ctx context.Context, request protocol.SetFavoriteRequest) (protocol.Preferences, error) {
+	saved, err := c.change(ctx, "sessions.setFavorite", request.SessionID, request, c.client.SetFavorite)
 	if err != nil {
 		return protocol.Preferences{}, err
 	}
@@ -113,25 +113,25 @@ func (r *Connection) SetFavorite(ctx context.Context, request protocol.SetFavori
 
 // AcknowledgeEffects lets the Session go on without knowing what its unresolved
 // actions did.
-func (r *Connection) AcknowledgeEffects(ctx context.Context, session conversation.Session) error {
+func (c *Connection) AcknowledgeEffects(ctx context.Context, session conversation.Session) error {
 	request := protocol.AcknowledgeEffectsRequest{SessionKey: session.Key()}
 	for _, effect := range session.Current.Unresolved {
 		request.EffectIDs = append(request.EffectIDs, effect.ID)
 	}
-	_, err := r.submit(ctx, "sessions.acknowledgeEffects", request, r.client.AcknowledgeEffects)
+	_, err := c.submit(ctx, "sessions.acknowledgeEffects", request, c.client.AcknowledgeEffects)
 	return err
 }
 
-func (r *Connection) SetSessionDefaults(ctx context.Context, request protocol.SetSessionDefaultsRequest) (protocol.SessionDefaults, error) {
-	saved, err := r.change(ctx, "sessions.setDefaults", request.SessionID, request, r.client.SetSessionDefaults)
+func (c *Connection) SetSessionDefaults(ctx context.Context, request protocol.SetSessionDefaultsRequest) (protocol.SessionDefaults, error) {
+	saved, err := c.change(ctx, "sessions.setDefaults", request.SessionID, request, c.client.SetSessionDefaults)
 	if err != nil {
 		return protocol.SessionDefaults{}, err
 	}
 	return *saved, nil
 }
 
-func (r *Connection) sessionInfo(ctx context.Context, id string) (conversation.Session, error) {
-	current, err := r.client.GetSession(ctx, protocol.GetSessionRequest{SessionID: id})
+func (c *Connection) sessionInfo(ctx context.Context, id string) (conversation.Session, error) {
+	current, err := c.client.GetSession(ctx, protocol.GetSessionRequest{SessionID: id})
 	if err != nil {
 		return conversation.Session{}, err
 	}
@@ -142,20 +142,20 @@ func (r *Connection) sessionInfo(ctx context.Context, id string) (conversation.S
 }
 
 // Activity belongs to the Session. Its workspace need not be reachable.
-func (r *Connection) ReadSessionCard(ctx context.Context, id string) (protocol.SessionCard, error) {
-	current, err := r.sessionInfo(ctx, id)
+func (c *Connection) ReadSessionCard(ctx context.Context, id string) (protocol.SessionCard, error) {
+	current, err := c.sessionInfo(ctx, id)
 	if err != nil {
 		return protocol.SessionCard{}, classifyError(err)
 	}
 	return current.SessionCard, nil
 }
 
-func (r *Connection) ReadSessionInfo(ctx context.Context, sessionID string) (conversation.Session, error) {
-	current, err := r.sessionInfo(ctx, sessionID)
+func (c *Connection) ReadSessionInfo(ctx context.Context, sessionID string) (conversation.Session, error) {
+	current, err := c.sessionInfo(ctx, sessionID)
 	if err != nil {
 		return conversation.Session{}, classifyError(err)
 	}
-	bound, err := r.sessionWorkspace(ctx, current.WorkspaceID)
+	bound, err := c.sessionWorkspace(ctx, current.WorkspaceID)
 	if err != nil {
 		return conversation.Session{}, err
 	}
@@ -163,12 +163,12 @@ func (r *Connection) ReadSessionInfo(ctx context.Context, sessionID string) (con
 	return current, nil
 }
 
-func (r *Connection) UpdateSession(ctx context.Context, input conversation.UpdateSession) (protocol.Session, error) {
+func (c *Connection) UpdateSession(ctx context.Context, input conversation.UpdateSession) (protocol.Session, error) {
 	if err := input.Validate(); err != nil {
 		return protocol.Session{}, err
 	}
 	if input.Workspace != nil {
-		if err := r.requireFeature(protocol.FeatureRelocate); err != nil {
+		if err := c.requireFeature(protocol.FeatureRelocate); err != nil {
 			return protocol.Session{}, err
 		}
 	}
@@ -180,40 +180,40 @@ func (r *Connection) UpdateSession(ctx context.Context, input conversation.Updat
 		if *input.Workspace == "" {
 			request.WorkspaceID = protocol.Clear[string]()
 		} else {
-			resolved, err := r.Resolve(ctx, *input.Workspace)
+			resolved, err := c.Resolve(ctx, *input.Workspace)
 			if err != nil {
 				return protocol.Session{}, err
 			}
 			request.WorkspaceID = protocol.Set(resolved.ID)
 		}
 	}
-	updated, err := r.change(ctx, "sessions.update", input.SessionID, request, r.client.UpdateSession)
+	updated, err := c.change(ctx, "sessions.update", input.SessionID, request, c.client.UpdateSession)
 	if err != nil {
 		return protocol.Session{}, err
 	}
 	return sessionReceipt("update session", input.SessionID, updated)
 }
 
-func (r *Connection) ForkSession(ctx context.Context, input conversation.ForkSession) (protocol.Session, error) {
-	return r.fork(ctx, input, nil)
+func (c *Connection) ForkSession(ctx context.Context, input conversation.ForkSession) (protocol.Session, error) {
+	return c.fork(ctx, input, nil)
 }
 
-func (r *Connection) ForkFromSession(ctx context.Context, source protocol.Session, through, title string) (protocol.Session, error) {
+func (c *Connection) ForkFromSession(ctx context.Context, source protocol.Session, through, title string) (protocol.Session, error) {
 	input := conversation.ForkSession{SessionID: source.ID, FromRunID: through, Title: title}
-	return r.fork(ctx, input, &source)
+	return c.fork(ctx, input, &source)
 }
 
-func (r *Connection) fork(ctx context.Context, input conversation.ForkSession, source *protocol.Session) (protocol.Session, error) {
+func (c *Connection) fork(ctx context.Context, input conversation.ForkSession, source *protocol.Session) (protocol.Session, error) {
 	if err := input.Validate(); err != nil {
 		return protocol.Session{}, err
 	}
 	const method = "history.fork"
-	forked, err := r.carryOut(ctx, journal.Write{Method: method, Action: input}, r.delivery(func(ctx context.Context, options protocol.CommandOptions) (*protocol.Forked, error) {
-		preview, err := r.previewFork(ctx, input, source)
+	forked, err := c.carryOut(ctx, journal.Write{Method: method, Action: input}, c.delivery(func(ctx context.Context, options protocol.CommandOptions) (*protocol.Forked, error) {
+		preview, err := c.previewFork(ctx, input, source)
 		if err != nil {
 			return nil, err
 		}
-		return r.client.ForkHistory(ctx, protocol.Confirmation{Preview: preview}, options)
+		return c.client.ForkHistory(ctx, protocol.Confirmation{Preview: preview}, options)
 	}, resultOf[protocol.Forked](method)))
 	if err != nil {
 		return protocol.Session{}, err
@@ -221,11 +221,11 @@ func (r *Connection) fork(ctx context.Context, input conversation.ForkSession, s
 	return sessionReceipt("fork session", "", &forked.Session)
 }
 
-func (r *Connection) previewFork(ctx context.Context, input conversation.ForkSession, source *protocol.Session) (protocol.Preview, error) {
+func (c *Connection) previewFork(ctx context.Context, input conversation.ForkSession, source *protocol.Session) (protocol.Preview, error) {
 	// Only a command by ID has no observed source. Resolve it after the journal
 	// has had a chance to recover an earlier fork, even if its source is gone.
 	if source == nil {
-		info, err := r.sessionInfo(ctx, input.SessionID)
+		info, err := c.sessionInfo(ctx, input.SessionID)
 		if err != nil {
 			return protocol.Preview{}, err
 		}
@@ -235,7 +235,7 @@ func (r *Connection) previewFork(ctx context.Context, input conversation.ForkSes
 	if input.FromRunID != "" {
 		boundary = protocol.Boundary{Position: protocol.BoundaryThrough, RunID: input.FromRunID}
 	}
-	review, err := r.client.PreviewHistory(ctx, protocol.HistoryProposal{
+	review, err := c.client.PreviewHistory(ctx, protocol.HistoryProposal{
 		SessionKey: source.Key(),
 		Boundary:   boundary, Kind: protocol.HistoryFork,
 		Destination: &protocol.SessionDestination{WorkspaceID: source.WorkspaceID, ProjectID: source.ProjectID, Title: input.Title, Isolated: new(source.Isolated)},
@@ -258,20 +258,20 @@ func sessionReceipt(operation, expectedID string, value *protocol.Session) (prot
 
 const deleteSession = "sessions.delete"
 
-func (r *Connection) deletion(input conversation.DeleteSession) mutation.Delivery[*protocol.Removed] {
+func (c *Connection) deletion(input conversation.DeleteSession) mutation.Delivery[*protocol.Removed] {
 	request := protocol.DeleteSessionRequest{SessionKey: protocol.SessionKey{SessionID: input.SessionID, HistoryID: input.HistoryID}, Version: input.Version}
 	if input.LatestRootID != "" {
 		request.ExpectedLatestRootID = &input.LatestRootID
 	}
-	return r.command(deleteSession, request, r.client.DeleteSession)
+	return c.command(deleteSession, request, c.client.DeleteSession)
 }
 
 // DeleteSession has nothing left to do for a session that is already gone.
-func (r *Connection) DeleteSession(ctx context.Context, input conversation.DeleteSession) error {
+func (c *Connection) DeleteSession(ctx context.Context, input conversation.DeleteSession) error {
 	if err := input.Validate(); err != nil {
 		return err
 	}
-	_, err := r.carryOut(ctx, journal.Write{Method: deleteSession, Action: input.SessionID}, r.deletion(input))
+	_, err := c.carryOut(ctx, journal.Write{Method: deleteSession, Action: input.SessionID}, c.deletion(input))
 	if errors.Is(err, conversation.ErrNotFound) {
 		return nil
 	}
@@ -280,8 +280,8 @@ func (r *Connection) DeleteSession(ctx context.Context, input conversation.Delet
 
 // SettleDeletion keeps an earlier deletion without an answer from taking the
 // session away later. It reports whether that deletion took effect.
-func (r *Connection) SettleDeletion(ctx context.Context, sessionID string) (bool, error) {
-	commands, err := r.Journal()
+func (c *Connection) SettleDeletion(ctx context.Context, sessionID string) (bool, error) {
+	commands, err := c.Journal()
 	if err != nil {
 		return false, err
 	}
@@ -289,7 +289,7 @@ func (r *Connection) SettleDeletion(ctx context.Context, sessionID string) (bool
 	if err != nil || earlier == nil {
 		return false, err
 	}
-	_, err = commands.Withdraw(ctx, *earlier, r.deletion(conversation.DeleteSession{SessionID: sessionID}).Settlement)
+	_, err = commands.Withdraw(ctx, *earlier, c.deletion(conversation.DeleteSession{SessionID: sessionID}).Settlement)
 	if !mutation.Ended(err) {
 		return false, err
 	}

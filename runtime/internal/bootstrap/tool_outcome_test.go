@@ -53,10 +53,10 @@ func openCallingRuntime(t *testing.T, mode approval.Mode, calls ...chat.ToolCall
 	return f
 }
 
-func (f *callingRuntime) openSession() {
-	f.t.Helper()
-	f.session = f.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
-		WorkspaceID: testWorkspaceID(f.t, f.api, f.workspace()), Title: "Tool calls",
+func (r *callingRuntime) openSession() {
+	r.t.Helper()
+	r.session = r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
+		WorkspaceID: testWorkspaceID(r.t, r.api, r.workspace()), Title: "Tool calls",
 	}}, fixtureCommandKey("session")).(*protocol.SessionInfo)
 }
 
@@ -68,18 +68,18 @@ func connectCallingModel(t *testing.T, cfg assemblyConfig, calls ...chat.ToolCal
 	return f
 }
 
-func (f *callingRuntime) workspace() string { return f.cfg.defaultWorkspacePath }
+func (r *callingRuntime) workspace() string { return r.cfg.defaultWorkspacePath }
 
-func (f *callingRuntime) respond(ctx context.Context, request *chat.Request) (*chat.Response, error) {
+func (r *callingRuntime) respond(ctx context.Context, request *chat.Request) (*chat.Response, error) {
 	if len(request.Tools) == 0 {
-		return f.review(ctx)
+		return r.review(ctx)
 	}
-	f.asked.Store(request)
-	index := int(f.made.Load())
-	if index == len(f.calls) {
+	r.asked.Store(request)
+	index := int(r.made.Load())
+	if index == len(r.calls) {
 		return completedTextResponse("done"), nil
 	}
-	call := f.calls[index]
+	call := r.calls[index]
 	call.ID = fmt.Sprintf("call-%d", index)
 	if launched := toolResultNamed(request, string(builtin.Shell)); launched != nil {
 		text, _ := launched.Output.Text()
@@ -94,26 +94,26 @@ func (f *callingRuntime) respond(ctx context.Context, request *chat.Request) (*c
 	if next := deferredToolCall(request, "discover", call); next.Name != call.Name {
 		return toolCallResponse(next), nil
 	}
-	if f.beforeCall != nil {
-		if err := f.beforeCall(); err != nil {
+	if r.beforeCall != nil {
+		if err := r.beforeCall(); err != nil {
 			return nil, err
 		}
 	}
-	f.made.Add(1)
+	r.made.Add(1)
 	return toolCallResponse(call), nil
 }
 
 // installTool makes the model call a Tool of an installed plugin, whose ID it
 // returns.
-func (f *callingRuntime) installTool(served pluginsdk.Tool, receipts pluginsdk.ReceiptStore) string {
-	f.t.Helper()
-	source := poMCPPackage(f.t, backendPackage(f.t, serveTestBackend(f.t, backend.Unit{Prepare: func(context.Context, backend.Setup) (backend.Prepared, error) {
+func (r *callingRuntime) installTool(served pluginsdk.Tool, receipts pluginsdk.ReceiptStore) string {
+	r.t.Helper()
+	source := poMCPPackage(r.t, backendPackage(r.t, serveTestBackend(r.t, backend.Unit{Prepare: func(context.Context, backend.Setup) (backend.Prepared, error) {
 		return backend.Prepared{ToolSummary: "Fixture tools.", Tools: []pluginsdk.Tool{served}, Receipts: receipts}, nil
 	}})))
-	authorPluginPackage(f.t, source)
-	f.closeFirst()
-	installation := poMCPActivate(f.poMCPRuntime, source).ID
-	f.callToolOf(installation)
+	authorPluginPackage(r.t, source)
+	r.closeFirst()
+	installation := poMCPActivate(r.poMCPRuntime, source).ID
+	r.callToolOf(installation)
 	return installation
 }
 
@@ -134,13 +134,13 @@ func (r *memoryReceipts) Refuse(_ context.Context, command frame.Invocation, ref
 }
 
 // connectServer makes the model call a Tool of an external MCP server.
-func (f *callingRuntime) connectServer(handler http.Handler) {
-	f.t.Helper()
+func (r *callingRuntime) connectServer(handler http.Handler) {
+	r.t.Helper()
 	remote := httptest.NewServer(handler)
-	f.t.Cleanup(remote.Close)
-	f.closeFirst()
-	installExternalConnector(f.poMCPRuntime)
-	f.callToolOf(f.createUserServer(protocol.MCPServerDraft{
+	r.t.Cleanup(remote.Close)
+	r.closeFirst()
+	installExternalConnector(r.poMCPRuntime)
+	r.callToolOf(r.createUserServer(protocol.MCPServerDraft{
 		Name: "remote", Enabled: true, HandshakeMS: 5000,
 		Connection: protocol.MCPConnectionWrite{Transport: protocol.MCPTransportHTTP, URL: remote.URL},
 	}, fixtureCommandKey("connect-server")))
@@ -163,19 +163,19 @@ func answerCalls(t *testing.T, answer http.HandlerFunc) http.Handler {
 
 // closeFirst ends the Runtime before the peer it connects to next, so that both
 // sides can close their connection.
-func (f *callingRuntime) closeFirst() { f.t.Cleanup(f.close) }
+func (r *callingRuntime) closeFirst() { r.t.Cleanup(r.close) }
 
-func (f *callingRuntime) callToolOf(source string) {
-	f.t.Helper()
-	f.calls = []chat.ToolCall{{Name: f.awaitTools(source, toolCount(1))[0].Name, Arguments: `{"value":"review"}`}}
+func (r *callingRuntime) callToolOf(source string) {
+	r.t.Helper()
+	r.calls = []chat.ToolCall{{Name: r.awaitTools(source, toolCount(1))[0].Name, Arguments: `{"value":"review"}`}}
 }
 
 // reached returns once a command wrote to the named pipe in the workspace.
-func (f *callingRuntime) reached(pipe string) func() {
-	f.t.Helper()
-	path := filepath.Join(f.workspace(), pipe)
+func (r *callingRuntime) reached(pipe string) func() {
+	r.t.Helper()
+	path := filepath.Join(r.workspace(), pipe)
 	if err := unix.Mkfifo(path, 0o600); err != nil {
-		f.t.Fatal(err)
+		r.t.Fatal(err)
 	}
 	written := make(chan struct{})
 	go func() {
@@ -183,7 +183,7 @@ func (f *callingRuntime) reached(pipe string) func() {
 			close(written)
 		}
 	}()
-	return func() { waitForSignal(f.t, written, pipe) }
+	return func() { waitForSignal(r.t, written, pipe) }
 }
 
 type callingRun struct {
@@ -192,13 +192,13 @@ type callingRun struct {
 	events *sessionObservation
 }
 
-func (f *callingRuntime) start() callingRun {
-	f.t.Helper()
-	started, events, err := f.api.startObserved(f.t.Context(), f.session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Do it."}}, nil)
+func (r *callingRuntime) start() callingRun {
+	r.t.Helper()
+	started, events, err := r.api.startObserved(r.t.Context(), r.session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Do it."}}, nil)
 	if err != nil {
-		f.t.Fatal(err)
+		r.t.Fatal(err)
 	}
-	return callingRun{callingRuntime: f, id: started.RunID, events: events}
+	return callingRun{callingRuntime: r, id: started.RunID, events: events}
 }
 
 func (r callingRun) stop() {

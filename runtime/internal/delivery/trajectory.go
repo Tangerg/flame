@@ -25,7 +25,7 @@ func registerSessionTrajectory(registry *Registry) {
 		CapabilityRules: descendantsRequireChildRuns("includeChildren")}, (*handler).ListTrajectory)
 }
 
-func (s *handler) ListTrajectory(ctx context.Context, in protocol.ListTrajectoryRequest) (*protocol.Page[protocol.Trace], error) {
+func (h *handler) ListTrajectory(ctx context.Context, in protocol.ListTrajectoryRequest) (*protocol.Page[protocol.Trace], error) {
 	id, err := sessionParameter(in.SessionID)
 	if err != nil {
 		return nil, err
@@ -44,12 +44,12 @@ func (s *handler) ListTrajectory(ctx context.Context, in protocol.ListTrajectory
 	}
 	f := sessions.TrajectoryFilter{SessionID: id, HistoryID: in.HistoryID, RunID: runID, IncludeChildren: in.IncludeChildren, ItemID: item, Kind: in.Kind}
 	if in.Cursor != "" {
-		if err := s.Queries.CheckTrajectory(ctx, f); err != nil {
+		if err := h.Queries.CheckTrajectory(ctx, f); err != nil {
 			return nil, wireItemScopeError(err)
 		}
 	}
-	return frozenPage(ctx, s, in.SessionKey, TrajectoryList, f, in.Cursor, size, func() ([]protocol.Trace, error) {
-		projection, err := s.trajectory(ctx, f, false)
+	return frozenPage(ctx, h, in.SessionKey, TrajectoryList, f, in.Cursor, size, func() ([]protocol.Trace, error) {
+		projection, err := h.trajectory(ctx, f, false)
 		if err != nil {
 			return nil, wireItemScopeError(err)
 		}
@@ -57,17 +57,17 @@ func (s *handler) ListTrajectory(ctx context.Context, in protocol.ListTrajectory
 	})
 }
 
-func (s *handler) trajectory(ctx context.Context, f sessions.TrajectoryFilter, export bool) (*protocol.Trajectory, error) {
+func (h *handler) trajectory(ctx context.Context, f sessions.TrajectoryFilter, export bool) (*protocol.Trajectory, error) {
 	out := &protocol.Trajectory{Format: protocol.TrajectoryFormat, Revision: protocol.Version, SessionKey: protocol.SessionKey{SessionID: f.SessionID.String(), HistoryID: f.HistoryID}}
 	_, delegated := operation.ActorFrom(ctx)
 	notes := make(map[string][]annotation.Entry)
 	tools := make(map[string][]runs.OwnedToolAttempt)
 	blobs := archiveBlobs{}
-	projection := s.items()
+	projection := h.items()
 	if export {
 		projection.reference = blobs.reference
 	}
-	err := s.Queries.WalkTrajectory(ctx, f, export, func(tx context.Context, batch sessions.TrajectoryBatch) error {
+	err := h.Queries.WalkTrajectory(ctx, f, export, func(tx context.Context, batch sessions.TrajectoryBatch) error {
 		if out.ObservedAt.IsZero() {
 			out.ObservedAt = time.Now().UTC()
 		}
@@ -91,14 +91,14 @@ func (s *handler) trajectory(ctx context.Context, f sessions.TrajectoryFilter, e
 				row.Summary = string(presentRunStatus(source.State()))
 				row.Evidence = []protocol.Ref{{Type: "Run", ID: pos.ID}}
 				if export {
-					out.Runs = append(out.Runs, s.presentRun(tx, source.RunRecord))
+					out.Runs = append(out.Runs, h.presentRun(tx, source.RunRecord))
 				}
 			case sessions.TrajectoryModelCall:
 				row.RunID, row.CallID = source.RunID.String(), pos.ID
 				row.Summary = source.Model() + " · " + string(modelCallStates.mustWire(source.State))
 				row.Evidence = []protocol.Ref{{Type: "ModelCall", ID: pos.ID}}
 				if export {
-					call, found, err := s.Queries.ModelCall(tx, f.SessionID, f.HistoryID, pos.ID)
+					call, found, err := h.Queries.ModelCall(tx, f.SessionID, f.HistoryID, pos.ID)
 					if err == nil && !found {
 						err = fmt.Errorf("delivery: model call %q left its trajectory", pos.ID)
 					}

@@ -106,27 +106,27 @@ type StartCommand struct {
 	backgroundLimit   int64
 }
 
-func (s StartCommand) clone() StartCommand {
-	if s.Options != nil {
-		options := s.Options.Clone()
-		s.Options = &options
+func (c StartCommand) clone() StartCommand {
+	if c.Options != nil {
+		options := c.Options.Clone()
+		c.Options = &options
 	}
-	s.Capabilities = s.Capabilities.Clone()
-	s.Input = transcript.CloneContent(s.Input)
-	if s.Acceptance != nil {
-		acceptance := *s.Acceptance
-		s.Acceptance = &acceptance
+	c.Capabilities = c.Capabilities.Clone()
+	c.Input = transcript.CloneContent(c.Input)
+	if c.Acceptance != nil {
+		acceptance := *c.Acceptance
+		c.Acceptance = &acceptance
 	}
-	if s.Basis != nil {
-		s.Basis = new(*s.Basis)
+	if c.Basis != nil {
+		c.Basis = new(*c.Basis)
 	}
-	if s.NewSession != nil {
-		s.NewSession = new(*s.NewSession)
+	if c.NewSession != nil {
+		c.NewSession = new(*c.NewSession)
 	}
-	if s.Actor != nil {
-		s.Actor = new(*s.Actor)
+	if c.Actor != nil {
+		c.Actor = new(*c.Actor)
 	}
-	return s
+	return c
 }
 
 // A reference is framed so the model can tell what the user pointed at from
@@ -373,8 +373,8 @@ type ActiveRoot struct {
 	SegmentID identity.SegmentID
 }
 
-func (root ActiveRoot) State() run.State {
-	if root.SegmentID.IsZero() {
+func (r ActiveRoot) State() run.State {
+	if r.SegmentID.IsZero() {
 		return run.Waiting
 	}
 	return run.Running

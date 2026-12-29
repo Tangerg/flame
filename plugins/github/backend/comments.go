@@ -18,11 +18,11 @@ type commentWire struct {
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
-func (wire commentWire) admit() (contractwire.Comment, error) {
-	if wire.ID <= 0 || wire.URL == "" || wire.Body == nil || wire.CreatedAt.IsZero() || wire.UpdatedAt.IsZero() {
+func (w commentWire) admit() (contractwire.Comment, error) {
+	if w.ID <= 0 || w.URL == "" || w.Body == nil || w.CreatedAt.IsZero() || w.UpdatedAt.IsZero() {
 		return contractwire.Comment{}, errors.New("github: incomplete comment representation")
 	}
-	return contractwire.Comment{ID: wire.ID, URL: wire.URL, Author: author(wire.User), Body: *wire.Body, CreatedAt: wire.CreatedAt, UpdatedAt: wire.UpdatedAt}, nil
+	return contractwire.Comment{ID: w.ID, URL: w.URL, Author: author(w.User), Body: *w.Body, CreatedAt: w.CreatedAt, UpdatedAt: w.UpdatedAt}, nil
 }
 
 func (c *connector) listComments(ctx context.Context, input contractwire.ThreadInput) (contractwire.CommentPage, error) {
@@ -45,11 +45,11 @@ type reviewWire struct {
 	SubmittedAt *time.Time `json:"submitted_at"`
 }
 
-func (wire reviewWire) admit() (contractwire.Review, error) {
-	if wire.ID <= 0 || wire.URL == "" || wire.Body == nil || wire.State == "" {
+func (w reviewWire) admit() (contractwire.Review, error) {
+	if w.ID <= 0 || w.URL == "" || w.Body == nil || w.State == "" {
 		return contractwire.Review{}, errors.New("github: incomplete review representation")
 	}
-	return contractwire.Review{ID: wire.ID, URL: wire.URL, Author: author(wire.User), Body: *wire.Body, State: wire.State, CommitID: wire.CommitID, SubmittedAt: wire.SubmittedAt}, nil
+	return contractwire.Review{ID: w.ID, URL: w.URL, Author: author(w.User), Body: *w.Body, State: w.State, CommitID: w.CommitID, SubmittedAt: w.SubmittedAt}, nil
 }
 
 func (c *connector) listReviews(ctx context.Context, input contractwire.ThreadInput) (contractwire.ReviewPage, error) {
@@ -77,15 +77,15 @@ type reviewCommentWire struct {
 	InReplyTo        *int64  `json:"in_reply_to_id"`
 }
 
-func (wire reviewCommentWire) admit() (contractwire.ReviewComment, error) {
-	comment, err := wire.commentWire.admit()
+func (w reviewCommentWire) admit() (contractwire.ReviewComment, error) {
+	comment, err := w.commentWire.admit()
 	if err != nil {
 		return contractwire.ReviewComment{}, err
 	}
-	if wire.ReviewID <= 0 || wire.Path == "" || wire.CommitID == "" || wire.OriginalCommitID == "" {
+	if w.ReviewID <= 0 || w.Path == "" || w.CommitID == "" || w.OriginalCommitID == "" {
 		return contractwire.ReviewComment{}, errors.New("github: incomplete review comment context")
 	}
-	return contractwire.ReviewComment{Comment: comment, ReviewID: wire.ReviewID, Path: wire.Path, DiffHunk: wire.DiffHunk, CommitID: wire.CommitID, OriginalCommitID: wire.OriginalCommitID, Line: wire.Line, OriginalLine: wire.OriginalLine, Side: wire.Side, StartLine: wire.StartLine, StartSide: wire.StartSide, InReplyTo: wire.InReplyTo}, nil
+	return contractwire.ReviewComment{Comment: comment, ReviewID: w.ReviewID, Path: w.Path, DiffHunk: w.DiffHunk, CommitID: w.CommitID, OriginalCommitID: w.OriginalCommitID, Line: w.Line, OriginalLine: w.OriginalLine, Side: w.Side, StartLine: w.StartLine, StartSide: w.StartSide, InReplyTo: w.InReplyTo}, nil
 }
 
 func (c *connector) listReviewComments(ctx context.Context, input contractwire.ThreadInput) (contractwire.ReviewCommentPage, error) {

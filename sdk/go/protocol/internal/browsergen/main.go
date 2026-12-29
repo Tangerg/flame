@@ -52,10 +52,10 @@ func generate() ([]byte, error) {
 
 type browserTypes map[string]reflect.Type
 
-func (types browserTypes) walk(value reflect.Type) error {
+func (t browserTypes) walk(value reflect.Type) error {
 	switch value.Kind() {
 	case reflect.Pointer, reflect.Slice:
-		return types.walk(value.Elem())
+		return t.walk(value.Elem())
 	case reflect.Struct, reflect.String:
 	case reflect.Uint16, reflect.Uint32:
 		return nil
@@ -66,13 +66,13 @@ func (types browserTypes) walk(value reflect.Type) error {
 		return nil
 	}
 	name := browserTypeName(value)
-	if previous, found := types[name]; found {
+	if previous, found := t[name]; found {
 		if previous != value {
 			return fmt.Errorf("browser protocol name collision: %s and %s", previous, value)
 		}
 		return nil
 	}
-	types[name] = value
+	t[name] = value
 	if value.Kind() != reflect.Struct || value == reflect.TypeFor[framevalue.Digest]() {
 		return nil
 	}
@@ -81,7 +81,7 @@ func (types browserTypes) walk(value reflect.Type) error {
 		if !projectableField(field) {
 			return fmt.Errorf("browser protocol field must be explicit: %s.%s", value, field.Name)
 		}
-		if err := types.walk(field.Type); err != nil {
+		if err := t.walk(field.Type); err != nil {
 			return err
 		}
 	}

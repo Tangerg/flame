@@ -36,20 +36,20 @@ type runtimeWorkers struct {
 	followReleases      func(context.Context)
 }
 
-func (h *runtimeApplication) recoverStartup(ctx context.Context) error {
-	if err := h.delivery.WorktreeForks.Recover(ctx); err != nil {
+func (a *runtimeApplication) recoverStartup(ctx context.Context) error {
+	if err := a.delivery.WorktreeForks.Recover(ctx); err != nil {
 		return err
 	}
-	if err := h.retirer.RecoverPending(ctx, h.admissions); err != nil {
+	if err := a.retirer.RecoverPending(ctx, a.admissions); err != nil {
 		return err
 	}
-	if err := h.delivery.WorkspaceSkills.RecoverPendingMove(ctx); err != nil {
+	if err := a.delivery.WorkspaceSkills.RecoverPendingMove(ctx); err != nil {
 		return err
 	}
-	if err := h.delivery.Sessions.RecoverWorkspaceMutations(ctx); err != nil {
+	if err := a.delivery.Sessions.RecoverWorkspaceMutations(ctx); err != nil {
 		return err
 	}
-	return h.modelCalls.SettleInterrupted(ctx, time.Now().UTC())
+	return a.modelCalls.SettleInterrupted(ctx, time.Now().UTC())
 }
 
 func (i *Instance) bindEndpoint(build string) error {

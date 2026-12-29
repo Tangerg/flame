@@ -129,8 +129,8 @@ const (
 	ToolUnknown ToolStatus = "unknown"
 )
 
-func (t ToolStatus) BlockStatus() BlockStatus {
-	switch t {
+func (s ToolStatus) BlockStatus() BlockStatus {
+	switch s {
 	case ToolRunning:
 		return BlockStatusRunning
 	case ToolOK:

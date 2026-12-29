@@ -13,8 +13,8 @@ import (
 	"github.com/Tangerg/flame/sdk/go/skill"
 )
 
-func (s *handler) skillRoot(ctx context.Context, id string, unavailable error) (session.Workspace, error) {
-	location, err := s.WorkspaceDiscovery.Require(ctx, id)
+func (h *handler) skillRoot(ctx context.Context, id string, unavailable error) (session.Workspace, error) {
+	location, err := h.WorkspaceDiscovery.Require(ctx, id)
 	if err != nil {
 		return session.Workspace{}, workspaceTargetError(err, unavailable)
 	}
@@ -28,12 +28,12 @@ func skillReadError(err, outside error) error {
 	return providerFailure(workspaceTargetError(err, outside), protocol.ErrPluginRefused)
 }
 
-func (s *handler) ListDiscoveredSkills(ctx context.Context, in protocol.DiscoverSkillsRequest) (*protocol.Discovered, error) {
-	root, err := s.skillRoot(ctx, in.WorkspaceID, protocol.ErrWorkspaceUnavailable)
+func (h *handler) ListDiscoveredSkills(ctx context.Context, in protocol.DiscoverSkillsRequest) (*protocol.Discovered, error) {
+	root, err := h.skillRoot(ctx, in.WorkspaceID, protocol.ErrWorkspaceUnavailable)
 	if err != nil {
 		return nil, err
 	}
-	found, err := s.WorkspaceSkills.List(ctx, root)
+	found, err := h.WorkspaceSkills.List(ctx, root)
 	if err != nil {
 		return nil, skillReadError(err, protocol.ErrWorkspaceUnavailable)
 	}
@@ -45,19 +45,19 @@ func (s *handler) ListDiscoveredSkills(ctx context.Context, in protocol.Discover
 	for _, summary := range found.Skills {
 		out = append(out, presentSkillSummary(summary))
 	}
-	page, err := catalogPage(ctx, s, out, SkillsDiscoveredList, in.PageQuery, in.WorkspaceID, func(v protocol.Skill) string { return v.ID })
+	page, err := catalogPage(ctx, h, out, SkillsDiscoveredList, in.PageQuery, in.WorkspaceID, func(v protocol.Skill) string { return v.ID })
 	if err != nil {
 		return nil, err
 	}
 	return &protocol.Discovered{Page: *page, Diagnostics: diagnostics}, nil
 }
 
-func (s *handler) GetDiscoveredSkill(ctx context.Context, in protocol.SkillDetailRequest) (*protocol.SkillDetail, error) {
-	root, err := s.skillRoot(ctx, in.WorkspaceID, protocol.ErrPathForbidden)
+func (h *handler) GetDiscoveredSkill(ctx context.Context, in protocol.SkillDetailRequest) (*protocol.SkillDetail, error) {
+	root, err := h.skillRoot(ctx, in.WorkspaceID, protocol.ErrPathForbidden)
 	if err != nil {
 		return nil, err
 	}
-	detail, err := s.WorkspaceSkills.Get(ctx, root, in.SkillID)
+	detail, err := h.WorkspaceSkills.Get(ctx, root, in.SkillID)
 	if err != nil {
 		return nil, skillReadError(err, protocol.ErrPathForbidden)
 	}
@@ -68,8 +68,8 @@ func (s *handler) GetDiscoveredSkill(ctx context.Context, in protocol.SkillDetai
 	return &protocol.SkillDetail{Skill: item, Path: detail.Path, Instructions: detail.Instructions, Digest: detail.Revision}, nil
 }
 
-func (s *handler) ListManagedSkills(ctx context.Context, in protocol.ListManagedSkillsRequest) (*protocol.Page[protocol.ManagedSkill], error) {
-	entries, err := s.WorkspaceSkills.Managed(ctx)
+func (h *handler) ListManagedSkills(ctx context.Context, in protocol.ListManagedSkillsRequest) (*protocol.Page[protocol.ManagedSkill], error) {
+	entries, err := h.WorkspaceSkills.Managed(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -80,19 +80,19 @@ func (s *handler) ListManagedSkills(ctx context.Context, in protocol.ListManaged
 			out = append(out, row)
 		}
 	}
-	return catalogPage(ctx, s, out, SkillsLibraryList, in.PageQuery, in.State, func(v protocol.ManagedSkill) string { return v.ID })
+	return catalogPage(ctx, h, out, SkillsLibraryList, in.PageQuery, in.State, func(v protocol.ManagedSkill) string { return v.ID })
 }
 
 func presentManagedSkill(entry skills.Entry) protocol.ManagedSkill {
 	return protocol.ManagedSkill{ID: entry.ID(), RootID: entry.RootID, Name: entry.Name, Description: entry.Description, Version: entry.Version(), State: protocol.SkillState(entry.Lifecycle)}
 }
 
-func (s *handler) ListSkillProposals(ctx context.Context, in protocol.ListSkillProposalsRequest) (*protocol.Page[protocol.SkillProposal], error) {
-	root, err := s.skillRoot(ctx, in.WorkspaceID, protocol.ErrNotFound)
+func (h *handler) ListSkillProposals(ctx context.Context, in protocol.ListSkillProposalsRequest) (*protocol.Page[protocol.SkillProposal], error) {
+	root, err := h.skillRoot(ctx, in.WorkspaceID, protocol.ErrNotFound)
 	if err != nil {
 		return nil, err
 	}
-	reviews, err := s.WorkspaceSkills.Reviews(ctx, root, skill.ReviewStatus(in.Status))
+	reviews, err := h.WorkspaceSkills.Reviews(ctx, root, skill.ReviewStatus(in.Status))
 	if err != nil {
 		return nil, skillReadError(err, protocol.ErrNotFound)
 	}
@@ -104,7 +104,7 @@ func (s *handler) ListSkillProposals(ctx context.Context, in protocol.ListSkillP
 		}
 		out = append(out, row)
 	}
-	return catalogPage(ctx, s, out, SkillsProposalsList, in.PageQuery, []string{in.WorkspaceID, string(in.Status)}, func(v protocol.SkillProposal) string { return v.ID })
+	return catalogPage(ctx, h, out, SkillsProposalsList, in.PageQuery, []string{in.WorkspaceID, string(in.Status)}, func(v protocol.SkillProposal) string { return v.ID })
 }
 
 func presentSkillProposal(workspaceID string, review workspace.SkillReview) (protocol.SkillProposal, error) {

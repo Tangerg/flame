@@ -41,8 +41,8 @@ func NewFrame(services map[string]frame.Service) (*Client, error) {
 	return &Client{runtime: bindings, calls: make(map[*remoteCall]struct{})}, nil
 }
 
-func (r *Client) invokeFrame(ctx context.Context, meta methodMeta, name string, parameters any, options protocol.CommandOptions, operation operation) (protocol.OperationResult, error) {
-	binding, found := r.runtime[name]
+func (c *Client) invokeFrame(ctx context.Context, meta methodMeta, name string, parameters any, options protocol.CommandOptions, operation operation) (protocol.OperationResult, error) {
+	binding, found := c.runtime[name]
 	if !found {
 		return protocol.OperationResult{}, protocol.NewFailure(protocol.ErrMethodNotFound, "runtime operation is not available to plugins")
 	}
@@ -73,7 +73,7 @@ func (r *Client) invokeFrame(ctx context.Context, meta methodMeta, name string, 
 	if err != nil {
 		return protocol.OperationResult{}, protocol.InvalidParameters(err)
 	}
-	call, err := r.begin(ctx)
+	call, err := c.begin(ctx)
 	if err != nil {
 		return protocol.OperationResult{}, err
 	}

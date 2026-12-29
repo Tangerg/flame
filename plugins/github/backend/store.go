@@ -31,9 +31,9 @@ func openStore(ctx context.Context, path string) (*store, error) {
 	return &store{db: db, data: filepath.Dir(path)}, nil
 }
 
-func (c *store) readCache(ctx context.Context, key string) (response, error) {
+func (s *store) readCache(ctx context.Context, key string) (response, error) {
 	var result response
-	err := c.db.Read(ctx, func(reader sqlite.Reader) error {
+	err := s.db.Read(ctx, func(reader sqlite.Reader) error {
 		return reader.QueryRowContext(ctx, `SELECT etag,links,body FROM responses WHERE key=?`, key).Scan(&result.etag, &result.links, &result.body)
 	})
 	if errors.Is(err, sql.ErrNoRows) {
@@ -48,9 +48,9 @@ func (c *store) readCache(ctx context.Context, key string) (response, error) {
 	return result, nil
 }
 
-func (c *store) saveCache(ctx context.Context, key string, result response) error {
-	return c.db.RunInTx(ctx, func(ctx context.Context) error {
-		connection := c.db.Executor(ctx)
+func (s *store) saveCache(ctx context.Context, key string, result response) error {
+	return s.db.RunInTx(ctx, func(ctx context.Context) error {
+		connection := s.db.Executor(ctx)
 		if result.etag == "" {
 			_, err := connection.ExecContext(ctx, `DELETE FROM responses WHERE key=?`, key)
 			return err

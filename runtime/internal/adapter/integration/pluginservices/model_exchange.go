@@ -21,32 +21,32 @@ type heldExchange struct {
 
 // exchange performs one model call that belongs to no conversation, with the
 // input transforms and observers installed now.
-func (o *CallComposition) exchange(ctx context.Context, selected modeladapter.Chat, request *chat.Request) (*chat.Response, error) {
-	held, err := o.hold(ctx)
+func (c *CallComposition) exchange(ctx context.Context, selected modeladapter.Chat, request *chat.Request) (*chat.Response, error) {
+	held, err := c.hold(ctx)
 	if err != nil {
 		return nil, err
 	}
-	defer o.letGo(held)
+	defer c.letGo(held)
 	sent, err := selected.PrepareRequest(request)
 	if err != nil {
 		return nil, err
 	}
-	sent, err = o.PrepareInput(ctx, held.inputs, selected.Selection(), sent)
+	sent, err = c.PrepareInput(ctx, held.inputs, selected.Selection(), sent)
 	if err != nil {
 		return nil, err
 	}
 	if err := selected.AdmitRequest(ctx, sent); err != nil {
 		return nil, err
 	}
-	return chat.Collect(o.Bind(selected.Streamer(), held.observers).Stream(ctx, sent))
+	return chat.Collect(c.Bind(selected.Streamer(), held.observers).Stream(ctx, sent))
 }
 
-func (o *CallComposition) hold(ctx context.Context) (*heldExchange, error) {
-	observers, err := o.Resolve(ctx)
+func (c *CallComposition) hold(ctx context.Context) (*heldExchange, error) {
+	observers, err := c.Resolve(ctx)
 	if err != nil {
 		return nil, err
 	}
-	inputs, err := o.ResolveInput(ctx)
+	inputs, err := c.ResolveInput(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -54,13 +54,13 @@ func (o *CallComposition) hold(ctx context.Context) (*heldExchange, error) {
 	for _, source := range slices.Concat(observers, inputs) {
 		held.releases = append(held.releases, source.Dependency())
 	}
-	err = o.calls.framework.Admission().Admit(ctx, func(ctx context.Context) error {
-		if err := plugins.RequireReleasesUnder(ctx, o.calls.framework, held.releases); err != nil {
+	err = c.calls.framework.Admission().Admit(ctx, func(ctx context.Context) error {
+		if err := plugins.RequireReleasesUnder(ctx, c.calls.framework, held.releases); err != nil {
 			return err
 		}
-		o.mu.Lock()
-		defer o.mu.Unlock()
-		o.held[held] = struct{}{}
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		c.held[held] = struct{}{}
 		return nil
 	})
 	if err != nil {
@@ -69,18 +69,18 @@ func (o *CallComposition) hold(ctx context.Context) (*heldExchange, error) {
 	return held, nil
 }
 
-func (o *CallComposition) letGo(held *heldExchange) {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	delete(o.held, held)
+func (c *CallComposition) letGo(held *heldExchange) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	delete(c.held, held)
 }
 
 // HeldDependencies are the releases that running exchanges still need.
-func (o *CallComposition) HeldDependencies() []plugin.Dependency {
-	o.mu.Lock()
-	defer o.mu.Unlock()
+func (c *CallComposition) HeldDependencies() []plugin.Dependency {
+	c.mu.Lock()
+	defer c.mu.Unlock()
 	var values []plugin.Dependency
-	for held := range o.held {
+	for held := range c.held {
 		values = append(values, held.releases...)
 	}
 	return plugin.CompactDependencies(values)

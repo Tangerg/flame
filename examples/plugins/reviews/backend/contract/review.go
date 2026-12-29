@@ -80,8 +80,8 @@ func (r UpdateResult) Validate() error {
 	return errors.New("reviews: invalid update outcome")
 }
 
-func (snapshot Snapshot) Validate() error {
-	if snapshot.ID != ExampleReviewID || snapshot.Title == "" || !validStatus(snapshot.Status) || snapshot.Revision < 1 || snapshot.Revision > exactint.Maximum {
+func (s Snapshot) Validate() error {
+	if s.ID != ExampleReviewID || s.Title == "" || !validStatus(s.Status) || s.Revision < 1 || s.Revision > exactint.Maximum {
 		return errors.New("reviews: invalid review")
 	}
 	return nil

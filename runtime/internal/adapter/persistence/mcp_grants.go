@@ -49,14 +49,14 @@ func encodeGrantSlot(v secret.Value) grantSlot {
 	return grantSlot{Bytes: []byte(v.Literal())}
 }
 
-func (slot grantSlot) restore(registry secret.Registry) (secret.Value, error) {
-	if slot.Reference != "" {
-		if slot.Bytes != nil {
+func (s grantSlot) restore(registry secret.Registry) (secret.Value, error) {
+	if s.Reference != "" {
+		if s.Bytes != nil {
 			return secret.Value{}, mcpserver.ErrInvalidSecret
 		}
-		return registry.Reference(slot.Reference), nil
+		return registry.Reference(s.Reference), nil
 	}
-	return secret.Plain(string(slot.Bytes)), nil
+	return secret.Plain(string(s.Bytes)), nil
 }
 
 func encodeGrantSlots(values mcpserver.Slots) grantSlots {
@@ -70,12 +70,12 @@ func encodeGrantSlots(values mcpserver.Slots) grantSlots {
 	return slots
 }
 
-func (slots grantSlots) restore(registry secret.Registry) (mcpserver.Slots, error) {
-	if slots == nil {
+func (s grantSlots) restore(registry secret.Registry) (mcpserver.Slots, error) {
+	if s == nil {
 		return nil, nil
 	}
-	values := make(mcpserver.Slots, len(slots))
-	for key, slot := range slots {
+	values := make(mcpserver.Slots, len(s))
+	for key, slot := range s {
 		value, err := slot.restore(registry)
 		if err != nil {
 			return nil, err
@@ -149,14 +149,14 @@ func (m *MCPServerStore) OpenGrant(ctx context.Context, owner identity.Installat
 	})
 }
 
-func (material launchMaterial) connection(registry secret.Registry) (mcpserver.Connection, error) {
+func (m launchMaterial) connection(registry secret.Registry) (mcpserver.Connection, error) {
 	var connection mcpserver.Connection
 	var err error
 	switch {
-	case material.HTTP != nil && material.Process == nil:
-		connection, err = material.HTTP.connection(registry)
-	case material.Process != nil && material.HTTP == nil:
-		connection, err = material.Process.connection(registry)
+	case m.HTTP != nil && m.Process == nil:
+		connection, err = m.HTTP.connection(registry)
+	case m.Process != nil && m.HTTP == nil:
+		connection, err = m.Process.connection(registry)
 	default:
 		return nil, errors.New("mcp: invalid stored launch grant")
 	}
