@@ -631,12 +631,7 @@ func TestInteractiveToolSelectionAndSearchFollowTheVisibleCommand(t *testing.T) 
 	if stopX != afterX || stopY != afterY || !strings.Contains(after.Rows()[afterY-1], "waiting") {
 		t.Fatalf("copy displaced the waiting state or stop control: %v", after.Rows())
 	}
-	var channel clipboard.Channel
-	copied, err := channel.Copy(clipboard.System, "approval")
-	if err != nil {
-		t.Fatal(err)
-	}
-	ptytest.RequireContains(t, s.Transcript().Bytes(), copied)
+	waitForTerminalCopy(t, s, "approval")
 	if err := s.Resize(ptytest.Size{Cols: 96, Rows: 24}); err != nil {
 		t.Fatal(err)
 	}
@@ -996,12 +991,7 @@ func TestInteractiveCopyKeepsTheSelectedRowInView(t *testing.T) {
 	if rows := strings.Join(after.Rows(), "\n"); !strings.Contains(rows, first) || strings.Contains(rows, "v show") {
 		t.Fatalf("copy hid the selected row %q:\n%s", first, rows)
 	}
-	var channel clipboard.Channel
-	copied, err := channel.Copy(clipboard.System, first)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ptytest.RequireContains(t, s.Transcript().Bytes(), copied)
+	waitForTerminalCopy(t, s, first)
 	writeTerminalInput(t, s, "v")
 	waitForVisibleTerminalText(t, s, "esc close", first)
 	writeTerminalInput(t, s, "\x1b[27u")
@@ -1260,12 +1250,7 @@ func TestInteractiveWrappedListKeepsItsMarkersOutOfTheQuote(t *testing.T) {
 	writeTerminalInput(t, s, "y")
 	waitForVisibleTerminalText(t, s, "copied to the clipboard")
 	const item = "缓存已经写入的记录编号。"
-	var channel clipboard.Channel
-	copied, err := channel.Copy(clipboard.System, item)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ptytest.RequireContains(t, s.Transcript().Bytes(), copied)
+	waitForTerminalCopy(t, s, item)
 	if err := s.Resize(ptytest.Size{Cols: 96, Rows: 24}); err != nil {
 		t.Fatal(err)
 	}
@@ -1328,12 +1313,7 @@ func TestInteractiveWrappedTableKeepsSearchCopyAndQuoteTogether(t *testing.T) {
 	waitForVisibleTerminalText(t, s, "enter quote", "3 rows")
 	writeTerminalInput(t, s, "y")
 	waitForVisibleTerminalText(t, s, "copied to the clipboard")
-	var channel clipboard.Channel
-	copied, err := channel.Copy(clipboard.System, field)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ptytest.RequireContains(t, s.Transcript().Bytes(), copied)
+	waitForTerminalCopy(t, s, field)
 	writeTerminalInput(t, s, "\r")
 	waitForVisibleTerminalText(t, s, "draft", "> 目标:", "enter send")
 	connection := observePTYRuntime(t, hosted.remote)
@@ -4300,6 +4280,20 @@ func requireDecisionSheet(t *testing.T, screen *ptytest.Screen, title string) {
 	below := strings.TrimSpace(strings.Join(rows[top+2+body:], "\n"))
 	if !strings.HasPrefix(below, "enter submit") || strings.Contains(below, "\n") {
 		t.Fatalf("the sheet has more than its key hints below it:\n%s", strings.Join(rows, "\n"))
+	}
+}
+
+func waitForTerminalCopy(t *testing.T, session *ptytest.Session, want string) {
+	t.Helper()
+	var channel clipboard.Channel
+	sequence, err := channel.Copy(clipboard.System, want)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	if err := session.Transcript().WaitFor(ctx, sequence); err != nil {
+		t.Fatalf("terminal never copied %q: %v", want, err)
 	}
 }
 

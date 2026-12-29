@@ -14,7 +14,6 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-	"github.com/Tangerg/oolong/ui/core/clipboard"
 	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/uitest/ptytest"
 )
@@ -324,21 +323,26 @@ func TestInteractiveRepeatCannotConfirmQuitOrCancelRun(t *testing.T) {
 	quitInteractiveSession(t, session)
 }
 
+// A mouse press during a redraw must be valid in both frames. Copy the
+// selection by key to verify the text and observe the writer past that frame.
+func requireDraftSelection(t *testing.T, session *ptytest.Session, want string) {
+	t.Helper()
+	writeTerminalInput(t, session, "\x1bc")
+	waitForTerminalCopy(t, session, want)
+}
+
 func TestInteractiveSelectionEditsCannotSendTheDraft(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 24}, nil)
 	waitForVisibleTerminalText(t, session, "Ask flame")
-	writeTerminalInput(t, session, "keep old\x1b[1;4D")
+	writeTerminalInput(t, session, "keep old\x1b[1;2D")
 	selection := waitForVisibleTerminalText(t, session, "enter replace with newline", "alt+c copy", "esc deselect")
+	requireDraftSelection(t, session, "d")
+	writeTerminalInput(t, session, "\x1b[1;4D")
 	clickTerminalLabel(t, session, selection, "alt+c copy")
+	waitForTerminalCopy(t, session, "old")
 	clickTerminalLabel(t, session, selection, "esc deselect")
 	waitForVisibleTerminalText(t, session, "keep old", "enter send")
-	var channel clipboard.Channel
-	copied, err := channel.Copy(clipboard.System, "old")
-	if err != nil {
-		t.Fatal(err)
-	}
-	ptytest.RequireContains(t, session.Transcript().Bytes(), copied)
 	writeTerminalInput(t, session, "\x1b[F\x1b[1;4D")
 	waitForVisibleTerminalText(t, session, "enter replace with newline", "esc deselect")
 	writeTerminalInput(t, session, "\r新行")
@@ -368,9 +372,11 @@ func TestInteractiveSelectionFollowsCompoundTextAcrossSoftWraps(t *testing.T) {
 	const family = "👨‍👩‍👧‍👦"
 	const developer = "👩🏽‍💻"
 	draft := prefix + developer + "中XYZ" + family + "尾"
-	writeTerminalInput(t, session, "\x1b[200~"+draft+"\x1b[201~")
-	narrow := waitForVisibleTerminalText(t, session, developer+"中XYZ", family+"尾")
+	writeTerminalInput(t, session, "\x1b[200~"+draft+"\x1b[201~\x1b[1;2D")
+	narrow := waitForVisibleTerminalText(t, session, developer+"中XYZ", family+"尾", "esc deselect")
+	requireDraftSelection(t, session, "尾")
 	clickTerminalLabel(t, session, narrow, "尾")
+	waitForVisibleTerminalText(t, session, "enter send")
 	writeTerminalInput(t, session, "\x1b[1;2D")
 	waitForVisibleTerminalText(t, session, "esc deselect")
 	if err := session.Resize(ptytest.Size{Cols: 132, Rows: 32}); err != nil {
@@ -381,7 +387,9 @@ func TestInteractiveSelectionFollowsCompoundTextAcrossSoftWraps(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "中XYZOK尾", "enter send")
 	writeTerminalInput(t, session, "\x1f")
 	restored := waitForVisibleTerminalText(t, session, draft, "esc deselect")
+	requireDraftSelection(t, session, family)
 	clickTerminalLabel(t, session, restored, "中XYZ")
+	waitForVisibleTerminalText(t, session, "enter send")
 	writeTerminalInput(t, session, "\x1b[1;2D")
 	waitForVisibleTerminalText(t, session, "esc deselect")
 	writeTerminalInput(t, session, "改")
@@ -716,18 +724,20 @@ func TestInteractiveAgentDashboardSelectionStaysInTheDraft(t *testing.T) {
 	waitForVisibleTerminalText(t, s, "Open the selected agent · List", "Insert a line break · Draft")
 	writeTerminalInput(t, s, "\x1b[27u")
 	waitForVisibleTerminalText(t, s, "enter open", "tab reply")
-	writeTerminalInput(t, s, "\t保留旧\x1b[1;2D")
+	writeTerminalInput(t, s, "\t保留稿\x1b[1;2D")
 	marked := waitForVisibleTerminalText(t, s, "f4 replace with newline", "esc deselect")
+	requireDraftSelection(t, s, "稿")
 	writeTerminalInput(t, s, "\x1b[27u"+terminalClickSequence(t, marked, "replace with newline"))
-	waitForVisibleTerminalText(t, s, "保留旧", "f4 send", "enter newline")
+	waitForVisibleTerminalText(t, s, "保留稿", "f4 send", "enter newline")
 	writeTerminalInput(t, s, "原文")
-	waitForVisibleTerminalText(t, s, "❯ 保留原文旧")
+	waitForVisibleTerminalText(t, s, "❯ 保留原文稿")
 	writeTerminalInput(t, s, "\x1b[F\x1b[1;2D")
 	waitForVisibleTerminalText(t, s, "esc deselect")
 	writeTerminalInput(t, s, "\x1bOS首段旧")
 	waitForVisibleTerminalText(t, s, "保留原文", "首段旧", "f4 send")
 	writeTerminalInput(t, s, "\x1b[1;2D")
 	selection := waitForVisibleTerminalText(t, s, "f4 replace with newline", "esc deselect")
+	requireDraftSelection(t, s, "旧")
 	clickTerminalLabel(t, s, selection, "replace with newline")
 	waitForVisibleTerminalText(t, s, "首段", "f4 send")
 	writeTerminalInput(t, s, "末段旧\x1b[1;2D")
@@ -1222,12 +1232,7 @@ func TestInteractiveSameNamedAttachmentsKeepTheirIdentity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var channel clipboard.Channel
-	copied, err := channel.Copy(clipboard.System, name)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ptytest.RequireContains(t, s.Transcript().Bytes(), copied)
+	waitForTerminalCopy(t, s, name)
 	writeTerminalInput(t, s, "\x1b[27u")
 	waitForVisibleTerminalText(t, s, "Attachments", "❯ 上海", "上海"+path)
 	writeTerminalInput(t, s, "\r")

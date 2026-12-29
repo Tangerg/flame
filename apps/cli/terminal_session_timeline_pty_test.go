@@ -15,7 +15,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
-	"github.com/Tangerg/oolong/ui/core/clipboard"
 	"github.com/Tangerg/oolong/ui/uitest/ptytest"
 )
 
@@ -211,6 +210,7 @@ func TestProductionTerminalUsesHistoryOutsideTheSessionWindow(t *testing.T) {
 	}
 	writeTerminalInput(t, terminal, "/copy-last\r")
 	waitForVisibleTerminalText(t, terminal, "copied the last reply")
+	waitForTerminalCopy(t, terminal, firstAnswer)
 	// A new Run must extend the same loaded history. One trip to the top
 	// reaches the oldest turn without going through the intervening pages.
 	writeTerminalInput(t, terminal, "Continue after paging\r")
@@ -235,10 +235,4 @@ func TestProductionTerminalUsesHistoryOutsideTheSessionWindow(t *testing.T) {
 		t.Fatalf("rollback changed the retained Run tree: %+v", remaining.Data)
 	}
 	quitInteractiveSession(t, terminal)
-	var channel clipboard.Channel
-	copyAnswer, err := channel.Copy(clipboard.System, firstAnswer)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ptytest.RequireContains(t, terminal.Transcript().Bytes(), copyAnswer)
 }
