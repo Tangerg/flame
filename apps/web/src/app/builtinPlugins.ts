@@ -67,21 +67,38 @@ import toaster from "@/features/notifications/toaster/index";
 import { subagentsView } from "@/features/chat/message/subagents";
 import toolViewOpener from "@/features/workspace/toolViewOpener";
 import { fileView } from "@/features/workspace/views";
-export function createBuiltinPlugins(
-  connection: ReturnType<typeof createRuntimeConnection>,
-  navigation: Navigator,
-  agent: AgentOwner,
-  composerOwner: ComposerOwner,
-  workspace: WorkspaceOwner,
-  directory: ReturnType<typeof createWorkingDirectoryPicker>,
-  projects: ProjectsAccess,
-  notifications: NotificationOwner,
-  installedPlugins: InstalledPluginsOwner,
-  theme: Theme,
-  goals: Goals,
-  messages: NotificationFeed,
-  host: ClientHost,
-): AnyPlugin[] {
+
+interface ApplicationOwners {
+  connection: ReturnType<typeof createRuntimeConnection>;
+  navigation: Navigator;
+  agent: AgentOwner;
+  composer: ComposerOwner;
+  workspace: WorkspaceOwner;
+  directory: ReturnType<typeof createWorkingDirectoryPicker>;
+  projects: ProjectsAccess;
+  notifications: NotificationOwner;
+  installedPlugins: InstalledPluginsOwner;
+  theme: Theme;
+  goals: Goals;
+  messages: NotificationFeed;
+  host: ClientHost;
+}
+
+export function createBuiltinPlugins({
+  connection,
+  navigation,
+  agent,
+  composer: composerOwner,
+  workspace,
+  directory,
+  projects,
+  notifications,
+  installedPlugins,
+  theme,
+  goals,
+  messages,
+  host,
+}: ApplicationOwners): AnyPlugin[] {
   const agentAccess = agent.access;
   const composerAccess = composerOwner.access;
   const workspaceAccess = workspace.access;

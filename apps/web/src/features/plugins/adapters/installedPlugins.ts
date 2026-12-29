@@ -53,17 +53,14 @@ export function createInstalledPlugins(
         (process, lifetime) => {
           if (!process) return;
           try {
-            registerPackageContributions(
-              access,
-              ctx.contributions.within(lifetime),
-              connection.client(),
+            registerPackageContributions(access, ctx.contributions.within(lifetime), runtime, {
+              client: connection.client(),
               modules,
               process,
-              runtime,
               workspace,
               themeAccess,
               saveFile,
-            );
+            });
           } catch (error) {
             // observe joins this same child exit before admitting the next process.
             void lifetime

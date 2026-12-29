@@ -40,16 +40,29 @@ import {
 } from "@/features/plugins/adapters/packages";
 import { contributeComponent, contributeThemes, localeSources } from "./contributionKinds";
 
-function createPackageReconciler(
-  scope: ContributionScope,
-  client: FlameClient,
-  modules: ComponentModules,
-  process: RuntimeProcess,
-  moduleScope: ContributionScope,
-  workspace: WorkspaceAccess,
-  themeAccess: ThemeAccess,
-  saveFile: WorkbenchContext["saveFile"],
-) {
+interface PackageHost {
+  client: FlameClient;
+  modules: ComponentModules;
+  process: RuntimeProcess;
+  workspace: WorkspaceAccess;
+  themeAccess: ThemeAccess;
+  saveFile: WorkbenchContext["saveFile"];
+}
+
+function createPackageReconciler({
+  client,
+  modules,
+  process,
+  workspace,
+  themeAccess,
+  saveFile,
+  scope,
+  moduleScope,
+}: PackageHost & {
+  scope: ContributionScope;
+  /** Outlives one realization of the packages. */
+  moduleScope: ContributionScope;
+}) {
   const compositions = new ComponentCompositions(client, modules, process, moduleScope);
   const resources = new Map<string, { signature: string; lifetime: ChildLifetime }>();
   const reconcileLocales = createLocaleReconciler(scope, (error) =>
@@ -141,14 +154,10 @@ function createPackageReconciler(
 export function registerPackageContributions(
   packages: InstalledPackageState,
   scope: ContributionScope,
-  client: FlameClient,
-  modules: ComponentModules,
-  process: RuntimeProcess,
   runtime: Pick<RuntimeStream, "connectionGeneration" | "reportConnectionLoss">,
-  workspace: WorkspaceAccess,
-  themeAccess: ThemeAccess,
-  saveFile: WorkbenchContext["saveFile"],
+  host: PackageHost,
 ): void {
+  const { client, process } = host;
   contributeLayout(scope, "chat.search", {
     id: "pending-transcript-find",
     component: PendingTranscriptFind,
@@ -277,16 +286,11 @@ export function registerPackageContributions(
   const realize = () => {
     withdrawSettlement();
     const contributions = scope.child("package-realization");
-    const reconcile = createPackageReconciler(
-      contributions,
-      client,
-      modules,
-      process,
-      scope,
-      workspace,
-      themeAccess,
-      saveFile,
-    );
+    const reconcile = createPackageReconciler({
+      ...host,
+      scope: contributions,
+      moduleScope: scope,
+    });
     // The process owns the task so it can join its contribution scope on failure.
     lifetime.spawn(async () => {
       try {

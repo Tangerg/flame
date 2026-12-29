@@ -133,21 +133,21 @@ function startClient(messages: NotificationFeed, render: (content: ReactNode) =>
       </ApplicationContext>
     ),
   );
-  const plugins = createBuiltinPlugins(
+  const plugins = createBuiltinPlugins({
     connection,
-    navigation.navigator,
+    navigation: navigation.navigator,
     agent,
     composer,
     workspace,
     directory,
-    projects.access,
+    projects: projects.access,
     notifications,
     installedPlugins,
     theme,
     goals,
     messages,
     host,
-  );
+  });
 
   const messageSave = createMessageSave(connection.client, connection.scope, host.saveFile);
   function ApplicationContext({ children }: { children: ReactNode }) {
