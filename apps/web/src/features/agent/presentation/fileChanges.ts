@@ -1,4 +1,3 @@
-import { isJSONObject, parseJSON } from "@frame/sdk/json";
 import {
   FILE_HEADERS_ONLY,
   formatPatch,
@@ -6,13 +5,13 @@ import {
   structuredPatch,
   type StructuredPatch,
 } from "diff";
-import { type ToolCall } from "@/features/agent/public/sessionView";
+import type { ToolCall } from "@/features/agent/public/sessionView";
 import { builtinToolName } from "@/features/agent/domain/toolCategory";
-import { editReplacements } from "@/features/chat/public/tools/toolResult";
 import { basename, workspaceFilePath } from "@/lib/path";
 
 type RecordedChange = NonNullable<ToolCall["changes"]>[number];
 
+/** One changed path and the diff that can be attributed to it. */
 export interface FileChange extends Pick<RecordedChange, "path" | "status" | "from"> {
   added?: number;
   removed?: number;
@@ -36,9 +35,9 @@ export function toolFileChanges(tool: ToolCall): readonly FileChange[] {
 function readChanges(tool: ToolCall): readonly FileChange[] {
   const name = builtinToolName(tool);
   if (name !== "edit" && name !== "apply_patch") return [];
-  const args = toolArguments(tool);
+  const { args, replacements } = tool;
   if (name === "apply_patch") {
-    const files = typeof args?.patch === "string" ? patchedFiles(args.patch) : [];
+    const files = typeof args.patch === "string" ? patchedFiles(args.patch) : [];
     if (tool.status !== "ok") return files;
     return (tool.changes ?? []).map(({ path, status, from, hunks }) => ({
       ...files.find((file) => file.path === path && file.hunks === hunks),
@@ -48,10 +47,9 @@ function readChanges(tool: ToolCall): readonly FileChange[] {
     }));
   }
   if (tool.fnKind !== "path") return [];
-  const replacements = editReplacements(tool.result);
   if (tool.status === "ok" && !replacements) return [];
   const change: FileChange = { path: tool.fn, status: "modified" };
-  const { old_string: before, new_string: after } = args ?? {};
+  const { old_string: before, new_string: after } = args;
   if (typeof before !== "string" || typeof after !== "string") return [change];
   return [{ ...change, ...replacement(basename(tool.fn), before, after, replacements ?? 1) }];
 }
@@ -86,6 +84,7 @@ function replacement(
 
 const withLineEnd = (text: string) => (text === "" || text.endsWith("\n") ? text : `${text}\n`);
 
+/** Use a workspace-relative path when the target belongs to the workspace. */
 export function recordedPath(path: string, workspacePath?: string): string {
   const absolute = path.startsWith("/");
   const parts: string[] = [];
@@ -141,15 +140,6 @@ function countLines(file: StructuredPatch) {
     }
   }
   return { added, removed };
-}
-
-export function toolArguments(tool: Pick<ToolCall, "args">): Record<string, unknown> | null {
-  try {
-    const parsed: unknown = parseJSON(tool.args || "{}");
-    return isJSONObject(parsed) ? parsed : null;
-  } catch {
-    return null;
-  }
 }
 
 /** Only show a total when some lines changed and every file could be counted. */

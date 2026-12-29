@@ -1,3 +1,4 @@
+import { hasToolArguments } from "./toolInspectorModel";
 import type { Translate } from "@/lib/i18n/index";
 import type { ToolCall, ToolCallStatus } from "@/features/agent/public/sessionView";
 import {
@@ -12,6 +13,7 @@ import {
 import type { ToolViewOpenerSpec } from "@/features/chat/public/tools/types";
 import type { BuiltinToolName } from "@/foundation/protocolValues.generated";
 
+/** Transcript label, counts and disclosure state for a tool call. */
 export interface ToolCardModel {
   status: ToolCallStatus;
   disclosable: boolean;
@@ -33,13 +35,17 @@ const CONFIRMING: ReadonlySet<BuiltinToolName> = new Set<BuiltinToolName>([
 
 function hasDetails(tool: ToolCall): boolean {
   const name = builtinToolName(tool);
-  if (tool.status === "ok" && ((name && CONFIRMING.has(name)) || tool.hits === 0)) return false;
-  if (tool.args) return true;
+  if (tool.status === "ok") {
+    if (name && CONFIRMING.has(name)) return false;
+    if (tool.search?.complete && tool.search.total === 0) return false;
+  }
+  if (hasToolArguments(tool)) return true;
   if (tool.status === "denied") return Boolean(tool.reason);
   // A live call can arrive before either its arguments or its output.
   return tool.status !== "running" || Boolean(tool.result);
 }
 
+/** Complete empty searches can collapse. Incomplete searches keep their evidence accessible. */
 export function toolCardModel(t: Translate, tool: ToolCall, workspacePath?: string): ToolCardModel {
   return {
     status: tool.status,

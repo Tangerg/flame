@@ -30,6 +30,8 @@ import {
 import { type IconGlyph, type QuoteSource, useContentVisible } from "@flame/ui";
 import type {
   AppliedChange,
+  CommandOutputPage,
+  SearchResult,
   PlanStep,
   FileEntry,
   Locator,
@@ -201,6 +203,7 @@ export type RecordedFileChange = Readonly<AppliedChange>;
 
 type Snapshot<T> = { readonly [Key in keyof T]: Snapshot<T[Key]> };
 
+/** Recorded input and output for a mounted Tool card, independent of the live session. */
 export interface CapturedToolResult {
   readonly sessionId: string;
   readonly historyId: string;
@@ -210,25 +213,17 @@ export interface CapturedToolResult {
   readonly name: string;
   readonly fn: string;
   readonly fnKind?: "path" | "prose";
-  readonly args: string;
+  readonly args: Readonly<Record<string, unknown>>;
   /** `unknown` may have taken effect. */
   readonly status: "running" | "ok" | "err" | "unknown" | "canceled" | "denied";
   readonly resultShape?: ResultShape;
   readonly changes?: readonly RecordedFileChange[];
-  readonly hits?: number;
-  readonly files?: number;
+  readonly search?: Snapshot<SearchResult>;
   readonly lines?: number;
   readonly exitCode?: number;
-  readonly outputPage?: {
-    readonly shellId?: string;
-    readonly status?: string;
-    readonly offset: number;
-    readonly nextOffset: number;
-    readonly hasMore: boolean;
-    readonly dropped: boolean;
-    readonly problem?: string;
-  };
-  readonly result?: string;
+  readonly outputPage?: Readonly<CommandOutputPage>;
+  /** Text is literal, including JSON-looking text. Structured values keep their JSON types. */
+  readonly result?: unknown;
   readonly command?: string;
   readonly range?: Readonly<{ start: number; end: number }>;
   readonly durationMillis?: number;

@@ -1163,6 +1163,7 @@
   "tool.meta.matches_many": "{{count}} de correspondances",
   "tool.meta.matches_other": "{{count}} correspondances",
   "tool.meta.noMatches": "aucun résultat",
+  "tool.meta.partialSearch": "recherche incomplète",
   "tool.meta.noLinesRead": "Rien à lire",
   "tool.meta.files_one": "{{count}} fichier",
   "tool.meta.files_many": "{{count}} de fichiers",

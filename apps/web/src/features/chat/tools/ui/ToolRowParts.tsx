@@ -1,3 +1,4 @@
+import { prettyJSON } from "@frame/sdk/json";
 import { iconGlyph } from "@/ui/icons/index";
 import * as stylex from "@stylexjs/stylex";
 import type { ToolCall } from "@/features/agent/public/sessionView";
@@ -54,7 +55,7 @@ function rowMaterial(t: Translate, tool: ToolCall, detail: ToolDetail | undefine
   if (tool.command) return { label: t("toolAction.copyCommand"), material: tool.command };
   if (detail?.kind === "path") return { label: t("toolAction.copyPath"), material: detail.value };
   if (builtinToolName(tool) === undefined && hasToolArguments(tool)) {
-    return { label: t("toolAction.copyArguments"), material: tool.args };
+    return { label: t("toolAction.copyArguments"), material: prettyJSON(tool.args) };
   }
   return undefined;
 }

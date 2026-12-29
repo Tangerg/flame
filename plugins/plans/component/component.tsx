@@ -4,6 +4,7 @@ import {
   type ToolResultComponentProps,
   useTranslator,
 } from "@flame/component-sdk";
+import { recordedResultText } from "@flame/component-sdk/recorded-result";
 import { Metadata, RecordBody, Steps, StepSummary } from "@flame/ui";
 import { de } from "./locales/de";
 import { en } from "./locales/en";
@@ -38,12 +39,14 @@ export function PlanProgress({
   );
 }
 
+/** Show a committed plan or the literal refusal for this proposal. */
 export function PlanUpdate({ context, locale }: ToolResultComponentProps) {
   const t = useTranslator(catalogs, locale);
   const { args, result, status } = context.toolResult;
-  // A refused proposal never became the plan, so only its refusal is shown.
-  if (status !== "ok") return <RecordBody>{result}</RecordBody>;
-  const { steps } = JSON.parse(args) as { steps: Plan };
+  if (status !== "ok") {
+    return <RecordBody>{recordedResultText(result)}</RecordBody>;
+  }
+  const steps = args.steps as Plan;
   return steps.length ? (
     <Steps items={steps} statusLabel={t} />
   ) : (

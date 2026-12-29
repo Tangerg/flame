@@ -1129,6 +1129,7 @@
   "tool.done.reportGoalOutcome": "목표 결과 보고",
   "tool.meta.matches_other": "{{count}}건 일치",
   "tool.meta.noMatches": "일치 없음",
+  "tool.meta.partialSearch": "검색 미완료",
   "tool.meta.noLinesRead": "읽은 내용 없음",
   "tool.meta.files_other": "파일 {{count}}개",
   "tool.meta.exit": "종료 코드 {{code}}",

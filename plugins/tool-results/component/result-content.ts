@@ -1,13 +1,12 @@
 import type { CapturedToolResult, Translate } from "@flame/component-sdk";
+import { isJSONObject, prettyJSON, stringifyJSON } from "@frame/sdk/json";
 import {
-  isJSONObject,
-  parseJSON,
-  prettyJSON,
-  stringifyJSON,
-} from "@frame/sdk/json";
-import { sourceRows, type Row } from "@flame/component-sdk/recorded-result";
+  recordedResultText,
+  sourceRows,
+  type Row,
+} from "@flame/component-sdk/recorded-result";
 
-export type ResultContent =
+type ResultContent =
   | {
       kind: "rows";
       label: string;
@@ -20,16 +19,6 @@ export type ResultContent =
 
 function record(value: unknown): Record<string, unknown> {
   return isJSONObject(value) ? value : {};
-}
-function parsed(
-  value: string,
-  decode: (value: string) => unknown = JSON.parse,
-): Record<string, unknown> {
-  try {
-    return record(decode(value));
-  } catch {
-    return {};
-  }
 }
 function text(value: unknown): string {
   return String(value ?? "");
@@ -46,10 +35,10 @@ interface SkillPage {
 }
 
 function skillPage(
-  source: string,
+  result: unknown,
   member: "content" | "skills",
 ): SkillPage | undefined {
-  const page = parsed(source);
+  const page = record(result);
   if (
     !Object.hasOwn(page, member) ||
     Object.keys(page).some((key) => key !== member && key !== "next_cursor")
@@ -96,7 +85,7 @@ function skillPageRows(page: SkillPage, rows: Row[]): Row[] {
         {
           kind: "located",
           location: "next_cursor",
-          body: JSON.stringify(page.next_cursor, null, 2),
+          body: prettyJSON(page.next_cursor),
         },
       ]
     : rows;
@@ -120,8 +109,8 @@ function skillDocumentRenderer(
   label: string,
   rowsOf: (body: string) => Row[],
 ): Renderer {
-  return (source, _tool, t) => {
-    const page = skillPage(source, "content");
+  return (source, tool, t) => {
+    const page = skillPage(tool.result, "content");
     const rows = rowsOf(page?.content ?? source);
     return {
       kind: "rows",
@@ -132,8 +121,8 @@ function skillDocumentRenderer(
   };
 }
 
-const listSkills: Renderer = (source, _tool, t) => {
-  const page = skillPage(source, "skills");
+const listSkills: Renderer = (source, tool, t) => {
+  const page = skillPage(tool.result, "skills");
   return {
     kind: "rows",
     label: t("caption.skills"),
@@ -152,22 +141,9 @@ const listSkills: Renderer = (source, _tool, t) => {
   };
 };
 
-// A shape-selected result renders by the shape its tool declared; member
-// names alone never decide what a result means.
-const declaredShape: Renderer = (source, tool, t) => {
-  const { output } = parsed(source);
-  return resultRows(
-    tool.resultShape === "command" && typeof output === "string"
-      ? output
-      : source,
-    t,
-  );
-};
-
-// Keyed by the component ids the package declares; a declared id without an
-// entry renders by its tool's result shape.
 const RENDERERS: Readonly<Record<string, Renderer>> = {
   shell: outputRenderer,
+  "shape-command": outputRenderer,
   "read-shell-output": outputRenderer,
   "ask-user": (source, _tool, t) => ({
     kind: "rows",
@@ -179,27 +155,30 @@ const RENDERERS: Readonly<Record<string, Renderer>> = {
     sourceRows(body),
   ),
   "list-skills": listSkills,
-  "search-tools": (source, _tool, t) => {
-    const { message } = parsed(source);
+  "search-tools": (source, tool, t) => {
+    const { message } = record(tool.result);
     return typeof message === "string" && message
       ? { kind: "rows", label: t("caption.results"), rows: proseRows(message) }
       : resultRows(source, t);
   },
   "read-tool-result": sourceRenderer,
   "propose-skill": sourceRenderer,
-  "run-script": (source, _tool, t) =>
-    scriptContent(parsed(source, parseJSON), source, t),
+  "run-script": (source, tool, t) =>
+    scriptContent(record(tool.result), source, t),
 };
 
+/** Build the selected reader from the captured value and keep its source for copy. */
 export function resultContent(
   renderer: string,
   tool: CapturedToolResult,
   t: Translate,
-): ResultContent {
+) {
   const render = Object.hasOwn(RENDERERS, renderer)
     ? RENDERERS[renderer]!
-    : declaredShape;
-  return render(tool.result ?? "", tool, t);
+    : sourceRenderer;
+  const source = recordedResultText(tool.result);
+  const content = render(source, tool, t);
+  return content.kind === "output" ? content : { ...content, source };
 }
 
 const SCRIPT_CALL_STATUSES = new Set([
@@ -236,9 +215,7 @@ function scriptContent(
       typeof call.error === "string"
         ? call.error
         : call.result !== undefined
-          ? typeof call.result === "string"
-            ? call.result
-            : prettyJSON(call.result)
+          ? recordedResultText(call.result)
           : typeof call.omittedBytes === "number"
             ? t("script.call.omitted", { bytes: call.omittedBytes })
             : undefined;

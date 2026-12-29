@@ -10,6 +10,7 @@ import {
 import { sessionPlace } from "@/features/agent/application/session/sessionPlace";
 import { workbenchSessionCatalog } from "@/features/command/menu/application/sessionMatches";
 import { t } from "@/lib/i18n/index";
+import { toolCardModel } from "@/features/chat/tools/application/toolCardModel";
 import { changedFiles, changedLines } from "@/features/agent/public/messagePresentation";
 import { runtimeServiceInspector } from "@/features/connection/adapters/runtimeServiceInspector";
 import { QueryObserver } from "@tanstack/react-query";
@@ -25,6 +26,7 @@ import {
 import { reviewNewTree } from "./transfer";
 import {
   readDiff,
+  readToolResult,
   JSONRPC_VERSION,
   RpcStreamError,
   RpcError,
@@ -953,6 +955,48 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     if (file.text !== "after\n") {
       const toolEvents = await fixture.client.items.list({ ...runKey(started), kind: ["tool"] });
       throw new Error(`agent write did not persist: ${JSON.stringify(toolEvents)}`);
+    }
+  }, 30_000);
+
+  it("keeps a search with a skipped file inspectable when no match was returned", async () => {
+    const root = join(fixture.root, "workspace-search-coverage");
+    await mkdir(root);
+    await writeFile(join(root, "a.txt"), "searchable\n");
+    await symlink("a.txt", join(root, "link.txt"));
+    const session = await fixture.client.sessions.create({
+      workspaceId: await fixture.resolveWorkspaceId(root),
+    });
+    const sessionId = asSessionId(session.card.session.id);
+    const started = await fixture.client.runs.start({
+      target: await fixture.startTarget(sessionId),
+      input: [{ kind: "text", text: "E2E_SEARCH_COVERAGE search every file." }],
+    });
+    await awaitRun(fixture.client, started);
+    const web = openWebSession(fixture.client, sessionId);
+    try {
+      expect(await web.agent.access.synchronizeRewrittenSessionView(sessionId)).toBe(true);
+      const { toolCalls } = web.agent.dependencies.view.getCurrentView();
+      const call = Object.values(toolCalls).find((tool) => tool.name === "grep");
+      if (!call?.source) throw new Error("missing recorded search");
+      const { items } = await fixture.client.items.results({
+        ...runKey(started),
+        tool: call.source,
+      });
+      expect(items).toHaveLength(1);
+      expect(await readToolResult(fixture.client, items[0]!)).toEqual(call.search);
+      expect(call.search).toMatchObject({
+        total: 0,
+        hits: [],
+        complete: false,
+        coverage: { skippedFiles: 1, remainingPaths: 0 },
+      });
+      const card = toolCardModel(t, call);
+      expect(card.disclosable).toBe(true);
+      const labels = card.metaItems.map((item) => item.label);
+      expect(labels).toContain(t("tool.meta.partialSearch"));
+      expect(labels).not.toContain(t("tool.meta.noMatches"));
+    } finally {
+      web.dispose();
     }
   }, 30_000);
 

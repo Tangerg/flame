@@ -132,7 +132,12 @@ future dispatch only where Runtime can prove no dispatch has occurred.
 body with the same projection as an inline item. It leaves excerpts, media and
 structured tool output on demand. For a tool body, use
 `readToolResult(client, body, signal)` to read its structured output after
-checking any application limits on `body.resultRef`.
+checking any application limits on `body.resultRef`. The same helper accepts
+an `items.results` record and reads its `content` when stored out of line.
+It never parses ordinary text blocks as structured output. For a declared
+built-in result, `decodeToolResult("SearchResult", value)` checks the wire
+contract before projecting numbers. A search with `complete: false` can
+only report a lower bound, even when no paths remain in its queue.
 
 Use `client.content.stage(upload, signal)` and
 `client.content.read(ref, signal)` after discovery. The SDK reserves an upload key

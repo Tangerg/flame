@@ -13,7 +13,6 @@ export {
   changedLines,
   type FileChange,
   toolFileChanges,
-  toolArguments,
 } from "@/features/agent/presentation/fileChanges";
 export {
   activityStatus,

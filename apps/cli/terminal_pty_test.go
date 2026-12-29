@@ -3900,6 +3900,26 @@ func TestInteractiveCommandsProtectTheDraft(t *testing.T) {
 	quitInteractiveSession(t, session)
 }
 
+func TestInteractiveSearchWithADisplayLimitStillReportsTheCompleteCount(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	for _, file := range []string{"a.txt", "b.txt"} {
+		if err := os.WriteFile(filepath.Join(hosted.workspace, file), []byte("example"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 100, Rows: 32}, nil)
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	writeTerminalInput(t, session, "show one matching path\r")
+	waitForVisibleTerminalText(t, session, "branch completed")
+	writeTerminalInput(t, session, "\x0f")
+	screen := waitForVisibleTerminalText(t, session, "1 result of 2", "a.txt")
+	visible := strings.Join(screen.Rows(), "\n")
+	if strings.Contains(visible, "partial search") || strings.Contains(visible, "b.txt") {
+		t.Fatalf("display limit changed search coverage:\n%s", visible)
+	}
+	quitInteractiveSession(t, session)
+}
+
 func TestInteractiveTerminalExpandsOnlyTheRequestedReadWindows(t *testing.T) {
 	resume := make(chan struct{})
 	hosted := startPTYRuntime(t, runtimefixture.ReadWindows(t, resume))

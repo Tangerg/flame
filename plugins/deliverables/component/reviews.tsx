@@ -1,3 +1,4 @@
+import { readToolResult } from "@flame/runtime-client";
 import { useEffect } from "react";
 import {
   type WorkbenchContext,
@@ -60,16 +61,11 @@ async function readReviews(
         signal,
       );
       for await (const page of results.pages()) {
-        for (const { sessionId, content, blocks, structured } of page.items) {
-          let payload = structured;
-          if (content) {
-            payload = new TextDecoder("utf-8", { fatal: true }).decode(
-              await context.runtime.content.read(content, signal),
-            );
-          } else if (blocks[0]?.kind === "text") {
-            payload = blocks[0].text;
-          }
-          const revision = producedRevision(payload);
+        for (const result of page.items) {
+          const { sessionId } = result;
+          const revision = producedRevision(
+            await readToolResult(context.runtime, result, signal),
+          );
           if (revision?.operation !== operation) continue;
           const document = heads.get(revision.id);
           if (!document || document.id !== revision.documentId) continue;
@@ -97,6 +93,7 @@ async function readReviews(
   return [...byRevision.values()];
 }
 
+/** Offer reviews for recorded revisions that are still the head of a document. */
 export function DeliverableReviews({ context, locale }: PluginComponentProps) {
   const t = useTranslator(catalogs, locale);
   const register = context.registerSessionReviews;

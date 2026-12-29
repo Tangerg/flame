@@ -32,6 +32,7 @@ export function subagentPreview(
   const { call } = subagent;
   const note = subagentNote(t, subagent, workspacePath);
   if (note) return note;
-  const text = (call.status === "ok" && call.result) || subagentTask(call);
+  const text =
+    (call.status === "ok" && typeof call.result === "string" && call.result) || subagentTask(call);
   return text && words(fromMarkdown(text.slice(0, PREVIEW_CHARS)));
 }

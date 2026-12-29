@@ -14,10 +14,8 @@ import {
   builtinToolName,
   reviewFileName,
   toolFileChanges,
-  toolArguments,
 } from "@/features/agent/public/messagePresentation";
 import type { ToolCall } from "@/features/agent/public/sessionView";
-import { searchToolResult } from "@/features/chat/public/tools/toolResult";
 import { useToolPathRoot } from "./toolPathRoot";
 import { useT, type Translate } from "@/lib/i18n/index";
 import { ToolMatches } from "./ToolMatches";
@@ -119,19 +117,26 @@ function ownResult(tool: ToolCall, t: Translate, root?: string): ReactNode {
     );
   }
   if (name === "delegate_task") {
-    const text = tool.status === "ok" ? tool.result : toolArguments(tool)?.instructions;
+    const text = tool.status === "ok" ? tool.result : tool.args.instructions;
     return typeof text === "string" && text ? <ToolReply text={text} /> : undefined;
   }
-  if (tool.status !== "ok" || !tool.result) return undefined;
-  if (name === "read" && tool.lines && !tool.readWithoutLines) {
+  if (tool.status !== "ok") return undefined;
+  if (
+    name === "read" &&
+    tool.lines &&
+    !tool.readWithoutLines &&
+    typeof tool.result === "string" &&
+    tool.result
+  ) {
     return <ToolReadLines path={tool.fn} source={tool.result} start={tool.range?.start ?? 1} />;
   }
-  const found = tool.resultShape === "search" ? searchToolResult(tool.result) : undefined;
-  return (
-    found && <ToolMatches label={tool.fn} pattern={toolArguments(tool)?.pattern} result={found} />
-  );
+  if (tool.search?.hits.length) {
+    return <ToolMatches label={tool.fn} pattern={tool.args.pattern} result={tool.search} />;
+  }
+  return undefined;
 }
 
+/** Show the selected renderer or the recorded result inspector. */
 export function ToolPreview({ tool, raw }: ToolPreviewProps & { raw?: boolean }) {
   const renderers = useExtensionPoint(TOOL_RESULT_RENDERER);
   const match = toolRenderers(renderers, tool);
@@ -142,7 +147,10 @@ export function ToolPreview({ tool, raw }: ToolPreviewProps & { raw?: boolean })
   const declined = tool.status === "denied" || tool.status === "canceled";
   // Flame's own view shows what a failed call was about, not what it returned.
   const reason =
-    tool.reason ?? (own && (declined || tool.status === "err") ? tool.result : undefined);
+    tool.reason ??
+    (own && (declined || tool.status === "err") && typeof tool.result === "string"
+      ? tool.result
+      : undefined);
   return (
     <>
       {(raw || control) && (

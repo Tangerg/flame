@@ -303,17 +303,15 @@ func (o *observedInteractionTool) presentOutput(output toolcontract.Output, fail
 			return projectedToolResult{}, err
 		}
 	}
-	structured := projection.output
+	recorded := projection.output
 	if offload := projection.presentation.Offload; offload != nil && offload.Ref.ModelOnly {
-		structured = output
+		recorded = output
 	}
-	parsed, present, err := runtimeToolResult(structured)
+	result, err := toolset.Present(o.identity.Ref, recorded)
 	if err != nil {
 		return projectedToolResult{}, err
 	}
-	if present {
-		projection.presentation.Result = new(toolset.Present(o.identity.Ref, parsed))
-	}
+	projection.presentation.Result = result
 	if failure != nil {
 		// Scope settles a failure from Failure.Output, so the projection goes there.
 		projection.failure, err = toolcontract.NewFailure(toolcontract.FailureConfig{
@@ -344,29 +342,6 @@ func (o *observedInteractionTool) runAfterToolUseHook(
 			telemetry.SessionID(o.start.SessionID), telemetry.ToolName(name), telemetry.ToolCallID(callID.String()), telemetry.Error(err),
 		)
 	}
-}
-
-func runtimeToolResult(output toolcontract.Output) (tool.Result, bool, error) {
-	if len(output.Content) == 0 && len(output.Details) == 0 {
-		return tool.Result{}, false, nil
-	}
-	if len(output.Details) > 0 {
-		parsed, err := tool.ParseResult(output.Details)
-		return parsed, true, err
-	}
-	if text, textual := output.Text(); textual {
-		if parsed, err := tool.ParseResult([]byte(text)); err == nil {
-			return parsed, true, nil
-		}
-		result, err := tool.NewResult(text)
-		return result, true, err
-	}
-	encoded, err := json.Marshal(output)
-	if err != nil {
-		return tool.Result{}, false, err
-	}
-	parsed, err := tool.ParseResult(encoded)
-	return parsed, true, err
 }
 
 func hookToolOutput(output toolcontract.Output) (string, error) {

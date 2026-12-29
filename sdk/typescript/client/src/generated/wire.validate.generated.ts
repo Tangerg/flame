@@ -4650,8 +4650,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     coverage: ref(() => CHECKS.SearchCoverage),
     hits: array(ref(() => CHECKS.SearchHit)),
     total: integer(),
-    truncated: flag(),
-  }, ["hits"]),
+  }, ["complete", "hits", "total"]),
   SecretEdit: allOf([
     object({
       op: ref(() => CHECKS.SecretOperation),

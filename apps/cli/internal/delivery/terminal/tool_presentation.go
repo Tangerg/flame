@@ -311,10 +311,10 @@ func searchOutput(result builtin.SearchResult) toolSection {
 		lines = append(lines, line)
 	}
 	title := countedNoun(len(result.Hits), "result")
-	if result.Total != nil && *result.Total > len(result.Hits) {
-		title += fmt.Sprintf(" of %d", *result.Total)
+	if result.Total > len(result.Hits) {
+		title += fmt.Sprintf(" of %d", result.Total)
 	}
-	if result.Truncated || (result.Complete != nil && !*result.Complete) {
+	if !result.Complete {
 		title += format.Separator + "partial search"
 	}
 	if len(lines) == 0 {

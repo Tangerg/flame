@@ -1,7 +1,7 @@
 export { getWorkspace, readTaskCatalog, type TaskListing } from "./workspaces";
 
 export { readDiff } from "./diff";
-export { readItemBody, readToolResult } from "./itemBody";
+export { decodeToolResult, readItemBody, readToolResult } from "./itemBody";
 
 export { compareRuntimeInstants } from "./instant";
 export { readConfiguredModelCatalog, type ModelCatalog } from "./modelCatalog";

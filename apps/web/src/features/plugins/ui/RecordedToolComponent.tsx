@@ -1,6 +1,8 @@
+import { captureJSONInput } from "@frame/sdk/json";
 import { useMemo, type ComponentType, type ReactNode } from "react";
 import type { CapturedToolResult } from "@flame/component-sdk";
 import type { ToolPreviewProps } from "@/features/chat/public/tools/types";
+
 function freezeResult(value: unknown) {
   if (value === null || typeof value !== "object" || Object.isFrozen(value)) return;
   Object.freeze(value);
@@ -9,6 +11,7 @@ function freezeResult(value: unknown) {
   }
 }
 
+/** Isolate each renderer without losing exact JSON numbers to the structured clone algorithm. */
 export function RecordedToolComponent({
   tool,
   fallback,
@@ -18,10 +21,10 @@ export function RecordedToolComponent({
   entry: ComponentType<{ toolResult: CapturedToolResult; fallback: ReactNode }>;
 }) {
   const toolResult = useMemo<CapturedToolResult>(() => {
-    const value = structuredClone(tool);
+    const value = captureJSONInput(tool) as CapturedToolResult;
     freezeResult(value);
     return value;
   }, [tool]);
-  if (tool.status === "running" || typeof tool.result !== "string") return fallback;
+  if (tool.status === "running" || tool.result === undefined) return fallback;
   return <Entry toolResult={toolResult} fallback={fallback} />;
 }

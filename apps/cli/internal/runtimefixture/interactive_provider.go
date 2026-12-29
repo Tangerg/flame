@@ -169,6 +169,8 @@ func ServeInteractiveModel(w http.ResponseWriter, r *http.Request) {
 				return modelTurn{content: "branch completed"}, true
 			case message.Role != wireRoleUser:
 				continue
+			case strings.Contains(content, "show one matching path"):
+				return modelTurn{calls: []modelCall{{"limited_paths", "glob", `{"pattern":"*.txt","max_results":1}`}}}, true
 			case strings.Contains(content, "record the review"):
 				return modelTurn{calls: []modelCall{{findExternalToolID, "search_tools", `{"names":["` + externalModelName + `"]}`}}}, true
 			case strings.Contains(content, "run after cancellation"):

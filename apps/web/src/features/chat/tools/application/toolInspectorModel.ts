@@ -1,5 +1,7 @@
-import { formatJSONText } from "@frame/sdk/json";
+import { prettyJSON } from "@frame/sdk/json";
 import type { ToolCall } from "@/features/agent/public/sessionView";
+
+/** Text ready to display, with highlighting only for declared JSON. */
 export interface ToolInspectorBody {
   text: string;
   isJson: boolean;
@@ -12,26 +14,22 @@ interface ToolInspectorModel {
     "toolInspector.noResult" | "toolInspector.readPastEnd" | "toolInspector.blankReadLine";
 }
 
-function formatToolInspectorBody(raw: string | undefined, running: boolean): ToolInspectorBody {
-  if (!raw) return emptyBody();
-  if (running) return { text: raw, isJson: false };
-  const trimmed = raw.trim();
-  if (!looksStructured(trimmed) || !isStrictJson(trimmed)) return { text: raw, isJson: false };
-  return { text: formatJSONText(trimmed), isJson: true };
-}
-
+/** An empty argument list has no content to inspect or copy. */
 export function hasToolArguments(tool: Pick<ToolCall, "args">): boolean {
-  const text = tool.args.trim();
-  return text !== "" && text !== "{}";
+  return Object.keys(tool.args).length > 0;
 }
 
+/** Preserve literal output when rendering a live preview or a settled receipt. */
 export function toolInspectorModel(
   tool: Pick<ToolCall, "args" | "result" | "status" | "lines" | "readWithoutLines">,
 ): ToolInspectorModel {
-  const args = hasToolArguments(tool)
-    ? formatToolInspectorBody(tool.args, tool.status === "running")
-    : emptyBody();
-  const result = formatToolInspectorBody(tool.result, tool.status === "running");
+  const args = hasToolArguments(tool) ? { text: prettyJSON(tool.args), isJson: true } : emptyBody();
+  const result =
+    tool.result === undefined
+      ? emptyBody()
+      : typeof tool.result === "string"
+        ? { text: tool.result, isJson: false }
+        : { text: prettyJSON(tool.result), isJson: true };
   if (result.text || tool.status !== "ok") return { args, result };
   if (tool.readWithoutLines === "past-end") {
     return { args, result, emptyResult: "toolInspector.readPastEnd" };
@@ -44,18 +42,4 @@ export function toolInspectorModel(
 
 function emptyBody(): ToolInspectorBody {
   return { text: "", isJson: false };
-}
-
-function looksStructured(value: string): boolean {
-  return value[0] === "{" || value[0] === "[";
-}
-
-function isStrictJson(source: string): boolean {
-  try {
-    JSON.parse(source);
-    return true;
-  } catch (error) {
-    if (error instanceof SyntaxError) return false;
-    throw error;
-  }
 }

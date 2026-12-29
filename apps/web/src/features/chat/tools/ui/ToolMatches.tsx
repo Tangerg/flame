@@ -1,11 +1,12 @@
 import { useMemo } from "react";
 import { FileMatches } from "@flame/ui";
-import type { SearchResult } from "@/features/chat/public/tools/toolResult";
+import type { ToolCall } from "@/features/agent/public/sessionView";
 import { searchHighlight } from "@/features/chat/tools/application/searchMatches";
 import { openWorkspaceFile } from "@/features/workspace/public/navigation";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { useT } from "@/lib/i18n/index";
 
+/** Display the hits retained in the transcript and link them to workspace lines. */
 export function ToolMatches({
   label,
   pattern,
@@ -13,7 +14,7 @@ export function ToolMatches({
 }: {
   label: string;
   pattern?: unknown;
-  result: SearchResult;
+  result: NonNullable<ToolCall["search"]>;
 }) {
   const t = useT();
   const workspace = useWorkspace();
@@ -21,9 +22,17 @@ export function ToolMatches({
   return (
     <FileMatches
       label={label}
-      hits={result.hits}
+      hits={result.hits.map(({ path, lineNumber, snippet }) => ({
+        path,
+        line: lineNumber,
+        text: snippet,
+      }))}
       highlight={highlight}
-      more={result.more ? t("tool.matches.more", { count: result.hits.length }) : undefined}
+      more={
+        result.total > result.hits.length
+          ? t("tool.matches.more", { count: result.hits.length })
+          : undefined
+      }
       onOpen={(path, line, origin) => void openWorkspaceFile(workspace, path, line, origin)}
     />
   );

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 
+	"github.com/Tangerg/flame/runtime/internal/adapter/toolset"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
@@ -142,14 +143,11 @@ func (i *interactionSession) toolResult(call settledCall) (runs.ExecutorMember, 
 		return runs.ExecutorMember{}, runs.ToolResultCommitted{}, err
 	}
 	if presentation == nil {
-		presentation = new(runs.ToolPresentation)
-		result, present, err := runtimeToolResult(entry.Result.Output)
+		result, err := toolset.Present(start.Tool.Ref, entry.Result.Output)
 		if err != nil {
 			return runs.ExecutorMember{}, runs.ToolResultCommitted{}, err
 		}
-		if present {
-			presentation.Result = &result
-		}
+		presentation = &runs.ToolPresentation{Result: result}
 	}
 	published := *presentation
 	if failure := call.failure(); failure != nil {

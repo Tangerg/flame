@@ -186,6 +186,12 @@ through `context.interaction`. Use `context.message` for the original message.
   `file`, `message` or `toolResult` for this mount. Optional capabilities depend on
   placement and Host support. Never retarget an in-flight action from current
   navigation. A locale change alone keeps the capture alive.
+- A Tool result component receives the captured argument object in
+  `context.toolResult.args` and the original value for its reader in
+  `context.toolResult.result`. Strings are literal text. Use
+  `recordedResultText` from `@flame/component-sdk/recorded-result` for display
+  and copy. Read search totals and coverage from `search`, and file counts
+  from `changes.length` when present.
 - A Session action calls `input.close()` on cancellation or confirmed success.
   The Host dismisses the dialog and restores focus to its opener.
 - Message actions receive `SessionComponentProps<MessageActionInput>`.

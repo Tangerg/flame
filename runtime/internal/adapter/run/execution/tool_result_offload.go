@@ -9,7 +9,6 @@ import (
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/builtin"
-	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/scope/core/content"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
@@ -57,11 +56,9 @@ func (p toolResultOffloadPolicy) project(name builtin.Name, output toolcontract.
 	if !textual || len(text) <= p.threshold {
 		return output, nil, nil
 	}
-	// A command's bounded page includes the process handle, byte range and
-	// exit status. Only the model can use a text preview in place of that page.
 	ref := transcript.ToolResultRef{
 		ID:        transcript.ToolResultID(rand.Text()),
-		ModelOnly: len(output.Details) > 0 || name.ResultShape() == extension.ResultShapeCommand,
+		ModelOnly: len(output.Details) > 0,
 	}
 	preview := renderToolResultPreview(text, ref.ID.String(), min(toolResultPreviewBytes, p.threshold))
 	if len(preview) >= len(text) {

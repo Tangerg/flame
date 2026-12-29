@@ -9,7 +9,7 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "flame.rpc.e446927125345e5729ca7bec4b207d507efba52d26b11f830a1601d0c734ee8a";
+export const PROTOCOL_VERSION = "flame.rpc.d25446a4860d4dd5f5fb0460007ea795a8f19189d7609af98f40c6d4652af885";
 
 // The maximum length of one opaque pagination cursor on the public wire.
 export const MAXIMUM_PAGINATION_CURSOR_CHARACTERS = 65536;
@@ -2902,11 +2902,10 @@ export interface SearchHit {
 }
 
 export interface SearchResult {
-  complete?: boolean;
+  complete: boolean;
   coverage?: SearchCoverage;
   hits: SearchHit[];
-  total?: number;
-  truncated?: boolean;
+  total: number;
 }
 
 export type SecretEdit = { op: "set"; secretId?: never; value: string } | { op: "reference"; secretId: string; value?: never } | { op: "clear"; secretId?: never; value?: never };

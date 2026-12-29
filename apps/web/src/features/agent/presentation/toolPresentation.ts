@@ -1,34 +1,33 @@
-import { type Translate } from "@/lib/i18n/index";
-import { type ToolCall } from "@/features/agent/public/sessionView";
+import type { Translate } from "@/lib/i18n/index";
+import type { ToolCall } from "@/features/agent/public/sessionView";
 import { builtinToolName } from "@/features/agent/domain/toolCategory";
 import { fileRangeText, fmtDuration } from "@/lib/format";
-import { toolActionLabel, type ToolDetail } from "@/features/agent/presentation/toolLabel";
-import { toolActivity } from "@/features/agent/presentation/activitySummary";
-import {
-  recordedPath,
-  toolFileChanges,
-  toolArguments,
-  type FileChange,
-} from "@/features/agent/presentation/fileChanges";
+import { toolActionLabel, type ToolDetail } from "./toolLabel";
+import { toolActivity } from "./activitySummary";
+import { recordedPath, toolFileChanges, type FileChange } from "./fileChanges";
 
+/** Action and optional target shown in an activity row. */
 export interface ToolIntent {
   label: ToolDetail;
   detail?: ToolDetail;
 }
 
+/** Emphasis for a tool outcome in the transcript. */
 export type ToolMetaTone = "muted" | "danger";
 
+/** A labelled fact about the tool result or elapsed time. */
 export interface ToolMetaItem {
   id: string;
   label: string;
   tone: ToolMetaTone;
 }
 
+/** Compare the submitted command to the one that received approval. */
 export function settledApproval(tool: ToolCall): "approved" | "declined" | "edited" | undefined {
   if (!tool.approvalDecision) return undefined;
   if (tool.approvalDecision === "deny") return "declined";
   if (tool.command !== undefined) {
-    const original = toolArguments(tool)?.command;
+    const original = tool.args.command;
     if (typeof original === "string" && original !== tool.command) return "edited";
   }
   return "approved";
@@ -70,20 +69,23 @@ const CHANGE_LABEL = {
   deleted: "tool.done.deletedPath",
 } as const;
 
+/** Use the effective target and recorded changes to describe a call. */
 export function toolIntent(t: Translate, tool: ToolCall, workspacePath?: string): ToolIntent {
   const [changed, ...others] = changedFiles(tool, workspacePath);
-  if (changed && others.length > 0)
+  if (changed && others.length > 0) {
     return {
       label: { kind: "prose", value: t("tool.done.changedFiles", { count: others.length + 1 }) },
     };
-  if (changed)
+  }
+  if (changed) {
     return {
       label: { kind: "prose", value: t(CHANGE_LABEL[changed.status]) },
       detail: { kind: "path", value: changed.path },
     };
+  }
   const tense = tool.status === "running" ? "doing" : tool.status === "ok" ? "done" : "action";
   const [requested, ...more] = toolFileChanges(tool);
-  if (more.length > 0)
+  if (more.length > 0) {
     return {
       label: {
         kind: "prose",
@@ -92,6 +94,7 @@ export function toolIntent(t: Translate, tool: ToolCall, workspacePath?: string)
         }),
       },
     };
+  }
   const command = text(tool.command);
   const described = command !== undefined && tool.fnKind === "prose" && tool.fn !== command.value;
   const argument: ToolDetail | undefined =
@@ -113,29 +116,38 @@ export function toolIntent(t: Translate, tool: ToolCall, workspacePath?: string)
 
 const SLOW_CALL_MILLIS = 1000;
 
+/** Show result totals independently of whether the search finished. */
 export function toolMetaItems(t: Translate, tool: ToolCall): ToolMetaItem[] {
   const items: ToolMetaItem[] = [];
-  if (tool.exitCode != null && tool.exitCode !== 0)
+  if (tool.exitCode != null && tool.exitCode !== 0) {
     items.push(
       // A command that a signal ended has no code of its own.
       tool.exitCode < 0
         ? { id: "exit", label: t("tool.meta.stopped"), tone: "muted" }
         : { id: "exit", label: t("tool.meta.exit", { code: tool.exitCode }), tone: "danger" },
     );
-  if (tool.hits != null)
-    items.push({
-      id: "hits",
-      label:
-        tool.hits === 0
-          ? t("tool.meta.noMatches")
-          : builtinToolName(tool) === "glob"
-            ? t("tool.meta.files", { count: tool.hits })
-            : t("tool.meta.matches", { count: tool.hits }),
-      tone: "muted",
-    });
-  if (tool.readWithoutLines)
+  }
+  if (tool.search) {
+    const { complete, total } = tool.search;
+    if (total > 0 || complete) {
+      items.push({
+        id: "hits",
+        label:
+          total === 0
+            ? t("tool.meta.noMatches")
+            : builtinToolName(tool) === "glob"
+              ? t("tool.meta.files", { count: total })
+              : t("tool.meta.matches", { count: total }),
+        tone: "muted",
+      });
+    }
+    if (!complete) {
+      items.push({ id: "coverage", label: t("tool.meta.partialSearch"), tone: "muted" });
+    }
+  }
+  if (tool.readWithoutLines) {
     items.push({ id: "lines", label: t("tool.meta.noLinesRead"), tone: "muted" });
-  else if (tool.range != null)
+  } else if (tool.range != null) {
     items.push({
       id: "range",
       label: fileRangeText(t, {
@@ -145,13 +157,16 @@ export function toolMetaItems(t: Translate, tool: ToolCall): ToolMetaItem[] {
       }),
       tone: "muted",
     });
+  }
   const activity = toolActivity(tool);
   const waitedFor = activity === "run" || activity === "delegate" || activity === "call";
-  if (waitedFor && tool.durationMillis != null && tool.durationMillis >= SLOW_CALL_MILLIS)
+  if (waitedFor && tool.durationMillis != null && tool.durationMillis >= SLOW_CALL_MILLIS) {
     items.push({ id: "duration", label: fmtDuration(t, tool.durationMillis), tone: "muted" });
+  }
   return items;
 }
 
+/** Keep a group visible while its outcome needs attention. */
 export function toolGroupNeedsAttention(tools: readonly ToolCall[]): boolean {
   return tools.some(
     ({ status }) => status === "running" || status === "err" || status === "unknown",

@@ -26,6 +26,7 @@ export type ToolCallStatus = CapturedToolResult["status"];
 
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 
+/** Session projection for the activity row and its result inspector. */
 export type ToolCall = Mutable<Omit<CapturedToolResult, "changes" | "range">> & {
   /** Why it has no result, from the person who denied it or the Runtime that lost it. */
   reason?: string;
@@ -33,6 +34,7 @@ export type ToolCall = Mutable<Omit<CapturedToolResult, "changes" | "range">> & 
   category?: ToolCategory;
   changes?: Mutable<RecordedFileChange>[];
   range?: Mutable<NonNullable<CapturedToolResult["range"]>>;
+  replacements?: number;
   readWithoutLines?: "past-end" | "empty-window";
 };
 

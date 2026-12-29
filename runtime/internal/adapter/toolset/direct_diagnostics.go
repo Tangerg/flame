@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 
 	"github.com/Tangerg/flame/runtime/internal/application/workspace"
-	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
@@ -110,25 +109,4 @@ func directPath(root, path string) (string, error) {
 		return "", fmt.Errorf("%w: %w", workspace.ErrPathOutsideRoot, err)
 	}
 	return physical.Relative, nil
-}
-
-func directResult(output toolcontract.Output) (tool.Result, error) {
-	if err := output.Validate(); err != nil {
-		return tool.Result{}, fmt.Errorf("toolset: invalid direct tool output: %w", err)
-	}
-	if len(output.Details) > 0 {
-		result, err := tool.ParseResult(output.Details)
-		if err != nil {
-			return tool.Result{}, fmt.Errorf("toolset: decode direct tool details: %w", err)
-		}
-		return result, nil
-	}
-	text, textual := output.Text()
-	if !textual {
-		return tool.Result{}, errors.New("toolset: direct tool returned unsupported media output")
-	}
-	if result, err := tool.ParseResult([]byte(text)); err == nil {
-		return result, nil
-	}
-	return tool.NewResult(text)
 }

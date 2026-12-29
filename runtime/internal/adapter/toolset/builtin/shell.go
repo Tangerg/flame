@@ -2,7 +2,6 @@ package builtin
 
 import (
 	"context"
-	json "encoding/json/v2"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -73,7 +72,7 @@ func BuildShell(shells *shell.Registry) ([]toolcontract.Tool, error) {
 	}
 	t := &commandTools{shells: shells}
 
-	shellTool, err := toolcontract.NewFunc[builtin.ShellArguments, string](
+	shellTool, err := toolcontract.NewFunc[builtin.ShellArguments, ShellPage](
 		toolcontract.FuncConfig{
 			Name: string(builtin.Shell),
 			Description: "Run a shell command in the workspace and return its output, exit code and duration.\n\n" +
@@ -87,7 +86,7 @@ func BuildShell(shells *shell.Registry) ([]toolcontract.Tool, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%s: build shell tool: %w", builtin.Shell, err)
 	}
-	outputTool, err := toolcontract.NewFunc[shellOutputArgs, string](
+	outputTool, err := toolcontract.NewFunc[shellOutputArgs, ShellPage](
 		toolcontract.FuncConfig{
 			Name: string(builtin.ReadShellOutput), Effect: toolcontract.EffectSafe,
 			Description: "Read output from a command started with shell, one page at a time.\n\n" +
@@ -119,22 +118,36 @@ func BuildShell(shells *shell.Registry) ([]toolcontract.Tool, error) {
 	return []toolcontract.Tool{shellTool, outputTool, killTool, releaseTool}, nil
 }
 
-func (c *commandTools) run(ctx context.Context, a builtin.ShellArguments) (string, error) {
+type ShellPage struct {
+	ShellID    string          `json:"shell_id,omitzero"`
+	Status     string          `json:"status"`
+	Stdout     content.Content `json:"stdout"`
+	Dropped    bool            `json:"output_dropped,omitzero"`
+	Problem    string          `json:"problem,omitzero"`
+	Offset     int64           `json:"offset"`
+	NextOffset int64           `json:"next_offset"`
+	HasMore    bool            `json:"has_more_output"`
+	ExitCode   *int            `json:"exit_code,omitzero"`
+	Killed     bool            `json:"killed,omitzero"`
+	Duration   string          `json:"duration,omitzero"`
+}
+
+func (c *commandTools) run(ctx context.Context, a builtin.ShellArguments) (ShellPage, error) {
 	if err := validateShellArguments(a); err != nil {
-		return "", err
+		return ShellPage{}, err
 	}
 	scope := executionctx.Scope(ctx)
 	if scope.Directory().Empty() {
-		return "", fmt.Errorf("%s: no attached run workspace", builtin.Shell)
+		return ShellPage{}, fmt.Errorf("%s: no attached run workspace", builtin.Shell)
 	}
 	runID, item := executionctx.RunID(ctx), executionctx.ToolItem(ctx)
 	if runID.IsZero() || item.IsZero() {
-		return "", errors.New("shell: launch requires a committed tool item")
+		return ShellPage{}, errors.New("shell: launch requires a committed tool item")
 	}
 	origin := session.ShellOrigin{SessionID: scope.SessionID.String(), RunID: runID.String(), ItemID: item.String(), Title: a.Description}
 	sh, err := c.shells.Launch(ctx, origin, scope.Directory(), a.Command, a.TimeoutMillis.Duration(), !scope.IsolatedCopy.Empty())
 	if err != nil {
-		return "", toolcontract.FailureFromCause(toolcontract.FailureKindRejected, err)
+		return ShellPage{}, toolcontract.FailureFromCause(toolcontract.FailureKindRejected, err)
 	}
 	if a.RunInBackground {
 		return shellPage(c.shells.Retain(sh))
@@ -240,15 +253,15 @@ func (p *shellPreview) drain(ctx context.Context, sh *shell.Shell) {
 	}
 }
 
-func (c *commandTools) output(ctx context.Context, a shellOutputArgs) (string, error) {
+func (c *commandTools) output(ctx context.Context, a shellOutputArgs) (ShellPage, error) {
 	if err := a.validate(); err != nil {
-		return "", err
+		return ShellPage{}, err
 	}
 	sessionID := executionctx.SessionID(ctx).String()
 	if a.Wait {
 		sh, err := c.shells.Retained(sessionID, a.ShellID)
 		if err != nil {
-			return "", err
+			return ShellPage{}, err
 		}
 		// Reading changes nothing, so a wait cut short still has its page.
 		waitForShell(ctx, sh, a.Offset, a.TimeoutMillis.Duration())
@@ -256,24 +269,11 @@ func (c *commandTools) output(ctx context.Context, a shellOutputArgs) (string, e
 	return shellPage(c.shells.Read(sessionID, a.ShellID, a.Offset))
 }
 
-func shellPage(output session.ShellOutput, err error) (string, error) {
+func shellPage(output session.ShellOutput, err error) (ShellPage, error) {
 	if err != nil {
-		return "", err
+		return ShellPage{}, err
 	}
-	type response struct {
-		ShellID    string          `json:"shell_id,omitzero"`
-		Status     string          `json:"status"`
-		Stdout     content.Content `json:"stdout"`
-		Dropped    bool            `json:"output_dropped,omitzero"`
-		Problem    string          `json:"problem,omitzero"`
-		Offset     int64           `json:"offset"`
-		NextOffset int64           `json:"next_offset"`
-		HasMore    bool            `json:"has_more_output"`
-		ExitCode   *int            `json:"exit_code,omitzero"`
-		Killed     bool            `json:"killed,omitzero"`
-		Duration   string          `json:"duration,omitzero"`
-	}
-	result := response{ShellID: output.Shell.ID, Status: "still running", Stdout: content.New(output.Bytes),
+	result := ShellPage{ShellID: output.Shell.ID, Status: "still running", Stdout: content.New(output.Bytes),
 		Dropped: output.Dropped, Offset: output.Offset, NextOffset: output.NextOffset(), HasMore: output.HasMore()}
 	if output.Fault != nil {
 		result.Problem = strings.ToValidUTF8(output.Fault.Error(), "\uFFFD")
@@ -284,8 +284,7 @@ func shellPage(output session.ShellOutput, err error) (string, error) {
 		result.Killed = exit.Killed
 		result.Duration = exit.Duration.String()
 	}
-	encoded, err := json.Marshal(result)
-	return string(encoded), err
+	return result, nil
 }
 
 func (c *commandTools) stop(ctx context.Context, a shellIDArgs) (string, error) {

@@ -1,17 +1,12 @@
+import { decodeToolResult } from "@flame/runtime-client";
 import type { Item, ItemBody } from "@flame/runtime-client/wire";
 import { BUILTIN_TOOLS } from "@/foundation/protocolValues.generated";
 import type { ToolCall } from "@/features/agent/public/sessionView";
 import { builtinToolName } from "@/features/agent/domain/toolCategory";
-import { isJSONObject, prettyJSON, stringifyJSON } from "@frame/sdk/json";
-import {
-  commandToolResult,
-  patchToolResult,
-  searchToolResult,
-} from "@/features/chat/public/tools/toolResult";
+import { isJSONObject } from "@frame/sdk/json";
 
-type ToolPresentation = Pick<ToolCall, "name" | "category" | "source"> & {
+type ToolPresentation = Pick<ToolCall, "name" | "category" | "source" | "changes"> & {
   arguments: Record<string, unknown>;
-  result?: unknown;
   /** The command that a call follows up on. */
   followed?: string;
 };
@@ -26,10 +21,6 @@ function asString(v: unknown): string | undefined {
 
 function asNumber(v: unknown): number | undefined {
   return typeof v === "number" && Number.isFinite(v) ? v : undefined;
-}
-
-function asArrayLength(v: unknown): number | undefined {
-  return Array.isArray(v) ? v.length : undefined;
 }
 
 function firstLine(v: unknown): string | undefined {
@@ -109,7 +100,7 @@ const CATEGORY_LABELS: Partial<
       : { text: asString(a.command) || tool.name || "command", kind: "machine" };
   },
   edit: (tool, a) => {
-    const path = asString(a.path) || patchToolResult(tool.result)?.changes?.[0]?.path;
+    const path = asString(a.path) || tool.changes?.[0]?.path;
     return path ? { text: path, kind: "path" } : undefined;
   },
   search: (_, a) => ({
@@ -131,33 +122,7 @@ function rawLabelSource(tool: ToolPresentation): LabelSource {
   if (byName) return byName;
   const label = tool.category && CATEGORY_LABELS[tool.category];
   if (!label) return { text: tool.name || "tool", kind: "machine" };
-  return label(tool, tool.arguments ?? {}) ?? { text: tool.name, kind: "machine" };
-}
-
-function rawResult(result: unknown): Pick<ToolCall, "result"> | Record<string, never> {
-  return result === undefined
-    ? {}
-    : { result: typeof result === "string" ? result : stringifyJSON(result) };
-}
-
-function shellFields(tool: ToolPresentation): Partial<ToolCall> {
-  const result = commandToolResult(tool.result);
-  const command = asString(tool.arguments.command) ?? tool.followed;
-  return {
-    ...(result?.exitCode !== undefined ? { exitCode: result.exitCode } : {}),
-    ...(result?.page ? { outputPage: result.page } : {}),
-    ...(command !== undefined ? { command } : {}),
-    ...rawResult(result ? result.output : tool.result),
-  };
-}
-
-function editFields(tool: ToolPresentation): Partial<ToolCall> {
-  const changes = patchToolResult(tool.result)?.changes ?? [];
-  return {
-    ...(changes.length > 1 ? { files: changes.length } : {}),
-    ...(changes.length > 0 ? { changes } : {}),
-    ...rawResult(tool.result),
-  };
+  return label(tool, tool.arguments) ?? { text: tool.name, kind: "machine" };
 }
 
 function readFields(result: Record<string, unknown> | undefined): Partial<ToolCall> {
@@ -180,34 +145,45 @@ function readFields(result: Record<string, unknown> | undefined): Partial<ToolCa
   return partial ? { ...fields, range: { start, end } } : fields;
 }
 
-function categoryFields(
-  tool: ToolPresentation,
-  result: Record<string, unknown> | undefined,
+function resultFields(
+  body: Extract<ItemBody, { type: "tool" }>,
+  shape: ToolCall["resultShape"],
 ): Partial<ToolCall> {
-  switch (tool.category) {
-    case "shell":
-      return shellFields(tool);
-    case "edit":
-      return editFields(tool);
-    case "search":
-      return {
-        hits: asArrayLength(searchToolResult(tool.result)?.hits),
-        ...rawResult(tool.result),
-      };
-    case "read":
-      if (builtinToolName(tool) !== "read") break;
-      return readFields(result);
-    case "task":
-      return rawResult(asString(result?.reply) ?? tool.result);
-    // A tool of another origin has no category.
-    default:
-      break;
+  const result = body.structured;
+  if (result === undefined) {
+    return {
+      result: body.result
+        ?.filter((part) => part.kind === "text" || part.kind === "excerpt")
+        .map((part) => part.text)
+        .join(""),
+    };
   }
-  return tool.result === undefined
-    ? {}
-    : {
-        result: typeof tool.result === "string" ? tool.result : prettyJSON(tool.result),
-      };
+  switch (shape) {
+    case "command": {
+      const { output, exitCode, page } = decodeToolResult("CommandResult", result);
+      return { result: output, exitCode, outputPage: page };
+    }
+    case "patch": {
+      const patch = decodeToolResult("PatchResult", result);
+      return { result: patch, changes: patch.changes };
+    }
+    case "search": {
+      const search = decodeToolResult("SearchResult", result);
+      return { result: search, search };
+    }
+  }
+  if (body.tool.origin === "builtin") {
+    const record = asRecord(result);
+    switch (body.tool.name) {
+      case "read":
+        return readFields(record);
+      case "edit":
+        return { result, replacements: asNumber(record?.replacements) };
+      case "delegate_task":
+        return { result: asString(record?.reply) ?? result };
+    }
+  }
+  return { result };
 }
 
 /** `commandOf` names the command behind a shell that an earlier call started. */
@@ -218,13 +194,7 @@ export function projectToolCall(
 ): ToolCall {
   const { tool: source, title, problem } = body;
   const presentation = source.origin === "builtin" ? BUILTIN_TOOLS[source.name] : undefined;
-  const result =
-    body.structured !== undefined
-      ? body.structured
-      : body.result
-          ?.filter((part) => part.kind === "text" || part.kind === "excerpt")
-          .map((part) => part.text)
-          .join("");
+  const fields = resultFields(body, presentation?.resultShape);
   const args = asRecord(body.arguments) ?? {};
   // The transcript retains the submitted arguments. Its description can refer
   // to a different command after the owner edits the approval.
@@ -243,7 +213,7 @@ export function projectToolCall(
           : source.name === "read" || source.name === "edit"
             ? { ...args, path: body.target }
             : args,
-    result,
+    changes: fields.changes,
     followed: typeof args.shell_id === "string" ? commandOf(args.shell_id) : undefined,
   };
   const { resolution } = body;
@@ -265,7 +235,9 @@ export function projectToolCall(
     category: tool.category,
     resultShape: presentation?.resultShape,
     ...toolLabelFields(tool),
-    args: body.arguments === undefined ? "" : prettyJSON(body.arguments),
+    args,
+    command:
+      tool.category === "shell" ? (asString(tool.arguments.command) ?? tool.followed) : undefined,
     status:
       approvalDecision === "deny"
         ? "denied"
@@ -281,6 +253,6 @@ export function projectToolCall(
     reason: approvalDecision === "deny" ? resolution?.reason : problem?.message,
     approvalDecision,
     durationMillis: duration !== undefined && duration >= 0 ? duration : undefined,
-    ...categoryFields(tool, asRecord(result)),
+    ...fields,
   };
 }

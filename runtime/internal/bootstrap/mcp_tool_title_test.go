@@ -18,14 +18,15 @@ import (
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
-func TestDiscoveryAndTranscriptUseTheDeclaredToolTitle(t *testing.T) {
+func TestDiscoveryAndTranscriptPreserveTheMCPToolTitleAndText(t *testing.T) {
 	const (
 		modelTool = "notes_create"
 		title     = "Create a journal entry"
+		receipt   = `{ "entry": "created", "id": 42 }`
 	)
 	remote := sdk.NewServer(&sdk.Implementation{Name: "notes"}, nil)
 	create := func(context.Context, *sdk.CallToolRequest) (*sdk.CallToolResult, error) {
-		return &sdk.CallToolResult{Content: []sdk.Content{&sdk.TextContent{Text: "created"}}}, nil
+		return &sdk.CallToolResult{Content: []sdk.Content{&sdk.TextContent{Text: receipt}}}, nil
 	}
 	remote.AddTool(&sdk.Tool{Name: "create", Title: title, InputSchema: jsontext.Value(`{"type":"object"}`)}, create)
 	remote.AddTool(&sdk.Tool{
@@ -88,6 +89,10 @@ func TestDiscoveryAndTranscriptUseTheDeclaredToolTitle(t *testing.T) {
 		if item.Body.Tool != nil && item.Body.Tool.Name == "create" {
 			if item.Body.Title != title {
 				t.Fatalf("recorded Tool title = %q, want %q", item.Body.Title, title)
+			}
+			blocks := item.Body.Result
+			if len(blocks) != 1 || blocks[0].Kind != protocol.BlockText || blocks[0].Text != receipt || len(item.Body.Structured) != 0 || item.Body.ResultRef != nil {
+				t.Fatalf("MCP text receipt changed: %+v", item.Body)
 			}
 			return
 		}

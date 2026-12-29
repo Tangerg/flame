@@ -19,11 +19,12 @@ import { de } from "./locales/de";
 
 const CATALOGS = { en, zh, "zh-TW": zhTW, ja, ko, es, fr, de };
 
+/** Show the stored receipt without contacting its producer. */
 export function RecordedResult({ context, locale }: ToolResultComponentProps) {
   const t = useTranslator(CATALOGS, locale);
   const tool = context.toolResult;
   const content = useMemo(() => {
-    if (!tool || tool.status === "running" || typeof tool.result !== "string") {
+    if (!tool || tool.status === "running" || tool.result === undefined) {
       throw new Error("A settled captured Tool result is required");
     }
     return resultContent(context.component.componentId, tool, t);
@@ -41,7 +42,7 @@ export function RecordedResult({ context, locale }: ToolResultComponentProps) {
   return (
     <RecordedRows
       label={content.label}
-      source={tool!.result!}
+      source={content.source}
       recorded={content.rows}
       continues={content.continues}
       notice={content.notice}

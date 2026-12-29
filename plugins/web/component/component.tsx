@@ -6,6 +6,7 @@ import {
 } from "@flame/component-sdk";
 import {
   RecordedRows,
+  recordedResultText,
   sourceRows,
   type Row,
 } from "@flame/component-sdk/recorded-result";
@@ -239,16 +240,9 @@ function searchRows(
 
 function readResponse(
   component: string,
-  source: string,
+  response: Record<string, unknown>,
   t: Translate,
 ): Reading | undefined {
-  let response: Record<string, unknown>;
-  try {
-    response = record(JSON.parse(source));
-  } catch (error) {
-    if (error instanceof SyntaxError) return;
-    throw error;
-  }
   switch (component) {
     case "http-request": {
       const row = httpResponseRow(response, t);
@@ -264,27 +258,28 @@ function readResponse(
   }
 }
 
+/** Read the retained web response without requesting its URL. */
 export function WebResult({ context, locale }: ToolResultComponentProps) {
   const t = useTranslator(CATALOGS, locale);
-  const source = context.toolResult?.result;
+  const result = context.toolResult?.result;
   const component = context.component.componentId;
-  const reading = useMemo(() => {
-    if (typeof source !== "string") {
+  const { source, reading } = useMemo(() => {
+    if (result === undefined) {
       throw new Error("A recorded Web result is required");
     }
-    return (
-      readResponse(component, source, t) ?? {
-        label: t("caption.result"),
-        rows: sourceRows(source),
-      }
-    );
-  }, [component, source, t]);
+    const source = recordedResultText(result);
+    const reading: Reading = readResponse(component, record(result), t) ?? {
+      label: t("caption.result"),
+      rows: sourceRows(source),
+    };
+    return { source, reading };
+  }, [component, result, t]);
   return (
     <RecordedRows
       label={reading.label}
       recorded={reading.rows}
       continues={reading.continues}
-      source={source!}
+      source={source}
       locale={locale}
     />
   );

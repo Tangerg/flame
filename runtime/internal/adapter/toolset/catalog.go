@@ -80,9 +80,9 @@ func (r *Resolver) InvokeDiagnostic(ctx context.Context, root session.Workspace,
 	if err != nil {
 		return tool.Result{}, fmt.Errorf("toolset: prepare direct tool %q: %w", name, err)
 	}
-	output, err := binding.Call(ctx, invocation)
+	result, err := binding.Call(ctx, invocation)
 	if err != nil {
 		return tool.Result{}, err
 	}
-	return directResult(output.Output)
+	return tool.ParseResult(result.Output.Details)
 }

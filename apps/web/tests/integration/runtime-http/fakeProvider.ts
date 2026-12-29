@@ -312,6 +312,11 @@ const SCRIPT: readonly ScriptRule[] = [
   },
   {
     when: (turn) =>
+      said(turn, "E2E_SEARCH_COVERAGE") && turn.tools.has("grep") && turn.toolResults === 0,
+    reply: () => call("grep", { pattern: "not present", scan_all: true }),
+  },
+  {
+    when: (turn) =>
       said(turn, "E2E_MULTI_FILE_DIFF") && turn.tools.has("read") && turn.toolResults === 0,
     reply: () => ({
       tools: ["morning.txt", "evening.txt", "noon.txt"].map((path) => ({

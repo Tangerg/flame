@@ -98,6 +98,7 @@ export function run(status: Run["status"], patch: Partial<Run> = {}): Run {
 function item(id: string, runId = ROOT_RUN_ID, createdAt = CREATED_AT) {
   return { ...SCOPE, id, runId, createdAt, revision: "1", ordinal: "0" };
 }
+/** Match the transcript distinction between literal blocks and structured results. */
 export function toolBody(
   tool: FixtureTool,
   fields: {
@@ -119,7 +120,9 @@ export function toolBody(
     title: typeof tool === "string" ? BUILTIN_TOOLS[tool].title : undefined,
     target: String(command ?? path ?? identity.name),
     arguments: fields.arguments,
-    structured: fields.result,
+    ...(typeof fields.result === "string"
+      ? { result: [{ kind: "text" as const, text: fields.result }] }
+      : { structured: fields.result }),
     effects: [],
     childIds: [],
     resolution: fields.resolution,
@@ -362,14 +365,35 @@ function settledTool(
 const GLOB_CALL = settledTool(
   "item_search_glob",
   "glob",
-  { pattern: "runtime/**/*_test.go" },
-  JSON.stringify({
+  { pattern: "runtime/**/*_test.go", max_results: 3 },
+  {
+    total: 8,
+    complete: true,
     hits: [
       { path: "runtime/internal/session/store_test.go" },
       { path: "runtime/internal/session/atomicity_test.go" },
       { path: "runtime/internal/run/segment_test.go" },
     ],
-  }),
+  },
+);
+
+const PARTIAL_SEARCH = settledTool(
+  "item_search_partial",
+  "grep",
+  { pattern: "CommitAfterCrash", path: "runtime", scan_all: true },
+  {
+    total: 0,
+    complete: false,
+    hits: [],
+    coverage: { scannedFiles: 2, skippedFiles: 1, remainingPaths: 0, sourceBytes: 46 },
+  },
+);
+
+const LITERAL_RECEIPT = settledTool(
+  "item_search_receipt",
+  { origin: "mcp", server: "journal", name: "lookup", fingerprint: "3".repeat(64) },
+  { query: "commit" },
+  '{  "entry": "created", "id": 42 }',
 );
 
 const MEMORY_CALL = settledTool(
@@ -386,21 +410,21 @@ const TOOL_SEARCH_CALL = settledTool(
   "item_search_tools",
   "search_tools",
   { names: ["schedules_list", "schedules_create"] },
-  JSON.stringify({
+  {
     names: ["schedules_list", "schedules_create"],
     message: [
       "Available on the next step:",
       "  - schedules_list: List scheduled tasks with their instructions, timing and next run.",
       "  - schedules_create: Schedule a recurring task that starts a new agent session on each run.",
     ].join("\n"),
-  }),
+  },
 );
 
 const WEB_SEARCH_CALL = settledTool(
   "item_remote_web_search",
   pluginTool("web_search"),
   { query: "sqlite wal checkpoint starvation" },
-  JSON.stringify({
+  {
     query: "sqlite wal checkpoint starvation",
     results: [
       {
@@ -417,7 +441,7 @@ const WEB_SEARCH_CALL = settledTool(
         snippet: "A reader open across the checkpoint keeps frames alive.",
       },
     ],
-  }),
+  },
 );
 
 function capturedWebPage(index: number) {
@@ -434,28 +458,28 @@ const WEB_FETCH_CALL = settledTool(
   "item_remote_web_fetch",
   pluginTool("web_fetch"),
   { url: WEB_PAGE_FIRST.url, format: "markdown" },
-  JSON.stringify(WEB_PAGE_FIRST),
+  WEB_PAGE_FIRST,
 );
 
 const WEB_BROWSE_MIDDLE_CALL = settledTool(
   "item_remote_web_browse_middle",
   pluginTool("web_read_page"),
   { snapshot_id: WEB_PAGE_FIRST.snapshot_id, offset: 8192, limit: 128 },
-  JSON.stringify(WEB_PAGE_MIDDLE),
+  WEB_PAGE_MIDDLE,
 );
 
 const WEB_BROWSE_FINAL_CALL = settledTool(
   "item_remote_web_browse_final",
   pluginTool("web_read_page"),
   { snapshot_id: WEB_PAGE_FIRST.snapshot_id, offset: 8320, limit: 8192 },
-  JSON.stringify(WEB_PAGE_FINAL),
+  WEB_PAGE_FINAL,
 );
 
 const HTTP_CALL = settledTool(
   "item_remote_http",
   pluginTool("web_request"),
   { method: "GET", url: "http://127.0.0.1:17171/health/ready" },
-  JSON.stringify({
+  {
     status: 200,
     duration: "12ms",
     truncated: false,
@@ -465,14 +489,14 @@ const HTTP_CALL = settledTool(
       "x-proof": [{ encoding: "utf8", data: "header" }],
     },
     body: { encoding: "utf8", data: 'x-proof: body\n{"ready":true,"database":"open"}' },
-  }),
+  },
 );
 
 const SCHEDULES_CALL = settledTool(
   "item_remote_schedules",
   pluginTool("schedules_list"),
   {},
-  JSON.stringify({
+  {
     rows: [
       {
         id: "sch_nightly",
@@ -509,7 +533,7 @@ const SCHEDULES_CALL = settledTool(
       },
     ],
     next_cursor: "",
-  }),
+  },
 );
 
 const LIST_SKILLS_CALL = settledTool(
@@ -623,12 +647,12 @@ const GET_GOAL_CALL = settledTool(
   "item_agentic_goal",
   "get_goal",
   {},
-  JSON.stringify({
+  {
     goal: {
       objective: "Keep application-owned atomicity out of the Agent Framework.",
       status: "active",
     },
-  }),
+  },
 );
 
 const REPORT_GOAL_CALL = settledTool(
@@ -642,10 +666,13 @@ const READ_SHELL_CALL = settledTool(
   "item_agentic_read_shell",
   "read_shell_output",
   { shell_id: "sh_01" },
-  [
-    "waiting for the build to settle",
-    "ok  \tgithub.com/Tangerg/flame/runtime/internal/run\t2.104s",
-  ].join("\n"),
+  {
+    exitCode: 0,
+    output: [
+      "waiting for the build to settle",
+      "ok  \tgithub.com/Tangerg/flame/runtime/internal/run\t2.104s",
+    ].join("\n"),
+  },
 );
 
 const LSP_CALL = settledTool(
@@ -670,13 +697,13 @@ const WORKSPACE_INSPECTION_CALL = settledTool(
     checks: ["ownership", "dependency-direction"],
     notes: "Keep <component> tags and source paths as literal text.",
   },
-  JSON.stringify({
+  {
     summary: { status: "reviewed", files: 24 },
     files: Array.from({ length: 24 }, (_, index) => ({
       path: `runtime/internal/session/state_${index + 1}.go`,
       status: "reviewed",
     })),
-  }),
+  },
 );
 
 const PROPOSE_SKILL_CALL = settledTool(
@@ -886,6 +913,8 @@ const WAVE_GREP: Item = {
   body: toolBody("grep", {
     arguments: { pattern: "RunInTx", path: "runtime" },
     result: {
+      total: 2,
+      complete: true,
       hits: [
         {
           path: "runtime/internal/session/store.go",
@@ -976,13 +1005,18 @@ function preview(itemId: string, runId: string, offset: number, text: string): V
   };
 }
 
+/** Project the same settled search whether the open call arrived in the snapshot or the stream. */
 export function evidenceTimeline(searchArrivesLater: boolean) {
   if (RUNNING_TOOL.body.type !== "tool") throw new Error("missing visual search");
   const search: Item = {
     ...RUNNING_TOOL,
     state: "settled",
     finishedAt: CREATED_AT,
-    body: { ...RUNNING_TOOL.body, resultRef: undefined, structured: { matches: [] } },
+    body: {
+      ...RUNNING_TOOL.body,
+      resultRef: undefined,
+      structured: { total: 0, complete: true, hits: [] },
+    },
   };
   const answer = "The recorded source confirms where the session store commits.";
   const reply = message("assistant", OPENING_RESPONSE.id, answer);
@@ -2319,6 +2353,8 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
         "grep",
         { pattern: "retry|backoff", path: "src" },
         {
+          total: 3,
+          complete: true,
           hits: [
             { path: "src/checkout/api/pay.ts", lineNumber: 41, snippet: "  const retry = () => {" },
             { path: "src/checkout/api/pay.ts", lineNumber: 58, snippet: "    backoff(attempt);" },
@@ -2460,7 +2496,15 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
         outcome: { kind: "completed" },
       }),
     ],
-    items: [PROMPT, GLOB_CALL, MEMORY_CALL, TOOL_SEARCH_CALL, RESPONSE],
+    items: [
+      PROMPT,
+      GLOB_CALL,
+      PARTIAL_SEARCH,
+      LITERAL_RECEIPT,
+      MEMORY_CALL,
+      TOOL_SEARCH_CALL,
+      RESPONSE,
+    ],
   },
 
   "tool-shells": {
@@ -2597,7 +2641,7 @@ export function delegatedApprovalSnapshot(): RuntimeAgentSessionSnapshot {
     return value;
   });
   const results: Record<string, unknown> = {
-    item_nested_running: { hits: [] },
+    item_nested_running: { total: 0, complete: true, hits: [] },
     item_nested_delegate: { reply: "No import skips a layer." },
   };
   snapshot.items = snapshot.items.map((value) =>

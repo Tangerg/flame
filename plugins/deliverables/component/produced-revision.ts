@@ -13,16 +13,8 @@ const producedSchema = z.object({
   }),
 });
 
+/** A revision must come from a structured receipt produced by this installation. */
 export function producedRevision(result: unknown) {
-  // Recorded cards display the Runtime's typed result as JSON text.
-  if (typeof result === "string") {
-    try {
-      result = JSON.parse(result);
-    } catch (error) {
-      if (!(error instanceof SyntaxError)) throw error;
-      return undefined;
-    }
-  }
   const parsed = producedSchema.safeParse(result);
   return parsed.success ? parsed.data.value : undefined;
 }

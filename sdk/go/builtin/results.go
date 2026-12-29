@@ -16,12 +16,13 @@ type CommandOutputPage struct {
 	Problem    string `json:"problem,omitempty"`
 }
 
+// SearchResult reports how far the search ran independently of the display
+// limit. Total is a lower bound until Complete, and may exceed len(Hits).
 type SearchResult struct {
-	Hits      []SearchHit     `json:"hits"`
-	Total     *int            `json:"total,omitzero"`
-	Complete  *bool           `json:"complete,omitzero"`
-	Truncated bool            `json:"truncated,omitzero"`
-	Coverage  *SearchCoverage `json:"coverage,omitzero"`
+	Hits     []SearchHit     `json:"hits"`
+	Total    int             `json:"total"`
+	Complete bool            `json:"complete"`
+	Coverage *SearchCoverage `json:"coverage,omitzero"`
 }
 
 type SearchCoverage struct {

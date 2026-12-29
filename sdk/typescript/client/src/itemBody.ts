@@ -1,6 +1,13 @@
 import { parseJSON } from "@frame/sdk/json";
 import { protocolViolation, RpcProtocolError } from "./errors";
-import type { Content, ItemBody } from "./generated/wire.generated";
+import type {
+  CommandResult,
+  Content,
+  ItemBody,
+  PatchResult,
+  ResultRecord,
+  SearchResult,
+} from "./generated/wire.generated";
 import { projectWire, validateWire } from "./generated/wire.validate.generated";
 import type { FlameClient } from "./sdk";
 
@@ -23,7 +30,11 @@ export async function readItemBody(
   if (errors.length) throw new RpcProtocolError("deferred item", errors);
   const resolved = projectWire("ItemBody", document) as ItemBody;
   if (resolved.type === "deferred") {
-    throw protocolViolation("deferred item", "/type", "an item body cannot defer its content again");
+    throw protocolViolation(
+      "deferred item",
+      "/type",
+      "an item body cannot defer its content again",
+    );
   }
   return resolved;
 }
@@ -31,8 +42,25 @@ export async function readItemBody(
 /** Read the tool's structured result from its inline value or retained content. */
 export async function readToolResult(
   client: Reader,
-  body: Extract<ItemBody, { type: "tool" }>,
+  result: Extract<ItemBody, { type: "tool" }> | ResultRecord,
   signal?: AbortSignal,
 ) {
-  return body.resultRef ? readJSON(client, body.resultRef, signal) : body.structured;
+  const ref = "type" in result ? result.resultRef : result.content;
+  return ref ? readJSON(client, ref, signal) : result.structured;
+}
+
+type ToolResults = {
+  CommandResult: CommandResult;
+  PatchResult: PatchResult;
+  SearchResult: SearchResult;
+};
+
+/** Check a structured built-in result against its declared wire type before using its numbers. */
+export function decodeToolResult<Type extends keyof ToolResults>(
+  type: Type,
+  value: unknown,
+): ToolResults[Type] {
+  const errors = validateWire(type, value);
+  if (errors.length) throw new RpcProtocolError(type, errors);
+  return projectWire(type, value) as ToolResults[Type];
 }

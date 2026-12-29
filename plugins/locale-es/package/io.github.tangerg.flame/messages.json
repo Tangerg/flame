@@ -1163,6 +1163,7 @@
   "tool.meta.matches_many": "{{count}} coincidencias",
   "tool.meta.matches_other": "{{count}} coincidencias",
   "tool.meta.noMatches": "sin coincidencias",
+  "tool.meta.partialSearch": "búsqueda incompleta",
   "tool.meta.noLinesRead": "Nada que leer",
   "tool.meta.files_one": "{{count}} archivo",
   "tool.meta.files_many": "{{count}} archivos",

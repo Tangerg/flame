@@ -669,6 +669,13 @@ a receipt alone never keeps removed content readable.
 
 ## Workspace and installed Tools
 
+Tool producers declare structured output explicitly. Text in a transcript
+remains text even if it is valid JSON. A command records its output page
+separately from the text sent to the model. For `glob` and `grep`, the
+recorded `SearchResult.complete` says whether the search finished.
+`total` counts the matches found, including those beyond the display limit.
+It is a lower bound when the search skipped files or stopped early.
+
 ### Approvals
 
 `policy.get` returns the Runtime default and its policy table.

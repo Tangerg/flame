@@ -1198,6 +1198,7 @@ export const en = {
   "tool.meta.matches_one": "{{count}} match",
   "tool.meta.matches_other": "{{count}} matches",
   "tool.meta.noMatches": "no matches",
+  "tool.meta.partialSearch": "incomplete search",
   "tool.meta.noLinesRead": "Nothing read",
   "tool.meta.files_one": "{{count}} file",
   "tool.meta.files_other": "{{count}} files",

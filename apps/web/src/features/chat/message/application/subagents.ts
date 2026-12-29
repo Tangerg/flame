@@ -4,11 +4,7 @@ import type {
   TranscriptRow,
   TurnFacts,
 } from "@/features/agent/public/conversation";
-import {
-  toolArguments,
-  toolIntent,
-  toolMetaItems,
-} from "@/features/agent/public/messagePresentation";
+import { toolIntent, toolMetaItems } from "@/features/agent/public/messagePresentation";
 import { describeRunFailure, isAgentRunFailure } from "@/features/agent/public/run";
 import {
   agentRunPresentationState,
@@ -46,8 +42,9 @@ export function subagentName(t: Translate, call: ToolCall | undefined): string {
   return (call?.fnKind === "prose" && call.fn.trim()) || t("agent.runTree.delegated.one");
 }
 
+/** Return the instructions sent to the delegated run. */
 export function subagentTask(call: ToolCall): string | undefined {
-  const text = toolArguments(call)?.instructions;
+  const text = call.args.instructions;
   return typeof text === "string" && text.trim() ? text : undefined;
 }
 

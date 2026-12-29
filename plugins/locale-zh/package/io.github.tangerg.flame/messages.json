@@ -1129,6 +1129,7 @@
   "tool.done.reportGoalOutcome": "汇报目标结果",
   "tool.meta.matches_other": "{{count}} 处匹配",
   "tool.meta.noMatches": "没有匹配",
+  "tool.meta.partialSearch": "搜索未完成",
   "tool.meta.noLinesRead": "没有读到内容",
   "tool.meta.files_other": "{{count}} 个文件",
   "tool.meta.exit": "退出码 {{code}}",
