@@ -19,6 +19,7 @@ import (
 
 	"github.com/Tangerg/flame/plugins/github/internal/wire"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
+	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	frame "github.com/Tangerg/frame/sdk/go"
 )
 
@@ -48,16 +49,24 @@ const pageParameter = "page"
 
 const requestTimeout = 30 * time.Second
 
-func newConnector(store *store, transport http.RoundTripper, credential credential) (*connector, error) {
-	if store == nil || !store.db.Valid() || transport == nil {
-		return nil, errors.New("github: store and HTTP transport are required")
+func openConnector(ctx context.Context, setup backend.Setup, path string, transport http.RoundTripper, credential credential) (*connector, error) {
+	store, err := openStore(ctx, setup, path)
+	if err != nil {
+		return nil, err
 	}
 	client := &http.Client{Transport: transport, Timeout: requestTimeout, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	return &connector{
+	if err := setup.Cleanup("GitHub HTTP", func() error { client.CloseIdleConnections(); return nil }); err != nil {
+		return nil, err
+	}
+	c := &connector{
 		store: store, http: client, credential: credential,
 		reviewGit:  reviewGit{root: filepath.Join(store.data, "review-worktrees"), origin: gitHubOrigin},
 		reviewWake: make(chan struct{}, 1),
-	}, nil
+	}
+	if err := c.configureReview(); err != nil {
+		return nil, err
+	}
+	return c, nil
 }
 
 const (

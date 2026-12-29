@@ -6,6 +6,7 @@ import (
 	"log/slog"
 
 	"github.com/Tangerg/flame/plugins/memory/internal/coordination"
+	"github.com/Tangerg/flame/plugins/memory/internal/sqlite"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
@@ -20,7 +21,7 @@ import (
 // compaction has replaced.
 type learner struct {
 	db         framesqlite.Database
-	store      store
+	store      *sqlite.AgentMemoryStore
 	setup      backend.Setup
 	operations protocol.Source
 }

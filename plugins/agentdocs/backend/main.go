@@ -17,7 +17,11 @@ const (
 	contextContribution   = "documents-context"
 )
 
-func newUnit(home string) (backend.Unit, error) {
+func newUnit(_ string) (backend.Unit, error) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return backend.Unit{}, err
+	}
 	documents, documentsErr := contract.Capability()
 	runContext, runContextErr := pluginsdk.RunContextContract()
 	list, listErr := contract.ListMethod()
@@ -55,16 +59,4 @@ func refuse(err error) error {
 	return pluginsdk.Refuse(err, func(error) (string, bool) { return pluginsdk.FailedCode, true })
 }
 
-func run(ctx context.Context, _ string) error {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return err
-	}
-	unit, err := newUnit(home)
-	if err != nil {
-		return err
-	}
-	return backend.Serve(ctx, unit)
-}
-
-func main() { backend.Main(run) }
+func main() { backend.Main(newUnit) }

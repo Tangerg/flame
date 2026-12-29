@@ -3,26 +3,30 @@ package main
 import (
 	"context"
 	"errors"
+	"path/filepath"
 
 	rpc "github.com/Tangerg/flame/plugins/schedules/internal/contract"
 	"github.com/Tangerg/flame/plugins/schedules/internal/sqlite"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
-	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 const contribution = "schedules-provider"
 
-func newUnit(db framesqlite.Database) (backend.Unit, error) {
+func newUnit(data string) (backend.Unit, error) {
 	contracts, err := rpc.NewContracts()
 	if err != nil {
 		return backend.Unit{}, err
 	}
 	return backend.Unit{
 		Contributions: map[string]*plugincontract.Capability{contribution: contracts.Capability},
-		Prepare: func(_ context.Context, setup backend.Setup) (backend.Prepared, error) {
+		Prepare: func(ctx context.Context, setup backend.Setup) (backend.Prepared, error) {
+			db, err := pluginstorage.Open(ctx, setup, filepath.Join(data, "schedules.db"), sqlite.Schema()...)
+			if err != nil {
+				return backend.Prepared{}, err
+			}
 			store := sqlite.NewScheduleStore(db)
 			schedules := definitions{db: db, store: store, runtime: setup.Runtime}
 			firings := &runs{db: db, store: store, setup: setup, source: setup.Source(contribution, contracts.Capability)}

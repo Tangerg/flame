@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/plugins/github/internal/wire"
+	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 )
 
 const (
@@ -49,15 +50,25 @@ func (c *connector) configureReview() error {
 	return nil
 }
 
-func (c *connector) startReviewWebhook(ctx context.Context) (func() error, error) {
+func (c *connector) startReviewWebhook(setup backend.Setup) error {
 	if c.webhook.port == 0 {
-		return nil, nil
+		return nil
 	}
+	ctx := setup.Lifetime.Context()
 	mux := http.NewServeMux()
-	mux.HandleFunc("POST "+reviewWebhookPath, c.receiveReviewWebhook)
+	// HTTP handlers can outlive the poller and still use the review database.
+	mux.HandleFunc("POST "+reviewWebhookPath, func(w http.ResponseWriter, r *http.Request) {
+		work, err := setup.Lifetime.Enter(r.Context())
+		if err != nil {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		defer work.Finish()
+		c.receiveReviewWebhook(w, r.WithContext(work.Context()))
+	})
 	listener, err := new(net.ListenConfig).Listen(ctx, "tcp4", net.JoinHostPort("127.0.0.1", strconv.Itoa(c.webhook.port)))
 	if err != nil {
-		return nil, err
+		return err
 	}
 	server := &http.Server{
 		Handler:           mux,
@@ -76,7 +87,7 @@ func (c *connector) startReviewWebhook(ctx context.Context) (func() error, error
 		}
 		done <- err
 	}()
-	return func() error {
+	return setup.Cleanup("review webhook", func() error {
 		ctx, cancel := context.WithTimeout(context.Background(), 9*time.Second)
 		defer cancel()
 		err := server.Shutdown(ctx)
@@ -84,7 +95,7 @@ func (c *connector) startReviewWebhook(ctx context.Context) (func() error, error
 			err = errors.Join(err, server.Close())
 		}
 		return errors.Join(err, <-done)
-	}, nil
+	})
 }
 
 type reviewDelivery struct {

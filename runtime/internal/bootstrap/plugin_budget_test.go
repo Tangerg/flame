@@ -14,7 +14,6 @@ import (
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 	frame "github.com/Tangerg/frame/sdk/go"
 )
 
@@ -39,29 +38,25 @@ func TestInstalledPluginMaximumReplySurvivesOriginalKeyLookup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	db, err := framesqlite.OpenSchema(ctx, filepath.Join(t.TempDir(), "records.db"), []string{pluginstorage.CommandsSchema})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if err := db.Close(); err != nil {
-			t.Error(err)
-		}
-	})
+	path := filepath.Join(t.TempDir(), "records.db")
 	escaped := func(size int) string { return strings.Repeat("\\", size/2) + strings.Repeat("x", size%2) }
 	code := strings.Repeat("\\", frame.MaxNameBytes)
-	command, err := pluginstorage.CommandImplementation(db, method, nil, func(_ context.Context, in input) (pluginstorage.CommandPlan[string], error) {
-		if in.Reject {
-			return pluginstorage.CommandPlan[string]{}, &frame.Refusal{Code: code, Message: escaped(in.Size - 2)}
-		}
-		return pluginstorage.NewCommandPlan(escaped(in.Size-2), nil)
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
 	served := serveTestBackend(t, backend.Unit{
 		Contributions: map[string]*plugincontract.Capability{name: contract},
-		Prepare: func(context.Context, backend.Setup) (backend.Prepared, error) {
+		Prepare: func(ctx context.Context, setup backend.Setup) (backend.Prepared, error) {
+			db, err := pluginstorage.Open(ctx, setup, path)
+			if err != nil {
+				return backend.Prepared{}, err
+			}
+			command, err := pluginstorage.CommandImplementation(db, method, nil, func(_ context.Context, in input) (pluginstorage.CommandPlan[string], error) {
+				if in.Reject {
+					return pluginstorage.CommandPlan[string]{}, &frame.Refusal{Code: code, Message: escaped(in.Size - 2)}
+				}
+				return pluginstorage.NewCommandPlan(escaped(in.Size-2), nil)
+			})
+			if err != nil {
+				return backend.Prepared{}, err
+			}
 			return backend.Prepared{Contributions: map[string][]frame.Implementation{name: {command}}, Receipts: pluginstorage.Receipts(db)}, nil
 		},
 	})

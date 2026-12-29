@@ -70,16 +70,14 @@ func TestHTTPJSONGatewayQuerySurvivesTaskBindingRestart(t *testing.T) {
 	t.Cleanup(server.Close)
 	path := filepath.Join(t.TempDir(), "a2a.db")
 	spec := agentSpec{Name: "remote", CardURL: server.URL + "/card"}
-	c := newTestConnector(t, path, spec)
+	c, stop := newTestConnector(t, path, spec)
 	contracts := testContracts(t)
 	send, err := callAgentCommand(t.Context(), c.send, agentCommand(t, contracts.Send.Method().Name(), "original", inputValue(t, wire.SendRequest{Agent: spec.Name, Message: "work"})))
 	if err != nil || send.TaskID != taskID || send.ContextID != contextID {
 		t.Fatalf("send: %+v %v", send, err)
 	}
-	if err := c.db.Close(); err != nil {
-		t.Fatal(err)
-	}
-	c = newTestConnector(t, path, spec)
+	stop()
+	c, _ = newTestConnector(t, path, spec)
 	request := wire.TaskRequest{RequestID: send.RequestID}
 	status, err := c.status(t.Context(), request)
 	if err != nil || status.State != string(a2a.TaskStateWorking) || status.TaskID != taskID || status.ContextID != contextID {
@@ -184,7 +182,7 @@ func TestEndpointAuthorityAndRedirectsAreEnforcedBeforeFollowing(t *testing.T) {
 			if attack.redirectsRPC {
 				spec.AllowedRPCOrigins = []string{external.URL}
 			}
-			c := newTestConnector(t, filepath.Join(t.TempDir(), "a2a.db"), spec)
+			c, _ := newTestConnector(t, filepath.Join(t.TempDir(), "a2a.db"), spec)
 			contracts := testContracts(t)
 			input := inputValue(t, wire.SendRequest{Agent: "remote", Message: "work"})
 			_, err := callAgentCommand(t.Context(), c.send, agentCommand(t, contracts.Send.Method().Name(), "request", input))

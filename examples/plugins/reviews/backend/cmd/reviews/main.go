@@ -1,24 +1,5 @@
 package main
 
-import (
-	"context"
-	"errors"
-	"path/filepath"
+import "github.com/Tangerg/flame/sdk/go/plugin/backend"
 
-	"github.com/Tangerg/flame/sdk/go/plugin/backend"
-)
-
-func main() { backend.Main(run) }
-
-func run(ctx context.Context, data string) (err error) {
-	store, err := openStore(ctx, filepath.Join(data, "reviews.db"))
-	if err != nil {
-		return err
-	}
-	defer func() { err = errors.Join(err, store.Close()) }()
-	unit, err := newUnit(store)
-	if err != nil {
-		return err
-	}
-	return backend.Serve(ctx, unit)
-}
+func main() { backend.Main(newUnit) }

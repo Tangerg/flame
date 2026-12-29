@@ -1,17 +1,14 @@
 package sqlite
 
 import (
-	"context"
 	"fmt"
 
 	"github.com/Tangerg/flame/plugins/memory/internal/agentmemory"
 	"github.com/Tangerg/flame/sdk/go/exactint"
-	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
-	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 )
 
-func Open(ctx context.Context, path string) (framesqlite.Database, error) {
-	return framesqlite.OpenSchema(ctx, path, []string{pluginstorage.CommandsSchema,
+func Schema() []string {
+	return []string{
 		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS agent_memory_ledger (
 			seq         INTEGER PRIMARY KEY AUTOINCREMENT,
 			project     TEXT    NOT NULL,
@@ -75,5 +72,5 @@ func Open(ctx context.Context, path string) (framesqlite.Database, error) {
 			watermark  INTEGER NOT NULL DEFAULT 0,
 			updated_at INTEGER NOT NULL DEFAULT 0
 		)`,
-	})
+	}
 }

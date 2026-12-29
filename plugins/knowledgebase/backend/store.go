@@ -9,6 +9,7 @@ import (
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/knowledge"
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/wire"
 	"github.com/Tangerg/flame/sdk/go/identity"
+	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	"github.com/Tangerg/flame/sdk/go/sqljson"
 	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
@@ -20,20 +21,19 @@ const visibleProject = `project IN ('', ?)`
 
 var storedSource = sqljson.New[knowledge.SourceSnapshot]("source")
 
-func openStore(ctx context.Context, path string) (*store, error) {
+func openStore(ctx context.Context, setup backend.Setup, path string) (*store, error) {
 	source := storedSource.Definition() + `,
 			id TEXT GENERATED ALWAYS AS (source ->> '$.content.id') STORED NOT NULL,
 			project TEXT GENERATED ALWAYS AS (coalesce(source ->> '$.content.project','')) STORED,
 			revision INTEGER GENERATED ALWAYS AS (source ->> '$.revision') STORED NOT NULL`
-	db, err := framesqlite.OpenSchema(ctx, path, []string{
-		pluginstorage.CommandsSchema,
+	db, err := pluginstorage.Open(ctx, setup, path,
 		`CREATE TABLE IF NOT EXISTS documents (
-			` + source + `,
+			`+source+`,
 			vectors BLOB NOT NULL CHECK(length(vectors) > 0 AND length(vectors) % 4 = 0),
 			UNIQUE(id)
 		)`,
 		`CREATE TABLE IF NOT EXISTS document_history (
-			` + source + `,
+			`+source+`,
 			UNIQUE(id, revision)
 		)`,
 		// Retiring an identity prevents an old revision from matching a later reimport.
@@ -41,7 +41,7 @@ func openStore(ctx context.Context, path string) (*store, error) {
 		researchSchema,
 		methodSchema,
 		workSchema,
-	})
+	)
 	if err != nil {
 		return nil, err
 	}

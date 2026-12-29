@@ -8,8 +8,15 @@ connections, transactions, commit acknowledgement and recovery fence.
 of its input from its admission on, and the encoded reply from its end on. The
 input itself is not kept, because it can be large or hold a secret. A row
 without a reply belongs to a command that was interrupted, and nobody can say
-whether it took effect. Open the database with this schema and return
-`Receipts(db)` as `Prepared.Receipts` of the backend.
+whether it took effect. During `Unit.Prepare`, call
+`Open(ctx, setup, path, schema...)` with the plugin's own tables and indexes.
+It includes `CommandsSchema` and registers the database with the activation.
+Return `Receipts(db)` as `Prepared.Receipts` of the backend.
+
+Frame closes independent resources concurrently. If a session must write its
+final report before the database closes, give both to one owner. That owner
+opens the database with Frame's `OpenSchema` and `CommandsSchema`, then registers
+one cleanup with `Setup.Cleanup` to finish the sessions and close the database.
 
 ## How a command ends
 

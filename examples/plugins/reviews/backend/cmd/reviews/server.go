@@ -32,10 +32,7 @@ const (
 
 const toolSummary = "Read, update and analyze the example reviews."
 
-func newUnit(store *store) (backend.Unit, error) {
-	if store == nil {
-		return backend.Unit{}, errors.New("reviews: store is required")
-	}
+func newUnit(data string) (backend.Unit, error) {
 	contracts, err := reviews.NewContracts()
 	if err != nil {
 		return backend.Unit{}, err
@@ -48,7 +45,11 @@ func newUnit(store *store) (backend.Unit, error) {
 	return backend.Unit{
 		Contributions: map[string]*plugincontract.Capability{contribution: contracts.Capability},
 		Requirements:  map[string]*plugincontract.Capability{slot: analyzer.Capability},
-		Prepare: func(_ context.Context, setup backend.Setup) (backend.Prepared, error) {
+		Prepare: func(ctx context.Context, setup backend.Setup) (backend.Prepared, error) {
+			store, err := openStore(ctx, setup, data)
+			if err != nil {
+				return backend.Prepared{}, err
+			}
 			service := reviewService{owner: protocol.ReleaseID{InstallationID: setup.Installation, Release: setup.Release}, store: store, contracts: contracts, runtime: setup.Runtime, analyzers: setup.Requirements[slot]}
 			tools, err := service.modelTools()
 			if err != nil {

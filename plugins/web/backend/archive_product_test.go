@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"errors"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -12,7 +11,7 @@ import (
 	rpc "github.com/Tangerg/flame/plugins/web/internal/contract"
 	"github.com/Tangerg/flame/plugins/web/internal/wire"
 	"github.com/Tangerg/flame/sdk/go/extension"
-	"github.com/Tangerg/flame/sdk/go/plugin/backend"
+	"github.com/Tangerg/flame/sdk/go/plugin/backendtest"
 	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	"github.com/Tangerg/scope/tools/httpreq"
@@ -21,41 +20,27 @@ import (
 
 func TestBrowseChecksTheArchiveAfterServingAPage(t *testing.T) {
 	data := t.TempDir()
-	store, err := openStore(t.Context(), filepath.Join(data, "pages.db"))
+	inspector, _ := backendtest.NewSetup(t)
+	store, err := openStore(t.Context(), inspector, data)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() {
-		if err := store.db.Close(); err != nil {
-			t.Error(err)
-		}
-	})
 	content := capture.Content{URL: "https://example.org/report", Format: web.FormatText, Text: strings.Repeat("山", capture.MaxPageRunes-1) + "\x00🙂x"}
 	doc, err := store.capture(t.Context(), content)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	unused := errors.New("browse never reaches the network")
-	research, err := newResearch(store, func(context.Context, *web.FetchRequest) (string, error) { return "", unused }, func(context.Context, *web.SearchRequest) ([]*web.SearchResult, error) { return nil, unused })
-	if err != nil {
-		t.Fatal(err)
-	}
 	requests, err := newRequests(httpreq.ClientConfig{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	unit, err := newUnit(research, requests)
+	unit, err := newUnit(data, providerKeys{}, requests)
 	if err != nil {
 		t.Fatal(err)
 	}
-	lifetime := frame.NewLifetime(t.Context())
-	t.Cleanup(func() {
-		if _, err := lifetime.Close(context.Background()); err != nil {
-			t.Error(err)
-		}
-	})
-	prepared, err := unit.Open(t.Context(), backend.Setup{Lifetime: lifetime})
+	setup, _ := backendtest.NewSetup(t)
+	prepared, err := unit.Open(t.Context(), setup)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,11 +87,11 @@ func TestBrowseChecksTheArchiveAfterServingAPage(t *testing.T) {
 }
 
 func TestAPageFetchedAgainIsTheLastToBeEvicted(t *testing.T) {
-	store, err := openStore(t.Context(), filepath.Join(t.TempDir(), "pages.db"))
+	setup, _ := backendtest.NewSetup(t)
+	store, err := openStore(t.Context(), setup, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer store.db.Close()
 	fetch := func(name string) string {
 		t.Helper()
 		document, err := store.capture(t.Context(), capture.Content{URL: "https://example.org/" + name, Format: web.FormatText, Text: name})

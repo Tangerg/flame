@@ -36,11 +36,12 @@ import (
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
+	"github.com/Tangerg/flame/sdk/go/plugin/backendtest"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-	"github.com/Tangerg/frame/sdk/go"
-	sqlitebase "github.com/Tangerg/frame/runtime/sqlite"
+	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
+	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
@@ -145,12 +146,8 @@ type change struct{ Value string }
 
 func TestPublicBackendAnswersARepeatedCommandFromItsStore(t *testing.T) {
 	ctx := t.Context()
-	schema := []string{pluginstorage.CommandsSchema, "CREATE TABLE IF NOT EXISTS records (value TEXT NOT NULL)"}
-	db, err := sqlitebase.OpenSchema(ctx, filepath.Join(t.TempDir(), "private.db"), schema)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	path := filepath.Join(t.TempDir(), "private.db")
+	const schema = "CREATE TABLE IF NOT EXISTS records (value TEXT NOT NULL)"
 	method, err := frame.NewTypedMethod[change, bool](frame.MethodConfig{Name: "records/update", Kind: frame.Command, Target: extension.ScopeInstallation})
 	if err != nil {
 		t.Fatal(err)
@@ -159,27 +156,32 @@ func TestPublicBackendAnswersARepeatedCommandFromItsStore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	write := func(_ context.Context, input change) (pluginstorage.CommandPlan[bool], error) {
-		return pluginstorage.NewCommandPlan(true, func(ctx context.Context) error {
-			_, err := db.Executor(ctx).ExecContext(ctx, "INSERT INTO records VALUES (?)", input.Value)
-			return err
-		})
-	}
-	update, err := pluginstorage.CommandImplementation(db, method, nil, write)
-	if err != nil {
-		t.Fatal(err)
-	}
-	tool, err := pluginstorage.CommandTool(db, pluginsdk.ToolConfig{Name: "update_record", Title: "Update a record", Description: "Update a record in the database."}, "records/update", nil, write)
-	if err != nil {
-		t.Fatal(err)
-	}
-	unit := backend.Unit{Contributions: map[string]*plugincontract.Capability{"records": contract}, Prepare: func(context.Context, backend.Setup) (backend.Prepared, error) {
+	unit := backend.Unit{Contributions: map[string]*plugincontract.Capability{"records": contract}, Prepare: func(ctx context.Context, setup backend.Setup) (backend.Prepared, error) {
+		db, err := pluginstorage.Open(ctx, setup, path, schema)
+		if err != nil {
+			return backend.Prepared{}, err
+		}
+		write := func(_ context.Context, input change) (pluginstorage.CommandPlan[bool], error) {
+			return pluginstorage.NewCommandPlan(true, func(ctx context.Context) error {
+				_, err := db.Executor(ctx).ExecContext(ctx, "INSERT INTO records VALUES (?)", input.Value)
+				return err
+			})
+		}
+		update, err := pluginstorage.CommandImplementation(db, method, nil, write)
+		if err != nil {
+			return backend.Prepared{}, err
+		}
+		tool, err := pluginstorage.CommandTool(db, pluginsdk.ToolConfig{Name: "update_record", Title: "Update a record", Description: "Update a record in the database."}, "records/update", nil, write)
+		if err != nil {
+			return backend.Prepared{}, err
+		}
 		return backend.Prepared{
 			Contributions: map[string][]frame.Implementation{"records": {update}},
 			ToolSummary:   "Manage records.", Tools: []pluginsdk.Tool{tool}, Receipts: pluginstorage.Receipts(db),
 		}, nil
 	}}
-	served, err := unit.Open(ctx, backend.Setup{})
+	setup, stop := backendtest.NewSetup(t)
+	served, err := unit.Open(ctx, setup)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -207,8 +209,14 @@ func TestPublicBackendAnswersARepeatedCommandFromItsStore(t *testing.T) {
 	if done, err := pluginsdk.DecodeReply[bool](receipt.Reply); err != nil || !done {
 		t.Fatalf("receipt = %v, %v", done, err)
 	}
+	stop()
+	setup, _ = backendtest.NewSetup(t)
+	db, err := pluginstorage.Open(ctx, setup, path, schema)
+	if err != nil {
+		t.Fatal(err)
+	}
 	var count int
-	if err := db.Read(ctx, func(reader sqlitebase.Reader) error {
+	if err := db.Read(ctx, func(reader framesqlite.Reader) error {
 		return reader.QueryRowContext(ctx, "SELECT count(*) FROM records").Scan(&count)
 	}); err != nil {
 		t.Fatal(err)

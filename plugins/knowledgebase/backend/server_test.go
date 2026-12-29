@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	json "encoding/json/v2"
-	"errors"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -17,6 +16,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/extension"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
+	"github.com/Tangerg/flame/sdk/go/plugin/backendtest"
 	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
@@ -26,11 +26,7 @@ import (
 // the backend's host embedding calls.
 func openKnowledge(t *testing.T, data string, embed embed) map[string]frame.Service {
 	t.Helper()
-	store, err := openStore(t.Context(), filepath.Join(data, "knowledgebase.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	unit, err := newUnit(store)
+	unit, err := newUnit(data)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,14 +46,9 @@ func openKnowledge(t *testing.T, data string, embed embed) map[string]frame.Serv
 	if err != nil {
 		t.Fatal(err)
 	}
-	lifetime := frame.NewLifetime(t.Context())
-	t.Cleanup(func() {
-		_, closeErr := lifetime.Close(context.Background())
-		if err := errors.Join(closeErr, store.db.Close()); err != nil {
-			t.Error(err)
-		}
-	})
-	prepared, err := unit.Open(t.Context(), backend.Setup{Lifetime: lifetime, Host: host})
+	setup, _ := backendtest.NewSetup(t)
+	setup.Host = host
+	prepared, err := unit.Open(t.Context(), setup)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -177,7 +168,7 @@ func TestTypedToolAndContextEntriesRetrieveThroughTheSameHostEmbedding(t *testin
 		if _, err := contracts.Import.Command(owner, knowledgebase, "import-private", private); err != nil {
 			t.Fatal(err)
 		}
-		db, err := sql.Open("sqlite", filepath.Join(data, "knowledgebase.db"))
+		db, err := sql.Open("sqlite", filepath.Join(data, databaseFile))
 		if err != nil {
 			t.Fatal(err)
 		}

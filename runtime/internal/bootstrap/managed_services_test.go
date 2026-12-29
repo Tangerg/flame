@@ -110,8 +110,16 @@ func requirePrivateDataAfterUninstall(r *poMCPRuntime, cfg assemblyConfig, list 
 	if result := r.invoke(delivery.PluginsCall, list, ""); !errors.Is(result.Failure, protocol.ErrSourceChanged) {
 		t.Fatalf("query against uninstalled owner: %v", result.Failure)
 	}
-	if _, err := os.Stat(filepath.Join(cfg.stores.DataDirectory, "plugins", "data", id, database)); err != nil {
+	r.close()
+	path := filepath.Join(cfg.stores.DataDirectory, "plugins", "data", id, database)
+	if _, err := os.Stat(path); err != nil {
 		t.Fatalf("uninstall discarded private data: %v", err)
+	}
+	// A normal shutdown leaves the last writes in the retained database.
+	for _, suffix := range []string{"-wal", "-shm"} {
+		if _, err := os.Stat(path + suffix); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("expected %s%s to be gone after shutdown, stat returned %v", database, suffix, err)
+		}
 	}
 }
 

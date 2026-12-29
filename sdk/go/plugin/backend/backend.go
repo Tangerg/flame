@@ -16,15 +16,15 @@ import (
 	"github.com/Tangerg/flame/sdk/go/plugin/process"
 )
 
-// Main runs serve as the backend of a plugin until it returns or the process is
-// told to stop. Meanwhile no other process holds the data directory. If serve
-// fails, Main logs the error and exits with status 1.
-func Main(serve func(ctx context.Context, dataDirectory string) error) {
+// Main leases the plugin's data directory and serves the declared unit.
+// Open resources in Unit.Prepare so the activation can close them before
+// the runner terminates the process.
+func Main(declare func(dataDirectory string) (Unit, error)) {
 	data := os.Getenv(process.DataVariable)
 	// The backends of all plugins write to one log.
 	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stderr, nil)).With("plugin", os.Getenv(process.NameVariable)))
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	err := run(ctx, data, serve)
+	err := run(ctx, data, declare)
 	stop()
 	if err != nil {
 		slog.Error("the backend stopped", "data", data, "error", err)
@@ -32,7 +32,7 @@ func Main(serve func(ctx context.Context, dataDirectory string) error) {
 	}
 }
 
-func run(ctx context.Context, data string, serve func(context.Context, string) error) (err error) {
+func run(ctx context.Context, data string, declare func(string) (Unit, error)) (err error) {
 	if !filepath.IsAbs(data) {
 		return fmt.Errorf("backend: %s must be absolute", process.DataVariable)
 	}
@@ -41,5 +41,9 @@ func run(ctx context.Context, data string, serve func(context.Context, string) e
 		return err
 	}
 	defer func() { err = errors.Join(err, lease.Release()) }()
-	return serve(ctx, data)
+	unit, err := declare(data)
+	if err != nil {
+		return err
+	}
+	return Serve(ctx, unit)
 }

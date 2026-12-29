@@ -1,18 +1,5 @@
 package main
 
-import (
-	"context"
-	"path/filepath"
+import "github.com/Tangerg/flame/sdk/go/plugin/backend"
 
-	"github.com/Tangerg/flame/sdk/go/plugin/backend"
-)
-
-func run(ctx context.Context, data string) error {
-	unit, err := newUnit(filepath.Join(data, "scratch"))
-	if err != nil {
-		return err
-	}
-	return backend.Serve(ctx, unit)
-}
-
-func main() { backend.Main(run) }
+func main() { backend.Main(newUnit) }

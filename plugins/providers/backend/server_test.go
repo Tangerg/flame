@@ -12,7 +12,7 @@ import (
 	"testing"
 
 	"github.com/Tangerg/flame/sdk/go/extension"
-	"github.com/Tangerg/flame/sdk/go/plugin/backend"
+	"github.com/Tangerg/flame/sdk/go/plugin/backendtest"
 	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
 	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
@@ -28,13 +28,8 @@ func openProvider(t *testing.T) frame.Service {
 	if err != nil {
 		t.Fatal(err)
 	}
-	lifetime := frame.NewLifetime(t.Context())
-	t.Cleanup(func() {
-		if _, err := lifetime.Close(context.Background()); err != nil {
-			t.Error(err)
-		}
-	})
-	prepared, err := unit.Open(t.Context(), backend.Setup{Lifetime: lifetime})
+	setup, _ := backendtest.NewSetup(t)
+	prepared, err := unit.Open(t.Context(), setup)
 	if err != nil {
 		t.Fatal(err)
 	}

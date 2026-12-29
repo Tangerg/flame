@@ -12,27 +12,27 @@ import (
 
 const contribution = "goal-workflow"
 
-func run(ctx context.Context, _ string) error {
+func newUnit(_ string) (backend.Unit, error) {
 	contract, err := goalcontract.Contract()
 	if err != nil {
-		return err
+		return backend.Unit{}, err
 	}
 	method, err := goalcontract.DecideMethod()
 	if err != nil {
-		return err
+		return backend.Unit{}, err
 	}
 	decider, err := method.ImplementQuery(func(_ context.Context, request goalworkflow.Request) (goalworkflow.Decision, error) {
 		return decide(request), nil
 	})
 	if err != nil {
-		return err
+		return backend.Unit{}, err
 	}
-	return backend.Serve(ctx, backend.Unit{
+	return backend.Unit{
 		Contributions: map[string]*plugincontract.Capability{contribution: contract},
 		Prepare: func(context.Context, backend.Setup) (backend.Prepared, error) {
 			return backend.Prepared{Contributions: map[string][]frame.Implementation{contribution: {decider}}}, nil
 		},
-	})
+	}, nil
 }
 
-func main() { backend.Main(run) }
+func main() { backend.Main(newUnit) }

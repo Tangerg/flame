@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"path/filepath"
 
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
@@ -10,7 +11,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/plugin/runmaintenance"
 	"github.com/Tangerg/flame/sdk/go/plugin/skillprovider"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
-	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 	frame "github.com/Tangerg/frame/sdk/go"
 	"github.com/Tangerg/scope/core/chatclient"
 )
@@ -21,24 +21,27 @@ const (
 	archiveContribution  = "skills-archive"
 )
 
-func openDatabase(ctx context.Context, path string) (framesqlite.Database, error) {
-	return framesqlite.OpenSchema(ctx, path, []string{pluginstorage.CommandsSchema, reviewsSchema, openReviewsSchema, complexRunsSchema})
-}
-
-func newUnit(db framesqlite.Database) (backend.Unit, error) {
+func newUnit(data string) (backend.Unit, error) {
 	provider, providerErr := skillprovider.Contract()
 	afterRun, afterRunErr := runmaintenance.Contract()
 	complete, completeErr := runmaintenance.CompleteMethod()
-	reviews, reviewsErr := reviewMethods(db)
 	discovery, discoveryErr := discoveryQuery()
-	if err := errors.Join(providerErr, afterRunErr, completeErr, reviewsErr, discoveryErr); err != nil {
+	if err := errors.Join(providerErr, afterRunErr, completeErr, discoveryErr); err != nil {
 		return backend.Unit{}, err
 	}
 	return backend.Unit{
 		Contributions: map[string]*plugincontract.Capability{
 			providerContribution: provider, learningContribution: afterRun, archiveContribution: afterRun,
 		},
-		Prepare: func(_ context.Context, setup backend.Setup) (backend.Prepared, error) {
+		Prepare: func(ctx context.Context, setup backend.Setup) (backend.Prepared, error) {
+			db, err := pluginstorage.Open(ctx, setup, filepath.Join(data, "skills.db"), reviewsSchema, openReviewsSchema, complexRunsSchema)
+			if err != nil {
+				return backend.Prepared{}, err
+			}
+			reviews, err := reviewMethods(db)
+			if err != nil {
+				return backend.Prepared{}, err
+			}
 			model, err := chatclient.New(pluginsdk.HostModel{Host: setup.Host})
 			if err != nil {
 				return backend.Prepared{}, err

@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"path/filepath"
 
 	rpc "github.com/Tangerg/flame/plugins/knowledgebase/internal/contract"
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/knowledge"
@@ -48,14 +49,12 @@ const (
 const defaultModelPassages = 4
 
 const (
+	databaseFile        = "knowledgebase.db"
 	contribution        = "knowledgebase-operations"
 	contextContribution = "knowledgebase-context"
 )
 
-func newUnit(store *store) (backend.Unit, error) {
-	if store == nil {
-		return backend.Unit{}, errors.New("knowledge base: store is required")
-	}
+func newUnit(data string) (backend.Unit, error) {
 	contracts, err := rpc.NewContracts()
 	if err != nil {
 		return backend.Unit{}, err
@@ -81,7 +80,11 @@ func newUnit(store *store) (backend.Unit, error) {
 		Requirements: map[string]*plugincontract.Capability{
 			artifactSlot: artifacts,
 		},
-		Prepare: func(_ context.Context, setup backend.Setup) (backend.Prepared, error) {
+		Prepare: func(ctx context.Context, setup backend.Setup) (backend.Prepared, error) {
+			store, err := openStore(ctx, setup, filepath.Join(data, databaseFile))
+			if err != nil {
+				return backend.Prepared{}, err
+			}
 			sources := artifactSources{methods: methods, providers: setup.Requirements[artifactSlot]}
 			library, err := newLibrary(store, hostEmbedding(setup.Host), sources)
 			if err != nil {
