@@ -27,6 +27,15 @@ export function stylexPlugin() {
   let stylesheet;
   return {
     ...plugin,
+    config(...args) {
+      const overrides = plugin.config.call(this, ...args);
+      // StyleX loads imports during the crawl. Waiting for the crawl to publish
+      // prebundled imports would leave each side waiting for the other.
+      return {
+        ...overrides,
+        optimizeDeps: { ...overrides?.optimizeDeps, holdUntilCrawlEnd: false },
+      };
+    },
     configResolved(value) {
       plugin.configResolved?.(value);
       config = value;

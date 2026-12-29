@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
-import { build } from "vite";
+import { build, createServer } from "vite";
 import { parse } from "parse5";
 import * as stylex from "@stylexjs/stylex";
 import { vocab } from "@flame/ui";
@@ -180,6 +180,24 @@ test("fingerprints come from emitted asset bytes or actual bundler hash placehol
   assert(image && css);
   assert(css.source.includes(image.fileName));
   assert.equal(css.fileName, `assets/${hash(css.source)}.css`);
+});
+
+test("the lab entry loads from a cold StyleX dependency cache", { timeout: 10_000 }, async (t) => {
+  const cacheDir = await mkdtemp(join(tmpdir(), "flame-web-deps-"));
+  let server;
+  t.after(async () => {
+    await server?.close();
+    await rm(cacheDir, { recursive: true, force: true });
+  });
+  server = await createServer({
+    root: import.meta.dirname,
+    configFile: join(import.meta.dirname, "vite.lab.config.ts"),
+    cacheDir,
+    server: { middlewareMode: true, hmr: false, watch: null, preTransformRequests: false },
+    optimizeDeps: { entries: [], include: ["@stylexjs/stylex"] },
+  });
+  const entry = await server.transformRequest("/lab/fixture.ts");
+  assert.ok(entry?.code);
 });
 
 test("StyleX publishes independent complete content-addressed CSS without mutating base CSS", async (t) => {
