@@ -51,6 +51,7 @@ export function absolute(value: string): boolean {
 
 export function configuration(environment: NodeJS.ProcessEnv): Configuration {
   const issues: string[] = [];
+  // ENGINE_SETTINGS has one entry for every tool, so the loop fills this record.
   const tools = {} as Record<Tool, string>;
   for (const [tool, setting] of Object.entries(ENGINE_SETTINGS) as Array<
     [Tool, string]

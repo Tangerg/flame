@@ -16,10 +16,14 @@ type ReferenceElement = {
 const isElement = (node: Tree): node is ReferenceElement =>
   node.type === "element";
 
+type Text = Tree & { value: string };
+
+const isText = (node: Tree): node is Text => node.type === "text";
+
 function textOf(tree: Tree): string {
   let text = "";
-  visit(tree, "text", (node) => {
-    text += (node as unknown as { value: string }).value;
+  visit(tree, isText, ({ value }) => {
+    text += value;
   });
   return text;
 }

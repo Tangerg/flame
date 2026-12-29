@@ -72,13 +72,16 @@ export interface ModalContainerProps<
   size?: Variants["size"];
 }
 
+/** What Base UI's two dialogs have in common: each takes only handles of its own kind. */
+interface DialogBase {
+  Root: (props: Omit<BaseDialog.Root.Props, "handle">) => ReactNode;
+  Trigger: (props: Omit<BaseDialog.Trigger.Props, "handle">) => ReactNode;
+}
+
 // Modal and AlertDialog differ only in their Base UI root and trigger and in HeroUI's slot classes.
 function dialogComponent<Variants extends DialogVariants>(
   variants: (props?: Variants) => Slots,
-  base: {
-    Root: (props: BaseDialog.Root.Props) => ReactNode;
-    Trigger: typeof BaseDialog.Trigger;
-  },
+  base: DialogBase,
   {
     block,
     dismissal: defaultDismissal,
@@ -94,7 +97,7 @@ function dialogComponent<Variants extends DialogVariants>(
     onOpenChange,
     onOpenChangeComplete,
     ...ownProps
-  }: BaseDialog.Root.Props) {
+  }: ModalProps) {
     // The backdrop owns HeroUI's dismissal props; Base UI reads them on the root.
     const [dismissal, setDismissal] = useState(defaultDismissal);
     const presence = use(DialogPresenceContext);
@@ -380,7 +383,7 @@ function isShown(element: HTMLElement): boolean {
   return visibility !== "hidden" && visibility !== "collapse";
 }
 
-export type ModalProps = BaseDialog.Root.Props;
+export type ModalProps = Omit<BaseDialog.Root.Props, "handle">;
 
 export const Modal = dialogComponent<ModalVariants>(modalVariants, BaseDialog, {
   block: "modal",
@@ -408,13 +411,9 @@ function AlertDialogIcon({
 }
 
 export const AlertDialog = Object.assign(
-  dialogComponent<AlertDialogVariants>(
-    alertDialogVariants as unknown as (props?: AlertDialogVariants) => Slots,
-    BaseAlertDialog as unknown as typeof BaseDialog,
-    {
-      block: "alert-dialog",
-      dismissal: { isDismissable: false, isKeyboardDismissDisabled: true },
-    },
-  ),
+  dialogComponent<AlertDialogVariants>(alertDialogVariants, BaseAlertDialog, {
+    block: "alert-dialog",
+    dismissal: { isDismissable: false, isKeyboardDismissDisabled: true },
+  }),
   { Icon: AlertDialogIcon },
 );

@@ -30,6 +30,7 @@ export function uiTypeLadder(basePx: number | null | undefined): UiTypeLadder {
     return Math.max(floor, floorPx, ratio > 1 ? base : 0, Math.round(base * ratio));
   }
   const prose = sizeOf("prose");
+  // The loop below names every step.
   const ladder = {} as Record<UiTypeStep, number>;
   for (const step of UI_TYPE_STEPS) {
     ladder[step] = sizeOf(step, STEPS[step].aboveProse ? prose + 1 : 0);

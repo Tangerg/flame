@@ -455,14 +455,17 @@ export function createContextDockStore() {
           if (error) useContextDockStore.setState(emptyDockState());
         },
         merge: (persisted, current) =>
-          rehydrateOrDefault(CONTEXT_DOCK_STORAGE_KEY, contextDockPersistSchema, (data) => ({
-            inactiveSessions: new Map<string, ContextDockSessionScope>(
-              data.sessionScopes.map(([sessionId, scope]) => [
-                sessionId,
-                restorePersistedScope(scope),
-              ]),
-            ),
-          }))(persisted, { ...current, ...emptyDockState() }),
+          rehydrateOrDefault(
+            CONTEXT_DOCK_STORAGE_KEY,
+            contextDockPersistSchema.transform(({ sessionScopes }) => ({
+              inactiveSessions: new Map(
+                sessionScopes.map(([sessionId, scope]) => [
+                  sessionId,
+                  restorePersistedScope(scope),
+                ]),
+              ),
+            })),
+          )(persisted, { ...current, ...emptyDockState() }),
       },
     ),
   );

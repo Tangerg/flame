@@ -2,27 +2,35 @@ import { selectionTransition } from "@flame/ui";
 import { type Transition } from "motion/react";
 import { useMemo } from "react";
 import { useAppearanceProjection, type AppearanceProjection } from "@/lib/appearance";
+
+type Pace = "fastMs" | "mediumMs" | "slowMs";
+
 function createMotion(appearance: AppearanceProjection) {
-  function scaled(duration: "fastMs" | "mediumMs" | "slowMs"): Transition {
-    const t = {} as Transition;
-    Object.defineProperty(t, "duration", {
-      enumerable: true,
-      get: () => (appearance.read().motion[duration] / 1000) * appearance.read().motionScale,
-    });
-    Object.defineProperty(t, "ease", {
-      enumerable: true,
-      get: () => appearance.read().motion.easeOut,
-    });
-    return t;
+  function secondsAt(pace: Pace): number {
+    const { motion, motionScale } = appearance.read();
+    return (motion[pace] / 1000) * motionScale;
   }
 
-  function scaledSpring(duration: "fastMs" | "mediumMs" | "slowMs"): Transition {
-    const t = { type: "spring", bounce: 0 } as Transition;
-    Object.defineProperty(t, "duration", {
-      enumerable: true,
-      get: () => (appearance.read().motion[duration] / 1000) * appearance.read().motionScale,
-    });
-    return t;
+  // Components keep these objects, so each animation reads the motion settings when it starts.
+  function scaled(pace: Pace): Transition {
+    return {
+      get duration() {
+        return secondsAt(pace);
+      },
+      get ease() {
+        return appearance.read().motion.easeOut;
+      },
+    };
+  }
+
+  function scaledSpring(pace: Pace): Transition {
+    return {
+      type: "spring",
+      bounce: 0,
+      get duration() {
+        return secondsAt(pace);
+      },
+    };
   }
 
   const disclosureTransition: Transition = scaled("mediumMs");

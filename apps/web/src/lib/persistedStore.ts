@@ -53,10 +53,9 @@ export class ScopedPersistence<State> {
   }
 }
 
-export function rehydrateOrDefault<Persisted, Restored extends object = Persisted & object>(
+export function rehydrateOrDefault<Restored extends object>(
   storageKey: string,
-  schema: ZodType<Persisted>,
-  project: (persisted: Persisted) => Restored = (persisted) => persisted as unknown as Restored,
+  schema: ZodType<Restored>,
 ) {
   return <State extends Restored>(persisted: unknown, current: State): State => {
     if (persisted === undefined) return current;
@@ -65,7 +64,7 @@ export function rehydrateOrDefault<Persisted, Restored extends object = Persiste
       console.warn(`[${storageKey}] discarding corrupted payload:`, parsed.error.issues);
       return current;
     }
-    return { ...current, ...project(parsed.data) };
+    return { ...current, ...parsed.data };
   };
 }
 
