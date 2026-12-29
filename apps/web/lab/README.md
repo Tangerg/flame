@@ -406,8 +406,9 @@ captured link:
   pending diagram and chart. Change Quantity to 0 before Radius arrives.
   The unavailable radius must leave the total at 0. Restore 2 and check
   the circle and USD 18 recover. Check narrow and wide widths and motion off.
-- In `scopes&stream`, wait for the Notes tab to become available, type
-  a note and close the block. Check the active tab, note and focus.
+- In `scopes&stream&lines`, type in Notes while Summary is still pending.
+  When Summary arrives and again at close, Notes must remain selected with
+  the same note and focus. Switch to Summary and back using the keyboard.
   In `validation&stream` open the dialog and edit its note before closing
   the block. In `stream`, toggle Checklist, then collapse and reopen
   Before purchasing while the rest of the view arrives.

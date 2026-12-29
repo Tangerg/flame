@@ -85,7 +85,30 @@ The first snapshot reporting a successful core load gives
 `firstSkillReadyMs`. Its interval to the first fence includes further
 model calls and transport. `skillToolMs` and `resourceToolMs` sum the
 Runtime's own execution intervals for successful reads. An absent
-timestamp leaves the measurement unobserved.
+timestamp leaves the measurement unobserved. `firstSnapshotMs` and
+`lastResourceReadyMs` time the first snapshot and the snapshot showing
+the last successful GenUI page read. `distinctResources` counts distinct
+successful paths. `repeatReads` counts extra reads of an already loaded path.
+`betweenReadsMs` measures the gaps between consecutive successful reads
+on the Runtime clock. It includes work other than reading. An overlapping
+or untimed pair has no gap sample.
+
+For a breakdown by model request, export the original Session as a private
+Runtime trajectory after it settles. Treat the file like a full conversation.
+Join it to an evaluation report locally.
+
+```sh
+node tooling/genui/evaluate.mjs --with-trajectory session.trajectory.json < report.ndjson > timed.ndjson
+```
+
+The join checks Session, history, Run and model. `modelRounds` keeps
+request offsets from Run creation, durations, time to first provider
+output and token figures. `runToModelMs` and `lastModelStartMs` refer
+to the first and last interaction requests. `firstModelOutputMs` and
+`lastModelOutputMs` are durations from the respective request start.
+Provider output can contain reasoning or a tool request. Keep these
+measurements separate from preview text arrival. No message, request
+body, tool arguments or draft is taken from the trajectory.
 
 ## Compare historical answers
 
@@ -160,7 +183,10 @@ dependencies arrived in a chunk before closure. `firstEligibleMs` is that
 chunk's arrival time. `textToEligibleMs` starts with the first text, while `openToEligibleMs` starts at `firstEditableOpenMs` for this same block. `eligibleLeadMs` measures the remaining time to the
 same closing fence. A single-chunk block contributes a negative observation
 to early coverage and no lead sample. A missing preview contributes
-neither. `streamFailures` identifies blocks that passed whole-source
+neither. `firstDeclarationMs` times the first strictly admitted root of
+that editable block, including a root delivered at closure. `editableChunks`
+counts chunks from opening through closing (inclusive). `deliverySpanMs`
+times those two fence boundaries. `streamFailures` identifies blocks that passed whole-source
 admission but failed during delivery. Replays never report live timings.
 
 ## Time to the first useful result
@@ -183,8 +209,10 @@ and again in another conversation in that client. Holding a chunk for
 inspection can prove early editing, but cannot measure a live lead.
 
 - Record `firstSurfaceMs` when the first meaningful content is visible,
-  `firstControlMs` when its control appears and `firstInteractiveMs` when
-  it accepts an edit. Placeholders and disabled inputs do not qualify.
+  `firstControlMs` at the first visible frame where the target is enabled,
+  editable and usable, and `firstInteractiveMs` when it accepts an edit.
+  Exclude disabled, read-only, hidden and provisional controls. Use null
+  for an inspected case that never accepted an edit.
 - Record `firstInputMs` at the accepted input event. Record `firstUsefulMs`
   at the first visible frame with the correct changed result and unit.
   Verify this result against the task, including the direction, selected
@@ -210,11 +238,52 @@ inspection can prove early editing, but cannot measure a live lead.
 
 Review bad layouts and late or missing results alongside paired medians.
 For complex tasks target a 20% shorter paired median to first useful
-result. For mounted local readings aim for p90 feedback within 100 ms.
+result. `changePercent` uses the relative difference per positive baseline.
+For mounted local readings aim for p90 feedback within 50 ms.
 Compare the same model, effort, prompt, delivery conditions and device.
 Record sample counts. A small live sample or a replay does not establish
 a general performance improvement. Treat lost edits, writes to the wrong
 record and premature external actions as release blockers.
+
+### First use, later use and reading time
+
+The `interaction` suite adds a multi-input form, a decision with a tie,
+a longer dataset, a seven-spoke wheel, Chinese composition and two
+independent blocks. Keep the seven streaming cases as a separate control.
+Record `effort`, `clientMode` (cold or warm) and requested `delayMs` for
+each comparison. The summary groups these conditions separately and
+comparison refuses mismatched conditions. Do not merge replay and live
+observations. An absent observation is different from a reviewed failure.
+
+`controlLeadMs` subtracts the first usable control from client closure.
+`controlWindowMs` clamps only the available opportunity to zero.
+`openAfterMs` counts observed windows strictly longer than 0, 300, 500
+and 1,000 ms. These counts describe opportunities. For an actual delay
+experiment, dispatch input after the chosen interval from readiness
+while the rest of the reply continues at the recorded pace. Check the
+real delay, time to correct feedback, late defaults, focus and further
+edits. Treat each delay as an experimental condition.
+Count long blocks by the matched preview delivery span of at least
+1,000 ms for the first editable fence, independent of rendering speed.
+Keep the denominators for accepted edits and correct results separate.
+
+For a local preview trace set `performance.mark("flame.session")` before
+opening a Session. Compare `flame.session.batch` and
+`flame.session.preview` with the component connection and first paint.
+Use the [Web loading trace](../../apps/web/README.md#verify) and set
+`performance.mark("flame.genui")` before the first render. Inspect
+`flame.genui.*` User Timing measures. `catalog` and `document` measure
+catalog creation and document decompression inside module evaluation.
+`grammar`, `display` and `stream` measure per-locale or per-block setup.
+`compile`, `policy` and `project` time the SDK update, admission and
+presentation for each emitted prefix.
+Clear the mark before starting new streams to stop recording.
+No tracing is enabled by default. Use one active opening at a time.
+Record `firstMountMs` at the start of component connection and
+`firstDrawMs` at the end of its first draw. Align these observations
+and any preview times to the same client request clock. An independent
+subscription can have different scheduling delays. Never add overlapping
+spans or subtract a server timestamp from a browser clock.
 
 ## Review in the client
 

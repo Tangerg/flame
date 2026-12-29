@@ -14,6 +14,7 @@ import {
 import type { ComponentModel, SurfaceModel } from "@a2ui/web_core";
 import { fieldValueSchemas, catalog } from "./catalog.ts";
 import { resetDraft } from "./functions.ts";
+import { genuiTiming } from "./timing.ts";
 import { ExpressSource, InterfaceLimit, InvalidInterface } from "./capacity.ts";
 import { admitSurface, inspectSurface } from "./policy.ts";
 import {
@@ -22,18 +23,32 @@ import {
   type SurfaceBindings,
 } from "./bindings.ts";
 
-function expressParser(catalog: CatalogApi) {
-  return new ExpressParser(catalog, undefined, undefined, {
+const grammars = new WeakMap<
+  CatalogApi,
+  { parser: ExpressParser; compiler: ExpressCompiler }
+>();
+
+function grammarFor(catalog: CatalogApi) {
+  const existing = grammars.get(catalog);
+  if (existing) return existing;
+  const timing = genuiTiming();
+  const parser = new ExpressParser(catalog, undefined, undefined, {
     progressiveKeys: [
       ...DEFAULT_EXPRESS_PROGRESSIVE_KEYS,
       "label",
       "description",
     ],
   });
+  const grammar = { parser, compiler: new ExpressCompiler(catalog) };
+  grammars.set(catalog, grammar);
+  timing?.("grammar");
+  return grammar;
 }
 
-// The SDK may include the whole answer in an error. Keep only the category
-// and location for diagnostics. The exact source stays in the message.
+/**
+ * The SDK may include the whole answer in an error. Keep only the category
+ * and location for diagnostics. The exact source stays in the message.
+ */
 export function diagnostic(error: unknown) {
   if (error instanceof InvalidInterface) {
     const kind =
@@ -66,40 +81,50 @@ export function diagnostic(error: unknown) {
   };
 }
 
-const parser = expressParser(catalog);
-const compiler = new ExpressCompiler(catalog);
-
 // A later declaration can turn a previously resolved expression into a
 // component ID. The compiled graph no longer records the overwritten name.
-function recordNames(source: string, names: Set<string>) {
+function recordNames(
+  compiler: ExpressCompiler,
+  source: string,
+  names: Set<string>,
+) {
   const statements = compiler.parseStatements(source, true, false);
   for (const [kind, name] of statements) {
     if (kind !== "ASSIGN" || name.startsWith("$")) continue;
-    if (names.has(name))
+    if (names.has(name)) {
       throw new InvalidBinding(
         "components and expressions must have distinct names",
       );
+    }
     names.add(name);
   }
 }
 
+/** Only a prefix with resolved bindings can expose new edits. */
 export type Presentation = (
   surface: SurfaceModel,
   through: number,
   bindings?: SurfaceBindings,
 ) => void;
 
-// feed() combines complete statements and automatically healed strings.
-// Only a strict parse of the actual bytes can authorize new interactions.
+/**
+ * feed() combines complete statements and automatically healed strings.
+ * Only a strict parse of the actual bytes can authorize new interactions.
+ */
 export class ExpressBlock {
+  readonly #timing = genuiTiming();
+  readonly #compiler: ExpressCompiler;
   readonly #stream: ResponseStream;
   readonly #source = new ExpressSource();
   readonly #names = new Set<string>();
   #lineStart = 0;
 
-  constructor(allowed = catalog) {
-    const reader = allowed === catalog ? parser : expressParser(allowed);
-    this.#stream = reader.openStream({ wrapped: false });
+  constructor(allowed: CatalogApi = catalog) {
+    const { compiler, parser } = grammarFor(allowed);
+    this.#compiler = compiler;
+    this.#timing?.();
+    this.#stream = parser.openStream({ wrapped: false });
+    this.#timing?.("stream");
   }
 
   update(
@@ -108,14 +133,32 @@ export class ExpressBlock {
     present: Presentation,
     isEdited?: Edited,
   ) {
-    const suffix = this.#source.extend(text);
+    const timing = this.#timing;
     const stream = this.#stream;
+    function publish(
+      through: number,
+      stage: "provisional" | "declared" | "closed",
+    ) {
+      timing?.("compile");
+      const final = stage === "closed";
+      const surface = inspectSurface(stream.state, final);
+      if (!surface) return;
+      const bindings =
+        stage === "provisional"
+          ? undefined
+          : admitSurface(surface, final, final ? undefined : isEdited);
+      timing?.("policy");
+      present(surface, through, bindings);
+      timing?.("project");
+    }
+
+    timing?.();
+    const suffix = this.#source.extend(text);
     if (closed) {
       if (suffix) stream.feed(suffix);
       stream.close();
-      recordNames(text.slice(this.#lineStart), this.#names);
-      const surface = inspectSurface(stream.state, true)!;
-      present(surface, text.length, admitSurface(surface, true));
+      recordNames(this.#compiler, text.slice(this.#lineStart), this.#names);
+      publish(text.length, "closed");
       return;
     }
     if (!suffix) return;
@@ -123,13 +166,10 @@ export class ExpressBlock {
     const end = this.#checkpoint(text, suffix, start);
     if (end > start) {
       stream.feed(text.slice(start, end));
-      const surface = inspectSurface(stream.state, false);
-      if (surface)
-        present(surface, end, admitSurface(surface, false, isEdited));
+      publish(end, "declared");
     }
     if (end < text.length && stream.feed(text.slice(end)).length) {
-      const surface = inspectSurface(stream.state, false);
-      if (surface) present(surface, text.length);
+      publish(text.length, "provisional");
     }
   }
 
@@ -156,6 +196,7 @@ export class ExpressBlock {
     const newline = text[end - 1] === "\n";
     try {
       recordNames(
+        this.#compiler,
         text.slice(this.#lineStart, end),
         newline ? this.#names : new Set(this.#names),
       );
@@ -168,6 +209,7 @@ export class ExpressBlock {
   }
 }
 
+/** Identifies potential local edits before checking whether their bindings are ready. */
 export function declaresEdit({ type, properties }: ComponentModel): boolean {
   return (
     properties.visible !== false &&
@@ -179,8 +221,10 @@ export function declaresEdit({ type, properties }: ComponentModel): boolean {
   );
 }
 
-// Authoring and offline capture review use the renderer's admission path,
-// without installing views or action handlers.
+/**
+ * Authoring and offline capture review use the renderer's admission path,
+ * without installing views or action handlers.
+ */
 export function validateBlock(source: string, allowed: typeof catalog) {
   const components: string[] = [];
   const capabilities = new Set<string>();
@@ -190,8 +234,9 @@ export function validateBlock(source: string, allowed: typeof catalog) {
     for (const component of surface.componentsModel.values) {
       const { type, properties } = component;
       components.push(type);
-      if (properties.visible === false || properties.disabled === true)
+      if (properties.visible === false || properties.disabled === true) {
         continue;
+      }
       if (declaresEdit(component)) capabilities.add("edit");
       if (properties.playback) capabilities.add("playback");
       if (properties.handle) capabilities.add("drag");

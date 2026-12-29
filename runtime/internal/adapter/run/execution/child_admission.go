@@ -80,7 +80,7 @@ func (i *interactionSession) reserveChildRun(ctx context.Context, managed *manag
 	}
 	request, receipt := runs.NewChildRunReservationRequest()
 	bound, cancel := i.lifetime.bind(ctx)
-	err := i.lifetime.sendAuthoritative(bound, runs.ExecutorEvent{Member: member, Payload: request})
+	err := i.lifetime.publish(bound, runs.ExecutorEvent{Member: member, Payload: request})
 	cancel()
 	if err != nil {
 		return runs.ChildRunBinding{}, err
