@@ -1,6 +1,5 @@
-import { type MessageRoleSpec } from "@/features/chat/public/messageRoles";
 import { definePlugin } from "@/extensions/definePlugin";
-import { MESSAGE_ROLE } from "@/features/chat/public/messageRoles";
+import { type MessageRoleSpec, MESSAGE_ROLE } from "@/features/chat/public/messageRoles";
 function defaultMessageRoles(): MessageRoleSpec[] {
   return [
     {

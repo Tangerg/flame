@@ -3,7 +3,7 @@ import { useId, useState } from "react";
 import type { AnswerDecision } from "@flame/runtime-client/wire";
 import { ChoiceList, RequestCard, Steps } from "@flame/ui";
 import { space, type as typeStep } from "@flame/ui/tokens.stylex";
-import { type AnswerContent } from "@/features/agent/public/hitl";
+import type { AnswerContent } from "@/features/agent/public/hitl";
 import { useRequestAnswer } from "@/features/chat/message/application/questionRequest";
 import { useT, type MessageKey } from "@/lib/i18n/index";
 import type { QuestionProps } from "./questionProps";

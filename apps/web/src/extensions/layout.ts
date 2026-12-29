@@ -1,7 +1,6 @@
-import { type ComponentType } from "react";
-import { defineExtensionPoint } from "@/extensions/contracts";
-import { useMemo } from "react";
-import { useContributions } from "@/extensions/kernel";
+import { defineExtensionPoint } from "./contracts";
+import { type ComponentType, useMemo } from "react";
+import { useContributions } from "./kernel";
 import { createPointSubIndex } from "@/extensions/selectors/extensions";
 export interface LayoutSlotSpec {
   id: string;

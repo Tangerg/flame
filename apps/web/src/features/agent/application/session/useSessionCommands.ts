@@ -2,7 +2,7 @@ import { useCallback } from "react";
 import { useAgentDependencies } from "../agentContext";
 import type { HistoryPreview } from "@flame/runtime-client/wire";
 import type { ObservedSession } from "@/features/agent/public/sessionView";
-import { type AgentRuntimeGateway, type SessionForkReview } from "../runtimeGateway";
+import type { AgentRuntimeGateway, SessionForkReview } from "../runtimeGateway";
 import { reportSessionError } from "./reportSessionError";
 import { forkSession, previewSessionFork } from "./forkSession";
 import { knownAgentSessions } from "./sessionQueries";

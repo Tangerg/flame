@@ -1,5 +1,5 @@
-import { type AppearancePreferencePort } from "@/features/theme/application/appearancePreference";
-import { paletteThemePlugin } from "@/features/theme/themes/paletteThemePlugin";
+import type { AppearancePreferencePort } from "@/features/theme/application/appearancePreference";
+import { paletteThemePlugin } from "./paletteThemePlugin";
 export default function createThemePlugin(preference: AppearancePreferencePort) {
   return paletteThemePlugin(preference, "flame.builtin.color-theme-light", () => ({
     id: "light",

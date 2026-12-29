@@ -1,10 +1,10 @@
 import { isErrorType } from "@flame/runtime-client";
 import type { SessionModel } from "@flame/runtime-client/wire";
 import { lostConnection } from "@/features/agent/application/acrossConnections";
-import { type AgentDependencies } from "@/features/agent/application/agentDependencies";
-import { reportSessionError } from "@/features/agent/application/session/reportSessionError";
-import { type AgentSessionViewPort } from "@/features/agent/application/session/sessionAccess";
-import { rememberAgentSession } from "@/features/agent/application/session/sessionQueries";
+import type { AgentDependencies } from "@/features/agent/application/agentDependencies";
+import { reportSessionError } from "./reportSessionError";
+import type { AgentSessionViewPort } from "./sessionAccess";
+import { rememberAgentSession } from "./sessionQueries";
 import { ASYNC_OWNERSHIP_RETIRED, settleBeforeAbort } from "@/lib/asyncOwnership";
 import { replaceCachedRead } from "@/lib/queryClient";
 

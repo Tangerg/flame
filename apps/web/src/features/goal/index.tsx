@@ -1,12 +1,12 @@
-import { type AgentAccess } from "@/features/agent/public/agent";
-import { type ComposerAccess } from "@/features/composer/public/composer";
-import { type RuntimeAccess } from "@/features/connection/public/runtime";
-import { type BuiltinToolName } from "@/foundation/protocolValues.generated";
-import { type FlameClient } from "@flame/runtime-client";
-import { wasGenerationRetired } from "@/lib/asyncOwnership";
+import type { AgentAccess } from "@/features/agent/public/agent";
+import type { ComposerAccess } from "@/features/composer/public/composer";
+import type { RuntimeAccess } from "@/features/connection/public/runtime";
+import type { BuiltinToolName } from "@/foundation/protocolValues.generated";
+import type { FlameClient } from "@flame/runtime-client";
+import { wasGenerationRetired, GenerationRetiredError } from "@/lib/asyncOwnership";
 import { contributeLayout } from "@/extensions/contributeHelpers";
 import { definePlugin } from "@/extensions/definePlugin";
-import { type NotificationFeed } from "@/features/notifications/public/notifications";
+import type { NotificationFeed } from "@/features/notifications/public/notifications";
 import { SLASH_COMMAND } from "@/features/composer/public/extensionPoints";
 import { TOOL_STANDING_SURFACE } from "@/features/chat/public/tools/types";
 import { t } from "@/lib/i18n/index";
@@ -19,8 +19,7 @@ import { runtimeCapability } from "@/features/connection/public/capabilities";
 
 import { focusComposer } from "@/features/composer/public/focus";
 import { runtimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
-import { type Goals } from "@/features/goal/application/goals";
-import { GenerationRetiredError } from "@/lib/asyncOwnership";
+import type { Goals } from "@/features/goal/application/goals";
 import { createGoalComposerCommand } from "@/features/goal/application/goalComposerCommand";
 import {
   GOAL_MATERIAL,

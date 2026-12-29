@@ -1,5 +1,5 @@
-import { type AgentDependencies } from "@/features/agent/application/agentDependencies";
-import { refreshAgentSessionProjection } from "@/features/agent/application/session/refreshSessionProjection";
+import type { AgentDependencies } from "@/features/agent/application/agentDependencies";
+import { refreshAgentSessionProjection } from "./refreshSessionProjection";
 
 export async function synchronizeRewrittenSessionView(
   agentAccess: AgentDependencies,

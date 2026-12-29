@@ -19,11 +19,11 @@ import type {
   Effect,
   Request,
 } from "@flame/runtime-client/wire";
-import { type RollbackScope } from "@/foundation/protocolValues.generated";
+import type { RollbackScope } from "@/foundation/protocolValues.generated";
 export type { RollbackScope };
 import type { AgentPlan, AgentRunView, ObservedSession } from "@/features/agent/public/sessionView";
 import type { RunAdmission } from "@flame/runtime-client";
-import { type AgentSessionSummary } from "@/features/agent/application/session/sessionQueries";
+import type { AgentSessionSummary } from "@/features/agent/application/session/sessionQueries";
 export type AgentSteerInput = { runId: string; userItemId: string; input: DraftPart[] };
 
 export interface AgentSessionSnapshot {

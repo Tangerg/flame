@@ -1,8 +1,7 @@
 import { Alert as AlertGlyph } from "@flame/icons/react";
 import { handoffFocus, Alert, Icon, Button } from "@flame/ui";
 import { Trans, useT } from "@/lib/i18n/index";
-import { type ErrorInfo, type ReactNode } from "react";
-import { Component, useRef } from "react";
+import { type ErrorInfo, type ReactNode, Component, useRef } from "react";
 import { FailureDetails } from "@/ui/index";
 import { failureDiagnostics } from "@/lib/diagnostics";
 import { reportPluginError } from "@/extensions/errors";

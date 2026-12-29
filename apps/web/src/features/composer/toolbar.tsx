@@ -7,7 +7,7 @@ import { InsertMenu, ModeMenu } from "@flame/ui";
 import { iconGlyph, type IconName } from "@/ui/icons/index";
 import { imageFiles } from "@/features/composer/adapters/imageFiles";
 import { ComposerCapabilities } from "@/features/composer/ui/composerCapabilities";
-import { StarterItems } from "@/features/composer/starters";
+import { StarterItems } from "./starters";
 import {
   APPROVAL_MODE_LABEL_KEY,
   describeApprovalMode,

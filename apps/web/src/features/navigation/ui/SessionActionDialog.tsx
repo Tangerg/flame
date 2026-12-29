@@ -1,6 +1,6 @@
 import { createElement, useMemo } from "react";
 import { localizedText, type CapturedSession } from "@flame/component-sdk";
-import { type SessionActionSpec } from "@/features/navigation/public/sessionActions";
+import type { SessionActionSpec } from "@/features/navigation/public/sessionActions";
 import { PluginBoundary } from "@/extensions/host/PluginBoundary";
 import { Waiting } from "@/ui/deferred";
 import { ContentDialog, SkeletonForm } from "@flame/ui";

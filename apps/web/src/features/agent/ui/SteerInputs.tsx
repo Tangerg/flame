@@ -3,7 +3,7 @@ import { vocab } from "@flame/ui";
 import { radius, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { useAgentDependencies } from "@/features/agent/application/agentContext";
 import { steerInputFeedback } from "@/features/agent/application/view/steerInputFeedback";
-import { SteerInputStatus } from "@/features/agent/ui/SteerInputStatus";
+import { SteerInputStatus } from "./SteerInputStatus";
 import { Icon } from "@/ui/index";
 
 const si = stylex.create({

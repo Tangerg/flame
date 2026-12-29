@@ -1,7 +1,7 @@
-import { type IconName } from "@/ui/icons/index";
+import type { IconName } from "@/ui/icons/index";
 import { fileIconName } from "@/ui/icons/fileIcon";
-import { type ToolCall } from "@/features/agent/public/sessionView";
-import { type BuiltinToolName } from "@/foundation/protocolValues.generated";
+import type { ToolCall } from "./sessionView";
+import type { BuiltinToolName } from "@/foundation/protocolValues.generated";
 import { builtinToolName } from "@/features/agent/domain/toolCategory";
 import { leadingActivity, type Activity } from "@/features/agent/presentation/activitySummary";
 

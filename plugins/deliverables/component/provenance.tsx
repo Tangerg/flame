@@ -1,4 +1,4 @@
-import { type Translate } from "@flame/component-sdk";
+import type { Translate } from "@flame/component-sdk";
 import {
   Disclosure,
   FieldList,
@@ -10,7 +10,7 @@ import {
   Input,
 } from "@flame/ui";
 import { LIMITS } from "../contracts/limits";
-import { type Provenance } from "./types";
+import type { Provenance } from "./types";
 
 export function Source({ label, value }: { label: string; value: string }) {
   return (

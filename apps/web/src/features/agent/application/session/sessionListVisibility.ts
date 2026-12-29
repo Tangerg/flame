@@ -1,5 +1,5 @@
 import { compareRuntimeInstants } from "@flame/runtime-client";
-import { type AgentSessionSummary } from "./sessionQueries";
+import type { AgentSessionSummary } from "./sessionQueries";
 
 export type SessionListEntry = Pick<AgentSessionSummary, "id" | "status" | "lastRootOutcome">;
 export type HiddenSessions = Readonly<Record<string, string | null>>;

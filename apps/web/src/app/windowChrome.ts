@@ -1,4 +1,4 @@
-import { type ClientHost } from "@/platform/host";
+import type { ClientHost } from "@/platform/host";
 const CONTROL_GAP_PX = 6;
 
 const GUTTER_PROPERTY = "--window-controls-gutter";

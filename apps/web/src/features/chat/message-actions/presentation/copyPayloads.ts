@@ -1,4 +1,4 @@
-import { type Message } from "@/features/agent/public/sessionView";
+import type { Message } from "@/features/agent/public/sessionView";
 
 // A message copies as its own source: Markdown for a reply, the typed text for a prompt.
 // Rendered plain text comes from selecting it, which the Markdown copy owner handles.

@@ -1,6 +1,6 @@
 import { iconGlyph } from "@/ui/icons/index";
 import * as stylex from "@stylexjs/stylex";
-import { type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { compareRuntimeInstants } from "@flame/runtime-client";
 import { NavRow, PanelSection, RecordGroup, SkeletonList, vocab } from "@flame/ui";
 import { color, layout, space, type as typeStep } from "@flame/ui/tokens.stylex";

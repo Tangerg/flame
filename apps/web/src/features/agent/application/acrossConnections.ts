@@ -1,7 +1,7 @@
 import { MutationLookupError, RpcConnectionError } from "@flame/runtime-client";
-import { type AgentCommandOwner } from "@/features/agent/application/agentCommandOwner";
-import { type AgentDependencies } from "@/features/agent/application/agentDependencies";
-import { type RuntimeConnectionGeneration } from "@/features/connection/public/services";
+import type { AgentCommandOwner } from "./agentCommandOwner";
+import type { AgentDependencies } from "./agentDependencies";
+import type { RuntimeConnectionGeneration } from "@/features/connection/public/services";
 import { settleBeforeAbort } from "@/lib/asyncOwnership";
 
 type Connection = AgentDependencies["connection"];

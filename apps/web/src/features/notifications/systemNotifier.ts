@@ -1,8 +1,8 @@
 import { createStore } from "zustand/vanilla";
-import { type NotificationAuthorization } from "@flame/component-sdk/notifications";
-import {
-  type NotificationCentre,
-  type SystemNotification,
+import type { NotificationAuthorization } from "@flame/component-sdk/notifications";
+import type {
+  NotificationCentre,
+  SystemNotification,
 } from "@/features/notifications/application/notificationCentre";
 
 type AuthorizationObservation = {

@@ -1,4 +1,4 @@
-import { type Frame } from "../../contracts/content";
+import type { Frame } from "../../contracts/content";
 import {
   slideLayoutSchema,
   type ElementView,

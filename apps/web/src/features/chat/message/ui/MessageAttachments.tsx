@@ -1,7 +1,7 @@
 import type { ComponentProps } from "react";
 import type { ContentBlock, DraftFile } from "@/features/agent/public/contentBlock";
 import { useMessageSave } from "@/features/chat/public/messageSave";
-import { MESSAGE_CONTENT_CLASS } from "@/features/chat/message/ui/messageContent";
+import { MESSAGE_CONTENT_CLASS } from "./messageContent";
 import { ImageBlock } from "@/features/chat/message/ui/cards/index";
 import { useCommandAction } from "@/features/command/public/commandAction";
 import { ReferenceChip } from "@/features/composer/public/ReferenceChip";

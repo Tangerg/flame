@@ -4,7 +4,7 @@ import { Alert, CircleAlert, Stop } from "@flame/icons/react";
 import { activityLine, Disclosure, Icon, RecordBody, vocab } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
 import { describeRunFailure, isAgentRunFailure } from "@/features/agent/public/run";
-import { type AgentRunOutcome } from "@/features/agent/public/sessionView";
+import type { AgentRunOutcome } from "@/features/agent/public/sessionView";
 import { color, space, type as typeStep } from "@flame/ui/tokens.stylex";
 
 const ro = stylex.create({

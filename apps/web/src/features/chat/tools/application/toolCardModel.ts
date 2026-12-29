@@ -1,5 +1,5 @@
-import { type Translate } from "@/lib/i18n/index";
-import { type ToolCall, type ToolCallStatus } from "@/features/agent/public/sessionView";
+import type { Translate } from "@/lib/i18n/index";
+import type { ToolCall, ToolCallStatus } from "@/features/agent/public/sessionView";
 import {
   builtinToolName,
   changedFiles,
@@ -9,8 +9,8 @@ import {
   type ToolIntent,
   type ToolMetaItem,
 } from "@/features/agent/public/messagePresentation";
-import { type ToolViewOpenerSpec } from "@/features/chat/public/tools/types";
-import { type BuiltinToolName } from "@/foundation/protocolValues.generated";
+import type { ToolViewOpenerSpec } from "@/features/chat/public/tools/types";
+import type { BuiltinToolName } from "@/foundation/protocolValues.generated";
 
 export interface ToolCardModel {
   status: ToolCallStatus;

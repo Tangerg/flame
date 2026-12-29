@@ -1,4 +1,4 @@
-import { type ComponentType } from "react";
+import type { ComponentType } from "react";
 import { defineExtensionPoint } from "@/extensions/contracts";
 interface RouteSpec {
   id: string;

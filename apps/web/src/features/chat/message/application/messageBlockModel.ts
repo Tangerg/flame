@@ -1,8 +1,8 @@
 import type { Request } from "@flame/runtime-client/wire";
-import { type ContentBlock } from "@/features/agent/public/contentBlock";
-import { type Message, type ToolCall } from "@/features/agent/public/sessionView";
-import { type TranscriptRow } from "@/features/agent/public/conversation";
-import { type MessageActionMaterialization } from "@/features/chat/message-actions/public/messageActions";
+import type { ContentBlock } from "@/features/agent/public/contentBlock";
+import type { Message, ToolCall } from "@/features/agent/public/sessionView";
+import type { TranscriptRow } from "@/features/agent/public/conversation";
+import type { MessageActionMaterialization } from "@/features/chat/message-actions/public/messageActions";
 import { builtinToolName } from "@/features/agent/public/messagePresentation";
 import { agentRunIsFinished } from "@/features/agent/public/runPresentation";
 export function narratedBlocks(

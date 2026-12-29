@@ -6,8 +6,9 @@ import {
   APPROVAL_MODE_LABEL_KEY,
   describeApprovalMode,
   describeApprovalModeGates,
+  type ApprovalMode,
+  type Policy,
 } from "@/features/agent/public/approvalPolicy";
-import { type ApprovalMode, type Policy } from "@/features/agent/public/approvalPolicy";
 import { useCommandAction } from "@/features/command/public/commandAction";
 import { useRuntime } from "@/features/connection/public/runtime";
 import { runtimeCommandsAvailable } from "@/features/connection/public/serviceStatus";

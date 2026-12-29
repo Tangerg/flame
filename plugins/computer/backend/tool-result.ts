@@ -1,8 +1,8 @@
-import {
-  type ToolBlock,
-  type ToolCitation,
-  type ToolMedia,
-  type ToolResult,
+import type {
+  ToolBlock,
+  ToolCitation,
+  ToolMedia,
+  ToolResult,
 } from "@flame/backend-sdk";
 import {
   CallToolResultSchema,

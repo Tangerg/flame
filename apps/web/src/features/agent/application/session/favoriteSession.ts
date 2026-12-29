@@ -2,7 +2,7 @@ import { useAgentDependencies } from "@/features/agent/application/agentContext"
 import { useCallback } from "react";
 
 import type { AgentSessionSummary } from "./sessionQueries";
-import { reportSessionError } from "@/features/agent/application/session/reportSessionError";
+import { reportSessionError } from "./reportSessionError";
 
 export function useToggleFavorite() {
   const agentAccess = useAgentDependencies();

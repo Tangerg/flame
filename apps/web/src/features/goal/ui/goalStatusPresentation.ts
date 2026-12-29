@@ -1,6 +1,6 @@
-import { type MessageKey } from "@/lib/i18n/index";
-import { type GoalReason, type RunOutcomeType } from "@flame/runtime-client/wire";
-import { type GoalStatus } from "@/features/goal/application/goalReadModel";
+import type { MessageKey } from "@/lib/i18n/index";
+import type { GoalReason, RunOutcomeType } from "@flame/runtime-client/wire";
+import type { GoalStatus } from "@/features/goal/application/goalReadModel";
 export const GOAL_STATUS_I18N = {
   active: { label: "goal.summary.active" },
   paused: { label: "goal.summary.paused" },

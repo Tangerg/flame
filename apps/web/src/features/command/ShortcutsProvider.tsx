@@ -2,7 +2,7 @@ import { labelText } from "@/lib/i18n/index";
 import { isImeKey } from "@flame/ui";
 import { useHotkeys } from "@tanstack/react-hotkeys";
 import { normalizeHotkey, parseHotkey } from "@tanstack/hotkeys";
-import { useKeymap } from "@/features/command/keymap";
+import { useKeymap } from "./keymap";
 
 export function ShortcutsProvider() {
   const shortcuts = useKeymap();

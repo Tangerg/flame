@@ -6,8 +6,8 @@ import {
   type UseQueryResult,
 } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
-import { DATA_PROVIDER } from "@/extensions/dataProvider";
-import { contributionsTo } from "@/extensions/kernel";
+import { DATA_PROVIDER } from "./dataProvider";
+import { contributionsTo } from "./kernel";
 import { contributionsByKey, lookupExtensionByKey } from "@/extensions/selectors/extensions";
 
 const STATIC_QUERY_OPTIONS = {

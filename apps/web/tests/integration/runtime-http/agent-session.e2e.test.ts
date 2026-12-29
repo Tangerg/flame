@@ -19,7 +19,7 @@ import { selectInputTarget } from "@/features/agent/application/input/inputTarge
 import { submitAgentInput } from "@/features/agent/application/input/submitAgentInput";
 import { buildTranscriptRows } from "@/features/agent/application/conversation/transcriptRows";
 import { ProblemPresentation } from "@/features/agent/application/view/problemPresentation";
-import { type AgentAccess } from "@/features/agent/public/agent";
+import type { AgentAccess } from "@/features/agent/public/agent";
 import { DraftContent } from "@/features/composer/domain/draft";
 import { createSystemNotifier } from "@/features/notifications/systemNotifier";
 import { startSystemNotificationRouting } from "@/features/notifications/systemNotificationRouting";

@@ -1,7 +1,7 @@
 import { lookupExtensionByKey } from "@/extensions/selectors/extensions";
-import { type WorkspaceFolderVisit } from "@/features/workspace/application/navigationState";
+import type { WorkspaceFolderVisit } from "@/features/workspace/application/navigationState";
 import { isFileBrowser, WORKSPACE_VIEW } from "@/features/workspace/public/views";
-import { type AppLocation } from "@/lib/navigation";
+import type { AppLocation } from "@/lib/navigation";
 
 const FOLDER_VISIT_PREFIX = "workspace-folder:";
 

@@ -2,17 +2,17 @@ import { useWorkspace, type WorkspaceAccess } from "@/features/workspace/public/
 import { lookupExtensionPoint } from "@/extensions/selectors/extensions";
 import { WORKSPACE_VIEW } from "@/features/workspace/public/views";
 import { WORKSPACE_SETTINGS_VIEW } from "@/lib/navigation";
-import {
-  type WorkspaceChatPresentation,
-  type WorkspaceDockTab,
-  type WorkspacePanelLayout,
-  type WorkspaceDrawer,
-  type WorkspaceDockSnapshot,
-  type WorkspaceFileFocusSnapshot,
-  type WorkspaceFileIntent,
-  type WorkspaceInspection,
-  type WorkspaceDockPresentation,
-} from "@/features/workspace/application/navigationState";
+import type {
+  WorkspaceChatPresentation,
+  WorkspaceDockTab,
+  WorkspacePanelLayout,
+  WorkspaceDrawer,
+  WorkspaceDockSnapshot,
+  WorkspaceFileFocusSnapshot,
+  WorkspaceFileIntent,
+  WorkspaceInspection,
+  WorkspaceDockPresentation,
+} from "./navigationState";
 export const WORKSPACE_DOCK_LAUNCHER = "launcher";
 
 export function inspectionSourceViewId(source: WorkspaceInspection["returnSource"]): string | null {

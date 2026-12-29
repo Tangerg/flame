@@ -1,6 +1,6 @@
 import { useMemo, type ComponentType, type ReactNode } from "react";
-import { type CapturedFile } from "@flame/component-sdk";
-import { type WorkspaceFileRendererProps } from "@/features/workspace/public/views";
+import type { CapturedFile } from "@flame/component-sdk";
+import type { WorkspaceFileRendererProps } from "@/features/workspace/public/views";
 export function RecordedFileComponent({
   source,
   path,

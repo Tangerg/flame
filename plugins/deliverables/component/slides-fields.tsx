@@ -1,4 +1,4 @@
-import { type Translate } from "@flame/component-sdk";
+import type { Translate } from "@flame/component-sdk";
 import { CommitField, FormRow, RecordGroup } from "@flame/ui";
 import { frameSchema, type Frame } from "../contracts/content";
 import { EMU_PER_INCH, inches } from "./slides-presentation";

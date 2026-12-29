@@ -2,7 +2,7 @@ import { localUserMessage } from "./optimisticUserMessage";
 import type { AgentSessionMaterialRead } from "@/features/agent/application/runtimeGateway";
 import { openingMessageId } from "./optimisticMessageIdentity";
 import { replaceEqualDeep } from "@tanstack/react-query";
-import { type AgentSessionView, type Message } from "@/features/agent/public/sessionView";
+import type { AgentSessionView, Message } from "@/features/agent/public/sessionView";
 function assertSteerOwner(message: Message, runId: string): void {
   if (
     message.role !== "user" ||

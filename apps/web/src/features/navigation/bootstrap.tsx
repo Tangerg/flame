@@ -1,7 +1,7 @@
 import { definePlugin } from "@/extensions/definePlugin";
 import { contributeLayout } from "@/extensions/contributeHelpers";
 import { RUNTIME_SERVER_SCOPE } from "@/features/connection/public/services";
-import { type createWorkingDirectoryPicker } from "@/features/navigation/adapters/workingDirectorySelection";
+import type { createWorkingDirectoryPicker } from "@/features/navigation/adapters/workingDirectorySelection";
 import { WorkingDirectoryDialog } from "@/features/navigation/ui/WorkingDirectoryDialog";
 export function createNavigationBootstrapPlugin(
   picker: ReturnType<typeof createWorkingDirectoryPicker>,

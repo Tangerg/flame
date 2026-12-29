@@ -1,9 +1,4 @@
-import {
-  type TelemetryAttributes,
-  type SpanRow,
-  type MetricRow,
-  type LogRow,
-} from "@flame/component-sdk";
+import type { TelemetryAttributes, SpanRow, MetricRow, LogRow } from "@flame/component-sdk";
 import { DataPointType, type ResourceMetrics } from "@opentelemetry/sdk-metrics";
 import { create } from "zustand";
 const SPAN_CAP = 500;

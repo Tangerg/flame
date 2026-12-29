@@ -1,9 +1,9 @@
 import { registerAgentDataProviders } from "@/features/agent/adapters/runtimeDataProviders";
-import { type FlameClient } from "@flame/runtime-client";
+import type { FlameClient } from "@flame/runtime-client";
 import { contributeLayout } from "@/extensions/contributeHelpers";
 import { type Contributor, definePlugin } from "@/extensions/definePlugin";
 import { SteerInputs } from "@/features/agent/ui/SteerInputs";
-import { type AgentOwner } from "@/features/agent/adapters/agent";
+import type { AgentOwner } from "@/features/agent/adapters/agent";
 import { AGENT_SESSIONS } from "@/features/agent/public/services";
 import { RUNTIME_STREAM, RUNTIME_SERVER_SCOPE } from "@/features/connection/public/services";
 export function createAgentBootstrapPlugin(agent: AgentOwner, runtimeClient: () => FlameClient) {

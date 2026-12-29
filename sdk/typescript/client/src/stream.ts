@@ -21,8 +21,6 @@ import {
   type ShellStart,
   type ShellData,
   type ShellExit,
-} from "@flame/runtime-client/wire";
-import {
   CATALOG_INVALIDATE,
   CATALOG_RESYNC,
   SHELL_DATA,

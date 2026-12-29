@@ -1,17 +1,11 @@
 import * as stylex from "@stylexjs/stylex";
 import { useMemo, useRef, type ClipboardEvent } from "react";
 import { File, useWorkerPool, type FileOptions } from "@pierre/diffs/react";
-import { type FileContents } from "@pierre/diffs";
+import type { FileContents } from "@pierre/diffs";
 import { useScheme } from "@/lib/appearance";
 import { clipboardCodeElement } from "@/lib/clipboard";
 import { markReaderLine, selectAllInReader, type CodeSourceProps } from "@flame/ui";
-import {
-  codeLines,
-  columnContent,
-  fileCodeColumn,
-  numberLines,
-  rowNumber,
-} from "@/lib/highlight/pierreMarkup";
+import { codeLines, columnContent, fileCodeColumn, numberLines, rowNumber } from "./pierreMarkup";
 import { CODE_RENDERING, PIERRE_APPEARANCE } from "./pierreAppearance";
 
 // Pierre's syntax theme also paints its host directly.

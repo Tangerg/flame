@@ -1,7 +1,5 @@
 import { iconGlyph } from "@/ui/icons/index";
-import { AgentAppShell } from "@/ui/agent/index";
-import { AgentContentCard } from "@/ui/agent/index";
-import { AgentSurfaceHeader } from "@/ui/agent/index";
+import { AgentAppShell, AgentContentCard, AgentSurfaceHeader } from "@/ui/agent/index";
 import { StatusDot, DraftBox, NavRow, Button, Tooltip, Icon } from "@flame/ui";
 import * as stylex from "@stylexjs/stylex";
 import { fx } from "./fixtureStyles";

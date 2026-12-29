@@ -4,12 +4,7 @@ import { useDebouncedValue } from "@tanstack/react-pacer";
 import { useRuntimeCapability } from "@/features/connection/public/capabilities";
 import type { DirectoryEntry } from "@flame/component-sdk";
 import type { FileQuote } from "@/features/workspace/public/fileReference";
-import {
-  type Files,
-  type Checkout,
-  type FileChange,
-  type Workspace,
-} from "@flame/runtime-client/wire";
+import type { Files, Checkout, FileChange, Workspace } from "@flame/runtime-client/wire";
 import { useT, type Translate } from "@/lib/i18n/index";
 import { replaceCachedRead } from "@/lib/queryClient";
 import {

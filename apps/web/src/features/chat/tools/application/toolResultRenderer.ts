@@ -1,5 +1,5 @@
-import { type ToolResultRendererSpec } from "@/features/chat/public/tools/types";
-import { type ToolCall } from "@/features/agent/public/sessionView";
+import type { ToolResultRendererSpec } from "@/features/chat/public/tools/types";
+import type { ToolCall } from "@/features/agent/public/sessionView";
 import { tupleKey } from "@/lib/tupleKey";
 
 export function toolRenderers(

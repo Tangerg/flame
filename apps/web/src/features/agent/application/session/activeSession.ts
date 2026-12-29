@@ -1,11 +1,8 @@
 import { useSyncExternalStore } from "react";
-import { type HistoryRewrite } from "@/features/agent/application/agentCommandOwner";
+import type { HistoryRewrite } from "@/features/agent/application/agentCommandOwner";
 import { useAgentDependencies } from "@/features/agent/application/agentContext";
-import { sessionPlace, type SessionPlace } from "@/features/agent/application/session/sessionPlace";
-import {
-  type AgentSessionSummary,
-  useAgentSessionSummary,
-} from "@/features/agent/application/session/sessionQueries";
+import { sessionPlace, type SessionPlace } from "./sessionPlace";
+import { type AgentSessionSummary, useAgentSessionSummary } from "./sessionQueries";
 
 export type ActiveSessionWorkspaceSelection =
   | { status: "ready"; workspaceId?: string; cwd?: string }

@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { type ReactNode, type Ref } from "react";
+import type { ReactNode, Ref } from "react";
 import { clsx } from "clsx";
 const styles = stylex.create({
   view: { display: "flex", minHeight: 0, flex: 1, flexDirection: "column" },

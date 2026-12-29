@@ -1,6 +1,6 @@
-import { type NotificationAuthorization } from "@flame/component-sdk/notifications";
-import { downloadBlob } from "@/platform/download";
-import { type ClientHost } from "@/platform/host";
+import type { NotificationAuthorization } from "@flame/component-sdk/notifications";
+import { downloadBlob } from "./download";
+import type { ClientHost } from "./host";
 
 function browserAuthorization(): NotificationAuthorization {
   return typeof Notification === "undefined" ? "unsupported" : Notification.permission;

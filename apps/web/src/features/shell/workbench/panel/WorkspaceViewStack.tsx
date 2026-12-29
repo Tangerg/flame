@@ -14,9 +14,9 @@ import {
   type FileBrowserControls,
   type WorkspaceFolderVisit,
 } from "@/features/workspace/public/fileBrowser";
-import { type InstalledViewIssue } from "@/features/plugins/public/views";
+import type { InstalledViewIssue } from "@/features/plugins/public/views";
 import { dockViewMarker, WORKSPACE_DOCK_LAUNCHER } from "@/features/workspace/public/navigation";
-import { WorkspaceViewBody } from "@/features/shell/workbench/panel/WorkspaceViewBody";
+import { WorkspaceViewBody } from "./WorkspaceViewBody";
 import { useT } from "@/lib/i18n/index";
 import {
   isFileBrowser,
@@ -24,8 +24,8 @@ import {
   type WorkspaceViewSpec,
 } from "@/features/workspace/public/views";
 import { shellStyles as sh } from "@/features/shell/workbench/shellStyles";
-import { type InspectionFocus } from "@/features/shell/workbench/panel/workspacePresentation";
-import { paneStyles } from "@/features/shell/workbench/panel/ConversationPane";
+import type { InspectionFocus } from "./workspacePresentation";
+import { paneStyles } from "./ConversationPane";
 
 // Below this the lines beside the tree get too short to read.
 const FILE_SPLIT_MIN_WIDTH = 560;

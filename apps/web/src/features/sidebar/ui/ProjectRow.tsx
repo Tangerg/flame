@@ -1,7 +1,7 @@
 import { iconGlyph } from "@/ui/icons/index";
 import { NavRow } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
-import { type WorkProject, type WorkSignal } from "@/features/navigation/public/workIndex";
+import type { WorkProject, WorkSignal } from "@/features/navigation/public/workIndex";
 import { WorkMark } from "./WorkMark";
 
 export function ProjectRow({

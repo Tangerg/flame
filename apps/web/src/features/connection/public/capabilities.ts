@@ -1,4 +1,4 @@
-import { type RuntimeAccess, useRuntime } from "@/features/connection/public/runtime";
+import { type RuntimeAccess, useRuntime } from "./runtime";
 export function useRuntimeCapability(
   capability: Parameters<RuntimeAccess["capabilities"]["hasCapability"]>[0],
 ): boolean {

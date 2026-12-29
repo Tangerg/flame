@@ -1,4 +1,4 @@
-import { type SystemAppearance } from "@/features/theme/application/systemAppearance";
+import type { SystemAppearance } from "@/features/theme/application/systemAppearance";
 export function createSystemAppearance(media: MediaQueryList): SystemAppearance {
   return {
     scheme: () => (media.matches ? "dark" : "light"),

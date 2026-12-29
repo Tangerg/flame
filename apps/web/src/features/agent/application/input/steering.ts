@@ -5,24 +5,20 @@ import {
 } from "@flame/runtime-client";
 import { selectInputTarget } from "./inputTarget";
 import type { DraftPart } from "@/features/agent/public/contentBlock";
-import { type AgentCommandOwner } from "@/features/agent/application/agentCommandOwner";
+import type { AgentCommandOwner } from "@/features/agent/application/agentCommandOwner";
 import { lostConnection } from "@/features/agent/application/acrossConnections";
-import { type AgentDependencies } from "@/features/agent/application/agentDependencies";
+import type { AgentDependencies } from "@/features/agent/application/agentDependencies";
 import { t } from "@/lib/i18n/index";
 import { rpcErrorText } from "@/lib/rpcErrors";
 
-import {
-  type AgentSteerSubmission,
-  type AgentUnresolvedSteer,
-  type RecordedRunCommand,
+import type {
+  AgentSteerSubmission,
+  AgentUnresolvedSteer,
+  RecordedRunCommand,
 } from "@/features/agent/application/runtimeGateway";
 
 import { steerMessageId } from "@/features/agent/application/view/optimisticMessageIdentity";
-import {
-  acceptedAgentInput,
-  settleAgentInput,
-  type AgentInputSettlement,
-} from "@/features/agent/application/input/inputSubmission";
+import { acceptedAgentInput, settleAgentInput, type AgentInputSettlement } from "./inputSubmission";
 
 export function steerRunningTurn(
   agentAccess: AgentDependencies,

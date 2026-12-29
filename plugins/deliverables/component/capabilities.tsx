@@ -1,4 +1,4 @@
-import { type Translate } from "@flame/component-sdk";
+import type { Translate } from "@flame/component-sdk";
 import { Callout, Disclosure, Facts, Metadata } from "@flame/ui";
 import {
   formatCatalogSchema,

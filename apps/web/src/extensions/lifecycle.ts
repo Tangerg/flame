@@ -1,4 +1,4 @@
-import { defineExtensionPoint } from "@/extensions/contracts";
+import { defineExtensionPoint } from "./contracts";
 export const READY_HANDLER = defineExtensionPoint<() => void>({
   id: "flame.lifecycle.ready",
   keying: "multi",

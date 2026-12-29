@@ -1,5 +1,5 @@
 import { useAgentDependencies } from "@/features/agent/application/agentContext";
-import { type AgentProjectionMaterial } from "@/features/agent/application/session/sessionAccess";
+import type { AgentProjectionMaterial } from "@/features/agent/application/session/sessionAccess";
 
 export function useAgentSessionSharedMaterial<T>(path: string): AgentProjectionMaterial<T> {
   return useAgentDependencies().view.useSharedMaterial<T>(path);

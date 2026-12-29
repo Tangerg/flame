@@ -1,4 +1,4 @@
-import { type FocusEvent } from "react";
+import type { FocusEvent } from "react";
 import {
   resolveInspectionReturn,
   useWorkspaceDock,
@@ -6,10 +6,10 @@ import {
   WORKSPACE_DOCK_LAUNCHER,
   WORKSPACE_SETTINGS_VIEW,
 } from "@/features/workspace/public/navigation";
-import { type RuntimePresence } from "@/features/connection/public/serviceStatus";
-import { composerFocusRegion } from "@/features/shell/workbench/panel/FloatingComposer";
-import { type Translate } from "@/lib/i18n/index";
-import { useInspectionFocus } from "@/features/shell/workbench/panel/useInspectionFocus";
+import type { RuntimePresence } from "@/features/connection/public/serviceStatus";
+import { composerFocusRegion } from "./FloatingComposer";
+import type { Translate } from "@/lib/i18n/index";
+import { useInspectionFocus } from "./useInspectionFocus";
 
 export function returnAction(
   t: Translate,

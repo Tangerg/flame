@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { type ReadingListHandle, useContentVisible } from "@flame/ui";
-import { type TranscriptRow } from "@/features/agent/public/conversation";
+import type { TranscriptRow } from "@/features/agent/public/conversation";
 import { useNotifications } from "@/features/notifications/public/notifier";
 import { useT } from "@/lib/i18n/index";
 import { useTranscriptReveal } from "@/ui/agent/transcript-reader";

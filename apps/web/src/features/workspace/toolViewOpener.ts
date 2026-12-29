@@ -1,4 +1,4 @@
-import { type WorkspaceAccess } from "@/features/workspace/public/workspace";
+import type { WorkspaceAccess } from "@/features/workspace/public/workspace";
 import { definePlugin } from "@/extensions/definePlugin";
 import { TOOL_VIEW_OPENER } from "@/features/chat/public/tools/types";
 import {

@@ -13,7 +13,7 @@ import {
   vocab,
 } from "@flame/ui";
 import { RuntimeLocation } from "@/features/connection/public/runtimeLocation";
-import { type DirectorySelection } from "@/features/navigation/application/workingDirectoryPicker";
+import type { DirectorySelection } from "@/features/navigation/application/workingDirectoryPicker";
 import { useWorkingDirectory } from "@/features/navigation/public/workingDirectory";
 import { useT } from "@/lib/i18n/index";
 import { rpcErrorText } from "@/lib/rpcErrors";

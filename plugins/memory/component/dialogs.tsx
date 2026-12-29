@@ -1,4 +1,4 @@
-import { type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { confirmationIssue, type Translate } from "@flame/component-sdk";
 import {
   ConfirmDialog,

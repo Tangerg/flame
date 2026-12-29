@@ -1,6 +1,6 @@
-import { type AgentDependencies } from "@/features/agent/application/agentDependencies";
-import { type Rule } from "@/features/agent/application/approvalPolicyQueries";
-import { type SetApprovalModeRequest, type Policy } from "@flame/runtime-client/wire";
+import type { AgentDependencies } from "./agentDependencies";
+import type { Rule } from "./approvalPolicyQueries";
+import type { SetApprovalModeRequest, Policy } from "@flame/runtime-client/wire";
 
 type ApprovalActions = Pick<AgentDependencies, "commands" | "runtime">;
 

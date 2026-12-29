@@ -1,12 +1,12 @@
-import {
-  type AgentProblem,
-  type AgentRunFailureOutcome,
-  type AgentRunView,
+import type {
+  AgentProblem,
+  AgentRunFailureOutcome,
+  AgentRunView,
 } from "@/features/agent/public/sessionView";
-import { approvalHeadline } from "@/features/agent/presentation/toolLabel";
+import { approvalHeadline } from "./toolLabel";
 import type { PendingRunInput } from "@/features/agent/application/run/pendingInputs";
 import type { DisplayedSessionProblem } from "@/features/agent/application/view/problemPresentation";
-import { type Translate } from "@/lib/i18n/index";
+import type { Translate } from "@/lib/i18n/index";
 import { describeFailureCode } from "@/lib/rpcErrors";
 import {
   terminalRunPresentationState,

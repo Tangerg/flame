@@ -1,8 +1,8 @@
-import { type ReactElement } from "react";
+import type { ReactElement } from "react";
 import { Folder, Plus } from "@flame/icons/react";
 import { FolderName, ChoiceMenu, type OverlayPlacement } from "@flame/ui";
 import { useAgent } from "@/features/agent/public/agent";
-import { type SessionFolder, type SessionPlace } from "@/features/agent/public/session";
+import type { SessionFolder, SessionPlace } from "@/features/agent/public/session";
 import { useComposer } from "@/features/composer/public/composer";
 import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
 import { useWorkingDirectory } from "@/features/navigation/public/workingDirectory";

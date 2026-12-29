@@ -8,8 +8,8 @@ import {
   useHistoryRewrite,
 } from "@/features/agent/application/session/activeSession";
 import { useRunCancellationPending } from "@/features/agent/application/run/runReadModel";
-import { submitAgentInput } from "@/features/agent/application/input/submitAgentInput";
-import { type AgentInputSettlement } from "@/features/agent/application/input/inputSubmission";
+import { submitAgentInput } from "./submitAgentInput";
+import type { AgentInputSettlement } from "./inputSubmission";
 
 export type SubmitChatInput = (
   sessionId: string,

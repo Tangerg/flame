@@ -1,33 +1,35 @@
-import { type NotificationFeed } from "@/features/notifications/public/notifications";
-import { type Goals } from "@/features/goal/application/goals";
-import { type Theme } from "@/features/theme/adapters/theme";
-import { type NotificationOwner } from "@/features/notifications/adapters/notifications";
-import { type InstalledPluginsOwner } from "@/features/plugins/adapters/installedPlugins";
-import { type AgentOwner } from "@/features/agent/adapters/agent";
-import { type ComposerOwner } from "@/features/composer/adapters/composerStatePorts";
-import { type WorkspaceOwner } from "@/features/workspace/adapters/workspace";
-import { type ProjectsAccess } from "@/features/projects/public/projects";
-import { type createWorkingDirectoryPicker } from "@/features/navigation/adapters/workingDirectorySelection";
-import { type Navigator } from "@/lib/navigation";
+import type { NotificationFeed } from "@/features/notifications/public/notifications";
+import type { Goals } from "@/features/goal/application/goals";
+import type { Theme } from "@/features/theme/adapters/theme";
+import type { NotificationOwner } from "@/features/notifications/adapters/notifications";
+import type { InstalledPluginsOwner } from "@/features/plugins/adapters/installedPlugins";
+import type { AgentOwner } from "@/features/agent/adapters/agent";
+import type { ComposerOwner } from "@/features/composer/adapters/composerStatePorts";
+import type { WorkspaceOwner } from "@/features/workspace/adapters/workspace";
+import type { ProjectsAccess } from "@/features/projects/public/projects";
+import type { createWorkingDirectoryPicker } from "@/features/navigation/adapters/workingDirectorySelection";
+import type { Navigator } from "@/lib/navigation";
 import { shellServices } from "./shellServices";
-import { type createRuntimeConnection } from "@/features/connection/adapters/runtimeConnection";
-import { type AnyPlugin } from "dougong";
+import type { createRuntimeConnection } from "@/features/connection/adapters/runtimeConnection";
+import type { AnyPlugin } from "dougong";
 import appearance from "@/features/settings/appearance";
 import behavior from "@/features/settings/behavior";
 import approvalsPane from "@/features/approvals/index";
-import { createComposerBootstrap } from "@/features/composer/index";
-import { composerKeymap } from "@/features/composer/index";
-import { composerSend } from "@/features/composer/index";
-import { composerToolbar } from "@/features/composer/index";
+import {
+  createComposerBootstrap,
+  composerKeymap,
+  composerSend,
+  composerToolbar,
+} from "@/features/composer/index";
 import connectionSettings from "@/features/connection/settings/index";
 import { createAgentBootstrapPlugin } from "@/features/agent/bootstrap/index";
 import { createObservabilityPlugin } from "@/features/observability/index";
-import { PRODUCT_SLUG, CLIENT_VERSION } from "@/app/product";
+import { PRODUCT_SLUG, CLIENT_VERSION } from "./product";
 import { createRuntimePlugin } from "@/features/connection/index";
 import { defaultAccents } from "@/features/theme/defaultAccents";
 import { defaultCommands } from "@/features/command/defaultCommands";
 import { defaultRoles } from "@/features/chat/defaultRoles";
-import { defaultTitle } from "@/app/defaultTitle";
+import { defaultTitle } from "./defaultTitle";
 import { createWorkspaceBootstrapPlugin } from "@/features/workspace/bootstrap";
 import { createWorkspaceService } from "@/features/workspace/adapters/workspaceService";
 import { createWorkspaceEventsPlugin } from "@/features/workspace/events";
@@ -41,26 +43,28 @@ import {
 import nativeShell from "@/features/shell/native/index";
 import providerSetup from "@/features/providers/setup/index";
 import { i18nPlugin } from "@/features/i18n/index";
-import { createMainRoute } from "@/app/routes";
-import { type ClientHost } from "@/platform/host";
+import { createMainRoute } from "./routes";
+import type { ClientHost } from "@/platform/host";
 import { createNavigationBootstrapPlugin } from "@/features/navigation/bootstrap";
-import { messageCopy } from "@/features/chat/message-actions/index";
-import { messageEdit } from "@/features/chat/message-actions/index";
-import { messageRegenerate } from "@/features/chat/message-actions/index";
+import { messageCopy, messageEdit, messageRegenerate } from "@/features/chat/message-actions/index";
 import { createGoalPlugin } from "@/features/goal/index";
 import { createInstalledPluginLoader, pluginManagementPane } from "@/features/plugins/index";
 import { createProviderCatalogPlugin } from "@/features/providers/index";
 import contextUsage from "@/features/chat/context-usage/index";
 import shortcuts from "@/features/command/shortcuts/index";
-import { sidebarActions } from "@/features/sidebar/index";
-import { sidebarFooter } from "@/features/sidebar/index";
-import { sidebarFolders } from "@/features/sidebar/index";
-import { sidebarProjects } from "@/features/sidebar/index";
+import {
+  sidebarActions,
+  sidebarFooter,
+  sidebarFolders,
+  sidebarProjects,
+  sidebarActivity,
+} from "@/features/sidebar/index";
 import { createProjectsPlugin } from "@/features/projects/index";
 import { createShellsPlugin } from "@/features/shells/index";
-import { sidebarActivity } from "@/features/sidebar/index";
-import { createSystemNotificationsPlugin } from "@/features/notifications/index";
-import { statusNotifications } from "@/features/notifications/index";
+import {
+  createSystemNotificationsPlugin,
+  statusNotifications,
+} from "@/features/notifications/index";
 import { windowTitle } from "@/features/shell/windowTitle";
 import { createAppearancePlugins } from "@/features/theme/index";
 import toaster from "@/features/notifications/toaster/index";

@@ -1,6 +1,6 @@
 import type { ClipboardEvent } from "react";
 import type { FileDiffMetadata } from "@pierre/diffs";
-import { codeLines, isDeletionRow, rowNumber } from "@/lib/highlight/pierreMarkup";
+import { codeLines, isDeletionRow, rowNumber } from "./pierreMarkup";
 
 function sourceLine(file: FileDiffMetadata, line: Element): string {
   const number = rowNumber(line);

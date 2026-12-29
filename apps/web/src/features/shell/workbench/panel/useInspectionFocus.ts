@@ -14,8 +14,8 @@ import {
   useWorkspaceSubagentRunId,
   WORKSPACE_DOCK_LAUNCHER,
   WORKSPACE_SETTINGS_VIEW,
+  type WorkspaceInspection,
 } from "@/features/workspace/public/navigation";
-import { type WorkspaceInspection } from "@/features/workspace/public/navigation";
 interface ReturnFocus {
   inspection: WorkspaceInspection;
   destination: ReturnType<typeof resolveInspectionReturn>;

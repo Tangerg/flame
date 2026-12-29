@@ -1,10 +1,10 @@
-import {
-  type RunCommandRecovery,
-  type SessionView,
-  type FlameClient,
-  type Item,
-  type Started,
-  type Responded,
+import type {
+  RunCommandRecovery,
+  SessionView,
+  FlameClient,
+  Item,
+  Started,
+  Responded,
 } from "@flame/runtime-client";
 import type {
   AgentOpeningCommand,

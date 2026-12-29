@@ -2,7 +2,7 @@ import { definePlugin } from "@/extensions/definePlugin";
 import { contributeLayout } from "@/extensions/contributeHelpers";
 import { AGENT_SESSIONS } from "@/features/agent/public/services";
 import { RUNTIME_STREAM } from "@/features/connection/public/services";
-import { type ComposerOwner } from "@/features/composer/adapters/composerStatePorts";
+import type { ComposerOwner } from "@/features/composer/adapters/composerStatePorts";
 import { SelectionActionMenu } from "@/features/composer/ui/SelectionActionMenu";
 export function createComposerBootstrap(composer: ComposerOwner) {
   return definePlugin({

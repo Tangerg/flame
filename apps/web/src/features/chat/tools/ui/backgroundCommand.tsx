@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { actionVisibility, Button, Icon, Tooltip, vocab } from "@flame/ui";
 import { builtinToolName } from "@/features/agent/public/messagePresentation";
 import type { ToolCall } from "@/features/agent/public/sessionView";
-import { ToolStatusMarks } from "@/features/chat/tools/ui/ToolRowParts";
+import { ToolStatusMarks } from "./ToolRowParts";
 import {
   openShellOutput,
   shellIsRunning,

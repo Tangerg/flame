@@ -1,4 +1,4 @@
-import { type ComposerKeyBindingSpec } from "@/features/composer/public/types";
+import type { ComposerKeyBindingSpec } from "@/features/composer/public/types";
 type ComposerKeyHandler = NonNullable<ComposerKeyBindingSpec["handler"]>;
 
 interface ComposerKeyHandlers {

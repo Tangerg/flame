@@ -1,4 +1,4 @@
-import { type WireMethodName, type WireParams } from "@flame/runtime-client/methods";
+import type { WireMethodName, WireParams } from "@flame/runtime-client/methods";
 import { validateMethodParams } from "@flame/runtime-client/validation";
 import { protocolViolation, RpcProtocolError } from "./errors";
 import type { PreparedUpload } from "./transport";

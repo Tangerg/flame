@@ -8,7 +8,7 @@ import {
   type CSSProperties,
   type Ref,
 } from "react";
-import { type CodeViewFileItem, type PostRenderPhase, type ScrollAnchor } from "@pierre/diffs";
+import type { CodeViewFileItem, PostRenderPhase, ScrollAnchor } from "@pierre/diffs";
 import { CodeView, type CodeViewHandle, type CodeViewReactOptions } from "@pierre/diffs/react";
 import {
   scrollReaderWithForeignSelection,

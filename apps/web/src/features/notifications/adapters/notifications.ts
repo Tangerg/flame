@@ -1,14 +1,14 @@
 import { reportPluginError } from "@/extensions/errors";
-import { type ClientHost } from "@/platform/host";
-import { type AgentAccess } from "@/features/agent/public/agent";
-import { createNotificationCentre } from "@/features/notifications/adapters/systemNotifier";
+import type { ClientHost } from "@/platform/host";
+import type { AgentAccess } from "@/features/agent/public/agent";
+import { createNotificationCentre } from "./systemNotifier";
 import { createSystemNotifier } from "@/features/notifications/systemNotifier";
 import {
   startSystemNotificationRouting,
   SYSTEM_NOTIFICATIONS_PLUGIN,
 } from "@/features/notifications/systemNotificationRouting";
-import { type NotificationAccess } from "@/features/notifications/public/notifier";
-import { type NotificationFeed } from "@/features/notifications/public/notifications";
+import type { NotificationAccess } from "@/features/notifications/public/notifier";
+import type { NotificationFeed } from "@/features/notifications/public/notifications";
 export function createNotifications(
   host: Pick<
     ClientHost,

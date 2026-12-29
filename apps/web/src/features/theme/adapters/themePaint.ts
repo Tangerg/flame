@@ -1,5 +1,5 @@
 import { formatHex, formatHex8, rgbColor } from "@/features/theme/kit/color";
-import { type Scheme } from "@/lib/appearance";
+import type { Scheme } from "@/lib/appearance";
 import { THEME_PAINT_STORAGE_KEY } from "@/features/theme/kit/documentTheme";
 import { withLocalStorage } from "@/lib/localStorage";
 

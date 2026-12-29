@@ -1,4 +1,4 @@
-import { type StoreApi } from "zustand";
+import type { StoreApi } from "zustand";
 import {
   type AppLayout,
   type AppearancePreference,
@@ -6,7 +6,7 @@ import {
   type VisualStyleId,
   SYSTEM_THEME,
 } from "@/features/theme/kit/appearance";
-import { type AppearancePublisher } from "@/lib/appearance";
+import type { AppearancePublisher } from "@/lib/appearance";
 import { densityCssVariables } from "@/features/theme/kit/density";
 import { fontStack } from "@/features/theme/kit/fontStack";
 import { productIconScaleCssVariables } from "@/lib/productIconScale";
@@ -18,8 +18,8 @@ import { lookupExtensionByKey } from "@/extensions/selectors/extensions";
 import { depthStep } from "@/features/theme/kit/tokens";
 import { visualStyleMotionTokens } from "@/features/theme/visualStyles/tokens";
 import { resolveThemeScheme } from "@/features/theme/application/themeScheme";
-import { type SystemAppearance } from "@/features/theme/application/systemAppearance";
-import { forgetThemePaint, rememberThemePaint } from "@/features/theme/adapters/themePaint";
+import type { SystemAppearance } from "@/features/theme/application/systemAppearance";
+import { forgetThemePaint, rememberThemePaint } from "./themePaint";
 type UiEffectStore<T extends AppearancePreference> = Pick<StoreApi<T>, "getState" | "subscribe">;
 
 const documentPainters = new WeakMap<Document, () => void>();

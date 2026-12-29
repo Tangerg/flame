@@ -1,6 +1,6 @@
 import type { BrowserPreview, OpenBrowserPreview } from "@flame/component-sdk";
-import { callDesktop } from "@/platform/desktopCall";
-import { PreviewChangedEvent, PreviewUpdateSchema } from "@/platform/desktop.generated";
+import { callDesktop } from "./desktopCall";
+import { PreviewChangedEvent, PreviewUpdateSchema } from "./desktop.generated";
 
 type Binding = Parameters<typeof callDesktop>[0];
 type Bounds = { x: number; y: number; width: number; height: number };

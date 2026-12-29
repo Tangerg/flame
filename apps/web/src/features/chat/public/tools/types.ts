@@ -1,7 +1,7 @@
-import { type Label } from "@/lib/i18n/index";
-import { type ComponentType, type ReactNode } from "react";
-import { type ToolCall } from "@/features/agent/public/sessionView";
-import { type PluginRendererSelector } from "@/foundation/protocolValues.generated";
+import type { Label } from "@/lib/i18n/index";
+import type { ComponentType, ReactNode } from "react";
+import type { ToolCall } from "@/features/agent/public/sessionView";
+import type { PluginRendererSelector } from "@/foundation/protocolValues.generated";
 
 import { defineExtensionPoint } from "@/extensions/contracts";
 import { lookupExtensionOwner } from "@/extensions/selectors/extensions";

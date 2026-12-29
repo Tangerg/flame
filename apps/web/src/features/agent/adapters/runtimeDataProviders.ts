@@ -1,8 +1,8 @@
-import { type Contributor } from "@/extensions/definePlugin";
+import type { Contributor } from "@/extensions/definePlugin";
 import { DATA_PROVIDER, requiredParams } from "@/extensions/dataProvider";
 import { asSessionId, type FlameClient } from "@flame/runtime-client";
 import type { Request } from "@flame/runtime-client/wire";
-import { type RuntimeConnectionGeneration } from "@/features/connection/public/services";
+import type { RuntimeConnectionGeneration } from "@/features/connection/public/services";
 import { GenerationRetiredError } from "@/lib/asyncOwnership";
 import {
   PENDING_RUN_INPUTS_KEY,
@@ -19,10 +19,7 @@ import {
   AGENT_SESSIONS_KEY,
   AGENT_SESSION_SUMMARY_KEY,
 } from "@/features/agent/application/session/sessionQueries";
-import {
-  readRuntimeSessionSummaries,
-  readRuntimeSessionSummary,
-} from "@/features/agent/adapters/runtimeSessionSummary";
+import { readRuntimeSessionSummaries, readRuntimeSessionSummary } from "./runtimeSessionSummary";
 export function registerAgentDataProviders(
   ctx: Contributor,
   runtimeClient: () => FlameClient,

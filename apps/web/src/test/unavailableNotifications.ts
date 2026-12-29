@@ -1,4 +1,4 @@
-import { type SystemNotificationChannel } from "@flame/component-sdk";
+import type { SystemNotificationChannel } from "@flame/component-sdk";
 
 function unavailable(): never {
   throw new Error("This fixture must not access system notifications");

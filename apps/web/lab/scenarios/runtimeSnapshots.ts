@@ -1,4 +1,4 @@
-import { type ModelInfo } from "@flame/runtime-client/wire";
+import type { ModelInfo } from "@flame/runtime-client/wire";
 import { VISUAL_PRIMARY_MODEL_CONTEXT_WINDOW } from "./agentFixtureFacts";
 import { VISUAL_PROVIDERS, type VisualModelFacts } from "./providerArchive";
 const catalogEntry = {

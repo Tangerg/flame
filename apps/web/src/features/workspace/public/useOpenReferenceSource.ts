@@ -1,16 +1,13 @@
 import { useAgent } from "@/features/agent/public/agent";
-import { type InstalledViewTarget } from "@flame/component-sdk/view-reference";
+import type { InstalledViewTarget } from "@flame/component-sdk/view-reference";
 import { useNotifications } from "@/features/notifications/public/notifier";
-import { type FileReference } from "@/features/workspace/public/fileReference";
-import {
-  openWorkspaceSubagentRun,
-  useSetWorkspaceToolExpanded,
-} from "@/features/workspace/public/navigation";
-import { useWorkspace } from "@/features/workspace/public/workspace";
-import { useShowTranscript } from "@/features/workspace/public/useShowTranscript";
+import type { FileReference } from "./fileReference";
+import { openWorkspaceSubagentRun, useSetWorkspaceToolExpanded } from "./navigation";
+import { useWorkspace } from "./workspace";
+import { useShowTranscript } from "./useShowTranscript";
 import { useT } from "@/lib/i18n/index";
 import { useTranscriptReveal } from "@/ui/agent/transcript-reader";
-import { type TranscriptSource } from "@/ui/agent/transcript-source";
+import type { TranscriptSource } from "@/ui/agent/transcript-source";
 
 export function useOpenReferenceSource() {
   const agent = useAgent();

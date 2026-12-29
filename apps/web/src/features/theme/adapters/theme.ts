@@ -1,9 +1,9 @@
 import { createAppearanceProjection } from "@/lib/appearance";
-import { createAppearanceStore } from "@/features/theme/adapters/appearanceStore";
-import { createSystemAppearance } from "@/features/theme/adapters/systemAppearance";
-import { createBrowserFontAvailability } from "@/features/theme/adapters/browserFontAvailability";
-import { installDocumentAppearance } from "@/features/theme/adapters/documentAppearance";
-import { type ThemeAccess } from "@/features/theme/application/themeAccess";
+import { createAppearanceStore } from "./appearanceStore";
+import { createSystemAppearance } from "./systemAppearance";
+import { createBrowserFontAvailability } from "./browserFontAvailability";
+import { installDocumentAppearance } from "./documentAppearance";
+import type { ThemeAccess } from "@/features/theme/application/themeAccess";
 
 export function createTheme(document: Document, window: Window) {
   const store = createAppearanceStore(() => window.localStorage);

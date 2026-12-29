@@ -5,7 +5,7 @@ import type {
   AgentRuntimeGateway,
   SessionForkReview,
 } from "@/features/agent/application/runtimeGateway";
-import { reportSessionError } from "@/features/agent/application/session/reportSessionError";
+import { reportSessionError } from "./reportSessionError";
 import type { ObservedSession } from "@/features/agent/public/sessionView";
 import { tupleKey } from "@/lib/tupleKey";
 

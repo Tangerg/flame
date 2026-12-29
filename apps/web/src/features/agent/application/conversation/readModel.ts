@@ -6,11 +6,8 @@ import {
   type EarlierHistoryRead,
 } from "@/features/agent/application/session/earlierHistory";
 
-import { type HistoryRewrite } from "@/features/agent/application/agentCommandOwner";
-import {
-  rewrittenTranscriptRows,
-  type TranscriptRow,
-} from "@/features/agent/application/conversation/transcriptRows";
+import type { HistoryRewrite } from "@/features/agent/application/agentCommandOwner";
+import { rewrittenTranscriptRows, type TranscriptRow } from "./transcriptRows";
 import { useHistoryRewrite } from "@/features/agent/application/session/activeSession";
 
 export function useActiveConversationMessages(): Message[] {

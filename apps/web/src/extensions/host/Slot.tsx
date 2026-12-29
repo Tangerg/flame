@@ -1,6 +1,6 @@
 import { Fragment, memo } from "react";
 import { useLayoutSlot } from "@/extensions/layout";
-import { PluginBoundary } from "@/extensions/host/PluginBoundary";
+import { PluginBoundary } from "./PluginBoundary";
 interface Props {
   name: string;
   wrapper?: boolean;

@@ -1,4 +1,4 @@
-import { type AgentDependencies } from "./agentDependencies";
+import type { AgentDependencies } from "./agentDependencies";
 import { invalidateAgentSessions } from "./session/sessionQueries";
 import { openDraft } from "./session/openDraft";
 import { sessionPlace } from "./session/sessionPlace";

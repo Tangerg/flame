@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { useLayoutEffect, type RefObject } from "react";
-import { type useApprovalArgsEditor } from "@/features/chat/message/application/approvalArgsEditor";
+import type { useApprovalArgsEditor } from "@/features/chat/message/application/approvalArgsEditor";
 import { useT } from "@/lib/i18n/index";
 import { TextButton } from "@/ui/index";
 import { CodeField } from "@flame/ui";

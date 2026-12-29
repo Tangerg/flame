@@ -1,5 +1,5 @@
-import { type ConfigService } from "@/extensions/config";
-import { type ObservabilityTeardown } from "@/features/observability/observabilityLifecycle";
+import type { ConfigService } from "@/extensions/config";
+import type { ObservabilityTeardown } from "./observabilityLifecycle";
 export async function initFrontendObservability(
   service: {
     name: string;

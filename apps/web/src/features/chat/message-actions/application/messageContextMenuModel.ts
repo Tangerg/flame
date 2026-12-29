@@ -1,11 +1,11 @@
 import type { MessageHistory } from "@/features/agent/public/conversation";
-import { type Message } from "@/features/agent/public/sessionView";
+import type { Message } from "@/features/agent/public/sessionView";
 import {
   canEditMessage,
   canForkMessage,
   canRegenerateMessage,
   canRollbackMessage,
-} from "@/features/chat/message-actions/application/messageActionAvailability";
+} from "./messageActionAvailability";
 interface MessageContextMenuModel {
   copy: boolean;
   user: {

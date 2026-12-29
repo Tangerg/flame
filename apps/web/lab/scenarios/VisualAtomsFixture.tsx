@@ -1,13 +1,14 @@
-import { iconGlyph } from "@/ui/icons/index";
+import { iconGlyph, Icon } from "@/ui/icons/index";
 import { Activity, Suspense, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import * as stylex from "@stylexjs/stylex";
 import { color, space, surface, type as typeStep } from "@flame/ui/tokens.stylex";
-import { StatusDot, ChoiceList, FilePath, LiteralBlock, SkeletonList } from "@flame/ui";
-import { TranscriptMark } from "@/ui/index";
-import { Loader } from "@/ui/index";
-import { SectionLabel } from "@/ui/index";
 import {
+  StatusDot,
+  ChoiceList,
+  FilePath,
+  LiteralBlock,
+  SkeletonList,
   Slider,
   Switch,
   Input,
@@ -17,9 +18,6 @@ import {
   Tooltip,
   SegmentedControl,
   ProgressBar,
-} from "@flame/ui";
-import { TextButton } from "@/ui/index";
-import {
   Panel,
   PanelHeader,
   FilterBar,
@@ -40,7 +38,7 @@ import {
   DiffStat,
   Popover,
 } from "@flame/ui";
-import { Icon } from "@/ui/icons/index";
+import { TranscriptMark, Loader, SectionLabel, TextButton } from "@/ui/index";
 const styles = stylex.create({
   page: {
     display: "grid",

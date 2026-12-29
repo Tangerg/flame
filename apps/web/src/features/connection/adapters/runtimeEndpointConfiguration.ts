@@ -1,5 +1,5 @@
-import { type KeyValueStore } from "@/extensions/storage";
-import { type LifetimeContext } from "dougong";
+import type { KeyValueStore } from "@/extensions/storage";
+import type { LifetimeContext } from "dougong";
 import {
   sameRuntimeTarget,
   type RuntimeEndpointConfiguration,

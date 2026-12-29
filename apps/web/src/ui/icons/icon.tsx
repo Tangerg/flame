@@ -1,4 +1,4 @@
-import { type IconGlyph } from "@flame/ui";
+import type { IconGlyph } from "@flame/ui";
 import { memo } from "react";
 import {
   Activity,
@@ -110,8 +110,7 @@ import {
   type IconProps,
 } from "@flame/icons/react";
 import { useUiFontSize } from "@/lib/appearance";
-import { productIconSizePx } from "@/lib/productIconScale";
-import { type ProductIconSize } from "@/lib/productIconScale";
+import { productIconSizePx, type ProductIconSize } from "@/lib/productIconScale";
 const DRAWINGS = {
   server: Server,
   monitor: Monitor,

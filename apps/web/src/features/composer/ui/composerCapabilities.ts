@@ -1,5 +1,5 @@
 import { createContext, type RefObject } from "react";
-import { type SendReadiness } from "@/features/composer/application/submitComposer";
+import type { SendReadiness } from "@/features/composer/application/submitComposer";
 
 export const ComposerCapabilities = createContext<{
   input?: RefObject<HTMLDivElement | null>;

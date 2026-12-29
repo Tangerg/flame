@@ -1,5 +1,5 @@
-import { type AgentAccess } from "@/features/agent/public/agent";
-import { type RuntimeServerScope } from "@/features/connection/public/services";
+import type { AgentAccess } from "@/features/agent/public/agent";
+import type { RuntimeServerScope } from "@/features/connection/public/services";
 import {
   type SessionKey,
   createMutationSettler,
@@ -9,8 +9,8 @@ import {
   type SessionView,
   type MutationSettler,
 } from "@flame/runtime-client";
-import { type GoalCommandsGateway } from "@/features/goal/application/ports/goalCommandsGateway";
-import { type GoalCommandOwner } from "@/features/goal/application/goalCommands";
+import type { GoalCommandsGateway } from "@/features/goal/application/ports/goalCommandsGateway";
+import type { GoalCommandOwner } from "@/features/goal/application/goalCommands";
 import { GOAL_MATERIAL } from "@/features/goal/application/goalReadModel";
 
 function assertGoalSession(context: SessionKey, goal: Goal) {

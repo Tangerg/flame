@@ -4,7 +4,7 @@ import { definePlugin } from "@/extensions/definePlugin";
 import { useActiveMessageHistory } from "@/features/agent/public/conversation";
 import { useMessageContext } from "@/features/chat/public/messageContext";
 import { canEditMessage } from "@/features/chat/message-actions/application/messageActionAvailability";
-import { MessageActionButton } from "@/features/chat/message-actions/MessageActionButton";
+import { MessageActionButton } from "./MessageActionButton";
 function EditButton() {
   const t = useT();
   const { message, edit, editButton } = useMessageContext();

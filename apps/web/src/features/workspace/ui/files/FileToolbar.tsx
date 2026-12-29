@@ -11,8 +11,8 @@ import {
   useCopy,
 } from "@flame/ui";
 import { type } from "@flame/ui/tokens.stylex";
-import { type WorkspaceFileMode } from "@/features/workspace/application/navigationState";
-import { type LineRange } from "@/lib/highlight/PierreReader";
+import type { WorkspaceFileMode } from "@/features/workspace/application/navigationState";
+import type { LineRange } from "@/lib/highlight/PierreReader";
 import { useT } from "@/lib/i18n/index";
 
 const styles = stylex.create({

@@ -1,8 +1,8 @@
 import type { ObservedSession } from "@/features/agent/public/sessionView";
-import {
-  type AgentSessionChildFailure,
-  type AgentSessionSummary,
-  type SessionListEntry,
+import type {
+  AgentSessionChildFailure,
+  AgentSessionSummary,
+  SessionListEntry,
 } from "@/features/agent/public/session";
 
 export interface WorkSession extends SessionListEntry, ObservedSession {

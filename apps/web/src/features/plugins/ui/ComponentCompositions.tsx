@@ -1,18 +1,22 @@
 import type { HostContext } from "@/features/plugins/adapters/componentContext";
-import type { InstalledPackage } from "@/features/plugins/adapters/packages";
 import { useEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from "react";
 import type { ChildLifetime } from "dougong";
 import { parseJSON, stringifyJSON } from "@frame/sdk/json";
 import { checkRequest, type FlameClient } from "@flame/runtime-client";
-import { type ComponentScope, type ResolvePluginPointRequest } from "@flame/runtime-client/wire";
-import {
-  type ComponentComposition,
-  type ComponentReference,
-  type ComponentValue,
+import type { ComponentScope, ResolvePluginPointRequest } from "@flame/runtime-client/wire";
+import type {
+  ComponentComposition,
+  ComponentReference,
+  ComponentValue,
 } from "@flame/component-sdk";
-import { type ContributionScope } from "@/extensions/definePlugin";
+import type { ContributionScope } from "@/extensions/definePlugin";
 import { reportPluginError } from "@/extensions/errors";
-import { operationBinding, usePackages } from "@/features/plugins/adapters/packages";
+import {
+  type InstalledPackage,
+  operationBinding,
+  usePackages,
+  packageId,
+} from "@/features/plugins/adapters/packages";
 import {
   ComponentModules,
   type HostedComponent,
@@ -22,9 +26,8 @@ import {
   ComponentLoading,
   RenderingComponent,
   componentFailureScope,
-} from "@/features/plugins/ui/InstalledComponent";
-import { type RuntimeProcess } from "@/features/connection/public/services";
-import { packageId } from "@/features/plugins/adapters/packages";
+} from "./InstalledComponent";
+import type { RuntimeProcess } from "@/features/connection/public/services";
 interface BoundContribution extends HostedComponent {
   valueSource: unknown;
   key: string;

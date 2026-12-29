@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { type ComponentPropsWithRef } from "react";
+import type { ComponentPropsWithRef } from "react";
 import { clsx } from "clsx";
 import { CARD_SURFACE } from "@flame/ui";
 import { layout, space } from "@flame/ui/tokens.stylex";

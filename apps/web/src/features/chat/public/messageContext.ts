@@ -1,4 +1,4 @@
-import { type Message } from "@/features/agent/public/sessionView";
+import type { Message } from "@/features/agent/public/sessionView";
 import { createContext, use, type RefObject } from "react";
 
 interface MessageContextValue {

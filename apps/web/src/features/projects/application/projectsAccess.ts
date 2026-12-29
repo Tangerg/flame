@@ -1,5 +1,5 @@
-import { type ProjectCommands } from "@/features/projects/application/projectCommands";
-import { type ProjectHomeTarget } from "@/features/projects/application/projectHome";
+import type { ProjectCommands } from "./projectCommands";
+import type { ProjectHomeTarget } from "./projectHome";
 
 export interface ProjectsAccess {
   readonly commands: ProjectCommands;

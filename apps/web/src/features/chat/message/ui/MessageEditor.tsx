@@ -8,7 +8,7 @@ import {
   useHasPrecedingRootRun,
 } from "@/features/agent/public/conversation";
 import { useResendAvailable } from "@/features/agent/public/input";
-import { type Message } from "@/features/agent/public/sessionView";
+import type { Message } from "@/features/agent/public/sessionView";
 import { resendEditedMessage } from "@/features/chat/message-actions/public/messageActions";
 import { useComposer } from "@/features/composer/public/composer";
 import {

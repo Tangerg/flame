@@ -6,20 +6,20 @@ import {
   type FlameClient,
   type SessionId,
 } from "@flame/runtime-client";
-import {
-  type SessionView,
-  type Request,
-  type GoalStatus,
-  type MCPServerTarget,
-  type ModelCall,
-  type GetRunRequest,
-  type Run,
-  type SessionKey,
-  type RespondRunRequest,
-  type Answer,
-  type Invalidation,
-  type TopicName,
-  type WatchRuntimeRequest,
+import type {
+  SessionView,
+  Request,
+  GoalStatus,
+  MCPServerTarget,
+  ModelCall,
+  GetRunRequest,
+  Run,
+  SessionKey,
+  RespondRunRequest,
+  Answer,
+  Invalidation,
+  TopicName,
+  WatchRuntimeRequest,
 } from "@flame/runtime-client/wire";
 
 const runtimeNotReadyStatus = 503;

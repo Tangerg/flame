@@ -1,4 +1,4 @@
-import { installationTarget } from "@/features/plugins/adapters/packages";
+import { installationTarget, operationBinding } from "@/features/plugins/adapters/packages";
 import { describe, expect, it } from "vitest";
 import {
   createFlameClient,
@@ -17,7 +17,6 @@ import type {
   AddV3Output,
   MethodInputs,
 } from "../../../../../plugins/memory/package/io.github.tangerg.flame/contracts/methods.generated";
-import { operationBinding } from "@/features/plugins/adapters/packages";
 import { rpcCommandKey, useRuntimeFixture } from "./fixture";
 import { MemoryMutationStorage } from "./mutationStorage";
 import { nextInvalidation, watchCatalog, within } from "./observation";

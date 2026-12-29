@@ -1,6 +1,6 @@
 import type { Nodes } from "mdast";
 import { fromMarkdown } from "mdast-util-from-markdown";
-import { type Translate } from "@/lib/i18n/index";
+import type { Translate } from "@/lib/i18n/index";
 import { subagentNote, subagentTask, type Subagent } from "./subagents";
 
 // Far more than the two lines that show, whatever the width.

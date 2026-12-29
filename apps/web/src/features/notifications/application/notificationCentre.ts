@@ -1,4 +1,4 @@
-import { type NotificationAuthorization } from "@flame/component-sdk/notifications";
+import type { NotificationAuthorization } from "@flame/component-sdk/notifications";
 
 export interface SystemNotification {
   id: string;

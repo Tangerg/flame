@@ -1,9 +1,5 @@
-import { type RuntimeServiceSnapshot } from "@/features/connection/application/runtimeService";
-import {
-  type RuntimeAccess,
-  useRuntime,
-  useRuntimeProcess,
-} from "@/features/connection/public/runtime";
+import type { RuntimeServiceSnapshot } from "@/features/connection/application/runtimeService";
+import { type RuntimeAccess, useRuntime, useRuntimeProcess } from "./runtime";
 import { runtimeServiceAcceptsCommands } from "@/features/connection/application/runtimeCommandAvailability";
 import { useHeld } from "@/lib/useHeld";
 export type {

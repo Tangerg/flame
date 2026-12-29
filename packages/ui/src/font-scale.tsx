@@ -1,5 +1,9 @@
-import { createContext, useContext } from "react";
-import type { ComponentType, ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  type ComponentType,
+  type ReactNode,
+} from "react";
 import type { IconProps } from "@flame/icons/react";
 import { normalizeUiFontSize, UI_FONT_SIZE_DEFAULT_PX } from "./typography";
 import { iconSizePx, type IconSize } from "./icon-scale";

@@ -1,4 +1,4 @@
-import { type WorkspaceNavigationPort } from "@/features/workspace/application/navigationState";
+import type { WorkspaceNavigationPort } from "@/features/workspace/application/navigationState";
 import { type AppLocation, type Navigator, WORKSPACE_SETTINGS_VIEW } from "@/lib/navigation";
 
 type FocusCapture = Parameters<WorkspaceNavigationPort["registerSettingsFocusCapture"]>[0];

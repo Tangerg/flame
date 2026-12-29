@@ -1,5 +1,4 @@
-import { useMemo } from "react";
-import type { ComponentType } from "react";
+import { useMemo, type ComponentType } from "react";
 import { FormField, Select } from "@flame/ui";
 import { defineExtensionPoint } from "@/extensions/contracts";
 import { useExtensionPoint } from "@/extensions/selectors/extensions";

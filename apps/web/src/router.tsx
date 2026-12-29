@@ -10,7 +10,7 @@ import {
 import { lookupExtensionPoint } from "@/extensions/selectors/extensions";
 import { ROUTE } from "@/features/shell/public/routes";
 import { applyPatch, sameLocation, type AppLocation, type Navigator } from "@/lib/navigation";
-import { Devtools } from "@/Devtools";
+import { Devtools } from "./Devtools";
 interface AppSearch {
   session?: string;
   view?: string;

@@ -32,7 +32,7 @@ import { FLOATING_PANEL } from "@flame/ui/floating-surface";
 import { color, radius, space, surface, type as typeStep } from "@flame/ui/tokens.stylex";
 import { resolvedWorkspaceId, useActiveSessionWorkspace } from "@/features/agent/public/session";
 import { $createFileReference } from "@/features/composer/adapters/composerDocument";
-import { type SlashCommandSuggestion } from "@/features/composer/public/extensionPoints";
+import type { SlashCommandSuggestion } from "@/features/composer/public/extensionPoints";
 import { useWorkspaceFileSearch } from "@/features/workspace/public/queries";
 import { labelText, useT, type Label } from "@/lib/i18n/index";
 

@@ -1,4 +1,4 @@
-import { type AgentDependencies } from "@/features/agent/application/agentDependencies";
+import type { AgentDependencies } from "@/features/agent/application/agentDependencies";
 
 export interface EarlierHistoryRead {
   signal?: AbortSignal;

@@ -1,5 +1,5 @@
 import { installationTarget, type InstalledPackage } from "@/features/plugins/adapters/packages";
-import { type CommandState } from "@/features/plugins/adapters/trackedCommands";
+import type { CommandState } from "@/features/plugins/adapters/trackedCommands";
 import { useState } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { parseJSON } from "@frame/sdk/json";

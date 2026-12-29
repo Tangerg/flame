@@ -1,4 +1,4 @@
-import { type WorkspaceAccess } from "@/features/workspace/public/workspace";
+import type { WorkspaceAccess } from "./workspace";
 import { openWorkspaceView } from "@/features/workspace/application/navigation";
 
 export { openWorkspaceClientDiagnostics } from "@/features/workspace/application/navigation";

@@ -14,11 +14,7 @@ import {
   cellRangeSchema,
   type CellValue,
 } from "../contracts/content";
-import {
-  type SheetCellView,
-  type SheetView,
-  type ShownCell,
-} from "../contracts/layouts";
+import type { SheetCellView, SheetView, ShownCell } from "../contracts/layouts";
 import { entryText, splitCellId } from "./sheets-draft";
 
 const MAX_ROWS = 1_048_576;

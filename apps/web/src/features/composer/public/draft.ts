@@ -1,4 +1,4 @@
-import { useComposer } from "@/features/composer/public/composer";
+import { useComposer } from "./composer";
 
 export { parseComposerSlashCommand } from "@/features/composer/domain/draft";
 

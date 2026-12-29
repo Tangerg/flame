@@ -1,4 +1,4 @@
-import { type ComposerAccess } from "@/features/composer/public/composer";
+import type { ComposerAccess } from "./composer";
 
 export function recallPreviousComposerHistory(composerAccess: ComposerAccess): boolean {
   return composerAccess.recallPreviousHistory();

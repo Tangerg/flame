@@ -1,6 +1,6 @@
-import { type BaseUIEvent } from "@base-ui/react/types";
+import type { BaseUIEvent } from "@base-ui/react/types";
 import { isImeKey } from "./keyboard";
-import { type KeyboardEvent } from "react";
+import type { KeyboardEvent } from "react";
 
 function revealOffscreenOption(
   option: HTMLElement,

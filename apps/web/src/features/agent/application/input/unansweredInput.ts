@@ -2,7 +2,7 @@ import { mutationSettlementIsUnknown } from "@flame/runtime-client";
 import { useMemo } from "react";
 import type { DraftPart } from "@/features/agent/public/contentBlock";
 import { useAgentDependencies } from "@/features/agent/application/agentContext";
-import { type AgentOpeningCommand } from "@/features/agent/application/runtimeGateway";
+import type { AgentOpeningCommand } from "@/features/agent/application/runtimeGateway";
 
 export interface UnansweredInput extends Pick<
   AgentOpeningCommand,

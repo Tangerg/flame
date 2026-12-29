@@ -1,10 +1,12 @@
-import { RUNTIME_WATCH_METHOD, type FlameClient, type SidecarClient } from "@flame/runtime-client";
 import {
+  RUNTIME_WATCH_METHOD,
+  type FlameClient,
+  type SidecarClient,
   type ReadinessStatus,
   type RuntimeInfo,
   type ServerCapabilities,
 } from "@flame/runtime-client";
-import { type RuntimeConnectionInspector } from "@/features/connection/application/runtimeService";
+import type { RuntimeConnectionInspector } from "@/features/connection/application/runtimeService";
 export function runtimeServiceInspector(
   capture: () => { endpoint: string; client: FlameClient; sidecar: SidecarClient },
 ): RuntimeConnectionInspector<ServerCapabilities> {

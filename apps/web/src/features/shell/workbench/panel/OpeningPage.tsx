@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { companion } from "@flame/brand-assets";
-import { type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { color, space, type as typeStep, weight } from "@flame/ui/tokens.stylex";
 import { readingColumn as rc } from "@/features/chat/public/message/rendering";
 

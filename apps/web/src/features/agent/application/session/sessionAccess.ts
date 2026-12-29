@@ -1,29 +1,25 @@
 import type { DraftPart } from "@/features/agent/public/contentBlock";
-import { type RootRunSettlement } from "@/features/agent/application/run/rootAttention";
-import { type AgentSessionLifecycle } from "@/features/agent/application/session/sessionSelectionModel";
+import type { RootRunSettlement } from "@/features/agent/application/run/rootAttention";
+import type { AgentSessionLifecycle } from "./sessionSelectionModel";
 import type { RunAdmission } from "@flame/runtime-client";
 import type { RespondRunRequest } from "@flame/runtime-client/wire";
-import {
-  type AgentRunView,
-  type AgentSessionView,
-  type Message,
-} from "@/features/agent/public/sessionView";
-import { type DisplayedSessionProblem } from "@/features/agent/application/view/problemPresentation";
-import { type MessageHistory } from "@/features/agent/application/view/runTree";
-import { type UnknownOutcome } from "@/features/agent/application/view/unknownOutcomes";
-import { type TranscriptRow } from "@/features/agent/application/conversation/transcriptRows";
-import {
-  type AgentOpeningCommand,
-  type AgentSteerInput,
+import type { AgentRunView, AgentSessionView, Message } from "@/features/agent/public/sessionView";
+import type { DisplayedSessionProblem } from "@/features/agent/application/view/problemPresentation";
+import type { MessageHistory } from "@/features/agent/application/view/runTree";
+import type { UnknownOutcome } from "@/features/agent/application/view/unknownOutcomes";
+import type { TranscriptRow } from "@/features/agent/application/conversation/transcriptRows";
+import type {
+  AgentOpeningCommand,
+  AgentSteerInput,
 } from "@/features/agent/application/runtimeGateway";
-import {
-  type AgentInputSettlement,
-  type InputTarget,
+import type {
+  AgentInputSettlement,
+  InputTarget,
 } from "@/features/agent/application/input/inputSubmission";
-import { type ChildFailureReads, type RunOutcomeRead, type RunOutcomeReads } from "./outcomeReads";
-import { type AgentSessionChildFailure, type AgentSessionSummary } from "./sessionQueries";
-import { type HiddenSessions, type SessionListEntry } from "./sessionListVisibility";
-import { type SessionPlace } from "./sessionPlace";
+import type { ChildFailureReads, RunOutcomeRead, RunOutcomeReads } from "./outcomeReads";
+import type { AgentSessionChildFailure, AgentSessionSummary } from "./sessionQueries";
+import type { HiddenSessions, SessionListEntry } from "./sessionListVisibility";
+import type { SessionPlace } from "./sessionPlace";
 
 export type HistoryRefresh = "retain" | "invalidate";
 export type { AgentSessionLifecycle };

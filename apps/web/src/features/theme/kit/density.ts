@@ -1,8 +1,4 @@
-import {
-  DEFAULT_UI_DENSITY,
-  UI_DENSITY_MODES,
-  type UiDensity,
-} from "@/features/theme/kit/appearance";
+import { DEFAULT_UI_DENSITY, UI_DENSITY_MODES, type UiDensity } from "./appearance";
 const SCALE: Readonly<Record<UiDensity, number>> = {
   compact: 0.85,
   comfortable: 1,

@@ -1,4 +1,4 @@
-import { type Contributor } from "@/extensions/definePlugin";
+import type { Contributor } from "@/extensions/definePlugin";
 import { DATA_PROVIDER } from "@/extensions/dataProvider";
 import {
   type FlameClient,

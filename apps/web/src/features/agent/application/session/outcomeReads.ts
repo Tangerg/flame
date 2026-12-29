@@ -1,8 +1,8 @@
 import { compareRuntimeInstants } from "@flame/runtime-client";
-import {
-  type AgentSessionChildFailure,
-  type AgentSessionRootOutcome,
-  type AgentSessionSummary,
+import type {
+  AgentSessionChildFailure,
+  AgentSessionRootOutcome,
+  AgentSessionSummary,
 } from "./sessionQueries";
 
 export type RunOutcomeRead = Pick<AgentSessionRootOutcome, "runId" | "activityAt">;

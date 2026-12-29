@@ -1,6 +1,6 @@
 import { createContext, useContext, useMemo, useSyncExternalStore, type ReactNode } from "react";
 import { GenerationRetiredError } from "@/lib/asyncOwnership";
-import { type GoalAccess } from "@/features/goal/application/goalAccess";
+import type { GoalAccess } from "@/features/goal/application/goalAccess";
 import { GOAL_COMMAND_SCOPE, type GoalCommands } from "@/features/goal/application/goalCommands";
 import { useAgentSessionSharedMaterial } from "@/features/agent/public/sessionMaterial";
 import { GOAL_MATERIAL, type GoalMaterial } from "@/features/goal/application/goalReadModel";

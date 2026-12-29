@@ -15,7 +15,7 @@ import { producedRevision } from "./produced-revision";
 import { DELIVERABLES_VIEW, encodeTarget } from "./targets";
 import { outstanding } from "./archive";
 import { catalogs } from "./catalogs";
-import { type Header } from "./types";
+import type { Header } from "./types";
 import { subscribeViewedRevisions, viewedRevision } from "./viewed-revision";
 
 type Review = SessionReview & { needsAction: boolean };

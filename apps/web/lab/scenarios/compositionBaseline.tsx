@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { ScrollArea } from "@/ui/index";
 import { AgentWorkspaceView } from "@/ui/agent/index";
-import { type WorkbenchContext } from "@flame/component-sdk";
+import type { WorkbenchContext } from "@flame/component-sdk";
 import type {
   PluginClientComponent,
   PluginComposition,

@@ -6,8 +6,9 @@ import {
   type Block,
   type Content,
   type ItemBody,
+  type FlameClient,
+  type InputBlock,
 } from "@flame/runtime-client";
-import type { FlameClient, InputBlock } from "@flame/runtime-client";
 import type { DraftPart } from "@/features/agent/public/contentBlock";
 
 function attachmentName(label: string) {

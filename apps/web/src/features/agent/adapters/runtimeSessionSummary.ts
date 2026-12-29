@@ -8,9 +8,9 @@ import {
   type Workspace,
   getWorkspace,
 } from "@flame/runtime-client";
-import {
-  type AgentSessionSummary,
-  type AgentSessionChildFailure,
+import type {
+  AgentSessionSummary,
+  AgentSessionChildFailure,
 } from "@/features/agent/application/session/sessionQueries";
 
 export async function readRuntimeSessionSummaries(

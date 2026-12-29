@@ -1,11 +1,11 @@
-import { type WorkspaceAccess } from "@/features/workspace/public/workspace";
+import type { WorkspaceAccess } from "@/features/workspace/public/workspace";
 import { contributeLayout } from "@/extensions/contributeHelpers";
 import { definePlugin } from "@/extensions/definePlugin";
 import { COMMAND } from "@/features/command/public/commands";
 import { SETTINGS_PANE } from "@/features/settings/public/panes";
 import { ShortcutsProvider } from "@/features/command/ShortcutsProvider";
 import { openWorkspaceSettingsPane } from "@/features/workspace/public/navigation";
-import { ShortcutsPane } from "@/features/command/shortcuts/ShortcutsPane";
+import { ShortcutsPane } from "./ShortcutsPane";
 const SHORTCUTS_PANE = "shortcuts";
 
 export default function createShortcutsPlugin(workspaceAccess: WorkspaceAccess) {

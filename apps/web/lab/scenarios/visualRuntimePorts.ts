@@ -1,4 +1,4 @@
-import { type VisualClient } from "./client";
+import type { VisualClient } from "./client";
 import { CONFIG } from "@/extensions/config";
 import { definePlugin } from "@/extensions/definePlugin";
 import { bindRuntimeEndpointConfiguration } from "@/features/connection/adapters/runtimeEndpointConfiguration";

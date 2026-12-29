@@ -4,8 +4,8 @@ import { type ComponentProps, useState } from "react";
 import { space } from "@flame/ui/tokens.stylex";
 import { clsx } from "clsx";
 import { useMotion } from "@/lib/motion";
-import { type Message } from "@/features/agent/public/sessionView";
-import { MessageBlock } from "@/features/chat/message/ui/MessageBlock";
+import type { Message } from "@/features/agent/public/sessionView";
+import { MessageBlock } from "./MessageBlock";
 import { finalAnswerFollows } from "@/features/chat/message/application/messageBlockModel";
 import { ReplyWait } from "./ReplyWait";
 const styles = stylex.create({

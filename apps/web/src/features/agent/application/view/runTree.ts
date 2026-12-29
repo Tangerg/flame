@@ -1,9 +1,5 @@
-import {
-  type AgentRunView,
-  type AgentSessionView,
-  type Message,
-} from "@/features/agent/public/sessionView";
-import { awaitsEffectCheck } from "@/features/agent/application/view/unknownOutcomes";
+import type { AgentRunView, AgentSessionView, Message } from "@/features/agent/public/sessionView";
+import { awaitsEffectCheck } from "./unknownOutcomes";
 
 const EMPTY_MESSAGES: Message[] = [];
 

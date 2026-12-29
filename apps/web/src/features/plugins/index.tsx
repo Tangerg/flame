@@ -1,4 +1,4 @@
-import { type InstalledPluginsOwner } from "@/features/plugins/adapters/installedPlugins";
+import type { InstalledPluginsOwner } from "@/features/plugins/adapters/installedPlugins";
 import { INSTALLED_PLUGIN_LOADER } from "@/features/plugins/adapters/packages";
 import { deferred } from "@/ui/deferred";
 import { RUNTIME_STREAM } from "@/features/connection/public/services";

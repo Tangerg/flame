@@ -1,8 +1,8 @@
 import type { Request } from "@flame/runtime-client/wire";
-import { type ContentBlock } from "@/features/agent/public/contentBlock";
-import { type ToolCall } from "@/features/agent/public/sessionView";
+import type { ContentBlock } from "@/features/agent/public/contentBlock";
+import type { ToolCall } from "@/features/agent/public/sessionView";
 import { isQuestionTool } from "@/features/agent/domain/toolCategory";
-import { isLookupTool } from "@/features/agent/presentation/activitySummary";
+import { isLookupTool } from "./activitySummary";
 type Superseded = { superseded: boolean };
 
 export type ToolResultPlacement = "inline" | "standalone";

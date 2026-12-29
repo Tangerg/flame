@@ -1,4 +1,4 @@
-import { type ComponentProps } from "react";
+import type { ComponentProps } from "react";
 import { useActiveHistoryId } from "@/features/agent/public/sessionMaterial";
 import { useActiveSessionId } from "@/features/agent/public/session";
 import { useCommandShortcutLabel } from "@/features/command/public/shortcutOverrides";

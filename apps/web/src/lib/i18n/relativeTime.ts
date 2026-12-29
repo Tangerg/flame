@@ -3,7 +3,7 @@ import {
   formatDay as dayText,
   formatRelative as relativeText,
 } from "@flame/ui";
-import { activeLocale, localeToBcp47 } from "@/lib/i18n/index";
+import { activeLocale, localeToBcp47 } from "./index";
 
 export { dayKey } from "@flame/ui";
 

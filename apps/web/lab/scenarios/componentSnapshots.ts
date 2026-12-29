@@ -1,12 +1,12 @@
-import {
-  type UsageReport,
-  type TokenUsage,
-  type UsageSummary,
-  type PluginInstallation,
-  type PluginLabel,
-  type Role,
-  type Source,
-  type Release,
+import type {
+  UsageReport,
+  TokenUsage,
+  UsageSummary,
+  PluginInstallation,
+  PluginLabel,
+  Role,
+  Source,
+  Release,
 } from "@flame/runtime-client/wire";
 import { CAPABILITY as NATIVE_SESSIONS_CAPABILITY } from "../../../../plugins/acp/package/io.github.tangerg.flame/contracts/methods.generated";
 import { CAPABILITY as FILE_WATCH_CAPABILITY } from "../../../../plugins/filewatch/package/io.github.tangerg.flame/contracts/methods.generated";
@@ -16,13 +16,15 @@ import { CAPABILITY as DOCUMENTS_CAPABILITY } from "../../../../plugins/delivera
 import { CAPABILITY as RESEARCH_CAPABILITY } from "../../../../plugins/knowledgebase/package/io.github.tangerg.flame/contracts/methods.generated";
 import { CAPABILITY as MEMORY_CAPABILITY } from "../../../../plugins/memory/package/io.github.tangerg.flame/contracts/methods.generated";
 import { CAPABILITY as SCHEDULES_CAPABILITY } from "../../../../plugins/schedules/package/io.github.tangerg.flame/contracts/methods.generated";
-import { CAPABILITY as USAGE_REPORTS_CAPABILITY } from "../../../../plugins/usagereports/component/methods.generated";
+import {
+  CAPABILITY as USAGE_REPORTS_CAPABILITY,
+  type MethodOutputs as UsageReportOutputs,
+} from "../../../../plugins/usagereports/component/methods.generated";
 import {
   VISUAL_MEMORY_INSTALLATION,
   VISUAL_PLUGIN_DIGEST,
   VISUAL_WORKSPACE_PATH,
 } from "./agentFixtureFacts";
-import { type MethodOutputs as UsageReportOutputs } from "../../../../plugins/usagereports/component/methods.generated";
 import { VISUAL_SESSION_ID } from "./agentSessionSnapshots";
 import { METHODS as USAGE_REPORT_METHODS } from "../../../../plugins/usagereports/contracts/methods";
 export const VISUAL_MEMORY_BINDING: Source = {

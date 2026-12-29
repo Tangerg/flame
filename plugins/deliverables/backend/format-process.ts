@@ -3,7 +3,11 @@ import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join } from "node:path";
 import { Refusal } from "@flame/backend-sdk";
 import { z } from "zod";
-import { inspectionSchema } from "../contracts/content";
+import {
+  inspectionSchema,
+  type Format,
+  type OfficeFormat,
+} from "../contracts/content";
 import {
   documentLayoutSchema,
   slideLayoutSchema,
@@ -24,7 +28,6 @@ import {
   validateSuggestion,
   type Inspection,
 } from "./formats";
-import type { Format, OfficeFormat } from "../contracts/content";
 import { confinedPlan, type PrivateDirectory } from "./confinement";
 import { runProcess, UnconfirmedProcessExit } from "./process";
 import { reportText } from "./report";

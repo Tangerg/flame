@@ -1,6 +1,6 @@
-import { type AgentAccess } from "@/features/agent/public/agent";
-import { type RuntimeAccess } from "@/features/connection/public/runtime";
-import { type FlameClient } from "@flame/runtime-client";
+import type { AgentAccess } from "@/features/agent/public/agent";
+import type { RuntimeAccess } from "@/features/connection/public/runtime";
+import type { FlameClient } from "@flame/runtime-client";
 import { definePlugin } from "@/extensions/definePlugin";
 import { READY_HANDLER } from "@/extensions/lifecycle";
 import {

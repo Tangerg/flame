@@ -1,4 +1,4 @@
-import { type Translate } from "@flame/component-sdk";
+import type { Translate } from "@flame/component-sdk";
 import type { CanvasItem } from "@flame/ui";
 import type { ChartData, Frame } from "../contracts/content";
 import type { ElementView, SlideLayout, SlideView } from "../contracts/layouts";

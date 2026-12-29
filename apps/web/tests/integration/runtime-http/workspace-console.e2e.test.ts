@@ -1,4 +1,4 @@
-import { installationTarget } from "@/features/plugins/adapters/packages";
+import { installationTarget, operationBinding } from "@/features/plugins/adapters/packages";
 import { createServer } from "node:http";
 import { realpath } from "node:fs/promises";
 import { beforeAll, describe, expect, it, onTestFinished } from "vitest";
@@ -13,7 +13,6 @@ import {
   type MethodInputs,
   type MethodOutputs,
 } from "../../../../../plugins/workspace-console/package/io.github.tangerg.flame/contracts/methods.generated";
-import { operationBinding } from "@/features/plugins/adapters/packages";
 import { useRuntimeFixture } from "./fixture";
 import { awaitRun, within, runKey } from "./observation";
 

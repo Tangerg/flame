@@ -3,12 +3,16 @@ import {
   useCompleteTranscriptRequired,
   usePublishTranscriptReader,
 } from "@/ui/agent/transcript-reader";
-import { readingColumn, type BlockCtx } from "@/features/chat/public/message/rendering";
-import { type TranscriptRow } from "@/features/agent/public/conversation";
+import {
+  readingColumn,
+  type BlockCtx,
+  MessageTranscript,
+  ReplyWait,
+} from "@/features/chat/public/message/rendering";
+import type { TranscriptRow } from "@/features/agent/public/conversation";
 import { useComposer } from "@/features/composer/public/composer";
 import { useCallback, useMemo } from "react";
 import { useCurrentRootMaterial } from "@/features/agent/public/run";
-import { MessageTranscript, ReplyWait } from "@/features/chat/public/message/rendering";
 import { space } from "@flame/ui/tokens.stylex";
 import { Button, handoffFocus, ButtonPrimitive, Link, useReadingState } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";

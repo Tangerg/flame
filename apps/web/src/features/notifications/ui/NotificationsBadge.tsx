@@ -7,7 +7,7 @@ import { useSettingsPaneForIntent } from "@/features/settings/public/intent";
 import { PLUGINS_PANE } from "@/features/settings/public/paneIDs";
 import { openWorkspaceSettingsPane } from "@/features/workspace/public/navigation";
 import { useWorkspace } from "@/features/workspace/public/workspace";
-import { type NotificationLevel } from "@/features/notifications/public/types";
+import type { NotificationLevel } from "@/features/notifications/public/types";
 
 const LEVEL_STATE: Record<NotificationLevel, StatusDotState> = {
   error: "danger",

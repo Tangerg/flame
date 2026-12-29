@@ -6,7 +6,7 @@ import {
   type ReactNode,
 } from "react";
 import { normalizeUiFontSize, UI_FONT_SIZE_DEFAULT_PX } from "@flame/ui/typography";
-import { DEFAULT_MOTION, type VisualStyleMotion } from "@/lib/visualStyleMotion";
+import { DEFAULT_MOTION, type VisualStyleMotion } from "./visualStyleMotion";
 
 export const COLOR_SCHEMES = ["light", "dark"] as const;
 export type Scheme = (typeof COLOR_SCHEMES)[number];

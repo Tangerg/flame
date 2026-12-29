@@ -1,14 +1,11 @@
 import { measureSessionProjection } from "@/lib/metrics";
 
 import type { SessionView } from "@flame/runtime-client/wire";
-import { type AgentDependencies } from "@/features/agent/application/agentDependencies";
+import type { AgentDependencies } from "@/features/agent/application/agentDependencies";
 import { ASYNC_OWNERSHIP_RETIRED as ABORTED, settleBeforeAbort } from "@/lib/asyncOwnership";
-import {
-  type HistoryRefresh,
-  type SessionProjectionSynchronizationOwnership,
-} from "@/features/agent/application/session/sessionAccess";
+import type { HistoryRefresh, SessionProjectionSynchronizationOwnership } from "./sessionAccess";
 
-import { projectAgentSessionSnapshot } from "@/features/agent/application/session/sessionSnapshot";
+import { projectAgentSessionSnapshot } from "./sessionSnapshot";
 import {
   projectLocalMessages,
   shareUnchanged,

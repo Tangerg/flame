@@ -1,8 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { useCopy, Alert, Icon, Button } from "@flame/ui";
 import { space } from "@flame/ui/tokens.stylex";
-import { useComposer } from "@/features/composer/public/composer";
-import { type ComposerAccess } from "@/features/composer/public/composer";
+import { useComposer, type ComposerAccess } from "@/features/composer/public/composer";
 import { useT } from "@/lib/i18n/index";
 import { useHeld } from "@/lib/useHeld";
 import { TextButton } from "@/ui/index";

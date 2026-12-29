@@ -1,5 +1,5 @@
-import { type Scheme } from "@/lib/appearance";
-import { DEFAULT_CONTRAST } from "@/features/theme/kit/appearance";
+import type { Scheme } from "@/lib/appearance";
+import { DEFAULT_CONTRAST } from "./appearance";
 export const SCHEME_ICON: Record<Scheme, string> = {
   dark: "moon",
   light: "sun",

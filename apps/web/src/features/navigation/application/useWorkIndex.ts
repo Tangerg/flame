@@ -10,12 +10,12 @@ import {
   useRunOutcomeReads,
   useChildFailureReads,
   useHiddenSessions,
+  useAgentSessions,
+  type AgentSessionSummary,
 } from "@/features/agent/public/session";
-import { useAgentSessions } from "@/features/agent/public/session";
-import { type AgentSessionSummary } from "@/features/agent/public/session";
-import { type WorkIndex } from "@/features/navigation/domain/workIndex";
-import { buildWorkIndex } from "@/features/navigation/application/buildWorkIndex";
-import { useSessionReviews } from "@/features/navigation/application/sessionReviews";
+import type { WorkIndex } from "@/features/navigation/domain/workIndex";
+import { buildWorkIndex } from "./buildWorkIndex";
+import { useSessionReviews } from "./sessionReviews";
 const EMPTY_SESSIONS: AgentSessionSummary[] = [];
 
 export function useWorkIndex(): WorkIndex {

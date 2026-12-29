@@ -1,5 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
-import type { Ref } from "react";
+import { useEffect, useMemo, useState, type Ref } from "react";
 import type { SessionComponentContext, Translate } from "@flame/component-sdk";
 import { Activity } from "@flame/icons/react";
 import type { Page } from "@flame/runtime-client/wire";

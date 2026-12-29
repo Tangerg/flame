@@ -1,22 +1,19 @@
-import {
-  type ComposerAccess,
-  type ComposerDraftRecovery,
-} from "@/features/composer/public/composer";
-import { type MessageDraft } from "@/features/composer/public/draftEditor";
-import { type AgentAccess } from "@/features/agent/public/agent";
+import type { ComposerAccess, ComposerDraftRecovery } from "@/features/composer/public/composer";
+import type { MessageDraft } from "@/features/composer/public/draftEditor";
+import type { AgentAccess } from "@/features/agent/public/agent";
 import type { DraftPart } from "@/features/agent/public/contentBlock";
-import { type Message } from "@/features/agent/public/sessionView";
+import type { Message } from "@/features/agent/public/sessionView";
 import { t } from "@/lib/i18n/index";
-import { type NotificationFeed } from "@/features/notifications/public/notifications";
+import type { NotificationFeed } from "@/features/notifications/public/notifications";
 import { rpcErrorText } from "@/lib/rpcErrors";
 
-import { type RollbackScope } from "@/features/agent/public/session";
+import type { RollbackScope } from "@/features/agent/public/session";
 import {
   canEditMessage,
   canForkMessage,
   canRollbackMessage,
   canRegenerateMessage,
-} from "@/features/chat/message-actions/application/messageActionAvailability";
+} from "./messageActionAvailability";
 export type { RollbackScope };
 
 function reportRollbackError(notifications: NotificationFeed, err: unknown): void {

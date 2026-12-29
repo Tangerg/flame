@@ -1,18 +1,18 @@
 import { localUserMessage } from "@/features/agent/application/view/optimisticUserMessage";
 import { installedViewProtocol } from "@flame/component-sdk/view-reference";
 import { retiredSteerMessageId } from "@/features/agent/application/view/optimisticMessageIdentity";
-import { type AgentSessionStore } from "@/features/agent/adapters/agentSessionStore";
+import type { AgentSessionStore } from "./agentSessionStore";
 import { WORKSPACE_SETTINGS_VIEW, type Navigator } from "@/lib/navigation";
 import { closeOpenSession } from "@/features/agent/application/session/sessionSelectionModel";
-import { createSessionDraft } from "@/features/agent/adapters/sessionDraft";
+import { createSessionDraft } from "./sessionDraft";
 import {
   sessionContent,
   type AgentSessionLifecycle,
   type AgentSessionStatePort,
   type AgentSessionViewPort,
 } from "@/features/agent/application/session/sessionAccess";
-import { createAgentViewSelectors } from "@/features/agent/adapters/agentViewSelectors";
-import { type AgentStoreOwner } from "@/features/agent/adapters/agentStore";
+import { createAgentViewSelectors } from "./agentViewSelectors";
+import type { AgentStoreOwner } from "./agentStore";
 import { ASYNC_OWNERSHIP_RETIRED, settleBeforeAbort } from "@/lib/asyncOwnership";
 import { createPublicationSlot } from "@/lib/publicationSlot";
 

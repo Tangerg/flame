@@ -1,5 +1,5 @@
 import { createContext, useContext, type ReactNode } from "react";
-import { type ComposerStatePort } from "@/features/composer/application/state";
+import type { ComposerStatePort } from "@/features/composer/application/state";
 export type {
   ComposerDraftRecovery,
   ComposerStatePort as ComposerAccess,

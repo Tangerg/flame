@@ -1,8 +1,8 @@
 import { createHost, install, type AnyPlugin, type Host } from "dougong";
-import { reportPluginError } from "@/extensions/errors";
-import { logKernelRecord } from "@/extensions/hostLog";
-import { contributionsTo, publishKernel, retractKernel } from "@/extensions/kernel";
-import { READY_HANDLER } from "@/extensions/lifecycle";
+import { reportPluginError } from "./errors";
+import { logKernelRecord } from "./hostLog";
+import { contributionsTo, publishKernel, retractKernel } from "./kernel";
+import { READY_HANDLER } from "./lifecycle";
 export async function startKernel(
   plugins: ReadonlyArray<AnyPlugin>,
   signal?: AbortSignal,

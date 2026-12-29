@@ -1,4 +1,4 @@
-import type { DraftPart } from "@/features/agent/public/contentBlock";
+import type { DraftPart } from "./contentBlock";
 import { useCallback } from "react";
 import { useAgentDependencies } from "@/features/agent/application/agentContext";
 import { submitCapturedAgentInput } from "@/features/agent/application/input/submitAgentInput";

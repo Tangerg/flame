@@ -1,11 +1,11 @@
-import {
-  type LossReason,
-  type MessagePhase as AgentMessagePhase,
-  type ToolCategory,
-  type RunStatus as AgentRunStatus,
+import type {
+  LossReason,
+  MessagePhase as AgentMessagePhase,
+  ToolCategory,
+  RunStatus as AgentRunStatus,
 } from "@/foundation/protocolValues.generated";
 export type { AgentMessagePhase, AgentRunStatus };
-import { type CapturedToolResult, type RecordedFileChange } from "@flame/component-sdk";
+import type { CapturedToolResult, RecordedFileChange } from "@flame/component-sdk";
 import type {
   Action,
   Session,
@@ -16,7 +16,7 @@ import type {
   Plan,
   DeliveryOrigin,
 } from "@flame/runtime-client/wire";
-import { type ContentBlock } from "@/features/agent/public/contentBlock";
+import type { ContentBlock } from "./contentBlock";
 type MessageRole = "user" | "assistant" | "system";
 
 export type { PlanStep } from "@flame/runtime-client/wire";

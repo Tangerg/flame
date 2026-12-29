@@ -1,4 +1,4 @@
-import { type AgentDependencies } from "@/features/agent/application/agentDependencies";
+import type { AgentDependencies } from "@/features/agent/application/agentDependencies";
 import { selectCurrentRootRun } from "@/features/agent/application/view/runTree";
 
 export function stopCurrentRootRun(agentAccess: AgentDependencies): boolean {

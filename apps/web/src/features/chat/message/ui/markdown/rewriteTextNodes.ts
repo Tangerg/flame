@@ -1,4 +1,4 @@
-import { type Element, type ElementContent, type Root, type RootContent, type Text } from "hast";
+import type { Element, ElementContent, Root, RootContent, Text } from "hast";
 export function rewriteTextNodes(
   tree: Root,
   skip: (node: Element) => boolean,

@@ -1,6 +1,6 @@
-import { type Navigator } from "@/lib/navigation";
-import { type AgentSessionStore } from "@/features/agent/adapters/agentSessionStore";
-import { type AgentSessionStatePort } from "@/features/agent/application/session/sessionAccess";
+import type { Navigator } from "@/lib/navigation";
+import type { AgentSessionStore } from "./agentSessionStore";
+import type { AgentSessionStatePort } from "@/features/agent/application/session/sessionAccess";
 
 type SessionDraftPort = Pick<
   AgentSessionStatePort,

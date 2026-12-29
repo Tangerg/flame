@@ -1,6 +1,6 @@
 import { createContext, useContext, useMemo, type ReactNode } from "react";
-import { type AgentDependencies } from "./agentDependencies";
-import { type AgentAccess } from "./agentAccess";
+import type { AgentDependencies } from "./agentDependencies";
+import type { AgentAccess } from "./agentAccess";
 
 interface AgentContextValue {
   dependencies: AgentDependencies;

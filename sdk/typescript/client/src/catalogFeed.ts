@@ -1,9 +1,13 @@
 import type { CatalogStart, WatchRuntimeRequest } from "@flame/runtime-client/wire";
 import { canonicalJSON } from "@frame/sdk/json";
-import type { CatalogEvent } from "./stream";
 import { createPushPullChannel } from "./channel";
 import { RpcConnectionError } from "./errors";
-import { iterableOf, MAXIMUM_BUFFERED_CATALOG_EVENTS, type StreamingResult } from "./stream";
+import {
+  type CatalogEvent,
+  iterableOf,
+  MAXIMUM_BUFFERED_CATALOG_EVENTS,
+  type StreamingResult,
+} from "./stream";
 
 type CatalogSubscription = StreamingResult<CatalogStart, CatalogEvent>;
 

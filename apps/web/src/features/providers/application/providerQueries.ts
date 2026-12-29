@@ -1,7 +1,7 @@
 import type { ModelCatalog } from "@flame/runtime-client";
 import { createDataQuery } from "@/extensions/dataQuery";
-import { SelectableModel } from "@/features/providers/application/selectableModel";
-import { type ProviderCredentialSummary } from "@/features/providers/application/providerSetup";
+import { SelectableModel } from "./selectableModel";
+import type { ProviderCredentialSummary } from "./providerSetup";
 export { SelectableModel } from "@/features/providers/application/selectableModel";
 
 export const PROVIDERS_KEY = "providers";

@@ -1,8 +1,5 @@
-import { type AgentDependencies } from "@/features/agent/application/agentDependencies";
-import {
-  knownAgentSessions,
-  type AgentSessionSummary,
-} from "@/features/agent/application/session/sessionQueries";
+import type { AgentDependencies } from "@/features/agent/application/agentDependencies";
+import { knownAgentSessions, type AgentSessionSummary } from "./sessionQueries";
 import { isBlankSession, isSessionHidden } from "./sessionListVisibility";
 type SessionStep = 1 | -1;
 

@@ -1,16 +1,16 @@
-import {
-  type WorkbenchContext,
-  type ComponentNotification,
-  type ComponentReference,
-  type SystemNotificationChannel,
+import type {
+  WorkbenchContext,
+  ComponentNotification,
+  ComponentReference,
+  SystemNotificationChannel,
 } from "@flame/component-sdk";
-import { type ContributionScope } from "@/extensions/definePlugin";
+import type { ContributionScope } from "@/extensions/definePlugin";
 import { reportPluginError } from "@/extensions/errors";
-import { type AgentAccess } from "@/features/agent/public/agent";
+import type { AgentAccess } from "@/features/agent/public/agent";
 import { describeRunFailure } from "@/features/agent/public/run";
-import { type NotificationAccess } from "@/features/notifications/public/notifier";
+import type { NotificationAccess } from "@/features/notifications/public/notifier";
 import { t } from "@/lib/i18n/index";
-import { packageId } from "@/features/plugins/adapters/packages";
+import { packageId } from "./packages";
 
 function ownSubscription(
   signal: AbortSignal,

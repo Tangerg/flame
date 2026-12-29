@@ -1,5 +1,5 @@
-import { type VisualStyleSpec } from "@/features/theme/public/types";
-import { type AnyPlugin } from "dougong";
+import type { VisualStyleSpec } from "@/features/theme/public/types";
+import type { AnyPlugin } from "dougong";
 import { definePlugin } from "@/extensions/definePlugin";
 import { VISUAL_STYLE } from "@/features/theme/public/extensionPoints";
 export function defineVisualStylePlugin(spec: VisualStyleSpec): AnyPlugin {

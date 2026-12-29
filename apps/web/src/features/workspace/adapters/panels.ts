@@ -4,8 +4,8 @@ import {
   compactSidebarMatches,
   type ShellLayoutStore,
   useCompactSidebar,
-} from "@/features/workspace/adapters/shellLayoutStore";
-import { type WorkspaceNavigationPort } from "@/features/workspace/application/navigationState";
+} from "./shellLayoutStore";
+import type { WorkspaceNavigationPort } from "@/features/workspace/application/navigationState";
 
 /** The panels beside the conversation. In a narrow window the sidebar is a drawer over it. */
 export function createPanels(useShellLayoutStore: ShellLayoutStore) {

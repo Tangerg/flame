@@ -1,10 +1,10 @@
 import { SYSTEM_THEME } from "@/features/theme/kit/appearance";
-import { type Scheme } from "@/lib/appearance";
+import type { Scheme } from "@/lib/appearance";
 import { COLOR_THEME } from "@/features/theme/public/extensionPoints";
 import { lookupExtensionByKey, lookupExtensionPoint } from "@/extensions/selectors/extensions";
-import { type SystemAppearance } from "@/features/theme/application/systemAppearance";
-import { type ThemeAccess } from "@/features/theme/application/themeAccess";
-import { type AppearancePreferencePort } from "@/features/theme/application/appearancePreference";
+import type { SystemAppearance } from "./systemAppearance";
+import type { ThemeAccess } from "./themeAccess";
+import type { AppearancePreferencePort } from "./appearancePreference";
 export function resolveThemeScheme(system: SystemAppearance, themeId: string): Scheme {
   if (themeId === SYSTEM_THEME) return system.scheme();
   return lookupExtensionByKey(COLOR_THEME, themeId)?.scheme ?? system.scheme();

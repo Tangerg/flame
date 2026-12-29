@@ -1,4 +1,4 @@
-import { PRODUCT_NAME } from "@/app/product";
+import { PRODUCT_NAME } from "./product";
 import { definePlugin } from "dougong";
 import { CONFIG, Configuration } from "@/extensions/config";
 import { WINDOW, WindowTitle } from "@/features/shell/public/window";

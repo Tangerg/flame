@@ -1,4 +1,4 @@
-import { type MessageRenderUnit } from "@/features/agent/public/messagePresentation";
+import type { MessageRenderUnit } from "@/features/agent/public/messagePresentation";
 type UnitVoice = "process" | "prose" | "panel";
 
 function unitVoice(unit: MessageRenderUnit): UnitVoice {

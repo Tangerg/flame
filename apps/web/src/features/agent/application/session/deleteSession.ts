@@ -1,7 +1,7 @@
 import { useAgentDependencies } from "@/features/agent/application/agentContext";
 import { useCallback } from "react";
 
-import { reportSessionError } from "@/features/agent/application/session/reportSessionError";
+import { reportSessionError } from "./reportSessionError";
 
 import type { AgentSessionSummary } from "./sessionQueries";
 

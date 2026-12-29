@@ -1,8 +1,8 @@
 import { mkdir, realpath } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { mutationSettlementIsUnknown } from "@flame/runtime-client";
 import {
+  mutationSettlementIsUnknown,
   asSessionId,
   createFlameClient,
   createHttpTransport,

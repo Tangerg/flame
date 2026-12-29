@@ -22,8 +22,7 @@ import {
   SkeletonList,
 } from "@flame/ui";
 import { Breakdown, usageFacts } from "./breakdown";
-import { makeFormatters, measured, MEASURES } from "./figures";
-import type { Measure } from "./figures";
+import { makeFormatters, measured, MEASURES, type Measure } from "./figures";
 import { en } from "./locales/en";
 import { zh } from "./locales/zh";
 import { zhTW } from "./locales/zh-TW";

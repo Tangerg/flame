@@ -1,7 +1,4 @@
-import {
-  type AgentRunFailureOutcome,
-  type AgentRunOutcome,
-} from "@/features/agent/public/sessionView";
+import type { AgentRunFailureOutcome, AgentRunOutcome } from "@/features/agent/public/sessionView";
 export function isAgentRunFailure(
   outcome: AgentRunOutcome | null | undefined,
 ): outcome is AgentRunFailureOutcome {

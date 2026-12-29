@@ -1,7 +1,7 @@
 import type { ChildLifetime } from "dougong";
-import { type ContributionScope } from "@/extensions/definePlugin";
-import { LOCALE } from "@/features/i18n/public/extensionPoints";
-import { type LocaleSpec } from "@/features/i18n/public/types";
+import type { ContributionScope } from "@/extensions/definePlugin";
+import { LOCALE } from "./extensionPoints";
+import type { LocaleSpec } from "./types";
 import { activeLocale, mountLocaleBundle, retireProvisionalLocale } from "@/lib/i18n/index";
 
 interface LocaleSource {

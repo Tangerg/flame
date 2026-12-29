@@ -4,7 +4,7 @@ import {
   useAgentSessions,
   useDraftPlace,
 } from "@/features/agent/public/session";
-import { useProjects } from "@/features/projects/application/projectQueries";
+import { useProjects } from "./projectQueries";
 
 export interface ActiveSessionProject {
   // True while the conversation names a Project whose read has not arrived, so a

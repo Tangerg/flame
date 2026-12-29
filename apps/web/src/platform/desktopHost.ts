@@ -1,6 +1,6 @@
-import { callDesktop, DesktopError } from "@/platform/desktopCall";
+import { callDesktop, DesktopError } from "./desktopCall";
 import { errorMessage, normalizeRuntimeEndpoint } from "@flame/runtime-client";
-import { type ClientBootstrap, type ClientHost } from "@/platform/host";
+import type { ClientBootstrap, ClientHost } from "./host";
 import {
   MAXIMUM_EXPORT_CHUNK_BYTES,
   NotificationOpenedEvent,
@@ -8,8 +8,8 @@ import {
   ViewLinkAvailableEvent,
   WindowExitRequestedEvent,
   WindowExitRequestSchema,
-} from "@/platform/desktop.generated";
-import { createBrowserPreview } from "@/platform/browserPreview";
+} from "./desktop.generated";
+import { createBrowserPreview } from "./browserPreview";
 
 interface DesktopHostBinding {
   call(method: string, ...args: unknown[]): Promise<unknown>;

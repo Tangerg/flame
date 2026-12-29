@@ -6,7 +6,7 @@ import { useComposer } from "@/features/composer/public/composer";
 import { useRuntime } from "@/features/connection/public/runtime";
 import { runtimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
 import { useWorkingDirectory } from "@/features/navigation/public/workingDirectory";
-import { ComposerCapabilities } from "@/features/composer/ui/composerCapabilities";
+import { ComposerCapabilities } from "./composerCapabilities";
 
 export function useSubmitComposer(): () => void {
   const composer = useComposer();

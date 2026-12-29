@@ -10,9 +10,9 @@ import {
   type RunOutcomeRead,
   type RunOutcomeReads,
 } from "@/features/agent/application/session/outcomeReads";
-import {
-  type AgentSessionChildFailure,
-  type AgentSessionSummary,
+import type {
+  AgentSessionChildFailure,
+  AgentSessionSummary,
 } from "@/features/agent/application/session/sessionQueries";
 import {
   latestSessionPlace,

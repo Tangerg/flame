@@ -1,17 +1,16 @@
-import type { InstalledPackage } from "@/features/plugins/adapters/packages";
 import { SharedEffects } from "./ui/SharedEffects";
 import { PendingTranscriptFind } from "./ui/PendingTranscriptFind";
 import type { WorkspaceAccess } from "@/features/workspace/public/workspace";
-import { type ThemeAccess } from "@/features/theme/public/theme";
+import type { ThemeAccess } from "@/features/theme/public/theme";
 import { ComponentModules } from "@/features/plugins/adapters/componentModules";
 import { componentFailureScope } from "@/features/plugins/ui/InstalledComponent";
 import { isCancellationReason, type ChildLifetime } from "dougong";
 import { type FlameClient, RpcConnectionError } from "@flame/runtime-client";
-import { type ReleaseID, type Source } from "@flame/runtime-client/wire";
-import { type ContributionScope } from "@/extensions/definePlugin";
+import type { ReleaseID, Source } from "@flame/runtime-client/wire";
+import type { ContributionScope } from "@/extensions/definePlugin";
 import { DATA_PROVIDER, requiredParams } from "@/extensions/dataProvider";
 import { ComponentCompositions } from "@/features/plugins/ui/ComponentCompositions";
-import { type WorkbenchContext } from "@flame/component-sdk";
+import type { WorkbenchContext } from "@flame/component-sdk";
 import { replaceCachedRead } from "@/lib/queryClient";
 import { settleBeforeAbort } from "@/lib/asyncOwnership";
 import { failureMessage } from "@/lib/diagnostics";
@@ -19,10 +18,11 @@ import { retainThemeSelection } from "@/features/theme/public/appearance";
 import { reportPluginError } from "@/extensions/errors";
 import { contributeLayout } from "@/extensions/contributeHelpers";
 import { createLocaleReconciler } from "@/features/i18n/public/locales";
-import { type RuntimeProcess, type RuntimeStream } from "@/features/connection/public/services";
+import type { RuntimeProcess, RuntimeStream } from "@/features/connection/public/services";
 import { TrackedCommands } from "@/features/plugins/adapters/trackedCommands";
 import { PendingPluginCommands } from "@/features/plugins/adapters/pendingPluginCommands";
 import {
+  type InstalledPackage,
   BACKENDS_KEY,
   CATALOG_KEY,
   type InstalledPackageState,

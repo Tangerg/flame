@@ -1,5 +1,5 @@
 import { getFiletypeFromFileName } from "@pierre/diffs";
-import { fileExtension } from "@/lib/path";
+import { fileExtension } from "./path";
 export type FileKind = "image" | "document" | "code" | "file";
 
 const IMAGE_EXTENSIONS = new Set([

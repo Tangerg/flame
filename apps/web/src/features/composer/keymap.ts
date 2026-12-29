@@ -1,6 +1,6 @@
-import { type AgentAccess } from "@/features/agent/public/agent";
-import { type ComposerAccess } from "@/features/composer/public/composer";
-import { type RuntimeAccess } from "@/features/connection/public/runtime";
+import type { AgentAccess } from "@/features/agent/public/agent";
+import type { ComposerAccess } from "@/features/composer/public/composer";
+import type { RuntimeAccess } from "@/features/connection/public/runtime";
 
 import { definePlugin } from "@/extensions/definePlugin";
 import { COMPOSER_KEY_BINDING } from "@/features/composer/public/extensionPoints";

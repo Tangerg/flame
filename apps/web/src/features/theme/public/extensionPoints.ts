@@ -1,8 +1,4 @@
-import {
-  type ColorThemeSpec,
-  type AccentSpec,
-  type VisualStyleSpec,
-} from "@/features/theme/public/types";
+import type { ColorThemeSpec, AccentSpec, VisualStyleSpec } from "./types";
 import { defineExtensionPoint } from "@/extensions/contracts";
 export const COLOR_THEME = defineExtensionPoint<ColorThemeSpec>({
   id: "flame.colorTheme",

@@ -1,8 +1,8 @@
 import { absoluteWorkspacePath, basename, workspaceFilePath } from "@/lib/path";
 
-import { type Contributor } from "@/extensions/definePlugin";
+import type { Contributor } from "@/extensions/definePlugin";
 import { DATA_PROVIDER, requiredParams } from "@/extensions/dataProvider";
-import { type FlameClient } from "@flame/runtime-client";
+import type { FlameClient } from "@flame/runtime-client";
 import { workspaceLabels } from "@flame/ui/workspace-labels";
 import {
   WORKSPACE_CHECKOUT_KEY,

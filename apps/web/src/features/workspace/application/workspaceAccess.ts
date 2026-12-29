@@ -1,6 +1,6 @@
-import { type WorkspaceNavigationPort } from "@/features/workspace/application/navigationState";
-import { type LocalWorkspace } from "@/features/workspace/application/localWorkspace";
-import { type WorkspaceErrorClassifier } from "@/features/workspace/application/fileRead";
+import type { WorkspaceNavigationPort } from "./navigationState";
+import type { LocalWorkspace } from "./localWorkspace";
+import type { WorkspaceErrorClassifier } from "./fileRead";
 export interface WorkspaceAccess {
   readonly navigation: WorkspaceNavigationPort;
   readonly local: LocalWorkspace;

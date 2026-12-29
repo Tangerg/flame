@@ -1,6 +1,6 @@
 import type { SessionEvent } from "@flame/runtime-client";
 
-import { type Counter, type Histogram, type Meter } from "@opentelemetry/api";
+import type { Counter, Histogram, Meter } from "@opentelemetry/api";
 interface Instruments {
   projection: Histogram;
   mermaid: Histogram;

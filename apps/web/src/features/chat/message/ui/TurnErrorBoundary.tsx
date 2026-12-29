@@ -1,10 +1,10 @@
 import * as stylex from "@stylexjs/stylex";
 import { useRef, type ReactNode } from "react";
-import { type FallbackProps } from "react-error-boundary";
+import type { FallbackProps } from "react-error-boundary";
 import { LoggingErrorBoundary } from "@/ui/atoms/logging-error-boundary";
 import { useT } from "@/lib/i18n/index";
 import { Button } from "@flame/ui";
-import { readingColumn as rc } from "@/features/chat/message/ui/readingColumn";
+import { readingColumn as rc } from "./readingColumn";
 import { color, radius, space, surface, type as typeStep } from "@flame/ui/tokens.stylex";
 const teb = stylex.create({
   frame: { paddingBlock: space.s2 },

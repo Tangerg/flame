@@ -7,7 +7,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { type MessageActionMaterialization } from "@/features/chat/message-actions/public/messageActions";
+import type { MessageActionMaterialization } from "@/features/chat/message-actions/public/messageActions";
 
 /** Whether every text of a message is on the page in full. */
 export class MessageVisibleMaterialOwner {

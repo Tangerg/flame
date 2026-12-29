@@ -4,15 +4,9 @@ import { z } from "zod";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { normalizeHotkey, validateHotkey } from "@tanstack/hotkeys";
-import { rehydrateOrDefault } from "@/lib/persistedStore";
-import { type Paired } from "@/lib/persistedStore";
-import { type Label } from "@/lib/i18n/index";
-import {
-  COMMAND,
-  SHORTCUT,
-  type CommandSpec,
-  type ShortcutSpec,
-} from "@/features/command/public/commands";
+import { rehydrateOrDefault, type Paired } from "@/lib/persistedStore";
+import type { Label } from "@/lib/i18n/index";
+import { COMMAND, SHORTCUT, type CommandSpec, type ShortcutSpec } from "./commands";
 import { lookupExtensionPoint, useExtensionPoint } from "@/extensions/selectors/extensions";
 const STORAGE_KEY = "flame.hotkey-overrides";
 

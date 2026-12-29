@@ -1,6 +1,6 @@
-import { type WorkspaceAccess } from "@/features/workspace/public/workspace";
-import { type ToolCall } from "@/features/agent/public/sessionView";
-import { openWorkspaceFile } from "@/features/workspace/application/navigation";
+import type { WorkspaceAccess } from "@/features/workspace/public/workspace";
+import type { ToolCall } from "@/features/agent/public/sessionView";
+import { openWorkspaceFile } from "./navigation";
 
 export function hasWorkspaceViewForTool(tool: ToolCall): boolean {
   return tool.category === "read" && tool.fnKind === "path";

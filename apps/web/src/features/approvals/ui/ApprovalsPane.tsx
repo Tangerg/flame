@@ -5,8 +5,8 @@ import { EmptyState } from "@flame/ui/empty-state";
 import { useApprovalMode } from "@/features/agent/public/approvalPolicy";
 import { useT } from "@/lib/i18n/index";
 import { failureText, isUnsupportedMethod } from "@/lib/rpcErrors";
-import { ModeSection } from "@/features/approvals/ui/ModeSection";
-import { RulesSection } from "@/features/approvals/ui/RulesSection";
+import { ModeSection } from "./ModeSection";
+import { RulesSection } from "./RulesSection";
 import { useRuntimeProcess } from "@/features/connection/public/runtime";
 
 export function ApprovalsPane() {

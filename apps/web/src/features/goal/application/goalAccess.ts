@@ -1,5 +1,5 @@
-import { type GoalCommandAccess } from "@/features/goal/application/goalCommands";
-import { type GoalComposerSubmissionOwner } from "@/features/goal/application/goalComposerSubmission";
+import type { GoalCommandAccess } from "./goalCommands";
+import type { GoalComposerSubmissionOwner } from "./goalComposerSubmission";
 
 export interface GoalAccess {
   readonly commands: GoalCommandAccess;

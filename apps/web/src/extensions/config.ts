@@ -1,4 +1,4 @@
-import { safeCall } from "@/extensions/errors";
+import { safeCall } from "./errors";
 import { service } from "dougong/contracts";
 
 type ConfigValue =

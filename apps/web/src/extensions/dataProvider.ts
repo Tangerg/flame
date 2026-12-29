@@ -1,4 +1,4 @@
-import { defineExtensionPoint } from "@/extensions/contracts";
+import { defineExtensionPoint } from "./contracts";
 export interface DataProviderSpec<T = unknown, P = unknown> {
   key: string;
   fetcher: (params?: P, signal?: AbortSignal) => Promise<T>;

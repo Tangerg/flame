@@ -1,13 +1,12 @@
-import type { Source } from "@flame/runtime-client/wire";
 import type { VisualAgentState } from "./agentFixtureStates";
 import type { Scheme } from "@/lib/appearance";
 import { visualFilePage } from "./filePage";
-import { type NotificationFeed } from "@/features/notifications/public/notifications";
-import { type VisualClient } from "./client";
+import type { NotificationFeed } from "@/features/notifications/public/notifications";
+import type { VisualClient } from "./client";
 import { isCancelledError, type Query } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
 import webPackageContent from "../../package.json?raw";
-import { type NotificationLevel } from "@/features/notifications/public/types";
+import type { NotificationLevel } from "@/features/notifications/public/types";
 import { packageScopedId } from "@/features/plugins/adapters/packages";
 import { InstalledComponent } from "@/features/plugins/ui/InstalledComponent";
 import { InstalledCustomThemeEditor } from "@/features/plugins/ui/InstalledCustomThemeEditor";
@@ -36,10 +35,10 @@ import { TaskWorktrees } from "../../../../plugins/task-worktrees/component/comp
 import taskWorktreesDeclaration from "../../../../plugins/task-worktrees/package/io.github.tangerg.flame/declaration.json";
 import { Hooks } from "../../../../plugins/hooks/component/component";
 import { Tools } from "../../../../plugins/tools/component/component";
-import {
-  type ComponentDefinition,
-  type PluginComponent,
-  type WorkspaceComponentContext,
+import type {
+  ComponentDefinition,
+  PluginComponent,
+  WorkspaceComponentContext,
 } from "@flame/component-sdk";
 import brandDeclaration from "../../../../plugins/brand/package/io.github.tangerg.flame/declaration.json";
 import mcpDeclaration from "../../../../plugins/mcp/package/io.github.tangerg.flame/declaration.json";
@@ -62,6 +61,7 @@ import { visualFileRenderers } from "./visualFileRenderers";
 import { Gallery } from "../../../../plugins/icon-gallery/component/component";
 import { Diagnostics } from "../../../../plugins/diagnostics/component/component";
 import {
+  type Source,
   PROBLEM_RECOVERY,
   WIRE_ENUMS,
   type Diff,
@@ -133,7 +133,7 @@ import { settingsGroupForIntent } from "@/features/settings/public/intent";
 import { SHORTCUT } from "@/features/command/public/commands";
 import { WORKSPACE_VIEW, workspaceViewDestination } from "@/features/workspace/public/views";
 import { definePlugin } from "@/extensions/definePlugin";
-import { type AnyPlugin } from "dougong";
+import type { AnyPlugin } from "dougong";
 import { RpcError, type FlameClient } from "@flame/runtime-client";
 import { WorkspaceFileFocus } from "@/features/workspace/adapters/contextDockStore";
 import {

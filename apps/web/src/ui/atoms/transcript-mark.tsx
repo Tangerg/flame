@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { color, space, type, weight } from "@flame/ui/tokens.stylex";
 const styles = stylex.create({
   row: {

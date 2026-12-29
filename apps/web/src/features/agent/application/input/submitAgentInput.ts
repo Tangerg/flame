@@ -1,8 +1,8 @@
 import type { DraftPart } from "@/features/agent/public/contentBlock";
-import { type AgentDependencies } from "@/features/agent/application/agentDependencies";
+import type { AgentDependencies } from "@/features/agent/application/agentDependencies";
 import { selectInputTarget } from "./inputTarget";
 import { steerRunningTurn } from "./steering";
-import { type AgentInputSettlement } from "./inputSubmission";
+import type { AgentInputSettlement } from "./inputSubmission";
 
 export function submitAgentInput(
   agentAccess: AgentDependencies,

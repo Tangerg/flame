@@ -6,7 +6,7 @@ import {
   type ToolResultRendererSpec,
 } from "@/features/chat/public/tools/types";
 import { useExtensionPoint } from "@/extensions/selectors/extensions";
-import { ToolInspector, ToolResultLayout } from "@/features/chat/tools/ui/ToolInspector";
+import { ToolInspector, ToolResultLayout } from "./ToolInspector";
 import { useCallback, type ReactNode } from "react";
 import { ActivityText, PatchPreview, useContentVisible, vocab } from "@flame/ui";
 import { space, type as typeStep } from "@flame/ui/tokens.stylex";
@@ -16,13 +16,13 @@ import {
   toolFileChanges,
   toolArguments,
 } from "@/features/agent/public/messagePresentation";
-import { type ToolCall } from "@/features/agent/public/sessionView";
+import type { ToolCall } from "@/features/agent/public/sessionView";
 import { searchToolResult } from "@/features/chat/public/tools/toolResult";
-import { useToolPathRoot } from "@/features/chat/tools/ui/toolPathRoot";
+import { useToolPathRoot } from "./toolPathRoot";
 import { useT, type Translate } from "@/lib/i18n/index";
-import { ToolMatches } from "@/features/chat/tools/ui/ToolMatches";
-import { ToolReadLines } from "@/features/chat/tools/ui/ToolReadLines";
-import { ToolReply } from "@/features/chat/tools/ui/ToolReply";
+import { ToolMatches } from "./ToolMatches";
+import { ToolReadLines } from "./ToolReadLines";
+import { ToolReply } from "./ToolReply";
 import {
   useRendererChoice,
   useRendererResolver,

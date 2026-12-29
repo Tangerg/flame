@@ -1,4 +1,4 @@
-import { type WorkspaceAccess } from "@/features/workspace/public/workspace";
+import type { WorkspaceAccess } from "@/features/workspace/public/workspace";
 import { SHORTCUT, type ShortcutSpec } from "@/features/command/public/commands";
 import { definePlugin } from "@/extensions/definePlugin";
 import { closeActiveWorkspaceView } from "@/features/workspace/public/navigation";

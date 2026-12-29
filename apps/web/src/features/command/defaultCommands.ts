@@ -1,7 +1,7 @@
-import { type ThemeAccess } from "@/features/theme/public/theme";
-import { type AgentAccess } from "@/features/agent/public/agent";
-import { type WorkspaceAccess } from "@/features/workspace/public/workspace";
-import { type ComposerAccess } from "@/features/composer/public/composer";
+import type { ThemeAccess } from "@/features/theme/public/theme";
+import type { AgentAccess } from "@/features/agent/public/agent";
+import type { WorkspaceAccess } from "@/features/workspace/public/workspace";
+import type { ComposerAccess } from "@/features/composer/public/composer";
 import { PROJECT_HOME_VIEW, type ProjectsAccess } from "@/features/projects/public/projects";
 import { sameLocation, type Navigator } from "@/lib/navigation";
 import {

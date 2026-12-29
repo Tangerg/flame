@@ -1,5 +1,5 @@
 import { createElement, type ReactNode } from "react";
-import { type CapturedFile } from "@flame/component-sdk";
+import type { CapturedFile } from "@flame/component-sdk";
 import { fileComponentRuntime, type FlameClient } from "@flame/runtime-client";
 import { definePlugin } from "@/extensions/definePlugin";
 import { WORKSPACE_FILE_RENDERER } from "@/features/workspace/public/views";

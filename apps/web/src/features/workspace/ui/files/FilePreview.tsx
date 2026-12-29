@@ -29,9 +29,9 @@ import {
 } from "@/features/agent/public/session";
 import { useRendererChoice, useRendererTitle } from "@/features/plugins/public/renderers";
 import { fileRendererCandidates } from "@/features/workspace/application/fileRenderer";
-import {
-  type WorkspaceFilePlace,
-  type WorkspaceFileViewer,
+import type {
+  WorkspaceFilePlace,
+  WorkspaceFileViewer,
 } from "@/features/workspace/application/navigationState";
 import {
   fileBrowserCompanionAttribute,
@@ -42,8 +42,8 @@ import {
   WORKSPACE_FILE_RENDERER,
   type WorkspaceFileRendererProps,
 } from "@/features/workspace/public/views";
-import { FileToolbar } from "@/features/workspace/ui/files/FileToolbar";
-import { useFileRead } from "@/features/workspace/ui/files/useFileRead";
+import { FileToolbar } from "./FileToolbar";
+import { useFileRead } from "./useFileRead";
 import { fileKind } from "@/lib/fileKind";
 import { fileRangeText } from "@/lib/format";
 import { useReaderArrival } from "@/lib/highlight/codeReader";

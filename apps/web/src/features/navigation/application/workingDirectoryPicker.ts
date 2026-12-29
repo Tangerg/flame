@@ -1,4 +1,4 @@
-import { type SessionFolder } from "@/features/agent/public/session";
+import type { SessionFolder } from "@/features/agent/public/session";
 
 export interface DirectoryRequest {
   readonly confirmLabel: string;

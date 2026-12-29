@@ -1,4 +1,4 @@
-import { type NotificationFeed } from "@/features/notifications/public/notifications";
+import type { NotificationFeed } from "@/features/notifications/public/notifications";
 import { t } from "@/lib/i18n/index";
 import { rpcErrorText } from "@/lib/rpcErrors";
 

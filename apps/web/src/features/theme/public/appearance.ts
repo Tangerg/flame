@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
-import { type AppearanceEdit, type AppearancePreference } from "@/features/theme/kit/appearance";
-import { useTheme } from "@/features/theme/public/theme";
+import type { AppearanceEdit, AppearancePreference } from "@/features/theme/kit/appearance";
+import { useTheme } from "./theme";
 export function useAppearance<T>(select: (preference: AppearancePreference) => T): T {
   const { preference } = useTheme();
   return useSyncExternalStore(preference.subscribe, () => select(preference.read()));

@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { useShallow } from "zustand/react/shallow";
-import { fileToInputImage } from "@/features/composer/adapters/imageFiles";
-import { type MessageDraft, type MessageDrafts } from "@/features/composer/application/state";
+import { fileToInputImage } from "./imageFiles";
+import type { MessageDraft, MessageDrafts } from "@/features/composer/application/state";
 import { ComposerDraft } from "@/features/composer/domain/composerDraft";
 
 type SessionMessageDraft = MessageDraft & { readonly sessionId: string };

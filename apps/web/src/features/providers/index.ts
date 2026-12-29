@@ -1,4 +1,4 @@
-import { type FlameClient } from "@flame/runtime-client";
+import type { FlameClient } from "@flame/runtime-client";
 import { registerProviderDataProviders } from "@/features/providers/adapters/runtimeDataProviders";
 import { definePlugin } from "@/extensions/definePlugin";
 

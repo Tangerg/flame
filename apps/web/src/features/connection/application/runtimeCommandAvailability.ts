@@ -1,4 +1,4 @@
-import { type RuntimeServiceSnapshot } from "@/features/connection/application/runtimeService";
+import type { RuntimeServiceSnapshot } from "./runtimeService";
 export function runtimeServiceAcceptsCommands(snapshot: RuntimeServiceSnapshot): boolean {
   return (
     snapshot.observation?.health === "ready" &&

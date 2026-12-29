@@ -18,7 +18,7 @@ import type { Inspection } from "../contracts/content";
 import { RevisionEditor } from "./revisionEditor";
 import { formatTimestamp } from "./archive";
 import { Findings } from "./findings";
-import { type DeliverablesState } from "./useDeliverables";
+import type { DeliverablesState } from "./useDeliverables";
 import type { DocumentRead } from "./types";
 
 function StructuredContent({

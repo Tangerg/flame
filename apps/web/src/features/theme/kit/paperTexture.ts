@@ -1,6 +1,6 @@
-import { type PaperTexture } from "@/features/theme/kit/appearance";
-import { type Scheme } from "@/lib/appearance";
-import { compositeColor, type RgbColor } from "@/features/theme/kit/legibility";
+import type { PaperTexture } from "./appearance";
+import type { Scheme } from "@/lib/appearance";
+import { compositeColor, type RgbColor } from "./legibility";
 
 const PAPERS = {
   xuan: { frequency: "0.42 0.55", octaves: 3, seed: 7 },

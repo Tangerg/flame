@@ -1,9 +1,9 @@
 import type { GoalTarget, ReviseGoalRequest } from "@flame/runtime-client/wire";
 import { GenerationRetiredError } from "@/lib/asyncOwnership";
 import { RetirableTaskCohort } from "@/lib/taskQueue";
-import {
-  type GoalCommandsGateway,
-  type StartObjective,
+import type {
+  GoalCommandsGateway,
+  StartObjective,
 } from "@/features/goal/application/ports/goalCommandsGateway";
 
 export const GOAL_COMMAND_SCOPE = "goal_command_scope";

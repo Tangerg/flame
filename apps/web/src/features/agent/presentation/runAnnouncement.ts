@@ -1,5 +1,5 @@
-import { type MessageKey } from "@/lib/i18n/index";
-import { type AgentRunView } from "@/features/agent/public/sessionView";
+import type { MessageKey } from "@/lib/i18n/index";
+import type { AgentRunView } from "@/features/agent/public/sessionView";
 import {
   terminalRunPresentationState,
   type TerminalRunPresentationState,

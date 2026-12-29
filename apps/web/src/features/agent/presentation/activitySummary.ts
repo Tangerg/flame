@@ -1,8 +1,8 @@
-import { type Translate } from "@/lib/i18n/index";
-import { type ToolCall } from "@/features/agent/public/sessionView";
+import type { Translate } from "@/lib/i18n/index";
+import type { ToolCall } from "@/features/agent/public/sessionView";
 import { builtinToolName } from "@/features/agent/domain/toolCategory";
-import { toolFileChanges } from "@/features/agent/presentation/fileChanges";
-import { type BuiltinToolName } from "@/foundation/protocolValues.generated";
+import { toolFileChanges } from "./fileChanges";
+import type { BuiltinToolName } from "@/foundation/protocolValues.generated";
 import { basename } from "@/lib/path";
 
 /** What a call does, the most telling first: a summary names them in this order. */

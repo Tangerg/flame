@@ -1,6 +1,6 @@
 import type { MessageHistory } from "@/features/agent/public/conversation";
 import { selectOpeningUserMessage, type Message } from "@/features/agent/public/sessionView";
-import { messageHasDraftContent } from "@/features/chat/message-actions/application/messageActionContent";
+import { messageHasDraftContent } from "./messageActionContent";
 export function canRollbackMessage(
   message: Message,
   history: MessageHistory,

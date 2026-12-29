@@ -1,11 +1,11 @@
-import { type Element, type Root, type Text } from "hast";
+import type { Element, Root, Text } from "hast";
 import {
   formatFileRef,
   parseFileRefs,
   parseInlineFileRef,
   type FileRef,
 } from "@/features/agent/public/fileRefs";
-import { rewriteTextNodes } from "@/features/chat/message/ui/markdown/rewriteTextNodes";
+import { rewriteTextNodes } from "./rewriteTextNodes";
 const SKIP_TAGS = new Set(["pre", "a", "sup", "script", "style"]);
 
 function referenceElement(ref: FileRef, label: string): Element {

@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { clsx } from "clsx";
 import { HoverTrack } from "@flame/ui";
 import { ScrollArea } from "@/ui/atoms/scroll-area";

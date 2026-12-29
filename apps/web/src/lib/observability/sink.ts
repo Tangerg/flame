@@ -5,10 +5,10 @@ import {
   type PushMetricExporter,
   type ResourceMetrics,
 } from "@opentelemetry/sdk-metrics";
-import { type LogRecordProcessor, type ReadableLogRecord } from "@opentelemetry/sdk-logs";
-import { type ReadableSpan, type SpanProcessor } from "@opentelemetry/sdk-trace";
-import { type LogRow, type SpanRow } from "@flame/component-sdk";
-import { useTelemetryStore } from "@/lib/observability/stores";
+import type { LogRecordProcessor, ReadableLogRecord } from "@opentelemetry/sdk-logs";
+import type { ReadableSpan, SpanProcessor } from "@opentelemetry/sdk-trace";
+import type { LogRow, SpanRow } from "@flame/component-sdk";
+import { useTelemetryStore } from "./stores";
 import { ExactSequence } from "@/foundation/exactSequence";
 const FLUSH_MS = 500;
 

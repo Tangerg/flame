@@ -1,8 +1,8 @@
 import { iconGlyph } from "@/ui/icons/index";
 import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
-import {
-  type ComposerAttachment,
-  type DraftTextAttachment,
+import type {
+  ComposerAttachment,
+  DraftTextAttachment,
 } from "@/features/composer/public/attachments";
 import { countLines } from "@/features/composer/domain/largePaste";
 import {
@@ -16,7 +16,7 @@ import {
 import { imageGalleryLabels } from "@/ui/imageLabels";
 
 import { useT, type Translate } from "@/lib/i18n/index";
-import type { DraftEditorHandle } from "@/features/composer/ui/DraftEditor";
+import type { DraftEditorHandle } from "./DraftEditor";
 import { ReferenceChip } from "@/features/composer/public/ReferenceChip";
 
 const textPreviewSegmenter = new Intl.Segmenter();

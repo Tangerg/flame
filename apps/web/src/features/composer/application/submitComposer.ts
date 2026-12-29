@@ -1,12 +1,12 @@
-import { type AgentAccess } from "@/features/agent/public/agent";
-import { type SubmitChatInput } from "@/features/agent/public/input";
-import { type ComposerSubmission } from "@/features/composer/application/state";
-import { type ComposerAccess } from "@/features/composer/public/composer";
+import type { AgentAccess } from "@/features/agent/public/agent";
+import type { SubmitChatInput } from "@/features/agent/public/input";
+import type { ComposerSubmission } from "./state";
+import type { ComposerAccess } from "@/features/composer/public/composer";
 import { lookupSlashCommandOwner, SLASH_COMMAND } from "@/features/composer/public/extensionPoints";
-import { type SlashCommandHandler } from "@/features/composer/public/types";
+import type { SlashCommandHandler } from "@/features/composer/public/types";
 import { lookupExtensionByKey } from "@/extensions/selectors/extensions";
 import { reportPluginError } from "@/extensions/errors";
-import { type WorkingDirectoryAccess } from "@/features/navigation/public/workingDirectory";
+import type { WorkingDirectoryAccess } from "@/features/navigation/public/workingDirectory";
 import { t } from "@/lib/i18n/index";
 
 export type SendReadiness = "ready" | "waiting" | "refused";

@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { FileMatches } from "@flame/ui";
-import { type SearchResult } from "@/features/chat/public/tools/toolResult";
+import type { SearchResult } from "@/features/chat/public/tools/toolResult";
 import { searchHighlight } from "@/features/chat/tools/application/searchMatches";
 import { openWorkspaceFile } from "@/features/workspace/public/navigation";
 import { useWorkspace } from "@/features/workspace/public/workspace";

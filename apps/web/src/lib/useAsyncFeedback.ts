@@ -1,4 +1,4 @@
-import { failureText } from "@/lib/rpcErrors";
+import { failureText } from "./rpcErrors";
 import { useLayoutEffect, useRef, useState } from "react";
 export type AsyncFeedback =
   { state: "idle" | "busy" } | { state: "ok" } | { state: "error"; reason: string };

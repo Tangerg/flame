@@ -1,6 +1,6 @@
-import { createBrowserHost } from "@/platform/browserHost";
-import { createDesktopHostClient } from "@/platform/desktopHost";
-import { type ClientHost } from "@/platform/host";
+import { createBrowserHost } from "./browserHost";
+import { createDesktopHostClient } from "./desktopHost";
+import type { ClientHost } from "./host";
 export function createClientHost(): ClientHost {
   // Native channels exist before Wails injects its JavaScript runtime object.
   const scope = globalThis as {

@@ -1,4 +1,4 @@
-import { type Contributor } from "@/extensions/definePlugin";
+import type { Contributor } from "@/extensions/definePlugin";
 import { DATA_PROVIDER } from "@/extensions/dataProvider";
 import {
   mutationSettlementIsUnknown,
@@ -7,9 +7,9 @@ import {
   type Project,
 } from "@flame/runtime-client";
 import { PROJECTS_KEY, type ProjectSummary } from "@/features/projects/application/projectQueries";
-import {
-  type ProjectCommands,
-  type ProjectCreationResult,
+import type {
+  ProjectCommands,
+  ProjectCreationResult,
 } from "@/features/projects/application/projectCommands";
 
 function toProjectSummary(project: Project): ProjectSummary {

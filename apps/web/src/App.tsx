@@ -1,7 +1,7 @@
-import { type AnyPlugin } from "dougong";
+import type { AnyPlugin } from "dougong";
 import { ApplicationSurface } from "@/app/ApplicationSurface";
 import { PluginProvider } from "@/extensions/host/PluginProvider";
-import { AppRouter, type AppNavigation } from "@/router";
+import { AppRouter, type AppNavigation } from "./router";
 function App({ plugins, navigation }: { plugins: AnyPlugin[]; navigation: AppNavigation }) {
   return (
     <ApplicationSurface>

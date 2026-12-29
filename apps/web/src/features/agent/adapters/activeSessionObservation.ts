@@ -1,11 +1,8 @@
 import { useEffect } from "react";
-import { type FlameClient } from "@flame/runtime-client";
+import type { FlameClient } from "@flame/runtime-client";
 import { useRuntimeCatalogGeneration } from "@/features/connection/public/runtime";
 import type { RuntimeStream } from "@/features/connection/public/services";
-import {
-  bindAgentSession,
-  type AgentSessionDependencies,
-} from "@/features/agent/adapters/agentSessionBinding";
+import { bindAgentSession, type AgentSessionDependencies } from "./agentSessionBinding";
 
 export function createActiveSessionObservation(
   dependencies: () => AgentSessionDependencies,

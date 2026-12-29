@@ -1,6 +1,6 @@
 import { iconGlyph } from "@/ui/icons/index";
 import * as stylex from "@stylexjs/stylex";
-import { type ToolCall } from "@/features/agent/public/sessionView";
+import type { ToolCall } from "@/features/agent/public/sessionView";
 import { builtinToolName, type ToolDetail } from "@/features/agent/public/messagePresentation";
 import { StatusDot, actionVisibility, vocab, Button, CopyButton, Tooltip, Icon } from "@flame/ui";
 import { useMemo, type ReactNode } from "react";

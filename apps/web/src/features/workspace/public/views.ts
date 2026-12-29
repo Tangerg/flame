@@ -1,8 +1,7 @@
-import { useMemo } from "react";
+import { useMemo, type ComponentType, type ReactNode } from "react";
 import type { ComponentScope, PluginClientComponent, ReleaseID } from "@flame/runtime-client/wire";
 import { useLocale, type Label, labelText, type Translate } from "@/lib/i18n/index";
 import { localizedText } from "@flame/component-sdk";
-import { type ComponentType, type ReactNode } from "react";
 import { defineExtensionPoint } from "@/extensions/contracts";
 import { useExtensionPoint } from "@/extensions/selectors/extensions";
 import type { ViewGroup } from "@flame/ui";

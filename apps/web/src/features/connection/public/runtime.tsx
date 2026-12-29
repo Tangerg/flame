@@ -1,14 +1,10 @@
 import { createContext, useContext, useSyncExternalStore, type ReactNode } from "react";
-import {
-  type RuntimeCapabilityPort,
-  type RuntimeServiceStatusPort,
+import type {
+  RuntimeCapabilityPort,
+  RuntimeServiceStatusPort,
 } from "@/features/connection/application/runtimeService";
-import { type RuntimeEndpoint } from "@/features/connection/application/runtimeEndpoint";
-import {
-  type RuntimeConnectionGeneration,
-  type RuntimeProcess,
-  type RuntimeStream,
-} from "@/features/connection/public/services";
+import type { RuntimeEndpoint } from "@/features/connection/application/runtimeEndpoint";
+import type { RuntimeConnectionGeneration, RuntimeProcess, RuntimeStream } from "./services";
 export interface RuntimeAccess {
   readonly capabilities: RuntimeCapabilityPort;
   readonly status: RuntimeServiceStatusPort;

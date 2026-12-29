@@ -1,11 +1,10 @@
-import type { InstalledPackage } from "@/features/plugins/adapters/packages";
 import { useLayoutEffect, useRef, useState } from "react";
 import { parseJSON, prettyJSON } from "@frame/sdk/json";
 import { checkRequest, INSTALLATION_SCOPE } from "@flame/runtime-client";
-import {
-  type PluginPoint,
-  type PluginPointValue,
-  type ResolvePluginPointRequest,
+import type {
+  PluginPoint,
+  PluginPointValue,
+  ResolvePluginPointRequest,
 } from "@flame/runtime-client/wire";
 import {
   CodeField,
@@ -21,7 +20,11 @@ import {
 import { useT } from "@/lib/i18n/index";
 import { failureText } from "@/lib/rpcErrors";
 import { useCodeActionLabels } from "@/ui/index";
-import { type PackageOperations, releaseID } from "@/features/plugins/adapters/packages";
+import {
+  type InstalledPackage,
+  type PackageOperations,
+  releaseID,
+} from "@/features/plugins/adapters/packages";
 type Read = {
   operations: PackageOperations;
   accepted?: { request: ResolvePluginPointRequest; bindings: PluginPointValue[] };

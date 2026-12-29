@@ -1,6 +1,6 @@
-import { type AgentProblem } from "@/features/agent/public/sessionView";
+import type { AgentProblem } from "@/features/agent/public/sessionView";
 import { endSpan, startRunSpan, withSpan } from "@/lib/observability/tracing";
-import { agentProblemFromRpcFailure } from "@/features/agent/adapters/rpcProblem";
+import { agentProblemFromRpcFailure } from "./rpcProblem";
 import { mutationSettlementIsUnknown } from "@flame/runtime-client";
 type OpenedRun = { runId: string };
 

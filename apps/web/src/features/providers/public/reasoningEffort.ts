@@ -1,4 +1,4 @@
-import { type Translate, type MessageKey } from "@/lib/i18n/index";
+import type { Translate, MessageKey } from "@/lib/i18n/index";
 const PUBLISHED_EFFORT_LABEL: Readonly<Record<string, MessageKey>> = {
   none: "model.effort.none",
   minimal: "model.effort.minimal",

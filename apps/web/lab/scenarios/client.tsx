@@ -1,9 +1,9 @@
-import { type NotificationFeed } from "@/features/notifications/public/notifications";
+import type { NotificationFeed } from "@/features/notifications/public/notifications";
 import { createMessageSave } from "@/app/messageSave";
 import { createGoals } from "@/features/goal/application/goals";
 import { GoalProvider } from "@/features/goal/public/goals";
-import { type ReactNode } from "react";
-import { type FlameClient } from "@flame/runtime-client";
+import type { ReactNode } from "react";
+import type { FlameClient } from "@flame/runtime-client";
 import { createMemoryNavigator } from "@/test/memoryNavigator";
 import { createBrowserHost } from "@/platform/browserHost";
 import { createRuntimeConnectionProjection } from "@/features/connection/adapters/runtimeConnectionProjection";

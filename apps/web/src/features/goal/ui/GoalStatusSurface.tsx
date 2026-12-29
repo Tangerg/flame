@@ -29,12 +29,8 @@ import { useComposer } from "@/features/composer/public/composer";
 import { focusComposer } from "@/features/composer/public/focus";
 import { useActiveGoalMaterial, useGoalCommands } from "@/features/goal/public/goals";
 import { GoalEditorTarget } from "@/features/goal/public/editorTarget";
-import {
-  GOAL_STATUS_I18N,
-  goalReasonLabel,
-  goalCreatedAtMillis,
-} from "@/features/goal/ui/goalStatusPresentation";
-import { type GoalReadModel } from "@/features/goal/application/goalReadModel";
+import { GOAL_STATUS_I18N, goalReasonLabel, goalCreatedAtMillis } from "./goalStatusPresentation";
+import type { GoalReadModel } from "@/features/goal/application/goalReadModel";
 import { GOAL_RUNTIME_FEATURE } from "@/features/goal/application/goalCommands";
 import {
   runtimeCommandsAvailable,

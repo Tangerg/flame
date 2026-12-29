@@ -1,11 +1,10 @@
 import { NavList, dayKey, formatClock, formatDay } from "@flame/ui";
 import { workspaceLabels } from "@flame/ui/workspace-labels";
-import { SessionRow } from "@/features/sidebar/ui/SessionRow";
+import { SessionRow } from "./SessionRow";
 import { useSidebar } from "./SidebarProvider";
 import { useLocale, useT, type Translate } from "@/lib/i18n/index";
 import { sessionDisplayTitle } from "@/features/agent/public/session";
-import { type WorkIndexActions } from "@/features/navigation/public/workIndex";
-import { type WorkSession } from "@/features/navigation/public/workIndex";
+import type { WorkIndexActions, WorkSession } from "@/features/navigation/public/workIndex";
 
 const VISIBLE_CAP = 5;
 

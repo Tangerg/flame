@@ -1,4 +1,4 @@
-import { type Label } from "@/lib/i18n/index";
+import type { Label } from "@/lib/i18n/index";
 import type { ClientCommandInput } from "@flame/component-sdk";
 import { normalizeHotkey } from "@tanstack/hotkeys";
 import { defineExtensionPoint } from "@/extensions/contracts";

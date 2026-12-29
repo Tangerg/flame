@@ -1,11 +1,10 @@
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { useLayoutEffect, useMemo, useRef, type ComponentProps } from "react";
 import type { WorkspaceChangesActionInput } from "@flame/component-sdk";
 import { useWorkspaceFileChanges } from "@/features/workspace/public/queries";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { useActiveSessionWorkspace, resolvedWorkspaceId } from "@/features/agent/public/session";
 import { openWorkspaceViewAtPath } from "@/features/workspace/public/navigation";
 import { InstalledComponent } from "./InstalledComponent";
-import type { ComponentProps } from "react";
 
 export function WorkspaceChangesAction({
   targetView,

@@ -2,7 +2,7 @@ import { definePlugin } from "@/extensions/definePlugin";
 import { WORKSPACE, type WorkspaceService } from "@/features/workspace/public/workspaceService";
 import { WORKSPACE_VIEW } from "@/features/workspace/public/views";
 import { lookupExtensionByKey } from "@/extensions/selectors/extensions";
-import { type WorkspaceOwner } from "@/features/workspace/adapters/workspace";
+import type { WorkspaceOwner } from "./workspace";
 export function createWorkspaceService(owner: WorkspaceOwner) {
   const { navigation } = owner.access;
   const workspace: WorkspaceService = {

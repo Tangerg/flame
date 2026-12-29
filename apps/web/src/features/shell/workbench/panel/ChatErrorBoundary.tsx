@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
-import { type ReactNode } from "react";
-import { type FallbackProps } from "react-error-boundary";
+import type { ReactNode } from "react";
+import type { FallbackProps } from "react-error-boundary";
 import { LoggingErrorBoundary } from "@/ui/atoms/logging-error-boundary";
 import { useT } from "@/lib/i18n/index";
 import { LiteralBlock, Notice } from "@flame/ui";

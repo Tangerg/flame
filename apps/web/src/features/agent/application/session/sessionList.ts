@@ -1,7 +1,7 @@
 import { useAgentDependencies } from "@/features/agent/application/agentContext";
 import { useEffect } from "react";
-import { useAgentSessions } from "@/features/agent/application/session/sessionQueries";
-import { type HiddenSessions } from "./sessionListVisibility";
+import { useAgentSessions } from "./sessionQueries";
+import type { HiddenSessions } from "./sessionListVisibility";
 
 export function useHiddenSessions(): HiddenSessions {
   return useAgentDependencies().state.useHiddenSessions();

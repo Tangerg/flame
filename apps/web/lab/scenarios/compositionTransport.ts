@@ -1,7 +1,7 @@
 import { createFlameClient, type FlameClient } from "@flame/runtime-client";
 import { createMemoryTransport } from "@flame/runtime-client/testing";
 import type { Realm, PluginClientComponent, PluginInstallation } from "@flame/runtime-client/wire";
-import { type ComponentReference } from "@flame/component-sdk";
+import type { ComponentReference } from "@flame/component-sdk";
 import { componentExport } from "@flame/component-sdk/runtime-profile";
 import {
   PROTOCOL,

@@ -1,7 +1,7 @@
 import { useActiveWorkspaceViewId } from "@/features/workspace/public/navigation";
-import { useProjectsAccess } from "@/features/projects/application/projectsContext";
-import { useProjectHomeTarget } from "@/features/projects/application/projectHome";
-import { PROJECT_HOME_VIEW } from "@/features/projects/application/projectsAccess";
+import { useProjectsAccess } from "./projectsContext";
+import { useProjectHomeTarget } from "./projectHome";
+import { PROJECT_HOME_VIEW } from "./projectsAccess";
 
 export function useShownProjectHome(): string | undefined {
   const access = useProjectsAccess();

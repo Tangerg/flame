@@ -2,16 +2,16 @@ import { installedViewProtocol } from "@flame/component-sdk/view-reference";
 import { lookupExtensionByKey } from "@/extensions/selectors/extensions";
 import { isFileBrowser, WORKSPACE_VIEW } from "@/features/workspace/public/views";
 import { fileBrowserCompanionAttribute } from "@/features/workspace/public/fileBrowser";
-import { createPanels } from "@/features/workspace/adapters/panels";
-import { createSettingsVisits } from "@/features/workspace/adapters/settingsVisits";
-import { type ShellLayoutStore } from "@/features/workspace/adapters/shellLayoutStore";
+import { createPanels } from "./panels";
+import { createSettingsVisits } from "./settingsVisits";
+import type { ShellLayoutStore } from "./shellLayoutStore";
 import {
   dockFills,
   folderVisitId,
   newFolderVisitId,
   shownFolderVisit,
   shownTarget,
-} from "@/features/workspace/adapters/workspaceLocation";
+} from "./workspaceLocation";
 import { inspectionSourceViewId } from "@/features/workspace/application/navigation";
 import {
   markedDockViewId,
@@ -19,26 +19,23 @@ import {
   WORKSPACE_DOCK_LAUNCHER,
   WORKSPACE_SETTINGS_VIEW,
 } from "@/features/workspace/public/navigation";
-import {
-  fileViewerAt,
-  type ContextDockStore,
-} from "@/features/workspace/adapters/contextDockStore";
-import { createNavigationHooks } from "@/features/workspace/adapters/navigationHooks";
+import { fileViewerAt, type ContextDockStore } from "./contextDockStore";
+import { createNavigationHooks } from "./navigationHooks";
 import { sameLocation, type AppLocation, type Navigator } from "@/lib/navigation";
-import { type AgentSessions } from "@/features/agent/public/services";
-import { type AgentSessionLifecycle } from "@/features/agent/public/session";
+import type { AgentSessions } from "@/features/agent/public/services";
+import type { AgentSessionLifecycle } from "@/features/agent/public/session";
 import { refreshWorkspaceFileRead } from "@/features/workspace/application/workspaceQueries";
 import {
   readTranscriptSource,
   transcriptSourceAt,
   transcriptSourceHref,
 } from "@/ui/agent/transcript-source";
-import {
-  type DockViewAddress,
-  type WorkspaceNavigationPort,
-  type WorkspaceChatPresentation,
-  type WorkspaceInspection,
-  type WorkspaceViewOpen,
+import type {
+  DockViewAddress,
+  WorkspaceNavigationPort,
+  WorkspaceChatPresentation,
+  WorkspaceInspection,
+  WorkspaceViewOpen,
 } from "@/features/workspace/application/navigationState";
 
 const FILE_READER_PREFIX = "file:";

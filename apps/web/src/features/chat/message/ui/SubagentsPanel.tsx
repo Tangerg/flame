@@ -42,10 +42,10 @@ import {
   subagentsOf,
   type Subagent,
 } from "@/features/chat/message/application/subagents";
-import { type BlockCtx } from "@/features/chat/message/ui/BlockRenderer";
-import { MessageTranscript } from "@/features/chat/message/ui/MessageTranscript";
-import { RootRunOutcome } from "@/features/chat/message/ui/RootRunOutcome";
-import { SubagentStopButton } from "@/features/chat/message/ui/SubagentStopButton";
+import type { BlockCtx } from "./BlockRenderer";
+import { MessageTranscript } from "./MessageTranscript";
+import { RootRunOutcome } from "./RootRunOutcome";
+import { SubagentStopButton } from "./SubagentStopButton";
 import { useNotifications } from "@/features/notifications/public/notifier";
 import {
   openWorkspaceSubagentRun,

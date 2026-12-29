@@ -1,6 +1,6 @@
-import { type CatalogEvent, type FlameClient } from "@flame/runtime-client";
+import type { CatalogEvent, FlameClient } from "@flame/runtime-client";
 
-import { type WorkspaceReadTarget } from "@/features/workspace/application/workspaceEventLoop";
+import type { WorkspaceReadTarget } from "@/features/workspace/application/workspaceEventLoop";
 import {
   type WorkspaceInvalidationEvent,
   workspaceCatalogTopics,

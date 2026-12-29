@@ -1,4 +1,4 @@
-import { type Translate } from "@flame/component-sdk";
+import type { Translate } from "@flame/component-sdk";
 import { Plus } from "@flame/icons/react";
 import {
   Button,

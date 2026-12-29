@@ -1,14 +1,17 @@
 import { SYSTEM_THEME } from "@/features/theme/kit/appearance";
-import { type Scheme } from "@/lib/appearance";
-import { type ColorThemeSpec } from "@/features/theme/public/types";
+import type { Scheme } from "@/lib/appearance";
+import type { ColorThemeSpec } from "@/features/theme/public/types";
 import { ThemeChoice } from "@flame/ui";
 import { labelText, useT } from "@/lib/i18n/index";
 import { COLOR_THEME } from "@/features/theme/public/extensionPoints";
 import { useExtensionPoint } from "@/extensions/selectors/extensions";
-import { DEFAULT_ACCENT } from "@/features/theme/public/appearance";
+import {
+  DEFAULT_ACCENT,
+  useAppearance,
+  useAppearanceEdit,
+} from "@/features/theme/public/appearance";
 import { solidFill } from "@/features/theme/kit/scale";
 import { APPEARANCE_FIELDS, useSettingsField } from "@/features/settings/public/fieldFocus";
-import { useAppearance, useAppearanceEdit } from "@/features/theme/public/appearance";
 
 // A theme paints over its scheme's built-in theme, the one the System choice paints.
 function schemeTokens(themes: readonly ColorThemeSpec[], scheme: Scheme) {

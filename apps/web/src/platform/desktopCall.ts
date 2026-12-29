@@ -1,9 +1,5 @@
 import type { z } from "zod";
-import {
-  DesktopFailureSchema,
-  type DesktopHostMethods,
-  DesktopMethods,
-} from "@/platform/desktop.generated";
+import { DesktopFailureSchema, type DesktopHostMethods, DesktopMethods } from "./desktop.generated";
 
 type DesktopFailure = z.infer<typeof DesktopFailureSchema>;
 

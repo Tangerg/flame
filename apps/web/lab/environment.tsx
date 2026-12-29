@@ -1,7 +1,7 @@
-import { type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { installMarkdownCopy } from "@/features/chat/message/ui/markdown/markdownSelectionCopy";
 import { ApplicationSurface } from "@/app/ApplicationSurface";
-import { type Scheme } from "@/lib/appearance";
+import type { Scheme } from "@/lib/appearance";
 import { createTheme } from "@/features/theme/adapters/theme";
 import { createAppearancePlugins } from "@/features/theme/index";
 import { ThemeProvider } from "@/features/theme/public/theme";

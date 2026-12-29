@@ -1,5 +1,5 @@
 import { type RuntimeAccess, useRuntime, useRuntimeProcess } from "./runtime";
-import { type RuntimeProcess } from "./services";
+import type { RuntimeProcess } from "./services";
 import { type Translate, useT } from "@/lib/i18n/index";
 
 function runtimeLocationName(

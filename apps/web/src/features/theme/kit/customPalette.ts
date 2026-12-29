@@ -1,7 +1,7 @@
-import { rgbColor } from "@/features/theme/kit/color";
-import { type AppearancePreference } from "@/features/theme/kit/appearance";
-import { paletteThemePreview, type PaletteTheme } from "@/features/theme/kit/palette";
-import { WCAG_AA_TEXT } from "@/features/theme/kit/legibility";
+import { rgbColor } from "./color";
+import type { AppearancePreference } from "./appearance";
+import { paletteThemePreview, type PaletteTheme } from "./palette";
+import { WCAG_AA_TEXT } from "./legibility";
 
 export const CUSTOM_THEME = "custom";
 

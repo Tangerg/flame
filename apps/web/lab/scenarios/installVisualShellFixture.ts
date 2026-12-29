@@ -1,5 +1,5 @@
 import type { Scheme } from "@/lib/appearance";
-import { type VisualClient } from "./client";
+import type { VisualClient } from "./client";
 import { queryClient } from "@/lib/queryClient";
 import { type FlameClient, RpcConnectionError, type SessionCard } from "@flame/runtime-client";
 import type {
@@ -36,10 +36,12 @@ import commandMenu from "@/features/command/menu/index";
 import shortcuts from "@/features/command/shortcuts/index";
 import { useCommandMenuStore } from "@/features/command/menu/application/commandMenuState";
 import { defaultCommands } from "@/features/command/defaultCommands";
-import { sidebarActivity } from "@/features/sidebar/index";
-import { sidebarActions } from "@/features/sidebar/index";
-import { sidebarFooter } from "@/features/sidebar/index";
-import { sidebarFolders } from "@/features/sidebar/index";
+import {
+  sidebarActivity,
+  sidebarActions,
+  sidebarFooter,
+  sidebarFolders,
+} from "@/features/sidebar/index";
 import { builtinVisualStyles } from "@/features/theme/visualStyles/index";
 import flameDark from "@/features/theme/themes/flame-dark";
 import flameLight from "@/features/theme/themes/flame-light";
@@ -51,7 +53,7 @@ import {
 import { DATA_PROVIDER, requiredParams } from "@/extensions/dataProvider";
 import { SESSION_ACTION } from "@/features/navigation/public/sessionActions";
 import { definePlugin } from "@/extensions/definePlugin";
-import { type AnyPlugin } from "dougong";
+import type { AnyPlugin } from "dougong";
 import type {
   VisualFinderTrouble,
   VisualShellOverlay,

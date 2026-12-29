@@ -1,16 +1,13 @@
 import type { DraftPart } from "@/features/agent/public/contentBlock";
 import { acrossConnections, lostConnection } from "@/features/agent/application/acrossConnections";
-import { type AgentDependencies } from "@/features/agent/application/agentDependencies";
+import type { AgentDependencies } from "@/features/agent/application/agentDependencies";
 import {
   messageRowKey,
   selectOpeningUserMessage,
   type ObservedSession,
 } from "@/features/agent/public/sessionView";
 import { t } from "@/lib/i18n/index";
-import {
-  type RecoveredOpening,
-  type RollbackScope,
-} from "@/features/agent/application/runtimeGateway";
+import type { RecoveredOpening, RollbackScope } from "@/features/agent/application/runtimeGateway";
 import { cancelSessionRun } from "@/features/agent/application/run/runCommands";
 import {
   selectCurrentRootRun,
@@ -18,12 +15,12 @@ import {
   type MessageHistory,
 } from "@/features/agent/application/view/runTree";
 import { awaitsEffectCheck } from "@/features/agent/application/view/unknownOutcomes";
-import { synchronizeRewrittenSessionView } from "@/features/agent/application/session/synchronizeRewrittenSessionView";
-import { type AgentSessionViewEntry } from "@/features/agent/application/session/sessionAccess";
+import { synchronizeRewrittenSessionView } from "./synchronizeRewrittenSessionView";
+import type { AgentSessionViewEntry } from "./sessionAccess";
 import { ASYNC_OWNERSHIP_RETIRED, settleBeforeAbort } from "@/lib/asyncOwnership";
-import {
-  type AgentCommandOwner,
-  type HistoryRewrite,
+import type {
+  AgentCommandOwner,
+  HistoryRewrite,
 } from "@/features/agent/application/agentCommandOwner";
 
 type RollbackRefusal = { status: "unavailable" } | { status: "inFlight" };

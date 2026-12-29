@@ -1,5 +1,5 @@
 import { cellValueSchema, type CellValue } from "../../contracts/content";
-import { type WorkbookLayout } from "../../contracts/layouts";
+import type { WorkbookLayout } from "../../contracts/layouts";
 import { OfficePackage } from "./archive";
 import { worksheetCells } from "./workbook";
 import { protectedRegions } from "./workbook-editing";

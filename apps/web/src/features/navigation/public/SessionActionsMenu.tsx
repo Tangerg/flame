@@ -33,10 +33,7 @@ import {
 } from "@/features/agent/public/session";
 import type { ObservedSession } from "@/features/agent/public/sessionView";
 import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
-import {
-  SESSION_ACTION,
-  type SessionActionSpec,
-} from "@/features/navigation/public/sessionActions";
+import { SESSION_ACTION, type SessionActionSpec } from "./sessionActions";
 import { SessionActionDialog } from "@/features/navigation/ui/SessionActionDialog";
 import { SessionForkDialog } from "@/features/navigation/ui/SessionForkDialog";
 import { useNotifications } from "@/features/notifications/public/notifier";
@@ -44,7 +41,7 @@ import { useExtensionPoint } from "@/extensions/selectors/extensions";
 import { writeToClipboard } from "@/lib/clipboard";
 import { useLocale, useT } from "@/lib/i18n/index";
 import { Icon } from "@/ui/index";
-import { type IconName } from "@/ui/icons/index";
+import type { IconName } from "@/ui/icons/index";
 
 type SessionTarget = CapturedSession &
   SessionListEntry &

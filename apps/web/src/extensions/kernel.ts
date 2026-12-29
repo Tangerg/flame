@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { computed, signal, type Readable } from "@dougongjs/reactive";
 import type { ContributionEntry, Host } from "dougong";
-import type { ExtensionPoint } from "@/extensions/contracts";
+import type { ExtensionPoint } from "./contracts";
 
 type Contributions<T> = ReadonlyArray<ContributionEntry<T>>;
 

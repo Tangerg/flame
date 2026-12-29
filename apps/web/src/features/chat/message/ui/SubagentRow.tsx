@@ -8,7 +8,7 @@ import {
 } from "@/features/agent/public/run";
 import { agentRunIsFinished } from "@/features/agent/public/runPresentation";
 import { useMarkChildFailureRead } from "@/features/agent/public/session";
-import { type AgentRunView } from "@/features/agent/public/sessionView";
+import type { AgentRunView } from "@/features/agent/public/sessionView";
 import {
   subagentName,
   subagentNote,

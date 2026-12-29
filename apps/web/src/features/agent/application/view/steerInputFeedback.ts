@@ -1,4 +1,4 @@
-import { type Message } from "@/features/agent/public/sessionView";
+import type { Message } from "@/features/agent/public/sessionView";
 export type SteerInputFeedback =
   "pending" | "unknown" | "accepted" | "applied" | "notApplied" | "retired";
 

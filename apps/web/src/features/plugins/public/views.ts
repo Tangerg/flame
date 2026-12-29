@@ -7,7 +7,7 @@ import {
   type PackageRealizationFailure,
 } from "@/features/plugins/adapters/packages";
 import { useInstalledPlugins } from "@/features/plugins/context";
-import { type WorkspaceViewTitle } from "@/features/workspace/public/views";
+import type { WorkspaceViewTitle } from "@/features/workspace/public/views";
 import { useAsyncFeedback } from "@/lib/useAsyncFeedback";
 import { useT } from "@/lib/i18n/index";
 

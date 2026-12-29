@@ -1,6 +1,6 @@
-import { type Translate } from "@flame/component-sdk";
-import { type ChartData, type Frame } from "../contracts/content";
-import { type ElementView, type SlideLayout } from "../contracts/layouts";
+import type { Translate } from "@flame/component-sdk";
+import type { ChartData, Frame } from "../contracts/content";
+import type { ElementView, SlideLayout } from "../contracts/layouts";
 import { proposedValue, type SlideOperation } from "./slides-draft";
 import { chartText, frameText, label } from "./slides-presentation";
 

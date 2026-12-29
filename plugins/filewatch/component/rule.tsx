@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { type ReactNode, type Ref } from "react";
+import type { ReactNode, Ref } from "react";
 import {
   confirmationIssue,
   useSessionOpener,

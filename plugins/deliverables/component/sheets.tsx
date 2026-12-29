@@ -13,7 +13,7 @@ import {
   Toolbar,
   ViewSwitcher,
 } from "@flame/ui";
-import { type CellValue } from "../contracts/content";
+import type { CellValue } from "../contracts/content";
 import {
   workbookLayoutSchema,
   type SheetView,

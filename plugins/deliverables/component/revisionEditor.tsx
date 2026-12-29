@@ -29,7 +29,7 @@ import {
 } from "../contracts/content";
 import { LIMITS } from "../contracts/limits";
 import { METHODS } from "../contracts/methods";
-import { type DocumentRead } from "./types";
+import type { DocumentRead } from "./types";
 import {
   type AuthoringState,
   EDITABLE_KINDS,

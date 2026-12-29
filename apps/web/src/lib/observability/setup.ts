@@ -1,5 +1,4 @@
-import { context, metrics, propagation, trace } from "@opentelemetry/api";
-import { logs } from "@opentelemetry/api";
+import { context, metrics, propagation, trace, logs } from "@opentelemetry/api";
 import {
   CompositePropagator,
   W3CBaggagePropagator,
@@ -7,21 +6,23 @@ import {
 } from "@opentelemetry/core";
 import { resourceFromAttributes } from "@opentelemetry/resources";
 import { bindMetricInstruments } from "@/lib/metrics";
-import { type IMetricReader } from "@opentelemetry/sdk-metrics";
-import { MeterProvider, PeriodicExportingMetricReader } from "@opentelemetry/sdk-metrics";
-import { type LogRecordProcessor } from "@opentelemetry/sdk-logs";
-import { BatchLogRecordProcessor, LoggerProvider } from "@opentelemetry/sdk-logs";
+import {
+  type IMetricReader,
+  MeterProvider,
+  PeriodicExportingMetricReader,
+} from "@opentelemetry/sdk-metrics";
+import {
+  type LogRecordProcessor,
+  BatchLogRecordProcessor,
+  LoggerProvider,
+} from "@opentelemetry/sdk-logs";
 import {
   BatchSpanProcessor,
   StackContextManager,
   TracerProvider,
   type SpanProcessor,
 } from "@opentelemetry/sdk-trace";
-import {
-  LocalLogProcessor,
-  LocalMetricExporter,
-  LocalSpanProcessor,
-} from "@/lib/observability/sink";
+import { LocalLogProcessor, LocalMetricExporter, LocalSpanProcessor } from "./sink";
 export interface ObservabilityOptions {
   serviceName: string;
   serviceVersion: string;

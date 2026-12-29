@@ -1,5 +1,5 @@
-import { type RuntimeEndpointRejection } from "@/features/connection/application/runtimeEndpoint";
-import { type MessageKey, type Translate } from "@/lib/i18n/index";
+import type { RuntimeEndpointRejection } from "@/features/connection/application/runtimeEndpoint";
+import type { MessageKey, Translate } from "@/lib/i18n/index";
 export type { RuntimeEndpointRejection } from "@/features/connection/application/runtimeEndpoint";
 export { useRuntime } from "@/features/connection/public/runtime";
 

@@ -1,4 +1,4 @@
-import { type MessageRenderUnit } from "@/features/agent/public/messagePresentation";
+import type { MessageRenderUnit } from "@/features/agent/public/messagePresentation";
 export const BLOCK_ANCHOR_ATTR = "data-block-anchor";
 
 export function itemBlockAnchor(messageId: string, itemId: string): string {

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { type Translate } from "@flame/component-sdk";
+import type { Translate } from "@flame/component-sdk";
 import { Button, Dropdown } from "@flame/ui";
 import { ADDED_SHAPES, type Frame } from "../contracts/content";
 import type { SlideLayout, SlideView } from "../contracts/layouts";

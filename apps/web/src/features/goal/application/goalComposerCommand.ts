@@ -1,13 +1,7 @@
-import {
-  type SlashCommandContext,
-  type SlashCommandHandler,
-} from "@/features/composer/public/types";
-import { type GoalMaterial } from "@/features/goal/application/goalReadModel";
+import type { SlashCommandContext, SlashCommandHandler } from "@/features/composer/public/types";
+import type { GoalMaterial } from "./goalReadModel";
 import type { StartObjective } from "@/features/goal/application/ports/goalCommandsGateway";
-import {
-  type CompleteGoalSubmission,
-  type GoalComposerSubmissionOwner,
-} from "@/features/goal/application/goalComposerSubmission";
+import type { CompleteGoalSubmission, GoalComposerSubmissionOwner } from "./goalComposerSubmission";
 interface GoalComposerCommandDependencies {
   getActiveSessionId(): string | null;
   readGoal(sessionId: string): GoalMaterial | undefined;

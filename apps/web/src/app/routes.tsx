@@ -5,8 +5,8 @@ import { definePlugin } from "@/extensions/definePlugin";
 import { contributeLayout } from "@/extensions/contributeHelpers";
 import { ROUTE } from "@/features/shell/public/routes";
 import { useOpenReferenceSource } from "@/features/workspace/public/useOpenReferenceSource";
-import { type ClientHost } from "@/platform/host";
-import { type Navigator } from "@/lib/navigation";
+import type { ClientHost } from "@/platform/host";
+import type { Navigator } from "@/lib/navigation";
 import { readTranscriptSource } from "@/ui/agent/transcript-source";
 
 export function createMainRoute(host: ClientHost, navigation: Navigator) {

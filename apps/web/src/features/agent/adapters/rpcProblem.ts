@@ -5,7 +5,7 @@ import {
   RpcProtocolError,
   RpcTransportError,
 } from "@flame/runtime-client";
-import { type AgentProblem } from "@/features/agent/public/sessionView";
+import type { AgentProblem } from "@/features/agent/public/sessionView";
 export function agentProblemFromRpcFailure(error: unknown): AgentProblem | null {
   if (error instanceof MutationJournalError) return { message: error.message };
   if (

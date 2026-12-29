@@ -1,4 +1,4 @@
-import { type Label, type MessageKey } from "@/lib/i18n/index";
+import type { Label, MessageKey } from "@/lib/i18n/index";
 interface ComposerKeyContext {
   submit: () => void;
   event: KeyboardEvent;

@@ -2,8 +2,7 @@ import { z } from "zod";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { useSyncExternalStore } from "react";
-import { rehydrateOrDefault } from "@/lib/persistedStore";
-import { type Paired } from "@/lib/persistedStore";
+import { rehydrateOrDefault, type Paired } from "@/lib/persistedStore";
 const STORAGE_KEY = "flame.panel-layout";
 const COMPACT_SIDEBAR_QUERY = "(max-width: 760px)";
 

@@ -1,22 +1,22 @@
-import { type PendingPluginCommands } from "./pendingPluginCommands";
+import type { PendingPluginCommands } from "./pendingPluginCommands";
 import { createPresentationPreferences } from "./presentationPreferences";
-import { type TrackedCommands } from "./trackedCommands";
+import type { TrackedCommands } from "./trackedCommands";
 import { create } from "zustand";
 import { createDataQuery, createParameterizedDataQuery } from "@/extensions/dataQuery";
-import { type FlameClient } from "@flame/runtime-client";
-import {
-  type BackendStatus,
-  type CatalogEntry,
-  type Dependency,
-  type PluginClientComponent,
-  type PluginInstallation,
-  type PluginLabel,
-  type Release,
-  type ReleaseID,
-  type Role,
-  type Source,
+import type { FlameClient } from "@flame/runtime-client";
+import type {
+  BackendStatus,
+  CatalogEntry,
+  Dependency,
+  PluginClientComponent,
+  PluginInstallation,
+  PluginLabel,
+  Release,
+  ReleaseID,
+  Role,
+  Source,
 } from "@flame/runtime-client/wire";
-import { type WorkspaceViewTitle } from "@/features/workspace/public/views";
+import type { WorkspaceViewTitle } from "@/features/workspace/public/views";
 // Package ids namespace an installation's contributions, themes and diagnostics
 // so two packages cannot collide on one extension-point or selection id.
 export const PACKAGE_ID_PREFIX = "package:";

@@ -3,15 +3,11 @@ import {
   EMPTY_MEMORY,
   fileViewerAt,
   folderReadingScope,
-} from "@/features/workspace/adapters/contextDockStore";
-import { type SettingsVisits } from "@/features/workspace/adapters/settingsVisits";
-import {
-  dockFills,
-  shownFolderVisit,
-  shownTarget,
-} from "@/features/workspace/adapters/workspaceLocation";
-import { type WorkspaceNavigationPort } from "@/features/workspace/application/navigationState";
-import { type Navigator } from "@/lib/navigation";
+} from "./contextDockStore";
+import type { SettingsVisits } from "./settingsVisits";
+import { dockFills, shownFolderVisit, shownTarget } from "./workspaceLocation";
+import type { WorkspaceNavigationPort } from "@/features/workspace/application/navigationState";
+import type { Navigator } from "@/lib/navigation";
 
 /** What a component can watch of the location and of the views that a Session keeps. */
 export function createNavigationHooks(

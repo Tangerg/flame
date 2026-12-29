@@ -3,7 +3,7 @@ import * as stylex from "@stylexjs/stylex";
 import { Icon } from "@/ui/index";
 import { FolderName, NavRow } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
-import { type WorkFolder, type WorkSignal } from "@/features/navigation/public/workIndex";
+import type { WorkFolder, WorkSignal } from "@/features/navigation/public/workIndex";
 import { color } from "@flame/ui/tokens.stylex";
 import { WorkMark } from "./WorkMark";
 

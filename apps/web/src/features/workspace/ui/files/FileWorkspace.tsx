@@ -13,7 +13,7 @@ import {
   useWorkspaceInspection,
 } from "@/features/workspace/public/navigation";
 import { useWorkspace } from "@/features/workspace/public/workspace";
-import { FilePreview } from "@/features/workspace/ui/files/FilePreview";
+import { FilePreview } from "./FilePreview";
 import { useT } from "@/lib/i18n/index";
 import { AgentWorkspaceView } from "@/ui/agent/index";
 import { Icon } from "@/ui/index";

@@ -1,5 +1,5 @@
 import { deferred } from "@/ui/deferred";
-import { type FlameClient } from "@flame/runtime-client";
+import type { FlameClient } from "@flame/runtime-client";
 import { definePlugin } from "@/extensions/definePlugin";
 import { WORKSPACE_VIEW } from "@/features/workspace/public/views";
 import { registerProjectDataProviders } from "@/features/projects/adapters/runtimeProjects";

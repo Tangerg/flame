@@ -5,7 +5,7 @@ import { Activity, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { createFlameClient } from "@flame/runtime-client";
 import { createMemoryTransport } from "@flame/runtime-client/testing";
-import { type SessionComponentContext, type ComponentDefinition } from "@flame/component-sdk";
+import type { SessionComponentContext, ComponentDefinition } from "@flame/component-sdk";
 import { Button, ContentVisibility, ReadingList, type ReadingListHandle } from "@flame/ui";
 import {
   review,

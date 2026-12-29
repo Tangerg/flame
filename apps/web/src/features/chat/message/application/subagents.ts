@@ -1,8 +1,8 @@
-import { type Tone } from "@flame/ui";
-import {
-  type DelegatedRunNarrative,
-  type TranscriptRow,
-  type TurnFacts,
+import type { Tone } from "@flame/ui";
+import type {
+  DelegatedRunNarrative,
+  TranscriptRow,
+  TurnFacts,
 } from "@/features/agent/public/conversation";
 import {
   toolArguments,
@@ -14,12 +14,8 @@ import {
   agentRunPresentationState,
   type AgentRunPresentationState,
 } from "@/features/agent/public/runPresentation";
-import {
-  type AgentRunView,
-  type Message,
-  type ToolCall,
-} from "@/features/agent/public/sessionView";
-import { type Translate } from "@/lib/i18n/index";
+import type { AgentRunView, Message, ToolCall } from "@/features/agent/public/sessionView";
+import type { Translate } from "@/lib/i18n/index";
 
 /** A Run that works on a task another Run handed over. */
 export interface Subagent extends DelegatedRunNarrative {

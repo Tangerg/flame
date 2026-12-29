@@ -1,13 +1,10 @@
-import {
-  type ComposerKeyBindingSpec,
-  type SlashCommandSpec,
-} from "@/features/composer/public/types";
+import type { ComposerKeyBindingSpec, SlashCommandSpec } from "./types";
 import { defineExtensionPoint } from "@/extensions/contracts";
 import { normalizeHotkey } from "@tanstack/hotkeys";
 import { useMemo } from "react";
 import { useContributions } from "@/extensions/kernel";
 import { lookupExtensionOwner } from "@/extensions/selectors/extensions";
-import { type Label } from "@/lib/i18n/index";
+import type { Label } from "@/lib/i18n/index";
 export const SLASH_COMMAND = defineExtensionPoint<SlashCommandSpec>({
   id: "flame.composer.slashCommand",
   keying: "single",

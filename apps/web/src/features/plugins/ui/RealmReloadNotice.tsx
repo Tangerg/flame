@@ -1,6 +1,6 @@
 import { Refresh } from "@flame/icons/react";
 import { useSyncExternalStore } from "react";
-import { type InstalledPluginsOwner } from "@/features/plugins/adapters/installedPlugins";
+import type { InstalledPluginsOwner } from "@/features/plugins/adapters/installedPlugins";
 import { useT } from "@/lib/i18n/index";
 import { NoticeTray } from "@flame/ui";
 

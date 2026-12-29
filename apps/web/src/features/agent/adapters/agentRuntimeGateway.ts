@@ -6,29 +6,26 @@ import {
   type SessionView,
   readTaskCatalog,
 } from "@flame/runtime-client";
-import {
-  type AgentRuntimeGateway,
-  type SessionForkReview,
-  type SessionForkProposal,
-  type PendingHistoryAction,
-  type RecoveredOpening,
-  type AgentOpeningCommand,
-  type RecordedRunCommand,
-  type AgentUnresolvedSteer,
+import type {
+  AgentRuntimeGateway,
+  SessionForkReview,
+  SessionForkProposal,
+  PendingHistoryAction,
+  RecoveredOpening,
+  AgentOpeningCommand,
+  RecordedRunCommand,
+  AgentUnresolvedSteer,
 } from "@/features/agent/application/runtimeGateway";
 import type { HistoryPreview } from "@flame/runtime-client/wire";
-import { type AgentSharedMaterial } from "@/features/agent/application/session/sharedMaterial";
+import type { AgentSharedMaterial } from "@/features/agent/application/session/sharedMaterial";
 import { pendingInput, stageInput, openingDraft, RecordedContents } from "./runtimeContent";
 import {
   runtimeSessionMaterial,
   unresolvedOpening,
   unresolvedSteer,
-} from "@/features/agent/adapters/runtimeSessionMaterial";
-import { type AgentCommands } from "@/features/agent/application/agentCommandOwner";
-import {
-  readRuntimeSessionSummary,
-  runtimeSessionSummary,
-} from "@/features/agent/adapters/runtimeSessionSummary";
+} from "./runtimeSessionMaterial";
+import type { AgentCommands } from "@/features/agent/application/agentCommandOwner";
+import { readRuntimeSessionSummary, runtimeSessionSummary } from "./runtimeSessionSummary";
 
 import { RuntimeRunOpenings } from "./runtimeRunOpenings";
 export class RuntimeAgentGateway implements AgentRuntimeGateway {

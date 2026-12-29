@@ -3,7 +3,7 @@ import type { RuntimeServerScope } from "@/features/connection/public/services";
 import type { MessageSave } from "@/features/chat/public/messageSave";
 import type { ClientHost } from "@/platform/host";
 import { createImageExport } from "@/platform/imageExport";
-import { IMAGE_FILENAME_STEM } from "@/app/product";
+import { IMAGE_FILENAME_STEM } from "./product";
 
 export function createMessageSave(
   client: () => FlameClient,

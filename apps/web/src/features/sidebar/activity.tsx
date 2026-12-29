@@ -6,9 +6,11 @@ import { CollectionSection } from "@/features/sidebar/ui/CollectionSection";
 import { AttentionSection } from "@/features/sidebar/ui/AttentionSection";
 import { FailureRow } from "@/features/sidebar/ui/FailureRow";
 import { SessionList } from "@/features/sidebar/ui/SessionList";
-import { contributeWorkIndexItem } from "@/features/navigation/public/workIndex";
+import {
+  contributeWorkIndexItem,
+  useWorkIndexActions,
+} from "@/features/navigation/public/workIndex";
 import { useSidebar } from "@/features/sidebar/ui/SidebarProvider";
-import { useWorkIndexActions } from "@/features/navigation/public/workIndex";
 import { definePlugin } from "@/extensions/definePlugin";
 
 function PinnedSection() {

@@ -1,5 +1,5 @@
 import { createContext, useContext, type ReactNode } from "react";
-import { type WorkingDirectoryAccess } from "@/features/navigation/application/workingDirectoryPicker";
+import type { WorkingDirectoryAccess } from "@/features/navigation/application/workingDirectoryPicker";
 export type { WorkingDirectoryAccess } from "@/features/navigation/application/workingDirectoryPicker";
 const WorkingDirectoryContext = createContext<WorkingDirectoryAccess | null>(null);
 export function WorkingDirectoryProvider({

@@ -1,4 +1,4 @@
-import { clampChroma, formatHex, interpolate, oklchColor } from "@/features/theme/kit/color";
+import { clampChroma, formatHex, interpolate, oklchColor } from "./color";
 
 export interface Oklch {
   l: number;

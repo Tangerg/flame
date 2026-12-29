@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Checkbox, FormDialog, Notice, type FormDialogProps } from "@flame/ui";
-import { type InstalledPackage } from "@/features/plugins/adapters/packages";
+import type { InstalledPackage } from "@/features/plugins/adapters/packages";
 import type { PackageChoice } from "@/features/plugins/adapters/packageSource";
 import type { CommandState } from "@/features/plugins/adapters/trackedCommands";
 import { REQUIRE_ISOLATION_FIELD, useSettingsField } from "@/features/settings/public/fieldFocus";

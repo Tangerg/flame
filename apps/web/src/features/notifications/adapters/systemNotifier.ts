@@ -1,5 +1,5 @@
-import { type ClientHost } from "@/platform/host";
-import { type NotificationCentre } from "@/features/notifications/application/notificationCentre";
+import type { ClientHost } from "@/platform/host";
+import type { NotificationCentre } from "@/features/notifications/application/notificationCentre";
 export function createNotificationCentre(
   host: Pick<
     ClientHost,

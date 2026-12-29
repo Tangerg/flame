@@ -1,5 +1,5 @@
-import { type ComposerAccess } from "@/features/composer/public/composer";
-import { type ComposerFocusPresentation } from "@/features/composer/application/state";
+import type { ComposerAccess } from "./composer";
+import type { ComposerFocusPresentation } from "@/features/composer/application/state";
 
 export function focusComposer(composerAccess: ComposerAccess): void {
   composerAccess.focus();

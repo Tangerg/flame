@@ -3,16 +3,16 @@ import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { rehydrateOrDefault, ScopedPersistence } from "@/lib/persistedStore";
 import { WORKSPACE_DOCK_LAUNCHER } from "@/features/workspace/application/navigation";
-import {
-  type DockTabPosition,
-  type DockViewAddress,
-  type WorkspaceDockTab,
-  type WorkspaceFileIntent,
-  type WorkspaceFileReader,
-  type WorkspaceFileViewer,
-  type WorkspaceFolderVisit,
-  type WorkspaceInspection,
-  type WorkspaceViewMemory,
+import type {
+  DockTabPosition,
+  DockViewAddress,
+  WorkspaceDockTab,
+  WorkspaceFileIntent,
+  WorkspaceFileReader,
+  WorkspaceFileViewer,
+  WorkspaceFolderVisit,
+  WorkspaceInspection,
+  WorkspaceViewMemory,
 } from "@/features/workspace/application/navigationState";
 const CONTEXT_DOCK_STORAGE_KEY = "flame.context-dock.by-runtime-store";
 

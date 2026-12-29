@@ -1,6 +1,6 @@
 import { fileKind, type FileKind } from "@/lib/fileKind";
 import { basename, fileExtension } from "@/lib/path";
-import { iconGlyph, type IconName } from "@/ui/icons/icon";
+import { iconGlyph, type IconName } from "./icon";
 
 const KIND_ICON: Record<FileKind, IconName> = {
   image: "file-image",

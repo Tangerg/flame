@@ -1,7 +1,7 @@
 import type { Source } from "@flame/runtime-client/wire";
-import { type ComponentProps } from "react";
-import { type FlameClient } from "@flame/runtime-client";
-import { type ContributionScope } from "@/extensions/definePlugin";
+import type { ComponentProps } from "react";
+import type { FlameClient } from "@flame/runtime-client";
+import type { ContributionScope } from "@/extensions/definePlugin";
 import { InstalledComponent } from "@/features/plugins/ui/InstalledComponent";
 import {
   VISUAL_COMPONENT_INSTALLATION,

@@ -9,14 +9,14 @@ import {
   type HiddenSessions,
   type RunOutcomeReads,
 } from "@/features/agent/public/session";
-import { type WorkspaceFolderSummary } from "@/features/workspace/public/queries";
-import { type ProjectSummary } from "@/features/projects/public/projects";
-import {
-  type WorkGroup,
-  type WorkIndexContent,
-  type WorkFolder,
-  type WorkProjectGroup,
-  type WorkSession,
+import type { WorkspaceFolderSummary } from "@/features/workspace/public/queries";
+import type { ProjectSummary } from "@/features/projects/public/projects";
+import type {
+  WorkGroup,
+  WorkIndexContent,
+  WorkFolder,
+  WorkProjectGroup,
+  WorkSession,
 } from "@/features/navigation/domain/workIndex";
 interface BuildWorkIndexInput {
   folders: readonly WorkspaceFolderSummary[] | undefined;

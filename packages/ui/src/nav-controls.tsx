@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { ChevronDown } from "@flame/icons/react";
-import { type Ref } from "react";
+import type { Ref } from "react";
 import { Icon, type IconGlyph } from "./font-scale";
 import { Tooltip } from "./tooltip";
 import { motion } from "./tokens.stylex";

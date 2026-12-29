@@ -1,4 +1,4 @@
-import { type Translate } from "@/lib/i18n/index";
+import type { Translate } from "@/lib/i18n/index";
 
 function isPositiveInteger(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value > 0;

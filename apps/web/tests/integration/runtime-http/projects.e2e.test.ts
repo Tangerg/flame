@@ -7,9 +7,9 @@ import { describe, expect, it, onTestFinished } from "vitest";
 import { QueryObserver } from "@tanstack/react-query";
 import { HTTP_HEADERS, MAXIMUM_PAGINATION_CURSOR_CHARACTERS } from "@flame/runtime-client/wire";
 import { asSessionId, type FlameClient } from "@flame/runtime-client";
-import {
-  type MethodInputs,
-  type MethodOutputs,
+import type {
+  MethodInputs,
+  MethodOutputs,
 } from "../../../../../plugins/github/package/io.github.tangerg.flame/contracts/methods.generated";
 import {
   createRuntimeProjectCommands,

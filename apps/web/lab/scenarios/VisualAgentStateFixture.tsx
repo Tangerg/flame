@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import { selectCurrentRootAttention } from "@/features/agent/application/view/runTree";
-import { type AgentSessionView } from "@/features/agent/public/sessionView";
+import type { AgentSessionView } from "@/features/agent/public/sessionView";
 import { SessionWorkbenchShell } from "@/features/shell/public/SessionWorkbenchShell";
 import { Slot } from "@/extensions/host/Slot";
 import { ScenarioList } from "./ScenarioList";
 import { AgentSurfaceHeader } from "@/ui/agent/index";
-import { type VisualAgentState } from "./agentFixtureStates";
+import type { VisualAgentState } from "./agentFixtureStates";
 import * as stylex from "@stylexjs/stylex";
 import { fx } from "./fixtureStyles";
 import { type as typeStep } from "@flame/ui/tokens.stylex";

@@ -1,7 +1,6 @@
 import { ASSISTANT_BLOCK_RENDERER } from "@/features/chat/public/assistantBlocks";
 import type { PluginClientComponent } from "@flame/runtime-client/wire";
 
-import type { InstalledPackage } from "@/features/plugins/adapters/packages";
 import {
   InstalledMessageAction,
   SelectedMessageAction,
@@ -19,7 +18,7 @@ import type { WorkspaceAccess } from "@/features/workspace/public/workspace";
 import { openWorkspaceViewAtPath } from "@/features/workspace/public/navigation";
 import { localizedText } from "@flame/component-sdk";
 import { activeLocale } from "@/lib/i18n/index";
-import { type ThemeAccess } from "@/features/theme/public/theme";
+import type { ThemeAccess } from "@/features/theme/public/theme";
 import type { ComponentProps, ComponentType } from "react";
 import { ComponentModules } from "@/features/plugins/adapters/componentModules";
 import {
@@ -33,8 +32,8 @@ import {
   ComponentBoundary,
   type InstalledComponentProps,
 } from "@/features/plugins/ui/InstalledComponent";
-import { type FlameClient } from "@flame/runtime-client";
-import { type ContributionScope } from "@/extensions/definePlugin";
+import type { FlameClient } from "@flame/runtime-client";
+import type { ContributionScope } from "@/extensions/definePlugin";
 import {
   WORKSPACE_VIEW,
   WORKSPACE_FILE_RENDERER,
@@ -48,6 +47,7 @@ import { RecordedToolComponent } from "@/features/plugins/ui/RecordedToolCompone
 import { contributePaletteTheme } from "@/features/theme/public/appearance";
 import { contributeLayout } from "@/extensions/contributeHelpers";
 import {
+  type InstalledPackage,
   installedWorkspaceViewTitle,
   releaseID,
   packageScopedId,

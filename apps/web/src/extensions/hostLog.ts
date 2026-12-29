@@ -1,4 +1,4 @@
-import { type HostLogRecord } from "dougong";
+import type { HostLogRecord } from "dougong";
 import { emitLog as emitOtelLog } from "@/lib/observability/logBridge";
 
 export function logKernelRecord({ level, message, instance, details }: HostLogRecord): void {

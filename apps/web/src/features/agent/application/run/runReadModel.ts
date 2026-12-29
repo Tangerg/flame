@@ -1,12 +1,12 @@
 import { useAgentDependencies } from "@/features/agent/application/agentContext";
 import { useCallback, useMemo, useSyncExternalStore } from "react";
-import {
-  type AgentModelSelection,
-  type AgentRunOutcome,
-  type AgentRunView,
+import type {
+  AgentModelSelection,
+  AgentRunOutcome,
+  AgentRunView,
 } from "@/features/agent/public/sessionView";
 
-import { cancelSessionRun } from "@/features/agent/application/run/runCommands";
+import { cancelSessionRun } from "./runCommands";
 import type { DisplayedSessionProblem } from "@/features/agent/application/view/problemPresentation";
 export class CurrentRootMaterial {
   static readonly idle = new CurrentRootMaterial(null);

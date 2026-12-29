@@ -1,7 +1,7 @@
 import { CONFIG } from "@/extensions/config";
 import { definePlugin } from "@/extensions/definePlugin";
-import { initFrontendObservability } from "@/features/observability/frontendObservability";
-import { startObservability } from "@/features/observability/observabilityLifecycle";
+import { initFrontendObservability } from "./frontendObservability";
+import { startObservability } from "./observabilityLifecycle";
 export function createObservabilityPlugin(service: { name: string; version: string }) {
   return definePlugin({
     name: "flame.builtin.observability",

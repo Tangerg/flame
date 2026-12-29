@@ -3,7 +3,7 @@ import type {
   InteractionResolution,
   InteractionSubmission,
 } from "@flame/component-sdk";
-import { type PluginCommand } from "@flame/runtime-client";
+import type { PluginCommand } from "@flame/runtime-client";
 import { captureJSONInput, isJSONObject, stringifyJSON } from "@frame/sdk/json";
 import type { InvocationTarget } from "@flame/runtime-client/wire";
 import type { ActionPayload, SurfaceModel } from "@a2ui/web_core";

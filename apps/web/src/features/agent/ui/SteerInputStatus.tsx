@@ -1,9 +1,9 @@
-import { type ReactNode } from "react";
+import type { ReactNode } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { Button, Chip, vocab } from "@flame/ui";
 import { space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { useAgent } from "@/features/agent/public/agent";
-import { type SteerInputFeedback } from "@/features/agent/application/view/steerInputFeedback";
+import type { SteerInputFeedback } from "@/features/agent/application/view/steerInputFeedback";
 import { useT } from "@/lib/i18n/index";
 
 const styles = stylex.create({

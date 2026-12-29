@@ -1,6 +1,6 @@
-import { GoalCommandOwner } from "@/features/goal/application/goalCommands";
-import { GoalComposerSubmissionOwner } from "@/features/goal/application/goalComposerSubmission";
-import { type GoalAccess } from "@/features/goal/application/goalAccess";
+import { GoalCommandOwner } from "./goalCommands";
+import { GoalComposerSubmissionOwner } from "./goalComposerSubmission";
+import type { GoalAccess } from "./goalAccess";
 
 export function createGoals() {
   const commands = new GoalCommandOwner();

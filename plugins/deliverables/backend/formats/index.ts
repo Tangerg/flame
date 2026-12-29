@@ -16,10 +16,10 @@ import {
   type Inspection,
   type OfficeFormat,
 } from "../../contracts/content";
-import {
-  type DocumentLayout,
-  type SlideLayout,
-  type WorkbookLayout,
+import type {
+  DocumentLayout,
+  SlideLayout,
+  WorkbookLayout,
 } from "../../contracts/layouts";
 import { OfficePackage } from "./archive";
 import { createDocument, inspectDocument } from "./document";

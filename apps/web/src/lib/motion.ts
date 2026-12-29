@@ -1,7 +1,7 @@
 import { selectionTransition } from "@flame/ui";
-import { type Transition } from "motion/react";
+import type { Transition } from "motion/react";
 import { useMemo } from "react";
-import { useAppearanceProjection, type AppearanceProjection } from "@/lib/appearance";
+import { useAppearanceProjection, type AppearanceProjection } from "./appearance";
 
 type Pace = "fastMs" | "mediumMs" | "slowMs";
 

@@ -1,5 +1,5 @@
-import { type ComponentType } from "react";
-import { type CapturedSession, type SessionActionInput } from "@flame/component-sdk";
+import type { ComponentType } from "react";
+import type { CapturedSession, SessionActionInput } from "@flame/component-sdk";
 import { defineExtensionPoint } from "@/extensions/contracts";
 
 export interface SessionActionProps {

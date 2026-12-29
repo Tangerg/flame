@@ -5,10 +5,9 @@ import type { PluginComponent, WorkbenchContext } from "@flame/component-sdk";
 import * as stylex from "@stylexjs/stylex";
 import { ScrollArea } from "@/ui/index";
 import { AgentWorkspaceView } from "@/ui/agent/index";
-import { HTTP_HEADERS, PLUGIN_CHUNK } from "@flame/runtime-client/wire";
+import { HTTP_HEADERS, PLUGIN_CHUNK, type CallPluginRequest } from "@flame/runtime-client/wire";
 import { PROTOCOL_VERSION, createFlameClient, createHttpTransport } from "@flame/runtime-client";
 import { canonicalJSON, parseJSON, stringifyJSON } from "@frame/sdk/json";
-import type { CallPluginRequest } from "@flame/runtime-client/wire";
 import { CAPABILITY } from "../../../../plugins/computer/component/methods.generated";
 import type {
   HistoryPage,

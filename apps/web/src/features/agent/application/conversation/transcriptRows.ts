@@ -1,5 +1,5 @@
 import type { Request } from "@flame/runtime-client/wire";
-import { type HistoryRewrite } from "@/features/agent/application/agentCommandOwner";
+import type { HistoryRewrite } from "@/features/agent/application/agentCommandOwner";
 import {
   selectOpeningUserMessage,
   type AgentRunOutcome,
@@ -11,8 +11,6 @@ import {
 import {
   type DelegatedRunNarrative,
   type DelegatedRunNarrativesByItemId,
-} from "@/features/agent/application/view/runTree";
-import {
   selectDelegatedRunNarratives,
   selectRootNarrativeMessages,
 } from "@/features/agent/application/view/runTree";

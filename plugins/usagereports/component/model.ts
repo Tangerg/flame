@@ -1,11 +1,7 @@
 import type { Translate, WorkbenchContext } from "@flame/component-sdk";
 import type { JSONNumber } from "@frame/sdk/json";
 import { METHODS } from "../contracts/methods";
-import {
-  type MethodInputs,
-  type MethodOutputs,
-  type Money,
-} from "./methods.generated";
+import type { MethodInputs, MethodOutputs, Money } from "./methods.generated";
 
 export type Header = MethodOutputs[typeof METHODS.list]["reports"][number];
 export type Report = MethodOutputs[typeof METHODS.get];

@@ -1,8 +1,7 @@
 import { z } from "zod";
 import { createStore } from "zustand/vanilla";
 import { createJSONStorage, persist } from "zustand/middleware";
-import { rehydrateOrDefault } from "@/lib/persistedStore";
-import { type Paired } from "@/lib/persistedStore";
+import { rehydrateOrDefault, type Paired } from "@/lib/persistedStore";
 import {
   APP_LAYOUTS,
   DEFAULT_CODE_FONT,

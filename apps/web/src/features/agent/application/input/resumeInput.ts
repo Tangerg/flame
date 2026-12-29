@@ -1,6 +1,6 @@
 import { mutationSettlementIsUnknown } from "@flame/runtime-client";
 import { lostConnection } from "@/features/agent/application/acrossConnections";
-import { type AgentDependencies } from "@/features/agent/application/agentDependencies";
+import type { AgentDependencies } from "@/features/agent/application/agentDependencies";
 
 /** Finds out what became of everything the last connection left open, and sends what never arrived. */
 export function resumeInput({ commands, connection, runtime, view }: AgentDependencies): void {

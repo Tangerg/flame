@@ -1,5 +1,5 @@
-import { type ClientTelemetry } from "@flame/component-sdk";
-import { useTelemetryStore } from "@/lib/observability/stores";
+import type { ClientTelemetry } from "@flame/component-sdk";
+import { useTelemetryStore } from "./stores";
 export function captureClientTelemetry(signal: AbortSignal): ClientTelemetry {
   return Object.freeze({
     read() {

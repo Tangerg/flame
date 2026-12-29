@@ -10,7 +10,7 @@ import {
   type ViewTab,
 } from "@flame/ui";
 import { iconGlyph } from "@/ui/icons/index";
-import { ReturnButton } from "@/features/shell/workbench/panel/ReturnButton";
+import { ReturnButton } from "./ReturnButton";
 import { AgentSurfaceHeader, retainDraftFocus } from "@/ui/agent/index";
 import { useComposer } from "@/features/composer/public/composer";
 import { useWorkspace } from "@/features/workspace/public/workspace";

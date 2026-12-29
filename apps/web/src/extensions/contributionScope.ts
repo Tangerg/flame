@@ -1,6 +1,6 @@
 import type { ChildLifetime, Contribution, ContributionOperations, LifetimeContext } from "dougong";
 import { ExactSequence } from "@/foundation/exactSequence";
-import type { ExtensionPoint } from "@/extensions/contracts";
+import type { ExtensionPoint } from "./contracts";
 
 interface ExtensionContributionOptions {
   readonly id?: string;

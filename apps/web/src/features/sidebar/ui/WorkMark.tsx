@@ -3,7 +3,7 @@ import { Spinner } from "@flame/ui";
 import { color, corner, space } from "@flame/ui/tokens.stylex";
 import { Icon } from "@/ui/index";
 import { useT } from "@/lib/i18n/index";
-import { type WorkSignal } from "@/features/navigation/public/workIndex";
+import type { WorkSignal } from "@/features/navigation/public/workIndex";
 
 const styles = stylex.create({
   mark: { display: "inline-grid", placeItems: "center", flexShrink: 0, color: color.muted },

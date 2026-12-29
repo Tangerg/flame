@@ -6,9 +6,12 @@ import {
 import { withSessionPreviews } from "./sessionPreviews";
 import { useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { type Navigator } from "@/lib/navigation";
-import { type AgentSessionView, type Message } from "@/features/agent/public/sessionView";
-import { EMPTY_AGENT_SESSION_VIEW } from "@/features/agent/public/sessionView";
+import type { Navigator } from "@/lib/navigation";
+import {
+  type AgentSessionView,
+  type Message,
+  EMPTY_AGENT_SESSION_VIEW,
+} from "@/features/agent/public/sessionView";
 import {
   selectCurrentRootRun,
   selectMessageHistory,
@@ -18,19 +21,19 @@ import {
   selectUnknownOutcomes,
   type UnknownOutcome,
 } from "@/features/agent/application/view/unknownOutcomes";
-import { type DisplayedSessionProblem } from "@/features/agent/application/view/problemPresentation";
+import type { DisplayedSessionProblem } from "@/features/agent/application/view/problemPresentation";
 import { hasSettledSteerFeedback } from "@/features/agent/application/view/steerInputFeedback";
 import {
   buildTranscriptRows,
   type TranscriptRow,
 } from "@/features/agent/application/conversation/transcriptRows";
-import {
-  type AgentProjectionMaterial,
-  type AgentSessionActions,
-  type AgentSessionViewEntry,
+import type {
+  AgentProjectionMaterial,
+  AgentSessionActions,
+  AgentSessionViewEntry,
 } from "@/features/agent/application/session/sessionAccess";
-import { type AgentStoreOwner } from "@/features/agent/adapters/agentStore";
-import { type AgentOpeningCommand } from "@/features/agent/application/runtimeGateway";
+import type { AgentStoreOwner } from "./agentStore";
+import type { AgentOpeningCommand } from "@/features/agent/application/runtimeGateway";
 const NO_OPENING_COMMANDS: readonly AgentOpeningCommand[] = [];
 
 export function createAgentViewSelectors(

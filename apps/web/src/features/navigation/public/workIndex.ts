@@ -13,7 +13,7 @@ const WORK_INDEX_ITEM = defineExtensionPoint<WorkIndexItemSpec>({
 export function useWorkIndexItems(): WorkIndexItemSpec[] {
   return useExtensionPoint(WORK_INDEX_ITEM);
 }
-import { type Contributor } from "@/extensions/definePlugin";
+import type { Contributor } from "@/extensions/definePlugin";
 export {
   startNewSession,
   useWorkIndexActions,

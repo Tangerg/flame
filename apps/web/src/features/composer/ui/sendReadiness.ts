@@ -1,10 +1,10 @@
 import { use, useEffect } from "react";
 import { useAgentInputAvailability } from "@/features/agent/public/input";
 import { useActiveSessionId, useDraftPlace } from "@/features/agent/public/session";
-import { type SendReadiness } from "@/features/composer/application/submitComposer";
+import type { SendReadiness } from "@/features/composer/application/submitComposer";
 import { useComposer } from "@/features/composer/public/composer";
-import { ComposerCapabilities } from "@/features/composer/ui/composerCapabilities";
-import { useSubmitComposer } from "@/features/composer/ui/useSubmitComposer";
+import { ComposerCapabilities } from "./composerCapabilities";
+import { useSubmitComposer } from "./useSubmitComposer";
 import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
 
 export function useSendReadiness(warned: boolean): SendReadiness {

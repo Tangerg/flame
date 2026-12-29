@@ -3,7 +3,7 @@ import { definePlugin } from "@/extensions/definePlugin";
 import { registerSettingsPane } from "@/features/settings/public/registerSettingsPane";
 import { APPEARANCE_FIELDS } from "@/features/settings/public/fieldFocus";
 import { APPEARANCE_PANE } from "@/features/settings/public/paneIDs";
-import { type MessageKey } from "@/lib/i18n/index";
+import type { MessageKey } from "@/lib/i18n/index";
 import {
   DENSITY_OPTIONS,
   LAYOUT_OPTIONS,

@@ -1,11 +1,11 @@
 import * as stylex from "@stylexjs/stylex";
-import { type KeyboardEventHandler, type ReactNode, type Ref } from "react";
+import type { KeyboardEventHandler, ReactNode, Ref } from "react";
 import { vocab, Button, Tooltip, Icon } from "@flame/ui";
 import { space, type as typeStep, weight } from "@flame/ui/tokens.stylex";
 import { useT } from "@/lib/i18n/index";
 import { iconGlyph } from "@/ui/icons/index";
 import { AgentSurfaceHeader } from "@/ui/agent/index";
-import { ReturnButton } from "@/features/shell/workbench/panel/ReturnButton";
+import { ReturnButton } from "./ReturnButton";
 const styles = stylex.create({
   title: { minWidth: 0, flex: 1, fontWeight: weight.medium },
   titleSlot: {

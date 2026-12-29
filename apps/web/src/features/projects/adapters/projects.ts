@@ -1,7 +1,7 @@
-import { type FlameClient } from "@flame/runtime-client";
-import { type WorkspaceAccess } from "@/features/workspace/public/workspace";
+import type { FlameClient } from "@flame/runtime-client";
+import type { WorkspaceAccess } from "@/features/workspace/public/workspace";
 import { openWorkspaceView } from "@/features/workspace/public/navigation";
-import { createRuntimeProjectCommands } from "@/features/projects/adapters/runtimeProjects";
+import { createRuntimeProjectCommands } from "./runtimeProjects";
 import { createProjectHomeTarget } from "@/features/projects/application/projectHome";
 import {
   PROJECT_HOME_VIEW,

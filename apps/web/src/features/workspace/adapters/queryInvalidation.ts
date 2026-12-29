@@ -1,4 +1,4 @@
-import { type AgentAccess } from "@/features/agent/public/agent";
+import type { AgentAccess } from "@/features/agent/public/agent";
 import { queryClient, replaceCachedRead } from "@/lib/queryClient";
 import { invalidateAgentSessions } from "@/features/agent/public/session";
 import { PENDING_RUN_INPUTS_KEY } from "@/features/agent/public/run";

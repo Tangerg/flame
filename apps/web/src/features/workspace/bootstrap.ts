@@ -1,8 +1,8 @@
-import { type FlameClient } from "@flame/runtime-client";
+import type { FlameClient } from "@flame/runtime-client";
 import { installWorkspaceFocusRefresh } from "@/features/workspace/adapters/workspaceReadObservation";
 import { registerWorkspaceDataProviders } from "@/features/workspace/adapters/runtimeDataProviders";
 import { definePlugin } from "@/extensions/definePlugin";
-import { type WorkspaceOwner } from "@/features/workspace/adapters/workspace";
+import type { WorkspaceOwner } from "@/features/workspace/adapters/workspace";
 import { AGENT_SESSIONS } from "@/features/agent/public/services";
 export function createWorkspaceBootstrapPlugin(
   workspace: WorkspaceOwner,

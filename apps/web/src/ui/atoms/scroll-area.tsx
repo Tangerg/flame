@@ -1,10 +1,10 @@
 import * as stylex from "@stylexjs/stylex";
-import {
-  type ClipboardEventHandler,
-  type KeyboardEventHandler,
-  type ReactNode,
-  type Ref,
-  type UIEventHandler,
+import type {
+  ClipboardEventHandler,
+  KeyboardEventHandler,
+  ReactNode,
+  Ref,
+  UIEventHandler,
 } from "react";
 import { clsx } from "clsx";
 import { edge } from "@flame/ui/tokens.stylex";

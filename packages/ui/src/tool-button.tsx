@@ -1,6 +1,6 @@
 import { ChevronDown } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
-import { type ComponentProps, type ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { composeClassName } from "./class-name";
 import { Icon } from "./font-scale";
 import { color, fontSize, motion, space, weight } from "./tokens.stylex";

@@ -4,22 +4,22 @@ import {
   projectRootRunSettlement,
   type RootRunSettlement,
 } from "@/features/agent/application/run/rootAttention";
-import {
-  type AgentSessionViewEntry,
-  type AgentViewCommit,
-  type AgentViewRefreshToken,
-  type AgentSessionActions,
-  type SynchronizeSessionAction,
-  type HistoryRefresh,
+import type {
+  AgentSessionViewEntry,
+  AgentViewCommit,
+  AgentViewRefreshToken,
+  AgentSessionActions,
+  SynchronizeSessionAction,
+  HistoryRefresh,
 } from "@/features/agent/application/session/sessionAccess";
+import { create } from "zustand";
+import { createPublicationSlot } from "@/lib/publicationSlot";
 import {
   type AgentProblem,
   type AgentSessionView,
   type Message,
+  EMPTY_AGENT_SESSION_VIEW,
 } from "@/features/agent/public/sessionView";
-import { create } from "zustand";
-import { createPublicationSlot } from "@/lib/publicationSlot";
-import { EMPTY_AGENT_SESSION_VIEW } from "@/features/agent/public/sessionView";
 import {
   dropMessage,
   reconcileMessageIdentity,
@@ -29,8 +29,8 @@ import {
   type DisplayedSessionProblem,
   ProblemPresentation,
 } from "@/features/agent/application/view/problemPresentation";
-import { type AgentSessionStore } from "@/features/agent/adapters/agentSessionStore";
-import { type AgentOpeningCommand } from "@/features/agent/application/runtimeGateway";
+import type { AgentSessionStore } from "./agentSessionStore";
+import type { AgentOpeningCommand } from "@/features/agent/application/runtimeGateway";
 interface SessionEntry extends AgentSessionViewEntry {
   // problem is presentation the user and local commands own; an authoritative
   // refresh replaces view but never this.

@@ -2,7 +2,7 @@ import {
   type WorkspaceComponentProps,
   useTranslator,
 } from "@flame/component-sdk";
-import { type CSSProperties } from "react";
+import type { CSSProperties } from "react";
 import { layout } from "@flame/ui/tokens.stylex";
 import { WorkspaceTree } from "./tree";
 import { en } from "./locales/en";

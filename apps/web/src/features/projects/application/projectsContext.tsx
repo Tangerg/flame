@@ -1,5 +1,5 @@
 import { createContext, useContext, type ReactNode } from "react";
-import { type ProjectsAccess } from "@/features/projects/application/projectsAccess";
+import type { ProjectsAccess } from "./projectsAccess";
 
 const ProjectsContext = createContext<ProjectsAccess | null>(null);
 

@@ -1,6 +1,6 @@
 import { createContext, useContext, type ReactNode } from "react";
 import { AppearanceProvider } from "@/lib/appearance";
-import { type ThemeAccess } from "@/features/theme/application/themeAccess";
+import type { ThemeAccess } from "@/features/theme/application/themeAccess";
 export type { ThemeAccess } from "@/features/theme/application/themeAccess";
 const ThemeContext = createContext<ThemeAccess | null>(null);
 export function ThemeProvider({ value, children }: { value: ThemeAccess; children: ReactNode }) {

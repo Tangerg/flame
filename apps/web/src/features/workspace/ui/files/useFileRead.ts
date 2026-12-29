@@ -5,9 +5,9 @@ import {
   resolvedWorkspaceId,
   type ActiveSessionWorkspaceSelection,
 } from "@/features/agent/public/session";
-import {
-  type WorkspaceFileMode,
-  type WorkspaceFileViewer,
+import type {
+  WorkspaceFileMode,
+  WorkspaceFileViewer,
 } from "@/features/workspace/application/navigationState";
 import { useWorkspaceReadFile } from "@/features/workspace/application/workspaceQueries";
 import { useWorkspace } from "@/features/workspace/public/workspace";

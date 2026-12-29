@@ -1,8 +1,4 @@
-import type {
-  NotificationEntry,
-  NotificationLevel,
-  OperationNotice,
-} from "@/features/notifications/public/types";
+import type { NotificationEntry, NotificationLevel, OperationNotice } from "./types";
 import { createStore } from "zustand/vanilla";
 import { ExactSequence } from "@/foundation/exactSequence";
 

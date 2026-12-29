@@ -1,10 +1,10 @@
 import { z } from "zod";
 import type { Content } from "@flame/runtime-client/wire";
 import { validateWire } from "@flame/runtime-client/validation";
-import {
-  type DurableComposerDraft,
-  type ComposerDraft,
-  type DurableDraftAttachment,
+import type {
+  DurableComposerDraft,
+  ComposerDraft,
+  DurableDraftAttachment,
 } from "@/features/composer/domain/composerDraft";
 import { DraftContent } from "@/features/composer/domain/draft";
 

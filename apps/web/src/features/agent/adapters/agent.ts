@@ -1,27 +1,27 @@
 import { createElement, type ReactNode } from "react";
 import { AgentScope } from "@/features/agent/application/agentContext";
 import { createAgentAccess } from "@/features/agent/application/agentAccess";
-import { type FlameClient } from "@flame/runtime-client";
-import { type Navigator } from "@/lib/navigation";
+import type { FlameClient } from "@flame/runtime-client";
+import type { Navigator } from "@/lib/navigation";
 import {
   followRuntime,
   type RuntimeStream,
   type RuntimeServerScope,
 } from "@/features/connection/public/services";
-import { type AgentDependencies } from "@/features/agent/application/agentDependencies";
+import type { AgentDependencies } from "@/features/agent/application/agentDependencies";
 import { createAgentCommands } from "@/features/agent/application/agentCommandOwner";
 import { createAgentSharedMaterial } from "@/features/agent/application/session/sharedMaterial";
 import { resumeInput } from "@/features/agent/application/input/resumeInput";
 import { AnswerDrafts } from "@/features/agent/application/hitl/answerDrafts";
 import { ApprovalActionRegistry } from "@/features/agent/application/hitl/approvalActions";
-import { createAgentSessionStore } from "@/features/agent/adapters/agentSessionStore";
-import { createAgentStore } from "@/features/agent/adapters/agentStore";
-import { createAgentState } from "@/features/agent/adapters/agentStatePorts";
-import { RuntimeAgentGateway } from "@/features/agent/adapters/agentRuntimeGateway";
-import { RuntimeRunStops } from "@/features/agent/adapters/runtimeRunStops";
-import { agentProblemFromRpcFailure } from "@/features/agent/adapters/rpcProblem";
-import { createActiveSessionObservation } from "@/features/agent/adapters/activeSessionObservation";
-import { type NotificationFeed } from "@/features/notifications/public/notifications";
+import { createAgentSessionStore } from "./agentSessionStore";
+import { createAgentStore } from "./agentStore";
+import { createAgentState } from "./agentStatePorts";
+import { RuntimeAgentGateway } from "./agentRuntimeGateway";
+import { RuntimeRunStops } from "./runtimeRunStops";
+import { agentProblemFromRpcFailure } from "./rpcProblem";
+import { createActiveSessionObservation } from "./activeSessionObservation";
+import type { NotificationFeed } from "@/features/notifications/public/notifications";
 export function createAgent(
   client: () => FlameClient,
   navigation: Navigator,

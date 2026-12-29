@@ -3,8 +3,8 @@ import { FormDialog, type FormDialogProps, FormField, Input, Notice } from "@fla
 import { useT } from "@/lib/i18n/index";
 import { rpcErrorText } from "@/lib/rpcErrors";
 import { useProjectsAccess } from "@/features/projects/application/projectsContext";
-import { type ProjectSummary } from "@/features/projects/application/projectQueries";
-import { type ProjectCreationResult } from "@/features/projects/application/projectCommands";
+import type { ProjectSummary } from "@/features/projects/application/projectQueries";
+import type { ProjectCreationResult } from "@/features/projects/application/projectCommands";
 
 type SaveState =
   | { kind: "editing"; error?: unknown }

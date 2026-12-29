@@ -1,5 +1,5 @@
-import { type ClientHost } from "@/platform/host";
-import { type LocalWorkspace } from "@/features/workspace/application/localWorkspace";
+import type { ClientHost } from "@/platform/host";
+import type { LocalWorkspace } from "@/features/workspace/application/localWorkspace";
 import { absoluteWorkspacePath } from "@/lib/path";
 
 export function createLocalWorkspaceActions(

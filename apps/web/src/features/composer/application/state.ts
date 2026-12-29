@@ -5,11 +5,11 @@ import type {
   ComposerDraft,
   DraftTextBlocks,
 } from "@/features/composer/domain/composerDraft";
-import {
-  type DraftContent,
-  type ComposerDraftReference,
-  type ComposerReference,
-  type LeadingSlashCommandEdit,
+import type {
+  DraftContent,
+  ComposerDraftReference,
+  ComposerReference,
+  LeadingSlashCommandEdit,
 } from "@/features/composer/domain/draft";
 export interface ComposerInputDelivery {
   readonly sessionId: string;

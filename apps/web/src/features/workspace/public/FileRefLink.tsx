@@ -1,7 +1,7 @@
 import { ButtonPrimitive } from "@flame/ui";
-import { useWorkspace } from "@/features/workspace/public/workspace";
+import { useWorkspace } from "./workspace";
 import { createContext, Fragment, use, type ReactNode, type RefObject } from "react";
-import { openWorkspaceFile } from "@/features/workspace/public/navigation";
+import { openWorkspaceFile } from "./navigation";
 import { fileIconName, Icon } from "@/ui/index";
 import {
   parseWorkspaceFileMention,

@@ -1,14 +1,14 @@
 import type { DraftPart } from "@/features/agent/public/contentBlock";
-import {
-  type CapturedInteraction,
-  type ComponentContext,
-  type InteractionResolution,
-  type InteractionSubmission,
-  type InteractionInput,
+import type {
+  CapturedInteraction,
+  ComponentContext,
+  InteractionResolution,
+  InteractionSubmission,
+  InteractionInput,
 } from "@flame/component-sdk";
 import { asSessionId, type FlameClient } from "@flame/runtime-client";
 import { interactionText } from "@/features/agent/public/interactionInput";
-import { type AgentInputSettlement } from "@/features/agent/public/input";
+import type { AgentInputSettlement } from "@/features/agent/public/input";
 
 export type SubmitCapturedAgentInput = (
   sessionId: string,

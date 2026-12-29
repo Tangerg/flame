@@ -1,7 +1,7 @@
 import { createSessionSearchCatalog } from "@flame/component-sdk/session-search";
 import { sessionDisplayTitle, type AgentSessionSummary } from "@/features/agent/public/session";
-import { type ProjectSummary } from "@/features/projects/public/projects";
-import { type Translate } from "@/lib/i18n/index";
+import type { ProjectSummary } from "@/features/projects/public/projects";
+import type { Translate } from "@/lib/i18n/index";
 
 export function workbenchSessionCatalog(
   sessions: readonly AgentSessionSummary[],

@@ -1,7 +1,7 @@
 import { useNotifications } from "@/features/notifications/public/notifier";
 import { useCallback, useRef, useState } from "react";
 import { rpcErrorText } from "@/lib/rpcErrors";
-import { type NotifySource } from "@/features/notifications/public/notifications";
+import type { NotifySource } from "@/features/notifications/public/notifications";
 interface CommandActionConfig {
   wasRetired?: (error: unknown) => boolean;
   fallback: string;

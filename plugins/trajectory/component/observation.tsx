@@ -1,5 +1,4 @@
-import { useCallback } from "react";
-import type { RefObject, ReactElement } from "react";
+import { useCallback, type RefObject, type ReactElement } from "react";
 import type { SessionComponentContext, Translate } from "@flame/component-sdk";
 import { prettyJSON } from "@frame/sdk/json";
 import {

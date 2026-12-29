@@ -7,12 +7,14 @@ import { FolderRow } from "@/features/sidebar/ui/FolderRow";
 import { SessionList } from "@/features/sidebar/ui/SessionList";
 import { useT } from "@/lib/i18n/index";
 import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
-import { type WorkGroup } from "@/features/navigation/public/workIndex";
-import { type WorkIndexActions } from "@/features/navigation/public/workIndex";
-import { contributeWorkIndexItem } from "@/features/navigation/public/workIndex";
+import {
+  type WorkGroup,
+  type WorkIndexActions,
+  contributeWorkIndexItem,
+  useWorkIndexActions,
+  groupSignal,
+} from "@/features/navigation/public/workIndex";
 import { useSidebar } from "@/features/sidebar/ui/SidebarProvider";
-import { useWorkIndexActions } from "@/features/navigation/public/workIndex";
-import { groupSignal } from "@/features/navigation/public/workIndex";
 import { definePlugin } from "@/extensions/definePlugin";
 
 function FolderGroupNode({

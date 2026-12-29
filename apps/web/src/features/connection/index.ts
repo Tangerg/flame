@@ -1,6 +1,6 @@
 import { onlineManager } from "@tanstack/react-query";
 import { definePlugin } from "@/extensions/definePlugin";
-import { type createRuntimeConnection } from "@/features/connection/adapters/runtimeConnection";
+import type { createRuntimeConnection } from "@/features/connection/adapters/runtimeConnection";
 import {
   RUNTIME_PLUGIN,
   RUNTIME_SERVER_SCOPE,

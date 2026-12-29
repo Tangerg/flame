@@ -1,4 +1,4 @@
-import { type FontAvailability } from "@/features/theme/application/preferences/systemFonts";
+import type { FontAvailability } from "@/features/theme/application/preferences/systemFonts";
 
 export function createBrowserFontAvailability(document: Document): FontAvailability {
   const measured = new Map<string, number>();

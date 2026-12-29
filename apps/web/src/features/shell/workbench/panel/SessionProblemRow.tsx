@@ -1,7 +1,7 @@
 import { X } from "@flame/icons/react";
 import { NoticeTray } from "@flame/ui";
 import { describeSessionProblem, useActiveSessionProblem } from "@/features/agent/public/run";
-import { refusedWithoutFolder } from "@/features/shell/workbench/panel/ClosedSessionRow";
+import { refusedWithoutFolder } from "./ClosedSessionRow";
 import { useT } from "@/lib/i18n/index";
 
 /** What the Runtime refused to do here, when no message in the conversation can show it. */

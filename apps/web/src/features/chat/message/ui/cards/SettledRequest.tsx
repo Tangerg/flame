@@ -2,7 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import type { ReactNode } from "react";
 import { ActivityLine } from "@flame/ui";
 import { color, leading, space, type as typeStep } from "@flame/ui/tokens.stylex";
-import { type IconName } from "@/ui/index";
+import type { IconName } from "@/ui/index";
 import { iconGlyph } from "@/ui/icons/index";
 
 const styles = stylex.create({

@@ -8,9 +8,9 @@ import { useWorkspace } from "@/features/workspace/public/workspace";
 import { useOpenRequest } from "@/features/workspace/public/useOpenRequest";
 import { useShowTranscript } from "@/features/workspace/public/useShowTranscript";
 import { openWorkspaceSubagentRun } from "@/features/workspace/public/navigation";
-import { type WorkSession } from "@/features/navigation/domain/workIndex";
-import { useWorkIndexActions } from "@/features/navigation/application/workIndexActions";
-import { useSessionReviews } from "@/features/navigation/application/sessionReviews";
+import type { WorkSession } from "@/features/navigation/domain/workIndex";
+import { useWorkIndexActions } from "./workIndexActions";
+import { useSessionReviews } from "./sessionReviews";
 
 export function useWorkAttention(sessions: readonly WorkSession[]) {
   const t = useT();

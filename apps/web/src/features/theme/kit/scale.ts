@@ -1,12 +1,12 @@
-import { type Scheme } from "@/lib/appearance";
+import type { Scheme } from "@/lib/appearance";
 import {
   WCAG_AA_NON_TEXT,
   WCAG_AA_TEXT,
   contrastRatio,
   inkOnFill,
   type ContrastColor,
-} from "@/features/theme/kit/legibility";
-import { fromOklch, mixOklab, toOklch, type Oklch } from "@/features/theme/kit/oklab";
+} from "./legibility";
+import { fromOklch, mixOklab, toOklch, type Oklch } from "./oklab";
 export type Scale = readonly string[];
 
 const WCAG_AAA_TEXT = 7;

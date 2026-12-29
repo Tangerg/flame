@@ -1,9 +1,5 @@
-import { type NotificationAuthorization } from "@flame/component-sdk/notifications";
-import {
-  type FileSaveResult,
-  type OpenBrowserPreview,
-  type SaveFileRequest,
-} from "@flame/component-sdk";
+import type { NotificationAuthorization } from "@flame/component-sdk/notifications";
+import type { FileSaveResult, OpenBrowserPreview, SaveFileRequest } from "@flame/component-sdk";
 interface RuntimeTarget {
   endpoint: string;
   localToken?: string;

@@ -21,21 +21,21 @@ import { ProjectsProvider } from "@/features/projects/public/projects";
 import { createShells } from "@/features/shells/index";
 import { ShellsProvider } from "@/features/shells/public/shells";
 import { MessageSaveContext } from "@/features/chat/public/messageSave";
-import { createAppNavigation } from "@/router";
+import { createAppNavigation } from "./router";
 import { createRuntimeMutationJournalStorage } from "@/features/connection/adapters/runtimeMutationJournalStorage";
 import { RuntimeProvider } from "@/features/connection/public/runtime";
 import "@flame/ui/styles.css";
 import { createRoot } from "react-dom/client";
-import { type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { ApplicationSurface } from "@/app/ApplicationSurface";
-import App from "@/App";
+import App from "./App";
 import { createRuntimeConnection } from "@/features/connection/adapters/runtimeConnection";
 import { createBuiltinPlugins } from "@/app/builtinPlugins";
 import { createClientHost } from "@/platform/clientHost";
 import { installExternalLinks } from "@/platform/externalLinks";
 import { prepareLanguage, t } from "@/lib/i18n/index";
 import { WindowNotifications } from "@/features/notifications/toaster/window";
-import { type NotificationFeed } from "@/features/notifications/public/notifications";
+import type { NotificationFeed } from "@/features/notifications/public/notifications";
 import { ClientRenderer } from "@/app/renderer";
 import {
   bindClientPageLifecycle,

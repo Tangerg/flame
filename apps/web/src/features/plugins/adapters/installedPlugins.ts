@@ -1,21 +1,15 @@
 import type { WorkspaceAccess } from "@/features/workspace/public/workspace";
-import { type ThemeAccess } from "@/features/theme/public/theme";
+import type { ThemeAccess } from "@/features/theme/public/theme";
 import { observe } from "dougong";
-import { type FlameClient } from "@flame/runtime-client";
-import { type WorkbenchContext } from "@flame/component-sdk";
-import { type PluginContext } from "@/extensions/definePlugin";
+import type { FlameClient } from "@flame/runtime-client";
+import type { WorkbenchContext } from "@flame/component-sdk";
+import type { PluginContext } from "@/extensions/definePlugin";
 import { reportPluginError } from "@/extensions/errors";
-import { type RuntimeStream } from "@/features/connection/public/services";
+import type { RuntimeStream } from "@/features/connection/public/services";
 import { registerPackageContributions } from "@/features/plugins/contributions";
-import {
-  ComponentModules,
-  type OpenBrowserRealmClient,
-} from "@/features/plugins/adapters/componentModules";
-import {
-  createInstalledPackageState,
-  INSTALLED_PLUGIN_LOADER,
-} from "@/features/plugins/adapters/packages";
-import { type ReactNode } from "react";
+import { ComponentModules, type OpenBrowserRealmClient } from "./componentModules";
+import { createInstalledPackageState, INSTALLED_PLUGIN_LOADER } from "./packages";
+import type { ReactNode } from "react";
 
 interface InstalledPluginConnection {
   client(): FlameClient;

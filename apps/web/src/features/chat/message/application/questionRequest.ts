@@ -1,6 +1,6 @@
 import type { Request } from "@flame/runtime-client/wire";
-import { type ContentBlock } from "@/features/agent/public/contentBlock";
-import { type TranscriptRow } from "@/features/agent/public/conversation";
+import type { ContentBlock } from "@/features/agent/public/contentBlock";
+import type { TranscriptRow } from "@/features/agent/public/conversation";
 import { useAnswer } from "@/features/agent/public/hitl";
 import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
 

@@ -1,5 +1,5 @@
-import { type AgentDependencies } from "@/features/agent/application/agentDependencies";
-import { knownAgentSessions } from "@/features/agent/application/session/sessionQueries";
+import type { AgentDependencies } from "@/features/agent/application/agentDependencies";
+import { knownAgentSessions } from "./sessionQueries";
 import { latestSessionPlace, sessionPlace, type SessionPlace } from "./sessionPlace";
 
 /** Where the current conversation works, or a project's latest one, or simply the latest. */

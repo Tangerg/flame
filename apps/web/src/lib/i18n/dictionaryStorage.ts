@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { withLocalStorage } from "@/lib/localStorage";
-import { type Locale } from "./locale";
+import type { Locale } from "./locale";
 
 const DICTIONARY_STORAGE_KEY = "flame.locale-dictionary";
 

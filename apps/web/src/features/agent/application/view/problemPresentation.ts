@@ -1,10 +1,10 @@
-import {
-  type AgentProblem,
-  type AgentRunFailureOutcome,
-  type AgentSessionView,
+import type {
+  AgentProblem,
+  AgentRunFailureOutcome,
+  AgentSessionView,
 } from "@/features/agent/public/sessionView";
-import { isAgentRunFailure } from "@/features/agent/application/view/runOutcome";
-import { selectCurrentRootRun } from "@/features/agent/application/view/runTree";
+import { isAgentRunFailure } from "./runOutcome";
+import { selectCurrentRootRun } from "./runTree";
 
 export type DisplayedSessionProblem = { readonly sessionId: string } & (
   | { readonly kind: "command"; readonly error: AgentProblem }

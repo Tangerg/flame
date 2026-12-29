@@ -1,5 +1,5 @@
-import { type ZodType } from "zod";
-import { type StateStorage } from "zustand/middleware";
+import type { ZodType } from "zod";
+import type { StateStorage } from "zustand/middleware";
 interface ScopedStore<State> {
   getState(): State;
   setState(state: Partial<State>): void;

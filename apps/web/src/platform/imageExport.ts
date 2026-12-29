@@ -1,4 +1,4 @@
-import { type FileSaveResult, type SaveFileRequest } from "@flame/component-sdk";
+import type { FileSaveResult, SaveFileRequest } from "@flame/component-sdk";
 import { inlineImageSize, isInlineImage } from "@/lib/inlineImage";
 
 // The PNG encoder needs an RGBA backing store of at most 64 MiB.

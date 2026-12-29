@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { clsx } from "clsx";
 import { vocab } from "@flame/ui";
 import { color, font, leading, space, type, weight } from "@flame/ui/tokens.stylex";

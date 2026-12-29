@@ -5,9 +5,9 @@ import type {
   Provisions,
   Requirements,
 } from "dougong";
-import { ContributionScope } from "@/extensions/contributionScope";
-import { type AmbientShell } from "@/extensions/context";
-import { createStorage } from "@/extensions/storage";
+import { ContributionScope } from "./contributionScope";
+import type { AmbientShell } from "./context";
+import { createStorage } from "./storage";
 
 export { ContributionScope } from "@/extensions/contributionScope";
 

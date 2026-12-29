@@ -1,8 +1,8 @@
-import { type Scheme } from "@/lib/appearance";
-import { type Label } from "@/lib/i18n/index";
-import { type ColorThemeSpec } from "@/features/theme/public/types";
-import { type AppLayout, type AppearancePreference } from "@/features/theme/kit/appearance";
-import { interpolate, rgbColor } from "@/features/theme/kit/color";
+import type { Scheme } from "@/lib/appearance";
+import type { Label } from "@/lib/i18n/index";
+import type { ColorThemeSpec } from "@/features/theme/public/types";
+import type { AppLayout, AppearancePreference } from "./appearance";
+import { interpolate, rgbColor } from "./color";
 import {
   WCAG_AA_TEXT,
   compositeColor,
@@ -13,23 +13,11 @@ import {
   relativeLuminance,
   type ContrastColor,
   type RgbColor,
-} from "@/features/theme/kit/legibility";
-import { mixOklab } from "@/features/theme/kit/oklab";
-import { paperTextureBackgrounds } from "@/features/theme/kit/paperTexture";
-import {
-  hueScale,
-  neutralScale,
-  solidFill,
-  solidInk,
-  step,
-  type Scale,
-} from "@/features/theme/kit/scale";
-import {
-  SCHEME_ICON,
-  depthStep,
-  inkTrackingMix,
-  inkTracksLadder,
-} from "@/features/theme/kit/tokens";
+} from "./legibility";
+import { mixOklab } from "./oklab";
+import { paperTextureBackgrounds } from "./paperTexture";
+import { hueScale, neutralScale, solidFill, solidInk, step, type Scale } from "./scale";
+import { SCHEME_ICON, depthStep, inkTrackingMix, inkTracksLadder } from "./tokens";
 interface ThemePalette {
   background?: string;
   foreground?: string;

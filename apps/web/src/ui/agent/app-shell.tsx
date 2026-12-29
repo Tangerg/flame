@@ -1,11 +1,10 @@
 import { Group, Panel, Separator } from "react-resizable-panels";
 import * as stylex from "@stylexjs/stylex";
 import { clsx } from "clsx";
-import { type ReactNode } from "react";
-import { createContext, useContext, useMemo, useRef, useState } from "react";
+import { type ReactNode, createContext, useContext, useMemo, useRef, useState } from "react";
 import { ContentVisibility } from "@flame/ui";
-import { AgentCompactSidebar, AgentSidebar } from "@/ui/agent/sidebar";
-import { AgentDrawerToggle } from "@/ui/agent/surface-header";
+import { AgentCompactSidebar, AgentSidebar } from "./sidebar";
+import { AgentDrawerToggle } from "./surface-header";
 interface AgentAppShellProps {
   sidebar?: ReactNode;
   sidebarLabel: string;

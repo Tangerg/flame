@@ -2,7 +2,7 @@ import { useModelCatalog, type SelectableModel } from "@/features/providers/publ
 import { useActiveSessionId, useAgentSessionSummary } from "@/features/agent/public/session";
 import { useCurrentRootMaterial } from "@/features/agent/public/run";
 import { resolveComposerModelSelection } from "@/features/composer/application/modelSelection";
-import { useComposer } from "@/features/composer/public/composer";
+import { useComposer } from "./composer";
 
 function useStartModelSelection(models: readonly SelectableModel[]) {
   const activeSessionId = useActiveSessionId();

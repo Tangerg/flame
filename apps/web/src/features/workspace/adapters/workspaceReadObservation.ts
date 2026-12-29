@@ -8,7 +8,7 @@ import {
   WORKSPACE_READ_FILE_KEY,
   WORKSPACE_FILES_CHANGED_KEY,
 } from "@/features/workspace/application/workspaceQueries";
-import { type WorkspaceReadTarget } from "@/features/workspace/application/workspaceEventLoop";
+import type { WorkspaceReadTarget } from "@/features/workspace/application/workspaceEventLoop";
 
 const observedReads = new Set([
   WORKSPACE_READ_FILE_KEY,

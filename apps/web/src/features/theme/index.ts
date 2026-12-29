@@ -1,6 +1,6 @@
-import { type Theme } from "@/features/theme/adapters/theme";
-import { type AnyPlugin } from "dougong";
-import { appearancePainter } from "@/features/theme/appearancePainter";
+import type { Theme } from "@/features/theme/adapters/theme";
+import type { AnyPlugin } from "dougong";
+import { appearancePainter } from "./appearancePainter";
 import customTheme from "@/features/theme/themes/custom-theme";
 import flameDark from "@/features/theme/themes/flame-dark";
 import flameLight from "@/features/theme/themes/flame-light";

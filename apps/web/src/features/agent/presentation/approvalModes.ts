@@ -1,12 +1,7 @@
-import { type Translate, type MessageKey } from "@/lib/i18n/index";
+import type { Translate, MessageKey } from "@/lib/i18n/index";
 
-import {
-  type GateVerdict,
-  type Gate,
-  type ApprovalMode,
-  type GateOperation,
-} from "@flame/runtime-client/wire";
-import { type Rule } from "@/features/agent/application/approvalPolicyQueries";
+import type { GateVerdict, Gate, ApprovalMode, GateOperation } from "@flame/runtime-client/wire";
+import type { Rule } from "@/features/agent/application/approvalPolicyQueries";
 export const APPROVAL_MODE_LABEL_KEY: Record<ApprovalMode, MessageKey> = {
   safe: "approvals.mode.safe",
   balanced: "approvals.mode.balanced",

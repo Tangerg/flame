@@ -32,8 +32,8 @@ import { reasoningEffortLabel } from "@/features/providers/public/reasoningEffor
 import { useRecentModelsStore } from "@/features/composer/adapters/recentModels";
 import { useSelectedModelSelection } from "@/features/composer/public/selectedModel";
 import { useComposer } from "@/features/composer/public/composer";
-import { useComposerChoiceOrigin } from "@/features/composer/ui/choiceOrigin";
-import { modelPickerDetails } from "@/features/composer/ui/ModelPickerDetails";
+import { useComposerChoiceOrigin } from "./choiceOrigin";
+import { modelPickerDetails } from "./ModelPickerDetails";
 
 const styles = stylex.create({
   configureAction: { paddingInline: space.s2, gap: space.s1_5 },

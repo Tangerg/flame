@@ -1,9 +1,8 @@
 import * as stylex from "@stylexjs/stylex";
-import { type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { clsx } from "clsx";
 import { color, motion, radius, space, surface, type } from "@flame/ui/tokens.stylex";
-import { ButtonPrimitive } from "@flame/ui";
-import { type ButtonPrimitiveProps } from "@flame/ui";
+import { ButtonPrimitive, type ButtonPrimitiveProps } from "@flame/ui";
 import { vocab } from "@flame/ui/vocabulary";
 type TextButtonShape = "inline" | "row" | "link";
 

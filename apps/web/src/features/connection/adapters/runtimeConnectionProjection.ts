@@ -1,8 +1,8 @@
 import { create } from "zustand";
 import { createPublicationSlot } from "@/lib/publicationSlot";
-import { type ServerCapabilities, type WireFeature } from "@flame/runtime-client";
-import { type RuntimeServiceSnapshot } from "@/features/connection/application/runtimeService";
+import type { ServerCapabilities, WireFeature } from "@flame/runtime-client";
 import {
+  type RuntimeServiceSnapshot,
   createRuntimeServiceController,
   type RuntimeConnectionInspection,
   type RuntimeConnectionInspector,

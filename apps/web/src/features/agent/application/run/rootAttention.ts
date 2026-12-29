@@ -1,7 +1,4 @@
-import {
-  type AgentRunFailureOutcome,
-  type AgentSessionView,
-} from "@/features/agent/public/sessionView";
+import type { AgentRunFailureOutcome, AgentSessionView } from "@/features/agent/public/sessionView";
 import {
   isAgentRunFailure,
   terminalRunPresentationState,

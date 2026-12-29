@@ -1,24 +1,22 @@
-import { type ClientBootstrap, type ClientHost } from "@/platform/host";
+import type { ClientBootstrap, ClientHost } from "@/platform/host";
 import { GenerationRetiredError } from "@/lib/asyncOwnership";
 import { tupleKey } from "@/lib/tupleKey";
+import {
+  createRuntimeEndpoint,
+  type RuntimeEndpointTarget,
+} from "@/features/connection/application/runtimeEndpoint";
+import { bindRuntimeEndpointConfiguration } from "./runtimeEndpointConfiguration";
+import { createRuntimeConnectionProjection } from "./runtimeConnectionProjection";
+import { runtimeServiceInspector } from "./runtimeServiceInspector";
+import type { RuntimeAccess } from "@/features/connection/public/runtime";
+import type { RuntimeConnectionGeneration } from "@/features/connection/public/services";
+
 import {
   type FlameClient,
   type BrowserUse,
   type MutationJournalStorage,
   type SidecarClient,
   type StreamSocket,
-} from "@flame/runtime-client";
-import {
-  createRuntimeEndpoint,
-  type RuntimeEndpointTarget,
-} from "@/features/connection/application/runtimeEndpoint";
-import { bindRuntimeEndpointConfiguration } from "@/features/connection/adapters/runtimeEndpointConfiguration";
-import { createRuntimeConnectionProjection } from "@/features/connection/adapters/runtimeConnectionProjection";
-import { runtimeServiceInspector } from "@/features/connection/adapters/runtimeServiceInspector";
-import { type RuntimeAccess } from "@/features/connection/public/runtime";
-import { type RuntimeConnectionGeneration } from "@/features/connection/public/services";
-
-import {
   createHttpTransport,
   createFlameClient,
   connectComponentClient,

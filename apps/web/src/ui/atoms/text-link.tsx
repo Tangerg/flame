@@ -1,4 +1,4 @@
-import { type ReactNode, type ComponentPropsWithRef } from "react";
+import type { ReactNode, ComponentPropsWithRef } from "react";
 type TextLinkProps = Omit<ComponentPropsWithRef<"a">, "children" | "rel" | "target"> & {
   children: ReactNode;
 };

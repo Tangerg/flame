@@ -1,4 +1,4 @@
-import { type CapturedToolResult, type RecordedFileChange } from "@flame/component-sdk";
+import type { CapturedToolResult, RecordedFileChange } from "@flame/component-sdk";
 import { CHANGE_STATUSES } from "@/foundation/protocolValues.generated";
 import { isJSONObject, isJSONNumber, parseJSON, projectNumber } from "@frame/sdk/json";
 

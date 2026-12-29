@@ -1,6 +1,6 @@
 import { Notice, SettingChoice } from "@flame/ui";
 import { useLocale, useT } from "@/lib/i18n/index";
-import { LOCALE } from "@/features/i18n/public/extensionPoints";
+import { LOCALE } from "./extensionPoints";
 import { useExtensionPoint } from "@/extensions/selectors/extensions";
 import { selectLocale } from "@/features/i18n/application/localeSelection";
 import { useAsyncFeedback } from "@/lib/useAsyncFeedback";

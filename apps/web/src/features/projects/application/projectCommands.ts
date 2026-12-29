@@ -1,4 +1,4 @@
-import { type ProjectSummary } from "@/features/projects/application/projectQueries";
+import type { ProjectSummary } from "./projectQueries";
 
 export interface ProjectPatch {
   name?: string;

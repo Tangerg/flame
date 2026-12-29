@@ -1,5 +1,5 @@
-import { type AgentAccess } from "@/features/agent/public/agent";
-import { type SystemNotifier } from "@/features/notifications/systemNotifier";
+import type { AgentAccess } from "@/features/agent/public/agent";
+import type { SystemNotifier } from "./systemNotifier";
 
 export const SYSTEM_NOTIFICATIONS_PLUGIN = "flame.builtin.system-notifications";
 

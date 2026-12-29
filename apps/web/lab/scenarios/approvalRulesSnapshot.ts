@@ -1,4 +1,4 @@
-import { type Rule } from "@flame/runtime-client/wire";
+import type { Rule } from "@flame/runtime-client/wire";
 import { VISUAL_WORKSPACE_ID } from "./agentFixtureFacts";
 
 export const VISUAL_APPROVAL_RULES: readonly Rule[] = [
