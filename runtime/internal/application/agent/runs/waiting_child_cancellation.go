@@ -109,7 +109,7 @@ func (c *Cancellations) waitingChildCancellationContinuation(
 	if err != nil {
 		return ExecutionContinuation{}, err
 	}
-	return waitingContinuationFromPending(plan.pending, checkpoint, plan.parkedRuns, sess)
+	return executionContinuationFromPending(plan.pending, checkpoint, plan.parkedRuns, sess)
 }
 
 func (c *Cancellations) commitWaitingChildCancellation(ctx context.Context, state waitingSubtreeCancellationState) error {

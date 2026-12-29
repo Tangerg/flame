@@ -29,8 +29,8 @@ func requiredRunFeatures(value run.Capabilities) []string {
 	if value.ChildRuns {
 		required = append(required, protocol.FeatureChildRuns)
 	}
-	for _, kind := range value.InterruptTypes {
-		required = append(required, requestFeatures.mustWire(kind))
+	for _, interruptType := range value.InterruptTypes {
+		required = append(required, requestFeatures.mustWire(interruptType))
 	}
 	return required
 }

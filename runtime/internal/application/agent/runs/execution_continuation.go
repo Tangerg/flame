@@ -60,7 +60,7 @@ func (c ExecutionContinuation) Clone() ExecutionContinuation {
 	return c
 }
 
-func waitingContinuationFromPending(
+func executionContinuationFromPending(
 	pending Pending,
 	checkpoint ExecutorCheckpoint,
 	parked []run.Run,
@@ -70,7 +70,7 @@ func waitingContinuationFromPending(
 		return ExecutionContinuation{}, err
 	}
 	byID := parkedRunsByID(parked)
-	members, err := waitingMembersFromPending(pending, byID)
+	members, err := executionMembersFromPending(pending, byID)
 	if err != nil {
 		return ExecutionContinuation{}, err
 	}
@@ -86,12 +86,12 @@ func waitingContinuationFromPending(
 	})
 }
 
-func waitingMembersFromPending(pending Pending, runs map[identity.RunID]run.Run) ([]ExecutionMember, error) {
+func executionMembersFromPending(pending Pending, runs map[identity.RunID]run.Run) ([]ExecutionMember, error) {
 	members := make([]ExecutionMember, len(pending.Continuations))
 	for index, continuation := range pending.Continuations {
 		value, found := runs[continuation.RunID]
 		if !found {
-			return nil, fmt.Errorf("runs: waiting member Run %q is not parked", continuation.RunID)
+			return nil, fmt.Errorf("runs: execution member Run %q is not parked", continuation.RunID)
 		}
 		members[index] = ExecutionMember{
 			RunID: continuation.RunID, MemberID: continuation.MemberID,
@@ -106,30 +106,30 @@ func waitingMembersFromPending(pending Pending, runs map[identity.RunID]run.Run)
 
 func (m ExecutionMember) Validate() error {
 	if err := m.RunID.Validate(); err != nil {
-		return fmt.Errorf("runs: waiting member: %w", err)
+		return fmt.Errorf("runs: execution member: %w", err)
 	}
 	if err := ValidateMember(m.MemberID); err != nil {
-		return fmt.Errorf("runs: waiting member: %w", err)
+		return fmt.Errorf("runs: execution member: %w", err)
 	}
 	if (m.ParentRunID.IsZero()) != (m.SpawnedByItemID.IsZero()) {
-		return errors.New("runs: waiting member child lineage is incomplete")
+		return errors.New("runs: execution member child lineage is incomplete")
 	}
 	if !m.ParentRunID.IsZero() {
 		if err := m.ParentRunID.Validate(); err != nil {
-			return fmt.Errorf("runs: waiting member parent: %w", err)
+			return fmt.Errorf("runs: execution member parent: %w", err)
 		}
 		if err := m.SpawnedByItemID.Validate(); err != nil {
-			return fmt.Errorf("runs: waiting member spawned-by: %w", err)
+			return fmt.Errorf("runs: execution member spawned-by: %w", err)
 		}
 	}
 	if m.ParentRunID == m.RunID {
-		return errors.New("runs: waiting member refers to itself as parent")
+		return errors.New("runs: execution member refers to itself as parent")
 	}
 	if err := m.ModelSelection.ValidateExact(); err != nil {
-		return fmt.Errorf("runs: waiting member: %w", err)
+		return fmt.Errorf("runs: execution member: %w", err)
 	}
 	if err := validateDrainedTools(m.DrainedTools); err != nil {
-		return fmt.Errorf("runs: waiting member tools: %w", err)
+		return fmt.Errorf("runs: execution member tools: %w", err)
 	}
 	return nil
 }
@@ -146,87 +146,87 @@ func (c ExecutionContinuation) Validate() error {
 		return err
 	}
 	if len(c.Members) > 1 && !c.Capabilities.ChildRuns {
-		return errors.New("runs: waiting continuation has child members without child-Run capability")
+		return errors.New("runs: execution continuation has child members without child-Run capability")
 	}
 	return c.Checkpoint.ValidateOwnership(topology.rootMemberID, c.Session.ID())
 }
 
 func validateExecutionContinuationEnvelope(continuation ExecutionContinuation) error {
 	if err := continuation.Session.ID().Validate(); err != nil {
-		return fmt.Errorf("runs: waiting continuation: %w", err)
+		return fmt.Errorf("runs: execution continuation: %w", err)
 	}
 	if err := ValidateExecutor(continuation.ExecutorID); err != nil {
-		return fmt.Errorf("runs: waiting continuation: %w", err)
+		return fmt.Errorf("runs: execution continuation: %w", err)
 	}
 	if err := continuation.RootRunID.Validate(); err != nil {
-		return fmt.Errorf("runs: waiting continuation: %w", err)
+		return fmt.Errorf("runs: execution continuation: %w", err)
 	}
 	if len(continuation.Members) == 0 {
-		return errors.New("runs: waiting continuation has no surviving members")
+		return errors.New("runs: execution continuation has no surviving members")
 	}
 	if err := continuation.Capabilities.Validate(); err != nil {
-		return fmt.Errorf("runs: waiting continuation capabilities: %w", err)
+		return fmt.Errorf("runs: execution continuation capabilities: %w", err)
 	}
 	return nil
 }
 
-type waitingContinuationTopology struct {
+type executionContinuationTopology struct {
 	rootMemberID string
 	tree         run.Tree
 }
 
 func buildExecutionContinuationTopology(
 	continuation ExecutionContinuation,
-) (waitingContinuationTopology, error) {
+) (executionContinuationTopology, error) {
 	seenRunIDs := make(map[identity.RunID]struct{}, len(continuation.Members))
 	seenMemberIDs := make(map[string]struct{}, len(continuation.Members))
 	treeMembers := make([]run.TreeMember, 0, len(continuation.Members))
 	rootMemberID := ""
 	for index, member := range continuation.Members {
 		if err := member.Validate(); err != nil {
-			return waitingContinuationTopology{}, fmt.Errorf("runs: waiting continuation member[%d]: %w", index, err)
+			return executionContinuationTopology{}, fmt.Errorf("runs: execution continuation member[%d]: %w", index, err)
 		}
 		if _, duplicate := seenRunIDs[member.RunID]; duplicate {
-			return waitingContinuationTopology{}, fmt.Errorf("runs: waiting continuation repeats Run %q", member.RunID)
+			return executionContinuationTopology{}, fmt.Errorf("runs: execution continuation repeats Run %q", member.RunID)
 		}
 		if _, duplicate := seenMemberIDs[member.MemberID]; duplicate {
-			return waitingContinuationTopology{}, fmt.Errorf("runs: waiting continuation repeats member %q", member.MemberID)
+			return executionContinuationTopology{}, fmt.Errorf("runs: execution continuation repeats member %q", member.MemberID)
 		}
 		seenRunIDs[member.RunID] = struct{}{}
 		seenMemberIDs[member.MemberID] = struct{}{}
 		lineage := run.Lineage{}
 		if member.RunID != continuation.RootRunID {
 			if member.ParentRunID.IsZero() {
-				return waitingContinuationTopology{}, fmt.Errorf("runs: waiting child Run %q has no parent", member.RunID)
+				return executionContinuationTopology{}, fmt.Errorf("runs: waiting child Run %q has no parent", member.RunID)
 			}
 			child, err := run.NewLineage(member.SpawnedByItemID, member.ParentRunID, continuation.RootRunID)
 			if err != nil {
-				return waitingContinuationTopology{}, fmt.Errorf("runs: waiting child Run %q: %w", member.RunID, err)
+				return executionContinuationTopology{}, fmt.Errorf("runs: waiting child Run %q: %w", member.RunID, err)
 			}
 			lineage = child
 		} else {
 			if !member.ParentRunID.IsZero() || rootMemberID != "" {
-				return waitingContinuationTopology{}, errors.New("runs: waiting continuation has an invalid root member")
+				return executionContinuationTopology{}, errors.New("runs: execution continuation has an invalid root member")
 			}
 			rootMemberID = member.MemberID
 		}
 		treeMembers = append(treeMembers, run.TreeMember{RunID: member.RunID, Lineage: lineage})
 	}
 	if rootMemberID == "" {
-		return waitingContinuationTopology{}, errors.New("runs: waiting continuation has no root member")
+		return executionContinuationTopology{}, errors.New("runs: execution continuation has no root member")
 	}
 	tree, err := run.NewTree(continuation.RootRunID, treeMembers)
 	if err != nil {
-		return waitingContinuationTopology{}, fmt.Errorf("runs: waiting continuation product tree: %w", err)
+		return executionContinuationTopology{}, fmt.Errorf("runs: execution continuation product tree: %w", err)
 	}
-	return waitingContinuationTopology{rootMemberID: rootMemberID, tree: tree}, nil
+	return executionContinuationTopology{rootMemberID: rootMemberID, tree: tree}, nil
 }
 
 func validateExecutionContinuationOrder(members []ExecutionMember, canonicalRunIDs []identity.RunID) error {
 	for index, member := range members {
 		if member.RunID != canonicalRunIDs[index] {
 			return fmt.Errorf(
-				"runs: waiting continuation member[%d] is Run %q, canonical postorder requires %q",
+				"runs: execution continuation member[%d] is Run %q, canonical postorder requires %q",
 				index, member.RunID, canonicalRunIDs[index],
 			)
 		}

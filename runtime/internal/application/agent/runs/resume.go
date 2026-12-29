@@ -79,7 +79,7 @@ func (c *Coordinator) readParkedTree(ctx context.Context, cmd ResumeCommand) (pa
 type preparedResume struct {
 	acceptance   ResumeAcceptance
 	answers      []InterruptAnswer
-	waiting      ExecutionContinuation
+	execution    ExecutionContinuation
 	continuation *treeContinuation
 	segmentID    identity.SegmentID
 	input        *ResumeInput
@@ -116,11 +116,11 @@ func (c *Coordinator) prepareResume(ctx context.Context, sess session.Session, p
 	if err != nil {
 		return preparedResume{}, err
 	}
-	waiting, err := waitingContinuationFromPending(pending, checkpoint, parked.runs, sess)
+	execution, err := executionContinuationFromPending(pending, checkpoint, parked.runs, sess)
 	if err != nil {
-		return preparedResume{}, fmt.Errorf("runs: prepare waiting continuation: %w", err)
+		return preparedResume{}, fmt.Errorf("runs: prepare execution continuation: %w", err)
 	}
-	if err := c.continuation.PrepareContinuation(ctx, waiting, answers); err != nil {
+	if err := c.continuation.PrepareContinuation(ctx, execution, answers); err != nil {
 		return preparedResume{}, err
 	}
 	continuation, err := treeContinuationForAnswers(pending, parked.runs, parked.items)
@@ -128,7 +128,7 @@ func (c *Coordinator) prepareResume(ctx context.Context, sess session.Session, p
 		return preparedResume{}, err
 	}
 	return preparedResume{
-		acceptance: acceptance, answers: answers, waiting: waiting, continuation: continuation,
+		acceptance: acceptance, answers: answers, execution: execution, continuation: continuation,
 		segmentID: segmentID, input: input,
 	}, nil
 }
@@ -141,9 +141,9 @@ func (c *Coordinator) openResumedSegment(
 	prepared preparedResume,
 	cmd ResumeCommand,
 ) (err error) {
-	sessionID, waiting := sess.ID(), prepared.waiting
-	ref := ExecutorRef{SessionID: sessionID, ExecutorID: waiting.ExecutorID}
-	cold, err := c.continuation.StageColdContinuation(ctx, waiting)
+	sessionID, execution := sess.ID(), prepared.execution
+	ref := ExecutorRef{SessionID: sessionID, ExecutorID: execution.ExecutorID}
+	cold, err := c.continuation.StageColdContinuation(ctx, execution)
 	if err != nil {
 		return err
 	}
@@ -155,7 +155,7 @@ func (c *Coordinator) openResumedSegment(
 		defer func() { err = staged.abandon(ctx, err, "cold Resume") }()
 	} else {
 		stageLive = func(stageCtx context.Context) error {
-			_, err := c.continuation.StageAcceptedContinuation(stageCtx, waiting)
+			_, err := c.continuation.StageAcceptedContinuation(stageCtx, execution)
 			return err
 		}
 	}

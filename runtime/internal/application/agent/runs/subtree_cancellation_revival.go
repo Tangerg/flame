@@ -129,7 +129,7 @@ func (c *Cancellations) prepareAcceptedSubtreeRevival(ctx context.Context, reviv
 	if err != nil {
 		return err
 	}
-	continuation, err := waitingContinuationFromPending(accepted.Pending, checkpoint, revival.tree, revival.session)
+	continuation, err := executionContinuationFromPending(accepted.Pending, checkpoint, revival.tree, revival.session)
 	if err != nil {
 		return err
 	}

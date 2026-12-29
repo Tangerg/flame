@@ -121,7 +121,7 @@ func admitParkedTree(pending Pending, root run.Run) error {
 	capabilities := root.Capabilities()
 	for _, open := range pending.Interrupts {
 		if !slices.Contains(capabilities.InterruptTypes, open.Type()) {
-			return fmt.Errorf("interrupt item %q has kind %s outside the root Run's capabilities", open.ItemID, open.Type())
+			return fmt.Errorf("interrupt item %q has type %q outside the root run's capabilities", open.ItemID, open.Type())
 		}
 	}
 	if len(pending.Continuations) > 1 && !capabilities.ChildRuns {

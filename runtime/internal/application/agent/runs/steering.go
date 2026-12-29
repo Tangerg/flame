@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/identity"
 )
@@ -111,4 +112,25 @@ func (s *Segments) steerTarget(ctx context.Context, runID identity.RunID, segmen
 		return ExecutorRef{}, ErrRunStopping
 	}
 	return *executor, nil
+}
+
+// Live addressing and the durable recording of a steer both ask the Run the
+// same question, so they share one answer.
+func RequireRunningSegment(current run.Run, segmentID identity.SegmentID) error {
+	if current.Lineage().IsChild() {
+		return fmt.Errorf("%w: %q", transcript.ErrNotRoot, current.ID())
+	}
+	switch status := current.State(); status {
+	case run.Waiting:
+		return fmt.Errorf("%w: %q", ErrRunWaiting, current.ID())
+	case run.Finished:
+		return fmt.Errorf("%w: %q", ErrRunFinished, current.ID())
+	case run.Running:
+	default:
+		return fmt.Errorf("runs: run %q has unknown status %q", current.ID(), status)
+	}
+	if current.ActiveSegmentID() != segmentID {
+		return fmt.Errorf("%w: run %q is executing %q", ErrStaleSegment, current.ID(), current.ActiveSegmentID())
+	}
+	return nil
 }

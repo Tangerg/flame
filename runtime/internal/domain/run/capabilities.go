@@ -26,12 +26,12 @@ func (c Capabilities) Clone() Capabilities {
 }
 
 func (c Capabilities) Validate() error {
-	for index, kind := range c.InterruptTypes {
-		if !kind.Valid() {
-			return fmt.Errorf("run: run capability interrupt kind[%d] is unknown", index)
+	for index, interruptType := range c.InterruptTypes {
+		if !interruptType.Valid() {
+			return fmt.Errorf("run: capability interrupt type[%d] is unknown", index)
 		}
-		if index > 0 && c.InterruptTypes[index-1] >= kind {
-			return errors.New("run: run capability interrupt kinds must be sorted without duplicates")
+		if index > 0 && c.InterruptTypes[index-1] >= interruptType {
+			return errors.New("run: capability interrupt types must be sorted without duplicates")
 		}
 	}
 	return nil
@@ -44,11 +44,11 @@ func (c Capabilities) Equal(other Capabilities) bool {
 }
 
 func (c Capabilities) Normalized() Capabilities {
-	kinds := slices.Clone(c.InterruptTypes)
-	slices.Sort(kinds)
+	interruptTypes := slices.Clone(c.InterruptTypes)
+	slices.Sort(interruptTypes)
 	return Capabilities{
 		ChildRuns:      c.ChildRuns,
-		InterruptTypes: slices.Compact(kinds),
+		InterruptTypes: slices.Compact(interruptTypes),
 	}
 }
 
@@ -61,9 +61,9 @@ func (c Capabilities) MissingFrom(caller Capabilities) Capabilities {
 	if c.ChildRuns && !caller.ChildRuns {
 		missing.ChildRuns = true
 	}
-	for _, kind := range c.InterruptTypes {
-		if !slices.Contains(caller.InterruptTypes, kind) {
-			missing.InterruptTypes = append(missing.InterruptTypes, kind)
+	for _, interruptType := range c.InterruptTypes {
+		if !slices.Contains(caller.InterruptTypes, interruptType) {
+			missing.InterruptTypes = append(missing.InterruptTypes, interruptType)
 		}
 	}
 	return missing
@@ -74,8 +74,8 @@ func (c Capabilities) String() string {
 	if c.ChildRuns {
 		parts = append(parts, "child runs")
 	}
-	for _, kind := range c.InterruptTypes {
-		parts = append(parts, string(kind)+" interrupts")
+	for _, interruptType := range c.InterruptTypes {
+		parts = append(parts, string(interruptType)+" interrupts")
 	}
 	if len(parts) == 0 {
 		return "no optional capabilities"

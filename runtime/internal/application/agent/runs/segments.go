@@ -2,6 +2,7 @@ package runs
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -12,6 +13,8 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/samber/lo"
 )
+
+var errClosed = errors.New("runs: segments closed")
 
 type Segments struct {
 	registry     registry
@@ -99,4 +102,10 @@ func NewSegments(deps SegmentDependencies) (*Segments, error) {
 		newRunID:     deps.NewRunID,
 		newSegmentID: deps.NewSegmentID,
 	}, nil
+}
+
+func (s *Segments) BeginShutdown() { s.tasks.Cancel() }
+
+func (s *Segments) AwaitShutdown(ctx context.Context) error {
+	return s.tasks.Wait(ctx)
 }

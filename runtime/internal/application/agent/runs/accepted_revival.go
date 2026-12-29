@@ -70,7 +70,7 @@ func (c *Coordinator) reviveAcceptedContinuation(ctx context.Context, sessionID 
 	if err != nil {
 		return err
 	}
-	ref, err := c.continuation.StageAcceptedContinuation(ctx, resumption.waiting)
+	ref, err := c.continuation.StageAcceptedContinuation(ctx, resumption.execution)
 	if errors.Is(err, ErrExecutorStateLost) || errors.Is(err, ErrInvalidExecutorCheckpoint) {
 		return c.retireUnrestorableAccepted(ctx, accepted, err)
 	}
@@ -99,7 +99,7 @@ func (e unrestorableError) Unwrap() error { return e.cause }
 type acceptedResumption struct {
 	answers      []InterruptAnswer
 	input        *ResumeInput
-	waiting      ExecutionContinuation
+	execution    ExecutionContinuation
 	continuation *treeContinuation
 }
 
@@ -127,7 +127,7 @@ func (c *Coordinator) restoreAccepted(ctx context.Context, accepted AcceptedCont
 	if err != nil {
 		return acceptedResumption{}, err
 	}
-	waiting, err := waitingContinuationFromPending(accepted.Pending, checkpoint, values, sess)
+	execution, err := executionContinuationFromPending(accepted.Pending, checkpoint, values, sess)
 	if err != nil {
 		return acceptedResumption{}, unrestorableError{err}
 	}
@@ -135,14 +135,14 @@ func (c *Coordinator) restoreAccepted(ctx context.Context, accepted AcceptedCont
 	if err != nil {
 		return acceptedResumption{}, unrestorableError{err}
 	}
-	err = c.continuation.ValidateAcceptedContinuation(ctx, waiting, answers)
+	err = c.continuation.ValidateAcceptedContinuation(ctx, execution, answers)
 	if errors.Is(err, ErrExecutorStateLost) || errors.Is(err, ErrInvalidExecutorCheckpoint) {
 		return acceptedResumption{}, unrestorableError{err}
 	}
 	if err != nil {
 		return acceptedResumption{}, err
 	}
-	return acceptedResumption{answers: answers, input: input, waiting: waiting, continuation: continuation}, nil
+	return acceptedResumption{answers: answers, input: input, execution: execution, continuation: continuation}, nil
 }
 
 func (c *Coordinator) acceptedInput(ctx context.Context, accepted AcceptedContinuation, rootRunID identity.RunID) (*ResumeInput, error) {

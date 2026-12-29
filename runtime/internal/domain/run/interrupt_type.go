@@ -1,7 +1,7 @@
 package run
 
 // Spelled once beside the state it explains so the frozen capability set can be
-// handed straight to the executor; executors may not infer a kind from prompt
+// handed straight to the executor; executors may not infer a type from prompt
 // fields.
 type InterruptType string
 

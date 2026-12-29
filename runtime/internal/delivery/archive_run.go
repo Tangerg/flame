@@ -57,11 +57,11 @@ func restoreArchiveRun(sessionID identity.SessionID, in protocol.ArchiveRun) (se
 			capabilities.ChildRuns = true
 			continue
 		}
-		kind, ok := requestFeatures.domain(feature)
+		interruptType, ok := requestFeatures.domain(feature)
 		if !ok {
 			return empty, fmt.Errorf("unknown required feature %q", feature)
 		}
-		capabilities.InterruptTypes = append(capabilities.InterruptTypes, kind)
+		capabilities.InterruptTypes = append(capabilities.InterruptTypes, interruptType)
 	}
 	ending, err := restoreArchiveEnding(in.Outcome)
 	if err != nil {

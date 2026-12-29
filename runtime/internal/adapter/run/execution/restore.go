@@ -24,7 +24,7 @@ func (i *interactionSession) bindContinuationTree(ctx context.Context, continuat
 	}
 	members, err := i.restoredExecutionMembers(continuation, snapshots, inspection.Root)
 	if err != nil {
-		return fmt.Errorf("%w: waiting members: %w", runs.ErrExecutorStateLost, err)
+		return fmt.Errorf("%w: %w", runs.ErrExecutorStateLost, err)
 	}
 	calls, children, err := i.restoreDelegateCalls(checkpoint.history, snapshots, members)
 	if err != nil {
@@ -103,11 +103,11 @@ func (i *interactionSession) restoredExecutionMembers(
 	for _, member := range continuation.Members {
 		processID, err := scoperun.ParseProcessID(member.MemberID)
 		if err != nil {
-			return nil, fmt.Errorf("waiting member %q: %w", member.MemberID, err)
+			return nil, fmt.Errorf("execution member %q: %w", member.MemberID, err)
 		}
 		snapshot, found := snapshots[processID]
 		if !found || snapshot.Status.Terminal() {
-			return nil, fmt.Errorf("waiting member %s has no active Process", processID)
+			return nil, fmt.Errorf("execution member %q has no active process", processID)
 		}
 		members[processID] = member
 	}
