@@ -188,8 +188,11 @@ func (c *connector) verifyPendingReview(ctx context.Context, target followedRevi
 	if err != nil {
 		return err
 	}
-	key := c.credential.cacheKey("review worktree\n" + target.scope + "\n" + revision.ID)
-	result := c.reviewGit.recheck(ctx, key, c.credential, repository, revision, findings, partial, c.checkPolicies[target.Repository])
+	result := c.reviewGit.recheck(ctx, recheckRequest{
+		key:        c.credential.cacheKey("review worktree\n" + target.scope + "\n" + revision.ID),
+		credential: c.credential, repository: repository, revision: revision,
+		findings: findings, findingsPartial: partial, policy: c.checkPolicies[target.Repository],
+	})
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}

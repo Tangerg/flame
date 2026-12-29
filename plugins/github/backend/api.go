@@ -55,7 +55,7 @@ func newConnector(store *store, transport http.RoundTripper, credential credenti
 	client := &http.Client{Transport: transport, Timeout: requestTimeout, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	return &connector{
 		store: store, http: client, credential: credential,
-		reviewGit:  reviewGit{root: filepath.Join(store.data, "review-worktrees"), origin: "https://github.com"},
+		reviewGit:  reviewGit{root: filepath.Join(store.data, "review-worktrees"), origin: gitHubOrigin},
 		reviewWake: make(chan struct{}, 1),
 	}, nil
 }

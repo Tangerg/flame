@@ -17,26 +17,42 @@ import (
 	"github.com/Tangerg/flame/sdk/go/procgroup"
 )
 
-const reviewGitTimeout = 90 * time.Second
-const reviewGitOutput = 8 << 10
+const (
+	gitHubOrigin     = "https://github.com"
+	reviewGitTimeout = 90 * time.Second
+	reviewGitOutput  = 8 << 10
+)
 
 type reviewGit struct {
 	root   string
 	origin string
 }
 
-func (g reviewGit) recheck(ctx context.Context, key string, credential credential, repository repository, revision wire.ReviewVersion, findings []reviewFindingSource, partial bool, policy projectCheckPolicy) wire.ReviewRecheck {
+// recheckRequest is one captured revision, the findings to look up in it and the
+// commands that the project wants to run on it. The key names its directory.
+type recheckRequest struct {
+	key             string
+	credential      credential
+	repository      repository
+	revision        wire.ReviewVersion
+	findings        []reviewFindingSource
+	findingsPartial bool
+	policy          projectCheckPolicy
+}
+
+func (g reviewGit) recheck(ctx context.Context, request recheckRequest) wire.ReviewRecheck {
+	requested := request.revision.Recheck
 	result := wire.ReviewRecheck{
-		PreviousRevision: revision.Recheck.PreviousRevision,
+		PreviousRevision: requested.PreviousRevision,
 		Findings:         []wire.FindingRecheck{},
-		FindingsPartial:  partial,
-		Project:          copyProjectChecks(revision.Recheck.Project),
+		FindingsPartial:  request.findingsPartial,
+		Project:          copyProjectChecks(requested.Project),
 	}
-	if err := g.verify(ctx, key, credential, repository, revision, findings, policy, &result); err != nil {
+	if err := g.verify(ctx, request, &result); err != nil {
 		result.Status = wire.ReviewRecheckFailed
 		result.Diagnostic = err.Error()
 		finishPendingProjectChecks(result.Project, wire.ProjectCheckNotRun, "")
-		for _, source := range findings[len(result.Findings):] {
+		for _, source := range request.findings[len(result.Findings):] {
 			result.Findings = append(result.Findings, wire.FindingRecheck{
 				Finding: source.finding.ID, SourceRevision: source.revision.ID, Status: wire.FindingFileUnavailable,
 			})
@@ -46,9 +62,10 @@ func (g reviewGit) recheck(ctx context.Context, key string, credential credentia
 	return result
 }
 
-func (g reviewGit) verify(lifetime context.Context, key string, credential credential, repository repository, revision wire.ReviewVersion, findings []reviewFindingSource, policy projectCheckPolicy, result *wire.ReviewRecheck) (err error) {
+func (g reviewGit) verify(lifetime context.Context, request recheckRequest, result *wire.ReviewRecheck) (err error) {
 	ctx, cancel := context.WithTimeout(lifetime, reviewGitTimeout)
 	defer cancel()
+	revision := request.revision
 	if !commitSHA.MatchString(revision.BaseSHA) || !commitSHA.MatchString(revision.HeadSHA) || len(revision.BaseSHA) != len(revision.HeadSHA) {
 		return errors.New("github: the captured base and head must be exact commits of the same object format")
 	}
@@ -62,18 +79,19 @@ func (g reviewGit) verify(lifetime context.Context, key string, credential crede
 	defer func() { err = errors.Join(err, root.Close()) }()
 	// The installation lease protects cleanup. A new path keeps an orphaned
 	// Git process from reusing the next attempt's repository after a crash.
-	if err := root.RemoveAll(key); err != nil {
+	if err := root.RemoveAll(request.key); err != nil {
 		return err
 	}
-	if err := root.Mkdir(key, 0o700); err != nil {
+	if err := root.Mkdir(request.key, 0o700); err != nil {
 		return err
 	}
-	defer func() { err = errors.Join(err, root.RemoveAll(key)) }()
-	directory, err := os.MkdirTemp(filepath.Join(g.root, key), "attempt-")
+	defer func() { err = errors.Join(err, root.RemoveAll(request.key)) }()
+	directory, err := os.MkdirTemp(filepath.Join(g.root, request.key), "attempt-")
 	if err != nil {
 		return fmt.Errorf("github: create review attempt directory: %w", err)
 	}
-	checkout, err := g.checkout(ctx, directory, credential, repository, revision.BaseSHA, revision.HeadSHA)
+	remote := g.remote(request.credential, request.repository)
+	checkout, err := remote.checkout(ctx, directory, revision.BaseSHA, revision.HeadSHA)
 	if err != nil {
 		return err
 	}
@@ -87,26 +105,26 @@ func (g reviewGit) verify(lifetime context.Context, key string, credential crede
 	default:
 		return fmt.Errorf("github: check captured diff: %w", err)
 	}
-	if len(findings) != 0 {
-		remote, authorization := g.fetchAuthority(credential, repository)
-		recheckFindings(ctx, checkout, remote, authorization, revision, findings, result)
-	}
+	recheckFindings(ctx, checkout, remote, request, result)
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	policy.run(lifetime, filepath.Join(directory, "checks"), checkout, result.Project)
+	request.policy.run(lifetime, filepath.Join(directory, "checks"), checkout, result.Project)
 	return lifetime.Err()
 }
 
-func (g reviewGit) fetchAuthority(credential credential, repository repository) (string, string) {
-	authorization := ""
-	if g.origin == "https://github.com" && credential.configured() {
-		authorization = "Authorization: Basic " + base64.StdEncoding.EncodeToString([]byte("x-access-token:"+credential.token))
+type reviewRemote struct{ url, authorization string }
+
+// remote grants the credential to GitHub only.
+func (g reviewGit) remote(credential credential, repository repository) reviewRemote {
+	remote := reviewRemote{url: g.origin + "/" + repository.String() + ".git"}
+	if g.origin == gitHubOrigin && credential.configured() {
+		remote.authorization = "Authorization: Basic " + base64.StdEncoding.EncodeToString([]byte("x-access-token:"+credential.token))
 	}
-	return g.origin + "/" + repository.String() + ".git", authorization
+	return remote
 }
 
-func (g reviewGit) checkout(ctx context.Context, directory string, credential credential, repository repository, base, head string) (string, error) {
+func (r reviewRemote) checkout(ctx context.Context, directory, base, head string) (string, error) {
 	bare := filepath.Join(directory, "repository.git")
 	checkout := filepath.Join(directory, "checkout")
 	format := "sha1"
@@ -116,12 +134,11 @@ func (g reviewGit) checkout(ctx context.Context, directory string, credential cr
 	if _, err := runReviewGit(ctx, directory, "", "init", "--quiet", "--bare", "--template=", "--object-format="+format, bare); err != nil {
 		return "", fmt.Errorf("github: initialize verification repository: %w", err)
 	}
-	remote, authorization := g.fetchAuthority(credential, repository)
 	commits := []string{head}
 	if base != head {
 		commits = []string{base, head}
 	}
-	if err := fetchReviewCommits(ctx, bare, remote, authorization, commits...); err != nil {
+	if err := r.fetch(ctx, bare, commits...); err != nil {
 		return "", fmt.Errorf("github: fetch captured commits: %w", err)
 	}
 	if _, err := runReviewGit(ctx, bare, "", "worktree", "add", "--detach", "--quiet", checkout, head); err != nil {
@@ -137,31 +154,32 @@ func (g reviewGit) checkout(ctx context.Context, directory string, credential cr
 	return checkout, nil
 }
 
-func fetchReviewCommits(ctx context.Context, directory, remote, authorization string, commits ...string) error {
+func (r reviewRemote) fetch(ctx context.Context, directory string, commits ...string) error {
 	for _, commit := range commits {
 		if !commitSHA.MatchString(commit) {
 			return errors.New("cannot fetch a nonexact commit")
 		}
 	}
-	args := []string{"fetch", "--quiet", "--depth=1", "--no-tags", "--no-recurse-submodules", "--", remote}
-	_, err := runReviewGit(ctx, directory, authorization, append(args, commits...)...)
+	args := []string{"fetch", "--quiet", "--depth=1", "--no-tags", "--no-recurse-submodules", "--", r.url}
+	_, err := runReviewGit(ctx, directory, r.authorization, append(args, commits...)...)
 	return err
 }
 
-func recheckFindings(ctx context.Context, directory, remote, authorization string, revision wire.ReviewVersion, findings []reviewFindingSource, result *wire.ReviewRecheck) {
+func recheckFindings(ctx context.Context, checkout string, remote reviewRemote, request recheckRequest, result *wire.ReviewRecheck) {
+	revision := request.revision
 	available := map[string]bool{revision.BaseSHA: true, revision.HeadSHA: true}
-	for _, source := range findings {
+	for _, source := range request.findings {
 		finding, previous := source.finding, source.revision
 		before, after := previous.HeadSHA, revision.HeadSHA
 		if finding.Side == wire.Left {
 			before, after = previous.BaseSHA, revision.BaseSHA
 		}
 		if _, known := available[before]; !known {
-			available[before] = fetchReviewCommits(ctx, directory, remote, authorization, before) == nil
+			available[before] = remote.fetch(ctx, checkout, before) == nil
 		}
 		recheck := wire.FindingRecheck{Finding: finding.ID, SourceRevision: previous.ID, Status: wire.FindingFileUnavailable}
 		if available[before] {
-			recheck.Status, recheck.Patch, recheck.PatchTruncated = compareFindingFile(ctx, directory, before, after, finding.Path)
+			recheck.Status, recheck.Patch, recheck.PatchTruncated = compareFindingFile(ctx, checkout, before, after, finding.Path)
 		}
 		result.Findings = append(result.Findings, recheck)
 	}
@@ -199,7 +217,7 @@ func runReviewGit(ctx context.Context, directory, authorization string, args ...
 	)
 	if authorization != "" {
 		command.Env = append(command.Env, "GIT_CONFIG_COUNT=1",
-			"GIT_CONFIG_KEY_0=http.https://github.com/.extraHeader", "GIT_CONFIG_VALUE_0="+authorization)
+			"GIT_CONFIG_KEY_0=http."+gitHubOrigin+"/.extraHeader", "GIT_CONFIG_VALUE_0="+authorization)
 	}
 	procgroup.Prepare(command)
 	command.Cancel = func() error { return procgroup.Stop(command) }
