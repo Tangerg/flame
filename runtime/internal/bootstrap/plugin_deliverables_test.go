@@ -48,13 +48,7 @@ func installDeliverables(r *poMCPRuntime, withTools bool) deliverablesFixture {
 
 func bindDeliverables(r *poMCPRuntime, installed *installedFixture) deliverablesFixture {
 	r.t.Helper()
-	for _, contribution := range installed.Details.Contributions {
-		if contribution.ID == "deliverables" {
-			return deliverablesFixture{r, installed.ID, installedCapabilityRequests(r.t, installed, contribution.ID)}
-		}
-	}
-	r.t.Fatal("deliverables capability is missing")
-	return deliverablesFixture{}
+	return deliverablesFixture{r, installed.ID, installedCapabilityRequests(r.t, installed, "deliverables")}
 }
 
 func (d deliverablesFixture) nativeCall(method string, input any, key string, out any) string {
@@ -91,7 +85,6 @@ func TestDeliverablesExportsTheSelectedOfficePreview(t *testing.T) {
 	}
 	r := poMCPOpen(t, testRuntimeConfig(t))
 	d := installDeliverables(r, true)
-	r.awaitBackend(d.deliverablesID, protocol.BackendRunning)
 	var doc nativeRevision
 	d.nativeCall("create", map[string]any{
 		"title": "Shipping quote", "format": "docx",
@@ -146,7 +139,6 @@ func TestDeliverablesInstalledNativeRevisionsAndReceiptsSurviveRuntimeRestart(t 
 	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	d := bindDeliverables(r, poMCPActivate(r, filepath.Join(firstPartyPackages, "deliverables")))
-	r.awaitBackend(d.deliverablesID, protocol.BackendRunning)
 	content := `{"title":"Runtime deliverable","blocks":[{"type":"paragraph","runs":[{"text":"Retained original content"}]}]}`
 	input := map[string]any{"title": "Runtime deliverable", "format": "docx", "contentJSON": content, "provenance": map[string]any{"sources": []any{}, "assumptions": []any{}, "units": "", "reproduction": "Isolated public Runtime fixture"}}
 	var first nativeRevision

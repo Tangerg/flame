@@ -90,8 +90,7 @@ func TestPluginReleaseUsesExistingMCPPolicySkillsAndReplay(t *testing.T) {
 	fixture.must(delivery.PluginsConfigure, protocol.ConfigurePluginRequest{ReleaseID: protocol.ReleaseID{InstallationID: installed.ID, Release: release.Release}, Version: fixture.installation(installed.ID).Version, Skills: map[string]bool{"review": true}}, "configure-selected-release")
 	fixture.must(delivery.PluginsSetEnablement, fixture.enablement(installed.ID, true), fixtureCommandKey("enable-release"))
 	fixture.awaitTools(installed.ID, func(tools []protocol.Tool) bool { return len(tools) > 0 })
-	skills := poMCPActivate(fixture, filepath.Join(firstPartyPackages, "skills"))
-	fixture.awaitBackend(skills.ID, protocol.BackendRunning)
+	poMCPActivate(fixture, filepath.Join(firstPartyPackages, "skills"))
 	discovered := fixture.must(delivery.SkillsDiscoveredList, protocol.DiscoverSkillsRequest{WorkspaceID: testWorkspaceID(t, fixture.api, cfg.defaultWorkspacePath)}, "").(*protocol.Discovered)
 	if len(discovered.Data) != 1 || discovered.Data[0].Scope != protocol.SkillScopeInstallation || discovered.Data[0].Release == nil || discovered.Data[0].Release.InstallationID != installed.ID {
 		t.Fatalf("package skill provenance: %+v", discovered)

@@ -52,7 +52,6 @@ func TestSkillReviewStaysWithItsOriginalProvider(t *testing.T) {
 	r := poMCPOpen(t, cfg)
 	source := filepath.Join(firstPartyPackages, "skills")
 	installed := poMCPActivate(r, source)
-	r.awaitBackend(installed.ID, protocol.BackendRunning)
 	query := protocol.ListSkillProposalsRequest{WorkspaceID: testWorkspaceID(t, r.api, cfg.defaultWorkspacePath), Status: protocol.ProposalOpen}
 	submit := func(key, name, instructions string) protocol.SkillProposal {
 		t.Helper()
@@ -101,7 +100,6 @@ func TestSkillReviewStaysWithItsOriginalProvider(t *testing.T) {
 	}
 	r.must(delivery.SkillsSetState, skillMoveQuery(r, current.Name, protocol.SkillActive), fixtureCommandKey("restore"))
 	r = reopenPluginRuntime(t, r, &cfg)
-	r.awaitBackend(installed.ID, protocol.BackendRunning)
 	if got := r.must(delivery.SkillsDiscoveredGet, detail, "").(*protocol.SkillDetail); !strings.Contains(got.Instructions, revised) {
 		t.Fatalf("restored the wrong Skill revision: %+v", got)
 	}
@@ -110,7 +108,6 @@ func TestSkillReviewStaysWithItsOriginalProvider(t *testing.T) {
 	other := r.installAndInspect(source, fixtureCommandKey("install-alternative"))
 	r.must(delivery.PluginsSetEnablement, r.enablement(other.ID, true), fixtureCommandKey("enable-alternative"))
 	r.must(delivery.BindingsChoose, r.choose(skillprovider.Reference, other.ID, "skills-provider"), fixtureCommandKey("select-alternative"))
-	r.awaitBackend(other.ID, protocol.BackendRunning)
 	const alternative = "Only the replacement provider owns these instructions."
 	replacement := submit(fixtureCommandKey("other-decision"), outstanding.Name, alternative)
 	originals := r.must(delivery.SkillsProposalsList, query, "").(*protocol.Page[protocol.SkillProposal])
@@ -182,8 +179,7 @@ func TestRepositoryProposalStaysWithTheOriginalProject(t *testing.T) {
 		Name:      string(builtin.ProposeSkill),
 		Arguments: `{"scope":"repository","name":"verify","description":"Project review checklist.","instructions":"Only for the original project."}`,
 	})
-	installed := poMCPActivate(f.poMCPRuntime, filepath.Join(firstPartyPackages, "skills"))
-	f.awaitBackend(installed.ID, protocol.BackendRunning)
+	poMCPActivate(f.poMCPRuntime, filepath.Join(firstPartyPackages, "skills"))
 	run := f.start()
 	if out := run.end(); out.Kind != runoutcome.Completed {
 		t.Fatal(out)

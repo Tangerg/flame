@@ -18,7 +18,6 @@ func TestUsageReportsAnswersACommandWhoseReplyWasLost(t *testing.T) {
 	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, source)
-	r.awaitBackend(installed.ID, protocol.BackendRunning)
 	makeRequest := installedCapabilityRequests(t, installed, "usage-reports")
 	list := makeRequest(testsupport.UsageReportsListV2Method, testsupport.UsageReportsListV2Input{})
 	losesReply := func(request protocol.CallPluginRequest, operation, key string) {
@@ -35,7 +34,6 @@ func TestUsageReportsAnswersACommandWhoseReplyWasLost(t *testing.T) {
 			t.Fatalf("withdrawn usage reports did not confirm %s without returning its private reply: %+v", request.Operation, evidence)
 		}
 		r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, true), fixtureCommandKey(operation+"-enable"))
-		r.awaitBackend(installed.ID, protocol.BackendRunning)
 		if again := r.must(delivery.PluginsCall, request, key); generatedJSON(t, again) != generatedJSON(t, first) {
 			t.Fatalf("%s answered %s after a restart, first %s", request.Operation, generatedJSON(t, again), generatedJSON(t, first))
 		}
@@ -61,7 +59,6 @@ func TestUsageReportsSettlesCaptureInterruptedBeforePublication(t *testing.T) {
 	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, source)
-	r.awaitBackend(installed.ID, protocol.BackendRunning)
 	makeRequest := installedCapabilityRequests(t, installed, "usage-reports")
 	list := makeRequest(testsupport.UsageReportsListV2Method, testsupport.UsageReportsListV2Input{})
 	marker := filepath.Join(cfg.stores.DataDirectory, "plugins", "data", installed.ID, "interrupt-capture")
@@ -81,7 +78,6 @@ func TestUsageReportsSettlesCaptureInterruptedBeforePublication(t *testing.T) {
 				t.Fatalf("capture survived the loss of its backend: %+v", first.Value)
 			}
 			r = reopenPluginRuntime(t, r, &cfg)
-			r.awaitBackend(installed.ID, protocol.BackendRunning)
 		} else {
 			first := r.pluginRefusal(request, key)
 			if first.Code != plugin.FailedCode {
@@ -105,7 +101,6 @@ func TestUsageReportsInstalledCaptureKeepsCoreFactsAcrossLaterWorkAndRestart(t *
 	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "usagereports"))
-	r.awaitBackend(installed.ID, protocol.BackendRunning)
 	makeRequest := installedCapabilityRequests(t, installed, "usage-reports")
 	list := makeRequest(testsupport.UsageReportsListV2Method, testsupport.UsageReportsListV2Input{})
 	run := func(key string) {
@@ -131,7 +126,6 @@ func TestUsageReportsInstalledCaptureKeepsCoreFactsAcrossLaterWorkAndRestart(t *
 	}
 	run(fixtureCommandKey("after-capture"))
 	r = reopenPluginRuntime(t, r, &cfg)
-	r.awaitBackend(installed.ID, protocol.BackendRunning)
 	if restored := r.mustPluginCall(get, ""); restored != original {
 		t.Fatalf("saved evidence changed after later work and restart: %s", restored)
 	}

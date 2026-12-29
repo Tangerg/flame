@@ -28,8 +28,7 @@ type computerControl struct {
 
 type computerFixture struct {
 	*callingRuntime
-	installation string
-	request      func(method string, input any) protocol.CallPluginRequest
+	request func(method string, input any) protocol.CallPluginRequest
 }
 
 func openComputer(t *testing.T) computerFixture {
@@ -49,7 +48,7 @@ func openComputer(t *testing.T) computerFixture {
 	f.switchPlugin(installed, true, "enable-computer")
 	f.awaitTool(installed.ID, "computer_js")
 	f.openSession()
-	return computerFixture{f, installed.ID, installedCapabilityRequests(t, f.pluginInstallation(installed.ID), "computer-control")}
+	return computerFixture{f, installedCapabilityRequests(t, f.pluginInstallation(installed.ID), "computer-control")}
 }
 
 func (f computerFixture) call(method string, input any, key string, output any) {
@@ -197,12 +196,10 @@ func TestComputerLogHoldsEveryOperationThatReachedTheComputer(t *testing.T) {
 	if result := f.invoke(delivery.PluginsCall, lost, fixtureCommandKey("lost")); !errors.Is(result.Failure, protocol.ErrOutcomeUnknown) {
 		t.Fatalf("the backend ended during the operation, but its command says %v", result.Failure)
 	}
-	f.awaitBackend(f.installation, protocol.BackendRunning)
 	want := []string{"execute.v1?", "open.v2", "computer_js", "open.v2", "stop.v2", "computer_js", "computer_js", "open.v2"}
 	before := requireOperations(want...)
 
 	f.poMCPRuntime = reopenPluginRuntime(t, f.poMCPRuntime, &f.cfg)
-	f.awaitBackend(f.installation, protocol.BackendRunning)
 	if after := requireOperations(want...); !slices.Equal(after, before) {
 		t.Fatalf("a restart changed the log: %q, before %q", after, before)
 	}

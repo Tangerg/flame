@@ -172,8 +172,7 @@ func TestAssistantBlockKeepsItsSourceAndActionAcrossRestart(t *testing.T) {
 	cfg.approvalMode = approval.ModeYolo
 	cfg.modelProviders = scriptedProviders{model: model}
 	r := poMCPOpen(t, cfg)
-	skills := poMCPActivate(r, filepath.Join(firstPartyPackages, "skills"))
-	r.awaitBackend(skills.ID, protocol.BackendRunning)
+	poMCPActivate(r, filepath.Join(firstPartyPackages, "skills"))
 	reviews := r.installAndInspect(reviewExamplePackage(t), fixtureCommandKey("install-reviews"))
 	r.must(delivery.PluginsSetEnablement, r.enablement(reviews.ID, true), fixtureCommandKey("enable-reviews"))
 	r.awaitTools(reviews.ID, toolCount(3))

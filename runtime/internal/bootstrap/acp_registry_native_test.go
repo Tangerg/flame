@@ -52,9 +52,8 @@ type nativeACPSession struct {
 
 type acpHost struct {
 	*poMCPRuntime
-	cfg            assemblyConfig
-	installationID string
-	request        func(string, any) protocol.CallPluginRequest
+	cfg     assemblyConfig
+	request func(string, any) protocol.CallPluginRequest
 }
 
 func installACP(t *testing.T, cwd, setting, value string) *acpHost {
@@ -71,21 +70,12 @@ func installACP(t *testing.T, cwd, setting, value string) *acpHost {
 		Inputs: map[string]protocol.SecretEdit{setting: {Op: protocol.SecretSet, Value: &value}},
 	}, "configure-acp-registry")
 	r.must(delivery.PluginsSetEnablement, r.enablement(installation.ID, true), fixtureCommandKey("enable-acp-registry"))
-	r.awaitBackend(installation.ID, protocol.BackendRunning)
-	for _, contribution := range installation.Details.Contributions {
-		if contribution.ID == "native-sessions" {
-			request := installedCapabilityRequests(t, installation, contribution.ID)
-			return &acpHost{r, cfg, installation.ID, request}
-		}
-	}
-	t.Fatal("ACP has no native-sessions contribution")
-	return nil
+	return &acpHost{r, cfg, installedCapabilityRequests(t, installation, "native-sessions")}
 }
 
 func (h *acpHost) restart() {
 	h.t.Helper()
 	h.poMCPRuntime = reopenPluginRuntime(h.t, h.poMCPRuntime, &h.cfg)
-	h.awaitBackend(h.installationID, protocol.BackendRunning)
 }
 
 func (h *acpHost) invoke(method, key string, input any) *protocol.PluginOutput {

@@ -47,8 +47,7 @@ func TestSkillReviewCrashChild(t *testing.T) {
 	}
 	cfg := skillReviewCrashConfig(t, home, os.Getenv(skillReviewCrashRunner))
 	r := poMCPOpen(t, cfg)
-	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "skills"))
-	r.awaitBackend(installed.ID, protocol.BackendRunning)
+	poMCPActivate(r, filepath.Join(firstPartyPackages, "skills"))
 	ref := stageSkillReview(t, r, cfg, "original-proposal", "Use the original review instructions.")
 	if os.Getenv(skillReviewConflict) != "" {
 		directory := filepath.Join(cfg.skillsUserDir, ref.Name)
@@ -109,7 +108,6 @@ func TestSkillReviewAcknowledgementSurvivesAbruptExit(t *testing.T) {
 			if len(installations) != 1 {
 				t.Fatalf("restored review provider = %+v", installations)
 			}
-			r.awaitBackend(installations[0].ID, protocol.BackendRunning)
 			query := protocol.ListSkillProposalsRequest{WorkspaceID: original.WorkspaceID, Status: protocol.ProposalOpen}
 			items := r.must(delivery.SkillsProposalsList, query, "").(*protocol.Page[protocol.SkillProposal]).Data
 
@@ -179,8 +177,7 @@ func TestSkillReviewsRequireCallerIdentity(t *testing.T) {
 			cfg := testRuntimeConfig(t)
 			cfg.skillsUserDir = filepath.Join(cfg.stores.DataDirectory, "skills")
 			r := poMCPOpen(t, cfg)
-			installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "skills"))
-			r.awaitBackend(installed.ID, protocol.BackendRunning)
+			poMCPActivate(r, filepath.Join(firstPartyPackages, "skills"))
 			ref := stageSkillReview(t, r, cfg, "proposal-requires-caller", "Keep the review open until approved.")
 			result := r.Endpoint().Invoke(t.Context(), delivery.SkillsReview, reviewSkill(ref, decision), protocol.CommandOptions{})
 			if !errors.Is(result.Failure, protocol.ErrInvalidParams) {
@@ -204,8 +201,7 @@ func TestCommittedSkillReviewAllowsShutdownBeforeAcknowledgement(t *testing.T) {
 	home := cfg.stores.DataDirectory
 	cfg.skillsUserDir = filepath.Join(home, "skills")
 	r := poMCPOpen(t, cfg)
-	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "skills"))
-	r.awaitBackend(installed.ID, protocol.BackendRunning)
+	poMCPActivate(r, filepath.Join(firstPartyPackages, "skills"))
 	const instructions = "Preserve the committed review after a Runtime restart."
 	ref := stageSkillReview(t, r, cfg, "shutdown-proposal", instructions)
 
@@ -233,7 +229,6 @@ func TestCommittedSkillReviewAllowsShutdownBeforeAcknowledgement(t *testing.T) {
 	}
 	allowReceipt()
 	r = reopenPluginRuntime(t, r, &cfg)
-	r.awaitBackend(installed.ID, protocol.BackendRunning)
 	r.must(delivery.SkillsReview, reviewSkill(ref, protocol.SkillApprove), key)
 	query := protocol.ListSkillProposalsRequest{WorkspaceID: ref.WorkspaceID, Status: protocol.ProposalOpen}
 	if remaining := r.must(delivery.SkillsProposalsList, query, "").(*protocol.Page[protocol.SkillProposal]); len(remaining.Data) != 0 {
