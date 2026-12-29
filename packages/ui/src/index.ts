@@ -537,6 +537,7 @@ export {
   type SortDirection,
   type TableProps,
 } from "./table";
+export { ReportTable, type ReportTableProps } from "./report-table";
 export { TableReader, type TableReaderProps } from "./table-reader";
 export {
   NumberMatrix,

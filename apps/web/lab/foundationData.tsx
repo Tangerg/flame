@@ -5,6 +5,7 @@ import {
   Facts,
   InlineLiteral,
   MissingValue,
+  ReportTable,
   Stats,
   StatSwitch,
   Table,
@@ -25,7 +26,6 @@ const MODELS = [
 
 const MEASURES = ["cost", "input", "output", "calls"] as const;
 type Measure = (typeof MEASURES)[number];
-const highest = Math.max(...MODELS.map(({ cost }) => cost));
 
 export function CellGridExample({ locale, variant, observe }: LabExampleProps) {
   const copy = foundationMessages[locale];
@@ -116,6 +116,52 @@ export function StatsExample({ locale, variant }: LabExampleProps) {
   );
 }
 
+export function ReportTableExample({ variant, locale }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const { rows, column } = useTableSort(
+    [
+      { time: "05:45", passengers: 37, bikes: 6, luggage: 0, minutes: 18 },
+      { time: "06:30", passengers: 0, bikes: 0, luggage: 0, minutes: 16 },
+      {
+        time: "08:10",
+        passengers: variant === views.gaps.id ? undefined : 94,
+        bikes: 13,
+        luggage: 17,
+        minutes: 21,
+      },
+      { time: "10:20", passengers: 65, bikes: 8, luggage: 11, minutes: 19 },
+    ],
+    (row, field: "time" | "passengers" | "bikes") => row[field],
+    { fallback: { column: "passengers", direction: "descending" }, locale },
+  );
+  return (
+    <ReportTable
+      label={copy.ferryTraffic}
+      rows={rows}
+      rowKey={(row) => row.time}
+      name={{ ...column("time"), label: copy.time, render: (row) => row.time }}
+      compare={{ value: (row) => row.passengers }}
+      columns={[
+        {
+          ...column("passengers"),
+          label: copy.passengers,
+          numeric: true,
+          render: (row) => row.passengers ?? <MissingValue label={copy.noReading} />,
+        },
+        { ...column("bikes"), label: copy.bikes, numeric: true, render: (row) => row.bikes },
+      ]}
+      details={(row) => (
+        <Facts
+          values={[
+            [copy.luggage, row.luggage],
+            [copy.travelMinutes, row.minutes],
+          ]}
+        />
+      )}
+    />
+  );
+}
+
 export function TableExample({ variant, locale, observe }: LabExampleProps) {
   const copy = foundationMessages[locale];
   const { rows, column } = useTableSort(MODELS, (model, name: "name" | Measure) => model[name], {
@@ -127,9 +173,9 @@ export function TableExample({ variant, locale, observe }: LabExampleProps) {
   const money = new Intl.NumberFormat(locale, { style: "currency", currency: "USD" });
   const text = (model: (typeof MODELS)[number], measure: Measure) =>
     measure === "cost" ? money.format(model.cost) : number.format(model[measure]);
-  const ranked = variant === views.ranked.id;
+  const scrolling = variant === views.scrolling.id;
   return (
-    <Table label={copy.usageByModel} style={ranked ? undefined : { maxHeight: "12rem" }}>
+    <Table label={copy.usageByModel} style={scrolling ? { maxHeight: "12rem" } : undefined}>
       <Table.Header>
         <Table.Column isRowHeader {...column("name")}>
           {copy.model}
@@ -144,21 +190,13 @@ export function TableExample({ variant, locale, observe }: LabExampleProps) {
         {rows.map((model) => (
           <Table.Row
             key={model.name}
-            {...(ranked
-              ? {
-                  details: <Facts values={MEASURES.map((key) => [copy[key], text(model, key)])} />,
-                }
-              : {
-                  selected: selected === model.name,
-                  onSelectedChange: (next: boolean) => {
-                    setSelected(next ? model.name : null);
-                    observe("select", next ? model.name : "none");
-                  },
-                })}
+            selected={selected === model.name}
+            onSelectedChange={(next) => {
+              setSelected(next ? model.name : null);
+              observe("select", next ? model.name : "none");
+            }}
           >
-            <Table.RowHeader bar={ranked ? model.cost / highest : undefined}>
-              {model.name}
-            </Table.RowHeader>
+            <Table.RowHeader>{model.name}</Table.RowHeader>
             {MEASURES.map((measure) => (
               <Table.Cell key={measure} numeric>
                 {text(model, measure)}

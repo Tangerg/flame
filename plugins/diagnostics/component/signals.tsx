@@ -14,7 +14,7 @@ import {
   Facts,
   RecordBody,
   RecordExcerpt,
-  Table,
+  ReportTable,
   useTableSort,
   type Fact,
 } from "@flame/ui";
@@ -86,39 +86,43 @@ function Spans({
   sorted: ReturnType<typeof useTableSort<SpanRow, SpanColumn>>;
 }) {
   return (
-    <Table label={t("signal.spans")}>
-      <Table.Header>
-        <Table.Column isRowHeader {...sorted.column("name")}>
-          {t("column.name")}
-        </Table.Column>
-        <Table.Column numeric {...sorted.column("startMs")}>
-          {t("fact.started")}
-        </Table.Column>
-        <Table.Column numeric {...sorted.column("durationMillis")}>
-          {t("fact.duration")}
-        </Table.Column>
-      </Table.Header>
-      <Table.Body>
-        {sorted.rows.map((span) => (
-          <Table.Row
-            key={span.id}
-            details={<SpanDetails span={span} spans={spans} t={t} fmt={fmt} />}
-          >
-            <Table.RowHeader>
-              <Identifier name={title(span)} />
-              {span.status === "error" && (
-                <>
-                  {"\u2002"}
-                  <span style={failed}>{t("span.status.error")}</span>
-                </>
-              )}
-            </Table.RowHeader>
-            <Table.Cell numeric>{fmt.clock(span.startMs)}</Table.Cell>
-            <Table.Cell numeric>{fmt.duration(span.durationMillis)}</Table.Cell>
-          </Table.Row>
-        ))}
-      </Table.Body>
-    </Table>
+    <ReportTable
+      label={t("signal.spans")}
+      rows={sorted.rows}
+      rowKey={(span) => span.id}
+      name={{
+        label: t("column.name"),
+        ...sorted.column("name"),
+        render: (span) => (
+          <>
+            <Identifier name={title(span)} />
+            {span.status === "error" && (
+              <>
+                {"\u2002"}
+                <span style={failed}>{t("span.status.error")}</span>
+              </>
+            )}
+          </>
+        ),
+      }}
+      columns={[
+        {
+          label: t("fact.started"),
+          numeric: true,
+          ...sorted.column("startMs"),
+          render: (span) => fmt.clock(span.startMs),
+        },
+        {
+          label: t("fact.duration"),
+          numeric: true,
+          ...sorted.column("durationMillis"),
+          render: (span) => fmt.duration(span.durationMillis),
+        },
+      ]}
+      details={(span) => (
+        <SpanDetails span={span} spans={spans} t={t} fmt={fmt} />
+      )}
+    />
   );
 }
 
@@ -147,67 +151,60 @@ function Metrics({
   sorted: ReturnType<typeof useTableSort<MetricRow, MetricColumn>>;
 }) {
   return (
-    <Table label={t("signal.metrics")}>
-      <Table.Header>
-        <Table.Column isRowHeader {...sorted.column("name")}>
-          {t("column.name")}
-        </Table.Column>
-        <Table.Column numeric {...sorted.column("count")}>
-          {t("metric.count")}
-        </Table.Column>
-        {STATISTICS.map((name) => (
-          <Table.Column key={name} numeric {...sorted.column(name)}>
-            {t(`metric.${name}`)}
-          </Table.Column>
-        ))}
-      </Table.Header>
-      <Table.Body>
-        {sorted.rows.map((metric) => (
-          <Table.Row
-            key={metric.id}
-            details={
-              <>
-                {metric.description && (
-                  <RecordBody>{metric.description}</RecordBody>
-                )}
-                <Facts
-                  values={[
-                    ...(metric.kind === "histogram"
-                      ? (["p50", "sum"] as const).map((name): Fact => [
-                          t(`metric.${name}`),
-                          amount(metric, name, fmt),
-                        ])
-                      : []),
-                    ...attributeFacts(metric.attrs),
-                  ]}
-                />
-                <RawRecord record={metric} t={t} />
-              </>
-            }
-          >
-            <Table.RowHeader>
-              <Identifier name={metric.name} />
-              {Object.values(metric.attrs).map((value, index) => (
-                <Fragment key={index}>
-                  {"\u2002"}
-                  <span style={quiet}>{String(value)}</span>
-                </Fragment>
-              ))}
-            </Table.RowHeader>
-            <Table.Cell numeric>
-              {metric.kind === "histogram"
-                ? fmt.count(metric.count)
-                : fmt.amount(metric.count, metric.unit)}
-            </Table.Cell>
-            {STATISTICS.map((name) => (
-              <Table.Cell key={name} numeric>
-                {amount(metric, name, fmt)}
-              </Table.Cell>
+    <ReportTable
+      label={t("signal.metrics")}
+      rows={sorted.rows}
+      rowKey={(metric) => metric.id}
+      name={{
+        label: t("column.name"),
+        ...sorted.column("name"),
+        render: (metric) => (
+          <>
+            <Identifier name={metric.name} />
+            {Object.values(metric.attrs).map((value, index) => (
+              <Fragment key={index}>
+                {"\u2002"}
+                <span style={quiet}>{String(value)}</span>
+              </Fragment>
             ))}
-          </Table.Row>
-        ))}
-      </Table.Body>
-    </Table>
+          </>
+        ),
+      }}
+      columns={[
+        {
+          numeric: true,
+          label: t("metric.count"),
+          ...sorted.column("count"),
+          render: (metric) =>
+            metric.kind === "histogram"
+              ? fmt.count(metric.count)
+              : fmt.amount(metric.count, metric.unit),
+        },
+        ...STATISTICS.map((name) => ({
+          label: t(`metric.${name}`),
+          numeric: true,
+          ...sorted.column(name),
+          render: (metric: MetricRow) => amount(metric, name, fmt),
+        })),
+      ]}
+      details={(metric) => (
+        <>
+          {metric.description && <RecordBody>{metric.description}</RecordBody>}
+          <Facts
+            values={[
+              ...(metric.kind === "histogram"
+                ? (["p50", "sum"] as const).map((name): Fact => [
+                    t(`metric.${name}`),
+                    amount(metric, name, fmt),
+                  ])
+                : []),
+              ...attributeFacts(metric.attrs),
+            ]}
+          />
+          <RawRecord record={metric} t={t} />
+        </>
+      )}
+    />
   );
 }
 
@@ -225,56 +222,54 @@ function Logs({
   sorted: ReturnType<typeof useTableSort<LogRow, LogColumn>>;
 }) {
   return (
-    <Table label={t("signal.logs")}>
-      <Table.Header>
-        <Table.Column isRowHeader {...sorted.column("body")}>
-          {t("column.message")}
-        </Table.Column>
-        <Table.Column {...sorted.column("level")}>
-          {t("column.level")}
-        </Table.Column>
-        <Table.Column numeric {...sorted.column("timeMs")}>
-          {t("fact.recorded")}
-        </Table.Column>
-      </Table.Header>
-      <Table.Body>
-        {sorted.rows.map((log) => (
-          <Table.Row
-            key={log.id}
-            details={
-              <>
-                <RecordBody>{log.body.trim()}</RecordBody>
-                <Facts
-                  values={[
-                    [t("fact.recorded"), fmt.moment(log.timeMs)],
-                    [t("fact.trace"), log.traceId],
-                    [t("fact.span"), titleOf(log.spanId, spans)],
-                    ...attributeFacts(log.attrs),
-                  ]}
-                />
-                <RawRecord record={log} t={t} />
-              </>
-            }
-          >
-            <Table.RowHeader fluid>
-              <RecordExcerpt>
-                {log.body.trim().split(/\r?\n/, 1)[0] || log.severity}
-              </RecordExcerpt>
-            </Table.RowHeader>
-            <Table.Cell>
-              <span
-                style={{
-                  color: LEVEL_COLOR[log.severity] ?? token.color.muted,
-                }}
-              >
-                {log.severity}
-              </span>
-            </Table.Cell>
-            <Table.Cell numeric>{fmt.clock(log.timeMs)}</Table.Cell>
-          </Table.Row>
-        ))}
-      </Table.Body>
-    </Table>
+    <ReportTable
+      label={t("signal.logs")}
+      rows={sorted.rows}
+      rowKey={(log) => log.id}
+      name={{
+        label: t("column.message"),
+        ...sorted.column("body"),
+        fluid: true,
+        render: (log) => (
+          <RecordExcerpt>
+            {log.body.trim().split(/\r?\n/, 1)[0] || log.severity}
+          </RecordExcerpt>
+        ),
+      }}
+      columns={[
+        {
+          label: t("column.level"),
+          ...sorted.column("level"),
+          render: (log) => (
+            <span
+              style={{ color: LEVEL_COLOR[log.severity] ?? token.color.muted }}
+            >
+              {log.severity}
+            </span>
+          ),
+        },
+        {
+          label: t("fact.recorded"),
+          numeric: true,
+          ...sorted.column("timeMs"),
+          render: (log) => fmt.clock(log.timeMs),
+        },
+      ]}
+      details={(log) => (
+        <>
+          <RecordBody>{log.body.trim()}</RecordBody>
+          <Facts
+            values={[
+              [t("fact.recorded"), fmt.moment(log.timeMs)],
+              [t("fact.trace"), log.traceId],
+              [t("fact.span"), titleOf(log.spanId, spans)],
+              ...attributeFacts(log.attrs),
+            ]}
+          />
+          <RawRecord record={log} t={t} />
+        </>
+      )}
+    />
   );
 }
 

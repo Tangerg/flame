@@ -7,7 +7,7 @@ import {
   Facts,
   FilterBar,
   MissingValue,
-  Table,
+  ReportTable,
   useTableSort,
 } from "@flame/ui";
 import { providerDisplayName } from "@flame/ui/provider-labels";
@@ -109,50 +109,42 @@ export function Breakdown({
         />
       )}
       {rows.length > 0 ? (
-        <Table label={t("breakdown.group")}>
-          <Table.Header>
-            <Table.Column isRowHeader {...column("source")}>
-              {t(`group.${group}`)}
-            </Table.Column>
-            {MEASURES.map((field) => (
-              <Table.Column key={field} numeric {...column(field)}>
-                {t(
-                  field === "cost"
-                    ? "column.cost"
-                    : `fact.tokens.${field}Tokens`,
+        <ReportTable
+          label={t("breakdown.group")}
+          rows={rows}
+          rowKey={(row) => row.key}
+          name={{
+            label: t(`group.${group}`),
+            ...column("source"),
+            render: ({ title, by }) => (
+              <>
+                {title}
+                {by && (
+                  <>
+                    {"\u2002"}
+                    <span style={provider}>{by}</span>
+                  </>
                 )}
-              </Table.Column>
-            ))}
-          </Table.Header>
-          <Table.Body>
-            {rows.map(({ bucket, key, title, by }) => {
-              const value = measured(bucket, measure);
-              return (
-                <Table.Row
-                  key={key}
-                  details={<Details bucket={bucket} t={t} fmt={fmt} />}
-                >
-                  <Table.RowHeader bar={value && value / highest}>
-                    {title}
-                    {by && (
-                      <>
-                        {"\u2002"}
-                        <span style={provider}>{by}</span>
-                      </>
-                    )}
-                  </Table.RowHeader>
-                  {MEASURES.map((field) => (
-                    <Table.Cell key={field} numeric>
-                      {cells[field](bucket) || (
-                        <MissingValue label={t("cost.notReported")} />
-                      )}
-                    </Table.Cell>
-                  ))}
-                </Table.Row>
-              );
-            })}
-          </Table.Body>
-        </Table>
+              </>
+            ),
+          }}
+          compare={{
+            value: ({ bucket }) => measured(bucket, measure),
+            maximum: highest,
+          }}
+          columns={MEASURES.map((field) => ({
+            numeric: true,
+            ...column(field),
+            label: t(
+              field === "cost" ? "column.cost" : `fact.tokens.${field}Tokens`,
+            ),
+            render: ({ bucket }: (typeof rows)[number]) =>
+              cells[field](bucket) || (
+                <MissingValue label={t("cost.notReported")} />
+              ),
+          }))}
+          details={({ bucket }) => <Details bucket={bucket} t={t} fmt={fmt} />}
+        />
       ) : (
         <EmptyState
           size="compact"

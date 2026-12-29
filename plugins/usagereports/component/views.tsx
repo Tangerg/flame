@@ -12,8 +12,8 @@ import {
   RecordEntry,
   RecordGroup,
   RecordMeta,
+  ReportTable,
   Stats,
-  Table,
 } from "@flame/ui";
 import { METHODS } from "../contracts/methods";
 import type {
@@ -184,34 +184,40 @@ function Days({
   t: Translate;
   fmt: Formatters;
 }) {
-  const spent = ({ cost }: Usage) => Number(cost?.amount ?? 0);
-  const highest = Math.max(...items.map(spent));
   return (
-    <Table label={t("report.breakdown.title")}>
-      <Table.Header>
-        <Table.Column isRowHeader>{t("column.day", { zone })}</Table.Column>
-        <Table.Column numeric>{t("column.cost")}</Table.Column>
-        <Table.Column numeric>{t("fact.tokens.inputTokens")}</Table.Column>
-        <Table.Column numeric>{t("fact.tokens.outputTokens")}</Table.Column>
-      </Table.Header>
-      <Table.Body>
-        {items.map((bucket) => (
-          <Table.Row
-            key={bucket.day}
-            details={<Facts values={usageFacts(bucket, t, fmt)} />}
-          >
-            <Table.RowHeader
-              bar={highest > 0 ? spent(bucket) / highest : undefined}
-            >
-              {fmt.day(bucket.day!)}
-            </Table.RowHeader>
-            <Table.Cell numeric>{fmt.money(bucket.cost)}</Table.Cell>
-            <Table.Cell numeric>{fmt.count(bucket.tokens?.input)}</Table.Cell>
-            <Table.Cell numeric>{fmt.count(bucket.tokens?.output)}</Table.Cell>
-          </Table.Row>
-        ))}
-      </Table.Body>
-    </Table>
+    <ReportTable
+      label={t("report.breakdown.title")}
+      rows={items}
+      rowKey={(bucket) => bucket.day!}
+      name={{
+        label: t("column.day", { zone }),
+        render: (bucket) => fmt.day(bucket.day!),
+      }}
+      compare={{
+        value: ({ cost }) => (cost ? Number(cost.amount) : undefined),
+      }}
+      columns={[
+        {
+          id: "cost",
+          numeric: true,
+          label: t("column.cost"),
+          render: (bucket) => fmt.money(bucket.cost),
+        },
+        {
+          id: "input",
+          numeric: true,
+          label: t("fact.tokens.inputTokens"),
+          render: (bucket) => fmt.count(bucket.tokens?.input),
+        },
+        {
+          id: "output",
+          numeric: true,
+          label: t("fact.tokens.outputTokens"),
+          render: (bucket) => fmt.count(bucket.tokens?.output),
+        },
+      ]}
+      details={(bucket) => <Facts values={usageFacts(bucket, t, fmt)} />}
+    />
   );
 }
 

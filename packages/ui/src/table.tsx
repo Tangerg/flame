@@ -423,6 +423,7 @@ export function useTableSort<Row, Column extends string>(
     }),
     /** What makes a `Table.Column` sort by its values. */
     column: (name: Column) => ({
+      id: name,
       sort: sort.column === name ? sort.direction : undefined,
       onSort: () => {
         const isText = rows.some(

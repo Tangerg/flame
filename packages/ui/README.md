@@ -198,6 +198,7 @@ promise settles.
 | Look back on what happened                           | `DaySections` with `RecordEntry` or `RecordDisclosure`                                                | The records in their order and how earlier ones are reached                             |
 | Edit numbers by row and column                       | `NumberMatrix` with `useNumberMatrix`                                                                 | The initial values, names, label limits and where to apply the edit                     |
 | Expand a table while reading                         | `TableReader`                                                                                         | Table markup, source text, labels and navigation                                        |
+| Compare rows and open their details                  | `ReportTable`                                                                                         | Name, columns, details and an optional shared scale                                     |
 | Compare records                                      | `Table`, or `Facts` for one record's values                                                           | Row order, units, missing values and accessible labels                                  |
 | Show a note or reply within a record                 | `ReadingBlock`                                                                                        | A short accessible name and plain text or a rendered body                               |
 | Act on a draft while editing                         | `EditBar`                                                                                             | Editor ref, version, status, undo, discard and primary action                           |
@@ -1055,6 +1056,16 @@ revised names and finite numbers, preserving the difference between zero
 and an empty cell. On invalid input it returns `undefined` and marks the
 cells for correction. The form focuses the first error. Keep the same draft
 when a new revision arrives and pass `readOnly` until the editor reopens.
+
+Use `ReportTable` when each row opens more detail under its name. Supply a
+stable `rowKey` so an open detail follows its row when the order changes.
+Each column pairs its label with a renderer. Mark counts and amounts
+`numeric` to align both the heading and the values. Spread
+`useTableSort`'s `column(key)` into a sortable field. Give a fixed column an
+`id` instead. Set `compare.value` to a nonnegative reading for proportional
+bars behind the names. The largest reading fills the scale. For a filtered
+report, pass the full set's `maximum` to keep that scale steady. Render
+zero as a number and use `MissingValue` for an absent reading.
 
 `Table` compares records column by column. Its `Table.RowHeader` names the row
 and stays in view while the others scroll sideways. Pass `fluid` when that name
