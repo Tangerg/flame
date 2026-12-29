@@ -459,6 +459,23 @@ const components = createReactComponents(trustedComponentApis, {
     const [value, setValue] = usePreference(context, "tab", 0);
     const { t, bindings, readOnly } = useDisplay();
     const declared = context.componentModel.properties.tabs;
+    const items = props.tabs.map((tab, index) => ({
+      value: index,
+      label: text(tab.title),
+      disabled: !bindings?.isReady(
+        declared[index].child,
+        context.dataContext.path,
+      ),
+      content: buildChild(tab.child),
+    }));
+    // Keep the active editor when a preceding tab arrives late.
+    const firstReady =
+      !readOnly && !bindings?.closed && items[value]?.disabled
+        ? items.find((item) => !item.disabled)?.value
+        : undefined;
+    useLayoutEffect(() => {
+      if (firstReady !== undefined) setValue(firstReady);
+    }, [firstReady, setValue]);
     return (
       <ContentTabs
         label={t("tabs.label")}
@@ -466,15 +483,7 @@ const components = createReactComponents(trustedComponentApis, {
         value={value}
         onValueChange={setValue}
         pending={!readOnly && <PendingView kind="section" values={props} />}
-        items={props.tabs.map((tab, index) => ({
-          value: index,
-          label: text(tab.title),
-          disabled: !bindings?.isReady(
-            declared[index].child,
-            context.dataContext.path,
-          ),
-          content: buildChild(tab.child),
-        }))}
+        items={items}
       />
     );
   },

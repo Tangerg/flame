@@ -101,9 +101,11 @@ A cleared field stays absent. Replacing the draft without an edited field
 keeps its control mounted. New defaults apply to untouched values, including
 siblings in a replacement object. Reset uses the final defaults.
 The same snapshot retains tab selection, expanded panels and table order
-outside templates. A position in a dynamic list cannot identify a record
-across edits. Template controls keep their choices locally. Dialogs, focus,
-hover, unfinished native input and playback stop with their mount.
+outside templates. During streaming, keep the first available tab selected
+so a late panel earlier in the list cannot interrupt an edit. A position in
+a dynamic list cannot identify a record across edits. Template controls
+keep their choices locally. Dialogs, focus, hover, unfinished native input
+and playback stop with their mount.
 Switching Sessions or histories creates a new transcript. A new transcript
 or a replacement source starts fresh. The Runtime never persists these
 local edits. An unclosed or rejected block
