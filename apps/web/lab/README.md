@@ -736,9 +736,18 @@ captured link:
   then close the Dock. Both edges should show whole hours. At 14 px
   find `2027` and narrow the conversation by one column. Keep the match
   visible. Scroll away by hand, resize and press Enter in Find to return.
-  Check the seconds in the last table.
+  Scroll to the last year before searching for `2022`. Drag the divider
+  to the narrowest split. Keep the highlighted year clear of the pinned
+  label. Repeat at 18 px. Check the seconds in the last table.
 - `/lab/fixture.html?fixture=agent&state=table-reading&sidebar=open&font-size=18`
   shows 80 observations. Both tables should fill the reading column.
+  At 1440 × 900 drag the Dock divider to the narrowest conversation.
+  Keep `Checks` on one line. Select the number at the end of a row, then
+  drag the vertical thumb beside it. Each gesture should have one target.
+  In a table just tall enough to scroll when a sentence wraps, slowly
+  widen the conversation until all rows fit. Approach the same width
+  from the other side. Check that the last row, the toolbar and the
+  block below the table settle in the same places.
   Add `&stream-arrival` to compare a model's HTML table with its source.
   Check that complete rows appear as a grid while the fenced example stays
   code. Quote the second Pine Grove stop and check the evening row on return.
@@ -804,6 +813,25 @@ reader's first window. Start at the end, scroll up several screens during
 delivery, then return while the reply is still growing. The reader should
 land on the latest text without replaying the intervening paragraphs.
 Only new arrivals fade in. The last line should stay above the composer.
+
+Open `state=long-conversation` with a cold cache. Slow down the Markdown
+renderer request. Type a draft before the replies appear. The first
+readable lines should stay in place. In the app, open Find while loading
+and check that the pending query finds its first match when ready.
+
+Block the renderer request once. Check that the original text is
+selectable and searchable and that there is only one warning. Select
+part of the draft, unblock the request and click Retry. Type to replace
+just the selection. Repeat with `state=table-reading` and check that
+the table returns. If the retry also fails, dismiss the warning and
+keep reading. In `state=waiting-patch`, start editing the proposal
+while the renderer loads and check that focus stays in the editor.
+
+Select the last two characters of a draft from right to left. Press
+Shift+Tab to reach Retry, then Enter. Typing after the notice closes
+should replace those two characters. Repeat with a failed retry and
+press Space on Close. The same selection should return. Try again and
+open Find before the retry completes. Keep focus and the query in Find.
 
 At 1440 × 900 the turn rail in `state=long-conversation` overflows.
 Scroll over the marks to see earlier turns. The edges should fade where

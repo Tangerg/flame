@@ -175,6 +175,8 @@
   "workspace.view.managePlugins": "管理插件",
   "workspace.view.showPlugin": "查看此插件",
   "workspace.view.closePanel": "关闭面板",
+  "message.markdown.plain": "排版加载失败，已显示原文。",
+  "message.markdown.unavailable": "排版仍不可用，请稍后重新打开窗口。",
   "message.markdown.footnotes": "脚注",
   "message.markdown.backReference": "返回引用 {{reference}}",
   "message.image.view": "查看 {{name}}",

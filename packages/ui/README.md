@@ -328,8 +328,9 @@ while reconnecting. All messages are polite and describe their own action.
 For several recoveries, give `List` stable IDs and mark only the active
 action pending. A `Row` can hold related controls with their own semantics.
 Let `shown` fold it away. The tray takes focus when a focused row leaves
-and yields it to `finalFocus` or the enclosing region when empty. A custom
-row can use `onFocusExit` to return directly to its editor.
+and yields it to `finalFocus` or the enclosing region when empty. Use
+`onFocusExit` on an `Item` or `Row` to return directly to the editor
+when the focused notice closes.
 
 Pass `AsyncContent` an `undefined` value until the first read completes. An
 empty list is a result. Render its empty state in the child function. Keep

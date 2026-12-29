@@ -162,6 +162,8 @@
   "workspace.view.managePlugins": "Gestionar plugins",
   "workspace.view.showPlugin": "Mostrar plugin",
   "workspace.view.closePanel": "Cerrar panel",
+  "message.markdown.plain": "No se pudo cargar el formato. Se muestra el texto sin formato.",
+  "message.markdown.unavailable": "El formato sigue sin estar disponible. Vuelve a abrir la ventana más tarde.",
   "message.markdown.footnotes": "Notas al pie",
   "message.markdown.backReference": "Volver a la referencia {{reference}}",
   "message.image.view": "Ver {{name}}",

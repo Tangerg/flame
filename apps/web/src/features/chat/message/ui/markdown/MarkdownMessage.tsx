@@ -1,27 +1,10 @@
-import { use, useEffect, useLayoutEffect, useMemo, useState } from "react";
-import { SkeletonText } from "@flame/ui";
+import { use, useLayoutEffect, useMemo, useState } from "react";
 import { useAppearance } from "@/features/theme/public/appearance";
-import { useT } from "@/lib/i18n/index";
-import { deferred, Waiting } from "@/ui/deferred";
-import { useVisibleTextMaterial } from "@/features/chat/message/ui/messageVisibleMaterial";
 import { TranscriptReaders } from "@/features/chat/message/ui/TranscriptReaders";
 import { StreamPacer, useStreamReveal, type StreamUnit } from "@/ui/atoms/stream-reveal";
 import type { AssistantTextSource, BlockStatus } from "@/features/agent/public/contentBlock";
 import { renderFences, streamingMarkdown } from "./streamMarkdown";
-
-const MarkdownRenderer = deferred(() =>
-  import("./MarkdownRenderer").then((m) => m.MarkdownRenderer),
-);
-
-function PendingMarkdown() {
-  const t = useT();
-  useVisibleTextMaterial(false);
-  return (
-    <div data-surface-pending="">
-      <SkeletonText label={t("common.loading")} />
-    </div>
-  );
-}
+import { MarkdownBody } from "./MarkdownPresentation";
 
 export function markdownStreamId(itemId: string | undefined, assistant?: AssistantTextSource) {
   return assistant
@@ -91,16 +74,5 @@ export function MarkdownMessage({
     render?.through,
   );
   const pending = streaming || view.text !== text;
-  return (
-    <Waiting value={<PendingMarkdown />}>
-      <MarkdownRenderer {...view} pending={pending} render={render} />
-    </Waiting>
-  );
-}
-
-export function useWarmMarkdownRenderer(): void {
-  useEffect(() => {
-    // A failure is shown where a message needs the renderer.
-    MarkdownRenderer.request().catch(() => {});
-  }, []);
+  return <MarkdownBody {...view} pending={pending} render={render} />;
 }

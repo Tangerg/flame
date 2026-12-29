@@ -118,19 +118,22 @@ export function readingRangeLayout(range: Range, scrollport: HTMLElement) {
   // A pinned row label can appear or disappear as the reading pane resizes.
   const readingClip = (element: Element, visible = false) => {
     const clip = clipEdges(element, visible);
-    if (element !== inner || !label || label === cell) return clip;
+    if (element !== inner || !cell || !label || label === cell) return clip;
     const style = getComputedStyle(label);
     if (style.position !== "sticky") return clip;
     const bounds = label.getBoundingClientRect();
+    // The matched cell can have a smaller inset than the pinned label.
+    // Losing a visible match here would stop following it during resize.
+    const inset = getComputedStyle(cell);
     if (style.left !== "auto")
       clip.left = Math.max(
         clip.left,
-        bounds.right + parseFloat(style.paddingRight),
+        bounds.right + parseFloat(inset.paddingLeft),
       );
     else if (style.right !== "auto")
       clip.right = Math.min(
         clip.right,
-        bounds.left - parseFloat(style.paddingLeft),
+        bounds.left - parseFloat(inset.paddingRight),
       );
     return clip;
   };

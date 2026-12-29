@@ -162,6 +162,8 @@
   "workspace.view.managePlugins": "Plugins verwalten",
   "workspace.view.showPlugin": "Plugin anzeigen",
   "workspace.view.closePanel": "Bereich schließen",
+  "message.markdown.plain": "Text wird ohne Formatierung angezeigt.",
+  "message.markdown.unavailable": "Die Formatierung ist weiterhin nicht verfügbar. Öffne das Fenster später erneut.",
   "message.markdown.footnotes": "Fußnoten",
   "message.markdown.backReference": "Zurück zu Verweis {{reference}}",
   "message.image.view": "{{name}} anzeigen",

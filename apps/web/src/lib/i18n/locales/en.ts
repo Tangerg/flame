@@ -198,6 +198,9 @@ export const en = {
   "workspace.view.managePlugins": "Manage plugins",
   "workspace.view.showPlugin": "Show plugin",
   "workspace.view.closePanel": "Close panel",
+  "message.markdown.plain": "Formatting unavailable. Showing plain text.",
+  "message.markdown.unavailable":
+    "Formatting is still unavailable. Try reopening the window later.",
   "message.markdown.footnotes": "Footnotes",
   "message.markdown.backReference": "Back to reference {{reference}}",
   "message.image.view": "View {{name}}",

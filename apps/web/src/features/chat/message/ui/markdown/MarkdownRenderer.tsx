@@ -9,11 +9,10 @@ import { MarkdownStream, markdownComponents, type AssistantMarkdown } from "./ma
 import { rehypeAssistantFences, rehypeStreamText, streamingMarkdown } from "./streamMarkdown";
 import type { RevealedText } from "@/ui/atoms/stream-reveal";
 import type { PluggableList } from "unified";
-import { MARKDOWN_COPY_ROOT } from "./markdownSelectionCopy";
+import { MarkdownProse } from "./MarkdownProse";
 import { rehypeFileRefs } from "./rehypeFileRefs";
 import { isInlineImage } from "@/lib/inlineImage";
 import {
-  isHanText,
   isMarkdownFragment,
   rehypeFootnoteLabels,
   rehypeTypesetting,
@@ -56,14 +55,7 @@ export const MarkdownRenderer = memo(function MarkdownRenderer({
   }, [footnotePrefix, first, text, hasFences]);
 
   return (
-    <div
-      {...MARKDOWN_COPY_ROOT}
-      className="md"
-      data-prose=""
-      data-han={isHanText(text) ? "" : undefined}
-      dir="auto"
-      aria-busy={pending || undefined}
-    >
+    <MarkdownProse text={text} pending={pending}>
       <MarkdownStream value={{ view: { text, arrivals }, codeStart, render }}>
         <ReactMarkdown
           remarkPlugins={[
@@ -87,6 +79,6 @@ export const MarkdownRenderer = memo(function MarkdownRenderer({
           {markdown}
         </ReactMarkdown>
       </MarkdownStream>
-    </div>
+    </MarkdownProse>
   );
 });

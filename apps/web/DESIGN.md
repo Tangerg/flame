@@ -152,12 +152,25 @@ Leave tables with links free to scroll to the focused cell. Fit whole
 columns of regular data between the edges. Give evenly spaced numbers the
 remaining width after the row label. Let the scrollbar track the pointer and
 settle between columns on release. Keep mixed widths free to scroll.
-Keep short dates and time headings together. Tighten the gaps in numeric
-series before asking for a horizontal scroll. Keep the top corner of a
-long table with the header and leave room for both scrollbars. Keep the
-last row in view when the reader is at the bottom and the horizontal
-thumb appears. Preserve the first or last column through a resize at
-that edge unless a visible search match needs to move into view.
+Keep short dates, times and words together in the header. Wrap longer
+labels before they can force an extra-wide column. A scrollbar must not
+change line breaks. At the same width, readers should see the same rows,
+regardless of which way they moved the divider.
+
+Tighten the gaps in numeric series before asking for a horizontal scroll.
+Keep the top corner of a long table with the header and leave room for
+both scrollbars. Keep the last row in view when the reader is at the bottom
+and the horizontal thumb appears. Preserve the first or last column
+through a resize at that edge unless a visible search match needs to
+move into view.
+
+When opening a finished text conversation, show one placeholder until
+the first passage is in position. Keep the draft, Find and pending
+decisions available. If formatting cannot load, keep the original text
+readable and selectable. Offer one retry for the whole conversation.
+Preserve the draft selection on a click. After a keyboard retry, restore
+the selection only if focus came from the editor and is still on the
+notice when it closes.
 
 When a reply's table separator is off by one cell, use the matching header
 and data widths to recover the grid. Preserve the original Markdown for

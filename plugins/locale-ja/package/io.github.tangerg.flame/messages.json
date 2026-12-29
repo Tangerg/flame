@@ -162,6 +162,8 @@
   "workspace.view.managePlugins": "プラグインを管理",
   "workspace.view.showPlugin": "プラグインを表示",
   "workspace.view.closePanel": "パネルを閉じる",
+  "message.markdown.plain": "書式を読み込めないため、原文を表示しています。",
+  "message.markdown.unavailable": "書式を復元できません。後でウィンドウを開き直してください。",
   "message.markdown.footnotes": "脚注",
   "message.markdown.backReference": "参照 {{reference}} に戻る",
   "message.image.view": "{{name}} を表示",

@@ -67,6 +67,7 @@ const styles = stylex.create({
   pinnedHeader: { "--frame-top": "0px" },
   pinnedStart: { "--frame-start": "0px" },
   rail: {
+    "--frame-rail-size": "12px",
     zIndex: 1,
     padding: 2,
     userSelect: "none",
@@ -90,8 +91,8 @@ const styles = stylex.create({
     },
     transitionTimingFunction: "var(--ease-out)",
   },
-  vertical: { width: 12 },
-  horizontal: { height: 12 },
+  vertical: { width: "var(--frame-rail-size)" },
+  horizontal: { height: "var(--frame-rail-size)" },
   thumb: {
     position: "relative",
     width: "100%",

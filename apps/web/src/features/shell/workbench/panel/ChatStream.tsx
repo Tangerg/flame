@@ -1,3 +1,4 @@
+import { clsx } from "clsx";
 import * as stylex from "@stylexjs/stylex";
 import { isConcealed, readingViewport, TranscriptLoading, type RequestCardHandle } from "@flame/ui";
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -30,6 +31,7 @@ import {
   revealTranscriptRunOutcome,
   transcriptInterruptMessageId,
   useRevealTranscriptSource,
+  useMarkdownPending,
 } from "@/features/chat/public/message/rendering";
 import {
   useSearchAnchor,
@@ -59,6 +61,7 @@ const cst = stylex.create({
   },
   layoutFrame: { containerType: "size" },
   transcriptFrame: { containerType: "size" },
+  opening: { position: "absolute", inset: 0, pointerEvents: "none" },
   transcriptRail: {
     position: "absolute",
     insetInlineStart: space.s2,
@@ -109,6 +112,18 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
   const hasSearchAnchor = useSearchAnchor();
   // Explicit navigation must not race the first placement.
   const list = reader?.atEnd === undefined ? undefined : reader.list;
+  // The virtual list measures shrinking rows a frame later than growing ones.
+  // Open finished text together, without holding back tools or live requests.
+  const openingText =
+    !reader &&
+    historyId &&
+    readingId &&
+    root.outcome?.type === "completed" &&
+    rows.length > 0 &&
+    rows.every(({ message }) => message.blocks.every((block) => block.kind === "text"));
+  const markdownPending = useMarkdownPending();
+  const preparingText = openingText && markdownPending;
+  const loading = openingText || (blank && sessionId && content === "loading");
   const quoteToolId = useRevealTranscriptSource({
     rows,
     list,
@@ -307,35 +322,40 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
           fullWidth={fullWidth}
           {...stylex.props(sh.paneAnchored, cst.transcriptFrame)}
         >
-          {hasTranscript && historyId && readingId && (
-            <ChatErrorBoundary resetKey={sessionId} label={`session:${sessionId}`}>
-              <MessageStream
-                key={tupleKey(sessionId, readingId)}
-                historyId={historyId}
-                rows={rows}
-                ctx={ctx}
-                sessionId={sessionId}
-                hasEarlier={hasEarlier}
-              />
-              <div {...stylex.props(cst.transcriptRail)} onMouseDown={retainDraftFocus}>
-                <Slot name="chat.transcript.rail" />
+          <ChatErrorBoundary resetKey={sessionId} label={`session:${sessionId}`}>
+            {hasTranscript && historyId && readingId && !preparingText && (
+              <>
+                <MessageStream
+                  key={tupleKey(sessionId, readingId)}
+                  historyId={historyId}
+                  rows={rows}
+                  ctx={ctx}
+                  sessionId={sessionId}
+                  hasEarlier={hasEarlier}
+                />
+                <div {...stylex.props(cst.transcriptRail)} onMouseDown={retainDraftFocus}>
+                  <Slot name="chat.transcript.rail" />
+                </div>
+              </>
+            )}
+            {loading && (
+              <div
+                data-surface-pending={openingText ? "" : undefined}
+                className={clsx("msg-scroll-viewport", stylex.props(cst.opening).className)}
+              >
+                <TranscriptLoading
+                  label={t("common.loading")}
+                  columnClassName={
+                    stylex.props(
+                      readingColumn.box,
+                      readingColumn.gutter,
+                      readingColumn.messageTextStart,
+                    ).className
+                  }
+                />
               </div>
-            </ChatErrorBoundary>
-          )}
-          {blank && sessionId && content === "loading" && (
-            <div className="msg-scroll-viewport">
-              <TranscriptLoading
-                label={t("common.loading")}
-                columnClassName={
-                  stylex.props(
-                    readingColumn.box,
-                    readingColumn.gutter,
-                    readingColumn.messageTextStart,
-                  ).className
-                }
-              />
-            </div>
-          )}
+            )}
+          </ChatErrorBoundary>
           <SessionWelcome shown={welcome} />
         </TranscriptReadingSurface>
         <FloatingComposer
