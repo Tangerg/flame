@@ -70,6 +70,11 @@ func TestAssemblyPreservesParkedQuestionAcrossCrashLikeRestart(t *testing.T) {
 		len(pending.Data) != 1 {
 		t.Fatalf("restarted waiting boundary = run %+v, interrupts %+v", restarted, pending.Data)
 	}
+	proposal := historyProposal(t, restartedHost.Endpoint(), parked.SessionID, "", protocol.HistoryRollback)
+	proposal.Scope = protocol.RollbackHistory
+	if _, err := restartedAPI.query[*protocol.HistoryPreview](fixture.ctx, "history.preview", proposal); !errors.Is(err, protocol.ErrSessionBusy) {
+		t.Fatalf("rollback preview for a waiting question returned %v", err)
+	}
 	fixture.resumeAndCancel(pending.Data[0])
 }
 

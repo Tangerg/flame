@@ -33,7 +33,7 @@ func (s *SessionStores) ReadExport(ctx context.Context, id identity.SessionID, h
 		if out.ToolResults, err = s.toolResults.List(ctx, id); err != nil {
 			return err
 		}
-		if out.Inputs, err = s.readInputs(ctx, sessions.InputQuery{SessionID: id, HistoryID: history}); err != nil {
+		if out.Inputs, err = s.listInputs(ctx, inputSelect, id); err != nil {
 			return err
 		}
 		return s.transcript.walkItems(ctx, storedTranscriptColumns+", NULL", sessions.ItemFilter{SessionID: id, HistoryID: history, IncludeChildren: true, Order: transcript.OldestFirst}, sessions.ItemPosition{}, -1, func(row sessions.ItemRecord) (bool, error) {

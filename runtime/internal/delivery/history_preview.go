@@ -15,7 +15,7 @@ import (
 type historyIntent struct {
 	Proposal         protocol.HistoryProposal
 	Source           sessions.HistoryBasis
-	Through          identity.RunID
+	Boundary         sessions.ReviewedBoundary
 	TargetID         string
 	CheckoutRevision string
 	Task             workspace.ForkApproval
@@ -33,10 +33,13 @@ func (h *handler) PreviewHistory(ctx context.Context, in protocol.HistoryProposa
 	}
 	selection := sessions.HistorySelection{
 		SessionID: id, HistoryID: in.HistoryID, RunID: runID,
-		Before:    in.Boundary.Position == protocol.BoundaryBefore,
-		Latest:    in.Boundary.Position == protocol.BoundaryLatest,
-		Files:     in.Scope == protocol.RollbackFiles || in.Scope == protocol.RollbackHistoryAndFiles,
-		FilesOnly: in.Scope == protocol.RollbackFiles,
+		Position: transcript.Position(in.Boundary.Position),
+	}
+	switch in.Scope {
+	case protocol.RollbackFiles:
+		selection.Scope = sessions.FilesOnly
+	case protocol.RollbackHistoryAndFiles:
+		selection.Scope = sessions.HistoryAndFiles
 	}
 	method := sessionsRollback
 	intent := historyIntent{Proposal: in}
@@ -57,13 +60,13 @@ func (h *handler) PreviewHistory(ctx context.Context, in protocol.HistoryProposa
 	if err != nil {
 		return nil, wireBoundaryError(err)
 	}
-	intent.Through = review.Through
+	intent.Boundary = review.Boundary
 	intent.Source = review.Basis
-	out := &protocol.HistoryPreview{Proposal: in, Retained: review.Retained, Removed: review.Removed, Attachments: review.Attachments, OpeningItemID: review.Opening.String(), AffectedRoots: make([]string, len(review.AffectedRoots))}
+	out := &protocol.HistoryPreview{Proposal: in, Retained: review.Retained, Removed: review.Removed, Attachments: review.Attachments, OpeningItemID: review.Boundary.Opening.String(), AffectedRoots: make([]string, len(review.AffectedRoots))}
 	for i, root := range review.AffectedRoots {
 		out.AffectedRoots[i] = root.String()
 	}
-	if selection.Files {
+	if selection.Scope != sessions.HistoryOnly {
 		intent.TargetID = review.Workspace.ID()
 		comparison, observed, err := h.comparison(ctx, intent.TargetID, protocol.CompareAll)
 		if err != nil {

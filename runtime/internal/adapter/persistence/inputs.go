@@ -53,15 +53,6 @@ func (db *database) insertInput(ctx context.Context, sessionID identity.SessionI
 	return err
 }
 
-func (s *SessionStores) ReadInputs(ctx context.Context, q sessions.InputQuery) ([]sessions.InputRecord, error) {
-	return scopedValue(ctx, s.readSnapshot, func(ctx context.Context) ([]sessions.InputRecord, error) {
-		if err := s.sessions.checkHistory(ctx, q.SessionID, q.HistoryID); err != nil {
-			return nil, err
-		}
-		return s.readInputs(ctx, q)
-	})
-}
-
 // Only the model call that carries the input can attest to its delivery.
 const inputEvidence = `coalesce(i.archived_observation,
     (SELECT CASE WHEN m.response IS NULL THEN '` + string(sessions.InputDispatched) + `' ELSE '` + string(sessions.InputIncluded) + `' END
@@ -95,24 +86,36 @@ func (t *TranscriptStore) RecordInputDispatch(ctx context.Context, runID identit
 	})
 }
 
-func (s *SessionStores) readInputs(ctx context.Context, q sessions.InputQuery) ([]sessions.InputRecord, error) {
-	query := `SELECT i.seq,i.item_id,i.origin,i.accepted_at,i.blocks,r.run_id,r.outcome,r.finished_at,h.occurred_at,` + inputEvidence + `
-        FROM session_inputs i JOIN runs r ON r.run_id=i.run_id
-        LEFT JOIN history_items h ON h.item_id=i.item_id AND h.session_id=i.session_id AND h.run_id=i.run_id
-        WHERE i.session_id=? AND r.parent_run_id=''`
-	args := []any{q.SessionID}
-	if !q.ItemID.IsZero() {
-		query += " AND i.item_id=?"
-		args = append(args, q.ItemID)
-	}
-	if len(q.UnappliedBy) > 0 {
-		roots, err := idList(q.UnappliedBy)
-		if err != nil {
-			return nil, err
+const inputSelect = `SELECT i.seq,i.item_id,i.origin,i.accepted_at,i.blocks,r.run_id,r.outcome,r.finished_at,h.occurred_at,` + inputEvidence + `
+ FROM session_inputs i JOIN runs r ON r.run_id=i.run_id
+ LEFT JOIN history_items h ON h.item_id=i.item_id AND h.session_id=i.session_id AND h.run_id=i.run_id
+ WHERE i.session_id=? AND r.parent_run_id=''`
+
+func (s *SessionStores) ReadInput(ctx context.Context, id identity.SessionID, historyID string, itemID identity.ItemID) (sessions.InputRecord, error) {
+	return scopedValue(ctx, s.readSnapshot, func(ctx context.Context) (sessions.InputRecord, error) {
+		if err := s.sessions.checkHistory(ctx, id, historyID); err != nil {
+			return sessions.InputRecord{}, err
 		}
-		query += " AND h.item_id IS NULL AND i.run_id IN (SELECT value FROM json_each(?))"
-		args = append(args, roots)
+		row := s.db.connection(ctx).QueryRowContext(ctx, inputSelect+" AND i.item_id=?", id, itemID)
+		input, err := scanInput(row)
+		if errors.Is(err, sql.ErrNoRows) {
+			return sessions.InputRecord{}, sessions.ErrInputUnavailable
+		}
+		return input, err
+	})
+}
+
+func (s *SessionStores) UnappliedInputs(ctx context.Context, id identity.SessionID, roots []identity.RunID) ([]sessions.InputRecord, error) {
+	ids, err := idList(roots)
+	if err != nil {
+		return nil, err
 	}
+	return scopedValue(ctx, s.readSnapshot, func(ctx context.Context) ([]sessions.InputRecord, error) {
+		return s.listInputs(ctx, inputSelect+" AND h.item_id IS NULL AND i.run_id IN (SELECT value FROM json_each(?))", id, ids)
+	})
+}
+
+func (s *SessionStores) listInputs(ctx context.Context, query string, args ...any) ([]sessions.InputRecord, error) {
 	rows, err := s.db.connection(ctx).QueryContext(ctx, query+" ORDER BY i.seq", args...)
 	if err != nil {
 		return nil, err
@@ -120,26 +123,34 @@ func (s *SessionStores) readInputs(ctx context.Context, q sessions.InputQuery) (
 	defer rows.Close()
 	var inputs []sessions.InputRecord
 	for rows.Next() {
-		var input sessions.InputRecord
-		var at, end int64
-		var applied sql.NullInt64
-		if err := rows.Scan(&input.Sequence, &input.ItemID, &input.Body.Origin, &at, inputBlocks.Into(&input.Body.Content),
-			&input.RootRunID, &input.Outcome, &end, &applied, &input.Evidence); err != nil {
+		input, err := scanInput(rows)
+		if err != nil {
 			return nil, err
-		}
-		if err := input.Body.Validate(); err != nil {
-			return nil, fmt.Errorf("persistence: decode input %q: %w", input.ItemID, err)
-		}
-		input.AcceptedAt = time.Unix(0, at).UTC()
-		if end != 0 {
-			input.RootFinishedAt = time.Unix(0, end).UTC()
-		}
-		if applied.Valid {
-			input.AppliedAt = time.Unix(0, applied.Int64).UTC()
 		}
 		inputs = append(inputs, input)
 	}
 	return inputs, rows.Err()
+}
+
+func scanInput(row scanRow) (sessions.InputRecord, error) {
+	var input sessions.InputRecord
+	var at, end int64
+	var applied sql.NullInt64
+	if err := row.Scan(&input.Sequence, &input.ItemID, &input.Body.Origin, &at, inputBlocks.Into(&input.Body.Content),
+		&input.RootRunID, &input.Outcome, &end, &applied, &input.Evidence); err != nil {
+		return sessions.InputRecord{}, err
+	}
+	if err := input.Body.Validate(); err != nil {
+		return sessions.InputRecord{}, fmt.Errorf("persistence: decode input %q: %w", input.ItemID, err)
+	}
+	input.AcceptedAt = time.Unix(0, at).UTC()
+	if end != 0 {
+		input.RootFinishedAt = time.Unix(0, end).UTC()
+	}
+	if applied.Valid {
+		input.AppliedAt = time.Unix(0, applied.Int64).UTC()
+	}
+	return input, nil
 }
 
 func (s *SessionStores) restoreInputs(ctx context.Context, id identity.SessionID, inputs []sessions.InputRecord) error {

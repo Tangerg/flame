@@ -93,11 +93,14 @@ func (c *QueryCoordinator) Item(ctx context.Context, id identity.SessionID, hist
 		if err != nil || found {
 			return err
 		}
-		records, err := c.material.ReadInputs(ctx, InputQuery{SessionID: id, HistoryID: history, ItemID: itemID})
+		input, err := c.material.ReadInput(ctx, id, history, itemID)
+		if errors.Is(err, ErrInputUnavailable) {
+			return nil
+		}
 		if err != nil {
 			return err
 		}
-		if len(records) > 0 && records[0].AppliedAt.IsZero() {
+		if input.AppliedAt.IsZero() {
 			return ErrItemNotCommitted
 		}
 		return nil
@@ -151,7 +154,7 @@ func (c *QueryCoordinator) around(ctx context.Context, filter ItemFilter, member
 		}
 	}
 	if len(roots) > 0 {
-		page.Inputs, err = c.material.ReadInputs(ctx, InputQuery{SessionID: filter.SessionID, HistoryID: filter.HistoryID, UnappliedBy: roots})
+		page.Inputs, err = c.material.UnappliedInputs(ctx, filter.SessionID, roots)
 	}
 	return page, err
 }

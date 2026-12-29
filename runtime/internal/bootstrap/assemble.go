@@ -259,7 +259,6 @@ func buildSessionComposition(cfg assemblyConfig, policy policyComposition, works
 		Material:              sessionStores,
 		Writes:                sessionStores,
 		TransientState:        execution.transientSessions,
-		ExecutionReleaser:     execution.executor,
 		Paths:                 workspacePaths,
 		Projects:              cfg.stores.Projects,
 		Models:                execution.models.coordinator,

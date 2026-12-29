@@ -14,8 +14,10 @@ func (s *SessionStore) TrajectoryExportSize(ctx context.Context, sessionID ident
 			+ octet_length(id) + octet_length(parent_id) + octet_length(reasoning_effort)
 			+ octet_length(provider) + octet_length(model)) bytes FROM sessions WHERE id = ?1
 		UNION ALL SELECT COUNT(*), SUM(octet_length(message)) FROM messages WHERE session_id = ?1
-		UNION ALL SELECT COUNT(*), SUM(octet_length(payload) + octet_length(item_id)
-			+ octet_length(run_id) + octet_length(session_id)) FROM history_items WHERE session_id = ?1
+		UNION ALL SELECT COUNT(*), SUM(octet_length(h.payload) + octet_length(h.item_id)
+			+ octet_length(h.run_id) + octet_length(h.session_id)
+			+ COALESCE(octet_length(i.origin) + octet_length(i.blocks), 0))
+			` + storedTranscriptFrom + ` WHERE h.session_id = ?1
 		UNION ALL SELECT COUNT(*), SUM(COALESCE(octet_length(ending),0)
 			+ COALESCE(octet_length(imported_usage),0) + octet_length(capabilities)
 			+ octet_length(run_id) + octet_length(session_id) + octet_length(spawned_by_item_id)

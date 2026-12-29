@@ -14,7 +14,7 @@ var ErrWorkspaceMutationPending = errors.New("sessions: workspace mutation is pe
 
 type WorkspaceRollbackSpec struct {
 	SessionID      identity.SessionID
-	ToRunID        identity.RunID
+	Boundary       ReviewedBoundary
 	RestoreHistory bool
 	Evidence       CheckpointEvidence
 	Receipt        WorkspaceRollbackReceipt

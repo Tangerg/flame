@@ -5,9 +5,12 @@ import (
 	"crypto/rand"
 	json "encoding/json/v2"
 	"errors"
+	"slices"
 	"testing"
 
+	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -88,4 +91,50 @@ func restoreArchive(ctx context.Context, endpoint *delivery.Endpoint, archive pr
 		return nil, err
 	}
 	return endpoint.Call[protocol.Confirmation, *protocol.Restored](ctx, "history.restore", protocol.Confirmation{Preview: preview.Preview}, protocol.CommandOptions{IdempotencyKey: rand.Text()})
+}
+
+func TestTrajectoryBudgetIncludesAdmittedInputs(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("FLAME_HOME", home)
+	host, api, stores := openProtocolRuntime(t, newReplyStub("Reviewed."))
+	ctx := t.Context()
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
+		SessionDestination: protocol.SessionDestination{WorkspaceID: testWorkspaceID(t, api, home), Title: "Inspect an image"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const encodedSize = 2 << 20
+	endpoint := host.Endpoint()
+	image := protocol.Upload{
+		Scope: endpoint.Scope(ctx), Key: fixtureCommandKey("original"), Purpose: protocol.ContentAttachment,
+		MediaType: "image/png", Data: make([]byte, encodedSize*3/4),
+	}
+	picture, _, err := endpoint.StageContent(ctx, image, image.Key, protocol.ContentDigest(image.Data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, events, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{
+		{Kind: protocol.InputText, Text: "Which details should I review?"},
+		{Kind: protocol.InputImage, Ref: picture.Value.Ref, SHA256: picture.Value.SHA256, Alt: "Review slide"},
+	}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	awaitBoundary(t, events, "image turn")
+
+	// The first turn stores the image in its admission, conversation and
+	// model request. Fill the remaining budget with conversation history.
+	id := testsupport.MustSessionID(session.ID)
+	messages, err := stores.Conversations.Read(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	extra := sessions.MaximumTrajectoryExportBytes/encodedSize - 3
+	if err := stores.Conversations.Write(ctx, id, slices.Repeat(messages[:1], extra)...); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := api.exportFile(ctx, session.ID, protocol.ExportTrajectory); !errors.Is(err, protocol.ErrExportTooLarge) {
+		t.Fatalf("over-budget trajectory returned %d bytes and %v", len(data), err)
+	}
 }

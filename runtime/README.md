@@ -639,10 +639,14 @@ follow the reviewed destination.
 `history.fork` remaps retained identities and returns the mapping as content.
 `history.rollback` accepts one of the reviewed scopes (`history`, `files`
 or `historyAndFiles`). A files-only change leaves the transcript intact.
-Read the public operation state via `history.operation`. Recover a draft
-through the original command receipt. A restored input is never sent
-automatically. While a rollback is `restoring`, the session takes no other
-work. It always ends as `committed` or `failed`.
+History changes require an idle session. Resolve any waiting request or
+cancel its Run before previewing a change. For a rollback that removes
+history, the preview's `openingItemId` identifies the first discarded
+opening, if any. Until the draft expires, the original command receipt
+recovers that same draft even after a restart. Read the operation state via
+`history.operation`. A restored input is never sent automatically. While a
+rollback is `restoring`, the session takes no other work. It always ends as
+`committed` or `failed`.
 
 `history.export` freezes an idle session and returns a content reference.
 The `archive` format (`flame.session`) contains the complete continuation

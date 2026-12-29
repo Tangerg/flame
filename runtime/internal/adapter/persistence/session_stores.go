@@ -172,6 +172,41 @@ func (s *SessionStores) ReadSnapshot(ctx context.Context, sessionID identity.Ses
 	return snapshot, err
 }
 
+func (s *SessionStores) ReadHistoryIndex(ctx context.Context, id identity.SessionID, scope sessions.HistoryScope) (sessions.HistoryIndex, error) {
+	var index sessions.HistoryIndex
+	err := s.readSnapshot(ctx, func(ctx context.Context) error {
+		var err error
+		if index.Info, err = s.readInfo(ctx, id); err != nil {
+			return err
+		}
+		if index.Runs, err = s.runs.ListRuns(ctx, id); err != nil {
+			return err
+		}
+		if index.MessageCount, err = s.history.Count(ctx, id); err != nil {
+			return err
+		}
+		if scope == sessions.FilesOnly {
+			return nil
+		}
+		rows, err := s.db.connection(ctx).QueryContext(ctx, `SELECT i.run_id, i.item_id, i.origin,
+    (SELECT count(*) FROM json_each(i.blocks) b WHERE b.value ->> 'kind' IN (?, ?))
+    FROM session_inputs i WHERE i.session_id=? ORDER BY i.seq`, transcript.ImageContent, transcript.AttachmentContent, id)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var input sessions.IndexedInput
+			if err := rows.Scan(&input.Root, &input.Item, &input.Origin, &input.Attachments); err != nil {
+				return err
+			}
+			index.Inputs = append(index.Inputs, input)
+		}
+		return rows.Err()
+	})
+	return index, err
+}
+
 func (s *SessionStores) ReadForkMaterial(ctx context.Context, sessionID identity.SessionID) (sessions.ForkMaterial, error) {
 	var material sessions.ForkMaterial
 	err := s.readSnapshot(ctx, func(ctx context.Context) error {
@@ -187,7 +222,7 @@ func (s *SessionStores) ReadForkMaterial(ctx context.Context, sessionID identity
 		if err != nil {
 			return err
 		}
-		history.Inputs, err = s.readInputs(ctx, sessions.InputQuery{SessionID: sessionID, HistoryID: info.HistoryID})
+		history.Inputs, err = s.listInputs(ctx, inputSelect, sessionID)
 		if err != nil {
 			return err
 		}
@@ -270,42 +305,37 @@ func (s *SessionStores) insertFork(ctx context.Context, snapshot sessions.Histor
 }
 
 func (s *SessionStores) ApplyRollback(ctx context.Context, rollback sessions.RollbackPlan) error {
-	sessionID := rollback.SessionID()
-	dropRunIDs := rollback.DropRunIDs()
-	checkpointRootIDs := rollback.CheckpointRootIDs()
+	ids, err := idList(rollback.DropRunIDs)
+	if err != nil {
+		return err
+	}
+	id := rollback.SessionID
 	return s.tx(ctx, func(ctx context.Context) error {
-		if err := s.replaceHistory(ctx, sessionID, nil); err != nil {
+		if err := s.replaceHistory(ctx, id, nil); err != nil {
 			return err
 		}
-		if err := s.republishRollbackState(ctx, rollback); err != nil {
+		if err := s.savePlanReplacement(ctx, id, rollback.PlanReplacement); err != nil {
 			return err
 		}
-		for _, runID := range dropRunIDs {
-			if err := s.runs.Delete(ctx, sessionID, runID); err != nil {
-				return err
-			}
+		if err := s.goals.Clear(ctx, id); err != nil {
+			return err
 		}
-		if len(checkpointRootIDs) > 0 {
-			if err := s.executorCheckpoints.DeleteCheckpoints(ctx, sessionID, checkpointRootIDs); err != nil {
-				return err
-			}
+		if err := s.history.Truncate(ctx, id, rollback.KeepMessages); err != nil {
+			return err
 		}
-		return s.deleteChildRunStarts(ctx, sessionID)
+		result, err := s.db.connection(ctx).ExecContext(ctx, `DELETE FROM runs WHERE session_id=? AND run_id IN (SELECT value FROM json_each(?))`, id, ids)
+		if err != nil {
+			return fmt.Errorf("persistence: delete rolled back runs: %w", err)
+		}
+		count, err := result.RowsAffected()
+		if err != nil {
+			return err
+		}
+		if count != int64(len(rollback.DropRunIDs)) {
+			return sessions.ErrHistoryChanged
+		}
+		return s.deleteChildRunStarts(ctx, id)
 	})
-}
-
-func (s *SessionStores) republishRollbackState(ctx context.Context, rollback sessions.RollbackPlan) error {
-	sessionID := rollback.SessionID()
-	if err := s.savePlanReplacement(ctx, sessionID, rollback.PlanReplacement()); err != nil {
-		return err
-	}
-	if err := s.goals.Clear(ctx, sessionID); err != nil {
-		return err
-	}
-	if mark, known := rollback.TruncationMark(); known {
-		return s.history.Truncate(ctx, sessionID, mark)
-	}
-	return nil
 }
 
 func (s *SessionStores) ApplyRestore(ctx context.Context, restore sessions.RestorePlan) (sessions.Info, error) {

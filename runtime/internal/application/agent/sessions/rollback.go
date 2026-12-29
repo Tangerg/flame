@@ -2,22 +2,29 @@ package sessions
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
+	"github.com/Tangerg/flame/runtime/internal/domain/session/plan"
 	"github.com/Tangerg/flame/sdk/go/identity"
 )
+
+type RollbackPlan struct {
+	SessionID       identity.SessionID
+	KeepMessages    int
+	DropRunIDs      []identity.RunID
+	PlanReplacement *plan.Replacement
+}
 
 type RollbackResult struct {
 	Maintenance Maintenance
 	Opening     *InputRecord
 }
 
-func (c *Coordinator) RollbackHistory(ctx context.Context, sessionID identity.SessionID, toRunID identity.RunID, basis HistoryBasis, complete operation.Reply[RollbackResult]) error {
+func (c *Coordinator) RollbackHistory(ctx context.Context, sessionID identity.SessionID, target ReviewedBoundary, basis HistoryBasis, complete operation.Reply[RollbackResult]) error {
 	release, err := c.ClaimIdleSession(ctx, sessionID)
 	if err != nil {
 		return err
@@ -27,7 +34,7 @@ func (c *Coordinator) RollbackHistory(ctx context.Context, sessionID identity.Se
 	if err != nil {
 		return err
 	}
-	boundary, err := c.resolveRollbackBoundary(ctx, sessionID, toRunID)
+	boundary, err := c.resolveRollbackBoundary(ctx, sessionID, target)
 	if err != nil {
 		return err
 	}
@@ -35,27 +42,28 @@ func (c *Coordinator) RollbackHistory(ctx context.Context, sessionID identity.Se
 }
 
 type resolvedRollbackBoundary struct {
-	timeline transcript.Boundary
+	target       ReviewedBoundary
+	keepMessages int
+	drop         []identity.RunID
 }
 
-func (c *Coordinator) resolveRollbackBoundary(ctx context.Context, sessionID identity.SessionID, toRunID identity.RunID) (resolvedRollbackBoundary, error) {
+func (c *Coordinator) resolveRollbackBoundary(ctx context.Context, sessionID identity.SessionID, target ReviewedBoundary) (resolvedRollbackBoundary, error) {
 	runs, err := c.runs.ListRuns(ctx, sessionID)
 	if err != nil {
 		return resolvedRollbackBoundary{}, err
 	}
-	boundary, err := transcript.TimelineFromRuns(runs).BoundaryAt(toRunID)
+	boundary, err := transcript.Split(runs, transcript.Through, target.Through)
 	if err != nil {
 		return resolvedRollbackBoundary{}, err
 	}
-	return resolvedRollbackBoundary{timeline: boundary}, nil
+	keep, err := boundary.Kept.MessageCount()
+	if err != nil {
+		return resolvedRollbackBoundary{}, err
+	}
+	return resolvedRollbackBoundary{target: target, keepMessages: keep, drop: boundary.Dropped.RunIDs()}, nil
 }
 
-func (r resolvedRollbackBoundary) keepingHistory() resolvedRollbackBoundary {
-	r.timeline.Dropped = nil
-	return r
-}
-
-func (r resolvedRollbackBoundary) keepsHistory() bool { return len(r.timeline.Dropped) == 0 }
+func (r resolvedRollbackBoundary) keepsHistory() bool { return len(r.drop) == 0 }
 
 func (c *Coordinator) completeRollback(ctx context.Context, op Maintenance, boundary resolvedRollbackBoundary, complete operation.Reply[RollbackResult]) error {
 	if boundary.keepsHistory() {
@@ -64,26 +72,17 @@ func (c *Coordinator) completeRollback(ctx context.Context, op Maintenance, boun
 			return RollbackResult{Maintenance: recorded}, err
 		})
 	}
-	return c.applyRollback(ctx, op.SessionID, boundary.timeline, func(ctx context.Context, plan RollbackPlan) error {
+	return c.applyRollback(ctx, op.SessionID, boundary, func(ctx context.Context, change RollbackPlan) error {
 		return complete(ctx, func(ctx context.Context) (RollbackResult, error) {
-			// An early stop can leave the opening accepted but unapplied. The
-			// transcript alone cannot reconstruct that draft.
-			records, err := c.material.ReadInputs(ctx, InputQuery{SessionID: op.SessionID, HistoryID: op.PriorHistoryID})
-			if err != nil {
-				return RollbackResult{}, err
-			}
-			drop := make(map[identity.RunID]bool, len(boundary.timeline.Dropped))
-			for _, node := range boundary.timeline.Dropped {
-				drop[node.ID] = true
-			}
 			var opening *InputRecord
-			for _, input := range records {
-				if drop[input.RootRunID] && input.Body.Origin == transcript.UserInputOpening {
-					opening = &input
-					break
+			if !boundary.target.Opening.IsZero() {
+				input, err := c.material.ReadInput(ctx, op.SessionID, op.PriorHistoryID, boundary.target.Opening)
+				if err != nil {
+					return RollbackResult{}, err
 				}
+				opening = &input
 			}
-			if err := c.writes.ApplyRollback(ctx, plan); err != nil {
+			if err := c.writes.ApplyRollback(ctx, change); err != nil {
 				return RollbackResult{}, err
 			}
 			recorded, err := c.advanceOperation(ctx, op, Committed)
@@ -92,26 +91,13 @@ func (c *Coordinator) completeRollback(ctx context.Context, op Maintenance, boun
 	})
 }
 
-func (c *Coordinator) applyRollback(ctx context.Context, sessionID identity.SessionID, boundary transcript.Boundary, commit func(context.Context, RollbackPlan) error) error {
-	dropRunIDs := boundary.DroppedRunIDs()
-	// Read the parked executions BEFORE the write-set consumes their interrupts — the
-	// in-process executions still need canceling once the durable records are gone.
-	parked, err := c.parkedExecutions(ctx, sessionID, dropRunIDs)
+func (c *Coordinator) applyRollback(ctx context.Context, sessionID identity.SessionID, boundary resolvedRollbackBoundary, commit func(context.Context, RollbackPlan) error) error {
+	replacement, err := c.boundaryPlanReplacement(ctx, sessionID, boundary.target.Through)
 	if err != nil {
 		return err
 	}
-	planReplacement, err := c.boundaryPlanReplacement(ctx, sessionID, boundary.KeepRunID)
-	if err != nil {
-		return err
-	}
-	rollback, err := newRollbackPlan(
-		sessionID,
-		boundary,
-		parkedCheckpointRootIDs(parked),
-		planReplacement,
-	)
-	if err != nil {
-		return fmt.Errorf("sessions: prepare rollback: %w", err)
+	rollback := RollbackPlan{
+		SessionID: sessionID, KeepMessages: boundary.keepMessages, DropRunIDs: boundary.drop, PlanReplacement: replacement,
 	}
 	return c.goals.WithSessionMutation(
 		ctx,
@@ -125,30 +111,14 @@ func (c *Coordinator) applyRollback(ctx context.Context, sessionID identity.Sess
 			if err := c.sandbox.Discard(sessionID); err != nil {
 				return fmt.Errorf("sessions: discard sandbox copy before history rollback: %w", err)
 			}
-			return c.titles.commitHistoryChange(ctx, sessionID, func(runID identity.RunID) bool { return slices.Contains(dropRunIDs, runID) }, func() error {
+			return c.titles.commitHistoryChange(ctx, sessionID, func(runID identity.RunID) bool { return slices.Contains(boundary.drop, runID) }, func() error {
 				return commit(ctx, rollback)
 			})
 		},
 		func(ctx context.Context) error {
 			c.transientState.ForgetSessionContext(sessionID)
-			c.publishAggregateMoved(sessionID, invalidation.SessionScope{}, dropRunIDs)
-			var cleanupErrs []error
-			for _, r := range parked {
-				if err := c.releaseExecution(ctx, r); err != nil {
-					cleanupErrs = append(cleanupErrs, err)
-				}
-			}
-			return errors.Join(cleanupErrs...)
+			c.publishAggregateMoved(sessionID, invalidation.SessionScope{}, boundary.drop)
+			return nil
 		},
 	)
-}
-
-func parkedCheckpointRootIDs(parked []RunExecutionBinding) []string {
-	ids := make([]string, 0, len(parked))
-	for _, binding := range parked {
-		if binding.CheckpointRootID != "" {
-			ids = append(ids, binding.CheckpointRootID)
-		}
-	}
-	return ids
 }
