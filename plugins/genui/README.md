@@ -489,10 +489,14 @@ source identifiers. Editing, copying and search use that full text.
 ## Migration and verification
 
 Publish the 18.0.0 renderer and its generated Skill with the matching
-Host and `@flame/ui`. Catalog v12, the Runtime protocol and the stored
-Markdown are unchanged. A follow-up uses the standard `userMessage`
-argument and puts submitted fields directly in `context`. Use
-`resetDraft()` for a local reset.
+Host and `@flame/ui`. Upgrade the Runtime and its clients together. The
+[preview contract](../../runtime/README.md#read-history-and-evidence)
+now specifies a contiguous prefix of the first answer block when it is
+text, which changes the RPC revision. Catalog v12 and stored Markdown
+require no migration.
+
+A follow-up uses the standard `userMessage` argument and puts submitted
+fields directly in `context`. Use `resetDraft()` for a local reset.
 Compare historical answers on both releases with the
 [offline reviewer](../../tooling/genui/README.md#compare-historical-answers).
 Review changed values, action targets and rejections before publishing.
