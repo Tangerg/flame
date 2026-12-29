@@ -160,6 +160,9 @@ captured link:
   drafts. Start a conclusion and return to the list. Open the conclusion about
   support priorities. Its evidence has moved one line. Accept it again and
   check that the unfinished conclusion still has its text and citations.
+  Discard that draft. Revise the conclusion about outages and cite its
+  changed passage again. After you accept it, going back once should show
+  the list.
   With `&research=pages`, open Annual report 2025 on page 3 and go to
   page 4. The first read of page 4 fails. Check that page 3 cannot be
   edited from there, that the original opens on page 4 and that you can

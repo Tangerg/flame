@@ -61,7 +61,20 @@ export function usePlaces(
     open: (opened: Opened, row?: HTMLElement) => enter({ opened }, row),
     /** Looks in a material for what a conclusion cites instead of a passage. */
     replace: (replacing: Quote, opened: Opened) => enter({ opened, replacing }),
-    write: (row?: HTMLElement) => enter({ writing: true }, row),
+    /** Opens the form, or goes back to it. One conclusion is written at a time. */
+    write(from?: HTMLElement) {
+      const form = before.findIndex(({ writing }) => writing);
+      if (form === -1) {
+        enter({ writing: true }, from);
+      } else {
+        go({
+          part,
+          row,
+          now: { writing: true },
+          before: before.slice(0, form),
+        });
+      }
+    },
     /** Goes to another place in the opened record. */
     turn: (opened: Opened) =>
       go({ part, row, now: { ...now, opened }, before }),
