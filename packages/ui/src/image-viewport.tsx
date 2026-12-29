@@ -1,21 +1,13 @@
 import * as stylex from "@stylexjs/stylex";
 import type { ReactNode } from "react";
 import { color, radius, space, surface } from "./tokens.stylex";
-import { ZoomControls, ZoomSurface } from "./zoom-surface";
+import {
+  type ImageSource,
+  type ImageViewportLabels,
+  ZoomControls,
+  ZoomSurface,
+} from "./zoom-surface";
 
-export interface ImageSource {
-  readonly src: string;
-  readonly alt: string;
-  readonly title?: string;
-  readonly width?: number;
-  readonly height?: number;
-}
-export interface ImageViewportLabels {
-  zoomIn: string;
-  zoomOut: string;
-  fit: string;
-  actualSize: string;
-}
 const styles = stylex.create({
   frame: {
     display: "flex",
@@ -45,7 +37,7 @@ const styles = stylex.create({
   },
 });
 
-// Keys inside the camera pan and zoom the image instead of moving between images.
+/** Keys inside the camera pan and zoom the image instead of moving between images. */
 export function isImageCameraTarget(target: EventTarget | null): boolean {
   return (
     target instanceof Element &&
@@ -53,6 +45,7 @@ export function isImageCameraTarget(target: EventTarget | null): boolean {
   );
 }
 
+/** Owns camera input for a single image inside its available viewport. */
 export function ImageViewport({
   image,
   label,
