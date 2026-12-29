@@ -3142,6 +3142,25 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationSelection").then((module) => ({ default: module.PassageReaderExample })),
   },
   {
+    id: "selection-popover",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "SelectionPopover", "zh-CN": "划词操作 SelectionPopover" },
+    summary: {
+      en: "Drag across a passage or press Shift+F10 in the reader.",
+      "zh-CN": "拖选一段原文，或在原文上按 Shift+F10。",
+    },
+    group: groups.reading,
+    source: "packages/ui/src/selection-popover.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.plain, views.scrolling],
+    load: () =>
+      import("./foundationSelection").then((module) => ({
+        default: module.SelectionPopoverExample,
+      })),
+  },
+  {
     id: "selection-bar",
     kind: "component",
     panel: "foundation",

@@ -16,6 +16,10 @@ Vite opens `http://127.0.0.1:4174/lab/`. Select a story by search or use a
 captured link:
 
 - `/lab/?panel=foundation&story=input&variant=styles&mode=inspect`
+- `/lab/?panel=foundation&story=selection-popover&variant=scrolling&mode=inspect`
+  Select across lines in either direction and scroll the source out of view.
+  Try Escape, Shift+F10 and opening the excerpt. Closing the reader returns
+  focus to the text. A restored selection should stay quiet.
 - `/lab/?panel=foundation&story=table-reader&variant=wide&mode=inspect&font-size=18&locale=zh-CN&theme=dark`
   Follow the dates across the table. At the far end, check that the first
   visible hour keeps both digits. Expand the table and check the same date,

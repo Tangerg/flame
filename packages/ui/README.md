@@ -1516,7 +1516,14 @@ that comes from elsewhere, such as a link, is brought into view. Pass
 excerpt, including whitespace. A blank selection has no actions. After
 clearing, focus returns to the active line number.
 
-For other selections put `SelectionBar` last in the panel body. List the
+Use `SelectionPopover` for a pointer shortcut beside selected prose. Mount one
+for the surface. Its `capture` checks that the gesture and both ends belong to
+one reader, then supplies a static range, that reader and the value to act on.
+Pass its scrolling `viewport` to allow a short selection to use the gutter.
+Keep a keyboard route to the same actions in the context menu or commands.
+The shortcut leaves focus and the text selection alone.
+
+For persistent selections put `SelectionBar` last in the panel body. List the
 most likely action first. Omit unavailable actions and use `disabledReason`
 for a temporary limit. Each action receives its button to return to from
 a dialog. Set `returnFocus` to the place to resume after clearing.

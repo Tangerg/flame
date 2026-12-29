@@ -313,6 +313,11 @@ export {
   type SelectionAction,
   type SelectionBarProps,
 } from "./selection-bar";
+export {
+  SelectionPopover,
+  type SelectionTarget,
+  type SelectionPopoverProps,
+} from "./selection-popover";
 export { ItemStepper, PageStepper } from "./page-stepper";
 export {
   ResultPager,
