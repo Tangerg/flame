@@ -437,6 +437,7 @@ export {
   trackHorizontalScroll,
 } from "./scroll-region";
 export { useScrollReach } from "./scroll-reach";
+export { Readout, type ReadoutValue, type ReadoutProps } from "./readout";
 export { ReadingBlock, type ReadingBlockProps } from "./reading-block";
 export {
   BlockEditor,

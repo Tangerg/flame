@@ -35,6 +35,7 @@ import {
   InlineMarkdown,
   Metadata,
   ContentDialog,
+  Readout,
   RecordBody,
   RecordGroup,
   RecordHeading,
@@ -53,7 +54,7 @@ import { bindFields } from "../contracts/form";
 import { text, useDisplay, usePreference, type Renderers } from "./display";
 import { PendingView, ReadingBoundary } from "./presentation";
 import { controls } from "./controls";
-import { readings, tileInlineSize } from "./readings";
+import { readings } from "./readings";
 import { diagram } from "./diagram";
 import { RecordPlot } from "./plot";
 import { RecordedImage } from "./recordedImage";
@@ -206,7 +207,7 @@ const components = createReactComponents(trustedComponentApis, {
   grid: ({ props, buildChild }) => (
     <TileGrid
       fit={{
-        minWidth: tileInlineSize,
+        minWidth: Readout.tileWidth,
         maxColumns: props.columns,
         gap: spacing[props.gap ?? "normal"],
       }}

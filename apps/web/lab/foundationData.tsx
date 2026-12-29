@@ -1,10 +1,12 @@
 import { useState } from "react";
+import { createTranslator } from "@flame/component-sdk";
 import {
   CellGrid,
   cellAddress,
   Facts,
   InlineLiteral,
   MissingValue,
+  Readout,
   ReportTable,
   Stats,
   StatSwitch,
@@ -98,6 +100,40 @@ export function FactsExample({ locale, variant }: LabExampleProps) {
         [copy.bikes, 0],
         [copy.luggage, <MissingValue label={copy.noReading} />],
       ]}
+    />
+  );
+}
+
+export function ReadoutExample({ locale, variant }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const t = createTranslator({}, locale);
+  const labels = {
+    copyLabel: t("common.copyDetails"),
+    copiedLabel: t("common.copied"),
+    missingLabel: copy.noReading,
+  };
+  if (variant === views.inline.id) {
+    const [before, after] = copy.ferryTime.split("{time}");
+    return <Readout {...labels} parts={[before!, { value: "08:10" }, after!]} />;
+  }
+  if (variant === views.withDetails.id || variant === views.gaps.id) {
+    return (
+      <Readout
+        {...labels}
+        layout="rows"
+        entries={[
+          { label: copy.passengers, value: "94" },
+          { label: copy.bikes, value: "0" },
+          { label: copy.luggage, value: variant === views.gaps.id ? undefined : "17" },
+        ]}
+      />
+    );
+  }
+  return (
+    <Readout
+      {...labels}
+      metric={{ label: copy.crossingTimes, value: "21", unit: copy.minuteUnit }}
+      change={{ label: copy.sinceYesterday, value: "−3", unit: copy.minuteUnit }}
     />
   );
 }

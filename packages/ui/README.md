@@ -200,6 +200,7 @@ promise settles.
 | Look back on what happened                           | `DaySections` with `RecordEntry` or `RecordDisclosure`                                                | The records in their order and how earlier ones are reached                             |
 | Edit numbers by row and column                       | `NumberMatrix` with `useNumberMatrix`                                                                 | The initial values, names, label limits and where to apply the edit                     |
 | Expand a table while reading                         | `TableReader`                                                                                         | Table markup, source text, labels and navigation                                        |
+| Copy a reading with its context                      | `Readout`                                                                                             | Formatted figures, units, comparison or sentence parts                                  |
 | Compare rows and open their details                  | `ReportTable`                                                                                         | Name, columns, details and an optional shared scale                                     |
 | Compare records                                      | `Table`, or `Facts` for one record's values                                                           | Row order, units, missing values and accessible labels                                  |
 | Show a note or reply within a record                 | `ReadingBlock`                                                                                        | A short accessible name and plain text or a rendered body                               |
@@ -852,6 +853,15 @@ for the preview when available. Pass the position in view as `current`.
 Hover and keyboard focus leave it alone. `onJump` reports `activate` for a
 click, Enter or Space, and `drag` for immediate movement through the reading.
 Keep the destination in charge of scrolling its own content.
+
+Use `Readout` when a result should copy with its context. Give it a
+`metric` with an optional signed `change`, a list of named `entries`,
+or sentence `parts` mixing literal strings with `{ value }` substitutions.
+Format each value before handing it over. The display and copy keep its
+precision, sign and unit. An absent reading keeps its place in a list.
+A sentence with a missing substitution waits for a complete result before
+offering copy. `Readout.tileWidth` sets the preferred width of a figure in
+a wrapping row and can also size a `TileGrid`.
 
 Use `Facts` for named values. Use `layout="rows"` to line up the values in
 one column, or `layout="pairs"` in a compact summary where each name and value

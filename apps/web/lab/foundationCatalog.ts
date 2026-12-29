@@ -2427,6 +2427,22 @@ export const foundationStories: readonly LabStory[] = [
     load: () => import("./foundationData").then((module) => ({ default: module.FactsExample })),
   },
   {
+    id: "readout",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "Readout", "zh-CN": "读数 Readout" },
+    summary: {
+      en: "Copy a measurement with its change, a list of values, or a sentence with live figures.",
+      "zh-CN": "复制带变化量的读数、整组明细或含有计算结果的句子。",
+    },
+    group: groups.data,
+    source: "packages/ui/src/readout.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.summary, views.withDetails, views.inline, views.gaps],
+    load: () => import("./foundationData").then((module) => ({ default: module.ReadoutExample })),
+  },
+  {
     id: "stats",
     kind: "component",
     panel: "foundation",

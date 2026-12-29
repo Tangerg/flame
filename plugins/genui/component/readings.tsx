@@ -1,19 +1,8 @@
-import {
-  CopyButton,
-  Facts,
-  Label,
-  Metadata,
-  Meter,
-  MissingValue,
-  ProgressBar,
-  Stats,
-} from "@flame/ui";
-import * as token from "@flame/ui/tokens.stylex";
+import type { Translate } from "@flame/component-sdk";
+import { Label, Metadata, Meter, ProgressBar, Readout } from "@flame/ui";
 import { calculate, numeric } from "../contracts/quantities";
 import { valueText } from "../contracts/records";
 import { text, useDisplay, type Renderers } from "./display";
-
-export const tileInlineSize = "12em";
 
 /**
  * Format estimates at the display boundary. Exact decimal strings, record
@@ -32,40 +21,6 @@ export function readingText(value: unknown, locale: string, signed = false) {
     })
   );
 }
-
-function reading(
-  value: unknown,
-  locale: string,
-  missing: string,
-  unit?: string,
-  signed?: boolean,
-) {
-  const content = readingText(value, locale, signed);
-  if (!content?.trim()) {
-    return { text: "—", element: <MissingValue label={missing} /> };
-  }
-  const suffix = unit ? (unit === "%" || unit === "°" ? unit : " " + unit) : "";
-  return {
-    text: content + suffix,
-    element: (
-      <>
-        {content}
-        {suffix && <span style={{ fontSize: "0.85em" }}>{suffix}</span>}
-      </>
-    ),
-  };
-}
-
-const resultLayout = {
-  display: "grid",
-  gridTemplateColumns: "minmax(0, 1fr) auto",
-  alignItems: "start",
-  gap: token.space.s1,
-  minWidth: 0,
-  maxWidth: "100%",
-  overflowWrap: "anywhere",
-  color: token.color.muted,
-} as const;
 
 function BoundedReading({
   label,
@@ -105,112 +60,64 @@ function BoundedReading({
   return <Bar label={label} value={amount} max={total} locale={locale} />;
 }
 
+function readoutLabels(t: Translate, copyLabel = t("common.copyDetails")) {
+  return {
+    copyLabel,
+    copiedLabel: t("common.copied"),
+    missingLabel: t("data.missing"),
+  };
+}
+
 export const readings = {
   sentence: ({ props, context }) => {
     const { t, locale } = useDisplay();
-    const parts = props.parts.map((value) => readingText(value, locale));
-    if (parts.includes(undefined)) {
-      return <MissingValue label={t("data.missing")} />;
-    }
     const source = context.componentModel.properties.parts;
     return (
-      <div style={resultLayout}>
-        <div
-          dir="auto"
-          style={{ color: token.color.foreground, whiteSpace: "pre-wrap" }}
-        >
-          {parts.map((part, index) =>
-            typeof source[index] === "string" ? (
-              part
-            ) : (
-              <bdi
-                key={index}
-                style={{
-                  fontWeight: token.weight.medium,
-                  fontVariantNumeric: "tabular-nums",
-                }}
-              >
-                {part}
-              </bdi>
-            ),
-          )}
-        </div>
-        <CopyButton
-          material={parts.join("")}
-          label={t("common.copyDetails")}
-          copiedLabel={t("common.copied")}
-        />
-      </div>
+      <Readout
+        {...readoutLabels(t)}
+        parts={props.parts.map((item, index) => {
+          const value = readingText(item, locale);
+          return typeof source[index] === "string" && value !== undefined
+            ? value
+            : { value };
+        })}
+      />
     );
   },
   metric: ({ props }) => {
     const { t, locale } = useDisplay();
     const label = text(props.label);
     const unit = props.unit && text(props.unit);
-    const main = reading(props.value, locale, t("data.missing"), unit);
-    const delta = props.baseline && {
-      label: text(props.baseline.label),
-      ...reading(
-        calculate("subtract", props.value, props.baseline.value),
-        locale,
-        t("data.missing"),
-        unit,
-        true,
-      ),
-    };
     return (
-      <div style={resultLayout}>
-        <Stats
-          values={[[label, main.element]]}
-          style={{
-            color: token.color.foreground,
-            paddingBlock: 0,
-            // Inline-size containment still needs a preferred width in a wrapping Row.
-            containIntrinsicInlineSize: tileInlineSize,
-          }}
-        />
-        <CopyButton
-          material={
-            label +
-            " · " +
-            main.text +
-            (delta ? "\n" + delta.label + " · " + delta.text : "")
+      <Readout
+        {...readoutLabels(t, t("data.copyMetric", { label }))}
+        metric={{ label, value: readingText(props.value, locale), unit }}
+        change={
+          props.baseline && {
+            label: text(props.baseline.label),
+            value: readingText(
+              calculate("subtract", props.value, props.baseline.value),
+              locale,
+              true,
+            ),
+            unit,
           }
-          label={t("data.copyMetric", { label })}
-          copiedLabel={t("common.copied")}
-        />
-        {delta && (
-          <div style={{ gridColumn: "1 / -1" }}>
-            <Metadata>
-              {delta.label} · <bdi>{delta.element}</bdi>
-            </Metadata>
-          </div>
-        )}
-      </div>
+        }
+      />
     );
   },
   facts: ({ props }) => {
     const { t, locale } = useDisplay();
-    const entries = props.entries.map(({ label, value, unit }) => ({
-      label: text(label),
-      ...reading(value, locale, t("data.missing"), unit && text(unit)),
-    }));
     return (
-      <div style={resultLayout}>
-        <div style={{ color: token.color.foreground }}>
-          <Facts
-            layout={props.layout}
-            values={entries.map(({ label, element }) => [label, element])}
-          />
-        </div>
-        <CopyButton
-          material={entries
-            .map(({ label, text }) => label + " · " + text)
-            .join("\n")}
-          label={t("common.copyDetails")}
-          copiedLabel={t("common.copied")}
-        />
-      </div>
+      <Readout
+        {...readoutLabels(t)}
+        layout={props.layout}
+        entries={props.entries.map(({ label, value, unit }) => ({
+          label: text(label),
+          value: readingText(value, locale),
+          unit: unit && text(unit),
+        }))}
+      />
     );
   },
   meter: ({ props }) => (
