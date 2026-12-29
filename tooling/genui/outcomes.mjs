@@ -299,10 +299,10 @@ function observe(surface, root, { fields, steps, kind, coverage }) {
       if (charts.length !== 1) return { status: "review", reason: "chart" };
       const plot = charts[0].toJSON();
       const [series] = plot.series;
-      frame.chart =
-        series.kind === kind &&
+      const dataMatches =
         plot.series.length === 1 &&
         matchesRows(plot.rows, plot.xField, series.field, step.rows);
+      frame.chart = series.kind === kind && dataMatches;
       const tables = nodes.filter(({ type }) => type === "DataTable");
       if (tables.length === 1) {
         const { columns, rows } = tables[0].toJSON();
@@ -312,7 +312,7 @@ function observe(surface, root, { fields, steps, kind, coverage }) {
           ),
         );
       } else if (!tables.length && plot.tableLabel?.trim()) {
-        frame.table = frame.chart;
+        frame.table = dataMatches;
       }
     }
     frames.push(frame);

@@ -127,8 +127,10 @@ history replay and excluded from arrival timing.
   numeric input using the SDK in that node's data context. It does
   not interpret localized text. For search and curve
   cases the specified chart and table must also carry the expected
-  key and value pairs. Row order can differ. A null observation cannot
-  be filled with zero. A title-only query must exclude metadata matches.
+  key and value pairs. A different chart type fails the chart check even
+  if its visible table has the right data. Row order can differ. A null
+  observation cannot be filled with zero. A title-only query must exclude
+  metadata matches.
 - `mismatch` identifies a different default, edit result, reading or data
   series. `review` marks an unrecognized presentation, ambiguous control
   or result requiring a person to interpret it. `notAdmitted` keeps an
