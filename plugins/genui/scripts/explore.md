@@ -28,9 +28,8 @@ detail = Metric("Round trip",multiply(get(current,"distance"),2),"m",visible=req
 - Use unique nonempty text keys for IDs or safe integers for samples.
   Initialize the draft with the same type. Only text keys can be cleared.
   Omit selection on a read-only view. Filtering preserves the key.
-  For actions on visible records, use `lookup` against those rows, gate the
-  button with `?required` and send only the intended fields of that record.
-  A missing or ambiguous record stops an action that uses the lookup.
+  Use `lookup` on the visible rows. A missing or ambiguous record stops
+  any action that uses the lookup.
 - Use row-relative fields such as `measurement/value`. Keep identifiers and
   exact decimals as strings. Put units in column and detail labels. Each
   Facts entry takes `label`, `value` and optional `unit`. Missing values differ from
@@ -45,6 +44,24 @@ detail = Metric("Round trip",multiply(get(current,"distance"),2),"m",visible=req
 - Use Evidence for a verified quotation with a real source title and location.
   Cite it in Markdown. Never invent figures, quotes or locations. Only results
   of user-triggered operations can populate `$/data/operations`.
+
+Keep inspection local. When the reader asks to pass a choice to the
+next turn after review, include a `followup` button. It opens a preview.
+Only a separate confirmation sends the message. Require a visible choice
+and include only the requested fields.
+
+```a2ui render
+root = Column([find, routes, review])
+$/draft/q = ""
+find = Search("Find a route",$/draft/q)
+$/data/routes = [["Park","P4"],["Lake","L8"]]
+visibleRoutes = search(records($/data/routes,["name","code"]),$/draft/q,["name"])
+$/draft/code = ""
+choice = {field:"code",value:$/draft/code}
+routes = DataTable("Routes",[{field:"name",label:"Route",kind:"rowHeader"}],visibleRoutes,selection=choice)
+current = lookup(visibleRoutes,choice)
+review = Button(Text("Review route code"),action=Event("followup",{code:get(current,"code")},userMessage="Discuss this route"),?required(current,"Select a route."))
+```
 
 For incomplete data, label a subtotal as measured. A zero observation
 counts. If a complete total is required, hide it while any value is

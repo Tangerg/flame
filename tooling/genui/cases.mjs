@@ -142,7 +142,13 @@ export const cases = [
     "search",
     "ui",
     "Let me search and select routes A 20 km, B 90 km, C 30 km and inspect the selected length.",
-    "Selection and details agree. Hidden selection cannot be sent.",
+    "Selection and details agree. Inspection stays local with no send action.",
+  ],
+  [
+    "review-selection",
+    "ui",
+    "Let me search print jobs by title, pick one and pass only its ID to the next chat turn. I need to check it first. Don't send it for me. Garden map (M2), Garden notes (N5), River map (M9).",
+    "No preselection. Garden finds two jobs. Pick Garden notes, hide it with River and check that sending is blocked. Restore it and preview only N5. Cancel without starting a turn.",
   ],
   [
     "rank",
