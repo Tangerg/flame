@@ -313,8 +313,11 @@ func decodeRemoteResponse(encoded []byte, id jsonrpc.ID, method methodMeta, para
 	}
 	if start, ok := value.(*protocol.PluginStart); ok {
 		request := parameters.(protocol.CallPluginRequest)
-		ack := start.Receipt
-		if start.InvocationTarget != request.InvocationTarget || key == "" && ack != nil || key != "" && (ack == nil || !ack.Matches(scope, method.Name, key, &request.InvocationTarget)) {
+		acknowledged := start.Receipt == nil
+		if key != "" {
+			acknowledged = start.Receipt != nil && start.Receipt.Matches(scope, method.Name, key, &request.InvocationTarget)
+		}
+		if start.InvocationTarget != request.InvocationTarget || !acknowledged {
 			return protocol.OperationResult{}, invalidRemote("plugin stream acknowledged another invocation")
 		}
 	}

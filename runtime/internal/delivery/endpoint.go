@@ -99,7 +99,7 @@ func (e *Endpoint) Scope(ctx context.Context) string {
 	return e.target.Store.StoreIdentity().Scope(ctx)
 }
 
-func (e *Endpoint) invoke(ctx context.Context, name Name, options protocol.CommandOptions, admit func(MethodMeta) (admittedParameters, protocol.Failure)) (result protocol.OperationResult) {
+func (e *Endpoint) invoke(ctx context.Context, name Name, options protocol.CommandOptions, read func(MethodMeta) (admittedParameters, protocol.Failure)) (result protocol.OperationResult) {
 	defer func() { logDefect(ctx, name, result.Failure) }()
 	decline := func(failure protocol.Failure) protocol.OperationResult {
 		if options.IdempotencyKey != "" {
@@ -107,10 +107,11 @@ func (e *Endpoint) invoke(ctx context.Context, name Name, options protocol.Comma
 		}
 		return failed(failure)
 	}
-	ctx, release, err := e.admit(ctx)
+	admitted, release, err := e.admit(ctx)
 	if err != nil {
 		return decline(toFailure(err))
 	}
+	ctx = admitted
 	defer func() {
 		if release != nil {
 			release()
@@ -123,42 +124,15 @@ func (e *Endpoint) invoke(ctx context.Context, name Name, options protocol.Comma
 	if failure := validateCallerIdentity(options); failure != nil {
 		return decline(failure)
 	}
-	parameters, failure := admit(method.Meta)
+	parameters, failure := read(method.Meta)
 	if failure != nil {
 		return decline(failure)
 	}
-	if err := frame.ContextError(ctx); err != nil {
-		return decline(toFailure(err))
+	authorized, failure := e.authorize(ctx, method.Meta, parameters, options)
+	if failure != nil {
+		return decline(failure)
 	}
-	size, err := parameters.members.RequestBytes(string(name), options)
-	if err != nil {
-		return decline(protocol.ProjectError(err))
-	}
-	extension := method.Meta.handling == pluginExtension
-	if size > MaxRPCBodyBytes {
-		if extension {
-			return decline(toFailure(protocol.ErrOperationLimited))
-		}
-		return decline(toFailure(protocol.ErrTooLarge))
-	}
-	ctx, err = e.authorizeBrowser(ctx, name, parameters.value)
-	if err != nil {
-		return decline(toFailure(err))
-	}
-	if options.IdempotencyNamespace != "" && options.IdempotencyNamespace != e.Scope(ctx) {
-		return decline(protocol.NewFailure(protocol.ErrScopeMismatch, "command scope does not identify this store and caller"))
-	}
-	if !extension {
-		if failure := validateMethodOptions(method.Meta, options); failure != nil {
-			return decline(failure)
-		}
-	}
-	if err := method.Meta.checkAudience(ctx); err != nil {
-		return decline(toFailure(err))
-	}
-	if err := e.target.checkComponentTarget(ctx, name, parameters.members, parameters.value); err != nil {
-		return decline(toFailure(err))
-	}
+	ctx = authorized
 	wait := options.WaitBudget()
 	publicKey := options.IdempotencyKey
 	key := operation.ScopedKey(ctx, publicKey)
@@ -180,26 +154,17 @@ func (e *Endpoint) invoke(ctx context.Context, name Name, options protocol.Comma
 		}
 		defer releaseKey()
 	}
-	if extension {
+	if method.Meta.handling == pluginExtension {
 		var recorded *plugin.Command
 		if publicKey != "" {
-			record, found, err := e.target.Store.InspectCommand(ctx, key)
-			if err != nil {
-				return decline(toFailure(err))
-			}
-			if found {
-				if failure := checkCommandIntent(record, parameters.fingerprint); failure != nil {
-					return failed(failure)
-				}
-				recorded = record.Plugin
+			if recorded, failure = e.recordedPluginCall(ctx, key, parameters.fingerprint); failure != nil {
+				return failed(failure)
 			}
 		}
-
-		prepared, err := e.target.resolvePlugin(ctx, method.Meta, parameters.value.(protocol.CallPluginRequest), recorded)
+		method, err = e.target.resolvePlugin(ctx, method.Meta, parameters.value.(protocol.CallPluginRequest), recorded)
 		if err != nil {
 			return decline(toFailure(err))
 		}
-		method = prepared
 		if failure := validateMethodOptions(method.Meta, options); failure != nil {
 			return decline(failure)
 		}
@@ -240,6 +205,56 @@ func (e *Endpoint) invoke(ctx context.Context, name Name, options protocol.Comma
 	result.Events = ownStream(ctx, method.Meta.Operation(), result.Events, release)
 	release = nil
 	return result
+}
+
+// authorize refuses a call that this caller may not make. The context that it
+// returns carries what a browser was granted.
+func (e *Endpoint) authorize(ctx context.Context, method MethodMeta, parameters admittedParameters, options protocol.CommandOptions) (context.Context, protocol.Failure) {
+	if err := frame.ContextError(ctx); err != nil {
+		return nil, toFailure(err)
+	}
+	size, err := parameters.members.RequestBytes(string(method.Name), options)
+	if err != nil {
+		return nil, protocol.ProjectError(err)
+	}
+	extension := method.handling == pluginExtension
+	if size > MaxRPCBodyBytes {
+		if extension {
+			return nil, toFailure(protocol.ErrOperationLimited)
+		}
+		return nil, toFailure(protocol.ErrTooLarge)
+	}
+	ctx, err = e.authorizeBrowser(ctx, method.Name, parameters.value)
+	if err != nil {
+		return nil, toFailure(err)
+	}
+	if options.IdempotencyNamespace != "" && options.IdempotencyNamespace != e.Scope(ctx) {
+		return nil, protocol.NewFailure(protocol.ErrScopeMismatch, "command scope does not identify this store and caller")
+	}
+	// The options of a plugin call are checked once its method is known.
+	if !extension {
+		if failure := validateMethodOptions(method, options); failure != nil {
+			return nil, failure
+		}
+	}
+	if err := method.checkAudience(ctx); err != nil {
+		return nil, toFailure(err)
+	}
+	if err := e.target.checkComponentTarget(ctx, method.Name, parameters.members, parameters.value); err != nil {
+		return nil, toFailure(err)
+	}
+	return ctx, nil
+}
+
+func (e *Endpoint) recordedPluginCall(ctx context.Context, key, fingerprint string) (*plugin.Command, protocol.Failure) {
+	record, found, err := e.target.Store.InspectCommand(ctx, key)
+	if err != nil {
+		return nil, toFailure(err)
+	}
+	if !found {
+		return nil, nil
+	}
+	return record.Plugin, checkCommandIntent(record, fingerprint)
 }
 
 func (m MethodMeta) needsReceipt(failure protocol.Failure) bool {

@@ -33,15 +33,18 @@ type catalogInterest struct {
 
 func (i catalogInterest) accepts(change catalogChange) bool {
 	topic := i.topic
-	if topic.Name != change.name || change.session != "" && topic.SessionID != "" && topic.SessionID != change.session || change.project != "" && topic.ProjectID != "" && change.project != topic.ProjectID {
+	// A side that names no session or project means all of them.
+	differs := func(changed, wanted string) bool { return changed != "" && wanted != "" && changed != wanted }
+	if topic.Name != change.name || differs(change.session, topic.SessionID) || differs(change.project, topic.ProjectID) {
 		return false
 	}
 	if change.root != "" && change.root != i.root {
 		return false
 	}
-	if topic.Source != nil {
+	if source := topic.Source; source != nil {
 		origin := change.source
-		return origin.InstallationID == topic.Source.InstallationID && origin.Release == topic.Source.Release && (origin.Contribution == "" || origin.Contribution == topic.Source.ContributionID)
+		sameRelease := origin.InstallationID == source.InstallationID && origin.Release == source.Release
+		return sameRelease && (origin.Contribution == "" || origin.Contribution == source.ContributionID)
 	}
 	return true
 }

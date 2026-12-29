@@ -2,6 +2,7 @@ package delivery
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"errors"
 
 	"github.com/Tangerg/flame/runtime/internal/application/integration/pluginbrowser"
@@ -241,11 +242,15 @@ func (h *handler) checkComponentTarget(ctx context.Context, name Name, members p
 			}
 		}
 	}
-	if name == RunsList && target.SessionID != "" && !members.StringEquals("/sessionId", target.SessionID) {
-		return protocol.ErrAudienceForbidden
-	}
-	if target.SessionID != "" && (members.Has("/sessionId") && !members.StringEquals("/sessionId", target.SessionID) || members.Has("/historyId") && !members.StringEquals("/historyId", target.HistoryID) || target.ItemID != "" && members.Has("/itemId") && !members.StringEquals("/itemId", target.ItemID)) {
-		return protocol.ErrAudienceForbidden
+	if target.SessionID != "" {
+		differs := func(field jsontext.Pointer, want string) bool {
+			return members.Has(field) && !members.StringEquals(field, want)
+		}
+		everyRun := name == RunsList && !members.Has("/sessionId")
+		otherItem := target.ItemID != "" && differs("/itemId", target.ItemID)
+		if everyRun || otherItem || differs("/sessionId", target.SessionID) || differs("/historyId", target.HistoryID) {
+			return protocol.ErrAudienceForbidden
+		}
 	}
 	switch name {
 	case WorkspaceChangesList, WorkspaceDiffGet, workspaceFilesSearch, workspaceFilesList, workspaceFilesPaths, workspaceFilesRead:
