@@ -6,6 +6,8 @@ export const zhTW: Record<string, string> = {
   "common.file.unreadable": "無法顯示",
   "common.file.sameLines": "內容沒有變更",
   "common.file.renamed": "原名",
+  "common.secret.show": "顯示輸入的內容",
+  "common.secret.hide": "隱藏輸入的內容",
   "common.cancel": "取消",
   "common.close": "關閉",
   "common.save": "儲存",

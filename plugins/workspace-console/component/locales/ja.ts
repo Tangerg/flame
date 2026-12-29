@@ -58,6 +58,8 @@ export const ja: Record<keyof typeof en, string> = {
   previewSelection: "選択範囲をプレビュー",
   previewOutput: "表示中の出力をプレビュー",
   closeFind: "検索を閉じる",
+  terminalControls: "ターミナルの操作",
+  directory: "作業ディレクトリ",
   terminal: "ターミナル",
   browser: "ブラウザー",
   choose: "ワークスペースがあるセッションを開いてください。",

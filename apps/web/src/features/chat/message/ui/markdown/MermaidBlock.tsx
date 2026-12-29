@@ -1,4 +1,3 @@
-import { iconGlyph } from "@/ui/icons/index";
 import * as stylex from "@stylexjs/stylex";
 import {
   startTransition,
@@ -12,15 +11,7 @@ import {
   useState,
 } from "react";
 import { useDebouncedValue } from "@tanstack/react-pacer";
-import {
-  LightboxDialog,
-  CodeCaption,
-  CodeFrame,
-  Icon,
-  ScrollFrame,
-  Tooltip,
-  useContentVisible,
-} from "@flame/ui";
+import { FigureViewer, CodeCaption, CodeFrame, ScrollFrame, useContentVisible } from "@flame/ui";
 import { CodeArtifact } from "@/ui/index";
 import { useCodeActionLabels } from "@/ui/atoms/codeActionLabels";
 import { measureMermaidRender } from "@/lib/metrics";
@@ -30,8 +21,8 @@ import { clsx } from "clsx";
 import { motion, radius, space, surface } from "@flame/ui/tokens.stylex";
 import { artifactFrame } from "@/ui/atoms/artifact-frame";
 import { useStepResize } from "@/ui/atoms/use-step-resize";
-import { MermaidViewer } from "@/features/chat/message/ui/markdown/MermaidViewer";
 import {
+  copyMermaidSvg,
   renderMermaid,
   type RenderedMermaidSvg,
 } from "@/features/chat/message/ui/markdown/mermaid";
@@ -52,14 +43,6 @@ const mb = stylex.create({
   stage: { maxHeight: "min(36rem, 70dvh)", overscrollBehavior: "contain auto" },
   // Pele already includes a gutter on both sides of its view box.
   canvas: { paddingBlockStart: space.s1, paddingBlockEnd: space.s4 },
-  viewerShell: {
-    width: "min(92vw, 1400px)",
-    height: "min(85dvh, 900px)",
-    maxWidth: "none",
-    maxHeight: "none",
-    padding: 0,
-    overflow: "hidden",
-  },
   pulse: {
     height: space.s8,
     width: space.s8,
@@ -94,7 +77,6 @@ export function MermaidBlock({ code }: Props) {
   const isSettling = code !== debouncedCode;
 
   const [rendered, setRendered] = useState<MermaidRenderResult | null>(null);
-  const [zoomed, setZoomed] = useState(false);
   const acceptRender = useEffectEvent(
     (requested: string, typesetting: ReadingTypography, result: MermaidRenderResult) => {
       if (requested !== code || requested !== debouncedCode || typesetting !== typography) return;
@@ -102,7 +84,6 @@ export function MermaidBlock({ code }: Props) {
       // the reader's synchronous resize measurements.
       startTransition(() => {
         setRendered(result);
-        if (result.status === "error") setZoomed(false);
       });
     },
   );
@@ -182,25 +163,20 @@ export function MermaidBlock({ code }: Props) {
           labels={{ ...labels, copy: t("message.mermaid.copy") }}
           wrappable={false}
         >
-          <LightboxDialog
-            open={zoomed}
-            onOpenChange={setZoomed}
-            title={t("markdown.diagram")}
-            styles={mb.viewerShell}
-            trigger={
-              <Tooltip.Button
-                aria-label={t("message.mermaid.enlarge")}
-                aria-haspopup="dialog"
-                variant="ghost"
-                isIconOnly
-                size="sm"
-              >
-                <Icon glyph={iconGlyph("maximize")} />
-              </Tooltip.Button>
-            }
+          <FigureViewer
+            label={t("markdown.diagram")}
+            labels={{
+              open: t("message.mermaid.enlarge"),
+              close: t("common.close"),
+              pan: t("message.mermaid.pan"),
+              zoomOut: t("message.mermaid.zoomOut"),
+              zoomIn: t("message.mermaid.zoomIn"),
+              fit: t("message.mermaid.fit"),
+              actualSize: t("message.media.centerActualSize"),
+            }}
           >
-            <MermaidViewer svg={svg} onClose={() => setZoomed(false)} />
-          </LightboxDialog>
+            <ExpandedDiagram svg={svg} />
+          </FigureViewer>
         </CodeCaption>
         <ScrollFrame
           ref={stage}
@@ -234,5 +210,19 @@ export function MermaidBlock({ code }: Props) {
 
   return (
     <CodeArtifact ref={presentationRef} sourceBodyRef={sourceBody} lang="mermaid" code={code} />
+  );
+}
+
+function ExpandedDiagram({ svg }: { svg: RenderedMermaidSvg }) {
+  const t = useT();
+  const id = useId().replace(/[^A-Za-z0-9_-]/g, "_");
+  const displayed = useMemo(() => copyMermaidSvg(svg, `viewer-${id}`), [svg, id]);
+  return (
+    <div
+      data-slot="mermaid-full"
+      role="img"
+      aria-label={t("markdown.diagram")}
+      dangerouslySetInnerHTML={{ __html: displayed }}
+    />
   );
 }

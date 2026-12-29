@@ -51,12 +51,13 @@ export interface SelectChoiceProps<Value extends string | number>
 /** One line of the list, whichever Base UI part owns the choice. */
 export function useSelectOption({
   label,
+  content,
   description,
   detail,
   disabled,
   fontFamily,
   preview,
-}: SelectOption<string | number>) {
+}: SelectOption<string | number> & { content?: ReactNode }) {
   const id = useId();
   const press = usePressFeedback({});
   const more = [description && `${id}-description`, detail && `${id}-detail`]
@@ -78,7 +79,7 @@ export function useSelectOption({
         {preview}
         <span className={selectListClasses.copy}>
           <span id={`${id}-label`} style={{ fontFamily }}>
-            {label}
+            {content ?? label}
           </span>
           {description && (
             <span

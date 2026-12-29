@@ -1,14 +1,16 @@
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import type { Translate } from "@flame/component-sdk";
 import {
   Button,
   Callout,
   CellJump,
-  isImeKey,
+  useCellGrid,
+  cellAddress,
+  cellInRange,
+  type CellRange,
   Metadata,
   PanelSection,
   Toolbar,
-  Input,
   ViewSwitcher,
 } from "@flame/ui";
 import { type CellValue } from "../contracts/content";
@@ -41,19 +43,13 @@ import {
   type CellOperation,
 } from "./sheets-draft";
 import {
-  Grid,
-  bounds,
+  SheetGrid,
   lockOf,
   pointOf,
   rangeText,
   readRange,
-  refOf,
   resolveCell,
   shownText,
-  within,
-  type CellRange,
-  type Entry,
-  type Point,
 } from "./sheets-grid";
 import { RevisionChanges, SheetChanges } from "./changes";
 import { WorkbookResults } from "./workbook-results";
@@ -67,7 +63,7 @@ const REFERENCE_CELLS = 200;
 function cellExcerpt(sheet: SheetView, range: CellRange, t: Translate): string {
   const cells = sheet.cells.flatMap((cell) => {
     const point = pointOf(cell.ref);
-    return within(range, point) ? [{ cell, ...point }] : [];
+    return cellInRange(range, point) ? [{ cell, ...point }] : [];
   });
   cells.sort((a, b) => a.row - b.row || a.column - b.column);
   const listed = cells.slice(0, REFERENCE_CELLS).map(({ cell }) => {
@@ -207,23 +203,22 @@ export function WorkbookStudio({
   dateTime: Intl.DateTimeFormat;
   t: Translate;
 }) {
-  const [editing, setEditing] = useState<Entry>();
+  const [missingCell, setMissingCell] = useState(false);
+  const grid = useCellGrid(() => {
+    setMissingCell(false);
+    handoff.clear();
+  });
   const live = useLiveEditor(state, {
     document,
     draft,
     onDraft,
     method: METHODS.sheets,
     schema: workbookLayoutSchema,
-    holding: editing !== undefined,
+    holding: !!grid.entry,
   });
   const { editedDraft, editable, dirty, apply, undo } = live;
   const handoff = useHandoff(state, live.document, t);
   const layout = live.read?.value;
-  const [missingCell, setMissingCell] = useState(false);
-  const [anchor, setAnchor] = useState<Point>({ row: 1, column: 1 });
-  const [focus, setFocus] = useState<Point>({ row: 1, column: 1 });
-  const entry = useRef<Entry | undefined>(undefined);
-  const grid = useRef<HTMLDivElement>(null);
   const sheet =
     layout?.sheets.find((entry) => entry.id === sheetId) ?? layout?.sheets[0];
   const edits = useMemo(() => {
@@ -257,30 +252,11 @@ export function WorkbookStudio({
       });
     if (changes.length) apply((current) => record(current, changes));
   };
-  const select = (next: Point, origin = next) => {
-    setMissingCell(false);
-    setFocus(next);
-    setAnchor(origin);
-    handoff.clear();
-  };
-  const edit = (next: Entry | undefined) => {
-    entry.current = next;
-    setEditing(next);
-  };
-  // Enter, Tab and blur can all end one entry; the first ends it.
-  const commit = (next?: Point) => {
-    const active = entry.current;
-    if (!active) return;
-    edit(undefined);
-    set([active.ref], parseEntry(active.text));
-    if (next) select(next);
-  };
   const visit = (target: SheetView, area: CellRange) => {
     setSheetId(target.id);
-    edit(undefined);
-    select(area.start, area.end);
-    grid.current?.focus({ preventScroll: true });
-    grid.current?.scrollIntoView({ block: "nearest" });
+    grid.select(area.start, area.end);
+    grid.ref.current?.focus({ preventScroll: true });
+    grid.ref.current?.scrollIntoView({ block: "nearest" });
   };
   const locate = (object: string) => {
     const { sheet: id, ref } = splitCellId(object);
@@ -293,7 +269,7 @@ export function WorkbookStudio({
     visit(target, area);
   };
   useFocus(link, layout && live.viewed, locate);
-  const range = bounds(anchor, focus);
+  const { range } = grid;
   const address = rangeText(range);
   const jump = (input: string) => {
     const separator = input.lastIndexOf("!");
@@ -313,12 +289,7 @@ export function WorkbookStudio({
     if (!target) return t("sheets.unknownSheet");
     visit(target, area);
   };
-  const focusRef = refOf(focus);
-  const barText =
-    editing?.ref === focusRef
-      ? editing.text
-      : entryText(edits.get(focusRef) ?? savedCell(focusRef)?.input);
-  const focusLock = sheet && lockOf(sheet, focus);
+  const focusRef = cellAddress(grid.focus);
 
   const describe = (operation: CellOperation, base: WorkbookLayout) => ({
     title: describeCellOperation(base, operation, t),
@@ -331,7 +302,7 @@ export function WorkbookStudio({
       <DraftReview
         t={t}
         live={live}
-        editor={grid}
+        editor={grid.ref}
         reconcile={reconcile}
         describe={describe}
       />
@@ -342,7 +313,7 @@ export function WorkbookStudio({
           document={live.document}
           target={sheet}
           start={range.start}
-          disabled={!editable || dirty || !!editing}
+          disabled={!editable || dirty || !!grid.entry}
           t={t}
         />
       )}
@@ -367,7 +338,7 @@ export function WorkbookStudio({
       {layout && sheet && (
         <Comments
           state={state}
-          editor={grid}
+          editor={grid.ref}
           document={live.document}
           selection={cellComment(sheet, focusRef, t)}
           describe={(object) => describeCell(layout, object, t)}
@@ -403,8 +374,7 @@ export function WorkbookStudio({
                 onValueChange={(value) => {
                   if (value === sheet.id) return;
                   setSheetId(value);
-                  edit(undefined);
-                  select({ row: 1, column: 1 });
+                  grid.select({ row: 1, column: 1 });
                 }}
               />
             ) : (
@@ -422,35 +392,13 @@ export function WorkbookStudio({
               onJump={jump}
             />
           </div>
-          <Input
-            aria-label={t("sheets.formula", { ref: focusRef })}
-            value={barText}
-            onChange={(event) =>
-              edit({ ref: focusRef, text: event.target.value, source: "bar" })
-            }
-            onBlur={() => commit()}
-            onKeyDown={(event) => {
-              if (event.defaultPrevented || isImeKey(event.nativeEvent)) return;
-              if (event.key === "Enter") {
-                event.preventDefault();
-                commit();
-              } else if (event.key === "Escape") edit(undefined);
-            }}
-            readOnly={(!editable && editing?.source !== "bar") || !!focusLock}
-          />
-          {focusLock && <Metadata>{t(`sheets.locked.${focusLock}`)}</Metadata>}
-          <Grid
+          <SheetGrid
             grid={grid}
             sheet={sheet}
             edits={edits}
-            anchor={anchor}
-            focus={focus}
-            editing={editing}
-            editable={editable}
-            onSelect={(point, extend) => select(point, extend ? anchor : point)}
-            onEdit={edit}
-            onCommit={commit}
-            onClear={() =>
+            readOnly={!editable}
+            onCommit={(address, text) => set([address], parseEntry(text))}
+            onClear={(area) =>
               // Blank cells stay blank, so only cells holding content change.
               set(
                 [
@@ -458,7 +406,7 @@ export function WorkbookStudio({
                     ...sheet.cells.map((cell) => cell.ref),
                     ...edits.keys(),
                   ]),
-                ].filter((ref) => within(range, pointOf(ref))),
+                ].filter((ref) => cellInRange(area, pointOf(ref))),
                 { type: "blank" },
               )
             }

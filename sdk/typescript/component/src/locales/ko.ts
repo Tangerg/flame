@@ -6,6 +6,8 @@ export const ko: Record<string, string> = {
   "common.file.unreadable": "표시할 수 없음",
   "common.file.sameLines": "줄 변경 없음",
   "common.file.renamed": "이전 이름:",
+  "common.secret.show": "입력한 값 표시",
+  "common.secret.hide": "입력한 값 숨기기",
   "common.cancel": "취소",
   "common.close": "닫기",
   "common.save": "저장",

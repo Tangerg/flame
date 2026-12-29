@@ -1,13 +1,9 @@
+import { shortcutLabel, type ShortcutEdit, type ShortcutReplacement } from "@flame/ui";
 import { useMemo } from "react";
 import { z } from "zod";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import {
-  detectPlatform,
-  formatForDisplay,
-  normalizeHotkey,
-  validateHotkey,
-} from "@tanstack/hotkeys";
+import { normalizeHotkey, validateHotkey } from "@tanstack/hotkeys";
 import { rehydrateOrDefault } from "@/lib/persistedStore";
 import { type Paired } from "@/lib/persistedStore";
 import { type Label } from "@/lib/i18n/index";
@@ -22,18 +18,10 @@ const STORAGE_KEY = "flame.hotkey-overrides";
 
 type Overrides = Readonly<Record<string, string | null>>;
 
-export type ShortcutEdit = { kind: "assign"; combo: string | null } | { kind: "restore" };
-
 type ShortcutOwner =
-  | { kind: "command"; commandId: string; label: Label }
-  | { kind: "fixed"; label?: Label };
+  { kind: "command"; commandId: string; label: Label } | { kind: "fixed"; label?: Label };
 
-export type ShortcutConflict = { combo: string; owner: ShortcutOwner };
-
-export interface ShortcutReplacement {
-  commandId: string;
-  combo: string;
-}
+type ShortcutConflict = { combo: string; owner: ShortcutOwner };
 
 interface ShortcutOverridesState {
   overrides: Overrides;
@@ -99,11 +87,9 @@ export const useShortcutOverrides = create<ShortcutOverridesState>()(
         const { overrides } = get();
         const next = { ...overrides };
         if (combo !== undefined) {
-          const owner = shortcutOwners(
-            commands,
-            lookupExtensionPoint(SHORTCUT),
-            overrides,
-          ).get(combo);
+          const owner = shortcutOwners(commands, lookupExtensionPoint(SHORTCUT), overrides).get(
+            combo,
+          );
           if (
             owner &&
             (owner.kind === "fixed" ||
@@ -154,13 +140,6 @@ export function useEffectiveCommands(): CommandSpec[] {
 
 export function useCommandCombo(commandId: string): string | undefined {
   return useEffectiveCommands().find((command) => command.id === commandId)?.combo;
-}
-
-// macOS writes a shortcut as one run of symbols; the library separates them with spaces.
-export function shortcutLabel(combo: string): string {
-  return formatForDisplay(normalizeHotkey(combo), {
-    separatorToken: detectPlatform() === "mac" ? "" : undefined,
-  });
 }
 
 export function useCommandShortcutLabel(commandId: string): string | undefined {

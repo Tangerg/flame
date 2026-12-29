@@ -345,6 +345,8 @@ export const es = {
   "docs.table": "Tabla",
   "docs.other": "Bloque {{element}}",
   "docs.actions": "Acciones del bloque",
+  "docs.navigate":
+    "Usa las flechas arriba y abajo para seleccionar un bloque. Inicio y Fin llevan al primero y al último.",
   "docs.keyboard": "Intro aplica el cambio al borrador. Esc lo cancela.",
   "docs.op.deleteBlock": "Eliminar bloque",
   "slides.title": "Editor de diapositivas",
@@ -385,7 +387,7 @@ export const es = {
   "slides.hidden": "Oculta",
   "slides.canvas": "Lienzo de la diapositiva {{number}}",
   "slides.keyboard":
-    "Las flechas mueven el elemento seleccionado, Mayús lo mueve una pulgada, Supr lo elimina y Esc quita la selección.",
+    "Las flechas mueven el elemento seleccionado. Alt y las flechas cambian su tamaño. Mantén pulsada Mayús para ajustar de pulgada en pulgada. Supr elimina el elemento y Esc anula la selección.",
   "slides.elements": "Elementos de esta diapositiva",
   "slides.noFrame": "sin posición",
   "slides.changed": "Modificado",

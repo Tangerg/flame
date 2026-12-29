@@ -20,13 +20,6 @@ export function cell(text: string): CellValue {
   return { type: "string", value: text };
 }
 
-export function columnName(index: number): string {
-  let name = "";
-  for (let value = index + 1; value; value = Math.floor((value - 1) / 26))
-    name = String.fromCharCode(65 + ((value - 1) % 26)) + name;
-  return name;
-}
-
 export type EditMode = "item" | "append" | "advanced";
 
 export type InspectionItem = Inspection["items"][number];

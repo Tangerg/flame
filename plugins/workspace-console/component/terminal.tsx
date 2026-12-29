@@ -47,6 +47,7 @@ import {
 import {
   Button,
   ConfirmDialog,
+  ContextBar,
   DialogPresence,
   EmptyState,
   FindBar,
@@ -574,91 +575,101 @@ function TerminalPane({
           />
         </div>
       ) : (
-        <div style={{ ...styles.toolbar, gap: space.s1 }}>
-          <span title={cwd} style={styles.directory}>
-            <Icon glyph={Folder} size="sm" style={{ flexShrink: 0 }} />
-            <bdi style={styles.directoryName}>
-              {split && title + " · "}
-              {workspaceLabels([cwd]).get(cwd) ?? cwd}
-            </bdi>
-          </span>
-          {last && (
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={(event) =>
-                capture(
-                  event.currentTarget,
-                  t("command") + " · " + t("status") + " " + last.status,
-                  last.clipped ? t("clipped") + "\n" + last.text : last.text,
-                  last.directory,
-                )
-              }
-            >
-              {t("status")} {last.status}
-            </Button>
-          )}
-          {hasScreen && (
-            <Tooltip.Button
-              size="sm"
-              variant="ghost"
-              isIconOnly
-              aria-label={t("find")}
-              onClick={() => showFind()}
-            >
-              <Icon glyph={Search} />
-            </Tooltip.Button>
-          )}
-          {!ready && (
-            <Button
-              ref={connectionButton}
-              size="sm"
-              variant={detached ? "primary" : "tertiary"}
-              onClick={detached ? reconnect : startNew}
-              autoFocus={visible && !state}
-              isPending={connecting}
-            >
-              {connecting
-                ? t("opening")
-                : detached
-                  ? t("reconnect")
-                  : t("openTerminal")}
-            </Button>
-          )}
-          {hasScreen && (
-            <MoreMenu ref={actions} label={t("more") + " · " + title}>
-              <MoreMenu.Item
-                icon={FontDecrease}
-                label={t("decreaseText")}
-                disabled={fontSize <= 9}
-                closeOnClick={false}
-                onClick={() => setFontSize((n) => n - 1)}
-              />
-              <MoreMenu.Item
-                icon={FontIncrease}
-                label={t("increaseText")}
-                disabled={fontSize >= 28}
-                closeOnClick={false}
-                onClick={() => setFontSize((n) => n + 1)}
-              />
-              {ready && (
-                <MoreMenu.Item
-                  icon={Unplug}
-                  label={t("detach")}
-                  onClick={() => send({ type: "detach" })}
-                />
+        <ContextBar
+          label={t("terminalControls")}
+          actions={
+            <>
+              {last && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={(event) =>
+                    capture(
+                      event.currentTarget,
+                      t("command") + " · " + t("status") + " " + last.status,
+                      last.clipped
+                        ? t("clipped") + "\n" + last.text
+                        : last.text,
+                      last.directory,
+                    )
+                  }
+                >
+                  {t("status")} {last.status}
+                </Button>
               )}
-              {ready && (
-                <MoreMenu.Item
-                  icon={SquareStop}
-                  label={t("close")}
-                  variant="danger"
-                  onAfterClose={() => setStopping(true)}
-                />
+              {hasScreen && (
+                <Tooltip.Button
+                  size="sm"
+                  variant="ghost"
+                  isIconOnly
+                  aria-label={t("find")}
+                  onClick={() => showFind()}
+                >
+                  <Icon glyph={Search} />
+                </Tooltip.Button>
               )}
-            </MoreMenu>
-          )}
-        </div>
+              {!ready && (
+                <Button
+                  ref={connectionButton}
+                  size="sm"
+                  variant={detached ? "primary" : "tertiary"}
+                  onClick={detached ? reconnect : startNew}
+                  autoFocus={visible && !state}
+                  isPending={connecting}
+                >
+                  {connecting
+                    ? t("opening")
+                    : detached
+                      ? t("reconnect")
+                      : t("openTerminal")}
+                </Button>
+              )}
+              {hasScreen && (
+                <MoreMenu ref={actions} label={t("more") + " · " + title}>
+                  <MoreMenu.Item
+                    icon={FontDecrease}
+                    label={t("decreaseText")}
+                    disabled={fontSize <= 9}
+                    closeOnClick={false}
+                    onClick={() => setFontSize((n) => n - 1)}
+                  />
+                  <MoreMenu.Item
+                    icon={FontIncrease}
+                    label={t("increaseText")}
+                    disabled={fontSize >= 28}
+                    closeOnClick={false}
+                    onClick={() => setFontSize((n) => n + 1)}
+                  />
+                  {ready && (
+                    <MoreMenu.Item
+                      icon={Unplug}
+                      label={t("detach")}
+                      onClick={() => send({ type: "detach" })}
+                    />
+                  )}
+                  {ready && (
+                    <MoreMenu.Item
+                      icon={SquareStop}
+                      label={t("close")}
+                      variant="danger"
+                      onAfterClose={() => setStopping(true)}
+                    />
+                  )}
+                </MoreMenu>
+              )}
+            </>
+          }
+        >
+          <ContextBar.Item
+            icon={Folder}
+            label={t("directory")}
+            fullValue={cwd}
+            value={
+              (split ? title + " · " : "") +
+              (workspaceLabels([cwd]).get(cwd) ?? cwd)
+            }
+          />
+        </ContextBar>
       )}
       <DialogPresence>
         {stopping && ready && (

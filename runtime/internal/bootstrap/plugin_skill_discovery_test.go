@@ -78,7 +78,6 @@ func TestWaitingRunKeepsTheSkillsItStartedWith(t *testing.T) {
 				chat.ToolCall{Name: string(builtin.LoadSkill), Arguments: `{"name":"verify"}`})
 			writeSkillDocument(t, f.cfg.skillsUserDir, personal)
 			installed := poMCPActivate(f.poMCPRuntime, filepath.Join(firstPartyPackages, "skills"))
-			f.awaitBackend(installed.ID, protocol.BackendRunning)
 			run := f.start()
 			awaitBoundary(t, run.events, "the question")
 			question := f.pendingRequest(run.id, protocol.RequestQuestion)
@@ -107,8 +106,7 @@ func TestRunReadsSkillsFromItsSelectedDirectory(t *testing.T) {
 			root := f.workspace()
 			library := skilldocument.RepositoryDirectory(root)
 			writeSkillDocument(t, library, "Selected instructions.")
-			installed := poMCPActivate(f.poMCPRuntime, filepath.Join(firstPartyPackages, "skills"))
-			f.awaitBackend(installed.ID, protocol.BackendRunning)
+			poMCPActivate(f.poMCPRuntime, filepath.Join(firstPartyPackages, "skills"))
 			prior := filepath.Join(t.TempDir(), "selected")
 			substitute := t.TempDir()
 			switch change {

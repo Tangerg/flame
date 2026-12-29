@@ -1,5 +1,15 @@
-import { useState } from "react";
-import { Diagram, Flow, FormField, Playback, RecordGroup, type DiagramShape } from "@flame/ui";
+import { useRef, useState } from "react";
+import {
+  Diagram,
+  Flow,
+  FormField,
+  FrameCanvas,
+  Playback,
+  RecordGroup,
+  Select,
+  type CanvasItem,
+  type DiagramShape,
+} from "@flame/ui";
 import { foundationMessages } from "./foundationMessages";
 import { foundationViews as views } from "./foundationVariants";
 import type { LabExampleProps, LabLocale } from "./story";
@@ -130,6 +140,83 @@ function Measurement({
         />
       )}
     </div>
+  );
+}
+
+export function FrameCanvasExample({ locale, variant, observe }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const picker = useRef<HTMLButtonElement>(null);
+  const readOnly = variant === views.readOnly.id;
+  const [selected, setSelected] = useState<string>("map");
+  const [items, setItems] = useState<CanvasItem[]>([
+    {
+      key: "title",
+      label: copy.readerTitle,
+      fill: "plain",
+      frame: { x: 30, y: 18, width: 280, height: 42 },
+    },
+    { key: "photo", label: copy.viewPictures, frame: { x: 30, y: 78, width: 286, height: 212 } },
+    {
+      key: "map",
+      label: copy.viewMap,
+      fill: "accent",
+      frame: { x: 356, y: 50, width: 218, height: 132 },
+      rotation: variant === views.rotated.id ? -15 : 0,
+    },
+    {
+      key: "data",
+      label: copy.viewReadings,
+      fill: "muted",
+      frame: { x: 356, y: 220, width: 218, height: 70 },
+    },
+  ]);
+  function select(key: string | null) {
+    setSelected(key ?? "all");
+    if (key === null) picker.current?.focus();
+    observe("selection", key);
+  }
+  return (
+    <RecordGroup>
+      <FrameCanvas
+        label={copy.frameLayout}
+        description={readOnly ? undefined : copy.frameKeys}
+        width={620}
+        height={320}
+        items={items}
+        selectedKey={selected === "all" ? undefined : selected}
+        onSelectionChange={select}
+        onFrameChange={
+          readOnly
+            ? undefined
+            : (key, frame) => {
+                setItems(items.map((item) => (item.key === key ? { ...item, frame } : item)));
+                observe(
+                  "frame",
+                  `${key} · ${frame.x}, ${frame.y} · ${frame.width} × ${frame.height}`,
+                );
+              }
+        }
+        onDelete={
+          readOnly
+            ? undefined
+            : (key) => {
+                setItems(items.filter((item) => item.key !== key));
+                select(null);
+                observe("delete", key);
+              }
+        }
+      />
+      <Select
+        ref={picker}
+        aria-label={copy.selectionValue}
+        options={[
+          { value: "all", label: copy.frameLayout },
+          ...items.map(({ key, label }) => ({ value: key, label })),
+        ]}
+        value={selected}
+        onValueChange={select}
+      />
+    </RecordGroup>
   );
 }
 

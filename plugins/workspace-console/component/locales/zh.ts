@@ -57,6 +57,8 @@ export const zh: Record<keyof typeof en, string> = {
   previewSelection: "预览选区",
   previewOutput: "预览可见输出",
   closeFind: "关闭查找",
+  terminalControls: "终端操作",
+  directory: "工作目录",
   terminal: "终端",
   browser: "浏览器",
   choose: "打开有工作区的会话后使用此视图。",

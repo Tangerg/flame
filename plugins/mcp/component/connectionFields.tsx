@@ -7,6 +7,7 @@ import {
   FormField,
   FormGroup,
   Input,
+  SecretField,
   TextArea,
   vocab,
 } from "@flame/ui";
@@ -79,10 +80,8 @@ function PairRows({
                 ? "mcp.form.secret.stored"
                 : "mcp.form.rows.value",
             ),
-            ...LITERAL_INPUT,
             value: row.value ?? "",
             disabled,
-            ...stylex.props(vocab.mono),
           };
           const write = (text: string) =>
             update({
@@ -105,9 +104,9 @@ function PairRows({
                 {...stylex.props(vocab.mono)}
               />
               {field === "headers" ? (
-                <Input
-                  type="password"
-                  autoComplete="off"
+                <SecretField
+                  showLabel={t("common.secret.show")}
+                  hideLabel={t("common.secret.hide")}
                   {...value}
                   onChange={(event) => write(event.currentTarget.value)}
                 />
@@ -115,6 +114,8 @@ function PairRows({
                 <TextArea
                   rows={1}
                   {...value}
+                  {...LITERAL_INPUT}
+                  {...stylex.props(vocab.mono)}
                   onChange={(event) => write(event.currentTarget.value)}
                 />
               )}
@@ -166,10 +167,9 @@ export function HttpFields(props: ConnectionFieldsProps) {
           )
         }
       >
-        <Input
-          type="password"
-          {...LITERAL_INPUT}
-          autoComplete="off"
+        <SecretField
+          showLabel={t("common.secret.show")}
+          hideLabel={t("common.secret.hide")}
           value={authorization ?? ""}
           onChange={(event) =>
             enter({
@@ -179,7 +179,6 @@ export function HttpFields(props: ConnectionFieldsProps) {
           }
           placeholder={placeholder}
           disabled={disabled}
-          {...stylex.props(vocab.mono)}
         />
       </FormField>
       <PairRows field="headers" {...props} />

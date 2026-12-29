@@ -1,9 +1,12 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { Commands, Database } from "@flame/backend-sdk/sqlite";
 import {
   Backend,
   Capability,
   canonicalJSON,
+  dataDirectory,
   originalCommand,
   parseJSON,
   type CallContext,
@@ -21,42 +24,51 @@ const contract = new Capability(
 );
 const backend = new Backend();
 backend.contribute("probe", contract);
-let runtime: RuntimeClient | undefined;
-// This fixture retains nothing, so a lost answer leaves the call unknown.
-backend.onSetup((context) => {
-  runtime = context.runtime;
-  return { read: () => ({}), refuse() {} };
-});
-function host(): RuntimeClient {
+backend.onSetup(({ runtime, lifetime }, handlers) => {
   if (!runtime) throw new Error("fixture: the Runtime import is required");
-  return runtime;
-}
-backend.implement(
-  contract.portable.method("fixture.usage"),
-  (value) => value as { from: string },
-  (context, input) => {
-    if (context.command)
-      throw new Error("fixture: a query cannot be settled as a command");
-    return host()["usage.report"]!(input, {
-      signal: context.signal,
-      invocation: context.invocation,
-    });
-  },
-);
-backend.commandTool(
-  {
-    name: "usage_probe",
-    title: "Read usage details",
-    description: "Read the calling Runtime accounting evidence.",
-    inputSchema: { type: "object", additionalProperties: false },
-  },
-  {
-    execute: capturedOwner,
-    result: (text) => ({ output: { content: [{ kind: "text", text }] } }),
-  },
-);
+  const db = Database.open(join(dataDirectory(), "probe.db"), [
+    Commands.schema,
+  ]);
+  lifetime.cleanup(() => db.close(), "probe receipts");
+  const commands = new Commands(db);
 
-async function capturedOwner(context: CallContext): Promise<string> {
+  handlers.implement(
+    contract.portable.method("fixture.usage"),
+    (value) => value as { from: string },
+    (context, input) => {
+      if (context.command)
+        throw new Error("fixture: a query cannot be settled as a command");
+      return runtime["usage.report"]!(input, {
+        signal: context.signal,
+        invocation: context.invocation,
+      });
+    },
+  );
+  handlers.commandTool(
+    {
+      name: "usage_probe",
+      title: "Read usage details",
+      description: "Read the calling Runtime accounting evidence.",
+      inputSchema: { type: "object", additionalProperties: false },
+    },
+    {
+      execute: (context) =>
+        commands.invokeAfter(
+          context,
+          () => capturedOwner(context, runtime),
+          (text) => text,
+        ),
+      result: (text) => ({ output: { content: [{ kind: "text", text }] } }),
+    },
+  );
+  return commands;
+});
+export default backend;
+
+async function capturedOwner(
+  context: CallContext,
+  runtime: RuntimeClient,
+): Promise<string> {
   if (
     context.invocation?.origin !== "model" ||
     context.invocation.target.scope !== "installation" ||
@@ -72,10 +84,10 @@ async function capturedOwner(context: CallContext): Promise<string> {
   )
     throw new Error("fixture: cannot retain the original tool request");
   const call = { signal: context.signal, invocation: context.invocation };
-  const discovery = (await host()["runtime.describe"]!({}, call)) as {
+  const discovery = (await runtime["runtime.describe"]!({}, call)) as {
     instanceId: string;
   };
-  const summary = await host()["usage.report"]!({}, call);
+  const summary = await runtime["usage.report"]!({}, call);
   return (
     "captured-tool-owner:" +
     discovery.instanceId +
@@ -87,4 +99,3 @@ async function capturedOwner(context: CallContext): Promise<string> {
     canonicalJSON(summary)
   );
 }
-export default backend;

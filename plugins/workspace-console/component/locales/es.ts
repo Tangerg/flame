@@ -57,6 +57,8 @@ export const es: Record<keyof typeof en, string> = {
   previewSelection: "Vista previa de la selección",
   previewOutput: "Vista previa de la salida visible",
   closeFind: "Cerrar búsqueda",
+  terminalControls: "Controles del terminal",
+  directory: "Directorio de trabajo",
   terminal: "Terminal",
   browser: "Navegador",
   choose: "Abre una sesión con un espacio de trabajo.",

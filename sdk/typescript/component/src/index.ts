@@ -1012,3 +1012,20 @@ export function useRuntimeSnapshot<T>(
     reload: () => setAttempt((current) => current + 1),
   };
 }
+
+export function useLocalFolderPaths(context: WorkbenchContext) {
+  return useRuntimeSnapshot(
+    context,
+    [{ name: "workspaces" }],
+    async (signal) => {
+      const folders = await context.runtime.workspaces
+        .list({}, signal)
+        .autoPagingToArray();
+      return folders.flatMap(({ kind, state, root }) =>
+        kind === "local" && state === "ready" && root.hostPath
+          ? [root.hostPath]
+          : [],
+      );
+    },
+  );
+}

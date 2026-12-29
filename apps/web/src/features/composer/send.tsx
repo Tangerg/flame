@@ -2,10 +2,9 @@ import { FolderOpen } from "@flame/icons/react";
 import { useComposer } from "@/features/composer/public/composer";
 import { use } from "react";
 import { useExtensionPoint } from "@/extensions/selectors/extensions";
-import { shortcutLabel } from "@/features/command/public/shortcutOverrides";
 import { COMPOSER_KEY_BINDING } from "@/features/composer/public/extensionPoints";
 import { ComposerCapabilities } from "@/features/composer/ui/composerCapabilities";
-import { DraftActions } from "@flame/ui";
+import { DraftActions, shortcutLabel } from "@flame/ui";
 import {
   useCurrentRootMaterial,
   useIsRunOpening,

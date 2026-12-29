@@ -59,7 +59,6 @@ Use the current test command.
 	r := poMCPOpen(t, cfg)
 	r.startWorkers()
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "skills"))
-	r.awaitBackend(installed.ID, protocol.BackendRunning)
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Learn a Skill revision"}}, fixtureCommandKey("session")).(*protocol.SessionInfo)
 	proposed := watchPluginData(r, installed.source("skills-provider"))
 	for index := range attempts * runsPerAttempt {

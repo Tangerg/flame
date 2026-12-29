@@ -349,6 +349,8 @@ export const fr = {
   "docs.table": "Tableau",
   "docs.other": "Bloc {{element}}",
   "docs.actions": "Actions du bloc",
+  "docs.navigate":
+    "Sélectionnez un bloc avec les flèches haut et bas. Début et Fin passent au premier et au dernier bloc.",
   "docs.keyboard":
     "Entrée applique la modification au brouillon. Échap l’annule.",
   "docs.op.deleteBlock": "Supprimer le bloc",
@@ -391,7 +393,7 @@ export const fr = {
   "slides.hidden": "Masquée",
   "slides.canvas": "Canevas de la diapositive {{number}}",
   "slides.keyboard":
-    "Les flèches déplacent l’élément sélectionné, Maj d’un pouce, Suppr le retire et Échap annule la sélection.",
+    "Les flèches déplacent l’élément sélectionné. Alt et les flèches le redimensionnent. Maintenez Maj pour procéder par pas d’un pouce. Suppr efface l’élément et Échap le désélectionne.",
   "slides.elements": "Éléments de cette diapositive",
   "slides.noFrame": "sans position",
   "slides.changed": "Modifié",

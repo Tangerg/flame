@@ -22,8 +22,7 @@ func TestInstalledToolEntryReachesDeclaredAnalyzerDependency(t *testing.T) {
 		r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, true), fixtureCommandKey("enable-"+key))
 		return r.pluginInstallation(installed.ID)
 	}
-	analyzer := activate(reviewAuthorPackage(t, "review-analyzer"), "analyzer")
-	r.awaitBackend(analyzer.ID, protocol.BackendRunning)
+	activate(reviewAuthorPackage(t, "review-analyzer"), "analyzer")
 	reviews := activate(reviewExamplePackage(t), "reviews")
 	r.awaitTools(reviews.ID, toolCount(3))
 

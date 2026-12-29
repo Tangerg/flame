@@ -60,6 +60,23 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationControls").then((module) => ({ default: module.IconOnlyButtonExample })),
   },
   {
+    id: "shortcut-keys",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "ShortcutKeys", "zh-CN": "组合键 ShortcutKeys" },
+    summary: {
+      en: "Read platform key names in separate caps or on one line beside a command.",
+      "zh-CN": "查看当前平台的按键名，比较独立键帽和行尾简写。",
+    },
+    group: groups.controls,
+    source: "packages/ui/src/shortcut-keys.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.styles, views.compact],
+    load: () =>
+      import("./foundationShortcuts").then((module) => ({ default: module.ShortcutKeysExample })),
+  },
+  {
     id: "input",
     kind: "component",
     panel: "foundation",
@@ -301,6 +318,47 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationControls").then((module) => ({ default: module.SuggestFieldExample })),
   },
   {
+    id: "secret-field",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "SecretField", "zh-CN": "密钥输入框 SecretField" },
+    summary: {
+      en: "Check a draft key, then press Escape or move focus out of the field to mask it.",
+      "zh-CN": "临时查看输入的密钥，按 Escape 或移出焦点后重新遮住。",
+    },
+    group: groups.controls,
+    source: "packages/ui/src/secret-field.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.editable, views.stored, views.invalid, views.disabled],
+    load: () =>
+      import("./foundationControls").then((module) => ({ default: module.SecretFieldExample })),
+  },
+  {
+    id: "folder-field",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "FolderField", "zh-CN": "目录输入框 FolderField" },
+    summary: {
+      en: "Enter any path or choose a known folder by its name or location.",
+      "zh-CN": "直接输入路径，或按名称和位置查找已知目录。",
+    },
+    group: groups.controls,
+    source: "packages/ui/src/folder-field.tsx",
+    width: CONTROL_WIDTH,
+    height: READING_HEIGHT,
+    variants: [
+      views.editable,
+      views.folderTwins,
+      views.unicode,
+      views.empty,
+      views.invalid,
+      views.disabled,
+    ],
+    load: () =>
+      import("./foundationControls").then((module) => ({ default: module.FolderFieldExample })),
+  },
+  {
     id: "time-field",
     kind: "component",
     panel: "foundation",
@@ -316,6 +374,23 @@ export const foundationStories: readonly LabStory[] = [
     variants: [views.editable, views.disabled],
     load: () =>
       import("./foundationControls").then((module) => ({ default: module.TimeFieldExample })),
+  },
+  {
+    id: "color-palette",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "ColorPalette", "zh-CN": "色板 ColorPalette" },
+    summary: {
+      en: "Use the arrow keys to try presets, enter a hex value, or open the system color picker.",
+      "zh-CN": "用方向键选择预设色，也可以输入色值或打开系统取色器。",
+    },
+    group: groups.controls,
+    source: "packages/ui/src/color-palette.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.preset, views.custom, views.wrapped],
+    load: () =>
+      import("./foundationControls").then((module) => ({ default: module.ColorPaletteExample })),
   },
   {
     id: "color-field",
@@ -1135,6 +1210,23 @@ export const foundationStories: readonly LabStory[] = [
     variants: [views.scrolling, views.filtered, views.compact, views.noMatches],
     load: () =>
       import("./foundationLists").then((module) => ({ default: module.InlineAutocompleteExample })),
+  },
+  {
+    id: "shortcut-list",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "ShortcutList", "zh-CN": "快捷键列表 ShortcutList" },
+    summary: {
+      en: "Record a new shortcut or resolve a conflict when resetting one.",
+      "zh-CN": "录入快捷键，试试恢复默认值时如何处理冲突。",
+    },
+    group: groups.lists,
+    source: "packages/ui/src/shortcut-list.tsx",
+    width: READING_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.editable, views.stored],
+    load: () =>
+      import("./foundationShortcuts").then((module) => ({ default: module.ShortcutListExample })),
   },
   {
     id: "search-list",
@@ -1973,6 +2065,23 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationNavigation").then((module) => ({ default: module.ItemStepperExample })),
   },
   {
+    id: "context-bar",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "ContextBar", "zh-CN": "上下文栏 ContextBar" },
+    summary: {
+      en: "Change a location, inspect the full value of a short name and reach related actions.",
+      "zh-CN": "切换位置，查看短名称对应的完整值，使用右侧操作。",
+    },
+    group: groups.navigation,
+    source: "packages/ui/src/context-bar.tsx",
+    width: READING_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.editable, views.readOnly, views.wideName, views.withActions, views.empty],
+    load: () =>
+      import("./foundationNavigation").then((module) => ({ default: module.ContextBarExample })),
+  },
+  {
     id: "view-switcher",
     kind: "component",
     panel: "foundation",
@@ -2055,6 +2164,22 @@ export const foundationStories: readonly LabStory[] = [
     load: () => import("./foundationData").then((module) => ({ default: module.TableExample })),
   },
   {
+    id: "cell-grid",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "CellGrid", "zh-CN": "单元格网格 CellGrid" },
+    summary: {
+      en: "Select a range with Shift and the arrow keys. Edit in the cell or in the field above it.",
+      "zh-CN": "用 Shift 和方向键扩展选区，在格内或上方的内容栏编辑。",
+    },
+    group: groups.data,
+    source: "packages/ui/src/cell-grid.tsx",
+    width: READING_WIDTH,
+    height: 500,
+    variants: [views.editable, views.lockedCells, views.scrolling, views.readOnly],
+    load: () => import("./foundationData").then((module) => ({ default: module.CellGridExample })),
+  },
+  {
     id: "number-matrix",
     kind: "component",
     panel: "foundation",
@@ -2120,6 +2245,23 @@ export const foundationStories: readonly LabStory[] = [
     height: READING_HEIGHT,
     variants: [views.gaps, views.intervals, views.compact],
     load: () => import("./foundationPlots").then((module) => ({ default: module.PlotExample })),
+  },
+  {
+    id: "frame-canvas",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "FrameCanvas", "zh-CN": "对象画布 FrameCanvas" },
+    summary: {
+      en: "Select a frame, move it or resize it with the pointer or keyboard.",
+      "zh-CN": "选择对象，用指针或键盘移动和调整大小。",
+    },
+    group: groups.data,
+    source: "packages/ui/src/frame-canvas.tsx",
+    width: READING_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.editable, views.rotated, views.readOnly],
+    load: () =>
+      import("./foundationPlayback").then((module) => ({ default: module.FrameCanvasExample })),
   },
   {
     id: "diagram",
@@ -2499,6 +2641,23 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationSelection").then((module) => ({ default: module.SelectionBarExample })),
   },
   {
+    id: "block-editor",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "BlockEditor", "zh-CN": "分段编辑 BlockEditor" },
+    summary: {
+      en: "Select a paragraph, edit it in place or restore a deletion.",
+      "zh-CN": "选中段落，就地编辑或恢复删除的内容。",
+    },
+    group: groups.reading,
+    source: "packages/ui/src/block-editor.tsx",
+    width: READING_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.editable, views.states, views.readOnly],
+    load: () =>
+      import("./foundationBlocks").then((module) => ({ default: module.BlockEditorExample })),
+  },
+  {
     id: "reading-block",
     kind: "component",
     panel: "foundation",
@@ -2616,6 +2775,23 @@ export const foundationStories: readonly LabStory[] = [
     variants: [views.note, views.tip, views.important, views.warning, views.caution],
     load: () =>
       import("./foundationReading").then((module) => ({ default: module.CalloutExample })),
+  },
+  {
+    id: "figure-viewer",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "FigureViewer", "zh-CN": "图形查看器 FigureViewer" },
+    summary: {
+      en: "Select text in a diagram, zoom in and hold Space to drag the view.",
+      "zh-CN": "选取图中文字、放大细节，或按住空格拖动图形。",
+    },
+    group: groups.reading,
+    source: "packages/ui/src/figure-viewer.tsx",
+    width: READING_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.sideScroll, views.downScroll],
+    load: () =>
+      import("./foundationReading").then((module) => ({ default: module.FigureViewerExample })),
   },
   {
     id: "image",

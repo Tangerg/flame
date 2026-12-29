@@ -19,6 +19,7 @@ import {
   SegmentedControl,
   vocab,
   Input,
+  SecretField,
 } from "@flame/ui";
 import { useT, type MessageKey } from "@/lib/i18n/index";
 import {
@@ -370,11 +371,11 @@ export function ConnectionPane() {
                 : draftTokenProblem && t(draftTokenProblem)
             }
           >
-            <Input
+            <SecretField
               ref={tokenField.ref}
               id="runtime-local-token"
-              type="password"
-              autoComplete="off"
+              showLabel={t("common.secret.show")}
+              hideLabel={t("common.secret.hide")}
               value={tokenDraft ?? ""}
               onChange={(event) => updateTokenDraft(event.currentTarget.value)}
               placeholder={
@@ -382,7 +383,6 @@ export function ConnectionPane() {
                   ? t("settings.connection.tokenReplace")
                   : undefined
               }
-              spellCheck={false}
               disabled={registering}
             />
           </FormField>

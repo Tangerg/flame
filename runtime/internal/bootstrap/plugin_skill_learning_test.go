@@ -60,7 +60,6 @@ func TestLearnedSkillWaitsForItsApproval(t *testing.T) {
 	r := poMCPOpen(t, cfg)
 	r.startWorkers()
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "skills"))
-	r.awaitBackend(installed.ID, protocol.BackendRunning)
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Learning lifecycle"}}, fixtureCommandKey("session")).(*protocol.SessionInfo)
 	target := testWorkspaceID(t, r.api, cfg.defaultWorkspacePath)
 	proposed := watchPluginData(r, installed.source("skills-provider"))
@@ -86,7 +85,6 @@ func TestLearnedSkillWaitsForItsApproval(t *testing.T) {
 	proposal := proposals[0]
 	r.must(delivery.Name("history.fork"), protocol.Confirmation{Preview: reviewFork(t, r.Endpoint(), session.ID, "", "Fork holding the same review", false).Preview}, fixtureCommandKey("fork-review"))
 	r = reopenPluginRuntime(t, r, &cfg)
-	r.awaitBackend(installed.ID, protocol.BackendRunning)
 	again := r.must(delivery.SkillsProposalsList, protocol.ListSkillProposalsRequest{WorkspaceID: target, Status: protocol.ProposalOpen}, "").(*protocol.Page[protocol.SkillProposal]).Data
 	if len(again) != 1 || again[0] != proposal {
 		t.Fatalf("fork/restart changed original proposal: %+v", again)

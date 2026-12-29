@@ -59,7 +59,8 @@ change in sort order. A refresh keeps the previous value until the read succeeds
 const reports = useRuntimeSnapshot(
   context,
   [contributionTopic(context)],
-  async (signal) => (await operations.query(METHODS.list, { period }, signal)).reports,
+  async (signal) =>
+    (await operations.query(METHODS.list, { period }, signal)).reports,
   { subject: period },
 );
 ```
@@ -72,6 +73,11 @@ Only the read sets `value`. Subscribe to the topics that can change the data,
 including changes made in this view. A command's receipt can arrive after a
 later edit. Use it for confirmation, navigation or a draft, never to replace
 the observed data. Pass no topics to read something that never changes.
+
+`useLocalFolderPaths(context)` tracks ready local folders for
+`FolderField`. Pass its `value` as `paths`. Task folders have a shorter
+lifetime and are left out of the suggestions. An unlisted path is still valid
+input for the caller to check.
 
 ## Write the text
 

@@ -109,7 +109,12 @@ interface LightboxBaseProps {
 
 export type LightboxDialogProps = LightboxBaseProps &
   (
-    | { kind?: "figure" | "media" }
+    | {
+        kind?: "figure" | "media";
+        initialFocus?: ComponentProps<
+          typeof DialogPrimitive.Popup
+        >["initialFocus"];
+      }
     | {
         kind: "document";
         closeLabel: string;
@@ -174,7 +179,11 @@ export function LightboxDialog(props: LightboxDialogProps) {
         />
         <DialogPrimitive.Popup
           ref={popupRef}
-          initialFocus={kind === "document" ? initialDocumentFocus : popupRef}
+          initialFocus={
+            props.kind === "document"
+              ? initialDocumentFocus
+              : (props.initialFocus ?? popupRef)
+          }
           finalFocus={visible ? finalFocus : false}
           tabIndex={-1}
           aria-describedby={undefined}

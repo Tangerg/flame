@@ -2,7 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { motion } from "motion/react";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { isLoopbackEndpoint } from "@flame/runtime-client";
-import { Button, FormField, Input, LiteralBlock, vocab } from "@flame/ui";
+import { Button, FormField, SecretField, LiteralBlock, vocab } from "@flame/ui";
 import { color, face, leading, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import {
   endpointRejectionText,
@@ -61,13 +61,12 @@ function TokenForm({ rejected, pending }: { rejected: boolean; pending: boolean 
     <form method="post" {...stylex.props(styles.form)} onSubmit={submit}>
       <div {...stylex.props(styles.token)}>
         <FormField error={error}>
-          <Input
+          <SecretField
             autoFocus
-            type="password"
-            autoComplete="off"
+            showLabel={t("common.secret.show")}
+            hideLabel={t("common.secret.hide")}
             aria-label={t("settings.connection.token")}
             placeholder={t("settings.connection.token")}
-            spellCheck={false}
             value={token}
             onChange={(event) => {
               setToken(event.currentTarget.value);

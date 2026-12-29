@@ -2,11 +2,13 @@ import { useState, type ReactNode } from "react";
 import type { Project } from "@flame/runtime-client/wire";
 import {
   confirmationIssue,
+  useLocalFolderPaths,
   type Translate,
   type WorkbenchContext,
 } from "@flame/component-sdk";
 import {
   ConfirmDialog,
+  FolderField,
   FormDialog,
   FormField,
   FormRow,
@@ -24,7 +26,6 @@ import {
   type Fields,
   type Schedule,
 } from "./fields";
-import { FolderField } from "./folderField";
 import { ModelFields } from "./modelFields";
 import { readerZone } from "./repeat";
 import { RepeatFields } from "./repeatFields";
@@ -104,6 +105,7 @@ export function ScheduleEditor({
   context: WorkbenchContext;
   locale: string;
 }) {
+  const folders = useLocalFolderPaths(context);
   const [entered, setEntered] = useState<Partial<Fields>>({});
   const [missingDay, setMissingDay] = useState(false);
   const missing = task.kind === "edit" && !latest;
@@ -221,12 +223,13 @@ export function ScheduleEditor({
         )}
       </FormRow>
       <FolderField
+        label={t("field.folder")}
+        paths={folders.value}
+        placeholder={t("field.folder.placeholder")}
         value={shown.cwd}
         error={refusal("cwd")}
         disabled={disabled}
-        onChange={(cwd) => enter({ cwd })}
-        context={context}
-        t={t}
+        onValueChange={(cwd) => enter({ cwd })}
       />
       <ModelFields
         value={shown.modelSelection}

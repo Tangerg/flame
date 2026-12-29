@@ -1,11 +1,14 @@
 import { useState } from "react";
 import {
+  CellGrid,
+  cellAddress,
   Facts,
   InlineLiteral,
   MissingValue,
   Stats,
   StatSwitch,
   Table,
+  useCellGrid,
   useTableSort,
 } from "@flame/ui";
 import { foundationMessages } from "./foundationMessages";
@@ -23,6 +26,60 @@ const MODELS = [
 const MEASURES = ["cost", "input", "output", "calls"] as const;
 type Measure = (typeof MEASURES)[number];
 const highest = Math.max(...MODELS.map(({ cost }) => cost));
+
+export function CellGridExample({ locale, variant, observe }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const grid = useCellGrid();
+  const [history, setHistory] = useState<Record<string, string>[]>([]);
+  const edits = history.at(-1) ?? {};
+  const scrolling = variant === views.scrolling.id;
+  const readOnly = variant === views.readOnly.id;
+  const locked = (row: number, column: number) =>
+    variant === views.lockedCells.id && column === 2 && row >= 2 && row <= 5;
+  const values = [
+    [copy.stopName, copy.time, copy.passengers],
+    [copy.flowDock, "08:10", "38"],
+    [copy.flowBridge, "08:22", "26"],
+    [copy.flowMill, "08:40", "18"],
+    [copy.flowLake, "08:55", "42"],
+  ];
+  return (
+    <CellGrid
+      grid={grid}
+      label={copy.flowRoute}
+      description={readOnly ? undefined : copy.cellKeys}
+      entryLabel={(address) => copy.cellContents.replace("{address}", address)}
+      rows={scrolling ? 160 : 8}
+      columns={scrolling ? 32 : 4}
+      getCell={({ row, column }, address) => {
+        const text = edits[address] ?? values[row - 1]?.[column - 1] ?? (scrolling ? address : "");
+        return {
+          text,
+          numeric: column === 3 && row > 1,
+          changed: address in edits,
+          lock: locked(row, column) ? copy.cellLocked : undefined,
+        };
+      }}
+      readOnly={readOnly}
+      onCommit={(address, text) => {
+        setHistory([...history, { ...edits, [address]: text }]);
+        observe("commit", address);
+      }}
+      onClear={({ start, end }) => {
+        const next = { ...edits };
+        for (let row = start.row; row <= end.row; row++)
+          for (let column = start.column; column <= end.column; column++)
+            if (!locked(row, column)) next[cellAddress({ row, column })] = "";
+        setHistory([...history, next]);
+        observe("clear");
+      }}
+      onUndo={() => {
+        setHistory(history.slice(0, -1));
+        observe("undo");
+      }}
+    />
+  );
+}
 
 export function FactsExample({ locale, variant }: LabExampleProps) {
   const copy = foundationMessages[locale];

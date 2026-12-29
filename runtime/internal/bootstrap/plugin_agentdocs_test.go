@@ -40,8 +40,7 @@ func TestAgentDocumentsInstructTheRunOrStopTheMessage(t *testing.T) {
 	write(filepath.Join(parent, "AGENTS.md"), "Belongs to another project.\n")
 
 	r := openContextRuntimeIn(t, cfg, directory)
-	installed := poMCPActivate(r.poMCPRuntime, filepath.Join(firstPartyPackages, "agentdocs"))
-	r.awaitBackend(installed.ID, protocol.BackendRunning)
+	poMCPActivate(r.poMCPRuntime, filepath.Join(firstPartyPackages, "agentdocs"))
 	documents := "\n\n## Instructions from AGENTS.md\n\n" +
 		"<!-- From: " + personal + " -->\nAnswer in English.\n\n" +
 		"<!-- From: " + shared + " -->\nRun every check.\n\n" +

@@ -198,39 +198,6 @@ func (d *distribution) stop(ctx context.Context) error {
 	}
 }
 
-func (d *distribution) waitBackend(ctx context.Context, id string) error {
-	for {
-		var query protocol.PageQuery
-		for {
-			backends, err := d.client.ListBackends(ctx, query)
-			if err != nil {
-				return err
-			}
-			for _, backend := range backends.Data {
-				if backend.InstallationID != id {
-					continue
-				}
-				switch backend.State {
-				case protocol.BackendRunning:
-					return nil
-				case protocol.BackendFailed:
-					return errors.New("qualification: managed backend activation failed")
-				case protocol.BackendIdle, protocol.BackendStarting:
-				}
-			}
-			if backends.NextCursor == "" {
-				break
-			}
-			query.Cursor = backends.NextCursor
-		}
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(readinessPollInterval):
-		}
-	}
-}
-
 func (d *distribution) captureRequest(ctx context.Context) (protocol.CallPluginRequest, error) {
 	var query protocol.ListPluginsRequest
 	for {
@@ -295,9 +262,6 @@ func (d *distribution) checkReports(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if err := d.waitBackend(ctx, request.Source.InstallationID); err != nil {
-		return err
-	}
 	original, err := d.client.CallPlugin(ctx, request, protocol.CommandOptions{IdempotencyKey: originalSaveCommand})
 	if err != nil {
 		return err
@@ -317,7 +281,7 @@ func (d *distribution) checkReports(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if err := d.restart(ctx, request.Source.InstallationID); err != nil {
+	if err := d.restart(ctx); err != nil {
 		return err
 	}
 	if err := errors.Join(
@@ -367,14 +331,11 @@ func reportRequest(base protocol.CallPluginRequest, method string, input any) (p
 	return base, nil
 }
 
-func (d *distribution) restart(ctx context.Context, installation string) error {
+func (d *distribution) restart(ctx context.Context) error {
 	if err := d.stop(ctx); err != nil {
 		return err
 	}
-	if err := d.start(ctx); err != nil {
-		return err
-	}
-	return d.waitBackend(ctx, installation)
+	return d.start(ctx)
 }
 
 func (d *distribution) verifyOriginal(ctx context.Context, request protocol.CallPluginRequest, key string, output []byte) error {

@@ -93,7 +93,6 @@ func TestSandboxExecutionRetainsItsRunResult(t *testing.T) {
 		t.Fatalf("Run %s did not retain its sandbox result: %+v", runID, original.Body.Tool)
 	}
 	r = reopenPluginRuntime(t, r, &cfg)
-	r.awaitBackend(installed.ID, protocol.BackendRunning)
 	restored := r.must(delivery.ItemsGet, protocol.GetItemRequest{
 		SessionKey: protocol.SessionKey{SessionID: session.ID, HistoryID: session.HistoryID}, ItemID: original.ID,
 	}, "").(*protocol.Item)

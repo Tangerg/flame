@@ -188,8 +188,6 @@
   --layer-floating: 50;
   --layer-modal: 100;
 
-  --shadow-swatch-selected: 0 0 0 1.5px var(--foreground);
-
   --app-user-message-surface: var(--surface-secondary);
   --seam-wash: color-mix(in oklab, var(--shadow-cast) 20%, transparent);
   --boundary-emphasis: color-mix(in oklab, var(--foreground) 28%, var(--border-strong));

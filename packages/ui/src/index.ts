@@ -6,6 +6,7 @@ export {
   type DraftAction,
 } from "./draft-actions";
 export { ToolButton, type ToolButtonProps } from "./tool-button";
+export { ContextBar, type ContextBarProps } from "./context-bar";
 export { ModeMenu, type ModeMenuProps, type ModeOption } from "./mode-menu";
 export { useChoiceFocus, type ChoiceOrigin } from "./choice-focus";
 export { Button, type ButtonProps } from "./button";
@@ -82,6 +83,8 @@ export {
   type Suggestion,
 } from "./suggest-field";
 export { TimeField, type TimeFieldProps } from "./time-field";
+export { FolderField, type FolderFieldProps } from "./folder-field";
+export { SecretField, type SecretFieldProps } from "./secret-field";
 export { shortName } from "./short-name";
 export { FileField, type FileFieldProps } from "./file-field";
 export { Label, Header } from "./menu-text";
@@ -135,6 +138,15 @@ export {
 } from "./skeleton";
 export { Link, type LinkProps } from "./link";
 export { Kbd, type KbdProps } from "./kbd";
+export { ShortcutKeys, shortcutLabel } from "./shortcut-keys";
+export {
+  ShortcutList,
+  type ShortcutItem,
+  type ShortcutEdit,
+  type ShortcutReplacement,
+  type ShortcutConflict,
+  type ShortcutListProps,
+} from "./shortcut-list";
 export { Separator, type SeparatorProps } from "./separator";
 export { type Placement as OverlayPlacement } from "./overlay-placement";
 export { type Tone } from "./tone";
@@ -159,7 +171,11 @@ export { FileName, FileResult } from "./file-name";
 export { FolderName } from "./folder-name";
 export { FilePath, useClippedPath, type FilePathProps } from "./file-path";
 export { ColorField, type ColorFieldProps } from "./color-field";
-export { ColorPickerInput } from "./color-picker-input";
+export {
+  ColorPalette,
+  type ColorPaletteProps,
+  type ColorPreset,
+} from "./color-palette";
 export { MENU_SURFACE, CARD_SURFACE } from "./control-surface";
 export {
   dayKey,
@@ -254,6 +270,15 @@ export {
   type SplitViewProps,
 } from "./split-view";
 export { CellJump } from "./cell-jump";
+export { CellGrid, type CellGridProps, type GridCell } from "./cell-grid";
+export {
+  cellAddress,
+  cellBounds,
+  cellInRange,
+  useCellGrid,
+  type CellPoint,
+  type CellRange,
+} from "./cell-selection";
 export { LocationLinks, type LocationLinksProps } from "./location-links";
 export { PageLinks, pageRanges, type PageLinksProps } from "./page-links";
 export { isSamePassage, passageAt, passageText, type Passage } from "./passage";
@@ -314,12 +339,9 @@ export { refusedControl } from "./form-attempt";
 export { useInputValidity } from "./use-input-validity";
 export { useRangeField, type RangeFieldOptions } from "./use-range-field";
 export { LightboxDialog, type LightboxDialogProps } from "./lightbox-dialog";
-export {
-  ImageViewport,
-  ZoomControls,
-  type ImageSource,
-  type ImageViewportLabels,
-} from "./image-viewport";
+export { FigureViewer, type FigureViewerProps } from "./figure-viewer";
+export { ImageViewport } from "./image-viewport";
+export type { ImageSource, ImageViewportLabels } from "./image-view";
 export { ImageGallery, ImagePreview, type GalleryImage } from "./image-preview";
 export { ImageGrid, type ImageGridProps } from "./image-grid";
 export { EvidenceImage, type EvidenceImageLabels } from "./evidence-image";
@@ -348,6 +370,13 @@ export {
 } from "./scroll-region";
 export { useScrollReach } from "./scroll-reach";
 export { ReadingBlock, type ReadingBlockProps } from "./reading-block";
+export {
+  BlockEditor,
+  type BlockEditorProps,
+  type BlockSelection,
+  type EditorBlock,
+  type EditorParagraph,
+} from "./block-editor";
 export { ScrollFrame } from "./scroll-frame";
 export { JumpRail, type JumpMark, type JumpRailProps } from "./jump-rail";
 export { ScrollShadow, type ScrollShadowProps } from "./scroll-shadow";
@@ -358,6 +387,12 @@ export {
   type PlaybackControlsProps,
 } from "./playback";
 export { Diagram, type DiagramProps, type DiagramShape } from "./diagram";
+export {
+  FrameCanvas,
+  type FrameCanvasProps,
+  type CanvasFrame,
+  type CanvasItem,
+} from "./frame-canvas";
 export {
   EditList,
   type EditListProps,

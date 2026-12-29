@@ -8,6 +8,7 @@ import {
   CodeBlock,
   copyText,
   EvidenceImage,
+  FigureViewer,
   ImageGallery,
   ImageGrid,
   ImageViewport,
@@ -15,6 +16,7 @@ import {
   TableReader,
   type CalloutKind,
 } from "@flame/ui";
+import { color, surface } from "@flame/ui/tokens.stylex";
 import { foundationMessages } from "./foundationMessages";
 import { foundationStyles as styles } from "./foundationStyles";
 import { foundationViews as views } from "./foundationVariants";
@@ -213,6 +215,85 @@ export function CalloutExample({ variant, locale }: LabExampleProps) {
     <Callout kind={calloutKind(variant)}>
       <p>{copy.calloutBody}</p>
     </Callout>
+  );
+}
+
+export function FigureViewerExample({ variant, locale }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const vertical = variant === views.downScroll.id;
+  const width = vertical ? 280 : 1040;
+  const height = vertical ? 728 : 280;
+  const stops = [
+    [copy.flowDock, "08:10", 100, 180],
+    [copy.flowBridge, "08:22", 400, 80],
+    [copy.flowMill, "08:40", 680, 180],
+    [copy.flowLake, "08:55", 940, 180],
+  ] as const;
+  const line =
+    "M100 180 H240 Q270 180 300 150 L350 100 Q370 80 400 80 H520 Q550 80 580 110 L620 150 Q650 180 680 180 H940";
+  function route(preview: boolean) {
+    return (
+      <svg
+        width={width}
+        height={height}
+        viewBox={`0 0 ${width} ${height}`}
+        role="img"
+        aria-label={copy.flowRoute}
+        {...stylex.props(preview && styles.route)}
+      >
+        <g
+          transform={vertical ? "matrix(0 0.7 1 0 0 0)" : undefined}
+          fill="none"
+          strokeLinecap="round"
+        >
+          <path d={line} stroke={surface.accentSoft} strokeWidth={28} />
+          <path d={line} stroke={color.accent} strokeWidth={5} />
+        </g>
+        {stops.map(([stop, time, along, across]) => {
+          const left = across > width / 2;
+          const x = vertical ? (left ? -34 : 34) : 0;
+          return (
+            <g
+              key={stop}
+              textAnchor={vertical ? (left ? "end" : "start") : "middle"}
+              transform={
+                vertical ? `translate(${across} ${along * 0.7})` : `translate(${along} ${across})`
+              }
+            >
+              <circle r="12" fill={surface.canvas} stroke={color.accent} strokeWidth={5} />
+              <text x={x} y={vertical ? -3 : -34} fontSize={26} fill={color.foreground}>
+                {stop}
+              </text>
+              <text x={x} y={vertical ? 26 : 49} fontSize={22} fill={color.muted}>
+                {time}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
+    );
+  }
+  return (
+    <div {...stylex.props(styles.stack)}>
+      <div {...stylex.props(styles.row)}>
+        {copy.flowRoute}
+        <FigureViewer
+          label={copy.flowRoute}
+          labels={{
+            open: copy.figureOpen,
+            pan: copy.figurePan,
+            close: copy.close,
+            fit: copy.figureFit,
+            zoomIn: copy.figureIn,
+            zoomOut: copy.figureOut,
+            actualSize: imageLabels(createTranslator({}, locale)).actualSize,
+          }}
+        >
+          {route(false)}
+        </FigureViewer>
+      </div>
+      {route(true)}
+    </div>
   );
 }
 

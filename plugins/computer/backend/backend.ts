@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import {
   Backend,
+  type BackendHandlers,
   Capability,
   canonicalJSON,
   dataDirectory,
@@ -21,32 +22,42 @@ import { Operations } from "./operations";
 import { toolResult } from "./tool-result";
 
 export function createBackend(connect: ConnectEngine = Cua.connect): Backend {
-  const config = configuration(process.env);
   const contract = new Capability(descriptor);
   const backend = new Backend({
     toolSummary:
       "Operate desktop apps and browsers in a computer session opened by the user.",
   });
-  let control: Control;
-  let operations: Operations;
-  backend.onSetup((context) => {
-    operations = new Operations(join(dataDirectory(), "computer.db"));
-    context.defer(() => operations.close());
-    control = new Control(config, operations, context.signal, connect);
-    context.defer(() => control.close());
+  backend.contribute("computer-control", contract);
+  backend.onSetup(({ lifetime }, handlers) => {
+    const config = configuration(process.env);
+    const operations = new Operations(join(dataDirectory(), "computer.db"));
+    lifetime.cleanup(() => operations.close(), "operation log");
+    const control = new Control(config, operations, lifetime.signal, connect);
+    lifetime.cleanup(() => control.close(), "computer control");
+    registerMethods(handlers, contract, control, operations);
+    registerTools(handlers, control);
     return operations.commands;
   });
-  backend.implement(
+  return backend;
+}
+
+function registerMethods(
+  handlers: BackendHandlers,
+  contract: Capability,
+  control: Control,
+  operations: Operations,
+) {
+  handlers.implement(
     contract.portable.method(METHODS.read),
     (value) => schemas.empty.parse(value),
     () => control.snapshot(),
   );
-  backend.implementStream<z.infer<typeof schemas.empty>, Snapshot, boolean>(
+  handlers.implementStream<z.infer<typeof schemas.empty>, Snapshot, boolean>(
     contract.portable.method(METHODS.watch),
     (value) => schemas.empty.parse(value),
     (context) => control.watch(context.signal),
   );
-  backend.implement(
+  handlers.implement(
     contract.portable.method(METHODS.context),
     (value) => schemas.empty.parse(value),
     (): Surface => {
@@ -58,7 +69,7 @@ export function createBackend(connect: ConnectEngine = Cua.connect): Backend {
       };
     },
   );
-  backend.implement(
+  handlers.implement(
     contract.portable.method(METHODS.open),
     (value) =>
       schemas.open.parse({
@@ -69,28 +80,28 @@ export function createBackend(connect: ConnectEngine = Cua.connect): Backend {
       }),
     (context, input) => control.open(context, input.leaseSeconds),
   );
-  backend.implement(
+  handlers.implement(
     contract.portable.method(METHODS.close),
     (value) => schemas.sessionInput.parse(value),
     (context, input) => control.closeSession(context, input.sessionId),
   );
-  backend.implement(
+  handlers.implement(
     contract.portable.method(METHODS.stop),
     (value) => schemas.stop.parse(value),
     (context, input) =>
       control.stop(context, input.sessionId, input.operationId),
   );
-  backend.implement(
+  handlers.implement(
     contract.portable.method(METHODS.execute),
     (value) => schemas.execute.parse(value),
     (context, input) => control.execute(context, input),
   );
-  backend.implement(
+  handlers.implement(
     contract.portable.method(METHODS.reply),
     (value) => schemas.reply.parse(value),
     (context, input) => control.reply(context, input),
   );
-  backend.implement(
+  handlers.implement(
     contract.portable.method(METHODS.history),
     (value) =>
       schemas.history.parse({
@@ -99,14 +110,15 @@ export function createBackend(connect: ConnectEngine = Cua.connect): Backend {
       }),
     (_context, input) => operations.page(input),
   );
-  backend.implement(
+  handlers.implement(
     contract.portable.method(METHODS.result),
     (value) => schemas.resultInput.parse(value),
     (_context, input) => operations.read(input.id),
   );
-  backend.contribute("computer-control", contract);
+}
 
-  backend.queryTool(
+function registerTools(handlers: BackendHandlers, control: Control) {
+  handlers.queryTool(
     {
       name: "computer_context",
       title: "Read computer session details",
@@ -179,7 +191,7 @@ export function createBackend(connect: ConnectEngine = Cua.connect): Backend {
     },
   ] as const) {
     const input = z.strictObject({ ...identity, arguments: args });
-    backend.commandTool(
+    handlers.commandTool(
       {
         name,
         title,
@@ -201,5 +213,4 @@ export function createBackend(connect: ConnectEngine = Cua.connect): Backend {
       },
     );
   }
-  return backend;
 }

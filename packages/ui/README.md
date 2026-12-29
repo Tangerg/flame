@@ -70,9 +70,28 @@ Choosing an option or pressing Escape returns focus to the trigger as the
 list begins to close. The next shortcut works during the fade. Focus moved
 to another control, including another open list, stays there.
 
-A `SuggestField` offers texts that are already known, such as folders, and
-takes any other. A `TimeField` offers the half hours that way. It reads what is
-written as a clock time, so its `value` is always one.
+A `SuggestField` offers known values and accepts any text. Use a suggestion's
+`content` to format its value inside the list. A `TimeField` offers half hours.
+It reads typed text as a clock time, so its `value` is always one.
+
+Pass only the current draft to `SecretField`. For a saved key, leave the
+value empty and use the placeholder or field hint. A nonempty, editable
+draft has a button for checking it. Escape masks it first, before a
+second Escape can close the dialog. Leaving the field or switching away
+also masks it. Keep drafts out of observations and logs.
+
+Use `ColorPalette` for named presets and exact colors. Give it one
+six-digit hex value including the hash. Arrow keys move between presets.
+The adjacent `ColorField` accepts a typed value or the system picker.
+An option's `preview` can show how a theme renders its color while the
+field retains the original value. Use `selectedRef` to focus the matching
+preset or the text input for a custom color. Use `ColorField` on its
+own when there are no presets.
+
+Use `FolderField` for an editable directory path. It includes the field
+label and error. The suggestion list shows each path once and emphasizes
+the shortest suffix that tells it apart from the rest. Typing and choosing
+keep the original spelling. The caller decides whether a path is valid.
 
 A `TextArea` starts as high as its `rows` and grows with its text.
 
@@ -89,9 +108,11 @@ promise settles.
 | Turn independent options on or off                   | `Switch`, or `ToggleButtonGroup` for a compact set                                                    | Each option's state                                                                     |
 | Close, pin or reorder open views                     | `ViewTabs`, `ViewTabs.List`, `Tabs.Panel`                                                             | Current view, open tabs, allowed commands and the focus target after the last tab       |
 | Open a view from an empty surface or menu            | `ViewLauncher` or `ViewMenu`                                                                          | Groups in priority order, a label, destinations and focus after opening                 |
+| Show where actions apply                             | `ContextBar` with `Item` and `Trigger`                                                                | Named values, full names when shortened, any choices and trailing actions               |
 | Choose a mode and confirm a change                   | `ModeMenu` with a `ToolButton` trigger                                                                | Applicable mode, choices, how to apply and what to announce                             |
 | Work in two open views at once                       | `SplitView`                                                                                           | Ordered items, the active and companion values, controls and a pane per item            |
 | Switch between open views in a narrow space          | `ViewSwitcher` adds a menu of all views when the buttons no longer fit                                | Full names, optional status, active view, group and menu labels                         |
+| Show or reassign keyboard shortcuts                  | `ShortcutKeys` for one binding, `ShortcutList` for groups                                             | Key combinations, translated labels and a callback to resolve ownership                 |
 | Find an item                                         | `SearchList` in settings, `FilterBar` for panel controls or a standalone `SearchField`                | Controlled query, filtering and empty state                                             |
 | Choose from a catalog with details                   | `RankedCatalogPicker`                                                                                 | Items, recent IDs, details and applying a choice                                        |
 | Navigate matches straight from a search field        | `InlineAutocomplete`                                                                                  | Matching entries, the current destination and opening a result                          |
@@ -109,6 +130,8 @@ promise settles.
 | Adjust a quantity                                    | `NumberField`, or `Slider` when the position says more than the figure, which `showValue` adds        | Bounds, precision and names for the step buttons                                        |
 | Enter a number a form must accept exactly            | `QuantityField` with a label and `invalidMessage`                                                     | Bounds, allowed decimal places and what to do with an incomplete entry                  |
 | Adjust a value with a slider and exact input         | `RangeField` with `useRangeField`                                                                     | The scale, locale, labels and last accepted value                                       |
+| Check a newly entered key or token                   | `SecretField` inside `FormField`                                                                      | Draft only, show and hide labels, hint for an existing value                            |
+| Enter a folder or choose a known one                 | `FolderField`                                                                                         | Field label, exact paths, editable value and any validation error                       |
 | Write what is often the same                         | `SuggestField`, or `TimeField` for a time of day                                                      | The texts to offer                                                                      |
 | Choose a color                                       | `ColorField`                                                                                          | Which colors are accepted, what they apply to and wording                               |
 | Take a file from the disk                            | `FileField`                                                                                           | Accepted types, checks on the file and wording                                          |
@@ -121,6 +144,7 @@ promise settles.
 | Follow work through its steps                        | `Steps` or `StepSummary` when the list opens on demand                                                | Order, each step's status and that status in words                                      |
 | Add or edit a record                                 | `FormDialog`, or `TextEditorDialog` for one text                                                      | Values, the command and what became of it                                               |
 | Open a control that owns its actions                 | `ContentDialog`                                                                                       | Trigger or open state, content and dismissal policy                                     |
+| Enlarge and pan a diagram                            | `FigureViewer`                                                                                        | A natural-size figure with selectable text, its name and translated controls            |
 | Enlarge a chart or document                          | `LightboxDialog`                                                                                      | The chart and controls, or a document and its name                                      |
 | Read a selection or inspect a result                 | `ReaderDialog` with optional source and action                                                        | Title, content, source, close label, action and its outcome                             |
 | Edit a record in place                               | `RecordForm`, `FormField`, `FormGroup` and `FormActions`                                              | Values, submission and translated feedback                                              |
@@ -144,17 +168,20 @@ promise settles.
 | Expand a table while reading                         | `TableReader`                                                                                         | Table markup, source text, labels and navigation                                        |
 | Compare records                                      | `Table`, or `Facts` for one record's values                                                           | Row order, units, missing values and accessible labels                                  |
 | Show a note or reply within a record                 | `ReadingBlock`                                                                                        | A short accessible name and plain text or a rendered body                               |
+| Edit text one paragraph at a time                    | `BlockEditor`                                                                                         | Ordered blocks, a selection, translated editing cues and per-block actions              |
 | Read long content                                    | `DocumentBody` or `ReadingList`                                                                       | Stable row IDs, source material and navigation                                          |
 | Cite from an exact text                              | `PassageReader`, and a `SelectionBar` for what can be done with the passage                           | The text, the passage and how its place is called                                       |
 | Turn the pages of a document                         | `PageStepper`                                                                                         | The page, how many there are and labels                                                 |
 | Move through named items in order                    | `ItemStepper` for adjacent items and a searchable list                                                | Stable keys in reading order, names, search terms and labels                            |
 | Find a page during review                            | `PageOverview` beside `PageStepper`                                                                   | Current page, page count and separate sets for human reviews and draft selections       |
+| Read and edit a spreadsheet                          | `CellGrid` with `useCellGrid`                                                                         | Grid size, cell values, locks and edit commands                                         |
 | Move to a spreadsheet cell or range                  | `CellJump` next to the sheet switcher                                                                 | Selected address, labels and the workbook's navigation rules                            |
 | Move through a long reading                          | `JumpRail` in the reading margin                                                                      | Stable marks, current location, preview text and jump                                   |
 | Jump to related locations                            | `LocationLinks` for named places such as affected cells                                               | Stable IDs, visible names, a group label and where to move focus                        |
 | Jump to specific pages                               | `PageLinks`, or `pageRanges` for a read-only list                                                     | One-based pages, locale, accessible labels and where to open the page                   |
 | Show what somebody wrote in Markdown                 | `Markdown`, or `InlineMarkdown` for a line                                                            | Whether its line breaks count and whether its HTML is layout or text                    |
 | Explore observations                                 | `Plot`                                                                                                | Series fields, units, exact labels, selection and a table of the values                 |
+| Arrange objects on a canvas                          | `FrameCanvas` with `Select`                                                                           | Dimensions, labeled frames, selection, editing and a keyboard selector                  |
 | Explain a shape or process                           | `Diagram`                                                                                             | Logical geometry, translated description and optional target keys                       |
 | Find text or move to a line in a reader              | `CodeMenu` beside `CodeBody` or a file viewer                                                         | The displayed range, destinations and labels                                            |
 | Compare edits across several fields                  | `EditList`                                                                                            | Targets, before and after values, optional selection and localized descriptions         |
@@ -327,6 +354,14 @@ editable field. A touch on the trigger focuses the dialog itself. Name the
 close button with `closeLabel`. Allow a press outside with `isDismissable`
 only if closing that way keeps user input.
 
+Put `FigureViewer` beside a diagram's caption. It supplies the expand
+button and opens a second rendering of the figure. Use distinct IDs for
+SVG fragments in the two copies. Start with a natural width and height,
+so the viewer can fit the drawing without enlarging a small one. It
+follows the available space until the reader chooses a zoom level.
+Arrow keys pan the focused drawing. Drag to select text, hold Space to
+pan temporarily or switch on the hand tool.
+
 Use `LightboxDialog` for a larger view of the same content. A figure supplies
 its own controls and way to close. For a document, give the scrolling region
 a `contentLabel` and the close button a `closeLabel`. The region receives
@@ -394,6 +429,13 @@ before them, in `lists`. Choices that narrow the list are its children and take
 the next line. Those rarely used go in a `FilterMenu`, whose `label` says how
 many apply. Use `ChoiceMenu.Group` for mutually exclusive options and
 `FilterMenu.Toggle` for an independent filter.
+
+Use `ContextBar` to keep the current location, branch or other context
+beside the actions that depend on it. An `Item` with a distinct `fullValue`
+or clipped text can receive focus to reveal it. Short, complete values
+stay out of the tab order. Give an editable value a `Trigger` in a
+`ChoiceMenu` or a dialog opener. The menu affordance follows the trigger's
+popup type. Use `inset` to line up the contents with other tray rows.
 
 Use `ChoiceMenu` in a toolbar to switch one current view or version. The trigger
 shows its name. A short `detail` such as a revision is visible in the menu only.
@@ -511,6 +553,22 @@ shortest distinct suffix of each path. Use `distinctIdPrefixes` for task
 worktrees or to tell records with identical titles apart. It extends
 matching prefixes until each is unique. Open the exact record on display
 using its full ID.
+
+Use `ShortcutKeys` for a keyboard shortcut. Pass the binding as stored,
+such as `Mod+K`. The component reads out the full key names. Use `compact`
+at the end of a command and `shortcutLabel` where only text fits.
+
+Use `ShortcutList` to search and change grouped bindings. Give each action
+a unique ID. Fixed actions may have several `combos`. An editable action
+has one optional `combo` and can mark an override for reset. Keep the
+confirmed bindings in the caller. Return a conflict with a translated
+message from `onEdit` if another action owns the proposed shortcut.
+
+Include a `replaceId` only if the other action can give up the shortcut.
+The recorder stops while the user decides. Check that the owner and
+combination still match before applying a replacement. Escape cancels.
+Backspace or Delete clears an assignment. When a change removes the
+matching row, focus returns to the search field.
 
 In settings, `SearchList` keeps the search field and actions visible as the
 rows scroll. Pass the same `search` as for `FilterBar`. Supply `empty` with
@@ -884,6 +942,23 @@ sorted. Call it above any condition that hides the table, so the order survives
 a search without matches. In a `Panel` with its own body viewport the table
 scrolls under its headings. Elsewhere, set a `maxHeight`.
 
+Use `CellGrid` when the reader works with cell addresses and ranges.
+Keep the result of `useCellGrid` with the sheet. Its `select(focus, anchor)`
+takes one-based row and column numbers and discards an unfinished entry.
+Pass enough rows and columns to include both endpoints. The grid mounts
+the current cell even when it scrolls out of view. The visible text can
+differ from the editable `input`, such as the result of a formula.
+Provide a translated `lock` reason on protected cells. The caller owns
+the data and checks which cells in a range can be cleared.
+
+The cell and the contents field share one entry. Enter or F2 starts
+editing. Typing replaces the cell. Escape cancels, Enter commits down
+and Tab commits across, with Shift reversing the direction. Outside the
+editor, Tab leaves the grid. Shift extends the selection while moving.
+Use `cellBounds`, `cellInRange` and `cellAddress` for related actions.
+Keep sorting and row commands in `Table`, and small chart inputs with
+separate fields in `NumberMatrix`.
+
 `CellJump` shows the current selection. Keep the address being typed in its
 popover until the reader submits it. The workbook resolves sheet names and
 ranges in `onJump`. Return a field error for an unknown destination. On
@@ -932,6 +1007,22 @@ Reduced motion keeps the slower steps. Hiding the controls, changing the
 motion preference or interacting elsewhere in the same group pauses playback.
 The group suppresses reading transitions during a drag or sweep. Set
 `suppressTransitions` while the initial values arrive.
+
+Use `FrameCanvas` to arrange rectangular objects. Give it the original
+width and height and each object's position and size in whole units.
+Angles are clockwise degrees. Pass a label for the frame and an
+`accessibleName` if the visible text alone would be ambiguous.
+
+Keep a `Select` next to the canvas for keyboard access to every object,
+including overlapping items and those without a frame. Only the selected
+frame is in the tab order. Return focus to the selector when clearing or
+deleting the selection. Omit both edit callbacks for a read-only layout.
+
+Pointer movement previews a change. Release commits once. Escape cancels
+the preview before it clears the selection. Arrows move by `step`, Alt
+with an arrow resizes and Shift multiplies either step by ten. Give the
+canvas a localized `description` of the available keys. Keep exact
+measurements and undo with the editor.
 
 `Diagram` fits a fixed logical view box. Coordinates start at the top left.
 Provide a caption for the relationship. Give each selectable shape a unique
@@ -1170,6 +1261,22 @@ Pass the original text to `copy.material`. A custom `copy.write` receives that
 text and the rendered table HTML. Wrap the preview with `renderPreview` when
 a link can move to another view. Pass its `origin` along and call `onOpen`
 when that view takes focus. Use `Table` for sorting and row controls.
+
+Use `BlockEditor` for an ordered document with individually editable
+paragraphs. Supply a stable key and either a paragraph or static content
+for each block. A paragraph keeps its display formatting in `formatted`
+and exposes its plain `text` for editing. Only paragraphs with an
+`onCommit` handler are editable. A deletion remains selectable for
+review and restoration. Supply a localized label for each change mark.
+
+Keep the selection with the document. Up, Down, Home and End select
+blocks. Enter opens an editable paragraph. Enter again applies the text,
+Escape discards it and leaving the field applies it without pulling
+focus back. Removing a focused block selects its successor or the new last
+block. A paragraph has one logical line and wraps at the available
+width. Put actions such as insertion, styling and undo with the owner of
+the document. To locate a passage from a reference, focus the list ref
+and select the block by key.
 
 Use `ReadingBlock` to keep a long reply within reading height. A string keeps
 its line breaks and wraps to the reading measure. Supply children for an

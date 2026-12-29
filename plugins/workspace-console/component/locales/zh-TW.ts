@@ -57,6 +57,8 @@ export const zhTW: Record<keyof typeof en, string> = {
   previewSelection: "預覽選取範圍",
   previewOutput: "預覽可見輸出",
   closeFind: "關閉尋找",
+  terminalControls: "終端機操作",
+  directory: "工作目錄",
   terminal: "終端機",
   browser: "瀏覽器",
   choose: "開啟有工作區的對話後使用此檢視。",

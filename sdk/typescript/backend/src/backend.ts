@@ -1,12 +1,5 @@
 import type { Readable, Writable } from "node:stream";
-import {
-  Lifetime,
-  Refusal,
-  validName,
-  type Awaitable,
-  type Cleanup,
-  type Release,
-} from "@frame/sdk";
+import { Refusal, validName, type Awaitable, type Lifetime } from "@frame/sdk";
 import { freezeJSON } from "@frame/sdk/json";
 import {
   Capability as PortableCapability,
@@ -31,7 +24,7 @@ import type {
 } from "./tools.generated.ts";
 import wire from "./protocol.generated.json";
 
-export type { Provider };
+export type { BackendHandlers, Provider };
 
 // Runtime's closed vocabulary for who started a call, mirroring the Go SDK's
 // extension.Human, Model and Automatic.
@@ -183,7 +176,6 @@ export type StreamFrame<C, R> =
   { kind: "chunk"; value: C } | { kind: "result"; value: R };
 
 export interface SetupContext {
-  readonly signal: AbortSignal;
   readonly lifetime: Lifetime;
   // Absent when the package is isolated.
   readonly runtime: RuntimeClient | undefined;
@@ -191,19 +183,18 @@ export interface SetupContext {
   readonly requirements: Readonly<
     Record<string, readonly Provider<PortableCapability>[]>
   >;
-  defer(cleanup: () => Awaitable<void | Release>): Cleanup;
 }
 
 type Decoder<P> = (value: unknown) => P;
 
+type Setup = (
+  context: SetupContext,
+  handlers: BackendHandlers,
+) => Awaitable<ReceiptStore | void>;
+
 interface Bound {
   readonly method: Method;
-  readonly decode: Decoder<unknown>;
-  readonly handler?: (context: CallContext, input: unknown) => unknown;
-  readonly stream?: (
-    context: CallContext,
-    input: unknown,
-  ) => AsyncIterable<StreamFrame<unknown, unknown>>;
+  invoke(input: unknown, frame: FrameCallContext<unknown>): Promise<unknown>;
 }
 
 interface ToolContract {
@@ -315,13 +306,7 @@ export class Backend {
   readonly #toolSummary: string | undefined;
   readonly #contributions = new Map<string, Capability>();
   readonly #requirements = new Map<string, Capability>();
-  readonly #methods = new Map<string, Bound>();
-  readonly #tools = new Map<string, BoundTool>();
-  // Frame answers a canceled caller before the command has ended, so a call
-  // and a receipt of one command take turns.
-  readonly #turns = new Map<string, Promise<void>>();
-  #receipts?: ReceiptStore;
-  #setup?: (context: SetupContext) => Awaitable<ReceiptStore | void>;
+  #setup?: Setup;
   #served = false;
 
   // The summary is the first thing a model reads about the Tools.
@@ -358,11 +343,115 @@ export class Backend {
     return slot;
   }
 
-  #register(bound: Bound): void {
+  // Bind handlers after the Host has supplied the imports. The returned
+  // store answers for both contribution commands and command Tools.
+  onSetup(handler: Setup): void {
     this.#assertOpen();
-    if (this.#methods.has(bound.method.descriptor.name))
+    if (this.#setup) throw new Error("plugin: setup is already registered");
+    this.#setup = handler;
+  }
+
+  serve(options: { input?: Readable; output?: Writable } = {}): Promise<void> {
+    this.#assertOpen();
+    this.#served = true;
+    type Slot = ReturnType<typeof collection<PortableCapability>>;
+    const imports: Record<string, Slot> = {};
+    for (const [slot, contract] of fixedImports)
+      imports[slot] = collection(contract);
+    for (const [slot, contract] of this.#requirements)
+      imports[slot] = collection(contract.portable);
+    const exports: Record<string, PortableCapability> = {
+      [wire.constants.receiptsExport]: receiptsContract,
+      [wire.constants.toolsExport]: toolsContract,
+    };
+    for (const [id, contract] of this.#contributions)
+      exports[id] = contract.portable;
+    return serve(
+      {
+        id: wire.constants.unitId,
+        imports,
+        exports,
+        setup: async ({ imports: bound, lifetime }) => {
+          const runtime = runtimeClient(bound);
+          const requirements = Object.fromEntries(
+            [...this.#requirements.keys()].map(
+              (slot) => [slot, bound[slot]!] as const,
+            ),
+          );
+          const context: SetupContext = Object.freeze({
+            lifetime,
+            runtime,
+            requirements: Object.freeze(requirements),
+          });
+          return BackendHandlers.prepare(
+            context,
+            this.#setup,
+            this.#contributions,
+            this.#toolSummary,
+          );
+        },
+      },
+      { ...options, log: reportFailure },
+    ).catch(endedByHost);
+  }
+}
+
+// The Host plans imports from the declaration. Each activation binds its
+// handlers and receipts to the resources opened under its own lifetime.
+class BackendHandlers {
+  readonly #methods = new Map<string, Bound>();
+  readonly #tools = new Map<string, BoundTool>();
+  // Frame answers a canceled caller before the command has ended, so a call
+  // and a receipt of one command take turns.
+  readonly #turns = new Map<string, Promise<void>>();
+  #receipts?: ReceiptStore;
+  #ready = false;
+
+  static async prepare(
+    context: SetupContext,
+    setup: Setup | undefined,
+    contributions: ReadonlyMap<string, Capability>,
+    toolSummary: string | undefined,
+  ) {
+    const handlers = new BackendHandlers();
+    handlers.#receipts = (await setup?.(context, handlers)) ?? undefined;
+    handlers.#ready = true;
+    const exports: Record<string, Handlers<PortableCapability>> = {
+      [wire.constants.receiptsExport]: handlers.#receiptHandlers(),
+      [wire.constants.toolsExport]: handlers.#toolHandlers(toolSummary),
+    };
+    for (const [id, contract] of contributions)
+      exports[id] = handlers.#implement(contract);
+    return exports;
+  }
+
+  #assertOpen(): void {
+    if (this.#ready) throw new Error("plugin: backend setup has ended");
+  }
+
+  #register<P>(
+    method: Method,
+    decode: Decoder<P>,
+    run: (
+      context: CallContext,
+      input: P,
+      frame: FrameCallContext<unknown>,
+    ) => Awaitable<unknown>,
+  ): void {
+    this.#assertOpen();
+    const { name } = method.descriptor;
+    if (this.#methods.has(name))
       throw new Error("plugin: duplicate method implementation");
-    this.#methods.set(bound.method.descriptor.name, bound);
+    this.#methods.set(name, {
+      method,
+      invoke: async (input, frame) => {
+        const context = callContext(frame, name, input);
+        const call = () => run(context, decode(input), frame);
+        if (context.command) return this.#command(context, call);
+        context.signal.throwIfAborted();
+        return call();
+      },
+    });
   }
 
   implement<P, R>(
@@ -372,11 +461,7 @@ export class Backend {
   ): void {
     if (method.admitChunk)
       throw new Error("plugin: a streaming method needs implementStream");
-    this.#register({
-      method,
-      decode,
-      handler: handler as Bound["handler"],
-    });
+    this.#register(method, decode, (context, input) => handler(context, input));
   }
 
   implementStream<P, C, R>(
@@ -389,7 +474,9 @@ export class Backend {
   ): void {
     if (!method.admitChunk)
       throw new Error("plugin: a unary method needs implement");
-    this.#register({ method, decode, stream: handler as Bound["stream"] });
+    this.#register(method, decode, (context, input, frame) =>
+      this.#stream(handler(context, input), frame),
+    );
   }
 
   // A query changes nothing, so an error of it is a failure the model reads.
@@ -400,7 +487,7 @@ export class Backend {
   // A command leaves a receipt, the only evidence of what an interrupted call
   // did.
   commandTool<R>(descriptor: ToolDescriptor, command: ToolCommand<R>): void {
-    this.#tool(descriptor, { command: command as ToolCommand<unknown> });
+    this.#tool(descriptor, { command });
   }
 
   #tool(
@@ -436,17 +523,6 @@ export class Backend {
     });
   }
 
-  // Setup runs before any call; cleanups it defers run when the unit closes. The
-  // store it returns covers every command, including a command Tool. Without
-  // one, the outcome of a command that failed stays unknown.
-  onSetup(
-    handler: (context: SetupContext) => Awaitable<ReceiptStore | void>,
-  ): void {
-    this.#assertOpen();
-    if (this.#setup) throw new Error("plugin: setup is already registered");
-    this.#setup = handler;
-  }
-
   #implement(contract: Capability) {
     const handlers: Record<
       string,
@@ -456,25 +532,9 @@ export class Backend {
       const bound = this.#methods.get(name);
       if (bound?.method.identity !== contract.portable.method(name).identity)
         throw new Error(`plugin: contribution method ${name} is unimplemented`);
-      handlers[name] = (input, frame) => this.#invoke(bound, input, frame);
+      handlers[name] = bound.invoke;
     }
     return contract.portable.implement(handlers);
-  }
-
-  async #invoke(
-    bound: Bound,
-    input: unknown,
-    frame: FrameCallContext<unknown>,
-  ): Promise<unknown> {
-    const context = callContext(frame, bound.method.descriptor.name, input);
-    const call = (): Awaitable<unknown> => {
-      context.signal.throwIfAborted();
-      const decoded = bound.decode(input);
-      return bound.handler
-        ? bound.handler(context, decoded)
-        : this.#stream(bound.stream!(context, decoded), frame);
-    };
-    return context.command ? this.#command(context, call) : call();
   }
 
   // Runs one command. After an error, what the backend retained decides how it
@@ -594,14 +654,12 @@ export class Backend {
     return { result: await commandResult(tool, () => decodeReply(reply)) };
   }
 
-  #toolHandlers() {
+  #toolHandlers(toolSummary: string | undefined) {
     const tools = [...this.#tools.values()];
     if (!this.#receipts && tools.some((tool) => "command" in tool))
       throw new Error("plugin: command Tools require receipts");
     const catalog = freezeJSON({
-      ...(this.#toolSummary === undefined
-        ? {}
-        : { summary: this.#toolSummary }),
+      ...(toolSummary === undefined ? {} : { summary: toolSummary }),
       tools: tools.map((tool) => tool.definition),
     });
     return toolsContract.implement({
@@ -618,54 +676,5 @@ export class Backend {
         return { reply: reply ?? interrupted };
       },
     });
-  }
-
-  serve(options: { input?: Readable; output?: Writable } = {}): Promise<void> {
-    this.#assertOpen();
-    this.#served = true;
-    type Slot = ReturnType<typeof collection<PortableCapability>>;
-    const imports: Record<string, Slot> = {};
-    for (const [slot, contract] of fixedImports)
-      imports[slot] = collection(contract);
-    for (const [slot, contract] of this.#requirements)
-      imports[slot] = collection(contract.portable);
-    const exports: Record<string, PortableCapability> = {
-      [wire.constants.receiptsExport]: receiptsContract,
-      [wire.constants.toolsExport]: toolsContract,
-    };
-    for (const [id, contract] of this.#contributions)
-      exports[id] = contract.portable;
-    return serve(
-      {
-        id: wire.constants.unitId,
-        imports,
-        exports,
-        setup: async ({ imports: bound, lifetime }) => {
-          const runtime = runtimeClient(bound);
-          const requirements = Object.fromEntries(
-            [...this.#requirements.keys()].map(
-              (slot) => [slot, bound[slot]!] as const,
-            ),
-          );
-          const context: SetupContext = Object.freeze({
-            signal: lifetime.signal,
-            lifetime,
-            runtime,
-            requirements: Object.freeze(requirements),
-            defer: (cleanup: () => Awaitable<void | Release>) =>
-              lifetime.cleanup(cleanup),
-          });
-          this.#receipts = (await this.#setup?.(context)) ?? undefined;
-          const handlers: Record<string, Handlers<PortableCapability>> = {
-            [wire.constants.receiptsExport]: this.#receiptHandlers(),
-            [wire.constants.toolsExport]: this.#toolHandlers(),
-          };
-          for (const [id, contract] of this.#contributions)
-            handlers[id] = this.#implement(contract);
-          return handlers;
-        },
-      },
-      { ...options, log: reportFailure },
-    ).catch(endedByHost);
   }
 }

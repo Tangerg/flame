@@ -134,6 +134,7 @@
     "@flame/icons": "*",
     "@legendapp/list": "3.10.0",
     "@stylexjs/stylex": "^0.19.2",
+    "@tanstack/react-hotkeys": "1.1.0",
     "@types/mdast": "^4.0.4",
     "clsx": "^2.1.1",
     "d3-scale": "4.0.3",

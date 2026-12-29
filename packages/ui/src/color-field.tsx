@@ -1,8 +1,8 @@
 import { Input as BaseInput } from "@base-ui/react/input";
 import * as stylex from "@stylexjs/stylex";
-import { useState, type ComponentPropsWithRef } from "react";
+import { useId, useRef, useState, type ComponentPropsWithRef } from "react";
 import { clsx } from "clsx";
-import { ColorPickerInput } from "./color-picker-input";
+import { ButtonPrimitive } from "./button-primitive";
 import { controlStyles } from "./control.styles";
 import type { InputVariants } from "./field-control.styles";
 import { fieldGroupStyles as field } from "./field-group.styles";
@@ -13,27 +13,23 @@ import { useFieldVariant } from "./surface-context";
 import { corner, font } from "./tokens.stylex";
 
 const styles = stylex.create({
-  // Larger than the swatch, so that it is easy to hit.
   picker: {
-    position: "relative",
     display: "flex",
     flexShrink: 0,
     alignSelf: "stretch",
     alignItems: "center",
     paddingInlineStart: "0.75rem",
     paddingInlineEnd: "0.5rem",
+    backgroundColor: "transparent",
+    cursor: "var(--cursor-interactive)",
+    outlineOffset: -4,
   },
   swatch: {
     width: "1rem",
     height: "1rem",
-    // The color itself may be that of the field around it.
+    forcedColorAdjust: "none",
     boxShadow:
       "inset 0 0 0 1px color-mix(in srgb, var(--foreground) 18%, transparent)",
-    outline: {
-      default: "none",
-      ":has(~ input:focus-visible)": "var(--focus-ring)",
-    },
-    outlineOffset: 2,
   },
   input: {
     "@layer components": {
@@ -85,6 +81,8 @@ export function ColorField({
   ...props
 }: ColorFieldProps) {
   const [draft, setDraft] = useState<string>();
+  const picker = useRef<HTMLInputElement>(null);
+  const valueId = useId();
   const fill = useFieldVariant(variant);
 
   function choose(color: string | undefined) {
@@ -139,18 +137,29 @@ export function ColorField({
             className,
           )}
         >
-          <span {...stylex.props(styles.picker)}>
+          <ButtonPrimitive
+            aria-label={pickLabel}
+            aria-describedby={valueId}
+            disabled={state.disabled || disabled}
+            onClick={() => picker.current?.click()}
+            {...stylex.props(styles.picker, corner.pill)}
+          >
             <span
               {...stylex.props(styles.swatch, corner.pill)}
               style={{ backgroundColor: value }}
             />
-            <ColorPickerInput
-              aria-label={pickLabel}
-              disabled={state.disabled || disabled}
-              value={value}
-              onValueChange={choose}
-            />
+          </ButtonPrimitive>
+          <span id={valueId} className="sr-only">
+            {value.toUpperCase()}
           </span>
+          <input
+            ref={picker}
+            type="color"
+            hidden
+            disabled={state.disabled || disabled}
+            value={value}
+            onChange={(event) => choose(event.currentTarget.value)}
+          />
           <input {...element} {...stylex.props(field.input, styles.input)} />
         </div>
       )}

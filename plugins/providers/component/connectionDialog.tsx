@@ -11,6 +11,7 @@ import {
   FormDialog,
   FormField,
   Input,
+  SecretField,
   vocab,
   type FormDialogProps,
 } from "@flame/ui";
@@ -104,7 +105,11 @@ export function ConnectionDialog({
       label={t("providers.form.apiKey")}
       {...keyMessage()}
     >
-      <Input type="password" autoComplete="off" {...input("apiKey")} />
+      <SecretField
+        showLabel={t("common.secret.show")}
+        hideLabel={t("common.secret.hide")}
+        {...input("apiKey")}
+      />
     </FormField>
   );
   const address = profile?.endpoint !== "fixed" && (

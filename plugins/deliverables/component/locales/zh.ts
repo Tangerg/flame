@@ -313,6 +313,7 @@ export const zh = {
   "docs.table": "表格",
   "docs.other": "{{element}} 块",
   "docs.actions": "块操作",
+  "docs.navigate": "用上下方向键选择内容。Home 跳到开头，End 跳到末尾。",
   "docs.keyboard": "回车写入草稿，Esc 取消。",
   "docs.op.deleteBlock": "删除块",
   "slides.title": "幻灯片编辑",
@@ -351,7 +352,7 @@ export const zh = {
   "slides.hidden": "已隐藏",
   "slides.canvas": "第 {{number}} 页画布",
   "slides.keyboard":
-    "方向键移动所选元素，按住 Shift 每次移动 1 英寸，Delete 删除，Esc 取消选择。",
+    "方向键移动所选元素，Alt 加方向键调整大小。按住 Shift 每次调整 1 英寸。Delete 删除，Esc 取消选择。",
   "slides.elements": "本页元素",
   "slides.noFrame": "无位置",
   "slides.changed": "已修改",

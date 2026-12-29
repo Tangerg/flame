@@ -54,7 +54,7 @@ test("packed UI and icons work without the host or a StyleX compiler", async () 
       path.join(dir, "consumer.mjs"),
       `import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { ActivityGroup, ActivityLine, ActivityLink, ActivityText, Alert, AsyncContent, Button, CapacityButton, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, Facts, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Glance, GlanceRow, GlanceSection, Icon, ImageGrid, ImageViewport, InlineDiff, InlineLiteral, JumpRail, LatestButton, LiteralBlock, LiteralChange, MarkdownLabelsProvider, MessageField, MetricTrend, ArrivingText, NavGroup, NavRow, ViewLauncher, ViewMenu, ModeMenu, ToolButton, NoticeTray, DraftActions, DraftBox, Tabs, ViewTabs, UpdateFeed, StatusDot, NavList, FolderName, SplitView, MissingValue, NumberMatrix, useNumberMatrix, PassageReader, PatchPreview, PatchReader, Playback, Popover, ProgressBar, QuantityField, RangeField, useRangeField, ReadingBlock, readingViewport, useReadingState, RecordDisclosure, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, ScrollRegion, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, SkeletonForm, Slider, Stats, Steps, StepSummary, Switch, TableReader, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
+import { ActivityGroup, ActivityLine, ActivityLink, ActivityText, Alert, AsyncContent, Button, CapacityButton, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, Facts, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Glance, GlanceRow, GlanceSection, Icon, ImageGrid, ImageViewport, InlineDiff, InlineLiteral, JumpRail, LatestButton, LiteralBlock, LiteralChange, MarkdownLabelsProvider, MessageField, MetricTrend, ArrivingText, NavGroup, NavRow, ViewLauncher, ViewMenu, ModeMenu, ToolButton, NoticeTray, DraftActions, DraftBox, Tabs, ViewTabs, UpdateFeed, StatusDot, NavList, FolderName, SplitView, FolderField, SecretField, ContextBar, FigureViewer, CellGrid, useCellGrid, cellAddress, cellBounds, cellInRange, FrameCanvas, ShortcutKeys, ShortcutList, shortcutLabel, BlockEditor, ColorPalette, MissingValue, NumberMatrix, useNumberMatrix, PassageReader, PatchPreview, PatchReader, Playback, Popover, ProgressBar, QuantityField, RangeField, useRangeField, ReadingBlock, readingViewport, useReadingState, RecordDisclosure, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, ScrollRegion, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, SkeletonForm, Slider, Stats, Steps, StepSummary, Switch, TableReader, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
 import { Brain } from '@flame/icons/react';
 import { MarkdownDocument } from './node_modules/@flame/ui/dist/markdown-renderer.js';
 import { providerDisplayName } from '@flame/ui/provider-labels';
@@ -309,6 +309,101 @@ assert.doesNotMatch(resumed, /Speed/);
 const separate = renderToStaticMarkup(h(ReviewPreview));
 assert.match(separate, /Speed/);
 assert.doesNotMatch(separate, /Minutes/);
+const blockProps={
+  label:'Notes',description:'Move with arrows',emptyLabel:'Empty paragraph',
+  editLabel:'Paragraph',editDescription:'Enter to commit',onSelectionChange(){},
+  blocks:[
+    {key:'0',paragraph:{text:'Hello',heading:'title',align:'center',formatted:h('strong',null,'Hello'),onCommit(){}},actions:'Change style'},
+    {key:0,change:{kind:'deleted',label:'Deleted'},paragraph:{text:'Past',onCommit(){}},actions:'Bring back'},
+    {key:'new',change:{kind:'new',label:'New'},paragraph:{text:'',onCommit(){}}},
+    {key:'chart',content:h('span',null,'Chart preview')},
+  ],
+};
+const blockMarkup=(selection,readOnly=false)=>renderToStaticMarkup(h(BlockEditor,{...blockProps,selection,readOnly}));
+const paragraphs=blockMarkup({key:'0'});
+assert.equal(paragraphs.match(/role="listitem"/g)?.length,4);
+assert.equal(paragraphs.match(/aria-pressed="true"/g)?.length,1);
+assert.ok(paragraphs.includes('<strong>Hello</strong>') && paragraphs.includes('Change style') && !paragraphs.includes('Bring back'));
+assert.ok(paragraphs.includes('Empty paragraph') && paragraphs.includes('Chart preview'));
+const deletedParagraph=blockMarkup({key:0,editing:true});
+assert.ok(deletedParagraph.includes('Bring back') && deletedParagraph.includes('aria-description="Deleted"'));
+assert.ok(!deletedParagraph.includes('<textarea'));
+const editingParagraph=blockMarkup({key:'0',editing:true});
+assert.ok(editingParagraph.includes('<textarea') && editingParagraph.includes('aria-label="Paragraph"'));
+assert.ok(editingParagraph.includes('>Hello</textarea>') && editingParagraph.includes('aria-description="Enter to commit"'));
+assert.ok(!blockMarkup({key:'0',editing:true},true).includes('<textarea'));
+const keys = renderToStaticMarkup(h(ShortcutKeys,{combo:'Shift+J'}));
+assert.equal(keys.match(/data-slot="kbd"/g)?.length,2);
+assert.ok(keys.includes('Shift+J') && keys.includes('aria-hidden="true"'));
+const compactKeys = renderToStaticMarkup(h(ShortcutKeys,{combo:'Shift+J',compact:true}));
+assert.equal(compactKeys.match(/data-slot="kbd"/g)?.length,1);
+assert.ok(compactKeys.includes(shortcutLabel('Shift+J')));
+const shortcuts = renderToStaticMarkup(h(ShortcutList,{
+  label:'Keyboard shortcuts',search:{label:'Filter shortcuts',clearLabel:'Clear search'},
+  groups:[{label:'Reading',items:[
+    {id:'save',label:'Save',combos:['Shift+Enter','Alt+Enter']},
+    {id:'map',label:'Map',editable:true,combo:'Shift+J',overridden:true},
+    {id:'photo',label:'Photos',editable:true},
+  ]}],
+  labels:{edit:label=>'Edit '+label,reset:'Reset one',resetAll:'Reset all',or:'or',recording:'Recording',cancel:'Cancel',replace:'Replace',recordAgain:'Retry',empty:'No matches'},
+  onEdit(){},onResetAll(){},
+}));
+assert.ok(shortcuts.includes('Filter shortcuts') && shortcuts.includes('Reset all'));
+assert.ok(shortcuts.includes('Edit Map') && shortcuts.includes('Edit Photos') && !shortcuts.includes('Edit Save'));
+assert.equal(shortcuts.match(/Reset one/g)?.length,1);
+assert.equal(shortcuts.match(/data-slot="kbd"/g)?.length,6);
+const canvasProps = {
+  width: 800, height: 400, label: 'Layout', selectedKey: 'photo', onSelectionChange(){},
+  items: [
+    {key:'photo',label:'Pier',accessibleName:'Photo of pier',rotation:-15,frame:{x:80,y:60,width:200,height:180}},
+    {key:'title',label:'Morning',fill:'plain',frame:{x:40,y:20,width:300,height:40}},
+    {key:'notes',label:'Not positioned'},
+  ],
+};
+const layoutPreview = renderToStaticMarkup(h(FrameCanvas,canvasProps));
+assert.ok(layoutPreview.includes('role="group"') && layoutPreview.includes('aria-label="Layout"'));
+assert.ok(layoutPreview.includes('aria-label="Photo of pier"') && layoutPreview.includes('>Pier</span>'));
+assert.ok(layoutPreview.includes('left:10%') && layoutPreview.includes('top:15%') && layoutPreview.includes('width:25%'));
+assert.ok(layoutPreview.includes('rotate(-15deg)'));
+assert.equal(layoutPreview.match(/aria-pressed="true"/g)?.length,1);
+assert.equal(layoutPreview.match(/aria-pressed="false"/g)?.length,1);
+assert.ok(!layoutPreview.includes('Not positioned') && !layoutPreview.includes('resize-handle'));
+const layoutEditor = renderToStaticMarkup(h(FrameCanvas,{...canvasProps,onFrameChange(){}}));
+assert.equal(layoutEditor.match(/data-slot="resize-handle"/g)?.length,1);
+assert.equal(renderToStaticMarkup(h(FrameCanvas,{...canvasProps,width:0})),'');
+const firstCell = {row:1,column:1};
+assert.equal(cellAddress(firstCell),'A1');
+assert.equal(cellAddress({row:10,column:26}),'Z10');
+assert.equal(cellAddress({row:120,column:27}),'AA120');
+assert.equal(cellAddress({row:18,column:16384}),'XFD18');
+assert.throws(()=>cellAddress({row:0,column:2}),RangeError);
+assert.throws(()=>cellAddress({row:1,column:Infinity}),RangeError);
+const cellsSelected = cellBounds({row:8,column:2},{row:4,column:5});
+assert.deepEqual(cellsSelected,{start:{row:4,column:2},end:{row:8,column:5}});
+assert.equal(cellInRange(cellsSelected,{row:8,column:5}),true);
+assert.equal(cellInRange(cellsSelected,{row:6,column:3}),true);
+assert.equal(cellInRange(cellsSelected,{row:9,column:4}),false);
+function SheetExample({readOnly}){
+  const grid=useCellGrid();
+  return h(CellGrid, {
+    grid, rows:80, columns:28, label:'Readings', entryLabel:address=>'Value of '+address,
+    description:'Use the arrow keys', readOnly, onCommit(){},
+    getCell:(_,address)=>address==='A1'
+      ? {text:'42',input:'=40+2',numeric:true}
+      : {text:address,lock:address==='B1' ? 'Set by the clock' : undefined},
+  });
+}
+const sheetView = renderToStaticMarkup(h(SheetExample,{readOnly:false}));
+assert.ok(sheetView.includes('role="grid"'));
+assert.ok(sheetView.includes('aria-rowcount="81"') && sheetView.includes('aria-colcount="29"'));
+const activeCell = /aria-activedescendant="([^"]+)"/.exec(sheetView)?.[1];
+assert.ok(activeCell?.endsWith('-A1') && sheetView.includes('id="'+activeCell+'"'));
+assert.ok(sheetView.includes('aria-label="Value of A1"') && sheetView.includes('value="=40+2"'));
+assert.ok(sheetView.includes('>42</td>') && sheetView.includes('title="Set by the clock"'));
+assert.equal(sheetView.match(/aria-selected="true"/g)?.length,1);
+assert.ok(!sheetView.includes('>AB80</td>'));
+const protectedGrid=renderToStaticMarkup(h(SheetExample,{readOnly:true}));
+assert.ok(!protectedGrid.includes('aria-readonly="false"'));
 function Values({ readOnly }) {
   const initial = {rows: ['Morning',''],columns:[{name:'Journeys',values:[0,null]},{name:'',values:[1.75,-5]}]};
   const field = useNumberMatrix(initial);
@@ -414,6 +509,22 @@ for (const options of [segments(0, 1), segments(false, true)]) {
   assert.equal((radio.match(/data-slot="item-highlight"/g) ?? []).length, 1);
   assert.doesNotMatch(renderToStaticMarkup(h(SegmentedControl, {...options, value: null})), /aria-checked="true"|item-highlight/);
 }
+const palette = value => renderToStaticMarkup(h(ColorPalette, {
+  value, label:'Accent', pickLabel:'Choose color', hexLabel:'Hex', onValueChange(){},
+  options:[
+    {value:'#aaccee',label:'Sky',preview:'#113355'},
+    {value:'#AACCEE',label:'Duplicate'},
+    {value:'#cc0000',label:'Red'},
+  ]
+}));
+const sky = palette('#AACCEE');
+assert.equal(sky.match(/role="radio"/g)?.length, 2);
+assert.equal(sky.match(/aria-checked="true"/g)?.length, 1);
+assert.ok(sky.includes('aria-label="Sky"') && sky.includes('background-color:#113355'));
+assert.ok(!sky.includes('Duplicate') && sky.includes('value="#AACCEE"'));
+const customColor = palette('#114477');
+assert.doesNotMatch(customColor,/aria-checked="true"/);
+assert.ok(customColor.includes('aria-label="Choose color"') && customColor.includes('aria-label="Hex"'));
 const preference = segmented => renderToStaticMarkup(h(SettingChoice, {label: 'Notes', segmented, ...segments(0, 1)}));
 assert.match(preference(true), /Notes.*role="radiogroup"/);
 assert.match(preference(false), /Notes.*role="combobox".*Hide/);
@@ -495,6 +606,51 @@ const saving = renderToStaticMarkup(h(ReviewNoteEditor, {
 }));
 assert.match(saving, /<textarea[^>]*readonly[^>]*>local draft/i);
 assert.doesNotMatch(saving, /<textarea[^>]*disabled|last saved/i);
+const openFigure = renderToStaticMarkup(h(FigureViewer, {
+  label:'Ferry route',
+  labels:{open:'Expand route',pan:'Pan',close:'Close',zoomIn:'Zoom in',
+    zoomOut:'Zoom out',fit:'Fit',actualSize:'Actual size'},
+},h('svg',{width:1040,height:220},h('text',null,'Pier'))));
+assert.match(openFigure,/aria-label="Expand route"/);
+assert.match(openFigure,/aria-haspopup="dialog"/);
+assert.doesNotMatch(openFigure,/Pier|role="dialog"|figure-camera/);
+const placeLine = renderToStaticMarkup(h(ContextBar, {
+  label:'Working environment', actions:h(Button, null, 'Find'),
+}, h(ContextBar.Item, {icon:Brain, label:'Branch', value:'main'}),
+h(ContextBar.Item, {icon:Brain, label:'Folder', value:'reports', fullValue:'/coast/reports'}),
+h(ContextBar.Trigger, {icon:Brain, 'aria-label':'Change site', 'aria-haspopup':'menu'},'Pier')));
+assert.match(placeLine,/role="group" aria-label="Working environment"/);
+assert.match(placeLine,/Branch.*main.*reports.*Pier.*Find/);
+assert.match(placeLine,/aria-label="Folder"[^>]+tabindex="0"/i);
+assert.doesNotMatch(placeLine,/aria-label="Branch"[^>]+tabindex="0"/i);
+assert.match(placeLine,/aria-label="Change site"/);
+const draftKey = extra => renderToStaticMarkup(h(SecretField, {
+  value:'sample-only', onChange(){}, showLabel:'Check draft', hideLabel:'Mask draft', ...extra,
+}));
+const maskedKey = draftKey({});
+assert.match(maskedKey, /type="password"/);
+assert.match(maskedKey, /autocomplete="off"/i);
+assert.match(maskedKey, /spellcheck="false"/i);
+assert.match(maskedKey, /aria-label="Check draft"/);
+assert.match(maskedKey, /type="button"/);
+assert.doesNotMatch(maskedKey, /Mask draft/);
+const storedKey = draftKey({value:'', placeholder:'Already saved'});
+assert.match(storedKey, /placeholder="Already saved"/);
+assert.doesNotMatch(storedKey, /<button/);
+assert.doesNotMatch(draftKey({disabled:true}), /<button/);
+const directoryInput = extra=>renderToStaticMarkup(h(FolderField,{
+  label:'Working folder',paths:['/survey/west','/survey/east'],
+  onValueChange(){},value:'/drafts/Field Notes',...extra,
+}));
+const exactFolder=directoryInput({error:'Not available'});
+assert.match(exactFolder,/Working folder/);
+assert.match(exactFolder,/aria-invalid="true"/);
+assert.match(exactFolder,/value="[/]drafts[/]Field Notes"/);
+assert.match(exactFolder,/role="alert".*Not available/);
+assert.match(exactFolder,/<svg/);
+const freeFolder = directoryInput({paths:undefined});
+assert.match(freeFolder,/value="[/]drafts[/]Field Notes"/);
+assert.doesNotMatch(freeFolder,/<svg|role="alert"/);
 const viewMenu = renderToStaticMarkup(h(ChoiceMenu, {
   label: 'View', value: 'current', isPending: true, onValueChange() {},
   options: [{value: 'past', label: 'Earlier'}, {value: 'current', label: 'Today', detail: '12:30'}]

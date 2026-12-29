@@ -336,6 +336,8 @@ export const en = {
   "docs.table": "Table",
   "docs.other": "{{element}} block",
   "docs.actions": "Block actions",
+  "docs.navigate":
+    "Use the up and down arrows to select a block. Home and End move to the first and last blocks.",
   "docs.keyboard": "Enter applies this edit to the draft. Esc cancels it.",
   "docs.op.deleteBlock": "Delete block",
   "slides.title": "Slide editor",
@@ -376,7 +378,7 @@ export const en = {
   "slides.hidden": "Hidden",
   "slides.canvas": "Slide {{number}} canvas",
   "slides.keyboard":
-    "Arrow keys move the selected element, Shift moves by one inch, Delete removes it and Escape clears the selection.",
+    "Arrow keys move the selection. Alt with an arrow resizes it. Hold Shift for one-inch steps. Delete removes it and Escape clears the selection.",
   "slides.elements": "Elements on this slide",
   "slides.noFrame": "no position",
   "slides.changed": "Changed",

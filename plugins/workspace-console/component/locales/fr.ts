@@ -58,6 +58,8 @@ export const fr: Record<keyof typeof en, string> = {
   previewSelection: "Aperçu de la sélection",
   previewOutput: "Aperçu de la sortie visible",
   closeFind: "Fermer la recherche",
+  terminalControls: "Commandes du terminal",
+  directory: "Répertoire de travail",
   terminal: "Terminal",
   browser: "Navigateur",
   choose: "Ouvrez une session avec un espace de travail.",
