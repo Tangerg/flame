@@ -1,3 +1,5 @@
+// Package backend serves the backend of a plugin, which Runtime starts as a
+// process of its own and speaks to over standard input and output.
 package backend
 
 import (
@@ -14,6 +16,9 @@ import (
 	"github.com/Tangerg/flame/sdk/go/plugin/process"
 )
 
+// Main runs serve as the backend of a plugin until it returns or the process is
+// told to stop. Meanwhile no other process holds the data directory. If serve
+// fails, Main logs the error and exits with status 1.
 func Main(serve func(ctx context.Context, dataDirectory string) error) {
 	data := os.Getenv(process.DataVariable)
 	// The backends of all plugins write to one log.

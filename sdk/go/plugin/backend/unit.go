@@ -28,7 +28,9 @@ type Unit struct {
 	Prepare      func(context.Context, Setup) (Prepared, error)
 }
 
+// Setup is what Runtime gives a backend when it activates it.
 type Setup struct {
+	// Lifetime owns the work and the resources that end with this activation.
 	Lifetime frame.Lifetime
 	// Installation, Runtime and Host are empty when the package is isolated.
 	Installation string
@@ -75,7 +77,9 @@ func (s Setup) Announce(ctx context.Context, source protocol.Source) error {
 	return s.Runtime.InvalidateContribution(ctx, protocol.InvalidateContributionRequest{Source: source}, protocol.CommandOptions{IdempotencyKey: rand.Text()})
 }
 
+// Prepared is what a backend serves until its lifetime ends.
 type Prepared struct {
+	// Contributions implements every method of every contribution of the Unit.
 	Contributions map[string][]frame.Implementation
 	// ToolSummary is the first thing a model reads about Tools before loading them.
 	ToolSummary string
@@ -83,9 +87,12 @@ type Prepared struct {
 	// Receipts is nil when the backend retains no replies. The outcome of a
 	// command whose answer was lost then stays unknown.
 	Receipts pluginsdk.ReceiptStore
+	// Activate starts the work that the backend does on its own. It runs once
+	// Runtime can call the contributions.
 	Activate func(context.Context) error
 }
 
+// Serve offers the unit to the Runtime that started the process.
 func Serve(ctx context.Context, unit Unit) error {
 	served, err := unit.process()
 	if err != nil {

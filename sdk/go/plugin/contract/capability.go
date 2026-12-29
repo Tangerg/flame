@@ -1,3 +1,6 @@
+// Package contract defines what a plugin offers to others. A Capability is a set
+// of methods, and a Point is a value that other plugins contribute. Both name the
+// scope that they act in and how several providers combine.
 package contract
 
 import (
@@ -14,11 +17,15 @@ import (
 
 const Protocol = "io.github.tangerg.flame/plugin/2"
 
+// Composition says how the enabled providers of one contract combine.
 type Composition string
 
 const (
+	// Collection uses every provider.
 	Collection Composition = "collection"
-	Selection  Composition = "selection"
+	// Selection uses the one provider that the user chose.
+	Selection Composition = "selection"
+	// Decoration applies the providers that the user listed, in that order.
 	Decoration Composition = "decoration"
 )
 
@@ -49,6 +56,9 @@ type CapabilityDescriptor struct {
 	Methods         []frame.MethodDescriptor `json:"methods"`
 }
 
+// Capability is a contract that a provider implements: its methods, the scope of
+// their calls and the composition. Its identity covers all of them, so a choice
+// of a provider ends when the contract changes.
 type Capability struct {
 	service         frame.Capability
 	composition     Composition
@@ -170,6 +180,9 @@ func (c *Capability) WriteDescriptor(w io.Writer) error {
 	return err
 }
 
+// Publish is the whole main function of a program that generates a contract. It
+// writes the descriptor of the capability to standard output, or logs the error
+// and exits with status 1.
 func Publish(define func() (*Capability, error)) {
 	capability, err := define()
 	if err == nil {

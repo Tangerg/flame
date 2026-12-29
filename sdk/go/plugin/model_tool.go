@@ -16,6 +16,8 @@ import (
 	"github.com/Tangerg/scope/jsonschema"
 )
 
+// ToolConfig is what a Tool is called. The model chooses it by Name and
+// Description, and people see its Title.
 type ToolConfig struct {
 	Name        string
 	Title       string

@@ -1,3 +1,5 @@
+// Package sqlite keeps the commands of a plugin and how they ended in the
+// plugin's own database, next to the data that they change.
 package sqlite
 
 import (
@@ -17,6 +19,8 @@ type CommandPlan[R any] struct {
 	apply func(context.Context) error
 }
 
+// NewCommandPlan ends a command with result. The database keeps the result and
+// what apply writes together or not at all. A nil apply writes nothing.
 func NewCommandPlan[R any](result R, apply func(context.Context) error) (CommandPlan[R], error) {
 	reply, err := pluginsdk.EncodeReply(result, nil)
 	return CommandPlan[R]{reply: reply, apply: apply}, err

@@ -113,6 +113,9 @@ const (
 // Classifier names the business refusals of one owner.
 type Classifier func(err error) (code string, refused bool)
 
+// Refuse turns frame.ErrConflict and the errors that classify names into a
+// refusal, which tells the caller that the command changed nothing. It returns
+// any other error as it is, and the outcome stays unknown.
 func Refuse(err error, classify Classifier) error {
 	cause := frame.RefusalCause(err)
 	if cause == nil {

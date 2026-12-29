@@ -50,6 +50,8 @@ func findCommand(ctx context.Context, db framesqlite.Database, id string) (store
 // ReceiptStore keeps the commands of one database.
 type ReceiptStore struct{ db framesqlite.Database }
 
+// Receipts reads the CommandsSchema table of db, so that a caller can learn how
+// a command ended whose answer was lost.
 func Receipts(db framesqlite.Database) ReceiptStore { return ReceiptStore{db: db} }
 
 // Read tells that a command was never admitted when another command took its

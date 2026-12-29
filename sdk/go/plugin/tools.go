@@ -1,3 +1,6 @@
+// Package plugin defines what Runtime and the backend of a plugin say to each
+// other beyond the plugin's own contracts: the roles of models, the Tools, the
+// methods of the host and the receipts of commands.
 package plugin
 
 import (
