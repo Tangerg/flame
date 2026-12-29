@@ -1,6 +1,7 @@
 package terminal
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"strings"
@@ -15,18 +16,50 @@ const commandCategoryAgents = "Agents"
 
 var errNoAgentSelected = errors.New("select an agent first")
 
-func (a *app) registerAgentCommands(d *agentDashboard) error {
+// agentCommand is what the dashboard changes in a command of the conversation
+// screen. An empty field keeps what the command has.
+type agentCommand struct {
+	category string
+	title    string
+	aliases  []string
+	run      func(argument string) error
+	stage    func(argument string, accept func()) error
+}
+
+func (c agentCommand) adapt(command localCommand) localCommand {
+	descriptor := &command.Descriptor
+	descriptor.Category = cmp.Or(c.category, descriptor.Category)
+	descriptor.Title = cmp.Or(c.title, descriptor.Title)
+	if c.aliases != nil {
+		descriptor.Aliases = c.aliases
+	}
+	if c.run != nil {
+		command.Run = func(_ *app, argument string) error { return c.run(strings.TrimSpace(argument)) }
+		command.Available = nil
+	}
+	if c.stage != nil {
+		command.Stage = func(_ *app, argument string, accept func()) error { return c.stage(argument, accept) }
+	}
+	return command
+}
+
+func (a *app) sharedAgentCommands(d *agentDashboard) map[string]agentCommand {
 	b := a.sessions
-	actions := map[string]func(string) error{
-		paletteCommand: func(string) error { a.showAgentPalette(d); return nil },
-		"history":      func(string) error { return a.showAgentHistory(d) },
-		"voice":        func(string) error { return a.dictateAgentPrompt(d) },
-		"shortcuts":    func(string) error { a.showAgentShortcuts(d); return nil },
-		"new":          func(string) error { d.dispatchIn(d.workspace); return nil },
-		"sessions":     func(string) error { b.pane.focusOverview(); b.pane.searchAgents(true); return nil },
-		"workspace":    func(argument string) error { return a.chooseAgentWorkspace(d, argument) },
-		"usage":        func(argument string) error { return a.screens.usage.ShowUsage(d.target.sessionID, argument) },
-		"vim-mode": func(string) error {
+	return map[string]agentCommand{
+		"models":       {},
+		"roles":        {},
+		paletteCommand: {run: func(string) error { a.showAgentPalette(d); return nil }},
+		"history":      {run: func(string) error { return a.showAgentHistory(d) }},
+		"voice":        {run: func(string) error { return a.dictateAgentPrompt(d) }},
+		"shortcuts":    {title: "Show the keys of the dashboard", run: func(string) error { a.showAgentShortcuts(d); return nil }},
+		"new":          {category: commandCategoryAgents, title: "Write a task for a new agent", run: func(string) error { d.dispatchIn(d.workspace); return nil }},
+		"sessions":     {category: commandCategoryAgents, title: "Search the agents", run: func(string) error { b.pane.focusOverview(); b.pane.searchAgents(true); return nil }},
+		"workspace": {
+			category: commandCategoryAgents, title: "Choose where new agents work", aliases: []string{"cd"},
+			run: func(argument string) error { return a.chooseAgentWorkspace(d, argument) },
+		},
+		"usage": {category: commandCategoryAgents, run: func(argument string) error { return a.screens.usage.ShowUsage(d.target.sessionID, argument) }},
+		"vim-mode": {run: func(string) error {
 			a.toggleVimMode()
 			d.vim = a.settings.UI.VimMode
 			if d.vim {
@@ -35,8 +68,15 @@ func (a *app) registerAgentCommands(d *agentDashboard) error {
 				d.notices.tell("Vim mode off")
 			}
 			return nil
-		},
-		"detach": func(argument string) error {
+		}},
+		"attach": {stage: func(argument string, accept func()) error {
+			if path := strings.TrimSpace(argument); path != "" {
+				return d.editor.attachPath(path, accept, d.notices.tell)
+			}
+			accept()
+			return a.chooseAgentAttachment(d)
+		}},
+		"detach": {run: func(argument string) error {
 			name, err := d.editor.detach(argument)
 			if err != nil {
 				return err
@@ -47,8 +87,8 @@ func (a *app) registerAgentCommands(d *agentDashboard) error {
 				d.notices.tell("detached " + attachmentLabel(name))
 			}
 			return nil
-		},
-		"attachments": func(string) error {
+		}},
+		"attachments": {title: "See the attached files", run: func(string) error {
 			message, err := d.editor.message()
 			if err != nil {
 				return err
@@ -58,47 +98,19 @@ func (a *app) registerAgentCommands(d *agentDashboard) error {
 			}
 			a.reader.open(nil, paragraphDocument("Attachments", "Local files for this prompt", attachmentLines(message)))
 			return nil
-		},
+		}},
 	}
+}
+
+func (a *app) registerAgentCommands(d *agentDashboard) error {
+	b := a.sessions
 	commands := a.selectedAgentCommands(d)
+	shared := a.sharedAgentCommands(d)
 	for _, command := range builtinCommands(func(*app) string { return d.targetWorkspace() }) {
-		descriptor := &command.Descriptor
-		if descriptor.Name == "attach" {
-			command.Stage = func(a *app, argument string, accept func()) error {
-				if path := strings.TrimSpace(argument); path != "" {
-					return d.editor.attachPath(path, accept, d.notices.tell)
-				}
-				accept()
-				return a.chooseAgentAttachment(d)
-			}
-			commands = append(commands, command)
-			continue
+		change, offered := shared[command.Descriptor.Name]
+		if offered || command.Descriptor.Category == commandCategoryFiles {
+			commands = append(commands, change.adapt(command))
 		}
-		if descriptor.Category == commandCategoryFiles || descriptor.Name == "models" || descriptor.Name == "roles" {
-			commands = append(commands, command)
-			continue
-		}
-		run := actions[descriptor.Name]
-		if run == nil {
-			continue
-		}
-		switch descriptor.Name {
-		case "new":
-			descriptor.Category, descriptor.Title = commandCategoryAgents, "Write a task for a new agent"
-		case "sessions":
-			descriptor.Category, descriptor.Title = commandCategoryAgents, "Search the agents"
-		case "workspace":
-			descriptor.Category, descriptor.Title, descriptor.Aliases = commandCategoryAgents, "Choose where new agents work", []string{"cd"}
-		case "usage":
-			descriptor.Category = commandCategoryAgents
-		case "attachments":
-			descriptor.Title = "See the attached files"
-		case "shortcuts":
-			descriptor.Title = "Show the keys of the dashboard"
-		}
-		command.Run = func(_ *app, argument string) error { return run(strings.TrimSpace(argument)) }
-		command.Available = nil
-		commands = append(commands, command)
 	}
 	commands = append(commands, commandGroup(commandCategoryAgents,
 		localCommand{Descriptor: extensions.CommandDescriptor{Name: "worktree", Title: "Choose or create a Git worktree"}, Available: requiresRuntimeFeature(protocol.FeatureGit), Run: func(*app, string) error { d.chooseWorktree(); return nil }},
