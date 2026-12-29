@@ -5,10 +5,11 @@ steps the core below suffices. For other tasks read the one matching
 page with `read_skill_resource` using `name="flame-genui"` and its listed
 path. Each page includes its supporting views. Reuse what you have read.
 
-Write one statement per line. First assign a component call to `root`.
-For a single control use it as root. Otherwise list child names in
-display order. Initialize one field, write its control and the shortest
-correct result, then fill in other children. For example
+Write one statement per line. Start with a component call on the right
+of `root =`. Never assign a bare name. For one named view write
+`root = Column([table])` then define `table`. List children in display
+order. Initialize one field, write its control and the shortest correct
+result, then fill in other children. For example
 
 ```a2ui render
 root = Column([lessons, duration])
