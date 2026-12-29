@@ -14,31 +14,22 @@ import {
   Button,
   DialogPresence,
   EmptyState,
-  FilterBar,
   Icon,
-  isImeKey,
   Notice,
   PanelHeader,
-  RecordMeta,
   RecordPanel,
-  SegmentedControl,
   type Passage,
   useFocusReturn,
 } from "@flame/ui";
-import {
-  addressText,
-  PARTS,
-  recordKey,
-  type Address,
-  type Opened,
-} from "./address";
+import { addressText, recordKey, type Address, type Opened } from "./address";
 import { ClaimEditor } from "./claimEditor";
 import { ClaimList } from "./claimList";
 import { ClaimPage } from "./claimPage";
-import { isBegun, MAX_QUOTES, newDraft, withQuote, type Draft } from "./draft";
+import { MAX_QUOTES, withQuote, type Draft } from "./draft";
 import { MaterialList } from "./materialList";
 import { MaterialPage } from "./materialPage";
 import { openDocument, useOperations } from "./operations";
+import { PartsBar } from "./partsBar";
 import { citationOf, evidencePlace, linesText } from "./passages";
 import { claimQuote, passageQuote, workQuote } from "./quotes";
 import { refusalText } from "./refusals";
@@ -96,13 +87,8 @@ export function Research({
     listing.reload,
   );
   const [typed, setTyped] = useState("");
-  const [draft, setDraft, draftIssue] = useDraft(
-    context,
-    operations,
-    projectId,
-    materials,
-  );
-  const [dropped, setDropped] = useState<Draft>();
+  const drafting = useDraft(context, operations, projectId, materials);
+  const { draft, dropped } = drafting;
   const [task, setTask] = useState<Task>();
   const [said, setSaid] = useState("");
   const [fault, setFault] = useContextState<unknown>(context);
@@ -124,7 +110,7 @@ export function Research({
   function leave() {
     command.leave();
     setFault(undefined);
-    setDropped(undefined);
+    drafting.forgetDropped();
     setSaid("");
   }
   function begin(task: Task, opener: HTMLElement) {
@@ -166,16 +152,13 @@ export function Research({
     setTyped("");
     field.current?.focus();
   }
-  function revise(revision: Draft) {
-    setDraft(revision);
+  function goOnWith(next: Draft) {
+    drafting.replace(next);
     write();
   }
   function drop() {
     leave();
-    if (draft) {
-      setDropped(draft);
-      setDraft(undefined);
-    }
+    drafting.drop();
     places.back();
   }
   function accept(submitted: Draft) {
@@ -192,24 +175,13 @@ export function Research({
         citations: quotes.map(citationOf),
       },
       ({ revision }, isAwaited) => {
-        if (submitted === draft)
-          setDraft((current) => {
-            if (current === submitted) return undefined;
-            return current?.id === id && current.base === base
-              ? { ...current, base: revision }
-              : current;
-          });
+        drafting.accepted(submitted, revision);
         setSaid(t("said.concluded"));
         if (isAwaited) places.settle({ part: "claims", id });
       },
     );
   }
 
-  const attention = {
-    materials: 0,
-    claims: claims.filter(({ state }) => state !== "current").length,
-    works: works.filter(({ state }) => state === "recheck").length,
-  };
   const addButton = {
     materials: (
       <Button
@@ -262,10 +234,7 @@ export function Research({
             field={statement}
             onChange={(change) => {
               command.leave();
-              setDraft((current = newDraft()) => {
-                const next = { ...current, ...change };
-                return isBegun(next) ? next : undefined;
-              });
+              drafting.change(change);
             }}
             onCite={() => {
               leave();
@@ -326,9 +295,7 @@ export function Research({
               }
               onTurn={turn}
               onCite={(quote) => {
-                setDraft((current = newDraft()) =>
-                  withQuote(current, quote, replacing),
-                );
+                drafting.cite(quote, replacing);
                 write();
               }}
               onQuote={
@@ -378,7 +345,7 @@ export function Research({
               materials={materials}
               isDrafting={draft !== undefined}
               isAccepting={command.busy}
-              onRevise={revise}
+              onRevise={goOnWith}
               onAccept={accept}
               onNewest={onNewest}
               onOpen={open}
@@ -440,50 +407,22 @@ export function Research({
       header={<PanelHeader title={t("title")} />}
       view={`${part} ${search}`}
       controls={
-        <FilterBar
-          label={t("title")}
-          lists={
-            <SegmentedControl
-              aria-label={t("part.label")}
-              value={part}
-              onValueChange={(part) => {
-                leave();
-                places.show(part);
-              }}
-              options={PARTS.map((value) => {
-                const label = t(`part.${value}`);
-                const count = attention[value];
-                return {
-                  value,
-                  label,
-                  "aria-label":
-                    count > 0
-                      ? t("part.attention", { part: label, count })
-                      : undefined,
-                  detail: count > 0 && (
-                    <RecordMeta tone="warning">{count}</RecordMeta>
-                  ),
-                };
-              })}
-            />
-          }
-          search={{
-            ref: field,
-            label: t(`search.${part}`),
-            clearLabel: t("common.clearSearch"),
-            value: typed,
-            onValueChange: setTyped,
-            onKeyDown: (event) => {
-              if (
-                event.key === "Enter" &&
-                !isImeKey(event.nativeEvent) &&
-                part === "materials" &&
-                search
-              )
-                void contents.search(search);
-            },
+        <PartsBar
+          part={part}
+          claims={claims}
+          works={works}
+          onPart={(next) => {
+            leave();
+            places.show(next);
           }}
-          actions={records.length > 0 && addButton}
+          field={field}
+          typed={typed}
+          onTyped={setTyped}
+          onSearch={() => {
+            if (part === "materials" && search) void contents.search(search);
+          }}
+          action={records.length > 0 && addButton}
+          t={t}
         />
       }
       opened={
@@ -501,7 +440,7 @@ export function Research({
       feedback={
         <>
           <Announcement>{said}</Announcement>
-          <KeptStateNotice issues={[draftIssue]} t={t} />
+          <KeptStateNotice issues={[drafting.issue]} t={t} />
           <SnapshotStatus
             snapshot={listing}
             failed={t("lists.failed")}
@@ -514,14 +453,11 @@ export function Research({
           {fault !== undefined && (
             <Notice status="danger">{failureText(fault, t)}</Notice>
           )}
-          {dropped && !draft && (
+          {dropped && (
             <Notice
               action={{
                 label: t("draft.restore"),
-                onClick: () => {
-                  setDraft(dropped);
-                  write();
-                },
+                onClick: () => goOnWith(dropped),
               }}
             >
               {t("draft.dropped")}
