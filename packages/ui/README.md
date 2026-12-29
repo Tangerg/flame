@@ -151,6 +151,7 @@ promise settles.
 | Work in two open views at once                       | `SplitView`                                                                                           | Ordered items, the active and companion values, controls and a pane per item            |
 | Switch between open views in a narrow space          | `ViewSwitcher` adds a menu of all views when the buttons no longer fit                                | Full names, optional status, active view, group and menu labels                         |
 | Show or reassign keyboard shortcuts                  | `ShortcutKeys` for one binding, `ShortcutList` for groups                                             | Key combinations, translated labels and a callback to resolve ownership                 |
+| Search and read long entries in place                | `TextIndex`, `RecordExcerpt`                                                                          | Entries with readable IDs, source text and localized labels                             |
 | Find an item                                         | `SearchList` in settings, `FilterBar` for panel controls or a standalone `SearchField`                | Controlled query, filtering and empty state                                             |
 | Choose from a catalog with details                   | `RankedCatalogPicker`                                                                                 | Items, recent IDs, details and applying a choice                                        |
 | Navigate matches straight from a search field        | `InlineAutocomplete`                                                                                  | Matching entries, the current destination and opening a result                          |
@@ -692,6 +693,16 @@ The recorder stops while the user decides. Check that the owner and
 combination still match before applying a replacement. Escape cancels.
 Backspace or Delete clears an assignment. When a change removes the
 matching row, focus returns to the search field.
+
+Use `TextIndex` to search a local collection of text entries. Each
+`id` is both a stable key and a location the reader can search for.
+Set `pageSize` for the number of entries to show together. A new search
+starts on the first page. A match across lines keeps the original spacing
+when expanded. An empty entry shows just its location.
+
+For a list with its own filters, pass the literal phrase as `query` on
+`RecordExcerpt`. It brings a late match into view and keeps the beginning
+available to assistive technology. The parent decides which items match.
 
 In settings, `SearchList` keeps the search field and actions visible as the
 rows scroll. Pass the same `search` as for `FilterBar`. Supply `empty` with

@@ -54,7 +54,7 @@ test("packed UI and icons work without the host or a StyleX compiler", async () 
       path.join(dir, "consumer.mjs"),
       `import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { ActivityGroup, ActivityLine, ActivityLink, ActivityText, Alert, AsyncContent, Button, CapacityButton, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, Facts, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Glance, GlanceRow, GlanceSection, Icon, ImageGrid, ImageViewport, InlineDiff, InlineLiteral, JumpRail, LatestButton, LiteralBlock, LiteralChange, MarkdownLabelsProvider, MessageField, MetricTrend, ArrivingText, NavGroup, NavRow, ViewLauncher, ViewMenu, ModeMenu, ToolButton, NoticeTray, DraftActions, DraftBox, Tabs, ViewTabs, UpdateFeed, StatusDot, NavList, FolderName, SplitView, FolderField, SecretField, ContextBar, FigureViewer, CellGrid, useCellGrid, cellAddress, cellBounds, cellInRange, FrameCanvas, ShortcutKeys, ShortcutList, shortcutLabel, BlockEditor, ColorPalette, AddressBar, RatingBar, RatingEditor, DateTimeField, useDateTimeField, InsertMenu, FileDrop, useFileDrop, FileField, ImportField, ToolStrip, AsyncImage, useAsyncImage, ConfirmButton, CodeField, SavedValueField, PageChecklist, usePageChecklist, EditorSurface, ColorSample, ThemeChoice, SettingSwitch, EditBar, ContentTabs, ReportTable, SwitchMatrix, WeekdayField, formatWeekday, ChoiceField, Readout, CopyMenu, ValueTable, SourceDetails, LimitedTextField, ResourceLink, Link, LiteralField, Input, TextArea, ResultPager, resultPage, TextAttachment, firstLineLabel, textAttachmentLabel, MissingValue, NumberMatrix, useLiveCount, useNumberMatrix, PassageReader, PatchPreview, PatchReader, Playback, Popover, ProgressBar, QuantityField, RangeField, useRangeField, ReadingBlock, readingViewport, useReadingState, RecordDisclosure, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, ScrollRegion, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, SkeletonForm, Slider, Stats, Steps, StepSummary, Switch, TableReader, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
+import { ActivityGroup, ActivityLine, ActivityLink, ActivityText, Alert, AsyncContent, Button, CapacityButton, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, Facts, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Glance, GlanceRow, GlanceSection, Icon, ImageGrid, ImageViewport, InlineDiff, InlineLiteral, JumpRail, LatestButton, LiteralBlock, LiteralChange, MarkdownLabelsProvider, MessageField, MetricTrend, ArrivingText, NavGroup, NavRow, ViewLauncher, ViewMenu, ModeMenu, ToolButton, NoticeTray, DraftActions, DraftBox, Tabs, ViewTabs, UpdateFeed, StatusDot, NavList, FolderName, SplitView, FolderField, SecretField, ContextBar, FigureViewer, CellGrid, useCellGrid, cellAddress, cellBounds, cellInRange, FrameCanvas, ShortcutKeys, ShortcutList, shortcutLabel, BlockEditor, ColorPalette, AddressBar, RatingBar, RatingEditor, DateTimeField, useDateTimeField, InsertMenu, FileDrop, useFileDrop, FileField, ImportField, ToolStrip, AsyncImage, useAsyncImage, ConfirmButton, CodeField, SavedValueField, PageChecklist, usePageChecklist, EditorSurface, ColorSample, ThemeChoice, SettingSwitch, EditBar, ContentTabs, ReportTable, SwitchMatrix, WeekdayField, formatWeekday, ChoiceField, Readout, CopyMenu, ValueTable, SourceDetails, LimitedTextField, ResourceLink, Link, LiteralField, Input, TextArea, ResultPager, resultPage, TextAttachment, firstLineLabel, textAttachmentLabel, TextIndex, RecordExcerpt, MissingValue, NumberMatrix, useLiveCount, useNumberMatrix, PassageReader, PatchPreview, PatchReader, Playback, Popover, ProgressBar, QuantityField, RangeField, useRangeField, ReadingBlock, readingViewport, useReadingState, RecordDisclosure, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, ScrollRegion, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, SkeletonForm, Slider, Stats, Steps, StepSummary, Switch, TableReader, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
 import { Brain, ThumbsUp, ThumbsDown } from '@flame/icons/react';
 import { MarkdownDocument } from './node_modules/@flame/ui/dist/markdown-renderer.js';
 import { providerDisplayName } from '@flame/ui/provider-labels';
@@ -101,6 +101,28 @@ const cursorControls=resultControls({previous:true,next:true,loading:'next'});
 assert.match(cursorControls,/Earlier.*Later/);
 assert.equal(cursorControls.match(/aria-disabled="true"/g)?.length,2);
 
+const noteIndex = items => renderToStaticMarkup(h(TextIndex,{
+  items, pageSize:2, locale:'en',labels:{
+    search:'Find notes',clear:'Clear notes',empty:'No notes',pages:'Note pages',
+    previous:'Earlier entries',next:'Later entries'
+  }
+}));
+const noteRows=noteIndex([{id:'05:10',text:'First line'},{id:'06:45',text:''},{id:'09:30',text:'Later text'}]);
+assert.match(noteRows,/Find notes/);
+assert.match(noteRows,/First line/);
+assert.match(noteRows,/06:45/);
+assert.match(noteRows,/Later entries/);
+assert.doesNotMatch(noteRows,/Later text/);
+assert.match(noteIndex([]),/No notes/);
+assert.doesNotMatch(noteIndex([{id:'Noon',text:''}]),/aria-expanded|Later entries/);
+const noteSample = (text, query) => renderToStaticMarkup(h(RecordExcerpt,{query},text));
+const latePhrase = noteSample('The tide had turned ten minutes earlier. [A+B]  right here','[a+b] right');
+assert.match(latePhrase,/sr-only/);
+assert.match(latePhrase,/The tide/);
+assert(latePhrase.includes('>[A+B] right</mark>'));
+assert(noteSample('Family 👩🏽‍💻 time','💻').includes('>👩🏽‍💻</mark>'));
+assert.doesNotMatch(noteSample('abc','a.c'),/<mark/);
+assert.doesNotMatch(noteSample('abc',' '),/<mark/);
 const blockLabels = {
   title:'Edit text', hint:'Press Down Arrow to preview or Enter to edit.',
   save:'Save', cancel:'Cancel', remove:'Remove text', move:'Move to draft',

@@ -18,10 +18,12 @@ import { contains } from "./search";
 
 function ClaimRow({
   claim: { id, statement, state },
+  search,
   onOpen,
   t,
 }: {
   claim: Claim;
+  search: string;
   onOpen(opened: Opened, row: HTMLElement): void;
   t: Translate;
 }) {
@@ -35,7 +37,7 @@ function ClaimRow({
       <RecordSummary
         title={
           statement ? (
-            <RecordExcerpt>{statement}</RecordExcerpt>
+            <RecordExcerpt query={search}>{statement}</RecordExcerpt>
           ) : (
             t("claim.withheld")
           )
@@ -88,7 +90,13 @@ export function ClaimList({
   const rows = (listed: readonly Claim[]) => (
     <RecordGroup variant="list">
       {listed.map((claim) => (
-        <ClaimRow key={claim.id} claim={claim} onOpen={onOpen} t={t} />
+        <ClaimRow
+          key={claim.id}
+          claim={claim}
+          search={search}
+          onOpen={onOpen}
+          t={t}
+        />
       ))}
     </RecordGroup>
   );

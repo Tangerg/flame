@@ -302,6 +302,7 @@ export {
 } from "./record-panel";
 export { useMoreRows } from "./more-rows";
 export { SearchList, type SearchListProps } from "./search-list";
+export { TextIndex, type TextIndexProps } from "./text-index";
 export {
   SelectionBar,
   type SelectionAction,

@@ -72,10 +72,12 @@ function MaterialRow({
 
 function MatchRow({
   match,
+  search,
   onOpen,
   t,
 }: {
   match: Match;
+  search: string;
   onOpen: Open;
   t: Translate;
 }) {
@@ -103,7 +105,7 @@ function MatchRow({
             {placeText({ page, ...passage }, document.pdf !== undefined, t)}
           </RecordMeta>
         }
-        description={<RecordExcerpt>{text.trim()}</RecordExcerpt>}
+        description={<RecordExcerpt query={search}>{text}</RecordExcerpt>}
       />
     </RecordButton>
   );
@@ -153,6 +155,7 @@ function FoundInContents({
             <MatchRow
               key={`${match.document.id} ${match.chunk}`}
               match={match}
+              search={search}
               onOpen={onOpen}
               t={t}
             />

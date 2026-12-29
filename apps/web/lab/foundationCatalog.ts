@@ -1524,6 +1524,23 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationLists").then((module) => ({ default: module.SearchListExample })),
   },
   {
+    id: "text-index",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "TextIndex", "zh-CN": "文本检索 TextIndex" },
+    summary: {
+      en: "Search long entries by text or location, then open the original in place.",
+      "zh-CN": "按文字或位置查找条目，就地展开原文。",
+    },
+    group: groups.lists,
+    source: "packages/ui/src/text-index.tsx",
+    width: CONTROL_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.multiline, views.resultRange],
+    load: () =>
+      import("./foundationHistory").then((module) => ({ default: module.TextIndexExample })),
+  },
+  {
     id: "record-disclosure",
     kind: "component",
     panel: "foundation",

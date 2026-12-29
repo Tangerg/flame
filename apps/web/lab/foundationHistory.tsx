@@ -17,6 +17,7 @@ import {
   RecordPanel,
   RecordDisclosure,
   Switch,
+  TextIndex,
   useMoreRows,
 } from "@flame/ui";
 import { foundationMessages } from "./foundationMessages";
@@ -46,6 +47,35 @@ function fieldNotes(locale: LabLocale) {
       at: new Date(2026, 4, 5, 5, 45, 36).toISOString(),
     },
   ];
+}
+
+export function TextIndexExample({ locale, variant }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const items =
+    variant === views.resultRange.id
+      ? copy.readerJournal.split("\n\n").map((entry) => {
+          const [id, text] = entry.split("\n");
+          return { id: id!, text: text! };
+        })
+      : [
+          { id: copy.readerTitle, text: copy.readerJournal },
+          ...fieldNotes(locale).map(({ title, body }) => ({ id: title, text: body })),
+        ];
+  return (
+    <TextIndex
+      locale={locale}
+      items={items}
+      pageSize={variant === views.resultRange.id ? 3 : items.length}
+      labels={{
+        search: copy.searchNotes,
+        clear: copy.clear,
+        empty: copy.noMatchingNotes,
+        pages: copy.readerTitle,
+        previous: copy.previousPage,
+        next: copy.nextPage,
+      }}
+    />
+  );
 }
 
 export function DaySectionsExample({ locale, variant, observe }: LabExampleProps) {

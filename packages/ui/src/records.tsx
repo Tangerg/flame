@@ -21,6 +21,7 @@ import { useSharedRef } from "./shared-ref";
 import { bequeathFocus } from "./focus";
 import type { Tone } from "./tone";
 import { toneInk } from "./tone-ink";
+import { literalPhrase, MarkedPhrase } from "./text-match";
 
 const narrowTiles = "@container tiles (width < 24rem)";
 
@@ -406,19 +407,26 @@ export function RecordHeading({
     </div>
   );
 }
-// The excerpt is clamped visually; assistive technology keeps the whole text.
+/** A visually clamped summary that keeps all its words for assistive technology. */
 export function RecordExcerpt({
   children,
   lines = 2,
+  query,
 }: {
   children: string;
   lines?: 1 | 2;
+  query?: string;
 }) {
+  const text = children.replace(/\s+/gu, " ").trim();
   return (
     <span
       {...stylex.props(styles.excerpt, lines === 1 && styles.oneLineExcerpt)}
     >
-      {children.replace(/\s+/g, " ").trim()}
+      {query ? (
+        <MarkedPhrase text={text} phrase={literalPhrase(query)} excerpt />
+      ) : (
+        text
+      )}
     </span>
   );
 }

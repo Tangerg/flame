@@ -283,7 +283,8 @@ const textAppearanceObservations = new WeakMap<
   TextAppearanceObservation
 >();
 
-function observeTextAppearance(
+/** Notify a text layout when display settings or loaded fonts change. */
+export function observeTextAppearance(
   document: Document,
   measure: () => void,
 ): () => void {

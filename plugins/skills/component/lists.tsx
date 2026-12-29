@@ -92,7 +92,9 @@ export function Available(props: ListProps) {
                   title={skill.name}
                   status={<RecordMeta>{t(`scope.${skill.scope}`)}</RecordMeta>}
                   description={
-                    <RecordExcerpt>{skill.description}</RecordExcerpt>
+                    <RecordExcerpt query={props.query}>
+                      {skill.description}
+                    </RecordExcerpt>
                   }
                 />
               </RecordButton>
@@ -136,7 +138,9 @@ export function Proposals(props: ListProps) {
                   )
                 }
                 description={
-                  <RecordExcerpt>{proposal.description}</RecordExcerpt>
+                  <RecordExcerpt query={props.query}>
+                    {proposal.description}
+                  </RecordExcerpt>
                 }
               />
             </RecordButton>
@@ -163,7 +167,11 @@ export function Library({
         <ListRow key={skill.id}>
           <RecordHeading
             title={skill.name}
-            description={<RecordExcerpt>{skill.description}</RecordExcerpt>}
+            description={
+              <RecordExcerpt query={props.query}>
+                {skill.description}
+              </RecordExcerpt>
+            }
             actions={
               <Button
                 variant="ghost"
