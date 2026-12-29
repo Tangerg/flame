@@ -2348,6 +2348,23 @@ export const foundationStories: readonly LabStory[] = [
     load: () => import("./foundationReading").then((module) => ({ default: module.CodeExample })),
   },
   {
+    id: "address-bar",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "AddressBar", "zh-CN": "地址栏 AddressBar" },
+    summary: {
+      en: "Try a different opening option, edit the address or step through page history.",
+      "zh-CN": "切换打开方式、修改地址或回到前一页。",
+    },
+    group: groups.reading,
+    source: "packages/ui/src/address-bar.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.launch, views.ready, views.invalid, views.pending],
+    load: () =>
+      import("./foundationAddress").then((module) => ({ default: module.AddressBarExample })),
+  },
+  {
     id: "find-bar",
     kind: "component",
     panel: "foundation",

@@ -98,7 +98,7 @@ func (a AuthoredWatcher) skillTargets(
 
 func skillFileTarget(path, boundary string) fileobservation.ChildFileTarget {
 	return fileobservation.ChildFileTarget{
-		Path: path, Boundary: boundary, FileName: skillspec.SkillFile,
+		Path: path, Boundary: boundary, FileName: skillspec.FileName,
 		MaxEntries: domainskills.MaxSkillDirectoryEntries,
 		MaxBytes:   domainskills.MaxAuthoredSkillDocumentBytes,
 	}

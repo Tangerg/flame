@@ -23,7 +23,7 @@ func writeSkillDocument(t *testing.T, library, instructions string) {
 		t.Fatal(err)
 	}
 	document := "---\nname: verify\ndescription: Verify the change.\n---\n" + instructions + "\n"
-	if err := os.WriteFile(filepath.Join(directory, skillspec.SkillFile), []byte(document), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(directory, skillspec.FileName), []byte(document), 0o600); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -120,7 +120,7 @@ func TestRunReadsSkillsFromItsSelectedDirectory(t *testing.T) {
 			}
 			f.beforeCall = func() error {
 				if change == "document" {
-					return os.Rename(filepath.Join(substitute, "verify", skillspec.SkillFile), filepath.Join(library, "verify", skillspec.SkillFile))
+					return os.Rename(filepath.Join(substitute, "verify", skillspec.FileName), filepath.Join(library, "verify", skillspec.FileName))
 				}
 				if err := os.Rename(root, prior); err != nil {
 					return err

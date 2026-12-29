@@ -141,7 +141,7 @@ func (s *resolvedSkills) find(ctx context.Context, name string) (skillDocumentSo
 	}
 	reader, available := s.readers[source]
 	if !available {
-		return nil, skillspec.ErrSkillNotFound
+		return nil, skillspec.ErrNotFound
 	}
 	return reader, nil
 }

@@ -85,7 +85,7 @@ func readEntry(ctx context.Context, root *os.Root, slot skills.Slot) (skills.Ent
 		return skills.Entry{}, "", skills.ErrNotFound
 	}
 	doc, err := skilldocument.Load(ctx, slot.Name, content)
-	if errors.Is(err, skillspec.ErrInvalidSkill) {
+	if errors.Is(err, skillspec.ErrInvalid) {
 		return skills.Entry{}, "", errors.Join(skills.ErrNotFound, err)
 	}
 	if err != nil {

@@ -107,7 +107,7 @@ func (s *resolvedSkills) list(ctx context.Context) (workspaceapp.SkillDiscovery,
 		case errors.Is(err, errPackageSkillConflict):
 			out.Diagnostics = append(out.Diagnostics, workspaceapp.SkillDiagnostic{Name: name, Detail: "Multiple installations supply this Skill; disable a package copy or provide an explicit repository/user override."})
 			continue
-		case errors.Is(err, skillspec.ErrInvalidSkill):
+		case errors.Is(err, skillspec.ErrInvalid):
 			out.Diagnostics = append(out.Diagnostics, workspaceapp.SkillDiagnostic{Name: name, Detail: "Invalid SKILL.md; provide a regular document with valid frontmatter and the selected bundle's name."})
 			continue
 		case errors.Is(err, domainskills.ErrDocumentTooLarge):
@@ -116,7 +116,7 @@ func (s *resolvedSkills) list(ctx context.Context) (workspaceapp.SkillDiscovery,
 		case errors.Is(err, workspaceapp.ErrSkillUnavailable):
 			out.Diagnostics = append(out.Diagnostics, workspaceapp.SkillDiagnostic{Name: name, Detail: "Installed Skill unavailable; verify its selected release and current installation approval."})
 			continue
-		case errors.Is(err, skillspec.ErrSkillNotFound):
+		case errors.Is(err, skillspec.ErrNotFound):
 			continue
 		case err != nil:
 			return workspaceapp.SkillDiscovery{}, err

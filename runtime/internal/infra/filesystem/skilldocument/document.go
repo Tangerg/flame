@@ -28,7 +28,7 @@ func Load(ctx context.Context, name string, content []byte) (*skillspec.Skill, e
 		return nil, fmt.Errorf("%w: %q exceeds %d bytes", skills.ErrDocumentTooLarge, name, skills.MaxAuthoredSkillDocumentBytes)
 	}
 	if !utf8.Valid(content) {
-		return nil, fmt.Errorf("%w %q: document is not UTF-8", skillspec.ErrInvalidSkill, name)
+		return nil, fmt.Errorf("%w %q: document is not UTF-8", skillspec.ErrInvalid, name)
 	}
 	if err := skillspec.ValidateName(name); err != nil {
 		return nil, err

@@ -54,7 +54,7 @@ test("packed UI and icons work without the host or a StyleX compiler", async () 
       path.join(dir, "consumer.mjs"),
       `import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { ActivityGroup, ActivityLine, ActivityLink, ActivityText, Alert, AsyncContent, Button, CapacityButton, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, Facts, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Glance, GlanceRow, GlanceSection, Icon, ImageGrid, ImageViewport, InlineDiff, InlineLiteral, JumpRail, LatestButton, LiteralBlock, LiteralChange, MarkdownLabelsProvider, MessageField, MetricTrend, ArrivingText, NavGroup, NavRow, ViewLauncher, ViewMenu, ModeMenu, ToolButton, NoticeTray, DraftActions, DraftBox, Tabs, ViewTabs, UpdateFeed, StatusDot, NavList, FolderName, SplitView, FolderField, SecretField, ContextBar, FigureViewer, CellGrid, useCellGrid, cellAddress, cellBounds, cellInRange, FrameCanvas, ShortcutKeys, ShortcutList, shortcutLabel, BlockEditor, ColorPalette, MissingValue, NumberMatrix, useNumberMatrix, PassageReader, PatchPreview, PatchReader, Playback, Popover, ProgressBar, QuantityField, RangeField, useRangeField, ReadingBlock, readingViewport, useReadingState, RecordDisclosure, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, ScrollRegion, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, SkeletonForm, Slider, Stats, Steps, StepSummary, Switch, TableReader, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
+import { ActivityGroup, ActivityLine, ActivityLink, ActivityText, Alert, AsyncContent, Button, CapacityButton, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, Facts, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Glance, GlanceRow, GlanceSection, Icon, ImageGrid, ImageViewport, InlineDiff, InlineLiteral, JumpRail, LatestButton, LiteralBlock, LiteralChange, MarkdownLabelsProvider, MessageField, MetricTrend, ArrivingText, NavGroup, NavRow, ViewLauncher, ViewMenu, ModeMenu, ToolButton, NoticeTray, DraftActions, DraftBox, Tabs, ViewTabs, UpdateFeed, StatusDot, NavList, FolderName, SplitView, FolderField, SecretField, ContextBar, FigureViewer, CellGrid, useCellGrid, cellAddress, cellBounds, cellInRange, FrameCanvas, ShortcutKeys, ShortcutList, shortcutLabel, BlockEditor, ColorPalette, AddressBar, MissingValue, NumberMatrix, useNumberMatrix, PassageReader, PatchPreview, PatchReader, Playback, Popover, ProgressBar, QuantityField, RangeField, useRangeField, ReadingBlock, readingViewport, useReadingState, RecordDisclosure, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, ScrollRegion, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, SkeletonForm, Slider, Stats, Steps, StepSummary, Switch, TableReader, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
 import { Brain } from '@flame/icons/react';
 import { MarkdownDocument } from './node_modules/@flame/ui/dist/markdown-renderer.js';
 import { providerDisplayName } from '@flame/ui/provider-labels';
@@ -915,6 +915,28 @@ const fetchingDraft = draftBox({loadingLabel:'Loading draft',actions:'Send',befo
 assert.match(fetchingDraft,/Attachment.*role="status".*Loading draft.*Send/);
 assert.doesNotMatch(fetchingDraft, /textarea|First line/);
 assert.match(draftBox({drop:{label:'Images only',icon:Brain,refused:true}}),/composer-drop-cue.*role="status".*Images only.*First line/);
+const addressMarkup = props => renderToStaticMarkup(h(AddressBar, {
+  label:'Page address',placeholder:'Enter a URL', value:'example.org', submitLabel:'Open',
+  onValueChange(){},onSubmit(){},...props,
+}));
+const openingPage = addressMarkup({isPending:true,alternate:{
+  menuLabel:'More ways to open',label:'Preview',detail:'Original format',onSelect(){}
+}});
+assert.match(openingPage,/inputMode="url"/i);
+assert.match(openingPage,/readonly/i);
+assert.ok(openingPage.includes('More ways to open') && openingPage.includes('aria-busy="true"'));
+const historyControls = {
+  title:'Reader', back:{label:'Back'}, forward:{label:'Next',onClick(){}},
+  reload:{label:'Reload',onClick(){}}, close:{label:'Close page',onClick(){}}, tools:'Page tools',
+};
+const readingPage = addressMarkup({controls:historyControls});
+assert.ok(readingPage.includes('aria-label="Back"') && readingPage.includes('aria-label="Next"'));
+assert.ok(readingPage.includes('aria-label="Reload"') && readingPage.includes('Page tools'));
+const loadingPage = addressMarkup({isPending:true,controls:{
+  ...historyControls, stop:{label:'Stop loading',onClick(){}}
+}});
+assert.doesNotMatch(loadingPage,/readonly/i);
+assert.ok(loadingPage.includes('Stop loading') && !loadingPage.includes('aria-label="Reload"'));
 const working = renderToStaticMarkup(h(ActivityLine, {label:'Reading notes', detail:{kind:'path',value:'journal/may.md'}}));
 assert.match(working, /Reading notes/);
 assert.match(working, /may.md/);

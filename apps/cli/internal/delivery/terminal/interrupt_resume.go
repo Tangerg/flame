@@ -150,7 +150,7 @@ func (p *interruptPrompts) previewApproval(answer conversation.ApprovalAnswer, i
 		return p.preview(ctx, *approval, answer)
 	}, func(preview *protocol.ApprovalPreview, err error) {
 		if !current() {
-			form.Controller().Settle(id, base.SubmissionOutcome{Cancelled: true})
+			form.Controller().Settle(id, base.SubmissionOutcome{Canceled: true})
 			return
 		}
 		content, problem := approvalPreviewContent(preview, answer.ArgumentOverride != nil, err)
