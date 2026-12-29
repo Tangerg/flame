@@ -10,7 +10,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/infra/git/process"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
-	"github.com/Tangerg/frame/sdk/go"
+	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 const commonExcludes = "node_modules/\n.venv/\nvenv/\n__pycache__/\ndist/\nbuild/\ntarget/\n.next/\n.DS_Store\n"
@@ -108,7 +108,7 @@ func (s sourceRepositorySeed) apply() error {
 func (s sourceRepositorySeed) sourceObjectStore() (string, bool, error) {
 	sourceObjects, err := gitIn(s.ctx, s.command, s.cwd, "rev-parse", "--path-format=absolute", "--git-path", "objects")
 	if err != nil {
-		return "", false, fmt.Errorf("checkpoint: discover source object store: %w", err)
+		return "", false, err
 	}
 	if sourceObjects == "" {
 		return "", false, errors.New("checkpoint: source repository returned an empty object-store path")
@@ -289,10 +289,7 @@ func (s *Store) materializeAlternates(ctx context.Context, gitDir string) error 
 }
 
 func (s *Store) verifyLocalObjects(ctx context.Context, gitDir string) error {
-	if err := s.git(ctx, gitDir, "", "fsck", "--connectivity-only", "--no-dangling"); err != nil {
-		return fmt.Errorf("checkpoint: verify local object graph: %w", err)
-	}
-	return nil
+	return s.git(ctx, gitDir, "", "fsck", "--connectivity-only", "--no-dangling")
 }
 
 func tagFor(runID string) string {

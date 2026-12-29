@@ -205,7 +205,7 @@ func (i *InteractionExecutor) interactionToolConfiguration(manifest toolset.Mani
 		DeferredTools     []toolConfiguration        `json:"deferredTools,omitempty"`
 	}{releases, i.policy.toolResultOffload.identity(), visible, deferred})
 	if err != nil {
-		return nil, fmt.Errorf("execution: encode interaction tool configuration identity: %w", err)
+		return nil, fmt.Errorf("encode interaction tool configuration identity: %w", err)
 	}
 	return configuration.JSON(), nil
 }
@@ -224,7 +224,7 @@ func toolConfigurations(tools []toolcontract.Tool, observed map[tool.Identity]*o
 		}
 		owner := observed[identity]
 		if owner == nil {
-			return nil, fmt.Errorf("execution: tool %s has no admitted contract", identity.Ref)
+			return nil, fmt.Errorf("tool %s has no admitted contract", identity.Ref)
 		}
 		configurations = append(configurations, toolConfiguration{Definition: owner.Definition(), Identity: identity})
 	}

@@ -35,16 +35,16 @@ type GateConfig struct {
 
 func NewGate(cfg GateConfig) (*Gate, error) {
 	if cfg.ResolveTree == nil {
-		return nil, errors.New("session admission: working-tree resolver is required")
+		return nil, errors.New("ownership: working-tree resolver is required")
 	}
 	if cfg.TreesOverlap == nil {
-		return nil, errors.New("session admission: working-tree comparison is required")
+		return nil, errors.New("ownership: working-tree comparison is required")
 	}
 	if cfg.SettleRetirement == nil {
-		return nil, errors.New("session admission: resource retirement settlement is required")
+		return nil, errors.New("ownership: resource retirement settlement is required")
 	}
 	if cfg.WorkspaceRollbackPending == nil {
-		return nil, errors.New("session admission: workspace rollback fence is required")
+		return nil, errors.New("ownership: workspace rollback fence is required")
 	}
 	return &Gate{
 		resolveTree:       cfg.ResolveTree,
@@ -134,7 +134,7 @@ func (r RunAdmission) Admit(id identity.SessionID) {
 	c.gate.mu.Lock()
 	defer c.gate.mu.Unlock()
 	if c.gate.claims[id] != c || c.kind != runOpening {
-		panic("session admission: committed opening without its pending claim")
+		panic("ownership: committed opening without its pending claim")
 	}
 	c.kind = runActive
 	// A cancellation that lost its Run to this opening looks for it again.
@@ -242,7 +242,7 @@ func (g *Gate) checkRollbackFence(ctx context.Context, sessionID identity.Sessio
 
 func (g *Gate) acquireSessionLocked(sessionID identity.SessionID, kind sessionClaimKind) (release func(), ok bool, err error) {
 	if sessionID.IsZero() {
-		return nil, false, errors.New("session admission: session identity is required")
+		return nil, false, errors.New("ownership: session identity is required")
 	}
 	if g.claims[sessionID] != nil {
 		return nil, false, nil
@@ -253,7 +253,7 @@ func (g *Gate) acquireSessionLocked(sessionID identity.SessionID, kind sessionCl
 
 func (g *Gate) AcquireRun(ctx context.Context, sessionID identity.SessionID, cwd string) (RunAdmission, bool, error) {
 	if sessionID.IsZero() {
-		return RunAdmission{}, false, errors.New("session admission: session identity is required")
+		return RunAdmission{}, false, errors.New("ownership: session identity is required")
 	}
 	if err := frame.ContextError(ctx); err != nil {
 		return RunAdmission{}, false, err

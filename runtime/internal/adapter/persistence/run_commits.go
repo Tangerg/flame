@@ -17,14 +17,14 @@ func (r *RunStore) RecordRunCommit(ctx context.Context, sessionID identity.Sessi
 		result, err := r.db.connection(ctx).ExecContext(ctx, `UPDATE runs SET commit_segment_id = ?, commit_id = ?
 		  WHERE session_id = ? AND run_id = ? AND state = ? AND active_segment_id = ?`, segmentID, commitID.String(), sessionID, runID, string(run.Running), segmentID)
 		if err != nil {
-			return fmt.Errorf("sqlite: record run commit %q: %w", commitID, err)
+			return fmt.Errorf("persistence: record run commit %q: %w", commitID, err)
 		}
 		changed, err := result.RowsAffected()
 		if err != nil {
-			return fmt.Errorf("sqlite: inspect run commit %q marker: %w", commitID, err)
+			return fmt.Errorf("persistence: inspect run commit %q marker: %w", commitID, err)
 		}
 		if changed != 1 {
-			return fmt.Errorf("sqlite: run commit %q lost its active-segment fence", commitID)
+			return fmt.Errorf("persistence: run commit %q lost its active-segment fence", commitID)
 		}
 		return nil
 	})
@@ -38,14 +38,14 @@ func (r *RunStore) RecordWaitingRunCommit(ctx context.Context, sessionID identit
 		result, err := r.db.connection(ctx).ExecContext(ctx, `UPDATE runs SET commit_segment_id = '', commit_id = ?
 		  WHERE session_id = ? AND run_id = ? AND state = ? AND active_segment_id = ''`, commitID.String(), sessionID, runID, string(run.Waiting))
 		if err != nil {
-			return fmt.Errorf("sqlite: record waiting run commit %q: %w", commitID, err)
+			return fmt.Errorf("persistence: record waiting run commit %q: %w", commitID, err)
 		}
 		changed, err := result.RowsAffected()
 		if err != nil {
-			return fmt.Errorf("sqlite: inspect waiting run commit %q marker: %w", commitID, err)
+			return fmt.Errorf("persistence: inspect waiting run commit %q marker: %w", commitID, err)
 		}
 		if changed != 1 {
-			return fmt.Errorf("sqlite: waiting run commit %q lost its state fence", commitID)
+			return fmt.Errorf("persistence: waiting run commit %q lost its state fence", commitID)
 		}
 		return nil
 	})
@@ -86,7 +86,7 @@ func (r *RunStore) RunCommitCommitted(ctx context.Context, sessionID identity.Se
 		    AND commit_segment_id = ? AND commit_id = ?
 		    AND ((state = ? AND active_segment_id = ?) OR state IN (?, ?))`, sessionID, runID, segmentID, commitID.String(), string(run.Running), segmentID, string(run.Waiting), string(run.Finished)).Scan(&found)
 		if err != nil {
-			return false, fmt.Errorf("sqlite: verify run commit %q: %w", commitID, err)
+			return false, fmt.Errorf("persistence: verify run commit %q: %w", commitID, err)
 		}
 		return found == 1, nil
 	})
@@ -97,7 +97,7 @@ func validateRunCommitIdentity(sessionID identity.SessionID, runID identity.RunI
 		return err
 	}
 	if err := commitID.Validate(); err != nil {
-		return fmt.Errorf("sqlite: verify run commit: %w", err)
+		return fmt.Errorf("persistence: verify run commit: %w", err)
 	}
 	return nil
 }
@@ -110,7 +110,7 @@ func validateRunCoordinates(operation string, sessionID identity.SessionID, runI
 		return err
 	}
 	if err := segmentID.Validate(); err != nil {
-		return fmt.Errorf("sqlite: %s: %w", operation, err)
+		return fmt.Errorf("persistence: %s: %w", operation, err)
 	}
 	return nil
 }
@@ -123,7 +123,7 @@ func validateWaitingRunCommitIdentity(sessionID identity.SessionID, runID identi
 		return err
 	}
 	if err := commitID.Validate(); err != nil {
-		return fmt.Errorf("sqlite: verify waiting run commit: %w", err)
+		return fmt.Errorf("persistence: verify waiting run commit: %w", err)
 	}
 	return nil
 }

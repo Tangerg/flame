@@ -50,7 +50,7 @@ func (s *commandAcceptanceStore) Save(ctx context.Context, acceptance runs.Comma
 			key, kind, fingerprint, operation, session_id, run_id, segment_id, user_item_id, material_run_id, steer_input, cancel_reason, method, request_id, decided_at,admitted_history_id
 		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT history_id FROM sessions WHERE id=?))`, acceptance.Key, idempotencyRunAcceptance, acceptance.Fingerprint, string(acceptance.Operation), acceptance.SessionID, acceptance.RunID, acceptance.SegmentID, acceptance.UserItemID, acceptance.RunID, acceptedSteer.Of(steerInput), cancelReason, "", acceptance.RequestID, now.UnixMilli(), acceptance.SessionID)
 		if err != nil {
-			return fmt.Errorf("sqlite: record command acceptance: %w", err)
+			return fmt.Errorf("persistence: record command acceptance: %w", err)
 		}
 		if acceptance.Operation == runs.CommandSteerInput {
 			return s.db.indexInput(ctx, acceptance.SessionID, acceptance.RunID, acceptance.UserItemID, transcript.UserInputSteer, now, acceptance.Key)
@@ -94,14 +94,14 @@ func (s *commandAcceptanceStore) PendingCancellations(ctx context.Context) ([]ru
 			WHERE operation = ? AND material_run_id IN (SELECT run_id FROM runs WHERE state <> ?) ORDER BY rowid`,
 			string(runs.CommandCancellation), string(run.Finished))
 		if err != nil {
-			return nil, fmt.Errorf("sqlite: list pending cancellations: %w", err)
+			return nil, fmt.Errorf("persistence: list pending cancellations: %w", err)
 		}
 		defer rows.Close()
 		var pending []runs.CommandAcceptance
 		for rows.Next() {
 			record, err := scanCommandAcceptance(rows)
 			if err != nil {
-				return nil, fmt.Errorf("sqlite: read pending cancellation: %w", err)
+				return nil, fmt.Errorf("persistence: read pending cancellation: %w", err)
 			}
 			acceptance, _ := record.Accepted()
 			pending = append(pending, acceptance)
@@ -120,7 +120,7 @@ func (s *commandAcceptanceStore) Lookup(ctx context.Context, key string) (runs.C
 			return runs.CommandAcceptanceRecord{}, nil
 		}
 		if err != nil {
-			return runs.CommandAcceptanceRecord{}, fmt.Errorf("sqlite: look up command acceptance: %w", err)
+			return runs.CommandAcceptanceRecord{}, fmt.Errorf("persistence: look up command acceptance: %w", err)
 		}
 		return record, nil
 	})
@@ -148,7 +148,7 @@ func scanCommandAcceptance(row scanRow) (runs.CommandAcceptanceRecord, error) {
 		acceptance.SteerInput = *steerInput
 	}
 	if err := acceptance.Validate(); err != nil {
-		return runs.CommandAcceptanceRecord{}, fmt.Errorf("sqlite: decode command acceptance: %w", err)
+		return runs.CommandAcceptanceRecord{}, fmt.Errorf("decode command acceptance: %w", err)
 	}
 	return runs.RecordedCommandAcceptance(acceptance, !materialRun.IsZero()), nil
 }

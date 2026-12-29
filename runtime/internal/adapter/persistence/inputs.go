@@ -96,7 +96,7 @@ func (t *TranscriptStore) RecordInputDispatch(ctx context.Context, runID identit
 				return err
 			}
 			if !unapplied {
-				return fmt.Errorf("sqlite: input %q is not waiting for a model call", item)
+				return fmt.Errorf("persistence: input %q is not waiting for a model call", item)
 			}
 		}
 		return nil
@@ -164,11 +164,11 @@ func (s *SessionStores) readInputs(ctx context.Context, q sessions.InputQuery) (
 				return nil, err
 			}
 			if !ok {
-				return nil, errors.New("sqlite: missing applied input")
+				return nil, errors.New("persistence: missing applied input")
 			}
 			user, ok := item.Body().(transcript.UserMessageBody)
 			if !ok {
-				return nil, errors.New("sqlite: expected a user message")
+				return nil, errors.New("persistence: expected a user message")
 			}
 			input.Blocks = user.Content
 			continue
@@ -182,7 +182,7 @@ func (s *SessionStores) readInputs(ctx context.Context, q sessions.InputQuery) (
 		}
 		accepted, ok := record.Accepted()
 		if !ok || !record.RetainsMaterial() || accepted.UserItemID != input.ItemID || accepted.SessionID != q.SessionID || accepted.RunID != input.RootRunID {
-			return nil, errors.New("sqlite: input admission is missing its receipt")
+			return nil, errors.New("persistence: input admission is missing its receipt")
 		}
 		input.Blocks = accepted.SteerInput
 	}

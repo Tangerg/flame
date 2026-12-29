@@ -35,7 +35,7 @@ func (s *SessionStore) TrajectoryExportSize(ctx context.Context, sessionID ident
 			+ COALESCE(octet_length(component),0)+octet_length(installation)+octet_length(release)+octet_length(contribution)+octet_length(contract)+octet_length(position)+octet_length(digest)+octet_length(contract_digest)) FROM session_annotations WHERE ` + sessionAnnotationPredicate + `
 	)`
 		if err = s.db.connection(ctx).QueryRowContext(ctx, query, sessionID).Scan(&records, &bytes); err != nil {
-			err = fmt.Errorf("sqlite: measure trajectory export: %w", err)
+			err = fmt.Errorf("persistence: measure trajectory export: %w", err)
 		}
 		return records, bytes, err
 	})

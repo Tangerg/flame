@@ -93,7 +93,7 @@ func (h handling) Operation() OperationKind {
 	case runtimeCommand, externalCommand, runCommand, pluginCommand:
 		return OperationCommand
 	}
-	panic("unknown method handling")
+	panic("delivery: unknown method handling")
 }
 
 func (h handling) Idempotency() IdempotencyPolicy {
@@ -107,7 +107,7 @@ func (h handling) Idempotency() IdempotencyPolicy {
 	case pluginExtension, pluginCommand:
 		return idempotencyOwnerPlugin
 	}
-	panic("unknown method handling")
+	panic("delivery: unknown method handling")
 }
 
 type ConditionOperator string

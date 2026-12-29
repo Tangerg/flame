@@ -117,7 +117,7 @@ func newLaunchMaterial(server mcpserver.Server) (launchMaterial, error) {
 	case mcpserver.StdioConnection:
 		return launchMaterial{Process: encodeStdioGrant(connection)}, nil
 	default:
-		return launchMaterial{}, errors.New("mcp: unsupported launch material")
+		return launchMaterial{}, errors.New("persistence: unsupported MCP launch material")
 	}
 }
 
@@ -158,7 +158,7 @@ func (m launchMaterial) connection(registry secret.Registry) (mcpserver.Connecti
 	case m.Process != nil && m.HTTP == nil:
 		connection, err = m.Process.connection(registry)
 	default:
-		return nil, errors.New("mcp: invalid stored launch grant")
+		return nil, errors.New("persistence: invalid stored MCP launch grant")
 	}
 	if err != nil {
 		return nil, err
@@ -187,7 +187,7 @@ func (m *MCPServerStore) settleLaunchGrants(ctx context.Context, intent mcpapp.D
 		return nil
 	}
 	if proposal.String != intent.Invocation.ID {
-		return errors.New("mcp: launch grant belongs to another directory change")
+		return errors.New("persistence: MCP launch grant belongs to another directory change")
 	}
 	if _, err := db.ExecContext(ctx, `DELETE FROM mcp_launch_grants WHERE connector=? AND server=? AND proposal IS NULL`, connector, intent.Change.Name); err != nil {
 		return err

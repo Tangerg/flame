@@ -136,7 +136,7 @@ func (r *UncertainRevival) reviveRoot(ctx context.Context, c *Coordinator, sourc
 	case StagedRecovery:
 		return c.openRevivedSegment(ctx, active, admission, result, executor)
 	default:
-		return errors.New("runs: missing uncertain recovery outcome")
+		return errors.New("missing uncertain recovery outcome")
 	}
 }
 

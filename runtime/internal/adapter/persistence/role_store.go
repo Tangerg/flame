@@ -29,11 +29,11 @@ func (r *RoleStore) Read(ctx context.Context) (modelref.RoleSetting, error) {
 			return modelref.RoleSetting{Version: r.table}, nil
 		}
 		if err != nil {
-			return modelref.RoleSetting{}, fmt.Errorf("sqlite: load %s: %w", r.label, err)
+			return modelref.RoleSetting{}, fmt.Errorf("persistence: load %s: %w", r.label, err)
 		}
 		role, err := flamemodel.NewWithReasoningEffort(provider, model, effort)
 		if err != nil {
-			return modelref.RoleSetting{}, fmt.Errorf("sqlite: decode %s: %w", r.label, err)
+			return modelref.RoleSetting{}, fmt.Errorf("persistence: decode %s: %w", r.label, err)
 		}
 		return modelref.RoleSetting{Selection: role, Version: version, Decided: true}, nil
 	})
@@ -56,7 +56,7 @@ func (r *RoleStore) Replace(ctx context.Context, next modelref.RoleSetting) (mod
 			return modelref.RoleSetting{}, modelref.ErrRoleChanged
 		}
 		if err != nil {
-			return modelref.RoleSetting{}, fmt.Errorf("sqlite: save %s: %w", r.label, err)
+			return modelref.RoleSetting{}, fmt.Errorf("persistence: save %s: %w", r.label, err)
 		}
 		next.Decided = true
 		return next, nil

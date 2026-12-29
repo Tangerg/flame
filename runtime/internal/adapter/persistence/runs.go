@@ -18,7 +18,7 @@ import (
 func parseRunState(raw string) (run.State, error) {
 	state := run.State(raw)
 	if !state.Valid() {
-		return "", fmt.Errorf("sqlite: unknown run state %q", raw)
+		return "", fmt.Errorf("unknown run state %q", raw)
 	}
 	return state, nil
 }
@@ -36,7 +36,7 @@ func newRunStore(db *database) *RunStore {
 func (r *RunStore) Admit(ctx context.Context, draft run.Draft) error {
 	admitted, err := run.Admit(draft)
 	if err != nil {
-		return fmt.Errorf("sqlite: admit run %q: %w", draft.RunID, err)
+		return fmt.Errorf("persistence: admit run %q: %w", draft.RunID, err)
 	}
 	lineage := admitted.Lineage()
 	now := admitted.CreatedAt().UnixNano()
@@ -87,7 +87,7 @@ func (r *RunStore) Admit(ctx context.Context, draft run.Draft) error {
 		case isUniqueViolation(err):
 			return run.ErrSessionBusy
 		case err != nil:
-			return fmt.Errorf("sqlite: admit run %q: %w", draft.RunID, err)
+			return fmt.Errorf("persistence: admit run %q: %w", draft.RunID, err)
 		}
 		return nil
 	})
@@ -107,29 +107,29 @@ func (r *RunStore) requireWorkspaceAdmission(ctx context.Context, sessionID iden
 			if errors.Is(err, sql.ErrNoRows) {
 				return nil
 			}
-			return fmt.Errorf("sqlite: read run workspace: %w", err)
+			return fmt.Errorf("persistence: read run workspace: %w", err)
 		}
 		rows, err := connection.QueryContext(ctx, `SELECT session_id, path FROM pending_workspace_mutations JOIN workspace_roots ON id=workspace_id`)
 		if err != nil {
-			return fmt.Errorf("sqlite: inspect pending workspace mutations: %w", err)
+			return fmt.Errorf("persistence: inspect pending workspace mutations: %w", err)
 		}
 		defer rows.Close()
 		for rows.Next() {
 			var pendingSessionID identity.SessionID
 			var pendingCWD string
 			if err := rows.Scan(&pendingSessionID, &pendingCWD); err != nil {
-				return fmt.Errorf("sqlite: read pending workspace mutation: %w", err)
+				return fmt.Errorf("persistence: read pending workspace mutation: %w", err)
 			}
 			conflicts, err := workspaceMutationsOverlap(pendingSessionID, pendingCWD, sessionID, cwd)
 			if err != nil {
-				return fmt.Errorf("sqlite: compare pending workspace mutation: %w", err)
+				return fmt.Errorf("persistence: compare pending workspace mutation: %w", err)
 			}
 			if conflicts {
 				return run.ErrSessionBusy
 			}
 		}
 		if err := rows.Err(); err != nil {
-			return fmt.Errorf("sqlite: iterate pending workspace mutations: %w", err)
+			return fmt.Errorf("persistence: iterate pending workspace mutations: %w", err)
 		}
 		return nil
 	})
@@ -160,18 +160,18 @@ func (r *RunStore) validateChildPlacement(ctx context.Context, operation childPl
 		   JOIN runs AS root ON root.run_id = ?
 		  WHERE parent.run_id = ?`, rootRunID, parentRunID).Scan(&parentSession, &parentRoot, &parentState, &rootSession, &rootParent, &rootState)
 		if errors.Is(err, sql.ErrNoRows) {
-			return fmt.Errorf("sqlite: %s child run %q: parent %q or root %q does not exist", operation, runID, parentRunID, rootRunID)
+			return fmt.Errorf("persistence: %s child run %q: parent %q or root %q does not exist", operation, runID, parentRunID, rootRunID)
 		}
 		if err != nil {
-			return fmt.Errorf("sqlite: %s child run %q: validate tree: %w", operation, runID, err)
+			return fmt.Errorf("persistence: %s child run %q: validate tree: %w", operation, runID, err)
 		}
 		parentRunState, err := parseRunState(parentState)
 		if err != nil {
-			return fmt.Errorf("sqlite: %s child run %q: parent: %w", operation, runID, err)
+			return fmt.Errorf("persistence: %s child run %q: parent: %w", operation, runID, err)
 		}
 		rootRunState, err := parseRunState(rootState)
 		if err != nil {
-			return fmt.Errorf("sqlite: %s child run %q: root: %w", operation, runID, err)
+			return fmt.Errorf("persistence: %s child run %q: root: %w", operation, runID, err)
 		}
 		parentTreeRoot := parentRoot
 		if parentTreeRoot.IsZero() {
@@ -179,17 +179,17 @@ func (r *RunStore) validateChildPlacement(ctx context.Context, operation childPl
 		}
 		switch {
 		case parentSession != sessionID:
-			return fmt.Errorf("sqlite: %s child run %q: parent %q belongs to session %q, want %q", operation, runID, parentRunID, parentSession, sessionID)
+			return fmt.Errorf("persistence: %s child run %q: parent %q belongs to session %q, want %q", operation, runID, parentRunID, parentSession, sessionID)
 		case rootSession != sessionID:
-			return fmt.Errorf("sqlite: %s child run %q: root %q belongs to session %q, want %q", operation, runID, rootRunID, rootSession, sessionID)
+			return fmt.Errorf("persistence: %s child run %q: root %q belongs to session %q, want %q", operation, runID, rootRunID, rootSession, sessionID)
 		case rootParent != "":
-			return fmt.Errorf("sqlite: %s child run %q: root %q is itself a child", operation, runID, rootRunID)
+			return fmt.Errorf("persistence: %s child run %q: root %q is itself a child", operation, runID, rootRunID)
 		case parentTreeRoot != rootRunID:
-			return fmt.Errorf("sqlite: %s child run %q: parent %q belongs to root %q, want %q", operation, runID, parentRunID, parentTreeRoot, rootRunID)
+			return fmt.Errorf("persistence: %s child run %q: parent %q belongs to root %q, want %q", operation, runID, parentRunID, parentTreeRoot, rootRunID)
 		case operation.requiresOpenTree() && parentRunState == run.Finished:
-			return fmt.Errorf("sqlite: %s child run %q: parent %q is terminal", operation, runID, parentRunID)
+			return fmt.Errorf("persistence: %s child run %q: parent %q is terminal", operation, runID, parentRunID)
 		case operation.requiresOpenTree() && rootRunState == run.Finished:
-			return fmt.Errorf("sqlite: %s child run %q: root %q is terminal", operation, runID, rootRunID)
+			return fmt.Errorf("persistence: %s child run %q: root %q is terminal", operation, runID, rootRunID)
 		}
 		return nil
 	})
@@ -197,7 +197,7 @@ func (r *RunStore) validateChildPlacement(ctx context.Context, operation childPl
 
 func (r *RunStore) Suspend(ctx context.Context, value run.Run, segmentID identity.SegmentID, commitID runs.CommitID) error {
 	if value.State() != run.Waiting {
-		return fmt.Errorf("sqlite: suspend run %q: state is %s, want waiting", value.ID(), value.State())
+		return fmt.Errorf("persistence: suspend run %q: state is %s, want waiting", value.ID(), value.State())
 	}
 	if err := validateRunCoordinates("suspend run", value.SessionID(), value.ID(), segmentID); err != nil {
 		return err
@@ -219,14 +219,14 @@ func (r *RunStore) Suspend(ctx context.Context, value run.Run, segmentID identit
 		        active_duration_ns = ?, updated_at = ?
 		 WHERE session_id = ? AND run_id = ? AND state = ? AND active_segment_id = ?`, commitSegmentID, commitIDValue, value.ActiveDuration(), value.UpdatedAt().UTC().UnixNano(), value.SessionID(), value.ID(), string(run.Running), segmentID)
 		if err != nil {
-			return fmt.Errorf("sqlite: suspend run %q: %w", value.ID(), err)
+			return fmt.Errorf("persistence: suspend run %q: %w", value.ID(), err)
 		}
 		n, err := res.RowsAffected()
 		if err != nil {
-			return fmt.Errorf("sqlite: suspend run %q: read affected rows: %w", value.ID(), err)
+			return fmt.Errorf("persistence: suspend run %q: read affected rows: %w", value.ID(), err)
 		}
 		if n == 0 {
-			return fmt.Errorf("sqlite: suspend run %q: segment %q is no longer the running segment", value.ID(), segmentID)
+			return fmt.Errorf("persistence: suspend run %q: segment %q is no longer the running segment", value.ID(), segmentID)
 		}
 		return r.captureGoalBoundary(ctx, value, segmentID)
 	})
@@ -234,11 +234,11 @@ func (r *RunStore) Suspend(ctx context.Context, value run.Run, segmentID identit
 
 func (r *RunStore) Resume(ctx context.Context, replacement run.Replacement) error {
 	if err := replacement.Validate(); err != nil {
-		return fmt.Errorf("sqlite: resume run: %w", err)
+		return fmt.Errorf("persistence: resume run: %w", err)
 	}
 	expected, next := replacement.Expected(), replacement.State()
 	if expected.State() != run.Waiting || next.State() != run.Running {
-		return fmt.Errorf("sqlite: resume run %q: transition from %s to %s", expected.ID(), expected.State(), next.State())
+		return fmt.Errorf("persistence: resume run %q: transition from %s to %s", expected.ID(), expected.State(), next.State())
 	}
 	return r.db.write(ctx, func(ctx context.Context) error {
 		if err := r.requireWorkspaceAdmission(ctx, expected.SessionID()); err != nil {
@@ -250,14 +250,14 @@ func (r *RunStore) Resume(ctx context.Context, replacement run.Replacement) erro
 		res, err := r.db.connection(ctx).ExecContext(ctx, `UPDATE runs SET active_segment_id = ?, commit_segment_id = '', commit_id = '', updated_at = ?
 		 WHERE session_id = ? AND run_id = ? AND state = ? AND updated_at = ?`, next.ActiveSegmentID(), next.UpdatedAt().UTC().UnixNano(), expected.SessionID(), expected.ID(), string(expected.State()), expected.UpdatedAt().UTC().UnixNano())
 		if err != nil {
-			return fmt.Errorf("sqlite: resume run %q: %w", next.ID(), err)
+			return fmt.Errorf("persistence: resume run %q: %w", next.ID(), err)
 		}
 		n, err := res.RowsAffected()
 		if err != nil {
-			return fmt.Errorf("sqlite: resume run %q: read affected rows: %w", next.ID(), err)
+			return fmt.Errorf("persistence: resume run %q: read affected rows: %w", next.ID(), err)
 		}
 		if n == 0 {
-			return fmt.Errorf("sqlite: resume run: run %q is not the parked run the continuation resumes", next.ID())
+			return fmt.Errorf("persistence: resume run: run %q is not the parked run the continuation resumes", next.ID())
 		}
 		return nil
 	})
@@ -273,17 +273,17 @@ func (r *RunStore) RequireActiveSegment(ctx context.Context, sessionID identity.
 		   FROM runs
 		  WHERE session_id = ? AND run_id = ?`, sessionID, runID).Scan(&state, &activeSegmentID)
 		if errors.Is(err, sql.ErrNoRows) {
-			return fmt.Errorf("sqlite: run %q was not found in session %q", runID, sessionID)
+			return fmt.Errorf("persistence: run %q was not found in session %q", runID, sessionID)
 		}
 		if err != nil {
-			return fmt.Errorf("sqlite: read active segment for run %q: %w", runID, err)
+			return fmt.Errorf("persistence: read active segment for run %q: %w", runID, err)
 		}
 		storedState, err := parseRunState(state)
 		if err != nil {
-			return fmt.Errorf("sqlite: read active segment for run %q: %w", runID, err)
+			return fmt.Errorf("persistence: read active segment for run %q: %w", runID, err)
 		}
 		if storedState != run.Running || activeSegmentID != segmentID.String() {
-			return fmt.Errorf("sqlite: run %q is %s in segment %q, want running segment %q", runID, state, activeSegmentID, segmentID)
+			return fmt.Errorf("persistence: run %q is %s in segment %q, want running segment %q", runID, state, activeSegmentID, segmentID)
 		}
 		return nil
 	})
@@ -307,7 +307,7 @@ func (r *RunStore) TerminalizeEvent(ctx context.Context, value run.Run, segmentI
 // Terminalize ends a Run that no Segment executes any more.
 func (r *RunStore) Terminalize(ctx context.Context, replacement run.Replacement) error {
 	if err := replacement.Validate(); err != nil {
-		return fmt.Errorf("sqlite: %s run: %w", terminalizeOperation, err)
+		return fmt.Errorf("persistence: %s run: %w", terminalizeOperation, err)
 	}
 	expected := replacement.Expected()
 	return r.db.write(ctx, func(ctx context.Context) error {
@@ -324,7 +324,7 @@ func (r *RunStore) requireExpected(ctx context.Context, operation string, expect
 		return err
 	}
 	if !found || !current.Equal(expected) {
-		return fmt.Errorf("sqlite: %s run %q: run changed after the application prepared its replacement", operation, expected.ID())
+		return fmt.Errorf("persistence: %s run %q: run changed after the application prepared its replacement", operation, expected.ID())
 	}
 	return nil
 }
@@ -335,10 +335,10 @@ func (r *RunStore) requireAdvance(ctx context.Context, operation string, state r
 		return err
 	}
 	if !found {
-		return fmt.Errorf("sqlite: %s run %q: run was not found", operation, state.ID())
+		return fmt.Errorf("persistence: %s run %q: run was not found", operation, state.ID())
 	}
 	if state.ActiveDuration() < current.ActiveDuration() || state.UpdatedAt().Before(current.UpdatedAt()) {
-		return fmt.Errorf("sqlite: %s run %q: snapshot precedes the committed update", operation, state.ID())
+		return fmt.Errorf("persistence: %s run %q: snapshot precedes the committed update", operation, state.ID())
 	}
 	return nil
 }
@@ -348,7 +348,7 @@ func (r *RunStore) requireAdvance(ctx context.Context, operation string, state r
 func (r *RunStore) finish(ctx context.Context, value run.Run, marker *runCommitMarker, fence string, fenceArgs ...any) error {
 	ending, finished := value.Ending()
 	if !finished {
-		return fmt.Errorf("sqlite: %s run %q has no ending", terminalizeOperation, value.ID())
+		return fmt.Errorf("persistence: %s run %q has no ending", terminalizeOperation, value.ID())
 	}
 	commitSegmentID, commitID := marker.databaseValues()
 	query := `UPDATE runs SET
@@ -360,14 +360,14 @@ func (r *RunStore) finish(ctx context.Context, value run.Run, marker *runCommitM
 	return r.db.write(ctx, func(ctx context.Context) error {
 		res, err := r.db.connection(ctx).ExecContext(ctx, query, args...)
 		if err != nil {
-			return fmt.Errorf("sqlite: %s run: %w", terminalizeOperation, err)
+			return fmt.Errorf("persistence: %s run: %w", terminalizeOperation, err)
 		}
 		n, err := res.RowsAffected()
 		if err != nil {
-			return fmt.Errorf("sqlite: %s run: read affected rows: %w", terminalizeOperation, err)
+			return fmt.Errorf("persistence: %s run: read affected rows: %w", terminalizeOperation, err)
 		}
 		if n == 0 {
-			return fmt.Errorf("sqlite: %s run %q: run changed after the application prepared its terminal state", terminalizeOperation, value.ID())
+			return fmt.Errorf("persistence: %s run %q: run changed after the application prepared its terminal state", terminalizeOperation, value.ID())
 		}
 		// What a finished Run used never changes again.
 		if err := r.db.abandonModelCalls(ctx, value.FinishedAt(), "the run ended before the answer was recorded", `run_id = ?`, value.ID()); err != nil {
@@ -388,7 +388,7 @@ func (r *RunStore) finish(ctx context.Context, value run.Run, marker *runCommitM
 func (r *RunStore) Restore(ctx context.Context, value sessions.HistoryRun) error {
 	row, err := newTerminalRunRow(value.Run)
 	if err != nil {
-		return err
+		return fmt.Errorf("persistence: restore %w", err)
 	}
 	return r.db.write(ctx, func(ctx context.Context) error {
 		if value.Lineage().IsChild() {
@@ -410,7 +410,7 @@ func (r *RunStore) Restore(ctx context.Context, value sessions.HistoryRun) error
 			return fmt.Errorf("%w: run %q already exists", run.ErrIdentityConflict, row.ID)
 		}
 		if err != nil {
-			return fmt.Errorf("sqlite: restore run %q: %w", row.ID, err)
+			return fmt.Errorf("persistence: restore run %q: %w", row.ID, err)
 		}
 		return nil
 	})
@@ -425,7 +425,7 @@ func (r *RunStore) Delete(ctx context.Context, sessionID identity.SessionID, run
 			return err
 		}
 		if _, err := r.db.connection(ctx).ExecContext(ctx, `DELETE FROM runs WHERE run_id = ? AND session_id = ?`, runID, sessionID); err != nil {
-			return fmt.Errorf("sqlite: delete run: %w", err)
+			return fmt.Errorf("persistence: delete run: %w", err)
 		}
 		return nil
 	})
@@ -438,7 +438,7 @@ func (r *RunStore) DeleteForSession(ctx context.Context, sessionID identity.Sess
 		}
 		_, err := r.db.connection(ctx).ExecContext(ctx, `DELETE FROM runs WHERE session_id = ?`, sessionID)
 		if err != nil {
-			return fmt.Errorf("sqlite: delete runs for session: %w", err)
+			return fmt.Errorf("persistence: delete runs for session: %w", err)
 		}
 		return nil
 	})

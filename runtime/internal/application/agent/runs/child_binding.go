@@ -15,16 +15,16 @@ type ChildRunBinding struct {
 
 func (c ChildRunBinding) Validate() error {
 	if err := ValidateMember(c.MemberID); err != nil {
-		return fmt.Errorf("runs: child run binding: %w", err)
+		return fmt.Errorf("child run binding: %w", err)
 	}
 	if err := c.RunID.Validate(); err != nil {
-		return fmt.Errorf("runs: child run binding: %w", err)
+		return fmt.Errorf("child run binding: %w", err)
 	}
 	if err := c.ParentRunID.Validate(); err != nil {
-		return fmt.Errorf("runs: child run binding parent: %w", err)
+		return fmt.Errorf("child run binding parent: %w", err)
 	}
 	if c.RunID == c.ParentRunID {
-		return errors.New("runs: child run binding refers to itself as parent")
+		return errors.New("child run binding refers to itself as parent")
 	}
 	return nil
 }

@@ -82,13 +82,13 @@ func (s *Segments) rootExecutorRoutes(spec segmentSpec, opening rootOpening) (*e
 
 func (e *executorRoutes) unfinishedInPostorder() ([]*executorRoute, error) {
 	if e == nil || e.root == nil {
-		return nil, errors.New("runs: executor routes have no root")
+		return nil, errors.New("executor routes have no root")
 	}
 	byRunID := make(map[identity.RunID]*executorRoute, len(e.admissionOrder))
 	members := make([]run.TreeMember, 0, len(e.admissionOrder))
 	for _, route := range e.admissionOrder {
 		if route == nil {
-			return nil, errors.New("runs: executor routes contain a nil route")
+			return nil, errors.New("executor routes contain a nil route")
 		}
 		byRunID[route.runID] = route
 		members = append(members, run.TreeMember{
@@ -98,27 +98,27 @@ func (e *executorRoutes) unfinishedInPostorder() ([]*executorRoute, error) {
 	}
 	tree, err := run.NewTree(e.root.runID, members)
 	if err != nil {
-		return nil, fmt.Errorf("runs: executor routes: %w", err)
+		return nil, fmt.Errorf("executor routes: %w", err)
 	}
 	ordered := make([]*executorRoute, 0, e.unfinishedCount())
 	for _, runID := range tree.Postorder() {
 		route := byRunID[runID]
 		if route == nil {
-			return nil, fmt.Errorf("runs: executor tree ordered unknown run %q", runID)
+			return nil, fmt.Errorf("executor tree ordered unknown run %q", runID)
 		}
 		if !route.boundary.closed() {
 			if route.lineage.IsChild() {
 				parent := byRunID[route.lineage.ParentRunID()]
 				if parent == nil {
 					return nil, fmt.Errorf(
-						"runs: active executor route %q has no parent route %q",
+						"active executor route %q has no parent route %q",
 						route.runID,
 						route.lineage.ParentRunID(),
 					)
 				}
 				if parent.boundary.closed() {
 					return nil, fmt.Errorf(
-						"runs: active executor route %q descends from finished route %q",
+						"active executor route %q descends from finished route %q",
 						route.runID,
 						parent.runID,
 					)

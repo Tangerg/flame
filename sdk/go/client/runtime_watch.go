@@ -58,5 +58,5 @@ func (c *Client) watchRuntimeTopics(ctx context.Context, topics []protocol.Topic
 		}
 		changed(event)
 	}
-	return true, errors.New("client: Runtime subscription ended")
+	return true, errors.New("runtime: subscription ended")
 }

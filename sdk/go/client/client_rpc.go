@@ -383,7 +383,7 @@ func commandDeliveryError(err error) error {
 }
 
 func invalidRemote(detail string) error {
-	return fmt.Errorf("runtime: %s: %w", detail, protocol.ErrInvalidResponse)
+	return fmt.Errorf("%w: %s", protocol.ErrInvalidResponse, detail)
 }
 
 func (c *Client) boundScope(scope string) (string, error) {

@@ -26,14 +26,14 @@ func (i *interactionSession) captureToolGroups() (map[tool.Group]toolset.Capture
 
 func validateCapturedToolGroups(groups map[tool.Group]toolset.Capture) error {
 	if _, found := groups[tool.GroupRoot]; !found {
-		return errors.New("execution: checkpoint root tool group is required")
+		return errors.New("checkpoint root tool group is required")
 	}
 	for group, capture := range groups {
 		if !group.Valid() {
-			return fmt.Errorf("execution: invalid captured tool group %q", group)
+			return fmt.Errorf("invalid captured tool group %q", group)
 		}
 		if err := capture.Validate(); err != nil {
-			return fmt.Errorf("execution: validate %s tool group: %w", group, err)
+			return fmt.Errorf("validate %s tool group: %w", group, err)
 		}
 	}
 	return nil

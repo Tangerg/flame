@@ -49,7 +49,7 @@ func settlePrecondition(expected transcript.Item) itemPrecondition {
 func (p itemPrecondition) admit(item, current transcript.Item, found bool) (bool, error) {
 	switch {
 	case !found && !p.admitsAbsent:
-		return false, fmt.Errorf("sqlite: replace history item %q: not found", item.ID())
+		return false, fmt.Errorf("persistence: replace history item %q: not found", item.ID())
 	case !found:
 		return false, nil
 	case p.expected == nil && current.Equal(item):
@@ -64,19 +64,19 @@ func (p itemPrecondition) admit(item, current transcript.Item, found bool) (bool
 func (t *TranscriptStore) writeItem(ctx context.Context, item transcript.Item, precondition itemPrecondition, blob *transcript.ToolResultBlob) error {
 	ref, hasRef := item.ToolResultRef()
 	if hasRef != (blob != nil) {
-		return fmt.Errorf("sqlite: history item %q requires its offload reference and body together", item.ID())
+		return fmt.Errorf("persistence: history item %q requires its offload reference and body together", item.ID())
 	}
 	if blob != nil {
 		if err := blob.Validate(); err != nil {
-			return fmt.Errorf("sqlite: history item %q offload: %w", item.ID(), err)
+			return fmt.Errorf("persistence: history item %q offload: %w", item.ID(), err)
 		}
 		if blob.ID != ref.ID || blob.SessionID != item.SessionID() {
-			return fmt.Errorf("sqlite: history item %q offload body has a different identity", item.ID())
+			return fmt.Errorf("persistence: history item %q offload body has a different identity", item.ID())
 		}
 	}
 	payload, err := newTranscriptItemPayload(item)
 	if err != nil {
-		return fmt.Errorf("sqlite: encode history item: %w", err)
+		return fmt.Errorf("persistence: encode history item: %w", err)
 	}
 	return t.db.write(ctx, func(ctx context.Context) error {
 		current, found, err := t.storedItem(ctx, item.ID())
@@ -94,7 +94,7 @@ func (t *TranscriptStore) writeItem(ctx context.Context, item transcript.Item, p
 		 VALUES (?, ?, ?, ?, ?)
 		 ON CONFLICT(item_id) DO UPDATE SET payload = excluded.payload, revision=history_items.revision+1`, item.SessionID(), item.RunID(), item.ID(), item.OccurredAt().UnixNano(), itemPayload.Of(payload))
 		if err != nil {
-			return fmt.Errorf("sqlite: write history item %q: %w", item.ID(), err)
+			return fmt.Errorf("persistence: write history item %q: %w", item.ID(), err)
 		}
 		if item.Kind() == transcript.UserMessage {
 			user := item.Body().(transcript.UserMessageBody)
@@ -115,7 +115,7 @@ func (t *TranscriptStore) storedItem(ctx context.Context, itemID identity.ItemID
 			return transcript.Item{}, false, nil
 		}
 		if err != nil {
-			return transcript.Item{}, false, fmt.Errorf("sqlite: inspect history item %q: %w", itemID, err)
+			return transcript.Item{}, false, fmt.Errorf("persistence: inspect history item %q: %w", itemID, err)
 		}
 		item, err := stored.restore()
 		if err != nil {
@@ -134,11 +134,11 @@ func (t *TranscriptStore) writeToolResult(ctx context.Context, itemID identity.I
 	result, err := q.ExecContext(ctx, `INSERT INTO tool_result_blobs(item_id, session_id, id, model_only, body, created_at_ns)
 	 VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`, itemID, blob.SessionID, ref.ID, ref.ModelOnly, blob.Body, createdAt)
 	if err != nil {
-		return fmt.Errorf("sqlite: write tool result %q: %w", ref.ID, err)
+		return fmt.Errorf("persistence: write tool result %q: %w", ref.ID, err)
 	}
 	written, err := result.RowsAffected()
 	if err != nil {
-		return fmt.Errorf("sqlite: inspect tool result write: %w", err)
+		return fmt.Errorf("persistence: inspect tool result write: %w", err)
 	}
 	if written == 1 {
 		return nil
@@ -147,7 +147,7 @@ func (t *TranscriptStore) writeToolResult(ctx context.Context, itemID identity.I
 	if err := q.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM tool_result_blobs
 	 WHERE item_id = ? AND session_id = ? AND id = ? AND model_only = ? AND body = ? AND created_at_ns = ?)`,
 		itemID, blob.SessionID, ref.ID, ref.ModelOnly, blob.Body, createdAt).Scan(&same); err != nil {
-		return fmt.Errorf("sqlite: inspect tool result conflict: %w", err)
+		return fmt.Errorf("persistence: inspect tool result conflict: %w", err)
 	}
 	if !same {
 		return fmt.Errorf("%w: offload %q conflicts with the body or owner in session %q", transcript.ErrToolResultIdentityConflict, ref.ID, blob.SessionID)
@@ -158,7 +158,7 @@ func (t *TranscriptStore) writeToolResult(ctx context.Context, itemID identity.I
 func (t *TranscriptStore) Item(ctx context.Context, itemID identity.ItemID) (transcript.Item, bool, error) {
 	return scopedPair(ctx, t.db.read, func(ctx context.Context) (transcript.Item, bool, error) {
 		if err := itemID.Validate(); err != nil {
-			return transcript.Item{}, false, fmt.Errorf("sqlite: history item: %w", err)
+			return transcript.Item{}, false, fmt.Errorf("persistence: history item: %w", err)
 		}
 		row := t.db.connection(ctx).QueryRowContext(ctx, `SELECT `+visibleTranscriptColumns+` `+storedTranscriptFrom+`
 		  WHERE h.item_id = ?`, itemID)
@@ -192,14 +192,14 @@ func (t *TranscriptStore) ListStored(ctx context.Context, sessionID identity.Ses
 		  WHERE h.session_id = ?
 		  ORDER BY h.seq`, sessionID)
 		if err != nil {
-			return nil, fmt.Errorf("sqlite: list stored history items: %w", err)
+			return nil, fmt.Errorf("persistence: list stored history items: %w", err)
 		}
 		defer rows.Close()
 		var out []transcript.Item
 		for rows.Next() {
 			var stored storedTranscriptRow
 			if err := rows.Scan(stored.fields()...); err != nil {
-				return nil, fmt.Errorf("sqlite: scan stored history item %q: %w", stored.ItemID, err)
+				return nil, fmt.Errorf("persistence: scan stored history item %q: %w", stored.ItemID, err)
 			}
 			item, err := stored.restore()
 			if err != nil {
@@ -208,7 +208,7 @@ func (t *TranscriptStore) ListStored(ctx context.Context, sessionID identity.Ses
 			out = append(out, item)
 		}
 		if err := rows.Err(); err != nil {
-			return nil, fmt.Errorf("sqlite: list stored history items: %w", err)
+			return nil, fmt.Errorf("persistence: list stored history items: %w", err)
 		}
 		return out, nil
 	})
@@ -227,7 +227,7 @@ func (t *TranscriptStore) listMatching(ctx context.Context, filter string, args 
 		query := `SELECT ` + visibleTranscriptColumns + ` ` + storedTranscriptFrom + ` WHERE ` + filter + ` ORDER BY h.seq`
 		rows, err := t.db.connection(ctx).QueryContext(ctx, query, args...)
 		if err != nil {
-			return nil, fmt.Errorf("sqlite: list history items: %w", err)
+			return nil, fmt.Errorf("persistence: list history items: %w", err)
 		}
 		defer rows.Close()
 		items := []transcript.Item{}

@@ -18,12 +18,12 @@ var directoryIntent = sqljson.New[mcpapp.DirectoryIntent]("intent")
 func (m *MCPServerStore) PrepareDirectoryChange(ctx context.Context, pending mcpapp.PendingDirectoryChange, replacement *mcpserver.Server) (mcpapp.PendingDirectoryChange, error) {
 	intent := pending.Intent
 	if (intent.Change.Replacement == nil) != (replacement == nil) {
-		return mcpapp.PendingDirectoryChange{}, errors.New("mcp: directory replacement and launch material must be staged together")
+		return mcpapp.PendingDirectoryChange{}, errors.New("persistence: MCP directory replacement and launch material must be staged together")
 	}
 	var material *launchMaterial
 	if replacement != nil {
 		if intent.Change.Replacement.LaunchGrant != "" || intent.Change.Name != replacement.Name.String() {
-			return mcpapp.PendingDirectoryChange{}, errors.New("mcp: launch material differs from its directory change")
+			return mcpapp.PendingDirectoryChange{}, errors.New("persistence: MCP launch material differs from its directory change")
 		}
 		prepared, err := newLaunchMaterial(*replacement)
 		if err != nil {

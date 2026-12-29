@@ -14,7 +14,7 @@ import (
 const maximumModelNameBytes = 64
 
 var (
-	errInvalidRef       = errors.New("tool: invalid reference")
+	errInvalidRef       = errors.New("invalid tool reference")
 	modelNameExpression = regexp.MustCompile(fmt.Sprintf(`^[A-Za-z0-9_-]{1,%d}$`, maximumModelNameBytes))
 	mcpNameExpression   = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,128}$`)
 )
@@ -155,7 +155,7 @@ func ParseRef(text string) (Ref, error) {
 		return Ref{}, fmt.Errorf("%w: unknown source kind", errInvalidRef)
 	}
 	if err != nil {
-		return Ref{}, fmt.Errorf("tool: parse reference: %w", err)
+		return Ref{}, fmt.Errorf("parse reference: %w", err)
 	}
 	if r.String() != text {
 		return Ref{}, fmt.Errorf("%w: noncanonical spelling", errInvalidRef)
@@ -173,7 +173,7 @@ func (r Ref) MarshalText() ([]byte, error) {
 func (r *Ref) UnmarshalText(text []byte) error {
 	parsed, err := ParseRef(string(text))
 	if err != nil {
-		return fmt.Errorf("tool: decode reference: %w", err)
+		return fmt.Errorf("tool: %w", err)
 	}
 	*r = parsed
 	return nil

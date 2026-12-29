@@ -53,7 +53,7 @@ func (s *SessionStore) PageTrajectory(ctx context.Context, filter sessions.Traje
 		for i, key := range keys {
 			entry, ok := evidence[key]
 			if !ok {
-				return nil, false, fmt.Errorf("sqlite: trajectory %s %q missing from its snapshot", key.Kind, key.ID)
+				return nil, false, fmt.Errorf("persistence: trajectory %s %q missing from its snapshot", key.Kind, key.ID)
 			}
 			entries[i] = entry
 		}
@@ -96,7 +96,7 @@ func (s *SessionStore) trajectoryPositions(ctx context.Context, filter sessions.
 	query += ` ORDER BY occurred_at ASC, kind ASC, id ASC LIMIT ?`
 	rows, err := s.db.connection(ctx).QueryContext(ctx, query, append(args, limit)...)
 	if err != nil {
-		return nil, fmt.Errorf("sqlite: page trajectory: %w", err)
+		return nil, fmt.Errorf("persistence: page trajectory: %w", err)
 	}
 	defer rows.Close()
 	var keys []sessions.TrajectoryPosition
@@ -104,7 +104,7 @@ func (s *SessionStore) trajectoryPositions(ctx context.Context, filter sessions.
 		var at int64
 		var key sessions.TrajectoryPosition
 		if err := rows.Scan(&at, &key.Kind, &key.ID); err != nil {
-			return nil, fmt.Errorf("sqlite: read trajectory key: %w", err)
+			return nil, fmt.Errorf("persistence: read trajectory key: %w", err)
 		}
 		key.OccurredAt = time.Unix(0, at).UTC()
 		keys = append(keys, key)
@@ -136,17 +136,17 @@ func (s *SessionStore) readTrajectoryGroup(ctx context.Context, kind sessions.Tr
 			return sessions.TrajectoryItem{Item: value}, err
 		}
 	default:
-		return fmt.Errorf("sqlite: unknown trajectory kind %q", kind)
+		return fmt.Errorf("persistence: unknown trajectory kind %q", kind)
 	}
 	rows, err := s.db.connection(ctx).QueryContext(ctx, query+` IN (`+placeholders(len(ids))+`)`, ids...)
 	if err != nil {
-		return fmt.Errorf("sqlite: read trajectory %s: %w", kind, err)
+		return fmt.Errorf("persistence: read trajectory %s: %w", kind, err)
 	}
 	defer rows.Close()
 	for rows.Next() {
 		entry, err := scan(rows)
 		if err != nil {
-			return fmt.Errorf("sqlite: decode trajectory %s: %w", kind, err)
+			return fmt.Errorf("persistence: decode trajectory %s: %w", kind, err)
 		}
 		evidence[entry.Position()] = entry
 	}

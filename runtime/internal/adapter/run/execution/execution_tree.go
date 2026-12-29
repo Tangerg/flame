@@ -90,7 +90,7 @@ func readExecutionHistory(ctx context.Context, store runs.ExecutionTreeStore, he
 	}
 	history := scoperun.Log{Root: root, Entries: entries}
 	if history.Epoch() != head.Epoch || history.Head() != head.Position {
-		return scoperun.Log{}, errors.New("execution: execution log storage identity mismatch")
+		return scoperun.Log{}, errors.New("execution: log storage identity mismatch")
 	}
 	return history, nil
 }

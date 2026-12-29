@@ -39,10 +39,10 @@ func (c *ConversationStore) View(ctx context.Context, sessionID identity.Session
 		switch {
 		case errors.Is(err, sql.ErrNoRows):
 		case err != nil:
-			return conversation.View{}, fmt.Errorf("sqlite: read current summary: %w", err)
+			return conversation.View{}, fmt.Errorf("persistence: read current summary: %w", err)
 		default:
 			if item.Compaction == nil {
-				return conversation.View{}, errors.New("sqlite: compaction item has no summary")
+				return conversation.View{}, errors.New("persistence: compaction item has no summary")
 			}
 			if err := item.Compaction.Validate(); err != nil {
 				return conversation.View{}, err
@@ -71,7 +71,7 @@ func (c *ConversationStore) Read(ctx context.Context, sessionID identity.Session
 func (c *ConversationStore) readAfter(ctx context.Context, sessionID identity.SessionID, covered int) ([]chat.Message, error) {
 	rows, err := c.db.connection(ctx).QueryContext(ctx, `SELECT seq, message FROM messages WHERE session_id = ? ORDER BY seq LIMIT -1 OFFSET ?`, sessionID, covered)
 	if err != nil {
-		return nil, fmt.Errorf("sqlite: read messages: %w", err)
+		return nil, fmt.Errorf("persistence: read messages: %w", err)
 	}
 	defer rows.Close()
 	out := make([]chat.Message, 0)
@@ -79,12 +79,12 @@ func (c *ConversationStore) readAfter(ctx context.Context, sessionID identity.Se
 		var seq int64
 		var message chat.Message
 		if err := rows.Scan(&seq, storedMessage.Into(&message)); err != nil {
-			return nil, fmt.Errorf("sqlite: read message row %d: %w", seq, err)
+			return nil, fmt.Errorf("persistence: read message row %d: %w", seq, err)
 		}
 		out = append(out, message)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("sqlite: read messages: %w", err)
+		return nil, fmt.Errorf("persistence: read messages: %w", err)
 	}
 	return out, nil
 }
@@ -101,7 +101,7 @@ func (c *ConversationStore) Last(ctx context.Context, sessionID identity.Session
 			return chat.Message{}, false, nil
 		}
 		if err != nil {
-			return chat.Message{}, false, fmt.Errorf("sqlite: read newest message row %d: %w", seq, err)
+			return chat.Message{}, false, fmt.Errorf("persistence: read newest message row %d: %w", seq, err)
 		}
 		return message, true, nil
 	})
@@ -121,7 +121,7 @@ func (c *ConversationStore) Write(ctx context.Context, sessionID identity.Sessio
 		q := c.db.connection(ctx)
 		for _, msg := range messages {
 			if _, err := q.ExecContext(ctx, `INSERT INTO messages(session_id, message) VALUES (?, ?)`, sessionID, storedMessage.Of(msg)); err != nil {
-				return fmt.Errorf("sqlite: append message: %w", err)
+				return fmt.Errorf("persistence: append message: %w", err)
 			}
 		}
 		return nil
@@ -133,7 +133,7 @@ func (c *ConversationStore) Truncate(ctx context.Context, sessionID identity.Ses
 		return err
 	}
 	if keepN < 0 {
-		return fmt.Errorf("sqlite: truncate messages: keep count %d is negative", keepN)
+		return fmt.Errorf("persistence: truncate messages: keep count %d is negative", keepN)
 	}
 	return c.db.write(ctx, func(ctx context.Context) error {
 		if _, err := c.db.connection(ctx).ExecContext(ctx, `DELETE FROM messages
@@ -141,7 +141,7 @@ func (c *ConversationStore) Truncate(ctx context.Context, sessionID identity.Ses
 		    AND seq IN (
 		      SELECT seq FROM messages WHERE session_id = ? ORDER BY seq LIMIT -1 OFFSET ?
 		    )`, sessionID, sessionID, keepN); err != nil {
-			return fmt.Errorf("sqlite: truncate messages: %w", err)
+			return fmt.Errorf("persistence: truncate messages: %w", err)
 		}
 		return nil
 	})
@@ -154,7 +154,7 @@ func (c *ConversationStore) Count(ctx context.Context, sessionID identity.Sessio
 	return scopedValue(ctx, c.db.read, func(ctx context.Context) (int, error) {
 		var n int
 		if err := c.db.connection(ctx).QueryRowContext(ctx, `SELECT COUNT(*) FROM messages WHERE session_id = ?`, sessionID).Scan(&n); err != nil {
-			return 0, fmt.Errorf("sqlite: count messages: %w", err)
+			return 0, fmt.Errorf("persistence: count messages: %w", err)
 		}
 		return n, nil
 	})
@@ -166,7 +166,7 @@ func (c *ConversationStore) Clear(ctx context.Context, sessionID identity.Sessio
 	}
 	return c.db.write(ctx, func(ctx context.Context) error {
 		if _, err := c.db.connection(ctx).ExecContext(ctx, `DELETE FROM messages WHERE session_id = ?`, sessionID); err != nil {
-			return fmt.Errorf("sqlite: clear messages: %w", err)
+			return fmt.Errorf("persistence: clear messages: %w", err)
 		}
 		return nil
 	})

@@ -29,7 +29,7 @@ func (s *SessionStore) Workspace(ctx context.Context, id string) (session.Worksp
 			return session.Workspace{}, workspace.ErrPathOutsideRoot
 		}
 		if err != nil {
-			return session.Workspace{}, fmt.Errorf("sqlite: read workspace: %w", err)
+			return session.Workspace{}, fmt.Errorf("persistence: read workspace: %w", err)
 		}
 		return session.NewWorkspace(id, path)
 	})
@@ -66,7 +66,7 @@ func (s *SessionStore) WorkspaceUsage(ctx context.Context, q workspace.CatalogRe
         ORDER BY COALESCE(last_active_at,0) DESC,r.id DESC LIMIT ?5`,
 			q.ProjectID, q.WorkspaceID, q.AfterID, q.AfterActivity, q.Limit, roots)
 		if err != nil {
-			return nil, fmt.Errorf("sqlite: read workspace usage: %w", err)
+			return nil, fmt.Errorf("persistence: read workspace usage: %w", err)
 		}
 		defer rows.Close()
 		usage := make([]workspace.SessionUsage, 0)
@@ -97,7 +97,7 @@ func (s *SessionStore) Exists(ctx context.Context, id identity.SessionID) (bool,
 		}
 		var exists bool
 		if err := s.db.connection(ctx).QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM sessions WHERE id = ?)`, id).Scan(&exists); err != nil {
-			return false, fmt.Errorf("sqlite: session exists: %w", err)
+			return false, fmt.Errorf("persistence: session exists: %w", err)
 		}
 		return exists, nil
 	})
@@ -114,7 +114,7 @@ func (s *SessionStore) Get(ctx context.Context, id identity.SessionID) (session.
 			return session.Session{}, session.ErrNotFound
 		}
 		if err != nil {
-			return session.Session{}, fmt.Errorf("sqlite: get session: %w", err)
+			return session.Session{}, fmt.Errorf("persistence: get session: %w", err)
 		}
 		return sess, nil
 	})

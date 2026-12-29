@@ -44,7 +44,7 @@ func (s *ModeStore) Policy(ctx context.Context, id identity.SessionID) (approval
 			return approvals.Policy{}, session.ErrNotFound
 		}
 		if err != nil {
-			return approvals.Policy{}, fmt.Errorf("sqlite: read approval policy: %w", err)
+			return approvals.Policy{}, fmt.Errorf("persistence: read approval policy: %w", err)
 		}
 		return value, nil
 	})
@@ -56,7 +56,7 @@ func (s *ModeStore) InPlanMode(ctx context.Context, id identity.SessionID) (bool
 	return scopedValue(ctx, s.db.read, func(ctx context.Context) (held bool, err error) {
 		err = s.db.connection(ctx).QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM sessions WHERE id=? AND plan_only)`, id).Scan(&held)
 		if err != nil {
-			return false, fmt.Errorf("sqlite: read session plan mode: %w", err)
+			return false, fmt.Errorf("persistence: read session plan mode: %w", err)
 		}
 		return held, nil
 	})
@@ -67,7 +67,7 @@ func (s *ModeStore) SetDefaultMode(ctx context.Context, mode approval.Mode) erro
 		_, err := s.db.connection(ctx).ExecContext(ctx, `UPDATE approval_policy
 			SET mode=?, mode_version=lower(hex(randomblob(16))) WHERE id=1`, mode)
 		if err != nil {
-			return fmt.Errorf("sqlite: save default approval mode: %w", err)
+			return fmt.Errorf("persistence: save default approval mode: %w", err)
 		}
 		return nil
 	})
@@ -89,7 +89,7 @@ func (s *ModeStore) setPlanMode(ctx context.Context, id identity.SessionID, enab
 		}
 		result, err := s.db.connection(ctx).ExecContext(ctx, statement, args...)
 		if err != nil {
-			return false, fmt.Errorf("sqlite: change session plan mode: %w", err)
+			return false, fmt.Errorf("persistence: change session plan mode: %w", err)
 		}
 		return rowChanged(result, "change session plan mode")
 	})
@@ -110,7 +110,7 @@ func (s *ModeStore) ClearPlanMode(ctx context.Context, id identity.SessionID) (b
 func rowChanged(result sql.Result, operation string) (bool, error) {
 	changed, err := result.RowsAffected()
 	if err != nil {
-		return false, fmt.Errorf("sqlite: %s: %w", operation, err)
+		return false, fmt.Errorf("persistence: %s: %w", operation, err)
 	}
 	return changed == 1, nil
 }

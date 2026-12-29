@@ -31,7 +31,7 @@ func (db *database) runUsage(ctx context.Context, selection string, args ...any)
 		usage[id] = used
 		return err
 	}); err != nil {
-		return nil, fmt.Errorf("sqlite: read run usage: %w", err)
+		return nil, fmt.Errorf("persistence: read run usage: %w", err)
 	}
 	if err := db.eachRow(ctx, `SELECT r.run_id, `+callResultColumns+`
 		FROM runs AS r JOIN model_calls AS m ON m.run_id = r.run_id
@@ -46,7 +46,7 @@ func (db *database) runUsage(ctx context.Context, selection string, args ...any)
 		usage[id] = used
 		return err
 	}); err != nil {
-		return nil, fmt.Errorf("sqlite: add up run usage: %w", err)
+		return nil, fmt.Errorf("persistence: add up run usage: %w", err)
 	}
 	return usage, nil
 }

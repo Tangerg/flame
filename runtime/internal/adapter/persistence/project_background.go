@@ -101,7 +101,7 @@ func (s *ProjectStore) Background(ctx context.Context, id identity.ProjectID, no
 			}
 			row.Status, err = parseRunState(status)
 			if err != nil {
-				return err
+				return fmt.Errorf("persistence: background run %q: %w", row.RunID, err)
 			}
 			if ending != nil {
 				row.Ending, err = ending.ending()

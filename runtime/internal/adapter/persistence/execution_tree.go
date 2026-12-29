@@ -22,7 +22,7 @@ func (s *ExecutorCheckpointStore) LoadExecutionTree(ctx context.Context, session
 			return runs.ExecutionTreeHead{}, false, nil
 		}
 		if err != nil {
-			return runs.ExecutionTreeHead{}, false, fmt.Errorf("sqlite: read execution head: %w", err)
+			return runs.ExecutionTreeHead{}, false, fmt.Errorf("persistence: read execution head: %w", err)
 		}
 		return head, true, nil
 	})
@@ -47,7 +47,7 @@ func (s *ExecutorCheckpointStore) ReadExecutionEntries(ctx context.Context, head
 			return nil
 		})
 		if err != nil {
-			return nil, fmt.Errorf("sqlite: read execution log: %w", err)
+			return nil, fmt.Errorf("persistence: read execution log: %w", err)
 		}
 		if scoperun.LSN(len(entries)) != head.Position-after || commit != head.CommitID {
 			return nil, scoperun.ErrInvalidLog
@@ -70,13 +70,13 @@ func (s *ExecutorCheckpointStore) SaveExecutionTree(ctx context.Context, update 
 		db := s.db.connection(ctx)
 		if !found {
 			if _, err := db.ExecContext(ctx, `INSERT INTO execution_trees(root_id, session_id) VALUES(?, ?)`, next.RootID, next.SessionID); err != nil {
-				return fmt.Errorf("sqlite: open execution log: %w", err)
+				return fmt.Errorf("persistence: open execution log: %w", err)
 			}
 		}
 		for _, entry := range update.Entries() {
 			if _, err := db.ExecContext(ctx, `INSERT INTO execution_log(root_id, position, epoch, kind, body, commit_id) VALUES(?, ?, ?, ?, ?, ?)`,
 				next.RootID, entry.LSN, entry.Epoch, entry.Kind, string(entry.Body), next.CommitID); err != nil {
-				return fmt.Errorf("sqlite: extend execution log: %w", err)
+				return fmt.Errorf("persistence: extend execution log: %w", err)
 			}
 		}
 		return nil

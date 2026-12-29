@@ -18,7 +18,7 @@ import (
 func (r *RunStore) OweMaintenance(ctx context.Context, runID identity.RunID) error {
 	return r.db.write(ctx, func(ctx context.Context) error {
 		if _, err := r.db.connection(ctx).ExecContext(ctx, `INSERT INTO run_maintenance (run_id) VALUES (?)`, runID); err != nil {
-			return fmt.Errorf("sqlite: owe maintenance for run %q: %w", runID, err)
+			return fmt.Errorf("persistence: owe maintenance for run %q: %w", runID, err)
 		}
 		return nil
 	})
@@ -53,7 +53,7 @@ func (r *RunStore) DueMaintenance(ctx context.Context) (run.CompletedWork, bool,
 			return run.CompletedWork{}, false, nil
 		}
 		if err != nil {
-			return run.CompletedWork{}, false, fmt.Errorf("sqlite: read due run maintenance: %w", err)
+			return run.CompletedWork{}, false, fmt.Errorf("persistence: read due run maintenance: %w", err)
 		}
 		work.FinishedAt = time.Unix(0, finished).UTC()
 		return work, true, nil
@@ -64,7 +64,7 @@ func (r *RunStore) DueMaintenance(ctx context.Context) (run.CompletedWork, bool,
 func (r *RunStore) SettleMaintenance(ctx context.Context, runID identity.RunID) error {
 	return r.db.write(ctx, func(ctx context.Context) error {
 		if _, err := r.db.connection(ctx).ExecContext(ctx, `DELETE FROM run_maintenance WHERE run_id = ?`, runID); err != nil {
-			return fmt.Errorf("sqlite: settle maintenance for run %q: %w", runID, err)
+			return fmt.Errorf("persistence: settle maintenance for run %q: %w", runID, err)
 		}
 		return nil
 	})

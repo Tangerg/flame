@@ -1,7 +1,5 @@
 package plan
 
-import "fmt"
-
 type Replacement struct {
 	expected Version
 	state    State
@@ -20,8 +18,5 @@ func (r Replacement) ExpectedVersion() Version { return r.expected }
 func (r Replacement) State() State { return r.state }
 
 func (r Replacement) Validate() error {
-	if err := r.expected.AdvancesTo(r.state); err != nil {
-		return fmt.Errorf("plan: invalid replacement: %w", err)
-	}
-	return nil
+	return r.expected.AdvancesTo(r.state)
 }

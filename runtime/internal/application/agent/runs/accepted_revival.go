@@ -58,7 +58,7 @@ func (c *Coordinator) reviveAcceptedContinuation(ctx context.Context, sessionID 
 	}
 	root, found := runByID(values, rootRunID)
 	if !found {
-		return errors.New("runs: accepted continuation root is missing")
+		return errors.New("accepted continuation root is missing")
 	}
 	if root.State().IsTerminal() {
 		return c.acceptedContinuations.Delete(ctx, accepted.RootRunID())

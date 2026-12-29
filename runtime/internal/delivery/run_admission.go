@@ -32,7 +32,7 @@ func (r *Registry) runCommand[P, R any](
 	result func(operation.CommandEvidence) (R, error),
 ) {
 	if r.byRun[op] != nil {
-		panic(fmt.Sprintf("operation: Run command %q is registered twice", op))
+		panic(fmt.Sprintf("delivery: run command %q is registered twice", op))
 	}
 	method := r.add(meta, runCommand, unary[P, R](), nil)
 	method.run = &runAdmission{

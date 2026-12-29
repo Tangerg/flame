@@ -58,7 +58,7 @@ var httpFailures = func() map[string]HTTPFailureSpec {
 	} {
 		recovery, ok := RecoveryFor(kind.Code())
 		if !ok {
-			panic("no recovery for HTTP failure " + kind.Code())
+			panic("protocol: no recovery for HTTP failure " + kind.Code())
 		}
 		specs[kind.Code()] = HTTPFailureSpec{status, recovery, kind}
 	}
@@ -71,7 +71,7 @@ func NewHTTPProblem(requestID string, kind error, message string) (HTTPProblem, 
 	code := ProblemType(kind)
 	spec, ok := httpFailures[code]
 	if !ok {
-		panic("unregistered HTTP failure " + code)
+		panic("protocol: unregistered HTTP failure " + code)
 	}
 	problem := HTTPProblem{RequestID: requestID, Failure: failureData(code, message, spec.Recovery)}
 	if failure, ok := errors.AsType[Failure](kind); ok {

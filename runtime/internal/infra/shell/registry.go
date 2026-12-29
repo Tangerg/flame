@@ -388,7 +388,7 @@ func (r *Registry) Release(sessionID, id, version string) error {
 }
 
 func (r *Registry) StopSession(sessionID string) error {
-	return r.stopMatching("for Session "+strconv.Quote(sessionID), func(sh *Shell) (bool, error) {
+	return r.stopMatching("for session "+strconv.Quote(sessionID), func(sh *Shell) (bool, error) {
 		return sh.origin.SessionID == sessionID, nil
 	})
 }

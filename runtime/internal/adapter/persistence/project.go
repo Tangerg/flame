@@ -28,13 +28,13 @@ func (s *ProjectStore) Insert(ctx context.Context, value project.Project) error 
 	return s.db.write(ctx, func(ctx context.Context) error {
 		snapshot := value.Snapshot()
 		if snapshot.Revision != exactint.First().Value() {
-			return fmt.Errorf("sqlite: initial project revision is %d: %w", snapshot.Revision, project.ErrInvalid)
+			return fmt.Errorf("persistence: initial project revision is %d: %w", snapshot.Revision, project.ErrInvalid)
 		}
 		_, err := s.db.connection(ctx).ExecContext(ctx, `INSERT INTO projects(`+projectColumns+`, name_search) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
 			snapshot.ID, snapshot.Name, snapshot.Instructions, boolToInt(snapshot.Archived),
 			snapshot.CreatedAt.UnixNano(), snapshot.UpdatedAt.UnixNano(), snapshot.Revision, strings.ToLower(snapshot.Name))
 		if err != nil {
-			return fmt.Errorf("sqlite: insert project: %w", err)
+			return fmt.Errorf("persistence: insert project: %w", err)
 		}
 		return nil
 	})
@@ -48,11 +48,11 @@ func (s *ProjectStore) Save(ctx context.Context, expectedRevision uint64, value 
 		WHERE id = ? AND revision = ?`, snapshot.Name, strings.ToLower(snapshot.Name), snapshot.Instructions, boolToInt(snapshot.Archived),
 			snapshot.UpdatedAt.UnixNano(), snapshot.Revision, snapshot.ID, expectedRevision)
 		if err != nil {
-			return fmt.Errorf("sqlite: save project: %w", err)
+			return fmt.Errorf("persistence: save project: %w", err)
 		}
 		written, err := result.RowsAffected()
 		if err != nil {
-			return fmt.Errorf("sqlite: inspect project save: %w", err)
+			return fmt.Errorf("persistence: inspect project save: %w", err)
 		}
 		if written == 1 {
 			return nil
@@ -74,7 +74,7 @@ func (s *ProjectStore) Get(ctx context.Context, id identity.ProjectID) (project.
 			return project.Project{}, project.ErrNotFound
 		}
 		if err != nil {
-			return project.Project{}, fmt.Errorf("sqlite: get project: %w", err)
+			return project.Project{}, fmt.Errorf("persistence: get project: %w", err)
 		}
 		return value, nil
 	})
@@ -85,7 +85,10 @@ func (db *database) sessionProject(ctx context.Context, id identity.SessionID) (
 	if errors.Is(err, sql.ErrNoRows) {
 		return project.Project{}, nil
 	}
-	return current, err
+	if err != nil {
+		return project.Project{}, fmt.Errorf("persistence: read the project of session %q: %w", id, err)
+	}
+	return current, nil
 }
 
 func (s *ProjectStore) ListPage(ctx context.Context, read projects.CatalogRead) ([]project.Project, error) {
@@ -112,19 +115,19 @@ func (s *ProjectStore) ListPage(ctx context.Context, read projects.CatalogRead) 
 		args = append(args, read.Limit)
 		rows, err := s.db.connection(ctx).QueryContext(ctx, query, args...)
 		if err != nil {
-			return nil, fmt.Errorf("sqlite: list projects: %w", err)
+			return nil, fmt.Errorf("persistence: list projects: %w", err)
 		}
 		defer rows.Close()
 		var out []project.Project
 		for rows.Next() {
 			value, err := rowToProject(rows)
 			if err != nil {
-				return nil, err
+				return nil, fmt.Errorf("persistence: list projects: %w", err)
 			}
 			out = append(out, value)
 		}
 		if err := rows.Err(); err != nil {
-			return nil, fmt.Errorf("sqlite: list projects: %w", err)
+			return nil, fmt.Errorf("persistence: list projects: %w", err)
 		}
 		return out, nil
 	})
@@ -143,7 +146,7 @@ func rowToProject(scanner interface{ Scan(dest ...any) error }) (project.Project
 	}
 	var err error
 	if snapshot.Archived, err = boolFromInt(archived); err != nil {
-		return project.Project{}, fmt.Errorf("sqlite: project archive state: %w", err)
+		return project.Project{}, fmt.Errorf("archive state: %w", err)
 	}
 	snapshot.CreatedAt = time.Unix(0, createdAtNanos).UTC()
 	snapshot.UpdatedAt = time.Unix(0, updatedAtNanos).UTC()

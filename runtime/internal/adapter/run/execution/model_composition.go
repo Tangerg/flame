@@ -52,13 +52,13 @@ func validateLayers(name string, sources []plugin.ContributionSource, contract f
 	}
 	for index, source := range sources {
 		if err := source.Validate(); err != nil {
-			return fmt.Errorf("execution: %s: %w", name, err)
+			return fmt.Errorf("%s: %w", name, err)
 		}
 		if source.ContractDigest != capability.Identity().Digest() {
-			return fmt.Errorf("execution: %s %s has another contract", name, source.Contribution)
+			return fmt.Errorf("%s %s has another contract", name, source.Contribution)
 		}
 		if slices.Contains(sources[:index], source) {
-			return fmt.Errorf("execution: %s %s is repeated", name, source.Contribution)
+			return fmt.Errorf("%s %s is repeated", name, source.Contribution)
 		}
 	}
 	return nil

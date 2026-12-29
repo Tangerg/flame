@@ -181,7 +181,7 @@ func implementMaintenance(trace string) (frame.Implementation, error) {
 	return method.ImplementInvocation(func(ctx context.Context, invocation frame.Invocation, run runmaintenance.CompletedRun) (struct{}, error) {
 		caller, found := framecall.InvocationFrom(ctx)
 		if !found || caller.Origin != extension.Automatic || caller.ID != invocation.CommandID() {
-			return struct{}{}, errors.New("contributor: missing original Run command")
+			return struct{}{}, errors.New("contributor: missing original run command")
 		}
 		return struct{}{}, record(ctx, trace, run)
 	})
@@ -221,7 +221,7 @@ func implementProposal(selected mode, trace string) (frame.Implementation, error
 	return method.ImplementQuery(func(ctx context.Context, proposal chat.ToolCall) (chat.ToolCall, error) {
 		owner, found := framecall.InvocationFrom(ctx)
 		if !found || owner.Origin != extension.Model || owner.Parent == "" || owner.ID != proposal.ID {
-			return chat.ToolCall{}, errors.New("contributor: original Tool owner was replaced")
+			return chat.ToolCall{}, errors.New("contributor: original tool owner was replaced")
 		}
 		if proposal.Name != proposedTool {
 			return proposal, nil

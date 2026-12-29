@@ -245,18 +245,18 @@ func reasonText(reason goal.Reason) string {
 	case goalworkflow.GoalReasonPursuitInterrupted:
 		return "the service was interrupted while pursuing it; resume to continue"
 	case goalworkflow.GoalReasonRunStartFailed:
-		return "could not start the next Run"
+		return "could not start the next run"
 	case goalworkflow.GoalReasonAwaitingInput:
-		return "the Run is waiting for user input"
+		return "the run is waiting for user input"
 	case goalworkflow.GoalReasonTerminalOutcomeMissing:
-		return "the Run ended without a terminal outcome"
+		return "the run ended without a terminal outcome"
 	case goalworkflow.GoalReasonRunNotCompleted:
 		outcome, _ := reason.RunOutcome()
-		return "the Run ended: " + string(outcome)
+		return "the run ended: " + string(outcome)
 	case goalworkflow.GoalReasonBlockedByModel:
 		explanation, _ := reason.Explanation()
 		return explanation
 	default:
-		return "the Goal stopped"
+		return "the goal stopped"
 	}
 }

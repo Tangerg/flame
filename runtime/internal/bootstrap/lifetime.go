@@ -180,7 +180,7 @@ func (l *runtimeLifetime) onClose(release func() error) {
 func closeResource(ctx context.Context, release func(context.Context) error) (err error) {
 	defer func() {
 		if recovered := recover(); recovered != nil {
-			err = fmt.Errorf("teardown: step panicked: %v\n%s", recovered, debug.Stack())
+			err = fmt.Errorf("runtime: teardown step panicked: %v\n%s", recovered, debug.Stack())
 		}
 	}()
 	return release(ctx)

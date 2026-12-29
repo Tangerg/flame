@@ -25,7 +25,7 @@ Stable design rationale lives in [`DESIGN_PHILOSOPHY.md`](DESIGN_PHILOSOPHY.md).
 - Preserve one vocabulary across domain types, protocol values, storage, errors, CLI output, tests, and documentation. Do not retain former names as aliases.
 - Provider identity is the exact provider/model pair plus model-owned options. Credential precedence, endpoints, SDK construction, and provider-specific translation remain at the provider boundary.
 - Prefer the current module Go version and standard library, then an existing mature dependency. Use modern language and library features when they make ownership clearer. A wrapper must own policy, translation, lifecycle, or authority; otherwise delete it.
-- Errors preserve their cause, use stable domain or protocol categories only where callers branch, and add concise owner context at boundaries. Error strings are lowercase, contain no credentials, and are not parsed as control flow.
+- Errors preserve their cause, use stable domain or protocol categories only where callers branch, and add concise owner context at boundaries. Error strings are lowercase, contain no credentials, and are not parsed as control flow. An error names its package once: a `Validate` method or private helper whose callers add the name says only what is wrong.
 - Derive lifecycle decisions from owner-provided facts and real limits. Do not substitute arbitrary message/item counts, hand-maintained schema epochs, or similar counters for request capacity, compatibility, or state.
 - Never edit, format, stage, revert, or generate into a user-owned path outside the active scope.
 - Reply to the user in Chinese. Keep code, identifiers, comments, errors, and repository documentation in English. Comments explain why, not what.

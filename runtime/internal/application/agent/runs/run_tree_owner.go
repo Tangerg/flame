@@ -97,7 +97,7 @@ func (r *runTreeOwner) commitInterrupt(ctx context.Context, commit func(context.
 	}
 	if r.interrupt.parked != nil || r.interrupt.active != nil {
 		r.mu.Unlock()
-		return false, errors.New("runs: interrupt boundary already resolved")
+		return false, errors.New("interrupt boundary already resolved")
 	}
 	inflight := make(chan struct{})
 	r.interrupt.active = inflight
@@ -138,7 +138,7 @@ func (r *runTreeOwner) recordTerminalRun(terminal run.Run) {
 	defer r.mu.Unlock()
 	ending := r.endingLocked(terminal.ID())
 	if ending.terminal != nil {
-		panic(fmt.Sprintf("runs: Run %q committed more than one terminal snapshot", terminal.ID()))
+		panic(fmt.Sprintf("runs: run %q committed more than one terminal snapshot", terminal.ID()))
 	}
 	ending.terminal = &terminal
 	close(ending.committed)

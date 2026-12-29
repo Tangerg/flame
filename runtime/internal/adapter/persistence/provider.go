@@ -55,19 +55,19 @@ func (p *ProviderStore) List(ctx context.Context) ([]provider.Provider, error) {
 	return scopedValue(ctx, p.db.read, func(ctx context.Context) ([]provider.Provider, error) {
 		rows, err := p.db.connection(ctx).QueryContext(ctx, `SELECT id, api_key, credential_ref, base_url, enabled, revision FROM providers ORDER BY id`)
 		if err != nil {
-			return nil, fmt.Errorf("sqlite: list providers: %w", err)
+			return nil, fmt.Errorf("persistence: list providers: %w", err)
 		}
 		defer rows.Close()
 		var out []provider.Provider
 		for rows.Next() {
 			entry, scanErr := p.scanProvider(rows)
 			if scanErr != nil {
-				return nil, fmt.Errorf("sqlite: scan provider: %w", scanErr)
+				return nil, fmt.Errorf("persistence: scan provider: %w", scanErr)
 			}
 			out = append(out, entry)
 		}
 		if err := rows.Err(); err != nil {
-			return nil, fmt.Errorf("sqlite: list providers: %w", err)
+			return nil, fmt.Errorf("persistence: list providers: %w", err)
 		}
 		return out, nil
 	})
@@ -80,7 +80,7 @@ func (p *ProviderStore) Get(ctx context.Context, id string) (provider.Provider, 
 			return provider.New(id)
 		}
 		if err != nil {
-			return provider.Provider{}, fmt.Errorf("sqlite: get provider: %w", err)
+			return provider.Provider{}, fmt.Errorf("persistence: get provider: %w", err)
 		}
 		return entry, nil
 	})
@@ -117,7 +117,7 @@ func (p *ProviderStore) Update(ctx context.Context, id string, change func(provi
  api_key=excluded.api_key, credential_ref=excluded.credential_ref, base_url=excluded.base_url, enabled=excluded.enabled, revision=excluded.revision
  RETURNING id, api_key, credential_ref, base_url, enabled, revision`, updated.ID(), apiKey, ref, baseURL, updated.Enabled()))
 		if err != nil {
-			return provider.Provider{}, fmt.Errorf("sqlite: update provider: %w", err)
+			return provider.Provider{}, fmt.Errorf("persistence: update provider: %w", err)
 		}
 		return stored, nil
 	})

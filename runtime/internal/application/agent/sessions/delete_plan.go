@@ -2,7 +2,6 @@ package sessions
 
 import (
 	"errors"
-	"fmt"
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
@@ -17,7 +16,7 @@ type DeletePlan struct {
 func NewDeletePlan(sessionID identity.SessionID) (DeletePlan, error) {
 	retirement, err := newResourceRetirement(sessionID)
 	if err != nil {
-		return DeletePlan{}, fmt.Errorf("sessions: delete plan: %w", err)
+		return DeletePlan{}, err
 	}
 	return DeletePlan{retirement: retirement}, nil
 }

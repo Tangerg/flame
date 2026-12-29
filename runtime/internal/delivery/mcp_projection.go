@@ -1,7 +1,7 @@
 package delivery
 
 import (
-	"fmt"
+	"errors"
 	"time"
 
 	mcpapp "github.com/Tangerg/flame/runtime/internal/application/integration/mcp"
@@ -28,7 +28,7 @@ func presentMCPServer(server mcpapp.Server) (protocol.MCPServer, error) {
 		executable := presentProgram(connection.Program, connection.ProgramEnabled)
 		out.Connection = protocol.MCPConnection{Transport: protocol.MCPTransportStdio, Executable: &executable, WorkspaceID: connection.WorkspaceID, Env: configuredSlots(connection.Environment)}
 	default:
-		return out, fmt.Errorf("mcp: unknown transport")
+		return out, errors.New("delivery: unknown MCP transport")
 	}
 	return out, nil
 }
@@ -103,7 +103,7 @@ func presentMCPAuthorization(attempt mcpapp.AuthorizationAttempt) (protocol.MCPA
 		out.State = protocol.MCPAuthorizationFailed
 		out.Problem = new(protocol.NewFailure(protocol.ErrOutcomeUnknown, "").Problem())
 	default:
-		return out, fmt.Errorf("mcp: unknown authorization state")
+		return out, errors.New("delivery: unknown MCP authorization state")
 	}
 	out.Version = identity.DigestStrings(out.ID, string(out.State), out.CreatedAt.Format(time.RFC3339Nano)).String()
 	return out, nil

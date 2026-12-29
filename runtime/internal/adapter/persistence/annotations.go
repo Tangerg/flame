@@ -92,7 +92,7 @@ func scanAnnotation(row interface{ Scan(...any) error }) (annotation.Entry, erro
 	if err := row.Scan(&e.CommandID, &e.Source.InstallationID, &e.Source.Release, &e.Source.Contribution, &e.Source.ContractReference, &e.Source.ContractDigest,
 		&e.Subject.SessionID, &e.Subject.RunID, &e.Subject.ItemID, &e.Subject.HistoryID, &e.Subject.Digest,
 		annotatingComponent.Into(&e.Component), annotatedPosition.Into(&e.Position), annotationContent.Into(&e.Content), &createdAt, &supersedes); err != nil {
-		return annotation.Entry{}, fmt.Errorf("sqlite: read annotation %s: %w", e.CommandID, err)
+		return annotation.Entry{}, fmt.Errorf("persistence: read annotation %s: %w", e.CommandID, err)
 	}
 	e.CreatedAt, e.SupersedesID = time.Unix(0, createdAt).UTC(), supersedes.String
 	return e, e.Validate()

@@ -148,18 +148,18 @@ func (c *client) documentSymbols(ctx context.Context, abs string) ([]Symbol, err
 func (c *client) workspaceSymbols(ctx context.Context, query string) ([]Symbol, error) {
 	var infos []symbolInformation
 	if err := c.call(ctx, "workspace/symbol", workspaceSymbolParams{Query: query}, &infos); err != nil {
-		return nil, fmt.Errorf("lsp: workspace/symbol: %w", err)
+		return nil, fmt.Errorf("workspace/symbol: %w", err)
 	}
 	out := make([]Symbol, 0, len(infos))
 	for index, symbol := range infos {
 		if strings.TrimSpace(symbol.Name) == "" {
-			return nil, fmt.Errorf("lsp: decode workspace/symbol response item %d: name is empty", index)
+			return nil, fmt.Errorf("decode workspace/symbol response item %d: name is empty", index)
 		}
 		if symbol.Location == nil {
-			return nil, fmt.Errorf("lsp: decode workspace/symbol response item %d: location is missing or null", index)
+			return nil, fmt.Errorf("decode workspace/symbol response item %d: location is missing or null", index)
 		}
 		if err := validateLocation(*symbol.Location); err != nil {
-			return nil, fmt.Errorf("lsp: decode workspace/symbol response item %d: %w", index, err)
+			return nil, fmt.Errorf("decode workspace/symbol response item %d: %w", index, err)
 		}
 		out = append(out, Symbol{Name: symbol.Name, Kind: symbol.Kind, Location: *symbol.Location, Container: symbol.ContainerName})
 	}

@@ -124,7 +124,7 @@ type toolServer struct {
 func (s toolServer) call(ctx context.Context, id string, call ToolCall) (ToolResult, error) {
 	served, found := s.tools[call.Name]
 	if !found {
-		return ToolResult{}, &frame.Refusal{Code: unknownToolCode, Message: "plugin: unknown Tool"}
+		return ToolResult{}, &frame.Refusal{Code: unknownToolCode, Message: "plugin: unknown tool"}
 	}
 	ctx, invocation, err := served.prepare(ctx, id, call)
 	if err != nil {

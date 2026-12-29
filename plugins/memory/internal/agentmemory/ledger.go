@@ -54,7 +54,7 @@ func (l LedgerFact) Validate() error {
 	}
 	content, err := normalizeContent(l.Content)
 	if err != nil {
-		return fmt.Errorf("agentmemory: ledger fact content: %w", err)
+		return fmt.Errorf("agentmemory: ledger fact %w", err)
 	}
 	if content != l.Content {
 		return errors.New("agentmemory: ledger fact content is not canonical")
@@ -72,13 +72,13 @@ type State struct {
 
 func (s State) Validate() error {
 	if s.Watermark < 0 {
-		return errors.New("agentmemory: curation watermark must not be negative")
+		return errors.New("curation watermark must not be negative")
 	}
 	if s.Watermark == 0 && !s.UpdatedAt.IsZero() {
-		return errors.New("agentmemory: empty curation state carries an update time")
+		return errors.New("empty curation state carries an update time")
 	}
 	if s.Watermark > 0 && s.UpdatedAt.IsZero() {
-		return errors.New("agentmemory: advanced curation state has no update time")
+		return errors.New("advanced curation state has no update time")
 	}
 	return instant.Validate(s.UpdatedAt)
 }

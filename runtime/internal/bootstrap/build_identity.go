@@ -13,12 +13,12 @@ import (
 func buildIDFromFile(ctx context.Context, path string) (string, error) {
 	file, err := filesystem.At(path).Open(filesystem.AnySize)
 	if err != nil {
-		return "", fmt.Errorf("bootstrap: open executable for build identity: %w", err)
+		return "", fmt.Errorf("open executable for build identity: %w", err)
 	}
 	defer file.Close()
 	hash := sha256.New()
 	if err := file.CopyTo(ctx, hash); err != nil {
-		return "", fmt.Errorf("bootstrap: hash executable for build identity: %w", err)
+		return "", fmt.Errorf("hash executable for build identity: %w", err)
 	}
 	return runs.BuildFromSHA256([sha256.Size]byte(hash.Sum(nil))).String(), nil
 }

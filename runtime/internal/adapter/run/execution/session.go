@@ -241,9 +241,9 @@ func (i *interactionSession) recordExecutionDefect(recovered any) bool {
 	if recovered == nil {
 		return false
 	}
-	slog.ErrorContext(i.lifetime.execution, "execution: execution projection panicked",
+	slog.ErrorContext(i.lifetime.execution, "execution: projection panicked",
 		telemetry.SessionID(i.start.SessionID), telemetry.Panic(recovered))
-	i.publishProjectionFailure(fmt.Errorf("execution: execution projection panicked: %v", recovered))
+	i.publishProjectionFailure(fmt.Errorf("execution: projection panicked: %v", recovered))
 	return true
 }
 
@@ -360,12 +360,12 @@ func (i *interactionSession) release(ctx context.Context) error {
 	i.state.mu.Unlock()
 	if claim != nil {
 		if err := completion.Wait(ctx, claim.done); err != nil {
-			return fmt.Errorf("execution: wait for the subtree cancellation decision: %w", err)
+			return fmt.Errorf("wait for the subtree cancellation decision: %w", err)
 		}
 	}
 	if i.engine != nil {
 		if err := i.engine.Close(ctx); err != nil {
-			return fmt.Errorf("execution: close interaction runtime: %w", err)
+			return fmt.Errorf("close interaction runtime: %w", err)
 		}
 	}
 	if workersStarted {

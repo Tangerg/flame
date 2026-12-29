@@ -1,7 +1,5 @@
 package goal
 
-import "fmt"
-
 type Replacement struct {
 	expected Version
 	state    Goal
@@ -20,8 +18,5 @@ func (r Replacement) ExpectedVersion() Version { return r.expected }
 func (r Replacement) State() Goal { return r.state.Clone() }
 
 func (r Replacement) validate() error {
-	if err := r.expected.AdvancesTo(r.state); err != nil {
-		return fmt.Errorf("goal: invalid replacement: %w", err)
-	}
-	return nil
+	return r.expected.AdvancesTo(r.state)
 }

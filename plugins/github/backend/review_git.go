@@ -140,7 +140,7 @@ func (g reviewGit) checkout(ctx context.Context, directory string, credential cr
 func fetchReviewCommits(ctx context.Context, directory, remote, authorization string, commits ...string) error {
 	for _, commit := range commits {
 		if !commitSHA.MatchString(commit) {
-			return errors.New("github: cannot fetch a nonexact commit")
+			return errors.New("cannot fetch a nonexact commit")
 		}
 	}
 	args := []string{"fetch", "--quiet", "--depth=1", "--no-tags", "--no-recurse-submodules", "--", remote}

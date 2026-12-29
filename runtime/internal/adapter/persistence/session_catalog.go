@@ -75,7 +75,7 @@ func (s *SessionStore) CatalogEntry(ctx context.Context, id identity.SessionID) 
 			return sessions.CatalogEntry{}, session.ErrNotFound
 		}
 		if err != nil {
-			return sessions.CatalogEntry{}, fmt.Errorf("sqlite: read session card: %w", err)
+			return sessions.CatalogEntry{}, fmt.Errorf("persistence: read session card: %w", err)
 		}
 		return entry, nil
 	})
@@ -144,7 +144,7 @@ func (s *SessionStore) ListPage(ctx context.Context, read sessions.CatalogRead) 
 			return nil
 		})
 		if err != nil {
-			return nil, fmt.Errorf("sqlite: list sessions: %w", err)
+			return nil, fmt.Errorf("persistence: list sessions: %w", err)
 		}
 		return entries, nil
 	})

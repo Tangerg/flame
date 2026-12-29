@@ -14,7 +14,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/Tangerg/flame/sdk/go/filesystem"
-	"github.com/Tangerg/frame/sdk/go"
+	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 const maxDocumentBytes int64 = 8 << 20
@@ -22,9 +22,9 @@ const maxDocumentBytes int64 = 8 << 20
 const maxOpenDocuments = 128
 
 var errDocumentTooLarge = fmt.Errorf(
-	"lsp: document exceeds the %d MiB limit", maxDocumentBytes/filesystem.MiB)
+	"document exceeds the %d MiB limit", maxDocumentBytes/filesystem.MiB)
 
-var errUnsupportedDocument = errors.New("lsp: document is not a regular UTF-8 text file")
+var errUnsupportedDocument = errors.New("document is not a regular UTF-8 text file")
 
 func (c *client) ensureOpen(ctx context.Context, abs string) error {
 	text, err := readDocument(ctx, c.workspace, abs)
@@ -50,7 +50,7 @@ func admitDocumentText(text []byte) error {
 
 func (c *client) ensureContent(ctx context.Context, abs string, text []byte) (int, error) {
 	if err := admitDocumentText(text); err != nil {
-		return 0, err
+		return 0, fmt.Errorf("lsp: sync %s: %w", abs, err)
 	}
 	if err := frame.ContextError(ctx); err != nil {
 		return 0, err
@@ -127,7 +127,7 @@ func (c *client) evictColdestDocumentLocked(ctx context.Context) error {
 	if err := c.notify(ctx, "textDocument/didClose", didCloseParams{
 		TextDocument: textDocumentIdentifier{URI: coldest},
 	}); err != nil {
-		return fmt.Errorf("lsp: close %s before document admission: %w", coldest, err)
+		return fmt.Errorf("close %s before document admission: %w", coldest, err)
 	}
 	delete(c.open, coldest)
 	delete(c.diags, coldest)

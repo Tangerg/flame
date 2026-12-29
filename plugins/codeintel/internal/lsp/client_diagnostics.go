@@ -7,7 +7,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/Tangerg/frame/sdk/go"
+	frame "github.com/Tangerg/frame/sdk/go"
 	"github.com/sourcegraph/jsonrpc2"
 )
 
@@ -26,7 +26,7 @@ func (e *DiagnosticsPendingError) Error() string {
 func (c *client) diagnostics(ctx context.Context, abs string, settle time.Duration) ([]Diagnostic, error) {
 	content, err := readDocument(ctx, c.workspace, abs)
 	if err != nil {
-		return nil, errors.Join(err, frame.ContextError(ctx))
+		return nil, errors.Join(fmt.Errorf("lsp: read %s: %w", abs, err), frame.ContextError(ctx))
 	}
 	return c.diagnosticsContent(ctx, abs, content, settle)
 }

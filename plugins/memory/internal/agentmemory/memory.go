@@ -35,7 +35,7 @@ type Content struct{ text string }
 func ParseContent(raw string) (Content, error) {
 	text, err := normalizeContent(raw)
 	if err != nil {
-		return Content{}, err
+		return Content{}, fmt.Errorf("agentmemory: item %w", err)
 	}
 	return Content{text: text}, nil
 }
@@ -47,16 +47,13 @@ func (c Content) Digest() string { return Digest(c.text) }
 func normalizeContent(content string) (string, error) {
 	content = strings.TrimSpace(content)
 	if content == "" {
-		return "", errors.New("agentmemory: item content is required")
+		return "", errors.New("content is required")
 	}
 	if !utf8.ValidString(content) {
-		return "", errors.New("agentmemory: item content must be valid UTF-8")
+		return "", errors.New("content must be valid UTF-8")
 	}
 	if utf8.RuneCountInString(content) > MaxContentCharacters {
-		return "", fmt.Errorf(
-			"agentmemory: item content exceeds %d Unicode characters",
-			MaxContentCharacters,
-		)
+		return "", fmt.Errorf("content exceeds %d Unicode characters", MaxContentCharacters)
 	}
 	return content, nil
 }

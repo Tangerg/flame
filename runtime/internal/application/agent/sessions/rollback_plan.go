@@ -27,10 +27,10 @@ func newRollbackPlan(
 	planReplacement *plan.Replacement,
 ) (RollbackPlan, error) {
 	if err := sessionID.Validate(); err != nil {
-		return RollbackPlan{}, fmt.Errorf("sessions: rollback plan session: %w", err)
+		return RollbackPlan{}, fmt.Errorf("rollback plan session: %w", err)
 	}
 	if count, known := boundary.KeepMessageMark.Count(); known && count < 0 {
-		return RollbackPlan{}, fmt.Errorf("sessions: rollback plan message mark %s is invalid", boundary.KeepMessageMark)
+		return RollbackPlan{}, fmt.Errorf("rollback plan message mark %s is invalid", boundary.KeepMessageMark)
 	}
 	dropRunIDs, err := validateRollbackRunIDs(boundary.DroppedRunIDs())
 	if err != nil {
@@ -42,7 +42,7 @@ func newRollbackPlan(
 	}
 	if planReplacement != nil {
 		if err := planReplacement.Validate(); err != nil {
-			return RollbackPlan{}, fmt.Errorf("sessions: rollback plan replacement: %w", err)
+			return RollbackPlan{}, fmt.Errorf("rollback plan replacement: %w", err)
 		}
 	}
 	clonedPlanReplacement := planReplacement
@@ -58,15 +58,15 @@ func newRollbackPlan(
 
 func validateRollbackRunIDs(values []identity.RunID) ([]identity.RunID, error) {
 	if len(values) == 0 {
-		return nil, errors.New("sessions: rollback plan has no dropped runs")
+		return nil, errors.New("rollback plan has no dropped runs")
 	}
 	seen := make(map[identity.RunID]struct{}, len(values))
 	for index, value := range values {
 		if err := value.Validate(); err != nil {
-			return nil, fmt.Errorf("sessions: rollback plan dropped run[%d]: %w", index, err)
+			return nil, fmt.Errorf("rollback plan dropped run[%d]: %w", index, err)
 		}
 		if _, duplicate := seen[value]; duplicate {
-			return nil, fmt.Errorf("sessions: rollback plan repeats dropped run %q", value)
+			return nil, fmt.Errorf("rollback plan repeats dropped run %q", value)
 		}
 		seen[value] = struct{}{}
 	}
@@ -79,10 +79,10 @@ func parseRollbackCheckpointRoots(values []string) ([]runs.MemberID, error) {
 	for index, value := range values {
 		id, err := runs.ParseMember(value)
 		if err != nil {
-			return nil, fmt.Errorf("sessions: rollback plan checkpoint root[%d]: %w", index, err)
+			return nil, fmt.Errorf("rollback plan checkpoint root[%d]: %w", index, err)
 		}
 		if _, duplicate := seen[value]; duplicate {
-			return nil, fmt.Errorf("sessions: rollback plan repeats checkpoint root %q", value)
+			return nil, fmt.Errorf("rollback plan repeats checkpoint root %q", value)
 		}
 		seen[value] = struct{}{}
 		ids[index] = id

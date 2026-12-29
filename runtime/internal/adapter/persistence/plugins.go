@@ -113,18 +113,18 @@ func (s *InstallationStore) records(ctx context.Context, query string, args ...a
 			var stagedFrom *plugin.PackageSource
 			if err := rows.Scan(&id, &record.version, installationSource.Into(&record.Source), &selected, &staged, stagedSource.Into(&stagedFrom),
 				&record.Enabled, &record.management, &record.followCatalog); err != nil {
-				return nil, fmt.Errorf("sqlite: read installation: %w", err)
+				return nil, fmt.Errorf("persistence: read installation: %w", err)
 			}
 			if record.ID, err = identity.ParseInstallation(id); err != nil {
-				return nil, fmt.Errorf("sqlite: decode installation identity: %w", err)
+				return nil, fmt.Errorf("persistence: decode installation identity: %w", err)
 			}
 			if record.Selected, err = framevalue.ParseDigest(selected); err != nil {
-				return nil, fmt.Errorf("sqlite: decode selected release: %w", err)
+				return nil, fmt.Errorf("persistence: decode selected release: %w", err)
 			}
 			if staged.Valid {
 				digest, err := framevalue.ParseDigest(staged.String)
 				if err != nil {
-					return nil, fmt.Errorf("sqlite: decode staged release: %w", err)
+					return nil, fmt.Errorf("persistence: decode staged release: %w", err)
 				}
 				record.Staged = &plugin.StagedPackage{Digest: digest, Source: *stagedFrom}
 			}
@@ -181,23 +181,23 @@ func (s *InstallationStore) restore(ctx context.Context, stored storedInstallati
 		}
 		selected, err := s.releases.Get(ctx, record.Selected)
 		if err != nil {
-			return plugin.Snapshot{}, fmt.Errorf("sqlite: read installation %s selected release: %w", id, err)
+			return plugin.Snapshot{}, fmt.Errorf("persistence: read installation %s selected release: %w", id, err)
 		}
 		var staged *plugin.Release
 		if record.Staged != nil {
 			candidate, err := s.releases.Get(ctx, record.Staged.Digest)
 			if err != nil {
-				return plugin.Snapshot{}, fmt.Errorf("sqlite: read installation %s staged release: %w", id, err)
+				return plugin.Snapshot{}, fmt.Errorf("persistence: read installation %s staged release: %w", id, err)
 			}
 			staged = &candidate
 		}
 		installation, err := plugin.Restore(record, selected, staged)
 		if err != nil {
-			return plugin.Snapshot{}, fmt.Errorf("sqlite: restore installation %s: %w", id, err)
+			return plugin.Snapshot{}, fmt.Errorf("persistence: restore installation %s: %w", id, err)
 		}
 		snapshot := plugin.Snapshot{Version: stored.version, Installation: installation, Selected: selected, Staged: staged, Management: stored.management, FollowCatalog: stored.followCatalog}
 		if err := snapshot.CheckManagement(stored.management); err != nil {
-			return plugin.Snapshot{}, fmt.Errorf("sqlite: restore release management: %w", err)
+			return plugin.Snapshot{}, fmt.Errorf("persistence: restore release management: %w", err)
 		}
 		return snapshot, nil
 	})

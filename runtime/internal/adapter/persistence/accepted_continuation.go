@@ -32,7 +32,7 @@ func (s *acceptedContinuationStore) saveContinuation(ctx context.Context, record
 		  VALUES (?, ?, ?, ?, NULLIF(?, ''))`,
 			record.SessionID, pendingSet.Of(record.Pending), acceptedSegments.Of(record.Segments), record.InputItemID, record.CanceledRunID)
 		if err != nil {
-			return fmt.Errorf("sqlite: put accepted continuation: %w", err)
+			return fmt.Errorf("persistence: put accepted continuation: %w", err)
 		}
 		return nil
 	})
@@ -42,7 +42,7 @@ func (s *acceptedContinuationStore) Delete(ctx context.Context, rootRunID identi
 	return s.db.write(ctx, func(ctx context.Context) error {
 		_, err := s.db.connection(ctx).ExecContext(ctx, `DELETE FROM accepted_continuations WHERE root_run_id = ?`, rootRunID)
 		if err != nil {
-			return fmt.Errorf("sqlite: delete accepted continuation: %w", err)
+			return fmt.Errorf("persistence: delete accepted continuation: %w", err)
 		}
 		return nil
 	})
@@ -52,7 +52,7 @@ func (s *acceptedContinuationStore) DeleteSubtreeCancellation(ctx context.Contex
 	return s.db.write(ctx, func(ctx context.Context) error {
 		_, err := s.db.connection(ctx).ExecContext(ctx, `DELETE FROM accepted_continuations WHERE root_run_id = ? AND canceled_run_id = ?`, rootRunID, targetRunID)
 		if err != nil {
-			return fmt.Errorf("sqlite: retire accepted cancellation: %w", err)
+			return fmt.Errorf("persistence: retire accepted cancellation: %w", err)
 		}
 		return nil
 	})
@@ -63,7 +63,7 @@ func (s *acceptedContinuationStore) continuationRecords(ctx context.Context, fil
 		rows, err := s.db.connection(ctx).QueryContext(ctx, `SELECT session_id, pending, segments, input_item_id,
 		  COALESCE(canceled_run_id, '') FROM accepted_continuations `+filter+` ORDER BY root_run_id`, args...)
 		if err != nil {
-			return nil, fmt.Errorf("sqlite: list accepted continuations: %w", err)
+			return nil, fmt.Errorf("persistence: list accepted continuations: %w", err)
 		}
 		defer rows.Close()
 		var records []acceptedContinuationRecord
@@ -71,7 +71,7 @@ func (s *acceptedContinuationStore) continuationRecords(ctx context.Context, fil
 			var record acceptedContinuationRecord
 			if err := rows.Scan(&record.SessionID, pendingSet.Into(&record.Pending), acceptedSegments.Into(&record.Segments),
 				&record.InputItemID, &record.CanceledRunID); err != nil {
-				return nil, fmt.Errorf("sqlite: scan accepted continuation: %w", err)
+				return nil, fmt.Errorf("persistence: scan accepted continuation: %w", err)
 			}
 			records = append(records, record)
 		}

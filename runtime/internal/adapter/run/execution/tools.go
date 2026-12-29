@@ -59,7 +59,7 @@ func validateToolApprovalPrompt(request ToolAuthorizationRequest, prompt runs.Ap
 }
 
 const (
-	policyRefusal = "denied by Tool policy"
+	policyRefusal = "denied by tool policy"
 	userRefusal   = "tool call denied by user"
 	hookRefusal   = "denied by a PreToolUse hook"
 )

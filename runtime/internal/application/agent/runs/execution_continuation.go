@@ -27,11 +27,11 @@ func (c ExecutionContinuation) cancelChild(target identity.RunID, reason string)
 			continue
 		}
 		if member.ParentRunID.IsZero() {
-			return WaitingSubtreeCancellationRequest{}, errors.New("runs: waiting subtree target is the root member")
+			return WaitingSubtreeCancellationRequest{}, errors.New("waiting subtree target is the root member")
 		}
 		return WaitingSubtreeCancellationRequest{continuation: c, memberID: member.MemberID, reason: reason}, nil
 	}
-	return WaitingSubtreeCancellationRequest{}, fmt.Errorf("runs: waiting subtree target %q is absent from the continuation", target)
+	return WaitingSubtreeCancellationRequest{}, fmt.Errorf("waiting subtree target %q is absent from the continuation", target)
 }
 
 func (r WaitingSubtreeCancellationRequest) Continuation() ExecutionContinuation {
@@ -106,30 +106,30 @@ func executionMembersFromPending(pending Pending, runs map[identity.RunID]run.Ru
 
 func (m ExecutionMember) Validate() error {
 	if err := m.RunID.Validate(); err != nil {
-		return fmt.Errorf("runs: execution member: %w", err)
+		return fmt.Errorf("execution member: %w", err)
 	}
 	if err := ValidateMember(m.MemberID); err != nil {
-		return fmt.Errorf("runs: execution member: %w", err)
+		return fmt.Errorf("execution member: %w", err)
 	}
 	if (m.ParentRunID.IsZero()) != (m.SpawnedByItemID.IsZero()) {
-		return errors.New("runs: execution member child lineage is incomplete")
+		return errors.New("execution member child lineage is incomplete")
 	}
 	if !m.ParentRunID.IsZero() {
 		if err := m.ParentRunID.Validate(); err != nil {
-			return fmt.Errorf("runs: execution member parent: %w", err)
+			return fmt.Errorf("execution member parent: %w", err)
 		}
 		if err := m.SpawnedByItemID.Validate(); err != nil {
-			return fmt.Errorf("runs: execution member spawned-by: %w", err)
+			return fmt.Errorf("execution member spawned-by: %w", err)
 		}
 	}
 	if m.ParentRunID == m.RunID {
-		return errors.New("runs: execution member refers to itself as parent")
+		return errors.New("execution member refers to itself as parent")
 	}
 	if err := m.ModelSelection.ValidateExact(); err != nil {
-		return fmt.Errorf("runs: execution member: %w", err)
+		return fmt.Errorf("execution member: %w", err)
 	}
 	if err := validateDrainedTools(m.DrainedTools); err != nil {
-		return fmt.Errorf("runs: execution member tools: %w", err)
+		return fmt.Errorf("execution member tools: %w", err)
 	}
 	return nil
 }

@@ -23,7 +23,7 @@ func (d *disabledToolStore) List(ctx context.Context) (map[tool.Ref]bool, error)
 	return scopedValue(ctx, d.db.read, func(ctx context.Context) (map[tool.Ref]bool, error) {
 		rows, err := d.db.connection(ctx).QueryContext(ctx, `SELECT tool_kind, tool_source, tool_name FROM disabled_tools`)
 		if err != nil {
-			return nil, fmt.Errorf("sqlite: list disabled tools: %w", err)
+			return nil, fmt.Errorf("persistence: list disabled tools: %w", err)
 		}
 		defer rows.Close()
 		disabled := make(map[tool.Ref]bool)
@@ -31,11 +31,11 @@ func (d *disabledToolStore) List(ctx context.Context) (map[tool.Ref]bool, error)
 			var kind tool.SourceKind
 			var source, name string
 			if err := rows.Scan(&kind, &source, &name); err != nil {
-				return nil, fmt.Errorf("sqlite: scan disabled tool: %w", err)
+				return nil, fmt.Errorf("persistence: scan disabled tool: %w", err)
 			}
 			ref, err := tool.Restore(kind, source, name)
 			if err != nil {
-				return nil, fmt.Errorf("sqlite: decode disabled tool: %w", err)
+				return nil, fmt.Errorf("persistence: decode disabled tool: %w", err)
 			}
 			disabled[ref] = true
 		}
@@ -50,7 +50,7 @@ func (d *disabledToolStore) SetEnabled(ctx context.Context, ref tool.Ref, enable
 	}
 	return d.db.write(ctx, func(ctx context.Context) error {
 		if _, err := d.db.connection(ctx).ExecContext(ctx, statement, toolArgs(ref)...); err != nil {
-			return fmt.Errorf("sqlite: turn tool %s on or off: %w", ref, err)
+			return fmt.Errorf("persistence: turn tool %s on or off: %w", ref, err)
 		}
 		return nil
 	})

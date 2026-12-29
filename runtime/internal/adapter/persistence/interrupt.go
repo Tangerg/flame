@@ -47,7 +47,7 @@ func (s *InterruptStore) Open(ctx context.Context, pending runs.Pending) error {
 			return fmt.Errorf("%w: pending root run %q is not a root run", transcript.ErrIdentityConflict, root.RunID)
 		}
 		if err != nil {
-			return fmt.Errorf("sqlite: inspect pending tree: %w", err)
+			return fmt.Errorf("persistence: inspect pending tree: %w", err)
 		}
 		if foreign.Valid {
 			return fmt.Errorf("%w: pending continuation %q is not a run of its tree", transcript.ErrIdentityConflict, foreign.String)
@@ -57,7 +57,7 @@ func (s *InterruptStore) Open(ctx context.Context, pending runs.Pending) error {
 			return fmt.Errorf("%w: pending root run %q or executor root %q is already claimed", transcript.ErrIdentityConflict, root.RunID, root.MemberID)
 		}
 		if err != nil {
-			return fmt.Errorf("sqlite: open interrupt: %w", err)
+			return fmt.Errorf("persistence: open interrupt: %w", err)
 		}
 		return nil
 	})
@@ -102,7 +102,7 @@ func (s *InterruptStore) ListPage(ctx context.Context, sessionID identity.Sessio
 		}
 		rows, err := s.db.connection(ctx).QueryContext(ctx, query, args...)
 		if err != nil {
-			return nil, fmt.Errorf("sqlite: list interrupts: %w", err)
+			return nil, fmt.Errorf("persistence: list interrupts: %w", err)
 		}
 		defer rows.Close()
 		var values []runs.Pending
@@ -147,10 +147,10 @@ func optionalPending(row scanRow) (runs.Pending, bool, error) {
 func scanPending(row scanRow) (runs.Pending, error) {
 	var pending runs.Pending
 	if err := row.Scan(pendingSet.Into(&pending), &pending.Version); err != nil {
-		return runs.Pending{}, fmt.Errorf("sqlite: read pending: %w", err)
+		return runs.Pending{}, fmt.Errorf("persistence: read pending: %w", err)
 	}
 	if err := pending.Validate(); err != nil {
-		return runs.Pending{}, fmt.Errorf("sqlite: read pending: %w", err)
+		return runs.Pending{}, fmt.Errorf("persistence: read pending: %w", err)
 	}
 	return pending, nil
 }
@@ -161,7 +161,7 @@ func (s *InterruptStore) Delete(ctx context.Context, runID identity.RunID) error
 			return err
 		}
 		if _, err := s.db.connection(ctx).ExecContext(ctx, `DELETE FROM interrupts WHERE root_run_id = ?`, runID); err != nil {
-			return fmt.Errorf("sqlite: delete interrupt: %w", err)
+			return fmt.Errorf("persistence: delete interrupt: %w", err)
 		}
 		return nil
 	})
@@ -207,7 +207,7 @@ func (s *InterruptStore) RequestIndex(ctx context.Context, filter sessions.Reque
 		query += " ORDER BY h.occurred_at,h.item_id LIMIT ?"
 		rows, err := s.db.connection(ctx).QueryContext(ctx, query, append(args, limit)...)
 		if err != nil {
-			return nil, fmt.Errorf("sqlite: read pending request positions: %w", err)
+			return nil, fmt.Errorf("persistence: read pending request positions: %w", err)
 		}
 		defer rows.Close()
 		var results []sessions.RequestPosition
@@ -234,7 +234,7 @@ func (s *InterruptStore) SavePreview(ctx context.Context, value runs.ApprovalPre
             SELECT ?,root_run_id,?,?,? FROM interrupts WHERE root_run_id=? AND version=?`,
 			value.ID, value.ItemID, value.ExpiresAt.UnixNano(), previewedProposal.Of(value), value.RootRunID, value.SetVersion)
 		if err != nil {
-			return fmt.Errorf("sqlite: store approval preview: %w", err)
+			return fmt.Errorf("persistence: store approval preview: %w", err)
 		}
 		count, err := result.RowsAffected()
 		if err != nil {

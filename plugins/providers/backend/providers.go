@@ -102,7 +102,7 @@ func mustProviderCatalog(profiles ...providerProfile) providerCatalog {
 	seen := make(map[string]bool, len(profiles))
 	for _, p := range profiles {
 		if err := p.metadata.Validate(); err != nil {
-			panic(fmt.Errorf("model provider: %s: %w", p.metadata.ID, err))
+			panic(fmt.Errorf("profile %s: %w", p.metadata.ID, err))
 		}
 		if seen[p.metadata.ID] {
 			panic("model provider: repeated profile " + p.metadata.ID)

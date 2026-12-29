@@ -56,10 +56,10 @@ type Config struct {
 
 func NewServer(cfg Config) (*Server, error) {
 	if cfg.Endpoint == nil || cfg.PluginControl == nil {
-		return nil, errors.New("http: Endpoint and PluginControl are required")
+		return nil, errors.New("http: endpoint and plugin control are required")
 	}
 	if cfg.Addr == "" {
-		return nil, errors.New("http: Addr is required")
+		return nil, errors.New("http: address is required")
 	}
 	if cfg.LocalToken == "" {
 		return nil, errors.New("http: local token is required")

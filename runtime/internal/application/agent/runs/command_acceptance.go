@@ -66,19 +66,19 @@ type CommandAcceptance struct {
 
 func (a CommandAcceptance) Validate() error {
 	if a.Key == "" {
-		return errors.New("runs: command acceptance has no idempotency key")
+		return errors.New("command acceptance has no idempotency key")
 	}
 	if _, err := framevalue.ParseDigest(a.Fingerprint); err != nil {
-		return fmt.Errorf("runs: command acceptance fingerprint: %w", err)
+		return fmt.Errorf("command acceptance fingerprint: %w", err)
 	}
 	if ReservedCommandKey(a.Key) != (a.Operation == CommandGoalRoundOpening) {
-		return errors.New("runs: command key cannot claim another opening namespace")
+		return errors.New("command key cannot claim another opening namespace")
 	}
 	if a.Operation == CommandGoalRoundOpening && !a.UserItemID.IsZero() {
-		return errors.New("runs: autonomous opening cannot claim a user item")
+		return errors.New("autonomous opening cannot claim a user item")
 	}
 	if !a.Operation.Valid() {
-		return fmt.Errorf("runs: command acceptance has unknown operation %q", a.Operation)
+		return fmt.Errorf("command acceptance has unknown operation %q", a.Operation)
 	}
 	if err := errors.Join(a.SessionID.Validate(), a.RunID.Validate()); err != nil {
 		return err
@@ -86,12 +86,12 @@ func (a CommandAcceptance) Validate() error {
 	// A cancellation addresses the Run whichever Segment executes it.
 	if a.Operation == CommandCancellation {
 		if !a.SegmentID.IsZero() || !a.UserItemID.IsZero() || len(a.SteerInput) != 0 {
-			return errors.New("runs: cancellation acceptance names more than its run")
+			return errors.New("cancellation acceptance names more than its run")
 		}
 		return nil
 	}
 	if a.CancelReason != "" {
-		return errors.New("runs: only a cancellation acceptance has a cancellation reason")
+		return errors.New("only a cancellation acceptance has a cancellation reason")
 	}
 	if err := a.SegmentID.Validate(); err != nil {
 		return err
@@ -106,7 +106,7 @@ func (a CommandAcceptance) Validate() error {
 		return err
 	}
 	if len(a.SteerInput) != 0 {
-		return errors.New("runs: opening acceptance contains steer input")
+		return errors.New("opening acceptance contains steer input")
 	}
 	return nil
 }
@@ -128,10 +128,10 @@ type CommandIdentity struct {
 
 func (c CommandIdentity) Validate() error {
 	if c.Key == "" {
-		return errors.New("runs: command identity has no idempotency key")
+		return errors.New("command identity has no idempotency key")
 	}
 	if _, err := framevalue.ParseDigest(c.Fingerprint); err != nil {
-		return fmt.Errorf("runs: command identity fingerprint: %w", err)
+		return fmt.Errorf("command identity fingerprint: %w", err)
 	}
 	return nil
 }

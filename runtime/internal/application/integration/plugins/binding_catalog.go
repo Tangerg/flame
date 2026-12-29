@@ -101,7 +101,7 @@ func (c requirementCatalog) checkBindings(ref string) error {
 	return nil
 }
 
-var ErrDependencyMissing = errors.New("plugin: required dependency has no enabled implementation")
+var ErrDependencyMissing = errors.New("plugins: required dependency has no enabled implementation")
 
 func (b *Bindings) checkActivation(tx context.Context, id identity.InstallationID) error {
 	catalog, err := readRequirementCatalog(tx, b.installations, b.selections, b.store)

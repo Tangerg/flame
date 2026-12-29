@@ -409,7 +409,7 @@ func (w toolWrapping) wrapAll(values []toolcontract.Tool) ([]toolcontract.Tool, 
 	for index, executable := range values {
 		observed, err := w.observe(executable)
 		if err != nil {
-			return nil, fmt.Errorf("execution: interaction tool[%d]: %w", index, err)
+			return nil, fmt.Errorf("interaction tool[%d]: %w", index, err)
 		}
 		w.owners[observed.identity] = observed
 		wrapped[index] = observed

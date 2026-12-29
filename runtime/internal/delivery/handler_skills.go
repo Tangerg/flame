@@ -111,11 +111,11 @@ func presentSkillProposal(workspaceID string, review workspace.SkillReview) (pro
 	p := review.Proposal
 	scope, ok := presentSkillProposalScope(p.Scope)
 	if !ok {
-		return protocol.SkillProposal{}, fmt.Errorf("skills.proposals: unsupported scope %q", p.Scope)
+		return protocol.SkillProposal{}, fmt.Errorf("delivery: unsupported skill proposal scope %q", p.Scope)
 	}
 	origin, ok := presentSkillProposalOrigin(p.Origin)
 	if !ok {
-		return protocol.SkillProposal{}, fmt.Errorf("skills.proposals: unsupported origin %q", p.Origin)
+		return protocol.SkillProposal{}, fmt.Errorf("delivery: unsupported skill proposal origin %q", p.Origin)
 	}
 	row := protocol.SkillProposal{ID: review.Revision, WorkspaceID: workspaceID, Author: presentChoice(review.Author), Scope: scope, Name: p.Name, Description: p.Description, Instructions: p.Instructions, Digest: p.Digest(), Revises: p.Revises(), Origin: origin, SourceSessionID: p.SourceSession, Status: protocol.ProposalStatus(review.Status)}
 	row.Version = skillProposalVersion(row)

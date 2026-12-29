@@ -14,10 +14,10 @@ type Usage struct {
 
 func (u Usage) validate() error {
 	if u.Runs < 0 {
-		return errors.New("goal: run count must not be negative")
+		return errors.New("run count must not be negative")
 	}
 	if u.Runs == 0 && u.Summary != (modelcall.Summary{}) {
-		return errors.New("goal: empty usage carries spending")
+		return errors.New("empty usage carries spending")
 	}
 	return u.Summary.Validate()
 }

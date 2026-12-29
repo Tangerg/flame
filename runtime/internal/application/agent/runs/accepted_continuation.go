@@ -38,24 +38,24 @@ func NewAcceptedContinuation(sessionID identity.SessionID, pending Pending, resu
 
 func (a AcceptedContinuation) Validate() error {
 	if err := a.SessionID.Validate(); err != nil {
-		return fmt.Errorf("runs: accepted continuation session: %w", err)
+		return fmt.Errorf("accepted continuation session: %w", err)
 	}
 	if err := a.Pending.Validate(); err != nil {
-		return fmt.Errorf("runs: accepted continuation pending: %w", err)
+		return fmt.Errorf("accepted continuation pending: %w", err)
 	}
 	if len(a.Segments) != len(a.Pending.Continuations) {
-		return errors.New("runs: accepted continuation segment set differs from its members")
+		return errors.New("accepted continuation segment set differs from its members")
 	}
 	seen := make(map[identity.SegmentID]bool, len(a.Segments))
 	for index, segment := range a.Segments {
 		if segment.RunID != a.Pending.Continuations[index].RunID {
-			return errors.New("runs: accepted continuation segment order differs from its members")
+			return errors.New("accepted continuation segment order differs from its members")
 		}
 		if err := segment.SegmentID.Validate(); err != nil {
 			return err
 		}
 		if seen[segment.SegmentID] {
-			return errors.New("runs: accepted continuation repeats a segment")
+			return errors.New("accepted continuation repeats a segment")
 		}
 		seen[segment.SegmentID] = true
 	}

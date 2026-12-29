@@ -111,7 +111,7 @@ func writeSSEMessage(sw *sse.Writer, message jsonrpc.Message) error {
 		return err
 	}
 	if len(body) > protocol.MaximumMessageBytes {
-		return fmt.Errorf("stream: frame exceeds %d bytes", protocol.MaximumMessageBytes)
+		return fmt.Errorf("http: stream frame exceeds %d bytes", protocol.MaximumMessageBytes)
 	}
 	return sw.Write(sse.Message{Data: body, Event: "rpc"})
 }

@@ -13,7 +13,7 @@ import (
 	"github.com/Tangerg/scope/httpguard"
 )
 
-var ErrClosed = errors.New("runtime client: closed")
+var ErrClosed = errors.New("runtime: client is closed")
 
 // ErrAcknowledgementUnknown never authorizes an automatic retry or a new command
 // identity: preserve the original input and idempotency identity.

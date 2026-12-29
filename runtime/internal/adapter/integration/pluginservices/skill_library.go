@@ -55,7 +55,7 @@ func (l skillLibrary) requireChosen(ctx context.Context) error {
 	}
 	caller, managed := operation.ActorFrom(ctx)
 	if chosen.Availability != plugin.Available || !managed || caller.InstallationID() != chosen.Source.Installation {
-		return &frame.Refusal{Code: skillprovider.NotChosen, Message: "the user has not chosen this plugin for Skills"}
+		return &frame.Refusal{Code: skillprovider.NotChosen, Message: "the user has not chosen this plugin for skills"}
 	}
 	return nil
 }

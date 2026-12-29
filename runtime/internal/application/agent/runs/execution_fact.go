@@ -31,22 +31,22 @@ func (e ExecutorMember) Child() bool { return e.ParentID != "" }
 
 func (e ExecutorMember) Validate() error {
 	if err := validateOptionalMember(e.MemberID); err != nil {
-		return fmt.Errorf("runs: %w", err)
+		return fmt.Errorf("%w", err)
 	}
 	if err := validateOptionalMember(e.ParentID); err != nil {
-		return fmt.Errorf("runs: executor parent: %w", err)
+		return fmt.Errorf("executor parent: %w", err)
 	}
 	if e.MemberID == "" {
 		if e.ParentID != "" || e.SpawnCallID != "" {
-			return errors.New("runs: empty executor member id cannot carry parent or spawn-call identity")
+			return errors.New("empty executor member id cannot carry parent or spawn-call identity")
 		}
 		return nil
 	}
 	if e.ParentID == e.MemberID {
-		return errors.New("runs: executor member cannot parent itself")
+		return errors.New("executor member cannot parent itself")
 	}
 	if e.ParentID == "" && e.SpawnCallID != "" {
-		return errors.New("runs: root executor member cannot carry spawn-call identity")
+		return errors.New("root executor member cannot carry spawn-call identity")
 	}
 	return nil
 }
@@ -58,7 +58,7 @@ type ExecutorEvent struct {
 
 func (e ExecutorEvent) Validate() error {
 	if e.Payload == nil {
-		return errors.New("runs: executor event payload is required")
+		return errors.New("executor event payload is required")
 	}
 	return e.Member.Validate()
 }
@@ -176,7 +176,7 @@ func (t ToolCallPrepared) validate() error {
 	release, installed := plugin.ToolRelease(t.Start.Tool)
 	if !installed || t.Caller.ID != t.Start.CallID || t.Caller.Origin != extension.Model || t.Caller.Parent == "" ||
 		t.Caller.Target != plugin.InstallationTarget(release.InstallationID) {
-		return errors.New("runs: the caller of a prepared tool call must be the member that makes it")
+		return errors.New("the caller of a prepared tool call must be the member that makes it")
 	}
 	return extension.ValidateInvocation(t.Caller)
 }
@@ -261,7 +261,7 @@ func (t TreeInterrupted) validateFor(rootMemberID string, sessionID identity.Ses
 		return err
 	}
 	if err := t.checkpoint.ValidateOwnership(rootMemberID, sessionID); err != nil {
-		return fmt.Errorf("runs: executor tree interrupt checkpoint ownership: %w", err)
+		return fmt.Errorf("executor tree interrupt checkpoint ownership: %w", err)
 	}
 	return nil
 }

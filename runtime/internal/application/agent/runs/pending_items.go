@@ -19,14 +19,11 @@ func (p Pending) ProjectInterrupts(itemsByID map[identity.ItemID]transcript.Item
 		continuation := members[open.MemberID]
 		item, found := itemsByID[open.ItemID]
 		if !found || item.ID() != open.ItemID || item.RunID() != continuation.RunID {
-			return nil, fmt.Errorf(
-				"interrupts: interrupt item %q is not an item of run %q",
-				open.ItemID, continuation.RunID,
-			)
+			return nil, fmt.Errorf("interrupt item %q is not an item of run %q", open.ItemID, continuation.RunID)
 		}
 		value, err := open.project(item)
 		if err != nil {
-			return nil, fmt.Errorf("interrupts: interrupt item %q: %w", open.ItemID, err)
+			return nil, fmt.Errorf("interrupt item %q: %w", open.ItemID, err)
 		}
 		projected[index] = value
 	}
@@ -42,7 +39,7 @@ func (o OpenInterrupt) project(item transcript.Item) (transcript.Interrupt, erro
 	case run.InterruptApproval:
 		call, present := item.ToolCall()
 		if !present || item.Status() != transcript.ItemRunning || call.Approval != nil {
-			return transcript.Interrupt{}, fmt.Errorf("is not a tool call awaiting a verdict")
+			return transcript.Interrupt{}, errors.New("is not a tool call awaiting a verdict")
 		}
 		projected.Prompt = transcript.Approval{
 			Tool: call.Invocation, Cause: o.Approval.Cause,
@@ -50,7 +47,7 @@ func (o OpenInterrupt) project(item transcript.Item) (transcript.Interrupt, erro
 	case run.InterruptQuestion:
 		question, present := item.Question()
 		if !present || question.Answered() {
-			return transcript.Interrupt{}, fmt.Errorf("is not a question awaiting answers")
+			return transcript.Interrupt{}, errors.New("is not a question awaiting answers")
 		}
 		projected.Prompt = question
 	}

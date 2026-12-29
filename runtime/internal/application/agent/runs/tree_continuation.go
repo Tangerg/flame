@@ -69,17 +69,17 @@ func (t *treeContinuation) continuationMembers() (map[string]identity.RunID, []r
 	members := make([]run.TreeMember, 0, len(t.continuations))
 	for index, member := range t.continuations {
 		if err := member.Validate(); err != nil {
-			return nil, nil, fmt.Errorf("runs: tree continuation run[%d]: %w", index, err)
+			return nil, nil, fmt.Errorf("tree continuation run[%d]: %w", index, err)
 		}
 		if _, duplicate := runIDs[member.RunID]; duplicate {
-			return nil, nil, fmt.Errorf("runs: tree continuation repeats run %q", member.RunID)
+			return nil, nil, fmt.Errorf("tree continuation repeats run %q", member.RunID)
 		}
 		if owner, duplicate := memberOwners[member.MemberID]; duplicate {
-			return nil, nil, fmt.Errorf("runs: tree continuation member %q belongs to runs %q and %q", member.MemberID, owner, member.RunID)
+			return nil, nil, fmt.Errorf("tree continuation member %q belongs to runs %q and %q", member.MemberID, owner, member.RunID)
 		}
 		parked, found := t.runs[member.RunID]
 		if !found {
-			return nil, nil, fmt.Errorf("runs: tree continuation run %q is not a parked run", member.RunID)
+			return nil, nil, fmt.Errorf("tree continuation run %q is not a parked run", member.RunID)
 		}
 		runIDs[member.RunID] = struct{}{}
 		memberOwners[member.MemberID] = member.RunID
@@ -90,14 +90,14 @@ func (t *treeContinuation) continuationMembers() (map[string]identity.RunID, []r
 
 func (t *treeContinuation) validate() error {
 	if err := t.rootRunID.Validate(); err != nil {
-		return fmt.Errorf("runs: tree continuation root: %w", err)
+		return fmt.Errorf("tree continuation root: %w", err)
 	}
 	root, found := t.runs[t.rootRunID]
 	if !found {
-		return errors.New("runs: tree continuation root run is not parked")
+		return errors.New("tree continuation root run is not parked")
 	}
 	if len(t.continuations) == 0 {
-		return errors.New("runs: tree continuation has no runs")
+		return errors.New("tree continuation has no runs")
 	}
 
 	memberOwners, members, err := t.continuationMembers()
@@ -106,13 +106,13 @@ func (t *treeContinuation) validate() error {
 	}
 	tree, err := run.NewTree(t.rootRunID, members)
 	if err != nil {
-		return fmt.Errorf("runs: tree continuation topology: %w", err)
+		return fmt.Errorf("tree continuation topology: %w", err)
 	}
 	canonical := tree.Postorder()
 	for index, member := range t.continuations {
 		if member.RunID != canonical[index] {
 			return fmt.Errorf(
-				"runs: tree continuation run[%d] is %q, canonical postorder requires %q",
+				"tree continuation run[%d] is %q, canonical postorder requires %q",
 				index,
 				member.RunID,
 				canonical[index],
@@ -123,7 +123,7 @@ func (t *treeContinuation) validate() error {
 		runID, member := memberOwners[open.MemberID]
 		item, found := t.items[open.ItemID]
 		if !member || !found || item.ID() != open.ItemID || item.RunID() != runID || item.SessionID() != root.SessionID() {
-			return fmt.Errorf("runs: continuation answer %q does not belong to member %q", open.ItemID, open.MemberID)
+			return fmt.Errorf("continuation answer %q does not belong to member %q", open.ItemID, open.MemberID)
 		}
 	}
 	return nil

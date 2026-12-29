@@ -19,16 +19,16 @@ type Step struct {
 
 func (s Step) Validate() error {
 	if strings.TrimSpace(s.ID) != s.ID || s.ID == "" || len(s.ID) > 256 || strings.ContainsAny(s.ID, "\r\n\t") {
-		return errors.New("plan: invalid step identity")
+		return errors.New("invalid step identity")
 	}
 	if strings.TrimSpace(s.Description) == "" {
-		return errors.New("plan: step description is required")
+		return errors.New("step description is required")
 	}
 	switch s.Status {
 	case PlanStatusPending, PlanStatusInProgress, PlanStatusCompleted:
 		return nil
 	default:
-		return errors.New("plan: unknown step status")
+		return errors.New("unknown step status")
 	}
 }
 

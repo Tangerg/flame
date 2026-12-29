@@ -67,7 +67,7 @@ func (i *idempotencyStore) InspectCommand(ctx context.Context, key string) (oper
 				return result, false, err
 			}
 			if !found {
-				return result, false, errors.New("sqlite: public key names a missing plugin command")
+				return result, false, errors.New("persistence: public key names a missing plugin command")
 			}
 			result.Plugin = command
 		case idempotencyResponse:
@@ -84,7 +84,7 @@ func (i *idempotencyStore) cancelTarget(ctx context.Context, id string) (run.Run
 	}
 	target, found, err := newRunStore(i.db).Run(ctx, runID)
 	if err == nil && !found {
-		err = fmt.Errorf("sqlite: cancellation names missing run %q", runID)
+		err = fmt.Errorf("persistence: cancellation names missing run %q", runID)
 	}
 	return target, err
 }

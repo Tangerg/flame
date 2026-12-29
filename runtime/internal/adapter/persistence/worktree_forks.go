@@ -14,7 +14,7 @@ import (
 func (s *SessionStores) AdmitWorktreeFork(ctx context.Context, intent sessions.WorktreeForkIntent, plan sessions.ForkPlan) error {
 	history, err := newForkHistory(plan)
 	if err != nil {
-		return fmt.Errorf("sqlite: freeze fork history: %w", err)
+		return fmt.Errorf("persistence: freeze fork history: %w", err)
 	}
 	return s.tx(ctx, func(tx context.Context) error {
 		if err := s.requireForkParent(tx, plan); err != nil {
@@ -34,7 +34,7 @@ func (s *SessionStores) AdmitWorktreeFork(ctx context.Context, intent sessions.W
 		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(checkout_id) DO NOTHING`,
 			tree.ID, tree.Path, tree.Source.ID(), tree.Repository, tree.Head, tree.Patch, intent.WriteID, intent.Receipt.Key, stagedFork.Of(history))
 		if err != nil {
-			return fmt.Errorf("sqlite: admit worktree fork: %w", err)
+			return fmt.Errorf("persistence: admit worktree fork: %w", err)
 		}
 		inserted, err := row.RowsAffected()
 		if err != nil {
@@ -142,7 +142,7 @@ func (s *SessionStores) PublishWorktreeFork(ctx context.Context, intent sessions
 		return err
 	})
 	if err != nil {
-		return nil, fmt.Errorf("sqlite: publish worktree fork: %w", err)
+		return nil, fmt.Errorf("persistence: publish worktree fork: %w", err)
 	}
 	return publication, nil
 }

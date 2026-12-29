@@ -29,7 +29,7 @@ func (p Pending) ValidateProjection(values []run.Run, items []transcript.Item) e
 	}
 	itemsByID := indexPendingItems(items)
 	if _, err := p.ProjectInterrupts(itemsByID); err != nil {
-		return fmt.Errorf("runs: validate parked run tree %q: %w", p.Root().RunID, err)
+		return fmt.Errorf("validate parked run tree %q: %w", p.Root().RunID, err)
 	}
 	interruptItems := make(map[identity.ItemID]struct{}, len(p.Interrupts))
 	for _, open := range p.Interrupts {
@@ -69,7 +69,7 @@ func (p Pending) ValidateProjection(values []run.Run, items []transcript.Item) e
 
 func validatePendingRunTree(pending Pending, values []run.Run) error {
 	if _, _, err := pending.parkedTree(values); err != nil {
-		return fmt.Errorf("runs: validate parked run tree %q: %w", pending.Root().RunID, err)
+		return fmt.Errorf("validate parked run tree %q: %w", pending.Root().RunID, err)
 	}
 	return nil
 }

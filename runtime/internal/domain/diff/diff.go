@@ -89,7 +89,7 @@ func (b Baseline) Validate() error {
 			}
 		}
 	}
-	return errors.New("workspace: invalid diff baseline")
+	return errors.New("diff: invalid baseline")
 }
 
 type Mode string

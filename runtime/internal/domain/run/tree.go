@@ -78,7 +78,7 @@ func newRunTreeBuilder(rootRunID identity.RunID, size int) *runTreeBuilder {
 func (r *runTreeBuilder) addMember(index int, member TreeMember) error {
 	if err := member.Lineage.Validate(member.RunID); err != nil {
 		return fmt.Errorf(
-			"%w: member[%d] run %q lineage: %w",
+			"%w: member[%d] run %q: %w",
 			errInvalidTree,
 			index,
 			member.RunID,

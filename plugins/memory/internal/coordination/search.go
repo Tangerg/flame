@@ -35,7 +35,7 @@ type ReadModel struct {
 
 func NewReadModel(store ReadStore, embed Embed) (*ReadModel, error) {
 	if lo.IsNil(store) || embed == nil {
-		return nil, errors.New("agentmemory: read store and embeddings are required")
+		return nil, errors.New("memory: read store and embeddings are required")
 	}
 	return &ReadModel{store: store, embed: embed}, nil
 }
@@ -153,7 +153,7 @@ func (r *ReadModel) refreshEmbeddings(ctx context.Context, semantic semanticQuer
 
 // Semantic ranking only enhances lexical search, so its failures are reported and never fail a search.
 func warnSemanticDegraded(ctx context.Context, stage string, err error) {
-	slog.WarnContext(ctx, "agentmemory: semantic search degraded", "stage", stage, "error", err)
+	slog.WarnContext(ctx, "memory: semantic search degraded", "stage", stage, "error", err)
 }
 
 func buildEmbeddingUpdates(

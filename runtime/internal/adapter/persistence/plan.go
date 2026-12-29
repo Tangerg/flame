@@ -31,7 +31,7 @@ func restorePlan(stored *storedPlan) (plan.Document, error) {
 	}
 	document := plan.Document{Author: stored.Author, Steps: plan.StepsOf(planworkflow.Proposal{Steps: stored.Steps})}
 	if err := document.Validate(); err != nil {
-		return plan.Document{}, fmt.Errorf("sqlite: validate plan: %w", err)
+		return plan.Document{}, fmt.Errorf("validate plan: %w", err)
 	}
 	return document, nil
 }
@@ -68,19 +68,19 @@ func (p *PlanStore) State(ctx context.Context, sessionID identity.SessionID) (pl
 			return plan.Current{}, nil
 		}
 		if err != nil {
-			return plan.Current{}, fmt.Errorf("sqlite: read plan: %w", err)
+			return plan.Current{}, fmt.Errorf("persistence: read plan: %w", err)
 		}
 		document, err := restorePlan(stored)
 		if err != nil {
-			return plan.Current{}, err
+			return plan.Current{}, fmt.Errorf("persistence: read plan: %w", err)
 		}
 		state, err := plan.Restore(plan.Snapshot{Document: document, Revision: revision, UpdatedAt: time.Unix(0, updatedNs).UTC()})
 		if err != nil {
-			return plan.Current{}, fmt.Errorf("sqlite: restore plan: %w", err)
+			return plan.Current{}, fmt.Errorf("persistence: restore plan: %w", err)
 		}
 		current, err := plan.CurrentOf(state)
 		if err != nil {
-			return plan.Current{}, fmt.Errorf("sqlite: own plan state: %w", err)
+			return plan.Current{}, fmt.Errorf("persistence: own plan state: %w", err)
 		}
 		return current, nil
 	})
@@ -105,14 +105,14 @@ func (p *PlanStore) Save(ctx context.Context, sessionID identity.SessionID, chan
           SELECT id, history_id, ?,?,? FROM sessions
           WHERE id=? AND COALESCE((SELECT MAX(revision) FROM plan_revisions WHERE session_id=sessions.id),0)=?`, digest, replacement.Revision(), replacement.UpdatedAt().UnixNano(), sessionID, prior)
 		if err != nil {
-			return fmt.Errorf("sqlite: save plan: %w", err)
+			return fmt.Errorf("persistence: save plan: %w", err)
 		}
 		written, err := result.RowsAffected()
 		if err != nil {
-			return fmt.Errorf("sqlite: inspect plan save: %w", err)
+			return fmt.Errorf("persistence: inspect plan save: %w", err)
 		}
 		if written != 1 {
-			return fmt.Errorf("sqlite: expected plan %s: %w", expected, plan.ErrRevisionConflict)
+			return fmt.Errorf("persistence: expected plan %s: %w", expected, plan.ErrRevisionConflict)
 		}
 		return nil
 	})
@@ -125,11 +125,11 @@ func (p *PlanStore) storeDocument(ctx context.Context, document plan.Document) (
 	content := storedPlan{Author: document.Author, Steps: plan.ProposalOf(document.Steps).Steps}
 	encoded, err := framevalue.EncodeJSON(content)
 	if err != nil {
-		return sql.NullString{}, fmt.Errorf("sqlite: encode plan: %w", err)
+		return sql.NullString{}, fmt.Errorf("persistence: encode plan: %w", err)
 	}
 	digest := encoded.Digest().String()
 	if _, err := p.db.connection(ctx).ExecContext(ctx, `INSERT INTO plan_documents(digest, content) VALUES (?, ?) ON CONFLICT(digest) DO NOTHING`, digest, planContent.Of(content)); err != nil {
-		return sql.NullString{}, fmt.Errorf("sqlite: store immutable plan: %w", err)
+		return sql.NullString{}, fmt.Errorf("persistence: store immutable plan: %w", err)
 	}
 	return sql.NullString{String: digest, Valid: true}, nil
 }
@@ -156,7 +156,7 @@ func (p *PlanStore) CaptureBoundary(ctx context.Context, sessionID identity.Sess
 		}
 		if _, err := p.db.connection(ctx).ExecContext(ctx, `INSERT INTO plan_boundaries(run_id,document)
 			VALUES (?,(SELECT document FROM session_plans WHERE session_id=?))`, runID, sessionID); err != nil {
-			return fmt.Errorf("sqlite: capture plan boundary for run %q: %w", runID, err)
+			return fmt.Errorf("persistence: capture plan boundary for run %q: %w", runID, err)
 		}
 		return nil
 	})
@@ -175,10 +175,13 @@ func (p *PlanStore) Boundary(ctx context.Context, runID identity.RunID) (plan.Do
 			return plan.Document{}, false, nil
 		}
 		if err != nil {
-			return plan.Document{}, false, fmt.Errorf("sqlite: read plan boundary for run %q: %w", runID, err)
+			return plan.Document{}, false, fmt.Errorf("persistence: read plan boundary for run %q: %w", runID, err)
 		}
 		document, err := restorePlan(stored)
-		return document, err == nil, err
+		if err != nil {
+			return plan.Document{}, false, fmt.Errorf("persistence: read plan boundary for run %q: %w", runID, err)
+		}
+		return document, true, nil
 	})
 }
 
@@ -192,7 +195,7 @@ func (p *PlanStore) ListBoundaries(ctx context.Context, sessionID identity.Sessi
 			LEFT JOIN plan_documents doc ON doc.digest = b.document
 			WHERE r.session_id = ? ORDER BY b.run_id`, sessionID)
 		if err != nil {
-			return nil, fmt.Errorf("sqlite: read plan boundaries: %w", err)
+			return nil, fmt.Errorf("persistence: read plan boundaries: %w", err)
 		}
 		defer rows.Close()
 		var boundaries []sessions.RunPlanBoundary
@@ -200,11 +203,11 @@ func (p *PlanStore) ListBoundaries(ctx context.Context, sessionID identity.Sessi
 			var id identity.RunID
 			var stored *storedPlan
 			if err := rows.Scan(&id, planContent.OrNull().Into(&stored)); err != nil {
-				return nil, fmt.Errorf("sqlite: scan plan boundary: %w", err)
+				return nil, fmt.Errorf("persistence: scan plan boundary: %w", err)
 			}
 			document, err := restorePlan(stored)
 			if err != nil {
-				return nil, fmt.Errorf("sqlite: read plan boundary for run %q: %w", id, err)
+				return nil, fmt.Errorf("persistence: read plan boundary for run %q: %w", id, err)
 			}
 			boundaries = append(boundaries, sessions.RunPlanBoundary{RunID: id, Document: document})
 		}
@@ -224,7 +227,7 @@ func (p *PlanStore) RestoreBoundaries(ctx context.Context, boundaries []sessions
 			}
 			if _, err := p.db.connection(ctx).ExecContext(ctx, `INSERT INTO plan_boundaries(run_id, document) VALUES (?, ?)`,
 				boundary.RunID, digest); err != nil {
-				return fmt.Errorf("sqlite: store plan boundary for run %q: %w", boundary.RunID, err)
+				return fmt.Errorf("persistence: store plan boundary for run %q: %w", boundary.RunID, err)
 			}
 		}
 		return nil

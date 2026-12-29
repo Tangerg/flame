@@ -95,7 +95,7 @@ func (s *RecoveryStore) markToolInvocationsIncomplete(ctx context.Context, commi
 	for _, attempt := range commit.ToolAttempts() {
 		ended := runs.ToolInvocationCommit{ToolAttempt: attempt.ToolAttempt}
 		if err := s.toolInvocations.RecordToolInvocation(ctx, attempt.SessionID, attempt.RunID, ended); err != nil {
-			return fmt.Errorf("recovery: mark tool invocation %q incomplete: %w", attempt.CallID, err)
+			return fmt.Errorf("persistence: mark tool invocation %q incomplete: %w", attempt.CallID, err)
 		}
 	}
 	return nil
@@ -108,19 +108,19 @@ func (s *RecoveryStore) recoverLostTree(ctx context.Context, tree runs.LostTreeR
 	}
 	for replacement := range tree.ItemReplacements() {
 		if err := s.transcript.ReplaceItem(ctx, replacement); err != nil {
-			return fmt.Errorf("recovery: replace transcript item %q: %w", replacement.Expected().ID(), err)
+			return fmt.Errorf("persistence: replace transcript item %q: %w", replacement.Expected().ID(), err)
 		}
 	}
 	for replacement := range tree.RunReplacements() {
 		if err := s.runs.Terminalize(ctx, replacement); err != nil {
-			return fmt.Errorf("recovery: recover lost run %q: %w", replacement.State().ID(), err)
+			return fmt.Errorf("persistence: recover lost run %q: %w", replacement.State().ID(), err)
 		}
 	}
 	if err := s.interrupts.Delete(ctx, root.ID()); err != nil {
-		return fmt.Errorf("recovery: delete interrupt for root run %q: %w", root.ID(), err)
+		return fmt.Errorf("persistence: delete interrupt for root run %q: %w", root.ID(), err)
 	}
 	if err := s.executorCheckpoints.DeleteSessionCheckpoints(ctx, root.SessionID()); err != nil {
-		return fmt.Errorf("recovery: delete executor checkpoints for session %q: %w", root.SessionID(), err)
+		return fmt.Errorf("persistence: delete executor checkpoints for session %q: %w", root.SessionID(), err)
 	}
 	return nil
 }
@@ -130,13 +130,13 @@ func (s *RecoveryStore) closeRecoveryConversation(ctx context.Context, tree runs
 	expectedCount, messages := tree.ConversationClosure()
 	count, err := s.messages.Count(ctx, root.SessionID())
 	if err != nil {
-		return fmt.Errorf("recovery: count conversation for root run %q: %w", root.ID(), err)
+		return fmt.Errorf("persistence: count conversation for root run %q: %w", root.ID(), err)
 	}
 	if count != expectedCount {
-		return fmt.Errorf("recovery: conversation for root run %q moved from %d to %d messages", root.ID(), expectedCount, count)
+		return fmt.Errorf("persistence: conversation for root run %q moved from %d to %d messages", root.ID(), expectedCount, count)
 	}
 	if err := s.messages.Write(ctx, root.SessionID(), messages...); err != nil {
-		return fmt.Errorf("recovery: close conversation for root run %q: %w", root.ID(), err)
+		return fmt.Errorf("persistence: close conversation for root run %q: %w", root.ID(), err)
 	}
 	return nil
 }
@@ -145,7 +145,7 @@ func (s *RecoveryStore) deleteChildRunStartReservations(ctx context.Context, com
 	for sessionID := range commit.RecoveredSessionIDs() {
 		if err := s.childRunStarts.DeleteSession(ctx, sessionID); err != nil {
 			return fmt.Errorf(
-				"recovery: delete child run start reservations for session %q: %w",
+				"persistence: delete child run start reservations for session %q: %w",
 				sessionID,
 				err,
 			)

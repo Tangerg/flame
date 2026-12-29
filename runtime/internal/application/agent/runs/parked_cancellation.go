@@ -51,7 +51,7 @@ func (c *Cancellations) releaseExecutor(ctx context.Context, ref ExecutorRef) er
 	ctx, cancel := runCleanupContext(ctx)
 	defer cancel()
 	if err := c.releases.Release(ctx, ref); err != nil && !errors.Is(err, ErrExecutorNotLive) {
-		return fmt.Errorf("runs: release executor %q: %w", ref.ExecutorID, err)
+		return fmt.Errorf("release executor %q: %w", ref.ExecutorID, err)
 	}
 	return nil
 }

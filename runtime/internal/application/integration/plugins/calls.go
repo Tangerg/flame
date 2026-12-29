@@ -13,9 +13,9 @@ import (
 )
 
 var (
-	ErrUnknownOperation = errors.New("plugin: unknown operation")
-	ErrDelivery         = errors.New("plugin: method delivery mismatch")
-	ErrTarget           = errors.New("plugin: invalid target")
+	ErrUnknownOperation = errors.New("plugins: unknown operation")
+	ErrDelivery         = errors.New("plugins: method delivery mismatch")
+	ErrTarget           = errors.New("plugins: invalid target")
 )
 var ErrAudienceForbidden = errors.New("plugin operation requires a trusted host")
 
@@ -34,10 +34,10 @@ func NewHostOperations(reservations ...Reservation) (*HostOperations, error) {
 	reserved := make(map[Reservation]struct{}, len(reservations))
 	for _, entry := range reservations {
 		if entry.Contract == "" {
-			return nil, errors.New("plugin: host reservation requires a contract")
+			return nil, errors.New("plugins: host reservation requires a contract")
 		}
 		if _, duplicate := reserved[entry]; duplicate {
-			return nil, errors.New("plugin: duplicate host reservation")
+			return nil, errors.New("plugins: duplicate host reservation")
 		}
 		reserved[entry] = struct{}{}
 	}

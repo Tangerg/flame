@@ -65,7 +65,7 @@ func referencedPluginReleases(ctx context.Context, reader framesqlite.Reader, in
 		}
 		release, err := framevalue.ParseDigest(text)
 		if err != nil {
-			return nil, fmt.Errorf("sqlite: decode retained release for installation %s: %w", installation, err)
+			return nil, fmt.Errorf("persistence: decode retained release for installation %s: %w", installation, err)
 		}
 		releases = append(releases, release)
 	}
@@ -75,7 +75,7 @@ func referencedPluginReleases(ctx context.Context, reader framesqlite.Reader, in
 func (s *InstallationStore) projectInstallation(ctx context.Context, executor framesqlite.Executor, change framehost.InstallationChange) error {
 	intent, ok := change.Intent.(plugins.InstallationIntent)
 	if !ok {
-		return fmt.Errorf("sqlite: installation change carries %T instead of a Flame intent", change.Intent)
+		return fmt.Errorf("persistence: installation change carries %T instead of a Flame intent", change.Intent)
 	}
 	return s.db.withExecutor(ctx, executor, func(ctx context.Context) error {
 		released, err := s.writeInstallationProjection(ctx, executor, change, intent)
@@ -93,13 +93,13 @@ func (s *InstallationStore) writeInstallationProjection(ctx context.Context, exe
 			if errors.Is(err, sql.ErrNoRows) {
 				return nil, plugin.ErrStale
 			}
-			return nil, fmt.Errorf("sqlite: remove plugin installation %s: %w", change.Before.ID, err)
+			return nil, fmt.Errorf("persistence: remove plugin installation %s: %w", change.Before.ID, err)
 		}
 		released := []framevalue.Digest{change.Before.Release}
 		if staged.Valid {
 			digest, err := framevalue.ParseDigest(staged.String)
 			if err != nil {
-				return nil, fmt.Errorf("sqlite: decode removed staged release: %w", err)
+				return nil, fmt.Errorf("persistence: decode removed staged release: %w", err)
 			}
 			released = append(released, digest)
 		}

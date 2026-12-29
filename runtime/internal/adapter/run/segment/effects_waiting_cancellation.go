@@ -172,7 +172,7 @@ func (e *Effects) reconcileWaitingCancellation(ctx context.Context, commit runs.
 	)
 	if err != nil {
 		return false, fmt.Errorf(
-			"segment: reconcile waiting cancellation commit: %w",
+			"reconcile waiting cancellation commit: %w",
 			err,
 		)
 	}

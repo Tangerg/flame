@@ -129,7 +129,7 @@ func (t *TranscriptStore) walkItems(ctx context.Context, columns string, f sessi
 	}
 	rows, err := t.db.connection(ctx).QueryContext(ctx, query+" LIMIT ?", append(args, limit)...)
 	if err != nil {
-		return fmt.Errorf("sqlite: read item window: %w", err)
+		return fmt.Errorf("persistence: read item window: %w", err)
 	}
 	defer rows.Close()
 	for rows.Next() {
@@ -154,7 +154,7 @@ func readItemRecord(row scanRow) (sessions.ItemRecord, error) {
 	values = append(values, stored.fields()...)
 	values = append(values, &stored.displayBody, &input.Sequence, &accepted, &finished, &input.Outcome, &input.Evidence, &children, &out.ThroughItemID)
 	if err := row.Scan(values...); err != nil {
-		return out, fmt.Errorf("sqlite: scan item record %q: %w", stored.ItemID, err)
+		return out, fmt.Errorf("persistence: scan item record %q: %w", stored.ItemID, err)
 	}
 	item, err := stored.restore()
 	if err != nil {
@@ -165,7 +165,7 @@ func readItemRecord(row scanRow) (sessions.ItemRecord, error) {
 	switch body := item.Body().(type) {
 	case transcript.UserMessageBody:
 		if input.Sequence == 0 {
-			return out, errors.New("sqlite: user item lacks its input admission")
+			return out, errors.New("persistence: user item lacks its input admission")
 		}
 		input.RootRunID = item.RunID()
 		input.ItemID = item.ID()

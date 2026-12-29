@@ -31,11 +31,11 @@ func presentHooks(inspection hooks.Inspection) (*protocol.Hooks, error) {
 	for i, h := range inspection.Hooks {
 		event, ok := presentHookEvent(h.Event)
 		if !ok {
-			return nil, fmt.Errorf("hooks.list: unsupported hook event %q", h.Event)
+			return nil, fmt.Errorf("delivery: unsupported hook event %q", h.Event)
 		}
 		scope, ok := presentHookScope(h.Scope)
 		if !ok {
-			return nil, fmt.Errorf("hooks.list: unsupported hook scope %q", h.Scope)
+			return nil, fmt.Errorf("delivery: unsupported hook scope %q", h.Scope)
 		}
 		id := protocol.ContentDigest(fmt.Appendf(nil, "%s/%q/%d", inspection.WorkspaceID, h.Source, i))
 		out.Items = append(out.Items, protocol.Hook{

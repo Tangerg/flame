@@ -47,7 +47,7 @@ func (t *ToolInvocationStore) attempts(ctx context.Context, selection string, ar
 			return attempt.Validate()
 		})
 		if err != nil {
-			return nil, fmt.Errorf("sqlite: read tool invocations: %w", err)
+			return nil, fmt.Errorf("persistence: read tool invocations: %w", err)
 		}
 		return attempts, nil
 	})
@@ -74,7 +74,7 @@ func (t *ToolInvocationStore) RecordToolInvocation(ctx context.Context, sessionI
 
 func (t *ToolInvocationStore) start(ctx context.Context, sessionID identity.SessionID, runID identity.RunID, invocation runs.ToolInvocationCommit) error {
 	if err := instant.Validate(invocation.StartedAt); err != nil {
-		return fmt.Errorf("sqlite: tool invocation start time: %w", err)
+		return fmt.Errorf("persistence: tool invocation start time: %w", err)
 	}
 	return t.db.write(ctx, func(ctx context.Context) error {
 		if invocation.Caller != nil {
@@ -88,14 +88,14 @@ func (t *ToolInvocationStore) start(ctx context.Context, sessionID identity.Sess
 		   FROM runs
 		  WHERE run_id = ? AND session_id = ? AND state = ? AND active_segment_id = ?`, invocation.CallID, invocation.SourceCallID, invocation.Effect, invocation.ItemID, invocation.SegmentID, string(runs.ToolInvocationStarted), invocation.StartedAt.UTC().UnixNano(), runID, sessionID, string(run.Running), invocation.SegmentID)
 		if err != nil {
-			return fmt.Errorf("sqlite: start tool invocation %q: %w", invocation.CallID, err)
+			return fmt.Errorf("persistence: start tool invocation %q: %w", invocation.CallID, err)
 		}
 		changed, err := result.RowsAffected()
 		if err != nil {
-			return fmt.Errorf("sqlite: inspect tool invocation %q start: %w", invocation.CallID, err)
+			return fmt.Errorf("persistence: inspect tool invocation %q start: %w", invocation.CallID, err)
 		}
 		if changed != 1 {
-			return fmt.Errorf("sqlite: tool invocation %q has no owning active run", invocation.CallID)
+			return fmt.Errorf("persistence: tool invocation %q has no owning active run", invocation.CallID)
 		}
 		return nil
 	})
@@ -104,7 +104,7 @@ func (t *ToolInvocationStore) start(ctx context.Context, sessionID identity.Sess
 func (t *ToolInvocationStore) complete(ctx context.Context, sessionID identity.SessionID, runID identity.RunID, invocation runs.ToolInvocationCommit) error {
 	return t.db.write(ctx, func(ctx context.Context) error {
 		if err := instant.Validate(invocation.StartedAt, invocation.FinishedAt); err != nil {
-			return fmt.Errorf("sqlite: tool invocation times: %w", err)
+			return fmt.Errorf("persistence: tool invocation times: %w", err)
 		}
 		publication := invocation.Publication
 		result, err := t.db.connection(ctx).ExecContext(ctx, `
@@ -120,14 +120,14 @@ func (t *ToolInvocationStore) complete(ctx context.Context, sessionID identity.S
 			invocation.CallID, invocation.SourceCallID, invocation.Effect,
 			invocation.ItemID, string(runs.ToolInvocationStarted), invocation.StartedAt.UTC().UnixNano())
 		if err != nil {
-			return fmt.Errorf("sqlite: complete tool invocation %q: %w", invocation.CallID, err)
+			return fmt.Errorf("persistence: complete tool invocation %q: %w", invocation.CallID, err)
 		}
 		changed, err := result.RowsAffected()
 		if err != nil {
 			return err
 		}
 		if changed != 1 {
-			return fmt.Errorf("sqlite: tool invocation %q lost its completion ownership", invocation.CallID)
+			return fmt.Errorf("persistence: tool invocation %q lost its completion ownership", invocation.CallID)
 		}
 		return nil
 	})
@@ -142,7 +142,7 @@ const (
 func (t *ToolInvocationStore) refuse(ctx context.Context, sessionID identity.SessionID, runID identity.RunID, invocation runs.ToolInvocationCommit) error {
 	return t.db.write(ctx, func(ctx context.Context) error {
 		if err := instant.Validate(invocation.FinishedAt); err != nil {
-			return fmt.Errorf("sqlite: tool invocation times: %w", err)
+			return fmt.Errorf("persistence: tool invocation times: %w", err)
 		}
 		publication := invocation.Publication
 		result, err := t.db.connection(ctx).ExecContext(ctx, `
@@ -154,14 +154,14 @@ func (t *ToolInvocationStore) refuse(ctx context.Context, sessionID identity.Ses
 			invocation.FinishedAt.UTC().UnixNano(), publication.Digest.String(), modelResult.Of(publication.ModelResult),
 			sessionID, runID, string(run.Running), invocation.SegmentID)
 		if err != nil {
-			return fmt.Errorf("sqlite: refuse tool invocation %q: %w", invocation.CallID, err)
+			return fmt.Errorf("persistence: refuse tool invocation %q: %w", invocation.CallID, err)
 		}
 		changed, err := result.RowsAffected()
 		if err != nil {
 			return err
 		}
 		if changed != 1 {
-			return fmt.Errorf("sqlite: tool invocation %q has no owning active run", invocation.CallID)
+			return fmt.Errorf("persistence: tool invocation %q has no owning active run", invocation.CallID)
 		}
 		return nil
 	})
@@ -170,21 +170,21 @@ func (t *ToolInvocationStore) refuse(ctx context.Context, sessionID identity.Ses
 func (t *ToolInvocationStore) finish(ctx context.Context, sessionID identity.SessionID, runID identity.RunID, invocation runs.ToolInvocationCommit) error {
 	return t.db.write(ctx, func(ctx context.Context) error {
 		if err := instant.Validate(invocation.StartedAt, invocation.FinishedAt); err != nil {
-			return fmt.Errorf("sqlite: tool invocation times: %w", err)
+			return fmt.Errorf("persistence: tool invocation times: %w", err)
 		}
 		result, err := t.db.connection(ctx).ExecContext(ctx, `UPDATE tool_invocations
 		    SET state = ?, finished_at = ?
 		  WHERE call_id = ? AND item_id = ? AND session_id = ? AND run_id = ? AND segment_id = ?
 		    AND state = ? AND started_at = ?`, string(invocation.State), invocation.FinishedAt.UTC().UnixNano(), invocation.CallID, invocation.ItemID, sessionID, runID, invocation.SegmentID, string(runs.ToolInvocationStarted), invocation.StartedAt.UTC().UnixNano())
 		if err != nil {
-			return fmt.Errorf("sqlite: finish tool invocation %q as %s: %w", invocation.CallID, invocation.State, err)
+			return fmt.Errorf("persistence: finish tool invocation %q as %s: %w", invocation.CallID, invocation.State, err)
 		}
 		changed, err := result.RowsAffected()
 		if err != nil {
-			return fmt.Errorf("sqlite: inspect tool invocation %q transition: %w", invocation.CallID, err)
+			return fmt.Errorf("persistence: inspect tool invocation %q transition: %w", invocation.CallID, err)
 		}
 		if changed != 1 {
-			return fmt.Errorf("sqlite: tool invocation %q no longer owns its started transition", invocation.CallID)
+			return fmt.Errorf("persistence: tool invocation %q no longer owns its started transition", invocation.CallID)
 		}
 		return nil
 	})

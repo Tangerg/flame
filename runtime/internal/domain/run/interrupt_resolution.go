@@ -34,14 +34,14 @@ func (q QuestionAnswer) Review() *plan.Decision {
 
 func NewQuestionAnswer(values []question.Value) (InterruptResolution, error) {
 	if len(values) == 0 {
-		return InterruptResolution{}, errors.New("interrupt: question answer requires values")
+		return InterruptResolution{}, errors.New("run: question answer requires values")
 	}
 	return InterruptResolution{question: &QuestionAnswer{values: question.CloneAll(values)}}, nil
 }
 
 func NewApprovalAnswer(answer approval.Resolution) (InterruptResolution, error) {
 	if !answer.Decision().Valid() {
-		return InterruptResolution{}, errors.New("interrupt: approval answer requires a decision")
+		return InterruptResolution{}, errors.New("run: approval answer requires a decision")
 	}
 	return InterruptResolution{approval: new(answer)}, nil
 }

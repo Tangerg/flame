@@ -99,7 +99,7 @@ func (c keyedCall) ended(ctx context.Context, err error) protocol.Failure {
 
 func (c keyedCall) reportUnconfirmed(ctx context.Context, err error) {
 	slog.ErrorContext(ctx, "delivery: idempotency receipt is unconfirmed after a completed operation", telemetry.RPCMethod(c.method.Meta.Name.String()), telemetry.Error(err))
-	trace.SpanFromContext(ctx).RecordError(fmt.Errorf("idempotency: store %s replay: %w", c.method.Meta.Name, err))
+	trace.SpanFromContext(ctx).RecordError(fmt.Errorf("delivery: store %s replay: %w", c.method.Meta.Name, err))
 }
 
 func (c keyedCall) invokeAtomic(ctx context.Context, commit func(atomicOutcome) error) protocol.OperationResult {
@@ -239,21 +239,21 @@ func checkReceiptContent(ctx context.Context, store operation.ContentStore, refs
 func replayOutcome(ctx context.Context, store operation.ContentStore, method *Method, payload []byte) protocol.OperationResult {
 	var stored storedOutcome
 	if err := decodeStoredJSON(payload, &stored); err != nil {
-		return failed(projectError(fmt.Errorf("idempotency: decode stored outcome: %w", err)))
+		return failed(projectError(fmt.Errorf("delivery: decode stored outcome: %w", err)))
 	}
 	if (len(stored.Value) == 0) == (stored.Problem == nil) {
-		return failed(projectError(errors.New("idempotency: stored outcome must contain exactly one value or problem")))
+		return failed(projectError(errors.New("delivery: stored outcome must contain exactly one value or problem")))
 	}
 	if stored.Problem != nil {
 		failure, err := protocol.DecodeRecordedFailure(*stored.Problem)
 		if err != nil {
-			return failed(projectError(fmt.Errorf("idempotency: decode stored problem: %w", err)))
+			return failed(projectError(fmt.Errorf("delivery: decode stored problem: %w", err)))
 		}
 		return failed(failure)
 	}
 	value, err := stored.result(ctx, store, method.Meta, true)
 	if err != nil {
-		return failed(projectError(fmt.Errorf("idempotency: decode stored result: %w", err)))
+		return failed(projectError(fmt.Errorf("delivery: decode stored result: %w", err)))
 	}
 	if err := checkReceiptContent(ctx, store, resultReferences(value)); err != nil {
 		return failed(protocol.WithRegistration(projectError(err), true))

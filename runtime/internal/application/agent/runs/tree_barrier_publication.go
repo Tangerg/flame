@@ -65,7 +65,7 @@ func (t treePublisher) reduceTreeBarrier(
 	boundaryAt time.Time,
 ) (treeBarrierProjection, error) {
 	if routes == nil || routes.root == nil {
-		return treeBarrierProjection{}, errors.New("runs: publish tree barrier without a root executor route")
+		return treeBarrierProjection{}, errors.New("publish tree barrier without a root executor route")
 	}
 	if err := barrier.validateFor(routes.root.member.MemberID, t.rootSpec.SessionID); err != nil {
 		return treeBarrierProjection{}, err
@@ -91,7 +91,7 @@ func (t treePublisher) reduceTreeBarrier(
 		memberID := route.member.MemberID
 		parked, err := next.park(interruptionsByMemberID[memberID], route.activeDuration(boundaryAt))
 		if err != nil {
-			return treeBarrierProjection{}, fmt.Errorf("runs: park run %q: %w", route.runID, err)
+			return treeBarrierProjection{}, fmt.Errorf("park run %q: %w", route.runID, err)
 		}
 		if err := parked.validateRoute(route, t.rootSpec.SessionID); err != nil {
 			return treeBarrierProjection{}, err
@@ -106,7 +106,7 @@ func (t treePublisher) reduceTreeBarrier(
 		projection.commits = append(projection.commits, *parked.commit)
 	}
 	if err := projection.pending.requireRoot(routes.root.runID); err != nil {
-		return treeBarrierProjection{}, fmt.Errorf("runs: build pending interrupt set: %w", err)
+		return treeBarrierProjection{}, fmt.Errorf("build pending interrupt set: %w", err)
 	}
 	return projection, nil
 }
@@ -120,7 +120,7 @@ func activeInterruptionsByMemberID(
 		route := routes.byMember[interruption.MemberID]
 		if route == nil || route.boundary.closed() {
 			return nil, fmt.Errorf(
-				"runs: request source member %q has no active run",
+				"request source member %q has no active run",
 				interruption.MemberID,
 			)
 		}

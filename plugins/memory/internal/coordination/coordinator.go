@@ -39,7 +39,7 @@ type Coordinator struct {
 
 func New(cfg Config) (*Coordinator, error) {
 	if lo.IsNil(cfg.Store) {
-		return nil, errors.New("agentmemory: review store is required")
+		return nil, errors.New("memory: review store is required")
 	}
 	now := cfg.Now
 	if now == nil {

@@ -169,7 +169,7 @@ type runRow struct {
 func newTerminalRunRow(value run.Run) (runRow, error) {
 	ending, finished := value.Ending()
 	if !finished {
-		return runRow{}, fmt.Errorf("sqlite: restore run %q: state is %s, want terminal", value.ID(), value.State())
+		return runRow{}, fmt.Errorf("run %q: state is %s, want terminal", value.ID(), value.State())
 	}
 	lineage, selection := value.Lineage(), value.ModelSelection()
 	return runRow{

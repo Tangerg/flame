@@ -429,13 +429,13 @@ func mustProblemSpecs(specs []problemSpec) []problemSpec {
 	for index, spec := range specs {
 		switch {
 		case spec.rpcCode == 0:
-			panic(fmt.Sprintf("operation: problem spec %d has no RPC category", index))
+			panic(fmt.Sprintf("protocol: problem spec %d has no RPC category", index))
 		case spec.sentinel == "":
-			panic(fmt.Sprintf("operation: problem spec %d has no sentinel", index))
+			panic(fmt.Sprintf("protocol: problem spec %d has no sentinel", index))
 		case seen[spec.sentinel.Code()]:
-			panic(fmt.Sprintf("operation: problem type %q is registered twice", spec.sentinel))
+			panic(fmt.Sprintf("protocol: problem type %q is registered twice", spec.sentinel))
 		case spec.recovery == "":
-			panic(fmt.Sprintf("operation: problem type %q has no recovery", spec.sentinel))
+			panic(fmt.Sprintf("protocol: problem type %q has no recovery", spec.sentinel))
 		}
 		seen[spec.sentinel.Code()] = true
 	}

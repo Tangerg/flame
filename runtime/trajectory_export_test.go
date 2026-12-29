@@ -92,7 +92,7 @@ func TestExportTrajectoryReopensCompleteEvidenceThroughBinding(t *testing.T) {
 			tokens = 0
 		}
 		if index == 101 {
-			runID, state, failure = child.ID(), "unknown", "the Run ended before the answer was recorded"
+			runID, state, failure = child.ID(), "unknown", "the run ended before the answer was recorded"
 		}
 		if _, err := db.ExecContext(t.Context(), `INSERT INTO model_calls
 			(id,kind,use,origin,provider,model,reasoning_effort,session_id,run_id,started_at,state,finished_at,input_tokens,output_tokens,request,failure)

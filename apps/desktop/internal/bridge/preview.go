@@ -46,7 +46,7 @@ type PreviewUpdate struct {
 
 func ValidatePreviewBounds(bounds PreviewBounds) error {
 	if math.IsInf(bounds.X, 0) || math.IsNaN(bounds.X) || math.IsInf(bounds.Y, 0) || math.IsNaN(bounds.Y) {
-		return errors.New("desktop host: non-finite preview coordinates")
+		return errors.New("bridge: non-finite preview coordinates")
 	}
 	return validate(bounds)
 }

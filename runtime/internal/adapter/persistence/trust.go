@@ -23,7 +23,7 @@ func (t *trustStore) Read(ctx context.Context, repositoryID string) (hooks.Grant
 			return hooks.Grant{}, nil
 		}
 		if err != nil {
-			return hooks.Grant{}, fmt.Errorf("sqlite: read hook grant: %w", err)
+			return hooks.Grant{}, fmt.Errorf("persistence: read hook grant: %w", err)
 		}
 		return grant, nil
 	})
@@ -43,7 +43,7 @@ func (t *trustStore) Replace(ctx context.Context, repositoryID, revision, config
 			return hooks.Grant{}, hooks.ErrChanged
 		}
 		if err != nil {
-			return hooks.Grant{}, fmt.Errorf("sqlite: write hook grant: %w", err)
+			return hooks.Grant{}, fmt.Errorf("persistence: write hook grant: %w", err)
 		}
 		return saved, nil
 	})

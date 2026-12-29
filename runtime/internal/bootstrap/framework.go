@@ -97,7 +97,7 @@ func buildPluginPackages(cfg assemblyConfig, lifetime *runtimeLifetime, publish 
 		Admission: cfg.stores.Frame().Admission(),
 		Trust: func(_ context.Context, source distribution.Source, _ distribution.Release) error {
 			if !filepath.IsAbs(source.Location) {
-				return errors.New("plugins: an explicitly selected local package is required")
+				return errors.New("runtime: an explicitly selected local package is required")
 			}
 			return nil
 		},
@@ -257,7 +257,7 @@ func restoreFramework(ctx context.Context, stores *persistence.Bundle, definitio
 		return err
 	}
 	if err := definitions.Restore(ctx, records, stores.PluginReleases); err != nil {
-		return fmt.Errorf("plugins: restore original framework records: %w", err)
+		return fmt.Errorf("runtime: restore original framework records: %w", err)
 	}
 	return nil
 }

@@ -22,7 +22,7 @@ func (c *Compactor) summarize(ctx context.Context, msgs []chat.Message) (string,
 	}
 	transcript := modeladapter.RenderCompactionTranscript(msgs)
 	if transcript == "" {
-		return "", errors.New("compaction: cannot summarize an empty transcript")
+		return "", errors.New("cannot summarize an empty transcript")
 	}
 	for {
 		var summaries strings.Builder
@@ -58,7 +58,7 @@ func (c *Compactor) summarize(ctx context.Context, msgs []chat.Message) (string,
 			index++
 		}
 		if summaries.Len() >= len(transcript) {
-			return "", errors.New("compaction: partial summaries did not reduce the transcript")
+			return "", errors.New("partial summaries did not reduce the transcript")
 		}
 		transcript = summaries.String()
 	}

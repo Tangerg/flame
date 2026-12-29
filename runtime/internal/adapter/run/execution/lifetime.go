@@ -14,7 +14,7 @@ const (
 	executionCleanupTimeout   = 15 * time.Second
 )
 
-var errInteractionReleased = errors.New("execution: execution released before projection")
+var errInteractionReleased = errors.New("execution: interaction released before projection")
 
 func releasedDuringProjection(err error) bool {
 	return errors.Is(err, errInteractionReleased) ||

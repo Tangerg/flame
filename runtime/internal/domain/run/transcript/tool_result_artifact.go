@@ -16,7 +16,7 @@ const ToolResultIDPattern = `^[A-Z2-7]{2,64}$`
 var toolResultIDExpression = regexp.MustCompile(ToolResultIDPattern)
 
 var (
-	errInvalidToolResultID        = errors.New("transcript: invalid tool-result ID")
+	errInvalidToolResultID        = errors.New("invalid tool-result ID")
 	ErrToolResultIdentityConflict = errors.New("transcript: tool-result identity conflict")
 )
 

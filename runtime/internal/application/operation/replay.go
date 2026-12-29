@@ -12,8 +12,8 @@ import (
 )
 
 var (
-	ErrClaimLost       = errors.New("idempotency: claim is no longer available")
-	ErrOutcomeConflict = errors.New("idempotency: completed outcome differs from the execution result")
+	ErrClaimLost       = errors.New("operation: claim is no longer available")
+	ErrOutcomeConflict = errors.New("operation: completed outcome differs from the execution result")
 	ErrInProgress      = errors.New("command outcome is not yet known; retain the original request identity")
 	ErrOutcomePending  = errors.New("operation outcome persistence is still pending")
 )
@@ -185,7 +185,7 @@ type AtomicCompletion struct {
 
 func (c *AtomicCompletion) Commit(ctx context.Context, write func(context.Context) ([]byte, error)) error {
 	if c.attempted {
-		return errors.New("idempotency: atomic completion was already attempted")
+		return errors.New("operation: atomic completion was already attempted")
 	}
 	c.attempted = true
 	return c.commit(ctx, write)
@@ -193,7 +193,7 @@ func (c *AtomicCompletion) Commit(ctx context.Context, write func(context.Contex
 
 func (c *AtomicCompletion) Attempted() bool { return c.attempted }
 
-var errAtomicResultExists = errors.New("idempotency: another writer committed the outcome")
+var errAtomicResultExists = errors.New("operation: another writer committed the outcome")
 
 func (r *Replay) InvokeAtomic(ctx context.Context, key, fingerprint string, admit ReplayAdmission, execute func(*AtomicCompletion) error) ([]byte, error) {
 	previous, found, err := r.store.Lookup(ctx, key, fingerprint)
@@ -223,7 +223,7 @@ func (r *Replay) InvokeAtomic(ctx context.Context, key, fingerprint string, admi
 		return nil, err
 	}
 	if len(payload) == 0 {
-		return nil, errors.New("idempotency: atomic command omitted completion")
+		return nil, errors.New("operation: atomic command omitted completion")
 	}
 	return payload, nil
 }
@@ -265,7 +265,7 @@ func settledPayload(record ReplayRecord) ([]byte, error) {
 
 func settlementError(err error) error {
 	if errors.Is(err, frame.ErrConflict) || errors.Is(err, ErrClaimLost) || errors.Is(err, ErrOutcomeConflict) {
-		return fmt.Errorf("idempotency: persist execution outcome: %w", err)
+		return fmt.Errorf("operation: persist execution outcome: %w", err)
 	}
 	return errors.Join(ErrOutcomePending, err)
 }

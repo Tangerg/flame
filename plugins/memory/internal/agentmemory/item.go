@@ -203,7 +203,7 @@ func (i Item) Edit(expectedRevision uint64, content *Content, pinned *bool, now 
 		return ItemChange{}, err
 	}
 	if err := i.ValidateVisible(); err != nil {
-		return ItemChange{}, fmt.Errorf("agentmemory: edit existing item: %w", err)
+		return ItemChange{}, err
 	}
 	canonicalContent := i.content
 	if content != nil {
@@ -321,7 +321,7 @@ func (i Item) validate() error {
 	}
 	content, err := normalizeContent(i.content)
 	if err != nil {
-		return err
+		return fmt.Errorf("agentmemory: item %w", err)
 	}
 	if content != i.content {
 		return errors.New("agentmemory: item content is not canonical")
@@ -338,10 +338,7 @@ func (i Item) validate() error {
 	if i.embeddingSpace == "" && len(i.embedding) == 0 {
 		return nil
 	}
-	if err := validateEmbedding(i.embeddingSpace, i.embedding); err != nil {
-		return fmt.Errorf("agentmemory: item embedding: %w", err)
-	}
-	return nil
+	return validateEmbedding(i.embeddingSpace, i.embedding)
 }
 
 func (i Item) validateTimestamps() error {

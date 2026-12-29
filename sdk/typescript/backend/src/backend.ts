@@ -504,7 +504,7 @@ class BackendHandlers {
       typeof description !== "string" ||
       !description.trim()
     )
-      throw new Error("plugin: invalid or duplicate Tool");
+      throw new Error("plugin: invalid or duplicate tool");
     const input = freezeJSON(inputSchema);
     const output = freezeJSON(outputSchema);
     this.#tools.set(name, {
@@ -619,7 +619,7 @@ class BackendHandlers {
   ): Promise<ToolResult> {
     const call = input as MethodInputs["call"];
     const tool = this.#tools.get(call.name);
-    if (!tool) throw new Refusal("unknown_tool", "plugin: unknown Tool");
+    if (!tool) throw new Refusal("unknown_tool", "plugin: unknown tool");
     let admitted: unknown;
     try {
       admitted = tool.admitInput(call.arguments);
@@ -657,7 +657,7 @@ class BackendHandlers {
   #toolHandlers(toolSummary: string | undefined) {
     const tools = [...this.#tools.values()];
     if (!this.#receipts && tools.some((tool) => "command" in tool))
-      throw new Error("plugin: command Tools require receipts");
+      throw new Error("plugin: command tools require receipts");
     const catalog = freezeJSON({
       ...(toolSummary === undefined ? {} : { summary: toolSummary }),
       tools: tools.map((tool) => tool.definition),

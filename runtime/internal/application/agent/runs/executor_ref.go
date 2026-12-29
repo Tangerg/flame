@@ -6,7 +6,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
-var ErrInvalidExecutorRef = errors.New("execution: invalid executor reference")
+var ErrInvalidExecutorRef = errors.New("runs: invalid executor reference")
 
 type ExecutorRef struct {
 	SessionID  identity.SessionID

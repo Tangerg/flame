@@ -25,7 +25,7 @@ func (a *ApprovalRuleStore) Remember(ctx context.Context, rules []approval.Rule)
 		for _, rule := range rules {
 			var recorded bool
 			if err := a.db.connection(tx).QueryRowContext(tx, `SELECT EXISTS(SELECT 1 FROM approval_rules WHERE id=? AND version=?)`, rule.ID(), rule.Stamp().Version).Scan(&recorded); err != nil {
-				return fmt.Errorf("sqlite: read approval rule: %w", err)
+				return fmt.Errorf("persistence: read approval rule: %w", err)
 			}
 			if recorded {
 				continue
@@ -45,7 +45,7 @@ func (a *ApprovalRuleStore) Add(ctx context.Context, r approval.Rule) error {
 			return approval.ErrRuleConflict
 		}
 		if err != nil {
-			return fmt.Errorf("sqlite: create approval rule: %w", err)
+			return fmt.Errorf("persistence: create approval rule: %w", err)
 		}
 		return nil
 	})
@@ -60,7 +60,7 @@ func (a *ApprovalRuleStore) Remove(ctx context.Context, target approval.RuleTarg
 			return time.Time{}, approval.ErrRuleChanged
 		}
 		if err != nil {
-			return time.Time{}, fmt.Errorf("sqlite: remove approval rule: %w", err)
+			return time.Time{}, fmt.Errorf("persistence: remove approval rule: %w", err)
 		}
 		return time.Parse(time.RFC3339Nano, created)
 	})
@@ -69,7 +69,7 @@ func (a *ApprovalRuleStore) Remove(ctx context.Context, target approval.RuleTarg
 func (a *ApprovalRuleStore) Visible(ctx context.Context, sessionID identity.SessionID, workspaceID string, limit int) ([]approval.Rule, error) {
 	return scopedValue(ctx, a.db.read, func(ctx context.Context) ([]approval.Rule, error) {
 		if limit <= 0 || limit > approval.MaximumVisibleRules+1 {
-			return nil, fmt.Errorf("sqlite: list approval rules: invalid limit %d", limit)
+			return nil, fmt.Errorf("persistence: list approval rules: invalid limit %d", limit)
 		}
 		rows, err := a.db.connection(ctx).QueryContext(ctx, `SELECT id, version, created_at, expires_at, selector, subject_workspace, scope, scope_key,
 		        tool_kind, tool_source, tool_name, tool_authority, subject_type, subject, decision
@@ -80,7 +80,7 @@ func (a *ApprovalRuleStore) Visible(ctx context.Context, sessionID identity.Sess
 		 ORDER BY scope, scope_key, tool_kind, tool_source, tool_name, subject_type, subject, id
 		 LIMIT ?`, sessionID, workspaceID, workspaceID, limit)
 		if err != nil {
-			return nil, fmt.Errorf("sqlite: list approval rules: %w", err)
+			return nil, fmt.Errorf("persistence: list approval rules: %w", err)
 		}
 		defer rows.Close()
 		var out []approval.Rule
@@ -91,36 +91,36 @@ func (a *ApprovalRuleStore) Visible(ctx context.Context, sessionID identity.Sess
 			var kind tool.SourceKind
 			var covered tool.Identity
 			if err := rows.Scan(&stamp.ID, &stamp.Version, &created, &expires, &selector, &subject.WorkspaceID, &scope, &scopeKey, &kind, &source, &name, &covered.Authority, &subject.Type, &subject.Value, &decision); err != nil {
-				return nil, fmt.Errorf("sqlite: scan approval rule: %w", err)
+				return nil, fmt.Errorf("persistence: scan approval rule: %w", err)
 			}
 			if covered.Ref, err = tool.Restore(kind, source, name); err != nil {
-				return nil, fmt.Errorf("sqlite: decode approval rule %q tool: %w", stamp.ID, err)
+				return nil, fmt.Errorf("persistence: decode approval rule %q tool: %w", stamp.ID, err)
 			}
 			ruleScope, err := approval.RestoreRuleScope(approval.Scope(scope), scopeKey)
 			if err != nil {
-				return nil, fmt.Errorf("sqlite: decode approval rule %q: %w", stamp.ID, err)
+				return nil, fmt.Errorf("persistence: decode approval rule %q: %w", stamp.ID, err)
 			}
 			stamp.CreatedAt, err = time.Parse(time.RFC3339Nano, created)
 			if err != nil {
-				return nil, fmt.Errorf("sqlite: invalid approval creation: %w", err)
+				return nil, fmt.Errorf("persistence: invalid approval creation: %w", err)
 			}
 			if expires != "" {
 				stamp.ExpiresAt, err = time.Parse(time.RFC3339Nano, expires)
 				if err != nil {
-					return nil, fmt.Errorf("sqlite: invalid approval expiry: %w", err)
+					return nil, fmt.Errorf("persistence: invalid approval expiry: %w", err)
 				}
 			}
 			r, err := approval.NewRule(stamp, ruleScope, covered, subject, approval.Decision(decision))
 			if err != nil {
-				return nil, fmt.Errorf("sqlite: decode approval rule %q: %w", stamp.ID, err)
+				return nil, fmt.Errorf("persistence: decode approval rule %q: %w", stamp.ID, err)
 			}
 			if selector != r.Selector() {
-				return nil, fmt.Errorf("sqlite: approval rule %q is stored under another rule's identity", stamp.ID)
+				return nil, fmt.Errorf("persistence: approval rule %q is stored under another rule's identity", stamp.ID)
 			}
 			out = append(out, r)
 		}
 		if err := rows.Err(); err != nil {
-			return nil, fmt.Errorf("sqlite: list approval rules: %w", err)
+			return nil, fmt.Errorf("persistence: list approval rules: %w", err)
 		}
 		return out, nil
 	})
@@ -132,7 +132,7 @@ func (a *ApprovalRuleStore) DeleteSession(ctx context.Context, sessionID identit
 			return err
 		}
 		if _, err := a.db.connection(ctx).ExecContext(ctx, `DELETE FROM approval_rules WHERE session_id = ?`, sessionID); err != nil {
-			return fmt.Errorf("sqlite: delete session approval rules: %w", err)
+			return fmt.Errorf("persistence: delete session approval rules: %w", err)
 		}
 		return nil
 	})

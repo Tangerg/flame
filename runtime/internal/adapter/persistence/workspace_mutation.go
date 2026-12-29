@@ -66,7 +66,7 @@ func (s *WorkspaceMutationStore) Record(ctx context.Context, m sessions.Workspac
 		return nil
 	})
 	if err != nil {
-		return fmt.Errorf("sqlite: record workspace mutation: %w", err)
+		return fmt.Errorf("persistence: record workspace mutation: %w", err)
 	}
 	return nil
 }
@@ -102,7 +102,7 @@ func (s *WorkspaceMutationStore) Complete(ctx context.Context, m sessions.Worksp
 		return err
 	})
 	if err != nil {
-		return fmt.Errorf("sqlite: complete workspace mutation: %w", err)
+		return fmt.Errorf("persistence: complete workspace mutation: %w", err)
 	}
 	return nil
 }
@@ -113,7 +113,7 @@ func (s *WorkspaceMutationStore) SessionPending(ctx context.Context, sessionID i
 		err := s.db.connection(ctx).QueryRowContext(ctx,
 			`SELECT EXISTS(SELECT 1 FROM pending_workspace_mutations WHERE session_id = ?)`, sessionID).Scan(&pending)
 		if err != nil {
-			return false, fmt.Errorf("sqlite: read pending workspace mutation: %w", err)
+			return false, fmt.Errorf("persistence: read pending workspace mutation: %w", err)
 		}
 		return pending, nil
 	})
@@ -128,7 +128,7 @@ func (s *WorkspaceMutationStore) ListPending(ctx context.Context) ([]sessions.Wo
 			  LEFT JOIN idempotency_records r ON r.key = m.receipt_key AND r.kind = ?
 			  ORDER BY m.session_id`, idempotencyPendingResponse)
 		if err != nil {
-			return nil, fmt.Errorf("sqlite: list pending workspace mutations: %w", err)
+			return nil, fmt.Errorf("persistence: list pending workspace mutations: %w", err)
 		}
 		defer rows.Close()
 		var pending []sessions.WorkspaceMutation
@@ -137,7 +137,7 @@ func (s *WorkspaceMutationStore) ListPending(ctx context.Context) ([]sessions.Wo
 			var updated int64
 			var id, path string
 			if err := rows.Scan(&m.SessionID, &id, &path, &m.ToRunID, &m.RestoreHistory, &m.Receipt.Key, &m.Receipt.Fingerprint, &m.Receipt.Owner, &m.Evidence.Before, &m.Evidence.Target, &m.Operation.ID, &m.Operation.PriorHistoryID, &m.Operation.State, &updated); err != nil {
-				return nil, fmt.Errorf("sqlite: scan pending workspace mutation: %w", err)
+				return nil, fmt.Errorf("persistence: scan pending workspace mutation: %w", err)
 			}
 			m.Workspace, err = session.NewWorkspace(id, path)
 			if err != nil {
@@ -155,13 +155,13 @@ func (s *WorkspaceMutationStore) ListPending(ctx context.Context) ([]sessions.Wo
 					return nil, err
 				}
 				if conflicts {
-					return nil, errors.New("sqlite: retained workspace mutations have overlapping ownership")
+					return nil, errors.New("persistence: retained workspace mutations have overlapping ownership")
 				}
 			}
 			pending = append(pending, m)
 		}
 		if err := rows.Err(); err != nil {
-			return nil, fmt.Errorf("sqlite: iterate pending workspace mutations: %w", err)
+			return nil, fmt.Errorf("persistence: iterate pending workspace mutations: %w", err)
 		}
 		return pending, nil
 	})
@@ -175,7 +175,7 @@ func validateWorkspaceMutation(m sessions.WorkspaceMutation) error {
 		return err
 	}
 	if m.Operation.ID == "" || m.Operation.SessionID != m.SessionID || m.Evidence.Before == "" || m.Evidence.Target == "" || m.Receipt.Owner == "" {
-		return errors.New("sqlite: incomplete workspace mutation evidence")
+		return errors.New("persistence: incomplete workspace mutation evidence")
 	}
 	return m.Workspace.Validate()
 }
@@ -203,7 +203,7 @@ func (s *WorkspaceMutationStore) SaveOperation(ctx context.Context, m sessions.M
 			return err
 		}
 		if n != 1 {
-			return errors.New("sqlite: history operation already settled")
+			return errors.New("persistence: history operation already settled")
 		}
 		return nil
 	})

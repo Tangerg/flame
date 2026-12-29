@@ -17,12 +17,12 @@ const (
 	userMessageItemDiscriminator = "user"
 )
 
-var errItemIdentitySequenceExhausted = errors.New("runs: segment item identity sequence exhausted")
+var errItemIdentitySequenceExhausted = errors.New("segment item identity sequence exhausted")
 
 func derivedItemID(entropy string) identity.ItemID {
 	id, err := identity.NewItem(entropy)
 	if err != nil {
-		panic(fmt.Sprintf("runs: derived Item identity %q is invalid: %v", entropy, err))
+		panic(fmt.Sprintf("runs: derived item identity %q is invalid: %v", entropy, err))
 	}
 	return id
 }

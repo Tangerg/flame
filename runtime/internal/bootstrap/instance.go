@@ -80,7 +80,7 @@ func prepareInstance(ctx context.Context, cfg InstanceConfig) (_ assemblyConfig,
 
 	buildID, err := buildIDFromFile(ctx, executable)
 	if err != nil {
-		return assemblyConfig{}, config.Settings{}, err
+		return assemblyConfig{}, config.Settings{}, fmt.Errorf("runtime: %w", err)
 	}
 	settings, err := config.Load(ctx, cfg.ConfigDirectories, cfg.DataDirectory)
 	if err != nil {

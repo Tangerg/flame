@@ -44,14 +44,14 @@ func (r *Registry) add(meta MethodMeta, mode handling, sig signature, invoke fun
 	meta.signature = sig
 	pagination, err := paginationOf(meta.Params, meta.Result)
 	if err != nil {
-		panic(fmt.Sprintf("operation: %s has invalid pagination shapes: %v", meta.Name, err))
+		panic(fmt.Sprintf("delivery: %s has invalid pagination shapes: %v", meta.Name, err))
 	}
 	meta.Pagination = pagination
 	if err := meta.validate(); err != nil {
-		panic("operation: invalid method registration: " + err.Error())
+		panic("delivery: invalid method registration: " + err.Error())
 	}
 	if _, exists := r.byName[meta.Name]; exists {
-		panic(fmt.Sprintf("operation: method %q is registered twice", meta.Name))
+		panic(fmt.Sprintf("delivery: method %q is registered twice", meta.Name))
 	}
 	method := &Method{Meta: cloneMethodMeta(meta), invoke: invoke}
 	r.byName[meta.Name] = method

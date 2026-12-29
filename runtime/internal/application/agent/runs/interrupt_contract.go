@@ -42,7 +42,7 @@ type Interrupt interface {
 
 func validateInterrupt(interrupt Interrupt) error {
 	if interrupt == nil {
-		return errors.New("runs: interrupt has no prompt")
+		return errors.New("interrupt has no prompt")
 	}
 	return interrupt.Validate()
 }

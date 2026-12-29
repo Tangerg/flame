@@ -88,25 +88,25 @@ type ToolAttempt struct {
 
 func (t ToolInvocationCommit) Validate() error {
 	if t.State.Answered() != (t.Publication != nil) {
-		return errors.New("runs: only an answered tool invocation carries its exact result")
+		return errors.New("only an answered tool invocation carries its exact result")
 	}
 	if t.Publication != nil {
 		if !t.Publication.Digest.Valid() {
-			return errors.New("runs: invalid tool result digest")
+			return errors.New("invalid tool result digest")
 		}
 		if err := t.Publication.ModelResult.Validate(); err != nil {
-			return fmt.Errorf("runs: exact tool result: %w", err)
+			return fmt.Errorf("exact tool result: %w", err)
 		}
 	}
 	if t.Caller != nil {
 		if t.State != ToolInvocationStarted {
-			return errors.New("runs: only tool dispatch admission may capture a caller")
+			return errors.New("only tool dispatch admission may capture a caller")
 		}
 		if err := extension.ValidateInvocation(*t.Caller); err != nil {
 			return err
 		}
 		if t.Caller.ID != t.CallID {
-			return errors.New("runs: tool invocation names another caller")
+			return errors.New("tool invocation names another caller")
 		}
 	}
 	return t.ToolAttempt.Validate()
@@ -114,35 +114,35 @@ func (t ToolInvocationCommit) Validate() error {
 
 func (t ToolAttempt) Validate() error {
 	if err := ValidateInvocation(t.CallID); err != nil {
-		return fmt.Errorf("runs: tool invocation: %w", err)
+		return fmt.Errorf("tool invocation: %w", err)
 	}
 	if err := validateToolCallSource(t.SourceCallID, t.Effect); err != nil {
-		return fmt.Errorf("runs: tool invocation: %w", err)
+		return fmt.Errorf("tool invocation: %w", err)
 	}
 	if err := t.ItemID.Validate(); err != nil {
-		return fmt.Errorf("runs: tool invocation: %w", err)
+		return fmt.Errorf("tool invocation: %w", err)
 	}
 	if err := t.SegmentID.Validate(); err != nil {
-		return fmt.Errorf("runs: tool invocation: %w", err)
+		return fmt.Errorf("tool invocation: %w", err)
 	}
 	if !t.State.Valid() {
-		return fmt.Errorf("runs: tool invocation has unknown state %q", t.State)
+		return fmt.Errorf("tool invocation has unknown state %q", t.State)
 	}
 	if t.State == ToolInvocationRefused {
 		if !t.StartedAt.IsZero() || t.FinishedAt.IsZero() {
-			return errors.New("runs: refused tool invocation has only a finish time")
+			return errors.New("refused tool invocation has only a finish time")
 		}
 		return nil
 	}
 	switch settled := t.State.Settled(); {
 	case t.StartedAt.IsZero():
-		return errors.New("runs: tool invocation start time is required")
+		return errors.New("tool invocation start time is required")
 	case !settled && !t.FinishedAt.IsZero():
-		return errors.New("runs: started tool invocation carries a finish time")
+		return errors.New("started tool invocation carries a finish time")
 	case settled && t.FinishedAt.IsZero():
-		return errors.New("runs: terminal tool invocation has no finish time")
+		return errors.New("terminal tool invocation has no finish time")
 	case settled && t.FinishedAt.Before(t.StartedAt):
-		return errors.New("runs: tool invocation finish time precedes start time")
+		return errors.New("tool invocation finish time precedes start time")
 	}
 	return nil
 }

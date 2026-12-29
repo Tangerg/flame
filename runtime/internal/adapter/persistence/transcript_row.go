@@ -51,7 +51,7 @@ func (s *storedTranscriptRow) fields() []any {
 func (s *storedTranscriptRow) snapshot() (transcript.ItemSnapshot, error) {
 	snapshot, err := s.Payload.snapshot()
 	if err != nil {
-		return transcript.ItemSnapshot{}, fmt.Errorf("sqlite: decode history item %q: %w", s.ItemID, err)
+		return transcript.ItemSnapshot{}, fmt.Errorf("persistence: decode history item %q: %w", s.ItemID, err)
 	}
 	snapshot.Identity = transcript.ItemIdentity{SessionID: s.SessionID, RunID: s.RunID, ItemID: s.ItemID, OccurredAt: time.Unix(0, s.OccurredAt).UTC()}
 	if s.OffloadID == "" {
@@ -59,21 +59,21 @@ func (s *storedTranscriptRow) snapshot() (transcript.ItemSnapshot, error) {
 	}
 	id, err := transcript.ParseToolResultID(s.OffloadID)
 	if err != nil {
-		return transcript.ItemSnapshot{}, fmt.Errorf("sqlite: decode history item %q offload: %w", s.ItemID, err)
+		return transcript.ItemSnapshot{}, fmt.Errorf("persistence: decode history item %q offload: %w", s.ItemID, err)
 	}
 	call, ok := snapshot.Body.(transcript.ToolCallBody)
 	if !ok {
-		return transcript.ItemSnapshot{}, fmt.Errorf("sqlite: history item %q has an offload identity but no tool invocation", s.ItemID)
+		return transcript.ItemSnapshot{}, fmt.Errorf("persistence: history item %q has an offload identity but no tool invocation", s.ItemID)
 	}
 	ref := transcript.ToolResultRef{ID: id, ModelOnly: s.ModelOnly}
 	call.Invocation.Offload = &ref
 	if s.displayBody.Valid {
 		if err := ref.ValidateResult(call.Invocation.Result); err != nil {
-			return transcript.ItemSnapshot{}, fmt.Errorf("sqlite: history item %q preview: %w", s.ItemID, err)
+			return transcript.ItemSnapshot{}, fmt.Errorf("persistence: history item %q preview: %w", s.ItemID, err)
 		}
 		result, err := tool.NewResult(s.displayBody.String)
 		if err != nil {
-			return transcript.ItemSnapshot{}, fmt.Errorf("sqlite: history item %q body: %w", s.ItemID, err)
+			return transcript.ItemSnapshot{}, fmt.Errorf("persistence: history item %q body: %w", s.ItemID, err)
 		}
 		call.Invocation.Result = &result
 	}
@@ -88,7 +88,7 @@ func (s *storedTranscriptRow) restore() (transcript.Item, error) {
 	}
 	item, err := transcript.RestoreItem(snapshot)
 	if err != nil {
-		return transcript.Item{}, fmt.Errorf("sqlite: decoded history item %q: %w", s.ItemID, err)
+		return transcript.Item{}, fmt.Errorf("persistence: decoded history item %q: %w", s.ItemID, err)
 	}
 	return item, nil
 }
@@ -96,7 +96,7 @@ func (s *storedTranscriptRow) restore() (transcript.Item, error) {
 func scanTranscriptItem(row scanRow) (transcript.Item, error) {
 	var stored storedTranscriptRow
 	if err := row.Scan(append(stored.fields(), &stored.displayBody)...); err != nil {
-		return transcript.Item{}, fmt.Errorf("sqlite: read history item %q: %w", stored.ItemID, err)
+		return transcript.Item{}, fmt.Errorf("persistence: read history item %q: %w", stored.ItemID, err)
 	}
 	return stored.restore()
 }

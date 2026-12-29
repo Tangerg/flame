@@ -21,6 +21,6 @@ func boolFromInt(value int64) (bool, error) {
 	case storedTrue:
 		return true, nil
 	default:
-		return false, fmt.Errorf("sqlite: invalid stored boolean %d", value)
+		return false, fmt.Errorf("invalid stored boolean %d", value)
 	}
 }

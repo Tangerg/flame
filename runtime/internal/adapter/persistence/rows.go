@@ -27,7 +27,7 @@ func (db *database) eachRow(ctx context.Context, query string, args []any, visit
 func rowsAffected(result sql.Result) (bool, error) {
 	count, err := result.RowsAffected()
 	if err != nil {
-		return false, fmt.Errorf("sqlite: rows affected: %w", err)
+		return false, fmt.Errorf("persistence: rows affected: %w", err)
 	}
 	return count == 1, nil
 }

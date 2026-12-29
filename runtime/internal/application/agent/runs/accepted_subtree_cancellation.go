@@ -27,35 +27,35 @@ func (a AcceptedSubtreeCancellation) Disposition() WaitingSubtreeDisposition {
 
 func (a AcceptedSubtreeCancellation) Validate() error {
 	if err := a.SessionID.Validate(); err != nil {
-		return fmt.Errorf("runs: accepted subtree cancellation session: %w", err)
+		return fmt.Errorf("accepted subtree cancellation session: %w", err)
 	}
 	if err := a.Pending.Validate(); err != nil {
-		return fmt.Errorf("runs: accepted subtree cancellation source: %w", err)
+		return fmt.Errorf("accepted subtree cancellation source: %w", err)
 	}
 	members := make(map[identity.RunID]struct{}, len(a.Pending.Continuations))
 	for _, continuation := range a.Pending.Continuations {
 		members[continuation.RunID] = struct{}{}
 	}
 	if _, found := members[a.TargetRunID]; !found || a.TargetRunID == a.RootRunID() {
-		return errors.New("runs: accepted subtree cancellation target is not an original child")
+		return errors.New("accepted subtree cancellation target is not an original child")
 	}
 	segments := make(map[identity.SegmentID]struct{}, len(a.Segments))
 	delete(members, a.TargetRunID)
 	for _, segment := range a.Segments {
 		if _, found := members[segment.RunID]; !found {
-			return errors.New("runs: accepted subtree cancellation has a duplicate or foreign segment run")
+			return errors.New("accepted subtree cancellation has a duplicate or foreign segment run")
 		}
 		if err := segment.SegmentID.Validate(); err != nil {
-			return fmt.Errorf("runs: accepted subtree cancellation segment: %w", err)
+			return fmt.Errorf("accepted subtree cancellation segment: %w", err)
 		}
 		if _, duplicate := segments[segment.SegmentID]; duplicate {
-			return errors.New("runs: accepted subtree cancellation repeats a segment")
+			return errors.New("accepted subtree cancellation repeats a segment")
 		}
 		segments[segment.SegmentID] = struct{}{}
 		delete(members, segment.RunID)
 	}
 	if len(a.Segments) != 0 && a.Segments[len(a.Segments)-1].RunID != a.RootRunID() {
-		return errors.New("runs: accepted subtree cancellation opening must end with the root segment")
+		return errors.New("accepted subtree cancellation opening must end with the root segment")
 	}
 	return nil
 }

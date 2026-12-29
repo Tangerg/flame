@@ -65,11 +65,11 @@ func (s *ReleaseStore) Get(ctx context.Context, digest framevalue.Digest) (plugi
 			return plugin.Release{}, plugin.ErrNotFound
 		}
 		if err != nil {
-			return plugin.Release{}, fmt.Errorf("sqlite: read release %s: %w", digest, err)
+			return plugin.Release{}, fmt.Errorf("persistence: read release %s: %w", digest, err)
 		}
 		release, err := plugin.NewRelease(digest, declaration, inventory, omissions)
 		if err != nil {
-			return plugin.Release{}, fmt.Errorf("sqlite: restore release %s: %w", digest, err)
+			return plugin.Release{}, fmt.Errorf("persistence: restore release %s: %w", digest, err)
 		}
 		s.admitted[digest] = release
 		return release, nil

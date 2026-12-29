@@ -59,12 +59,12 @@ func (s *ModelCallStore) Start(ctx context.Context, call modelcall.Call, request
 			call.ID, call.Kind, call.Use, call.Origin, call.Selection.Provider(), call.Selection.Model(), call.Selection.ReasoningEffort(),
 			call.StartedAt.UTC().UnixNano(), modelcall.Started, document, sessionID, runID, string(run.Running))
 		if err != nil {
-			return fmt.Errorf("sqlite: start model call %q: %w", call.ID, err)
+			return fmt.Errorf("persistence: start model call %q: %w", call.ID, err)
 		}
 		if admitted, err := rowsAffected(result); err != nil {
 			return err
 		} else if !admitted {
-			return fmt.Errorf("sqlite: model call %q needs its session and a running run", call.ID)
+			return fmt.Errorf("persistence: model call %q needs its session and a running run", call.ID)
 		}
 		if call.RunID.IsZero() {
 			return nil
@@ -76,7 +76,7 @@ func (s *ModelCallStore) Start(ctx context.Context, call modelcall.Call, request
 			JOIN runs AS r ON r.run_id = COALESCE(NULLIF(member.root_run_id, ''), member.run_id)
 			WHERE member.run_id = ?`, call.RunID).Scan(&limit, &made)
 		if err != nil {
-			return fmt.Errorf("sqlite: read the model call limit: %w", err)
+			return fmt.Errorf("persistence: read the model call limit: %w", err)
 		}
 		if made > limit {
 			return &run.FailureError{Kind: run.FailureModelCallLimit, Err: fmt.Errorf("model call limit of %d reached for this run tree", limit)}
@@ -118,11 +118,11 @@ func (s *ModelCallStore) end(ctx context.Context, id, statement string, args ...
 	return s.db.write(ctx, func(ctx context.Context) error {
 		result, err := s.db.connection(ctx).ExecContext(ctx, statement+` WHERE id = ? AND state = ?`, append(args, id, modelcall.Started)...)
 		if err != nil {
-			return fmt.Errorf("sqlite: end model call %q: %w", id, err)
+			return fmt.Errorf("persistence: end model call %q: %w", id, err)
 		}
 		open, err := rowsAffected(result)
 		if err == nil && !open {
-			err = fmt.Errorf("sqlite: model call %q is no longer open", id)
+			err = fmt.Errorf("persistence: model call %q is no longer open", id)
 		}
 		return err
 	})
@@ -146,7 +146,7 @@ func (db *database) abandonModelCalls(ctx context.Context, at time.Time, reason,
 		failure = CASE WHEN request IS NOT NULL THEN ? ELSE '' END
 		WHERE finished_at IS NULL AND `+selection, append([]any{modelcall.Unknown, at.UTC().UnixNano(), reason}, args...)...)
 	if err != nil {
-		return fmt.Errorf("sqlite: end open model calls: %w", err)
+		return fmt.Errorf("persistence: end open model calls: %w", err)
 	}
 	return nil
 }
@@ -188,14 +188,14 @@ func scanModelCall(row scanRow, further ...any) (modelcall.Record, error) {
 	columns := []any{&record.ID, &record.Kind, &record.Use, &record.Origin, &provider, &model, &effort,
 		&record.SessionID, &record.RunID, &record.ProjectID, &startedAt, &finishedAt, &firstOutput, &record.Failure}
 	if err := row.Scan(slices.Concat(columns, result.columns(), further)...); err != nil {
-		return modelcall.Record{}, fmt.Errorf("sqlite: scan model call: %w", err)
+		return modelcall.Record{}, fmt.Errorf("persistence: scan model call: %w", err)
 	}
 	var err error
 	if record.Selection, err = flamemodel.NewWithReasoningEffort(provider, model, effort); err != nil {
-		return modelcall.Record{}, fmt.Errorf("sqlite: model call %q: %w", record.ID, err)
+		return modelcall.Record{}, fmt.Errorf("persistence: model call %q: %w", record.ID, err)
 	}
 	if record.Result, err = result.result(); err != nil {
-		return modelcall.Record{}, fmt.Errorf("sqlite: model call %q: %w", record.ID, err)
+		return modelcall.Record{}, fmt.Errorf("persistence: model call %q: %w", record.ID, err)
 	}
 	record.StartedAt = time.Unix(0, startedAt).UTC()
 	if finishedAt.Valid {
@@ -205,7 +205,7 @@ func scanModelCall(row scanRow, further ...any) (modelcall.Record, error) {
 		record.FirstOutput = new(time.Duration(firstOutput.Int64))
 	}
 	if err := record.Validate(); err != nil {
-		return modelcall.Record{}, fmt.Errorf("sqlite: model call %q: %w", record.ID, err)
+		return modelcall.Record{}, fmt.Errorf("persistence: model call %q: %w", record.ID, err)
 	}
 	return record, nil
 }
@@ -219,7 +219,7 @@ func (s *ModelCallStore) visit(ctx context.Context, query string, args []any, yi
 		return yield(record)
 	})
 	if err != nil {
-		return fmt.Errorf("sqlite: read model calls: %w", err)
+		return fmt.Errorf("persistence: read model calls: %w", err)
 	}
 	return nil
 }
@@ -262,7 +262,7 @@ func (s *ModelCallStore) Get(ctx context.Context, id string) (sessions.ModelCall
 			call.Exchange.Response, err = framevalue.ParseJSON([]byte(response.String))
 		}
 		if err != nil {
-			return call, false, fmt.Errorf("sqlite: read the exchange of model call %q: %w", id, err)
+			return call, false, fmt.Errorf("persistence: read the exchange of model call %q: %w", id, err)
 		}
 		return call, true, nil
 	})

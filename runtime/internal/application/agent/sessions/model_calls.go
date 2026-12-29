@@ -19,7 +19,7 @@ type RunUsage struct {
 
 func (u RunUsage) Validate() error {
 	if u.ContextTokens < 0 || u.ContextTokens > 0 && u.Reported == 0 {
-		return errors.New("sessions: context size has no call that reported it")
+		return errors.New("context size has no call that reported it")
 	}
 	return u.Summary.Validate()
 }

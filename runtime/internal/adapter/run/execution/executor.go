@@ -239,11 +239,11 @@ func (i *InteractionExecutor) Release(ctx context.Context, ref runs.ExecutorRef)
 		return nil
 	}
 
-	err = session.release(ctx)
-	if err == nil {
-		i.sessions.remove(session)
+	if err := session.release(ctx); err != nil {
+		return fmt.Errorf("execution: release interaction %q: %w", session.ref.ExecutorID, err)
 	}
-	return err
+	i.sessions.remove(session)
+	return nil
 }
 
 func (i *InteractionExecutor) RequestRootCancellation(

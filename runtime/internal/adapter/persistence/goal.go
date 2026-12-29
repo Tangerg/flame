@@ -48,7 +48,7 @@ func (g *GoalStore) Get(ctx context.Context, sessionID identity.SessionID) (goal
 		}
 		current, err = goal.CurrentOf(loaded)
 		if err != nil {
-			return fmt.Errorf("sqlite: own goal: %w", err)
+			return fmt.Errorf("persistence: own goal: %w", err)
 		}
 		return nil
 	})
@@ -71,7 +71,7 @@ func (g *GoalStore) Save(ctx context.Context, replacement goal.Replacement) (boo
 			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 			 ON CONFLICT(session_id) DO NOTHING`, snapshot.SessionID, snapshot.Objective, string(snapshot.Status), string(snapshot.ReasonCode), storedGoalReasonDetail(snapshot), snapshot.ModelSelection.Provider(), snapshot.ModelSelection.Model(), snapshot.ModelSelection.ReasoningEffort(), capabilities, author, snapshot.MaxModelCalls, snapshot.IncarnationID.String(), snapshot.Revision, snapshot.CreatedAt.UnixNano(), snapshot.UpdatedAt.UnixNano())
 			if execContextErr != nil {
-				return false, fmt.Errorf("sqlite: insert goal: %w", execContextErr)
+				return false, fmt.Errorf("persistence: insert goal: %w", execContextErr)
 			}
 			applied, execContextErr := rowsAffected(res)
 			if execContextErr != nil || !applied {
@@ -82,7 +82,7 @@ func (g *GoalStore) Save(ctx context.Context, replacement goal.Replacement) (boo
 		expectedIncarnation, committed := expected.IncarnationID()
 		expectedRevision, revisionCommitted := expected.Revision()
 		if !committed || !revisionCommitted {
-			return false, errors.New("sqlite: committed goal version lost identity")
+			return false, errors.New("persistence: committed goal version lost identity")
 		}
 		if snapshot.IncarnationID != expectedIncarnation {
 			applied, err := g.recordEnd(ctx, expected, goal.Revised, snapshot.CreatedAt)
@@ -93,7 +93,7 @@ func (g *GoalStore) Save(ctx context.Context, replacement goal.Replacement) (boo
 		res, err := g.db.connection(ctx).ExecContext(ctx, `UPDATE goals SET objective = ?, status = ?, reason_code = ?, reason_detail = ?, provider = ?, model = ?, reasoning_effort = ?, capabilities = ?, author = ?, max_model_calls=?, incarnation_id = ?, revision = ?, created_at = ?, updated_at = ?
 		 WHERE session_id = ? AND incarnation_id = ? AND revision = ?`, snapshot.Objective, string(snapshot.Status), string(snapshot.ReasonCode), storedGoalReasonDetail(snapshot), snapshot.ModelSelection.Provider(), snapshot.ModelSelection.Model(), snapshot.ModelSelection.ReasoningEffort(), capabilities, author, snapshot.MaxModelCalls, snapshot.IncarnationID.String(), snapshot.Revision, snapshot.CreatedAt.UnixNano(), snapshot.UpdatedAt.UnixNano(), snapshot.SessionID, expectedIncarnation.String(), expectedRevision)
 		if err != nil {
-			return false, fmt.Errorf("sqlite: save goal: %w", err)
+			return false, fmt.Errorf("persistence: save goal: %w", err)
 		}
 		applied, err := rowsAffected(res)
 		if err != nil || !applied {
@@ -109,7 +109,7 @@ func (g *GoalStore) Clear(ctx context.Context, sessionID identity.SessionID) err
 			return err
 		}
 		if _, err := g.db.connection(ctx).ExecContext(ctx, `DELETE FROM goals WHERE session_id = ?`, sessionID); err != nil {
-			return fmt.Errorf("sqlite: clear goal: %w", err)
+			return fmt.Errorf("persistence: clear goal: %w", err)
 		}
 		_, err := g.db.connection(ctx).ExecContext(ctx, `DELETE FROM goal_endings WHERE session_id=?`, sessionID)
 		return err
@@ -124,7 +124,7 @@ func (g *GoalStore) ClearIf(ctx context.Context, sessionID identity.SessionID, e
 		incarnationID, committed := expected.IncarnationID()
 		revision, revisionCommitted := expected.Revision()
 		if err := expected.Validate(); err != nil || !committed || !revisionCommitted || expected.SessionID() != sessionID {
-			return false, fmt.Errorf("sqlite: clear goal with invalid version: %w", errors.Join(err, goal.ErrInvalid))
+			return false, fmt.Errorf("persistence: clear goal with invalid version: %w", errors.Join(err, goal.ErrInvalid))
 		}
 		applied, err := g.recordEnd(ctx, expected, cause, at)
 		if err != nil || !applied {
@@ -132,7 +132,7 @@ func (g *GoalStore) ClearIf(ctx context.Context, sessionID identity.SessionID, e
 		}
 		res, err := g.db.connection(ctx).ExecContext(ctx, `DELETE FROM goals WHERE session_id = ? AND incarnation_id = ? AND revision = ?`, sessionID, incarnationID.String(), revision)
 		if err != nil {
-			return false, fmt.Errorf("sqlite: clear goal (cas): %w", err)
+			return false, fmt.Errorf("persistence: clear goal (cas): %w", err)
 		}
 		return rowsAffected(res)
 	})
@@ -143,7 +143,7 @@ func (g *GoalStore) List(ctx context.Context) ([]goal.Goal, error) {
 	err := g.db.read(ctx, func(ctx context.Context) error {
 		rows, err := g.db.connection(ctx).QueryContext(ctx, `SELECT session_id, objective, status, reason_code, reason_detail, provider, model, reasoning_effort, capabilities, author, max_model_calls, incarnation_id, revision, created_at, updated_at FROM goals`)
 		if err != nil {
-			return fmt.Errorf("sqlite: list goals: %w", err)
+			return fmt.Errorf("persistence: list goals: %w", err)
 		}
 		defer rows.Close()
 		var snapshots []goal.Snapshot
@@ -155,7 +155,7 @@ func (g *GoalStore) List(ctx context.Context) ([]goal.Goal, error) {
 			snapshots = append(snapshots, snapshot)
 		}
 		if err := rows.Err(); err != nil {
-			return fmt.Errorf("sqlite: list goals: %w", err)
+			return fmt.Errorf("persistence: list goals: %w", err)
 		}
 		out = make([]goal.Goal, 0, len(snapshots))
 		for _, snapshot := range snapshots {
@@ -191,15 +191,15 @@ func scanGoal(row scanRow) (goal.Snapshot, error) {
 		if errors.Is(err, sql.ErrNoRows) {
 			return goal.Snapshot{}, err
 		}
-		return goal.Snapshot{}, fmt.Errorf("sqlite: scan goal: %w", err)
+		return goal.Snapshot{}, fmt.Errorf("persistence: scan goal: %w", err)
 	}
 	selection, err := flamemodel.NewWithReasoningEffort(provider, model, reasoningEffort)
 	if err != nil {
-		return goal.Snapshot{}, fmt.Errorf("sqlite: decode goal model selection: %w", err)
+		return goal.Snapshot{}, fmt.Errorf("persistence: decode goal model selection: %w", err)
 	}
 	incarnation, err := goalref.ParseIncarnation(incarnationID)
 	if err != nil {
-		return goal.Snapshot{}, fmt.Errorf("sqlite: decode goal incarnation: %w", err)
+		return goal.Snapshot{}, fmt.Errorf("persistence: decode goal incarnation: %w", err)
 	}
 	snapshot := goal.Snapshot{Author: author, MaxModelCalls: maxModelCalls, SessionID: sessionID, Objective: objective, Status: goal.Status(status), ReasonCode: goalworkflow.GoalReasonCode(reasonCode), ModelSelection: selection, Capabilities: capabilities, IncarnationID: incarnation, Revision: revision, CreatedAt: time.Unix(0, createdAt).UTC(), UpdatedAt: time.Unix(0, updatedAt).UTC()}
 	switch snapshot.ReasonCode {
@@ -209,7 +209,7 @@ func scanGoal(row scanRow) (goal.Snapshot, error) {
 		snapshot.ReasonExplanation = reasonDetail
 	default:
 		if reasonDetail != "" {
-			return goal.Snapshot{}, fmt.Errorf("sqlite: goal reason %q carries detail", reasonCode)
+			return goal.Snapshot{}, fmt.Errorf("persistence: goal reason %q carries detail", reasonCode)
 		}
 	}
 	return snapshot, nil
@@ -240,7 +240,7 @@ func (g *GoalStore) usage(ctx context.Context, sessionID identity.SessionID, inc
 	args := []any{sessionID, incarnationID.String(), string(run.Finished)}
 	var used goal.Usage
 	if err := g.db.connection(ctx).QueryRowContext(ctx, `SELECT COUNT(*) `+charged, args...).Scan(&used.Runs); err != nil {
-		return goal.Usage{}, fmt.Errorf("sqlite: count goal runs: %w", err)
+		return goal.Usage{}, fmt.Errorf("persistence: count goal runs: %w", err)
 	}
 	err := g.db.eachRow(ctx, `WITH roots AS (SELECT root.run_id `+charged+`)
 		SELECT `+callResultColumns+` FROM model_calls AS m WHERE m.run_id IN (
@@ -253,7 +253,7 @@ func (g *GoalStore) usage(ctx context.Context, sessionID identity.SessionID, inc
 		return err
 	})
 	if err != nil {
-		return goal.Usage{}, fmt.Errorf("sqlite: add up goal usage: %w", err)
+		return goal.Usage{}, fmt.Errorf("persistence: add up goal usage: %w", err)
 	}
 	return used, nil
 }

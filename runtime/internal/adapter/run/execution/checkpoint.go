@@ -114,7 +114,11 @@ func decodeInteractionCheckpointPayload(payload []byte) (interactionCheckpointSt
 	if err := json.Unmarshal(payload, &wire, json.RejectUnknownMembers(true)); err != nil {
 		return interactionCheckpointState{}, fmt.Errorf("execution: decode interaction checkpoint: %w", err)
 	}
-	return wire.restore()
+	state, err := wire.restore()
+	if err != nil {
+		return interactionCheckpointState{}, fmt.Errorf("execution: restore interaction checkpoint: %w", err)
+	}
+	return state, nil
 }
 
 func (w interactionCheckpointPayloadWire) restore() (interactionCheckpointState, error) {
@@ -122,7 +126,7 @@ func (w interactionCheckpointPayloadWire) restore() (interactionCheckpointState,
 		return interactionCheckpointState{}, err
 	}
 	if w.Options == nil || w.Instructions == "" {
-		return interactionCheckpointState{}, errors.New("execution: frozen options and instructions are required")
+		return interactionCheckpointState{}, errors.New("frozen options and instructions are required")
 	}
 	if err := validateCapturedToolGroups(w.ToolGroups); err != nil {
 		return interactionCheckpointState{}, err
@@ -132,11 +136,11 @@ func (w interactionCheckpointPayloadWire) restore() (interactionCheckpointState,
 	}
 	handoff, err := decodeInteractionHandoff(w.Handoff)
 	if err != nil {
-		return interactionCheckpointState{}, fmt.Errorf("execution: interaction checkpoint handoff: %w", err)
+		return interactionCheckpointState{}, fmt.Errorf("interaction checkpoint handoff: %w", err)
 	}
 	pendingInputs, err := decodeInteractionPendingInputs(w.PendingInputs)
 	if err != nil {
-		return interactionCheckpointState{}, fmt.Errorf("execution: interaction checkpoint pending inputs: %w", err)
+		return interactionCheckpointState{}, fmt.Errorf("interaction checkpoint pending inputs: %w", err)
 	}
 	recoverableCalls, err := decodeRecoverableToolCalls(w.ToolCalls, handoff.progress)
 	if err != nil {
@@ -150,7 +154,7 @@ func (w interactionCheckpointPayloadWire) restore() (interactionCheckpointState,
 	if w.RestrictedTools != nil {
 		restrictions, err := tool.NewRestrictions(*w.RestrictedTools, false)
 		if err != nil {
-			return interactionCheckpointState{}, fmt.Errorf("execution: captured tool restrictions: %w", err)
+			return interactionCheckpointState{}, fmt.Errorf("captured tool restrictions: %w", err)
 		}
 		state.restrictedTools = &restrictions
 	}

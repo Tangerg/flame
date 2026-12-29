@@ -24,12 +24,12 @@ func (i Identity) Validate() error {
 	}
 	if i.Ref.source.kind == BuiltInKind {
 		if !i.Authority.IsZero() {
-			return errors.New("tool: a built-in tool has no authority of its own")
+			return errors.New("a built-in tool has no authority of its own")
 		}
 		return nil
 	}
 	if err := i.Authority.Validate(); err != nil {
-		return fmt.Errorf("tool: authority of the source: %w", err)
+		return fmt.Errorf("authority of the source: %w", err)
 	}
 	return nil
 }

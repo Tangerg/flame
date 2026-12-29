@@ -31,7 +31,7 @@ func validatePendingRunningItems(
 		_, belongsToDrainedTool := drainedItems[item.ID()]
 		if !belongsToInterrupt && !belongsToDrainedTool {
 			return fmt.Errorf(
-				"runs: validate parked run tree %q: running item %q in run %q has no matching interrupt or drained tool",
+				"validate parked run tree %q: running item %q in run %q has no matching interrupt or drained tool",
 				rootRunID,
 				item.ID(),
 				item.RunID(),
@@ -52,7 +52,7 @@ func validatePendingContinuationTools(
 			return err
 		}
 		if _, err := drainedToolItem(itemsByID, continuation.RunID, drained); err != nil {
-			return fmt.Errorf("runs: validate parked run tree %q: %w", rootRunID, err)
+			return fmt.Errorf("validate parked run tree %q: %w", rootRunID, err)
 		}
 	}
 	return nil
@@ -67,7 +67,7 @@ func claimPendingItem(
 ) error {
 	if previous, duplicate := claimedItems[itemID]; duplicate {
 		return fmt.Errorf(
-			"runs: validate parked run tree %q: item %q in run %q is both %s and %s",
+			"validate parked run tree %q: item %q in run %q is both %s and %s",
 			rootRunID,
 			itemID,
 			runID,

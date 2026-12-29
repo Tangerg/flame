@@ -181,7 +181,7 @@ func presentGoalSlot(slot goal.Slot) (*protocol.GoalSlot, error) {
 func presentGoal(g goal.Goal, historyID string) (*protocol.Goal, error) {
 	status, ok := presentGoalStatus(g.Status())
 	if !ok {
-		return nil, fmt.Errorf("goals: unsupported status %q", g.Status())
+		return nil, fmt.Errorf("delivery: unsupported goal status %q", g.Status())
 	}
 	snapshot := g.Snapshot()
 	result := &protocol.Goal{

@@ -91,7 +91,7 @@ func (c *QueryCoordinator) requestSet(ctx context.Context, root RunRecord) (Requ
 		items[open.ItemID] = item
 	}
 	if _, err := pending.ProjectInterrupts(items); err != nil {
-		return RequestSet{}, err
+		return RequestSet{}, fmt.Errorf("sessions: requests of run %q: %w", root.ID(), err)
 	}
 	for _, open := range pending.Interrupts {
 		request := Request{Item: items[open.ItemID]}

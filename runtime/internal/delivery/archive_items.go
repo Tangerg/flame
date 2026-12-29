@@ -19,10 +19,24 @@ type blobReader struct {
 	used map[string]bool
 }
 
+func newBlobReader(entries []protocol.ArchiveBlob) (blobReader, error) {
+	reader := blobReader{data: make(map[string]protocol.ArchiveBlob, len(entries)), used: make(map[string]bool, len(entries))}
+	for _, entry := range entries {
+		if _, repeated := reader.data[entry.SHA256]; repeated {
+			return blobReader{}, fmt.Errorf("repeated archive blob %q", entry.SHA256)
+		}
+		if entry.SHA256 != protocol.ContentDigest(entry.Data) || entry.Bytes != strconv.Itoa(len(entry.Data)) || entry.MediaType == "" {
+			return blobReader{}, fmt.Errorf("invalid archive blob %q", entry.SHA256)
+		}
+		reader.data[entry.SHA256] = entry
+	}
+	return reader, nil
+}
+
 func (b blobReader) read(hash string) ([]byte, error) {
 	entry, ok := b.data[hash]
 	if !ok {
-		return nil, errors.New("missing archive blob")
+		return nil, fmt.Errorf("missing archive blob %q", hash)
 	}
 	b.used[hash] = true
 	return entry.Data, nil
@@ -45,14 +59,14 @@ func (b blobReader) blocks(values []protocol.Block) ([]transcript.ContentBlock, 
 			if ref == nil || ref.Ref != ref.SHA256 || !ref.ExpiresAt.IsZero() || ref.Purpose != "attachment" || ref.Source != nil {
 				return nil, errors.New("invalid attachment reference")
 			}
-			bytes, err := b.read(ref.SHA256)
+			data, err := b.read(ref.SHA256)
 			if err != nil {
 				return nil, err
 			}
-			if ref.Bytes != strconv.Itoa(len(bytes)) {
+			if ref.Bytes != strconv.Itoa(len(data)) {
 				return nil, errors.New("attachment byte count differs")
 			}
-			block = transcript.ContentBlock{Kind: transcript.AttachmentContent, Bytes: bytes, MediaType: ref.MediaType, Name: ref.Name}
+			block = transcript.ContentBlock{Kind: transcript.AttachmentContent, Bytes: data, MediaType: ref.MediaType, Name: ref.Name}
 			if value.Kind == protocol.BlockImage {
 				block.Kind = transcript.ImageContent
 				block.Label = value.Label
@@ -94,176 +108,245 @@ func (b blobReader) assistantBlocks(item protocol.ArchiveItem) ([]transcript.Con
 	return append(blocks, rest...), err
 }
 
+// archiveItems restores the items of an archive in their recorded order. Every
+// input, tool result and blob of the archive must belong to one of them.
+type archiveItems struct {
+	out        *sessions.Snapshot
+	runs       map[string]run.Run
+	blobs      blobReader
+	inputs     map[string]*sessions.InputRecord
+	results    map[string]protocol.ArchiveResult
+	children   map[string][]identity.RunID
+	ordinal    int64
+	latest     map[identity.RunID]identity.ItemID // by strand
+	referenced *archiveBlobs
+	projection itemProjection
+}
+
 func restoreArchiveItems(out *sessions.Snapshot, art protocol.Archive, runs map[string]run.Run) error {
-	blobs := blobReader{data: make(map[string]protocol.ArchiveBlob), used: make(map[string]bool)}
-	for _, entry := range art.Blobs {
-		if _, ok := blobs.data[entry.SHA256]; ok || entry.SHA256 != protocol.ContentDigest(entry.Data) || entry.Bytes != strconv.Itoa(len(entry.Data)) || entry.MediaType == "" {
-			return errors.New("invalid or repeated archive blob")
-		}
-		blobs.data[entry.SHA256] = entry
+	blobs, err := newBlobReader(art.Blobs)
+	if err != nil {
+		return err
 	}
-	inputs := make(map[string]*sessions.InputRecord)
-	openings := make(map[string]string)
-	out.Inputs = make([]sessions.InputRecord, len(art.Inputs))
-	var seq int64
-	for i, value := range art.Inputs {
-		d := value.Delivery
-		r, ok := runs[d.RootRunID]
-		if !ok || !r.Lineage().IsRoot() || inputs[d.UserItemID] != nil {
-			return errors.New("invalid input ownership")
-		}
-		record, err := blobs.input(value, r)
-		if err != nil {
-			return err
-		}
-		if record.Sequence <= seq {
-			return errors.New("invalid input order")
-		}
-		seq = record.Sequence
-		if d.Origin == protocol.DeliveryOpening {
-			if openings[d.RootRunID] != "" {
-				return errors.New("duplicate opening")
-			}
-			openings[d.RootRunID] = d.UserItemID
-		}
-		out.Inputs[i] = record
-		inputs[d.UserItemID] = &out.Inputs[i]
+	referenced := &archiveBlobs{}
+	items := &archiveItems{
+		out: out, runs: runs, blobs: blobs,
+		inputs:   make(map[string]*sessions.InputRecord, len(art.Inputs)),
+		results:  make(map[string]protocol.ArchiveResult, len(art.ToolResults)),
+		children: make(map[string][]identity.RunID),
+		latest:   make(map[identity.RunID]identity.ItemID),
+
+		referenced: referenced,
+		projection: itemProjection{reference: referenced.reference, children: true},
 	}
-	children := map[string][]identity.RunID{}
-	for _, r := range art.Runs {
-		if r.OpeningItemID != openings[r.ID] {
-			return errors.New("inconsistent opening item")
-		}
-		if r.SpawnedByItemID != "" {
-			children[r.SpawnedByItemID] = append(children[r.SpawnedByItemID], runs[r.ID].ID())
-		}
+	openings, err := items.collectInputs(art.Inputs)
+	if err != nil {
+		return err
 	}
-	results := map[string]protocol.ArchiveResult{}
+	if err := items.collectChildren(art.Runs, openings); err != nil {
+		return err
+	}
 	for _, result := range art.ToolResults {
-		if _, ok := results[result.ItemID]; ok {
-			return errors.New("duplicate tool evidence")
+		if _, duplicate := items.results[result.ItemID]; duplicate {
+			return fmt.Errorf("item %q: duplicate tool evidence", result.ItemID)
 		}
-		results[result.ItemID] = result
+		items.results[result.ItemID] = result
 	}
-	var ordinal int64
-	prior := map[string]identity.ItemID{}
-	verifier := archiveBlobs{}
-	projection := itemProjection{reference: verifier.reference, children: true}
 	for _, value := range art.Items {
-		if value.Kind != protocol.ItemAssistant && len(value.Citations) != 0 || (value.Kind == protocol.ItemCompaction) != (value.Compaction != nil) {
-			return errors.New("archive evidence belongs to a different item kind")
+		if err := items.restore(value); err != nil {
+			return fmt.Errorf("item %q: %w", value.ID, err)
 		}
-		r, ok := runs[value.RunID]
-		if !ok {
-			return errors.New("item refers to an unknown run")
+	}
+	return items.settle()
+}
+
+// collectInputs returns the item that opened each root run.
+func (a *archiveItems) collectInputs(values []protocol.InputRecord) (map[string]string, error) {
+	openings := make(map[string]string)
+	a.out.Inputs = make([]sessions.InputRecord, len(values))
+	var sequence int64
+	for i, value := range values {
+		delivery := value.Delivery
+		record, err := a.input(value)
+		if err == nil && record.Sequence <= sequence {
+			err = errors.New("invalid order")
 		}
-		order, err := archiveNumber(value.Ordinal)
-		if err != nil || order <= ordinal {
-			return errors.New("invalid item order")
+		if err == nil && delivery.Origin == protocol.DeliveryOpening && openings[delivery.RootRunID] != "" {
+			err = errors.New("duplicate opening")
 		}
-		ordinal = order
-		revision, err := archiveNumber(value.Revision)
-		if err != nil || revision == 0 {
-			return errors.New("invalid item revision")
+		if err != nil {
+			return nil, fmt.Errorf("input %q: %w", delivery.UserItemID, err)
 		}
-		if value.State == protocol.ItemOpen || value.FinishedAt.IsZero() || value.FinishedAt.Before(value.CreatedAt) {
-			return errors.New("invalid item settlement")
+		sequence = record.Sequence
+		if delivery.Origin == protocol.DeliveryOpening {
+			openings[delivery.RootRunID] = delivery.UserItemID
 		}
-		itemID, err := identity.ParseItem(value.ID)
+		a.out.Inputs[i] = record
+		a.inputs[delivery.UserItemID] = &a.out.Inputs[i]
+	}
+	return openings, nil
+}
+
+func (a *archiveItems) input(value protocol.InputRecord) (sessions.InputRecord, error) {
+	root, found := a.runs[value.Delivery.RootRunID]
+	if !found || !root.Lineage().IsRoot() || a.inputs[value.Delivery.UserItemID] != nil {
+		return sessions.InputRecord{}, errors.New("invalid ownership")
+	}
+	return a.blobs.input(value, root)
+}
+
+func (a *archiveItems) collectChildren(records []protocol.ArchiveRun, openings map[string]string) error {
+	for _, record := range records {
+		if record.OpeningItemID != openings[record.ID] {
+			return fmt.Errorf("run %q: inconsistent opening item", record.ID)
+		}
+		if record.SpawnedByItemID != "" {
+			a.children[record.SpawnedByItemID] = append(a.children[record.SpawnedByItemID], a.runs[record.ID].ID())
+		}
+	}
+	return nil
+}
+
+func (a *archiveItems) restore(value protocol.ArchiveItem) error {
+	if value.Kind != protocol.ItemAssistant && len(value.Citations) != 0 || (value.Kind == protocol.ItemCompaction) != (value.Compaction != nil) {
+		return errors.New("evidence belongs to a different item kind")
+	}
+	owner, found := a.runs[value.RunID]
+	if !found {
+		return fmt.Errorf("unknown run %q", value.RunID)
+	}
+	row, err := a.row(value)
+	if err != nil {
+		return err
+	}
+	if value.State == protocol.ItemOpen || value.FinishedAt.IsZero() || value.FinishedAt.Before(value.CreatedAt) {
+		return errors.New("invalid settlement")
+	}
+	itemID, err := identity.ParseItem(value.ID)
+	if err != nil {
+		return err
+	}
+	// Roots continue one conversation. A child has its own.
+	var strand identity.RunID
+	if owner.Lineage().IsChild() {
+		strand = owner.ID()
+	}
+	if value.Kind == protocol.ItemCompaction {
+		row.ThroughItemID = a.latest[strand]
+	}
+	snapshot := transcript.ItemSnapshot{
+		Identity: transcript.ItemIdentity{SessionID: a.out.Session.ID(), RunID: owner.ID(), ItemID: itemID, OccurredAt: value.CreatedAt},
+		Status:   transcript.ItemCompleted,
+	}
+	if value.State == protocol.ItemFailed || value.State == protocol.ItemCanceled {
+		snapshot.Status = transcript.ItemIncomplete
+	}
+	if err := restoreArchiveDecision(&snapshot, value); err != nil {
+		return err
+	}
+	if err := a.restoreBody(&snapshot, value, row.Delivery); err != nil {
+		return err
+	}
+	row.Item, err = transcript.RestoreItem(snapshot)
+	if err != nil {
+		return err
+	}
+	// The same projection as items.get checks the cross-links, decisions,
+	// submitted arguments, result bytes and displayed terminal state.
+	check, err := a.projection.publicItem(context.Background(), row)
+	if err != nil {
+		return err
+	}
+	if !equivalentJSON(check.Body, value.Body) || check.State != value.State || check.Kind != value.Kind || !check.FinishedAt.Equal(value.FinishedAt) {
+		return errors.New("does not match the recorded evidence")
+	}
+	a.latest[strand] = itemID
+	a.out.Items = append(a.out.Items, row.Item)
+	return nil
+}
+
+// row places an item and takes the input that a user message delivers.
+func (a *archiveItems) row(value protocol.ArchiveItem) (sessions.ItemRecord, error) {
+	order, err := archiveNumber(value.Ordinal)
+	if err != nil || order <= a.ordinal {
+		return sessions.ItemRecord{}, errors.New("invalid order")
+	}
+	a.ordinal = order
+	revision, err := archiveNumber(value.Revision)
+	if err != nil || revision == 0 {
+		return sessions.ItemRecord{}, errors.New("invalid revision")
+	}
+	row := sessions.ItemRecord{Revision: revision, Children: a.children[value.ID]}
+	row.Position.Ordinal = order
+	input := a.inputs[value.ID]
+	switch {
+	case value.Kind != protocol.ItemUser && input != nil:
+		return sessions.ItemRecord{}, errors.New("input identity collides with another item")
+	case value.Kind == protocol.ItemUser:
+		if input == nil || input.RootRunID != a.runs[value.RunID].ID() || !input.AppliedAt.Equal(value.CreatedAt) {
+			return sessions.ItemRecord{}, errors.New("user message has no matching admitted input")
+		}
+		row.Delivery = input
+		delete(a.inputs, value.ID)
+	}
+	return row, nil
+}
+
+func (a *archiveItems) restoreBody(snapshot *transcript.ItemSnapshot, value protocol.ArchiveItem, delivery *sessions.InputRecord) error {
+	switch value.Kind {
+	case protocol.ItemUser:
+		snapshot.Body = transcript.UserMessageBody{Origin: delivery.Origin, Content: delivery.Blocks}
+		return nil
+	case protocol.ItemAssistant:
+		blocks, err := a.blobs.assistantBlocks(value)
 		if err != nil {
 			return err
 		}
-		snap := transcript.ItemSnapshot{Identity: transcript.ItemIdentity{SessionID: out.Session.ID(), RunID: r.ID(), ItemID: itemID, OccurredAt: value.CreatedAt}, Status: transcript.ItemCompleted}
-		if value.State == protocol.ItemFailed || value.State == protocol.ItemCanceled {
-			snap.Status = transcript.ItemIncomplete
+		phase, known := messagePhases.domain(value.Body.Phase)
+		if !known {
+			return errors.New("invalid response phase")
 		}
-		row := sessions.ItemRecord{Revision: revision, Children: children[value.ID]}
-		row.Position.Ordinal = order
-		strand := "root"
-		if !r.Lineage().IsRoot() {
-			strand = value.RunID
-		}
-		if input := inputs[value.ID]; input != nil && value.Kind != protocol.ItemUser {
-			return errors.New("input identity collides with another item")
-		}
-		if err := restoreArchiveDecision(&snap, value); err != nil {
-			return err
-		}
-		switch value.Kind {
-		case protocol.ItemUser:
-			delivery := inputs[value.ID]
-			if delivery == nil || delivery.RootRunID != r.ID() || !delivery.AppliedAt.Equal(value.CreatedAt) {
-				return errors.New("user message has no matching admitted input")
-			}
-			row.Delivery = delivery
-			snap.Body = transcript.UserMessageBody{Origin: delivery.Origin, Content: delivery.Blocks}
-			delete(inputs, value.ID)
-		case protocol.ItemAssistant:
-			blocks, err := blobs.assistantBlocks(value)
+		snapshot.Body = transcript.AgentMessageBody{Phase: phase, Content: blocks}
+		return nil
+	case protocol.ItemCompaction:
+		compaction := conversation.Compaction{Summary: value.Body.Summary, CoveredMessages: value.Compaction.CoveredMessages}
+		for index, encoded := range value.Compaction.Replay {
+			message, err := restoreArchiveMessage(encoded)
 			if err != nil {
-				return err
+				return fmt.Errorf("replayed message %d: %w", index, err)
 			}
-			phase, ok := messagePhases.domain(value.Body.Phase)
-			if !ok {
-				return errors.New("invalid response phase")
-			}
-			snap.Body = transcript.AgentMessageBody{Phase: phase, Content: blocks}
-		case protocol.ItemCompaction:
-			row.ThroughItemID = prior[strand]
-			compaction := conversation.Compaction{Summary: value.Body.Summary, CoveredMessages: value.Compaction.CoveredMessages}
-			for _, encoded := range value.Compaction.Replay {
-				message, err := restoreArchiveMessage(encoded)
-				if err != nil {
-					return fmt.Errorf("compaction %q: %w", value.ID, err)
-				}
-				compaction.Replay = append(compaction.Replay, message)
-			}
-			snap.Body = transcript.CompactionBody{Compaction: compaction}
-		case protocol.ItemQuestion, protocol.ItemPlanReview:
-			snap.Status = transcript.ItemCompleted
-			if err := restoreArchivePrompt(&snap, value); err != nil {
-				return err
-			}
-		case protocol.ItemTool:
-			result, ok := results[value.ID]
-			if !ok {
-				return errors.New("missing archived invocation")
-			}
-			delete(results, value.ID)
-			if err := blobs.restoreTool(&snap, value, result, out); err != nil {
-				return err
-			}
-		default:
-			return errors.New("unsupported archive item kind")
+			compaction.Replay = append(compaction.Replay, message)
 		}
-		restored, err := transcript.RestoreItem(snap)
-		if err != nil {
-			return err
+		snapshot.Body = transcript.CompactionBody{Compaction: compaction}
+		return nil
+	case protocol.ItemQuestion, protocol.ItemPlanReview:
+		snapshot.Status = transcript.ItemCompleted
+		return restoreArchivePrompt(snapshot, value)
+	case protocol.ItemTool:
+		result, found := a.results[value.ID]
+		if !found {
+			return errors.New("missing archived invocation")
 		}
-		row.Item = restored
-		// The same projection as items.get checks the cross-links, decisions,
-		// submitted arguments, result bytes and displayed terminal state.
-		check, err := projection.publicItem(context.Background(), row)
-		if err != nil {
-			return err
-		}
-		if !equivalentJSON(check.Body, value.Body) || check.State != value.State || check.Kind != value.Kind || !check.FinishedAt.Equal(value.FinishedAt) {
-			return fmt.Errorf("item %q does not match the recorded evidence", value.ID)
-		}
-		prior[strand] = itemID
-		out.Items = append(out.Items, restored)
+		delete(a.results, value.ID)
+		return a.blobs.restoreTool(snapshot, value, result, a.out)
+	default:
+		return errors.New("unsupported item kind")
 	}
-	for _, entry := range inputs {
-		if !entry.AppliedAt.IsZero() {
-			return errors.New("missing applied message")
+}
+
+// settle refuses evidence that no item has claimed.
+func (a *archiveItems) settle() error {
+	for _, input := range a.out.Inputs {
+		if _, unclaimed := a.inputs[input.ItemID.String()]; unclaimed && !input.AppliedAt.IsZero() {
+			return fmt.Errorf("input %q: missing applied message", input.ItemID)
 		}
 	}
-	for _, blob := range verifier.values {
-		if _, err := blobs.read(blob.SHA256); err != nil {
+	for _, blob := range a.referenced.values {
+		if _, err := a.blobs.read(blob.SHA256); err != nil {
 			return err
 		}
 	}
-	if len(blobs.used) != len(blobs.data) || len(results) != 0 {
+	if len(a.blobs.used) != len(a.blobs.data) || len(a.results) != 0 {
 		return errors.New("orphaned archive evidence")
 	}
 	return nil
@@ -281,7 +364,7 @@ func (b blobReader) input(value protocol.InputRecord, r run.Run) (sessions.Input
 	rec.Outcome, _ = r.Outcome()
 	rec.Sequence, err = archiveNumber(d.Sequence)
 	if err != nil || d.AcceptedAt.IsZero() {
-		return rec, errors.New("invalid input admission")
+		return rec, errors.New("invalid admission")
 	}
 	switch d.Origin {
 	case protocol.DeliveryOpening:
@@ -291,7 +374,7 @@ func (b blobReader) input(value protocol.InputRecord, r run.Run) (sessions.Input
 	case protocol.DeliverySteer:
 		rec.Origin = transcript.UserInputSteer
 	default:
-		return rec, errors.New("invalid input origin")
+		return rec, errors.New("invalid origin")
 	}
 	if d.Disposition == protocol.InputApplied {
 		rec.AppliedAt = d.ResolvedAt
@@ -303,11 +386,11 @@ func (b blobReader) input(value protocol.InputRecord, r run.Run) (sessions.Input
 		rec.Evidence = sessions.InputDispatched
 	}
 	if !equivalentJSON(d, presentDelivery(rec)) {
-		return rec, errors.New("invalid input disposition")
+		return rec, errors.New("invalid disposition")
 	}
 	rec.Blocks, err = b.blocks(value.Blocks)
 	if err != nil || len(rec.Blocks) == 0 {
-		return rec, errors.New("invalid admitted input")
+		return rec, errors.New("invalid content")
 	}
 	for _, block := range rec.Blocks {
 		if err := block.ValidateUserInput(); err != nil {

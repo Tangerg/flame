@@ -111,7 +111,7 @@ func (c *Cancellations) acceptedSubtreeRevival(ctx context.Context, accepted Acc
 	}
 	root, found := runByID(tree, accepted.RootRunID())
 	if !found {
-		return acceptedSubtreeRevival{}, errors.New("runs: accepted cancellation root is missing")
+		return acceptedSubtreeRevival{}, errors.New("accepted cancellation root is missing")
 	}
 	return acceptedSubtreeRevival{accepted: accepted, session: sess, tree: tree, root: root}, nil
 }
@@ -122,7 +122,7 @@ func (c *Cancellations) prepareAcceptedSubtreeRevival(ctx context.Context, reviv
 	ending, _ := target.Ending()
 	canceled, decided := ending.(run.Canceled)
 	if !found || !decided || target.Lineage().RootRunID() != revival.root.ID() {
-		return errors.New("runs: accepted cancellation target is missing its terminal decision")
+		return errors.New("accepted cancellation target is missing its terminal decision")
 	}
 	rootMember := accepted.Pending.Root()
 	checkpoint, err := c.checkpoints.ReadWaitingCheckpoint(ctx, rootMember.MemberID)
@@ -138,7 +138,7 @@ func (c *Cancellations) prepareAcceptedSubtreeRevival(ctx context.Context, reviv
 		return err
 	}
 	if err := c.releases.Release(ctx, revival.request.ExecutorRef()); err != nil && !errors.Is(err, ErrExecutorNotLive) {
-		return fmt.Errorf("runs: retire original executor before accepted cancellation revival: %w", err)
+		return fmt.Errorf("retire original executor before accepted cancellation revival: %w", err)
 	}
 	return nil
 }
@@ -149,7 +149,7 @@ func (c *Cancellations) reviveWaitingSubtreeCancellation(ctx context.Context, re
 		return err
 	}
 	if !found {
-		return errors.New("runs: accepted waiting cancellation lost its surviving boundary")
+		return errors.New("accepted waiting cancellation lost its surviving boundary")
 	}
 	if err := validatePendingRunTree(pending, revival.tree); err != nil {
 		return err

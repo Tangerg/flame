@@ -113,38 +113,27 @@ func (p Pending) Validate() error {
 	return err
 }
 
-func (p Pending) ValidateForRoot(expectedRootRunID identity.RunID) error {
-	if err := p.Validate(); err != nil {
-		return err
-	}
-	return p.requireRoot(expectedRootRunID)
-}
-
 func (p Pending) requireRoot(expectedRootRunID identity.RunID) error {
 	if p.Root().RunID != expectedRootRunID {
-		return fmt.Errorf(
-			"interrupts: pending root %q does not match requested identity %q",
-			p.Root().RunID,
-			expectedRootRunID,
-		)
+		return fmt.Errorf("pending root %q does not match requested identity %q", p.Root().RunID, expectedRootRunID)
 	}
 	return nil
 }
 
 func (p Pending) validatedMembers() (map[string]Continuation, error) {
 	if err := instant.Validate(p.CreatedAt); err != nil {
-		return nil, fmt.Errorf("interrupts: pending creation time: %w", err)
+		return nil, fmt.Errorf("pending creation time: %w", err)
 	}
 	if err := ValidateExecutor(p.ExecutorID); err != nil {
-		return nil, fmt.Errorf("interrupts: pending: %w", err)
+		return nil, fmt.Errorf("pending: %w", err)
 	}
 	switch {
 	case p.CreatedAt.IsZero() || p.CreatedAt.Location() != time.UTC:
-		return nil, errors.New("interrupts: pending creation time is required in UTC")
+		return nil, errors.New("pending creation time is required in UTC")
 	case len(p.Interrupts) == 0:
-		return nil, errors.New("interrupts: pending set has no interrupts")
+		return nil, errors.New("pending set has no interrupts")
 	case len(p.Continuations) == 0:
-		return nil, errors.New("interrupts: pending set has no continuations")
+		return nil, errors.New("pending set has no continuations")
 	}
 
 	members := make(map[string]Continuation, len(p.Continuations))
@@ -152,13 +141,13 @@ func (p Pending) validatedMembers() (map[string]Continuation, error) {
 	toolCalls := make(map[memberToolCallIdentity]struct{})
 	for index, member := range p.Continuations {
 		if err := member.Validate(); err != nil {
-			return nil, fmt.Errorf("interrupts: continuation[%d]: %w", index, err)
+			return nil, fmt.Errorf("pending continuation[%d]: %w", index, err)
 		}
 		if _, duplicate := members[member.MemberID]; duplicate {
-			return nil, fmt.Errorf("interrupts: duplicate continuation member %q", member.MemberID)
+			return nil, fmt.Errorf("pending set repeats member %q", member.MemberID)
 		}
 		if _, duplicate := runIDs[member.RunID]; duplicate {
-			return nil, fmt.Errorf("interrupts: duplicate continuation run %q", member.RunID)
+			return nil, fmt.Errorf("pending set repeats run %q", member.RunID)
 		}
 		members[member.MemberID] = member
 		runIDs[member.RunID] = struct{}{}
@@ -171,30 +160,30 @@ func (p Pending) validatedMembers() (map[string]Continuation, error) {
 	requests := make(map[inputRequestKey]struct{}, len(p.Interrupts))
 	for index, open := range p.Interrupts {
 		if err := open.ItemID.Validate(); err != nil {
-			return nil, fmt.Errorf("interrupts: interrupt[%d] item: %w", index, err)
+			return nil, fmt.Errorf("pending interrupt[%d] item: %w", index, err)
 		}
 		if _, found := members[open.MemberID]; !found {
-			return nil, fmt.Errorf("interrupts: item %q names unknown member %q", open.ItemID, open.MemberID)
+			return nil, fmt.Errorf("interrupt item %q names unknown member %q", open.ItemID, open.MemberID)
 		}
 		if err := validateRequest(open.RequestID); err != nil {
-			return nil, fmt.Errorf("interrupts: item %q: %w", open.ItemID, err)
+			return nil, fmt.Errorf("interrupt item %q: %w", open.ItemID, err)
 		}
 		if _, duplicate := items[open.ItemID]; duplicate {
-			return nil, fmt.Errorf("interrupts: duplicate interrupt item %q", open.ItemID)
+			return nil, fmt.Errorf("pending set repeats interrupt item %q", open.ItemID)
 		}
 		request := inputRequestIdentity(open.MemberID, open.RequestID)
 		if _, duplicate := requests[request]; duplicate {
-			return nil, fmt.Errorf("interrupts: member %q repeats input request %q", open.MemberID, open.RequestID)
+			return nil, fmt.Errorf("member %q repeats input request %q", open.MemberID, open.RequestID)
 		}
 		items[open.ItemID] = struct{}{}
 		requests[request] = struct{}{}
 		if review := open.Approval; review != nil {
 			if err := review.validate(); err != nil {
-				return nil, fmt.Errorf("interrupts: approval item %q: %w", open.ItemID, err)
+				return nil, fmt.Errorf("approval item %q: %w", open.ItemID, err)
 			}
 			call := memberToolCallIdentity{open.MemberID, review.ToolCallID}
 			if _, taken := toolCalls[call]; taken {
-				return nil, fmt.Errorf("interrupts: member %q tool call %q is already claimed", open.MemberID, review.ToolCallID)
+				return nil, fmt.Errorf("member %q tool call %q is already claimed", open.MemberID, review.ToolCallID)
 			}
 			toolCalls[call] = struct{}{}
 		}

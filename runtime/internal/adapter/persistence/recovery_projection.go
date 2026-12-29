@@ -23,19 +23,19 @@ func (s *RecoveryStore) ListRecoveryCandidates(ctx context.Context) ([]run.Run, 
 		  WHERE r.`+nonTerminalRunPredicate+withoutAcceptedContinuation+`
 		  ORDER BY r.created_at, r.run_id`)
 		if err != nil {
-			return nil, fmt.Errorf("sqlite: list non-terminal runs: %w", err)
+			return nil, fmt.Errorf("persistence: list non-terminal runs: %w", err)
 		}
 		defer rows.Close()
 		var runs []run.Run
 		for rows.Next() {
 			scanned, err := scanRunForRecovery(rows)
 			if err != nil {
-				return nil, fmt.Errorf("sqlite: list non-terminal runs: %w", err)
+				return nil, fmt.Errorf("persistence: list non-terminal runs: %w", err)
 			}
 			runs = append(runs, scanned)
 		}
 		if err := rows.Err(); err != nil {
-			return nil, fmt.Errorf("sqlite: list non-terminal runs: %w", err)
+			return nil, fmt.Errorf("persistence: list non-terminal runs: %w", err)
 		}
 		return runs, nil
 	})

@@ -7,7 +7,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
-var errInvalidLineage = errors.New("run: invalid lineage")
+var errInvalidLineage = errors.New("invalid lineage")
 
 type Lineage struct {
 	spawnedByItemID identity.ItemID
