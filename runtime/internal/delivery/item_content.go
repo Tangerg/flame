@@ -82,7 +82,7 @@ func (h *handler) readItemContent(ctx context.Context, ref string) (operation.St
 				}
 				return empty, err
 			}
-			blocks = input.Blocks
+			blocks = input.Body.Content
 		}
 		if source.Part >= len(blocks) {
 			return empty, ErrContentGone

@@ -100,7 +100,7 @@ func encodeRollback(ctx context.Context, content operation.ContentStore, owner s
 			ref, err := publishFor(ctx, content, owner, source, protocol.ContentDraft, name, media, data, expires)
 			return &ref, err
 		}}
-		blocks, err := project.blocks(ctx, protocol.SessionKey{}, opening.ItemID.String(), opening.Blocks)
+		blocks, err := project.blocks(ctx, protocol.SessionKey{}, opening.ItemID.String(), opening.Body.Content)
 		if err != nil {
 			return nil, err
 		}

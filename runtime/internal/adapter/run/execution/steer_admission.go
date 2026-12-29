@@ -2,24 +2,20 @@ package execution
 
 import (
 	"errors"
-	"maps"
-	"slices"
-	"strings"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	scoperun "github.com/Tangerg/scope/agent/run"
 )
 
-func (i *interactionSession) admittedSteers(change treeChange) ([]runs.CommandAcceptance, error) {
-	i.state.mu.Lock()
-	pending := maps.Clone(i.state.pendingInputs)
-	i.state.mu.Unlock()
-	var accepted []runs.CommandAcceptance
+func (i *interactionSession) admittedSteers(change treeChange) ([]runs.PreparedSteer, error) {
+	var accepted []runs.PreparedSteer
 	for _, admission := range change.records[scoperun.SignalAdmitted]() {
 		if admission.Process != i.rootID {
 			continue
 		}
-		steer, found := pending[admission.Signal.ID()].(runs.PreparedSteer)
+		i.state.mu.Lock()
+		steer, found := i.state.pendingInputs[admission.Signal.ID()].(runs.PreparedSteer)
+		i.state.mu.Unlock()
 		if !found {
 			continue
 		}
@@ -31,8 +27,7 @@ func (i *interactionSession) admittedSteers(change treeChange) ([]runs.CommandAc
 		if got.ID() != expected.ID() || got.Wait() != expected.Wait() || !got.Payload().Equal(expected.Payload()) {
 			return nil, errors.New("execution: steer differs from its admission")
 		}
-		accepted = append(accepted, steer.Acceptance())
+		accepted = append(accepted, steer)
 	}
-	slices.SortFunc(accepted, func(a, b runs.CommandAcceptance) int { return strings.Compare(a.Key, b.Key) })
 	return accepted, nil
 }

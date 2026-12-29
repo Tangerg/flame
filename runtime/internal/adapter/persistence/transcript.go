@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/identity"
@@ -18,117 +19,134 @@ func newTranscriptStore(db *database) *TranscriptStore {
 }
 
 func (t *TranscriptStore) AppendItem(ctx context.Context, item transcript.Item) error {
-	return t.writeItem(ctx, item, appendPrecondition(), nil)
-}
-
-// A racing continuation's newer completion can never be overwritten by a
-// cancellation built from an older parked projection.
-func (t *TranscriptStore) ReplaceItem(ctx context.Context, change transcript.Replacement) error {
-	return t.writeItem(ctx, change.State(), replacePrecondition(change.Expected()), change.ToolResult())
-}
-
-func (t *TranscriptStore) SettleItem(ctx context.Context, settlement transcript.Replacement) error {
-	return t.writeItem(ctx, settlement.State(), settlePrecondition(settlement.Expected()), settlement.ToolResult())
-}
-
-type itemPrecondition struct {
-	expected     *transcript.Item
-	admitsAbsent bool
-}
-
-func appendPrecondition() itemPrecondition { return itemPrecondition{admitsAbsent: true} }
-
-func replacePrecondition(expected transcript.Item) itemPrecondition {
-	return itemPrecondition{expected: &expected}
-}
-
-func settlePrecondition(expected transcript.Item) itemPrecondition {
-	return itemPrecondition{expected: &expected, admitsAbsent: true}
-}
-
-func (p itemPrecondition) admit(item, current transcript.Item, found bool) (bool, error) {
-	switch {
-	case !found && !p.admitsAbsent:
-		return false, fmt.Errorf("persistence: replace history item %q: not found", item.ID())
-	case !found:
-		return false, nil
-	case p.expected == nil && current.Equal(item):
-		return true, nil
-	case p.expected == nil || !current.Equal(*p.expected):
-		return false, fmt.Errorf("%w: item %q changed after its writer read it", transcript.ErrIdentityConflict, item.ID())
-	default:
-		return false, nil
-	}
-}
-
-func (t *TranscriptStore) writeItem(ctx context.Context, item transcript.Item, precondition itemPrecondition, blob *transcript.ToolResultBlob) error {
-	ref, hasRef := item.ToolResultRef()
-	if hasRef != (blob != nil) {
-		return fmt.Errorf("persistence: history item %q requires its offload reference and body together", item.ID())
-	}
-	if blob != nil {
-		if err := blob.Validate(); err != nil {
-			return fmt.Errorf("persistence: history item %q offload: %w", item.ID(), err)
-		}
-		if blob.ID != ref.ID || blob.SessionID != item.SessionID() {
-			return fmt.Errorf("persistence: history item %q offload body has a different identity", item.ID())
-		}
-	}
-	payload, err := newTranscriptItemPayload(item)
-	if err != nil {
-		return fmt.Errorf("persistence: encode history item: %w", err)
-	}
 	return t.db.write(ctx, func(ctx context.Context) error {
+		if _, hasRef := item.ToolResultRef(); hasRef {
+			return fmt.Errorf("persistence: cannot append item %q without its offload body", item.ID())
+		}
+		err := t.insertItem(ctx, item)
+		if errors.Is(err, transcript.ErrIdentityConflict) {
+			current, found, readErr := t.storedItem(ctx, item.ID())
+			if readErr != nil {
+				return readErr
+			}
+			if found && current.Equal(item) {
+				return nil
+			}
+		}
+		if err != nil {
+			return err
+		}
+		body, admitted := item.InputAdmission()
+		if !admitted {
+			return nil
+		}
+		return t.db.insertInput(ctx, item.SessionID(), sessions.InputRecord{
+			ItemID: item.ID(), RootRunID: item.RunID(), AcceptedAt: item.OccurredAt(), Body: body,
+		})
+	})
+}
+
+type replacementMode uint8
+
+const (
+	replaceExisting replacementMode = iota
+	settleOrInsert
+)
+
+func (t *TranscriptStore) ReplaceItem(ctx context.Context, change transcript.Replacement) error {
+	return t.replaceItem(ctx, change, replaceExisting)
+}
+
+// A tool may finish in the same commit that first publishes it.
+func (t *TranscriptStore) SettleItem(ctx context.Context, settlement transcript.Replacement) error {
+	return t.replaceItem(ctx, settlement, settleOrInsert)
+}
+
+func (t *TranscriptStore) replaceItem(ctx context.Context, change transcript.Replacement, mode replacementMode) error {
+	return t.db.write(ctx, func(ctx context.Context) error {
+		item := change.State()
 		current, found, err := t.storedItem(ctx, item.ID())
 		if err != nil {
 			return err
 		}
-		written, err := precondition.admit(item, current, found)
+		switch {
+		case !found && mode == replaceExisting:
+			return fmt.Errorf("persistence: replace history item %q: not found", item.ID())
+		case !found:
+			err = t.insertItem(ctx, item)
+		case !current.Equal(change.Expected()):
+			return fmt.Errorf("%w: item %q changed after its writer read it", transcript.ErrIdentityConflict, item.ID())
+		default:
+			err = t.updateItem(ctx, item)
+		}
 		if err != nil {
 			return err
 		}
-		if written {
-			return t.writeToolResult(ctx, item.ID(), ref, blob)
-		}
-		_, err = t.db.connection(ctx).ExecContext(ctx, `INSERT INTO history_items(session_id, run_id, item_id, occurred_at, payload)
-		 VALUES (?, ?, ?, ?, ?)
-		 ON CONFLICT(item_id) DO UPDATE SET payload = excluded.payload, revision=history_items.revision+1`, item.SessionID(), item.RunID(), item.ID(), item.OccurredAt().UnixNano(), itemPayload.Of(payload))
-		if err != nil {
-			return fmt.Errorf("persistence: write history item %q: %w", item.ID(), err)
-		}
-		if item.Kind() == transcript.UserMessage {
-			user := item.Body().(transcript.UserMessageBody)
-			if err := t.db.indexInput(ctx, item.SessionID(), item.RunID(), item.ID(), user.Origin, item.OccurredAt(), ""); err != nil {
-				return err
-			}
-		}
-		return t.writeToolResult(ctx, item.ID(), ref, blob)
+		return t.writeToolResult(ctx, item, change.ToolResult())
 	})
+}
+
+func (t *TranscriptStore) insertItem(ctx context.Context, item transcript.Item) error {
+	payload, err := newTranscriptItemPayload(item)
+	if err != nil {
+		return err
+	}
+	_, err = t.db.connection(ctx).ExecContext(ctx, `INSERT INTO history_items(session_id, run_id, item_id, occurred_at, payload)
+		VALUES (?, ?, ?, ?, ?)`, item.SessionID(), item.RunID(), item.ID(), item.OccurredAt().UnixNano(), itemPayload.Of(payload))
+	if isUniqueViolation(err) {
+		return fmt.Errorf("%w: history item %q: %w", transcript.ErrIdentityConflict, item.ID(), err)
+	}
+	if err != nil {
+		return fmt.Errorf("persistence: insert history item %q: %w", item.ID(), err)
+	}
+	return nil
+}
+
+func (t *TranscriptStore) updateItem(ctx context.Context, item transcript.Item) error {
+	payload, err := newTranscriptItemPayload(item)
+	if err != nil {
+		return err
+	}
+	_, err = t.db.connection(ctx).ExecContext(ctx, `UPDATE history_items SET payload=?, revision=revision+1 WHERE item_id=?`,
+		itemPayload.Of(payload), item.ID())
+	if err != nil {
+		return fmt.Errorf("persistence: update history item %q: %w", item.ID(), err)
+	}
+	return nil
 }
 
 func (t *TranscriptStore) storedItem(ctx context.Context, itemID identity.ItemID) (transcript.Item, bool, error) {
-	return scopedPair(ctx, t.db.read, func(ctx context.Context) (transcript.Item, bool, error) {
-		var stored storedTranscriptRow
-		row := t.db.connection(ctx).QueryRowContext(ctx, `SELECT `+storedTranscriptColumns+` `+storedTranscriptFrom+` WHERE h.item_id = ?`, itemID)
-		err := row.Scan(stored.fields()...)
-		if errors.Is(err, sql.ErrNoRows) {
-			return transcript.Item{}, false, nil
-		}
-		if err != nil {
-			return transcript.Item{}, false, fmt.Errorf("persistence: inspect history item %q: %w", itemID, err)
-		}
-		item, err := stored.restore()
-		if err != nil {
-			return transcript.Item{}, false, err
-		}
-		return item, true, nil
-	})
+	var stored storedTranscriptRow
+	row := t.db.connection(ctx).QueryRowContext(ctx, `SELECT `+storedTranscriptColumns+` `+storedTranscriptFrom+` WHERE h.item_id = ?`, itemID)
+	err := row.Scan(stored.fields()...)
+	if errors.Is(err, sql.ErrNoRows) {
+		return transcript.Item{}, false, nil
+	}
+	if err != nil {
+		return transcript.Item{}, false, fmt.Errorf("persistence: inspect history item %q: %w", itemID, err)
+	}
+	item, err := stored.restore()
+	if err != nil {
+		return transcript.Item{}, false, err
+	}
+	return item, true, nil
 }
 
-func (t *TranscriptStore) writeToolResult(ctx context.Context, itemID identity.ItemID, ref transcript.ToolResultRef, blob *transcript.ToolResultBlob) error {
+func (t *TranscriptStore) writeToolResult(ctx context.Context, item transcript.Item, blob *transcript.ToolResultBlob) error {
+	ref, hasRef := item.ToolResultRef()
+	if hasRef != (blob != nil) {
+		return fmt.Errorf("persistence: history item %q requires its offload reference and body together", item.ID())
+	}
 	if blob == nil {
 		return nil
 	}
+	if err := blob.Validate(); err != nil {
+		return fmt.Errorf("persistence: history item %q offload: %w", item.ID(), err)
+	}
+	if blob.ID != ref.ID || blob.SessionID != item.SessionID() {
+		return fmt.Errorf("persistence: history item %q offload body has a different identity", item.ID())
+	}
+	itemID := item.ID()
 	q := t.db.connection(ctx)
 	createdAt := blob.CreatedAt.UnixNano()
 	result, err := q.ExecContext(ctx, `INSERT INTO tool_result_blobs(item_id, session_id, id, model_only, body, created_at_ns)

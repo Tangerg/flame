@@ -38,7 +38,7 @@ func (h *handler) GetInput(ctx context.Context, in protocol.GetInputRequest) (*p
 }
 
 func (h *handler) presentInput(ctx context.Context, key protocol.SessionKey, input sessions.InputRecord) (*protocol.InputRecord, error) {
-	blocks, err := h.items().blocks(ctx, key, input.ItemID.String(), input.Blocks)
+	blocks, err := h.items().blocks(ctx, key, input.ItemID.String(), input.Body.Content)
 	if err != nil {
 		return nil, err
 	}
@@ -58,8 +58,8 @@ func wireHistoryError(err error) error {
 }
 
 func presentDelivery(input sessions.InputRecord) protocol.Delivery {
-	origin := protocol.DeliveryOrigin(input.Origin)
-	if input.Origin == transcript.UserInputResume {
+	origin := protocol.DeliveryOrigin(input.Body.Origin)
+	if input.Body.Origin == transcript.UserInputResume {
 		origin = protocol.DeliveryResponse
 	}
 	delivery := protocol.Delivery{

@@ -105,10 +105,10 @@ func (c *Coordinator) ReviewHistory(ctx context.Context, selection HistorySelect
 		if cut != (selection.Destination == nil) {
 			continue
 		}
-		if cut && input.Origin == transcript.UserInputOpening && out.Opening.IsZero() {
+		if cut && input.Body.Origin == transcript.UserInputOpening && out.Opening.IsZero() {
 			out.Opening = input.ItemID
 		}
-		for _, part := range input.Blocks {
+		for _, part := range input.Body.Content {
 			if part.Kind == transcript.ImageContent || part.Kind == transcript.AttachmentContent {
 				out.Attachments++
 			}

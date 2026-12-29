@@ -74,6 +74,16 @@ func (i Item) OpensRun() bool {
 	return ok && message.Origin == UserInputOpening
 }
 
+// A steer is admitted before its item is published. An opening or a
+// response is admitted with the item itself.
+func (i Item) InputAdmission() (UserMessageBody, bool) {
+	body, ok := i.body.(UserMessageBody)
+	if !ok || body.Origin == UserInputSteer {
+		return UserMessageBody{}, false
+	}
+	return body.Clone(), true
+}
+
 func NewUserMessage(id ItemIdentity, origin UserInputOrigin, content []ContentBlock) (Item, error) {
 	return RestoreItem(ItemSnapshot{Identity: id, Status: ItemCompleted, Body: UserMessageBody{Origin: origin, Content: content}})
 }

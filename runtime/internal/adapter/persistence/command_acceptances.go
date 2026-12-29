@@ -8,13 +8,10 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
+	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
-	"github.com/Tangerg/flame/sdk/go/identity"
-	"github.com/Tangerg/flame/sdk/go/sqljson"
 )
-
-var acceptedSteer = sqljson.New[[]transcript.ContentBlock]("steer_input").OrNull()
 
 type commandAcceptanceStore struct{ db *database }
 
@@ -23,40 +20,52 @@ func newCommandAcceptanceStore(db *database) *commandAcceptanceStore {
 }
 
 func (s *commandAcceptanceStore) Save(ctx context.Context, acceptance runs.CommandAcceptance) error {
+	if err := acceptance.Validate(); err != nil {
+		return err
+	}
 	return s.db.write(ctx, func(ctx context.Context) error {
-		if err := acceptance.Validate(); err != nil {
-			return err
-		}
-		var (
-			steerInput   *[]transcript.ContentBlock
-			cancelReason sql.NullString
-		)
 		switch acceptance.Operation {
 		case runs.CommandSteerInput:
-			recorded, err := s.admit(ctx, acceptance)
-			if err != nil || recorded {
-				return err
-			}
-			steerInput = &acceptance.SteerInput
+			return errors.New("persistence: steer requires its admitted input")
 		case runs.CommandCancellation:
-			recorded, err := s.admit(ctx, acceptance)
-			if err != nil || recorded {
+			if recorded, err := s.admit(ctx, acceptance); err != nil || recorded {
 				return err
 			}
-			cancelReason = sql.NullString{String: acceptance.CancelReason, Valid: true}
 		}
-		now := time.Now().UTC().Truncate(time.Millisecond)
-		_, err := s.db.connection(ctx).ExecContext(ctx, `INSERT INTO idempotency_records(
-			key, kind, fingerprint, operation, session_id, run_id, segment_id, user_item_id, material_run_id, steer_input, cancel_reason, method, request_id, decided_at,admitted_history_id
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT history_id FROM sessions WHERE id=?))`, acceptance.Key, idempotencyRunAcceptance, acceptance.Fingerprint, string(acceptance.Operation), acceptance.SessionID, acceptance.RunID, acceptance.SegmentID, acceptance.UserItemID, acceptance.RunID, acceptedSteer.Of(steerInput), cancelReason, "", acceptance.RequestID, now.UnixMilli(), acceptance.SessionID)
-		if err != nil {
-			return fmt.Errorf("persistence: record command acceptance: %w", err)
-		}
-		if acceptance.Operation == runs.CommandSteerInput {
-			return s.db.indexInput(ctx, acceptance.SessionID, acceptance.RunID, acceptance.UserItemID, transcript.UserInputSteer, now, acceptance.Key)
-		}
-		return nil
+		_, err := s.insert(ctx, acceptance)
+		return err
 	})
+}
+
+func (s *commandAcceptanceStore) SaveSteer(ctx context.Context, steer runs.PreparedSteer) error {
+	return s.db.write(ctx, func(ctx context.Context) error {
+		acceptance := steer.Acceptance()
+		if recorded, err := s.admit(ctx, acceptance); err != nil || recorded {
+			return err
+		}
+		at, err := s.insert(ctx, acceptance)
+		if err != nil {
+			return err
+		}
+		return s.db.insertInput(ctx, acceptance.SessionID, sessions.InputRecord{
+			ItemID: acceptance.UserItemID, RootRunID: acceptance.RunID, AcceptedAt: at,
+			Body: transcript.UserMessageBody{Origin: transcript.UserInputSteer, Content: steer.Input()},
+		})
+	})
+}
+
+func (s *commandAcceptanceStore) insert(ctx context.Context, a runs.CommandAcceptance) (time.Time, error) {
+	at := time.Now().UTC().Truncate(time.Millisecond)
+	reason := sql.NullString{String: a.CancelReason, Valid: a.Operation == runs.CommandCancellation}
+	_, err := s.db.connection(ctx).ExecContext(ctx, `INSERT INTO idempotency_records(
+		key, kind, fingerprint, operation, session_id, run_id, segment_id, user_item_id, material_run_id, cancel_reason, method, request_id, decided_at, admitted_history_id
+	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, (SELECT history_id FROM sessions WHERE id=?))`,
+		a.Key, idempotencyRunAcceptance, a.Fingerprint, a.Operation, a.SessionID, a.RunID, a.SegmentID,
+		a.UserItemID, a.RunID, reason, a.RequestID, at.UnixMilli(), a.SessionID)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("persistence: record command acceptance: %w", err)
+	}
+	return at, nil
 }
 
 // Runs inside the recording write: the use case read the Run earlier, but only
@@ -110,7 +119,7 @@ func (s *commandAcceptanceStore) PendingCancellations(ctx context.Context) ([]ru
 	})
 }
 
-const commandAcceptanceColumns = `kind, key, fingerprint, request_id, operation, session_id, run_id, segment_id, user_item_id, material_run_id, steer_input, cancel_reason`
+const commandAcceptanceColumns = `kind, key, fingerprint, request_id, operation, session_id, run_id, segment_id, user_item_id, cancel_reason`
 
 func (s *commandAcceptanceStore) Lookup(ctx context.Context, key string) (runs.CommandAcceptanceRecord, error) {
 	return scopedValue(ctx, s.db.read, func(ctx context.Context) (runs.CommandAcceptanceRecord, error) {
@@ -128,15 +137,13 @@ func (s *commandAcceptanceStore) Lookup(ctx context.Context, key string) (runs.C
 
 func scanCommandAcceptance(row scanRow) (runs.CommandAcceptanceRecord, error) {
 	var (
-		kind        string
-		operation   sql.NullString
-		acceptance  runs.CommandAcceptance
-		materialRun identity.RunID
-		steerInput  *[]transcript.ContentBlock
-		reason      sql.NullString
+		kind       string
+		operation  sql.NullString
+		acceptance runs.CommandAcceptance
+		reason     sql.NullString
 	)
 	if err := row.Scan(&kind, &acceptance.Key, &acceptance.Fingerprint, &acceptance.RequestID, &operation, &acceptance.SessionID,
-		&acceptance.RunID, &acceptance.SegmentID, &acceptance.UserItemID, &materialRun, acceptedSteer.Into(&steerInput), &reason); err != nil {
+		&acceptance.RunID, &acceptance.SegmentID, &acceptance.UserItemID, &reason); err != nil {
 		return runs.CommandAcceptanceRecord{}, err
 	}
 	if kind != idempotencyRunAcceptance {
@@ -144,11 +151,8 @@ func scanCommandAcceptance(row scanRow) (runs.CommandAcceptanceRecord, error) {
 	}
 	acceptance.Operation = runs.CommandOperation(operation.String)
 	acceptance.CancelReason = reason.String
-	if steerInput != nil {
-		acceptance.SteerInput = *steerInput
-	}
 	if err := acceptance.Validate(); err != nil {
 		return runs.CommandAcceptanceRecord{}, fmt.Errorf("decode command acceptance: %w", err)
 	}
-	return runs.RecordedCommandAcceptance(acceptance, !materialRun.IsZero()), nil
+	return runs.RecordedCommandAcceptance(acceptance), nil
 }

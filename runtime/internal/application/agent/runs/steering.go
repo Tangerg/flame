@@ -25,11 +25,15 @@ type SteerCommandBinding struct {
 }
 
 func (b SteerCommandBinding) Prepare(input []transcript.ContentBlock) (PreparedSteer, error) {
-	itemID := steerItemID(b.Key)
-	if err := b.acceptance(itemID, input).Validate(); err != nil {
+	steer := PreparedSteer{itemID: steerItemID(b.Key), command: b}
+	if err := steer.Acceptance().Validate(); err != nil {
 		return PreparedSteer{}, err
 	}
-	return PreparedSteer{itemID: itemID, input: transcript.CloneContent(input), command: b}, nil
+	if _, err := MaterializeUserMessage(input); err != nil {
+		return PreparedSteer{}, err
+	}
+	steer.input = transcript.CloneContent(input)
+	return steer, nil
 }
 
 func (p PreparedSteer) ItemID() identity.ItemID { return p.itemID }
@@ -39,13 +43,10 @@ func (p PreparedSteer) Input() []transcript.ContentBlock { return transcript.Clo
 func (p PreparedSteer) Command() SteerCommandBinding { return p.command }
 
 func (p PreparedSteer) Acceptance() CommandAcceptance {
-	return p.command.acceptance(p.itemID, p.Input())
-}
-
-func (b SteerCommandBinding) acceptance(itemID identity.ItemID, input []transcript.ContentBlock) CommandAcceptance {
+	b := p.command
 	return CommandAcceptance{
 		Key: b.Key, Fingerprint: b.Fingerprint, RequestID: b.RequestID, Operation: CommandSteerInput,
-		SessionID: b.SessionID, RunID: b.RunID, SegmentID: b.SegmentID, UserItemID: itemID, SteerInput: input,
+		SessionID: b.SessionID, RunID: b.RunID, SegmentID: b.SegmentID, UserItemID: p.itemID,
 	}
 }
 

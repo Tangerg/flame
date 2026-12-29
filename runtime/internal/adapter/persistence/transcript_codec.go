@@ -18,22 +18,21 @@ import (
 var itemPayload = sqljson.New[transcriptItemPayload]("payload")
 
 type transcriptItemPayload struct {
-	Decision               transcript.DecisionStamp   `json:"decision,omitzero"`
-	Status                 transcript.ItemStatus      `json:"status"`
-	FinishedAt             *int64                     `json:"finishedAt,omitzero"`
-	ExecutionDurationNanos *int64                     `json:"executionDurationNanos,omitzero"`
-	Kind                   transcript.ItemKind        `json:"kind"`
-	InputOrigin            transcript.UserInputOrigin `json:"inputOrigin,omitempty"`
-	Phase                  transcript.MessagePhase    `json:"phase,omitempty"`
-	Content                []transcript.ContentBlock  `json:"content,omitempty"`
-	Text                   string                     `json:"text,omitempty"`
-	Redacted               bool                       `json:"redacted,omitzero"`
-	Question               *questionPayload           `json:"question,omitzero"`
-	Tool                   *toolInvocationPayload     `json:"tool,omitzero"`
-	Approval               *approval.Resolution       `json:"approval,omitzero"`
-	Failure                *toolFailurePayload        `json:"failure,omitzero"`
-	AcknowledgedAt         *int64                     `json:"acknowledgedAt,omitzero"`
-	Compaction             *conversation.Compaction   `json:"compaction,omitzero"`
+	Decision               transcript.DecisionStamp  `json:"decision,omitzero"`
+	Status                 transcript.ItemStatus     `json:"status"`
+	FinishedAt             *int64                    `json:"finishedAt,omitzero"`
+	ExecutionDurationNanos *int64                    `json:"executionDurationNanos,omitzero"`
+	Kind                   transcript.ItemKind       `json:"kind"`
+	Phase                  transcript.MessagePhase   `json:"phase,omitempty"`
+	Content                []transcript.ContentBlock `json:"content,omitempty"`
+	Text                   string                    `json:"text,omitempty"`
+	Redacted               bool                      `json:"redacted,omitzero"`
+	Question               *questionPayload          `json:"question,omitzero"`
+	Tool                   *toolInvocationPayload    `json:"tool,omitzero"`
+	Approval               *approval.Resolution      `json:"approval,omitzero"`
+	Failure                *toolFailurePayload       `json:"failure,omitzero"`
+	AcknowledgedAt         *int64                    `json:"acknowledgedAt,omitzero"`
+	Compaction             *conversation.Compaction  `json:"compaction,omitzero"`
 }
 
 type questionPayload struct {
@@ -58,10 +57,10 @@ type toolFailurePayload struct {
 
 func newTranscriptItemPayload(item transcript.Item) (transcriptItemPayload, error) {
 	payload := transcriptItemPayload{Decision: item.Decision(), Status: item.Status(), Kind: item.Kind()}
+	if item.Kind() == transcript.UserMessage {
+		return payload, nil
+	}
 	switch variant := item.Body().(type) {
-	case transcript.UserMessageBody:
-		payload.InputOrigin = variant.Origin
-		payload.Content = variant.Content
 	case transcript.AgentMessageBody:
 		payload.Phase, payload.Content = variant.Phase, variant.Content
 	case transcript.ReasoningBody:
@@ -94,14 +93,18 @@ func (p *transcriptItemPayload) recordToolCall(call transcript.ToolCallBody) {
 	}
 }
 
-func (p transcriptItemPayload) snapshot() (transcript.ItemSnapshot, error) {
+func (s *storedTranscriptRow) decodePayload() (transcript.ItemSnapshot, error) {
+	p := &s.Payload
 	if !p.Status.Valid() {
 		return transcript.ItemSnapshot{}, fmt.Errorf("unknown item status %q", p.Status)
 	}
 	snapshot := transcript.ItemSnapshot{Decision: p.Decision, Status: p.Status}
 	switch p.Kind {
 	case transcript.UserMessage:
-		snapshot.Body = transcript.UserMessageBody{Origin: p.InputOrigin, Content: p.Content}
+		if s.inputBlocks == nil {
+			return transcript.ItemSnapshot{}, errors.New("user item has no input admission")
+		}
+		snapshot.Body = transcript.UserMessageBody{Origin: s.inputOrigin, Content: *s.inputBlocks}
 	case transcript.AgentMessage:
 		snapshot.Body = transcript.AgentMessageBody{Phase: p.Phase, Content: p.Content}
 	case transcript.Reasoning:

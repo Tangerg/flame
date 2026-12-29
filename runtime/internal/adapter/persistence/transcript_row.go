@@ -10,12 +10,14 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
-const storedTranscriptColumns = `h.session_id, h.run_id, h.item_id, h.occurred_at, h.payload, COALESCE(b.id, ''), COALESCE(b.model_only, 0)`
+const storedTranscriptColumns = `h.session_id, h.run_id, h.item_id, h.occurred_at, h.payload, COALESCE(i.origin, ''), i.blocks, COALESCE(b.id, ''), COALESCE(b.model_only, 0)`
 
 // Model-only bodies accompany a structured result. Only exports and the
 // model's range reader consume that separate text.
 const visibleTranscriptColumns = storedTranscriptColumns + `, CASE WHEN b.model_only = 0 THEN b.body END`
-const storedTranscriptFrom = `FROM history_items AS h LEFT JOIN tool_result_blobs AS b ON b.item_id = h.item_id`
+const storedTranscriptFrom = `FROM history_items AS h
+	LEFT JOIN session_inputs AS i ON i.item_id = h.item_id AND i.run_id = h.run_id AND i.session_id = h.session_id
+	LEFT JOIN tool_result_blobs AS b ON b.item_id = h.item_id`
 
 type storedTranscriptRow struct {
 	SessionID  identity.SessionID
@@ -26,6 +28,8 @@ type storedTranscriptRow struct {
 	OffloadID  string
 	ModelOnly  bool
 
+	inputOrigin transcript.UserInputOrigin
+	inputBlocks *[]transcript.ContentBlock
 	displayBody sql.NullString
 }
 
@@ -45,11 +49,12 @@ func newStoredTranscriptRow(item transcript.Item) (storedTranscriptRow, error) {
 }
 
 func (s *storedTranscriptRow) fields() []any {
-	return []any{&s.SessionID, &s.RunID, &s.ItemID, &s.OccurredAt, itemPayload.Into(&s.Payload), &s.OffloadID, &s.ModelOnly}
+	return []any{&s.SessionID, &s.RunID, &s.ItemID, &s.OccurredAt, itemPayload.Into(&s.Payload),
+		&s.inputOrigin, inputBlocks.OrNull().Into(&s.inputBlocks), &s.OffloadID, &s.ModelOnly}
 }
 
 func (s *storedTranscriptRow) snapshot() (transcript.ItemSnapshot, error) {
-	snapshot, err := s.Payload.snapshot()
+	snapshot, err := s.decodePayload()
 	if err != nil {
 		return transcript.ItemSnapshot{}, fmt.Errorf("persistence: decode history item %q: %w", s.ItemID, err)
 	}

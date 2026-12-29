@@ -348,7 +348,10 @@ independent identities. Never reinterpret an old artifact as a new format.
   Retain the returned `userItemId`. The `inputs` of a Session view are what
   was accepted and is not in the history. `inputs.get` reads one input at any
   time and distinguishes pending, applied and unapplied. Check `observation`
-  separately for model inclusion.
+  separately for model inclusion. Each admission stores the original input
+  once for the lifetime of its Run. The transcript records when it applied.
+  Removing the Run retires that input while the command key still identifies
+  the original decision.
 - The `requests` of a Session view are everything that its waiting root needs,
   across the whole Run tree. They share `rootRunId` and `answer.condition`.
   Answer all of them in one `runs.respond` with that root and condition.

@@ -36,12 +36,11 @@ type InputRecord struct {
 	ItemID         identity.ItemID
 	RootRunID      identity.RunID
 	Sequence       int64
-	Origin         transcript.UserInputOrigin
+	Body           transcript.UserMessageBody
 	AcceptedAt     time.Time
 	AppliedAt      time.Time
 	RootFinishedAt time.Time
 	Outcome        runoutcome.Kind
-	Blocks         []transcript.ContentBlock
 	Evidence       InputEvidence
 }
 

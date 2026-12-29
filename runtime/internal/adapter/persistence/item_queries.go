@@ -36,7 +36,6 @@ func itemRecordSQL(columns string) string {
     ` + storedTranscriptFrom + `
     JOIN sessions s ON s.id=h.session_id
     JOIN runs r ON r.run_id=h.run_id
-    LEFT JOIN session_inputs i ON i.item_id=h.item_id AND i.run_id=h.run_id
     WHERE json_extract(h.payload,'$.kind')!='reasoning'`
 }
 
@@ -162,21 +161,21 @@ func readItemRecord(row scanRow) (sessions.ItemRecord, error) {
 	}
 	out.Item = item
 	out.Position.ItemID = item.ID()
-	switch body := item.Body().(type) {
-	case transcript.UserMessageBody:
+	switch item.Kind() {
+	case transcript.UserMessage:
 		if input.Sequence == 0 {
 			return out, errors.New("persistence: user item lacks its input admission")
 		}
 		input.RootRunID = item.RunID()
 		input.ItemID = item.ID()
-		input.Origin = body.Origin
+		input.Body = transcript.UserMessageBody{Origin: stored.inputOrigin, Content: *stored.inputBlocks}
 		input.AcceptedAt = time.Unix(0, accepted).UTC()
 		input.AppliedAt = item.OccurredAt()
 		if finished != 0 {
 			input.RootFinishedAt = time.Unix(0, finished).UTC()
 		}
 		out.Delivery = &input
-	case transcript.ToolCallBody:
+	case transcript.ToolCall:
 		if err := framevalue.DecodeValue(jsontext.Value(children), &out.Children, "children"); err != nil {
 			return out, err
 		}

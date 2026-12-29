@@ -101,8 +101,8 @@ type ExecutionTreeStore interface {
 }
 
 type ExecutionTreeSettled struct {
-	Context          *ExecutorCheckpoint
-	InputAcceptances []CommandAcceptance
+	Context *ExecutorCheckpoint
+	Steers  []PreparedSteer
 	executionFactBase
 	Update   ExecutionTreeUpdate
 	Children []ChildRunPublication
@@ -110,7 +110,7 @@ type ExecutionTreeSettled struct {
 }
 
 func (e ExecutionTreeSettled) AdvancesHeadOnly() bool {
-	return len(e.Facts) == 0 && len(e.Children) == 0 && e.Context == nil && len(e.InputAcceptances) == 0
+	return len(e.Facts) == 0 && len(e.Children) == 0 && e.Context == nil && len(e.Steers) == 0
 }
 
 type ChildRunPublication struct {
@@ -119,12 +119,12 @@ type ChildRunPublication struct {
 }
 
 type ExecutionTreeCommit struct {
-	Context          *ExecutorCheckpoint
-	InputAcceptances []CommandAcceptance
-	Update           ExecutionTreeUpdate
-	StartedChildren  []StartedChildRun
-	AbortedChildren  []ChildRunStartReservation
-	Events           []EventCommit
+	Context         *ExecutorCheckpoint
+	Steers          []PreparedSteer
+	Update          ExecutionTreeUpdate
+	StartedChildren []StartedChildRun
+	AbortedChildren []ChildRunStartReservation
+	Events          []EventCommit
 }
 
 func (e ExecutionTreeSettled) validateFor(rootID identity.RunID) error {
@@ -133,12 +133,9 @@ func (e ExecutionTreeSettled) validateFor(rootID identity.RunID) error {
 			return err
 		}
 	}
-	for _, acceptance := range e.InputAcceptances {
-		if acceptance.Operation != CommandSteerInput || acceptance.SessionID != e.Update.head.SessionID || acceptance.RunID != rootID {
+	for _, steer := range e.Steers {
+		if steer.command.SessionID != e.Update.head.SessionID || steer.command.RunID != rootID {
 			return errors.New("runs: foreign steer acceptance")
-		}
-		if err := acceptance.Validate(); err != nil {
-			return err
 		}
 	}
 	return nil
@@ -165,10 +162,7 @@ func (c ExecutionTreeCommit) validatePublications() error {
 }
 
 func (e ExecutionTreeSettled) clone() (ExecutionTreeSettled, bool) {
-	e.InputAcceptances = slices.Clone(e.InputAcceptances)
-	for index := range e.InputAcceptances {
-		e.InputAcceptances[index] = e.InputAcceptances[index].Clone()
-	}
+	e.Steers = slices.Clone(e.Steers)
 	if e.Context != nil {
 		e.Context = new(e.Context.Clone())
 	}
