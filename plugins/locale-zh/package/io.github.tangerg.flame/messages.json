@@ -568,6 +568,7 @@
   "settings.theme.custom": "自定义",
   "settings.accent": "强调色",
   "settings.accent.custom": "自定义颜色",
+  "settings.accent.hex": "强调色的十六进制值",
   "settings.accent.flame": "Flame",
   "settings.accent.blue": "蓝色",
   "settings.accent.purple": "紫色",

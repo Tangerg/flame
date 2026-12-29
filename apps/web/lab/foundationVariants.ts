@@ -5,6 +5,8 @@ export const foundationViews = {
   styles: { id: "styles", title: { en: "Styles", "zh-CN": "样式对照" } },
   sizes: { id: "sizes", title: { en: "Sizes", "zh-CN": "尺寸对照" } },
   states: { id: "states", title: { en: "States", "zh-CN": "状态对照" } },
+  preset: { id: "preset", title: { en: "Preset", "zh-CN": "预设色" } },
+  custom: { id: "custom", title: { en: "Custom color", "zh-CN": "自定义颜色" } },
   editable: { id: "editable", title: { en: "Editable", "zh-CN": "可编辑" } },
   rotated: { id: "rotated", title: { en: "Rotated", "zh-CN": "已旋转" } },
   stored: { id: "stored", title: { en: "Already saved", "zh-CN": "已有保存值" } },

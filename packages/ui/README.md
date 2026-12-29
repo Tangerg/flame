@@ -77,6 +77,14 @@ draft has a button for checking it. Escape masks it first, before a
 second Escape can close the dialog. Leaving the field or switching away
 also masks it. Keep drafts out of observations and logs.
 
+Use `ColorPalette` for named presets and exact colors. Give it one
+six-digit hex value including the hash. Arrow keys move between presets.
+The adjacent `ColorField` accepts a typed value or the system picker.
+An option's `preview` can show how a theme renders its color while the
+field retains the original value. Use `selectedRef` to focus the matching
+preset or the text input for a custom color. Use `ColorField` on its
+own when there are no presets.
+
 Use `FolderField` for an editable directory path. It includes the field
 label and error. The suggestion list shows each path once and emphasizes
 the shortest suffix that tells it apart from the rest. Typing and choosing

@@ -376,6 +376,23 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationControls").then((module) => ({ default: module.TimeFieldExample })),
   },
   {
+    id: "color-palette",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "ColorPalette", "zh-CN": "色板 ColorPalette" },
+    summary: {
+      en: "Use the arrow keys to try presets, enter a hex value, or open the system color picker.",
+      "zh-CN": "用方向键选择预设色，也可以输入色值或打开系统取色器。",
+    },
+    group: groups.controls,
+    source: "packages/ui/src/color-palette.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.preset, views.custom, views.wrapped],
+    load: () =>
+      import("./foundationControls").then((module) => ({ default: module.ColorPaletteExample })),
+  },
+  {
     id: "color-field",
     kind: "component",
     panel: "foundation",

@@ -526,6 +526,7 @@
   "settings.theme": "테마",
   "settings.accent": "강조색",
   "settings.accent.custom": "사용자 색상 선택",
+  "settings.accent.hex": "강조 색상의 16진수 값",
   "settings.accent.flame": "Flame",
   "settings.accent.blue": "파란색",
   "settings.accent.purple": "보라색",

@@ -542,6 +542,7 @@
   "settings.theme": "Thème",
   "settings.accent": "Accent",
   "settings.accent.custom": "Choisir une couleur",
+  "settings.accent.hex": "Valeur hexadécimale de la couleur d’accentuation",
   "settings.accent.flame": "Flame",
   "settings.accent.blue": "Bleu",
   "settings.accent.purple": "Violet",

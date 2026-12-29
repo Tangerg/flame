@@ -171,7 +171,11 @@ export { FileName, FileResult } from "./file-name";
 export { FolderName } from "./folder-name";
 export { FilePath, useClippedPath, type FilePathProps } from "./file-path";
 export { ColorField, type ColorFieldProps } from "./color-field";
-export { ColorPickerInput } from "./color-picker-input";
+export {
+  ColorPalette,
+  type ColorPaletteProps,
+  type ColorPreset,
+} from "./color-palette";
 export { MENU_SURFACE, CARD_SURFACE } from "./control-surface";
 export {
   dayKey,

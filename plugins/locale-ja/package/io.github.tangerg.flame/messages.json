@@ -526,6 +526,7 @@
   "settings.theme": "テーマ",
   "settings.accent": "アクセント",
   "settings.accent.custom": "カラーを選択",
+  "settings.accent.hex": "アクセントカラーの16進数値",
   "settings.accent.flame": "Flame",
   "settings.accent.blue": "ブルー",
   "settings.accent.purple": "パープル",

@@ -542,6 +542,7 @@
   "settings.theme": "Tema",
   "settings.accent": "Acento",
   "settings.accent.custom": "Elige un color personalizado",
+  "settings.accent.hex": "Valor hexadecimal del color de acento",
   "settings.accent.flame": "Flame",
   "settings.accent.blue": "Azul",
   "settings.accent.purple": "Morado",
