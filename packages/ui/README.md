@@ -187,6 +187,7 @@ promise settles.
 | Read an exact command or replacement                 | `LiteralBlock` or `LiteralChange`                                                                     | Literal text, translated labels and whether long lines may wrap                         |
 | Review two versions                                  | `TextDiff`, or `InlineDiff` within a record or choice                                                 | Original and revised text, language extension for code, localized labels                |
 | Review many files on one page                        | `ReviewBody` with `ReviewControls`, `ReviewNote` and `ReviewNoteEditor`                               | Patches, default folds, note positions and text                                         |
+| Rate a reply or leave a comment                      | `RatingBar` for direct actions and `RatingEditor` inside `FormDialog`                                 | Accepted choice, draft, save and retry                                                  |
 | Read an open discussion                              | `CommentList`                                                                                         | Ordered messages with their authors, times and actions                                  |
 | Discuss a document or a selection                    | `CommentThread` in a record list with a `CommentForm` for replies                                     | The subject, quote, messages, actions and reply draft                                   |
 | Write a comment or a review                          | `CommentForm`                                                                                         | The draft, length limit, context and submission                                         |
@@ -743,6 +744,19 @@ including after reopening a file. Keep the draft with its line until the save
 is confirmed or the reader cancels. Call `view.focusNote(id)` before opening
 a note or editor, and pass `takesFocus={view.takesFocus(id)}` to both. That
 request applies once, even if a long file renders the note several times.
+
+Use `RatingBar` for an immediate rating with a separate comment action.
+Pass the accepted value and the pending value separately. The bar keeps
+the selected rating visible until the caller accepts a change. Use
+`loading` when reading previous feedback and `readOnly` when the user
+needs to review the result before choosing again. Give the comment
+action a label that says what it will open.
+
+Use the same options in `RatingEditor`. A second press clears the draft
+rating without clearing the comment. The caller owns both values and
+decides when the draft is ready. Use `autoFocus` to place the caret
+at the end when opening a dialog. A read-only editor shows the chosen
+rating and any saved comment.
 
 Give `CommentList` messages in reading order. Each has an author, time, text
 and optional actions. Use `renderText` to read formatted comments such as

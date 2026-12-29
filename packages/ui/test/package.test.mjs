@@ -54,8 +54,8 @@ test("packed UI and icons work without the host or a StyleX compiler", async () 
       path.join(dir, "consumer.mjs"),
       `import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { ActivityGroup, ActivityLine, ActivityLink, ActivityText, Alert, AsyncContent, Button, CapacityButton, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, Facts, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Glance, GlanceRow, GlanceSection, Icon, ImageGrid, ImageViewport, InlineDiff, InlineLiteral, JumpRail, LatestButton, LiteralBlock, LiteralChange, MarkdownLabelsProvider, MessageField, MetricTrend, ArrivingText, NavGroup, NavRow, ViewLauncher, ViewMenu, ModeMenu, ToolButton, NoticeTray, DraftActions, DraftBox, Tabs, ViewTabs, UpdateFeed, StatusDot, NavList, FolderName, SplitView, FolderField, SecretField, ContextBar, FigureViewer, CellGrid, useCellGrid, cellAddress, cellBounds, cellInRange, FrameCanvas, ShortcutKeys, ShortcutList, shortcutLabel, BlockEditor, ColorPalette, AddressBar, MissingValue, NumberMatrix, useNumberMatrix, PassageReader, PatchPreview, PatchReader, Playback, Popover, ProgressBar, QuantityField, RangeField, useRangeField, ReadingBlock, readingViewport, useReadingState, RecordDisclosure, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, ScrollRegion, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, SkeletonForm, Slider, Stats, Steps, StepSummary, Switch, TableReader, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
-import { Brain } from '@flame/icons/react';
+import { ActivityGroup, ActivityLine, ActivityLink, ActivityText, Alert, AsyncContent, Button, CapacityButton, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, Facts, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Glance, GlanceRow, GlanceSection, Icon, ImageGrid, ImageViewport, InlineDiff, InlineLiteral, JumpRail, LatestButton, LiteralBlock, LiteralChange, MarkdownLabelsProvider, MessageField, MetricTrend, ArrivingText, NavGroup, NavRow, ViewLauncher, ViewMenu, ModeMenu, ToolButton, NoticeTray, DraftActions, DraftBox, Tabs, ViewTabs, UpdateFeed, StatusDot, NavList, FolderName, SplitView, FolderField, SecretField, ContextBar, FigureViewer, CellGrid, useCellGrid, cellAddress, cellBounds, cellInRange, FrameCanvas, ShortcutKeys, ShortcutList, shortcutLabel, BlockEditor, ColorPalette, AddressBar, RatingBar, RatingEditor, MissingValue, NumberMatrix, useNumberMatrix, PassageReader, PatchPreview, PatchReader, Playback, Popover, ProgressBar, QuantityField, RangeField, useRangeField, ReadingBlock, readingViewport, useReadingState, RecordDisclosure, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, ScrollRegion, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, SkeletonForm, Slider, Stats, Steps, StepSummary, Switch, TableReader, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
+import { Brain, ThumbsUp, ThumbsDown } from '@flame/icons/react';
 import { MarkdownDocument } from './node_modules/@flame/ui/dist/markdown-renderer.js';
 import { providerDisplayName } from '@flame/ui/provider-labels';
 import { FileTree } from '@flame/ui/virtual-tree';
@@ -937,6 +937,26 @@ const loadingPage = addressMarkup({isPending:true,controls:{
 }});
 assert.doesNotMatch(loadingPage,/readonly/i);
 assert.ok(loadingPage.includes('Stop loading') && !loadingPage.includes('aria-label="Reload"'));
+const ratingsProps = {label:'How useful', options:[
+  {value:'up',label:'Helpful',icon:ThumbsUp},
+  {value:'down',label:'Not helpful',icon:ThumbsDown}
+],value:'up'};
+const showRating = overrides => renderToStaticMarkup(h(RatingBar, {
+  ...ratingsProps, onRate(){},comment:{label:'Review note',onOpen(){}}, ...overrides,
+}));
+const waitingRating = showRating({pendingValue:'down'});
+assert.ok(waitingRating.includes('aria-label="Review note"') && waitingRating.includes('aria-haspopup="dialog"'));
+assert.ok(waitingRating.includes('aria-busy="true"'));
+assert.equal(waitingRating.match(/aria-pressed="true"/g)?.length,1);
+assert.equal(showRating({value:undefined,loading:true}).match(/aria-busy="true"/g)?.length,2);
+const ratingFields = props => renderToStaticMarkup(h(RatingEditor, {
+  ...ratingsProps, commentLabel:'Note',comment:'Useful sample',onValueChange(){},onCommentChange(){},...props,
+}));
+assert.ok(ratingFields({}).includes('Not helpful') && ratingFields({}).includes('Useful sample'));
+const lockedRating = ratingFields({readOnly:true});
+assert.ok(!lockedRating.includes('Not helpful') && lockedRating.includes('Helpful'));
+assert.match(lockedRating, /<textarea[^>]*readonly/i);
+assert.ok(!ratingFields({readOnly:true,comment:''}).includes('<textarea'));
 const working = renderToStaticMarkup(h(ActivityLine, {label:'Reading notes', detail:{kind:'path',value:'journal/may.md'}}));
 assert.match(working, /Reading notes/);
 assert.match(working, /may.md/);

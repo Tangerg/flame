@@ -437,6 +437,13 @@ export {
   type StatSwitchItemProps,
   type StatSwitchProps,
 } from "./stat-switch";
+export {
+  RatingBar,
+  RatingEditor,
+  type RatingBarProps,
+  type RatingEditorProps,
+  type RatingOption,
+} from "./rating";
 export { LatestButton, type LatestButtonProps } from "./latest-button";
 export {
   Glance,

@@ -1718,6 +1718,40 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationRequests").then((module) => ({ default: module.RequestCardExample })),
   },
   {
+    id: "rating-bar",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "RatingBar", "zh-CN": "评价操作 RatingBar" },
+    summary: {
+      en: "Rate a response or add a comment in a dialog.",
+      "zh-CN": "直接评价回复，或打开对话框补充评论。",
+    },
+    group: groups.conversation,
+    source: "packages/ui/src/rating.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.plain, views.stored, views.pending, views.warning],
+    load: () =>
+      import("./foundationRating").then((module) => ({ default: module.RatingBarExample })),
+  },
+  {
+    id: "rating-editor",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "RatingEditor", "zh-CN": "编辑评价 RatingEditor" },
+    summary: {
+      en: "Keep the comment when changing or clearing a rating.",
+      "zh-CN": "更改或清除评价时保留评论。",
+    },
+    group: groups.conversation,
+    source: "packages/ui/src/rating.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.editable, views.pending, views.readOnly],
+    load: () =>
+      import("./foundationRating").then((module) => ({ default: module.RatingEditorExample })),
+  },
+  {
     id: "comment-list",
     kind: "component",
     panel: "foundation",

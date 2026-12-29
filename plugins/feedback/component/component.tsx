@@ -10,28 +10,15 @@ import {
   type SessionComponentProps,
 } from "@flame/component-sdk";
 import {
-  caretToEnd,
   DialogPresence,
   FormDialog,
-  FormField,
-  Icon,
   Notice,
-  RecordSummary,
-  TextArea,
-  ToggleButton,
-  ToggleButtonGroup,
-  Tooltip,
+  RatingBar,
+  RatingEditor,
   useContentVisible,
   useFocusReturn,
 } from "@flame/ui";
-import { color, layout, surface } from "@flame/ui/tokens.stylex";
-import {
-  Message,
-  MessagePlus,
-  MessageAlert,
-  ThumbsUp,
-  ThumbsDown,
-} from "@flame/icons/react";
+import { ThumbsUp, ThumbsDown } from "@flame/icons/react";
 import { catalogs } from "./catalogs";
 import {
   edit,
@@ -104,7 +91,6 @@ export const RateResponse = defineComponent<
       { value: ratings.positive, label: t("good"), icon: ThumbsUp },
       { value: ratings.negative, label: t("poor"), icon: ThumbsDown },
     ];
-    const selectedRating = options.find(({ value }) => value === draft?.rating);
 
     function editorLabel() {
       if (unknown) return t("common.checkResult");
@@ -148,61 +134,28 @@ export const RateResponse = defineComponent<
 
     return (
       <>
-        {options.map(({ value, label, icon }) => {
-          const selected = known && accepted.rating === value;
-          return (
-            <Tooltip.Button
-              key={value}
-              aria-label={label}
-              aria-pressed={selected}
-              aria-busy={!!count && !known && !state.unread}
-              aria-description={state.unread ? t("unread") : undefined}
-              variant="ghost"
-              size="sm"
-              isIconOnly
-              style={
-                selected
-                  ? {
-                      backgroundColor: surface.accentSoft,
-                      color: color.accentSoftForeground,
-                    }
-                  : undefined
-              }
-              disabled={unknown || !!state.busy}
-              isPending={state.busy === value}
-              onClick={(event) => start(event.currentTarget, value)}
-            >
-              <Icon glyph={icon} />
-            </Tooltip.Button>
-          );
-        })}
-        <Tooltip.Button
-          ref={reviewButton}
-          aria-label={editorLabel()}
-          aria-haspopup="dialog"
-          size="sm"
-          isIconOnly
-          variant="ghost"
-          disabled={!!state.busy}
-          isPending={state.busy === "edit" && !editor}
-          onClick={(event) => start(event.currentTarget, "edit")}
-        >
-          <Icon
-            glyph={
+        <RatingBar
+          label={t("rating")}
+          options={options}
+          value={known ? accepted.rating : undefined}
+          description={state.unread ? t("unread") : undefined}
+          loading={!!count && !known && !state.unread}
+          readOnly={unknown}
+          pendingValue={state.busy === "edit" ? undefined : state.busy}
+          onRate={(rating, origin) => start(origin, rating)}
+          comment={{
+            ref: reviewButton,
+            label: editorLabel(),
+            state:
               unknown || state.unread
-                ? MessageAlert
-                : !known || accepted.text
-                  ? Message
-                  : MessagePlus
-            }
-            style={{
-              color:
-                unknown || state.unread
-                  ? color.warningSoftForeground
+                ? "warning"
+                : known && !accepted.text
+                  ? "empty"
                   : undefined,
-            }}
-          />
-        </Tooltip.Button>
+            isPending: state.busy === "edit",
+            onOpen: (origin) => start(origin, "edit"),
+          }}
+        />
         <DialogPresence>
           {editor && (
             <FormDialog
@@ -244,47 +197,18 @@ export const RateResponse = defineComponent<
             >
               {review?.fields}
               {draft && (
-                <div style={{ display: "grid", gap: layout.fieldGap }}>
-                  {locked ? (
-                    selectedRating && (
-                      <RecordSummary
-                        title={selectedRating.label}
-                        icon={selectedRating.icon}
-                      />
-                    )
-                  ) : (
-                    <ToggleButtonGroup<Rating>
-                      aria-label={t("rating")}
-                      value={draft.rating ? [draft.rating] : []}
-                      disabled={!!state.busy}
-                      onValueChange={([rating]) =>
-                        setEditor({ ...draft, rating })
-                      }
-                    >
-                      {options.map(({ value, label, icon }) => (
-                        <ToggleButton key={value} value={value}>
-                          <Icon glyph={icon} />
-                          {label}
-                        </ToggleButton>
-                      ))}
-                    </ToggleButtonGroup>
-                  )}
-                  {(!locked || draft.text !== "") && (
-                    <FormField label={t("note")}>
-                      <TextArea
-                        ref={caretToEnd}
-                        autoFocus
-                        value={draft.text}
-                        onChange={(event) =>
-                          setEditor({ ...draft, text: event.target.value })
-                        }
-                        rows={4}
-                        readOnly={!!state.busy || !!locked}
-                        style={{ maxHeight: "46dvh" }}
-                      />
-                    </FormField>
-                  )}
-                </div>
+                <RatingEditor
+                  label={t("rating")}
+                  options={options}
+                  value={draft.rating}
+                  onValueChange={(rating) => setEditor({ ...draft, rating })}
+                  commentLabel={t("note")}
+                  comment={draft.text}
+                  onCommentChange={(text) => setEditor({ ...draft, text })}
+                  autoFocus
+                  isPending={!!state.busy}
+                  readOnly={locked}
+                />
               )}
             </FormDialog>
           )}
