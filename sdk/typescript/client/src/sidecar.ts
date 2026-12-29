@@ -1,6 +1,6 @@
 import { httpFailure, readResponseDocument, responseDocumentLimit } from "./transports/document";
 import { requireRuntimeEndpoint } from "./endpoint";
-import { errorMessage, RpcConnectionError, RpcProtocolError } from "./errors";
+import { errorMessage, protocolViolation, RpcConnectionError, RpcProtocolError } from "./errors";
 import { parseJSON } from "@frame/sdk/json";
 import {
   projectHTTPSidecarResponse,
@@ -69,9 +69,10 @@ export function createSidecarClient(config: SidecarClientConfig): SidecarClient 
     try {
       json = parseJSON(text);
     } catch (err) {
-      throw new RpcProtocolError(
+      throw protocolViolation(
         `sidecar ${path} response`,
-        [{ path: "$", detail: `must contain valid JSON: ${errorMessage(err)}` }],
+        "$",
+        `must contain valid JSON: ${errorMessage(err)}`,
         requestId,
       );
     }
@@ -82,13 +83,13 @@ export function createSidecarClient(config: SidecarClientConfig): SidecarClient 
     try {
       return projectHTTPSidecarResponse(endpoint, json) as HTTPSidecarResponses[Endpoint];
     } catch (cause) {
-      const error = new RpcProtocolError(
+      throw protocolViolation(
         `sidecar ${path} response`,
-        [{ path: "$", detail: "number cannot be represented by the typed wire projection" }],
+        "$",
+        "number cannot be represented by the typed wire projection",
         requestId,
+        { cause },
       );
-      error.cause = cause;
-      throw error;
     }
   }
 

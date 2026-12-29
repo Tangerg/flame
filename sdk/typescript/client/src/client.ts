@@ -2,12 +2,13 @@ import { canonicalJSON } from "@frame/sdk/json";
 import {
   errorMessage,
   isRpcFailure,
-  RpcError,
-  RpcStreamError,
-  RpcProtocolError,
-  RpcTransportError,
+  protocolViolation,
   RpcCancellationError,
   RpcConnectionError,
+  RpcError,
+  RpcProtocolError,
+  RpcStreamError,
+  RpcTransportError,
 } from "./errors";
 import { isPluginDeliveryMethod } from "./request";
 import { PROBLEM_CODES, STREAM_ERROR, type FailureData } from "@flame/runtime-client/wire";
@@ -68,9 +69,10 @@ export function observeNotifications<M extends WireNotificationName>(
       const kind = message.method === STREAM_ERROR ? STREAM_ERROR : method;
       if (message.method !== kind) {
         consumer.fail(
-          new RpcProtocolError(
+          protocolViolation(
             method,
-            [{ path: "$.method", detail: "does not match the request's notification method" }],
+            "$.method",
+            "does not match the request's notification method",
             metadata?.requestId,
           ),
         );
@@ -92,9 +94,10 @@ export function observeNotifications<M extends WireNotificationName>(
               failure.requestId !== undefined &&
               requestId !== failure.requestId)
           ) {
-            throw new RpcProtocolError(
+            throw protocolViolation(
               kind,
-              [{ path: "$.failure", detail: "does not describe this observation" }],
+              "$.failure",
+              "does not describe this observation",
               requestId,
             );
           }
@@ -106,11 +109,12 @@ export function observeNotifications<M extends WireNotificationName>(
         const failure =
           cause instanceof RpcProtocolError
             ? cause
-            : protocolFailure(
+            : protocolViolation(
                 `${kind} params`,
+                "$",
                 "number cannot be represented by the typed wire projection",
                 metadata?.requestId,
-                cause,
+                { cause },
               );
         consumer.fail(failure);
         return;
@@ -178,17 +182,6 @@ interface ObservingStream {
 
 type RequestState = AwaitingResponse | ObservingStream;
 
-function protocolFailure(
-  subject: string,
-  detail: string,
-  requestId: string | undefined,
-  cause: unknown,
-): RpcProtocolError {
-  const error = new RpcProtocolError(subject, [{ path: "$", detail }], requestId);
-  error.cause = cause;
-  return error;
-}
-
 function rejectWithProblem(
   entry: AwaitingResponse,
   payload: RpcErrorPayload,
@@ -204,11 +197,12 @@ function rejectWithProblem(
     data = projectWire("FailureData", payload.data) as FailureData;
   } catch (cause) {
     entry.reject(
-      protocolFailure(
+      protocolViolation(
         `${entry.method} error`,
+        "$",
         "number cannot be represented by the typed wire projection",
         requestId,
-        cause,
+        { cause },
       ),
     );
     return;
@@ -220,9 +214,10 @@ function rejectWithProblem(
     (requestId !== undefined && data.requestId !== undefined && data.requestId !== requestId)
   ) {
     entry.reject(
-      new RpcProtocolError(
+      protocolViolation(
         `${entry.method} error`,
-        [{ path: "error.data", detail: "failure does not match the RPC contract and request" }],
+        "error.data",
+        "failure does not match the RPC contract and request",
         requestId,
       ),
     );
@@ -244,14 +239,10 @@ function settleResult(
     !wireMethodRequiresIdempotency(entry.method)
   ) {
     entry.reject(
-      new RpcProtocolError(
+      protocolViolation(
         "RPC response",
-        [
-          {
-            path: "$",
-            detail: "successful stream acknowledgement arrived without an event stream",
-          },
-        ],
+        "$",
+        "successful stream acknowledgement arrived without an event stream",
         requestId,
       ),
     );
@@ -278,19 +269,21 @@ export function readMethodResult(
   try {
     violations = validateMethodResult(method, result);
   } catch (cause) {
-    throw protocolFailure(
+    throw protocolViolation(
       `${method} result`,
+      "$",
       "numeric evidence cannot be validated",
       requestId,
-      cause,
+      { cause },
     );
   }
   if (violations.length) throw new RpcProtocolError(`${method} result`, violations, requestId);
   const mismatch = acknowledge?.(result);
   if (mismatch !== undefined)
-    throw new RpcProtocolError(
+    throw protocolViolation(
       `${method} result`,
-      [{ path: `${method}.result.${mismatch}`, detail: "must match the request" }],
+      `${method}.result.${mismatch}`,
+      "must match the request",
       requestId,
     );
   try {
@@ -300,11 +293,12 @@ export function readMethodResult(
         ? projectMethodResult(method, result)
         : undefined;
   } catch (cause) {
-    throw protocolFailure(
+    throw protocolViolation(
       `${method} result`,
+      "$",
       "number cannot be represented by the typed wire projection",
       requestId,
-      cause,
+      { cause },
     );
   }
 }
@@ -426,9 +420,10 @@ export function createRpcClient(
       requests.delete(requestRpcId);
       endRequest(
         request,
-        new RpcProtocolError(
+        protocolViolation(
           "event stream",
-          [{ path: "$", detail: "must contain only notifications after acknowledgement" }],
+          "$",
+          "must contain only notifications after acknowledgement",
           metadata?.requestId,
         ),
       );
@@ -437,9 +432,10 @@ export function createRpcClient(
 
     if (!isResponse(message)) {
       request.reject(
-        new RpcProtocolError(
+        protocolViolation(
           `${request.method} response`,
-          [{ path: "$", detail: "must acknowledge the call before any other message" }],
+          "$",
+          "must acknowledge the call before any other message",
           metadata?.requestId,
         ),
       );
@@ -447,9 +443,10 @@ export function createRpcClient(
     }
     if (message.id !== requestRpcId) {
       request.reject(
-        new RpcProtocolError(
+        protocolViolation(
           `${request.method} response`,
-          [{ path: "$.id", detail: `must match request id ${requestRpcId}` }],
+          "$.id",
+          `must match request id ${requestRpcId}`,
           metadata?.requestId,
         ),
       );

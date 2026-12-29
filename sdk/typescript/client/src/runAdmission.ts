@@ -6,7 +6,7 @@ import type {
   Delivery,
   Responded,
 } from "@flame/runtime-client/wire";
-import { OperationFailure, RpcProtocolError } from "./errors";
+import { OperationFailure, protocolViolation } from "./errors";
 import { MutationLookupError } from "./mutation";
 import type { RunCommand } from "./mutationJournalEntry";
 
@@ -37,9 +37,7 @@ export class RunHistoryRemovedError extends OperationFailure {
 }
 
 function mismatch(path: string): never {
-  throw new RpcProtocolError("commands.get", [
-    { path, detail: "does not prove the original run command" },
-  ]);
+  throw protocolViolation("commands.get", path, "does not prove the original run command");
 }
 
 export function readRunAdmission(

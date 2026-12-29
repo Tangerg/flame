@@ -7,16 +7,20 @@ import type {
 } from "@flame/runtime-client/wire";
 import { canonicalJSON } from "@frame/sdk/json";
 import { validateWire } from "./generated/wire.validate.generated";
-import { failureMessage, isErrorType, OperationFailure, RpcProtocolError } from "./errors";
+import {
+  failureMessage,
+  isErrorType,
+  OperationFailure,
+  protocolViolation,
+  RpcProtocolError,
+} from "./errors";
 import { MutationLookupError } from "./mutation";
 import type { PluginDeliveryMethod } from "./request";
 import type { MutationAttempt } from "./mutationJournal";
 import type { RpcClient } from "./client";
 
 function mismatch(path: string): never {
-  throw new RpcProtocolError("plugin command", [
-    { path, detail: "does not match the original invocation" },
-  ]);
+  throw protocolViolation("plugin command", path, "does not match the original invocation");
 }
 
 export function pluginRefusal(

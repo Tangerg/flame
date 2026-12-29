@@ -8,14 +8,12 @@ import {
   type InvocationTarget,
   type Receipt,
 } from "@flame/runtime-client/wire";
-import { isRpcFailure, RpcCancellationError, RpcError, RpcProtocolError } from "./errors";
+import { isRpcFailure, protocolViolation, RpcCancellationError, RpcError } from "./errors";
 import { MutationLookupError } from "./mutation";
 import type { RpcClient } from "./client";
 
 function mismatch(path: string): never {
-  throw new RpcProtocolError("command evidence", [
-    { path, detail: "does not prove the original command" },
-  ]);
+  throw protocolViolation("command evidence", path, "does not prove the original command");
 }
 
 export function verifyCommandReceipt(

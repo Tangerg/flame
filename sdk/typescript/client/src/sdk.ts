@@ -9,7 +9,7 @@ import {
   type MutationJournalCleanupObserver,
   type MutationJournalStorage,
 } from "./mutationJournal";
-import { RpcProtocolError } from "./errors";
+import { protocolViolation } from "./errors";
 import type { ServerCapabilities, AcquireComponentRequest } from "@flame/runtime-client/wire";
 import { requireCapabilities } from "./preflight";
 import { createWireCallPath, type WireCallPath } from "./wireCallPath";
@@ -106,12 +106,11 @@ export async function connectComponentClient(
       source.release !== component.release ||
       source.contributionId !== component.componentId
     ) {
-      throw new RpcProtocolError("runtime.describe", [
-        {
-          path: "actor",
-          detail: "the delegated use does not belong to the acquired component and store",
-        },
-      ]);
+      throw protocolViolation(
+        "runtime.describe",
+        "actor",
+        "the delegated use does not belong to the acquired component and store",
+      );
     }
     contextDigest = actor.contextDigest;
     capabilities = discovery;

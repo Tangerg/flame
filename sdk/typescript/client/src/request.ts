@@ -1,6 +1,6 @@
 import { type WireMethodName, type WireParams } from "@flame/runtime-client/methods";
 import { validateMethodParams } from "@flame/runtime-client/validation";
-import { RpcProtocolError } from "./errors";
+import { protocolViolation, RpcProtocolError } from "./errors";
 import type { PreparedUpload } from "./transport";
 import {
   WIRE_ENUMS,
@@ -67,9 +67,10 @@ export function verifyUpload(
     value.sha256 !== upload.sha256 ||
     value.bytes !== String(upload.data.byteLength)
   )
-    throw new RpcProtocolError(
+    throw protocolViolation(
       "Content receipt",
-      [{ path: "$", detail: "Receipt does not match the uploaded bytes" }],
+      "$",
+      "Receipt does not match the uploaded bytes",
       id,
     );
   return result;

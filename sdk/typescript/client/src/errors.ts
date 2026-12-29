@@ -115,13 +115,29 @@ export class RpcProtocolError extends Error {
   readonly violations: readonly WireViolation[];
   readonly requestId?: string;
 
-  constructor(subject: string, violations: readonly WireViolation[], requestId?: string) {
+  constructor(
+    subject: string,
+    violations: readonly WireViolation[],
+    requestId?: string,
+    options?: ErrorOptions,
+  ) {
     const detail = violations
       .map((violation) => `${violation.path} ${violation.detail}`)
       .join("; ");
-    super(`invalid ${subject}: ${detail}`);
+    super(`invalid ${subject}: ${detail}`, options);
     this.name = "RpcProtocolError";
     this.violations = violations;
     this.requestId = requestId;
   }
+}
+
+/** Names the one place where an exchange broke the contract. */
+export function protocolViolation(
+  subject: string,
+  path: string,
+  detail: string,
+  requestId?: string,
+  options?: ErrorOptions,
+): RpcProtocolError {
+  return new RpcProtocolError(subject, [{ path, detail }], requestId, options);
 }

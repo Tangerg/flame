@@ -32,7 +32,7 @@ import {
   SESSION_PREVIEW,
   SESSION_PREVIEW_END,
 } from "@flame/runtime-client/wire";
-import { RpcConnectionError, RpcProtocolError } from "./errors";
+import { protocolViolation, RpcConnectionError } from "./errors";
 
 export function iterableOf<T>(
   channel: PushPullChannel<T>,
@@ -103,9 +103,7 @@ export function streamShellOutput(signal?: AbortSignal) {
   const channel = createPushPullChannel<ShellEvent>({ capacity: 0 });
   const stream = eventStream(channel, signal);
   const mismatch = () =>
-    new RpcProtocolError("shell watch", [
-      { path: "$", detail: "inconsistent process or byte interval" },
-    ]);
+    protocolViolation("shell watch", "$", "inconsistent process or byte interval");
   return {
     ...stream,
     observe(start: ShellStart, request: WatchShellRequest) {
@@ -181,9 +179,11 @@ export function streamSession(signal?: AbortSignal) {
     observe(start: SessionView, request: WatchSessionRequest) {
       const { id, historyId } = start.info.card.session;
       if (id !== request.sessionId) {
-        throw new RpcProtocolError("session watch", [
-          { path: "$.info.card.session.id", detail: "does not match the watched session" },
-        ]);
+        throw protocolViolation(
+          "session watch",
+          "$.info.card.session.id",
+          "does not match the watched session",
+        );
       }
       const end = (error?: Error) =>
         stream.fail(error ?? new RpcConnectionError("session subscription ended unexpectedly"));
@@ -192,9 +192,10 @@ export function streamSession(signal?: AbortSignal) {
           const { session } = change.info.card;
           if (session.id !== id || session.historyId !== historyId) {
             stream.fail(
-              new RpcProtocolError(
+              protocolViolation(
                 "session change",
-                [{ path: "$.info.card.session", detail: "does not match the watched session" }],
+                "$.info.card.session",
+                "does not match the watched session",
                 metadata?.requestId,
               ),
             );
@@ -260,9 +261,7 @@ export function streamCatalog(signal?: AbortSignal) {
     observe(start: CatalogStart, request: WatchRuntimeRequest) {
       const topics = new Set(request.topics.map((t) => canonicalJSON(t)));
       if (canonicalJSON(start.topics) !== canonicalJSON(request.topics)) {
-        throw new RpcProtocolError("catalog start", [
-          { path: "$.topics", detail: "does not match the requested scopes" },
-        ]);
+        throw protocolViolation("catalog start", "$.topics", "does not match the requested scopes");
       }
       const end = (error?: Error) =>
         stream.fail(error ?? new RpcConnectionError("catalog subscription ended unexpectedly"));
@@ -270,9 +269,7 @@ export function streamCatalog(signal?: AbortSignal) {
         const scopes = event.invalidate ? [event.invalidate.topic] : event.resync.topics;
         if (scopes.some((topic) => !topics.has(canonicalJSON(topic)))) {
           stream.fail(
-            new RpcProtocolError("catalog event", [
-              { path: "$", detail: "outside the acknowledged subscription" },
-            ]),
+            protocolViolation("catalog event", "$", "outside the acknowledged subscription"),
           );
           return;
         }

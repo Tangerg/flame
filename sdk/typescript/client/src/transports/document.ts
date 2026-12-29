@@ -1,5 +1,11 @@
 import { bodyCancellation, isPrimaryFailure, retainCleanupFailure } from "./body";
-import { errorMessage, failureMessage, RpcConnectionError, RpcProtocolError, RpcTransportError } from "../errors";
+import {
+  errorMessage,
+  failureMessage,
+  protocolViolation,
+  RpcConnectionError,
+  RpcTransportError,
+} from "../errors";
 import {
   HTTP_HEADERS,
   HTTP_FAILURES,
@@ -166,12 +172,6 @@ export async function readResponseDocument(
   try {
     return new TextDecoder("utf-8", { fatal: true }).decode(content);
   } catch (cause) {
-    const error = new RpcProtocolError(
-      label,
-      [{ path: "$", detail: "must contain valid UTF-8" }],
-      requestId,
-    );
-    error.cause = cause;
-    throw error;
+    throw protocolViolation(label, "$", "must contain valid UTF-8", requestId, { cause });
   }
 }

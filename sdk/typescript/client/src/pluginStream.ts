@@ -2,11 +2,11 @@ import { verifyCommandReceipt } from "./commandResult";
 import { canonicalJSON } from "@frame/sdk/json";
 import { observeNotifications, type StreamObservation } from "./client";
 import {
-  OperationFailure,
-  RpcProtocolError,
-  RpcConnectionError,
-  RpcCancellationError,
   failureMessage,
+  OperationFailure,
+  protocolViolation,
+  RpcCancellationError,
+  RpcConnectionError,
 } from "./errors";
 import { MutationLookupError } from "./mutation";
 import type { MutationAttempt, PluginCommandInput, PluginCommandBinding } from "./mutationJournal";
@@ -23,9 +23,11 @@ import {
 type Consumer = (chunk: unknown, signal: AbortSignal) => void | Promise<void>;
 
 function mismatch(path: string): never {
-  throw new RpcProtocolError("plugin stream", [
-    { path, detail: "does not match the original invocation or stream" },
-  ]);
+  throw protocolViolation(
+    "plugin stream",
+    path,
+    "does not match the original invocation or stream",
+  );
 }
 
 async function receiveStream(
