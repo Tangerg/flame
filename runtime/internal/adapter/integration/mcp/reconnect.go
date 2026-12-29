@@ -14,7 +14,7 @@ import (
 func (c *connections) configure(attempt *attempt, prepared *launch) error {
 	cfg := prepared.server
 	c.mu.Lock()
-	if err := c.cancellationErr(attempt.ctx); !c.currentAttempt(attempt) || err != nil {
+	if err := c.cancellationErr(attempt.ctx); !c.currentAttemptLocked(attempt) || err != nil {
 		c.mu.Unlock()
 		return errors.Join(errConnectionSuperseded, err)
 	}
@@ -31,7 +31,7 @@ func (c *connections) configure(attempt *attempt, prepared *launch) error {
 			return err
 		}
 		c.mu.Lock()
-		if err := c.cancellationErr(attempt.ctx); !c.currentAttempt(attempt) || err != nil {
+		if err := c.cancellationErr(attempt.ctx); !c.currentAttemptLocked(attempt) || err != nil {
 			c.mu.Unlock()
 			return errors.Join(errConnectionSuperseded, err)
 		}
@@ -55,7 +55,7 @@ func (c *connections) authorize(attempt *attempt, prepared *launch) (err error) 
 	cfg := prepared.server
 	target, _ := cfg.OAuthTarget()
 	c.mu.Lock()
-	if err := c.cancellationErr(attempt.ctx); !c.currentAttempt(attempt) || err != nil {
+	if err := c.cancellationErr(attempt.ctx); !c.currentAttemptLocked(attempt) || err != nil {
 		c.mu.Unlock()
 		return errors.Join(errConnectionSuperseded, err)
 	}
@@ -92,7 +92,7 @@ func (c *connections) adoptLaunchSession(ctx context.Context, prepared *launch) 
 	session, cleanupSession, err := dial(ctx, c.lifetime, c.client, prepared.server, c.environment, prepared.oauth)
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	err = errors.Join(err, c.ownSessionLocked(session, cleanupSession))
+	c.ownSessionLocked(session, cleanupSession)
 	owned := c.sessions[session]
 	var catalogVersion uint64
 	if owned != nil {
@@ -128,7 +128,7 @@ func (c *connections) dialAndSwap(ctx context.Context, attempt *attempt, prepare
 	}
 	// Authorization may expire while waiting for the publication lock.
 	err = errors.Join(err, c.cancellationErr(ctx))
-	current := c.currentAttempt(attempt) && c.cancellationErr(attempt.ctx) == nil
+	current := c.currentAttemptLocked(attempt) && c.cancellationErr(attempt.ctx) == nil
 	closed := c.closed
 	if closed || !current {
 		// Shutdown ran while dialing outside the lock; storing the fresh session would
@@ -196,7 +196,7 @@ func (c *connections) refuse(ctx context.Context, name mcpserver.Name, failure m
 		c.mu.Unlock()
 		return err
 	}
-	target := c.find(name)
+	target := c.findLocked(name)
 	if target == nil {
 		target = &server{name: name}
 		c.servers = append(c.servers, target)

@@ -17,7 +17,7 @@ import (
 func (c *connections) probe(ctx context.Context, server mcpserver.Server) (mcpserver.ConnectionStatus, error) {
 	c.mu.Lock()
 	var oauth auth.OAuthHandler
-	if current := c.find(server.Name); current != nil {
+	if current := c.findLocked(server.Name); current != nil {
 		oauth = reusableOAuth(current.config, server, current.oauth)
 	}
 	c.mu.Unlock()

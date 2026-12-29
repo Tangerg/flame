@@ -86,7 +86,7 @@ func (r *PreviewReader) Take() Preview {
 	return first.part
 }
 
-func (f *previewFeed) session(id identity.SessionID) *sessionPreviews {
+func (f *previewFeed) sessionLocked(id identity.SessionID) *sessionPreviews {
 	if f.sessions == nil {
 		f.sessions = make(map[identity.SessionID]*sessionPreviews)
 	}
@@ -95,7 +95,7 @@ func (f *previewFeed) session(id identity.SessionID) *sessionPreviews {
 	}
 	return f.sessions[id]
 }
-func (f *previewFeed) prune(id identity.SessionID) {
+func (f *previewFeed) pruneLocked(id identity.SessionID) {
 	if s := f.sessions[id]; s != nil && len(s.readers) == 0 && len(s.active) == 0 {
 		delete(f.sessions, id)
 	}
@@ -105,7 +105,7 @@ func (s *Segments) ObservePreviews(ctx context.Context, id identity.SessionID, c
 	feed := &s.publications.previews
 	reader := &PreviewReader{feed: feed, next: make(map[string]uint64), children: children, ready: make(chan struct{}, 1)}
 	feed.mu.Lock()
-	session := feed.session(id)
+	session := feed.sessionLocked(id)
 	session.readers[reader] = struct{}{}
 	// The first delta can race the start receipt. A late reader can only
 	// join a preview when its complete UTF-8 prefix is still available.
@@ -115,14 +115,14 @@ func (s *Segments) ObservePreviews(ctx context.Context, id identity.SessionID, c
 		}
 		part := p.position
 		part.Text, part.Offset = string(p.prefix), 0
-		reader.offer(p.child, part)
+		reader.offerLocked(p.child, part)
 	}
 	feed.mu.Unlock()
 	remove := func() {
 		feed.mu.Lock()
 		defer feed.mu.Unlock()
 		delete(session.readers, reader)
-		feed.prune(id)
+		feed.pruneLocked(id)
 	}
 	stop := context.AfterFunc(ctx, remove)
 	return reader, func() {
@@ -144,7 +144,7 @@ func (f *previewFeed) publish(id identity.SessionID, runID identity.RunID, child
 	text := delta.text
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	session := f.session(id)
+	session := f.sessionLocked(id)
 	p := session.active[delta.item]
 	if p == nil {
 		p = &livePreview{position: Preview{ID: rand.Text(), RunID: runID, ItemID: delta.item, Channel: delta.channel}, child: child}
@@ -163,7 +163,7 @@ func (f *previewFeed) publish(id identity.SessionID, runID identity.RunID, child
 		p.prefix = nil
 	}
 	for r := range session.readers {
-		r.offer(child, part)
+		r.offerLocked(child, part)
 	}
 }
 
@@ -171,8 +171,8 @@ func (f *previewFeed) settled(id identity.SessionID, item identity.ItemID) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if session := f.sessions[id]; session != nil {
-		session.end(item, PreviewSettled)
-		f.prune(id)
+		session.endLocked(item, PreviewSettled)
+		f.pruneLocked(id)
 	}
 }
 
@@ -185,12 +185,12 @@ func (f *previewFeed) discard(id identity.SessionID, runID identity.RunID) {
 	}
 	for item, p := range session.active {
 		if p.position.RunID == runID {
-			session.end(item, PreviewDiscarded)
+			session.endLocked(item, PreviewDiscarded)
 		}
 	}
-	f.prune(id)
+	f.pruneLocked(id)
 }
-func (s *sessionPreviews) end(id identity.ItemID, reason PreviewEnd) {
+func (s *sessionPreviews) endLocked(id identity.ItemID, reason PreviewEnd) {
 	p := s.active[id]
 	if p == nil {
 		return
@@ -199,11 +199,11 @@ func (s *sessionPreviews) end(id identity.ItemID, reason PreviewEnd) {
 	last := p.position
 	last.End = reason
 	for reader := range s.readers {
-		reader.offer(p.child, last)
+		reader.offerLocked(p.child, last)
 	}
 }
 
-func (r *PreviewReader) offer(child bool, part Preview) {
+func (r *PreviewReader) offerLocked(child bool, part Preview) {
 	if child && !r.children {
 		return
 	}

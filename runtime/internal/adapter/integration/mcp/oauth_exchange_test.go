@@ -159,7 +159,7 @@ func testOAuthCodeExchange(t *testing.T, admit bool) {
 		t.Fatal(err)
 	}
 	owner.mu.Lock()
-	originalSession := owner.find(target.Name).session
+	originalSession := owner.findLocked(target.Name).session
 	owner.mu.Unlock()
 
 	fetch := func(ctx context.Context, args *auth.AuthorizationArgs) (*auth.AuthorizationResult, error) {
@@ -199,7 +199,7 @@ func testOAuthCodeExchange(t *testing.T, admit bool) {
 		t.Fatalf("candidate verification returned %v, want admission=%t", err, admit)
 	}
 	owner.mu.Lock()
-	serving := owner.find(target.Name).session
+	serving := owner.findLocked(target.Name).session
 	owner.mu.Unlock()
 	if serving == nil || (serving != originalSession) != admit {
 		t.Fatal("the connection owner selected the wrong session")

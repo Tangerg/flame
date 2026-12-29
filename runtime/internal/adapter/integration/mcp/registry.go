@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"runtime/debug"
 	"slices"
 
@@ -48,15 +49,15 @@ func (c *connections) removeLocked(target *server) {
 	c.publishToolsLocked(target.name)
 }
 
-func (c *connections) retireSessionLocked(session *sdk.ClientSession) *sessionCloseAttempt {
-	attempt := c.beginSessionCloseLocked(session)
-	if attempt != nil {
+func (c *connections) retireSessionLocked(session *sdk.ClientSession) *teardown {
+	closing := c.beginSessionCloseLocked(session)
+	if closing != nil {
 		if c.retirements == nil {
-			c.retirements = make(map[*sessionCloseAttempt]struct{})
+			c.retirements = make(map[*teardown]struct{})
 		}
-		c.retirements[attempt] = struct{}{}
+		c.retirements[closing] = struct{}{}
 	}
-	return attempt
+	return closing
 }
 
 // Network I/O stays outside this boundary so caller cancellation or another
@@ -78,14 +79,14 @@ func (c *connections) shutdown(ctx context.Context) error {
 	if ctx == nil {
 		return errors.New("mcp: shutdown context is required")
 	}
-	attempt := c.beginShutdown()
-	if err := completion.Wait(ctx, attempt.done); err != nil {
+	closing := c.beginShutdown()
+	if err := completion.Wait(ctx, closing.done); err != nil {
 		return err
 	}
-	return attempt.err
+	return closing.err
 }
 
-func (c *connections) beginShutdown() *shutdownAttempt {
+func (c *connections) beginShutdown() *teardown {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if !c.closed {
@@ -99,54 +100,40 @@ func (c *connections) beginShutdown() *shutdownAttempt {
 		c.servers = nil
 		c.publishToolsLocked()
 	}
-	attempt := c.shutdownState
-	if attempt == nil {
-		attempt = &shutdownAttempt{done: make(chan struct{})}
-		c.shutdownState = attempt
-		go c.closeAll(attempt)
+	closing := c.shutdownState
+	if closing == nil {
+		closing = &teardown{done: make(chan struct{})}
+		c.shutdownState = closing
+		go c.closeAll(closing)
 	}
-	return attempt
+	return closing
 }
 
-func (c *connections) closeAll(attempt *shutdownAttempt) {
+func (c *connections) closeAll(shutdown *teardown) {
 	c.attempts.Wait()
 
 	c.mu.Lock()
-	closeAttempts := make([]*sessionCloseAttempt, 0, len(c.sessions)+len(c.retirements))
-	seen := make(map[*sessionCloseAttempt]struct{}, len(c.sessions)+len(c.retirements))
+	sessions := make(map[*teardown]struct{}, len(c.sessions)+len(c.retirements))
+	maps.Copy(sessions, c.retirements)
 	for session := range c.sessions {
-		closeAttempt := c.beginSessionCloseLocked(session)
-		if closeAttempt != nil {
-			if _, ok := seen[closeAttempt]; !ok {
-				seen[closeAttempt] = struct{}{}
-				closeAttempts = append(closeAttempts, closeAttempt)
-			}
-		}
-	}
-	for closeAttempt := range c.retirements {
-		if _, ok := seen[closeAttempt]; !ok {
-			seen[closeAttempt] = struct{}{}
-			closeAttempts = append(closeAttempts, closeAttempt)
-		}
+		sessions[c.beginSessionCloseLocked(session)] = struct{}{}
 	}
 	c.mu.Unlock()
 
 	var errs []error
-	for _, closeAttempt := range closeAttempts {
-		<-closeAttempt.done
-		if closeAttempt.err != nil {
-			errs = append(errs, closeAttempt.err)
-		}
+	for closing := range sessions {
+		<-closing.done
+		errs = append(errs, closing.err)
 	}
 	c.observers.Wait()
 
 	c.mu.Lock()
-	for closeAttempt := range seen {
-		delete(c.retirements, closeAttempt)
+	defer c.mu.Unlock()
+	for closing := range sessions {
+		delete(c.retirements, closing)
 	}
-	attempt.err = errors.Join(errs...)
-	close(attempt.done)
-	c.mu.Unlock()
+	shutdown.err = errors.Join(errs...)
+	close(shutdown.done)
 }
 
 func (c *connections) closeSession(ctx context.Context, session *sdk.ClientSession) error {
@@ -156,50 +143,50 @@ func (c *connections) closeSession(ctx context.Context, session *sdk.ClientSessi
 	if ctx == nil {
 		return errors.New("mcp: session close context is required")
 	}
-	attempt := c.beginSessionClose(session)
-	if attempt == nil {
+	closing := c.beginSessionClose(session)
+	if closing == nil {
 		return nil
 	}
 
-	if err := completion.Wait(ctx, attempt.done); err != nil {
+	if err := completion.Wait(ctx, closing.done); err != nil {
 		c.mu.Lock()
 		select {
-		case <-attempt.done:
+		case <-closing.done:
 			c.mu.Unlock()
-			return attempt.err
+			return closing.err
 		default:
 			if c.retirements == nil {
-				c.retirements = make(map[*sessionCloseAttempt]struct{})
+				c.retirements = make(map[*teardown]struct{})
 			}
-			c.retirements[attempt] = struct{}{}
+			c.retirements[closing] = struct{}{}
 		}
 		c.mu.Unlock()
 		return err
 	}
-	return attempt.err
+	return closing.err
 }
 
-func (c *connections) beginSessionClose(session *sdk.ClientSession) *sessionCloseAttempt {
+func (c *connections) beginSessionClose(session *sdk.ClientSession) *teardown {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.beginSessionCloseLocked(session)
 }
 
-func (c *connections) beginSessionCloseLocked(session *sdk.ClientSession) *sessionCloseAttempt {
+func (c *connections) beginSessionCloseLocked(session *sdk.ClientSession) *teardown {
 	owned := c.sessions[session]
 	if owned == nil {
 		return nil
 	}
-	attempt := owned.close
-	if attempt == nil {
-		attempt = &sessionCloseAttempt{done: make(chan struct{})}
-		owned.close = attempt
+	closing := owned.close
+	if closing == nil {
+		closing = &teardown{done: make(chan struct{})}
+		owned.close = closing
 		if owned.cancelTools != nil {
 			owned.cancelTools()
 		}
-		go c.closeSessionAttempt(session, owned, attempt)
+		go c.closeSessionAttempt(session, owned, closing)
 	}
-	return attempt
+	return closing
 }
 
 func closeOwnedSession(owned *ownedSession) (err error) {
@@ -214,20 +201,20 @@ func closeOwnedSession(owned *ownedSession) (err error) {
 func (c *connections) closeSessionAttempt(
 	session *sdk.ClientSession,
 	owned *ownedSession,
-	attempt *sessionCloseAttempt,
+	closing *teardown,
 ) {
 	err := closeOwnedSession(owned)
 	if err != nil {
 		slog.ErrorContext(c.lifetime, "mcp: session retirement failed", telemetry.Error(err))
 	}
 	c.mu.Lock()
-	if current := c.sessions[session]; current == owned && current.close == attempt {
+	if current := c.sessions[session]; current == owned && current.close == closing {
 		delete(c.sessions, session)
 	}
 	if err == nil {
-		delete(c.retirements, attempt)
+		delete(c.retirements, closing)
 	}
-	attempt.err = err
-	close(attempt.done)
+	closing.err = err
+	close(closing.done)
 	c.mu.Unlock()
 }

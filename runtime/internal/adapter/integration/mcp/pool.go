@@ -177,7 +177,7 @@ func (p *Pool) AuthorizationURL(ctx context.Context, name mcpserver.Name, id mcp
 	c := p.inner
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	current := c.find(name)
+	current := c.findLocked(name)
 	if current == nil || current.attempt == nil || current.attempt.flow == nil {
 		return ""
 	}

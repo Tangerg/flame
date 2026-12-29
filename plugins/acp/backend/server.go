@@ -49,9 +49,9 @@ func newUnit(c *connector) (backend.Unit, error) {
 	})
 	open, openErr := sessionCommand(methods.Open, c.openSession)
 	create, createErr := sessionCommand(methods.Create, c.createSession)
-	prompt, promptErr := sessionCommand(methods.Prompt, changeSession(c, c.prompt))
-	cancel, cancelErr := sessionCommand(methods.Cancel, changeSession(c, c.cancel))
-	permission, permissionErr := sessionCommand(methods.Permission, changeSession(c, c.answer))
+	prompt, promptErr := sessionCommand(methods.Prompt, changeSession(c, c.promptLocked))
+	cancel, cancelErr := sessionCommand(methods.Cancel, changeSession(c, c.cancelLocked))
+	permission, permissionErr := sessionCommand(methods.Permission, changeSession(c, c.answerLocked))
 	if err := errors.Join(agentsErr, registeredErr, listErr, getErr, openErr, createErr, promptErr, cancelErr, permissionErr); err != nil {
 		return backend.Unit{}, err
 	}
@@ -136,7 +136,7 @@ func changeSession[P any](c *connector, decide func(ctx context.Context, input P
 	return func(ctx context.Context, invocation frame.Invocation, input P) (wire.SessionReceipt, error) {
 		c.mu.Lock()
 		defer c.mu.Unlock()
-		c.saveReports(ctx)
+		c.saveReportsLocked(ctx)
 		var effect func()
 		receipt, err := pluginstorage.Invoke(ctx, c.db, invocation, nil, func(ctx context.Context) (pluginstorage.CommandPlan[wire.SessionReceipt], error) {
 			decided, err := decide(ctx, input, invocation.CommandID())

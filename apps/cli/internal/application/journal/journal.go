@@ -86,10 +86,10 @@ func (j *Journal) Close() error {
 func (j *Journal) Pending() ([]Entry, error) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
-	return j.pending()
+	return j.pendingLocked()
 }
 
-func (j *Journal) pending() ([]Entry, error) {
+func (j *Journal) pendingLocked() ([]Entry, error) {
 	entries, err := j.storage.Entries()
 	entries = slices.DeleteFunc(entries, func(entry Entry) bool { return j.ended[entry.ID] != nil })
 	slices.SortFunc(entries, func(a, b Entry) int {
@@ -105,11 +105,11 @@ func (j *Journal) pending() ([]Entry, error) {
 func (j *Journal) Find(method string, action any) (*Entry, error) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
-	return j.find(method, action)
+	return j.findLocked(method, action)
 }
 
-func (j *Journal) find(method string, action any) (*Entry, error) {
-	entries, err := j.pending()
+func (j *Journal) findLocked(method string, action any) (*Entry, error) {
+	entries, err := j.pendingLocked()
 	if err != nil {
 		return nil, err
 	}
@@ -168,7 +168,7 @@ func (j *Journal) finish(entry Entry, end error) error {
 	if errors.Is(end, mutation.ErrOutcomeUnknown) {
 		return &Unanswered{Entry: entry, Cause: end}
 	}
-	if err := j.forget(entry.ID); err != nil {
+	if err := j.forgetLocked(entry.ID); err != nil {
 		j.ended[entry.ID] = err
 	}
 	return end
@@ -178,10 +178,10 @@ func (j *Journal) finish(entry Entry, end error) error {
 func (j *Journal) Forget(id mutation.CommandID) error {
 	j.mu.Lock()
 	defer j.mu.Unlock()
-	return j.forget(id)
+	return j.forgetLocked(id)
 }
 
-func (j *Journal) forget(id mutation.CommandID) error {
+func (j *Journal) forgetLocked(id mutation.CommandID) error {
 	if err := j.storage.Remove(id); err != nil {
 		return err
 	}

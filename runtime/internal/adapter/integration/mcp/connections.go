@@ -30,7 +30,7 @@ type server struct {
 
 	attempt *attempt
 	// Every successor must join the same retirement, including after supersession.
-	retiring *sessionCloseAttempt
+	retiring *teardown
 }
 
 func (s *server) matchesConnection(target mcpserver.Server) bool {
@@ -93,19 +93,16 @@ func failedAt(step mcpserver.ConnectionFailure, cause error) (mcpserver.Connecti
 	}
 }
 
-type shutdownAttempt struct {
-	done chan struct{}
-	err  error
-}
-
-type sessionCloseAttempt struct {
+// teardown runs once, however many wait for it. err is its result once done
+// closes.
+type teardown struct {
 	done chan struct{}
 	err  error
 }
 
 type ownedSession struct {
 	closeFn        func() error
-	close          *sessionCloseAttempt
+	close          *teardown
 	ended          error
 	toolChanges    chan struct{}
 	catalogVersion uint64
@@ -123,9 +120,9 @@ type connections struct {
 	// blocks or calls back into connections.
 	onTools       func([]listedTool, []mcpserver.Name)
 	closed        bool
-	shutdownState *shutdownAttempt
+	shutdownState *teardown
 	sessions      map[*sdk.ClientSession]*ownedSession
-	retirements   map[*sessionCloseAttempt]struct{}
+	retirements   map[*teardown]struct{}
 
 	oauthSessions oauthSessionStore
 
@@ -156,7 +153,7 @@ func newClient(changed func(context.Context, *sdk.ToolListChangedRequest)) *sdk.
 	return client
 }
 
-func (c *connections) find(name mcpserver.Name) *server {
+func (c *connections) findLocked(name mcpserver.Name) *server {
 	for _, configuredServer := range c.servers {
 		if configuredServer.name == name {
 			return configuredServer
@@ -184,7 +181,7 @@ func (c *connections) admits(source listedTool, invocation toolcontract.Invocati
 }
 
 func (c *connections) verifiedCatalogLocked(name mcpserver.Name) *server {
-	configuredServer := c.find(name)
+	configuredServer := c.findLocked(name)
 	if c.closed || configuredServer == nil || configuredServer.session == nil {
 		return nil
 	}
@@ -195,15 +192,12 @@ func (c *connections) verifiedCatalogLocked(name mcpserver.Name) *server {
 	return configuredServer
 }
 
-func (c *connections) ownSessionLocked(session *sdk.ClientSession, cleanup sessionCleanup) error {
-	if session == nil {
-		return nil
+func (c *connections) ownSessionLocked(session *sdk.ClientSession, cleanup sessionCleanup) {
+	if session == nil || c.sessions[session] != nil {
+		return
 	}
-	if c.sessions[session] == nil {
-		owned := &ownedSession{toolChanges: make(chan struct{}, 1), closeFn: func() error { return retireSession(session, cleanup) }}
-		c.trackSessionLocked(session, owned)
-	}
-	return nil
+	owned := &ownedSession{toolChanges: make(chan struct{}, 1), closeFn: func() error { return retireSession(session, cleanup) }}
+	c.trackSessionLocked(session, owned)
 }
 
 func (c *connections) trackSessionLocked(session *sdk.ClientSession, owned *ownedSession) {

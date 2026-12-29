@@ -48,7 +48,7 @@ type attempt struct {
 	cancel    context.CancelFunc
 	resolve   func(context.Context) (*launch, error)
 	plan      connectionPlan
-	withdrawn *sessionCloseAttempt
+	withdrawn *teardown
 	start     chan struct{}
 	done      chan struct{}
 	once      sync.Once
@@ -101,7 +101,7 @@ func (c *connections) begin(ctx context.Context, plan connectionPlan, resolve la
 	if err := c.cancellationErr(ctx); err != nil {
 		return nil, err
 	}
-	target := c.find(name)
+	target := c.findLocked(name)
 	if choose != nil && !choose(target) {
 		return nil, nil
 	}
@@ -118,24 +118,24 @@ func (c *connections) begin(ctx context.Context, plan connectionPlan, resolve la
 		stopOwner()
 		cancelCause(nil)
 	}
-	attempt := &attempt{
+	next := &attempt{
 		owner: c, target: target, ctx: ctx, cancel: cancel,
 		resolve: func(ctx context.Context) (*launch, error) { return resolve(ctx, name) },
 		plan:    plan,
 		start:   make(chan struct{}), done: make(chan struct{}),
 	}
-	target.attempt = attempt
+	target.attempt = next
 	if !plan.retainSession || target.session == nil || !plan.accepts(target.config) {
 		if target.session != nil {
 			target.retiring = c.retireSessionLocked(target.session)
 		}
-		attempt.withdrawn = target.retiring
+		next.withdrawn = target.retiring
 		target.clearConnection()
 		c.publishToolsLocked(name)
 	}
 	c.attempts.Add(1)
-	go attempt.run()
-	return attempt, nil
+	go next.run()
+	return next, nil
 }
 
 func (a *attempt) Run() error {
@@ -158,7 +158,7 @@ func (a *attempt) run() {
 	}
 	c := a.owner
 	c.mu.Lock()
-	if c.currentAttempt(a) {
+	if c.currentAttemptLocked(a) {
 		if errors.Is(a.err, errSourceWithdrawn) {
 			// Detach by attempt identity; a stale source read cannot remove its successor.
 			c.removeLocked(a.target)
@@ -218,13 +218,13 @@ func (a *attempt) connect() (err error) {
 	return a.plan.launch(c, a, prepared)
 }
 
-func (c *connections) currentAttempt(attempt *attempt) bool {
-	return c.find(attempt.target.name) == attempt.target && attempt.target.attempt == attempt
+func (c *connections) currentAttemptLocked(attempt *attempt) bool {
+	return c.findLocked(attempt.target.name) == attempt.target && attempt.target.attempt == attempt
 }
 
 func (c *connections) failAttempt(attempt *attempt, cause error, step mcpserver.ConnectionFailure) {
 	c.mu.Lock()
-	if c.currentAttempt(attempt) {
+	if c.currentAttemptLocked(attempt) {
 		c.rejectAttemptLocked(attempt, cause, step)
 	}
 	c.mu.Unlock()

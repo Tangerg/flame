@@ -25,10 +25,10 @@ var errUnownedExport = bridge.Reject(bridge.SaveMissing, errors.New("export does
 func (t *exportTransfer) abort() error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	return t.discard()
+	return t.discardLocked()
 }
 
-func (t *exportTransfer) discard() error {
+func (t *exportTransfer) discardLocked() error {
 	var err error
 	if t.current != nil && t.current.file != nil {
 		err = t.current.file.discard()
@@ -74,7 +74,7 @@ func (t *exportTransfer) begin(name string, size int, picker exportDestinationPi
 	return attempt.id, nil
 }
 
-func (t *exportTransfer) stagedFile(id string) *exportFile {
+func (t *exportTransfer) stagedFileLocked(id string) *exportFile {
 	if t.current != nil && t.current.id == id {
 		return t.current.file
 	}
@@ -84,7 +84,7 @@ func (t *exportTransfer) stagedFile(id string) *exportFile {
 func (t *exportTransfer) appendChunk(id string, offset int, encoded string) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	file := t.stagedFile(id)
+	file := t.stagedFileLocked(id)
 	if file == nil {
 		return errUnownedExport
 	}
@@ -93,7 +93,7 @@ func (t *exportTransfer) appendChunk(id string, offset int, encoded string) erro
 		err = file.appendChunk(offset, contents)
 	}
 	if err != nil {
-		return errors.Join(err, t.discard())
+		return errors.Join(err, t.discardLocked())
 	}
 	return nil
 }
@@ -101,19 +101,19 @@ func (t *exportTransfer) appendChunk(id string, offset int, encoded string) erro
 func (t *exportTransfer) finish(id string) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	file := t.stagedFile(id)
+	file := t.stagedFileLocked(id)
 	if file == nil {
 		return errUnownedExport
 	}
 	err := file.publish()
-	return errors.Join(err, t.discard())
+	return errors.Join(err, t.discardLocked())
 }
 
 func (t *exportTransfer) cancel(id string) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if t.stagedFile(id) == nil {
+	if t.stagedFileLocked(id) == nil {
 		return errUnownedExport
 	}
-	return t.discard()
+	return t.discardLocked()
 }

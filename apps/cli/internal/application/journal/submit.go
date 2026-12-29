@@ -111,7 +111,7 @@ func (j *Journal) reserve(write Write) (Entry, error) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	if write.Action != nil {
-		earlier, err := j.find(write.Method, write.Action)
+		earlier, err := j.findLocked(write.Method, write.Action)
 		if err != nil {
 			return Entry{}, err
 		}

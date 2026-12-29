@@ -106,10 +106,10 @@ func (c *CommandChanges) NextCommandChange() <-chan struct{} {
 func (c *CommandChanges) CommandsChanged() {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.signal()
+	c.signalLocked()
 }
 
-func (c *CommandChanges) signal() {
+func (c *CommandChanges) signalLocked() {
 	if c.next != nil {
 		close(c.next)
 		c.next = nil
@@ -125,14 +125,14 @@ func (c *CommandChanges) TrackDispatch(key string) func() {
 	}
 	done := make(chan struct{})
 	c.active[key] = done
-	c.signal()
+	c.signalLocked()
 	c.mu.Unlock()
 	return func() {
 		c.mu.Lock()
 		defer c.mu.Unlock()
 		close(done)
 		delete(c.active, key)
-		c.signal()
+		c.signalLocked()
 	}
 }
 

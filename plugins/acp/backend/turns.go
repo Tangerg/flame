@@ -60,8 +60,8 @@ func checkPrompt(text string) error {
 	return nil
 }
 
-func (c *connector) prompt(ctx context.Context, in wire.PromptRequest, command string) (decision, error) {
-	value, bound, err := c.current(ctx, in.ID)
+func (c *connector) promptLocked(ctx context.Context, in wire.PromptRequest, command string) (decision, error) {
+	value, bound, err := c.currentLocked(ctx, in.ID)
 	if err != nil {
 		return decision{}, err
 	}
@@ -121,7 +121,7 @@ func (c *connector) settleTurn(bound *attachedSession, response *acp.PromptRespo
 	turn := bound.turn.id
 	bound.turn = nil
 	bound.withdrawQuestions()
-	c.saveReports(ctx)
+	c.saveReportsLocked(ctx)
 	c.warn(ctx, c.change(ctx, bound.id, func(value *nativeSession) []entry {
 		if value.Turn == nil || value.Turn.ID != turn {
 			return nil
@@ -145,8 +145,8 @@ func (c *connector) settleTurn(bound *attachedSession, response *acp.PromptRespo
 	c.announce()
 }
 
-func (c *connector) cancel(ctx context.Context, in wire.TurnRequest, _ string) (decision, error) {
-	value, bound, err := c.current(ctx, in.ID)
+func (c *connector) cancelLocked(ctx context.Context, in wire.TurnRequest, _ string) (decision, error) {
+	value, bound, err := c.currentLocked(ctx, in.ID)
 	if err != nil {
 		return decision{}, err
 	}
@@ -170,8 +170,8 @@ func (c *connector) cancel(ctx context.Context, in wire.TurnRequest, _ string) (
 	return accepted, nil
 }
 
-func (c *connector) answer(ctx context.Context, in wire.AnswerRequest, _ string) (decision, error) {
-	value, bound, err := c.current(ctx, in.ID)
+func (c *connector) answerLocked(ctx context.Context, in wire.AnswerRequest, _ string) (decision, error) {
+	value, bound, err := c.currentLocked(ctx, in.ID)
 	if err != nil {
 		return decision{}, err
 	}
@@ -229,14 +229,14 @@ func (c *connector) onPermission(ctx context.Context, connection *acp.ClientConn
 func (c *connector) ask(ctx context.Context, connection *acp.ClientConn, request *acp.RequestPermissionRequest, asked *question) (*attachedSession, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	bound := c.nativeBinding(connection, request.SessionID)
+	bound := c.nativeBindingLocked(connection, request.SessionID)
 	if bound == nil || bound.turn == nil {
 		return nil, errors.New("acp: permission arrived outside the attached prompt")
 	}
 	// The call that asks may not have been reported yet.
 	bound.observe(toolEntry(request.ToolCall))
 	bound.questions = append(bound.questions, asked)
-	c.saveReports(ctx)
+	c.saveReportsLocked(ctx)
 	c.announce()
 	return bound, nil
 }
@@ -286,7 +286,7 @@ func (c *connector) onUpdate(_ context.Context, connection *acp.ClientConn, noti
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	bound := c.nativeBinding(connection, notification.SessionID)
+	bound := c.nativeBindingLocked(connection, notification.SessionID)
 	if bound == nil {
 		return
 	}
@@ -306,8 +306,8 @@ func (s *attachedSession) observe(next entry) {
 	s.unsaved = append(s.unsaved, next)
 }
 
-// saveReports stores what the agents reported. The caller holds mu.
-func (c *connector) saveReports(ctx context.Context) {
+// saveReportsLocked stores what the agents reported.
+func (c *connector) saveReportsLocked(ctx context.Context) {
 	for _, link := range c.links {
 		for _, bound := range link.bound {
 			if bound.handle == nil || bound.unsaved == nil && bound.title == "" {

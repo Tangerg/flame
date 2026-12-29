@@ -77,7 +77,7 @@ func (c *connections) watchToolChanges(ctx context.Context, session *sdk.ClientS
 }
 
 func (c *connections) toolWatchTargetLocked(name mcpserver.Name, session *sdk.ClientSession, owned *ownedSession) (*server, bool) {
-	target := c.find(name)
+	target := c.findLocked(name)
 	if c.closed || target == nil || target.session != session || c.sessions[session] != owned || owned.close != nil {
 		return nil, false
 	}

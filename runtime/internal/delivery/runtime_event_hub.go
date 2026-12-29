@@ -130,7 +130,7 @@ func (h *runtimeEventHub) publish(change catalogChange) {
 				sub.checkAccess()
 			}
 			if interest.accepts(change) {
-				sub.invalidate(index, change)
+				sub.invalidateLocked(index, change)
 			}
 		}
 	}
@@ -140,7 +140,7 @@ func (h *runtimeEventHub) publishTo(sub *runtimeSubscription, index int, paths [
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if _, live := h.subscriptions[sub]; live {
-		sub.invalidate(index, catalogChange{paths: paths})
+		sub.invalidateLocked(index, catalogChange{paths: paths})
 	}
 }
 
@@ -149,7 +149,7 @@ func (h *runtimeEventHub) resync() {
 	defer h.mu.Unlock()
 	for sub := range h.subscriptions {
 		sub.checkAccess()
-		sub.requestResync(protocol.ResyncGap, nil)
+		sub.requestResyncLocked(protocol.ResyncGap, nil)
 	}
 }
 
@@ -158,11 +158,11 @@ func (h *runtimeEventHub) drained(sub *runtimeSubscription) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if _, live := h.subscriptions[sub]; live && sub.stalled != nil {
-		sub.requestResync(protocol.ResyncOverload, sub.stalled)
+		sub.requestResyncLocked(protocol.ResyncOverload, sub.stalled)
 	}
 }
 
-func (s *runtimeSubscription) invalidate(index int, change catalogChange) {
+func (s *runtimeSubscription) invalidateLocked(index int, change catalogChange) {
 	interest := s.interests[index]
 	paths, matched := interest.paths(change.paths)
 	if !matched {
@@ -185,7 +185,7 @@ func (s *runtimeSubscription) invalidate(index int, change catalogChange) {
 	s.stalled[index] = true
 }
 
-func (s *runtimeSubscription) requestResync(reason protocol.ResyncReason, filter []bool) {
+func (s *runtimeSubscription) requestResyncLocked(reason protocol.ResyncReason, filter []bool) {
 	topics := make([]protocol.Topic, 0, len(s.interests))
 	for i, interest := range s.interests {
 		if filter == nil || filter[i] {

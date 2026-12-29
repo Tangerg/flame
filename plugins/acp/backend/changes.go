@@ -20,7 +20,7 @@ func (c *connector) followChanges(ctx context.Context, setup backend.Setup, sour
 		case <-c.changed:
 		}
 		c.mu.Lock()
-		c.saveReports(ctx)
+		c.saveReportsLocked(ctx)
 		c.mu.Unlock()
 		if err := setup.Announce(ctx, source); err != nil && ctx.Err() == nil {
 			slog.WarnContext(ctx, "acp: announce session change", "error", err)

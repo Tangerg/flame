@@ -111,7 +111,7 @@ func (c *connector) close() error {
 	c.joined.Wait()
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.saveReports(context.WithoutCancel(c.ctx))
+	c.saveReportsLocked(context.WithoutCancel(c.ctx))
 	return errors.Join(err, c.db.Close())
 }
 
@@ -422,7 +422,7 @@ func (c *connector) registered(ctx context.Context) (wire.RegisteredSessions, er
 	}
 	out := wire.RegisteredSessions{Sessions: make([]wire.SessionSummary, 0, len(values))}
 	for _, value := range values {
-		_, bound := c.live(value)
+		_, bound := c.liveLocked(value)
 		value.compareWith(bound)
 		out.Sessions = append(out.Sessions, value.summary(bound))
 	}
@@ -432,7 +432,7 @@ func (c *connector) registered(ctx context.Context) (wire.RegisteredSessions, er
 func (c *connector) get(ctx context.Context, req wire.SessionRequest) (wire.Session, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	value, bound, err := c.current(ctx, req.ID)
+	value, bound, err := c.currentLocked(ctx, req.ID)
 	if err != nil {
 		return wire.Session{}, err
 	}
@@ -441,7 +441,7 @@ func (c *connector) get(ctx context.Context, req wire.SessionRequest) (wire.Sess
 		return wire.Session{}, err
 	}
 	out := wire.Session{SessionSummary: value.summary(bound), Permissions: []wire.PermissionRequest{}, Events: events}
-	if link, _ := c.live(value); link != nil {
+	if link, _ := c.liveLocked(value); link != nil {
 		out.Capabilities = &link.capabilities
 	}
 	if bound != nil {
@@ -452,13 +452,13 @@ func (c *connector) get(ctx context.Context, req wire.SessionRequest) (wire.Sess
 	return out, nil
 }
 
-// current is a stored session as its connection knows it. The caller holds mu.
-func (c *connector) current(ctx context.Context, id string) (nativeSession, *attachedSession, error) {
+// currentLocked is a stored session as its connection knows it.
+func (c *connector) currentLocked(ctx context.Context, id string) (nativeSession, *attachedSession, error) {
 	value, err := c.stored(ctx, id)
 	if err != nil {
 		return value, nil, err
 	}
-	_, bound := c.live(value)
+	_, bound := c.liveLocked(value)
 	value.compareWith(bound)
 	return value, bound, nil
 }
@@ -482,8 +482,9 @@ func (s *nativeSession) receipt() wire.SessionReceipt {
 	return wire.SessionReceipt{ID: s.ID, Turn: s.Turn}
 }
 
-// live is only read with mu held. The ACP handle is a lease on one connection.
-func (c *connector) live(value nativeSession) (*agentLink, *attachedSession) {
+// liveLocked finds what a stored session has open. The ACP handle is a lease on
+// one connection.
+func (c *connector) liveLocked(value nativeSession) (*agentLink, *attachedSession) {
 	link := c.links[agentTarget{value.AgentID, value.CWD}]
 	if link == nil || link.closed.Load() || value.Machine != c.machine || value.authority != link.program.authority {
 		return nil, nil
@@ -495,7 +496,7 @@ func (c *connector) live(value nativeSession) (*agentLink, *attachedSession) {
 	return link, bound
 }
 
-func (c *connector) nativeBinding(connection *acp.ClientConn, native acp.SessionID) *attachedSession {
+func (c *connector) nativeBindingLocked(connection *acp.ClientConn, native acp.SessionID) *attachedSession {
 	for _, link := range c.links {
 		if link.conn == connection && !link.closed.Load() {
 			return link.bound[native]
