@@ -3279,14 +3279,14 @@ export const foundationStories: readonly LabStory[] = [
     panel: "foundation",
     title: { en: "EvidenceImage · ImageViewport", "zh-CN": "图片 EvidenceImage · ImageViewport" },
     summary: {
-      en: "Open bundled Flame artwork in the production lightbox, with real zoom and pan.",
-      "zh-CN": "在生产灯箱中打开随仓库提供的 Flame 插画，检查真实缩放与平移。",
+      en: "Inspect a picture up close or read its name if it cannot be displayed.",
+      "zh-CN": "放大查看图片，图片损坏时仍可读到它的名称。",
     },
     group: groups.reading,
     source: "packages/ui/src/evidence-image.tsx",
     width: READING_WIDTH,
     height: 500,
-    variants: [views.thumbnail, views.viewport],
+    variants: [views.thumbnail, views.viewport, views.damaged],
     load: () => import("./foundationReading").then((module) => ({ default: module.ImageExample })),
   },
   {

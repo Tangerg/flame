@@ -1405,14 +1405,16 @@ with optional dimensions. Return undefined for a missing picture.
 
 Pass the result to `AsyncImage`. The hook owns the object URL and sets
 `ready` only when the inline image loads. Use that flag for actions that
-require the picture. A missing or damaged image keeps its name. Provide
+require the picture. A failed decode releases the URL immediately. A new
+source, cancellation or unmount also releases it. Provide
 `retry` to offer a fresh read and show details for a rejected request.
 Without `retry`, unexpected errors go to the nearest error boundary.
 
 `EvidenceImage` fits a page or screenshot into the reader and opens it at
-full size. Its `onLoad` and `onError` describe the inline image. Use them to
-enable actions that require seeing the evidence or to offer a retry. Opening
-the zoom view leaves that state alone.
+full size. Give it an `unavailable` message to keep the image name and explain
+a broken picture in place. If the caller owns recovery, supply `onError`
+instead. The `onLoad` and `onError` events describe only the inline image.
+Opening the zoom view leaves that state alone.
 
 Use `TileGrid` with `Tile` for an icon catalog or a collection of visuals.
 The grid normally reserves room for more items. To let available items fill

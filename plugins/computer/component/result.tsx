@@ -21,7 +21,6 @@ import {
   EvidenceImage,
   Facts,
   formatMoment,
-  ImageNotice,
   imageSizeFromBase64,
   Notice,
   RecordBody,
@@ -126,39 +125,38 @@ function Media({
   value: NonNullable<ReturnType<typeof mediaOf>>;
   t: Translate;
 }) {
-  const [failed, setFailed] = useState(false);
   const size = useMemo(
     () => (kind === "image" ? imageSizeFromBase64(data) : undefined),
     [kind, data],
   );
-  const label = t(`result.${kind}`);
-  if (failed && kind === "audio") {
-    return <Notice>{t("result.audioUnavailable")}</Notice>;
-  }
-  if (failed) {
-    return <ImageNotice label={label} detail={t("result.imageUnavailable")} />;
-  }
-  return (
-    <span onErrorCapture={() => setFailed(true)}>
-      {kind === "image" ? (
-        <EvidenceImage
-          src={src}
-          width={size?.width}
-          height={size?.height}
-          decoding="async"
-          alt={label}
-          labels={imageLabels(t)}
-        />
-      ) : (
-        <audio
-          controls
-          preload="metadata"
-          src={src}
-          aria-label={label}
-          style={{ maxWidth: "100%" }}
-        />
-      )}
-    </span>
+  return kind === "image" ? (
+    <EvidenceImage
+      src={src}
+      width={size?.width}
+      height={size?.height}
+      decoding="async"
+      alt={t("result.image")}
+      labels={imageLabels(t)}
+      unavailable={t("result.imageUnavailable")}
+    />
+  ) : (
+    <RecordedAudio key={src} src={src} t={t} />
+  );
+}
+
+function RecordedAudio({ src, t }: { src: string; t: Translate }) {
+  const [failed, setFailed] = useState(false);
+  return failed ? (
+    <Notice>{t("result.audioUnavailable")}</Notice>
+  ) : (
+    <audio
+      controls
+      preload="metadata"
+      src={src}
+      aria-label={t("result.audio")}
+      onError={() => setFailed(true)}
+      style={{ maxWidth: "100%" }}
+    />
   );
 }
 

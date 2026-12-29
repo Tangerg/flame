@@ -362,7 +362,14 @@ export function ImageExample({ variant, locale }: LabExampleProps) {
       </div>
     );
   }
-  return <EvidenceImage src={companion} alt={copy.image} labels={labels} />;
+  return (
+    <EvidenceImage
+      src={variant === views.damaged.id ? "data:image/png;base64,AA==" : companion}
+      alt={copy.image}
+      labels={labels}
+      unavailable={copy.imageUnavailable}
+    />
+  );
 }
 
 function sampleImages(locale: LabExampleProps["locale"]) {

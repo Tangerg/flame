@@ -38,6 +38,7 @@ export function useAsyncImage<T>(
   const [result, setResult] = useState<{
     request: typeof request;
     value: Result;
+    release?(): void;
   }>();
   useEffect(() => {
     const { read, source, signal } = request;
@@ -47,10 +48,15 @@ export function useAsyncImage<T>(
       ? AbortSignal.any([signal, controller.signal])
       : controller.signal;
     let url: string | undefined;
+    function release() {
+      if (!url) return;
+      URL.revokeObjectURL(url);
+      url = undefined;
+    }
     lifetime.addEventListener(
       "abort",
       () => {
-        if (url) URL.revokeObjectURL(url);
+        release();
         if (!controller.signal.aborted) setResult(undefined);
       },
       { once: true },
@@ -67,6 +73,7 @@ export function useAsyncImage<T>(
         const { width, height } = image;
         setResult({
           request,
+          release,
           value: { kind: "image", url, width, height, ready: false },
         });
       } catch (error) {
@@ -80,7 +87,9 @@ export function useAsyncImage<T>(
   }, [request]);
   const value = result?.request === request ? result.value : undefined;
   const finish = (value: Result) =>
-    setResult((current) => (current === result ? { request, value } : current));
+    setResult((current) =>
+      current && current === result ? { ...current, value } : current,
+    );
   return {
     ready: value?.kind === "image" && value.ready,
     value,
@@ -90,7 +99,11 @@ export function useAsyncImage<T>(
         finish({ ...value, ready: true });
       }
     },
-    onError: () => finish({ kind: "unavailable" }),
+    onError() {
+      if (value?.kind !== "image") return;
+      result?.release?.();
+      finish({ kind: "unavailable" });
+    },
   };
 }
 

@@ -127,7 +127,11 @@ assert.match(grid, /Inspect Pier.*Save Pier.*Inspect Bay.*Save Bay/);
 assert.equal(grid.match(/aria-haspopup="dialog"/g)?.length, 2);
 assert.equal(grid.match(/alt=""/g)?.length, 2);
 assert.doesNotMatch(grid, /role="dialog"/);
-console.log(renderToStaticMarkup(h(EvidenceImage, {src: 'captured-page.png', alt: 'Captured page', labels: imageLabels})));
+const capturedPicture = (src)=>renderToStaticMarkup(h(EvidenceImage, {src,alt:'Captured page', labels:imageLabels,unavailable:'No image available'}));
+const missingPicture = capturedPicture('');
+assert.match(missingPicture,/role="img".*Captured page.*No image available/);
+assert.doesNotMatch(missingPicture,/<img |<button /);
+console.log(capturedPicture('captured-page.png'));
 console.log(renderToStaticMarkup(h(ImageViewport, {image: {src: 'captured-page.png', alt: 'Captured page'}, label: 'Expanded captured page', labels: imageLabels})));
 console.log(renderToStaticMarkup(h(MarkdownLabelsProvider, {labels: {callout: {note: '宿主说明'}}}, h(MarkdownDocument, null, '> [!NOTE]\\n> Written with **emphasis**'))));
 const capacity = (value, max = 64) => renderToStaticMarkup(h(CapacityButton, {

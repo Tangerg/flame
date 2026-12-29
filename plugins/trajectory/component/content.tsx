@@ -1,11 +1,6 @@
+import { Fragment, useCallback, type ReactNode, type RefCallback } from "react";
 import {
-  Fragment,
-  useEffect,
-  useState,
-  type ReactNode,
-  type RefCallback,
-} from "react";
-import {
+  failureText,
   imageLabels,
   codeLabels,
   SnapshotStatus,
@@ -18,14 +13,14 @@ import type { Block, Content } from "@flame/runtime-client/wire";
 import { isJSONObject, prettyJSON } from "@frame/sdk/json";
 import {
   CodeBlock,
-  EvidenceImage,
+  AsyncImage,
   Facts,
-  ImageNotice,
+  imageSizeFromBytes,
   Metadata,
   PanelSection,
   ReadingBlock,
   type Fact,
-  SkeletonText,
+  useAsyncImage,
 } from "@flame/ui";
 import type { ObservationRow } from "./evidence";
 import type { Formatters } from "./format";
@@ -40,48 +35,32 @@ function RecordedImage({
   content: Content;
   t: Translate;
 }) {
-  const [image, setImage] = useState<{ ref: string; url?: string }>();
-  useEffect(() => {
-    const controller = new AbortController();
-    let url: string | undefined;
-    void context
-      .track((signal) =>
-        context.runtime.content.read(
-          content,
-          AbortSignal.any([controller.signal, signal]),
-        ),
-      )
-      .then(
-        (bytes) => {
-          if (controller.signal.aborted || context.signal.aborted) return;
-          url = URL.createObjectURL(
-            new Blob([bytes], { type: content.mediaType }),
-          );
-          setImage({ ref: content.ref, url });
-        },
-        () => {
-          if (!controller.signal.aborted) setImage({ ref: content.ref });
-        },
+  const load = useCallback(
+    async (source: Content, signal: AbortSignal) => {
+      const bytes = await context.track(() =>
+        context.runtime.content.read(source, signal),
       );
-    return () => {
-      controller.abort();
-      if (url) URL.revokeObjectURL(url);
-    };
-  }, [context, content]);
-  const alt = t("image.alt", { mime: content.mediaType });
-  if (image?.ref !== content.ref)
-    return <SkeletonText label={t("common.loading")} />;
-  if (!image.url)
-    return <ImageNotice label={alt} detail={t("image.unavailable")} />;
+      return {
+        blob: new Blob([bytes], { type: source.mediaType }),
+        ...imageSizeFromBytes(bytes, source.mediaType),
+      };
+    },
+    [context],
+  );
+  const image = useAsyncImage(content, load, context.signal);
+  const unavailable = t("image.unavailable");
   return (
-    <span onErrorCapture={() => setImage({ ref: content.ref })}>
-      <EvidenceImage
-        src={image.url}
-        decoding="async"
-        alt={alt}
-        labels={imageLabels(t)}
-      />
-    </span>
+    <AsyncImage
+      image={image}
+      alt={t("image.alt", { mime: content.mediaType })}
+      labels={{ ...imageLabels(t), loading: t("common.loading"), unavailable }}
+      retry={{
+        label: t("common.retry"),
+        failed: unavailable,
+        details: t("common.technicalDetails"),
+        describe: (error) => failureText(error, t),
+      }}
+    />
   );
 }
 
