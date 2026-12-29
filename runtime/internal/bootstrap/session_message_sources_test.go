@@ -6,6 +6,8 @@ import (
 	"errors"
 	"iter"
 	"slices"
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -14,6 +16,91 @@ import (
 	"github.com/Tangerg/scope/core/content"
 	"github.com/Tangerg/scope/core/media"
 )
+
+func TestSessionPreviewKeepsTheFirstTextBlockContiguous(t *testing.T) {
+	t.Setenv("FLAME_HOME", t.TempDir())
+	// Model parts can interleave. A client appends the preview to the first
+	// block and cannot retract bytes belonging to a later one.
+	model := citedMediaStream{chat.NewReasoningDelta("private", nil)}
+	var first strings.Builder
+	for index := range 2048 {
+		if index == 1024 {
+			other := chat.NewTextDelta("second block")
+			other.Index = 2
+			model = append(model, other)
+		}
+		part := chat.NewTextDelta("行" + strconv.Itoa(index) + "\n")
+		part.Index = 1
+		first.WriteString(part.Text)
+		model = append(model, part)
+	}
+	_, api, _ := openProtocolRuntime(t, model)
+	ctx, cancel := context.WithTimeout(t.Context(), lifecycleWaitBudget(t))
+	defer cancel()
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
+		SessionDestination: protocol.SessionDestination{WorkspaceID: testWorkspaceID(t, api, t.TempDir())},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	window := protocol.WatchSessionRequest{GetSessionSnapshotRequest: protocol.GetSessionSnapshotRequest{SessionID: session.ID}}
+	view, updates, err := api.subscribe[*protocol.SessionView, protocol.SessionEvent](ctx, "sessions.watch", window)
+	if err != nil {
+		t.Fatal(err)
+	}
+	started, err := api.command[*protocol.Started](ctx, "runs.start", protocol.StartRunRequest{
+		Target: existingTarget(&view.Info),
+		Input:  []protocol.InputBlock{{Kind: protocol.InputText, Text: "show two blocks"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var preview strings.Builder
+	var itemID string
+	var settled, completed bool
+	for event, err := range updates {
+		if err != nil {
+			t.Fatal(err)
+		}
+		if part := event.Preview; part != nil && part.RunID == started.RunID {
+			if part.Offset != strconv.Itoa(preview.Len()) || !strings.HasPrefix(first.String()[preview.Len():], part.Text) {
+				t.Fatalf("preview diverged from the first answer block at byte %d", preview.Len())
+			}
+			itemID = part.ItemID
+			preview.WriteString(part.Text)
+		}
+		if end := event.PreviewEnd; end != nil && end.ItemID == itemID {
+			if end.Reason != protocol.PreviewSettled {
+				t.Fatalf("preview ended with %s", end.Reason)
+			}
+			settled = true
+		}
+		if change := event.Change; change != nil && change.Info.LastRootID == started.RunID {
+			if change.Info.LastRootOutcome.Kind != runoutcome.Completed {
+				t.Fatalf("interleaved text run ended with %s", change.Info.LastRootOutcome.Kind)
+			}
+			completed = true
+		}
+		if settled && completed {
+			break
+		}
+	}
+	if !settled || !completed {
+		t.Fatalf("session observation ended with preview settled=%t, run completed=%t", settled, completed)
+	}
+	snapshot, err := api.query[*protocol.SessionView](ctx, "sessions.snapshot", protocol.GetSessionSnapshotRequest{SessionID: session.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ix := slices.IndexFunc(snapshot.Items.Data, func(item protocol.Item) bool { return item.ID == itemID })
+	if ix < 0 {
+		t.Fatal("missing committed preview item")
+	}
+	blocks := snapshot.Items.Data[ix].Body.Blocks
+	if len(blocks) != 2 || blocks[0].Text != first.String() || blocks[1].Text != "second block" || preview.String() != blocks[0].Text {
+		t.Fatalf("got %d preview bytes, want %d bytes and two intact blocks", preview.Len(), first.Len())
+	}
+}
 
 func TestSessionReopensCitedTextAlongsideInlineAndReferencedMedia(t *testing.T) {
 	dir := t.TempDir()

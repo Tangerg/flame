@@ -31,8 +31,6 @@ type interactionSession struct {
 	deployment     scoperun.Program[scoperun.Payload, scoperun.Payload]
 	input          scoperun.Payload
 	engine         *scoperun.Runtime
-	deltas         chan scoperun.Delta
-	deltaFlush     chan chan struct{}
 	latestChange   atomic.Pointer[treeChange]
 
 	lifetime           interactionLifetime
@@ -120,7 +118,6 @@ func (i *InteractionExecutor) newSession(
 	return &interactionSession{
 		telemetry:       telemetry,
 		observations:    &i.observations,
-		deltaFlush:      make(chan chan struct{}),
 		steerAdmissions: keylock.NewSet(),
 		executionTrees:  config.ExecutionTrees,
 		toolResults:     config.OriginalToolResults,
@@ -218,7 +215,7 @@ func (i *interactionSession) startWorkers() {
 	default:
 	}
 	i.state.workersStarted = true
-	i.lifetime.start(i.awaitGuarded, i.reconcileUnknownEffectsGuarded, i.reconcileExecutionStateGuarded, i.consumeDeltas)
+	i.lifetime.start(i.awaitGuarded, i.reconcileUnknownEffectsGuarded, i.reconcileExecutionStateGuarded)
 	i.observations.Start(i.lifetime.execution, i.consumeTelemetry)
 }
 
@@ -309,7 +306,7 @@ func (i *interactionSession) publishFact(
 		return identity.ItemID{}, err
 	}
 	event := runs.ExecutorEvent{Member: member, Payload: commit}
-	if err := i.lifetime.sendAuthoritative(ctx, event); err != nil {
+	if err := i.lifetime.publish(ctx, event); err != nil {
 		return identity.ItemID{}, err
 	}
 	return receipt.Await(ctx)

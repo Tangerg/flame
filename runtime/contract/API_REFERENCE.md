@@ -4,7 +4,7 @@
 > declarations to change this reference. The adjacent JSON files carry the
 > machine-readable contract.
 
-Protocol `flame.rpc.a9465b576fabe88079fee2d4a7375b42b7744a37c78680b5ccfb9cdd108048f3` · 131 methods
+Protocol `flame.rpc.2e19357b9f08154764c30dcd2dc8c707842941fafa89a4747108a7e4230f03e5` · 131 methods
 
 ## Methods
 
@@ -1343,6 +1343,8 @@ enforced by a validator — a frame-local check cannot see the whole system.
   - maintained by: `providers.list`, `providers.update`, `providers.test`, `models.list`, `models.setRole`, `commands.get`, `runtime.watch`
 - **`watched_history_only_grows`** — A change names every record that is new or was revised and never takes one away. A change may repeat, and an earlier page may join at any time. Replacing the history ends the watch.
   - maintained by: `sessions.watch`, `sessions.snapshot`, `items.list`
+- **`assistant_preview_is_first_block_prefix`** — An assistant text preview appends a contiguous UTF-8 prefix of the first visible answer block. Interleaved blocks arrive with the committed Item. No text preview is sent when that first block is media.
+  - maintained by: `sessions.watch`, `items.list`
 - **`component_access_is_composed_by_the_host`** — An acquired Use identifies its effective capture. Nested scopes may only narrow their ancestors. Discovery and invocation apply the same resource and host reservations before checking individual targets.
   - maintained by: `host.acquire`, `runtime.describe`, `plugins.contract`, `plugins.call`, `plugins.stream`
 - **`model_dispatch_requires_transport_evidence`** — A proven unsent request is no model call. A missing acknowledgement or an exited process alone cannot settle an unknown dispatch or permit another root.

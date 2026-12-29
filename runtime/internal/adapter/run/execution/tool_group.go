@@ -18,7 +18,7 @@ type interactionToolGroup struct {
 }
 
 func (i *InteractionExecutor) bindInteractionToolGroup(manifest toolset.Manifest, session *interactionSession, start runs.RootExecutionStart) (interactionToolGroup, error) {
-	visible, deferred, observed, err := wrapInteractionTools(manifest, session, i.config, i.policy.toolResultOffload, start)
+	visible, deferred, observed, err := wrapInteractionTools(manifest, session, i.config, i.offload, start)
 	if err != nil {
 		return interactionToolGroup{}, err
 	}

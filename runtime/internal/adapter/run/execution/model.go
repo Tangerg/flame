@@ -26,6 +26,27 @@ type modelDispatch struct {
 	source modelCallSource
 	callID string
 	member runs.ExecutorMember
+
+	// A preview has one append-only text channel. Other blocks can
+	// interleave and are delivered with the complete message.
+	firstBlock *int
+}
+
+func (d *modelDispatch) preview(part corechat.PartDelta) runs.ExecutionFact {
+	switch part.Kind {
+	case corechat.PartDeltaText, corechat.PartDeltaRefusal, corechat.PartDeltaMedia:
+		if d.firstBlock == nil {
+			d.firstBlock = new(part.Index)
+		}
+		if part.Index == *d.firstBlock && part.Kind != corechat.PartDeltaMedia && part.Text != "" {
+			return runs.MessageDelta{Text: part.Text}
+		}
+	case corechat.PartDeltaReasoning:
+		if part.Text != "" {
+			return runs.ReasoningDelta{Text: part.Text}
+		}
+	}
+	return nil
 }
 
 // modelCallContext carries the identity of a model call and the Run it belongs to.
@@ -73,6 +94,7 @@ func (i *interactionModel) Stream(
 		}
 		var failure error
 		var stopped bool
+	stream:
 		for chunk, streamErr := range sequence {
 			if streamErr == nil {
 				streamErr = answer.Add(chunk)
@@ -84,6 +106,19 @@ func (i *interactionModel) Stream(
 			if !yield(chunk, nil) {
 				stopped = true
 				break
+			}
+			// The agent has admitted this delta. Publish in order on the same
+			// queue as completion. The optional Delta listener can skip chunks,
+			// which would make later bytes appear at the wrong preview offset.
+			for _, part := range chunk.Parts {
+				payload := dispatch.preview(part)
+				if payload == nil {
+					continue
+				}
+				failure = i.session.lifetime.publish(callCtx, runs.ExecutorEvent{Member: dispatch.member, Payload: payload})
+				if failure != nil {
+					break stream
+				}
 			}
 		}
 		// Every early exit unwinds the physical stream first, so its record is
@@ -131,9 +166,6 @@ func (i *interactionModel) finishFailedCall(
 func (i *interactionModel) settleFailedCall(ctx context.Context, dispatch modelDispatch, observation runs.ModelObservation) error {
 	projectionCtx, cancel := i.session.lifetime.publicationContext(ctx)
 	defer cancel()
-	if err := i.session.flushDeltas(projectionCtx); err != nil {
-		return err
-	}
 	return i.session.commitFact(projectionCtx, dispatch.member, runs.ModelCallFailed{CallID: dispatch.callID, Observation: observation})
 }
 
@@ -196,14 +228,8 @@ func (i *interactionModel) begin(
 }
 
 func (i *interactionModel) complete(ctx context.Context, dispatch modelDispatch, response *corechat.Response) error {
-	// Agent owns Delta validation, ordering, buffering, and listener observation. Wait on its
-	// ordering barrier before committing the authoritative full response so an
-	// accepted stream increment can never reopen an Item after completion.
 	projectionCtx, cancel := i.session.lifetime.publicationContext(ctx)
 	defer cancel()
-	if err := i.session.flushDeltas(projectionCtx); err != nil {
-		return err
-	}
 	fact := runs.ModelCallCompleted{CallID: dispatch.callID, Message: response.Message}
 	if err := i.session.commitFact(projectionCtx, dispatch.member, fact); err != nil {
 		return err

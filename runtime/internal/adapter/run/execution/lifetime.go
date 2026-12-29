@@ -68,15 +68,8 @@ func (i *interactionLifetime) start(
 	await func(),
 	reconcileUnknownEffects func(),
 	reconcileExecutionState func(),
-	readers ...func(),
 ) {
-	i.workers.Add(1 + len(readers))
-	for _, reader := range readers {
-		go func() {
-			defer i.workers.Done()
-			reader()
-		}()
-	}
+	i.workers.Add(1)
 	i.reconcilers.Add(2)
 	go func() {
 		defer i.reconcilers.Done()
@@ -116,24 +109,10 @@ func (i *interactionLifetime) offer(event runs.ExecutorEvent) bool {
 }
 
 func (i *interactionLifetime) send(event runs.ExecutorEvent) bool {
-	i.publication.RLock()
-	defer i.publication.RUnlock()
-	select {
-	case <-i.done:
-		return false
-	default:
-	}
-	select {
-	case i.events <- event:
-		return true
-	case <-i.releasing.Done():
-		return false
-	case <-i.done:
-		return false
-	}
+	return i.publish(i.releasing, event) == nil
 }
 
-func (i *interactionLifetime) sendAuthoritative(
+func (i *interactionLifetime) publish(
 	ctx context.Context,
 	event runs.ExecutorEvent,
 ) error {
