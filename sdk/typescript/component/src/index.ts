@@ -32,6 +32,7 @@ import type {
   AppliedChange,
   PlanStep,
   FileEntry,
+  Locator,
   ToolID,
   ResultShape,
   Session,
@@ -1009,19 +1010,49 @@ export function useRuntimeSnapshot<T>(
   };
 }
 
-export function useLocalFolderPaths(context: WorkbenchContext) {
-  return useRuntimeSnapshot(
+/** A folder as chosen by the user. A known ID keeps the choice bound to that workspace. */
+export interface FolderSelection {
+  readonly hostPath: string;
+  readonly workspaceId?: string;
+}
+
+/** Compare selections without treating a replacement at the same path as the original. */
+export function sameFolder(a: FolderSelection, b: FolderSelection) {
+  if (a.workspaceId || b.workspaceId) return a.workspaceId === b.workspaceId;
+  return a.hostPath === b.hostPath;
+}
+
+/** Address the selected workspace, a path entered by hand, or the default folder. */
+export function folderLocator(folder: FolderSelection): Locator {
+  if (folder.workspaceId) return { kind: "root", rootId: folder.workspaceId };
+  const path = folder.hostPath.trim();
+  return path ? { kind: "hostPath", path } : { kind: "default" };
+}
+
+/** Offer ready local workspaces and capture their IDs when the user selects a path. */
+export function useLocalFolders(context: WorkbenchContext) {
+  const folders = useRuntimeSnapshot(
     context,
     [{ name: "workspaces" }],
     async (signal) => {
-      const folders = await context.runtime.workspaces
+      const available = await context.runtime.workspaces
         .list({}, signal)
         .autoPagingToArray();
-      return folders.flatMap(({ kind, state, root }) =>
+      return available.flatMap(({ id, kind, state, root }) =>
         kind === "local" && state === "ready" && root.hostPath
-          ? [root.hostPath]
+          ? [{ workspaceId: id, hostPath: root.hostPath }]
           : [],
       );
     },
   );
+  return {
+    paths: folders.value?.map(({ hostPath }) => hostPath),
+    select(hostPath: string): FolderSelection {
+      return (
+        folders.value?.find((folder) => folder.hostPath === hostPath) ?? {
+          hostPath,
+        }
+      );
+    },
+  };
 }

@@ -59,13 +59,14 @@ func (c TerminalContext) Valid() bool { return slices.Contains(c.JSONSchemaEnum(
 type TerminalFormKind string
 
 const (
-	TerminalFormText    TerminalFormKind = "text"
-	TerminalFormInteger TerminalFormKind = "integer"
-	TerminalFormNumber  TerminalFormKind = "number"
-	TerminalFormBoolean TerminalFormKind = "boolean"
-	TerminalFormChoice  TerminalFormKind = "choice"
+	TerminalFormText      TerminalFormKind = "text"
+	TerminalFormInteger   TerminalFormKind = "integer"
+	TerminalFormNumber    TerminalFormKind = "number"
+	TerminalFormBoolean   TerminalFormKind = "boolean"
+	TerminalFormChoice    TerminalFormKind = "choice"
+	TerminalFormWorkspace TerminalFormKind = "workspace"
 )
 
 func (TerminalFormKind) JSONSchemaEnum() []string {
-	return []string{string(TerminalFormText), string(TerminalFormInteger), string(TerminalFormNumber), string(TerminalFormBoolean), string(TerminalFormChoice)}
+	return []string{string(TerminalFormText), string(TerminalFormInteger), string(TerminalFormNumber), string(TerminalFormBoolean), string(TerminalFormChoice), string(TerminalFormWorkspace)}
 }

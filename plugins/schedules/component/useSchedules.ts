@@ -2,6 +2,7 @@ import { useMemo, useState, useSyncExternalStore } from "react";
 import {
   contributionTopic,
   failureText,
+  folderLocator,
   mutationSettlementIsUnknown,
   OperationFailure,
   problemText,
@@ -20,6 +21,7 @@ import { bindScheduleOperations } from "./scheduleCommands";
 
 type Command = (typeof METHODS)["create" | "update" | "delete" | "runNow"];
 
+/** A new definition or the saved revision the user chose to change. */
 export type Task =
   | { kind: "add"; initial: Fields }
   | { kind: "edit" | "delete"; item: Schedule };
@@ -55,11 +57,12 @@ const REFUSED_FIELDS: Readonly<Record<string, keyof Fields>> = {
   invalid_cron: "cron",
   invalid_time_zone: "timeZone",
   invalid_project: "projectId",
-  workspace: "cwd",
+  workspace: "folder",
   model: "modelSelection",
   model_input: "modelSelection",
 };
 
+/** Read the installed schedules and track each command until its outcome is known. */
 export function useSchedules(
   context: WorkbenchContext,
   t: Translate,
@@ -236,20 +239,26 @@ export function useSchedules(
           },
         });
       } else if (task.kind === "add") {
+        const { folder, ...draft } = fields;
         void send(
           METHODS.create,
-          { ...fields, enabled: true },
+          { ...draft, locator: folderLocator(folder), enabled: true },
           { fromTask: true },
         );
       } else if (latest) {
         const { id, revision } = latest;
-        const changes = changesTo(fieldsOf(latest), fields);
-        if (Object.keys(changes).length === 0) {
+        const { folder, ...changes } = changesTo(fieldsOf(latest), fields);
+        if (!folder && Object.keys(changes).length === 0) {
           close();
         } else {
           void send(
             METHODS.update,
-            { id, expectedRevision: revision, ...changes },
+            {
+              id,
+              expectedRevision: revision,
+              ...changes,
+              ...(folder && { locator: folderLocator(folder) }),
+            },
             { id, fromTask: true },
           );
         }
@@ -281,4 +290,5 @@ export function useSchedules(
   };
 }
 
+/** The schedule list and the actions available to its dialogs. */
 export type SchedulesState = ReturnType<typeof useSchedules>;

@@ -17,7 +17,8 @@ func TestSchedulesServeOnlyTheirRuntimeStore(t *testing.T) {
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "schedules"))
 	r.awaitTool(installed.ID, "schedules_list")
 	saved := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{
-		Title: "Original store", Instructions: "Run in the original store.", Cron: "0 * * * *", TimeZone: "UTC",
+		Locator: &testsupport.SchedulesCreateV2InputLocator{Kind: "default"},
+		Title:   "Original store", Instructions: "Run in the original store.", Cron: "0 * * * *", TimeZone: "UTC",
 	}), fixtureCommandKey("create"))
 	request := scheduleRunRequest(r, saved.Id)
 	accepted := readScheduleRun(r, request, fixtureCommandKey("run-in-the-original-store"))

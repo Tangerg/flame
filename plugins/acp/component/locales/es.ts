@@ -137,7 +137,7 @@ export const es = {
   "refused.agentChanged":
     "El programa de {{agent}} ya no es el mismo con el que se abrió esta sesión. Empieza una nueva.",
   "refused.signIn": "Primero debes iniciar sesión en {{agent}}. {{words}}",
-  "refused.folder": "Esta carpeta no existe.",
+  "refused.folder": "Esta carpeta no está disponible.",
   "refused.sessionMissing":
     "{{agent}} no pudo abrir esta sesión. Puede que se haya eliminado o que {{agent}} no pueda continuar sesiones anteriores.",
   "refused.disconnected":

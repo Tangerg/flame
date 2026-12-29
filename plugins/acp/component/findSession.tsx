@@ -10,6 +10,8 @@ import {
 import {
   CommandStatus,
   CursorPager,
+  folderLocator,
+  sameFolder,
   PageControls,
   type Translate,
   type WorkbenchContext,
@@ -49,24 +51,28 @@ type Page = NativeSessions & { next: string | undefined };
 function useNativeSessions(
   context: WorkbenchContext,
   operations: Operations,
-  { agentId, cwd }: Origin,
+  asked: Origin,
 ) {
   const pager = useMemo(
     () =>
       new CursorPager<Page>(
         context.signal,
-        agentId && cwd.trim()
+        asked.agentId && asked.folder.hostPath.trim()
           ? async (cursor, signal) => {
               const page = await operations.query(
                 METHODS.list,
-                { agentId, cwd, ...(cursor && { cursor }) },
+                {
+                  agentId: asked.agentId,
+                  locator: folderLocator(asked.folder),
+                  ...(cursor && { cursor }),
+                },
                 signal,
               );
               return { ...page, next: page.nextCursor };
             }
           : undefined,
       ),
-    [context, operations, agentId, cwd],
+    [context, operations, asked],
   );
   useEffect(() => {
     void pager.refresh();
@@ -74,9 +80,6 @@ function useNativeSessions(
   }, [pager]);
   return { pager, page: useSyncExternalStore(pager.subscribe, pager.snapshot) };
 }
-
-const sameOrigin = (a: Origin, b: Origin) =>
-  a.agentId === b.agentId && a.cwd === b.cwd;
 
 export function FindSession({
   context,
@@ -122,33 +125,37 @@ export function FindSession({
   const blocked = open.busy || !!loading;
 
   function ask(next: Origin) {
-    if (open.busy || !next.agentId || !next.cwd.trim()) return;
+    if (open.busy || !next.agentId || !next.folder.hostPath.trim()) return;
     setEdit(undefined);
     open.leave();
-    if (sameOrigin(next, asked)) {
-      void pager.refresh();
-    } else {
-      setNativeId("");
-      onAsk(next);
-    }
+    setNativeId("");
+    // Submitting the form starts a new search even at the same path.
+    onAsk({ ...next });
   }
 
   function change(next: Origin) {
     if (
       next.agentId !== origin.agentId &&
-      next.cwd === asked.cwd &&
-      next.cwd.trim()
+      sameFolder(next.folder, asked.folder) &&
+      next.folder.hostPath.trim()
     ) {
       return ask(next);
     }
     open.leave();
-    setEdit(sameOrigin(next, asked) ? undefined : next);
+    setEdit(
+      next.agentId === asked.agentId && sameFolder(next.folder, asked.folder)
+        ? undefined
+        : next,
+    );
   }
 
   function take(id: string) {
     if (edit || blocked || !value) return;
     setOpening(id);
-    void open.send({ ...asked, nativeId: id }, ({ id }) => onOpen(id));
+    void open.send(
+      { agentId: asked.agentId, workspaceId: value.workspaceId, nativeId: id },
+      ({ id }) => onOpen(id),
+    );
   }
 
   const refused = refusalCode(open.error);
@@ -284,7 +291,9 @@ export function FindSession({
           <Button
             type="submit"
             variant="tertiary"
-            disabled={open.busy || !origin.agentId || !origin.cwd.trim()}
+            disabled={
+              open.busy || !origin.agentId || !origin.folder.hostPath.trim()
+            }
             isPending={loading}
           >
             {t("find.look")}

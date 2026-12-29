@@ -134,7 +134,7 @@ export const ko = {
   "refused.agentChanged":
     "{{agent}} 프로그램이 이 세션을 열 때와 달라졌습니다. 새 세션을 시작하세요.",
   "refused.signIn": "먼저 {{agent}}에 로그인해야 합니다. {{words}}",
-  "refused.folder": "이 폴더를 찾을 수 없습니다.",
+  "refused.folder": "이 폴더를 사용할 수 없습니다.",
   "refused.sessionMissing":
     "{{agent}}에서 이 세션을 열지 못했습니다. 세션이 삭제되었거나 {{agent}}에서 이전 세션을 이어갈 수 없는 경우일 수 있습니다.",
   "refused.disconnected":

@@ -69,7 +69,7 @@ func TestDistributionRebuildPreservesChoicesAndCapturesNewExecutions(t *testing.
 	if original.Choice == nil || original.Resolved == nil || original.Resolved.Release != schedules.Selected.Digest {
 		t.Fatalf("missing initial choice: %+v", original)
 	}
-	input := testsupport.SchedulesCreateV2Input{Title: "Kept across distributions", Instructions: "Inspect progress.", Cron: "0 0 1 1 *", TimeZone: "UTC", Cwd: cfg.defaultWorkspacePath}
+	input := testsupport.SchedulesCreateV2Input{Title: "Kept across distributions", Instructions: "Inspect progress.", Cron: "0 0 1 1 *", TimeZone: "UTC", Locator: &testsupport.SchedulesCreateV2InputLocator{Kind: "hostPath", Path: &cfg.defaultWorkspacePath}}
 	request := scheduleCreateRequest(r, input)
 	key := fixtureCommandKey("create-before-upgrade")
 	r.must(delivery.PluginsCall, request, key)

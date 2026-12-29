@@ -10,6 +10,7 @@ import (
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/timezone"
 	frame "github.com/Tangerg/frame/sdk/go"
 )
@@ -43,15 +44,15 @@ const (
 )
 
 type createScheduleArgs struct {
-	ProjectID       string `json:"project_id,omitempty" jsonschema_description:"Project the sessions start in, as project_id from schedules_list. Omit to start them outside any project."`
-	Title           string `json:"title,omitempty" jsonschema_description:"Short label shown in the schedule list. Omit for an untitled schedule."`
-	Instructions    string `json:"instructions" jsonschema:"minLength=1" jsonschema_description:"Self-contained task for each new session. Include the desired outcome, relevant paths and any restrictions."`
-	CWD             string `json:"cwd,omitempty" jsonschema_description:"Existing working directory for the sessions. Omit for the default workspace."`
-	Provider        string `json:"provider,omitempty" jsonschema_description:"Provider ID to use with model. Omit both for the default model unless the user chose one."`
-	Model           string `json:"model,omitempty" jsonschema_description:"Model ID to use with provider. Omit both for the default model unless the user chose one."`
-	ReasoningEffort string `json:"reasoning_effort,omitempty" jsonschema_description:"Reasoning effort supported by the selected provider and model. Omit for the model default."`
-	Cron            string `json:"cron" jsonschema:"minLength=1" jsonschema_description:"Five-field cron expression read in time_zone, such as 0 9 * * 1-5 for 9:00 on weekdays."`
-	TimeZone        string `json:"time_zone,omitempty" jsonschema_description:"IANA time zone, such as Asia/Shanghai. Defaults to this computer's time zone."`
+	ProjectID       string            `json:"project_id,omitempty" jsonschema_description:"Project the sessions start in, as project_id from schedules_list. Omit to start them outside any project."`
+	Title           string            `json:"title,omitempty" jsonschema_description:"Short label shown in the schedule list. Omit for an untitled schedule."`
+	Instructions    string            `json:"instructions" jsonschema:"minLength=1" jsonschema_description:"Self-contained task for each new session. Include the desired outcome, relevant paths and any restrictions."`
+	Locator         *protocol.Locator `json:"locator,omitzero" jsonschema_description:"Workspace for each new session. Use kind root with root_id from workspace_id or hostPath with an absolute path. Omit for the default workspace."`
+	Provider        string            `json:"provider,omitempty" jsonschema_description:"Provider ID to use with model. Omit both for the default model unless the user chose one."`
+	Model           string            `json:"model,omitempty" jsonschema_description:"Model ID to use with provider. Omit both for the default model unless the user chose one."`
+	ReasoningEffort string            `json:"reasoning_effort,omitempty" jsonschema_description:"Reasoning effort supported by the selected provider and model. Omit for the model default."`
+	Cron            string            `json:"cron" jsonschema:"minLength=1" jsonschema_description:"Five-field cron expression read in time_zone, such as 0 9 * * 1-5 for 9:00 on weekdays."`
+	TimeZone        string            `json:"time_zone,omitempty" jsonschema_description:"IANA time zone, such as Asia/Shanghai. Defaults to this computer's time zone."`
 }
 
 func modelTools(schedules definitions, firings *runs) ([]pluginsdk.Tool, error) {
@@ -63,7 +64,11 @@ func modelTools(schedules definitions, firings *runs) ([]pluginsdk.Tool, error) 
 			if err != nil {
 				return schedule.Snapshot{}, pluginsdk.Refuse(err, classify)
 			}
-			return schedules.create(ctx, command, draft)
+			locator := protocol.Locator{Kind: protocol.LocatorDefault}
+			if input.Locator != nil {
+				locator = *input.Locator
+			}
+			return schedules.create(ctx, command, wire.CreateInput{Draft: draft, Locator: locator})
 		},
 	})
 	update, updateErr := pluginsdk.NewCommandTool(pluginsdk.ToolConfig{Name: updateScheduleTool, Title: "Update a schedule", Description: updateScheduleDescription}, pluginsdk.ToolCommand[wire.UpdateInput, schedule.Snapshot]{
@@ -90,7 +95,6 @@ func (a createScheduleArgs) draft(hostTimeZone func() (string, error)) (schedule
 	return schedule.Draft{
 		Title:          a.Title,
 		Instructions:   a.Instructions,
-		CWD:            a.CWD,
 		ProjectID:      a.ProjectID,
 		ModelSelection: selection,
 		Cron:           a.Cron,

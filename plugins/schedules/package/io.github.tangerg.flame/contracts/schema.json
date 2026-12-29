@@ -7,14 +7,14 @@
         "cron": {
           "type": "string"
         },
-        "cwd": {
-          "type": "string"
-        },
         "enabled": {
           "type": "boolean"
         },
         "instructions": {
           "type": "string"
+        },
+        "locator": {
+          "$ref": "#/$defs/CreateV2InputLocator"
         },
         "modelSelection": {
           "$ref": "#/$defs/CreateV2InputSelection"
@@ -32,10 +32,28 @@
       "required": [
         "title",
         "instructions",
-        "cwd",
         "cron",
         "timeZone",
-        "enabled"
+        "enabled",
+        "locator"
+      ],
+      "type": "object"
+    },
+    "CreateV2InputLocator": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "rootId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind"
       ],
       "type": "object"
     },
@@ -391,10 +409,6 @@
           "description": "Five-field cron expression read in time_zone, such as 0 9 * * 1-5 for 9:00 on weekdays.",
           "type": "string"
         },
-        "cwd": {
-          "description": "Existing working directory for the sessions. An empty string uses the default workspace.",
-          "type": "string"
-        },
         "enabled": {
           "description": "False pauses the schedule; true resumes it.",
           "type": "boolean"
@@ -412,6 +426,10 @@
         "instructions": {
           "description": "Complete, self-contained instructions for each session.",
           "type": "string"
+        },
+        "locator": {
+          "$ref": "#/$defs/UpdateV2InputLocator",
+          "description": "Change the workspace for future sessions. Use kind root with root_id from workspace_id, hostPath with an absolute path, or default to clear the selection. Omit to keep the original workspace."
         },
         "modelSelection": {
           "$ref": "#/$defs/Patch",
@@ -433,6 +451,24 @@
       "required": [
         "id",
         "expectedRevision"
+      ],
+      "type": "object"
+    },
+    "UpdateV2InputLocator": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "rootId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind"
       ],
       "type": "object"
     },

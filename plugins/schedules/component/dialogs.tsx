@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import type { Project } from "@flame/runtime-client/wire";
 import {
   confirmationIssue,
-  useLocalFolderPaths,
+  useLocalFolders,
   type Translate,
   type WorkbenchContext,
 } from "@flame/component-sdk";
@@ -44,7 +44,7 @@ const LABELS: Readonly<Record<string, string>> = {
   cron: "field.repeat",
   timeZone: "field.timeZone",
   projectId: "field.project",
-  cwd: "field.folder",
+  folder: "field.folder",
   modelSelection: "field.model",
 } satisfies Record<keyof Fields, string>;
 
@@ -79,6 +79,7 @@ function timeZoneOptions(chosen: string, t: Translate) {
   }));
 }
 
+/** Edit only the fields changed since the reviewed schedule was opened. */
 export function ScheduleEditor({
   task,
   schedules: {
@@ -105,7 +106,7 @@ export function ScheduleEditor({
   context: WorkbenchContext;
   locale: string;
 }) {
-  const folders = useLocalFolderPaths(context);
+  const folders = useLocalFolders(context);
   const [entered, setEntered] = useState<Partial<Fields>>({});
   const [missingDay, setMissingDay] = useState(false);
   const missing = task.kind === "edit" && !latest;
@@ -114,12 +115,11 @@ export function ScheduleEditor({
   const shown = { ...saved, ...entered };
   const changes = trimmed(entered);
   // What someone else wrote meanwhile stands wherever nothing was entered.
-  const overtaken =
-    task.kind === "edit"
-      ? Object.keys(changesTo(saved, changes)).filter(
-          (field) => field in changesTo(fieldsOf(task.item), saved),
-        )
-      : [];
+  const updated =
+    task.kind === "edit" ? changesTo(fieldsOf(task.item), saved) : {};
+  const overtaken = Object.keys(changesTo(saved, changes)).filter(
+    (field) => field in updated,
+  );
   const refusal = (field: keyof Fields) =>
     sent?.problem?.field === field ? sent.problem.text : undefined;
   const disabled = running || unanswered;
@@ -224,12 +224,12 @@ export function ScheduleEditor({
       </FormRow>
       <FolderField
         label={t("field.folder")}
-        paths={folders.value}
+        paths={folders.paths}
         placeholder={t("field.folder.placeholder")}
-        value={shown.cwd}
-        error={refusal("cwd")}
+        value={shown.folder.hostPath}
+        error={refusal("folder")}
         disabled={disabled}
-        onValueChange={(cwd) => enter({ cwd })}
+        onValueChange={(path) => enter({ folder: folders.select(path) })}
       />
       <ModelFields
         value={shown.modelSelection}
@@ -243,6 +243,7 @@ export function ScheduleEditor({
   );
 }
 
+/** Confirm removal of the reviewed schedule revision. */
 export function ScheduleDeletion({
   item,
   schedules: { busy, running, remove, close, sent, latest },

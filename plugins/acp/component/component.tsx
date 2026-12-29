@@ -1,7 +1,8 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useMemo, useLayoutEffect, useRef, useState } from "react";
 import {
   CommandStatus,
   contributionTopic,
+  folderLocator,
   KeptStateNotice,
   SnapshotStatus,
   useRuntimeSnapshot,
@@ -46,7 +47,7 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
   const t = useTranslator(CATALOGS, locale);
   const operations = useOperations(context);
   const { views } = context;
-  const here = context.workspace?.hostPath;
+  const here = context.workspace;
 
   const [place, setPlace] = useState<string>();
   // Known before the first paint, so a link does not pass through the list.
@@ -95,13 +96,23 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
   const agentOf = (origin: Parameters<typeof nameOf>[0]) =>
     nameOf(origin) || t("agent");
 
-  const defaults = { cwd: here ?? "", agentId: catalog.value?.defaultAgentId };
+  const defaultAgent = catalog.value?.defaultAgentId;
+  const defaults = useMemo<Origin>(
+    () => ({
+      folder: {
+        hostPath: here?.hostPath ?? "",
+        workspaceId: here?.workspaceId,
+      },
+      agentId: defaultAgent,
+    }),
+    [here, defaultAgent],
+  );
   const [chosen, setChosen] = useState<Origin>();
   const [lookup, setLookup] = useState<Origin>();
   const messages = useMessages(context, operations);
   const first = messages.at(NEW);
   const origin: Origin = first.text
-    ? (first.origin ?? { cwd: "" })
+    ? (first.origin ?? { folder: { hostPath: "" } })
     : (chosen ?? defaults);
   const recipient = agents.find(({ id }) => id === origin.agentId);
   const canStart = catalog.error === undefined && recipient !== undefined;
@@ -135,7 +146,7 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
 
   function start() {
     if (!canStart) return;
-    if (!origin.cwd.trim()) {
+    if (!origin.folder.hostPath.trim()) {
       setFolderMissing(true);
       folder.current?.focus();
       return;
@@ -143,7 +154,7 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
     void create.send(
       {
         agentId: recipient.id,
-        cwd: origin.cwd.trim(),
+        locator: folderLocator(origin.folder),
         text: first.text,
       },
       created,
@@ -169,7 +180,7 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
     if (place === FIND) return folder;
     if (place === NEW && !create.busy && first.text) {
       if (!recipient && agents.length) return picker;
-      if (!origin.cwd.trim()) return folder;
+      if (!origin.folder.hostPath.trim()) return folder;
     }
     return message;
   }
@@ -353,7 +364,7 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
         <SessionList
           sessions={found}
           hasDraft={messages.has}
-          here={here}
+          here={here?.workspaceId}
           agentOf={(session) => (isAgentShown ? agentOf(session) : undefined)}
           onOpen={({ id }, row) => go(id, row)}
           locale={locale}

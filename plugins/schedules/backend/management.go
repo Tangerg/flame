@@ -36,14 +36,11 @@ func (d definitions) list(ctx context.Context, input wire.ListInput) (wire.Page,
 	return wire.Page{Rows: page.Rows, NextCursor: page.NextCursor}, pluginsdk.Refuse(err, classify)
 }
 
-func (d definitions) create(ctx context.Context, command frame.Invocation, draft schedule.Draft) (schedule.Snapshot, error) {
+func (d definitions) create(ctx context.Context, command frame.Invocation, input wire.CreateInput) (schedule.Snapshot, error) {
 	return pluginstorage.InvokeAfter(ctx, d.db, command, classify, func(ctx context.Context) (schedule.Workspace, error) {
-		if err := draft.Validate(); err != nil {
-			return schedule.Workspace{}, err
-		}
-		return d.resolve(ctx, draft.CWD)
+		return d.resolve(ctx, input.Locator)
 	}, func(_ context.Context, workspace schedule.Workspace) (plan pluginstorage.CommandPlan[schedule.Snapshot], err error) {
-		created, err := schedule.New(schedule.IDPrefix+uuid.NewString(), draft, workspace, time.Now())
+		created, err := schedule.New(schedule.IDPrefix+uuid.NewString(), input.Draft, workspace, time.Now())
 		if err != nil {
 			return plan, err
 		}
@@ -55,11 +52,15 @@ func (d definitions) create(ctx context.Context, command frame.Invocation, draft
 
 func (d definitions) update(ctx context.Context, command frame.Invocation, input wire.UpdateInput) (schedule.Snapshot, error) {
 	return pluginstorage.InvokeAfter(ctx, d.db, command, classify, func(ctx context.Context) (*schedule.Workspace, error) {
-		// A stale edit is not judged by its fields.
-		if _, err := d.reviewed(ctx, input.ID, input.ExpectedRevision); err != nil || input.CWD == nil {
+		if input.Locator == nil {
+			return nil, nil
+		}
+		// Refuse a stale edit before asking Runtime about a replacement folder.
+		// A firing can still advance the due time during that lookup.
+		if _, err := d.reviewed(ctx, input.ID, input.ExpectedRevision); err != nil {
 			return nil, err
 		}
-		workspace, err := d.resolve(ctx, *input.CWD)
+		workspace, err := d.resolve(ctx, *input.Locator)
 		return &workspace, err
 	}, func(ctx context.Context, workspace *schedule.Workspace) (plan pluginstorage.CommandPlan[schedule.Snapshot], err error) {
 		current, err := d.reviewed(ctx, input.ID, input.ExpectedRevision)
@@ -104,19 +105,19 @@ func (d definitions) reviewed(ctx context.Context, id string, revision uint64) (
 	return current, err
 }
 
-func (d definitions) resolve(ctx context.Context, path string) (schedule.Workspace, error) {
-	if path == "" {
+func (d definitions) resolve(ctx context.Context, locator protocol.Locator) (schedule.Workspace, error) {
+	if locator == (protocol.Locator{Kind: protocol.LocatorDefault}) {
 		return schedule.Workspace{}, nil
 	}
 	if d.runtime == nil {
 		return schedule.Workspace{}, errors.New("schedules: an isolated package cannot resolve a folder")
 	}
-	workspace, err := d.runtime.ResolveWorkspace(ctx, protocol.ResolveWorkspaceRequest{Locator: protocol.Locator{Kind: protocol.LocatorHostPath, Path: path}})
+	workspace, err := d.runtime.ResolveWorkspace(ctx, protocol.ResolveWorkspaceRequest{Locator: locator})
 	if err == nil && (workspace.State != protocol.WorkspaceReady || workspace.Root.HostPath == "") {
 		err = errors.New("the folder is not available")
 	}
 	if err != nil {
-		return schedule.Workspace{}, errWorkspaceUnavailable.Wrap(fmt.Errorf("resolve %q: %w", path, err))
+		return schedule.Workspace{}, errWorkspaceUnavailable.Wrap(fmt.Errorf("resolve schedule workspace: %w", err))
 	}
 	return schedule.Workspace{ID: workspace.ID, Path: workspace.Root.HostPath}, nil
 }

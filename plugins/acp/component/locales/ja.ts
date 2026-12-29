@@ -136,7 +136,7 @@ export const ja = {
   "refused.agentChanged":
     "{{agent}} のプログラムが、このセッションを開いたときのものと変わっています。新しいセッションを始めてください。",
   "refused.signIn": "{{agent}} へのサインインが必要です。{{words}}",
-  "refused.folder": "このフォルダーが見つかりません。",
+  "refused.folder": "このフォルダーは利用できません。",
   "refused.sessionMissing":
     "{{agent}} はこのセッションを開けませんでした。削除されたか、{{agent}} が以前のセッションの再開に対応していない可能性があります。",
   "refused.disconnected":

@@ -13,7 +13,7 @@ import (
 type Contracts struct {
 	Capability *plugincontract.Capability
 	List       frame.TypedMethod[wire.ListInput, wire.Page]
-	Create     frame.TypedMethod[schedule.Draft, schedule.Snapshot]
+	Create     frame.TypedMethod[wire.CreateInput, schedule.Snapshot]
 	Update     frame.TypedMethod[wire.UpdateInput, schedule.Snapshot]
 	Delete     frame.TypedMethod[wire.DeleteInput, wire.DeleteResult]
 	RunNow     frame.TypedMethod[wire.ItemInput, schedule.RunReference]
@@ -28,7 +28,7 @@ func NewContracts() (Contracts, error) {
 	c := Contracts{
 		Capability: capability,
 		List:       plugincontract.Bind[wire.ListInput, wire.Page](methods, wire.List),
-		Create:     plugincontract.Bind[schedule.Draft, schedule.Snapshot](methods, wire.Create),
+		Create:     plugincontract.Bind[wire.CreateInput, schedule.Snapshot](methods, wire.Create),
 		Update:     plugincontract.Bind[wire.UpdateInput, schedule.Snapshot](methods, wire.Update),
 		Delete:     plugincontract.Bind[wire.DeleteInput, wire.DeleteResult](methods, wire.Delete),
 		RunNow:     plugincontract.Bind[wire.ItemInput, schedule.RunReference](methods, wire.RunNow),

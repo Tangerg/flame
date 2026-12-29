@@ -8,8 +8,40 @@ export const VISUAL_MEMORY_INSTALLATION = "11111111-1111-4111-8111-111111111111"
 
 export const VISUAL_CONTEXT_TOKENS = 96_000;
 
-export const VISUAL_WORKSPACE_ID = "visual_workspace";
-export const VISUAL_WORKSPACE_PATH = "/Users/visual/scope";
+/** The workspace shared by the main session, its Git changes and its native agent. */
+export const VISUAL_WORKSPACE = { id: "visual_workspace", path: "/Users/visual/scope" };
+/** The main workspace as referenced by session and path fixtures. */
+export const { id: VISUAL_WORKSPACE_ID, path: VISUAL_WORKSPACE_PATH } = VISUAL_WORKSPACE;
+/** A second checkout with its own agent sessions. */
+export const VISUAL_RUNTIME_FOLDER = { id: "runtime", path: "/Users/visual/runtime" };
+/** The workspace with the invoice session in the native session picker. */
+export const VISUAL_BILLING_FOLDER = {
+  id: "billing",
+  path: "/Users/visual/projects/billing-service",
+};
+/** The generated checkout shown in the native session list. */
+export const VISUAL_LOCAL_CHECKOUT = {
+  id: "local-checkout",
+  path: "/Users/visual/c41f09b2743a49f9b03c14e6dcb11d2e",
+};
+/** Workspaces offered as recent choices in the folder field. */
+export const VISUAL_RECENT_FOLDERS = [
+  VISUAL_WORKSPACE,
+  { id: "orbit", path: "/Users/visual/orbit-notes" },
+  { id: "tokens", path: "/Users/visual/design tokens" },
+];
+const folders = [
+  ...VISUAL_RECENT_FOLDERS,
+  VISUAL_RUNTIME_FOLDER,
+  VISUAL_BILLING_FOLDER,
+  VISUAL_LOCAL_CHECKOUT,
+];
+
+/** Resolve an explicit selection against the recorded workspaces. */
+export function visualFolder(locator: { kind: string; rootId?: string; path?: string }) {
+  if (locator.kind === "root") return folders.find(({ id }) => id === locator.rootId);
+  if (locator.kind === "hostPath") return folders.find(({ path }) => path === locator.path);
+}
 
 export const VISUAL_FILE_MENTION_DRAFT = "@store";
 export type VisualFileListState = "error" | "loading";

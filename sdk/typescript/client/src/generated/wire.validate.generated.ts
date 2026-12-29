@@ -3574,6 +3574,12 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       }, ["kind"]),
       fields({}, ["options"]),
     ),
+    ifThen(
+      fields({
+        kind: literal("workspace"),
+      }, ["kind"]),
+      fields({}, ["default"]),
+    ),
   ]),
   PluginTerminalInput: object({
     path: text(),
@@ -5078,7 +5084,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   TerminalActionTarget: enumOf(["view", "row"]),
   TerminalBindingSource: enumOf(["value", "row", "context", "form"]),
   TerminalContext: enumOf(["workspace", "workspaceId", "timeZone"]),
-  TerminalFormKind: enumOf(["text", "integer", "number", "boolean", "choice"]),
+  TerminalFormKind: enumOf(["text", "integer", "number", "boolean", "choice", "workspace"]),
   TerminalHostAction: enumOf(["recordFeedback", "importSession", "exportSession"]),
   TestMCPServerRequest: allOf([
     object({

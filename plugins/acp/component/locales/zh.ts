@@ -126,7 +126,7 @@ export const zh = {
   "refused.agentChanged":
     "{{agent}} 的程序和这个会话当初使用的不同了，无法继续。请新建会话。",
   "refused.signIn": "{{agent}} 需要先登录。{{words}}",
-  "refused.folder": "找不到这个文件夹。",
+  "refused.folder": "这个文件夹已不可用。",
   "refused.sessionMissing":
     "{{agent}} 打不开这个会话。它可能已被删除，或者 {{agent}} 不支持继续以前的会话。",
   "refused.disconnected": "和 {{agent}} 的连接断开了。再发送一次就会重新连接。",

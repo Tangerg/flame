@@ -37,11 +37,12 @@ func sessionID(machine, profile, native string) string {
 	return identity.DigestStrings(machine, profile, native).String()
 }
 
-func newSession(machine, native, cwd string, link *agentLink) nativeSession {
+func newSession(machine, native string, link *agentLink) nativeSession {
 	return nativeSession{
 		SessionOrigin: wire.SessionOrigin{
 			ID: sessionID(machine, link.program.ID, native), Machine: machine, Agent: link.name,
-			AgentID: link.program.ID, NativeID: native, CWD: cwd,
+			AgentID: link.program.ID, NativeID: native,
+			WorkspaceID: link.root.ID, CWD: link.root.HostPath,
 		},
 		SessionState: wire.SessionState{UpdatedAt: time.Now()},
 		authority:    link.program.authority,

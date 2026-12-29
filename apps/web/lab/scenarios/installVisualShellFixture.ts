@@ -64,7 +64,15 @@ import { installVisualRuntimeServiceStatusPort } from "./installVisualRuntimeSer
 import { visualComponentProps } from "./installedComponentProps";
 import { visualNavigationBootstrap, visualRuntimeStream } from "./visualRuntimePorts";
 import { VisualLostReply, VisualRefusal } from "./visualRefusal";
-import { VISUAL_CAPABILITIES, VISUAL_NOW, VISUAL_WORKSPACE_ID } from "./agentFixtureFacts";
+import {
+  VISUAL_CAPABILITIES,
+  VISUAL_NOW,
+  VISUAL_WORKSPACE_ID,
+  VISUAL_WORKSPACE_PATH,
+  VISUAL_WORKSPACE,
+  VISUAL_RUNTIME_FOLDER,
+  VISUAL_LOCAL_CHECKOUT,
+} from "./agentFixtureFacts";
 import { taskWorkspaceId, type VisualWorktrees } from "./worktreeSnapshot";
 
 const ARCHIVE_TITLE = "Runtime protocol review · March";
@@ -72,14 +80,12 @@ const ACTIVE_SESSION_ID = "visual-shell-active";
 
 const FOLDERS: WorkspaceFolderSummary[] = [
   {
-    id: VISUAL_WORKSPACE_ID,
-    path: "/Users/visual/scope",
+    ...VISUAL_WORKSPACE,
     name: "scope",
     sessionCount: 6,
   },
   {
-    id: "workspace-/Users/visual/runtime",
-    path: "/Users/visual/runtime",
+    ...VISUAL_RUNTIME_FOLDER,
     name: "runtime-lab",
     sessionCount: 2,
   },
@@ -90,7 +96,7 @@ const SESSIONS: AgentSessionSummary[] = [
     ACTIVE_SESSION_ID,
     "Refine Runtime protocol",
     "idle",
-    "/Users/visual/scope",
+    VISUAL_WORKSPACE_PATH,
     "14:29",
     true,
   ),
@@ -98,42 +104,42 @@ const SESSIONS: AgentSessionSummary[] = [
     "visual-shell-running",
     "Align desktop shell and Work Index",
     "running",
-    "/Users/visual/scope",
+    VISUAL_WORKSPACE_PATH,
     "14:18",
   ),
   session(
     "visual-shell-waiting",
     "Review cancellation ownership",
     "waiting",
-    "/Users/visual/scope",
+    VISUAL_WORKSPACE_PATH,
     "11:30",
   ),
   session(
     "visual-shell-long",
     "Validate a deliberately long mixed CJK / English session title without breaking the row",
     "idle",
-    "/Users/visual/scope",
+    VISUAL_WORKSPACE_PATH,
     "2026-07-30T14:30:00Z",
   ),
   session(
     "visual-shell-checks",
     "Close conformance gates",
     "idle",
-    "/Users/visual/scope",
+    VISUAL_WORKSPACE_PATH,
     "2026-07-29T14:30:00Z",
   ),
   session(
     "visual-shell-more",
     "Remove compatibility residue",
     "idle",
-    "/Users/visual/scope",
+    VISUAL_WORKSPACE_PATH,
     "2026-07-28T14:30:00Z",
   ),
   session(
     "visual-shell-runtime",
     "Trace replay recovery",
     "idle",
-    "/Users/visual/runtime",
+    VISUAL_RUNTIME_FOLDER.path,
     "2026-07-27T14:30:00Z",
   ),
   session(
@@ -174,9 +180,8 @@ export class VisualShellSessions {
     if (matchingTitles) {
       const title = this.byId.get(ACTIVE_SESSION_ID)!.title;
       trees.matchTitles(title);
-      const name = "c41f09b2743a49f9b03c14e6dcb11d2e";
-      const path = "/Users/visual/" + name;
-      const id = "workspace-" + path;
+      const { id, path } = VISUAL_LOCAL_CHECKOUT;
+      const name = path.split("/").at(-1)!;
       this.folders.push({ id, kind: "local", name, path, sessionCount: 1 });
       const local = session("visual-local-checkout", title, "idle", path, "14:26");
       this.byId.set(local.id, {
@@ -323,7 +328,7 @@ function session(
     status,
     workspace: {
       id: FOLDERS.find((folder) => folder.path === cwd)?.id,
-      repositoryId: cwd === "/Users/visual/scope" ? VISUAL_WORKSPACE_ID : undefined,
+      repositoryId: cwd === VISUAL_WORKSPACE_PATH ? VISUAL_WORKSPACE_ID : undefined,
       path: cwd,
       availability: "available",
     },
@@ -503,7 +508,7 @@ function restoringRuntime(runtime: FlameClient, sessions: VisualShellSessions): 
       resolve: async () => ({
         id: VISUAL_WORKSPACE_ID,
         name: "scope",
-        root: { label: "~/scope", hostPath: "/Users/visual/scope" },
+        root: { label: "~/scope", hostPath: VISUAL_WORKSPACE_PATH },
       }),
     },
     history: {
@@ -549,7 +554,7 @@ export async function installVisualShellFixture(
         `freight-${zone}`,
         `Freight estimate for zone ${zone}`,
         "idle",
-        "/Users/visual/scope",
+        VISUAL_WORKSPACE_PATH,
         new Date(VISUAL_NOW - zone * 3_600_000).toISOString(),
       );
       sessions.byId.set(row.id, row);

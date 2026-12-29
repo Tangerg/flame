@@ -1,6 +1,6 @@
 # `flame.acp.v1`
 
-Contract digest: `4d52cb2efe0fc944bbd3003dce5eba75e24d788d6e8e21a635f33000cb1e1133`
+Contract digest: `d59f39f3c0ba60ee95c0fe06926f49a04dc7e830911226e4d3d7457862ccbf29`
 
 | Method | Kind | Target | Description |
 | --- | --- | --- | --- |

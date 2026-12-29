@@ -47,7 +47,7 @@ func scheduleModelManualRun(t *testing.T, lost bool) {
 	activateSessionTitles(r)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "schedules"))
 	script.modelName = r.awaitTool(installed.ID, "schedules_run").Name
-	definition := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{Instructions: "Run the captured fixture once", Cron: "0 * * * *", TimeZone: "UTC", Enabled: false}), fixtureCommandKey("manual-definition"))
+	definition := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{Locator: &testsupport.SchedulesCreateV2InputLocator{Kind: "default"}, Instructions: "Run the captured fixture once", Cron: "0 * * * *", TimeZone: "UTC", Enabled: false}), fixtureCommandKey("manual-definition"))
 	script.scheduleID = definition.Id
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Manual schedule caller"}}, fixtureCommandKey("manual-session")).(*protocol.SessionInfo)
 	runID := r.runText(session.ID, "Run this schedule once now.", fixtureCommandKey("manual-from-model"))

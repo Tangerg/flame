@@ -18,6 +18,11 @@ import (
 
 func TestScheduleModelToolCommitsToBackendAndInvalidatesHumanReads(t *testing.T) {
 	const name = "schedules_create"
+	folder := t.TempDir()
+	args := generatedJSON(t, map[string]any{
+		"title": "model-owned schedule", "instructions": "inspect progress", "cron": "0 0 1 1 *",
+		"locator": protocol.Locator{Kind: protocol.LocatorHostPath, Path: folder},
+	})
 	model := chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
 		if len(request.Tools) == 0 {
 			return completedTextResponse("schedule"), nil
@@ -32,7 +37,7 @@ func TestScheduleModelToolCommitsToBackendAndInvalidatesHumanReads(t *testing.T)
 		call := loadToolsCall("discover", name)
 		for _, definition := range request.Tools {
 			if definition.Name == name {
-				call = chat.ToolCall{ID: "create", Name: name, Arguments: `{"title":"model-owned schedule","instructions":"inspect progress","cron":"0 0 1 1 *"}`}
+				call = chat.ToolCall{ID: "create", Name: name, Arguments: string(args.Bytes())}
 			}
 		}
 		message := chat.NewAssistantMessage(chat.NewToolCallPart(call))
@@ -50,6 +55,9 @@ func TestScheduleModelToolCommitsToBackendAndInvalidatesHumanReads(t *testing.T)
 	page := readSchedulePage(r)
 	if len(page.Rows) != 1 || page.Rows[0].Title != "model-owned schedule" {
 		t.Fatalf("model Tool did not reach the human fact owner: %+v", page.Rows)
+	}
+	if id := page.Rows[0].WorkspaceId; id == nil || *id != testWorkspaceID(t, r.api, folder) {
+		t.Fatalf("model Tool selected the wrong workspace: %+v", page.Rows[0])
 	}
 	waitForChange()
 }
@@ -112,7 +120,7 @@ func TestScheduleManualCommandReplaysAcceptedRunAcrossDisableAndRestart(t *testi
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "schedules"))
 	r.awaitTool(installed.ID, "schedules_list")
-	saved := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{Enabled: true, Title: "captured title", Instructions: "captured instructions", Cron: "0 * * * *", TimeZone: "UTC", Cwd: cfg.defaultWorkspacePath}), fixtureCommandKey("create"))
+	saved := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{Enabled: true, Title: "captured title", Instructions: "captured instructions", Cron: "0 * * * *", TimeZone: "UTC", Locator: &testsupport.SchedulesCreateV2InputLocator{Kind: "hostPath", Path: &cfg.defaultWorkspacePath}}), fixtureCommandKey("create"))
 	request := scheduleRunRequest(r, saved.Id)
 	accepted := readScheduleRun(r, request, fixtureCommandKey("manual"))
 	r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, false), fixtureCommandKey("disable-schedules"))
@@ -173,7 +181,7 @@ func TestScheduleLostCreateReplyReplaysAfterRevocationAndRestart(t *testing.T) {
 	installed := poMCPActivate(r, source)
 	r.awaitTool(installed.ID, "schedules_list")
 	waitForChange := watchPluginData(r, installed.source("schedules-provider"))
-	request := scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{Enabled: true, Title: "captured schedule", Instructions: "inspect captured work", Cron: "0 0 1 1 *", TimeZone: "UTC", Cwd: cfg.defaultWorkspacePath})
+	request := scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{Enabled: true, Title: "captured schedule", Instructions: "inspect captured work", Cron: "0 0 1 1 *", TimeZone: "UTC", Locator: &testsupport.SchedulesCreateV2InputLocator{Kind: "hostPath", Path: &cfg.defaultWorkspacePath}})
 	committed := readScheduleCreate(r, request, fixtureCommandKey("lost-create"))
 	waitForChange()
 	if withheld := withheldResult[testsupport.SchedulesCreateV2Output](t, evidence); withheld.Id != committed.Id {
@@ -210,7 +218,7 @@ func TestScheduleRunNowReplyLossRetainsAcceptanceAfterRestartAndSessionDeletion(
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, source)
 	r.awaitTool(installed.ID, "schedules_list")
-	saved := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{Enabled: true, Title: "captured title", Instructions: "captured instructions", Cron: "0 0 1 1 *", TimeZone: "UTC", Cwd: cfg.defaultWorkspacePath}), fixtureCommandKey("create"))
+	saved := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{Enabled: true, Title: "captured title", Instructions: "captured instructions", Cron: "0 0 1 1 *", TimeZone: "UTC", Locator: &testsupport.SchedulesCreateV2InputLocator{Kind: "hostPath", Path: &cfg.defaultWorkspacePath}}), fixtureCommandKey("create"))
 	request := scheduleRunRequest(r, saved.Id)
 	accepted := readScheduleRunWithLostReply(r, request, evidence)
 	r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, false), fixtureCommandKey("disable"))
@@ -242,7 +250,7 @@ func TestScheduleLostRunNowReplyRetainsCapturedWorkOnStartup(t *testing.T) {
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, source)
 	r.awaitTool(installed.ID, "schedules_list")
-	saved := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{Enabled: true, Title: "captured title", Instructions: "captured instructions", Cron: "0 0 1 1 *", TimeZone: "UTC", Cwd: cfg.defaultWorkspacePath}), fixtureCommandKey("create"))
+	saved := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{Enabled: true, Title: "captured title", Instructions: "captured instructions", Cron: "0 0 1 1 *", TimeZone: "UTC", Locator: &testsupport.SchedulesCreateV2InputLocator{Kind: "hostPath", Path: &cfg.defaultWorkspacePath}}), fixtureCommandKey("create"))
 	request := scheduleRunRequest(r, saved.Id)
 	accepted := readScheduleRunWithLostReply(r, request, evidence)
 	r.restartBackend(installed.ID)

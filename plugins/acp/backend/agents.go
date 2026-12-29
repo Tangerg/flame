@@ -100,16 +100,10 @@ func (c *connector) agents() wire.AgentsResponse {
 	return wire.AgentsResponse{Agents: items, DefaultAgentID: defaultAgent}
 }
 
-func (c *connector) program(target agentTarget) (agentProgram, error) {
-	profile, known := c.profiles[target.agent]
+func (c *connector) program(agent string) (agentProgram, error) {
+	profile, known := c.profiles[agent]
 	if !known {
 		return agentProgram{}, refuse(agentUnavailable, "the ACP agent profile is unavailable")
-	}
-	c.mu.Lock()
-	link := c.links[target]
-	c.mu.Unlock()
-	if link != nil && !link.closed.Load() {
-		return link.program, nil
 	}
 	path := profile.Executable
 	if path == "" && profile.ID == defaultAgent {

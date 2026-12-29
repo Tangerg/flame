@@ -4,7 +4,7 @@ import type {
   MethodOutputs,
 } from "../../../../plugins/schedules/package/io.github.tangerg.flame/contracts/methods.generated";
 import { METHODS } from "../../../../plugins/schedules/component/methods";
-import { VISUAL_NOW, VISUAL_WORKSPACE_PATH } from "./agentFixtureFacts";
+import { VISUAL_NOW, VISUAL_WORKSPACE, visualFolder } from "./agentFixtureFacts";
 import { VISUAL_SESSION_ID } from "./agentSessionSnapshots";
 import { VISUAL_SCHEDULES_BINDING } from "./componentSnapshots";
 import { VisualLostReply, VisualRefusal } from "./visualRefusal";
@@ -31,13 +31,21 @@ export const VISUAL_PROJECTS: readonly Project[] = [
 
 const NEXT_RUN = "2026-08-01T02:00:00Z";
 const MOVED = { cron: "45 7 * * *", timeZone: "UTC" };
+function selection(locator: MethodInputs[typeof METHODS.create]["locator"], operation: string) {
+  if (locator.kind === "default") return { cwd: "", workspaceId: undefined };
+  const folder = visualFolder(locator);
+  if (!folder) return refuse("workspace", "schedules: workspace is unavailable", operation);
+  return { cwd: folder.path, workspaceId: folder.id };
+}
+
 const NO_MODEL = { provider: "", model: "", reasoningEffort: "" };
 
 const DRAFT = {
   revision: 3,
   title: "",
   timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-  cwd: VISUAL_WORKSPACE_PATH,
+  cwd: VISUAL_WORKSPACE.path,
+  workspaceId: VISUAL_WORKSPACE.id,
   modelSelection: NO_MODEL,
   createdAt: "2026-07-28T08:00:00Z",
 };
@@ -103,6 +111,7 @@ const SCHEDULES: readonly Schedule[] = [
     instructions: "Compare the third-party licenses with the published list.",
     cron: "0 9 1 1,7 *",
     cwd: "",
+    workspaceId: undefined,
     nextRunAt: "2027-01-01T01:00:00Z",
   },
 ];
@@ -126,6 +135,7 @@ function refuse(code: string, message: string, operation: string): never {
   });
 }
 
+/** Apply schedule edits to the workspaces and projects in this lab session. */
 export class VisualSchedules {
   readonly #rows = structuredClone([...SCHEDULES]);
   #command: VisualScheduleCommand | undefined;
@@ -196,9 +206,10 @@ export class VisualSchedules {
 
   #create(input: MethodInputs[typeof METHODS.create]): Schedule {
     this.#validate(input, METHODS.create);
-    const { enabled, ...draft } = input;
+    const { enabled, locator, ...draft } = input;
     const schedule: Schedule = {
       ...draft,
+      ...selection(locator, METHODS.create),
       modelSelection: draft.modelSelection ?? NO_MODEL,
       id: `sch_${crypto.randomUUID()}`,
       revision: 1,
@@ -210,11 +221,11 @@ export class VisualSchedules {
   }
 
   #update(input: MethodInputs[typeof METHODS.update]): Schedule {
-    const { id, expectedRevision, enabled, modelSelection, ...change } = input;
+    const { id, expectedRevision, enabled, modelSelection, locator, ...change } = input;
     const row = this.#row(id, METHODS.update, expectedRevision);
-    const next = { ...row, ...change };
+    const next = { ...row, ...change, ...(locator && selection(locator, METHODS.update)) };
     this.#validate(next, METHODS.update);
-    Object.assign(row, change, {
+    Object.assign(row, next, {
       revision: Number(row.revision) + 1,
       modelSelection: { ...row.modelSelection, ...modelSelection },
     });
@@ -239,7 +250,7 @@ export class VisualSchedules {
   }
 
   #validate(
-    { cron, timeZone, cwd, projectId }: Pick<Schedule, "cron" | "timeZone" | "cwd" | "projectId">,
+    { cron, timeZone, projectId }: Pick<Schedule, "cron" | "timeZone" | "projectId">,
     operation: string,
   ) {
     const fields = cron.trim().split(/\s+/);
@@ -251,9 +262,6 @@ export class VisualSchedules {
     }
     if (projectId && !VISUAL_PROJECTS.some(({ id }) => id === projectId)) {
       refuse("invalid_project", "schedule: invalid project", operation);
-    }
-    if (cwd && cwd !== VISUAL_WORKSPACE_PATH) {
-      refuse("workspace", "schedules: workspace is unavailable", operation);
     }
   }
 }

@@ -248,8 +248,8 @@ captured link:
   should still show Pi and its original folder. Reload with `&acp=agents-unread`
   to retry the agent list or without `acp` to choose a replacement for Pi.
   In **Open an existing session**, turn to Pi's second page. Edit the folder
-  and check that the rows and page controls disappear. Restore the path to
-  get that page back, or submit `/Users/visual/projects/billing-service`
+  and check that the rows and page controls disappear. Submit the folder
+  again to start from its first page, or submit `/Users/visual/projects/billing-service`
   to see the invoices. Press Escape as a Session opens and stay on the
   list when it arrives. With `&acp=unlisted`, enter `ses_7f20` in the
   default folder. Switching from OpenCode to Pi clears the ID. Enter it

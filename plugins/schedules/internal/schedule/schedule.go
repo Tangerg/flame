@@ -2,7 +2,6 @@ package schedule
 
 import (
 	"errors"
-	"strings"
 	"time"
 
 	"github.com/Tangerg/flame/sdk/go/errkind"
@@ -28,19 +27,10 @@ type Draft struct {
 	ProjectID      string               `json:"projectId,omitempty"`
 	Title          string               `json:"title"`
 	Instructions   string               `json:"instructions"`
-	CWD            string               `json:"cwd"`
 	ModelSelection flamemodel.Selection `json:"modelSelection,omitzero"`
 	Cron           string               `json:"cron"`
 	TimeZone       string               `json:"timeZone"`
 	Enabled        bool                 `json:"enabled"`
-}
-
-func (d Draft) Validate() error {
-	if err := validateInstructions(d.Instructions); err != nil {
-		return err
-	}
-	_, err := newRecurrence(d.Cron, d.TimeZone)
-	return err
 }
 
 // Workspace is a folder as Runtime resolved it. The zero value is the default
@@ -85,9 +75,6 @@ func New(id string, draft Draft, workspace Workspace, createdAt time.Time) (Sche
 	if err != nil {
 		return Schedule{}, err
 	}
-	if err := validateInstructions(draft.Instructions); err != nil {
-		return Schedule{}, err
-	}
 	recurrence, err := newRecurrence(draft.Cron, draft.TimeZone)
 	if err != nil {
 		return Schedule{}, err
@@ -98,7 +85,7 @@ func New(id string, draft Draft, workspace Workspace, createdAt time.Time) (Sche
 		modelSelection: draft.ModelSelection, recurrence: recurrence,
 		createdAt: createdAt, revision: exactint.First(),
 	}
-	if err := value.Validate(); err != nil {
+	if err := value.validate(); err != nil {
 		return Schedule{}, err
 	}
 	if err := value.reschedule(draft.Enabled, createdAt); err != nil {
@@ -126,7 +113,7 @@ func Restore(snapshot Snapshot) (Schedule, error) {
 		nextRunAt: canonicalTime(snapshot.NextRunAt), createdAt: canonicalTime(snapshot.CreatedAt),
 		revision: revision,
 	}
-	if err := value.Validate(); err != nil {
+	if err := value.validate(); err != nil {
 		return Schedule{}, err
 	}
 	return value, nil
@@ -144,7 +131,7 @@ func (s Schedule) advanceRevision() (Schedule, error) {
 	return s, nil
 }
 
-func (s Schedule) Validate() error {
+func (s Schedule) validate() error {
 	if err := s.id.validate(); err != nil {
 		return err
 	}
@@ -162,13 +149,6 @@ func (s Schedule) Validate() error {
 	}
 	if (s.workspace.ID == "") != (s.workspace.Path == "") {
 		return errors.New("schedule: a workspace needs both its identity and its path")
-	}
-	return nil
-}
-
-func validateInstructions(instructions string) error {
-	if strings.TrimSpace(instructions) == "" {
-		return ErrInstructionsRequired
 	}
 	return nil
 }

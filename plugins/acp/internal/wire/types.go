@@ -1,6 +1,10 @@
 package wire
 
-import "time"
+import (
+	"time"
+
+	"github.com/Tangerg/flame/sdk/go/protocol"
+)
 
 const (
 	Agents     = "flame.acp/agents.v1"
@@ -41,19 +45,19 @@ type RegisteredSessions struct {
 }
 
 type ListRequest struct {
-	CWD     string `json:"cwd"`
-	Cursor  string `json:"cursor,omitempty"`
-	AgentID string `json:"agentId,omitempty"`
+	Locator protocol.Locator `json:"locator"`
+	Cursor  string           `json:"cursor,omitempty"`
+	AgentID string           `json:"agentId,omitempty"`
 }
 
 type NativeSession struct {
 	ID        string     `json:"id"`
-	CWD       string     `json:"cwd"`
 	Title     string     `json:"title,omitempty"`
 	UpdatedAt *time.Time `json:"updatedAt,omitzero"`
 }
 
 type NativeSessions struct {
+	WorkspaceID  string          `json:"workspaceId"`
 	Machine      string          `json:"machine"`
 	Agent        string          `json:"agent"`
 	Capabilities Capabilities    `json:"capabilities"`
@@ -64,9 +68,9 @@ type NativeSessions struct {
 // CreateRequest starts a session with its first prompt, so that no empty one is
 // left behind.
 type CreateRequest struct {
-	CWD     string `json:"cwd"`
-	AgentID string `json:"agentId,omitempty"`
-	Text    string `json:"text"`
+	Locator protocol.Locator `json:"locator"`
+	AgentID string           `json:"agentId,omitempty"`
+	Text    string           `json:"text"`
 }
 
 const (
@@ -75,11 +79,11 @@ const (
 )
 
 type OpenRequest struct {
-	NativeID string `json:"nativeId,omitempty"`
-	CWD      string `json:"cwd,omitempty"`
-	AgentID  string `json:"agentId,omitempty"`
-	ID       string `json:"id,omitempty"`
-	Mode     string `json:"mode,omitempty" jsonschema:"enum=load,enum=resume"`
+	NativeID    string `json:"nativeId,omitempty"`
+	WorkspaceID string `json:"workspaceId,omitempty"`
+	AgentID     string `json:"agentId,omitempty"`
+	ID          string `json:"id,omitempty"`
+	Mode        string `json:"mode,omitempty" jsonschema:"enum=load,enum=resume"`
 }
 
 type SessionRequest struct {
@@ -190,12 +194,13 @@ type PermissionRequest struct {
 }
 
 type SessionOrigin struct {
-	ID       string `json:"id"`
-	NativeID string `json:"nativeId"`
-	CWD      string `json:"cwd"`
-	Machine  string `json:"machine"`
-	Agent    string `json:"agent"`
-	AgentID  string `json:"agentId"`
+	WorkspaceID string `json:"workspaceId"`
+	ID          string `json:"id"`
+	NativeID    string `json:"nativeId"`
+	CWD         string `json:"cwd"`
+	Machine     string `json:"machine"`
+	Agent       string `json:"agent"`
+	AgentID     string `json:"agentId"`
 }
 
 type SessionState struct {

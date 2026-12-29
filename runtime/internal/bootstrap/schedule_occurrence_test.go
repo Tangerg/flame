@@ -47,13 +47,23 @@ func TestUnavailableScheduleWorkspaceDoesNotBlockItsNextOccurrence(t *testing.T)
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "schedules"))
 	r.awaitTool(installed.ID, "schedules_list")
-	oldWorkspace, newWorkspace := t.TempDir(), t.TempDir()
+	oldWorkspace := t.TempDir()
 	saved := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{
 		Enabled: true, Title: "Daily review", Instructions: "Review this workspace.",
-		Cron: "0 9 * * *", TimeZone: "Asia/Shanghai", Cwd: oldWorkspace,
+		Cron: "0 9 * * *", TimeZone: "Asia/Shanghai", Locator: &testsupport.SchedulesCreateV2InputLocator{Kind: "hostPath", Path: &oldWorkspace},
 	}), fixtureCommandKey("create-daily-schedule"))
-	if err := os.Remove(oldWorkspace); err != nil {
+	if saved.WorkspaceId == nil || *saved.WorkspaceId != testWorkspaceID(t, r.api, oldWorkspace) {
+		t.Fatalf("schedule lost its original folder: %+v", saved)
+	}
+	if err := os.Rename(oldWorkspace, filepath.Join(t.TempDir(), "original")); err != nil {
 		t.Fatal(err)
+	}
+	if err := os.Mkdir(oldWorkspace, 0700); err != nil {
+		t.Fatal(err)
+	}
+	replacement := testWorkspaceID(t, r.api, oldWorkspace)
+	if replacement == *saved.WorkspaceId {
+		t.Fatal("the replacement inherited the old workspace identity")
 	}
 	setEnabled := func(enabled bool, key string) {
 		t.Helper()
@@ -74,8 +84,13 @@ func TestUnavailableScheduleWorkspaceDoesNotBlockItsNextOccurrence(t *testing.T)
 	if refused.LatestRun != nil || refused.LatestRefusal == nil || refused.LatestRefusal.Code != protocol.ErrWorkspaceUnavailable.Code() {
 		t.Fatalf("the schedule does not say why its run did not start: %+v", refused)
 	}
+	requireReplayablePluginRefusal(t, r, scheduleUpdateRequest(r, testsupport.SchedulesUpdateV2Input{
+		Id: saved.Id, ExpectedRevision: saved.Revision,
+		Locator: &testsupport.SchedulesUpdateV2InputLocator{Kind: "root", RootId: saved.WorkspaceId},
+	}), "workspace")
 	r.mustPluginCall(scheduleUpdateRequest(r, testsupport.SchedulesUpdateV2Input{
-		Id: saved.Id, ExpectedRevision: saved.Revision, Cwd: &newWorkspace,
+		Id: saved.Id, ExpectedRevision: saved.Revision,
+		Locator: &testsupport.SchedulesUpdateV2InputLocator{Kind: "root", RootId: &replacement},
 	}), "repair-schedule-workspace")
 	setEnabled(false, "stop-before-next-firing")
 	started := scan(second, "scan-next-firing-with-repaired-workspace")
@@ -83,8 +98,8 @@ func TestUnavailableScheduleWorkspaceDoesNotBlockItsNextOccurrence(t *testing.T)
 		t.Fatalf("the next occurrence did not start: %+v", started)
 	}
 	session := r.sessionInfo(started.LatestRun.SessionId)
-	if expected := testWorkspaceID(t, r.api, newWorkspace); session.WorkspaceID != expected {
-		t.Fatalf("the next occurrence started in %q, want %q", session.WorkspaceID, expected)
+	if session.WorkspaceID != replacement {
+		t.Fatalf("the next occurrence started in %q, want %q", session.WorkspaceID, replacement)
 	}
 	run := waitForProtocolRunTerminal(t, t.Context(), r.api, started.LatestRun.RunId).Run
 	if run.Outcome == nil || run.Outcome.Kind != runoutcome.Completed {
@@ -112,6 +127,7 @@ func TestPausingOrDeletingAScheduleWithdrawsItsWaitingRun(t *testing.T) {
 	create := func(title string) *testsupport.SchedulesCreateV2Output {
 		t.Helper()
 		return readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{
+			Locator: &testsupport.SchedulesCreateV2InputLocator{Kind: "default"},
 			Enabled: true, ProjectId: &project.ID, Title: title, Instructions: "Check the project.", Cron: "0 0 1 1 *", TimeZone: "UTC",
 		}), fixtureCommandKey("create-"+title))
 	}
@@ -160,7 +176,7 @@ func testAutomaticScheduleDispatch(t *testing.T, source string, restart bool) {
 	create := scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{
 		Enabled: true, ProjectId: &project.ID, Title: "Scheduled project check",
 		Instructions: "Complete the original scheduled work.", Cron: "0 0 1 1 *",
-		TimeZone: "UTC", Cwd: cfg.defaultWorkspacePath,
+		TimeZone: "UTC", Locator: &testsupport.SchedulesCreateV2InputLocator{Kind: "hostPath", Path: &cfg.defaultWorkspacePath},
 	})
 	saved := readScheduleCreate(r, create, fixtureCommandKey("create-schedule"))
 	r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, false), fixtureCommandKey("stop-before-due"))

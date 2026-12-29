@@ -148,24 +148,14 @@ func TestTerminalOriginalPluginCommandCannotCompleteAnotherForm(t *testing.T) {
 		host.Type("/schedules")
 		host.Shows(t, view.Title)
 		invokeTerminalAction(t, host, " create")
-		host.Shows(t, "Create schedule")
-		first := true
-		for _, item := range action.Input {
-			if item.Value.Form == nil {
-				continue
-			}
-			if !first && !host.Press(input.Tab) {
-				t.Fatal("could not focus the next schedule field")
-			}
-			first = false
-			switch item.Path {
+		fillScheduleForm(t, host, action, func(field string) {
+			switch field {
 			case "/instructions", "/title":
 				if !host.Type(title) {
 					t.Fatal("could not enter schedule text")
 				}
 			}
-		}
-		host.Press(input.Enter)
+		})
 	}
 	directory := t.TempDir()
 	cfg := sessionNavigationConfig(connection, source)

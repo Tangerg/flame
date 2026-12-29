@@ -38,10 +38,12 @@ import { de } from "./locales/de";
 const CATALOGS = { en, zh, "zh-TW": zhTW, ja, ko, es, fr, de };
 const DAILY_AT_NINE = "0 9 * * *";
 
+/** Show schedules across projects. */
 export function Schedules(props: PluginComponentProps) {
   return <SchedulesPanel {...props} />;
 }
 
+/** Show schedules for the current project. */
 export function ProjectSchedules(props: PluginComponentProps) {
   const { context, locale } = props;
   const t = useTranslator(CATALOGS, locale);
@@ -96,7 +98,7 @@ function SchedulesPanel({
       cron: template?.cron ?? DAILY_AT_NINE,
       timeZone: readerZone(),
       projectId: projectId ?? project?.id ?? "",
-      cwd: (here && workspace?.hostPath) || "",
+      folder: here && workspace ? workspace : { hostPath: "" },
       modelSelection: DEFAULT_MODEL,
     };
     open({ kind: "add", initial }, opener);

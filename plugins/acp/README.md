@@ -11,7 +11,7 @@ the plugin's optional `agents` input. For example, install the pinned Pi
 adapter and Pi on the machine, then use the actual absolute executable path.
 
 ```sh
-npm install -g --save-exact pi-acp@0.0.35 @earendil-works/pi-coding-agent@0.81.0
+npm install -g --save-exact pi-acp@0.0.35 @earendil-works/pi-coding-agent@0.81.1
 ```
 
 ```json
@@ -32,8 +32,24 @@ native name bind the installed program to its initialize response. Flame
 validates the executable and starts it with the approved arguments directly.
 A profile and physical working directory identify each live connection. The
 machine, agent profile and native identifier identify the stored Session. Its
-first binding retains the physical workspace and executable authority,
-including the approved arguments. Reopening requires that original binding. [ACP Registry](https://agentclientprotocol.com/get-started/registry)
+first binding retains the Runtime workspace ID and executable authority,
+including the approved arguments. [ACP Registry](https://agentclientprotocol.com/get-started/registry)
+
+Create and list take a Runtime `locator`. Use `{"kind":"root","rootId":"…"}`
+for a selected workspace, including the one saved with a draft. Use
+`{"kind":"hostPath","path":"…"}` for a newly entered absolute path. Follow
+a list cursor only with the same program and workspace. To start over,
+submit the search again. Open a listed Session with the returned `workspaceId`, the
+agent profile and the native ID. Reopen a registered Session by its Flame ID
+alone. A replacement folder at the same path has a different identity. You
+can still read the old history, check a receipt or cancel the original turn.
+Reopening, prompting, answering a permission and reading changes require the
+original workspace.
+
+The private `acp.db` stores command receipts and each Session’s workspace ID. A database
+created without those IDs cannot identify the original folders. With Runtime
+stopped, retain the entire previous plugin data directory, including any
+SQLite sidecar files. Use a fresh data directory for this release.
 
 The view lists the Sessions opened in Flame, the latest first. **New session**
 starts one with its first message, in the folder and with the agent chosen
@@ -50,6 +66,9 @@ Unsent messages stay on this device when local storage is available. The
 first message keeps its agent and folder together. Looking up other Sessions
 does not change that destination. Choose another agent if the saved one is
 unavailable. Drafts saved without a destination ask for both choices again.
+Draft storage accepts message objects only. Copy any old plain-text drafts
+before switching versions.
+
 The list marks Sessions with a draft. If a message has no answer yet, you can
 write the next one. Checking the result clears only the draft tied to that
 command, even after leaving and reopening the Session. Editing the draft
@@ -78,7 +97,5 @@ and run `go test ./runtime/internal/bootstrap -run '^TestOpenCodeHost'` from
 the repository workspace. Set `FLAME_PI_ACP_NATIVE_EXECUTABLE` and
 `FLAME_PI_NATIVE_EXECUTABLE` to exercise the Registry adapter and Pi with
 `go test ./runtime/internal/bootstrap -run '^TestACPRegistry'`.
-
-The ACP installation stores its sessions and command receipts in `acp.db`.
 
 [OpenCode ACP documentation](https://opencode.ai/docs/cli/acp/)

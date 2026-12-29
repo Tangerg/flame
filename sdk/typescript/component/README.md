@@ -74,10 +74,14 @@ including changes made in this view. A command's receipt can arrive after a
 later edit. Use it for confirmation, navigation or a draft, never to replace
 the observed data. Pass no topics to read something that never changes.
 
-`useLocalFolderPaths(context)` tracks ready local folders for
-`FolderField`. Pass its `value` as `paths`. Task folders have a shorter
-lifetime and are left out of the suggestions. An unlisted path is still valid
-input for the caller to check.
+`useLocalFolders(context)` tracks ready local workspaces. Pass its `paths`
+to `FolderField`. On an edit, call `select(hostPath)` and keep the resulting
+`FolderSelection` with the form or draft. A known folder retains its
+workspace ID even if the suggestions change. A path entered for the first
+time is resolved on submission. Use `folderLocator(selection)` to address
+the selected workspace, a new absolute path or, for an empty field, the
+default workspace. Task folders are absent from suggestions because of their
+shorter lifetime.
 
 ## Write the text
 

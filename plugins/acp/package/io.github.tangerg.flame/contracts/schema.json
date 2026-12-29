@@ -120,16 +120,34 @@
         "agentId": {
           "type": "string"
         },
-        "cwd": {
-          "type": "string"
+        "locator": {
+          "$ref": "#/$defs/CreateV1InputLocator"
         },
         "text": {
           "type": "string"
         }
       },
       "required": [
-        "cwd",
+        "locator",
         "text"
+      ],
+      "type": "object"
+    },
+    "CreateV1InputLocator": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "rootId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind"
       ],
       "type": "object"
     },
@@ -301,9 +319,13 @@
         },
         "waiting": {
           "type": "boolean"
+        },
+        "workspaceId": {
+          "type": "string"
         }
       },
       "required": [
+        "workspaceId",
         "id",
         "nativeId",
         "cwd",
@@ -383,12 +405,30 @@
         "cursor": {
           "type": "string"
         },
-        "cwd": {
+        "locator": {
+          "$ref": "#/$defs/ListV1InputLocator"
+        }
+      },
+      "required": [
+        "locator"
+      ],
+      "type": "object"
+    },
+    "ListV1InputLocator": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "rootId": {
           "type": "string"
         }
       },
       "required": [
-        "cwd"
+        "kind"
       ],
       "type": "object"
     },
@@ -412,9 +452,13 @@
             "$ref": "#/$defs/NativeSession"
           },
           "type": "array"
+        },
+        "workspaceId": {
+          "type": "string"
         }
       },
       "required": [
+        "workspaceId",
         "machine",
         "agent",
         "capabilities",
@@ -445,9 +489,6 @@
     "NativeSession": {
       "additionalProperties": false,
       "properties": {
-        "cwd": {
-          "type": "string"
-        },
         "id": {
           "type": "string"
         },
@@ -460,8 +501,7 @@
         }
       },
       "required": [
-        "id",
-        "cwd"
+        "id"
       ],
       "type": "object"
     },
@@ -469,9 +509,6 @@
       "additionalProperties": false,
       "properties": {
         "agentId": {
-          "type": "string"
-        },
-        "cwd": {
           "type": "string"
         },
         "id": {
@@ -485,6 +522,9 @@
           "type": "string"
         },
         "nativeId": {
+          "type": "string"
+        },
+        "workspaceId": {
           "type": "string"
         }
       },
@@ -838,9 +878,13 @@
         },
         "waiting": {
           "type": "boolean"
+        },
+        "workspaceId": {
+          "type": "string"
         }
       },
       "required": [
+        "workspaceId",
         "id",
         "nativeId",
         "cwd",

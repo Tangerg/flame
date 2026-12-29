@@ -207,7 +207,7 @@ func (v View) Mutates(action protocol.PluginTerminalAction) bool {
 	})
 }
 
-func (v View) ListInput(context Context, form map[string]string, cursor string) (jsontext.Value, error) {
+func (v View) ListInput(scope Context, form map[string]string, cursor string) (jsontext.Value, error) {
 	input := slices.Clone(v.List.Input)
 	if v.List.Paging != nil {
 		literal, err := json.Marshal(cursor)
@@ -216,26 +216,29 @@ func (v View) ListInput(context Context, form map[string]string, cursor string) 
 		}
 		input = append(input, protocol.PluginTerminalInput{Path: v.List.Paging.Input, Value: protocol.PluginTerminalBinding{Source: extension.TerminalBindingValue, Value: literal}})
 	}
-	return encodeInput(input, context, nil, form)
+	return encodeInput(input, scope, nil, form)
 }
 
-func (v View) ActionRequest(action protocol.PluginTerminalAction, context Context, row Row, form map[string]string) (protocol.CallPluginRequest, error) {
+func (v View) ActionRequest(action protocol.PluginTerminalAction, scope Context, row Row, form map[string]string) (protocol.CallPluginRequest, error) {
 	if (action.Target == extension.TerminalActionRow) != (row != nil) {
 		return protocol.CallPluginRequest{}, errors.New("action target and selected row disagree")
 	}
-	input, err := encodeInput(action.Input, context, row, form)
+	input, err := encodeInput(action.Input, scope, row, form)
 	if err != nil {
 		return protocol.CallPluginRequest{}, err
 	}
 	return v.Request(action.Method, input)
 }
 
-func encodeInput(bindings []protocol.PluginTerminalInput, context Context, row Row, form map[string]string) (jsontext.Value, error) {
+func encodeInput(bindings []protocol.PluginTerminalInput, scope Context, row Row, form map[string]string) (jsontext.Value, error) {
 	input := make(map[string]any)
 	for _, binding := range bindings {
-		value, err := resolve(binding.Value, context, row, form[binding.Path])
+		value, err := inputValue(binding, scope, row, form)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", binding.Path, err)
+		}
+		if value == nil {
+			continue
 		}
 		pointer := jsontext.Pointer(binding.Path)
 		if pointer == "" || !pointer.IsValid() {
@@ -307,7 +310,7 @@ func formFields(bindings []protocol.PluginTerminalInput, scope Context, row Row)
 		}
 		field := FormField{Path: binding.Path, Title: form.Title, Kind: form.Kind, Options: slices.Clone(form.Options)}
 		if form.Default != nil {
-			value, err := resolve(*form.Default, scope, row, "")
+			value, err := resolve(*form.Default, scope, row)
 			if err != nil {
 				return nil, fmt.Errorf("%s default: %w", binding.Path, err)
 			}
@@ -334,7 +337,26 @@ func initialText(value any) string {
 	}
 }
 
-func resolve(binding protocol.PluginTerminalBinding, scope Context, row Row, entered string) (any, error) {
+func inputValue(binding protocol.PluginTerminalInput, scope Context, row Row, form map[string]string) (any, error) {
+	if binding.Value.Source != extension.TerminalBindingForm {
+		return resolve(binding.Value, scope, row)
+	}
+	field := binding.Value.Form
+	if field == nil {
+		return nil, errors.New("form binding has no field")
+	}
+	entered, edited := form[binding.Path]
+	if field.Kind == extension.TerminalFormWorkspace && !edited {
+		if field.Default.Source == extension.TerminalBindingRow {
+			// The row path is display text. Omit the change to retain the stored workspace.
+			return nil, nil
+		}
+		return protocol.Locator{Kind: protocol.LocatorRoot, RootID: scope.WorkspaceID}, nil
+	}
+	return formValue(*field, entered)
+}
+
+func resolve(binding protocol.PluginTerminalBinding, scope Context, row Row) (any, error) {
 	switch binding.Source {
 	case extension.TerminalBindingValue:
 		return binding.Value, nil
@@ -354,11 +376,6 @@ func resolve(binding protocol.PluginTerminalBinding, scope Context, row Row, ent
 			return scope.TimeZone, nil
 		}
 		return nil, fmt.Errorf("unknown context %q", binding.Context)
-	case extension.TerminalBindingForm:
-		if binding.Form == nil {
-			return nil, errors.New("form binding has no field")
-		}
-		return formValue(*binding.Form, entered)
 	default:
 		return nil, fmt.Errorf("unknown binding source %q", binding.Source)
 	}
@@ -366,6 +383,11 @@ func resolve(binding protocol.PluginTerminalBinding, scope Context, row Row, ent
 
 func formValue(form protocol.PluginTerminalFormField, entered string) (any, error) {
 	switch form.Kind {
+	case extension.TerminalFormWorkspace:
+		if entered == "" {
+			return protocol.Locator{Kind: protocol.LocatorDefault}, nil
+		}
+		return protocol.Locator{Kind: protocol.LocatorHostPath, Path: entered}, nil
 	case extension.TerminalFormText:
 		return entered, nil
 	case extension.TerminalFormChoice:

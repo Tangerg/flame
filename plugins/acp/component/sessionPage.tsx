@@ -113,7 +113,7 @@ function Actions({
 
 /** What a session is known by, as far as that is not what the reader has anyway. */
 function Heading({
-  talk: { cwd, entries },
+  talk: { workspaceId, cwd, entries },
   here,
   agent,
   t,
@@ -123,7 +123,9 @@ function Heading({
   agent: string | undefined;
   t: Translate;
 }) {
-  const known = [agent, cwd !== here && cwd].filter(Boolean).join(" · ");
+  const known = [agent, workspaceId !== here && cwd]
+    .filter(Boolean)
+    .join(" · ");
   // Places leave no gap, so a later start tells that the first ones are gone.
   const isCut = (entries[0]?.place ?? 1) > 1;
   if (!known && !isCut) return null;
@@ -330,7 +332,7 @@ export function SessionPage({
           part === "changes" && (
             <FolderChanges
               context={context}
-              cwd={cwd}
+              workspaceId={talk.workspaceId}
               revision={`${turn?.id} ${turn?.status} ${settled}`}
               view={review}
               t={t}
@@ -446,7 +448,7 @@ export function SessionPage({
             header={
               <Heading
                 talk={talk}
-                here={context.workspace?.hostPath}
+                here={context.workspace?.workspaceId}
                 agent={isAgentShown ? agent : undefined}
                 t={t}
               />

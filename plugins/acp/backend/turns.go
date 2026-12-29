@@ -11,6 +11,7 @@ import (
 
 	"github.com/Tangerg/acp"
 	"github.com/Tangerg/flame/plugins/acp/internal/wire"
+	frame "github.com/Tangerg/frame/sdk/go"
 	"github.com/google/uuid"
 )
 
@@ -60,31 +61,29 @@ func checkPrompt(text string) error {
 	return nil
 }
 
-func (c *connector) promptLocked(ctx context.Context, in wire.PromptRequest, command string) (decision, error) {
-	value, bound, err := c.currentLocked(ctx, in.ID)
-	if err != nil {
-		return decision{}, err
-	}
-	if err := checkPrompt(in.Text); err != nil {
-		return decision{}, err
-	}
-	prior := ""
-	if value.Turn != nil {
-		prior = value.Turn.ID
-		if value.Turn.Status == wire.TurnRunning {
-			return decision{}, refuse(turnConflict, "the original prompt is still running")
+func (c *connector) prompt(ctx context.Context, command frame.Invocation, in wire.PromptRequest) (wire.SessionReceipt, error) {
+	return c.inWorkspace(ctx, command, in.ID, func(value nativeSession, bound *attachedSession) (decision, error) {
+		if err := checkPrompt(in.Text); err != nil {
+			return decision{}, err
 		}
-		if value.Turn.Status == wire.TurnUnconfirmed && !in.Continue {
-			return decision{}, refuse(turnConflict, "acknowledge the unsettled turn before starting a new one")
+		prior := ""
+		if value.Turn != nil {
+			prior = value.Turn.ID
+			if value.Turn.Status == wire.TurnRunning {
+				return decision{}, refuse(turnConflict, "the original prompt is still running")
+			}
+			if value.Turn.Status == wire.TurnUnconfirmed && !in.Continue {
+				return decision{}, refuse(turnConflict, "acknowledge the unsettled turn before starting a new one")
+			}
 		}
-	}
-	if in.PreviousTurn != prior {
-		return decision{}, refuse(turnConflict, "the native turn changed after it was read")
-	}
-	if bound == nil {
-		return decision{}, refuse(sessionDisconnected, "reopen the original native session before prompting")
-	}
-	return c.begin(value, bound, command, in.Text), nil
+		if in.PreviousTurn != prior {
+			return decision{}, refuse(turnConflict, "the native turn changed after it was read")
+		}
+		if bound == nil {
+			return decision{}, refuse(sessionDisconnected, "reopen the original native session before prompting")
+		}
+		return c.begin(value, bound, command.CommandID(), in.Text), nil
+	})
 }
 
 // begin decides on the turn that a prompt starts.
@@ -98,7 +97,7 @@ func (c *connector) begin(value nativeSession, bound *attachedSession, id, text 
 		effect: func() {
 			turn := &turnHandle{id: id, sent: make(chan *acp.PromptTurn, 1)}
 			bound.turn = turn
-			c.goLive(func() {
+			c.joined.Go(func() {
 				var response *acp.PromptResponse
 				sent, err := bound.handle.Prompt(c.ctx, &acp.PromptParams{Prompt: []acp.ContentBlock{&acp.TextContent{Text: text}}})
 				if err != nil {
@@ -145,57 +144,53 @@ func (c *connector) settleTurn(bound *attachedSession, response *acp.PromptRespo
 	c.announce()
 }
 
-func (c *connector) cancelLocked(ctx context.Context, in wire.TurnRequest, _ string) (decision, error) {
-	value, bound, err := c.currentLocked(ctx, in.ID)
-	if err != nil {
-		return decision{}, err
-	}
-	if value.Turn == nil || value.Turn.ID != in.TurnID {
-		return decision{}, refuse(turnConflict, "the native turn changed after it was read")
-	}
-	if value.Turn.CancelRequested || value.Turn.Status == wire.TurnFinished || value.Turn.Status == wire.TurnFailed {
-		return decision{session: value}, nil
-	}
-	value.Turn.CancelRequested = true
-	accepted := decision{session: value}
-	if value.Turn.Status == wire.TurnRunning {
-		// The durable request may precede the prompt write. Only this turn
-		// can consume it, even if the session advances before delivery.
-		original := bound.turn
-		accepted.effect = func() {
-			bound.withdrawQuestions()
-			c.goLive(func() { original.cancel(c.ctx) })
+func (c *connector) cancel(ctx context.Context, command frame.Invocation, in wire.TurnRequest) (wire.SessionReceipt, error) {
+	return c.changeSession(ctx, command, in.ID, func(value nativeSession, bound *attachedSession) (decision, error) {
+		if value.Turn == nil || value.Turn.ID != in.TurnID {
+			return decision{}, refuse(turnConflict, "the native turn changed after it was read")
 		}
-	}
-	return accepted, nil
+		if value.Turn.CancelRequested || value.Turn.Status == wire.TurnFinished || value.Turn.Status == wire.TurnFailed {
+			return decision{session: value}, nil
+		}
+		value.Turn.CancelRequested = true
+		accepted := decision{session: value}
+		if value.Turn.Status == wire.TurnRunning {
+			// The durable request may precede the prompt write. Only this turn
+			// can consume it, even if the session advances before delivery.
+			original := bound.turn
+			accepted.effect = func() {
+				bound.withdrawQuestions()
+				c.joined.Go(func() { original.cancel(c.ctx) })
+			}
+		}
+		return accepted, nil
+	})
 }
 
-func (c *connector) answerLocked(ctx context.Context, in wire.AnswerRequest, _ string) (decision, error) {
-	value, bound, err := c.currentLocked(ctx, in.ID)
-	if err != nil {
-		return decision{}, err
-	}
-	index := -1
-	if bound != nil {
-		index = slices.IndexFunc(bound.questions, func(asked *question) bool { return asked.ID == in.PermissionID })
-	}
-	if index < 0 {
-		return decision{}, refuse(permissionClosed, "the original permission is no longer answerable")
-	}
-	asked := bound.questions[index]
-	choice := slices.IndexFunc(asked.Options, func(option wire.Option) bool { return option.ID == in.OptionID })
-	if choice < 0 {
-		return decision{}, refuse(permissionClosed, "choose an option offered by the agent")
-	}
-	answered := &wire.Tool{ID: asked.ToolID, Answer: asked.Options[choice].Kind}
-	return decision{
-		session:  value,
-		observed: []entry{{Entry: wire.Entry{Kind: wire.ToolCall, Tool: answered}}},
-		effect: func() {
-			bound.questions = slices.Delete(bound.questions, index, index+1)
-			asked.decided <- &acp.SelectedPermissionOutcome{OptionID: acp.PermissionOptionID(in.OptionID)}
-		},
-	}, nil
+func (c *connector) answer(ctx context.Context, command frame.Invocation, in wire.AnswerRequest) (wire.SessionReceipt, error) {
+	return c.inWorkspace(ctx, command, in.ID, func(value nativeSession, bound *attachedSession) (decision, error) {
+		index := -1
+		if bound != nil {
+			index = slices.IndexFunc(bound.questions, func(asked *question) bool { return asked.ID == in.PermissionID })
+		}
+		if index < 0 {
+			return decision{}, refuse(permissionClosed, "the original permission is no longer answerable")
+		}
+		asked := bound.questions[index]
+		choice := slices.IndexFunc(asked.Options, func(option wire.Option) bool { return option.ID == in.OptionID })
+		if choice < 0 {
+			return decision{}, refuse(permissionClosed, "choose an option offered by the agent")
+		}
+		answered := &wire.Tool{ID: asked.ToolID, Answer: asked.Options[choice].Kind}
+		return decision{
+			session:  value,
+			observed: []entry{{Entry: wire.Entry{Kind: wire.ToolCall, Tool: answered}}},
+			effect: func() {
+				bound.questions = slices.Delete(bound.questions, index, index+1)
+				asked.decided <- &acp.SelectedPermissionOutcome{OptionID: acp.PermissionOptionID(in.OptionID)}
+			},
+		}, nil
+	})
 }
 
 func (c *connector) onPermission(ctx context.Context, connection *acp.ClientConn, request *acp.RequestPermissionRequest) (*acp.RequestPermissionResponse, error) {

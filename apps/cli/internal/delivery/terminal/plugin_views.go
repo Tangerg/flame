@@ -179,15 +179,20 @@ func (p *pluginScreens) runPluginView(view pluginview.View, argument string) err
 	if len(words) > len(fields) {
 		return extensions.Optional(pluginViewUsage(view)).UsageError(p.commandName(view))
 	}
+	p.showPluginView(view, here, listForm(fields, words))
+	return nil
+}
+
+func listForm(fields []pluginview.FormField, words []string) map[string]string {
 	form := make(map[string]string, len(fields))
 	for index, field := range fields {
-		form[field.Path] = field.Initial
 		if index < len(words) {
 			form[field.Path] = words[index]
+		} else if field.Kind != extension.TerminalFormWorkspace {
+			form[field.Path] = field.Initial
 		}
 	}
-	p.showPluginView(view, here, form)
-	return nil
+	return form
 }
 
 func (p *pluginScreens) showPluginView(view pluginview.View, here pluginview.Context, form map[string]string) {
@@ -348,10 +353,7 @@ func (p *pluginScreens) startPluginViewAction(view pluginview.View, here pluginv
 		if err != nil {
 			return err
 		}
-		form = make(map[string]string, len(fields))
-		for _, field := range fields {
-			form[field.Path] = field.Initial
-		}
+		form = listForm(fields, nil)
 	}
 	p.tasks.application(pluginViewOperation,
 		func(ctx context.Context) (pluginview.Row, error) {
@@ -492,7 +494,7 @@ func (p *pluginScreens) openPluginViewForm(view pluginview.View, action protocol
 		p.dialog = nil
 	}
 	generation := p.session.context
-	values := make(map[string]func() string, len(fields))
+	values := make([]func(map[string]string), 0, len(fields))
 	controls := make([]*base.Field, 0, len(fields))
 	for _, field := range fields {
 		switch field.Kind {
@@ -504,11 +506,17 @@ func (p *pluginScreens) openPluginViewForm(view pluginview.View, action protocol
 			choice := base.NewSelect(base.SelectConfig[string]{Initial: field.Initial, OptionsConfig: base.OptionsConfig[string]{
 				Items: base.Options(options...), MaxRows: pluginChoiceRows, Row: drawOption[string](p.theme),
 			}})
-			values[field.Path] = choice.Value
+			values = append(values, func(entered map[string]string) { entered[field.Path] = choice.Value() })
 			controls = append(controls, base.NewField(base.FieldConfig{Label: field.Title, Control: choice}))
 		default:
 			editor, control := lineField(field.Title, base.EditorConfig{Initial: field.Initial, Clipboard: p.clipboard}, nil)
-			values[field.Path] = editor.Text
+			initial := editor.Revision()
+			values = append(values, func(entered map[string]string) {
+				// Re-entering the same path deliberately selects the folder now at that path.
+				if field.Kind != extension.TerminalFormWorkspace || editor.Revision() != initial {
+					entered[field.Path] = editor.Text()
+				}
+			})
 			controls = append(controls, control)
 		}
 	}
@@ -533,8 +541,8 @@ func (p *pluginScreens) openPluginViewForm(view pluginview.View, action protocol
 				return scene.Unchanged, err
 			}
 			entered := make(map[string]string, len(values))
-			for path, value := range values {
-				entered[path] = value()
+			for _, read := range values {
+				read(entered)
 			}
 			dismiss()
 			submit(entered)

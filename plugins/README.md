@@ -311,9 +311,17 @@ needs a unique `key`.
 
 A view with a `contribution` can declare pagination and actions. Bind each
 argument through a literal `value`, captured `row`, client `context`
-(`workspace` or `timeZone`) or `form` field. Runtime checks the method,
+(`workspace`, `workspaceId` or `timeZone`) or `form` field. Runtime checks the method,
 binding paths, defaults and required fields against the admitted schema.
 A view without a contribution declares a read-only Runtime query and refresh topic.
+
+For a Runtime locator, bind the whole object with a workspace field.
+`{"form":{"title":"Workspace","workspace":true,"default":{"context":"workspace"}}}`
+shows the current folder and submits its captured ID. On edit, a default
+such as `{"row":"/cwd"}` displays the saved path and leaves the locator out
+until the field is edited. This requires an optional input. Entering a path
+asks Runtime to select the folder there, even if the text ends up unchanged.
+Clearing the field chooses the default workspace.
 
 A `hostAction` is an alternative to a list. Available actions are
 `recordFeedback`, `importSession`, and `exportSession`. The terminal owns

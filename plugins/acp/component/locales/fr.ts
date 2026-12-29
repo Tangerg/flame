@@ -138,7 +138,7 @@ export const fr = {
   "refused.agentChanged":
     "Le programme de {{agent}} n’est plus celui avec lequel cette session a été ouverte. Commencez-en une nouvelle.",
   "refused.signIn": "Connectez-vous d’abord à {{agent}}. {{words}}",
-  "refused.folder": "Ce dossier n’existe pas.",
+  "refused.folder": "Ce dossier est indisponible.",
   "refused.sessionMissing":
     "{{agent}} n’a pas pu ouvrir cette session. Elle a peut-être été supprimée, ou {{agent}} ne peut pas reprendre d’anciennes sessions.",
   "refused.disconnected":

@@ -41,7 +41,7 @@ func TestProviderChoiceDoesNotFollowEnablementAndNeverRetargetsOriginalCommand(t
 		r.must(delivery.BindingsChoose, r.choose("schedules", value.ID, "schedules-provider"), key)
 	}
 	create := func(title string) protocol.CallPluginRequest {
-		return scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{Title: title, Instructions: "Inspect progress.", Cron: "0 0 1 1 *", TimeZone: "UTC", Cwd: cfg.defaultWorkspacePath})
+		return scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{Title: title, Instructions: "Inspect progress.", Cron: "0 0 1 1 *", TimeZone: "UTC", Locator: &testsupport.SchedulesCreateV2InputLocator{Kind: "hostPath", Path: &cfg.defaultWorkspacePath}})
 	}
 	choose(first, fixtureCommandKey("choose-first"))
 	request := create("original owner's schedule")

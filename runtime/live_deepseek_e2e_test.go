@@ -44,7 +44,12 @@ const (
 
 func TestLiveDeepSeekManualScheduleRun(t *testing.T) {
 	fixture := newLiveDeepSeekFixture(t, 3*time.Minute)
-	creation := fixtureScheduleCreateRequest(t, fixture, testsupport.SchedulesCreateV2Input{Enabled: true, Title: "Live DeepSeek Schedule E2E", Instructions: "Reply exactly " + liveScheduleMarker + ". Do not call tools or ask the user anything.", Cwd: fixture.workspace, Cron: "0 0 1 1 *", TimeZone: "UTC"})
+	creation := fixtureScheduleCreateRequest(t, fixture, testsupport.SchedulesCreateV2Input{
+		Enabled: true, Title: "Live DeepSeek Schedule E2E",
+		Instructions: "Reply exactly " + liveScheduleMarker + ". Do not call tools or ask the user anything.",
+		Locator:      &testsupport.SchedulesCreateV2InputLocator{Kind: "hostPath", Path: &fixture.workspace},
+		Cron:         "0 0 1 1 *", TimeZone: "UTC",
+	})
 	created, err := fixtureScheduleCreate(fixture, creation)
 	if err != nil {
 		t.Fatal(err)

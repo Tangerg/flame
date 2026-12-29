@@ -21,9 +21,11 @@ func TestScheduleEditsAndDeletionRequireTheReviewedDefinition(t *testing.T) {
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "schedules"))
 	r.awaitTool(installed.ID, "schedules_list")
 	saved := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{
-		Title: "Reviewed schedule", Instructions: "Inspect reviewed work", Cron: "0 0 1 1 *", TimeZone: "UTC",
+		Locator: &testsupport.SchedulesCreateV2InputLocator{Kind: "default"},
+		Title:   "Reviewed schedule", Instructions: "Inspect reviewed work", Cron: "0 0 1 1 *", TimeZone: "UTC",
 	}), fixtureCommandKey("create-schedule"))
 	requireReplayablePluginRefusal(t, r, scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{
+		Locator:      &testsupport.SchedulesCreateV2InputLocator{Kind: "default"},
 		Instructions: "Inspect progress", TimeZone: "UTC",
 	}), "invalid_cron")
 	requireReplayablePluginRefusal(t, r, scheduleUpdateRequest(r, testsupport.SchedulesUpdateV2Input{
@@ -35,7 +37,7 @@ func TestScheduleEditsAndDeletionRequireTheReviewedDefinition(t *testing.T) {
 	})
 	r.mustPluginCall(update, fixtureCommandKey("edit-schedule"))
 	staleEdit := scheduleUpdateRequest(r, testsupport.SchedulesUpdateV2Input{
-		Id: saved.Id, ExpectedRevision: saved.Revision, Cwd: new(filepath.Join(t.TempDir(), "removed-workspace")),
+		Id: saved.Id, ExpectedRevision: saved.Revision, Locator: &testsupport.SchedulesUpdateV2InputLocator{Kind: "hostPath", Path: new(filepath.Join(t.TempDir(), "removed-workspace"))},
 	})
 	if reply := r.pluginRefusal(staleEdit, fixtureCommandKey("edit-old-definition")); reply.Code != "revision" {
 		t.Errorf("stale edit evaluated fields against a newer definition: %+v", reply)
@@ -69,6 +71,7 @@ func TestScheduleDeletionReplaysItsExactReceiptAfterReplyLoss(t *testing.T) {
 	installed := poMCPActivate(r, source)
 	r.awaitTool(installed.ID, "schedules_list")
 	saved := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{
+		Locator:      &testsupport.SchedulesCreateV2InputLocator{Kind: "default"},
 		Instructions: "Retain my deletion receipt", Cron: "0 0 1 1 *", TimeZone: "UTC",
 	}), fixtureCommandKey("create-schedule"))
 	deletion := scheduleDeleteRequest(r, saved.Id, saved.Revision)
@@ -137,6 +140,7 @@ func TestScheduleModelDeletionReturnsTheInspectedRevision(t *testing.T) {
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "schedules"))
 	r.awaitTool(installed.ID, "schedules_list")
 	saved := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{
+		Locator:      &testsupport.SchedulesCreateV2InputLocator{Kind: "default"},
 		Instructions: "Reviewed recurring work", Cron: "0 0 1 1 *", TimeZone: "UTC",
 	}), fixtureCommandKey("create-schedule"))
 	revision := generatedInteger(t, saved.Revision)

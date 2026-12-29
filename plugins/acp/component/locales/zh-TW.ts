@@ -126,7 +126,7 @@ export const zhTW = {
   "refused.agentChanged":
     "{{agent}} 的程式和這個工作階段當初使用的不同了，無法繼續。請新增工作階段。",
   "refused.signIn": "{{agent}} 需要先登入。{{words}}",
-  "refused.folder": "找不到這個資料夾。",
+  "refused.folder": "這個資料夾已無法使用。",
   "refused.sessionMissing":
     "{{agent}} 無法開啟這個工作階段。它可能已被刪除，或者 {{agent}} 不支援繼續先前的工作階段。",
   "refused.disconnected": "和 {{agent}} 的連線中斷了。再傳送一次就會重新連線。",

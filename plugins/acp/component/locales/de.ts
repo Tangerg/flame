@@ -137,7 +137,7 @@ export const de = {
   "refused.agentChanged":
     "Das Programm von {{agent}} ist nicht mehr dasselbe, mit dem diese Sitzung geöffnet wurde. Beginne eine neue.",
   "refused.signIn": "Du musst dich zuerst bei {{agent}} anmelden. {{words}}",
-  "refused.folder": "Diesen Ordner gibt es nicht.",
+  "refused.folder": "Dieser Ordner ist nicht verfügbar.",
   "refused.sessionMissing":
     "{{agent}} konnte diese Sitzung nicht öffnen. Vielleicht wurde sie gelöscht, oder {{agent}} kann frühere Sitzungen nicht fortsetzen.",
   "refused.disconnected":

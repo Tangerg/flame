@@ -31,10 +31,10 @@ func registerPluginTerminalConditions(s *Shapes) {
 	})
 	s.constraint(ObjectConstraintSpec{
 		GoType: typeOf[protocol.PluginTerminalFormField](),
-		Rules: []ConditionalRule{{
-			When:     whenEquals("kind", string(extension.TerminalFormChoice)),
-			Required: []string{"options"},
-		}},
+		Rules: []ConditionalRule{
+			{When: whenEquals("kind", string(extension.TerminalFormChoice)), Required: []string{"options"}},
+			{When: whenEquals("kind", string(extension.TerminalFormWorkspace)), Required: []string{"default"}},
+		},
 	})
 }
 

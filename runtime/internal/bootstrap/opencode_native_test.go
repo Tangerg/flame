@@ -100,13 +100,14 @@ func TestOpenCodeHostKeepsTheNativeSessionPermissionsAndCancellation(t *testing.
 	if catalog.DefaultAgentID != "opencode" || len(catalog.Agents) != 1 || catalog.Agents[0].ID != catalog.DefaultAgentID {
 		t.Fatalf("ACP default does not identify the OpenCode profile: %+v", catalog)
 	}
-	list := r.invoke("list", "", map[string]string{"cwd": cwd})
-	if !strings.Contains(string(list.Output), native) {
-		t.Fatalf("native list did not find the existing session: %s", list.Output)
+	var listed nativeACPList
+	decodeACP(t, r.invoke("list", "", map[string]any{"locator": protocol.Locator{Kind: protocol.LocatorHostPath, Path: cwd}}), &listed)
+	if !slices.ContainsFunc(listed.Rows, func(row struct{ ID string }) bool { return row.ID == native }) {
+		t.Fatalf("native list did not find the existing session: %+v", listed)
 	}
-	openInput := map[string]string{"cwd": cwd, "nativeId": native}
+	openInput := map[string]string{"workspaceId": listed.WorkspaceID, "nativeId": native}
 	got := r.read(call("open", fixtureCommandKey("open-original"), openInput).ID)
-	if !got.Connected || got.NativeID != native || got.CWD != cwd || got.Machine == "" || !strings.HasPrefix(got.Agent, "OpenCode") {
+	if !got.Connected || got.NativeID != native || got.WorkspaceID != listed.WorkspaceID || got.CWD != cwd || got.Machine == "" || !strings.HasPrefix(got.Agent, "OpenCode") {
 		t.Fatalf("incorrect native binding: %+v", got)
 	}
 	read := func() nativeACPSession { return r.read(got.ID) }

@@ -137,21 +137,41 @@
     {
       "description": "Create one native ACP session and accept its first prompt.",
       "input": {
+        "$defs": {
+          "Locator": {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "rootId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          }
+        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
           "agentId": {
             "type": "string"
           },
-          "cwd": {
-            "type": "string"
+          "locator": {
+            "$ref": "#/$defs/Locator"
           },
           "text": {
             "type": "string"
           }
         },
         "required": [
-          "cwd",
+          "locator",
           "text"
         ],
         "type": "object"
@@ -512,9 +532,13 @@
           },
           "waiting": {
             "type": "boolean"
+          },
+          "workspaceId": {
+            "type": "string"
           }
         },
         "required": [
+          "workspaceId",
           "id",
           "nativeId",
           "cwd",
@@ -534,6 +558,26 @@
     {
       "description": "Ask an agent for its native sessions in the canonical workspace.",
       "input": {
+        "$defs": {
+          "Locator": {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "rootId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          }
+        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
@@ -543,12 +587,12 @@
           "cursor": {
             "type": "string"
           },
-          "cwd": {
-            "type": "string"
+          "locator": {
+            "$ref": "#/$defs/Locator"
           }
         },
         "required": [
-          "cwd"
+          "locator"
         ],
         "type": "object"
       },
@@ -579,9 +623,6 @@
           "NativeSession": {
             "additionalProperties": false,
             "properties": {
-              "cwd": {
-                "type": "string"
-              },
               "id": {
                 "type": "string"
               },
@@ -594,8 +635,7 @@
               }
             },
             "required": [
-              "id",
-              "cwd"
+              "id"
             ],
             "type": "object"
           }
@@ -620,9 +660,13 @@
               "$ref": "#/$defs/NativeSession"
             },
             "type": "array"
+          },
+          "workspaceId": {
+            "type": "string"
           }
         },
         "required": [
+          "workspaceId",
           "machine",
           "agent",
           "capabilities",
@@ -641,9 +685,6 @@
           "agentId": {
             "type": "string"
           },
-          "cwd": {
-            "type": "string"
-          },
           "id": {
             "type": "string"
           },
@@ -655,6 +696,9 @@
             "type": "string"
           },
           "nativeId": {
+            "type": "string"
+          },
+          "workspaceId": {
             "type": "string"
           }
         },
@@ -930,9 +974,13 @@
               },
               "waiting": {
                 "type": "boolean"
+              },
+              "workspaceId": {
+                "type": "string"
               }
             },
             "required": [
+              "workspaceId",
               "id",
               "nativeId",
               "cwd",

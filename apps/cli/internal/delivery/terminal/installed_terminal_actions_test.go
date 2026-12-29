@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -184,5 +185,105 @@ func invokeTerminalAction(t *testing.T, host *uitest.Host, command string) {
 	t.Helper()
 	if !host.Type(command) || !host.Press(input.Enter) {
 		t.Fatalf("terminal refused %q", command)
+	}
+}
+
+func TestTerminalScheduleRetainsItsWorkspaceUntilTheFolderIsEdited(t *testing.T) {
+	connection, source := openSessionNavigationRuntime(t)
+	catalog, err := pluginview.ReadViews(t.Context(), connection)
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := slices.IndexFunc(catalog.Views, func(view pluginview.View) bool { return view.ID == "schedules" })
+	if at < 0 {
+		t.Fatalf("missing schedules view: %v", catalog.Problems)
+	}
+	view := catalog.Views[at]
+	read := func() pluginview.Row {
+		t.Helper()
+		request, err := view.Request(view.List.Method, []byte(`{"limit":10}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		result, err := connection.QueryPlugin(t.Context(), request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		page, err := view.Page(result.Output)
+		if err != nil || len(page.Rows) != 1 {
+			t.Fatalf("schedule page: %v, %v", page, err)
+		}
+		return page.Rows[0]
+	}
+	host, _, _ := runUIFromConfig(t, sessionNavigationConfig(connection, source))
+	host.Shows(t, "Ask flame")
+	submit := func(actionID, key string, change func(string)) {
+		t.Helper()
+		action, ok := view.Action(actionID)
+		if !ok {
+			t.Fatal("missing action", actionID)
+		}
+		invokeTerminalAction(t, host, strings.TrimSpace("/schedules "+actionID+" "+key))
+		fillScheduleForm(t, host, action, change)
+		host.Shows(t, strings.ToLower(action.Title)+" done")
+	}
+	submit("create", "", func(field string) {
+		if field == "/instructions" {
+			host.Type("Check the project")
+		}
+	})
+	item := read()
+	original := source.Workspace
+	if id := item.Text("/workspaceId"); id != original.ID {
+		t.Fatalf("created in %q, want %s", id, original.ID)
+	}
+	if err := os.Rename(original.Path, filepath.Join(t.TempDir(), "original")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(original.Path, 0700); err != nil {
+		t.Fatal(err)
+	}
+	replacement, err := connection.Resolve(t.Context(), original.Path)
+	if err != nil || replacement.ID == original.ID {
+		t.Fatalf("replacement: %v, %v", replacement, err)
+	}
+
+	key := item.Text("/id")
+	submit("edit", key, func(field string) {
+		if field == "/title" {
+			host.Type("Renamed")
+		}
+	})
+	if row := read(); row.Text("/title") != "Renamed" || row.Text("/workspaceId") != original.ID {
+		t.Fatalf("title edit saved %q in workspace %q, want Renamed in %q", row.Text("/title"), row.Text("/workspaceId"), original.ID)
+	}
+	submit("edit", key, func(field string) {
+		if field == "/locator" {
+			if !host.Press(input.End) || !host.Type("x") || !host.Press(input.Backspace) {
+				t.Fatal("could not re-enter the original folder")
+			}
+		}
+	})
+	if id := read().Text("/workspaceId"); id != replacement.ID {
+		t.Fatalf("reselected folder kept %q, want %s", id, replacement.ID)
+	}
+}
+
+func fillScheduleForm(t *testing.T, host *uitest.Host, action protocol.PluginTerminalAction, edit func(string)) {
+	t.Helper()
+	host.Shows(t, action.Title)
+	first := true
+	for _, item := range action.Input {
+		if item.Value.Form == nil {
+			continue
+		}
+		if !first && !host.Press(input.Tab) {
+			t.Fatal("could not focus", item.Path)
+		}
+		first = false
+		edit(item.Path)
+	}
+	if !host.Press(input.Enter) {
+		t.Fatal("could not submit", action.Title)
 	}
 }

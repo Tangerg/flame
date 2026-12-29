@@ -4,7 +4,12 @@ import type {
   MethodOutputs,
 } from "../../../../plugins/acp/package/io.github.tangerg.flame/contracts/methods.generated";
 import { METHODS } from "../../../../plugins/acp/component/methods";
-import { VISUAL_NOW, VISUAL_WORKSPACE_PATH } from "./agentFixtureFacts";
+import {
+  VISUAL_NOW,
+  VISUAL_WORKSPACE,
+  VISUAL_BILLING_FOLDER,
+  visualFolder,
+} from "./agentFixtureFacts";
 import { VISUAL_NATIVE_SESSIONS_BINDING } from "./componentSnapshots";
 import { VisualLostReply, VisualRefusal, visualPluginRefusal } from "./visualRefusal";
 
@@ -39,8 +44,7 @@ export const isVisualNativeSessionState = (
   VISUAL_NATIVE_SESSION_STATES.includes(value as VisualNativeSessionState);
 
 const MINUTE = 60_000;
-const ELSEWHERE = "/Users/visual/projects/billing-service";
-const FILE = `${VISUAL_WORKSPACE_PATH}/apps/web/src/features/shell/panel/DockResizer.tsx`;
+const FILE = `${VISUAL_WORKSPACE.path}/apps/web/src/features/shell/panel/DockResizer.tsx`;
 const refuse = visualPluginRefusal(VISUAL_NATIVE_SESSIONS_BINDING);
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -107,7 +111,7 @@ export function readDockWidth(row: HTMLElement): number {
 `,
     },
     {
-      path: `${VISUAL_WORKSPACE_PATH}/apps/web/src/styles/dock.css`,
+      path: `${VISUAL_WORKSPACE.path}/apps/web/src/styles/dock.css`,
       before: `.dock-rail { touch-action: auto; }\n`,
       after: `.dock-rail { touch-action: none; }\n`,
     },
@@ -169,14 +173,19 @@ function kept(
   title: string | undefined,
   minutesAgo: number,
   events: Said[],
-  more: Partial<Session> & { questions?: Question[]; start?: number } = {},
+  more: Partial<Omit<Session, "workspaceId" | "cwd">> & {
+    questions?: Question[];
+    start?: number;
+    folder?: typeof VISUAL_WORKSPACE;
+  } = {},
 ): Kept {
-  const { questions = [], start = 1, ...session } = more;
+  const { questions = [], start = 1, folder = VISUAL_WORKSPACE, ...session } = more;
   return {
     session: {
       id: sessionId(index),
       nativeId: `ses_${String(index).padStart(4, "0")}c1d7e8`,
-      cwd: VISUAL_WORKSPACE_PATH,
+      cwd: folder.path,
+      workspaceId: folder.id,
       machine: "visual",
       agent: "OpenCode 2.6.7",
       agentId: "opencode",
@@ -213,7 +222,7 @@ const FIXED: Said[] = [
   tool("read-2", {
     kind: "read",
     title: "read",
-    path: `${VISUAL_WORKSPACE_PATH}/apps/web/src/features/shell/panel/dockWidth.ts`,
+    path: `${VISUAL_WORKSPACE.path}/apps/web/src/features/shell/panel/dockWidth.ts`,
     others: 2,
   }),
   agent(
@@ -255,7 +264,7 @@ const archive = (): Kept[] => [
       tool("read-3", {
         kind: "read",
         title: "read",
-        path: `${VISUAL_WORKSPACE_PATH}/docs/release.md`,
+        path: `${VISUAL_WORKSPACE.path}/docs/release.md`,
       }),
       {
         kind: "failure",
@@ -290,7 +299,10 @@ const archive = (): Kept[] => [
         "I compared 214 invoices. 209 match. These five differ:\n\n1. **INV-1042**: booked twice\n2. **INV-1057**: the amount is 12.40 € lower",
       ),
     ],
-    { cwd: ELSEWHERE, turn: { ...running(5), status: "finished", stopReason: "max_tokens" } },
+    {
+      folder: VISUAL_BILLING_FOLDER,
+      turn: { ...running(5), status: "finished", stopReason: "max_tokens" },
+    },
   ),
   kept(
     6,
@@ -318,11 +330,11 @@ const NATIVE = [
 
 const program = (agentId: string) => (agentId === "pi" ? "pi-acp 0.9" : "OpenCode 2.6.7");
 
-function available(agentId: string, cwd: string): typeof NATIVE {
-  if (cwd === ELSEWHERE) {
+function available(agentId: string, workspaceId: string): typeof NATIVE {
+  if (workspaceId === VISUAL_BILLING_FOLDER.id) {
     return [{ id: "ses_invoice", title: "Reconcile the September invoices", minutesAgo: 12 }];
   }
-  if (cwd !== VISUAL_WORKSPACE_PATH) return [];
+  if (workspaceId !== VISUAL_WORKSPACE.id) return [];
   if (agentId === "pi") {
     return [
       { id: "ses_7f20", title: "Sort the warehouse receipts by date", minutesAgo: 42 },
@@ -450,7 +462,7 @@ export class VisualNativeSessions {
     return { list: this.state !== "unlisted", load: true, resume: true };
   }
 
-  async #list({ agentId = "opencode", cwd, cursor }: MethodInputs[typeof METHODS.list]) {
+  async #list({ agentId = "opencode", locator, cursor }: MethodInputs[typeof METHODS.list]) {
     await wait(900);
     if (this.#mishap === "unavailable") {
       return refuse(
@@ -459,19 +471,20 @@ export class VisualNativeSessions {
         METHODS.list,
       );
     }
-    if (!cwd.startsWith("/Users/visual")) {
+    const folder = visualFolder(locator);
+    if (!folder) {
       return refuse("workspace_unavailable", "the workspace folder does not exist", METHODS.list);
     }
-    const rows = this.state === "unlisted" ? [] : available(agentId, cwd);
+    const rows = this.state === "unlisted" ? [] : available(agentId, folder.id);
     const size = agentId === "pi" ? 1 : rows.length;
     const page = cursor ? rows.slice(size) : rows.slice(0, size);
     return {
       machine: "visual",
+      workspaceId: folder.id,
       agent: program(agentId),
       capabilities: this.#capabilities(),
       rows: page.map(({ minutesAgo, ...row }) => ({
         ...row,
-        cwd,
         updatedAt: new Date(VISUAL_NOW - minutesAgo * MINUTE).toISOString(),
       })),
       ...(rows.length > 1 && !cursor && { nextCursor: "2" }),
@@ -482,9 +495,13 @@ export class VisualNativeSessions {
     return structuredClone({ id, turn });
   }
 
-  #create({ cwd, agentId = "opencode", text }: MethodInputs[typeof METHODS.create]) {
+  #create({ locator, agentId = "opencode", text }: MethodInputs[typeof METHODS.create]) {
+    const folder = visualFolder(locator);
+    if (!folder) {
+      return refuse("workspace_unavailable", "the workspace folder does not exist", METHODS.create);
+    }
     const created = kept(50 + this.#sessions.length, undefined, 0, [], {
-      cwd,
+      folder,
       agentId,
       agent: program(agentId),
       connected: true,
@@ -494,16 +511,11 @@ export class VisualNativeSessions {
     return this.#prompt(created, text);
   }
 
-  #open({
-    id,
-    nativeId,
-    cwd = VISUAL_WORKSPACE_PATH,
-    agentId = "opencode",
-  }: MethodInputs[typeof METHODS.open]) {
+  #open({ id, nativeId, workspaceId, agentId = "opencode" }: MethodInputs[typeof METHODS.open]) {
     let opened = this.#sessions.find(({ session }) =>
       id ? session.id === id : session.nativeId === nativeId && session.agentId === agentId,
     );
-    if (!id && opened && opened.session.cwd !== cwd) {
+    if (!id && opened && opened.session.workspaceId !== workspaceId) {
       return refuse(
         "session_unavailable",
         "the native session belongs to another workspace",
@@ -511,7 +523,8 @@ export class VisualNativeSessions {
       );
     }
     if (!opened) {
-      const native = available(agentId, cwd).find((row) => row.id === nativeId);
+      const folder = workspaceId && visualFolder({ kind: "root", rootId: workspaceId });
+      const native = folder && available(agentId, folder.id).find((row) => row.id === nativeId);
       if (!native) {
         return refuse(
           "session_unavailable",
@@ -524,7 +537,7 @@ export class VisualNativeSessions {
         nativeId: native.id,
         agentId,
         agent: program(agentId),
-        cwd,
+        folder,
         turn: undefined,
       });
       this.#sessions.push(opened);

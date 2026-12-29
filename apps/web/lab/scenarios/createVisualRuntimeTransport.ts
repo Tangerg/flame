@@ -92,7 +92,12 @@ import {
 } from "./componentSnapshots";
 
 import { VISUAL_MODEL_FACTS } from "./runtimeSnapshots";
-import { VISUAL_WORKSPACE_ID, VISUAL_WORKSPACE_PATH } from "./agentFixtureFacts";
+import {
+  VISUAL_WORKSPACE_ID,
+  VISUAL_WORKSPACE,
+  VISUAL_RECENT_FOLDERS,
+  visualFolder,
+} from "./agentFixtureFacts";
 import { VISUAL_DIRECTORY_PATH } from "./workspaceFixtureStates";
 import discovery from "@flame/runtime-client/testing/samples/method.runtime.describe.resp.json";
 import approvalSample from "@flame/runtime-client/testing/samples/method.policy.get.resp.json";
@@ -144,11 +149,27 @@ interface VisualRuntimeFacts {
   readDiff: (signal?: AbortSignal, mode?: ComparisonMode) => Promise<Diff>;
 }
 
-const KNOWN_FOLDERS = [
-  VISUAL_WORKSPACE_PATH,
-  "/Users/visual/orbit-notes",
-  "/Users/visual/design tokens",
-].map((path) => `workspace-${path}`);
+function localWorkspace(
+  { id, path }: typeof VISUAL_WORKSPACE,
+  sessions: readonly SessionCard[],
+): Workspace {
+  return {
+    id,
+    version: "initial",
+    root: { id, hostPath: path, label: path },
+    name: path,
+    kind: "local",
+    state: "ready",
+    isolationAvailable: false,
+    sessionCount: sessions.filter(({ session }) => session.workspaceId === id).length,
+  };
+}
+
+function requireDiff(workspaceId: string) {
+  if (workspaceId !== VISUAL_WORKSPACE_ID) {
+    throw new VisualRefusal("vcs_unavailable", "No recorded diff for this workspace");
+  }
+}
 
 function recordedWorktrees({ worktrees }: VisualRuntimeFacts): VisualWorktrees {
   if (!worktrees) throw new Error("This visual Runtime has no recorded worktrees");
@@ -177,28 +198,25 @@ function visualMode(approval: Policy) {
 }
 
 const RECORDED_RESPONSES: Partial<Record<TransportRequest["method"], RecordedResponse>> = {
-  "workspaces.resolve": (params) => {
+  "workspaces.resolve": (params, { sessionCatalog, worktrees }) => {
     const { locator } = params as ResolveWorkspaceRequest;
-    if (locator.kind === "hostPath" && locator.path !== VISUAL_WORKSPACE_PATH) {
-      throw new Error(`Visual Runtime has no recorded workspace "${locator.path}"`);
+    if (locator.kind === "root") {
+      const task = worktrees?.workspace(locator.rootId);
+      if (task) return task;
     }
-    return {
-      id: VISUAL_WORKSPACE_ID,
-      version: "visual_1",
-      name: "Visual workspace",
-      root: { id: VISUAL_WORKSPACE_ID, label: "Visual workspace", hostPath: VISUAL_WORKSPACE_PATH },
-      state: "ready",
-      kind: "local",
-      isolationAvailable: false,
-      sessionCount: 0,
-    } satisfies Workspace;
+    const folder = locator.kind === "default" ? VISUAL_WORKSPACE : visualFolder(locator);
+    if (!folder) throw new VisualRefusal("workspace_unavailable", "No recorded workspace");
+    return localWorkspace(folder, sessionCatalog);
   },
   "changes.list": async (params, { readDiff }, signal) => {
-    const { comparison, files } = await readDiff(signal, (params as ListChangesRequest).mode);
+    const { workspaceId, mode } = params as ListChangesRequest;
+    requireDiff(workspaceId);
+    const { comparison, files } = await readDiff(signal, mode);
     return { comparison, items: files?.map(({ change }) => change) ?? [] };
   },
   "changes.diff": async (params, { readDiff }, signal) => {
-    const { mode, changeIds, format } = params as GetDiffRequest;
+    const { workspaceId, mode, changeIds, format } = params as GetDiffRequest;
+    requireDiff(workspaceId);
     if (format !== "unified") throw new Error("Unknown visual comparison");
     const diff = await readDiff(signal, mode);
     return {
@@ -213,7 +231,7 @@ const RECORDED_RESPONSES: Partial<Record<TransportRequest["method"], RecordedRes
     if (recorded) return { items: [recorded] };
     const visited = sessionCatalog.map((v) => v.session.workspaceId);
     const ids = new Set(
-      (visited.length ? visited : KNOWN_FOLDERS).filter(
+      (visited.length ? visited : VISUAL_RECENT_FOLDERS.map(({ id }) => id)).filter(
         (id): id is string => Boolean(id) && (!selected || id === selected),
       ),
     );
@@ -221,17 +239,9 @@ const RECORDED_RESPONSES: Partial<Record<TransportRequest["method"], RecordedRes
       items: [...ids].map((id) => {
         const source = worktrees?.workspace(id);
         if (source) return source;
-        const path = id.slice("workspace-".length);
-        return {
-          id,
-          version: "initial",
-          root: { id, hostPath: path, label: path },
-          name: path,
-          kind: "local",
-          state: "ready",
-          sessionCount: sessionCatalog.filter((v) => v.session.workspaceId === id).length,
-          isolationAvailable: false,
-        } satisfies Workspace;
+        const folder = visualFolder({ kind: "root", rootId: id });
+        if (!folder) throw new Error(`No recorded workspace for ${id}`);
+        return localWorkspace(folder, sessionCatalog);
       }),
     };
   },

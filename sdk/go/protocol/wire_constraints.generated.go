@@ -2775,6 +2775,7 @@ func (p PluginTerminalFormField) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
 		requiredWhen(object.equals("kind", "choice"), "options", object),
+		requiredWhen(object.equals("kind", "workspace"), "default", object),
 	)
 	return violations
 }

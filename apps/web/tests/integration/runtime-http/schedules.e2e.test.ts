@@ -89,7 +89,7 @@ describe("Schedules commands over Runtime HTTP", () => {
         instructions: "Report the manual run receipt.",
         cron: "0 0 1 1 *",
         timeZone: "UTC",
-        cwd: fixture.root,
+        locator: { kind: "hostPath", path: fixture.root },
         enabled: false,
       });
       if (!schedule) throw new Error("the initial Schedule was not submitted");
@@ -176,7 +176,7 @@ describe("Schedules commands over Runtime HTTP", () => {
           projectId,
           title: "Project schedule " + index,
           instructions: "Describe this project.",
-          cwd: fixture.root,
+          locator: { kind: "hostPath", path: fixture.root },
           cron: "0 0 1 1 *",
           timeZone: "UTC",
           enabled: false,
@@ -251,7 +251,7 @@ describe("Schedules commands over Runtime HTTP", () => {
         instructions: "Report the original delivery.",
         cron: "0 0 1 1 *",
         timeZone: "UTC",
-        cwd: fixture.root,
+        locator: { kind: "hostPath", path: fixture.root },
         enabled: false,
       };
       const creating = first.submit(METHODS.create, draft);
@@ -328,7 +328,7 @@ describe("Schedules commands over Runtime HTTP", () => {
         instructions: "Report the Schedule revision.",
         cron: "0 0 1 1 *",
         timeZone: "UTC",
-        cwd: fixture.root,
+        locator: { kind: "hostPath", path: fixture.root },
         enabled: false,
       });
       if (!schedule) throw new Error("the fixture Schedule was not created");

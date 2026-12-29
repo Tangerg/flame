@@ -26,6 +26,7 @@ function Standing({
   }
 }
 
+/** Group native sessions by day and name folders outside the active workspace. */
 export function SessionList({
   sessions,
   hasDraft,
@@ -55,7 +56,7 @@ export function SessionList({
         const { id, cwd } = session;
         const known = [
           hasDraft(id) && t("state.draft"),
-          cwd !== here && folderName(cwd),
+          session.workspaceId !== here && folderName(cwd),
           agentOf(session),
         ]
           .filter(Boolean)

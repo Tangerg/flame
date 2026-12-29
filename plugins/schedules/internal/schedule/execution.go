@@ -1,6 +1,8 @@
 package schedule
 
 import (
+	"strings"
+
 	"github.com/Tangerg/flame/sdk/go/identity"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 )
@@ -18,5 +20,8 @@ func (e Execution) validate() error {
 	if _, err := identity.ParseOptionalProject(e.ProjectID); err != nil {
 		return ErrInvalidProject.Wrap(err)
 	}
-	return validateInstructions(e.Instructions)
+	if strings.TrimSpace(e.Instructions) == "" {
+		return ErrInstructionsRequired
+	}
+	return nil
 }

@@ -15,6 +15,15 @@ the Run's progress and outcome.
 - The Workbench starts from the browser's zone. The model Tool `schedules_create`
   accepts `time_zone`. Omitting it uses the host's named zone and fails if
   none is available. A stored zone survives a change to the host's clock settings.
+- Each schedule keeps the workspace chosen for it. A replacement folder at
+  the same path needs a new selection. Editing the title or instructions
+  leaves the schedule attached to the original workspace.
+- The typed create command takes a Runtime `locator`. Select a workspace by
+  `{"kind":"root","rootId":"…"}`, enter a directory with
+  `{"kind":"hostPath","path":"/work/project"}`, or choose `{"kind":"default"}`.
+  The model Tool uses `root_id` from `workspace_id`. Omitting `locator`
+  selects the default workspace on `schedules_create` and keeps the original
+  workspace on update. To clear a selection, send the default locator.
 - `schedules_list` returns the newest definitions first. Continue with
   `next_cursor` under the same filters. Inspect the ID and revision before
   using `schedules_update` or `schedules_delete`. Supply `expected_revision`

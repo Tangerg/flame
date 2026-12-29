@@ -149,9 +149,10 @@
                 }
               }
             },
-            "/cwd": {
+            "/locator": {
               "form": {
                 "title": "Workspace",
+                "workspace": true,
                 "default": {
                   "context": "workspace"
                 }
@@ -225,9 +226,10 @@
                 }
               }
             },
-            "/cwd": {
+            "/locator": {
               "form": {
                 "title": "Workspace",
+                "workspace": true,
                 "default": {
                   "row": "/cwd"
                 }

@@ -135,7 +135,7 @@ export const en = {
   "refused.agentChanged":
     "The program of {{agent}} is no longer the one this session was opened with. Start a new session.",
   "refused.signIn": "{{agent}} needs you to sign in first. {{words}}",
-  "refused.folder": "This folder doesn’t exist.",
+  "refused.folder": "This folder is unavailable.",
   "refused.sessionMissing":
     "{{agent}} could not open this session. It may have been deleted, or {{agent}} can’t continue earlier sessions.",
   "refused.disconnected":

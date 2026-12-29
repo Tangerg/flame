@@ -15,7 +15,7 @@ func define() (*plugincontract.Capability, error) {
 	if err != nil {
 		return nil, err
 	}
-	createMethod, err := frame.NewTypedMethod[schedule.Draft, schedule.Snapshot](frame.MethodConfig{Name: wire.Create, Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Create one schedule definition."})
+	createMethod, err := frame.NewTypedMethod[wire.CreateInput, schedule.Snapshot](frame.MethodConfig{Name: wire.Create, Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Create one schedule definition."})
 	if err != nil {
 		return nil, err
 	}

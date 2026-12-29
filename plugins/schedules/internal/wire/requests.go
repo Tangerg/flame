@@ -1,6 +1,9 @@
 package wire
 
-import "github.com/Tangerg/flame/plugins/schedules/internal/schedule"
+import (
+	"github.com/Tangerg/flame/plugins/schedules/internal/schedule"
+	"github.com/Tangerg/flame/sdk/go/protocol"
+)
 
 const CapabilityReference = "schedules"
 
@@ -27,10 +30,16 @@ type ItemInput struct {
 	ID string `json:"id" jsonschema_description:"Schedule ID from schedules_list."`
 }
 
+type CreateInput struct {
+	schedule.Draft
+	Locator protocol.Locator `json:"locator"`
+}
+
 type UpdateInput struct {
 	ID               string `json:"id" jsonschema_description:"Schedule ID from schedules_list."`
 	ExpectedRevision uint64 `json:"expectedRevision" jsonschema:"minimum=1" jsonschema_description:"Revision from schedules_list. Read the schedule again if it has changed."`
 	schedule.Patch
+	Locator *protocol.Locator `json:"locator,omitzero" jsonschema_description:"Change the workspace for future sessions. Use kind root with root_id from workspace_id, hostPath with an absolute path, or default to clear the selection. Omit to keep the original workspace."`
 }
 
 type DeleteInput struct {

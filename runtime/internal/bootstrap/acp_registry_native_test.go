@@ -37,10 +37,15 @@ type nativeACPEvent struct {
 	Tool       *struct{ ID, Path, Status, Answer string }
 }
 
+type nativeACPList struct {
+	WorkspaceID, NextCursor string
+	Rows                    []struct{ ID string }
+}
+
 type nativeACPSession struct {
-	ID, NativeID, Agent, Machine, CWD, Title string
-	Connected, Waiting                       bool
-	Turn                                     *struct {
+	ID, NativeID, Agent, Machine, CWD, WorkspaceID, Title string
+	Connected, Waiting                                    bool
+	Turn                                                  *struct {
 		ID, Status, StopReason string
 		CancelRequested        bool
 	}
@@ -134,7 +139,7 @@ reply(next, {stopReason:"end_turn"})`
 	}
 	profile := fmt.Sprintf(`[{"id":"pipe","executable":%q,"args":[%q,%q]}]`, node, script, gate.URL)
 	r := installACP(t, cwd, "agents", profile)
-	session := r.call("create", fixtureCommandKey("blocked"), map[string]string{"cwd": cwd, "agentId": "pipe", "text": strings.Repeat("\x01", 63*1024)})
+	session := r.call("create", fixtureCommandKey("blocked"), map[string]any{"locator": protocol.Locator{Kind: protocol.LocatorHostPath, Path: cwd}, "agentId": "pipe", "text": strings.Repeat("\x01", 63*1024)})
 	read := func() nativeACPSession { return r.read(session.ID) }
 	request := r.call("cancel", fixtureCommandKey("cancel"), map[string]string{"id": session.ID, "turnId": session.Turn.ID})
 	close(release)
@@ -203,7 +208,7 @@ await read()`
 		`[{"id":"peer","executable":%q,"args":[%q]},{"id":"slow","executable":%q,"args":[%q,%q]}]`,
 		node, script, node, script, gate.URL,
 	))
-	session := r.call("create", fixtureCommandKey("create"), map[string]string{"cwd": cwd, "agentId": "peer", "text": "Correct the greeting."})
+	session := r.call("create", fixtureCommandKey("create"), map[string]any{"locator": protocol.Locator{Kind: protocol.LocatorHostPath, Path: cwd}, "agentId": "peer", "text": "Correct the greeting."})
 	read := func() nativeACPSession { return r.read(session.ID) }
 	prompt := func(key, previous, text string) nativeACPSession {
 		return r.call("prompt", fixtureCommandKey(key), map[string]string{"id": session.ID, "previousTurn": previous, "text": text})
@@ -224,7 +229,7 @@ await read()`
 
 	// An agent that is slow to start must not hold up the answer.
 	slow := make(chan protocol.OperationResult, 1)
-	request := r.request("flame.acp/create.v1", map[string]string{"cwd": cwd, "agentId": "slow", "text": "Start."})
+	request := r.request("flame.acp/create.v1", map[string]any{"locator": protocol.Locator{Kind: protocol.LocatorHostPath, Path: cwd}, "agentId": "slow", "text": "Start."})
 	go func() {
 		slow <- r.poMCPRuntime.invoke(delivery.PluginsCall, request, fixtureCommandKey("create-slow"))
 	}()
@@ -271,6 +276,116 @@ await read()`
 	}
 }
 
+func TestACPSessionsStayWithTheirOriginalWorkspace(t *testing.T) {
+	base := t.TempDir()
+	cwd := filepath.Join(base, "workspace")
+	populate := func(name string) {
+		t.Helper()
+		if err := os.Mkdir(cwd, 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(cwd, "project"), []byte(name), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	populate("first")
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The native ID reports where the process actually started. The first
+	// prompt stays open so it can still be cancelled after a replacement.
+	const peer = `import {createInterface} from "node:readline"
+import {readFileSync} from "node:fs"
+const project = readFileSync("project", "utf8")
+const send = message => console.log(JSON.stringify({jsonrpc:"2.0", ...message}))
+let serial = 0, pending
+for await (const line of createInterface({input:process.stdin})) {
+  const {id, method, params} = JSON.parse(line)
+  switch (method) {
+    case "initialize": send({id, result:{protocolVersion:1, agentCapabilities:{loadSession:true,sessionCapabilities:{list:{}}}}}); break
+    case "session/list":
+      if (!params.cursor) send({id,result:{sessions:[],nextCursor:project+"-next"}})
+      else send({id,result:{sessions:[{sessionId:params.cursor,cwd:params.cwd}]}})
+      break
+    case "session/new": send({id, result:{sessionId:project + "-" + (++serial)}}); break
+    case "session/load": send({id, result:{}}); break
+    case "session/prompt":
+      if (project === "first" && pending === undefined) {
+        pending = id
+        send({id:"ask", method:"session/request_permission", params:{sessionId:params.sessionId,
+          toolCall:{toolCallId:"edit", title:"edit", kind:"edit"},
+          options:[{optionId:"yes", name:"Allow once", kind:"allow_once"}]}})
+      } else send({id, result:{stopReason:"end_turn"}})
+      break
+    case "session/cancel": send({id:pending, result:{stopReason:"cancelled"}}); break
+  }
+}`
+	script := filepath.Join(base, "agent.mjs")
+	if err := os.WriteFile(script, []byte(peer), 0600); err != nil {
+		t.Fatal(err)
+	}
+	r := installACP(t, base, "agents", fmt.Sprintf(`[{"id":"local","executable":%q,"args":[%q]}]`, node, script))
+	start := func(key string) nativeACPSession {
+		t.Helper()
+		return r.call("create", fixtureCommandKey(key), map[string]any{"locator": protocol.Locator{Kind: protocol.LocatorHostPath, Path: cwd}, "agentId": "local", "text": "Edit the project."})
+	}
+	first := start("first-project")
+	readFirst := func() nativeACPSession { return r.read(first.ID) }
+	before := waitACP(t, readFirst, "first permission", func(s nativeACPSession) bool { return s.Waiting })
+	list := map[string]any{"locator": protocol.Locator{Kind: protocol.LocatorHostPath, Path: cwd}, "agentId": "local"}
+	var page nativeACPList
+	decodeACP(t, r.invoke("list", "", list), &page)
+	if page.NextCursor == "" || page.WorkspaceID != before.WorkspaceID {
+		t.Fatalf("wrong first page: %+v", page)
+	}
+	list["cursor"] = page.NextCursor
+	var more nativeACPList
+	decodeACP(t, r.invoke("list", "", list), &more)
+	if len(more.Rows) != 1 || more.Rows[0].ID != "first-next" || more.NextCursor != "" {
+		t.Fatalf("the original list could not continue: %+v", more)
+	}
+	if err := os.Rename(cwd, filepath.Join(base, "moved")); err != nil {
+		t.Fatal(err)
+	}
+	populate("second")
+	if got := r.pluginRefusal(r.request("flame.acp/list.v1", list), ""); got.Code != "workspace_unavailable" {
+		t.Fatalf("a list crossed workspaces: %+v", got)
+	}
+
+	refused := func(method, code string, input any) {
+		t.Helper()
+		got := r.pluginRefusal(r.request("flame.acp/"+method+".v1", input), fixtureCommandKey("wrong-project-"+method+code))
+		if got.Code != code {
+			t.Fatalf("%s: expected %s, got %+v", method, code, got)
+		}
+	}
+	refused("create", "workspace_unavailable", map[string]any{
+		"locator": protocol.Locator{Kind: protocol.LocatorRoot, RootID: before.WorkspaceID},
+		"agentId": "local", "text": "Send the saved draft.",
+	})
+	refused("permission", "workspace_unavailable", map[string]string{"id": first.ID, "permissionId": before.Permissions[0].ID, "optionId": "yes"})
+	r.call("cancel", fixtureCommandKey("cancel-original"), map[string]string{"id": first.ID, "turnId": first.Turn.ID})
+	waitACP(t, readFirst, "original cancellation", func(s nativeACPSession) bool { return s.Turn.StopReason == "cancelled" })
+	refused("prompt", "workspace_unavailable", map[string]string{"id": first.ID, "previousTurn": first.Turn.ID, "text": "Go on."})
+
+	next := start("second-project")
+	after := waitACP(t, func() nativeACPSession { return r.read(next.ID) }, "second project", func(s nativeACPSession) bool { return s.Turn.StopReason == "end_turn" })
+	if before.NativeID != "first-1" || after.NativeID != "second-1" || before.WorkspaceID == "" || before.WorkspaceID == after.WorkspaceID {
+		t.Fatalf("the two workspaces shared a process or binding: %s/%s, %s/%s", before.NativeID, before.WorkspaceID, after.NativeID, after.WorkspaceID)
+	}
+	r.restart()
+	if replay := start("first-project"); replay.ID != first.ID {
+		t.Fatalf("lost original creation receipt: %+v", replay)
+	}
+	refused("open", "workspace_unavailable", map[string]string{"id": first.ID})
+	refused("open", "session_unavailable", map[string]string{"workspaceId": after.WorkspaceID, "nativeId": before.NativeID, "agentId": "local"})
+	opened := r.call("open", fixtureCommandKey("open-second-project"), map[string]string{"id": next.ID})
+	if opened.ID != next.ID || !r.read(next.ID).Connected || readFirst().Turn.StopReason != "cancelled" {
+		t.Fatal("the replacement lost its session or changed the original history")
+	}
+}
+
 func TestACPRegistryPiChecksOriginalSessionPermissionAndCancellation(t *testing.T) {
 	adapter, pi := os.Getenv("FLAME_PI_ACP_NATIVE_EXECUTABLE"), os.Getenv("FLAME_PI_NATIVE_EXECUTABLE")
 	if adapter == "" || pi == "" {
@@ -288,7 +403,7 @@ func TestACPRegistryPiChecksOriginalSessionPermissionAndCancellation(t *testing.
 	if catalog.DefaultAgentID != "opencode" || len(catalog.Agents) != 2 || catalog.Agents[0].ID != "opencode" || catalog.Agents[1].ID != "pi" || catalog.Agents[1].Version != piRegistryVersion {
 		t.Fatalf("native ACP agent catalogue omitted a configured profile: %+v", catalog)
 	}
-	start := map[string]string{"cwd": cwd, "agentId": "pi", "text": "Read the fixture after permission."}
+	start := map[string]any{"locator": protocol.Locator{Kind: protocol.LocatorHostPath, Path: cwd}, "agentId": "pi", "text": "Read the fixture after permission."}
 	begin := call("create", fixtureCommandKey("create-pi"), start)
 	created := r.read(begin.ID)
 	if created.ID == "" || created.NativeID == "" || !created.Connected || created.AgentID != "pi" ||
@@ -317,9 +432,9 @@ func TestACPRegistryPiChecksOriginalSessionPermissionAndCancellation(t *testing.
 	}) {
 		t.Fatalf("the original permission failed to settle with its turn: %+v", finished)
 	}
-	var listed struct{ Rows []struct{ ID string } }
-	decodeACP(t, invoke("list", "", map[string]string{"cwd": cwd, "agentId": "pi"}), &listed)
-	if len(listed.Rows) != 1 || listed.Rows[0].ID != created.NativeID {
+	var listed nativeACPList
+	decodeACP(t, invoke("list", "", map[string]any{"locator": protocol.Locator{Kind: protocol.LocatorRoot, RootID: created.WorkspaceID}, "agentId": "pi"}), &listed)
+	if listed.WorkspaceID != created.WorkspaceID || len(listed.Rows) != 1 || listed.Rows[0].ID != created.NativeID {
 		t.Fatalf("the Pi process did not retain exactly the native session: %+v", listed)
 	}
 
@@ -346,7 +461,10 @@ func TestACPRegistryPiChecksOriginalSessionPermissionAndCancellation(t *testing.
 		}) {
 		t.Fatalf("Pi did not restore the native history and original receipt after restart: %+v", rebound)
 	}
-	refusal := r.pluginRefusal(r.request("flame.acp/open.v1", map[string]string{"cwd": t.TempDir(), "agentId": "pi", "nativeId": created.NativeID}), "pi-refuse-other-workspace")
+	other := r.must(delivery.WorkspacesResolve, protocol.ResolveWorkspaceRequest{
+		Locator: protocol.Locator{Kind: protocol.LocatorHostPath, Path: t.TempDir()},
+	}, "").(*protocol.Workspace)
+	refusal := r.pluginRefusal(r.request("flame.acp/open.v1", map[string]string{"workspaceId": other.ID, "agentId": "pi", "nativeId": created.NativeID}), "pi-refuse-other-workspace")
 	if refusal.Code != "session_unavailable" {
 		t.Fatalf("the same native identity attached to another workspace: %+v", refusal)
 	}

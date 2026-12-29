@@ -72,10 +72,11 @@ type Fill struct {
 
 // FormField asks a person. What the field takes follows from the contract.
 type FormField struct {
-	Title   string                     `json:"title"`
-	Default *Fill                      `json:"default,omitzero"`
-	Kind    extension.TerminalFormKind `json:"-"`
-	Options []string                   `json:"-"`
+	Title     string                     `json:"title"`
+	Default   *Fill                      `json:"default,omitzero"`
+	Workspace bool                       `json:"workspace,omitzero"`
+	Kind      extension.TerminalFormKind `json:"-"`
+	Options   []string                   `json:"-"`
 }
 
 func (v TerminalView) clone() TerminalView {
@@ -375,6 +376,11 @@ func admitBindings(input schemaNode, bindings map[string]Binding, row *schemaNod
 		}
 		bound = append(bound, path)
 	}
+	// A row workspace is submitted only on edit, so it cannot satisfy a required input.
+	bound = slices.DeleteFunc(bound, func(path string) bool {
+		form := bindings[path].Form
+		return form != nil && form.Kind == extension.TerminalFormWorkspace && form.Default.Row != ""
+	})
 	return input.requireBound("", bound)
 }
 
@@ -423,6 +429,13 @@ func (b Binding) admit(property schemaNode, row *schemaNode) error {
 	if err := validateTitle(b.Form.Title); err != nil {
 		return err
 	}
+	if b.Form.Workspace {
+		if err := b.Form.admitWorkspace(property, row); err != nil {
+			return err
+		}
+		b.Form.Kind = extension.TerminalFormWorkspace
+		return nil
+	}
 	var asked bool
 	b.Form.Kind, b.Form.Options, asked = property.formKind()
 	if !asked {
@@ -439,6 +452,29 @@ func (b Binding) admit(property schemaNode, row *schemaNode) error {
 		return fmt.Errorf("default: %w", err)
 	}
 	return nil
+}
+
+func (f *FormField) admitWorkspace(property schemaNode, row *schemaNode) error {
+	parts := property.properties()
+	for _, name := range []string{"kind", "path", "rootId"} {
+		if !parts[name].isType(framevalue.SchemaTypeString) {
+			return errors.New("a workspace field needs a Runtime locator")
+		}
+	}
+	if value := f.Default; value != nil {
+		if err := value.validateSource(); err != nil {
+			return err
+		}
+		if value.Context == extension.TerminalContextWorkspace {
+			return nil
+		}
+		if row != nil && value.Row != "" {
+			if path, found := row.property(value.Row); found && path.isType(framevalue.SchemaTypeString) {
+				return nil
+			}
+		}
+	}
+	return errors.New("a workspace field starts from the current workspace or a row path")
 }
 
 func (f Fill) admit(property schemaNode, row *schemaNode) error {

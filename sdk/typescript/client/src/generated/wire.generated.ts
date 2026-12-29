@@ -9,7 +9,7 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "flame.rpc.0c09e989ecf35e38ef533929528d0cbe7c0099f4cfa335fc2ceab48fa3557f2d";
+export const PROTOCOL_VERSION = "flame.rpc.5120ccda16136dfc38e90da101528d778c72765d46b02ade163b8278d36c3f20";
 
 // The maximum length of one opaque pagination cursor on the public wire.
 export const MAXIMUM_PAGINATION_CURSOR_CHARACTERS = 65536;
@@ -3435,7 +3435,7 @@ export type TerminalBindingSource = "value" | "row" | "context" | "form";
 
 export type TerminalContext = "workspace" | "workspaceId" | "timeZone";
 
-export type TerminalFormKind = "text" | "integer" | "number" | "boolean" | "choice";
+export type TerminalFormKind = "text" | "integer" | "number" | "boolean" | "choice" | "workspace";
 
 export type TerminalHostAction = "recordFeedback" | "importSession" | "exportSession";
 
@@ -3851,7 +3851,7 @@ export const WIRE_ENUMS = {
   TerminalActionTarget: ["view", "row"],
   TerminalBindingSource: ["value", "row", "context", "form"],
   TerminalContext: ["workspace", "workspaceId", "timeZone"],
-  TerminalFormKind: ["text", "integer", "number", "boolean", "choice"],
+  TerminalFormKind: ["text", "integer", "number", "boolean", "choice", "workspace"],
   TerminalHostAction: ["recordFeedback", "importSession", "exportSession"],
   ToolCategory: ["shell", "edit", "read", "search", "task"],
   ToolOrigin: ["builtin", "plugin", "mcp"],

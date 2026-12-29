@@ -1,6 +1,7 @@
 import type { Ref } from "react";
 import {
-  useLocalFolderPaths,
+  useLocalFolders,
+  type FolderSelection,
   type Translate,
   type WorkbenchContext,
 } from "@flame/component-sdk";
@@ -10,13 +11,14 @@ import type { Agent } from "./operations";
 /** The agent that works, and the folder it works in. */
 export interface Origin {
   agentId?: string;
-  cwd: string;
+  folder: FolderSelection;
 }
 
+/** Choose an agent and bind a recent folder to the workspace the user picked. */
 export function OriginFields({
   context,
   agents,
-  value: { agentId, cwd },
+  value,
   onChange,
   picker,
   folder,
@@ -35,7 +37,8 @@ export function OriginFields({
   disabled: boolean;
   t: Translate;
 }) {
-  const folders = useLocalFolderPaths(context);
+  const { agentId } = value;
+  const folders = useLocalFolders(context);
   const missing =
     agentId !== undefined &&
     agents.length > 0 &&
@@ -53,7 +56,7 @@ export function OriginFields({
             placeholder={t("agent.choose")}
             options={agents.map(({ id, name }) => ({ value: id, label: name }))}
             disabled={disabled || !agents.length}
-            onValueChange={(agentId) => onChange({ agentId, cwd })}
+            onValueChange={(agentId) => onChange({ ...value, agentId })}
           />
         </FormField>
       )}
@@ -61,11 +64,13 @@ export function OriginFields({
         ref={folder}
         label={t("folder")}
         error={error}
-        value={cwd}
-        paths={folders.value}
+        value={value.folder.hostPath}
+        paths={folders.paths}
         placeholder={t("folder.placeholder")}
         disabled={disabled}
-        onValueChange={(cwd) => onChange({ agentId, cwd })}
+        onValueChange={(path) =>
+          onChange({ agentId, folder: folders.select(path) })
+        }
       />
     </>
   );
