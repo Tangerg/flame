@@ -40,7 +40,7 @@ func TestPublicationResumesItsPreparedFile(t *testing.T) {
 				Scope: skills.ScopeRepository, Name: "revise", Description: "Read the deployment manifest.",
 				Instructions: "Read the current deployment manifest.", Origin: skills.ProposalOriginRequested,
 			}
-			path := filepath.Join(store.Library(), proposal.Name, skillspec.SkillFile)
+			path := filepath.Join(store.Library(), proposal.Name, skillspec.FileName)
 			if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
 				t.Fatal(err)
 			}

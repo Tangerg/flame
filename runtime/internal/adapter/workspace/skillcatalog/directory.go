@@ -24,7 +24,7 @@ type directory struct {
 func (d *directory) openRoot() (*os.Root, error) {
 	root, err := directoryid.OpenRoot(d.root)
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil, errors.Join(skillspec.ErrSkillNotFound, err)
+		return nil, errors.Join(skillspec.ErrNotFound, err)
 	}
 	return root, err
 }
@@ -74,20 +74,20 @@ func (d *directory) readDocument(ctx context.Context, name string) (_ []byte, er
 		return nil, fmt.Errorf("skillcatalog: open %q: %w", d.root.Path(), err)
 	}
 	defer func() { err = errors.Join(err, root.Close()) }()
-	content, err := filesystem.In(root, filepath.Join(name, skillspec.SkillFile)).Read(ctx, domainskills.MaxAuthoredSkillDocumentBytes)
+	content, err := filesystem.In(root, filepath.Join(name, skillspec.FileName)).Read(ctx, domainskills.MaxAuthoredSkillDocumentBytes)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
 		// A missing bundle and an existing bundle with no SKILL.md have different meanings.
 		_, statErr := root.Stat(name)
 		if errors.Is(statErr, fs.ErrNotExist) {
-			return nil, errors.Join(skillspec.ErrSkillNotFound, err)
+			return nil, errors.Join(skillspec.ErrNotFound, err)
 		}
 		if statErr != nil {
 			return nil, errors.Join(err, statErr)
 		}
 		fallthrough
 	case errors.Is(err, filesystem.ErrNotRegular):
-		return nil, fmt.Errorf("%w %q: %w", skillspec.ErrInvalidSkill, name, err)
+		return nil, fmt.Errorf("%w %q: %w", skillspec.ErrInvalid, name, err)
 	case errors.Is(err, filesystem.ErrFileTooLarge):
 		return nil, fmt.Errorf("%w: %q: %w", domainskills.ErrDocumentTooLarge, name, err)
 	case err != nil:
@@ -227,5 +227,5 @@ func (b *boundedSkillResource) tooLarge() error {
 }
 
 func (d *directory) documentPath(name string) string {
-	return filepath.Join(d.root.Path(), name, skillspec.SkillFile)
+	return filepath.Join(d.root.Path(), name, skillspec.FileName)
 }

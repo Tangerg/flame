@@ -18,7 +18,7 @@ const publicationStagePrefix = ".skill-publication-"
 func (p publication) stagedDirectory() string { return publicationStagePrefix + p.review }
 
 func (p publication) activeDocument() string {
-	return filepath.Join(p.proposal.Name, skillspec.SkillFile)
+	return filepath.Join(p.proposal.Name, skillspec.FileName)
 }
 
 func (p publication) preimage(ctx context.Context) ([]byte, error) {
@@ -86,7 +86,7 @@ func (p publication) prepare(ctx context.Context) (publicationProof, error) {
 	if err := p.root.Mkdir(directory, filesystem.SharedDirectoryMode); err != nil {
 		return publicationProof{}, err
 	}
-	document := filepath.Join(directory, skillspec.SkillFile)
+	document := filepath.Join(directory, skillspec.FileName)
 	if err := writeFile(p.root, document, content, mode); err != nil {
 		return publicationProof{}, errors.Join(err, p.root.RemoveAll(directory))
 	}
@@ -103,7 +103,7 @@ func (p publication) prepare(ctx context.Context) (publicationProof, error) {
 // The staged file identifies this publication even if a later edit has changed
 // its bytes. A same-content replacement cannot prove the move.
 func (p publication) placed(proof publicationProof) (bool, error) {
-	for _, document := range []string{p.activeDocument(), filepath.Join(archiveDir(p.proposal.Name), skillspec.SkillFile)} {
+	for _, document := range []string{p.activeDocument(), filepath.Join(archiveDir(p.proposal.Name), skillspec.FileName)} {
 		id, err := documentFileID(p.root, document)
 		if err != nil {
 			return false, err
@@ -127,7 +127,7 @@ func (p publication) place(ctx context.Context, proof publicationProof) error {
 	}
 	source, destination := p.stagedDirectory(), p.proposal.Name
 	if p.proposal.Revises() {
-		source, destination = filepath.Join(source, skillspec.SkillFile), p.activeDocument()
+		source, destination = filepath.Join(source, skillspec.FileName), p.activeDocument()
 	}
 	if err := p.root.Rename(source, destination); err != nil {
 		return fmt.Errorf("skill publication: place %q: %w", p.proposal.Name, err)
@@ -137,7 +137,7 @@ func (p publication) place(ctx context.Context, proof publicationProof) error {
 
 func (p publication) verifyStage(ctx context.Context, proof publicationProof) error {
 	directory := p.stagedDirectory()
-	id, err := documentFileID(p.root, filepath.Join(directory, skillspec.SkillFile))
+	id, err := documentFileID(p.root, filepath.Join(directory, skillspec.FileName))
 	if err != nil {
 		return err
 	}

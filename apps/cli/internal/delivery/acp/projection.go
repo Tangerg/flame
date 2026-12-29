@@ -154,7 +154,7 @@ func (p *projection) completedText(key string, block conversation.Block) error {
 
 func (p *projection) images(key string, block conversation.Block) error {
 	for _, image := range block.Images {
-		content := &acp.ImageContent{Data: base64.StdEncoding.EncodeToString(image.Data), MimeType: image.MIMEType}
+		content := &acp.ImageContent{Data: base64.StdEncoding.EncodeToString(image.Data), MIMEType: image.MIMEType}
 		if err := p.chunk(block.Kind, key, content); err != nil {
 			return err
 		}

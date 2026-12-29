@@ -126,7 +126,7 @@ func (s *Skills) ReadResource(ctx context.Context, dependency plugin.Dependency,
 		return nil, workspaceapp.ErrSkillUnavailable
 	}
 	limit := int64(domainskills.MaxSkillResourceBytes)
-	if resource == skillspec.SkillFile {
+	if resource == skillspec.FileName {
 		limit = domainskills.MaxAuthoredSkillDocumentBytes
 	}
 	content, err := s.releases.readResource(ctx, installation, "skills/"+name+"/"+resource, limit)
@@ -134,7 +134,7 @@ func (s *Skills) ReadResource(ctx context.Context, dependency plugin.Dependency,
 		return nil, errors.Join(cause, err)
 	}
 	if errors.Is(err, errResourceLimit) {
-		if resource == skillspec.SkillFile {
+		if resource == skillspec.FileName {
 			return nil, errors.Join(domainskills.ErrDocumentTooLarge, err)
 		}
 		return nil, errors.Join(domainskills.ErrResourceTooLarge, err)

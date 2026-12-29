@@ -112,7 +112,7 @@ func TestProductionACPAgent(t *testing.T) {
 	}
 	open := func(t *testing.T, ctx context.Context, conn *acp.ClientConn, cwd string) *acp.ClientSession {
 		t.Helper()
-		session, _, err := conn.NewSession(ctx, &acp.NewSessionRequest{Cwd: cwd, McpServers: []acp.McpServer{}})
+		session, _, err := conn.NewSession(ctx, &acp.NewSessionRequest{Cwd: cwd, MCPServers: []acp.MCPServer{}})
 		if err != nil {
 			t.Fatalf("create ACP session: %v", err)
 		}
@@ -148,7 +148,7 @@ func TestProductionACPAgent(t *testing.T) {
 
 		// A session setup request must not install or run editor-supplied commands.
 		if _, _, err := conn.NewSession(ctx, &acp.NewSessionRequest{
-			Cwd: workspace, McpServers: []acp.McpServer{&acp.McpServerStdio{
+			Cwd: workspace, MCPServers: []acp.MCPServer{&acp.MCPServerStdio{
 				Name: "unapproved", Command: filepath.Join(workspace, "mcp-server"), Args: []string{}, Env: []acp.EnvVariable{},
 			}},
 		}); !errors.Is(err, &acp.Error{Code: acp.ErrorCodeInvalidParams}) {
@@ -237,11 +237,11 @@ func TestProductionACPAgent(t *testing.T) {
 		}
 		conn = connect(t, ctx)
 		if _, _, err := conn.LoadSession(ctx, &acp.LoadSessionRequest{
-			SessionID: session.ID(), Cwd: t.TempDir(), McpServers: []acp.McpServer{},
+			SessionID: session.ID(), Cwd: t.TempDir(), MCPServers: []acp.MCPServer{},
 		}); !errors.Is(err, &acp.Error{Code: acp.ErrorCodeInvalidParams}) {
 			t.Fatalf("load with a different cwd = %v", err)
 		}
-		if _, _, err := conn.LoadSession(ctx, &acp.LoadSessionRequest{SessionID: session.ID(), Cwd: workspace, McpServers: []acp.McpServer{}}); err != nil {
+		if _, _, err := conn.LoadSession(ctx, &acp.LoadSessionRequest{SessionID: session.ID(), Cwd: workspace, MCPServers: []acp.MCPServer{}}); err != nil {
 			t.Fatalf("load ACP session after restart: %v", err)
 		}
 		replay := drainACPUpdates(updates, session.ID())
@@ -259,7 +259,7 @@ func TestProductionACPAgent(t *testing.T) {
 			t.Fatalf("replayed ACP prompt = %q, want %q", replayedPrompt.String(), wantPrompt)
 		}
 		if _, _, err := conn.ResumeSession(ctx, &acp.ResumeSessionRequest{
-			SessionID: session.ID(), Cwd: workspace, McpServers: []acp.McpServer{},
+			SessionID: session.ID(), Cwd: workspace, MCPServers: []acp.MCPServer{},
 		}); err != nil {
 			t.Fatalf("resume ACP session: %v", err)
 		}
@@ -383,7 +383,7 @@ func TestACPCompletesAndReopensMultipleAssistantTextBlocks(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 	conn := connectACPBinary(t, ctx, client, binary, workspace, environment)
-	session, _, err := conn.NewSession(ctx, &acp.NewSessionRequest{Cwd: workspace, McpServers: []acp.McpServer{}})
+	session, _, err := conn.NewSession(ctx, &acp.NewSessionRequest{Cwd: workspace, MCPServers: []acp.MCPServer{}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -408,7 +408,7 @@ func TestACPCompletesAndReopensMultipleAssistantTextBlocks(t *testing.T) {
 		t.Fatal(err)
 	}
 	conn = connectACPBinary(t, ctx, client, binary, workspace, environment)
-	if _, _, err := conn.LoadSession(ctx, &acp.LoadSessionRequest{SessionID: session.ID(), Cwd: workspace, McpServers: []acp.McpServer{}}); err != nil {
+	if _, _, err := conn.LoadSession(ctx, &acp.LoadSessionRequest{SessionID: session.ID(), Cwd: workspace, MCPServers: []acp.MCPServer{}}); err != nil {
 		t.Fatal(err)
 	}
 	if replay := acpAssistantText(drainACPUpdates(updates, session.ID())); replay != "AlphaBeta" {

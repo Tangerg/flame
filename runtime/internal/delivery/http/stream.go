@@ -84,7 +84,7 @@ func serveStream(w http.ResponseWriter, r *http.Request, resp *jsonrpc.Response,
 			close(delivery.written)
 		case <-ticker.C:
 			setWriteDeadline()
-			if err := sw.Comment("heartbeat"); err != nil {
+			if err := sw.WriteComment("heartbeat"); err != nil {
 				return
 			}
 		case <-ctx.Done():

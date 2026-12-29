@@ -84,7 +84,7 @@ func (s *Store) ArchiveIdle(ctx context.Context, now time.Time, inactiveSince ti
 			continue
 		}
 		skill, err := skilldocument.Load(ctx, name, content)
-		if errors.Is(err, skillspec.ErrInvalidSkill) {
+		if errors.Is(err, skillspec.ErrInvalid) {
 			continue
 		}
 		if err != nil {

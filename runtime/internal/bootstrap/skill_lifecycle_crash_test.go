@@ -122,7 +122,7 @@ func TestSkillMoveRecoversOnlyAnUnchangedSourceAfterAbruptProcessExit(t *testing
 		t.Run(test.name, func(t *testing.T) {
 			source, destination := crashSkillMove(t, protocol.SkillArchived, skillMoveBeforeRename)
 			if test.change {
-				if err := os.WriteFile(filepath.Join(source, skills.SkillFile), []byte(skillMoveCrashDocument+"New revision.\n"), 0600); err != nil {
+				if err := os.WriteFile(filepath.Join(source, skills.FileName), []byte(skillMoveCrashDocument+"New revision.\n"), 0600); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -206,7 +206,7 @@ func TestSkillMoveReadsOnlyTheReviewedDocument(t *testing.T) {
 	writeSkillMoveFixture(t, source, skillMoveCrashResource)
 	r := restartAfterSkillMove(t)
 	request := skillMoveQuery(r, skillMoveCrashName, protocol.SkillArchived)
-	if err := os.MkdirAll(filepath.Join(library, "other", skills.SkillFile), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Join(library, "other", skills.FileName), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	result := callSkillMove(t.Context(), r, request, skillMoveCrashKey)
@@ -301,7 +301,7 @@ func writeSkillMoveFixture(t *testing.T, directory, resource string) {
 	if err := os.MkdirAll(filepath.Join(directory, "resources"), 0700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(directory, skills.SkillFile), []byte(skillMoveCrashDocument), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(directory, skills.FileName), []byte(skillMoveCrashDocument), 0600); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(directory, "resources", "reference.txt"), []byte(resource), 0600); err != nil {

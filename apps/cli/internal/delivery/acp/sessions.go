@@ -10,7 +10,7 @@ import (
 )
 
 func (a *agent) newSession(ctx context.Context, _ *acp.AgentConn, request *acp.NewSessionRequest) (*acp.NewSessionResponse, error) {
-	if err := checkSessionServers(request.McpServers); err != nil {
+	if err := checkSessionServers(request.MCPServers); err != nil {
 		return nil, err
 	}
 	session, err := a.runtime.CreateSession(ctx, request.Cwd)
@@ -45,7 +45,7 @@ func (a *agent) listSessions(ctx context.Context, _ *acp.AgentConn, request *acp
 }
 
 func (a *agent) loadSession(ctx context.Context, session *acp.AgentSession, request *acp.LoadSessionRequest) (*acp.LoadSessionResponse, error) {
-	snapshot, err := a.openSession(ctx, session.ID(), request.Cwd, request.McpServers, a.runtime.ReadSessionTranscript)
+	snapshot, err := a.openSession(ctx, session.ID(), request.Cwd, request.MCPServers, a.runtime.ReadSessionTranscript)
 	if err != nil {
 		return nil, err
 	}
@@ -56,13 +56,13 @@ func (a *agent) loadSession(ctx context.Context, session *acp.AgentSession, requ
 }
 
 func (a *agent) resumeSession(ctx context.Context, session *acp.AgentSession, request *acp.ResumeSessionRequest) (*acp.ResumeSessionResponse, error) {
-	if _, err := a.openSession(ctx, session.ID(), request.Cwd, request.McpServers, a.runtime.GetSession); err != nil {
+	if _, err := a.openSession(ctx, session.ID(), request.Cwd, request.MCPServers, a.runtime.GetSession); err != nil {
 		return nil, err
 	}
 	return &acp.ResumeSessionResponse{}, nil
 }
 
-func (a *agent) openSession(ctx context.Context, id acp.SessionID, cwd string, servers []acp.McpServer, read func(context.Context, string) (conversation.View, error)) (conversation.View, error) {
+func (a *agent) openSession(ctx context.Context, id acp.SessionID, cwd string, servers []acp.MCPServer, read func(context.Context, string) (conversation.View, error)) (conversation.View, error) {
 	if err := checkSessionServers(servers); err != nil {
 		return conversation.View{}, err
 	}
@@ -83,7 +83,7 @@ func (a *agent) openSession(ctx context.Context, id acp.SessionID, cwd string, s
 	return snapshot, nil
 }
 
-func checkSessionServers(servers []acp.McpServer) error {
+func checkSessionServers(servers []acp.MCPServer) error {
 	if len(servers) != 0 {
 		return invalidParams("session-supplied MCP servers are unsupported; configure them in Flame")
 	}

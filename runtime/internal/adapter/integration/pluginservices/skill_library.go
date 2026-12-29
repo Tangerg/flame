@@ -66,7 +66,7 @@ func (l skillLibrary) read(ctx context.Context, request skillprovider.UserSkillR
 		return skillprovider.UserSkill{}, err
 	}
 	current, revision, err := l.documents.CurrentDocument(ctx, request.Name)
-	if errors.Is(err, skillspec.ErrSkillNotFound) || errors.Is(err, skillspec.ErrInvalidSkill) {
+	if errors.Is(err, skillspec.ErrNotFound) || errors.Is(err, skillspec.ErrInvalid) {
 		return skillprovider.UserSkill{}, nil
 	}
 	if err != nil {

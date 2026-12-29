@@ -37,7 +37,7 @@ func readSkills(ctx context.Context, files packageFiles) (skills []plugin.Skill,
 		case errors.Is(err, errUnreadable), frame.ContextError(ctx) != nil:
 			return nil, nil, err
 		default:
-			reason := fault{error: err, category: skillspec.ErrInvalidSkill}
+			reason := fault{error: err, category: skillspec.ErrInvalid}
 			omitted = append(omitted, plugin.OmittedSkill{Name: entry.Name(), Reason: reason.Error()})
 		}
 	}
@@ -45,7 +45,7 @@ func readSkills(ctx context.Context, files packageFiles) (skills []plugin.Skill,
 }
 
 func readSkill(ctx context.Context, files packageFiles, name string) (plugin.Skill, error) {
-	content, err := files.read(ctx, path.Join(skillsDirectory, name, skillspec.SkillFile), domainskills.MaxAuthoredSkillDocumentBytes)
+	content, err := files.read(ctx, path.Join(skillsDirectory, name, skillspec.FileName), domainskills.MaxAuthoredSkillDocumentBytes)
 	if err != nil {
 		return plugin.Skill{}, err
 	}

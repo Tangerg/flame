@@ -195,7 +195,7 @@ func TestACPEditorIsAskedBeforeAHeldSessionContinues(t *testing.T) {
 		t.Fatal(err)
 	}
 	conn := connectACPBinary(t, ctx, client, standaloneBinary(t), hosted.workspace, environment)
-	session, _, err := conn.NewSession(ctx, &acp.NewSessionRequest{Cwd: hosted.workspace, McpServers: []acp.McpServer{}})
+	session, _, err := conn.NewSession(ctx, &acp.NewSessionRequest{Cwd: hosted.workspace, MCPServers: []acp.MCPServer{}})
 	if err != nil {
 		t.Fatal(err)
 	}

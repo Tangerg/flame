@@ -3,17 +3,17 @@ module github.com/Tangerg/flame/apps/cli
 go 1.27.5
 
 require (
-	github.com/Tangerg/acp v0.7.0
+	github.com/Tangerg/acp v0.8.0
 	github.com/Tangerg/flame/packages/local-runtime v0.0.0
 	github.com/Tangerg/flame/sdk/go v0.0.0
-	github.com/Tangerg/frame v0.32.1
-	github.com/Tangerg/oolong/extensions/highlight v0.28.5
-	github.com/Tangerg/oolong/extensions/latex v0.31.7
-	github.com/Tangerg/oolong/extensions/markdown v0.36.2
+	github.com/Tangerg/frame v0.32.2
+	github.com/Tangerg/oolong/extensions/highlight v0.28.6
+	github.com/Tangerg/oolong/extensions/latex v0.31.8
+	github.com/Tangerg/oolong/extensions/markdown v0.36.3
 	github.com/Tangerg/oolong/extensions/mermaid v0.30.4
-	github.com/Tangerg/oolong/ui v0.47.0
-	github.com/Tangerg/scope/httpguard v0.87.0
-	github.com/Tangerg/scope/tools v0.87.0
+	github.com/Tangerg/oolong/ui v0.48.0
+	github.com/Tangerg/scope/httpguard v0.88.0
+	github.com/Tangerg/scope/tools v0.88.0
 	github.com/bluekeyes/go-gitdiff v0.9.0
 	github.com/dustin/go-humanize v1.1.0
 	github.com/go-viper/mapstructure/v2 v2.5.0
@@ -32,9 +32,9 @@ require (
 require (
 	codeberg.org/go-latex/latex v0.3.0 // indirect
 	github.com/Tangerg/go-sdk v1.9.1-scope.16 // indirect
-	github.com/Tangerg/scope/core v0.87.0 // indirect
-	github.com/Tangerg/scope/jsonschema v0.87.0 // indirect
-	github.com/Tangerg/sse v0.4.0 // indirect
+	github.com/Tangerg/scope/core v0.88.0 // indirect
+	github.com/Tangerg/scope/jsonschema v0.88.0 // indirect
+	github.com/Tangerg/sse v0.5.0 // indirect
 	github.com/alecthomas/chroma/v2 v2.27.0 // indirect
 	github.com/alecthomas/repr v0.5.4 // indirect
 	github.com/bahlo/generic-list-go v0.2.0 // indirect
