@@ -17,7 +17,9 @@ import {
   ContextMenu,
   DialogPresence,
   Dropdown,
-  Label,
+  MenuActions,
+  type MenuAction,
+  type MenuActionsProps,
   Separator,
   vocab,
 } from "@flame/ui";
@@ -41,7 +43,7 @@ import { useExtensionPoint } from "@/extensions/selectors/extensions";
 import { writeToClipboard } from "@/lib/clipboard";
 import { useLocale, useT } from "@/lib/i18n/index";
 import { Icon } from "@/ui/index";
-import type { IconName } from "@/ui/icons/index";
+import { iconGlyph } from "@/ui/icons/index";
 
 type SessionTarget = CapturedSession &
   SessionListEntry &
@@ -51,34 +53,10 @@ type SessionTarget = CapturedSession &
     lastRootId?: string;
   };
 
-type MenuAction = {
-  id: string;
-  icon: IconName;
-  label: string;
-  disabled?: boolean;
-} & ({ onClick(): void } | { onAfterClose(): void });
-
 type PendingDialog =
   | { kind: "contributed"; action: SessionActionSpec; session: CapturedSession }
   | { kind: "fork"; session: SessionTarget }
   | { kind: "delete"; session: SessionTarget; name: string };
-
-function ActionItems({
-  Menu,
-  actions,
-  disabled,
-}: {
-  Menu: typeof ContextMenu | typeof Dropdown;
-  actions: readonly MenuAction[];
-  disabled?: boolean;
-}) {
-  return actions.map(({ id, icon, label, disabled: unavailable, ...activate }) => (
-    <Menu.Item key={id} textValue={label} disabled={disabled || unavailable} {...activate}>
-      <Icon name={icon} />
-      <Label>{label}</Label>
-    </Menu.Item>
-  ));
-}
 
 export function SessionActionsMenu({
   session,
@@ -116,16 +94,18 @@ export function SessionActionsMenu({
     preferences: { favorite },
   } = session;
   const title = displayName ?? sessionDisplayTitle(t, rawTitle);
-  const actions: MenuAction[] = [
+  const actions: MenuActionsProps["items"] = [
     {
       id: "pin",
-      icon: favorite ? "pin-off" : "pin",
+      icon: iconGlyph(favorite ? "pin-off" : "pin"),
+      disabled: !available,
       label: t(favorite ? "session.action.unpin" : "session.action.pin"),
       onClick: () => void toggleFavorite(session),
     },
     ...contributedActions.map((action): MenuAction => ({
       id: action.id,
-      icon: "edit",
+      icon: iconGlyph("edit"),
+      disabled: !available,
       label: localizedText(action.title, action.localizedTitles, locale),
       onAfterClose: () =>
         setDialog({
@@ -134,81 +114,76 @@ export function SessionActionsMenu({
           session: Object.freeze({ id, historyId: session.historyId, version, title: rawTitle }),
         }),
     })),
-  ];
-  actions.push({
-    id: "fork",
-    icon: "fork",
-    label: t("session.action.fork"),
-    onAfterClose: () => setDialog({ kind: "fork", session }),
-  });
-  actions.push({
-    id: "visibility",
-    icon: hidden ? "eye" : "eye-off",
-    label: t(hidden ? "session.action.showInLists" : "session.action.hideFromLists"),
-    disabled: session.status !== "idle",
-    onClick: () => {
-      const row = finalFocus?.current;
-      const sidebar = row?.closest<HTMLElement>(".agent-drawer");
-      if (!setSessionHidden(session, !hidden)) return;
-      if (!hidden) messages.show({ level: "success", message: t("session.hidden.notice") });
-      if (sidebar) {
-        requestAnimationFrame(() => {
-          const doc = sidebar.ownerDocument;
-          if (!row?.isConnected && sidebar.isConnected && doc.activeElement === doc.body) {
-            sidebar.focus();
-          }
-        });
-      }
+    {
+      id: "fork",
+      icon: iconGlyph("fork"),
+      disabled: !available,
+      label: t("session.action.fork"),
+      onAfterClose: () => setDialog({ kind: "fork", session }),
     },
-  });
-  const copies: MenuAction[] = [];
-  if (workspacePath) {
-    copies.push({
-      id: "cwd",
-      icon: "folder",
-      label: t("session.identity.copyCwd"),
-      onClick: () =>
-        void writeToClipboard(messages.show, workspacePath, {
-          successLabel: t("session.identity.copiedCwd"),
-        }),
-    });
-  }
-  copies.push({
-    id: "id",
-    icon: "copy",
-    label: t("session.identity.copyId"),
-    onClick: () =>
-      void writeToClipboard(messages.show, id, {
-        successLabel: t("session.identity.copiedId"),
-      }),
-  });
+    {
+      id: "visibility",
+      icon: iconGlyph(hidden ? "eye" : "eye-off"),
+      label: t(hidden ? "session.action.showInLists" : "session.action.hideFromLists"),
+      disabled: !available || session.status !== "idle",
+      onClick: () => {
+        const row = finalFocus?.current;
+        const sidebar = row?.closest<HTMLElement>(".agent-drawer");
+        if (!setSessionHidden(session, !hidden)) return;
+        if (!hidden) messages.show({ level: "success", message: t("session.hidden.notice") });
+        if (sidebar) {
+          requestAnimationFrame(() => {
+            const doc = sidebar.ownerDocument;
+            if (!row?.isConnected && sidebar.isConnected && doc.activeElement === doc.body) {
+              sidebar.focus();
+            }
+          });
+        }
+      },
+    },
+    {
+      id: "copy",
+      icon: iconGlyph("copy"),
+      label: t("common.copy"),
+      items: [
+        !!workspacePath && {
+          id: "cwd",
+          icon: iconGlyph("folder"),
+          label: t("session.identity.copyCwd"),
+          onClick: () =>
+            void writeToClipboard(messages.show, workspacePath, {
+              successLabel: t("session.identity.copiedCwd"),
+            }),
+        },
+        {
+          id: "id",
+          icon: iconGlyph("copy"),
+          label: t("session.identity.copyId"),
+          onClick: () =>
+            void writeToClipboard(messages.show, id, {
+              successLabel: t("session.identity.copiedId"),
+            }),
+        },
+      ],
+    },
+  ];
 
-  const menuItems = (Menu: typeof ContextMenu | typeof Dropdown) => (
+  const menuItems = (
     <>
-      <ActionItems Menu={Menu} actions={actions} disabled={!available} />
+      <MenuActions items={actions} />
       <Separator />
-      <Menu.SubmenuTrigger>
-        <Menu.Item textValue={t("common.copy")}>
-          <Icon name="copy" />
-          <Label>{t("common.copy")}</Label>
-          <Menu.SubmenuIndicator />
-        </Menu.Item>
-        <Menu.Popover placement="right top">
-          <Menu.Menu>
-            <ActionItems Menu={Menu} actions={copies} />
-          </Menu.Menu>
-        </Menu.Popover>
-      </Menu.SubmenuTrigger>
-      <Separator />
-      <Menu.Item
-        variant="danger"
-        textValue={t("session.action.delete")}
-        disabled={!available}
-        onAfterClose={() => setDialog({ kind: "delete", session, name: title })}
-      >
-        <Icon name="trash" />
-        <Label>{t("session.action.delete")}</Label>
-      </Menu.Item>
+      <MenuActions
+        items={[
+          {
+            id: "delete",
+            icon: iconGlyph("trash"),
+            label: t("session.action.delete"),
+            disabled: !available,
+            variant: "danger",
+            onAfterClose: () => setDialog({ kind: "delete", session, name: title }),
+          },
+        ]}
+      />
     </>
   );
   // The menu follows its Session as activity reorders the list. A submenu
@@ -232,20 +207,18 @@ export function SessionActionsMenu({
         </Button>
       )}
       <Dropdown.Popover placement="bottom start" aria-label={title}>
-        <Dropdown.Menu>{menuItems(Dropdown)}</Dropdown.Menu>
+        <Dropdown.Menu>{menuItems}</Dropdown.Menu>
       </Dropdown.Popover>
     </Dropdown>
   );
 
   return (
-    <>
-      <ContextMenu>
-        <ContextMenu.Trigger render={renderTarget(more)} />
-        <ContextMenu.Popover aria-label={title}>
-          <ContextMenu.Menu>{menuItems(ContextMenu)}</ContextMenu.Menu>
-        </ContextMenu.Popover>
-      </ContextMenu>
-    </>
+    <ContextMenu>
+      <ContextMenu.Trigger render={renderTarget(more)} />
+      <ContextMenu.Popover aria-label={title}>
+        <ContextMenu.Menu>{menuItems}</ContextMenu.Menu>
+      </ContextMenu.Popover>
+    </ContextMenu>
   );
 }
 

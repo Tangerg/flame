@@ -1233,6 +1233,24 @@ export const foundationStories: readonly LabStory[] = [
       })),
   },
   {
+    id: "menu-actions",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "MenuActions", "zh-CN": "菜单操作 MenuActions" },
+    summary: {
+      en: "Click or right-click the note, or press Shift+F10. Choose a note in the submenu or discard the draft to open a confirmation.",
+      "zh-CN":
+        "点击笔记、右键或按 Shift+F10 打开同一组操作。在子菜单切换笔记，或选择丢弃草稿打开确认弹窗。",
+    },
+    group: groups.overlays,
+    source: "packages/ui/src/menu-actions.tsx",
+    width: CONTROL_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.branches, views.disabled],
+    load: () =>
+      import("./foundationOverlays").then((module) => ({ default: module.MenuActionsExample })),
+  },
+  {
     id: "dropdown",
     kind: "component",
     panel: "foundation",

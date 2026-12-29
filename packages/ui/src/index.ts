@@ -86,6 +86,11 @@ export { AddressBar, type AddressBarProps } from "./address-bar";
 export { SearchField, type SearchFieldProps } from "./search-field";
 export { MoreMenu, type MoreMenuProps } from "./more-menu";
 export {
+  MenuActions,
+  type MenuAction,
+  type MenuActionsProps,
+} from "./menu-actions";
+export {
   ChoiceMenu,
   type ChoiceMenuProps,
   type ChoiceMenuOption,

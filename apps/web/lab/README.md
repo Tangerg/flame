@@ -24,6 +24,10 @@ captured link:
   stay still and the scrollbar should disappear once. Compare
   `variant=compact` and `variant=scrolling`. Only overflowing tables need
   a scroll stop in the tab order.
+- `/lab/?panel=foundation&story=menu-actions&variant=nested&mode=inspect`
+  Open the same actions with Enter and Shift+F10. Navigate into the submenu
+  and back, then discard the draft and cancel. Focus returns to the opener.
+  The disabled variant omits the empty submenu.
 - `/lab/?panel=foundation&story=select&variant=styles&mode=inspect`
   Open the first list, press Escape, then immediately Tab and open the other.
   The second list must keep focus as the first fades. Repeat with Enter to

@@ -10,6 +10,7 @@ import {
   Metadata,
   copyText,
   Dropdown,
+  MenuActions,
 } from "@flame/ui";
 import { METHODS } from "../contracts/methods";
 import type { DocumentRead, Revision, RevisionSummary } from "./types";
@@ -440,14 +441,13 @@ export function useHandoff(
         </Button>
         <Dropdown.Popover placement="bottom start">
           <Dropdown.Menu>
-            {(["ask", "suggest", "change"] as const).map((intent) => (
-              <Dropdown.Item
-                key={intent}
-                onClick={() => attach(source(), intent)}
-              >
-                {t("comments." + intent)}
-              </Dropdown.Item>
-            ))}
+            <MenuActions
+              items={(["ask", "suggest", "change"] as const).map((intent) => ({
+                id: intent,
+                label: t("comments." + intent),
+                onClick: () => attach(source(), intent),
+              }))}
+            />
           </Dropdown.Menu>
         </Dropdown.Popover>
       </Dropdown>

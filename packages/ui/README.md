@@ -567,6 +567,13 @@ an alternative such as clearing the selection, or `onOpen` to ask in a
 dialog. Both run after the menu closes. The latter restores the opener
 first so a cancelled dialog can return there.
 
+Use `MenuActions` inside a `Dropdown.Menu` or `ContextMenu.Menu` when a command
+list has submenus or belongs to more than one trigger. Give each item a stable
+sibling ID and a label. Supply `onClick` for an immediate action, `onAfterClose`
+to take focus after dismissal, or `items` for a submenu. Conditional entries
+can be false or absent. A submenu with no visible entries disappears. Keep
+selection controls in `Dropdown.Section` and single row menus in `MoreMenu`.
+
 Use `InsertMenu` when a file picker and insertion actions share a trigger.
 Each `InsertMenu.Item` captures the destination at selection time. Return
 a function that inserts when the menu releases focus. Return false if the

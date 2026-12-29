@@ -42,7 +42,7 @@ import { fileTreeStyles as styles, treeDepth } from "./file-tree.styles";
 import { handoffFocus } from "./focus";
 import { Icon, type IconGlyph } from "./font-scale";
 import { isImeKey } from "./keyboard";
-import { Label } from "./menu-text";
+import { MenuActions } from "./menu-actions";
 import { Notice } from "./notice";
 import { Skeleton, SkeletonGroup, SkeletonList } from "./skeleton";
 import { StatusDot } from "./status-dot";
@@ -529,24 +529,27 @@ export function FileTree({
           </ContextMenu.Trigger>
           <ContextMenu.Popover aria-label={menuPath}>
             <ContextMenu.Menu>
-              <ContextMenu.Item onClick={() => void copy()}>
-                <Icon glyph={Copy} />
-                <Label>{labels.copy}</Label>
-              </ContextMenu.Item>
-              {reveal && (
-                <ContextMenu.Item
-                  onClick={() =>
-                    void reveal
-                      .onReveal(menuPath)
-                      .catch((error: unknown) =>
-                        setFailure(reveal.failureText(error)),
-                      )
-                  }
-                >
-                  <Icon glyph={FolderOpen} />
-                  <Label>{reveal.label}</Label>
-                </ContextMenu.Item>
-              )}
+              <MenuActions
+                items={[
+                  {
+                    id: "copy",
+                    icon: Copy,
+                    label: labels.copy,
+                    onClick: () => void copy(),
+                  },
+                  reveal && {
+                    id: "reveal",
+                    icon: FolderOpen,
+                    label: reveal.label,
+                    onClick: () =>
+                      void reveal
+                        .onReveal(menuPath)
+                        .catch((error: unknown) =>
+                          setFailure(reveal.failureText(error)),
+                        ),
+                  },
+                ]}
+              />
             </ContextMenu.Menu>
           </ContextMenu.Popover>
         </ContextMenu>
