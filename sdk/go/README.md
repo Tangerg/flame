@@ -125,6 +125,17 @@ session. Refresh both on `protocol.TopicPolicy`.
   present in place of the submitted `Arguments`. Check the outcome and the
   Tool result before presenting an edit as applied.
 
+## Confined commands
+
+Use `sandbox.RunInPlace` for a command in an existing directory or
+`sandbox.New` for an owned copy. Each command gets a temporary home
+outside its working files. Call `Workspace.Shutdown` to release the copy.
+
+For a shell with its own process lifecycle, `Confiner.Prepare` returns
+the executable, arguments, directory and environment. Call `Command.Close`
+when the process group stops or if startup fails. Keeping the output
+does not require keeping the command home.
+
 ## Develop against the module
 
 Use the toolchain in [go.mod](go.mod). Run `GOWORK=off go test ./...` here.

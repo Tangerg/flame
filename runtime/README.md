@@ -37,6 +37,8 @@ with:
   directory, `PATH`, the language and the proxies, and what they were
   configured with.
 - An isolated plugin and a confined command get a private home directory.
+  Each confined command uses its own temporary directory for `HOME` and
+  `TMPDIR`. Its caches are removed on exit even when the log is retained.
 
 `FLAME_HOME` selects an absolute product root. The default is `~/.flame`.
 Runtime state lives beneath its `runtime/` directory. One serving Runtime owns

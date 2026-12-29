@@ -74,7 +74,37 @@ printf 'project check completed\n' > receipt.txt
 	}
 }
 
-func TestSeatbeltRunnerConfinesWritesAndEnvironment(t *testing.T) {
+func TestCommandScratchStaysOutOfWorkspace(t *testing.T) {
+	for name, config := range map[string]Config{
+		"shell": {UserHome: t.TempDir()},
+		"check": {RestrictReads: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			output, err := RunInPlace(t.Context(), config, dir, toolshell.Input{
+				Cmd: `set -e
+printf ignored >/dev/null
+mkdir -p "$HOME/Library/Caches"
+printf data > "$TMPDIR/tmp"
+test "$TMPDIR" = "$HOME"
+printf '%s' "$HOME"`,
+			})
+			if err != nil || output.ExitCode != 0 || len(output.Stderr) != 0 {
+				t.Fatalf("run command: exit %d, stderr %q, error %v", output.ExitCode, output.Stderr, err)
+			}
+			entries, err := os.ReadDir(dir)
+			if err != nil || len(entries) != 0 {
+				t.Fatalf("workspace after command: %v, %v", entries, err)
+			}
+			home := string(output.Stdout)
+			if _, err := os.Stat(home); !filepath.IsAbs(home) || !os.IsNotExist(err) {
+				t.Fatalf("command home %q after exit: %v", home, err)
+			}
+		})
+	}
+}
+
+func TestRunInPlaceConfinesWritesAndEnvironment(t *testing.T) {
 	workspace := t.TempDir()
 	outside := filepath.Join(t.TempDir(), "outside.txt")
 	home := t.TempDir()
@@ -83,12 +113,9 @@ func TestSeatbeltRunnerConfinesWritesAndEnvironment(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("HOME", home)
-	runner, err := platformRunner(Config{UserHome: home})
-	if err != nil {
-		t.Fatal(err)
-	}
+	config := Config{UserHome: home}
 	t.Setenv("FLAME_SANDBOX_SECRET", "must-not-leak")
-	out, err := runner.Run(t.Context(), workspace, toolshell.Input{
+	out, err := RunInPlace(t.Context(), config, workspace, toolshell.Input{
 		Cmd: "printf inside > inside.txt; printf %s \"${FLAME_SANDBOX_SECRET-unset}\"; test ! -r " + strconv.Quote(secret),
 	})
 	if err != nil {
@@ -105,7 +132,7 @@ func TestSeatbeltRunnerConfinesWritesAndEnvironment(t *testing.T) {
 		t.Fatal("sandbox inherited a credential-like environment variable")
 	}
 
-	out, err = runner.Run(t.Context(), workspace, toolshell.Input{Cmd: "printf outside > " + strconv.Quote(outside)})
+	out, err = RunInPlace(t.Context(), config, workspace, toolshell.Input{Cmd: "printf outside > " + strconv.Quote(outside)})
 	if err != nil {
 		t.Fatal(err)
 	}
