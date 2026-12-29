@@ -46,7 +46,7 @@ func (s *packageSkillSource) Lookup(ctx context.Context, name string) (skillspec
 	}
 	index := slices.IndexFunc(s.bundle.Skills, func(skill plugin.Skill) bool { return skill.Name == name })
 	if index < 0 {
-		return skillspec.Summary{}, skillspec.ErrSkillNotFound
+		return skillspec.Summary{}, skillspec.ErrNotFound
 	}
 	skill := s.bundle.Skills[index]
 	return skillspec.Summary{Name: skill.Name, Description: skill.Description}, nil
@@ -56,7 +56,7 @@ func (s *packageSkillSource) document(ctx context.Context, name string) (*skills
 	if err := skillSourceContextError(ctx, skillSourceLoad); err != nil {
 		return nil, nil, err
 	}
-	content, err := s.authority.ReadResource(ctx, s.bundle.Dependency, name, skillspec.SkillFile)
+	content, err := s.authority.ReadResource(ctx, s.bundle.Dependency, name, skillspec.FileName)
 	if cancelErr := skillSourceContextError(ctx, skillSourceLoad); cancelErr != nil {
 		return nil, nil, errors.Join(err, cancelErr)
 	}
@@ -99,5 +99,5 @@ func (f *skillResourceBytes) IsDir() bool                { return false }
 func (f *skillResourceBytes) Sys() any                   { return nil }
 
 func (s *packageSkillSource) documentPath(name string) string {
-	return filepath.Join(s.bundle.Root, name, skillspec.SkillFile)
+	return filepath.Join(s.bundle.Root, name, skillspec.FileName)
 }

@@ -60,7 +60,7 @@ func (c *remoteCall) readError(err error) error {
 	if err == nil {
 		return nil
 	}
-	if errors.Is(err, encoding.ErrInvalidUTF8) || errors.Is(err, sse.ErrEventTooLarge) || errors.Is(err, sse.ErrLineTooLong) {
+	if errors.Is(err, encoding.ErrInvalidUTF8) || errors.Is(err, sse.ErrEventTooLarge) || errors.Is(err, sse.ErrLineTooLarge) {
 		return invalidRemote("invalid or oversized sse frame")
 	}
 	if errors.Is(err, protocol.ErrInvalidResponse) {

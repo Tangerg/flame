@@ -582,6 +582,7 @@ export const en = {
   "settings.theme.custom": "Custom",
   "settings.accent": "Accent",
   "settings.accent.custom": "Pick a custom color",
+  "settings.accent.hex": "Accent hex value",
   "settings.accent.flame": "Flame",
   "settings.accent.blue": "Blue",
   "settings.accent.purple": "Purple",

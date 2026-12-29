@@ -35,7 +35,7 @@ Use the current test command.
 	const referenceContents = "Use the workspace CI settings."
 	const attempts, runsPerAttempt = 3, 3
 	cfg := testRuntimeConfig(t)
-	path := filepath.Join(cfg.skillsUserDir, "run-tests", skillspec.SkillFile)
+	path := filepath.Join(cfg.skillsUserDir, "run-tests", skillspec.FileName)
 	reference := filepath.Join(filepath.Dir(path), "references", "ci.md")
 	for file, content := range map[string]string{
 		path: document, reference: referenceContents,

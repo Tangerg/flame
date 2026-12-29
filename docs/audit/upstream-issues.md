@@ -24,7 +24,7 @@ checks pass.
 
 ## Frame claims of a stored release
 
-`Store.Acquire` of Frame v0.32.1 reads and hashes every file of a release before
+`Store.Acquire` of Frame v0.32.2 reads and hashes every file of a release before
 it returns the claim. Each claim repeats this, even while another one holds the
 same release. A caller that needs a single file pays for all of them: on Apple
 silicon the claim of a 66 MB release takes 31 ms, and reading one 61 KB file
@@ -40,7 +40,7 @@ that way.
 
 ## Frame copies of an executable
 
-The runner of Frame v0.32.1 writes a private copy of the executable for each
+The runner of Frame v0.32.2 writes a private copy of the executable for each
 process and removes it after the exit. macOS checks every new executable file on
 its first run, which takes longer the larger the file is. On Apple silicon the
 first run of a copy takes 0.96 s for Node (147 MB), 0.51 s for a 65 MB program and
@@ -63,7 +63,7 @@ it in place when a process ends.
 
 ## Frame outcome of a failed query
 
-Frame v0.32.1 returns `ErrOutcomeUnknown` for every unclassified handler error,
+Frame v0.32.2 returns `ErrOutcomeUnknown` for every unclassified handler error,
 for a query as well as for a command. Over a process the caller reads `the request
 failed and may have taken effect`. A query has no effect that could be unknown.
 
@@ -76,7 +76,7 @@ provider query that returns a plain error and one whose process exits first.
 
 ## Frame end of a connection in TypeScript
 
-`serve` of `@frame/sdk` 0.32.1 returns when the Host closes the connection and the
+`serve` of `@frame/sdk` 0.32.2 returns when the Host closes the connection and the
 backend reads the end of its input. When the backend learns of it by writing to
 the Host, `serve` rejects with the `EPIPE` of that write. A Host that gives up a
 start closes the connection without a close request, so either can come first.
@@ -90,7 +90,7 @@ of the connection before the backend has answered `hello`.
 
 ## Frame end of a busy instance
 
-`Host.RetireInstance` of Frame v0.32.1 withdraws an instance and waits until its
+`Host.RetireInstance` of Frame v0.32.2 withdraws an instance and waits until its
 last Use has ended. The Host offers no way to end calls that never return, so
 their process keeps running and the instance never retires.
 
@@ -103,7 +103,7 @@ plugin during a call that never returns to check.
 
 ## Frame refusal of another schema
 
-`sqlite.OpenSchema` and `sqlite.Open` of Frame v0.32.1 refuse a database that another
+`sqlite.OpenSchema` and `sqlite.Open` of Frame v0.32.2 refuse a database that another
 build created with `use a new file`. The error is unexported, so a caller cannot tell it from
 a locked or unreadable file. The advice is incomplete as well. SQLite applies a
 `-wal` file that is left beside a new database of the same name, so the whole
@@ -121,7 +121,7 @@ changed schema and a locked database separately.
 ## Scope Delegate answers
 
 `interaction.DecodeToolSettlement` reads the result of a Tool from its settled
-Effect. Scope v0.87.0 has no such reading for a Delegate. It renders that
+Effect. Scope v0.88.0 has no such reading for a Delegate. It renders that
 result inside the Interaction, and only `ProjectHistory` returns it from the
 complete log.
 
@@ -208,7 +208,7 @@ accepts file identity separately from the patch.
 
 ## Oolong line breaks in Chinese prose
 
-Oolong UI v0.47.0 prefers spaces when wrapping a line, then falls back to
+Oolong UI v0.48.0 prefers spaces when wrapping a line, then falls back to
 grapheme boundaries. In a narrow transcript this can leave closing punctuation
 alone on a row. For example, `text.Of("甲乙。", grid.Style{}).Wrap(4)` produces
 `甲乙` and `。`. Inserting breaks in the Markdown source would change the text
@@ -232,7 +232,7 @@ sentence leaves earlier rows in place.
 
 ## Oolong tab stops
 
-`text.TabStop` is fixed at eight cells through Oolong UI v0.47.0. Go code in a
+`text.TabStop` is fixed at eight cells through Oolong UI v0.48.0. Go code in a
 reply, a file preview or a diff indents twice as far as readers expect and
 wraps early in a narrow terminal. Expanding tabs before rendering would put
 spaces into copied code.
@@ -243,7 +243,7 @@ still contains tabs.
 
 ## Oolong match reveal
 
-In Oolong UI v0.47.0, `Transcript.RevealMatch` finds its target by the text of
+In Oolong UI v0.48.0, `Transcript.RevealMatch` finds its target by the text of
 the item. When that item changes, the target is dropped: a match in view no
 longer stays there across a resize, and a step taken since the last frame never
 scrolls. `RevealBlock` survives the same change. In a log that keeps growing,
@@ -257,7 +257,7 @@ output, press `n`, then make the window smaller.
 
 ## Oolong editor reflow
 
-In Oolong UI v0.47.0, place the caret near the end of a wrapped draft in
+In Oolong UI v0.48.0, place the caret near the end of a wrapped draft in
 a height-limited editor, then narrow the window. The caret can leave the
 viewport as earlier lines wrap. Setting the cursor again splits the undo
 group even if the position is unchanged.
@@ -270,7 +270,7 @@ restored after a history preview.
 
 ## Oolong picker refresh
 
-`Picker.Refresh` of Oolong UI v0.47.0 starts the list over: the cursor moves to
+`Picker.Refresh` of Oolong UI v0.48.0 starts the list over: the cursor moves to
 the first row, the view to the top, and subscribers hear of it. `List.SetItems`
 keeps the cursor on its item, but a picker with a Source refuses it.
 
@@ -285,7 +285,7 @@ one from another client.
 
 ## Oolong accept key
 
-A `Completion` of Oolong UI v0.47.0 accepts only a candidate that the last
+A `Completion` of Oolong UI v0.48.0 accepts only a candidate that the last
 written frame showed. A `Tab` read together with the last letter of the query,
 as happens when a slow SSH connection delivers several keys at once, is used up
 without effect. The text typed next continues the query, so `@arch`, `Tab`,
@@ -302,7 +302,7 @@ attached.
 
 ## Oolong form feedback
 
-When a field of a `Form` of Oolong UI v0.47.0 fails its check, the field shows
+When a field of a `Form` of Oolong UI v0.48.0 fails its check, the field shows
 the problem below its control and the form repeats it in the row at its end. In a
 form of two fields the second copy stands below the other field and seems to
 belong to it.

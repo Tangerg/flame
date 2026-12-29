@@ -171,7 +171,11 @@ export { FileName, FileResult } from "./file-name";
 export { FolderName } from "./folder-name";
 export { FilePath, useClippedPath, type FilePathProps } from "./file-path";
 export { ColorField, type ColorFieldProps } from "./color-field";
-export { ColorPickerInput } from "./color-picker-input";
+export {
+  ColorPalette,
+  type ColorPaletteProps,
+  type ColorPreset,
+} from "./color-palette";
 export { MENU_SURFACE, CARD_SURFACE } from "./control-surface";
 export {
   dayKey,
@@ -369,6 +373,13 @@ export {
 } from "./scroll-region";
 export { useScrollReach } from "./scroll-reach";
 export { ReadingBlock, type ReadingBlockProps } from "./reading-block";
+export {
+  BlockEditor,
+  type BlockEditorProps,
+  type BlockSelection,
+  type EditorBlock,
+  type EditorParagraph,
+} from "./block-editor";
 export { ScrollFrame } from "./scroll-frame";
 export { JumpRail, type JumpMark, type JumpRailProps } from "./jump-rail";
 export { ScrollShadow, type ScrollShadowProps } from "./scroll-shadow";

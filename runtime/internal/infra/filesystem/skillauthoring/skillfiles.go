@@ -15,7 +15,7 @@ import (
 )
 
 func readSkill(ctx context.Context, root *os.Root, dir string) (_ []byte, found bool, _ error) {
-	content, err := filesystem.In(root, filepath.Join(dir, skillspec.SkillFile)).Read(ctx, skills.MaxAuthoredSkillDocumentBytes)
+	content, err := filesystem.In(root, filepath.Join(dir, skillspec.FileName)).Read(ctx, skills.MaxAuthoredSkillDocumentBytes)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
 		return nil, false, nil

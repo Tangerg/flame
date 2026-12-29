@@ -534,6 +534,7 @@
   "settings.theme": "Design",
   "settings.accent": "Akzentfarbe",
   "settings.accent.custom": "Eigene Farbe wählen",
+  "settings.accent.hex": "Hexwert der Akzentfarbe",
   "settings.accent.flame": "Flame",
   "settings.accent.blue": "Blau",
   "settings.accent.purple": "Lila",

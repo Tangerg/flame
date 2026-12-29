@@ -336,6 +336,8 @@ export const en = {
   "docs.table": "Table",
   "docs.other": "{{element}} block",
   "docs.actions": "Block actions",
+  "docs.navigate":
+    "Use the up and down arrows to select a block. Home and End move to the first and last blocks.",
   "docs.keyboard": "Enter applies this edit to the draft. Esc cancels it.",
   "docs.op.deleteBlock": "Delete block",
   "slides.title": "Slide editor",

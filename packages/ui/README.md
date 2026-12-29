@@ -77,6 +77,14 @@ draft has a button for checking it. Escape masks it first, before a
 second Escape can close the dialog. Leaving the field or switching away
 also masks it. Keep drafts out of observations and logs.
 
+Use `ColorPalette` for named presets and exact colors. Give it one
+six-digit hex value including the hash. Arrow keys move between presets.
+The adjacent `ColorField` accepts a typed value or the system picker.
+An option's `preview` can show how a theme renders its color while the
+field retains the original value. Use `selectedRef` to focus the matching
+preset or the text input for a custom color. Use `ColorField` on its
+own when there are no presets.
+
 Use `FolderField` for an editable directory path. It includes the field
 label and error. The suggestion list shows each path once and emphasizes
 the shortest suffix that tells it apart from the rest. Typing and choosing
@@ -157,6 +165,7 @@ promise settles.
 | Expand a table while reading                         | `TableReader`                                                                                         | Table markup, source text, labels and navigation                                        |
 | Compare records                                      | `Table`, or `Facts` for one record's values                                                           | Row order, units, missing values and accessible labels                                  |
 | Show a note or reply within a record                 | `ReadingBlock`                                                                                        | A short accessible name and plain text or a rendered body                               |
+| Edit text one paragraph at a time                    | `BlockEditor`                                                                                         | Ordered blocks, a selection, translated editing cues and per-block actions              |
 | Read long content                                    | `DocumentBody` or `ReadingList`                                                                       | Stable row IDs, source material and navigation                                          |
 | Cite from an exact text                              | `PassageReader`, and a `SelectionBar` for what can be done with the passage                           | The text, the passage and how its place is called                                       |
 | Turn the pages of a document                         | `PageStepper`                                                                                         | The page, how many there are and labels                                                 |
@@ -1219,6 +1228,22 @@ Pass the original text to `copy.material`. A custom `copy.write` receives that
 text and the rendered table HTML. Wrap the preview with `renderPreview` when
 a link can move to another view. Pass its `origin` along and call `onOpen`
 when that view takes focus. Use `Table` for sorting and row controls.
+
+Use `BlockEditor` for an ordered document with individually editable
+paragraphs. Supply a stable key and either a paragraph or static content
+for each block. A paragraph keeps its display formatting in `formatted`
+and exposes its plain `text` for editing. Only paragraphs with an
+`onCommit` handler are editable. A deletion remains selectable for
+review and restoration. Supply a localized label for each change mark.
+
+Keep the selection with the document. Up, Down, Home and End select
+blocks. Enter opens an editable paragraph. Enter again applies the text,
+Escape discards it and leaving the field applies it without pulling
+focus back. Removing a focused block selects its successor or the new last
+block. A paragraph has one logical line and wraps at the available
+width. Put actions such as insertion, styling and undo with the owner of
+the document. To locate a passage from a reference, focus the list ref
+and select the block by key.
 
 Use `ReadingBlock` to keep a long reply within reading height. A string keeps
 its line breaks and wraps to the reading measure. Supply children for an

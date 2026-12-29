@@ -1,6 +1,13 @@
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { Translate } from "@flame/component-sdk";
-import { Button, isImeKey, Metadata, PanelSection } from "@flame/ui";
+import {
+  BlockEditor,
+  Button,
+  isImeKey,
+  Metadata,
+  PanelSection,
+  type BlockSelection,
+} from "@flame/ui";
 import {
   documentLayoutSchema,
   type BlockView,
@@ -26,10 +33,9 @@ import {
   preview,
   reconcile,
   styleOf,
-  type DocItem,
   type DocOperation,
 } from "./docs-draft";
-import { InsertedBlock, SavedBlock, type Selection } from "./docs-blocks";
+import { documentBlock } from "./docs-blocks";
 import { BlockChanges, RevisionChanges, blockTitle } from "./changes";
 import { Comments } from "./comments";
 import { DraftReview } from "./draft-review";
@@ -102,13 +108,10 @@ function docSuggestion(
 
 function blockComment(
   layout: DocumentLayout | undefined,
-  selection: Selection | undefined,
+  id: string | undefined,
   t: Translate,
 ) {
-  const block =
-    selection?.source === "saved"
-      ? layout?.blocks.find((entry) => entry.id === selection.id)
-      : undefined;
+  const block = layout?.blocks.find((entry) => entry.id === id);
   return (
     block && {
       object: block.id,
@@ -148,8 +151,7 @@ export function DocumentStudio({
   // the editor shows another revision.
   const [focus, setFocus] = useState<{
     revision: string;
-    target: Selection;
-    editing: boolean;
+    selection: BlockSelection;
   }>();
   const live = useLiveEditor(state, {
     document,
@@ -157,53 +159,32 @@ export function DocumentStudio({
     onDraft,
     method: METHODS.blocks,
     schema: documentLayoutSchema,
-    holding: !!focus?.editing,
+    holding: !!focus?.selection.editing,
   });
   const handoff = useHandoff(state, live.document, t);
   const body = useRef<HTMLDivElement>(null);
   const layout = live.read?.value;
-  const current = focus?.revision === live.viewed ? focus : undefined;
+  const current = focus?.revision === live.viewed ? focus.selection : undefined;
+  const object = typeof current?.key === "string" ? current.key : undefined;
   const items = useMemo(
     () => (layout ? preview(layout, live.editedDraft?.operations ?? []) : []),
     [layout, live.editedDraft],
   );
-  const select = (target: Selection | undefined, editing = false) => {
-    setFocus(target && { revision: live.viewed, target, editing });
+  const select = (selection?: BlockSelection) => {
+    setFocus(selection && { revision: live.viewed, selection });
     handoff.clear();
   };
   const insertAfter = (after: BlockView | undefined) => {
     if (!live.editable) return;
     const index = live.editedDraft?.operations.length ?? 0;
     live.apply((draft) => insert(draft, after));
-    select({ source: "inserted", index }, true);
+    select({ key: index, editing: true });
   };
   const locate = (id: string) => {
     body.current?.focus({ preventScroll: true });
-    select({ source: "saved", id });
+    select({ key: id });
   };
   useFocus(link, layout && live.viewed, locate);
-  useLayoutEffect(() => {
-    const list = body.current;
-    if (
-      !list ||
-      list.ownerDocument.activeElement !== list ||
-      current?.target.source !== "saved"
-    )
-      return;
-    const block = list.querySelector<HTMLElement>(
-      `[data-block="${CSS.escape(current.target.id)}"]`,
-    );
-    block
-      ?.querySelector<HTMLElement>('[role="button"]')
-      ?.focus({ preventScroll: true });
-    block?.scrollIntoView({ block: "center" });
-  }, [current]);
-  const isSelected = (item: DocItem) => {
-    const target = current?.target;
-    return item.source === "saved"
-      ? target?.source === "saved" && target.id === item.block.id
-      : target?.source === "inserted" && target.index === item.index;
-  };
 
   return (
     <PanelSection aria-label={t("docs.title")}>
@@ -255,7 +236,7 @@ export function DocumentStudio({
           state={state}
           editor={body}
           document={live.document}
-          selection={blockComment(layout, current?.target, t)}
+          selection={blockComment(layout, object, t)}
           describe={(object) => describeBlock(layout, object, t)}
           dateTime={dateTime}
           t={t}
@@ -285,62 +266,31 @@ export function DocumentStudio({
               {t("docs.insertStart")}
             </Button>
           )}
-          <div
+          <BlockEditor
             ref={body}
-            tabIndex={-1}
-            role="list"
-            aria-label={t("docs.body")}
-            style={{
-              display: "grid",
-              gap: 4,
-              paddingInlineStart: "1em",
-              marginBlockStart: 8,
-            }}
-          >
-            {items.map((item) =>
-              item.source === "saved" ? (
-                <SavedBlock
-                  key={item.block.id}
-                  item={item}
-                  selected={isSelected(item)}
-                  editing={isSelected(item) && !!current?.editing}
-                  editable={live.editable}
-                  apply={live.apply}
-                  onSelect={select}
-                  onInsert={insertAfter}
-                  reference={handoff.menu(
-                    () => blockReference(item.saved, t),
-                    live.dirty,
-                  )}
-                  t={t}
-                />
-              ) : (
-                <InsertedBlock
-                  key={`inserted:${item.index}`}
-                  index={item.index}
-                  paragraph={item.paragraph}
-                  selected={isSelected(item)}
-                  editing={isSelected(item) && !!current?.editing}
-                  editable={live.editable}
-                  apply={live.apply}
-                  onSelect={select}
-                  t={t}
-                />
-              ),
+            label={t("docs.body")}
+            description={t("docs.navigate")}
+            emptyLabel={t("docs.empty")}
+            editLabel={t("docs.text")}
+            editDescription={t("docs.keyboard")}
+            selection={current}
+            onSelectionChange={select}
+            readOnly={!live.editable && !current?.editing}
+            blocks={items.map((item) =>
+              documentBlock(item, {
+                editable: live.editable,
+                apply: live.apply,
+                onInsert: insertAfter,
+                clearSelection: () => select(),
+                reference: (block) =>
+                  handoff.menu(() => blockReference(block, t), live.dirty),
+                t,
+              }),
             )}
-          </div>
-          {current?.editing && <Metadata>{t("docs.keyboard")}</Metadata>}
+          />
           {live.dirty && <Metadata>{t("handoff.unsaved")}</Metadata>}
           {handoff.status}
-          <CopyLink
-            state={state}
-            live={live}
-            object={
-              current?.target.source === "saved" ? current.target.id : undefined
-            }
-            pinned
-            t={t}
-          />
+          <CopyLink state={state} live={live} object={object} pinned t={t} />
         </div>
       )}
     </PanelSection>

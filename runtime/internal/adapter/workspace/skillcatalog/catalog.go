@@ -27,14 +27,14 @@ func New(userDir string, sources Sources) (Catalog, error) {
 
 func (c Catalog) CurrentDocument(ctx context.Context, name string) (*skillspec.Skill, string, error) {
 	if err := skillspec.ValidateName(name); err != nil {
-		return nil, "", fmt.Errorf("%w: %w", skillspec.ErrInvalidSkill, err)
+		return nil, "", fmt.Errorf("%w: %w", skillspec.ErrInvalid, err)
 	}
 	user, err := openRuntimeSkillSource(c.userDir, c.userDir)
 	if err != nil {
 		return nil, "", err
 	}
 	if user == nil {
-		return nil, "", skillspec.ErrSkillNotFound
+		return nil, "", skillspec.ErrNotFound
 	}
 	skill, content, err := user.document(ctx, name)
 	if err != nil {
@@ -66,10 +66,10 @@ func (c Catalog) Get(ctx context.Context, cwd session.Workspace, id string) (wor
 	if cancelErr := skillSourceContextError(ctx, skillSourceInspect); cancelErr != nil {
 		return workspaceapp.SkillDetail{}, errors.Join(err, cancelErr)
 	}
-	if errors.Is(err, skillspec.ErrSkillNotFound) || errors.Is(err, directoryid.ErrChanged) {
+	if errors.Is(err, skillspec.ErrNotFound) || errors.Is(err, directoryid.ErrChanged) {
 		return workspaceapp.SkillDetail{}, fmt.Errorf("%w: %w", domainskills.ErrNotFound, err)
 	}
-	if errors.Is(err, skillspec.ErrInvalidSkill) || errors.Is(err, domainskills.ErrDocumentTooLarge) {
+	if errors.Is(err, skillspec.ErrInvalid) || errors.Is(err, domainskills.ErrDocumentTooLarge) {
 		return workspaceapp.SkillDetail{}, fmt.Errorf("%w: %w", workspaceapp.ErrSkillUnavailable, err)
 	}
 	return detail, err

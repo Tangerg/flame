@@ -364,9 +364,9 @@ func (c *connector) restore(ctx context.Context, link *agentLink, original nativ
 	var handle *acp.ClientSession
 	var err error
 	if mode == "load" {
-		handle, _, err = link.conn.LoadSession(ctx, &acp.LoadSessionRequest{SessionID: key, Cwd: original.CWD, McpServers: []acp.McpServer{}})
+		handle, _, err = link.conn.LoadSession(ctx, &acp.LoadSessionRequest{SessionID: key, Cwd: original.CWD, MCPServers: []acp.MCPServer{}})
 	} else {
-		handle, _, err = link.conn.ResumeSession(ctx, &acp.ResumeSessionRequest{SessionID: key, Cwd: original.CWD, McpServers: []acp.McpServer{}})
+		handle, _, err = link.conn.ResumeSession(ctx, &acp.ResumeSessionRequest{SessionID: key, Cwd: original.CWD, MCPServers: []acp.MCPServer{}})
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -513,7 +513,7 @@ type creation struct {
 }
 
 func (c *connector) create(ctx context.Context, link *agentLink, cwd, text string) (creation, error) {
-	handle, _, err := link.conn.NewSession(ctx, &acp.NewSessionRequest{Cwd: cwd, McpServers: []acp.McpServer{}})
+	handle, _, err := link.conn.NewSession(ctx, &acp.NewSessionRequest{Cwd: cwd, MCPServers: []acp.MCPServer{}})
 	if err != nil {
 		return creation{}, cmp.Or(link.refusal(err), unusableCreation(err))
 	}

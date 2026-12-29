@@ -348,6 +348,8 @@ export const de = {
   "docs.table": "Tabelle",
   "docs.other": "{{element}}-Block",
   "docs.actions": "Blockaktionen",
+  "docs.navigate":
+    "Die Pfeiltasten nach oben und unten wählen einen Block aus. Pos1 springt zum ersten, Ende zum letzten Block.",
   "docs.keyboard":
     "Eingabe übernimmt die Änderung in den Entwurf. Esc verwirft sie.",
   "docs.op.deleteBlock": "Block löschen",

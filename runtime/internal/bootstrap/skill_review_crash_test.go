@@ -54,7 +54,7 @@ func TestSkillReviewCrashChild(t *testing.T) {
 		if err := os.MkdirAll(directory, 0700); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(filepath.Join(directory, skillspec.SkillFile), []byte(skillReviewAuthoredDoc), 0600); err != nil {
+		if err := os.WriteFile(filepath.Join(directory, skillspec.FileName), []byte(skillReviewAuthoredDoc), 0600); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -123,7 +123,7 @@ func TestSkillReviewAcknowledgementSurvivesAbruptExit(t *testing.T) {
 			if len(history) != 1 || history[0].ID != original.ID || history[0].Status != decided.Status || history[0].Digest != original.Digest {
 				t.Fatalf("the crash lost the decision: %+v", history)
 			}
-			path := filepath.Join(cfg.skillsUserDir, original.Name, skillspec.SkillFile)
+			path := filepath.Join(cfg.skillsUserDir, original.Name, skillspec.FileName)
 			if test.conflict {
 				result := r.Endpoint().Invoke(t.Context(), delivery.SkillsReview, reviewSkill(original, test.method), protocol.CommandOptions{IdempotencyKey: skillReviewCrashKey})
 				published, ok := result.Value.(*protocol.Publication)
@@ -151,7 +151,7 @@ func TestSkillReviewAcknowledgementSurvivesAbruptExit(t *testing.T) {
 				if archive.Receipt == nil || !errors.Is(archive.Failure, protocol.ErrDispatchUnconfirmed) {
 					t.Fatalf("later archive should await its own receipt: %v", archive.Failure)
 				}
-				path = filepath.Join(cfg.skillsUserDir, "_archive", original.Name, skillspec.SkillFile)
+				path = filepath.Join(cfg.skillsUserDir, "_archive", original.Name, skillspec.FileName)
 				defer func() {
 					if content, err := os.ReadFile(path); err != nil || string(content) != later {
 						t.Errorf("public approval replay rewrote the later document: %q, %v", content, err)
@@ -188,7 +188,7 @@ func TestSkillReviewsRequireCallerIdentity(t *testing.T) {
 			if len(pending) != 1 || pending[0].ID != ref.ID {
 				t.Errorf("review without a caller key consumed the proposal: %+v", pending)
 			}
-			path := filepath.Join(cfg.skillsUserDir, ref.Name, skillspec.SkillFile)
+			path := filepath.Join(cfg.skillsUserDir, ref.Name, skillspec.FileName)
 			if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
 				t.Errorf("review without a caller key changed the document: %v", err)
 			}
@@ -218,7 +218,7 @@ func TestCommittedSkillReviewAllowsShutdownBeforeAcknowledgement(t *testing.T) {
 	if result.Receipt == nil || !errors.Is(result.Failure, protocol.ErrDispatchUnconfirmed) {
 		t.Fatalf("approval with a refused acknowledgement = %+v", result)
 	}
-	path := filepath.Join(cfg.skillsUserDir, ref.Name, skillspec.SkillFile)
+	path := filepath.Join(cfg.skillsUserDir, ref.Name, skillspec.FileName)
 	published, err := os.ReadFile(path)
 	if err != nil || !strings.Contains(string(published), instructions) {
 		t.Fatalf("committed Skill was not published: %q, %v", published, err)
