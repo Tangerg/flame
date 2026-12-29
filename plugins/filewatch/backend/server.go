@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"path/filepath"
 
 	rpc "github.com/Tangerg/flame/plugins/filewatch/internal/contract"
 	"github.com/Tangerg/flame/plugins/filewatch/internal/filewatch"
@@ -16,14 +17,18 @@ import (
 
 const contribution = "filewatch-operations"
 
-func newUnit(store *store) (backend.Unit, error) {
+func newUnit(data string) (backend.Unit, error) {
 	contracts, err := rpc.NewContracts()
 	if err != nil {
 		return backend.Unit{}, err
 	}
 	return backend.Unit{
 		Contributions: map[string]*plugincontract.Capability{contribution: contracts.Capability},
-		Prepare: func(_ context.Context, setup backend.Setup) (backend.Prepared, error) {
+		Prepare: func(ctx context.Context, setup backend.Setup) (backend.Prepared, error) {
+			store, err := openStore(ctx, setup, filepath.Join(data, "filewatch.db"))
+			if err != nil {
+				return backend.Prepared{}, err
+			}
 			watcher := newWatcher(store, setup, setup.Source(contribution, contracts.Capability))
 			configure, configureErr := contracts.Configure.ImplementInvocation(watcher.configure)
 			get, getErr := contracts.Get.ImplementQuery(func(ctx context.Context, _ struct{}) (filewatch.Snapshot, error) {

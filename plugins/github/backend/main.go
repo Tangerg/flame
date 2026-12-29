@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"errors"
 	"net"
 	"net/http"
 	"os"
@@ -12,37 +11,21 @@ import (
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 )
 
-func run(ctx context.Context, data string) (err error) {
-	transport := newGitHubTransport()
-	defer transport.CloseIdleConnections()
+func declare(data string) (backend.Unit, error) {
 	var configured *string
 	if value, present := os.LookupEnv("GITHUB_TOKEN"); present {
 		configured = &value
 	}
 	credential, err := newCredential(configured)
 	if err != nil {
-		return err
+		return backend.Unit{}, err
 	}
-	store, err := openStore(ctx, filepath.Join(data, "github.db"))
-	if err != nil {
-		return err
-	}
-	defer func() { err = errors.Join(err, store.db.Close()) }()
-	connector, err := newConnector(store, transport, credential)
-	if err != nil {
-		return err
-	}
-	if err := connector.configureReview(); err != nil {
-		return err
-	}
-	unit, err := newUnit(connector)
-	if err != nil {
-		return err
-	}
-	return backend.Serve(ctx, unit)
+	return newUnit(func(ctx context.Context, setup backend.Setup) (*connector, error) {
+		return openConnector(ctx, setup, filepath.Join(data, "github.db"), newGitHubTransport(), credential)
+	})
 }
 
-func main() { backend.Main(run) }
+func main() { backend.Main(declare) }
 
 // One small pool serves a single user's GitHub API traffic.
 const (

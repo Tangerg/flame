@@ -2,50 +2,32 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"os"
 	"path/filepath"
-	"sync"
 	"testing"
 
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/hook"
-	"github.com/Tangerg/flame/sdk/go/plugin/backend"
+	"github.com/Tangerg/flame/sdk/go/plugin/backendtest"
 	"github.com/Tangerg/flame/sdk/go/plugin/hookprovider"
-	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
-	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 )
 
-// openHooks prepares the production unit in this process and returns its
-// contribution.
-func openHooks(t *testing.T, path string) (framesqlite.Database, frame.Service, func()) {
+func openHooks(t *testing.T, data string) (frame.Service, func()) {
 	t.Helper()
-	db, err := framesqlite.OpenSchema(t.Context(), path, []string{pluginstorage.CommandsSchema})
+	unit, err := newUnit(data)
 	if err != nil {
 		t.Fatal(err)
 	}
-	unit, err := newUnit(db)
+	setup, release := backendtest.NewSetup(t)
+	prepared, err := unit.Open(t.Context(), setup)
 	if err != nil {
 		t.Fatal(err)
 	}
-	lifetime := frame.NewLifetime(t.Context())
-	var once sync.Once
-	release := func() {
-		once.Do(func() {
-			_, closeErr := lifetime.Close(context.Background())
-			if err := errors.Join(closeErr, db.Close()); err != nil {
-				t.Error(err)
-			}
-		})
-	}
-	t.Cleanup(release)
-	prepared, err := unit.Open(t.Context(), backend.Setup{Lifetime: lifetime})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return db, prepared.Exports[contribution], release
+	return prepared.Exports[contribution], release
 }
 
 func hookContext(t *testing.T) context.Context {
@@ -59,8 +41,8 @@ func hookContext(t *testing.T) context.Context {
 
 func TestOriginalHookCommandReceiptSurvivesRestartWithoutRepeatingItsEffect(t *testing.T) {
 	cwd := t.TempDir()
-	path := filepath.Join(t.TempDir(), "hooks.db")
-	_, hooks, release := openHooks(t, path)
+	data := t.TempDir()
+	hooks, release := openHooks(t, data)
 	method, err := hookprovider.EvaluateMethod()
 	if err != nil {
 		t.Fatal(err)
@@ -71,7 +53,7 @@ func TestOriginalHookCommandReceiptSurvivesRestartWithoutRepeatingItsEffect(t *t
 		t.Fatalf("original=%+v, %v", first, err)
 	}
 	release()
-	db, hooks, release := openHooks(t, path)
+	hooks, release = openHooks(t, data)
 	replayed, err := method.Command(hookContext(t), hooks, "original", request)
 	if err != nil || replayed.Decision.Reason != "policy" {
 		t.Fatalf("original receipt=%+v, %v", replayed, err)
@@ -83,16 +65,19 @@ func TestOriginalHookCommandReceiptSurvivesRestartWithoutRepeatingItsEffect(t *t
 		t.Fatal("original command identity accepted changed input")
 	}
 
+	release()
+
 	// Simulate an evaluation that was interrupted after its command had
 	// already changed the filesystem.
-	if err := db.RunInTx(t.Context(), func(ctx context.Context) error {
-		_, err := db.Executor(ctx).ExecContext(ctx, "UPDATE commands SET reply=NULL WHERE id=?", "original")
-		return err
-	}); err != nil {
+	db, err := sql.Open("sqlite", filepath.Join(data, commandsFile))
+	if err != nil {
 		t.Fatal(err)
 	}
-	release()
-	_, hooks, _ = openHooks(t, path)
+	_, err = db.ExecContext(t.Context(), "UPDATE commands SET reply=NULL WHERE id=?", "original")
+	if err := errors.Join(err, db.Close()); err != nil {
+		t.Fatal(err)
+	}
+	hooks, _ = openHooks(t, data)
 	_, err = method.Command(hookContext(t), hooks, "original", request)
 	if _, refused := frame.RefusalOf(err); err == nil || refused {
 		t.Fatalf("interrupted evaluation has a definite end: %v", err)
@@ -107,7 +92,7 @@ func TestDiscoverySkipsUntrustedProjectConfigurationUnderItsCapturedRoot(t *test
 	cwd, home := t.TempDir(), t.TempDir()
 	writeHooks(t, home, `{"hooks":[{"event":"SessionStart","inject":"global"}]}`)
 	writeHooks(t, cwd, `{ broken project rules`)
-	_, hooks, _ := openHooks(t, filepath.Join(t.TempDir(), "hooks.db"))
+	hooks, _ := openHooks(t, t.TempDir())
 	method, err := hookprovider.DiscoverMethod()
 	if err != nil {
 		t.Fatal(err)

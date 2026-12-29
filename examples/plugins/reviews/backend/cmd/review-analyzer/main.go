@@ -11,25 +11,25 @@ import (
 
 const contribution = "analyzer"
 
-func main() { backend.Main(run) }
+func main() { backend.Main(newUnit) }
 
-func run(ctx context.Context, _ string) error {
+func newUnit(_ string) (backend.Unit, error) {
 	contracts, err := reviews.NewAnalyzerContracts()
 	if err != nil {
-		return err
+		return backend.Unit{}, err
 	}
 	analyzer, err := contracts.Analyze.ImplementQuery(func(_ context.Context, snapshot reviews.Snapshot) (reviews.Findings, error) {
 		return analyze(snapshot)
 	})
 	if err != nil {
-		return err
+		return backend.Unit{}, err
 	}
-	return backend.Serve(ctx, backend.Unit{
+	return backend.Unit{
 		Contributions: map[string]*plugincontract.Capability{contribution: contracts.Capability},
 		Prepare: func(context.Context, backend.Setup) (backend.Prepared, error) {
 			return backend.Prepared{Contributions: map[string][]frame.Implementation{contribution: {analyzer}}}, nil
 		},
-	})
+	}, nil
 }
 
 func analyze(snapshot reviews.Snapshot) (reviews.Findings, error) {

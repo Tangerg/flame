@@ -51,7 +51,6 @@ async function generateRuntimeContract(repository, env) {
       [join(sourceRoot, wireRevision)]: revision,
       [validator]: "",
       [join(sourceRoot, runtimeDescriptors)]: descriptors,
-      [join(sourceRoot, "sdk/go/plugin/backend/unit.go")]: "",
     };
     await writeFile(
       overlay,
@@ -275,6 +274,10 @@ export async function checkGenerated() {
     await writeFile(
       join(scratch, runtimeDescriptors),
       "package protocol\n\nvar runtimeDescriptors []RemovedWireDescriptor\n",
+    );
+    await writeFile(
+      join(scratch, "sdk/go/client/operations.generated.go"),
+      "package client\n\nfunc (*Client) Removed(RemovedRequest) {}\n",
     );
     const discoverySample = join(
       scratch,

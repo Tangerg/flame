@@ -5,8 +5,10 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"path/filepath"
 
 	"github.com/Tangerg/flame/plugins/web/internal/capture"
+	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	"github.com/Tangerg/flame/sdk/go/sqljson"
 	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 )
@@ -15,11 +17,14 @@ type store struct{ db framesqlite.Database }
 
 var storedContent = sqljson.New[capture.Content]("content")
 
-func openStore(ctx context.Context, path string) (*store, error) {
-	db, err := framesqlite.OpenSchema(ctx, path, []string{
+func openStore(ctx context.Context, setup backend.Setup, data string) (*store, error) {
+	db, err := framesqlite.OpenSchema(ctx, filepath.Join(data, "pages.db"), []string{
 		`CREATE TABLE IF NOT EXISTS snapshots (position INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, ` + storedContent.Definition() + `)`,
 	})
 	if err != nil {
+		return nil, err
+	}
+	if err := setup.Cleanup("web snapshots", db.Close); err != nil {
 		return nil, err
 	}
 	return &store{db: db}, nil

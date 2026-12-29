@@ -15,6 +15,7 @@ import (
 	rpc "github.com/Tangerg/flame/plugins/a2a/internal/contract"
 	"github.com/Tangerg/flame/plugins/a2a/internal/wire"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
+	"github.com/Tangerg/flame/sdk/go/plugin/backendtest"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
@@ -140,14 +141,14 @@ func (f *remoteFixture) pauseNextDiscovery() *discoveryBarrier {
 	return f.discovery
 }
 
-func newTestConnector(t *testing.T, path string, spec agentSpec) *connector {
+func newTestConnector(t *testing.T, path string, spec agentSpec) (*connector, func()) {
 	t.Helper()
-	c, err := openConnector(t.Context(), path, []agentSpec{spec})
+	setup, stop := backendtest.NewSetup(t)
+	c, err := openConnector(t.Context(), setup, path, []agentSpec{spec})
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = c.db.Close() })
-	return c
+	return c, stop
 }
 
 func inputValue(t *testing.T, value any) framevalue.JSON {
@@ -171,21 +172,19 @@ func testContracts(t *testing.T) rpc.Contracts {
 func TestTaskBindingSurvivesRestartAndCardReplacement(t *testing.T) {
 	remote := newRemoteFixture(t)
 	path := filepath.Join(t.TempDir(), "a2a.db")
-	c := newTestConnector(t, path, remote.spec())
+	c, stop := newTestConnector(t, path, remote.spec())
 	contracts := testContracts(t)
 	input := inputValue(t, wire.SendRequest{Agent: "research", Message: "inspect the project"})
 	original, err := callAgentCommand(t.Context(), c.send, agentCommand(t, contracts.Send.Method().Name(), "send-original", input))
 	if err != nil || original.TaskID != "remote-task" || original.ContextID != "remote-context" || original.State != string(a2a.TaskStateWorking) {
 		t.Fatalf("original send: %+v %v", original, err)
 	}
-	if err := c.db.Close(); err != nil {
-		t.Fatal(err)
-	}
+	stop()
 	remote.mu.Lock()
 	remote.advertised = remote.server.URL + "/replacement"
 	remote.task.Status.State = a2a.TaskStateCompleted
 	remote.mu.Unlock()
-	c = newTestConnector(t, path, remote.spec())
+	c, _ = newTestConnector(t, path, remote.spec())
 	status, err := c.status(t.Context(), wire.TaskRequest{RequestID: original.RequestID})
 	if err != nil || status.State != string(a2a.TaskStateCompleted) {
 		t.Fatalf("status: %+v %v", status, err)
@@ -214,7 +213,7 @@ func TestLostMutationRepliesNeverResend(t *testing.T) {
 		t.Run(method, func(t *testing.T) {
 			remote := newRemoteFixture(t)
 			path := filepath.Join(t.TempDir(), "a2a.db")
-			c := newTestConnector(t, path, remote.spec())
+			c, stop := newTestConnector(t, path, remote.spec())
 			contracts := testContracts(t)
 			input := inputValue(t, wire.SendRequest{Agent: "research", Message: "work"})
 			if method == "CancelTask" {
@@ -235,10 +234,8 @@ func TestLostMutationRepliesNeverResend(t *testing.T) {
 			if result, err := invoke(c); err == nil || result.State != "" {
 				t.Fatalf("lost result claimed a state: %+v %v", result, err)
 			}
-			if err := c.db.Close(); err != nil {
-				t.Fatal(err)
-			}
-			c = newTestConnector(t, path, remote.spec())
+			stop()
+			c, _ = newTestConnector(t, path, remote.spec())
 			if _, err := invoke(c); !errors.Is(err, frame.ErrOutcomeUnknown) {
 				t.Fatalf("pending retry: %v", err)
 			}
@@ -259,7 +256,7 @@ func TestUnreachableAgentRefusesTheSend(t *testing.T) {
 	closed.Close()
 	spec := remote.spec()
 	spec.AllowedRPCOrigins = []string{closed.URL}
-	c := newTestConnector(t, filepath.Join(t.TempDir(), "a2a.db"), spec)
+	c, _ := newTestConnector(t, filepath.Join(t.TempDir(), "a2a.db"), spec)
 	command := agentCommand(t, testContracts(t).Send.Method().Name(), "unreachable", inputValue(t, wire.SendRequest{Agent: "research", Message: "work"}))
 	for range 2 {
 		_, err := callAgentCommand(t.Context(), c.send, command)
@@ -273,7 +270,7 @@ func TestInterruptedDiscoveryLeavesNoRemoteSendToRecover(t *testing.T) {
 	remote := newRemoteFixture(t)
 	barrier := remote.pauseNextDiscovery()
 	path := filepath.Join(t.TempDir(), "a2a.db")
-	c := newTestConnector(t, path, remote.spec())
+	c, stop := newTestConnector(t, path, remote.spec())
 	method := testContracts(t).Send.Method().Name()
 	const id = "interrupted-before-send"
 	input := inputValue(t, wire.SendRequest{Agent: "research", Message: "work"})
@@ -300,10 +297,8 @@ func TestInterruptedDiscoveryLeavesNoRemoteSendToRecover(t *testing.T) {
 	if sends != 0 {
 		t.Fatalf("interrupted discovery sent %d requests", sends)
 	}
-	if err := c.db.Close(); err != nil {
-		t.Fatal(err)
-	}
-	c = newTestConnector(t, path, remote.spec())
+	stop()
+	c, _ = newTestConnector(t, path, remote.spec())
 	result, err := callAgentCommand(t.Context(), c.send, command)
 	if err != nil || result.RequestID != id || result.TaskID != "remote-task" {
 		t.Fatalf("request never dispatched before restart: %+v %v", result, err)
@@ -318,7 +313,7 @@ func TestInterruptedDiscoveryLeavesNoRemoteSendToRecover(t *testing.T) {
 func TestConcurrentDiscoverySharesOneSendReceipt(t *testing.T) {
 	remote := newRemoteFixture(t)
 	barrier := remote.pauseNextDiscovery()
-	c := newTestConnector(t, filepath.Join(t.TempDir(), "a2a.db"), remote.spec())
+	c, _ := newTestConnector(t, filepath.Join(t.TempDir(), "a2a.db"), remote.spec())
 	method := testContracts(t).Send.Method().Name()
 	const id = "concurrent-send"
 	input := inputValue(t, wire.SendRequest{Agent: "research", Message: "work"})
@@ -358,7 +353,7 @@ func TestConcurrentDiscoverySharesOneSendReceipt(t *testing.T) {
 func TestChangedAgentAndWrongRemoteIdentityAreRefused(t *testing.T) {
 	remote := newRemoteFixture(t)
 	path := filepath.Join(t.TempDir(), "a2a.db")
-	c := newTestConnector(t, path, remote.spec())
+	c, stop := newTestConnector(t, path, remote.spec())
 	contracts := testContracts(t)
 	if _, err := callAgentCommand(t.Context(), c.send, agentCommand(t, contracts.Send.Method().Name(), "original", inputValue(t, wire.SendRequest{Agent: "research", Message: "work"}))); err != nil {
 		t.Fatal(err)
@@ -372,12 +367,10 @@ func TestChangedAgentAndWrongRemoteIdentityAreRefused(t *testing.T) {
 	if _, err := callAgentCommand(t.Context(), c.cancel, agentCommand(t, contracts.Cancel.Method().Name(), "wrong-task", inputValue(t, wire.TaskRequest{RequestID: "original"}))); err == nil {
 		t.Fatal("accepted cancellation of another task context")
 	}
-	if err := c.db.Close(); err != nil {
-		t.Fatal(err)
-	}
+	stop()
 	spec := remote.spec()
 	spec.CardURL += "?replacement=true"
-	c = newTestConnector(t, path, spec)
+	c, _ = newTestConnector(t, path, spec)
 	_, err := c.status(t.Context(), wire.TaskRequest{RequestID: "original"})
 	refusal, known := frame.RefusalOf(err)
 	if !known || refusal.Code != "agent_changed" {

@@ -2,7 +2,7 @@ package main
 
 import (
 	"context"
-	"errors"
+	"path/filepath"
 
 	rpc "github.com/Tangerg/flame/plugins/a2a/internal/contract"
 	"github.com/Tangerg/flame/plugins/a2a/internal/wire"
@@ -39,25 +39,26 @@ const (
 
 const contribution = "remote-agents"
 
-func newUnit(connector *connector) (backend.Unit, error) {
-	if connector == nil {
-		return backend.Unit{}, errors.New("a2a: connector is required")
-	}
+func newUnit(data string, specs []agentSpec) (backend.Unit, error) {
 	contracts, err := rpc.NewContracts()
-	if err != nil {
-		return backend.Unit{}, err
-	}
-	tools, err := connector.tools(contracts)
-	if err != nil {
-		return backend.Unit{}, err
-	}
-	methods, err := connector.implementMethods(contracts)
 	if err != nil {
 		return backend.Unit{}, err
 	}
 	return backend.Unit{
 		Contributions: map[string]*plugincontract.Capability{contribution: contracts.Capability},
-		Prepare: func(context.Context, backend.Setup) (backend.Prepared, error) {
+		Prepare: func(ctx context.Context, setup backend.Setup) (backend.Prepared, error) {
+			connector, err := openConnector(ctx, setup, filepath.Join(data, "a2a.db"), specs)
+			if err != nil {
+				return backend.Prepared{}, err
+			}
+			tools, err := connector.tools(contracts)
+			if err != nil {
+				return backend.Prepared{}, err
+			}
+			methods, err := connector.implementMethods(contracts)
+			if err != nil {
+				return backend.Prepared{}, err
+			}
 			return backend.Prepared{
 				Contributions: map[string][]frame.Implementation{contribution: methods},
 				ToolSummary:   toolSummary,

@@ -1,19 +1,16 @@
 package sqlite
 
 import (
-	"context"
 	"fmt"
 
 	"github.com/Tangerg/flame/sdk/go/exactint"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
-	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 )
 
 const dueOrder = "next_run_at, id"
 
-func Open(ctx context.Context, path string) (framesqlite.Database, error) {
-	return framesqlite.OpenSchema(ctx, path, []string{
-		pluginstorage.CommandsSchema,
+func Schema() []string {
+	return []string{
 		pluginstorage.RuntimeTargetSchema,
 		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS schedules (
 			id TEXT PRIMARY KEY,
@@ -55,5 +52,5 @@ func Open(ctx context.Context, path string) (framesqlite.Database, error) {
 		`CREATE UNIQUE INDEX IF NOT EXISTS firings_waiting_occurrence ON firings(schedule_id) WHERE ` + waitingOccurrence,
 		`CREATE INDEX IF NOT EXISTS firings_ended ON firings(schedule_id, fired_at) WHERE capture IS NULL`,
 		`CREATE INDEX IF NOT EXISTS firings_started ON firings(schedule_id, fired_at) WHERE run_id IS NOT NULL`,
-	})
+	}
 }

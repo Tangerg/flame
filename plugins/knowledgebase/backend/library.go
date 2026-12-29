@@ -14,7 +14,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/plugin/researchartifact"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	frame "github.com/Tangerg/frame/sdk/go"
-	"github.com/Tangerg/frame/sdk/go/process"
+	frameprocess "github.com/Tangerg/frame/sdk/go/process"
 )
 
 type embed func(context.Context, []string) (pluginsdk.TextEmbeddings, error)
@@ -38,7 +38,7 @@ func hostEmbedding(host frame.Service) embed {
 
 type artifactSources struct {
 	methods   researchartifact.Methods
-	providers []process.Import
+	providers []frameprocess.Import
 }
 
 type library struct {

@@ -11,18 +11,24 @@ import (
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/knowledge"
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/wire"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
+	"github.com/Tangerg/flame/sdk/go/plugin/backendtest"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 func TestImportPublishesItsOnlyReceiptAndAFailedEmbeddingChangesNothing(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "knowledge.db")
-	store, err := openStore(t.Context(), path)
-	if err != nil {
-		t.Fatal(err)
+	path := filepath.Join(t.TempDir(), databaseFile)
+	open := func() (*store, func()) {
+		t.Helper()
+		setup, closeStore := backendtest.NewSetup(t)
+		storage, err := openStore(t.Context(), setup, path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return storage, closeStore
 	}
-	t.Cleanup(func() { _ = store.db.Close() })
+	store, closeStore := open()
 	var calls atomic.Int32
 	var lost atomic.Bool
 	library, err := newLibrary(store, func(_ context.Context, texts []string) (pluginsdk.TextEmbeddings, error) {
@@ -62,14 +68,8 @@ func TestImportPublishesItsOnlyReceiptAndAFailedEmbeddingChangesNothing(t *testi
 	if err != nil || first.Revision != 1 {
 		t.Fatalf("import = %+v, %v", first, err)
 	}
-	if err := store.db.Close(); err != nil {
-		t.Fatal(err)
-	}
-	reopened, err := openStore(t.Context(), path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = reopened.db.Close() })
+	closeStore()
+	reopened, _ := open()
 	library.store = reopened
 	for range 2 {
 		replayed, err := imported("original", input)

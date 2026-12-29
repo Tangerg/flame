@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/Tangerg/flame/plugins/filewatch/internal/filewatch"
+	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	"github.com/Tangerg/flame/sdk/go/sqljson"
 	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
@@ -26,14 +27,13 @@ var (
 
 type store struct{ db framesqlite.Database }
 
-func openStore(ctx context.Context, path string) (*store, error) {
-	db, err := framesqlite.OpenSchema(ctx, path, []string{
-		pluginstorage.CommandsSchema,
+func openStore(ctx context.Context, setup backend.Setup, path string) (*store, error) {
+	db, err := pluginstorage.Open(ctx, setup, path,
 		configurations.Schema(),
 		pluginstorage.RuntimeTargetSchema,
-		`CREATE TABLE IF NOT EXISTS events (position INTEGER PRIMARY KEY, ` + storedEvent.Definition() + `)`,
-		`CREATE UNIQUE INDEX IF NOT EXISTS events_id ON events(` + eventID + `)`,
-	})
+		`CREATE TABLE IF NOT EXISTS events (position INTEGER PRIMARY KEY, `+storedEvent.Definition()+`)`,
+		`CREATE UNIQUE INDEX IF NOT EXISTS events_id ON events(`+eventID+`)`,
+	)
 	if err != nil {
 		return nil, err
 	}

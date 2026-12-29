@@ -4,12 +4,12 @@ import (
 	"cmp"
 	"context"
 	json "encoding/json/v2"
-	"errors"
 	"fmt"
 
 	"github.com/Tangerg/flame/plugins/web/internal/capture"
 	"github.com/Tangerg/flame/plugins/web/internal/wire"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
+	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	frame "github.com/Tangerg/frame/sdk/go"
 	"github.com/Tangerg/scope/tools/web"
 )
@@ -28,9 +28,21 @@ type research struct {
 	search searchWeb
 }
 
-func newResearch(store *store, fetch fetchPage, search searchWeb) (*research, error) {
-	if store == nil || !store.db.Valid() || fetch == nil || search == nil {
-		return nil, errors.New("web: archive, fetch and search boundaries are required")
+type providerKeys struct{ jina, tavily apiKey }
+
+func openResearch(ctx context.Context, setup backend.Setup, data string, keys providerKeys) (*research, error) {
+	store, err := openStore(ctx, setup, data)
+	if err != nil {
+		return nil, err
+	}
+	client := newProviderHTTPClient()
+	fetch, err := jinaSource(ctx, keys.jina, client)
+	if err != nil {
+		return nil, err
+	}
+	search, err := tavilySource(ctx, keys.tavily, client)
+	if err != nil {
+		return nil, err
 	}
 	return &research{store: store, fetch: fetch, search: search}, nil
 }

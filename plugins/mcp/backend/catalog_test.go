@@ -9,8 +9,8 @@ import (
 
 	"github.com/Tangerg/flame/sdk/go/duration"
 	"github.com/Tangerg/flame/sdk/go/mcpconnector"
+	"github.com/Tangerg/flame/sdk/go/plugin/backendtest"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
-	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
@@ -18,14 +18,15 @@ import (
 func TestDirectoryAndAuthorizationSurviveRestartAndFenceWithdrawnGrants(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "connector.db")
 	now := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
-	open := func() catalog {
-		db, err := framesqlite.OpenSchema(t.Context(), path, []string{pluginstorage.CommandsSchema, entriesSchema, attemptsSchema})
+	open := func() (catalog, func()) {
+		setup, stop := backendtest.NewSetup(t)
+		db, err := pluginstorage.Open(t.Context(), setup, path, entriesSchema, attemptsSchema)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return catalog{db: db, now: func() time.Time { return now }}
+		return catalog{db: db, now: func() time.Time { return now }}, stop
 	}
-	c := open()
+	c, stop := open()
 	name := "files"
 	entry := mcpconnector.Settings{LaunchGrant: "permitted-by-host", Enabled: true, HandshakeMS: duration.PositiveMilliseconds(duration.MaxMilliseconds)}
 	change := func(expect string, replacement *mcpconnector.Settings, want mcpconnector.Decision) {
@@ -90,11 +91,9 @@ func TestDirectoryAndAuthorizationSurviveRestartAndFenceWithdrawnGrants(t *testi
 		t.Fatal("concurrent command superseded original authorization", a)
 	}
 	change(initial.Revision, nil, mcpconnector.Busy)
-	if err := c.db.Close(); err != nil {
-		t.Fatal(err)
-	}
-	c = open()
-	defer c.db.Close()
+	stop()
+	c, _ = open()
+
 	if current() != initial {
 		t.Fatal("directory changed at restart")
 	}

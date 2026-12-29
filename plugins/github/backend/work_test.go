@@ -3,13 +3,11 @@ package main
 import (
 	"context"
 	jsonv1 "encoding/json"
-	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
 	"strings"
-	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -19,6 +17,8 @@ import (
 	"github.com/Tangerg/flame/sdk/go/extension"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
+	"github.com/Tangerg/flame/sdk/go/plugin/backendtest"
+	"github.com/Tangerg/flame/sdk/go/plugin/process"
 	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
@@ -40,37 +40,21 @@ func (u githubUpstream) RoundTrip(request *http.Request) (*http.Response, error)
 
 func openGitHub(t *testing.T, upstream *httptest.Server, database, gitOrigin string) *githubBackend {
 	t.Helper()
-	store, err := openStore(t.Context(), database)
-	if err != nil {
-		t.Fatal(err)
-	}
 	credential, err := newCredential(new("local-github-fixture"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	c, err := newConnector(store, githubUpstream{upstream}, credential)
+	var c *connector
+	unit, err := newUnit(func(ctx context.Context, setup backend.Setup) (*connector, error) {
+		opened, err := openConnector(ctx, setup, database, githubUpstream{upstream}, credential)
+		c = opened
+		return opened, err
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := c.configureReview(); err != nil {
-		t.Fatal(err)
-	}
-	unit, err := newUnit(c)
-	if err != nil {
-		t.Fatal(err)
-	}
-	lifetime := frame.NewLifetime(t.Context())
-	var once sync.Once
-	stop := func() {
-		once.Do(func() {
-			_, closeErr := lifetime.Close(context.Background())
-			if err := errors.Join(closeErr, store.db.Close()); err != nil {
-				t.Error(err)
-			}
-		})
-	}
-	t.Cleanup(stop)
-	prepared, err := unit.Open(t.Context(), backend.Setup{Lifetime: lifetime})
+	setup, stop := backendtest.NewSetup(t)
+	prepared, err := unit.Open(t.Context(), setup)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,11 +67,6 @@ func openGitHub(t *testing.T, upstream *httptest.Server, database, gitOrigin str
 		if c.webhook.port != 0 {
 			interval = time.Hour
 		}
-		ctx := lifetime.Context()
-		closeWebhook, err := c.startReviewWebhook(ctx)
-		if err != nil {
-			t.Fatal(err)
-		}
 		notify := func(ctx context.Context) error {
 			request, err := http.NewRequestWithContext(ctx, http.MethodPost, upstream.URL+"/review-notice", nil)
 			if err != nil {
@@ -99,14 +78,7 @@ func openGitHub(t *testing.T, upstream *httptest.Server, database, gitOrigin str
 			}
 			return response.Body.Close()
 		}
-		if err := lifetime.Go(ctx, func(ctx context.Context) {
-			c.followReviews(ctx, interval, notify)
-			if closeWebhook != nil {
-				if err := closeWebhook(); err != nil {
-					t.Error(err)
-				}
-			}
-		}); err != nil {
+		if err := c.startReviewFollow(setup, interval, notify); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -216,7 +188,7 @@ func githubReceipt[P, R any](t *testing.T, b *githubBackend, method frame.TypedM
 	if err != nil {
 		t.Fatal(err)
 	}
-	receipt, err := read.Query(t.Context(), b.exports[backend.ReceiptsExport], pluginsdk.ReceiptRequest{ID: pluginsdk.CommandID(id), Method: method.Method().Name(), InputDigest: admitted.Digest()})
+	receipt, err := read.Query(t.Context(), b.exports[process.ReceiptsExport], pluginsdk.ReceiptRequest{ID: pluginsdk.CommandID(id), Method: method.Method().Name(), InputDigest: admitted.Digest()})
 	if err != nil {
 		t.Fatal(err)
 	}

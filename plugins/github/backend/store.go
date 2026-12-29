@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 )
@@ -22,8 +23,10 @@ type store struct {
 	data string
 }
 
-func openStore(ctx context.Context, path string) (*store, error) {
-	db, err := framesqlite.OpenSchema(ctx, path, []string{pluginstorage.CommandsSchema, reviewWorkSchema, projectReviewLinksSchema, `CREATE TABLE IF NOT EXISTS responses (key TEXT PRIMARY KEY, etag TEXT NOT NULL, links TEXT NOT NULL, body BLOB NOT NULL, checked_at INTEGER NOT NULL)`})
+func openStore(ctx context.Context, setup backend.Setup, path string) (*store, error) {
+	db, err := pluginstorage.Open(ctx, setup, path, reviewWorkSchema, projectReviewLinksSchema,
+		`CREATE TABLE IF NOT EXISTS responses (key TEXT PRIMARY KEY, etag TEXT NOT NULL, links TEXT NOT NULL, body BLOB NOT NULL, checked_at INTEGER NOT NULL)`,
+	)
 	if err != nil {
 		return nil, err
 	}

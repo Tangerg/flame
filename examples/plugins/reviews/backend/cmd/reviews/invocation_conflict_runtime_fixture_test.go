@@ -55,7 +55,7 @@ func TestInvocationConflictRuntimeFixture(t *testing.T) {
 		mu.Unlock()
 		return nil
 	}
-	unit, err := newUnit(store)
+	unit, err := newUnit(directory)
 	if err != nil {
 		t.Fatal(err)
 	}

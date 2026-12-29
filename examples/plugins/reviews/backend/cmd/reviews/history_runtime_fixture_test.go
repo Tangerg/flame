@@ -55,7 +55,7 @@ SELECT 'history-' || n, method, input_digest, reply FROM ids, commands WHERE id=
 	if err != nil {
 		t.Fatal(err)
 	}
-	unit, err := newUnit(store)
+	unit, err := newUnit(directory)
 	if err != nil {
 		t.Fatal(err)
 	}

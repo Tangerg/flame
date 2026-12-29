@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"path/filepath"
 
 	"github.com/Tangerg/flame/plugins/feedback/backend/observation"
 	"github.com/Tangerg/flame/sdk/go/extension"
@@ -10,7 +11,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
-	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
@@ -26,7 +26,7 @@ func prepareFeedback(in extension.FeedbackDraft) (framevalue.JSON, error) {
 	return in.Payload, nil
 }
 
-func newUnit(db framesqlite.Database) (backend.Unit, error) {
+func newUnit(data string) (backend.Unit, error) {
 	contract, err := pluginsdk.FeedbackContract()
 	if err != nil {
 		return backend.Unit{}, err
@@ -36,19 +36,23 @@ func newUnit(db framesqlite.Database) (backend.Unit, error) {
 		return backend.Unit{}, err
 	}
 	classify := func(err error) (string, bool) { return "invalid_feedback", errors.Is(err, observation.ErrInvalid) }
-	prepare, err := pluginstorage.CommandImplementation(db, prepareMethod, classify, func(_ context.Context, in extension.FeedbackDraft) (pluginstorage.CommandPlan[framevalue.JSON], error) {
-		signal, err := prepareFeedback(in)
-		if err != nil {
-			return pluginstorage.CommandPlan[framevalue.JSON]{}, err
-		}
-		return pluginstorage.NewCommandPlan(signal, nil)
-	})
-	if err != nil {
-		return backend.Unit{}, err
-	}
 	return backend.Unit{
 		Contributions: map[string]*plugincontract.Capability{"feedback": contract},
-		Prepare: func(context.Context, backend.Setup) (backend.Prepared, error) {
+		Prepare: func(ctx context.Context, setup backend.Setup) (backend.Prepared, error) {
+			db, err := pluginstorage.Open(ctx, setup, filepath.Join(data, "commands.db"))
+			if err != nil {
+				return backend.Prepared{}, err
+			}
+			prepare, err := pluginstorage.CommandImplementation(db, prepareMethod, classify, func(_ context.Context, in extension.FeedbackDraft) (pluginstorage.CommandPlan[framevalue.JSON], error) {
+				signal, err := prepareFeedback(in)
+				if err != nil {
+					return pluginstorage.CommandPlan[framevalue.JSON]{}, err
+				}
+				return pluginstorage.NewCommandPlan(signal, nil)
+			})
+			if err != nil {
+				return backend.Prepared{}, err
+			}
 			return backend.Prepared{Contributions: map[string][]frame.Implementation{"feedback": {prepare}}, Receipts: pluginstorage.Receipts(db)}, nil
 		},
 	}, nil

@@ -1,44 +1,25 @@
 package main
 
 import (
-	"context"
-	"errors"
-	"path/filepath"
 	"slices"
-	"sync"
 	"testing"
 
 	"github.com/Tangerg/flame/sdk/go/extension"
-	"github.com/Tangerg/flame/sdk/go/plugin/backend"
+	"github.com/Tangerg/flame/sdk/go/plugin/backendtest"
 	"github.com/Tangerg/flame/sdk/go/plugin/skillprovider"
 	"github.com/Tangerg/flame/sdk/go/skill"
 	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 )
 
-// openProvider prepares the production unit in this process, without a host.
-func openProvider(t *testing.T, path string) (provider frame.Service, closeProvider func()) {
+func openProvider(t *testing.T, data string) (frame.Service, func()) {
 	t.Helper()
-	db, err := openDatabase(t.Context(), path)
+	unit, err := newUnit(data)
 	if err != nil {
 		t.Fatal(err)
 	}
-	lifetime := frame.NewLifetime(t.Context())
-	var once sync.Once
-	closeProvider = func() {
-		once.Do(func() {
-			_, closeErr := lifetime.Close(context.Background())
-			if err := errors.Join(closeErr, db.Close()); err != nil {
-				t.Error(err)
-			}
-		})
-	}
-	t.Cleanup(closeProvider)
-	unit, err := newUnit(db)
-	if err != nil {
-		t.Fatal(err)
-	}
-	prepared, err := unit.Open(t.Context(), backend.Setup{Lifetime: lifetime})
+	setup, closeProvider := backendtest.NewSetup(t)
+	prepared, err := unit.Open(t.Context(), setup)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,8 +42,8 @@ func reviewCall[P, R any](t *testing.T, provider frame.Service, method frame.Typ
 }
 
 func TestReviewsKeepTheirDraftAndDecision(t *testing.T) {
-	db := filepath.Join(t.TempDir(), "reviews.db")
-	owner, closeOwner := openProvider(t, db)
+	data := t.TempDir()
+	owner, closeOwner := openProvider(t, data)
 	propose, _ := skillprovider.ProposeMethod()
 	approve, _ := skillprovider.ApproveMethod()
 	reject, _ := skillprovider.RejectMethod()
@@ -88,7 +69,7 @@ func TestReviewsKeepTheirDraftAndDecision(t *testing.T) {
 		t.Fatal(err)
 	}
 	closeOwner()
-	owner, _ = openProvider(t, db)
+	owner, _ = openProvider(t, data)
 	if _, err := reviewCall(t, owner, reject, "withdraw", extension.Human, current); err == nil {
 		t.Fatal("an approved proposal was rejected")
 	}

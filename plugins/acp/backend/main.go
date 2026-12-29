@@ -1,22 +1,17 @@
 package main
 
 import (
-	"context"
 	"os"
 
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 )
 
-func run(ctx context.Context, data string) error {
+func declare(data string) (backend.Unit, error) {
 	profiles, err := readAgents(os.Getenv("OPENCODE_EXECUTABLE"), os.Getenv("FLAME_ACP_AGENTS"))
 	if err != nil {
-		return err
+		return backend.Unit{}, err
 	}
-	unit, err := newUnit(data, profiles)
-	if err != nil {
-		return err
-	}
-	return backend.Serve(ctx, unit)
+	return newUnit(data, profiles)
 }
 
-func main() { backend.Main(run) }
+func main() { backend.Main(declare) }

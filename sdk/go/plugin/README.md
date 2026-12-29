@@ -11,9 +11,11 @@ business implementation.
 | ------------------ | --------------------------------------------------------- | ----------------------------------------------------------------------- |
 | `plugin`           | `github.com/Tangerg/flame/sdk/go/plugin`                  | Model roles, host methods, Tools and receipts                           |
 | `backend`          | `github.com/Tangerg/flame/sdk/go/plugin/backend`          | Process entry, backend activation and resource cleanup                  |
+| `backendtest`      | `github.com/Tangerg/flame/sdk/go/plugin/backendtest`      | Isolated activations for Go tests                                       |
 | `plugincontract`   | `github.com/Tangerg/flame/sdk/go/plugin/contract`         | Flame capability composition, scope and value points                    |
+| `process`          | `github.com/Tangerg/flame/sdk/go/plugin/process`          | Backend unit ID, import and export slots, environment variables         |
 | `researchartifact` | `github.com/Tangerg/flame/sdk/go/plugin/researchartifact` | Read an accessible Project document revision or retained PDF extraction |
-| `pluginsqlite`     | `github.com/Tangerg/flame/sdk/go/plugin/sqlite`           | [Commands, receipts and state in a private database](sqlite/README.md)  |
+| `pluginstorage`    | `github.com/Tangerg/flame/sdk/go/plugin/sqlite`           | [Commands, receipts and state in a private database](sqlite/README.md)  |
 | `frame`            | `github.com/Tangerg/frame/sdk/go`                         | Typed methods, capabilities, implementations and lifetimes              |
 | `framecall`        | `github.com/Tangerg/frame/sdk/go/call`                    | Invocation, origin, target and identity-conflict values                 |
 | `extension`        | `github.com/Tangerg/flame/sdk/go/extension`               | Flame invocation origins and call/installation scope policy             |
@@ -44,34 +46,40 @@ invoke it, even if a different package republishes the same reference.
 ## Backend unit
 
 ```go
-func main() { backend.Main(run) }
+func main() { backend.Main(newUnit) }
 
-func run(ctx context.Context, data string) error {
-	return backend.Serve(ctx, backend.Unit{
+func newUnit(data string) (backend.Unit, error) {
+	contracts, err := notes.NewContracts()
+	if err != nil {
+		return backend.Unit{}, err
+	}
+	return backend.Unit{
 		Contributions: map[string]*plugincontract.Capability{"notes": contracts.Capability},
 		Prepare: func(ctx context.Context, setup backend.Setup) (backend.Prepared, error) {
-			store, err := openStore(ctx, filepath.Join(data, "notes.db"))
+			db, err := pluginstorage.Open(ctx, setup, filepath.Join(data, "notes.db"), notesSchema)
 			if err != nil {
 				return backend.Prepared{}, err
 			}
-			if err := setup.Cleanup("notes", store.Close); err != nil {
+			methods, err := implementNotes(contracts, db)
+			if err != nil {
 				return backend.Prepared{}, err
 			}
 			return backend.Prepared{
-				Contributions: map[string][]frame.Implementation{"notes": {read, write}},
-				Receipts:      pluginsqlite.Receipts(store.db),
+				Contributions: map[string][]frame.Implementation{"notes": methods},
+				Receipts:      pluginstorage.Receipts(db),
 			}, nil
 		},
-	})
+	}, nil
 }
 ```
 
-`backend.Main` holds the lease on the absolute data directory Runtime passes in
+`backend.Main` takes a function that declares the unit. It serves the unit
+and holds the lease on the absolute data directory Runtime passes in
 `PLUGIN_DATA`, puts the package name from `PLUGIN_NAME` on every log line, and
 cancels on interrupt or termination. Each contribution ID is the declaration's
 contribution ID. `Requirements` declares a requirement slot named by
-`RequirementSlot(contribution, requirement)`; its planned providers arrive in
-`Setup.Requirements`.
+`process.RequirementSlot(contribution, requirement)`. Its planned providers
+arrive in `Setup.Requirements`.
 
 The process sees the variables of the user's account and its configured inputs.
 Start another program with `environment.Account(os.Environ())` from
@@ -99,8 +107,10 @@ admitted only for a backend that declares a background contribution.
 outside a command.
 
 `Unit.Open` prepares the same unit in the calling process and returns the
-exports `Serve` would offer Runtime. Tests use it to drive the production unit
-without a second host.
+exports `Serve` would offer Runtime. In tests, pass the setup returned by
+`setup, stop := backendtest.NewSetup(t)`. The test waits for cleanup on exit.
+To test a restart, call `stop()` before opening the same directory with a
+fresh setup.
 
 ## Contracts
 

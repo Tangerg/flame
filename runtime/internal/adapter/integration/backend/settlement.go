@@ -8,7 +8,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
-	"github.com/Tangerg/flame/sdk/go/plugin/backend"
+	"github.com/Tangerg/flame/sdk/go/plugin/process"
 	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
@@ -160,7 +160,7 @@ func (l *Lease) End(ctx context.Context, method string, input framevalue.Digest)
 		return plugins.CommandEnd{}, err
 	}
 	var receipt pluginsdk.Receipt
-	err = l.read(ctx, backend.ReceiptsExport, func(ctx context.Context, receipts frame.Service) error {
+	err = l.read(ctx, process.ReceiptsExport, func(ctx context.Context, receipts frame.Service) error {
 		var err error
 		receipt, err = get.Query(ctx, receipts, pluginsdk.ReceiptRequest{ID: pluginsdk.CommandID(caller.ID), Method: method, InputDigest: input})
 		return err
