@@ -6,10 +6,9 @@ import (
 	"fmt"
 	"sync"
 
-	"github.com/Tangerg/flame/sdk/go/identity"
-
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/keylock"
+	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
 type titleClaims struct {

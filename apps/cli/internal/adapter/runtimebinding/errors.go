@@ -9,12 +9,11 @@ import (
 	"syscall"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
-	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
-	"github.com/Tangerg/flame/sdk/go/protocol"
-
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/failure"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
+	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 type projectedError struct {

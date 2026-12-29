@@ -15,7 +15,6 @@ import (
 
 	"github.com/Tangerg/flame/plugins/a2a/internal/wire"
 	frame "github.com/Tangerg/frame/sdk/go"
-
 	"github.com/a2aproject/a2a-go/v2/a2a"
 	a2alog "github.com/a2aproject/a2a-go/v2/log"
 )

@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
-
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"

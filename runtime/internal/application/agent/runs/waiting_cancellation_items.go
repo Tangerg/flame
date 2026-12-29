@@ -4,9 +4,8 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/Tangerg/flame/sdk/go/identity"
-
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
+	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
 func (c *Cancellations) loadWaitingCancellationItems(ctx context.Context, plan *waitingCancellationPlan) error {

@@ -14,7 +14,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
-
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/core/chat"
 )

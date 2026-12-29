@@ -7,9 +7,8 @@ import (
 	"slices"
 	"testing"
 
-	"golang.org/x/sys/unix"
-
 	"github.com/Tangerg/flame/sdk/go/protocol"
+	"golang.org/x/sys/unix"
 )
 
 func TestWorkspaceGrepAccountsForUninspectedPaths(t *testing.T) {

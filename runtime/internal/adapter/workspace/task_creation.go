@@ -13,7 +13,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/capture"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 	"github.com/Tangerg/flame/sdk/go/sandbox"
-
 	toolshell "github.com/Tangerg/scope/tools/shell"
 )
 

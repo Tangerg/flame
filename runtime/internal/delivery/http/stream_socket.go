@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
-
 	"github.com/coder/websocket"
 )
 

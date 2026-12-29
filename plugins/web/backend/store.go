@@ -8,7 +8,6 @@ import (
 
 	"github.com/Tangerg/flame/plugins/web/internal/capture"
 	"github.com/Tangerg/flame/sdk/go/sqljson"
-
 	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 )
 

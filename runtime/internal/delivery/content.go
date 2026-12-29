@@ -12,7 +12,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-
 	"github.com/Tangerg/frame/runtime/distribution"
 	"github.com/Tangerg/frame/sdk/go"
 )

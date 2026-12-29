@@ -8,9 +8,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/dustin/go-humanize"
-
 	"github.com/Tangerg/flame/sdk/go/filesystem"
+	"github.com/dustin/go-humanize"
 )
 
 // Read returns the content of one version of the regular file at a resolved

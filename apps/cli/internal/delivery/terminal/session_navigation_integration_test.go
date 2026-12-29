@@ -22,7 +22,6 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
 	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-
 	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/uitest"
 )

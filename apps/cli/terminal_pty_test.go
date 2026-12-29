@@ -35,7 +35,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/question"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
-
 	"github.com/Tangerg/oolong/ui/core/clipboard"
 	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/uitest/ptytest"

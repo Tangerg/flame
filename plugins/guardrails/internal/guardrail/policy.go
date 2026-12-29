@@ -6,9 +6,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/Tangerg/scope/jsonschema"
-
 	"github.com/Tangerg/flame/sdk/go/exactint"
+	"github.com/Tangerg/scope/jsonschema"
 )
 
 var (

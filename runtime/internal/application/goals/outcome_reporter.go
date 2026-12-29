@@ -6,13 +6,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Tangerg/flame/sdk/go/identity"
-
-	"github.com/Tangerg/flame/sdk/go/goalworkflow"
-
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/domain/automation/goal"
 	"github.com/Tangerg/flame/runtime/internal/domain/automation/goalref"
+	"github.com/Tangerg/flame/sdk/go/goalworkflow"
+	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/samber/lo"
 )
 

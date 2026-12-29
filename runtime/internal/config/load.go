@@ -16,7 +16,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/plugin/releasecatalog"
-
 	"github.com/spf13/viper"
 )
 

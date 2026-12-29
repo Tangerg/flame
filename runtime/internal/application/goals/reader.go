@@ -4,9 +4,8 @@ import (
 	"context"
 	"errors"
 
-	"github.com/Tangerg/flame/sdk/go/identity"
-
 	"github.com/Tangerg/flame/runtime/internal/domain/automation/goal"
+	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/samber/lo"
 )
 

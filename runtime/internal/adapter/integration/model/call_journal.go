@@ -12,7 +12,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
-
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	coreinvocation "github.com/Tangerg/scope/core/invocation"
 	"github.com/samber/lo"

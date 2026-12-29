@@ -21,7 +21,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/hook"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
-
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/media"
 )

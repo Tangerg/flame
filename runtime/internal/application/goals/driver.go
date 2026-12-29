@@ -22,7 +22,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/goalworkflow"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
-
 	"github.com/google/uuid"
 	"github.com/samber/lo"
 )

@@ -3,7 +3,6 @@ package bootstrap
 import (
 	"context"
 	"errors"
-	"github.com/Tangerg/scope/models/catalog"
 	"reflect"
 	"testing"
 
@@ -12,8 +11,8 @@ import (
 	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
-
 	"github.com/Tangerg/scope/core/chat"
+	"github.com/Tangerg/scope/models/catalog"
 )
 
 func TestRunUsageCountsTheCallWhoseAnswerWasLost(t *testing.T) {

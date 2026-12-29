@@ -4,12 +4,10 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/samber/lo"
-
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
 	"github.com/Tangerg/flame/sdk/go/builtin"
-
 	toolcontract "github.com/Tangerg/scope/core/tool"
+	"github.com/samber/lo"
 )
 
 const enterDescription = "Switch this session to read-only Plan mode to investigate and propose a plan before changing anything.\n\n" +

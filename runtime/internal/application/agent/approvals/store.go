@@ -4,9 +4,8 @@ import (
 	"context"
 	"time"
 
-	"github.com/Tangerg/flame/sdk/go/identity"
-
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
+	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
 type RuleStore interface {

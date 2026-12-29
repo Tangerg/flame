@@ -12,10 +12,8 @@ import (
 	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/question"
-
-	"github.com/samber/lo"
-
 	toolcontract "github.com/Tangerg/scope/core/tool"
+	"github.com/samber/lo"
 )
 
 const exitDescription = "Ask the user to approve the plan and leave Plan mode.\n\n" +

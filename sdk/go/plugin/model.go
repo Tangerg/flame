@@ -6,9 +6,7 @@ import (
 	"fmt"
 
 	"github.com/Tangerg/flame/sdk/go/extension"
-
 	framecall "github.com/Tangerg/frame/sdk/go/call"
-
 	"github.com/Tangerg/scope/core/chat"
 )
 

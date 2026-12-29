@@ -5,7 +5,6 @@ import (
 	"errors"
 
 	"github.com/Tangerg/flame/sdk/go/protocol"
-
 	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 )
 

@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/sdk/go/protocol"
-
 	"github.com/Tangerg/oolong/ui/core/input"
 )
 

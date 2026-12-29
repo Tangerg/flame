@@ -9,7 +9,6 @@ import (
 	"sync/atomic"
 
 	"github.com/Tangerg/flame/sdk/go/protocol"
-
 	frame "github.com/Tangerg/frame/sdk/go"
 	"github.com/Tangerg/scope/httpguard"
 )

@@ -21,7 +21,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/question"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
-
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )

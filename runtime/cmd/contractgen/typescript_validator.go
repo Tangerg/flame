@@ -7,11 +7,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/Tangerg/flame/sdk/go/wiregen"
-
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/delivery/dispatch"
 	runtimehttp "github.com/Tangerg/flame/runtime/internal/delivery/http"
+	"github.com/Tangerg/flame/sdk/go/wiregen"
 )
 
 const unconstrainedCheck = "anything"

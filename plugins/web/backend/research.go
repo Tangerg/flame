@@ -6,12 +6,11 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
-	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 
 	"github.com/Tangerg/flame/plugins/web/internal/capture"
 	"github.com/Tangerg/flame/plugins/web/internal/wire"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	frame "github.com/Tangerg/frame/sdk/go"
-
 	"github.com/Tangerg/scope/tools/web"
 )
 

@@ -4,9 +4,8 @@ import (
 	json "encoding/json/v2"
 	"errors"
 
-	"github.com/Tangerg/scope/core/content"
-
 	"github.com/Tangerg/scope/core/chat"
+	"github.com/Tangerg/scope/core/content"
 	"github.com/Tangerg/scope/core/media"
 )
 

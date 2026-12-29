@@ -19,10 +19,8 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/mcpconnector"
 	connectormcp "github.com/Tangerg/flame/sdk/go/plugin/mcpconnector"
-
-	frame "github.com/Tangerg/frame/sdk/go"
-
 	framehost "github.com/Tangerg/frame/runtime/host"
+	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	"github.com/samber/lo"
 )

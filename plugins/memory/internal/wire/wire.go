@@ -3,10 +3,9 @@ package wire
 import (
 	"time"
 
-	"github.com/Tangerg/scope/jsonschema"
-
 	"github.com/Tangerg/flame/plugins/memory/internal/agentmemory"
 	"github.com/Tangerg/flame/sdk/go/exactint"
+	"github.com/Tangerg/scope/jsonschema"
 )
 
 const (

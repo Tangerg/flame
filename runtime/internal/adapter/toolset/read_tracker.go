@@ -3,9 +3,8 @@ package toolset
 import (
 	"sync"
 
-	"github.com/Tangerg/flame/sdk/go/identity"
-
 	"github.com/Tangerg/flame/sdk/go/filesystem"
+	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
 type readTracker struct {

@@ -10,10 +10,9 @@ import (
 
 	"github.com/Tangerg/flame/plugins/a2a/internal/wire"
 	"github.com/Tangerg/flame/sdk/go/identity"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	scopea2a "github.com/Tangerg/scope/a2a"
 	"github.com/Tangerg/scope/httpguard"
-
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 type agentSpec struct {

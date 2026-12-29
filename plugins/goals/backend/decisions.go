@@ -3,9 +3,8 @@ package main
 import (
 	"strings"
 
-	"github.com/Tangerg/flame/sdk/go/runoutcome"
-
 	"github.com/Tangerg/flame/sdk/go/goalworkflow"
+	"github.com/Tangerg/flame/sdk/go/runoutcome"
 )
 
 func decide(request goalworkflow.Request) goalworkflow.Decision {

@@ -8,9 +8,8 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/sdk/go/identity"
-	"github.com/Tangerg/scope/httpguard"
-
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
+	"github.com/Tangerg/scope/httpguard"
 )
 
 var ErrOAuthSessionSuperseded = errors.New("mcpserver: oauth session superseded")

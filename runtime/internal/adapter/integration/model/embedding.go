@@ -10,7 +10,6 @@ import (
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
-
 	"github.com/Tangerg/scope/core/embedding"
 	corevector "github.com/Tangerg/scope/core/vector"
 	otelembedding "github.com/Tangerg/scope/otel/embedding"

@@ -5,12 +5,10 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/Tangerg/flame/sdk/go/identity"
-
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
-
+	"github.com/Tangerg/flame/sdk/go/identity"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 

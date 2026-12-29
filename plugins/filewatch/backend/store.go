@@ -6,10 +6,8 @@ import (
 	"fmt"
 
 	"github.com/Tangerg/flame/plugins/filewatch/internal/filewatch"
-
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	"github.com/Tangerg/flame/sdk/go/sqljson"
-
 	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 )
 

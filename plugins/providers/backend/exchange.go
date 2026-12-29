@@ -11,14 +11,12 @@ import (
 	"strconv"
 	"time"
 
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
+	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
 	frame "github.com/Tangerg/frame/sdk/go"
-
 	"github.com/Tangerg/scope/core/chat"
 	coreinvocation "github.com/Tangerg/scope/core/invocation"
 	"github.com/Tangerg/scope/httpguard"
-
-	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
-	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
 )
 
 // gateway answers each request with a client built from the connection that the

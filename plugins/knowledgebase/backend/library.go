@@ -8,13 +8,12 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	frame "github.com/Tangerg/frame/sdk/go"
-
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/knowledge"
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/wire"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/researchartifact"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
+	frame "github.com/Tangerg/frame/sdk/go"
 	"github.com/Tangerg/frame/sdk/go/process"
 )
 

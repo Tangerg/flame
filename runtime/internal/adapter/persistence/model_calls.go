@@ -14,7 +14,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/instant"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
-
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/core/chat"
 )

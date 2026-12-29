@@ -9,13 +9,12 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/spf13/fileflow"
-	"github.com/spf13/pathologize"
-
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/filesystem/localfile"
 	"github.com/Tangerg/flame/apps/cli/internal/application/agent/session"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+	"github.com/spf13/fileflow"
+	"github.com/spf13/pathologize"
 )
 
 const (

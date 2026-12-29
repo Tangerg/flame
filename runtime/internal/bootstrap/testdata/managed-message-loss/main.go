@@ -15,11 +15,9 @@ import (
 	"sync"
 	"syscall"
 
-	frame "github.com/Tangerg/frame/sdk/go"
-
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
-
+	frame "github.com/Tangerg/frame/sdk/go"
 	framewire "github.com/Tangerg/frame/sdk/go/wire"
 )
 

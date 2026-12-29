@@ -8,7 +8,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
-
 	framehost "github.com/Tangerg/frame/runtime/host"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )

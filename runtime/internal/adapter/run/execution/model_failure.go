@@ -7,7 +7,6 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
-
 	scoperun "github.com/Tangerg/scope/agent/run"
 	coreinvocation "github.com/Tangerg/scope/core/invocation"
 )

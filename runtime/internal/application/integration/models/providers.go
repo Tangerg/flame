@@ -16,7 +16,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
-
 	"github.com/Tangerg/scope/models/catalog"
 	"go.opentelemetry.io/otel/trace"
 )

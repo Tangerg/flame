@@ -22,7 +22,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-
 	"golang.org/x/sys/unix"
 )
 

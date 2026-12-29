@@ -7,7 +7,6 @@ import (
 	"encoding/hex"
 
 	"github.com/Tangerg/flame/sdk/go/extension"
-
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	"github.com/google/uuid"
 )

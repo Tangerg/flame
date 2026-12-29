@@ -1,11 +1,11 @@
 package mcpconnector
 
 import (
+	"sync"
+
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/mcpconnector"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-	"sync"
-
 	frame "github.com/Tangerg/frame/sdk/go"
 )
 

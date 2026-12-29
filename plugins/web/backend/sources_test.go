@@ -8,10 +8,9 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/Tangerg/scope/httpguard"
 	"github.com/Tangerg/scope/tools/web"
 	"github.com/Tangerg/scope/tools/web/jina"
-
-	"github.com/Tangerg/scope/httpguard"
 )
 
 type diagnosticCause interface {

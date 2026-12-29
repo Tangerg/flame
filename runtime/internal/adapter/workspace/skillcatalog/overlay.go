@@ -14,7 +14,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/skilldocument"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 	"github.com/Tangerg/flame/sdk/go/skill"
-
 	skillspec "github.com/Tangerg/scope/skills"
 )
 

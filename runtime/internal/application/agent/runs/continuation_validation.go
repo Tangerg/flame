@@ -5,10 +5,9 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/Tangerg/flame/sdk/go/identity"
-
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
+	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
 func (p Pending) ValidateProjection(values []run.Run, items []transcript.Item) error {

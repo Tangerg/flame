@@ -3,13 +3,13 @@ package bootstrap
 import (
 	"errors"
 	"fmt"
-	workspaceadapter "github.com/Tangerg/flame/runtime/internal/adapter/workspace"
 	"os"
 	"testing"
 	"time"
 
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
+	workspaceadapter "github.com/Tangerg/flame/runtime/internal/adapter/workspace"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"

@@ -9,7 +9,6 @@ import (
 	rpc "github.com/Tangerg/flame/plugins/memory/internal/contract"
 	"github.com/Tangerg/flame/plugins/memory/internal/sqlite"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
-
 	frame "github.com/Tangerg/frame/sdk/go"
 )
 

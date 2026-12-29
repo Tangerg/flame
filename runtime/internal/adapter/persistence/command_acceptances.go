@@ -7,12 +7,11 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/Tangerg/flame/sdk/go/identity"
-	"github.com/Tangerg/flame/sdk/go/sqljson"
-
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
+	"github.com/Tangerg/flame/sdk/go/identity"
+	"github.com/Tangerg/flame/sdk/go/sqljson"
 )
 
 var acceptedSteer = sqljson.New[[]transcript.ContentBlock]("steer_input").OrNull()

@@ -6,8 +6,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/Tangerg/flame/sdk/go/identity"
-
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/pluginservices"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	builtinadapter "github.com/Tangerg/flame/runtime/internal/adapter/toolset/builtin"
@@ -24,6 +22,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
+	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/sandbox"
 	framehost "github.com/Tangerg/frame/runtime/host"
 )

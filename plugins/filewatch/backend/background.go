@@ -8,12 +8,10 @@ import (
 
 	"github.com/Tangerg/flame/plugins/filewatch/internal/filewatch"
 	"github.com/Tangerg/flame/plugins/filewatch/internal/wire"
-
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-
 	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 )

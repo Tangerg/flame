@@ -23,7 +23,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
-
 	"github.com/Tangerg/scope/agent/interaction"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )

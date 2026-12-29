@@ -6,12 +6,10 @@ import (
 	"slices"
 	"time"
 
-	"github.com/Tangerg/scope/core/chat"
-
-	frame "github.com/Tangerg/frame/sdk/go"
-
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
+	frame "github.com/Tangerg/frame/sdk/go"
+	"github.com/Tangerg/scope/core/chat"
 )
 
 const (

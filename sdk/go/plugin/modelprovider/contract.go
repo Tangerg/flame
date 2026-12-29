@@ -10,7 +10,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/extension"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-
 	frame "github.com/Tangerg/frame/sdk/go"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/embedding"

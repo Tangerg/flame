@@ -8,10 +8,9 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/Tangerg/flame/sdk/go/identity"
-
 	"github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
+	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
 // Only work in the tree advances activity. Edits to metadata do not.

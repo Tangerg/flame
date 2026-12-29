@@ -23,7 +23,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
-
 	"github.com/Tangerg/scope/models/catalog"
 )
 

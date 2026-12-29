@@ -15,7 +15,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	"github.com/Tangerg/flame/sdk/go/plugin/process"
-
 	frame "github.com/Tangerg/frame/sdk/go"
 	"github.com/Tangerg/frame/sdk/go/contractgen"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"

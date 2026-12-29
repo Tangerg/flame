@@ -10,9 +10,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/fsnotify/fsnotify"
-
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
+	"github.com/fsnotify/fsnotify"
 )
 
 const observationDelay = 100 * time.Millisecond

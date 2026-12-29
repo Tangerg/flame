@@ -4,11 +4,10 @@ import (
 	"context"
 	"errors"
 
-	frame "github.com/Tangerg/frame/sdk/go"
-
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
+	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 const contribution = "model-provider"

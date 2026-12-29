@@ -6,7 +6,6 @@ import (
 
 	"github.com/Tangerg/flame/sdk/go/exactint"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
-
 	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 )
 

@@ -7,11 +7,10 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/Tangerg/flame/runtime/internal/domain/annotation"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/sqljson"
-
-	"github.com/Tangerg/flame/runtime/internal/domain/annotation"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 

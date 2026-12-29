@@ -6,11 +6,10 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/Tangerg/flame/sdk/go/wiregen"
-
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/delivery/dispatch"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+	"github.com/Tangerg/flame/sdk/go/wiregen"
 )
 
 const openrpcVersion = "1.3.2"

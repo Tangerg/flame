@@ -3,10 +3,9 @@ package execution
 import (
 	"errors"
 
-	"github.com/Tangerg/flame/sdk/go/identity"
-
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset"
 	"github.com/Tangerg/flame/runtime/internal/infra/shell"
+	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
 type TransientSessionState struct {

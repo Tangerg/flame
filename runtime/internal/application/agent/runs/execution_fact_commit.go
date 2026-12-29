@@ -9,7 +9,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/completion"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/sdk/go/identity"
-
 	"github.com/samber/lo"
 )
 

@@ -8,7 +8,6 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/sdk/go/identity"
-
 	scoperun "github.com/Tangerg/scope/agent/run"
 )
 

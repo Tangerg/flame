@@ -5,7 +5,6 @@ import (
 	"fmt"
 
 	"github.com/Tangerg/flame/sdk/go/identity"
-
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 

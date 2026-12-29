@@ -12,7 +12,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-
 	"github.com/Tangerg/frame/runtime/distribution"
 )
 

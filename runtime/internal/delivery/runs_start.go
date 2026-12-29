@@ -19,7 +19,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-
 	frame "github.com/Tangerg/frame/sdk/go"
 )
 

@@ -4,11 +4,10 @@ import (
 	"context"
 	"errors"
 
-	frame "github.com/Tangerg/frame/sdk/go"
-
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/knowledge"
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/wire"
 	"github.com/Tangerg/flame/sdk/go/plugin/researchartifact"
+	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 var errPDFTruncated = errors.New("knowledge base: the selected render has truncated text")

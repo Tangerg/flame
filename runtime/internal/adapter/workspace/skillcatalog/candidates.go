@@ -7,11 +7,10 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/Tangerg/flame/sdk/go/skill"
-	"github.com/samber/lo"
-
 	"github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/sdk/go/plugin/skillprovider"
+	"github.com/Tangerg/flame/sdk/go/skill"
+	"github.com/samber/lo"
 )
 
 type Discover func(context.Context, skillprovider.Candidates) (skillprovider.Catalog, error)

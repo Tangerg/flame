@@ -15,7 +15,6 @@ import (
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-
 	"github.com/Tangerg/scope/models/catalog"
 )
 

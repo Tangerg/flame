@@ -4,9 +4,8 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/Tangerg/flame/sdk/go/identity"
-
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/knowledge"
+	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
 var errHumanRequired = errors.New("knowledge base: a person must submit this change")

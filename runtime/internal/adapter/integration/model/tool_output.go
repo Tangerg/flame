@@ -3,9 +3,8 @@ package model
 import (
 	"strings"
 
-	toolcontract "github.com/Tangerg/scope/core/tool"
-
 	"github.com/Tangerg/scope/core/content"
+	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
 func renderToolOutput(output toolcontract.Output) string {

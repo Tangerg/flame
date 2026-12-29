@@ -17,7 +17,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/plugin/codemode"
-
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 

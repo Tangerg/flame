@@ -7,7 +7,6 @@ import (
 	"sync"
 
 	backendadapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
-
 	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/core/chat"

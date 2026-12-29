@@ -5,7 +5,6 @@ import (
 	"fmt"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
-
 	framehost "github.com/Tangerg/frame/runtime/host"
 )
 

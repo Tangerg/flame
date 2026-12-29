@@ -11,7 +11,6 @@ import (
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	connectormcp "github.com/Tangerg/flame/sdk/go/plugin/mcpconnector"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
-
 	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 	frame "github.com/Tangerg/frame/sdk/go"
 )

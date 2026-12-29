@@ -10,7 +10,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/domain/skills"
 	"github.com/Tangerg/flame/sdk/go/plugin/skillprovider"
-
 	frame "github.com/Tangerg/frame/sdk/go"
 	skillspec "github.com/Tangerg/scope/skills"
 	"github.com/samber/lo"

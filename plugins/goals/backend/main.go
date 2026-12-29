@@ -7,7 +7,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	goalcontract "github.com/Tangerg/flame/sdk/go/plugin/goalworkflow"
-
 	frame "github.com/Tangerg/frame/sdk/go"
 )
 

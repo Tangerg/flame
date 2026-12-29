@@ -6,10 +6,9 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/Tangerg/flame/sdk/go/identity"
-
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/sdk/go/identity"
 	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 )
 

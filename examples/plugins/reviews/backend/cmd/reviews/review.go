@@ -4,7 +4,6 @@ import (
 	"errors"
 
 	reviews "github.com/Tangerg/flame/examples/plugins/reviews/backend/contract"
-
 	"github.com/Tangerg/flame/sdk/go/exactint"
 )
 

@@ -10,7 +10,6 @@ import (
 
 	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/plugin/codemode"
-
 	"modernc.org/quickjs"
 )
 

@@ -3,9 +3,8 @@ package sessions
 import (
 	"context"
 
-	"github.com/Tangerg/flame/sdk/go/identity"
-
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
 // A successful acquisition returns the gate's idempotent release function.

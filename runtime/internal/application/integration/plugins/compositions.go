@@ -14,7 +14,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-
 	framehost "github.com/Tangerg/frame/runtime/host"
 	"github.com/samber/lo"
 )

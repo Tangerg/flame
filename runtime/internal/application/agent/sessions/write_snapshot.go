@@ -4,7 +4,6 @@ import (
 	"slices"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
-
 	"github.com/Tangerg/scope/core/chat"
 )
 

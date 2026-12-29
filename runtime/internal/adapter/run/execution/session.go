@@ -17,7 +17,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/keylock"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
-
 	scoperun "github.com/Tangerg/scope/agent/run"
 	otelagent "github.com/Tangerg/scope/otel/agent"
 )

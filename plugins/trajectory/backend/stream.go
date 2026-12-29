@@ -9,7 +9,6 @@ import (
 
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-
 	frame "github.com/Tangerg/frame/sdk/go"
 )
 

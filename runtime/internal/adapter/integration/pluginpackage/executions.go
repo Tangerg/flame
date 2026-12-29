@@ -8,7 +8,6 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
-
 	"github.com/Tangerg/frame/runtime/distribution"
 	"github.com/Tangerg/frame/runtime/managed"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"

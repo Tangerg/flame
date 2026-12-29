@@ -21,7 +21,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
-
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 

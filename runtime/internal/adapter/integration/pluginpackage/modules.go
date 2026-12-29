@@ -10,7 +10,6 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
-
 	"github.com/Tangerg/frame/runtime/distribution"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )

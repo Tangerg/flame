@@ -8,13 +8,12 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/Tangerg/flame/sdk/go/skill"
-
 	"github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/directoryid"
 	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/skilldocument"
+	"github.com/Tangerg/flame/sdk/go/skill"
 	skillspec "github.com/Tangerg/scope/skills"
 )
 

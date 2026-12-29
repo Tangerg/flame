@@ -8,9 +8,8 @@ import (
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-	"github.com/samber/lo"
-
 	framecall "github.com/Tangerg/frame/sdk/go/call"
+	"github.com/samber/lo"
 )
 
 // ErrPending reports a firing that Runtime has not decided yet.

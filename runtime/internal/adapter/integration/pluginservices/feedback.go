@@ -6,7 +6,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
-
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 

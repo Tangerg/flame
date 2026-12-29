@@ -7,7 +7,6 @@ import (
 
 	"github.com/Tangerg/flame/sdk/go/plugin/skillprovider"
 	"github.com/Tangerg/flame/sdk/go/skill"
-
 	frame "github.com/Tangerg/frame/sdk/go"
 )
 

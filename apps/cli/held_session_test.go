@@ -10,13 +10,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Tangerg/acp"
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/runtimebinding"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
-
-	"github.com/Tangerg/acp"
 	"github.com/Tangerg/oolong/ui/uitest/ptytest"
 )
 

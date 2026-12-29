@@ -7,10 +7,8 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/plugins/filewatch/internal/filewatch"
-
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 )
 

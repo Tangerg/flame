@@ -6,9 +6,8 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/Tangerg/flame/sdk/go/identity"
-
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
+	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
 type ExecutorCheckpointStore struct{ db *database }

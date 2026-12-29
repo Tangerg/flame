@@ -5,13 +5,12 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"github.com/Tangerg/flame/runtime/internal/application/agent/approvals"
-	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"strings"
 
-	"github.com/Tangerg/flame/sdk/go/identity"
-
+	"github.com/Tangerg/flame/runtime/internal/application/agent/approvals"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
+	"github.com/Tangerg/flame/runtime/internal/domain/session"
+	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
 type ModeStore struct{ db *database }

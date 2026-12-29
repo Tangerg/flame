@@ -6,11 +6,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/Tangerg/flame/sdk/go/wiregen"
-
-	"github.com/Tangerg/flame/sdk/go/protocol"
-
 	"github.com/Tangerg/flame/runtime/internal/delivery/dispatch"
+	"github.com/Tangerg/flame/sdk/go/protocol"
+	"github.com/Tangerg/flame/sdk/go/wiregen"
 )
 
 func restrictAllowedValues(node *wiregen.Schema, owner reflect.Type, sets []dispatch.AllowedValueSet) {

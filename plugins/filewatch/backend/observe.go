@@ -8,9 +8,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/plugins/filewatch/internal/filewatch"
-
 	"github.com/Tangerg/flame/sdk/go/protocol"
-
 	"github.com/google/uuid"
 )
 

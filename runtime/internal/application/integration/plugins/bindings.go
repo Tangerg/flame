@@ -13,7 +13,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-
 	framehost "github.com/Tangerg/frame/runtime/host"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )

@@ -4,10 +4,9 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/Tangerg/flame/sdk/go/identity"
-
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/domain/session/plan"
+	"github.com/Tangerg/flame/sdk/go/identity"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 

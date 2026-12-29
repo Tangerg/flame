@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/sdk/go/protocol"
-
 	"github.com/Tangerg/scope/httpguard"
 )
 

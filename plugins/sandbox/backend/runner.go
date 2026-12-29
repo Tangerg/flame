@@ -8,7 +8,6 @@ import (
 	scriptsandbox "github.com/Tangerg/flame/plugins/sandbox/internal/sandbox"
 	"github.com/Tangerg/flame/plugins/sandbox/internal/wire"
 	"github.com/Tangerg/flame/sdk/go/sandbox"
-
 	toolshell "github.com/Tangerg/scope/tools/shell"
 )
 

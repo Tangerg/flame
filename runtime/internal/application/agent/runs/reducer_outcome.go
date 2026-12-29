@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
-
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 

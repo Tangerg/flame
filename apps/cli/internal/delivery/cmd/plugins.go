@@ -7,7 +7,6 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-
 	"github.com/spf13/cobra"
 )
 

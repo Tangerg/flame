@@ -1,10 +1,11 @@
 package researchartifact
 
 import (
+	"sync"
+
 	"github.com/Tangerg/flame/sdk/go/extension"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	frame "github.com/Tangerg/frame/sdk/go"
-	"sync"
 )
 
 type Request struct {

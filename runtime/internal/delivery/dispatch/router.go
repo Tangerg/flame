@@ -8,7 +8,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-
 	"github.com/Tangerg/go-sdk/jsonrpc"
 )
 

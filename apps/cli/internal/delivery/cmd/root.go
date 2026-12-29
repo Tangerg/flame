@@ -11,7 +11,6 @@ import (
 	"github.com/Tangerg/acp"
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/filesystem/localfile"
 	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
-
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"

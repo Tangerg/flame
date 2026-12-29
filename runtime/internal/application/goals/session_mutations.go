@@ -7,10 +7,9 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/Tangerg/flame/sdk/go/identity"
-
 	"github.com/Tangerg/flame/runtime/internal/keylock"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
+	"github.com/Tangerg/flame/sdk/go/identity"
 	"go.opentelemetry.io/otel/trace"
 )
 

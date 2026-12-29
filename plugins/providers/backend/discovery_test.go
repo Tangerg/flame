@@ -7,9 +7,8 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/Tangerg/scope/httpguard"
-
 	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
+	"github.com/Tangerg/scope/httpguard"
 )
 
 func TestListRemoteModelsBlocksCredentialRedirectAcrossOrigins(t *testing.T) {

@@ -8,10 +8,9 @@ import (
 	"runtime/debug"
 	"time"
 
-	"github.com/samber/lo"
-
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	"github.com/Tangerg/frame/sdk/go"
+	"github.com/samber/lo"
 )
 
 const maxRecoveryRetry = 30 * time.Second

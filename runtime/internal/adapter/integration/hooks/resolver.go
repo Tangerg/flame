@@ -16,7 +16,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/hook"
 	"github.com/Tangerg/flame/sdk/go/plugin/hookprovider"
 	"github.com/Tangerg/flame/sdk/go/repository"
-
 	"github.com/samber/lo"
 )
 

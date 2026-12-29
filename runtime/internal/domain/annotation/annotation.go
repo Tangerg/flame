@@ -7,7 +7,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/instant"
-
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 

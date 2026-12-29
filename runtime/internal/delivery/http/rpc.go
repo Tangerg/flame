@@ -18,7 +18,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/delivery/dispatch"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-
 	"github.com/Tangerg/go-sdk/jsonrpc"
 )
 

@@ -3,7 +3,6 @@ package runs
 import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
-
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 

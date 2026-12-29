@@ -14,7 +14,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	"github.com/Tangerg/flame/sdk/go/plugin/packagefile"
-
 	"github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )

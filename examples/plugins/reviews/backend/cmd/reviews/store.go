@@ -9,7 +9,6 @@ import (
 	reviews "github.com/Tangerg/flame/examples/plugins/reviews/backend/contract"
 	"github.com/Tangerg/flame/sdk/go/exactint"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
-
 	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 	frame "github.com/Tangerg/frame/sdk/go"
 )

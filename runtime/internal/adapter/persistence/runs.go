@@ -11,7 +11,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/automation/goal"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/sdk/go/identity"
-
 	modernsqlite "modernc.org/sqlite"
 	sqlite3lib "modernc.org/sqlite/lib"
 )

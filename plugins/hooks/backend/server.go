@@ -4,15 +4,13 @@ import (
 	"context"
 	"errors"
 
-	frame "github.com/Tangerg/frame/sdk/go"
-
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	"github.com/Tangerg/flame/sdk/go/plugin/hookprovider"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
-
 	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
+	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 const contribution = "hook-provider"

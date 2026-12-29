@@ -1,11 +1,11 @@
 package bootstrap
 
 import (
-	workspaceadapter "github.com/Tangerg/flame/runtime/internal/adapter/workspace"
 	"strings"
 	"testing"
 	"time"
 
+	workspaceadapter "github.com/Tangerg/flame/runtime/internal/adapter/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"

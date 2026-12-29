@@ -17,9 +17,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
-
 	"github.com/Tangerg/flame/plugins/github/internal/wire"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	frame "github.com/Tangerg/frame/sdk/go"
 )
 

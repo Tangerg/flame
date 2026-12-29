@@ -5,7 +5,6 @@ import (
 	"reflect"
 
 	"github.com/Tangerg/flame/sdk/go/protocol"
-
 	frame "github.com/Tangerg/frame/sdk/go"
 )
 

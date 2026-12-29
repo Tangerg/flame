@@ -4,7 +4,6 @@ import (
 	"github.com/Tangerg/flame/plugins/a2a/internal/wire"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-
 	frame "github.com/Tangerg/frame/sdk/go"
 )
 

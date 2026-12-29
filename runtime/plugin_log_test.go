@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"database/sql"
 	"errors"
-	framecall "github.com/Tangerg/frame/sdk/go/call"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -17,6 +16,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/plugin/process"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+	framecall "github.com/Tangerg/frame/sdk/go/call"
 )
 
 // A client learns only that a plugin is unavailable. The person who has to repair

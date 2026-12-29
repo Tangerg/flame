@@ -7,9 +7,8 @@ import (
 	"fmt"
 	"time"
 
-	frame "github.com/Tangerg/frame/sdk/go"
-
 	"github.com/Tangerg/flame/runtime/internal/keylock"
+	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 var (

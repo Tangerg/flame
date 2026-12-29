@@ -12,14 +12,12 @@ import (
 	"log/slog"
 	"time"
 
-	frame "github.com/Tangerg/frame/sdk/go"
-
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/project"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-
+	frame "github.com/Tangerg/frame/sdk/go"
 	"go.opentelemetry.io/otel/trace"
 )
 

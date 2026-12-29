@@ -5,9 +5,8 @@ import (
 	"errors"
 	"path/filepath"
 
-	"github.com/Tangerg/flame/sdk/go/plugin/backend"
-
 	"github.com/Tangerg/flame/plugins/schedules/internal/sqlite"
+	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 )
 
 const toolSummary = "Create and manage recurring schedules that start new agent sessions automatically."

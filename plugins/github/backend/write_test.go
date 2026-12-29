@@ -13,7 +13,6 @@ import (
 
 	rpc "github.com/Tangerg/flame/plugins/github/internal/contract"
 	"github.com/Tangerg/flame/plugins/github/internal/wire"
-
 	frame "github.com/Tangerg/frame/sdk/go"
 )
 

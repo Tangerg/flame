@@ -10,10 +10,9 @@ import (
 	"github.com/Tangerg/flame/sdk/go/plugin/runmaintenance"
 	"github.com/Tangerg/flame/sdk/go/plugin/skillprovider"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
-	"github.com/Tangerg/scope/core/chatclient"
-
 	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 	frame "github.com/Tangerg/frame/sdk/go"
+	"github.com/Tangerg/scope/core/chatclient"
 )
 
 const (

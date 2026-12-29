@@ -6,9 +6,8 @@ import (
 	"errors"
 	"slices"
 
-	scoperun "github.com/Tangerg/scope/agent/run"
-
 	"github.com/Tangerg/flame/sdk/go/identity"
+	scoperun "github.com/Tangerg/scope/agent/run"
 )
 
 var (

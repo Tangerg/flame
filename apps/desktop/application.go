@@ -6,7 +6,6 @@ import (
 
 	"github.com/Tangerg/flame/apps/desktop/internal/bridge"
 	"github.com/Tangerg/flame/packages/local-runtime/webassets"
-
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 

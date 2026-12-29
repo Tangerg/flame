@@ -7,10 +7,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/Tangerg/flame/sdk/go/wiregen"
-
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+	"github.com/Tangerg/flame/sdk/go/wiregen"
 )
 
 const tsMethodsFileName = "wire.methods.generated.ts"
