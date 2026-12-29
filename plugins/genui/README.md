@@ -44,14 +44,19 @@ embedded calculations. For a template containing only literal text and
 paths, use the SDK's `formatString`. Use ordinary Express calls for math.
 
 Keep summaries stable. Put the changing conclusion in the same surface
-as its inputs. Each task page supplies an example and the extra
-signatures needed for that job. Names can recur across tasks.
+as its inputs. A task page includes the supporting views, examples and signatures
+for that interaction. For a sampled curve, the plot page covers both
+the initial reading and an explicit sortable sample table. For supplied
+records, the explore page covers the filter, total, table and chart.
+Keep local calculations in the same view. A chat follow-up needs no
+operation discovery. Names can recur across tasks.
 Their sole definitions live in the renderer catalog.
 Run `make generate` to refresh the Skill. The SDK's Express rules supply
 argument, identifier and escape conventions. Its pruning transforms scope
 each reference. The build reads ordered component properties from the
-SDK's experimental catalog inspector and function arguments from the
-catalog document. Check these against the official signatures on upgrades.
+SDK's experimental catalog inspector. The catalog document supplies function
+arguments and the fields of each Diagram shape, including which are required.
+Check these against the official signatures on upgrades.
 A star marks literal structure. Examples must pass the strict
 processor with only the core and the current page available. The same
 admission policy applies at render time.
@@ -72,7 +77,10 @@ the fence to [GenUIBlock](component/component.tsx). [ExpressBlock](contracts/exp
 feeds appended text to the SDK's Express stream with `wrapped: false`.
 The host owns the Markdown boundary. The SDK emits v1.0 messages. Each
 block creates its own surface and updates its components and data.
-Model instructions cannot grant permission for any message or action.
+The installed source reuses the read-only React catalog for each display
+locale. It never shares a processor, action controller or mutable data
+between blocks. Model instructions cannot grant permission for any
+message or action.
 The SDK's RendererState owns
 the declared components and defaults. [ExpressSurface](component/expressSurface.ts)
 projects changes to one mounted React processor. Only this live DataModel
@@ -93,9 +101,11 @@ A cleared field stays absent. Replacing the draft without an edited field
 keeps its control mounted. New defaults apply to untouched values, including
 siblings in a replacement object. Reset uses the final defaults.
 The same snapshot retains tab selection, expanded panels and table order
-outside templates. A position in a dynamic list cannot identify a record
-across edits. Template controls keep their choices locally. Dialogs, focus,
-hover, unfinished native input and playback stop with their mount.
+outside templates. During streaming, keep the first available tab selected
+so a late panel earlier in the list cannot interrupt an edit. A position in
+a dynamic list cannot identify a record across edits. Template controls
+keep their choices locally. Dialogs, focus, hover, unfinished native input
+and playback stop with their mount.
 Switching Sessions or histories creates a new transcript. A new transcript
 or a replacement source starts fresh. The Runtime never persists these
 local edits. An unclosed or rejected block
@@ -122,7 +132,10 @@ in a single response part. A strict SDK parse of the original statement
 prefix determines when to reconsider local interaction. Provisional
 updates never initialize an editable field or authorize a write.
 Declare the root, the initial field, its control and a short live result
-before longer data and drawings. Keep related results in the same fence.
+before longer data and drawings. For totals, declare all required operands
+before the amount. Give each Flow step a short explanation and add longer
+tips as conditional text. Put mutation buttons after the live results.
+Keep related results in the same fence.
 
 A reachable control can edit an initialized draft field once its local
 dependencies pass the [policy](contracts/policy.ts).
@@ -256,13 +269,26 @@ replacement must retain draft isolation and user activation.
 
 The catalog declares which children Button, ButtonGroup and Slider allow.
 The SDK checks their types. Flame checks icon labels and drawing geometry.
+The [drawing grammar](contracts/diagram.ts) also drives the SDK's React
+binder. Keep nested dynamic properties visible in the catalog, including
+data rows, angles and visibility conditions inside a repeated group.
+The Skill generator captures the SDK's child reference map and complete
+`Catalog.toJson()` document for the installed catalog. The document is
+stored as deflated JSON to avoid shipping a second large schema tree.
+The selected module decompresses it once and returns a fresh copy per
+request. Runtime binding and validation still use the original schemas.
+Only function implementations vary by locale. The compiler and renderer
+share that catalog per locale. Their streams, surfaces and action authority
+remain independent. Pruned authoring catalogs use the SDK's own schema
+analysis. Regenerate after changing a component or function declaration.
 The renderer composes `@flame/ui` controls and uses a fixed icon vocabulary.
 Controls attach the official React accessibility and validation refs to
 their focus or group target and the visible error. Keep useful visible
 labels. The pinned Express compiler does not expose the protocol's
 `@accessibility` envelope as a named argument. Do not invent one.
 The SDK's currency, number, date and plural functions use the client locale.
-Changing locale rebuilds the catalog with the same saved edits as a remount.
+Changing locale selects the corresponding catalog and restores the same
+saved edits as a remount.
 Only the shared Plot and Diagram renderers draw geometry. Generated text
 cannot run scripts or supply HTML, CSS, SVG paths or resource URLs.
 
@@ -462,12 +488,15 @@ source identifiers. Editing, copying and search use that full text.
 
 ## Migration and verification
 
-Publish the 17.0.0 renderer, generated Skill and catalog v12 with the
-matching Host `@flame/ui`. Keep the Runtime protocol and stored Markdown.
-Move follow-up text out of the event context into the standard
-`userMessage` argument. Put submitted fields directly in `context`.
-Replace reset events with a local `resetDraft()` call. Earlier event
-shapes fail admission. No field is silently reinterpreted.
+Publish the 18.0.0 renderer and its generated Skill with the matching
+Host and `@flame/ui`. Upgrade the Runtime and its clients together. The
+[preview contract](../../runtime/README.md#read-history-and-evidence)
+now specifies a contiguous prefix of the first answer block when it is
+text, which changes the RPC revision. Catalog v12 and stored Markdown
+require no migration.
+
+A follow-up uses the standard `userMessage` argument and puts submitted
+fields directly in `context`. Use `resetDraft()` for a local reset.
 Compare historical answers on both releases with the
 [offline reviewer](../../tooling/genui/README.md#compare-historical-answers).
 Review changed values, action targets and rejections before publishing.

@@ -415,12 +415,13 @@ submit = Button(label, "primary", Event("followup", {units:$/draft/units}, userM
 label = Text("Review units")
 `;
 
+/** Notes arrives first so the editor can take focus while Summary is pending. */
 export const scopes = `root = Column([settings, submit, items, reset])
 $/draft/note = ""
 $/draft/lines = [{name:"North", quantity:3}, {name:"South", quantity:7}]
 settings = Tabs([{title:"Summary",child:summary}, {title:"Notes",child:note}])
-summary = Text("Add a note on the Notes tab before submitting.")
 note = TextField("Shared note", $/draft/note, _, "longText", ?required($/draft/note, "Enter a note."))
+summary = Text("Add a note on the Notes tab before submitting.")
 submit = Button(send, "primary", Event("followup", {note:$/draft/note}, userMessage="Review note"), ?areComponentsValid(["note"], "Check the note."))
 send = Text("Send note")
 items = List(_template($/draft/lines, line))

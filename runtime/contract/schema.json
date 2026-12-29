@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Flame Runtime Protocol wire types",
-  "protocolVersion": "flame.rpc.d25446a4860d4dd5f5fb0460007ea795a8f19189d7609af98f40c6d4652af885",
+  "protocolVersion": "flame.rpc.3cdc0d94e86d1b24547a8166225b6e287e77a2d0d653d23169101a97986c5a33",
   "$defs": {
     "AccessMode": {
       "type": "string",
