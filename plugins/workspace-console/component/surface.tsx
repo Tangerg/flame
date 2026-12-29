@@ -3,22 +3,9 @@ import {
   type RefObject,
   useEffectEvent,
   useLayoutEffect,
-  useRef,
-  useState,
 } from "react";
-import {
-  Button,
-  ConfirmDialog,
-  DialogPresence,
-  ToggleButton,
-  Icon,
-  Tooltip,
-  type IconGlyph,
-  handoffFocus,
-} from "@flame/ui";
-import { type PluginComponentProps, useTranslator } from "@flame/component-sdk";
+import { handoffFocus } from "@flame/ui";
 import { color, layout, radius, space, surface } from "@flame/ui/tokens.stylex";
-import { catalogs } from "./catalogs";
 
 export const styles = {
   pane: {
@@ -88,90 +75,6 @@ export function useLaunchFocus(
   useLayoutEffect(() => {
     if (ready) focusInput();
   }, [ready]);
-}
-
-export function ConsoleToggle({
-  ref,
-  glyph,
-  label,
-  pressed,
-  onPressedChange,
-  disabled,
-}: {
-  ref?: RefObject<HTMLButtonElement | null>;
-  glyph: IconGlyph;
-  label: string;
-  pressed: boolean;
-  onPressedChange(pressed: boolean): void;
-  disabled?: boolean;
-}) {
-  return (
-    <Tooltip>
-      <ToggleButton
-        ref={ref}
-        isIconOnly
-        aria-label={label}
-        size="sm"
-        variant="ghost"
-        pressed={pressed}
-        disabled={disabled}
-        onPressedChange={onPressedChange}
-      >
-        <Icon glyph={glyph} />
-      </ToggleButton>
-      <Tooltip.Content>{label}</Tooltip.Content>
-    </Tooltip>
-  );
-}
-
-export function ShareButton({
-  label,
-  description,
-  shared,
-  disabled,
-  onShare,
-  t,
-}: {
-  label: string;
-  description: string;
-  shared: boolean;
-  disabled?: boolean;
-  onShare(enabled: boolean): void;
-  t: ReturnType<typeof useTranslator>;
-}) {
-  const [confirming, setConfirming] = useState(false);
-  const trigger = useRef<HTMLButtonElement>(null);
-  return (
-    <>
-      <ToggleButton
-        ref={trigger}
-        size="sm"
-        variant="ghost"
-        disabled={disabled}
-        pressed={shared}
-        onPressedChange={() => (shared ? onShare(false) : setConfirming(true))}
-      >
-        {shared ? t("unshare") : label}
-      </ToggleButton>
-      <DialogPresence>
-        {confirming && (
-          <ConfirmDialog
-            open
-            title={label}
-            description={description}
-            finalFocus={trigger}
-            confirmLabel={t("share")}
-            cancelLabel={t("common.cancel")}
-            onCancel={() => setConfirming(false)}
-            onConfirm={() => {
-              setConfirming(false);
-              onShare(true);
-            }}
-          />
-        )}
-      </DialogPresence>
-    </>
-  );
 }
 
 // Keep escaped UTF-8 input below the local socket packet limit.

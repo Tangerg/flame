@@ -107,6 +107,7 @@ promise settles.
 | Open a view from an empty surface or menu            | `ViewLauncher` or `ViewMenu`                                                                          | Groups in priority order, a label, destinations and focus after opening                 |
 | Show where actions apply                             | `ContextBar` with `Item` and `Trigger`                                                                | Named values, full names when shortened, any choices and trailing actions               |
 | Pick files or insert at an editor selection          | `InsertMenu` with `InsertMenu.Item`                                                                   |
+| Move between nearby commands with the arrow keys     | `ToolStrip` with `Action`, `Toggle` and `Link`                                                        | Names, icons, pressed states and any confirmation before enabling                       |
 | Choose a mode and confirm a change                   | `ModeMenu` with a `ToolButton` trigger                                                                | Applicable mode, choices, how to apply and what to announce                             |
 | Work in two open views at once                       | `SplitView`                                                                                           | Ordered items, the active and companion values, controls and a pane per item            |
 | Switch between open views in a narrow space          | `ViewSwitcher` adds a menu of all views when the buttons no longer fit                                | Full names, optional status, active view, group and menu labels                         |
@@ -478,6 +479,17 @@ it opened. Check the destination and the file types before adding them.
 An `unavailable` reason disables just its action. Group further actions
 with `Dropdown.Section`.
 
+Use `ToolStrip` for related commands that take one stop in the Tab order.
+Provide a label for the strip and for each action. The left and right arrows
+move among available commands. `ToolStrip.Action` runs a command and
+`ToolStrip.Link` opens a separate tab. An `icon` replaces the text with
+a labelled icon and a tooltip. `ToolStrip.Toggle` takes `pressed` from
+the caller. Give it `confirm` to ask before enabling it. Turning it off
+takes effect directly. Key a confirmation to the resource it concerns.
+
+Keep text inputs and controls that need the arrow keys in a `Toolbar`,
+where each control has its own Tab stop.
+
 Use a `ToolButton` to keep a value and a short detail together in a toolbar.
 Give the toolbar an inline size container so the detail can yield to the name.
 For a popup, the full value and the action label remain in the accessible name.
@@ -808,7 +820,8 @@ the current navigation can be interrupted.
 
 The caller owns the typed value, address policy and history. Set `onRevert`
 when Escape can discard an edit. Use `error` for an invalid address, and
-`feedback` for a notice about a failed request. Page-specific tools follow
+`feedback` for a notice about a failed request. Pass `ToolStrip.Action`,
+`ToolStrip.Toggle` or `ToolStrip.Link` in `tools` to add commands after
 the navigation controls.
 
 A `FindBar` shows the current match and the total. For an engine that can only

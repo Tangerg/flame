@@ -11,6 +11,7 @@ export const foundationViews = {
   rotated: { id: "rotated", title: { en: "Rotated", "zh-CN": "已旋转" } },
   stored: { id: "stored", title: { en: "Already saved", "zh-CN": "已有保存值" } },
   disabled: { id: "disabled", title: { en: "Disabled", "zh-CN": "禁用" } },
+  sharing: { id: "sharing", title: { en: "Sharing", "zh-CN": "共享中" } },
   pending: { id: "pending", title: { en: "Pending", "zh-CN": "处理中" } },
   calendar: { id: "calendar", title: { en: "Date", "zh-CN": "日期" } },
   localTime: { id: "local-time", title: { en: "Local date and time", "zh-CN": "本地日期和时间" } },

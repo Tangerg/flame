@@ -12,13 +12,7 @@ import {
   Screenshot,
   Snapshot,
 } from "./snapshot";
-import {
-  styles,
-  ConsoleToggle,
-  ShareButton,
-  sendText,
-  useLaunchFocus,
-} from "./surface";
+import { styles, sendText, useLaunchFocus } from "./surface";
 import { catalogs } from "./catalogs";
 import {
   Bug,
@@ -31,7 +25,6 @@ import {
 } from "@flame/icons/react";
 import {
   AddressBar,
-  Icon,
   ConfirmDialog,
   DialogPresence,
   EmptyState,
@@ -39,7 +32,7 @@ import {
   Notice,
   handoffFocus,
   isImeKey,
-  Tooltip,
+  ToolStrip,
   useContentVisible,
   useFindBar,
 } from "@flame/ui";
@@ -381,61 +374,47 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
   const tools = hasPage && (
     <>
       {preview && (
-        <Tooltip.Button
-          size="sm"
-          variant="ghost"
-          isIconOnly
+        <ToolStrip.Action
+          icon={Search}
           aria-expanded={finder.open}
-          aria-label={t("find")}
+          label={t("find")}
           onClick={() => (finder.open ? finder.dismiss() : finder.show())}
-        >
-          <Icon glyph={Search} />
-        </Tooltip.Button>
+        />
       )}
       {chromeReady && (
         <>
-          <ConsoleToggle
+          <ToolStrip.Toggle
             ref={triggers.inspect}
-            glyph={Crosshair}
+            icon={Crosshair}
             label={t("inspect")}
             pressed={picking}
             onPressedChange={pick}
           />
-          <Tooltip.Button
-            size="sm"
-            variant="ghost"
-            isIconOnly
+          <ToolStrip.Action
+            icon={Bug}
             ref={triggers.diagnostics}
-            aria-label={t("diagnostics")}
+            label={t("diagnostics")}
             onClick={() => {
               if (frame)
                 send({ type: "diagnostics", document: frame.document });
             }}
-          >
-            <Icon glyph={Bug} />
-          </Tooltip.Button>
+          />
         </>
       )}
-      <Tooltip.Button
-        size="sm"
-        variant="ghost"
-        isIconOnly
+      <ToolStrip.Action
+        icon={TextSelect}
         ref={triggers.selection}
-        aria-label={t("previewSelection")}
+        label={t("previewSelection")}
         onClick={() => {
           if (preview) run(() => preview.perform("selection"));
           else if (frame) send({ type: "selection", document: frame.document });
         }}
-      >
-        <Icon glyph={TextSelect} />
-      </Tooltip.Button>
+      />
       {context.composer?.addImage && (
-        <Tooltip.Button
-          size="sm"
-          variant="ghost"
-          isIconOnly
+        <ToolStrip.Action
+          icon={Camera}
           ref={triggers.screenshot}
-          aria-label={t("screenshot")}
+          label={t("screenshot")}
           onClick={() => {
             if (preview) run(() => preview.perform("screenshot"));
             else if (frame) {
@@ -447,28 +426,27 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
               });
             }
           }}
-        >
-          <Icon glyph={Camera} />
-        </Tooltip.Button>
+        />
       )}
-      <Tooltip.Button
-        size="sm"
-        variant="ghost"
-        isIconOnly
-        nativeButton={false}
-        render={<a target="_blank" href={external} rel="noreferrer noopener" />}
-        disabled={!external}
-        aria-label={t("external")}
-      >
-        <Icon glyph={ExternalLink} />
-      </Tooltip.Button>
+      {external && (
+        <ToolStrip.Link
+          label={t("external")}
+          icon={ExternalLink}
+          href={external}
+        />
+      )}
       {chromeReady && context.composer && (
-        <ShareButton
+        <ToolStrip.Toggle
           key={frame?.document}
           label={t("body")}
-          description={t("bodyDetail")}
-          shared={!!state.reference}
-          onShare={(enabled) =>
+          pressedLabel={t("unshare")}
+          confirm={{
+            description: t("bodyDetail"),
+            confirmLabel: t("share"),
+            cancelLabel: t("common.cancel"),
+          }}
+          pressed={!!state.reference}
+          onPressedChange={(enabled) =>
             frame &&
             send({
               type: "share",
@@ -476,7 +454,6 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
               document: frame.document,
             })
           }
-          t={t}
         />
       )}
     </>

@@ -11,13 +11,7 @@ import {
   useState,
 } from "react";
 import { Snapshot, type TerminalCapture } from "./snapshot";
-import {
-  styles,
-  ConsoleToggle,
-  ShareButton,
-  sendText,
-  useLaunchFocus,
-} from "./surface";
+import { styles, sendText, useLaunchFocus } from "./surface";
 import { catalogs } from "./catalogs";
 import { Terminal } from "@xterm/xterm";
 import { SearchAddon } from "@xterm/addon-search";
@@ -59,11 +53,12 @@ import {
   Notice,
   SplitView,
   type SplitSelection,
+  ToolStrip,
   Tooltip,
   useContentVisible,
   useFindBar,
 } from "@flame/ui";
-import { color, space } from "@flame/ui/tokens.stylex";
+import { color } from "@flame/ui/tokens.stylex";
 import { workspaceLabels } from "@flame/ui/workspace-labels";
 import { useConsoleChannel } from "./channel";
 
@@ -735,19 +730,20 @@ function TerminalPane({
         }}
       />
       {hasScreen && (
-        <div style={{ ...styles.toolbar, gap: space.s1 }}>
+        <ToolStrip label={t("terminalControls")}>
           {ready && integrated && (
-            <ConsoleToggle
-              glyph={Bell}
-              label={armed ? t("waiting") : t("notify")}
+            <ToolStrip.Toggle
+              icon={Bell}
+              label={t("notify")}
+              pressedLabel={t("waiting")}
               pressed={armed}
               disabled={asking}
               onPressedChange={() => void toggleReminder()}
             />
           )}
           {context.views && (
-            <ConsoleToggle
-              glyph={Link}
+            <ToolStrip.Toggle
+              icon={Link}
               label={t("links")}
               pressed={!!origins}
               onPressedChange={(show) =>
@@ -760,9 +756,8 @@ function TerminalPane({
             />
           )}
           {failure && (
-            <Button
-              size="sm"
-              variant="ghost"
+            <ToolStrip.Action
+              label={t("jump")}
               onClick={(event) => {
                 const screen = terminal.current;
                 if (!screen) return;
@@ -781,17 +776,13 @@ function TerminalPane({
                   screen.focus();
                 }
               }}
-            >
-              {t("jump")}
-            </Button>
+            />
           )}
           {context.composer && (
             <>
-              <Tooltip.Button
-                size="sm"
-                variant="ghost"
-                isIconOnly
-                aria-label={t("previewSelection")}
+              <ToolStrip.Action
+                icon={TextSelect}
+                label={t("previewSelection")}
                 style={{ marginInlineStart: "auto" }}
                 disabled={!selected}
                 onClick={(event) =>
@@ -801,14 +792,10 @@ function TerminalPane({
                     terminal.current?.getSelection() ?? "",
                   )
                 }
-              >
-                <Icon glyph={TextSelect} />
-              </Tooltip.Button>
-              <Tooltip.Button
-                isIconOnly
-                aria-label={t("previewOutput")}
-                size="sm"
-                variant="ghost"
+              />
+              <ToolStrip.Action
+                icon={FileTerminal}
+                label={t("previewOutput")}
                 onClick={(event) => {
                   if (terminal.current)
                     capture(
@@ -817,21 +804,25 @@ function TerminalPane({
                       screenText(terminal.current),
                     );
                 }}
-              >
-                <Icon glyph={FileTerminal} />
-              </Tooltip.Button>
+              />
               {ready && (
-                <ShareButton
+                <ToolStrip.Toggle
                   label={t("raw")}
-                  description={t("rawDetail")}
-                  shared={!!state.reference}
-                  onShare={(enabled) => send({ type: "share", enabled })}
-                  t={t}
+                  pressedLabel={t("unshare")}
+                  confirm={{
+                    description: t("rawDetail"),
+                    confirmLabel: t("share"),
+                    cancelLabel: t("common.cancel"),
+                  }}
+                  pressed={!!state.reference}
+                  onPressedChange={(enabled) =>
+                    send({ type: "share", enabled })
+                  }
                 />
               )}
             </>
           )}
-        </div>
+        </ToolStrip>
       )}
       <Snapshot
         value={snapshot}

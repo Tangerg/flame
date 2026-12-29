@@ -9,6 +9,13 @@ export {
 } from "./draft-actions";
 export { ToolButton, type ToolButtonProps } from "./tool-button";
 export {
+  ToolStrip,
+  type ToolStripProps,
+  type ToolStripActionProps,
+  type ToolStripToggleProps,
+  type ToolStripLinkProps,
+} from "./tool-strip";
+export {
   InsertMenu,
   type InsertMenuProps,
   type InsertMenuItemProps,

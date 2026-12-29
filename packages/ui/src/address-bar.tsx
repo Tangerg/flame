@@ -14,7 +14,8 @@ import { useFocusExit } from "./focus";
 import { Icon } from "./font-scale";
 import { Form, FormField } from "./form";
 import { isImeKey } from "./keyboard";
-import { Metadata, Toolbar } from "./panel";
+import { Metadata } from "./panel";
+import { ToolStrip } from "./tool-strip";
 import { useSharedRef } from "./shared-ref";
 import { SplitButton } from "./split-button";
 import { Input } from "./text-field";
@@ -114,41 +115,29 @@ function Navigation({
 }: AddressControls) {
   const refresh = stop ?? reload;
   return (
-    <Toolbar label={title}>
+    <ToolStrip label={title}>
       <Metadata>
         <bdi>{title}</bdi>
       </Metadata>
-      <Tooltip.Button
-        size="sm"
-        variant="ghost"
-        isIconOnly
-        aria-label={back.label}
+      <ToolStrip.Action
+        icon={ArrowLeft}
+        label={back.label}
         disabled={!back.onClick}
         onClick={back.onClick}
-      >
-        <Icon glyph={ArrowLeft} />
-      </Tooltip.Button>
-      <Tooltip.Button
-        size="sm"
-        variant="ghost"
-        isIconOnly
-        aria-label={forward.label}
+      />
+      <ToolStrip.Action
+        icon={ArrowRight}
+        label={forward.label}
         disabled={!forward.onClick}
         onClick={forward.onClick}
-      >
-        <Icon glyph={ArrowRight} />
-      </Tooltip.Button>
-      <Tooltip.Button
-        size="sm"
-        variant="ghost"
-        isIconOnly
-        aria-label={refresh.label}
+      />
+      <ToolStrip.Action
+        icon={stop ? X : RotateRight}
+        label={refresh.label}
         onClick={refresh.onClick}
-      >
-        <Icon glyph={stop ? X : RotateRight} />
-      </Tooltip.Button>
+      />
       {tools}
-    </Toolbar>
+    </ToolStrip>
   );
 }
 

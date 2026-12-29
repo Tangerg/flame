@@ -267,6 +267,23 @@ export const foundationStories: readonly LabStory[] = [
       })),
   },
   {
+    id: "tool-strip",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "ToolStrip", "zh-CN": "操作工具栏 ToolStrip" },
+    summary: {
+      en: "Use the arrow keys to move between commands, toggles and links. Confirm sharing once.",
+      "zh-CN": "用方向键在操作、开关和链接之间移动，确认后开启共享。",
+    },
+    group: groups.controls,
+    source: "packages/ui/src/tool-strip.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.plain, views.sharing, views.disabled],
+    load: () =>
+      import("./foundationToolStrip").then((module) => ({ default: module.ToolStripExample })),
+  },
+  {
     id: "number-field",
     kind: "component",
     panel: "foundation",
