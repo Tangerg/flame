@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import {
   CommandStatus,
   failureText,
@@ -71,9 +71,16 @@ export function Research({
   const command = useCommand(context, operations, projectId);
   const listing = useLists(context, operations, projectId, locale);
   const contents = useContents(operations, projectId);
-  const places = usePlaces(address, onAddress);
-  const { part, opened, replacing } = places;
   const { materials, claims, works, unread } = listing.value ?? NOTHING;
+  const drafting = useDraft(context, operations, projectId, materials);
+  const { draft, dropped } = drafting;
+  const places = usePlaces(address, onAddress, draft !== undefined);
+  const { part, opened, replacing } = places;
+  // An answer that got lost is looked up later, from wherever the reader is then.
+  const latest = useRef({ places, draft });
+  useLayoutEffect(() => {
+    latest.current = { places, draft };
+  });
   const reindexing = useReindex(command, materials);
   const material = materials.find(
     ({ id }) => opened?.part === "materials" && id === opened.id,
@@ -87,8 +94,6 @@ export function Research({
     listing.reload,
   );
   const [typed, setTyped] = useState("");
-  const drafting = useDraft(context, operations, projectId, materials);
-  const { draft, dropped } = drafting;
   const [task, setTask] = useState<Task>();
   const [said, setSaid] = useState("");
   const [fault, setFault] = useContextState<unknown>(context);
@@ -179,9 +184,11 @@ export function Research({
         citations: quotes.map(citationOf),
       },
       ({ revision }, isAwaited) => {
+        const { places, draft } = latest.current;
+        const isAtForm = places.isWriting && draft === submitted;
         drafting.accepted(submitted, revision);
         setSaid(t("said.concluded"));
-        if (isAwaited) places.settle({ part: "claims", id });
+        if (isAwaited || isAtForm) places.settle({ part: "claims", id });
       },
     );
   }

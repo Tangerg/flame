@@ -174,6 +174,9 @@ captured link:
   Project. A refusal keeps the chosen destination visible and blocks another
   submission. Close the dialog and check focus on More. With `&research=lost`,
   the same move succeeds. Check its result without sending a second move.
+  After a reload, revise a conclusion instead, accept it and open its
+  evidence. Check the result there, or back on the form. Neither way should
+  lead to an empty form.
   With `&research=correction`, enter text on page 3 of Annual report 2025.
   Save, compare the two versions, choose one and continue editing before
   saving. Use `&research=page-retry` to interrupt the comparison read,

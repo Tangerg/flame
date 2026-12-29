@@ -25,19 +25,20 @@ interface Visit {
 export function usePlaces(
   address: Address,
   onAddress: (address: Address) => void,
+  isDrafting: boolean,
 ) {
   const { projectId, opened } = address;
   const [visit, setVisit] = useState<Visit>();
   const own = visit?.at === addressText(address) ? visit : undefined;
-  const {
-    part,
-    row,
-    now,
-    before = [],
-  }: Omit<Visit, "at" | "before"> & { before?: Visit["before"] } = own ?? {
+  const { part, row, now }: Pick<Visit, "part" | "row" | "now"> = own ?? {
     part: opened?.part ?? visit?.part ?? "materials",
     now: { opened },
   };
+  // Nothing is opened from an empty form, so without a draft the one on the
+  // way back is done with.
+  const before = (own?.before ?? []).filter(
+    ({ writing }) => isDrafting || !writing,
+  );
 
   function go(next: Omit<Visit, "at">) {
     const address = { projectId, opened: next.now.opened };
