@@ -2,9 +2,9 @@ package main
 
 import (
 	"context"
-	"errors"
 
 	"github.com/Tangerg/flame/plugins/codeintel/internal/analyzer"
+	"github.com/Tangerg/flame/plugins/codeintel/internal/lsp"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	"github.com/Tangerg/flame/sdk/go/plugin/codeintel"
@@ -14,10 +14,7 @@ import (
 
 const toolSummary = "Navigate workspace code with language servers: definitions, references, symbols and diagnostics."
 
-func newUnit(analysis *analyzer.Analyzer, formatting formatter) (backend.Unit, error) {
-	if analysis == nil {
-		return backend.Unit{}, errors.New("code intelligence: analyzer is required")
-	}
+func newUnit(servers []lsp.ServerSpec, formatting formatter) (backend.Unit, error) {
 	contract, err := codeintel.Contract()
 	if err != nil {
 		return backend.Unit{}, err
@@ -34,21 +31,28 @@ func newUnit(analysis *analyzer.Analyzer, formatting formatter) (backend.Unit, e
 	if err != nil {
 		return backend.Unit{}, err
 	}
-	inspection, err := inspect.ImplementQuery(analysis.Inspect)
-	if err != nil {
-		return backend.Unit{}, err
-	}
-	lsp, err := newQuery(analysis)
-	if err != nil {
-		return backend.Unit{}, err
-	}
 	return backend.Unit{
 		Contributions: map[string]*plugincontract.Capability{"code-intelligence": contract},
-		Prepare: func(context.Context, backend.Setup) (backend.Prepared, error) {
+		Prepare: func(_ context.Context, setup backend.Setup) (backend.Prepared, error) {
+			analysis, err := analyzer.New(setup.Lifetime.Context(), servers)
+			if err != nil {
+				return backend.Prepared{}, err
+			}
+			if err := setup.Cleanup("language servers", analysis.Close); err != nil {
+				return backend.Prepared{}, err
+			}
+			inspection, err := inspect.ImplementQuery(analysis.Inspect)
+			if err != nil {
+				return backend.Prepared{}, err
+			}
+			query, err := newQuery(analysis)
+			if err != nil {
+				return backend.Prepared{}, err
+			}
 			return backend.Prepared{
 				Contributions: map[string][]frame.Implementation{"code-intelligence": {formatDocument, inspection}},
 				ToolSummary:   toolSummary,
-				Tools:         []pluginsdk.Tool{lsp},
+				Tools:         []pluginsdk.Tool{query},
 			}, nil
 		},
 	}, nil

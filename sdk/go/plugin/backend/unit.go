@@ -40,6 +40,15 @@ type Setup struct {
 	Requirements map[string][]process.Import
 }
 
+// Cleanup releases a resource before the activation acknowledges shutdown.
+// If registration fails, it releases the resource immediately.
+func (s Setup) Cleanup(name string, release func() error) error {
+	if _, err := s.Lifetime.Cleanup(name, release); err != nil {
+		return errors.Join(err, release())
+	}
+	return nil
+}
+
 func (s Setup) Source(contribution string, contract *plugincontract.Capability) protocol.Source {
 	return protocol.Source{InstallationID: s.Installation, Release: s.Release, ContributionID: contribution, Contract: contract.Config().Reference, ContractDigest: contract.Identity().Digest().String()}
 }
