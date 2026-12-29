@@ -2,10 +2,9 @@ import { useComposer } from "@/features/composer/public/composer";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { fileBrowserCompanionAttribute } from "@/features/workspace/public/fileBrowser";
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
-import { handoffFocus, isConcealed, isImeKey } from "@flame/ui";
+import { activeViewTab, handoffFocus, isConcealed, isImeKey } from "@flame/ui";
 import { focusComposer as focusComposerTarget } from "@/features/composer/public/focus";
 import { useOpenReferenceSource } from "@/features/workspace/public/useOpenReferenceSource";
-import { activeDockTab } from "@/ui/agent/index";
 import { readTranscriptSource } from "@/ui/agent/transcript-source";
 import {
   collapseWorkspaceDock,
@@ -62,9 +61,7 @@ function returnSourcePresented(
 }
 
 function staysBesideFile(active: Element | null): boolean {
-  return Boolean(
-    active?.closest(`[${fileBrowserCompanionAttribute}]`) && !isConcealed(active),
-  );
+  return Boolean(active?.closest(`[${fileBrowserCompanionAttribute}]`) && !isConcealed(active));
 }
 
 export function useInspectionFocus({
@@ -192,11 +189,7 @@ export function useInspectionFocus({
     const openingLauncher = inspection.viewId === WORKSPACE_DOCK_LAUNCHER;
     const isDockInspection = mainViewId === null && dockViewId === inspection.viewId;
     const isMainInspection = mainViewId === inspection.viewId;
-    if (
-      delivered.current === inspection ||
-      !material ||
-      (!isDockInspection && !isMainInspection)
-    )
+    if (delivered.current === inspection || !material || (!isDockInspection && !isMainInspection))
       return;
     delivered.current = inspection;
     const target = openingLauncher ? (launcherRef.current ?? material) : material;
@@ -260,7 +253,12 @@ export function useInspectionFocus({
 
   useLayoutEffect(() => {
     const previous = previousPresentation.current;
-    previousPresentation.current = { conversationKey, fullPaneViewId, dockVisible, showingLauncher };
+    previousPresentation.current = {
+      conversationKey,
+      fullPaneViewId,
+      dockVisible,
+      showingLauncher,
+    };
     const settingsReturning = settingsReturningRef.current;
     settingsReturningRef.current = null;
     const launcherMoved = showingLauncher !== previous.showingLauncher;
@@ -272,7 +270,7 @@ export function useInspectionFocus({
       returningRef.current
     )
       return;
-    const dockTarget = showingLauncher ? launcherRef.current : activeDockTab(dockRef.current);
+    const dockTarget = showingLauncher ? launcherRef.current : activeViewTab(dockRef.current);
     const target = (launcherMoved ? dockTarget : null) ?? presentationRef.current;
     if (!target) return;
     const doc = target.ownerDocument;
@@ -378,9 +376,7 @@ export function useInspectionFocus({
     besideConversation ??
     returnToTaskSource ??
     inspectionReturn?.onReturn ??
-    (showingLauncher || dockFills
-      ? collapseWorkspaceDock.bind(null, workspaceAccess)
-      : undefined);
+    (showingLauncher || dockFills ? collapseWorkspaceDock.bind(null, workspaceAccess) : undefined);
   const onMaterialKeyDown =
     !settingsOpen && leaveMaterial
       ? (event: KeyboardEvent<HTMLElement>) => {

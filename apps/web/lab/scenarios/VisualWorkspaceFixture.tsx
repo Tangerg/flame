@@ -97,7 +97,7 @@ function captureComposerLayout(view: Window, composer: HTMLElement | null) {
       : null,
     footer: footer ? { rect: layoutRect(footer), total: footer.scrollWidth } : null,
     actions: Array.from(footer?.querySelectorAll("button") ?? []).map((action) => {
-      const label = action.querySelector('[data-slot="composer-chip-label"]');
+      const label = action.querySelector('[data-slot="tool-button-label"]');
       return {
         rect: layoutRect(action),
         label: label ? view.getComputedStyle(label).display : null,

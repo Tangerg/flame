@@ -26,7 +26,8 @@ import {
 import { useRequestAnswer } from "@/features/chat/message/application/questionRequest";
 import { Icon } from "@/ui/index";
 import { useT } from "@/lib/i18n/index";
-import { RequestText, type QuestionProps, type RequestControlState } from "./RequestControls";
+import type { QuestionProps } from "./questionProps";
+import { RequestText, type RequestControlState } from "./RequestControls";
 import { SettledAnswer, SettledRequest } from "./SettledRequest";
 
 const styles = stylex.create({

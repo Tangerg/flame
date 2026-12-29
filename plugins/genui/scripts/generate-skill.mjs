@@ -1,12 +1,14 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { ExpressFormat, SkillGenerator } from "@a2ui/agent";
-import { validateBlock } from "../contracts/express.ts";
 import {
-  catalog,
-  createCatalog,
-  catalogFunctions,
-  trustedComponentApis,
-} from "../contracts/catalog.ts";
+  ComponentPruningTransformer,
+  ExpressFormat,
+  FunctionPruningTransformer,
+  Skill,
+  SkillGenerator,
+} from "@a2ui/agent";
+import { CatalogSchemaInspector } from "@a2ui/agent/experimental";
+import { validateBlock } from "../contracts/express.ts";
+import { catalog, fieldValueSchemas } from "../contracts/catalog.ts";
 
 const root = new URL("../package/skills/flame-genui/", import.meta.url);
 const common = [
@@ -16,6 +18,7 @@ const common = [
   "Tabs",
   "Text",
   "Button",
+  "resetDraft",
   "Slider",
   "NumberField",
   "TextField",
@@ -73,7 +76,7 @@ const dates = [
 ];
 const tasks = {
   estimate: {
-    goal: "Calendar dates, compound growth, advanced estimates",
+    goal: "Calendar dates, compound growth and nonlinear estimates",
     entries: [
       ...math,
       ...dates,
@@ -101,7 +104,7 @@ const tasks = {
     ],
   },
   explore: {
-    goal: "Search, group, filter or sort tables, including linked charts",
+    goal: "Search, group, filter or sort records with tables and charts",
     entries: [
       ...selected,
       ...records,
@@ -113,7 +116,7 @@ const tasks = {
     ],
   },
   plot: {
-    goal: "Plots with samples, linked tables, trends, intervals and waves",
+    goal: "Sampled curves, trends, intervals and waves with linked tables",
     entries: [
       ...selected,
       ...records,
@@ -147,7 +150,7 @@ const tasks = {
     entries: ["Image", "Switch", "Card", "Dialog", "Disclosure"],
   },
   collect: {
-    goal: "Forms, choices, validation and submission",
+    goal: "Forms, quotes, choices, validation and submission",
     entries: [
       ...dates,
       "ChoicePicker",
@@ -190,60 +193,90 @@ const tasks = {
   },
 };
 
-const components = Object.values(trustedComponentApis);
-const functions = catalogFunctions();
-const entries = [...components, ...functions];
-const remaining = new Set(entries.map((entry) => entry.name));
-if (remaining.size !== entries.length)
+const names = [...catalog.components.keys(), ...catalog.functions.keys()];
+const remaining = new Set(names);
+if (remaining.size !== names.length)
   throw new Error("genui: duplicate catalog entry");
 
-function section(names) {
-  const selected = new Set(names);
-  const views = components.filter((entry) => selected.has(entry.name));
-  const calls = functions.filter((entry) => selected.has(entry.name));
-  if (views.length + calls.length !== names.length)
+function section(entries) {
+  const components = new ComponentPruningTransformer(entries).transform(
+    catalog,
+  );
+  const allowed = new FunctionPruningTransformer(entries).transform(components);
+  if (allowed.components.size + allowed.functions.size !== entries.length)
     throw new Error(
-      `genui: unknown or repeated Skill entry in ${names.join(", ")}`,
+      `genui: unknown or repeated Skill entry in ${entries.join(", ")}`,
     );
-  for (const name of names) remaining.delete(name);
-  return createCatalog(views, calls);
+  for (const name of entries) remaining.delete(name);
+  return allowed;
 }
 
-const skill = new SkillGenerator(new ExpressFormat([catalog])).generateSkill({
-  name: "flame-genui",
-  description:
-    "Load first to make an interactive reply, including a form with validation or a review button. Use A2UI Express directly in chat. No shell, scripts, search or workspace tools for local views. Give readers controls to adjust, vary, select, drag, play or try values even for simple calculations. Covers live totals and recommendations, sortable tables, plots, paths, diagrams, playback, checklists, switchable revisions and installed plugin buttons. Keep fixed answers in Markdown.",
-});
-
-// The SDK's short signatures omit literal choices. Read them from its JSON
-// catalog without having to parse the surrounding English descriptions.
-const schema = catalog.toJson();
-const signatures = new Map();
-for (const [line, name] of skill.content.matchAll(/^• ([\w@]+)\(.*\)$/gm)) {
-  if (signatures.has(name))
-    throw new Error(`genui: duplicate Express signature for ${name}`);
-  const properties =
-    schema.components[name]?.properties ??
-    schema.functions[name]?.properties.args.properties;
-  const parts = [line.replaceAll(" (static)", "*")];
-  for (const [key, { enum: values }] of Object.entries(properties ?? {})) {
-    if (values)
-      parts.push(
-        `${key}=${values.map((value) => JSON.stringify(value)).join("|")}`,
-      );
-  }
-  signatures.set(name, parts.join("  "));
-}
-
-function reference(names) {
-  return names
-    .map((name) => {
-      const line = signatures.get(name);
-      if (!line)
-        throw new Error(`genui: missing Express signature for ${name}`);
-      return line;
+// The SDK targets tagged whole answers. Flame passes one unwrapped block
+// and allows neither synthetic clicks nor editing a previous answer.
+function grammar(core) {
+  const lines = core.content.split("\n").map((line) => line.trim());
+  return ["Keyword arguments", "Variable names", "- Strings:"]
+    .map((start) => {
+      const [rule, duplicate] = lines.filter((line) => line.startsWith(start));
+      if (!rule || duplicate)
+        throw new Error(`genui: review the SDK's Express rules for ${start}`);
+      return rule;
     })
     .join("\n");
+}
+
+// The public inspector exposes the compiler's ordered component properties
+// without parsing the prose or bullets of the SDK's Markdown prompt.
+function reference(entries) {
+  const allowed = section(entries);
+  const inspector = new CatalogSchemaInspector(allowed);
+  const schema = allowed.toJson();
+  const official = new ExpressFormat([
+    allowed,
+  ]).promptGenerator.generateCatalogInstructions(allowed);
+  for (const name of entries) {
+    const rules = name.startsWith("@") ? coreSkill.content : official;
+    if (!rules.includes(name + "("))
+      throw new Error(`genui: missing official signature for ${name}`);
+  }
+  const lines = [];
+  for (const name of inspector.componentNames()) {
+    const details = [];
+    const args = inspector.componentPropertyInfos(name).map((property) => {
+      const { name: key, required, kind, enumValues } = property;
+      if (enumValues) details.push(choices(key, enumValues));
+      const fixed =
+        kind === "literal" || kind === "enum" || kind === "structured";
+      return key + (required ? "" : "?") + (fixed ? "*" : "");
+    });
+    const children = inspector.allowedChildren(name);
+    if (children.length) details.push("children=" + children.join("|"));
+    if (fieldValueSchemas.has(name)) details.push("bind value");
+    if (inspector.isCheckable(name)) details.push("?checks");
+    lines.push([`${name}(${args.join(",")})`, ...details].join(" "));
+  }
+  for (const name of allowed.functions.keys()) {
+    if (name.startsWith("@")) continue;
+    const { properties, required = [] } =
+      schema.functions[name].properties.args;
+    const details = [];
+    const args = Object.entries(properties).map(([key, specification]) => {
+      if (specification.enum) details.push(choices(key, specification.enum));
+      return key + (required.includes(key) ? "" : "?");
+    });
+    lines.push([`${name}(${args.join(",")})`, ...details].join(" "));
+  }
+  if (entries.some((name) => name.startsWith("@"))) {
+    // Protocol functions live in the SDK rules, outside catalog.json.
+    const start = coreSkill.content.indexOf("## System Functions");
+    if (start < 0) throw new Error("genui: review the SDK's system functions");
+    lines.push(coreSkill.content.slice(start).trim());
+  }
+  return lines.join("\n");
+}
+
+function choices(key, values) {
+  return key + "=" + values.map((value) => JSON.stringify(value)).join("|");
 }
 
 // Design advice travels with the signatures it needs. Reading the Skill
@@ -287,6 +320,14 @@ async function instructions(name, catalog) {
 }
 
 const base = section(common);
+const format = new ExpressFormat([base], {
+  allowedMessages: ["createSurface", "updateComponents", "updateDataModel"],
+});
+const coreSkill = new SkillGenerator(format).generateCoreSkill({
+  name: "flame-genui",
+  description:
+    "Load first for an interactive answer in A2UI Express. Let readers change inputs and see results, filter tables, check items, adjust diagrams, play steps, compare revisions or review a submission. Use Markdown for fixed answers. Local views need no shell, search or other tools.",
+});
 const directory = [];
 const files = new Map();
 for (const [name, { goal, entries }] of Object.entries(tasks)) {
@@ -301,7 +342,18 @@ for (const [name, { goal, entries }] of Object.entries(tasks)) {
 }
 if (remaining.size)
   throw new Error(`genui: missing Skill entries ${[...remaining].join(", ")}`);
-skill.content = `${await instructions("instructions", base)}\n\n${reference(common)}\n\n## Task references\n\n${directory.join("\n")}\n`;
+const skill = new Skill({
+  name: coreSkill.name,
+  description: coreSkill.description,
+  content:
+    [
+      await instructions("instructions", base),
+      "## Express arguments\n\n" + grammar(coreSkill),
+      "## Common signatures\n\n`?` optional, `*` literal structure. Omit markers in calls.\n\n" +
+        reference(common),
+      "## Task references\n\n" + directory.join("\n"),
+    ].join("\n\n") + "\n",
+});
 files.set("SKILL.md", skill.toMarkdown());
 await mkdir(new URL("references/", root), { recursive: true });
 for (const [name, content] of files)

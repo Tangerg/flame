@@ -1,131 +1,11 @@
-import type { ComponentProps } from "react";
-import type { AgentActivityDisclosure } from "@/ui/agent/index";
 import type { ComposerImageAttachment } from "@/features/composer/public/attachments";
-import type { DotTone } from "@/lib/tone";
 import type { LabVariant } from "./story";
 import { businessMessages as messages } from "./businessMessages";
-
-export const statusTones = [
-  "idle",
-  "running",
-  "waiting",
-  "ok",
-  "err",
-] as const satisfies readonly DotTone[];
-
-export const statusVariants = [
-  { id: "all", title: messages.variants.all, longLabel: false },
-  { id: "long", title: messages.variants.long, longLabel: true },
-] as const;
-
-type NavigationVariant = LabVariant & {
-  readonly detail: boolean;
-  readonly longLabel: boolean;
-  readonly disabled: boolean;
-};
-
-export const navigationVariants = [
-  {
-    id: "default",
-    title: messages.variants.default,
-    detail: false,
-    longLabel: false,
-    disabled: false,
-  },
-  {
-    id: "details",
-    title: messages.variants.details,
-    detail: true,
-    longLabel: false,
-    disabled: false,
-  },
-  {
-    id: "long",
-    title: messages.variants.long,
-    detail: true,
-    longLabel: true,
-    disabled: false,
-  },
-  {
-    id: "disabled",
-    title: messages.variants.disabled,
-    detail: false,
-    longLabel: false,
-    disabled: true,
-  },
-] as const satisfies readonly NavigationVariant[];
-
-type ActivityVariant = LabVariant & {
-  readonly shell: ComponentProps<typeof AgentActivityDisclosure>["shell"];
-  readonly tone: ComponentProps<typeof AgentActivityDisclosure>["tone"];
-  readonly progress: boolean;
-  readonly failed: boolean;
-};
-
-export const activityVariants = [
-  {
-    id: "line",
-    title: messages.variants.line,
-    shell: "line",
-    tone: "default",
-    progress: false,
-    failed: false,
-  },
-  {
-    id: "card",
-    title: messages.variants.card,
-    shell: "card",
-    tone: "default",
-    progress: false,
-    failed: false,
-  },
-  {
-    id: "progress",
-    title: messages.variants.progress,
-    shell: "card",
-    tone: "default",
-    progress: true,
-    failed: false,
-  },
-  {
-    id: "failure",
-    title: messages.variants.failure,
-    shell: "card",
-    tone: "danger",
-    progress: false,
-    failed: true,
-  },
-] as const satisfies readonly ActivityVariant[];
 
 export const referenceVariants = [
   { id: "short", title: messages.variants.short, long: false },
   { id: "long", title: messages.variants.long, long: true },
 ] as const satisfies readonly (LabVariant & { long: boolean })[];
-
-export const composerVariants = [
-  {
-    id: "default",
-    title: messages.variants.default,
-    disabled: false,
-    compact: false,
-    longLabel: false,
-  },
-  {
-    id: "disabled",
-    title: messages.variants.disabled,
-    disabled: true,
-    compact: false,
-    longLabel: false,
-  },
-  {
-    id: "compact",
-    title: messages.variants.compact,
-    disabled: false,
-    compact: true,
-    longLabel: false,
-  },
-  { id: "long", title: messages.variants.long, disabled: false, compact: false, longLabel: true },
-] as const;
 
 type AttachmentVariantId =
   Exclude<ComposerImageAttachment["status"], "ready"> | "reference" | "mixed";
@@ -136,8 +16,6 @@ export const attachmentVariants = [
   { id: "reference", title: messages.variants.reference },
   { id: "mixed", title: messages.variants.mixed },
 ] as const satisfies readonly (LabVariant & { id: AttachmentVariantId })[];
-
-export const launcherVariants = [{ id: "default", title: messages.variants.default }] as const;
 
 export function businessVariant<T extends LabVariant>(variants: readonly T[], id: string): T {
   const selected = variants.find((variant) => variant.id === id);

@@ -26,6 +26,7 @@ import {
   validateDestination,
 } from "./build.mjs";
 import { authorDependencies } from "./author-dependencies.mjs";
+import { contractSources } from "./contracts.mjs";
 import { authorReadme } from "./author-readme.mjs";
 import { freezeAuthorSource } from "./author-source.mjs";
 import { nodeReleasePath, stageNode } from "../node-companion.mjs";
@@ -142,9 +143,10 @@ try {
     await writeScript("author-generate.mjs", "generate.mjs");
     await writeScript("contracts.mjs");
   }
-  const component = await exists(join(output, "component/component.tsx"));
+  const component = Boolean(plan.inputs.component);
   let scripts;
   if (component || managed) {
+    const builder = "sdk/typescript/build";
     const packageDirectories = [
       "sdk/typescript/client",
       ...(component
@@ -164,6 +166,7 @@ try {
     await frozen.materialize(
       [
         ...packageDirectories,
+        builder,
         "package.json",
         "package-lock.json",
         "plugins/package.json",
@@ -190,9 +193,14 @@ try {
     const rootManifest = JSON.parse(
       await readFile(join(frozenTree, "package.json"), "utf8"),
     );
+    const contracts = await contractSources(output, plan);
     const { dependencies, devDependencies, packages, hasTests } =
       await authorDependencies({
         source: output,
+        entries: [
+          ...Object.values(plan.inputs),
+          ...contracts.map(({ source }) => source),
+        ],
         manifest: JSON.parse(
           await readFile(join(frozenTree, "plugins/package.json"), "utf8"),
         ),
@@ -203,7 +211,12 @@ try {
           ...(managed ? ["@flame/backend-sdk"] : []),
         ],
       });
-    const packedDependencies = [];
+    const compiler = await packConsumerDependency(
+      join(frozenTree, builder),
+      output,
+    );
+    devDependencies[compiler.manifest.name] = compiler.resolved;
+    const packedDependencies = [compiler];
     for (const {
       directory: packageDirectory,
       manifest,

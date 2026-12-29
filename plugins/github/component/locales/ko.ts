@@ -163,9 +163,6 @@ export const ko = {
   "changes.notAmong": "이 풀 리퀘스트의 변경 사항에 {{path}} 파일이 없습니다.",
   "changes.limit":
     "GitHub는 파일을 3,000개까지만 나열합니다. 이 풀 리퀘스트는 그보다 많이 변경합니다.",
-  "file.added": "새 파일",
-  "file.removed": "삭제됨",
-  "file.renamed": "이전 이름:",
   "file.large": "너무 커서 GitHub에 표시되지 않음",
   "file.noText": "텍스트 변경 없음",
   "jump.open": "파일로 이동",

@@ -14,6 +14,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
+	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/skilldocument"
 	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/plugin/skillprovider"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -174,4 +175,56 @@ func skillMoveQuery(r *poMCPRuntime, name string, to protocol.SkillState) protoc
 	}
 	r.t.Fatalf("missing managed Skill %s in %+v", name, found)
 	return protocol.SetSkillStateRequest{}
+}
+
+func TestRepositoryProposalStaysWithTheOriginalProject(t *testing.T) {
+	f := openCallingRuntime(t, approval.ModeYolo, chat.ToolCall{
+		Name:      string(builtin.ProposeSkill),
+		Arguments: `{"scope":"repository","name":"verify","description":"Project review checklist.","instructions":"Only for the original project."}`,
+	})
+	installed := poMCPActivate(f.poMCPRuntime, filepath.Join(firstPartyPackages, "skills"))
+	f.awaitBackend(installed.ID, protocol.BackendRunning)
+	run := f.start()
+	if out := run.end(); out.Kind != runoutcome.Completed {
+		t.Fatal(out)
+	}
+	pending := func(id string) []protocol.SkillProposal {
+		return f.must(delivery.SkillsProposalsList, protocol.ListSkillProposalsRequest{WorkspaceID: id, Status: protocol.ProposalOpen}, "").(*protocol.Page[protocol.SkillProposal]).Data
+	}
+	root := f.workspace()
+	id := testWorkspaceID(t, f.api, root)
+	original := pending(id)
+	if len(original) != 1 {
+		t.Fatalf("expected one project proposal, got %d", len(original))
+	}
+	moved := filepath.Join(t.TempDir(), "original")
+	if err := os.Rename(root, moved); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(root, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	next := testWorkspaceID(t, f.api, root)
+	f.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{WorkspaceID: next, Title: "New project"}}, fixtureCommandKey("new-project"))
+	if current := pending(next); len(current) != 0 {
+		t.Errorf("a new project inherited %d reviews", len(current))
+	}
+	wrong := reviewSkill(original[0], protocol.SkillApprove)
+	wrong.WorkspaceID = next
+	f.mustFail(delivery.SkillsReview, wrong, fixtureCommandKey("different-project"), protocol.ErrProposalChanged)
+	path := filepath.Join(skilldocument.RepositoryDirectory(root), "verify", "SKILL.md")
+	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("unexpected publication in the new project: %v", err)
+	}
+	if err := os.Rename(root, filepath.Join(t.TempDir(), "other")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(moved, root); err != nil {
+		t.Fatal(err)
+	}
+	f.must(delivery.SkillsReview, reviewSkill(original[0], protocol.SkillApprove), fixtureCommandKey("original-project"))
+	data, err := os.ReadFile(path)
+	if err != nil || !strings.Contains(string(data), "Only for the original project.") {
+		t.Fatalf("published skill = %q, %v", data, err)
+	}
 }

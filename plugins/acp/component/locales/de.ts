@@ -129,13 +129,6 @@ export const de = {
   "changes.none": "Keine Änderungen ohne Commit",
   "changes.failed": "Die Änderungen konnten nicht gelesen werden",
   "changes.noGit": "Dieser Ordner verwendet kein Git",
-  "file.added": "Neu",
-  "file.deleted": "Gelöscht",
-  "file.binary": "Binärdatei",
-  "file.conflict": "Konflikt",
-  "file.unreadable": "Nicht darstellbar",
-  "file.sameLines": "Keine Zeilenänderungen",
-  "file.renamed": "vorher",
   "file.rewritten": "Neu geschrieben",
 
   "refused.agentFailed": "{{agent}} meldet: {{words}}",

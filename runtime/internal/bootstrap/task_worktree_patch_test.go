@@ -60,8 +60,9 @@ func TestTaskWorktreeHandoffComparesRecreatedPathsOnce(t *testing.T) {
 		}
 	}
 	preview := r.must(delivery.TaskWorktreesPreview, protocol.TaskKey{TaskID: task.ID, Version: task.Version}, "").(*protocol.Handoff)
-	if marker := "diff --git a/" + recreated + " b/" + recreated + "\n"; strings.Count(readTaskPatch(t, r, preview), marker) != 1 {
-		t.Errorf("handoff did not compare the recreated file once: %q", readTaskPatch(t, r, preview))
+	patch := taskPatch(preview)
+	if marker := "diff --git a/" + recreated + " b/" + recreated + "\n"; strings.Count(patch, marker) != 1 {
+		t.Errorf("handoff did not compare the recreated file once: %q", patch)
 	}
 	if after, err := os.ReadFile(index); err != nil || !bytes.Equal(before, after) {
 		t.Fatalf("the worktree comparison changed its source index: %v", err)
@@ -138,8 +139,8 @@ func TestTaskWorktreeHandoffRequiresALosslessPreview(t *testing.T) {
 	write(testWorkspace(t, r.api, task.WorkspaceID).Root.HostPath, textFile, original)
 	write(testWorkspace(t, r.api, task.WorkspaceID).Root.HostPath, binaryFile, material)
 	preview := r.must(delivery.TaskWorktreesPreview, request, "").(*protocol.Handoff)
-	if !strings.Contains(readTaskPatch(t, r, preview), "GIT binary patch\n") || !utf8.ValidString(readTaskPatch(t, r, preview)) {
-		t.Fatalf("reviewed binary patch = %q; want Git's binary representation", readTaskPatch(t, r, preview))
+	if patch := taskPatch(preview); !strings.Contains(patch, "GIT binary patch\n") || !utf8.ValidString(patch) {
+		t.Fatalf("reviewed binary patch = %q; want Git's binary representation", patch)
 	}
 	apply := protocol.HandoffRequest{Preview: preview.Preview, Digest: preview.Digest}
 	receipt := r.must(delivery.TaskWorktreesApply, apply, "apply-native-binary-handoff").(*protocol.TaskTree)
@@ -186,8 +187,8 @@ func TestWorkspacePatchRefusesUntrackedRepository(t *testing.T) {
 		t.Fatal(err)
 	}
 	preview := r.must(delivery.TaskWorktreesPreview, request, "").(*protocol.Handoff)
-	if !strings.Contains(readTaskPatch(t, r, preview), empty) {
-		t.Fatalf("handoff omitted the ordinary empty file: %q", readTaskPatch(t, r, preview))
+	if patch := taskPatch(preview); !strings.Contains(patch, empty) {
+		t.Fatalf("handoff omitted the ordinary empty file: %q", patch)
 	}
 }
 

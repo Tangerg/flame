@@ -47,6 +47,10 @@ export interface ReviewNotePlace {
 export interface ReviewSourceFile {
   /** Tells the file apart from the others in the review. */
   path: string;
+  /** Where a renamed file came from. */
+  previous?: { path: string; label: string };
+  /** A deletion has only the before side, an addition only the after side. */
+  onlySide?: DiffLineRange["side"];
   /** A Git file patch. Without one the file shows its header alone. */
   patch?: string;
   collapsed?: boolean;

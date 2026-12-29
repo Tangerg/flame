@@ -3,6 +3,7 @@ import type { ComponentLifetime } from "./operations";
 import type { Translate } from "./translate";
 export type { ComponentLifetime, OperationContext } from "./operations";
 import type { ClientTelemetry } from "./telemetry";
+export { workspaceReviewFile } from "./workspaceReview";
 export { OperationFailure } from "@flame/runtime-client";
 import {
   useCallback,

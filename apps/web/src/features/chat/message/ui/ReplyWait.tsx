@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { useContentVisible } from "@flame/ui";
+import { activityLine, useContentVisible } from "@flame/ui";
 import { color, space, type } from "@flame/ui/tokens.stylex";
 import { motion } from "motion/react";
 import { useMessageUnderWay } from "@/features/agent/public/input";
@@ -7,7 +7,6 @@ import { useRuntimeAway } from "@/features/connection/public/serviceStatus";
 import { useMotion } from "@/lib/motion";
 import { useT } from "@/lib/i18n";
 import { Icon, Loader } from "@/ui/index";
-import { activityLine } from "@/ui/agent/index";
 
 const styles = stylex.create({
   wait: {

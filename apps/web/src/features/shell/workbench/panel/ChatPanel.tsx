@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { Group, Panel } from "react-resizable-panels";
-import { Button, Tooltip } from "@flame/ui";
+import { Button, Tooltip, type ViewTab } from "@flame/ui";
 import { PanelHost } from "@flame/ui/panel";
 import { useFolderName } from "./startingPlace";
 import { useWorkspace } from "@/features/workspace/public/workspace";
@@ -26,7 +26,6 @@ import {
   AgentDockRow,
   AgentDockSeparator,
   AgentDockToggle,
-  type AgentDockTab,
 } from "@/ui/agent/index";
 import { useActiveSessionId, useConversationKey } from "@/features/agent/public/session";
 import { useRuntimePresence } from "@/features/connection/public/serviceStatus";
@@ -51,7 +50,8 @@ import { useExtensionPoint } from "@/extensions/selectors/extensions";
 import { useDockLayout } from "@/features/workspace/public/sidebarDrawer";
 import { shellStyles as sh } from "@/features/shell/workbench/shellStyles";
 import { useT } from "@/lib/i18n/index";
-import { fileIconName } from "@/ui/icons/fileIcon";
+import { iconGlyph } from "@/ui/icons/index";
+import { fileIconGlyph } from "@/ui/icons/fileIcon";
 import {
   CONVERSATION_READING_MIN_PX,
   DOCK_DEFAULT_PX,
@@ -158,12 +158,9 @@ function useDockTabs(
   viewsById: ReadonlyMap<string, WorkspaceViewSpec>,
   fileReaders: ReturnType<typeof useWorkspaceDock>["fileReaders"],
   viewTitle: (id: string) => WorkspaceViewDisplayTitle,
-  activeViewId: string | null,
 ) {
   const t = useT();
-  const workspaceAccess = useWorkspace();
-  const navigation = workspaceAccess.navigation;
-  return tabs.map(({ viewId: id }): AgentDockTab => {
+  return tabs.map(({ viewId: id }): ViewTab => {
     const view = viewsById.get(id);
     const { label: title, unqualified, qualifier } = viewTitle(id);
     const Badge = view?.badge;
@@ -171,28 +168,13 @@ function useDockTabs(
     return {
       id,
       title,
-      icon: file ? fileIconName(file.viewer.intent.path) : view?.dock?.icon,
-      fileLabel: file
-        ? {
-            name: unqualified ?? title,
-            directory: qualifier,
-            path: file.viewer.intent.path,
-            pinned: file.pinned,
-          }
-        : undefined,
+      icon: file
+        ? fileIconGlyph(file.viewer.intent.path)
+        : iconGlyph(view?.dock?.icon ?? "panel-r"),
+      display: file && qualifier ? { name: unqualified ?? title, detail: qualifier } : undefined,
+      file: file ? { path: file.viewer.intent.path, pinned: file.pinned } : undefined,
       badge: Badge ? <Badge /> : undefined,
       description: file?.pinned ? t("dock.tabs.pinnedFile") : undefined,
-      pin:
-        file && !file.pinned
-          ? { label: t("dock.tabs.pinFile"), action: () => navigation.pinFileView(id) }
-          : undefined,
-      active: id === activeViewId,
-      onClose: () => navigation.closeDockView(id),
-      closeLabel: t("dock.tabs.close", { title }),
-      onCloseOthers: () => navigation.closeOtherDockViews(id),
-      closeOthersLabel: t("dock.tabs.closeOthers"),
-      onCloseAll: navigation.closeAllDockViews.bind(navigation),
-      closeAllLabel: t("dock.tabs.closeAll"),
     };
   });
 }
@@ -336,13 +318,7 @@ export function ChatPanel({ ref }: Props) {
       ),
     };
   const panelTitle = (id: string) => describePanel(id).label;
-  const dockTabs = useDockTabs(
-    dock.tabs,
-    viewsById,
-    dock.fileReaders,
-    describePanel,
-    dock.activeViewId,
-  );
+  const dockTabs = useDockTabs(dock.tabs, viewsById, dock.fileReaders, describePanel);
   const panelSizes =
     panelLayout === "dock" && dockAvailable
       ? { conversation: PANEL_SIZES.closed.conversation, dock: { minSize: dockAllocation } }

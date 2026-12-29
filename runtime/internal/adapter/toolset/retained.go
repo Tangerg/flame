@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/workspace/skillcatalog"
@@ -37,7 +38,7 @@ func (m Manifest) Capture() (Capture, error) {
 	capture := Capture{
 		CodingWorkspaceTools: m.codingWorkspaceTools,
 		ShellBackend:         m.shellBackend,
-		Skills:               slices.Clone(m.skills), ScriptEngine: m.scriptEngine, Workflows: m.workflows,
+		Skills:               maps.Clone(m.skills), ScriptEngine: m.scriptEngine, Workflows: m.workflows,
 	}
 	for _, tools := range [2][]toolcontract.Tool{m.Visible, m.Deferred} {
 		for _, executable := range tools {

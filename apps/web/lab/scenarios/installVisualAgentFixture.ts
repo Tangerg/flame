@@ -39,12 +39,16 @@ import { type AgentSessionView } from "@/features/agent/public/sessionView";
 import {
   AGENT_SESSIONS_KEY,
   AGENT_SESSION_SUMMARY_KEY,
+  invalidateAgentSessions,
   type AgentSessionSummary,
 } from "@/features/agent/public/session";
 
 import { AGENT_SESSIONS } from "@/features/agent/public/services";
-import { APPROVAL_MODE_KEY } from "@/features/agent/public/approvalPolicy";
-import { type Policy } from "@/features/agent/public/approvalPolicy";
+import {
+  APPROVAL_MODE_KEY,
+  SESSION_APPROVAL_MODE_KEY,
+  type Policy,
+} from "@/features/agent/public/approvalPolicy";
 import { createComposerBootstrap } from "@/features/composer/index";
 import { composerKeymap } from "@/features/composer/index";
 import { composerSend } from "@/features/composer/index";
@@ -66,7 +70,7 @@ import { workbenchChat, workbenchSettings } from "@/features/shell/workbench/ind
 import shortcutsSettings from "@/features/command/shortcuts/index";
 import { workspaceKeymap } from "@/features/workspace/keymap";
 import { createProviderCatalogPlugin } from "@/features/providers/index";
-import { queryClient } from "@/lib/queryClient";
+import { queryClient, replaceCachedRead } from "@/lib/queryClient";
 import { loadPluginsForTest } from "@/test/kernel";
 import toolViewOpener from "@/features/workspace/toolViewOpener";
 import { visualRequestAnswers } from "./requestAnswers";
@@ -333,6 +337,7 @@ function visualAgentRuntimeGateway(
         ...session,
         defaults: { ...session.defaults, version: crypto.randomUUID(), model },
       });
+      await invalidateAgentSessions([sessionId]);
     },
     createSession: async ({ workspaceId, projectId, model }) => {
       if (workspaceId !== initial.workspace.id)
@@ -433,7 +438,12 @@ function visualAgentRuntimeGateway(
       return mutation;
     },
     previewAnswer,
-    setApprovalMode: (request) => runtimeClient().approval.setMode(request),
+    setApprovalMode: async (request) => {
+      const policy = await runtimeClient().approval.setMode(request);
+      queryClient.setQueryData([APPROVAL_MODE_KEY], policy);
+      await replaceCachedRead({ queryKey: [SESSION_APPROVAL_MODE_KEY] });
+      return policy;
+    },
     forgetApprovalRule: async (ruleId, version) => {
       await runtimeClient().rules.remove({ ruleId, version });
     },

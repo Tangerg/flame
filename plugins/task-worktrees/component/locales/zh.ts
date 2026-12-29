@@ -49,7 +49,6 @@ export const zh: Record<string, string> = {
   destinationDetached: "将暂存到 {{repository}}，它当前没有检出分支。",
   previewRefresh: "重新检查",
   previewStale: "你读取之后，工作树或原仓库发生了变化。暂存前请重新检查。",
-  previewUnreadable: "无法读取这份补丁以供审阅。",
   destinationMoved:
     "只有当 {{repository}} 没有未提交的改动，并且仍停在 {{commit}} 时，才能接收这些改动。",
   noChanges: "还没有改动。",

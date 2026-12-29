@@ -9,9 +9,23 @@ export interface TranscriptSource {
 }
 
 export const TRANSCRIPT_MESSAGE_ITEM = "data-transcript-message";
+export const APPROVAL_ITEMS = "data-approval-items";
 export const TRANSCRIPT_TOOL_ITEM = "data-transcript-tool";
 export const TRANSCRIPT_SESSION = "data-transcript-session";
 const CHILD_RUN = "data-transcript-child-run";
+
+// A folded group takes the keyboard position of the approvals it now represents.
+export function settledApprovalFocus(items: string[], label: string) {
+  if (!items.length) return;
+  return {
+    [APPROVAL_ITEMS]: items.join(" "),
+    role: "group",
+    "aria-label": label,
+    tabIndex: -1,
+    "data-reading-focus": "follow",
+    "data-chrome-focus": "",
+  } as const;
+}
 
 export function transcriptSourceScope(sessionId: string, childRunId?: string) {
   return { [TRANSCRIPT_SESSION]: sessionId, [CHILD_RUN]: childRunId };

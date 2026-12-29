@@ -53,7 +53,6 @@ export const ko: Record<string, string> = {
   previewRefresh: "다시 확인",
   previewStale:
     "읽은 뒤에 워크트리나 원래 저장소가 바뀌었습니다. 스테이징하기 전에 다시 확인하세요.",
-  previewUnreadable: "이 패치를 검토용으로 읽지 못했습니다.",
   destinationMoved:
     "{{repository}}에 커밋하지 않은 변경 사항이 없고 아직 {{commit}}에 있을 때만 이 변경 사항을 가져올 수 있습니다.",
   noChanges: "아직 변경 사항이 없습니다.",

@@ -154,8 +154,11 @@ the stage and its detail. Add playback directly for a walkthrough.
 Use `diagram=` only with a Diagram. Never render it twice.
 
 ```a2ui render
-root = Flow("Request",[{label:"Send",detail:"The client sends a request."},{label:"Read",detail:"The service reads storage."},{label:"Reply",detail:"The client receives the result."}],$/draft/step,playback="steps")
+root = Flow("Request",[{label:"Send",detail:$/data/start},{label:"Read",detail:$/data/read},{label:"Reply",detail:$/data/reply}],$/draft/step,playback="steps")
 $/draft/step = 1
+$/data/start = "The client sends a request."
+$/data/read = "The service reads storage."
+$/data/reply = "The client receives the result."
 ```
 
 Only for extra actions give Button a direct write such as

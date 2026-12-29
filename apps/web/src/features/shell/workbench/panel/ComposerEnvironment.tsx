@@ -1,19 +1,18 @@
 import * as stylex from "@stylexjs/stylex";
 import { motion } from "motion/react";
 import { type ReactNode } from "react";
-import { Button, vocab } from "@flame/ui";
+import { Briefcase, X } from "@flame/icons/react";
+import { FolderName, NoticeTray, Button, ChoiceMenu, vocab } from "@flame/ui";
 import { color, space, type as typeStep, weight } from "@flame/ui/tokens.stylex";
 import { useAgent } from "@/features/agent/public/agent";
+import { useComposer } from "@/features/composer/public/composer";
 import { RuntimeLocation } from "@/features/connection/public/runtimeLocation";
 import { useProjects } from "@/features/projects/public/projects";
 import { useT } from "@/lib/i18n/index";
 import { useMotion } from "@/lib/motion";
-import { AgentTrayRow } from "@/ui/agent/index";
 import { Icon } from "@/ui/index";
 import { type IconName } from "@/ui/icons/index";
-import { PathLabel } from "@/ui/atoms/path-label";
 import { FolderPicker } from "./FolderPicker";
-import { PlaceMenu } from "./PlaceMenu";
 import { useSessionEnvironment } from "./SessionEnvironment";
 import { useFolderName, useStartingPlace, type StartingPlace } from "./startingPlace";
 
@@ -77,9 +76,9 @@ function Fact({
 export function ComposerEnvironment({ shown }: { shown: boolean }) {
   const place = useStartingPlace();
   return (
-    <AgentTrayRow shown={shown && !!place}>
+    <NoticeTray.Row shown={shown && !!place}>
       {place && <EnvironmentRow place={place} />}
-    </AgentTrayRow>
+    </NoticeTray.Row>
   );
 }
 
@@ -92,18 +91,17 @@ function EnvironmentRow({ place }: { place: StartingPlace }) {
     <div role="group" aria-label={t("session.environment.label")} {...stylex.props(styles.row)}>
       {!fixed ? (
         <FolderPicker place={place} placement="top start">
-          {(menu, props) => (
+          {(props) => (
             <Button
               {...props}
               aria-label={name ? t("composer.folder.change", { folder: name }) : undefined}
-              aria-haspopup={menu ? undefined : "dialog"}
               className={stylex.props(styles.trigger, vocab.min, !name && styles.choose).className}
               variant="ghost"
               size="sm"
             >
               <Icon name="folder" size="sm" className={stylex.props(vocab.hold).className} />
-              {name ? <PathLabel suffix={name} /> : <span>{t("composer.folder.choose")}</span>}
-              {menu && <MenuMark />}
+              {name ? <FolderName suffix={name} /> : <span>{t("composer.folder.choose")}</span>}
+              {props["aria-haspopup"] === "menu" && <MenuMark />}
             </Button>
           )}
         </FolderPicker>
@@ -142,6 +140,7 @@ function MenuMark() {
 function ProjectChoice({ place, projectId }: { place: StartingPlace; projectId: string }) {
   const t = useT();
   const agent = useAgent();
+  const composer = useComposer();
   const projects = useProjects();
   const project = projects.data?.find(({ id }) => id === projectId);
   const name = project?.name ?? t(projects.isPending ? "common.loading" : "projects.unknown");
@@ -154,9 +153,9 @@ function ProjectChoice({ place, projectId }: { place: StartingPlace; projectId: 
   const moveTo = (next?: string) =>
     agent.startDraft({ place: { folder: place.folder, projectId: next } });
   return (
-    <PlaceMenu
+    <ChoiceMenu
       label={t("projects.home.title")}
-      icon="project"
+      icon={Briefcase}
       placement="top start"
       trigger={
         <Button
@@ -170,16 +169,19 @@ function ProjectChoice({ place, projectId }: { place: StartingPlace; projectId: 
           <MenuMark />
         </Button>
       }
-      options={projects.data
-        ?.filter(({ id, archived }) => !archived || id === projectId)
-        .map(({ id, name }) => ({
-          id,
-          name,
-          label: <bdi {...stylex.props(vocab.truncate)}>{name}</bdi>,
-        }))}
-      selected={projectId}
-      onSelect={moveTo}
-      action={{ icon: "x", label: t("composer.project.none"), run: () => moveTo() }}
+      loadingLabel={projects.data ? undefined : t("common.loading")}
+      options={
+        projects.data
+          ?.filter(({ id, archived }) => !archived || id === projectId)
+          .map(({ id, name }) => ({
+            value: id,
+            label: name,
+          })) ?? []
+      }
+      value={projectId}
+      onValueChange={moveTo}
+      onAfterClose={() => composer.focus()}
+      action={{ icon: X, label: t("composer.project.none"), onChoose: () => moveTo() }}
     />
   );
 }

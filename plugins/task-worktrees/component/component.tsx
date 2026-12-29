@@ -85,8 +85,6 @@ type View =
 interface Reading {
   scope: string;
   result: WorktreeCatalog;
-  /** The repository the current workspace belongs to, once read. */
-  home?: Workspace;
 }
 
 export const TaskWorktrees = defineComponent<unknown, unknown, WorktreeContext>(
@@ -176,16 +174,19 @@ function TaskWorktreePane({
   const reading = useRuntimeSnapshot<Reading>(
     context,
     [{ name: "tasks" }],
-    async (active, previous) => {
-      const current = scope === CURRENT_REPOSITORY;
+    async (active) => {
+      const filter =
+        scope === CURRENT_REPOSITORY
+          ? undefined
+          : scope === ALL_REPOSITORIES
+            ? "all"
+            : { sourceId: scope };
       const result = await readWorktrees(
         runtime,
-        current
-          ? { workspaceId: workspace.workspaceId }
-          : { sourceId: scope || undefined },
+        { workspaceId: workspace.workspaceId, filter },
         active,
       );
-      return { scope, result, home: current ? result.current : previous?.home };
+      return { scope, result };
     },
     { refreshOn: scope },
   );
@@ -208,7 +209,7 @@ function TaskWorktreePane({
   const createButton = useRef<HTMLButtonElement>(null);
   const releaseFocus = useFocusReturn();
   const known = reading.value;
-  const home = known?.home;
+  const home = known?.result.current;
   const worktrees = known?.scope === scope ? known.result.items : undefined;
   const page = view.kind === "worktree" ? view : undefined;
   const openedId = page?.id;
@@ -259,14 +260,18 @@ function TaskWorktreePane({
       ]
     : [];
 
-  const shownSource = sources.find(({ id }) => id === scope) ?? home;
+  const inWorkspace =
+    scope === CURRENT_REPOSITORY || scope === ALL_REPOSITORIES;
+  const sourceId = inWorkspace ? (home?.id ?? workspace.workspaceId) : scope;
   const source =
-    draft.source ?? shownSource?.root.hostPath ?? workspace.hostPath;
+    draft.source ??
+    sources.find(({ id }) => id === sourceId)?.root.hostPath ??
+    (inWorkspace ? workspace.hostPath : "");
   const create = async () => {
     const task = await commands.create({
       source:
         draft.source === undefined
-          ? { workspaceId: shownSource?.id ?? workspace.workspaceId }
+          ? { workspaceId: sourceId }
           : { path: draft.source.trim() },
       base: draft.base.trim(),
       setup: draft.setup.trim() ? draft.setup : undefined,

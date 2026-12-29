@@ -2,9 +2,22 @@ import { processFile, type FileDiffMetadata } from "@pierre/diffs";
 import { readDiff, type WorkspaceRuntime } from "@flame/runtime-client";
 import type { ComparisonMode } from "@flame/runtime-client/wire";
 
-interface FilePatch {
+interface FilePatch extends Pick<
+  FileDiffMetadata,
+  "hunks" | "deletionLines" | "additionLines"
+> {
   readonly source: string;
-  readonly file: FileDiffMetadata;
+}
+
+function readPatch(source: string): FilePatch {
+  const parsed = processFile(source, {
+    isGitDiff: true,
+    throwOnError: true,
+    disableLineMatching: true,
+  });
+  if (!parsed) throw new Error("workspace diff: patch has no file");
+  const { hunks, deletionLines, additionLines } = parsed;
+  return { source, hunks, deletionLines, additionLines };
 }
 
 export type VisualDiff = ReturnType<typeof parseVisualDiff>;
@@ -26,24 +39,10 @@ export function parseVisualDiff(
     if (!source?.startsWith("diff --git "))
       throw new Error("workspace diff: expected a Git file patch");
     const read = previous?.patches.get(change.path);
-    const file =
-      read?.source === source
-        ? read.file
-        : processFile(source, {
-            isGitDiff: true,
-            throwOnError: true,
-            disableLineMatching: true,
-          });
-    if (
-      !file ||
-      file.name !== change.path ||
-      file.prevName !== change.oldPath ||
-      patches.has(file.name)
-    )
-      throw new Error(
-        `workspace diff: patch and change disagree for ${change.path}`,
-      );
-    patches.set(file.name, { source, file });
+    patches.set(
+      change.path,
+      read?.source === source ? read : readPatch(source),
+    );
   }
   return {
     comparison: diff.comparison,

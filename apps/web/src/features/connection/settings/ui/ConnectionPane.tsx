@@ -1,7 +1,8 @@
 import * as stylex from "@stylexjs/stylex";
 import { use, useLayoutEffect, useState } from "react";
-import { StatusDot } from "@/ui/index";
 import {
+  StatusDot,
+  type StatusDotState,
   Button,
   Facts,
   type Fact,
@@ -38,7 +39,7 @@ import {
   useRuntimeServiceStatus,
   type RuntimeServicePhase,
 } from "@/features/connection/public/serviceStatus";
-import { layout, space, type as typeStep } from "@flame/ui/tokens.stylex";
+import { layout, space } from "@flame/ui/tokens.stylex";
 const cp = stylex.create({
   form: { display: "grid", gap: layout.fieldGap, minWidth: 0 },
   details: {
@@ -51,12 +52,12 @@ const cp = stylex.create({
   },
 });
 
-const STATUS_TONE: Record<RuntimeServicePhase, "ok" | "running" | "waiting" | "err"> = {
+const DOT_STATE: Record<RuntimeServicePhase, StatusDotState> = {
   checking: "running",
   reconnecting: "running",
-  ready: "ok",
-  unhealthy: "err",
-  unavailable: "err",
+  ready: "success",
+  unhealthy: "danger",
+  unavailable: "danger",
 };
 
 const STATUS_KEY: Record<RuntimeServicePhase, MessageKey> = {
@@ -108,10 +109,9 @@ function RuntimeServiceStatus({
     <RecordHeading
       title={<bdi>{label}</bdi>}
       status={
-        <span {...stylex.props(vocab.line, vocab.muted, typeStep.uiSm)}>
-          <StatusDot tone={STATUS_TONE[phase]} />
+        <StatusDot state={DOT_STATE[phase]}>
           <span aria-live="polite">{t(status)}</span>
-        </span>
+        </StatusDot>
       }
       actions={
         <>

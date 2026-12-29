@@ -29,7 +29,7 @@ func Bind(path string) (session.Workspace, error) {
 var ErrChanged = errors.New("the workspace directory has changed")
 
 // Verify is for consumers that need to hand a path to another program.
-// For operations on an open root, check the handle itself with OfRoot.
+// For operations on an open root, use OpenRoot.
 func Verify(bound session.Workspace) error {
 	current, err := Bind(bound.Path())
 	switch {
@@ -48,6 +48,23 @@ func Verify(bound session.Workspace) error {
 // Of names the directory at a canonical path. The path is part of the name: a
 // rename must never carry the authority of a directory to another path.
 func Of(canonical string) (string, error) { return of(canonical, filesystem.At(canonical)) }
+
+// OpenRoot checks the handle that will service the request. Looking up
+// its path again could find a different directory.
+func OpenRoot(bound session.Workspace) (*os.Root, error) {
+	handle, err := os.OpenRoot(bound.Path())
+	if err != nil {
+		return nil, err
+	}
+	id, err := OfRoot(handle)
+	if err != nil {
+		return nil, errors.Join(err, handle.Close())
+	}
+	if id != bound.ID() {
+		return nil, errors.Join(ErrChanged, handle.Close())
+	}
+	return handle, nil
+}
 
 // OfRoot names the directory that root has open. Looking its path up again could
 // find another one.

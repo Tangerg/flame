@@ -12,6 +12,8 @@ import { useT } from "@/lib/i18n/index";
 import { Icon } from "@/ui/index";
 import {
   RankedCatalogPicker,
+  ToolButton,
+  useChoiceFocus,
   Notice,
   Button,
   ProviderIcon,
@@ -28,10 +30,9 @@ import { useSettingsPaneForIntent } from "@/features/settings/public/intent";
 import { useModelCatalog } from "@/features/providers/public/queries";
 import { reasoningEffortLabel } from "@/features/providers/public/reasoningEffort";
 import { useRecentModelsStore } from "@/features/composer/adapters/recentModels";
-import { AgentComposerChip } from "@/ui/agent/index";
 import { useSelectedModelSelection } from "@/features/composer/public/selectedModel";
 import { useComposer } from "@/features/composer/public/composer";
-import { useComposerChoicePopup } from "@/features/composer/ui/composerToolbarPopup";
+import { useComposerChoiceOrigin } from "@/features/composer/ui/choiceOrigin";
 import { modelPickerDetails } from "@/features/composer/ui/ModelPickerDetails";
 
 const styles = stylex.create({
@@ -85,7 +86,7 @@ export function ModelPicker() {
   const recent = useRecentModelsStore((state) => state.recent);
   const remember = useRecentModelsStore((state) => state.remember);
   const composer = useComposer();
-  const popup = useComposerChoicePopup();
+  const popup = useChoiceFocus(useComposerChoiceOrigin());
   const sessionId = useActiveSessionId();
   const { data: session } = useAgentSessionSummary(sessionId || undefined);
   const setSessionModel = useSetSessionModel();
@@ -231,7 +232,7 @@ export function ModelPicker() {
                 value={[effort]}
                 onValueChange={([next]) => {
                   if (next === undefined) return;
-                  popup.resumeDraftAfterChoice();
+                  popup.resumeOnClose();
                   setModel({
                     provider: selected.provider,
                     model: selected.id,
@@ -283,7 +284,7 @@ export function ModelPicker() {
       }
       clearLabel={t("common.clearSearch")}
       onSelect={({ model }) => {
-        popup.resumeDraftAfterChoice();
+        popup.resumeOnClose();
         remember({ provider: model.provider, id: model.id });
         const reasoningEffort = model.reasoningLevelOrDefault(selection?.reasoningEffort);
         setModel({
@@ -293,7 +294,7 @@ export function ModelPicker() {
         });
       }}
       trigger={
-        <AgentComposerChip
+        <ToolButton
           {...popup.trigger}
           actionLabel={detail ? t("composer.modelOptions") : switchLabel}
           detail={detail}

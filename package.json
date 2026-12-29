@@ -13,6 +13,7 @@
     "sdk/typescript/client",
     "sdk/typescript/component",
     "sdk/typescript/backend",
+    "sdk/typescript/build",
     "packages/ui",
     "packages/icons",
     "plugins",
@@ -25,9 +26,10 @@
     "test:tooling": "node --test tooling/*.test.mjs tooling/plugins/*.test.mjs"
   },
   "devDependencies": {
+    "@flame/plugin-build": "*",
     "prettier": "^3.10.3",
-    "typescript": "^7.1.2",
-    "rolldown": "^1.6.0"
+    "rolldown": "^1.6.0",
+    "typescript": "^7.1.2"
   },
   "overrides": {
     "katex": "0.19.1",

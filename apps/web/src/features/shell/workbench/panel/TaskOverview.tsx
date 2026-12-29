@@ -1,10 +1,18 @@
 import * as stylex from "@stylexjs/stylex";
 import { useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
-import { Glance, GlanceRow, GlanceSection, isConcealed, Steps, Tooltip, useCopy } from "@flame/ui";
+import {
+  StatusDot,
+  Glance,
+  GlanceRow,
+  GlanceSection,
+  isConcealed,
+  Steps,
+  Tooltip,
+  useCopy,
+} from "@flame/ui";
 import { space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { useLocale, useT } from "@/lib/i18n/index";
 import { Icon } from "@/ui/index";
-import { StatusDot } from "@/ui/atoms/status-dot";
 import { iconGlyph } from "@/ui/icons/index";
 import { Slot } from "@/extensions/host/Slot";
 import { useTranscriptReveal } from "@/ui/agent/transcript-reader";
@@ -102,7 +110,7 @@ export function TaskOverview({ ref }: { ref?: Ref<TaskOverviewHandle> }) {
           {/* The header already says when the turn waits. */}
           {note && (
             <StatusDot
-              tone={waiting ? "waiting" : "idle"}
+              state={waiting ? "warning" : "idle"}
               className={stylex.props(styles.mark).className}
             />
           )}

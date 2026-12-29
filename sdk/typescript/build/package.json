@@ -1,0 +1,36 @@
+{
+  "name": "@flame/plugin-build",
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    "./backend": "./backend.mjs",
+    "./component": "./component.mjs",
+    "./imports": "./imports.mjs"
+  },
+  "files": [
+    "backend.mjs",
+    "component.mjs",
+    "compile.mjs",
+    "imports.mjs",
+    "README.md"
+  ],
+  "dependencies": {
+    "rolldown": "^1.6.0"
+  },
+  "peerDependencies": {
+    "@flame/backend-sdk": "*",
+    "@flame/component-sdk": "*"
+  },
+  "peerDependenciesMeta": {
+    "@flame/backend-sdk": {
+      "optional": true
+    },
+    "@flame/component-sdk": {
+      "optional": true
+    }
+  },
+  "scripts": {
+    "test": "node --test *.test.mjs",
+    "check": "npm test"
+  }
+}

@@ -9,6 +9,7 @@
 | Remote Go client           | `github.com/Tangerg/flame/sdk/go/client` (package `client`)           |
 | Go backend author          | `github.com/Tangerg/flame/sdk/go/plugin`, `.../plugin/backend`         |
 | TypeScript backend author  | `@flame/backend-sdk`                                                 |
+| Plugin build tools         | `@flame/plugin-build/backend`, `@flame/plugin-build/component`         |
 | Shared wire/options        | `github.com/Tangerg/flame/sdk/go/protocol`                            |
 | TypeScript Runtime client  | `@flame/runtime-client`                                              |
 | Installed React component  | `@flame/component-sdk`                                               |
@@ -30,6 +31,8 @@ and exact JSON. Import `@frame/sdk/json` directly for exact values.
 - Pack TypeScript workspaces by npm name with `npm pack --workspace <name>`.
   Use the package's declared exports. The [client manifest](../../sdk/typescript/client/package.json)
   lists supported entry points.
+- Install [plugin build tools](../../sdk/typescript/build/README.md) as a
+  development dependency. Each builder uses the target in its installed SDK.
 
 Rebuild Runtime and plugins together when changing types used in generated
 contracts. A changed Go definition name can change a Frame method identity.
@@ -46,7 +49,12 @@ to create a project in a new absolute directory. The
 | Kit | What travels with it |
 | --- | --- |
 | Go | The author's module, generator tools, vendor tree and SDK dependency at the commit's pseudo-version |
-| TypeScript | Packed SDK and UI dependencies as needed, a project lock and host binaries for `flame-sdk` and `pluginpack` |
+| TypeScript | The compiler, SDK and UI packages as needed, a project lock and host binaries for `flame-sdk` and `pluginpack` |
+
+The release plan identifies the backend and component sources. Those sources
+and the declared TypeScript contracts remain production entry points even
+when tests import them. The exporter puts packages used only by tests and
+their helpers in `devDependencies`.
 
 Use a Go module path outside the Flame namespace. The exporter rewrites the
 author's imports and leaves public contract identities intact. The

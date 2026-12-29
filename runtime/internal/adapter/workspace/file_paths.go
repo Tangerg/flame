@@ -21,7 +21,7 @@ import (
 // ListPaths names the files below a directory. A folder that cannot be opened
 // has none to offer, but does not hide those beside it.
 func (b FileBrowser) ListPaths(ctx context.Context, root session.Workspace, directory string) (_ workspaceapp.FileNames, err error) {
-	handle, err := OpenRoot(root)
+	handle, err := openBoundRoot(root)
 	if err != nil {
 		return workspaceapp.FileNames{}, fmt.Errorf("open listing root: %w", err)
 	}

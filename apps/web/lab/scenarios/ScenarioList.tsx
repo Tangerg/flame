@@ -1,8 +1,9 @@
+import { iconGlyph } from "@/ui/icons/index";
+import { NavRow } from "@flame/ui";
 import { useLayoutEffect, useRef } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { type as typeStep } from "@flame/ui/tokens.stylex";
 import { useLocale } from "@/lib/i18n";
-import { AgentRow } from "@/ui/agent/index";
 import { LAB_INSTANCE_QUERY, scenarioSearch, SCENARIO_REQUEST } from "../selection";
 import { localize } from "../story";
 import { VISUAL_AGENT_SCENARIOS, type VisualAgentState } from "./agentFixtureStates";
@@ -54,12 +55,11 @@ export function ScenarioList({ fixture, state }: Scenario) {
     <nav ref={listRef} aria-label={title[locale]} {...stylex.props(fx.scroller)}>
       <span {...stylex.props(fx.listHead, typeStep.uiMd)}>{title[locale]}</span>
       {scenarios.map(({ id, title }) => (
-        <AgentRow
+        <NavRow
           key={id}
-          icon={iconFor(fixture, id)}
+          icon={iconGlyph(iconFor(fixture, id))}
           active={id === state}
           aria-current={id === state ? "page" : undefined}
-          revealOverflow
           nativeButton={false}
           render={<a role="link" href={`?${search}&state=${id}`} />}
           onClick={(event) => {
@@ -81,7 +81,7 @@ export function ScenarioList({ fixture, state }: Scenario) {
           }}
         >
           {localize(title, locale)}
-        </AgentRow>
+        </NavRow>
       ))}
     </nav>
   );

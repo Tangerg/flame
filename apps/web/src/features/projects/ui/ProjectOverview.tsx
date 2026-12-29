@@ -1,7 +1,8 @@
+import { iconGlyph } from "@/ui/icons/index";
 import * as stylex from "@stylexjs/stylex";
 import { type ReactNode } from "react";
 import { compareRuntimeInstants } from "@flame/runtime-client";
-import { PanelSection, RecordGroup, SkeletonList, vocab } from "@flame/ui";
+import { NavRow, PanelSection, RecordGroup, SkeletonList, vocab } from "@flame/ui";
 import { color, layout, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import {
   type AgentSessionRootOutcome,
@@ -21,7 +22,6 @@ import { describeWorkspaceViews, useWorkspaceViews } from "@/features/workspace/
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { useLocale, useT } from "@/lib/i18n/index";
 import { formatRelative } from "@/lib/i18n/relativeTime";
-import { AgentRow } from "@/ui/agent/index";
 import { useTranscriptReveal } from "@/ui/agent/transcript-reader";
 import { DataError, Icon } from "@/ui/index";
 
@@ -69,8 +69,7 @@ function ProjectTools({ projectId }: { projectId: string }) {
       <ProjectList>
         {views.map((view) => (
           <li key={view.id}>
-            <AgentRow
-              revealOverflow
+            <NavRow
               trailing={<Icon name="chevron-right" size="xs" {...stylex.props(vocab.muted)} />}
               onClick={({ currentTarget }) =>
                 workspace.navigation.openView(view.id, {
@@ -80,7 +79,7 @@ function ProjectTools({ projectId }: { projectId: string }) {
               }
             >
               {describe(view).label}
-            </AgentRow>
+            </NavRow>
           </li>
         ))}
       </ProjectList>
@@ -139,9 +138,8 @@ function ProjectActivity({ projectId }: { projectId: string }) {
     const time = run?.activityAt ?? session.time;
     return (
       <li key={session.id}>
-        <AgentRow
-          icon={run ? "circle-check" : "chat"}
-          revealOverflow
+        <NavRow
+          icon={iconGlyph(run ? "circle-check" : "chat")}
           trailing={
             <span {...stylex.props(styles.stamp, typeStep.uiXs)}>
               {status ?? <time dateTime={time}>{formatRelative(time)}</time>}
@@ -150,7 +148,7 @@ function ProjectActivity({ projectId }: { projectId: string }) {
           onClick={() => open(session.id, run?.runId)}
         >
           {sessionDisplayTitle(t, session.title)}
-        </AgentRow>
+        </NavRow>
       </li>
     );
   };
@@ -163,14 +161,13 @@ function ProjectActivity({ projectId }: { projectId: string }) {
             <ProjectList>
               {pending.map(({ id, title, detail, open }) => (
                 <li key={id}>
-                  <AgentRow
-                    icon="bell"
-                    revealOverflow
+                  <NavRow
+                    icon={iconGlyph("bell")}
                     detail={<bdi>{detail}</bdi>}
                     onClick={({ currentTarget }) => open(currentTarget)}
                   >
                     {title}
-                  </AgentRow>
+                  </NavRow>
                 </li>
               ))}
             </ProjectList>

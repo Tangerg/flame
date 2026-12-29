@@ -14,6 +14,8 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	work "github.com/Tangerg/flame/runtime/internal/application/workspace"
+	"github.com/Tangerg/flame/runtime/internal/domain/session"
+	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/directoryid"
 	"github.com/Tangerg/flame/runtime/internal/infra/git"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 )
@@ -71,19 +73,21 @@ func (b *TaskWorktrees) CheckoutPath(id string) (string, error) {
 	return b.checkoutPath(id), nil
 }
 
-func (b *TaskWorktrees) resolveTaskSource(ctx context.Context, path string) (string, string, error) {
-	source, err := b.git.WorktreeRoot(ctx, path)
-	if err != nil {
-		return "", "", errors.Join(work.ErrVCSUnavailable, err)
+func (b *TaskWorktrees) taskRepository(ctx context.Context, source session.Workspace) (string, error) {
+	if err := directoryid.Verify(source); err != nil {
+		return "", errors.Join(work.ErrTaskWorktreeChanged, err)
 	}
-	if source == "" {
-		return "", "", work.ErrVCSUnavailable
+	root, err := b.git.WorktreeRoot(ctx, source.Path())
+	if err != nil || root == "" {
+		return "", errors.Join(work.ErrVCSUnavailable, err)
 	}
-	if _, inside := filesystem.RelativeTo(source, b.root); inside {
-		return "", "", fmt.Errorf("%w: task storage must be outside the source checkout", work.ErrTaskWorktreeInput)
+	if root != source.Path() {
+		return "", work.ErrTaskWorktreeInput
 	}
-	common, err := b.git.commonDirectory(ctx, source)
-	return source, common, err
+	if _, inside := filesystem.RelativeTo(root, b.root); inside {
+		return "", fmt.Errorf("%w: task storage must be outside the source checkout", work.ErrTaskWorktreeInput)
+	}
+	return b.git.commonDirectory(ctx, root)
 }
 
 func newTaskID() (string, error) {
@@ -116,10 +120,10 @@ func (b *TaskWorktrees) List(ctx context.Context, filter work.TaskFilter) (work.
 	if err != nil {
 		return work.TaskCatalog{}, err
 	}
-	var catalog work.TaskCatalog
+	catalog := work.TaskCatalog{SourceIDs: make(map[string]struct{})}
 	for _, record := range records {
 		if record.State != work.Released || record.ID == filter.TaskID || record.WorkspaceID == filter.WorkspaceID && filter.WorkspaceID != "" {
-			catalog.Sources = append(catalog.Sources, record.SourceID)
+			catalog.SourceIDs[record.SourceID] = struct{}{}
 		}
 		if filter.TaskID != "" && record.ID != filter.TaskID ||
 			filter.SourceID != "" && record.SourceID != filter.SourceID ||

@@ -2420,12 +2420,19 @@ func (d DiffRow) validateWire(object wireObject) []FieldError {
 
 func (l Locator) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
+	if object.present("rootId") {
+		violations.add(
+			nonEmptyText("rootId", l.RootID),
+		)
+	}
 	violations.add(
 		forbiddenWhen(object.equals("kind", "default"), "path", object),
 		forbiddenWhen(object.equals("kind", "default"), "rootId", object),
 		requiredWhen(object.equals("kind", "hostPath"), "path", object),
 		forbiddenWhen(object.equals("kind", "hostPath"), "rootId", object),
 		requiredWhen(object.equals("kind", "root"), "rootId", object),
+		requiredWhen(object.equals("kind", "repository"), "rootId", object),
+		forbiddenWhen(object.equals("kind", "repository"), "path", object),
 	)
 	return violations
 }

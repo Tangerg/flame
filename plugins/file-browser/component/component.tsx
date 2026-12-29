@@ -4,7 +4,7 @@ import {
 } from "@flame/component-sdk";
 import { type CSSProperties } from "react";
 import { layout } from "@flame/ui/tokens.stylex";
-import { FileTree } from "./tree";
+import { WorkspaceTree } from "./tree";
 import { en } from "./locales/en";
 import { de } from "./locales/de";
 import { es } from "./locales/es";
@@ -36,7 +36,7 @@ export function FileBrowser({
   }
   return (
     <div style={view}>
-      <FileTree files={context.workspaceFiles} locale={locale} t={t} />
+      <WorkspaceTree files={context.workspaceFiles} locale={locale} t={t} />
     </div>
   );
 }

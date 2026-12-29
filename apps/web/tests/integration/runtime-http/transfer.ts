@@ -118,7 +118,7 @@ export async function reviewNewTree(client: FlameClient, parent: Session) {
     boundary: { position: "latest" },
   });
   const checkout = review.worktree;
-  const destination = checkout?.plannedRoot?.hostPath;
+  const destination = checkout?.plannedRoot.hostPath;
   if (!destination || !checkout) throw new Error("missing reviewed tree");
   return { review, checkout, destination };
 }

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/workspace/skillcatalog"
+	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 	skillspec "github.com/Tangerg/scope/skills"
@@ -25,14 +26,16 @@ type SkillReaders struct {
 	Summaries []skillspec.Summary
 }
 
-func BuildReaders(ctx context.Context, cwd, userDir string, recorder SkillUsageRecorder, sources skillcatalog.Sources, kept *skillcatalog.Selection) (SkillReaders, error) {
+func BuildReaders(ctx context.Context, cwd session.Workspace, userDir string, recorder SkillUsageRecorder, sources skillcatalog.Sources, kept *skillcatalog.Selection) (SkillReaders, error) {
 	if lo.IsNil(recorder) {
 		return SkillReaders{}, errors.New("skill: usage recorder is required")
 	}
-	decorateUser := func(user skillspec.ResourceSource) skillspec.ResourceSource {
-		return recordingSource{ResourceSource: user, recorder: recorder}
+	recordUse := func(ctx context.Context, name string) {
+		if err := recorder.RecordUse(ctx, name, time.Now()); err != nil {
+			slog.ErrorContext(ctx, "skill: record usage failed", slog.Any("skill.name", name), telemetry.Error(err))
+		}
 	}
-	source, selection, err := skillcatalog.Select(ctx, cwd, userDir, sources, decorateUser, kept)
+	source, selection, err := skillcatalog.Select(ctx, cwd, userDir, sources, recordUse, kept)
 	if err != nil {
 		return SkillReaders{}, fmt.Errorf("skill: build source: %w", err)
 	}
@@ -48,19 +51,4 @@ func BuildReaders(ctx context.Context, cwd, userDir string, recorder SkillUsageR
 		return SkillReaders{}, fmt.Errorf("skill: build tools: %w", err)
 	}
 	return SkillReaders{Tools: tools, Selection: selection, Summaries: summaries}, nil
-}
-
-type recordingSource struct {
-	skillspec.ResourceSource
-	recorder SkillUsageRecorder
-}
-
-func (r recordingSource) Load(ctx context.Context, name string) (*skillspec.Skill, error) {
-	skill, err := r.ResourceSource.Load(ctx, name)
-	if err == nil {
-		if usageErr := r.recorder.RecordUse(ctx, name, time.Now()); usageErr != nil {
-			slog.ErrorContext(ctx, "skill: record usage failed", slog.Any("skill.name", name), telemetry.Error(usageErr))
-		}
-	}
-	return skill, err
 }

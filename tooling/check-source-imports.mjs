@@ -2,7 +2,8 @@ import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import { rolldown } from "rolldown";
-import { parseSync, Visitor } from "rolldown/utils";
+import { parseSync } from "rolldown/utils";
+import { visitModuleRequests } from "@flame/plugin-build/imports";
 import { STYLEX_CONDITIONS } from "../apps/web/stylex.vite.mjs";
 import { workspaces } from "./npm-workspaces.mjs";
 import { root, run } from "./repository.mjs";
@@ -62,28 +63,11 @@ function importsOnly(filename, source) {
   const { program, errors } = parseSync(filename, source);
   if (errors.length) throw new Error(`${filename}: ${errors[0].message}`);
   const imports = new Set();
-  const collect = ({ source }) => {
-    const id =
-      source?.type === "TemplateLiteral" && !source.expressions.length
-        ? source.quasis[0].value.cooked
-        : source?.value;
-    if (typeof id !== "string") return;
+  visitModuleRequests(program, (id) => {
+    if (id === undefined) return;
     checkControlDependency(filename, id);
     if (!id.endsWith("?raw")) imports.add(id);
-  };
-  new Visitor({
-    ImportDeclaration: collect,
-    ExportAllDeclaration: collect,
-    ExportNamedDeclaration: collect,
-    ImportExpression: collect,
-    TSImportType: collect,
-    TSExternalModuleReference: ({ expression }) =>
-      collect({ source: expression }),
-    CallExpression(node) {
-      if (node.callee.type === "Identifier" && node.callee.name === "require")
-        collect({ source: node.arguments[0] });
-    },
-  }).visit(program);
+  });
   return [...imports].map((id) => `import ${JSON.stringify(id)};`).join("\n");
 }
 

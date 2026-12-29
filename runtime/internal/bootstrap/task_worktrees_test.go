@@ -225,11 +225,11 @@ exec %q "$@"
 		t.Helper()
 		return r.must(delivery.TaskWorktreesPreview, protocol.TaskKey{TaskID: task.ID, Version: task.Version}, "").(*protocol.Handoff)
 	}
-	if patch := readTaskPatch(t, r, preview(a)); !strings.Contains(patch, "+first task") || strings.Contains(patch, "+second task") {
+	if patch := taskPatch(preview(a)); !strings.Contains(patch, "+first task") || strings.Contains(patch, "+second task") {
 		t.Fatalf("the first task preview mixed worktrees: %q", patch)
 	}
 	chosen := preview(b)
-	if chosen.Target.Branch != "target" || chosen.Target.Head != base || !strings.Contains(readTaskPatch(t, r, chosen), "+second task") || !strings.Contains(readTaskPatch(t, r, chosen), "attachment.bin") {
+	if patch := taskPatch(chosen); chosen.Target.Branch != "target" || chosen.Target.Head != base || !strings.Contains(patch, "+second task") || !strings.Contains(patch, "attachment.bin") {
 		t.Fatalf("the handoff preview lacks its exact destination and changes: %+v", chosen)
 	}
 	write(testWorkspace(t, r.api, b.WorkspaceID).Root.HostPath, "shared.txt", []byte("second task updated\n"))
@@ -372,7 +372,7 @@ func TestTaskWorktreePreviewDoesNotNeedMutationAdmission(t *testing.T) {
 				t.Fatalf("read handoff while %s is reserved: %v", target.name, observed.Failure)
 			}
 			got := observed.Value.(*protocol.Handoff)
-			if got.Digest != expected.Digest || got.Patch.SHA256 != expected.Patch.SHA256 {
+			if got.Digest != expected.Digest || taskPatch(got) != taskPatch(expected) {
 				t.Fatalf("reservation changed the handoff preview: %+v", got)
 			}
 			meta.IdempotencyKey = fixtureCommandKey("apply-with-reserved-") + target.name
@@ -400,11 +400,12 @@ func taskCreation(t *testing.T, r *poMCPRuntime, sourceID, base, setup string) p
 	return protocol.CreateTaskRequest{SourceID: sourceID, Base: base, Revision: checkout.Revision, Setup: setup}
 }
 
-func readTaskPatch(t *testing.T, r *poMCPRuntime, preview *protocol.Handoff) string {
-	t.Helper()
-	content, err := r.Endpoint().ReadContent(t.Context(), preview.Patch.Ref)
-	if err != nil || protocol.ContentDigest(content.Data) != preview.Patch.SHA256 {
-		t.Fatalf("reviewed patch: %v", err)
+func taskPatch(preview *protocol.Handoff) string {
+	var patch strings.Builder
+	for _, file := range preview.Files {
+		for _, fragment := range file.Fragments {
+			patch.WriteString(fragment)
+		}
 	}
-	return string(content.Data)
+	return patch.String()
 }

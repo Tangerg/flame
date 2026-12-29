@@ -7,10 +7,10 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"strings"
-	"sync"
 
+	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/domain/skills"
+	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/directoryid"
 	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/skilldocument"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
@@ -18,11 +18,9 @@ import (
 )
 
 type Store struct {
-	root                 string
-	repository, relative string
-	scope                skills.Scope
-	moves                MoveJournal
-	mu                   sync.RWMutex
+	userRoot   string
+	moves      MoveJournal
+	repository session.Workspace
 }
 
 func NewUserStore(root string, moves MoveJournal) (*Store, error) {
@@ -32,44 +30,54 @@ func NewUserStore(root string, moves MoveJournal) (*Store, error) {
 	if moves == nil {
 		return nil, errors.New("skillauthoring: user library requires a move journal")
 	}
-	return &Store{root: root, scope: skills.ScopeUser, moves: moves}, nil
+	return &Store{userRoot: root, moves: moves}, nil
 }
 
-func NewRepositoryStore(repository, library string) (*Store, error) {
-	relative, err := filepath.Rel(repository, library)
-	if err != nil || !filepath.IsAbs(library) || !filepath.IsLocal(relative) {
-		return nil, errors.New("skillauthoring: library is outside repository root")
+func NewRepositoryStore(repository session.Workspace) (*Store, error) {
+	if repository.Empty() {
+		return nil, errors.New("skillauthoring: project library requires a workspace")
 	}
-	return &Store{root: library, repository: repository, relative: relative, scope: skills.ScopeRepository}, nil
+	return &Store{repository: repository}, nil
 }
 
-func (s *Store) Library() string { return s.root }
+func (s *Store) Library() string {
+	if s.repository.Empty() {
+		return s.userRoot
+	}
+	return skilldocument.RepositoryDirectory(s.repository.Path())
+}
 
-func (s *Store) ArchiveLibrary() string { return filepath.Join(s.root, archivedSubdir) }
+func (s *Store) ArchiveLibrary() string { return filepath.Join(s.Library(), archivedSubdir) }
 
 func (s *Store) openRoot() (*os.Root, error) {
-	if s.repository != "" {
-		parent, err := os.OpenRoot(s.repository)
+	if !s.repository.Empty() {
+		parent, err := directoryid.OpenRoot(s.repository)
 		if err != nil {
 			return nil, err
 		}
 		defer parent.Close()
-		if err := parent.MkdirAll(s.relative, filesystem.SharedDirectoryMode); err != nil {
+		relative := skilldocument.RepositoryDirectory(".")
+		if err := parent.MkdirAll(relative, filesystem.SharedDirectoryMode); err != nil {
 			return nil, err
 		}
-		return parent.OpenRoot(s.relative)
+		return parent.OpenRoot(relative)
 	}
-	if err := os.MkdirAll(s.root, filesystem.SharedDirectoryMode); err != nil {
+	if err := os.MkdirAll(s.userRoot, filesystem.SharedDirectoryMode); err != nil {
 		return nil, fmt.Errorf("skillauthoring: create skills root: %w", err)
 	}
-	root, err := os.OpenRoot(s.root)
+	root, err := os.OpenRoot(s.userRoot)
 	if err != nil {
 		return nil, fmt.Errorf("skillauthoring: open skills root: %w", err)
 	}
 	return root, nil
 }
 
+// The directory lease serializes library operations across stores and
+// processes. Waiting for it must remain interruptible.
 func (s *Store) openLeasedRoot(ctx context.Context, operation string) (*os.Root, func(), error) {
+	if err := contextError(ctx, operation); err != nil {
+		return nil, nil, err
+	}
 	root, err := s.openRoot()
 	if err != nil {
 		return nil, nil, err
@@ -92,7 +100,7 @@ func (s *Store) lease(ctx context.Context, root *os.Root) (*filesystem.Lease, er
 	if err != nil {
 		return nil, err
 	}
-	lease, err := filesystem.At(s.root).Expect(found).Lease(ctx)
+	lease, err := filesystem.At(s.Library()).Expect(found).Lease(ctx)
 	if errors.Is(err, filesystem.ErrChanged) {
 		return nil, fmt.Errorf("%w: %w", skills.ErrConflict, err)
 	}
@@ -113,22 +121,8 @@ func (s *Store) openWritableRoot(ctx context.Context, operation string) (*os.Roo
 	return root, release, nil
 }
 
-func (s *Store) activeDir(name string) string { return name }
-
-func (s *Store) archiveDir(name string) string {
+func archiveDir(name string) string {
 	return filepath.Join(archivedSubdir, name)
-}
-
-func validateSkill(ctx context.Context, name string, content []byte) error {
-	skill, err := skilldocument.Load(ctx, name, content)
-	if err != nil {
-		return fmt.Errorf("skillauthoring: load skill %q: %w", name, err)
-	}
-	if strings.TrimSpace(skill.Instructions) == "" {
-		return fmt.Errorf("skillauthoring: validate skill %q: skill instructions are required", name)
-	}
-	proposal := skills.Proposal{Name: skill.Name, Description: skill.Description, Instructions: skill.Instructions}
-	return proposal.CheckSafety()
 }
 
 func contextError(ctx context.Context, operation string) error {

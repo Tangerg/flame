@@ -1,6 +1,6 @@
 import { Combobox } from "@base-ui/react/combobox";
 import * as stylex from "@stylexjs/stylex";
-import { useState, type ReactNode } from "react";
+import { useState, type ReactNode, type Ref } from "react";
 import { ChoiceList } from "./choice-list";
 import { FormField, FormGroup } from "./form";
 import { Metadata } from "./panel";
@@ -28,6 +28,9 @@ const styles = stylex.create({
 });
 
 export interface ChoiceFieldProps {
+  ref?: Ref<HTMLDivElement>;
+  errorRef?: Ref<HTMLDivElement>;
+  "aria-label"?: string;
   label: string;
   options: readonly { value: string; label: string }[];
   value: string[];
@@ -44,6 +47,9 @@ export interface ChoiceFieldProps {
 }
 
 export function ChoiceField({
+  ref,
+  errorRef,
+  "aria-label": name,
   label,
   options,
   value,
@@ -67,8 +73,13 @@ export function ChoiceField({
     : [];
   const selected = multiple ? value : value.filter((key) => visible.has(key));
   const Field = multiple || search ? FormGroup : FormField;
+  const group = {
+    ref,
+    "aria-label": name || label,
+    ...(name && { "aria-labelledby": undefined }),
+  };
   return (
-    <Field label={label} error={error}>
+    <Field label={label} error={error} errorRef={errorRef}>
       {search && (
         <SearchField
           aria-label={search.label}
@@ -87,7 +98,7 @@ export function ChoiceField({
         <Metadata role="status">{filtering ? search.empty : empty}</Metadata>
       ) : compact && !multiple ? (
         <SegmentedControl
-          aria-label={label}
+          {...group}
           options={matches}
           value={selected[0] ?? null}
           onValueChange={(next) => onValueChange([next])}
@@ -96,7 +107,7 @@ export function ChoiceField({
         />
       ) : compact ? (
         <ToggleButtonGroup
-          aria-label={label}
+          {...group}
           value={value}
           multiple
           onValueChange={onValueChange}
@@ -118,7 +129,7 @@ export function ChoiceField({
       ) : (
         <ChoiceList
           bleed={false}
-          aria-label={label}
+          {...group}
           value={selected}
           options={matches}
           multiple={multiple}

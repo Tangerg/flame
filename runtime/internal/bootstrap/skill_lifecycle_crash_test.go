@@ -143,6 +143,39 @@ func TestSkillMoveRecoversOnlyAnUnchangedSourceAfterAbruptProcessExit(t *testing
 	}
 }
 
+func TestPendingSkillMoveCannotFollowItsBundleToAnotherLibrary(t *testing.T) {
+	for _, point := range []string{skillMoveBeforeRename, skillMoveBeforeReceipt} {
+		t.Run(point, func(t *testing.T) {
+			source, destination := crashSkillMove(t, protocol.SkillArchived, point)
+			library := filepath.Dir(source)
+			original := filepath.Join(filepath.Dir(library), "original")
+			if err := os.Rename(library, original); err != nil {
+				t.Fatal(err)
+			}
+			present, absent := source, destination
+			if point == skillMoveBeforeReceipt {
+				present, absent = destination, source
+			}
+			if err := os.MkdirAll(filepath.Dir(present), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			relative, err := filepath.Rel(library, present)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Rename(filepath.Join(original, relative), present); err != nil {
+				t.Fatal(err)
+			}
+			r := restartAfterSkillMove(t)
+			result := callSkillMove(t.Context(), r, originalMove(t), skillMoveCrashKey)
+			if !errors.Is(result.Failure, protocol.ErrSourceChanged) {
+				t.Errorf("different library acknowledged: %v", result.Failure)
+			}
+			assertSkillMoveLocation(t, present, absent, skillMoveCrashResource)
+		})
+	}
+}
+
 func TestSkillMoveRequiresCallerIdentity(t *testing.T) {
 	for _, method := range []protocol.SkillState{protocol.SkillArchived, protocol.SkillActive} {
 		t.Run(string(method), func(t *testing.T) {
@@ -162,6 +195,25 @@ func TestSkillMoveRequiresCallerIdentity(t *testing.T) {
 			assertSkillMoveLocation(t, source, destination, skillMoveCrashResource)
 		})
 	}
+}
+
+func TestSkillMoveReadsOnlyTheReviewedDocument(t *testing.T) {
+	home := disttest.TempDirectory(t)
+	t.Setenv("FLAME_HOME", home)
+	library := filepath.Join(home, "skills")
+	source := filepath.Join(library, skillMoveCrashName)
+	destination := filepath.Join(library, "_archive", skillMoveCrashName)
+	writeSkillMoveFixture(t, source, skillMoveCrashResource)
+	r := restartAfterSkillMove(t)
+	request := skillMoveQuery(r, skillMoveCrashName, protocol.SkillArchived)
+	if err := os.MkdirAll(filepath.Join(library, "other", skills.SkillFile), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	result := callSkillMove(t.Context(), r, request, skillMoveCrashKey)
+	if result.Failure != nil {
+		t.Fatalf("an unrelated document blocked the archive: %v", result.Failure)
+	}
+	assertSkillMoveLocation(t, destination, source, skillMoveCrashResource)
 }
 
 func TestSkillMoveSettlesOnlyItsOriginalRequest(t *testing.T) {

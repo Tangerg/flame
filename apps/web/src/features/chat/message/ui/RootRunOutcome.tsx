@@ -1,8 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { useId, type ReactNode, type Ref } from "react";
 import { Alert, CircleAlert, Stop } from "@flame/icons/react";
-import { Disclosure, Icon, RecordBody, vocab } from "@flame/ui";
-import { activityLine } from "@/ui/agent/index";
+import { activityLine, Disclosure, Icon, RecordBody, vocab } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
 import { describeRunFailure, isAgentRunFailure } from "@/features/agent/public/run";
 import { type AgentRunOutcome } from "@/features/agent/public/sessionView";

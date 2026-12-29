@@ -71,8 +71,8 @@ function statusOf(
   t: Translate,
 ) {
   if (!patch && Number(changes) > 0) return t("file.large");
-  if (status === "added") return t("file.added");
-  if (status === "removed") return t("file.removed");
+  if (status === "added") return t("common.file.added");
+  if (status === "removed") return t("common.file.deleted");
   if (!patch && !previousPath) return t("file.noText");
 }
 
@@ -99,6 +99,12 @@ export function useReviewFiles(
         return {
           path,
           patch,
+          onlySide:
+            status === "removed"
+              ? "before"
+              : status === "added"
+                ? "after"
+                : undefined,
           collapsed: status === "removed" && writing?.path !== path,
           // The viewer tells notes apart by their number. The first one stays the
           // same field, whatever is found meanwhile.
@@ -112,7 +118,7 @@ export function useReviewFiles(
           added: Number(additions),
           removed: Number(deletions),
           previous: previousPath
-            ? { path: previousPath, label: t("file.renamed") }
+            ? { path: previousPath, label: t("common.file.renamed") }
             : undefined,
         };
       }) ?? [],

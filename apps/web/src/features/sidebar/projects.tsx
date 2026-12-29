@@ -1,8 +1,8 @@
 import * as stylex from "@stylexjs/stylex";
 import { createRef, type Ref, useId } from "react";
 import { create } from "zustand";
-import { DialogPresence, Disclosure, vocab, SkeletonList } from "@flame/ui";
-import { AgentRow, AgentWorkIndexGroupList, useAgentShellElement } from "@/ui/agent/index";
+import { NavRow, DialogPresence, Disclosure, vocab, SkeletonList } from "@flame/ui";
+import { AgentWorkIndexGroupList, useAgentShellElement } from "@/ui/agent/index";
 import { useSidebarDrawer } from "@/features/workspace/public/sidebarDrawer";
 import { CollectionSection } from "@/features/sidebar/ui/CollectionSection";
 import { FailureRow } from "@/features/sidebar/ui/FailureRow";
@@ -101,7 +101,7 @@ function ProjectsSection({ onCreate, ref }: { onCreate(): void; ref: Ref<HTMLBut
         ref,
         label: t("projects.create.title"),
         disabled: !available,
-        run: onCreate,
+        onClick: onCreate,
       }}
     >
       {hasProjects &&
@@ -117,9 +117,9 @@ function ProjectsSection({ onCreate, ref }: { onCreate(): void; ref: Ref<HTMLBut
           />
         ))}
       {archived.length > 0 && (
-        <AgentRow tone="faint" aria-expanded={showArchived} onClick={() => toggle("archived")}>
+        <NavRow tone="faint" expanded={showArchived} onClick={() => toggle("archived")}>
           {t("projects.archived", { count: archived.length })}
-        </AgentRow>
+        </NavRow>
       )}
       {showArchived && archived.length > 0 && render(archived)}
     </CollectionSection>

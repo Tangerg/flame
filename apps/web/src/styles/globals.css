@@ -159,7 +159,6 @@
   --control-mark-size: 18px;
   --control-thumb: #fff;
 
-  --nested-row-indent: calc(var(--spacing) * 2 + var(--icon-md) + var(--density-row-gap));
   --reading-gutter: 16px;
   --reading-gutter-wide: 24px;
   --composer-editor-top: 14px;
@@ -814,74 +813,6 @@ body,
   min-inline-size: var(--dock-content-width);
 }
 
-.agent-composer-footer {
-  --control-height-md: var(--composer-control-height);
-}
-
-.agent-dock-tab-strip:not([hidden]) {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  gap: var(--spacing);
-}
-
-.agent-dock-tab-strip:not([data-overflow])
-  [data-dock-tab-switcher]:not(:focus-visible, [aria-expanded="true"]) {
-  display: none;
-}
-
-.agent-dock-tabs {
-  --dock-tab-edge: calc(var(--spacing) * 3);
-  display: flex;
-  min-width: 0;
-  flex: 0 1 auto;
-  align-items: center;
-  padding-block: var(--spacing);
-  overflow-x: auto;
-  overscroll-behavior-inline: contain;
-  overflow-anchor: none;
-  scroll-padding-inline: var(--dock-tab-edge);
-  scrollbar-width: none;
-}
-
-@media (hover: hover) {
-  [data-dock-tab-icon] {
-    opacity: calc(1 - var(--reveal-pointer));
-    transition: opacity var(--dur-color) var(--ease-state);
-  }
-
-  [data-dock-tab-row] [data-reveal="hover"] {
-    transition:
-      opacity var(--dur-color) var(--ease-state),
-      visibility var(--dur-color),
-      background-color var(--polish-fast),
-      transform var(--polish-fast);
-  }
-
-  [data-dock-tab-row]:not(:hover) [data-reveal="hover"] {
-    pointer-events: none;
-  }
-
-  [data-dock-tab-row]:has([data-dock-sort-handle]:focus) [data-dock-tab-icon] {
-    visibility: hidden;
-  }
-}
-
-[data-dock-sort-handle]:focus ~ [data-reveal="hover"] {
-  visibility: hidden;
-}
-
-@media (forced-colors: active) {
-  .agent-dock-tabs [data-slot="tabs-indicator"] {
-    outline: 2px solid Highlight;
-    outline-offset: -2px;
-  }
-}
-
-.agent-dock-tabs::-webkit-scrollbar {
-  display: none;
-}
-
 .agent-index-scroll {
   -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent);
   mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent);
@@ -899,7 +830,7 @@ body,
   }
 
   /* Sections that are still a single action read as one list. */
-  &:has(> .agent-row):has(+ .agent-index-section > .agent-row) {
+  &:has(> [data-slot="nav-row"]):has(+ .agent-index-section > [data-slot="nav-row"]) {
     margin-block-end: 0;
   }
 }
@@ -911,26 +842,6 @@ body,
   --wash-nav-current: transparent;
   --wash-nav-current-hover: var(--wash-nav-hover);
   --row-weight: var(--fw-medium);
-}
-
-.agent-dock-tabs[data-overflow-start] {
-  --dock-fade-start: var(--dock-tab-edge);
-}
-
-.agent-dock-tabs[data-overflow-end] {
-  --dock-fade-end: var(--dock-tab-edge);
-}
-
-.agent-dock-tabs:is([data-overflow-start], [data-overflow-end]) {
-  --dock-tab-mask: linear-gradient(
-    to right,
-    transparent calc(var(--dock-fade-start, 0px) / 3),
-    #000 var(--dock-fade-start, 0px),
-    #000 calc(100% - var(--dock-fade-end, 0px)),
-    transparent calc(100% - var(--dock-fade-end, 0px) / 3)
-  );
-  -webkit-mask-image: var(--dock-tab-mask);
-  mask-image: var(--dock-tab-mask);
 }
 
 :where(*)::-webkit-scrollbar {
@@ -1068,77 +979,9 @@ body,
   grid-row: 1;
 }
 
-:is(
-    [data-slot="agent-activity-trigger"][data-chrome-focus]:focus-visible,
-    [data-approval-items][data-slot="agent-activity-disclosure"]:focus-visible
-      > [data-slot="agent-activity-header"],
-    [data-approval-items]:focus-visible
-      > [data-slot="agent-activity-disclosure"]
-      > [data-slot="agent-activity-header"]
-  )
-  [data-slot="agent-activity-mark"] {
-  position: relative;
-
-  &::before {
-    content: "";
-    position: absolute;
-    inset-block: 0;
-    inset-inline-start: calc(var(--spacing) * -1.5);
-    border-inline-start: 2px solid var(--focus);
-    border-radius: var(--shape-pill);
-    pointer-events: none;
-
-    @media (forced-colors: active) {
-      border-inline-start-color: Highlight;
-    }
-  }
-}
-
-.agent-composer-surface {
-  --composer-fill: color-mix(in oklab, var(--app-composer-surface) 25%, var(--field-background));
-  --composer-edge: color-mix(in oklab, var(--foreground) 12%, transparent);
-  --composer-depth: color-mix(in oklab, var(--shadow-cast) 20%, transparent);
-  background-color: var(--composer-fill);
-  box-shadow:
-    0 0 0 var(--hairline-width) var(--composer-edge),
-    0 3px 8px var(--composer-depth),
-    0 0 20px color-mix(in oklab, var(--shadow-cast) 22%, transparent);
-  caret-color: var(--focus);
-}
-
-:where(:root[data-layout="classic"]) .agent-composer-surface {
-  background-color: color-mix(in oklab, var(--composer-fill) 86%, transparent);
-  -webkit-backdrop-filter: var(--composer-backdrop);
-  backdrop-filter: var(--composer-backdrop);
-}
-
-@media (hover: hover) {
-  .agent-composer-surface:hover {
-    --composer-edge: color-mix(in oklab, var(--foreground) 16%, transparent);
-  }
-}
-
-.agent-composer-surface:has([data-slot="composer-input"]:focus, [aria-expanded="true"]) {
-  --composer-fill: var(--field-background);
-  --composer-depth: color-mix(in oklab, var(--shadow-cast) 30%, transparent);
-}
-
-.agent-composer-surface:has([data-slot="composer-controls"] [aria-expanded="true"]) {
-  --composer-placeholder-opacity: 0;
-  caret-color: transparent;
-}
-
-@media (forced-colors: active) {
-  .agent-composer-surface {
-    outline: 1px solid CanvasText;
-  }
-
-  .agent-composer-surface:has(
-    [data-slot="composer-input"]:focus-visible,
-    [data-slot="composer-drop-cue"]
-  ) {
-    outline: var(--focus-ring);
-  }
+[data-approval-items][data-slot="activity"]:focus-visible,
+[data-approval-items]:focus-visible > [data-slot="activity"] {
+  --activity-focus: 1;
 }
 
 /* A wide diagram shrinks to the column only while its labels stay legible, then scrolls. */

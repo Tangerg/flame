@@ -13,6 +13,7 @@ import {
 } from "@a2ui/agent";
 import type { ComponentModel, SurfaceModel } from "@a2ui/web_core";
 import { fieldValueSchemas, catalog } from "./catalog.ts";
+import { resetDraft } from "./functions.ts";
 import { ExpressSource, InterfaceLimit, InvalidInterface } from "./capacity.ts";
 import { admitSurface, inspectSurface } from "./policy.ts";
 import {
@@ -112,7 +113,7 @@ export class ExpressBlock {
     if (closed) {
       if (suffix) stream.feed(suffix);
       stream.close();
-      recordNames(text, new Set());
+      recordNames(text.slice(this.#lineStart), this.#names);
       const surface = inspectSurface(stream.state, true)!;
       present(surface, text.length, admitSurface(surface, true));
       return;
@@ -173,16 +174,19 @@ export function declaresEdit({ type, properties }: ComponentModel): boolean {
     properties.disabled !== true &&
     (fieldValueSchemas.has(type) ||
       !!properties.selection ||
-      !!properties.action?.functionCall)
+      (!!properties.action?.functionCall &&
+        properties.action.functionCall["@call"] !== resetDraft.name))
   );
 }
 
 // Authoring and offline capture review use the renderer's admission path,
-// without installing views, action handlers or retaining answer data.
+// without installing views or action handlers.
 export function validateBlock(source: string, allowed: typeof catalog) {
   const components: string[] = [];
   const capabilities = new Set<string>();
-  new ExpressBlock(allowed).update(source, true, (surface) => {
+  let surface: SurfaceModel;
+  new ExpressBlock(allowed).update(source, true, (accepted) => {
+    surface = accepted;
     for (const component of surface.componentsModel.values) {
       const { type, properties } = component;
       components.push(type);
@@ -193,5 +197,5 @@ export function validateBlock(source: string, allowed: typeof catalog) {
       if (properties.handle) capabilities.add("drag");
     }
   });
-  return { components, capabilities };
+  return { components, capabilities, surface: surface! };
 }

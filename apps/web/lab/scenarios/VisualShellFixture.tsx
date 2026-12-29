@@ -1,3 +1,4 @@
+import { StatusDot } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
 import { Slot } from "@/extensions/host/Slot";
 import { SidebarPanel } from "@/features/sidebar/public/SidebarPanel";
@@ -5,7 +6,6 @@ import { useSidebarLayout } from "@/features/workspace/public/sidebarDrawer";
 import { SessionWorkbenchShell } from "@/features/shell/public/SessionWorkbenchShell";
 import { Icon } from "@/ui/index";
 import { AgentContentCard } from "@/ui/agent/index";
-import { AgentStatusPill } from "@/ui/agent/index";
 import { AgentSurfaceHeader } from "@/ui/agent/index";
 import { type VisualWorkIndexState } from "./shellFixtureStates";
 import * as stylex from "@stylexjs/stylex";
@@ -50,7 +50,7 @@ export function VisualShellFixture({ state }: { state: VisualWorkIndexState }) {
             <span {...stylex.props(fx.truncate, fx.semibold, fx.ink, typeStep.uiMd)}>
               Work Index
             </span>
-            <AgentStatusPill tone={state === "error" ? "waiting" : "idle"}>{state}</AgentStatusPill>
+            <StatusDot state={state === "error" ? "warning" : "idle"}>{state}</StatusDot>
           </AgentSurfaceHeader>
           <div {...stylex.props(fx.paneRow)}>
             <div {...stylex.props(fx.emptyBox)}>

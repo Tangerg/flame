@@ -18,6 +18,7 @@ import {
   FormField,
   Input,
   isImeKey,
+  Metadata,
   Notice,
   NumberField,
   Playback,
@@ -28,6 +29,7 @@ import {
   TextArea,
   useInputValidity,
   useRangeField,
+  useSharedRef,
 } from "@flame/ui";
 import * as token from "@flame/ui/tokens.stylex";
 import { DiagramHandle } from "./diagram";
@@ -37,7 +39,7 @@ import {
   sliderRange,
   type SliderRange,
 } from "../contracts/slider";
-import { rejectEdit, hasUnfinishedEdit } from "../contracts/validation";
+import { rejectEdit, hasUnfinishedEdit } from "../contracts/form";
 import {
   text,
   useChange,
@@ -45,7 +47,6 @@ import {
   useInteractions,
   type Renderers,
 } from "./display";
-import { BUILTIN_ACTIONS, externalAction } from "../contracts/policy";
 import { listAction } from "../contracts/bindings";
 
 const placement = {
@@ -69,21 +70,29 @@ function Field({
   width,
   label,
   errors,
+  errorRef,
   children,
 }: {
   weight?: number;
   width?: string;
   label?: string;
   errors?: readonly string[];
+  errorRef?: (element: Element | null) => void;
   children: ReactNode;
 }) {
   return (
     <div style={{ ...placement, flexGrow: weight, width }}>
-      <FormField label={label} error={errors?.join(" ")}>
+      <FormField label={label} error={errors?.join(" ")} errorRef={errorRef}>
         {children}
       </FormField>
     </div>
   );
+}
+
+// aria-labelledby would take precedence over the SDK's explicit name.
+// Omit that override altogether when Base UI should supply the name.
+function fieldName(label?: string) {
+  return label ? { "aria-labelledby": undefined } : {};
 }
 
 function useRejectedEdit(
@@ -94,16 +103,7 @@ function useRejectedEdit(
   const reset = useEffectEvent(() => discard?.());
   useLayoutEffect(() => {
     if (!invalid) return;
-    const clear = rejectEdit(context);
-    const subscription = context.dataContext.surface?.onAction.subscribe(
-      (action) => {
-        if (action.name === BUILTIN_ACTIONS.resetDraft) reset();
-      },
-    );
-    return () => {
-      subscription?.unsubscribe();
-      clear();
-    };
+    return rejectEdit(context, reset);
   }, [context, invalid]);
 }
 
@@ -137,9 +137,15 @@ function useNativeInput(
 }
 
 export const controls = {
-  button: ({ props, buildChild, context }) => {
+  button: ({
+    props,
+    buildChild,
+    context,
+    accessibilityRef,
+    validationErrorsRef,
+  }) => {
     const { action } = context.componentModel.properties;
-    const external = externalAction(action) !== undefined;
+    const external = !!action?.event;
     const list = listAction(action);
     const remove = list === "remove";
     const controller = useInteractions(external);
@@ -196,10 +202,16 @@ export const controls = {
     const button = (
       <>
         <Button
-          ref={remove || list === "move" ? bequeathFocus : trigger}
+          ref={useSharedRef<HTMLButtonElement>(
+            remove || list === "move" ? bequeathFocus : trigger,
+            accessibilityRef,
+          )}
           focusableWhenDisabled={active && controller?.blocked}
           disabled={disabled}
-          style={{ flexGrow: external ? undefined : props.weight }}
+          style={{
+            flexGrow: external ? undefined : props.weight,
+            height: "fit-content",
+          }}
           size={props.variant === "primary" && !remove ? "md" : "sm"}
           aria-describedby={failure ? id : undefined}
           onClick={activate}
@@ -215,6 +227,13 @@ export const controls = {
         >
           {buildChild(props.child)}
         </Button>
+        {props.validationErrors?.length ? (
+          <Metadata>
+            <span ref={validationErrorsRef}>
+              {props.validationErrors.join(" ")}
+            </span>
+          </Metadata>
+        ) : null}
         {failure && (
           <Notice id={id} status="danger">
             {t(failure === "failed" ? "interaction.failed" : "list.unfinished")}
@@ -222,7 +241,8 @@ export const controls = {
         )}
       </>
     );
-    if (!external) return button;
+    if (!external && !context.componentModel.properties["@checks"])
+      return button;
     return (
       <RecordGroup
         style={{ ...placement, flexGrow: props.weight, justifyItems: "start" }}
@@ -238,10 +258,12 @@ export const controls = {
       </RecordGroup>
     );
   },
-  textField: ({ props, context }) => {
+  textField: ({ props, context, accessibilityRef, validationErrorsRef }) => {
     const change = useChange(context, props.setValue);
     const { input, issue } = useNativeInput(context, change);
+    const native = useSharedRef<HTMLInputElement>(input.ref, accessibilityRef);
     const field = {
+      ...fieldName(props["@accessibility"]?.label),
       value: text(props.value ?? ""),
       placeholder:
         props.placeholder === undefined ? undefined : text(props.placeholder),
@@ -249,12 +271,14 @@ export const controls = {
     };
     return (
       <Field
+        errorRef={validationErrorsRef}
         weight={props.weight}
         label={text(props.label)}
         errors={issue ? [issue] : props.validationErrors}
       >
         {props.variant === "longText" ? (
           <TextArea
+            ref={accessibilityRef}
             {...field}
             onChange={(event) => change(event.target.value)}
           />
@@ -262,6 +286,7 @@ export const controls = {
           <Input
             {...field}
             {...input}
+            ref={native}
             type={props.variant === "number" ? "number" : "text"}
             step={props.variant === "number" ? "any" : undefined}
           />
@@ -269,7 +294,7 @@ export const controls = {
       </Field>
     );
   },
-  flow: ({ props, context }) => {
+  flow: ({ props, context, accessibilityRef, validationErrorsRef }) => {
     const change = useChange(context, props.setValue);
     const { t } = useDisplay();
     const { steps, value } = props;
@@ -285,6 +310,7 @@ export const controls = {
     useRejectedEdit(context, invalid);
     return (
       <Field
+        errorRef={validationErrorsRef}
         weight={props.weight}
         label={label}
         errors={
@@ -294,6 +320,8 @@ export const controls = {
         }
       >
         <Flow
+          ref={accessibilityRef}
+          aria-label={props["@accessibility"]?.label}
           items={steps.map(({ label, detail }) => ({
             label,
             detail: typeof detail === "string" ? detail : undefined,
@@ -316,9 +344,14 @@ export const controls = {
       </Field>
     );
   },
-  checkbox: ({ props, context }) => (
-    <Field weight={props.weight} errors={props.validationErrors}>
+  checkbox: ({ props, context, accessibilityRef, validationErrorsRef }) => (
+    <Field
+      errorRef={validationErrorsRef}
+      weight={props.weight}
+      errors={props.validationErrors}
+    >
       <Checkbox
+        ref={accessibilityRef}
         checked={props.value === true}
         disabled={props.disabled}
         onCheckedChange={useChange(context, props.setValue)}
@@ -327,9 +360,14 @@ export const controls = {
       </Checkbox>
     </Field>
   ),
-  switch: ({ props, context }) => (
-    <Field weight={props.weight} errors={props.validationErrors}>
+  switch: ({ props, context, accessibilityRef, validationErrorsRef }) => (
+    <Field
+      errorRef={validationErrorsRef}
+      weight={props.weight}
+      errors={props.validationErrors}
+    >
       <Switch
+        ref={accessibilityRef}
         checked={props.value === true}
         disabled={props.disabled}
         onCheckedChange={useChange(context, props.setValue)}
@@ -338,16 +376,19 @@ export const controls = {
       </Switch>
     </Field>
   ),
-  search: ({ props, context }) => {
+  search: ({ props, context, accessibilityRef, validationErrorsRef }) => {
     const change = useChange(context, props.setValue);
     const { t } = useDisplay();
     return (
       <Field
+        errorRef={validationErrorsRef}
         weight={props.weight}
         label={text(props.label)}
         errors={props.validationErrors}
       >
         <SearchField
+          ref={accessibilityRef}
+          {...fieldName(props["@accessibility"]?.label)}
           placeholder={props.placeholder}
           clearLabel={t("common.clearSearch")}
           disabled={props.disabled}
@@ -357,7 +398,12 @@ export const controls = {
       </Field>
     );
   },
-  dateTimeInput: ({ props, context }) => {
+  dateTimeInput: ({
+    props,
+    context,
+    accessibilityRef,
+    validationErrorsRef,
+  }) => {
     const change = useChange(context, props.setValue);
     const { t } = useDisplay();
     const { input, issue } = useNativeInput(context, change);
@@ -368,12 +414,15 @@ export const controls = {
       : ["date", t("date.label")];
     return (
       <Field
+        errorRef={validationErrorsRef}
         weight={props.weight}
         label={props.label ?? label}
         errors={issue ? [issue] : props.validationErrors}
       >
         <Input
           {...input}
+          ref={useSharedRef<HTMLInputElement>(input.ref, accessibilityRef)}
+          {...fieldName(props["@accessibility"]?.label)}
           type={type}
           step={props.enableTime ? "any" : undefined}
           value={text(props.value ?? "")}
@@ -384,13 +433,16 @@ export const controls = {
       </Field>
     );
   },
-  choicePicker: ({ props, context }) => {
+  choicePicker: ({ props, context, accessibilityRef, validationErrorsRef }) => {
     const change = useChange(context, props.setValue);
     const { t, locale } = useDisplay();
     const label = props.label ?? t("choice.label");
     return (
       <div style={{ ...placement, flexGrow: props.weight }}>
         <ChoiceField
+          ref={accessibilityRef}
+          aria-label={props["@accessibility"]?.label}
+          errorRef={validationErrorsRef}
           label={label}
           options={props.options.map((option) => ({
             value: option.value,
@@ -420,7 +472,7 @@ export const controls = {
       </div>
     );
   },
-  numberField: ({ props, context }) => {
+  numberField: ({ props, context, accessibilityRef, validationErrorsRef }) => {
     const { t, edit } = useDisplay();
     const label = text(props.label);
     const { min, max } = props;
@@ -442,6 +494,7 @@ export const controls = {
     useRejectedEdit(context, invalid, discard);
     return (
       <Field
+        errorRef={validationErrorsRef}
         weight={props.weight}
         width="min(100%, 16rem)"
         label={label}
@@ -450,7 +503,8 @@ export const controls = {
         }
       >
         <NumberField
-          ref={ref}
+          ref={useSharedRef<HTMLInputElement>(ref, accessibilityRef)}
+          {...fieldName(props["@accessibility"]?.label)}
           decreaseLabel={t("number.decrease", { label })}
           increaseLabel={t("number.increase", { label })}
           min={min}
@@ -505,6 +559,8 @@ export const controls = {
 
 function BoundSlider({
   props,
+  accessibilityRef,
+  validationErrorsRef,
   context,
   buildChild,
   range,
@@ -545,6 +601,9 @@ function BoundSlider({
       }}
     >
       <RangeField
+        ref={accessibilityRef}
+        aria-label={props["@accessibility"]?.label}
+        errorRef={validationErrorsRef}
         field={field}
         label={label}
         exactLabel={t("slider.exact", { label })}

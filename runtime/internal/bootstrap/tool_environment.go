@@ -85,20 +85,16 @@ func (environment *toolEnvironment) composeModels(deps toolEnvironmentDependenci
 func (environment *toolEnvironment) composeSkills(deps toolEnvironmentDependencies, reviews *pluginservices.SkillGovernance) (skillcatalog.Sources, error) {
 	personalLibrary := deps.workspace.skillStore
 	personalRoot := personalLibrary.Library()
-	skillSource, err := skillcatalog.NewDirectory(personalRoot, personalRoot)
-	if err != nil {
-		return skillcatalog.Sources{}, fmt.Errorf("runtime: user skill source: %w", err)
-	}
 	skillSources := skillcatalog.Sources{Packages: deps.packageSkills, Discover: reviews.Discover}
 	skillCatalog, err := skillcatalog.New(personalRoot, skillSources)
 	if err != nil {
 		return skillcatalog.Sources{}, err
 	}
-	environment.skills, err = workspace.NewSkills(deps.workspace.scope, skillCatalog, personalLibrary, reviews)
+	environment.skills, err = workspace.NewSkills(skillCatalog, personalLibrary, reviews)
 	if err != nil {
 		return skillcatalog.Sources{}, err
 	}
-	library, err := pluginservices.SkillLibraryImplementations(reviews, skillSource, personalLibrary)
+	library, err := pluginservices.SkillLibraryImplementations(reviews, skillCatalog, personalLibrary)
 	if err != nil {
 		return skillcatalog.Sources{}, err
 	}

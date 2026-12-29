@@ -8,6 +8,7 @@ import {
   DiffFileList,
   recordRow,
   type PatchReaderFile,
+  type PatchPart,
   Facts,
   Icon,
   InlineLiteral,
@@ -24,8 +25,7 @@ import {
   useContentVisible,
   SkeletonList,
 } from "@flame/ui";
-import type { Handoff, Setup } from "@flame/runtime-client/wire";
-import type { HandoffFile } from "./handoffFiles";
+import type { Handoff, HandoffFile, Setup } from "@flame/runtime-client/wire";
 import { useSessionAttempts, WorktreeSession } from "./WorktreeSession";
 import { type HandoffPosition, useHandoff } from "./useHandoff";
 import {
@@ -39,28 +39,29 @@ import {
 
 export type Staging = "idle" | "sending" | "staged" | "stale" | "locked";
 
-const CHANGE_WORD = {
-  new: "fileAdded",
-  deleted: "fileDeleted",
-  "rename-pure": "fileRenamed",
-  "rename-changed": "fileRenamed",
-  change: "fileModified",
-} as const;
-
 function describeFile(file: HandoffFile, t: Translate): PatchReaderFile {
-  const binary = file.patches.some((patch) => patch.kind === "binary");
-  const [patch, ...others] = file.patches;
-  const type = (!others.length && patch?.type) || "change";
+  const { path, oldPath, fragments, kind, addedLines, deletedLines } = file;
+  const added = kind === "added" || kind === "untracked";
+  const single = added || kind === "deleted" || fragments.length > 1;
+  const patches = fragments.map((source): PatchPart => {
+    if (source.includes("\nGIT binary patch\n")) return { kind: "binary" };
+    if (!source.includes("\n@@ ")) return { kind: "metadata" };
+    return { kind: single ? "single" : "comparison", source };
+  });
+  const binary = patches.some((patch) => patch.kind === "binary");
+  let status;
+  if (added) status = t("fileAdded");
+  else if (kind === "deleted") status = t("fileDeleted");
+  else if (kind === "renamed") status = t("fileRenamed");
+  else if (binary) status = t("fileModified");
   return {
-    path: file.path,
-    patches: file.patches,
-    status: type === "change" && !binary ? undefined : t(CHANGE_WORD[type]),
-    added: file.patches.reduce((total, patch) => total + patch.added, 0),
-    removed: file.patches.reduce((total, patch) => total + patch.removed, 0),
+    path,
+    patches,
+    status,
+    added: addedLines,
+    removed: deletedLines,
     binary,
-    previous: file.previousPath
-      ? { path: file.previousPath, label: t("renamedFrom") }
-      : undefined,
+    previous: oldPath ? { path: oldPath, label: t("renamedFrom") } : undefined,
   };
 }
 
@@ -121,7 +122,9 @@ export function WorktreePage({
   });
   const { accepted } = changes;
   const reading = accepted?.reading;
-  const file = accepted?.files.find((item) => item.path === reading?.path);
+  const file = accepted?.handoff.files.find(
+    (item) => item.path === reading?.path,
+  );
   const selected = file && describeFile(file, t);
   const scrollKey = file ?? accepted?.handoff;
   const positioned = useRef<typeof scrollKey>(undefined);
@@ -293,7 +296,7 @@ function WorktreeDetails({
           description={
             accepted &&
             staging !== "staged" &&
-            accepted.files.length > 0 && (
+            accepted.handoff.files.length > 0 && (
               <Destination
                 t={t}
                 handoff={accepted.handoff}
@@ -316,7 +319,7 @@ function WorktreeDetails({
                 >
                   <Icon glyph={Refresh} />
                 </Tooltip.Button>
-                {accepted.files.length > 0 && (
+                {accepted.handoff.files.length > 0 && (
                   <Button
                     ref={bequeathFocus}
                     variant="primary"
@@ -344,10 +347,12 @@ function WorktreeDetails({
             </Notice>
           ) : !accepted ? (
             <SkeletonList variant="compact" label={t("common.loading")} />
-          ) : accepted.files.length ? (
+          ) : accepted.handoff.files.length ? (
             <DiffFileList
               ref={fileList}
-              files={accepted.files.map((item) => describeFile(item, t))}
+              files={accepted.handoff.files.map((item) =>
+                describeFile(item, t),
+              )}
               label={t("changes")}
               onSelect={onOpen}
             />

@@ -1,11 +1,8 @@
-import * as stylex from "@stylexjs/stylex";
-import { Button, vocab } from "@flame/ui";
+import { NoticeTray } from "@flame/ui";
 import { useUnansweredInput, type UnansweredInput } from "@/features/agent/public/input";
 import { useActiveSessionId } from "@/features/agent/public/session";
 import { useComposer } from "@/features/composer/public/composer";
 import { useT } from "@/lib/i18n/index";
-import { AgentTrayNotices } from "@/ui/agent/index";
-import { Icon } from "@/ui/index";
 
 // The conversation above shows the message itself.
 const NOTICE = {
@@ -27,13 +24,8 @@ export function UnansweredInputRows() {
   };
   const notices = useUnansweredInput().map((input) => ({
     id: input.idempotencyKey,
-    mark: <Icon name="alert" size="sm" className={stylex.props(vocab.hold).className} />,
-    action: (
-      <Button size="sm" variant="ghost" onClick={() => void sendAgain(input)}>
-        {t("agent.command.retry")}
-      </Button>
-    ),
-    children: t(NOTICE[input.operation][input.receipt]),
+    action: { label: t("agent.command.retry"), onClick: () => void sendAgain(input) },
+    message: t(NOTICE[input.operation][input.receipt]),
   }));
-  return <AgentTrayNotices key={sessionId} notices={notices} />;
+  return <NoticeTray.List key={sessionId} items={notices} />;
 }

@@ -91,6 +91,7 @@ export function ViewSwitcher({
       <ScrollShadow
         ref={viewport}
         hideScrollBar
+        data-scroll-shadow-mode="controlled"
         orientation="horizontal"
         size={14}
         {...stylex.props(styles.viewport)}

@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { useLayoutEffect, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { type MessageRenderUnit } from "@/features/agent/public/messagePresentation";
 import {
   activityStatus,
@@ -7,14 +7,14 @@ import {
   summarizeActivity,
   waveToolCalls,
 } from "@/features/agent/public/messagePresentation";
-import { activityLine, AgentActivityDisclosure } from "@/ui/agent/index";
+import { iconGlyph } from "@/ui/icons/index";
 import {
   foldedApprovals,
   ToolGroupRows,
   ToolStatusMarks,
 } from "@/features/chat/public/tools/rendering";
 import { useT } from "@/lib/i18n/index";
-import { vocab } from "@flame/ui";
+import { ActivityGroup, vocab } from "@flame/ui";
 import { type TurnFacts } from "@/features/agent/public/conversation";
 import { unitSeam } from "@/features/chat/message/application/renderUnitRhythm";
 import { renderUnitKey } from "@/features/chat/message/application/renderUnitAnchor";
@@ -38,41 +38,30 @@ interface Props {
 export function NarrativeWave({ messageId, units, facts, ctx, renderUnit }: Props) {
   const t = useT();
   const showActivitySteps = useAppearance((s) => s.showActivitySteps);
-  const [expanded, setOpen] = useState<boolean | null>(null);
   const tools = waveToolCalls(units, facts.toolCalls);
   const revealing =
     ctx.quoteToolId !== undefined && tools.some((tool) => tool.id === ctx.quoteToolId);
-  useLayoutEffect(() => {
-    if (revealing) setOpen(true);
-  }, [revealing]);
-  const open = revealing || (expanded ?? showActivitySteps);
-  const failed = open ? 0 : failedDelegations(tools);
+  const failed = failedDelegations(tools);
   const summary = summarizeActivity(t, tools);
-
   return (
-    <AgentActivityDisclosure
-      {...(!open && foldedApprovals(tools, summary))}
-      shell="line"
-      contentInset="rows"
-      contentClassName={stylex.props(activityLine.group).className}
-      icon={toolGroupIconFor(tools)}
+    <ActivityGroup
+      icon={iconGlyph(toolGroupIconFor(tools))}
       label={summary}
-      fullText={summary}
-      trailing={
+      closedProps={foldedApprovals(tools, summary)}
+      autoOpen={showActivitySteps}
+      reveal={revealing}
+      status={
         <>
-          {!open && <ToolStatusMarks status={activityStatus(tools)} />}
+          <ToolStatusMarks status={activityStatus(tools)} />
           {failed > 0 && (
             <span {...stylex.props(vocab.danger)}>{t("tool.group.failed", { count: failed })}</span>
           )}
         </>
       }
-      open={open}
-      onOpenChange={setOpen}
     >
       {units.map((unit, index) => (
         <div
           key={renderUnitKey(messageId, unit)}
-          onFocusCapture={() => setOpen(true)}
           {...stylex.props(seamStep[unitSeam(units[index - 1], unit) ?? "none"])}
         >
           {unit.kind === "toolGroup" ? (
@@ -86,6 +75,6 @@ export function NarrativeWave({ messageId, units, facts, ctx, renderUnit }: Prop
           )}
         </div>
       ))}
-    </AgentActivityDisclosure>
+    </ActivityGroup>
   );
 }

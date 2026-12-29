@@ -118,13 +118,6 @@ export const zh = {
   "changes.none": "没有未提交的改动",
   "changes.failed": "没能读取改动",
   "changes.noGit": "这个文件夹没有使用 Git",
-  "file.added": "新增",
-  "file.deleted": "已删除",
-  "file.binary": "二进制文件",
-  "file.conflict": "有冲突",
-  "file.unreadable": "无法显示",
-  "file.sameLines": "内容没有变化",
-  "file.renamed": "原名",
   "file.rewritten": "全文改写",
 
   "refused.agentFailed": "{{agent}} 报错：{{words}}",

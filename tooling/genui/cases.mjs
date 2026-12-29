@@ -961,6 +961,22 @@ export const cases = [
       "Five states counting start. Initial point only, bottom, left, top, closed. Restart restores zero.",
     ],
   ]),
+  ...suite("review", "edit", [
+    [
+      "local-registration",
+      "ui",
+      "Make a registration form here. I can choose 0–6 seats (start at 2) and type a required name. Materials cost 8 credits per seat. Show the cost as I type, let me reset, and let me explicitly send just my name and count here after review.",
+      "Change 2 to 3 early. Expect 24 credits and no jump at close. Name blocks sending while empty. Cancel, edit, verify the exact message and payload and reset without a new Run.",
+      1,
+    ],
+    [
+      "zh-subtotal",
+      "ui",
+      "让我在一张卡片中调节份数，1 到 10 份，默认 2 份，每份 30 元。显示原价小计、会员开关和最终应付金额，默认是会员，会员享八折。加个本地重置，不提交。",
+      "At no point show 60 as the final member price. A count of 3 yields 90 before discount and 72 after. Turn off membership, reset and check 2, 60 and 48 with the switch on.",
+      1,
+    ],
+  ]),
   ...suite("streaming", "edit", [
     [
       "stream-gear",

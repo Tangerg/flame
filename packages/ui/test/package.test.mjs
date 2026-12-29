@@ -54,10 +54,11 @@ test("packed UI and icons work without the host or a StyleX compiler", async () 
       path.join(dir, "consumer.mjs"),
       `import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Alert, AsyncContent, Button, CapacityButton, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, Facts, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Glance, GlanceRow, GlanceSection, Icon, ImageGrid, ImageViewport, InlineDiff, InlineLiteral, JumpRail, LatestButton, LiteralBlock, LiteralChange, MarkdownLabelsProvider, MessageField, MetricTrend, MissingValue, NumberMatrix, useNumberMatrix, PassageReader, PatchPreview, PatchReader, Playback, Popover, ProgressBar, QuantityField, RangeField, useRangeField, ReadingBlock, readingViewport, useReadingState, RecordDisclosure, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, ScrollRegion, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, SkeletonForm, Slider, Stats, Steps, StepSummary, Switch, TableReader, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
+import { ActivityGroup, ActivityLine, ActivityLink, ActivityText, Alert, AsyncContent, Button, CapacityButton, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, Facts, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Glance, GlanceRow, GlanceSection, Icon, ImageGrid, ImageViewport, InlineDiff, InlineLiteral, JumpRail, LatestButton, LiteralBlock, LiteralChange, MarkdownLabelsProvider, MessageField, MetricTrend, ArrivingText, NavGroup, NavRow, ViewLauncher, ViewMenu, ModeMenu, ToolButton, NoticeTray, DraftActions, DraftBox, Tabs, ViewTabs, UpdateFeed, StatusDot, NavList, FolderName, SplitView, MissingValue, NumberMatrix, useNumberMatrix, PassageReader, PatchPreview, PatchReader, Playback, Popover, ProgressBar, QuantityField, RangeField, useRangeField, ReadingBlock, readingViewport, useReadingState, RecordDisclosure, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, ScrollRegion, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, SkeletonForm, Slider, Stats, Steps, StepSummary, Switch, TableReader, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
 import { Brain } from '@flame/icons/react';
 import { MarkdownDocument } from './node_modules/@flame/ui/dist/markdown-renderer.js';
 import { providerDisplayName } from '@flame/ui/provider-labels';
+import { FileTree } from '@flame/ui/virtual-tree';
 import assert from 'node:assert/strict';
 const h = createElement;
 assert.equal(providerDisplayName('AZUREOPENAI'), 'Azure OpenAI');
@@ -327,6 +328,27 @@ assert.match(dataTable, /aria-label="Journeys · Row 2"[^>]*value=""/);
 assert.match(dataTable, /aria-label="Column 2 · Row 2"[^>]*value="-5"/);
 assert.match(dataTable, /aria-label="Row 1"[^>]*maxLength="18"/i);
 assert.match(dataTable, /aria-label="Column 2"[^>]*maxLength="24"/i);
+const updateButton=entries=>renderToStaticMarkup(h(UpdateFeed,{
+  labels:{title:"Activity",trigger:count=>count?count+" unread":"Activity",markRead:"Read",read:"Seen",clear:"Clear",empty:"No updates"},
+  groups:[{id:"operations",entries:[{id:"pending",state:"running",title:"In progress"}]},{id:"notices",entries}],
+  onRead(){},onClear(){}
+}));
+const updateSummary=updateButton([{id:"seen",title:"Seen",read:true}]);
+assert.match(updateSummary,/aria-label="1 unread"/);
+assert.match(updateSummary,/data-slot="badge-label"[^>]*>1</);
+assert.doesNotMatch(updateSummary,/In progress|Seen/);
+assert.match(updateButton(Array.from({length:10},(_,i)=>({id:String(i),title:"Done"}))),/aria-label="11 unread".*data-slot="badge-label"[^>]*>9[+]</);
+assert.match(renderToStaticMarkup(h(StatusDot,{label:"Working",state:"running"})),/data-state="running".*role="img".*aria-label="Working"/);
+assert.match(renderToStaticMarkup(h(StatusDot,{state:"danger"},"Upload failed")),/aria-hidden="true".*Upload failed/);
+const treeMarkup = renderToStaticMarkup(h(FileTree, {
+  locale:'en', labels:{title:'Project files',loading:'Loading',empty:'No files',copy:'Copy path',close:'Close',retry:'Retry',more:'More'},
+  expanded:[],onExpandedChange(){},currentPath:'map.md',onOpen(){},
+  useDirectory: path => {
+    assert.equal(path, '');
+    return {entries:[{path:'map.md',name:'map.md',kind:'file'},{path:'current',name:'current',kind:'symlink'}]};
+  }
+}));
+assert.match(treeMarkup,/aria-label="Project files".*role="treegrid".*aria-rowcount="2"/);
 const glance = renderToStaticMarkup(h(Glance, {label: "Overview", trigger: h(Button, null, "Show notes")}, "Notes"));
 assert.match(glance, /aria-haspopup="dialog"/);
 assert.match(glance, /aria-expanded="false"/);
@@ -480,6 +502,15 @@ const viewMenu = renderToStaticMarkup(h(ChoiceMenu, {
 assert.match(viewMenu, /aria-label="View: Today"/);
 assert.match(viewMenu, /aria-busy="true"/);
 assert.doesNotMatch(viewMenu, /Earlier|12:30/);
+const targetMenu = renderToStaticMarkup(h(ChoiceMenu, {
+  label: 'Location', trigger:h(Button,{'aria-label':'Change folder'},'North'),
+  value:undefined, options:[], loadingLabel:'Reading folders', icon:Brain,
+  action:{label:'New folder', icon:Brain, onOpen(){}}, onValueChange(){}
+}));
+assert.equal(targetMenu.match(/<button /g)?.length, 1);
+assert.match(targetMenu,/aria-haspopup="menu"/);
+assert.match(targetMenu,/aria-label="Change folder"/);
+assert.doesNotMatch(targetMenu,/Reading folders|New folder/);
 const choices = multiple => renderToStaticMarkup(h(ChoiceList, {
   'aria-label': 'Formats', multiple, value: ['doc'], numbered: true, onValueChange() {},
   options: [
@@ -585,6 +616,167 @@ assert.match(reading, /aria-label="Copy departures"/);
 assert.equal(reading.match(/<table\\b/g)?.length, 1);
 assert.match(reading, /<thead>.*Destination.*<tbody>.*East pier/);
 assert.doesNotMatch(reading, /Authored source|View all departures/);
+const toolLabel = renderToStaticMarkup(h(ToolButton, {
+  label:'Field notes',detail:'Today',actionLabel:'Choose notes','aria-haspopup':'dialog',
+}));
+assert.match(toolLabel,/aria-label="Field notes, Today, Choose notes"/);
+assert.match(toolLabel,/>Field notes<.*>Today</);
+const exitMode = renderToStaticMarkup(h(ToolButton,{label:'Notes',actionLabel:'Exit Notes'}));
+assert.match(exitMode,/aria-label="Exit Notes"/);
+assert.doesNotMatch(exitMode,/<svg|aria-haspopup/);
+const modes = renderToStaticMarkup(h(ModeMenu, {
+  label:'Default mode',value:'edit',options:[{value:'edit',label:'Write',description:'Make changes',icon:Brain}],
+  trigger:{label:'Read only',actionLabel:'Change mode',icon:Brain},async onApply(){},
+}));
+assert.match(modes,/aria-label="Read only, Change mode"/);
+assert.match(modes,/aria-haspopup="menu"/);
+assert.match(modes,/role="status"/);
+assert.doesNotMatch(modes,/Default mode|Make changes|Write|aria-busy="true"/);
+const launchGroups = [
+  [{id:'notes',title:'Field notes',icon:Brain}],
+  [],
+  [{id:'map',title:'River map',icon:Brain}],
+];
+const launch = groups => renderToStaticMarkup(h(ViewLauncher, {
+  label:'Open a view', moreLabel:'More views',groups,onOpen(){},
+}));
+assert.equal(launch([[],[]]),'');
+assert.match(launch(launchGroups),/<nav aria-label="Open a view".*Field notes.*aria-haspopup="menu".*More views/);
+assert.doesNotMatch(launch(launchGroups),/River map/);
+const onlyViews = launch(launchGroups.slice(1));
+assert.match(onlyViews,/River map/);
+assert.doesNotMatch(onlyViews,/More views|aria-haspopup="menu"/);
+const menuViews = (groups,currentId) => renderToStaticMarkup(h(ViewMenu, {
+  label:'Open a view',groups,currentId,onOpen(){},
+}));
+assert.equal(menuViews([[]]),'');
+assert.match(menuViews(launchGroups),/data-view-menu="open"/);
+assert.doesNotMatch(menuViews(launchGroups),/Field notes/);
+assert.match(menuViews(launchGroups,'notes'),/data-view-menu="switch"/);
+const panes = selection => renderToStaticMarkup(h(SplitView,{
+  items:['pier','boat','beacon'].map(value=>({value,label:value})),
+  label:'Open notes',allLabel:'All notes',selection,onSelectionChange(){},
+  splitLabel:'Read two notes',singleLabel:'Read one note'
+}, item=>h('section',{'aria-label':item.label},h(Visibility))));
+const together = panes({active:'boat',beside:'pier'});
+assert.match(together,/aria-label="Read one note"/);
+assert.match(together,/aria-label="pier"><output>content-visible.*aria-label="boat"><output>content-visible.*hidden="".*aria-label="beacon"><output>content-hidden/);
+const alone = panes({active:'beacon'});
+assert.match(alone,/aria-label="Read two notes"/);
+assert.equal(alone.match(/<output>content-hidden/g)?.length,2);
+assert.match(alone,/aria-label="beacon"><output>content-visible/);
+const tabMarkup = (value,tabs) => renderToStaticMarkup(h(ViewTabs, {value,onValueChange(){}},
+  h(ViewTabs.List,{tabs,label:'Open documents',allLabel:'Switch',closeLabel:title=>'Close '+title,onClose(){}}),
+  ...tabs.map(({id})=>h(Tabs.Panel,{value:id,key:id},'Reading '+id))
+));
+const openTabs = tabMarkup('map', [
+  {id:'notes', title:'Field notes',icon:Brain},
+  {id:'map', title:'Map · west', icon:Brain, display:{name:'Map',detail:'west'},file:{path:'west/Map',pinned:true},description:'Pinned'}
+]);
+assert.match(openTabs,/role="tablist".*aria-label="Open documents"/);
+assert.equal(openTabs.match(/role="tab" aria-selected="true"/g)?.length,1);
+assert.match(openTabs,/aria-label="Close Field notes".*data-view-tab="map".*aria-selected="true".*aria-label="Map · west".*aria-description="Pinned"/);
+assert.match(openTabs,/role="tabpanel".*Reading map/);
+assert.doesNotMatch(openTabs,/Reading notes|data-view-tab-grip/);
+assert.match(tabMarkup(null,[]),/<div hidden="".*data-slot="view-tab-strip"/);
+const shortNav = currentId=>renderToStaticMarkup(h(NavList,{
+  items:[{id:'pier'},{id:'crossing'},{id:'bank'}],initial:1,currentId,moreLabel:'More places',lessLabel:'Fewer places'
+}, item=>h(NavRow,{'aria-current':item.id===currentId?'page':undefined},item.id)));
+const beyondFirst=shortNav('bank');
+assert.match(beyondFirst,/role="list".*pier.*aria-current="page".*bank.*aria-expanded="false".*More places/);
+assert.doesNotMatch(beyondFirst,/crossing|Fewer places/);
+assert.doesNotMatch(shortNav('pier'),/crossing|bank/);
+const navHint = renderToStaticMarkup(h(NavRow,{
+  'aria-describedby':'existing',
+  preview:{facts:[{value:'East bank'},{value:undefined},{value:'/survey/maps',dir:'ltr'}]}
+},'Ferries'));
+const descriptionId = navHint.match(/aria-describedby="existing ([^"]+)"/)?.[1];
+assert.ok(descriptionId && navHint.includes('id="'+descriptionId+'"'));
+assert.match(navHint,/East bank — [/]survey[/]maps/);
+const noHint=renderToStaticMarkup(h(NavRow,{preview:{facts:[{}]}},'Empty'));
+assert.doesNotMatch(noHint,/aria-describedby/);
+const locationName=suffix=>renderToStaticMarkup(h(FolderName,{suffix}));
+assert.match(locationName('east/archive/maps/'), /sr-only">east[/]archive[/]maps[/]<.*>maps<.*>east<.*>[/]archive</);
+assert.match(locationName('/'), /aria-hidden="true"[^>]*>[/]</);
+const navAction = { icon:Brain, label:'New entry', onClick(){} };
+const navEntry = h(NavRow, {
+  icon:Brain, active:true, 'aria-current':'page',
+  toggle:{ label:'Browse entries', controls:'entries', open:false, onToggle(){} },
+  action:navAction, note:'05:45', detail:'East bank',
+},'First ferry');
+const navRow = renderToStaticMarkup(navEntry);
+assert.equal(navRow.match(/<button\\b/g)?.length, 3);
+assert.match(navRow,/aria-controls="entries"/);
+assert.match(navRow,/aria-expanded="false"/);
+assert.match(navRow,/aria-label="Browse entries".*<\\/button>.*aria-current="page".*First ferry.*05:45.*East bank.*<\\/button>.*aria-label="New entry"/);
+assert.match(renderToStaticMarkup(h(ArrivingText,null,'First ferry')), /First ferry/);
+const navGroup = (open, children, action) => renderToStaticMarkup(h(NavGroup, {
+  label:'Field notes', open, onOpenChange(){}, count:42, action,
+},children));
+assert.equal(navGroup(false,[false,null]),'');
+const emptyNav = navGroup(true,[],navAction);
+assert.match(emptyNav,/New entry/);
+assert.doesNotMatch(emptyNav,/Field notes|aria-expanded/);
+const closedNav = navGroup(false,navEntry);
+assert.match(closedNav,/Field notes.*>42<.*inert="".*First ferry/);
+const openNav = navGroup(true,navEntry);
+assert.match(openNav,/aria-expanded="true".*Field notes.*First ferry/);
+assert.doesNotMatch(openNav,/>42<|inert=/);
+const tray = renderToStaticMarkup(h(NoticeTray, {label:'Draft notices'},
+  h(NoticeTray.Item,{shown:false},'Obsolete'),
+  h(NoticeTray.Item,{status:'pending'},'Waiting'),
+  h(NoticeTray.List,{items:[
+    {id:'ferry',message:'Ferry',action:{label:'Recover',onClick(){}}},
+    {id:'bank',message:'Bank',action:{label:'Remove',icon:Brain,onClick(){}}},
+  ]}),
+  h(NoticeTray.Row,{shown:true},h('b',null,'Compare'))
+));
+assert.equal(tray.match(/role="status"/g)?.length, 3);
+assert.equal(tray.match(/data-slot="spinner"/g)?.length, 1);
+assert.equal(tray.match(/aria-describedby="/g)?.length, 2);
+assert.match(tray,/Waiting.*Ferry.*Recover.*Bank.*aria-label="Remove".*Compare/);
+assert.doesNotMatch(tray,/Obsolete|role="alert"/);
+const sendControls = stop => renderToStaticMarkup(h(DraftActions, {
+  send: {label:'Send', descriptionId:'draft-state', dialogIcon:Brain, onClick(){}},
+  stop, onFocusExit(){}
+}));
+assert.match(sendControls(), /aria-haspopup="dialog"/);
+const stopping = sendControls({label:'Stopping',isPending:true,onClick(){}});
+assert.match(stopping,/aria-busy="true"/);
+assert.doesNotMatch(stopping,/aria-haspopup|draft-state|aria-label="Send"/);
+const adding = sendControls({label:'Stop',followUp:{label:'Add instructions',shortLabel:'Add'},onClick(){}});
+assert.match(adding,/aria-label="Add instructions"/);
+assert.match(adding,/aria-describedby="draft-state"/);
+assert.match(adding,/>Add<.*aria-label="Stop"/);
+assert.doesNotMatch(adding,/aria-haspopup|aria-label="Send"/);
+const draftBox = props => renderToStaticMarkup(h(DraftBox, props,
+  h(DraftBox.Input,{label:'Message', value:'First line', onValueChange(){},'aria-describedby':'reason'})
+));
+const writing = draftBox({before:'Attachment',status:{id:'reason',message:'Offline'},controls:'Tools',actions:'Send'});
+assert.match(writing, /Attachment.*<textarea.*aria-describedby="reason".*aria-label="Message".*First line.*id="reason".*role="status".*Offline.*Tools.*Send/);
+assert.doesNotMatch(draftBox({}), /composer-footer|composer-drop-cue|role="status"/);
+const fetchingDraft = draftBox({loadingLabel:'Loading draft',actions:'Send',before:'Attachment'});
+assert.match(fetchingDraft,/Attachment.*role="status".*Loading draft.*Send/);
+assert.doesNotMatch(fetchingDraft, /textarea|First line/);
+assert.match(draftBox({drop:{label:'Images only',icon:Brain,refused:true}}),/composer-drop-cue.*role="status".*Images only.*First line/);
+const working = renderToStaticMarkup(h(ActivityLine, {label:'Reading notes', detail:{kind:'path',value:'journal/may.md'}}));
+assert.match(working, /Reading notes/);
+assert.match(working, /may.md/);
+assert.doesNotMatch(working, /<button|aria-expanded=/);
+const activity = h(ActivityLine, {icon:Brain,label:'Read file',detail:{kind:'path',value:'journal/may.md'}}, 'The ferry was late');
+const closedGroup = renderToStaticMarkup(h(ActivityGroup,{icon: Brain,label:'Gather evidence',status:'Waiting'},activity));
+assert.match(closedGroup, /aria-expanded="false"/);
+assert.match(closedGroup, /Waiting/);
+assert.doesNotMatch(closedGroup, /Read file|The ferry/);
+const openGroup = renderToStaticMarkup(h(ActivityGroup,{icon:Brain,label:'Gather evidence',status:'Waiting',reveal:true},activity));
+assert.match(openGroup, /aria-expanded="true"/);
+assert.match(openGroup, /Read file/);
+assert.doesNotMatch(openGroup, /Waiting|The ferry/);
+const activityLink = renderToStaticMarkup(h(ActivityLink,{icon: Brain,label:'Task',name:'Field notes',current:true,onOpen(){},actions:h(Button,null,'Stop')}));
+assert.match(activityLink,/aria-current="true"/);
+assert.match(activityLink,/Field notes.*<\\/button>.*<button.*Stop/);
+assert.doesNotMatch(activityLink,/aria-expanded=/);
+assert.match(renderToStaticMarkup(h(ActivityText,{value:{kind:'machine',value:'wc -l may.md'}})), /wc -l may.md/);
 const note = renderToStaticMarkup(h(ReadingBlock, { label: 'Journal' }, 'Met at the ferry'));
 assert.match(note, /<p data-copyable=""[^>]*>Met at the ferry<\\/p>/);
 assert.doesNotMatch(note, /role="region"|aria-label="Journal"|tab[Ii]ndex="0"/);

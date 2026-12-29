@@ -1,4 +1,6 @@
 import { type ReactElement } from "react";
+import { Folder, Plus } from "@flame/icons/react";
+import { FolderName, ChoiceMenu, type OverlayPlacement } from "@flame/ui";
 import { useAgent } from "@/features/agent/public/agent";
 import { type SessionFolder, type SessionPlace } from "@/features/agent/public/session";
 import { useComposer } from "@/features/composer/public/composer";
@@ -6,8 +8,6 @@ import { useRuntimeCommandsAvailable } from "@/features/connection/public/servic
 import { useWorkingDirectory } from "@/features/navigation/public/workingDirectory";
 import { useWorkspaceFolders } from "@/features/workspace/public/queries";
 import { useT } from "@/lib/i18n/index";
-import { PathLabel } from "@/ui/atoms/path-label";
-import { PlaceMenu, type MenuPlacement } from "./PlaceMenu";
 
 /** Chooses the folder a draft will work in. With no known folder the trigger asks for one. */
 export function FolderPicker({
@@ -16,8 +16,12 @@ export function FolderPicker({
   children,
 }: {
   place: SessionPlace;
-  placement: MenuPlacement;
-  children: (menu: boolean, props: { title?: string; onClick?: () => void }) => ReactElement;
+  placement: OverlayPlacement;
+  children: (props: {
+    title?: string;
+    "aria-haspopup": "menu" | "dialog";
+    onClick?: () => void;
+  }) => ReactElement;
 }) {
   const t = useT();
   const agent = useAgent();
@@ -39,30 +43,33 @@ export function FolderPicker({
     });
 
   const title = folder?.path;
-  if (usable?.length === 0) return children(false, { title, onClick: add });
+  if (usable?.length === 0) return children({ title, "aria-haspopup": "dialog", onClick: add });
   return (
-    <PlaceMenu
+    <ChoiceMenu
       label={t("composer.folder.choose")}
-      icon="folder"
+      icon={Folder}
       placement={placement}
-      trigger={children(true, { title })}
-      options={usable?.map(({ id, name, path }) => ({
-        id,
-        name,
-        label: <PathLabel suffix={name} />,
-        title: path,
-      }))}
-      selected={folder?.workspaceId}
-      onSelect={(id) => {
+      trigger={children({ title, "aria-haspopup": "menu" })}
+      loadingLabel={usable ? undefined : t("common.loading")}
+      options={
+        usable?.map(({ id, name, path }) => ({
+          value: id,
+          label: name,
+          content: <FolderName suffix={name} />,
+          title: path,
+        })) ?? []
+      }
+      value={folder?.workspaceId}
+      onValueChange={(id) => {
         const next = usable?.find((candidate) => candidate.id === id);
         if (next?.path) moveTo({ workspaceId: id, path: next.path, kind: next.kind });
       }}
+      onAfterClose={() => composer.focus()}
       action={{
-        icon: "plus",
+        icon: Plus,
         label: t("composer.folder.add"),
-        asks: true,
         disabled: !available,
-        run: add,
+        onOpen: add,
       }}
     />
   );

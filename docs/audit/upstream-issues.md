@@ -167,6 +167,19 @@ parse when the SDK enforces unique definitions across chunks and identifies
 complete statements separately from healed text. Check `invalid-shadow`
 in the UI lab on first render and replay.
 
+The Express compiler excludes standard component envelope keys from
+ordinary arguments. In 0.4.1 it emits checks from check rules, but has
+no corresponding argument for `@accessibility`. The React renderer has
+separate targets for controls and visible errors. When authoring support
+lands, check a distinct spoken label, a changing description and a hidden
+control in the installed renderer before publishing syntax in the Skill.
+
+The Skill build uses the public experimental `CatalogSchemaInspector`
+for Express property order and restrictions. Move to the SDK's stable
+catalog model when it exposes the same information. Compare the generated
+references and replay captured answers on both versions, including
+positional arguments, validation and inline children.
+
 ## TanStack Hotkeys recording guard
 
 The [recording guard](https://github.com/TanStack/hotkeys/blob/main/packages/hotkeys/src/_recording-guard.ts)
@@ -178,6 +191,20 @@ non-repeating keydown and preserves the guard for repeats.
 Remove the transform when the selected release handles that press itself.
 Verify in the packaged macOS app by recording Command+K, canceling its
 reassignment, and immediately pressing Command+K to open session search.
+
+## Pierre Diffs file headers
+
+In `@pierre/diffs` 1.7.3, `processFile` splits a mode-only header for
+`scripts b/start.sh` at the first space followed by `b/`. It reports
+`start.sh b/scripts b/start.sh` as the new name. When Git replaces a regular
+file with a symlink, it emits two file patches. Passing both to `processFile`
+preserves both sets of lines but gives the result the type `deleted`.
+The split view can then omit the addition side.
+
+Flame binds the [review](../../apps/web/src/lib/highlight/PierreReview.tsx)
+to the paths and sides of the comparison. Recheck the library with a chmod
+on the path above and a regular file replaced by a symlink when its parser
+accepts file identity separately from the patch.
 
 ## Oolong line breaks in Chinese prose
 

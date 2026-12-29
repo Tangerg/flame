@@ -127,10 +127,7 @@ func (m *manifestBuilder) manifest(telemetry oteltool.Middleware) (Manifest, err
 	if m.err != nil {
 		return Manifest{}, m.err
 	}
-	releases, err := m.skills.Packages()
-	if err != nil {
-		return Manifest{}, err
-	}
+	releases := m.skills.Packages()
 	var engine extension.ContributionSource
 	if m.script.Tool != nil {
 		engine = m.script.Engine.Member()

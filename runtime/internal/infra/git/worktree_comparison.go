@@ -5,84 +5,64 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"path/filepath"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/diff"
 	"github.com/Tangerg/flame/runtime/internal/infra/git/process"
 	"golang.org/x/sync/errgroup"
 )
 
+var ErrPatchEncoding = errors.New("git: worktree patch contains invalid UTF-8 bytes")
 var ErrUnpatchablePath = errors.New("git: path cannot be represented in a patch")
 
 const maxUntrackedDiffPaths = 10_000
 
-type worktreeComparison struct {
-	revision string
-	path     string
-	mode     diff.Mode
-}
-
-type worktreeComparisonOutput struct {
-	data      []byte
-	untracked map[string]struct{}
-}
-
-func (o worktreeComparisonOutput) status(path string, status diff.Status) diff.Status {
-	if _, untracked := o.untracked[path]; untracked && status == diff.StatusAdded {
-		return diff.StatusUntracked
-	}
-	return status
-}
-
-func (w Workspace) WorktreePatch(ctx context.Context, dir, revision string, maxBytes int) ([]byte, error) {
-	comparison := worktreeComparison{revision: revision, mode: diff.Worktree}
-	output, err := comparison.capture(ctx, w.Command, dir, maxBytes, "--binary")
-	return output.data, err
-}
-
-func (comparison worktreeComparison) capture(ctx context.Context, command process.Executable, dir string, maxBytes int, flags ...string) (worktreeComparisonOutput, error) {
-	if maxBytes <= 0 {
-		return worktreeComparisonOutput{}, fmt.Errorf("%w: diff requires a positive byte limit", ErrResultTooLarge)
-	}
-	output, err := comparison.read(ctx, command, dir, flags...)
-	if err != nil {
-		return worktreeComparisonOutput{}, err
-	}
-	if len(output.data) > maxBytes {
-		return worktreeComparisonOutput{}, fmt.Errorf("%w: diff exceeds %d bytes", ErrResultTooLarge, maxBytes)
-	}
-	return output, nil
-}
-
-func (comparison worktreeComparison) read(ctx context.Context, command process.Executable, dir string, flags ...string) (worktreeComparisonOutput, error) {
-	pathspec, err := workspacePathspec(dir, comparison.path)
-	if err != nil {
-		return worktreeComparisonOutput{}, err
-	}
-	args := append([]string{"-c", "diff." + lfsDriver + ".binary=true", "diff", "--no-ext-diff", "--no-textconv", "--no-color"}, flags...)
-	args = append(args, "-M", "--relative", comparison.revision, "--", pathspec)
+func (w Workspace) WorktreePatch(ctx context.Context, dir, revision string, maxBytes int) (Patch, error) {
+	args := []string{"-c", "diff." + lfsDriver + ".binary=true", "diff", "--no-ext-diff", "--no-textconv", "--no-color"}
+	args = append(args, changeSummaryFlags()...)
+	args = append(args, "--binary", "-M", "--relative", revision, "--", comparedPaths)
 	var untracked map[string]struct{}
-	result, err := command.ObserveWorktree(ctx, dir, func(query process.WorktreeQuery) (process.Result, error) {
-		if comparison.mode == diff.Worktree {
-			files, err := readUnindexedFiles(query, dir, pathspec)
-			if err != nil {
-				return process.Result{}, err
-			}
-			if len(files.repositories) > 0 {
-				return process.Result{}, fmt.Errorf("%w: repository %q inside the working tree", ErrUnpatchablePath, files.repositories[0])
-			}
-			if untracked, err = files.admit(query); err != nil {
-				return process.Result{}, err
-			}
+	result, err := w.Command.ObserveWorktree(ctx, dir, func(query process.WorktreeQuery) (process.Result, error) {
+		files, err := readUnindexedFiles(query, dir, comparedPaths)
+		if err != nil {
+			return process.Result{}, err
+		}
+		if len(files.repositories) > 0 {
+			return process.Result{}, fmt.Errorf("%w: repository %q inside the working tree", ErrUnpatchablePath, files.repositories[0])
+		}
+		untracked, err = files.admit(query)
+		if err != nil {
+			return process.Result{}, err
 		}
 		return query(nil, args...)
 	})
 	data, err := readCommandOutput(args, result, err, 0)
 	if err != nil {
-		return worktreeComparisonOutput{}, err
+		return Patch{}, err
 	}
-	return worktreeComparisonOutput{data: data, untracked: untracked}, nil
+	patch := splitComparison(data, untracked)
+	if len(patch.Bytes) > maxBytes {
+		return Patch{}, fmt.Errorf("%w: diff exceeds %d bytes", ErrResultTooLarge, maxBytes)
+	}
+	if !utf8.Valid(data) {
+		return Patch{}, ErrPatchEncoding
+	}
+	return patch, nil
+}
+
+func (p Patch) Files() ([]diff.PatchFile, error) {
+	files, err := p.comparisonFiles(math.MaxInt)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]diff.PatchFile, len(files))
+	for i, file := range files {
+		out[i] = file.PatchFile
+	}
+	return out, nil
 }
 
 // unindexedFiles are what the index alone would report wrongly. Git keeps a

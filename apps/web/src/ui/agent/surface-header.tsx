@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { iconGlyph } from "@/ui/icons/index";
 import type { ComponentPropsWithoutRef, MouseEvent } from "react";
-import { focusedDraft } from "@/ui/agent/composer-surface";
+import { focusedDraft } from "@/ui/agent/draft-focus";
 import { clsx } from "clsx";
 import { Tooltip, Icon, GlyphSwap } from "@flame/ui";
 type AgentHeaderCorner = "window" | "drawer";

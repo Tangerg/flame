@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Flame Runtime Protocol wire types",
-  "protocolVersion": "flame.rpc.7457cfc8c6678715483130f9e09fc9453ff4eb3d9885ad3ef671a5e60ac8bfa9",
+  "protocolVersion": "flame.rpc.16bfee07afb873d61e67c2385856247cf651916d8e28db8d5e3381abd6e0a3e7",
   "$defs": {
     "AccessMode": {
       "type": "string",
@@ -3776,6 +3776,26 @@
         "scanned"
       ]
     },
+    "ForkCheckout": {
+      "type": "object",
+      "properties": {
+        "patch": {
+          "$ref": "#/$defs/Content"
+        },
+        "plannedRoot": {
+          "$ref": "#/$defs/Root"
+        },
+        "source": {
+          "$ref": "#/$defs/Checkout"
+        }
+      },
+      "unevaluatedProperties": false,
+      "required": [
+        "patch",
+        "plannedRoot",
+        "source"
+      ]
+    },
     "Forked": {
       "type": "object",
       "properties": {
@@ -4709,11 +4729,11 @@
         "digest": {
           "type": "string"
         },
-        "patch": {
-          "$ref": "#/$defs/Content"
-        },
-        "plannedRoot": {
-          "$ref": "#/$defs/Root"
+        "files": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HandoffFile"
+          }
         },
         "preview": {
           "$ref": "#/$defs/Preview"
@@ -4728,10 +4748,44 @@
       "unevaluatedProperties": false,
       "required": [
         "digest",
-        "patch",
+        "files",
         "preview",
         "target",
         "task"
+      ]
+    },
+    "HandoffFile": {
+      "type": "object",
+      "properties": {
+        "addedLines": {
+          "type": "integer"
+        },
+        "deletedLines": {
+          "type": "integer"
+        },
+        "fragments": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "kind": {
+          "$ref": "#/$defs/ChangeKind"
+        },
+        "oldPath": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "unevaluatedProperties": false,
+      "required": [
+        "addedLines",
+        "deletedLines",
+        "fragments",
+        "kind",
+        "path"
       ]
     },
     "HandoffRequest": {
@@ -4810,7 +4864,7 @@
           "type": "integer"
         },
         "worktree": {
-          "$ref": "#/$defs/Handoff"
+          "$ref": "#/$defs/ForkCheckout"
         }
       },
       "unevaluatedProperties": false,
@@ -6742,7 +6796,8 @@
           "type": "string"
         },
         "rootId": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1
         }
       },
       "unevaluatedProperties": false,
@@ -6781,6 +6836,18 @@
             "kind",
             "rootId"
           ]
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "repository"
+            },
+            "path": false
+          },
+          "required": [
+            "kind",
+            "rootId"
+          ]
         }
       ]
     },
@@ -6789,7 +6856,8 @@
       "enum": [
         "default",
         "hostPath",
-        "root"
+        "root",
+        "repository"
       ]
     },
     "LookupState": {

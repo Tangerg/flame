@@ -52,35 +52,21 @@ func NewWorktreeForks(sessions *Coordinator, worktrees *workspace.TaskWorktrees,
 	return &WorktreeForks{sessions: sessions, worktrees: worktrees, journal: journal, writer: writer, encode: encode, refuse: refuse}
 }
 
-func (f *WorktreeForks) Fork(ctx context.Context, spec ForkSpec, approval WorktreeForkApproval, submission operation.WorkflowSubmission) error {
+func (f *WorktreeForks) Fork(ctx context.Context, spec ForkSpec, source session.Workspace, approval workspace.ForkApproval, submission operation.WorkflowSubmission) error {
 	releaseSession, err := f.sessions.claimSessionMutation(ctx, spec.ParentID)
 	if err != nil {
 		return err
 	}
 	defer releaseSession()
-	basis, err := f.sessions.readForkBasis(ctx, spec.ParentID, spec.FromRunID)
+	plan, err := f.sessions.prepareFork(ctx, spec)
 	if err != nil {
 		return err
 	}
-	source := basis.source()
-	checkout, release, err := f.worktrees.PrepareFork(ctx, source.Path, approval.ID, func(checkout workspace.WorktreeFork) error {
-		digest, err := forkReviewDigest(spec, source, checkout)
-		if err != nil {
-			return err
-		}
-		if digest != approval.Digest {
-			return workspace.ErrTaskWorktreeChanged
-		}
-		return nil
-	})
+	checkout, release, err := f.worktrees.PrepareFork(ctx, source, approval)
 	if err != nil {
 		return err
 	}
 	defer release()
-	plan, err := f.sessions.prepareFork(ctx, spec, basis)
-	if err != nil {
-		return err
-	}
 	writerID, err := uuid.NewRandom()
 	if err != nil {
 		return err

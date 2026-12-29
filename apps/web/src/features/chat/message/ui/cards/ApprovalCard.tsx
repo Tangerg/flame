@@ -9,7 +9,8 @@ import { useRuntimeCommandsAvailable } from "@/features/connection/public/servic
 import { useT } from "@/lib/i18n/index";
 import { useMotion } from "@/lib/motion";
 import { Icon, Surface } from "@/ui/index";
-import { APPROVAL_ITEMS, retainDraftFocus } from "@/ui/agent/index";
+import { retainDraftFocus } from "@/ui/agent/index";
+import { APPROVAL_ITEMS } from "@/ui/agent/transcript-source";
 import { Button, ButtonGroup, Dropdown, isImeKey, Notice, vocab } from "@flame/ui";
 import { rpcErrorText } from "@/lib/rpcErrors";
 import { useApprovalCardActions } from "../../application/approvalCardActions";

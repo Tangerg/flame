@@ -6,7 +6,6 @@ import {
   use,
   useId,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState,
   type ReactElement,
@@ -19,6 +18,7 @@ import { availableFocusTarget, handoffFocus } from "./focus";
 import { Icon, type IconGlyph } from "./font-scale";
 import { useHeadingTag } from "./heading-level";
 import { Popover } from "./popover";
+import { usePopoverExit } from "./popover-exit";
 import { Spinner } from "./spinner";
 import {
   color,
@@ -215,38 +215,25 @@ export function Glance({
   open,
   onOpenChange,
 }: GlanceProps) {
-  const opener = useRef<HTMLButtonElement>(null);
-  const list = useRef<HTMLDivElement>(null);
-  const actions = useRef<BasePopover.Root.Actions>(null);
-  const left = useRef(false);
-  const place = useMemo(
-    () => ({
-      opener,
-      leave() {
-        left.current = true;
-        if (list.current) handoffFocus(list.current, opener.current);
-        actions.current?.close();
-      },
-    }),
-    [],
-  );
+  const place = usePopoverExit();
   return (
-    <Popover open={open} onOpenChange={onOpenChange} actionsRef={actions}>
-      <BasePopover.Trigger ref={opener} render={trigger} />
+    <Popover
+      open={open}
+      onOpenChange={onOpenChange}
+      actionsRef={place.actionsRef}
+    >
+      <BasePopover.Trigger ref={place.opener} render={trigger} />
       <Popover.Content
         aria-label={label}
         placement="bottom end"
         offset={6}
-        initialFocus={() => {
-          left.current = false;
-          return list.current;
-        }}
-        finalFocus={() => !left.current}
+        initialFocus={place.initialFocus}
+        finalFocus={place.finalFocus}
         className={stylex.props(styles.popup).className}
       >
         <GlanceContext value={place}>
           <div
-            ref={list}
+            ref={place.content}
             data-slot="glance"
             tabIndex={-1}
             onKeyDown={moveBetweenRows}

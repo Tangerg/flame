@@ -161,8 +161,11 @@ the stage and its detail. Add playback directly for a walkthrough.
 Use `diagram=` only with a Diagram. Never render it twice.
 
 ```a2ui render
-root = Flow("Request",[{label:"Send",detail:"The client sends a request."},{label:"Read",detail:"The service reads storage."},{label:"Reply",detail:"The client receives the result."}],$/draft/step,playback="steps")
+root = Flow("Request",[{label:"Send",detail:$/data/start},{label:"Read",detail:$/data/read},{label:"Reply",detail:$/data/reply}],$/draft/step,playback="steps")
 $/draft/step = 1
+$/data/start = "The client sends a request."
+$/data/read = "The service reads storage."
+$/data/reply = "The client receives the result."
 ```
 
 Only for extra actions give Button a direct write such as
@@ -171,21 +174,21 @@ Give standalone icons a label.
 
 ## Additional signatures
 
-• power(a, b)
-• sqrt(value)
-• Diagram(label, width*, height*, shapes*, selection?*, visible?)
-• lookup(items, selection)
-• get(record, field)
-• sinDeg(value)
-• cosDeg(value)
-• atan2Deg(a, b)
-• sequence(start, end, step?)
-• derive(items, name, op, a, b?)  op="add"|"subtract"|"multiply"|"divide"|"power"|"min"|"max"|"mod"|"atan2Deg"|"abs"|"floor"|"ceil"|"sqrt"|"sinDeg"|"cosDeg"
-• ButtonGroup(children, label, visible?)
-• Divider(axis?*, weight?*, visible?)  axis="horizontal"|"vertical"
-• Icon(name*, label?, visible?)  name="add"|"arrowBack"|"arrowForward"|"calendarToday"|"check"|"close"|"delete"|"edit"|"favorite"|"home"|"refresh"|"search"|"star"
-• Badge(text, tone?*, visible?)  tone="default"|"accent"|"success"|"warning"|"danger"
-• setValue(path, value)
-• toggleValue(path)
-• adjustValue(path, delta, min?, max?)
-• not(value)
+Divider(axis?*,weight?*,visible?) axis="horizontal"|"vertical"
+Diagram(label,width*,height*,shapes*,selection?*,visible?)
+Icon(name*,label?,visible?) name="add"|"arrowBack"|"arrowForward"|"calendarToday"|"check"|"close"|"delete"|"edit"|"favorite"|"home"|"refresh"|"search"|"star"
+Badge(text,tone?*,visible?) tone="default"|"accent"|"success"|"warning"|"danger"
+ButtonGroup(children,label,visible?) children=Button
+not(value)
+power(a,b)
+atan2Deg(a,b)
+sqrt(value)
+sinDeg(value)
+cosDeg(value)
+derive(items,name,op,a,b?) op="add"|"subtract"|"multiply"|"divide"|"power"|"min"|"max"|"mod"|"atan2Deg"|"abs"|"floor"|"ceil"|"sqrt"|"sinDeg"|"cosDeg"
+sequence(start,end,step?)
+lookup(items,selection)
+get(record,field)
+setValue(path,value)
+toggleValue(path)
+adjustValue(path,delta,min?,max?)

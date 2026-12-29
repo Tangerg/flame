@@ -9,6 +9,7 @@ import (
 	"sync/atomic"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/workspace"
+	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/identity"
@@ -346,7 +347,7 @@ func (r *Resolver) resolve(ctx context.Context, group domaintool.Group, retained
 		}
 		return tools, tools.bindDiscovery()
 	}
-	if err := r.resolveSkillTools(ctx, cwd.Path(), retained, &tools); err != nil {
+	if err := r.resolveSkillTools(ctx, cwd, retained, &tools); err != nil {
 		return manifestBuilder{}, err
 	}
 	tools.direct(localTools.readSearch...)
@@ -404,7 +405,7 @@ func (m *manifestBuilder) bindDiscovery() error {
 	return nil
 }
 
-func (r *Resolver) resolveSkillTools(ctx context.Context, cwd string, retained *Retained, tools *manifestBuilder) error {
+func (r *Resolver) resolveSkillTools(ctx context.Context, cwd session.Workspace, retained *Retained, tools *manifestBuilder) error {
 	var kept *skillcatalog.Selection
 	if retained != nil {
 		kept = &retained.Skills

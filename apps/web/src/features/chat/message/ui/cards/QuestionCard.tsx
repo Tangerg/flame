@@ -1,6 +1,6 @@
 import { PlanReview } from "./PlanReview";
 import { Questions } from "./Questions";
-import type { QuestionProps } from "./RequestControls";
+import type { QuestionProps } from "./questionProps";
 
 export function QuestionCard({ body, ...props }: QuestionProps) {
   return body.type === "planReview" ? (

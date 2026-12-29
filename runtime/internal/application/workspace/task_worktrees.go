@@ -9,6 +9,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
+	"github.com/Tangerg/flame/runtime/internal/domain/diff"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 )
 
@@ -66,8 +67,8 @@ type TaskWorktreeSetup struct {
 }
 
 type TaskCatalog struct {
-	Tasks   []TaskWorktree
-	Sources []string
+	Tasks     []TaskWorktree
+	SourceIDs map[string]struct{}
 }
 type TaskFilter struct{ SourceID, WorkspaceID, TaskID string }
 
@@ -76,17 +77,17 @@ type WorktreeHandoff struct {
 	Branch   *string
 	Head     string
 	Digest   string
-	Patch    string
+	Files    []diff.PatchFile
 }
 
 type taskWorktreeBackend interface {
 	operation.ExternalWriter
-	PrepareCreate(context.Context, string, string, string) ([]byte, error)
+	PrepareCreate(context.Context, session.Workspace, string, string) ([]byte, error)
 	List(context.Context, TaskFilter) (TaskCatalog, error)
 	Classify(string, string) (TaskState, error)
 	CheckoutPath(string) (string, error)
 	OpenCheckout(string) (TaskCheckout, error)
-	PreviewFork(context.Context, string, string) (WorktreeFork, error)
+	PreviewFork(context.Context, session.Workspace, string) (WorktreeFork, error)
 	RequireVacantCheckout(string) error
 }
 
@@ -122,7 +123,7 @@ func NewTaskWorktrees(scope *Scope, backend taskWorktreeBackend, gate worktreeMu
 	return &TaskWorktrees{scope: scope, backend: backend, gate: gate, sessions: sessions, forkPending: forkPending, invalidations: invalidations}
 }
 
-func (w *TaskWorktrees) Create(ctx context.Context, source, base, setup string, commit operation.CommitPlan) error {
+func (w *TaskWorktrees) Create(ctx context.Context, source session.Workspace, base, setup string, commit operation.CommitPlan) error {
 	if strings.TrimSpace(base) != base || base == "" || len(base) > maxTaskBaseBytes || len(setup) > maxTaskSetupBytes {
 		return ErrTaskWorktreeInput
 	}
@@ -131,12 +132,12 @@ func (w *TaskWorktrees) Create(ctx context.Context, source, base, setup string, 
 			return ErrSetupForbidden
 		}
 	}
-	path, err := w.scope.ResolveRoot(source)
+	plan, err := w.backend.PrepareCreate(ctx, source, base, setup)
 	if err != nil {
 		return err
 	}
-	plan, err := w.backend.PrepareCreate(ctx, path, base, setup)
-	if err != nil {
+	// The default workspace is a startup binding. Its address must outlive this Runtime.
+	if err := w.sessions.RegisterWorkspace(ctx, source); err != nil {
 		return err
 	}
 	return commit(ctx, plan)

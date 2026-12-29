@@ -4,7 +4,7 @@
 > declarations to change this reference. The adjacent JSON files carry the
 > machine-readable contract.
 
-Protocol `flame.rpc.7457cfc8c6678715483130f9e09fc9453ff4eb3d9885ad3ef671a5e60ac8bfa9` · 131 methods
+Protocol `flame.rpc.16bfee07afb873d61e67c2385856247cf651916d8e28db8d5e3381abd6e0a3e7` · 131 methods
 
 ## Methods
 
@@ -480,6 +480,7 @@ The `type` field selects the variant. Fields outside that variant are rejected.
 | `default` | — | — |
 | `hostPath` | `path` | — |
 | `root` | `rootId` | `path` |
+| `repository` | `rootId` | — |
 
 ### `ComponentContext`
 
@@ -808,6 +809,7 @@ TypeScript validator from this single registry projection.
 | `CreateTaskRequest` | `base` | `nonEmpty` |
 | `HandoffRequest` | `digest` | `nonEmpty` |
 | `WorkspaceRequest` | `workspaceId` | `nonEmpty` |
+| `Locator` | `rootId` | `nonEmpty` |
 | `ListChangesRequest` | `workspaceId` | `nonEmpty` |
 | `GetDiffRequest` | `workspaceId` | `nonEmpty` |
 | `Comparison` | `workspaceId` | `nonEmpty` |

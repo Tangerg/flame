@@ -7,20 +7,9 @@ import {
   VISUAL_WORKSPACE_SCENARIOS,
 } from "./scenarios/workspaceFixtureStates";
 import { businessMessages as messages } from "./businessMessages";
-import {
-  activityVariants,
-  attachmentVariants,
-  composerVariants,
-  launcherVariants,
-  navigationVariants,
-  referenceVariants,
-  statusVariants,
-} from "./businessVariants";
+import { attachmentVariants, referenceVariants } from "./businessVariants";
 import type { FixtureVariant, LabFixtureTarget, LabStory } from "./story";
 
-const COMPACT_PREVIEW = { width: 480, height: 260 } as const;
-const READING_PREVIEW = { width: 560, height: 360 } as const;
-const LAUNCHER_PREVIEW = { width: 480, height: 420 } as const;
 const PRODUCT_PREVIEW = { width: 1440, height: 900 } as const;
 
 function variantsFrom<T extends readonly [unknown, ...unknown[]]>(
@@ -56,42 +45,6 @@ export const businessStories: readonly LabStory[] = [
   {
     kind: "component",
     panel: "business",
-    id: "business-status",
-    ...messages.stories.status,
-    group: messages.groups.conversation,
-    source: "apps/web/src/ui/agent/status-pill.tsx",
-    ...COMPACT_PREVIEW,
-    variants: statusVariants,
-    load: () =>
-      import("./businessNavigation").then((module) => ({ default: module.StatusExample })),
-  },
-  {
-    kind: "component",
-    panel: "business",
-    id: "business-navigation",
-    ...messages.stories.navigation,
-    group: messages.groups.conversation,
-    source: "apps/web/src/ui/agent/navigation-row.tsx",
-    ...READING_PREVIEW,
-    variants: navigationVariants,
-    load: () =>
-      import("./businessNavigation").then((module) => ({ default: module.NavigationExample })),
-  },
-  {
-    kind: "component",
-    panel: "business",
-    id: "business-activity",
-    ...messages.stories.activity,
-    group: messages.groups.conversation,
-    source: "apps/web/src/ui/agent/activity-disclosure.tsx",
-    ...READING_PREVIEW,
-    variants: activityVariants,
-    load: () =>
-      import("./businessActivity").then((module) => ({ default: module.ActivityExample })),
-  },
-  {
-    kind: "component",
-    panel: "business",
     id: "business-references",
     ...messages.stories.references,
     group: messages.groups.conversation,
@@ -105,18 +58,6 @@ export const businessStories: readonly LabStory[] = [
   {
     kind: "component",
     panel: "business",
-    id: "business-composer",
-    ...messages.stories.composer,
-    group: messages.groups.conversation,
-    source: "apps/web/src/ui/agent/composer-chip.tsx",
-    ...READING_PREVIEW,
-    variants: composerVariants,
-    load: () =>
-      import("./businessComposer").then((module) => ({ default: module.ComposerChipExample })),
-  },
-  {
-    kind: "component",
-    panel: "business",
     id: "business-attachments",
     ...messages.stories.attachments,
     group: messages.groups.conversation,
@@ -126,18 +67,6 @@ export const businessStories: readonly LabStory[] = [
     variants: attachmentVariants,
     load: () =>
       import("./businessAttachments").then((module) => ({ default: module.AttachmentsExample })),
-  },
-  {
-    kind: "component",
-    panel: "business",
-    id: "business-launcher",
-    ...messages.stories.launcher,
-    group: messages.groups.workspace,
-    source: "apps/web/src/ui/agent/dock-launcher.tsx",
-    ...LAUNCHER_PREVIEW,
-    variants: launcherVariants,
-    load: () =>
-      import("./businessLauncher").then((module) => ({ default: module.LauncherExample })),
   },
   {
     kind: "fixture",

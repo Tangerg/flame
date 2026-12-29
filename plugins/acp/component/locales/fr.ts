@@ -130,13 +130,6 @@ export const fr = {
   "changes.none": "Aucune modification non validée",
   "changes.failed": "Impossible de lire les modifications",
   "changes.noGit": "Ce dossier n’utilise pas Git",
-  "file.added": "Nouveau",
-  "file.deleted": "Supprimé",
-  "file.binary": "Binaire",
-  "file.conflict": "Conflit",
-  "file.unreadable": "Ne peut pas être affiché",
-  "file.sameLines": "Aucune ligne modifiée",
-  "file.renamed": "auparavant",
   "file.rewritten": "Réécrit",
 
   "refused.agentFailed": "{{agent}} signale : {{words}}",

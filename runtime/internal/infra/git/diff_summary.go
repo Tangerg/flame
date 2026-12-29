@@ -17,15 +17,22 @@ const (
 func changeSummaryFlags() []string { return []string{"--raw", "--numstat", "-z"} }
 
 type comparisonFile struct {
-	diff.Change
-	typeChanged bool
+	diff.PatchFile
 	left, right string
 }
 
-type comparisonSummary struct {
-	files     []comparisonFile
-	patch     []byte
-	truncated bool
+// Patch owns one Git output. Bytes is the exact patch Git can apply.
+// Treat the bytes as read-only for the lifetime of the review.
+type Patch struct {
+	Bytes     []byte
+	metadata  []byte
+	untracked map[string]struct{}
+}
+
+func splitComparison(data []byte, untracked map[string]struct{}) Patch {
+	// A blank NUL-delimited record separates the raw and numstat records from the patch.
+	metadata, patch, _ := bytes.Cut(data, []byte{0, 0})
+	return Patch{metadata: metadata, Bytes: patch, untracked: untracked}
 }
 
 type changeSummaryReader struct{ unread []byte }
@@ -36,33 +43,44 @@ func (r *changeSummaryReader) field() string {
 	return string(field)
 }
 
-func (output worktreeComparisonOutput) summarize(maxChanges int) (comparisonSummary, error) {
-	// Git uses a blank NUL-delimited record to separate metadata from the patch.
-	metadata, patch, _ := bytes.Cut(output.data, []byte{0, 0})
-	summary := comparisonSummary{patch: patch}
-	reader := changeSummaryReader{unread: metadata}
+func (output Patch) comparisonFiles(maxFiles int) ([]comparisonFile, error) {
+	reader := changeSummaryReader{unread: output.metadata}
+	var files []comparisonFile
 	for len(reader.unread) != 0 && reader.unread[0] == ':' {
+		if len(files) >= maxFiles {
+			return nil, ErrResultTooLarge
+		}
 		file, err := reader.change()
 		if err != nil {
-			return comparisonSummary{}, err
+			return nil, err
 		}
-		if len(summary.files) >= maxChanges {
-			summary.truncated = true
-			continue
+		if _, untracked := output.untracked[file.Path]; untracked && file.Status == diff.StatusAdded {
+			file.Status = diff.StatusUntracked
 		}
-		file.Status = output.status(file.Path, file.Status)
-		summary.files = append(summary.files, file)
+		files = append(files, file)
 	}
-	// Raw and numstat records have the same order because Git emits both from one diff queue.
-	for index := range summary.files {
-		if err := reader.lineCounts(&summary.files[index].Change); err != nil {
-			return comparisonSummary{}, err
+	// One Git diff queue orders all three streams. Paths come only from the raw records.
+	patch := string(output.Bytes)
+	for i := range files {
+		file := &files[i]
+		if err := reader.lineCounts(&file.Change); err != nil {
+			return nil, err
+		}
+		for j := range file.Fragments {
+			if !strings.HasPrefix(patch, diffFileHeader) {
+				return nil, fmt.Errorf("git: patch omitted a fragment for %q", file.Path)
+			}
+			end := len(patch)
+			if next := strings.Index(patch, "\n"+diffFileHeader); next >= 0 {
+				end = next + 1
+			}
+			file.Fragments[j], patch = patch[:end], patch[end:]
 		}
 	}
-	if !summary.truncated && len(reader.unread) != 0 {
-		return comparisonSummary{}, fmt.Errorf("git: numstat contains additional file records")
+	if len(reader.unread) != 0 || patch != "" {
+		return nil, fmt.Errorf("git: numstat or patch contains an unreported file")
 	}
-	return summary, nil
+	return files, nil
 }
 
 func (r *changeSummaryReader) change() (comparisonFile, error) {
@@ -70,7 +88,9 @@ func (r *changeSummaryReader) change() (comparisonFile, error) {
 	if len(header) != rawChangeFields {
 		return comparisonFile{}, fmt.Errorf("git: malformed raw change header %q", header)
 	}
-	file := comparisonFile{Change: diff.Change{Path: r.field()}, left: header[2], right: header[3]}
+	file := comparisonFile{left: header[2], right: header[3]}
+	file.Path = r.field()
+	fragments := 1
 	if header[0] == ":160000" {
 		file.left = ""
 	}
@@ -87,7 +107,7 @@ func (r *changeSummaryReader) change() (comparisonFile, error) {
 		file.Status = diff.StatusModified
 	case 'T':
 		file.Status = diff.StatusModified
-		file.typeChanged = true
+		fragments++
 	case 'R':
 		file.Status = diff.StatusRenamed
 		file.PreviousPath, file.Path = file.Path, r.field()
@@ -97,6 +117,7 @@ func (r *changeSummaryReader) change() (comparisonFile, error) {
 	if file.Path == "" || file.Status == diff.StatusRenamed && file.PreviousPath == "" {
 		return comparisonFile{}, fmt.Errorf("git: raw change has a missing path")
 	}
+	file.Fragments = make([]string, fragments)
 	return file, nil
 }
 

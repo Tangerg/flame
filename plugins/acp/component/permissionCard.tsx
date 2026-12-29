@@ -169,7 +169,7 @@ export function PermissionCard({
           before={before}
           after={after}
           labels={{
-            created: t("file.added"),
+            created: t("common.file.added"),
             rewritten: t("file.rewritten"),
           }}
         />

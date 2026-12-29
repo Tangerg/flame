@@ -1,16 +1,9 @@
 import { readFile, readdir } from "node:fs/promises";
 import { isBuiltin } from "node:module";
-import { dirname, extname, join, resolve } from "node:path";
+import { extname, join } from "node:path";
+import { ResolverFactory } from "rolldown/experimental";
 import { parseSync, transform } from "rolldown/utils";
-
-const SPECIFIER_FIELDS = new Map([
-  ["ImportDeclaration", "source"],
-  ["ExportAllDeclaration", "source"],
-  ["ExportNamedDeclaration", "source"],
-  ["ImportExpression", "source"],
-  ["TSImportType", "source"],
-  ["TSExternalModuleReference", "expression"],
-]);
+import { literalImports } from "@flame/plugin-build/imports";
 
 function packageName(specifier) {
   if (isBuiltin(specifier) || specifier.startsWith(".")) return;
@@ -48,43 +41,16 @@ function testEnvironment(program, comments) {
 function fileDependencies(code, filename, lang, test = false) {
   const found = new Set();
   const relative = new Set();
-  const add = (source) => {
-    if (source?.type !== "Literal" || typeof source.value !== "string")
-      throw new Error(
-        `author import must name a build-time module: ${filename}`,
-      );
-    if (source.value.startsWith(".")) relative.add(source.value);
-    const name = packageName(source.value);
-    if (name) found.add(name);
-  };
-  const requireSpecifier = (node) => {
-    if (
-      node.type !== "CallExpression" ||
-      node.callee.type !== "Identifier" ||
-      node.callee.name !== "require"
-    )
-      return undefined;
-    if (node.arguments.length !== 1)
-      throw new Error(`invalid author require: ${filename}`);
-    return node.arguments[0];
-  };
-  function visit(node) {
-    if (!node || typeof node !== "object") return;
-    const field = SPECIFIER_FIELDS.get(node.type);
-    const specifier = field ? node[field] : requireSpecifier(node);
-    if (specifier) add(specifier);
-    for (const [key, child] of Object.entries(node)) {
-      if (["loc", "start", "end"].includes(key)) continue;
-      if (Array.isArray(child)) child.forEach(visit);
-      else visit(child);
-    }
-  }
   const parsed = parseSync(filename, code, { lang });
   if (parsed.errors.length)
     throw new Error(`author source parsing failed: ${filename}`, {
       cause: parsed.errors,
     });
-  visit(parsed.program);
+  for (const id of literalImports(parsed.program, filename)) {
+    if (id.startsWith(".")) relative.add(id);
+    const name = packageName(id);
+    if (name) found.add(name);
+  }
   if (test) {
     const environment = testEnvironment(parsed.program, parsed.comments);
     if (environment) found.add(environment);
@@ -92,31 +58,22 @@ function fileDependencies(code, filename, lang, test = false) {
   return { packages: found, relative };
 }
 
-const RESOLUTION_SUFFIXES = [
-  "",
-  ".ts",
-  ".tsx",
-  ".mts",
-  ".cts",
-  ".js",
-  ".jsx",
-  ".mjs",
-  ".cjs",
-  "/index.ts",
-  "/index.tsx",
-  "/index.js",
-];
-
-function resolveRelative(files, importer, specifier) {
-  const base = resolve(dirname(importer), specifier);
-  for (const suffix of RESOLUTION_SUFFIXES)
-    if (files.has(base + suffix)) return base + suffix;
+function reachable(files, roots) {
+  const seen = new Set();
+  const pending = [...roots];
+  while (pending.length) {
+    const path = pending.pop();
+    const file = files.get(path);
+    if (!file || seen.has(path)) continue;
+    seen.add(path);
+    pending.push(...file.imports);
+  }
+  return seen;
 }
 
-// A file's role comes from the import graph, not its name: whatever an
-// unimported non-test module reaches is production, and a helper reached only
-// from tests stays a development dependency of the author project.
-async function sourceDependencies(source) {
+async function sourceDependencies(source, entries) {
+  // Keep paths in the same namespace as the frozen project, even under /tmp links.
+  const resolver = new ResolverFactory({ symlinks: false });
   const files = new Map();
   async function visit(directory) {
     let entries;
@@ -158,61 +115,47 @@ async function sourceDependencies(source) {
         for (const name of fileDependencies(lowered.code, path, "js").packages)
           packages.add(name);
       }
-      files.set(path, { test, packages, relative });
+      const imports = [...relative].map(
+        (specifier) => resolver.resolveDtsSync(path, specifier).path,
+      );
+      files.set(path, { test, packages, imports });
     }
   }
   for (const directory of ["backend", "component", "contracts"])
     await visit(join(source, directory));
 
-  const imports = new Map();
-  const imported = new Set();
-  for (const [path, file] of files) {
-    const targets = [];
-    for (const specifier of file.relative) {
-      const target = resolveRelative(files, path, specifier);
-      if (target === undefined) continue;
-      targets.push(target);
-      imported.add(target);
-    }
-    imports.set(path, targets);
-  }
-  const reach = (roots) => {
-    const seen = new Set();
-    const pending = [...roots];
-    while (pending.length > 0) {
-      const path = pending.pop();
-      if (seen.has(path)) continue;
-      seen.add(path);
-      pending.push(...imports.get(path));
-    }
-    return seen;
-  };
   const paths = [...files.keys()];
-  const production = reach(
-    paths.filter((path) => !files.get(path).test && !imported.has(path)),
+  const tests = reachable(
+    files,
+    paths.filter((path) => files.get(path).test),
   );
-  const tests = reach(paths.filter((path) => files.get(path).test));
+  // Tests may import a release entry. Other authored modules are production
+  // unless they are reachable only from tests.
+  const production = reachable(files, [
+    ...entries,
+    ...paths.filter((path) => !tests.has(path)),
+  ]);
   const found = {
     production: new Set(),
     tests: new Set(),
     hasTests: tests.size > 0,
   };
-  for (const path of production)
-    for (const name of files.get(path).packages) found.production.add(name);
-  for (const path of tests)
-    if (!production.has(path))
-      for (const name of files.get(path).packages) found.tests.add(name);
+  for (const [path, file] of files) {
+    const dependencies = production.has(path) ? found.production : found.tests;
+    for (const name of file.packages) dependencies.add(name);
+  }
   return found;
 }
 
 export async function authorDependencies({
   source,
+  entries,
   manifest,
   lock,
   packages,
   required,
 }) {
-  const roots = await sourceDependencies(source);
+  const roots = await sourceDependencies(source, entries);
   for (const name of required) roots.production.add(name);
   for (const name of roots.production)
     if (!Object.hasOwn(manifest.dependencies ?? {}, name))

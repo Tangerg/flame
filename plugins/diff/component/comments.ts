@@ -2,7 +2,7 @@ import type { ComparisonMode } from "@flame/runtime-client/wire";
 import type { DiffLineRange } from "@flame/ui";
 import type { VisualDiff } from "./visualDiff";
 
-type FileDiff = NonNullable<ReturnType<VisualDiff["patches"]["get"]>>["file"];
+type FileDiff = NonNullable<ReturnType<VisualDiff["patches"]["get"]>>;
 
 /** What a comment is about, held by what the lines say rather than by their numbers alone. */
 export interface CommentSubject {
@@ -56,7 +56,7 @@ export function commentSubject(
 ): CommentSubject {
   const subject = { mode: comparison.mode, path };
   if (!lines) return subject;
-  const file = patches.get(path)?.file;
+  const file = patches.get(path);
   const part =
     file &&
     shownParts(file, lines.side).find(
@@ -102,7 +102,7 @@ export function placeComment(
     files.find((file) => file.oldPath === path);
   if (!change) return;
   if (!lines || !code) return { path: change.path, outdated: false };
-  const file = patches.get(change.path)?.file;
+  const file = patches.get(change.path);
   const start = file && nearestMatch(file, lines, code);
   if (start === undefined) return { path: change.path, outdated: true };
   return {

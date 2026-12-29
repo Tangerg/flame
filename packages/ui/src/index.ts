@@ -1,3 +1,13 @@
+export { DraftBox, type DraftBoxProps } from "./draft-box";
+export type { DraftInputProps } from "./draft-input";
+export {
+  DraftActions,
+  type DraftActionsProps,
+  type DraftAction,
+} from "./draft-actions";
+export { ToolButton, type ToolButtonProps } from "./tool-button";
+export { ModeMenu, type ModeMenuProps, type ModeOption } from "./mode-menu";
+export { useChoiceFocus, type ChoiceOrigin } from "./choice-focus";
 export { Button, type ButtonProps } from "./button";
 export { Announcement } from "./announcement";
 export { BackButton } from "./back-button";
@@ -78,6 +88,7 @@ export { Label, Header } from "./menu-text";
 export { Checkbox, type CheckboxProps } from "./checkbox";
 export { Switch, type SwitchProps } from "./switch";
 export { Slider, type SliderProps } from "./slider";
+export { useSharedRef } from "./shared-ref";
 export {
   ToggleButton,
   ToggleButtonGroup,
@@ -145,6 +156,7 @@ export {
   useProviderGlyph,
 } from "./provider-icon";
 export { FileName, FileResult } from "./file-name";
+export { FolderName } from "./folder-name";
 export { FilePath, useClippedPath, type FilePathProps } from "./file-path";
 export { ColorField, type ColorFieldProps } from "./color-field";
 export { ColorPickerInput } from "./color-picker-input";
@@ -221,7 +233,26 @@ export {
 } from "./selection-bar";
 export { ItemStepper, PageStepper } from "./page-stepper";
 export { PageOverview } from "./page-overview";
+export { ViewLauncher, type ViewLauncherProps } from "./view-launcher";
+export {
+  ViewMenu,
+  type ViewGroup,
+  type ViewMenuProps,
+  type ViewOption,
+} from "./view-menu";
+export {
+  ViewTabs,
+  type ViewTabsProps,
+  type ViewTab,
+  type ViewTabListProps,
+} from "./view-tabs";
+export { activeViewTab } from "./view-tab-strip";
 export { ViewSwitcher } from "./view-switcher";
+export {
+  SplitView,
+  type SplitSelection,
+  type SplitViewProps,
+} from "./split-view";
 export { CellJump } from "./cell-jump";
 export { LocationLinks, type LocationLinksProps } from "./location-links";
 export { PageLinks, pageRanges, type PageLinksProps } from "./page-links";
@@ -235,7 +266,23 @@ export {
   type TranscriptProps,
 } from "./conversation";
 export { SentMessage, revealMessageFold } from "./sent-message";
-export { ActivityLine, type ActivityLineProps } from "./activity-line";
+export { ArrivingText } from "./arriving-text";
+export { NavList, type NavListProps } from "./nav-list";
+export { NavGroup, type NavGroupProps } from "./nav-group";
+export { NavRow, type NavRowProps } from "./nav-row";
+export type { NavRowPreview } from "./nav-preview";
+export type { NavAction, NavToggle } from "./nav-controls";
+export { actionVisibility } from "./action-visibility";
+export { ActivityText, type ActivityValue } from "./activity-text";
+export {
+  ActivityLine,
+  ActivityGroup,
+  ActivityLink,
+  activityLine,
+  type ActivityLineProps,
+  type ActivityGroupProps,
+  type ActivityLinkProps,
+} from "./activity-line";
 export { MessageField, type MessageFieldProps } from "./message-field";
 export {
   RequestCard,
@@ -360,6 +407,16 @@ export {
   type GlanceProps,
   type GlanceRowProps,
 } from "./glance";
+export {
+  StatusDot,
+  type StatusDotProps,
+  type StatusDotState,
+} from "./status-dot";
+export {
+  UpdateFeed,
+  type FeedEntry,
+  type UpdateFeedProps,
+} from "./update-feed";
 export {
   Steps,
   type StepItem,
@@ -523,5 +580,11 @@ export {
 
 export { codeSyntaxColors } from "./code-syntax";
 export { ImageNotice } from "./image-notice";
+export {
+  NoticeTray,
+  type NoticeTrayProps,
+  type NoticeTrayItemProps,
+  type NoticeTrayEntry,
+} from "./notice-tray";
 export { Notice, type NoticeAction, type NoticeProps } from "./notice";
 export { AsyncContent, type AsyncContentProps } from "./async-content";

@@ -1,17 +1,19 @@
 import * as stylex from "@stylexjs/stylex";
 import { useRef } from "react";
-import { Icon, Tooltip } from "@flame/ui";
+import {
+  activeViewTab,
+  Icon,
+  Tooltip,
+  ViewMenu,
+  ViewTabs,
+  type ViewGroup,
+  type ViewTab,
+} from "@flame/ui";
 import { iconGlyph } from "@/ui/icons/index";
 import { ReturnButton } from "@/features/shell/workbench/panel/ReturnButton";
-import {
-  AgentDockMenu,
-  type AgentDockTab,
-  AgentDockTabs,
-  AgentSurfaceHeader,
-} from "@/ui/agent/index";
+import { AgentSurfaceHeader, retainDraftFocus } from "@/ui/agent/index";
 import { useComposer } from "@/features/composer/public/composer";
 import { useWorkspace } from "@/features/workspace/public/workspace";
-import { type DockOffers } from "@/features/workspace/public/views";
 import { useT } from "@/lib/i18n/index";
 import { shellStyles as sh } from "@/features/shell/workbench/shellStyles";
 
@@ -23,8 +25,8 @@ export function DockHeader({
   fallbackFocus,
   returnAction,
 }: {
-  tabs: AgentDockTab[];
-  offers: DockOffers;
+  tabs: readonly ViewTab[];
+  offers: readonly ViewGroup[];
   filling: boolean;
   /** Both arrangements are possible, so the Dock can change between them. */
   canFill: boolean;
@@ -38,6 +40,10 @@ export function DockHeader({
     const restore = draftReturn.current;
     draftReturn.current = null;
     return restore?.() ?? false;
+  };
+  const menuFocus = (button: HTMLButtonElement, opened: boolean) => {
+    if (resumeDraft()) return false;
+    return (opened && activeViewTab(button)) || true;
   };
   const t = useT();
   return (
@@ -56,19 +62,21 @@ export function DockHeader({
         if (currentTarget.contains(target as Node)) draftReturn.current = null;
       }}
     >
-      <AgentDockTabs
+      <ViewTabs.List
         tabs={tabs}
-        ariaLabel={t("dock.tabs.label")}
+        label={t("dock.tabs.label")}
+        allLabel={t("dock.tabs.switch")}
         fallbackFocus={fallbackFocus}
-        resumeDraft={resumeDraft}
-        overflowMenu={
-          <AgentDockMenu
-            label={t("dock.tabs.switch")}
-            tabs={tabs}
-            resumeDraft={resumeDraft}
-            onOpen={navigation.selectDockView}
-          />
-        }
+        restoreFocus={resumeDraft}
+        onMouseDown={retainDraftFocus}
+        closeLabel={(title) => t("dock.tabs.close", { title })}
+        onClose={(id) => navigation.closeDockView(id)}
+        closeOthers={{
+          label: t("dock.tabs.closeOthers"),
+          onClick: (id) => navigation.closeOtherDockViews(id),
+        }}
+        closeAll={{ label: t("dock.tabs.closeAll"), onClick: () => navigation.closeAllDockViews() }}
+        pin={{ label: t("dock.tabs.pinFile"), onClick: (id) => navigation.pinFileView(id) }}
         reorder={{
           onMove: (id, toIndex) => {
             const result = navigation.reorderDockView(id, toIndex);
@@ -84,10 +92,10 @@ export function DockHeader({
         }}
       />
       {tabs.length > 0 && (
-        <AgentDockMenu
+        <ViewMenu
           label={t("dock.action.add")}
-          groups={[offers.everyday, offers.occasional].filter(({ length }) => length > 0)}
-          resumeDraft={resumeDraft}
+          groups={offers}
+          finalFocus={menuFocus}
           onOpen={navigation.addDockView}
         />
       )}

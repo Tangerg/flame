@@ -22,7 +22,9 @@ export function useMotionDisabled() {
   );
 }
 
-export function selectionDurationMs(speed: "med" | "slow" = "slow"): number {
+export function selectionDurationMs(
+  speed: "fast" | "med" | "slow" = "slow",
+): number {
   if (typeof document === "undefined") return 0;
   const tokens = getComputedStyle(document.documentElement);
   const milliseconds = Number.parseFloat(

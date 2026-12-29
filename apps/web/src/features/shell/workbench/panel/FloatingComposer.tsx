@@ -1,13 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
-import { handoffFocus, ScrollRegion, useContentVisible } from "@flame/ui";
-import {
-  useCallback,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type ReactNode,
-  type RefObject,
-} from "react";
+import { NoticeTray, handoffFocus } from "@flame/ui";
+import { useCallback, type ReactNode, type RefObject } from "react";
 import { useT } from "@/lib/i18n/index";
 import { Slot } from "@/extensions/host/Slot";
 import { ClosedSessionRow } from "@/features/shell/workbench/panel/ClosedSessionRow";
@@ -16,11 +9,14 @@ import { ConnectionRow } from "@/features/shell/workbench/panel/ConnectionRow";
 import { SessionProblemRow } from "@/features/shell/workbench/panel/SessionProblemRow";
 import { UnknownOutcomesRow } from "@/features/shell/workbench/panel/UnknownOutcomesRow";
 import { UnansweredInputRows, UnfinishedHistoryRows } from "@/features/composer/public/ui";
-import { AgentComposerTray } from "@/ui/agent/index";
 import { space } from "@flame/ui/tokens.stylex";
 import { readingColumn as rc } from "@/features/chat/public/message/rendering";
 const fc = stylex.create({
   overlay: {
+    "--notice-tray-limit":
+      "min(calc(var(--composer-frame-height, 100cqh) * 0.4), max(var(--control-target-min), var(--composer-available-height) - var(--composer-resting-height)))",
+    "--notice-tray-background": "var(--app-composer-tray-surface)",
+    "--notice-tray-backdrop": "var(--composer-tray-backdrop)",
     "--composer-available-height":
       "calc(var(--composer-frame-height, 100cqh) - var(--composer-transcript-gap) - max(var(--control-height-md), var(--control-target-min)) - 1rem - var(--notification-composer-clearance, 0px))",
     "--composer-floor-padding": {
@@ -43,14 +39,6 @@ const fc = stylex.create({
     display: "flex",
     maxHeight: "var(--composer-available-height)",
     flexDirection: "column",
-  },
-  notices: {
-    flexShrink: 0,
-    maxHeight:
-      "min(calc(var(--composer-frame-height, 100cqh) * 0.4), max(var(--control-target-min), var(--composer-available-height) - var(--composer-resting-height)))",
-    paddingBlock: 0,
-    scrollPaddingBlock: space.s0_5,
-    overscrollBehavior: "contain",
   },
   holder: {
     pointerEvents: "auto",
@@ -87,65 +75,36 @@ function ComposerNotices({
   waitingForInput: boolean;
 }) {
   const t = useT();
-  const visible = useContentVisible();
-  const regionRef = useRef<HTMLDivElement>(null);
-  const [hasNotices, setHasNotices] = useState(false);
   const retainStatusFocus = useCallback((status: HTMLDivElement | null) => {
     if (!status) return;
     const conversation = status.closest<HTMLElement>(
-      '[role="region"]:not([data-slot="composer-notices"])',
+      '[role="region"]:not([data-slot="notice-tray"])',
     );
     return () => {
       handoffFocus(status, conversation);
     };
   }, []);
-  useLayoutEffect(() => {
-    const region = regionRef.current;
-    if (!region || !visible) return;
-    const measure = () => {
-      // Slot wrappers can outlive their last visible notice.
-      const present = region.clientHeight > 0;
-      if (!present)
-        handoffFocus(region, region.parentElement?.closest<HTMLElement>('[role="region"]'));
-      setHasNotices(present);
-    };
-    const observer = new ResizeObserver(measure);
-    observer.observe(region);
-    measure();
-    return () => observer.disconnect();
-  }, [visible]);
-
   return (
-    <ScrollRegion
-      ref={regionRef}
-      label={t("chat.notices")}
-      aria-hidden={!hasNotices || undefined}
-      tabIndex={hasNotices ? 0 : -1}
-      data-slot="composer-notices"
-      data-focus-inset=""
-      styles={fc.notices}
-    >
-      <AgentComposerTray>
-        <ConnectionRow />
-        <ClosedSessionRow />
-        <UnknownOutcomesRow />
-        <SessionProblemRow />
-        <UnfinishedHistoryRows />
-        <UnansweredInputRows />
-        <Slot name="composer.overlay.top" />
-        {!waitingForInput && (
-          <div ref={retainStatusFocus}>
-            <Slot name="composer.status" />
-          </div>
-        )}
-        <ComposerEnvironment shown={newSession} />
-      </AgentComposerTray>
-    </ScrollRegion>
+    <NoticeTray label={t("chat.notices")}>
+      <ConnectionRow />
+      <ClosedSessionRow />
+      <UnknownOutcomesRow />
+      <SessionProblemRow />
+      <UnfinishedHistoryRows />
+      <UnansweredInputRows />
+      <Slot name="composer.overlay.top" />
+      {!waitingForInput && (
+        <div ref={retainStatusFocus}>
+          <Slot name="composer.status" />
+        </div>
+      )}
+      <ComposerEnvironment shown={newSession} />
+    </NoticeTray>
   );
 }
 
 export function composerFocusRegion(target: Element): "editing" | "overlay" | null {
-  if (target.closest('[data-slot="composer-question"], [data-slot="composer-notices"]'))
+  if (target.closest('[data-slot="composer-question"], [data-slot="notice-tray"]'))
     return "overlay";
   if (target.closest('[data-slot="composer-scrollport"]')) return "editing";
   return target.closest('[data-slot="composer-overlay"]') ? "overlay" : null;

@@ -8,7 +8,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
-	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
@@ -17,10 +16,9 @@ type historyIntent struct {
 	Proposal         protocol.HistoryProposal
 	Source           sessions.HistoryBasis
 	Through          identity.RunID
-	WorkspaceID      string
 	TargetID         string
 	CheckoutRevision string
-	Task             sessions.WorktreeForkApproval
+	Task             workspace.ForkApproval
 	Evidence         sessions.CheckpointEvidence
 }
 
@@ -55,13 +53,13 @@ func (s *handler) PreviewHistory(ctx context.Context, in protocol.HistoryProposa
 	}
 	intent.Through = review.Through
 	intent.Source = review.Basis
-	intent.WorkspaceID = review.Workspace.ID()
 	out := &protocol.HistoryPreview{Proposal: in, Retained: review.Retained, Removed: review.Removed, Attachments: review.Attachments, OpeningItemID: review.Opening.String(), AffectedRoots: make([]string, len(review.AffectedRoots))}
 	for i, root := range review.AffectedRoots {
 		out.AffectedRoots[i] = root.String()
 	}
 	if selection.Files {
-		comparison, observed, err := s.comparison(ctx, intent.WorkspaceID, protocol.CompareAll)
+		intent.TargetID = review.Workspace.ID()
+		comparison, observed, err := s.comparison(ctx, intent.TargetID, protocol.CompareAll)
 		if err != nil {
 			return nil, historyError(err)
 		}
@@ -73,10 +71,10 @@ func (s *handler) PreviewHistory(ctx context.Context, in protocol.HistoryProposa
 		intent.Evidence = review.Evidence
 	}
 	if in.NewTask {
-		if intent.TargetID != intent.WorkspaceID {
+		if intent.TargetID != review.Workspace.ID() {
 			return nil, protocol.ErrInvalidParams
 		}
-		tree, err := s.previewForkTree(ctx, id, &intent, *selection.Destination)
+		tree, err := s.previewForkTree(ctx, &intent)
 		if err != nil {
 			return nil, err
 		}
@@ -98,44 +96,36 @@ func (s *handler) PreviewHistory(ctx context.Context, in protocol.HistoryProposa
 	if err != nil {
 		return nil, err
 	}
-	if out.Worktree != nil {
-		out.Worktree.Preview = out.Preview
-	}
 	return out, nil
 }
 
-func (s *handler) previewForkTree(ctx context.Context, id identity.SessionID, intent *historyIntent, draft session.Draft) (*protocol.Handoff, error) {
-	spec := sessions.ForkSpec{ParentID: id, FromRunID: intent.Through, Basis: intent.Source, Destination: draft}
-	checkout, err := s.checkout(ctx, protocol.WorkspaceRequest{WorkspaceID: intent.WorkspaceID})
+func (s *handler) previewForkTree(ctx context.Context, intent *historyIntent) (*protocol.ForkCheckout, error) {
+	source, err := s.WorkspaceDiscovery.ResolveRepository(ctx, intent.TargetID)
+	if err != nil {
+		return nil, historyError(wireWorkspaceError(err))
+	}
+	checkout, err := s.checkout(ctx, protocol.WorkspaceRequest{WorkspaceID: source.Workspace.ID()})
 	if err != nil {
 		return nil, historyError(err)
 	}
 	if checkout == nil {
 		return nil, protocol.ErrBoundaryInvalid
 	}
-	review, err := s.WorktreeForks.Preview(ctx, spec)
+	tree, approval, err := s.TaskWorktrees.ReviewFork(ctx, source.Workspace, "")
 	if err != nil {
 		return nil, historyError(err)
 	}
-	tree := review.Checkout
 	patch, err := s.publishSessionContent(ctx, intent.Proposal.SessionKey, "result", "worktree.patch", "text/x-diff", []byte(tree.Patch))
 	if err != nil {
 		return nil, err
 	}
-	intent.Task = sessions.WorktreeForkApproval{ID: tree.ID, Digest: review.Digest}
+	intent.Task = approval
 	intent.CheckoutRevision = checkout.Revision
-	return &protocol.Handoff{
-		Task:   protocol.TaskTree{ID: tree.ID, SourceID: intent.WorkspaceID, Version: review.Digest, State: protocol.TreePreparing, BaseCommit: tree.Head},
-		Target: *checkout, Digest: review.Digest, Patch: patch,
-		PlannedRoot: &protocol.Root{ID: tree.ID, Label: tree.Path, HostPath: tree.Path},
+	return &protocol.ForkCheckout{
+		Source:      *checkout,
+		PlannedRoot: protocol.Root{ID: tree.ID, Label: tree.Path, HostPath: tree.Path},
+		Patch:       patch,
 	}, nil
-}
-
-func (s *handler) checkReviewedWorkspace(ctx context.Context, intent historyIntent) error {
-	if intent.CheckoutRevision == "" {
-		return nil
-	}
-	return historyError(s.checkCheckoutRevision(ctx, intent.WorkspaceID, intent.CheckoutRevision))
 }
 
 func historyError(err error) error {

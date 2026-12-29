@@ -1,11 +1,11 @@
+import { iconGlyph } from "@/ui/icons/index";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import * as stylex from "@stylexjs/stylex";
 import { useRef } from "react";
 import { formatHotkey, parseHotkey } from "@tanstack/hotkeys";
 import { PLUGINS_PANE } from "@/features/settings/public/paneIDs";
-import { AgentRow } from "@/ui/agent/index";
-import { Icon, reveal } from "@/ui/index";
-import { HoverTrack, Kbd, vocab, Dropdown } from "@flame/ui";
+import { Icon } from "@/ui/index";
+import { NavRow, actionVisibility, HoverTrack, Kbd, vocab, Dropdown } from "@flame/ui";
 import { useLocale, useT } from "@/lib/i18n/index";
 import { useWorkIndexActions } from "@/features/navigation/public/workIndex";
 import { openWorkspaceSettingsPane } from "@/features/workspace/public/navigation";
@@ -44,13 +44,13 @@ function ResourcesMenu() {
         if (open) openedFrom.current = workspace.navigation.activeViewId();
       }}
     >
-      <AgentRow
-        icon="library"
-        trailing={<Icon name="chevron-down" size="xs" {...stylex.props(reveal.shown)} />}
+      <NavRow
+        icon={iconGlyph("library")}
+        trailing={<Icon name="chevron-down" size="xs" {...stylex.props(actionVisibility.shown)} />}
         ref={trigger}
       >
         {t("sidebar.action.resources")}
-      </AgentRow>
+      </NavRow>
       <Dropdown.Popover
         placement="bottom start"
         finalFocus={() => workspace.navigation.activeViewId() === openedFrom.current}
@@ -96,8 +96,8 @@ function SidebarActions() {
 
   return (
     <HoverTrack styles={sb.stack}>
-      <AgentRow
-        icon="search"
+      <NavRow
+        icon={iconGlyph("search")}
         onClick={() => {
           workspaceAccess.navigation.closeCompactSidebar();
           openWorkbenchSearch();
@@ -106,26 +106,26 @@ function SidebarActions() {
         aria-keyshortcuts={hotkey && !("code" in hotkey) ? formatHotkey(hotkey) : undefined}
         trailing={
           shortcut && (
-            <Kbd variant="light" {...stylex.props(reveal.shown)}>
+            <Kbd variant="light" {...stylex.props(actionVisibility.shown)}>
               {shortcut}
             </Kbd>
           )
         }
       >
         {t("sidebar.action.search")}
-      </AgentRow>
+      </NavRow>
       <div {...stylex.props(vocab.column)}>
-        <AgentRow icon="compose" onClick={() => actions.startSession()}>
+        <NavRow icon={iconGlyph("compose")} onClick={() => actions.startSession()}>
           {t("sidebar.action.newSession")}
-        </AgentRow>
-        <AgentRow
-          icon="plug"
+        </NavRow>
+        <NavRow
+          icon={iconGlyph("plug")}
           onClick={(event) =>
             openWorkspaceSettingsPane(workspaceAccess, PLUGINS_PANE, event.currentTarget)
           }
         >
           {t("sidebar.action.tools")}
-        </AgentRow>
+        </NavRow>
         <ResourcesMenu />
       </div>
     </HoverTrack>

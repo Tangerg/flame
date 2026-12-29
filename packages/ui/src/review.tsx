@@ -37,8 +37,6 @@ export interface ReviewFile extends ReviewSourceFile {
   status?: string;
   added?: number;
   removed?: number;
-  /** Where a renamed file came from. */
-  previous?: { path: string; label: string };
   /** The reader is finished with it. */
   done?: boolean;
 }

@@ -165,9 +165,6 @@ export const en = {
   "changes.notAmong": "The pull request does not change {{path}}.",
   "changes.limit":
     "GitHub lists 3,000 files at most. This pull request changes more.",
-  "file.added": "New",
-  "file.removed": "Deleted",
-  "file.renamed": "renamed from",
   "file.large": "Too large for GitHub to show",
   "file.noText": "No text changes",
   "jump.open": "Go to file",

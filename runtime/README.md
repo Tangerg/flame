@@ -605,9 +605,13 @@ pass the observed session's `version` as `sourceVersion`. If the source has
 changed, the preview fails with `version_conflict`. Omit `sourceVersion`
 when the chosen destination stands on its own. Both forms require the
 observed `historyId` and bind the source at preview time.
-`newTask` requests an isolated fork for a new task. Its worktree preview
-includes `plannedRoot` when a destination is known. Ordinary forks follow
-the reviewed destination. A planned location is never proof of creation.
+`newTask` requests an isolated fork for a new task. The source is the Git
+checkout containing the Session directory. Review the whole checkout,
+including changes outside that directory. The parent Session stays in its
+original directory. The worktree proposal names the `source` checkout, its
+`plannedRoot` and the Session-scoped `patch` content. Confirm the enclosing
+history preview. Only a committed fork creates the task. Ordinary forks
+follow the reviewed destination.
 `history.fork` remaps retained identities and returns the mapping as content.
 `history.rollback` accepts one of the reviewed scopes (`history`, `files`
 or `historyAndFiles`). A files-only change leaves the transcript intact.
@@ -725,6 +729,15 @@ directory. All three readers use the same selected
 sources. Only an explicit read puts instructions or resource content in
 the conversation.
 
+A waiting Run keeps the selected source of each name. Recovery opens only
+those libraries and installed releases. A replacement directory at the same
+path cannot supply the old selection. An edit inside the original library
+remains visible to a later read.
+
+Treat the ID returned by `skills.discover` as opaque. A detail request
+uses that ID and version to read the selected document. If its source or
+contents changed, list the directory again before requesting the new version.
+
 ### Files and Git
 
 Directory pages list folders first and sort names case-insensitively, breaking
@@ -736,8 +749,11 @@ resolved path and SHA-256 of the entire source, including for range reads.
 
 `workspaces.resolve` accepts a `locator` with kind `default`, `hostPath` for
 an absolute host path, or `root` with a previously authorized `rootId` and an
-optional relative path. It never creates a directory. Keep the returned `id`
-as the binding. A new occupant at the same path has a different identity.
+optional relative path. Use `repository` with a `rootId` to bind the Git
+checkout containing that directory, even if only a subdirectory has been
+opened. Directory read grants cannot resolve ancestors. Resolution never
+creates a directory. Keep the returned `id` as the binding. A new occupant
+at the same path has a different identity.
 `workspaces.list` orders bound directories by the most recent committed
 Session activity. Filter by `projectId` or look up a specific `workspaceId`.
 
@@ -765,9 +781,12 @@ folder, with the diff reason `repository`. Its files belong to that repository.
 A handoff of a task worktree still refuses it, because no patch can carry it.
 
 Task worktrees bind Git writes and receipts to the captured checkout and exact command key.
-Handoff requires a current preview of the original branch and commit. An
-operation that a crash interrupts is finished before the next start serves
-requests.
+Handoff requires a current preview of the original branch and commit.
+`tasks.previewHandoff` returns `files` in Git order. Each entry has its
+path, previous path on rename, kind, line counts and patch `fragments`.
+Concatenating the fragments in order yields the exact reviewed patch,
+including Git binary patches. The 512 KiB limit applies to that patch.
+An interrupted write settles before the next start serves requests.
 See [Task worktrees](../plugins/task-worktrees/README.md) and
 [workspace ownership](docs/ARCHITECTURE.md#composition-and-lifecycle).
 

@@ -22,10 +22,11 @@ branch. Opening it for one file unfolds that file and brings it to the top.
 
 ## Data and lifetime
 
-The [reader](component/diffRead.ts) lists a comparison, then reads the
-`unified` patches captured with it. The [parser](component/visualDiff.ts)
-checks each patch against its entry in the list. Counts and statuses come from
-the same response. A failed read keeps the last accepted comparison.
+The [reader](component/diffRead.ts) requests one `unified` comparison.
+Each change supplies the paths, status and counts. The
+[parser](component/visualDiff.ts) reads hunks for comments and keeps the
+original patch for copying. A file type change has two Git headers and
+one file in the review. A failed read keeps the last accepted comparison.
 
 The page reads again when Runtime reports a change in the workspace. What
 another application saved is read when the window regains focus. Refresh remains

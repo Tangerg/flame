@@ -54,7 +54,6 @@ export const es: Record<string, string> = {
   previewRefresh: "Comprobar de nuevo",
   previewStale:
     "El árbol de trabajo o su repositorio cambió después de leer esto. Compruébalo de nuevo antes de preparar los cambios.",
-  previewUnreadable: "No se pudo leer este parche para revisarlo.",
   destinationMoved:
     "{{repository}} solo puede recibir estos cambios si no tiene nada sin confirmar y sigue en {{commit}}.",
   noChanges: "Aún no hay cambios.",

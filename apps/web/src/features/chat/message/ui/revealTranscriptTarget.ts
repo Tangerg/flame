@@ -138,7 +138,7 @@ export async function revealTranscriptSource(
   const revealed = await revealTranscriptTarget(
     list,
     rowKey,
-    tool ? `${selector} [data-slot="agent-activity-trigger"]` : selector,
+    tool ? `${selector} [data-slot="activity-trigger"]` : selector,
     signal,
     tool ? undefined : `[${TRANSCRIPT_SESSION}]`,
   );

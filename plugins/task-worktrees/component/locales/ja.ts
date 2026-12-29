@@ -53,7 +53,6 @@ export const ja: Record<string, string> = {
   previewRefresh: "再確認",
   previewStale:
     "読み込んだ後に、作業ツリーまたは元のリポジトリが変わりました。ステージする前に再確認してください。",
-  previewUnreadable: "このパッチをレビュー用に読み込めませんでした。",
   destinationMoved:
     "{{repository}} に未コミットの変更がなく、{{commit}} のままである場合にだけ、この変更を取り込めます。",
   noChanges: "変更はまだありません。",

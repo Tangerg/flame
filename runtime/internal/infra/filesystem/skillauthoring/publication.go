@@ -28,8 +28,6 @@ func (s *Store) Publish(ctx context.Context, proposal skills.Proposal, review, j
 	if !filepath.IsAbs(journal) {
 		return errors.New("skill publication: private journal is required")
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
 	root, release, err := s.openLeasedRoot(ctx, "publish approved bytes")
 	if err != nil {
 		return err
@@ -48,7 +46,7 @@ type publication struct {
 }
 
 func (p publication) binding() string {
-	return identity.DigestStrings("skill-publication", p.store.root, p.proposal.Digest()).String()
+	return identity.DigestStrings("skill-publication", p.store.Library(), p.store.repository.ID(), p.proposal.Digest()).String()
 }
 
 func (p publication) commit(ctx context.Context, journal string) (err error) {

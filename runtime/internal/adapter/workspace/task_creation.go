@@ -9,7 +9,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	work "github.com/Tangerg/flame/runtime/internal/application/workspace"
-	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/directoryid"
+	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/sdk/go/capture"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 	"github.com/Tangerg/flame/sdk/go/sandbox"
@@ -32,22 +32,15 @@ type createWrite struct {
 	ToolDirs   []string `json:"toolDirs,omitzero"`
 }
 
-func (b *TaskWorktrees) PrepareCreate(ctx context.Context, path, base, setup string) ([]byte, error) {
-	source, common, err := b.resolveTaskSource(ctx, path)
-	if err != nil {
-		return nil, err
-	}
-	if source != path {
-		return nil, work.ErrTaskWorktreeInput
-	}
-	sourceID, err := directoryid.Of(source)
+func (b *TaskWorktrees) PrepareCreate(ctx context.Context, source session.Workspace, base, setup string) ([]byte, error) {
+	common, err := b.taskRepository(ctx, source)
 	if err != nil {
 		return nil, err
 	}
 	if setup != "" && !sandbox.Available() {
 		return nil, work.ErrSetupForbidden
 	}
-	commit, err := b.git.value(ctx, source, "rev-parse", "--verify", "--end-of-options", base+"^{commit}")
+	commit, err := b.git.value(ctx, source.Path(), "rev-parse", "--verify", "--end-of-options", base+"^{commit}")
 	if err != nil {
 		return nil, errors.Join(work.ErrTaskWorktreeInput, err)
 	}
@@ -56,7 +49,7 @@ func (b *TaskWorktrees) PrepareCreate(ctx context.Context, path, base, setup str
 		return nil, err
 	}
 	return encodeTaskPlan(writeCreate, createWrite{
-		SourceID: sourceID, Checkout: b.checkoutPath(id), Source: source, Repository: common, Base: commit,
+		SourceID: source.ID(), Checkout: b.checkoutPath(id), Source: source.Path(), Repository: common, Base: commit,
 		Setup: setup, ToolDirs: b.toolDirs,
 	})
 }

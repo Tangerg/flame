@@ -80,20 +80,16 @@ ${FIND_APPEARANCE}
 type Item = CodeViewDiffItem<string>;
 type Viewer = CodeViewHandle<string, undefined>;
 
-function parsePatch(path: string, patch: string | undefined): FileDiffMetadata {
-  const parsed =
-    patch === undefined
-      ? undefined
-      : processFile(patch, {
-          cacheKey: `review:${patch}`,
-          isGitDiff: true,
-          throwOnError: true,
-          disableLineMatching: true,
-        });
-  return (
-    parsed ?? {
-      name: path,
-      type: "change",
+function parsePatch(file: ReviewSourceFile): FileDiffMetadata {
+  const { path, previous, patch } = file;
+  const identity = {
+    name: path,
+    prevName: previous?.path,
+    type: changeType(file),
+  };
+  if (patch === undefined)
+    return {
+      ...identity,
       hunks: [],
       splitLineCount: 0,
       unifiedLineCount: 0,
@@ -102,8 +98,23 @@ function parsePatch(path: string, patch: string | undefined): FileDiffMetadata {
       additionLines: [],
       deletionCharacterCount: 0,
       additionCharacterCount: 0,
-    }
-  );
+    };
+  const parsed = processFile(patch, {
+    cacheKey: `review:${patch}`,
+    isGitDiff: true,
+    throwOnError: true,
+    disableLineMatching: true,
+  });
+  if (!parsed) throw new Error("Review patch produced no file");
+  // The comparison identifies the file and its sides. One type change spans two Git headers.
+  return { ...parsed, ...identity };
+}
+
+function changeType({ onlySide, previous, patch }: ReviewSourceFile): FileDiffMetadata["type"] {
+  if (onlySide === "before") return "deleted";
+  if (onlySide === "after") return "new";
+  if (previous) return patch ? "rename-changed" : "rename-pure";
+  return "change";
 }
 
 function sameNotes(
@@ -134,14 +145,18 @@ class ReviewItems {
     const entries = new Map(
       files.map((file) => {
         const previous = this.entries.get(file.path);
-        const samePatch = previous !== undefined && previous.file.patch === file.patch;
+        const samePatch =
+          previous !== undefined &&
+          previous.file.patch === file.patch &&
+          previous.file.onlySide === file.onlySide &&
+          previous.file.previous?.path === file.previous?.path;
         if (
           samePatch &&
           previous.file.collapsed === file.collapsed &&
           sameNotes(previous.file.notes, file.notes)
         )
           return [file.path, { file, item: previous.item }];
-        const fileDiff = samePatch ? previous.item.fileDiff : parsePatch(file.path, file.patch);
+        const fileDiff = samePatch ? previous.item.fileDiff : parsePatch(file);
         const collapsed = file.collapsed || fileDiff.hunks.length === 0;
         const item: Item = {
           id: file.path,

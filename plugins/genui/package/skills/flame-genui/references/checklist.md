@@ -34,10 +34,8 @@ count = aggregate($/draft/tasks,"count")
 doneCount = aggregate($/draft/tasks,"count","done")
 progress = ProgressIndicator("Completed", doneCount, max=count)
 moves = ButtonGroup([up, down], "Move task")
-up = Button(upLabel, "borderless", move("/draft/tasks", $id, "up"), disabled=equals(@index(),0))
-upLabel = Text("Move up")
-down = Button(downLabel, "borderless", move("/draft/tasks", $id, "down"), disabled=equals(@index(),subtract(count,1)))
-downLabel = Text("Move down")
+up = Button(Text("Move up"), variant="borderless", action=move("/draft/tasks", $id, "up"), disabled=equals(@index(),0))
+down = Button(Text("Move down"), variant="borderless", action=move("/draft/tasks", $id, "down"), disabled=equals(@index(),subtract(count,1)))
 ```
 
 Use `append("/draft/tasks",{label:"New task",done:false})` or
@@ -48,11 +46,16 @@ weighted total. ProgressIndicator tracks completed work. Meter shows shares.
 
 ## Additional signatures
 
-• List(children, direction?*, align?*, weight?*, visible?)  direction="vertical"|"horizontal"  align="start"|"center"|"end"|"stretch"
-• ButtonGroup(children, label, visible?)
-• append(path, item)
-• remove(path, id)
-• move(path, id, direction)  direction="up"|"down"
+List(children,direction?*,align?*,weight?*,visible?) direction="vertical"|"horizontal" align="start"|"center"|"end"|"stretch"
+ButtonGroup(children,label,visible?) children=Button
+pluralize(value,zero?,one?,two?,few?,many?,other)
+aggregate(items,op,field?,weightField?) op="count"|"sum"|"avg"|"min"|"max"
+append(path,item)
+remove(path,id)
+move(path,id,direction) direction="up"|"down"
+## System Functions
+
+These functions are defined by the A2UI protocol, not by a catalog. Call them by their `@` name, like any function, and never add a `catalogId` to them:
 • @index(offset?)
-• aggregate(items, op, field?, weightField?)  op="count"|"sum"|"avg"|"min"|"max"
-• pluralize(value, zero?, one?, two?, few?, many?, other)
+  - Description: Returns the 0-based index of the current item when rendering a dynamic list from a template. This function MUST ONLY be available when evaluating template items within a list context.
+  - offset: Optional. An offset to add to the 0-based index (e.g., 1 for 1-based indexing). Defaults to 0.

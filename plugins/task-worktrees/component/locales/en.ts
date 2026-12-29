@@ -52,7 +52,6 @@ export const en: Record<string, string> = {
   previewRefresh: "Check again",
   previewStale:
     "The worktree or its repository changed after you read this. Check again before staging.",
-  previewUnreadable: "This patch could not be read for review.",
   destinationMoved:
     "{{repository}} can take these changes only while it has nothing uncommitted and is still at {{commit}}.",
   noChanges: "No changes yet.",

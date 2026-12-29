@@ -102,7 +102,7 @@ func (s *handler) createTaskWorktree(ctx context.Context, in protocol.CreateTask
 	if err != nil {
 		return comparisonError(err)
 	}
-	return s.TaskWorktrees.Create(ctx, source.Path(), in.Base, in.Setup, func(ctx context.Context, plan []byte) error {
+	return s.TaskWorktrees.Create(ctx, source, in.Base, in.Setup, func(ctx context.Context, plan []byte) error {
 		if err := s.checkCheckoutRevision(ctx, in.SourceID, in.Revision); err != nil {
 			return err
 		}
@@ -120,27 +120,13 @@ func (s *handler) ListTasks(ctx context.Context, in protocol.ListTasksRequest) (
 	if err != nil {
 		return nil, taskWorktreeError(err)
 	}
-	sources := make([]protocol.Workspace, 0)
-	seen := make(map[string]bool)
-	addSource := func(id string) error {
-		if id == "" || seen[id] {
-			return nil
-		}
+	sources := make([]protocol.Workspace, 0, len(catalog.SourceIDs))
+	for id := range catalog.SourceIDs {
 		page, err := s.ListWorkspaces(ctx, protocol.ListWorkspacesRequest{WorkspaceID: id})
 		if err != nil {
-			return err
-		}
-		sources = append(sources, page.Data...)
-		seen[id] = true
-		return nil
-	}
-	if err := addSource(in.SourceID); err != nil {
-		return nil, err
-	}
-	for _, id := range catalog.Sources {
-		if err := addSource(id); err != nil {
 			return nil, err
 		}
+		sources = append(sources, page.Data...)
 	}
 	slices.SortFunc(sources, func(a, b protocol.Workspace) int {
 		if n := strings.Compare(a.Root.HostPath, b.Root.HostPath); n != 0 {
@@ -183,15 +169,18 @@ func (s *handler) PreviewTaskHandoff(ctx context.Context, in protocol.TaskKey) (
 	if checkout == nil || checkout.Head != result.Head || checkout.Dirty || result.Branch == nil && !checkout.Detached || result.Branch != nil && checkout.Branch != *result.Branch {
 		return nil, protocol.ErrWorkspaceChanged
 	}
-	patch, err := s.publishContent(ctx, "result", "handoff.patch", "text/x-diff", []byte(result.Patch))
-	if err != nil {
-		return nil, err
+	files := make([]protocol.HandoffFile, len(result.Files))
+	for i, file := range result.Files {
+		files[i] = protocol.HandoffFile{
+			Path: file.Path, OldPath: file.PreviousPath, Kind: changeKinds.mustWire(file.Status),
+			AddedLines: file.Added, DeletedLines: file.Removed, Fragments: file.Fragments,
+		}
 	}
 	preview, err := s.issuePreview(ctx, TaskWorktreesApply, nil, handoffIntent{Key: in, Target: target, Revision: checkout.Revision, Digest: result.Digest})
 	if err != nil {
 		return nil, err
 	}
-	return &protocol.Handoff{Preview: preview, Task: presentTask(result.Worktree), Target: *checkout, Digest: result.Digest, Patch: patch}, nil
+	return &protocol.Handoff{Preview: preview, Task: presentTask(result.Worktree), Target: *checkout, Digest: result.Digest, Files: files}, nil
 }
 
 func (s *handler) applyWorktreeHandoff(ctx context.Context, in protocol.HandoffRequest, commit operation.CommitPlan) error {

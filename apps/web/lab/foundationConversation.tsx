@@ -1,8 +1,15 @@
-import { CircleAlert, FileText, Terminal } from "@flame/icons/react";
+import { CircleAlert, FileText, Terminal, Bot, Stop } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
 import { useRef, useState } from "react";
 import {
   ActivityLine,
+  ActivityGroup,
+  ActivityLink,
+  ActivityText,
+  ReaderDialog,
+  Icon,
+  Tooltip,
+  actionVisibility,
   Button,
   Conversation,
   isImeKey,
@@ -54,7 +61,11 @@ function Notes({ copy, items }: { copy: Copy; items: Entry[] }) {
             return <SentMessage labels={foldLabels(copy)}>{text}</SentMessage>;
           case "activity":
             return (
-              <ActivityLine icon={FileText} label={copy.readNotes} path={file}>
+              <ActivityLine
+                icon={FileText}
+                label={copy.readNotes}
+                detail={{ kind: "path", value: file }}
+              >
                 <RecordBody>{text}</RecordBody>
               </ActivityLine>
             );
@@ -270,12 +281,13 @@ export function SentMessageExample({ locale, variant, observe }: LabExampleProps
 
 export function ActivityLineExample({ locale, variant }: LabExampleProps) {
   const copy = foundationMessages[locale];
-  if (variant === views.running.id) return <ActivityLine path={file} label={copy.readingNotes} />;
+  if (variant === views.running.id)
+    return <ActivityLine detail={{ kind: "path", value: file }} label={copy.readingNotes} />;
   if (variant === views.warning.id)
     return (
       <ActivityLine
         icon={CircleAlert}
-        path={file}
+        detail={{ kind: "path", value: file }}
         label={copy.readNotes}
         tone="warning"
         status={copy.actionFailed}
@@ -285,12 +297,136 @@ export function ActivityLineExample({ locale, variant }: LabExampleProps) {
     );
   return (
     <>
-      <ActivityLine icon={FileText} path={file} label={copy.readNotes}>
+      <ActivityLine icon={FileText} detail={{ kind: "path", value: file }} label={copy.readNotes}>
         <RecordBody>{copy.readerBody}</RecordBody>
       </ActivityLine>
-      <ActivityLine icon={Terminal} detail={"wc -l " + file} isCode label={copy.runCommand}>
+      <ActivityLine
+        icon={Terminal}
+        detail={{ kind: "machine", value: "wc -l " + file }}
+        label={copy.runCommand}
+      >
         <RecordBody>24</RecordBody>
       </ActivityLine>
+    </>
+  );
+}
+
+const logFile = "fieldwork/east-bank/2026-05/first-ferry/observations.md";
+
+export function ActivityTextExample({ variant, locale, observe }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const [wrap, setWrap] = useState(variant === views.wrapped.id);
+  return (
+    <div {...stylex.props(styles.stack)}>
+      <ActivityText value={copy.readerBody} wrap={wrap} />
+      <ActivityText value={{ kind: "path", value: logFile }} wrap={wrap} />
+      <ActivityText value={{ kind: "machine", value: "wc -l " + logFile }} wrap={wrap} />
+      <Button
+        size="sm"
+        variant="tertiary"
+        aria-pressed={wrap}
+        onClick={() => {
+          setWrap(!wrap);
+          observe("wrapped", !wrap);
+        }}
+      >
+        {views.wrapped.title[locale]}
+      </Button>
+    </div>
+  );
+}
+
+export function ActivityGroupExample({ variant, locale, observe }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const [running, setRunning] = useState(variant === views.running.id);
+  return (
+    <div {...stylex.props(styles.stack)}>
+      <ActivityGroup
+        icon={FileText}
+        label={copy.noteGroup}
+        autoOpen={running}
+        status={running ? copy.stepCurrent : undefined}
+      >
+        <ActivityLine
+          icon={FileText}
+          detail={{ kind: "path", value: logFile }}
+          label={copy.readNotes}
+        >
+          <RecordBody>{copy.readerBody}</RecordBody>
+        </ActivityLine>
+        <ActivityLine
+          icon={running ? undefined : Terminal}
+          detail={{ kind: "machine", value: "wc -l " + logFile }}
+          label={copy.runCommand}
+        >
+          {!running && <RecordBody>24</RecordBody>}
+        </ActivityLine>
+      </ActivityGroup>
+      <Button
+        size="sm"
+        variant="tertiary"
+        onClick={() => {
+          setRunning(!running);
+          observe("running", !running);
+        }}
+      >
+        {running ? copy.finishSteps : copy.stepRestart}
+      </Button>
+    </div>
+  );
+}
+
+export function ActivityLinkExample({ variant, locale, observe }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const [running, setRunning] = useState(variant === views.running.id);
+  const [open, setOpen] = useState(false);
+  const origin = useRef<HTMLElement>(null);
+  return (
+    <>
+      <ActivityLink
+        icon={Bot}
+        label={copy.noteTask}
+        name={copy.reviewNotes}
+        current={open}
+        status={
+          running ? copy.stepCurrent : variant === views.running.id ? copy.taskStopped : undefined
+        }
+        note={running ? copy.readingNotes : copy.bankFerry}
+        onOpen={(button) => {
+          origin.current = button;
+          setOpen(true);
+          observe("open", true);
+        }}
+        actions={
+          running && (
+            <Tooltip.Button
+              aria-label={copy.stopText}
+              isIconOnly
+              size="sm"
+              variant="ghost"
+              className={stylex.props(actionVisibility.shown).className}
+              onClick={() => {
+                setRunning(false);
+                observe("running", false);
+              }}
+            >
+              <Icon glyph={Stop} />
+            </Tooltip.Button>
+          )
+        }
+      />
+      <ReaderDialog
+        open={open}
+        finalFocus={origin}
+        title={copy.reviewNotes}
+        closeLabel={copy.close}
+        onClose={() => {
+          setOpen(false);
+          observe("open", false);
+        }}
+      >
+        {copy.readerJournal}
+      </ReaderDialog>
     </>
   );
 }

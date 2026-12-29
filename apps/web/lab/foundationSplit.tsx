@@ -1,0 +1,71 @@
+import * as stylex from "@stylexjs/stylex";
+import { SplitView, TextArea, type SplitSelection } from "@flame/ui";
+import { useState } from "react";
+import { foundationMessages } from "./foundationMessages";
+import { foundationViews as views } from "./foundationVariants";
+import type { LabExampleProps } from "./story";
+
+const styles = stylex.create({
+  frame: { display: "flex", width: "100%", height: "min(22rem,75dvh)" },
+  editor: { flex: 1, minHeight: 0, resize: "none" },
+});
+
+export function SplitViewExample({ locale, variant, observe }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const names = [
+    copy.bankFerry,
+    copy.bankPier,
+    copy.bankBirds,
+    copy.glanceGangway,
+    copy.glanceRails,
+    copy.glanceBuoy,
+    copy.glanceSandbar,
+    copy.glanceLight,
+  ];
+  const rows = copy.readerJournal.split("\n\n");
+  const [count, setCount] = useState(
+    variant === views.onePane.id ? 1 : variant === views.split.id ? 3 : names.length,
+  );
+  const [selection, select] = useState<SplitSelection>({
+    active: "0",
+    beside: variant === views.split.id ? "1" : undefined,
+  });
+  return (
+    <div {...stylex.props(styles.frame)}>
+      <SplitView
+        label={copy.readerTitle}
+        allLabel={copy.splitNotes}
+        splitLabel={copy.splitShow}
+        singleLabel={copy.splitHide}
+        selection={selection}
+        onSelectionChange={(next) => {
+          select(next);
+          observe("active", next.active);
+          observe("beside", next.beside ?? null);
+        }}
+        items={Array.from({ length: count }, (_, i) => ({
+          value: String(i),
+          label: names[i] ?? copy.note + " " + (i + 1),
+          text: rows[i]?.split("\n")[1] ?? "",
+        }))}
+        add={{
+          label: copy.navNewNote,
+          create: () => {
+            setCount(count + 1);
+            return String(count);
+          },
+        }}
+      >
+        {(item) => (
+          <TextArea
+            aria-label={item.label}
+            defaultValue={item.text}
+            rows={3}
+            fullWidth
+            {...stylex.props(styles.editor)}
+          />
+        )}
+      </SplitView>
+    </div>
+  );
+}

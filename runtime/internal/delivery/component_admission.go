@@ -236,7 +236,7 @@ func (s *handler) checkComponentTarget(ctx context.Context, name Name, members p
 				return protocol.ErrAudienceForbidden
 			}
 		case protocol.ResolveWorkspaceRequest:
-			if in.Locator.Kind != protocol.LocatorHostPath {
+			if in.Locator.Kind != protocol.LocatorHostPath && in.Locator.Kind != protocol.LocatorRepository {
 				return protocol.ErrAudienceForbidden
 			}
 		}

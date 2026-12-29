@@ -26,9 +26,10 @@ type Checkout struct {
 type LocatorKind string
 
 const (
-	LocatorDefault  LocatorKind = "default"
-	LocatorHostPath LocatorKind = "hostPath"
-	LocatorRoot     LocatorKind = "root"
+	LocatorDefault    LocatorKind = "default"
+	LocatorHostPath   LocatorKind = "hostPath"
+	LocatorRoot       LocatorKind = "root"
+	LocatorRepository LocatorKind = "repository"
 )
 
 type Locator struct {

@@ -48,7 +48,7 @@ rows = search($/data/operations/op_0123456789abcdef/data/reviews,$/draft/query)
 choice = {field:"id",value:$/draft/id}
 table = DataTable("Reviews",[{field:"title",label:"Title"},{field:"status",label:"Status"}],rows,selection=choice)
 record = lookup(rows,choice)
-send = Button(sendLabel,action=Event("followup",{message:"Discuss this review",payload:{id:get(record,"id"),revision:get(record,"revision")}}),?required(record,"Select a review."))
+send = Button(sendLabel,action=Event("followup", {id:get(record,"id"),revision:get(record,"revision")}, userMessage="Discuss this review"),?required(record,"Select a review."))
 sendLabel = Text("Send ID and revision")
 ```
 

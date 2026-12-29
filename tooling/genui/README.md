@@ -81,6 +81,41 @@ These are transport observations. Verify visible content and first usable
 controls separately in the product. Also compare the cost of a simple
 plain answer when changing which tools are visible in the initial request.
 
+The first snapshot reporting a successful core load gives
+`firstSkillReadyMs`. Its interval to the first fence includes further
+model calls and transport. `skillToolMs` and `resourceToolMs` sum the
+Runtime's own execution intervals for successful reads. An absent
+timestamp leaves the measurement unobserved.
+
+## Compare historical answers
+
+Replay the same private CLI captures on both checkouts. Run after building
+the matching plugin and Skill. Keep locale and time zone fixed. Optionally
+supply a JSON array of edits for a specific capture, for example
+`[{"block":1,"path":"/draft/count","value":0}]`. Number render blocks
+from one. Use actual initialized draft fields from this answer. Edits
+apply in order to an isolated SDK data model. They never click a button,
+write to the Session or authorize an operation.
+
+```sh
+node tooling/genui/evaluate.mjs --replay local-registration edits.json < run.ndjson > previous.ndjson
+# Repeat on the candidate checkout with output redirected to current.ndjson.
+node tooling/genui/evaluate.mjs --compare-history previous.ndjson < current.ndjson
+```
+
+The report records plugin, catalog, protocol and SDK versions plus a digest
+of the bundled Skill and its pages. It fingerprints the original response,
+edit sequence, admitted graph, declared action targets, initial data and the
+SDK's resolved node tree before and after each edit. The comparator pairs
+by Run, refuses mismatched sources or edits and exits nonzero on changed
+admission or semantics. When a complete preview exists, replay also
+compares final meaning across the actual delivery boundaries and a
+single chunk. Check `streamFailures` for streaming-only failures.
+Review the actual answers behind any difference.
+Check intentional rejections still expose the original source. Verify
+display formatting, actual edits, action confirmation and delivery in
+the installed client. Keep reports private along with the captures.
+
 ## Design and motion review
 
 The 40 cases from `packing` through `one-linked-choice` cover natural
@@ -137,6 +172,15 @@ milliseconds. Record the first editable block, not an earlier static one.
 Keep these measurements separate from CLI timing. Use the rendered
 `[data-genui-state]` and its `data-genui-closed` flag. Never infer closure
 from animation preferences. No input, draft or answer text is needed.
+
+Separate the first interface in a fresh client from later ones in the
+same document. To investigate a short interaction window, observe the
+public Session preview alongside the client for the same Run. Match its
+bytes against the committed answer before using its fence boundaries.
+Compare delivery span, time to the first control and input to visible
+result. Replay the same opening and remaining source in a fresh client
+and again in another conversation in that client. Holding a chunk for
+inspection can prove early editing, but cannot measure a live lead.
 
 - Record `firstSurfaceMs` when the first meaningful content is visible,
   `firstControlMs` when its control appears and `firstInteractiveMs` when

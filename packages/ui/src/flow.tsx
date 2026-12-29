@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type Ref,
 } from "react";
 import { ButtonPrimitive } from "./button-primitive";
 import { useFontSize } from "./font-scale";
@@ -135,6 +136,7 @@ const styles = stylex.create({
 });
 
 export interface FlowProps {
+  ref?: Ref<HTMLDivElement>;
   items: readonly { label: string; detail?: ReactNode }[];
   /** One-based so a step counter and a path can share the same value. */
   value: number | null;
@@ -145,6 +147,7 @@ export interface FlowProps {
 }
 
 export function Flow({
+  ref,
   items,
   value,
   onValueChange,
@@ -157,10 +160,12 @@ export function Flow({
   const font = useFontSize();
   const [width, setWidth] = useState(0);
   useLayoutEffect(() => {
-    const observer = new ResizeObserver(([entry]) => {
-      if (entry) setWidth(entry.contentRect.width);
-    });
-    observer.observe(root.current!);
+    const container = root.current!;
+    const measure = () => setWidth(container.clientWidth);
+    const observer = new ResizeObserver(measure);
+    observer.observe(container);
+    // A step can already have focus by the first resize notification.
+    measure();
     return () => observer.disconnect();
   }, []);
   const stacked = width < items.length * 6 * font;
@@ -168,7 +173,9 @@ export function Flow({
   return (
     <div ref={root} data-slot="flow" {...stylex.props(styles.root)}>
       <RadioGroup
+        ref={ref}
         aria-label={label}
+        {...(label && { "aria-labelledby": undefined })}
         value={value}
         disabled={disabled}
         onValueChange={(next) => {

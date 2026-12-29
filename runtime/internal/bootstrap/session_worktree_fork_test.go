@@ -99,14 +99,14 @@ func TestTaskWorktreesForkPreviewBindsHistoryHeadAndUncommittedFiles(t *testing.
 		return r.Endpoint().Invoke(t.Context(), "history.fork", protocol.Confirmation{Preview: review.Preview}, protocol.CommandOptions{IdempotencyKey: key})
 	}
 	stale := preview()
-	if stale.Worktree == nil || stale.Worktree.PlannedRoot == nil {
+	if stale.Worktree == nil || stale.Worktree.PlannedRoot.HostPath == "" {
 		t.Fatal("no proposed tree")
 	}
 	patch, err := r.Endpoint().ReadContent(t.Context(), stale.Worktree.Patch.Ref)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if stale.Retained == 0 || len(stale.AffectedRoots) == 0 || stale.Worktree.Task.SourceID != parent.WorkspaceID || stale.Worktree.PlannedRoot.HostPath == source || stale.Worktree.Target.Head != git("rev-parse", "HEAD") || !strings.Contains(string(patch.Data), "carried addition") {
+	if stale.Retained == 0 || len(stale.AffectedRoots) == 0 || stale.Worktree.Source.WorkspaceID != parent.WorkspaceID || stale.Worktree.PlannedRoot.HostPath == source || stale.Worktree.Source.Head != git("rev-parse", "HEAD") || !strings.Contains(string(patch.Data), "carried addition") {
 		t.Fatalf("preview does not describe the original history and local changes: %+v", stale)
 	}
 	if _, err := os.Stat(stale.Worktree.PlannedRoot.HostPath); !errors.Is(err, os.ErrNotExist) {
@@ -164,5 +164,51 @@ func TestTaskWorktreesForkPreviewBindsHistoryHeadAndUncommittedFiles(t *testing.
 	}
 	if git("status", "--porcelain") != "M tracked.txt\n?? a-untracked.txt" {
 		t.Fatal("fork altered the source repository index")
+	}
+}
+
+func TestTaskForkUsesTheCheckoutContainingTheSessionDirectory(t *testing.T) {
+	source, git := taskWorktreeTestRepository(t)
+	git("commit", "--quiet", "--allow-empty", "-m", "base")
+	child := filepath.Join(source, "app")
+	if err := os.Mkdir(child, 0700); err != nil {
+		t.Fatal(err)
+	}
+	cfg := testRuntimeConfig(t)
+	r := poMCPOpen(t, cfg)
+	defer r.close()
+	parent := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
+		WorkspaceID: testWorkspaceID(t, r.api, child),
+	}}, fixtureCommandKey("nested-parent")).(*protocol.SessionInfo)
+	repositoryID := testWorkspace(t, r.api, parent.WorkspaceID).RepositoryID
+	review := reviewFork(t, r.Endpoint(), parent.ID, "", "", true)
+	if tree := review.Worktree; tree == nil || tree.Source.WorkspaceID != repositoryID {
+		t.Fatalf("preview did not target the containing checkout: %+v", tree)
+	}
+
+	r.must(delivery.SessionsUpdate, protocol.UpdateSessionRequest{
+		SessionID: parent.ID, Version: parent.Version, Title: new("renamed after review"),
+	}, fixtureCommandKey("rename-before-task-fork"))
+	r.mustFail("history.fork", protocol.Confirmation{Preview: review.Preview}, fixtureCommandKey("stale-nested-session"), protocol.ErrVersionConflict)
+	review = reviewFork(t, r.Endpoint(), parent.ID, "", "", true)
+
+	const name = "shared.txt"
+	if err := os.WriteFile(filepath.Join(source, name), []byte("root change"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	r.mustFail("history.fork", protocol.Confirmation{Preview: review.Preview}, fixtureCommandKey("stale-root-change"), protocol.ErrWorkspaceChanged)
+	review = reviewFork(t, r.Endpoint(), parent.ID, "", "", true)
+	fork := r.must("history.fork", protocol.Confirmation{Preview: review.Preview}, fixtureCommandKey("nested-confirm")).(*protocol.Forked).Session
+	file := filepath.Join(testWorkspace(t, r.api, fork.WorkspaceID).Root.HostPath, name)
+	if data, err := os.ReadFile(file); err != nil || string(data) != "root change" {
+		t.Fatalf("forked root file = %q, %v", data, err)
+	}
+	catalog := r.must(delivery.TaskWorktreesList, protocol.ListTasksRequest{SourceID: repositoryID}, "").(*protocol.TreeCatalog)
+	if len(catalog.Sources) != 1 || catalog.Sources[0].ID != repositoryID || len(catalog.Data) != 1 || catalog.Data[0].WorkspaceID != fork.WorkspaceID {
+		t.Fatalf("fork is missing from its source checkout: %+v", catalog)
+	}
+	current := r.must(delivery.SessionsGet, protocol.GetSessionRequest{SessionID: parent.ID}, "").(*protocol.SessionInfo)
+	if current.WorkspaceID != parent.WorkspaceID {
+		t.Fatalf("parent moved to %q", current.WorkspaceID)
 	}
 }

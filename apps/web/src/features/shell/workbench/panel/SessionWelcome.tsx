@@ -78,11 +78,10 @@ function WelcomeFolder({ place, name }: { place: StartingPlace; name: string }) 
   const t = useT();
   return (
     <FolderPicker place={place} placement="bottom">
-      {(menu, props) => (
+      {(props) => (
         <ButtonPrimitive
           {...props}
           aria-description={t("composer.folder.choose")}
-          aria-haspopup={menu ? undefined : "dialog"}
           {...stylex.props(styles.folder)}
         >
           {name}

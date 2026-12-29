@@ -170,9 +170,6 @@ export const fr = {
   "changes.notAmong": "La pull request ne modifie pas {{path}}.",
   "changes.limit":
     "GitHub liste 3 000 fichiers au plus. Cette pull request en modifie davantage.",
-  "file.added": "Nouveau",
-  "file.removed": "Supprimé",
-  "file.renamed": "auparavant",
   "file.large": "Trop volumineux pour être affiché par GitHub",
   "file.noText": "Aucune modification de texte",
   "jump.open": "Aller au fichier",

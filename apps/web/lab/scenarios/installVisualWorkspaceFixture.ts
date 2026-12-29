@@ -84,6 +84,7 @@ import {
   WORKSPACE_READ_FILE_KEY,
   type WorkspaceFileContent,
   type WorkspaceFileEntry,
+  type WorkspaceFilePage,
   type WorkspaceFolderSummary,
   type WorkspaceListFilesQuery,
   type WorkspaceReadFileQuery,
@@ -418,15 +419,11 @@ function visualDirectoryState(
   phase: DirectoryPhase,
   request: WorkspaceListFilesQuery,
   signal: AbortSignal | undefined,
-) {
+): WorkspaceFilePage | Promise<WorkspaceFilePage> | undefined {
   if (directoryState === "loading") return pending<never>(signal);
   if (directoryState === "empty") return visualFilePage([]);
   if (directoryState === "budget" && !request.cursor)
-    return {
-      data: [],
-      nextCursor: "apps-budget",
-      coverage: { scannedEntries: 400, excludedEntries: 400, budgetExhausted: true },
-    };
+    return { items: [], next: "apps-budget", budgetExhausted: true };
   if (directoryState === "paged") return pagedDirectory(request.cursor);
   if (
     (directoryState === "error" && phase === "initial") ||

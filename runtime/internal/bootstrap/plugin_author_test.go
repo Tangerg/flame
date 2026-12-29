@@ -4,10 +4,8 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
-	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"maps"
 	"net"
 	"os"
@@ -75,11 +73,6 @@ func copyProjectPackage(ctx context.Context, project, destination string) error 
 	if err := os.CopyFS(destination, os.DirFS(filepath.Join(project, "package"))); err != nil {
 		return err
 	}
-	if _, err := os.Stat(filepath.Join(project, "component", "component.tsx")); errors.Is(err, fs.ErrNotExist) {
-		return nil
-	} else if err != nil {
-		return err
-	}
 	_, file, _, _ := goruntime.Caller(0)
 	builder := filepath.Join(filepath.Dir(file), "../../../tooling/plugins/build-components.mjs")
 	command := exec.CommandContext(ctx, "node", builder, "--project", project, "--resources", destination)
@@ -87,6 +80,15 @@ func copyProjectPackage(ctx context.Context, project, destination string) error 
 		return fmt.Errorf("compile %s component: %w\n%s", project, err, output)
 	}
 	return nil
+}
+
+func buildNodeFixture(t *testing.T, entry, directory string) {
+	t.Helper()
+	const fixtures = "../testsupport/testdata"
+	build := exec.CommandContext(t.Context(), "node", filepath.Join(fixtures, "build-backend.mjs"), filepath.Join(fixtures, entry), directory)
+	if output, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("build %s: %s: %v", entry, output, err)
+	}
 }
 
 // packageWithBackendFixture is the package of a first-party plugin whose Node
@@ -100,11 +102,7 @@ func packageWithBackendFixture(t *testing.T, plugin, entry string) string {
 	if err := os.RemoveAll(filepath.Join(source, "backend")); err != nil {
 		t.Fatal(err)
 	}
-	build := exec.CommandContext(t.Context(), "node", "../../../sdk/typescript/backend/testing/build.mjs",
-		filepath.Join(source, "backend"), filepath.Join("../testsupport/testdata", entry))
-	if output, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("build the backend of %s: %s: %v", plugin, output, err)
-	}
+	buildNodeFixture(t, entry, filepath.Join(source, "backend"))
 	authorPluginPackage(t, source)
 	return source
 }

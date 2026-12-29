@@ -1,4 +1,11 @@
 export const ko: Record<string, string> = {
+  "common.file.added": "새 파일",
+  "common.file.deleted": "삭제됨",
+  "common.file.binary": "바이너리",
+  "common.file.conflict": "충돌",
+  "common.file.unreadable": "표시할 수 없음",
+  "common.file.sameLines": "줄 변경 없음",
+  "common.file.renamed": "이전 이름:",
   "common.cancel": "취소",
   "common.close": "닫기",
   "common.save": "저장",

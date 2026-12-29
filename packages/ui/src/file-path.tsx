@@ -16,7 +16,12 @@ const styles = stylex.create({
     fontWeight: weight.regular,
   },
   muted: { color: color.muted },
-  folder: { minWidth: 0, maxWidth: "max-content", flex: 1, textAlign: "left" },
+  folder: {
+    minWidth: "min(1em, 20%)",
+    maxWidth: "max-content",
+    flex: 1,
+    textAlign: "left",
+  },
   slash: { flexShrink: 0 },
   name: { minWidth: 0, flexShrink: 1 },
 });

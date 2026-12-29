@@ -67,6 +67,7 @@ import { viewedPaths } from "../../../../../plugins/diff/component/diffRead";
 import { parseVisualDiff, readVisualDiff } from "../../../../../plugins/diff/component/visualDiff";
 import { createHash } from "node:crypto";
 import {
+  chmod,
   link,
   mkdir,
   readFile,
@@ -394,6 +395,75 @@ describe("Approved file history", () => {
       web.dispose();
     }
   }, 30_000);
+});
+
+describe("Git file identity in workspace and task reviews", () => {
+  const fixture = useRuntimeFixture("patch-review", { packages: [] });
+
+  it("reviews and stages the exact Git files across mode, name and type changes", async () => {
+    const source = join(fixture.root, "patch-files");
+    const script = "scripts b/start.sh";
+    const symlinkPath = "material.txt";
+    const renamed = "new b/name.txt";
+    await mkdir(join(source, "scripts b"), { recursive: true });
+    const git = gitIn(source);
+    await git("init", "--quiet", "--template=");
+    await git("config", "core.filemode", "true");
+    await git("config", "core.symlinks", "true");
+    await writeFile(join(source, script), "#!/bin/sh\n", { mode: 0o644 });
+    await writeFile(join(source, symlinkPath), "first\nsecond\n");
+    await writeFile(join(source, "old.txt"), "destination\n");
+    await git("add", ".");
+    await git("commit", "--quiet", "-m", "patch baseline");
+
+    const { tasks } = fixture.client;
+    const task = await tasks.create(await taskOpening(fixture, source));
+    const checkout = await fixture.workspacePath(task.workspaceId);
+    const work = gitIn(checkout);
+    await chmod(join(checkout, script), 0o755);
+    await mkdir(join(checkout, "new b"));
+    await work("mv", "old.txt", renamed);
+    await unlink(join(checkout, symlinkPath));
+    await symlink(renamed, join(checkout, symlinkPath));
+    const captured = await readVisualDiff(
+      fixture.client,
+      task.workspaceId!,
+      "all",
+      new AbortController().signal,
+    );
+    const visual = parseVisualDiff(captured);
+    expect(visual.patches.get(script)?.source).toContain("new mode 100755");
+    expect(visual.files.find(({ path }) => path === renamed)?.oldPath).toBe("old.txt");
+    expect(commentSubject(visual, symlinkPath, { side: "before", start: 2, end: 2 }).code).toEqual([
+      "second\n",
+    ]);
+    expect(commentSubject(visual, symlinkPath, { side: "after", start: 1, end: 1 }).code).toEqual([
+      renamed,
+    ]);
+    expect(visual.patch).toBe(captured.files.map(({ text }) => text).join(""));
+
+    const { files, preview, digest } = await tasks.previewHandoff(taskKey(task));
+    expect(files.map(({ path }) => path)).toEqual(visual.files.map(({ path }) => path));
+    expect(files.find(({ path }) => path === renamed)).toMatchObject({
+      oldPath: "old.txt",
+      kind: "renamed",
+    });
+    expect(files.find(({ path }) => path === symlinkPath)).toMatchObject({
+      kind: "modified",
+      addedLines: 1,
+      deletedLines: 2,
+      fragments: [
+        expect.stringContaining("deleted file mode"),
+        expect.stringContaining("new file mode"),
+      ],
+    });
+    const original = await work("diff", "--binary", "-M", "--relative", "HEAD");
+    expect(files.flatMap(({ fragments }) => fragments).join("")).toBe(original.stdout);
+    await tasks.handoff({ preview, digest });
+    expect((await git("ls-files", "--stage", "--", script)).stdout).toMatch(/^100755 /);
+    expect((await git("show", ":" + symlinkPath)).stdout).toBe(renamed);
+    expect((await git("show", ":" + renamed)).stdout).toBe("destination\n");
+  });
 });
 
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
@@ -724,7 +794,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     try {
       const task = await client.tasks.create(await taskOpening(fixture, source));
       const workspaceId = task.workspaceId!;
-      const scope = { sourceId: task.sourceId };
+      const scope = { workspaceId: fixture.workspaceId, filter: { sourceId: task.sourceId } };
       try {
         const first = await startOrResumeSession(client.sessions, { workspaceId }, signal);
         if (first.state !== "unknown") throw new Error("Expected to lose the creation receipt");
@@ -783,6 +853,54 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     }
   }, 30_000);
 
+  it("keeps the current repository when restoring another worktree filter from a subdirectory", async () => {
+    const home = join(fixture.root, "home-source");
+    const nested = join(home, "nested");
+    const other = join(fixture.root, "other-source");
+    await mkdir(nested, { recursive: true });
+    await mkdir(other);
+    for (const path of [home, other]) {
+      const git = gitIn(path);
+      await git("init", "--quiet", "--template=");
+      await git("commit", "--quiet", "--allow-empty", "-m", "initial");
+    }
+
+    const workspaceId = await fixture.resolveWorkspaceId(nested);
+    const installed = await fixture.packageNamed("flame.task-worktrees");
+    const component = installed.release.components.find((entry) => entry.id === "tasks")!;
+    const panel = await openComponentRealm(
+      fixture,
+      { ...releaseID(installed), componentId: component.id, path: component.entry },
+      { scope: "workspace", workspaceId },
+    );
+    const { client } = panel;
+    const signal = new AbortController().signal;
+    try {
+      const task = await client.tasks.create(await taskOpening(fixture, other));
+      const elsewhere = { workspaceId, filter: { sourceId: task.sourceId } };
+      try {
+        const restored = await readWorktrees(client, elsewhere, signal);
+        expect(restored.items.map(({ task }) => task.id)).toEqual([task.id]);
+        const homeId = await fixture.resolveWorkspaceId(home);
+        expect(restored.current?.id).toBe(homeId);
+        expect(restored.sources.map(({ id }) => id).sort()).toEqual([homeId, task.sourceId].sort());
+        const all = await readWorktrees(client, { workspaceId, filter: "all" }, signal);
+        expect(all.current?.id).toBe(homeId);
+        expect(all.items.map(({ task }) => task.id)).toEqual([task.id]);
+        expect((await readWorktrees(client, { workspaceId }, signal)).items).toEqual([]);
+        const checkout = await readWorktrees(client, { workspaceId: task.workspaceId! }, signal);
+        expect(checkout.current?.id).toBe(task.sourceId);
+      } finally {
+        await client.tasks.release(taskKey(task));
+      }
+      const emptied = await readWorktrees(client, elsewhere, signal);
+      expect(emptied.items).toEqual([]);
+      expect(emptied.sources.map(({ id }) => id)).toContain(task.sourceId);
+    } finally {
+      await panel.close();
+    }
+  }, 30_000);
+
   it("scopes the task worktree catalog before inspecting checkouts", async () => {
     const source = join(fixture.root, "catalog-source");
     const nested = join(source, "nested");
@@ -822,9 +940,16 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
       await expect(tasks.list({ taskId: selected.id })).resolves.toEqual(expected);
       await expect(tasks.list({ workspaceId: selected.workspaceId })).resolves.toEqual(expected);
       await expect(tasks.list({ sourceId: selected.sourceId })).resolves.toEqual(expected);
-      await expect(
-        tasks.list({ workspaceId: await fixture.resolveWorkspaceId(plainFolder) }),
-      ).resolves.toEqual({ sources, items: [] });
+      const workspaceId = await fixture.resolveWorkspaceId(plainFolder);
+      await expect(tasks.list({ sourceId: workspaceId })).resolves.toEqual({ sources, items: [] });
+      const plain = await readWorktrees(
+        fixture.client,
+        { workspaceId },
+        new AbortController().signal,
+      );
+      expect(plain.items).toEqual([]);
+      expect(plain.current).toBeUndefined();
+      expect(plain.sources).toEqual(sources);
     } finally {
       await writeFile(marker, originalMarker);
       await tasks.release(taskKey(other));

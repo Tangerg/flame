@@ -42,7 +42,10 @@ export const fr: Record<string, string> = {
   "playback.restart": "Revenir au début",
   "interaction.reviewMessage": "Vérifier le message",
   "interaction.messageDescription":
-    "Vérifiez le message et les données à envoyer dans cette conversation.",
+    "Vérifiez ce qui sera envoyé dans cette conversation.",
+  "interaction.emptyMessage": "Aucun envoi. Le message est vide.",
+  "interaction.messageTooLarge":
+    "Aucun envoi. Le message et les données dépassent la taille autorisée.",
   "interaction.sendMessage": "Envoyer le message",
   "block.readOnly": "Dernier aperçu disponible · incomplet et en lecture seule",
   "block.incomplete": "La génération de l’interface a été interrompue.",

@@ -31,31 +31,31 @@ export function createConsumerLock(rootLock, consumer, artifacts) {
   // npm ci caches tarballs without registry metadata. Seed the consumer from
   // the frozen root selections; npm prunes unused entries during installation.
   // Workspace links cannot escape into the independent consumer.
-  const entries = Object.entries(rootLock.packages);
+  const selections = Object.entries(rootLock.packages).filter(
+    ([, entry]) => !entry.link,
+  );
   const packages = Object.fromEntries(
-    entries.filter(
-      ([name, entry]) => name.startsWith("node_modules/") && !entry.link,
-    ),
+    selections.filter(([path]) => path.startsWith("node_modules/")),
   );
   for (const { manifest, resolved, integrity } of artifacts) {
-    const location = `node_modules/${manifest.name}`;
-    packages[location] = {
+    const target = `node_modules/${manifest.name}`;
+    const workspace = rootLock.packages[target];
+    if (!workspace?.link)
+      throw new Error(`root lock has no workspace for ${manifest.name}`);
+    packages[target] = {
       version: manifest.version,
       resolved,
       integrity,
       dependencies: manifest.dependencies,
       peerDependencies: manifest.peerDependencies,
+      peerDependenciesMeta: manifest.peerDependenciesMeta,
     };
-    // A workspace can resolve a different version than the hoisted one.
-    // Its private dependencies move with the packed workspace.
-    const workspace = rootLock.packages[location];
-    if (!workspace?.link) continue;
+    // A workspace can use a different version than the one hoisted at root.
+    // Its nested selections move with it when the tarball replaces the link.
     const prefix = `${workspace.resolved}/node_modules/`;
-    for (const [name, entry] of entries) {
-      if (!entry.link && name.startsWith(prefix))
-        packages[`${location}/node_modules/${name.slice(prefix.length)}`] =
-          entry;
-    }
+    for (const [path, entry] of selections)
+      if (path.startsWith(prefix))
+        packages[target + path.slice(workspace.resolved.length)] = entry;
   }
   return {
     name: consumer.name,

@@ -1,13 +1,10 @@
-import * as stylex from "@stylexjs/stylex";
-import { Button, vocab } from "@flame/ui";
+import { NoticeTray } from "@flame/ui";
 import { useActiveSessionProblem } from "@/features/agent/public/run";
 import { useActiveSession } from "@/features/agent/public/session";
 import { useComposer } from "@/features/composer/public/composer";
 import { useWorkIndexActions } from "@/features/navigation/public/workIndex";
 import { useT } from "@/lib/i18n/index";
 import { useFolderName } from "./startingPlace";
-import { AgentTrayNotice } from "@/ui/agent/index";
-import { Icon } from "@/ui/index";
 
 type SessionNotice = ReturnType<typeof useActiveSessionProblem>;
 
@@ -39,16 +36,11 @@ export function ClosedSessionRow() {
   };
 
   return (
-    <AgentTrayNotice
+    <NoticeTray.Item
       shown={session !== undefined && folderGone}
-      mark={<Icon name="alert" size="sm" className={stylex.props(vocab.hold).className} />}
-      action={
-        <Button size="sm" variant="ghost" onClick={goOnElsewhere}>
-          {t("closedSession.continue")}
-        </Button>
-      }
+      action={{ label: t("closedSession.continue"), onClick: goOnElsewhere }}
     >
       <span title={path}>{t("closedSession.folder", { folder: name ?? path })}</span>
-    </AgentTrayNotice>
+    </NoticeTray.Item>
   );
 }

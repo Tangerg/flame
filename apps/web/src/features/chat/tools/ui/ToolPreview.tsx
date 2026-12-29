@@ -8,9 +8,8 @@ import {
 import { useExtensionPoint } from "@/extensions/selectors/extensions";
 import { ToolInspector, ToolResultLayout } from "@/features/chat/tools/ui/ToolInspector";
 import { useCallback, type ReactNode } from "react";
-import { PatchPreview, useContentVisible, vocab } from "@flame/ui";
+import { ActivityText, PatchPreview, useContentVisible, vocab } from "@flame/ui";
 import { space, type as typeStep } from "@flame/ui/tokens.stylex";
-import { ToolText } from "@/ui/agent/index";
 import {
   builtinToolName,
   reviewFileName,
@@ -32,7 +31,6 @@ import {
 import { toolRenderers } from "@/features/chat/tools/application/toolResultRenderer";
 
 const styles = stylex.create({
-  path: { display: "block", marginBlockEnd: space.s1_5 },
   reason: {
     margin: 0,
     marginBlockEnd: space.s2,
@@ -132,11 +130,7 @@ function ownResult(tool: ToolCall, t: Translate, root?: string): ReactNode {
   );
 }
 
-export function ToolPreview({
-  tool,
-  raw,
-  expandedPath,
-}: ToolPreviewProps & { raw?: boolean; expandedPath?: string }) {
+export function ToolPreview({ tool, raw }: ToolPreviewProps & { raw?: boolean }) {
   const renderers = useExtensionPoint(TOOL_RESULT_RENDERER);
   const match = toolRenderers(renderers, tool);
   const { renderer, control } = useRendererChoice("tool", match?.target, match?.candidates ?? []);
@@ -149,16 +143,9 @@ export function ToolPreview({
     tool.reason ?? (own && (declined || tool.status === "err") ? tool.result : undefined);
   return (
     <>
-      {expandedPath !== undefined && (
-        <ToolText
-          value={{ kind: "path", value: expandedPath }}
-          styles={[styles.path, vocab.faint]}
-          wrap
-        />
-      )}
       {(raw || control) && (
         <div {...stylex.props(styles.controls)}>
-          {raw && <ToolText value={{ kind: "machine", value: tool.name }} wrap />}
+          {raw && <ActivityText value={{ kind: "machine", value: tool.name }} wrap />}
           {control}
         </div>
       )}

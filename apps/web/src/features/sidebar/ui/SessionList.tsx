@@ -1,9 +1,5 @@
-import * as stylex from "@stylexjs/stylex";
-import { useState } from "react";
-import { AnimatePresence } from "motion/react";
-import { dayKey, formatClock, formatDay, vocab } from "@flame/ui";
+import { NavList, dayKey, formatClock, formatDay } from "@flame/ui";
 import { workspaceLabels } from "@flame/ui/workspace-labels";
-import { AgentRow } from "@/ui/agent/index";
 import { SessionRow } from "@/features/sidebar/ui/SessionRow";
 import { useSidebar } from "./SidebarProvider";
 import { useLocale, useT, type Translate } from "@/lib/i18n/index";
@@ -78,46 +74,29 @@ export function SessionList({
 }) {
   const t = useT();
   const locale = useLocale();
-  const [showAll, setShowAll] = useState(false);
   const pinnedVisible = useSidebar().expanded.has("pinned");
-  const recent = sessions.slice(0, VISIBLE_CAP);
-  const older = sessions.slice(VISIBLE_CAP);
-  const activeOlder = older.filter((session) => session.id === activeSessionId);
-  const extraCount = older.length - activeOlder.length;
-  const visibleOlder = showAll ? older : activeOlder;
-  const visible = [...recent, ...visibleOlder];
-  const order = visible.map((session) => session.id).join();
   const qualifiers = repeatedTitleQualifiers(sessions, t, locale);
-  const renderRow = (session: WorkSession) => (
-    <SessionRow
-      key={session.id}
-      session={session}
-      {...qualifiers.get(session.id)}
-      active={
-        session.id === activeSessionId &&
-        !(indented && session.preferences.favorite && pinnedVisible)
-      }
-      indented={indented}
-      order={order}
-      onSelect={actions.selectSession}
-    />
-  );
-
-  const disclosure = extraCount > 0 && (
-    <AgentRow
-      tone="faint"
-      indent={indented ? "nested" : "none"}
-      aria-expanded={showAll}
-      onClick={() => setShowAll((open) => !open)}
-    >
-      {t(showAll ? "workIndex.showLess" : "workIndex.showMore")}
-    </AgentRow>
-  );
   return (
-    <div {...stylex.props(vocab.column)}>
-      {/* One keyed list keeps a row and its open menu mounted when activity moves it past the cap. */}
-      <AnimatePresence initial={false}>{visible.map(renderRow)}</AnimatePresence>
-      {disclosure}
-    </div>
+    <NavList
+      items={sessions}
+      currentId={activeSessionId}
+      initial={VISIBLE_CAP}
+      moreLabel={t("workIndex.showMore")}
+      lessLabel={t("workIndex.showLess")}
+      indent={indented ? "nested" : "none"}
+    >
+      {(session) => (
+        <SessionRow
+          session={session}
+          {...qualifiers.get(session.id)}
+          active={
+            session.id === activeSessionId &&
+            !(indented && session.preferences.favorite && pinnedVisible)
+          }
+          indented={indented}
+          onSelect={actions.selectSession}
+        />
+      )}
+    </NavList>
   );
 }

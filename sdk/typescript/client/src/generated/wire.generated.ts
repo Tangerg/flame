@@ -9,7 +9,7 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "flame.rpc.7457cfc8c6678715483130f9e09fc9453ff4eb3d9885ad3ef671a5e60ac8bfa9";
+export const PROTOCOL_VERSION = "flame.rpc.16bfee07afb873d61e67c2385856247cf651916d8e28db8d5e3381abd6e0a3e7";
 
 // The maximum length of one opaque pagination cursor on the public wire.
 export const MAXIMUM_PAGINATION_CURSOR_CHARACTERS = 65536;
@@ -1153,6 +1153,12 @@ export interface Files {
   scanned: number;
 }
 
+export interface ForkCheckout {
+  patch: Content;
+  plannedRoot: Root;
+  source: Checkout;
+}
+
 export interface Forked {
   remap: Content;
   session: Session;
@@ -1331,11 +1337,19 @@ export interface HTTPProblem {
 
 export interface Handoff {
   digest: string;
-  patch: Content;
-  plannedRoot?: Root;
+  files: HandoffFile[];
   preview: Preview;
   target: Checkout;
   task: TaskTree;
+}
+
+export interface HandoffFile {
+  addedLines: number;
+  deletedLines: number;
+  fragments: string[];
+  kind: ChangeKind;
+  oldPath?: string;
+  path: string;
 }
 
 export interface HandoffRequest {
@@ -1360,7 +1374,7 @@ export interface HistoryPreview {
   proposal: HistoryProposal;
   removed: number;
   retained: number;
-  worktree?: Handoff;
+  worktree?: ForkCheckout;
 }
 
 export interface HistoryProposal {
@@ -1705,9 +1719,10 @@ export interface LivenessStatus {
 export type Locator =
   | { kind: "default" }
   | { kind: "hostPath"; path: string }
-  | { kind: "root"; path?: string; rootId: string };
+  | { kind: "root"; path?: string; rootId: string }
+  | { kind: "repository"; rootId: string };
 
-export type LocatorKind = "default" | "hostPath" | "root";
+export type LocatorKind = "default" | "hostPath" | "root" | "repository";
 
 export type LookupState = "absent" | "processing" | "rejected" | "accepted" | "retired" | "expired";
 
@@ -3750,7 +3765,7 @@ export const WIRE_ENUMS = {
   ItemKind: ["user", "assistant", "tool", "question", "planReview", "compaction"],
   ItemOrder: ["asc", "desc"],
   ItemState: ["open", "settled", "failed", "canceled"],
-  LocatorKind: ["default", "hostPath", "root"],
+  LocatorKind: ["default", "hostPath", "root", "repository"],
   LookupState: ["absent", "processing", "rejected", "accepted", "retired", "expired"],
   LossReason: ["restart", "isolatedWorkspace", "workspaceUnavailable", "otherBuild", "waitingStateUnavailable", "configurationChanged", "unresolvedEffects", "unresolvedModelCall"],
   MCPAuthorizationState: ["pending", "authorizing", "connected", "denied", "expired", "failed", "canceled"],

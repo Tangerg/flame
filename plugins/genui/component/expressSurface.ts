@@ -8,12 +8,12 @@ import {
   type SurfaceModel,
 } from "@a2ui/web_core";
 import type { AssistantBlockInput } from "@flame/component-sdk";
-import { captureJSONInput, equalJSON, isJSONObject } from "@frame/sdk/json";
+import { equalJSON, isJSONObject } from "@frame/sdk/json";
 import { A2UI_VERSION, CATALOG_ID } from "../contracts/catalog";
 import { OPERATION_RESULTS_PATH } from "../contracts/surfaceData";
 import type { ViewPreferences } from "./display";
 import { displayCatalog } from "./renderingCatalog";
-import { BUILTIN_ACTIONS } from "../contracts/policy";
+import { hasDraftEdits, sealDraft } from "../contracts/form";
 import {
   type DraftRow,
   InvalidBinding,
@@ -97,7 +97,6 @@ export class ExpressSurface {
   #block?: ExpressBlock = new ExpressBlock();
   #text = "";
   #through = 0;
-  #initial: unknown = {};
   #writers = new Map<string, Writer>();
   #failure?: ReturnType<typeof diagnostic>;
   #bindings?: SurfaceBindings;
@@ -106,13 +105,7 @@ export class ExpressSurface {
   constructor(locale: string) {
     this.#processor = new MessageProcessor<ReactCatalogComponent>(
       [displayCatalog(locale)],
-      (action) => {
-        if (action.name !== BUILTIN_ACTIONS.resetDraft) return;
-        const surface = this.surface;
-        if (!this.#bindings?.closed || surface?.id !== action.surfaceId)
-          throw new Error("genui: cannot reset an unfinished interface");
-        surface.dataModel.set("/draft", this.#initial);
-      },
+      undefined,
       { version: A2UI_VERSION, validationConfig: STRICT_VALIDATION },
     );
     this.#renderer = RendererState.of(this.#processor);
@@ -331,7 +324,10 @@ export class ExpressSurface {
       this.#bindings = bindings;
       if (projected) this.#writers = projected.writers;
       if (bindings.closed)
-        this.#initial = captureJSONInput(source.dataModel.get("/draft") ?? {});
+        sealDraft(
+          this.surface!.dataModel,
+          source.dataModel.get("/draft") ?? {},
+        );
     }
     if (bindings && this.#saved) {
       if (this.#saved.closed && Object.keys(this.#saved.results).length)
@@ -372,7 +368,7 @@ export class ExpressSurface {
     if (
       !this.preferences.size &&
       !Object.keys(results).length &&
-      equalJSON(draft, this.#initial)
+      !hasDraftEdits(data)
     )
       return;
     return { ...snapshot, closed: true, results };

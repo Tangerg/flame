@@ -2,7 +2,7 @@ import { sharedRuntimePackages } from "./shared-runtime.mjs";
 import { defineConfig } from "vite";
 import { pluginModules } from "./pluginModules.vite.mjs";
 import { webArtifacts } from "./webArtifacts.vite.mjs";
-import { BROWSER_TARGETS } from "@flame/component-sdk/build";
+import profile from "@flame/component-sdk/profile" with { type: "json" };
 import react from "@vitejs/plugin-react";
 import { STYLEX_CONDITIONS, stylexPlugin } from "./stylex.vite.mjs";
 import path from "node:path";
@@ -28,7 +28,7 @@ export default defineConfig({
     strictPort: true,
   },
   build: {
-    target: [...BROWSER_TARGETS],
+    target: profile.browserTargets,
     outDir: "../../out/web/lab",
     emptyOutDir: true,
     // Each preview document consumes the same complete stylesheet graph.

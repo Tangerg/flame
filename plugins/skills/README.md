@@ -9,13 +9,17 @@ person approved under the selected library root.
 **Available** resolves a name in repository, user and installed order.
 Multiple installed matches without an override produce a diagnostic, listed
 under **Needs attention**. A Run keeps the choices it started with, also when
-this plugin is updated, disabled or removed meanwhile. New choices apply to new
-Runs.
+this plugin is updated, disabled or removed meanwhile. On resume Runtime
+opens the selected libraries and releases without asking the provider to
+choose again. A Skill follows edits within its library, but another library
+at the same path cannot supply it.
 
 **Personal library** supports Archive and Restore independently of the
 selected provider. The host binds these operations to the personal root,
 directory, reviewed document and lifecycle state. Switching proposal
-queues does not reassign an existing file or change its version.
+queues does not reassign an existing file or change its version. Recovery
+uses the original library and bundle identities even if a bundle was moved
+to a replacement library before restart.
 **Proposals** lists the open ones. Open a proposal to read its provenance,
 target and complete instructions, and to approve or reject it there. A
 proposal shows the source of its instructions first, because their formatted
@@ -28,7 +32,9 @@ watched `SKILL.md` files. It needs no refresh.
 The provider keeps every review with its draft and its decision. A review stays
 with its provider when another one is selected, in whichever release that
 provider runs. Its proposals wait while it is disabled and end when it is
-uninstalled.
+uninstalled. Repository proposals belong to the workspace where they were
+made. A new project at the same path cannot see or approve them. Personal
+proposals are shared across projects.
 
 ## Publication and recovery
 

@@ -3,7 +3,7 @@ import { Activity, Suspense, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import * as stylex from "@stylexjs/stylex";
 import { color, space, surface, type as typeStep } from "@flame/ui/tokens.stylex";
-import { ChoiceList, FilePath, LiteralBlock, SkeletonList } from "@flame/ui";
+import { StatusDot, ChoiceList, FilePath, LiteralBlock, SkeletonList } from "@flame/ui";
 import { TranscriptMark } from "@/ui/index";
 import { Loader } from "@/ui/index";
 import { SectionLabel } from "@/ui/index";
@@ -18,7 +18,6 @@ import {
   SegmentedControl,
   ProgressBar,
 } from "@flame/ui";
-import { StatusDot } from "@/ui/index";
 import { TextButton } from "@/ui/index";
 import {
   Panel,
@@ -399,11 +398,11 @@ function AtomsGallery() {
       </Specimen>
       <Specimen name="status">
         <div {...stylex.props(styles.row)}>
-          <StatusDot tone="idle" />
-          <StatusDot tone="running" />
-          <StatusDot tone="waiting" />
-          <StatusDot tone="ok" />
-          <StatusDot tone="err" />
+          <StatusDot state="idle" />
+          <StatusDot state="running" />
+          <StatusDot state="warning" />
+          <StatusDot state="success" />
+          <StatusDot state="danger" />
           <DiffStat added={12} removed={4} />
         </div>
       </Specimen>

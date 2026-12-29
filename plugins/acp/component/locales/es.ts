@@ -129,13 +129,6 @@ export const es = {
   "changes.none": "No hay cambios sin confirmar",
   "changes.failed": "No se pudieron leer los cambios",
   "changes.noGit": "Esta carpeta no usa Git",
-  "file.added": "Nuevo",
-  "file.deleted": "Eliminado",
-  "file.binary": "Binario",
-  "file.conflict": "Conflicto",
-  "file.unreadable": "No se puede mostrar",
-  "file.sameLines": "Sin cambios de línea",
-  "file.renamed": "antes",
   "file.rewritten": "Reescrito",
 
   "refused.agentFailed": "{{agent}} informa: {{words}}",

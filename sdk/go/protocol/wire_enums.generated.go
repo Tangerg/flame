@@ -401,6 +401,7 @@ func (LocatorKind) wireEnumValues() []string {
 		string(LocatorDefault),
 		string(LocatorHostPath),
 		string(LocatorRoot),
+		string(LocatorRepository),
 	}
 }
 

@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "flame.genui",
-  "version": "16.0.0",
+  "version": "17.0.0",
   "description": "Lets the agent answer with charts, forms and other controls you can use.",
   "extensions": {
     "io.github.tangerg.flame": {

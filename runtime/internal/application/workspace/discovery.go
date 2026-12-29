@@ -97,54 +97,80 @@ type Summary struct {
 	DirectoryInspection
 }
 
-// Registration stores an address, not permission to use its future occupant.
-func (d *Discovery) Resolve(ctx context.Context, rootID, path string) (Summary, error) {
-	if rootID != "" {
-		bound, err := d.Require(ctx, rootID)
-		if err != nil {
-			return Summary{}, err
-		}
-		if path != "" {
-			if !filepath.IsLocal(path) {
-				return Summary{}, ErrPathOutsideRoot
-			}
-			rel, err := d.scope.paths.ResolveExistingInRoot(bound.Path(), path)
-			if err != nil {
-				return Summary{}, err
-			}
-			path = filepath.Join(bound.Path(), rel)
-		} else {
-			path = bound.Path()
-		}
-	} else if path == "" {
-		root, err := d.Require(ctx, "")
-		if err != nil {
-			return Summary{}, err
-		}
-		path = root.Path()
-		rootID = root.ID()
-	} else if operation.GrantFrom(ctx) != nil {
+func (d *Discovery) ResolveRoot(ctx context.Context, rootID, path string) (Summary, error) {
+	root, err := d.Require(ctx, rootID)
+	if err != nil {
+		return Summary{}, err
+	}
+	if path == "" {
+		return d.summary(ctx, root.ID())
+	}
+	if !filepath.IsLocal(path) {
+		return Summary{}, ErrPathOutsideRoot
+	}
+	rel, err := d.scope.paths.ResolveExistingInRoot(root.Path(), path)
+	if err != nil {
+		return Summary{}, err
+	}
+	value, err := d.locations.Bind(filepath.Join(root.Path(), rel))
+	if err != nil {
+		return Summary{}, err
+	}
+	if _, err := d.Require(ctx, root.ID()); err != nil {
+		return Summary{}, err
+	}
+	if _, err := d.scope.paths.ResolveInRoot(root.Path(), value.Path()); err != nil {
+		return Summary{}, err
+	}
+	return d.register(ctx, value)
+}
+
+func (d *Discovery) ResolveHostPath(ctx context.Context, path string) (Summary, error) {
+	if operation.GrantFrom(ctx) != nil {
 		return Summary{}, ErrPathOutsideRoot
 	}
 	value, err := d.locations.Bind(path)
 	if err != nil {
 		return Summary{}, err
 	}
-	if rootID != "" {
-		root, err := d.Require(ctx, rootID)
-		if err != nil {
-			return Summary{}, err
-		}
-		if _, err = d.scope.paths.ResolveInRoot(root.Path(), value.Path()); err != nil {
-			return Summary{}, err
-		}
+	return d.register(ctx, value)
+}
+
+func (d *Discovery) ResolveRepository(ctx context.Context, rootID string) (Summary, error) {
+	// Resolving an ancestor would escape a directory grant.
+	if operation.GrantFrom(ctx) != nil {
+		return Summary{}, ErrPathOutsideRoot
 	}
-	if value.ID() != rootID && d.captured(ctx, value.ID()).Empty() {
+	root, err := d.Require(ctx, rootID)
+	if err != nil {
+		return Summary{}, err
+	}
+	info, err := d.locations.Resolve(root.Path())
+	if err != nil {
+		return Summary{}, err
+	}
+	if info.ID != root.ID() || info.RepositoryID == "" {
+		return Summary{}, ErrCWDUnavailable
+	}
+	repository, err := session.NewWorkspace(info.RepositoryID, info.RepositoryRoot)
+	if err != nil {
+		return Summary{}, err
+	}
+	return d.register(ctx, repository)
+}
+
+// Registration stores an address, not permission to use its future occupant.
+func (d *Discovery) register(ctx context.Context, value session.Workspace) (Summary, error) {
+	if d.captured(ctx, value.ID()).Empty() {
 		if err := d.sessions.RegisterWorkspace(ctx, value); err != nil {
 			return Summary{}, err
 		}
 	}
-	page, err := d.Workspaces(ctx, "", value.ID(), "", 1)
+	return d.summary(ctx, value.ID())
+}
+
+func (d *Discovery) summary(ctx context.Context, id string) (Summary, error) {
+	page, err := d.Workspaces(ctx, "", id, "", 1)
 	if err != nil {
 		return Summary{}, err
 	}

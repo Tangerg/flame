@@ -69,6 +69,7 @@ test("author production imports select their locked packages and JSX runtime", (
         manifest,
         lock,
         packages: [],
+        entries: [],
         required: [],
       });
       assert.equal(result.hasTests, true);
@@ -110,6 +111,7 @@ test("author imports retain declared locked type packages as development depende
           },
         },
         packages: [],
+        entries: [],
         required: [],
       });
       assert.deepEqual(result.dependencies, { pngjs: "7.0.0" });
@@ -125,7 +127,7 @@ test("author SDK subpath imports include packed dependency and peer closure", ()
   project(
     {
       "component/component.ts":
-        'import type { ComponentProps } from "@flame/component-sdk"; export const builder = import("@flame/component-sdk/build");',
+        'import type { PluginComponentProps } from "@flame/component-sdk"; export const reference = import("@flame/component-sdk/view-reference");',
     },
     async (source) => {
       const packages = [
@@ -157,6 +159,7 @@ test("author SDK subpath imports include packed dependency and peer closure", ()
         manifest,
         lock,
         packages,
+        entries: [],
         required: [],
       });
       assert.deepEqual(
@@ -184,6 +187,7 @@ test("author production imports must be declared even when the lock contains the
           manifest: {},
           lock,
           packages: [],
+          entries: [],
           required: [],
         }),
         /undeclared dependency: @openuidev\/lang-core/,
@@ -201,6 +205,7 @@ test("author imports fail instead of guessing an unselected package version", ()
           manifest,
           lock: { packages: {} },
           packages: [],
+          entries: [],
           required: [],
         }),
         /no packaged selection/,
@@ -221,6 +226,7 @@ test("author test dependencies cannot rely on undeclared transitive packages", (
           manifest: { dependencies: manifest.dependencies },
           lock,
           packages: [],
+          entries: [],
           required: [],
         }),
         /author test requires undeclared dependency/,
@@ -257,6 +263,7 @@ for (const [description, directive, dependency, version] of [
           },
           lock,
           packages: [],
+          entries: [],
           required: [],
         });
         assert.deepEqual(result.dependencies, {});
@@ -282,6 +289,7 @@ test("author environments use the first control comment and ignore literal examp
         manifest,
         lock,
         packages: [],
+        entries: [],
         required: [],
       });
       assert.deepEqual(result.dependencies, {});
@@ -302,6 +310,7 @@ test("author environment providers require both an explicit declaration and a lo
           manifest,
           lock,
           packages: [],
+          entries: [],
           required: [],
         }),
         /author test requires undeclared dependency: happy-dom/,
@@ -315,10 +324,51 @@ test("author environment providers require both an explicit declaration and a lo
           },
           lock: { packages: {} },
           packages: [],
+          entries: [],
           required: [],
         }),
         /root lock has no packaged selection for happy-dom/,
       );
+    },
+  ));
+
+test("testing a release entry keeps its transitive imports in production", () =>
+  project(
+    {
+      "backend/start.ts": 'import "./shared.js";',
+      "backend/shared.ts": 'import "marked";',
+      "backend/start.test.ts": 'import "./start"; import "./shared";',
+    },
+    async (source) => {
+      const kit = await authorDependencies({
+        source,
+        entries: [join(source, "backend/start.ts")],
+        manifest,
+        lock,
+        packages: [],
+        required: [],
+      });
+      assert.deepEqual(kit.dependencies, { marked: "18.1.1" });
+      assert.deepEqual(kit.devDependencies, {});
+    },
+  ));
+
+test("a cycle of authored modules cannot drop a package from the kit", () =>
+  project(
+    {
+      "contracts/a.ts": 'import "./b"; import "marked";',
+      "contracts/b.ts": 'import "./a";',
+    },
+    async (source) => {
+      const kit = await authorDependencies({
+        source,
+        entries: [],
+        manifest,
+        lock,
+        packages: [],
+        required: [],
+      });
+      assert.deepEqual(kit.dependencies, { marked: "18.1.1" });
     },
   ));
 
@@ -331,7 +381,7 @@ test("a helper reached only from tests stays a development dependency", () =>
       "component/testing.ts":
         'import { vi } from "@modelcontextprotocol/sdk"; export const fixture = vi;',
       "component/view.test.tsx":
-        'import { fixture } from "./testing.ts"; import { View } from "./component"; void fixture; void View;',
+        'import { fixture } from "./testing.js"; import { View } from "./component"; void fixture; void View;',
     },
     async (source) => {
       const result = await authorDependencies({
@@ -339,8 +389,10 @@ test("a helper reached only from tests stays a development dependency", () =>
         manifest,
         lock,
         packages: [],
+        entries: [join(source, "component/component.tsx")],
         required: [],
       });
+      assert.deepEqual(result.dependencies, { react: "19.3.1" });
       assert.equal(
         result.devDependencies["@modelcontextprotocol/sdk"],
         "1.32.2",
@@ -366,8 +418,48 @@ test("a helper reached from production is a production module even when tests us
           manifest,
           lock,
           packages: [],
+          entries: [],
           required: [],
         }),
         /author source imports undeclared dependency: @modelcontextprotocol\/sdk/,
+      ),
+  ));
+
+test("an author kit includes literal dependencies behind type assertions", () =>
+  project(
+    {
+      "backend/start.ts":
+        'export const load = () => (require as NodeRequire)("marked");',
+    },
+    async (source) => {
+      const kit = await authorDependencies({
+        source,
+        manifest,
+        lock,
+        packages: [],
+        entries: [],
+        required: [],
+      });
+      assert.deepEqual(kit.dependencies, { marked: "18.1.1" });
+    },
+  ));
+
+test("a computed request fails while collecting author dependencies", () =>
+  project(
+    {
+      "backend/start.ts":
+        "export const load = (name: string) => require!(name);",
+    },
+    (source) =>
+      assert.rejects(
+        authorDependencies({
+          source,
+          manifest,
+          lock,
+          packages: [],
+          entries: [],
+          required: [],
+        }),
+        /start\.ts: require must name a build-time module/,
       ),
   ));

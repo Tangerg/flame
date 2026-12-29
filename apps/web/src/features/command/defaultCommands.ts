@@ -116,7 +116,8 @@ function prepareFocusedClose(
   if (popupOwner) {
     const id = popupOwner.getAttribute("aria-controls");
     const popup = id ? origin.ownerDocument.getElementById(id) : null;
-    const open = popupOwner.getAttribute("aria-expanded") === "true" ||
+    const open =
+      popupOwner.getAttribute("aria-expanded") === "true" ||
       popup?.checkVisibility({ visibilityProperty: true });
     if (open && !surface.contains(popup)) return null;
   }
@@ -131,7 +132,7 @@ function prepareFocusedClose(
     close = () => closeWorkspaceView(workspaceAccess, view);
   } else {
     if (!dock) return null;
-    const tab = origin.closest<HTMLElement>("[data-dock-tab-row]")?.dataset.dockTabRow ?? dock;
+    const tab = origin.closest<HTMLElement>("[data-view-tab]")?.dataset.viewTab ?? dock;
     close = () => {
       if (tab === WORKSPACE_DOCK_LAUNCHER) workspace.collapseDock();
       else if (workspace.dock().tabs.some(({ viewId }) => viewId === tab)) {

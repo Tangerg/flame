@@ -14,17 +14,16 @@ export const Summary: PluginComponent = ({ context }) => (
 
 ## Build the declared entry
 
-Run this from the author project with the source above in `component.tsx`.
+Use `@flame/plugin-build` as a development dependency alongside the
+Component SDK. Run this with the source above in `component.tsx`.
 Set `output` to the declared package entry and list **all** its exports.
 
 ```js
-import { buildComponent } from "@flame/component-sdk/build";
-import { rolldown } from "rolldown";
+import { buildComponent } from "@flame/plugin-build/component";
 
 await buildComponent({
   input: "component.tsx",
   output: "package/io.github.tangerg.flame/components/component.js",
-  compiler: rolldown,
   expectedExports: ["Summary"],
 });
 ```
@@ -36,7 +35,7 @@ The Host supplies the shared UI stylesheet. Rebuild the Host and packages
 together when the profile changes. Replacing evaluated code requires a new
 window.
 
-The [builder](build.mjs) bundles private dependencies and literal dynamic
+The [builder](../build/component.mjs) bundles private dependencies and literal dynamic
 imports into the entry. PNGs become data URLs. `?raw` captures UTF-8 text
 without running it. Invalid text, computed dynamic imports, Node built-ins
 and unresolved dependencies fail the build.
@@ -85,6 +84,10 @@ the shared code and image viewers. `modelOptions(models)` offers models in a
 `Select` and adds the provider or ID where two would read the same.
 `localizedText(text, translations, locale)` picks what an author published for
 the reader, such as the title of a plugin from `plugins.list`.
+
+For a `unified` comparison from `readDiff`, pass each file to
+`workspaceReviewFile(file, t)` for `ReviewBody`. The change record determines
+the name, sides, status and default fold. Keep the original patch for copying.
 
 Keep the error of a read or a command as it was thrown, and word it where it is
 shown. `failureText(error, t)` says why in the reader's language, or in the

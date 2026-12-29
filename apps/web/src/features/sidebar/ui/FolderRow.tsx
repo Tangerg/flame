@@ -1,15 +1,13 @@
+import { iconGlyph } from "@/ui/icons/index";
 import * as stylex from "@stylexjs/stylex";
-import { useId } from "react";
-import { AgentRow } from "@/ui/agent/index";
 import { Icon } from "@/ui/index";
-import { PathLabel } from "@/ui/atoms/path-label";
-import { Tooltip, Button } from "@flame/ui";
+import { FolderName, NavRow } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
 import { type WorkFolder, type WorkSignal } from "@/features/navigation/public/workIndex";
 import { color } from "@flame/ui/tokens.stylex";
 import { WorkMark } from "./WorkMark";
+
 const styles = stylex.create({
-  path: { whiteSpace: "pre-wrap", overflowWrap: "anywhere" },
   missing: { color: color.warningSoftForeground },
 });
 
@@ -29,25 +27,14 @@ export function FolderRow({
   onNewSession: () => void;
 }) {
   const t = useT();
-  const pathId = useId();
   const showPath = !!folder.path && folder.name !== folder.path;
   return (
-    <AgentRow
-      icon={open ? "folder-open" : "folder"}
+    <NavRow
+      icon={iconGlyph(open ? "folder-open" : "folder")}
       active={active}
       expanded={open}
-      onClick={() => onToggle()}
-      render={(buttonProps) => (
-        <Tooltip disabled={!showPath} delay={500}>
-          <button {...buttonProps} />
-          <Tooltip.Content placement="right">
-            <span dir="ltr" {...stylex.props(styles.path)}>
-              {folder.path}
-            </span>
-          </Tooltip.Content>
-        </Tooltip>
-      )}
-      aria-describedby={showPath ? pathId : undefined}
+      onClick={onToggle}
+      preview={showPath ? { facts: [{ value: folder.path, dir: "ltr" }] } : undefined}
       aria-label={folder.cwdMissing ? `${folder.name} — ${t("folder.row.missing")}` : undefined}
       trailing={
         folder.cwdMissing ? (
@@ -57,31 +44,14 @@ export function FolderRow({
         )
       }
       action={
-        !folder.cwdMissing && (
-          <Tooltip>
-            <Button
-              data-chrome-focus=""
-              aria-label={t("workIndex.row.newSession", { name: folder.name })}
-              onClick={onNewSession}
-              variant="ghost"
-              isIconOnly
-              size="sm"
-            >
-              <Icon name="compose" size="sm" />
-            </Button>
-            <Tooltip.Content>
-              {t("workIndex.row.newSession", { name: folder.name })}
-            </Tooltip.Content>
-          </Tooltip>
-        )
+        !folder.cwdMissing && {
+          label: t("workIndex.row.newSession", { name: folder.name }),
+          icon: iconGlyph("compose"),
+          onClick: onNewSession,
+        }
       }
     >
-      <PathLabel suffix={folder.name} />
-      {showPath && (
-        <span id={pathId} dir="ltr" hidden>
-          {folder.path}
-        </span>
-      )}
-    </AgentRow>
+      <FolderName suffix={folder.name} />
+    </NavRow>
   );
 }

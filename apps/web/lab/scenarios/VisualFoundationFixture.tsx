@@ -1,11 +1,8 @@
 import { iconGlyph } from "@/ui/icons/index";
 import { AgentAppShell } from "@/ui/agent/index";
-import { AgentComposerSurface } from "@/ui/agent/index";
 import { AgentContentCard } from "@/ui/agent/index";
-import { AgentRow } from "@/ui/agent/index";
-import { AgentStatusPill } from "@/ui/agent/index";
 import { AgentSurfaceHeader } from "@/ui/agent/index";
-import { Button, Tooltip, Icon } from "@flame/ui";
+import { StatusDot, DraftBox, NavRow, Button, Tooltip, Icon } from "@flame/ui";
 import * as stylex from "@stylexjs/stylex";
 import { fx } from "./fixtureStyles";
 import { type as typeStep } from "@flame/ui/tokens.stylex";
@@ -40,14 +37,14 @@ function WorkIndexFixture() {
       </AgentSurfaceHeader>
       <div {...stylex.props(fx.pane, fx.listPad)}>
         <div {...stylex.props(typeStep.uiXs, fx.specimenLabel)}>Work index</div>
-        <AgentRow icon="folder" trailing={<span {...stylex.props(fx.figures)}>3</span>}>
+        <NavRow icon={iconGlyph("folder")} trailing={<span {...stylex.props(fx.figures)}>3</span>}>
           scope
-        </AgentRow>
+        </NavRow>
         <div {...stylex.props(fx.columnTight)}>
           {SESSION_ROWS.map((session) => (
-            <AgentRow
+            <NavRow
               key={session.id}
-              icon="chat"
+              icon={iconGlyph("chat")}
               indent="nested"
               active={session.active}
               trailing={
@@ -57,7 +54,7 @@ function WorkIndexFixture() {
               }
             >
               {session.title}
-            </AgentRow>
+            </NavRow>
           ))}
         </div>
       </div>
@@ -76,26 +73,28 @@ function WorkIndexFixture() {
 
 function ComposerFixture() {
   return (
-    <AgentComposerSurface data-testid="composer" {...stylex.props(fx.relative)}>
+    <DraftBox
+      data-testid="composer"
+      controls={
+        <>
+          <Button variant="ghost" size="sm">
+            Agent
+          </Button>
+          <Button variant="ghost" size="sm">
+            Auto
+          </Button>
+        </>
+      }
+      actions={
+        <Tooltip.Button aria-label="Send" variant="primary" isIconOnly size="md">
+          <Icon glyph={iconGlyph("arrow-up")} size="md" />
+        </Tooltip.Button>
+      }
+    >
       <div {...stylex.props(fx.editorBox, typeStep.uiMd)}>
         Ask Flame to inspect, change, or explain this workspace…
       </div>
-      <div {...stylex.props(fx.footerBox)}>
-        <Button variant="ghost" size="sm">
-          Agent
-        </Button>
-        <Button variant="ghost" size="sm">
-          Auto
-        </Button>
-        <span {...stylex.props(fx.minRail)} />
-        <Tooltip>
-          <Button aria-label="Send" variant="primary" isIconOnly size="md">
-            <Icon glyph={iconGlyph("arrow-up")} size="md" />
-          </Button>
-          <Tooltip.Content>Send</Tooltip.Content>
-        </Tooltip>
-      </div>
-    </AgentComposerSurface>
+    </DraftBox>
   );
 }
 
@@ -114,7 +113,7 @@ function FoundationSurface({ sidebarOpen }: { sidebarOpen: boolean }) {
         <span {...stylex.props(fx.truncate, fx.semibold, fx.ink, typeStep.uiMd)}>
           Visual foundation
         </span>
-        <AgentStatusPill tone="idle">Ready</AgentStatusPill>
+        <StatusDot state="idle">Ready</StatusDot>
         <span {...stylex.props(fx.minRail)} />
         <Tooltip>
           <Button aria-label="Open context dock" variant="ghost" isIconOnly size="sm">
@@ -157,7 +156,7 @@ function FoundationSurface({ sidebarOpen }: { sidebarOpen: boolean }) {
                 <Button variant="outline" size="sm">
                   Review
                 </Button>
-                <AgentStatusPill tone="waiting">Needs input</AgentStatusPill>
+                <StatusDot state="warning">Needs input</StatusDot>
               </div>
             </section>
           </div>

@@ -2,44 +2,38 @@ package skillcatalog
 
 import (
 	"context"
-	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io/fs"
 	"os"
-	"path/filepath"
 
 	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
+	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	domainskills "github.com/Tangerg/flame/runtime/internal/domain/skills"
 	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/directoryid"
-	"github.com/Tangerg/flame/sdk/go/identity"
+	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/skilldocument"
+	"github.com/Tangerg/flame/sdk/go/filesystem"
+	"github.com/Tangerg/flame/sdk/go/skill"
 
 	skillspec "github.com/Tangerg/scope/skills"
 )
 
-func RepositoryDirectory(workspaceRoot string) string {
-	if workspaceRoot == "" {
-		return ""
-	}
-	return filepath.Join(workspaceRoot, identity.AuthoredDirectory, "skills")
-}
-
 // Select answers no source when nothing is selected. A restored Run passes the
 // selection it kept.
-func Select(ctx context.Context, workspaceRoot, userDir string, sources Sources, decorateUser func(skillspec.ResourceSource) skillspec.ResourceSource, kept *Selection) (skillspec.ResourceSource, Selection, error) {
-	if decorateUser == nil {
-		return nil, nil, errors.New("skillcatalog: a decorator of the user's Skills is required")
+func Select(ctx context.Context, workspaceRoot session.Workspace, userDir string, sources Sources, recordUse func(context.Context, string), kept *Selection) (skillspec.ResourceSource, Selection, error) {
+	if recordUse == nil {
+		return nil, nil, errors.New("skillcatalog: a user Skill recorder is required")
 	}
 	selected, err := resolveSkills(ctx, workspaceRoot, userDir, sources, kept)
 	if err != nil || len(selected.choices) == 0 {
 		return nil, nil, err
 	}
-	return &runtimeSkillOverlay{selected: selected, decorateUser: decorateUser}, selected.choices, nil
+	return &runtimeSkillOverlay{selected: selected, recordUse: recordUse}, selected.choices, nil
 }
 
 type runtimeSkillOverlay struct {
-	selected     *resolvedSkills
-	decorateUser func(skillspec.ResourceSource) skillspec.ResourceSource
+	selected  *resolvedSkills
+	recordUse func(context.Context, string)
 }
 
 func (s *runtimeSkillOverlay) List(ctx context.Context) ([]skillspec.Summary, error) {
@@ -55,49 +49,45 @@ func (s *runtimeSkillOverlay) List(ctx context.Context) ([]skillspec.Summary, er
 }
 
 func (s *runtimeSkillOverlay) Lookup(ctx context.Context, name string) (skillspec.Summary, error) {
-	source, err := s.modelSource(ctx, name)
+	reader, err := s.selected.find(ctx, name)
 	if err != nil {
 		return skillspec.Summary{}, err
 	}
-	return source.Lookup(ctx, name)
+	return reader.Lookup(ctx, name)
 }
 
 func (s *runtimeSkillOverlay) Load(ctx context.Context, name string) (*skillspec.Skill, error) {
-	source, err := s.modelSource(ctx, name)
+	reader, err := s.selected.find(ctx, name)
 	if err != nil {
 		return nil, err
 	}
-	return source.Load(ctx, name)
+	document, _, err := reader.document(ctx, name)
+	if err == nil && s.selected.choices[name].Scope() == skill.User {
+		s.recordUse(ctx, name)
+	}
+	return document, err
 }
 
 func (s *runtimeSkillOverlay) OpenResource(ctx context.Context, name, resource string) (fs.File, error) {
-	source, err := s.modelSource(ctx, name)
+	reader, err := s.selected.find(ctx, name)
 	if err != nil {
 		return nil, err
 	}
-	return source.OpenResource(ctx, name, resource)
+	return reader.OpenResource(ctx, name, resource)
 }
 
 func (s *resolvedSkills) get(ctx context.Context, name string) (workspaceapp.SkillDetail, error) {
-	selected, err := s.find(ctx, name)
+	reader, err := s.find(ctx, name)
 	if err != nil {
 		return workspaceapp.SkillDetail{}, err
 	}
-	skill, content, err := selected.source.document(ctx, name)
+	skill, content, err := reader.document(ctx, name)
 	if err != nil {
 		return workspaceapp.SkillDetail{}, err
 	}
-	path := selected.source.documentPath(name)
-	var rootID string
-	if _, installed := selected.origin.Installation(); !installed {
-		rootID, err = directoryid.Of(filepath.Dir(filepath.Dir(path)))
-		if err != nil {
-			return workspaceapp.SkillDetail{}, err
-		}
-	}
-	digest := sha256.Sum256(content)
+	path := reader.documentPath(name)
 	return workspaceapp.SkillDetail{
-		SkillSummary: workspaceapp.SkillSummary{Name: skill.Name, Description: skill.Description, Source: selected.origin, RootID: rootID, Revision: fmt.Sprintf("%x", digest)},
+		SkillSummary: workspaceapp.SkillSummary{Name: skill.Name, Description: skill.Description, Source: s.choices[name], Revision: skilldocument.Revision(content)},
 		Path:         path, Instructions: skill.Instructions,
 	}, nil
 }
@@ -107,6 +97,7 @@ func (s *resolvedSkills) list(ctx context.Context) (workspaceapp.SkillDiscovery,
 		return workspaceapp.SkillDiscovery{}, err
 	}
 	out := workspaceapp.SkillDiscovery{Skills: []workspaceapp.SkillSummary{}, Diagnostics: []workspaceapp.SkillDiagnostic{}}
+	counts := make(map[workspaceapp.SkillSource]int)
 	for _, name := range s.names() {
 		detail, err := s.get(ctx, name)
 		if cancelErr := skillSourceContextError(ctx, skillSourceList); cancelErr != nil {
@@ -130,20 +121,39 @@ func (s *resolvedSkills) list(ctx context.Context) (workspaceapp.SkillDiscovery,
 		case err != nil:
 			return workspaceapp.SkillDiscovery{}, err
 		}
-		if _, installed := detail.Source.Installation(); !installed && s.byName[name].packageCopy {
+		if _, installed := detail.Source.Installation(); !installed && s.installedCopies[name] > 0 {
 			out.Diagnostics = append(out.Diagnostics, workspaceapp.SkillDiagnostic{Name: name, Detail: "An explicit repository/user Skill overrides the installed package copy."})
+		}
+		counts[detail.Source]++
+		if counts[detail.Source] > domainskills.MaxSkillsPerSource {
+			return workspaceapp.SkillDiscovery{}, fmt.Errorf("%w: selected source exceeds %d Skills", domainskills.ErrLibraryCapacity, domainskills.MaxSkillsPerSource)
 		}
 		out.Skills = append(out.Skills, detail.SkillSummary)
 	}
-	return out, out.Validate()
+	return out, nil
 }
 
-func openRuntimeSkillSource(root, boundary string) (*Directory, error) {
+func openRuntimeSkillSource(root, boundary string) (*directory, error) {
 	present, err := skillSourceDirectory(root)
 	if err != nil || !present {
 		return nil, err
 	}
-	return NewDirectory(root, boundary)
+	physical, err := filesystem.ResolveInside(boundary, root)
+	if errors.Is(err, filesystem.ErrOutside) {
+		return nil, fmt.Errorf("skillcatalog: root %q resolves outside %q: %w", root, boundary, workspaceapp.ErrPathOutsideRoot)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("skillcatalog: resolve root %q: %w", root, err)
+	}
+	id, err := directoryid.Of(physical.Path())
+	if err != nil {
+		return nil, err
+	}
+	bound, err := session.NewWorkspace(id, physical.Path())
+	if err != nil {
+		return nil, err
+	}
+	return &directory{root: bound}, nil
 }
 
 // Existing aliases and non-directories must not silently become absence and expose
