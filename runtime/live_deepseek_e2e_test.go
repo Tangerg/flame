@@ -328,7 +328,7 @@ func TestLiveDeepSeekRecoversKilledLongRunningTool(t *testing.T) {
 		t.Fatal(err)
 	}
 	command := exec.CommandContext(ctx, executable, "-test.run=^TestLiveDeepSeekCrashHelper$", "-test.v")
-	command.Env = append(os.Environ(),
+	command.Env = testsupport.CrashHelperEnvironment(t,
 		liveCrashHelperEnvironment+"=1",
 		liveCrashDataEnvironment+"="+dataDirectory,
 		liveCrashHomeEnvironment+"="+userHome,

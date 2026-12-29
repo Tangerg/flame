@@ -49,9 +49,11 @@ func PrepareNode(ctx context.Context, deployment localruntime.Distribution) erro
 
 func CrashHelperEnvironment(t testing.TB, entries ...string) []string {
 	t.Helper()
-	// A helper killed at a crash cut never runs its own temporary-file cleanups.
-	env := append(os.Environ(), "TMPDIR="+disttest.TempDirectory(t))
-	return append(env, entries...)
+	// A crashed helper cannot clean up. testing.T.TempDir prefers GOTMPDIR
+	// over the system temp directory, so the parent must own both.
+	dir := disttest.TempDirectory(t)
+	env := append(os.Environ(), entries...)
+	return append(env, "TMPDIR="+dir, "GOTMPDIR="+dir)
 }
 
 func prepareNativeCompanions(ctx context.Context, directory string) error {
