@@ -501,8 +501,10 @@ one. Treat malformed changes and foreign Session IDs as protocol failures.
 Leaving the stream leaves execution running.
 
 Optional `preview` deltas and `previewEnd` events describe assistant text
-and streamed tool output in flight.
-Track UTF-8 byte offsets separately for each `previewId`, block and channel.
+and streamed tool output in flight. A text preview is a contiguous prefix
+of the first answer block when that block is text. Other blocks arrive
+with the committed Item, even when the provider streams them interleaved.
+Track UTF-8 byte offsets separately for each `previewId` and channel.
 Freeze on a gap and replace the preview with the committed Item.
 Pass `previews: false` to omit them.
 
