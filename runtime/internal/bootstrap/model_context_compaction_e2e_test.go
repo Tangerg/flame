@@ -35,7 +35,16 @@ func TestRuntimeCompactsDuringOneLongRunBeforeTheNextMainModelCall(t *testing.T)
 	home := disttest.TempDirectory(t)
 	t.Setenv("FLAME_HOME", home)
 	model := &longContextModel{expectedInstructions: "## Decisions and constraints"}
-	host, api, stores := openLongContextRuntime(t, model)
+	const limit = modelCallsBeforeMidRunCompaction + 2 // one summary and the final reply
+	host, api, stores := openLongContextRuntime(t, chat.ModelFunc(func(ctx context.Context, request *chat.Request) (*chat.Response, error) {
+		main, summaries, _, _ := model.Snapshot()
+		if isCompactionRequest(request) || main+summaries >= limit {
+			checkCallBudget(t, request, 0, 0)
+		} else {
+			checkCallBudget(t, request, limit-main-summaries, limit)
+		}
+		return model.Call(ctx, request)
+	}))
 	ctx := t.Context()
 	activateContinuityCompaction(t, host)
 	activateDeferredSkillTool(t, host)
@@ -48,7 +57,7 @@ func TestRuntimeCompactsDuringOneLongRunBeforeTheNextMainModelCall(t *testing.T)
 	started, sequence, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{
 		Kind: protocol.InputText,
 		Text: "Exercise one long Tool loop without ending the Run.",
-	}}, nil)
+	}}, &protocol.RunOptions{RunSettings: protocol.RunSettings{MaxModelCalls: new(int64(limit))}})
 	if err != nil {
 		t.Fatal(err)
 	}

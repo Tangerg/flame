@@ -340,6 +340,10 @@ independent identities. Never reinterpret an old artifact as a new format.
 - A positive `maxModelCalls` bounds every model call made for the tree, also
   by its Tools. Responding keeps the original budget. A call whose answer was
   lost consumes a slot. A call proved unexecuted frees it.
+  For a bounded Run, each interaction request shows the remaining calls at
+  preparation time, including the request itself. This snapshot reserves
+  no calls. It is refreshed after compaction and stays out of conversation
+  history. Runtime enforces the limit when each call starts.
 - `runs.steer` takes the active root, its steer condition and the input.
   Retain the returned `userItemId`. The `inputs` of a Session view are what
   was accepted and is not in the history. `inputs.get` reads one input at any

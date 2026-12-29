@@ -38,10 +38,10 @@ func environmentPrompt(cwd string, now time.Time) string {
 		"Platform: " + runtime.GOOS + "/" + runtime.GOARCH + "\n" +
 		"Today's date: " + now.Format(time.DateOnly) + "\n\n" +
 		"Text inside <flame-context> blocks is added by Flame, not written by the user. " +
-		"These blocks carry the deferred-tools directory and available skill descriptions, reference text from installed plugins, the session's goal and plan, and shells with retained output."
+		"These blocks carry the deferred-tools directory and available skill descriptions, reference text from installed plugins, the session's goal and plan, the shared model call budget, and shells with retained output."
 }
 
-func (w *WorkingContextComposer) currentSessionState(ctx context.Context, sessionID identity.SessionID) ([]chat.Message, error) {
+func (w *WorkingContextComposer) currentRunState(ctx context.Context, sessionID identity.SessionID, runID identity.RunID) ([]chat.Message, error) {
 	var messages []chat.Message
 	current, found, err := w.config.Goal.Current(ctx, sessionID)
 	if err != nil {
@@ -66,6 +66,19 @@ func (w *WorkingContextComposer) currentSessionState(ctx context.Context, sessio
 		}
 		logs.WriteString("\n\nUse read_shell_output to read a log, stop_shell to stop a running command, and release_shell to release a finished one.")
 		messages = append(messages, runtimeContextMessage(RuntimeContextRetainedShells, logs.String()))
+	}
+	budget, err := w.config.CallBudget(ctx, runID)
+	if err != nil {
+		return nil, fmt.Errorf("execution: load shared model call budget: %w", err)
+	}
+	if remaining, limited := budget.Remaining(); limited {
+		body := fmt.Sprintf("At the start of this request, %d of %d model calls remained, including this one. The run, its children and its tools share the limit.", remaining, budget.Limit)
+		if remaining <= 1 {
+			body += " This is the last available call. Report verified results and any unfinished work now."
+		} else {
+			body += " Leave a call to report the results after using tools."
+		}
+		messages = append(messages, runtimeContextMessage(RuntimeContextCallBudget, body))
 	}
 	return messages, nil
 }
