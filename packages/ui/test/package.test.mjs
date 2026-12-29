@@ -54,7 +54,7 @@ test("packed UI and icons work without the host or a StyleX compiler", async () 
       path.join(dir, "consumer.mjs"),
       `import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { ActivityGroup, ActivityLine, ActivityLink, ActivityText, Alert, AsyncContent, Button, CapacityButton, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, Facts, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Glance, GlanceRow, GlanceSection, Icon, ImageGrid, ImageViewport, InlineDiff, InlineLiteral, JumpRail, LatestButton, LiteralBlock, LiteralChange, MarkdownLabelsProvider, MessageField, MetricTrend, ArrivingText, NavGroup, NavRow, ViewLauncher, ViewMenu, ModeMenu, ToolButton, NoticeTray, DraftActions, DraftBox, Tabs, ViewTabs, UpdateFeed, StatusDot, NavList, FolderName, SplitView, FolderField, SecretField, ContextBar, FigureViewer, CellGrid, useCellGrid, cellAddress, cellBounds, cellInRange, FrameCanvas, ShortcutKeys, ShortcutList, shortcutLabel, BlockEditor, ColorPalette, AddressBar, RatingBar, RatingEditor, DateTimeField, useDateTimeField, InsertMenu, FileDrop, useFileDrop, FileField, ImportField, ToolStrip, AsyncImage, useAsyncImage, ConfirmButton, CodeField, SavedValueField, PageChecklist, usePageChecklist, EditorSurface, ColorSample, ThemeChoice, SettingSwitch, EditBar, ContentTabs, ReportTable, SwitchMatrix, WeekdayField, formatWeekday, ChoiceField, Readout, CopyMenu, ValueTable, SourceDetails, LimitedTextField, ResourceLink, Link, LiteralField, Input, TextArea, MissingValue, NumberMatrix, useLiveCount, useNumberMatrix, PassageReader, PatchPreview, PatchReader, Playback, Popover, ProgressBar, QuantityField, RangeField, useRangeField, ReadingBlock, readingViewport, useReadingState, RecordDisclosure, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, ScrollRegion, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, SkeletonForm, Slider, Stats, Steps, StepSummary, Switch, TableReader, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
+import { ActivityGroup, ActivityLine, ActivityLink, ActivityText, Alert, AsyncContent, Button, CapacityButton, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, Facts, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Glance, GlanceRow, GlanceSection, Icon, ImageGrid, ImageViewport, InlineDiff, InlineLiteral, JumpRail, LatestButton, LiteralBlock, LiteralChange, MarkdownLabelsProvider, MessageField, MetricTrend, ArrivingText, NavGroup, NavRow, ViewLauncher, ViewMenu, ModeMenu, ToolButton, NoticeTray, DraftActions, DraftBox, Tabs, ViewTabs, UpdateFeed, StatusDot, NavList, FolderName, SplitView, FolderField, SecretField, ContextBar, FigureViewer, CellGrid, useCellGrid, cellAddress, cellBounds, cellInRange, FrameCanvas, ShortcutKeys, ShortcutList, shortcutLabel, BlockEditor, ColorPalette, AddressBar, RatingBar, RatingEditor, DateTimeField, useDateTimeField, InsertMenu, FileDrop, useFileDrop, FileField, ImportField, ToolStrip, AsyncImage, useAsyncImage, ConfirmButton, CodeField, SavedValueField, PageChecklist, usePageChecklist, EditorSurface, ColorSample, ThemeChoice, SettingSwitch, EditBar, ContentTabs, ReportTable, SwitchMatrix, WeekdayField, formatWeekday, ChoiceField, Readout, CopyMenu, ValueTable, SourceDetails, LimitedTextField, ResourceLink, Link, LiteralField, Input, TextArea, ResultPager, resultPage, MissingValue, NumberMatrix, useLiveCount, useNumberMatrix, PassageReader, PatchPreview, PatchReader, Playback, Popover, ProgressBar, QuantityField, RangeField, useRangeField, ReadingBlock, readingViewport, useReadingState, RecordDisclosure, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, ScrollRegion, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, SkeletonForm, Slider, Stats, Steps, StepSummary, Switch, TableReader, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
 import { Brain, ThumbsUp, ThumbsDown } from '@flame/icons/react';
 import { MarkdownDocument } from './node_modules/@flame/ui/dist/markdown-renderer.js';
 import { providerDisplayName } from '@flame/ui/provider-labels';
@@ -65,6 +65,42 @@ assert.equal(providerDisplayName('AZUREOPENAI'), 'Azure OpenAI');
 assert.equal(providerDisplayName('openai-compatible'), 'OpenAI-compatible');
 assert.equal(providerDisplayName('local-gateway'), 'Local-gateway');
 function Visibility() { return h('output', null, useContentVisible() ? 'content-visible' : 'content-hidden'); }
+const pagerTurns=[];
+const pageOptions={page:1,size:3,first:{current:null},locale:'en',onPageChange:page=>pagerTurns.push(page)};
+const matchedItems=['A','B','C','D','E','F','G','H'];
+const resultSlice=resultPage({...pageOptions,items:limit=>{
+  assert.equal(limit,7);
+  return matchedItems.slice(0,limit);
+}});
+assert.deepEqual(resultSlice.items,['D','E','F']);
+assert.equal(resultSlice.controls.start.page,1);
+assert.equal(resultSlice.controls.start.first,pageOptions.first);
+assert.ok(resultSlice.controls.previous && resultSlice.controls.next);
+resultSlice.controls.onMove('previous');
+resultSlice.controls.onMove('next');
+assert.deepEqual(pagerTurns,[0,2]);
+const lastResult=resultPage({...pageOptions,page:3,items:matchedItems.slice(0,4)});
+assert.equal(lastResult.page,1);
+assert.deepEqual(lastResult.items,['D']);
+assert.equal(lastResult.controls.range,'4');
+assert.equal(lastResult.controls.next,false);
+lastResult.controls.onMove('next');
+assert.deepEqual(pagerTurns,[0,2]);
+const resultControls=props=>renderToStaticMarkup(h(ResultPager,{label:'Notes',labels:{previous:'Earlier',next:'Later'},onMove(){},...props}));
+for (const items of [[],['A'],['A','B','C']]) {
+ const small=resultPage({...pageOptions,items});
+ assert.equal(small.page,0);
+ assert.deepEqual(small.items,items);
+ assert.equal(resultControls(small.controls),'');
+}
+assert.throws(()=>resultPage({...pageOptions,size:0,items:[]}),RangeError);
+assert.throws(()=>resultPage({...pageOptions,page:-1,items:[]}),RangeError);
+const rangedPager=resultControls(resultSlice.controls);
+assert.match(rangedPager,/aria-label="Notes".*aria-label="Earlier".*4[^<]*6.*aria-label="Later"/);
+const cursorControls=resultControls({previous:true,next:true,loading:'next'});
+assert.match(cursorControls,/Earlier.*Later/);
+assert.equal(cursorControls.match(/aria-disabled="true"/g)?.length,2);
+
 const exactLine = renderToStaticMarkup(h(LiteralField, {
  label:'Endpoint',inputMode:'url',id:'endpoint',value:' https://example.test/Aa  ',
  hint:'Type an address',error:'Remove spaces',action:h('button',null,'Reset'),onValueChange(){}

@@ -230,6 +230,7 @@ promise settles.
 | Edit text one paragraph at a time                    | `BlockEditor`                                                                                         | Ordered blocks, a selection, translated editing cues and per-block actions              |
 | Read long content                                    | `DocumentBody` or `ReadingList`                                                                       | Stable row IDs, source material and navigation                                          |
 | Cite from an exact text                              | `PassageReader`, and a `SelectionBar` for what can be done with the passage                           | The text, the passage and how its place is called                                       |
+| Move between pages of results                        | `ResultPager`, `resultPage`                                                                           | Directions, loading state and a target for the new page                                 |
 | Turn the pages of a document                         | `PageStepper`                                                                                         | The page, how many there are and labels                                                 |
 | Move through named items in order                    | `ItemStepper` for adjacent items and a searchable list                                                | Stable keys in reading order, names, search terms and labels                            |
 | Pick document pages for review                       | `PageChecklist` with `usePageChecklist` and `PageChecklist.Summary`                                   | Current page, reviewed pages, selection and navigation labels                           |
@@ -947,6 +948,19 @@ Repeated Find selects the current query. Close returns focus to its origin
 or a page-specific `returnFocus` target. Use `dismiss()` to leave focus alone.
 When one search takes over from another, `captureInput()` transfers the
 focused query, its selection and the original return target to `show(input)`.
+
+Use `ResultPager` for pages of results. For a cursor, pass `previous`,
+`next`, `onMove` and `labels`. Use `pageLabels(t)` from the component SDK for
+ordinary directions. A pending direction locks both buttons. To continue
+at the start after a successful turn, pass `start={{ page, first }}` with
+the displayed page index and a ref to the first row or search field.
+Focus only moves when it is still on the pager.
+
+For a local search use `resultPage({ items, page, size, locale, first, onPageChange })`.
+Reset the zero-based page on a new query. Render its `items` and spread
+`controls` on `ResultPager` for a compact range and arrows. A function in
+`items` receives the number of matches needed through the next result.
+The pager needs no total and disappears on a single page.
 
 For a long local list use `useMoreRows(items, {initial, step, label})`.
 Render `rows` and then `more`. Attach `refFor(item)` to each row’s trigger

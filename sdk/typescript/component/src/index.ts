@@ -64,8 +64,7 @@ export {
   confirmationIssue,
   isVersionConflict,
 } from "./commandStatus";
-export { CursorPager, type PageDirection } from "./cursorPager";
-export { PageControls } from "./pageControls";
+export { CursorPager } from "./cursorPager";
 export { useKeptState, useKeptRecords, type KeptStateIssue } from "./keptState";
 export { KeptStateNotice } from "./keptStateNotice";
 export { CommandActivity } from "./commandActivity";
@@ -77,6 +76,7 @@ export {
   imageLabels,
   importLabels,
   localizedText,
+  pageLabels,
   useTranslator,
   type Catalog,
   type Translate,

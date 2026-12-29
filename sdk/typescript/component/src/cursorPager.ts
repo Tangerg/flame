@@ -1,4 +1,4 @@
-export type PageDirection = "next" | "previous";
+import type { PageDirection } from "@flame/ui";
 
 interface PageValue {
   readonly next?: string;

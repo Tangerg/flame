@@ -2309,6 +2309,23 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationNavigation").then((module) => ({ default: module.JumpRailExample })),
   },
   {
+    id: "result-pager",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "ResultPager", "zh-CN": "结果翻页 ResultPager" },
+    summary: {
+      en: "Move between sets of results and resume at the start of the new page.",
+      "zh-CN": "逐页查看结果，翻页后从新一页开头继续读。",
+    },
+    group: groups.navigation,
+    source: "packages/ui/src/result-pager.tsx",
+    width: CONTROL_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.resultRange, views.cursor, views.pending],
+    load: () =>
+      import("./foundationNavigation").then((module) => ({ default: module.ResultPagerExample })),
+  },
+  {
     id: "page-stepper",
     kind: "component",
     panel: "foundation",

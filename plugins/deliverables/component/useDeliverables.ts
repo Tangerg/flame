@@ -12,8 +12,8 @@ import {
   contributionTopic,
   observeRuntimeSnapshot,
   type WorkbenchContext,
-  type PageDirection,
 } from "@flame/component-sdk";
+import type { PageDirection } from "@flame/ui";
 import { distinctIdPrefixes } from "@flame/ui/workspace-labels";
 import { METHODS } from "../contracts/methods";
 import { LIMITS } from "../contracts/limits";

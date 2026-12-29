@@ -234,8 +234,9 @@ through `context.interaction`. Use `context.message` for the original message.
   connection, `lost` says that what is shown may no longer hold, and `connect`
   runs again. Any other failure rejects.
 - Use one `CursorPager` per captured query, `move` for navigation and `refresh`
-  for invalidation. `PageControls` leads from the list to the pages before and
-  after it. Pass `start={{ page: read.cursors.length, first }}` with a ref
+  for invalidation. Use `ResultPager` from `@flame/ui` with
+  `labels={pageLabels(t)}` for the list. Import `PageDirection` from the same
+  UI package. Pass `start={{ page: read.cursors.length, first }}` with a ref
   to the first visible record to continue reading there after a page turn.
   A refresh or a failed request leaves the reader in place. Set `labels` to
   name the directions when a page moves through time. Pass a direction as

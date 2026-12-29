@@ -301,6 +301,12 @@ export {
   type SelectionBarProps,
 } from "./selection-bar";
 export { ItemStepper, PageStepper } from "./page-stepper";
+export {
+  ResultPager,
+  resultPage,
+  type PageDirection,
+  type ResultPagerProps,
+} from "./result-pager";
 export { PageOverview } from "./page-overview";
 export {
   PageChecklist,

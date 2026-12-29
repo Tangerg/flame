@@ -1,13 +1,19 @@
 import { useRef } from "react";
 import {
+  pageLabels,
   failureText,
-  PageControls,
   SnapshotStatus,
   type Translate,
   useRuntimeSnapshot,
 } from "@flame/component-sdk";
 import { Message } from "@flame/icons/react";
-import { EmptyState, Notice, SessionResult, SearchOverlay } from "@flame/ui";
+import {
+  ResultPager,
+  EmptyState,
+  Notice,
+  SessionResult,
+  SearchOverlay,
+} from "@flame/ui";
 import type { WorktreeContext } from "./worktrees";
 
 export interface SessionSearch {
@@ -113,7 +119,7 @@ export function SessionPicker({
       }
       footer={
         (cursors.length > 0 || !!page?.next) && (
-          <PageControls
+          <ResultPager
             label={t("choose")}
             previous={cursors.length > 0}
             next={!!page?.next}
@@ -125,7 +131,7 @@ export function SessionPicker({
                 onChange({ query, cursors: [...cursors, page.next] });
               }
             }}
-            t={t}
+            labels={pageLabels(t)}
           />
         )
       }

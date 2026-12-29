@@ -8,16 +8,17 @@ import {
   type RefObject,
 } from "react";
 import {
+  pageLabels,
   CommandStatus,
   CursorPager,
   folderLocator,
   sameFolder,
-  PageControls,
   type Translate,
   type WorkbenchContext,
 } from "@flame/component-sdk";
 import { Search } from "@flame/icons/react";
 import {
+  ResultPager,
   Button,
   EmptyState,
   Form,
@@ -302,7 +303,7 @@ export function FindSession({
       </Form>
       {found}
       {capabilities?.list && !isFolderRefused && (
-        <PageControls
+        <ResultPager
           label={t("find.pages")}
           previous={cursors.length > 0}
           next={value?.next !== undefined}
@@ -312,7 +313,7 @@ export function FindSession({
             open.leave();
             void pager.move(direction);
           }}
-          t={t}
+          labels={pageLabels(t)}
         />
       )}
     </>

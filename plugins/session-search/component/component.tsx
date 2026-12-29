@@ -7,8 +7,8 @@ import {
   type SetStateAction,
 } from "react";
 import {
+  pageLabels,
   failureText,
-  PageControls,
   type PluginComponentProps,
   SnapshotStatus,
   useRuntimeSnapshot,
@@ -16,6 +16,8 @@ import {
 } from "@flame/component-sdk";
 import { Message } from "@flame/icons/react";
 import {
+  resultPage,
+  ResultPager,
   ContentVisibility,
   EmptyState,
   SessionResult,
@@ -108,14 +110,14 @@ function Sessions({
       ),
     [read.value, missing, t],
   );
-  const matches =
-    sessions?.matches(query, (requested + 1) * PAGE_SIZE + 1) ?? [];
-  const page = Math.min(
-    requested,
-    Math.max(0, Math.ceil(matches.length / PAGE_SIZE) - 1),
-  );
-  const offset = page * PAGE_SIZE;
-  const next = matches.length > offset + PAGE_SIZE;
+  const { items, page, controls } = resultPage({
+    items: (limit) => sessions?.matches(query, limit) ?? [],
+    page: requested,
+    size: PAGE_SIZE,
+    locale,
+    first: input,
+    onPageChange: (page) => onSearch({ query, page }),
+  });
   const status = <SnapshotStatus snapshot={read} failed={t("failed")} t={t} />;
   const open = async (id: string, title: string) => {
     const refuse = (reason: string, missing?: string) => {
@@ -167,34 +169,27 @@ function Sessions({
       }
       feedback={sessions ? undefined : status}
       options={() =>
-        matches
-          .slice(offset, offset + PAGE_SIZE)
-          .map(({ id, title, path, time, workspace, repeatedTitle }) => ({
-            key: id,
-            onSelect: () => void open(id, title),
-            children: (
-              <SessionResult
-                title={title}
-                path={path}
-                workspace={workspace}
-                time={time}
-                locale={locale}
-                precise={repeatedTitle}
-              />
-            ),
-          }))
+        items.map(({ id, title, path, time, workspace, repeatedTitle }) => ({
+          key: id,
+          onSelect: () => void open(id, title),
+          children: (
+            <SessionResult
+              title={title}
+              path={path}
+              workspace={workspace}
+              time={time}
+              locale={locale}
+              precise={repeatedTitle}
+            />
+          ),
+        }))
       }
       footer={
-        (page > 0 || next) && (
-          <PageControls
+        (controls.previous || controls.next) && (
+          <ResultPager
             label={t("label")}
-            t={t}
-            previous={page > 0}
-            next={next}
-            start={{ page, first: input }}
-            onMove={(direction) =>
-              onSearch({ query, page: page + (direction === "next" ? 1 : -1) })
-            }
+            labels={pageLabels(t)}
+            {...controls}
           />
         )
       }

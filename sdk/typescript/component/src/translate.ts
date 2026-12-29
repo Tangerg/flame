@@ -3,6 +3,7 @@ import type {
   CodeActionLabels,
   EvidenceImageLabels,
   ImportFieldLabels,
+  PageDirection,
 } from "@flame/ui";
 import { en } from "./locales/en";
 import { zh } from "./locales/zh";
@@ -122,6 +123,11 @@ export function importLabels(t: Translate): ImportFieldLabels {
     single: t("common.file.single"),
     unsupported: t("common.file.unsupported"),
   };
+}
+
+/** Previous and next page controls in the current language. */
+export function pageLabels(t: Translate): Record<PageDirection, string> {
+  return { previous: t("common.previousPage"), next: t("common.nextPage") };
 }
 
 export function imageLabels(t: Translate): EvidenceImageLabels {

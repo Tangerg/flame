@@ -11,12 +11,9 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
+import { pageLabels, failureText, type Translate } from "@flame/component-sdk";
 import {
-  failureText,
-  PageControls,
-  type Translate,
-} from "@flame/component-sdk";
-import {
+  ResultPager,
   DaySections,
   formatMoment,
   Notice,
@@ -118,14 +115,14 @@ function ArchivePaging({
 }) {
   const read = state[page];
   return (
-    <PageControls
+    <ResultPager
       label={t(page === "list" ? "list.paging" : "history.paging")}
       previous={page === "list" ? state.listPrevious : state.historyPrevious}
       start={{ page: read?.cursors.length ?? 0, first }}
       next={read?.value?.next !== undefined}
       loading={read?.loading}
       onMove={(to) => void state.page(page, to)}
-      t={t}
+      labels={pageLabels(t)}
     />
   );
 }

@@ -4,9 +4,9 @@ import {
   mutationSettlementIsUnknown,
   useContextState,
   useRuntimeSnapshot,
-  type PageDirection,
   type WorkbenchContext,
 } from "@flame/component-sdk";
+import type { PageDirection } from "@flame/ui";
 import type { MutationPromise } from "@flame/runtime-client";
 import type { BackgroundPolicy } from "@flame/runtime-client/wire";
 

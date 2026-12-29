@@ -17,6 +17,8 @@ export const foundationViews = {
   disabled: { id: "disabled", title: { en: "Disabled", "zh-CN": "禁用" } },
   sharing: { id: "sharing", title: { en: "Sharing", "zh-CN": "共享中" } },
   pending: { id: "pending", title: { en: "Pending", "zh-CN": "处理中" } },
+  resultRange: { id: "range", title: { en: "Visible range", "zh-CN": "当前范围" } },
+  cursor: { id: "cursor", title: { en: "Page by page", "zh-CN": "逐页查看" } },
   calendar: { id: "calendar", title: { en: "Date", "zh-CN": "日期" } },
   localTime: { id: "local-time", title: { en: "Local date and time", "zh-CN": "本地日期和时间" } },
   overnight: { id: "overnight", title: { en: "Overnight", "zh-CN": "跨午夜" } },

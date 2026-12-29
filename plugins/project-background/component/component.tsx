@@ -1,9 +1,9 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import {
+  pageLabels,
   failureText,
   isErrorType,
   ResultCheck,
-  PageControls,
   SnapshotStatus,
   useTranslator,
   type PluginComponentProps,
@@ -12,6 +12,7 @@ import {
 } from "@flame/component-sdk";
 import { CirclePlay } from "@flame/icons/react";
 import {
+  ResultPager,
   Announcement,
   DialogPresence,
   EmptyState,
@@ -134,7 +135,7 @@ function Background({
           sub={t("runs.emptyHint")}
         />
       )}
-      <PageControls label={t("runs")} {...pages} t={t} />
+      <ResultPager label={t("runs")} {...pages} labels={pageLabels(t)} />
       <DialogPresence>
         {limits && background && (
           <LimitsDialog

@@ -10,12 +10,18 @@ import {
   Icon,
   ItemStepper,
   JumpRail,
+  ListRow,
   LocationLinks,
   PageChecklist,
   usePageChecklist,
   PageLinks,
   PageOverview,
   PageStepper,
+  RecordBody,
+  RecordGroup,
+  RecordMeta,
+  ResultPager,
+  resultPage,
   Tooltip,
   ViewSwitcher,
 } from "@flame/ui";
@@ -108,6 +114,45 @@ export function JumpRailExample({ locale, variant, observe }: LabExampleProps) {
           {atEnd ? copy.jumpFirst : copy.jumpLast}
         </Button>
       </article>
+    </div>
+  );
+}
+
+export function ResultPagerExample({ locale, variant, observe }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const [page, setPage] = useState(0);
+  const first = useRef<HTMLElement>(null);
+  const { items, controls } = resultPage({
+    items: copy.readerJournal.split("\n\n"),
+    page,
+    size: 2,
+    first,
+    locale,
+    onPageChange(next) {
+      setPage(next);
+      observe("page", next + 1);
+    },
+  });
+  return (
+    <div {...stylex.props(foundationStyles.stack)}>
+      <RecordGroup ref={first} variant="list" tabIndex={-1} aria-label={copy.readerTitle}>
+        {items.map((entry) => {
+          const [time, note] = entry.split("\n");
+          return (
+            <ListRow key={time}>
+              <RecordMeta>{time}</RecordMeta>
+              <RecordBody>{note}</RecordBody>
+            </ListRow>
+          );
+        })}
+      </RecordGroup>
+      <ResultPager
+        {...controls}
+        range={variant === views.resultRange.id ? controls.range : undefined}
+        label={copy.page}
+        labels={{ previous: copy.previousPage, next: copy.nextPage }}
+        loading={variant === views.pending.id ? "next" : false}
+      />
     </div>
   );
 }

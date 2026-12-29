@@ -21,7 +21,6 @@ import {
   failureText,
   isErrorType,
   mutationSettlementIsUnknown,
-  PageControls,
   ResultCheck,
   type SessionComponentProps,
   type SessionActionInput,
@@ -31,6 +30,7 @@ import { asSessionId, type MutationPromise } from "@flame/runtime-client";
 import { Refresh } from "@flame/icons/react";
 import type { Session } from "@flame/runtime-client/wire";
 import {
+  ResultPager,
   Button,
   isImeKey,
   Panel,
@@ -186,7 +186,7 @@ export function Trajectory({ context, locale }: SessionComponentProps) {
         accepted &&
         (accepted.previous || accepted.page.next) && (
           <PanelFooter>
-            <PageControls
+            <ResultPager
               label={t("pages.label")}
               labels={{ previous: t("pages.older"), next: t("pages.newer") }}
               previous={!!accepted.previous}
@@ -202,7 +202,6 @@ export function Trajectory({ context, locale }: SessionComponentProps) {
                   setRead({ accepted: accepted.previous, runs });
                 }
               }}
-              t={t}
             />
           </PanelFooter>
         )

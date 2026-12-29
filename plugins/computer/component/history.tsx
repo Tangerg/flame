@@ -1,10 +1,11 @@
 import type { ReactElement } from "react";
 import {
+  pageLabels,
   failureText,
-  PageControls,
   type CursorPager,
 } from "@flame/component-sdk";
 import {
+  ResultPager,
   DaySections,
   Disclosure,
   EmptyState,
@@ -127,13 +128,13 @@ export function History({
           />
         )}
       </DaySections>
-      <PageControls
+      <ResultPager
         label={t("history.pages")}
         previous={cursors.length > 0}
         next={value?.next !== undefined}
         loading={loading}
         onMove={(direction) => void pager.move(direction)}
-        t={t}
+        labels={pageLabels(t)}
       />
     </>
   );

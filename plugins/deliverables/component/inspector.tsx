@@ -1,8 +1,9 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { failureText, type Translate } from "@flame/component-sdk";
 import {
+  ResultPager,
+  resultPage,
   ResourceLink,
-  Button,
   Callout,
   Disclosure,
   Facts,
@@ -12,7 +13,6 @@ import {
   RecordGroup,
   RecordDisclosure,
   SearchField,
-  Toolbar,
   ListRow,
 } from "@flame/ui";
 import type { Inspection } from "../contracts/content";
@@ -24,13 +24,16 @@ import type { DocumentRead } from "./types";
 
 function StructuredContent({
   inspection,
+  locale,
   t,
 }: {
   inspection: Inspection;
+  locale: string;
   t: Translate;
 }) {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
+  const first = useRef<HTMLButtonElement>(null);
   const query = inlineContent(search).toLocaleLowerCase();
   const rows = inspection.items.filter(
     (item) =>
@@ -39,8 +42,14 @@ function StructuredContent({
         .toLocaleLowerCase()
         .includes(query),
   );
-  const pageSize = 25;
-  const shown = rows.slice(page * pageSize, (page + 1) * pageSize);
+  const { items: shown, controls } = resultPage({
+    items: rows,
+    page,
+    size: 25,
+    locale,
+    first,
+    onPageChange: setPage,
+  });
   return (
     <Disclosure summary={t("content.title")} keepMounted>
       <Metadata>{t("content.help")}</Metadata>
@@ -57,12 +66,13 @@ function StructuredContent({
         }}
       />
       <RecordGroup variant="list" hidden={!shown.length}>
-        {shown.map((item) => {
+        {shown.map((item, index) => {
           const preview = contentPreview(item.text);
           const identity = `${item.kind} · ${item.id}`;
           return (
             <ListRow key={item.id}>
               <RecordDisclosure
+                triggerRef={index === 0 ? first : undefined}
                 title={preview || identity}
                 description={preview ? identity : undefined}
               >
@@ -73,26 +83,11 @@ function StructuredContent({
         })}
       </RecordGroup>
       {!shown.length && <Metadata>{t("content.empty")}</Metadata>}
-      {(page > 0 || rows.length > (page + 1) * pageSize) && (
-        <Toolbar label={t("content.paging")}>
-          <Button
-            disabled={page === 0}
-            focusableWhenDisabled
-            onClick={() => setPage(page - 1)}
-            variant="ghost"
-          >
-            {t("previous")}
-          </Button>
-          <Button
-            disabled={rows.length <= (page + 1) * pageSize}
-            focusableWhenDisabled
-            onClick={() => setPage(page + 1)}
-            variant="ghost"
-          >
-            {t("next")}
-          </Button>
-        </Toolbar>
-      )}
+      <ResultPager
+        label={t("content.paging")}
+        labels={{ previous: t("previous"), next: t("next") }}
+        {...controls}
+      />
     </Disclosure>
   );
 }
@@ -197,7 +192,11 @@ export function Inspector({
               t={t}
             />
           </Disclosure>
-          <StructuredContent inspection={inspection.value} t={t} />
+          <StructuredContent
+            inspection={inspection.value}
+            t={t}
+            locale={locale}
+          />
           <RevisionEditor
             state={state}
             document={document}
