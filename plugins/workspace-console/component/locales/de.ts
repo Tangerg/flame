@@ -59,6 +59,8 @@ export const de: Record<keyof typeof en, string> = {
   previewSelection: "Auswahl anzeigen",
   previewOutput: "Sichtbare Ausgabe anzeigen",
   closeFind: "Suche schließen",
+  terminalControls: "Terminalsteuerung",
+  directory: "Arbeitsverzeichnis",
   terminal: "Terminal",
   browser: "Browser",
   choose: "Öffne eine Sitzung mit Arbeitsbereich.",

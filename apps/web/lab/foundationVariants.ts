@@ -127,6 +127,7 @@ export const foundationViews = {
   matches: { id: "matches", title: { en: "Matches", "zh-CN": "匹配项" } },
   forward: { id: "forward", title: { en: "Next only", "zh-CN": "只查下一个" } },
   withDetails: { id: "details", title: { en: "With details", "zh-CN": "附带信息" } },
+  withActions: { id: "actions", title: { en: "With actions", "zh-CN": "带操作" } },
   range: { id: "range", title: { en: "Several lines", "zh-CN": "多行" } },
   characters: { id: "characters", title: { en: "Part of a line", "zh-CN": "行内选段" } },
   pinnedPoint: { id: "selected-day", title: { en: "Selected day", "zh-CN": "已选日期" } },

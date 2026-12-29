@@ -2014,6 +2014,23 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationNavigation").then((module) => ({ default: module.ItemStepperExample })),
   },
   {
+    id: "context-bar",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "ContextBar", "zh-CN": "上下文栏 ContextBar" },
+    summary: {
+      en: "Change a location, inspect the full value of a short name and reach related actions.",
+      "zh-CN": "切换位置，查看短名称对应的完整值，使用右侧操作。",
+    },
+    group: groups.navigation,
+    source: "packages/ui/src/context-bar.tsx",
+    width: READING_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.editable, views.readOnly, views.wideName, views.withActions, views.empty],
+    load: () =>
+      import("./foundationNavigation").then((module) => ({ default: module.ContextBarExample })),
+  },
+  {
     id: "view-switcher",
     kind: "component",
     panel: "foundation",

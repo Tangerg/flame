@@ -97,6 +97,7 @@ promise settles.
 | Turn independent options on or off                   | `Switch`, or `ToggleButtonGroup` for a compact set                                                    | Each option's state                                                                     |
 | Close, pin or reorder open views                     | `ViewTabs`, `ViewTabs.List`, `Tabs.Panel`                                                             | Current view, open tabs, allowed commands and the focus target after the last tab       |
 | Open a view from an empty surface or menu            | `ViewLauncher` or `ViewMenu`                                                                          | Groups in priority order, a label, destinations and focus after opening                 |
+| Show where actions apply                             | `ContextBar` with `Item` and `Trigger`                                                                | Named values, full names when shortened, any choices and trailing actions               |
 | Choose a mode and confirm a change                   | `ModeMenu` with a `ToolButton` trigger                                                                | Applicable mode, choices, how to apply and what to announce                             |
 | Work in two open views at once                       | `SplitView`                                                                                           | Ordered items, the active and companion values, controls and a pane per item            |
 | Switch between open views in a narrow space          | `ViewSwitcher` adds a menu of all views when the buttons no longer fit                                | Full names, optional status, active view, group and menu labels                         |
@@ -404,6 +405,13 @@ before them, in `lists`. Choices that narrow the list are its children and take
 the next line. Those rarely used go in a `FilterMenu`, whose `label` says how
 many apply. Use `ChoiceMenu.Group` for mutually exclusive options and
 `FilterMenu.Toggle` for an independent filter.
+
+Use `ContextBar` to keep the current location, branch or other context
+beside the actions that depend on it. An `Item` with a distinct `fullValue`
+or clipped text can receive focus to reveal it. Short, complete values
+stay out of the tab order. Give an editable value a `Trigger` in a
+`ChoiceMenu` or a dialog opener. The menu affordance follows the trigger's
+popup type. Use `inset` to line up the contents with other tray rows.
 
 Use `ChoiceMenu` in a toolbar to switch one current view or version. The trigger
 shows its name. A short `detail` such as a revision is visible in the menu only.

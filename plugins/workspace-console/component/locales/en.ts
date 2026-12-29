@@ -55,6 +55,8 @@ export const en = {
   previewSelection: "Preview selection",
   previewOutput: "Preview visible output",
   closeFind: "Close find",
+  terminalControls: "Terminal controls",
+  directory: "Working directory",
   terminal: "Terminal",
   browser: "Browser",
   choose: "Open a session with a workspace to use this view.",

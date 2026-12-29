@@ -57,6 +57,8 @@ export const ko: Record<keyof typeof en, string> = {
   previewSelection: "선택 영역 미리 보기",
   previewOutput: "표시된 출력 미리 보기",
   closeFind: "찾기 닫기",
+  terminalControls: "터미널 작업",
+  directory: "작업 디렉터리",
   terminal: "터미널",
   browser: "브라우저",
   choose: "작업 공간이 있는 세션을 여세요.",

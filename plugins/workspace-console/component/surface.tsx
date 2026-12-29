@@ -24,7 +24,6 @@ import {
   radius,
   space,
   surface,
-  weight,
 } from "@flame/ui/tokens.stylex";
 import { catalogs } from "./catalogs";
 
@@ -43,20 +42,6 @@ export const styles = {
     alignItems: "center",
     flexWrap: "wrap",
     gap: space.s2,
-  },
-  directory: {
-    display: "flex",
-    alignItems: "center",
-    gap: space.s1_5,
-    flex: "1 1 10ch",
-    minWidth: 0,
-    fontWeight: weight.medium,
-  },
-  directoryName: {
-    minWidth: 0,
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-    whiteSpace: "nowrap",
   },
   terminal: {
     flex: "1 1 0",

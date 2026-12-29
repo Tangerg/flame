@@ -1,14 +1,20 @@
 import { useRef, useState } from "react";
+import { Folder, GitBranch, Pin, PinOff, Server } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
 import {
   Button,
   CellJump,
+  ChoiceMenu,
+  ContextBar,
+  FolderName,
+  Icon,
   ItemStepper,
   JumpRail,
   LocationLinks,
   PageLinks,
   PageOverview,
   PageStepper,
+  Tooltip,
   ViewSwitcher,
 } from "@flame/ui";
 import { leading, space } from "@flame/ui/tokens.stylex";
@@ -195,6 +201,82 @@ export function ItemStepperExample({ variant, locale, observe }: LabExampleProps
         observe("month", next);
       }}
     />
+  );
+}
+
+export function ContextBarExample({ variant, locale, observe }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const long = variant === views.wideName.id;
+  const actions = variant === views.withActions.id;
+  const [pinned, setPinned] = useState(false);
+  const [folder, setFolder] = useState<string | undefined>(
+    variant === views.empty.id ? undefined : long ? "east/estuary-migration-survey" : "west/photos",
+  );
+  const path = folder && "/survey/" + folder;
+  return (
+    <ContextBar
+      label={copy.contextPlace}
+      inset={!actions}
+      actions={
+        actions &&
+        folder && (
+          <Tooltip.Button
+            aria-label={(pinned ? copy.navUnpin : copy.glancePin).replace("{name}", folder)}
+            size="sm"
+            variant="ghost"
+            isIconOnly
+            onClick={() => {
+              setPinned(!pinned);
+              observe("pinned", !pinned);
+            }}
+          >
+            <Icon glyph={pinned ? PinOff : Pin} size="sm" />
+          </Tooltip.Button>
+        )
+      }
+    >
+      {folder && (variant === views.readOnly.id || actions) ? (
+        <ContextBar.Item icon={Folder} label={copy.folder} value={folder} fullValue={path} />
+      ) : (
+        <ChoiceMenu
+          label={copy.folder}
+          value={folder}
+          icon={Folder}
+          trigger={
+            <ContextBar.Trigger
+              icon={Folder}
+              title={path}
+              aria-label={
+                folder ? copy.contextChange.replace("{name}", folder) : copy.contextChoose
+              }
+              prompt={!folder}
+            >
+              {folder ? <FolderName suffix={folder} /> : copy.contextChoose}
+            </ContextBar.Trigger>
+          }
+          options={["west/photos", "east/photos", "east/estuary-migration-survey"].map((value) => ({
+            value,
+            label: value,
+            content: <FolderName suffix={value} />,
+            title: "/survey/" + value,
+          }))}
+          onValueChange={(value) => {
+            setFolder(value);
+            observe("folder", value);
+          }}
+        />
+      )}
+      {folder && !actions && (
+        <ContextBar.Item
+          icon={GitBranch}
+          label={copy.contextBranch}
+          value={long ? "survey/estuary-winter-observations/photographs" : "main"}
+        />
+      )}
+      {long && (
+        <ContextBar.Item icon={Server} label={copy.contextServer} value="field-station.local" />
+      )}
+    </ContextBar>
   );
 }
 
