@@ -167,6 +167,7 @@ func (l *runtimeLifetime) joinWork(ownerCtx context.Context, components []shutdo
 
 func (l *runtimeLifetime) drainRunEffects(ownerCtx context.Context) error {
 	drainCtx, cancelDrain := context.WithTimeout(ownerCtx, runEffectDrainTimeout)
+	// Effects that outlast the drain are canceled and awaited below.
 	_ = l.runEffectTasks.Drain(drainCtx)
 	cancelDrain()
 	l.runEffectTasks.Cancel()

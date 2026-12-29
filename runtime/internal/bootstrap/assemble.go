@@ -78,17 +78,17 @@ func buildAssemblyCore(
 	if err != nil {
 		return nil, fmt.Errorf("runtime: goal run settler: %w", err)
 	}
-	sessionParts, err := assembleSessions(cfg, policy, workspaceServices, execution)
+	sessionParts, err := buildSessionComposition(cfg, policy, workspaceServices, execution)
 	if err != nil {
 		return nil, err
 	}
 	retirer, admissionGate, sessionStores := sessionParts.retirer, sessionParts.admissions, sessionParts.stores
 	sessionCoordinator, goalMutations := sessionParts.coordinator, sessionParts.goalMutations
-	readServices, err := assembleReadServices(cfg, lifetime, workspaceServices, execution, sessionStores, admissionGate, policy.invalidations.publish)
+	readServices, err := buildReadServices(cfg, lifetime, workspaceServices, execution, sessionStores, admissionGate, policy.invalidations.publish)
 	if err != nil {
 		return nil, err
 	}
-	runUseCases, err := assembleRuns(cfg, lifetime, policy, workspaceServices, execution, runFoundation{
+	runUseCases, err := buildRunComposition(cfg, lifetime, policy, workspaceServices, execution, runFoundation{
 		sessions: sessionCoordinator, queries: readServices.queries, admissions: admissionGate, fileChanges: fileChanges.publish,
 	})
 	if err != nil {
@@ -102,7 +102,7 @@ func buildAssemblyCore(
 		return nil, fmt.Errorf("runtime: construct tool catalog: %w", err)
 	}
 
-	coordinators, err := assembleIntegrations(cfg, lifetime, policy, execution)
+	coordinators, err := buildIntegrationComposition(cfg, lifetime, policy, execution)
 	if err != nil {
 		return nil, err
 	}
@@ -131,7 +131,7 @@ func buildAssemblyCore(
 	}
 	execution.tools.tools.Resolver.UseCreateGoalTool(createGoalTool)
 
-	recoveryPersistence, ownershipRecovery, err := assembleBootRecovery(cfg, execution, runUseCases.cancellations, admissionGate, goalDriver, policy)
+	recoveryPersistence, ownershipRecovery, err := buildBootRecovery(cfg, execution, runUseCases.cancellations, admissionGate, goalDriver, policy)
 	if err != nil {
 		return nil, err
 	}
@@ -228,7 +228,7 @@ func buildAssemblyCore(
 	return host, nil
 }
 
-type sessionAssembly struct {
+type sessionComposition struct {
 	retirer       *sessions.ResourceRetirer
 	admissions    *ownership.Gate
 	stores        *persistence.SessionStores
@@ -236,10 +236,10 @@ type sessionAssembly struct {
 	goalMutations *goals.SessionMutations
 }
 
-func assembleSessions(cfg assemblyConfig, policy policyComposition, workspaceServices workspaceComposition, execution executionComposition) (sessionAssembly, error) {
+func buildSessionComposition(cfg assemblyConfig, policy policyComposition, workspaceServices workspaceComposition, execution executionComposition) (sessionComposition, error) {
 	retirer, err := sessions.NewResourceRetirer(cfg.stores.ResourceRetirements, sessionResourceCleanups(workspaceServices.checkpoints, execution.isolation)...)
 	if err != nil {
-		return sessionAssembly{}, fmt.Errorf("runtime: session resource retirement: %w", err)
+		return sessionComposition{}, fmt.Errorf("runtime: session resource retirement: %w", err)
 	}
 	workspacePaths := workspaceadapter.Resolver{}
 	admissionGate, err := ownership.NewGate(ownership.GateConfig{
@@ -247,7 +247,7 @@ func assembleSessions(cfg assemblyConfig, policy policyComposition, workspaceSer
 		SettleRetirement: retirer.SettleSession, WorkspaceRollbackPending: cfg.stores.WorkspaceMutations.SessionPending,
 	})
 	if err != nil {
-		return sessionAssembly{}, fmt.Errorf("runtime: session admission: %w", err)
+		return sessionComposition{}, fmt.Errorf("runtime: session admission: %w", err)
 	}
 	sessionStores := cfg.stores.SessionStores()
 	sessionDependencies := sessions.Dependencies{
@@ -283,25 +283,25 @@ func assembleSessions(cfg assemblyConfig, policy policyComposition, workspaceSer
 	sessionDependencies.Goals = goalMutations
 	sessionCoordinator, err := sessions.New(sessionDependencies)
 	if err != nil {
-		return sessionAssembly{}, fmt.Errorf("runtime: construct session coordinator: %w", err)
+		return sessionComposition{}, fmt.Errorf("runtime: construct session coordinator: %w", err)
 	}
-	return sessionAssembly{retirer: retirer, admissions: admissionGate, stores: sessionStores, coordinator: sessionCoordinator, goalMutations: goalMutations}, nil
+	return sessionComposition{retirer: retirer, admissions: admissionGate, stores: sessionStores, coordinator: sessionCoordinator, goalMutations: goalMutations}, nil
 }
 
-type integrationAssembly struct {
+type integrationComposition struct {
 	mcp      *mcpapp.Coordinator
 	plugins  *plugins.Coordinator
 	bindings *plugins.Bindings
 }
 
-func assembleIntegrations(cfg assemblyConfig, lifetime *runtimeLifetime, policy policyComposition, execution executionComposition) (integrationAssembly, error) {
+func buildIntegrationComposition(cfg assemblyConfig, lifetime *runtimeLifetime, policy policyComposition, execution executionComposition) (integrationComposition, error) {
 	mcpCoordinator, err := mcpapp.New(mcpapp.Config{
 		Connector:     policy.framework.connector,
 		Connections:   execution.tools.mcp,
 		Invalidations: policy.invalidations.publish,
 	})
 	if err != nil {
-		return integrationAssembly{}, fmt.Errorf("runtime: construct MCP coordinator: %w", err)
+		return integrationComposition{}, fmt.Errorf("runtime: construct MCP coordinator: %w", err)
 	}
 	lifetime.mcpCoordinator = mcpCoordinator
 	pluginBindings, err := plugins.NewBindings(plugins.BindingsConfig{Connector: mcpCoordinator, Backends: policy.framework.backends,
@@ -311,17 +311,17 @@ func assembleIntegrations(cfg assemblyConfig, lifetime *runtimeLifetime, policy 
 		Publish: policy.invalidations.publish,
 	})
 	if err != nil {
-		return integrationAssembly{}, err
+		return integrationComposition{}, err
 	}
 
 	pluginCoordinator, err := plugins.New(lifetime.context, policy.framework.definitions, cfg.stores.Installations, cfg.stores.PluginReleases, policy.packages, policy.framework.catalogs, mcpCoordinator, policy.framework.backends, pluginBindings, cfg.stores.Transactor, policy.invalidations.publish)
 	if err != nil {
-		return integrationAssembly{}, err
+		return integrationComposition{}, err
 	}
-	return integrationAssembly{mcp: mcpCoordinator, plugins: pluginCoordinator, bindings: pluginBindings}, nil
+	return integrationComposition{mcp: mcpCoordinator, plugins: pluginCoordinator, bindings: pluginBindings}, nil
 }
 
-func assembleBootRecovery(cfg assemblyConfig, execution executionComposition, cancellations *runs.Cancellations, admissionGate *ownership.Gate, goalDriver *goals.Driver, policy policyComposition) (*persistence.RecoveryStore, *ownership.RecoveryCoordinator, error) {
+func buildBootRecovery(cfg assemblyConfig, execution executionComposition, cancellations *runs.Cancellations, admissionGate *ownership.Gate, goalDriver *goals.Driver, policy policyComposition) (*persistence.RecoveryStore, *ownership.RecoveryCoordinator, error) {
 	recoveryPersistence := cfg.stores.Recovery()
 	bootRecovery, err := runs.NewRecovery(
 		recoveryPersistence,

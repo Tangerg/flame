@@ -10,18 +10,18 @@ import (
 
 var errClosed = errors.New("mcp: closed")
 
-var ErrInvalidServerConfiguration = errors.New("mcp: invalid MCP server configuration")
+var ErrInvalidServerConfiguration = errors.New("mcp: invalid server configuration")
 
 var ErrServerBusy = errors.New("mcp: server has an unfinished operation")
-var ErrUnknownServer = errors.New("mcp: unknown MCP server")
+var ErrUnknownServer = errors.New("mcp: unknown server")
 
-var ErrServerAlreadyExists = errors.New("mcp: MCP server already exists")
+var ErrServerAlreadyExists = errors.New("mcp: server already exists")
 
-var ErrServerDisabled = errors.New("mcp: MCP server is disabled")
+var ErrServerDisabled = errors.New("mcp: server is disabled")
 
 var ErrDirectoryRevisionConflict = errors.New("mcp: server configuration changed after it was read")
 
-var ErrAuthorizationAttemptNotFound = errors.New("mcp: MCP authorization attempt not found")
+var ErrAuthorizationAttemptNotFound = errors.New("mcp: authorization attempt not found")
 
 var ErrAuthorizationUnsupported = errors.New("mcp: interactive authorization requires a Streamable HTTP server without static authorization")
 

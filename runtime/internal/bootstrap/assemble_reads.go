@@ -23,7 +23,7 @@ type readServices struct {
 	feedback           *feedback.Recorder
 }
 
-func assembleReadServices(
+func buildReadServices(
 	cfg assemblyConfig,
 	lifetime *runtimeLifetime,
 	workspaceServices workspaceComposition,

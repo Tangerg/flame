@@ -27,14 +27,14 @@ type runFoundation struct {
 	fileChanges func(workspace.FileChangeNotice)
 }
 
-func assembleRuns(
+func buildRunComposition(
 	cfg assemblyConfig,
 	lifetime *runtimeLifetime,
 	policy policyComposition,
 	workspaceServices workspaceComposition,
 	composition executionComposition,
 	foundation runFoundation,
-) (composedRuns, error) {
+) (runComposition, error) {
 	var err error
 	runEffectTasks := &taskgroup.Group{}
 	lifetime.runEffectTasks = runEffectTasks
@@ -69,13 +69,13 @@ func assembleRuns(
 	runSegmentConfig.CommandAcceptances = cfg.stores.CommandAcceptances
 	runSegmentConfig.ActorAuthority, err = plugins.NewRunActorAdmission(cfg.stores.Installations)
 	if err != nil {
-		return composedRuns{}, err
+		return runComposition{}, err
 	}
 	runSegmentConfig.RememberedRules = cfg.stores.ApprovalRules
 	runSegmentConfig.AcceptedContinuations = cfg.stores.AcceptedContinuations
 	runSegmentEffects, err := segment.New(runSegmentConfig)
 	if err != nil {
-		return composedRuns{}, fmt.Errorf("runtime: construct run-segment effects: %w", err)
+		return runComposition{}, fmt.Errorf("runtime: construct run-segment effects: %w", err)
 	}
 	runFinalizer, err := segment.NewFinalizer(segment.FinalizerConfig{
 		Checkpoints:   workspaceServices.checkpoints,
@@ -83,7 +83,7 @@ func assembleRuns(
 		Tasks:         runEffectTasks,
 	})
 	if err != nil {
-		return composedRuns{}, fmt.Errorf("runtime: construct run finalizer: %w", err)
+		return runComposition{}, fmt.Errorf("runtime: construct run finalizer: %w", err)
 	}
 	sessionNamer, err := segment.NewSessionNamer(segment.SessionNamerConfig{
 		Titles:   foundation.sessions,
@@ -91,7 +91,7 @@ func assembleRuns(
 		Tasks:    runEffectTasks,
 	})
 	if err != nil {
-		return composedRuns{}, fmt.Errorf("runtime: construct session namer: %w", err)
+		return runComposition{}, fmt.Errorf("runtime: construct session namer: %w", err)
 	}
 	runSegmentDependencies := runs.SegmentDependencies{
 		Observations: composition.executor,
@@ -154,40 +154,40 @@ func assembleRuns(
 		Admissions:                         foundation.admissions,
 	}
 	openingDependencies.Isolation = composition.isolation
-	return composeRuns(runDependencies, openingDependencies, cancellationDependencies, runSegmentDependencies)
+	return newRunComposition(runDependencies, openingDependencies, cancellationDependencies, runSegmentDependencies)
 }
 
-type composedRuns struct {
+type runComposition struct {
 	coordinator   *runs.Coordinator
 	openings      *runs.Openings
 	cancellations *runs.Cancellations
 	segments      *runs.Segments
 }
 
-func composeRuns(
+func newRunComposition(
 	deps runs.Dependencies,
 	openingDeps runs.OpeningDependencies,
 	cancellationDeps runs.CancellationDependencies,
 	segmentDeps runs.SegmentDependencies,
-) (composedRuns, error) {
+) (runComposition, error) {
 	segments, err := runs.NewSegments(segmentDeps)
 	if err != nil {
-		return composedRuns{}, fmt.Errorf("runtime: construct run segments: %w", err)
+		return runComposition{}, fmt.Errorf("runtime: construct run segments: %w", err)
 	}
 	deps.Segments, openingDeps.Segments, cancellationDeps.Segments = segments, segments, segments
 	coordinator, err := runs.NewCoordinator(deps)
 	if err != nil {
-		return composedRuns{}, fmt.Errorf("runtime: construct run coordinator: %w", err)
+		return runComposition{}, fmt.Errorf("runtime: construct run coordinator: %w", err)
 	}
 	openings, err := runs.NewOpenings(openingDeps)
 	if err != nil {
-		return composedRuns{}, fmt.Errorf("runtime: construct run openings: %w", err)
+		return runComposition{}, fmt.Errorf("runtime: construct run openings: %w", err)
 	}
 	cancellations, err := runs.NewCancellations(cancellationDeps)
 	if err != nil {
-		return composedRuns{}, fmt.Errorf("runtime: construct run cancellations: %w", err)
+		return runComposition{}, fmt.Errorf("runtime: construct run cancellations: %w", err)
 	}
-	return composedRuns{coordinator: coordinator, openings: openings, cancellations: cancellations, segments: segments}, nil
+	return runComposition{coordinator: coordinator, openings: openings, cancellations: cancellations, segments: segments}, nil
 }
 
 type startupRunPhase uint8
