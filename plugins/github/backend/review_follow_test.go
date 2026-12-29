@@ -59,7 +59,7 @@ func newFollowFixture(t *testing.T) *followFixture {
 	return f
 }
 
-func reviewGitFixture(t *testing.T) (string, [3]string, string) {
+func reviewGitFixture(t *testing.T) (base string, heads [3]string, origin string) {
 	t.Helper()
 	repo := t.TempDir()
 	remotes := t.TempDir()
@@ -98,8 +98,8 @@ printf 'temporary mutation\n' > main.go
 		git("commit", "--quiet", "-m", strings.TrimSpace(text))
 		return git("rev-parse", "HEAD")
 	}
-	base := commit("Base.")
-	heads := [3]string{commit("Revision A."), commit("Revision B. "), commit("Revision C.")}
+	base = commit("Base.")
+	heads = [3]string{commit("Revision A."), commit("Revision B. "), commit("Revision C.")}
 	git("clone", "--quiet", "--bare", "--", repo, filepath.Join(remotes, "owner", "repo.git"))
 	return base, heads, (&url.URL{Scheme: "file", Path: remotes}).String()
 }

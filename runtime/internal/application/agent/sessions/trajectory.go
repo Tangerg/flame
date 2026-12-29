@@ -93,11 +93,11 @@ func (c *QueryCoordinator) WalkTrajectory(ctx context.Context, f TrajectoryFilte
 			return err
 		}
 		if export {
-			n, size, err := c.sessions.TrajectoryExportSize(ctx, f.SessionID)
+			records, bytes, err := c.sessions.TrajectoryExportSize(ctx, f.SessionID)
 			if err != nil {
 				return err
 			}
-			if n > MaximumTrajectoryExportRecords || size > MaximumTrajectoryExportBytes {
+			if records > MaximumTrajectoryExportRecords || bytes > MaximumTrajectoryExportBytes {
 				return ErrExportTooLarge
 			}
 		}

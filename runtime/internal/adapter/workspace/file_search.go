@@ -197,12 +197,11 @@ func (g *workspaceGrep) scanPath(logical string) (bool, error) {
 	return true, g.merge(fileResult)
 }
 
-func (g *workspaceGrep) retentionBudget() (int, int) {
+func (g *workspaceGrep) retentionBudget() (matches, bytes int) {
 	if !g.collectMatches {
 		return 0, 0
 	}
-	return g.plan.Limit - len(g.result.Matches),
-		workspace.MaxGrepResultBytes - g.retainedBytes
+	return g.plan.Limit - len(g.result.Matches), workspace.MaxGrepResultBytes - g.retainedBytes
 }
 
 func (g *workspaceGrep) merge(fileResult grepFileResult) error {

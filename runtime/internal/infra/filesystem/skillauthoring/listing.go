@@ -109,12 +109,12 @@ func ensureManagedSkillCapacity(root *os.Root) error {
 	return nil
 }
 
-func managedSkillNames(root *os.Root) ([]string, []string, error) {
-	active, err := managedSkillNamesAt(root, ".")
+func managedSkillNames(root *os.Root) (active, archived []string, err error) {
+	active, err = managedSkillNamesAt(root, ".")
 	if err != nil {
 		return nil, nil, err
 	}
-	archived, err := managedSkillNamesAt(root, archivedSubdir)
+	archived, err = managedSkillNamesAt(root, archivedSubdir)
 	if err != nil {
 		return nil, nil, err
 	}

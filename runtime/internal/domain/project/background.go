@@ -75,7 +75,7 @@ type BackgroundSource struct {
 	extension.ContributionSource
 }
 
-func DailyWindow(now time.Time) (time.Time, time.Time) {
-	start := now.UTC().Truncate(24 * time.Hour)
+func DailyWindow(now time.Time) (start, end time.Time) {
+	start = now.UTC().Truncate(24 * time.Hour)
 	return start, start.Add(24 * time.Hour)
 }

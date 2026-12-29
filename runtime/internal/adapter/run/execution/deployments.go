@@ -224,9 +224,7 @@ func deferredCatalogMessage(manifest toolset.Manifest) []chat.Message {
 	return []chat.Message{runtimeContextMessage(RuntimeContextDeferredTools, catalog)}
 }
 
-func (i *interactionDeploymentBuilder) layerIdentity(
-	depth int,
-) (tool.Group, string, string) {
+func (i *interactionDeploymentBuilder) layerIdentity(depth int) (group tool.Group, name, description string) {
 	if depth == 0 {
 		return tool.GroupRoot, interactionDefinitionName, interactionDefinitionDescription
 	}

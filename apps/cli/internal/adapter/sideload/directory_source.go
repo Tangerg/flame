@@ -225,7 +225,7 @@ func compilePlugin(ctx context.Context, directory, manifestPath string, manifest
 }
 
 func resolveEntry(ctx context.Context, directory, entry string) (executableSource, string, error) {
-	entry, expected, err := validateEntryPath(directory, entry)
+	expected, err := entryPath(directory, entry)
 	if err != nil {
 		return executableSource{}, "", err
 	}
@@ -243,16 +243,16 @@ func resolveEntry(ctx context.Context, directory, entry string) (executableSourc
 	return source, executable.Directory, nil
 }
 
-func validateEntryPath(directory, entry string) (string, string, error) {
+func entryPath(directory, entry string) (string, error) {
 	if entry == "" || filepath.IsAbs(entry) || strings.Contains(entry, `\`) {
-		return "", "", fmt.Errorf("entry %q must be a relative slash-separated path", entry)
+		return "", fmt.Errorf("entry %q must be a relative slash-separated path", entry)
 	}
 	expected := filepath.Clean(filepath.Join(directory, filepath.FromSlash(entry)))
 	safe := filepath.Clean(pathologize.Join(directory, entry))
 	if safe != expected {
-		return "", "", fmt.Errorf("entry %q contains unsafe path segments", entry)
+		return "", fmt.Errorf("entry %q contains unsafe path segments", entry)
 	}
-	return entry, expected, nil
+	return expected, nil
 }
 
 func compileCommands(

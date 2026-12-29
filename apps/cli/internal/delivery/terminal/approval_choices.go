@@ -59,9 +59,9 @@ func newApprovalChoices(
 
 // caption keeps the numbers aligned across the choices. Once the full
 // labels no longer fit, the selected scope moves to the frame.
-func (c *approvalChoices) caption(row, width int, mark string) (string, string) {
+func (c *approvalChoices) caption(row, width int, mark string) (verdict, scope string) {
 	item, _ := c.At(row)
-	verdict, scope := item.label(c.edited)
+	verdict, scope = item.label(c.edited)
 	prefix := mark + " " + numberedLabel(row, "")
 	whole, numbered := true, true
 	for _, option := range c.Items() {

@@ -32,7 +32,7 @@ type queryTranscriptReader interface {
 type querySessionReader interface {
 	Get(context.Context, identity.SessionID) (session.Session, error)
 	HistoryID(context.Context, identity.SessionID) (string, error)
-	TrajectoryExportSize(context.Context, identity.SessionID) (int64, int64, error)
+	TrajectoryExportSize(context.Context, identity.SessionID) (records, bytes int64, err error)
 	PageTrajectory(context.Context, TrajectoryFilter, *TrajectoryPosition, int) ([]TrajectoryEntry, bool, error)
 	Exists(ctx context.Context, sessionID identity.SessionID) (bool, error)
 }

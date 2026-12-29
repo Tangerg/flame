@@ -43,22 +43,21 @@ func (r *RunStore) RecordProjectBackground(ctx context.Context, draft run.Draft,
 	})
 }
 
-func backgroundAvailability(ctx context.Context, db framesqlite.Executor, id identity.ProjectID, now time.Time) (project.BackgroundPolicy, int, int, error) {
-	policy := project.DefaultBackgroundPolicy()
-	err := db.QueryRowContext(ctx, `SELECT revision, paused, max_active, max_daily_runs
+func backgroundAvailability(ctx context.Context, db framesqlite.Executor, id identity.ProjectID, now time.Time) (policy project.BackgroundPolicy, active, admittedToday int, err error) {
+	policy = project.DefaultBackgroundPolicy()
+	err = db.QueryRowContext(ctx, `SELECT revision, paused, max_active, max_daily_runs
 		FROM project_background_policy WHERE project_id = ?`, id).
 		Scan(&policy.Revision, &policy.Paused, &policy.MaxActive, &policy.MaxDailyRuns)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return policy, 0, 0, err
 	}
 	start, end := project.DailyWindow(now)
-	var active, admitted int
 	err = db.QueryRowContext(ctx, `SELECT
 		COUNT(CASE WHEN r.outcome = '' THEN 1 END),
 		COUNT(CASE WHEN b.admitted_at >= ? AND b.admitted_at < ? THEN 1 END)
 		FROM project_background_runs b LEFT JOIN runs r ON b.retired_ending IS NULL AND r.run_id = b.run_id
-		WHERE b.project_id = ?`, start.UnixNano(), end.UnixNano(), id).Scan(&active, &admitted)
-	return policy, active, admitted, err
+		WHERE b.project_id = ?`, start.UnixNano(), end.UnixNano(), id).Scan(&active, &admittedToday)
+	return policy, active, admittedToday, err
 }
 
 func (s *ProjectStore) Background(ctx context.Context, id identity.ProjectID, now time.Time, read projects.BackgroundRead) (projects.BackgroundActivity, error) {

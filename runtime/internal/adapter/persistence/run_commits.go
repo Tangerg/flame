@@ -63,7 +63,7 @@ func newRunCommitMarker(sessionID identity.SessionID, runID identity.RunID, segm
 	return &runCommitMarker{segmentID: segmentID, commitID: commitID}, nil
 }
 
-func (r *runCommitMarker) databaseValues() (string, string) {
+func (r *runCommitMarker) databaseValues() (segmentID, commitID string) {
 	if r == nil {
 		return "", ""
 	}

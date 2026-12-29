@@ -136,27 +136,27 @@ func (s *Server) readContent(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func singleRange(value string, size int) (int, int, bool) {
+func singleRange(value string, size int) (first, last int, valid bool) {
 	span, ok := strings.CutPrefix(value, "bytes=")
-	first, last, hasDash := strings.Cut(span, "-")
+	from, to, hasDash := strings.Cut(span, "-")
 	if !ok || !hasDash || size == 0 {
 		return 0, 0, false
 	}
-	if first == "" {
-		length, err := strconv.ParseUint(last, 10, 63)
+	if from == "" {
+		length, err := strconv.ParseUint(to, 10, 63)
 		if err != nil || length == 0 {
 			return 0, 0, false
 		}
 		return size - int(min(length, uint64(size))), size - 1, true
 	}
-	start, err := strconv.ParseUint(first, 10, 63)
+	start, err := strconv.ParseUint(from, 10, 63)
 	if err != nil || start >= uint64(size) {
 		return 0, 0, false
 	}
-	if last == "" {
+	if to == "" {
 		return int(start), size - 1, true
 	}
-	end, err := strconv.ParseUint(last, 10, 63)
+	end, err := strconv.ParseUint(to, 10, 63)
 	if err != nil || start > end {
 		return 0, 0, false
 	}

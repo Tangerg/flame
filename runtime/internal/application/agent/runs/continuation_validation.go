@@ -99,9 +99,9 @@ func (p Pending) parkedTree(values []run.Run) (run.Tree, map[identity.RunID]run.
 	return tree, active, err
 }
 
-func indexParkedRuns(values []run.Run) (map[identity.RunID]run.Run, map[identity.RunID]run.Run, error) {
-	all := make(map[identity.RunID]run.Run, len(values))
-	active := make(map[identity.RunID]run.Run)
+func indexParkedRuns(values []run.Run) (all, active map[identity.RunID]run.Run, err error) {
+	all = make(map[identity.RunID]run.Run, len(values))
+	active = make(map[identity.RunID]run.Run)
 	for index, value := range values {
 		if value.ID().IsZero() {
 			return nil, nil, fmt.Errorf("run[%d] was never constructed", index)

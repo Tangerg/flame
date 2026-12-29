@@ -136,7 +136,7 @@ func (s *Store) requireSettledMove(ctx context.Context) error {
 	return nil
 }
 
-func movePaths(name string, to skills.Lifecycle) (string, string) {
+func movePaths(name string, to skills.Lifecycle) (source, destination string) {
 	active, archived := name, archiveDir(name)
 	if to == skills.Active {
 		return archived, active

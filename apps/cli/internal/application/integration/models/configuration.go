@@ -75,7 +75,7 @@ func (r Role) Kind() RoleKind { return r.kind }
 
 func (r Role) Configured() bool { return r.mode == configuredRole }
 
-func (r Role) ProviderModel() (string, string, bool) {
+func (r Role) ProviderModel() (provider, model string, configured bool) {
 	return r.selection.Provider(), r.selection.Model(), r.mode == configuredRole
 }
 

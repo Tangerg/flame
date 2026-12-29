@@ -64,7 +64,7 @@ func (c *Compactor) summarize(ctx context.Context, msgs []chat.Message) (string,
 	}
 }
 
-func splitTranscript(text string) (string, string) {
+func splitTranscript(text string) (left, right string) {
 	at := len(text) / 2
 	if newline := strings.LastIndexByte(text[at/2:at], '\n'); newline >= 0 {
 		at = at/2 + newline + 1

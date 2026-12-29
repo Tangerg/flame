@@ -55,7 +55,7 @@ func TestGoalRecoversUnsettledRunBoundary(t *testing.T) {
 	})
 }
 
-func recoverUnsettledGoal(t *testing.T, attempted <-chan struct{}, cancelWaiting bool) (*protocol.SessionView, *protocol.SessionView) {
+func recoverUnsettledGoal(t *testing.T, attempted <-chan struct{}, cancelWaiting bool) (before, after *protocol.SessionView) {
 	t.Helper()
 	home := disttest.TempDirectory(t)
 	t.Setenv("FLAME_HOME", home)
@@ -84,7 +84,7 @@ func recoverUnsettledGoal(t *testing.T, attempted <-chan struct{}, cancelWaiting
 	close(model.releaseFirstCall)
 	waitForSignal(t, attempted, "the original Goal pause attempt")
 	request := protocol.GetSessionSnapshotRequest{SessionID: created.ID}
-	before, err := api.query[*protocol.SessionView](ctx, "sessions.snapshot", request)
+	before, err = api.query[*protocol.SessionView](ctx, "sessions.snapshot", request)
 	if err != nil || before.Info.Current.Goal == nil || before.Info.Current.Goal.Status != protocol.GoalActive ||
 		before.Info.Activity != protocol.SessionStatusWaiting ||
 		len(before.Requests) != 1 {
@@ -99,7 +99,7 @@ func recoverUnsettledGoal(t *testing.T, attempted <-chan struct{}, cancelWaiting
 	questionCrashDatabase(t, home, `DROP TRIGGER refuse_goal_pause`)
 
 	_, recovered, _ := openProtocolRuntime(t, newReplyStub("resume the original question"))
-	after, err := recovered.query[*protocol.SessionView](ctx, "sessions.snapshot", request)
+	after, err = recovered.query[*protocol.SessionView](ctx, "sessions.snapshot", request)
 	if err != nil {
 		t.Fatal(err)
 	}

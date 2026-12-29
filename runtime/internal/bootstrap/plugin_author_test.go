@@ -270,9 +270,9 @@ func withheldResult[T any](t *testing.T, evidence string) T {
 	return *captured.Response.Result
 }
 
-func probeFirstParty(t *testing.T, name string, fault messageFault) (string, string) {
+func probeFirstParty(t *testing.T, name string, fault messageFault) (source, evidence string) {
 	t.Helper()
-	source := filepath.Join(t.TempDir(), name)
+	source = filepath.Join(t.TempDir(), name)
 	if err := os.CopyFS(source, os.DirFS(filepath.Join(firstPartyPackages, name))); err != nil {
 		t.Fatal(err)
 	}

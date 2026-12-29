@@ -170,13 +170,13 @@ func constantNames(file *ast.File) iter.Seq[*ast.Ident] {
 	}
 }
 
-func localStringConstant(pkg *packages.Package, name *ast.Ident) (string, string, bool) {
-	value, ok := pkg.TypesInfo.Defs[name].(*types.Const)
-	if !ok || value.Val().Kind() != constant.String {
+func localStringConstant(pkg *packages.Package, name *ast.Ident) (typeName, text string, ok bool) {
+	value, isConstant := pkg.TypesInfo.Defs[name].(*types.Const)
+	if !isConstant || value.Val().Kind() != constant.String {
 		return "", "", false
 	}
-	named, ok := types.Unalias(value.Type()).(*types.Named)
-	if !ok || named.Obj().Pkg() != pkg.Types {
+	named, isNamed := types.Unalias(value.Type()).(*types.Named)
+	if !isNamed || named.Obj().Pkg() != pkg.Types {
 		return "", "", false
 	}
 	return named.Obj().Name(), constant.StringVal(value.Val()), true

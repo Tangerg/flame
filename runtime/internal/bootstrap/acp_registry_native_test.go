@@ -390,7 +390,7 @@ func waitACP(t *testing.T, read func() nativeACPSession, phase string, ready fun
 	}
 }
 
-func preparePiRegistryFixture(t *testing.T, adapter, pi string) (string, string, <-chan struct{}) {
+func preparePiRegistryFixture(t *testing.T, adapter, pi string) (work, launcher string, pending <-chan struct{}) {
 	t.Helper()
 	base, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
@@ -400,12 +400,12 @@ func preparePiRegistryFixture(t *testing.T, adapter, pi string) (string, string,
 	if err != nil || !filepath.IsAbs(adapter) || !filepath.IsAbs(pi) {
 		t.Fatalf("Pi native test requires Node and absolute executables: %v", err)
 	}
-	pending := make(chan struct{}, 1)
+	asked := make(chan struct{}, 1)
 	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
-		servePiFixture(t, pending, w, request)
+		servePiFixture(t, asked, w, request)
 	}))
 	t.Cleanup(provider.Close)
-	work := filepath.Join(base, "work")
+	work = filepath.Join(base, "work")
 	piDir := filepath.Join(base, ".pi", "agent")
 	extensions := filepath.Join(piDir, "extensions")
 	for _, dir := range []string{work, extensions} {
@@ -414,7 +414,7 @@ func preparePiRegistryFixture(t *testing.T, adapter, pi string) (string, string,
 		}
 	}
 	quote := func(value string) string { return "'" + strings.ReplaceAll(value, "'", "'\\''") + "'" }
-	launcher := filepath.Join(base, "pi-acp-fixture")
+	launcher = filepath.Join(base, "pi-acp-fixture")
 	for path, body := range map[string]string{
 		launcher: "#!/bin/sh\nexec env -i PATH=" + quote(filepath.Dir(node)+":/usr/bin:/bin") + " HOME=" + quote(base) +
 			" PI_OFFLINE=1 PI_CODING_AGENT_DIR=" + quote(piDir) + " PI_ACP_PI_COMMAND=" + quote(pi) + " " + quote(adapter) + " \"$@\"\n",
@@ -436,7 +436,7 @@ func preparePiRegistryFixture(t *testing.T, adapter, pi string) (string, string,
 			t.Fatal(err)
 		}
 	}
-	return work, launcher, pending
+	return work, launcher, asked
 }
 
 func servePiFixture(t *testing.T, pending chan<- struct{}, w http.ResponseWriter, request *http.Request) {

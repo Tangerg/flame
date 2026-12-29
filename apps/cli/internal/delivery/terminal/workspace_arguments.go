@@ -74,7 +74,7 @@ func (c *commandOptionCursor) PositiveInt(option string) (int, error) {
 
 func (c *commandOptionCursor) Rest() string { return strings.TrimSpace(c.remaining) }
 
-func nextCommandToken(value string) (string, string) {
+func nextCommandToken(value string) (token, rest string) {
 	value = strings.TrimSpace(value)
 	if value == "" {
 		return "", ""
