@@ -521,11 +521,16 @@ capabilities without changing the Runtime [preview contract](../../runtime/READM
 or the stored Markdown format. Older clients cannot display the new
 catalog options. Upgrade clients and installed plugins together.
 
-An installation on 18.x needs explicit review for the new major
-version. Use the [plugin manager](../../apps/cli/README.md#upload-and-enable-a-release)
-to stage the 19.x release, inspect the candidate and select its digest.
-Selection pins that release. Restore distribution management if the
-installation should follow bundled updates again.
+An installation on 18.x stays on that release until you review the new
+major version. To keep following [bundled updates](../../runtime/README.md#first-party-initialization),
+use the plugin manager's update from the distribution catalog. Review
+the 19.x candidate and select its digest. If the current plugin is in
+use, finish the active work and check the selection and staged digest
+again before switching.
+
+Selecting a [manually uploaded ZIP](../../apps/cli/README.md#upload-and-enable-a-release)
+pins the installation. Even an identical ZIP lacks the catalog provenance
+required for distribution management.
 
 A follow-up uses the standard `userMessage` argument and puts submitted
 fields directly in `context`. Use `resetDraft()` for a local reset.
