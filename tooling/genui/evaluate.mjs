@@ -1,8 +1,10 @@
 import { createReadStream } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { createInterface } from "node:readline";
 import { markdownFences } from "../../apps/web/src/features/chat/message/ui/markdown/markdownFences.ts";
 import { cases } from "./cases.mjs";
 import { compare, summarize } from "./report.mjs";
+import { modelTiming, skillTiming, skillTool } from "./timing.mjs";
 
 const [mode, id, edits] = process.argv.slice(2);
 const task = cases.find(([key]) => key === id);
@@ -11,7 +13,7 @@ if (mode === "--list") {
     console.log([key, expected, setup].filter(Boolean).join("\t"));
 } else if (
   mode === "--summary" ||
-  (["--compare", "--compare-history"].includes(mode) && id)
+  (["--compare", "--compare-history", "--with-trajectory"].includes(mode) && id)
 ) {
   async function reports(input) {
     const rows = [];
@@ -21,22 +23,28 @@ if (mode === "--list") {
     return rows;
   }
   const current = await reports(process.stdin);
-  const compareRows =
-    mode === "--compare-history"
-      ? (await import("./history.mjs")).compareHistory
-      : compare;
-  const output =
-    mode === "--summary"
-      ? summarize(current)
-      : compareRows(await reports(createReadStream(id)), current);
-  for (const row of output) console.log(JSON.stringify(row));
+  if (mode === "--with-trajectory") {
+    const trajectory = JSON.parse(await readFile(id, "utf8"));
+    for (const row of current)
+      console.log(JSON.stringify({ ...row, ...modelTiming(row, trajectory) }));
+  } else {
+    const compareRows =
+      mode === "--compare-history"
+        ? (await import("./history.mjs")).compareHistory
+        : compare;
+    const output =
+      mode === "--summary"
+        ? summarize(current)
+        : compareRows(await reports(createReadStream(id)), current);
+    for (const row of output) console.log(JSON.stringify(row));
+  }
 } else if (task && mode === "--prompt") {
   console.log(task[2]);
 } else if (task && (mode === "--score" || mode === "--replay")) {
   console.log(JSON.stringify(await score(task, mode === "--score")));
 } else {
   throw new Error(
-    "Use --list, --prompt ID, --score ID, --replay ID [EDITS], --summary, --compare BASELINE or --compare-history BASELINE",
+    "Use --list, --prompt ID, --score ID, --replay ID [EDITS], --with-trajectory FILE, --summary, --compare BASELINE or --compare-history BASELINE",
   );
 }
 
@@ -45,6 +53,9 @@ async function score([id, expected, prompt, review, , suite], timed) {
   const elapsed = () => Math.round(performance.now() - started);
   const arrivals = new Map();
   let firstSkillReadyMs;
+  let firstSnapshotMs;
+  let lastResourceReadyMs;
+  let observedReads = 0;
   let snapshot;
   let finishedMs;
   for await (const line of createInterface({ input: process.stdin })) {
@@ -54,6 +65,15 @@ async function score([id, expected, prompt, review, , suite], timed) {
         throw new Error("expected one CLI run per evaluation");
       snapshot = event;
       finishedMs = elapsed();
+      firstSnapshotMs ??= finishedMs;
+      const reads = event.transcript?.filter(
+        ({ runId, tool }) =>
+          runId === event.runId && skillTool(tool, "read_skill_resource"),
+      ).length;
+      if (reads > observedReads) {
+        lastResourceReadyMs = finishedMs;
+        observedReads = reads;
+      }
       if (
         firstSkillReadyMs === undefined &&
         event.transcript?.some(
@@ -94,7 +114,8 @@ async function score([id, expected, prompt, review, , suite], timed) {
   if (!snapshot)
     throw new Error("expected flame run --output-format streaming-json");
   const { catalog } = await import("../../plugins/genui/contracts/catalog.ts");
-  const { declaresEdit, diagnostic, ExpressBlock, validateBlock } =
+  const { replayFence } = await import("./delivery.mjs");
+  const { diagnostic, validateBlock } =
     await import("../../plugins/genui/contracts/express.ts");
   const { sessionId, runId, outcome, status, runs, transcript } = snapshot;
   const run = runs.find((run) => run.id === runId);
@@ -118,9 +139,7 @@ async function score([id, expected, prompt, review, , suite], timed) {
   let lastClosedMs;
   let firstTextMs;
   let firstClosedMs;
-  let firstEditableOpenMs;
-  let firstEditableFenceMs;
-  let firstEligibleMs;
+  let delivery;
   let earlyEdit;
   const streamFailures = [];
   const capabilities = [];
@@ -160,40 +179,17 @@ async function score([id, expected, prompt, review, , suite], timed) {
       const firstEdit =
         block.capabilities.has("edit") &&
         !capabilities.some((set) => set.has("edit"));
-      if (firstEdit) {
-        firstEditableOpenMs = parts.find(
-          (part) => part.through >= fence.body,
-        )?.ms;
-        firstEditableFenceMs = lastClosedMs;
-      }
       capabilities.push(block.capabilities);
       blocks.push("accepted");
       if (!parts.length) continue;
-
-      // Replay the actual delivery boundaries only after timing collection.
-      // Eligibility says nothing about a painted, visible or enabled input.
-      const stream = new ExpressBlock();
       try {
-        for (const { through, ms } of parts) {
-          if (through <= fence.body) continue;
-          if (through >= fence.close.end) break;
-          const prefix = source.slice(0, through - fence.body);
-          stream.update(prefix, false, (surface, _through, bindings) => {
-            if (!firstEdit || earlyEdit || !bindings) return;
-            for (const id of bindings.ready.keys()) {
-              const component = surface.componentsModel.get(id);
-              if (!component || !declaresEdit(component)) continue;
-              firstEligibleMs = ms;
-              earlyEdit = true;
-              break;
-            }
-          });
+        const result = replayFence(source, fence, parts);
+        if (history && !history.matches(blocks.length, result.surface))
+          streamFailures.push({ block: blocks.length, kind: "semantics" });
+        if (firstEdit) {
+          earlyEdit = result.earlyEdit;
+          delivery = result.timing;
         }
-        stream.update(source, true, (surface) => {
-          if (history && !history.matches(blocks.length, surface))
-            streamFailures.push({ block: blocks.length, kind: "semantics" });
-        });
-        if (firstEdit) earlyEdit ??= false;
       } catch (error) {
         streamFailures.push({
           block: blocks.length,
@@ -217,10 +213,6 @@ async function score([id, expected, prompt, review, , suite], timed) {
           ].includes(first.name)
         ? first.name
         : "other";
-  const loads = tools.filter((tool) => skillTool(tool, "load_skill"));
-  const resources = tools.filter((tool) =>
-    skillTool(tool, "read_skill_resource"),
-  );
   const accepted =
     complete &&
     blocks.length > 0 &&
@@ -240,9 +232,11 @@ async function score([id, expected, prompt, review, , suite], timed) {
       compositionPassed: accepted && blocks.length === suite.blocks,
     }),
     sessionId,
+    historyId: run?.historyId,
     runId,
     provider: run?.provider,
     model: run?.model,
+    effort: run?.reasoningEffort,
     outcome: outcome?.kind ?? status,
     problem: outcome?.problem?.code,
     lossReason: outcome?.lossReason,
@@ -263,10 +257,7 @@ async function score([id, expected, prompt, review, , suite], timed) {
     ).length,
     firstTool,
     firstToolCanceled: first?.status === "canceled",
-    skillLoads: loads.length,
-    resourceReads: resources.length,
-    skillToolMs: toolDuration(loads),
-    resourceToolMs: toolDuration(resources),
+    ...skillTiming(tools),
     resourceErrors: tools.filter(
       (tool) => tool.name === "read_skill_resource" && tool.status !== "ok",
     ).length,
@@ -274,37 +265,16 @@ async function score([id, expected, prompt, review, , suite], timed) {
     usage: snapshot.usage,
     activeMs: snapshot.activeMs,
     ...(timed && {
+      firstSnapshotMs,
       firstSkillReadyMs,
+      lastResourceReadyMs,
       firstTextMs,
       firstFenceMs,
       firstClosedMs,
-      firstEditableOpenMs,
-      firstEditableFenceMs,
-      firstEligibleMs,
+      ...delivery,
       allClosedMs: accepted ? lastClosedMs : undefined,
       finishedMs,
     }),
     review,
   };
-}
-
-function skillTool(tool, name) {
-  return (
-    tool?.name === name &&
-    tool.status === "ok" &&
-    tool.arguments?.name === "flame-genui"
-  );
-}
-
-// Snapshot arrival includes transport and model time. Use only the
-// Runtime's own tool timestamps for the execution costs.
-function toolDuration(tools) {
-  if (!tools.length) return;
-  let total = 0;
-  for (const tool of tools) {
-    const ms = Date.parse(tool.finishedAt) - Date.parse(tool.startedAt);
-    if (!Number.isFinite(ms) || ms < 0) return;
-    total += ms;
-  }
-  return total;
 }

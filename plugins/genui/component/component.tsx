@@ -21,6 +21,8 @@ import {
   Skeleton,
 } from "@flame/ui";
 import { ExpressSurface, type BlockEdits } from "./expressSurface";
+import { DisplayCatalog } from "./renderingCatalog";
+import { genuiTiming } from "../contracts/timing";
 import { InteractionController } from "./interactionController";
 import { InteractionFeedback } from "./interaction";
 import { imageReader } from "./imageReader";
@@ -57,6 +59,9 @@ export const GenUIBlock = defineComponent<
   unknown,
   SessionComponentContext
 >((source) => {
+  // Only component definitions and locale functions can outlive a block.
+  // Message processors, data and action authority belong to each surface.
+  const catalogs = new Map<string, DisplayCatalog>();
   const snapshots = new WeakMap<object, BlockEdits>();
   return function GenUIBlock({
     context,
@@ -92,7 +97,14 @@ export const GenUIBlock = defineComponent<
       let entry = active.current;
       if (!entry?.accepts(input)) {
         entry?.dispose();
-        entry = new ExpressSurface(locale);
+        let catalog = catalogs.get(locale);
+        if (!catalog) {
+          const timing = genuiTiming();
+          catalog = new DisplayCatalog(locale);
+          catalogs.set(locale, catalog);
+          timing?.("display");
+        }
+        entry = new ExpressSurface(catalog);
         active.current = entry;
       }
       const saved = snapshots.get(input.identity);

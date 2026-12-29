@@ -27,8 +27,13 @@ function measures(row) {
     if (value != null && Number.isSafeInteger(Number(value)))
       return Number(value);
   }
+  const controlLeadMs = lead(row.firstControlMs, row.clientClosedMs);
   return {
     modelCalls: count(calls),
+    runToModelMs: row.runToModelMs,
+    firstModelOutputMs: row.firstModelOutputMs,
+    lastModelStartMs: row.lastModelStartMs,
+    lastModelOutputMs: row.lastModelOutputMs,
     inputTokens: count(spent?.input),
     outputTokens: count(spent?.output),
     reasoningTokens: count(spent?.reasoning),
@@ -36,6 +41,11 @@ function measures(row) {
     activeMs: count(row.activeMs),
     skillLoads: row.skillLoads,
     resourceReads: row.resourceReads,
+    distinctResources: row.distinctResources,
+    repeatReads: row.repeatReads,
+    firstSnapshotMs: row.firstSnapshotMs,
+    lastResourceReadyMs: row.lastResourceReadyMs,
+    lastResourceToFenceMs: interval(row.lastResourceReadyMs, row.firstFenceMs),
     skillToolMs: row.skillToolMs,
     resourceToolMs: row.resourceToolMs,
     firstSkillReadyMs: row.firstSkillReadyMs,
@@ -50,10 +60,30 @@ function measures(row) {
     firstEditableFenceMs: row.firstEditableFenceMs,
     textToEligibleMs: interval(row.firstTextMs, row.firstEligibleMs),
     openToEligibleMs: interval(row.firstEditableOpenMs, row.firstEligibleMs),
+    firstDeclarationMs: row.firstDeclarationMs,
+    openToDeclarationMs: interval(
+      row.firstEditableOpenMs,
+      row.firstDeclarationMs,
+    ),
+    declarationToEligibleMs: interval(
+      row.firstDeclarationMs,
+      row.firstEligibleMs,
+    ),
+    editableChunks: row.editableChunks,
+    deliverySpanMs: interval(row.firstEditableOpenMs, row.firstEditableFenceMs),
     firstEligibleMs: row.firstEligibleMs,
     eligibleLeadMs: interval(row.firstEligibleMs, row.firstEditableFenceMs),
+    firstMountMs: row.firstMountMs,
+    firstDrawMs: row.firstDrawMs,
+    mountToDrawMs: interval(row.firstMountMs, row.firstDrawMs),
+    mountToControlMs: interval(row.firstMountMs, row.firstControlMs),
     firstSurfaceMs: row.firstSurfaceMs,
     firstControlMs: row.firstControlMs,
+    openToControlMs: interval(row.firstEditableOpenMs, row.firstControlMs),
+    controlLeadMs,
+    controlWindowMs:
+      controlLeadMs === undefined ? undefined : Math.max(0, controlLeadMs),
+    controlToInputMs: interval(row.firstControlMs, row.firstInputMs),
     firstInteractiveMs: row.firstInteractiveMs,
     firstInputMs: row.firstInputMs,
     clientClosedMs: row.clientClosedMs,
@@ -94,7 +124,14 @@ function measurements(rows) {
 
 const qualifies = (row) =>
   row.expected === "ui" ? row.accepted : row.selectionCorrect;
-const modelKey = (row) => JSON.stringify([row.provider, row.model]);
+const conditions = (row) => [
+  row.provider,
+  row.model,
+  row.effort,
+  row.clientMode,
+  row.delayMs,
+];
+const modelKey = (row) => JSON.stringify(conditions(row));
 
 function review(rows, key) {
   const assessed = rows.filter((row) => typeof row[key] === "boolean");
@@ -114,9 +151,38 @@ function clientReview(rows) {
   const early = observed.filter(
     (row) => lead(row.firstUsefulMs, row.clientClosedMs) > 0,
   );
+  const edits = rows.filter(
+    (row) =>
+      Number.isFinite(row.clientClosedMs) &&
+      (Number.isFinite(row.firstInteractiveMs) ||
+        row.firstInteractiveMs === null),
+  );
+  // Define a long block by delivery, independent of the client under test.
+  const long = observed.filter(
+    (row) =>
+      interval(row.firstEditableOpenMs, row.firstEditableFenceMs) >= 1000,
+  );
+  const windows = rows
+    .map((row) => lead(row.firstControlMs, row.clientClosedMs))
+    .filter(Number.isFinite);
   return {
     assessed: observed.length,
     usefulBeforeClose: early.length,
+    editsAssessed: edits.length,
+    editsBeforeClose: edits.filter(
+      (row) => lead(row.firstInteractiveMs, row.clientClosedMs) > 0,
+    ).length,
+    longAssessed: long.length,
+    longUsefulBeforeClose: long.filter(
+      (row) => lead(row.firstUsefulMs, row.clientClosedMs) > 0,
+    ).length,
+    windows: windows.length,
+    openAfterMs: Object.fromEntries(
+      [0, 300, 500, 1000].map((delay) => [
+        delay,
+        windows.filter((window) => window > delay).length,
+      ]),
+    ),
     late: observed
       .filter((row) => lead(row.firstUsefulMs, row.clientClosedMs) <= 0)
       .map((row) => row.id),
@@ -136,7 +202,7 @@ function clientReview(rows) {
 }
 
 export function* summarize(reports) {
-  for (const [model, rows] of Map.groupBy(reports, modelKey)) {
+  for (const rows of Map.groupBy(reports, modelKey).values()) {
     const interactive = rows.filter((row) => row.expected === "ui");
     const generated = interactive.filter(
       (row) => row.complete && row.blocks.length,
@@ -158,7 +224,10 @@ export function* summarize(reports) {
     );
     const blocks = interactive.flatMap((row) => row.blocks);
     yield {
-      model: JSON.parse(model),
+      model: [rows[0].provider, rows[0].model],
+      effort: rows[0].effort,
+      clientMode: rows[0].clientMode,
+      delayMs: rows[0].delayMs,
       attempts: rows.length,
       completed: rows.filter((row) => row.complete).length,
       failures: rows
@@ -170,8 +239,22 @@ export function* summarize(reports) {
       incompleteOrInvalid: rows
         .filter((row) => !qualifies(row))
         .map((row) => row.id),
-      canceledTools: rows.reduce((sum, row) => sum + row.canceledTools, 0),
-      resourceErrors: rows.reduce((sum, row) => sum + row.resourceErrors, 0),
+      canceledTools: rows.reduce(
+        (sum, row) => sum + (row.canceledTools ?? 0),
+        0,
+      ),
+      resourceErrors: rows.reduce(
+        (sum, row) => sum + (row.resourceErrors ?? 0),
+        0,
+      ),
+      betweenReadsMs: distribution(
+        rows.flatMap((row) => row.betweenReadsMs ?? []),
+      ),
+      modelRoundMs: distribution(
+        rows.flatMap(
+          (row) => row.modelRounds?.map((call) => call.durationMs) ?? [],
+        ),
+      ),
       text: {
         attempts: plain.length,
         correct: correct.length,
@@ -257,16 +340,17 @@ export function* compare(baseline, candidates) {
     [...before.keys()].some((key) => !after.has(key))
   )
     throw new Error(
-      "expected the same provider, model, cases and rounds in both reports",
+      "expected matching models, efforts, client conditions, cases and rounds",
     );
   const pairs = [...after].map(([key, current]) => ({
     current,
     original: before.get(key),
   }));
   for (const [key, group] of Map.groupBy(pairs, ({ current }) =>
-    JSON.stringify([current.provider, current.model, current.expected]),
+    JSON.stringify([...conditions(current), current.expected]),
   )) {
-    const [provider, model, expected] = JSON.parse(key);
+    const [provider, model, effort, clientMode, delayMs, expected] =
+      JSON.parse(key);
     const matched = group
       .filter(
         ({ original, current }) => qualifies(original) && qualifies(current),
@@ -284,6 +368,11 @@ export function* compare(baseline, candidates) {
         baseline: distribution(values.map(([a]) => a)),
         candidate: distribution(values.map(([, b]) => b)),
         delta: distribution(values.map(([a, b]) => b - a)),
+        ...(metric === "firstUsefulMs" && {
+          changePercent: distribution(
+            values.filter(([a]) => a > 0).map(([a, b]) => (100 * (b - a)) / a),
+          ),
+        }),
       };
     }
     const changes = (from, to) =>
@@ -296,6 +385,9 @@ export function* compare(baseline, candidates) {
     yield {
       provider,
       model,
+      effort,
+      clientMode,
+      delayMs,
       expected,
       attempts: group.length,
       matched: matched.length,

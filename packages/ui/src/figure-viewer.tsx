@@ -2,12 +2,15 @@ import { Hand, Maximize, X } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
 import { useRef, useState, type ReactNode, type RefObject } from "react";
 import { Icon } from "./font-scale";
-import type { ImageViewportLabels } from "./image-viewport";
 import { LightboxDialog } from "./lightbox-dialog";
 import { ToggleButton } from "./toggle-button";
 import { space } from "./tokens.stylex";
 import { Tooltip } from "./tooltip";
-import { ZoomControls, ZoomSurface } from "./zoom-surface";
+import {
+  type ImageViewportLabels,
+  ZoomControls,
+  ZoomSurface,
+} from "./zoom-surface";
 
 const styles = stylex.create({
   panel: {
