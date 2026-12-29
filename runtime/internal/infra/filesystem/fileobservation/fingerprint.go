@@ -65,12 +65,12 @@ func (e *fingerprintEncoder) fileContent(target filesystem.Location, info os.Fil
 		return e.versionConflict(err)
 	}
 	defer func() { err = errors.Join(err, file.Close()) }()
-	digest := sha256.New()
-	if err := file.CopyTo(context.Background(), digest); err != nil {
+	digest, err := file.SHA256(context.Background())
+	if err != nil {
 		return e.versionConflict(err)
 	}
 	e.frame([]byte(fingerprintFieldContent))
-	e.frame(digest.Sum(nil))
+	e.frame(digest[:])
 	return nil
 }
 

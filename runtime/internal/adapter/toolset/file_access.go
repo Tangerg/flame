@@ -141,9 +141,9 @@ func observeFile(ctx context.Context, location filesystem.Location) (_ *fileObse
 		return nil, err
 	}
 	defer func() { err = errors.Join(err, file.Close()) }()
-	hash := sha256.New()
-	if err := file.CopyTo(ctx, hash); err != nil {
+	digest, err := file.SHA256(ctx)
+	if err != nil {
 		return nil, err
 	}
-	return &fileObservation{fingerprint: contentFingerprint(hash.Sum(nil)), size: file.Info().Size()}, nil
+	return &fileObservation{fingerprint: digest, size: file.Info().Size()}, nil
 }

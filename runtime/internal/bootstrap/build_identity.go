@@ -2,7 +2,7 @@ package bootstrap
 
 import (
 	"context"
-	"crypto/sha256"
+	"errors"
 	"fmt"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
@@ -10,17 +10,17 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
-func buildIDFromFile(ctx context.Context, path string) (string, error) {
+func buildIDFromFile(ctx context.Context, path string) (_ string, err error) {
 	file, err := filesystem.At(path).Open(filesystem.AnySize)
 	if err != nil {
 		return "", fmt.Errorf("open executable for build identity: %w", err)
 	}
-	defer file.Close()
-	hash := sha256.New()
-	if err := file.CopyTo(ctx, hash); err != nil {
+	defer func() { err = errors.Join(err, file.Close()) }()
+	digest, err := file.SHA256(ctx)
+	if err != nil {
 		return "", fmt.Errorf("hash executable for build identity: %w", err)
 	}
-	return runs.BuildFromSHA256([sha256.Size]byte(hash.Sum(nil))).String(), nil
+	return runs.BuildFromSHA256(digest).String(), nil
 }
 
 func nativeBackendID(ctx context.Context, path string) (string, error) {

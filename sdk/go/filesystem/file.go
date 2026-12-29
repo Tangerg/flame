@@ -5,10 +5,12 @@ package filesystem
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
 	"os"
+	"runtime"
 	"slices"
 	"strings"
 
@@ -45,6 +47,13 @@ type File struct {
 // Info describes the version that was opened.
 func (f *File) Info() os.FileInfo { return f.info }
 
+// HasExecutableMode checks the file mode only. The host decides whether the
+// current user can launch the program.
+func (f *File) HasExecutableMode() bool {
+	mode := f.info.Mode()
+	return mode.IsRegular() && (runtime.GOOS == "windows" || mode&ExecutableBits != 0)
+}
+
 // ID names the opened object independently of where it is.
 func (f *File) ID() (string, error) {
 	device, inode, err := fileIdentity(f.File)
@@ -71,10 +80,16 @@ func (f *File) Verify() error {
 	return nil
 }
 
-// CopyTo writes the complete content of the version that was opened.
+// CopyTo writes the complete opened version without moving the file offset.
 func (f *File) CopyTo(ctx context.Context, destination io.Writer) error {
-	// Some systems report no size for a file that has content.
-	size, err := io.Copy(destination, io.LimitReader(capture.NewReader(ctx, f), min(f.limit, AnySize-1)+1))
+	// Some files report zero size despite having content. Use the reported
+	// size only to avoid io.Copy's full buffer for small files.
+	source := io.NewSectionReader(f, 0, min(f.limit, AnySize-1)+1)
+	var buffer []byte
+	if _, direct := destination.(io.ReaderFrom); !direct && f.info.Size() < 32<<10 {
+		buffer = make([]byte, max(bytes.MinRead, f.info.Size()))
+	}
+	size, err := io.CopyBuffer(destination, capture.NewReader(ctx, source), buffer)
 	if err := errors.Join(err, f.Verify()); err != nil {
 		return err
 	}
@@ -82,6 +97,15 @@ func (f *File) CopyTo(ctx context.Context, destination io.Writer) error {
 		return FileSizeLimitError{Size: size, Limit: f.limit}
 	}
 	return nil
+}
+
+// SHA256 returns the digest of the complete opened version.
+func (f *File) SHA256(ctx context.Context) ([sha256.Size]byte, error) {
+	hash := sha256.New()
+	if err := f.CopyTo(ctx, hash); err != nil {
+		return [sha256.Size]byte{}, err
+	}
+	return [sha256.Size]byte(hash.Sum(nil)), nil
 }
 
 // ReadAll returns what CopyTo writes.
