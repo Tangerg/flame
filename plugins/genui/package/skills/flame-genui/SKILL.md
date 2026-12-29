@@ -23,9 +23,10 @@ Add details below it so the control stays in place. Close when complete.
 Avoid extra fields, repeated titles and nested cards. The theme handles
 color, typography and motion. No HTML, CSS, SVG or scripts.
 
-Answer supplied-data tasks directly. Skip workspace inspection, shell,
-scripts, files and calculation tools. For basic controls, estimates,
-steps, searchable charts and simple chat forms the core below suffices.
+For supplied data use only this Skill and its needed pages. Search
+the given rows locally. Skip external lookups, workspace inspection,
+shell and scripts. Basic controls, estimates, steps, searchable charts
+and simple chat forms need only this core.
 Only for additional features read the matching page once with
 `read_skill_resource`, `name="flame-genui"` and its listed path.
 
@@ -97,17 +98,20 @@ measures is unavailable. For standalone tables or grouping read
 explore. For a curve or selectable plot read plot.
 
 Always name `action=` on Button. The second slot is the variant.
-Local edits need no submit. Reset with `Button(Text("Reset"),action=resetDraft())`.
-Never collect secrets or invent events. Only on request let the reader
-review and send relevant fields to chat. The built-in review shows the
-exact message and payload. Give `?areComponentsValid` the
-control IDs. For installed services read actions and use genui_operations.
+Keep inspection and local edits in this message. To reset use
+`Button(Text("Reset"),action=resetDraft())`. Never collect secrets or
+invent events. For installed services read actions and use genui_operations.
+
+When the reader asks to pass data to the next chat turn, include a
+`followup` button for review. Clicking it previews the exact message
+and requested fields without sending. Only a separate confirmation
+sends them. No tools are needed. Give `?areComponentsValid` control IDs.
 
 ```a2ui render
 root = Column([note, submit])
 $/draft/note = ""
 note = TextField("Note",$/draft/note,?required($/draft/note,"Add a note."))
-submit = Button(Text("Send note"),action=Event("followup",{note:$/draft/note},userMessage="Discuss my note"),?areComponentsValid(["note"],"Check the note."))
+submit = Button(Text("Review note"),action=Event("followup",{note:$/draft/note},userMessage="Discuss my note"),?areComponentsValid(["note"],"Check the note."))
 ```
 
 ## Choose by the main interaction

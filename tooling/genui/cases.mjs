@@ -151,6 +151,12 @@ export const cases = [
     "No preselection. Garden finds two jobs. Pick Garden notes, hide it with River and check that sending is blocked. Restore it and preview only N5. Cancel without starting a turn.",
   ],
   [
+    "review-choice",
+    "ui",
+    "给我一个可搜索的单选框，让我选择下次讨论的书目。《红帆》编号 S8、《白帆》编号 W2、《渡口》编号 R9。我想把所选编号交给下一轮对话，先核对，再由我决定发不发。",
+    "Choose 白帆. Check that the reader can review W2 before sending. Cancel and verify that no new turn was opened.",
+  ],
+  [
     "rank",
     "ui",
     "Show a filterable top two by revenue A 41, B 85, C 54 and the sum of all matches. Let me set the minimum.",

@@ -45,10 +45,8 @@ detail = Metric("Round trip",multiply(get(current,"distance"),2),"m",visible=req
   Cite it in Markdown. Never invent figures, quotes or locations. Only results
   of user-triggered operations can populate `$/data/operations`.
 
-Keep inspection local. When the reader asks to pass a choice to the
-next turn after review, include a `followup` button. It opens a preview.
-Only a separate confirmation sends the message. Require a visible choice
-and include only the requested fields.
+For a requested handoff, require a visible choice and read the requested
+fields from the same lookup. Filtering can hide a previously selected row.
 
 ```a2ui render
 root = Column([find, routes, review])

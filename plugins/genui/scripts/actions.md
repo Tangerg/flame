@@ -49,7 +49,7 @@ choice = {field:"id",value:$/draft/id}
 table = DataTable("Reviews",[{field:"title",label:"Title"},{field:"status",label:"Status"},{field:"revision",label:"Revision",kind:"quantity"}],rows,selection=choice)
 record = lookup(rows,choice)
 send = Button(sendLabel,action=Event("followup", {id:get(record,"id"),revision:get(record,"revision")}, userMessage="Discuss this review"),?required(record,"Select a review."))
-sendLabel = Text("Send ID and revision")
+sendLabel = Text("Review ID and revision")
 ```
 
 For a live overview, compute metrics or a chart directly from the returned

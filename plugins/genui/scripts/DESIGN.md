@@ -63,8 +63,8 @@ details into surrounding text.
 ## collect
 
 Use persistent labels with units. Group related short fields together.
-Explain how to fix a failed check at the field. Name the effect of a
-submit button. A local preview needs no submit.
+Explain how to fix a failed check at the field. Label a review button
+with what the reader will check.
 
 ## checklist
 
