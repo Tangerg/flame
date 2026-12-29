@@ -5,8 +5,6 @@ import {
   Badge,
   Button,
   Checkbox,
-  ColorField,
-  ColorPalette,
   CommitField,
   Dropdown,
   FileField,
@@ -481,61 +479,6 @@ export function TimeFieldExample({ variant, locale, observe }: LabExampleProps) 
     <FormField label={copy.time}>
       <TimeField
         locale={locale}
-        disabled={variant === views.disabled.id}
-        value={value}
-        onValueChange={(next) => {
-          setValue(next);
-          observe("valueChange", next);
-        }}
-      />
-    </FormField>
-  );
-}
-
-export function ColorPaletteExample({ variant, locale, observe }: LabExampleProps) {
-  const copy = foundationMessages[locale];
-  const [value, setValue] = useState(variant === views.custom.id ? "#A45227" : "#007D76");
-  const options = [
-    { value: "#007d76", label: copy.teal },
-    { value: "#235ad3", label: copy.blue },
-    { value: "#8144bc", label: copy.violet },
-    { value: "#cd4471", label: copy.rose },
-  ];
-  if (variant === views.wrapped.id) {
-    options.push(
-      { value: "#b03222", label: copy.red },
-      { value: "#ec8324", label: copy.orange },
-      { value: "#f5cb4a", label: copy.gold },
-      { value: "#589131", label: copy.green },
-      { value: "#22262b", label: copy.charcoal },
-      { value: "#ffffff", label: copy.white },
-    );
-  }
-  return (
-    <ColorPalette
-      label={copy.color}
-      hexLabel={copy.hexValue}
-      pickLabel={copy.pickColor}
-      value={value}
-      options={options}
-      onValueChange={(next) => {
-        setValue(next);
-        observe("valueChange", next);
-      }}
-    />
-  );
-}
-
-export function ColorFieldExample({ variant, locale, observe }: LabExampleProps) {
-  const copy = foundationMessages[locale];
-  const [value, setValue] = useState("#0f1117");
-  return (
-    <FormField
-      label={copy.color}
-      error={variant === views.invalid.id ? copy.colorUnreadable : undefined}
-    >
-      <ColorField
-        pickLabel={copy.pickColor}
         disabled={variant === views.disabled.id}
         value={value}
         onValueChange={(next) => {

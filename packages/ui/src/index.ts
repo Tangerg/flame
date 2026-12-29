@@ -210,6 +210,7 @@ export { FileName, FileResult } from "./file-name";
 export { FolderName } from "./folder-name";
 export { FilePath, useClippedPath, type FilePathProps } from "./file-path";
 export { ColorField, type ColorFieldProps } from "./color-field";
+export { ColorSample, type ColorSampleProps } from "./color-sample";
 export {
   ColorPalette,
   type ColorPaletteProps,
@@ -380,6 +381,11 @@ export {
   type RangeFieldProps,
 } from "./form";
 export { SettingChoice, type SettingChoiceProps } from "./setting-choice";
+export {
+  ThemeChoice,
+  type ThemeChoiceProps,
+  type ThemeOption,
+} from "./theme-choice";
 export { refusedControl } from "./form-attempt";
 export { useInputValidity } from "./use-input-validity";
 export { useRangeField, type RangeFieldOptions } from "./use-range-field";

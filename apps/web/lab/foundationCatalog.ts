@@ -443,6 +443,23 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationControls").then((module) => ({ default: module.TimeFieldExample })),
   },
   {
+    id: "color-sample",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "ColorSample", "zh-CN": "色样 ColorSample" },
+    summary: {
+      en: "Copy the same color as hex or RGB.",
+      "zh-CN": "分别复制同一颜色的十六进制或 RGB 色值。",
+    },
+    group: groups.controls,
+    source: "packages/ui/src/color-sample.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.copyable, views.paper, views.ink],
+    load: () =>
+      import("./foundationColors").then((module) => ({ default: module.ColorSampleExample })),
+  },
+  {
     id: "color-palette",
     kind: "component",
     panel: "foundation",
@@ -457,7 +474,7 @@ export const foundationStories: readonly LabStory[] = [
     height: CONTROL_HEIGHT,
     variants: [views.preset, views.custom, views.wrapped],
     load: () =>
-      import("./foundationControls").then((module) => ({ default: module.ColorPaletteExample })),
+      import("./foundationColors").then((module) => ({ default: module.ColorPaletteExample })),
   },
   {
     id: "color-field",
@@ -474,7 +491,7 @@ export const foundationStories: readonly LabStory[] = [
     height: CONTROL_HEIGHT,
     variants: [views.editable, views.disabled, views.invalid],
     load: () =>
-      import("./foundationControls").then((module) => ({ default: module.ColorFieldExample })),
+      import("./foundationColors").then((module) => ({ default: module.ColorFieldExample })),
   },
   {
     id: "import-field",
@@ -1207,6 +1224,23 @@ export const foundationStories: readonly LabStory[] = [
     variants: [views.editable, views.invalid],
     load: () =>
       import("./foundationComposition").then((module) => ({ default: module.FormExample })),
+  },
+  {
+    id: "theme-choice",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "ThemeChoice", "zh-CN": "主题选择 ThemeChoice" },
+    summary: {
+      en: "Compare theme colors in the list and keep the selected preview in view.",
+      "zh-CN": "在列表中对比主题配色，选定后保留预览。",
+    },
+    group: groups.composition,
+    source: "packages/ui/src/theme-choice.tsx",
+    width: READING_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.list, views.searched],
+    load: () =>
+      import("./foundationColors").then((module) => ({ default: module.ThemeChoiceExample })),
   },
   {
     id: "setting-choice",

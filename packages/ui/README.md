@@ -84,6 +84,12 @@ draft has a button for checking it. Escape masks it first, before a
 second Escape can close the dialog. Leaving the field or switching away
 also masks it. Keep drafts out of observations and logs.
 
+Show a named color with `ColorSample`. It expands one three- or six-digit
+hex value to uppercase hex and CSS RGB, each with its own copy button.
+Use `ThemeChoice` for a theme setting. Give a fixed theme its background,
+surface and accent. Give a theme that follows the system a pair of dark
+and light colors. The app resolves theme defaults before passing them in.
+
 Use `ColorPalette` for named presets and exact colors. Give it one
 six-digit hex value including the hash. Arrow keys move between presets.
 The adjacent `ColorField` accepts a typed value or the system picker.
@@ -151,6 +157,8 @@ promise settles.
 | Check a newly entered key or token                   | `SecretField` inside `FormField`                                                                      | Draft only, show and hide labels, hint for an existing value                            |
 | Enter a folder or choose a known one                 | `FolderField`                                                                                         | Field label, exact paths, editable value and any validation error                       |
 | Write what is often the same                         | `SuggestField`, or `TimeField` for a time of day                                                      | The texts to offer                                                                      |
+| Offer exact color values for copying                 | `ColorSample`                                                                                         | Color name, one hexadecimal value and copy labels                                       |
+| Choose a theme by its colors                         | `ThemeChoice`                                                                                         | Theme options, preview colors and search wording                                        |
 | Choose a color                                       | `ColorField`                                                                                          | Which colors are accepted, what they apply to and wording                               |
 | Import one local file                                | `ImportField`                                                                                         | Accepted formats, the file, validation and what to do with the selection                |
 | Accept a file over a view                            | `FileDrop` or `DraftBox` with `useFileDrop`                                                           | Drag cue, ownership and which files to handle                                           |

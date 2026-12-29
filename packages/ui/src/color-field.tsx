@@ -55,7 +55,7 @@ export interface ColorFieldProps
 }
 
 /** Reads "#0f1117", "0F1117" and "#fff". */
-function readColor(written: string) {
+export function readColor(written: string) {
   const digits = written.normalize("NFKC").trim().replace(/^#/, "");
   if (!/^(?:[\da-f]{3}){1,2}$/i.test(digits)) return undefined;
   const pairs = digits.length === 3 ? digits.replace(/./g, "$&$&") : digits;

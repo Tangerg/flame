@@ -1,4 +1,3 @@
-import * as token from "@flame/ui/tokens.stylex";
 import { companion, FLAME_ORANGE, mark, plush } from "@flame/brand-assets";
 import {
   failureText,
@@ -10,7 +9,7 @@ import {
   Disclosure,
   DocumentBody,
   ImageGrid,
-  InlineLiteral,
+  ColorSample,
   PanelSection,
 } from "@flame/ui";
 import { en } from "./locales/en";
@@ -28,10 +27,6 @@ const assets = [
   { id: "companion", source: companion },
   { id: "plush", source: plush },
 ];
-const hex = FLAME_ORANGE.toUpperCase();
-const rgb = [1, 3, 5]
-  .map((offset) => Number.parseInt(hex.slice(offset, offset + 2), 16))
-  .join(", ");
 
 function pngBytes(source: string): Uint8Array {
   const prefix = "data:image/png;base64,";
@@ -80,47 +75,15 @@ export function Brand({ context, locale }: PluginComponentProps) {
         />
       </PanelSection>
       <PanelSection title={t("color.title")}>
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: token.layout.contentGap,
+        <ColorSample
+          name={t("color.name")}
+          value={FLAME_ORANGE}
+          labels={{
+            copyHex: t("copyHex"),
+            copyRgb: t("copyRgb"),
+            copied: t("common.copied"),
           }}
-        >
-          <span
-            aria-hidden
-            style={{
-              width: "clamp(2.5rem, 16%, 4rem)",
-              aspectRatio: "1",
-              flexShrink: 0,
-              borderRadius: token.radius.lg,
-              backgroundColor: FLAME_ORANGE,
-            }}
-          />
-          <div style={{ minWidth: 0 }}>
-            <strong>{t("color.name")}</strong>
-            <div
-              style={{
-                display: "flex",
-                flexWrap: "wrap",
-                columnGap: token.space.s4,
-                fontSize: token.fontSize.uiSm,
-              }}
-            >
-              {[
-                [hex, t("copyHex")],
-                [`rgb(${rgb})`, t("copyRgb")],
-              ].map(([value, label]) => (
-                <InlineLiteral
-                  key={value}
-                  copy={{ label, copiedLabel: t("common.copied") }}
-                >
-                  {value}
-                </InlineLiteral>
-              ))}
-            </div>
-          </div>
-        </div>
+        />
       </PanelSection>
       <Disclosure summary={t("guidelines.title")} style={{ maxWidth: "42rem" }}>
         <DocumentBody>
