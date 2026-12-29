@@ -275,22 +275,32 @@ function reference(entries) {
       "",
     );
     const shapes = diagram.properties.shapes.items.anyOf;
+    const literals = new Set();
     for (const { properties, required } of shapes) {
       const { kind, ...fields } = properties;
       const names = required.filter((key) => key !== "kind");
-      for (const key of Object.keys(fields)) {
+      for (const [key, field] of Object.entries(fields)) {
         if (!required.includes(key)) names.push(key + "?");
+        if (field.enum) literals.add(choices(key, field.enum, ":"));
       }
       lines.push(
         `- ${kind.const ?? kind.enum.join(" or ")} → ${names.join(",")}`,
       );
     }
+    lines.push(
+      "",
+      'Literal choices on shapes that accept the field. Only shapes with `fill` also accept `stroke:"none"`.',
+      "",
+      ...Array.from(literals, (rule) => `- ${rule}`),
+    );
   }
   return lines.join("\n");
 }
 
-function choices(key, values) {
-  return key + "=" + values.map((value) => JSON.stringify(value)).join("|");
+function choices(key, values, separator = "=") {
+  return (
+    key + separator + values.map((value) => JSON.stringify(value)).join("|")
+  );
 }
 
 // Design advice travels with the signatures it needs. Reading the Skill

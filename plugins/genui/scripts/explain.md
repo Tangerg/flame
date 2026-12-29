@@ -3,7 +3,8 @@
 Use Flow for a selectable path as shown in the core. For spatial
 relationships use Diagram with fixed dimensions and
 a top-left origin. Leave room around the edges. Units are logical,
-including distances on a drag track.
+including distances on a drag track. Express computes the geometry
+locally. Use `angles` and repeat directly, without scripts or shell.
 
 A Slider can own a `diagram`. Add `handle` only to drag directly on it.
 For an integrated figure put the live reading above the Slider in the
@@ -46,8 +47,9 @@ Keep `tone`, `stroke`, `lineStyle` and `fill` literal. Never bind or call
 Choose the kind from the shape fields below.
 
 - Center points, circles, ellipses and labels at `x,y`. Use a circle for
-  a dot with a radius or fill. Align label text at start, middle or end.
-  Rectangles start at the top left.
+  a dot with a radius or fill. Rectangles start at the top left.
+  Omit `align` on labels for automatic centering and edge alignment.
+  To force a centered label use `align:"middle"`.
 - Draw from `x,y` to `x2,y2`. Use `control:{x:40,y:10}` on a curve and
   add `control2` for a cubic. Supply points as `[{x:10,y:20},{x:30,y:40}]`.
   A polygon closes three or more points.
@@ -56,10 +58,8 @@ Choose the kind from the shape fields below.
   the sweep. An arc draws the path and a sector fills it. Only arcs and
   sectors take an elliptical radius `r:{x:90,y:50}` or an endpoint
   `marker:"point"` or `marker:"arrow"`. At zero only the point remains.
-- Tones are default, muted, accent, success, warning and danger.
-  Use `tone:"muted"` on guides. Lines and contours accept `stroke` (thin, normal, strong) and
-  `lineStyle` (solid, dashed, dotted). Closed areas take `fill` (none,
-  soft, solid) and may omit their stroke with `stroke:"none"`.
+- Use `tone:"muted"` on guides. Use `lineStyle` to distinguish a
+  projection from the actual path. Use `fill` only for closed areas.
 - Use `key` only for selection. With `selection` on Diagram, give each
   target a unique string key and accessible label. Omit keys elsewhere.
 
