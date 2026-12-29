@@ -309,7 +309,12 @@ test("an exported release builder compiles its component from any author directo
   execFileSync("go", ["build", "-o", pluginpack, "./cmd/pluginpack"], {
     cwd: fileURLToPath(new URL("../../runtime/", import.meta.url)),
   });
-  for (const name of ["plain-author", "author project", "作者项目", "author %#"]) {
+  for (const name of [
+    "plain-author",
+    "author project",
+    "作者项目",
+    "author %#",
+  ]) {
     const author = join(root, name);
     await mkdir(join(author, "component"), { recursive: true });
     await writeFile(
@@ -348,7 +353,10 @@ test("an exported release builder compiles its component from any author directo
         ],
       }),
     );
-    await cp(new URL("./build.mjs", import.meta.url), join(author, "build.mjs"));
+    await cp(
+      new URL("./build.mjs", import.meta.url),
+      join(author, "build.mjs"),
+    );
     await mkdir(join(author, "tools"));
     await cp(pluginpack, join(author, "tools/pluginpack" + executable));
     await symlink(

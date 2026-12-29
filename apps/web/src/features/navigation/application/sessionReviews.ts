@@ -37,17 +37,20 @@ export function registerSessionReviews(
   signal.throwIfAborted();
   if (reviews.length === 0) return () => {};
   const source = Symbol();
-  sources.set(source, reviews.map((review) => {
-    const target = Object.freeze({ ...review });
-    return {
-      id: JSON.stringify([installationId, target.id]),
-      sessionId: target.sessionId,
-      title: target.title,
-      open(origin) {
-        if (!signal.aborted && sources.has(source)) open(target, origin);
-      },
-    };
-  }));
+  sources.set(
+    source,
+    reviews.map((review) => {
+      const target = Object.freeze({ ...review });
+      return {
+        id: JSON.stringify([installationId, target.id]),
+        sessionId: target.sessionId,
+        title: target.title,
+        open(origin) {
+          if (!signal.aborted && sources.has(source)) open(target, origin);
+        },
+      };
+    }),
+  );
   const retire = () => {
     signal.removeEventListener("abort", retire);
     if (sources.delete(source)) publish();

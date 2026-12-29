@@ -47,11 +47,12 @@ if (!sourceDenied) throw new Error("checkout source access was not denied");
 function isolated(policy, command, directory, env, expectedError) {
   // Pipes keep the sandbox from inheriting a repository-local redirected log
   // descriptor. Its source-read denial also applies to descriptor metadata.
-  const result = spawnSync(
-    sandbox,
-    ["-p", policy, ...command],
-    { cwd: directory, env, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
-  );
+  const result = spawnSync(sandbox, ["-p", policy, ...command], {
+    cwd: directory,
+    env,
+    encoding: "utf8",
+    maxBuffer: 64 * 1024 * 1024,
+  });
   if (result.stdout) process.stdout.write(result.stdout);
   if (result.stderr) process.stderr.write(result.stderr);
   if (result.error) throw result.error;

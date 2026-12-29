@@ -76,9 +76,14 @@ async function verifiedArchive(cache, version, target, offline) {
 }
 
 export async function stageDevelopmentNode({ os, arch, offline = false }) {
-  const release = JSON.parse(await readFile(join(root, nodeReleasePath), "utf8"));
+  const release = JSON.parse(
+    await readFile(join(root, nodeReleasePath), "utf8"),
+  );
   return stageNode({
-    os, arch, offline, release,
+    os,
+    arch,
+    offline,
+    release,
     output: join(root, "out/toolchains", `node-${release.version}`),
   });
 }

@@ -66,7 +66,11 @@ test("author tools build from the exported revision, not the checkout", async (t
       new URL("./build-go-kit.mjs", import.meta.url).href,
       repository,
       output,
-      JSON.stringify({ proxy: join(scratch, "proxy"), revision, toolchainRoot }),
+      JSON.stringify({
+        proxy: join(scratch, "proxy"),
+        revision,
+        toolchainRoot,
+      }),
     ],
     { cwd: repository },
   );

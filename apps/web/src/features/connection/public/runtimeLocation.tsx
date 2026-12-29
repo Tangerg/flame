@@ -29,7 +29,8 @@ export function runtimeLocationLabel(
   const onThisComputer =
     runtime.connection.process() === process && runtime.localWorkspaceAvailable();
   return (
-    runtimeLocationName(runtime, process, onThisComputer, t) ?? runtimeAddressLabel(process.endpoint)
+    runtimeLocationName(runtime, process, onThisComputer, t) ??
+    runtimeAddressLabel(process.endpoint)
   );
 }
 

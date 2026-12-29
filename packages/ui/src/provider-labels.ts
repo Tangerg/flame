@@ -22,6 +22,7 @@ const providerNames = new Map([
 
 export function providerDisplayName(provider: string): string {
   return (
-    providerNames.get(provider.toLowerCase()) ?? provider.charAt(0).toUpperCase() + provider.slice(1)
+    providerNames.get(provider.toLowerCase()) ??
+    provider.charAt(0).toUpperCase() + provider.slice(1)
   );
 }

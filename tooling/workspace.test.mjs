@@ -134,10 +134,13 @@ test("module artifacts publish the Go SDK from the exported revision", async () 
     const selected = tooling.Require.filter(({ Path }) =>
       ["golang.org/x/mod", "golang.org/x/sys"].includes(Path),
     ).map(({ Path, Version }) => `require ${Path} ${Version}\n`);
-    await write("go.work", `go ${tooling.Go}\nuse (\n ./sdk/go\n ./tooling\n)\n`);
+    await write(
+      "go.work",
+      `go ${tooling.Go}\nuse (\n ./sdk/go\n ./tooling\n)\n`,
+    );
     const sdkManifest = `module github.com/Tangerg/flame/sdk/go\ngo ${tooling.Go}\n`;
     await write("sdk/go/go.mod", sdkManifest);
-    await write("sdk/go/sdk.go", "package sdk\nconst Value = \"exported\"\n");
+    await write("sdk/go/sdk.go", 'package sdk\nconst Value = "exported"\n');
     await write(
       "tooling/go.mod",
       `module github.com/Tangerg/flame/tooling\ngo ${tooling.Go}\n${selected.join("")}`,
@@ -160,7 +163,7 @@ test("module artifacts publish the Go SDK from the exported revision", async () 
       "exported source",
     );
     const revision = git("rev-parse", "HEAD");
-    await write("sdk/go/sdk.go", "package sdk\nconst Value = \"mutable\"\n");
+    await write("sdk/go/sdk.go", 'package sdk\nconst Value = "mutable"\n');
     await write(
       "tooling/moduleproxy/main.go",
       "this mutable checkout must never be compiled\n",
@@ -172,7 +175,10 @@ test("module artifacts publish the Go SDK from the exported revision", async () 
       offline: true,
     });
     assert.equal(sdk.revision, revision);
-    assert.match(sdk.version, new RegExp(`^v0\\.0\\.0-\\d{14}-${revision.slice(0, 12)}$`));
+    assert.match(
+      sdk.version,
+      new RegExp(`^v0\\.0\\.0-\\d{14}-${revision.slice(0, 12)}$`),
+    );
     const published = join(
       repository,
       "proxy/github.com/!tangerg/flame/sdk/go/@v",
@@ -180,9 +186,17 @@ test("module artifacts publish the Go SDK from the exported revision", async () 
     );
     assert.equal(await readFile(published + ".mod", "utf8"), sdkManifest);
     assert.match(
-      execFileSync("unzip", ["-p", published + ".zip", `github.com/Tangerg/flame/sdk/go@${sdk.version}/sdk.go`], {
-        encoding: "utf8",
-      }),
+      execFileSync(
+        "unzip",
+        [
+          "-p",
+          published + ".zip",
+          `github.com/Tangerg/flame/sdk/go@${sdk.version}/sdk.go`,
+        ],
+        {
+          encoding: "utf8",
+        },
+      ),
       /"exported"/,
     );
   } finally {

@@ -5,7 +5,11 @@ export const installedViewProtocol = {
   maximumLength: 2048,
 } as const;
 
-export function installedViewReference(view: string, target: string, source?: string): string {
+export function installedViewReference(
+  view: string,
+  target: string,
+  source?: string,
+): string {
   const { scheme, authority } = installedViewProtocol;
   const address = new URLSearchParams({ view, target });
   if (source) address.set("source", source);
@@ -37,7 +41,10 @@ export function readReferenceSource(text: string) {
   if (link) return { link, text: text.slice(end + 1) };
 }
 
-export function readViewSource(link: URL, current: URL): InstalledViewTarget | undefined {
+export function readViewSource(
+  link: URL,
+  current: URL,
+): InstalledViewTarget | undefined {
   const target = readInstalledViewReference(link);
   if (target) return target;
   if (
@@ -48,14 +55,14 @@ export function readViewSource(link: URL, current: URL): InstalledViewTarget | u
     !link.password &&
     !link.hash &&
     link.href.length <= installedViewProtocol.maximumLength
-  ) return readViewTarget(link.searchParams);
+  )
+    return readViewTarget(link.searchParams);
 }
 
 export function readInstalledViewReference(
   link: URL,
 ): InstalledViewTarget | undefined {
-  const { scheme, authority, maximumLength } =
-    installedViewProtocol;
+  const { scheme, authority, maximumLength } = installedViewProtocol;
   if (
     link.href.length > maximumLength ||
     link.protocol !== scheme + ":" ||
@@ -69,7 +76,9 @@ export function readInstalledViewReference(
   return readViewTarget(link.searchParams);
 }
 
-function readViewTarget(address: URLSearchParams): InstalledViewTarget | undefined {
+function readViewTarget(
+  address: URLSearchParams,
+): InstalledViewTarget | undefined {
   const view = address.get("view");
   const target = address.get("target");
   const source = address.get("source");
@@ -78,5 +87,6 @@ function readViewTarget(address: URLSearchParams): InstalledViewTarget | undefin
     target &&
     source !== "" &&
     address.size === (source ? 3 : 2)
-  ) return source ? { view, target, source } : { view, target };
+  )
+    return source ? { view, target, source } : { view, target };
 }

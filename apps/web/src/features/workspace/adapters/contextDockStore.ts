@@ -121,7 +121,11 @@ interface ContextDockActions {
   focusFile: (path: string) => void;
   rememberFileReader: (id: string) => void;
   setFolderVisit: (visit: WorkspaceFolderVisit | null) => void;
-  setFileViewer: (viewId: string, viewer: WorkspaceFileViewer | null, folderVisitId?: string) => void;
+  setFileViewer: (
+    viewId: string,
+    viewer: WorkspaceFileViewer | null,
+    folderVisitId?: string,
+  ) => void;
   updateFileViewer: (
     intent: WorkspaceFileIntent,
     update: (viewer: WorkspaceFileViewer) => WorkspaceFileViewer,
@@ -174,17 +178,19 @@ export function fileViewerAt(
   viewId: string,
   folderVisitId?: string,
 ): WorkspaceFileViewer | null {
-  return (folderVisitId === undefined
-    ? state.fileReaders.get(viewId)?.viewer
-    : folderReadingScope(state, folderVisitId)?.fileViewer) ?? null;
+  return (
+    (folderVisitId === undefined
+      ? state.fileReaders.get(viewId)?.viewer
+      : folderReadingScope(state, folderVisitId)?.fileViewer) ?? null
+  );
 }
 
 function keepFileReaders(
   files: ReadonlyMap<string, WorkspaceFileReader>,
   tabs: readonly WorkspaceDockTab[],
 ): ReadonlyMap<string, WorkspaceFileReader> {
-  const closed = [...files].filter(([id, reader]) =>
-    reader.pinned && !tabs.some(({ viewId }) => viewId === id),
+  const closed = [...files].filter(
+    ([id, reader]) => reader.pinned && !tabs.some(({ viewId }) => viewId === id),
   );
   if (closed.length === 0) return files;
   const next = new Map(files);
@@ -204,10 +210,12 @@ export function createContextDockStore() {
   function parkSession(scope: ContextDockSessionScope): ContextDockSessionScope {
     return {
       fileFocus: scope.fileFocus,
-      fileReaders: new Map([...scope.fileReaders].map(([id, { pinned, viewer }]) => [
-        id,
-        { pinned, viewer: { ...viewer, intent: { ...viewer.intent } } },
-      ])),
+      fileReaders: new Map(
+        [...scope.fileReaders].map(([id, { pinned, viewer }]) => [
+          id,
+          { pinned, viewer: { ...viewer, intent: { ...viewer.intent } } },
+        ]),
+      ),
       expandedToolIds: new Set(scope.expandedToolIds),
       dockTabs: scope.dockTabs,
       dockAddresses: scope.dockAddresses,
@@ -249,10 +257,12 @@ export function createContextDockStore() {
       lastViewId: scope.lastViewId,
       dockOpen: scope.dockOpen,
       fileFocus: WorkspaceFileFocus.restore(scope.fileFocus.path, BigInt(scope.fileFocus.revision)),
-      fileReaders: new Map(scope.fileReaders.map(([id, { mode, pinned, ...intent }]) => [
-        id,
-        { pinned, viewer: { intent, mode, place: {} } },
-      ])),
+      fileReaders: new Map(
+        scope.fileReaders.map(([id, { mode, pinned, ...intent }]) => [
+          id,
+          { pinned, viewer: { intent, mode, place: {} } },
+        ]),
+      ),
       memory: scope.memory,
     };
   }
@@ -311,18 +321,20 @@ export function createContextDockStore() {
               lastViewId: id,
             };
           }),
-        closeAllDockTabs: () => set((state) => ({
-          dockTabs: [],
-          dockAddresses: new Map(),
-          fileReaders: keepFileReaders(state.fileReaders, []),
-          lastViewId: null,
-        })),
-        pinFileView: (id) => set((state) => {
-          const reader = state.fileReaders.get(id);
-          if (!reader || reader.pinned || !state.dockTabs.some(({ viewId }) => viewId === id))
-            return state;
-          return { fileReaders: new Map(state.fileReaders).set(id, { ...reader, pinned: true }) };
-        }),
+        closeAllDockTabs: () =>
+          set((state) => ({
+            dockTabs: [],
+            dockAddresses: new Map(),
+            fileReaders: keepFileReaders(state.fileReaders, []),
+            lastViewId: null,
+          })),
+        pinFileView: (id) =>
+          set((state) => {
+            const reader = state.fileReaders.get(id);
+            if (!reader || reader.pinned || !state.dockTabs.some(({ viewId }) => viewId === id))
+              return state;
+            return { fileReaders: new Map(state.fileReaders).set(id, { ...reader, pinned: true }) };
+          }),
         reorderDockTab: (id, toIndex) => {
           const state = get();
           const from = state.dockTabs.findIndex(({ viewId }) => viewId === id);
@@ -340,12 +352,13 @@ export function createContextDockStore() {
           set((state) => ({
             fileFocus: state.fileFocus.moveTo(path),
           })),
-        rememberFileReader: (id) => set((state) => {
-          const path = state.fileReaders.get(id)?.viewer.intent.path;
-          return path === undefined || path === state.memory.lastFilePath
-            ? state
-            : { memory: memoryAtFile(state.memory, path) };
-        }),
+        rememberFileReader: (id) =>
+          set((state) => {
+            const path = state.fileReaders.get(id)?.viewer.intent.path;
+            return path === undefined || path === state.memory.lastFilePath
+              ? state
+              : { memory: memoryAtFile(state.memory, path) };
+          }),
         setFolderVisit: (visit) =>
           set({ folderReading: visit ? { visit, fileViewer: null, memory: EMPTY_MEMORY } : null }),
         setFileViewer: (viewId, next, folderVisitId) =>
@@ -355,11 +368,13 @@ export function createContextDockStore() {
             if (folderVisitId !== undefined) {
               const folder = folderReadingScope(state, folderVisitId);
               if (!folder) return state;
-              return { folderReading: {
-                ...folder,
-                fileViewer: viewer,
-                memory: viewer ? memoryAtFile(folder.memory, viewer.intent.path) : folder.memory,
-              } };
+              return {
+                folderReading: {
+                  ...folder,
+                  fileViewer: viewer,
+                  memory: viewer ? memoryAtFile(folder.memory, viewer.intent.path) : folder.memory,
+                },
+              };
             }
             const files = new Map(state.fileReaders);
             if (!viewer) {
@@ -378,7 +393,9 @@ export function createContextDockStore() {
               const folder = folderReadingScope(state, folderVisitId);
               if (folder?.fileViewer?.intent !== intent) return state;
               const fileViewer = update(folder.fileViewer);
-              return fileViewer === folder.fileViewer ? state : { folderReading: { ...folder, fileViewer } };
+              return fileViewer === folder.fileViewer
+                ? state
+                : { folderReading: { ...folder, fileViewer } };
             }
             for (const [id, reader] of state.fileReaders) {
               if (reader.viewer.intent !== intent) continue;
@@ -411,7 +428,8 @@ export function createContextDockStore() {
           if (state.activeSessionScopeId !== null)
             inactiveSessions.set(state.activeSessionScopeId, parkSession(state));
           const scope =
-            (sessionId !== null ? inactiveSessions.get(sessionId) : undefined) ?? emptySessionScope();
+            (sessionId !== null ? inactiveSessions.get(sessionId) : undefined) ??
+            emptySessionScope();
           if (sessionId !== null) inactiveSessions.delete(sessionId);
           set({
             inspection: null,

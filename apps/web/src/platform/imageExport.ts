@@ -7,9 +7,12 @@ const MAX_EXPORT_DIMENSION = 16_384;
 
 function assertExportSize(width: number, height: number): void {
   if (
-    !Number.isSafeInteger(width) || !Number.isSafeInteger(height) ||
-    width <= 0 || height <= 0 ||
-    width > MAX_EXPORT_DIMENSION || height > MAX_EXPORT_DIMENSION ||
+    !Number.isSafeInteger(width) ||
+    !Number.isSafeInteger(height) ||
+    width <= 0 ||
+    height <= 0 ||
+    width > MAX_EXPORT_DIMENSION ||
+    height > MAX_EXPORT_DIMENSION ||
     width * height > MAX_EXPORT_PIXELS
   ) {
     throw new RangeError("image dimensions exceed the PNG export budget");

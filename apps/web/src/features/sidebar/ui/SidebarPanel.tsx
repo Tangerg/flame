@@ -32,10 +32,7 @@ export function SidebarPanel() {
           const Body = item.component;
           return (
             <AgentWorkIndexSection key={item.id}>
-              <PluginBoundary
-                plugin={`work-index:${item.id}`}
-                label={`${item.id} work index item`}
-              >
+              <PluginBoundary plugin={`work-index:${item.id}`} label={`${item.id} work index item`}>
                 <Body />
               </PluginBoundary>
             </AgentWorkIndexSection>

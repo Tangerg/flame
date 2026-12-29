@@ -92,9 +92,7 @@ try {
       frozen.read(`tooling/plugins/${source}`),
     );
   await writeScript("build.mjs");
-  const tools = new Set([
-    "github.com/Tangerg/flame/sdk/go/cmd/flame-sdk",
-  ]);
+  const tools = new Set(["github.com/Tangerg/flame/sdk/go/cmd/flame-sdk"]);
   async function rewrite(directory) {
     for (const entry of await readdir(directory, { withFileTypes: true })) {
       const path = join(directory, entry.name);
@@ -333,9 +331,7 @@ try {
       plugin,
       revision,
       scripts,
-      native: native
-        ? { modulePath, sdk: artifacts.sdk }
-        : undefined,
+      native: native ? { modulePath, sdk: artifacts.sdk } : undefined,
     }),
   );
   console.log(output);

@@ -1,9 +1,6 @@
 import type { InputImage } from "@/features/composer/domain/draft";
 
-export async function fileToInputImage(
-  file: File,
-  signal?: AbortSignal,
-): Promise<InputImage> {
+export async function fileToInputImage(file: File, signal?: AbortSignal): Promise<InputImage> {
   const dataUrl = await new Promise<string>((resolve, reject) => {
     if (signal?.aborted) {
       reject(signal.reason);

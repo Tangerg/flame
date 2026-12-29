@@ -116,7 +116,9 @@ export async function moduleArtifacts({
       (dependency) => dependency.Path === "golang.org/x/mod",
     )?.Version;
     if (!mod)
-      throw new Error("module proxy requires tooling's selected golang.org/x/mod");
+      throw new Error(
+        "module proxy requires tooling's selected golang.org/x/mod",
+      );
     await writeFile(
       join(bootstrap, "go.mod"),
       `module flame.invalid/module-proxy\n\ngo ${tooling.Go}\n\nrequire golang.org/x/mod ${mod}\n`,
@@ -144,7 +146,9 @@ export async function moduleArtifacts({
     );
     const manifest = await manifestAt(`${sdkDirectory}/go.mod`);
     if (manifest.Module.Path !== sdkModule)
-      throw new Error(`module proxy: ${sdkDirectory} must declare ${sdkModule}`);
+      throw new Error(
+        `module proxy: ${sdkDirectory} must declare ${sdkModule}`,
+      );
     if (manifest.Replace?.length)
       throw new Error("module proxy: the Go SDK must not replace dependencies");
     const published = JSON.parse(

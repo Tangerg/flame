@@ -64,12 +64,16 @@ for (const { directory, manifest } of members) {
       New.Version ||
       join(root, owner, New.Path) !== join(root, target)
     )
-      throw new Error(`${owner} replaces ${Old.Path} with something other than its checkout directory`);
+      throw new Error(
+        `${owner} replaces ${Old.Path} with something other than its checkout directory`,
+      );
     replaced.add(Old.Path);
   }
   for (const path of required)
     if (!replaced.has(path))
-      throw new Error(`${owner} must replace ${path} with its checkout directory`);
+      throw new Error(
+        `${owner} must replace ${path} with its checkout directory`,
+      );
   const allowed = allowedModules.get(owner);
   if (!allowed)
     throw new Error(`declare the workspace dependency boundary for ${owner}`);
@@ -123,7 +127,9 @@ for (const row of imports) {
       const runtimeMechanism =
         runtime &&
         ring === "application" &&
-        ["completion", "dependency", "keylock", "telemetry"].includes(destination);
+        ["completion", "dependency", "keylock", "telemetry"].includes(
+          destination,
+        );
       if (!allowedInternal[ring].includes(destination) && !runtimeMechanism)
         throw new Error(
           `core dependency points outward: ${source} -> ${target}`,

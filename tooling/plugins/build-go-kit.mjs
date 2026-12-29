@@ -46,7 +46,16 @@ export async function prepareDevelopmentTools({
     const archive = join(source, "source.tar");
     execFileSync(
       "git",
-      ["archive", "--format=tar", "-o", archive, artifacts.revision, "runtime", "sdk/go", "packages/local-runtime"],
+      [
+        "archive",
+        "--format=tar",
+        "-o",
+        archive,
+        artifacts.revision,
+        "runtime",
+        "sdk/go",
+        "packages/local-runtime",
+      ],
       { cwd: repository },
     );
     execFileSync("tar", ["-xf", archive, "-C", source]);
@@ -85,11 +94,14 @@ export async function prepareGoKit({
   const run = (args, selected = env) =>
     execFileSync("go", args, { cwd: output, env: selected, stdio: "inherit" });
   const { sdk } = artifacts;
-  const replaced = JSON.parse(
-    execFileSync("go", ["mod", "edit", "-json"], { cwd: output, env }),
-  ).Replace ?? [];
+  const replaced =
+    JSON.parse(
+      execFileSync("go", ["mod", "edit", "-json"], { cwd: output, env }),
+    ).Replace ?? [];
   if (replaced.some(({ Old }) => Old.Path !== sdk.path))
-    throw new Error("Go author exports consume only the Go SDK from this checkout");
+    throw new Error(
+      "Go author exports consume only the Go SDK from this checkout",
+    );
   run([
     "mod",
     "edit",

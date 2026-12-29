@@ -19,7 +19,8 @@ function readReloadFocus(window: Window): ReloadFocus | undefined {
       request?.href === window.location.href &&
       typeof request.viewId === "string" &&
       typeof request.runtimeStore === "string"
-    ) return { href: request.href, viewId: request.viewId, runtimeStore: request.runtimeStore };
+    )
+      return { href: request.href, viewId: request.viewId, runtimeStore: request.runtimeStore };
   } catch {
     // Window storage can be unavailable. The material still loads from its URL.
   }
@@ -39,7 +40,9 @@ if (initialInput) {
 
 export function rememberWorkspaceViewReload(origin: HTMLElement, runtimeStore: string | undefined) {
   const window = origin.ownerDocument.defaultView;
-  const viewId = origin.closest(`[${workspaceViewAttribute}]`)?.getAttribute(workspaceViewAttribute);
+  const viewId = origin
+    .closest(`[${workspaceViewAttribute}]`)
+    ?.getAttribute(workspaceViewAttribute);
   if (!window || !viewId || !runtimeStore) return;
   const request: ReloadFocus = { href: window.location.href, viewId, runtimeStore };
   const value = JSON.stringify(request);
@@ -55,7 +58,11 @@ export function rememberWorkspaceViewReload(origin: HTMLElement, runtimeStore: s
   };
 }
 
-export function restoreWorkspaceViewFocus(panel: HTMLElement, viewId: string, runtimeStore: string) {
+export function restoreWorkspaceViewFocus(
+  panel: HTMLElement,
+  viewId: string,
+  runtimeStore: string,
+) {
   if (!reloadFocus) return;
   if (
     panel.ownerDocument.defaultView?.location.href !== reloadFocus.href ||

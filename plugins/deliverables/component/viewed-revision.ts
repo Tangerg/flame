@@ -7,18 +7,26 @@ function prefix(installation: string) {
   return `flame.deliverables.viewed.${installation}.`;
 }
 
-export function viewedRevision(installation: string, revision: string): boolean | undefined {
+export function viewedRevision(
+  installation: string,
+  revision: string,
+): boolean | undefined {
   try {
     return localStorage.getItem(prefix(installation) + revision) === "1";
   } catch (error) {
-    if (!(error instanceof DOMException && error.name === "SecurityError")) throw error;
+    if (!(error instanceof DOMException && error.name === "SecurityError"))
+      throw error;
     return undefined;
   }
 }
 
-export function subscribeViewedRevisions(installation: string, listener: () => void) {
+export function subscribeViewedRevisions(
+  installation: string,
+  listener: () => void,
+) {
   const storageChanged = (event: StorageEvent) => {
-    if (event.key === null || event.key.startsWith(prefix(installation))) listener();
+    if (event.key === null || event.key.startsWith(prefix(installation)))
+      listener();
   };
   changes.addEventListener(installation, listener);
   window.addEventListener("storage", storageChanged);
@@ -28,7 +36,10 @@ export function subscribeViewedRevisions(installation: string, listener: () => v
   };
 }
 
-export function useViewedRevision(context: ComponentContext, revision?: string) {
+export function useViewedRevision(
+  context: ComponentContext,
+  revision?: string,
+) {
   const installation = context.component.installationId;
   const subscribe = useCallback(
     (listener: () => void) => subscribeViewedRevisions(installation, listener),

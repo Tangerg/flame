@@ -10,7 +10,10 @@ import { createLocalWorkspaceActions } from "@/features/workspace/adapters/local
 import { runtimeWorkspaceErrorClassifier } from "@/features/workspace/adapters/runtimeWorkspaceErrorClassifier";
 export function createWorkspace(
   navigation: Navigator,
-  host: Pick<ClientHost, "kind" | "openPath" | "revealPath" | "openTerminal" | "openBrowserPreview">,
+  host: Pick<
+    ClientHost,
+    "kind" | "openPath" | "revealPath" | "openTerminal" | "openBrowserPreview"
+  >,
   canAccessLocalWorkspace: () => boolean,
 ) {
   const dock = createContextDockStore();
@@ -19,11 +22,18 @@ export function createWorkspace(
     navigation,
     dock,
     layout,
-    (view, target, source) => host.kind === "desktop"
-      ? installedViewReference(view, target, source)
-      : navigation.href({
-          session: "", view, dock: null, settings: null, subagent: null, target, source: source ?? null,
-        }),
+    (view, target, source) =>
+      host.kind === "desktop"
+        ? installedViewReference(view, target, source)
+        : navigation.href({
+            session: "",
+            view,
+            dock: null,
+            settings: null,
+            subagent: null,
+            target,
+            source: source ?? null,
+          }),
   );
   const access: WorkspaceAccess = {
     navigation: navigationState,

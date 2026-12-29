@@ -39,10 +39,7 @@ export function createNotifications(
     access,
     start() {
       if (disposed) throw new Error("Notifications are disposed");
-      if (!stop)
-        stop = startSystemNotificationRouting(notifier, agent, () =>
-          host.revealWindow(),
-        );
+      if (!stop) stop = startSystemNotificationRouting(notifier, agent, () => host.revealWindow());
     },
     dispose() {
       if (disposed) return;

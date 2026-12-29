@@ -19,10 +19,8 @@ export function createSystemNotifier(centre: NotificationCentre) {
     kind: AuthorizationObservation["kind"],
   ): Promise<NotificationAuthorization> {
     if (disposed) throw new Error("Notifications are disposed");
-    if (pending && (pending.kind === "request" || pending.kind === kind))
-      return pending.result;
-    const result =
-      kind === "request" ? centre.requestAuthorization() : centre.authorization();
+    if (pending && (pending.kind === "request" || pending.kind === kind)) return pending.result;
+    const result = kind === "request" ? centre.requestAuthorization() : centre.authorization();
     const observation: AuthorizationObservation = {
       kind,
       result: result

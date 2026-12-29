@@ -1,10 +1,7 @@
 import { useMemo } from "react";
 import { useComposer } from "@/features/composer/public/composer";
 import { useWorkspaceFolders } from "@/features/workspace/public/queries";
-import {
-  useActiveWorkspaceViewId,
-  useWorkspaceDock,
-} from "@/features/workspace/public/navigation";
+import { useActiveWorkspaceViewId, useWorkspaceDock } from "@/features/workspace/public/navigation";
 import { useProjects } from "@/features/projects/public/projects";
 import {
   resolvedWorkspaceId,
