@@ -66,7 +66,9 @@ save. A revision conflict keeps the draft and requires a successful read of
 the latest title before another save. If the outcome is unknown, check the
 original command before editing again.
 [Automatic titles](backend/title.go) use the original opening text and a
-bounded utility-model call. Runtime commits a proposal only while it applies.
+bounded utility-model call. If the model returns multiple lines, such as a
+table, the plugin uses the first line of the opening request instead.
+Runtime commits a proposal only while it applies.
 
 The selected [compaction strategy](backend/compaction.go) provides instructions
 for one compaction. Runtime owns capacity checks, protected messages, model
