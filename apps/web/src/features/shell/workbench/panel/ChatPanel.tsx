@@ -6,6 +6,7 @@ import { useFolderName } from "./startingPlace";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { useCommandShortcutLabel } from "@/features/command/public/shortcutOverrides";
 import { useComposer } from "@/features/composer/public/composer";
+import { handleSettingsFind } from "@/features/settings/public/SettingsPage";
 import { SettingsWindowTitleSlot } from "@/features/settings/public/windowTitle";
 import {
   Fragment,
@@ -455,11 +456,10 @@ export function ChatPanel({ ref }: Props) {
                 <AgentDockToggle
                   open={dockVisible || dockFills}
                   shortcut={dockShortcut}
-                  onToggle={(button, draft) => {
-                    // A draft beside the Dock stays in view, so it keeps the caret.
+                  onToggle={(button, input) => {
                     if (dockAvailable)
-                      toggleWorkspaceDock(workspaceAccess, draft ? undefined : button);
-                    else toggleWorkspaceDock(workspaceAccess, draft ?? button, "when-narrow");
+                      toggleWorkspaceDock(workspaceAccess, input ? undefined : button);
+                    else toggleWorkspaceDock(workspaceAccess, input ?? button, "when-narrow");
                   }}
                   showLabel={t("dock.action.show")}
                   hideLabel={t("dock.action.hide")}
@@ -475,6 +475,7 @@ export function ChatPanel({ ref }: Props) {
             ref={settingsLayerRef}
             inert={!settingsOpen}
             aria-hidden={!settingsOpen || undefined}
+            onKeyDown={handleSettingsFind}
             data-workbench-close="view"
             className={clsx(
               "agent-settings-layer",

@@ -25,7 +25,8 @@ type preparedCall struct {
 	input      *toolcontract.InputRequest
 	// approved reports that the user approved the call, by answering its prompt
 	// or through a remembered rule, rather than the policy passing it.
-	approved bool
+	approved        bool
+	revisedFileEdit bool
 }
 
 func refuseCall(arguments tool.Arguments, reason string) preparedCall {
@@ -118,5 +119,6 @@ func (o *observedInteractionTool) resolveToolApproval(arguments tool.Arguments, 
 		return preparedCall{}, fmt.Errorf("derive its approved subject: %w", err)
 	}
 	call.approved = true
+	call.revisedFileEdit = o.identity.Ref.IsFileEdit() && verdict.EditedArguments() != nil
 	return call, nil
 }

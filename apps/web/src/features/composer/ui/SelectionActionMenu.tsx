@@ -4,6 +4,7 @@ import { Dropdown } from "@flame/ui";
 import { useComposer } from "@/features/composer/public/composer";
 import { SelectionItems } from "@/features/composer/public/SelectionItems";
 import { captureTextSelection } from "@/features/composer/public/textSelection";
+import { SelectionActions } from "./SelectionActions";
 
 interface SelectionMenu {
   readonly x: number;
@@ -12,6 +13,15 @@ interface SelectionMenu {
 }
 
 export function SelectionActionMenu() {
+  return (
+    <>
+      <SelectionActions />
+      <SelectionContextMenu />
+    </>
+  );
+}
+
+function SelectionContextMenu() {
   const { captureAddReference } = useComposer();
   const [menu, setMenu] = useState<SelectionMenu | null>(null);
   const [open, setOpen] = useState(false);
@@ -28,7 +38,7 @@ export function SelectionActionMenu() {
       const selection = captureTextSelection(captureAddReference, target);
       if (!selection) return;
       event.preventDefault();
-      setMenu({ x: event.clientX, y: event.clientY, selection });
+      setMenu({ x: event.clientX, y: event.clientY, selection: selection.invocation });
       setOpen(true);
     };
     document.addEventListener("contextmenu", show);

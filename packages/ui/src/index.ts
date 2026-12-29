@@ -420,11 +420,8 @@ export { useInputValidity } from "./use-input-validity";
 export { useRangeField, type RangeFieldOptions } from "./use-range-field";
 export { LightboxDialog, type LightboxDialogProps } from "./lightbox-dialog";
 export { FigureViewer, type FigureViewerProps } from "./figure-viewer";
-export {
-  ImageViewport,
-  type ImageSource,
-  type ImageViewportLabels,
-} from "./image-viewport";
+export { ImageViewport } from "./image-viewport";
+export type { ImageSource, ImageViewportLabels } from "./image-view";
 export { ImageGallery, ImagePreview, type GalleryImage } from "./image-preview";
 export { ImageGrid, type ImageGridProps } from "./image-grid";
 export { EvidenceImage, type EvidenceImageLabels } from "./evidence-image";
@@ -654,6 +651,7 @@ export {
 } from "./copy-menu";
 export { findKeyLabel, isFindKey, isImeKey } from "./keyboard";
 export { presentedCodeIn, readingTextPresentation } from "./reading-text";
+export { readingRangeLayout, type ReadingRangePosition } from "./reading-range";
 export {
   copyReaderSelection,
   markReaderLine,

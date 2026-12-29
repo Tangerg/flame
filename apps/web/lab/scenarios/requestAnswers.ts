@@ -3,7 +3,7 @@ import type {
   PreviewRequest,
   RespondRunRequest,
 } from "@flame/runtime-client/wire";
-import { isJSONObject } from "@frame/sdk/json";
+import { equalJSON, isJSONObject } from "@frame/sdk/json";
 import { run, type RuntimeAgentSessionSnapshot } from "./agentSessionSnapshots";
 import { VISUAL_NOW } from "./agentFixtureFacts";
 
@@ -74,6 +74,13 @@ function answerVisualRequests(
         if (review?.preview.id !== answer.preview.id) throw new Error("Visual review changed");
         // The transcript keeps the submitted arguments alongside the approved target.
         item.body.target = review.proposal.targetLabel;
+        const { tool, arguments: args } = review.proposal;
+        if (
+          tool.origin === "builtin" &&
+          (tool.name === "edit" || tool.name === "apply_patch") &&
+          !equalJSON(args, item.body.arguments)
+        )
+          item.body.editedArguments = args;
       }
       continue;
     }

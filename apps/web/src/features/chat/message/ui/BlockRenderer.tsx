@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { face, leading, type } from "@flame/ui/tokens.stylex";
 import { motion } from "motion/react";
-import type { ReactNode } from "react";
+import { type ComponentProps, type ReactNode, use } from "react";
 import { stepEnter } from "@/lib/motion";
 import { type ContentBlock } from "@/features/agent/public/contentBlock";
 import { submittedInteraction } from "@/features/agent/public/interactionInput";
@@ -44,9 +44,10 @@ import {
   type AttachedItem,
 } from "@/features/chat/message/ui/MessageAttachments";
 import { InteractionPreview } from "./InteractionPreview";
+import { TranscriptReaders } from "./TranscriptReaders";
 import { activityLine, SentMessage } from "@flame/ui";
 import type { Translate } from "@/lib/i18n/index";
-import { SETTLED_APPROVAL_SLOT, TRANSCRIPT_MESSAGE_ITEM } from "@/ui/agent/transcript-source";
+import { APPROVAL_ITEMS, TRANSCRIPT_MESSAGE_ITEM } from "@/ui/agent/transcript-source";
 import { useStepResize } from "@/ui/atoms/use-step-resize";
 export type { BlockCtx } from "@/features/chat/message/ui/blockContext";
 
@@ -180,8 +181,6 @@ function renderUnit(
   );
 }
 
-const SETTLED_APPROVAL_SELECTOR = `[data-slot="${SETTLED_APPROVAL_SLOT}"]`;
-
 const standingTool = (name: string) =>
   lookupExtensionByKey(TOOL_STANDING_SURFACE, name) !== undefined;
 
@@ -199,6 +198,23 @@ function unitGroups(units: readonly MessageRenderUnit[]): MessageRenderUnit[][] 
     else groups.push([unit]);
   }
   return groups;
+}
+
+function TranscriptPrompt({
+  rowKey,
+  ...body
+}: ComponentProps<typeof SentMessage.Body> & { rowKey: string }) {
+  const prompts = use(TranscriptReaders)?.expandedPrompts;
+  return (
+    <SentMessage.Body
+      {...body}
+      defaultExpanded={prompts?.has(rowKey) ?? false}
+      onExpandedChange={(expanded) => {
+        if (expanded) prompts?.add(rowKey);
+        else prompts?.delete(rowKey);
+      }}
+    />
+  );
 }
 
 export function renderMessageBlocks(
@@ -284,7 +300,7 @@ export function renderMessageBlocks(
             ? (event) => {
                 if (
                   event.nativeEvent.composedPath().includes(event.currentTarget) &&
-                  !event.target.matches(SETTLED_APPROVAL_SELECTOR)
+                  !event.target.hasAttribute(APPROVAL_ITEMS)
                 )
                   retainActivity(anchor);
               }
@@ -316,8 +332,9 @@ export function renderMessageBlocks(
   });
   if (!user || rendered.length === 0) return rendered;
   return [
-    <SentMessage.Body
-      key="text"
+    <TranscriptPrompt
+      key={rowKey}
+      rowKey={rowKey}
       labels={{
         unfold: t(submission ? "message.user.original" : "message.user.unfold"),
         fold: t(submission ? "message.user.summary" : "message.user.fold"),
@@ -327,6 +344,6 @@ export function renderMessageBlocks(
       }
     >
       {rendered}
-    </SentMessage.Body>,
+    </TranscriptPrompt>,
   ];
 }

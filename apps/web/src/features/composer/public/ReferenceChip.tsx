@@ -68,13 +68,14 @@ function webAddress(text: string): URL | undefined {
 
 interface QuoteChipProps {
   label: string;
+  detail?: string;
   quote: Quote;
   icon: IconName;
   onOpen?: (trigger: HTMLElement) => void;
   remove?: AttachmentChipProps["remove"];
 }
 
-function QuoteChip({ label, quote, icon, onOpen, remove }: QuoteChipProps) {
+function QuoteChip({ label, detail, quote, icon, onOpen, remove }: QuoteChipProps) {
   const t = useT();
   const { details, ...excerpt } = quote;
   const preview =
@@ -87,6 +88,7 @@ function QuoteChip({ label, quote, icon, onOpen, remove }: QuoteChipProps) {
   return (
     <AttachmentChip
       icon={iconGlyph(icon)}
+      detail={detail}
       preview={preview}
       onOpen={onOpen}
       hint={preview && onOpen ? t("composer.reference.keys") : undefined}
@@ -103,9 +105,12 @@ function SourcedQuoteChip({
 }: Omit<QuoteChipProps, "icon" | "onOpen"> & { source: ReferenceSource }) {
   const views = useWorkspaceViews();
   const openSource = useOpenReferenceSource();
+  const t = useT();
+  const position = "kind" in source && source.kind !== "file" && source.occurrence;
   return (
     <QuoteChip
       icon={sourceIcon(source, views)}
+      detail={position ? t("composer.reference.occurrence", { position }) : undefined}
       onOpen={(trigger) => void openSource(source, trigger, { quote: chip.quote.text })}
       {...chip}
     />

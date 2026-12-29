@@ -195,7 +195,9 @@ export function projectToolCall(
   const { tool: source, title, problem } = body;
   const presentation = source.origin === "builtin" ? BUILTIN_TOOLS[source.name] : undefined;
   const fields = resultFields(body, presentation?.resultShape);
-  const args = asRecord(body.arguments) ?? {};
+  const submitted = asRecord(body.arguments) ?? {};
+  const editedArgs = asRecord(body.editedArguments);
+  const args = editedArgs ?? submitted;
   // The transcript retains the submitted arguments. Its description can refer
   // to a different command after the owner edits the approval.
   const tool: ToolPresentation = {
@@ -235,7 +237,8 @@ export function projectToolCall(
     category: tool.category,
     resultShape: presentation?.resultShape,
     ...toolLabelFields(tool),
-    args,
+    args: submitted,
+    editedArgs,
     command:
       tool.category === "shell" ? (asString(tool.arguments.command) ?? tool.followed) : undefined,
     status:

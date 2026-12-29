@@ -239,6 +239,12 @@
   }
 }
 
+/* Keep the last measured frame until the new reader can paint in its place. */
+::view-transition-old(reading-window),
+::view-transition-new(reading-window) {
+  animation-timing-function: step-end;
+}
+
 /* Legend can retain an inline min-width measured while a hidden list returns.
    Rows must still wrap to the current viewport when it narrows. */
 .reading-list-content > :has([data-reading-key]) {
@@ -761,7 +767,7 @@
   color: inherit;
 }
 :where([data-slot="document-body"] table, table[data-slot="prose-table"]) {
-  width: fit-content;
+  width: 100%;
   border-collapse: separate;
   border-spacing: 0;
   table-layout: auto;
@@ -787,6 +793,15 @@
   color: var(--muted);
   font-weight: var(--fw-semibold);
   overflow-wrap: normal;
+}
+/* Short tables have no stripes to connect the columns across a wide page. */
+:where([data-slot="document-body"] table, table[data-slot="prose-table"]):not(
+    :has(> tbody > tr:nth-child(3))
+  )
+  > thead
+  > tr:last-child
+  > th {
+  border-block-end: 1px solid var(--border);
 }
 :where([data-slot="document-body"], [data-slot="prose-table"])
   th:not([scope="row"]) {
@@ -820,28 +835,31 @@
   background: transparent;
   color: inherit;
 }
-[data-slot="table-reader"][data-table-actions="header"] > * {
+[data-slot="table-reader"][data-table-actions] > * {
   grid-area: 1 / 1;
 }
 [data-slot="table-reader-viewport"] > table {
-  inline-size: max-content;
   margin: 0;
+  /* Leave the thumb clear of text without resizing the last row on overflow. */
+  padding-block-end: var(--spacing);
   font-size: var(--fs-ui-md);
   line-height: var(--leading-body);
 }
-@container table-reader (width >= 480px) {
-  /* Adjacent actions need the intrinsic table width to know when to move away on resize. */
-  [data-slot="table-reader"]:not([data-table-actions="beside"])
-    [data-slot="table-reader-viewport"]
-    > table {
-    inline-size: fit-content;
+@container table-reader (width < 24rem) {
+  [data-slot="table-reader-viewport"] > table {
+    inline-size: max-content;
+    min-inline-size: 100%;
   }
+}
+@container table-reader (width >= 24rem) {
   [data-slot="table-reader-viewport"]
     > table
     > tbody
     > tr
     > td:not([data-numeric]) {
+    /* Fit a whole number of regular columns at either end of a wide table. */
     min-inline-size: 7em;
+    min-inline-size: calc(100cqi / max(1, round(100cqi / 7em, 1)));
   }
 }
 [data-slot="table-reader-viewport"]
@@ -851,19 +869,37 @@
   > :is(th, td) {
   padding: 0.5em;
 }
-[data-slot="table-reader-viewport"][data-has-overflow-y]
-  > table
-  > :is(thead, tbody, tfoot)
+/* Keep an end-aligned first column near the leading edge of a full-width table. */
+:is([data-slot="table-reader-viewport"], [data-slot="table-reader-preview"])
+  > table:dir(ltr)
+  > thead
   > tr
-  > :last-child {
-  padding-inline-end: 1em;
+  > th:first-child:not(:only-child)[data-align="right"],
+:is([data-slot="table-reader-viewport"], [data-slot="table-reader-preview"])
+  > table:dir(rtl)
+  > thead
+  > tr
+  > th:first-child:not(:only-child)[data-align="left"] {
+  inline-size: 7em;
 }
-[data-slot="table-reader-viewport"][data-has-overflow-x]
-  > table
-  > tbody
-  > tr:last-child
-  > td {
-  padding-block-end: 1em;
+/* Size the gutters and rails from the reader's scroll ranges. A rounded
+   one-pixel overflow alone can make the native measurements disagree. */
+[data-slot="table-reader-viewport"]:not([data-column-range])
+  ~ [data-orientation="horizontal"],
+[data-slot="table-reader-viewport"]:not([data-row-range])
+  ~ [data-orientation="vertical"] {
+  display: none;
+}
+/* Don't shrink the table when it starts scrolling. Rewrapping the last column
+   can keep a scrollbar even after every row would fit again. Leave one pixel
+   between the text edge and the start of the drag target. */
+[data-slot="table-reader-viewport"][data-row-range]
+  ~ [data-orientation="vertical"] {
+  margin-inline-end: calc(var(--fs-ui-md) / 2 - 1px - var(--frame-rail-size));
+}
+[data-slot="table-reader-viewport"][data-row-range][data-column-range] {
+  /* Mid-table there is no last-row padding below the text. */
+  border-block-end: var(--scroll-area-corner-height) solid transparent;
 }
 :is([data-slot="table-reader-viewport"], [data-slot="table-reader-preview"])
   > table
@@ -874,13 +910,138 @@
   overflow-wrap: anywhere;
   text-wrap: pretty;
 }
+/* Let short headings contribute a whole word to column layout, but never
+   make a long unbroken title demand more than a regular column. */
+[data-slot="table-reader-viewport"]
+  > table
+  > thead
+  > tr
+  > th:not([data-numeric]) {
+  max-inline-size: 7em;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  text-wrap: balance;
+}
 table[data-slot="prose-table"] [data-numeric] {
-  min-width: calc(3ch + var(--spacing) * 6);
+  min-width: var(--table-value-width, calc(3ch + var(--spacing) * 6));
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
+table[data-slot="prose-table"] [data-numeric]:first-child {
+  --table-value-width: initial;
+}
+/* Numeric series can share narrower gutters. Keep short dates and names together. */
+@container table-reader (width >= 24rem) {
+  [data-slot="table-reader-viewport"]
+    > table:has(> thead th:nth-child(3)):not(
+      :has(> thead th:not(:first-child, [data-numeric]))
+    ) {
+    /* Reserve the label before the first data row arrives. */
+    & > :is(thead, tbody) > tr > :first-child:not([data-numeric]) {
+      min-inline-size: 5em;
+    }
+    & > tbody > tr > td:not([data-numeric]) {
+      /* Keep space for phrases. Empty cells, signs and other short values
+         can use just the width of their heading. */
+      &:not(:first-child, [data-words]) {
+        min-inline-size: 0;
+      }
+      max-inline-size: calc(100cqi / 3);
+      word-break: keep-all;
+      overflow-wrap: break-word;
+      text-wrap: balance;
+    }
+    & > :is(thead, tbody) > tr > [data-numeric]:not(:first-child) {
+      min-width: var(--table-value-width, calc(3ch + 1em));
+      /* Any column can end beside the rail. Keep the full end inset and
+         take the narrower gap from the start of each cell instead. */
+      padding-inline-start: calc(1em / 6);
+      &:last-child {
+        padding-inline-start: calc(1em / 3);
+      }
+    }
+  }
+}
 [data-slot="table-reader-preview"] > table {
   min-width: max-content;
+}
+[data-slot="table-reader-preview"]
+  > table
+  > :is(thead, tbody)
+  > tr
+  > :not(:first-child, :last-child) {
+  padding-inline: 0.5em;
+}
+/* Keep the cell's reading direction while aligning it with its column. */
+:is([data-slot="table-reader-viewport"], [data-slot="table-reader-preview"])
+  > table:dir(ltr)
+  > tbody
+  > tr
+  > td:dir(rtl) {
+  text-align: left;
+}
+:is([data-slot="table-reader-viewport"], [data-slot="table-reader-preview"])
+  > table:dir(rtl)
+  > tbody
+  > tr
+  > td:dir(ltr) {
+  text-align: right;
+}
+[data-slot="table-reader-viewport"][data-whole-columns] {
+  --frame-end: 0px;
+  scroll-snap-type: x proximity;
+}
+/* WebKit only snaps to cells in view, even with a sticky header. */
+[data-slot="table-reader-viewport"][data-whole-columns]
+  > table
+  > :is(thead, tbody)
+  > tr
+  > :not(:first-child) {
+  scroll-snap-align: none end;
+}
+[data-slot="table-reader-viewport"][data-pinned-column] {
+  --frame-start: 0px;
+  --cell-inset: 0px;
+  --column-background: var(--color-canvas);
+}
+:is(
+    [data-slot="table-reader-viewport"],
+    [data-slot="table-reader-preview"]
+  )[data-pinned-column]
+  > table
+  > :is(thead, tbody)
+  > tr
+  > :first-child {
+  position: sticky;
+  background-color: var(--column-background, var(--overlay));
+  background-image: linear-gradient(
+    var(--table-row-fill, transparent),
+    var(--table-row-fill, transparent)
+  );
+}
+/* Keep the divider on the cell. A generated child changes WebKit's
+   intrinsic width for dates that mix digits with ideographs. */
+:is(
+    [data-slot="table-reader-viewport"],
+    [data-slot="table-reader-preview"]
+  )[data-pinned-column]
+  > table:dir(ltr)
+  > :is(thead, tbody)
+  > tr
+  > :first-child {
+  left: calc(-1 * var(--cell-inset));
+  box-shadow: 1px 0 var(--border);
+}
+:is(
+    [data-slot="table-reader-viewport"],
+    [data-slot="table-reader-preview"]
+  )[data-pinned-column]
+  > table:dir(rtl)
+  > :is(thead, tbody)
+  > tr
+  > :first-child {
+  right: calc(-1 * var(--cell-inset));
+  box-shadow: -1px 0 var(--border);
 }
 [data-slot="table-reader-viewport"] > table > thead,
 [data-slot="table-reader-preview"] > table > thead {
@@ -912,11 +1073,13 @@ table[data-slot="prose-table"] [data-numeric] {
   }
   /* One or two shaded rows read as a selection, not as a reading aid. */
   :where(tbody:has(> tr:nth-child(3))) > &:nth-child(odd) > :is(th, td) {
-    background-color: var(--default-soft);
+    --table-row-fill: var(--default-soft);
+    background-color: var(--table-row-fill);
   }
   @media (hover: hover) {
     &:hover > :is(th, td) {
-      background-color: var(--default);
+      --table-row-fill: var(--default);
+      background-color: var(--table-row-fill);
     }
   }
 }

@@ -16,7 +16,6 @@ import {
 import { Slot } from "@/extensions/host/Slot";
 import { ChatStream } from "@/features/shell/workbench/panel/ChatStream";
 import { ConnectionPage } from "@/features/shell/workbench/panel/ConnectionPage";
-import { space } from "@flame/ui/tokens.stylex";
 import { type RuntimePresence } from "@/features/connection/public/serviceStatus";
 import { RunAnnouncer } from "@/features/shell/workbench/panel/RunAnnouncer";
 import { SessionIdentity } from "@/features/shell/workbench/panel/SessionIdentity";
@@ -42,13 +41,15 @@ function ConversationContent({ runtime, sessionId, fullWidth }: ConversationCont
     <>
       <AgentSurfaceHeader corner="window" className="agent-conversation-header">
         {runtime === "reached" && (
-          <SessionIdentity session={session} title={sessionDisplayTitle(t, session?.title)} />
+          <>
+            <SessionIdentity session={session} title={sessionDisplayTitle(t, session?.title)} />
+            <Slot name="chat.search" className={stylex.props(paneStyles.find).className} />
+          </>
         )}
       </AgentSurfaceHeader>
       <div className={clsx("agent-workspace-surface", stylex.props(sh.paneNarrow).className)}>
         {runtime === "reached" && (
           <>
-            <Slot name="chat.search" className={stylex.props(paneStyles.find).className} />
             <ChatStream fullWidth={fullWidth} />
             <RunAnnouncer />
           </>
@@ -158,14 +159,7 @@ export const paneStyles = stylex.create({
     marginBlockStart: "calc(-1 * var(--window-header-height))",
     height: "calc(100% + var(--window-header-height))",
   },
-  // Over the text, so opening it moves nothing.
-  find: {
-    position: "absolute",
-    insetBlockStart: space.s2,
-    insetInlineEnd: space.s4,
-    zIndex: 2,
-    width: `min(20rem, calc(100% - 2 * ${space.s4}))`,
-  },
+  find: { minWidth: 0, maxWidth: "100%", "--overlay-shadow": "var(--field-shadow)" },
   // Removing layout makes WebKit reset the retained scrollport's reading position.
   inactiveView: { visibility: "hidden" },
 });

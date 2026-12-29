@@ -16,6 +16,19 @@ Vite opens `http://127.0.0.1:4174/lab/`. Select a story by search or use a
 captured link:
 
 - `/lab/?panel=foundation&story=input&variant=styles&mode=inspect`
+- `/lab/?panel=foundation&story=table-reader&variant=wide&mode=inspect&font-size=18&locale=zh-CN&theme=dark`
+  Follow the dates across the table. At the far end, check that the first
+  visible hour keeps both digits. Expand the table and check the same date,
+  hour and last column. Press Escape and scroll back. Widen the preview
+  until all 13 hours fit, then narrow it slowly. The date column should
+  stay still and the scrollbar should disappear once. Compare
+  `variant=compact` and `variant=scrolling`. Only overflowing tables need
+  a scroll stop in the tab order.
+- `/lab/?panel=foundation&story=select&variant=styles&mode=inspect`
+  Open the first list, press Escape, then immediately Tab and open the other.
+  The second list must keep focus as the first fades. Repeat with Enter to
+  choose an option. In `variant=searched`, filter for a time zone and try
+  both keys again. Click outside and check that focus can follow the click.
 - `/lab/?panel=business&story=business-agent-scenarios&variant=waiting&mode=inspect`
 - `/lab/fixture.html?fixture=agent&state=waiting&approval-arrival&sidebar=open`
   Choose **Deliver approval in 3 seconds**. Scroll into the long answer or
@@ -25,6 +38,43 @@ captured link:
   confirm. Focus should move to the revised command as the form folds
   into one line, without pulling the transcript back up. Repeat with the
   Dock open, with reduced motion, and with a long multiline command.
+- `/lab/fixture.html?fixture=agent&state=plan-review&sidebar=open`
+  Leave a draft in the composer. Request changes, enter a note and select
+  a word backwards. Fold with Escape and reopen with Enter. Typing should
+  replace only that word. Switch to approval, fold and reopen. The selected
+  option should have focus. Repeat by clicking the heading in `question-multi`
+  with a checked answer and a note. The composer draft should survive submission.
+- `/lab/fixture.html?fixture=agent&state=waiting-patch&sidebar=open`
+  Edit a line, review the patch and open **Show original proposal**. Compare
+  both versions, including file headers and change markers. The revised
+  patch should stay closest to the decision buttons. Tab into a long patch.
+  Scroll to the last line with End. Select All and copy just that version,
+  including its last newline. Copy part of a line. Press Escape to resume
+  editing with the selection intact.
+  In `waiting-edit`, compare one line with six, then two with sixty-four.
+  Check that short replacements fit and long ones scroll independently.
+  Try deleting the replacement and check its empty label.
+- `/lab/fixture.html?fixture=agent&state=file-review&sidebar=open`
+  Open the first file below the reply. Step through the three edits and
+  back. Only the second was revised at approval. The third adds a line
+  break. With the Dock open, Tab to the renamed file and check both paths.
+  Escape closes the paths and keeps focus on the row. Reveal the last two
+  files with Enter. Focus should land on the fifth file. Tab to the last
+  file and fold the list again. Focus should stay on the toggle. Try the
+  far end of that row with the pointer. Its arrow should turn in the file
+  icon column. Check the original proposal in the tool details. Failed
+  and declined changes must stay out of the file list.
+- `/lab/fixture.html?fixture=agent&state=stopped-before-reply&sidebar=open`
+  Check that **Regenerate response** appears beside **Stopped**. Compare
+  with `canceled`, where the reply already has a regenerate action, and
+  `provider-error`, which offers **Retry**. In the app, stop before the
+  first word, type a draft, and regenerate. The draft should stay put.
+- `/lab/fixture.html?fixture=agent&state=diagram-reading&sidebar=open`
+  Watch both diagrams load with full and reduced motion. The reply should
+  settle without bouncing or flashing a scrollbar. Open the Dock at
+  1440 × 900 and check the final node and participant. Widen the Dock
+  until the diagrams scroll, then use the arrow keys to read the other
+  end. Enlarge a diagram and press Escape to return to its button.
 - `/lab/fixture.html?fixture=agent&state=unknown-outcome&sidebar=open`
   Type a draft, then open each action from the tray. Check that focus follows
   the link and that Details reveals the reason and any arguments. Right-click
@@ -41,10 +91,17 @@ captured link:
   off. Reorder with the keyboard grip. Widen the Dock until the menu disappears,
   then narrow it just enough to bring the menu back. Press Delete on the
   rightmost tab and check that the remaining tabs fit without the menu.
+  In Chinese, keep only Changes and open Subagents beside it. In the macOS
+  app, check the same pair with room to spare. Leave the add menu open, then
+  dismiss it. The plus must stay beside the last tab throughout, with no
+  switcher flickering in and out.
 - `/lab/fixture.html?fixture=shell&state=populated&motion=full` to fold Pinned
   above Folders and Recent. The heading should stay put. The gap below it
   should close in step with the list. Open it with Enter, then reverse a
   fold midway and check that the other headings return to the same places.
+  Fold all three groups. The headings should line up one navigation row
+  apart. Click just inside the top and bottom edges to toggle each group.
+  Check that no scrollbar appears beside the headings or in the empty list.
 - `/lab/fixture.html?fixture=shell&overlay=finder&finder=pages` to search
   for `freight`. Go to the second page and open zone 21. Its session
   disappears. The search returns to the same query and page with zone 22
@@ -97,6 +154,19 @@ captured link:
   rating. Focus the earlier reply's actions or point at them to see its
   positive rating and open its saved comment. With `&feedback=offline`,
   open the warning on the action row to read the comment again.
+- In `fixture=workspace&state=settings`, press Cmd+F or Ctrl+F and search for
+  **Interface size**. Open the size menu and try Find. The menu should keep
+  focus. Press Escape then Find without waiting for the list to fade.
+  The entire query should be selected. Repeat using Enter to choose. Escape
+  should clear the query and keep focus in search. Hold the key to check
+  that it does not close settings too. Release and press Escape again.
+  The conversation and open Dock should return together. Repeat with a
+  search that has no matches and an input method composing text.
+- In a desktop conversation, type a draft and select two words backwards.
+  Open Settings with Cmd+, or Ctrl+, and focus its search. Return with Escape.
+  Type a digit immediately, without clicking. It must replace just those
+  words. Confirm Undo restores them. Repeat in native WebKit with a caret
+  between two words. Opening Settings from a button returns to that button.
 - `/lab/fixture.html?fixture=workspace&state=settings&pane=brand` to open the
   middle picture. Move through the set with Left and Right. Resize before
   and after zooming, save the current PNG and close back to the middle tile.
@@ -617,17 +687,138 @@ captured link:
   While a reply is still streaming, focus a control in the open block.
   Continue typing or using the arrow keys after the reply completes.
   Verify focus and the edited value survive without a second click.
+- `/lab/fixture.html?fixture=agent&state=prose-blocks&sidebar=open&motion=full`
+  contains two copies of `accepted result` in one reply. Select a word
+  backwards with Shift+Left in the draft and immediately drag over the
+  second copy in the reply. The quote action should appear when you
+  release the pointer. Quote it and type to replace the entire word,
+  including the last character selected. Add the first copy
+  with Ctrl+Shift+Q. Open each chip and check which copy is selected.
+  No actions should appear on return. Drag again, press Escape and copy.
+  Repeat with the context menu and the Dock open.
+  With `&without=selection-quote`, copying should still work and the
+  quote action should disappear from both places.
+- `/lab/fixture.html?fixture=agent&state=wide-tables&font-size=18`
+  shows three bus services and the stop records. Open the Dock. Find
+  `到站时间` in the first message. The field should sit beside the Session
+  title, clear of the highlight. Step through `站` and back with the buttons.
+  Drag the split in both directions. The header should stay on one line.
+  Close Find and check the title menu. Focus the first table and
+  press Right twice and Left once. Move one stop each time. Drag to stop 16
+  and toggle the Dock. Drag the divider until the conversation reaches its
+  minimum width, then back slowly. The service name should stay pinned and
+  the first visible time should keep every digit. Find `午班` without losing
+  the stop. Find `07:09:00` and check that
+  the whole time clears the service name. Quote `20:47:00`, scroll back to
+  stop 1 and follow the quote. Open the preview with Enter after focusing
+  the expand button. The service names should stay beside
+  the times as you scroll sideways. Check the header, alternating rows and
+  hover across that boundary. Escape should return to the same control and
+  column. Hover and drag the horizontal thumb. All three rows should keep
+  their height, with the times clear of the thumb. Open the second table
+  and Tab to a file. The link must stay clear
+  of the first column. Repeat at 14 px and check that a table that fits has
+  no pinned column or horizontal scrollbar.
+- In a new conversation, ask for a table with one column for each year from
+  2020 through 2032 and one row of figures. Follow up with a short code
+  example. Adjust the Dock so the conversation just overflows vertically.
+  From the end, scroll to 2032 and find `2022`. Let the jump finish.
+  Nudge the divider. The highlighted year should stay at the same height
+  even if the return button appeared during the jump. Close the Dock so
+  both replies fit. Reopen it and check the height again. With the
+  table about 624 px wide, scroll horizontally to the last column.
+  The highlighted year should sit beside the pinned label. Quickly
+  narrow the table to about 496 px. Check that the label never covers
+  the year, including on the next close and reopen. Scroll the
+  conversation a few lines while keeping the year in view, resize and
+  check that it stays at the new height.
+- In a conversation, ask for a wide table with an Arabic header and times
+  including seconds. The row label should stay on the right as Left advances
+  to the next column. Check the thumb, Find, the expanded table and a table
+  with explicit center and end alignment. Try a second table with uneven
+  columns. A short horizontal scroll should stay where it stops.
+- `/lab/fixture.html?fixture=agent&state=numeric-tables&sidebar=open&font-size=14`
+  shows hourly counts for four weeks, a forecast and timed observations.
+  At 1440 × 900 check that all 13 hours from 06:00 to 18:00 fit before
+  opening the Dock. The striped rows should span the same width as the
+  toolbar. Scroll down inside the first table, then open the Dock and drag
+  the divider. Keep the same day in view, with the date heading above the
+  dates and all digits clear of the thumb. Repeat from the bottom of
+  the table. The last day should remain fully visible as the horizontal
+  thumb appears. Check the first and last columns in both directions.
+  If more days arrive, keep reading the same day through the next resize.
+  In the desktop app, focus the table and press Right three times. The
+  first hour should be 09:00. Continue to the end. Check that 18:00
+  and its counts are fully visible when the thumb reaches the edge.
+  Press Left to step back one hour. Check again at the narrowest split.
+  Repeat at 18 px with the table scrolled down. Find `12:00`, resize,
+  then close the Dock. Both edges should show whole hours. At 14 px
+  find `2027` and narrow the conversation by one column. Keep the match
+  visible. Scroll away by hand, resize and press Enter in Find to return.
+  Scroll to the last year before searching for `2022`. Drag the divider
+  to the narrowest split. Keep the highlighted year clear of the pinned
+  label. Repeat at 18 px. Check the seconds in the last table.
+  Add `&stream-arrival` and start the four-day reply. Keep the thinking
+  cue until the first heading is readable. Check that the date and hours
+  stay in place as each count arrives, with no horizontal scrollbar at
+  14 px. Repeat with the Dock open and at 18 px. This time, the thumb
+  should keep its length and the first date should sit below its heading.
+  In a conversation, try the same hours with empty cells, negative decimals
+  and missing values marked with a dash. Check that a longer note still
+  has room to wrap. In WebKit, repeat a sentence in each row, also in
+  bold. The finished rows should stay put. Copy the table and check both
+  the Markdown and the rich text. Put a heading immediately above the
+  table. Only the heading should appear while the separator arrives.
 - `/lab/fixture.html?fixture=agent&state=table-reading&sidebar=open&font-size=18`
-  shows 80 observations. Align row 18 just below the header and narrow the
+  shows 80 observations. Both tables should fill the reading column.
+  At 1440 × 900 drag the Dock divider to the narrowest conversation.
+  Keep `Checks` on one line. Select the number at the end of a row, then
+  drag the vertical thumb beside it. Each gesture should have one target.
+  In a table just tall enough to scroll when a sentence wraps, slowly
+  widen the conversation until all rows fit. Approach the same width
+  from the other side. Check that the last row, the toolbar and the
+  block below the table settle in the same places.
+  Add `&stream-arrival` to compare a model's HTML table with its source.
+  Check that complete rows appear as a grid while the fenced example stays
+  code. Quote the second Pine Grove stop and check the evening row on return.
+  Hover the two-row summary. The headers should stay in place and clear
+  of the actions. Open the summary with Enter. Its preview should keep
+  the reading width. Align the first header with the title, with a short
+  keyboard cue beside it. Tab to the file link. The cue should disappear
+  and the link should have focus. Reopen by mouse and check for no cue.
+  Open `README.md` in `fixture=workspace&state=dock-files`
+  and compare the table width with the code above it.
+  Align row 18 just below the header and narrow the
   window until the owner names wrap. Row 18 should still lead the visible
   range. Open the full table at that row and press Escape to return to the
-  same control.
+  same control. Quote `Observation 6` and scroll it just behind the pinned
+  header, still inside the table viewport. Activate the chip. The full row
+  should reappear directly below the header.
+  Quote the full owner in row 5. Open the Dock. The chip should still
+  identify the fourth occurrence after the name is shortened. Activate
+  it with Enter. Check the selection in row 5 and the keyboard cue beside
+  the reply. It should clear the table and stay visible as you scroll.
+  Tab to the table actions. Repeat with `observation06` in
+  `state=code-reading` and with a short prompt in `state=long-conversation`.
+  The prompt cue belongs beside the bubble. In the same conversation,
+  find `observation43`, close Find, quote it and jump to the end. Use
+  Enter on the chip, then Tab. Check that the line stays visible and
+  focus reaches the code actions without jumping to the earlier table.
+  Find `Observation 58` in the table at the default text size. Toggle the
+  Dock by pointer. The search field should keep focus and the highlighted
+  row should remain visible, including the wrapped owner. Repeat with
+  keyboard focus on the Dock toggle. Scroll away, toggle again and
+  check that Find leaves the reading position alone.
 - `/lab/fixture.html?fixture=agent&state=pasted-text&motion=full&sidebar=open`
   shows two timing reports, one sent and one in the draft. From the bottom,
+  hover the two-column table. Elapsed and Trials should keep their number
+  alignment on opposite sides of the column. Clear the pointer, then
   expand the sent report without scrolling first. Its first visible lines
   should stay in place. Collapse it with the keyboard and find `Trial 26`.
   Try entering the whole phrase at once in a narrow window with motion off.
   The first match should appear clear of the search bar without pressing Enter.
+  Quote `Trial 11` and collapse the report. Open the chip and check that
+  the report expands to show the selection.
   Select a few words backwards in the draft and click the attachment.
   Check the first line, edit the last one and save. Type immediately to
   replace the selection. Undo that change and move the report into the message. Undo
@@ -653,11 +844,56 @@ delivery, then return while the reply is still growing. The reader should
 land on the latest text without replaying the intervening paragraphs.
 Only new arrivals fade in. The last line should stay above the composer.
 
+Open `state=long-conversation` with a cold cache. Slow down the Markdown
+renderer request. Type a draft before the replies appear. The first
+readable lines should stay in place. In the app, open Find while loading
+and check that the pending query finds its first match when ready.
+
+Block the renderer request once. Check that the original text is
+selectable and searchable and that there is only one warning. Select
+part of the draft, unblock the request and click Retry. Type to replace
+just the selection. Repeat with `state=table-reading` and check that
+the table returns. If the retry also fails, dismiss the warning and
+keep reading. In `state=waiting-patch`, start editing the proposal
+while the renderer loads and check that focus stays in the editor.
+
+Select the last two characters of a draft from right to left. Press
+Shift+Tab to reach Retry, then Enter. Typing after the notice closes
+should replace those two characters. Repeat with a failed retry and
+press Space on Close. The same selection should return. Try again and
+open Find before the retry completes. Keep focus and the query in Find.
+
 At 1440 × 900 the turn rail in `state=long-conversation` overflows.
 Scroll over the marks to see earlier turns. The edges should fade where
 more turns are available, with no visible scrollbar. Drag across the marks,
 reverse direction and release outside the rail. Check that the preview
 closes and the last turn reached stays in view.
+
+Find `Question 4` and step from 41 to 42 with Enter. Both should land
+at the same height, with or without motion.
+
+Find `Trial 22`, `Observation 58` and `observation43` in turn 40. For
+each search, open and close the Dock, then press Escape. The long prompt
+should stay expanded and the table or code should keep the line in view
+as the reader releases the rest of the history. Repeat after scrolling
+away inside the table. Closing Find should leave the new position intact.
+Press Escape and immediately reopen Find several times. Leave the field
+empty on alternate attempts. Repeat with the first record under the
+pinned header and wait for the long prompt above to settle between
+attempts. The row should stay at the same height before you type, even
+after six cycles. The draft selection should return when you finish.
+Repeat with motion off in the native app.
+Find `Observation 58` again. Check that the header and records on both
+sides of 58 are visible. Drag the divider back and forth across the width
+where the owner wraps. Toggle the Dock several times. The hit should stay
+at the same height. Press Enter on the single centered result. The row
+should stay still. Scroll a few rows within the table, keeping 58 visible,
+and repeat. The table and the hit should return together. Try the header,
+row 1, row 80 and the first and last lines of the code.
+
+Quote `observation43` in the code. The word and number in separate cells
+above it should not count as another copy. Jump to the bottom, open the
+Dock and follow the chip back. Only the code identifier should be selected.
 
 Select part of a draft. Click an earlier turn in the margin, then jump to
 the bottom. Typing should replace just the selection. Leave the pointer

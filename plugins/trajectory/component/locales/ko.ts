@@ -40,6 +40,7 @@ export const ko: Record<string, string> = {
   "item.question": "질문",
   "item.compaction": "컨텍스트 압축",
   "approval.approve": "승인됨",
+  "approval.edited": "수정 후 승인됨",
   "approval.deny": "거부됨",
   "approval.changes": "변경 요청됨",
   "state.running": "실행 중",

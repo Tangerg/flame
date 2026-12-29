@@ -189,6 +189,7 @@ export interface ActivityGroupProps {
   icon: IconGlyph;
   label: string;
   status?: ReactNode;
+  closedProps?: FrameProps;
   autoOpen?: boolean;
   reveal?: boolean;
   children: ReactNode;
@@ -455,6 +456,7 @@ export function ActivityGroup({
   icon,
   label,
   status,
+  closedProps,
   autoOpen = false,
   reveal = false,
   children,
@@ -466,6 +468,7 @@ export function ActivityGroup({
   const open = reveal || (pinned ?? autoOpen);
   return (
     <ActivityLine
+      {...(!open && closedProps)}
       icon={icon}
       label={label}
       status={open ? undefined : status}

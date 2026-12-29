@@ -2,6 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
 import { useContentVisible } from "./content-visibility";
 import { handoffFocus } from "./focus";
+import { hasScrollRange } from "./scroll-reach";
 import { space } from "./tokens.stylex";
 
 const fade = ":is([data-overflow-start], [data-overflow-end])";
@@ -43,17 +44,18 @@ const styles = stylex.create({
     },
   },
 });
-function tabContentWidth(element: HTMLElement) {
+function tabOverflow(element: HTMLElement, available = element.clientWidth) {
   // A departing indicator or a dragged tab can temporarily extend scrollWidth.
   const last = element.querySelector<HTMLElement>("[data-view-tab]:last-child");
-  return last ? last.offsetLeft + last.offsetWidth : 0;
+  if (!last) return 0;
+  // Offset and width round separately. Counting a single extra pixel can
+  // repeatedly show and hide the switcher as it changes the strip's width.
+  const content = last.offsetLeft + last.offsetWidth;
+  return hasScrollRange(content, available) ? content - available : 0;
 }
 
 function reflectOverflow(element: HTMLElement): void {
-  const maxScrollLeft = Math.max(
-    0,
-    tabContentWidth(element) - element.clientWidth,
-  );
+  const maxScrollLeft = tabOverflow(element);
   element.toggleAttribute("data-overflow-start", element.scrollLeft > 1);
   element.toggleAttribute(
     "data-overflow-end",
@@ -92,10 +94,7 @@ function activeTabOffset(element: HTMLElement) {
   const left = offsetLeft - edgeHint;
   const right = offsetLeft + offsetWidth + edgeHint - element.clientWidth;
   const target = Math.min(left, Math.max(start, right));
-  return Math.max(
-    0,
-    Math.min(tabContentWidth(element) - element.clientWidth, target),
-  );
+  return Math.max(0, Math.min(tabOverflow(element), target));
 }
 
 export function ViewTabStrip({
@@ -128,7 +127,7 @@ export function ViewTabStrip({
       // Count the switcher's space as available so it disappears as soon as the tabs fit.
       strip.toggleAttribute(
         "data-overflow",
-        tabContentWidth(root) > strip.clientWidth,
+        tabOverflow(root, strip.clientWidth) > 0,
       );
       // A drop keeps the part of the strip the user just scrolled to.
       if (!root.querySelector("[data-dragging]"))
@@ -151,7 +150,7 @@ export function ViewTabStrip({
       interrupt();
       if (event.ctrlKey || event.shiftKey || event.deltaX || !event.deltaY)
         return;
-      if (tabContentWidth(root) <= root.clientWidth) return;
+      if (!tabOverflow(root)) return;
       const unit =
         event.deltaMode === WheelEvent.DOM_DELTA_PAGE
           ? root.clientWidth

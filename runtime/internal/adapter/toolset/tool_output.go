@@ -5,6 +5,10 @@ import (
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
+func WithFileRevisionNotice(output toolcontract.Output) toolcontract.Output {
+	return appendToolOutputText(output, "\n\nThe user revised this file change during approval. Read the affected files before quoting the result. Otherwise report only the confirmed outcome.")
+}
+
 func appendToolOutputText(output toolcontract.Output, suffix string) toolcontract.Output {
 	if suffix == "" {
 		return output

@@ -78,6 +78,7 @@ export function FileRow({
         <div
           ref={ref}
           tabIndex={file.previous ? 0 : ref ? -1 : undefined}
+          data-focus-inset=""
           {...stylex.props(fileRow.row)}
         >
           <FileLabel file={file} />

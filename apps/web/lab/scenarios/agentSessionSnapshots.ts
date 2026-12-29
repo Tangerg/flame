@@ -103,6 +103,7 @@ export function toolBody(
   tool: FixtureTool,
   fields: {
     arguments: Record<string, unknown>;
+    editedArguments?: Record<string, unknown>;
     result?: unknown;
     /** What the call answered when it failed. */
     failure?: string;
@@ -113,13 +114,14 @@ export function toolBody(
     typeof tool === "string"
       ? { origin: "builtin", name: tool, fingerprint: "2".repeat(64) }
       : tool;
-  const { command, path } = fields.arguments;
+  const { command, path } = fields.editedArguments ?? fields.arguments;
   return {
     type: "tool",
     tool: identity,
     title: typeof tool === "string" ? BUILTIN_TOOLS[tool].title : undefined,
     target: String(command ?? path ?? identity.name),
     arguments: fields.arguments,
+    editedArguments: fields.editedArguments,
     ...(typeof fields.result === "string"
       ? { result: [{ kind: "text" as const, text: fields.result }] }
       : { structured: fields.result }),
@@ -1126,7 +1128,35 @@ function streamedMessage(
   return updates;
 }
 
-export function streamedReplyTimeline(report: boolean) {
+const SHUTTLE_TABLE = [
+  "<table>",
+  '<tr><th>Shift</th><th>Stop</th><th style="text-align:right">Distance (m)</th></tr>',
+  '<tr><td>Morning</td><td>Pine Grove</td><td style="text-align:right">580</td></tr>',
+  '<tr><td>Evening</td><td>Pine Grove</td><td style="text-align:right">1200</td></tr>',
+  "</table>",
+].join("\n");
+
+function streamedReply(state: VisualAgentState): [question: string, reply: string] {
+  switch (state) {
+    case "numeric-tables":
+      return ["只显示前四天的逐小时客流。", hourlyCounts(4)];
+    case "table-reading":
+      return [
+        "Compare both shuttles, then show the source.",
+        [SHUTTLE_TABLE, "", "```html", SHUTTLE_TABLE, "```"].join("\n"),
+      ];
+    case "genui-report":
+      return ["Present the review for a second delivery.", GENUI_REPORT];
+    default:
+      return [
+        "Now sketch the restart path, with the code and the order of owners.",
+        STREAMED_REPLY_MARKDOWN,
+      ];
+  }
+}
+
+export function streamedReplyTimeline(state: VisualAgentState) {
+  const [question, reply] = streamedReply(state);
   const basis = { id: NEXT_RUN_ID, createdAt: NEXT_CREATED_AT };
   const finished = run("finished", {
     ...basis,
@@ -1136,16 +1166,7 @@ export function streamedReplyTimeline(report: boolean) {
   return {
     before: {
       runs: [run("running", basis)],
-      items: [
-        message(
-          "user",
-          "item_next_prompt",
-          report
-            ? "Present the review for a second delivery."
-            : "Now sketch the restart path, with the code and the order of owners.",
-          NEXT_RUN_ID,
-        ),
-      ],
+      items: [message("user", "item_next_prompt", question, NEXT_RUN_ID)],
     },
     updates: streamedMessage(
       "item_next_reply",
@@ -1153,7 +1174,7 @@ export function streamedReplyTimeline(report: boolean) {
       "final",
       NEXT_CREATED_AT,
       finished,
-      report ? GENUI_REPORT : STREAMED_REPLY_MARKDOWN,
+      reply,
     ),
   };
 }
@@ -1282,24 +1303,6 @@ export function timingReport(after: boolean): string {
   ].join("\n");
 }
 
-// Overflow both the transcript's render window and the turn rail at desktop size.
-const LONG_CONVERSATION = Array.from({ length: 80 }, (_, index) => {
-  const turn = index + 1;
-  return [
-    message("user", `item_conversation_prompt_${turn}`, `Question ${turn}: what changed?`),
-    message(
-      "assistant",
-      `item_conversation_answer_${turn}`,
-      [
-        `Checkpoint ${turn} records the change as marker${turn}.`,
-        "",
-        "The reader keeps this paragraph long enough to give every answer a realistic height,",
-        "so the conversation extends far beyond one viewport and its render window.",
-      ].join("\n"),
-    ),
-  ];
-}).flat();
-
 const CODE_READING_SOURCE = Array.from(
   { length: 48 },
   (_, index) =>
@@ -1341,6 +1344,74 @@ const TABLE_READING_MARKDOWN = [
   "",
   "All 80 observations account for 3,240 checks.",
 ].join("\n");
+
+const stops = Array.from({ length: 16 }, (_, i) => i);
+const twoDigits = (n: number) => String(n).padStart(2, "0");
+const timetable = (hour: number) =>
+  stops.map((stop) => {
+    const minutes = 2 + stop * 7;
+    return `${twoDigits(hour + Math.floor(minutes / 60))}:${twoDigits(minutes % 60)}:00`;
+  });
+const stopHeading = [
+  `| 班次 | ${stops.map((i) => `第${twoDigits(i + 1)}站`).join(" | ")} |`,
+  "| --- |" + " --- |".repeat(stops.length),
+];
+const WIDE_TABLES = [
+  ...stopHeading,
+  `| 早班 | ${timetable(7).join(" | ")} |`,
+  `| 午班 | ${timetable(12).join(" | ")} |`,
+  `| 晚班 | ${timetable(19).join(" | ")} |`,
+  "",
+  ...stopHeading,
+  `| 记录 | ${stops.map((i) => `\`README.md:${i + 1}\``).join(" | ")} |`,
+].join("\n");
+
+function hourlyCounts(days: number) {
+  return [
+    "| 日期 | 06:00 | 07:00 | 08:00 | 09:00 | 10:00 | 11:00 | 12:00 | 13:00 | 14:00 | 15:00 | 16:00 | 17:00 | 18:00 |",
+    "| --- |" + " ---: |".repeat(13),
+    ...Array.from({ length: days }, (_, day) => {
+      const counts = Array.from({ length: 13 }, (_, hour) => (17 * hour + day * 7 + 14) % 41);
+      return `| 5月${day + 1}日 | ${counts.join(" | ")} |`;
+    }),
+  ].join("\n");
+}
+
+const NUMERIC_TABLES = [
+  hourlyCounts(28),
+  "",
+  "| 年份 | 2020 | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 | 2027 | 2028 | 2029 | 2030 | 2031 | 2032 |",
+  "| --- |" + " ---: |".repeat(13),
+  "| 人数 | 17 | 34 | 20 | 27 | 13 | 30 | 16 | 33 | 19 | 26 | 22 | 29 | 15 |",
+  "",
+  "| 巡检 | 06:30:12 | 07:37:16 | 08:24:56 | 09:15:00 | 10:07:07 | 11:07:07 | 12:07:07 | 13:07:07 | 14:07:07 | 15:07:07 |",
+  "| --- |" + " ---: |".repeat(10),
+  "| 人数 | 20 | 27 | 13 | 30 | 16 | 33 | 19 | 26 | 22 | 29 |",
+].join("\n");
+
+// Overflow both the transcript's render window and the turn rail at desktop size.
+const LONG_CONVERSATION = Array.from({ length: 80 }, (_, index) => {
+  const turn = index + 1;
+  const question = `Question ${turn}: what changed?`;
+  return [
+    message(
+      "user",
+      `item_conversation_prompt_${turn}`,
+      turn === 40 ? [question, timingReport(false)] : question,
+    ),
+    message(
+      "assistant",
+      `item_conversation_answer_${turn}`,
+      [
+        `Checkpoint ${turn} records the change as marker${turn}.`,
+        "",
+        "The reader keeps this paragraph long enough to give every answer a realistic height,",
+        "so the conversation extends far beyond one viewport and its render window.",
+        ...(turn === 40 ? ["", TABLE_READING_MARKDOWN, "", CODE_READING_MARKDOWN] : []),
+      ].join("\n"),
+    ),
+  ];
+}).flat();
 
 export const READING_BLOCKS_MARKDOWN = [
   "## Reading notes",
@@ -1930,7 +2001,7 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
     toolBody("apply_patch", {
       arguments: {
         patch:
-          "*** Begin Patch\n*** Add File: docs/atomicity.md\n+The application owns the transaction.\n*** End Patch",
+          "--- a/docs/atomicity.md\n+++ b/docs/atomicity.md\n@@ -1,4 +1,4 @@\n # Atomicity\n \n-The framework owns the transaction.\n+The application owns the transaction.\n Commit the receipt and the session together.\n",
       },
     }),
   ),
@@ -2018,6 +2089,15 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
       }),
     ],
     items: [PROMPT, RESPONSE],
+  },
+  "stopped-before-reply": {
+    runs: [
+      run("finished", {
+        finishedAt: "2026-07-31T08:00:02.000Z",
+        outcome: { kind: "canceled" },
+      }),
+    ],
+    items: [PROMPT],
   },
   canceled: {
     inputs: [
@@ -2281,6 +2361,70 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
     ],
     items: [PROMPT, message("assistant", "item_table_reading", TABLE_READING_MARKDOWN)],
   },
+  "wide-tables": {
+    runs: [
+      run("finished", {
+        finishedAt: "2026-07-31T08:00:12.000Z",
+        outcome: { kind: "completed" },
+      }),
+    ],
+    items: [
+      message("user", "item_schedule_prompt", "对比三班车的到站时间，列出各站的记录。"),
+      message("assistant", "item_schedule", WIDE_TABLES),
+    ],
+  },
+  "numeric-tables": {
+    runs: [
+      run("finished", {
+        finishedAt: "2026-07-31T08:00:12.000Z",
+        outcome: { kind: "completed" },
+      }),
+    ],
+    items: [
+      message("user", "item_counts_prompt", "列出逐小时客流、年度预测和巡检人数。"),
+      message("assistant", "item_counts", NUMERIC_TABLES),
+    ],
+  },
+  "diagram-reading": {
+    runs: [
+      run("finished", {
+        finishedAt: "2026-07-31T08:00:12.000Z",
+        outcome: { kind: "completed" },
+      }),
+    ],
+    items: [
+      message("user", "item_diagram_prompt", "Which greeting did the reviewer approve?"),
+      message(
+        "assistant",
+        "item_diagram_answer",
+        [
+          "The reviewer changed the proposal to **Hello Paris**.",
+          "",
+          "```mermaid",
+          "flowchart LR",
+          '  A["Hello Kyoto"] -->|apply_patch| B["Hello London"]',
+          '  B -->|审批修订| C["Hello Paris"]',
+          "```",
+          "",
+          "The agent checked the file again before replying.",
+          "",
+          "```mermaid",
+          "sequenceDiagram",
+          "  participant A as Agent",
+          "  participant R as Runtime",
+          "  participant O as Reviewer",
+          "  participant F as Workspace",
+          "  A->>R: Propose Hello London",
+          "  R->>O: Review greeting.ts",
+          "  O->>R: Approve Hello Paris",
+          "  R->>F: Apply the approved change",
+          "  A->>F: Read greeting.ts",
+          "  F-->>A: Hello Paris",
+          "```",
+        ].join("\n"),
+      ),
+    ],
+  },
   "reference-notes": {
     runs: [
       run("finished", {
@@ -2520,6 +2664,80 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
       SHELL_COMMAND,
       SHELL_PATCH,
       PATCH_NEW_FILE,
+      SHELL_FAILED,
+      SHELL_DENIED,
+      RESPONSE,
+    ],
+  },
+
+  "file-review": {
+    runs: [
+      run("finished", {
+        finishedAt: "2026-07-31T08:00:12.000Z",
+        outcome: { kind: "completed" },
+      }),
+    ],
+    items: [
+      PROMPT,
+      PATCH_NEW_FILE,
+      {
+        ...item("item_revised_edit"),
+        kind: "tool",
+        state: "settled",
+        finishedAt: "2026-07-31T08:00:00.052Z",
+        body: toolBody("edit", {
+          arguments: {
+            path: "runtime/internal/session/atomicity.md",
+            old_string: "# Atomicity",
+            new_string: "# Framework transactions",
+          },
+          editedArguments: {
+            path: "runtime/internal/session/atomicity.md",
+            old_string: "# Atomicity",
+            new_string: "# Application transactions",
+          },
+          resolution: { at: CREATED_AT, decision: "allow", resolvedBy: "owner" },
+          result: { replacements: 1 },
+        }),
+      },
+      {
+        ...item("item_add_line_break"),
+        kind: "tool",
+        state: "settled",
+        finishedAt: "2026-07-31T08:00:00.056Z",
+        body: toolBody("edit", {
+          arguments: {
+            path: "runtime/internal/session/atomicity.md",
+            old_string: "Commit the receipt and the session together.",
+            new_string: "Commit the receipt and the session together.\n",
+          },
+          result: { replacements: 1 },
+        }),
+      },
+      SHELL_PATCH,
+      {
+        ...item("item_revised_patch"),
+        kind: "tool",
+        state: "settled",
+        finishedAt: "2026-07-31T08:00:00.084Z",
+        body: toolBody("apply_patch", {
+          arguments: {
+            patch:
+              "--- a/docs/atomicity.md\n+++ b/docs/atomicity.md\n@@ -1 +1 @@\n-Commit once.\n+Retry until committed.\n",
+          },
+          editedArguments: {
+            patch:
+              "--- a/docs/atomicity.md\n+++ b/docs/atomicity.md\n@@ -1 +1 @@\n-Commit once.\n+Commit the receipt and session together.\n--- /dev/null\n+++ b/docs/recovery.md\n@@ -0,0 +1,2 @@\n+# Recovery\n+Return the stored receipt on retry.\n",
+          },
+          resolution: { at: CREATED_AT, decision: "allow", resolvedBy: "owner" },
+          result: {
+            changes: [
+              { path: "docs/atomicity.md", status: "modified", hunks: 1 },
+              { path: "docs/recovery.md", status: "added", hunks: 1 },
+            ],
+          } satisfies PatchResult,
+        }),
+      },
       SHELL_FAILED,
       SHELL_DENIED,
       RESPONSE,

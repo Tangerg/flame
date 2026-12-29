@@ -9,14 +9,10 @@ import { ArrivingText, Button, Tooltip, useClampedText, vocab } from "@flame/ui"
 import { color, space, type as typeStep, weight } from "@flame/ui/tokens.stylex";
 import { Icon } from "@/ui/icons/index";
 
-const compactIdentity = "@container session-identity (max-width: 18rem)";
-
 const si = stylex.create({
   header: {
     display: "flex",
-    flex: "1 1 16rem",
-    containerName: "session-identity",
-    containerType: "inline-size",
+    flex: "1 1 9rem",
     minHeight: "var(--window-header-height)",
     minWidth: 0,
     alignItems: "center",
@@ -35,13 +31,10 @@ const si = stylex.create({
   },
   title: {
     minWidth: 0,
-    display: { default: "block", [compactIdentity]: "-webkit-box" },
-    WebkitBoxOrient: "vertical",
-    WebkitLineClamp: { default: null, [compactIdentity]: 2 },
+    display: "block",
     overflow: "hidden",
-    overflowWrap: "anywhere",
     textOverflow: "ellipsis",
-    whiteSpace: { default: "nowrap", [compactIdentity]: "normal" },
+    whiteSpace: "nowrap",
     fontWeight: weight.medium,
     color: color.foreground,
   },

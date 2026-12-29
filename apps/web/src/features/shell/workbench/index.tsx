@@ -1,7 +1,7 @@
 import { type WorkspaceAccess } from "@/features/workspace/public/workspace";
 import { createRef, type RefObject } from "react";
 import { ChatPanel, type ChatPanelHandle } from "@/features/shell/workbench/panel/ChatPanel";
-import { useWarmMarkdownRenderer } from "@/features/chat/public/message/rendering";
+import { MarkdownProvider } from "@/features/chat/public/message/rendering";
 import { SettingsPage } from "@/features/settings/public/SettingsPage";
 import { SidebarPanel } from "@/features/sidebar/public/SidebarPanel";
 import {
@@ -17,13 +17,14 @@ import { WORKSPACE_SETTINGS_VIEW, openWorkspaceView } from "@/features/workspace
 import { HistoryLoadingProvider } from "./panel/historyLoading";
 
 function WorkbenchChat({ panel }: { panel: RefObject<ChatPanelHandle | null> }) {
-  useWarmMarkdownRenderer();
   useReconcilePersistedAgentSessions();
   useObserveActiveSession();
   const sessionId = useActiveSessionId();
   return (
     <HistoryLoadingProvider sessionId={sessionId}>
-      <ChatPanel ref={panel} />
+      <MarkdownProvider>
+        <ChatPanel ref={panel} />
+      </MarkdownProvider>
     </HistoryLoadingProvider>
   );
 }

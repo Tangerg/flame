@@ -35,12 +35,19 @@ export function toolFileChanges(tool: ToolCall): readonly FileChange[] {
 function readChanges(tool: ToolCall): readonly FileChange[] {
   const name = builtinToolName(tool);
   if (name !== "edit" && name !== "apply_patch") return [];
-  const { args, replacements } = tool;
+  const { replacements } = tool;
+  const args = tool.editedArgs ?? tool.args;
   if (name === "apply_patch") {
     const files = typeof args.patch === "string" ? patchedFiles(args.patch) : [];
     if (tool.status !== "ok") return files;
     return (tool.changes ?? []).map(({ path, status, from, hunks }) => ({
-      ...files.find((file) => file.path === path && file.hunks === hunks),
+      ...files.find(
+        (file) =>
+          file.path === path &&
+          file.from === from &&
+          file.status === status &&
+          file.hunks === hunks,
+      ),
       path,
       status,
       from,
@@ -62,17 +69,21 @@ function replacement(
 ): Partial<FileChange> {
   // The name only tells the language, so one that a patch header would quote can go.
   const name = /^[\w.-]+$/.test(file) ? file : "text";
+  // A replacement can stop mid-line. Terminate both fragments together so a
+  // changed line break survives without claiming either fragment ends the file.
+  const complete = (!before || before.endsWith("\n")) && (!after || after.endsWith("\n"));
+  const fragment = (text: string) => (!text || complete ? text : `${text}\n`);
   const patch = structuredPatch(
     `a/${name}`,
     `b/${name}`,
-    withLineEnd(before),
-    withLineEnd(after),
+    fragment(before),
+    fragment(after),
     undefined,
     undefined,
     // Bound the quadratic search on unrelated texts.
     { maxEditLength: 1024 },
   );
-  if (!patch) return {};
+  if (!patch?.hunks.length) return {};
   const { added, removed } = countLines(patch);
   return {
     patch: formatPatch(patch, FILE_HEADERS_ONLY),
@@ -81,8 +92,6 @@ function replacement(
     removed: removed * times,
   };
 }
-
-const withLineEnd = (text: string) => (text === "" || text.endsWith("\n") ? text : `${text}\n`);
 
 /** Use a workspace-relative path when the target belongs to the workspace. */
 export function recordedPath(path: string, workspacePath?: string): string {

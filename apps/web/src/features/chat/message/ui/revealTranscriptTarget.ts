@@ -1,15 +1,16 @@
 import type { ReadingListHandle } from "@flame/ui";
-import { isConcealed, revealMessageFold } from "@flame/ui";
+import { isConcealed, readingRangeLayout, revealMessageFold } from "@flame/ui";
 import type { TranscriptRow } from "@/features/agent/public/conversation";
 import { messageRowKey } from "@/features/agent/public/sessionView";
 import {
+  focusTranscriptPassage,
   TRANSCRIPT_MESSAGE_ITEM,
   TRANSCRIPT_SESSION,
   TRANSCRIPT_TOOL_ITEM,
   type TranscriptSource,
 } from "@/ui/agent/transcript-source";
 import { BLOCK_ANCHOR_ATTR, itemBlockAnchor } from "../application/renderUnitAnchor";
-import { quotedRange } from "./quotedRange";
+import { quotedRange } from "@/ui/agent/quoted-range";
 
 export function transcriptInterruptMessageId(rows: readonly TranscriptRow[], itemId: string) {
   return rows.find(({ message }) =>
@@ -41,7 +42,7 @@ export async function revealTranscriptInterrupt(
   allowMotion: boolean,
 ) {
   const anchor = CSS.escape(itemBlockAnchor(messageId, itemId));
-  const selector = `[${BLOCK_ANCHOR_ATTR}="${anchor}"] :is([data-slot="request"], [data-slot="approval-surface"])`;
+  const selector = `[${BLOCK_ANCHOR_ATTR}="${anchor}"] [data-chrome-focus]`;
   const viewport = list.getScrollableNode();
   if (!viewport) return false;
   const focus = viewport.ownerDocument.activeElement;
@@ -130,24 +131,18 @@ export async function revealTranscriptSource(
   signal: AbortSignal,
   quote?: string,
 ) {
-  const id = CSS.escape(source.itemId);
-  if (source.kind === "tool")
-    return revealTranscriptTarget(
-      list,
-      rowKey,
-      `[${TRANSCRIPT_TOOL_ITEM}="${id}"] [data-slot="activity-trigger"]`,
-      signal,
-    );
-  const selector = `[${TRANSCRIPT_MESSAGE_ITEM}="${id}"]`;
-  if (quote && selectQuote(list, selector, quote, "onScreen")) return true;
+  const tool = source.kind === "tool";
+  const attribute = tool ? TRANSCRIPT_TOOL_ITEM : TRANSCRIPT_MESSAGE_ITEM;
+  const selector = `[${attribute}="${CSS.escape(source.itemId)}"]`;
+  if (quote && selectQuote(list, selector, quote, source.occurrence)) return true;
   const revealed = await revealTranscriptTarget(
     list,
     rowKey,
-    selector,
+    tool ? `${selector} [data-slot="activity-trigger"]` : selector,
     signal,
-    `[${TRANSCRIPT_SESSION}]`,
+    tool ? undefined : `[${TRANSCRIPT_SESSION}]`,
   );
-  if (revealed && quote) selectQuote(list, selector, quote);
+  if (revealed && quote) selectQuote(list, selector, quote, source.occurrence);
   return revealed;
 }
 
@@ -156,28 +151,29 @@ function selectQuote(
   list: ReadingListHandle,
   selector: string,
   quote: string,
-  only?: "onScreen",
+  occurrence: number | undefined,
 ): boolean {
   const viewport = list.getScrollableNode();
   const message = viewport?.querySelector<HTMLElement>(selector);
-  const range = message && !isConcealed(message) && quotedRange(message, quote);
+  const range = message && !isConcealed(message) && quotedRange(message, quote, occurrence);
   if (!viewport || !message || !range) return false;
-  const fold = message.querySelector<HTMLElement>('[data-slot="message-fold"]');
-  if (fold) revealMessageFold(fold, range);
+  const words = readingRangeLayout(range, viewport).reveal(revealMessageFold);
+  if (!words) return false;
+  const passage = focusTranscriptPassage(range.commonAncestorContainer);
   const frame = viewport.getBoundingClientRect();
   const insets = getComputedStyle(viewport);
   const top = frame.top + (parseFloat(insets.scrollPaddingTop) || 0);
   const bottom = frame.bottom - (parseFloat(insets.scrollPaddingBottom) || 0);
-  const words = range.getBoundingClientRect();
-  if (words.top < top || words.bottom > bottom) {
-    if (only) return false;
-    const above = Math.max(0, (bottom - top - words.height) / 2);
+  // If the toolbar fits too, Tab needn't scroll the selected words out of view.
+  const block = passage?.matches(":focus-visible") && passage.getBoundingClientRect();
+  const target = block && block.height <= bottom - top ? block : words;
+  if (target.top < top || target.bottom > bottom) {
+    const above = Math.max(0, (bottom - top - (target.bottom - target.top)) / 2);
     void list.scrollToOffset({
-      offset: Math.max(0, viewport.scrollTop + words.top - top - above),
+      offset: Math.max(0, viewport.scrollTop + target.top - top - above),
       animated: false,
     });
   }
-  message.closest<HTMLElement>(`[${TRANSCRIPT_SESSION}]`)?.focus({ preventScroll: true });
   message.ownerDocument
     .getSelection()
     ?.setBaseAndExtent(

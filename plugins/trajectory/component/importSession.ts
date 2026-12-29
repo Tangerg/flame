@@ -10,13 +10,14 @@ import {
   type RestorePreview,
   type Restored,
   asSessionId,
+  getWorkspace,
   isErrorType,
 } from "@flame/runtime-client";
 import { parseJSON, isJSONObject } from "@frame/sdk/json";
 
 type ImportContext = Pick<
   WorkbenchContext,
-  "runtime" | "track" | "openSession" | "workspace"
+  "runtime" | "track" | "openSession"
 >;
 type Translate = ReturnType<typeof useTranslator>;
 
@@ -41,7 +42,12 @@ export function createSessionImport(confirm: ReviewImport) {
 
   return async (
     context: ImportContext,
-    { pickTextFile, signal }: ClientCommandInvocation,
+    {
+      sessionId,
+      draftWorkspaceId,
+      pickTextFile,
+      signal,
+    }: ClientCommandInvocation,
     t: Translate,
   ) => {
     if (active) return;
@@ -70,17 +76,15 @@ export function createSessionImport(confirm: ReviewImport) {
         throw new Error(t("import.notJson"), { cause });
       }
       const runtime = context.runtime;
-      let workspace = context.workspace;
-      if (!workspace) {
-        const { id, root } = await runtime.workspaces.resolve(
-          { kind: "default" },
-          signal,
-        );
-        workspace = {
-          workspaceId: id,
-          hostPath: root.hostPath ?? root.label,
-        };
-      }
+      const selectedSession = sessionId
+        ? await runtime.sessions.get(asSessionId(sessionId), signal)
+        : undefined;
+      const workspaceId = selectedSession
+        ? selectedSession.card.session.workspaceId
+        : draftWorkspaceId;
+      const workspace = workspaceId
+        ? await getWorkspace(runtime, workspaceId, signal)
+        : await runtime.workspaces.resolve({ kind: "default" }, signal);
       const { value: file } = await runtime.content.stage(
         {
           purpose: "restore",
@@ -90,19 +94,22 @@ export function createSessionImport(confirm: ReviewImport) {
         signal,
       );
       const target = {
-        workspaceId: workspace.workspaceId,
+        workspaceId: workspace.id,
         sha256: file.sha256,
       };
       const pending = runtime.history.pendingRestores({
         ...target,
         sessionId: id,
       });
-      const current = await runtime.sessions
-        .get(asSessionId(id), signal)
-        .catch((error: unknown) => {
-          if (isErrorType(error, "not_found")) return undefined;
-          throw error;
-        });
+      const current =
+        sessionId === id
+          ? selectedSession
+          : await runtime.sessions
+              .get(asSessionId(id), signal)
+              .catch((error: unknown) => {
+                if (isErrorType(error, "not_found")) return undefined;
+                throw error;
+              });
       const existing = current
         ? { sessionId: id, historyId: current.card.session.historyId }
         : undefined;
@@ -129,7 +136,7 @@ export function createSessionImport(confirm: ReviewImport) {
           existingTitle: current
             ? current.card.session.title || t("common.untitledSession")
             : undefined,
-          folder: workspace.hostPath,
+          folder: workspace.root.hostPath ?? workspace.root.label,
           review,
           originals,
         },

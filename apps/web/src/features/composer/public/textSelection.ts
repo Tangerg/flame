@@ -8,7 +8,10 @@ import { formatFileRef } from "@/features/agent/public/fileRefs";
 import type { ComposerAccess } from "./composer";
 import { selectedSource } from "@/lib/highlight/sourceSelection";
 import { transcriptSourceAt, transcriptSourceHref } from "@/ui/agent/transcript-source";
-import { capturedFileReference, fileReferenceHref } from "@/features/workspace/public/fileReference";
+import {
+  capturedFileReference,
+  fileReferenceHref,
+} from "@/features/workspace/public/fileReference";
 
 export const TEXT_SELECTION_ACTION = defineExtensionPoint<TextSelectionAction>({
   id: "flame.composer.textSelectionAction",
@@ -20,10 +23,15 @@ export function useTextSelectionActions() {
   return useExtensionPoint(TEXT_SELECTION_ACTION);
 }
 
+export interface CapturedTextSelection {
+  readonly range: StaticRange;
+  readonly invocation: TextSelectionInvocation;
+}
+
 export function captureTextSelection(
   captureAddReference: ComposerAccess["captureAddReference"],
   trigger?: Node,
-): TextSelectionInvocation | null {
+): CapturedTextSelection | null {
   const selection = document.getSelection();
   if (!selection) return null;
   // WebKit can report a collapsed document selection for selected shadow text.
@@ -45,17 +53,16 @@ export function captureTextSelection(
   const addReference = captureAddReference();
   const composer = { addReference };
   if (reader.source.kind !== "file") {
-    const source = transcriptSourceAt(
-      reader.source.kind === "message" ? "message" : "tool",
-      range.startContainer,
-      range.endContainer,
-    );
+    const source = transcriptSourceAt(reader.source.kind === "message" ? "message" : "tool", {
+      range,
+      text,
+    });
     if (source) {
       const href = transcriptSourceHref(source);
       composer.addReference = (reference) =>
         addReference({ ...reference, text: withReferenceSource(reference.text, href) });
     }
-    return { source: reader.source, text, composer };
+    return { range, invocation: { source: reader.source, text, composer } };
   }
   // A reader that draws only a part of its source knows the whole selection.
   const selected = selectedSource(reader.host);
@@ -74,5 +81,8 @@ export function captureTextSelection(
     composer.addReference = (quote) =>
       addReference({ ...quote, text: withReferenceSource(quote.text, href) });
   }
-  return { source: { kind: "file", reference }, text: selected?.text ?? text, composer };
+  return {
+    range,
+    invocation: { source: { kind: "file", reference }, text: selected?.text ?? text, composer },
+  };
 }

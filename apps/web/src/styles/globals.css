@@ -622,7 +622,17 @@ body,
 }
 
 .agent-surface-header
-  :where(button, a, input, textarea, select, [role="tab"], [role="separator"], [contenteditable]) {
+  :where(
+    button,
+    a,
+    input,
+    textarea,
+    select,
+    [role="tab"],
+    [role="separator"],
+    [role="search"],
+    [contenteditable]
+  ) {
   -webkit-app-region: no-drag;
   --wails-draggable: no-drag;
 }
@@ -678,9 +688,6 @@ body,
 .agent-conversation-header {
   height: auto;
   min-height: var(--window-header-height);
-  flex-wrap: wrap;
-  align-content: center;
-  row-gap: 0;
 }
 
 .agent-dock-row {
@@ -817,7 +824,7 @@ body,
   }
 
   &:has(> [data-slot="disclosure"]:not([data-expanded])) {
-    margin-block-end: var(--density-row-gap);
+    margin-block-end: 0;
   }
 
   /* Sections that are still a single action read as one list. */
@@ -919,6 +926,7 @@ body,
 }
 
 [data-slot="reading-list"]:has(> .transcript-edges) > .transcript-edges:focus-visible,
+[data-transcript-message-id] [data-reading-focus="passage"]:focus-visible,
 .agent-settings-layer
   [data-slot="workspace-view-body"]:has([data-slot="settings-frame"]):focus-visible,
 .agent-dock-row
@@ -969,7 +977,8 @@ body,
   grid-row: 1;
 }
 
-[data-slot="approval-settled"]:focus-visible > [data-slot="activity"] {
+[data-approval-items][data-slot="activity"]:focus-visible,
+[data-approval-items]:focus-visible > [data-slot="activity"] {
   --activity-focus: 1;
 }
 

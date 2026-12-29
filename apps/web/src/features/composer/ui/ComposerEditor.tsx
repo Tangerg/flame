@@ -1,11 +1,8 @@
 import { use, useCallback, useEffect, type Ref, type RefObject } from "react";
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
 import {
-  $getPreviousSelection,
   $getRoot,
-  $getSelection,
   $isElementNode,
-  $isRangeSelection,
   BLUR_COMMAND,
   COMMAND_PRIORITY_LOW,
   HISTORY_PUSH_TAG,
@@ -65,9 +62,7 @@ function ComposerBinding({ draftKey }: { draftKey: string }) {
         BLUR_COMMAND,
         (event) => {
           if (event.target !== root) return false;
-          const selection = $getSelection() ?? $getPreviousSelection();
-          blurredSelection =
-            $isRangeSelection(selection) && !editor.isComposing() ? selection.clone() : null;
+          blurredSelection = editor.isComposing() ? null : readRange(editor);
           return false;
         },
         COMMAND_PRIORITY_LOW,

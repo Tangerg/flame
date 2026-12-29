@@ -40,6 +40,7 @@ export const zh: Record<string, string> = {
   "item.question": "问题",
   "item.compaction": "上下文压缩",
   "approval.approve": "已批准",
+  "approval.edited": "修改后批准",
   "approval.deny": "已拒绝",
   "approval.changes": "已要求修改",
   "state.running": "运行中",

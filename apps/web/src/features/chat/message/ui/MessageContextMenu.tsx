@@ -128,7 +128,7 @@ export function MessageContextMenu({ msg, label, disabled, children }: Props) {
         const target = event.target;
         setSelection(
           target instanceof Node
-            ? captureTextSelection(composerAccess.captureAddReference, target)
+            ? (captureTextSelection(composerAccess.captureAddReference, target)?.invocation ?? null)
             : null,
         );
       }}

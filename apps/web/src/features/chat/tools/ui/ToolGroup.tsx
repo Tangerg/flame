@@ -1,5 +1,6 @@
 import { ActivityGroup } from "@flame/ui";
 import { iconGlyph } from "@/ui/icons/index";
+import { settledApprovalFocus } from "@/ui/agent/transcript-source";
 import { type ToolCall } from "@/features/agent/public/sessionView";
 import { toolGroupIconFor } from "@/features/agent/public/toolIcon";
 import {
@@ -23,6 +24,13 @@ interface Props extends ToolGroupRowsProps {
   quoteToolId?: string;
 }
 
+export function foldedApprovals(tools: readonly ToolCall[], summary: string) {
+  return settledApprovalFocus(
+    tools.filter((tool) => tool.approvalDecision).map((tool) => tool.id),
+    summary,
+  );
+}
+
 export function ToolGroup({
   tools,
   expandedIds,
@@ -32,11 +40,13 @@ export function ToolGroup({
 }: Props) {
   const t = useT();
   const showSteps = useAppearance((s) => s.showActivitySteps);
+  const summary = summarizeActivity(t, tools);
   const revealing = quoteToolId !== undefined && tools.some((tool) => tool.id === quoteToolId);
   return (
     <ActivityGroup
       icon={iconGlyph(toolGroupIconFor(tools))}
-      label={summarizeActivity(t, tools)}
+      label={summary}
+      closedProps={foldedApprovals(tools, summary)}
       status={<ToolStatusMarks status={activityStatus(tools)} />}
       autoOpen={showSteps || (!superseded && toolGroupNeedsAttention(tools))}
       reveal={revealing}
