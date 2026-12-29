@@ -43,18 +43,19 @@ To reveal a group from that step use `visible:compare($/draft/n,2,"gte")`.
 Keep `tone`, `stroke`, `lineStyle` and `fill` literal. Never bind or call
 `select` on them. Keep the entire drawing in bounds at every stop.
 
-- Point, circle, ellipse and label are centered at `x,y`. A circle uses
-  `r`, an ellipse uses `rx,ry`. A rect starts at top left with `width,height`.
-  Label uses plain `text` and optional `align` of start, middle or end.
-- Line and arrow go from `x,y` to `x2,y2`. Curve adds `control:{x:40,y:10}`
-  and optionally `control2` for a cubic. Dimension and callout use the
-  same endpoints plus text. Polyline takes `points:[{x:10,y:20},{x:30,y:40}]`.
-  Polygon closes three or more points.
-- Arc, sector and angle use center `x,y`, radius `r` and `start,end` in
-  clockwise degrees from right, up to one turn. Angle labels the sweep.
-  Sector fills it. For an elliptical arc or sector use `r:{x:90,y:50}`.
-  Add `marker:"point"` for an endpoint or `marker:"arrow"` for direction.
-  At zero only the point remains. Use decreasing angles for counterclockwise.
+Choose the kind from the shape fields below.
+
+- Center points, circles, ellipses and labels at `x,y`. Use a circle for
+  a dot with a radius or fill. Align label text at start, middle or end.
+  Rectangles start at the top left.
+- Draw from `x,y` to `x2,y2`. Use `control:{x:40,y:10}` on a curve and
+  add `control2` for a cubic. Supply points as `[{x:10,y:20},{x:30,y:40}]`.
+  A polygon closes three or more points.
+- Sweep from `start` to `end` in clockwise degrees from the right, up
+  to one turn. Decrease angles to go counterclockwise. An angle labels
+  the sweep. An arc draws the path and a sector fills it. Only arcs and
+  sectors take an elliptical radius `r:{x:90,y:50}` or an endpoint
+  `marker:"point"` or `marker:"arrow"`. At zero only the point remains.
 - Tones are default, muted, accent, success, warning and danger.
   Use `tone:"muted"` on guides. Lines and contours accept `stroke` (thin, normal, strong) and
   `lineStyle` (solid, dashed, dotted). Closed areas take `fill` (none,
@@ -64,11 +65,11 @@ Keep `tone`, `stroke`, `lineStyle` and `fill` literal. Never bind or call
 
 ## Move a whole object
 
-Group holds `shapes`. Scale by a positive factor, rotate in degrees about
+Scale a group by a positive factor, rotate in degrees about
 `originX,originY` (default 0,0), then add `translateX,translateY`. Use local
 coordinates around zero. Keep upright captions outside a rotating group.
 
-Repeat takes `rows` and primitive `shapes`. Map a field with
+To repeat a primitive for each record, map a field with
 `xField,yField,rotateField,scaleField` for translation, clockwise
 rotation or positive scale. Give local coordinates even at 0,0.
 Use group around repeat. Apply tone, emphasis and stroke to the marks

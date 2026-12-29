@@ -18,8 +18,10 @@ note = TextField("Feedback", $/draft/note, ?length($/draft/note,8,_,"Enter at le
 send = Button(Text("Send feedback"), variant="primary", action=Event("followup", {note:$/draft/note}, userMessage="Discuss my feedback"), ?areComponentsValid(["note"],"Check your feedback."))
 ```
 
-A button checks all and only the inputs it needs, by ID in the same scope.
-Hidden fields still count. Never use group checks inside a field.
+For `?areComponentsValid` copy each control ID from the left of `=`.
+The switch below has ID `"express"` and stores its value at `$/draft/rush`.
+List exactly the inputs the button needs in its scope, including hidden
+ones. Never use group checks inside a field.
 
 Start quotes with the first control and the full amount. Initialize every
 price condition before computing it. Add notes and review last. Local

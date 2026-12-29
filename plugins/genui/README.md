@@ -54,8 +54,9 @@ Their sole definitions live in the renderer catalog.
 Run `make generate` to refresh the Skill. The SDK's Express rules supply
 argument, identifier and escape conventions. Its pruning transforms scope
 each reference. The build reads ordered component properties from the
-SDK's experimental catalog inspector and function arguments from the
-catalog document. Check these against the official signatures on upgrades.
+SDK's experimental catalog inspector. The catalog document supplies function
+arguments and the fields of each Diagram shape, including which are required.
+Check these against the official signatures on upgrades.
 A star marks literal structure. Examples must pass the strict
 processor with only the core and the current page available. The same
 admission policy applies at render time.

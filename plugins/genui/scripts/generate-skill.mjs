@@ -280,6 +280,27 @@ function reference(entries) {
     if (start < 0) throw new Error("genui: review the SDK's system functions");
     lines.push(coreSkill.content.slice(start).trim());
   }
+  const diagram = schema.components.Diagram;
+  if (diagram) {
+    lines.push(
+      "",
+      "## Diagram shape fields",
+      "",
+      "Each shape is an object with a lowercase `kind`. Use only the fields on its line. A trailing ? means optional.",
+      "",
+    );
+    const shapes = diagram.properties.shapes.items.anyOf;
+    for (const { properties, required } of shapes) {
+      const { kind, ...fields } = properties;
+      const names = required.filter((key) => key !== "kind");
+      for (const key of Object.keys(fields)) {
+        if (!required.includes(key)) names.push(key + "?");
+      }
+      lines.push(
+        `- ${kind.const ?? kind.enum.join(" or ")} → ${names.join(",")}`,
+      );
+    }
+  }
   return lines.join("\n");
 }
 
