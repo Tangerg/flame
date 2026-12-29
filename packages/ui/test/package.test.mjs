@@ -54,7 +54,7 @@ test("packed UI and icons work without the host or a StyleX compiler", async () 
       path.join(dir, "consumer.mjs"),
       `import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { ActivityGroup, ActivityLine, ActivityLink, ActivityText, Alert, AsyncContent, Button, CapacityButton, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, Facts, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Glance, GlanceRow, GlanceSection, Icon, ImageGrid, ImageViewport, InlineDiff, InlineLiteral, JumpRail, LatestButton, LiteralBlock, LiteralChange, MarkdownLabelsProvider, MessageField, MetricTrend, ArrivingText, NavGroup, NavRow, ViewLauncher, ViewMenu, ModeMenu, ToolButton, NoticeTray, DraftActions, DraftBox, Tabs, ViewTabs, UpdateFeed, StatusDot, NavList, FolderName, SplitView, FolderField, SecretField, ContextBar, FigureViewer, CellGrid, useCellGrid, cellAddress, cellBounds, cellInRange, MissingValue, NumberMatrix, useNumberMatrix, PassageReader, PatchPreview, PatchReader, Playback, Popover, ProgressBar, QuantityField, RangeField, useRangeField, ReadingBlock, readingViewport, useReadingState, RecordDisclosure, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, ScrollRegion, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, SkeletonForm, Slider, Stats, Steps, StepSummary, Switch, TableReader, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
+import { ActivityGroup, ActivityLine, ActivityLink, ActivityText, Alert, AsyncContent, Button, CapacityButton, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, Facts, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Glance, GlanceRow, GlanceSection, Icon, ImageGrid, ImageViewport, InlineDiff, InlineLiteral, JumpRail, LatestButton, LiteralBlock, LiteralChange, MarkdownLabelsProvider, MessageField, MetricTrend, ArrivingText, NavGroup, NavRow, ViewLauncher, ViewMenu, ModeMenu, ToolButton, NoticeTray, DraftActions, DraftBox, Tabs, ViewTabs, UpdateFeed, StatusDot, NavList, FolderName, SplitView, FolderField, SecretField, ContextBar, FigureViewer, CellGrid, useCellGrid, cellAddress, cellBounds, cellInRange, FrameCanvas, MissingValue, NumberMatrix, useNumberMatrix, PassageReader, PatchPreview, PatchReader, Playback, Popover, ProgressBar, QuantityField, RangeField, useRangeField, ReadingBlock, readingViewport, useReadingState, RecordDisclosure, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, ScrollRegion, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, SkeletonForm, Slider, Stats, Steps, StepSummary, Switch, TableReader, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
 import { Brain } from '@flame/icons/react';
 import { MarkdownDocument } from './node_modules/@flame/ui/dist/markdown-renderer.js';
 import { providerDisplayName } from '@flame/ui/provider-labels';
@@ -309,6 +309,25 @@ assert.doesNotMatch(resumed, /Speed/);
 const separate = renderToStaticMarkup(h(ReviewPreview));
 assert.match(separate, /Speed/);
 assert.doesNotMatch(separate, /Minutes/);
+const canvasProps = {
+  width: 800, height: 400, label: 'Layout', selectedKey: 'photo', onSelectionChange(){},
+  items: [
+    {key:'photo',label:'Pier',accessibleName:'Photo of pier',rotation:-15,frame:{x:80,y:60,width:200,height:180}},
+    {key:'title',label:'Morning',fill:'plain',frame:{x:40,y:20,width:300,height:40}},
+    {key:'notes',label:'Not positioned'},
+  ],
+};
+const layoutPreview = renderToStaticMarkup(h(FrameCanvas,canvasProps));
+assert.ok(layoutPreview.includes('role="group"') && layoutPreview.includes('aria-label="Layout"'));
+assert.ok(layoutPreview.includes('aria-label="Photo of pier"') && layoutPreview.includes('>Pier</span>'));
+assert.ok(layoutPreview.includes('left:10%') && layoutPreview.includes('top:15%') && layoutPreview.includes('width:25%'));
+assert.ok(layoutPreview.includes('rotate(-15deg)'));
+assert.equal(layoutPreview.match(/aria-pressed="true"/g)?.length,1);
+assert.equal(layoutPreview.match(/aria-pressed="false"/g)?.length,1);
+assert.ok(!layoutPreview.includes('Not positioned') && !layoutPreview.includes('resize-handle'));
+const layoutEditor = renderToStaticMarkup(h(FrameCanvas,{...canvasProps,onFrameChange(){}}));
+assert.equal(layoutEditor.match(/data-slot="resize-handle"/g)?.length,1);
+assert.equal(renderToStaticMarkup(h(FrameCanvas,{...canvasProps,width:0})),'');
 const firstCell = {row:1,column:1};
 assert.equal(cellAddress(firstCell),'A1');
 assert.equal(cellAddress({row:10,column:26}),'Z10');

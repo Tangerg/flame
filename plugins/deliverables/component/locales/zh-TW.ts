@@ -353,7 +353,7 @@ export const zhTW = {
   "slides.hidden": "已隱藏",
   "slides.canvas": "第 {{number}} 頁畫布",
   "slides.keyboard":
-    "方向鍵移動所選元素，按住 Shift 每次移動 1 英吋，Delete 刪除，Esc 取消選取。",
+    "方向鍵移動所選元素，Alt 加方向鍵調整大小。按住 Shift 每次調整 1 英吋。Delete 刪除，Esc 取消選取。",
   "slides.elements": "本頁元素",
   "slides.noFrame": "無位置",
   "slides.changed": "已修改",

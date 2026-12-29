@@ -375,7 +375,7 @@ export const ja = {
   "slides.hidden": "非表示",
   "slides.canvas": "スライド {{number}} のキャンバス",
   "slides.keyboard":
-    "矢印キーで選択要素を移動、Shift で 1 インチずつ移動、Delete で削除、Esc で選択解除。",
+    "矢印キーで選択した要素を移動し、Alt と矢印キーでサイズを変更します。Shift を押しながら操作すると 1 インチ刻みになります。Delete で削除、Esc で選択解除。",
   "slides.elements": "このスライドの要素",
   "slides.noFrame": "位置なし",
   "slides.changed": "変更あり",

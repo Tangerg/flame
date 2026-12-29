@@ -168,6 +168,7 @@ promise settles.
 | Jump to specific pages                               | `PageLinks`, or `pageRanges` for a read-only list                                                     | One-based pages, locale, accessible labels and where to open the page                   |
 | Show what somebody wrote in Markdown                 | `Markdown`, or `InlineMarkdown` for a line                                                            | Whether its line breaks count and whether its HTML is layout or text                    |
 | Explore observations                                 | `Plot`                                                                                                | Series fields, units, exact labels, selection and a table of the values                 |
+| Arrange objects on a canvas                          | `FrameCanvas` with `Select`                                                                           | Dimensions, labeled frames, selection, editing and a keyboard selector                  |
 | Explain a shape or process                           | `Diagram`                                                                                             | Logical geometry, translated description and optional target keys                       |
 | Find text or move to a line in a reader              | `CodeMenu` beside `CodeBody` or a file viewer                                                         | The displayed range, destinations and labels                                            |
 | Compare edits across several fields                  | `EditList`                                                                                            | Targets, before and after values, optional selection and localized descriptions         |
@@ -963,6 +964,22 @@ Reduced motion keeps the slower steps. Hiding the controls, changing the
 motion preference or interacting elsewhere in the same group pauses playback.
 The group suppresses reading transitions during a drag or sweep. Set
 `suppressTransitions` while the initial values arrive.
+
+Use `FrameCanvas` to arrange rectangular objects. Give it the original
+width and height and each object's position and size in whole units.
+Angles are clockwise degrees. Pass a label for the frame and an
+`accessibleName` if the visible text alone would be ambiguous.
+
+Keep a `Select` next to the canvas for keyboard access to every object,
+including overlapping items and those without a frame. Only the selected
+frame is in the tab order. Return focus to the selector when clearing or
+deleting the selection. Omit both edit callbacks for a read-only layout.
+
+Pointer movement previews a change. Release commits once. Escape cancels
+the preview before it clears the selection. Arrows move by `step`, Alt
+with an arrow resizes and Shift multiplies either step by ten. Give the
+canvas a localized `description` of the available keys. Keep exact
+measurements and undo with the editor.
 
 `Diagram` fits a fixed logical view box. Coordinates start at the top left.
 Provide a caption for the relationship. Give each selectable shape a unique

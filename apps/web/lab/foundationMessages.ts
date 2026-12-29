@@ -338,6 +338,9 @@ const en = {
   commentPost: "Post comment",
   commentActions: "Comment actions",
   flowRoute: "Ferry route",
+  frameLayout: "Exhibit layout",
+  frameKeys:
+    "Arrow keys move the selected item. Alt with an arrow resizes it. Shift takes larger steps. Delete removes the item and Escape clears the selection.",
   figureOpen: "Expand diagram",
   figurePan: "Pan diagram",
   figureFit: "Fit diagram",
@@ -870,6 +873,8 @@ const zh: Record<keyof typeof en, string> = {
   commentPost: "发表评论",
   commentActions: "评论操作",
   flowRoute: "渡船路线",
+  frameLayout: "展板布局",
+  frameKeys: "方向键移动，Alt 加方向键调整大小，按住 Shift 加大步幅。Delete 删除，Esc 取消选择。",
   figureOpen: "放大图形",
   figurePan: "平移图形",
   figureFit: "适应窗口",

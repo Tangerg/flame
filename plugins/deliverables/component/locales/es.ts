@@ -385,7 +385,7 @@ export const es = {
   "slides.hidden": "Oculta",
   "slides.canvas": "Lienzo de la diapositiva {{number}}",
   "slides.keyboard":
-    "Las flechas mueven el elemento seleccionado, Mayús lo mueve una pulgada, Supr lo elimina y Esc quita la selección.",
+    "Las flechas mueven el elemento seleccionado. Alt y las flechas cambian su tamaño. Mantén pulsada Mayús para ajustar de pulgada en pulgada. Supr elimina el elemento y Esc anula la selección.",
   "slides.elements": "Elementos de esta diapositiva",
   "slides.noFrame": "sin posición",
   "slides.changed": "Modificado",

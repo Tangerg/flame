@@ -376,7 +376,7 @@ export const en = {
   "slides.hidden": "Hidden",
   "slides.canvas": "Slide {{number}} canvas",
   "slides.keyboard":
-    "Arrow keys move the selected element, Shift moves by one inch, Delete removes it and Escape clears the selection.",
+    "Arrow keys move the selection. Alt with an arrow resizes it. Hold Shift for one-inch steps. Delete removes it and Escape clears the selection.",
   "slides.elements": "Elements on this slide",
   "slides.noFrame": "no position",
   "slides.changed": "Changed",

@@ -2196,6 +2196,23 @@ export const foundationStories: readonly LabStory[] = [
     load: () => import("./foundationPlots").then((module) => ({ default: module.PlotExample })),
   },
   {
+    id: "frame-canvas",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "FrameCanvas", "zh-CN": "对象画布 FrameCanvas" },
+    summary: {
+      en: "Select a frame, move it or resize it with the pointer or keyboard.",
+      "zh-CN": "选择对象，用指针或键盘移动和调整大小。",
+    },
+    group: groups.data,
+    source: "packages/ui/src/frame-canvas.tsx",
+    width: READING_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.editable, views.rotated, views.readOnly],
+    load: () =>
+      import("./foundationPlayback").then((module) => ({ default: module.FrameCanvasExample })),
+  },
+  {
     id: "diagram",
     kind: "component",
     panel: "foundation",

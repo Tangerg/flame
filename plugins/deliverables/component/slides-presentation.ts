@@ -1,4 +1,5 @@
 import { type Translate } from "@flame/component-sdk";
+import type { CanvasItem } from "@flame/ui";
 import type { ChartData, Frame } from "../contracts/content";
 import type { ElementView, SlideLayout, SlideView } from "../contracts/layouts";
 
@@ -32,6 +33,24 @@ function excerpt(element: ElementView): string {
 
 export function label(element: ElementView, t: Translate): string {
   return excerpt(element) || element.name || t(`slides.kind.${element.kind}`);
+}
+
+const fills: Partial<Record<ElementView["kind"], CanvasItem["fill"]>> = {
+  chart: "accent",
+  table: "accent",
+  picture: "muted",
+  text: "plain",
+};
+
+export function canvasItem(element: ElementView, t: Translate): CanvasItem {
+  return {
+    key: element.id,
+    label: label(element, t),
+    accessibleName: elementName(element, t),
+    frame: element.frame,
+    rotation: element.rotation,
+    fill: fills[element.kind],
+  };
 }
 
 export function elementName(element: ElementView, t: Translate) {

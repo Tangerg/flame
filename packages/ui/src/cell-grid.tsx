@@ -330,13 +330,9 @@ export function CellGrid({
       if (key === "Tab" && shiftKey) {
         event.preventDefault();
         field.current?.focus();
-      } else if (
-        canEdit &&
-        onClear &&
-        (key === "Delete" || key === "Backspace")
-      ) {
+      } else if (key === "Delete" || key === "Backspace") {
         event.preventDefault();
-        onClear(range);
+        if (canEdit) onClear?.(range);
       } else if (key === "Enter" || key === "F2" || key.length === 1) {
         event.preventDefault();
         begin(key.length === 1 ? key : undefined);

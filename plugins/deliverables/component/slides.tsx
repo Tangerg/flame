@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type Translate } from "@flame/component-sdk";
 import {
+  FrameCanvas,
   isImeKey,
   ItemStepper,
   PanelSection,
@@ -35,8 +36,10 @@ import {
   type SlideOperation,
 } from "./slides-draft";
 import {
+  canvasItem,
   describeSlideObject,
   elementChoice,
+  EMU_PER_INCH,
   slideChoice,
   slideComment,
   slideTarget,
@@ -47,7 +50,6 @@ import { slideSuggestion, savedElement } from "./slides-revisions";
 import { DraftReview } from "./draft-review";
 import { Suggestions } from "./suggestions";
 import { RevisionChanges, SlideChanges } from "./changes";
-import { Canvas } from "./slides-canvas";
 import { SlideAdditions, useInsertion } from "./slides-additions";
 import type { Focus } from "./targets";
 import {
@@ -156,10 +158,9 @@ export function SlideStudio({
         target.text.some((run) => run.id === operation.id),
     );
 
-  const setFrame = (target: ElementView, frame: Frame) => {
-    const source = savedElement(savedLayout, target.id)?.frame;
-    if (source)
-      change({ type: "setFrame", id: target.id, expect: source, frame });
+  const setFrame = (id: string, frame: Frame) => {
+    const source = savedElement(savedLayout, id)?.frame;
+    if (source) change({ type: "setFrame", id, expect: source, frame });
   };
   const setText = (id: string, expect: string, text: string) =>
     change({ type: "replaceText", id, expect, text });
@@ -302,15 +303,22 @@ export function SlideStudio({
               }}
               search={{ label: t("slides.find"), empty: t("common.noMatches") }}
             />
-            <Canvas
-              layout={layout}
-              slide={slide}
-              selected={element?.id}
-              editable={editable}
-              onSelect={(id) => select({ slide: slide.id, element: id })}
-              onFrame={setFrame}
-              onDelete={remove}
-              t={t}
+            <FrameCanvas
+              key={slide.id}
+              label={t("slides.canvas", { number: slide.number })}
+              description={editable ? t("slides.keyboard") : undefined}
+              width={layout.width}
+              height={layout.height}
+              items={slide.elements.map((entry) => canvasItem(entry, t))}
+              selectedKey={element?.id}
+              onSelectionChange={(id) =>
+                id === null
+                  ? locate({ slide: slide.id })
+                  : select({ slide: slide.id, element: id })
+              }
+              step={EMU_PER_INCH / 10}
+              onFrameChange={editable ? setFrame : undefined}
+              onDelete={editable && element ? () => remove(element) : undefined}
             />
           </RecordGroup>
           <RecordGroup style={{ flex: "2 1 16rem", minWidth: 0 }}>
@@ -347,7 +355,7 @@ export function SlideStudio({
                 revertible={!!editedDraft && changed(element) && !!original}
                 dirty={dirty}
                 reference={reference}
-                onFrame={(frame) => setFrame(element, frame)}
+                onFrame={(frame) => setFrame(element.id, frame)}
                 onText={setText}
                 onChart={(expect, data) =>
                   change({ type: "setChartData", id: element.id, expect, data })

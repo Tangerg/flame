@@ -389,7 +389,7 @@ export const de = {
   "slides.hidden": "Ausgeblendet",
   "slides.canvas": "Zeichenfläche von Folie {{number}}",
   "slides.keyboard":
-    "Pfeiltasten verschieben das Element, Umschalt um einen Zoll, Entf löscht es, Esc hebt die Auswahl auf.",
+    "Pfeiltasten verschieben das ausgewählte Element. Alt und Pfeiltasten ändern seine Größe. Mit gedrückter Umschalttaste beträgt jeder Schritt einen Zoll. Entf löscht das Element, Esc hebt die Auswahl auf.",
   "slides.elements": "Elemente auf dieser Folie",
   "slides.noFrame": "ohne Position",
   "slides.changed": "Geändert",

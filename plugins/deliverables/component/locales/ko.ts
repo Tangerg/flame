@@ -373,7 +373,7 @@ export const ko = {
   "slides.hidden": "숨김",
   "slides.canvas": "슬라이드 {{number}} 캔버스",
   "slides.keyboard":
-    "화살표 키로 선택한 요소를 이동하고, Shift는 1인치씩, Delete는 삭제, Esc는 선택 해제입니다.",
+    "화살표 키로 선택한 요소를 이동하고 Alt와 화살표 키로 크기를 조절합니다. Shift를 누르면 1인치씩 조절합니다. Delete로 삭제하고 Esc로 선택을 해제합니다.",
   "slides.elements": "이 슬라이드의 요소",
   "slides.noFrame": "위치 없음",
   "slides.changed": "변경됨",

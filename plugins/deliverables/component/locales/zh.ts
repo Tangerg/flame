@@ -351,7 +351,7 @@ export const zh = {
   "slides.hidden": "已隐藏",
   "slides.canvas": "第 {{number}} 页画布",
   "slides.keyboard":
-    "方向键移动所选元素，按住 Shift 每次移动 1 英寸，Delete 删除，Esc 取消选择。",
+    "方向键移动所选元素，Alt 加方向键调整大小。按住 Shift 每次调整 1 英寸。Delete 删除，Esc 取消选择。",
   "slides.elements": "本页元素",
   "slides.noFrame": "无位置",
   "slides.changed": "已修改",

@@ -371,6 +371,12 @@ export {
 } from "./playback";
 export { Diagram, type DiagramProps, type DiagramShape } from "./diagram";
 export {
+  FrameCanvas,
+  type FrameCanvasProps,
+  type CanvasFrame,
+  type CanvasItem,
+} from "./frame-canvas";
+export {
   EditList,
   type EditListProps,
   type EditItem,
