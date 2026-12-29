@@ -17,14 +17,7 @@ import {
   handoffFocus,
 } from "@flame/ui";
 import { type PluginComponentProps, useTranslator } from "@flame/component-sdk";
-import {
-  color,
-  fontSize,
-  layout,
-  radius,
-  space,
-  surface,
-} from "@flame/ui/tokens.stylex";
+import { color, layout, radius, space, surface } from "@flame/ui/tokens.stylex";
 import { catalogs } from "./catalogs";
 
 export const styles = {
@@ -50,51 +43,6 @@ export const styles = {
     backgroundColor: surface.canvas,
     color: color.foreground,
   },
-  address: {
-    minWidth: 0,
-    display: "flex",
-    alignItems: "center",
-    gap: space.s1,
-  },
-  addressField: { flex: 1, minWidth: 0 },
-  browserLaunch: {
-    width: "min(100%, 30rem)",
-    gap: space.s3,
-    padding: space.s1,
-    marginBlockEnd: space.s12,
-  },
-  launchRow: {
-    display: "flex",
-    alignItems: "flex-start",
-    justifyContent: "flex-end",
-    flexWrap: "wrap",
-    gap: space.s2,
-  },
-  browserMark: {
-    position: "absolute",
-    insetInlineStart: space.s3,
-    pointerEvents: "none",
-    color: color.muted,
-  },
-  launchField: {
-    minWidth: 0,
-    display: "flex",
-    position: "relative",
-    alignItems: "center",
-  },
-  browserTools: {
-    display: "flex",
-    flexWrap: "wrap",
-    alignItems: "center",
-    gap: space.s1,
-    minHeight: space.s8,
-  },
-  browserChoice: {
-    display: "grid",
-    gap: space.s0_5,
-    paddingBlock: space.s1,
-  },
-  secondary: { color: color.foregroundFaint, fontSize: fontSize.uiSm },
   start: {
     display: "flex",
     flexDirection: "column",

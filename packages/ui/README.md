@@ -121,6 +121,7 @@ promise settles.
 | Name a file in search results                        | `FileResult`                                                                                          | Path and kind                                                                           |
 | Browse folders and reopen a file                     | `FileTree` from `@flame/ui/virtual-tree`                                                              | Directory pages, expanded folders, current path, file marks and open actions            |
 | Find a file by its name                              | `FileFilter` around the files it looks through                                                        | Query, results and what stands in for them                                              |
+| Open a page and navigate                             | `AddressBar` with an optional second opening action                                                   | Address policy, active page, history and page tools                                     |
 | Find text on a page                                  | `FindBar`, floating over the page's top corner                                                        | Matches, the one that is shown and where focus returns                                  |
 | Go somewhere or run something by its name            | `SearchOverlay`                                                                                       | Results for a query, what each does and what stands in for them                         |
 | Keep a change when the reader leaves a field         | `CommitField`                                                                                         | The last committed text, validation and applying the change                             |
@@ -755,6 +756,18 @@ comment. Hold the draft outside the form so it survives closing and filtering.
 The form preserves whitespace as you type and checks `limit` against the
 trimmed text it submits. Keep `submitDisabled` on while the reader can still
 edit but cannot post. Put other fields such as a review verdict in its children.
+
+Use `AddressBar` to open a page, then navigate within a running view.
+Supply an `alternate` when a second opening action is available. It runs
+after its menu closes. A pending launch keeps the input read-only. With
+`controls`, a pending navigation still allows the next address to be typed.
+Omit the action of an unavailable history button. Supply `stop` only when
+the current navigation can be interrupted.
+
+The caller owns the typed value, address policy and history. Set `onRevert`
+when Escape can discard an edit. Use `error` for an invalid address, and
+`feedback` for a notice about a failed request. Page-specific tools follow
+the navigation controls.
 
 A `FindBar` shows the current match and the total. For an engine that can only
 say whether it found anything, pass that message in `status` instead. Leave out

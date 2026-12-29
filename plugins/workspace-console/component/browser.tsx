@@ -21,32 +21,21 @@ import {
 } from "./surface";
 import { catalogs } from "./catalogs";
 import {
-  ArrowLeft,
-  ArrowRight,
   Bug,
   Camera,
-  ChevronDown,
   Globe,
   Search,
   Crosshair,
   ExternalLink,
-  RotateRight,
-  SquareStop,
   TextSelect,
-  X,
 } from "@flame/icons/react";
 import {
-  Button,
+  AddressBar,
   Icon,
-  Input,
   ConfirmDialog,
   DialogPresence,
   EmptyState,
   FindBar,
-  Form,
-  FormField,
-  Dropdown,
-  SplitButton,
   Notice,
   handoffFocus,
   isImeKey,
@@ -54,7 +43,6 @@ import {
   useContentVisible,
   useFindBar,
 } from "@flame/ui";
-import { space } from "@flame/ui/tokens.stylex";
 import { type Frame, useConsoleChannel } from "./channel";
 import { useWebKit } from "./webkit";
 
@@ -390,124 +378,191 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
   };
 
   const problem = native.error || (!preview && !unreachable && state?.error);
-  const addressError = entry?.kind === "invalid" && t("invalidAddress");
-  const addressField = (
-    <Input
-      ref={address}
-      fullWidth
-      aria-label={t("address")}
-      style={!ready ? { paddingInlineStart: space.s9 } : undefined}
-      placeholder={t("enterAddress")}
-      inputMode="url"
-      autoCapitalize="none"
-      autoCorrect="off"
-      autoComplete="off"
-      spellCheck={false}
-      readOnly={connecting}
-      onKeyDown={(event) => {
-        if (connecting || isImeKey(event.nativeEvent)) return;
-        if (event.key === "Escape" && entry && entry.kind !== "submitted") {
-          event.preventDefault();
-          event.stopPropagation();
-          dismissError();
-          setEntry(undefined);
-        }
-      }}
-      value={url}
-      onChange={(event) => {
-        if (problem) dismissError();
-        setEntry({ value: event.target.value, kind: "editing" });
-      }}
-    />
-  );
-  const launch = (
-    <div style={styles.launchRow}>
-      <div style={{ flex: "1 1 15rem", minWidth: 0 }}>
-        <FormField error={addressError}>
-          <div style={styles.launchField}>
-            {addressField}
-            <Icon glyph={Globe} size="sm" style={styles.browserMark} />
-          </div>
-        </FormField>
-      </div>
-      <SplitButton
-        type="submit"
-        variant="primary"
-        isPending={connecting}
-        disabled={connecting}
-        menuLabel={t("otherBrowser")}
-        menu={
-          native.available && (
-            <Dropdown.Item
-              textValue={otherBrowser}
-              onAfterClose={() => submit(secondary)}
-            >
-              <span style={styles.browserChoice}>
-                {otherBrowser}
-                <span style={styles.secondary}>
-                  {t(secondary === "Chrome" ? "chromeDetail" : "nativeDetail")}
-                </span>
-              </span>
-            </Dropdown.Item>
-          )
-        }
-      >
-        {t(primary === "Chrome" ? "openChrome" : "openWebKit")}
-      </SplitButton>
-    </div>
-  );
-
-  const navigation = (
-    <div style={styles.address}>
-      <div style={styles.addressField}>{addressField}</div>
-      <Button
-        type="submit"
-        size="sm"
-        variant="ghost"
-        isPending={loading}
-        disabled={!url.trim()}
-        style={{ flexShrink: 0, whiteSpace: "nowrap" }}
-      >
-        {t("go")}
-      </Button>
+  const tools = hasPage && (
+    <>
+      {preview && (
+        <Tooltip.Button
+          size="sm"
+          variant="ghost"
+          isIconOnly
+          aria-expanded={finder.open}
+          aria-label={t("find")}
+          onClick={() => (finder.open ? finder.dismiss() : finder.show())}
+        >
+          <Icon glyph={Search} />
+        </Tooltip.Button>
+      )}
+      {chromeReady && (
+        <>
+          <ConsoleToggle
+            ref={triggers.inspect}
+            glyph={Crosshair}
+            label={t("inspect")}
+            pressed={picking}
+            onPressedChange={pick}
+          />
+          <Tooltip.Button
+            size="sm"
+            variant="ghost"
+            isIconOnly
+            ref={triggers.diagnostics}
+            aria-label={t("diagnostics")}
+            onClick={() => {
+              if (frame)
+                send({ type: "diagnostics", document: frame.document });
+            }}
+          >
+            <Icon glyph={Bug} />
+          </Tooltip.Button>
+        </>
+      )}
       <Tooltip.Button
-        ref={stopButton}
         size="sm"
         variant="ghost"
         isIconOnly
-        aria-label={t("close") + " " + engine}
-        onClick={() => setStopping(true)}
+        ref={triggers.selection}
+        aria-label={t("previewSelection")}
+        onClick={() => {
+          if (preview) run(() => preview.perform("selection"));
+          else if (frame) send({ type: "selection", document: frame.document });
+        }}
       >
-        <Icon glyph={SquareStop} />
+        <Icon glyph={TextSelect} />
       </Tooltip.Button>
-    </div>
-  );
-  const addressBar = (
-    <Form
-      style={ready ? { gap: space.s2 } : styles.browserLaunch}
-      onSubmit={(event) => {
-        event.preventDefault();
-        submit(ready ? engine : primary);
-      }}
-    >
-      {ready ? (
-        <FormField error={addressError}>{navigation}</FormField>
-      ) : (
-        launch
-      )}
-      {problem && (
-        <Notice
-          status="danger"
-          action={{
-            label: t("common.close"),
-            onClick: dismissError,
-            finalFocus: address,
+      {context.composer?.addImage && (
+        <Tooltip.Button
+          size="sm"
+          variant="ghost"
+          isIconOnly
+          ref={triggers.screenshot}
+          aria-label={t("screenshot")}
+          onClick={() => {
+            if (preview) run(() => preview.perform("screenshot"));
+            else if (frame) {
+              setFeedback("");
+              setSnapshot({
+                kind: "screenshot",
+                title: frame.title,
+                image: frame.data,
+              });
+            }
           }}
         >
-          {problem}
-        </Notice>
+          <Icon glyph={Camera} />
+        </Tooltip.Button>
       )}
-    </Form>
+      <Tooltip.Button
+        size="sm"
+        variant="ghost"
+        isIconOnly
+        nativeButton={false}
+        render={<a target="_blank" href={external} rel="noreferrer noopener" />}
+        disabled={!external}
+        aria-label={t("external")}
+      >
+        <Icon glyph={ExternalLink} />
+      </Tooltip.Button>
+      {chromeReady && context.composer && (
+        <ShareButton
+          key={frame?.document}
+          label={t("body")}
+          description={t("bodyDetail")}
+          shared={!!state.reference}
+          onShare={(enabled) =>
+            frame &&
+            send({
+              type: "share",
+              enabled,
+              document: frame.document,
+            })
+          }
+          t={t}
+        />
+      )}
+    </>
+  );
+  const addressBar = (
+    <AddressBar
+      ref={address}
+      label={t("address")}
+      placeholder={t("enterAddress")}
+      value={url}
+      error={entry?.kind === "invalid" && t("invalidAddress")}
+      isPending={ready ? loading : connecting}
+      submitLabel={
+        ready ? t("go") : t(primary === "Chrome" ? "openChrome" : "openWebKit")
+      }
+      onSubmit={() => submit(ready ? engine : primary)}
+      onValueChange={(value) => {
+        if (problem) dismissError();
+        setEntry({ value, kind: "editing" });
+      }}
+      onRevert={
+        entry && entry.kind !== "submitted"
+          ? () => {
+              dismissError();
+              setEntry(undefined);
+            }
+          : undefined
+      }
+      feedback={
+        problem && (
+          <Notice
+            status="danger"
+            action={{
+              label: t("common.close"),
+              onClick: dismissError,
+              finalFocus: address,
+            }}
+          >
+            {problem}
+          </Notice>
+        )
+      }
+      {...(ready
+        ? {
+            controls: {
+              title: engine,
+              back: {
+                label: t("back"),
+                onClick: page?.back ? () => history("back") : undefined,
+              },
+              forward: {
+                label: t("forward"),
+                onClick: page?.forward ? () => history("forward") : undefined,
+              },
+              reload: { label: t("reload"), onClick: () => history("reload") },
+              stop:
+                preview && native.page?.loading
+                  ? {
+                      label: t("stopLoading"),
+                      onClick: () => {
+                        settleAddress(false);
+                        run(() => preview.perform("stop"));
+                      },
+                    }
+                  : undefined,
+              close: {
+                label: t("close") + " " + engine,
+                ref: stopButton,
+                onClick: () => setStopping(true),
+              },
+              tools,
+            },
+          }
+        : {
+            alternate: native.available
+              ? {
+                  menuLabel: t("otherBrowser"),
+                  label: otherBrowser,
+                  detail: t(
+                    secondary === "Chrome" ? "chromeDetail" : "nativeDetail",
+                  ),
+                  onSelect: () => submit(secondary),
+                }
+              : undefined,
+          })}
+    />
   );
 
   return (
@@ -528,159 +583,6 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
           />
         )}
       </DialogPresence>
-      {ready && (
-        <div style={styles.browserTools}>
-          <bdi style={{ ...styles.secondary, marginInlineEnd: space.s1 }}>
-            {engine}
-          </bdi>
-          <Tooltip.Button
-            size="sm"
-            variant="ghost"
-            isIconOnly
-            aria-label={t("back")}
-            disabled={!page?.back}
-            onClick={() => history("back")}
-          >
-            <Icon glyph={ArrowLeft} />
-          </Tooltip.Button>
-          <Tooltip.Button
-            size="sm"
-            variant="ghost"
-            isIconOnly
-            aria-label={t("forward")}
-            disabled={!page?.forward}
-            onClick={() => history("forward")}
-          >
-            <Icon glyph={ArrowRight} />
-          </Tooltip.Button>
-          <Tooltip.Button
-            size="sm"
-            variant="ghost"
-            isIconOnly
-            aria-label={t(native.page?.loading ? "stopLoading" : "reload")}
-            onClick={() => {
-              if (preview && native.page?.loading) {
-                settleAddress(false);
-                run(() => preview.perform("stop"));
-              } else history("reload");
-            }}
-          >
-            <Icon glyph={native.page?.loading ? X : RotateRight} />
-          </Tooltip.Button>
-          {hasPage && (
-            <>
-              {preview && (
-                <Tooltip.Button
-                  size="sm"
-                  variant="ghost"
-                  isIconOnly
-                  aria-expanded={finder.open}
-                  aria-label={t("find")}
-                  onClick={() =>
-                    finder.open ? finder.dismiss() : finder.show()
-                  }
-                >
-                  <Icon glyph={Search} />
-                </Tooltip.Button>
-              )}
-              {chromeReady && (
-                <>
-                  <ConsoleToggle
-                    ref={triggers.inspect}
-                    glyph={Crosshair}
-                    label={t("inspect")}
-                    pressed={picking}
-                    onPressedChange={pick}
-                  />
-                  <Tooltip.Button
-                    size="sm"
-                    variant="ghost"
-                    isIconOnly
-                    ref={triggers.diagnostics}
-                    aria-label={t("diagnostics")}
-                    onClick={() => {
-                      if (frame)
-                        send({ type: "diagnostics", document: frame.document });
-                    }}
-                  >
-                    <Icon glyph={Bug} />
-                  </Tooltip.Button>
-                </>
-              )}
-              <Tooltip.Button
-                size="sm"
-                variant="ghost"
-                isIconOnly
-                ref={triggers.selection}
-                aria-label={t("previewSelection")}
-                onClick={() => {
-                  if (preview) run(() => preview.perform("selection"));
-                  else if (frame)
-                    send({ type: "selection", document: frame.document });
-                }}
-              >
-                <Icon glyph={TextSelect} />
-              </Tooltip.Button>
-              {context.composer?.addImage && (
-                <Tooltip.Button
-                  size="sm"
-                  variant="ghost"
-                  isIconOnly
-                  ref={triggers.screenshot}
-                  aria-label={t("screenshot")}
-                  onClick={() => {
-                    if (preview) run(() => preview.perform("screenshot"));
-                    else if (frame) {
-                      setFeedback("");
-                      setSnapshot({
-                        kind: "screenshot",
-                        title: frame.title,
-                        image: frame.data,
-                      });
-                    }
-                  }}
-                >
-                  <Icon glyph={Camera} />
-                </Tooltip.Button>
-              )}
-              <Tooltip.Button
-                size="sm"
-                variant="ghost"
-                isIconOnly
-                nativeButton={false}
-                render={
-                  <a
-                    target="_blank"
-                    href={external}
-                    rel="noreferrer noopener"
-                  />
-                }
-                disabled={!external}
-                aria-label={t("external")}
-              >
-                <Icon glyph={ExternalLink} />
-              </Tooltip.Button>
-              {chromeReady && context.composer && (
-                <ShareButton
-                  key={frame?.document}
-                  label={t("body")}
-                  description={t("bodyDetail")}
-                  shared={!!state.reference}
-                  onShare={(enabled) =>
-                    frame &&
-                    send({
-                      type: "share",
-                      enabled,
-                      document: frame.document,
-                    })
-                  }
-                  t={t}
-                />
-              )}
-            </>
-          )}
-        </div>
-      )}
       {preview && finder.open && (
         <div style={{ display: "flex", justifyContent: "flex-end" }}>
           <FindBar

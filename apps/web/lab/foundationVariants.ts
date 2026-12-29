@@ -163,6 +163,7 @@ export const foundationViews = {
   stale: { id: "stale", title: { en: "Refresh failed", "zh-CN": "刷新失败" } },
   loading: { id: "loading", title: { en: "Loading", "zh-CN": "首次加载" } },
   empty: { id: "empty", title: { en: "Empty", "zh-CN": "空结果" } },
+  launch: { id: "launch", title: { en: "Open a page", "zh-CN": "打开网页" } },
   ready: { id: "ready", title: { en: "Loaded", "zh-CN": "已加载" } },
   filtered: { id: "filtered", title: { en: "Filtered", "zh-CN": "已筛选" } },
   noMatches: { id: "no-matches", title: { en: "No matches", "zh-CN": "无匹配项" } },

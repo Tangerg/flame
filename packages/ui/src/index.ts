@@ -61,6 +61,7 @@ export {
   type InputProps,
   type TextAreaProps,
 } from "./text-field";
+export { AddressBar, type AddressBarProps } from "./address-bar";
 export { SearchField, type SearchFieldProps } from "./search-field";
 export { MoreMenu, type MoreMenuProps } from "./more-menu";
 export {
