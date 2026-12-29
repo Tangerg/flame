@@ -1,8 +1,8 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode, type RefObject } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { Button, type ButtonProps } from "./button";
 import { DialogPresence } from "./dialog-presence";
-import { useDialogButtonFocus } from "./focus";
+import { useDialogButtonFocus, useFocusReturn } from "./focus";
 import { AlertDialog, type ModalContainerProps } from "./modal";
 import { color } from "./tokens.stylex";
 
@@ -11,48 +11,46 @@ const styles = stylex.create({
   description: { margin: 0, color: color.muted, textWrap: "pretty" },
 });
 
-export interface ConfirmButtonProps extends Pick<
-  ButtonProps,
-  "disabled" | "focusableWhenDisabled" | "isPending" | "size" | "variant"
-> {
+export interface Confirmation {
   label: string;
   title: string;
   description: string;
   cancelLabel: string;
-  target: string | number;
   invalidated: string;
   onConfirm(): void;
 }
 
-export function ConfirmButton({
-  label,
-  title,
-  description,
-  cancelLabel,
-  target,
-  invalidated,
-  onConfirm,
-  variant = "ghost",
-  ...button
-}: ConfirmButtonProps) {
-  const trigger = useRef<HTMLButtonElement>(null);
-  const [request, setRequest] =
-    useState<
-      Pick<ConfirmButtonProps, "target" | "title" | "description" | "label">
-    >();
-  const blocked =
-    button.disabled || button.isPending || request?.target !== target;
-  return (
-    <>
-      <Button
-        {...button}
-        variant={variant}
-        ref={trigger}
-        aria-haspopup="dialog"
-        onClick={() => setRequest({ target, title, description, label })}
-      >
-        {label}
-      </Button>
+export interface ConfirmButtonProps
+  extends
+    Confirmation,
+    Pick<
+      ButtonProps,
+      "disabled" | "focusableWhenDisabled" | "isPending" | "size" | "variant"
+    > {
+  target: string | number;
+}
+
+export function useActionConfirmation(
+  action: Confirmation,
+  target: string | number | object | undefined,
+  disabled: boolean,
+  returnTo?: RefObject<HTMLElement | null>,
+) {
+  const { openedFrom, finalFocus } = useFocusReturn();
+  const [request, setRequest] = useState<
+    Pick<Confirmation, "label" | "title" | "description"> & {
+      target: string | number | object;
+    }
+  >();
+  const blocked = disabled || request?.target !== target;
+  return {
+    open(trigger: HTMLButtonElement) {
+      if (disabled || target === undefined) return;
+      openedFrom(trigger, returnTo?.current ?? trigger);
+      const { label, title, description } = action;
+      setRequest({ target, label, title, description });
+    },
+    dialog: (
       <DialogPresence>
         {request && (
           <ConfirmDialog
@@ -61,18 +59,51 @@ export function ConfirmButton({
             title={request.title}
             description={request.description}
             confirmLabel={request.label}
-            cancelLabel={cancelLabel}
-            invalidated={blocked && invalidated}
-            finalFocus={trigger}
+            cancelLabel={action.cancelLabel}
+            invalidated={blocked && action.invalidated}
+            finalFocus={finalFocus}
             onCancel={() => setRequest(undefined)}
             onConfirm={() => {
               if (blocked) return;
+              if (returnTo?.current) openedFrom(returnTo.current);
               setRequest(undefined);
-              onConfirm();
+              action.onConfirm();
             }}
           />
         )}
       </DialogPresence>
+    ),
+  };
+}
+
+export function ConfirmButton({
+  target,
+  variant = "ghost",
+  disabled,
+  isPending,
+  focusableWhenDisabled,
+  size,
+  ...action
+}: ConfirmButtonProps) {
+  const confirmation = useActionConfirmation(
+    action,
+    target,
+    !!(disabled || isPending),
+  );
+  return (
+    <>
+      <Button
+        variant={variant}
+        disabled={disabled}
+        isPending={isPending}
+        focusableWhenDisabled={focusableWhenDisabled}
+        size={size}
+        aria-haspopup="dialog"
+        onClick={(event) => confirmation.open(event.currentTarget)}
+      >
+        {action.label}
+      </Button>
+      {confirmation.dialog}
     </>
   );
 }

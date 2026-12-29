@@ -199,6 +199,7 @@ promise settles.
 | Expand a table while reading                         | `TableReader`                                                                                         | Table markup, source text, labels and navigation                                        |
 | Compare records                                      | `Table`, or `Facts` for one record's values                                                           | Row order, units, missing values and accessible labels                                  |
 | Show a note or reply within a record                 | `ReadingBlock`                                                                                        | A short accessible name and plain text or a rendered body                               |
+| Act on a draft while editing                         | `EditBar`                                                                                             | Editor ref, version, status, undo, discard and primary action                           |
 | Edit a document with optional properties             | `EditorSurface` around the editing controls                                                           | Name, optional inspector, available undo and clear-selection actions                    |
 | Edit text one paragraph at a time                    | `BlockEditor`                                                                                         | Ordered blocks, a selection, translated editing cues and per-block actions              |
 | Read long content                                    | `DocumentBody` or `ReadingList`                                                                       | Stable row IDs, source material and navigation                                          |
@@ -1378,6 +1379,15 @@ Pass the original text to `copy.material`. A custom `copy.write` receives that
 text and the rendered table HTML. Wrap the preview with `renderPreview` when
 a link can move to another view. Pass its `origin` along and call `onOpen`
 when that view takes focus. Use `Table` for sorting and row controls.
+
+Use `EditBar` beside an editor or in a record’s footer. Keep it mounted
+and pass the current draft version as `target` (a stable identifier or an
+immutable draft). Set it to `undefined` when the draft goes away. Discard
+confirms the version shown when the question opened. Focus returns to
+the editor when the bar goes away or discarding succeeds. Set
+`action.validate` for saves that should focus the first refused field.
+Supply the current status and action from the editor, including
+`isPending` until the new version is ready.
 
 Wrap editing controls in `EditorSurface` to share keyboard commands with
 their inspector. The inspector moves below the editor when the two no

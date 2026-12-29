@@ -1,20 +1,10 @@
-import {
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type RefObject,
-} from "react";
-import { Undo } from "@flame/icons/react";
-import * as stylex from "@stylexjs/stylex";
+import { useLayoutEffect, useMemo, useRef, type RefObject } from "react";
 import { failureText, type Translate } from "@flame/component-sdk";
 import {
-  Button,
   Checkbox,
-  ConfirmDialog,
-  DialogPresence,
   Disclosure,
-  Icon,
+  EditBar,
+  type EditBarProps,
   Metadata,
   Notice,
   PanelTitle,
@@ -24,15 +14,10 @@ import {
   RevisionChoice,
   type RevisionSide,
   SkeletonText,
-  Toolbar,
-  Tooltip,
   bequeathFocus,
-  refusedControl,
-  useFocusReturn,
-  vocab,
 } from "@flame/ui";
 import type { LiveEditor } from "./live";
-import { reviewDraft, type Draft, type Reconciliation } from "./live-draft";
+import { reviewDraft, type Reconciliation } from "./live-draft";
 
 type Change = { title: string; revised: string; original: string };
 
@@ -102,6 +87,48 @@ export function DraftReview<T, Operation>({
     else delete choices[index];
     live.setDraft({ ...draft, review: { head, choices } });
   };
+
+  function status() {
+    if (saving) return t("common.saving");
+    if (review?.next)
+      return t("draft.ready", { count: review.next.operations.length });
+    if (review) return t("draft.remaining", { count: review.remaining });
+    if (draft?.operations.length)
+      return t("draft.unsaved", { count: draft.operations.length });
+    return t("draft.clean");
+  }
+
+  function primary(): EditBarProps["action"] {
+    if (review) {
+      const { next } = review;
+      return {
+        label: t(
+          next?.operations.length === 0 ? "draft.finish" : "draft.rebase",
+        ),
+        disabled: !next,
+        onClick() {
+          if (!next) return;
+          live.setDraft(next);
+          editor.current?.focus({ preventScroll: true });
+          editor.current?.scrollIntoView({ block: "start" });
+        },
+      };
+    }
+    if (newer)
+      return {
+        label: t("draft.compare"),
+        onClick() {
+          comparing.current = true;
+          live.open(head);
+        },
+      };
+    return {
+      label: t("draft.save"),
+      disabled: !live.dirty || !live.editable,
+      validate: true,
+      onClick: live.save,
+    };
+  }
 
   return (
     <>
@@ -200,156 +227,28 @@ export function DraftReview<T, Operation>({
           })}
         </RecordGroup>
       )}
-      <DraftActions
-        t={t}
-        live={live}
-        editor={editor}
-        review={review}
-        compare={() => {
-          comparing.current = true;
-          live.open(head);
-        }}
-      />
-    </>
-  );
-}
-
-function DraftActions<T, Operation>({
-  t,
-  live,
-  editor,
-  review,
-  compare,
-}: Pick<Props<T, Operation>, "t" | "live" | "editor"> & {
-  review?: ReturnType<typeof reviewDraft<Operation>>;
-  compare(): void;
-}) {
-  const { draft, editedDraft, saving, locked } = live;
-  const [discarding, setDiscarding] = useState<Draft<Operation>>();
-  const { openedFrom, finalFocus } = useFocusReturn();
-  const status = () => {
-    if (saving) return t("common.saving");
-    if (review?.next)
-      return t("draft.ready", { count: review.next.operations.length });
-    if (review) return t("draft.remaining", { count: review.remaining });
-    if (draft?.operations.length)
-      return t("draft.unsaved", { count: draft.operations.length });
-    return t("draft.clean");
-  };
-  return (
-    <>
-      {(editedDraft || review) && (
-        <RecordActions placement="footer" key={review ? "review" : "edit"}>
-          <Toolbar
-            label={t("draft.title")}
-            actions={
-              <>
-                <Button
-                  size="sm"
-                  disabled={locked}
-                  onClick={(event) => {
-                    openedFrom(
-                      event.currentTarget,
-                      editor.current ?? event.currentTarget,
-                    );
-                    setDiscarding(draft);
-                  }}
-                  variant="ghost"
-                >
-                  {t("draft.discard")}
-                </Button>
-                {review ? (
-                  <Button
-                    size="sm"
-                    variant="primary"
-                    disabled={locked || !review.next}
-                    onClick={() => {
-                      if (!review.next) return;
-                      live.setDraft(review.next);
-                      editor.current?.focus({ preventScroll: true });
-                      editor.current?.scrollIntoView({ block: "start" });
-                    }}
-                  >
-                    {t(
-                      review.next?.operations.length === 0
-                        ? "draft.finish"
-                        : "draft.rebase",
-                    )}
-                  </Button>
-                ) : live.viewed !== live.head ? (
-                  <Button
-                    size="sm"
-                    variant="primary"
-                    disabled={locked}
-                    onClick={compare}
-                  >
-                    {t("draft.compare")}
-                  </Button>
-                ) : (
-                  <Button
-                    size="sm"
-                    variant="primary"
-                    disabled={!live.dirty || !live.editable}
-                    onClick={() => {
-                      const invalid = refusedControl(editor.current);
-                      if (invalid) invalid.focus();
-                      else void live.save();
-                    }}
-                  >
-                    {t("draft.save")}
-                  </Button>
-                )}
-              </>
-            }
-          >
-            <div
-              {...stylex.props(vocab.line)}
-              style={{ inlineSize: "max-content", maxInlineSize: "100%" }}
-            >
-              {editedDraft && (
-                <Tooltip.Button
-                  size="sm"
-                  variant="ghost"
-                  isIconOnly
-                  aria-label={t("draft.undo")}
-                  disabled={!live.undo}
-                  onClick={live.undo}
-                >
-                  <Icon glyph={Undo} size="sm" />
-                </Tooltip.Button>
-              )}
-              <Metadata role="status">{status()}</Metadata>
-            </div>
-          </Toolbar>
-        </RecordActions>
-      )}
-      <DialogPresence>
-        {discarding && (
-          <ConfirmDialog
-            open
-            destructive
-            title={t("draft.discardTitle", {
+      <RecordActions placement="footer" key={review ? "review" : "edit"}>
+        <EditBar
+          label={t("draft.title")}
+          editor={editor}
+          target={review ? draft : editedDraft}
+          disabled={locked}
+          isPending={saving}
+          status={status()}
+          undo={editedDraft && { label: t("draft.undo"), onClick: live.undo }}
+          discard={{
+            label: t("draft.discard"),
+            title: t("draft.discardTitle", {
               title: live.document.document.title,
-            })}
-            description={t("draft.discardHelp")}
-            confirmLabel={t("draft.discard")}
-            cancelLabel={t("common.cancel")}
-            disabled={locked || discarding !== draft}
-            finalFocus={finalFocus}
-            onConfirm={() => {
-              if (locked || discarding !== draft) return;
-              if (editor.current) openedFrom(editor.current);
-              live.setDraft(undefined);
-              setDiscarding(undefined);
-            }}
-            onCancel={() => setDiscarding(undefined)}
-          >
-            {discarding !== draft && (
-              <Notice status="warning">{t("suggestions.draftChanged")}</Notice>
-            )}
-          </ConfirmDialog>
-        )}
-      </DialogPresence>
+            }),
+            description: t("draft.discardHelp"),
+            cancelLabel: t("common.cancel"),
+            invalidated: t("suggestions.draftChanged"),
+            onConfirm: () => live.setDraft(undefined),
+          }}
+          action={primary()}
+        />
+      </RecordActions>
     </>
   );
 }

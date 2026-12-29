@@ -1,9 +1,11 @@
 import {
   BlockEditor,
   Button,
+  EditBar,
   EditorSurface,
   FormField,
   Select,
+  TextArea,
   Toolbar,
   type BlockSelection,
   type EditorBlock,
@@ -13,6 +15,65 @@ import { useRef, useState } from "react";
 import { foundationMessages } from "./foundationMessages";
 import { foundationViews as views } from "./foundationVariants";
 import type { LabExampleProps } from "./story";
+
+export function EditBarExample({ locale, variant, observe }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const editor = useRef<HTMLDivElement>(null);
+  const saving = variant === views.pending.id;
+  const [history, setHistory] = useState([
+    copy.originalSentence,
+    variant === views.invalid.id ? "" : copy.revisedSentence,
+  ]);
+  const note = history.at(-1)!;
+  const original = history[0]!;
+  const undo =
+    !saving && history.length > 1
+      ? () => {
+          setHistory(history.slice(0, -1));
+          observe("undo");
+        }
+      : undefined;
+  return (
+    <EditorSurface ref={editor} label={copy.editNote} onUndo={undo}>
+      <FormField label={copy.readerTitle} error={!note.trim() && copy.noteRequired}>
+        <TextArea
+          rows={3}
+          value={note}
+          readOnly={saving}
+          onChange={(event) => setHistory([...history, event.currentTarget.value])}
+        />
+      </FormField>
+      <EditBar
+        label={copy.noteDraft}
+        editor={editor}
+        target={history.length > 1 ? history : undefined}
+        status={saving ? copy.savingNote : note === original ? copy.noChanges : copy.unsavedEdits}
+        isPending={saving}
+        undo={{ label: copy.undoEdit, onClick: undo }}
+        discard={{
+          label: copy.discard,
+          title: copy.confirmTitle,
+          description: copy.discardNote,
+          cancelLabel: copy.cancel,
+          invalidated: copy.discardChanged,
+          onConfirm() {
+            setHistory([original]);
+            observe("discard");
+          },
+        }}
+        action={{
+          label: copy.saveText,
+          disabled: note === original,
+          validate: true,
+          onClick() {
+            setHistory([note]);
+            observe("save");
+          },
+        }}
+      />
+    </EditorSurface>
+  );
+}
 
 export function EditorSurfaceExample({ locale, variant, observe }: LabExampleProps) {
   const copy = foundationMessages[locale];

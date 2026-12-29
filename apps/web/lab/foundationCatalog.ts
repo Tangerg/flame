@@ -2895,6 +2895,22 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationSelection").then((module) => ({ default: module.SelectionBarExample })),
   },
   {
+    id: "edit-bar",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "EditBar", "zh-CN": "编辑操作栏 EditBar" },
+    summary: {
+      en: "Undo, save or discard a draft. Saving points to the first invalid field.",
+      "zh-CN": "撤销、保存或放弃草稿。保存时可定位到首个错误字段。",
+    },
+    group: groups.reading,
+    source: "packages/ui/src/edit-bar.tsx",
+    width: READING_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.editable, views.invalid, views.pending],
+    load: () => import("./foundationBlocks").then((module) => ({ default: module.EditBarExample })),
+  },
+  {
     id: "editor-surface",
     kind: "component",
     panel: "foundation",

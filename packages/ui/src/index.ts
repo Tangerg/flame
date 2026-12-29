@@ -440,6 +440,7 @@ export {
   type EditorParagraph,
 } from "./block-editor";
 export { EditorSurface, type EditorSurfaceProps } from "./editor-surface";
+export { EditBar, type EditBarProps } from "./edit-bar";
 export { ScrollFrame } from "./scroll-frame";
 export { JumpRail, type JumpMark, type JumpRailProps } from "./jump-rail";
 export { ScrollShadow, type ScrollShadowProps } from "./scroll-shadow";
