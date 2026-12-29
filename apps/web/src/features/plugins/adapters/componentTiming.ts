@@ -1,5 +1,7 @@
-// A local User Timing trace is opt-in. Use numeric boundaries so concurrent
-// component openings never read one another's marks or expose identities.
+/**
+ * A local User Timing trace is opt-in. Use numeric boundaries so concurrent
+ * component openings never read one another's marks or expose identities.
+ */
 export function componentTiming() {
   if (!performance.getEntriesByName("flame.components", "mark").length) return;
   let start = performance.now();

@@ -45,8 +45,10 @@ function grammarFor(catalog: CatalogApi) {
   return grammar;
 }
 
-// The SDK may include the whole answer in an error. Keep only the category
-// and location for diagnostics. The exact source stays in the message.
+/**
+ * The SDK may include the whole answer in an error. Keep only the category
+ * and location for diagnostics. The exact source stays in the message.
+ */
 export function diagnostic(error: unknown) {
   if (error instanceof InvalidInterface) {
     const kind =
@@ -89,22 +91,26 @@ function recordNames(
   const statements = compiler.parseStatements(source, true, false);
   for (const [kind, name] of statements) {
     if (kind !== "ASSIGN" || name.startsWith("$")) continue;
-    if (names.has(name))
+    if (names.has(name)) {
       throw new InvalidBinding(
         "components and expressions must have distinct names",
       );
+    }
     names.add(name);
   }
 }
 
+/** Only a prefix with resolved bindings can expose new edits. */
 export type Presentation = (
   surface: SurfaceModel,
   through: number,
   bindings?: SurfaceBindings,
 ) => void;
 
-// feed() combines complete statements and automatically healed strings.
-// Only a strict parse of the actual bytes can authorize new interactions.
+/**
+ * feed() combines complete statements and automatically healed strings.
+ * Only a strict parse of the actual bytes can authorize new interactions.
+ */
 export class ExpressBlock {
   readonly #timing = genuiTiming();
   readonly #compiler: ExpressCompiler;
@@ -203,6 +209,7 @@ export class ExpressBlock {
   }
 }
 
+/** Identifies potential local edits before checking whether their bindings are ready. */
 export function declaresEdit({ type, properties }: ComponentModel): boolean {
   return (
     properties.visible !== false &&
@@ -214,8 +221,10 @@ export function declaresEdit({ type, properties }: ComponentModel): boolean {
   );
 }
 
-// Authoring and offline capture review use the renderer's admission path,
-// without installing views or action handlers.
+/**
+ * Authoring and offline capture review use the renderer's admission path,
+ * without installing views or action handlers.
+ */
 export function validateBlock(source: string, allowed: typeof catalog) {
   const components: string[] = [];
   const capabilities = new Set<string>();
@@ -225,8 +234,9 @@ export function validateBlock(source: string, allowed: typeof catalog) {
     for (const component of surface.componentsModel.values) {
       const { type, properties } = component;
       components.push(type);
-      if (properties.visible === false || properties.disabled === true)
+      if (properties.visible === false || properties.disabled === true) {
         continue;
+      }
       if (declaresEdit(component)) capabilities.add("edit");
       if (properties.playback) capabilities.add("playback");
       if (properties.handle) capabilities.add("drag");

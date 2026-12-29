@@ -30,6 +30,7 @@ import { Placed, useContentVisible, usePlacement, type Placement, isConcealed } 
 const styles = stylex.create({ container: { display: "contents" } });
 const ComponentUse = createContext<Use | undefined>(undefined);
 
+/** The admitted Frame use and the component contract it authorizes for this mount. */
 export type ComponentAcquisition = ComponentAccess & {
   readonly use: Use;
   readonly reference: ObjectRef;
@@ -41,6 +42,7 @@ type Instantiation = {
   instantiate(definition: ComponentDefinition, resources: AbortSignal): PluginComponent;
 };
 type HostInput = ComponentProps<HostComponent> & Instantiation;
+/** A plugin component supplied with host-scoped instantiation for its nested definitions. */
 export type SourceComponent = ComponentType<
   PluginComponentProps<unknown, unknown, ComponentContext> & Instantiation
 >;
@@ -80,8 +82,9 @@ function ownedInput(
         file.source.workspaceId !== acquisition.file.workspaceId ||
         file.source.path !== acquisition.file.path ||
         file.source.version !== acquisition.file.version
-      )
+      ) {
         throw new Error("File renderer lost its captured source");
+      }
       context = Object.freeze({ ...lifetimeContext, file, runtime: acquisition.runtime });
       break;
     }
@@ -181,6 +184,7 @@ function Drawn({ onDrawn, children }: { onDrawn(): void; children: ReactNode }) 
   return children;
 }
 
+/** Keeps the host placeholder until the authorized component commits its own React tree. */
 export function NativeComponentMount({
   acquire,
   wrap,
@@ -244,8 +248,9 @@ export function NativeComponentMount({
         signal.aborted &&
         (error === signal.reason ||
           (error instanceof RpcCancellationError && error.cause === signal.reason))
-      )
+      ) {
         return;
+      }
       report(error);
       if (signal.aborted) return;
       const source = focused.current;
@@ -302,8 +307,9 @@ export function NativeComponentMount({
         current.current = ownedState.value = { acquisition, mount: rendered, projection };
         const closed = acquisition.use.lifetime.signal;
         closed.addEventListener("abort", () => setStage("closed"), { once: true, signal });
-        if (latest.current !== initial)
+        if (latest.current !== initial) {
           await rendered.render(ownedInput(latest.current, acquisition, projection));
+        }
       }
     };
     const work = parent ? parent.lifetime.withWork(setup) : setup();
@@ -313,16 +319,18 @@ export function NativeComponentMount({
       focused.current = null;
       if (current.current === ownedState.value) current.current = undefined;
       const owned = ownedState.value;
-      if (owned)
+      if (owned) {
         void releaseComponent(owned.acquisition.use, owned.acquisition.flush, owned.mount).catch(
           report,
         );
+      }
     };
   }, [acquire, parent, report, wrap]);
   useLayoutEffect(() => {
     const owned = current.current;
-    if (owned)
+    if (owned) {
       void owned.mount.render(ownedInput(input, owned.acquisition, owned.projection)).catch(report);
+    }
   }, [input, report, placement]);
   if (failure) throw failure.error;
   return (

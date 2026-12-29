@@ -37,7 +37,7 @@ const styles = stylex.create({
   },
 });
 
-// Keys inside the camera pan and zoom the image instead of moving between images.
+/** Keys inside the camera pan and zoom the image instead of moving between images. */
 export function isImageCameraTarget(target: EventTarget | null): boolean {
   return (
     target instanceof Element &&
@@ -45,6 +45,7 @@ export function isImageCameraTarget(target: EventTarget | null): boolean {
   );
 }
 
+/** Owns camera input for a single image inside its available viewport. */
 export function ImageViewport({
   image,
   label,

@@ -25,20 +25,24 @@ import { color, radius, space, surface, type } from "./tokens.stylex";
 import { Tooltip } from "./tooltip";
 import { Icon, type IconGlyph } from "./font-scale";
 
+/** Viewport controls plus the preview description and close action. */
 export interface ImagePreviewLabels extends ImageViewportLabels {
   close: string;
   description: string;
 }
 
+/** Preview labels with actions for moving between images. */
 export interface GalleryLabels extends ImagePreviewLabels {
   previous: string;
   next: string;
 }
 
+/** The ID identifies an image across changes to the gallery order. */
 export interface GalleryImage extends ImageSource {
   readonly id: string;
 }
 
+/** Tracks a gallery image by ID and remembers where focus should return. */
 export function useImageSelection(
   images: readonly GalleryImage[],
   labels: GalleryLabels | undefined,
@@ -148,6 +152,7 @@ type GalleryProps = Pick<
   action?: ImageAction;
 };
 
+/** Shows one selected image with navigation provided by the caller. */
 export function ImageGallery({
   image,
   label,
@@ -185,8 +190,9 @@ export function ImageGallery({
       ((event.key === "Home" || event.key === "End") &&
         event.target instanceof HTMLElement &&
         event.target.scrollHeight > event.target.clientHeight)
-    )
+    ) {
       return;
+    }
     let index = pages.index;
     switch (event.key) {
       case "ArrowLeft":
@@ -205,8 +211,9 @@ export function ImageGallery({
         return;
     }
     event.preventDefault();
-    if (index >= 0 && index < pages.count && index !== pages.index)
+    if (index >= 0 && index < pages.count && index !== pages.index) {
       pages.onIndexChange(index);
+    }
   }
 
   const control = {
@@ -323,6 +330,7 @@ type ImagePreviewProps = Pick<
   trigger: ReactElement;
 };
 
+/** Opens a single image from the supplied trigger. */
 export function ImagePreview({
   src,
   alt,

@@ -13,6 +13,7 @@ import { color, space, type as typeStep } from "./tokens.stylex";
 import { Tooltip } from "./tooltip";
 import { Icon } from "./font-scale";
 
+/** The caller owns the source URL for as long as the image can be displayed. */
 export interface ImageSource {
   readonly src: string;
   readonly alt: string;
@@ -20,6 +21,7 @@ export interface ImageSource {
   readonly width?: number;
   readonly height?: number;
 }
+/** Localized camera controls shared by image and figure viewers. */
 export interface ImageViewportLabels {
   zoomIn: string;
   zoomOut: string;
@@ -53,6 +55,7 @@ const styles = stylex.create({
     minWidth: space.s16,
   },
 });
+/** Shared control colors for buttons placed over media. */
 export const mediaButton = stylex.create({
   tray: {
     "--button-fg": color.onMedia,
@@ -61,6 +64,7 @@ export const mediaButton = stylex.create({
   },
 });
 
+/** Camera actions for the enclosing transform. */
 export function ZoomControls({
   labels,
   media = false,
@@ -136,6 +140,7 @@ type SurfaceProps = {
     }
 );
 
+/** Provides a transform shared by the visible media and its controls. */
 export function ZoomSurface(props: SurfaceProps) {
   const camera = useRef<ReactZoomPanPinchContentRef>(null);
   const image = "image" in props ? props.image : undefined;
@@ -167,8 +172,9 @@ export function ZoomSurface(props: SurfaceProps) {
         !port.clientHeight ||
         !content.offsetWidth ||
         !content.offsetHeight
-      )
+      ) {
         return;
+      }
       const fit = Math.max(
         setup.minScale,
         Math.min(
@@ -177,8 +183,9 @@ export function ZoomSurface(props: SurfaceProps) {
           port.clientHeight / content.offsetHeight,
         ),
       );
-      if (previousFit === undefined || controls.state.scale === previousFit)
+      if (previousFit === undefined || controls.state.scale === previousFit) {
         void controls.centerView(fit, 0);
+      }
       previousFit = fit;
     };
     const observer = new ResizeObserver(resize);

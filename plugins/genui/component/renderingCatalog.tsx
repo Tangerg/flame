@@ -108,8 +108,9 @@ function useChildren(
 ) {
   const { bindings } = useDisplay();
   return refs.map((ref) => {
-    if (typeof ref === "string")
+    if (typeof ref === "string") {
       return <Fragment key={ref}>{build(ref)}</Fragment>;
+    }
     const key = JSON.stringify([ref.id, ref.basePath]);
     const child = build(ref.id, ref.basePath);
     const path = ref.basePath;
@@ -156,21 +157,24 @@ function createReactComponents<
       if (
         properties.visible !== undefined &&
         (!("visible" in props) || props.visible !== true)
-      )
+      ) {
         return null;
+      }
       // A2UI can omit an unresolved binding or resolve it to null when
       // an edit clears an operand. Neither supplies a message to display.
       if (
         properties.text !== undefined &&
         (!("text" in props) || props.text == null)
-      )
+      ) {
         return null;
+      }
       if (
         pending &&
         pending !== "button" &&
         !bindings?.isReady(context.componentModel.id, context.dataContext.path)
-      )
+      ) {
         return readOnly ? null : <PendingView kind={pending} values={props} />;
+      }
       const disabled =
         readOnly &&
         (pending === "button" ||
@@ -194,8 +198,9 @@ function createReactComponents<
         const { node } = options;
         const surface = useA2uiSurface();
         useLayoutEffect(() => {
-          if (surface && node.componentId === surface.rootId)
+          if (surface && node.componentId === surface.rootId) {
             return bindFields(surface.dataModel, node);
+          }
         }, [node, surface]);
         return <View {...options} />;
       },
@@ -236,6 +241,7 @@ const childReferences: Catalog<ReactCatalogComponent>["componentRefMap"] =
     ),
   );
 
+/** Per-locale React catalog backed by the generated SDK document and child references. */
 export class DisplayCatalog extends Catalog<ReactCatalogComponent> {
   constructor(locale: string) {
     super(CATALOG_ID, A2UI_VERSION, components, catalogFunctions(locale));
@@ -296,8 +302,12 @@ const components = createReactComponents(trustedComponentApis, {
   diagram,
   diff: ({ props }) => {
     const { t, locale } = useDisplay();
-    if (typeof props.original !== "string" || typeof props.revised !== "string")
+    if (
+      typeof props.original !== "string" ||
+      typeof props.revised !== "string"
+    ) {
       return <Metadata>{t("data.missing")}</Metadata>;
+    }
     return (
       <TextDiff
         label={text(props.label)}
@@ -378,8 +388,9 @@ const components = createReactComponents(trustedComponentApis, {
             bindings.isReady(id, path)
           );
         })
-      )
+      ) {
         minHeight = token.layout.labeledFieldHeight;
+      }
     }
     return (
       <div

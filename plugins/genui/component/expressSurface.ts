@@ -40,6 +40,7 @@ type Edits = {
   preferences: ViewPreferences;
   draft: Record<string, unknown>;
 };
+/** Only a closed block can restore operation results. An open block retains its admitted writers. */
 export type BlockEdits = Edits &
   (
     | { closed: false; through: number; writers: Map<string, Writer> }
@@ -71,16 +72,18 @@ function editedDraft(
     let path = field;
     if (row) {
       const index = bindings.keyedLists.get(row.list)?.get(row.id);
-      if (index === undefined)
+      if (index === undefined) {
         throw new InvalidBinding("edited record lost its stable id");
+      }
       path = row.list + "/" + index + "/" + field;
     }
     if (
       component?.type !== writer.type ||
       writePath(component) !== field ||
       (next.hasPath(path) && shape(next.get(path)) !== writer.shape)
-    )
+    ) {
       throw new InvalidBinding("edited field changed its binding or type");
+    }
     next.set(path, edits.get(writer.path));
     projected.set(key, { ...writer, path });
   }
@@ -90,6 +93,7 @@ function editedDraft(
   };
 }
 
+/** Owns the renderer, model and edited fields for one append-only fence. */
 export class ExpressSurface {
   preferences: ViewPreferences = new Map();
   readonly #processor: MessageProcessor<ReactCatalogComponent>;
@@ -126,8 +130,9 @@ export class ExpressSurface {
 
   readonly edit = ({ componentModel, dataContext }: ComponentContext) => {
     const surface = this.surface;
-    if (!surface || surface.disposed || dataContext.surface !== surface)
+    if (!surface || surface.disposed || dataContext.surface !== surface) {
       return false;
+    }
     const bindings = this.#bindings;
     if (bindings?.closed) return true;
     const { id, type } = componentModel;
@@ -142,8 +147,9 @@ export class ExpressSurface {
       if (
         typeof key !== "string" ||
         list + "/" + bindings.keyedLists.get(list)?.get(key) !== scope
-      )
+      ) {
         return false;
+      }
       row = { list, id: key };
     }
     const key = editKey(field, row);
@@ -173,10 +179,11 @@ export class ExpressSurface {
 
   accepts(input: AssistantBlockInput): boolean {
     if (this.#block || this.#failure) return input.text.startsWith(this.#text);
-    if (!this.#bindings?.closed)
+    if (!this.#bindings?.closed) {
       return (
         input.status !== "running" && !input.closed && input.text === this.#text
       );
+    }
     return input.closed && input.text === this.#text;
   }
 
@@ -184,8 +191,9 @@ export class ExpressSurface {
     if (
       !this.#block ||
       (!closed && status === "running" && this.#text === text)
-    )
+    ) {
       return;
+    }
     this.#text = text;
     if (
       saved &&
@@ -208,8 +216,9 @@ export class ExpressSurface {
         closed,
         (source, through, bindings) => {
           this.#present(source, bindings);
-          if (bindings && source.componentsModel.has(source.rootId))
+          if (bindings && source.componentsModel.has(source.rootId)) {
             this.#through = through;
+          }
         },
         // Replacing /draft can omit an edited field. Its current value,
         // including a deliberate clear, is still initialized for the reader.
@@ -252,8 +261,9 @@ export class ExpressSurface {
   // IDs which the SDK does not include in the returned wire deltas.
   #present(source: SurfaceModel, bindings?: SurfaceBindings) {
     const current = this.surface;
-    if (current && current.id !== source.id)
+    if (current && current.id !== source.id) {
       throw new InvalidBinding("a block cannot replace its surface");
+    }
     const surfaceId = source.id;
     const version = A2UI_VERSION;
     const declarations = source.componentsModel;
@@ -268,13 +278,15 @@ export class ExpressSurface {
         component.properties["@checks"] &&
         !bindings?.closed &&
         !bindings?.ready.has(id)
-      )
+      ) {
         continue;
+      }
       if (
         !existing ||
         !equalJSON(existing.componentTree, component.componentTree)
-      )
+      ) {
         components.push(component.componentTree);
+      }
     }
     const model = current?.dataModel;
     const messages: unknown[] = [];
@@ -291,53 +303,62 @@ export class ExpressSurface {
     let projected: ReturnType<typeof editedDraft> | undefined;
     if (bindings) {
       const data = source.dataModel.get("/data");
-      if (!equalJSON(model?.get("/data") ?? null, data ?? null))
+      if (!equalJSON(model?.get("/data") ?? null, data ?? null)) {
         messages.push({
           version,
           updateDataModel: { surfaceId, path: "/data", value: data ?? null },
         });
+      }
       const initial =
         source.dataModel.get<Record<string, unknown>>("/draft") ?? {};
       const saved = this.#saved;
-      if (!saved?.closed && this.#writers.size)
+      if (!saved?.closed && this.#writers.size) {
         projected = editedDraft(
           source,
           saved?.draft ?? model?.get("/draft") ?? {},
           this.#writers,
           bindings,
         );
+      }
       const draft = saved?.closed ? saved.draft : (projected?.draft ?? initial);
-      if (!equalJSON(model?.get("/draft") ?? {}, draft))
+      if (!equalJSON(model?.get("/draft") ?? {}, draft)) {
         messages.push({
           version,
           updateDataModel: { surfaceId, path: "/draft", value: draft },
         });
+      }
     }
-    if (components.length)
+    if (components.length) {
       messages.push({ version, updateComponents: { surfaceId, components } });
+    }
     this.#renderer.transaction((state) => {
-      if (bindings && current)
-        for (const id of current.componentsModel.keys)
-          if (!declarations.has(id))
+      if (bindings && current) {
+        for (const id of current.componentsModel.keys) {
+          if (!declarations.has(id)) {
             state.dropProvisionalComponent(surfaceId, id);
+          }
+        }
+      }
       if (messages.length) state.apply(messages);
       if (bindings?.closed) state.checkTopology([surfaceId]);
     });
     if (bindings) {
       this.#bindings = bindings;
       if (projected) this.#writers = projected.writers;
-      if (bindings.closed)
+      if (bindings.closed) {
         sealDraft(
           this.surface!.dataModel,
           source.dataModel.get("/draft") ?? {},
         );
+      }
     }
     if (bindings && this.#saved) {
-      if (this.#saved.closed && Object.keys(this.#saved.results).length)
+      if (this.#saved.closed && Object.keys(this.#saved.results).length) {
         this.surface!.dataModel.set(
           OPERATION_RESULTS_PATH,
           this.#saved.results,
         );
+      }
       this.#saved = undefined;
     }
   }
@@ -350,8 +371,9 @@ export class ExpressSurface {
     const draft = data.get<Record<string, unknown>>("/draft") ?? {};
     const snapshot = { text: this.#text, draft, preferences: this.preferences };
     if (!this.#bindings?.closed || this.#failure) {
-      if (!this.preferences.size && !this.#writers.size && !this.#through)
+      if (!this.preferences.size && !this.#writers.size && !this.#through) {
         return;
+      }
       return {
         ...snapshot,
         closed: false,
@@ -372,8 +394,9 @@ export class ExpressSurface {
       !this.preferences.size &&
       !Object.keys(results).length &&
       !hasDraftEdits(data)
-    )
+    ) {
       return;
+    }
     return { ...snapshot, closed: true, results };
   }
 

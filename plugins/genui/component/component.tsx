@@ -47,13 +47,16 @@ function repairRequest(
   const request = t("block.repairRequest", {
     reason: [failure.kind, failure.position].filter(Boolean).join(" · "),
   });
-  if (failure.kind === "catalog")
+  if (failure.kind === "catalog") {
     return `${request}\n${t("block.checkCatalog")}`;
-  if (failure.kind === "syntax" || failure.kind === "binding")
+  }
+  if (failure.kind === "syntax" || failure.kind === "binding") {
     return `${request}\n${t("block.checkExpress")}`;
+  }
   return request;
 }
 
+/** Renders one assistant fence with its own draft and access to the current installation. */
 export const GenUIBlock = defineComponent<
   AssistantBlockInput,
   unknown,

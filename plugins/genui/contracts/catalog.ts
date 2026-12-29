@@ -34,7 +34,9 @@ import { sliderHandle } from "./slider.ts";
 import { fieldPath } from "./surfaceData.ts";
 import { genuiTiming } from "./timing.ts";
 
+/** Identity shared by the generated Skill, Express compiler and renderer. */
 export const CATALOG_ID = "https://flame.app/a2ui/catalog/v12";
+/** Wire version used by both the compiler and the surface processor. */
 export const A2UI_VERSION = SpecVersion.V1_0;
 const DialogApi = {
   name: "Dialog",
@@ -47,6 +49,7 @@ const rowField = fieldPath.describe(
 );
 const selection = selectionSchema.optional();
 const tableColumnKind = z.enum(["rowHeader", "quantity"]);
+/** Column presentation admitted by the table schema. */
 export type TableColumnKind = z.infer<typeof tableColumnKind>;
 
 const DataTableApi = {
@@ -140,6 +143,7 @@ const interaction = {
   ...visibility,
 };
 
+/** Presentation reserved for a component whose inputs are still arriving. */
 export type Pending =
   | "field"
   | "line"
@@ -284,10 +288,12 @@ const inputs = {
     }),
   }),
 };
+/** The writable field types and the schema for each bound value. */
 export const fieldValueSchemas: ReadonlyMap<string, z.ZodType> = new Map(
   Object.values(inputs).map(({ name, schema }) => [name, schema.shape.value]),
 );
 
+/** Component definitions available to generated interfaces. */
 export const trustedComponentApis = {
   ...inputs,
   text: view(TextApi),
@@ -474,7 +480,7 @@ export const trustedComponentApis = {
   ),
 } as const;
 
-// Navigation is a host action, never an agent-invoked renderer function.
+/** Navigation is a host action, never an agent-invoked renderer function. */
 export function catalogFunctions(locale?: string) {
   return [
     ...createBasicCatalogFunctions({ locale }).filter(
@@ -486,6 +492,7 @@ export function catalogFunctions(locale?: string) {
   ];
 }
 const catalogTiming = genuiTiming();
+/** The complete SDK catalog for authoring and offline admission without React views. */
 export const catalog = new Catalog(
   CATALOG_ID,
   A2UI_VERSION,

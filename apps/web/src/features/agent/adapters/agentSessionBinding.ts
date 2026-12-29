@@ -1,19 +1,20 @@
 import { recordSessionEvent } from "@/lib/metrics";
 
 import { SessionPreviews } from "./sessionPreviews";
-import type { SessionView, RespondRunRequest } from "@flame/runtime-client";
 import type { DraftPart } from "@/features/agent/public/contentBlock";
-import { type AgentDependencies } from "@/features/agent/application/agentDependencies";
+import type { AgentDependencies } from "@/features/agent/application/agentDependencies";
 import type { AgentSessionActions } from "@/features/agent/application/session/sessionAccess";
-import { type AgentStoreOwner } from "@/features/agent/adapters/agentStore";
-import { type FlameClient } from "@flame/runtime-client";
+import type { AgentStoreOwner } from "./agentStore";
 import { t } from "@/lib/i18n/index";
-import { type RuntimeRunOpenings, type SentOpening } from "./runtimeRunOpenings";
+import type { RuntimeRunOpenings, SentOpening } from "./runtimeRunOpenings";
 import {
   applySessionChange,
   isErrorType,
   mutationSettlementIsUnknown,
+  type FlameClient,
+  type RespondRunRequest,
   type RunAdmission,
+  type SessionView,
   RpcConnectionError,
   RpcStreamError,
   withEarlierHistory,
@@ -28,18 +29,20 @@ import { selectInputTarget } from "@/features/agent/application/input/inputTarge
 import { refreshAgentSessionProjection } from "@/features/agent/application/session/refreshSessionProjection";
 import { createOptimisticUserMessage } from "@/features/agent/application/view/optimisticUserMessage";
 import { openingMessageId } from "@/features/agent/application/view/optimisticMessageIdentity";
-import { createRunOpeningController } from "@/features/agent/adapters/runOpeningController";
-import { agentProblemFromRpcFailure } from "@/features/agent/adapters/rpcProblem";
-import { type AgentProblem } from "@/features/agent/public/sessionView";
+import { createRunOpeningController } from "./runOpeningController";
+import { agentProblemFromRpcFailure } from "./rpcProblem";
+import type { AgentProblem } from "@/features/agent/public/sessionView";
 import { createSessionProjectionSynchronization } from "@/features/agent/application/session/sessionProjectionSynchronization";
 import { isRuntimeAuthenticationFailure } from "@/features/connection/public/serviceStatus";
 
+/** Session access, projection and in-flight openings share a connection lifetime. */
 export interface AgentSessionDependencies {
   agentAccess: AgentDependencies;
   projection: AgentStoreOwner;
   runOpenings: RuntimeRunOpenings;
 }
 
+/** Observes one session until the returned cleanup releases the watch and its pending preview batch. */
 export function bindAgentSession(
   { agentAccess, projection, runOpenings }: AgentSessionDependencies,
   client: () => FlameClient,
@@ -79,8 +82,9 @@ export function bindAgentSession(
           canCommit: () => !signal.aborted && !disposed,
         });
         if (disposed || signal.aborted || !observation || !shown) return false;
-        if (store().sessions[sessionId]?.actions !== observation.actions)
+        if (store().sessions[sessionId]?.actions !== observation.actions) {
           store().setActions(sessionId, observation.actions);
+        }
         return true;
       } catch (error) {
         if (!signal.aborted && !disposed) reportSynchronizationFailure(error);
@@ -178,8 +182,11 @@ export function bindAgentSession(
           if (signal.aborted) return;
           if (event.reset) {
             resetObservation();
-            if (event.reset.reason === "historyChanged") void observe();
-            else store().replaceServerScope([sessionId]);
+            if (event.reset.reason === "historyChanged") {
+              void observe();
+            } else {
+              store().replaceServerScope([sessionId]);
+            }
             return;
           }
           if (event.change) {
@@ -199,8 +206,11 @@ export function bindAgentSession(
             };
             // A settled boundary follows its committed batch on the wire, but
             // the batch can still be resolving referenced history and media.
-            if (end.reason === "settled") void projecting.then(clear);
-            else clear();
+            if (end.reason === "settled") {
+              void projecting.then(clear);
+            } else {
+              clear();
+            }
           } else {
             recordSessionEvent("preview");
             if (previews.append(event.preview)) {
@@ -248,9 +258,11 @@ export function bindAgentSession(
     const openingSettled = (idempotencyKey: string, admission: RunAdmission) => {
       store().withdrawOpeningCommand(sessionId, idempotencyKey);
       const id = openingMessageId(idempotencyKey);
-      if (admission.status === "retired") store().dropMessage(sessionId, id);
-      else if (admission.userItemId)
+      if (admission.status === "retired") {
+        store().dropMessage(sessionId, id);
+      } else if (admission.userItemId) {
         store().reconcileMessageIdentity(sessionId, id, admission.userItemId);
+      }
     };
 
     // The row of a sent message follows its answer, which may come over a later connection.
@@ -299,8 +311,9 @@ export function bindAgentSession(
     };
 
     function recoverStart(original: SentOpening): Promise<AgentInputSettlement> {
-      if (runOpening.isStarting())
+      if (runOpening.isStarting()) {
         throw new Error("session is not ready to recover the original input");
+      }
       // Once this window is gone, what the answer changes is for the next one to show.
       const opening = signal.aborted
         ? original.retry()
@@ -325,8 +338,9 @@ export function bindAgentSession(
         request.sessionId !== sessionId ||
         entry.view.session?.historyId !== request.historyId ||
         entry.view.requests[0]?.answer.condition !== request.condition
-      )
+      ) {
         return false;
+      }
       runOpening.begin(() => runOpenings.respond(request), {
         onResult: onSettled,
         releaseProvisional: onStartError,
@@ -343,8 +357,9 @@ export function bindAgentSession(
         observe: afterRecovery,
       });
       void opening.catch((error: unknown) => {
-        if (!mutationSettlementIsUnknown(error))
+        if (!mutationSettlementIsUnknown(error)) {
           store().dropMessage(sessionId, openingMessageId(command.idempotencyKey));
+        }
       });
       return opening;
     };

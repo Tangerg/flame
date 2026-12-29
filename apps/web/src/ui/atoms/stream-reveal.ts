@@ -8,6 +8,7 @@ const CHARACTERS_PER_SECOND = 110;
 const BUFFER_SECONDS = 0.4;
 const RATE_RESPONSE = 5;
 const FINISH_MS = 260;
+/** Duration shared by the reveal animation and the retention of its arrival offsets. */
 export const FADE_MS = 210;
 const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
@@ -15,13 +16,16 @@ const CJK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hang
 const CLOSING = /^[\p{Pe}\p{Pf}、。，．！？：；…,.!?:;％%]/u;
 const WORD = /^[\p{L}\p{N}\p{M}_'’]/u;
 
+/** Controls whether adjacent letters arrive individually or as a word. */
 export type StreamUnit = "letter" | "word";
 type UnitChoice = StreamUnit | ((candidate: string) => StreamUnit);
+/** UTF-16 start offset and reveal time on the local animation clock. */
 export interface Arrival {
   start: number;
   at: number;
 }
 
+/** The visible source prefix and its recent arrivals. */
 export interface RevealedText {
   text: string;
   arrivals: readonly Arrival[];
@@ -32,7 +36,7 @@ function plain(text: string): RevealedText {
   return { text, arrivals: noArrivals };
 }
 
-// Keep source offsets in UTF-16 for Markdown, but charge the clock per grapheme.
+/** Keep source offsets in UTF-16 for Markdown, but charge the clock per grapheme. */
 export class StreamPacer {
   view: RevealedText;
   private rate = CHARACTERS_PER_SECOND;
@@ -72,8 +76,9 @@ export class StreamPacer {
     if (this.view.text.length < through) this.view = plain(text.slice(0, through));
     const start = this.view.text.length;
     if (start === text.length) return;
-    for (const { index, segment } of graphemes.segment(text.slice(start)))
+    for (const { index, segment } of graphemes.segment(text.slice(start))) {
       this.ends.push(start + index + segment.length);
+    }
   }
 
   private boundary(end: number): boolean {
@@ -107,7 +112,9 @@ export class StreamPacer {
       const step =
         typeof unit === "function" ? unit(this.source.slice(0, this.ends[next - 1])) : unit;
       if (step === "word") {
-        while (next > this.consumed && !this.boundary(next)) next--;
+        while (next > this.consumed && !this.boundary(next)) {
+          next--;
+        }
       }
     }
     if (next > this.consumed) {
@@ -151,6 +158,7 @@ const inactive = () => false;
 const active = () => !document.hidden && document.hasFocus();
 const idle = () => () => {};
 
+/** Paces prose while keeping the source through a mounted renderer immediately available. */
 export function useStreamReveal(
   text: string,
   live: boolean,
