@@ -183,6 +183,7 @@ export {
   type SkeletonProps,
 } from "./skeleton";
 export { Link, type LinkProps } from "./link";
+export { ResourceLink, type ResourceLinkProps } from "./resource-link";
 export { Kbd, type KbdProps } from "./kbd";
 export { ShortcutKeys, shortcutLabel } from "./shortcut-keys";
 export {

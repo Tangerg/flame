@@ -3,6 +3,9 @@ import { useCallback, useRef, useState } from "react";
 import { companion, mark, plush } from "@flame/brand-assets";
 import { codeLabels, createTranslator, imageLabels } from "@flame/component-sdk";
 import {
+  Link,
+  ResourceLink,
+  RecordBody,
   AsyncImage,
   Button,
   Callout,
@@ -127,6 +130,29 @@ function calloutKind(value: string): CalloutKind {
     return value;
   }
   throw new Error(`unknown foundation callout: ${value}`);
+}
+
+export function ResourceLinkExample({ locale, variant }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const address = "https://example.com/notes/eastern-bank/first-crossing?day=2026-07-18";
+  if (variant === views.inline.id) {
+    return (
+      <RecordBody>
+        {copy.readerTitle} ·{" "}
+        <Link.External href={address} quiet>
+          {copy.bankFerry}
+        </Link.External>
+      </RecordBody>
+    );
+  }
+  if (variant === views.plain.id) return <ResourceLink uri={address} />;
+  return (
+    <ResourceLink
+      uri={variant === views.readOnly.id ? "urn:archive:notes:eastern-bank:0545" : address}
+      title={copy.bankFerry}
+      description={copy.ferryNote}
+    />
+  );
 }
 
 export function SourceDetailsExample({ variant, locale, observe }: LabExampleProps) {

@@ -1,7 +1,7 @@
 import { ArrowUpRight } from "@flame/icons/react";
 import { useRender } from "@base-ui/react/use-render";
 import * as stylex from "@stylexjs/stylex";
-import type { ComponentPropsWithRef } from "react";
+import type { ComponentPropsWithRef, ReactNode } from "react";
 import { clsx } from "clsx";
 import { usePressFeedback } from "./press-feedback";
 import { linkVariants } from "./link.styles";
@@ -16,6 +16,7 @@ const styles = stylex.create({
     "-webkit-box-decoration-break": "clone",
   },
   icon: { verticalAlign: "middle" },
+  quiet: { color: "inherit", fontWeight: "inherit" },
 });
 
 const WORD_JOINER = "\u2060";
@@ -67,4 +68,40 @@ function LinkIcon({
   );
 }
 
-export const Link = Object.assign(LinkRoot, { Root: LinkRoot, Icon: LinkIcon });
+function External({
+  href,
+  quiet,
+  children,
+}: {
+  href: string;
+  quiet?: boolean;
+  children?: ReactNode;
+}) {
+  const url = URL.parse(href);
+  const text = children ?? href;
+  if (
+    !url ||
+    (url.protocol !== "https:" && url.protocol !== "http:") ||
+    url.username ||
+    url.password
+  ) {
+    return <>{text}</>;
+  }
+  return (
+    <LinkRoot
+      href={url.href}
+      target="_blank"
+      rel="noopener noreferrer"
+      {...stylex.props(quiet && styles.quiet)}
+    >
+      {text}
+      <LinkIcon />
+    </LinkRoot>
+  );
+}
+
+export const Link = Object.assign(LinkRoot, {
+  Root: LinkRoot,
+  Icon: LinkIcon,
+  External,
+});

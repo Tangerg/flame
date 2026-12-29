@@ -15,6 +15,7 @@ import {
   type JSONNumber,
 } from "@frame/sdk/json";
 import {
+  ResourceLink,
   CodeBlock,
   Disclosure,
   EvidenceImage,
@@ -22,7 +23,6 @@ import {
   formatMoment,
   ImageNotice,
   imageSizeFromBase64,
-  Link,
   Notice,
   RecordBody,
   RecordGroup,
@@ -91,22 +91,6 @@ export function TechnicalDetails({
       {children}
     </Disclosure>
   );
-}
-
-export function externalURL(value: string): string | undefined {
-  try {
-    const url = new URL(value);
-    if (
-      !["https:", "http:"].includes(url.protocol) ||
-      url.username ||
-      url.password
-    ) {
-      return undefined;
-    }
-    return url.href;
-  } catch {
-    return undefined;
-  }
 }
 
 const MEDIA = new Map<unknown, "image" | "audio">([
@@ -180,34 +164,6 @@ function Media({
 
 const text = (value: unknown) =>
   typeof value === "string" && value.trim() ? value : undefined;
-
-function ResourceLink({
-  uri,
-  title = uri,
-  description,
-}: {
-  uri: string;
-  title?: string;
-  description?: string;
-}) {
-  const href = externalURL(uri);
-  return (
-    <div>
-      <RecordBody>
-        {href ? (
-          <Link href={href} target="_blank" rel="noopener noreferrer">
-            {title}
-            <Link.Icon />
-          </Link>
-        ) : (
-          title
-        )}
-      </RecordBody>
-      {description && <RecordMeta>{description}</RecordMeta>}
-      {title !== uri && <RecordMeta>{uri}</RecordMeta>}
-    </div>
-  );
-}
 
 /** One thing that an operation gave back, as MCP describes it. */
 function Content({ value, t }: { value: unknown; t: Translate }) {

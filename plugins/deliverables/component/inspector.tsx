@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { failureText, type Translate } from "@flame/component-sdk";
 import {
+  ResourceLink,
   Button,
   Callout,
   Disclosure,
@@ -109,19 +110,6 @@ function inlineContent(value: string): string {
   return value.replace(/\s+/gu, " ").trim();
 }
 
-function safeSource(uri: string): string | undefined {
-  try {
-    const url = new URL(uri);
-    return ["https:", "http:"].includes(url.protocol) &&
-      !url.username &&
-      !url.password
-      ? url.href
-      : undefined;
-  } catch {
-    return;
-  }
-}
-
 function ProvenanceDisclosure({
   provenance,
   t,
@@ -133,17 +121,12 @@ function ProvenanceDisclosure({
     <Disclosure summary={t("provenance.title")}>
       <Metadata>{t("provenance.help")}</Metadata>
       {provenance.sources.map((source, index) => (
-        <RecordGroup key={index}>
-          <RecordBody>{source.title}</RecordBody>
-          {safeSource(source.uri) ? (
-            <a href={safeSource(source.uri)} target="_blank" rel="noreferrer">
-              {source.uri}
-            </a>
-          ) : (
-            <RecordBody>{source.uri}</RecordBody>
-          )}
-          {source.note && <Metadata>{source.note}</Metadata>}
-        </RecordGroup>
+        <ResourceLink
+          key={index}
+          title={source.title}
+          uri={source.uri}
+          description={source.note}
+        />
       ))}
       <Facts
         values={[

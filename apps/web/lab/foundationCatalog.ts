@@ -2711,6 +2711,23 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationLiterals").then((module) => ({ default: module.LiteralChangeExample })),
   },
   {
+    id: "resource-link",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "ResourceLink", "zh-CN": "资料链接 ResourceLink" },
+    summary: {
+      en: "Open a named source or read its original address.",
+      "zh-CN": "打开来源，或查看它的原始地址。",
+    },
+    group: groups.reading,
+    source: "packages/ui/src/resource-link.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.withDetails, views.plain, views.readOnly, views.inline],
+    load: () =>
+      import("./foundationReading").then((module) => ({ default: module.ResourceLinkExample })),
+  },
+  {
     id: "source-details",
     kind: "component",
     panel: "foundation",

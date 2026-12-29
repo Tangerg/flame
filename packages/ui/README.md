@@ -188,6 +188,7 @@ promise settles.
 | Open a control that owns its actions                 | `ContentDialog`                                                                                       | Trigger or open state, content and dismissal policy                                     |
 | Enlarge and pan a diagram                            | `FigureViewer`                                                                                        | A natural-size figure with selectable text, its name and translated controls            |
 | Enlarge a chart or document                          | `LightboxDialog`                                                                                      | The chart and controls, or a document and its name                                      |
+| Cite a resource or link out in text                  | `ResourceLink`, `Link.External`                                                                       | Original address, optional title and note                                               |
 | Reveal the source of a record                        | `SourceDetails`                                                                                       | Summary, language, text or a pure formatter for the current record                      |
 | Read a selection or inspect a result                 | `ReaderDialog` with optional source and action                                                        | Title, content, source, close label, action and its outcome                             |
 | Edit a record in place                               | `RecordForm`, `FormField`, `FormGroup` and `FormActions`                                              | Values, submission and translated feedback                                              |
@@ -1264,6 +1265,8 @@ reader can accept some of the edits. All options stay visible while choosing.
 Use `InlineLiteral` to keep a short value in reading order and preserve
 its spaces and left-to-right direction. Pass `copy` to offer a button for
 the whole value. Only offer it outside other interactive controls.
+
+Use `ResourceLink` when the address itself matters. A distinct title opens the source and the original address stays visible below it. For an inline reference use `Link.External`, with `quiet` when it should follow the surrounding text color. Both open only HTTP and HTTPS destinations without embedded credentials. Other identifiers remain readable text. Keep in-app navigation on `Link`.
 
 Use `SourceDetails` for secondary text such as a record’s original JSON.
 Its summary also names the reader. Wrap and copy sit beside the trigger

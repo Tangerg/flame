@@ -1,13 +1,13 @@
 import type { ReactNode } from "react";
 import type { ComposerReference, Translate } from "@flame/component-sdk";
 import {
+  Link,
   formatMoment,
   CommentList,
   Markdown,
   Metadata,
   PanelSection,
 } from "@flame/ui";
-import { ExternalLink } from "./checks";
 import type { Comment, Work } from "./operations";
 import { QuoteButton } from "./quotableRow";
 import { commentQuote } from "./quotes";
@@ -59,11 +59,11 @@ export function Discussion({
             author: comment.author,
             time: (
               <>
-                <ExternalLink href={comment.url} quiet>
+                <Link.External href={comment.url} quiet>
                   <time dateTime={comment.createdAt}>
                     {formatMoment(locale, comment.createdAt)}
                   </time>
-                </ExternalLink>
+                </Link.External>
                 {comment.updatedAt !== comment.createdAt && (
                   <span>{t("comment.edited")}</span>
                 )}

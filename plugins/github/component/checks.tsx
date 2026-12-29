@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import { codeLabels, type Translate } from "@flame/component-sdk";
 import {
   CodeBlock,
@@ -156,9 +155,9 @@ export function CheckList({
               values={fine.map(({ name, word, url, local }) => [
                 name,
                 url ? (
-                  <ExternalLink href={url} quiet>
+                  <Link.External href={url} quiet>
                     {word}
-                  </ExternalLink>
+                  </Link.External>
                 ) : (
                   [word, local?.duration].filter(Boolean).join(" · ")
                 ),
@@ -196,9 +195,9 @@ export function Checks({
       )}
       {checksPartial && (
         <Metadata>
-          <ExternalLink href={`${url}/checks`}>
+          <Link.External href={`${url}/checks`}>
             {t("checks.partial")}
-          </ExternalLink>
+          </Link.External>
         </Metadata>
       )}
     </PanelSection>
@@ -216,7 +215,7 @@ function CheckRow({ check, t }: { check: Check; t: Translate }) {
     return (
       <ListRow>
         <RecordHeading
-          title={url ? <ExternalLink href={url}>{name}</ExternalLink> : name}
+          title={url ? <Link.External href={url}>{name}</Link.External> : name}
           status={status}
           description={local && <InlineLiteral>{local.command}</InlineLiteral>}
         />
@@ -255,26 +254,3 @@ function CheckRow({ check, t }: { check: Check; t: Translate }) {
     </ListRow>
   );
 }
-
-const QUIET = { color: "inherit", fontWeight: "inherit" };
-
-export const ExternalLink = ({
-  href,
-  quiet = false,
-  children,
-}: {
-  href: string;
-  /** Reads like the words around it. */
-  quiet?: boolean;
-  children: ReactNode;
-}) => (
-  <Link
-    href={href}
-    target="_blank"
-    rel="noopener noreferrer"
-    style={quiet ? QUIET : undefined}
-  >
-    {children}
-    <Link.Icon />
-  </Link>
-);

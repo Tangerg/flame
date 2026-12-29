@@ -1,8 +1,7 @@
 import type { ReactNode } from "react";
 import type { Translate } from "@flame/component-sdk";
-import { DiffStat, Disclosure, Markdown, RecordMeta } from "@flame/ui";
+import { Link, DiffStat, Disclosure, Markdown, RecordMeta } from "@flame/ui";
 import { layout } from "@flame/ui/tokens.stylex";
-import { ExternalLink } from "./checks";
 import type { Pull, Version } from "./operations";
 import { pullState } from "./pullList";
 import {
@@ -45,9 +44,9 @@ export function About({
     <div style={SPACED}>
       <div style={ABOUT}>
         <RecordMeta>
-          <ExternalLink href={pull?.url ?? pullAddress(reference)}>
+          <Link.External href={pull?.url ?? pullAddress(reference)}>
             {pullName(pull ?? reference)}
-          </ExternalLink>
+          </Link.External>
           {pull && <span>{pull.author}</span>}
           {state && <span>{t(state)}</span>}
           {selected && <span>{shortCommit(selected.headSha)}</span>}

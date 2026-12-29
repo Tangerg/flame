@@ -3,6 +3,7 @@ import type { PrimitiveSchemaDefinition } from "@modelcontextprotocol/sdk/types.
 import type { Translate } from "@flame/component-sdk";
 import { parseJSON, stringifyJSON } from "@frame/sdk/json";
 import {
+  ResourceLink,
   bequeathFocus,
   Button,
   ChoiceField,
@@ -11,8 +12,6 @@ import {
   FormActions,
   FormField,
   Input,
-  Link,
-  RecordBody,
   RecordForm,
   RecordHeading,
   RecordMeta,
@@ -28,7 +27,7 @@ import {
 } from "../contracts/elicitation";
 import { METHODS } from "../contracts/methods";
 import { CommandNotice } from "./control";
-import { externalURL, JSONSource, TechnicalDetails } from "./result";
+import { JSONSource, TechnicalDetails } from "./result";
 import type { Approval, Snapshot } from "./types";
 import type { View } from "./useComputer";
 import { useCommand } from "./useCommand";
@@ -251,18 +250,7 @@ export function PermissionCard({
           ]}
         />
       )}
-      {url !== undefined && (
-        <RecordBody>
-          <Link
-            href={externalURL(url)}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            {url}
-            <Link.Icon />
-          </Link>
-        </RecordBody>
-      )}
+      {url !== undefined && <ResourceLink uri={url} />}
       {Object.keys(fields).length > 0 && (
         <div ref={form} style={{ display: "contents" }}>
           {Object.entries(fields).map(([name, field]) => (
