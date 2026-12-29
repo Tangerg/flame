@@ -2259,6 +2259,23 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationViews").then((module) => ({ default: module.ViewLauncherExample })),
   },
   {
+    id: "pane-split",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "PaneSplit", "zh-CN": "可调分栏 PaneSplit" },
+    summary: {
+      en: "Drag the handle or use arrow keys. Collapse a pane and return to the draft.",
+      "zh-CN": "拖动把手或用方向键调宽，收起后再展开可继续编辑。",
+    },
+    group: groups.navigation,
+    source: "packages/ui/src/pane-split.tsx",
+    width: READING_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.split, views.collapsed],
+    load: () =>
+      import("./foundationSplit").then((module) => ({ default: module.PaneSplitExample })),
+  },
+  {
     id: "split-view",
     kind: "component",
     panel: "foundation",

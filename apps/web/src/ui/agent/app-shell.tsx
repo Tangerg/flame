@@ -1,8 +1,6 @@
-import { Group, Panel, Separator } from "react-resizable-panels";
 import * as stylex from "@stylexjs/stylex";
-import { clsx } from "clsx";
 import { type ReactNode, createContext, useContext, useMemo, useRef, useState } from "react";
-import { ContentVisibility } from "@flame/ui";
+import { ContentVisibility, PaneSplit } from "@flame/ui";
 import { AgentCompactSidebar, AgentSidebar } from "./sidebar";
 import { AgentDrawerToggle } from "./surface-header";
 interface AgentAppShellProps {
@@ -76,10 +74,7 @@ export function AgentAppShell({
   const drawerRef = useRef<HTMLDivElement>(null);
   const hasSidebar = sidebar !== undefined;
   const showSidebar = hasSidebar && !sidebarCovered;
-  const sidebarInactive = sidebarCovered || !sidebarOpen;
   const dockedSidebar = hasSidebar && !compactSidebar;
-
-  const [initial] = useState(() => sidebarLayout ?? undefined);
 
   return (
     <div
@@ -119,55 +114,43 @@ export function AgentAppShell({
             {sidebar}
           </AgentCompactSidebar>
         )}
-        <Group
-          defaultLayout={initial}
+        <PaneSplit
+          resizeLabel={sidebarCovered ? null : sidebarResizeLabel}
+          handleClassName="agent-seam-rail"
+          defaultLayout={sidebarLayout}
           onLayoutChange={({ sidebar = 0 }) => {
             // Slide a full-width sidebar behind the window edge without wrapping its rows.
             if (sidebar > 0) {
               drawerRef.current?.style.setProperty("--sidebar-open-width", `${sidebar}cqi`);
             }
           }}
-          onLayoutChanged={(layout, meta) => {
-            if (meta.isUserInteraction) onLayoutChanged(meta.requestedLayout ?? layout);
-          }}
-          style={{ flex: 1, minWidth: 0, minHeight: 0, containerType: "inline-size" }}
+          onLayoutCommit={onLayoutChanged}
         >
           {dockedSidebar && (
-            <Panel
+            <PaneSplit.Pane
               id="sidebar"
               defaultSize={275}
-              minSize={sidebarOpen ? 240 : 0}
-              maxSize={sidebarOpen ? 520 : 0}
-              style={{ display: "flex", justifyContent: "flex-end", overflow: "clip" }}
+              minSize={240}
+              maxSize={520}
+              collapsed={!sidebarOpen}
+              align="end"
             >
               <div
                 ref={drawerRef}
-                inert={sidebarInactive}
-                aria-hidden={sidebarInactive || undefined}
+                inert={sidebarCovered}
+                aria-hidden={sidebarCovered || undefined}
                 {...stylex.props(styles.drawer, sidebarCovered && styles.hidden)}
               >
                 <ContentVisibility visible={!sidebarCovered}>
                   <AgentSidebar label={sidebarLabel}>{sidebar}</AgentSidebar>
                 </ContentVisibility>
               </div>
-            </Panel>
+            </PaneSplit.Pane>
           )}
-          {dockedSidebar && sidebarOpen && (
-            <Separator
-              aria-label={sidebarResizeLabel}
-              aria-hidden={sidebarCovered || undefined}
-              disabled={sidebarCovered}
-              inert={sidebarCovered}
-              className={clsx(
-                "agent-seam-rail",
-                stylex.props(sidebarCovered && styles.hidden).className,
-              )}
-            />
-          )}
-          <Panel id="main" minSize={compactSidebar ? 0 : 440}>
+          <PaneSplit.Pane id="main" minSize={compactSidebar ? 0 : 440}>
             <div {...stylex.props(styles.content)}>{main}</div>
-          </Panel>
-        </Group>
+          </PaneSplit.Pane>
+        </PaneSplit>
         {overlay}
         {/* Band insets change with the composer; published here, they restyle only notifications. */}
         <div ref={setNotificationLayer} className="agent-notification-layer" />

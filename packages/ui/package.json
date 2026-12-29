@@ -144,6 +144,7 @@
     "diff": "10.0.1",
     "react-aria-components": "1.23.0",
     "react-markdown": "^10.1.0",
+    "react-resizable-panels": "4.28.0",
     "react-zoom-pan-pinch": "4.4.0",
     "rehype-raw": "^7.0.0",
     "rehype-sanitize": "^6.0.0",

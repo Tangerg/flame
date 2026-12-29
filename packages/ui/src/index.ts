@@ -353,6 +353,11 @@ export {
   type SplitSelection,
   type SplitViewProps,
 } from "./split-view";
+export {
+  PaneSplit,
+  type PaneSplitProps,
+  type PaneSplitPaneProps,
+} from "./pane-split";
 export { CellJump } from "./cell-jump";
 export { CellGrid, type CellGridProps, type GridCell } from "./cell-grid";
 export {

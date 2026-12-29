@@ -151,6 +151,7 @@ promise settles.
 | Pick files or insert at an editor selection          | `InsertMenu` with `InsertMenu.Item`                                                                   |
 | Move between nearby commands with the arrow keys     | `ToolStrip` with `Action`, `Toggle` and `Link`                                                        | Names, icons, pressed states and any confirmation before enabling                       |
 | Choose a mode and confirm a change                   | `ModeMenu` with a `ToolButton` trigger                                                                | Applicable mode, choices, how to apply and what to announce                             |
+| Resize two adjacent work areas                       | `PaneSplit`                                                                                           | Two named panes, minimum widths, a resize label and optional layout storage             |
 | Work in two open views at once                       | `SplitView`                                                                                           | Ordered items, the active and companion values, controls and a pane per item            |
 | Switch between open views in a narrow space          | `ViewSwitcher` adds a menu of all views when the buttons no longer fit                                | Full names, optional status, active view, group and menu labels                         |
 | Show or reassign keyboard shortcuts                  | `ShortcutKeys` for one binding, `ShortcutList` for groups                                             | Key combinations, translated labels and a callback to resolve ownership                 |
@@ -788,6 +789,14 @@ open views. Choosing the current view calls `onOpen` again so a scrolled
 tab can come back into sight. Keep the full name in `title` and use
 `display` to distinguish similar names on two lines. Use `finalFocus`
 to return to a draft or focus the selected tab.
+
+Use `PaneSplit` for two adjacent work areas with a shared resize handle.
+Give each `PaneSplit.Pane` a stable id. Numeric sizes are pixels, percentages
+use strings. A collapsed pane stays mounted and inert. Omit a pane when its
+content moves elsewhere, or set `resizeLabel` to null while covered.
+Read the saved proportions once with `defaultLayout`. Store only
+`onLayoutCommit` values. `onLayoutChange` also reports temporary sizes as
+the window changes, for positioning content during transitions.
 
 Use `SplitView` when one of the open views can stay beside another.
 Keep `active` and the optional `beside` in a single `SplitSelection`.
