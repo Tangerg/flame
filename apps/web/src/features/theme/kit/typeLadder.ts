@@ -25,16 +25,14 @@ const STEPS: Readonly<
 
 export function uiTypeLadder(basePx: number | null | undefined): UiTypeLadder {
   const base = normalizeUiFontSize(basePx);
+  function sizeOf(step: UiTypeStep, floor = 0): number {
+    const { ratio, floorPx } = STEPS[step];
+    return Math.max(floor, floorPx, ratio > 1 ? base : 0, Math.round(base * ratio));
+  }
+  const prose = sizeOf("prose");
   const ladder = {} as Record<UiTypeStep, number>;
   for (const step of UI_TYPE_STEPS) {
-    const { ratio, floorPx } = STEPS[step];
-    const { aboveProse } = STEPS[step];
-    const floor = Math.max(
-      floorPx,
-      ratio > 1 ? base : 0,
-      aboveProse === true ? ladder.prose + 1 : 0,
-    );
-    ladder[step] = Math.max(floor, Math.round(base * ratio));
+    ladder[step] = sizeOf(step, STEPS[step].aboveProse ? prose + 1 : 0);
   }
   return ladder;
 }
