@@ -18,7 +18,7 @@ import (
 
 func openTestStore(t *testing.T, directory string) *store {
 	t.Helper()
-	if err := os.MkdirAll(directory, 0700); err != nil {
+	if err := os.MkdirAll(directory, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	store, err := openStore(t.Context(), filepath.Join(directory, "fixture.db"))

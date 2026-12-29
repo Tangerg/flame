@@ -106,7 +106,7 @@ func TestSteerAcceptanceCrashHelper(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(requestPath, encoded, 0600); err != nil {
+		if err := os.WriteFile(requestPath, encoded, 0o600); err != nil {
 			t.Fatal(err)
 		}
 		result := endpoint.Invoke(t.Context(), delivery.RunsSteer, request, options)

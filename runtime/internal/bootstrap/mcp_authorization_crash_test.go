@@ -52,7 +52,7 @@ func TestExternalAuthorizationCrashChild(t *testing.T) {
 	if res.StatusCode != http.StatusOK {
 		t.Fatalf("observe authorization transport: %s", res.Status)
 	}
-	if err := os.WriteFile(filepath.Join(data, "attempt-id"), []byte(attempt.ID), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(data, "attempt-id"), []byte(attempt.ID), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	os.Exit(commandCrashExit)

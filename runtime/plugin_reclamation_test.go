@@ -160,10 +160,10 @@ func buildContentRelease(t *testing.T, name, contents string) (source, digest st
 	t.Helper()
 	source = t.TempDir()
 	const manifest = `{"$schema":"https://agent-plugins.org/schemas/1.0.0/plugin.schema.json","name":%q,"version":"1.0.0"}`
-	if err := os.WriteFile(filepath.Join(source, "plugin.json"), fmt.Appendf(nil, manifest, name), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(source, "plugin.json"), fmt.Appendf(nil, manifest, name), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(source, "notes.txt"), []byte(contents), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(source, "notes.txt"), []byte(contents), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	release, err := pluginpackage.BuildRelease(t.Context(), source, plugin.Target{}, io.Discard, delivery.Contract().HasUnaryQuery)

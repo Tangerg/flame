@@ -197,7 +197,7 @@ func answerWithRevisedProvider(t *testing.T, model catalog.Model) (protocol.Run,
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(file, reply, 0600); err != nil {
+	if err := os.WriteFile(file, reply, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	staged := r.must(delivery.PluginsStage, r.stage(installed.ID, candidate), fixtureCommandKey("stage")).(*protocol.PluginInstallation)
@@ -482,7 +482,7 @@ func TestInstalledModelStreamRequiresMatchingReceipt(t *testing.T) {
 		t.Fatal(err)
 	}
 	source, replyFile := probeFirstParty(t, "providers", messageFault{method: stream.Method().Name(), mode: "replace-response"})
-	if err := os.WriteFile(replyFile, replacement, 0600); err != nil {
+	if err := os.WriteFile(replyFile, replacement, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	var dispatched atomic.Int32

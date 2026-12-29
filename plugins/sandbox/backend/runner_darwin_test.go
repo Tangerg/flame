@@ -16,10 +16,10 @@ import (
 func TestNativeExecutionConfinesEffectsAndLeavesNothingBehind(t *testing.T) {
 	secret := filepath.Join(t.TempDir(), "secret")
 	outside := filepath.Join(t.TempDir(), "outside")
-	if err := os.WriteFile(secret, []byte("private-home-content"), 0600); err != nil {
+	if err := os.WriteFile(secret, []byte("private-home-content"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(outside, []byte("original"), 0600); err != nil {
+	if err := os.WriteFile(outside, []byte("original"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("FLAME_SANDBOX_SECRET", "parent-credential")

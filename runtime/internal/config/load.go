@@ -152,7 +152,7 @@ func loadManagedSecrets(ctx context.Context, directory string) (secret.Registry,
 	if err != nil {
 		return secret.Registry{}, err
 	}
-	if !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 {
+	if !info.Mode().IsRegular() || info.Mode().Perm()&0o077 != 0 {
 		return secret.Registry{}, errors.New("config: managed-secrets.json must be a private regular file")
 	}
 	content, err := location.Expect(info).Read(ctx, maximumRuntimeConfigBytes)

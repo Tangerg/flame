@@ -13,7 +13,7 @@ func TestCompiledBackendProjectionDoesNotRequireSDKSources(t *testing.T) {
 	directory := t.TempDir()
 	release := filepath.Join(directory, "node-release.json")
 	expected := filepath.Join(directory, "expected")
-	if err := os.WriteFile(release, []byte(`{"version":"24.22.1"}`), 0600); err != nil {
+	if err := os.WriteFile(release, []byte(`{"version":"24.22.1"}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := runBackendProtocol([]string{"--node-release", release, "--directory", expected}); err != nil {

@@ -21,16 +21,16 @@ func TestTerminalLocalCommandsFollowPluginAndSessionLifetimes(t *testing.T) {
 	root := t.TempDir()
 	for _, name := range []string{"worker", "neighbor"} {
 		dir := filepath.Join(root, name)
-		if err := os.Mkdir(dir, 0700); err != nil {
+		if err := os.Mkdir(dir, 0o700); err != nil {
 			t.Fatal(err)
 		}
 		manifest := fmt.Sprintf(`{"$schema":%q,"name":%q,"version":"1.0.0","extensions":{
 			"io.github.tangerg.flame.cli":{"protocol":2,"entry":"hold","commands":[{"name":%q,"title":"Hold","timeoutSeconds":60}]}}}`,
 			packagefile.ManifestSchema, name, name)
-		if err := os.WriteFile(filepath.Join(dir, packagefile.ManifestName), []byte(manifest), 0600); err != nil {
+		if err := os.WriteFile(filepath.Join(dir, packagefile.ManifestName), []byte(manifest), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(filepath.Join(dir, "hold"), []byte("#!/bin/sh\nread -r request\n: > running.$$\nexec sleep 60\n"), 0700); err != nil {
+		if err := os.WriteFile(filepath.Join(dir, "hold"), []byte("#!/bin/sh\nread -r request\n: > running.$$\nexec sleep 60\n"), 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}

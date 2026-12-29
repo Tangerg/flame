@@ -14,15 +14,15 @@ func TestWorkspaceReadGrantBindsDiscoveryFilesAndContent(t *testing.T) {
 	ctx := t.Context()
 	r := poMCPOpen(t, testRuntimeConfig(t))
 	root := filepath.Join(t.TempDir(), "shared")
-	if err := os.MkdirAll(filepath.Join(root, "child"), 0700); err != nil {
+	if err := os.MkdirAll(filepath.Join(root, "child"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(root, "child", "note"), []byte("shared bytes"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "child", "note"), []byte("shared bytes"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	private := t.TempDir()
 	privateID := testWorkspaceID(t, r.api, private)
-	if err := os.WriteFile(filepath.Join(private, "note"), []byte("private bytes"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(private, "note"), []byte("private bytes"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	owner := connectRuntimeHTTP(t, r.Instance, 0)
@@ -99,7 +99,7 @@ func TestWorkspaceReadGrantBindsDiscoveryFilesAndContent(t *testing.T) {
 	if err := os.Rename(root, root+".old"); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Mkdir(root, 0700); err != nil {
+	if err := os.Mkdir(root, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Rename(filepath.Join(root+".old", "child"), filepath.Join(root, "child")); err != nil {

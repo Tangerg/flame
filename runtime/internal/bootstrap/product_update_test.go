@@ -70,7 +70,7 @@ func TestUserWorkContinuesAcrossAProductUpdate(t *testing.T) {
         "workspaceTools":"read-only"
     }`)
 	cfg.modelProviders = scriptedProviders{model: model}
-	if err := os.Mkdir(filepath.Join(cfg.defaultWorkspacePath, ".git"), 0700); err != nil {
+	if err := os.Mkdir(filepath.Join(cfg.defaultWorkspacePath, ".git"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	writeHookSource(t, cfg.defaultWorkspacePath, `{"hooks":[{"event":"UserPromptSubmit","inject":"trusted project"}]}`)

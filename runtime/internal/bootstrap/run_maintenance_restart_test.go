@@ -40,7 +40,7 @@ func TestRunMaintenanceUsesCommittedWorkAcrossRestart(t *testing.T) {
 		Modalities: catalog.Modalities{Input: []catalog.Modality{catalog.ModalityText}, Output: []catalog.Modality{catalog.ModalityText}},
 	}}
 	cfg.approvalMode = approval.ModeYolo
-	if err := os.WriteFile(filepath.Join(cfg.defaultWorkspacePath, "fixture.txt"), []byte("read-only fixture"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(cfg.defaultWorkspacePath, "fixture.txt"), []byte("read-only fixture"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	runtime := poMCPOpen(t, cfg)

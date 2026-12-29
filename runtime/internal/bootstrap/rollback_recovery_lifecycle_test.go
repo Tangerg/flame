@@ -57,13 +57,13 @@ func TestFileRollbackEndsWithARefusal(t *testing.T) {
 	if got, err := os.ReadFile(material); err != nil || string(got) != "workspace edit" {
 		t.Fatalf("unkeyed rollback changed the working tree: %q, %v", got, err)
 	}
-	if err := os.WriteFile(material, []byte("later edit"), 0600); err != nil {
+	if err := os.WriteFile(material, []byte("later edit"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := callSessionRollback(ctx, endpoint, request, fixtureCommandKey("workspace-changed")); !errors.Is(err, protocol.ErrWorkspaceChanged) {
 		t.Fatalf("confirmation crossed workspace edit: %v", err)
 	}
-	if err := os.WriteFile(material, []byte("workspace edit"), 0600); err != nil {
+	if err := os.WriteFile(material, []byte("workspace edit"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	info, err := api.query[*protocol.SessionInfo](ctx, "sessions.get", protocol.GetSessionRequest{SessionID: session.ID})

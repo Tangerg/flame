@@ -127,7 +127,7 @@ func publisherRelease(t *testing.T, version string) (string, catalogAsset) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(source, "plugin.json"), manifest, 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(source, "plugin.json"), manifest, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	var archive bytes.Buffer

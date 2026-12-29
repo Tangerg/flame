@@ -39,7 +39,7 @@ func scheduleCrashModel(t *testing.T, home string) chat.Model {
 					if err != nil {
 						return nil, err
 					}
-					if err := os.WriteFile(filepath.Join(home, "recovered-model-result.json"), result, 0600); err != nil {
+					if err := os.WriteFile(filepath.Join(home, "recovered-model-result.json"), result, 0o600); err != nil {
 						return nil, err
 					}
 					completion := completedTextResponse("scheduled from the original result")
@@ -167,7 +167,7 @@ func scheduleResolutionCommitted(ctx context.Context, stores *persistence.Bundle
 }
 
 func scheduleCrashReady(evidence string) error {
-	ready, err := os.OpenFile(evidence+".ready", os.O_WRONLY, 0600)
+	ready, err := os.OpenFile(evidence+".ready", os.O_WRONLY, 0o600)
 	if err != nil {
 		return err
 	}

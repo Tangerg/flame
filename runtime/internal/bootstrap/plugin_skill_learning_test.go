@@ -54,7 +54,7 @@ func TestLearnedSkillWaitsForItsApproval(t *testing.T) {
 	cfg := testRuntimeConfig(t)
 	cfg.modelProviders = scriptedProviders{model: model}
 	cfg.approvalMode = approval.ModeYolo
-	if err := os.WriteFile(filepath.Join(cfg.defaultWorkspacePath, "fixture.txt"), []byte("read-only fixture"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(cfg.defaultWorkspacePath, "fixture.txt"), []byte("read-only fixture"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	r := poMCPOpen(t, cfg)

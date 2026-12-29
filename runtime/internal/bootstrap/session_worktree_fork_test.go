@@ -50,7 +50,7 @@ func TestTaskWorktreesForkPreviewBindsHistoryHeadAndUncommittedFiles(t *testing.
 	source, git := taskWorktreeTestRepository(t)
 	write := func(name, text string) {
 		t.Helper()
-		if err := os.WriteFile(filepath.Join(source, name), []byte(text), 0600); err != nil {
+		if err := os.WriteFile(filepath.Join(source, name), []byte(text), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -171,7 +171,7 @@ func TestTaskForkUsesTheCheckoutContainingTheSessionDirectory(t *testing.T) {
 	source, git := taskWorktreeTestRepository(t)
 	git("commit", "--quiet", "--allow-empty", "-m", "base")
 	child := filepath.Join(source, "app")
-	if err := os.Mkdir(child, 0700); err != nil {
+	if err := os.Mkdir(child, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	cfg := testRuntimeConfig(t)
@@ -193,7 +193,7 @@ func TestTaskForkUsesTheCheckoutContainingTheSessionDirectory(t *testing.T) {
 	review = reviewFork(t, r.Endpoint(), parent.ID, "", "", true)
 
 	const name = "shared.txt"
-	if err := os.WriteFile(filepath.Join(source, name), []byte("root change"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(source, name), []byte("root change"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	r.mustFail("history.fork", protocol.Confirmation{Preview: review.Preview}, fixtureCommandKey("stale-root-change"), protocol.ErrWorkspaceChanged)

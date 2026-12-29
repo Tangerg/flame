@@ -23,7 +23,7 @@ func TestLocalPackageUsesTheCLIHostWhenWorkspaceIsRemote(t *testing.T) {
 		t.Fatal(err)
 	}
 	packageDirectory := filepath.Join(root, "portable-notes")
-	if err := os.Mkdir(packageDirectory, 0700); err != nil {
+	if err := os.Mkdir(packageDirectory, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	manifest := `{
@@ -56,10 +56,10 @@ printf '%s\n' '{"protocol":2,"message":"read local notes"}'
 		path, content string
 		mode          os.FileMode
 	}{
-		{manifestPath, manifest, 0600},
-		{filepath.Join(packageDirectory, "read-notes"), executable, 0700},
-		{filepath.Join(packageDirectory, "package-marker"), "", 0600},
-		{filepath.Join(root, "local-notes.txt"), "local notes", 0600},
+		{manifestPath, manifest, 0o600},
+		{filepath.Join(packageDirectory, "read-notes"), executable, 0o700},
+		{filepath.Join(packageDirectory, "package-marker"), "", 0o600},
+		{filepath.Join(root, "local-notes.txt"), "local notes", 0o600},
 	}
 	for _, file := range files {
 		if err := os.WriteFile(file.path, []byte(file.content), file.mode); err != nil {
@@ -94,7 +94,7 @@ printf '%s\n' '{"protocol":2,"message":"read local notes"}'
 	}
 
 	missingEntry := strings.Replace(manifest, `"entry": "read-notes"`, `"entry": "read-notes "`, 1)
-	if err := os.WriteFile(manifestPath, []byte(missingEntry), 0600); err != nil {
+	if err := os.WriteFile(manifestPath, []byte(missingEntry), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	discovered, err = sideload.Discover(t.Context(), []string{root})
@@ -115,17 +115,17 @@ func TestLocalCommandOwnershipAcrossReload(t *testing.T) {
 		{"unrelated", "[]", `[{"name":"other","title":"Other"}]`},
 	} {
 		dir := filepath.Join(root, pkg.name)
-		if err := os.Mkdir(dir, 0700); err != nil {
+		if err := os.Mkdir(dir, 0o700); err != nil {
 			t.Fatal(err)
 		}
 		manifest := fmt.Sprintf(`{"$schema":%q,"name":%q,"version":"1.0.0","extensions":{
 			"io.github.tangerg.flame.cli":{"protocol":2,"entry":"run","requires":%s,"commands":%s}}}`,
 			packagefile.ManifestSchema, pkg.name, pkg.requires, pkg.commands)
-		if err := os.WriteFile(filepath.Join(dir, packagefile.ManifestName), []byte(manifest), 0600); err != nil {
+		if err := os.WriteFile(filepath.Join(dir, packagefile.ManifestName), []byte(manifest), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		script := fmt.Sprintf("#!/bin/sh\nread -r request\nprintf '%%s\\n' '{\"protocol\":2,\"message\":%q}'\n", pkg.name)
-		if err := os.WriteFile(filepath.Join(dir, "run"), []byte(script), 0700); err != nil {
+		if err := os.WriteFile(filepath.Join(dir, "run"), []byte(script), 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}

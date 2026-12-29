@@ -142,7 +142,7 @@ func TestAcceptedContinuationCrashHelper(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(home, "accepted-response.json"), encoded, 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(home, "accepted-response.json"), encoded, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	result := endpoint.Invoke(ctx, delivery.RunsRespond, response, runCommandOptions(endpoint, acceptedCommandKey))

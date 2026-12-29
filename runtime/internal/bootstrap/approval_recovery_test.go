@@ -266,7 +266,7 @@ func TestEditedWorkspaceApprovalAppliesOnlyToTheReviewedFile(t *testing.T) {
 	t.Setenv("FLAME_HOME", disttest.TempDirectory(t))
 	workspace := t.TempDir()
 	for _, name := range []string{"notes.txt", "other.txt"} {
-		if err := os.WriteFile(filepath.Join(workspace, name), []byte("before"), 0600); err != nil {
+		if err := os.WriteFile(filepath.Join(workspace, name), []byte("before"), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}

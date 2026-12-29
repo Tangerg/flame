@@ -59,10 +59,10 @@ func versionedManifest(body string) string {
 func writeFixtureFile(t *testing.T, directory, name string, body []byte) {
 	t.Helper()
 	destination := filepath.Join(directory, name)
-	if err := os.MkdirAll(filepath.Dir(destination), 0700); err != nil {
+	if err := os.MkdirAll(filepath.Dir(destination), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(destination, body, 0600); err != nil {
+	if err := os.WriteFile(destination, body, 0o600); err != nil {
 		t.Fatal(err)
 	}
 }

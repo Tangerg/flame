@@ -38,7 +38,7 @@ func TestSkillMoveCrashHelper(t *testing.T) {
 	if err := modernsqlite.RegisterScalarFunction("test_skill_lifecycle_crash", 0,
 		func(*modernsqlite.FunctionContext, []driver.Value) (driver.Value, error) {
 			if point == skillMoveBeforeRename {
-				return nil, os.WriteFile(filepath.Join(home, "skills", "_archive"), nil, 0600)
+				return nil, os.WriteFile(filepath.Join(home, "skills", "_archive"), nil, 0o600)
 			}
 			os.Exit(commandCrashExit)
 			return nil, nil
@@ -51,7 +51,7 @@ func TestSkillMoveCrashHelper(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(home, "original-move.json"), data, 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(home, "original-move.json"), data, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	cut := "BEFORE UPDATE OF payload ON idempotency_records"
@@ -121,7 +121,7 @@ func TestSkillMoveRecoversOnlyAnUnchangedSourceAfterAbruptProcessExit(t *testing
 		t.Run(test.name, func(t *testing.T) {
 			source, destination := crashSkillMove(t, protocol.SkillArchived, skillMoveBeforeRename)
 			if test.change {
-				if err := os.WriteFile(filepath.Join(source, skillspec.FileName), []byte(skillMoveCrashDocument+"New revision.\n"), 0600); err != nil {
+				if err := os.WriteFile(filepath.Join(source, skillspec.FileName), []byte(skillMoveCrashDocument+"New revision.\n"), 0o600); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -297,13 +297,13 @@ func originalMove(t *testing.T) protocol.SetSkillStateRequest {
 
 func writeSkillMoveFixture(t *testing.T, directory, resource string) {
 	t.Helper()
-	if err := os.MkdirAll(filepath.Join(directory, "resources"), 0700); err != nil {
+	if err := os.MkdirAll(filepath.Join(directory, "resources"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(directory, skillspec.FileName), []byte(skillMoveCrashDocument), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(directory, skillspec.FileName), []byte(skillMoveCrashDocument), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(directory, "resources", "reference.txt"), []byte(resource), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(directory, "resources", "reference.txt"), []byte(resource), 0o600); err != nil {
 		t.Fatal(err)
 	}
 }

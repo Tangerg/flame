@@ -28,10 +28,10 @@ func supplyDistribution(t *testing.T, cfg *assemblyConfig, preset string) {
 	t.Helper()
 	cfg.deployment = testsupport.Must(localruntime.DistributionAt(t.TempDir()))
 	root := cfg.deployment.PluginDirectory()
-	if err := os.Mkdir(root, 0700); err != nil {
+	if err := os.Mkdir(root, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(root, distributionPresetFile), []byte(preset), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(root, distributionPresetFile), []byte(preset), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	cfg.distribution = testsupport.Must(readDistributionPreset(root))
@@ -212,7 +212,7 @@ func TestDistributionKeepsTheValueOfARewordedSetting(t *testing.T) {
 	if bytes.Equal(before, reworded) {
 		t.Fatal("the package does not declare the wording this test changes")
 	}
-	if err := os.WriteFile(path, reworded, 0600); err != nil {
+	if err := os.WriteFile(path, reworded, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	authorPluginPackage(t, source)
@@ -265,7 +265,7 @@ func TestChangedContractRequiresSeparateReleaseAndBindingDecisions(t *testing.T)
 	descriptor := testsupport.Must(pluginsdk.ModelInputContract()).Descriptor()
 	descriptor.Methods[0].Name += ".revised"
 	changed := testsupport.Must(json.Marshal(descriptor))
-	if err := os.WriteFile(contract, changed, 0600); err != nil {
+	if err := os.WriteFile(contract, changed, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	digest := authorPluginPackage(t, dir).String()
@@ -306,7 +306,7 @@ func TestDistributionDoesNotRedirectAnInstalledFileRenderer(t *testing.T) {
 	if bytes.Equal(data, revised) {
 		t.Fatal("no Markdown renderer in the distribution")
 	}
-	if err := os.WriteFile(path, revised, 0600); err != nil {
+	if err := os.WriteFile(path, revised, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	target := authorPluginPackage(t, dir).String()

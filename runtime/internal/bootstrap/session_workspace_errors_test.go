@@ -166,7 +166,7 @@ func TestWorkspaceIdentityRequiresTheOriginalDirectoryAfterRestart(t *testing.T)
 	r := poMCPOpen(t, cfg)
 	parent := t.TempDir()
 	child := filepath.Join(parent, "child")
-	if err := os.Mkdir(child, 0700); err != nil {
+	if err := os.Mkdir(child, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	root := testWorkspaceID(t, r.api, parent)
@@ -185,7 +185,7 @@ func TestWorkspaceIdentityRequiresTheOriginalDirectoryAfterRestart(t *testing.T)
 	if err := os.Rename(child, filepath.Join(parent, "moved")); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Mkdir(child, 0700); err != nil {
+	if err := os.Mkdir(child, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	replacement := testWorkspaceID(t, r.api, child)

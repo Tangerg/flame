@@ -43,7 +43,7 @@ func installWorkflowAuthors(t *testing.T, r *poMCPRuntime, name, role, id string
 		if err := os.CopyFS(second, os.DirFS(source)); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(filepath.Join(second, "edition.txt"), []byte("second authored edition"), 0600); err != nil {
+		if err := os.WriteFile(filepath.Join(second, "edition.txt"), []byte("second authored edition"), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		authorPluginPackage(t, second)

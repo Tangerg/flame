@@ -335,7 +335,7 @@ func TestTerminalGitFailuresCannotEndRuntimeObservation(t *testing.T) {
 	}
 	rename("After cold failure")
 	observeNext.Store(true)
-	if err := os.WriteFile(filepath.Join(source.Workspace.Path, "observed.txt"), []byte("hot"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(source.Workspace.Path, "observed.txt"), []byte("hot"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	select {

@@ -38,14 +38,14 @@ func StartService(t *testing.T, workspace string, environment []string, executab
 		t.Fatal(err)
 	}
 	if len(executables) > 0 {
-		if err := os.MkdirAll(directory.Path(), 0700); err != nil {
+		if err := os.MkdirAll(directory.Path(), 0o700); err != nil {
 			t.Fatal(err)
 		}
 		programs, err := json.Marshal(executables)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(filepath.Join(directory.Path(), "config.yaml"), []byte("mcp:\n  executables: "+string(programs)+"\n"), 0600); err != nil {
+		if err := os.WriteFile(filepath.Join(directory.Path(), "config.yaml"), []byte("mcp:\n  executables: "+string(programs)+"\n"), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}

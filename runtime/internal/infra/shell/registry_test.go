@@ -47,7 +47,7 @@ func TestLaunchIsolatedWithoutConfinerFailsClosed(t *testing.T) {
 
 func TestLaunchFailureReturnsTheOriginalProcessError(t *testing.T) {
 	program := filepath.Join(t.TempDir(), "shell")
-	if err := os.WriteFile(program, []byte("#!/bin/sh\nexit 0\n"), 0700); err != nil {
+	if err := os.WriteFile(program, []byte("#!/bin/sh\nexit 0\n"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	shells, err := NewRegistry(Config{Program: program, Unconfinable: sandbox.ErrUnavailable})

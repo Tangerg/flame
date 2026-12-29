@@ -26,23 +26,23 @@ func TestObservationCannotRunWorkspaceGitHelpers(t *testing.T) {
 		}
 	}
 	git("init", "-q")
-	if err := os.WriteFile(filepath.Join(dir, ".gitattributes"), []byte("*.txt filter=fixture=typed\n"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, ".gitattributes"), []byte("*.txt filter=fixture=typed\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "a.txt"), []byte("a"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "a.txt"), []byte("a"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	git("add", ".")
 	git("-c", "user.name=fixture", "-c", "user.email=fixture@example.invalid", "commit", "-qm", "fixture")
 	helper := filepath.Join(dir, ".git", "fixture")
 	marker := filepath.Join(dir, ".git", "executed")
-	if err := os.WriteFile(helper, []byte("#!/bin/sh\ntouch '"+marker+"'\ncat\n"), 0700); err != nil {
+	if err := os.WriteFile(helper, []byte("#!/bin/sh\ntouch '"+marker+"'\ncat\n"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	git("config", "core.fsmonitor", helper)
 	git("config", "filter.fixture=typed.clean", helper)
 	git("config", "filter.fixture=typed.required", "true")
-	if err := os.WriteFile(filepath.Join(dir, "a.txt"), []byte("changed"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "a.txt"), []byte("changed"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	for _, args := range [][]string{{"status", "--porcelain=v1", "--ignore-submodules=dirty"}, {"diff", "--numstat", "--no-textconv", "--no-ext-diff", "HEAD"}} {
@@ -52,7 +52,7 @@ func TestObservationCannotRunWorkspaceGitHelpers(t *testing.T) {
 		}
 	}
 
-	if err := os.WriteFile(filepath.Join(dir, ".git", "info", "attributes"), []byte("*.txt -diff filter=fixture=typed\n"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, ".git", "info", "attributes"), []byte("*.txt -diff filter=fixture=typed\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	infoDiff, err := backend.At(t.Context(), dir, "diff", "--numstat", "--no-ext-diff", "--no-textconv", "HEAD")

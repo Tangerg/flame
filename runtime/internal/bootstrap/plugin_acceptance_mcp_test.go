@@ -393,10 +393,10 @@ func poMCPPackage(t *testing.T, files map[string]string) string {
 	source := t.TempDir()
 	for name, body := range files {
 		file := filepath.Join(source, name)
-		if err := os.MkdirAll(filepath.Dir(file), 0700); err != nil {
+		if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(file, []byte(body), 0600); err != nil {
+		if err := os.WriteFile(file, []byte(body), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}

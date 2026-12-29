@@ -256,7 +256,7 @@ func TestLostFeedbackAndUploadResumeTheirOriginalWritesAfterReopening(t *testing
 	source := *roles.Data[0].Resolved
 	path := filepath.Join(workspace, "note.txt")
 	const content = "Attached to the original submission"
-	if err := os.WriteFile(path, []byte(content), 0600); err != nil {
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	message := authoring.Message{Text: "Read this note", Attachments: []authoring.PlacedAttachment{{Attachment: authoring.Attachment{ID: "note", Kind: protocol.InputAttachment, Name: filepath.Base(path), Path: path, Size: int64(len(content)), MIMEType: "text/plain"}}}}

@@ -51,10 +51,10 @@ func TestSkillReviewCrashChild(t *testing.T) {
 	ref := stageSkillReview(t, r, cfg, "original-proposal", "Use the original review instructions.")
 	if os.Getenv(skillReviewConflict) != "" {
 		directory := filepath.Join(cfg.skillsUserDir, ref.Name)
-		if err := os.MkdirAll(directory, 0700); err != nil {
+		if err := os.MkdirAll(directory, 0o700); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(filepath.Join(directory, skillspec.FileName), []byte(skillReviewAuthoredDoc), 0600); err != nil {
+		if err := os.WriteFile(filepath.Join(directory, skillspec.FileName), []byte(skillReviewAuthoredDoc), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -62,7 +62,7 @@ func TestSkillReviewCrashChild(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(home, skillReviewFixtureFile), encoded, 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(home, skillReviewFixtureFile), encoded, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	questionCrashDatabase(t, home, `CREATE TRIGGER interrupt_skill_review_acknowledgement
@@ -140,7 +140,7 @@ func TestSkillReviewAcknowledgementSurvivesAbruptExit(t *testing.T) {
 					t.Fatalf("original approved document = %q, %v", content, err)
 				}
 				const later = "---\nname: review-fixture\ndescription: A later user edit.\n---\nUse the later instructions.\n"
-				if err := os.WriteFile(path, []byte(later), 0600); err != nil {
+				if err := os.WriteFile(path, []byte(later), 0o600); err != nil {
 					t.Fatal(err)
 				}
 				const laterArchive = "later-archive-awaiting-receipt"

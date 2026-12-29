@@ -38,7 +38,7 @@ func TestDeepestSubagentRunsItsTools(t *testing.T) {
 		return toolCallResponse(chat.ToolCall{ID: "note", Name: "read", Arguments: `{"path":"note.txt"}`}), nil
 	})
 	_, r, _, home := newSessionStateE2ERuntime(t, model)
-	if err := os.WriteFile(filepath.Join(home, "note.txt"), []byte(note), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(home, "note.txt"), []byte(note), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	activateHookProvider(t, r.api)

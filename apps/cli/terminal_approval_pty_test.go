@@ -569,7 +569,7 @@ func TestInteractiveReviewReplacementAgainstSearchResults(t *testing.T) {
 	}
 	path := filepath.Join(hosted.workspace, "sample.go")
 	const source = "package sample\nconst OldValue = 17\n"
-	if err := os.WriteFile(path, []byte(source), 0600); err != nil {
+	if err := os.WriteFile(path, []byte(source), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 88, Rows: 26}, nil, "--notifications=false")

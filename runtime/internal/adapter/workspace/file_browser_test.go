@@ -50,7 +50,7 @@ func TestFileBrowserReadConfinesSymlinksToWorkspace(t *testing.T) {
 func TestFileBrowserRejectsReplacedRootHandle(t *testing.T) {
 	parent := t.TempDir()
 	root := filepath.Join(parent, "workspace")
-	if err := os.Mkdir(root, 0700); err != nil {
+	if err := os.Mkdir(root, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	bound, err := (Resolver{}).Bind(root)
@@ -60,10 +60,10 @@ func TestFileBrowserRejectsReplacedRootHandle(t *testing.T) {
 	if err := os.Rename(root, filepath.Join(parent, "moved")); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Mkdir(root, 0700); err != nil {
+	if err := os.Mkdir(root, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(root, "notes"), []byte("replacement"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "notes"), []byte("replacement"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	_, err = (FileBrowser{}).Read(t.Context(), bound, workspace.FileReadPlan{Path: "notes", MaxBytes: workspace.DefaultFileReadBytes})

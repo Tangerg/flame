@@ -16,10 +16,10 @@ import (
 func authorSource(t *testing.T) string {
 	t.Helper()
 	source := t.TempDir()
-	if err := os.WriteFile(filepath.Join(source, "plugin.json"), []byte(`{"$schema":"https://agent-plugins.org/schemas/1.0.0/plugin.schema.json","name":"example.documents","version":"1.0.0"}`), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(source, "plugin.json"), []byte(`{"$schema":"https://agent-plugins.org/schemas/1.0.0/plugin.schema.json","name":"example.documents","version":"1.0.0"}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(source, "document.txt"), []byte("original document"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(source, "document.txt"), []byte("original document"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	return source
@@ -79,7 +79,7 @@ func TestArchivePublicationKeepsACompetingDestination(t *testing.T) {
 		t.Fatalf("publication visible before completion: %v", err)
 	}
 	const published = "release from another publisher"
-	if err := os.WriteFile(destination, []byte(published), 0600); err != nil {
+	if err := os.WriteFile(destination, []byte(published), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := stage.publish(); !errors.Is(err, os.ErrExist) {

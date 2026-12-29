@@ -98,7 +98,7 @@ func testRollbackAcknowledgementCrash(t *testing.T, cut string, scope protocol.R
 	var runIDs []string
 	for index, input := range []string{"First turn to retain", discardedInput} {
 		if material != "" && index == 1 {
-			if err := os.WriteFile(material, []byte(laterFile), 0600); err != nil {
+			if err := os.WriteFile(material, []byte(laterFile), 0o600); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -133,7 +133,7 @@ func testRollbackAcknowledgementCrash(t *testing.T, cut string, scope protocol.R
 			t.Fatalf("working tree after receipt cut = %q, %v, want %q", got, err, originalFile)
 		}
 		if cut == receiptCommit {
-			if err := os.WriteFile(material, []byte(newFile), 0600); err != nil {
+			if err := os.WriteFile(material, []byte(newFile), 0o600); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -164,7 +164,7 @@ func testRollbackAcknowledgementCrash(t *testing.T, cut string, scope protocol.R
 			t.Fatalf("startup left the completed intent pending: %+v, %v", pending, err)
 		}
 		if cut == receiptWrite {
-			if err := os.WriteFile(material, []byte(newFile), 0600); err != nil {
+			if err := os.WriteFile(material, []byte(newFile), 0o600); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -212,7 +212,7 @@ func prepareRollbackWorkspace(t *testing.T, cfg *assemblyConfig, original string
 		t.Fatalf("initialize disposable workspace: %v\n%s", err, output)
 	}
 	material := filepath.Join(cfg.defaultWorkspacePath, "material.txt")
-	if err := os.WriteFile(material, []byte(original), 0600); err != nil {
+	if err := os.WriteFile(material, []byte(original), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	return material

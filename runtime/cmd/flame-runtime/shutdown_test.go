@@ -64,7 +64,7 @@ func TestForegroundShutdownJoinsTheOriginalRunner(t *testing.T) {
 	if err := os.CopyFS(filepath.Join(deployment.PluginDirectory(), plugin), os.DirFS(filepath.Join(packaged, plugin))); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(deployment.PluginDirectory(), "preset.json"), []byte(`{"packages":{"usagereports":true},"providers":[],"workspaceTools":"read-only"}`), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(deployment.PluginDirectory(), "preset.json"), []byte(`{"packages":{"usagereports":true},"providers":[],"workspaceTools":"read-only"}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	runner := deployment.RunnerExecutable()
@@ -72,11 +72,11 @@ func TestForegroundShutdownJoinsTheOriginalRunner(t *testing.T) {
 	if err := os.Rename(runner, daemon); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(runner, []byte(runnerExitGate), 0700); err != nil {
+	if err := os.WriteFile(runner, []byte(runnerExitGate), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	releasePath := filepath.Join(root, "release")
-	if err := unix.Mkfifo(releasePath, 0600); err != nil {
+	if err := unix.Mkfifo(releasePath, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	gate, err := os.OpenFile(releasePath, os.O_RDWR, 0)

@@ -32,7 +32,7 @@ func pluginCLIInvocation(t *testing.T, runtime *poMCPRuntime) func(...string) ([
 	directory := t.TempDir()
 	remote := serveRuntimeHTTP(t, runtimeHTTPHandler(t, runtime.Instance))
 	config := filepath.Join(directory, "config.yaml")
-	if err := os.WriteFile(config, []byte("{}\n"), 0600); err != nil {
+	if err := os.WriteFile(config, []byte("{}\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	return func(arguments ...string) ([]byte, []byte, error) {

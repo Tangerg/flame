@@ -43,7 +43,7 @@ func programVersion(ctx context.Context, path string) (version string, err error
 		return "", err
 	}
 	defer func() { err = errors.Join(err, file.Close()) }()
-	if runtime.GOOS != "windows" && file.Info().Mode().Perm()&0111 == 0 {
+	if runtime.GOOS != "windows" && file.Info().Mode().Perm()&0o111 == 0 {
 		return "", mcpserver.ErrLaunchForbidden
 	}
 	id, err := file.ID()

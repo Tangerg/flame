@@ -135,7 +135,7 @@ func rebuildPackage(t *testing.T, candidate string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(manifest, append(data, '\n'), 0600); err != nil {
+	if err := os.WriteFile(manifest, append(data, '\n'), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	authorPluginPackage(t, candidate)

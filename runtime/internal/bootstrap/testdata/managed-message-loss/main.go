@@ -277,7 +277,7 @@ func (p *probe) cut(ctx context.Context, original jsontext.Value, line []byte) (
 	if err != nil {
 		return nil, err
 	}
-	if err := os.WriteFile(p.evidence+"."+string(cut), record, 0600); err != nil {
+	if err := os.WriteFile(p.evidence+"."+string(cut), record, 0o600); err != nil {
 		return nil, err
 	}
 	if !cut.halts() {
@@ -299,7 +299,7 @@ func (p *probe) stage() (stage, error) {
 }
 
 func (p *probe) signalReady() error {
-	ready, err := os.OpenFile(p.evidence+".ready", os.O_WRONLY, 0600)
+	ready, err := os.OpenFile(p.evidence+".ready", os.O_WRONLY, 0o600)
 	if err != nil {
 		return err
 	}
@@ -318,7 +318,7 @@ func (p *probe) withhold(request, response jsontext.Value) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	file, err := os.OpenFile(p.evidence, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	file, err := os.OpenFile(p.evidence, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if errors.Is(err, os.ErrExist) {
 		return false, nil
 	}

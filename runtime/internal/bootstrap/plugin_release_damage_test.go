@@ -68,7 +68,7 @@ func TestInstallationDoesNotMoveToADamagedRelease(t *testing.T) {
 	source := poMCPPackage(t, testPackage(t, "moving-release", nil))
 	authorPluginPackage(t, source)
 	installed := r.installAndInspect(source, fixtureCommandKey("install-first-release"))
-	if err := os.WriteFile(filepath.Join(source, "next.txt"), []byte("next release"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(source, "next.txt"), []byte("next release"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	authorPluginPackage(t, source)
@@ -105,10 +105,10 @@ func damageReleaseFile(t *testing.T, dataDirectory, name string) (repair func())
 	}
 	write := func(content []byte) {
 		t.Helper()
-		if err := os.Chmod(target, 0600); err != nil {
+		if err := os.Chmod(target, 0o600); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(target, content, 0600); err != nil {
+		if err := os.WriteFile(target, content, 0o600); err != nil {
 			t.Fatal(err)
 		}
 		if err := os.Chmod(target, info.Mode().Perm()); err != nil {

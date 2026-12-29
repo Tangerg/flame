@@ -43,13 +43,13 @@ func TestInstalledCodeIntelligenceFollowsTheDirectoryAtTheWorkspacePath(t *testi
 	root := filepath.Join(cfg.defaultWorkspacePath, "project")
 	symbols := func(name string) string {
 		t.Helper()
-		if err := os.Mkdir(root, 0700); err != nil {
+		if err := os.Mkdir(root, 0o700); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte("module example.com/workspace\n\ngo 1.23\n"), 0600); err != nil {
+		if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte("module example.com/workspace\n\ngo 1.23\n"), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(filepath.Join(root, "main.go"), []byte("package main\n\nfunc "+name+"() {}\n"), 0600); err != nil {
+		if err := os.WriteFile(filepath.Join(root, "main.go"), []byte("package main\n\nfunc "+name+"() {}\n"), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
@@ -111,7 +111,7 @@ func TestInstalledCodeIntelligenceFormatsThroughTheRuntimeFileOwner(t *testing.T
 		t.Helper()
 		target.Store(name)
 		path := filepath.Join(cfg.defaultWorkspacePath, name)
-		if err := os.WriteFile(path, []byte(`{"value":1}`), 0600); err != nil {
+		if err := os.WriteFile(path, []byte(`{"value":1}`), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: name}}, fixtureCommandKey("session-"+name)).(*protocol.SessionInfo)

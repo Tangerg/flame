@@ -106,7 +106,7 @@ func TestPluginReleaseUsesExistingMCPPolicySkillsAndReplay(t *testing.T) {
 	if err != nil || waiting.Run.Status != protocol.RunStatusWaiting {
 		t.Fatalf("waiting package run: %+v, %v", waiting, err)
 	}
-	if err = os.WriteFile(filepath.Join(source, "notes.txt"), []byte("next release"), 0600); err != nil {
+	if err = os.WriteFile(filepath.Join(source, "notes.txt"), []byte("next release"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	authorPluginPackage(t, source)
@@ -156,7 +156,7 @@ func TestPluginReleaseUsesExistingMCPPolicySkillsAndReplay(t *testing.T) {
 func writeInvalidPluginManifest(t *testing.T, manifest string) string {
 	t.Helper()
 	source := t.TempDir()
-	if err := os.WriteFile(filepath.Join(source, "plugin.json"), []byte(manifest), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(source, "plugin.json"), []byte(manifest), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	return source

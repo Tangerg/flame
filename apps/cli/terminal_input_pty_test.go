@@ -21,7 +21,7 @@ import (
 
 func TestInteractiveDraftSurvivesFilePickingAndHistorySearch(t *testing.T) {
 	local := t.TempDir()
-	if err := os.WriteFile(filepath.Join(local, "brief notes.md"), []byte("local evidence"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(local, "brief notes.md"), []byte("local evidence"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
@@ -160,7 +160,7 @@ func TestInteractiveFoldedPasteKeepsOneEditAndSendsOriginalText(t *testing.T) {
 func TestInteractiveHistoryInsertsOnlyTextAtTheDraftCaret(t *testing.T) {
 	local := t.TempDir()
 	for _, name := range []string{"archive.md", "appendix.md", "current.md"} {
-		if err := os.WriteFile(filepath.Join(local, name), []byte("contents of "+name), 0600); err != nil {
+		if err := os.WriteFile(filepath.Join(local, name), []byte("contents of "+name), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -222,7 +222,7 @@ func TestInteractiveHistoryInsertsOnlyTextAtTheDraftCaret(t *testing.T) {
 func TestInteractiveStructuredPromptSurvivesEdits(t *testing.T) {
 	local := t.TempDir()
 	const contents = "structured attachment evidence"
-	if err := os.WriteFile(filepath.Join(local, "brief.md"), []byte(contents), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(local, "brief.md"), []byte(contents), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
@@ -703,7 +703,7 @@ func TestInteractiveAgentDashboardSelectionStaysInTheDraft(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 	config := filepath.Join(t.TempDir(), "keys.yaml")
 	bindings := "keys:\n  send: ['f4']\n  newline: ['enter', 'alt+enter']\n"
-	if err := os.WriteFile(config, []byte(bindings), 0600); err != nil {
+	if err := os.WriteFile(config, []byte(bindings), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 24}, nil, "--config", config)
@@ -748,7 +748,7 @@ func TestInteractiveAgentDashboardSelectionStaysInTheDraft(t *testing.T) {
 func TestInteractiveCommandAliasesAndDashboardEditingScopes(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 	config := filepath.Join(t.TempDir(), "keys.yaml")
-	if err := os.WriteFile(config, []byte("keys:\n  new-session: ['ctrl+l']\n  stash-prompt: ['q']\n  search: ['f4']\n"), 0600); err != nil {
+	if err := os.WriteFile(config, []byte("keys:\n  new-session: ['ctrl+l']\n  stash-prompt: ['q']\n  search: ['f4']\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 120, Rows: 32}, nil, "--config", config)
@@ -875,7 +875,7 @@ func TestInteractiveTypingAndActionsFollowTheVisibleTarget(t *testing.T) {
 func TestInteractiveNarrowShortcutsFollowFocusAndPreserveTheDraft(t *testing.T) {
 	config := filepath.Join(t.TempDir(), "keys.yaml")
 	bindings := "keys:\n  shortcuts: ['f5']\n  next-match: ['f4']\n  previous-match: ['shift+f4']\n"
-	if err := os.WriteFile(config, []byte(bindings), 0600); err != nil {
+	if err := os.WriteFile(config, []byte(bindings), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
@@ -951,7 +951,7 @@ func TestInteractiveCompletionAndRepeatFollowEffectiveBindings(t *testing.T) {
 	captured := filepath.Join(root, "captured.txt")
 	bindings := "keys:\n  command-palette: ['tab', 'f5 f6']\n  stash-prompt: ['f5']\n  send: ['f4']\n  newline: ['enter', 'alt+enter']\n"
 	for name, body := range map[string]string{config: bindings, filepath.Join(root, "brief.md"): "file contents"} {
-		if err := os.WriteFile(name, []byte(body), 0600); err != nil {
+		if err := os.WriteFile(name, []byte(body), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -1017,7 +1017,7 @@ func TestInteractiveCompletionAndRepeatFollowEffectiveBindings(t *testing.T) {
 
 func TestInteractiveSessionDraftsKeepSelectionAndSeparateUndo(t *testing.T) {
 	local := t.TempDir()
-	if err := os.WriteFile(filepath.Join(local, "brief notes.md"), []byte("notes"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(local, "brief notes.md"), []byte("notes"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
@@ -1113,7 +1113,7 @@ func TestInteractiveFirstDraftRetiresWelcomeActions(t *testing.T) {
 
 func TestInteractiveCompactDraftKeepsModeAndFileActions(t *testing.T) {
 	local := t.TempDir()
-	if err := os.WriteFile(filepath.Join(local, "log.txt"), []byte("LOG_DATA"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(local, "log.txt"), []byte("LOG_DATA"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
@@ -1194,10 +1194,10 @@ func TestInteractiveSameNamedAttachmentsKeepTheirIdentity(t *testing.T) {
 	const path = "/2026-12-27/巡检记录/定期任务/每小时/报告/日志/集群核对日志.md"
 	for city, data := range map[string]string{"上海": "FIRST_CITY", "杭州": "SECOND_CITY"} {
 		name := filepath.Join(local, city+path)
-		if err := os.MkdirAll(filepath.Dir(name), 0700); err != nil {
+		if err := os.MkdirAll(filepath.Dir(name), 0o700); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(name, []byte(data), 0600); err != nil {
+		if err := os.WriteFile(name, []byte(data), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -1243,7 +1243,7 @@ func TestInteractiveSameNamedAttachmentsKeepTheirIdentity(t *testing.T) {
 
 func TestInteractiveStashRestoresSelectionBesideAnAttachmentAfterRestart(t *testing.T) {
 	local := t.TempDir()
-	if err := os.WriteFile(filepath.Join(local, "brief notes.md"), []byte("notes"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(local, "brief notes.md"), []byte("notes"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
@@ -1496,7 +1496,7 @@ func TestInteractiveSidebarOpensOnlyTheChosenWorkspaceDiff(t *testing.T) {
 	}
 	const path = "--base note.txt"
 	for name, body := range map[string]string{path: "selected change", "other.txt": "unrelated change"} {
-		if err := os.WriteFile(filepath.Join(hosted.workspace, name), []byte(body+"\n"), 0600); err != nil {
+		if err := os.WriteFile(filepath.Join(hosted.workspace, name), []byte(body+"\n"), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}

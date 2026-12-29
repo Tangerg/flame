@@ -39,7 +39,7 @@ func TestMCPAuthorizationAcknowledgementCrashChild(t *testing.T) {
 			if !ok {
 				return nil, fmt.Errorf("acknowledgement is a %T, want its serialized bytes", args[0])
 			}
-			if err := os.WriteFile(filepath.Join(home, authorizationAckFixture), body, 0600); err != nil {
+			if err := os.WriteFile(filepath.Join(home, authorizationAckFixture), body, 0o600); err != nil {
 				return nil, err
 			}
 			os.Exit(commandCrashExit)

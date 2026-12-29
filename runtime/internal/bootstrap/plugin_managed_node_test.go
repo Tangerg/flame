@@ -41,10 +41,10 @@ func TestManagedNodeInstalledOperationAndOrdinaryToolUseTheirCallingHost(t *test
 		"io.github.tangerg.flame/declaration.json": `{"protocol":"` + plugincontract.Protocol + `","backend":{"runtime":"node","entry":"start.mjs"},"contributions":[{"id":"probe","contract":"io.github.tangerg.flame/contract.json"}]}`,
 	} {
 		path := filepath.Join(source, name)
-		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(path, []byte(body), 0600); err != nil {
+		if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}

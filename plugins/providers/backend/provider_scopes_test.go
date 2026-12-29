@@ -25,7 +25,7 @@ func TestPublishedProviderScopes(t *testing.T) {
 	expected = append(expected, '\n')
 	const resource = "../package/io.github.tangerg.flame/model-providers.generated.json"
 	if *writeProviderScopes {
-		if err := os.WriteFile(resource, expected, 0644); err != nil {
+		if err := os.WriteFile(resource, expected, 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}

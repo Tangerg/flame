@@ -41,11 +41,11 @@ func TestPublicationResumesItsPreparedFile(t *testing.T) {
 				Instructions: "Read the current deployment manifest.", Origin: skills.ProposalOriginRequested,
 			}
 			path := filepath.Join(store.Library(), proposal.Name, skillspec.FileName)
-			if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+			if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 				t.Fatal(err)
 			}
 			before := []byte("---\nname: revise\ndescription: Read the manifest.\n---\nRead the original manifest.\n")
-			if err := os.WriteFile(path, before, 0600); err != nil {
+			if err := os.WriteFile(path, before, 0o600); err != nil {
 				t.Fatal(err)
 			}
 			originalMode, err := os.Stat(path)
@@ -135,7 +135,7 @@ func replacePublishedFile(t *testing.T, path string) {
 	if err := os.Rename(path, filepath.Join(filepath.Dir(path), ".retained-skill")); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(path, contents, 0600); err != nil {
+	if err := os.WriteFile(path, contents, 0o600); err != nil {
 		t.Fatal(err)
 	}
 }

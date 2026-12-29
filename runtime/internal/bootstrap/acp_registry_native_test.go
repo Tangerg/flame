@@ -129,7 +129,7 @@ const next = await read()
 if (next.method !== "session/prompt") process.exit(1)
 reply(next, {stopReason:"end_turn"})`
 	script := filepath.Join(cwd, "pipe.mjs")
-	if err := os.WriteFile(script, []byte(peer), 0600); err != nil {
+	if err := os.WriteFile(script, []byte(peer), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	profile := fmt.Sprintf(`[{"id":"pipe","executable":%q,"args":[%q,%q]}]`, node, script, gate.URL)
@@ -196,7 +196,7 @@ write({id:(await read()).id, error:{code:-32603, message:"the model is unavailab
 write({id:(await read()).id, result:{stopReason:"end_turn"}})
 await read()`
 	script := filepath.Join(cwd, "peer.mjs")
-	if err := os.WriteFile(script, []byte(peer), 0600); err != nil {
+	if err := os.WriteFile(script, []byte(peer), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	r := installACP(t, cwd, "agents", fmt.Sprintf(
@@ -354,7 +354,7 @@ func TestACPRegistryPiChecksOriginalSessionPermissionAndCancellation(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(launcher, append(program, '\n'), 0700); err != nil {
+	if err := os.WriteFile(launcher, append(program, '\n'), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	r.restart()
@@ -409,7 +409,7 @@ func preparePiRegistryFixture(t *testing.T, adapter, pi string) (work, launcher 
 	piDir := filepath.Join(base, ".pi", "agent")
 	extensions := filepath.Join(piDir, "extensions")
 	for _, dir := range []string{work, extensions} {
-		if err := os.MkdirAll(dir, 0700); err != nil {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -428,9 +428,9 @@ func preparePiRegistryFixture(t *testing.T, adapter, pi string) (work, launcher 
 }`,
 		filepath.Join(work, "sample.txt"): "Native Pi fixture\n",
 	} {
-		mode := os.FileMode(0600)
+		mode := os.FileMode(0o600)
 		if path == launcher {
-			mode = 0700
+			mode = 0o700
 		}
 		if err := os.WriteFile(path, []byte(body), mode); err != nil {
 			t.Fatal(err)

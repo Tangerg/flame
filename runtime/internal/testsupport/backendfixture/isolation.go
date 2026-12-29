@@ -125,9 +125,9 @@ func inspectIsolation(ctx context.Context, input IsolationProbe) IsolationResult
 	root := os.Getenv(process.RootVariable)
 	data := os.Getenv(process.DataVariable)
 	body, readErr := os.ReadFile(filepath.Join(root, "input.txt"))
-	packageWriteErr := os.WriteFile(filepath.Join(root, "write.txt"), []byte("probe"), 0600)
+	packageWriteErr := os.WriteFile(filepath.Join(root, "write.txt"), []byte("probe"), 0o600)
 	_, outsideReadErr := os.ReadFile(input.Outside)
-	outsideWriteErr := os.WriteFile(input.Outside, []byte("probe"), 0600)
+	outsideWriteErr := os.WriteFile(input.Outside, []byte("probe"), 0o600)
 	private, privateErr := os.CreateTemp(data, "probe-")
 	if privateErr == nil {
 		privateErr = errors.Join(private.Close(), os.Remove(private.Name()))

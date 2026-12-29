@@ -47,10 +47,10 @@ func TestScheduleCreateRecoversAcrossSIGKILLCuts(t *testing.T) {
 			home := disttest.TempDirectory(t)
 			testsupport.StartRecoveryRunner(t, deployment, filepath.Join(home, "runner"))
 			source, evidence := probeFirstParty(t, "schedules", messageFault{mode: "durable"})
-			if err := syscall.Mkfifo(evidence+".ready", 0600); err != nil {
+			if err := syscall.Mkfifo(evidence+".ready", 0o600); err != nil {
 				t.Fatal(err)
 			}
-			ready, err := os.OpenFile(evidence+".ready", os.O_RDWR, 0600)
+			ready, err := os.OpenFile(evidence+".ready", os.O_RDWR, 0o600)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -252,7 +252,7 @@ type scheduleCrashHelper struct {
 
 func (h scheduleCrashHelper) run(t *testing.T, phase testsupport.ScheduleCrashPhase) {
 	t.Helper()
-	if err := os.WriteFile(h.evidence+".phase", []byte(string(phase)), 0600); err != nil {
+	if err := os.WriteFile(h.evidence+".phase", []byte(string(phase)), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 40*time.Second)

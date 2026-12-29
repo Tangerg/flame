@@ -39,7 +39,7 @@ func TestOpenCodeHostKeepsTheNativeSessionPermissionsAndCancellation(t *testing.
 		t.Fatal(err)
 	}
 	cwd := filepath.Join(base, "work")
-	if err := os.Mkdir(cwd, 0700); err != nil {
+	if err := os.Mkdir(cwd, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	path := filepath.Join(cwd, "approved.txt")
@@ -61,7 +61,7 @@ func TestOpenCodeHostKeepsTheNativeSessionPermissionsAndCancellation(t *testing.
 		" npm_config_registry=" + shellValue(server.URL+"/npm/") +
 		" OPENCODE_DISABLE_AUTOUPDATE=true OPENCODE_DISABLE_MODELS_FETCH=true OPENCODE_DISABLE_DEFAULT_PLUGINS=true " +
 		shellValue(executable) + " acp\n"
-	if err := os.WriteFile(launcher, []byte(body), 0700); err != nil {
+	if err := os.WriteFile(launcher, []byte(body), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	opencodeConfig := map[string]any{
@@ -77,7 +77,7 @@ func TestOpenCodeHostKeepsTheNativeSessionPermissionsAndCancellation(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(cwd, "opencode.json"), config, 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(cwd, "opencode.json"), config, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	for _, args := range [][]string{

@@ -472,7 +472,7 @@ func TestInteractiveQueueEditsAreIsolatedFromOtherPromptsAndTheActiveRun(t *test
 	hosted := startTestRuntime(t, provider)
 	connection := observePTYRuntime(t, hosted.remote)
 	config := filepath.Join(t.TempDir(), "queue.yaml")
-	if err := os.WriteFile(config, []byte("keys:\n  newline: ['f4']\n"), 0600); err != nil {
+	if err := os.WriteFile(config, []byte("keys:\n  newline: ['f4']\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 110, Rows: 26}, nil, "--cwd", t.TempDir(), "--notifications=false", "--config", config)
@@ -538,7 +538,7 @@ func TestInteractiveQueueEditsAreIsolatedFromOtherPromptsAndTheActiveRun(t *test
 
 func TestInteractiveAttachmentLabelDoesNotReopenCompletion(t *testing.T) {
 	local := t.TempDir()
-	if err := os.WriteFile(filepath.Join(local, "brief.md"), []byte("document"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(local, "brief.md"), []byte("document"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
@@ -1879,7 +1879,7 @@ func TestInteractiveAgentDashboardKeepsAttachmentsWithTheirTargets(t *testing.T)
 		filepath.Join(local, "reply notes.txt"):      "QUEUED_NOTES",
 		filepath.Join(hosted.workspace, "brief.txt"): "REMOTE_BRIEF",
 	} {
-		if err := os.WriteFile(file, []byte(content), 0600); err != nil {
+		if err := os.WriteFile(file, []byte(content), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -1990,14 +1990,14 @@ func TestInteractiveAgentDashboardCompletesFilesInTheTargetWorkspace(t *testing.
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 	local := t.TempDir()
 	project := filepath.Join(hosted.workspace, "mobile")
-	if err := os.MkdirAll(filepath.Join(project, "文档"), 0700); err != nil {
+	if err := os.MkdirAll(filepath.Join(project, "文档"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	for _, file := range []string{
 		filepath.Join(project, "Release notes.md"), filepath.Join(project, "文档", "设计.md"),
 		filepath.Join(local, "Release notes.md"), filepath.Join(local, "Local.md"),
 	} {
-		if err := os.WriteFile(file, []byte("private contents"), 0600); err != nil {
+		if err := os.WriteFile(file, []byte("private contents"), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -2071,10 +2071,10 @@ func TestInteractiveFilesOpenFromTheirLists(t *testing.T) {
 	lines[249] = "the needle"
 	for name, contents := range map[string]string{"docs/guide.md": "GUIDE_TEXT", "long.txt": strings.Join(lines, "\n")} {
 		path := filepath.Join(hosted.workspace, name)
-		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(path, []byte(contents), 0600); err != nil {
+		if err := os.WriteFile(path, []byte(contents), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -2115,11 +2115,11 @@ func TestInteractiveFilesOpenFromTheirLists(t *testing.T) {
 func TestInteractiveAgentDashboardCommandsFollowTheSelectedAgent(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 	project := filepath.Join(hosted.workspace, "mobile")
-	if err := os.Mkdir(project, 0700); err != nil {
+	if err := os.Mkdir(project, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	for directory, contents := range map[string]string{hosted.workspace: "ROOT_VERSION", project: "MOBILE_VERSION"} {
-		if err := os.WriteFile(filepath.Join(directory, "plan.md"), []byte(contents), 0600); err != nil {
+		if err := os.WriteFile(filepath.Join(directory, "plan.md"), []byte(contents), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -2245,7 +2245,7 @@ func TestInteractiveAgentDashboardRecoversAMissingImageBeforeDispatch(t *testing
 		t.Fatal(err)
 	}
 	path := filepath.Join(dir, "diagram.png")
-	if err := os.WriteFile(path, pixel, 0600); err != nil {
+	if err := os.WriteFile(path, pixel, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	connection := observePTYRuntime(t, hosted.remote)
@@ -2262,7 +2262,7 @@ func TestInteractiveAgentDashboardRecoversAMissingImageBeforeDispatch(t *testing
 	if current := readPTYSession(t, connection); current.Info.ID != source.ID || len(current.Items.Runs) != 0 {
 		t.Fatal("dispatched partial input without the required image")
 	}
-	if err := os.WriteFile(path, pixel, 0600); err != nil {
+	if err := os.WriteFile(path, pixel, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	writeTerminalInput(t, session, "\t\x19")
@@ -2296,7 +2296,7 @@ func TestInteractiveAgentDashboardStartsInAnotherWorkspaceAndKeepsTheCurrentDraf
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 	connection := observePTYRuntime(t, hosted.remote)
 	project := filepath.Join(hosted.workspace, "mobile")
-	if err := os.Mkdir(project, 0700); err != nil {
+	if err := os.Mkdir(project, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	other, err := connection.CreateSession(t.Context(), project)
@@ -2523,7 +2523,7 @@ func TestInteractiveAgentDashboardPreservesPendingFollowUps(t *testing.T) {
 func dictationEnvironment(t *testing.T) map[string]string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "speech to text")
-	if err := os.WriteFile(path, []byte("#!/bin/sh\nwhile read -r line; do :; done\nprintf '你好 world\\n'\n"), 0700); err != nil {
+	if err := os.WriteFile(path, []byte("#!/bin/sh\nwhile read -r line; do :; done\nprintf '你好 world\\n'\n"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	return map[string]string{
@@ -2579,10 +2579,10 @@ func TestInteractiveAttachmentRetryKeepsThePathInReach(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 	local := t.TempDir()
 	folder := strings.Repeat("archive-current-directory/", 14)
-	if err := os.MkdirAll(filepath.Join(local, folder), 0700); err != nil {
+	if err := os.MkdirAll(filepath.Join(local, folder), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(local, folder, "核对日志-末尾.md"), []byte("LOCAL_LOG"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(local, folder, "核对日志-末尾.md"), []byte("LOCAL_LOG"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 65, Rows: 13}, nil, "--cwd", local)
@@ -2606,7 +2606,7 @@ func TestInteractiveAttachmentRetryKeepsThePathInReach(t *testing.T) {
 func TestInteractiveAttachmentCompletionUndoesToTheOriginalQuery(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 	local := t.TempDir()
-	if err := os.WriteFile(filepath.Join(local, "brief.md"), []byte("document"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(local, "brief.md"), []byte("document"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 98, Rows: 24}, nil, "--cwd", local)
@@ -2641,7 +2641,7 @@ func TestInteractiveReadCompletesAWorkspacePathBesideAnAttachment(t *testing.T) 
 		filepath.Join(local, "plan.md"):            "LOCAL_PLAN",
 		filepath.Join(hosted.workspace, "plan.md"): "WORKSPACE_PLAN",
 	} {
-		if err := os.WriteFile(file, []byte(content), 0600); err != nil {
+		if err := os.WriteFile(file, []byte(content), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -2676,10 +2676,10 @@ func TestInteractiveAttachmentsComeFromTheProjectOfTheSession(t *testing.T) {
 		filepath.Join(hosted.workspace, "plan.md"): "FIRST_PLAN",
 		filepath.Join(project, "docs", "plan.md"):  "PROJECT_PLAN",
 	} {
-		if err := os.MkdirAll(filepath.Dir(name), 0700); err != nil {
+		if err := os.MkdirAll(filepath.Dir(name), 0o700); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(name, []byte(content), 0600); err != nil {
+		if err := os.WriteFile(name, []byte(content), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -2715,13 +2715,13 @@ func TestInteractiveAgentDashboardEditsLocalFilesAndDictationWithoutSending(t *t
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 	local := t.TempDir()
 	for _, filename := range []string{"brief notes.md", "extra.txt"} {
-		if err := os.WriteFile(filepath.Join(local, filename), []byte("attachment contents"), 0600); err != nil {
+		if err := os.WriteFile(filepath.Join(local, filename), []byte("attachment contents"), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
 	connection := observePTYRuntime(t, hosted.remote)
 	config := filepath.Join(t.TempDir(), "cli.yaml")
-	if err := os.WriteFile(config, []byte("keys:\n  new-session: ['f2 f3', 'ctrl+n']\n"), 0600); err != nil {
+	if err := os.WriteFile(config, []byte("keys:\n  new-session: ['f2 f3', 'ctrl+n']\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 101, Rows: 25}, dictationEnvironment(t), "--config", config, "--cwd", local, "dashboard")
@@ -2812,7 +2812,7 @@ func TestInteractiveVoiceFailurePreservesDraftDuringRun(t *testing.T) {
 	resume := make(chan struct{})
 	hosted := startPTYRuntime(t, runtimefixture.StreamReply(t, resume))
 	path := filepath.Join(t.TempDir(), "speech")
-	if err := os.WriteFile(path, []byte("#!/bin/sh\nprintf 'partial answer'\nexit 7\n"), 0700); err != nil {
+	if err := os.WriteFile(path, []byte("#!/bin/sh\nprintf 'partial answer'\nexit 7\n"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 93, Rows: 22}, map[string]string{
@@ -2995,7 +2995,7 @@ func (b *breakableConnection) sever() {
 
 func attachBrief(t *testing.T, hosted hostedTestRuntime, session *ptytest.Session) {
 	t.Helper()
-	if err := os.WriteFile(filepath.Join(hosted.workspace, "brief.txt"), []byte("Release brief"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(hosted.workspace, "brief.txt"), []byte("Release brief"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	writeTerminalInput(t, session, "/attach brief.txt\r")
@@ -3005,7 +3005,7 @@ func attachBrief(t *testing.T, hosted hostedTestRuntime, session *ptytest.Sessio
 func replaceBrief(t *testing.T, hosted hostedTestRuntime) {
 	t.Helper()
 	revised := filepath.Join(hosted.workspace, "revised.txt")
-	if err := os.WriteFile(revised, []byte("Changed brief"), 0600); err != nil {
+	if err := os.WriteFile(revised, []byte("Changed brief"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Rename(revised, filepath.Join(hosted.workspace, "brief.txt")); err != nil {
@@ -3904,7 +3904,7 @@ func TestInteractiveTerminalExpandsOnlyTheRequestedReadWindows(t *testing.T) {
 	resume := make(chan struct{})
 	hosted := startPTYRuntime(t, runtimefixture.ReadWindows(t, resume))
 	const source = "UNREQUESTED_START\nFIRST_WINDOW\nUNREQUESTED_GAP\nLAST_WINDOW\n"
-	if err := os.WriteFile(filepath.Join(hosted.workspace, "notes.txt"), []byte(source), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(hosted.workspace, "notes.txt"), []byte(source), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 108, Rows: 48}, nil, "--mouse=false", "--notifications=false")

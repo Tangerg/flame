@@ -37,7 +37,7 @@ func TestDistributionIsInstalledOnlyAsAWhole(t *testing.T) {
 		t.Fatal(err)
 	}
 	catalog := filepath.Join(disttest.TempDirectory(t), "catalog")
-	if err := os.Mkdir(catalog, 0700); err != nil {
+	if err := os.Mkdir(catalog, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	initialize := func(directory string) error {
@@ -52,14 +52,14 @@ func TestDistributionIsInstalledOnlyAsAWhole(t *testing.T) {
 		return bundle.Activate(t.Context(), definitions, stores.Installations, packages, stores.ProviderSelections, stores.PluginCompositions)
 	}
 	preset := filepath.Join(catalog, distributionPresetFile)
-	if err := os.WriteFile(preset, []byte(`{"packages":{"brand":true,"zz-invalid":true},"providers":[],"workspaceTools":"read-only"}`), 0600); err != nil {
+	if err := os.WriteFile(preset, []byte(`{"packages":{"brand":true,"zz-invalid":true},"providers":[],"workspaceTools":"read-only"}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.CopyFS(filepath.Join(catalog, "brand"), os.DirFS(filepath.Join(firstPartyPackages, "brand"))); err != nil {
 		t.Fatal(err)
 	}
 	invalid := filepath.Join(catalog, "zz-invalid")
-	if err := os.Mkdir(invalid, 0700); err != nil {
+	if err := os.Mkdir(invalid, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	if err := initialize(catalog); err == nil {
@@ -85,7 +85,7 @@ func TestDistributionIsInstalledOnlyAsAWhole(t *testing.T) {
 	if err := os.Remove(invalid); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(preset, []byte(`{"packages":{"brand":true},"providers":[{"package":"flame.schedules","contribution":"schedules-provider"}],"workspaceTools":"read-only"}`), 0600); err != nil {
+	if err := os.WriteFile(preset, []byte(`{"packages":{"brand":true},"providers":[{"package":"flame.schedules","contribution":"schedules-provider"}],"workspaceTools":"read-only"}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := initialize(catalog); err == nil {
@@ -94,7 +94,7 @@ func TestDistributionIsInstalledOnlyAsAWhole(t *testing.T) {
 	if installed, err := stores.Installations.List(t.Context()); err != nil || len(installed) != 0 {
 		t.Fatalf("invalid provider preset published installations: %d, %v", len(installed), err)
 	}
-	if err := os.WriteFile(preset, []byte(`{"packages":{"brand":true},"providers":[],"workspaceTools":"read-only"}`), 0600); err != nil {
+	if err := os.WriteFile(preset, []byte(`{"packages":{"brand":true},"providers":[],"workspaceTools":"read-only"}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := initialize(catalog); err != nil {

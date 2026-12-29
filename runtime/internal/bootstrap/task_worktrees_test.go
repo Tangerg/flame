@@ -114,7 +114,7 @@ for argument do
 done
 exec %q "$@"
 `, calls, offline, gitProgram)
-	if err := os.WriteFile(adapter, []byte(program), 0700); err != nil {
+	if err := os.WriteFile(adapter, []byte(program), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	cfg.distribution.WorkspaceGit.Executable = adapter
@@ -242,7 +242,7 @@ exec %q "$@"
 	chosen = preview(b)
 	// Losing access to remote tracking metadata cannot invalidate an
 	// already reviewed local handoff.
-	if err := os.WriteFile(offline, nil, 0600); err != nil {
+	if err := os.WriteFile(offline, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	r.must(delivery.TaskWorktreesApply, protocol.HandoffRequest{Preview: chosen.Preview, Digest: chosen.Digest}, "apply-worktree-handoff")

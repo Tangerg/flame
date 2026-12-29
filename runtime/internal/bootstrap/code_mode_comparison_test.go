@@ -62,7 +62,7 @@ func TestCodeModeMatchesDirectReadsAcrossWorkspaceAndKnowledgeBase(t *testing.T)
 		return text.String()
 	}
 	file, material := lines(0), lines(40)
-	if err := os.WriteFile(filepath.Join(cfg.defaultWorkspacePath, "records.csv"), []byte(file), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(cfg.defaultWorkspacePath, "records.csv"), []byte(file), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	request := knowledgebaseRequests(t, kb)

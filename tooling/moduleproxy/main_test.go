@@ -14,7 +14,7 @@ import (
 
 func TestWorktreeArchivesTheSameFrozenModuleAsItsPrimaryCheckout(t *testing.T) {
 	repository, git := newModuleRepository(t)
-	if err := os.WriteFile(filepath.Join(repository, "go.mod"), []byte("module example.com/owner\n\ngo 1.27.3\n"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(repository, "go.mod"), []byte("module example.com/owner\n\ngo 1.27.3\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	git("add", "go.mod")
@@ -22,7 +22,7 @@ func TestWorktreeArchivesTheSameFrozenModuleAsItsPrimaryCheckout(t *testing.T) {
 	tree := git("rev-parse", "HEAD^{tree}")
 	worktree := filepath.Join(t.TempDir(), "linked source")
 	git("worktree", "add", "--detach", worktree, "HEAD")
-	if err := os.WriteFile(filepath.Join(repository, "later.txt"), []byte("another checkout's later commit"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(repository, "later.txt"), []byte("another checkout's later commit"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	git("add", "later.txt")

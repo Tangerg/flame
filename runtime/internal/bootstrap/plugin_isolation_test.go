@@ -50,7 +50,7 @@ func TestIsolatedPluginKeepsTheSameBoundaryAcrossReleaseChangesAndRestart(t *tes
 	}
 	r.requireIdleBackend(receipt.ID)
 	outside := filepath.Join(t.TempDir(), "sentinel")
-	if err := os.WriteFile(outside, []byte("outside"), 0600); err != nil {
+	if err := os.WriteFile(outside, []byte("outside"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	listener, err := net.Listen("tcp", "127.0.0.1:0")

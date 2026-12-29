@@ -83,7 +83,7 @@ func testFilewatchRetry(t *testing.T, follow bool) {
 	workspace := r.must(delivery.WorkspacesResolve, protocol.ResolveWorkspaceRequest{Locator: protocol.Locator{Kind: protocol.LocatorDefault}}, "").(*protocol.Workspace)
 	const watchedName = " source.txt"
 	path := filepath.Join(workspace.Root.HostPath, watchedName)
-	if err := os.WriteFile(path, []byte("initial baseline"), 0600); err != nil {
+	if err := os.WriteFile(path, []byte("initial baseline"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	draft := testsupport.FilewatchConfigureV1InputDraft{}
@@ -101,7 +101,7 @@ func testFilewatchRetry(t *testing.T, follow bool) {
 	configured := r.mustPluginCall(initial, fixtureCommandKey("configure-source"))
 	wait("activate revision 2", func() bool { return status(testsupport.FilewatchStatusV1OutputPhaseWatching, 2) })
 	waitForChange := watchPluginData(r, installed.source("filewatch-operations"))
-	if err := os.WriteFile(path, []byte("external source edit"), 0600); err != nil {
+	if err := os.WriteFile(path, []byte("external source edit"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	var accepted protocol.Started
@@ -194,7 +194,7 @@ func testFilewatchRetry(t *testing.T, follow bool) {
 	draft.Instructions = "Inspect the second observed source."
 	r.mustPluginCall(makeRequest(testsupport.FilewatchConfigureV1Method, testsupport.FilewatchConfigureV1Input{ExpectedRevision: generatedNumber(t, "3"), Trigger: &draft}), fixtureCommandKey("rearm-source"))
 	wait("rearm revision 4", func() bool { return status(testsupport.FilewatchStatusV1OutputPhaseWatching, 4) })
-	if err := os.WriteFile(path, []byte("second external source edit"), 0600); err != nil {
+	if err := os.WriteFile(path, []byte("second external source edit"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	wait("settle the rearmed run", func() bool {
@@ -229,7 +229,7 @@ func TestFilewatchEndsAnObservationWhoseSessionIsGone(t *testing.T) {
 	const watched = "source.txt"
 	write := func(content string) {
 		t.Helper()
-		if err := os.WriteFile(filepath.Join(workspace.Root.HostPath, watched), []byte(content), 0600); err != nil {
+		if err := os.WriteFile(filepath.Join(workspace.Root.HostPath, watched), []byte(content), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -18,7 +18,7 @@ func TestWorkspaceFileWindowsAndRawSnapshot(t *testing.T) {
 	path := filepath.Join(root, "notes.txt")
 	write := func(data []byte) {
 		t.Helper()
-		if err := os.WriteFile(path, data, 0600); err != nil {
+		if err := os.WriteFile(path, data, 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -87,7 +87,7 @@ func TestWorkspaceFileWindowsAndRawSnapshot(t *testing.T) {
 
 func TestMissingFileIsNotAMissingWorkspace(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "project")
-	if err := os.Mkdir(root, 0700); err != nil {
+	if err := os.Mkdir(root, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	r := poMCPOpen(t, testRuntimeConfig(t))
@@ -120,7 +120,7 @@ func TestMissingFileIsNotAMissingWorkspace(t *testing.T) {
 func TestWorkspaceFileSearchResumesAtTheFirstUnservedLine(t *testing.T) {
 	root := t.TempDir()
 	file := filepath.Join(root, "match.x")
-	if err := os.WriteFile(file, []byte("猫.x\r\nnot-x\nαβ.x\n"), 0600); err != nil {
+	if err := os.WriteFile(file, []byte("猫.x\r\nnot-x\nαβ.x\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	r := poMCPOpen(t, testRuntimeConfig(t))
@@ -145,7 +145,7 @@ func TestWorkspaceFileSearchResumesAtTheFirstUnservedLine(t *testing.T) {
 	if page, err := r.api.query[*protocol.Search](ctx, "files.search", req); err != nil || len(page.Data) != 1 || page.Data[0].Span != nil || page.Data[0].Path != "match.x" || page.SourceBytes != "0" {
 		t.Fatalf("name search: %+v %v", page, err)
 	}
-	if err := os.WriteFile(file, []byte("different.x"), 0600); err != nil {
+	if err := os.WriteFile(file, []byte("different.x"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	req.In = protocol.SearchContent
@@ -158,7 +158,7 @@ func TestWorkspaceFileSearchResumesAtTheFirstUnservedLine(t *testing.T) {
 func TestWorkspaceDirectoryCursorRejectsInPlaceChanges(t *testing.T) {
 	root := t.TempDir()
 	for _, name := range []string{"a", "b"} {
-		if err := os.WriteFile(filepath.Join(root, name), []byte(name), 0600); err != nil {
+		if err := os.WriteFile(filepath.Join(root, name), []byte(name), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -169,7 +169,7 @@ func TestWorkspaceDirectoryCursorRejectsInPlaceChanges(t *testing.T) {
 	if err != nil || first.NextCursor == "" {
 		t.Fatalf("first directory page: %+v %v", first, err)
 	}
-	if err := os.WriteFile(filepath.Join(root, "b"), []byte("new body"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "b"), []byte("new body"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	req.Cursor = first.NextCursor

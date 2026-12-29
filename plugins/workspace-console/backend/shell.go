@@ -73,13 +73,13 @@ func shellCommand(shell, directory string) (*exec.Cmd, string, error) {
 	}
 	rc := filepath.Join(dir, ".bashrc")
 	if kind == "bash" {
-		err = os.WriteFile(rc, []byte(bashProfile), 0600)
+		err = os.WriteFile(rc, []byte(bashProfile), 0o600)
 		cmd.Args = []string{shell, "--rcfile", rc, "-i"}
 	} else {
 		cmd.Env = append(cmd.Env, "ZDOTDIR="+dir)
-		err = os.WriteFile(filepath.Join(dir, ".zshenv"), []byte(`if [[ -r $HOME/.zshenv ]]; then source "$HOME/.zshenv"; fi`), 0600)
+		err = os.WriteFile(filepath.Join(dir, ".zshenv"), []byte(`if [[ -r $HOME/.zshenv ]]; then source "$HOME/.zshenv"; fi`), 0o600)
 		if err == nil {
-			err = os.WriteFile(filepath.Join(dir, ".zshrc"), []byte(zshProfile), 0600)
+			err = os.WriteFile(filepath.Join(dir, ".zshrc"), []byte(zshProfile), 0o600)
 		}
 	}
 	if err != nil {

@@ -34,7 +34,7 @@ func TestOffloadedToolResultCommitsWithItsItem(t *testing.T) {
 	source, git := taskWorktreeTestRepository(t)
 	git("commit", "--quiet", "--allow-empty", "-m", "original checkout")
 	body := strings.Repeat("中", 7000)
-	if err := os.WriteFile(filepath.Join(source, "large.txt"), []byte(body), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(source, "large.txt"), []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	stores, err := persistence.Open(t.Context(), persistence.Config{DataDirectory: home, ValidateDirectory: persistencefixture.UnleasedDirectory})

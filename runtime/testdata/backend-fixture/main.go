@@ -28,7 +28,7 @@ func run() error {
 	case "isolation":
 		return backendfixture.ServeIsolation(context.Background())
 	case "blocked":
-		if err := os.WriteFile(os.Args[2], []byte(strconv.Itoa(os.Getpid())), 0600); err != nil {
+		if err := os.WriteFile(os.Args[2], []byte(strconv.Itoa(os.Getpid())), 0o600); err != nil {
 			return err
 		}
 		_, err := io.Copy(io.Discard, os.Stdin)

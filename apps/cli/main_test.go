@@ -79,7 +79,7 @@ func TestShippedExampleIsValidCLIConfiguration(t *testing.T) {
 func TestWorkspaceCannotTurnTypingIntoDictation(t *testing.T) {
 	workspace := t.TempDir()
 	config := filepath.Join(workspace, ".flame.yaml")
-	if err := os.WriteFile(config, []byte("keys:\n  voice: [a]\n"), 0600); err != nil {
+	if err := os.WriteFile(config, []byte("keys:\n  voice: [a]\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	binary := standaloneBinary(t)

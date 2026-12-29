@@ -34,17 +34,17 @@ func activateHookProvider(t *testing.T, api *protocolFixture) string {
 func writeHookSource(t *testing.T, root string, rules string) {
 	t.Helper()
 	directory := filepath.Join(root, ".flame")
-	if err := os.MkdirAll(directory, 0700); err != nil {
+	if err := os.MkdirAll(directory, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(directory, "hooks.json"), []byte(rules), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(directory, "hooks.json"), []byte(rules), 0o600); err != nil {
 		t.Fatal(err)
 	}
 }
 
 func TestInstalledHooksRetainRulesAndOriginalCommandReceipt(t *testing.T) {
 	cfg := testRuntimeConfig(t)
-	if err := os.Mkdir(filepath.Join(cfg.defaultWorkspacePath, ".git"), 0700); err != nil {
+	if err := os.Mkdir(filepath.Join(cfg.defaultWorkspacePath, ".git"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	command := `printf 'once\n' >> hook-effects; printf '%s' '{"decision":"ask","reason":"confirm original","injectContext":"captured","rewriteArguments":"{\"command\":\"echo policy\"}"}'`
@@ -92,7 +92,7 @@ func TestInstalledHooksRetainRulesAndOriginalCommandReceipt(t *testing.T) {
 
 func TestInstalledHooksAbsenceTrustAndDisablementThroughRuntime(t *testing.T) {
 	cfg := testRuntimeConfig(t)
-	if err := os.Mkdir(filepath.Join(cfg.defaultWorkspacePath, ".git"), 0700); err != nil {
+	if err := os.Mkdir(filepath.Join(cfg.defaultWorkspacePath, ".git"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	const globalPolicy = `{"hooks":[{"event":"UserPromptSubmit","command":"printf x > global-hook-effect; printf '%s' '{\"decision\":\"deny\",\"reason\":\"global policy\"}'"}]}`
@@ -254,7 +254,7 @@ func startRunWithHeldHook(t *testing.T, event hook.Event) heldRunHook {
 	)
 	workspace := cfg.defaultWorkspacePath
 	pipePath := filepath.Join(workspace, releasePipe)
-	if err := unix.Mkfifo(pipePath, 0600); err != nil {
+	if err := unix.Mkfifo(pipePath, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	pipe, err := os.OpenFile(pipePath, os.O_RDWR, 0)

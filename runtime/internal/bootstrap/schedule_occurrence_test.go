@@ -34,7 +34,7 @@ func TestAutomaticScheduleDispatchUsesItsCapturedProject(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(manifest, []byte(strings.Replace(string(data), `"flame.schedules"`, `"example.project-check"`, 1)), 0600); err != nil {
+		if err := os.WriteFile(manifest, []byte(strings.Replace(string(data), `"flame.schedules"`, `"example.project-check"`, 1)), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		authorPluginPackage(t, source)

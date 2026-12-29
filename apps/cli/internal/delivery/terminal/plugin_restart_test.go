@@ -61,7 +61,7 @@ func TestTerminalRestartsAPluginWhoseProgramCannotRun(t *testing.T) {
 	host.Shows(t, restart)
 	leave()
 
-	if err := os.Chmod(database, 0600); err != nil {
+	if err := os.Chmod(database, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	invokeTerminalAction(t, host, restart)

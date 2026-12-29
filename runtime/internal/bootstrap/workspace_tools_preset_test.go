@@ -23,7 +23,7 @@ func TestWorkspaceToolPresetAppliesToNewRunsAndKeepsTheWaitingRun(t *testing.T) 
 	cfg := testRuntimeConfig(t)
 	parent := testsupport.Must(filesystem.CanonicalDirectory(cfg.defaultWorkspacePath))
 	for _, name := range []string{"review ", "review"} {
-		if err := os.Mkdir(filepath.Join(parent, name), 0700); err != nil {
+		if err := os.Mkdir(filepath.Join(parent, name), 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}

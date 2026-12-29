@@ -210,7 +210,7 @@ func TestRunScriptCancelsTheOriginalCallbackAndWithdrawsOnDisable(t *testing.T) 
 	cfg.modelProviders = scriptedProviders{model: model}
 	workspace := cfg.defaultWorkspacePath
 	pipePath := filepath.Join(workspace, "hold-read")
-	if err := unix.Mkfifo(pipePath, 0600); err != nil {
+	if err := unix.Mkfifo(pipePath, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	pipe, err := os.OpenFile(pipePath, os.O_RDWR, 0)

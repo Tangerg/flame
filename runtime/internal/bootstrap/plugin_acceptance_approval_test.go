@@ -127,7 +127,7 @@ func TestPluginAcceptanceApprovalStaleAfterReleaseChange(t *testing.T) {
 		t.Fatalf("standing approval executions = %d", executions.Load())
 	}
 
-	if err := os.WriteFile(filepath.Join(source, "notes.txt"), []byte("next release"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(source, "notes.txt"), []byte("next release"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	authorPluginPackage(t, source)

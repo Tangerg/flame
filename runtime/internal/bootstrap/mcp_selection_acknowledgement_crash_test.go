@@ -36,7 +36,7 @@ func TestMCPConnectorSelectionAcknowledgementChild(t *testing.T) {
 			if !ok {
 				return nil, fmt.Errorf("acknowledgement is a %T, want its serialized bytes", args[0])
 			}
-			if err := os.WriteFile(filepath.Join(home, selectionAckPayload), body, 0600); err != nil {
+			if err := os.WriteFile(filepath.Join(home, selectionAckPayload), body, 0o600); err != nil {
 				return nil, err
 			}
 			os.Exit(commandCrashExit)
@@ -47,7 +47,7 @@ func TestMCPConnectorSelectionAcknowledgementChild(t *testing.T) {
 
 	r := poMCPOpen(t, testRuntimeConfigAt(t, home, os.Getenv(selectionAckRunner)))
 	original := installExternalConnector(r)
-	if err := os.WriteFile(filepath.Join(home, selectionAckPrevious), []byte(original.ID), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(home, selectionAckPrevious), []byte(original.ID), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	replacement := enableReplacementConnector(r)

@@ -23,7 +23,7 @@ func TestFeatureDescriptorCannotBecomeAnArtifact(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			root := t.TempDir()
 			input := filepath.Join(root, "author.json")
-			if err := os.WriteFile(input, payload.Bytes(), 0600); err != nil {
+			if err := os.WriteFile(input, payload.Bytes(), 0o600); err != nil {
 				t.Fatal(err)
 			}
 			target := input

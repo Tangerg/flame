@@ -63,7 +63,7 @@ func TestWorkspaceSubscriptionSurvivesConcurrentWrites(t *testing.T) {
 		if !saved && slices.Contains(event.Invalidate.ChangedPaths, active) {
 			stop()
 			saved = true
-			if err := os.WriteFile(filepath.Join(root, next), []byte("second edit"), 0600); err != nil {
+			if err := os.WriteFile(filepath.Join(root, next), []byte("second edit"), 0o600); err != nil {
 				t.Fatal(err)
 			}
 		}

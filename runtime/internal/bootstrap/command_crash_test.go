@@ -184,7 +184,7 @@ func TestEmbeddingRoleCrashHelper(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(home, "client-version"), []byte(current.Version), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(home, "client-version"), []byte(current.Version), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	_, err = clearEmbeddingRole(t.Context(), host.Endpoint(), current.Version)

@@ -27,11 +27,11 @@ import (
 func TestRemoteShellReattachesToOriginalProcessAndOutput(t *testing.T) {
 	workspace := t.TempDir()
 	shell := filepath.Join(t.TempDir(), "workspace-shell")
-	if err := os.WriteFile(shell, []byte("#!/bin/sh\nprintf 'distribution shell\\n'\nexec /bin/sh \"$@\"\n"), 0700); err != nil {
+	if err := os.WriteFile(shell, []byte("#!/bin/sh\nprintf 'distribution shell\\n'\nexec /bin/sh \"$@\"\n"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	const origin = "server workspace café\n"
-	if err := os.WriteFile(filepath.Join(workspace, "origin.txt"), []byte(origin), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(workspace, "origin.txt"), []byte(origin), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	var selected atomic.Pointer[chat.ToolCall]

@@ -32,7 +32,7 @@ func installCallContributor(t *testing.T, r *poMCPRuntime, binary, mode, trace s
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(source, "contributor"), content, 0700); err != nil {
+	if err := os.WriteFile(filepath.Join(source, "contributor"), content, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	authorPluginPackage(t, source)

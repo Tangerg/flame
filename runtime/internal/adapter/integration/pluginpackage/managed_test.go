@@ -28,15 +28,15 @@ func TestManagedNodeFixturePreservesExistingRuntimes(t *testing.T) {
 	}
 	directory := t.TempDir()
 	testBinary := filepath.Join(directory, filepath.Base(executable))
-	if err := os.WriteFile(testBinary, program, 0700); err != nil {
+	if err := os.WriteFile(testBinary, program, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	runtimes := filepath.Join(directory, "runtimes")
-	if err := os.Mkdir(runtimes, 0700); err != nil {
+	if err := os.Mkdir(runtimes, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	original := filepath.Join(runtimes, "existing")
-	if err := os.WriteFile(original, []byte("installed runtime"), 0600); err != nil {
+	if err := os.WriteFile(original, []byte("installed runtime"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	command := exec.CommandContext(t.Context(), testBinary, "-test.run=^$")
@@ -72,7 +72,7 @@ func TestManagedBackendLeasesCompleteGraphAndIgnoresAmbientNode(t *testing.T) {
 			t.Error(err)
 		}
 	}()
-	if err := os.WriteFile(filepath.Join(source, "backend/lazy.mjs"), []byte(`export default "changed";`), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(source, "backend/lazy.mjs"), []byte(`export default "changed";`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	command := exec.CommandContext(t.Context(), program.Command, program.Args...)
@@ -123,7 +123,7 @@ func TestMissingNodeWithholdsOnlyThePluginsThatNeedIt(t *testing.T) {
 	files := managedFiles(`{"runtime":"native","entry":"bin/native"}`)
 	files["bin/native"] = "fixture"
 	source := writePackage(t, files)
-	if err := os.Chmod(filepath.Join(source, "bin/native"), 0700); err != nil {
+	if err := os.Chmod(filepath.Join(source, "bin/native"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	installation, release = installPackage(t, r, source)

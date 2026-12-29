@@ -156,7 +156,7 @@ func TestProductionACPAgent(t *testing.T) {
 
 		session := open(t, ctx, conn, workspace)
 		padded := filepath.Join(t.TempDir(), "workspace ")
-		if err := os.Mkdir(padded, 0700); err != nil {
+		if err := os.Mkdir(padded, 0o700); err != nil {
 			t.Fatal(err)
 		}
 		listOnly := open(t, ctx, conn, padded)

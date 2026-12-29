@@ -43,7 +43,7 @@ func TestRuntimeRejectedToolSurvivesFollowingCallsAndHistoryReads(t *testing.T) 
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			stores, r, ctx, home := newSessionStateE2ERuntime(t, &test)
-			if err := os.WriteFile(filepath.Join(home, "input.txt"), []byte("content"), 0600); err != nil {
+			if err := os.WriteFile(filepath.Join(home, "input.txt"), []byte("content"), 0o600); err != nil {
 				t.Fatal(err)
 			}
 			session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{WorkspaceID: testWorkspaceID(t, r.api, home), Title: test.name}}, fixtureCommandKey("session")).(*protocol.SessionInfo)
@@ -145,7 +145,7 @@ func TestToolRefusalCrashHelper(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(target, []byte(session.ID), 0600); err != nil {
+	if err := os.WriteFile(target, []byte(session.ID), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := api.command[*protocol.EffectiveMode](ctx, "policy.setPlanMode", protocol.SetPlanModeRequest{SessionID: session.ID, Version: reviewedMode(t, api, session.ID).Version, Enabled: true}); err != nil {
