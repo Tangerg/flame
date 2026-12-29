@@ -30,9 +30,9 @@ func (e *Endpoint) authorizeBrowser(ctx context.Context, name Name, params any) 
 		}
 		return ctx, nil
 	case protocol.AcquireComponentRequest:
-		return ctx, browserError(e.target.PluginBrowser.Authenticate(ctx, framehost.RealmID(in.RealmID)))
+		return ctx, wireBrowserError(e.target.PluginBrowser.Authenticate(ctx, framehost.RealmID(in.RealmID)))
 	case protocol.SealRealmRequest:
-		return ctx, browserError(e.target.PluginBrowser.Authenticate(ctx, framehost.RealmID(in.RealmID)))
+		return ctx, wireBrowserError(e.target.PluginBrowser.Authenticate(ctx, framehost.RealmID(in.RealmID)))
 	}
 	if _, preparing := credentials.Preparation(); preparing && name == PluginsAsset {
 		return ctx, nil
@@ -270,7 +270,7 @@ func (h *handler) requireTaskWorkspace(ctx context.Context, workspaceID string) 
 	}
 	state, err := h.TaskWorktrees.Classify(location)
 	if err != nil {
-		return taskWorktreeError(err)
+		return wireTaskWorktreeError(err)
 	}
 	if state != workspace.Ready {
 		return protocol.ErrAudienceForbidden

@@ -52,7 +52,7 @@ func (h *handler) admitStart(ctx context.Context, in protocol.StartRunRequest, i
 		}
 		info, err := h.Sessions.Info(ctx, id)
 		if err != nil {
-			return wireSessionErr(err)
+			return wireSessionError(err)
 		}
 		if info.HistoryID != target.HistoryID {
 			return protocol.ErrHistoryChanged
@@ -98,7 +98,7 @@ func (h *handler) admitStart(ctx context.Context, in protocol.StartRunRequest, i
 		}
 	}
 	if _, err := h.RunOpenings.Start(opening, command); err != nil {
-		return wireRunStartErr(err)
+		return wireRunStartError(err)
 	}
 	return nil
 }
@@ -179,18 +179,18 @@ func (h *handler) decodeRunInput(ctx context.Context, blocks []protocol.InputBlo
 	return input, nil
 }
 
-func inputError(err error) error {
+func inputFailure(err error) (protocol.Failure, bool) {
 	if input, ok := errors.AsType[*runs.InputBlockError](err); ok {
-		return protocol.NewFailure(protocol.ErrInputInvalid, fmt.Sprintf("input[%d]: %s", input.Index, input.Detail), err)
+		return protocol.NewFailure(protocol.ErrInputInvalid, fmt.Sprintf("input[%d]: %s", input.Index, input.Detail), err), true
 	}
 	if errors.Is(err, runs.ErrInputRequired) || errors.Is(err, runs.ErrUnsupportedMedia) {
-		return protocol.NewFailure(protocol.ErrInputInvalid, "input must contain supported content", err)
+		return protocol.NewFailure(protocol.ErrInputInvalid, "input must contain supported content", err), true
 	}
-	return nil
+	return nil, false
 }
 
-func wireRunStartErr(err error) error {
-	if invalid := inputError(err); invalid != nil {
+func wireRunStartError(err error) error {
+	if invalid, known := inputFailure(err); known {
 		return invalid
 	}
 	if errors.Is(err, runs.ErrIsolationUnavailable) {
@@ -199,10 +199,10 @@ func wireRunStartErr(err error) error {
 	if errors.Is(err, session.ErrBindingInvalid) {
 		return protocol.ErrBindingInvalid
 	}
-	if unavailable := modelSelectionProblem(err); unavailable != nil {
+	if unavailable, known := modelSelectionFailure(err); known {
 		return unavailable
 	}
-	if invalid := hookConfigurationProblem(err); invalid != nil {
+	if invalid, known := hookConfigurationFailure(err); known {
 		return invalid
 	}
 	if refusal, ok := errors.AsType[*runs.PromptRejectedError](err); ok {
@@ -218,7 +218,7 @@ func wireRunStartErr(err error) error {
 	case errors.Is(err, runs.ErrOpeningChanged):
 		return protocol.ErrConditionStale
 	case errors.Is(err, sessions.ErrUnresolvedHistory):
-		return wireSessionErr(err)
+		return wireSessionError(err)
 	case errors.Is(err, sessions.ErrMaintenancePending):
 		return protocol.ErrSessionBusy
 	case errors.Is(err, sessions.ErrHistoryChanged):
@@ -249,7 +249,7 @@ func wireRunStartErr(err error) error {
 	case errors.Is(err, project.ErrNotFound):
 		return protocol.ErrNotFound
 	default:
-		return mapModelError(err)
+		return wireModelError(err)
 	}
 }
 

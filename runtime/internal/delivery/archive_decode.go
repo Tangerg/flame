@@ -50,12 +50,12 @@ func loadArchive(data []byte) (protocol.Archive, error) {
 		return art, protocol.ErrArchiveInvalid
 	}
 	if err := protocol.DecodeWire(data, &art); err != nil {
-		return art, archiveFailure(header.Revision, err)
+		return art, wireArchiveError(header.Revision, err)
 	}
 	return art, nil
 }
 
-func archiveFailure(revision string, err error) error {
+func wireArchiveError(revision string, err error) error {
 	kind := protocol.ErrArchiveInvalid
 	if revision != protocol.Version {
 		kind = protocol.ErrArchiveRevision

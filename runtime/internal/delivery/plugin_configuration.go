@@ -45,5 +45,5 @@ func (h *handler) commitPluginConfiguration(ctx context.Context, in protocol.Con
 		slices.SortFunc(violations, func(a, b protocol.FieldError) int { return cmp.Compare(a.Field, b.Field) })
 		return protocol.InvalidParameters(&protocol.ConstraintError{Fields: violations})
 	}
-	return directoryError(protocol.ErrConfigInvalid, h.Plugins.Configure(ctx, plugins.InstallationTarget{ID: id, Version: in.Version}, digest, changes, o.installation()))
+	return wireDirectoryError(protocol.ErrConfigInvalid, h.Plugins.Configure(ctx, plugins.InstallationTarget{ID: id, Version: in.Version}, digest, changes, o.installation()))
 }

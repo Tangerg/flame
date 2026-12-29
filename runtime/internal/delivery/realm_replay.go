@@ -42,22 +42,22 @@ func registerRealmCommand[P, T any](registry *Registry, name Name, goName string
 		}
 		var recorded storedOutcome
 		if err := decodeStoredJSON(payload, &recorded); err != nil {
-			return failed(projectError(err))
+			return failed(toFailure(err))
 		}
 		if recorded.Problem != nil {
 			return call.result(ctx, payload, nil)
 		}
 		var expected protocol.Ref
 		if err := decodeStoredJSON(recorded.Value, &expected); err != nil {
-			return failed(projectError(err))
+			return failed(toFailure(err))
 		}
 		if value == nil {
 			if err := invoke(); err != nil {
-				return failed(projectError(err))
+				return failed(toFailure(err))
 			}
 		}
 		if actual, ok := realmReference(value); !ok || actual != expected {
-			return failed(projectError(protocol.ErrRecoveryRequired))
+			return failed(toFailure(protocol.ErrRecoveryRequired))
 		}
 		return protocol.OperationResult{Value: value}
 	})

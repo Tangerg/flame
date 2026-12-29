@@ -26,7 +26,7 @@ func (h *handler) GetSessionApprovalMode(ctx context.Context, in protocol.GetSes
 	}
 	policy, err := h.Approvals.Policy(ctx, id)
 	if err != nil {
-		return nil, wireSessionErr(err)
+		return nil, wireSessionError(err)
 	}
 	return presentEffectiveMode(policy, in.SessionID), nil
 }
@@ -43,7 +43,7 @@ func (h *handler) commitPlanMode(ctx context.Context, in protocol.SetPlanModeReq
 		return protocol.NewFailure(protocol.ErrInvalidParams, "version is required")
 	}
 	err = h.Approvals.SetPlanMode(ctx, id, in.Version, in.Enabled, h.Sessions.ClaimIdleSession, reply)
-	return wireSessionMutationErr(wirePolicyErr(err), id)
+	return wireSessionMutationError(wirePolicyError(err), id)
 }
 
 func (h *handler) commitApprovalMode(ctx context.Context, in protocol.SetApprovalModeRequest, outcome atomicOutcome) error {
@@ -54,10 +54,10 @@ func (h *handler) commitApprovalMode(ctx context.Context, in protocol.SetApprova
 	if !ok || in.Version == "" {
 		return protocol.NewFailure(protocol.ErrInvalidParams, "mode and version are required")
 	}
-	return wirePolicyErr(h.Approvals.SetDefaultMode(ctx, in.Version, mode, reply))
+	return wirePolicyError(h.Approvals.SetDefaultMode(ctx, in.Version, mode, reply))
 }
 
-func wirePolicyErr(err error) error {
+func wirePolicyError(err error) error {
 	if errors.Is(err, approvals.ErrVersionConflict) {
 		return protocol.NewFailure(protocol.ErrVersionConflict, "approval policy changed after review", err)
 	}

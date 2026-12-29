@@ -44,7 +44,7 @@ func (h *handler) replayFork(ctx context.Context, in protocol.Confirmation, call
 			err = h.Sessions.Fork(ctx, spec, atomicWriteReply(outcome.complete, func(tx context.Context, child sessions.ForkResult) ([]byte, error) {
 				return encodeFork(tx, h.Store, child, call.method)
 			}))
-			return forkError(err)
+			return wireForkError(err)
 		})
 	}
 	submission := call.workflow()
@@ -61,12 +61,12 @@ func (h *handler) replayFork(ctx context.Context, in protocol.Confirmation, call
 		}
 		source, err := h.WorkspaceDiscovery.ResolveRepository(ctx, intent.TargetID)
 		if err != nil {
-			return historyError(wireWorkspaceError(err))
+			return wireBoundaryError(wireWorkspaceError(err))
 		}
 		if err := h.checkCheckoutRevision(ctx, source.Workspace.ID(), intent.CheckoutRevision); err != nil {
-			return historyError(err)
+			return wireBoundaryError(err)
 		}
-		return forkError(h.WorktreeForks.Fork(ctx, spec, source.Workspace, intent.Task, submission))
+		return wireForkError(h.WorktreeForks.Fork(ctx, spec, source.Workspace, intent.Task, submission))
 	}, encodeAcknowledgement)
 	return call.result(ctx, payload, err)
 }
@@ -107,11 +107,11 @@ func encodeFork(tx context.Context, content operation.ContentStore, result sessi
 	return encodeAtomicResult(method, &protocol.Forked{Session: child, Source: protocol.SessionKey{SessionID: parent, HistoryID: origin.HistoryID}, ThroughRunID: origin.ThroughRunID.String(), Remap: mapping})
 }
 
-func forkError(err error) error {
+func wireForkError(err error) error {
 	switch {
 	case errors.Is(err, session.ErrBindingInvalid), errors.Is(err, project.ErrNotFound):
 		return protocol.ErrBindingInvalid
 	default:
-		return historyError(err)
+		return wireBoundaryError(err)
 	}
 }

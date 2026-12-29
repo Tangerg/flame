@@ -41,7 +41,7 @@ func (h *handler) PreviewHistory(ctx context.Context, in protocol.HistoryProposa
 		}
 		draft, err := h.sessionDestination(ctx, *in.Destination)
 		if err != nil {
-			return nil, historyError(err)
+			return nil, wireBoundaryError(err)
 		}
 		selection.SourceVersion = in.SourceVersion
 		selection.Destination = &draft
@@ -49,7 +49,7 @@ func (h *handler) PreviewHistory(ctx context.Context, in protocol.HistoryProposa
 	}
 	review, err := h.Sessions.ReviewHistory(ctx, selection)
 	if err != nil {
-		return nil, historyError(err)
+		return nil, wireBoundaryError(err)
 	}
 	intent.Through = review.Through
 	intent.Source = review.Basis
@@ -61,7 +61,7 @@ func (h *handler) PreviewHistory(ctx context.Context, in protocol.HistoryProposa
 		intent.TargetID = review.Workspace.ID()
 		comparison, observed, err := h.comparison(ctx, intent.TargetID, protocol.CompareAll)
 		if err != nil {
-			return nil, historyError(err)
+			return nil, wireBoundaryError(err)
 		}
 		if observed == nil {
 			return nil, protocol.ErrBoundaryInvalid
@@ -102,18 +102,18 @@ func (h *handler) PreviewHistory(ctx context.Context, in protocol.HistoryProposa
 func (h *handler) previewForkTree(ctx context.Context, intent *historyIntent) (*protocol.ForkCheckout, error) {
 	source, err := h.WorkspaceDiscovery.ResolveRepository(ctx, intent.TargetID)
 	if err != nil {
-		return nil, historyError(wireWorkspaceError(err))
+		return nil, wireBoundaryError(wireWorkspaceError(err))
 	}
 	checkout, err := h.checkout(ctx, protocol.WorkspaceRequest{WorkspaceID: source.Workspace.ID()})
 	if err != nil {
-		return nil, historyError(err)
+		return nil, wireBoundaryError(err)
 	}
 	if checkout == nil {
 		return nil, protocol.ErrBoundaryInvalid
 	}
 	tree, approval, err := h.TaskWorktrees.ReviewFork(ctx, source.Workspace, "")
 	if err != nil {
-		return nil, historyError(err)
+		return nil, wireBoundaryError(err)
 	}
 	patch, err := h.publishSessionContent(ctx, intent.Proposal.SessionKey, protocol.ContentResult, "worktree.patch", "text/x-diff", []byte(tree.Patch))
 	if err != nil {
@@ -128,7 +128,9 @@ func (h *handler) previewForkTree(ctx context.Context, intent *historyIntent) (*
 	}, nil
 }
 
-func historyError(err error) error {
+// wireBoundaryError is for a rollback or a fork, which start from a point in the
+// history.
+func wireBoundaryError(err error) error {
 	switch {
 	case errors.Is(err, transcript.ErrRunNotFound), errors.Is(err, transcript.ErrNotRoot):
 		return protocol.ErrBoundaryInvalid
@@ -143,7 +145,7 @@ func historyError(err error) error {
 	case errors.Is(err, sessions.ErrCheckpointConflict):
 		return protocol.ErrWorkspaceChanged
 	default:
-		err = restoreError(taskWorktreeError(err))
+		err = wireRestoreError(wireTaskWorktreeError(err))
 		switch {
 		case errors.Is(err, protocol.ErrBindingInvalid), errors.Is(err, protocol.ErrIsolationUnavailable):
 			return protocol.ErrInvalidParams

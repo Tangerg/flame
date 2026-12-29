@@ -88,7 +88,7 @@ func (h *handler) GetPluginRelease(ctx context.Context, in protocol.ReleaseID) (
 func (h *handler) ListPluginCatalog(ctx context.Context, in protocol.ListPluginCatalogRequest) (*protocol.Page[protocol.CatalogEntry], error) {
 	entries, err := h.Plugins.Catalog(ctx, in.CatalogID, in.Search)
 	if err != nil {
-		return nil, directoryError(protocol.ErrInvalidParams, err)
+		return nil, wireDirectoryError(protocol.ErrInvalidParams, err)
 	}
 	return catalogPage(ctx, h, presentAll(entries, func(entry plugins.CatalogEntry) protocol.CatalogEntry {
 		return protocol.CatalogEntry{PluginLabel: protocol.PluginLabel(entry.Label), CatalogID: entry.Source.CatalogID, EntryID: entry.Source.EntryID, Name: entry.Name, Version: entry.Version, SHA256: entry.Source.SHA256.String()}
@@ -154,9 +154,9 @@ var directoryProblems = []struct {
 	{plugin.ErrUnavailable, protocol.ErrReleaseUnavailable},
 }
 
-// directoryError tells why a command about the plugin directory failed. The
+// wireDirectoryError tells why a command about the plugin directory failed. The
 // refused kind says what a refusal is about.
-func directoryError(refused protocol.ProblemKind, err error) error {
+func wireDirectoryError(refused protocol.ProblemKind, err error) error {
 	if refusal, found := errors.AsType[*plugin.Refusal](err); found {
 		return protocol.NewFailure(refused, refusal.Reason(), err)
 	}
@@ -179,7 +179,7 @@ func (h *handler) commitPluginInstall(ctx context.Context, in protocol.InstallPl
 	if err == nil {
 		err = h.Plugins.Install(ctx, plugins.InstallRequest{PackageInput: input, RequireIsolation: in.Isolated != nil && *in.Isolated}, o.installation())
 	}
-	return directoryError(protocol.ErrPackageInvalid, err)
+	return wireDirectoryError(protocol.ErrPackageInvalid, err)
 }
 
 func (h *handler) commitPluginStage(ctx context.Context, in protocol.StagePluginRequest, o atomicOutcome) error {
@@ -191,7 +191,7 @@ func (h *handler) commitPluginStage(ctx context.Context, in protocol.StagePlugin
 	if err == nil {
 		err = h.Plugins.Stage(ctx, plugins.InstallationTarget{ID: id, Version: in.Version}, input, o.installation())
 	}
-	return directoryError(protocol.ErrPackageInvalid, err)
+	return wireDirectoryError(protocol.ErrPackageInvalid, err)
 }
 
 func (h *handler) commitPluginSelection(ctx context.Context, in protocol.SelectPluginRequest, o atomicOutcome) error {
@@ -199,7 +199,7 @@ func (h *handler) commitPluginSelection(ctx context.Context, in protocol.SelectP
 	if err == nil {
 		err = h.Plugins.Select(ctx, plugins.InstallationTarget{ID: id, Version: in.Version}, digest, o.installation())
 	}
-	return directoryError(protocol.ErrConfigInvalid, err)
+	return wireDirectoryError(protocol.ErrConfigInvalid, err)
 }
 
 func (h *handler) commitPluginManagement(ctx context.Context, in protocol.SetPluginManagementRequest, o atomicOutcome) error {
@@ -207,7 +207,7 @@ func (h *handler) commitPluginManagement(ctx context.Context, in protocol.SetPlu
 	if err != nil {
 		return err
 	}
-	return directoryError(protocol.ErrInvalidParams, h.Plugins.SetManagement(ctx, plugins.InstallationTarget{ID: id, Version: in.Version}, digest, plugin.Management(in.Management), o.installation()))
+	return wireDirectoryError(protocol.ErrInvalidParams, h.Plugins.SetManagement(ctx, plugins.InstallationTarget{ID: id, Version: in.Version}, digest, plugin.Management(in.Management), o.installation()))
 }
 
 func (h *handler) commitPluginReleaseTracking(ctx context.Context, in protocol.SetPluginReleaseTrackingRequest, o atomicOutcome) error {
@@ -222,7 +222,7 @@ func (h *handler) commitPluginReleaseTracking(ctx context.Context, in protocol.S
 			return protocol.ErrSourceUntrusted
 		}
 	}
-	return directoryError(protocol.ErrInvalidParams, h.Plugins.SetReleaseTracking(ctx, plugins.InstallationTarget{ID: id, Version: in.Version}, digest, catalog, o.installation()))
+	return wireDirectoryError(protocol.ErrInvalidParams, h.Plugins.SetReleaseTracking(ctx, plugins.InstallationTarget{ID: id, Version: in.Version}, digest, catalog, o.installation()))
 }
 
 func (h *handler) commitPluginEnablement(ctx context.Context, in protocol.SetPluginEnablementRequest, o atomicOutcome) error {
@@ -230,7 +230,7 @@ func (h *handler) commitPluginEnablement(ctx context.Context, in protocol.SetPlu
 	if err == nil {
 		err = h.Plugins.SetEnablement(ctx, plugins.InstallationTarget{ID: id, Version: in.Version}, digest, in.Enabled, o.installation())
 	}
-	return directoryError(protocol.ErrConfigInvalid, err)
+	return wireDirectoryError(protocol.ErrConfigInvalid, err)
 }
 
 func (h *handler) commitPluginUninstall(ctx context.Context, in protocol.UninstallPluginRequest, o atomicOutcome) error {
@@ -241,5 +241,5 @@ func (h *handler) commitPluginUninstall(ctx context.Context, in protocol.Uninsta
 	reply := atomicReply(o.complete, func(struct{}) ([]byte, error) {
 		return encodeAtomicResult(o.method, &protocol.Removed{ID: in.InstallationID, RemovedAt: time.Now().UTC()})
 	})
-	return directoryError(protocol.ErrInvalidParams, h.Plugins.Uninstall(ctx, plugins.InstallationTarget{ID: id, Version: in.Version}, reply))
+	return wireDirectoryError(protocol.ErrInvalidParams, h.Plugins.Uninstall(ctx, plugins.InstallationTarget{ID: id, Version: in.Version}, reply))
 }

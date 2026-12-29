@@ -62,14 +62,14 @@ func (r *Registry) admittedRun(record operation.CommandEvidence) *Method {
 
 func (m *Method) runResult(scope, key string, record operation.CommandEvidence) protocol.OperationResult {
 	if contract.admittedRun(record) != m {
-		return failed(projectError(operation.ErrOutcomeConflict))
+		return failed(toFailure(operation.ErrOutcomeConflict))
 	}
 	if record.Removed {
-		return failed(protocol.WithRegistration(projectError(protocol.ErrHistoryChanged), true))
+		return failed(protocol.WithRegistration(toFailure(protocol.ErrHistoryChanged), true))
 	}
 	value, err := m.run.result(record)
 	if err != nil {
-		return failed(projectError(err))
+		return failed(toFailure(err))
 	}
 	return protocol.OperationResult{Receipt: m.runReceipt(scope, key, record), Value: value}
 }

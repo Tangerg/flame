@@ -23,7 +23,7 @@ func (h *handler) ListRules(ctx context.Context, in protocol.ListRulesRequest) (
 		return nil, protocol.ErrInvalidParams
 	}
 	if err != nil {
-		return nil, wireSessionErr(err)
+		return nil, wireSessionError(err)
 	}
 	rows := make([]protocol.Rule, 0, len(rules))
 	for _, r := range rules {
@@ -122,12 +122,12 @@ func (h *handler) commitRule(ctx context.Context, in protocol.PutRuleRequest, ou
 	}
 	if scope == approval.ScopeWorkspace {
 		if _, err = h.WorkspaceDiscovery.Require(ctx, binding.Key()); err != nil {
-			return workspaceTargetError(err, protocol.ErrRuleInvalid)
+			return wireWorkspaceTargetError(err, protocol.ErrRuleInvalid)
 		}
 	}
 	if subject.WorkspaceID != "" && scope != approval.ScopeWorkspace {
 		if _, err = h.WorkspaceDiscovery.Require(ctx, subject.WorkspaceID); err != nil {
-			return workspaceTargetError(err, protocol.ErrRuleInvalid)
+			return wireWorkspaceTargetError(err, protocol.ErrRuleInvalid)
 		}
 	}
 	change := approvals.RuleChange{Tool: covered, Subject: subject, Scope: binding, Decision: decision, ExpiresAt: in.Spec.ExpiresAt}
@@ -159,6 +159,6 @@ func wireRuleError(err error) error {
 	case errors.Is(err, approval.ErrSourceAuthorityChanged):
 		return protocol.ErrSourceChanged
 	default:
-		return wireSessionErr(err)
+		return wireSessionError(err)
 	}
 }

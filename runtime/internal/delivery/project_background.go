@@ -34,7 +34,7 @@ func (h *handler) GetProjectBackground(ctx context.Context, in protocol.GetBackg
 	}
 	state, err := h.Projects.Background(ctx, id, position, limit)
 	if err != nil {
-		return nil, wireProjectErr(wirePageError(err))
+		return nil, wireProjectError(wirePageError(err))
 	}
 	recent := make([]protocol.BackgroundRun, 0, len(state.Recent.Rows))
 	for _, item := range state.Recent.Rows {
@@ -81,7 +81,7 @@ func (h *handler) commitProjectBackground(ctx context.Context, in protocol.SetBa
 	if policy.Validate() != nil {
 		return protocol.ErrVersionConflict
 	}
-	return wireProjectErr(h.Projects.SetBackground(ctx, id, policy, reply))
+	return wireProjectError(h.Projects.SetBackground(ctx, id, policy, reply))
 }
 
 func presentBackgroundPolicy(value project.BackgroundPolicy) protocol.BackgroundPolicy {

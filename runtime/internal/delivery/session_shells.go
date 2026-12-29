@@ -40,7 +40,7 @@ func (h *handler) shellSession(ctx context.Context, id string) (identity.Session
 		return sessionID, err
 	}
 	_, err = h.Sessions.Get(ctx, sessionID)
-	return sessionID, wireSessionErr(err)
+	return sessionID, wireSessionError(err)
 }
 
 func (h *handler) ListShells(ctx context.Context, in protocol.ListShellsRequest) (*protocol.Page[protocol.Shell], error) {

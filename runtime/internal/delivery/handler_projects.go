@@ -10,7 +10,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func wireProjectErr(err error) error {
+func wireProjectError(err error) error {
 	switch {
 	case errors.Is(err, project.ErrNotFound):
 		return protocol.ErrNotFound
@@ -46,13 +46,13 @@ func (h *handler) GetProject(ctx context.Context, in protocol.GetProjectRequest)
 	}
 	value, err := h.Projects.Get(ctx, id)
 	if err != nil {
-		return nil, wireProjectErr(err)
+		return nil, wireProjectError(err)
 	}
 	return presentProject(value), nil
 }
 
 func (h *handler) commitCreateProject(ctx context.Context, in protocol.CreateProjectRequest, outcome atomicOutcome) error {
-	return wireProjectErr(h.Projects.Create(ctx, in.Name, in.Instructions, outcome.project()))
+	return wireProjectError(h.Projects.Create(ctx, in.Name, in.Instructions, outcome.project()))
 }
 
 func (h *handler) commitUpdateProject(ctx context.Context, in protocol.UpdateProjectRequest, outcome atomicOutcome) error {
@@ -64,7 +64,7 @@ func (h *handler) commitUpdateProject(ctx context.Context, in protocol.UpdatePro
 	if err != nil || strconv.FormatUint(revision, 10) != in.Version {
 		return protocol.ErrVersionConflict
 	}
-	return wireProjectErr(h.Projects.Update(ctx, id, revision, project.Patch{
+	return wireProjectError(h.Projects.Update(ctx, id, revision, project.Patch{
 		Name: in.Name, Instructions: in.Instructions, Archived: in.Archived,
 	}, outcome.project()))
 }

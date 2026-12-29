@@ -40,7 +40,7 @@ func waitForStop(ctx context.Context, stop *runs.Cancellation, wait time.Duratio
 	waiting, cancel := context.WithTimeout(ctx, wait)
 	defer cancel()
 	if err := stop.Wait(waiting); err != nil && !errors.Is(err, context.Cause(waiting)) {
-		return protocol.WithRegistration(projectError(wireCancellationError(err)), true)
+		return protocol.WithRegistration(toFailure(wireCancellationError(err)), true)
 	}
 	return nil
 }
@@ -112,7 +112,7 @@ func wireSteerError(err error) error {
 	if errors.Is(err, runs.ErrCommandKeyConflict) {
 		return protocol.ErrKeyConflict
 	}
-	if invalid := inputError(err); invalid != nil {
+	if invalid, known := inputFailure(err); known {
 		return invalid
 	}
 	return wireLiveSegmentError(err)

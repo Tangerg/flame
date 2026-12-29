@@ -48,6 +48,6 @@ func (h *handler) commitAcknowledgement(ctx context.Context, in protocol.Acknowl
 	case errors.Is(err, sessions.ErrMaintenancePending):
 		return protocol.ErrMaintenancePending
 	default:
-		return wireSessionErr(err)
+		return wireSessionError(err)
 	}
 }

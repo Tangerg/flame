@@ -22,7 +22,7 @@ func (h *handler) commitReviseGoal(ctx context.Context, in protocol.ReviseGoalRe
 		return parseErr
 	}
 	caller := h.runCapabilities()
-	return mapGoalErr(h.Goals.UpdateObjective(ctx, target, in.Objective, caller, outcome.goal(in.HistoryID)))
+	return wireGoalError(h.Goals.UpdateObjective(ctx, target, in.Objective, caller, outcome.goal(in.HistoryID)))
 }
 
 func (h *handler) commitClearGoal(ctx context.Context, in protocol.GoalTarget, outcome atomicOutcome) error {
@@ -37,7 +37,7 @@ func (h *handler) commitClearGoal(ctx context.Context, in protocol.GoalTarget, o
 	if err != nil {
 		return err
 	}
-	return mapGoalErr(h.Goals.Clear(ctx, target, reply))
+	return wireGoalError(h.Goals.Clear(ctx, target, reply))
 }
 
 func (h *handler) commitStartGoal(ctx context.Context, in protocol.StartGoalRequest, outcome atomicOutcome) error {
@@ -66,7 +66,7 @@ func (h *handler) commitStartGoal(ctx context.Context, in protocol.StartGoalRequ
 		}
 		command.Selection = selection
 	}
-	return mapGoalErr(h.Goals.Start(ctx, command, outcome.goal(in.HistoryID)))
+	return wireGoalError(h.Goals.Start(ctx, command, outcome.goal(in.HistoryID)))
 }
 
 func (h *handler) GetGoal(ctx context.Context, in protocol.SessionKey) (*protocol.GoalSlot, error) {
@@ -76,7 +76,7 @@ func (h *handler) GetGoal(ctx context.Context, in protocol.SessionKey) (*protoco
 	}
 	slot, err := h.Goals.Slot(ctx, id)
 	if err != nil {
-		return nil, mapGoalErr(err)
+		return nil, wireGoalError(err)
 	}
 	if slot.HistoryID != in.HistoryID {
 		return nil, protocol.ErrHistoryChanged
@@ -89,7 +89,7 @@ func (h *handler) commitStopGoal(ctx context.Context, in protocol.GoalTarget, ou
 	if err != nil {
 		return err
 	}
-	return mapGoalErr(h.Goals.Stop(ctx, target, outcome.goal(in.HistoryID)))
+	return wireGoalError(h.Goals.Stop(ctx, target, outcome.goal(in.HistoryID)))
 }
 
 func (h *handler) commitResumeGoal(ctx context.Context, in protocol.GoalTarget, outcome atomicOutcome) error {
@@ -98,7 +98,7 @@ func (h *handler) commitResumeGoal(ctx context.Context, in protocol.GoalTarget, 
 		return parseErr
 	}
 	caller := h.runCapabilities()
-	return mapGoalErr(h.Goals.Resume(ctx, target, caller, outcome.goal(in.HistoryID)))
+	return wireGoalError(h.Goals.Resume(ctx, target, caller, outcome.goal(in.HistoryID)))
 }
 
 func goalTargetParameter(in protocol.GoalTarget) (goalref.Target, error) {
@@ -123,19 +123,19 @@ func (o atomicOutcome) goal(historyID string) operation.Reply[goal.Goal] {
 	})
 }
 
-func mapGoalErr(err error) error {
+func wireGoalError(err error) error {
 	if err == nil {
 		return nil
 	}
 	if uncovered, ok := errors.AsType[*run.InsufficientCapabilitiesError](err); ok {
 		return capabilityGap(uncovered.Missing)
 	}
-	if unavailable := modelSelectionProblem(err); unavailable != nil {
+	if unavailable, known := modelSelectionFailure(err); known {
 		return unavailable
 	}
 	switch {
 	case errors.Is(err, sessions.ErrUnresolvedHistory), errors.Is(err, sessions.ErrMaintenancePending), errors.Is(err, project.ErrArchived):
-		return wireRunStartErr(err)
+		return wireRunStartError(err)
 	case errors.Is(err, goals.ErrNoSession):
 		return protocol.ErrNotFound
 	case errors.Is(err, sessions.ErrHistoryChanged):
@@ -155,7 +155,7 @@ func mapGoalErr(err error) error {
 	case errors.Is(err, goal.ErrObjectiveRequired), flamemodel.IsInvalid(err):
 		return protocol.NewFailure(protocol.ErrInvalidParams, err.Error(), err)
 	default:
-		return providerFailure(mapModelError(err), protocol.ErrPluginRefused)
+		return wirePluginProviderError(wireModelError(err), protocol.ErrPluginRefused)
 	}
 }
 

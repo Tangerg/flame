@@ -36,7 +36,7 @@ func (h *handler) GetPluginContract(ctx context.Context, in protocol.GetPluginCo
 	}
 	contract, err := h.Plugins.Contract(ctx, source)
 	if err != nil {
-		return nil, bindingError(err, protocol.ErrContractInvalid)
+		return nil, wireBindingError(err, protocol.ErrContractInvalid)
 	}
 	reason := ""
 	if !allowsProfessionalCalls(ctx) || !componentAllowsSource(ctx, in.Source) {
@@ -184,9 +184,9 @@ func pluginResult(target protocol.InvocationTarget, result framevalue.JSON, err 
 	}
 }
 
-// providerFailure presents a failure that a plugin settled on while it served
+// wirePluginProviderError presents a failure that a plugin settled on while it served
 // one of Runtime's own methods. Any other error stays as it is.
-func providerFailure(err error, refused protocol.ProblemKind) error {
+func wirePluginProviderError(err error, refused protocol.ProblemKind) error {
 	if refusal, ok := frame.RefusalOf(err); ok {
 		return protocol.NewFailure(refused, refusal.Message, err)
 	}
@@ -246,7 +246,7 @@ func (e *Endpoint) executePlugin(ctx context.Context, method *Method, in protoco
 		} else if err == nil {
 			reply.Value = value
 		} else {
-			problem := projectError(err).Problem()
+			problem := toFailure(err).Problem()
 			reply.Failure = &problem
 		}
 		yield(protocol.PluginStreamEvent{Result: reply}, nil)
@@ -324,10 +324,10 @@ func (h *handler) authorizePluginTarget(ctx context.Context, target framecall.Ta
 			return protocol.ErrTargetInvalid
 		}
 		if _, err := h.Sessions.Info(ctx, session); err != nil {
-			if errors.Is(wireSessionErr(err), protocol.ErrNotFound) {
+			if errors.Is(wireSessionError(err), protocol.ErrNotFound) {
 				return protocol.ErrTargetInvalid
 			}
-			return wireSessionErr(err)
+			return wireSessionError(err)
 		}
 	}
 	return nil

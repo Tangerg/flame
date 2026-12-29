@@ -61,7 +61,7 @@ func (h *handler) taskWrites() operation.External {
 }
 
 func EncodeTaskRefusal(cause error) ([]byte, error) {
-	return encodeAcknowledgement(taskWorktreeError(cause))
+	return encodeAcknowledgement(wireTaskWorktreeError(cause))
 }
 
 // Every write of a task answers with that task.
@@ -100,7 +100,7 @@ func (h *handler) registerTask(ctx context.Context, payload []byte) (changed boo
 func (h *handler) createTaskWorktree(ctx context.Context, in protocol.CreateTaskRequest, commit operation.CommitPlan) error {
 	source, err := h.WorkspaceDiscovery.Require(ctx, in.SourceID)
 	if err != nil {
-		return comparisonError(err)
+		return wireComparisonError(err)
 	}
 	return h.TaskWorktrees.Create(ctx, source, in.Base, in.Setup, func(ctx context.Context, plan []byte) error {
 		if err := h.checkCheckoutRevision(ctx, in.SourceID, in.Revision); err != nil {
@@ -118,7 +118,7 @@ func (h *handler) ListTasks(ctx context.Context, in protocol.ListTasksRequest) (
 	filter := workspace.TaskFilter{SourceID: in.SourceID, WorkspaceID: in.WorkspaceID, TaskID: in.TaskID}
 	catalog, err := h.TaskWorktrees.List(ctx, filter)
 	if err != nil {
-		return nil, taskWorktreeError(err)
+		return nil, wireTaskWorktreeError(err)
 	}
 	sources := make([]protocol.Workspace, 0, len(catalog.SourceIDs))
 	for id := range catalog.SourceIDs {
@@ -159,7 +159,7 @@ type handoffIntent struct {
 func (h *handler) PreviewTaskHandoff(ctx context.Context, in protocol.TaskKey) (*protocol.Handoff, error) {
 	result, err := h.TaskWorktrees.Preview(ctx, in.TaskID, in.Version)
 	if err != nil {
-		return nil, taskWorktreeError(err)
+		return nil, wireTaskWorktreeError(err)
 	}
 	target := protocol.WorkspaceRequest{WorkspaceID: result.Worktree.SourceID}
 	checkout, err := h.checkout(ctx, target)
@@ -223,7 +223,7 @@ func presentTask(task workspace.TaskWorktree) protocol.TaskTree {
 	return out
 }
 
-func taskWorktreeError(err error) error {
+func wireTaskWorktreeError(err error) error {
 	switch {
 	case errors.Is(err, workspace.ErrTaskWorktreeNotFound):
 		return protocol.ErrNotFound
@@ -242,6 +242,6 @@ func taskWorktreeError(err error) error {
 	case errors.Is(err, workspace.ErrTaskWorktreeInput), errors.Is(err, workspace.ErrWorktreePatchEncoding):
 		return protocol.NewFailure(protocol.ErrInvalidParams, err.Error(), err)
 	default:
-		return comparisonError(err)
+		return wireComparisonError(err)
 	}
 }

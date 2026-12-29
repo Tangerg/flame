@@ -32,7 +32,7 @@ func selectionFromWire(value protocol.SessionModel) (flamemodel.Selection, error
 func (h *handler) ListModels(ctx context.Context, in protocol.ListModelsRequest) (*protocol.Page[protocol.ModelInfo], error) {
 	listed, err := h.Models.ListModels(ctx, in.Provider)
 	if err != nil {
-		return nil, mapModelError(err)
+		return nil, wireModelError(err)
 	}
 	selected := h.Sessions.DefaultModelSelection()
 	out := make([]protocol.ModelInfo, 0, len(listed.Models))
@@ -69,7 +69,7 @@ func supports(c protocol.ModelCapabilities, capability string) bool {
 func (h *handler) GetModelRole(ctx context.Context, in protocol.GetModelRoleRequest) (*protocol.RoleModel, error) {
 	setting, err := h.Models.Role(ctx, models.RoleKind(in.Role))
 	if err != nil {
-		return nil, mapModelError(err)
+		return nil, wireModelError(err)
 	}
 	return presentModelRole(in.Role, setting), nil
 }
@@ -90,10 +90,10 @@ func (h *handler) commitModelRole(ctx context.Context, in protocol.RoleModel, ou
 		return encodeAtomicResult(outcome.method, presentModelRole(in.Role, setting))
 	})
 	err := h.Models.SetRole(ctx, models.RoleKind(in.Role), next, reply)
-	if unavailable := modelSelectionProblem(err); unavailable != nil {
+	if unavailable, known := modelSelectionFailure(err); known {
 		return unavailable
 	}
-	return mapModelError(err)
+	return wireModelError(err)
 }
 
 func presentModelRole(kind protocol.ModelRole, setting modelref.RoleSetting) *protocol.RoleModel {
@@ -104,21 +104,21 @@ func presentModelRole(kind protocol.ModelRole, setting modelref.RoleSetting) *pr
 	return result
 }
 
-// modelSelectionProblem says why the selected model cannot be used, if another
+// modelSelectionFailure says why the selected model cannot be used, if another
 // choice or a change to its provider helps.
-func modelSelectionProblem(err error) error {
+func modelSelectionFailure(err error) (protocol.Failure, bool) {
 	refused, ok := errors.AsType[*models.SelectionError](err)
 	if !ok || refused.Reason() == "" {
-		return nil
+		return nil, false
 	}
 	kind := protocol.ErrModelUnavailable
 	if errors.Is(refused, plugin.ErrUnavailable) && !errors.Is(refused, models.ErrProviderUnsupported) {
 		kind = protocol.ErrPluginUnavailable
 	}
-	return protocol.NewFailure(kind, refused.Reason(), err)
+	return protocol.NewFailure(kind, refused.Reason(), err), true
 }
 
-func mapModelError(err error) error {
+func wireModelError(err error) error {
 	switch {
 	case errors.Is(err, models.ErrProviderChanged):
 		return protocol.ErrSourceChanged

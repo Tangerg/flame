@@ -16,16 +16,16 @@ import (
 func (h *handler) skillRoot(ctx context.Context, id string, unavailable error) (session.Workspace, error) {
 	location, err := h.WorkspaceDiscovery.Require(ctx, id)
 	if err != nil {
-		return session.Workspace{}, workspaceTargetError(err, unavailable)
+		return session.Workspace{}, wireWorkspaceTargetError(err, unavailable)
 	}
 	return location, nil
 }
 
-func skillReadError(err, outside error) error {
+func wireSkillReadError(err, outside error) error {
 	if errors.Is(err, plugin.ErrStale) || errors.Is(err, skills.ErrNotFound) || errors.Is(err, workspace.ErrSkillUnavailable) {
 		return protocol.ErrSourceChanged
 	}
-	return providerFailure(workspaceTargetError(err, outside), protocol.ErrPluginRefused)
+	return wirePluginProviderError(wireWorkspaceTargetError(err, outside), protocol.ErrPluginRefused)
 }
 
 func (h *handler) ListDiscoveredSkills(ctx context.Context, in protocol.DiscoverSkillsRequest) (*protocol.Discovered, error) {
@@ -35,7 +35,7 @@ func (h *handler) ListDiscoveredSkills(ctx context.Context, in protocol.Discover
 	}
 	found, err := h.WorkspaceSkills.List(ctx, root)
 	if err != nil {
-		return nil, skillReadError(err, protocol.ErrWorkspaceUnavailable)
+		return nil, wireSkillReadError(err, protocol.ErrWorkspaceUnavailable)
 	}
 	diagnostics := make([]protocol.SkillIssue, 0, len(found.Diagnostics))
 	for _, d := range found.Diagnostics {
@@ -59,7 +59,7 @@ func (h *handler) GetDiscoveredSkill(ctx context.Context, in protocol.SkillDetai
 	}
 	detail, err := h.WorkspaceSkills.Get(ctx, root, in.SkillID)
 	if err != nil {
-		return nil, skillReadError(err, protocol.ErrPathForbidden)
+		return nil, wireSkillReadError(err, protocol.ErrPathForbidden)
 	}
 	item := presentSkillSummary(detail.SkillSummary)
 	if item.Version != in.Version {
@@ -94,7 +94,7 @@ func (h *handler) ListSkillProposals(ctx context.Context, in protocol.ListSkillP
 	}
 	reviews, err := h.WorkspaceSkills.Reviews(ctx, root, skill.ReviewStatus(in.Status))
 	if err != nil {
-		return nil, skillReadError(err, protocol.ErrNotFound)
+		return nil, wireSkillReadError(err, protocol.ErrNotFound)
 	}
 	out := make([]protocol.SkillProposal, 0, len(reviews))
 	for _, review := range reviews {

@@ -16,7 +16,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func wireSessionErr(err error) error {
+func wireSessionError(err error) error {
 	if errors.Is(err, session.ErrNotFound) {
 		return protocol.ErrNotFound
 	}
@@ -32,19 +32,19 @@ func wireSessionErr(err error) error {
 	if errors.Is(err, sessions.ErrUnresolvedHistory) {
 		return protocol.NewFailure(protocol.ErrEffectUnresolved, "an action in this session may have taken effect; check it first", err)
 	}
-	if wired, ok := workspaceFailure(err); ok {
-		return wired
+	if unusable, known := workspaceFailure(err); known {
+		return unusable
 	}
 	if errors.Is(err, session.ErrRevisionConflict) {
 		return protocol.NewFailure(protocol.ErrVersionConflict, "the session changed after it was read", err)
 	}
-	if unavailable := modelSelectionProblem(err); unavailable != nil {
+	if unavailable, known := modelSelectionFailure(err); known {
 		return unavailable
 	}
 	if flamemodel.IsInvalid(err) {
 		return protocol.NewFailure(protocol.ErrInvalidParams, err.Error(), err)
 	}
-	return dependencyError(err)
+	return wireDependencyError(err)
 }
 
 func (h *handler) ListSessions(ctx context.Context, q protocol.ListSessionsRequest) (*protocol.Page[protocol.SessionCard], error) {
@@ -82,7 +82,7 @@ func (h *handler) GetSession(ctx context.Context, in protocol.GetSessionRequest)
 	}
 	view, err := h.Sessions.Info(ctx, sessionID)
 	if err != nil {
-		return nil, wireSessionErr(err)
+		return nil, wireSessionError(err)
 	}
 	return h.presentInfo(ctx, view)
 }
@@ -151,7 +151,7 @@ func (h *handler) commitCreateSession(ctx context.Context, in protocol.CreateSes
 	if err != nil {
 		return err
 	}
-	return wireSessionErr(h.Sessions.Create(ctx, draft, reply))
+	return wireSessionError(h.Sessions.Create(ctx, draft, reply))
 }
 
 func (h *handler) sessionDraft(ctx context.Context, in protocol.CreateSessionRequest) (session.Draft, error) {
@@ -202,7 +202,7 @@ func (h *handler) commitDeleteSession(ctx context.Context, in protocol.DeleteSes
 	if errors.Is(err, sessions.ErrHistoryChanged) {
 		return protocol.ErrHistoryChanged
 	}
-	return wireSessionMutationErr(err, id)
+	return wireSessionMutationError(err, id)
 }
 
 func presentDefaults(value session.Defaults) protocol.SessionDefaults {
@@ -245,7 +245,7 @@ func (h *handler) commitSessionDefaults(ctx context.Context, in protocol.SetSess
 	if errors.Is(err, session.ErrInvalid) {
 		return protocol.ErrInvalidParams
 	}
-	return wireSessionMutationErr(err, id)
+	return wireSessionMutationError(err, id)
 }
 
 func (h *handler) commitFavorite(ctx context.Context, in protocol.SetFavoriteRequest, outcome atomicOutcome) error {
@@ -258,7 +258,7 @@ func (h *handler) commitFavorite(ctx context.Context, in protocol.SetFavoriteReq
 		return encodeAtomicResult(outcome.method, &preferences)
 	})
 	err = h.Sessions.SetFavorite(ctx, id, sessions.Preferences(in.Preferences), reply)
-	return wireSessionMutationErr(err, id)
+	return wireSessionMutationError(err, id)
 }
 
 func (h *handler) commitUpdateSession(ctx context.Context, in protocol.UpdateSessionRequest, outcome atomicOutcome) error {
@@ -305,7 +305,7 @@ func (h *handler) commitUpdateSession(ctx context.Context, in protocol.UpdateSes
 	if errors.Is(err, run.ErrSessionBusy) {
 		return protocol.ErrBindingLocked
 	}
-	err = wireSessionErr(err)
+	err = wireSessionError(err)
 	if errors.Is(err, protocol.ErrWorkspaceUnavailable) {
 		return protocol.ErrBindingInvalid
 	}
@@ -317,17 +317,17 @@ func (h *handler) sessionWorkspace(ctx context.Context, id string, isolated bool
 		return session.Workspace{}, protocol.ErrIsolationUnavailable
 	}
 	bound, err := h.WorkspaceDiscovery.Require(ctx, id)
-	return bound, wireWorkspaceError(workspaceTargetError(err, protocol.ErrWorkspaceUnavailable))
+	return bound, wireWorkspaceError(wireWorkspaceTargetError(err, protocol.ErrWorkspaceUnavailable))
 }
 
-func wireSessionMutationErr(err error, sessionID identity.SessionID) error {
+func wireSessionMutationError(err error, sessionID identity.SessionID) error {
 	if err == nil {
 		return nil
 	}
 	if errors.Is(err, run.ErrSessionBusy) {
 		return protocol.NewFailure(protocol.ErrSessionBusy, fmt.Sprintf("session %q is busy", sessionID), err)
 	}
-	return wireSessionErr(err)
+	return wireSessionError(err)
 }
 
 func presentSession(entry sessions.CatalogEntry) protocol.Session {

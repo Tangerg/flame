@@ -52,13 +52,13 @@ func matchesCondition(action protocol.Action, condition string) bool {
 }
 
 func unavailableAction(reason error) protocol.Action {
-	return protocol.Action{Reason: projectError(reason).Problem().Code}
+	return protocol.Action{Reason: toFailure(reason).Problem().Code}
 }
 
 func (h *handler) startAction(ctx context.Context, entry sessions.Info) (protocol.Action, runs.OpeningBasis, error) {
 	basis, err := entry.OpeningBasis()
 	if err != nil {
-		err = wireRunStartErr(err)
+		err = wireRunStartError(err)
 		return unavailableAction(err), basis, err
 	}
 	if basis.Isolated && !h.IsolationAvailable {

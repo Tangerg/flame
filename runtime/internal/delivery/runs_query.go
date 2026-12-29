@@ -80,7 +80,7 @@ func (h *handler) ListRuns(ctx context.Context, in protocol.ListRunsRequest) (*p
 		return nil, protocol.ErrHistoryChanged
 	}
 	if err != nil {
-		return nil, wirePageError(wireSessionErr(err))
+		return nil, wirePageError(wireSessionError(err))
 	}
 	return protocol.NewPageWithCursor(h.presentRuns(ctx, page.Rows), h.pageCursor(ctx, page.NextCursor)), nil
 }

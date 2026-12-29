@@ -31,11 +31,11 @@ func (h *handler) comparison(ctx context.Context, directory string, mode protoco
 	}
 	location, err := h.WorkspaceDiscovery.Require(ctx, directory)
 	if err != nil {
-		return out, nil, comparisonError(err)
+		return out, nil, wireComparisonError(err)
 	}
 	value, err := h.WorkspaceVCS.Compare(ctx, location.Path(), kind)
 	if err != nil || value == nil {
-		return out, nil, comparisonError(err)
+		return out, nil, wireComparisonError(err)
 	}
 	if _, err := h.WorkspaceDiscovery.Require(ctx, directory); err != nil {
 		return out, nil, protocol.ErrWorkspaceChanged
@@ -61,8 +61,8 @@ func (h *handler) comparison(ctx context.Context, directory string, mode protoco
 	return out, value, nil
 }
 
-func comparisonError(err error) error {
-	return wireWorkspaceError(workspaceTargetError(err, protocol.ErrWorkspaceChanged))
+func wireComparisonError(err error) error {
+	return wireWorkspaceError(wireWorkspaceTargetError(err, protocol.ErrWorkspaceChanged))
 }
 
 func (h *handler) GetWorkspaceCheckout(ctx context.Context, in protocol.WorkspaceRequest) (*protocol.Checkout, error) {
@@ -80,7 +80,7 @@ func (h *handler) checkout(ctx context.Context, in protocol.WorkspaceRequest) (*
 	}
 	branch, url, err := h.WorkspaceVCS.Upstream(ctx, state.Checkout)
 	if err != nil {
-		return nil, comparisonError(err)
+		return nil, wireComparisonError(err)
 	}
 	return &protocol.Checkout{WorkspaceID: in.WorkspaceID, RepositoryID: state.RepositoryID, Revision: comparison.Revision, Branch: state.Branch, Head: state.Head, Detached: state.Branch == "" && state.Head != "", Linked: state.Linked, Dirty: len(state.Files) > 0, UpstreamBranch: branch, UpstreamURL: url, ObservedAt: time.Now().UTC()}, nil
 }
@@ -257,7 +257,7 @@ func (h *handler) validateReviewLocation(ctx context.Context, key protocol.Sessi
 	}
 	info, err := h.Sessions.Info(ctx, session)
 	if err != nil {
-		return wireSessionErr(err)
+		return wireSessionError(err)
 	}
 	if info.Session.Workspace().ID() != location.Comparison.WorkspaceID {
 		return protocol.ErrLocationInvalid

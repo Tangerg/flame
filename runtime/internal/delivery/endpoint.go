@@ -109,7 +109,7 @@ func (e *Endpoint) invoke(ctx context.Context, name Name, options protocol.Comma
 	}
 	ctx, release, err := e.admit(ctx)
 	if err != nil {
-		return decline(projectError(err))
+		return decline(toFailure(err))
 	}
 	defer func() {
 		if release != nil {
@@ -128,7 +128,7 @@ func (e *Endpoint) invoke(ctx context.Context, name Name, options protocol.Comma
 		return decline(failure)
 	}
 	if err := frame.ContextError(ctx); err != nil {
-		return decline(projectError(err))
+		return decline(toFailure(err))
 	}
 	size, err := parameters.members.RequestBytes(string(name), options)
 	if err != nil {
@@ -137,13 +137,13 @@ func (e *Endpoint) invoke(ctx context.Context, name Name, options protocol.Comma
 	extension := method.Meta.handling == pluginExtension
 	if size > MaxRPCBodyBytes {
 		if extension {
-			return decline(projectError(protocol.ErrOperationLimited))
+			return decline(toFailure(protocol.ErrOperationLimited))
 		}
-		return decline(projectError(protocol.ErrTooLarge))
+		return decline(toFailure(protocol.ErrTooLarge))
 	}
 	ctx, err = e.authorizeBrowser(ctx, name, parameters.value)
 	if err != nil {
-		return decline(projectError(err))
+		return decline(toFailure(err))
 	}
 	if options.IdempotencyNamespace != "" && options.IdempotencyNamespace != e.Scope(ctx) {
 		return decline(protocol.NewFailure(protocol.ErrScopeMismatch, "command scope does not identify this store and caller"))
@@ -154,10 +154,10 @@ func (e *Endpoint) invoke(ctx context.Context, name Name, options protocol.Comma
 		}
 	}
 	if err := method.Meta.checkAudience(ctx); err != nil {
-		return decline(projectError(err))
+		return decline(toFailure(err))
 	}
 	if err := e.target.checkComponentTarget(ctx, name, parameters.members, parameters.value); err != nil {
-		return decline(projectError(err))
+		return decline(toFailure(err))
 	}
 	wait := options.WaitBudget()
 	publicKey := options.IdempotencyKey
@@ -176,7 +176,7 @@ func (e *Endpoint) invoke(ctx context.Context, name Name, options protocol.Comma
 			return e.busyCommand(ctx, method, publicKey, parameters.fingerprint)
 		}
 		if err != nil {
-			return failed(projectError(err))
+			return failed(toFailure(err))
 		}
 		defer releaseKey()
 	}
@@ -185,7 +185,7 @@ func (e *Endpoint) invoke(ctx context.Context, name Name, options protocol.Comma
 		if publicKey != "" {
 			record, found, err := e.target.Store.InspectCommand(ctx, key)
 			if err != nil {
-				return decline(projectError(err))
+				return decline(toFailure(err))
 			}
 			if found {
 				if failure := checkCommandIntent(record, parameters.fingerprint); failure != nil {
@@ -197,7 +197,7 @@ func (e *Endpoint) invoke(ctx context.Context, name Name, options protocol.Comma
 
 		prepared, err := e.target.resolvePlugin(ctx, method.Meta, parameters.value.(protocol.CallPluginRequest), recorded)
 		if err != nil {
-			return decline(projectError(err))
+			return decline(toFailure(err))
 		}
 		method = prepared
 		if failure := validateMethodOptions(method.Meta, options); failure != nil {
@@ -218,7 +218,7 @@ func (e *Endpoint) invoke(ctx context.Context, name Name, options protocol.Comma
 	if method.run != nil {
 		record, err := e.runEvidence(ctx, method, parameters, key, wait, releaseKey)
 		if err != nil {
-			result = failed(projectError(err))
+			result = failed(toFailure(err))
 		} else {
 			result = method.runResult(e.Scope(ctx), publicKey, record)
 		}
@@ -264,7 +264,7 @@ func (e *Endpoint) withReceipt(ctx context.Context, meta MethodMeta, fingerprint
 		return result
 	}
 	if err != nil {
-		return failed(projectError(err))
+		return failed(toFailure(err))
 	}
 	if meta.handling == externalCommand && (result.Failure != nil && !record.External || record.Fingerprint != fingerprint) {
 		return result
@@ -274,7 +274,7 @@ func (e *Endpoint) withReceipt(ctx context.Context, meta MethodMeta, fingerprint
 		result.Receipt.Refs = refs
 	}
 	if result.Receipt.Method != meta.Name.String() || result.Receipt.RequestID == "" {
-		return failed(projectError(operation.ErrOutcomeConflict))
+		return failed(toFailure(operation.ErrOutcomeConflict))
 	}
 	return result
 }
@@ -294,7 +294,7 @@ func (e *Endpoint) commandFailure(ctx context.Context, key string, failure proto
 		return protocol.WithRegistration(failure, false)
 	case errors.Is(failure, protocol.ErrKeyConflict):
 		if record.Retired() {
-			return protocol.WithRegistration(projectError(protocol.ErrCommandRetired), true)
+			return protocol.WithRegistration(toFailure(protocol.ErrCommandRetired), true)
 		}
 		return protocol.WithRegistration(failure, true)
 	case record.Plugin != nil && record.Plugin.Snapshot().Phase.Settled():
@@ -329,7 +329,7 @@ func (e *Endpoint) dispatch(ctx context.Context, method *Method, parameters admi
 		raw = method.invoke(e.target, ctx, parameters.value)
 	}
 	if raw.err != nil {
-		return failed(projectError(raw.err))
+		return failed(toFailure(raw.err))
 	}
 	if err := method.Meta.ValidateResult(raw.value); err != nil {
 		return failed(runtimeProduced("an invalid response", err))
@@ -355,11 +355,11 @@ func (h *handler) validateEvents(ctx context.Context, method MethodMeta, events 
 				return
 			}
 			if err != nil {
-				fail(projectError(err))
+				fail(toFailure(err))
 				return
 			}
 			if err := h.checkComponentAccess(ctx); err != nil {
-				fail(projectError(err))
+				fail(toFailure(err))
 				return
 			}
 			if actual := reflect.TypeOf(event); actual != method.Event {

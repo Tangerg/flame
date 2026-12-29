@@ -45,6 +45,7 @@ func (h *handler) presentInput(ctx context.Context, key protocol.SessionKey, inp
 	return &protocol.InputRecord{Delivery: presentDelivery(input), Blocks: blocks}, nil
 }
 
+// wireHistoryError is for reading the history of a session.
 func wireHistoryError(err error) error {
 	switch {
 	case errors.Is(err, sessions.ErrInputUnavailable):
@@ -52,7 +53,7 @@ func wireHistoryError(err error) error {
 	case errors.Is(err, sessions.ErrHistoryChanged):
 		return protocol.ErrHistoryChanged
 	default:
-		return wireSessionErr(err)
+		return wireSessionError(err)
 	}
 }
 

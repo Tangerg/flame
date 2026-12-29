@@ -58,14 +58,14 @@ func (h *handler) admitResponse(ctx context.Context, in protocol.RespondRunReque
 	}
 	err = h.Runs.Resume(ctx, runs.ResumeCommand{SessionID: set.Root.SessionID(), HistoryID: in.HistoryID, SetVersion: set.Root.RequestVersion,
 		RunID: set.Root.ID(), Responses: responses, Acceptance: &intent, Input: input, CallerCapabilities: caller})
-	return responseError(err)
+	return wireResponseError(err)
 }
 
-func responseError(err error) error {
+func wireResponseError(err error) error {
 	if err == nil {
 		return nil
 	}
-	if invalid := inputError(err); invalid != nil {
+	if invalid, known := inputFailure(err); known {
 		return invalid
 	}
 	if uncovered, ok := errors.AsType[*run.InsufficientCapabilitiesError](err); ok {

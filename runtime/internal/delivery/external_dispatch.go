@@ -28,10 +28,10 @@ func awaitDispatch[T any](ctx context.Context, wait time.Duration, result <-chan
 
 func checkCommandIntent(record operation.CommandEvidence, fingerprint string) protocol.Failure {
 	if record.Retired() {
-		return protocol.WithRegistration(projectError(protocol.ErrCommandRetired), true)
+		return protocol.WithRegistration(toFailure(protocol.ErrCommandRetired), true)
 	}
 	if record.Expired || record.Fingerprint != fingerprint {
-		return protocol.WithRegistration(projectError(protocol.ErrKeyConflict), true)
+		return protocol.WithRegistration(toFailure(protocol.ErrKeyConflict), true)
 	}
 	return nil
 }
@@ -44,7 +44,7 @@ func (e *Endpoint) busyCommand(ctx context.Context, method *Method, publicKey, f
 	key := operation.ScopedKey(ctx, publicKey)
 	record, found, err := e.target.Store.InspectCommand(ctx, key)
 	if err != nil {
-		return failed(projectError(err))
+		return failed(toFailure(err))
 	}
 	if !found {
 		return result
@@ -64,7 +64,7 @@ func (e *Endpoint) observeExternal(ctx context.Context, call keyedCall, paramete
 	key := call.key
 	previous, found, err := e.target.Store.InspectCommand(ctx, key)
 	if err != nil {
-		return failed(projectError(err))
+		return failed(toFailure(err))
 	}
 	if found {
 		if failure := checkCommandIntent(previous, call.fingerprint); failure != nil {
@@ -75,21 +75,21 @@ func (e *Endpoint) observeExternal(ctx context.Context, call keyedCall, paramete
 		}
 		if done := e.target.Store.ActiveDispatch(previous.AwaitedDispatch(key)); done != nil {
 			if _, completed := awaitDispatch(ctx, wait, done); !completed {
-				return failed(projectError(protocol.ErrCommandProcessing))
+				return failed(toFailure(protocol.ErrCommandProcessing))
 			}
 			record, err := e.idempotency.CommittedEvidence(ctx, key)
 			if err != nil {
-				return failed(projectError(err))
+				return failed(toFailure(err))
 			}
 			if len(record.Payload) == 0 {
-				return failed(projectError(protocol.ErrDispatchUnconfirmed))
+				return failed(toFailure(protocol.ErrDispatchUnconfirmed))
 			}
 			return call.result(ctx, record.Payload, nil)
 		}
 	}
 	work, release, err := e.invocations.attach(context.WithoutCancel(ctx))
 	if err != nil {
-		return failed(projectError(err))
+		return failed(toFailure(err))
 	}
 	admitted := make(chan struct{})
 	done := make(chan protocol.OperationResult, 1)
@@ -111,7 +111,7 @@ func (e *Endpoint) observeExternal(ctx context.Context, call keyedCall, paramete
 		defer release()
 		result := call.method.ownedReplay(e.target, ctx, parameters, call)
 		if dispatched && errors.Is(result.Failure, protocol.ErrCommandProcessing) {
-			result = failed(projectError(protocol.ErrDispatchUnconfirmed))
+			result = failed(toFailure(protocol.ErrDispatchUnconfirmed))
 		}
 		if finish != nil {
 			finish()
@@ -126,5 +126,5 @@ func (e *Endpoint) observeExternal(ctx context.Context, call keyedCall, paramete
 	if result, completed := awaitDispatch(ctx, wait, done); completed {
 		return result
 	}
-	return failed(projectError(protocol.ErrCommandProcessing))
+	return failed(toFailure(protocol.ErrCommandProcessing))
 }

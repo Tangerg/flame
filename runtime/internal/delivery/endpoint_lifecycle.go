@@ -96,7 +96,7 @@ func (h *handler) guardComponentStream(parent context.Context, release func()) (
 			case <-pulse.C:
 			}
 			if err := h.checkComponentAccess(ctx); err != nil {
-				cancel(projectError(err))
+				cancel(toFailure(err))
 				return
 			}
 		}
@@ -116,7 +116,7 @@ func streamCancellation(ctx context.Context, kind OperationKind) error {
 	if err == nil || context.Cause(ctx) != errRuntimeStopping {
 		return err
 	}
-	failure := projectError(err)
+	failure := toFailure(err)
 	if kind == OperationSubscription {
 		failure = protocol.NewFailure(protocol.ErrUnavailable, errRuntimeStopping.Error(), err)
 	}

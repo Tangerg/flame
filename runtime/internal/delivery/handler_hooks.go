@@ -14,11 +14,11 @@ import (
 func (h *handler) ListHooks(ctx context.Context, in protocol.WorkspaceRequest) (*protocol.Hooks, error) {
 	location, err := h.WorkspaceDiscovery.Require(ctx, in.WorkspaceID)
 	if err != nil {
-		return nil, workspaceTargetError(err, protocol.ErrWorkspaceUnavailable)
+		return nil, wireWorkspaceTargetError(err, protocol.ErrWorkspaceUnavailable)
 	}
 	inspection, err := h.Hooks.Inspect(ctx, location)
 	if err != nil {
-		return nil, hookError(err, protocol.ErrWorkspaceUnavailable)
+		return nil, wireHookError(err, protocol.ErrWorkspaceUnavailable)
 	}
 	return presentHooks(inspection)
 }
@@ -81,7 +81,7 @@ func presentHookScope(scope hook.Scope) (protocol.HookScope, bool) {
 func (h *handler) commitHookTrust(ctx context.Context, in protocol.SetHookTrustRequest, outcome atomicOutcome) error {
 	location, err := h.WorkspaceDiscovery.Require(ctx, in.WorkspaceID)
 	if err != nil {
-		return workspaceTargetError(err, protocol.ErrWorkspaceChanged)
+		return wireWorkspaceTargetError(err, protocol.ErrWorkspaceChanged)
 	}
 	complete := atomicReply(outcome.complete, func(value hooks.Inspection) ([]byte, error) {
 		result, err := presentHooks(value)
@@ -91,11 +91,11 @@ func (h *handler) commitHookTrust(ctx context.Context, in protocol.SetHookTrustR
 		return encodeAtomicResult(outcome.method, result)
 	})
 	err = h.Hooks.SetRepositoryTrust(ctx, location, in.Version, in.Trusted, complete)
-	return hookError(err, protocol.ErrWorkspaceChanged)
+	return wireHookError(err, protocol.ErrWorkspaceChanged)
 }
 
-func hookError(err, unavailable error) error {
-	if invalid := hookConfigurationProblem(err); invalid != nil {
+func wireHookError(err, unavailable error) error {
+	if invalid, known := hookConfigurationFailure(err); known {
 		return invalid
 	}
 	switch {
@@ -104,14 +104,14 @@ func hookError(err, unavailable error) error {
 	case errors.Is(err, hooks.ErrNoAuthority):
 		return protocol.ErrLaunchForbidden
 	default:
-		return workspaceTargetError(err, unavailable)
+		return wireWorkspaceTargetError(err, unavailable)
 	}
 }
 
-func hookConfigurationProblem(err error) error {
+func hookConfigurationFailure(err error) (protocol.Failure, bool) {
 	invalid, ok := errors.AsType[*hooks.ConfigurationError](err)
 	if !ok {
-		return nil
+		return nil, false
 	}
-	return protocol.NewFailure(protocol.ErrHooksInvalid, invalid.Reason, err)
+	return protocol.NewFailure(protocol.ErrHooksInvalid, invalid.Reason, err), true
 }

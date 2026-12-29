@@ -28,7 +28,7 @@ type storedOutcome struct {
 
 func encodeAcknowledgement(err error) ([]byte, error) {
 	if err != nil {
-		return encodeStoredOutcome(failed(projectError(err)))
+		return encodeStoredOutcome(failed(toFailure(err)))
 	}
 	return encodeStoredOutcome(protocol.OperationResult{Value: struct{}{}})
 }
@@ -82,14 +82,14 @@ func (c keyedCall) result(ctx context.Context, payload []byte, err error) protoc
 	case errors.Is(err, operation.ErrInProgress):
 		return failed(protocol.NewFailure(protocol.ErrCommandProcessing, operation.ErrInProgress.Error()))
 	default:
-		return failed(projectError(err))
+		return failed(toFailure(err))
 	}
 }
 
 // ended tells how a command failed that nothing but its own error describes.
 // Without a decision it may have taken effect.
 func (c keyedCall) ended(ctx context.Context, err error) protocol.Failure {
-	failure := projectError(err)
+	failure := toFailure(err)
 	if !failure.Problem().Undecided() {
 		return failure
 	}
@@ -110,7 +110,7 @@ func (c keyedCall) invokeAtomic(ctx context.Context, commit func(atomicOutcome) 
 		}
 		// An admission failure leaves the key unused. A business refusal made
 		// before the write is a decision and must survive subsequent changes.
-		failure := projectError(err)
+		failure := toFailure(err)
 		if protocol.ProblemScope(failure.Problem().Code) == protocol.ProblemCommon {
 			return err
 		}
@@ -239,24 +239,24 @@ func checkReceiptContent(ctx context.Context, store operation.ContentStore, refs
 func replayOutcome(ctx context.Context, store operation.ContentStore, method *Method, payload []byte) protocol.OperationResult {
 	var stored storedOutcome
 	if err := decodeStoredJSON(payload, &stored); err != nil {
-		return failed(projectError(fmt.Errorf("delivery: decode stored outcome: %w", err)))
+		return failed(toFailure(fmt.Errorf("delivery: decode stored outcome: %w", err)))
 	}
 	if (len(stored.Value) == 0) == (stored.Problem == nil) {
-		return failed(projectError(errors.New("delivery: stored outcome must contain exactly one value or problem")))
+		return failed(toFailure(errors.New("delivery: stored outcome must contain exactly one value or problem")))
 	}
 	if stored.Problem != nil {
 		failure, err := protocol.DecodeRecordedFailure(*stored.Problem)
 		if err != nil {
-			return failed(projectError(fmt.Errorf("delivery: decode stored problem: %w", err)))
+			return failed(toFailure(fmt.Errorf("delivery: decode stored problem: %w", err)))
 		}
 		return failed(failure)
 	}
 	value, err := stored.result(ctx, store, method.Meta, true)
 	if err != nil {
-		return failed(projectError(fmt.Errorf("delivery: decode stored result: %w", err)))
+		return failed(toFailure(fmt.Errorf("delivery: decode stored result: %w", err)))
 	}
 	if err := checkReceiptContent(ctx, store, resultReferences(value)); err != nil {
-		return failed(protocol.WithRegistration(projectError(err), true))
+		return failed(protocol.WithRegistration(toFailure(err), true))
 	}
 	return protocol.OperationResult{Value: value}
 }
@@ -306,7 +306,7 @@ func registerExternalCommand[P, T any](registry *Registry, meta MethodMeta, appl
 			if err != operation.ErrOutcomePending {
 				call.reportUnconfirmed(ctx, err)
 			}
-			return failed(projectError(protocol.ErrDispatchUnconfirmed))
+			return failed(toFailure(protocol.ErrDispatchUnconfirmed))
 		}
 		return call.result(ctx, payload, err)
 	})

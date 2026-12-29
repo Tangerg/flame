@@ -27,7 +27,7 @@ func logDefect(ctx context.Context, method Name, failure protocol.Failure) {
 		telemetry.RPCMethod(method.String()), telemetry.RequestID(operation.RequestID(ctx)), telemetry.Error(errors.Unwrap(failure)))
 }
 
-func projectError(err error) protocol.Failure {
+func toFailure(err error) protocol.Failure {
 	if errors.Is(err, frame.ErrConflict) {
 		return protocol.NewFailure(protocol.ErrKeyConflict, "idempotency key already binds a different command", err)
 	}
@@ -40,11 +40,11 @@ func projectError(err error) protocol.Failure {
 	if errors.Is(err, context.DeadlineExceeded) {
 		return protocol.NewFailure(protocol.ErrDeadline, "the request deadline passed", err)
 	}
-	return protocol.ProjectError(dependencyError(err))
+	return protocol.ProjectError(wireDependencyError(err))
 }
 
 // Any operation can need a plugin or an MCP server that cannot serve now.
-func dependencyError(err error) error {
+func wireDependencyError(err error) error {
 	if disconnected, known := errors.AsType[*mcpserver.NotConnectedError](err); known {
 		return protocol.NewFailure(protocol.ErrServerUnavailable, disconnected.Server.String()+" is not connected", err)
 	}

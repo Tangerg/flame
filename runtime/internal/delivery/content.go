@@ -106,7 +106,7 @@ func (e *Endpoint) StageContent(ctx context.Context, upload protocol.Upload, req
 	})
 	switch {
 	case errors.Is(err, frame.ErrConflict):
-		return decision, false, e.commandFailure(ctx, key, projectError(err))
+		return decision, false, e.commandFailure(ctx, key, toFailure(err))
 	case errors.Is(err, operation.ErrInProgress):
 		return decision, false, protocol.ErrCommandProcessing
 	case err != nil:
@@ -122,7 +122,7 @@ func (e *Endpoint) StageContent(ctx context.Context, upload protocol.Upload, req
 	decision, err = presentStaging(e.Scope(ctx), upload.Key, record)
 	if err == nil && !created {
 		if err := checkReceiptContent(ctx, e.target.Store, decision.Receipt.Refs); err != nil {
-			return decision, false, protocol.WithRegistration(projectError(err), true)
+			return decision, false, protocol.WithRegistration(toFailure(err), true)
 		}
 	}
 	return decision, created, err

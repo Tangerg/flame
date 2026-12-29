@@ -27,9 +27,9 @@ func (h *handler) PreviewRestore(ctx context.Context, in protocol.PreviewRestore
 	review.Basis, err = h.Sessions.CheckRestore(ctx, snapshot)
 	if err != nil {
 		if !errors.Is(err, sessions.ErrUnresolvedHistory) && !errors.Is(err, run.ErrSessionBusy) {
-			return nil, restoreError(err)
+			return nil, wireRestoreError(err)
 		}
-		review.BlockedBy = protocol.ProblemType(restoreError(err))
+		review.BlockedBy = protocol.ProblemType(wireRestoreError(err))
 		result.BlockedBy = []string{review.BlockedBy}
 	} else {
 		var expectedHistory string
@@ -75,7 +75,7 @@ func (h *handler) restoreSnapshot(ctx context.Context, in protocol.PreviewRestor
 	}
 	snapshot, err := decodeArchive(art, workspace)
 	if err != nil {
-		return zero, archiveFailure(art.Revision, err)
+		return zero, wireArchiveError(art.Revision, err)
 	}
 	return snapshot, nil
 }
@@ -104,7 +104,7 @@ func (h *handler) commitRestore(ctx context.Context, in protocol.Confirmation, o
 	switch review.BlockedBy {
 	case "":
 	case protocol.ErrEffectUnresolved.Code():
-		return wireSessionErr(sessions.ErrUnresolvedHistory)
+		return wireSessionError(sessions.ErrUnresolvedHistory)
 	case protocol.ErrSessionBusy.Code():
 		return protocol.ErrSessionBusy
 	default:
@@ -112,7 +112,7 @@ func (h *handler) commitRestore(ctx context.Context, in protocol.Confirmation, o
 	}
 	snapshot, err := h.restoreSnapshot(ctx, review.Request)
 	if err != nil {
-		return restoreCommitError(err)
+		return wireRestoreCommitError(err)
 	}
 	reply := atomicReply(outcome.complete, func(info sessions.Info) ([]byte, error) {
 		result := &protocol.Restored{Session: presentSession(info.CatalogEntry), Items: len(snapshot.Items)}
@@ -123,10 +123,10 @@ func (h *handler) commitRestore(ctx context.Context, in protocol.Confirmation, o
 		return encodeAtomicResult(outcome.method, result)
 	})
 	err = h.Sessions.RestoreSession(ctx, snapshot, review.Basis, reply)
-	return restoreCommitError(restoreError(err))
+	return wireRestoreCommitError(wireRestoreError(err))
 }
 
-func restoreError(err error) error {
+func wireRestoreError(err error) error {
 	switch {
 	case err == nil:
 		return nil
@@ -137,11 +137,11 @@ func restoreError(err error) error {
 	case errors.Is(err, sessions.ErrRestoreChanged):
 		return protocol.ErrPreviewChanged
 	default:
-		return wireSessionErr(err)
+		return wireSessionError(err)
 	}
 }
 
-func restoreCommitError(err error) error {
+func wireRestoreCommitError(err error) error {
 	if errors.Is(err, protocol.ErrWorkspaceUnavailable) || errors.Is(err, protocol.ErrBindingInvalid) {
 		return protocol.ErrPreviewChanged
 	}

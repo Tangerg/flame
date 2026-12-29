@@ -103,7 +103,7 @@ func (h *handler) exportSession(ctx context.Context, id identity.SessionID, in p
 			return err
 		}
 		if _, err := decodeArchive(portable, snapshot.Info.Session.Workspace()); err != nil {
-			return archiveFailure(portable.Revision, err)
+			return wireArchiveError(portable.Revision, err)
 		}
 		out.purpose, out.name, out.media, out.data = protocol.ContentArchive, in.SessionID+".flame.json", "application/json", data
 		return nil

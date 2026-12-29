@@ -40,7 +40,7 @@ func (h *handler) commitProviderUpdate(ctx context.Context, in protocol.UpdatePr
 		return err
 	}
 	patch.Enabled = in.Enabled
-	return providerProblem(h.Models.UpdateProvider(ctx, in.Provider, in.Version, patch, reply))
+	return wireModelProviderError(h.Models.UpdateProvider(ctx, in.Provider, in.Version, patch, reply))
 }
 
 func (h *handler) connectionPatch(address protocol.PatchValue[string], credential *protocol.SecretEdit) (provider.Patch, error) {
@@ -83,14 +83,14 @@ func (h *handler) connectionPatch(address protocol.PatchValue[string], credentia
 	return patch, nil
 }
 
-func providerProblem(err error) error {
+func wireModelProviderError(err error) error {
 	switch {
 	case errors.Is(err, provider.ErrCredentialDestination):
 		return protocol.ErrSecretInvalid
 	case errors.Is(err, modelprovider.ErrEndpointRequired), errors.Is(err, flamemodel.ErrEndpointOverride):
 		return protocol.ErrEndpointForbidden
 	default:
-		return mapModelError(err)
+		return wireModelError(err)
 	}
 }
 
@@ -109,7 +109,7 @@ func (h *handler) testProvider(ctx context.Context, in protocol.TestProviderRequ
 	}
 	result, err := h.Models.TestProvider(ctx, in.Provider, in.Version, in.Model, patch)
 	if err != nil {
-		return nil, providerProblem(err)
+		return nil, wireModelProviderError(err)
 	}
 	return &protocol.Probe{State: providerStates.mustWire(result)}, nil
 }

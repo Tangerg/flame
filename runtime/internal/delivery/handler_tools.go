@@ -19,7 +19,7 @@ func (h *handler) ListTools(ctx context.Context, in protocol.ListToolsRequest) (
 	if !id.IsZero() {
 		view, err := h.Sessions.Info(ctx, id)
 		if err != nil {
-			return nil, wireSessionErr(err)
+			return nil, wireSessionError(err)
 		}
 		workspaceID := view.Session.Workspace().ID()
 		if in.WorkspaceID != "" && in.WorkspaceID != workspaceID {
@@ -29,11 +29,11 @@ func (h *handler) ListTools(ctx context.Context, in protocol.ListToolsRequest) (
 	}
 	bound, err := h.WorkspaceDiscovery.Require(ctx, in.WorkspaceID)
 	if err != nil {
-		return nil, workspaceTargetError(err, protocol.ErrNotFound)
+		return nil, wireWorkspaceTargetError(err, protocol.ErrNotFound)
 	}
 	catalog, err := h.Tools.List(ctx, id, bound)
 	if err != nil {
-		return nil, workspaceTargetError(err, protocol.ErrNotFound)
+		return nil, wireWorkspaceTargetError(err, protocol.ErrNotFound)
 	}
 	rows := make([]protocol.Tool, 0, len(catalog))
 	for _, t := range catalog {

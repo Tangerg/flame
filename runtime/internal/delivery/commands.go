@@ -113,7 +113,7 @@ func commandReceipt(scope, key string, record operation.CommandEvidence) *protoc
 
 func CommandDecision(receipt protocol.Receipt, value any, err error) (*protocol.CommandDecision, error) {
 	if err != nil {
-		return receipt.FailureDecision(projectError(err))
+		return receipt.FailureDecision(toFailure(err))
 	}
 	encoded, err := json.Marshal(value)
 	if err != nil {

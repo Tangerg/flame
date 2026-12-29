@@ -49,7 +49,7 @@ func (h *handler) ResolveBindings(ctx context.Context, in protocol.ResolveBindin
 		}
 		sources, ready, err := h.PluginBindings.ResolveComposition(ctx, *in.Contract)
 		if err != nil {
-			return nil, bindingError(err, protocol.ErrContractInvalid)
+			return nil, wireBindingError(err, protocol.ErrContractInvalid)
 		}
 		result.Ready = ready
 		if ready {
@@ -65,7 +65,7 @@ func (h *handler) ResolveBindings(ctx context.Context, in protocol.ResolveBindin
 		}
 		resolved, err := h.PluginBindings.ResolveRequirements(ctx, owner)
 		if err != nil {
-			return nil, bindingError(err, protocol.ErrContractInvalid)
+			return nil, wireBindingError(err, protocol.ErrContractInvalid)
 		}
 		result.Ready = resolved.Ready
 		for _, slot := range resolved.Slots {
@@ -97,7 +97,7 @@ func bindingVersion(request, result any) (string, error) {
 	return hash.Digest().String(), nil
 }
 
-func bindingError(err, invalid error) error {
+func wireBindingError(err, invalid error) error {
 	switch {
 	case errors.Is(err, plugins.ErrTarget):
 		return protocol.ErrTargetInvalid
@@ -169,7 +169,7 @@ func (h *handler) commitRole(ctx context.Context, in protocol.ChooseRoleRequest,
 	}
 	reply := atomicReply(o.complete, func(row plugins.Role) ([]byte, error) { return encodeAtomicResult(o.method, new(presentRole(row))) })
 	err := h.PluginBindings.Choose(ctx, in.Role, in.Version, selected, reply)
-	return bindingError(err, protocol.ErrRoleInvalid)
+	return wireBindingError(err, protocol.ErrRoleInvalid)
 }
 
 func presentComposition(row plugins.Composition) protocol.Composition {
@@ -194,7 +194,7 @@ func (h *handler) commitComposition(ctx context.Context, in protocol.ComposeRequ
 		return encodeAtomicResult(o.method, new(presentComposition(row)))
 	})
 	err = h.PluginBindings.Compose(ctx, in.Contract, in.Version, members, reply)
-	return bindingError(err, protocol.ErrCompositionInvalid)
+	return wireBindingError(err, protocol.ErrCompositionInvalid)
 }
 
 func (h *handler) ResolvePluginPoint(ctx context.Context, in protocol.ResolvePluginPointRequest) (*protocol.PointResult, error) {
@@ -221,7 +221,7 @@ func (h *handler) ResolvePluginPoint(ctx context.Context, in protocol.ResolvePlu
 	}
 	values, err := h.PluginBindings.ResolvePoint(ctx, plugin.Dependency{InstallationID: installation, Digest: release}, id, plugincontract.PointContext{Target: in.Target, Attributes: in.Attributes}, order)
 	if err != nil {
-		return nil, bindingError(err, protocol.ErrContractInvalid)
+		return nil, wireBindingError(err, protocol.ErrContractInvalid)
 	}
 	matches := presentAll(values, func(value plugins.PointBinding) protocol.PluginPointValue {
 		return presentPointValue(value.Source, value.Value)

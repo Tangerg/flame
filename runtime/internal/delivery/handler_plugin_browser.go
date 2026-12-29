@@ -22,7 +22,7 @@ func (h *handler) openRealm(ctx context.Context, in protocol.OpenRealmRequest) (
 	}
 	value, err := h.PluginBrowser.Open(ctx, pluginbrowser.OpenRequest{OperationID: operation.Identity(ctx), ResumeToken: in.ResumeToken, Resume: resume})
 	if err != nil {
-		return nil, browserError(err)
+		return nil, wireBrowserError(err)
 	}
 	return &protocol.RealmOpened{Credential: value.Credential, Realm: protocol.Realm{
 		ID: protocol.PluginBrowserRealmID(value.Realm), Protocol: framebrowser.Protocol,
@@ -44,7 +44,7 @@ func (h *handler) acquireComponent(ctx context.Context, in protocol.AcquireCompo
 	if in.ParentUseID != "" {
 		binding, err := h.componentUse(ctx, in.ParentUseID)
 		if err != nil {
-			return nil, browserError(err)
+			return nil, wireBrowserError(err)
 		}
 		parent = &binding
 	}
@@ -56,7 +56,7 @@ func (h *handler) acquireComponent(ctx context.Context, in protocol.AcquireCompo
 		Command: framebrowser.CommandID(in.Command), Realm: framehost.RealmID(in.RealmID),
 		Installation: installation, Digest: digest, Component: component, Context: target}, parent)
 	if err != nil {
-		return nil, browserError(err)
+		return nil, wireBrowserError(err)
 	}
 	return &protocol.Use{Context: protocol.ComponentContext(value.Effective), Acquired: wireAcquiredUse(value.Acquired)}, nil
 }
@@ -113,12 +113,12 @@ func (h *handler) sealRealm(ctx context.Context, in protocol.SealRealmRequest) (
 	}
 	outstanding, err := end(ctx, framehost.RealmID(in.RealmID))
 	if err != nil {
-		return nil, browserError(err)
+		return nil, wireBrowserError(err)
 	}
 	return &protocol.RealmClosure{RealmID: in.RealmID, Outstanding: outstanding}, nil
 }
 
-func browserError(err error) error {
+func wireBrowserError(err error) error {
 	switch {
 	case errors.Is(err, pluginbrowser.ErrRealm):
 		return protocol.ErrRealmInvalid

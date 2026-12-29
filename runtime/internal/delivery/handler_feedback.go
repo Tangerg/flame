@@ -40,7 +40,7 @@ func (h *handler) commitFeedback(ctx context.Context, in protocol.FeedbackReques
 	case errors.Is(err, annotation.ErrConflict), errors.Is(err, plugin.ErrStale):
 		return protocol.ErrSourceChanged
 	default:
-		return providerFailure(err, protocol.ErrPluginRefused)
+		return wirePluginProviderError(err, protocol.ErrPluginRefused)
 	}
 }
 

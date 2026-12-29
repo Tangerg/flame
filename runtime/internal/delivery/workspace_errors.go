@@ -12,26 +12,26 @@ import (
 )
 
 func wireWorkspaceError(err error) error {
-	if wired, ok := workspaceFailure(err); ok {
-		return wired
+	if unusable, known := workspaceFailure(err); known {
+		return unusable
 	}
 	return err
 }
 
-func workspaceFailure(err error) (error, bool) {
+func workspaceFailure(err error) (protocol.Failure, bool) {
 	switch {
 	case err == nil:
 		return nil, false
 	case errors.Is(err, workspace.ErrCWDUnavailable):
 		return protocol.NewFailure(protocol.ErrWorkspaceUnavailable, folderProblem(err), err), true
 	case errors.Is(err, workspace.ErrPathOutsideRoot):
-		return protocol.ErrPathForbidden, true
+		return protocol.NewFailure(protocol.ErrPathForbidden, ""), true
 	case errors.Is(err, workspace.ErrPageCursor):
-		return protocol.ErrCursorInvalid, true
+		return protocol.NewFailure(protocol.ErrCursorInvalid, ""), true
 	case errors.Is(err, workspace.ErrUnsupportedFile), errors.Is(err, workspace.ErrNotRegularFile):
 		return protocol.NewFailure(protocol.ErrMediaUnsupported, err.Error(), err), true
 	case errors.Is(err, workspace.ErrWorkspaceChanged):
-		return protocol.ErrWorkspaceChanged, true
+		return protocol.NewFailure(protocol.ErrWorkspaceChanged, ""), true
 	case errors.Is(err, workspace.ErrVCSBaseUnknown):
 		return protocol.NewFailure(protocol.ErrVcsUnavailable, "git could not find a base commit for this comparison", err), true
 	case errors.Is(err, tool.ErrInvalidArguments),
@@ -50,7 +50,7 @@ func workspaceFailure(err error) (error, bool) {
 		errors.Is(err, workspace.ErrVCSUnpatchablePath):
 		return protocol.NewFailure(protocol.ErrInvalidParams, err.Error(), err), true
 	case errors.Is(err, workspace.ErrVCSUnavailable):
-		return protocol.ErrVcsUnavailable, true
+		return protocol.NewFailure(protocol.ErrVcsUnavailable, ""), true
 	default:
 		return nil, false
 	}
@@ -74,7 +74,7 @@ func folderProblem(err error) string {
 
 // The same missing or replaced root invalidates different claims. Only
 // classify a failed address check, never an unrelated storage or I/O error.
-func workspaceTargetError(err, unavailable error) error {
+func wireWorkspaceTargetError(err, unavailable error) error {
 	switch {
 	case errors.Is(err, workspace.ErrCWDUnavailable):
 		return protocol.NewFailure(unavailable, folderProblem(err))

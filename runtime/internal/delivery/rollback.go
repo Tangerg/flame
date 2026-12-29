@@ -49,7 +49,7 @@ func (h *handler) replayRollback(ctx context.Context, in protocol.Confirmation, 
 			reply := atomicWriteReply(outcome.complete, func(tx context.Context, result sessions.RollbackResult) ([]byte, error) {
 				return encodeRollback(tx, h.Store, owner, result, call.method)
 			})
-			return historyError(h.Sessions.RollbackHistory(ctx, id, intent.Through, intent.Source, reply))
+			return wireBoundaryError(h.Sessions.RollbackHistory(ctx, id, intent.Through, intent.Source, reply))
 		})
 	}
 	receipt := sessions.WorkspaceRollbackReceipt{Owner: owner, Key: call.key, Fingerprint: call.fingerprint}
@@ -66,16 +66,16 @@ func (h *handler) replayRollback(ctx context.Context, in protocol.Confirmation, 
 		}
 		current, err := h.Sessions.Info(ctx, id)
 		if err != nil {
-			return historyError(err)
+			return wireBoundaryError(err)
 		}
 		if current.Maintenance != nil {
 			return protocol.ErrSessionBusy
 		}
 		if err := h.checkCheckoutRevision(ctx, intent.TargetID, intent.CheckoutRevision); err != nil {
-			return historyError(err)
+			return wireBoundaryError(err)
 		}
 		spec := sessions.WorkspaceRollbackSpec{SessionID: id, ToRunID: intent.Through, RestoreHistory: intent.Proposal.Scope == protocol.RollbackHistoryAndFiles, Receipt: receipt, Evidence: intent.Evidence}
-		return historyError(h.Sessions.RollbackWorkspace(ctx, spec, intent.Source, call.dispatch))
+		return wireBoundaryError(h.Sessions.RollbackWorkspace(ctx, spec, intent.Source, call.dispatch))
 	}, encodeAcknowledgement)
 	return call.result(ctx, payload, err)
 }
@@ -83,7 +83,7 @@ func (h *handler) replayRollback(ctx context.Context, in protocol.Confirmation, 
 func RollbackReceipt(content operation.ContentStore) sessions.RollbackReceiptEncoder {
 	return func(tx context.Context, owner string, result sessions.RollbackResult, cause error) ([]byte, error) {
 		if cause != nil {
-			return encodeAcknowledgement(historyError(cause))
+			return encodeAcknowledgement(wireBoundaryError(cause))
 		}
 		method, _ := contract.lookup(sessionsRollback)
 		return encodeRollback(tx, content, owner, result, method)

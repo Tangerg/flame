@@ -155,5 +155,5 @@ func wireMCPError(err error) error {
 	case errors.Is(err, mcpapp.ErrInvalidServerConfiguration):
 		return protocol.ErrInvalidParams
 	}
-	return providerFailure(err, protocol.ErrPluginRefused)
+	return wirePluginProviderError(err, protocol.ErrPluginRefused)
 }

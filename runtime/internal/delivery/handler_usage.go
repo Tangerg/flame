@@ -70,7 +70,7 @@ func (h *handler) UsageReport(ctx context.Context, in protocol.UsageReportReques
 		return nil, protocol.ErrRangeInvalid
 	}
 	if err != nil {
-		return nil, wireSessionErr(wirePageError(err))
+		return nil, wireSessionError(wirePageError(err))
 	}
 	out := &protocol.UsageReport{ObservedAt: report.ObservedAt, Until: report.Until, Zone: report.Zone,
 		Totals: presentUsage(report.Totals), Sessions: report.Sessions, Runs: report.Runs,

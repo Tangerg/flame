@@ -32,7 +32,7 @@ func requestItemID(id string) (identity.ItemID, error) {
 	return item, nil
 }
 
-func requestError(err error) error {
+func wireRequestError(err error) error {
 	switch {
 	case errors.Is(err, sessions.ErrHistoryChanged):
 		return protocol.ErrHistoryChanged
@@ -43,7 +43,7 @@ func requestError(err error) error {
 	case errors.Is(err, transcript.ErrNotRoot):
 		return protocol.ErrInvalidParams
 	}
-	return wireSessionErr(wirePageError(err))
+	return wireSessionError(wirePageError(err))
 }
 
 func (h *handler) ListRequests(ctx context.Context, in protocol.ListRequestsRequest) (*protocol.Page[protocol.Request], error) {
@@ -61,7 +61,7 @@ func (h *handler) ListRequests(ctx context.Context, in protocol.ListRequestsRequ
 	}
 	page, err := h.Queries.Requests(ctx, sessions.RequestFilter{SessionID: id, HistoryID: in.HistoryID, RootRunID: rootID, Kind: string(in.Kind)}, position, limit)
 	if err != nil {
-		return nil, requestError(err)
+		return nil, wireRequestError(err)
 	}
 	return h.presentRequestPage(ctx, page)
 }
@@ -99,7 +99,7 @@ func (h *handler) readRequest(ctx context.Context, key protocol.SessionKey, id s
 	}
 	page, err := h.Queries.Requests(ctx, sessions.RequestFilter{SessionID: sessionID, HistoryID: key.HistoryID, ItemID: item}, "", 1)
 	if err != nil {
-		return sessions.RequestRow{}, requestError(err)
+		return sessions.RequestRow{}, wireRequestError(err)
 	}
 	if len(page.Rows) == 0 {
 		return sessions.RequestRow{}, protocol.ErrRequestClosed
@@ -130,7 +130,7 @@ func (h *handler) readOpenSet(ctx context.Context, key protocol.SessionKey, root
 	}
 	set, err := h.Queries.OpenRequests(ctx, sessionID, key.HistoryID, id)
 	if err != nil {
-		return sessions.RequestSet{}, requestError(err)
+		return sessions.RequestSet{}, wireRequestError(err)
 	}
 	return set, nil
 }
