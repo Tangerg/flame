@@ -1,6 +1,15 @@
 import { useRef, useState } from "react";
+import { createTranslator } from "@flame/component-sdk";
 import { Pencil, Trash } from "@flame/icons/react";
-import { Button, CodeField, MoreMenu, RecordExcerpt, TextEditorDialog, Toolbar } from "@flame/ui";
+import {
+  Button,
+  CodeField,
+  LimitedTextField,
+  MoreMenu,
+  RecordExcerpt,
+  TextEditorDialog,
+  Toolbar,
+} from "@flame/ui";
 import { foundationMessages } from "./foundationMessages";
 import { foundationViews as views } from "./foundationVariants";
 import type { LabExampleProps } from "./story";
@@ -11,6 +20,39 @@ export function MoreMenuExample(props: LabExampleProps) {
 
 export function TextEditorDialogExample(props: LabExampleProps) {
   return <Note {...props} />;
+}
+
+export function LimitedTextFieldExample({ locale, variant, observe }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const t = createTranslator({}, locale);
+  const note = variant === views.multiline.id;
+  const invalid = variant === views.invalid.id;
+  const [text, setText] = useState(invalid ? "" : note ? copy.readerBody : copy.readerTitle);
+  const field = {
+    limitLabel: t("common.textLimit"),
+    value: text,
+    onValueChange(next: string) {
+      setText(next);
+      observe("length", next.length);
+    },
+  };
+  return note ? (
+    <LimitedTextField
+      {...field}
+      label={copy.note}
+      rows={3}
+      maxLength={128}
+      placeholder={copy.notePlaceholder}
+    />
+  ) : (
+    <LimitedTextField
+      {...field}
+      label={copy.name}
+      hint={copy.nameHint}
+      error={invalid && !text.trim() && copy.invalid}
+      maxLength={16}
+    />
+  );
 }
 
 export function CodeFieldExample({ locale, variant, observe }: LabExampleProps) {

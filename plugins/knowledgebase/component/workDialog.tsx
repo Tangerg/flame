@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { CommandStatus, type Translate } from "@flame/component-sdk";
-import { ChoiceField, FormDialog, FormField, Input, TextArea } from "@flame/ui";
+import { LimitedTextField, ChoiceField, FormDialog } from "@flame/ui";
 import { running, type DialogProps } from "./dialogProps";
 import { DocumentField } from "./documentField";
 import type { DocumentReference } from "./documentReference";
@@ -121,15 +121,16 @@ export function AcceptDialog({
         }}
         t={t}
       />
-      <FormField label={t("accept.title")} hint={t("accept.titleHint")}>
-        <Input
-          ref={titleField}
-          value={title}
-          maxLength={MAX_TITLE}
-          placeholder={firstCharacters(document?.title, MAX_TITLE)}
-          onChange={({ target }) => setTitle(target.value)}
-        />
-      </FormField>
+      <LimitedTextField
+        limitLabel={t("common.textLimit")}
+        label={t("accept.title")}
+        hint={t("accept.titleHint")}
+        ref={titleField}
+        value={title}
+        maxLength={MAX_TITLE}
+        placeholder={firstCharacters(document?.title, MAX_TITLE)}
+        onValueChange={setTitle}
+      />
       <ChoiceField
         multiple
         label={t("accept.claims")}
@@ -142,28 +143,24 @@ export function AcceptDialog({
         value={selected.map(({ id }) => id)}
         onValueChange={setChosen}
       />
-      <FormField
+      <LimitedTextField
+        limitLabel={t("common.textLimit")}
         label={t("accept.method")}
         error={missing(name, "accept.method.missing")}
-      >
-        <Input
-          value={name}
-          maxLength={MAX_NAME}
-          onChange={({ target }) => setName(target.value)}
-        />
-      </FormField>
-      <FormField
+        value={name}
+        maxLength={MAX_NAME}
+        onValueChange={setName}
+      />
+      <LimitedTextField
+        limitLabel={t("common.textLimit")}
         label={t("accept.instructions")}
         hint={t("accept.instructionsHint")}
         error={missing(instructions, "accept.instructions.missing")}
-      >
-        <TextArea
-          rows={4}
-          value={instructions}
-          maxLength={MAX_INSTRUCTIONS}
-          onChange={({ target }) => setInstructions(target.value)}
-        />
-      </FormField>
+        rows={4}
+        value={instructions}
+        maxLength={MAX_INSTRUCTIONS}
+        onValueChange={setInstructions}
+      />
     </FormDialog>
   );
 }

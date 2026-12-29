@@ -2,15 +2,14 @@ import { useState, type RefObject } from "react";
 import type { Translate } from "@flame/component-sdk";
 import { X } from "@flame/icons/react";
 import {
+  LimitedTextField,
   Button,
   Form,
   FormActions,
-  FormField,
   FormGroup,
   Icon,
   Notice,
   RecordGroup,
-  TextArea,
   Tooltip,
 } from "@flame/ui";
 import type { Opened } from "./address";
@@ -91,29 +90,25 @@ export function ClaimEditor({
           {t("claim.overtaken")}
         </Notice>
       )}
-      <FormField
+      <LimitedTextField
+        limitLabel={t("common.textLimit")}
         label={t("claim.statement")}
         error={sent ? problems.statement : undefined}
-      >
-        <TextArea
-          ref={field}
-          rows={2}
-          maxLength={MAX_WORDS}
-          value={statement}
-          onChange={({ target }) => onChange({ statement: target.value })}
-        />
-      </FormField>
-      <FormField
+        ref={field}
+        rows={2}
+        maxLength={MAX_WORDS}
+        value={statement}
+        onValueChange={(statement) => onChange({ statement })}
+      />
+      <LimitedTextField
+        limitLabel={t("common.textLimit")}
         label={t("claim.reason")}
         error={sent ? problems.reason : undefined}
-      >
-        <TextArea
-          rows={3}
-          maxLength={MAX_WORDS}
-          value={reason}
-          onChange={({ target }) => onChange({ reason: target.value })}
-        />
-      </FormField>
+        rows={3}
+        maxLength={MAX_WORDS}
+        value={reason}
+        onValueChange={(reason) => onChange({ reason })}
+      />
       <FormGroup
         label={t("claim.evidence")}
         hint={problems.evidence}

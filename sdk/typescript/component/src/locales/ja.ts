@@ -58,6 +58,7 @@ export const ja: Record<string, string> = {
   "common.nextPage": "次のページ",
   "common.copyCode": "コードをコピー",
   "common.copyDetails": "詳細をコピー",
+  "common.textLimit": "入力できる長さの上限に達しました。",
   "common.copied": "コピーしました",
   "common.wrap": "折り返しを有効にする",
   "common.unwrap": "折り返しを無効にする",

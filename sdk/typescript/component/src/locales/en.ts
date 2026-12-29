@@ -56,6 +56,7 @@ export const en: Record<string, string> = {
   "common.nextPage": "Next page",
   "common.copyCode": "Copy code",
   "common.copyDetails": "Copy details",
+  "common.textLimit": "Length limit reached.",
   "common.copied": "Copied",
   "common.wrap": "Enable word wrap",
   "common.unwrap": "Disable word wrap",

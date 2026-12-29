@@ -103,6 +103,13 @@ label and error. The suggestion list shows each path once and emphasizes
 the shortest suffix that tells it apart from the rest. Typing and choosing
 keep the original spelling. The caller decides whether a path is valid.
 
+Use `LimitedTextField` when the input already has a native `maxLength`.
+Supply `rows` for a textarea. While editing, the count sits opposite the
+label. It remains visible at the limit and `limitLabel` announces that
+boundary. The count follows the browser's UTF-16 length, including normalized
+textarea line breaks. Keep byte, word and grapheme limits in their own
+validation. The field never truncates a supplied value.
+
 Use `CodeField` for a command or configuration that must keep its spelling
 and spacing. It owns the field label, hint, error and optional action.
 Use `aria-label` in place of `label` only when the surrounding view already
@@ -175,6 +182,7 @@ promise settles.
 | Choose a step on an ordered path                     | `Flow`                                                                                                | Ordered labels and details, one-based selection and change handler                      |
 | Play a path or sweep through a range                 | `Playback` with one or more `Playback.Controls`                                                       | The current stop, the number of stops and a way to change the value                     |
 | Follow work through its steps                        | `Steps` or `StepSummary` when the list opens on demand                                                | Order, each step's status and that status in words                                      |
+| Edit text up to a native length limit                | `LimitedTextField`                                                                                    | Limit, translated announcement, value and validation                                    |
 | Edit code, commands or literal configuration         | `CodeField`                                                                                           | Value, field feedback and optional keyboard submission                                  |
 | Add or edit a record                                 | `FormDialog`, or `TextEditorDialog` for one text                                                      | Values, the command and what became of it                                               |
 | Open a control that owns its actions                 | `ContentDialog`                                                                                       | Trigger or open state, content and dismissal policy                                     |

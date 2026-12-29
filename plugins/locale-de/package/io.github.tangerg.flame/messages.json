@@ -1307,6 +1307,7 @@
   "composer.image.ready": "{{name}} ist bereit",
   "composer.persistence.loading": "Gespeicherte Entwürfe werden geladen. Neue Änderungen bleiben währenddessen hier erhalten.",
   "composer.persistence.pending": "Entwurfsänderungen werden auf diesem Gerät gespeichert…",
+  "common.textLimit": "Maximale Länge erreicht.",
   "common.copied": "Kopiert",
   "common.copyFailed": "Kopieren fehlgeschlagen",
   "common.copy": "Kopieren",

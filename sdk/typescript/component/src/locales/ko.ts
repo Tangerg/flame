@@ -58,6 +58,7 @@ export const ko: Record<string, string> = {
   "common.nextPage": "다음 페이지",
   "common.copyCode": "코드 복사",
   "common.copyDetails": "세부 정보 복사",
+  "common.textLimit": "입력 가능한 최대 길이에 도달했습니다.",
   "common.copied": "복사됨",
   "common.wrap": "자동 줄 바꿈 사용",
   "common.unwrap": "자동 줄 바꿈 사용 안 함",

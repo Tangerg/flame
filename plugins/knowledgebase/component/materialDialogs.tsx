@@ -7,12 +7,12 @@ import {
   type WorkbenchContext,
 } from "@flame/component-sdk";
 import {
+  LimitedTextField,
   Checkbox,
   ConfirmDialog,
   FormDialog,
   FormField,
   ImportField,
-  Input,
   Notice,
   SegmentedControl,
   Select,
@@ -172,15 +172,16 @@ export function MaterialDialog({
             value={chosen?.file}
             onValueChange={choose}
           />
-          <FormField label={t("material.title")} hint={t("material.titleHint")}>
-            <Input
-              value={title}
-              readOnly={locked}
-              maxLength={MAX_TITLE}
-              placeholder={chosen?.file.name}
-              onChange={({ target }) => setTitle(target.value)}
-            />
-          </FormField>
+          <LimitedTextField
+            limitLabel={t("common.textLimit")}
+            label={t("material.title")}
+            hint={t("material.titleHint")}
+            value={title}
+            readOnly={locked}
+            maxLength={MAX_TITLE}
+            placeholder={chosen?.file.name}
+            onValueChange={setTitle}
+          />
           {!material && (
             <Checkbox
               checked={isShared}

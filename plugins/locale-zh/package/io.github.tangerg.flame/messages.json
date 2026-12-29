@@ -1278,6 +1278,7 @@
   "composer.image.ready": "{{name}} 已就绪",
   "composer.persistence.loading": "正在读取已保存的草稿。读取期间的新编辑会保留在这里。",
   "composer.persistence.pending": "正在此设备上保存草稿更改…",
+  "common.textLimit": "已达到输入长度上限。",
   "common.copied": "已复制",
   "common.copyFailed": "无法复制",
   "common.copy": "复制",

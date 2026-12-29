@@ -60,6 +60,7 @@ export const fr: Record<string, string> = {
   "common.nextPage": "Page suivante",
   "common.copyCode": "Copier le code",
   "common.copyDetails": "Copier les détails",
+  "common.textLimit": "Longueur maximale atteinte.",
   "common.copied": "Copié",
   "common.wrap": "Activer le retour à la ligne",
   "common.unwrap": "Désactiver le retour à la ligne",

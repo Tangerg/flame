@@ -52,6 +52,7 @@ export const zh: Record<string, string> = {
   "common.nextPage": "下一页",
   "common.copyCode": "复制代码",
   "common.copyDetails": "复制详情",
+  "common.textLimit": "已达到输入长度上限。",
   "common.copied": "已复制",
   "common.wrap": "启用自动换行",
   "common.unwrap": "关闭自动换行",

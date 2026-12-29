@@ -1278,6 +1278,7 @@
   "composer.image.ready": "{{name}} 준비 완료",
   "composer.persistence.loading": "저장된 초안을 읽는 중입니다. 읽는 동안 새로 편집한 내용은 여기에 유지됩니다.",
   "composer.persistence.pending": "이 기기에 초안 변경 내용을 저장하는 중…",
+  "common.textLimit": "입력 가능한 최대 길이에 도달했습니다.",
   "common.copied": "복사됨",
   "common.copyFailed": "복사할 수 없음",
   "common.copy": "복사",

@@ -31,6 +31,7 @@ import {
   X,
 } from "@flame/icons/react";
 import {
+  LimitedTextField,
   Button,
   ConfirmDialog,
   ContextBar,
@@ -38,9 +39,7 @@ import {
   EmptyState,
   FindBar,
   FormDialog,
-  FormField,
   Icon,
-  Input,
   MoreMenu,
   Notice,
   SplitView,
@@ -209,14 +208,13 @@ function TerminalTabs(props: PluginComponentProps & { path: string }) {
               setDialog(undefined);
             }}
           >
-            <FormField label={t("name")}>
-              <Input
-                fullWidth
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                maxLength={60}
-              />
-            </FormField>
+            <LimitedTextField
+              limitLabel={t("common.textLimit")}
+              label={t("name")}
+              value={name}
+              onValueChange={setName}
+              maxLength={60}
+            />
           </FormDialog>
         )}
         {dialog === "close" && (

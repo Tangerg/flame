@@ -1336,6 +1336,7 @@
   "composer.image.ready": "Imagen lista: {{name}}",
   "composer.persistence.loading": "Cargando los borradores guardados. Las nuevas ediciones se conservan aquí durante la carga.",
   "composer.persistence.pending": "Guardando los cambios del borrador en este dispositivo…",
+  "common.textLimit": "Has alcanzado la longitud máxima.",
   "common.copied": "Copiado",
   "common.copyFailed": "No se pudo copiar",
   "common.copy": "Copiar",

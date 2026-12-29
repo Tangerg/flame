@@ -342,6 +342,23 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationControls").then((module) => ({ default: module.SuggestFieldExample })),
   },
   {
+    id: "limited-text-field",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "LimitedTextField", "zh-CN": "限长输入 LimitedTextField" },
+    summary: {
+      en: "Edit a name or a note and see how much space remains.",
+      "zh-CN": "编辑名称或笔记，查看已用长度和上限。",
+    },
+    group: groups.controls,
+    source: "packages/ui/src/limited-text-field.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.singleLine, views.multiline, views.invalid],
+    load: () =>
+      import("./foundationNote").then((module) => ({ default: module.LimitedTextFieldExample })),
+  },
+  {
     id: "code-field",
     kind: "component",
     panel: "foundation",

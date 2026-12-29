@@ -59,6 +59,7 @@ export const de: Record<string, string> = {
   "common.nextPage": "Nächste Seite",
   "common.copyCode": "Code kopieren",
   "common.copyDetails": "Details kopieren",
+  "common.textLimit": "Maximale Länge erreicht.",
   "common.copied": "Kopiert",
   "common.wrap": "Zeilenumbruch aktivieren",
   "common.unwrap": "Zeilenumbruch deaktivieren",

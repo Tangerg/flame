@@ -53,6 +53,7 @@ export const zhTW: Record<string, string> = {
   "common.nextPage": "下一頁",
   "common.copyCode": "複製程式碼",
   "common.copyDetails": "複製詳細資料",
+  "common.textLimit": "已達輸入長度上限。",
   "common.copied": "已複製",
   "common.wrap": "啟用自動換行",
   "common.unwrap": "關閉自動換行",

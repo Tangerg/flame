@@ -62,6 +62,13 @@ const styles = stylex.create({
     color: color.foregroundSoft,
     fontWeight: weight.medium,
   },
+  fieldHeading: {
+    display: "flex",
+    justifyContent: "space-between",
+    gridColumn: "1 / -1",
+    alignItems: "baseline",
+    columnGap: layout.controlGap,
+  },
   fullLine: { flexBasis: "100%", order: 1 },
   fieldAction: { gridColumn: "2", gridRow: "2", minWidth: 0 },
   rangeLine: {
@@ -359,11 +366,12 @@ const errorProps = () => {
 type FormFieldProps = FieldMessages & { children: ReactNode } & (
     | {
         label: string;
+        detail?: ReactNode;
         /** A command on the value, beside the control or above a text area. */
         action?: ReactNode;
       }
     // A sole field its surface's title already names.
-    | { label?: undefined; action?: undefined }
+    | { label?: undefined; action?: undefined; detail?: undefined }
   );
 
 /**
@@ -372,6 +380,7 @@ type FormFieldProps = FieldMessages & { children: ReactNode } & (
  */
 export function FormField({
   label,
+  detail,
   hint,
   error,
   errorRef,
@@ -379,21 +388,29 @@ export function FormField({
   children,
 }: FormFieldProps) {
   const withAction = Boolean(action);
+  const name = label !== undefined && (
+    // A native label would also press the control: a select would open.
+    <BaseField.Label
+      nativeLabel={false}
+      render={<span />}
+      {...stylex.props(styles.fieldLabel, type.uiSm)}
+    >
+      {label}
+    </BaseField.Label>
+  );
   return (
     <BaseField.Root
       data-slot="form-field"
       invalid={Boolean(error)}
       {...stylex.props(styles.field, withAction && styles.fieldWithAction)}
     >
-      {label !== undefined && (
-        // A native label would also press the control: a select would open.
-        <BaseField.Label
-          nativeLabel={false}
-          render={<span />}
-          {...stylex.props(styles.fieldLabel, type.uiSm)}
-        >
-          {label}
-        </BaseField.Label>
+      {detail ? (
+        <div {...stylex.props(styles.fieldHeading)}>
+          {name}
+          {detail}
+        </div>
+      ) : (
+        name
       )}
       <FieldBody
         hint={hint}

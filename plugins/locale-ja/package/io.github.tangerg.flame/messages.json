@@ -1278,6 +1278,7 @@
   "composer.image.ready": "{{name}} の準備ができました",
   "composer.persistence.loading": "保存済みの下書きを読み込んでいます。読み込み中の編集内容はここに保持されます。",
   "composer.persistence.pending": "この端末に下書きの変更を保存しています…",
+  "common.textLimit": "入力できる長さの上限に達しました。",
   "common.copied": "コピーしました",
   "common.copyFailed": "コピーできませんでした",
   "common.copy": "コピー",

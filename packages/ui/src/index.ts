@@ -244,6 +244,10 @@ export {
 } from "./catalog-picker";
 export { ChoiceField, type ChoiceFieldProps } from "./choice-field";
 export {
+  LimitedTextField,
+  type LimitedTextFieldProps,
+} from "./limited-text-field";
+export {
   ChoiceList,
   type ChoiceListProps,
   type ChoiceOption,

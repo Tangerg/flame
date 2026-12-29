@@ -1,4 +1,5 @@
 export const en = {
+  "common.textLimit": "Length limit reached.",
   "common.copied": "Copied",
   "common.copyFailed": "Couldn’t copy",
   "common.copy": "Copy",

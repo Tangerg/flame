@@ -2,10 +2,10 @@ import * as stylex from "@stylexjs/stylex";
 import { useState, type ReactNode } from "react";
 import type { Translate } from "@flame/component-sdk";
 import {
+  LimitedTextField,
   FormDialog,
   type FormDialogProps,
   FormField,
-  Input,
   Select,
   TextArea,
   vocab,
@@ -73,14 +73,14 @@ export function RuleEditor({
       onSubmit={submit}
       onClose={cancel}
     >
-      <FormField label={t("editor.name")}>
-        <Input
-          value={name}
-          maxLength={MAX_NAME}
-          disabled={busy}
-          onChange={(event) => setName(event.target.value)}
-        />
-      </FormField>
+      <LimitedTextField
+        limitLabel={t("common.textLimit")}
+        label={t("editor.name")}
+        value={name}
+        maxLength={MAX_NAME}
+        disabled={busy}
+        onValueChange={setName}
+      />
       <FormField
         label={t("paths")}
         hint={t("editor.paths.hint", { folder })}
@@ -112,22 +112,20 @@ export function RuleEditor({
           {...stylex.props(vocab.mono)}
         />
       </FormField>
-      <FormField
+      <LimitedTextField
+        limitLabel={t("common.textLimit")}
         label={t("instructions")}
         hint={
           destinations.length === 1 &&
           destination.targetSessionId === current &&
           t("editor.instructions.hint")
         }
-      >
-        <TextArea
-          value={instructions}
-          maxLength={MAX_INSTRUCTIONS}
-          disabled={busy}
-          rows={4}
-          onChange={(event) => setInstructions(event.target.value)}
-        />
-      </FormField>
+        value={instructions}
+        maxLength={MAX_INSTRUCTIONS}
+        disabled={busy}
+        rows={4}
+        onValueChange={setInstructions}
+      />
       {destinations.length > 1 && (
         <FormField label={t("session")}>
           <Select

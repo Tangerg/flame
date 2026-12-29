@@ -1,6 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { use, useLayoutEffect, useState } from "react";
 import {
+  LimitedTextField,
   StatusDot,
   type StatusDotState,
   Button,
@@ -393,18 +394,18 @@ export function ConnectionPane() {
           </FormField>
           {registration && (
             <FormRow>
-              <FormField label={remoteNameField.label}>
-                <Input
-                  ref={remoteNameField.ref}
-                  value={name}
-                  onChange={(event) => {
-                    setName(event.currentTarget.value);
-                    if (actionError === "trust_failed") setFailure(null);
-                  }}
-                  maxLength={80}
-                  disabled={registering}
-                />
-              </FormField>
+              <LimitedTextField
+                label={remoteNameField.label}
+                ref={remoteNameField.ref}
+                value={name}
+                onValueChange={(next) => {
+                  setName(next);
+                  if (actionError === "trust_failed") setFailure(null);
+                }}
+                maxLength={80}
+                limitLabel={t("common.textLimit")}
+                disabled={registering}
+              />
               <FormField label={knownStoreField.label}>
                 <Input
                   ref={knownStoreField.ref}
