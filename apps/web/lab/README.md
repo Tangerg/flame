@@ -15,6 +15,22 @@ npm run lab --workspace @flame/web
 Vite opens `http://127.0.0.1:4174/lab/`. Select a story by search or use a
 captured link:
 
+- `/lab/?panel=foundation&level=advanced`
+  Switch between All, Basic and Advanced with the arrow keys. Search for
+  `MessageActions`. Open its own example, then the matching Conversation
+  variant. Rate the reply and keep a draft while the comment dialog opens.
+- `/lab/?panel=foundation&story=pane-split&variant=records&mode=inspect`
+  Open a note from the history and write in the adjacent editor. Drag the
+  separator or use the arrow keys. Hide the editor and restore it. Check
+  the selected note and draft, then go back to the row with Escape.
+- `/lab/?panel=foundation&story=record-panel&variant=history&mode=inspect`
+  Return to the row with Escape. Remove a record and continue at its
+  neighbor. Compare the dates with `story=event-history&variant=seconds`.
+- `/lab/?panel=foundation&story=suggestion-popup&variant=retry&mode=inspect`
+  Tab to the retry action and return to the editor after activating it.
+- `/lab/?panel=foundation&story=transfer-progress&variant=running&mode=inspect`
+  Stop and resume with the keyboard. Compare the staged upload and the
+  last byte. The stop action disappears when the transfer finishes.
 - `/lab/?panel=foundation&story=input&variant=styles&mode=inspect`
 - `/lab/?panel=foundation&story=async-content&variant=stale&mode=inspect`
   Check a file and retry using the keyboard. The check survives and focus
@@ -961,9 +977,18 @@ using the production entry and staged assets. See
 
 ## Use
 
-Copy a story link to retain its catalog, scenario, viewport, theme, locale, font
-size, motion, and view mode. Compare themes in separate preview documents.
-Change the viewport to test reflow while preserving the active draft. Change
+Use the UI library to browse Foundation examples. Basic and Advanced filter
+the same catalog. All also includes the two complete layouts. Scenarios
+opens the separate Business catalog. Exact component names come first in
+search results. When a variant matches the remaining words, open the result
+to try that variant.
+
+Copy a story link to retain its catalog, level, scenario, viewport, theme,
+locale, font size, motion, and view mode. Search text stays local. Compare
+themes in separate preview documents.
+Change the viewport to test reflow while preserving the active draft. The
+canvas fits both boards when their dimensions or the available space change.
+It restores a saved zoom and position for matching dimensions. Change
 appearance or select **Reload example** to reload the preview.
 
 Use the background with drag, touch pan and pinch, or Ctrl/Command-wheel. The
@@ -977,6 +1002,12 @@ evidence and reports text length or redacts credential-shaped values.
 Put reusable `@flame/ui` components in Foundation, including full interactions
 such as reading a long selection or browsing pictures. Examples should work
 with local values alone. Business examples show how product features use them.
+
+In `foundationCatalog.ts`, spread `basic` for a single control, visual element
+or layout primitive. Spread `advanced` for a complete task such as choosing
+a file, reviewing changes or following a conversation. Show a combination
+as a variant of its main component. Name the other component in the variant
+title to make the combination searchable.
 
 Add a typed story to the appropriate catalog and a colocated lazy example
 accepting `LabExampleProps`. Specify source path, natural viewport, and
@@ -1036,6 +1067,7 @@ release. Stop its workers and remove the disposable profile and app afterward.
 | Edit a name or note with a length limit            | Foundation `limited-text-field`                                        | [Watch rules](../../../plugins/filewatch/component/editor.tsx), [Terminal](../../../plugins/workspace-console/component/terminal.tsx)                          |
 | Enter or choose a working folder                   | Foundation `folder-field`                                              | [Schedules](../../../plugins/schedules/component/dialogs.tsx), [ACP](../../../plugins/acp/component/originFields.tsx)                                          |
 | Separate selection from commands                   | Foundation `select` and `dropdown`                                     | [Usage periods](../../../plugins/usage/component/component.tsx), [plugin actions](../src/features/plugins/ui/PluginRow.tsx)                                    |
+| Offer the same actions by button or right-click    | Foundation `menu-actions`                                              | [Session menu](../src/features/navigation/public/SessionActionsMenu.tsx)                                                                                       |
 | Read or change a shortcut                          | Foundation `shortcut-keys`, `shortcut-list`                            | [Shortcut settings](../src/features/command/shortcuts/ShortcutsPane.tsx), [Command menu](../src/features/command/menu/ui/CommandMenu.tsx)                      |
 | Choose with hints and disabled options             | Foundation `choice-field`                                              | [File formats](../../../plugins/deliverables/component/exportDialog.tsx), [Permissions](../../../plugins/computer/component/permission.tsx)                    |
 | Choose with number keys or filter selected items   | Foundation `choice-list`, `choice-field`                               | [Plan review](../src/features/chat/message/ui/cards/PlanReview.tsx), [Generated controls](../../../plugins/genui/component/controls.tsx)                       |
@@ -1049,6 +1081,7 @@ release. Stop its workers and remove the disposable profile and app afterward.
 | Check date and time limits, including night hours  | Foundation `date-time-field`                                           | [Generated controls](../../../plugins/genui/component/controls.tsx)                                                                                            |
 | Correct an exact value or adjust it by a step      | Foundation `quantity-field`, `range-field`                             | [Connection timeout](../../../plugins/mcp/component/serverDialog.tsx), [Generated controls](../../../plugins/genui/component/controls.tsx)                     |
 | Hold space during the first read                   | Foundation `skeleton-form`, `skeleton-list`, `skeleton-text`           | [Session actions](../src/features/navigation/ui/SessionActionDialog.tsx), [Generated fields](../../../plugins/genui/component/presentation.tsx)                |
+| Track an upload or stop a download                 | Foundation `transfer-progress`                                         | [Imports](../../../plugins/deliverables/component/importing.tsx), [Downloads](../../../plugins/deliverables/component/notices.tsx)                             |
 | Add or remove fields without losing focus          | Foundation `field-list`                                                | [Connection fields](../../../plugins/mcp/component/connectionFields.tsx), [Document sources](../../../plugins/deliverables/component/provenance.tsx)           |
 | Inspect or change the working context              | Foundation `context-bar`                                               | [Composer](../src/features/shell/workbench/panel/ComposerEnvironment.tsx), [Terminal](../../../plugins/workspace-console/component/terminal.tsx)               |
 | Choose files or insert into the saved selection    | Foundation `insert-menu`                                               | [Message tools](../src/features/composer/toolbar.tsx), [Suggested openers](../src/features/composer/starters.tsx)                                              |
@@ -1061,6 +1094,7 @@ release. Stop its workers and remove the disposable profile and app afterward.
 | Compare folder locations and preview a destination | Foundation `folder-name`, `nav-row`                                    | [Folders](../src/features/sidebar/ui/FolderRow.tsx), [Sessions](../src/features/sidebar/ui/SessionRow.tsx)                                                     |
 | Browse or collapse navigation groups               | Foundation `nav-row`, `nav-group`, `arriving-text`                     | [Collections](../src/features/sidebar/ui/CollectionSection.tsx), [Titles](../src/features/shell/workbench/panel/SessionIdentity.tsx)                           |
 | Read or open a record                              | Foundation `records`, `record-entry`, `record-panel`                   | [Saved reports](../../../plugins/usagereports/component/views.tsx)                                                                                             |
+| Read events in order or visit their source         | Foundation `event-history`, `record-time`                              | [Document activity](../../../plugins/deliverables/component/activity.tsx), [Reviews](../../../plugins/deliverables/component/evidence.tsx)                     |
 | Copy displayed values and their units              | Foundation `readout`                                                   | [Live readings](../../../plugins/genui/component/readings.tsx)                                                                                                 |
 | Compare details, counts and missing readings       | Foundation `facts`, `stats`                                            | [Model details](../src/features/composer/ui/ModelPickerDetails.tsx), [Readings](../../../plugins/genui/component/readings.tsx)                                 |
 | Move through a list one page at a time             | Foundation `result-pager`                                              | [Session search](../../../plugins/session-search/component/component.tsx), [Inspected items](../../../plugins/deliverables/component/inspector.tsx)            |
@@ -1076,6 +1110,7 @@ release. Stop its workers and remove the disposable profile and app afterward.
 | Find a recent item and check its details           | Foundation `ranked-catalog-picker`                                     | [Model selection](../src/features/composer/ui/ModelPicker.tsx)                                                                                                 |
 | Choose, clear or create a destination              | Foundation `choice-menu`                                               | [Folder picker](../src/features/shell/workbench/panel/FolderPicker.tsx), [Project picker](../src/features/shell/workbench/panel/ComposerEnvironment.tsx)       |
 | Work across two panes                              | Foundation `split-view`                                                | [Terminal tabs](../../../plugins/workspace-console/component/terminal.tsx)                                                                                     |
+| Resize a pane without losing a draft               | Foundation `pane-split`                                                | [Sidebar](../src/ui/agent/app-shell.tsx), [Conversation](../src/features/shell/workbench/panel/ChatPanel.tsx)                                                  |
 | Switch views or filter rows                        | Foundation `choice-menu`, `filter-menu`, `view-switcher`               | [Comparison modes](../../../plugins/diff/component/ChangesToolbar.tsx), [Memory filters](../../../plugins/memory/component/controls.tsx)                       |
 | Copy a value directly or from a menu               | Foundation `copy-menu`                                                 | [Document links](../../../plugins/deliverables/component/live.tsx)                                                                                             |
 | Move from a menu into a field                      | Foundation `more-menu`, `text-editor-dialog`, `code-menu`              | [File reader](../src/features/workspace/ui/files/FileToolbar.tsx)                                                                                              |
@@ -1093,6 +1128,7 @@ release. Stop its workers and remove the disposable profile and app afterward.
 | Find within a reader                               | Foundation `find-bar`                                                  | [Chat](../../../plugins/conversation-search/component/component.tsx), [Terminal](../../../plugins/workspace-console/component/terminal.tsx)                    |
 | Navigate and fold changed files                    | Foundation `review-controls`, `review-jump`                            | [Diff review](../../../plugins/diff/component/ChangesToolbar.tsx), [Pull request review](../../../plugins/github/component/reviewToolbar.tsx)                  |
 | Select and read an exact passage                   | Foundation `passage-reader`, `selection-bar`                           | [Research material](../../../plugins/knowledgebase/component/materialPage.tsx), [Skill instructions](../../../plugins/skills/component/component.tsx)          |
+| Act on a selection or dismiss the tools            | Foundation `selection-popover`                                         | [Quote selection](../src/features/composer/ui/SelectionActionMenu.tsx)                                                                                         |
 | Move or resize an object                           | Foundation `frame-canvas`                                              | [Slide editor](../../../plugins/deliverables/component/slides.tsx)                                                                                             |
 | Play a path or move a graphic by hand              | Foundation `playback`, `flow`, `diagram`                               | [Generated controls](../../../plugins/genui/component/controls.tsx), [Drawing](../../../plugins/genui/component/diagram.tsx)                                   |
 | Preview and select an observation                  | Foundation `metric-trend`, `plot`, `stat-switch`                       | [Usage](../../../plugins/usage/component/overview.tsx), [Generated chart](../../../plugins/genui/component/plot.tsx)                                           |
@@ -1117,6 +1153,7 @@ release. Stop its workers and remove the disposable profile and app afterward.
 | Ask before a destructive button runs               | Foundation `confirm-button`                                            | [Slide removal](../../../plugins/deliverables/component/slides-inspector.tsx), [Environment reset](../../../plugins/computer/component/manual.tsx)             |
 | Confirm changes and return focus                   | Foundation `form-dialog`, `confirm-dialog`                             | [Project rename](../src/features/projects/ui/ProjectNameDialog.tsx), [Session delete](../src/features/navigation/public/SessionActionsMenu.tsx)                |
 | Answer or fold a question                          | Foundation `request-card`                                              | [Questions](../src/features/chat/message/ui/cards/Questions.tsx), [ACP permissions](../../../plugins/acp/component/permissionCard.tsx)                         |
+| Review an alternative before deciding              | Foundation `decision-bar`, `split-button`                              | [Approvals](../src/features/chat/message/ui/cards/ApprovalCard.tsx)                                                                                            |
 | Inspect current and pending steps                  | Foundation `steps`, `step-summary`                                     | [Plan progress](../../../plugins/plans/component/component.tsx), [Plan review](../src/features/chat/message/ui/cards/PlanReview.tsx)                           |
 | Preview and jump through a reading                 | Foundation `jump-rail`                                                 | [Conversation margin](../../../plugins/turn-navigation/component/component.tsx)                                                                                |
 | Follow new rows and return to the latest entry     | Foundation `reading-list`, `latest-button`                             | [Chat](../src/features/shell/workbench/panel/MessageStream.tsx), [Subagents](../src/features/chat/message/ui/SubagentsPanel.tsx)                               |
@@ -1124,8 +1161,10 @@ release. Stop its workers and remove the disposable profile and app afterward.
 | Drop local files onto an existing surface          | Foundation `file-drop`                                                 | [Message editor](../src/features/composer/ui/Composer.tsx)                                                                                                     |
 | Preview or edit an attached text block             | Foundation `text-attachment`                                           | [Draft and message attachments](../src/features/composer/ui/ComposerAttachments.tsx)                                                                           |
 | Write with attachments and a toolbar               | Foundation `draft-box`                                                 | [Main editor](../src/features/composer/ui/Composer.tsx), [Attachment preview](businessAttachments.tsx)                                                         |
+| Choose a file or command while typing              | Foundation `suggestion-popup`                                          | [Completions](../src/features/composer/ui/DraftSuggestions.tsx)                                                                                                |
 | Send, add instructions or stop                     | Foundation `draft-actions`                                             | [Chat toolbar](../src/features/composer/send.tsx), [Message field](../../../packages/ui/src/message-field.tsx)                                                 |
 | Read and reply while a request waits               | Foundation `conversation`, `transcript`, `message-field`               | [ACP](../../../plugins/acp/component/sessionPage.tsx)                                                                                                          |
+| Rate or act on a reply                             | Foundation `message-actions`, `sent-message`                           | [Message controls](../src/features/chat/message/ui/MessageBlock.tsx)                                                                                           |
 | Group related steps and open a separate view       | Foundation `activity-group`, `activity-link`, `activity-text`          | [Tool groups](../src/features/chat/tools/ui/ToolGroup.tsx), [Subagents](../src/features/chat/message/ui/SubagentRow.tsx)                                       |
 | Reveal long messages and inspect actions           | Foundation `sent-message`, `activity-line`                             | [Chat](../src/features/chat/message/ui/MessageBlock.tsx), [ACP](../../../plugins/acp/component/transcript.tsx)                                                 |
 | Inspect captured file and installed report reads   | Workspace `dock-review` and `dock-usage-reports`                       | [Diff](../../../plugins/diff/README.md), [Saved usage reports](../../../plugins/usagereports/README.md)                                                        |

@@ -9,6 +9,7 @@ import (
 type RuntimeContextKind string
 
 const (
+	RuntimeContextCallBudget     RuntimeContextKind = "call-budget"
 	RuntimeContextDeferredTools  RuntimeContextKind = "deferred-tools"
 	RuntimeContextRetainedShells RuntimeContextKind = "retained-shells"
 	RuntimeContextSessionGoal    RuntimeContextKind = "session-goal"

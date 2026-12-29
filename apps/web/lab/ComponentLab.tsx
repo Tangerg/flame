@@ -6,14 +6,16 @@ import {
   Button,
   FormField,
   Icon,
+  ResultPager,
+  resultPage,
   SearchField,
   Select,
   Switch,
   Tooltip,
   SegmentedControl,
 } from "@flame/ui";
-import { ArrowUpRight, ChevronLeft, ChevronRight, Copy, Refresh, Trash } from "@flame/icons/react";
-import { catalog } from "./catalog";
+import { ArrowUpRight, Copy, Refresh, Trash } from "@flame/icons/react";
+import { catalog, type StoryMatch } from "./catalog";
 import type { LabEnvironment } from "./environment";
 import { messages } from "./messages";
 import { ObservationLog } from "./observations";
@@ -30,7 +32,7 @@ import {
   VIEWPORTS,
   type LabSelection,
 } from "./selection";
-import { localize, type LabPanel, type LabStory } from "./story";
+import { LAB_LEVELS, localize, matchesLevel, type LabLevel, type LabPanel } from "./story";
 
 const GALLERY_PAGE_SIZE = 6;
 const COMPARISON_GAP = 32;
@@ -45,7 +47,6 @@ export function ComponentLab({
 }) {
   const [selection, setSelection] = useState(initial);
   const [query, setQuery] = useState("");
-  const [page, setPage] = useState(0);
   const [generation, setGeneration] = useState(0);
   const [notice, setNotice] = useState("");
   const [log] = useState(() => new ObservationLog());
@@ -60,20 +61,24 @@ export function ComponentLab({
   const story = catalog.story(selection.storyId);
   const panel = story.panel;
   const t = (key: keyof typeof messages) => localize(messages[key], selection.locale);
-  const filtered = catalog.search(panel, query, selection.locale);
-  const currentPage = Math.min(
-    page,
-    Math.max(0, Math.ceil(filtered.length / GALLERY_PAGE_SIZE) - 1),
-  );
-  const visible = filtered.slice(
-    currentPage * GALLERY_PAGE_SIZE,
-    (currentPage + 1) * GALLERY_PAGE_SIZE,
-  );
+  const { theme, locale, motion, fontSize, level } = selection;
+  const filtered = catalog.search(panel, level, query, locale);
   const inspecting = selection.mode === "inspect";
-  const galleryContext = `${panel}\n${query}\n${currentPage}`;
+  const index = filtered.findIndex((entry) => entry.story === story);
+  const gallery = resultPage({
+    items: filtered,
+    size: GALLERY_PAGE_SIZE,
+    page: Math.floor(Math.max(0, index) / GALLERY_PAGE_SIZE),
+    locale,
+    first: main,
+    onPageChange(page) {
+      setSelection(selectStory(selection, filtered[page * GALLERY_PAGE_SIZE]!));
+    },
+  });
+  const galleryContext = `${panel}\n${level}\n${query}\n${gallery.page}`;
+  const galleryTitle = panel === "business" ? t(panel) : t(`${level}Components`);
   const width = previewWidth(story, selection.viewport);
   const opposite = selection.theme === "light" ? "dark" : "light";
-  const { theme, locale, motion, fontSize } = selection;
 
   useEffect(() => {
     window.history.replaceState(null, "", `${LAB_PATH}?${selectionSearch(selection, catalog)}`);
@@ -93,7 +98,7 @@ export function ComponentLab({
 
   useLayoutEffect(() => {
     if (inspecting && !query) currentStory.current?.scrollIntoView({ block: "nearest" });
-  }, [inspecting, query, story.id, selection.locale]);
+  }, [inspecting, query, story.id, level, locale]);
 
   useLayoutEffect(() => {
     if (galleryReturn.current?.context !== galleryContext) galleryReturn.current = null;
@@ -118,10 +123,10 @@ export function ComponentLab({
     if (node) galleryReturn.current = { context: galleryContext, top: node.scrollTop };
   }
 
-  function choose(next: LabStory, opener?: Element, variantId?: string) {
+  function choose(next: StoryMatch, opener?: Element) {
     rememberGallery();
     handoff.current = opener ?? null;
-    setSelection((previous) => ({ ...selectStory(previous, next, variantId), mode: "inspect" }));
+    setSelection((previous) => ({ ...selectStory(previous, next), mode: "inspect" }));
     setNotice("");
   }
 
@@ -137,23 +142,30 @@ export function ComponentLab({
     // The link that initiated this change disappears with the old preview.
     const opener = inspecting ? undefined : (document.activeElement ?? undefined);
     scenarioTrigger.current?.focus();
-    choose(next, opener, state);
-  }
-
-  function turnPage(next: number, opener: Element) {
-    handoff.current = opener;
-    setPage(next);
+    choose({ story: next, variantId: state }, opener);
   }
 
   function choosePanel(next: LabPanel) {
     galleryReturn.current = null;
-    setSelection((previous) => ({
-      ...selectStory(previous, catalog.first(next)),
+    setSelection({
+      ...selectStory(selection, { story: catalog.first(next, "all") }),
       mode: "gallery",
-    }));
+    });
     setQuery("");
-    setPage(0);
     setNotice("");
+  }
+
+  function filter(next: LabLevel, search: string) {
+    setQuery(search);
+    setNotice("");
+    if (inspecting && matchesLevel(story, next)) {
+      if (level !== next) setSelection({ ...selection, level: next });
+      return;
+    }
+    const first = catalog.search(panel, next, search, locale)[0] ?? {
+      story: catalog.first(panel, next),
+    };
+    setSelection({ ...selectStory(selection, first), level: next, mode: "gallery" });
   }
 
   async function copyLink() {
@@ -181,10 +193,22 @@ export function ComponentLab({
         {t("skipToPreview")}
       </a>
       <header {...stylex.props(styles.header)}>
-        <a href={LAB_PATH} {...stylex.props(styles.brand)} aria-label={`Flame ${t("title")}`}>
-          <strong>Flame</strong>
-          <span {...stylex.props(styles.brandSubtitle)}>{t("title")}</span>
-        </a>
+        <div {...stylex.props(styles.headerStart)}>
+          <a href={LAB_PATH} {...stylex.props(styles.brand)} aria-label={`Flame ${t("title")}`}>
+            <strong>Flame</strong>
+            <span {...stylex.props(styles.brandSubtitle)}>{t("title")}</span>
+          </a>
+          <SegmentedControl
+            aria-label={t("catalog")}
+            value={panel}
+            size="sm"
+            onValueChange={choosePanel}
+            options={[
+              { value: "foundation", label: t("foundation") },
+              { value: "business", label: t("business") },
+            ]}
+          />
+        </div>
         <div {...stylex.props(styles.headerActions)}>
           <SegmentedControl
             aria-label={t("theme")}
@@ -221,48 +245,45 @@ export function ComponentLab({
       </header>
 
       <aside {...stylex.props(styles.sidebar)} aria-label={t("catalog")}>
-        <div {...stylex.props(styles.panelSwitch)} role="group" aria-label={t("catalog")}>
-          {(["foundation", "business"] as const).map((candidate) => (
-            <Button
-              key={candidate}
-              aria-pressed={panel === candidate}
-              onClick={() => choosePanel(candidate)}
-              variant={panel === candidate ? "tertiary" : "ghost"}
-              {...stylex.props(styles.panelButton)}
-            >
-              {t(candidate)}
-            </Button>
-          ))}
-        </div>
+        {panel === "foundation" && (
+          <SegmentedControl
+            aria-label={t("level")}
+            value={level}
+            size="sm"
+            fullWidth
+            onValueChange={(next) => filter(next, query)}
+            options={LAB_LEVELS.map((value) => ({ value, label: t(value) }))}
+          />
+        )}
         <SearchField
           aria-label={t("search")}
           placeholder={t("searchPlaceholder")}
           clearLabel={t("clearSearch")}
           value={query}
-          onValueChange={(value) => {
-            setQuery(value);
-            setPage(0);
-          }}
+          onValueChange={(value) => filter(level, value)}
         />
         <div {...stylex.props(styles.compactCatalog)}>
           <Select
             aria-label={t("catalog")}
-            placeholder={t("catalog")}
-            value={filtered.some((entry) => entry.id === story.id) ? story.id : null}
+            placeholder={filtered.length ? t("catalog") : t("noResults")}
+            disabled={!filtered.length}
+            value={index >= 0 ? story.id : null}
             onValueChange={(id) => {
-              if (id) choose(catalog.story(id));
+              const match = filtered.find((entry) => entry.story.id === id);
+              if (match) choose(match);
             }}
-            options={filtered.map((entry) => ({
+            options={filtered.map(({ story: entry }) => ({
               value: entry.id,
               label: localize(entry.title, selection.locale),
             }))}
           />
         </div>
         <nav {...stylex.props(styles.storyList)} aria-label={t("catalog")}>
-          {filtered.map((entry, index) => {
+          {filtered.map((match, index) => {
+            const entry = match.story;
             const group = localize(entry.group, selection.locale);
             const precedingGroup =
-              index > 0 ? localize(filtered[index - 1]!.group, selection.locale) : null;
+              index > 0 ? localize(filtered[index - 1]!.story.group, selection.locale) : null;
             return (
               <div key={entry.id}>
                 {group !== precedingGroup && (
@@ -273,7 +294,7 @@ export function ComponentLab({
                 <Button
                   ref={story.id === entry.id ? currentStory : undefined}
                   aria-current={story.id === entry.id ? "true" : undefined}
-                  onClick={() => choose(entry)}
+                  onClick={() => choose(match)}
                   variant="ghost"
                   {...stylex.props([
                     styles.storyLink,
@@ -301,14 +322,23 @@ export function ComponentLab({
       >
         <div {...stylex.props(styles.mainHeading)}>
           <h1 id="lab-view-title" ref={heading} {...stylex.props(styles.heading)}>
-            {selection.mode === "gallery" ? t(panel) : localize(story.title, selection.locale)}
+            {inspecting ? (
+              localize(story.title, locale)
+            ) : (
+              <>
+                {galleryTitle} <span {...stylex.props(styles.count)}>{filtered.length}</span>
+              </>
+            )}
           </h1>
           <SegmentedControl
             aria-label={t("viewMode")}
             value={selection.mode}
+            disabled={!inspecting && !filtered.length}
             onValueChange={(mode) => {
               if (mode === "inspect") rememberGallery();
-              setSelection((previous) => ({ ...previous, mode }));
+              const target =
+                index < 0 && filtered[0] ? selectStory(selection, filtered[0]) : selection;
+              setSelection({ ...target, mode });
             }}
             options={[
               { value: "gallery", label: t("gallery") },
@@ -319,9 +349,10 @@ export function ComponentLab({
         {selection.mode === "gallery" ? (
           <div ref={galleryScroll} {...stylex.props(styles.galleryScroll)}>
             <div {...stylex.props(styles.gallery)}>
-              {visible.map((entry) => {
+              {gallery.items.map((match) => {
+                const entry = match.story;
                 const previewSelection =
-                  entry.id === story.id ? selection : selectStory(selection, entry);
+                  entry.id === story.id ? selection : selectStory(selection, match);
                 return (
                   <article
                     {...stylex.props(styles.card)}
@@ -337,7 +368,12 @@ export function ComponentLab({
                       <Tooltip>
                         <Button
                           aria-label={`${t("select")} · ${localize(entry.title, selection.locale)}`}
-                          onClick={(event) => choose(entry, event.currentTarget)}
+                          onClick={(event) =>
+                            choose(
+                              { story: entry, variantId: previewSelection.variantId },
+                              event.currentTarget,
+                            )
+                          }
                           variant="ghost"
                           isIconOnly
                           size="md"
@@ -365,38 +401,14 @@ export function ComponentLab({
                 <p {...stylex.props(styles.muted)}>{t("noResultsHint")}</p>
               </div>
             )}
-            {filtered.length > GALLERY_PAGE_SIZE && (
-              <nav {...stylex.props(styles.pagination)} aria-label={t("pagination")}>
-                <Tooltip>
-                  <Button
-                    aria-label={t("previous")}
-                    disabled={currentPage === 0}
-                    onClick={(event) => turnPage(currentPage - 1, event.currentTarget)}
-                    variant="ghost"
-                    isIconOnly
-                    size="md"
-                  >
-                    <Icon glyph={ChevronLeft} size="md" />
-                  </Button>
-                  <Tooltip.Content>{t("previous")}</Tooltip.Content>
-                </Tooltip>
-                <span>
-                  {currentPage + 1} / {Math.ceil(filtered.length / GALLERY_PAGE_SIZE)}
-                </span>
-                <Tooltip>
-                  <Button
-                    aria-label={t("next")}
-                    disabled={(currentPage + 1) * GALLERY_PAGE_SIZE >= filtered.length}
-                    onClick={(event) => turnPage(currentPage + 1, event.currentTarget)}
-                    variant="ghost"
-                    isIconOnly
-                    size="md"
-                  >
-                    <Icon glyph={ChevronRight} size="md" />
-                  </Button>
-                  <Tooltip.Content>{t("next")}</Tooltip.Content>
-                </Tooltip>
-              </nav>
+            {(gallery.controls.previous || gallery.controls.next) && (
+              <div {...stylex.props(styles.pagination)}>
+                <ResultPager
+                  label={t("pagination")}
+                  labels={{ previous: t("previous"), next: t("next") }}
+                  {...gallery.controls}
+                />
+              </div>
             )}
           </div>
         ) : (

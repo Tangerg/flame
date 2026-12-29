@@ -54,7 +54,7 @@ test("packed UI and icons work without the host or a StyleX compiler", async () 
       path.join(dir, "consumer.mjs"),
       `import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { ActivityGroup, ActivityLine, ActivityLink, ActivityText, Alert, AsyncContent, Button, CapacityButton, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, Facts, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Glance, GlanceRow, GlanceSection, Icon, ImageGrid, ImageViewport, InlineDiff, InlineLiteral, JumpRail, LatestButton, LiteralBlock, LiteralChange, MarkdownLabelsProvider, MessageField, MetricTrend, ArrivingText, NavGroup, NavRow, ViewLauncher, ViewMenu, ModeMenu, ToolButton, NoticeTray, DraftActions, DraftBox, Tabs, ViewTabs, UpdateFeed, StatusDot, NavList, FolderName, SplitView, FolderField, SecretField, ContextBar, FigureViewer, CellGrid, useCellGrid, cellAddress, cellBounds, cellInRange, FrameCanvas, ShortcutKeys, ShortcutList, shortcutLabel, BlockEditor, ColorPalette, AddressBar, RatingBar, RatingEditor, DateTimeField, useDateTimeField, InsertMenu, FileDrop, useFileDrop, FileField, ImportField, ToolStrip, AsyncImage, useAsyncImage, ConfirmButton, CodeField, SavedValueField, PageChecklist, usePageChecklist, EditorSurface, ColorSample, ThemeChoice, SettingSwitch, EditBar, ContentTabs, ReportTable, SwitchMatrix, WeekdayField, formatWeekday, ChoiceField, Readout, CopyMenu, ValueTable, SourceDetails, LimitedTextField, ResourceLink, Link, LiteralField, Input, TextArea, ResultPager, resultPage, TextAttachment, firstLineLabel, textAttachmentLabel, TextIndex, RecordExcerpt, MissingValue, NumberMatrix, useLiveCount, useNumberMatrix, PassageReader, PatchPreview, PatchReader, Playback, Popover, ProgressBar, QuantityField, RangeField, useRangeField, ReadingBlock, readingViewport, useReadingState, RecordDisclosure, RecordEntry, DecisionBar, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, ScrollRegion, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, SkeletonForm, SkeletonList, SkeletonText, Slider, Stats, Steps, StepSummary, Switch, TableReader, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
+import { ActivityGroup, ActivityLine, ActivityLink, ActivityText, Alert, AsyncContent, Button, CapacityButton, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, EventHistory, RecordTime, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, Facts, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Glance, GlanceRow, GlanceSection, Icon, ImageGrid, ImageViewport, InlineDiff, InlineLiteral, JumpRail, LatestButton, LiteralBlock, LiteralChange, MarkdownLabelsProvider, MessageField, MetricTrend, ArrivingText, NavGroup, NavRow, ViewLauncher, ViewMenu, ModeMenu, ToolButton, NoticeTray, DraftActions, DraftBox, Tabs, ViewTabs, UpdateFeed, StatusDot, NavList, FolderName, SplitView, FolderField, SecretField, ContextBar, FigureViewer, CellGrid, useCellGrid, cellAddress, cellBounds, cellInRange, FrameCanvas, ShortcutKeys, ShortcutList, shortcutLabel, BlockEditor, ColorPalette, AddressBar, RatingBar, RatingEditor, DateTimeField, useDateTimeField, InsertMenu, FileDrop, useFileDrop, FileField, ImportField, ToolStrip, AsyncImage, useAsyncImage, ConfirmButton, CodeField, SavedValueField, PageChecklist, usePageChecklist, EditorSurface, ColorSample, ThemeChoice, SettingSwitch, EditBar, ContentTabs, ReportTable, SwitchMatrix, WeekdayField, formatWeekday, ChoiceField, Readout, CopyMenu, ValueTable, SourceDetails, LimitedTextField, ResourceLink, Link, LiteralField, Input, TextArea, ResultPager, resultPage, TextAttachment, firstLineLabel, textAttachmentLabel, TextIndex, RecordExcerpt, MissingValue, NumberMatrix, useLiveCount, useNumberMatrix, PassageReader, PatchPreview, PatchReader, Playback, Popover, ProgressBar, TransferProgress, QuantityField, RangeField, useRangeField, ReadingBlock, readingViewport, useReadingState, RecordDisclosure, RecordEntry, DecisionBar, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, ScrollRegion, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, SkeletonForm, SkeletonList, SkeletonText, Slider, Stats, Steps, StepSummary, Switch, TableReader, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
 import { Brain, ThumbsUp, ThumbsDown } from '@flame/icons/react';
 import { MarkdownDocument } from './node_modules/@flame/ui/dist/markdown-renderer.js';
 import { providerDisplayName } from '@flame/ui/provider-labels';
@@ -222,6 +222,17 @@ assert.match(capacity(-1), /Storage used 0%/);
 assert.match(capacity(85), /Storage used 100%/);
 assert.equal(capacity(1, 0), '');
 assert.equal(capacity(NaN), '');
+const transfer = (received) => renderToStaticMarkup(h(TransferProgress, {
+  received, total: 2400000, locale: 'en', label: 'File transfer',
+  formatAmount: ({ received, total }) => received + ' of ' + total,
+  cancel: { label: 'Stop download', onClick() {} },
+}));
+assert.match(transfer(960000), /aria-valuetext="960 kB of 2.4 MB"/);
+const lastByte = transfer(2399999);
+assert.match(lastByte, /aria-valuetext="2,399,999 bytes of 2,400,000 bytes"/);
+assert.match(lastByte, /aria-valuenow="2399999"/);
+assert.match(lastByte, /Stop download/);
+assert.doesNotMatch(transfer(2400000), /Stop download/);
 console.log(renderToStaticMarkup(h(ProgressBar, {label: 'Review coverage', value: 3, max: 4, locale: 'en'})));
 console.log(renderToStaticMarkup(h(Popover, null, h(Popover.Trigger, null, 'Open details'), h(Popover.Content, {'aria-label': 'Portable details'}, 'Captured detail'))));
 console.log(renderToStaticMarkup(h(Alert, {status: 'warning'}, h(Alert.Indicator), h(Alert.Content, null, h(Alert.Title, null, 'Reload required')), h(Button, {size: 'sm', isPending: true}, 'Reload window'))));
@@ -306,9 +317,24 @@ assert.match(expandable(true), /aria-expanded="true".*Offline.*Recorded text/);
 const minutes = history();
 assert.equal(minutes.split('data-slot="record-list"').length - 1, 2);
 assert.equal(minutes.split('data-record-id=').length - 1, times.length);
-assert.ok(minutes.includes('<time dateTime="' + times[0] + '">19:05</time>'));
+const timeMarkup = (html, at) => html.split('<time dateTime="' + at + '"')[1]?.split('</time>')[0];
+assert.match(timeMarkup(minutes, times[0]), /title="[^"]*2026[^"]*19:05:37".*>19:05$/);
 assert.ok(minutes.indexOf(times[0]) < minutes.indexOf(times[1]));
-assert.ok(history('second').includes('<time dateTime="' + times[2] + '">19:05:08</time>'));
+assert.match(timeMarkup(history('second'), times[2]), /title="[^"]*19:05:08".*>19:05:08$/);
+const recordTime = at => renderToStaticMarkup(h(RecordTime, { at, locale: "en-GB" }));
+assert.equal(recordTime('unknown'), '<bdi>unknown</bdi>');
+assert.equal(recordTime('2026'), '<bdi>2026</bdi>');
+const events = renderToStaticMarkup(h(EventHistory, {
+  label: 'Observations', locale: 'en-GB', events: [
+    { id: 'seen', at: times[1], title: 'Seen', body: 'Three birds' },
+    { id: 'read', at: times[0], title: 'Read', onOpen() {} },
+    { id: 'details', at: times[2], title: 'Review', details: h('p', null, 'Hidden review') },
+  ],
+}));
+assert.match(events, /role="list".*aria-label="Observations".*Seen.*Three birds.*<button.*Read.*aria-expanded="false".*Review/);
+assert.equal(events.split('role="listitem"').length - 1, 3);
+assert.equal(events.split('<button').length - 1, 2);
+assert.doesNotMatch(events, /Hidden review/);
 const passage = (text, passage) => renderToStaticMarkup(h(PassageReader, {
   label: 'Trip notes', text, passage, nameOf: place => 'Reading ' + place.firstLine, onPassageChange() {},
   actions: { clearLabel: 'Clear mark', items: (_, excerpt) => [

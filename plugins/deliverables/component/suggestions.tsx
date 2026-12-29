@@ -11,15 +11,14 @@ import {
   RecordBody,
   RecordGroup,
   RecordMeta,
-  RecordSummary,
+  RecordDisclosure,
   DecisionBar,
-  formatMoment,
+  RecordTime,
   handoffFocus,
   useFocusReturn,
 } from "@flame/ui";
 import { parseJSON, projectNumbers } from "@frame/sdk/json";
 import { METHODS } from "../contracts/methods";
-import { formatTimestamp } from "./archive";
 import { choiceRanges } from "./assessments";
 import type { Draft } from "./live-draft";
 import type { LiveEditor, LiveState } from "./live";
@@ -112,12 +111,7 @@ function SuggestedEdits<T, Operation>({
     <RecordGroup>
       <RecordMeta>
         {author}
-        <time
-          dateTime={suggestion.createdAt}
-          title={formatTimestamp(suggestion.createdAt, dateTime)}
-        >
-          {formatMoment(locale, suggestion.createdAt)}
-        </time>
+        <RecordTime at={suggestion.createdAt} locale={locale} />
       </RecordMeta>
       {pending && suggestion.note && <RecordBody>{suggestion.note}</RecordBody>}
       {source !== undefined ? (
@@ -302,31 +296,20 @@ function SuggestionRow<T, Operation>(props: RowProps<T, Operation>) {
       {pending ? (
         body
       ) : (
-        <Disclosure
+        <RecordDisclosure
           triggerRef={summary}
-          summary={
-            <RecordSummary
-              title={
-                suggestion.status === "dismissed"
-                  ? t("suggestions.dismissed")
-                  : t("suggestions.chosen", {
-                      items: choiceRanges(suggestion.chosen, locale),
-                    })
-              }
-              description={suggestion.note}
-              time={
-                <time
-                  dateTime={suggestion.settledAt}
-                  title={formatTimestamp(suggestion.settledAt, dateTime)}
-                >
-                  {formatMoment(locale, suggestion.settledAt)}
-                </time>
-              }
-            />
+          title={
+            suggestion.status === "dismissed"
+              ? t("suggestions.dismissed")
+              : t("suggestions.chosen", {
+                  items: choiceRanges(suggestion.chosen, locale),
+                })
           }
+          description={suggestion.note}
+          time={<RecordTime at={suggestion.settledAt} locale={locale} />}
         >
           {body}
-        </Disclosure>
+        </RecordDisclosure>
       )}
       <DialogPresence>
         {decision && (

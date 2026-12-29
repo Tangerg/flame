@@ -1,6 +1,14 @@
 import { foundationStories } from "./foundationCatalog";
 import { businessStories } from "./businessCatalog";
-import { localize, type LabLocale, type LabPanel, type LabStory, type LabVariant } from "./story";
+import {
+  localize,
+  matchesLevel,
+  type LabLevel,
+  type LabLocale,
+  type LabPanel,
+  type LabStory,
+  type LabVariant,
+} from "./story";
 
 const IDENTIFIER = /^[a-z][a-z0-9-]*$/;
 
@@ -43,6 +51,11 @@ function ownStory(story: LabStory): LabStory {
   });
 }
 
+export interface StoryMatch {
+  readonly story: LabStory;
+  readonly variantId?: string;
+}
+
 export class StoryCatalog {
   readonly stories: readonly LabStory[];
 
@@ -82,26 +95,54 @@ export class StoryCatalog {
     return story;
   }
 
-  first(panel: LabPanel): LabStory {
-    return this.stories.find((story) => story.panel === panel)!;
+  first(panel: LabPanel, level: LabLevel): LabStory {
+    const first = this.stories.find((story) => story.panel === panel && matchesLevel(story, level));
+    if (!first) throw new Error(`Empty catalog: ${panel}/${level}`);
+    return first;
   }
 
-  search(panel: LabPanel, query: string, locale: LabLocale): readonly LabStory[] {
-    const words = query.toLocaleLowerCase(locale).trim().split(/\s+/);
-    return this.stories.filter((story) => {
-      if (story.panel !== panel) return false;
+  search(
+    panel: LabPanel,
+    level: LabLevel,
+    query: string,
+    locale: LabLocale,
+  ): readonly StoryMatch[] {
+    const term = query.trim().toLocaleLowerCase(locale);
+    const words = term.split(/\s+/);
+    const results: StoryMatch[] = [];
+    for (const story of this.stories) {
+      if (story.panel !== panel || !matchesLevel(story, level)) continue;
+      if (!term) {
+        results.push({ story });
+        continue;
+      }
+      const name = story.title.en.toLocaleLowerCase(locale);
+      if (term === story.id || term === name) {
+        results.unshift({ story });
+        continue;
+      }
       const searchable = [
         story.id,
         story.source,
+        name,
         localize(story.title, locale),
         localize(story.group, locale),
         localize(story.summary, locale),
-        ...story.variants.map((variant) => `${variant.id} ${localize(variant.title, locale)}`),
       ]
         .join(" ")
         .toLocaleLowerCase(locale);
-      return words.every((word) => searchable.includes(word));
-    });
+      const remaining = words.filter((word) => !searchable.includes(word));
+      if (!remaining.length) {
+        results.push({ story });
+        continue;
+      }
+      const variant = story.variants.find(({ id, title }) => {
+        const text = `${id} ${localize(title, locale)}`.toLocaleLowerCase(locale);
+        return remaining.every((word) => text.includes(word));
+      });
+      if (variant) results.push({ story, variantId: variant.id });
+    }
+    return results;
   }
 }
 

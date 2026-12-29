@@ -5,7 +5,7 @@ export const labStyles = stylex.create({
   shell: {
     display: "grid",
     gridTemplateColumns: {
-      default: "212px minmax(0, 1fr)",
+      default: "max(214px, 14.5em) minmax(0, 1fr)",
       "@media (max-width: 560px)": "minmax(0, 1fr)",
     },
     gridTemplateRows: {
@@ -22,9 +22,9 @@ export const labStyles = stylex.create({
   },
   inspectShell: {
     gridTemplateColumns: {
-      default: "212px minmax(0, 1fr) 252px",
-      "@media (max-width: 1160px)": "184px minmax(0, 1fr) 228px",
-      "@media (max-width: 860px)": "184px minmax(0, 1fr)",
+      default: "max(214px, 14.5em) minmax(0, 1fr) 252px",
+      "@media (max-width: 1160px)": "max(214px, 14.5em) minmax(0, 1fr) 228px",
+      "@media (max-width: 860px)": "max(214px, 14.5em) minmax(0, 1fr)",
       "@media (max-width: 560px)": "minmax(0, 1fr)",
     },
     gridTemplateRows: {
@@ -54,6 +54,13 @@ export const labStyles = stylex.create({
     paddingBlock: 16,
     paddingInline: { default: 24, "@media (max-width: 560px)": 16 },
   },
+  headerStart: {
+    display: "flex",
+    alignItems: "center",
+    flexWrap: "wrap",
+    minWidth: 0,
+    gap: { default: 28, "@media (max-width: 560px)": 12 },
+  },
   brand: {
     display: "flex",
     alignItems: "baseline",
@@ -74,23 +81,6 @@ export const labStyles = stylex.create({
     minHeight: 0,
     padding: 16,
     backgroundColor: surface.surfaceSecondary,
-  },
-  panelSwitch: {
-    display: "flex",
-    flexDirection: { default: "column", "@media (max-width: 560px)": "row" },
-    gap: 4,
-  },
-  panelButton: {
-    width: { default: "100%", "@media (max-width: 560px)": "auto" },
-    flexGrow: { default: null, "@media (max-width: 560px)": 1 },
-    flexBasis: { default: null, "@media (max-width: 560px)": 0 },
-    flexShrink: 1,
-    minWidth: 0,
-    justifyContent: "flex-start",
-    textAlign: "start",
-    whiteSpace: "normal",
-    height: "auto",
-    minHeight: 32,
   },
   compactCatalog: {
     display: { default: "none", "@media (max-width: 560px)": "grid" },
@@ -181,11 +171,7 @@ export const labStyles = stylex.create({
   pagination: {
     display: "flex",
     justifyContent: "center",
-    alignItems: "center",
-    gap: 20,
     paddingTop: 24,
-    color: color.muted,
-    fontVariantNumeric: "tabular-nums",
   },
   empty: {
     display: "grid",

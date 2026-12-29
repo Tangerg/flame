@@ -2,6 +2,7 @@ package toolset
 
 import (
 	"context"
+	"slices"
 
 	"github.com/Tangerg/scope/tools/fs"
 )
@@ -12,33 +13,36 @@ type mutationRecorderKey struct{}
 func TrackFileMutations(ctx context.Context) (context.Context, func() []string) {
 	var paths []string
 	return context.WithValue(ctx, mutationRecorderKey{}, &paths), func() []string {
-		return cleanPathList(paths)
+		slices.Sort(paths)
+		return slices.Compact(paths)
 	}
 }
 
-type recordingExecutor struct{ *fs.LocalExecutor }
-
-func (e recordingExecutor) Edit(ctx context.Context, request fs.EditRequest) (fs.EditResponse, error) {
-	response, err := e.LocalExecutor.Edit(ctx, request)
-	if err == nil {
-		recordMutations(ctx, []string{request.Path})
+func (m fileMutations) Edit(ctx context.Context, request fs.EditRequest) (fs.EditResponse, error) {
+	response, err := m.executor.Edit(ctx, request)
+	if response.Replacements > 0 {
+		recordMutations(ctx, request.Path)
 	}
 	return response, err
 }
 
-func (e recordingExecutor) ApplyPatch(ctx context.Context, request fs.ApplyPatchRequest) (fs.ApplyPatchResponse, error) {
-	response, err := e.LocalExecutor.ApplyPatch(ctx, request)
-	paths := make([]string, 0, len(response.Files)*2)
-	for _, file := range response.Files {
-		paths = append(paths, file.Path, file.MovedFrom)
-	}
+func (m fileMutations) ApplyPatch(ctx context.Context, request fs.ApplyPatchRequest) (fs.ApplyPatchResponse, error) {
+	response, err := m.executor.ApplyPatch(ctx, request)
 	// Scope reports acknowledged partial effects even when a later commit fails.
-	recordMutations(ctx, paths)
+	for _, file := range response.Files {
+		recordMutations(ctx, file.Path, file.MovedFrom)
+	}
 	return response, err
 }
 
-func recordMutations(ctx context.Context, paths []string) {
-	if recorded, ok := ctx.Value(mutationRecorderKey{}).(*[]string); ok {
-		*recorded = append(*recorded, paths...)
+func recordMutations(ctx context.Context, paths ...string) {
+	recorded, ok := ctx.Value(mutationRecorderKey{}).(*[]string)
+	if !ok {
+		return
+	}
+	for _, path := range paths {
+		if path != "" {
+			*recorded = append(*recorded, path)
+		}
 	}
 }

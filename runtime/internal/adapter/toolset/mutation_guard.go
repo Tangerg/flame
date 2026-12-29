@@ -2,7 +2,6 @@ package toolset
 
 import (
 	"context"
-	"crypto/sha256"
 	"errors"
 	"fmt"
 	"os"
@@ -11,162 +10,129 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 	"github.com/Tangerg/flame/sdk/go/identity"
+	"github.com/Tangerg/flame/sdk/go/repository"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 	"github.com/Tangerg/scope/tools/fs"
 )
 
-type trackedReader struct {
-	next    fs.Reader
-	tracker *readTracker
-	root    *os.Root
+type mutationTool interface {
+	toolcontract.Tool
+	fs.MutationPathReporter
 }
 
-func (r trackedReader) Read(ctx context.Context, input fs.ReadInput) (fs.ReadOutput, error) {
-	path, err := resolveRootPath(r.root, input.Path)
-	if err != nil {
-		return fs.ReadOutput{}, fmt.Errorf("track read path: %w", err)
-	}
-	before, err := r.root.Stat(path)
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return fs.ReadOutput{}, fmt.Errorf("track read %s: %w", input.Path, err)
-	}
-	result, err := r.next.Read(ctx, input)
-	if err != nil {
-		return fs.ReadOutput{}, err
-	}
-	session := executionctx.SessionID(ctx)
-	target := filepath.Join(r.root.Name(), path)
-	after, exists, err := observeFile(ctx, r.root, path)
-	if err != nil {
-		r.tracker.forget(session, target)
-		return fs.ReadOutput{}, fmt.Errorf("track read %s: %w", input.Path, err)
-	}
-	// Matching path observations alone miss a replacement restored before
-	// this check. Only the actual read can identify the bytes it consumed.
-	read := contentFingerprint(result.SourceSHA256)
-	if !exists || !filesystem.SameVersion(before, after.info) || read != after.fingerprint {
-		r.tracker.forget(session, target)
-		return fs.ReadOutput{}, fmt.Errorf("track read %s: file changed while reading; read it again", input.Path)
-	}
-	if !readAuthorityWithheld(ctx) {
-		r.tracker.record(session, target, read)
-	}
-	return result, nil
+type fileMutations struct {
+	root         *os.Root
+	access       *fileAccess
+	intelligence CodeIntelligence
+	executor     *fs.LocalExecutor
 }
 
-func withMutationGuard(inner toolcontract.Tool, tr *readTracker, root *os.Root) toolcontract.Tool {
-	if tr == nil {
-		return inner
+func (m fileMutations) tool(op mutationTool, text toolCopy) (toolcontract.Tool, error) {
+	described, err := describe(op, text)
+	if err != nil {
+		return nil, err
 	}
-	return decorateCall(inner, func(ctx context.Context, next toolcontract.Caller, invocation toolcontract.Invocation) (toolcontract.Result, error) {
-		paths, err := mutationPaths(inner, invocation)
+	return decorateCall(described, func(ctx context.Context, next toolcontract.Caller, invocation toolcontract.Invocation) (toolcontract.Result, error) {
+		paths, err := op.MutationPaths([]byte(invocation.Arguments()))
 		if err != nil {
-			return toolcontract.Result{}, fmt.Errorf("inspect mutation paths before applying patch: %w", err)
+			return toolcontract.Result{}, fmt.Errorf("inspect mutation paths: %w", err)
 		}
-		sessionID := executionctx.SessionID(ctx)
-		admitted, blocked, err := admitMutationPaths(ctx, tr, root, sessionID, paths)
+		return m.change(ctx, paths, next, invocation)
+	}), nil
+}
+
+func (m fileMutations) change(ctx context.Context, paths []string, next toolcontract.Caller, invocation toolcontract.Invocation) (toolcontract.Result, error) {
+	keys := make([]string, len(paths))
+	for i, path := range paths {
+		relative, err := resolveRootPath(m.root, path)
+		if errors.Is(err, fs.ErrPathOutsideRoot) {
+			return toolcontract.Result{}, rejected(fmt.Sprintf("%s is outside the workspace; file tools change only files inside it.", path))
+		}
+		if err != nil {
+			return toolcontract.Result{}, rejected(fmt.Sprintf("%s cannot be resolved safely: %v", path, err))
+		}
+		keys[i] = filepath.Join(m.root.Name(), relative)
+		// Git metadata can install executable hooks, even in a workspace that permits edits.
+		if repository.InMetadata(keys[i]) {
+			return toolcontract.Result{}, rejected(fmt.Sprintf("%s is inside %s, which file tools cannot change; use git through shell instead.", path, repository.MetadataDirectory))
+		}
+	}
+	release, err := m.access.locks.AcquireAll(ctx, keys...)
+	if err != nil {
+		return toolcontract.Result{}, err
+	}
+	defer release()
+
+	session := executionctx.SessionID(ctx)
+	targets := make([]mutationTarget, len(paths))
+	for i, path := range paths {
+		target, err := m.admit(ctx, session, path, keys[i])
 		if err != nil {
 			return toolcontract.Result{}, err
 		}
-		if blocked != "" {
-			return toolcontract.Result{}, rejected(blocked)
-		}
-		// A change spends the read it relied on, so a concurrent change of the
-		// same file must read again.
-		for _, path := range admitted {
-			tr.forget(sessionID, path.target)
-		}
-		result, err := next.Call(ctx, invocation)
-		restoreUnchangedReads(ctx, tr, root, sessionID, admitted)
-		return result, err
-	})
-}
-
-type admittedMutation struct {
-	target   string
-	relative string
-	// read is the content the session last read, absent for a file the change creates.
-	read *contentFingerprint
-}
-
-// A change that failed or rewrote nothing leaves the bytes the session read,
-// so that read still describes the file.
-func restoreUnchangedReads(ctx context.Context, tr *readTracker, root *os.Root, sessionID identity.SessionID, admitted []admittedMutation) {
-	for _, path := range admitted {
-		if path.read == nil {
-			continue
-		}
-		observation, exists, err := observeFile(ctx, root, path.relative)
-		if err == nil && exists && observation.fingerprint == *path.read {
-			tr.record(sessionID, path.target, *path.read)
+		targets[i] = target
+	}
+	out, err := m.apply(ctx, paths, next, invocation)
+	if !errors.Is(err, fs.ErrMutationRejected) {
+		// A failed patch can still commit some files. Keep an unchanged read
+		// in place, never grant one that a session or workspace reset revoked.
+		for _, target := range targets {
+			if !target.unchanged(ctx) {
+				m.access.forget(session, target.key)
+			}
 		}
 	}
+	return out, err
+}
+
+type mutationTarget struct {
+	key      string
+	location filesystem.Location
+	before   *fileObservation
+}
+
+func (m fileMutations) admit(ctx context.Context, session identity.SessionID, path, key string) (mutationTarget, error) {
+	// A directory symlink can move while a different call holds the lock.
+	relative, err := resolveRootPath(m.root, path)
+	if err != nil {
+		return mutationTarget{}, fmt.Errorf("resolve mutation path: %w", err)
+	}
+	if filepath.Join(m.root.Name(), relative) != key {
+		return mutationTarget{}, rejected(path + " moved while waiting for another operation. Read it again before changing it.")
+	}
+	location := filesystem.In(m.root, relative)
+	current, err := observeFile(ctx, location)
+	if errors.Is(err, os.ErrNotExist) && !errors.Is(err, filesystem.ErrChanged) {
+		return mutationTarget{key: key, location: location}, nil
+	}
+	if errors.Is(err, filesystem.ErrFileTooLarge) {
+		return mutationTarget{}, rejected(fmt.Sprintf("%s is over the %d MiB read limit, so its contents cannot be confirmed before a change.", path, maxRuntimeReadFileBytes/filesystem.MiB))
+	}
+	if err != nil {
+		return mutationTarget{}, fmt.Errorf("fingerprint mutation path %s: %w", path, err)
+	}
+	read, ok := m.access.lookup(session, key)
+	if !ok {
+		return mutationTarget{}, rejected("Use the read tool on " + path + " before changing it.")
+	}
+	if read != current.fingerprint {
+		return mutationTarget{}, rejected(path + " changed since you last read it. Use the read tool again before changing it.")
+	}
+	return mutationTarget{key: key, location: location, before: current}, nil
+}
+
+func (t mutationTarget) unchanged(ctx context.Context) bool {
+	if t.before == nil {
+		return false
+	}
+	info, err := t.location.Stat()
+	if err != nil || info.Size() != t.before.size {
+		return false
+	}
+	after, err := observeFile(ctx, t.location.Expect(info))
+	return err == nil && after.fingerprint == t.before.fingerprint
 }
 
 func rejected(reason string) error {
 	return toolcontract.FailureFromCause(toolcontract.FailureKindRejected, errors.New(reason))
-}
-
-func admitMutationPaths(ctx context.Context, tr *readTracker, root *os.Root, sessionID identity.SessionID, paths []string) ([]admittedMutation, string, error) {
-	admitted := make([]admittedMutation, 0, len(paths))
-	for _, path := range paths {
-		relative, err := resolveRootPath(root, path)
-		if err != nil {
-			return nil, "", fmt.Errorf("resolve mutation path: %w", err)
-		}
-		target := filepath.Join(root.Name(), relative)
-		observation, exists, err := observeFile(ctx, root, relative)
-		if errors.Is(err, filesystem.ErrFileTooLarge) {
-			return nil, unreadableMutationMessage(path), nil
-		}
-		if err != nil {
-			return nil, "", fmt.Errorf("fingerprint mutation path %s: %w", path, err)
-		}
-		if !exists {
-			admitted = append(admitted, admittedMutation{target: target, relative: relative})
-			continue
-		}
-		if verdict := tr.check(sessionID, target, observation.fingerprint); !verdict.allowed() {
-			return nil, mutationGuardMessage(verdict, path), nil
-		}
-		admitted = append(admitted, admittedMutation{target: target, relative: relative, read: &observation.fingerprint})
-	}
-	return admitted, "", nil
-}
-
-func mutationGuardMessage(verdict guardVerdict, path string) string {
-	switch verdict {
-	case contentChanged:
-		return path + " changed since you last read it. Read it again before changing it."
-	default:
-		return "Read " + path + " before changing it."
-	}
-}
-
-func unreadableMutationMessage(path string) string {
-	return fmt.Sprintf(
-		"%s is over the %d MiB read limit, so its contents cannot be confirmed before a change.",
-		path, maxRuntimeReadFileBytes/filesystem.MiB,
-	)
-}
-
-type fingerprintObservation struct {
-	fingerprint contentFingerprint
-	info        os.FileInfo
-}
-
-func observeFile(ctx context.Context, root *os.Root, path string) (_ fingerprintObservation, exists bool, err error) {
-	file, err := filesystem.In(root, path).Open(maxRuntimeReadFileBytes)
-	if errors.Is(err, os.ErrNotExist) {
-		return fingerprintObservation{}, false, nil
-	}
-	if err != nil {
-		return fingerprintObservation{}, false, err
-	}
-	defer func() { err = errors.Join(err, file.Close()) }()
-	hash := sha256.New()
-	if err := file.CopyTo(ctx, hash); err != nil {
-		return fingerprintObservation{}, false, err
-	}
-	return fingerprintObservation{fingerprint: contentFingerprint(hash.Sum(nil)), info: file.Info()}, true, nil
 }

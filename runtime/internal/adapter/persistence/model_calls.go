@@ -34,6 +34,23 @@ WHERE made.run_id IN (
 )
 )`
 
+// Budget follows any member to its original root, including after a restart.
+// Inside Start the read shares the writer's transaction with the new call.
+func (s *ModelCallStore) Budget(ctx context.Context, member identity.RunID) (modelcall.Budget, error) {
+	return scopedValue(ctx, s.db.read, func(ctx context.Context) (modelcall.Budget, error) {
+		var budget modelcall.Budget
+		err := s.db.connection(ctx).QueryRowContext(ctx, `
+			SELECT r.max_model_calls, CASE WHEN r.max_model_calls > 0 THEN `+treeModelCalls+` ELSE 0 END
+			FROM runs AS member
+			JOIN runs AS r ON r.run_id = COALESCE(NULLIF(member.root_run_id, ''), member.run_id)
+			WHERE member.run_id = ?`, member).Scan(&budget.Limit, &budget.Used)
+		if err != nil {
+			return modelcall.Budget{}, fmt.Errorf("persistence: read the model call budget: %w", err)
+		}
+		return budget, nil
+	})
+}
+
 func (s *ModelCallStore) Start(ctx context.Context, call modelcall.Call, request modelcall.Request) error {
 	if err := call.Validate(); err != nil {
 		return err
@@ -42,11 +59,18 @@ func (s *ModelCallStore) Start(ctx context.Context, call modelcall.Call, request
 	// cannot wait for an enclosing transaction.
 	return s.db.independent(ctx, func(ctx context.Context) error {
 		var sessionID, runID, document any
+		if !call.RunID.IsZero() {
+			budget, err := s.Budget(ctx, call.RunID)
+			if err != nil {
+				return err
+			}
+			if budget.Exhausted() {
+				return &run.FailureError{Kind: run.FailureModelCallLimit, Err: fmt.Errorf("model call limit of %d reached for this run tree", budget.Limit)}
+			}
+			runID = call.RunID
+		}
 		if !call.SessionID.IsZero() {
 			sessionID, document = call.SessionID, request.JSON().String()
-		}
-		if !call.RunID.IsZero() {
-			runID = call.RunID
 		}
 		result, err := s.db.connection(ctx).ExecContext(ctx, `INSERT INTO model_calls(
 			id, kind, use, origin, provider, model, reasoning_effort, session_id, run_id, project_id, started_at, state, request)
@@ -65,21 +89,6 @@ func (s *ModelCallStore) Start(ctx context.Context, call modelcall.Call, request
 			return err
 		} else if !admitted {
 			return fmt.Errorf("persistence: model call %q needs its session and a running run", call.ID)
-		}
-		if call.RunID.IsZero() {
-			return nil
-		}
-		var limit, made int64
-		err = s.db.connection(ctx).QueryRowContext(ctx, `
-			SELECT r.max_model_calls, CASE WHEN r.max_model_calls > 0 THEN `+treeModelCalls+` ELSE 0 END
-			FROM runs AS member
-			JOIN runs AS r ON r.run_id = COALESCE(NULLIF(member.root_run_id, ''), member.run_id)
-			WHERE member.run_id = ?`, call.RunID).Scan(&limit, &made)
-		if err != nil {
-			return fmt.Errorf("persistence: read the model call limit: %w", err)
-		}
-		if made > limit {
-			return &run.FailureError{Kind: run.FailureModelCallLimit, Err: fmt.Errorf("model call limit of %d reached for this run tree", limit)}
 		}
 		return nil
 	})

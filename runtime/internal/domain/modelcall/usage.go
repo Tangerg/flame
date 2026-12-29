@@ -8,6 +8,25 @@ import (
 	"github.com/samber/lo"
 )
 
+// A Budget is a snapshot of the calls charged to one limit. It reserves no
+// calls. An unlimited scope has no remaining count.
+type Budget struct {
+	Limit int64
+	Used  int64
+}
+
+func (b Budget) Remaining() (int64, bool) {
+	if b.Limit == 0 {
+		return 0, false
+	}
+	return max(0, b.Limit-b.Used), true
+}
+
+func (b Budget) Exhausted() bool {
+	remaining, limited := b.Remaining()
+	return limited && remaining == 0
+}
+
 // Summary adds up a set of calls. Its tokens and cost cover only the calls that
 // Reported and Priced count.
 type Summary struct {

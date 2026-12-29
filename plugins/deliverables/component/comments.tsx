@@ -6,7 +6,7 @@ import {
   CommentThread,
   Notice,
   Disclosure,
-  formatMoment,
+  RecordTime,
   handoffFocus,
   Metadata,
   RecordGroup,
@@ -188,11 +188,7 @@ function ThreadEntry({
       messages={thread.messages.map((message) => ({
         id: message.id,
         author: t(`comments.author.${message.author.origin}`),
-        time: (
-          <time dateTime={message.createdAt}>
-            {formatMoment(locale, message.createdAt) || message.createdAt}
-          </time>
-        ),
+        time: <RecordTime at={message.createdAt} locale={locale} />,
         text: message.body,
         actions: (
           <>

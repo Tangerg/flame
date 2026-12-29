@@ -3,12 +3,8 @@ import { useRuntimeSnapshot, type Translate } from "@flame/component-sdk";
 import {
   Button,
   CopyButton,
-  pageRanges,
   Disclosure,
-  ListRow,
-  RecordDisclosure,
-  RecordMeta,
-  formatMoment,
+  EventHistory,
   Metadata,
   RecordBody,
   RecordGroup,
@@ -23,6 +19,7 @@ import {
   renderReport,
   revisionAssessments,
   reviewReport,
+  reviewSummary,
   type ReviewHeader,
 } from "./assessments";
 import type { DocumentRead } from "./types";
@@ -63,15 +60,17 @@ export function assessmentChoices(
   entries: DocumentRead["assessments"],
   dateTime: Intl.DateTimeFormat,
 ) {
-  const choices = entries.map(({ id, createdAt }) => ({
-    value: id,
-    label: formatTimestamp(createdAt, dateTime),
-  }));
+  const choices: { value: string; label: string; code?: string }[] =
+    entries.map(({ id, createdAt }) => ({
+      value: id,
+      label: formatTimestamp(createdAt, dateTime),
+    }));
   for (const group of Map.groupBy(choices, ({ label }) => label).values()) {
     if (group.length < 2) continue;
     const codes = distinctIdPrefixes(group.map(({ value }) => value));
     for (const choice of group) {
-      choice.label += " · " + codes.get(choice.value);
+      choice.code = codes.get(choice.value);
+      choice.label += " · " + choice.code;
     }
   }
   return choices;
@@ -185,42 +184,24 @@ function ReviewHistory({
   const locale = dateTime.resolvedOptions().locale;
   return (
     <Disclosure summary={t("review.history")}>
-      <RecordGroup variant="list" aria-label={t("review.history")}>
-        {reviews.map((header) => {
-          const { id, createdAt, review } = header;
-          return (
-            <ListRow key={id}>
-              <RecordDisclosure
-                title={t(`review.${review.verdict}`)}
-                status={
-                  <RecordMeta>
-                    {t(`origin.${review.reviewer.origin}`)}
-                  </RecordMeta>
-                }
-                time={
-                  <time
-                    dateTime={createdAt}
-                    title={formatTimestamp(createdAt, dateTime)}
-                  >
-                    {formatMoment(locale, createdAt)}
-                  </time>
-                }
-                description={t("review.range", {
-                  pages: pageRanges(review.pages.map(Number), locale),
-                })}
-              >
-                <ReviewRecord
-                  state={state}
-                  document={document}
-                  header={header}
-                  onOpen={onOpen}
-                  t={t}
-                />
-              </RecordDisclosure>
-            </ListRow>
-          );
-        })}
-      </RecordGroup>
+      <EventHistory
+        label={t("review.history")}
+        locale={locale}
+        events={reviews.map((header) => ({
+          id: header.id,
+          at: header.createdAt,
+          ...reviewSummary(header.review, locale, t),
+          details: (
+            <ReviewRecord
+              state={state}
+              document={document}
+              header={header}
+              onOpen={onOpen}
+              t={t}
+            />
+          ),
+        }))}
+      />
     </Disclosure>
   );
 }

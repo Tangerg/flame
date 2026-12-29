@@ -84,7 +84,7 @@ const styles = stylex.create({
     transitionDuration: motion.color,
     transitionTimingFunction: motion.easeState,
   },
-  stretch: { flex: "1 1 0" },
+  stretch: { flex: "1 1 auto" },
   // The track already dims; fading each segment too would lift its thumb over the labels.
   inTrack: { opacity: 1 },
   thumb: {

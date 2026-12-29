@@ -202,6 +202,7 @@ func buildExecutionComposition(
 		Plugins:                  toolRuntime.pluginCalls,
 		Plan:                     cfg.stores.Plan,
 		ApprovalMode:             policy.approvals.Mode,
+		CallBudget:               cfg.stores.ModelCalls.Budget,
 		Goal:                     policy.goalReader,
 		Shells:                   toolRuntime.tools.Shells,
 		Hooks:                    hookResolver,

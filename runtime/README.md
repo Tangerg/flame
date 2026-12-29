@@ -340,6 +340,10 @@ independent identities. Never reinterpret an old artifact as a new format.
 - A positive `maxModelCalls` bounds every model call made for the tree, also
   by its Tools. Responding keeps the original budget. A call whose answer was
   lost consumes a slot. A call proved unexecuted frees it.
+  For a bounded Run, each interaction request shows the remaining calls at
+  preparation time, including the request itself. This snapshot reserves
+  no calls. It is refreshed after compaction and stays out of conversation
+  history. Runtime enforces the limit when each call starts.
 - `runs.steer` takes the active root, its steer condition and the input.
   Retain the returned `userItemId`. The `inputs` of a Session view are what
   was accepted and is not in the history. `inputs.get` reads one input at any
@@ -727,6 +731,12 @@ the complete replacement. An archive retains the edit in the invocation.
 If the Item repeats it, both copies must agree. Use the reviewed version
 to show the lines and the settled result to identify which files changed.
 A failed or denied call contributes no changes to the turn.
+
+Before changing an existing file, use `read` directly in the same session.
+Shell output, search results and script reads grant no editing authority.
+Changing a file consumes its read. A rejected patch or a hunk that leaves
+the bytes unchanged preserves the original read. Replacing or compacting the
+session context discards its reads.
 
 After a successful revised edit, the model receives a notice to verify
 the file before quoting it. The notice omits the replacement text and

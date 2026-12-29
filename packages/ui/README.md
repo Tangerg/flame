@@ -193,6 +193,7 @@ promise settles.
 | Show a measured share                                | `Meter`                                                                                               | Measured value, positive range and handling of unavailable values                       |
 | Inspect a limited resource from a toolbar            | `CapacityButton`                                                                                      | Visibility, label, value, limit, locale and wording for exact amounts                   |
 | Show task completion                                 | `ProgressBar`                                                                                         | Completed work and total. Reserve `value={null}` for a running task of unknown duration |
+| Show a file transfer or a partial upload             | `TransferProgress`                                                                                    | Confirmed bytes, positive total, locale, label, amount wording and optional stop action |
 | Choose a step on an ordered path                     | `Flow`                                                                                                | Ordered labels and details, one-based selection and change handler                      |
 | Play a path or sweep through a range                 | `Playback` with one or more `Playback.Controls`                                                       | The current stop, the number of stops and a way to change the value                     |
 | Follow work through its steps                        | `Steps` or `StepSummary` when the list opens on demand                                                | Order, each step's status and that status in words                                      |
@@ -224,6 +225,8 @@ promise settles.
 | Show how things stand without leaving the page       | `Glance` with `GlanceSection` and `GlanceRow`                                                         | What each row says, where it leads and what can be done from it                         |
 | Follow a text that grows at its end                  | `ReadingList` with a `LatestButton`                                                                   | The lines, and whether the reader is at the end                                         |
 | Look back on what happened                           | `DaySections` with `RecordEntry` or `RecordDisclosure`                                                | The records in their order and how earlier ones are reached                             |
+| Read one item's activity                             | `EventHistory`                                                                                       | Events in reading order, each with optional text, a destination or expandable detail     |
+| Show when a record changed                           | `RecordTime`                                                                                         | An ISO timestamp, locale and the precision the reader needs                              |
 | Edit numbers by row and column                       | `NumberMatrix` with `useNumberMatrix`                                                                 | The initial values, names, label limits and where to apply the edit                     |
 | Expand a table while reading                         | `TableReader`                                                                                         | Table markup, source text, labels and navigation                                        |
 | Copy a reading with its context                      | `Readout`                                                                                             | Formatted figures, units, comparison or sentence parts                                  |
@@ -324,7 +327,8 @@ to the editor for review before saving it.
 `SegmentedControl` takes an array of `options` with a value, a short label
 and an optional `detail` such as a count. Give an option an `aria-label` when
 the count needs a name. Use `null` until a choice is made. A `selectedRef`
-follows the chosen button as the selection changes.
+follows the chosen button as the selection changes. Use `fullWidth` to
+share the available space after each option's label has room.
 
 `ChoiceField` gives a form's options one label and room for a hint or error.
 Use `multiple` for independent choices and supply `empty` when the set may
@@ -869,6 +873,7 @@ Use `ArrivingText` for the same title in a heading.
 An empty group shows only its action, if provided.
 
 A record too long for its row opens in the place of the list with `RecordPanel`.
+Give its flex column a bounded height so the list has a viewport.
 It keeps the list behind the record, shows the record's name, its commands and
 the way back in one bar, and returns the focus to the row. The record takes the
 focus when `initialFocus` is absent, hidden or disabled. Otherwise the
@@ -1025,7 +1030,18 @@ or to a focusable read-only row. The first newly visible record takes
 focus when more appear, even across day headings. Omit `step` to show
 everything on the first press.
 
-In a history, `DaySections` lists the records under the days they happened on.
+Use `EventHistory` for the short history of one item. Pass the events in
+reading order with stable ids and an ISO timestamp in `at`. A plain event
+has no button. Use `onOpen` to visit its source or `details` to expand it in
+place. Keep notes in `body` so the reader can select them outside the button.
+
+Use `RecordTime` for a record's timestamp. The default follows `formatMoment`.
+Use `variant="clock"` under a date heading, `"day"` for a date or
+`"relative"` for recent activity. The original instant stays in `dateTime`
+and the full local timestamp is available on hover. Pass it as `time` on a
+record row so it can move below the title in a narrow pane.
+
+In a longer history, `DaySections` lists the records under the days they happened on.
 The child receives `(record, time)`. Pass `time` to `RecordEntry` or `RecordDisclosure`
 to show the clock at the end of the title line. The day and clock both come
 from `at`. Set `precision="second"` for events close together. Elsewhere

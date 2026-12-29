@@ -1,12 +1,19 @@
 import { COLOR_SCHEMES, type Scheme } from "@/lib/appearance";
-import type { StoryCatalog } from "./catalog";
+import type { StoryCatalog, StoryMatch } from "./catalog";
 import {
   UI_FONT_SIZE_DEFAULT_PX,
   UI_FONT_SIZE_MIN_PX,
   UI_FONT_SIZE_MAX_PX,
   normalizeUiFontSize,
 } from "@flame/ui/typography";
-import type { LabLocale, LabMotion, LabStory } from "./story";
+import {
+  LAB_LEVELS,
+  matchesLevel,
+  type LabLevel,
+  type LabLocale,
+  type LabMotion,
+  type LabStory,
+} from "./story";
 
 export const LAB_PATH = "/lab/";
 export const LAB_INSTANCE_QUERY = "lab-instance";
@@ -28,6 +35,7 @@ type LabViewport = (typeof VIEWPORTS)[number]["id"];
 type LabMode = "gallery" | "inspect";
 
 export interface LabSelection {
+  readonly level: LabLevel;
   readonly storyId: string;
   readonly variantId: string;
   readonly theme: Scheme;
@@ -118,15 +126,21 @@ function option<T extends string>(
 export function readSelection(search: string, catalog: StoryCatalog): LabSelection {
   const query = new URLSearchParams(search);
   const panel = option(query, "panel", ["foundation", "business"] as const, "foundation");
-  const story = catalog.story(query.get("story") ?? catalog.first(panel).id);
+  const level = option(query, "level", LAB_LEVELS, "all");
+  const id = query.get("story");
+  const story = id === null ? catalog.first(panel, level) : catalog.story(id);
   if (query.has("panel") && panel !== story.panel) {
     throw new Error(`Story does not belong to panel: ${story.id}`);
+  }
+  if (!matchesLevel(story, level)) {
+    throw new Error(`Story does not belong to level: ${story.id}`);
   }
   const variantId = query.get("variant") ?? story.variants[0].id;
   if (!story.variants.some((variant) => variant.id === variantId)) {
     throw new Error(`Unknown variant: ${story.id}/${variantId}`);
   }
   return {
+    level,
     storyId: story.id,
     variantId,
     theme: option(query, "theme", COLOR_SCHEMES, "light"),
@@ -148,15 +162,22 @@ export function readSelection(search: string, catalog: StoryCatalog): LabSelecti
 
 export function selectStory(
   selection: LabSelection,
-  story: LabStory,
-  variantId = story.variants[0].id,
+  { story, variantId }: StoryMatch,
 ): LabSelection {
-  return { ...selection, storyId: story.id, variantId };
+  const level = matchesLevel(story, selection.level) ? selection.level : "all";
+  return {
+    ...selection,
+    level,
+    storyId: story.id,
+    variantId:
+      variantId ?? (story.id === selection.storyId ? selection.variantId : story.variants[0].id),
+  };
 }
 
 export function selectionSearch(selection: LabSelection, catalog: StoryCatalog): string {
   return new URLSearchParams({
     panel: catalog.story(selection.storyId).panel,
+    ...(selection.level === "all" ? {} : { level: selection.level }),
     story: selection.storyId,
     variant: selection.variantId,
     theme: selection.theme,

@@ -53,7 +53,15 @@ const fieldLabels = (copy: Copy) => ({
   sendLabel: copy.sendText,
 });
 
-function Notes({ copy, items }: { copy: Copy; items: Entry[] }) {
+function Notes({
+  copy,
+  items,
+  actions,
+}: {
+  copy: Copy;
+  items: Entry[];
+  actions?: LabExampleProps;
+}) {
   return (
     <Transcript
       label={copy.conversationTitle}
@@ -61,7 +69,7 @@ function Notes({ copy, items }: { copy: Copy; items: Entry[] }) {
       keyOf={(item) => item.id}
       partOf={(item) => item.part}
       latestLabel={copy.latestText}
-      renderItem={({ part, text }) => {
+      renderItem={({ part, text, id }) => {
         switch (part) {
           case "sent":
             return <SentMessage labels={foldLabels(copy)}>{text}</SentMessage>;
@@ -76,7 +84,11 @@ function Notes({ copy, items }: { copy: Copy; items: Entry[] }) {
               </ActivityLine>
             );
           case "reply":
-            return <Markdown size="sm">{text}</Markdown>;
+            return actions ? (
+              <ReplyWithActions {...actions} text={text} pinned={id === String(items.length - 1)} />
+            ) : (
+              <Markdown size="sm">{text}</Markdown>
+            );
         }
       }}
     />
@@ -114,7 +126,8 @@ export function TranscriptExample({ locale, variant }: LabExampleProps) {
   );
 }
 
-export function ConversationExample({ locale, variant, observe }: LabExampleProps) {
+export function ConversationExample(props: LabExampleProps) {
+  const { locale, variant, observe } = props;
   const copy = foundationMessages[locale];
   const [items, setItems] = useState(() => messages(copy));
   const [held, hold] = useState(variant === views.held.id);
@@ -164,7 +177,11 @@ export function ConversationExample({ locale, variant, observe }: LabExampleProp
           </>
         }
       >
-        <Notes copy={copy} items={items} />
+        <Notes
+          copy={copy}
+          items={items}
+          actions={variant === views.replyActions.id ? props : undefined}
+        />
       </Conversation>
     </div>
   );
@@ -288,6 +305,30 @@ export function SentMessageExample({ locale, variant, observe }: LabExampleProps
   );
 }
 
+function ReplyWithActions({
+  text,
+  pinned,
+  ...props
+}: LabExampleProps & { text: string; pinned: boolean }) {
+  const { locale, variant } = props;
+  return (
+    <div {...stylex.props(layout.reply, actionVisibility.host)}>
+      <span data-copyable="">{text}</span>
+      <MessageActions pinned={pinned}>
+        <CopyButton
+          label={foundationMessages[locale].copy}
+          copiedLabel={createTranslator({}, locale)("common.copied")}
+          material={text}
+        />
+        <RatingBarExample
+          {...props}
+          variant={variant === "rated" ? views.stored.id : views.plain.id}
+        />
+      </MessageActions>
+    </div>
+  );
+}
+
 export function MessageActionsExample(props: LabExampleProps) {
   const { locale, variant } = props;
   const copy = foundationMessages[locale];
@@ -302,16 +343,7 @@ export function MessageActionsExample(props: LabExampleProps) {
       >
         {copy.beaconQuestion}
       </SentMessage>
-      <div {...stylex.props(layout.reply, actionVisibility.host)}>
-        <span data-copyable="">{copy.beaconAnswer}</span>
-        <MessageActions pinned={variant !== "earlier"}>
-          <CopyButton label={copy.copy} copiedLabel={copied} material={copy.beaconAnswer} />
-          <RatingBarExample
-            {...props}
-            variant={variant === "rated" ? views.stored.id : views.plain.id}
-          />
-        </MessageActions>
-      </div>
+      <ReplyWithActions {...props} text={copy.beaconAnswer} pinned={variant !== "earlier"} />
     </div>
   );
 }

@@ -24,7 +24,7 @@ import {
   Form,
   FormActions,
   FormField,
-  formatMoment,
+  RecordTime,
   Input,
   Notice,
   RecordEntry,
@@ -243,9 +243,7 @@ export function FindSession({
             title={sessionName(session, t)}
             time={
               session.updatedAt && (
-                <time dateTime={session.updatedAt}>
-                  {formatMoment(locale, session.updatedAt)}
-                </time>
+                <RecordTime at={session.updatedAt} locale={locale} />
               )
             }
             status={

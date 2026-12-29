@@ -20,6 +20,7 @@ type Reading = Name &
 export type ProgressBarProps = Reading & {
   /** `null` while the end is unknown. */
   value: number | null;
+  "aria-valuetext"?: string;
 };
 
 /** How far work has come. */

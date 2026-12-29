@@ -19,6 +19,7 @@ import {
   RecordGroup,
   Select,
   Toolbar,
+  TransferProgress,
   Input,
 } from "@flame/ui";
 import {
@@ -144,12 +145,12 @@ function SubmissionFeedback({
         <Notice status="danger">{submission.error}</Notice>
       )}
       {submission.kind === "transferring" && submission.progress && (
-        <Metadata role="status">
-          {t("transfer.progress", {
-            received: formatBytes(locale, submission.progress.received),
-            total: formatBytes(locale, submission.progress.total),
-          })}
-        </Metadata>
+        <TransferProgress
+          {...submission.progress}
+          label={t("transfer.title")}
+          locale={locale}
+          formatAmount={(values) => t("transfer.progress", values)}
+        />
       )}
     </>
   );
@@ -349,7 +350,7 @@ export function ImportForm({
           />
         </FormField>
       </FormRow>
-      {selected && (
+      {selected && !transferring && (
         <Callout kind="note">
           {t("import.resuming", {
             id: selected.id.slice(0, 12),
@@ -383,15 +384,17 @@ export function ImportForm({
                 values={[
                   [t("import.stagedId"), upload.id],
                   [t("file.hash"), upload.sha256],
-                  [
-                    t("transfer.bytes"),
-                    t("transfer.progress", {
-                      received: formatBytes(locale, Number(upload.received)),
-                      total: formatBytes(locale, Number(upload.size)),
-                    }),
-                  ],
                 ]}
               />
+              {(!transferring || uploadId !== upload.id) && (
+                <TransferProgress
+                  received={Number(upload.received)}
+                  total={Number(upload.size)}
+                  locale={locale}
+                  label={t("transfer.bytes")}
+                  formatAmount={(values) => t("transfer.progress", values)}
+                />
+              )}
               <Toolbar label={t("import.stagedActions")}>
                 <Button
                   disabled={blocked}

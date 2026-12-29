@@ -187,6 +187,10 @@ export {
   type ProgressBarProps,
   type MeterProps,
 } from "./progress-bar";
+export {
+  TransferProgress,
+  type TransferProgressProps,
+} from "./transfer-progress";
 export { CapacityButton, type CapacityButtonProps } from "./capacity-button";
 export {
   Skeleton,
@@ -415,6 +419,12 @@ export {
   type RequestCardHandle,
 } from "./request-card";
 export { DaySections } from "./day-sections";
+export {
+  EventHistory,
+  type EventHistoryProps,
+  type HistoryEvent,
+} from "./event-history";
+export { RecordTime, type RecordTimeProps } from "./record-time";
 export {
   RecordDisclosure,
   type RecordDisclosureProps,

@@ -23,10 +23,6 @@ import (
 
 const maxListEntries = 100_000
 
-func insideGitMetadata(physical string) bool {
-	return slices.Contains(strings.Split(physical, "/"), repository.MetadataDirectory)
-}
-
 var backstopExclude = map[string]bool{
 	repository.MetadataDirectory: true, "node_modules": true, ".next": true, "dist": true,
 	"build": true, "target": true, "vendor": true, ".venv": true,
@@ -87,7 +83,7 @@ func (s fileSelection) openCatalog(ctx context.Context, backend git.Workspace, p
 			err = errors.Join(err, s.directories.Close())
 		}
 	}()
-	if insideGitMetadata(s.physical) {
+	if repository.InMetadata(s.physical) {
 		return fileCatalog{scope: s}, nil
 	}
 	paths, tracked, err := s.trackedFiles(ctx, backend, includeIgnored)

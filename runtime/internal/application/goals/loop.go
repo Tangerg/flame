@@ -347,7 +347,7 @@ func (d *Driver) command(ctx context.Context, g goal.Goal) (runs.StartCommand, e
 	if issued.Next != nil || issued.Refusal != "" || strings.TrimSpace(issued.Instructions) == "" {
 		return runs.StartCommand{}, errors.New("goals: workflow did not admit this round")
 	}
-	remaining, _ := g.RemainingCalls()
+	remaining, _ := g.CallBudget().Remaining()
 	return runs.StartCommand{
 		MaxModelCalls: remaining, GoalRevision: g.Revision(), SessionID: g.SessionID(), ModelSelection: g.ModelSelection(), Capabilities: g.Capabilities(),
 		Input:             []transcript.ContentBlock{{Kind: transcript.TextContent, Text: issued.Instructions}},

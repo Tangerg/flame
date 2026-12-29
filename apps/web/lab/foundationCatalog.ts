@@ -7,11 +7,13 @@ const CONTROL_HEIGHT = 280;
 const READING_WIDTH = 720;
 const READING_HEIGHT = 420;
 
+const basic = { kind: "component", panel: "foundation", level: "basic" } as const;
+const advanced = { kind: "component", panel: "foundation", level: "advanced" } as const;
+
 export const foundationStories: readonly LabStory[] = [
   {
     id: "button",
-    kind: "component",
-    panel: "foundation",
+    ...basic,
     title: { en: "Button", "zh-CN": "按钮 Button" },
     summary: {
       en: "Compare HeroUI's seven variants, three sizes and command states one dimension at a time.",
@@ -27,8 +29,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "split-button",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "SplitButton", "zh-CN": "组合按钮 SplitButton" },
     summary: {
       en: "Run the usual command directly and find its variations in the menu beside it.",
@@ -49,8 +50,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "icon-only-button",
-    kind: "component",
-    panel: "foundation",
+    ...basic,
     title: { en: "Button · isIconOnly · Badge", "zh-CN": "图标按钮 Button · isIconOnly · Badge" },
     summary: {
       en: "Inspect three sizes, accessible labels, notification badges and unavailable commands.",
@@ -66,8 +66,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "shortcut-keys",
-    kind: "component",
-    panel: "foundation",
+    ...basic,
     title: { en: "ShortcutKeys", "zh-CN": "组合键 ShortcutKeys" },
     summary: {
       en: "Read platform key names in separate caps or on one line beside a command.",
@@ -83,8 +82,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "input",
-    kind: "component",
-    panel: "foundation",
+    ...basic,
     title: { en: "Input", "zh-CN": "单行输入 Input" },
     summary: {
       en: "Edit a shared draft across variant and validation comparisons.",
@@ -99,8 +97,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "text-area",
-    kind: "component",
-    panel: "foundation",
+    ...basic,
     title: { en: "TextArea", "zh-CN": "多行输入 TextArea" },
     summary: {
       en: "Compare both variants and inspect native editing, pending states and autosizing.",
@@ -116,8 +113,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "commit-field",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "CommitField", "zh-CN": "完成编辑后写入 CommitField" },
     summary: {
       en: "Press Enter or leave the field to apply a change. Escape restores the last accepted value.",
@@ -133,8 +129,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "search-field",
-    kind: "component",
-    panel: "foundation",
+    ...basic,
     title: { en: "SearchField", "zh-CN": "搜索框 SearchField" },
     summary: {
       en: "Filter local examples and exercise clear, Escape and disabled behavior.",
@@ -150,8 +145,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "checkbox",
-    kind: "component",
-    panel: "foundation",
+    ...basic,
     title: { en: "Checkbox", "zh-CN": "复选框 Checkbox" },
     summary: {
       en: "Toggle the controlled checked value through the production checkbox contract.",
@@ -167,8 +161,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "switch",
-    kind: "component",
-    panel: "foundation",
+    ...basic,
     title: { en: "Switch", "zh-CN": "开关 Switch" },
     summary: {
       en: "Observe checked changes, keyboard activation, and a change waiting for its owner.",
@@ -184,8 +177,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "select",
-    kind: "component",
-    panel: "foundation",
+    ...basic,
     title: { en: "Select", "zh-CN": "选择框 Select" },
     summary: {
       en: "Inspect the portal, both variants, a searched list, disabled options and validation feedback.",
@@ -201,8 +193,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "choice-list",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "ChoiceList", "zh-CN": "选项列表 ChoiceList" },
     summary: {
       en: "Pick a numbered option, toggle several items or inspect a pending selection.",
@@ -218,8 +209,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "choice-field",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "ChoiceField", "zh-CN": "可筛选的选择项 ChoiceField" },
     summary: {
       en: "Narrow the options without losing selections, or switch to compact choices.",
@@ -242,8 +232,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "segmented-control",
-    kind: "component",
-    panel: "foundation",
+    ...basic,
     title: { en: "SegmentedControl", "zh-CN": "分段控件 SegmentedControl" },
     summary: {
       en: "Pick one of a few short choices and watch the thumb follow pointer and arrow keys.",
@@ -253,7 +242,7 @@ export const foundationStories: readonly LabStory[] = [
     source: "packages/ui/src/segmented-control.tsx",
     width: CONTROL_WIDTH,
     height: CONTROL_HEIGHT,
-    variants: [views.editable, views.counts, views.sizes, views.disabled],
+    variants: [views.editable, views.counts, views.fullWidth, views.sizes, views.disabled],
     load: () =>
       import("./foundationFeedback").then((module) => ({
         default: module.SegmentedControlExample,
@@ -261,8 +250,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "toggle-button-group",
-    kind: "component",
-    panel: "foundation",
+    ...basic,
     title: { en: "ToggleButtonGroup", "zh-CN": "切换按钮组 ToggleButtonGroup" },
     summary: {
       en: "Turn several independent options on or off within one keyboard group.",
@@ -280,8 +268,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "tool-strip",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "ToolStrip", "zh-CN": "操作工具栏 ToolStrip" },
     summary: {
       en: "Use the arrow keys to move between commands, toggles and links. Confirm sharing once.",
@@ -297,8 +284,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "number-field",
-    kind: "component",
-    panel: "foundation",
+    ...basic,
     title: { en: "NumberField", "zh-CN": "数字输入 NumberField" },
     summary: {
       en: "Type a count or step through the range with buttons and arrow keys.",
@@ -314,8 +300,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "quantity-field",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "QuantityField", "zh-CN": "数量输入 QuantityField" },
     summary: {
       en: "Correct a quantity in place or use the last valid count for a live total.",
@@ -331,8 +316,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "suggest-field",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "SuggestField", "zh-CN": "带建议的输入框 SuggestField" },
     summary: {
       en: "Write any text, or pick one of the texts already known.",
@@ -348,8 +332,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "limited-text-field",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "LimitedTextField", "zh-CN": "限长输入 LimitedTextField" },
     summary: {
       en: "Edit a name or a note and see how much space remains.",
@@ -365,8 +348,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "literal-field",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "LiteralField", "zh-CN": "原样输入 LiteralField" },
     summary: {
       en: "Enter an address, path or identifier without autocorrection.",
@@ -382,8 +364,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "code-field",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "CodeField", "zh-CN": "代码输入 CodeField" },
     summary: {
       en: "Edit a snippet and check its JSON syntax with Ctrl+Enter or ⌘+Enter.",
@@ -398,8 +379,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "secret-field",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "SecretField", "zh-CN": "密钥输入框 SecretField" },
     summary: {
       en: "Check a draft key, then press Escape or move focus out of the field to mask it.",
@@ -415,8 +395,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "saved-value-field",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "SavedValueField", "zh-CN": "已保存值编辑 SavedValueField" },
     summary: {
       en: "Replace a saved value or mark it for removal. Keep restores the original.",
@@ -432,8 +411,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "folder-field",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "FolderField", "zh-CN": "目录输入框 FolderField" },
     summary: {
       en: "Enter any path or choose a known folder by its name or location.",
@@ -456,8 +434,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "date-time-field",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "DateTimeField", "zh-CN": "日期和时间 DateTimeField" },
     summary: {
       en: "Enter a day or local time within bounds, including overnight hours.",
@@ -473,8 +450,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "weekday-field",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "WeekdayField", "zh-CN": "星期选择 WeekdayField" },
     summary: {
       en: "Choose one or more days. Change the language to see where the week begins.",
@@ -490,8 +466,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "time-field",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "TimeField", "zh-CN": "时间 TimeField" },
     summary: {
       en: "Write a time of day as the clock shows it, or pick it by the half hour.",
@@ -507,8 +482,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "color-sample",
-    kind: "component",
-    panel: "foundation",
+    ...basic,
     title: { en: "ColorSample", "zh-CN": "色样 ColorSample" },
     summary: {
       en: "Copy the same color as hex or RGB.",
@@ -524,8 +498,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "color-palette",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "ColorPalette", "zh-CN": "色板 ColorPalette" },
     summary: {
       en: "Use the arrow keys to try presets, enter a hex value, or open the system color picker.",
@@ -541,8 +514,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "color-field",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "ColorField", "zh-CN": "颜色 ColorField" },
     summary: {
       en: "Write a color as its hex value, or pick it from the swatch.",
@@ -558,8 +530,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "import-field",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "ImportField", "zh-CN": "导入文件 ImportField" },
     summary: {
       en: "Choose or drop one workbook. A refused drop keeps the current selection.",
@@ -575,8 +546,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "file-drop",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "FileDrop", "zh-CN": "文件拖放 FileDrop" },
     summary: {
       en: "Drop a local file or choose one with the keyboard.",
@@ -592,8 +562,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "file-field",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "FileField", "zh-CN": "文件选择 FileField" },
     summary: {
       en: "Choose one file from disk, replace it, or take it out again.",
@@ -609,8 +578,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "slider",
-    kind: "component",
-    panel: "foundation",
+    ...basic,
     title: { en: "Slider", "zh-CN": "滑块 Slider" },
     summary: {
       en: "Inspect pointer and keyboard value changes with continuous or stepped input.",
@@ -626,8 +594,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "range-field",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "RangeField", "zh-CN": "滑杆与精确输入 RangeField" },
     summary: {
       en: "Move a slider or type a value. Check the nearest stops and undo a rejected entry.",
@@ -643,8 +610,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "flow",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "Flow", "zh-CN": "路径选择 Flow" },
     summary: {
       en: "Pick a stop with the arrow keys and resize the path.",
@@ -659,8 +625,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "playback",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "Playback", "zh-CN": "播放控制 Playback" },
     summary: {
       en: "Play a sequence, move one step or drag to a new value.",
@@ -676,8 +641,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "chip",
-    kind: "component",
-    panel: "foundation",
+    ...basic,
     title: { en: "Chip", "zh-CN": "状态标记 Chip" },
     summary: {
       en: "Compare all five semantic colors using the current production palette.",
@@ -692,8 +656,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "capacity-button",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "CapacityButton", "zh-CN": "用量按钮 CapacityButton" },
     summary: {
       en: "Adjust the used space and open the dial to inspect the exact amount.",
@@ -709,8 +672,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "meter",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "Meter", "zh-CN": "用量表 Meter" },
     summary: {
       en: "Compare measured shares at zero, half and full capacity.",
@@ -724,9 +686,26 @@ export const foundationStories: readonly LabStory[] = [
     load: () => import("./foundationFeedback").then((module) => ({ default: module.MeterExample })),
   },
   {
+    id: "transfer-progress",
+    ...advanced,
+    title: { en: "TransferProgress", "zh-CN": "传输进度 TransferProgress" },
+    summary: {
+      en: "Stop a download, resume an upload and inspect the final byte.",
+      "zh-CN": "停止下载、继续传输或查看最后一个字节。",
+    },
+    group: groups.feedback,
+    source: "packages/ui/src/transfer-progress.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.running, views.stagedFile, views.lastByte],
+    load: () =>
+      import("./foundationFeedback").then((module) => ({
+        default: module.TransferProgressExample,
+      })),
+  },
+  {
     id: "progress",
-    kind: "component",
-    panel: "foundation",
+    ...basic,
     title: { en: "ProgressBar", "zh-CN": "进度条 ProgressBar" },
     summary: {
       en: "Drive both sizes from one local value and localized percentage.",
@@ -742,8 +721,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "empty-state",
-    kind: "component",
-    panel: "foundation",
+    ...basic,
     title: { en: "EmptyState", "zh-CN": "空状态 EmptyState" },
     summary: {
       en: "Try the local create/reset action in compact and comfortable presentations.",
@@ -759,8 +737,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "status-dot",
-    kind: "component",
-    panel: "foundation",
+    ...basic,
     title: { en: "StatusDot", "zh-CN": "状态点 StatusDot" },
     summary: {
       en: "Compare labeled, compact and wrapping states.",
@@ -776,8 +753,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "notice",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "Notice", "zh-CN": "操作提示 Notice" },
     summary: {
       en: "Announce an outcome and offer the next action.",
@@ -792,8 +768,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "notice-tray",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "NoticeTray", "zh-CN": "提示栏 NoticeTray" },
     summary: {
       en: "Resolve one or more notices without losing the current draft.",
@@ -809,8 +784,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "async-content",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "AsyncContent", "zh-CN": "异步内容 AsyncContent" },
     summary: {
       en: "Keep previous results available while retrying a failed read.",
@@ -834,8 +808,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "skeleton-form",
-    kind: "component",
-    panel: "foundation",
+    ...basic,
     title: { en: "SkeletonForm", "zh-CN": "表单占位 SkeletonForm" },
     summary: {
       en: "Switch between a loading form and its fields at the current text size.",
@@ -851,8 +824,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "skeleton-list",
-    kind: "component",
-    panel: "foundation",
+    ...basic,
     title: { en: "SkeletonList", "zh-CN": "列表占位 SkeletonList" },
     summary: {
       en: "Reserve space for rows with a second line, an icon or a single label.",
@@ -868,8 +840,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "skeleton-text",
-    kind: "component",
-    panel: "foundation",
+    ...basic,
     title: { en: "SkeletonText", "zh-CN": "段落占位 SkeletonText" },
     summary: {
       en: "Hold a paragraph in place with a single loading announcement.",
@@ -885,8 +856,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "steps",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "Steps", "zh-CN": "步骤 Steps" },
     summary: {
       en: "Move the work forward and watch each step change from open to current to done.",
@@ -901,8 +871,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "step-summary",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "StepSummary", "zh-CN": "步骤摘要 StepSummary" },
     summary: {
       en: "Open the full list at the current step, then advance the work.",
@@ -918,8 +887,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "tooltip",
-    kind: "component",
-    panel: "foundation",
+    ...basic,
     title: { en: "Tooltip", "zh-CN": "提示 Tooltip" },
     summary: {
       en: "Inspect plain and rich tooltip content on all four sides with native hover and focus.",
@@ -935,8 +903,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "popover",
-    kind: "component",
-    panel: "foundation",
+    ...basic,
     title: { en: "Popover", "zh-CN": "浮动面板 Popover" },
     summary: {
       en: "Edit a local draft inside the real anchored portal and inspect focus return.",
@@ -952,8 +919,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "update-feed",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "UpdateFeed", "zh-CN": "通知列表 UpdateFeed" },
     summary: {
       en: "Open a result, mark a notice as read or clear finished work.",
@@ -969,8 +935,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "glance",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "Glance", "zh-CN": "概览浮层 Glance" },
     summary: {
       en: "Use the arrows to browse a group. Open a note or act on it without leaving the list.",
@@ -985,8 +950,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "content-dialog",
-    kind: "component",
-    panel: "foundation",
+    ...basic,
     title: { en: "ContentDialog", "zh-CN": "内容弹窗 ContentDialog" },
     summary: {
       en: "Open interactive content from a trigger or an external action.",
@@ -1002,8 +966,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "form-dialog",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "FormDialog", "zh-CN": "表单弹窗 FormDialog" },
     summary: {
       en: "Save a note and return to the first field that needs attention.",
@@ -1019,8 +982,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "confirm-button",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "ConfirmButton", "zh-CN": "确认按钮 ConfirmButton" },
     summary: {
       en: "Edit a local note and choose whether to discard the draft.",
@@ -1036,8 +998,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "confirm-dialog",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "ConfirmDialog", "zh-CN": "确认弹窗 ConfirmDialog" },
     summary: {
       en: "Confirm a change, retry it or return to a changed record.",
@@ -1053,8 +1014,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "lightbox-dialog",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "LightboxDialog", "zh-CN": "放大查看 LightboxDialog" },
     summary: {
       en: "Expand a document or a chart and return to its trigger.",
@@ -1070,8 +1030,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "suggestion-popup",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "SuggestionPopup", "zh-CN": "输入建议 SuggestionPopup" },
     summary: {
       en: "Type a filename, move through matches and insert one without leaving the field.",
@@ -1087,8 +1046,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "search-overlay",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "SearchOverlay", "zh-CN": "快速查找 SearchOverlay" },
     summary: {
       en: "Choose a result across groups and return to the opener.",
@@ -1104,8 +1062,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "reader-dialog",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "ReaderDialog", "zh-CN": "阅读对话框 ReaderDialog" },
     summary: {
       en: "Read a note or scroll a longer selection. Retry a failed action without losing your place.",
@@ -1121,8 +1078,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "text-editor-dialog",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "TextEditorDialog", "zh-CN": "长文本编辑 TextEditorDialog" },
     summary: {
       en: "Edit a note or a source snippet, validate and return to the opener.",
@@ -1138,8 +1094,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "copy-menu",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "CopyMenu", "zh-CN": "复制菜单 CopyMenu" },
     summary: {
       en: "Copy a note or just its title, directly or from a menu.",
@@ -1155,8 +1110,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "more-menu",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "MoreMenu", "zh-CN": "更多操作 MoreMenu" },
     summary: {
       en: "Use a row’s menu to edit or clear a note.",
@@ -1171,8 +1125,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "tool-button",
-    kind: "component",
-    panel: "foundation",
+    ...basic,
     title: { en: "ToolButton", "zh-CN": "工具按钮 ToolButton" },
     summary: {
       en: "Change a value or inspect its full name in a compact toolbar.",
@@ -1188,8 +1141,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "insert-menu",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "InsertMenu", "zh-CN": "插入菜单 InsertMenu" },
     summary: {
       en: "Pick files or insert text at the saved selection.",
@@ -1205,8 +1157,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "mode-menu",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "ModeMenu", "zh-CN": "模式选择 ModeMenu" },
     summary: {
       en: "Compare modes, apply one and return to a draft.",
@@ -1221,8 +1172,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "choice-menu",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "ChoiceMenu", "zh-CN": "单选菜单 ChoiceMenu" },
     summary: {
       en: "Pick an item, clear the choice or open another picker.",
@@ -1245,8 +1195,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "ranked-catalog-picker",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "RankedCatalogPicker", "zh-CN": "目录选择器 RankedCatalogPicker" },
     summary: {
       en: "Browse recent items, search by name and read details without losing your place.",
@@ -1264,8 +1213,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "menu-actions",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "MenuActions", "zh-CN": "菜单操作 MenuActions" },
     summary: {
       en: "Click or right-click the note, or press Shift+F10. Choose a note in the submenu or discard the draft to open a confirmation.",
@@ -1282,8 +1230,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "dropdown",
-    kind: "component",
-    panel: "foundation",
+    ...basic,
     title: { en: "Dropdown", "zh-CN": "下拉菜单 Dropdown" },
     summary: {
       en: "Inspect actions, danger items, disabled items and keyboard dismissal.",
@@ -1299,8 +1246,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "disclosure",
-    kind: "component",
-    panel: "foundation",
+    ...basic,
     title: { en: "Disclosure", "zh-CN": "折叠内容 Disclosure" },
     summary: {
       en: "Read details in place, retain a draft or copy a value while collapsed.",
@@ -1316,8 +1262,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "panel",
-    kind: "component",
-    panel: "foundation",
+    ...basic,
     title: { en: "Panel", "zh-CN": "面板 Panel" },
     summary: {
       en: "Compose real panel headers, filtering and record rows in standalone and hosted densities.",
@@ -1333,8 +1278,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "form",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "Form · FormField · FormActions", "zh-CN": "表单 Form · FormField · FormActions" },
     summary: {
       en: "Submit local input with boundary validation and clear feedback; no service is called.",
@@ -1350,8 +1294,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "theme-choice",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "ThemeChoice", "zh-CN": "主题选择 ThemeChoice" },
     summary: {
       en: "Compare theme colors in the list and keep the selected preview in view.",
@@ -1367,8 +1310,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "setting-choice",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "SettingChoice", "zh-CN": "选项设置 SettingChoice" },
     summary: {
       en: "Change a setting directly or search a longer list.",
@@ -1384,8 +1326,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "setting-switch",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "SettingSwitch", "zh-CN": "开关设置 SettingSwitch" },
     summary: {
       en: "Change one setting, wait for it to save or try again after a failure.",
@@ -1401,8 +1342,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "switch-matrix",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "SwitchMatrix", "zh-CN": "开关矩阵 SwitchMatrix" },
     summary: {
       en: "Change one day at a time. Narrow the preview to see each day beside its switch.",
@@ -1418,8 +1358,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "setting-field",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "SettingField", "zh-CN": "单项设置 SettingField" },
     summary: {
       en: "Edit or restore a value beside its name.",
@@ -1435,8 +1374,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "setting-group",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "SettingGroup", "zh-CN": "组合设置 SettingGroup" },
     summary: {
       en: "Change independent controls and check a shared message.",
@@ -1452,8 +1390,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "field-list",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "FieldList", "zh-CN": "可增删字段 FieldList" },
     summary: {
       en: "Add or remove a row and follow the next editable field.",
@@ -1469,8 +1406,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "revision-choice",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "RevisionChoice", "zh-CN": "版本选择 RevisionChoice" },
     summary: {
       en: "Compare changed words before choosing a version.",
@@ -1488,8 +1424,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "filter-bar",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "FilterBar", "zh-CN": "筛选栏 FilterBar" },
     summary: {
       en: "Choose a collection, search within it and narrow the results.",
@@ -1505,8 +1440,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "filter-menu",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "FilterMenu", "zh-CN": "筛选菜单 FilterMenu" },
     summary: {
       en: "Combine a single choice and an independent switch.",
@@ -1522,8 +1456,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "inline-autocomplete",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "InlineAutocomplete", "zh-CN": "行内搜索 InlineAutocomplete" },
     summary: {
       en: "Navigate results from the search field and clear it to return to the original list.",
@@ -1539,8 +1472,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "shortcut-list",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "ShortcutList", "zh-CN": "快捷键列表 ShortcutList" },
     summary: {
       en: "Record a new shortcut or resolve a conflict when resetting one.",
@@ -1556,8 +1488,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "search-list",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "SearchList", "zh-CN": "搜索列表 SearchList" },
     summary: {
       en: "Filter a scrolling list and clear an empty search from the results.",
@@ -1573,8 +1504,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "text-index",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "TextIndex", "zh-CN": "文本检索 TextIndex" },
     summary: {
       en: "Search long entries by text or location, then open the original in place.",
@@ -1590,8 +1520,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "record-disclosure",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "RecordDisclosure", "zh-CN": "可展开的记录 RecordDisclosure" },
     summary: {
       en: "Read an entry in place. Use its actions or retry without opening it.",
@@ -1607,8 +1536,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "record-entry",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "RecordEntry", "zh-CN": "可打开的记录 RecordEntry" },
     summary: {
       en: "Open a record or use a separate action without activating the row.",
@@ -1623,9 +1551,40 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationHistory").then((module) => ({ default: module.RecordEntryExample })),
   },
   {
+    id: "record-time",
+    ...advanced,
+    title: { en: "RecordTime", "zh-CN": "记录时间 RecordTime" },
+    summary: {
+      en: "Compare short dates, clocks and relative times. Hover for the full timestamp.",
+      "zh-CN": "比较日期、时刻与相对时间，悬停可看完整时间。",
+    },
+    group: groups.lists,
+    source: "packages/ui/src/record-time.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.minutes, views.seconds],
+    load: () =>
+      import("./foundationHistory").then((module) => ({ default: module.RecordTimeExample })),
+  },
+  {
+    id: "event-history",
+    ...advanced,
+    title: { en: "EventHistory", "zh-CN": "活动记录 EventHistory" },
+    summary: {
+      en: "Read an event, expand a note or open the original entry.",
+      "zh-CN": "直接阅读记录，展开备注或打开原文。",
+    },
+    group: groups.lists,
+    source: "packages/ui/src/event-history.tsx",
+    width: CONTROL_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.minutes, views.seconds],
+    load: () =>
+      import("./foundationHistory").then((module) => ({ default: module.EventHistoryExample })),
+  },
+  {
     id: "day-sections",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "DaySections", "zh-CN": "按日分组 DaySections" },
     summary: {
       en: "Expand entries grouped by local date, with minute or second precision.",
@@ -1641,8 +1600,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "record-panel",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "RecordPanel", "zh-CN": "列表与详情 RecordPanel" },
     summary: {
       en: "Open a row, return to it or remove it and continue at the next record.",
@@ -1652,14 +1610,13 @@ export const foundationStories: readonly LabStory[] = [
     source: "packages/ui/src/record-panel.tsx",
     width: CONTROL_WIDTH,
     height: READING_HEIGHT,
-    variants: [views.list, views.direct],
+    variants: [views.list, views.direct, views.eventList],
     load: () =>
       import("./foundationHistory").then((module) => ({ default: module.RecordPanelExample })),
   },
   {
     id: "tile-grid",
-    kind: "component",
-    panel: "foundation",
+    ...basic,
     title: { en: "TileGrid", "zh-CN": "图文网格 TileGrid" },
     summary: {
       en: "Compare framed icons with open tiles that turn into rows in a narrow space.",
@@ -1674,8 +1631,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "records",
-    kind: "component",
-    panel: "foundation",
+    ...basic,
     title: { en: "Records", "zh-CN": "记录 Records" },
     summary: {
       en: "Select a local record in list or card presentation and inspect its complete content.",
@@ -1691,8 +1647,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "folder-name",
-    kind: "component",
-    panel: "foundation",
+    ...basic,
     title: { en: "FolderName", "zh-CN": "文件夹名称 FolderName" },
     summary: {
       en: "Compare matching folder names, then focus a choice for its entire path.",
@@ -1708,8 +1663,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "file-path",
-    kind: "component",
-    panel: "foundation",
+    ...basic,
     title: { en: "FilePath", "zh-CN": "文件路径 FilePath" },
     summary: {
       en: "Preserve the filename and reveal a clipped path on focus.",
@@ -1724,8 +1678,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "file-result",
-    kind: "component",
-    panel: "foundation",
+    ...basic,
     title: { en: "FileResult", "zh-CN": "文件结果 FileResult" },
     summary: {
       en: "Identify files with the same name by their folder.",
@@ -1741,8 +1694,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "file-matches",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "FileMatches", "zh-CN": "文件命中行 FileMatches" },
     summary: {
       en: "Move through matching files and lines with the arrow keys.",
@@ -1758,8 +1710,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "file-changes",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "FileChanges", "zh-CN": "改动摘要 FileChanges" },
     summary: {
       en: "Open a changed file, read the totals or reveal the remaining files.",
@@ -1775,8 +1726,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "file-tree",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "FileTree", "zh-CN": "文件树 FileTree" },
     summary: {
       en: "Expand folders, reveal a file or return to a row after scrolling it out of view.",
@@ -1798,8 +1748,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "file-filter",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "FileFilter", "zh-CN": "文件筛选 FileFilter" },
     summary: {
       en: "Keep the original list in place while filtering by name and folder.",
@@ -1815,8 +1764,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "conversation",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "Conversation", "zh-CN": "对话 Conversation" },
     summary: {
       en: "Read and write locally, or draft a message while a request awaits an answer.",
@@ -1826,7 +1774,7 @@ export const foundationStories: readonly LabStory[] = [
     source: "packages/ui/src/conversation.tsx",
     width: READING_WIDTH,
     height: READING_HEIGHT,
-    variants: [views.plain, views.held],
+    variants: [views.plain, views.held, views.replyActions],
     load: () =>
       import("./foundationConversation").then((module) => ({
         default: module.ConversationExample,
@@ -1834,8 +1782,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "reading-list",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "ReadingList", "zh-CN": "连续阅读 ReadingList" },
     summary: {
       en: "Add entries above or below the current passage and check what stays in view.",
@@ -1851,8 +1798,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "latest-button",
-    kind: "component",
-    panel: "foundation",
+    ...basic,
     title: { en: "LatestButton", "zh-CN": "回到最新 LatestButton" },
     summary: {
       en: "Jump to the end, keep a draft focused or open the latest entry in place.",
@@ -1868,8 +1814,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "transcript",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "Transcript", "zh-CN": "对话记录 Transcript" },
     summary: {
       en: "Read back through messages and jump to the latest reply.",
@@ -1885,8 +1830,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "sent-message",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "SentMessage", "zh-CN": "已发消息 SentMessage" },
     summary: {
       en: "Read a long message, switch between summary and original, or edit in place.",
@@ -1902,8 +1846,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "message-actions",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "MessageActions", "zh-CN": "消息操作 MessageActions" },
     summary: {
       en: "Move over a message or tab to its actions. Rate the reply and move away.",
@@ -1925,8 +1868,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "draft-box",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "DraftBox", "zh-CN": "消息编辑框 DraftBox" },
     summary: {
       en: "Write with attachments and keep the actions in reach as the draft grows.",
@@ -1949,8 +1891,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "draft-actions",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "DraftActions", "zh-CN": "草稿操作 DraftActions" },
     summary: {
       en: "Send, add to work in progress or stop without losing the next draft.",
@@ -1973,8 +1914,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "message-field",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "MessageField", "zh-CN": "消息输入 MessageField" },
     summary: {
       en: "Send with Enter, insert a line with Shift+Enter or stop an active task.",
@@ -1992,8 +1932,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "activity-line",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "ActivityLine", "zh-CN": "操作记录 ActivityLine" },
     summary: {
       en: "Read a command, inspect a file or expand a failure.",
@@ -2011,8 +1950,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "activity-text",
-    kind: "component",
-    panel: "foundation",
+    ...basic,
     title: { en: "ActivityText", "zh-CN": "操作内容 ActivityText" },
     summary: {
       en: "Compare a path, a command and plain text at the same width.",
@@ -2030,8 +1968,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "activity-group",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "ActivityGroup", "zh-CN": "操作分组 ActivityGroup" },
     summary: {
       en: "Open a step and finish the group while you read its result.",
@@ -2049,8 +1986,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "activity-link",
-    kind: "component",
-    panel: "foundation",
+    ...basic,
     title: { en: "ActivityLink", "zh-CN": "操作入口 ActivityLink" },
     summary: {
       en: "Open a separate view or stop the work from its row.",
@@ -2068,8 +2004,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "decision-bar",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "DecisionBar", "zh-CN": "决策操作 DecisionBar" },
     summary: {
       en: "Answer once or review a longer sharing period.",
@@ -2085,8 +2020,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "request-card",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "RequestCard", "zh-CN": "待答问题 RequestCard" },
     summary: {
       en: "Turn between questions, collapse a draft or review a long request with its actions in reach.",
@@ -2102,8 +2036,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "rating-bar",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "RatingBar", "zh-CN": "评价操作 RatingBar" },
     summary: {
       en: "Rate a response or add a comment in a dialog.",
@@ -2119,8 +2052,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "rating-editor",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "RatingEditor", "zh-CN": "编辑评价 RatingEditor" },
     summary: {
       en: "Keep the comment when changing or clearing a rating.",
@@ -2136,8 +2068,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "comment-list",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "CommentList", "zh-CN": "评论列表 CommentList" },
     summary: { en: "Read a discussion and quote a message.", "zh-CN": "阅读评论，引用其中一条。" },
     group: groups.conversation,
@@ -2150,8 +2081,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "comment-thread",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "CommentThread", "zh-CN": "评论串 CommentThread" },
     summary: {
       en: "Expand a thread, keep a reply and come back to it.",
@@ -2167,8 +2097,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "comment-form",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "CommentForm", "zh-CN": "评论表单 CommentForm" },
     summary: {
       en: "Write a comment, check its length and submit it from the field.",
@@ -2184,8 +2113,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "attachment-chip",
-    kind: "component",
-    panel: "foundation",
+    ...basic,
     title: { en: "AttachmentChip", "zh-CN": "附件项 AttachmentChip" },
     summary: {
       en: "Preview an excerpt, open its source or inspect a file in progress.",
@@ -2203,8 +2131,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "text-attachment",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "TextAttachment", "zh-CN": "文本附件 TextAttachment" },
     summary: {
       en: "Preview a text block, edit it or move it back into the draft.",
@@ -2222,8 +2149,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "attachment-tray",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "AttachmentTray", "zh-CN": "附件栏 AttachmentTray" },
     summary: {
       en: "Browse ready images together, remove attachments or inspect the sent layout.",
@@ -2241,8 +2167,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "attachment-image",
-    kind: "component",
-    panel: "foundation",
+    ...basic,
     title: { en: "AttachmentImage", "zh-CN": "附件图片 AttachmentImage" },
     summary: {
       en: "Compare an inline image, a small preview and a square thumbnail.",
@@ -2260,8 +2185,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "view-launcher",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "ViewLauncher", "zh-CN": "视图启动器 ViewLauncher" },
     summary: {
       en: "Open a frequent view directly or browse the remaining groups.",
@@ -2277,8 +2201,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "pane-split",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "PaneSplit", "zh-CN": "可调分栏 PaneSplit" },
     summary: {
       en: "Drag the handle or use arrow keys. Collapse a pane and return to the draft.",
@@ -2288,14 +2211,13 @@ export const foundationStories: readonly LabStory[] = [
     source: "packages/ui/src/pane-split.tsx",
     width: READING_WIDTH,
     height: READING_HEIGHT,
-    variants: [views.split, views.collapsed],
+    variants: [views.split, views.collapsed, views.withRecords],
     load: () =>
       import("./foundationSplit").then((module) => ({ default: module.PaneSplitExample })),
   },
   {
     id: "split-view",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "SplitView", "zh-CN": "分屏视图 SplitView" },
     summary: {
       en: "Edit two notes, switch the active pane or return to a single view.",
@@ -2311,8 +2233,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "content-tabs",
-    kind: "component",
-    panel: "foundation",
+    ...basic,
     title: { en: "ContentTabs", "zh-CN": "内容页签 ContentTabs" },
     summary: {
       en: "Read one entry at a time and move past entries that are still loading.",
@@ -2328,8 +2249,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "view-tabs",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "ViewTabs", "zh-CN": "工作标签栏 ViewTabs" },
     summary: {
       en: "Switch, pin, reorder and close open views without losing your place.",
@@ -2344,8 +2264,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "view-menu",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "ViewMenu", "zh-CN": "视图菜单 ViewMenu" },
     summary: {
       en: "Open a view or switch among existing views.",
@@ -2360,8 +2279,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "nav-list",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "NavList", "zh-CN": "导航列表 NavList" },
     summary: {
       en: "Keep the current entry visible, reorder notes and move them between lists.",
@@ -2377,8 +2295,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "nav-row",
-    kind: "component",
-    panel: "foundation",
+    ...basic,
     title: { en: "NavRow", "zh-CN": "导航行 NavRow" },
     summary: {
       en: "Select an entry, inspect a clipped title or use its independent controls.",
@@ -2400,8 +2317,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "nav-group",
-    kind: "component",
-    panel: "foundation",
+    ...basic,
     title: { en: "NavGroup", "zh-CN": "导航分组 NavGroup" },
     summary: {
       en: "Collapse a collection, reopen it or add its first entry.",
@@ -2417,8 +2333,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "arriving-text",
-    kind: "component",
-    panel: "foundation",
+    ...basic,
     title: { en: "ArrivingText", "zh-CN": "标题更新 ArrivingText" },
     summary: {
       en: "Change a title in place and compare motion settings.",
@@ -2434,8 +2349,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "jump-rail",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "JumpRail", "zh-CN": "阅读定位条 JumpRail" },
     summary: {
       en: "Preview an entry with the arrow keys, press Enter to jump or drag through the marks.",
@@ -2451,8 +2365,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "result-pager",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "ResultPager", "zh-CN": "结果翻页 ResultPager" },
     summary: {
       en: "Move between sets of results and resume at the start of the new page.",
@@ -2468,8 +2381,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "page-stepper",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "PageStepper", "zh-CN": "翻页 PageStepper" },
     summary: {
       en: "Enter a page number or move one page at a time.",
@@ -2485,8 +2397,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "page-overview",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "PageOverview", "zh-CN": "页面总览 PageOverview" },
     summary: {
       en: "Use the arrow keys to browse reviewed and selected pages.",
@@ -2502,8 +2413,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "page-checklist",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "PageChecklist", "zh-CN": "选页审阅 PageChecklist" },
     summary: {
       en: "Select pages and jump to the next page still waiting for review.",
@@ -2519,8 +2429,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "page-links",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "PageLinks", "zh-CN": "页码链接 PageLinks" },
     summary: {
       en: "Choose a page from a short list or a range menu.",
@@ -2536,8 +2445,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "location-links",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "LocationLinks", "zh-CN": "位置链接 LocationLinks" },
     summary: {
       en: "Jump to named locations and find the current one in a menu.",
@@ -2553,8 +2461,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "item-stepper",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "ItemStepper", "zh-CN": "逐项浏览 ItemStepper" },
     summary: {
       en: "Step through a series or search by name and number.",
@@ -2570,8 +2477,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "context-bar",
-    kind: "component",
-    panel: "foundation",
+    ...basic,
     title: { en: "ContextBar", "zh-CN": "上下文栏 ContextBar" },
     summary: {
       en: "Change a location, inspect the full value of a short name and reach related actions.",
@@ -2587,8 +2493,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "view-switcher",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "ViewSwitcher", "zh-CN": "视图切换 ViewSwitcher" },
     summary: {
       en: "Switch between open views even when some names no longer fit.",
@@ -2604,8 +2509,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "cell-jump",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "CellJump", "zh-CN": "单元格定位 CellJump" },
     summary: {
       en: "Jump to a cell or correct an invalid address on the spot.",
@@ -2621,8 +2525,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "facts",
-    kind: "component",
-    panel: "foundation",
+    ...basic,
     title: { en: "Facts", "zh-CN": "参数列表 Facts" },
     summary: {
       en: "Read the same measurements in columns, aligned rows or flexible pairs.",
@@ -2637,8 +2540,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "readout",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "Readout", "zh-CN": "读数 Readout" },
     summary: {
       en: "Copy a measurement with its change, a list of values, or a sentence with live figures.",
@@ -2653,8 +2555,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "stats",
-    kind: "component",
-    panel: "foundation",
+    ...basic,
     title: { en: "Stats", "zh-CN": "关键数字 Stats" },
     summary: {
       en: "Compare long totals, a count of zero and a missing reading.",
@@ -2669,8 +2570,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "table",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "Table", "zh-CN": "表格 Table" },
     summary: {
       en: "Sort a column, select a row, then narrow the preview to scroll under the pinned names.",
@@ -2685,8 +2585,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "value-table",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "ValueTable", "zh-CN": "数值表 ValueTable" },
     summary: {
       en: "Sort the crossings, then copy one row or the whole table in the order shown.",
@@ -2702,8 +2601,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "report-table",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "ReportTable", "zh-CN": "明细报表 ReportTable" },
     summary: {
       en: "Open a crossing and change the order. Compare a count of zero with a missing reading.",
@@ -2719,8 +2617,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "cell-grid",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "CellGrid", "zh-CN": "单元格网格 CellGrid" },
     summary: {
       en: "Select a range with Shift and the arrow keys. Edit in the cell or in the field above it.",
@@ -2735,8 +2632,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "number-matrix",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "NumberMatrix", "zh-CN": "数值表格编辑 NumberMatrix" },
     summary: {
       en: "Rename rows and columns. Leave a reading blank or submit text to find the first invalid cell.",
@@ -2752,8 +2648,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "stat-switch",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "Stat switch", "zh-CN": "指标切换 StatSwitch" },
     summary: {
       en: "Choose which total to examine, including one that nothing reported.",
@@ -2769,8 +2664,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "metric-trend",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "MetricTrend", "zh-CN": "指标趋势 MetricTrend" },
     summary: {
       en: "Switch the measure, preview a day and select it to keep its figures.",
@@ -2786,8 +2680,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "plot",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "Plot", "zh-CN": "交互图表 Plot" },
     summary: {
       en: "Read a gap in a line, compare intervals and inspect a compact series.",
@@ -2802,8 +2695,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "frame-canvas",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "FrameCanvas", "zh-CN": "对象画布 FrameCanvas" },
     summary: {
       en: "Select a frame, move it or resize it with the pointer or keyboard.",
@@ -2819,8 +2711,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "diagram",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "Diagram", "zh-CN": "交互图形 Diagram" },
     summary: {
       en: "Select a point on a route or move a radius or height with the keyboard.",
@@ -2836,8 +2727,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "inline-literal",
-    kind: "component",
-    panel: "foundation",
+    ...basic,
     title: { en: "InlineLiteral", "zh-CN": "行内原文 InlineLiteral" },
     summary: {
       en: "Read an identifier in a sentence or copy a value that wraps across lines.",
@@ -2853,8 +2743,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "literal-block",
-    kind: "component",
-    panel: "foundation",
+    ...basic,
     title: { en: "LiteralBlock", "zh-CN": "原文片段 LiteralBlock" },
     summary: {
       en: "Inspect a command or diagnostic as written and copy its exact text.",
@@ -2870,8 +2759,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "literal-change",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "LiteralChange", "zh-CN": "原文替换 LiteralChange" },
     summary: {
       en: "Compare exact values, including replacement with empty text.",
@@ -2887,8 +2775,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "resource-link",
-    kind: "component",
-    panel: "foundation",
+    ...basic,
     title: { en: "ResourceLink", "zh-CN": "资料链接 ResourceLink" },
     summary: {
       en: "Open a named source or read its original address.",
@@ -2904,8 +2791,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "source-details",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "SourceDetails", "zh-CN": "原文详情 SourceDetails" },
     summary: {
       en: "Reveal the original text and copy it with its line breaks intact.",
@@ -2921,8 +2807,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "code-block",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "CodeBlock", "zh-CN": "代码阅读 CodeBlock" },
     summary: {
       en: "Read, select, wrap and copy literal source using the shared code reader.",
@@ -2937,8 +2822,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "address-bar",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "AddressBar", "zh-CN": "地址栏 AddressBar" },
     summary: {
       en: "Try a different opening option, edit the address or step through page history.",
@@ -2954,8 +2838,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "find-bar",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "FindBar", "zh-CN": "页内查找 FindBar" },
     summary: {
       en: "Step through matches, try forward-only search or type while a reader loads.",
@@ -2970,8 +2853,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "code-menu",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "CodeMenu", "zh-CN": "代码菜单 CodeMenu" },
     summary: {
       en: "Jump to a line and change how long lines wrap.",
@@ -2987,8 +2869,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "edit-list",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "EditList", "zh-CN": "修改清单 EditList" },
     summary: {
       en: "Read field changes, open their targets or choose a few edits.",
@@ -3003,8 +2884,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "text-diff",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "TextDiff", "zh-CN": "文本对比 TextDiff" },
     summary: {
       en: "Inspect the differences or read either complete version.",
@@ -3019,8 +2899,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "inline-diff",
-    kind: "component",
-    panel: "foundation",
+    ...basic,
     title: { en: "InlineDiff", "zh-CN": "行内对比 InlineDiff" },
     summary: {
       en: "Compare a short phrase or replace a complete passage.",
@@ -3036,8 +2915,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "diff-file-list",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "DiffFileList", "zh-CN": "改动文件列表 DiffFileList" },
     summary: {
       en: "Open files with matching names and return to the same path.",
@@ -3053,8 +2931,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "diff-file-header",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "DiffFileHeader", "zh-CN": "改动文件标题 DiffFileHeader" },
     summary: {
       en: "Inspect a previous name or focus a shortened path.",
@@ -3070,8 +2947,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "patch-reader",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "PatchReader", "zh-CN": "单文件对比 PatchReader" },
     summary: {
       en: "Read one file, switch columns, wrap long lines or inspect a file type change.",
@@ -3094,8 +2970,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "patch-preview",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "PatchPreview", "zh-CN": "改动预览 PatchPreview" },
     summary: {
       en: "Read a patch, collapse a file or inspect a rename.",
@@ -3111,8 +2986,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "file-edit",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "FileEdit", "zh-CN": "编辑预览 FileEdit" },
     summary: {
       en: "Compare proposed text with an excerpt, a new file or unchanged text.",
@@ -3128,8 +3002,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "review-controls",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "ReviewControls", "zh-CN": "对比工具栏 ReviewControls" },
     summary: {
       en: "Search changes, switch comparison layout and fold multiple files.",
@@ -3145,8 +3018,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "review-jump",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "ReviewJump", "zh-CN": "文件跳转 ReviewJump" },
     summary: {
       en: "Find a changed file by name or folder and move focus there.",
@@ -3162,8 +3034,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "review-body",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "ReviewBody", "zh-CN": "文件对比 ReviewBody" },
     summary: {
       en: "Collapse a patch while editing and return to the same draft.",
@@ -3179,8 +3050,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "review-note",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "ReviewNote", "zh-CN": "行内评论 ReviewNote" },
     summary: {
       en: "Read a comment in place or with its file and line number.",
@@ -3196,8 +3066,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "review-note-editor",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "ReviewNoteEditor", "zh-CN": "评论编辑器 ReviewNoteEditor" },
     summary: {
       en: "Edit, cancel an untouched comment or save with Ctrl or ⌘ and Enter.",
@@ -3213,8 +3082,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "passage-reader",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "PassageReader", "zh-CN": "原文选段 PassageReader" },
     summary: {
       en: "Select text, extend a line range with Shift or follow an existing selection.",
@@ -3230,8 +3098,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "selection-popover",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "SelectionPopover", "zh-CN": "划词操作 SelectionPopover" },
     summary: {
       en: "Drag across a passage or press Shift+F10 in the reader.",
@@ -3249,8 +3116,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "selection-bar",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "SelectionBar", "zh-CN": "选区操作 SelectionBar" },
     summary: {
       en: "Change the selection, inspect it and clear it to return to the source.",
@@ -3266,8 +3132,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "edit-bar",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "EditBar", "zh-CN": "编辑操作栏 EditBar" },
     summary: {
       en: "Undo, save or discard a draft. Saving points to the first invalid field.",
@@ -3282,8 +3147,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "editor-surface",
-    kind: "component",
-    panel: "foundation",
+    ...basic,
     title: { en: "EditorSurface", "zh-CN": "编辑区 EditorSurface" },
     summary: {
       en: "Undo an edit from the document or its inspector. Escape clears the selection.",
@@ -3299,8 +3163,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "block-editor",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "BlockEditor", "zh-CN": "分段编辑 BlockEditor" },
     summary: {
       en: "Select a paragraph, edit it in place or restore a deletion.",
@@ -3316,8 +3179,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "reading-block",
-    kind: "component",
-    panel: "foundation",
+    ...basic,
     title: { en: "ReadingBlock", "zh-CN": "局部阅读 ReadingBlock" },
     summary: {
       en: "Grow a passage and try selecting just the material inside its viewport.",
@@ -3333,8 +3195,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "scroll-region",
-    kind: "component",
-    panel: "foundation",
+    ...basic,
     title: { en: "ScrollRegion", "zh-CN": "滚动阅读区 ScrollRegion" },
     summary: {
       en: "Resize the passage or move between controls in a wide row.",
@@ -3350,8 +3211,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "scroll-frame",
-    kind: "component",
-    panel: "foundation",
+    ...basic,
     title: { en: "ScrollFrame", "zh-CN": "滚动视口 ScrollFrame" },
     summary: {
       en: "Scroll the rows and keep the heading visible.",
@@ -3367,8 +3227,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "scroll-shadow",
-    kind: "component",
-    panel: "foundation",
+    ...basic,
     title: { en: "ScrollShadow", "zh-CN": "滚动边缘 ScrollShadow" },
     summary: {
       en: "Scroll in either direction and check which edges show a fade.",
@@ -3384,8 +3243,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "table-reader",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "TableReader", "zh-CN": "表格阅读器 TableReader" },
     summary: {
       en: "Scroll to a row or column and expand the table to continue reading there.",
@@ -3401,8 +3259,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "markdown",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "Markdown", "zh-CN": "Markdown 正文" },
     summary: {
       en: "Read a text that somebody wrote in Markdown, as a page or within a record.",
@@ -3418,8 +3275,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "callout",
-    kind: "component",
-    panel: "foundation",
+    ...basic,
     title: { en: "Callout", "zh-CN": "提示块 Callout" },
     summary: {
       en: "Inspect all five production kinds with labels supplied by the selected locale.",
@@ -3435,8 +3291,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "figure-viewer",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "FigureViewer", "zh-CN": "图形查看器 FigureViewer" },
     summary: {
       en: "Select text in a diagram, zoom in and hold Space to drag the view.",
@@ -3452,8 +3307,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "image",
-    kind: "component",
-    panel: "foundation",
+    ...basic,
     title: { en: "EvidenceImage · ImageViewport", "zh-CN": "图片 EvidenceImage · ImageViewport" },
     summary: {
       en: "Inspect a picture up close or read its name if it cannot be displayed.",
@@ -3468,8 +3322,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "async-image",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "AsyncImage", "zh-CN": "异步图片 AsyncImage" },
     summary: {
       en: "Switch pictures, retry an interrupted read or open a recovered image at full size.",
@@ -3485,8 +3338,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "image-grid",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "ImageGrid", "zh-CN": "图片网格 ImageGrid" },
     summary: {
       en: "Open a thumbnail, browse its neighbors and try saving from either view. Saves are simulated.",
@@ -3502,8 +3354,7 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "image-gallery",
-    kind: "component",
-    panel: "foundation",
+    ...advanced,
     title: { en: "ImageGallery", "zh-CN": "图片查看器 ImageGallery" },
     summary: {
       en: "Browse with the arrow keys, zoom in and fit the image. Try the action on a single picture.",
