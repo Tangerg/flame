@@ -3,7 +3,8 @@
 Keep a task and its controls on one wrapping row. Use the task text as
 the checkbox label for fixed tasks. For editable tasks, put the name
 field first and declare it before the checkbox so readers can identify
-each task as it arrives. Show progress once, before move buttons.
+each task as it arrives. Start the column with the list. Put counts
+and progress below the list. Define the move buttons last.
 
 For fixed tasks give each a CheckBox. Prefer a short direct binding.
 Add editing or move buttons only if requested.
@@ -24,7 +25,7 @@ editable fields. Bind each input to one relative field. Use the quoted
 list path and $id for actions. Only @index() depends on position.
 
 ```a2ui render
-root = Column([tasks, progress])
+root = Column([tasks, summary, progress])
 $/draft/tasks = [{id:"design",label:"Sketch",done:false},{id:"review",label:"Review",done:false}]
 tasks = List(_template($/draft/tasks, task))
 task = Row([name, done, moves], align="center")
@@ -32,17 +33,32 @@ name = TextField("Task", $label, weight=1)
 done = CheckBox("Done", $done)
 count = aggregate($/draft/tasks,"count")
 doneCount = aggregate($/draft/tasks,"count","done")
-progress = ProgressIndicator("Completed", doneCount, max=count)
+summary = Sentence([doneCount, " of ", count, " ready"])
+progress = ProgressIndicator("Progress", doneCount, max=count)
 moves = ButtonGroup([up, down], "Move task")
 up = Button(Text("Move up"), variant="borderless", action=move("/draft/tasks", $id, "up"), disabled=equals(@index(),0))
 down = Button(Text("Move down"), variant="borderless", action=move("/draft/tasks", $id, "down"), disabled=equals(@index(),subtract(count,1)))
 ```
 
-Use `append("/draft/tasks",{label:"New task",done:false})` or
-`remove("/draft/tasks",$id)` only when requested. Append supplies the ID.
-Never edit projections or source records. Count with a field counts truthy
-values. Use `aggregate($/draft/items,"sum","price","quantity")` for a
-weighted total. ProgressIndicator tracks completed work. Meter shows shares.
+Count with a field counts truthy values. For weighted items, pair each
+count with its label and show the full total before row actions.
+Use the same units throughout. Empty sums have no value. Show zero for
+an empty list when the total is defined as zero.
+
+```a2ui render
+root = Column([rows, total, reset])
+$/draft/items = [{id:"a",name:"Tent (3 kg)",kg:3,n:1},{id:"b",name:"Pad (1 kg)",kg:1,n:2}]
+rows = List(_template($/draft/items, row))
+row = Row([amount, drop],align="center")
+amount = NumberField($name,$n,0,8,weight=1)
+sum = aggregate($/draft/items,"sum","kg","n")
+total = Metric("Weight",select(equals(aggregate($/draft/items,"count"),0),0,sum),"kg")
+drop = Button(Text("Remove"),variant="borderless",action=remove("/draft/items",$id))
+reset = Button(Text("Reset"),action=resetDraft())
+```
+
+Only append when requested. `append("/draft/tasks",{label:"New task",done:false})`
+supplies the ID. Never edit projections or source records.
 
 ## Additional signatures
 
@@ -50,9 +66,9 @@ List(children,direction?*,align?*,weight?*,visible?) direction="vertical"|"horiz
 ButtonGroup(children,label,visible?) children=Button
 pluralize(value,zero?,one?,two?,few?,many?,other)
 aggregate(items,op,field?,weightField?) op="count"|"sum"|"avg"|"min"|"max"
-append(path,item)
-remove(path,id)
-move(path,id,direction) direction="up"|"down"
+append(path,item) action
+remove(path,id) action
+move(path,id,direction) direction="up"|"down" action
 ## System Functions
 
 These functions are defined by the A2UI protocol, not by a catalog. Call them by their `@` name, like any function, and never add a `catalogId` to them:

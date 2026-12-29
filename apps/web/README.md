@@ -120,3 +120,21 @@ Run `make check-native` for macOS packaging verification.
 Installed components use the [Component SDK](../../sdk/typescript/component/README.md).
 Rebuild their published resources after editing component sources. Verify the
 selected release when testing an installed component.
+
+To profile preview batches locally, set `performance.mark("flame.session")`
+before opening the Session watch. `flame.session.batch` measures the time
+from the first accepted chunk in each batch to projection.
+`flame.session.preview` covers pruning and publishing that batch to the
+store. Neither interval includes React paint.
+
+For a local loading profile, set `performance.mark("flame.components")`
+in the document before opening the component. Inspect the
+`flame.component.*` measures in the browser Performance panel.
+`connect` covers the Realm connection. `acquire` includes the Frame
+`queue`, Host admission (`admit`) and the local Use. These spans can
+overlap component setup. `module` covers Frame evaluation, including
+`asset` lookup and the integrity-checked `read`. `delegate` ends when the
+scoped client is ready. `draw` ends at the component root's first layout
+effect. That commit can still show a placeholder. Use a fresh document
+for a cold measurement. Clear the mark to stop tracing new mounts.
+The trace stays local and carries no source identifiers or component input.

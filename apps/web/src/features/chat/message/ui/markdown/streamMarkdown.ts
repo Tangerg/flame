@@ -1,4 +1,4 @@
-import { markdownFences, type Fence } from "./markdownFences";
+import { markdownFences, openBodyEnd, type Fence } from "./markdownFences";
 import type { Element, Root } from "hast";
 import { rewriteTextNodes } from "./rewriteTextNodes";
 
@@ -30,9 +30,13 @@ function closeInline(
     const before = line[match.index - 1] ?? "";
     const after = line[match.index + marker.length] ?? "";
     if (marker.startsWith("_") && /[\p{L}\d]/u.test(before) && /[\p{L}\d]/u.test(after)) continue;
-    if (open === marker && before.trim()) stack.pop();
-    else if (!after) source = source.slice(0, start + match.index);
-    else if (after.trim() && (marker[0] !== "_" || !/[\p{L}\d]/u.test(before))) stack.push(marker);
+    if (open === marker && before.trim()) {
+      stack.pop();
+    } else if (!after) {
+      source = source.slice(0, start + match.index);
+    } else if (after.trim() && (marker[0] !== "_" || !/[\p{L}\d]/u.test(before))) {
+      stack.push(marker);
+    }
   }
   const last = source.lastIndexOf("\n") + 1;
   if (context === "prose" && ONLY_OPENED.test(source.slice(last))) source = source.slice(0, last);
@@ -48,32 +52,31 @@ function tableDelimiters(row: string) {
   return row.replace(/\\./g, "__");
 }
 
+/** Counts cells after excluding escaped pipes and optional edge delimiters. */
 export function tableColumnCount(row: string) {
   return tableDelimiters(row.trim())
     .replace(/^\||\|$/g, "")
     .split("|").length;
 }
 
-function openBodyEnd(source: string, marker: string) {
-  const last = source.lastIndexOf("\n") + 1;
-  const tail = source.slice(last).trim();
-  return tail && marker.startsWith(tail) ? last : source.length;
-}
-
-// Markdown owns nesting. Offsets in the source index start at the line,
-// while the parser reports the opening marker after any indentation.
+/**
+ * Markdown owns nesting. Offsets in the source index start at the line,
+ * while the parser reports the opening marker after any indentation.
+ */
 export function rehypeAssistantFences() {
   return (tree: Root) => {
     for (const block of tree.children) {
       if (block.type !== "element" || block.tagName !== "pre") continue;
       const code = block.children[0];
       const start = block.position?.start;
-      if (code?.type === "element" && code.tagName === "code" && start?.offset !== undefined)
+      if (code?.type === "element" && code.tagName === "code" && start?.offset !== undefined) {
         code.properties.dataFenceStart = start.offset - start.column + 1;
+      }
     }
   };
 }
 
+/** Pairs each renderable fence with a stable identity and the body prefix safe to publish. */
 export function renderFences(
   source: string,
   identity: (start: number, language: string) => object,
@@ -97,13 +100,16 @@ export function renderFences(
   return { blocks, through };
 }
 
-// Only the parser sees provisional delimiters. Clipboard and item offsets use the source.
+/** Only the parser sees provisional delimiters. Clipboard and item offsets use the source. */
 export function streamingMarkdown(source: string): MarkdownTail {
   let fence: Fence | undefined;
   let blockStart = 0;
   for (const range of markdownFences(source)) {
-    if (range.close) blockStart = range.close.end;
-    else fence = range;
+    if (range.close) {
+      blockStart = range.close.end;
+    } else {
+      fence = range;
+    }
   }
   if (fence) {
     if ((!fence.language || fence.body > source.length) && source.indexOf("\n", fence.body) < 0) {
@@ -141,6 +147,7 @@ export function streamingMarkdown(source: string): MarkdownTail {
   return closeInline(source, start);
 }
 
+/** Maps newly revealed text to source positions, leaving independently rendered content alone. */
 export function rehypeStreamText(first: number, source: string) {
   return (tree: Root) => {
     rewriteTextNodes(
@@ -154,8 +161,9 @@ export function rehypeStreamText(first: number, source: string) {
           const start = parent.position.start.offset;
           if (start !== undefined) offset = source.indexOf(value, start);
         }
-        if (offset === undefined || offset < 0 || offset + value.length <= first || !value.trim())
+        if (offset === undefined || offset < 0 || offset + value.length <= first || !value.trim()) {
           return null;
+        }
         const span: Element = {
           type: "element",
           tagName: "span",
