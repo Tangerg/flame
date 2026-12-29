@@ -1,5 +1,13 @@
 import { useRef, useState } from "react";
-import { Button, Input, SettingChoice, SettingField, SettingGroup, Switch } from "@flame/ui";
+import {
+  Button,
+  Input,
+  SettingChoice,
+  SettingField,
+  SettingGroup,
+  SettingSwitch,
+  Switch,
+} from "@flame/ui";
 import { foundationMessages } from "./foundationMessages";
 import { foundationViews as views } from "./foundationVariants";
 import type { LabExampleProps, LabLocale } from "./story";
@@ -64,17 +72,59 @@ export function SettingChoiceExample({ variant, locale, observe }: LabExamplePro
   );
 }
 
+export function SettingSwitchExample({ variant, locale, observe }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const control = useRef<HTMLElement>(null);
+  const [enabled, setEnabled] = useState(variant !== views.withActions.id);
+  const [failed, setFailed] = useState(variant === views.invalid.id);
+  function apply(value: boolean) {
+    setFailed(false);
+    setEnabled(value);
+    observe("weekNumbers", value);
+  }
+  return (
+    <SettingSwitch
+      ref={control}
+      label={copy.weekNumbers}
+      description={variant === views.disabled.id ? copy.calendarLocked : undefined}
+      error={failed && copy.calendarUpdateFailed}
+      checked={enabled}
+      disabled={variant === views.disabled.id}
+      onCheckedChange={(value) => {
+        if (variant === views.pending.id) {
+          return new Promise<void>((resolve) => setTimeout(resolve, 2000)).then(() => apply(value));
+        }
+        apply(value);
+      }}
+      action={
+        variant === views.withActions.id && (
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={enabled}
+            onClick={() => {
+              apply(true);
+              control.current?.focus();
+            }}
+          >
+            {copy.restoreName}
+          </Button>
+        )
+      }
+    />
+  );
+}
+
 export function SettingFieldExample({ variant, locale, observe }: LabExampleProps) {
   const copy = foundationMessages[locale];
-  const [enabled, setEnabled] = useState(true);
-  const [name, setName] = useState("");
+  const [name, setName] = useState(variant === views.invalid.id ? "" : copy.personal);
   const input = useRef<HTMLInputElement>(null);
-  if (variant === views.invalid.id) {
-    return (
-      <SettingField
-        label={copy.calendarName}
-        error={!name.trim() && copy.requiredName}
-        action={
+  return (
+    <SettingField
+      label={copy.calendarName}
+      error={!name.trim() && copy.requiredName}
+      action={
+        variant === views.invalid.id && (
           <Button
             variant="tertiary"
             onClick={() => {
@@ -85,27 +135,16 @@ export function SettingFieldExample({ variant, locale, observe }: LabExampleProp
           >
             {copy.restoreName}
           </Button>
-        }
-      >
-        <Input
-          ref={input}
-          value={name}
-          onChange={(event) => {
-            setName(event.target.value);
-            observe("name.length", event.target.value.length);
-          }}
-        />
-      </SettingField>
-    );
-  }
-  return (
-    <SettingField label={copy.weekNumbers}>
-      <Switch
-        checked={enabled}
+        )
+      }
+    >
+      <Input
+        ref={input}
         disabled={variant === views.disabled.id}
-        onCheckedChange={(value) => {
-          setEnabled(value);
-          observe("weekNumbers", value);
+        value={name}
+        onChange={(event) => {
+          setName(event.target.value);
+          observe("name.length", event.target.value.length);
         }}
       />
     </SettingField>

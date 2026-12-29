@@ -1,5 +1,5 @@
 import { useT } from "@/lib/i18n/index";
-import { PanelSection, SettingChoice, SettingField, Switch } from "@flame/ui";
+import { PanelSection, SettingChoice, SettingSwitch } from "@flame/ui";
 import { BEHAVIOR_FIELDS, useSettingsField } from "@/features/settings/public/fieldFocus";
 import {
   STREAM_REVEALS,
@@ -17,13 +17,11 @@ export function BehaviorPane() {
 
   return (
     <PanelSection>
-      <SettingField label={activitySteps.label}>
-        <Switch
-          ref={activitySteps.ref}
-          checked={showActivitySteps}
-          onCheckedChange={setShowActivitySteps}
-        />
-      </SettingField>
+      <SettingSwitch
+        {...activitySteps}
+        checked={showActivitySteps}
+        onCheckedChange={setShowActivitySteps}
+      />
       <SettingChoice
         segmented
         {...streaming}

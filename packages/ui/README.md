@@ -158,6 +158,7 @@ promise settles.
 | Enter a folder or choose a known one                 | `FolderField`                                                                                         | Field label, exact paths, editable value and any validation error                       |
 | Write what is often the same                         | `SuggestField`, or `TimeField` for a time of day                                                      | The texts to offer                                                                      |
 | Offer exact color values for copying                 | `ColorSample`                                                                                         | Color name, one hexadecimal value and copy labels                                       |
+| Turn a setting on or off                             | `SettingSwitch`                                                                                       | Value, optional action, failure message and the promise for a pending change            |
 | Choose a theme by its colors                         | `ThemeChoice`                                                                                         | Theme options, preview colors and search wording                                        |
 | Choose a color                                       | `ColorField`                                                                                          | Which colors are accepted, what they apply to and wording                               |
 | Import one local file                                | `ImportField`                                                                                         | Accepted formats, the file, validation and what to do with the selection                |
@@ -344,8 +345,13 @@ For settings that apply at once, use `SettingChoice` for one choice. Use
 including search for a growing list. Give it the setting's focus ref to reach
 the chosen segment or the select trigger from search.
 
+Use `SettingSwitch` for a named on/off setting. A separate action such as
+a preview can sit beside it. The name stays next to the switch at narrow
+widths, with a full line for feedback. Return a pending change to `Switch`
+through `onCheckedChange` and keep the value with its owner.
+
 Use `SettingField` for one other control beside its name, and `SettingGroup`
-for several controls that keep their own names. All three take a description
+for several controls that keep their own names. All four take a description
 and the messages of a `FormField`. A single setting can have an `action` on
 its value, such as entering a model name by hand.
 

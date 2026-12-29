@@ -1,6 +1,6 @@
 import { type Ref, useMemo } from "react";
 import * as stylex from "@stylexjs/stylex";
-import { Select, type SelectOption, SettingField, SettingGroup, Switch } from "@flame/ui";
+import { Select, type SelectOption, SettingGroup, SettingSwitch } from "@flame/ui";
 import {
   UI_FONT_SIZE_DEFAULT_PX,
   UI_FONT_SIZE_MAX_PX,
@@ -147,13 +147,11 @@ export function FontSection() {
           onChange={setCodeFontSize}
         />
       </SettingGroup>
-      <SettingField label={smoothingField.label}>
-        <Switch
-          ref={smoothingField.ref}
-          checked={fontSmoothing}
-          onCheckedChange={setFontSmoothing}
-        />
-      </SettingField>
+      <SettingSwitch
+        {...smoothingField}
+        checked={fontSmoothing}
+        onCheckedChange={setFontSmoothing}
+      />
     </>
   );
 }

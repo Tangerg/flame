@@ -10,15 +10,7 @@ import {
   type PluginComponentProps,
   useTranslator,
 } from "@flame/component-sdk";
-import {
-  Button,
-  Icon,
-  Notice,
-  PanelSection,
-  SettingField,
-  SettingGroup,
-  Switch,
-} from "@flame/ui";
+import { Button, Icon, Notice, PanelSection, SettingSwitch } from "@flame/ui";
 import { Play } from "@flame/icons/react";
 import { catalogs } from "./catalogs";
 import { playCompletionChime } from "./chime";
@@ -175,7 +167,7 @@ export function NotificationSettings({
   const blocked = authorization === "denied" || authorization === "unsupported";
   return (
     <PanelSection title={t("settings.background")}>
-      <SettingField
+      <SettingSwitch
         label={t("settings.notifications")}
         error={errors("systemNotifications", "permission")}
         description={
@@ -183,36 +175,31 @@ export function NotificationSettings({
             ? undefined
             : t(`settings.notifications.authorization.${authorization}`)
         }
-      >
-        <Switch
-          checked={
-            authorization === "granted" && preferences.value.systemNotifications
-          }
-          disabled={blocked}
-          onCheckedChange={updateSystemNotifications}
-        />
-      </SettingField>
-      <SettingGroup
+        checked={
+          authorization === "granted" && preferences.value.systemNotifications
+        }
+        disabled={blocked}
+        onCheckedChange={updateSystemNotifications}
+      />
+      <SettingSwitch
         label={t("settings.completionSound")}
         error={errors("completionSound", "preview")}
-      >
-        <Switch
-          aria-label={t("settings.completionSound")}
-          checked={preferences.value.completionSound}
-          onCheckedChange={(value) => change("completionSound", value)}
-        />
-        {typeof AudioContext !== "undefined" && (
-          <Button
-            size="sm"
-            variant="ghost"
-            isPending={playing}
-            onClick={preview}
-          >
-            <Icon glyph={Play} />
-            {t("settings.preview")}
-          </Button>
-        )}
-      </SettingGroup>
+        checked={preferences.value.completionSound}
+        onCheckedChange={(value) => change("completionSound", value)}
+        action={
+          typeof AudioContext !== "undefined" && (
+            <Button
+              size="sm"
+              variant="ghost"
+              isPending={playing}
+              onClick={preview}
+            >
+              <Icon glyph={Play} />
+              {t("settings.preview")}
+            </Button>
+          )
+        }
+      />
     </PanelSection>
   );
 }

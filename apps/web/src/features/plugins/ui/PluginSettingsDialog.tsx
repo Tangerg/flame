@@ -18,22 +18,15 @@ import {
   type FormDialogProps,
   FormSection,
   SavedValueField,
-  Switch,
+  SettingSwitch,
 } from "@flame/ui";
-import { layout, type } from "@flame/ui/tokens.stylex";
+import { layout } from "@flame/ui/tokens.stylex";
 import { useLocale, useT, type Translate } from "@/lib/i18n/index";
 import { CommandNotice } from "./CommandNotice";
 import { labelIn } from "./pluginPresentation";
 
 const styles = stylex.create({
   sections: { display: "grid", gap: layout.sectionGap },
-  toggle: {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: layout.contentGap,
-    minHeight: "var(--control-height-sm)",
-  },
 });
 
 type ConfigurationChanges = Required<Pick<ConfigurePluginRequest, "inputs" | "skills">>;
@@ -329,17 +322,15 @@ function SkillSwitches({
         const enabled = !disabledNames.includes(name);
         const change = getChange(changes, name);
         return (
-          <div key={name} {...stylex.props(styles.toggle, type.uiMd)}>
-            <span>{name}</span>
-            <Switch
-              aria-label={name}
-              disabled={busy}
-              checked={change ?? enabled}
-              onCheckedChange={(checked) => {
-                onChange(updateDraft(changes, name, checked === enabled ? undefined : checked));
-              }}
-            />
-          </div>
+          <SettingSwitch
+            key={name}
+            label={name}
+            disabled={busy}
+            checked={change ?? enabled}
+            onCheckedChange={(checked) => {
+              onChange(updateDraft(changes, name, checked === enabled ? undefined : checked));
+            }}
+          />
         );
       })}
     </FormSection>

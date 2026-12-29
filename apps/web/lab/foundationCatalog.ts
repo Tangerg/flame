@@ -1260,13 +1260,30 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationSettings").then((module) => ({ default: module.SettingChoiceExample })),
   },
   {
+    id: "setting-switch",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "SettingSwitch", "zh-CN": "开关设置 SettingSwitch" },
+    summary: {
+      en: "Change one setting, wait for it to save or try again after a failure.",
+      "zh-CN": "切换一项设置，查看保存中和失败后重试的状态。",
+    },
+    group: groups.composition,
+    source: "packages/ui/src/form.tsx",
+    width: READING_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.editable, views.withActions, views.pending, views.invalid, views.disabled],
+    load: () =>
+      import("./foundationSettings").then((module) => ({ default: module.SettingSwitchExample })),
+  },
+  {
     id: "setting-field",
     kind: "component",
     panel: "foundation",
     title: { en: "SettingField", "zh-CN": "单项设置 SettingField" },
     summary: {
-      en: "Toggle a setting or correct a value beside its name.",
-      "zh-CN": "切换开关，或在设置名称旁修正输入。",
+      en: "Edit or restore a value beside its name.",
+      "zh-CN": "在设置名称旁编辑或恢复原值。",
     },
     group: groups.composition,
     source: "packages/ui/src/form.tsx",

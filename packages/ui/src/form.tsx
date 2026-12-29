@@ -20,6 +20,7 @@ import { refusedControl, submitFromAnywhere } from "./form-attempt";
 import { Metadata } from "./panel";
 import { useSharedRef } from "./shared-ref";
 import { Slider } from "./slider";
+import { Switch, type SwitchProps } from "./switch";
 import { Input } from "./text-field";
 import type { useRangeField } from "./use-range-field";
 import { color, layout, space, type, weight } from "./tokens.stylex";
@@ -134,9 +135,14 @@ const styles = stylex.create({
     rowGap: layout.labelGap,
     minWidth: 0,
   },
+  switchSetting: {
+    display: "grid",
+    gridTemplateColumns: "minmax(0,14rem) minmax(min-content,1fr)",
+  },
+  switchMessage: { gridColumn: "1 / -1" },
   // All but the last of what is left goes to the control, so the controls of a
   // list share an edge. Where both do not fit, the name takes a line of its own.
-  settingCopy: { flex: "1 1 14rem", minWidth: 0 },
+  settingCopy: { flex: "1 1 14rem", minWidth: 0, overflowWrap: "anywhere" },
   settingControl: { flex: "999 1 16rem", minWidth: 0 },
   // Name and control share a line however tall the control is.
   settingName: {
@@ -418,17 +424,19 @@ function FieldBody({
   return (
     <div {...stylex.props(styles.fieldBody, withAction && styles.fullLine)}>
       <InField value>{children}</InField>
-      {error ? (
-        <BaseField.Error match ref={errorRef} {...errorProps()}>
-          {error}
-        </BaseField.Error>
-      ) : (
-        hint && (
-          <BaseField.Description {...hintProps()}>{hint}</BaseField.Description>
-        )
-      )}
+      <FieldFeedback hint={hint} error={error} errorRef={errorRef} />
     </div>
   );
+}
+
+function FieldFeedback({ hint, error, errorRef }: FieldMessages) {
+  return error ? (
+    <BaseField.Error match ref={errorRef} {...errorProps()}>
+      {error}
+    </BaseField.Error>
+  ) : hint ? (
+    <BaseField.Description {...hintProps()}>{hint}</BaseField.Description>
+  ) : null;
 }
 
 export interface SettingFieldProps extends FieldMessages {
@@ -437,6 +445,65 @@ export interface SettingFieldProps extends FieldMessages {
   description?: ReactNode;
   action?: ReactNode;
   children: ReactNode;
+}
+
+function SettingLabel({
+  label,
+  description,
+}: Pick<SettingFieldProps, "label" | "description">) {
+  return (
+    <div {...stylex.props(styles.settingCopy)}>
+      <div {...stylex.props(styles.settingName)}>
+        <BaseField.Label
+          nativeLabel={false}
+          render={<span />}
+          {...stylex.props(styles.settingLabel, type.uiMd)}
+        >
+          {label}
+        </BaseField.Label>
+      </div>
+      {description && (
+        <BaseField.Description render={<Metadata />}>
+          {description}
+        </BaseField.Description>
+      )}
+    </div>
+  );
+}
+
+export type SettingSwitchProps = Omit<SettingFieldProps, "children"> &
+  Pick<SwitchProps, "ref" | "disabled"> & {
+    checked: boolean;
+    onCheckedChange: NonNullable<SwitchProps["onCheckedChange"]>;
+  };
+
+export function SettingSwitch({
+  label,
+  description,
+  error,
+  hint,
+  errorRef,
+  action,
+  ...control
+}: SettingSwitchProps) {
+  return (
+    <BaseField.Root
+      data-slot="form-field"
+      invalid={Boolean(error)}
+      {...stylex.props(styles.setting, styles.switchSetting)}
+    >
+      <SettingLabel label={label} description={description} />
+      <div {...stylex.props(styles.settingControls)}>
+        <Switch {...control} />
+        {action}
+      </div>
+      {(error || hint) && (
+        <div {...stylex.props(styles.switchMessage)}>
+          <FieldFeedback hint={hint} error={error} errorRef={errorRef} />
+        </div>
+      )}
+    </BaseField.Root>
+  );
 }
 
 /** A `FormField` in a list of settings: each applies at once, beside its name. */
@@ -455,22 +522,7 @@ export function SettingField({
       invalid={Boolean(error)}
       {...stylex.props(styles.setting)}
     >
-      <div {...stylex.props(styles.settingCopy)}>
-        <div {...stylex.props(styles.settingName)}>
-          <BaseField.Label
-            nativeLabel={false}
-            render={<span />}
-            {...stylex.props(styles.settingLabel, type.uiMd)}
-          >
-            {label}
-          </BaseField.Label>
-        </div>
-        {description && (
-          <BaseField.Description render={<Metadata />}>
-            {description}
-          </BaseField.Description>
-        )}
-      </div>
+      <SettingLabel label={label} description={description} />
       <div {...stylex.props(styles.settingControl)}>
         <FieldBody hint={hint} error={error} errorRef={errorRef}>
           <div

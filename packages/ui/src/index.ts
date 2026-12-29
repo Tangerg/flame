@@ -375,6 +375,8 @@ export {
   FormField,
   SettingField,
   type SettingFieldProps,
+  SettingSwitch,
+  type SettingSwitchProps,
   SettingGroup,
   FormGroup,
   RangeField,
