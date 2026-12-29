@@ -7,6 +7,8 @@
   "window.reload": "창 새로 고침",
   "window.reload.panels": "창을 새로 고치면 패널을 계속 사용할 수 있습니다.",
   "common.clearSearch": "검색 지우기",
+  "common.secret.show": "입력한 값 표시",
+  "common.secret.hide": "입력한 값 숨기기",
   "common.cancel": "취소",
   "common.close": "닫기",
   "approval.what.generic": "{{tool}} 실행",

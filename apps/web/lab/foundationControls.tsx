@@ -12,6 +12,7 @@ import {
   FolderField,
   FormField,
   SearchField,
+  SecretField,
   Select,
   SplitButton,
   SuggestField,
@@ -372,6 +373,31 @@ export function SuggestFieldExample({ variant, locale, observe }: LabExampleProp
         onValueChange={(next) => {
           setValue(next);
           observe("valueChange", next);
+        }}
+      />
+    </FormField>
+  );
+}
+
+export function SecretFieldExample({ variant, locale, observe }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const stored = variant === views.stored.id;
+  const sample = "sample-only-6048";
+  const [value, setValue] = useState(stored ? "" : sample);
+  return (
+    <FormField
+      label={copy.secretKey}
+      error={variant === views.invalid.id && value === sample ? copy.secretRejected : undefined}
+    >
+      <SecretField
+        showLabel={copy.showEntered}
+        hideLabel={copy.hideEntered}
+        value={value}
+        placeholder={stored ? copy.secretSaved : undefined}
+        disabled={variant === views.disabled.id}
+        onChange={(event) => {
+          setValue(event.currentTarget.value);
+          observe("hasValue", Boolean(event.currentTarget.value));
         }}
       />
     </FormField>

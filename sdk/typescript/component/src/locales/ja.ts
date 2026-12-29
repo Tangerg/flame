@@ -6,6 +6,8 @@ export const ja: Record<string, string> = {
   "common.file.unreadable": "表示できません",
   "common.file.sameLines": "行の変更なし",
   "common.file.renamed": "変更前の名前：",
+  "common.secret.show": "入力した値を表示",
+  "common.secret.hide": "入力した値を隠す",
   "common.cancel": "キャンセル",
   "common.close": "閉じる",
   "common.save": "保存",

@@ -7,6 +7,8 @@
   "window.reload": "Recharger la fenêtre",
   "window.reload.panels": "Rechargez la fenêtre pour continuer à utiliser les panneaux.",
   "common.clearSearch": "Effacer la recherche",
+  "common.secret.show": "Afficher la valeur saisie",
+  "common.secret.hide": "Masquer la valeur saisie",
   "common.cancel": "Annuler",
   "common.close": "Fermer",
   "approval.what.generic": "Exécuter {{tool}}",

@@ -7,6 +7,8 @@
   "window.reload": "重新整理視窗",
   "window.reload.panels": "重新整理視窗後，面板才能繼續使用。",
   "common.clearSearch": "清除搜尋",
+  "common.secret.show": "顯示輸入的內容",
+  "common.secret.hide": "隱藏輸入的內容",
   "common.cancel": "取消",
   "common.close": "關閉",
   "approval.what.generic": "執行 {{tool}}",

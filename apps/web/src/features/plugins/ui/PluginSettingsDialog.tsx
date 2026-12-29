@@ -18,8 +18,7 @@ import {
   type FormDialogProps,
   FormField,
   FormSection,
-  Input,
-  isImeKey,
+  SecretField,
   Switch,
   TextArea,
   vocab,
@@ -302,7 +301,6 @@ function ConfigurationInput({
     value,
     placeholder,
     disabled: busy,
-    autoComplete: "off",
     onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
       const text = event.target.value;
       onChange(text === (original ?? "") ? undefined : { op: "set", value: text });
@@ -333,16 +331,18 @@ function ConfigurationInput({
       }
     >
       {input.secret ? (
-        <Input
+        <SecretField
           {...field}
-          type="password"
-          {...stylex.props(vocab.mono)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && isImeKey(event.nativeEvent)) event.preventDefault();
-          }}
+          showLabel={t("common.secret.show")}
+          hideLabel={t("common.secret.hide")}
         />
       ) : (
-        <TextArea {...field} rows={1} {...stylex.props(vocab.mono, styles.multiline)} />
+        <TextArea
+          {...field}
+          autoComplete="off"
+          rows={1}
+          {...stylex.props(vocab.mono, styles.multiline)}
+        />
       )}
     </FormField>
   );

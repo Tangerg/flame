@@ -7,6 +7,8 @@
   "window.reload": "ウィンドウを再読み込み",
   "window.reload.panels": "パネルを引き続き使うには、ウィンドウを再読み込みしてください。",
   "common.clearSearch": "検索をクリア",
+  "common.secret.show": "入力した値を表示",
+  "common.secret.hide": "入力した値を隠す",
   "common.cancel": "キャンセル",
   "common.close": "閉じる",
   "approval.what.generic": "{{tool}} を実行",

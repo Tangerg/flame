@@ -6,6 +6,7 @@ export const foundationViews = {
   sizes: { id: "sizes", title: { en: "Sizes", "zh-CN": "尺寸对照" } },
   states: { id: "states", title: { en: "States", "zh-CN": "状态对照" } },
   editable: { id: "editable", title: { en: "Editable", "zh-CN": "可编辑" } },
+  stored: { id: "stored", title: { en: "Already saved", "zh-CN": "已有保存值" } },
   disabled: { id: "disabled", title: { en: "Disabled", "zh-CN": "禁用" } },
   pending: { id: "pending", title: { en: "Pending", "zh-CN": "处理中" } },
   invalid: { id: "invalid", title: { en: "Invalid", "zh-CN": "验证错误" } },

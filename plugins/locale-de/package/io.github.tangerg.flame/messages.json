@@ -7,6 +7,8 @@
   "window.reload": "Fenster neu laden",
   "window.reload.panels": "Lade das Fenster neu, um die Bereiche weiter zu nutzen.",
   "common.clearSearch": "Suche löschen",
+  "common.secret.show": "Eingabe anzeigen",
+  "common.secret.hide": "Eingabe verbergen",
   "common.cancel": "Abbrechen",
   "common.close": "Schließen",
   "approval.what.generic": "{{tool}} ausführen",

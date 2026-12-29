@@ -6,6 +6,8 @@ export const en: Record<string, string> = {
   "common.file.unreadable": "Can’t be shown",
   "common.file.sameLines": "No line changes",
   "common.file.renamed": "renamed from",
+  "common.secret.show": "Show entered value",
+  "common.secret.hide": "Hide entered value",
   "common.cancel": "Cancel",
   "common.close": "Close",
   "common.save": "Save",

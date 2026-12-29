@@ -301,6 +301,23 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationControls").then((module) => ({ default: module.SuggestFieldExample })),
   },
   {
+    id: "secret-field",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "SecretField", "zh-CN": "密钥输入框 SecretField" },
+    summary: {
+      en: "Check a draft key, then press Escape or move focus out of the field to mask it.",
+      "zh-CN": "临时查看输入的密钥，按 Escape 或移出焦点后重新遮住。",
+    },
+    group: groups.controls,
+    source: "packages/ui/src/secret-field.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.editable, views.stored, views.invalid, views.disabled],
+    load: () =>
+      import("./foundationControls").then((module) => ({ default: module.SecretFieldExample })),
+  },
+  {
     id: "folder-field",
     kind: "component",
     panel: "foundation",

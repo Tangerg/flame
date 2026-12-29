@@ -6,6 +6,8 @@ export const zh: Record<string, string> = {
   "common.file.unreadable": "无法显示",
   "common.file.sameLines": "内容没有变化",
   "common.file.renamed": "原名",
+  "common.secret.show": "显示输入的内容",
+  "common.secret.hide": "隐藏输入的内容",
   "common.cancel": "取消",
   "common.close": "关闭",
   "common.save": "保存",

@@ -12,6 +12,8 @@ export const en = {
   "window.reload": "Reload window",
   "window.reload.panels": "Reload the window to keep using the panels.",
   "common.clearSearch": "Clear search",
+  "common.secret.show": "Show entered value",
+  "common.secret.hide": "Hide entered value",
   "common.cancel": "Cancel",
   "common.close": "Close",
   "approval.what.generic": "Run {{tool}}",
