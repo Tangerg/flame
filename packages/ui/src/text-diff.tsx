@@ -6,7 +6,7 @@ import { CodeBody, CodeFrame } from "./code-block";
 import { CopyButton } from "./copy-button";
 import { PatchPreview } from "./file-edit";
 import { ScrollRegion } from "./scroll-region";
-import { Tabs } from "./tabs";
+import { ContentTabs } from "./content-tabs";
 import { color, space, surface, weight } from "./tokens.stylex";
 import { vocab } from "./vocabulary";
 
@@ -21,7 +21,6 @@ const styles = stylex.create({
   },
   text: { whiteSpace: "pre-wrap", overflowWrap: "anywhere" },
   body: { maxHeight: "min(22rem, 60dvh)" },
-  panel: { marginBlockStart: 0, padding: 0 },
   added: {
     color: color.successSoftForeground,
     backgroundColor: surface.successSoft,
@@ -184,7 +183,7 @@ const views = ["changes", "original", "revised"] as const;
 
 export function TextDiff(props: TextDiffProps) {
   const { label, labels, original, revised, language, locale } = props;
-  const [active, setActive] = useState("changes");
+  const [active, setActive] = useState<(typeof views)[number]>("changes");
   const { unchanged, tooLarge } = labels;
   const changes = useMemo(
     () =>
@@ -199,6 +198,30 @@ export function TextDiff(props: TextDiffProps) {
       }),
     [original, revised, label, language, locale, unchanged, tooLarge],
   );
+  function panel(view: (typeof views)[number]) {
+    if (language) {
+      if (view === "changes") return changes;
+      return (
+        <CodeFrame bounded styles={vocab.previewHeight}>
+          <CodeBody label={label} language={language}>
+            {props[view]}
+          </CodeBody>
+        </CodeFrame>
+      );
+    }
+    return (
+      <ScrollRegion label={labels[view]} styles={styles.body}>
+        {view === "changes" ? (
+          changes
+        ) : (
+          <div data-copyable="" dir="auto" {...stylex.props(styles.text)}>
+            {props[view]}
+          </div>
+        )}
+      </ScrollRegion>
+    );
+  }
+
   return (
     <section
       data-slot="text-diff"
@@ -215,47 +238,16 @@ export function TextDiff(props: TextDiffProps) {
           copiedLabel={labels.copied}
         />
       </div>
-      <Tabs value={active} onValueChange={setActive}>
-        <Tabs.ListContainer>
-          <Tabs.List aria-label={label}>
-            {views.map((view) => (
-              <Tabs.Tab key={view} value={view}>
-                {labels[view]}
-                <Tabs.Indicator />
-              </Tabs.Tab>
-            ))}
-          </Tabs.List>
-        </Tabs.ListContainer>
-        {views.map((view) => (
-          <Tabs.Panel key={view} value={view} {...stylex.props(styles.panel)}>
-            {language ? (
-              view === "changes" ? (
-                changes
-              ) : (
-                <CodeFrame bounded styles={vocab.previewHeight}>
-                  <CodeBody label={label} language={language}>
-                    {props[view]}
-                  </CodeBody>
-                </CodeFrame>
-              )
-            ) : (
-              <ScrollRegion label={labels[view]} styles={styles.body}>
-                {view === "changes" ? (
-                  changes
-                ) : (
-                  <div
-                    data-copyable=""
-                    dir="auto"
-                    {...stylex.props(styles.text)}
-                  >
-                    {props[view]}
-                  </div>
-                )}
-              </ScrollRegion>
-            )}
-          </Tabs.Panel>
-        ))}
-      </Tabs>
+      <ContentTabs
+        label={label}
+        value={active}
+        onValueChange={setActive}
+        items={views.map((view) => ({
+          value: view,
+          label: labels[view],
+          content: panel(view),
+        }))}
+      />
     </section>
   );
 }

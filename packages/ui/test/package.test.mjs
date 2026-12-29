@@ -54,7 +54,7 @@ test("packed UI and icons work without the host or a StyleX compiler", async () 
       path.join(dir, "consumer.mjs"),
       `import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { ActivityGroup, ActivityLine, ActivityLink, ActivityText, Alert, AsyncContent, Button, CapacityButton, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, Facts, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Glance, GlanceRow, GlanceSection, Icon, ImageGrid, ImageViewport, InlineDiff, InlineLiteral, JumpRail, LatestButton, LiteralBlock, LiteralChange, MarkdownLabelsProvider, MessageField, MetricTrend, ArrivingText, NavGroup, NavRow, ViewLauncher, ViewMenu, ModeMenu, ToolButton, NoticeTray, DraftActions, DraftBox, Tabs, ViewTabs, UpdateFeed, StatusDot, NavList, FolderName, SplitView, FolderField, SecretField, ContextBar, FigureViewer, CellGrid, useCellGrid, cellAddress, cellBounds, cellInRange, FrameCanvas, ShortcutKeys, ShortcutList, shortcutLabel, BlockEditor, ColorPalette, AddressBar, RatingBar, RatingEditor, DateTimeField, useDateTimeField, InsertMenu, FileDrop, useFileDrop, FileField, ImportField, ToolStrip, AsyncImage, useAsyncImage, ConfirmButton, CodeField, SavedValueField, PageChecklist, usePageChecklist, EditorSurface, ColorSample, ThemeChoice, SettingSwitch, EditBar, MissingValue, NumberMatrix, useLiveCount, useNumberMatrix, PassageReader, PatchPreview, PatchReader, Playback, Popover, ProgressBar, QuantityField, RangeField, useRangeField, ReadingBlock, readingViewport, useReadingState, RecordDisclosure, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, ScrollRegion, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, SkeletonForm, Slider, Stats, Steps, StepSummary, Switch, TableReader, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
+import { ActivityGroup, ActivityLine, ActivityLink, ActivityText, Alert, AsyncContent, Button, CapacityButton, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, Facts, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Glance, GlanceRow, GlanceSection, Icon, ImageGrid, ImageViewport, InlineDiff, InlineLiteral, JumpRail, LatestButton, LiteralBlock, LiteralChange, MarkdownLabelsProvider, MessageField, MetricTrend, ArrivingText, NavGroup, NavRow, ViewLauncher, ViewMenu, ModeMenu, ToolButton, NoticeTray, DraftActions, DraftBox, Tabs, ViewTabs, UpdateFeed, StatusDot, NavList, FolderName, SplitView, FolderField, SecretField, ContextBar, FigureViewer, CellGrid, useCellGrid, cellAddress, cellBounds, cellInRange, FrameCanvas, ShortcutKeys, ShortcutList, shortcutLabel, BlockEditor, ColorPalette, AddressBar, RatingBar, RatingEditor, DateTimeField, useDateTimeField, InsertMenu, FileDrop, useFileDrop, FileField, ImportField, ToolStrip, AsyncImage, useAsyncImage, ConfirmButton, CodeField, SavedValueField, PageChecklist, usePageChecklist, EditorSurface, ColorSample, ThemeChoice, SettingSwitch, EditBar, ContentTabs, MissingValue, NumberMatrix, useLiveCount, useNumberMatrix, PassageReader, PatchPreview, PatchReader, Playback, Popover, ProgressBar, QuantityField, RangeField, useRangeField, ReadingBlock, readingViewport, useReadingState, RecordDisclosure, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, ScrollRegion, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, SkeletonForm, Slider, Stats, Steps, StepSummary, Switch, TableReader, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
 import { Brain, ThumbsUp, ThumbsDown } from '@flame/icons/react';
 import { MarkdownDocument } from './node_modules/@flame/ui/dist/markdown-renderer.js';
 import { providerDisplayName } from '@flame/ui/provider-labels';
@@ -1004,6 +1004,22 @@ const alone = panes({active:'beacon'});
 assert.match(alone,/aria-label="Read two notes"/);
 assert.equal(alone.match(/<output>content-hidden/g)?.length,2);
 assert.match(alone,/aria-label="beacon"><output>content-visible/);
+const readings = (value, waiting=[]) => renderToStaticMarkup(h(ContentTabs, {
+  label:'Field notes',value,onValueChange(){},pending:'Loading notes',
+  items:['Dawn','Noon','Night'].map((label,id)=>({value:id,label,disabled:waiting.includes(id),content:'Read '+id}))
+}));
+const firstReading=readings(0);
+assert.match(firstReading,/role="tablist".*aria-label="Field notes"/);
+assert.equal(firstReading.match(/role="tab"/g)?.length,3);
+assert.equal(firstReading.match(/role="tab" aria-selected="true"/g)?.length,1);
+assert.match(firstReading,/role="tabpanel".*Read 0/);
+assert.doesNotMatch(firstReading,/Loading notes|Read 1|Read 2/);
+assert.match(readings(1,[1]),/role="tabpanel".*Read 0/);
+assert.match(readings(2,[0]),/role="tabpanel".*Read 2/);
+assert.match(readings(6,[0]),/role="tabpanel".*Read 1/);
+const noReading=readings(1,[0,1,2]);
+assert.match(noReading,/Loading notes/);
+assert.doesNotMatch(noReading,/role="tabpanel"|aria-selected="true"|Read [0-2]/);
 const tabMarkup = (value,tabs) => renderToStaticMarkup(h(ViewTabs, {value,onValueChange(){}},
   h(ViewTabs.List,{tabs,label:'Open documents',allLabel:'Switch',closeLabel:title=>'Close '+title,onClose(){}}),
   ...tabs.map(({id})=>h(Tabs.Panel,{value:id,key:id},'Reading '+id))

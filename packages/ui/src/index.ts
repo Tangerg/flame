@@ -160,6 +160,7 @@ export {
   type TabProps,
   type TabsPanelProps,
 } from "./tabs";
+export { ContentTabs, type ContentTabsProps } from "./content-tabs";
 export {
   ProgressBar,
   Meter,

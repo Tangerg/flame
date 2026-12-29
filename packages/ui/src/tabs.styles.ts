@@ -48,6 +48,11 @@ const styles = stylex.create({
       borderInlineStartWidth: 1,
     },
   },
+  scrollerHorizontal: {
+    "@layer components": {
+      scrollPaddingInline: "1.5rem",
+    },
+  },
   scrollerVertical: {
     "@layer components": {
       height: "100%",
@@ -300,7 +305,10 @@ export function tabsVariants(
         secondary &&
           (vertical ? styles.underlineVertical : styles.underlineHorizontal),
       ).className,
-    scroller: () => stylex.props(vertical && styles.scrollerVertical).className,
+    scroller: () =>
+      stylex.props(
+        vertical ? styles.scrollerVertical : styles.scrollerHorizontal,
+      ).className,
     scrollPrev: () =>
       stylex.props(
         styles.scroll,

@@ -125,6 +125,7 @@ promise settles.
 | Perform an action                                    | `Button`, `Dropdown`, or `SplitButton` for the usual way with others in a menu                        | Command, accessible name, pending state and outcome                                     |
 | Choose a value                                       | `SegmentedControl` for a few short options, `Select` or `ChoiceList` for more                         | Options, selection and validation                                                       |
 | Turn independent options on or off                   | `Switch`, or `ToggleButtonGroup` for a compact set                                                    | Each option's state                                                                     |
+| Switch between panels of one item                    | `ContentTabs`                                                                                         | Label, selected value and a list of named panels, including any waiting on data         |
 | Close, pin or reorder open views                     | `ViewTabs`, `ViewTabs.List`, `Tabs.Panel`                                                             | Current view, open tabs, allowed commands and the focus target after the last tab       |
 | Open a view from an empty surface or menu            | `ViewLauncher` or `ViewMenu`                                                                          | Groups in priority order, a label, destinations and focus after opening                 |
 | Show where actions apply                             | `ContextBar` with `Item` and `Trigger`                                                                | Named values, full names when shortened, any choices and trailing actions               |
@@ -718,6 +719,12 @@ Splitting opens the next item or, at the end, the one before it. With
 only one view, `add.create` adds a new item and returns its value.
 Switching keeps every pane mounted. Use `useContentVisible` inside a pane
 to pause work and release any open overlays while it is hidden.
+
+Use `ContentTabs` when one item has several named panels. Use stable,
+unique values. The list skips disabled items. While the requested panel
+is unavailable the first ready panel is shown, without changing the
+caller’s selection. Set `pending` for the interval when none are ready.
+Keep edits with the owner so they survive a change of panel.
 
 Use `ViewTabs` for a set of closable views. Supply the selected ID once
 as `value`, or `null` for no selection. Place `ViewTabs.List` in the

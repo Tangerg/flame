@@ -38,7 +38,7 @@ import {
   RecordBody,
   RecordGroup,
   RecordHeading,
-  Tabs,
+  ContentTabs,
   TileGrid,
   Separator,
 } from "@flame/ui";
@@ -396,41 +396,25 @@ const components = createReactComponents(trustedComponentApis, {
 
   tabs: ({ props, context, buildChild }) => {
     const [value, setValue] = usePreference(context, "tab", 0);
-    const { t, bindings } = useDisplay();
-    // buildChild takes React instance tokens. Each tab becomes available
-    // independently by the component ID declared in the model.
+    const { t, bindings, readOnly } = useDisplay();
     const declared = context.componentModel.properties.tabs;
     return (
-      <Tabs
-        style={{ flexGrow: props.weight, minWidth: 0, maxWidth: "100%" }}
+      <ContentTabs
+        label={t("tabs.label")}
+        style={{ flexGrow: props.weight }}
         value={value}
         onValueChange={setValue}
-      >
-        <Tabs.ListContainer>
-          <Tabs.List aria-label={t("tabs.label")}>
-            {props.tabs.map((tab, index) => (
-              <Tabs.Tab
-                key={index}
-                value={index}
-                disabled={
-                  !bindings?.isReady(
-                    declared[index].child,
-                    context.dataContext.path,
-                  )
-                }
-              >
-                {text(tab.title)}
-                <Tabs.Indicator />
-              </Tabs.Tab>
-            ))}
-          </Tabs.List>
-        </Tabs.ListContainer>
-        {props.tabs.map((tab, index) => (
-          <Tabs.Panel key={index} value={index}>
-            {buildChild(tab.child)}
-          </Tabs.Panel>
-        ))}
-      </Tabs>
+        pending={!readOnly && <PendingView kind="section" values={props} />}
+        items={props.tabs.map((tab, index) => ({
+          value: index,
+          label: text(tab.title),
+          disabled: !bindings?.isReady(
+            declared[index].child,
+            context.dataContext.path,
+          ),
+          content: buildChild(tab.child),
+        }))}
+      />
     );
   },
 

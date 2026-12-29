@@ -2,7 +2,10 @@ import { BookOpen, ChartColumn, FileText, Globe, Image, RotateLeft } from "@flam
 import * as stylex from "@stylexjs/stylex";
 import { useRef, useState } from "react";
 import {
+  Button,
+  ContentTabs,
   Icon,
+  SkeletonText,
   Tabs,
   Tooltip,
   ViewLauncher,
@@ -33,6 +36,51 @@ function choices(locale: LabLocale): ViewOption[] {
     { id: "levels", title: copy.viewReadings, icon: ChartColumn },
     { id: "map", title: copy.viewMap, icon: Globe },
   ];
+}
+
+export function ContentTabsExample({ locale, variant, observe }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const loading = variant === views.loading.id;
+  const [count, setCount] = useState(0);
+  const [value, setValue] = useState(0);
+  const entries = copy.readerJournal.split("\n\n").slice(0, variant === views.scrolling.id ? 8 : 3);
+  return (
+    <div {...stylex.props(foundationStyles.stack)}>
+      <ContentTabs
+        label={copy.readerTitle}
+        value={value}
+        onValueChange={(index) => {
+          setValue(index);
+          observe("entry", index);
+        }}
+        pending={<SkeletonText label={copy.loadingNotes} />}
+        items={entries.map((entry, index) => {
+          const [time, note] = entry.split("\n");
+          return {
+            value: index,
+            label: time!,
+            disabled: loading ? index >= count : variant === views.disabled.id && index === 1,
+            content: <div {...stylex.props(styles.result)}>{note}</div>,
+          };
+        })}
+      />
+      {loading && (
+        <div {...stylex.props(foundationStyles.pair)}>
+          <Button
+            size="sm"
+            variant="tertiary"
+            disabled={count === entries.length}
+            onClick={() => {
+              setCount(count + 1);
+              observe("loaded", count + 1);
+            }}
+          >
+            {copy.nextReading}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
 }
 
 export function ViewLauncherExample({ locale, variant, observe }: LabExampleProps) {

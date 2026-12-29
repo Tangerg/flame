@@ -18,6 +18,7 @@ import {
   type RefObject,
 } from "react";
 import { composeClassName } from "./class-name";
+import { isImeKey } from "./keyboard";
 import { ScrollShadow } from "./scroll-shadow";
 import { tabsVariants, type TabsVariants } from "./tabs.styles";
 
@@ -115,6 +116,10 @@ function TabsList({
 
   // Actions beside a tab (such as a reorder button) own their own arrow keys.
   const handleKeyDown: NonNullable<TabsListProps["onKeyDown"]> = (event) => {
+    if (isImeKey(event.nativeEvent)) {
+      event.preventBaseUIHandler();
+      return;
+    }
     onKeyDown?.(event);
     if (
       event.target !== event.currentTarget &&
@@ -190,7 +195,8 @@ function TabsList({
             hideScrollBar
             className={slots?.scroller()}
             orientation={orientation}
-            size={64}
+            data-scroll-shadow-mode="controlled"
+            size={36}
           >
             <div {...listProps} />
           </ScrollShadow>

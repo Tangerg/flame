@@ -2077,6 +2077,23 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationSplit").then((module) => ({ default: module.SplitViewExample })),
   },
   {
+    id: "content-tabs",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "ContentTabs", "zh-CN": "内容页签 ContentTabs" },
+    summary: {
+      en: "Read one entry at a time and move past entries that are still loading.",
+      "zh-CN": "按时间切换记录，用方向键跳过尚未就绪的页签。",
+    },
+    group: groups.navigation,
+    source: "packages/ui/src/content-tabs.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.plain, views.disabled, views.loading, views.scrolling],
+    load: () =>
+      import("./foundationViews").then((module) => ({ default: module.ContentTabsExample })),
+  },
+  {
     id: "view-tabs",
     kind: "component",
     panel: "foundation",
