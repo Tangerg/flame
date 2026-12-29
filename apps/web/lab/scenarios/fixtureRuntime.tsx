@@ -583,11 +583,12 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
         state !== "long-content" &&
         state !== "long-conversation" &&
         state !== "table-reading" &&
+        state !== "numeric-tables" &&
         state !== "delegated" &&
         state !== "genui-report"
       )
         throw new Error(
-          "Stream arrival requires the long-content, long-conversation, table-reading, delegated or genui-report fixture",
+          "Stream arrival requires the long-content, long-conversation, table-reading, numeric-tables, delegated or genui-report fixture",
         );
       const withoutPlugins = new Set(query.get("without")?.split(",") ?? []);
       for (const plugin of withoutPlugins)

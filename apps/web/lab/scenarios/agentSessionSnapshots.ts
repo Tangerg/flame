@@ -1103,19 +1103,27 @@ const SHUTTLE_TABLE = [
   "</table>",
 ].join("\n");
 
+function streamedReply(state: VisualAgentState): [question: string, reply: string] {
+  switch (state) {
+    case "numeric-tables":
+      return ["只显示前四天的逐小时客流。", hourlyCounts(4)];
+    case "table-reading":
+      return [
+        "Compare both shuttles, then show the source.",
+        [SHUTTLE_TABLE, "", "```html", SHUTTLE_TABLE, "```"].join("\n"),
+      ];
+    case "genui-report":
+      return ["Present the review for a second delivery.", GENUI_REPORT];
+    default:
+      return [
+        "Now sketch the restart path, with the code and the order of owners.",
+        STREAMED_REPLY_MARKDOWN,
+      ];
+  }
+}
+
 export function streamedReplyTimeline(state: VisualAgentState) {
-  const [question, reply]: [string, string] =
-    state === "table-reading"
-      ? [
-          "Compare both shuttles, then show the source.",
-          [SHUTTLE_TABLE, "", "```html", SHUTTLE_TABLE, "```"].join("\n"),
-        ]
-      : state === "genui-report"
-        ? ["Present the review for a second delivery.", GENUI_REPORT]
-        : [
-            "Now sketch the restart path, with the code and the order of owners.",
-            STREAMED_REPLY_MARKDOWN,
-          ];
+  const [question, reply] = streamedReply(state);
   const basis = { id: NEXT_RUN_ID, createdAt: NEXT_CREATED_AT };
   const finished = run("finished", {
     ...basis,
@@ -1325,13 +1333,19 @@ const WIDE_TABLES = [
   `| 记录 | ${stops.map((i) => `\`README.md:${i + 1}\``).join(" | ")} |`,
 ].join("\n");
 
+function hourlyCounts(days: number) {
+  return [
+    "| 日期 | 06:00 | 07:00 | 08:00 | 09:00 | 10:00 | 11:00 | 12:00 | 13:00 | 14:00 | 15:00 | 16:00 | 17:00 | 18:00 |",
+    "| --- |" + " ---: |".repeat(13),
+    ...Array.from({ length: days }, (_, day) => {
+      const counts = Array.from({ length: 13 }, (_, hour) => (17 * hour + day * 7 + 14) % 41);
+      return `| 5月${day + 1}日 | ${counts.join(" | ")} |`;
+    }),
+  ].join("\n");
+}
+
 const NUMERIC_TABLES = [
-  "| 日期 | 06:00 | 07:00 | 08:00 | 09:00 | 10:00 | 11:00 | 12:00 | 13:00 | 14:00 | 15:00 | 16:00 | 17:00 | 18:00 |",
-  "| --- |" + " ---: |".repeat(13),
-  ...Array.from({ length: 28 }, (_, day) => {
-    const counts = Array.from({ length: 13 }, (_, hour) => (17 * hour + day * 7 + 14) % 41);
-    return `| 5月${day + 1}日 | ${counts.join(" | ")} |`;
-  }),
+  hourlyCounts(28),
   "",
   "| 年份 | 2020 | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 | 2027 | 2028 | 2029 | 2030 | 2031 | 2032 |",
   "| --- |" + " ---: |".repeat(13),

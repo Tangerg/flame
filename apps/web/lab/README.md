@@ -752,6 +752,17 @@ captured link:
   Scroll to the last year before searching for `2022`. Drag the divider
   to the narrowest split. Keep the highlighted year clear of the pinned
   label. Repeat at 18 px. Check the seconds in the last table.
+  Add `&stream-arrival` and start the four-day reply. Keep the thinking
+  cue until the first heading is readable. Check that the date and hours
+  stay in place as each count arrives, with no horizontal scrollbar at
+  14 px. Repeat with the Dock open and at 18 px. This time, the thumb
+  should keep its length and the first date should sit below its heading.
+  In a conversation, try the same hours with empty cells, negative decimals
+  and missing values marked with a dash. Check that a longer note still
+  has room to wrap. In WebKit, repeat a sentence in each row, also in
+  bold. The finished rows should stay put. Copy the table and check both
+  the Markdown and the rich text. Put a heading immediately above the
+  table. Only the heading should appear while the separator arrives.
 - `/lab/fixture.html?fixture=agent&state=table-reading&sidebar=open&font-size=18`
   shows 80 observations. Both tables should fill the reading column.
   At 1440 × 900 drag the Dock divider to the narrowest conversation.

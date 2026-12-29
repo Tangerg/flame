@@ -1266,8 +1266,10 @@ Supply native table sections once. The table fills the reading width.
 The actions share the last heading when there is room on either side of its
 label. Mark numeric cells with `data-numeric` to keep the figure and its
 unit together. Mark matching numeric headings too for evenly spaced series,
-such as hours. A wide table can then show whole columns beside a short row
-label. Left and Right move one column at a time in this layout. Tables
+such as hours. For a series with row labels, give the first column a heading
+so the reader can reserve its width. Mark phrases with `data-words` to
+give them room to wrap between numbers. A wide table can show whole columns
+beside a short row label. Left and Right move one column at a time. Tables
 with uneven columns, links or controls scroll freely. The reader measures
 the visible body rows and carries the first visible row and trailing column
 into the preview.

@@ -9,6 +9,7 @@ import { MarkdownStream, markdownComponents, type AssistantMarkdown } from "./ma
 import { rehypeAssistantFences, rehypeStreamText, streamingMarkdown } from "./streamMarkdown";
 import type { RevealedText } from "@/ui/atoms/stream-reveal";
 import type { PluggableList } from "unified";
+import { ReplyWait } from "../ReplyWait";
 import { MarkdownProse } from "./MarkdownProse";
 import { rehypeFileRefs } from "./rehypeFileRefs";
 import { isInlineImage } from "@/lib/inlineImage";
@@ -54,6 +55,8 @@ export const MarkdownRenderer = memo(function MarkdownRenderer({
     return plugins;
   }, [footnotePrefix, first, text, hasFences]);
 
+  // A table header or a fence may arrive well before anything we can draw.
+  if (pending && render && text && !markdown.trim()) return <ReplyWait waiting />;
   return (
     <MarkdownProse text={text} pending={pending}>
       <MarkdownStream value={{ view: { text, arrivals }, codeStart, render }}>

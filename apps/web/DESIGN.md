@@ -158,6 +158,9 @@ change line breaks. At the same width, readers should see the same rows,
 regardless of which way they moved the divider.
 
 Tighten the gaps in numeric series before asking for a horizontal scroll.
+Wait for the separator to set a streaming table's alignment. Keep any
+preceding text in place. Reserve room for the row label from the first
+heading. An empty cell or a sign alone should not widen a column.
 Keep the top corner of a long table with the header and leave room for
 both scrollbars. Keep the last row in view when the reader is at the bottom
 and the horizontal thumb appears. Preserve the first or last column
@@ -228,10 +231,12 @@ Keep the main conversation in place when opening a child.
 Smooth reveal keeps words together. Typewriter advances by grapheme. Keep
 punctuation attached across stream boundaries, settle the final burst promptly
 and show corrections or reduced-motion updates immediately. Fade in the
-actual text everywhere, including code and tables. When a reader returns,
+actual text everywhere, including code and tables. Fade a cell's text
+together from its first character. Keep the first digit visible as the
+next arrives. The fade must not change line breaks. When a reader returns,
 show everything already received and animate only new arrivals. Every digit
-and symbol must be accurate from the first frame. The transcript always retains the
-complete source.
+and symbol must be accurate from the first frame. The transcript always
+retains the complete source.
 
 Keep the live Run mark anchored beside the workspace controls. A waiting Run
 needs a decision. For a running Run, use its active tool items, including work

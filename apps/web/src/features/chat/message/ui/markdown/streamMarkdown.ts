@@ -12,7 +12,11 @@ interface MarkdownTail {
 // above into a heading.
 const ONLY_OPENED = /^[\s>]*(?:[-+*]|\d{1,9}[.)]?|#{1,6}|-+|=+)?(?:\s+\[[ xX]?\]?)?\s*$/;
 
-function closeInline(source: string, start: number): MarkdownTail {
+function closeInline(
+  source: string,
+  start: number,
+  context: "prose" | "cell" = "prose",
+): MarkdownTail {
   const line = source.slice(start);
   const stack: string[] = [];
   for (const match of line.matchAll(/\\.|\x60+|\*{1,3}|_{1,3}/g)) {
@@ -31,18 +35,21 @@ function closeInline(source: string, start: number): MarkdownTail {
     else if (after.trim() && (marker[0] !== "_" || !/[\p{L}\d]/u.test(before))) stack.push(marker);
   }
   const last = source.lastIndexOf("\n") + 1;
-  if (ONLY_OPENED.test(source.slice(last))) source = source.slice(0, last);
+  if (context === "prose" && ONLY_OPENED.test(source.slice(last))) source = source.slice(0, last);
   const suffix = stack.reverse().join("");
   return {
     markdown: suffix ? source.trimEnd() + suffix : source,
-    literal: suffix.startsWith("`"),
+    literal: context === "cell" || suffix.startsWith("`"),
   };
 }
 
+// An escaped pipe belongs to its cell. Keep the indices in the source.
+function tableDelimiters(row: string) {
+  return row.replace(/\\./g, "__");
+}
+
 export function tableColumnCount(row: string) {
-  return row
-    .trim()
-    .replace(/\\./g, "_")
+  return tableDelimiters(row.trim())
     .replace(/^\||\|$/g, "")
     .split("|").length;
 }
@@ -110,20 +117,26 @@ export function streamingMarkdown(source: string): MarkdownTail {
   }
   const paragraphBreak = source.lastIndexOf("\n\n");
   const start = Math.max(blockStart, paragraphBreak < 0 ? 0 : paragraphBreak + 2);
-  const paragraph = source.slice(start);
-  const lines = paragraph.split("\n");
-  const header = lines[0]!.trim();
-  if (header.startsWith("|") && lines.length === 1)
-    return { markdown: source.slice(0, start), literal: true };
-  const columns = tableColumnCount(header);
-  if (columns > 1 || header.startsWith("|")) {
-    if (lines.length === 2 && /^[|:\s-]*$/.test(lines[1]!)) {
-      return {
-        markdown: source.slice(0, source.lastIndexOf("\n") + 1) + "|" + "---|".repeat(columns),
-        literal: true,
-      };
+  const lines = source.slice(start).split("\n");
+  // A table can start directly below a heading or a line of prose.
+  const index =
+    tableColumnCount(lines[0]!) > 1 ? 0 : lines.findIndex((line) => /^ {0,3}\|/.test(line));
+  if (index >= 0) {
+    const header = lines[index]!;
+    const leadingPipe = header.trimStart().startsWith("|");
+    const rule = lines[index + 1];
+    const writingHeader = leadingPipe && rule === undefined;
+    const writingRule = lines.length === index + 2 && /^[|:\s-]*$/.test(rule!);
+    if (writingHeader || writingRule) {
+      // Wait for alignment without hiding a line that already appeared as prose.
+      const visible = lines.slice(0, leadingPipe ? index : index + 1);
+      return { markdown: source.slice(0, start) + visible.join("\n"), literal: true };
     }
-    if (/^\s*\|?\s*:?-+/.test(lines[1]!)) return { markdown: source, literal: true };
+    if (rule && /^\s*\|?\s*:?-+/.test(rule)) {
+      const row = lines.at(-1)!;
+      const lastPipe = tableDelimiters(row).lastIndexOf("|");
+      return closeInline(source, source.length - row.length + lastPipe + 1, "cell");
+    }
   }
   return closeInline(source, start);
 }
