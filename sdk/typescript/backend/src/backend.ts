@@ -26,8 +26,10 @@ import wire from "./protocol.generated.json";
 
 export type { BackendHandlers, Provider };
 
-// Runtime's closed vocabulary for who started a call, mirroring the Go SDK's
-// extension.Human, Model and Automatic.
+/**
+ * Runtime's closed vocabulary for who started a call, mirroring the Go SDK's
+ * extension.Human, Model and Automatic.
+ */
 export const InvocationOrigin = {
   Human: "human",
   Model: "model",
@@ -89,13 +91,13 @@ type ReadonlyWire<T> = T extends object
   ? { readonly [K in keyof T]: ReadonlyWire<T[K]> }
   : T;
 
-// Where the Run that calls a model Tool works.
+/** Where the Run that calls a model Tool works. */
 export type Execution = ReadonlyWire<MethodInputs["call"]["execution"]>;
 
 export interface CallContext {
   readonly signal: AbortSignal;
   readonly command?: CommandEvidence;
-  // Relay it on every import call made for the same work.
+  /** Relay it on every import call made for the same work. */
   readonly invocation?: Invocation;
   readonly execution?: Execution;
 }
@@ -114,11 +116,13 @@ function receiptRequest(input: unknown): ReceiptRequest {
   return request;
 }
 
-// Keeps how the commands of a backend ended.
+/** Keeps how the commands of a backend ended. */
 export interface ReceiptStore {
-  // Returns undefined for a command the backend never admitted.
+  /** Returns undefined for a command the backend never admitted. */
   read(request: ReceiptRequest): Awaitable<RetainedCommand | undefined>;
-  // Keeps the refusal of a command unless the store already knows the command.
+  /**
+   * Keeps the refusal of a command unless the store already knows the command.
+   */
   refuse(command: ReceiptRequest, refusal: Refusal): Awaitable<void>;
 }
 
@@ -146,7 +150,9 @@ export type ToolMedia = ReadonlyWire<CallOutputMedia>;
 
 type ToolReceipt = ReadonlyWire<MethodOutputs["receipt"]>;
 
-// A JSON Schema whose instances are objects, as Scope requires of Tool input.
+/**
+ * A JSON Schema whose instances are objects, as Scope requires of Tool input.
+ */
 export interface ObjectSchema {
   readonly type: "object";
   readonly [keyword: string]: unknown;
@@ -165,8 +171,10 @@ type ToolQuery = (
   input: unknown,
 ) => Awaitable<ToolResult>;
 
-// A receipt retains the command's value. The model reads the result of that
-// value, whether the call answered or its answer was lost.
+/**
+ * A receipt retains the command's value. The model reads the result of that
+ * value, whether the call answered or its answer was lost.
+ */
 export interface ToolCommand<R> {
   execute(context: CallContext, input: unknown): Awaitable<R>;
   result(value: R): Awaitable<ToolResult>;
@@ -177,9 +185,9 @@ export type StreamFrame<C, R> =
 
 export interface SetupContext {
   readonly lifetime: Lifetime;
-  // Absent when the package is isolated.
+  /** Absent when the package is isolated. */
   readonly runtime: RuntimeClient | undefined;
-  // The providers Runtime planned for each slot `requires` returned.
+  /** The providers Runtime planned for each slot `requires` returned. */
   readonly requirements: Readonly<
     Record<string, readonly Provider<PortableCapability>[]>
   >;
@@ -299,9 +307,11 @@ async function commandResult(
   }
 }
 
-// A backend is the one Frame unit of its plugin. Besides its contributions it
-// imports the Runtime and host services and exports its receipts and Tools,
-// the same unit the Go SDK serves.
+/**
+ * A backend is the one Frame unit of its plugin. Besides its contributions it
+ * imports the Runtime and host services and exports its receipts and Tools,
+ * the same unit the Go SDK serves.
+ */
 export class Backend {
   readonly #toolSummary: string | undefined;
   readonly #contributions = new Map<string, Capability>();
@@ -309,7 +319,7 @@ export class Backend {
   #setup?: Setup;
   #served = false;
 
-  // The summary is the first thing a model reads about the Tools.
+  /** The summary is the first thing a model reads about the Tools. */
   constructor({ toolSummary }: { toolSummary?: string } = {}) {
     this.#toolSummary = toolSummary;
   }
@@ -343,8 +353,10 @@ export class Backend {
     return slot;
   }
 
-  // Bind handlers after the Host has supplied the imports. The returned
-  // store answers for both contribution commands and command Tools.
+  /**
+   * Bind handlers after the Host has supplied the imports. The returned
+   * store answers for both contribution commands and command Tools.
+   */
   onSetup(handler: Setup): void {
     this.#assertOpen();
     if (this.#setup) throw new Error("plugin: setup is already registered");

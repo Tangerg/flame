@@ -51,7 +51,7 @@ export function slideList(archive: OfficePackage) {
   return { document, list, slides };
 }
 
-// Section membership lists slide identities in PowerPoint's 2010 extension.
+/** Section membership lists slide identities in PowerPoint's 2010 extension. */
 export function sectionEntries(document: XmlDocument, slideId: string) {
   return document.nodes.filter(
     (node) =>
@@ -128,7 +128,9 @@ export function resolveElement(archive: OfficePackage, id: string) {
   return { part, document, element: matches[0]! };
 }
 
-// The element's own property container: xfrm lives here when it is explicit.
+/**
+ * The element's own property container: xfrm lives here when it is explicit.
+ */
 export function propertiesNode(node: XmlNode): XmlNode | undefined {
   switch (node.local) {
     case "sp":
@@ -316,7 +318,7 @@ function notes(archive: OfficePackage, slidePart: string) {
   );
 }
 
-// Layouts are reached through the masters the presentation lists.
+/** Layouts are reached through the masters the presentation lists. */
 export function slideLayouts(archive: OfficePackage) {
   const layouts = new Map<string, string>();
   for (const master of relations(archive, MAIN_PARTS.pptx))

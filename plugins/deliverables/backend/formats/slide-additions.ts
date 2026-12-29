@@ -68,9 +68,11 @@ function inSlidePrefixes(value: string, document: XmlDocument): string {
     .replace(/^<([^ >]+)/u, `<$1${drawing.declaration}`);
 }
 
-// Added elements go after the slide's existing ones, so every text run already
-// on the slide keeps its identity. Shape identities continue the slide's
-// highest one, as PowerPoint requires them unique within a slide.
+/**
+ * Added elements go after the slide's existing ones, so every text run already
+ * on the slide keeps its identity. Shape identities continue the slide's
+ * highest one, as PowerPoint requires them unique within a slide.
+ */
 export function additionPatches(
   archive: OfficePackage,
   operations: Addition[],

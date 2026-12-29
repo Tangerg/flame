@@ -17,8 +17,10 @@ import { refusal } from "./refusal";
 const USED =
   "SELECT (page_count-freelist_count)*page_size AS used FROM pragma_page_count, pragma_freelist_count, pragma_page_size";
 
-// Records what was done on the computer. The oldest operations make room for
-// new ones, so a long log keeps nobody from working.
+/**
+ * Records what was done on the computer. The oldest operations make room for
+ * new ones, so a long log keeps nobody from working.
+ */
 export class Operations {
   readonly commands: Commands;
   readonly #db: Database;
@@ -37,8 +39,10 @@ export class Operations {
     this.commands = new Commands(this.#db);
   }
 
-  // Performs a command. run calls admit right before the command reaches the
-  // computer; one that ends without it did nothing and is not recorded.
+  /**
+   * Performs a command. run calls admit right before the command reaches the
+   * computer; one that ends without it did nothing and is not recorded.
+   */
   perform<R>(
     context: CallContext,
     run: (admit: () => void) => Promise<R>,

@@ -39,10 +39,12 @@ function membersOf(schemas: unknown): unknown {
   );
 }
 
-// A column that keeps a T as one JSON document. The form that its schema gives
-// to the documents is part of the table's definition, so a database whose
-// documents have another one is refused when it is opened, not when one of them
-// is read.
+/**
+ * A column that keeps a T as one JSON document. The form that its schema gives
+ * to the documents is part of the table's definition, so a database whose
+ * documents have another one is refused when it is opened, not when one of them
+ * is read.
+ */
 export class JSONColumn<T> {
   readonly name: string;
   readonly definition: string;
@@ -54,18 +56,20 @@ export class JSONColumn<T> {
     this.definition = `${name} TEXT NOT NULL CONSTRAINT "${name} ${digestJSON(formOf(schema))}" CHECK(json_valid(${name}))`;
   }
 
-  // The type of a column that repeats a text member of the document, for keys
-  // and searches.
+  /**
+   * The type of a column that repeats a text member of the document, for keys
+   * and searches.
+   */
   member(name: keyof T & string): string {
     return `TEXT GENERATED ALWAYS AS (json_extract(${this.name},'$.${name}')) STORED`;
   }
 
-  // The argument that stores a value.
+  /** The argument that stores a value. */
   of(value: T): string {
     return canonicalJSON(value);
   }
 
-  // The value of a stored document.
+  /** The value of a stored document. */
   from(document: SQLOutputValue | undefined): T {
     if (typeof document !== "string")
       throw new Error("plugin: the column does not hold a document");

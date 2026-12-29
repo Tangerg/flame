@@ -71,8 +71,10 @@ export function formatTimestamp(
     : value;
 }
 
-// A read that already shows a value reads again without a status line, so
-// background refreshes do not shift the page.
+/**
+ * A read that already shows a value reads again without a status line, so
+ * background refreshes do not shift the page.
+ */
 export function ArchiveReadStatus({
   read,
   retry,

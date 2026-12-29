@@ -52,7 +52,7 @@ export function viewedPaths(
   );
 }
 
-// Paths are addressed relative to the workspace root the diff reads.
+/** Paths are addressed relative to the workspace root the diff reads. */
 export function diffWorkspace(
   captured: WorkspaceComponentContext<"changes">["workspace"],
 ) {
@@ -70,8 +70,10 @@ export function diffWorkspace(
   };
 }
 
-// One read at a time: a new comparison or refresh aborts the read it supersedes, and
-// a failed read keeps the last accepted diff.
+/**
+ * One read at a time: a new comparison or refresh aborts the read it supersedes, and
+ * a failed read keeps the last accepted diff.
+ */
 export function useDiffRead({
   runtime,
   signal: componentSignal,

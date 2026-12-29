@@ -29,8 +29,10 @@ async function answered<T>(ask: () => Promise<T>, signal?: AbortSignal): Promise
   }
 }
 
-// The window says once that the Runtime is away. What a component reads meanwhile has not failed,
-// it is still unanswered. A command keeps its own record, and an observer starts over by itself.
+/**
+ * The window says once that the Runtime is away. What a component reads meanwhile has not failed,
+ * it is still unanswered. A command keeps its own record, and an observer starts over by itself.
+ */
 export function componentTransport(transport: Transport): Transport {
   const { content } = transport;
   return {

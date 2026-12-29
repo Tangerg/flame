@@ -1,13 +1,15 @@
 import { Refusal, validName } from "@frame/sdk";
 import { exactFields } from "@frame/sdk/node";
 
-// A retained reply is the original value or the original refusal.
+/** A retained reply is the original value or the original refusal. */
 export type CommandReply =
   | { readonly value: unknown }
   | { readonly failure: { readonly code: string; readonly message: string } };
 
-// What a backend retains for a command it admitted. An admitted command without
-// a reply has not ended.
+/**
+ * What a backend retains for a command it admitted. An admitted command without
+ * a reply has not ended.
+ */
 export interface RetainedCommand {
   readonly reply?: CommandReply;
 }

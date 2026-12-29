@@ -8,12 +8,12 @@ function directory(variable: string): string {
   return path;
 }
 
-// The installed files of the plugin.
+/** The installed files of the plugin. */
 export function packageDirectory(): string {
   return directory(wire.constants.rootVariable);
 }
 
-// The directory that Runtime keeps for the data of the installed plugin.
+/** The directory that Runtime keeps for the data of the installed plugin. */
 export function dataDirectory(): string {
   return directory(wire.constants.dataVariable);
 }

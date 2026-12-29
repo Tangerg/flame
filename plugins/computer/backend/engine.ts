@@ -65,7 +65,9 @@ export interface EngineCallScope {
   sessionId: string;
   turnId: string;
   callId: string;
-  // Called once, right before the engine receives anything of the operation.
+  /**
+   * Called once, right before the engine receives anything of the operation.
+   */
   onDispatch(): void;
 }
 

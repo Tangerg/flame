@@ -49,8 +49,10 @@ function formatJSON(value: unknown): string {
   return json;
 }
 
-// Frame validates model arguments before dispatch. Encode format-owned data
-// before decodeInput projects the envelope's counts and offsets to JS numbers.
+/**
+ * Frame validates model arguments before dispatch. Encode format-owned data
+ * before decodeInput projects the envelope's counts and offsets to JS numbers.
+ */
 export function modelInput<T extends Record<string, unknown>>(
   input: z.ZodObject & z.ZodType<T>,
 ) {
@@ -167,8 +169,10 @@ const stagedEdits = Object.entries(STAGED_OPERATIONS)
   )
   .join("; ");
 
-// A model never names a Project; the Run's captured one scopes list, create,
-// import and copy.
+/**
+ * A model never names a Project; the Run's captured one scopes list, create,
+ * import and copy.
+ */
 export const modelTools = {
   catalog: {
     name: "deliverables_read_catalog",
@@ -953,8 +957,10 @@ export async function queryProjection(
   }
 }
 
-// Text is the bounded model projection; structured content remains the exact
-// original result. Recovery calls this same pure projection over the original receipt.
+/**
+ * Text is the bounded model projection; structured content remains the exact
+ * original result. Recovery calls this same pure projection over the original receipt.
+ */
 export function toolResult(value: unknown, modelValue: unknown): ToolResult {
   let model: unknown = { value: modelValue };
   if (size(model) > MODEL_LIMITS.textBytes)

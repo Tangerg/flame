@@ -9,7 +9,7 @@ import { reportText } from "./report";
 
 const header = schemas.assessment.omit({ kind: true, reportJSON: true });
 
-// What a render or a review found out about one revision.
+/** What a render or a review found out about one revision. */
 export const recordedAssessment = z.discriminatedUnion("kind", [
   header.extend({ kind: z.literal("render"), report: renderReportSchema }),
   header.extend({ kind: z.literal("review"), report: reviewReportSchema }),
@@ -23,7 +23,7 @@ export function assessmentValue({
   return { ...header, reportJSON: reportText(report) };
 }
 
-// The entry of an assessment in the list of its revision.
+/** The entry of an assessment in the list of its revision. */
 export function assessmentEntry({
   report,
   ...header

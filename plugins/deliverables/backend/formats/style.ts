@@ -1,5 +1,7 @@
-// Every authored deliverable falls back to this style wherever its content
-// leaves a choice open, so documents, decks and workbooks read as one set.
+/**
+ * Every authored deliverable falls back to this style wherever its content
+ * leaves a choice open, so documents, decks and workbooks read as one set.
+ */
 export const HOUSE_STYLE = Object.freeze({
   author: "Flame",
   font: "Aptos",

@@ -9,8 +9,10 @@ import { OperationFailure, RpcProtocolError, RpcTransportError } from "./errors"
 import { validateWire } from "./generated/wire.validate.generated";
 import type { Content, ContentDecision } from "@flame/runtime-client/wire";
 
-// Bytes are supplied afresh, never written into a command journal. The exact
-// digest and metadata select an outstanding staging operation in this scope.
+/**
+ * Bytes are supplied afresh, never written into a command journal. The exact
+ * digest and metadata select an outstanding staging operation in this scope.
+ */
 export function contentClient(
   content: Transport["content"],
   journal: MutationJournal,

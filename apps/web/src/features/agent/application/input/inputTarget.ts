@@ -4,8 +4,10 @@ import { selectCurrentRootRun } from "../view/runTree";
 
 import type { InputTarget } from "./inputSubmission";
 
-// A sent message belongs to no Run until the Runtime publishes the one it opens. One that
-// waits for a word opens none.
+/**
+ * A sent message belongs to no Run until the Runtime publishes the one it opens. One that
+ * waits for a word opens none.
+ */
 export function selectRunOpening({
   openingCommands,
   view,
@@ -29,7 +31,7 @@ export function selectMessageUnderWay(
   );
 }
 
-// Select the operation and its admission token from the same committed view.
+/** Select the operation and its admission token from the same committed view. */
 export function selectInputTarget(entry: AgentSessionViewEntry | undefined): InputTarget {
   if (
     !entry?.actions ||

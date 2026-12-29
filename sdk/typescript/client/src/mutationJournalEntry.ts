@@ -119,8 +119,10 @@ const reviewIntent = z.discriminatedUnion("kind", [
 ]);
 export type ReviewIntent = z.infer<typeof reviewIntent>;
 
-// Preview ids rotate. Only the original command stores its confirmation.
-// The target includes the destination but never persists a user-supplied title.
+/**
+ * Preview ids rotate. Only the original command stores its confirmation.
+ * The target includes the destination but never persists a user-supplied title.
+ */
 export function historyIntent(proposal: HistoryProposal, handoff = false): ReviewIntent {
   const { kind, sessionId, historyId, boundary, scope, destination, newTask } = proposal;
   return reviewIntent.parse({

@@ -1,7 +1,9 @@
 import { useSyncExternalStore } from "react";
 
-// The client owns which Project its home view shows; the Project itself stays a
-// Runtime read.
+/**
+ * The client owns which Project its home view shows; the Project itself stays a
+ * Runtime read.
+ */
 export interface ProjectHomeTarget {
   current(): string | undefined;
   show(projectId: string): void;

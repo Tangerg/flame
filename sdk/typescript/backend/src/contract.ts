@@ -21,8 +21,10 @@ export interface CapabilityDescriptor {
   readonly methods: readonly MethodDescriptor[];
 }
 
-// A Flame contract adds composition and scope to the portable service a
-// backend exports or imports.
+/**
+ * A Flame contract adds composition and scope to the portable service a
+ * backend exports or imports.
+ */
 export class Capability {
   readonly descriptor: CapabilityDescriptor;
   readonly identity: string;

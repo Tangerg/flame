@@ -69,8 +69,10 @@ export function useMotion() {
   return useMemo(() => createMotion(appearance), [appearance]);
 }
 
-// Transcript rows sit inside a masked scroller. Animate their painted position
-// without fading or transforming the whole surface into a composited layer.
+/**
+ * Transcript rows sit inside a masked scroller. Animate their painted position
+ * without fading or transforming the whole surface into a composited layer.
+ */
 export const stepEnter = {
   initial: { top: 4 },
   animate: { top: 0 },

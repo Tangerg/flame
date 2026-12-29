@@ -2,8 +2,10 @@ import type { Root } from "mdast";
 import type { Processor, Transformer } from "unified";
 import { tableColumnCount } from "./streamMarkdown";
 
-// A model can miscount the separator cells. Only reconsider paragraphs rejected
-// by GFM, leaving authored tables, code fences and nested examples alone.
+/**
+ * A model can miscount the separator cells. Only reconsider paragraphs rejected
+ * by GFM, leaving authored tables, code fences and nested examples alone.
+ */
 export function remarkTableColumns(
   this: Processor,
   { pending }: { pending: boolean },

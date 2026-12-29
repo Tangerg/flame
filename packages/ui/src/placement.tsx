@@ -8,9 +8,11 @@ import { HeadingLevel, useHeadingLevel } from "./heading-level";
 import { PanelHost, usePanelHostDensity, type PanelDensity } from "./panel";
 import { SurfaceContext } from "./surface-context";
 
-// Facts that belong to where a subtree is shown rather than to the app. A
-// separately rooted subtree, such as an installed component, sees none of its
-// mount site's providers, so the host reads them there and re-provides them.
+/**
+ * Facts that belong to where a subtree is shown rather than to the app. A
+ * separately rooted subtree, such as an installed component, sees none of its
+ * mount site's providers, so the host reads them there and re-provides them.
+ */
 export interface Placement {
   density: PanelDensity | null;
   visibility: ContentVisibilityValue;

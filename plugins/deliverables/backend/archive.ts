@@ -126,7 +126,7 @@ export class Archive {
     );
   }
 
-  // Applies a change unless the archive would then hold too much.
+  /** Applies a change unless the archive would then hold too much. */
   change<T>(apply: () => T): T {
     const value = apply();
     if ((this.#db.prepare(USED).get()!.used as bigint) > LIMITS.archiveBytes)
@@ -200,7 +200,7 @@ export class Archive {
       .map((row) => ASSESSMENT.from(row.assessment));
   }
 
-  // Publishes the first revision of a new deliverable.
+  /** Publishes the first revision of a new deliverable. */
   create(
     prepared: PreparedRevision,
     title: string,
@@ -213,7 +213,7 @@ export class Archive {
     return this.#publish(prepared);
   }
 
-  // Publishes the next revision of a deliverable.
+  /** Publishes the next revision of a deliverable. */
   revise(prepared: PreparedRevision): Revision {
     const { documentId } = prepared.revision;
     const document = this.document(documentId).revise(prepared.revision);
@@ -231,7 +231,7 @@ export class Archive {
     return revision;
   }
 
-  // Keeps an assessment together with the files that it names.
+  /** Keeps an assessment together with the files that it names. */
   assess(assessment: RecordedAssessment, files: readonly AssetFile[]): void {
     if (
       this.assessments({ id: assessment.revision }).length >= LIMITS.assessments
@@ -268,7 +268,7 @@ export class Archive {
     return this.#chunks.read(id);
   }
 
-  // The part of a file that begins at an offset.
+  /** The part of a file that begins at an offset. */
   chunk({ id }: Asset, offset: number): Uint8Array {
     const chunk = this.#chunks.at(id, offset);
     if (!chunk)

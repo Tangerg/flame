@@ -4,7 +4,9 @@ export const COMPUTER_IMAGE_SAMPLES = [
   { id: "recorded-small", width: 240, height: 160 },
 ] as const;
 
-// These synthetic PNGs make crop, aspect and source-reading errors visible without capturing a desktop.
+/**
+ * These synthetic PNGs make crop, aspect and source-reading errors visible without capturing a desktop.
+ */
 export function createComputerFixtureImage({
   width,
   height,

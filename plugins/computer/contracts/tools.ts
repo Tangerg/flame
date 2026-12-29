@@ -1,9 +1,11 @@
-// Original CUA tools. Flame invokes js and js_reset for its callers; the engine
-// must also declare turn_ended, which closes each control turn.
+/**
+ * Original CUA tools. Flame invokes js and js_reset for its callers; the engine
+ * must also declare turn_ended, which closes each control turn.
+ */
 export const ENGINE_TOOLS = ["js", "js_reset"] as const;
 export type EngineTool = (typeof ENGINE_TOOLS)[number];
 
-// The Tools of this plugin that call them.
+/** The Tools of this plugin that call them. */
 export const MODEL_TOOLS = {
   js: "computer_js",
   js_reset: "computer_reset",

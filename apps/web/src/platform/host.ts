@@ -21,8 +21,10 @@ export interface ClientHost {
   readonly kind: "desktop" | "web";
   bootstrap(): Promise<ClientBootstrap>;
   chooseWorkingDirectory(): Promise<string | null>;
-  // Capture bytes before yielding. Native resolves after writing or cancellation;
-  // Browser reports only download dispatch. Only Browser consumes the MIME type.
+  /**
+   * Capture bytes before yielding. Native resolves after writing or cancellation;
+   * Browser reports only download dispatch. Only Browser consumes the MIME type.
+   */
   saveFile(request: SaveFileRequest): Promise<FileSaveResult>;
   windowChrome(): Promise<{ controlsCentreY: number; controlsInlineEnd: number } | null>;
   revealWindow(): Promise<void>;

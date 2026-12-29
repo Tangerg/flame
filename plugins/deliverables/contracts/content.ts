@@ -472,7 +472,7 @@ export const PARAGRAPH_STYLES = [
   "Heading2",
   "Heading3",
 ] as const;
-// A paragraph that names no style is Normal, which OOXML leaves unwritten.
+/** A paragraph that names no style is Normal, which OOXML leaves unwritten. */
 export const DEFAULT_PARAGRAPH_STYLE = PARAGRAPH_STYLES[0];
 const paragraphStyle = z.enum(PARAGRAPH_STYLES);
 const blockId = z.string().min(1).max(1024);
@@ -610,8 +610,10 @@ export type EditorOperation<Format extends DraftFormat = DraftFormat> = z.infer<
   (typeof editorEditSchemas)[Format]
 >["operations"][number];
 
-// The edits an editor stages in its local draft. A suggestion carries only
-// these, so the person can adopt it into a draft before anything is saved.
+/**
+ * The edits an editor stages in its local draft. A suggestion carries only
+ * these, so the person can adopt it into a draft before anything is saved.
+ */
 export const STAGED_OPERATIONS = {
   pptx: [
     "replaceText",

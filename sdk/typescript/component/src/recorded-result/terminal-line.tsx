@@ -50,7 +50,9 @@ function markMatches(
   return parts;
 }
 
-// Escapes determine the style of text only; output never becomes markup or links.
+/**
+ * Escapes determine the style of text only; output never becomes markup or links.
+ */
 export function renderLine(
   { spans }: TerminalLine,
   matches: readonly TextMatch[] = [],

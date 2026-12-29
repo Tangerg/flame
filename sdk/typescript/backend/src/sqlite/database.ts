@@ -30,8 +30,10 @@ function install(
     );
 }
 
-// A SQLite file that one plugin process owns alone. Statements are synchronous,
-// so nothing runs between those of one transaction.
+/**
+ * A SQLite file that one plugin process owns alone. Statements are synchronous,
+ * so nothing runs between those of one transaction.
+ */
 export class Database {
   readonly #connection: DatabaseSync;
 
@@ -39,9 +41,11 @@ export class Database {
     this.#connection = connection;
   }
 
-  // The exclusive lock stays until the process ends. A process that replaces
-  // this one therefore never tells that a command failed while the old one can
-  // still commit it. Pragmas apply before the first table exists.
+  /**
+   * The exclusive lock stays until the process ends. A process that replaces
+   * this one therefore never tells that a command failed while the old one can
+   * still commit it. Pragmas apply before the first table exists.
+   */
   static open(
     path: string,
     schema: readonly string[],

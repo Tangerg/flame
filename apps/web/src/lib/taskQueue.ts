@@ -1,6 +1,8 @@
 import { waitForResult } from "dougong";
 
-// Remote work can outlive its view. The work of one identity runs in order until its last caller leaves.
+/**
+ * Remote work can outlive its view. The work of one identity runs in order until its last caller leaves.
+ */
 export class RetirableTaskCohort {
   readonly #lifetime = new AbortController();
   readonly #latest = new Map<string, Promise<unknown>>();

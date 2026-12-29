@@ -1,4 +1,4 @@
-// Cancellation and an empty selection resolve null; a failed read of a selected file rejects.
+/** Cancellation and an empty selection resolve null; a failed read of a selected file rejects. */
 export function pickTextFile(accept: string, signal: AbortSignal): Promise<string | null> {
   signal.throwIfAborted();
   return new Promise((resolve, reject) => {

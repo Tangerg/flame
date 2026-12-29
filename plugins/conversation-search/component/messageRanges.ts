@@ -188,7 +188,9 @@ function findFlowRanges(
   }
 }
 
-// Virtual rows are not kept in document order, so the reader's row order decides.
+/**
+ * Virtual rows are not kept in document order, so the reader's row order decides.
+ */
 export function findMessageMatches(
   query: string,
   reader: TranscriptSearchInput,

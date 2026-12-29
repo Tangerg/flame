@@ -7,8 +7,10 @@ import {
   type Operation,
 } from "../contracts/operations";
 
-// An event name is only a reference. Its route comes from this installation's
-// committed Tool output before the originating message, never the model.
+/**
+ * An event name is only a reference. Its route comes from this installation's
+ * committed Tool output before the originating message, never the model.
+ */
 export async function recordedOperations(
   context: SessionComponentContext,
   ids: ReadonlySet<string>,

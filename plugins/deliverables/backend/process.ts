@@ -138,8 +138,10 @@ async function awaitGroupGone(pid: number): Promise<void> {
   }
 }
 
-// One call owns every captured byte and the actual close. Linux's PID namespace
-// contains descendants; Darwin's policy denies fork, so its child handle suffices.
+/**
+ * One call owns every captured byte and the actual close. Linux's PID namespace
+ * contains descendants; Darwin's policy denies fork, so its child handle suffices.
+ */
 export async function runProcess(
   plan: ProcessPlan,
   signal: AbortSignal,

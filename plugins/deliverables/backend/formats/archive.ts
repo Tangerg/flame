@@ -97,9 +97,11 @@ export function relationshipTarget(source: string, target: string): string {
 
 export interface Relation {
   id: string;
-  // The final segment of the relationship type URI, such as "slide" or "chart".
+  /**
+   * The final segment of the relationship type URI, such as "slide" or "chart".
+   */
   type: string;
-  // Absent for external targets.
+  /** Absent for external targets. */
   target?: string;
   node: XmlNode;
 }
@@ -152,7 +154,9 @@ export class OfficePackage {
     this.parts.set(path, Buffer.from(value, "utf8"));
   }
 
-  // Patch offsets index the exact source parsed from the part's current bytes.
+  /**
+   * Patch offsets index the exact source parsed from the part's current bytes.
+   */
   patch(path: string, patches: XmlPatch[]): void {
     if (patches.length)
       this.setXML(path, patchXML(this.xml(path).source, patches));

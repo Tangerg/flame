@@ -19,8 +19,10 @@ function isPluginComposition(value: unknown): value is PluginComposition {
   return (WIRE_ENUMS.PluginComposition as readonly unknown[]).includes(value);
 }
 
-// This projection reads routing metadata without re-encoding the feature's
-// canonical source. Runtime alone admits the complete callable contract.
+/**
+ * This projection reads routing metadata without re-encoding the feature's
+ * canonical source. Runtime alone admits the complete callable contract.
+ */
 export function pluginContract(text: string) {
   const contract = parseJSON(text);
   if (
@@ -107,8 +109,10 @@ export function pluginMethod(request: PluginMethodReference) {
   } as const;
 }
 
-// Frame's installation target scope: the method addresses the installation that
-// provides it, so callers bind that installation as the target reference.
+/**
+ * Frame's installation target scope: the method addresses the installation that
+ * provides it, so callers bind that installation as the target reference.
+ */
 export const INSTALLATION_SCOPE = "installation";
 
 export type PluginDeliveryMethod = "plugins.call" | "plugins.stream";

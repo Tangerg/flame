@@ -5,7 +5,7 @@ import {
 } from "@flame/runtime-client";
 import { expect } from "vitest";
 
-// Transform complete frames only. A transport chunk can end inside a UTF-8 code point.
+/** Transform complete frames only. A transport chunk can end inside a UTF-8 code point. */
 export function transformSSE(
   response: Response,
   change: (frame: string) => string | Promise<string>,

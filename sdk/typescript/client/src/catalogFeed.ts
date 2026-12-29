@@ -119,8 +119,10 @@ class SharedStream {
   }
 }
 
-// A stream belongs to one transport authority. Only identical scopes can
-// share its readiness acknowledgement, events and cancellation lifetime.
+/**
+ * A stream belongs to one transport authority. Only identical scopes can
+ * share its readiness acknowledgement, events and cancellation lifetime.
+ */
 export function createCatalogFeed(open: OpenCatalog): OpenCatalog {
   const streams = new Map<string, SharedStream>();
   return async (request, signal) => {

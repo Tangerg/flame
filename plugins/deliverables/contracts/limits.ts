@@ -44,7 +44,9 @@ export const LIMITS = Object.freeze({
   previewFileBytes: 4 * 1024 * 1024,
 } as const);
 
-// Model projections never change retained evidence or native transfer limits.
+/**
+ * Model projections never change retained evidence or native transfer limits.
+ */
 export const MODEL_LIMITS = Object.freeze({
   textBytes: 32 * 1024,
   projectionBytes: 24 * 1024,

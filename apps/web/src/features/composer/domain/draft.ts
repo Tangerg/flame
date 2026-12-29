@@ -9,8 +9,10 @@ export interface InputImage {
   readonly data: string;
 }
 
-// The producer wrote the label people see and the text the model receives; the
-// draft only carries a reference until it is sent or removed.
+/**
+ * The producer wrote the label people see and the text the model receives; the
+ * draft only carries a reference until it is sent or removed.
+ */
 export interface ComposerReference {
   readonly label: string;
   readonly text: string;

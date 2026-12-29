@@ -1,8 +1,10 @@
 import type { Database } from "@flame/backend-sdk/sqlite";
 import { LIMITS } from "../contracts/limits";
 
-// Keeps the bytes of files in parts of one message each, so that a transfer
-// never reads more of a file than it sends.
+/**
+ * Keeps the bytes of files in parts of one message each, so that a transfer
+ * never reads more of a file than it sends.
+ */
 export class Chunks {
   readonly #db: Database;
   readonly #table: string;
@@ -51,7 +53,7 @@ export class Chunks {
     );
   }
 
-  // The part that begins at an offset.
+  /** The part that begins at an offset. */
   at(file: string, offset: number): Uint8Array | undefined {
     return this.#db
       .prepare(`SELECT bytes FROM ${this.#table} WHERE file_id=? AND offset=?`)

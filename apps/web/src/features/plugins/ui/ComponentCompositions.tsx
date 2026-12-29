@@ -80,8 +80,10 @@ function composedValue(value: unknown): ComponentValue {
   return { component: value.component, props: "props" in value ? value.props : undefined };
 }
 
-// Runtime owns contribution membership and order. This adapter only realizes
-// exact component bindings and keeps the captured parent context/lifetime.
+/**
+ * Runtime owns contribution membership and order. This adapter only realizes
+ * exact component bindings and keeps the captured parent context/lifetime.
+ */
 export class ComponentCompositions {
   constructor(
     readonly client: FlameClient,

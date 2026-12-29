@@ -302,8 +302,10 @@ function projectContent(content: ContentBlock): ToolBlock | undefined {
   return part;
 }
 
-// An operation that ended without a readable result still performed the actions
-// that came before.
+/**
+ * An operation that ended without a readable result still performed the actions
+ * that came before.
+ */
 export function lostResult(reason: string): OriginalToolResult {
   return {
     content: [

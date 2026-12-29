@@ -40,7 +40,9 @@ export function createAgent(
 }
 export type AgentOwner = ReturnType<typeof createAgent>;
 
-// The UI lab replaces dependencies of this one composition; createAgent exposes only the owner surface.
+/**
+ * The UI lab replaces dependencies of this one composition; createAgent exposes only the owner surface.
+ */
 export function composeAgent(
   client: () => FlameClient,
   navigation: Navigator,

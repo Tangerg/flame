@@ -35,7 +35,7 @@ export function createAgentBootstrapPlugin(agent: AgentOwner, runtimeClient: () 
   });
 }
 
-// The UI lab composes its own Runtime wiring around these same surfaces.
+/** The UI lab composes its own Runtime wiring around these same surfaces. */
 export function contributeAgentSurfaces(contributions: Contributor) {
   contributeLayout(contributions, "composer.overlay.top", {
     id: "steer-inputs",

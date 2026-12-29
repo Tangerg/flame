@@ -1,8 +1,10 @@
 import type { SQLInputValue, SQLOutputValue } from "node:sqlite";
 import type { Database } from "./database.ts";
 
-// A cursor names a place in the order, which stays when its entry is removed.
-// Portable schemas only know repetitions of a fixed length.
+/**
+ * A cursor names a place in the order, which stays when its entry is removed.
+ * Portable schemas only know repetitions of a fixed length.
+ */
 export const CURSOR_PATTERN = /^[0-9]{16}$/;
 
 // A reader waits for a whole page, so one with large entries ends early.
@@ -18,8 +20,10 @@ export interface Page<T> {
   readonly next?: string;
 }
 
-// Reads a page newest first. The select ends in a condition and offers the
-// sequence of each entry, and its size where entries can be large.
+/**
+ * Reads a page newest first. The select ends in a condition and offers the
+ * sequence of each entry, and its size where entries can be large.
+ */
 export function readPage<T>(
   db: Database,
   select: string,

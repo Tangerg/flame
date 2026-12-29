@@ -139,8 +139,10 @@ export const diagramSchema = z
 
 export type ShapeDefinition = z.infer<typeof shape> | z.infer<typeof rowLabel>;
 
-// Count the expanded drawing before allocating any instances or vertices.
-// At admission only literal rows are known. Recheck resolved rows on every edit.
+/**
+ * Count the expanded drawing before allocating any instances or vertices.
+ * At admission only literal rows are known. Recheck resolved rows on every edit.
+ */
 export function drawingSize(
   shapes: readonly ShapeDefinition[],
   rowCount: (rows: unknown) => number,

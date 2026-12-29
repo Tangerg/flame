@@ -45,7 +45,7 @@ const TRIGGER: Trigger = {
   targetSessionId: VISUAL_SESSION_ID,
 };
 
-// The rule can go on with another conversation, one that is gone, or none in particular.
+/** The rule can go on with another conversation, one that is gone, or none in particular. */
 export const VISUAL_FOLLOWED_SESSION: SessionCard = {
   session: {
     id: "session-export-docs",
@@ -185,7 +185,7 @@ const cleanPath = (path: string) =>
     !path.startsWith("/") &&
     path.split("/").every((part) => part !== "" && part !== "." && part !== ".."));
 
-// The recorded backend's one rule, with the refusals its own validation gives.
+/** The recorded backend's one rule, with the refusals its own validation gives. */
 export class VisualFileWatch {
   #settings: Settings;
   #status: Status;

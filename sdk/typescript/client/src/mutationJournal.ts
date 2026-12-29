@@ -182,7 +182,7 @@ class ConfirmedMutation<T> {
   }
 }
 
-// Caller-owned copies of admitted journal data must retain exact JSON numbers.
+/** Caller-owned copies of admitted journal data must retain exact JSON numbers. */
 export function copyJournalProjection<T>(value: T): T {
   const copy: unknown = cloneJSON(value);
   return copy as T;

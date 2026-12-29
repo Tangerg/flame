@@ -169,8 +169,10 @@ export function selectionSearch(selection: LabSelection, catalog: StoryCatalog):
   }).toString();
 }
 
-// Only appearance follows a standalone scenario link. Inputs such as
-// stream-arrival or resume-ready are valid for specific snapshots.
+/**
+ * Only appearance follows a standalone scenario link. Inputs such as
+ * stream-arrival or resume-ready are valid for specific snapshots.
+ */
 export function scenarioSearch(query: URLSearchParams, fixture: "agent" | "workspace") {
   const next = new URLSearchParams({ fixture });
   for (const key of [

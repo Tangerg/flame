@@ -179,7 +179,9 @@ function worksheetRows(sheetData: XmlNode): Map<number, XmlNode> {
 
 export type ProtectionReason = "merge" | "table" | "formulaRegion";
 
-// Cells that setCell refuses to change. A merged range stays editable at its anchor.
+/**
+ * Cells that setCell refuses to change. A merged range stays editable at its anchor.
+ */
 export interface ProtectedRegion {
   range: CellRange;
   reason: ProtectionReason;

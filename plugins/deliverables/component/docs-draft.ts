@@ -242,8 +242,10 @@ export function changeInserted(
   );
 }
 
-// A saved item shows its draft state; operations are always recorded against
-// the saved block, whose values are the preconditions.
+/**
+ * A saved item shows its draft state; operations are always recorded against
+ * the saved block, whose values are the preconditions.
+ */
 export type DocItem =
   | {
       source: "saved";
@@ -275,7 +277,7 @@ function applied(block: BlockView, operations: DocOperation[]): BlockView {
   };
 }
 
-// Inserted paragraphs follow the block they name, in draft order.
+/** Inserted paragraphs follow the block they name, in draft order. */
 export function preview(
   layout: DocumentLayout,
   operations: DocOperation[],
@@ -359,8 +361,10 @@ function reconcileBlock(
   };
 }
 
-// Block identities are positions, so a conflict shows the block now at that
-// position: keeping mine applies the operation to it.
+/**
+ * Block identities are positions, so a conflict shows the block now at that
+ * position: keeping mine applies the operation to it.
+ */
 export function reconcile(
   head: DocumentLayout,
   operations: DocOperation[],

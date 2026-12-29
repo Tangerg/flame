@@ -22,7 +22,7 @@ import { DELIVERABLES_VIEW, encodeTarget } from "./targets";
 import { useViewedRevision } from "./viewed-revision";
 import { producedRevision } from "./produced-revision";
 
-// A result this card cannot read is left to the host's default rendering.
+/** A result this card cannot read is left to the host's default rendering. */
 export function DeliverableResult({
   context,
   locale,

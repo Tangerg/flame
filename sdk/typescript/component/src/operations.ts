@@ -14,7 +14,9 @@ function output<R>(reply: PluginOutput): R {
 
 export interface ComponentLifetime {
   readonly signal: AbortSignal;
-  // Admission happens synchronously and preserves the original command's retry identity.
+  /**
+   * Admission happens synchronously and preserves the original command's retry identity.
+   */
   track<P extends Promise<unknown>>(operation: (signal: AbortSignal) => P): P;
 }
 

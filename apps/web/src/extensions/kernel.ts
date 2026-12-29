@@ -29,7 +29,7 @@ function selectContributions<T>(point: ExtensionPoint<T>, all: Contributions<T>)
 
 const views = new Map<string, Readable<Contributions<unknown>>>();
 
-// The view of a point outlives any one kernel, so readers subscribe to it once.
+/** The view of a point outlives any one kernel, so readers subscribe to it once. */
 export function contributionsTo<T>(point: ExtensionPoint<T>): Readable<Contributions<T>> {
   const known = views.get(point.id);
   if (known) return known as Readable<Contributions<T>>;

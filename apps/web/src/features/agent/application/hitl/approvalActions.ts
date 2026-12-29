@@ -3,8 +3,10 @@ export interface ApprovalActions {
   decline: () => void;
 }
 
-// A mounted approval card registers its own submit so a keyboard decision
-// commits the card's edited arguments exactly as a click would.
+/**
+ * A mounted approval card registers its own submit so a keyboard decision
+ * commits the card's edited arguments exactly as a click would.
+ */
 export class ApprovalActionRegistry {
   readonly #entries = new Map<string, { actions: ApprovalActions }>();
 

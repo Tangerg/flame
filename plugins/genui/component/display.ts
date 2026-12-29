@@ -48,8 +48,10 @@ export function useChange<T>(
   };
 }
 
-// A template path identifies a position, not a stable record. Keep those
-// choices mounted locally so a replacement row cannot inherit them.
+/**
+ * A template path identifies a position, not a stable record. Keep those
+ * choices mounted locally so a replacement row cannot inherit them.
+ */
 export function usePreference<K extends keyof Preferences>(
   { dataContext, componentModel }: ComponentContext,
   key: K,

@@ -63,7 +63,9 @@ function ChangeList<Target>({
   );
 }
 
-// The editor's revision compared with an earlier one, by default its parent.
+/**
+ * The editor's revision compared with an earlier one, by default its parent.
+ */
 export function RevisionChanges<T, Operation>({
   live,
   dateTime,
@@ -325,8 +327,10 @@ function styleLine(
       ];
 }
 
-// Block identities are positions, so a removed block has no target and a
-// list key cannot be its identity.
+/**
+ * Block identities are positions, so a removed block has no target and a
+ * list key cannot be its identity.
+ */
 export function BlockChanges({
   before,
   after,

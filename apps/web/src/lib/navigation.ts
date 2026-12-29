@@ -6,7 +6,7 @@ export interface AppLocation {
   dock: string | null;
   settings: string | null;
   subagent: string | null;
-  // Addresses an object inside the shown view, in that view's own terms.
+  /** Addresses an object inside the shown view, in that view's own terms. */
   target: string | null;
   source: string | null;
 }
@@ -28,13 +28,13 @@ export interface Navigator {
   use<T>(select: (location: AppLocation) => T): T;
   subscribe(listener: (location: AppLocation, previous: AppLocation) => void): () => void;
   go(patch: LocationPatch, options?: { replace?: boolean }): void;
-  // The location the patch would produce, as an absolute URL.
+  /** The location the patch would produce, as an absolute URL. */
   href(patch: LocationPatch): string;
   back(): void;
   forward(): void;
 }
 
-// Showing another view drops the target, which addressed the previous one.
+/** Showing another view drops the target, which addressed the previous one. */
 export function applyPatch(location: AppLocation, patch: LocationPatch): AppLocation {
   const shown = (next: Pick<AppLocation, "view" | "dock">) => next.view ?? next.dock;
   const next = { ...location, ...patch };

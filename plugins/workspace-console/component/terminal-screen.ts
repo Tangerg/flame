@@ -28,8 +28,10 @@ export type CommandResult = {
   clipped: boolean;
 };
 
-// Only a user click inspects scrollback. An address in a log is neither a
-// listening-port probe nor authority to navigate, read or forward its query.
+/**
+ * Only a user click inspects scrollback. An address in a log is neither a
+ * listening-port probe nor authority to navigate, read or forward its query.
+ */
 export function localAddresses(term: Terminal) {
   const origins = new Set<string>();
   const text = screenText(term, 0, term.buffer.active.length);

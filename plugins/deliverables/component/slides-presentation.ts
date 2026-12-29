@@ -95,7 +95,7 @@ export function elementChoice(
 
 export type SlideTarget = { slide: string; element?: string };
 
-// An element identity names its slide part before "#element:".
+/** An element identity names its slide part before "#element:". */
 export function slideTarget(object: string): SlideTarget {
   const separator = object.indexOf("#element:");
   return separator < 0
@@ -115,7 +115,9 @@ export function slideName(
     .join(" · ");
 }
 
-// A comment on the selection quotes the element's text, or the slide's name.
+/**
+ * A comment on the selection quotes the element's text, or the slide's name.
+ */
 export function slideComment(
   slide: SlideView,
   elementId: string | undefined,
@@ -131,8 +133,10 @@ export function slideComment(
     : { object: slide.id, quote: slide.name, label: slideName(slide, t) };
 }
 
-// Slide and element identities survive revisions, so an anchored object is
-// named wherever the shown revision still has it.
+/**
+ * Slide and element identities survive revisions, so an anchored object is
+ * named wherever the shown revision still has it.
+ */
 export function describeSlideObject(
   layout: SlideLayout,
   object: string,

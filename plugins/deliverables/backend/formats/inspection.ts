@@ -146,8 +146,10 @@ export function textNodes(archive: OfficePackage, part: string) {
   };
 }
 
-// Text edits address a native run by its part and its position among that
-// part's text nodes, so every producer and the parser share this one spelling.
+/**
+ * Text edits address a native run by its part and its position among that
+ * part's text nodes, so every producer and the parser share this one spelling.
+ */
 export function textRunId(part: string, index: number): string {
   return `${part}#text:${index}`;
 }

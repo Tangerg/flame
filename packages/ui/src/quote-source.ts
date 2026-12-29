@@ -19,8 +19,10 @@ function isQuoteKind(value: string): value is QuoteKind {
   return KINDS.has(value);
 }
 
-// Readers in the host and in installed components declare where quoted text came
-// from; the quote command reads the same attributes back from the selection.
+/**
+ * Readers in the host and in installed components declare where quoted text came
+ * from; the quote command reads the same attributes back from the selection.
+ */
 export function quoteSourceProps(source: QuoteSource): Record<string, string> {
   if (source.kind !== "file") return { [SOURCE]: source.kind };
   if (!source.path)

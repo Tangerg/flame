@@ -25,7 +25,7 @@ import {
   runId,
 } from "./recordFacts";
 
-// "all" lifts a filter. Kinds are record categories plus "attention".
+/** "all" lifts a filter. Kinds are record categories plus "attention". */
 export const UNFILTERED = "all";
 export const KIND_FILTERS = [
   UNFILTERED,

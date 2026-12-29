@@ -1,8 +1,10 @@
 import { originalCommand, type CallContext } from "@flame/backend-sdk";
 import type { Author } from "../contracts/evidence";
 
-// A change that somebody asked for. Whatever it creates is named after its
-// identity.
+/**
+ * A change that somebody asked for. Whatever it creates is named after its
+ * identity.
+ */
 export interface Command {
   readonly id: string;
   readonly at: string;

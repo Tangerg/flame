@@ -17,7 +17,7 @@ function sourceLine(file: FileDiffMetadata, line: Element): string {
   return text;
 }
 
-// WebKit can report a collapsed document selection for a range inside the diff.
+/** WebKit can report a collapsed document selection for a range inside the diff. */
 export function selectedDiffRange(root: ShadowRoot): Range | null {
   const document = root.ownerDocument;
   const selection = document.getSelection();
@@ -30,7 +30,7 @@ export function selectedDiffRange(root: ShadowRoot): Range | null {
   return range.collapsed ? null : range;
 }
 
-// Selection remains native; the clipboard projection excludes gutters and EOF labels.
+/** Selection remains native; the clipboard projection excludes gutters and EOF labels. */
 export function copyDiffSelection(
   event: ClipboardEvent<HTMLElement>,
   root: ShadowRoot,

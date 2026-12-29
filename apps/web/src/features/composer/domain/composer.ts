@@ -73,7 +73,9 @@ export class Composer {
     return new Composer(drafts, this.rings, this.activeSessionId, this.recall);
   }
 
-  // An unchanged draft is not an edit, so restoring recalled text into the editor keeps the recall.
+  /**
+   * An unchanged draft is not an edit, so restoring recalled text into the editor keeps the recall.
+   */
   edit(
     change: (draft: ComposerDraft) => ComposerDraft,
     sessionId = this.activeSessionId,

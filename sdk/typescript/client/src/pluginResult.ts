@@ -58,7 +58,7 @@ export function pluginDecision(decision: CommandDecision, binding: InvocationTar
   return value as PluginOutput;
 }
 
-// After dispatch only the originally bound provider can establish an outcome.
+/** After dispatch only the originally bound provider can establish an outcome. */
 export async function lookupPluginCommand(
   call: RpcClient["call"],
   method: PluginDeliveryMethod,

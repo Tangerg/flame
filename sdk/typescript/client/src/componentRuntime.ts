@@ -133,8 +133,10 @@ export type ToolResultRuntime = ReturnType<typeof observations> & {
   readonly items: ReturnType<typeof recordedItems>;
 } & Partial<ReturnType<typeof professional>>;
 
-// Project the authenticated Use. A package's requested resources are never
-// consulted here. A nested export receives the effective parent's capture.
+/**
+ * Project the authenticated Use. A package's requested resources are never
+ * consulted here. A nested export receives the effective parent's capture.
+ */
 export function componentRuntime(client: ComponentClient, target: ComponentContext) {
   const has = (...methods: WireMethodName[]) =>
     methods.every((name) => client.componentMethods.includes(name));

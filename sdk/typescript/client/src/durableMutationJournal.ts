@@ -34,7 +34,7 @@ const MAX_ENTRIES = 256;
 
 const ENTRY_PREFIX = "command:";
 
-// Serialized stores must preserve exact JSON values with parseJSON/stringifyJSON.
+/** Serialized stores must preserve exact JSON values with parseJSON/stringifyJSON. */
 export interface MutationJournalStorage {
   get(key: string): unknown;
   set(key: string, value: unknown): void;

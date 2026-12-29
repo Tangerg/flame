@@ -40,7 +40,7 @@ type ObservationEntry = ObservationMessage & {
   readonly receivedAt: number;
 };
 
-// The receiver must also bind the message to its current iframe source, origin and instance.
+/** The receiver must also bind the message to its current iframe source, origin and instance. */
 export function parseObservationMessage(value: unknown): ObservationMessage | null {
   const result = messageSchema.safeParse(value);
   return result.success ? Object.freeze(result.data) : null;

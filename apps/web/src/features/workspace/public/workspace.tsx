@@ -12,7 +12,7 @@ export function WorkspaceProvider({
 }) {
   return <WorkspaceContext value={value}>{children}</WorkspaceContext>;
 }
-// Plugin components also render in hosts without a workspace, such as the UI lab.
+/** Plugin components also render in hosts without a workspace, such as the UI lab. */
 export function useOptionalWorkspace(): WorkspaceAccess | null {
   return useContext(WorkspaceContext);
 }

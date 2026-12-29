@@ -9,10 +9,12 @@ interface ScopedStore<State> {
   };
 }
 
-// Zustand persists every set, including hydration and scope reset. Suspend
-// those writes while replacing the active projection so neither bucket can be
-// overwritten by the other target's state. In-memory snapshots also retain
-// material, such as images, which the owning codec intentionally does not save.
+/**
+ * Zustand persists every set, including hydration and scope reset. Suspend
+ * those writes while replacing the active projection so neither bucket can be
+ * overwritten by the other target's state. In-memory snapshots also retain
+ * material, such as images, which the owning codec intentionally does not save.
+ */
 export class ScopedPersistence<State> {
   readonly #snapshots = new Map<string, State>();
   #scope: string | null = null;

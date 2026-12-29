@@ -315,8 +315,10 @@ function workbookHoldsOnlySeries(
   return true;
 }
 
-// PptxGenJS appends an apostrophe to the table range in generated chart data.
-// Some readers reject the entire chart when this table cannot be read.
+/**
+ * PptxGenJS appends an apostrophe to the table range in generated chart data.
+ * Some readers reject the entire chart when this table cannot be read.
+ */
 export function repairChartTables(
   presentation: OfficePackage,
   parts: Iterable<string>,

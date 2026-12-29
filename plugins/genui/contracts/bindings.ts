@@ -75,8 +75,10 @@ function indexLists(surface: SurfaceModel, closed: boolean) {
 
 type Scope = "root" | "readonly" | "draft" | { list: string };
 
-// A reused template can be reached from different scopes, even through
-// an empty list. Validate its destinations independently of actual rows.
+/**
+ * A reused template can be reached from different scopes, even through
+ * an empty list. Validate its destinations independently of actual rows.
+ */
 export function admitBindings(
   surface: SurfaceModel,
   waiting: Set<string> | undefined,

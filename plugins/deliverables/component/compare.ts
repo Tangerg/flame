@@ -146,7 +146,9 @@ function elementChanges(before: SlideView, after: SlideView): ElementChange[] {
   ];
 }
 
-// A slide moved when its order among the slides both revisions keep changed.
+/**
+ * A slide moved when its order among the slides both revisions keep changed.
+ */
 export function compareSlides(
   before: SlideLayout,
   after: SlideLayout,
@@ -206,7 +208,7 @@ const cellValue = (cell: SheetCellView | undefined) => ({
   shown: cell?.shown ?? { type: "blank" },
 });
 
-// A sheet only one revision has compares against an empty sheet.
+/** A sheet only one revision has compares against an empty sheet. */
 export function compareSheets(
   before: WorkbookLayout,
   after: WorkbookLayout,

@@ -7,7 +7,7 @@ interface ComposerKeyContext {
 export interface ComposerKeyBindingSpec {
   key: string;
   description?: MessageKey;
-  // Omit the handler to keep the editor's built-in behavior for this key.
+  /** Omit the handler to keep the editor's built-in behavior for this key. */
   handler?: (ctx: ComposerKeyContext) => boolean | void;
 }
 

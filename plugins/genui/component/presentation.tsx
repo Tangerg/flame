@@ -12,8 +12,10 @@ import { InvalidReading, useDisplay } from "./display";
 
 type Reading = { value: unknown; children: ReactNode; fallback: string };
 
-// A missing or wrong-typed reading can become valid on the next edit.
-// Keep other components mounted. Unexpected failures still reach the host.
+/**
+ * A missing or wrong-typed reading can become valid on the next edit.
+ * Keep other components mounted. Unexpected failures still reach the host.
+ */
 export class ReadingBoundary extends Component<
   Reading,
   { value: unknown; failed: boolean }

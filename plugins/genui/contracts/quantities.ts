@@ -62,7 +62,7 @@ export function quantity(value: unknown): JSONNumber | undefined {
   );
 }
 
-// Refuse estimates that would silently erase precision in a source decimal.
+/** Refuse estimates that would silently erase precision in a source decimal. */
 export function numeric(value: unknown): number | undefined {
   const exact = quantity(value);
   if (exact === undefined) return;
@@ -85,7 +85,7 @@ export function decimalScale(...values: number[]) {
   return 10 ** Math.max(...values.map(decimals));
 }
 
-// Recover a tick only when the decimal grid represents the input exactly.
+/** Recover a tick only when the decimal grid represents the input exactly. */
 export function decimalTick(value: number, scale: number) {
   const tick = Math.round(value * scale);
   if (Number.isSafeInteger(tick) && tick / scale === value) return tick;

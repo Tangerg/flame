@@ -64,7 +64,7 @@ export interface Transport {
 }
 
 export interface TransportSendOptions {
-  // Observers settle each notification before the next frame or EOF.
+  /** Observers settle each notification before the next frame or EOF. */
   awaitConsumption?: boolean;
   command?: CommandIn;
   realmCredential?: string;

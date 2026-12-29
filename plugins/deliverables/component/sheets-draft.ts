@@ -26,7 +26,7 @@ export function cellOf(
 // An absent cell is blank and its setCell precondition is "".
 const blank: CellValue = { type: "blank" };
 
-// One user action is one undo step, however many cells it touches.
+/** One user action is one undo step, however many cells it touches. */
 export function record(
   draft: Draft<CellOperation>,
   changes: { operation: CellOperation; original: SheetCellView | undefined }[],
@@ -56,10 +56,12 @@ export function mergeSuggestion(
   );
 }
 
-// Typed text follows spreadsheet entry: "=" starts a formula, a leading
-// apostrophe keeps the rest as text, and numbers and booleans are typed. A
-// number JavaScript cannot hold exactly, or one written with leading zeros,
-// stays text so its digits are never rounded.
+/**
+ * Typed text follows spreadsheet entry: "=" starts a formula, a leading
+ * apostrophe keeps the rest as text, and numbers and booleans are typed. A
+ * number JavaScript cannot hold exactly, or one written with leading zeros,
+ * stays text so its digits are never rounded.
+ */
 export function parseEntry(text: string): CellValue {
   if (text === "") return blank;
   if (text.startsWith("'")) return { type: "string", value: text.slice(1) };

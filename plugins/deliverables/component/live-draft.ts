@@ -2,8 +2,10 @@ import type { RevisionSide } from "@flame/ui";
 import type { AdoptedEdit } from "../contracts/content";
 import { canonicalJSON } from "@frame/sdk/json";
 
-// A draft owns only unsubmitted intent; the native revision named by base
-// remains the authority that every expect value was read from.
+/**
+ * A draft owns only unsubmitted intent; the native revision named by base
+ * remains the authority that every expect value was read from.
+ */
 export interface Draft<Operation> {
   base: string;
   operations: Operation[];

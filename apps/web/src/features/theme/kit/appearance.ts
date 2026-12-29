@@ -9,7 +9,7 @@ export type UiDensity = (typeof UI_DENSITY_MODES)[number];
 
 export const DEFAULT_UI_DENSITY: UiDensity = "comfortable";
 
-// Islands inset the reading surfaces from a darker window floor; classic joins them at a seam.
+/** Islands inset the reading surfaces from a darker window floor; classic joins them at a seam. */
 export const APP_LAYOUTS = ["islands", "classic"] as const;
 
 export type AppLayout = (typeof APP_LAYOUTS)[number];
@@ -81,7 +81,7 @@ export interface AppearanceEdit {
   setPaperTextureStrength: (strength: number) => void;
 }
 
-// The theme that follows the operating system's light or dark scheme.
+/** The theme that follows the operating system's light or dark scheme. */
 export const SYSTEM_THEME = "system";
 
 export function defaultAppearance(): AppearancePreference {

@@ -3,8 +3,10 @@ import { syncBuiltinESMExports } from "node:module";
 import { Backend } from "./backend.ts";
 import { failureDiagnostic } from "./diagnostic.ts";
 
-// stdout carries only Frame frames, so every log goes to stderr before the
-// author module and its dependencies are evaluated.
+/**
+ * stdout carries only Frame frames, so every log goes to stderr before the
+ * author module and its dependencies are evaluated.
+ */
 export async function startBackend(options: {
   load(): Promise<{ default: Backend }>;
 }): Promise<void> {

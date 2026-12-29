@@ -28,9 +28,11 @@ const readinessPollMilliseconds = 100;
 
 export const defaultTestDeadlineMilliseconds = 5_000;
 
-// A spawned process (the Runtime, its runner, a package backend) starts while
-// every first-party backend starts beside it, so its readiness gets the
-// startup budget rather than the in-process event deadline.
+/**
+ * A spawned process (the Runtime, its runner, a package backend) starts while
+ * every first-party backend starts beside it, so its readiness gets the
+ * startup budget rather than the in-process event deadline.
+ */
 export const processStartupMilliseconds = 20_000;
 
 function testDeadline(
@@ -123,7 +125,7 @@ function affectsSession(event: Invalidation, sessionId: string) {
   );
 }
 
-// A committed session change marks the end of earlier catalog writes on the same stream.
+/** A committed session change marks the end of earlier catalog writes on the same stream. */
 export function catalogBeforeSessionChange(
   iterator: AsyncIterator<CatalogEvent>,
   sessionId: string,
@@ -180,8 +182,10 @@ export async function watchCatalog(client: FlameClient, request: WatchRuntimeReq
   return catalog;
 }
 
-// Installed backends start beside Runtime. One that arrives later would join the
-// changes a test observes.
+/**
+ * Installed backends start beside Runtime. One that arrives later would join the
+ * changes a test observes.
+ */
 export async function installedBackendsSettled(client: FlameClient) {
   const { events, close } = await watchCatalog(client, { topics: [{ name: "backends" }] });
   const ready = async () => {
@@ -206,8 +210,10 @@ export async function watchGoal(client: FlameClient, sessionId: SessionId) {
   };
 }
 
-// Every server publishes on the same topic, so a test waits for the change that
-// names its own.
+/**
+ * Every server publishes on the same topic, so a test waits for the change that
+ * names its own.
+ */
 export function nextServerChange(events: AsyncIterator<CatalogEvent>, server: string) {
   return observeInvalidation(events, `MCP ${server} change`, (event) =>
     event.topic.name === "mcp" && event.ref?.type === "Server" && event.ref.id === server
@@ -263,8 +269,10 @@ export async function modelCalls(client: FlameClient, run: GetRunRequest): Promi
   );
 }
 
-// Watch registers before its first read, so a change is visible even if it
-// outraced the command that caused it.
+/**
+ * Watch registers before its first read, so a change is visible even if it
+ * outraced the command that caused it.
+ */
 export async function awaitSession<T>(
   client: FlameClient,
   sessionId: string,

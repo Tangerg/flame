@@ -8,8 +8,10 @@ const LINE = "data-reader-line";
 const MARKED = `[${SOURCE}], [${LINE}]`;
 const WEBKIT_LINE_SCROLL = 40;
 
-// A reader marks its source root and every presented line, so a copied range
-// maps back to the exact source text instead of the rendered DOM text.
+/**
+ * A reader marks its source root and every presented line, so a copied range
+ * maps back to the exact source text instead of the rendered DOM text.
+ */
 export const readerSourceProps = { [SOURCE]: "" } as const;
 
 export function markReaderSource(element: Element): void {
@@ -37,8 +39,10 @@ function isEditableTarget(reader: HTMLElement, target: EventTarget): boolean {
   return editable !== null && reader.contains(editable);
 }
 
-// The event owner is the focused reader; `content` is the presented source inside
-// it, so framing such as a reader's path label stays outside the selected range.
+/**
+ * The event owner is the focused reader; `content` is the presented source inside
+ * it, so framing such as a reader's path label stays outside the selected range.
+ */
 export function selectAllInReader(
   event: KeyboardEvent<HTMLElement>,
   content: Element | ShadowRoot = event.currentTarget,
@@ -174,7 +178,9 @@ export function scrollReaderWithLocalArrow(
   }
 }
 
-// A handler on the reader's frame names the reader itself as the `viewport`.
+/**
+ * A handler on the reader's frame names the reader itself as the `viewport`.
+ */
 export function scrollReaderWithForeignSelection(
   event: KeyboardEvent<HTMLElement>,
   axes: "vertical" | "both",

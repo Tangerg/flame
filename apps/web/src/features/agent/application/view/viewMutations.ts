@@ -99,8 +99,10 @@ export function reconcileMessageIdentity(
   };
 }
 
-// Carry the row a sent message occupied and any input still on its way. Only an
-// opening tied to this command may take its row, even when history arrives first.
+/**
+ * Carry the row a sent message occupied and any input still on its way. Only an
+ * opening tied to this command may take its row, even when history arrives first.
+ */
 export function projectLocalMessages(
   previous: AgentSessionView | undefined,
   authoritative: AgentSessionView,

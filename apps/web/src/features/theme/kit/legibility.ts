@@ -5,7 +5,9 @@ export const WCAG_AA_TEXT = 4.5;
 
 export const WCAG_AA_NON_TEXT = 3;
 
-// Painted channels retain precision until contrast is checked, so rounding cannot create a pass.
+/**
+ * Painted channels retain precision until contrast is checked, so rounding cannot create a pass.
+ */
 export interface RgbColor {
   r: number;
   g: number;
@@ -41,8 +43,10 @@ export function inkOnFill(declared: string, fill: string, required: number): str
   return contrastRatio(fill, "#ffffff") >= contrastRatio(fill, "#000000") ? "#ffffff" : "#000000";
 }
 
-// A control boundary or focus ring sits on whichever plane hosts the control, so it is
-// measured against every background the palette emits, not only the canvas.
+/**
+ * A control boundary or focus ring sits on whichever plane hosts the control, so it is
+ * measured against every background the palette emits, not only the canvas.
+ */
 export function controlEdge(ink: string, canvas: string, planes: readonly ContrastColor[]): string {
   return mixOklab(ink, canvas, legibleMix(ink, canvas, planes, 0, WCAG_AA_NON_TEXT));
 }

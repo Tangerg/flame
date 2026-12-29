@@ -71,8 +71,10 @@ interface Derived {
   provenance?: Provenance | undefined;
 }
 
-// Does the slow work for the changes of a deliverable. Each method returns the
-// publication, which runs in the transaction of its command.
+/**
+ * Does the slow work for the changes of a deliverable. Each method returns the
+ * publication, which runs in the transaction of its command.
+ */
 export class RevisionPreparation {
   readonly #archive: Archive;
   readonly #engine: Engine;
@@ -153,8 +155,10 @@ export class RevisionPreparation {
     };
   }
 
-  // A copy keeps the provenance of its content and names the exact revision it
-  // started from.
+  /**
+   * A copy keeps the provenance of its content and names the exact revision it
+   * started from.
+   */
   async prepareCopy(command: Command, value: z.infer<typeof schemas.copy>) {
     const { revision, bytes } = this.#source(value.id, value.revision);
     return this.#initial(command, {
@@ -286,8 +290,10 @@ export class RevisionPreparation {
     return () => this.#archive.revise(prepared);
   }
 
-  // Restoring publishes the earlier revision's exact bytes on top of the
-  // current one, so history keeps every revision in between.
+  /**
+   * Restoring publishes the earlier revision's exact bytes on top of the
+   * current one, so history keeps every revision in between.
+   */
   prepareRestore(command: Command, value: z.infer<typeof schemas.restore>) {
     return this.prepareRevision(
       command,

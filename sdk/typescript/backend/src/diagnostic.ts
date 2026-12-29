@@ -33,9 +33,11 @@ function sourceFrames(error: Error): string[] {
     });
 }
 
-// Exception text and arbitrary properties can contain requests or credentials.
-// Only a refusal, whose message is public, and the category, code and source
-// location of any other error cross this log boundary.
+/**
+ * Exception text and arbitrary properties can contain requests or credentials.
+ * Only a refusal, whose message is public, and the category, code and source
+ * location of any other error cross this log boundary.
+ */
 export function failureDiagnostic(summary: string, failure: unknown): string {
   const lines: string[] = [];
   const seen = new Set<Error>();
@@ -98,7 +100,7 @@ export function failureDiagnostic(summary: string, failure: unknown): string {
   return lines.join("");
 }
 
-// Tells the log what went wrong behind an answer that cannot say it.
+/** Tells the log what went wrong behind an answer that cannot say it. */
 export function reportFailure(summary: string, cause: unknown): void {
   process.stderr.write(failureDiagnostic(summary, cause));
 }

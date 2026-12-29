@@ -38,7 +38,9 @@ export class ContributionScope<Owner extends LifetimeContext = LifetimeContext> 
     return this.within(this.lifetime.child(label));
   }
 
-  // Returns the promise of the operation itself, because a Runtime command carries its own retry.
+  /**
+   * Returns the promise of the operation itself, because a Runtime command carries its own retry.
+   */
   readonly track = <P extends Promise<unknown>>(
     start: (signal: AbortSignal) => P,
     caller?: AbortSignal,

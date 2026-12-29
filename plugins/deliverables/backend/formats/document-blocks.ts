@@ -39,8 +39,10 @@ export function documentBody(document: XmlDocument): XmlNode {
   return body;
 }
 
-// Block identities are positions in the body of one exact revision, like the
-// text run identities they contain.
+/**
+ * Block identities are positions in the body of one exact revision, like the
+ * text run identities they contain.
+ */
 export function bodyBlocks(document: XmlDocument): BodyBlock[] {
   return documentBody(document)
     .children.filter(

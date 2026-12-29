@@ -23,9 +23,11 @@ interface StoredCommand extends RetainedCommand {
   readonly inputDigest: string;
 }
 
-// Keeps the commands of a plugin and their ends in the plugin's own database,
-// next to the data that they change. A command without a reply was interrupted
-// after it was admitted.
+/**
+ * Keeps the commands of a plugin and their ends in the plugin's own database,
+ * next to the data that they change. A command without a reply was interrupted
+ * after it was admitted.
+ */
 export class Commands implements ReceiptStore {
   // The input can be large or hold a secret, and a repeated command is
   // recognized by its digest alone.
@@ -38,8 +40,10 @@ export class Commands implements ReceiptStore {
     this.#db = db;
   }
 
-  // Decides a command and applies it in one transaction with its receipt, so a
-  // command that was interrupted or failed never took effect.
+  /**
+   * Decides a command and applies it in one transaction with its receipt, so a
+   * command that was interrupted or failed never took effect.
+   */
   invoke<R>(context: CallContext, apply: () => Synchronous<R>): R {
     const command = originalCommand(context);
     const reply = this.#db.transaction((): CommandReply => {
@@ -52,8 +56,10 @@ export class Commands implements ReceiptStore {
     return decodeReply(reply) as R;
   }
 
-  // Invokes a command that first needs slow work without an effect, which a
-  // repeated command skips.
+  /**
+   * Invokes a command that first needs slow work without an effect, which a
+   * repeated command skips.
+   */
   async invokeAfter<W, R>(
     context: CallContext,
     work: () => Promise<W>,
@@ -66,9 +72,11 @@ export class Commands implements ReceiptStore {
     return this.invoke<R>(context, () => apply(done));
   }
 
-  // Performs an effect that the database cannot undo. run calls admit right
-  // before the command can take effect, and record joins that transaction.
-  // From then on only a value or a refusal tells how the command ended.
+  /**
+   * Performs an effect that the database cannot undo. run calls admit right
+   * before the command can take effect, and record joins that transaction.
+   * From then on only a value or a refusal tells how the command ended.
+   */
   async perform<R>(
     context: CallContext,
     run: (admit: (record?: () => void) => void) => Promise<R>,
@@ -97,8 +105,10 @@ export class Commands implements ReceiptStore {
     return decodeReply(reply) as R;
   }
 
-  // Drops an answer that takes too much room. The receipt then says only that
-  // the command may have taken effect.
+  /**
+   * Drops an answer that takes too much room. The receipt then says only that
+   * the command may have taken effect.
+   */
   forget(id: string): void {
     this.#db.prepare("UPDATE commands SET reply=NULL WHERE id=?").run(id);
   }

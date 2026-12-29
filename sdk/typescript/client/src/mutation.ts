@@ -6,7 +6,7 @@ export interface MutationAttemptOptions {
 }
 
 export interface MutationPromise<T> extends Promise<T> {
-  // A mutation handle is issued only after its original command is staged.
+  /** A mutation handle is issued only after its original command is staged. */
   readonly idempotencyKey: string;
   retry(options?: MutationAttemptOptions): MutationPromise<T>;
 }

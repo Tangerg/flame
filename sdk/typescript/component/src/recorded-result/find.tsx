@@ -26,8 +26,10 @@ export function containsQuery(text: string, query: string) {
   return text.toLocaleLowerCase().includes(query.toLocaleLowerCase());
 }
 
-// Repeating Find on the already-focused field fires no focus-in, so every
-// explicit entry also asks the containing scroller to reveal the field.
+/**
+ * Repeating Find on the already-focused field fires no focus-in, so every
+ * explicit entry also asks the containing scroller to reveal the field.
+ */
 export function enterFind(field: HTMLElement | null) {
   if (!field) return;
   field.focus({ preventScroll: true });

@@ -23,8 +23,10 @@ export async function toolDetails(
     : body.structured;
 }
 
-// The captured message bounds both image references and operation evidence.
-// Never resolve a reference from a later item, another run, or a live draft.
+/**
+ * The captured message bounds both image references and operation evidence.
+ * Never resolve a reference from a later item, another run, or a live draft.
+ */
 export async function* earlierItems(
   context: SessionComponentContext,
   kind: "user" | "assistant" | "tool",

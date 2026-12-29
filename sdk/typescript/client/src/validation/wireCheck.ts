@@ -18,7 +18,7 @@ export interface WireViolation {
   detail: string;
 }
 
-// Union diagnostics need all violations to identify the nearest admissible branch.
+/** Union diagnostics need all violations to identify the nearest admissible branch. */
 export type WireCheck = ((value: unknown, path: string, out: WireViolation[]) => void) & {
   project?: (value: unknown) => unknown;
 };
@@ -27,14 +27,18 @@ function withProjection(check: WireCheck, project: (value: unknown) => unknown):
   return Object.assign(check, { project });
 }
 
-// Only schema-declared numeric fields promise JS numbers. Opaque JSON retains
-// its exact representation, including schema bounds and feature-owned values.
+/**
+ * Only schema-declared numeric fields promise JS numbers. Opaque JSON retains
+ * its exact representation, including schema bounds and feature-owned values.
+ */
 export function projectWireValue(check: WireCheck, value: unknown): unknown {
   return check.project ? check.project(value) : value;
 }
 
-// An allOf refinement can repeat its shared shape's bound; reporting that miss
-// twice would present one invalid field as two independent failures.
+/**
+ * An allOf refinement can repeat its shared shape's bound; reporting that miss
+ * twice would present one invalid field as two independent failures.
+ */
 export function distinctViolations(violations: readonly WireViolation[]): WireViolation[] {
   if (violations.length < 2) return [...violations];
   const seen = new Set<string>();
@@ -209,8 +213,10 @@ export function maxItems(most: number, contents: WireCheck): WireCheck {
   );
 }
 
-// JSON value equality ignores object order and number spelling, unlike the
-// exact byte identity retained for command recovery.
+/**
+ * JSON value equality ignores object order and number spelling, unlike the
+ * exact byte identity retained for command recovery.
+ */
 export function uniqueItems(): WireCheck {
   return (value, path, out) => {
     if (!Array.isArray(value)) return;

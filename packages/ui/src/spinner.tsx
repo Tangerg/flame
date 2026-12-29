@@ -5,7 +5,9 @@ import { spinnerVariants, type SpinnerVariants } from "./spinner.styles";
 export interface SpinnerProps
   extends Omit<ComponentPropsWithRef<"span">, "color">, SpinnerVariants {}
 
-// An unlabeled spinner is decorative: the busy control or region around it carries the status.
+/**
+ * An unlabeled spinner is decorative: the busy control or region around it carries the status.
+ */
 export function Spinner({ className, color, size, ...props }: SpinnerProps) {
   const id = useId();
   const labeled =

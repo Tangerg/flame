@@ -190,7 +190,9 @@ async function guarded<T>(path: string, action: () => Promise<T>): Promise<T> {
   }
 }
 
-// The durable marker prevents a replacement backend from controlling beside an orphaned engine.
+/**
+ * The durable marker prevents a replacement backend from controlling beside an orphaned engine.
+ */
 export class EngineOwnership {
   readonly #path: string;
   readonly #owner: string;

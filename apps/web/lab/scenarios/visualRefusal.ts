@@ -5,7 +5,7 @@ import type {
   Source,
 } from "@flame/runtime-client/wire";
 
-// A recorded response throws this to answer with a refusal instead of a result.
+/** A recorded response throws this to answer with a refusal instead of a result. */
 export class VisualRefusal extends Error {
   constructor(
     readonly code: keyof typeof PROBLEM_CODES,
@@ -25,8 +25,10 @@ export const visualPluginRefusal =
     throw new VisualRefusal("plugin_refused", message, true, { code, message, operation, source });
   };
 
-// The command took effect, but the client never hears of it until it looks the command up.
-// Without a value the lookup cannot tell either what became of it.
+/**
+ * The command took effect, but the client never hears of it until it looks the command up.
+ * Without a value the lookup cannot tell either what became of it.
+ */
 export class VisualLostReply extends Error {
   static checking(value: unknown) {
     let attempt = 0;

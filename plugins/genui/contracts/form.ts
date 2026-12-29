@@ -57,8 +57,10 @@ function form(model: DataModel) {
   return state;
 }
 
-// Only the closed source knows the defaults. The live draft may already
-// contain edits made while the answer was streaming.
+/**
+ * Only the closed source knows the defaults. The live draft may already
+ * contain edits made while the answer was streaming.
+ */
 export function sealDraft(model: DataModel, defaults: unknown) {
   form(model).defaults = captureJSONInput(defaults);
 }
@@ -81,8 +83,10 @@ export function bindFields(model: DataModel, node: ComponentNode) {
   return () => setValue(root, undefined);
 }
 
-// A browser can hold unfinished input while the model still holds the last
-// accepted value. Each editor owns just its own pending rejection.
+/**
+ * A browser can hold unfinished input while the model still holds the last
+ * accepted value. Each editor owns just its own pending rejection.
+ */
 export function rejectEdit(
   { dataContext, componentModel }: ComponentContext,
   discard: () => void,

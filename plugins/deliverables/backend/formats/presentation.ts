@@ -533,8 +533,10 @@ function reorderSlides(
   ]);
 }
 
-// Every identifier names the exact source revision; one revision applies the
-// whole set or none of it.
+/**
+ * Every identifier names the exact source revision; one revision applies the
+ * whole set or none of it.
+ */
 export async function editPresentation(
   archive: OfficePackage,
   operations: PresentationOperation[],

@@ -72,7 +72,9 @@ export function TextArea({
   );
 }
 
-// Its field marks a control disabled or invalid; one without a field says so itself.
+/**
+ * Its field marks a control disabled or invalid; one without a field says so itself.
+ */
 export function conditionOf(
   state: Pick<BaseField.Control.State, "disabled" | "valid">,
   props: Pick<ControlProps, "aria-disabled" | "aria-invalid" | "disabled">,

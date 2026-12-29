@@ -15,8 +15,10 @@ export function columnContent(column: Element): Element | null {
   return column.querySelector(":scope > [data-content]");
 }
 
-// Shows the numbers that lines have in the file they were cut from. Pierre's
-// attributes still address the rows of the text it was given.
+/**
+ * Shows the numbers that lines have in the file they were cut from. Pierre's
+ * attributes still address the rows of the text it was given.
+ */
 export function numberLines(
   column: HTMLElement,
   { start, end }: { start: number; end: number },
@@ -43,7 +45,7 @@ export function isDeletionColumn(column: Element): boolean {
   return column.hasAttribute("data-deletions");
 }
 
-// A row's number and its text, each a cell of its own.
+/** A row's number and its text, each a cell of its own. */
 export function indexedCells(column: Element): NodeListOf<Element> {
   return column.querySelectorAll("[data-line-index]");
 }
@@ -56,7 +58,7 @@ export function indexedLine(root: ParentNode, index: string): Element | null {
   return root.querySelector(`[data-code] [data-line][data-line-index="${CSS.escape(index)}"]`);
 }
 
-// Pierre numbers rows from 1 within the rendered text, not the source file.
+/** Pierre numbers rows from 1 within the rendered text, not the source file. */
 export function rowNumber(line: Element): number {
   return Number(line.getAttribute("data-line"));
 }

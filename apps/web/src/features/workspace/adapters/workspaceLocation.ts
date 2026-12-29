@@ -26,7 +26,7 @@ export function shownFolderVisit(
   return current?.id === target ? current : "expired";
 }
 
-// The Dock's own tab in the main pane. The Dock keeps its tabs and only takes more room.
+/** The Dock's own tab in the main pane. The Dock keeps its tabs and only takes more room. */
 export function dockFills({ view, dock, target }: AppLocation): boolean {
   return view !== null && view === dock && folderVisitId(target) === undefined;
 }

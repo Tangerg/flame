@@ -3,7 +3,7 @@ import { createContext, use } from "react";
 import { Icon, type IconGlyph } from "./font-scale";
 import type { IconSize } from "./icon-scale";
 
-// The host owns file recognition, including its language registry.
+/** The host owns file recognition, including its language registry. */
 export const FileIconContext = createContext<(path: string) => IconGlyph>(
   () => File,
 );

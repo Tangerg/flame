@@ -145,7 +145,7 @@ export interface RpcCallOptions<M extends WireMethodName = WireMethodName> {
   idempotencyNamespace?: string;
   realmCredential?: string;
   observe?: (result: WireResult<M>, request: WireParams<M>) => StreamObservation;
-  // Durable command admission must finish before transport can observe the request.
+  /** Durable command admission must finish before transport can observe the request. */
   beforeDispatch?: () => void;
 }
 

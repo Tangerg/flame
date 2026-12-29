@@ -1,7 +1,9 @@
 import type { METHODS as DECLARED } from "../package/io.github.tangerg.flame/contracts/methods.generated";
 
-// The Go contract owns these names. `satisfies` fails the build when a declared
-// version moves, so a method bump touches only this table.
+/**
+ * The Go contract owns these names. `satisfies` fails the build when a declared
+ * version moves, so a method bump touches only this table.
+ */
 export const METHODS = Object.freeze({
   add: "flame.memory/add.v3",
   delete: "flame.memory/delete.v3",

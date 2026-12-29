@@ -227,7 +227,7 @@ export function parseWorkspaceFileHref(href: string): FileRef | null {
   return { path, line, column: 0 };
 }
 
-// Prose references omit unspecified positions. A quoted range has explicit endpoints.
+/** Prose references omit unspecified positions. A quoted range has explicit endpoints. */
 export function formatFileRef(ref: FileRef, endLine?: number): string {
   if (ref.line <= 0 && endLine === undefined) return ref.path;
   const suffix =

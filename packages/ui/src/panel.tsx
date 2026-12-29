@@ -630,7 +630,9 @@ export interface PanelProps extends Omit<
   view?: string;
   bodyViewportRef?: Ref<HTMLDivElement>;
   bodyViewportLabelledBy?: string;
-  // A stable reading identity allows the body to follow its position through width changes.
+  /**
+   * A stable reading identity allows the body to follow its position through width changes.
+   */
   bodyScrollKey?: object;
   /**
    * The body fills the panel up to its edges and scrolls by itself. With

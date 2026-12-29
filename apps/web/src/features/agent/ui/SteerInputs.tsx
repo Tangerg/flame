@@ -39,8 +39,10 @@ const si = stylex.create({
   image: { blockSize: "18px", inlineSize: "auto", borderRadius: radius.sm },
 });
 
-// Accepted input waits here until the Runtime reports it entered model context;
-// from then on it is a user message in the transcript.
+/**
+ * Accepted input waits here until the Runtime reports it entered model context;
+ * from then on it is a user message in the transcript.
+ */
 export function SteerInputs() {
   const inputs = useAgentDependencies().view.useSteerInputs();
   if (inputs.length === 0) return null;

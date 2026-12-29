@@ -44,8 +44,10 @@ export function snakeCase(name: string): string {
     .toLowerCase();
 }
 
-// Model results spell every key in snake_case, so a path the model passes
-// names keys of the renamed view.
+/**
+ * Model results spell every key in snake_case, so a path the model passes
+ * names keys of the renamed view.
+ */
 export function snakeKeys(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(snakeKeys);
   if (!isJSONObject(value)) return value;

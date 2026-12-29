@@ -26,7 +26,7 @@ export function settleBeforeAbort<T>(
   });
 }
 
-// The timer owns only opening. An admitted stream keeps its parent's signal.
+/** The timer owns only opening. An admitted stream keeps its parent's signal. */
 export async function settleBeforeDeadline<T>(
   lifetime: AbortSignal,
   timeoutMs: number,

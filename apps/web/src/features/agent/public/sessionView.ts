@@ -39,7 +39,7 @@ export type ToolCall = Mutable<Omit<CapturedToolResult, "changes" | "range">> & 
 export interface Message {
   evidence?: Pick<Item, "id" | "historyId" | "evidenceDigest">;
   id: string;
-  // Sent from this window. The row drawn for it outlives the id the Runtime gives it later.
+  /** Sent from this window. The row drawn for it outlives the id the Runtime gives it later. */
   localId?: string;
   role: MessageRole;
   phase?: AgentMessagePhase;

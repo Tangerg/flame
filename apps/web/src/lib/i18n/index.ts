@@ -125,8 +125,10 @@ export function isMessageKey(key: string): key is MessageKey {
   return Object.hasOwn(en, key);
 }
 
-// Built-in contributions name a catalog message; installed packages supply text
-// they already localized.
+/**
+ * Built-in contributions name a catalog message; installed packages supply text
+ * they already localized.
+ */
 export type Label = MessageKey | { readonly text: string };
 
 export function labelText(label: Label, translate: Translate = t): string {

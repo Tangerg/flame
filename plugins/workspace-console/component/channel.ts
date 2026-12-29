@@ -69,8 +69,10 @@ const channelEvent = z.discriminatedUnion("type", [
 ]);
 type ConsoleEvent = z.infer<typeof channelEvent>;
 
-// Starting the surface includes launching its process. Only the first packet
-// can establish readiness, and terminal resumption requires its own token.
+/**
+ * Starting the surface includes launching its process. Only the first packet
+ * can establish readiness, and terminal resumption requires its own token.
+ */
 export function consoleEvents(surface: Surface, onStartupTimeout: () => void) {
   let ready = false;
   const startup = setTimeout(onStartupTimeout, 15_000);

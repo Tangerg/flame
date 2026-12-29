@@ -1,7 +1,9 @@
 const EXTERNAL_PROTOCOLS = new Set(["http:", "https:", "mailto:"]);
 
-// The Wails macOS webview has no new-window handler, so external web and mail
-// links do nothing unless the OS receives them. Browser keeps its native behavior.
+/**
+ * The Wails macOS webview has no new-window handler, so external web and mail
+ * links do nothing unless the OS receives them. Browser keeps its native behavior.
+ */
 export function installExternalLinks(
   document: Document,
   kind: "web" | "desktop",

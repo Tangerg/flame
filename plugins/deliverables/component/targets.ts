@@ -22,7 +22,7 @@ export const DELIVERABLES_VIEW = "deliverables";
 export const encodeTarget = (target: ViewTarget): string =>
   JSON.stringify(target);
 
-// A link is user input: anything else is not a target of this view.
+/** A link is user input: anything else is not a target of this view. */
 export function parseTarget(value: string): ViewTarget | undefined {
   try {
     return targetSchema.parse(JSON.parse(value));

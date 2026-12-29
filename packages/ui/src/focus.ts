@@ -6,8 +6,10 @@ import {
   type MouseEvent,
 } from "react";
 
-// Hidden, inert and aria-hidden subtrees are not presented to every user, so
-// focus must never land in one.
+/**
+ * Hidden, inert and aria-hidden subtrees are not presented to every user, so
+ * focus must never land in one.
+ */
 export function isConcealed(element: Element): boolean {
   return element.closest("[hidden], [inert], [aria-hidden='true']") !== null;
 }

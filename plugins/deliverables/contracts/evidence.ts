@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { FIELD_LIMITS, LIMITS } from "./limits";
 
-// Who recorded a review or a comment: the original invocation, not a name.
+/** Who recorded a review or a comment: the original invocation, not a name. */
 export const authorSchema = z.strictObject({
   origin: z.enum(["human", "model", "automatic"]),
   invocationId: z.string(),
@@ -83,7 +83,9 @@ const workbookTransferSchema = z.strictObject({
   }),
   cells: z.array(z.strictObject({ from: z.string(), to: z.string() })),
 });
-// Where the content of a revision comes from when its author did not write it.
+/**
+ * Where the content of a revision comes from when its author did not write it.
+ */
 export const processingSchema = z.union([
   copySchema,
   recalculationSchema,

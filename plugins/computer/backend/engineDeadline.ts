@@ -11,7 +11,7 @@ const CALL_MS = 120_000;
 
 const RESULT_MARGIN_MS = 30_000;
 
-// How long the engine may take for a call. js can ask for more time.
+/** How long the engine may take for a call. js can ask for more time. */
 export function callMilliseconds(
   tool: EngineTool,
   { timeout_ms: requested }: Record<string, unknown>,

@@ -24,7 +24,9 @@ interface ButtonGroupContext {
 
 export const ButtonGroupContext = createContext<ButtonGroupContext>({});
 
-// Only direct children inherit the group's dress; a button inside a child's popup keeps its own.
+/**
+ * Only direct children inherit the group's dress; a button inside a child's popup keeps its own.
+ */
 export const BUTTON_GROUP_CHILD = "__button_group_child";
 
 export interface ButtonGroupProps

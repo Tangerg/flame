@@ -31,7 +31,7 @@ export const FIND_APPEARANCE = `:host {
   --diffs-fg-search-match-current-override: var(--accent-foreground);
 }`;
 
-// Rows end on whole pixels, so no seam shows between the fills of two of them.
+/** Rows end on whole pixels, so no seam shows between the fills of two of them. */
 export const DIFF_APPEARANCE = `${PIERRE_APPEARANCE}
 :host {
   --diffs-line-height: round(var(--fs-code) * var(--leading-relaxed), 1px);

@@ -72,8 +72,10 @@ export type ComponentClient = FlameClient & {
   readonly componentMethods: readonly string[];
 };
 
-// A grant inherits the Runtime store, never the host's command scope.
-// Verify its exact source before exposing methods or opening its journal.
+/**
+ * A grant inherits the Runtime store, never the host's command scope.
+ * Verify its exact source before exposing methods or opening its journal.
+ */
 export async function connectComponentClient(
   transport: Transport,
   host: ServerCapabilities,

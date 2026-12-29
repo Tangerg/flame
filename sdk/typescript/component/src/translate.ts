@@ -42,10 +42,12 @@ export const localizedText = (
   locale: string,
 ): string => (translations && inLocale(translations, locale)) ?? text;
 
-// Mirrors the host i18next conventions: flat dotted keys, {{name}}
-// interpolation with numbers in the locale's digits (pass a string to keep a
-// value verbatim), _one/_other plural suffixes via Intl.PluralRules on
-// `count`, with en as reference and fallback.
+/**
+ * Mirrors the host i18next conventions: flat dotted keys, {{name}}
+ * interpolation with numbers in the locale's digits (pass a string to keep a
+ * value verbatim), _one/_other plural suffixes via Intl.PluralRules on
+ * `count`, with en as reference and fallback.
+ */
 export function createTranslator(
   catalogs: Catalogs,
   locale: string,

@@ -77,8 +77,10 @@ export function decisionValue(decision: CommandDecision): unknown {
   }
 }
 
-// Only an explicit absence permits a caller with the original intent to
-// consider another submission. A missing body never means absence.
+/**
+ * Only an explicit absence permits a caller with the original intent to
+ * consider another submission. A missing body never means absence.
+ */
 export async function inspectCommand(
   call: RpcClient["call"],
   method: JournalMethod,

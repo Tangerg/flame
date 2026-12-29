@@ -8,7 +8,9 @@ import { refusal } from "./refusal";
 
 type Upload = z.infer<typeof schemas.uploaded>;
 
-// Files that a person sends in parts, until an import takes the complete one.
+/**
+ * Files that a person sends in parts, until an import takes the complete one.
+ */
 export class Uploads {
   static readonly schema = [
     "CREATE TABLE uploads (id TEXT PRIMARY KEY, size INTEGER NOT NULL, sha256 TEXT NOT NULL)",

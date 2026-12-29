@@ -50,7 +50,7 @@ export interface WorkspaceFileReader {
   readonly pinned: boolean;
 }
 
-// Inspection history uses this instance until the tab closes.
+/** Inspection history uses this instance until the tab closes. */
 export interface WorkspaceDockTab {
   readonly viewId: string;
 }
@@ -143,8 +143,10 @@ export interface WorkspaceNavigationPort {
   useSettingsPaneTarget(): string | null;
   useViewTarget(id: string): string | null;
   useSettingsSourceViewId(): string | null;
-  // Capture before Settings hides the source. The returned callback prepares
-  // the focus handoff for a normal close of that same visit.
+  /**
+   * Capture before Settings hides the source. The returned callback prepares
+   * the focus handoff for a normal close of that same visit.
+   */
   registerSettingsFocusCapture(
     capture: (origin?: HTMLElement) => (() => void) | undefined,
   ): () => void;
@@ -159,7 +161,7 @@ export interface WorkspaceNavigationPort {
   resumeChatFromMaterial(showDock: boolean): boolean;
   openView(id: string, options?: WorkspaceViewOpen): void;
   replaceViewTarget(id: string, target: string | null): void;
-  // Calls the listener with each target the view is shown with, the current one first.
+  /** Calls the listener with each target the view is shown with, the current one first. */
   subscribeViewTarget(id: string, listener: (target: string) => void): () => void;
   viewHref(id: string, target?: string): string;
   viewReference(id: string, target: string): string;

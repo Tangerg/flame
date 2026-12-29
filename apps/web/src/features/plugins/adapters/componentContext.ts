@@ -8,8 +8,10 @@ import type {
 } from "@flame/component-sdk";
 import type { ComponentType, ReactNode } from "react";
 
-// Only the host sees the pre-admission inputs. NativeComponentMount projects
-// one captured target and its authorized operations into the actual export.
+/**
+ * Only the host sees the pre-admission inputs. NativeComponentMount projects
+ * one captured target and its authorized operations into the actual export.
+ */
 export type HostContext = WorkbenchContext & {
   readonly file?: Readonly<CapturedFile>;
   readonly toolResult?: Readonly<CapturedToolResult>;

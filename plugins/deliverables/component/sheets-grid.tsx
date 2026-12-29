@@ -37,7 +37,9 @@ export function inGrid(point: CellPoint) {
   );
 }
 
-// External view targets name a revision, but their object strings are untrusted.
+/**
+ * External view targets name a revision, but their object strings are untrusted.
+ */
 export function resolveCell<Sheet extends { id: string }>(
   { sheets }: { sheets: readonly Sheet[] },
   id: string,

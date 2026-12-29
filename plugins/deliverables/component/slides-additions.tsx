@@ -7,8 +7,10 @@ import type { Revision } from "./types";
 
 type Insert = (operations: unknown[], within?: SlideView) => void;
 
-// What an insertion added is selected once the editor shows the revision it
-// produced: the slide, or the element on the slide it was added to.
+/**
+ * What an insertion added is selected once the editor shows the revision it
+ * produced: the slide, or the element on the slide it was added to.
+ */
 export function useInsertion(
   live: {
     viewed: string;

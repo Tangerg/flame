@@ -79,7 +79,7 @@ export interface MessageDrafts {
   discard(messageId: string): ComposerDraft | undefined;
 }
 
-// The mounted editor owns the live document; the store keeps its checkpoint.
+/** The mounted editor owns the live document; the store keeps its checkpoint. */
 export interface ComposerEditor {
   readonly draftKey: string;
   readonly element: HTMLElement;
@@ -93,7 +93,7 @@ export interface ComposerStatePort {
   readonly messageDrafts: MessageDrafts;
   focus(): void;
   captureFocus(): () => void;
-  // Without an explicit target, capture only a selection still inside the editor.
+  /** Without an explicit target, capture only a selection still inside the editor. */
   captureEditorFocusReturn(target?: HTMLElement): (() => boolean) | null;
   registerFocusTarget(element: HTMLElement | null): () => void;
   registerFocusPresentation(present: ComposerFocusPresentation): () => void;
@@ -120,8 +120,10 @@ export interface ComposerStatePort {
   /** Hands over what was typed when the page turns from one conversation to another. */
   moveDraft(from: string, to: string): void;
   captureDraftRecovery(sessionId: string): ComposerDraftRecovery;
-  // The returned function adds to the draft that was current when it was
-  // captured and reports false once another draft has replaced it.
+  /**
+   * The returned function adds to the draft that was current when it was
+   * captured and reports false once another draft has replaced it.
+   */
   captureAddReference(): (reference: ComposerReference) => boolean;
   captureHeldReferences(): HeldReferences;
   useAttachments(side: "beforeEditor" | "afterEditor"): readonly ComposerAttachment[];

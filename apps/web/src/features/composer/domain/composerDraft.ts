@@ -112,8 +112,10 @@ function inputPart(attachment: ComposerAttachment): DraftPart {
   }
 }
 
-// The editor occupies one position in the original input. Later text blocks
-// remain editable attachments so references and images keep their meaning.
+/**
+ * The editor occupies one position in the original input. Later text blocks
+ * remain editable attachments so references and images keep their meaning.
+ */
 export class ComposerDraft {
   private static readonly EMPTY = new ComposerDraft(DraftContent.empty(), [], []);
 

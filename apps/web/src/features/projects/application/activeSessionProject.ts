@@ -7,8 +7,10 @@ import {
 import { useProjects } from "./projectQueries";
 
 export interface ActiveSessionProject {
-  // True while the conversation names a Project whose read has not arrived, so a
-  // consumer cannot fall back to its folder by mistake.
+  /**
+   * True while the conversation names a Project whose read has not arrived, so a
+   * consumer cannot fall back to its folder by mistake.
+   */
   pending: boolean;
   project?: { id: string; name: string };
 }

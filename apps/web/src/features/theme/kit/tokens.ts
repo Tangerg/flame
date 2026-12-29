@@ -21,7 +21,7 @@ export function inkTracksLadder(scheme: Scheme, ink: string): string {
   return `color-mix(in oklab, var(--foreground) max(0%, calc((var(--depth-step) - ${rest}) * ${INK_TRACKING})), ${ink})`;
 }
 
-// The percentage inkTracksLadder resolves to once --depth-step is depthStep(scheme, contrast).
+/** The percentage inkTracksLadder resolves to once --depth-step is depthStep(scheme, contrast). */
 export function inkTrackingMix(scheme: Scheme, contrast: number): number {
   const delta = depthPercent(scheme, contrast) - depthPercent(scheme, DEFAULT_CONTRAST);
   return Math.max(0, delta * INK_TRACKING);

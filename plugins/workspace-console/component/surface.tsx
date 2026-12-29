@@ -59,7 +59,7 @@ export const styles = {
   },
 } satisfies Record<string, CSSProperties>;
 
-// Finish the handoff only if the user hasn't moved to another control.
+/** Finish the handoff only if the user hasn't moved to another control. */
 export function useLaunchFocus(
   ready: boolean,
   input: () => HTMLElement | null | undefined,

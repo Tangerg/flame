@@ -17,8 +17,10 @@ import type {
   Source,
 } from "@flame/runtime-client/wire";
 import type { WorkspaceViewTitle } from "@/features/workspace/public/views";
-// Package ids namespace an installation's contributions, themes and diagnostics
-// so two packages cannot collide on one extension-point or selection id.
+/**
+ * Package ids namespace an installation's contributions, themes and diagnostics
+ * so two packages cannot collide on one extension-point or selection id.
+ */
 export const PACKAGE_ID_PREFIX = "package:";
 
 export function packageId(installationId: string): string {

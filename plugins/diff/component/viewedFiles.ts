@@ -46,7 +46,9 @@ const releasesByRuntime = new WeakMap<
   Map<string, { files: ViewedFileStore; sources: number }>
 >();
 
-// The summary action and reader are admitted separately within the same release.
+/**
+ * The summary action and reader are admitted separately within the same release.
+ */
 export function captureViewedFiles({
   component,
   runtimeIdentity,

@@ -65,8 +65,10 @@ export interface WireCallPath {
     params: WireParams<M>,
     signal?: AbortSignal,
   ): WireCallResult<M>;
-  // Realm control keeps recovery keys in the original loader. Resume tokens
-  // and grants must not be captured in the ordinary mutation journal.
+  /**
+   * Realm control keeps recovery keys in the original loader. Resume tokens
+   * and grants must not be captured in the ordinary mutation journal.
+   */
   callDirect: RpcClient["call"];
   queryJSON: RpcClient["callJSON"];
   dispatchCommand: CommandDispatch;

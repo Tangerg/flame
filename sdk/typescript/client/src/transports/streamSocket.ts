@@ -120,8 +120,10 @@ function connect(url: string, closed: () => void): StreamSocket {
   };
 }
 
-// A browser opens at most six HTTP/1.1 connections to one host and every open
-// stream keeps one of them. Transports to the same Runtime share this socket.
+/**
+ * A browser opens at most six HTTP/1.1 connections to one host and every open
+ * stream keeps one of them. Transports to the same Runtime share this socket.
+ */
 export function createStreamSocket(baseUrl: string): StreamSocket {
   const url = requireRuntimeEndpoint(baseUrl).replace(/^http/u, "ws") + HTTP_ENDPOINTS.streams.path;
   let connection: StreamSocket | undefined;

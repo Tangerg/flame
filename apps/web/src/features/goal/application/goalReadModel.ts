@@ -6,7 +6,7 @@ export type GoalReadModel = Pick<
   keyof GoalTarget | "author" | "objective" | "status" | "reason" | "actions" | "createdAt"
 >;
 
-// The Session shared-material path every Goal projection is published under.
+/** The Session shared-material path every Goal projection is published under. */
 export const GOAL_MATERIAL = "goal";
 
 export const GOAL_SLASH_COMMAND = "/goal";

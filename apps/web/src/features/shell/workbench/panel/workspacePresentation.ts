@@ -108,7 +108,7 @@ function dockPlacement({
   };
 }
 
-// Which view the workspace presents, and where: a main view wins over the dock.
+/** Which view the workspace presents, and where: a main view wins over the dock. */
 export function workspacePresentation({
   dock,
   workspaceMainViewId,

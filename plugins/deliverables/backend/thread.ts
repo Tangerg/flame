@@ -2,8 +2,10 @@ import { LIMITS } from "../contracts/limits";
 import type { ThreadMessage, ThreadValue } from "../contracts/capability";
 import { refusal } from "./refusal";
 
-// A comment thread owns its anchor, messages and status. Replies never change
-// the status; only an explicit resolve or reopen does.
+/**
+ * A comment thread owns its anchor, messages and status. Replies never change
+ * the status; only an explicit resolve or reopen does.
+ */
 export class Thread {
   readonly #value: ThreadValue;
 

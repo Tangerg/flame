@@ -45,7 +45,7 @@ export const readerStyles = stylex.create({
   },
 });
 
-// Focus that comes to the page by itself needs no outline around all of it.
+/** Focus that comes to the page by itself needs no outline around all of it. */
 export function focusReader(reader: HTMLElement | null): void {
   reader?.focus({ preventScroll: true, focusVisible: false });
 }

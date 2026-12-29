@@ -11,8 +11,10 @@ export function operationsOf(operationsJSON: string): unknown[] {
   return (parseJSON(operationsJSON) as { operations: unknown[] }).operations;
 }
 
-// Edits proposed for one revision. A person settles them once. Saving the draft
-// that took them over then names the revision that holds them.
+/**
+ * Edits proposed for one revision. A person settles them once. Saving the draft
+ * that took them over then names the revision that holds them.
+ */
 export class Suggestion {
   readonly #value: SuggestionValue;
 
@@ -46,8 +48,10 @@ export class Suggestion {
     return { ...value, status, chosen, settledAt };
   }
 
-  // A link describes an unchanged operation, never a best-effort match after a
-  // rebase.
+  /**
+   * A link describes an unchanged operation, never a best-effort match after a
+   * rebase.
+   */
   publish(
     revision: Revision,
     edits: readonly unknown[],

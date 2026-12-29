@@ -41,9 +41,11 @@ export function rowFields(items: readonly unknown[]) {
     );
 }
 
-// The SDK treats raw function results with a "value" or "peek" field as
-// signals. Publish JSON records as explicit snapshots so every field survives
-// both reactive evaluation and one-shot action resolution.
+/**
+ * The SDK treats raw function results with a "value" or "peek" field as
+ * signals. Publish JSON records as explicit snapshots so every field survives
+ * both reactive evaluation and one-shot action resolution.
+ */
 export function jsonResult(value: unknown) {
   return isJSONObject(value) ? signal(value) : value;
 }

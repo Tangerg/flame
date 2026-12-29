@@ -45,8 +45,10 @@ export interface TelemetrySnapshot {
   logs: LogRow[];
 }
 
-// Reads are detached from the client buffer. Both operations refuse after the
-// component lifetime ends; clearing never changes Runtime accounting.
+/**
+ * Reads are detached from the client buffer. Both operations refuse after the
+ * component lifetime ends; clearing never changes Runtime accounting.
+ */
 export interface ClientTelemetry {
   read(): TelemetrySnapshot;
   clear(): void;

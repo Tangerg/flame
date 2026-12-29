@@ -25,8 +25,10 @@ export interface EngineConfig {
   native?: NativeLaunch;
 }
 
-// The engine loads trusted services only for native execution, and its sky
-// service must be the wrapper that reports turns to the native lifecycle.
+/**
+ * The engine loads trusted services only for native execution, and its sky
+ * service must be the wrapper that reports turns to the native lifecycle.
+ */
 export interface NativeLaunch extends NativeConfig {
   wrapper: string;
   browserService?: string;
@@ -77,7 +79,9 @@ function environment(config: EngineConfig): Record<string, string> {
   return env;
 }
 
-// The transport owns the child group and bounded framing; the MCP SDK owns the protocol.
+/**
+ * The transport owns the child group and bounded framing; the MCP SDK owns the protocol.
+ */
 export class EngineProcess implements Transport {
   onclose?: Transport["onclose"];
   onerror?: Transport["onerror"];

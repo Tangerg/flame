@@ -14,7 +14,7 @@ const styles = stylex.create({
   label: { minWidth: 0 },
 });
 
-// A settled decision or a date reads as one quiet line on the reading edge, not as a rule.
+/** A settled decision or a date reads as one quiet line on the reading edge, not as a rule. */
 export function TranscriptMark({
   icon,
   intent = "neutral",

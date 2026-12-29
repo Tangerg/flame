@@ -63,7 +63,7 @@ interface SettingsState extends Snapshot {
   commands: ReadonlyMap<string, ActiveCommand>;
   probing: ReadonlyMap<string, AbortController>;
 }
-// What a draft, a command or its feedback is about.
+/** What a draft, a command or its feedback is about. */
 export const ADD = "add";
 export const IMPORT = "import";
 export const serverKey = (name: string) => `server:${name}`;

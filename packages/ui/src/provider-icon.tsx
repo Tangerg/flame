@@ -3,7 +3,7 @@ import { createContext, use } from "react";
 import { Icon, type IconGlyph } from "./font-scale";
 import type { IconSize } from "./icon-scale";
 
-// The host owns the marks of the providers it knows.
+/** The host owns the marks of the providers it knows. */
 export const ProviderGlyphContext = createContext<
   (provider: string) => IconGlyph
 >(() => Server);

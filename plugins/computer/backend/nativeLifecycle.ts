@@ -63,7 +63,9 @@ function request(value: unknown): {
   };
 }
 
-// Only the installed engine's trusted Sky worker can attest its native IPC acknowledgement.
+/**
+ * Only the installed engine's trusted Sky worker can attest its native IPC acknowledgement.
+ */
 export class NativeLifecycle {
   readonly #config: NativeConfig;
   readonly #ownership: EngineOwnership;

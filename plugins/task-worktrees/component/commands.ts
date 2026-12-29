@@ -42,7 +42,7 @@ export class TaskWorktreeCommands {
     return () => this.#listeners.delete(listener);
   };
 
-  // A refusal stops speaking once its reader has moved on.
+  /** A refusal stops speaking once its reader has moved on. */
   dismiss(): void {
     if (this.#state.phase === "failed") this.#publish({ phase: "idle" });
   }

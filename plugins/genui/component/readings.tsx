@@ -15,8 +15,10 @@ import { text, useDisplay, type Renderers } from "./display";
 
 export const tileInlineSize = "12em";
 
-// Format estimates at the display boundary. Exact decimal strings, record
-// keys, comparisons and the source table retain their original precision.
+/**
+ * Format estimates at the display boundary. Exact decimal strings, record
+ * keys, comparisons and the source table retain their original precision.
+ */
 export function readingText(value: unknown, locale: string, signed = false) {
   if (typeof value !== "number") return valueText(value);
   const rounded = Number.isInteger(value)

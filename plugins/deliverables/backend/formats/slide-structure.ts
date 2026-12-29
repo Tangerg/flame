@@ -63,8 +63,10 @@ export function reachableParts(archive: OfficePackage): Set<string> {
   return reached;
 }
 
-// Removes only parts this edit disconnected; parts an imported package never
-// reached remain untouched.
+/**
+ * Removes only parts this edit disconnected; parts an imported package never
+ * reached remain untouched.
+ */
 export function pruneParts(archive: OfficePackage, before: Set<string>): void {
   const after = reachableParts(archive);
   const removed = new Set([...before].filter((part) => !after.has(part)));

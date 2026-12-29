@@ -13,7 +13,9 @@ interface Annotation {
   readonly status: string;
 }
 
-// Keeps what people and agents note about deliverables without changing them.
+/**
+ * Keeps what people and agents note about deliverables without changing them.
+ */
 export class Annotations<T extends Annotation> {
   readonly #db: Database;
   readonly #table: string;

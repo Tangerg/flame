@@ -173,8 +173,10 @@ function arrayChoices(field: FieldDefinition<"array">): FieldChoice[] {
     : field.items.enum.map((value) => ({ value, label: value }));
 }
 
-// MCP spells a closed choice set as enum, enum with enumNames, oneOf or anyOf;
-// validation and the console read it through this one projection.
+/**
+ * MCP spells a closed choice set as enum, enum with enumNames, oneOf or anyOf;
+ * validation and the console read it through this one projection.
+ */
 export function fieldChoices(
   field: PrimitiveSchemaDefinition,
 ): FieldChoice[] | undefined {

@@ -53,8 +53,10 @@ export interface PendingComponentCommand {
   check(signal?: AbortSignal): Promise<{ evidence: CommandLookup; acknowledge?: () => void }>;
 }
 
-// The store owner can verify an earlier decision without resuming the
-// component, acquiring its capabilities, or exposing the command body.
+/**
+ * The store owner can verify an earlier decision without resuming the
+ * component, acquiring its capabilities, or exposing the command body.
+ */
 export function componentCommands(
   storage: MutationJournalStorage | undefined,
   scope: () => string | undefined,

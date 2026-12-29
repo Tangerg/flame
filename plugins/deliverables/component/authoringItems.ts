@@ -6,7 +6,7 @@ import {
 } from "../contracts/content";
 import type { DeliverablesState } from "./useDeliverables";
 
-// The part of the deliverables state this view reads.
+/** The part of the deliverables state this view reads. */
 export type AuthoringState = Pick<
   DeliverablesState,
   "blocked" | "run" | "selectRevision" | "selection" | "signal"
@@ -32,7 +32,7 @@ export interface ItemDraft {
   degrees: string;
 }
 
-// A cell or field item's text is its JSON value; the draft edits the value.
+/** A cell or field item's text is its JSON value; the draft edits the value. */
 export function itemDraftText(
   item: InspectionItem,
 ): Pick<ItemDraft, "text"> & Partial<Pick<ItemDraft, "valueType">> {

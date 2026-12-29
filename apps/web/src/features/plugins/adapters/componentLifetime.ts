@@ -1,6 +1,6 @@
 import { closeFailure, type Lifetime, type CloseOutcome } from "@frame/sdk";
 
-// Frame owns admission and settlement. The Runtime command owns its identity and retry.
+/** Frame owns admission and settlement. The Runtime command owns its identity and retry. */
 export function trackComponentWork<P extends Promise<unknown>>(
   lifetime: Lifetime,
   signal: AbortSignal,

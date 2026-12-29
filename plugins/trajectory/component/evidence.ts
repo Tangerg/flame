@@ -22,8 +22,10 @@ export interface RecordedPage {
   previous?: RecordedPage;
 }
 
-// A Trace and its annotations are frozen. Related entities are independent
-// reads and must never replace that evidence or determine page membership.
+/**
+ * A Trace and its annotations are frozen. Related entities are independent
+ * reads and must never replace that evidence or determine page membership.
+ */
 export async function recordedPage(
   runtime: SessionRuntime,
   sessionId: string,

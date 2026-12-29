@@ -24,7 +24,7 @@ function reveal(expanded: ReadonlySet<Disclosure>, key: Disclosure) {
   return next.add(key);
 }
 
-// The drawer and docked index mount separately but share the same browsing position.
+/** The drawer and docked index mount separately but share the same browsing position. */
 export function SidebarProvider({ children }: { children: ReactNode }) {
   const index = useWorkIndex();
   const shownProject = useShownProjectHome();

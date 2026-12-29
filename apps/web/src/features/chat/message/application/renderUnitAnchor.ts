@@ -5,7 +5,7 @@ export function itemBlockAnchor(messageId: string, itemId: string): string {
   return `${messageId}:t:${itemId}`;
 }
 
-// Grouping changes the navigation target, but not the identity of its first material.
+/** Grouping changes the navigation target, but not the identity of its first material. */
 export function renderUnitKey(messageId: string, unit: MessageRenderUnit): string {
   if (unit.kind === "wave" && unit.units[0]) return renderUnitKey(messageId, unit.units[0]);
   if (unit.kind === "toolGroup") return itemBlockAnchor(messageId, unit.tools[0]?.id ?? "0");

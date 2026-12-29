@@ -247,7 +247,7 @@ function recordedSession(id: string, workspaceId: string, title: string, at: str
 
 const PATCH_REF = "visual-fork-";
 
-// The recorded Runtime's worktrees, with the refusals its own rules give.
+/** The recorded Runtime's worktrees, with the refusals its own rules give. */
 export function visualCheckout(workspaceId: string): Checkout {
   return {
     workspaceId,
