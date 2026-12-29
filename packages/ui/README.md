@@ -159,6 +159,7 @@ promise settles.
 | Enter a folder or choose a known one                 | `FolderField`                                                                                         | Field label, exact paths, editable value and any validation error                       |
 | Write what is often the same                         | `SuggestField`, or `TimeField` for a time of day                                                      | The texts to offer                                                                      |
 | Offer exact color values for copying                 | `ColorSample`                                                                                         | Color name, one hexadecimal value and copy labels                                       |
+| Change matching switches across records              | `SwitchMatrix`                                                                                        | Identify each record and name both axes for each switch                                 |
 | Turn a setting on or off                             | `SettingSwitch`                                                                                       | Value, optional action, failure message and the promise for a pending change            |
 | Choose a theme by its colors                         | `ThemeChoice`                                                                                         | Theme options, preview colors and search wording                                        |
 | Choose a color                                       | `ColorField`                                                                                          | Which colors are accepted, what they apply to and wording                               |
@@ -347,6 +348,14 @@ For settings that apply at once, use `SettingChoice` for one choice. Use
 `segmented` to keep a few short options in view. Otherwise it uses `Select`,
 including search for a growing list. Give it the setting's focus ref to reach
 the chosen segment or the select trigger from search.
+
+Use `SwitchMatrix` for the same independent switches on a list of records.
+`identify` supplies a stable row id, its title and optional metadata or
+description. Name each column once. Its label moves beside each switch when
+the columns no longer fit. Give `control` a localized label for the action
+and record together. Return a pending change from `onCheckedChange` so the
+other switches stay available and only this one waits. Keep its checked
+value and any refusal or recovery with the owner of the setting.
 
 Use `SettingSwitch` for a named on/off setting. A separate action such as
 a preview can sit beside it. The name stays next to the switch at narrow
@@ -1072,10 +1081,7 @@ and stays in view while the others scroll sideways. Pass `fluid` when that name
 is a sentence, and `bar` when the rows share one scale that a glance should
 compare. Values that differ by orders of magnitude read better as numbers.
 A `Table.Cell` with `control` holds a switch or a button in line with that name.
-When all values are switches, use `layout="controls"`. Put the column name
-inside each switch in a `Table.ControlLabel`. In a narrow table the switches
-move below the row name and show these labels. Give each switch an accessible
-name that identifies both its row and its action.
+When all values are independent switches, use `SwitchMatrix`.
 
 `useTableSort` orders the rows and tells each `Table.Column` how they are
 sorted. Call it above any condition that hides the table, so the order survives

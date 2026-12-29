@@ -16,17 +16,14 @@ import type { MutationPromise } from "@flame/runtime-client";
 import type { Topic } from "@flame/runtime-client/wire";
 import { Wrench } from "@flame/icons/react";
 import {
-  Disclosure,
   ListRow,
   Notice,
   PanelSection,
   SearchList,
-  RecordExcerpt,
+  RecordDisclosure,
   RecordGroup,
   RecordMeta,
-  RecordSummary,
-  Switch,
-  Table,
+  SwitchMatrix,
 } from "@flame/ui";
 import { en } from "./locales/en";
 import { zh } from "./locales/zh";
@@ -265,83 +262,44 @@ function SourceRow({
   const off = tools.filter(({ enabled }) => !enabled).length;
   return (
     <ListRow>
-      <Disclosure
+      <RecordDisclosure
         key={String(isFound)}
         defaultOpen={isFound}
-        summary={
-          <RecordSummary
-            title={title}
-            status={
-              <RecordMeta>
-                <span>{t("count", { count: tools.length })}</span>
-                {off > 0 && <span>{t("off", { count: off })}</span>}
-              </RecordMeta>
-            }
-          />
+        title={title}
+        status={
+          <RecordMeta>
+            <span>{t("count", { count: tools.length })}</span>
+            {off > 0 && <span>{t("off", { count: off })}</span>}
+          </RecordMeta>
         }
       >
-        <Table label={t("label", { source: title })} layout="controls">
-          <Table.Header>
-            <Table.Column isRowHeader>{t("tool")}</Table.Column>
-            {COLUMNS.map((name) => (
-              <Table.Column key={name}>{t(name)}</Table.Column>
-            ))}
-          </Table.Header>
-          <Table.Body>
-            {tools.map((tool) => (
-              <ToolRow key={tool.name} tool={tool} switches={switches} t={t} />
-            ))}
-          </Table.Body>
-        </Table>
-      </Disclosure>
-    </ListRow>
-  );
-}
-
-function ToolRow({
-  tool,
-  switches: { unsettled, turn, control },
-  t,
-}: {
-  tool: OfferedTool;
-  switches: Switches;
-  t: Translate;
-}) {
-  const title = titleOf(tool);
-  return (
-    <Table.Row>
-      <Table.RowHeader fluid>
-        <RecordSummary
-          title={title}
-          status={
-            words(title) !== words(tool.name) && (
-              <RecordMeta>{tool.name}</RecordMeta>
-            )
-          }
-          description={
-            tool.description && (
-              <RecordExcerpt>{tool.description}</RecordExcerpt>
-            )
-          }
+        <SwitchMatrix
+          label={t("label", { source: title })}
+          name={t("tool")}
+          rows={tools}
+          identify={(tool) => {
+            const title = titleOf(tool);
+            return {
+              id: tool.name,
+              title,
+              meta: words(title) !== words(tool.name) ? tool.name : undefined,
+              description: tool.description,
+            };
+          }}
+          columns={COLUMNS.map((id) => ({ id, label: t(id) }))}
+          control={(tool, name) => {
+            const key = switchKey(name, tool);
+            const phase = switches.unsettled.get(key)?.phase;
+            return {
+              ref: (element) => switches.control(key, element),
+              label: t(`${name}.aria`, { tool: titleOf(tool) }),
+              checked: SWITCHES[name].isOn(tool),
+              disabled: phase !== undefined && phase !== "refused",
+              onCheckedChange: (on) => switches.turn(name, tool, on),
+            };
+          }}
         />
-      </Table.RowHeader>
-      {COLUMNS.map((name) => {
-        const key = switchKey(name, tool);
-        const phase = unsettled.get(key)?.phase;
-        return (
-          <Table.Cell key={name} control>
-            <Switch
-              ref={(element) => control(key, element)}
-              aria-label={t(`${name}.aria`, { tool: title })}
-              checked={SWITCHES[name].isOn(tool)}
-              disabled={phase !== undefined && phase !== "refused"}
-              onCheckedChange={(on) => turn(name, tool, on)}
-            >
-              <Table.ControlLabel>{t(name)}</Table.ControlLabel>
-            </Switch>
-          </Table.Cell>
-        );
-      })}
-    </Table.Row>
+      </RecordDisclosure>
+    </ListRow>
   );
 }

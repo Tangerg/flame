@@ -1277,6 +1277,23 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationSettings").then((module) => ({ default: module.SettingSwitchExample })),
   },
   {
+    id: "switch-matrix",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "SwitchMatrix", "zh-CN": "开关矩阵 SwitchMatrix" },
+    summary: {
+      en: "Change one day at a time. Narrow the preview to see each day beside its switch.",
+      "zh-CN": "分别调整周六和周日的停靠站。收窄预览，查看每个开关旁的星期。",
+    },
+    group: groups.composition,
+    source: "packages/ui/src/switch-matrix.tsx",
+    width: READING_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.editable, views.pending, views.disabled],
+    load: () =>
+      import("./foundationSettings").then((module) => ({ default: module.SwitchMatrixExample })),
+  },
+  {
     id: "setting-field",
     kind: "component",
     panel: "foundation",

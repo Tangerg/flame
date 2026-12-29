@@ -537,6 +537,7 @@ export {
   type SortDirection,
   type TableProps,
 } from "./table";
+export { SwitchMatrix, type SwitchMatrixProps } from "./switch-matrix";
 export { ReportTable, type ReportTableProps } from "./report-table";
 export { TableReader, type TableReaderProps } from "./table-reader";
 export {

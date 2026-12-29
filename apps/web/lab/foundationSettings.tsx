@@ -7,6 +7,7 @@ import {
   SettingGroup,
   SettingSwitch,
   Switch,
+  SwitchMatrix,
 } from "@flame/ui";
 import { foundationMessages } from "./foundationMessages";
 import { foundationViews as views } from "./foundationVariants";
@@ -67,6 +68,63 @@ export function SettingChoiceExample({ variant, locale, observe }: LabExamplePro
       onValueChange={(value) => {
         setMonth(value);
         observe("month", value);
+      }}
+    />
+  );
+}
+
+export function SwitchMatrixExample({ locale, variant, observe }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const [changes, setChanges] = useState<Record<string, boolean>>({});
+  const labels = { saturday: copy.editSat, sunday: copy.editSun };
+  return (
+    <SwitchMatrix
+      label={copy.flowRoute}
+      name={copy.stopName}
+      rows={[
+        {
+          id: "pier",
+          title: copy.flowDock,
+          description: copy.flowDockNote,
+          saturday: true,
+          sunday: false,
+        },
+        {
+          id: "mill",
+          title: copy.flowMill,
+          description: copy.flowMillNote,
+          saturday: false,
+          sunday: true,
+        },
+        {
+          id: "lake",
+          title: copy.flowLake,
+          description: copy.flowLakeNote,
+          saturday: true,
+          sunday: true,
+        },
+      ]}
+      identify={(stop) => stop}
+      columns={[
+        { id: "saturday", label: labels.saturday },
+        { id: "sunday", label: labels.sunday },
+      ]}
+      control={(stop, day) => {
+        const key = `${stop.id}.${day}`;
+        return {
+          label: `${stop.title} · ${labels[day]}`,
+          checked: changes[key] ?? stop[day],
+          disabled: variant === views.disabled.id && stop.id === "mill",
+          onCheckedChange: (checked) => {
+            const apply = () => {
+              setChanges((current) => ({ ...current, [key]: checked }));
+              observe("change", `${key} ${checked}`);
+            };
+            if (variant === views.pending.id)
+              return new Promise<void>((resolve) => setTimeout(resolve, 2000)).then(apply);
+            apply();
+          },
+        };
       }}
     />
   );
