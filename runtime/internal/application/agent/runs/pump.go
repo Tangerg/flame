@@ -43,13 +43,8 @@ type segmentPump struct {
 	routes    *executorRoutes
 	publisher treePublisher
 
-	childStarts          map[string]*managedChildStart
+	childStarts          map[string]*childStart
 	deferredRootTerminal ExecutionFact
-}
-
-type managedChildStart struct {
-	prepared *preparedChildStart
-	outcome  ChildRunStartOutcome
 }
 
 func (s *segmentPump) run() {
@@ -63,21 +58,21 @@ func (s *segmentPump) run() {
 	}
 }
 
-func refuseAfterFinish(payload executorPayload) {
+func refuseEvent(payload executorPayload, cause error) {
 	switch pending := payload.(type) {
 	case executionFactCommit:
-		pending.complete(CallAdmission{}, ErrFinished)
-	case ChildRunReservationRequest:
-		if claimed, ok := pending.claim(); ok {
-			claimed.refuse(ErrFinished)
+		pending.complete(CallAdmission{}, cause)
+	case childRunReservationRequest:
+		if claimed, ok := pending.exchange.claim(); ok {
+			claimed.settle(ChildRunBinding{}, cause)
 		}
 	}
 }
 
 // A rejected write still yields the executor's settlement; stopping here would
 // tear down the only source able to report it.
-func (s *segmentPump) commitAuthoritative(member ExecutorMember, commit executionFactCommit) bool {
-	admission, err := s.handleAuthoritativeFact(member, commit.fact)
+func (s *segmentPump) commitAuthoritative(memberID string, commit executionFactCommit) bool {
+	admission, err := s.handleAuthoritativeFact(memberID, commit.fact)
 	commit.complete(admission, err)
 	if err == nil && s.routes.root.boundary.closed() {
 		// Scope still has to acknowledge its Exit append and close the
@@ -92,18 +87,23 @@ func (s *segmentPump) processEvent(event ExecutorEvent) bool {
 	s.owner.observation.Lock()
 	defer s.owner.observation.Unlock()
 	if s.routes.root.boundary.closed() {
-		refuseAfterFinish(event.Payload)
+		refuseEvent(event.Payload, ErrFinished)
 		return true
 	}
-	if request, reserving := event.Payload.(ChildRunReservationRequest); reserving {
-		return s.handleChildRunReservation(event, request)
-	}
 	if err := event.Validate(); err != nil {
+		refuseEvent(event.Payload, err)
 		s.fail(err)
 		return false
 	}
+	if request, reserving := event.Payload.(childRunReservationRequest); reserving {
+		if claimed, ok := request.exchange.claim(); ok {
+			binding, err := s.reserveChild(event.MemberID, request)
+			claimed.settle(binding, err)
+		}
+		return true
+	}
 	if commit, authoritative := event.Payload.(executionFactCommit); authoritative {
-		return s.commitAuthoritative(event.Member, commit)
+		return s.commitAuthoritative(event.MemberID, commit)
 	}
 	if barrier, interrupted := event.Payload.(TreeInterrupted); interrupted {
 		return s.handleTreeBarrier(event, barrier)
@@ -121,7 +121,7 @@ func (s *segmentPump) processEvent(event ExecutorEvent) bool {
 		s.fail(errors.New("runs: tool result publication requires a commit receipt"))
 		return false
 	}
-	keep, err := s.handleExecutionFact(event.Member, executionFact)
+	keep, err := s.handleExecutionFact(event.MemberID, executionFact)
 	if err != nil {
 		s.fail(err)
 		return false
@@ -129,87 +129,31 @@ func (s *segmentPump) processEvent(event ExecutorEvent) bool {
 	return keep
 }
 
-func (s *segmentPump) handleChildRunReservation(
-	event ExecutorEvent,
-	request ChildRunReservationRequest,
-) bool {
-	if err := event.Validate(); err != nil {
-		if claimed, ok := request.claim(); ok {
-			claimed.refuse(err)
-		}
-		s.fail(err)
-		return false
-	}
-	if err := request.validate(); err != nil {
-		s.fail(err)
-		return false
-	}
-	claimed, ok := request.claim()
-	if !ok {
-		return true
-	}
-	if existing := s.childStarts[event.Member.MemberID]; existing != nil {
-		if existing.prepared.member != event.Member {
-			err := fmt.Errorf("runs: child member %q repeated a different start reservation", event.Member.MemberID)
-			claimed.refuse(err)
-			return true
-		}
-		claimed.grant(existing.prepared.reservation.Binding())
-		return true
-	}
-	if s.activeChildReservations(event.Member.ParentID) >= MaxActiveChildRuns {
-		claimed.refuse(errors.New("runs: active child run limit reached"))
-		return true
-	}
-	prepared, err := s.segments.prepareChildStart(
-		s.spec, s.routes, event.Member,
-	)
-	if err == nil {
-		err = s.segments.childStarts.ReserveChildRunStart(s.ownerCtx, prepared.reservation)
-	}
-	if err != nil {
-		claimed.refuse(err)
-		return true
-	}
-	if s.childStarts == nil {
-		s.childStarts = make(map[string]*managedChildStart)
-	}
-	s.childStarts[event.Member.MemberID] = &managedChildStart{prepared: prepared}
-	claimed.grant(prepared.reservation.Binding())
-	return true
-}
-
-func (s *segmentPump) abortPreparedChildStart(prepared *preparedChildStart) {
-	if prepared == nil {
-		return
-	}
+func (s *segmentPump) abortChildStart(reservation ChildRunStartReservation) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(s.ownerCtx), runCleanupTimeout)
 	defer cancel()
-	recordRunCleanupError(ctx, s.segments.childStarts.AbortChildRunStart(ctx, prepared.reservation))
+	recordRunCleanupError(ctx, s.segments.childStarts.AbortChildRunStart(ctx, reservation))
 }
 
-func (s *segmentPump) authoritativeRoute(member ExecutorMember, fact ExecutionFact) (*executorRoute, error) {
-	route, err := s.routes.resolve(member)
+func (s *segmentPump) authoritativeRoute(memberID string, fact ExecutionFact) (*executorRoute, error) {
+	route, err := s.routes.resolve(memberID)
 	if err != nil {
 		return nil, err
 	}
 	if prepared, ok := fact.(ToolCallPrepared); ok {
-		if err := prepared.Context.ValidateOwnership(s.routes.root.member.MemberID, s.spec.SessionID); err != nil {
+		if err := prepared.Context.ValidateOwnership(s.routes.root.memberID, s.spec.SessionID); err != nil {
 			return nil, err
 		}
-	}
-	if route.reducer == nil {
-		return nil, fmt.Errorf("runs: admitted child run %q has no segment reducer", route.runID)
 	}
 	return route, nil
 }
 
-func (s *segmentPump) handleAuthoritativeFact(member ExecutorMember, fact ExecutionFact) (CallAdmission, error) {
+func (s *segmentPump) handleAuthoritativeFact(memberID string, fact ExecutionFact) (CallAdmission, error) {
 	var admission CallAdmission
 	if tree, ok := fact.(ExecutionTreeSettled); ok {
 		return admission, s.commitExecutionTree(tree)
 	}
-	route, err := s.authoritativeRoute(member, fact)
+	route, err := s.authoritativeRoute(memberID, fact)
 	if err != nil {
 		return admission, err
 	}
@@ -246,7 +190,8 @@ func (s *segmentPump) handleAuthoritativeFact(member ExecutorMember, fact Execut
 		if !ok {
 			return admission, fmt.Errorf("runs: committed tool %q has no open item", call)
 		}
-		admission.ToolItem = item
+		admission.memberID = route.memberID
+		admission.toolItem = item
 	}
 	// A stop is registered before its asynchronous delivery to Scope.
 	admission.stop = s.segments.registry.cancellation(route.runID, s.spec.RunID)
@@ -254,7 +199,7 @@ func (s *segmentPump) handleAuthoritativeFact(member ExecutorMember, fact Execut
 }
 
 func (s *segmentPump) handleTreeBarrier(event ExecutorEvent, barrier TreeInterrupted) bool {
-	root, err := s.routes.resolve(event.Member)
+	root, err := s.routes.resolve(event.MemberID)
 	if err != nil {
 		s.fail(err)
 		return false
@@ -270,13 +215,10 @@ func (s *segmentPump) handleTreeBarrier(event ExecutorEvent, barrier TreeInterru
 	return root.boundary != boundaryParked
 }
 
-func (s *segmentPump) handleExecutionFact(member ExecutorMember, executionFact ExecutionFact) (bool, error) {
-	route, err := s.routes.resolve(member)
+func (s *segmentPump) handleExecutionFact(memberID string, executionFact ExecutionFact) (bool, error) {
+	route, err := s.routes.resolve(memberID)
 	if err != nil {
 		return false, err
-	}
-	if route.reducer == nil {
-		return false, fmt.Errorf("runs: admitted child run %q has no segment reducer", route.runID)
 	}
 	if route == s.routes.root {
 		if s.deferredRootTerminal != nil {
@@ -360,19 +302,4 @@ func engineEventEndsSegment(event ExecutionFact) bool {
 	default:
 		return false
 	}
-}
-
-func (s *segmentPump) activeChildReservations(parentID string) int {
-	count := 0
-	for _, route := range s.routes.byMember {
-		if route.member.ParentID == parentID && !route.boundary.closed() {
-			count++
-		}
-	}
-	for _, child := range s.childStarts {
-		if child.prepared.member.ParentID == parentID && child.outcome == "" {
-			count++
-		}
-	}
-	return count
 }

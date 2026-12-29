@@ -160,14 +160,15 @@ func (canceledRunRefusal) drop(t *testing.T, home string) {
 func holdCommitReply(t *testing.T, home, trigger string) (*persistence.Bundle, <-chan struct{}, func()) {
 	t.Helper()
 	committed, release := make(chan struct{}), make(chan struct{})
-	stores := interceptCommit(t, home, trigger, func(context.Context) {
+	stores := interceptCommit(t, home, trigger, func(context.Context, func() error) error {
 		close(committed)
 		<-release
+		return nil
 	})
 	return stores, committed, sync.OnceFunc(func() { close(release) })
 }
 
-func interceptCommit(t *testing.T, home, trigger string, reply func(context.Context)) *persistence.Bundle {
+func interceptCommit(t *testing.T, home, trigger string, reply func(context.Context, func() error) error) *persistence.Bundle {
 	t.Helper()
 	var written atomic.Bool
 	if err := modernsqlite.RegisterScalarFunction("test_note_held_write", 0,
@@ -194,7 +195,9 @@ func interceptCommit(t *testing.T, home, trigger string, reply func(context.Cont
 			return err
 		})
 		if observed && err == nil {
-			first.Do(func() { reply(ctx) })
+			first.Do(func() {
+				err = reply(ctx, func() error { return transact(ctx, write) })
+			})
 		}
 		return err
 	}

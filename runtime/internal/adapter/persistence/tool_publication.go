@@ -41,10 +41,10 @@ func (db *database) toolPublication(ctx context.Context, sessionID identity.Sess
 }
 
 // A retained execution tree can outlive the Segment that produced a result.
-func (s *ExecutorCheckpointStore) PublishedResult(ctx context.Context, sessionID identity.SessionID, callID string) (scoperun.Digest, bool, error) {
-	return scopedPair(ctx, s.db.read, func(ctx context.Context) (scoperun.Digest, bool, error) {
-		publication, found, err := s.db.toolPublication(ctx, sessionID, callID)
-		return publication.digest, found, err
+func (s *ExecutorCheckpointStore) ResultPublished(ctx context.Context, sessionID identity.SessionID, callID string) (bool, error) {
+	return scopedValue(ctx, s.db.read, func(ctx context.Context) (bool, error) {
+		_, found, err := s.db.toolPublication(ctx, sessionID, callID)
+		return found, err
 	})
 }
 

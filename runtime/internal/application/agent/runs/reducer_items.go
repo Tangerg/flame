@@ -195,26 +195,6 @@ func (r *reducer) openToolItemID(callID string) (identity.ItemID, bool) {
 	return ref.item.ID(), true
 }
 
-func (r *reducer) spawningItem(sourceCallID string) (transcript.Item, error) {
-	if sourceCallID == "" {
-		return transcript.Item{}, errors.New("source call id is required")
-	}
-	var match *openTool
-	for _, candidate := range r.tools {
-		if candidate.sourceCallID != sourceCallID {
-			continue
-		}
-		if match != nil {
-			return transcript.Item{}, fmt.Errorf("source call %q identifies multiple open tool items", sourceCallID)
-		}
-		match = candidate
-	}
-	if match == nil {
-		return transcript.Item{}, fmt.Errorf("source call %q has no open tool item", sourceCallID)
-	}
-	return match.item, nil
-}
-
 func (r *reducer) streamToolOutput(e ToolOutputDelta) (reduction, error) {
 	ref, ok := r.tools[e.CallID]
 	if !ok {

@@ -100,18 +100,6 @@ func scanPending(row scanRow) (runs.Pending, error) {
 	return pending, nil
 }
 
-func (s *InterruptStore) Delete(ctx context.Context, runID identity.RunID) error {
-	return s.db.write(ctx, func(ctx context.Context) error {
-		if err := validateResource("delete interrupt", runID); err != nil {
-			return err
-		}
-		if _, err := s.db.connection(ctx).ExecContext(ctx, `DELETE FROM interrupts WHERE root_run_id = ?`, runID); err != nil {
-			return fmt.Errorf("persistence: delete interrupt: %w", err)
-		}
-		return nil
-	})
-}
-
 func (s *InterruptStore) RequestIndex(ctx context.Context, filter sessions.RequestFilter, after *sessions.RequestPosition, limit int) ([]sessions.RequestPosition, error) {
 	return scopedValue(ctx, s.db.read, func(ctx context.Context) ([]sessions.RequestPosition, error) {
 		query := `SELECT i.root_run_id,h.item_id,h.occurred_at FROM interrupts i

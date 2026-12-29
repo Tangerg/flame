@@ -84,23 +84,14 @@ func (r *Recovery) readRecoveryTree(ctx context.Context, rootID identity.RunID, 
 	return tree, nil
 }
 
-func (r *Recovery) planTree(ctx context.Context, tree recoveryTree, at time.Time) (recoveryTreeOutcome, error) {
-	root := tree.root
-	loss := run.LossRestart
-	if tree.pending != nil {
-		sess, err := r.store.SessionByID(ctx, root.SessionID())
-		if err != nil {
-			return nil, fmt.Errorf("runs: load recovery session %q: %w", root.SessionID(), err)
-		}
-		reason, lost, err := parkedTreeLoss(ctx, tree.activeTree, *tree.pending, sess, r.store, r.waiting)
-		if err != nil {
-			return nil, err
-		}
-		if !lost {
-			return preservedRecoveryTree{session: root.SessionID()}, nil
-		}
-		loss = reason
+func (r *Recovery) treeLoss(ctx context.Context, tree recoveryTree) (run.LossReason, bool, error) {
+	if tree.pending == nil {
+		return run.LossRestart, true, nil
 	}
-	ending := run.Lost{Loss: run.Loss{Reason: loss}}
-	return tree.terminate(ctx, r.store, ending, at, tree.items, tree.attempts)
+	id := tree.root.SessionID()
+	sess, err := r.store.SessionByID(ctx, id)
+	if err != nil {
+		return "", false, fmt.Errorf("runs: load recovery session %q: %w", id, err)
+	}
+	return parkedTreeLoss(ctx, tree.activeTree, *tree.pending, sess, r.store, r.waiting)
 }

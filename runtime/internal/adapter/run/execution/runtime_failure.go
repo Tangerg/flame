@@ -33,15 +33,14 @@ func (i *interactionSession) publishRuntimeFailure(cause error) error {
 		return err
 	}
 	for _, owner := range i.runtimeFailureOwners(inspection) {
-		member, found := i.executorMemberByProcessID(owner)
-		if !found || i.state.projectedDelegate(owner) {
+		if i.state.projectedDelegate(owner) {
 			continue
 		}
 		failure, classified := i.modelFailures.lookup(owner)
 		if !classified || i.lifetime.execution.Err() != nil {
 			failure = run.Failure{Kind: run.FailureInternal, Detail: run.Diagnostic(cause)}
 		}
-		if err := i.commitFact(ctx, member, runs.NewSegmentEnded(run.Failed{Failure: failure}, 0).WithUnknownCalls(unknown)); err != nil {
+		if err := i.commitFact(ctx, owner.String(), runs.NewSegmentEnded(run.Failed{Failure: failure}, 0).WithUnknownCalls(unknown)); err != nil {
 			return err
 		}
 		i.modelFailures.forget(owner)

@@ -80,7 +80,7 @@ func (m *managedDelegateCall) toolStart() runs.ToolCallStarted {
 
 // Scope retains the admitted child, so continuation cannot obtain this start from
 // admitProcess again.
-func (i *interactionSession) continuedDelegateTools() []runs.ExecutorEvent {
+func (i *interactionSession) continuedDelegateTools() ([]runs.ExecutorEvent, error) {
 	i.state.mu.Lock()
 	var canceled scoperun.ProcessID
 	switch i.state.boundary {
@@ -89,7 +89,7 @@ func (i *interactionSession) continuedDelegateTools() []runs.ExecutorEvent {
 		canceled = i.state.subtree.control.Target
 	default:
 		i.state.mu.Unlock()
-		return nil
+		return nil, nil
 	}
 	children := maps.Clone(i.state.delegateChildren)
 	i.state.mu.Unlock()
@@ -99,8 +99,8 @@ func (i *interactionSession) continuedDelegateTools() []runs.ExecutorEvent {
 		retired[canceled] = struct{}{}
 	}
 	type reopenedTool struct {
-		member runs.ExecutorMember
-		start  runs.ToolCallStarted
+		memberID string
+		start    runs.ToolCallStarted
 	}
 	var reopened []reopenedTool
 	for _, managed := range children {
@@ -115,11 +115,15 @@ func (i *interactionSession) continuedDelegateTools() []runs.ExecutorEvent {
 		finished, start := managed.parentToolFinished, managed.toolStart()
 		managed.mu.Unlock()
 		if !finished {
-			reopened = append(reopened, reopenedTool{member: i.executorMember(parent), start: start})
+			owner, found := i.memberOwner(parent)
+			if !found {
+				return nil, fmt.Errorf("execution: resumed delegate call has no owner for %s", parent)
+			}
+			reopened = append(reopened, reopenedTool{memberID: owner.String(), start: start})
 		}
 	}
 	slices.SortFunc(reopened, func(left, right reopenedTool) int {
-		if parent := strings.Compare(left.member.MemberID, right.member.MemberID); parent != 0 {
+		if parent := strings.Compare(left.memberID, right.memberID); parent != 0 {
 			return parent
 		}
 		if call := cmp.Compare(left.start.ModelCallSequence, right.start.ModelCallSequence); call != 0 {
@@ -129,9 +133,9 @@ func (i *interactionSession) continuedDelegateTools() []runs.ExecutorEvent {
 	})
 	events := make([]runs.ExecutorEvent, len(reopened))
 	for index, value := range reopened {
-		events[index] = runs.ExecutorEvent{Member: value.member, Payload: value.start}
+		events[index] = runs.ExecutorEvent{MemberID: value.memberID, Payload: value.start}
 	}
-	return events
+	return events, nil
 }
 
 func (i *interactionSession) installDeployments(deployments *interactionDeploymentSet) error {
@@ -215,14 +219,6 @@ func decodeDelegateCall(call chat.ToolCall, descriptor scoperun.Descriptor) (too
 	return tool.TakeArguments(erased.JSON())
 }
 
-func (i *interactionSession) executorMember(processID scoperun.ProcessID) runs.ExecutorMember {
-	member, found := i.executorMemberByProcessID(processID)
-	if !found {
-		return runs.ExecutorMember{}
-	}
-	return member
-}
-
 func (i *interactionSession) memberOwner(processID scoperun.ProcessID) (scoperun.ProcessID, bool) {
 	for current := processID; current.Valid(); {
 		i.state.mu.Lock()
@@ -257,28 +253,7 @@ func (i *interactionSession) memberRun(processID scoperun.ProcessID) (identity.R
 	return managed.binding.RunID, nil
 }
 
-func (i *interactionSession) executorMemberByProcessID(processID scoperun.ProcessID) (runs.ExecutorMember, bool) {
+func (i *interactionSession) toolCallMember(processID scoperun.ProcessID) (scoperun.ProcessID, bool) {
 	owner, found := i.memberOwner(processID)
-	if !found {
-		return runs.ExecutorMember{}, false
-	}
-	if owner == i.rootID {
-		return runs.ExecutorMember{MemberID: owner.String()}, true
-	}
-	i.state.mu.Lock()
-	managed := i.state.delegateChildren[owner]
-	i.state.mu.Unlock()
-	parent, found := i.executorMemberByProcessID(managed.identity.parentID)
-	if !found {
-		return runs.ExecutorMember{}, false
-	}
-	return runs.ExecutorMember{MemberID: owner.String(), ParentID: parent.MemberID, SpawnCallID: managed.call.ID}, true
-}
-
-func (i *interactionSession) toolCallMember(processID scoperun.ProcessID) (runs.ExecutorMember, bool) {
-	owner, found := i.memberOwner(processID)
-	if !found || i.state.projectedDelegate(owner) {
-		return runs.ExecutorMember{}, false
-	}
-	return i.executorMemberByProcessID(owner)
+	return owner, found && !i.state.projectedDelegate(owner)
 }

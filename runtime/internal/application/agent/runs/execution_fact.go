@@ -21,46 +21,16 @@ import (
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
-type ExecutorMember struct {
-	MemberID    string `json:"memberId"`
-	ParentID    string `json:"parentId,omitempty"`
-	SpawnCallID string `json:"spawnCallId,omitempty"`
-}
-
-func (e ExecutorMember) Child() bool { return e.ParentID != "" }
-
-func (e ExecutorMember) Validate() error {
-	if err := validateOptionalMember(e.MemberID); err != nil {
-		return fmt.Errorf("%w", err)
-	}
-	if err := validateOptionalMember(e.ParentID); err != nil {
-		return fmt.Errorf("executor parent: %w", err)
-	}
-	if e.MemberID == "" {
-		if e.ParentID != "" || e.SpawnCallID != "" {
-			return errors.New("empty executor member id cannot carry parent or spawn-call identity")
-		}
-		return nil
-	}
-	if e.ParentID == e.MemberID {
-		return errors.New("executor member cannot parent itself")
-	}
-	if e.ParentID == "" && e.SpawnCallID != "" {
-		return errors.New("root executor member cannot carry spawn-call identity")
-	}
-	return nil
-}
-
 type ExecutorEvent struct {
-	Member  ExecutorMember
-	Payload executorPayload
+	MemberID string
+	Payload  executorPayload
 }
 
 func (e ExecutorEvent) Validate() error {
 	if e.Payload == nil {
 		return errors.New("executor event payload is required")
 	}
-	return e.Member.Validate()
+	return ValidateMember(e.MemberID)
 }
 
 type executorPayload interface {

@@ -30,7 +30,7 @@ func (s *segmentPump) finish() {
 	}
 	for memberID, managed := range s.childStarts {
 		if !managed.outcome.Valid() {
-			s.abortPreparedChildStart(managed.prepared)
+			s.abortChildStart(managed.reservation)
 		}
 		delete(s.childStarts, memberID)
 	}

@@ -196,7 +196,7 @@ func (o OpeningCommit) validateEvents() error {
 }
 
 func validateOpeningProjection(commit EventCommit) error {
-	if commit.Run != nil || commit.ObsoleteCheckpointRootID != "" {
+	if commit.Run != nil {
 		return errors.New("opening projection carries lifecycle facts")
 	}
 	if commit.InputDispatch != nil || len(commit.ToolInvocations) != 0 {
@@ -216,10 +216,6 @@ func (a admissionOpening) ownsEvent(commit EventCommit) error {
 		if commit.SegmentID != a.draft.SegmentID {
 			return errors.New("admitted run event belongs to another segment")
 		}
-		return nil
-	}
-	lineage := a.draft.Lineage()
-	if lineage.IsChild() && commit.RunID == lineage.ParentRunID() {
 		return nil
 	}
 	return errors.New("event belongs to a run outside the admission")

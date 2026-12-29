@@ -124,7 +124,7 @@ func (i *interactionSession) treeAt(ctx context.Context, head runs.ExecutionTree
 }
 
 func (i *interactionSession) committedTree(ctx context.Context) (*executionTree, error) {
-	head, found, err := i.executionTrees.LoadExecutionTree(ctx, i.start.SessionID, i.rootID.String())
+	head, found, err := i.executionTrees.LoadExecutionTree(ctx, i.start.RunID)
 	if err != nil {
 		return nil, err
 	}

@@ -119,7 +119,10 @@ func TestStartKeepsItsReceiptWhenTheCallerCancelsAtCommit(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	key := fixtureCommandKey("start-before-interruption")
-	stores := interceptCommit(t, home, "AFTER INSERT ON idempotency_records WHEN NEW.key='"+key+"'", func(context.Context) { cancel() })
+	stores := interceptCommit(t, home, "AFTER INSERT ON idempotency_records WHEN NEW.key='"+key+"'", func(context.Context, func() error) error {
+		cancel()
+		return nil
+	})
 	host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, newReplyStub("completed")))
 	session, err := api.command[*protocol.SessionInfo](t.Context(), delivery.SessionsCreate, protocol.CreateSessionRequest{
 		SessionDestination: protocol.SessionDestination{Title: "Start receipt", WorkspaceID: testWorkspaceID(t, api, home)},

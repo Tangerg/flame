@@ -13,7 +13,7 @@ func decodeExecutorCheckpoint(checkpoint runs.ExecutorCheckpoint) (interactionCh
 	if err != nil {
 		return interactionCheckpointState{}, err
 	}
-	if state.handoff.rootID.String() != checkpoint.RootMemberID {
+	if state.handoff.rootID != checkpoint.StartID().Root() {
 		return interactionCheckpointState{}, errors.New("execution: checkpoint payload names a different root")
 	}
 	state.plugins = slices.Clone(checkpoint.Plugins)
@@ -21,8 +21,7 @@ func decodeExecutorCheckpoint(checkpoint runs.ExecutorCheckpoint) (interactionCh
 }
 
 func decodeRunCheckpoint(checkpoint runs.ExecutorCheckpoint, sessionID identity.SessionID, runID identity.RunID) (interactionCheckpointState, error) {
-	start := interactionStartID(sessionID, runID)
-	if !start.Valid() || checkpoint.SessionID != sessionID || checkpoint.RootMemberID != start.Root().String() {
+	if checkpoint.SessionID != sessionID || checkpoint.RunID != runID {
 		return interactionCheckpointState{}, errors.New("execution: checkpoint belongs to a different run")
 	}
 	return decodeExecutorCheckpoint(checkpoint)

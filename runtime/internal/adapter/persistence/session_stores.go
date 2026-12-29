@@ -22,13 +22,11 @@ type SessionStores struct {
 	sessions            *SessionStore
 	transcript          *TranscriptStore
 	runs                *RunStore
-	executorCheckpoints *ExecutorCheckpointStore
 	history             *ConversationStore
 	plan                *PlanStore
 	approvalRules       *ApprovalRuleStore
 	modes               *ModeStore
 	toolResults         *ToolResultStore
-	childRunStarts      *ChildRunStartReservationStore
 	goals               *GoalStore
 	replay              *idempotencyStore
 	tx                  Transactor
@@ -42,13 +40,11 @@ func (b *Bundle) SessionStores() *SessionStores {
 		sessions:            b.Sessions,
 		transcript:          b.Transcript,
 		runs:                b.Runs,
-		executorCheckpoints: b.ExecutorCheckpoints,
 		history:             b.Conversations,
 		plan:                b.Plan,
 		approvalRules:       b.ApprovalRules,
 		modes:               b.ApprovalModes,
 		toolResults:         b.ToolResults,
-		childRunStarts:      b.ChildRunStarts,
 		goals:               b.Goals,
 		replay:              b.Idempotency,
 		tx:                  b.Transactor,
@@ -291,7 +287,7 @@ func (s *SessionStores) ApplyRollback(ctx context.Context, rollback sessions.Rol
 		if count != int64(len(rollback.DropRunIDs)) {
 			return sessions.ErrHistoryChanged
 		}
-		return s.deleteChildRunStarts(ctx, id)
+		return nil
 	})
 }
 
@@ -411,9 +407,6 @@ func (s *SessionStores) prepareRestore(ctx context.Context, replacement session.
 	if err := s.history.Clear(ctx, sessionID); err != nil {
 		return err
 	}
-	if err := s.executorCheckpoints.DeleteSessionCheckpoints(ctx, sessionID); err != nil {
-		return err
-	}
 	if err := s.runs.DeleteForSession(ctx, sessionID); err != nil {
 		return err
 	}
@@ -426,7 +419,7 @@ func (s *SessionStores) prepareRestore(ctx context.Context, replacement session.
 	if err := s.goals.Clear(ctx, sessionID); err != nil {
 		return err
 	}
-	return s.deleteChildRunStarts(ctx, sessionID)
+	return nil
 }
 
 func (s *SessionStores) restoreTranscript(ctx context.Context, items []transcript.Item, bodies []transcript.ToolResultBlob) error {
@@ -445,13 +438,6 @@ func (s *SessionStores) restoreTranscript(ctx context.Context, items []transcrip
 		if err := s.transcript.writeToolResult(ctx, item, body); err != nil {
 			return err
 		}
-	}
-	return nil
-}
-
-func (s *SessionStores) deleteChildRunStarts(ctx context.Context, sessionID identity.SessionID) error {
-	if err := s.childRunStarts.DeleteSession(ctx, sessionID); err != nil {
-		return fmt.Errorf("persistence: delete child run start reservations for session %q: %w", sessionID, err)
 	}
 	return nil
 }

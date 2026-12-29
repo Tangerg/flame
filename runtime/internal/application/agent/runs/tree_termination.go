@@ -23,7 +23,7 @@ type terminationSource interface {
 
 type terminationStore interface {
 	terminationSource
-	CommitParkedTermination(context.Context, TreeTermination, string) error
+	CommitParkedTermination(context.Context, TreeTermination) error
 }
 
 // TreeTermination ends an entire Run tree outside an executing Segment.

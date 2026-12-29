@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
+	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
@@ -78,19 +79,35 @@ func TestAssemblyPreservesParkedQuestionAcrossCrashLikeRestart(t *testing.T) {
 	fixture.resumeAndCancel(pending.Data[0])
 }
 
-func TestLostCheckpointWithdrawsParkedQuestion(t *testing.T) {
-	t.Setenv("FLAME_HOME", t.TempDir())
+func TestLostExecutionWithdrawsParkedQuestion(t *testing.T) {
+	for _, reason := range []protocol.LossReason{protocol.LossWaitingStateUnavailable, protocol.LossOtherBuild} {
+		t.Run(string(reason), func(t *testing.T) {
+			assertLostQuestion(t, reason)
+		})
+	}
+}
+
+func assertLostQuestion(t *testing.T, reason protocol.LossReason) {
+	home := t.TempDir()
+	t.Setenv("FLAME_HOME", home)
 	parked := crashParkedProtocolRuntime(t)
 	ctx := t.Context()
-	stores := openProtocolStores(t)
-	if err := stores.ExecutorCheckpoints.DeleteSessionCheckpoints(ctx, testsupport.MustSessionID(parked.SessionID)); err != nil {
-		t.Fatal(err)
+	if reason == protocol.LossWaitingStateUnavailable {
+		questionCrashDatabase(t, home, "DELETE FROM executor_checkpoints")
 	}
-	host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, newReplyStub("unused")))
+	stores := openProtocolStores(t)
+	cfg := protocolRuntimeConfig(t, stores, newReplyStub("unused"))
+	if reason == protocol.LossOtherBuild {
+		cfg.buildID = testsupport.BuildID
+	}
+	host, api := buildProtocolRuntime(t, cfg)
 	id := parked.Started.RunID
 	detail, err := api.query[*protocol.RunDetail](ctx, "runs.get", getRunRequest(t, api, id))
-	if err != nil || detail.Run.Outcome == nil || detail.Run.Outcome.Kind != runoutcome.Lost {
-		t.Fatalf("run after checkpoint loss = %+v, %v", detail, err)
+	if err != nil || detail.Run.Outcome == nil || detail.Run.Outcome.Kind != runoutcome.Lost || detail.Run.Outcome.LossReason != reason {
+		t.Fatalf("run after execution loss = %+v, %v, want %s", detail, err, reason)
+	}
+	if _, err := stores.ExecutorCheckpoints.LoadCheckpoint(ctx, testsupport.MustRunID(id)); !errors.Is(err, runs.ErrExecutorCheckpointNotFound) {
+		t.Fatalf("checkpoint survived its lost run: %v", err)
 	}
 	requests, err := api.query[*protocol.Page[protocol.Request]](ctx, "requests.list", protocol.ListRequestsRequest{RootRunID: id})
 	if err != nil || len(requests.Data) != 0 {

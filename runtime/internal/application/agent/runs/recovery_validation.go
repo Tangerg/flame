@@ -25,7 +25,7 @@ func parkedTreeLoss(
 	if sess.Isolated() {
 		return run.LossIsolatedWorkspace, true, nil
 	}
-	checkpoint, err := store.LoadExecutorCheckpoint(ctx, rootContinuation.MemberID)
+	checkpoint, err := store.LoadCheckpoint(ctx, rootContinuation.RunID)
 	if errors.Is(err, ErrExecutorCheckpointNotFound) || errors.Is(err, ErrInvalidExecutorCheckpoint) {
 		return lostWaitingState(ctx, tree, rootContinuation.MemberID, err), true, nil
 	}

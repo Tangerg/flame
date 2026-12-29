@@ -133,7 +133,7 @@ func (s *segmentStartup) activate(requestContext context.Context) error {
 
 func (s *segmentStartup) markSegmentsStarted() {
 	segmentStartedAt := s.segments.publications.nowUTC()
-	for _, route := range s.routes.admissionOrder {
+	for _, route := range s.routes.byRunID {
 		route.segmentStartedAt = segmentStartedAt
 	}
 }

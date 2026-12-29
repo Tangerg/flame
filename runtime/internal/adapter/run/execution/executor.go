@@ -39,7 +39,7 @@ type InteractionChatResolver interface {
 
 type executionJournal interface {
 	runs.ExecutionTreeStore
-	LoadCheckpoint(ctx context.Context, rootMemberID string) (runs.ExecutorCheckpoint, error)
+	LoadCheckpoint(ctx context.Context, rootRunID identity.RunID) (runs.ExecutorCheckpoint, error)
 }
 
 type originalToolResults interface {
@@ -112,10 +112,6 @@ func (i *InteractionExecutor) acceptsBuild(raw string) bool {
 	return err == nil && buildID == i.buildID
 }
 
-func interactionStartID(sessionID identity.SessionID, runID identity.RunID) scoperun.StartID {
-	return scoperun.StartID{Scope: sessionID.String(), Key: runID.String()}
-}
-
 func newExecutorRef(sessionID identity.SessionID) runs.ExecutorRef {
 	return runs.ExecutorRef{SessionID: sessionID, ExecutorID: "exec_" + uuid.NewString()}
 }
@@ -166,7 +162,11 @@ func (i *InteractionExecutor) Observe(
 	if !attached {
 		return nil, errors.New("execution: interaction execution already has an observer")
 	}
-	continuedTools := session.continuedDelegateTools()
+	continuedTools, err := session.continuedDelegateTools()
+	if err != nil {
+		detach()
+		return nil, err
+	}
 	stopDetach := context.AfterFunc(ctx, detach)
 	return func(yield func(runs.ExecutorEvent) bool) {
 		defer func() {
@@ -206,7 +206,7 @@ func (i *InteractionExecutor) BeginRoot(_ context.Context, ref runs.ExecutorRef)
 	process, err := session.engine.Start(
 		runExecutionContext(session.lifetime.execution, session.start),
 		session.deployment,
-		scoperun.StartRequest[scoperun.Payload]{ID: interactionStartID(session.start.SessionID, session.start.RunID), Input: session.input},
+		scoperun.StartRequest[scoperun.Payload]{ID: session.start.Root().StartID(), Input: session.input},
 	)
 	if err != nil {
 		session.finish()

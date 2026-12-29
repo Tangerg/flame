@@ -87,7 +87,7 @@ func (i *InteractionExecutor) loadCheckpointTree(ctx context.Context, continuati
 		return interactionCheckpointState{}, fmt.Errorf("%w: parse interaction checkpoint: %w", runs.ErrExecutorStateLost, err)
 	}
 	rootID := checkpoint.handoff.rootID
-	head, found, err := i.config.ExecutionTrees.LoadExecutionTree(ctx, continuation.Session.ID(), rootID.String())
+	head, found, err := i.config.ExecutionTrees.LoadExecutionTree(ctx, continuation.RootRunID)
 	if err != nil {
 		return interactionCheckpointState{}, err
 	}

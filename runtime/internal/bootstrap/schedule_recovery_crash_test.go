@@ -23,7 +23,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	framehost "github.com/Tangerg/frame/runtime/host"
-	scoperun "github.com/Tangerg/scope/agent/run"
 	"github.com/Tangerg/scope/core/chat"
 )
 
@@ -129,8 +128,7 @@ func disableOriginalScheduleBinding(t *testing.T, cfg assemblyConfig) {
 	if err != nil || !recorded {
 		t.Fatalf("original accepted command: %t, %v", recorded, err)
 	}
-	root := (scoperun.StartID{Scope: acceptance.SessionID.String(), Key: acceptance.RunID.String()}).Root()
-	checkpoint, err := cfg.stores.ExecutorCheckpoints.LoadCheckpoint(t.Context(), root.String())
+	checkpoint, err := cfg.stores.ExecutorCheckpoints.LoadCheckpoint(t.Context(), acceptance.RunID)
 	if err != nil {
 		t.Fatalf("original retained execution: %v", err)
 	}

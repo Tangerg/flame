@@ -37,7 +37,7 @@ func (i *InteractionExecutor) StageRoot(
 	if err := start.RunID.Validate(); err != nil {
 		return runs.ExecutorRef{}, fmt.Errorf("execution: interaction: %w", err)
 	}
-	if !interactionStartID(start.SessionID, start.RunID).Valid() {
+	if !start.Root().StartID().Valid() {
 		return runs.ExecutorRef{}, fmt.Errorf("%w: invalid Scope start identity", runs.ErrInvalidStart)
 	}
 	if err := start.Validate(); err != nil {

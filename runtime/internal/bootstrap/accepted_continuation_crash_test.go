@@ -124,12 +124,8 @@ func TestAcceptedContinuationCrashHelper(t *testing.T) {
 		restarted, cold := buildProtocolRuntime(t, cfg)
 		api = cold
 		endpoint = restarted.Endpoint()
-		stored, found, err := stores.Interrupts.Get(ctx, testsupport.MustRunID(started.RunID))
-		if err != nil || !found {
-			t.Fatalf("cold waiting handoff=%t,%v", found, err)
-		}
-		member := stored.Root()
-		waitingHead, found, err = stores.ExecutorCheckpoints.LoadExecutionTree(ctx, testsupport.MustSessionID(session.ID), member.MemberID)
+		var found bool
+		waitingHead, found, err = stores.ExecutorCheckpoints.LoadExecutionTree(ctx, testsupport.MustRunID(started.RunID))
 		if err != nil || !found {
 			t.Fatalf("cold waiting head=%t,%v", found, err)
 		}
@@ -168,7 +164,7 @@ const (
 
 // earlierEntries are the entries of a tree that were committed before the one
 // that a trigger sees.
-const earlierEntries = `execution_log entry WHERE entry.root_id = NEW.root_id AND entry.commit_id <> NEW.commit_id`
+const earlierEntries = `execution_log entry WHERE entry.run_id = NEW.run_id AND entry.commit_id <> NEW.commit_id`
 
 const committedAnswerCount = `(SELECT count(*) FROM ` + earlierEntries + ` AND entry.kind = 'signal_admitted' AND entry.body ->> '$.signal.wait' IS NOT NULL)`
 
@@ -422,7 +418,7 @@ func installAcceptedCrash(stores *persistence.Bundle, phase acceptedCrashPoint, 
 		}
 		if len(bindings) > 0 && (phase == crashAtAcceptance || phase == crashAtColdAcceptance) {
 			if phase == crashAtColdAcceptance {
-				current, found, err := stores.ExecutorCheckpoints.LoadExecutionTree(ctx, waitingHead.SessionID, waitingHead.RootID)
+				current, found, err := stores.ExecutorCheckpoints.LoadExecutionTree(ctx, waitingHead.RunID)
 				if err != nil || !found || *waitingHead != current {
 					return fmt.Errorf("writer changed before acceptance: found=%t, error=%v", found, err)
 				}

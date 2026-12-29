@@ -52,7 +52,7 @@ func TestScopeRootCancellationTransactionCrashHelper(t *testing.T) {
 	questionCrashDatabase(t, home, fmt.Sprintf(`CREATE TRIGGER crash_scope_cancel_projection BEFORE UPDATE OF ending ON runs
 		WHEN NEW.run_id = '%s' AND NEW.outcome = 'canceled'
 		BEGIN SELECT test_exit_during_cancel_run_projection(
-			(`+selectSessionScopeLog+`)
+			(`+selectRunScopeLog+`)
 		); END`, request.RunID))
 	reply, err := stopRun(ctx, host, request, stopKey(activeRootCancelKey))
 	t.Fatalf("the cancellation never reached the transaction cut: %+v, %v", reply, err)

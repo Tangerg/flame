@@ -25,7 +25,10 @@ func (i *interactionSession) appendBatch(ctx context.Context, batch scoperun.Bat
 		return err
 	}
 	root := batch.Root()
-	head, found, err := i.executionTrees.LoadExecutionTree(ctx, i.start.SessionID, root.String())
+	if root != i.rootID {
+		return scoperun.ErrInvalidIdentity
+	}
+	head, found, err := i.executionTrees.LoadExecutionTree(ctx, i.start.RunID)
 	if err != nil {
 		return err
 	}
@@ -48,7 +51,7 @@ func (i *interactionSession) appendBatch(ctx context.Context, batch scoperun.Bat
 	if err != nil || retry {
 		return err
 	}
-	update, err := runs.NewExecutionTreeUpdate(i.start.SessionID, head, batch)
+	update, err := runs.NewExecutionTreeUpdate(i.start.Root(), head, batch)
 	if err != nil {
 		return err
 	}
@@ -72,7 +75,10 @@ func (i *interactionSession) Load(ctx context.Context, root scoperun.ProcessID) 
 	if !root.IsRoot() {
 		return scoperun.Log{}, false, scoperun.ErrInvalidIdentity
 	}
-	head, found, err := i.executionTrees.LoadExecutionTree(ctx, i.start.SessionID, root.String())
+	if root != i.rootID {
+		return scoperun.Log{}, false, nil
+	}
+	head, found, err := i.executionTrees.LoadExecutionTree(ctx, i.start.RunID)
 	if err != nil || !found {
 		return scoperun.Log{}, found, err
 	}
@@ -96,7 +102,10 @@ func (i *interactionSession) Read(ctx context.Context, root scoperun.ProcessID, 
 			yield(scoperun.Entry{}, scoperun.ErrInvalidIdentity)
 			return
 		}
-		head, found, err := i.executionTrees.LoadExecutionTree(ctx, i.start.SessionID, root.String())
+		if root != i.rootID {
+			return
+		}
+		head, found, err := i.executionTrees.LoadExecutionTree(ctx, i.start.RunID)
 		if err != nil {
 			yield(scoperun.Entry{}, err)
 			return
@@ -170,7 +179,7 @@ func (i *interactionSession) persistSettledTree(ctx context.Context, fact runs.E
 	if fact.AdvancesHeadOnly() {
 		return i.saveExecutionTree(ctx, fact.Update)
 	}
-	return i.commitFact(ctx, runs.ExecutorMember{MemberID: fact.Update.Head().RootID}, fact)
+	return i.commitFact(ctx, i.rootID.String(), fact)
 }
 
 type settledTree struct {
@@ -201,7 +210,7 @@ func (i *interactionSession) observeSettlement(ctx context.Context, change treeC
 		if err != nil {
 			return err
 		}
-		settled.fact.Facts = append(settled.fact.Facts, runs.ExecutorEvent{Member: member, Payload: result})
+		settled.fact.Facts = append(settled.fact.Facts, runs.ExecutorEvent{MemberID: member, Payload: result})
 	}
 	return nil
 }
@@ -235,19 +244,12 @@ func (i *interactionSession) awaitExit(ctx context.Context, process *scoperun.Ha
 }
 
 func (i *interactionSession) saveExecutionTree(ctx context.Context, update runs.ExecutionTreeUpdate) error {
-	err := i.executionTrees.SaveExecutionTree(ctx, update)
-	if err != nil {
+	if _, err := i.executionTrees.AppendExecutionTree(ctx, update); err != nil {
 		readCtx, stop := i.lifetime.publicationContext(ctx)
-		expected := update.Head()
-		head, found, readErr := i.executionTrees.LoadExecutionTree(readCtx, expected.SessionID, expected.RootID)
-		stop()
-		if readErr == nil && found && head == expected {
-			err = nil
-		} else {
-			err = errors.Join(err, readErr)
-		}
+		defer stop()
+		return update.Reconcile(readCtx, i.executionTrees, err)
 	}
-	return err
+	return nil
 }
 
 func orderExecutionFacts(facts []runs.ExecutorEvent) error {
@@ -256,11 +258,11 @@ func orderExecutionFacts(facts []runs.ExecutorEvent) error {
 	}
 	depths := make(map[string]uint32, len(facts))
 	for _, fact := range facts {
-		id, err := scoperun.ParseProcessID(fact.Member.MemberID)
+		id, err := scoperun.ParseProcessID(fact.MemberID)
 		if err != nil {
 			return fmt.Errorf("execution: order member facts: %w", err)
 		}
-		depths[fact.Member.MemberID] = id.Depth()
+		depths[fact.MemberID] = id.Depth()
 	}
 	// Own results precede the child's terminal, which precedes its parent's result.
 	rank := func(fact runs.ExecutorEvent) int {
@@ -270,7 +272,7 @@ func orderExecutionFacts(facts []runs.ExecutorEvent) error {
 		return 1
 	}
 	slices.SortStableFunc(facts, func(a, b runs.ExecutorEvent) int {
-		if order := cmp.Compare(depths[b.Member.MemberID], depths[a.Member.MemberID]); order != 0 {
+		if order := cmp.Compare(depths[b.MemberID], depths[a.MemberID]); order != 0 {
 			return order
 		}
 		return rank(a) - rank(b)

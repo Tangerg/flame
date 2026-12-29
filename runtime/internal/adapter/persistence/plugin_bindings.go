@@ -46,7 +46,7 @@ func (b *Bundle) commitPluginReferences(ctx context.Context, host framehost.Host
 	}
 	return b.db.store.Admission().Admit(ctx, func(admitted context.Context) error {
 		return b.commitPluginWrite(admitted, request, func(ctx context.Context) error {
-			previous, err := b.ExecutorCheckpoints.LoadCheckpoint(ctx, checkpoint.RootMemberID)
+			previous, err := b.ExecutorCheckpoints.LoadCheckpoint(ctx, checkpoint.RunID)
 			if err != nil && !errors.Is(err, runs.ErrExecutorCheckpointNotFound) {
 				return err
 			}
@@ -77,12 +77,12 @@ func encodeCheckpointIdentity(checkpoint runs.ExecutorCheckpoint) ([]byte, error
 		releases[index] = pluginRelease{release.InstallationID.String(), release.Digest.String()}
 	}
 	return json.Marshal(struct {
-		Root    string          `json:"root"`
+		Run     string          `json:"run"`
 		Session string          `json:"session"`
 		Build   string          `json:"build"`
 		Payload []byte          `json:"payload"`
 		Plugins []pluginRelease `json:"plugins"`
-	}{checkpoint.RootMemberID, checkpoint.SessionID.String(), checkpoint.BuildID, checkpoint.Payload, releases})
+	}{checkpoint.RunID.String(), checkpoint.SessionID.String(), checkpoint.BuildID, checkpoint.Payload, releases})
 }
 
 func (b *Bundle) commitPluginWrite(ctx context.Context, request []byte, fn func(context.Context) error) error {
@@ -131,7 +131,7 @@ func (s *ReleaseStore) retained(ctx context.Context, digest framevalue.Digest, o
 		}
 		return s.db.connection(ctx).QueryRowContext(ctx, `SELECT EXISTS(
             SELECT 1 FROM plugin_installations WHERE ?3 AND (?1 IS NULL OR id=?1) AND (selected_digest=?2 OR staged_digest=?2)
-            UNION ALL SELECT 1 FROM pending_plugin_release_references WHERE (?1 IS NULL OR installation_id=?1) AND digest=?2
+            UNION ALL SELECT 1 FROM executor_checkpoint_plugins WHERE (?1 IS NULL OR installation_id=?1) AND digest=?2
         )`, installation, digest.String(), includeInstallation).Scan(&retained)
 	})
 	if err != nil || retained {

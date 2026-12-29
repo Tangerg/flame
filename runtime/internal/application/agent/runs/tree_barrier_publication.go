@@ -67,7 +67,7 @@ func (t treePublisher) reduceTreeBarrier(
 	if routes == nil || routes.root == nil {
 		return treeBarrierProjection{}, errors.New("publish tree barrier without a root executor route")
 	}
-	if err := barrier.validateFor(routes.root.member.MemberID, t.rootSpec.SessionID); err != nil {
+	if err := barrier.validateFor(routes.root.memberID, t.rootSpec.SessionID); err != nil {
 		return treeBarrierProjection{}, err
 	}
 	interruptionsByMemberID, err := activeInterruptionsByMemberID(routes, barrier.interruptions)
@@ -88,7 +88,7 @@ func (t treePublisher) reduceTreeBarrier(
 	}
 	for _, route := range activeRoutes {
 		next := route.reducer.clone()
-		memberID := route.member.MemberID
+		memberID := route.memberID
 		parked, err := next.park(interruptionsByMemberID[memberID], route.activeDuration(boundaryAt))
 		if err != nil {
 			return treeBarrierProjection{}, fmt.Errorf("park run %q: %w", route.runID, err)

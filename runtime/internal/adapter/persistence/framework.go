@@ -52,7 +52,7 @@ func (s *InstallationStore) Recover(ctx context.Context) ([]framehost.Installati
 }
 
 func referencedPluginReleases(ctx context.Context, reader framesqlite.Reader, installation frame.InstallationID) ([]framevalue.Digest, error) {
-	rows, err := reader.QueryContext(ctx, `SELECT digest FROM pending_plugin_release_references WHERE installation_id=? ORDER BY digest`, installation)
+	rows, err := reader.QueryContext(ctx, `SELECT DISTINCT digest FROM executor_checkpoint_plugins WHERE installation_id=? ORDER BY digest`, installation)
 	if err != nil {
 		return nil, err
 	}

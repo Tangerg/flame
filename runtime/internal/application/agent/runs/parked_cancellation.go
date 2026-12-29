@@ -57,7 +57,7 @@ func (c *Cancellations) endParkedTree(ctx context.Context, values []run.Run, pen
 	if err != nil {
 		return err
 	}
-	if err := c.terminations.CommitParkedTermination(ctx, change, pending.Root().MemberID); err != nil {
+	if err := c.terminations.CommitParkedTermination(ctx, change); err != nil {
 		return err
 	}
 	change.publish(c.segments.publications.invalidations)

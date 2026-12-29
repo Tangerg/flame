@@ -11,13 +11,14 @@ import (
 	scoperun "github.com/Tangerg/scope/agent/run"
 )
 
-func (s *ExecutorCheckpointStore) LoadExecutionTree(ctx context.Context, sessionID identity.SessionID, rootID string) (runs.ExecutionTreeHead, bool, error) {
+func (s *ExecutorCheckpointStore) LoadExecutionTree(ctx context.Context, runID identity.RunID) (runs.ExecutionTreeHead, bool, error) {
 	return scopedPair(ctx, s.db.read, func(ctx context.Context) (runs.ExecutionTreeHead, bool, error) {
-		head := runs.ExecutionTreeHead{SessionID: sessionID, RootID: rootID}
-		err := s.db.connection(ctx).QueryRowContext(ctx, `SELECT entry.epoch, entry.position, entry.commit_id
-			FROM execution_trees tree JOIN execution_log entry USING(root_id)
-			WHERE tree.session_id = ? AND tree.root_id = ? ORDER BY entry.position DESC LIMIT 1`, sessionID, rootID).
-			Scan(&head.Epoch, &head.Position, &head.CommitID)
+		var head runs.ExecutionTreeHead
+		head.RunID = runID
+		err := s.db.connection(ctx).QueryRowContext(ctx, `SELECT r.session_id, e.epoch, e.position, e.commit_id
+			FROM runs r JOIN execution_log e USING(run_id)
+			WHERE r.run_id = ? ORDER BY e.position DESC LIMIT 1`, runID).
+			Scan(&head.SessionID, &head.Epoch, &head.Position, &head.CommitID)
 		if errors.Is(err, sql.ErrNoRows) {
 			return runs.ExecutionTreeHead{}, false, nil
 		}
@@ -35,10 +36,9 @@ func (s *ExecutorCheckpointStore) ReadExecutionEntries(ctx context.Context, head
 	return scopedValue(ctx, s.db.read, func(ctx context.Context) (runs.ExecutionEntries, error) {
 		var entries runs.ExecutionEntries
 		var commit string
-		err := s.db.eachRow(ctx, `SELECT entry.position, entry.epoch, entry.kind, entry.body, entry.commit_id
-			FROM execution_trees tree JOIN execution_log entry USING(root_id)
-			WHERE tree.session_id = ? AND tree.root_id = ? AND entry.position > ? AND entry.position <= ?
-			ORDER BY entry.position`, []any{head.SessionID, head.RootID, after, head.Position}, func(row scanRow) error {
+		err := s.db.eachRow(ctx, `SELECT position, epoch, kind, body, commit_id
+			FROM execution_log WHERE run_id = ? AND position > ? AND position <= ?
+			ORDER BY position`, []any{head.RunID, after, head.Position}, func(row scanRow) error {
 			var entry scoperun.EncodedEntry
 			if err := row.Scan(&entry.LSN, &entry.Epoch, &entry.Kind, (*[]byte)(&entry.Body), &commit); err != nil {
 				return err
@@ -56,29 +56,33 @@ func (s *ExecutorCheckpointStore) ReadExecutionEntries(ctx context.Context, head
 	})
 }
 
-func (s *ExecutorCheckpointStore) SaveExecutionTree(ctx context.Context, update runs.ExecutionTreeUpdate) error {
+func (s *ExecutorCheckpointStore) AppendExecutionTree(ctx context.Context, update runs.ExecutionTreeUpdate) (bool, error) {
 	next := update.Head()
-	return s.db.write(ctx, func(ctx context.Context) error {
-		current, found, err := s.LoadExecutionTree(ctx, next.SessionID, next.RootID)
+	return scopedValue(ctx, s.db.write, func(ctx context.Context) (bool, error) {
+		current, found, err := s.LoadExecutionTree(ctx, next.RunID)
 		if err != nil {
-			return err
+			return false, err
 		}
 		replayed, err := update.Admit(current)
 		if err != nil || replayed {
-			return err
+			return false, err
 		}
 		db := s.db.connection(ctx)
 		if !found {
-			if _, err := db.ExecContext(ctx, `INSERT INTO execution_trees(root_id, session_id) VALUES(?, ?)`, next.RootID, next.SessionID); err != nil {
-				return fmt.Errorf("persistence: open execution log: %w", err)
+			var admitted bool
+			if err := db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM runs WHERE run_id=? AND session_id=? AND `+activeRootRunPredicate+`)`, next.RunID, next.SessionID).Scan(&admitted); err != nil {
+				return false, fmt.Errorf("persistence: find execution root: %w", err)
+			}
+			if !admitted {
+				return false, runs.ErrExecutionTreeCommitConflict
 			}
 		}
 		for _, entry := range update.Entries() {
-			if _, err := db.ExecContext(ctx, `INSERT INTO execution_log(root_id, position, epoch, kind, body, commit_id) VALUES(?, ?, ?, ?, ?, ?)`,
-				next.RootID, entry.LSN, entry.Epoch, entry.Kind, string(entry.Body), next.CommitID); err != nil {
-				return fmt.Errorf("persistence: extend execution log: %w", err)
+			if _, err := db.ExecContext(ctx, `INSERT INTO execution_log(run_id, position, epoch, kind, body, commit_id) VALUES(?, ?, ?, ?, ?, ?)`,
+				next.RunID, entry.LSN, entry.Epoch, entry.Kind, string(entry.Body), next.CommitID); err != nil {
+				return false, fmt.Errorf("persistence: extend execution log: %w", err)
 			}
 		}
-		return nil
+		return true, nil
 	})
 }

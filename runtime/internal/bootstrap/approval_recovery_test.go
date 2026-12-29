@@ -479,12 +479,8 @@ func TestProtocolPreservesUnsuccessfulApprovalResultsAcrossRestart(t *testing.T)
 			request := decision(pending.Data[0], protocol.DecisionDeny)
 			request.Answers[0].Reason = test.reason
 			if test.args != nil {
-				stored, found, err := stores.Interrupts.Get(ctx, testsupport.MustRunID(started.RunID))
-				if err != nil || !found {
-					t.Fatalf("waiting handoff=%t,%v", found, err)
-				}
-				member := stored.Root()
-				head, found, err := stores.ExecutorCheckpoints.LoadExecutionTree(ctx, testsupport.MustSessionID(session.ID), member.MemberID)
+				root := testsupport.MustRunID(started.RunID)
+				head, found, err := stores.ExecutorCheckpoints.LoadExecutionTree(ctx, root)
 				if err != nil || !found {
 					t.Fatalf("paused head=%t,%v", found, err)
 				}
@@ -503,7 +499,7 @@ func TestProtocolPreservesUnsuccessfulApprovalResultsAcrossRestart(t *testing.T)
 				if err != nil || !reflect.DeepEqual(before, after) || script.calls.Load() != 1 {
 					t.Fatalf("invalid edited approval changed the prompt or executed work: %v", err)
 				}
-				current, found, err := stores.ExecutorCheckpoints.LoadExecutionTree(ctx, testsupport.MustSessionID(session.ID), member.MemberID)
+				current, found, err := stores.ExecutorCheckpoints.LoadExecutionTree(ctx, root)
 				if err != nil || !found || head != current {
 					t.Fatalf("rejected preflight changed the writer or paused head: %t,%v", found, err)
 				}

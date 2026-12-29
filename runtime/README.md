@@ -653,6 +653,11 @@ recovers that same draft even after a restart. Read the operation state via
 rollback is `restoring`, the session takes no other work. It always ends as
 `committed` or `failed`.
 
+Each root Run owns its execution log. Removing a Run through rollback
+or replacement also removes that log. If recovery must abandon a Run,
+it discards only that execution's log and checkpoint. Earlier Runs in
+the same Session keep their evidence.
+
 `history.export` freezes an idle session and returns a content reference.
 The `archive` format (`flame.session`) contains the complete continuation
 graph. It retains item-specific fields, proposals, citations and usage evidence

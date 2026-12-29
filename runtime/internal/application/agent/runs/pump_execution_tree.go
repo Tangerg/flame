@@ -6,14 +6,12 @@ import (
 )
 
 func (s *segmentPump) commitExecutionTree(tree ExecutionTreeSettled) error {
-	if err := tree.validateFor(s.routes.root.runID); err != nil {
-		return err
-	}
-	if err := s.bindTreeRoot(tree.Update); err != nil {
+	root := ExecutionRoot{SessionID: s.spec.SessionID, RunID: s.spec.RunID}
+	if err := tree.validateFor(root); err != nil {
 		return err
 	}
 	commit := ExecutionTreeCommit{Update: tree.Update, Context: tree.Context, Steers: tree.Steers}
-	children, startedRoutes, err := s.stageChildPublications(tree.Children, &commit)
+	startedRoutes, err := s.stageChildPublications(tree.Children, &commit)
 	if err != nil {
 		return err
 	}
@@ -31,68 +29,53 @@ func (s *segmentPump) commitExecutionTree(tree ExecutionTreeSettled) error {
 	if err := commitRunBoundary(s.ownerCtx, s.spec.SessionID, s.spec.RunID, write, commit.durability()); err != nil {
 		return err
 	}
-	s.settleChildStarts(children, startedRoutes)
+	s.settleChildStarts(commit)
 	for _, projected := range projections {
 		s.publisher.publishCommitted(projected)
 	}
 	return nil
 }
 
-func (s *segmentPump) bindTreeRoot(update ExecutionTreeUpdate) error {
-	if s.routes.root.member.MemberID == "" {
-		member := ExecutorMember{MemberID: update.head.RootID}
-		route, err := s.routes.resolve(member)
-		if err != nil || route != s.routes.root {
-			return errors.Join(errors.New("runs: tree activation has no product root"), err)
-		}
+func (s *segmentPump) stageChildPublications(publications []ChildRunPublication, commit *ExecutionTreeCommit) (map[string]*executorRoute, error) {
+	if len(publications) == 0 {
+		return nil, nil
 	}
-	if update.head.SessionID != s.spec.SessionID || update.head.RootID != s.routes.root.member.MemberID {
-		return errors.New("runs: foreign execution tree")
-	}
-	return nil
-}
-
-func (s *segmentPump) stageChildPublications(publications []ChildRunPublication, commit *ExecutionTreeCommit) ([]*managedChildStart, map[string]*executorRoute, error) {
 	startedRoutes := make(map[string]*executorRoute)
-	var children []*managedChildStart
 	seen := make(map[string]struct{})
 	for _, publication := range publications {
 		if _, duplicate := seen[publication.Binding.MemberID]; duplicate {
-			return nil, nil, errors.New("runs: duplicate child publication")
+			return nil, errors.New("runs: duplicate child publication")
 		}
 		seen[publication.Binding.MemberID] = struct{}{}
 		if err := publication.Binding.Validate(); err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		if !publication.Outcome.Valid() {
-			return nil, nil, errors.New("runs: invalid child publication outcome")
+			return nil, errors.New("runs: invalid child publication outcome")
 		}
 		managed := s.childStarts[publication.Binding.MemberID]
-		if managed == nil || managed.prepared.reservation.Binding() != publication.Binding {
-			return nil, nil, errors.New("runs: published child has no matching reservation")
+		if managed == nil || managed.reservation.Binding() != publication.Binding {
+			return nil, errors.New("runs: published child has no matching reservation")
 		}
 		if managed.outcome.Valid() {
 			if managed.outcome != publication.Outcome {
-				return nil, nil, errors.New("runs: contradictory child publication")
+				return nil, errors.New("runs: contradictory child publication")
 			}
 			continue
 		}
-		prepared := managed.prepared
 		if publication.Outcome != ChildRunStarted {
-			commit.AbortedChildren = append(commit.AbortedChildren, prepared.reservation)
-			children = append(children, managed)
+			commit.AbortedChildren = append(commit.AbortedChildren, managed.reservation)
 			continue
 		}
-		if prepared.route.reducer == nil {
-			if err := s.segments.finalizeChildOpening(s.spec, prepared, s.segments.publications.nowUTC()); err != nil {
-				return nil, nil, err
+		if managed.route == nil {
+			if err := s.openChild(managed); err != nil {
+				return nil, err
 			}
 		}
-		commit.StartedChildren = append(commit.StartedChildren, prepared.started)
-		startedRoutes[prepared.member.MemberID] = prepared.route
-		children = append(children, managed)
+		commit.StartedChildren = append(commit.StartedChildren, StartedChildRun{reservation: managed.reservation, opening: managed.opening})
+		startedRoutes[managed.reservation.MemberID] = managed.route
 	}
-	return children, startedRoutes, nil
+	return startedRoutes, nil
 }
 
 func (s *segmentPump) stageTreeFacts(facts []ExecutorEvent, startedRoutes map[string]*executorRoute, commit *ExecutionTreeCommit) ([]routedProjection, error) {
@@ -140,13 +123,10 @@ func (s *segmentPump) stageTreeFacts(facts []ExecutorEvent, startedRoutes map[st
 }
 
 func (s *segmentPump) treeFactRoute(event ExecutorEvent, startedRoutes map[string]*executorRoute) (*executorRoute, error) {
-	route := startedRoutes[event.Member.MemberID]
-	if route != nil && route.member != event.Member {
-		return nil, errors.New("runs: newly published child changed immutable lineage")
-	}
+	route := startedRoutes[event.MemberID]
 	if route == nil {
 		var err error
-		route, err = s.routes.resolve(event.Member)
+		route, err = s.routes.resolve(event.MemberID)
 		if err != nil {
 			return nil, err
 		}
@@ -159,14 +139,15 @@ func (s *segmentPump) treeFactRoute(event ExecutorEvent, startedRoutes map[strin
 	return route, nil
 }
 
-func (s *segmentPump) settleChildStarts(children []*managedChildStart, startedRoutes map[string]*executorRoute) {
-	for _, managed := range children {
-		prepared := managed.prepared
-		if startedRoutes[prepared.member.MemberID] == nil {
-			managed.outcome = ChildRunStartAborted
-			continue
-		}
-		managed.outcome = ChildRunStarted
-		s.segments.activatePreparedChild(s.spec, s.routes, prepared)
+func (s *segmentPump) settleChildStarts(commit ExecutionTreeCommit) {
+	for _, reservation := range commit.AbortedChildren {
+		s.childStarts[reservation.MemberID].outcome = ChildRunStartAborted
+	}
+	for _, started := range commit.StartedChildren {
+		child := s.childStarts[started.reservation.MemberID]
+		child.outcome = ChildRunStarted
+		child.route.segmentStartedAt = s.segments.publications.nowUTC()
+		s.routes.add(child.route)
+		s.segments.publications.publishRunMoved(s.spec.SessionID, child.route.runID)
 	}
 }

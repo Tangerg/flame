@@ -15,14 +15,30 @@ var (
 	ErrExecutionTreeWriterConflict = errors.New("runs: execution tree writer conflict")
 )
 
+// ExecutionRoot is the Run that owns one Scope log. Scope's process ID is
+// derived from this pair and never has an independent lifetime.
+type ExecutionRoot struct {
+	SessionID identity.SessionID
+	RunID     identity.RunID
+}
+
+func (s RootExecutionStart) Root() ExecutionRoot {
+	return ExecutionRoot{SessionID: s.SessionID, RunID: s.RunID}
+}
+
+func (r ExecutionRoot) StartID() scoperun.StartID {
+	return scoperun.StartID{Scope: r.SessionID.String(), Key: r.RunID.String()}
+}
+
+func (r ExecutionRoot) MemberID() string { return r.StartID().Root().String() }
+
 // ExecutionTreeHead is the last entry of a tree's log and the commit that
 // wrote it.
 type ExecutionTreeHead struct {
-	SessionID identity.SessionID
-	RootID    string
-	Epoch     scoperun.Epoch
-	Position  scoperun.LSN
-	CommitID  string
+	ExecutionRoot
+	Epoch    scoperun.Epoch
+	Position scoperun.LSN
+	CommitID string
 }
 
 // ExecutionTreeUpdate extends a log by what one commit writes.
@@ -32,14 +48,15 @@ type ExecutionTreeUpdate struct {
 	entries  ExecutionEntries
 }
 
-func NewExecutionTreeUpdate(sessionID identity.SessionID, previous ExecutionTreeHead, batch scoperun.Batch) (ExecutionTreeUpdate, error) {
-	if err := sessionID.Validate(); err != nil {
-		return ExecutionTreeUpdate{}, err
+func NewExecutionTreeUpdate(root ExecutionRoot, previous ExecutionTreeHead, batch scoperun.Batch) (ExecutionTreeUpdate, error) {
+	start := root.StartID()
+	if !start.Valid() {
+		return ExecutionTreeUpdate{}, scoperun.ErrInvalidStartID
 	}
 	if !batch.Valid() {
 		return ExecutionTreeUpdate{}, scoperun.ErrInvalidLog
 	}
-	if previous.Position != 0 && (previous.SessionID != sessionID || previous.RootID != batch.Root().String()) {
+	if batch.Root() != start.Root() || (previous.Position != 0 && previous.ExecutionRoot != root) {
 		return ExecutionTreeUpdate{}, errors.New("runs: execution batch belongs to a different tree")
 	}
 	if batch.After() != previous.Position {
@@ -49,8 +66,8 @@ func NewExecutionTreeUpdate(sessionID identity.SessionID, previous ExecutionTree
 	return ExecutionTreeUpdate{
 		previous: previous,
 		head: ExecutionTreeHead{
-			SessionID: sessionID, RootID: batch.Root().String(),
-			Epoch: entries[len(entries)-1].Epoch, Position: batch.Head(), CommitID: rand.Text(),
+			ExecutionRoot: root,
+			Epoch:         entries[len(entries)-1].Epoch, Position: batch.Head(), CommitID: rand.Text(),
 		},
 		entries: entries,
 	}, nil
@@ -93,11 +110,20 @@ func (e ExecutionEntries) Decode() ([]scoperun.Entry, error) {
 }
 
 type ExecutionTreeStore interface {
-	// PublishedResult reports the digest of the result a call has published.
-	PublishedResult(ctx context.Context, sessionID identity.SessionID, callID string) (scoperun.Digest, bool, error)
-	LoadExecutionTree(context.Context, identity.SessionID, string) (ExecutionTreeHead, bool, error)
+	ResultPublished(ctx context.Context, sessionID identity.SessionID, callID string) (bool, error)
+	LoadExecutionTree(context.Context, identity.RunID) (ExecutionTreeHead, bool, error)
 	ReadExecutionEntries(context.Context, ExecutionTreeHead, scoperun.LSN) (ExecutionEntries, error)
-	SaveExecutionTree(context.Context, ExecutionTreeUpdate) error
+	AppendExecutionTree(context.Context, ExecutionTreeUpdate) (appended bool, err error)
+}
+
+// The commit ID is fresh for each append. Its head and all product facts
+// commit together, even when the acknowledgement is lost after COMMIT.
+func (u ExecutionTreeUpdate) Reconcile(ctx context.Context, store ExecutionTreeStore, cause error) error {
+	head, found, err := store.LoadExecutionTree(ctx, u.head.RunID)
+	if err != nil || !found || head != u.head {
+		return errors.Join(cause, err)
+	}
+	return nil
 }
 
 type ExecutionTreeSettled struct {
@@ -127,14 +153,20 @@ type ExecutionTreeCommit struct {
 	Events          []EventCommit
 }
 
-func (e ExecutionTreeSettled) validateFor(rootID identity.RunID) error {
+func (e ExecutionTreeSettled) validateFor(root ExecutionRoot) error {
+	if e.Update.head.ExecutionRoot != root {
+		return errors.New("runs: foreign execution tree")
+	}
 	if e.Context != nil {
-		if err := e.Context.ValidateOwnership(e.Update.head.RootID, e.Update.head.SessionID); err != nil {
+		if e.Context.ExecutionRoot != root {
+			return errors.New("runs: foreign execution checkpoint")
+		}
+		if err := e.Context.Validate(); err != nil {
 			return err
 		}
 	}
 	for _, steer := range e.Steers {
-		if steer.command.SessionID != e.Update.head.SessionID || steer.command.RunID != rootID {
+		if steer.command.SessionID != root.SessionID || steer.command.RunID != root.RunID {
 			return errors.New("runs: foreign steer acceptance")
 		}
 	}
@@ -143,18 +175,18 @@ func (e ExecutionTreeSettled) validateFor(rootID identity.RunID) error {
 
 func (c ExecutionTreeCommit) validatePublications() error {
 	for _, started := range c.StartedChildren {
-		if started.Reservation().SessionID != c.Update.head.SessionID {
+		if reservation := started.Reservation(); reservation.SessionID != c.Update.head.SessionID || reservation.RootRunID != c.Update.head.RunID {
 			return errors.New("runs: foreign child run publication")
 		}
 	}
 	for _, aborted := range c.AbortedChildren {
-		if aborted.SessionID != c.Update.head.SessionID {
+		if aborted.SessionID != c.Update.head.SessionID || aborted.RootRunID != c.Update.head.RunID {
 			return errors.New("runs: foreign child run withdrawal")
 		}
 	}
 	for index, commit := range c.Events {
 		if commit.endsRoot() &&
-			(commit.ObsoleteCheckpointRootID != c.Update.head.RootID || index != len(c.Events)-1) {
+			(commit.RunID != c.Update.head.RunID || index != len(c.Events)-1) {
 			return errors.New("runs: execution tree requires its root terminal after child facts")
 		}
 	}

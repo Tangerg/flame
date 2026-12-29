@@ -144,10 +144,10 @@ func (i *interactionSession) memberInterruptions(inspection scoperun.TreeInspect
 		}
 		prompt, err := runinput.DecodePrompt(pending.Prompt().JSON())
 		if err != nil {
-			return nil, fmt.Errorf("decode interaction member %s prompt: %w", member.MemberID, err)
+			return nil, fmt.Errorf("decode interaction member %s prompt: %w", member.String(), err)
 		}
 		interruptions = append(interruptions, runs.MemberInterruption{
-			MemberID: member.MemberID, RequestID: inputRequestID(wait), Interrupt: prompt,
+			MemberID: member.String(), RequestID: inputRequestID(wait), Interrupt: prompt,
 		})
 	}
 	slices.SortFunc(interruptions, func(left, right runs.MemberInterruption) int {

@@ -27,9 +27,6 @@ func (t treePublisher) prepareFact(p routedProjection) error {
 	if commit == nil {
 		return nil
 	}
-	if commit.endsRoot() {
-		commit.ObsoleteCheckpointRootID = p.route.member.MemberID
-	}
 	if commit.CommitID.IsZero() {
 		return fmt.Errorf("%w: execution fact has no commit identity", errReducerInvariant)
 	}

@@ -26,150 +26,44 @@ func (s *ExecutorCheckpointStore) SaveCheckpoint(ctx context.Context, checkpoint
 		}
 	}
 	return s.db.write(ctx, func(ctx context.Context) error {
-		var owner identity.SessionID
-		var buildID string
-		err := s.db.connection(ctx).QueryRowContext(ctx, `SELECT session_id, build_id
-			   FROM executor_checkpoints
-			  WHERE root_member_id = ?`, checkpoint.RootMemberID).Scan(&owner, &buildID)
-		switch {
-		case errors.Is(err, sql.ErrNoRows):
-			err = s.insertCheckpoint(ctx, checkpoint)
-		case err != nil:
-			return fmt.Errorf("persistence: inspect executor checkpoint %q before save: %w", checkpoint.RootMemberID, err)
-		default:
-			err = s.advanceCheckpoint(ctx, checkpoint, owner, buildID)
-		}
+		result, err := s.db.connection(ctx).ExecContext(ctx, `INSERT INTO executor_checkpoints(run_id, build_id, payload)
+			SELECT run_id, ?, ? FROM runs WHERE run_id=? AND session_id=? AND `+activeRootRunPredicate+`
+			ON CONFLICT(run_id) DO UPDATE SET payload=excluded.payload
+			WHERE build_id=excluded.build_id`, checkpoint.BuildID, checkpoint.Payload, checkpoint.RunID, checkpoint.SessionID)
 		if err != nil {
-			return err
+			return fmt.Errorf("persistence: save executor checkpoint for run %q: %w", checkpoint.RunID, err)
+		}
+		written, err := result.RowsAffected()
+		if err != nil {
+			return fmt.Errorf("persistence: inspect executor checkpoint write: %w", err)
+		}
+		if written != 1 {
+			return fmt.Errorf("persistence: checkpoint has no matching active root and build for run %q: %w", checkpoint.RunID, runs.ErrInvalidExecutorCheckpoint)
 		}
 		return s.replacePlugins(ctx, checkpoint)
 	})
 }
 
-func (s *ExecutorCheckpointStore) insertCheckpoint(ctx context.Context, checkpoint runs.ExecutorCheckpoint) error {
-	_, err := s.db.connection(ctx).ExecContext(ctx, `INSERT INTO executor_checkpoints(
-			root_member_id, session_id, build_id, payload
-		 ) VALUES (?, ?, ?, ?)`, checkpoint.RootMemberID, checkpoint.SessionID, checkpoint.BuildID, checkpoint.Payload)
-	if err != nil {
-		return fmt.Errorf("insert executor checkpoint %q: %w", checkpoint.RootMemberID, err)
-	}
-	return nil
-}
-
-func (s *ExecutorCheckpointStore) advanceCheckpoint(ctx context.Context, checkpoint runs.ExecutorCheckpoint, owner identity.SessionID, buildID string) error {
-	switch {
-	case owner != checkpoint.SessionID:
-		return fmt.Errorf("persistence: executor checkpoint %q belongs to session %q, not %q: %w", checkpoint.RootMemberID, owner, checkpoint.SessionID, runs.ErrInvalidExecutorCheckpoint)
-	case buildID != checkpoint.BuildID:
-		return fmt.Errorf("persistence: executor checkpoint %q build is immutable: stored %q, replacement %q: %w", checkpoint.RootMemberID, buildID, checkpoint.BuildID, runs.ErrInvalidExecutorCheckpoint)
-	}
-	result, err := s.db.connection(ctx).ExecContext(ctx, `UPDATE executor_checkpoints
-		    SET payload = ?
-		  WHERE root_member_id = ?`, checkpoint.Payload, checkpoint.RootMemberID)
-	if err != nil {
-		return fmt.Errorf("persistence: advance executor checkpoint %q: %w", checkpoint.RootMemberID, err)
-	}
-	written, err := result.RowsAffected()
-	if err != nil {
-		return fmt.Errorf("persistence: inspect advanced executor checkpoint %q: %w", checkpoint.RootMemberID, err)
-	}
-	if written != 1 {
-		return fmt.Errorf("persistence: advance executor checkpoint %q affected %d rows", checkpoint.RootMemberID, written)
-	}
-	return nil
-}
-
-func (s *ExecutorCheckpointStore) LoadCheckpoint(ctx context.Context, rootMemberID string) (runs.ExecutorCheckpoint, error) {
-	if err := runs.ValidateMember(rootMemberID); err != nil {
-		return runs.ExecutorCheckpoint{}, fmt.Errorf("persistence: load executor checkpoint: %w", err)
-	}
+func (s *ExecutorCheckpointStore) LoadCheckpoint(ctx context.Context, rootRunID identity.RunID) (runs.ExecutorCheckpoint, error) {
 	return scopedValue(ctx, s.db.read, func(ctx context.Context) (runs.ExecutorCheckpoint, error) {
-		var sessionID identity.SessionID
-		var buildID string
-		var payload []byte
+		var checkpoint runs.ExecutorCheckpoint
+		checkpoint.RunID = rootRunID
 		err := s.db.connection(ctx).QueryRowContext(ctx, `SELECT session_id, build_id, payload
-		   FROM executor_checkpoints
-		  WHERE root_member_id = ?`, rootMemberID).Scan(&sessionID, &buildID, &payload)
+			FROM executor_checkpoints JOIN runs USING(run_id) WHERE run_id=?`, rootRunID).
+			Scan(&checkpoint.SessionID, &checkpoint.BuildID, &checkpoint.Payload)
 		if errors.Is(err, sql.ErrNoRows) {
-			return runs.ExecutorCheckpoint{}, fmt.Errorf("persistence: load executor checkpoint %q: %w", rootMemberID, runs.ErrExecutorCheckpointNotFound)
+			return runs.ExecutorCheckpoint{}, fmt.Errorf("persistence: load executor checkpoint %q: %w", rootRunID, runs.ErrExecutorCheckpointNotFound)
 		}
 		if err != nil {
-			return runs.ExecutorCheckpoint{}, fmt.Errorf("persistence: load executor checkpoint %q: %w", rootMemberID, err)
+			return runs.ExecutorCheckpoint{}, fmt.Errorf("persistence: load executor checkpoint %q: %w", rootRunID, err)
 		}
-		checkpoint := runs.ExecutorCheckpoint{RootMemberID: rootMemberID, SessionID: sessionID, Payload: append([]byte(nil), payload...), BuildID: buildID}
-		checkpoint.Plugins, err = checkpointPlugins(ctx, s.db, rootMemberID)
+		checkpoint.Plugins, err = checkpointPlugins(ctx, s.db, rootRunID)
 		if err != nil {
 			return runs.ExecutorCheckpoint{}, err
 		}
 		if err := checkpoint.Validate(); err != nil {
-			return runs.ExecutorCheckpoint{}, fmt.Errorf("persistence: load executor checkpoint %q: %w", rootMemberID, err)
+			return runs.ExecutorCheckpoint{}, fmt.Errorf("persistence: load executor checkpoint %q: %w", rootRunID, err)
 		}
 		return checkpoint, nil
-	})
-}
-
-func (s *ExecutorCheckpointStore) DeleteCheckpoints(ctx context.Context, sessionID identity.SessionID, rootIDs []string) error {
-	if err := validateResource("delete executor checkpoints", sessionID); err != nil {
-		return err
-	}
-	if len(rootIDs) == 0 {
-		return errors.New("persistence: delete executor checkpoints: no roots")
-	}
-	seen := make(map[string]struct{}, len(rootIDs))
-	for _, rootID := range rootIDs {
-		if err := runs.ValidateMember(rootID); err != nil {
-			return fmt.Errorf("persistence: delete executor checkpoints: %w", err)
-		}
-		if _, duplicate := seen[rootID]; duplicate {
-			return fmt.Errorf("persistence: delete executor checkpoints: duplicate root ID %q", rootID)
-		}
-		seen[rootID] = struct{}{}
-	}
-	return s.db.write(ctx, func(ctx context.Context) error {
-		for _, rootID := range rootIDs {
-			if err := s.deleteOwnedCheckpoint(ctx, sessionID, rootID); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
-}
-
-func (s *ExecutorCheckpointStore) DeleteSessionCheckpoints(ctx context.Context, sessionID identity.SessionID) error {
-	if err := validateResource("delete session executor checkpoints", sessionID); err != nil {
-		return err
-	}
-	return s.db.write(ctx, func(ctx context.Context) error {
-		q := s.db.connection(ctx)
-		if _, err := q.ExecContext(ctx, `DELETE FROM executor_checkpoints WHERE session_id = ?`, sessionID); err != nil {
-			return fmt.Errorf("persistence: delete executor checkpoints for session %q: %w", sessionID, err)
-		}
-		_, err := q.ExecContext(ctx, `DELETE FROM execution_trees WHERE session_id = ?`, sessionID)
-		return err
-	})
-}
-
-func (s *ExecutorCheckpointStore) deleteOwnedCheckpoint(ctx context.Context, sessionID identity.SessionID, rootMemberID string) error {
-	return s.db.write(ctx, func(ctx context.Context) error {
-		result, err := s.db.connection(ctx).ExecContext(ctx, `DELETE FROM executor_checkpoints WHERE root_member_id = ? AND session_id = ?`, rootMemberID, sessionID)
-		if err != nil {
-			return fmt.Errorf("persistence: delete executor checkpoint %q for session %q: %w", rootMemberID, sessionID, err)
-		}
-		deleted, err := result.RowsAffected()
-		if err != nil {
-			return fmt.Errorf("persistence: inspect deleted executor checkpoint %q: %w", rootMemberID, err)
-		}
-		if deleted == 1 {
-			return nil
-		}
-		var owner identity.SessionID
-		err = s.db.connection(ctx).QueryRowContext(ctx, `SELECT session_id FROM executor_checkpoints WHERE root_member_id = ?`, rootMemberID).Scan(&owner)
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil
-		}
-		if err != nil {
-			return fmt.Errorf("persistence: inspect executor checkpoint %q owner: %w", rootMemberID, err)
-		}
-		return fmt.Errorf("persistence: executor checkpoint %q belongs to session %q, not %q: %w", rootMemberID, owner, sessionID, runs.ErrInvalidExecutorCheckpoint)
 	})
 }

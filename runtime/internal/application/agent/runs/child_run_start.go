@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
-	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/instant"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
@@ -16,7 +15,7 @@ import (
 type ChildRunStartReservation struct {
 	SessionID       identity.SessionID `json:"sessionId"`
 	ExecutorID      string             `json:"executorId"`
-	Member          ExecutorMember     `json:"member"`
+	MemberID        string             `json:"memberId"`
 	RunID           identity.RunID     `json:"runId"`
 	ParentRunID     identity.RunID     `json:"parentRunId"`
 	RootRunID       identity.RunID     `json:"rootRunId"`
@@ -26,18 +25,12 @@ type ChildRunStartReservation struct {
 }
 
 func (c ChildRunStartReservation) Binding() ChildRunBinding {
-	return ChildRunBinding{MemberID: c.Member.MemberID, RunID: c.RunID, ParentRunID: c.ParentRunID}
+	return ChildRunBinding{MemberID: c.MemberID, RunID: c.RunID, ParentRunID: c.ParentRunID}
 }
 
 func (c ChildRunStartReservation) Validate() error {
 	if err := c.validateIdentity(); err != nil {
 		return err
-	}
-	if err := c.Member.Validate(); err != nil {
-		return fmt.Errorf("child run start reservation member: %w", err)
-	}
-	if !c.Member.Child() || c.Member.SpawnCallID == "" {
-		return errors.New("child run start reservation requires a causal child member")
 	}
 	if err := c.Binding().Validate(); err != nil {
 		return fmt.Errorf("child run start reservation binding: %w", err)
@@ -88,24 +81,6 @@ type StartedChildRun struct {
 	opening     OpeningCommit
 }
 
-func newStartedChildRun(
-	reservation ChildRunStartReservation,
-	model flamemodel.Selection,
-	startedAt time.Time,
-	events []EventCommit,
-) (StartedChildRun, error) {
-	if err := reservation.Validate(); err != nil {
-		return StartedChildRun{}, err
-	}
-	opening, err := newAdmissionOpeningCommit(
-		newRunCommitID(), reservation.draft(model, startedAt), nil, nil, nil, events,
-	)
-	if err != nil {
-		return StartedChildRun{}, err
-	}
-	return StartedChildRun{reservation: reservation, opening: opening}, nil
-}
-
 func (s StartedChildRun) Reservation() ChildRunStartReservation { return s.reservation }
 
 func (s StartedChildRun) Opening() OpeningCommit { return s.opening }
@@ -115,44 +90,26 @@ type ChildRunStartCommitter interface {
 	AbortChildRunStart(ctx context.Context, reservation ChildRunStartReservation) error
 }
 
-type ChildRunReservationRequest struct {
+type childRunReservationRequest struct {
 	executorPayloadBase
-	exchange *executorRequest[ChildRunBinding]
+	memberID  string
+	spawnedBy identity.ItemID
+	exchange  *executorRequest[ChildRunBinding]
 }
 
 type ChildRunReservationReceipt struct {
 	exchange *executorRequest[ChildRunBinding]
 }
 
-func NewChildRunReservationRequest() (ChildRunReservationRequest, ChildRunReservationReceipt) {
+// The committed Tool Item is the causal link. A model's call ID is only
+// meaningful within the response that produced it.
+func (a CallAdmission) ReserveChild(memberID string) (ExecutorEvent, ChildRunReservationReceipt) {
 	exchange := newExecutorRequest[ChildRunBinding]()
-	return ChildRunReservationRequest{exchange: exchange},
-		ChildRunReservationReceipt{exchange: exchange}
+	request := childRunReservationRequest{memberID: memberID, spawnedBy: a.toolItem, exchange: exchange}
+	return ExecutorEvent{MemberID: a.memberID, Payload: request}, ChildRunReservationReceipt{exchange: exchange}
 }
 
-func (c ChildRunReservationRequest) validate() error {
-	if c.exchange == nil {
-		return errors.New("runs: child run reservation request has no receipt")
-	}
-	return nil
-}
-
-func (c ChildRunReservationRequest) claim() (claimedReservation, bool) {
-	claimed, ok := c.exchange.claim()
-	return claimedReservation{request: claimed}, ok
-}
-
-type claimedReservation struct {
-	request claimedRequest[ChildRunBinding]
-}
-
-func (c claimedReservation) grant(binding ChildRunBinding) { c.request.settle(binding, nil) }
-
-func (c claimedReservation) refuse(err error) { c.request.settle(ChildRunBinding{}, err) }
-
-func (c ChildRunReservationReceipt) Await(
-	ctx context.Context,
-) (ChildRunBinding, error) {
+func (c ChildRunReservationReceipt) Await(ctx context.Context) (ChildRunBinding, error) {
 	return c.exchange.await(ctx)
 }
 
@@ -174,119 +131,67 @@ func (c ChildRunStartOutcome) String() string {
 	return string(c)
 }
 
-const MaxActiveChildRuns = 4
-
-type preparedChildStart struct {
-	member       ExecutorMember
-	parent       *executorRoute
-	spawningItem transcript.Item
-	route        *executorRoute
-	started      StartedChildRun
-	reservation  ChildRunStartReservation
+type childStart struct {
+	reservation ChildRunStartReservation
+	opening     OpeningCommit
+	route       *executorRoute
+	outcome     ChildRunStartOutcome
 }
 
-func (s *Segments) prepareChildStart(
-	spec segmentSpec,
-	routes *executorRoutes,
-	member ExecutorMember,
-) (*preparedChildStart, error) {
-	parent, err := routes.parent(member)
+func (s *segmentPump) reserveChild(parentID string, request childRunReservationRequest) (ChildRunBinding, error) {
+	parent, err := s.routes.resolve(parentID)
 	if err != nil {
-		return nil, err
+		return ChildRunBinding{}, err
 	}
-	spawningItem, err := parent.reducer.spawningItem(member.SpawnCallID)
-	if err != nil {
-		return nil, fmt.Errorf("runs: open child member %q from parent run %q: %w", member.MemberID, parent.runID, err)
+	if existing := s.childStarts[request.memberID]; existing != nil {
+		reservation := existing.reservation
+		if reservation.ParentRunID != parent.runID || reservation.SpawnedByItemID != request.spawnedBy {
+			return ChildRunBinding{}, fmt.Errorf("runs: child member %q repeated a different start reservation", request.memberID)
+		}
+		return reservation.Binding(), nil
 	}
-	if spawningItem.SessionID() != spec.SessionID {
-		return nil, fmt.Errorf(
-			"runs: open child member %q spawning item belongs to session %q, want %q",
-			member.MemberID,
-			spawningItem.SessionID(),
-			spec.SessionID,
-		)
-	}
-	childRunID := s.newRunID()
-	childSegmentID := s.newSegmentID()
-	lineage, validateErr := run.NewLineage(spawningItem.ID(), parent.runID, parent.rootRunID)
-	if validateErr != nil {
-		return nil, fmt.Errorf("runs: open child member %q lineage: %w", member.MemberID, validateErr)
-	}
-	child := &executorRoute{
-		runID:     childRunID,
-		segmentID: childSegmentID,
-		rootRunID: parent.rootRunID,
-		lineage:   lineage,
+	if s.routes.byMember[request.memberID] != nil {
+		return ChildRunBinding{}, fmt.Errorf("runs: executor member %q already admitted", request.memberID)
 	}
 	reservation := ChildRunStartReservation{
-		SessionID: spec.SessionID, ExecutorID: spec.ExecutorID, Member: member,
-		RunID: child.runID, ParentRunID: child.lineage.ParentRunID(), RootRunID: child.rootRunID,
-		SegmentID: child.segmentID, SpawnedByItemID: spawningItem.ID(),
-		ReservedAt: s.publications.nowUTC().UTC(),
+		SessionID: s.spec.SessionID, ExecutorID: s.spec.ExecutorID, MemberID: request.memberID,
+		RunID: s.segments.newRunID(), ParentRunID: parent.runID, RootRunID: s.spec.RunID,
+		SegmentID: s.segments.newSegmentID(), SpawnedByItemID: request.spawnedBy,
+		ReservedAt: s.segments.publications.nowUTC(),
 	}
 	if err := reservation.Validate(); err != nil {
-		return nil, err
+		return ChildRunBinding{}, err
 	}
-	return &preparedChildStart{
-		member: member, parent: parent, spawningItem: spawningItem,
-		route: child, reservation: reservation,
-	}, nil
+	if err := s.segments.childStarts.ReserveChildRunStart(s.ownerCtx, reservation); err != nil {
+		return ChildRunBinding{}, err
+	}
+	if s.childStarts == nil {
+		s.childStarts = make(map[string]*childStart)
+	}
+	s.childStarts[request.memberID] = &childStart{reservation: reservation}
+	return reservation.Binding(), nil
 }
 
-func (s *Segments) finalizeChildOpening(
-	spec segmentSpec,
-	prepared *preparedChildStart,
-	startedAt time.Time,
-) error {
-	if prepared == nil || prepared.route == nil || prepared.parent == nil {
-		return errors.New("runs: finalize an incomplete child start")
-	}
-	if startedAt.IsZero() || startedAt.Location() != time.UTC {
-		return errors.New("runs: child opening requires an authoritative UTC start time")
-	}
-	child := prepared.route
-	if child.reducer != nil {
-		return fmt.Errorf("runs: child member %q opening was already finalized", prepared.member.MemberID)
-	}
-	model := prepared.parent.reducer.cfg.Opened.ModelSelection()
-	opened, err := run.Admit(prepared.reservation.draft(model, startedAt))
+func (s *segmentPump) openChild(child *childStart) error {
+	reservation := child.reservation
+	parent := s.routes.byRunID[reservation.ParentRunID]
+	draft := reservation.draft(parent.reducer.cfg.Opened.ModelSelection(), s.segments.publications.nowUTC())
+	opened, err := run.Admit(draft)
 	if err != nil {
-		return fmt.Errorf("runs: admit child member %q: %w", prepared.member.MemberID, err)
+		return fmt.Errorf("runs: admit child member %q: %w", reservation.MemberID, err)
 	}
-	child.reducer = newReducer(reducerConfig{
-		Opened:    opened,
-		Workspace: spec.Workspace,
-		Isolated:  spec.Isolated,
-		Now:       s.publications.nowUTC,
-	})
-	projected, err := child.reducer.open(spec.Opening)
+	opening, err := newAdmissionOpeningCommit(newRunCommitID(), draft, nil, nil, nil, nil)
 	if err != nil {
-		return fmt.Errorf("runs: reduce child member %q opening: %w", prepared.member.MemberID, err)
+		return fmt.Errorf("runs: child member %q opening: %w", reservation.MemberID, err)
 	}
-	if err := projected.validateRoute(child, spec.SessionID); err != nil {
-		return err
+	child.opening = opening
+	child.route = &executorRoute{
+		memberID: reservation.MemberID, runID: opened.ID(), segmentID: opened.ActiveSegmentID(),
+		lineage: opened.Lineage(),
+		reducer: newReducer(reducerConfig{
+			Opened: opened, Workspace: s.spec.Workspace, Isolated: s.spec.Isolated,
+			Now: s.segments.publications.nowUTC,
+		}),
 	}
-	events := []EventCommit{{
-		RunID: prepared.parent.runID, SessionID: spec.SessionID, SegmentID: prepared.parent.segmentID,
-		Items: []ItemWrite{{item: prepared.spawningItem}},
-	}}
-	if projected.commit != nil {
-		events = append(events, *projected.commit)
-	}
-	started, err := newStartedChildRun(prepared.reservation, model, startedAt, events)
-	if err != nil {
-		return fmt.Errorf("runs: child member %q opening: %w", prepared.member.MemberID, err)
-	}
-	prepared.started = started
 	return nil
-}
-
-func (s *Segments) activatePreparedChild(
-	spec segmentSpec,
-	routes *executorRoutes,
-	prepared *preparedChildStart,
-) {
-	prepared.route.segmentStartedAt = s.publications.nowUTC()
-	routes.installChild(prepared.member, prepared.route)
-	s.publications.publishRunMoved(spec.SessionID, prepared.route.runID)
 }

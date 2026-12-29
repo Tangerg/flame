@@ -114,29 +114,6 @@ func currentSchema() []string {
 			ON sessions(project_id) WHERE project_id IS NOT NULL`,
 		`CREATE INDEX IF NOT EXISTS idx_sessions_workspace_catalog
 			ON sessions(workspace_id)`,
-		`CREATE TABLE IF NOT EXISTS execution_trees (
-			root_id TEXT PRIMARY KEY,
-			session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE
-		)`,
-		`CREATE TABLE IF NOT EXISTS execution_log (
-			root_id TEXT NOT NULL REFERENCES execution_trees(root_id) ON DELETE CASCADE,
-			position INTEGER NOT NULL,
-			epoch INTEGER NOT NULL,
-			kind TEXT NOT NULL,
-			body TEXT NOT NULL,
-			commit_id TEXT NOT NULL,
-			PRIMARY KEY (root_id, position)
-		)`,
-		`CREATE INDEX IF NOT EXISTS idx_execution_trees_session ON execution_trees(session_id)`,
-		`CREATE TABLE IF NOT EXISTS executor_checkpoints (
-			root_member_id TEXT    PRIMARY KEY,
-			session_id      TEXT    NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
-			build_id        TEXT    NOT NULL,
-			payload         BLOB    NOT NULL,
-			UNIQUE(root_member_id, session_id)
-		)`,
-		`CREATE INDEX IF NOT EXISTS idx_executor_checkpoints_session
-			ON executor_checkpoints(session_id)`,
 		// The partial unique index is the durable one-non-terminal-root-tree-per-Session
 		// guarantee. Open interrupts live in the interrupts table because two copies of
 		// one park would be two answers. The admission INSERT is the capabilities column's
@@ -196,6 +173,20 @@ func currentSchema() []string {
 			string(run.Waiting),
 			string(run.Finished),
 		),
+		`CREATE TABLE IF NOT EXISTS execution_log (
+			run_id TEXT NOT NULL REFERENCES runs(run_id) ON DELETE CASCADE,
+			position INTEGER NOT NULL,
+			epoch INTEGER NOT NULL,
+			kind TEXT NOT NULL,
+			body TEXT NOT NULL,
+			commit_id TEXT NOT NULL,
+			PRIMARY KEY (run_id, position)
+		)`,
+		`CREATE TABLE IF NOT EXISTS executor_checkpoints (
+			run_id TEXT PRIMARY KEY REFERENCES runs(run_id) ON DELETE CASCADE,
+			build_id TEXT NOT NULL,
+			payload BLOB NOT NULL
+		)`,
 		// Admission outlives session history. Freeze settlement only when the live owner is removed.
 		`CREATE TRIGGER IF NOT EXISTS retain_background_settlement BEFORE DELETE ON runs
 			WHEN EXISTS (SELECT 1 FROM project_background_runs WHERE run_id=OLD.run_id AND retired_ending IS NULL)
@@ -314,13 +305,12 @@ func currentSchema() []string {
 		`CREATE INDEX IF NOT EXISTS idx_tool_invocations_message
 			ON tool_invocations(source_message_seq) WHERE source_message_seq IS NOT NULL`,
 		childRunStartReservationsSchema(),
-		`CREATE INDEX IF NOT EXISTS idx_child_run_start_reservations_session
-			ON child_run_start_reservations(session_id)`,
+		`CREATE INDEX IF NOT EXISTS idx_child_run_start_reservations_root
+			ON child_run_start_reservations(root_run_id)`,
 		`CREATE TABLE IF NOT EXISTS interrupts (
 			version TEXT NOT NULL DEFAULT (lower(hex(randomblob(16)))),
 			` + pendingSet.Definition() + `,
-			root_run_id  TEXT GENERATED ALWAYS AS (` + pendingRootRunSQL + `) STORED NOT NULL UNIQUE REFERENCES runs(run_id) ON DELETE CASCADE,
-			root_member_id TEXT GENERATED ALWAYS AS (json_extract(pending, '$.continuations[#-1].memberId')) STORED NOT NULL UNIQUE
+			root_run_id TEXT GENERATED ALWAYS AS (` + pendingRootRunSQL + `) STORED NOT NULL UNIQUE REFERENCES runs(run_id) ON DELETE CASCADE
 		)`,
 		`CREATE TABLE IF NOT EXISTS request_previews (
             id TEXT PRIMARY KEY,
@@ -696,7 +686,15 @@ func currentSchema() []string {
 		checkpointPluginsSchema(),
 		`CREATE INDEX IF NOT EXISTS idx_executor_checkpoint_plugin_installation
 			ON executor_checkpoint_plugins(installation_id)`,
-		pendingReleaseReferencesSchema(),
+		// Every root outcome retires its live execution state. A committed
+		// log can still be needed to reconcile the final publication.
+		`CREATE TRIGGER IF NOT EXISTS retire_root_execution AFTER UPDATE OF ending ON runs
+			WHEN NEW.root_run_id='' AND NEW.ending IS NOT NULL BEGIN
+				DELETE FROM executor_checkpoints WHERE run_id=NEW.run_id;
+				DELETE FROM child_run_start_reservations WHERE root_run_id=NEW.run_id;
+				DELETE FROM interrupts WHERE root_run_id=NEW.run_id;
+				DELETE FROM accepted_continuations WHERE root_run_id=NEW.run_id;
+			END`,
 		// A retained item keeps its annotations across rollbacks. Reusing an
 		// archived ID must never resurrect a deleted item's observations.
 		`CREATE TABLE IF NOT EXISTS session_annotations (
@@ -767,17 +765,9 @@ func mcpOAuthSessionsSchema() string {
 
 func checkpointPluginsSchema() string {
 	return fmt.Sprintf(`CREATE TABLE IF NOT EXISTS executor_checkpoint_plugins (
-			root_member_id TEXT NOT NULL REFERENCES executor_checkpoints(root_member_id) ON DELETE CASCADE,
+			run_id TEXT NOT NULL REFERENCES executor_checkpoints(run_id) ON DELETE CASCADE,
 			installation_id TEXT NOT NULL CHECK (%s),
 			digest TEXT NOT NULL CHECK (%s),
-			PRIMARY KEY(root_member_id, installation_id, digest)
+			PRIMARY KEY(run_id, installation_id, digest)
 		)`, installationIDCheck("installation_id"), digestCheck("digest"))
-}
-
-func pendingReleaseReferencesSchema() string {
-	return `CREATE VIEW IF NOT EXISTS pending_plugin_release_references AS
-		SELECT DISTINCT reference.installation_id, reference.digest
-		  FROM executor_checkpoint_plugins reference
-		  JOIN executor_checkpoints checkpoint USING (root_member_id)
-		 WHERE ` + pendingCheckpointCondition
 }

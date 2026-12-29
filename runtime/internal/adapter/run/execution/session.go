@@ -122,7 +122,7 @@ func (i *InteractionExecutor) newSession(
 		executionTrees:  config.ExecutionTrees,
 		toolResults:     config.OriginalToolResults,
 		ref:             ref, lifetime: newInteractionLifetime(i.lifetime),
-		rootID: interactionStartID(start.SessionID, start.RunID).Root(),
+		rootID: start.Root().StartID().Root(),
 		state: interactionState{
 			pendingInputs:    make(map[scoperun.SignalID]runs.AppliedUserInput),
 			delegateCalls:    make(map[delegateCallIdentity]*managedDelegateCall),
@@ -258,14 +258,14 @@ func (i *interactionSession) finish() {
 	})
 }
 
-func (i *interactionSession) commitFact(ctx context.Context, member runs.ExecutorMember, fact runs.ExecutionFact) error {
-	_, err := i.publishFact(ctx, member, fact)
+func (i *interactionSession) commitFact(ctx context.Context, memberID string, fact runs.ExecutionFact) error {
+	_, err := i.publishFact(ctx, memberID, fact)
 	return err
 }
 
 func (i *interactionSession) publishFact(
 	ctx context.Context,
-	member runs.ExecutorMember,
+	memberID string,
 	fact runs.ExecutionFact,
 ) (runs.CallAdmission, error) {
 	owner := i.lifetime.execution
@@ -295,7 +295,7 @@ func (i *interactionSession) publishFact(
 	if observer.Err() != nil {
 		cancel()
 	}
-	event, receipt, err := runs.NewExecutionFactEvent(member, fact)
+	event, receipt, err := runs.NewExecutionFactEvent(memberID, fact)
 	if err != nil {
 		return runs.CallAdmission{}, err
 	}
@@ -342,8 +342,8 @@ func (i *interactionSession) publishProjectionFailure(cause error) {
 		failure.Detail = "executor result could not be projected"
 	}
 	i.lifetime.send(runs.ExecutorEvent{
-		Member:  runs.ExecutorMember{MemberID: i.rootID.String()},
-		Payload: runs.NewSegmentEnded(run.Failed{Failure: failure}, 0),
+		MemberID: i.rootID.String(),
+		Payload:  runs.NewSegmentEnded(run.Failed{Failure: failure}, 0),
 	})
 }
 

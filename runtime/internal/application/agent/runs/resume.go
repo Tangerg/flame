@@ -112,7 +112,7 @@ func (c *Coordinator) prepareResume(ctx context.Context, sess session.Session, p
 	if rootContinuation.RunID.IsZero() {
 		return preparedResume{}, errors.New("runs: pending interrupt set has no root continuation")
 	}
-	checkpoint, err := c.checkpoints.ReadWaitingCheckpoint(ctx, rootContinuation.MemberID)
+	checkpoint, err := c.checkpoints.LoadCheckpoint(ctx, rootContinuation.RunID)
 	if err != nil {
 		return preparedResume{}, err
 	}

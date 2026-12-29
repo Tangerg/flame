@@ -49,7 +49,7 @@ type Cancellations struct {
 	acceptances                        cancellationAcceptanceStore
 	sessionReader                      sessionReader
 	interrupts                         pendingReader
-	checkpoints                        WaitingCheckpointReader
+	checkpoints                        CheckpointReader
 	releases                           ExecutionReleaser
 	segments                           *Segments
 	runs                               cancellationProjection
@@ -68,7 +68,7 @@ type CancellationDependencies struct {
 	Acceptances                        cancellationAcceptanceStore
 	Sessions                           sessionReader
 	Interrupts                         pendingReader
-	Checkpoints                        WaitingCheckpointReader
+	Checkpoints                        CheckpointReader
 	Releases                           ExecutionReleaser
 	Segments                           *Segments
 	Runs                               cancellationProjection

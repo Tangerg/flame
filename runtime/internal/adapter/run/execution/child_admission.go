@@ -70,17 +70,17 @@ func (i *interactionSession) admitDelegateChild(ctx context.Context, admission s
 }
 
 func (i *interactionSession) reserveChildRun(ctx context.Context, managed *managedDelegateCall, relation scoperun.ProcessID) (runs.ChildRunBinding, error) {
-	parent := i.executorMember(managed.identity.parentID)
-	if _, err := i.commitToolStart(ctx, parent, managed.toolStart()); err != nil {
+	parent, found := i.memberOwner(managed.identity.parentID)
+	if !found {
+		return runs.ChildRunBinding{}, errors.New("execution: delegate admission has no owning member")
+	}
+	admission, err := i.commitToolStart(ctx, parent.String(), managed.toolStart())
+	if err != nil {
 		return runs.ChildRunBinding{}, fmt.Errorf("execution: commit delegate call start: %w", err)
 	}
-	member := runs.ExecutorMember{
-		MemberID: relation.String(), ParentID: parent.MemberID,
-		SpawnCallID: managed.call.ID,
-	}
-	request, receipt := runs.NewChildRunReservationRequest()
+	event, receipt := admission.ReserveChild(relation.String())
 	bound, cancel := i.lifetime.bind(ctx)
-	err := i.lifetime.publish(bound, runs.ExecutorEvent{Member: member, Payload: request})
+	err = i.lifetime.publish(bound, event)
 	cancel()
 	if err != nil {
 		return runs.ChildRunBinding{}, err
@@ -89,7 +89,7 @@ func (i *interactionSession) reserveChildRun(ctx context.Context, managed *manag
 	if err != nil {
 		return runs.ChildRunBinding{}, err
 	}
-	if binding.MemberID != member.MemberID || binding.ParentRunID.IsZero() {
+	if binding.MemberID != relation.String() || binding.ParentRunID.IsZero() {
 		return runs.ChildRunBinding{}, errors.New("child run reservation returned a different executor member")
 	}
 	return binding, nil

@@ -3,7 +3,6 @@ package runs
 import (
 	"errors"
 	"fmt"
-	"slices"
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
@@ -21,11 +20,8 @@ func (s *Segments) resumedExecutorRoutes(spec segmentSpec, resumption treeResump
 		newSegmentID: s.newSegmentID,
 		now:          s.publications.nowUTC,
 		resumedAt:    s.publications.nowUTC(),
-		routes: &executorRoutes{
-			byMember: make(map[string]*executorRoute, len(continuation.continuations)),
-			byRunID:  make(map[identity.RunID]*executorRoute, len(continuation.continuations)),
-		},
-		segmentIDs: map[identity.SegmentID]struct{}{spec.SegmentID: {}},
+		routes:       newExecutorRoutes(len(continuation.continuations)),
+		segmentIDs:   map[identity.SegmentID]struct{}{spec.SegmentID: {}},
 	}
 	return builder.build()
 }
@@ -68,17 +64,7 @@ func (r *resumedRouteBuilder) build() (*executorRoutes, error) {
 		if err != nil {
 			return nil, err
 		}
-		r.routes.byMember[route.member.MemberID] = route
-		r.routes.byRunID[route.runID] = route
-		if route.runID == r.resumption.Continuation.rootRunID {
-			r.routes.root = route
-		}
-	}
-	if r.routes.root == nil {
-		return nil, errors.New("runs: resumed tree has no root route")
-	}
-	if err := r.orderRoutesPreorder(); err != nil {
-		return nil, err
+		r.routes.add(route)
 	}
 	return r.routes, nil
 }
@@ -87,10 +73,6 @@ func (r *resumedRouteBuilder) newRoute(continuationState Continuation) (*executo
 	segmentID, err := r.segmentIDFor(continuationState.RunID)
 	if err != nil {
 		return nil, err
-	}
-	member := ExecutorMember{MemberID: continuationState.MemberID}
-	if err := member.Validate(); err != nil {
-		return nil, fmt.Errorf("runs: resumed run %q member: %w", continuationState.RunID, err)
 	}
 	parked, found := r.resumption.Continuation.run(continuationState.RunID)
 	if !found {
@@ -133,14 +115,12 @@ func (r *resumedRouteBuilder) newRoute(continuationState Continuation) (*executo
 		}
 	}
 	return &executorRoute{
-		member:      member,
-		memberBound: parked.Lineage().IsRoot(),
-		runID:       continuationState.RunID,
-		segmentID:   segmentID,
-		rootRunID:   r.resumption.Continuation.rootRunID,
-		lineage:     parked.Lineage(),
-		resumed:     resumed,
-		reducer:     reducer,
+		memberID:  continuationState.MemberID,
+		runID:     continuationState.RunID,
+		segmentID: segmentID,
+		lineage:   parked.Lineage(),
+		resumed:   resumed,
+		reducer:   reducer,
 	}, nil
 }
 
@@ -161,33 +141,4 @@ func (r *resumedRouteBuilder) segmentIDFor(runID identity.RunID) (identity.Segme
 	}
 	r.segmentIDs[segmentID] = struct{}{}
 	return segmentID, nil
-}
-
-func (r *resumedRouteBuilder) orderRoutesPreorder() error {
-	childrenByParentRunID := make(map[identity.RunID][]*executorRoute, len(r.routes.byRunID))
-	for _, route := range r.routes.byRunID {
-		if route != r.routes.root {
-			childrenByParentRunID[route.lineage.ParentRunID()] = append(
-				childrenByParentRunID[route.lineage.ParentRunID()],
-				route,
-			)
-		}
-	}
-	for parentRunID := range childrenByParentRunID {
-		slices.SortFunc(childrenByParentRunID[parentRunID], func(left, right *executorRoute) int {
-			return left.runID.Compare(right.runID)
-		})
-	}
-	var appendPreorder func(*executorRoute)
-	appendPreorder = func(route *executorRoute) {
-		r.routes.admissionOrder = append(r.routes.admissionOrder, route)
-		for _, child := range childrenByParentRunID[route.runID] {
-			appendPreorder(child)
-		}
-	}
-	appendPreorder(r.routes.root)
-	if len(r.routes.admissionOrder) != len(r.resumption.Continuation.continuations) {
-		return errors.New("runs: resumed route tree is disconnected")
-	}
-	return nil
 }

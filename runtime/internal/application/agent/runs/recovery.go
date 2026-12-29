@@ -26,7 +26,7 @@ type RecoveryStore interface {
 	Pending(context.Context, identity.RunID) (Pending, bool, error)
 	LatestItemTime(context.Context, identity.SessionID) (time.Time, error)
 	SessionByID(ctx context.Context, sessionID identity.SessionID) (session.Session, error)
-	LoadExecutorCheckpoint(ctx context.Context, rootMemberID string) (ExecutorCheckpoint, error)
+	CheckpointReader
 	CommitRecovery(ctx context.Context, commit RecoveryCommit) error
 }
 
@@ -124,23 +124,30 @@ func (r *Recovery) reconcileTrees(ctx context.Context) error {
 		}
 		trees = append(trees, tree)
 	}
-	if len(trees) == 0 {
-		return nil
-	}
 
 	// A reboot can move wall time backward. All repairs share one timestamp
 	// at least as recent as the last event in every claimed tree.
 	var commit RecoveryCommit
 	for _, tree := range trees {
-		outcome, err := r.planTree(ctx, tree, at)
+		reason, lost, err := r.treeLoss(ctx, tree)
 		if err != nil {
 			return err
 		}
-		commit.trees = append(commit.trees, outcome)
+		if lost {
+			ending := run.Lost{Loss: run.Loss{Reason: reason}}
+			change, err := tree.terminate(ctx, r.store, ending, at, tree.items, tree.attempts)
+			if err != nil {
+				return err
+			}
+			commit.trees = append(commit.trees, change)
+		}
 		for _, attempt := range tree.attempts {
 			attempt.State, attempt.FinishedAt = ToolInvocationIncomplete, at
 			commit.toolAttempts = append(commit.toolAttempts, attempt)
 		}
+	}
+	if len(commit.trees) == 0 && len(commit.toolAttempts) == 0 {
+		return nil
 	}
 	if err := r.store.CommitRecovery(ctx, commit); err != nil {
 		return fmt.Errorf("runs: commit ownership recovery: %w", err)

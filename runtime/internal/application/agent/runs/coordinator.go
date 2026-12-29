@@ -13,7 +13,7 @@ type Coordinator struct {
 	steering              RunningExecutionSteerer
 	sessionReader         sessionReader
 	interrupts            requestStore
-	checkpoints           WaitingCheckpointReader
+	checkpoints           CheckpointReader
 	runs                  Projection
 	items                 ItemProjection
 	admission             *ownership.Gate
@@ -28,7 +28,7 @@ type Dependencies struct {
 	Steering              RunningExecutionSteerer
 	Sessions              sessionReader
 	Interrupts            requestStore
-	Checkpoints           WaitingCheckpointReader
+	Checkpoints           CheckpointReader
 	Segments              *Segments
 	Runs                  Projection
 	Items                 ItemProjection

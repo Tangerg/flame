@@ -56,8 +56,8 @@ func (i *interactionSession) publishWaitingBoundary() bool {
 	i.state.endBarrierCapture(captured)
 	i.state.mu.Unlock()
 	return i.lifetime.send(runs.ExecutorEvent{
-		Member:  i.executorMember(process.ID()),
-		Payload: barrier,
+		MemberID: process.ID().String(),
+		Payload:  barrier,
 	})
 }
 

@@ -88,12 +88,11 @@ func TestScheduleCreateRecoversAcrossSIGKILLCuts(t *testing.T) {
 			if _, installed := originalSource.Source().Plugin(); !installed || originalSource.Name() != "schedules_create" {
 				t.Fatalf("original Tool lost its installed source: %v", originalSource)
 			}
-			scopeRoot := (scoperun.StartID{Scope: acceptance.SessionID.String(), Key: acceptance.RunID.String()}).Root()
-			checkpoint, err := stores.ExecutorCheckpoints.LoadCheckpoint(t.Context(), scopeRoot.String())
+			checkpoint, err := stores.ExecutorCheckpoints.LoadCheckpoint(t.Context(), acceptance.RunID)
 			if err != nil {
 				t.Fatalf("original Run's checkpoint: %v", err)
 			}
-			originalHead, found, err := stores.ExecutorCheckpoints.LoadExecutionTree(t.Context(), checkpoint.SessionID, checkpoint.RootMemberID)
+			originalHead, found, err := stores.ExecutorCheckpoints.LoadExecutionTree(t.Context(), checkpoint.RunID)
 			if err != nil || !found {
 				t.Fatalf("original head: %t,%v", found, err)
 			}
@@ -123,7 +122,7 @@ func TestScheduleCreateRecoversAcrossSIGKILLCuts(t *testing.T) {
 				helper.run(t, cut)
 			}
 			if cut == testsupport.ScheduleCrashResolution {
-				assertScheduleResolutionCommitted(t, checkpoint.SessionID.String(), checkpoint.RootMemberID, originalEffect)
+				assertScheduleResolutionCommitted(t, originalHead, originalEffect)
 			}
 			final := testsupport.ScheduleCrashFinish
 			if cut.Inconclusive() {
@@ -152,12 +151,12 @@ func TestScheduleCreateRecoversAcrossSIGKILLCuts(t *testing.T) {
 			}); err != nil || calls != wantCalls {
 				t.Fatalf("the recovered Run made %d model calls, want %d: %v", calls, wantCalls, err)
 			}
-			finalHead, found, err := stores.ExecutorCheckpoints.LoadExecutionTree(t.Context(), originalHead.SessionID, originalHead.RootID)
+			finalHead, found, err := stores.ExecutorCheckpoints.LoadExecutionTree(t.Context(), originalHead.RunID)
 			if err != nil {
 				t.Fatalf("final head: %t,%v", found, err)
 			}
 			if cut == testsupport.ScheduleCrashDisabled {
-				_, contextErr := stores.ExecutorCheckpoints.LoadCheckpoint(t.Context(), scopeRoot.String())
+				_, contextErr := stores.ExecutorCheckpoints.LoadCheckpoint(t.Context(), acceptance.RunID)
 				if found || !errors.Is(contextErr, runs.ErrExecutorCheckpointNotFound) {
 					t.Fatalf("unrecoverable execution retained a continuation: head=%t error=%v", found, contextErr)
 				}
@@ -316,7 +315,7 @@ func scheduleStores(t *testing.T) *persistence.Bundle {
 	return stores
 }
 
-func assertScheduleResolutionCommitted(t *testing.T, sessionID, rootID string, original scoperun.EffectID) {
+func assertScheduleResolutionCommitted(t *testing.T, before runs.ExecutionTreeHead, original scoperun.EffectID) {
 	t.Helper()
 	stores := openProtocolStores(t)
 	defer func() {
@@ -324,7 +323,7 @@ func assertScheduleResolutionCommitted(t *testing.T, sessionID, rootID string, o
 			t.Error(err)
 		}
 	}()
-	head, found, err := stores.ExecutorCheckpoints.LoadExecutionTree(t.Context(), testsupport.MustSessionID(sessionID), rootID)
+	head, found, err := stores.ExecutorCheckpoints.LoadExecutionTree(t.Context(), before.RunID)
 	if err != nil || !found {
 		t.Fatalf("resolution cut: found=%t error=%v", found, err)
 	}
@@ -400,10 +399,6 @@ func createIntents(t *testing.T, tree scoperun.Log, root scoperun.ProcessID) []c
 }
 
 func storedScopeLog(ctx context.Context, store runs.ExecutionTreeStore, head runs.ExecutionTreeHead) (scoperun.Log, error) {
-	root, err := scoperun.ParseProcessID(head.RootID)
-	if err != nil {
-		return scoperun.Log{}, err
-	}
 	encoded, err := store.ReadExecutionEntries(ctx, head, 0)
 	if err != nil {
 		return scoperun.Log{}, err
@@ -412,6 +407,6 @@ func storedScopeLog(ctx context.Context, store runs.ExecutionTreeStore, head run
 	if err != nil {
 		return scoperun.Log{}, err
 	}
-	history := scoperun.Log{Root: root, Entries: entries}
+	history := scoperun.Log{Root: head.StartID().Root(), Entries: entries}
 	return history, history.Validate()
 }

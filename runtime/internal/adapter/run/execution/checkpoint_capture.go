@@ -17,9 +17,9 @@ func (i *interactionSession) executorCheckpoint(
 		return runs.ExecutorCheckpoint{}, err
 	}
 	checkpoint := runs.ExecutorCheckpoint{
-		Plugins:      i.pluginReleases(),
-		RootMemberID: inspection.Root.String(), SessionID: i.start.SessionID,
-		Payload: payload, BuildID: i.buildID.String(),
+		Plugins:       i.pluginReleases(),
+		ExecutionRoot: i.start.Root(),
+		Payload:       payload, BuildID: i.buildID.String(),
 	}
 	if err := checkpoint.Validate(); err != nil {
 		return runs.ExecutorCheckpoint{}, err

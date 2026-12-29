@@ -21,11 +21,9 @@ const (
 func (b segmentBoundary) closed() bool { return b != boundaryOpen }
 
 type executorRoute struct {
-	member           ExecutorMember
-	memberBound      bool
+	memberID         string
 	runID            identity.RunID
 	segmentID        identity.SegmentID
-	rootRunID        identity.RunID
 	lineage          run.Lineage
 	reducer          *reducer
 	resumed          *run.Replacement
@@ -34,10 +32,9 @@ type executorRoute struct {
 }
 
 type executorRoutes struct {
-	root           *executorRoute
-	byMember       map[string]*executorRoute
-	byRunID        map[identity.RunID]*executorRoute
-	admissionOrder []*executorRoute
+	root     *executorRoute
+	byMember map[string]*executorRoute
+	byRunID  map[identity.RunID]*executorRoute
 }
 
 func (s *Segments) openingRoutes(spec segmentSpec) (*executorRoutes, error) {
@@ -63,68 +60,60 @@ func (s *Segments) rootExecutorRoutes(spec segmentSpec, opening rootOpening) (*e
 	if err != nil {
 		return nil, fmt.Errorf("runs: admit root: %w", err)
 	}
+	owner := ExecutionRoot{SessionID: spec.SessionID, RunID: spec.RunID}
 	root := &executorRoute{
+		memberID:  owner.MemberID(),
 		runID:     spec.RunID,
 		segmentID: spec.SegmentID,
-		rootRunID: spec.RunID,
 		reducer: newReducer(reducerConfig{
 			Opened: opened, Workspace: spec.Workspace, Isolated: spec.Isolated,
 			Now: s.publications.nowUTC,
 		}),
 	}
+	routes := newExecutorRoutes(1)
+	routes.add(root)
+	return routes, nil
+}
+
+func newExecutorRoutes(size int) *executorRoutes {
 	return &executorRoutes{
-		root:           root,
-		byMember:       make(map[string]*executorRoute),
-		byRunID:        map[identity.RunID]*executorRoute{root.runID: root},
-		admissionOrder: []*executorRoute{root},
-	}, nil
+		byMember: make(map[string]*executorRoute, size),
+		byRunID:  make(map[identity.RunID]*executorRoute, size),
+	}
+}
+
+func (e *executorRoutes) add(route *executorRoute) {
+	if route.lineage.IsRoot() {
+		e.root = route
+	}
+	e.byMember[route.memberID] = route
+	e.byRunID[route.runID] = route
 }
 
 func (e *executorRoutes) unfinishedInPostorder() ([]*executorRoute, error) {
-	if e == nil || e.root == nil {
-		return nil, errors.New("executor routes have no root")
-	}
-	byRunID := make(map[identity.RunID]*executorRoute, len(e.admissionOrder))
-	members := make([]run.TreeMember, 0, len(e.admissionOrder))
-	for _, route := range e.admissionOrder {
-		if route == nil {
-			return nil, errors.New("executor routes contain a nil route")
+	members := make([]run.TreeMember, 0, len(e.byRunID))
+	for id, route := range e.byRunID {
+		if !route.boundary.closed() {
+			members = append(members, run.TreeMember{RunID: id, Lineage: route.lineage})
 		}
-		byRunID[route.runID] = route
-		members = append(members, run.TreeMember{
-			RunID:   route.runID,
-			Lineage: route.lineage,
-		})
+	}
+	if len(members) == 0 {
+		return nil, nil
 	}
 	tree, err := run.NewTree(e.root.runID, members)
 	if err != nil {
-		return nil, fmt.Errorf("executor routes: %w", err)
+		return nil, fmt.Errorf("runs: unfinished executor routes: %w", err)
 	}
-	ordered := make([]*executorRoute, 0, e.unfinishedCount())
-	for _, runID := range tree.Postorder() {
-		route := byRunID[runID]
-		if route == nil {
-			return nil, fmt.Errorf("executor tree ordered unknown run %q", runID)
-		}
-		if !route.boundary.closed() {
-			if route.lineage.IsChild() {
-				parent := byRunID[route.lineage.ParentRunID()]
-				if parent == nil {
-					return nil, fmt.Errorf("active executor route %q has no parent route %q", route.runID, route.lineage.ParentRunID())
-				}
-				if parent.boundary.closed() {
-					return nil, fmt.Errorf("active executor route %q descends from finished route %q", route.runID, parent.runID)
-				}
-			}
-			ordered = append(ordered, route)
-		}
+	ordered := make([]*executorRoute, 0, len(members))
+	for _, id := range tree.Postorder() {
+		ordered = append(ordered, e.byRunID[id])
 	}
 	return ordered, nil
 }
 
 func (e *executorRoutes) unfinishedCount() int {
 	count := 0
-	for _, route := range e.admissionOrder {
+	for _, route := range e.byRunID {
 		if !route.boundary.closed() {
 			count++
 		}
@@ -139,110 +128,20 @@ func (e *executorRoute) activeDuration(boundary time.Time) time.Duration {
 	return boundary.Sub(e.segmentStartedAt)
 }
 
-func (e *executorRoutes) resolve(member ExecutorMember) (*executorRoute, error) {
-	if member.Child() {
-		return e.resolveChild(member)
-	}
-	return e.resolveRoot(member)
-}
-
-func (e *executorRoutes) resolveChild(member ExecutorMember) (*executorRoute, error) {
-	if member.SpawnCallID == "" {
-		return nil, fmt.Errorf("runs: child executor member %q has no spawn-call identity", member.MemberID)
-	}
-	route := e.byMember[member.MemberID]
+func (e *executorRoutes) resolve(memberID string) (*executorRoute, error) {
+	route := e.byMember[memberID]
 	if route == nil {
-		return nil, fmt.Errorf("runs: child executor member %q has no admitted child run", member.MemberID)
-	}
-	if !route.lineage.IsChild() {
-		return nil, fmt.Errorf("runs: root run %q emitted a child executor member", route.runID)
-	}
-	if err := e.bindChildMember(route, member); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("runs: executor member %q has no admitted run", memberID)
 	}
 	if route.boundary.closed() {
-		return nil, fmt.Errorf("runs: child executor member %q published after its segment finished", member.MemberID)
+		return nil, fmt.Errorf("runs: executor member %q published after its segment finished", memberID)
 	}
 	return route, nil
 }
 
-// A resumed child learns its executor member from its first publication; from
-// then on the member is immutable lineage.
-func (e *executorRoutes) bindChildMember(route *executorRoute, member ExecutorMember) error {
-	if route.memberBound {
-		if route.member != member {
-			return fmt.Errorf("runs: child executor member %q changed immutable lineage", member.MemberID)
-		}
-		return nil
-	}
-	parent := e.byRunID[route.lineage.ParentRunID()]
-	if parent == nil || parent.member.MemberID == "" {
-		return fmt.Errorf("runs: resumed child run %q has no bound parent run %q", route.runID, route.lineage.ParentRunID())
-	}
-	if member.ParentID != parent.member.MemberID {
-		return fmt.Errorf(
-			"runs: resumed child executor member %q names parent %q, want run %q member %q",
-			member.MemberID,
-			member.ParentID,
-			parent.runID,
-			parent.member.MemberID,
-		)
-	}
-	route.member, route.memberBound = member, true
-	return nil
-}
-
-func (e *executorRoutes) resolveRoot(member ExecutorMember) (*executorRoute, error) {
-	if e.root.memberBound {
-		if e.root.member != member {
-			return nil, fmt.Errorf("runs: root executor member changed from %q to %q", e.root.member.MemberID, member.MemberID)
-		}
-		return e.root, nil
-	}
-	e.root.member, e.root.memberBound = member, true
-	if member.MemberID != "" {
-		e.byMember[member.MemberID] = e.root
-	}
-	return e.root, nil
-}
-
-func (e *executorRoutes) parent(member ExecutorMember) (*executorRoute, error) {
-	if !member.Child() {
-		return nil, errors.New("runs: child opening request requires a child executor member")
-	}
-	if member.SpawnCallID == "" {
-		return nil, fmt.Errorf("runs: child executor member %q has no spawn-call identity", member.MemberID)
-	}
-	if e.byMember[member.MemberID] != nil {
-		return nil, fmt.Errorf("runs: child executor member %q opened more than once", member.MemberID)
-	}
-	parent := e.byMember[member.ParentID]
-	if parent == nil {
-		return nil, fmt.Errorf("runs: child executor member %q references unknown parent member %q", member.MemberID, member.ParentID)
-	}
-	if parent.member.MemberID != member.ParentID {
-		return nil, fmt.Errorf("runs: child executor member %q parent route is inconsistent", member.MemberID)
-	}
-	if parent.reducer == nil {
-		return nil, fmt.Errorf("runs: child executor member %q parent member %q has no active reducer", member.MemberID, member.ParentID)
-	}
-	if parent.boundary.closed() {
-		return nil, fmt.Errorf("runs: child executor member %q parent member %q already finished", member.MemberID, member.ParentID)
-	}
-	return parent, nil
-}
-
-func (e *executorRoutes) installChild(member ExecutorMember, route *executorRoute) {
-	route.member = member
-	route.memberBound = true
-	e.byMember[member.MemberID] = route
-	e.byRunID[route.runID] = route
-	e.admissionOrder = append(e.admissionOrder, route)
-}
-
 func (e *executorRoutes) abortUnfinished(cause error) {
-	for _, route := range e.admissionOrder {
-		if !route.boundary.closed() && route.reducer != nil {
+	for _, route := range e.byRunID {
+		if !route.boundary.closed() {
 			route.reducer.abort(cause)
 		}
 	}

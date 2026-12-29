@@ -68,7 +68,7 @@ func (i *InteractionExecutor) planUncertainRecovery(ctx context.Context, active 
 	continuation, err := runs.NewExecutionContinuation(runs.ExecutionContinuation{
 		Session: active.Session, ExecutorID: ref.ExecutorID, RootRunID: root.ID(),
 		Checkpoint: retained, Capabilities: root.Capabilities(), GoalIncarnationID: root.GoalIncarnationID(),
-		Members: []runs.ExecutionMember{{RunID: root.ID(), MemberID: checkpoint.tree.head.RootID, ModelSelection: root.ModelSelection()}},
+		Members: []runs.ExecutionMember{{RunID: root.ID(), MemberID: checkpoint.handoff.rootID.String(), ModelSelection: root.ModelSelection()}},
 	})
 	if err != nil {
 		return uncertainRecoveryPlan{}, false, err
@@ -89,12 +89,7 @@ func (i *InteractionExecutor) planUncertainRecovery(ctx context.Context, active 
 }
 
 func (i *InteractionExecutor) loadRetainedRootCheckpoint(ctx context.Context, root run.Run) (runs.ExecutorCheckpoint, interactionCheckpointState, bool, error) {
-	start := interactionStartID(root.SessionID(), root.ID())
-	if !start.Valid() {
-		return runs.ExecutorCheckpoint{}, interactionCheckpointState{}, false, scoperun.ErrInvalidStartID
-	}
-	rootID := start.Root()
-	retained, err := i.config.ExecutionTrees.LoadCheckpoint(ctx, rootID.String())
+	retained, err := i.config.ExecutionTrees.LoadCheckpoint(ctx, root.ID())
 	if errors.Is(err, runs.ErrExecutorCheckpointNotFound) {
 		return runs.ExecutorCheckpoint{}, interactionCheckpointState{}, false, nil
 	}
@@ -105,14 +100,14 @@ func (i *InteractionExecutor) loadRetainedRootCheckpoint(ctx context.Context, ro
 	if err != nil {
 		return runs.ExecutorCheckpoint{}, interactionCheckpointState{}, false, err
 	}
-	head, found, err := i.config.ExecutionTrees.LoadExecutionTree(ctx, root.SessionID(), rootID.String())
+	head, found, err := i.config.ExecutionTrees.LoadExecutionTree(ctx, root.ID())
 	if err != nil {
 		return runs.ExecutorCheckpoint{}, interactionCheckpointState{}, false, err
 	}
 	if !found {
 		return runs.ExecutorCheckpoint{}, interactionCheckpointState{}, false, errors.New("execution: retained context has no acknowledged tree")
 	}
-	checkpoint.tree, err = readExecutionTree(ctx, i.config.ExecutionTrees, head, rootID)
+	checkpoint.tree, err = readExecutionTree(ctx, i.config.ExecutionTrees, head, checkpoint.handoff.rootID)
 	if err != nil {
 		return runs.ExecutorCheckpoint{}, interactionCheckpointState{}, false, err
 	}
@@ -149,7 +144,7 @@ func (i *InteractionExecutor) stageUncertainRecovery(ctx context.Context, plan u
 		return nil, restorationError(err)
 	}
 	session = nil
-	return runs.StagedRecovery{Ref: plan.ref, MemberID: checkpoint.tree.head.RootID, Tools: plan.tools}, nil
+	return runs.StagedRecovery{Ref: plan.ref, MemberID: checkpoint.handoff.rootID.String(), Tools: plan.tools}, nil
 }
 
 func recoverSegmentTools(active runs.ActiveExecution, checkpoint interactionCheckpointState) ([]runs.RecoveredTool, bool, error) {
@@ -248,7 +243,7 @@ func (i *interactionSession) verifySettledTools(ctx context.Context, proofs map[
 		if _, attempted := attempts[callID]; attempted {
 			continue
 		}
-		_, published, err := i.executionTrees.PublishedResult(ctx, i.start.SessionID, callID)
+		published, err := i.executionTrees.ResultPublished(ctx, i.start.SessionID, callID)
 		if err != nil {
 			return err
 		}

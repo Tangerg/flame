@@ -258,7 +258,7 @@ func (i *interactionDeploymentBuilder) toolLayer(group interactionToolGroup, nex
 func interactionTreeLimits(start runs.RootExecutionStart) scoperun.TreeLimits {
 	limits := scoperun.DefaultTreeLimits()
 	limits.MaxDepth = 2 * defaultDelegateDepth
-	limits.MaxActiveChildren = runs.MaxActiveChildRuns
+	limits.MaxActiveChildren = 4
 	if !start.ChildRunAdmissionEnabled {
 		limits.MaxDepth = 1
 		limits.MaxActiveChildren = 1
