@@ -13,7 +13,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/frame/runtime/distribution"
-	"github.com/Tangerg/frame/sdk/go"
+	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 const MaxRPCBodyBytes = 4 << 20

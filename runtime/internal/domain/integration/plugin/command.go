@@ -6,7 +6,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/Tangerg/flame/sdk/go/extension"
-	"github.com/Tangerg/frame/sdk/go"
+	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )

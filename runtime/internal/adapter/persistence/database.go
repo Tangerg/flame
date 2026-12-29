@@ -7,7 +7,7 @@ import (
 	"sync/atomic"
 
 	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
-	"github.com/Tangerg/frame/sdk/go"
+	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 type database struct {

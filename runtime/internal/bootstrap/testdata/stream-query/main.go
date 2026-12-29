@@ -8,7 +8,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	"github.com/Tangerg/flame/sdk/go/plugin/contract"
-	"github.com/Tangerg/frame/sdk/go"
+	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 type rowQuery struct {

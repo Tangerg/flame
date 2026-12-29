@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Tangerg/frame/sdk/go"
+	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 var ErrNoServer = errors.New("lsp: no language server for target")

@@ -18,7 +18,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/plugin/releasecatalog"
 	"github.com/Tangerg/frame/runtime/distribution"
 	framehost "github.com/Tangerg/frame/runtime/host"
-	"github.com/Tangerg/frame/sdk/go"
+	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/samber/lo"
 )

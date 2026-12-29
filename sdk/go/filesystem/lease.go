@@ -5,7 +5,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/Tangerg/frame/sdk/go"
+	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 // ErrLeased refuses a directory that somebody else uses.

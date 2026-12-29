@@ -6,7 +6,7 @@ import (
 	"sync"
 
 	"github.com/Tangerg/flame/sdk/go/identity"
-	"github.com/Tangerg/frame/sdk/go"
+	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 type Gate struct {

@@ -11,7 +11,7 @@ import (
 	"syscall"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
-	"github.com/Tangerg/frame/sdk/go"
+	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 const maxCheckpointFileSize = 2 << 20

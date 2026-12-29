@@ -5,7 +5,7 @@ import (
 	"errors"
 	"io"
 
-	"github.com/Tangerg/frame/sdk/go"
+	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 // Reader ends with its context. That stops the next read, but cannot interrupt a
