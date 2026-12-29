@@ -54,7 +54,7 @@ test("packed UI and icons work without the host or a StyleX compiler", async () 
       path.join(dir, "consumer.mjs"),
       `import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { ActivityGroup, ActivityLine, ActivityLink, ActivityText, Alert, AsyncContent, Button, CapacityButton, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, Facts, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Glance, GlanceRow, GlanceSection, Icon, ImageGrid, ImageViewport, InlineDiff, InlineLiteral, JumpRail, LatestButton, LiteralBlock, LiteralChange, MarkdownLabelsProvider, MessageField, MetricTrend, ArrivingText, NavGroup, NavRow, ViewLauncher, ViewMenu, ModeMenu, ToolButton, NoticeTray, DraftActions, DraftBox, Tabs, ViewTabs, UpdateFeed, StatusDot, NavList, FolderName, SplitView, FolderField, SecretField, ContextBar, FigureViewer, CellGrid, useCellGrid, cellAddress, cellBounds, cellInRange, FrameCanvas, ShortcutKeys, ShortcutList, shortcutLabel, MissingValue, NumberMatrix, useNumberMatrix, PassageReader, PatchPreview, PatchReader, Playback, Popover, ProgressBar, QuantityField, RangeField, useRangeField, ReadingBlock, readingViewport, useReadingState, RecordDisclosure, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, ScrollRegion, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, SkeletonForm, Slider, Stats, Steps, StepSummary, Switch, TableReader, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
+import { ActivityGroup, ActivityLine, ActivityLink, ActivityText, Alert, AsyncContent, Button, CapacityButton, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, Facts, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Glance, GlanceRow, GlanceSection, Icon, ImageGrid, ImageViewport, InlineDiff, InlineLiteral, JumpRail, LatestButton, LiteralBlock, LiteralChange, MarkdownLabelsProvider, MessageField, MetricTrend, ArrivingText, NavGroup, NavRow, ViewLauncher, ViewMenu, ModeMenu, ToolButton, NoticeTray, DraftActions, DraftBox, Tabs, ViewTabs, UpdateFeed, StatusDot, NavList, FolderName, SplitView, FolderField, SecretField, ContextBar, FigureViewer, CellGrid, useCellGrid, cellAddress, cellBounds, cellInRange, FrameCanvas, ShortcutKeys, ShortcutList, shortcutLabel, BlockEditor, MissingValue, NumberMatrix, useNumberMatrix, PassageReader, PatchPreview, PatchReader, Playback, Popover, ProgressBar, QuantityField, RangeField, useRangeField, ReadingBlock, readingViewport, useReadingState, RecordDisclosure, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, ScrollRegion, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, SkeletonForm, Slider, Stats, Steps, StepSummary, Switch, TableReader, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
 import { Brain } from '@flame/icons/react';
 import { MarkdownDocument } from './node_modules/@flame/ui/dist/markdown-renderer.js';
 import { providerDisplayName } from '@flame/ui/provider-labels';
@@ -309,6 +309,29 @@ assert.doesNotMatch(resumed, /Speed/);
 const separate = renderToStaticMarkup(h(ReviewPreview));
 assert.match(separate, /Speed/);
 assert.doesNotMatch(separate, /Minutes/);
+const blockProps={
+  label:'Notes',description:'Move with arrows',emptyLabel:'Empty paragraph',
+  editLabel:'Paragraph',editDescription:'Enter to commit',onSelectionChange(){},
+  blocks:[
+    {key:'0',paragraph:{text:'Hello',heading:'title',align:'center',formatted:h('strong',null,'Hello'),onCommit(){}},actions:'Change style'},
+    {key:0,change:{kind:'deleted',label:'Deleted'},paragraph:{text:'Past',onCommit(){}},actions:'Bring back'},
+    {key:'new',change:{kind:'new',label:'New'},paragraph:{text:'',onCommit(){}}},
+    {key:'chart',content:h('span',null,'Chart preview')},
+  ],
+};
+const blockMarkup=(selection,readOnly=false)=>renderToStaticMarkup(h(BlockEditor,{...blockProps,selection,readOnly}));
+const paragraphs=blockMarkup({key:'0'});
+assert.equal(paragraphs.match(/role="listitem"/g)?.length,4);
+assert.equal(paragraphs.match(/aria-pressed="true"/g)?.length,1);
+assert.ok(paragraphs.includes('<strong>Hello</strong>') && paragraphs.includes('Change style') && !paragraphs.includes('Bring back'));
+assert.ok(paragraphs.includes('Empty paragraph') && paragraphs.includes('Chart preview'));
+const deletedParagraph=blockMarkup({key:0,editing:true});
+assert.ok(deletedParagraph.includes('Bring back') && deletedParagraph.includes('aria-description="Deleted"'));
+assert.ok(!deletedParagraph.includes('<textarea'));
+const editingParagraph=blockMarkup({key:'0',editing:true});
+assert.ok(editingParagraph.includes('<textarea') && editingParagraph.includes('aria-label="Paragraph"'));
+assert.ok(editingParagraph.includes('>Hello</textarea>') && editingParagraph.includes('aria-description="Enter to commit"'));
+assert.ok(!blockMarkup({key:'0',editing:true},true).includes('<textarea'));
 const keys = renderToStaticMarkup(h(ShortcutKeys,{combo:'Shift+J'}));
 assert.equal(keys.match(/data-slot="kbd"/g)?.length,2);
 assert.ok(keys.includes('Shift+J') && keys.includes('aria-hidden="true"'));

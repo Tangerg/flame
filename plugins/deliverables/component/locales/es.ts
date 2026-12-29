@@ -345,6 +345,8 @@ export const es = {
   "docs.table": "Tabla",
   "docs.other": "Bloque {{element}}",
   "docs.actions": "Acciones del bloque",
+  "docs.navigate":
+    "Usa las flechas arriba y abajo para seleccionar un bloque. Inicio y Fin llevan al primero y al último.",
   "docs.keyboard": "Intro aplica el cambio al borrador. Esc lo cancela.",
   "docs.op.deleteBlock": "Eliminar bloque",
   "slides.title": "Editor de diapositivas",

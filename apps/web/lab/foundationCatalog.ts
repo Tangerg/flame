@@ -2624,6 +2624,23 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationSelection").then((module) => ({ default: module.SelectionBarExample })),
   },
   {
+    id: "block-editor",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "BlockEditor", "zh-CN": "分段编辑 BlockEditor" },
+    summary: {
+      en: "Select a paragraph, edit it in place or restore a deletion.",
+      "zh-CN": "选中段落，就地编辑或恢复删除的内容。",
+    },
+    group: groups.reading,
+    source: "packages/ui/src/block-editor.tsx",
+    width: READING_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.editable, views.states, views.readOnly],
+    load: () =>
+      import("./foundationBlocks").then((module) => ({ default: module.BlockEditorExample })),
+  },
+  {
     id: "reading-block",
     kind: "component",
     panel: "foundation",

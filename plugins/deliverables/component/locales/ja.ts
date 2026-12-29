@@ -337,6 +337,8 @@ export const ja = {
   "docs.table": "表",
   "docs.other": "{{element}} ブロック",
   "docs.actions": "ブロックの操作",
+  "docs.navigate":
+    "上下の矢印キーでブロックを選択します。Home で先頭、End で末尾に移動します。",
   "docs.keyboard": "Enter で下書きに反映、Esc でキャンセルします。",
   "docs.op.deleteBlock": "ブロックを削除",
   "slides.title": "スライド編集",

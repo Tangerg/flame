@@ -315,6 +315,7 @@ export const zhTW = {
   "docs.table": "表格",
   "docs.other": "{{element}} 區塊",
   "docs.actions": "區塊操作",
+  "docs.navigate": "用上下方向鍵選取內容。Home 跳到開頭，End 跳到結尾。",
   "docs.keyboard": "按 Enter 寫入草稿，Esc 取消。",
   "docs.op.deleteBlock": "刪除區塊",
   "slides.title": "投影片編輯",

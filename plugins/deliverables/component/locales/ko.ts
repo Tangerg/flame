@@ -334,6 +334,8 @@ export const ko = {
   "docs.table": "표",
   "docs.other": "{{element}} 블록",
   "docs.actions": "블록 작업",
+  "docs.navigate":
+    "위아래 화살표 키로 블록을 선택합니다. Home은 처음으로, End는 마지막으로 이동합니다.",
   "docs.keyboard": "Enter로 초안에 반영하고 Esc로 취소합니다.",
   "docs.op.deleteBlock": "블록 삭제",
   "slides.title": "슬라이드 편집",

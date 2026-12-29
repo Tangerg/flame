@@ -313,6 +313,7 @@ export const zh = {
   "docs.table": "表格",
   "docs.other": "{{element}} 块",
   "docs.actions": "块操作",
+  "docs.navigate": "用上下方向键选择内容。Home 跳到开头，End 跳到末尾。",
   "docs.keyboard": "回车写入草稿，Esc 取消。",
   "docs.op.deleteBlock": "删除块",
   "slides.title": "幻灯片编辑",

@@ -349,6 +349,8 @@ export const fr = {
   "docs.table": "Tableau",
   "docs.other": "Bloc {{element}}",
   "docs.actions": "Actions du bloc",
+  "docs.navigate":
+    "Sélectionnez un bloc avec les flèches haut et bas. Début et Fin passent au premier et au dernier bloc.",
   "docs.keyboard":
     "Entrée applique la modification au brouillon. Échap l’annule.",
   "docs.op.deleteBlock": "Supprimer le bloc",
