@@ -7,11 +7,8 @@ import (
 	"os/exec"
 )
 
-func Prepare(*exec.Cmd) {}
+func configure(*exec.Cmd) {}
 
-func Stop(command *exec.Cmd) error {
-	if command == nil || command.Process == nil {
-		return os.ErrProcessDone
-	}
-	return command.Process.Kill()
+func terminate(process *os.Process) error {
+	return process.Kill()
 }

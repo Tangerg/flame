@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/sdk/go/capture"
+	"github.com/Tangerg/flame/sdk/go/procgroup"
 )
 
 const BranchRefPrefix = "refs/heads/"
@@ -97,6 +98,7 @@ const (
 
 type refCheck struct {
 	command *exec.Cmd
+	stop    func() error
 	input   *os.File
 	stderr  *capture.Writer
 }
@@ -121,10 +123,11 @@ func (e Executable) prepareRefCheck(ctx context.Context, env, prefix []string, r
 	if err != nil {
 		return nil, errors.Join(err, input.Close())
 	}
+	stop := procgroup.Prepare(command)
 	if err := command.Start(); err != nil {
 		return nil, errors.Join(err, input.Close())
 	}
-	check := &refCheck{command: command, input: input, stderr: stderr}
+	check := &refCheck{command: command, stop: stop, input: input, stderr: stderr}
 	defer func() {
 		if err != nil {
 			err = errors.Join(err, check.finish())
@@ -148,7 +151,7 @@ func (e Executable) prepareRefCheck(ctx context.Context, env, prefix []string, r
 
 func (c *refCheck) finish() error {
 	// EOF aborts the verify-only transaction and releases the native locks.
-	if err := errors.Join(c.input.Close(), c.command.Wait()); err != nil {
+	if err := errors.Join(c.input.Close(), c.command.Wait(), c.stop()); err != nil {
 		return fmt.Errorf("git update-ref: %w: %s", err, strings.TrimSpace(c.stderr.Diagnostic()))
 	}
 	return nil

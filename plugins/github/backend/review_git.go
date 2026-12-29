@@ -219,14 +219,12 @@ func runReviewGit(ctx context.Context, directory, authorization string, args ...
 		command.Env = append(command.Env, "GIT_CONFIG_COUNT=1",
 			"GIT_CONFIG_KEY_0=http."+gitHubOrigin+"/.extraHeader", "GIT_CONFIG_VALUE_0="+authorization)
 	}
-	procgroup.Prepare(command)
-	command.Cancel = func() error { return procgroup.Stop(command) }
 	command.WaitDelay = 2 * time.Second
 	output := capture.NewWriter(reviewGitOutput)
 	command.Stdout, command.Stderr = output, output
-	err := command.Run()
+	err := procgroup.Run(command)
 	if err != nil && ctx.Err() != nil {
-		return "", ctx.Err()
+		return "", errors.Join(ctx.Err(), err)
 	}
 	diagnostic := output.Diagnostic()
 	if output.Truncated() {

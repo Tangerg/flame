@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/sdk/go/environment"
+	"github.com/Tangerg/flame/sdk/go/procgroup"
 	"github.com/go-rod/rod/lib/cdp"
 	"github.com/go-rod/rod/lib/proto"
 )
@@ -53,8 +54,8 @@ func (p *chromePipe) Read() ([]byte, error) {
 }
 
 type chromium struct {
-	cmd           *exec.Cmd
-	exited        chan struct{}
+	stop          func() error
+	exited        chan error
 	reader, input *os.File
 	directory     string
 	client        *cdp.Client
@@ -105,7 +106,7 @@ func chromeExecutable(configured string) (string, error) {
 	return "", errors.New("install Chrome or configure its executable in the Workspace Console plugin")
 }
 
-func startChromium(ctx context.Context, data, configured string) (_ *chromium, err error) {
+func startChromium(data, configured string) (_ *chromium, err error) {
 	executable, err := chromeExecutable(configured)
 	if err != nil {
 		return nil, err
@@ -132,20 +133,23 @@ func startChromium(ctx context.Context, data, configured string) (_ *chromium, e
 
 	// Chrome's control channel is inherited by the child. Websites and other
 	// processes cannot connect to a listening DevTools port.
-	cmd := exec.CommandContext(ctx, executable,
+	// The channel cancels its readers before closing the surface. The surface
+	// owns Chrome until the browser has had a chance to close its profile.
+	cmd := exec.Command(executable, //nolint:noctx
 		"--headless", "--remote-debugging-pipe", "--user-data-dir="+directory,
 		"--no-first-run", "--no-default-browser-check", "--disable-background-networking",
 		"--disable-extensions", "--disable-sync", "--no-startup-window",
 	)
 	cmd.Env = environment.Account(os.Environ())
 	cmd.ExtraFiles = []*os.File{commands, replies}
+	stop := procgroup.Prepare(cmd)
 	if err := cmd.Start(); err != nil {
 		return nil, errors.Join(fmt.Errorf("start Chrome: %w", err), reader.Close(), input.Close())
 	}
 	client := cdp.New().Start(&chromePipe{reader: bufio.NewReader(reader), writer: input})
 	process := &chromium{
-		cmd: cmd, reader: reader, input: input, directory: directory, client: client,
-		exited: make(chan struct{}), frames: make(chan screencastFrame, screencastFramesInFlight),
+		stop: stop, reader: reader, input: input, directory: directory, client: client,
+		exited: make(chan error, 1), frames: make(chan screencastFrame, screencastFramesInFlight),
 		routes: make(chan struct{}, 1), rendererReady: make(chan struct{}, 1),
 	}
 	go func() {
@@ -199,8 +203,7 @@ func startChromium(ctx context.Context, data, configured string) (_ *chromium, e
 		}
 	}()
 	go func() {
-		_ = cmd.Wait()
-		close(process.exited)
+		process.exited <- errors.Join(cmd.Wait(), stop())
 	}()
 	return process, nil
 }
@@ -226,11 +229,10 @@ func (c *chromium) close() error {
 	_ = (proto.BrowserClose{}).Call(debugger{Client: c.client, ctx: ctx})
 	var err error
 	select {
-	case <-c.exited:
+	case err = <-c.exited:
 	case <-ctx.Done():
-		if kill := c.cmd.Process.Kill(); !errors.Is(kill, os.ErrProcessDone) {
-			err = kill
-		}
+		// After a forced stop the exit signal is expected.
+		err = c.stop()
 		<-c.exited
 	}
 	return errors.Join(err, c.input.Close(), c.reader.Close(), os.RemoveAll(c.directory))

@@ -121,7 +121,7 @@ type Shell struct {
 	id          string
 	retained    bool // guarded by the registry; only retained handles are externally addressable
 	cancel      context.CancelFunc
-	process     *shellProcessOwner
+	stopProcess func() error
 	started     time.Time
 	origin      session.ShellOrigin
 	cwd         string
@@ -226,8 +226,7 @@ func (r *Registry) Launch(ctx context.Context, origin session.ShellOrigin, direc
 	// (and thus Done) returns promptly even when a child the shell spawned still
 	// holds them — otherwise Wait blocks until that child exits.
 	cmd.WaitDelay = processWaitDelay
-	process := newShellProcessOwner(cmd)
-	sh.cancel, sh.process, sh.started = cancel, process, time.Now()
+	sh.cancel, sh.stopProcess, sh.started = cancel, procgroup.Prepare(cmd), time.Now()
 	cmd.Stdout = sh
 	cmd.Stderr = sh
 
@@ -240,7 +239,7 @@ func (r *Registry) Launch(ctx context.Context, origin session.ShellOrigin, direc
 		err := cmd.Wait()
 		killed := runCtx.Err() != nil
 		cancel()
-		cleanupErr := process.stop()
+		cleanupErr := sh.stopProcess()
 		if cleanupErr != nil {
 			cleanupErr = fmt.Errorf("a process of the command may still be running: %w", cleanupErr)
 		}
@@ -495,29 +494,6 @@ func stopDetachedShells(shells map[string]*Shell, action string) ([]string, erro
 	return released, errors.Join(errs...)
 }
 
-type shellProcessOwner struct {
-	command *exec.Cmd
-	once    sync.Once
-	err     error
-}
-
-func newShellProcessOwner(command *exec.Cmd) *shellProcessOwner {
-	procgroup.Prepare(command)
-	owner := &shellProcessOwner{command: command}
-	command.Cancel = owner.stop
-	return owner
-}
-
-func (s *shellProcessOwner) stop() error {
-	s.once.Do(func() {
-		s.err = procgroup.Stop(s.command)
-		if errors.Is(s.err, os.ErrProcessDone) {
-			s.err = nil
-		}
-	})
-	return s.err
-}
-
 func (s *Shell) finish(info string, code int, signal string, killed bool, cleanup error) {
 	s.mu.Lock()
 	ended := time.Now()
@@ -539,7 +515,7 @@ func (s *Shell) RequestStop() (bool, error) {
 	s.stopping = true
 	s.mu.Unlock()
 	s.cancel()
-	if err := s.process.stop(); err != nil {
+	if err := s.stopProcess(); err != nil {
 		return true, fmt.Errorf("the command could not be stopped: %w", err)
 	}
 	return true, nil

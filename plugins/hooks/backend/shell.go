@@ -65,20 +65,14 @@ func runHookCommand(ctx context.Context, req commandRequest) commandResult {
 	cmd.Stdout = stdout
 	cmd.Stderr = stderr
 	cmd.WaitDelay = hookProcessWaitDelay
-	procgroup.Prepare(cmd)
-	cmd.Cancel = func() error { return procgroup.Stop(cmd) }
-
+	stop := procgroup.Prepare(cmd)
 	runErr := cmd.Run()
 	cancellationErr := frame.ContextError(cctx)
 	timedOut := cctx.Err() == context.DeadlineExceeded
-	cleanupErr := procgroup.Stop(cmd)
-	if errors.Is(cleanupErr, os.ErrProcessDone) {
-		cleanupErr = nil
-	}
 	result := commandResult{
 		Stderr:   stderr.Diagnostic(),
 		ExitCode: exitCodeOf(runErr),
-		Err:      errors.Join(runErr, cancellationErr, cleanupErr),
+		Err:      errors.Join(runErr, cancellationErr, stop()),
 		TimedOut: timedOut,
 	}
 	if stdout.Truncated() {
