@@ -300,9 +300,11 @@ export function createComposerStore() {
               status: "recovery-required",
               cause: beforeState.persistenceState.cause,
             };
-          else if (beforeState.persistenceState.status === "recovery-required")
-            next.persistenceState = { ...beforeState.persistenceState };
-          else if (beforeState.persistenceState.status === "failed")
+          else if (
+            beforeState.persistenceState.status === "recovery-required" ||
+            beforeState.persistenceState.status === "failed"
+          )
+            // A new object renders the notice again, which reads the drafts it offers to copy.
             next.persistenceState = { ...beforeState.persistenceState };
         }
         if (textChanged && owner.runtimeStore !== null) {

@@ -425,6 +425,7 @@ export class Control {
       return { action: "cancel" };
     const requestJSON = canonicalJSON(params);
     const request = new PermissionRequest(requestJSON);
+    // Whoever drives Flame's own window can answer its permission requests.
     if (request.native?.app.toLowerCase() === "com.tangerg.flame")
       return { action: "decline" };
     const lifetime = AbortSignal.any([signal, resource.lifetime.signal]);
