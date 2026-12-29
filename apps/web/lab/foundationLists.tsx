@@ -17,7 +17,6 @@ import {
   Tile,
   TileGrid,
 } from "@flame/ui";
-import { space } from "@flame/ui/tokens.stylex";
 import * as stylex from "@stylexjs/stylex";
 import { useState } from "react";
 import { foundationMessages } from "./foundationMessages";
@@ -27,7 +26,6 @@ import type { LabExampleProps } from "./story";
 
 const styles = stylex.create({
   lookup: { display: "flex", flexDirection: "column", minWidth: 0, height: "min(20rem, 80dvh)" },
-  viewport: { paddingBlockEnd: space.s2, paddingInline: space.s3 },
 });
 
 export function TileGridExample({ locale, variant }: LabExampleProps) {
@@ -234,7 +232,7 @@ export function SearchListExample(props: LabExampleProps) {
   const { copy, search, names } = useFormats(props);
   const [selected, setSelected] = useState(frequent);
   return (
-    <div {...stylex.props(foundationStyles.scroll, styles.viewport)}>
+    <div {...stylex.props(foundationStyles.scroll, foundationStyles.listInset)}>
       <SearchList
         label={copy.formatLabel}
         search={search}

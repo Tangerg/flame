@@ -3,8 +3,8 @@ import { useComposer } from "@/features/composer/public/composer";
 import { iconGlyph } from "@/ui/icons/index";
 import * as stylex from "@stylexjs/stylex";
 import { useT, labelText, type Label } from "@/lib/i18n/index";
-import { EmptyState, Kbd, SearchOverlay } from "@flame/ui";
-import { shortcutLabel, useEffectiveCommands } from "@/features/command/public/shortcutOverrides";
+import { EmptyState, SearchOverlay, ShortcutKeys } from "@flame/ui";
+import { useEffectiveCommands } from "@/features/command/public/shortcutOverrides";
 import { COMMAND } from "@/features/command/public/commands";
 import { lookupExtensionByKey } from "@/extensions/selectors/extensions";
 import { useActiveSessionId } from "@/features/agent/public/session";
@@ -103,9 +103,7 @@ export function CommandMenu() {
             <>
               <span {...stylex.props(cmd.label)}>{choice.label}</span>
               {choice.combo && (
-                <Kbd variant="light" {...stylex.props(cmd.keys)}>
-                  {shortcutLabel(choice.combo)}
-                </Kbd>
+                <ShortcutKeys compact combo={choice.combo} {...stylex.props(cmd.keys)} />
               )}
             </>
           ),

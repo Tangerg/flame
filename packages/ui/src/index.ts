@@ -138,6 +138,15 @@ export {
 } from "./skeleton";
 export { Link, type LinkProps } from "./link";
 export { Kbd, type KbdProps } from "./kbd";
+export { ShortcutKeys, shortcutLabel } from "./shortcut-keys";
+export {
+  ShortcutList,
+  type ShortcutItem,
+  type ShortcutEdit,
+  type ShortcutReplacement,
+  type ShortcutConflict,
+  type ShortcutListProps,
+} from "./shortcut-list";
 export { Separator, type SeparatorProps } from "./separator";
 export { type Placement as OverlayPlacement } from "./overlay-placement";
 export { type Tone } from "./tone";

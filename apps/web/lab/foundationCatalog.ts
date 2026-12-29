@@ -60,6 +60,23 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationControls").then((module) => ({ default: module.IconOnlyButtonExample })),
   },
   {
+    id: "shortcut-keys",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "ShortcutKeys", "zh-CN": "组合键 ShortcutKeys" },
+    summary: {
+      en: "Read platform key names in separate caps or on one line beside a command.",
+      "zh-CN": "查看当前平台的按键名，比较独立键帽和行尾简写。",
+    },
+    group: groups.controls,
+    source: "packages/ui/src/shortcut-keys.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.styles, views.compact],
+    load: () =>
+      import("./foundationShortcuts").then((module) => ({ default: module.ShortcutKeysExample })),
+  },
+  {
     id: "input",
     kind: "component",
     panel: "foundation",
@@ -1176,6 +1193,23 @@ export const foundationStories: readonly LabStory[] = [
     variants: [views.scrolling, views.filtered, views.compact, views.noMatches],
     load: () =>
       import("./foundationLists").then((module) => ({ default: module.InlineAutocompleteExample })),
+  },
+  {
+    id: "shortcut-list",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "ShortcutList", "zh-CN": "快捷键列表 ShortcutList" },
+    summary: {
+      en: "Record a new shortcut or resolve a conflict when resetting one.",
+      "zh-CN": "录入快捷键，试试恢复默认值时如何处理冲突。",
+    },
+    group: groups.lists,
+    source: "packages/ui/src/shortcut-list.tsx",
+    width: READING_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.editable, views.stored],
+    load: () =>
+      import("./foundationShortcuts").then((module) => ({ default: module.ShortcutListExample })),
   },
   {
     id: "search-list",

@@ -16,6 +16,7 @@ export const foundationStyles = stylex.create({
   value: { color: color.muted, fontVariantNumeric: "tabular-nums" },
   popup: { padding: space.s5, maxWidth: "24rem" },
   scroll: { maxHeight: "24rem", overflowY: "auto", minWidth: 0 },
+  listInset: { paddingBlockEnd: space.s2, paddingInline: space.s3 },
   image: { display: "flex", minHeight: "22rem", height: "22rem" },
   route: {
     display: "block",

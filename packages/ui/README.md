@@ -101,6 +101,7 @@ promise settles.
 | Choose a mode and confirm a change                   | `ModeMenu` with a `ToolButton` trigger                                                                | Applicable mode, choices, how to apply and what to announce                             |
 | Work in two open views at once                       | `SplitView`                                                                                           | Ordered items, the active and companion values, controls and a pane per item            |
 | Switch between open views in a narrow space          | `ViewSwitcher` adds a menu of all views when the buttons no longer fit                                | Full names, optional status, active view, group and menu labels                         |
+| Show or reassign keyboard shortcuts                  | `ShortcutKeys` for one binding, `ShortcutList` for groups                                             | Key combinations, translated labels and a callback to resolve ownership                 |
 | Find an item                                         | `SearchList` in settings, `FilterBar` for panel controls or a standalone `SearchField`                | Controlled query, filtering and empty state                                             |
 | Choose from a catalog with details                   | `RankedCatalogPicker`                                                                                 | Items, recent IDs, details and applying a choice                                        |
 | Navigate matches straight from a search field        | `InlineAutocomplete`                                                                                  | Matching entries, the current destination and opening a result                          |
@@ -532,6 +533,22 @@ shortest distinct suffix of each path. Use `distinctIdPrefixes` for task
 worktrees or to tell records with identical titles apart. It extends
 matching prefixes until each is unique. Open the exact record on display
 using its full ID.
+
+Use `ShortcutKeys` for a keyboard shortcut. Pass the binding as stored,
+such as `Mod+K`. The component reads out the full key names. Use `compact`
+at the end of a command and `shortcutLabel` where only text fits.
+
+Use `ShortcutList` to search and change grouped bindings. Give each action
+a unique ID. Fixed actions may have several `combos`. An editable action
+has one optional `combo` and can mark an override for reset. Keep the
+confirmed bindings in the caller. Return a conflict with a translated
+message from `onEdit` if another action owns the proposed shortcut.
+
+Include a `replaceId` only if the other action can give up the shortcut.
+The recorder stops while the user decides. Check that the owner and
+combination still match before applying a replacement. Escape cancels.
+Backspace or Delete clears an assignment. When a change removes the
+matching row, focus returns to the search field.
 
 In settings, `SearchList` keeps the search field and actions visible as the
 rows scroll. Pass the same `search` as for `FilterBar`. Supply `empty` with
