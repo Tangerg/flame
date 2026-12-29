@@ -11,7 +11,7 @@ import {
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative } from "node:path";
-import { stageDevelopmentNode } from "./node-companion.mjs";
+import { prepareNodeArchive } from "./node-companion.mjs";
 import { checkAll, root, run } from "./repository.mjs";
 import {
   goWorkspaceMembers,
@@ -511,7 +511,7 @@ async function setup() {
   await prepareGoDependencies(root, workspaceGoEnvironment());
   await buildShared();
   const target = hostTarget();
-  await stageDevelopmentNode({
+  await prepareNodeArchive({
     os: target.GOOS,
     arch: target.GOARCH,
   });
