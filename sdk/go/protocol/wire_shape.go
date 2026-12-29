@@ -35,8 +35,13 @@ func WireBaseType(t reflect.Type) reflect.Type {
 
 // Layouts are shared across calls. Values and field presence belong to a single document.
 type wireLayout struct {
-	fields []WireField
+	fields []boundField
 	embeds []reflect.Type
+}
+
+type boundField struct {
+	WireField
+	index []int
 }
 
 var wireLayouts sync.Map // reflect.Type -> *wireLayout
@@ -50,7 +55,14 @@ func mustWireLayout(owner reflect.Type) *wireLayout {
 }
 
 func WireFields(owner reflect.Type) iter.Seq[WireField] {
-	return slices.Values(mustWireLayout(owner).fields)
+	fields := mustWireLayout(owner).fields
+	return func(yield func(WireField) bool) {
+		for _, field := range fields {
+			if !yield(field.WireField) {
+				return
+			}
+		}
+	}
 }
 
 func WireEmbeds(owner reflect.Type) iter.Seq[reflect.Type] {
@@ -67,12 +79,17 @@ func WireFieldNames(owner reflect.Type) []string {
 }
 
 func WireFieldNamed(owner reflect.Type, name string) (WireField, bool) {
-	for _, field := range mustWireLayout(owner).fields {
+	field, found := mustWireLayout(owner).named(name)
+	return field.WireField, found
+}
+
+func (d *wireLayout) named(name string) (boundField, bool) {
+	for _, field := range d.fields {
 		if field.Name == name {
 			return field, true
 		}
 	}
-	return WireField{}, false
+	return boundField{}, false
 }
 
 func WirePathFields(owner reflect.Type, path string) ([]WireField, bool) {
@@ -148,6 +165,9 @@ func validateWireType(owner reflect.Type, visited map[reflect.Type]bool) error {
 		if owner.Key().Kind() != reflect.String {
 			return fmt.Errorf("protocol: %s requires string object keys", owner)
 		}
+		if err := validateWireType(owner.Key(), visited); err != nil {
+			return err
+		}
 		return validateWireType(owner.Elem(), visited)
 	case reflect.Struct:
 		return validateWireFields(owner, visited)
@@ -183,6 +203,7 @@ func wireCustomCodec(owner reflect.Type) bool {
 			candidate.Implements(reflect.TypeFor[json.MarshalerTo]()) ||
 			candidate.Implements(reflect.TypeFor[json.Unmarshaler]()) ||
 			candidate.Implements(reflect.TypeFor[json.UnmarshalerFrom]()) ||
+			candidate.Implements(reflect.TypeFor[encoding.TextAppender]()) ||
 			candidate.Implements(reflect.TypeFor[encoding.TextMarshaler]()) ||
 			candidate.Implements(reflect.TypeFor[encoding.TextUnmarshaler]()) {
 			return true
@@ -199,27 +220,30 @@ func describeWireStruct(owner reflect.Type) (*wireLayout, error) {
 		return cached.(*wireLayout), nil
 	}
 	var layout wireLayout
-	if err := layout.include(owner, make(map[reflect.Type]bool)); err != nil {
+	if err := layout.include(owner, nil, make(map[reflect.Type]bool)); err != nil {
 		return nil, err
 	}
-	names, selectors := make(map[string]bool), make(map[string]bool)
+	names := make(map[string]bool)
 	for _, field := range layout.fields {
-		if names[field.Name] || selectors[field.GoName] {
+		// A Go selector can be shadowed even by fields excluded from JSON.
+		selector, ok := owner.FieldByName(field.GoName)
+		if names[field.Name] || !ok || !slices.Equal(selector.Index, field.index) {
 			return nil, fmt.Errorf("protocol: ambiguous JSON field %s.%s", owner, field.Name)
 		}
-		names[field.Name], selectors[field.GoName] = true, true
+		names[field.Name] = true
 	}
 	stored, _ := wireLayouts.LoadOrStore(owner, &layout)
 	return stored.(*wireLayout), nil
 }
 
-func (d *wireLayout) include(owner reflect.Type, visiting map[reflect.Type]bool) error {
+func (d *wireLayout) include(owner reflect.Type, prefix []int, visiting map[reflect.Type]bool) error {
 	if visiting[owner] {
 		return fmt.Errorf("protocol: recursive embedding of %s", owner)
 	}
 	visiting[owner] = true
 	defer delete(visiting, owner)
 	for field := range owner.Fields() {
+		field.Index = slices.Concat(prefix, field.Index)
 		if err := d.add(owner, field, visiting); err != nil {
 			return err
 		}
@@ -255,7 +279,7 @@ func (d *wireLayout) add(owner reflect.Type, field reflect.StructField, visiting
 			return fmt.Errorf("protocol: embedded %s.%s must be a plain struct", owner, field.Name)
 		}
 		d.embeds = append(d.embeds, base)
-		return d.include(base, visiting)
+		return d.include(base, field.Index, visiting)
 	}
 
 	if name == "" {
@@ -277,7 +301,7 @@ func (d *wireLayout) add(owner reflect.Type, field reflect.StructField, visiting
 	case member.Nullable && field.Type.Kind() != reflect.Pointer:
 		return fmt.Errorf("protocol: nullable field %s must be a pointer", field.Name)
 	}
-	d.fields = append(d.fields, member)
+	d.fields = append(d.fields, boundField{WireField: member, index: field.Index})
 	return nil
 }
 

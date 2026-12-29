@@ -184,11 +184,3 @@ func allowedValuesWhen(applies bool, field string, object wireObject, allowed []
 	}
 	return FieldError{}
 }
-
-func (o wireObject) equals(path, expected string) bool {
-	return o.members.StringEquals(o.path+WirePointer(path), expected)
-}
-
-func (o wireObject) isTrue(path string) bool {
-	return o.members.IsTrue(o.path + WirePointer(path))
-}

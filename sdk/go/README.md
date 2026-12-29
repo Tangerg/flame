@@ -84,7 +84,14 @@ session. Refresh both on `protocol.TopicPolicy`.
   `WireMembers` owns the document. Reusing the input buffer cannot
   change the command that `CanonicalDocument` returns. For schema inspection,
   range over `protocol.WireFields(t)` and `protocol.WireEmbeds(t)` to read
-  their declarations without sharing mutable slices.
+  their declarations without sharing mutable slices. Each Go selector must
+  address its declared JSON field. Even a field tagged `json:"-"` can shadow
+  an embedded one and make the layout ambiguous.
+- Use plain string keys for wire maps. Named string types are fine if they
+  preserve the member name. Project keys that implement JSON or text codecs
+  to strings before crossing the wire so field rules address the same entries
+  as the decoded map.
+- Handle command failures with the public protocol types.
   `protocol.DecodeRPCFailure` exposes the public problem and recorded outcome.
   Use a registered kind for `protocol.NewFailure` and pass local causes as
   diagnostics. Use `errors.AsType[*protocol.CommandError]` to retain the

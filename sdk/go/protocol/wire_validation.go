@@ -5,7 +5,6 @@ import (
 	json "encoding/json/v2"
 	"reflect"
 	"slices"
-	"strconv"
 	"strings"
 )
 
@@ -35,14 +34,6 @@ func InspectWire(value any) (WireMembers, error) {
 	return validateWireDocument(root, encoded)
 }
 
-func validateWireTree(root reflect.Value, members WireMembers) error {
-	fields := validateWireValue(root, "", members)
-	if len(fields) == 0 {
-		return nil
-	}
-	return &ConstraintError{Shape: wireShapeName(root.Type()), Fields: uniqueFieldErrors(fields)}
-}
-
 func wireShapeName(owner reflect.Type) string {
 	for owner.Kind() == reflect.Pointer {
 		owner = owner.Elem()
@@ -51,59 +42,6 @@ func wireShapeName(owner reflect.Type) string {
 		return name
 	}
 	return "wire value"
-}
-
-func validateWireValue(value reflect.Value, path jsontext.Pointer, members WireMembers) []FieldError {
-	for value.Kind() == reflect.Pointer {
-		if value.IsNil() {
-			return nil
-		}
-		value = value.Elem()
-	}
-	if !value.IsValid() || value.Kind() == reflect.Interface || wireScalar(value.Type()) {
-		return nil
-	}
-
-	object := wireObject{value: value, path: path, members: members}
-	var fields []FieldError
-	if value.CanInterface() {
-		if validator, ok := value.Interface().(wireValidator); ok {
-			for _, violation := range validator.validateWire(object) {
-				violation.Field = path + violation.Field
-				fields = append(fields, violation)
-			}
-		}
-	}
-
-	switch value.Kind() {
-	case reflect.Struct:
-		for _, field := range mustWireLayout(value.Type()).fields {
-			name := path.AppendToken(field.Name)
-			if members.Has(name) {
-				fields = append(fields, validateWireValue(field.value(value), name, members)...)
-			}
-		}
-	case reflect.Slice, reflect.Array:
-		if value.Kind() == reflect.Slice && value.Type().Elem().Kind() == reflect.Uint8 {
-			return fields
-		}
-		for index := range value.Len() {
-			name := path.AppendToken(strconv.Itoa(index))
-			fields = append(fields, validateWireValue(value.Index(index), name, members)...)
-		}
-	case reflect.Map:
-		keys := value.MapKeys()
-		slices.SortFunc(keys, func(left, right reflect.Value) int { return strings.Compare(left.String(), right.String()) })
-		for _, key := range keys {
-			name := path.AppendToken(key.String())
-			fields = append(fields, validateWireValue(value.MapIndex(key), name, members)...)
-		}
-	case reflect.String:
-		if field := enumViolation(value, path); field.Detail != "" {
-			fields = append(fields, field)
-		}
-	}
-	return fields
 }
 
 func enumViolation(value reflect.Value, path jsontext.Pointer) FieldError {
@@ -120,8 +58,37 @@ type wireObject struct {
 	members WireMembers
 }
 
+// A rule can reference a nested field. Evaluate it after indexing the
+// children but report the object's own violations before theirs.
+func (o wireObject) validate(nested []FieldError) []FieldError {
+	validator, ok := reflect.TypeAssert[wireValidator](o.value)
+	if !ok {
+		return nested
+	}
+	own := validator.validateWire(o)
+	for i := range own {
+		own[i].Field = o.path + own[i].Field
+	}
+	return append(own, nested...)
+}
+
+func (o wireObject) lookup(field string) jsontext.Value {
+	if strings.Contains(field, ".") {
+		return o.members.lookup(o.path + WirePointer(field))
+	}
+	return o.members.objects[o.path].lookup(field)
+}
+
 func (o wireObject) present(field string) bool {
-	return o.members.Has(o.path + WirePointer(field))
+	return o.lookup(field) != nil
+}
+
+func (o wireObject) equals(field, expected string) bool {
+	return wireStringEquals(o.lookup(field), expected)
+}
+
+func (o wireObject) isTrue(field string) bool {
+	return o.lookup(field).Kind() == jsontext.KindTrue
 }
 
 func (o wireObject) field(path string) reflect.Value {
@@ -136,7 +103,7 @@ func (o wireObject) field(path string) reflect.Value {
 		if current.Kind() != reflect.Struct {
 			return reflect.Value{}
 		}
-		field, found := WireFieldNamed(current.Type(), segment)
+		field, found := mustWireLayout(current.Type()).named(segment)
 		if !found {
 			return reflect.Value{}
 		}
@@ -145,8 +112,8 @@ func (o wireObject) field(path string) reflect.Value {
 	return current
 }
 
-func (field WireField) value(object reflect.Value) reflect.Value {
-	v := object.FieldByName(field.GoName)
+func (field boundField) value(object reflect.Value) reflect.Value {
+	v := object.FieldByIndex(field.index)
 	if field.patch {
 		return reflect.ValueOf(v.Interface().(wirePatch).patchValue())
 	}
