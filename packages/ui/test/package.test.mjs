@@ -54,7 +54,7 @@ test("packed UI and icons work without the host or a StyleX compiler", async () 
       path.join(dir, "consumer.mjs"),
       `import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { ActivityGroup, ActivityLine, ActivityLink, ActivityText, Alert, AsyncContent, Button, CapacityButton, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, Facts, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Glance, GlanceRow, GlanceSection, Icon, ImageGrid, ImageViewport, InlineDiff, InlineLiteral, JumpRail, LatestButton, LiteralBlock, LiteralChange, MarkdownLabelsProvider, MessageField, MetricTrend, ArrivingText, NavGroup, NavRow, ViewLauncher, ViewMenu, ModeMenu, ToolButton, NoticeTray, DraftActions, DraftBox, Tabs, ViewTabs, UpdateFeed, StatusDot, NavList, FolderName, SplitView, FolderField, SecretField, ContextBar, FigureViewer, CellGrid, useCellGrid, cellAddress, cellBounds, cellInRange, FrameCanvas, ShortcutKeys, ShortcutList, shortcutLabel, BlockEditor, ColorPalette, AddressBar, RatingBar, RatingEditor, DateTimeField, useDateTimeField, InsertMenu, FileDrop, useFileDrop, FileField, ImportField, ToolStrip, AsyncImage, useAsyncImage, ConfirmButton, CodeField, SavedValueField, PageChecklist, usePageChecklist, EditorSurface, ColorSample, ThemeChoice, SettingSwitch, EditBar, ContentTabs, ReportTable, SwitchMatrix, MissingValue, NumberMatrix, useLiveCount, useNumberMatrix, PassageReader, PatchPreview, PatchReader, Playback, Popover, ProgressBar, QuantityField, RangeField, useRangeField, ReadingBlock, readingViewport, useReadingState, RecordDisclosure, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, ScrollRegion, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, SkeletonForm, Slider, Stats, Steps, StepSummary, Switch, TableReader, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
+import { ActivityGroup, ActivityLine, ActivityLink, ActivityText, Alert, AsyncContent, Button, CapacityButton, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, Facts, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Glance, GlanceRow, GlanceSection, Icon, ImageGrid, ImageViewport, InlineDiff, InlineLiteral, JumpRail, LatestButton, LiteralBlock, LiteralChange, MarkdownLabelsProvider, MessageField, MetricTrend, ArrivingText, NavGroup, NavRow, ViewLauncher, ViewMenu, ModeMenu, ToolButton, NoticeTray, DraftActions, DraftBox, Tabs, ViewTabs, UpdateFeed, StatusDot, NavList, FolderName, SplitView, FolderField, SecretField, ContextBar, FigureViewer, CellGrid, useCellGrid, cellAddress, cellBounds, cellInRange, FrameCanvas, ShortcutKeys, ShortcutList, shortcutLabel, BlockEditor, ColorPalette, AddressBar, RatingBar, RatingEditor, DateTimeField, useDateTimeField, InsertMenu, FileDrop, useFileDrop, FileField, ImportField, ToolStrip, AsyncImage, useAsyncImage, ConfirmButton, CodeField, SavedValueField, PageChecklist, usePageChecklist, EditorSurface, ColorSample, ThemeChoice, SettingSwitch, EditBar, ContentTabs, ReportTable, SwitchMatrix, WeekdayField, formatWeekday, ChoiceField, MissingValue, NumberMatrix, useLiveCount, useNumberMatrix, PassageReader, PatchPreview, PatchReader, Playback, Popover, ProgressBar, QuantityField, RangeField, useRangeField, ReadingBlock, readingViewport, useReadingState, RecordDisclosure, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, ScrollRegion, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, SkeletonForm, Slider, Stats, Steps, StepSummary, Switch, TableReader, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
 import { Brain, ThumbsUp, ThumbsDown } from '@flame/icons/react';
 import { MarkdownDocument } from './node_modules/@flame/ui/dist/markdown-renderer.js';
 import { providerDisplayName } from '@flame/ui/provider-labels';
@@ -837,6 +837,24 @@ assert.equal(targetMenu.match(/<button /g)?.length, 1);
 assert.match(targetMenu,/aria-haspopup="menu"/);
 assert.match(targetMenu,/aria-label="Change folder"/);
 assert.doesNotMatch(targetMenu,/Reading folders|New folder/);
+const weekChoices=locale=>renderToStaticMarkup(h(WeekdayField,{
+ label:'Quiet days',locale,value:[6,0],onValueChange(){}
+}));
+assert.equal(formatWeekday('en',0,'long'),'Sunday');
+assert.equal(formatWeekday('zh-CN',1,'short'),'周一');
+const localWeek=weekChoices('en-US');
+assert.equal(localWeek.match(/aria-pressed="true"/g)?.length,2);
+assert.equal(localWeek.match(/aria-pressed="false"/g)?.length,5);
+assert.match(localWeek,/aria-label="Sunday".*aria-label="Monday".*aria-label="Saturday"/);
+assert.match(weekChoices('de-DE'),/aria-label="Montag".*aria-label="Samstag".*aria-label="Sonntag"/);
+const fieldChoices=options=>renderToStaticMarkup(h(ChoiceField,{
+ label:'File format',compact:true,value:['doc'],hint:'Choose one.',empty:'No formats',onValueChange(){},options
+}));
+const annotatedOptions=fieldChoices([{value:'doc',label:'DOCX'}, {value:'pdf',label:'PDF',description:'Needs a preview',disabled:true}]);
+assert.match(annotatedOptions,/aria-label="PDF"/);
+assert.match(annotatedOptions,/aria-description="Needs a preview"/);
+assert.match(annotatedOptions,/>Needs a preview<.*Choose one/);
+assert.match(fieldChoices([]),/role="status".*No formats/);
 const choices = multiple => renderToStaticMarkup(h(ChoiceList, {
   'aria-label': 'Formats', multiple, value: ['doc'], numbered: true, onValueChange() {},
   options: [

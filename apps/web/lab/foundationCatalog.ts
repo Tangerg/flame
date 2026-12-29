@@ -224,7 +224,14 @@ export const foundationStories: readonly LabStory[] = [
     source: "packages/ui/src/choice-field.tsx",
     width: CONTROL_WIDTH,
     height: READING_HEIGHT,
-    variants: [views.searched, views.compact, views.multiple, views.invalid],
+    variants: [
+      views.searched,
+      views.withDetails,
+      views.compact,
+      views.multiple,
+      views.empty,
+      views.invalid,
+    ],
     load: () =>
       import("./foundationChoices").then((module) => ({ default: module.ChoiceFieldExample })),
   },
@@ -424,6 +431,23 @@ export const foundationStories: readonly LabStory[] = [
     variants: [views.calendar, views.localTime, views.overnight, views.invalid, views.disabled],
     load: () =>
       import("./foundationDateTime").then((module) => ({ default: module.DateTimeFieldExample })),
+  },
+  {
+    id: "weekday-field",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "WeekdayField", "zh-CN": "星期选择 WeekdayField" },
+    summary: {
+      en: "Choose one or more days. Change the language to see where the week begins.",
+      "zh-CN": "选择每周的哪几天。切换语言，查看一周从哪天开始。",
+    },
+    group: groups.controls,
+    source: "packages/ui/src/weekday-field.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.editable, views.disabled],
+    load: () =>
+      import("./foundationDateTime").then((module) => ({ default: module.WeekdayFieldExample })),
   },
   {
     id: "time-field",

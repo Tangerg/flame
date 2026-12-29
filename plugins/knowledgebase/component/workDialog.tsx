@@ -1,14 +1,6 @@
 import { useRef, useState } from "react";
 import { CommandStatus, type Translate } from "@flame/component-sdk";
-import {
-  ChoiceList,
-  FormDialog,
-  FormField,
-  FormGroup,
-  Input,
-  Metadata,
-  TextArea,
-} from "@flame/ui";
+import { ChoiceField, FormDialog, FormField, Input, TextArea } from "@flame/ui";
 import { running, type DialogProps } from "./dialogProps";
 import { DocumentField } from "./documentField";
 import type { DocumentReference } from "./documentReference";
@@ -138,22 +130,18 @@ export function AcceptDialog({
           onChange={({ target }) => setTitle(target.value)}
         />
       </FormField>
-      <FormGroup label={t("accept.claims")} error={sent && claimProblem}>
-        {usable.length > 0 ? (
-          <ChoiceList
-            multiple
-            aria-label={t("accept.claims")}
-            options={usable.map(({ id, statement }) => ({
-              value: id,
-              label: statement ?? "",
-            }))}
-            value={selected.map(({ id }) => id)}
-            onValueChange={setChosen}
-          />
-        ) : (
-          <Metadata>{t("accept.noClaims")}</Metadata>
-        )}
-      </FormGroup>
+      <ChoiceField
+        multiple
+        label={t("accept.claims")}
+        error={sent && claimProblem}
+        empty={t("accept.noClaims")}
+        options={usable.map(({ id, statement }) => ({
+          value: id,
+          label: statement ?? "",
+        }))}
+        value={selected.map(({ id }) => id)}
+        onValueChange={setChosen}
+      />
       <FormField
         label={t("accept.method")}
         error={missing(name, "accept.method.missing")}

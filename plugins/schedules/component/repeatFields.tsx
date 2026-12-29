@@ -3,13 +3,11 @@ import { useState } from "react";
 import type { Translate } from "@flame/component-sdk";
 import {
   FormField,
-  FormGroup,
   Input,
   QuantityField,
   Select,
   TimeField,
-  ToggleButton,
-  ToggleButtonGroup,
+  WeekdayField,
   vocab,
 } from "@flame/ui";
 import {
@@ -17,8 +15,6 @@ import {
   KINDS,
   repeatOf,
   repeatText,
-  weekdayName,
-  weekOf,
   type Kind,
   type Repeat,
 } from "./repeat";
@@ -136,26 +132,13 @@ export function RepeatFields({
       )}
       {kind === "weekly" && (
         <div style={WIDE}>
-          <FormGroup label={t("field.weekdays")}>
-            <ToggleButtonGroup
-              multiple
-              isDetached
-              disallowEmptySelection
-              disabled={disabled}
-              value={repeat.weekdays.map(String)}
-              onValueChange={(days) => put({ weekdays: days.map(Number) })}
-            >
-              {weekOf(locale).map((day) => (
-                <ToggleButton
-                  key={day}
-                  value={String(day)}
-                  aria-label={weekdayName(locale, day, "long")}
-                >
-                  {weekdayName(locale, day, "short")}
-                </ToggleButton>
-              ))}
-            </ToggleButtonGroup>
-          </FormGroup>
+          <WeekdayField
+            label={t("field.weekdays")}
+            locale={locale}
+            value={repeat.weekdays}
+            disabled={disabled}
+            onValueChange={(weekdays) => put({ weekdays })}
+          />
         </div>
       )}
       {kind === "custom" && (

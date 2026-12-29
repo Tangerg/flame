@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { DateTimeField, useDateTimeField } from "@flame/ui";
+import { DateTimeField, useDateTimeField, WeekdayField } from "@flame/ui";
 import { foundationMessages } from "./foundationMessages";
 import { foundationViews as views } from "./foundationVariants";
 import type { LabExampleProps } from "./story";
@@ -48,4 +48,20 @@ export function DateTimeFieldExample({ locale, variant, observe }: LabExamplePro
     },
   });
   return <DateTimeField label={slot.label} field={field} />;
+}
+
+export function WeekdayFieldExample({ locale, variant, observe }: LabExampleProps) {
+  const [days, setDays] = useState([6, 0]);
+  return (
+    <WeekdayField
+      label={foundationMessages[locale].quietDays}
+      locale={locale}
+      value={days}
+      onValueChange={(next) => {
+        setDays(next);
+        observe("weekdays", next.join(", "));
+      }}
+      disabled={variant === views.disabled.id}
+    />
+  );
 }

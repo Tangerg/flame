@@ -152,6 +152,7 @@ promise settles.
 | Keep a change when the reader leaves a field         | `CommitField`                                                                                         | The last committed text, validation and applying the change                             |
 | Adjust a quantity                                    | `NumberField`, or `Slider` when the position says more than the figure, which `showValue` adds        | Bounds, precision and names for the step buttons                                        |
 | Enter a number a form must accept exactly            | `QuantityField` with a label and `invalidMessage`                                                     | Bounds, allowed decimal places and what to do with an incomplete entry                  |
+| Choose the days of a recurring week                  | `WeekdayField`                                                                                        | Locale and at least one day, numbered from Sunday as zero                               |
 | Enter a local date or time within limits             | `DateTimeField` with `useDateTimeField`                                                               |
 | Adjust a value with a slider and exact input         | `RangeField` with `useRangeField`                                                                     | The scale, locale, labels and last accepted value                                       |
 | Replace a saved value or undo its removal            | `SavedValueField`                                                                                     | Saved text or a flag for a saved secret, current edit and action labels                 |
@@ -295,8 +296,11 @@ and an optional `detail` such as a count. Give an option an `aria-label` when
 the count needs a name. Use `null` until a choice is made. A `selectedRef`
 follows the chosen button as the selection changes.
 
-`ChoiceField` labels its own options. Pass `compact` for short choices.
-Filtering keeps all selections and names those outside the results through
+`ChoiceField` gives a form's options one label and room for a hint or error.
+Use `multiple` for independent choices and supply `empty` when the set may
+be empty. Pass `compact` for short choices. A list with descriptions or
+disabled options keeps full rows so the reasons stay visible. Filtering
+keeps all selections and names those outside the results through
 `search.hiddenSelection`.
 
 Use `QuantityField` in a form that must keep a rejected entry for correction.
@@ -327,6 +331,12 @@ Keep the local value, including seconds and the empty string. A time range
 can cross midnight. Provide localized messages for each bound, a night
 range, inverted dates and incomplete entries. Escape clears an incomplete
 entry. Use `field.invalid` to gate submission and `field.discard` on reset.
+Use `WeekdayField` when a weekly pattern must keep at least one day.
+Supply numbers from Sunday (0) through Saturday (6) regardless of the
+locale's first day. The field presents short weekday names in local order
+and gives each button its full name. Use `formatWeekday` for the same day
+in a summary.
+
 Use `TimeField` for free typing with half-hour suggestions.
 
 Give `RangeField` a `field` from `useRangeField`, the slider label and an

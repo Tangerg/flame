@@ -5,12 +5,11 @@ import { parseJSON, stringifyJSON } from "@frame/sdk/json";
 import {
   bequeathFocus,
   Button,
-  Checkbox,
+  ChoiceField,
   Dropdown,
   Facts,
   FormActions,
   FormField,
-  FormGroup,
   Input,
   Link,
   RecordBody,
@@ -139,26 +138,15 @@ function RequestedField({
         ]
       : fieldChoices(field);
   if (choices && field.type === "array") {
-    const chosen = Array.isArray(value) ? value : [];
     return (
-      <FormGroup {...messages}>
-        {choices.map((choice) => (
-          <Checkbox
-            key={choice.value}
-            disabled={disabled}
-            checked={chosen.includes(choice.value)}
-            onCheckedChange={(checked) =>
-              onChange(
-                checked
-                  ? [...chosen, choice.value]
-                  : chosen.filter((other) => other !== choice.value),
-              )
-            }
-          >
-            {choice.label}
-          </Checkbox>
-        ))}
-      </FormGroup>
+      <ChoiceField
+        {...messages}
+        multiple
+        options={choices}
+        disabled={disabled}
+        value={Array.isArray(value) ? value : []}
+        onValueChange={onChange}
+      />
     );
   }
   if (choices) {

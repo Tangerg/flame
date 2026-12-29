@@ -50,13 +50,29 @@ export function ChoiceFieldExample({ locale, variant, observe }: LabExampleProps
   const search = variant === views.searched.id;
   const multiple = search || variant === views.multiple.id;
   const validate = variant === views.invalid.id;
-  const [value, setValue] = useState(validate ? [] : multiple ? ["PDF", "TXT"] : ["PDF"]);
+  const details = variant === views.withDetails.id;
+  const empty = variant === views.empty.id;
+  const [value, setValue] = useState(() => {
+    if (validate || empty) return [];
+    if (multiple) return ["PDF", "TXT"];
+    return [details ? "DOCX" : "PDF"];
+  });
   return (
     <ChoiceField
       label={copy.formatLabel}
       multiple={multiple}
       compact={!search && !validate}
-      options={["DOCX", "PDF", "Markdown", "TXT", "HTML"].map((label) => ({ value: label, label }))}
+      options={
+        empty
+          ? []
+          : details
+            ? [
+                { value: "DOCX", label: "DOCX", description: copy.formatEditable },
+                { value: "PDF", label: "PDF", disabled: true, description: copy.formatUnavailable },
+                { value: "ZIP", label: "ZIP", description: copy.formatOriginals },
+              ]
+            : ["DOCX", "PDF", "Markdown", "TXT", "HTML"].map((label) => ({ value: label, label }))
+      }
       value={value}
       empty={copy.noFormat}
       error={validate && !value.length ? copy.formatRequired : undefined}

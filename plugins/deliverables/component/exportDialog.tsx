@@ -1,7 +1,7 @@
 import { useState, type RefObject } from "react";
 import type { Translate } from "@flame/component-sdk";
 import {
-  ChoiceList,
+  ChoiceField,
   type ChoiceOption,
   FormDialog,
   FormField,
@@ -117,17 +117,15 @@ export function ExportDialog({
       }}
     >
       {hasDraft && <Notice status="warning">{t("export.unsaved")}</Notice>}
-      <FormField label={t("author.format")}>
-        <ChoiceList
-          aria-label={t("author.format")}
-          value={[kind]}
-          options={formats}
-          disabled={disabled}
-          onValueChange={([value]) => {
-            if (value !== undefined) setKind(value);
-          }}
-        />
-      </FormField>
+      <ChoiceField
+        label={t("author.format")}
+        value={[kind]}
+        options={formats}
+        disabled={disabled}
+        onValueChange={([value]) => {
+          if (value !== undefined) setKind(value);
+        }}
+      />
       {kind === "csv" && (
         <FormField label={t("author.sheet")}>
           <Select

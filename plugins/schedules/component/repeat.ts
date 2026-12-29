@@ -1,5 +1,5 @@
 import type { Translate } from "@flame/component-sdk";
-import { formatClock } from "@flame/ui";
+import { formatClock, formatWeekday } from "@flame/ui";
 
 export const KINDS = [
   "minutes",
@@ -32,7 +32,6 @@ const DEFAULTS = {
   day: 1,
 } as const;
 const WEEKDAY_NAMES = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
-const WEEK = [0, 1, 2, 3, 4, 5, 6];
 const WORKDAYS = "1,2,3,4,5";
 
 function numberIn(field: string, least: number, most: number) {
@@ -117,23 +116,6 @@ export function cronOf({
   }
 }
 
-/** The days of a week in the order the locale begins it. */
-export function weekOf(locale: string) {
-  const { firstDay } = new Intl.Locale(locale).getWeekInfo();
-  return WEEK.map((day) => (day + firstDay) % WEEK.length);
-}
-
-export function weekdayName(
-  locale: string,
-  day: number,
-  weekday: "long" | "short",
-) {
-  // 2 August 2026 is a Sunday.
-  return new Intl.DateTimeFormat(locale, { weekday, timeZone: "UTC" }).format(
-    Date.UTC(2026, 7, 2 + day),
-  );
-}
-
 /** How often it fires, in words where there are any. */
 export function repeatText(cron: string, locale: string, t: Translate): string {
   const { kind, every, minute, hour, weekdays, day } = repeatOf(cron);
@@ -150,13 +132,15 @@ export function repeatText(cron: string, locale: string, t: Translate): string {
       return t("repeat.daily", { time });
     case "weekly":
       if (weekdays.join() === WORKDAYS) return t("repeat.workdays", { time });
-      if (weekdays.length === WEEK.length) return t("repeat.daily", { time });
+      if (weekdays.length === WEEKDAY_NAMES.length) {
+        return t("repeat.daily", { time });
+      }
       return t("repeat.weekly", {
         time,
         days: new Intl.ListFormat(locale).format(
           weekdays.map((weekday) =>
             // Chinese says the short names in a sentence too.
-            weekdayName(
+            formatWeekday(
               locale,
               weekday,
               locale.startsWith("zh") ? "short" : "long",

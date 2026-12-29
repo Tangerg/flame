@@ -105,6 +105,11 @@ export {
   type SuggestFieldProps,
   type Suggestion,
 } from "./suggest-field";
+export {
+  WeekdayField,
+  formatWeekday,
+  type WeekdayFieldProps,
+} from "./weekday-field";
 export { TimeField, type TimeFieldProps } from "./time-field";
 export {
   DateTimeField,
