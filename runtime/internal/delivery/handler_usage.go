@@ -38,7 +38,10 @@ func (h *handler) UsageReport(ctx context.Context, in protocol.UsageReportReques
 	if err != nil {
 		return nil, err
 	}
-	if in.Provider != "" && flamemodel.ValidateProviderIdentity(in.Provider) != nil || in.Model != "" && flamemodel.ValidateSelection(in.Provider, in.Model, "") != nil {
+	if in.Provider != "" && flamemodel.ValidateProviderIdentity(in.Provider) != nil {
+		return nil, protocol.ErrInvalidParams
+	}
+	if in.Model != "" && flamemodel.ValidateSelection(in.Provider, in.Model, "") != nil {
 		return nil, protocol.ErrInvalidParams
 	}
 	filter := sessions.UsageFilter{SessionID: sessionID, ProjectID: projectID, RunID: runID, Provider: in.Provider, Model: in.Model, Zone: in.Zone}

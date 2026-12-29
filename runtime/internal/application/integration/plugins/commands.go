@@ -136,13 +136,14 @@ func (c *Commands) RestoreInvocation(ctx context.Context, invocation framecall.I
 	if err != nil {
 		return nil, err
 	}
+	own := framecall.Target{Scope: extension.ScopeInstallation, Reference: actor.InstallationID().String()}
 	if found {
 		// The current release of an installation continues what an earlier one accepted.
 		record := command.Snapshot()
 		if command.Retired() || record.Invocation != invocation || record.Source.Installation != actor.InstallationID() {
 			return nil, plugin.ErrCommandConflict
 		}
-	} else if invocation.Origin != extension.Automatic || invocation.Parent != "" || invocation.Target.Scope != extension.ScopeInstallation || invocation.Target.Reference != actor.InstallationID().String() {
+	} else if invocation.Origin != extension.Automatic || invocation.Parent != "" || invocation.Target != own {
 		return nil, plugin.ErrCommandConflict
 	}
 	return operation.Adopt(ctx, invocation.ID, invocation.Origin, invocation.Parent), nil

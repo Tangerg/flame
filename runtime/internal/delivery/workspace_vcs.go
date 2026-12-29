@@ -82,7 +82,12 @@ func (h *handler) checkout(ctx context.Context, in protocol.WorkspaceRequest) (*
 	if err != nil {
 		return nil, wireComparisonError(err)
 	}
-	return &protocol.Checkout{WorkspaceID: in.WorkspaceID, RepositoryID: state.RepositoryID, Revision: comparison.Revision, Branch: state.Branch, Head: state.Head, Detached: state.Branch == "" && state.Head != "", Linked: state.Linked, Dirty: len(state.Files) > 0, UpstreamBranch: branch, UpstreamURL: url, ObservedAt: time.Now().UTC()}, nil
+	return &protocol.Checkout{
+		WorkspaceID: in.WorkspaceID, RepositoryID: state.RepositoryID, Revision: comparison.Revision,
+		Branch: state.Branch, Head: state.Head, Detached: state.Branch == "" && state.Head != "",
+		Linked: state.Linked, Dirty: len(state.Files) > 0,
+		UpstreamBranch: branch, UpstreamURL: url, ObservedAt: time.Now().UTC(),
+	}, nil
 }
 
 func (h *handler) checkCheckoutRevision(ctx context.Context, workspaceID, revision string) error {

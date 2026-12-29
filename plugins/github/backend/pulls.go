@@ -144,7 +144,8 @@ func (c *connector) listPullFiles(ctx context.Context, input wire.ThreadInput) (
 		Changes      *int64  `json:"changes"`
 		Patch        *string `json:"patch"`
 	}) (wire.ChangedFile, error) {
-		if w.Path == "" || w.SHA == "" || w.Status == "" || w.Additions == nil || *w.Additions < 0 || w.Deletions == nil || *w.Deletions < 0 || w.Changes == nil || *w.Changes < 0 {
+		counted := func(lines *int64) bool { return lines != nil && *lines >= 0 }
+		if w.Path == "" || w.SHA == "" || w.Status == "" || !counted(w.Additions) || !counted(w.Deletions) || !counted(w.Changes) {
 			return wire.ChangedFile{}, errors.New("github: incomplete changed file representation")
 		}
 		return wire.ChangedFile{Path: w.Path, PreviousPath: w.PreviousPath, SHA: w.SHA, Status: w.Status, Additions: *w.Additions, Deletions: *w.Deletions, Changes: *w.Changes, Patch: w.Patch}, nil

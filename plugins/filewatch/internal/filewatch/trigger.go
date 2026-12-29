@@ -57,9 +57,10 @@ func newTrigger(draft Draft) (Trigger, error) {
 	if _, err := identity.ParseOptionalProject(draft.ProjectID); err != nil {
 		return Trigger{}, ErrInvalid.Wrap(err)
 	}
-	if !boundedText(draft.Title, maxTitleLength) || !boundedText(draft.Instructions, maxInstructionsLength) ||
-		!boundedText(draft.WorkspaceID, identity.MaximumResourceCharacters) || !boundedText(draft.Workspace, maxWorkspaceLength) || !filepath.IsAbs(draft.Workspace) || filepath.Clean(draft.Workspace) != draft.Workspace ||
-		len(draft.Paths) == 0 || len(draft.Paths) > maxPaths {
+	bounded := boundedText(draft.Title, maxTitleLength) && boundedText(draft.Instructions, maxInstructionsLength) &&
+		boundedText(draft.WorkspaceID, identity.MaximumResourceCharacters) && boundedText(draft.Workspace, maxWorkspaceLength)
+	absolute := filepath.IsAbs(draft.Workspace) && filepath.Clean(draft.Workspace) == draft.Workspace
+	if !bounded || !absolute || len(draft.Paths) == 0 || len(draft.Paths) > maxPaths {
 		return Trigger{}, ErrInvalid
 	}
 	if draft.TargetSessionID != "" {

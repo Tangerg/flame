@@ -74,10 +74,14 @@ func (e *Endpoint) authorizeBrowser(ctx context.Context, name Name, params any) 
 
 func componentAllowsSource(ctx context.Context, source protocol.Source) bool {
 	binding, ok := operation.ComponentFrom(ctx)
-	if ok && binding.Effective.Scope == extension.ComponentScopeFile {
+	if !ok {
+		return true
+	}
+	if binding.Effective.Scope == extension.ComponentScopeFile {
 		return false
 	}
-	return !ok || binding.Contribution == "" || source.InstallationID == binding.Installation.String() && source.Release == binding.Digest.String() && source.ContributionID == binding.Contribution.String()
+	sameRelease := source.InstallationID == binding.Installation.String() && source.Release == binding.Digest.String()
+	return binding.Contribution == "" || sameRelease && source.ContributionID == binding.Contribution.String()
 }
 
 // BindBrowser resolves a Use once, before checking the caller's scope. Realm
@@ -132,7 +136,11 @@ func (h *handler) checkComponentAccess(ctx context.Context) error {
 
 func componentSession(ctx context.Context, sessionID string) bool {
 	b, ok := operation.ComponentFrom(ctx)
-	return !ok || b.Effective.Scope != extension.ComponentScopeFile && b.Effective.Scope != extension.ComponentScopeWorkspace && (b.Effective.SessionID == "" || b.Effective.SessionID == sessionID)
+	if !ok {
+		return true
+	}
+	outside := b.Effective.Scope == extension.ComponentScopeFile || b.Effective.Scope == extension.ComponentScopeWorkspace
+	return !outside && (b.Effective.SessionID == "" || b.Effective.SessionID == sessionID)
 }
 
 // componentHistory admits a component that was opened on a history or on one Item

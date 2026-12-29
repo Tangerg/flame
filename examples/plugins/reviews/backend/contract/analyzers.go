@@ -30,7 +30,8 @@ type Finding struct {
 }
 
 func (f Finding) Validate(review Snapshot) error {
-	if f.ReviewID != review.ID || f.Revision != review.Revision || f.Code == "" || len(f.Code) > 128 || f.Message == "" || len(f.Message) > 4096 || !utf8.ValidString(f.Code) || !utf8.ValidString(f.Message) {
+	bounded := func(text string, limit int) bool { return text != "" && len(text) <= limit && utf8.ValidString(text) }
+	if f.ReviewID != review.ID || f.Revision != review.Revision || !bounded(f.Code, 128) || !bounded(f.Message, 4096) {
 		return errors.New("reviews: analyzer finding differs from the inspected review or exceeds its bounds")
 	}
 	return nil

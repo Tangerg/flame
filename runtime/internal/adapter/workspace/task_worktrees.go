@@ -217,7 +217,10 @@ func readTaskRecord(root *os.Root, id string) (taskRecord, error) {
 	if err := json.UnmarshalRead(file, &record, json.RejectUnknownMembers(true)); err != nil {
 		return taskRecord{}, fmt.Errorf("workspace: decode task worktree record: %w", err)
 	}
-	if record.SourceID == "" || record.Version == "" || record.At.IsZero() || record.State < workspace.Preparing || record.State > workspace.Released || record.State == workspace.Preparing && record.Setup == nil || !filepath.IsAbs(record.Source) || !filepath.IsAbs(record.CommonDir) || !validTaskSHA(record.Base) {
+	missing := record.SourceID == "" || record.Version == "" || record.At.IsZero() || !validTaskSHA(record.Base)
+	relative := !filepath.IsAbs(record.Source) || !filepath.IsAbs(record.CommonDir)
+	unknownState := record.State < workspace.Preparing || record.State > workspace.Released
+	if missing || relative || unknownState || record.State == workspace.Preparing && record.Setup == nil {
 		return taskRecord{}, errors.New("workspace: invalid task worktree record")
 	}
 	return record, nil

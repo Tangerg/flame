@@ -16,7 +16,6 @@ import (
 	framehost "github.com/Tangerg/frame/runtime/host"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/google/uuid"
-	"github.com/samber/lo"
 )
 
 type catalog interface {
@@ -71,26 +70,26 @@ type Coordinator struct {
 }
 
 func New(lifetime context.Context, framework *FrameworkDefinitions, store installationStore, catalog catalog, packages packages, sources Catalogs, connections connections, backends backends, bindings *Bindings, transact func(context.Context, func(context.Context) error) error, publish invalidation.Publish) (*Coordinator, error) {
-	if framework == nil {
-		return nil, errors.New("plugins: framework definitions are required")
-	}
-	if lo.IsNil(lifetime) {
-		return nil, errors.New("plugins: runtime lifetime is required")
-	}
 	if err := dependency.Require("plugins", dependency.Set{
-		"installation store": store,
-		"release catalog":    catalog,
-		"packages":           packages,
-		"package catalogs":   sources,
-		"connections":        connections,
-		"backends":           backends,
-		"bindings":           bindings,
-		"transaction":        transact,
-		"invalidations":      publish,
+		"framework definitions": framework,
+		"lifetime":              lifetime,
+		"installation store":    store,
+		"release catalog":       catalog,
+		"packages":              packages,
+		"package catalogs":      sources,
+		"connections":           connections,
+		"backends":              backends,
+		"bindings":              bindings,
+		"transaction":           transact,
+		"invalidations":         publish,
 	}); err != nil {
 		return nil, err
 	}
-	return &Coordinator{lifetime: lifetime, framework: framework, store: store, catalog: catalog, packages: packages, sources: sources, connections: connections, backends: backends, bindings: bindings, transact: transact, publish: publish, followWake: make(chan struct{}, 1)}, nil
+	return &Coordinator{
+		lifetime: lifetime, framework: framework, store: store, catalog: catalog, packages: packages,
+		sources: sources, connections: connections, backends: backends, bindings: bindings,
+		transact: transact, publish: publish, followWake: make(chan struct{}, 1),
+	}, nil
 }
 
 type Inspection struct {

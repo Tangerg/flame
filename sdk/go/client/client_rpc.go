@@ -427,8 +427,9 @@ func (c *Client) authorize(request *http.Request, scope string) error {
 }
 
 func (c *Client) confirmResponse(request *http.Request, response *http.Response) (string, error) {
-	confirmed := response.Header.Get(headerScope)
-	if confirmed == "" || response.Header.Get(headerRevision) != protocol.Version || (request.Header.Get(headerScope) != "" && request.Header.Get(headerScope) != confirmed) {
+	requested, confirmed := request.Header.Get(headerScope), response.Header.Get(headerScope)
+	differs := requested != "" && requested != confirmed
+	if confirmed == "" || differs || response.Header.Get(headerRevision) != protocol.Version {
 		return "", invalidRemote("response does not confirm revision and scope")
 	}
 	return confirmed, nil

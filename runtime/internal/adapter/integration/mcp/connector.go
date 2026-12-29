@@ -13,6 +13,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
+	"github.com/Tangerg/flame/runtime/internal/dependency"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/extension"
@@ -22,7 +23,6 @@ import (
 	framehost "github.com/Tangerg/frame/runtime/host"
 	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
-	"github.com/samber/lo"
 )
 
 type connectorStore interface {
@@ -65,8 +65,19 @@ type Connector struct {
 }
 
 func NewConnector(host framehost.Host, backends *backendadapter.Backends, installations plugins.Store, selections plugins.SelectionStore, vault connectorStore, receipts ConnectorReceipts, publish invalidation.Publish) (*Connector, error) {
-	if !host.Valid() || backends == nil || lo.IsNil(installations) || lo.IsNil(selections) || lo.IsNil(vault) || receipts.Directory == nil || receipts.Authorization == nil || publish == nil {
-		return nil, errors.New("mcp: the connector requires backends, stores, receipts and an invalidation publisher")
+	if !host.Valid() {
+		return nil, errors.New("mcp: the connector requires a Frame host")
+	}
+	if err := dependency.Require("mcp: connector", dependency.Set{
+		"backends":               backends,
+		"installation store":     installations,
+		"selection store":        selections,
+		"vault":                  vault,
+		"directory receipts":     receipts.Directory,
+		"authorization receipts": receipts.Authorization,
+		"invalidations":          publish,
+	}); err != nil {
+		return nil, err
 	}
 	m, err := connectormcp.NewMethods()
 	if err != nil {

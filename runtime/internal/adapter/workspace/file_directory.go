@@ -93,7 +93,9 @@ func (s fileSelection) readPage(ctx context.Context, backend git.Workspace, dire
 			break
 		}
 		result.ScannedEntries++
-		if child.name == repository.MetadataDirectory || !plan.IncludeIgnored && ignored[child.name] || len(glob) > 0 && !glob.matches(child.name) || !plan.NameQuery.Matches(child.name) {
+		hidden := child.name == repository.MetadataDirectory || !plan.IncludeIgnored && ignored[child.name]
+		matches := (len(glob) == 0 || glob.matches(child.name)) && plan.NameQuery.Matches(child.name)
+		if hidden || !matches {
 			result.ExcludedEntries++
 			continue
 		}

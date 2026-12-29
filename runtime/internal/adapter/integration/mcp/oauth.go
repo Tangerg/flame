@@ -111,7 +111,9 @@ func parseAuthorizationResponse(rawQuery string) (oauthCallback, error) {
 		Code: q.Get(oauthCodeParameter), State: q.Get(oauthStateParameter), Iss: q.Get(oauthIssuerParameter),
 	}}
 	denied := q.Get(oauthErrorParameter)
-	if len(q[oauthStateParameter]) != 1 || len(q[oauthCodeParameter]) > 1 || len(q[oauthErrorParameter]) > 1 || len(q[oauthIssuerParameter]) > 1 || (denied == "") == (cb.response.Code == "") {
+	repeated := len(q[oauthCodeParameter]) > 1 || len(q[oauthErrorParameter]) > 1 || len(q[oauthIssuerParameter]) > 1
+	answered := (denied == "") != (cb.response.Code == "")
+	if len(q[oauthStateParameter]) != 1 || repeated || !answered {
 		return oauthCallback{}, errors.New("mcp oauth: invalid authorization response")
 	}
 	if denied != "" {
@@ -132,9 +134,19 @@ func (o *oauthFlow) fetch(ctx context.Context, args *auth.AuthorizationArgs) (*a
 	})
 }
 
+// Only an address on this computer may use plain HTTP.
+func validAuthorizationEndpoint(endpoint *url.URL) bool {
+	host := endpoint.Hostname()
+	if host == "" || endpoint.User != nil || endpoint.Fragment != "" {
+		return false
+	}
+	loopback := host == "localhost" || net.ParseIP(host).IsLoopback()
+	return endpoint.Scheme == "https" || endpoint.Scheme == "http" && loopback
+}
+
 func (o *oauthFlow) waitForCallback(ctx context.Context, authorizationURL string, launch func(context.Context, string) error) (*auth.AuthorizationResult, error) {
 	endpoint, err := url.Parse(authorizationURL)
-	if err != nil || endpoint.User != nil || endpoint.Hostname() == "" || endpoint.Fragment != "" || endpoint.Scheme != "https" && !(endpoint.Scheme == "http" && (endpoint.Hostname() == "localhost" || net.ParseIP(endpoint.Hostname()).IsLoopback())) {
+	if err != nil || !validAuthorizationEndpoint(endpoint) {
 		return nil, errors.New("mcp oauth: invalid authorization endpoint")
 	}
 	state := endpoint.Query().Get(oauthStateParameter)

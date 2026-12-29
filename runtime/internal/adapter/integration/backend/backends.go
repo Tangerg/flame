@@ -12,6 +12,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
+	"github.com/Tangerg/flame/runtime/internal/dependency"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	"github.com/Tangerg/flame/sdk/go/identity"
@@ -109,9 +110,18 @@ func (e *entry) withdrawLocked() *instance {
 }
 
 func NewBackends(config Config) (*Backends, error) {
-	if !config.Host.Valid() || lo.IsNil(config.Catalog) || config.Processes == nil || config.Grants == nil ||
-		!config.Lifetime.Valid() || config.Ready == nil || config.SelectionResources == nil || config.Publish == nil {
-		return nil, errors.New("backend: backends require the Frame host, plugin catalog, processes, grants, lifetime, recovery boundary and notices")
+	if !config.Host.Valid() || !config.Lifetime.Valid() {
+		return nil, errors.New("backend: backends require a Frame host and a lifetime")
+	}
+	if err := dependency.Require("backend", dependency.Set{
+		"plugin catalog":      config.Catalog,
+		"processes":           config.Processes,
+		"grants":              config.Grants,
+		"recovery boundary":   config.Ready,
+		"selection resources": config.SelectionResources,
+		"invalidations":       config.Publish,
+	}); err != nil {
+		return nil, err
 	}
 	return &Backends{config: config, entries: map[identity.InstallationID]*entry{}}, nil
 }

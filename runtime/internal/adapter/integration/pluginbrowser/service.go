@@ -159,7 +159,9 @@ func (s *Service) AuthorizeModule(ctx context.Context, asset pluginbrowser.Asset
 	}
 	for _, plan := range poll.Plans {
 		source := plan.Unit.Source
-		if plan.ExecutionID == execution && source.InstallationID == asset.Installation.Host() && source.Release == asset.Digest && source.UnitID == plugins.ComponentUnit(asset.Component) && plan.Unit.Module.Path == asset.Path {
+		sameRelease := source.InstallationID == asset.Installation.Host() && source.Release == asset.Digest
+		sameModule := source.UnitID == plugins.ComponentUnit(asset.Component) && plan.Unit.Module.Path == asset.Path
+		if plan.ExecutionID == execution && sameRelease && sameModule {
 			return nil
 		}
 	}

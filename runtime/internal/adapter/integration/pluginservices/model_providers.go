@@ -11,6 +11,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/integration/models"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
+	"github.com/Tangerg/flame/runtime/internal/dependency"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/provider"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
@@ -45,8 +46,16 @@ type ModelProviders struct {
 }
 
 func NewModelProviders(config ModelProvidersConfig) (*ModelProviders, error) {
-	if !config.Framework.Valid() || lo.IsNil(config.Installations) || lo.IsNil(config.Selections) || config.Backends == nil || lo.IsNil(config.Connections) {
-		return nil, errors.New("model providers: installed sources, admission, backends and connections are required")
+	if !config.Framework.Valid() {
+		return nil, errors.New("model providers: a Frame host is required")
+	}
+	if err := dependency.Require("model providers", dependency.Set{
+		"installation store": config.Installations,
+		"selection store":    config.Selections,
+		"backends":           config.Backends,
+		"connections":        config.Connections,
+	}); err != nil {
+		return nil, err
 	}
 	contract, err := modelprovider.Contract()
 	if err != nil {

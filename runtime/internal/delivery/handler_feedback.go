@@ -49,7 +49,12 @@ func presentAnnotationSource(source extension.AnnotationSource) protocol.Source 
 }
 
 func annotationSource(source protocol.Source) extension.AnnotationSource {
-	return extension.AnnotationSource{ContributionSource: extension.ContributionSource{InstallationID: source.InstallationID, Contribution: source.ContributionID, Release: source.Release}, ContractReference: source.Contract, ContractDigest: source.ContractDigest}
+	return extension.AnnotationSource{
+		ContributionSource: extension.ContributionSource{
+			InstallationID: source.InstallationID, Contribution: source.ContributionID, Release: source.Release,
+		},
+		ContractReference: source.Contract, ContractDigest: source.ContractDigest,
+	}
 }
 
 type observationPosition struct {
@@ -63,7 +68,8 @@ func validSpan(text string, span protocol.Span) bool {
 	valid := func(line, column int) bool {
 		return line >= 1 && line <= len(lines) && column >= 1 && column <= utf8.RuneCountInString(lines[line-1])+1
 	}
-	return valid(span.StartLine, span.StartColumn) && valid(span.EndLine, span.EndColumn) && (span.EndLine > span.StartLine || span.EndLine == span.StartLine && span.EndColumn > span.StartColumn)
+	ordered := span.EndLine > span.StartLine || span.EndLine == span.StartLine && span.EndColumn > span.StartColumn
+	return ordered && valid(span.StartLine, span.StartColumn) && valid(span.EndLine, span.EndColumn)
 }
 
 func (h *handler) feedbackCommand(ctx context.Context, in protocol.FeedbackRequest) (feedback.Command, error) {

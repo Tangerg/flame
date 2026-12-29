@@ -10,12 +10,12 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
+	"github.com/Tangerg/flame/runtime/internal/dependency"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	framehost "github.com/Tangerg/frame/runtime/host"
-	"github.com/samber/lo"
 )
 
 type CompositionStore interface {
@@ -47,8 +47,19 @@ type Bindings struct {
 }
 
 func NewBindings(cfg BindingsConfig) (*Bindings, error) {
-	if lo.IsNil(cfg.Connector) || lo.IsNil(cfg.Backends) || !cfg.Host.Valid() || lo.IsNil(cfg.Selections) || lo.IsNil(cfg.Store) || lo.IsNil(cfg.Installations) || cfg.Publish == nil || cfg.SelectionResources == nil {
-		return nil, errors.New("plugins: connector, backends, host, selections, compositions, installations and invalidation are required")
+	if !cfg.Host.Valid() {
+		return nil, errors.New("plugins: bindings require a Frame host")
+	}
+	if err := dependency.Require("plugins: bindings", dependency.Set{
+		"connector":           cfg.Connector,
+		"backends":            cfg.Backends,
+		"selection store":     cfg.Selections,
+		"composition store":   cfg.Store,
+		"installation store":  cfg.Installations,
+		"invalidations":       cfg.Publish,
+		"selection resources": cfg.SelectionResources,
+	}); err != nil {
+		return nil, err
 	}
 	return &Bindings{connector: cfg.Connector, backends: cfg.Backends, host: cfg.Host, selections: cfg.Selections,
 		store: cfg.Store, installations: cfg.Installations,

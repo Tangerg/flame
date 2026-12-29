@@ -9,6 +9,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
+	"github.com/Tangerg/flame/runtime/internal/dependency"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
@@ -17,7 +18,6 @@ import (
 	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
-	"github.com/samber/lo"
 )
 
 // runningCommands knows which commands this process is still sending.
@@ -54,8 +54,20 @@ type CommandCallsConfig struct {
 }
 
 func NewCommandCalls(cfg CommandCallsConfig) (*CommandCalls, error) {
-	if !cfg.Host.Valid() || cfg.HostOperations == nil || lo.IsNil(cfg.Installations) || lo.IsNil(cfg.Selections) || lo.IsNil(cfg.Compositions) || cfg.Backends == nil || cfg.Routing == nil || lo.IsNil(cfg.Running) || cfg.Publish == nil {
-		return nil, errors.New("managed plugin: host operations, command routing, installation store and backends are required")
+	if !cfg.Host.Valid() {
+		return nil, errors.New("managed plugin: command calls require a Frame host")
+	}
+	if err := dependency.Require("managed plugin: command calls", dependency.Set{
+		"host operations":    cfg.HostOperations,
+		"installation store": cfg.Installations,
+		"selection store":    cfg.Selections,
+		"composition store":  cfg.Compositions,
+		"backends":           cfg.Backends,
+		"command routing":    cfg.Routing,
+		"running commands":   cfg.Running,
+		"invalidations":      cfg.Publish,
+	}); err != nil {
+		return nil, err
 	}
 	return &CommandCalls{
 		framework: cfg.Host, hostOperations: cfg.HostOperations, publish: cfg.Publish,

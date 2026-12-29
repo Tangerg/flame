@@ -166,7 +166,14 @@ func (h *handler) PreviewTaskHandoff(ctx context.Context, in protocol.TaskKey) (
 	if err != nil {
 		return nil, err
 	}
-	if checkout == nil || checkout.Head != result.Head || checkout.Dirty || result.Branch == nil && !checkout.Detached || result.Branch != nil && checkout.Branch != *result.Branch {
+	if checkout == nil || checkout.Head != result.Head || checkout.Dirty {
+		return nil, protocol.ErrWorkspaceChanged
+	}
+	sameBranch := checkout.Detached
+	if result.Branch != nil {
+		sameBranch = checkout.Branch == *result.Branch
+	}
+	if !sameBranch {
 		return nil, protocol.ErrWorkspaceChanged
 	}
 	files := make([]protocol.HandoffFile, len(result.Files))

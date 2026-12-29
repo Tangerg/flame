@@ -128,7 +128,9 @@ func (c catalog) prepareStart(ctx context.Context, start mcpconnector.Start) (pl
 }
 
 func (c catalog) prepareFinish(ctx context.Context, completion mcpconnector.Completion) (pluginstorage.CommandPlan[mcpconnector.Decision], error) {
-	if completion.Status != mcpconnector.Succeeded && completion.Status != mcpconnector.Failed && completion.Status != mcpconnector.Canceled && completion.Status != mcpconnector.Expired && completion.Status != mcpconnector.Denied {
+	switch completion.Status {
+	case mcpconnector.Succeeded, mcpconnector.Failed, mcpconnector.Canceled, mcpconnector.Expired, mcpconnector.Denied:
+	default:
 		return pluginstorage.NewCommandPlan(mcpconnector.Conflict, nil)
 	}
 	var pending bool

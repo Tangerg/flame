@@ -117,7 +117,9 @@ func (a CommandAcceptance) Clone() CommandAcceptance {
 }
 
 func (a CommandAcceptance) Equal(b CommandAcceptance) bool {
-	return a.Key == b.Key && a.Fingerprint == b.Fingerprint && a.Operation == b.Operation && a.SessionID == b.SessionID && a.RunID == b.RunID && a.SegmentID == b.SegmentID && a.UserItemID == b.UserItemID && a.CancelReason == b.CancelReason && slices.EqualFunc(a.SteerInput, b.SteerInput, transcript.ContentBlock.Equal)
+	return a.Key == b.Key && a.Fingerprint == b.Fingerprint && a.Operation == b.Operation &&
+		a.SessionID == b.SessionID && a.RunID == b.RunID && a.SegmentID == b.SegmentID && a.UserItemID == b.UserItemID &&
+		a.CancelReason == b.CancelReason && slices.EqualFunc(a.SteerInput, b.SteerInput, transcript.ContentBlock.Equal)
 }
 
 type CommandIdentity struct {

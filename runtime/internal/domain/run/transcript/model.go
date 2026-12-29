@@ -112,7 +112,9 @@ func (c ContentBlock) DisplayLabel() string {
 }
 
 func (c ContentBlock) Equal(other ContentBlock) bool {
-	return c.Kind == other.Kind && c.Text == other.Text && c.MediaType == other.MediaType && bytes.Equal(c.Bytes, other.Bytes) && c.Name == other.Name && c.Label == other.Label && slices.Equal(c.Citations, other.Citations)
+	return c.Kind == other.Kind && c.Text == other.Text &&
+		c.MediaType == other.MediaType && bytes.Equal(c.Bytes, other.Bytes) &&
+		c.Name == other.Name && c.Label == other.Label && slices.Equal(c.Citations, other.Citations)
 }
 
 func (c ContentBlock) Clone() ContentBlock {

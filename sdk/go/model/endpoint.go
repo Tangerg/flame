@@ -26,7 +26,9 @@ func (p EndpointPolicy) Validate() error {
 		return errors.New("model provider: endpoint policy requires one example and exclusive path rules")
 	}
 	for _, fragment := range []string{p.AppendsPath, p.RequiredSuffix} {
-		if fragment != "" && (!strings.HasPrefix(fragment, "/") || fragment == "/" || path.Clean(fragment) != fragment || (&url.URL{Path: fragment}).EscapedPath() != fragment) {
+		absolute := strings.HasPrefix(fragment, "/") && fragment != "/" && path.Clean(fragment) == fragment
+		unescaped := (&url.URL{Path: fragment}).EscapedPath() == fragment
+		if fragment != "" && !(absolute && unescaped) {
 			return errors.New("model provider: endpoint rule must name an absolute unescaped path")
 		}
 	}

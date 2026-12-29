@@ -34,7 +34,9 @@ func (b *Bindings) ResolvePoint(ctx context.Context, owner plugin.Dependency, id
 	if err != nil {
 		return nil, err
 	}
-	if target.Target.Scope != contract.Definition().Scope || target.Target.Scope == extension.ScopeCall || target.Target.Scope == extension.ScopeInstallation && target.Target.Reference != owner.InstallationID.String() {
+	scope := target.Target.Scope
+	foreign := scope == extension.ScopeInstallation && target.Target.Reference != owner.InstallationID.String()
+	if scope != contract.Definition().Scope || scope == extension.ScopeCall || foreign {
 		return nil, ErrTarget
 	}
 	applicable, err := contract.Applicable(target)

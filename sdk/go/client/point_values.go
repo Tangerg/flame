@@ -44,15 +44,19 @@ func ResolvePointValues[T any](ctx context.Context, caller PointResolver, owner 
 		return nil, errors.Join(protocol.ErrInvalidResponse, err)
 	}
 	values := make([]PointValue[T], 0, len(bindings.Matches))
+	reference, digest := contract.Definition().Reference, contract.Identity().Digest().String()
 	for index, binding := range bindings.Matches {
-		if binding.ID != binding.Source.ContributionID || binding.Contract != binding.Source.Contract || binding.Contract != contract.Definition().Reference || binding.Source.ContractDigest != contract.Identity().Digest().String() || order != nil && order[index] != binding.Source {
+		source := binding.Source
+		consistent := binding.ID == source.ContributionID && binding.Contract == source.Contract
+		admitted := source.Contract == reference && source.ContractDigest == digest
+		if !consistent || !admitted || order != nil && order[index] != source {
 			return nil, protocol.ErrInvalidResponse
 		}
 		value, err := decodePointValue[T](contract, binding.Value)
 		if err != nil {
 			return nil, errors.Join(protocol.ErrInvalidResponse, err)
 		}
-		values = append(values, PointValue[T]{Source: binding.Source, Value: value})
+		values = append(values, PointValue[T]{Source: source, Value: value})
 	}
 	return values, nil
 }

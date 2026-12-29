@@ -31,7 +31,13 @@ func (h *handler) PreviewHistory(ctx context.Context, in protocol.HistoryProposa
 	if err != nil {
 		return nil, protocol.ErrBoundaryInvalid
 	}
-	selection := sessions.HistorySelection{SessionID: id, HistoryID: in.HistoryID, RunID: runID, Before: in.Boundary.Position == protocol.BoundaryBefore, Latest: in.Boundary.Position == protocol.BoundaryLatest, Files: in.Scope == protocol.RollbackFiles || in.Scope == protocol.RollbackHistoryAndFiles, FilesOnly: in.Scope == protocol.RollbackFiles}
+	selection := sessions.HistorySelection{
+		SessionID: id, HistoryID: in.HistoryID, RunID: runID,
+		Before:    in.Boundary.Position == protocol.BoundaryBefore,
+		Latest:    in.Boundary.Position == protocol.BoundaryLatest,
+		Files:     in.Scope == protocol.RollbackFiles || in.Scope == protocol.RollbackHistoryAndFiles,
+		FilesOnly: in.Scope == protocol.RollbackFiles,
+	}
 	method := sessionsRollback
 	intent := historyIntent{Proposal: in}
 	if in.Kind == protocol.HistoryFork {
