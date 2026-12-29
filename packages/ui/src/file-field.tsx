@@ -3,6 +3,7 @@ import { Upload } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
 import { useId, useRef, type ComponentPropsWithRef } from "react";
 import { clsx } from "clsx";
+import { ButtonPrimitive } from "./button-primitive";
 import { formatBytes } from "./byte-size";
 import { CloseButton } from "./close-button";
 import { FileIcon } from "./file-icon";
@@ -86,13 +87,9 @@ export function FileField({
         {...(props as ControlProps)}
         disabled={disabled}
         render={(control, state) => (
-          // The command that takes the file also disables the field, and must
-          // not cost the user the focus it would return to.
-          <button
+          <ButtonPrimitive
             {...control}
-            type="button"
-            disabled={undefined}
-            aria-disabled={state.disabled || undefined}
+            disabled={state.disabled}
             aria-labelledby={[
               control["aria-labelledby"] ??
                 (control["aria-label"] && control.id),
@@ -102,7 +99,7 @@ export function FileField({
               .join(" ")}
             onClick={(event) => {
               onClick?.(event);
-              if (!state.disabled) picker.current?.click();
+              if (!event.defaultPrevented) picker.current?.click();
             }}
             className={clsx(
               slots.trigger({
@@ -125,7 +122,7 @@ export function FileField({
                 {formatBytes(locale, value.size)}
               </span>
             )}
-          </button>
+          </ButtonPrimitive>
         )}
       />
       {clearLabel && clearable && (

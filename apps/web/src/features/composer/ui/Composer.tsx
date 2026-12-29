@@ -5,18 +5,16 @@ import { useNotifications } from "@/features/notifications/public/notifier";
 import { iconGlyph } from "@/ui/icons/index";
 import { useLocale, useT } from "@/lib/i18n/index";
 import { isImageFile } from "@/features/composer/adapters/imageFiles";
-import { type ComposerImageIntake } from "@/features/composer/application/state";
 import { Slot } from "@/extensions/host/Slot";
 import { ComposerAttachments } from "@/features/composer/ui/ComposerAttachments";
 import { ComposerPersistenceNotice } from "@/features/composer/ui/ComposerPersistenceNotice";
-import { useComposerFileDrop } from "@/features/composer/ui/ComposerFileDrop";
 import { useComposerDeliveryModel } from "@/features/composer/public/selectedModel";
 import { ComposerCapabilities } from "@/features/composer/ui/composerCapabilities";
 import { useAgentInputAvailability } from "@/features/agent/public/input";
 import { HeldSend, useSendReadiness } from "@/features/composer/ui/sendReadiness";
 import { describeFailureCode } from "@/lib/rpcErrors";
 import { useId, useMemo, useRef, type Ref } from "react";
-import { DraftBox } from "@flame/ui";
+import { DraftBox, useFileDrop } from "@flame/ui";
 
 export function Composer({
   initial,
@@ -52,7 +50,8 @@ export function Composer({
   const onAddImages = composer.useAddImageFiles();
   const onRemove = composer.useRemoveAttachment();
   const { messages } = useNotifications();
-  const handleDrop = (files: File[], intake: ComposerImageIntake) => {
+  const intake = composer.useImageIntake();
+  const handleDrop = (files: File[]) => {
     if (files.length === 0) {
       messages.notify("warn", t("composer.drop.unreadable"), { source: "composer" });
       return;
@@ -82,7 +81,13 @@ export function Composer({
       source: "composer",
     });
   };
-  const { ref: bindDrop, dragging: dropping } = useComposerFileDrop(acceptsImages, handleDrop);
+  const fileDrop = useFileDrop({
+    owner: intake,
+    onFiles: handleDrop,
+    label: t(acceptsImages ? "composer.drop.files" : "composer.attachImage.unsupported"),
+    icon: iconGlyph(acceptsImages ? "image" : "alert"),
+    refused: !acceptsImages,
+  });
   return (
     <ComposerCapabilities
       value={{
@@ -97,21 +102,10 @@ export function Composer({
     >
       <HeldSend />
       <DraftBox
-        ref={bindDrop}
+        {...fileDrop}
         footerRef={footerRef}
         onFocusEditor={() => composer.focus()}
         loadingLabel={draftLoading ? t("common.loading") : undefined}
-        drop={
-          dropping
-            ? {
-                label: t(
-                  acceptsImages ? "composer.drop.files" : "composer.attachImage.unsupported",
-                ),
-                icon: iconGlyph(acceptsImages ? "image" : "alert"),
-                refused: !acceptsImages,
-              }
-            : undefined
-        }
         before={
           <>
             <ComposerPersistenceNotice />

@@ -54,7 +54,7 @@ test("packed UI and icons work without the host or a StyleX compiler", async () 
       path.join(dir, "consumer.mjs"),
       `import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { ActivityGroup, ActivityLine, ActivityLink, ActivityText, Alert, AsyncContent, Button, CapacityButton, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, Facts, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Glance, GlanceRow, GlanceSection, Icon, ImageGrid, ImageViewport, InlineDiff, InlineLiteral, JumpRail, LatestButton, LiteralBlock, LiteralChange, MarkdownLabelsProvider, MessageField, MetricTrend, ArrivingText, NavGroup, NavRow, ViewLauncher, ViewMenu, ModeMenu, ToolButton, NoticeTray, DraftActions, DraftBox, Tabs, ViewTabs, UpdateFeed, StatusDot, NavList, FolderName, SplitView, FolderField, SecretField, ContextBar, FigureViewer, CellGrid, useCellGrid, cellAddress, cellBounds, cellInRange, FrameCanvas, ShortcutKeys, ShortcutList, shortcutLabel, BlockEditor, ColorPalette, AddressBar, RatingBar, RatingEditor, DateTimeField, useDateTimeField, InsertMenu, MissingValue, NumberMatrix, useNumberMatrix, PassageReader, PatchPreview, PatchReader, Playback, Popover, ProgressBar, QuantityField, RangeField, useRangeField, ReadingBlock, readingViewport, useReadingState, RecordDisclosure, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, ScrollRegion, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, SkeletonForm, Slider, Stats, Steps, StepSummary, Switch, TableReader, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
+import { ActivityGroup, ActivityLine, ActivityLink, ActivityText, Alert, AsyncContent, Button, CapacityButton, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, Facts, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Glance, GlanceRow, GlanceSection, Icon, ImageGrid, ImageViewport, InlineDiff, InlineLiteral, JumpRail, LatestButton, LiteralBlock, LiteralChange, MarkdownLabelsProvider, MessageField, MetricTrend, ArrivingText, NavGroup, NavRow, ViewLauncher, ViewMenu, ModeMenu, ToolButton, NoticeTray, DraftActions, DraftBox, Tabs, ViewTabs, UpdateFeed, StatusDot, NavList, FolderName, SplitView, FolderField, SecretField, ContextBar, FigureViewer, CellGrid, useCellGrid, cellAddress, cellBounds, cellInRange, FrameCanvas, ShortcutKeys, ShortcutList, shortcutLabel, BlockEditor, ColorPalette, AddressBar, RatingBar, RatingEditor, DateTimeField, useDateTimeField, InsertMenu, FileDrop, useFileDrop, FileField, MissingValue, NumberMatrix, useNumberMatrix, PassageReader, PatchPreview, PatchReader, Playback, Popover, ProgressBar, QuantityField, RangeField, useRangeField, ReadingBlock, readingViewport, useReadingState, RecordDisclosure, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, ScrollRegion, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, SkeletonForm, Slider, Stats, Steps, StepSummary, Switch, TableReader, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
 import { Brain, ThumbsUp, ThumbsDown } from '@flame/icons/react';
 import { MarkdownDocument } from './node_modules/@flame/ui/dist/markdown-renderer.js';
 import { providerDisplayName } from '@flame/ui/provider-labels';
@@ -932,16 +932,32 @@ assert.match(adding,/aria-label="Add instructions"/);
 assert.match(adding,/aria-describedby="draft-state"/);
 assert.match(adding,/>Add<.*aria-label="Stop"/);
 assert.doesNotMatch(adding,/aria-haspopup|aria-label="Send"/);
+const fileInput = renderToStaticMarkup(h(FileField, {
+  placeholder: "Choose file", locale: "en", accept: ".md", onValueChange() {}
+}));
+assert.match(fileInput, /<button[^>]*tabindex="0"[^>]*>.*Choose file<[/]span>/i);
+assert.match(fileInput, /<input[^>]*type="file"[^>]*hidden[^>]*accept=".md"/);
+function DropArea() {
+  const target = useFileDrop({label:'Drop here', icon:Brain, onFiles() {}});
+  return h(FileDrop, target, h(Button, null, 'Choose file'));
+}
+const dropArea = renderToStaticMarkup(h(DropArea));
+assert.match(dropArea,/data-slot="file-drop".*Choose file/);
+assert.doesNotMatch(dropArea,/role="status"|Drop here/);
+const receiving = renderToStaticMarkup(h(FileDrop, {
+  drop:{label:'Drop here', icon:Brain}
+}, h(Button,null,'Choose file')));
+assert.match(receiving, /data-slot="file-drop-cue".*role="status".*Drop here.*Choose file/);
 const draftBox = props => renderToStaticMarkup(h(DraftBox, props,
   h(DraftBox.Input,{label:'Message', value:'First line', onValueChange(){},'aria-describedby':'reason'})
 ));
 const writing = draftBox({before:'Attachment',status:{id:'reason',message:'Offline'},controls:'Tools',actions:'Send'});
 assert.match(writing, /Attachment.*<textarea.*aria-describedby="reason".*aria-label="Message".*First line.*id="reason".*role="status".*Offline.*Tools.*Send/);
-assert.doesNotMatch(draftBox({}), /composer-footer|composer-drop-cue|role="status"/);
+assert.doesNotMatch(draftBox({}), /composer-footer|file-drop-cue|role="status"/);
 const fetchingDraft = draftBox({loadingLabel:'Loading draft',actions:'Send',before:'Attachment'});
 assert.match(fetchingDraft,/Attachment.*role="status".*Loading draft.*Send/);
 assert.doesNotMatch(fetchingDraft, /textarea|First line/);
-assert.match(draftBox({drop:{label:'Images only',icon:Brain,refused:true}}),/composer-drop-cue.*role="status".*Images only.*First line/);
+assert.match(draftBox({drop:{label:'Images only',icon:Brain,refused:true}}),/file-drop-cue.*role="status".*Images only.*First line/);
 const addressMarkup = props => renderToStaticMarkup(h(AddressBar, {
   label:'Page address',placeholder:'Enter a URL', value:'example.org', submitLabel:'Open',
   onValueChange(){},onSubmit(){},...props,

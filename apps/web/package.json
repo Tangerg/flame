@@ -21,7 +21,6 @@
     "lab:build": "node ../../tooling/plugins/build-components.mjs && vite build --config vite.lab.config.ts && node scripts/check-lab-build.mjs"
   },
   "dependencies": {
-    "@atlaskit/pragmatic-drag-and-drop": "4.0.2",
     "@dougongjs/reactive": "0.31.0",
     "@flame/brand-assets": "*",
     "@flame/component-sdk": "*",

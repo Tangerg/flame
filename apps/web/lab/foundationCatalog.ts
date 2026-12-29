@@ -427,6 +427,23 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationControls").then((module) => ({ default: module.ColorFieldExample })),
   },
   {
+    id: "file-drop",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "FileDrop", "zh-CN": "文件拖放 FileDrop" },
+    summary: {
+      en: "Drop a local file or choose one with the keyboard.",
+      "zh-CN": "拖入本地文件，也可以用键盘选择。",
+    },
+    group: groups.controls,
+    source: "packages/ui/src/file-drop.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.plain, views.dropCue, views.disabled],
+    load: () =>
+      import("./foundationFileDrop").then((module) => ({ default: module.FileDropExample })),
+  },
+  {
     id: "file-field",
     kind: "component",
     panel: "foundation",

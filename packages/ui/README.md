@@ -134,6 +134,7 @@ promise settles.
 | Enter a folder or choose a known one                 | `FolderField`                                                                                         | Field label, exact paths, editable value and any validation error                       |
 | Write what is often the same                         | `SuggestField`, or `TimeField` for a time of day                                                      | The texts to offer                                                                      |
 | Choose a color                                       | `ColorField`                                                                                          | Which colors are accepted, what they apply to and wording                               |
+| Accept a file over a view                            | `FileDrop` or `DraftBox` with `useFileDrop`                                                           |
 | Take a file from the disk                            | `FileField`                                                                                           | Accepted types, checks on the file and wording                                          |
 | Choose which figure to examine                       | `StatSwitch`, `MetricTrend`                                                                           | The figures, how they are written and what follows the choice                           |
 | Show a measured share                                | `Meter`                                                                                               | Measured value, positive range and handling of unavailable values                       |
@@ -901,12 +902,20 @@ pass its trigger as `content` with `picture: true`. Use `AttachmentImage`
 for a full image, a small preview or a square tile. Keep image validation,
 alternative text, read failures and download policy with the caller.
 
+Spread the result of `useFileDrop` on a `FileDrop` or a `DraftBox`.
+The cue covers the target only during a file drag. Give it a short `label`
+and an `icon`. Set `refused` for a warning cue. The caller receives the
+files in either case so it can explain a refusal or a partial import.
+A stable `owner` with a `current()` check ties a drag to its destination.
+Replace the owner when switching drafts. Keep a keyboard alternative such
+as `FileField` or `InsertMenu` available.
+
 Use `DraftBox` when a message needs its own toolbar. Put an
 `AttachmentTray` or a draft recovery notice in `before`, tools in
 `controls` and the final commands in `actions`. The editor scrolls above
 the status and toolbar. `loadingLabel` replaces just the editor while the
-draft loads. Provide the drop cue only while the caller is tracking a file
-drag. Give `status` an ID, refer to it from the affected action and set
+draft loads. Spread the result of `useFileDrop` on the box to accept files.
+Give `status` an ID, refer to it from the affected action and set
 `visuallyHidden` if that message is already visible elsewhere.
 
 For plain text, use `DraftBox.Input` with a label and a controlled value.

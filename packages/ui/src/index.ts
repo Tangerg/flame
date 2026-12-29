@@ -1,3 +1,5 @@
+export { FileDrop, type FileDropProps, type FileDropCue } from "./file-drop";
+export { useFileDrop, type FileDropOptions } from "./use-file-drop";
 export { DraftBox, type DraftBoxProps } from "./draft-box";
 export type { DraftInputProps } from "./draft-input";
 export {

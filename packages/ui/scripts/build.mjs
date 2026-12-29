@@ -1,12 +1,28 @@
 import { writeFile, mkdir, readdir, rm } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
+import { createRequire } from "node:module";
 import path from "node:path";
 import * as babel from "@babel/core";
 import stylexPlugin from "@stylexjs/babel-plugin";
 import { bundleAsync } from "lightningcss";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
+const resolve = createRequire(import.meta.url).resolve;
+const drag = "@atlaskit/pragmatic-drag-and-drop";
+const dragRoot = path.dirname(resolve(`${drag}/package.json`));
+
+// The drag adapter publishes directory entry points, which Node ESM cannot import.
+function modulePath(specifier) {
+  if (specifier.startsWith(drag + "/")) {
+    const file = path.relative(dragRoot, resolve(specifier));
+    return drag + "/" + file.split(path.sep).join("/");
+  }
+  return specifier.startsWith(".") && !specifier.endsWith(".js")
+    ? specifier + ".js"
+    : specifier;
+}
+
 async function files(dir) {
   const entries = await readdir(dir, { withFileTypes: true });
   return (
@@ -57,9 +73,9 @@ for (const file of sources) {
   await writeFile(
     target,
     result.code.replace(
-      /(from\s+["']|import\s+["']|import\(["'])(\.[^"']+)(["'])/g,
+      /(from\s+["']|import\s+["']|import\(["'])((?:\.|@atlaskit\/)[^"']+)(["'])/g,
       (_, prefix, specifier, quote) =>
-        `${prefix}${specifier.endsWith(".js") ? specifier : specifier + ".js"}${quote}`,
+        `${prefix}${modulePath(specifier)}${quote}`,
     ) + "\n",
   );
 }

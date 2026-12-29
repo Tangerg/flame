@@ -1,32 +1,38 @@
 import { useEffectEvent, useLayoutEffect, useState } from "react";
 import { dropTargetForExternal } from "@atlaskit/pragmatic-drag-and-drop/adapter/drop-target-for-external";
 import { monitorForExternal } from "@atlaskit/pragmatic-drag-and-drop/adapter/monitor-for-external";
-import { type ExternalDragPayload } from "@atlaskit/pragmatic-drag-and-drop/adapter/external-adapter-types";
+import type { ExternalDragPayload } from "@atlaskit/pragmatic-drag-and-drop/adapter/external-adapter-types";
 import { containsFiles } from "@atlaskit/pragmatic-drag-and-drop/utils/contains-files";
 import { getFiles } from "@atlaskit/pragmatic-drag-and-drop/utils/get-files";
 import { preventUnhandled } from "@atlaskit/pragmatic-drag-and-drop/utils/prevent-unhandled";
-import { type ComposerImageIntake } from "@/features/composer/application/state";
-import { useComposer } from "@/features/composer/public/composer";
-import { useContentVisible } from "@flame/ui";
+import { useContentVisible } from "./content-visibility";
+import type { FileDropCue } from "./file-drop";
 
-export function useComposerFileDrop(
-  acceptsImages: boolean,
-  onFiles: (files: File[], intake: ComposerImageIntake) => void,
-) {
-  const intake = useComposer().useImageIntake();
+export interface FileDropOptions extends FileDropCue {
+  owner?: { current(): boolean };
+  onFiles(files: File[]): void;
+}
+
+export function useFileDrop({
+  owner,
+  onFiles,
+  label,
+  icon,
+  refused = false,
+}: FileDropOptions) {
   const visible = useContentVisible();
   const deliver = useEffectEvent(onFiles);
-  const [element, bindTarget] = useState<HTMLElement | null>(null);
+  const [element, ref] = useState<HTMLDivElement | null>(null);
   const [dragging, setDragging] = useState(false);
   useLayoutEffect(() => {
-    if (!element || !visible || !intake.current()) return;
+    if (!element || !visible || owner?.current() === false) return;
     let phase: "registering" | "listening" | "retired" = "registering";
     let observed: ExternalDragPayload | null = null;
     const current = () =>
       phase !== "retired" &&
       element.isConnected &&
       !element.closest("[hidden], [inert]") &&
-      intake.current();
+      owner?.current() !== false;
     const stopMonitor = monitorForExternal({
       canMonitor(args) {
         if (!current() || !containsFiles(args)) return false;
@@ -45,17 +51,22 @@ export function useComposerFileDrop(
     phase = "listening";
     const stopTarget = dropTargetForExternal({
       element,
-      canDrop: (args) => current() && observed === args.source && containsFiles(args),
+      canDrop: (args) =>
+        current() && observed === args.source && containsFiles(args),
       onDragEnter: () => setDragging(true),
       onDragLeave: () => setDragging(false),
       onDrop({ source, location }) {
-        if (!current() || !observed || location.current.dropTargets[0]?.element !== element) return;
-        deliver(getFiles({ source }), intake);
+        if (
+          !current() ||
+          !observed ||
+          location.current.dropTargets[0]?.element !== element
+        )
+          return;
+        deliver(getFiles({ source }));
       },
     });
     const view = element.ownerDocument.defaultView;
-    // Wails resets the file drop effect after the adapter's capture listeners.
-    // Restore it in the bubble phase for this Composer's accepted drag only.
+    // Wails resets the copy effect after the adapter’s capture listeners.
     const preserveFileDrop = (event: DragEvent) => {
       if (
         observed &&
@@ -77,6 +88,6 @@ export function useComposerFileDrop(
       stopMonitor();
       preventUnhandled.stop();
     };
-  }, [element, visible, intake, acceptsImages]);
-  return { ref: bindTarget, dragging };
+  }, [element, visible, owner, refused]);
+  return { ref, drop: dragging ? { label, icon, refused } : undefined };
 }

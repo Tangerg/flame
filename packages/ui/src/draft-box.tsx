@@ -1,18 +1,9 @@
 import * as stylex from "@stylexjs/stylex";
 import type { ReactNode, Ref } from "react";
 import { DraftInput } from "./draft-input";
-import { Icon, type IconGlyph } from "./font-scale";
+import { FileDrop, type FileDropCue } from "./file-drop";
 import { SkeletonText } from "./skeleton";
-import {
-  color,
-  leading,
-  motion,
-  radius,
-  space,
-  surface,
-  type,
-  weight,
-} from "./tokens.stylex";
+import { color, leading, motion, radius, space, type } from "./tokens.stylex";
 import { Tooltip } from "./tooltip";
 
 const compact = "@container composer (width < 480px)";
@@ -41,9 +32,7 @@ const styles = stylex.create({
         "color-mix(in oklab, var(--shadow-cast, black) 30%, transparent)",
     },
     "--composer-placeholder-opacity": { default: null, [choosing]: 0 },
-    position: "relative",
     display: "flex",
-    minWidth: 0,
     minHeight: "var(--composer-surface-min, 0px)",
     maxHeight: "var(--composer-surface-limit, none)",
     flexDirection: "column",
@@ -70,7 +59,7 @@ const styles = stylex.create({
       default: null,
       "@media (forced-colors: active)": {
         default: "1px solid CanvasText",
-        ':has([data-slot="composer-input"]:focus-visible, [data-slot="draft-input"]:focus-visible, [data-slot="composer-drop-cue"])':
+        ':has([data-slot="composer-input"]:focus-visible, [data-slot="draft-input"]:focus-visible, [data-slot="file-drop-cue"])':
           "var(--focus-ring)",
       },
     },
@@ -126,26 +115,6 @@ const styles = stylex.create({
     display: { default: "flex", [adding]: "contents" },
     justifyContent: "end",
   },
-  drop: {
-    position: "absolute",
-    inset: 0,
-    zIndex: 1,
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: space.s2,
-    paddingInline: "var(--composer-editor-start, 1rem)",
-    borderRadius: "inherit",
-    backgroundColor: surface.default,
-    color: color.accentSoftForeground,
-    pointerEvents: "none",
-  },
-  refused: { color: color.warningSoftForeground },
-  dropLabel: {
-    color: color.foreground,
-    fontWeight: weight.medium,
-    overflowWrap: "anywhere",
-  },
 });
 
 export interface DraftBoxProps {
@@ -155,7 +124,7 @@ export interface DraftBoxProps {
   actions?: ReactNode;
   loadingLabel?: string;
   status?: { id: string; message?: string; visuallyHidden?: boolean };
-  drop?: { label: string; icon: IconGlyph; refused?: boolean };
+  drop?: FileDropCue;
   onFocusEditor?(): void;
   footerRef?: Ref<HTMLDivElement>;
   ref?: Ref<HTMLDivElement>;
@@ -175,25 +144,14 @@ function Box({
   ...props
 }: DraftBoxProps) {
   return (
-    <div
+    <FileDrop
       {...props}
       ref={ref}
+      drop={drop}
       data-slot="composer-root"
       data-surface-pending={loadingLabel ? "" : undefined}
       {...stylex.props(styles.surface)}
     >
-      {drop && (
-        <div
-          data-slot="composer-drop-cue"
-          role="status"
-          {...stylex.props(styles.drop, drop.refused && styles.refused)}
-        >
-          <Icon glyph={drop.icon} size="lg" />
-          <span {...stylex.props(styles.dropLabel, type.uiMd)}>
-            {drop.label}
-          </span>
-        </div>
-      )}
       <div
         {...stylex.props(styles.editor)}
         onMouseDown={(event) => {
@@ -252,7 +210,7 @@ function Box({
           )}
         </div>
       )}
-    </div>
+    </FileDrop>
   );
 }
 export const DraftBox = Object.assign(Box, { Input: DraftInput });
