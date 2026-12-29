@@ -218,6 +218,15 @@ export function admitSurface(
       results.add(properties.actionId);
     }
     if (properties.rows !== undefined) checkRows(properties.rows, id);
+    if (
+      type === trustedComponentApis.plot.name &&
+      properties.referenceX !== undefined &&
+      properties.selection
+    ) {
+      throw new InvalidBinding(
+        "a fixed reference and an editable selection cannot share a plot",
+      );
+    }
     if (type === trustedComponentApis.button.name) {
       const child = surface.componentsModel.get(properties.child);
       if (waiting && !child) {

@@ -88,14 +88,10 @@ repeats.
 
 For dials, blades or teeth draw one mark in local coordinates and
 rotate the whole group with a single angle. Repeat the mark using
-`rotateField:"value"` and one turn without the endpoint. Twelve
-ticks use `sequence(0,330,30)`. For uneven decimal pitches use integer
-indices, e.g. seven blades use `rotateField:"deg"` with
-`derive(sequence(0,6),"deg","multiply",{field:"value"},divide(360,7))`.
-Leave the hand or a distinct blade outside the repeat. When highlighting
-the first of seven spokes separately at zero, start the remaining row
-indices at 1. Give the distinct spoke and the repeat the same parent
-rotation.
+`rotateField:"value"` and `angles(count,offset)`. This yields one turn
+in degrees without repeating the endpoint. Offset defaults to zero.
+For a distinct first spoke draw it at zero in the same group and repeat
+the rest with `rows:slice(angles(7),1)`.
 
 For two meshing wheels put the input and signed output first. Adapt
 the following layout. For tooth counts A and B use pitch radii 5A and
@@ -105,13 +101,13 @@ left. Offset an even driven count by half a pitch in its repeat alone.
 Keep this offset out of the output angle. Rotation needs no trigonometry.
 
 ```a2ui render
-root = Column([angles, turn])
+root = Column([readings, turn])
 $/draft/angle = 0
 output = divide(multiply(-8,$/draft/angle),12)
-angles = Facts([{label:"8 teeth",value:$/draft/angle,unit:"°"},{label:"12 teeth",value:output,unit:"°"}])
+readings = Facts([{label:"8 teeth",value:$/draft/angle,unit:"°"},{label:"12 teeth",value:output,unit:"°"}])
 turn = Slider("Input (°)",0,360,$/draft/angle,steps=360,playback="motion",diagram=pair)
-driver = sequence(0,315,45)
-driven = sequence(15,345,30)
+driver = angles(8)
+driven = angles(12,15)
 pair = Diagram("Eight teeth drive twelve in reverse",240,150,[
   {kind:"group",translateX:60,translateY:75,rotate:$/draft/angle,tone:"accent",shapes:[
     {kind:"repeat",rows:driver,rotateField:"value",shapes:[{kind:"rect",x:35,y:-7,width:10,height:14,fill:"solid"}]},
@@ -196,6 +192,8 @@ sqrt(value)
 sinDeg(value)
 cosDeg(value)
 derive(items,name,op,a,b?) op="add"|"subtract"|"multiply"|"divide"|"power"|"min"|"max"|"mod"|"atan2Deg"|"abs"|"floor"|"ceil"|"sqrt"|"sinDeg"|"cosDeg"
+slice(items,start,end?)
+angles(count,offset?)
 sequence(start,end,step?)
 lookup(items,selection)
 get(record,field)

@@ -15,6 +15,8 @@ export const zh: Record<string, string> = {
   "data.hideSource": "隐藏数据来源",
   "data.invalidRows": "每一行都需要是一条数据记录。",
   "plot.preview": "预览",
+  "plot.reference": "参考点",
+  "plot.unmatched": "找不到唯一的横轴值，未标出参考点。",
   "plot.selected": "已选",
   "plot.navigate": "用方向键预览，按回车或空格键选择。",
   "plot.noMeasures": "没有可绘制的数值，请查看下方数据。",

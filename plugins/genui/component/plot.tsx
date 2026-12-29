@@ -1,3 +1,4 @@
+import { equalJSON } from "@frame/sdk/json";
 import { z } from "zod3";
 import {
   Disclosure,
@@ -36,6 +37,9 @@ type Series = PlotSeries & { field: string; endField?: string };
 export function RecordPlot({
   label,
   xField,
+  xLabel,
+  tableLabel,
+  referenceX,
   series,
   axis = "category",
   threshold,
@@ -45,6 +49,9 @@ export function RecordPlot({
 }: RowView & {
   label: string;
   xField: string;
+  xLabel?: string;
+  tableLabel?: string;
+  referenceX?: string | number;
   series: readonly Series[];
   axis?: "category" | "number" | "time";
   threshold?: unknown;
@@ -70,8 +77,13 @@ export function RecordPlot({
         to === undefined ||
         compareQuantities(band.from, band.to, "gt")));
   let hasValue = false;
+  const references: string[] = [];
   const rows: PlotRow[] = view.rows.map(({ get, id, index }) => {
     const raw = get(xField);
+    const key = id ?? String(index);
+    if (referenceX !== undefined && equalJSON(raw, referenceX)) {
+      references.push(key);
+    }
     let x: number | undefined;
     if (axis === "number") x = magnitude(raw);
     if (axis === "time") {
@@ -99,7 +111,7 @@ export function RecordPlot({
       };
     });
     return {
-      key: id ?? String(index),
+      key,
       label: valueText(raw) ?? missing,
       x,
       values,
@@ -107,25 +119,37 @@ export function RecordPlot({
   });
   if (!invalid && axis !== "category") rows.sort((a, b) => a.x! - b.x!);
   const columns = [
-    { field: xField, label: xField, kind: "rowHeader" as const },
+    {
+      field: xField,
+      label: xLabel?.trim() || xField,
+      isRowHeader: true,
+      numeric: axis === "number",
+    },
     ...series.flatMap(({ field, label, endField }) => [
       {
         field,
         label: endField ? label + " · " + field : label,
-        kind: "quantity" as const,
+        numeric: true,
       },
       ...(endField
         ? [
             {
               field: endField,
               label: label + " · " + endField,
-              kind: "quantity" as const,
+              numeric: true,
             },
           ]
         : []),
     ]),
   ];
-  const table = <DataTable {...view} label={label} columns={columns} />;
+  const title = tableLabel?.trim();
+  const table = (
+    <DataTable {...view} label={title || label} columns={columns} />
+  );
+  const reference =
+    references.length === 1
+      ? { key: references[0]!, label: t("plot.reference") }
+      : undefined;
   return (
     <>
       {invalid || !hasValue ? (
@@ -146,8 +170,13 @@ export function RecordPlot({
           axis={axis}
           isCompact={compact}
           locale={locale}
-          selectedKey={view.selected}
-          onSelectionChange={onSelect && ((key) => onSelect(key ?? ""))}
+          {...(reference
+            ? { reference }
+            : {
+                selectedKey: view.selected,
+                onSelectionChange:
+                  onSelect && ((key: string | null) => onSelect(key ?? "")),
+              })}
           threshold={
             rule !== undefined
               ? { value: rule, label: pointLabel(threshold) }
@@ -169,7 +198,10 @@ export function RecordPlot({
           }
         />
       )}
-      {invalid || !hasValue ? (
+      {!invalid && hasValue && referenceX !== undefined && !reference && (
+        <Metadata>{t("plot.unmatched")}</Metadata>
+      )}
+      {invalid || !hasValue || title ? (
         table
       ) : (
         <Disclosure

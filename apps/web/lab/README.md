@@ -458,6 +458,19 @@ captured link:
   the Dock. The selected sentence should stay in view. Press Escape in Find
   and check that typing resumes in the draft.
 - `/lab/fixture.html?fixture=agent&state=genui-report` for mixed Markdown and installed assistant blocks. Add `&stream-arrival` to stream a second answer or `&without=genui` to inspect the same source with the renderer disabled.
+- `/lab/a2ui.html?scenario=coverage&stream&lines` for scoped search.
+  Type East before the rows arrive. The two matching stations report 0
+  and 11 kWh. The hidden zone named East must not add South. Inspect the
+  original indices after sorting and copy the visible columns. South alone
+  has no observation. Reset to three observations from four stations.
+- In `coverage` enter a search with an IME while streaming. Keep the
+  candidate active while appending rows and finishing. Confirm that
+  results follow committed input, including cancellation and clearing.
+- In `reference` change the speed to 4 for 12 m at 3 s. Preview other
+  points by keyboard, pointer and tap. The reference stays at 3 s.
+  Sort the inline time column. Ten follows nine. Avoid a second disclosure.
+  Check `invalid-reference` and `invalid-width` for an ambiguous authoring
+  request and a row with a missing cell. Never present a partial sum.
 - `/lab/a2ui.html?scenario=stream` for incremental rendering in the reading list.
   Select **Show interface** and **Next chunk** until Seats arrives. Change
   seats before the estimate appears. Check the new count, toggle annual

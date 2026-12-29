@@ -199,6 +199,9 @@ const styles = stylex.create({
     width: "100%",
     maxWidth: "45em",
   },
+  // A reading can live inside Markdown. Prose definition lists indent
+  // definitions, but the record grid already positions each value.
+  definition: { margin: 0, padding: 0 },
   facts: {
     display: "grid",
     gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,12rem),1fr))",
@@ -266,6 +269,12 @@ const styles = stylex.create({
     },
     fontWeight: weight.medium,
     fontVariantNumeric: "tabular-nums",
+  },
+  headline: {
+    fontSize: {
+      default: "var(--fs-display-md)",
+      "@container stats (width < 17rem)": "var(--fs-display-sm)",
+    },
   },
   grid: {
     containerType: "inline-size",
@@ -631,7 +640,7 @@ export function Facts({
           )}
         >
           <dt {...stylex.props(styles.label, type.uiXs)}>{label}</dt>
-          <dd {...stylex.props(styles.value)}>
+          <dd {...stylex.props(styles.definition, styles.value)}>
             <bdi>{value}</bdi>
           </dd>
         </div>
@@ -652,7 +661,14 @@ export function Stats({
       {items.map(([label, value], index) => (
         <div key={index} {...stylex.props(styles.stat)}>
           <dt {...stylex.props(styles.label, type.uiSm)}>{label}</dt>
-          <dd {...stylex.props(type.displaySm, styles.count)}>
+          <dd
+            {...stylex.props(
+              styles.definition,
+              type.displaySm,
+              styles.count,
+              items.length === 1 && styles.headline,
+            )}
+          >
             <bdi>{value}</bdi>
           </dd>
         </div>

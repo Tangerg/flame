@@ -1,7 +1,7 @@
 # Installed plugin actions
 
 Use these steps only for a button that should invoke a real method.
-For a message alone use the collect page. If the user wants no operation
+For a message alone use the core followup example. If the user wants no operation
 or provides all the data, skip discovery. Never invoke a method to preview it.
 
 1. Find `genui_operations` with `search_tools`. List methods with a short
@@ -43,14 +43,19 @@ result = OperationResult("op_0123456789abcdef", loaded)
 loaded = Column([searchBox,table,send])
 $/draft/query = ""
 $/draft/id = ""
-searchBox = Search("Find a review",$/draft/query)
-rows = search($/data/operations/op_0123456789abcdef/data/reviews,$/draft/query)
+searchBox = Search("Find a title",$/draft/query)
+rows = search($/data/operations/op_0123456789abcdef/data/reviews,$/draft/query,["title"])
 choice = {field:"id",value:$/draft/id}
-table = DataTable("Reviews",[{field:"title",label:"Title"},{field:"status",label:"Status"}],rows,selection=choice)
+table = DataTable("Reviews",[{field:"title",label:"Title"},{field:"status",label:"Status"},{field:"revision",label:"Revision",kind:"quantity"}],rows,selection=choice)
 record = lookup(rows,choice)
 send = Button(sendLabel,action=Event("followup", {id:get(record,"id"),revision:get(record,"revision")}, userMessage="Discuss this review"),?required(record,"Select a review."))
 sendLabel = Text("Send ID and revision")
 ```
+
+For a live overview, compute metrics or a chart directly from the returned
+rows inside the same OperationResult. Never copy snapshots into `$/data`.
+For example, `groupBy(rows,"status","count")` yields `key` and `value`
+for a bar chart. Use original records for selection and handoff.
 
 For a command on a selected result, derive the
 current record with `lookup` on the same filtered rows, gate the command

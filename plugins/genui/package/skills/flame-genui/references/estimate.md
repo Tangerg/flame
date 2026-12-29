@@ -74,5 +74,4 @@ dateIsBefore(a,b)
 dateIsBeforeOrEqual(a,b)
 daysBetween(a,b)
 addDays(date,days)
-aggregate(items,op,field?,weightField?) op="count"|"sum"|"avg"|"min"|"max"
 adjustValue(path,delta,min?,max?) action

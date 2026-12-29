@@ -476,8 +476,8 @@ $/draft/angle = 0
 output = multiply(-1.5,$/draft/angle)
 readings = Facts([{label:"Input",value:$/draft/angle,unit:"°"},{label:"Output",value:output,unit:"°"},{label:"Ratio",value:"−1.5×"}])
 turn = Slider("Input rotation (degrees)",0,360,$/draft/angle,steps=360,playback="motion",diagram=pair)
-a = sequence(0,330,30)
-b = sequence(22.5,337.5,45)
+a = angles(12)
+b = angles(8,22.5)
 pair = Diagram("12 teeth drive 8 in the opposite direction",270,150,[{kind:"group",translateX:99.5,translateY:75,rotate:$/draft/angle,tone:"accent",shapes:[{kind:"circle",x:0,y:0,r:47},{kind:"repeat",rows:a,rotateField:"value",shapes:[{kind:"rect",x:-6,y:-57,width:12,height:10,fill:"solid",stroke:"none"}]},{kind:"arrow",x:0,y:0,x2:0,y2:-34,stroke:"strong"},{kind:"point",x:0,y:0}]},{kind:"group",translateX:187.5,translateY:75,rotate:output,shapes:[{kind:"circle",x:0,y:0,r:30},{kind:"repeat",rows:b,rotateField:"value",shapes:[{kind:"rect",x:-6,y:-40,width:12,height:10,fill:"solid",stroke:"none"}]},{kind:"arrow",x:0,y:0,x2:0,y2:-22,stroke:"strong"},{kind:"point",x:0,y:0}]}])
 `;
 
@@ -566,6 +566,25 @@ chart = DataTable("Coverage by team", [{field:"key",label:"Team",kind:"rowHeader
 detail = Facts([{label:"Team",value:get(current,"key")},{label:"Hours",value:get(current,"value")}], visible=required(current))
 send = Button(caption, "primary", Event("followup", {team:get(current,"key"),hours:get(current,"value")}, userMessage="Review coverage"), ?required(current,"Choose a team."))
 caption = Text("Review selected team")
+`;
+
+export const coverage = `root = Column([query, summary, chart, reset])
+$/draft/query = ""
+query = Search("Filter by station name",$/draft/query)
+$/data/meters = [["East",0,"West"],["South",null,"East"],["West",7,"Center"],["Northeast",11,"Hill"]]
+meters = records($/data/meters,["station","value","zone"])
+visibleRows = search(meters,$/draft/query,["station"])
+summary = Facts([{label:"Reporting",value:aggregate(visibleRows,"observed","value")},{label:"Stations",value:aggregate(visibleRows,"count")},{label:"Measured",value:aggregate(visibleRows,"sum","value"),unit:"kWh"}])
+chart = Plot("Electricity by station","station",[{kind:"bar",field:"value",label:"Energy (kWh)"}],visibleRows,xLabel="Station",tableLabel="Meter readings")
+reset = Button(Text("Reset"),action=resetDraft())
+`;
+
+export const reference = `root = Column([time, total, chart])
+$/draft/rate = 2
+time = Slider("Speed (m/s)",1,5,$/draft/rate,steps=4)
+total = Metric("Distance in 3 s",multiply(3,$/draft/rate),"m")
+rows = derive(sequence(0,10),"meters","multiply",{field:"value"},$/draft/rate)
+chart = Plot("Distance over time","value",[{kind:"line",field:"meters",label:"Distance (m)"}],rows,axis="number",referenceX=3,xLabel="Time (s)",tableLabel="Measurements")
 `;
 
 export const samples = `root = Column([scale, peak, curve, position, detail])

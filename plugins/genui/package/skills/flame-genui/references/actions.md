@@ -5,7 +5,7 @@ next to the action. Distinguish a pending result, a completed change and a
 request for the reader to review a message.
 
 Use these steps only for a button that should invoke a real method.
-For a message alone use the collect page. If the user wants no operation
+For a message alone use the core followup example. If the user wants no operation
 or provides all the data, skip discovery. Never invoke a method to preview it.
 
 1. Find `genui_operations` with `search_tools`. List methods with a short
@@ -47,14 +47,19 @@ result = OperationResult("op_0123456789abcdef", loaded)
 loaded = Column([searchBox,table,send])
 $/draft/query = ""
 $/draft/id = ""
-searchBox = Search("Find a review",$/draft/query)
-rows = search($/data/operations/op_0123456789abcdef/data/reviews,$/draft/query)
+searchBox = Search("Find a title",$/draft/query)
+rows = search($/data/operations/op_0123456789abcdef/data/reviews,$/draft/query,["title"])
 choice = {field:"id",value:$/draft/id}
-table = DataTable("Reviews",[{field:"title",label:"Title"},{field:"status",label:"Status"}],rows,selection=choice)
+table = DataTable("Reviews",[{field:"title",label:"Title"},{field:"status",label:"Status"},{field:"revision",label:"Revision",kind:"quantity"}],rows,selection=choice)
 record = lookup(rows,choice)
 send = Button(sendLabel,action=Event("followup", {id:get(record,"id"),revision:get(record,"revision")}, userMessage="Discuss this review"),?required(record,"Select a review."))
 sendLabel = Text("Send ID and revision")
 ```
+
+For a live overview, compute metrics or a chart directly from the returned
+rows inside the same OperationResult. Never copy snapshots into `$/data`.
+For example, `groupBy(rows,"status","count")` yields `key` and `value`
+for a bar chart. Use original records for selection and handoff.
 
 For a command on a selected result, derive the
 current record with `lookup` on the same filtered rows, gate the command
@@ -68,11 +73,11 @@ Never represent a selection as an executed action.
 
 ## Additional signatures
 
-Search(label,value,placeholder?,weight?*,disabled?,visible?) bind value ?checks
 OperationResult(actionId*,child,visible?)
 DataTable(label,columns*,rows,selection?*,visible?)
-areComponentsValid(componentIds)
-search(items,query)
+derive(items,name,op,a,b?) op="add"|"subtract"|"multiply"|"divide"|"power"|"min"|"max"|"mod"|"atan2Deg"|"abs"|"floor"|"ceil"|"sqrt"|"sinDeg"|"cosDeg"
+groupBy(items,by,op,field?,weightField?) op="count"|"observed"|"sum"|"avg"|"min"|"max"
 filter(items,field,op,value) op="gt"|"gte"|"lt"|"lte"|"eq"|"neq"|"is"|"in"
+sort(items,field,direction,kind) direction="asc"|"desc" kind="text"|"quantity"
 lookup(items,selection)
 get(record,field)

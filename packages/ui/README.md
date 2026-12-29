@@ -1269,6 +1269,16 @@ A range supplies both endpoints. A category plot of ranges shows horizontal
 intervals. Use the compact presentation for a small trend. Supply `readout` to replace
 the caption and legend with a summary of the active row.
 
+A single categorical bar series shows direct readings when the values and
+all categories fit and no rule or band competes for space. A dash marks a
+missing observation. Place the unit in the series name.
+
+A fixed `reference` identifies one row by key and names its role in the
+legend and the accessible point label. Keep the reference separate from
+editable selection. Previewing another row leaves it marked. A tap previews
+a read-only figure. Keyboard users can move across it with arrow keys.
+Keep the exact data available alongside or directly below a plot.
+
 Use `MetricTrend` to switch between figures above a plot. Supply the series
 for the current metric in `plot`. The `readout` receives the row under the
 pointer or keyboard cursor, then the selected row when the preview ends.

@@ -115,6 +115,7 @@ async function score([id, expected, prompt, review, , suite], timed) {
     throw new Error("expected flame run --output-format streaming-json");
   const { catalog } = await import("../../plugins/genui/contracts/catalog.ts");
   const { replayFence } = await import("./delivery.mjs");
+  const { outcomeCheck } = await import("./outcomes.mjs");
   const { diagnostic, validateBlock } =
     await import("../../plugins/genui/contracts/express.ts");
   const { sessionId, runId, outcome, status, runs, transcript } = snapshot;
@@ -134,6 +135,7 @@ async function score([id, expected, prompt, review, , suite], timed) {
     responses.length > 0 &&
     responses.every((block) => block.status === "completed");
   const blocks = [];
+  const sources = [];
   const components = new Map();
   let renderBytes = 0;
   let lastClosedMs;
@@ -159,6 +161,7 @@ async function score([id, expected, prompt, review, , suite], timed) {
       if (!blocks.length)
         firstFenceMs = parts.find((part) => part.through >= fence.body)?.ms;
       const source = response.text.slice(fence.body, fence.close?.start);
+      sources.push(source);
       renderBytes += Buffer.byteLength(source);
       if (!fence.close) {
         blocks.push("incomplete");
@@ -248,6 +251,7 @@ async function score([id, expected, prompt, review, , suite], timed) {
     ...(earlyEdit !== undefined && { earlyEdit }),
     ...(streamFailures.length && { streamFailures }),
     accepted,
+    outcomeCheck: outcomeCheck(id, sources, accepted, catalog),
     toolCalls: tools.length,
     nonSkillCalls: tools.filter(
       ({ name }) => name !== "load_skill" && name !== "read_skill_resource",

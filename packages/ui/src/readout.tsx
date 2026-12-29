@@ -20,7 +20,7 @@ const styles = stylex.create({
   sentence: { whiteSpace: "pre-wrap" },
   number: { fontWeight: weight.medium, fontVariantNumeric: "tabular-nums" },
   change: { gridColumn: "1 / -1" },
-  unit: { fontSize: "0.85em" },
+  unit: { fontSize: "0.85em", color: color.foregroundSoft },
 });
 
 const tileWidth = "12em";

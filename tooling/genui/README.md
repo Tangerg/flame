@@ -110,6 +110,37 @@ Provider output can contain reasoning or a tool request. Keep these
 measurements separate from preview text arrival. No message, request
 body, tool arguments or draft is taken from the trajectory.
 
+## Check the result of changing inputs
+
+`--score` and `--replay` include `outcomeCheck` for the cases with
+[explicit numerical expectations](outcomes.mjs). Run the `outcomes` suite
+separately from earlier releases. The CLI receives the prompt alone.
+The scorer opens a fresh surface from the actual answer with the A2UI
+node resolver and form binding. It changes only unambiguous writable
+draft controls using SDK setters. It never dispatches actions, contacts
+plugins or writes back to the Session. These edits are independent of
+history replay and excluded from arrival timing.
+
+- `match` requires the requested default and edited values to agree in
+  the same numeric reading slots across steps. For a visible
+  `formatNumber` or `formatCurrency` result the probe evaluates its
+  numeric input using the SDK in that node's data context. It does
+  not interpret localized text. For search and curve
+  cases the specified chart and table must also carry the expected
+  key and value pairs. Row order can differ. A null observation cannot
+  be filled with zero. A title-only query must exclude metadata matches.
+- `mismatch` identifies a different default, edit result, reading or data
+  series. `review` marks an unrecognized presentation, ambiguous control
+  or result requiring a person to interpret it. `notAdmitted` keeps an
+  incomplete run or failed block visible. The summary groups IDs by
+  outcome. Cases without a probe have no score in this group.
+  `--compare` lists changes between two probed results in `outcomeChanges`,
+  independently of presentation and admission regressions.
+- This evidence concerns numeric bindings. It cannot verify wording,
+  units, final recommendations, browser constraints, focus, actual
+  visibility or elapsed time to an effective user action. Confirm those
+  separately. Never infer `taskPassed` from `outcomeCheck`.
+
 ## Compare historical answers
 
 Replay the same private CLI captures on both checkouts. Run after building

@@ -18,7 +18,7 @@ recommendation = Text(select(compare(saving,0,"gt"),"Choose the flat fee.",selec
 usage = sequence(0,50,1)
 variable = derive(usage,"byJob","multiply",{field:"value"},2)
 rows = derive(variable,"flat","add",0,$/data/flat)
-chart = Plot("Cost by monthly jobs","value",[{kind:"line",field:"byJob",label:"Metered"},{kind:"line",field:"flat",label:"Flat fee"}],rows,axis="number")
+chart = Plot("Cost by monthly jobs","value",[{kind:"line",field:"byJob",label:"Metered"},{kind:"line",field:"flat",label:"Flat fee"}],rows,axis="number",xLabel="Jobs",selection={field:"value",value:$/draft/jobs})
 ```
 
 Include the curve only when useful. Sequence includes both endpoints
@@ -49,6 +49,6 @@ original field. Filter before sorting and slice only for a requested top set.
 If all savings are negative, explain that each offer costs more.
 
 For exact columns use DataTable with `[{field:"plan",label:"Plan",kind:"rowHeader"},{field:"saved",label:"Savings (USD)",kind:"quantity"}]`.
-A Plot already includes its data table. Use Disclosure for secondary assumptions. A shared selection like
+A Plot already includes its data table. Set `tableLabel` to show it inline. Use Disclosure for secondary assumptions. A shared selection like
 `{field:"plan",value:$/draft/plan}` uses a unique string key. Initialize the
 draft key and use lookup on the visible rows for details.

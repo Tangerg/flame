@@ -1,11 +1,14 @@
 # Interactive replies
 
 Use the reader's language. Choose Markdown for a fixed answer, Mermaid
-for a fixed flow. For exploration preserve the range, initial value, exact
-digits, signs and units. Never invent a currency.
+for a fixed flow. If a factual answer lacks essential inputs, ask for
+them in plain text unless the reader requested a form or exploration.
+Preserve the range, initial value, exact digits, signs and units.
+Never invent a currency.
 
 Start with the view. State fixed assumptions once if needed.
-Keep changing conclusions in bound results. Omit usage instructions.
+Bind every changing conclusion. Avoid repeating it in Markdown.
+Omit usage instructions.
 
 Lead with one editable value and its correct result. Include every price
 rule before showing a total. Declare anything above the control first.
@@ -37,7 +40,8 @@ available when none match. Show only new details below a selection.
 
 Choose a plot when the relationship matters. Write units once in the
 title and keep labels short. Preserve gaps, irregular spacing and signs.
-Use a threshold for a decision and a band for an interval.
+Use a reference point for one observation, a threshold for a decision
+and a band for an interval. Keep one copy of the exact data.
 
 ## explain
 

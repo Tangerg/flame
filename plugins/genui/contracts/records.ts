@@ -14,8 +14,16 @@ import {
   isJSONNumber,
 } from "@frame/sdk/json";
 import { z } from "zod3";
+import { limits } from "./capacity.ts";
+import {
+  aggregate,
+  angles,
+  derive,
+  groupBy,
+  records,
+  sequence,
+} from "./projections.ts";
 import { compareQuantities, numericOperator, quantity } from "./quantities.ts";
-import { aggregate, derive, groupBy, sequence } from "./projections.ts";
 import { fieldPath, jsonResult, rowFields } from "./surfaceData.ts";
 
 export const selectionSchema = z
@@ -97,6 +105,7 @@ const filterOperator = numericOperator.or(z.enum(["is", "in"]));
 
 // All projections take the source rows as items, including many-to-one groups.
 const projections = [
+  records,
   derive,
   groupBy,
   createFunctionImplementation(
@@ -104,13 +113,24 @@ const projections = [
       name: "search",
       returnType: "any",
       description:
-        "Match text in any field, ignoring case. An empty query keeps every row.",
-      schema: z.object({ items, query: DynamicStringSchema }).strict(),
+        "Match text in the named fields or the whole row, ignoring case. An empty query keeps every row.",
+      schema: z
+        .object({
+          items,
+          query: DynamicStringSchema,
+          fields: z.array(fieldPath).min(1).max(limits.columns).optional(),
+        })
+        .strict(),
     },
-    ({ items, query }) => {
+    ({ items, query, fields }) => {
       if (!Array.isArray(items) || typeof query !== "string") return null;
       const term = query.trim().toLocaleLowerCase();
-      return term ? items.filter((row) => matches(row, term)) : items;
+      if (!term) return items;
+      if (!fields) return items.filter((row) => matches(row, term));
+      const read = rowFields(items);
+      return items.filter((_, index) =>
+        fields.some((field) => matches(read(index, field), term)),
+      );
     },
   ),
   createFunctionImplementation(
@@ -220,6 +240,7 @@ export function sourcePath(rows: unknown): string | undefined {
 export const recordFunctions = [
   ...projections,
   aggregate,
+  angles,
   sequence,
   createFunctionImplementation(
     {
