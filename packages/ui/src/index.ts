@@ -82,6 +82,8 @@ export { useFindBar, type FindBarInput } from "./use-find-bar";
 export {
   NumberField,
   QuantityField,
+  useLiveCount,
+  type LiveCountOptions,
   type NumberFieldProps,
   type QuantityFieldProps,
 } from "./number-field";

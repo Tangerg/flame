@@ -1,10 +1,62 @@
 import { useState } from "react";
-import { QuantityField, RangeField, useRangeField } from "@flame/ui";
+import { Button, QuantityField, RangeField, useLiveCount, useRangeField } from "@flame/ui";
+import * as stylex from "@stylexjs/stylex";
 import { foundationMessages } from "./foundationMessages";
+import { foundationStyles as styles } from "./foundationStyles";
 import { foundationViews as views } from "./foundationVariants";
 import type { LabExampleProps } from "./story";
 
-export function QuantityFieldExample({ locale, variant, observe }: LabExampleProps) {
+function PrintCount({ locale, observe }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const [copies, setCopies] = useState<number | null>(3);
+  const field = useLiveCount({
+    min: 1,
+    max: 12,
+    locale,
+    value: copies,
+    onValueChange(next) {
+      setCopies(next);
+      observe("valueChange", next);
+    },
+  });
+  return (
+    <div {...stylex.props(styles.stack)}>
+      <QuantityField.Bound
+        field={field}
+        label={copy.printCopies}
+        decreaseLabel={copy.decrease}
+        increaseLabel={copy.increase}
+        invalidMessage={copy.printBounds}
+      />
+      <div {...stylex.props(styles.row)}>
+        <output aria-label={copy.printPages} {...stylex.props(styles.value)}>
+          {copies === null ? "—" : `${copy.perCopy} × ${copies} = ${4 * copies}`}
+        </output>
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={() => {
+            field.discard();
+            setCopies(3);
+            observe("valueChange", 3);
+          }}
+        >
+          {copy.reset}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+export function QuantityFieldExample(props: LabExampleProps) {
+  return props.variant === views.liveCount.id ? (
+    <PrintCount {...props} />
+  ) : (
+    <FormQuantity {...props} />
+  );
+}
+
+function FormQuantity({ locale, variant, observe }: LabExampleProps) {
   const copy = foundationMessages[locale];
   const decimal = variant === views.decimal.id;
   const [value, setValue] = useState<number | null>(

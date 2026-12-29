@@ -193,7 +193,7 @@ command subscription. Rendering and replay never invoke actions.
   control and only the selected values enter the draft.
 - A number TextField holds a string. A Slider holds a number in a finite
   range with a positive span. Its steps count divisions. NumberField
-  edits a bounded whole-number count through the shared Base UI control.
+  uses `useLiveCount` and `QuantityField.Bound` for a bounded whole number.
   Clearing a count removes the bound A2UI draft value so dependent estimates
   become unavailable. An out-of-range edit stays local until corrected or
   discarded with Escape. Focus stays in the field after a correction.

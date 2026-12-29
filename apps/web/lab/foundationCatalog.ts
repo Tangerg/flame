@@ -289,14 +289,14 @@ export const foundationStories: readonly LabStory[] = [
     panel: "foundation",
     title: { en: "QuantityField", "zh-CN": "数量输入 QuantityField" },
     summary: {
-      en: "Keep an unaccepted entry in view. Escape restores the value before editing.",
-      "zh-CN": "保留未通过校验的输入，按 Escape 恢复编辑前的值。",
+      en: "Correct a quantity in place or use the last valid count for a live total.",
+      "zh-CN": "在原处修正数量，或用上一次有效的数量实时计算总数。",
     },
     group: groups.controls,
     source: "packages/ui/src/number-field.tsx",
     width: CONTROL_WIDTH,
     height: CONTROL_HEIGHT,
-    variants: [views.integer, views.decimal, views.invalid, views.disabled],
+    variants: [views.integer, views.decimal, views.liveCount, views.invalid, views.disabled],
     load: () =>
       import("./foundationNumbers").then((module) => ({ default: module.QuantityFieldExample })),
   },

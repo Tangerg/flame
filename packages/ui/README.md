@@ -261,13 +261,20 @@ follows the chosen button as the selection changes.
 
 `ChoiceField` labels its own options. Pass `compact` for short choices.
 Filtering keeps all selections and names those outside the results through
-`search.hiddenSelection`. A `NumberField` reports the displayed text through
-`onInputValueChange`, including unfinished input and formatting on blur.
+`search.hiddenSelection`.
+
 Use `QuantityField` in a form that must keep a rejected entry for correction.
 It includes its own `FormField`. It accepts whole numbers by default. For
 fractions give it `decimalPlaces` and `locale`. Keep the value it reports,
 including `null` for a blank, incomplete or invalid entry. Do not submit while
 it is null. Escape restores the value from before the edit.
+
+For a required whole number that feeds a live total, pass `useLiveCount` to
+`QuantityField.Bound` as `field`. A blank emits `null`. An unfinished or
+out-of-range edit keeps the last accepted count available to the calculation.
+Check `field.invalid` before submitting. Escape abandons a rejected edit and
+keeps focus. Call `field.discard()` when resetting the whole form, even if
+its starting count matches the last accepted value.
 
 Use `CommitField` for one value in a live editor. Pass the accepted text as
 `value` and update it in `onCommit`. Enter or leaving the field commits a change.

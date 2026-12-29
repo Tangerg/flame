@@ -18,11 +18,10 @@ import {
   Flow,
   FormField,
   Input,
-  isImeKey,
   Metadata,
   Notice,
-  NumberField,
   Playback,
+  QuantityField,
   SearchField,
   RangeField,
   RecordGroup,
@@ -30,6 +29,7 @@ import {
   TextArea,
   useDateTimeField,
   useInputValidity,
+  useLiveCount,
   useRangeField,
   useSharedRef,
 } from "@flame/ui";
@@ -457,81 +457,45 @@ export const controls = {
     );
   },
   numberField: ({ props, context, accessibilityRef, validationErrorsRef }) => {
-    const { t, edit } = useDisplay();
+    const { t, edit, locale } = useDisplay();
     const label = text(props.label);
     const { min, max } = props;
-    const count = props.value ?? null;
-    const [rejected, setRejected] = useState<number>();
-    useLayoutEffect(() => setRejected(undefined), [count]);
-    const allowed = (value: number) =>
-      Number.isSafeInteger(value) && value >= min && value <= max;
-    const ref = useRef<HTMLInputElement>(null);
-    const [partial, setPartial] = useState(false);
-    const invalid =
-      !props.disabled &&
-      (partial || rejected !== undefined || count === null || !allowed(count));
-    function discard() {
-      // Base UI keeps raw input until the end of the edit.
-      ref.current?.blur();
-      setRejected(undefined);
-    }
-    useRejectedEdit(context, invalid, discard);
+    const field = useLiveCount({
+      locale,
+      min,
+      max,
+      disabled: props.disabled,
+      value: props.value ?? null,
+      onValueChange(value) {
+        if (!edit(context)) return;
+        // The generated setter only takes numbers. Null removes the bound value.
+        context.dataContext.set(
+          context.componentModel.properties.value["@path"],
+          value,
+        );
+      },
+    });
+    useRejectedEdit(context, field.invalid, field.discard);
     return (
-      <Field
-        errorRef={validationErrorsRef}
-        weight={props.weight}
-        width="min(100%, 16rem)"
-        label={label}
-        errors={
-          invalid ? [t("number.range", { min, max })] : props.validationErrors
-        }
+      <div
+        style={{
+          ...placement,
+          flexGrow: props.weight,
+          width: "min(100%, 16rem)",
+        }}
       >
-        <NumberField
-          ref={useSharedRef<HTMLInputElement>(ref, accessibilityRef)}
-          {...fieldName(props["@accessibility"]?.label)}
+        <QuantityField.Bound
+          field={field}
+          label={label}
+          aria-label={props["@accessibility"]?.label}
+          ref={accessibilityRef}
+          errorRef={validationErrorsRef}
+          error={props.validationErrors?.join(" ")}
+          invalidMessage={t("number.range", { min, max })}
           decreaseLabel={t("number.decrease", { label })}
           increaseLabel={t("number.increase", { label })}
-          min={min}
-          max={max}
-          snapOnStep
-          smallStep={1}
-          format={{ useGrouping: false, numberingSystem: "latn" }}
-          allowOutOfRange
-          required
-          value={rejected ?? count}
-          disabled={props.disabled}
-          onValueChange={(value) => {
-            if (value !== null && !allowed(value)) {
-              setRejected(value);
-              return;
-            }
-            setRejected(undefined);
-            // The generated numeric setter only accepts numbers. A2UI v1 removes
-            // the scoped draft entry on a null write, so estimates lose their input.
-            if (!edit(context)) return;
-            context.dataContext.set(
-              context.componentModel.properties.value["@path"],
-              value,
-            );
-          }}
-          onInputValueChange={(raw) =>
-            setPartial(raw.length > 0 && !/^[0-9]+$/.test(raw))
-          }
-          onKeyDown={(event) => {
-            if (
-              (!partial && rejected === undefined) ||
-              event.key !== "Escape" ||
-              isImeKey(event.nativeEvent)
-            )
-              return;
-            event.preventDefault();
-            event.stopPropagation();
-            discard();
-            event.currentTarget.focus({ preventScroll: true });
-          }}
-          onPaste={(event) => event.preventBaseUIHandler()}
         />
-      </Field>
+      </div>
     );
   },
   slider: (input) => {
