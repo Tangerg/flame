@@ -8,6 +8,7 @@ import {
 import { type ContributionScope } from "@/extensions/definePlugin";
 import { reportPluginError } from "@/extensions/errors";
 import { lookupExtensionByKey } from "@/extensions/selectors/extensions";
+import type { AgentAccess } from "@/features/agent/public/agent";
 import { COMMAND } from "@/features/command/public/commands";
 import type { ComposerAccess } from "@/features/composer/public/composer";
 import { SLASH_COMMAND } from "@/features/composer/public/extensionPoints";
@@ -64,7 +65,7 @@ export function createTextSelectionActionRegistration(
     };
     const prepare = () => {
       const selection = captureTextSelection(captureAddReference);
-      return selection ? () => entry.run(selection) : null;
+      return selection ? () => entry.run(selection.invocation) : null;
     };
     const menu = lifetime.add(TEXT_SELECTION_ACTION, entry);
     const command = lifetime.add(COMMAND, {
@@ -114,7 +115,7 @@ export function createClientCommandRegistration(
   lifetime: ContributionScope,
   signal: AbortSignal,
   component: ComponentReference,
-  captureSessionId: () => string | undefined,
+  agent: Pick<AgentAccess, "getActiveSessionId" | "getDraftPlace">,
   notifications: NotificationFeed,
 ): WorkbenchContext["registerCommand"] {
   const registered = new Map<string, symbol>();
@@ -132,10 +133,12 @@ export function createClientCommandRegistration(
       signal.throwIfAborted();
       if (registered.get(localId) !== registration)
         throw new Error("The client command has been withdrawn.");
-      const sessionId = captureSessionId() || undefined;
+      const sessionId = agent.getActiveSessionId() || undefined;
+      const draftWorkspaceId = sessionId ? undefined : agent.getDraftPlace()?.folder?.workspaceId;
       const message = await lifetime.lifetime.track(async () =>
         run({
           sessionId,
+          draftWorkspaceId,
           signal,
           initialInput,
           pickTextFile: (accept) => pickTextFile(accept, signal),

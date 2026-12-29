@@ -25,14 +25,22 @@ export function StreamText({
   text,
   offset,
   view,
+  together,
 }: {
   text: string;
   offset: number;
   view: RevealedText;
+  together?: boolean;
 }) {
   const { arrivals } = view;
   const end = offset + text.length;
   if (!arrivals.length || end <= arrivals[0]!.start) return text;
+  if (together) {
+    // Splitting a cell across spans can change its intrinsic width in WebKit.
+    // Use its first arrival so appending a digit never fades the first one again.
+    const born = arrivals.findLast((run) => run.start <= offset)?.at;
+    return born === undefined ? text : <FadeIn born={born} text={text} />;
+  }
   const pieces = [text.slice(0, Math.max(0, arrivals[0]!.start - offset))] as React.ReactNode[];
   for (const [index, { start, at }] of arrivals.entries()) {
     const from = Math.max(start, offset);

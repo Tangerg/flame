@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { iconGlyph } from "@/ui/icons/index";
-import { type ComponentPropsWithoutRef } from "react";
-import { focusedDraft, retainDraftFocus } from "@/ui/agent/draft-focus";
+import type { ComponentPropsWithoutRef, MouseEvent } from "react";
+import { focusedDraft } from "@/ui/agent/draft-focus";
 import { clsx } from "clsx";
 import { Tooltip, Icon, GlyphSwap } from "@flame/ui";
 type AgentHeaderCorner = "window" | "drawer";
@@ -38,6 +38,18 @@ export function AgentSurfaceHeader({
   );
 }
 
+function focusedInput(button: HTMLElement) {
+  const active = button.ownerDocument.activeElement;
+  return active instanceof HTMLElement && active.closest('.agent-conversation-pane [role="search"]')
+    ? active
+    : focusedDraft(button);
+}
+
+// A pointer toggle should leave typing and Find navigation uninterrupted.
+function retainInputFocus(event: MouseEvent<HTMLElement>) {
+  if (event.button === 0 && focusedInput(event.currentTarget)) event.preventDefault();
+}
+
 export function AgentDockToggle({
   open,
   onToggle,
@@ -46,8 +58,7 @@ export function AgentDockToggle({
   shortcut,
 }: {
   open: boolean;
-  /** Gets the draft as well when the press left the caret there. */
-  onToggle: (button: HTMLElement, draft: HTMLElement | null) => void;
+  onToggle: (button: HTMLElement, input: HTMLElement | null) => void;
   showLabel: string;
   hideLabel: string;
   shortcut?: string;
@@ -58,8 +69,8 @@ export function AgentDockToggle({
       placement="bottom end"
       aria-expanded={open}
       aria-label={open ? hideLabel : showLabel}
-      onMouseDown={retainDraftFocus}
-      onClick={({ currentTarget }) => onToggle(currentTarget, focusedDraft(currentTarget))}
+      onMouseDown={retainInputFocus}
+      onClick={({ currentTarget }) => onToggle(currentTarget, focusedInput(currentTarget))}
       variant="ghost"
       isIconOnly
       size="sm"
@@ -97,7 +108,7 @@ export function AgentDrawerToggle({
       placement="bottom start"
       aria-expanded={!collapsed}
       aria-label={collapsed ? expandLabel : collapseLabel}
-      onMouseDown={retainDraftFocus}
+      onMouseDown={retainInputFocus}
       onClick={onToggle}
       variant="ghost"
       isIconOnly

@@ -31,7 +31,7 @@ function transcriptSearchNavigation(
       list.cancelScroll();
       list.anchorVisibleContent({ key: row.key });
     },
-    reveal(node, bounds, { center, animated }) {
+    reveal(node, bounds, { center, animated, targetY }) {
       const row = readingRow(list, node);
       const item = row && list.getState().elementAtIndex(row.index);
       if (!row || !item) return;
@@ -42,15 +42,27 @@ function transcriptSearchNavigation(
       }
       const length = bounds.bottom - bounds.top;
       const style = getComputedStyle(scrollport);
-      const start = parseFloat(style.scrollPaddingTop) || 0;
-      const end = parseFloat(style.scrollPaddingBottom) || 0;
-      const spare = center ? Math.max(0, (scrollport.clientHeight - start - end - length) / 2) : 0;
+      const before = parseFloat(style.scrollPaddingTop) || 0;
+      const after = parseFloat(style.scrollPaddingBottom) || 0;
+      // The jump button appears after leaving the end. Its inset limits a
+      // tall match, but must not move the center between repeated searches.
+      const space = scrollport.clientHeight - length;
+      const origin = scrollport.getBoundingClientRect().top;
+      const focus = (bounds.centerY ?? (bounds.top + bounds.bottom) / 2) - bounds.top;
+      const target =
+        targetY === undefined
+          ? Math.round(scrollport.clientHeight / 2 - focus)
+          : targetY - origin - focus;
+      const align = center || targetY !== undefined;
+      const start = align ? Math.max(before, Math.min(target, space - after)) : before;
+      const end = align ? Math.max(after, space - start) : after;
+      const distance = Math.abs(bounds.top - origin - start);
       void list.scrollIndexIntoView({
         index: row.index,
         itemOffset: bounds.top - top,
         itemLength: length,
-        animated,
-        viewportMargin: { start: start + spare, end: end + spare },
+        animated: animated && Math.round(distance) > 1 && distance <= scrollport.clientHeight,
+        viewportMargin: { start, end },
       });
     },
   };

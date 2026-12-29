@@ -4,7 +4,6 @@ import { useRef, useState } from "react";
 import { composeClassName } from "./class-name";
 import { guardComboboxEnter } from "./combobox-enter";
 import { Icon } from "./font-scale";
-import { useHiddenRootRetirement } from "./popup-visibility";
 import { SearchBox } from "./search-field";
 import { rankedMatches } from "./search-words";
 import {
@@ -44,17 +43,9 @@ export function SearchedSelect<Value extends string | number>({
   const matcher = Combobox.useFilter();
   const [query, setQuery] = useState("");
   const [height, setHeight] = useState<number>();
-  const retirement = useHiddenRootRetirement<
-    Combobox.Root.Actions,
-    Combobox.Root.OpenChangeEventDetails
-  >({});
-  const trigger = useRef<HTMLButtonElement>(null);
+  const { root, trigger, portalRef, positioner, finalFocus } = useSelectPopup();
   const popup = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
-  const { portalRef, positioner, finalFocus } = useSelectPopup(
-    trigger,
-    retirement.actionsRef,
-  );
   function seek(next: string) {
     // Above its trigger, the list would move the search as matches leave.
     if (!next) setHeight(undefined);
@@ -64,7 +55,7 @@ export function SearchedSelect<Value extends string | number>({
   const chosen = options.find((option) => option.value === value);
   return (
     <Combobox.Root<Choice>
-      {...retirement}
+      {...root}
       items={options}
       filteredItems={
         query.trim() ? rankedMatches(options, query, matcher) : options

@@ -45,6 +45,7 @@ export const fr: Record<string, string> = {
   "item.question": "Question",
   "item.compaction": "Compactage du contexte",
   "approval.approve": "Accordée",
+  "approval.edited": "Accordée après modification",
   "approval.deny": "Refusée",
   "approval.changes": "Modifications demandées",
   "state.running": "En cours",

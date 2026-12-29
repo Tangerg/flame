@@ -96,6 +96,11 @@ func (o *observedInteractionTool) Call(ctx context.Context, bound toolcontract.I
 	if projection.failure != nil {
 		return toolcontract.Result{}, projection.failure
 	}
+	// The model remembers its original proposal. Keep this notice out of the
+	// tool receipt and hooks, which already have the actual invocation.
+	if prepared.revisedFileEdit {
+		projection.output = toolset.WithFileRevisionNotice(projection.output)
+	}
 	return toolcontract.Result{Output: projection.output}, nil
 }
 

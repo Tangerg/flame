@@ -1,10 +1,12 @@
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import * as stylex from "@stylexjs/stylex";
-import { useState, type ReactNode } from "react";
+import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { Waiting } from "@/ui/deferred";
 import { SettingsNavigation } from "@/features/settings/ui/SettingsNavigation";
 import {
   HeadingLevel,
+  isConcealed,
+  isFindKey,
   Panel,
   PanelHeader,
   searchWithWordSegmentation,
@@ -14,8 +16,10 @@ import { SettingsFieldFocus } from "@/features/settings/public/fieldFocus";
 import { labelText, type MessageKey, useT } from "@/lib/i18n/index";
 import { PluginBoundary } from "@/extensions/host/PluginBoundary";
 import {
+  closeWorkspaceView,
   openWorkspaceSettingsPane,
   useWorkspaceSettingsPaneTarget,
+  WORKSPACE_SETTINGS_VIEW,
 } from "@/features/workspace/public/navigation";
 import { useSettingsPanes } from "@/features/settings/public/panes";
 import { layout, space } from "@flame/ui/tokens.stylex";
@@ -57,6 +61,19 @@ function matchesSearchTerms(
     queryTerms.some(matchesName) &&
     queryTerms.every((term) => matchesName(term) || context.includes(term))
   );
+}
+
+export function handleSettingsFind(event: KeyboardEvent<HTMLElement>) {
+  if (event.defaultPrevented || !isFindKey(event.nativeEvent)) return;
+  // The window owns its title bar and initial focus, but not portalled menus.
+  if (!(event.target instanceof Node) || !event.currentTarget.contains(event.target)) return;
+  const field = event.currentTarget.querySelector<HTMLInputElement>(
+    '[data-slot="settings-rail"] input[role="combobox"]',
+  );
+  if (!field || isConcealed(field)) return;
+  event.preventDefault();
+  field.focus({ preventScroll: true });
+  field.select();
 }
 
 export function SettingsPage() {
@@ -178,6 +195,7 @@ export function SettingsPage() {
         search={{
           value: query,
           onValueChange: resetSearch,
+          onDismiss: () => closeWorkspaceView(workspaceAccess, WORKSPACE_SETTINGS_VIEW),
           placeholder: t("settings.searchPlaceholder"),
           clearLabel: t("common.clearSearch"),
           noResults: t("settings.search.empty", { query: query.trim() }),

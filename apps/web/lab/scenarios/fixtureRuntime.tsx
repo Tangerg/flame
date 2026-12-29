@@ -582,15 +582,17 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
         streamArrival &&
         state !== "long-content" &&
         state !== "long-conversation" &&
+        state !== "table-reading" &&
+        state !== "numeric-tables" &&
         state !== "delegated" &&
         state !== "genui-report"
       )
         throw new Error(
-          "Stream arrival requires the long-content, long-conversation, delegated or genui-report fixture",
+          "Stream arrival requires the long-content, long-conversation, table-reading, numeric-tables, delegated or genui-report fixture",
         );
       const withoutPlugins = new Set(query.get("without")?.split(",") ?? []);
       for (const plugin of withoutPlugins)
-        if (plugin !== "coding-prompts" && plugin !== "goals" && plugin !== "genui")
+        if (!["coding-prompts", "goals", "genui", "selection-quote"].includes(plugin))
           throw new Error(`The Agent fixture cannot withdraw "${plugin}"`);
       extendRecordedSource(snapshot);
       const sessions = new VisualShellSessions("empty", null);

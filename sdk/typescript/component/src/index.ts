@@ -209,7 +209,10 @@ export interface CapturedToolResult {
   readonly name: string;
   readonly fn: string;
   readonly fnKind?: "path" | "prose";
+  /** The submitted arguments, including when the owner revised a file edit. */
   readonly args: string;
+  /** The complete replacement approved for a built-in edit or apply_patch. */
+  readonly editedArgs?: string;
   /** `unknown` may have taken effect. */
   readonly status: "running" | "ok" | "err" | "unknown" | "canceled" | "denied";
   readonly resultShape?: ResultShape;
@@ -361,6 +364,8 @@ export interface ClientCommandInput {
 
 export interface ClientCommandInvocation {
   readonly sessionId?: string;
+  /** The folder selected on the new Session page, captured before opening a picker. */
+  readonly draftWorkspaceId?: string;
   readonly signal: AbortSignal;
   readonly initialInput?: ClientCommandInput;
   pickTextFile(accept: string): Promise<string | null>;
@@ -438,14 +443,14 @@ export interface TranscriptSearchInput {
   };
   presentationOf(element: Element): "assistive" | "action" | undefined;
   isDiagramText(element: Element): element is SVGTextElement;
-  requestComplete(): () => void;
+  requestComplete(hasSearchAnchor?: () => boolean): () => void;
   indexOf(node: Node): number | undefined;
   hold(node: Node): void;
   expandFold(element: HTMLElement, range?: Range): boolean;
   reveal(
     node: Node,
-    bounds: Readonly<{ top: number; bottom: number }>,
-    options: Readonly<{ center: boolean; animated: boolean }>,
+    bounds: Readonly<{ top: number; bottom: number; centerY?: number }>,
+    options: Readonly<{ center: boolean; animated: boolean; targetY?: number }>,
   ): void;
   prefersAnimatedReveal(): boolean;
 }
@@ -547,7 +552,7 @@ export type WorkbenchContext = Presentation & {
   readonly captureFocusReturn?: (origin: HTMLElement) => (() => void) | null;
   // Client effects and transcript searches register commands. IDs belong to
   // the installed component. Dispatch captures the current
-  // Session before asynchronous work; withdrawal refuses new dispatches.
+  // Session or draft folder before asynchronous work; withdrawal refuses new dispatches.
   registerCommand(command: ClientCommand): () => void;
   registerComposerSlashHint(hint: ComposerSlashHint): () => void;
   registerTextSelectionAction(action: TextSelectionAction): () => void;

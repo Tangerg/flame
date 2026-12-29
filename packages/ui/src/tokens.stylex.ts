@@ -195,6 +195,7 @@ const controlHeight =
 
 // Resolve layout at the control so a panel can override its spacing locally.
 export const layout = stylex.defineConsts({
+  readingWidth: "45rem",
   controlHeight,
   labeledFieldHeight: `calc(var(--fs-ui-sm) * var(--leading-body) + var(--layout-label-gap) + ${controlHeight})`,
   pageWidth: "var(--layout-page-width)",

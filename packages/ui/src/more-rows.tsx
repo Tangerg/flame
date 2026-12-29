@@ -9,26 +9,35 @@ const styles = stylex.create({
   more: { alignSelf: "flex-start", justifySelf: "start" },
 });
 
-export function useMoreRows<Item extends object>(
+export function useNewRowFocus<Item extends object>(
   items: readonly Item[],
-  options?: { initial: number; step?: number; label(count: number): string },
+  start: number | undefined,
 ) {
-  const [page, setPage] = useState<{ start: number; end: number }>();
   const first = useRef<HTMLElement>(null);
-  const limit = options ? (page?.end ?? options.initial) : items.length;
-  const count = Math.min(options?.step ?? Infinity, items.length - limit);
   useLayoutEffect(() => {
-    if (page) first.current?.focus();
-  }, [page]);
+    if (start !== undefined) first.current?.focus();
+  }, [start]);
 
   function capture(element: HTMLElement | null) {
     first.current = element;
   }
 
+  return (item: Item) =>
+    start !== undefined && item === items[start] ? capture : undefined;
+}
+
+export function useMoreRows<Item extends object>(
+  items: readonly Item[],
+  options?: { initial: number; step?: number; label(count: number): string },
+) {
+  const [page, setPage] = useState<{ start: number; end: number }>();
+  const refFor = useNewRowFocus(items, options ? page?.start : undefined);
+  const limit = options ? (page?.end ?? options.initial) : items.length;
+  const count = Math.min(options?.step ?? Infinity, items.length - limit);
+
   return {
     rows: items.length > limit ? items.slice(0, limit) : items,
-    refFor: (item: Item) =>
-      options && page && item === items[page.start] ? capture : undefined,
+    refFor,
     more:
       options && count > 0 ? (
         <Button

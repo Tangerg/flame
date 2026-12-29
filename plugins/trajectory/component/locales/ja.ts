@@ -41,6 +41,7 @@ export const ja: Record<string, string> = {
   "item.question": "質問",
   "item.compaction": "コンテキストの圧縮",
   "approval.approve": "承認済み",
+  "approval.edited": "編集して承認済み",
   "approval.deny": "拒否済み",
   "approval.changes": "変更を依頼済み",
   "state.running": "実行中",

@@ -118,6 +118,11 @@ export async function renderMermaid(
     ...typography,
     measurer: readingMeasurer(typography),
     autoDirection: false,
+    // Keep the same layout when the Dock opens. Spend the width on labels first.
+    config: {
+      flowchart: { rankSpacing: 20, nodeSpacing: 12 },
+      sequence: { actorMargin: 20 },
+    },
     links: false,
     images: false,
   });

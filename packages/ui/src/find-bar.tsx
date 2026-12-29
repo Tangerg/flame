@@ -109,7 +109,7 @@ export type FindBarProps = {
   | (FindNavigation & { status: string; current?: never; total?: never })
 );
 
-/** Finds text on a page. The page places the bar over its top corner. */
+/** Place in a toolbar or over a corner where matches stay visible. */
 export function FindBar({
   ref,
   inputRef,

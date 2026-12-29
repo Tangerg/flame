@@ -14,7 +14,7 @@ import { Button, type ButtonProps } from "./button";
 import { ButtonPrimitive } from "./button-primitive";
 import { WholeCodeContext } from "./code-block";
 import { CARD_SURFACE } from "./control-surface";
-import { isConcealed } from "./focus";
+import { availableFocusTarget, isConcealed } from "./focus";
 import { Icon } from "./font-scale";
 import { useHeadingTag } from "./heading-level";
 import { isImeKey } from "./keyboard";
@@ -197,6 +197,7 @@ function RequestCardRoot({
   const card = useRef<HTMLElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
   const reading = useRef<HTMLDivElement>(null);
+  const editing = useRef<HTMLElement | null>(null);
   const [opening, setOpening] = useState<{ origin: Element | null } | null>(
     null,
   );
@@ -214,6 +215,7 @@ function RequestCardRoot({
   useLayoutEffect(() => {
     const before = shown.current;
     shown.current = { title, opening };
+    if (title !== before.title) editing.current = null;
     const region = reading.current;
     const opened = opening !== before.opening ? opening : null;
     if (!region || !expanded || (!opened && title === before.title)) return;
@@ -226,6 +228,12 @@ function RequestCardRoot({
         active === origin || (!origin?.isConnected && active === doc.body);
       if (canceled || !region.isConnected || isConcealed(region) || !ownsFocus)
         return;
+      // Folding keeps the field mounted with its original caret and selection.
+      const field = editing.current;
+      if (availableFocusTarget(field) && region.contains(field)) {
+        field.focus();
+        return;
+      }
       region.scrollTop = 0;
       const target =
         region.querySelector<HTMLElement>(
@@ -302,7 +310,17 @@ function RequestCardRoot({
         inert={!expanded}
         {...stylex.props(styles.panel, !expanded && styles.collapsed)}
       >
-        <div {...stylex.props(styles.content)}>
+        <div
+          onFocusCapture={({ target }) => {
+            editing.current =
+              target instanceof HTMLTextAreaElement ||
+              (target instanceof HTMLInputElement &&
+                target.selectionStart !== null)
+                ? target
+                : null;
+          }}
+          {...stylex.props(styles.content)}
+        >
           <SurfaceContext value>
             {children && (
               <ScrollFrame

@@ -3,7 +3,7 @@ import { useId } from "react";
 import { type ToolCall } from "@/features/agent/public/sessionView";
 import { iconGlyph } from "@/ui/icons/index";
 import { settledApproval, type ToolMetaItem } from "@/features/agent/public/messagePresentation";
-import { ActivityLine, DiffStat, Notice, vocab } from "@flame/ui";
+import { ActivityLine, DiffStat, Notice, quoteSourceProps, vocab } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
 import { toolCardModel } from "@/features/chat/tools/application/toolCardModel";
 import { toolCallIconFor } from "@/features/agent/public/toolIcon";
@@ -12,7 +12,7 @@ import { type ToolResultRendererSpec } from "@/features/chat/public/tools/types"
 import { space } from "@flame/ui/tokens.stylex";
 import { useBackgroundCommand } from "@/features/chat/tools/ui/backgroundCommand";
 import { useToolPathRoot } from "@/features/chat/tools/ui/toolPathRoot";
-import { SETTLED_APPROVAL_SLOT, TRANSCRIPT_TOOL_ITEM } from "@/ui/agent/transcript-source";
+import { settledApprovalFocus, TRANSCRIPT_TOOL_ITEM } from "@/ui/agent/transcript-source";
 import { ToolStatusMarks, useToolRowActions } from "@/features/chat/tools/ui/ToolRowParts";
 interface Props {
   tool: ToolCall;
@@ -36,6 +36,8 @@ const tc = stylex.create({
   },
 });
 
+const TOOL_QUOTE_SOURCE = quoteSourceProps({ kind: "tool-output" });
+
 export function ToolCard({ tool, inlineRenderer, expanded, onExpandedChange }: Props) {
   const t = useT();
   const model = toolCardModel(t, tool, useToolPathRoot());
@@ -49,12 +51,8 @@ export function ToolCard({ tool, inlineRenderer, expanded, onExpandedChange }: P
     <div
       id={tool.id}
       {...{ [TRANSCRIPT_TOOL_ITEM]: tool.id }}
-      role={approval ? "group" : undefined}
-      aria-label={decision && `${decision} · ${tool.fn}`}
-      tabIndex={approval ? -1 : undefined}
-      data-slot={approval ? SETTLED_APPROVAL_SLOT : undefined}
-      data-reading-focus={approval ? "follow" : undefined}
-      data-chrome-focus={approval ? "" : undefined}
+      {...TOOL_QUOTE_SOURCE}
+      {...(approval && settledApprovalFocus([tool.id], `${decision} · ${tool.fn}`))}
     >
       {inlineRenderer && <InlineToolResult tool={tool} renderer={inlineRenderer} />}
       <ActivityLine

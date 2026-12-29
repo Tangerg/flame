@@ -46,8 +46,9 @@ measure. An icon-only action needs an accessible name on its control.
   choices across resize. A compact drawer must return focus when dismissed.
   Slide the desktop sidebar at its open width. Keep labels on one line and
   remove a closing section from keyboard navigation as soon as it folds.
-  Tighten the gap below a folded heading as its rows recede. Keep the
-  heading under the pointer still.
+  Close the section gap as its rows recede. A folded heading takes one
+  navigation row, with the full height available to click. Keep the heading
+  under the pointer still.
 - Start section names, icons and session titles on one leading edge. Give a
   row's state a single mark in one trailing column: running, waiting, failed
   or unread. Leave words and counts to its hover card and accessible name. On
@@ -98,7 +99,12 @@ measure. An icon-only action needs an accessible name on its control.
   reading width of a hidden pane and its tab strip during the transition.
   Dragging follows the pointer. A pointer toggle preserves the draft selection
   unless the newly opened view needs focus for input. Keep the same passage
-  through a width change. A new search jump replaces the old reading position.
+  through a width change. Keep a visible search hit at the same height while
+  opening, closing or resizing a pane. Respect a reader who scrolled away.
+  A new search jump replaces the old reading position. Keep Find beside
+  the Session title so the first line stays legible. Both share one toolbar
+  row. A clipped title still opens the Session menu and shows its full name
+  on hover or keyboard focus.
 - A plain file open reuses the preview. Pinning reserves the tab and reading
   position. Reopening a pinned path returns to that reader. An explicit line
   jump replaces its position. Keep the visible passage through reflow and
@@ -123,18 +129,58 @@ measure. An icon-only action needs an accessible name on its control.
 
 Keep prompt, response and tool activity on one reading measure. Group by
 turn and use tighter spacing within a response. Wide code, tables and diagrams
-scroll within the content block. Fit table actions beside a short table or
-in unused header space when they clear the label. For clipped code and
-tables, keep a thin position indicator visible and widen it in place on
+scroll within the content block. Fill the reading column with every table,
+including short summaries. Keep actions in the last column when they clear
+the label, on either side of it. Keep a leading number column near the
+start of the line. For clipped code and tables, keep a thin position
+indicator visible and widen it in place on
 approach. Count only body rows in a table's reading range. Open the
 expanded reader at the first row shown in that range. Copy selected cells
 as a grid, including when the selection starts or ends partway through a
 cell. Keep line numbers and pinned headers clear of selected text. Highlight
 the focused reading surface outside its scroll mask.
 
+Give an expanded table at least one reading column when space permits.
+Align the first header with the leading edge of the document. Use the extra
+width for columns before asking the reader to scroll. Leave the type at the
+user's chosen size. Let the header set the reading direction of both views.
+Keep numbers aligned with their headings and respect explicit cell alignment.
+
+Keep short row labels in view when the table overflows and each other
+column can fit beside them. A thin rule separates the label from the values.
+Leave tables with links free to scroll to the focused cell. Fit whole
+columns of regular data between the edges. Give evenly spaced numbers the
+remaining width after the row label. Let the scrollbar track the pointer and
+settle between columns on release. Keep mixed widths free to scroll.
+Keep short dates, times and words together in the header. Wrap longer
+labels before they can force an extra-wide column. A scrollbar must not
+change line breaks. At the same width, readers should see the same rows,
+regardless of which way they moved the divider.
+
+Tighten the gaps in numeric series before asking for a horizontal scroll.
+Wait for the separator to set a streaming table's alignment. Keep any
+preceding text in place. Reserve room for the row label from the first
+heading. An empty cell or a sign alone should not widen a column.
+Keep the top corner of a long table with the header and leave room for
+both scrollbars. Keep the last row in view when the reader is at the bottom
+and the horizontal thumb appears. Preserve the first or last column
+through a resize at that edge unless a visible search match needs to
+move into view.
+
+When opening a finished text conversation, show one placeholder until
+the first passage is in position. Keep the draft, Find and pending
+decisions available. If formatting cannot load, keep the original text
+readable and selectable. Offer one retry for the whole conversation.
+Preserve the draft selection on a click. After a keyboard retry, restore
+the selection only if focus came from the editor and is still on the
+notice when it closes.
+
 When a reply's table separator is off by one cell, use the matching header
 and data widths to recover the grid. Preserve the original Markdown for
 copying. Leave ambiguous rows as written so no values disappear.
+Read a standalone, rectangular HTML table in an assistant reply the same
+way when it has plain text cells and one header row. Keep source examples,
+other markup and incomplete tables literal.
 
 Give prose, code and the composer one column of 45 Han characters. Han text
 fills it; Latin lines stop at 40 em. Never move a line that is already full
@@ -185,10 +231,12 @@ Keep the main conversation in place when opening a child.
 Smooth reveal keeps words together. Typewriter advances by grapheme. Keep
 punctuation attached across stream boundaries, settle the final burst promptly
 and show corrections or reduced-motion updates immediately. Fade in the
-actual text everywhere, including code and tables. When a reader returns,
+actual text everywhere, including code and tables. Fade a cell's text
+together from its first character. Keep the first digit visible as the
+next arrives. The fade must not change line breaks. When a reader returns,
 show everything already received and animate only new arrivals. Every digit
-and symbol must be accurate from the first frame. The transcript always retains the
-complete source.
+and symbol must be accurate from the first frame. The transcript always
+retains the complete source.
 
 Keep the live Run mark anchored beside the workspace controls. A waiting Run
 needs a decision. For a running Run, use its active tool items, including work
@@ -212,6 +260,20 @@ available for inspection. Exclude time spent waiting for a decision from
 execution time. Display provider-defined targets as text unless their owner
 supplies a safe open action.
 
+Keep the approved edit in the conversation. Show the proposed lines during
+review and keep the original proposal available when the owner revises them.
+When comparing file edits, place the original above the revision. Give each
+the full reading width, with the edit to be approved closest to the decision.
+Keep file headers and line markers visible in a patch.
+If the activity folds into a group, let keyboard focus follow the decision
+to that group without interrupting a reply that is still arriving.
+
+Below a finished reply, give each changed file one row. Include only changes
+confirmed by successful calls. Open the recorded lines in place and step
+through successive edits in order. Show a single revised edit immediately.
+Keep the action for today's workspace separate. A later change on disk
+must never rewrite the record of an earlier turn.
+
 Show a subagent on one line at the step that started it: its task, how it
 stands, and the step it is at or why it failed. The line opens its page in the
 Dock. The page is a conversation that begins with the task. A subagent it
@@ -226,6 +288,10 @@ and paragraph gaps must stay clear. Keep actions reachable by keyboard and
 touch without shifting adjacent text. Editing or regenerating waits for the
 relevant Run to settle. A Run stopped before its answer still offers
 regenerate on its last row.
+
+Offer selection actions when a drag ends inside one reader. Keep the selected
+words visible and still. Escape dismisses the actions and keeps the selection
+available to copy. Returning to a quote should never open the actions again.
 
 ## Authoring and decisions
 
@@ -249,8 +315,16 @@ scrolling space.
 
 Place attachments above the draft and the sent message. Show pictures first,
 then chips, each in authored order. Hover to read the text. Press a reference
-to return to the quoted passage. Name each remove action with its attachment.
-Check two references to different passages of the same file.
+to return to the quoted passage. If a phrase occurs several times, identify
+later occurrences on their chips. Keep the position visible when the label
+is shortened. Reveal the words inside the table, code block or folded message
+before moving the conversation. Preserve the draft selection when adding
+a quote. Name each remove action with its attachment.
+
+Enter on a reference should take the keyboard to the quoted block so Tab
+reaches its own actions. Show the actions and the quoted text together when
+they fit. Give the text priority when they do not. Mark keyboard focus in
+the margin beside the start of a reply or the end of a prompt.
 
 Identify a pasted block by its first line and length. Open long text at the
 top. On Save or Cancel, restore the draft selection for a pointer and focus
@@ -306,11 +380,16 @@ rewrites history, wait for that revision before resubmitting.
 
 ## Settings and review
 
-Search by the displayed label and location. Reveal the matched group before
-moving focus. Preserve keyboard selection while results narrow. Show the
-connected Runtime separately from edits to its address. Identify the Runtime
-and release when editing a plugin. A busy operation keeps the last confirmed
-value visible until it settles.
+In Settings, Find selects the current search text so typing replaces it.
+Keep focus in an open menu or dialog until it closes. Search by the displayed
+label and location. Reveal the matched group before moving focus.
+Preserve keyboard selection while results narrow. Escape clears
+the settings search. From an empty search, Escape returns to the previous view.
+Return to the control that opened Settings. A draft that had focus must
+accept the next keystroke at the original selection.
+Show the connected Runtime separately from edits to its address. Identify
+the Runtime and release when editing a plugin. A busy operation keeps the
+last confirmed value visible until it settles.
 
 Derive shortcuts from the command and editor registries. Search labels,
 printed chords and typed key names. Name the current command before moving

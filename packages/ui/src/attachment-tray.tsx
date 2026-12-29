@@ -10,7 +10,7 @@ import {
   type GalleryImage,
   type GalleryLabels,
 } from "./image-preview";
-import type { ImageSource } from "./image-viewport";
+import type { ImageSource } from "./image-view";
 import { selectionTransition } from "./selection-motion";
 import { Spinner } from "./spinner";
 import { color, corner, motion, radius, space, surface } from "./tokens.stylex";

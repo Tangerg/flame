@@ -43,6 +43,7 @@ import type { RevealedText } from "@/ui/atoms/stream-reveal";
 const WHITESPACE_ONLY = /^\s*$/;
 
 const NUMERIC_CELL = /^[+-]?\d[\d,\u202f\u00a0]*(?:\.\d+)?\s*(?:%|[a-zA-Z]{1,3})?$/;
+const TIME_HEADING = /^\d{1,2}:\d{2}(?::\d{2})?$/;
 
 type MarkdownImageElementProps = ComponentProps<typeof MarkdownImage> & {
   node?: { tagName?: string };
@@ -106,13 +107,14 @@ export const MarkdownStream = createContext<{
   view: RevealedText;
   codeStart?: number;
   render?: AssistantMarkdown;
+  inTable?: boolean;
 } | null>(null);
 
 function MarkdownTableAdapter({ children, node }: ComponentProps<"table"> & ExtraProps) {
   const t = useT();
-  const markdownSource = use(MarkdownStream)?.view.text;
-  if (markdownSource === undefined)
-    throw new Error("markdown: table source requires its reading owner");
+  const stream = use(MarkdownStream);
+  if (!stream) throw new Error("markdown: table source requires its reading owner");
+  const markdownSource = stream.view.text;
   const start = node?.position?.start.offset;
   const end = node?.position?.end.offset;
   const tableSource =
@@ -141,7 +143,7 @@ function MarkdownTableAdapter({ children, node }: ComponentProps<"table"> & Extr
         </FileReferencePresentationContext>
       )}
     >
-      {children}
+      <MarkdownStream value={{ ...stream, inTable: true }}>{children}</MarkdownStream>
     </TableReader>
   );
 }
@@ -153,7 +155,14 @@ export const markdownComponents: Components = {
     const stream = use(MarkdownStream);
     const offset = node?.properties.dataStreamOffset;
     if (stream && typeof offset === "number" && typeof props.children === "string") {
-      return <StreamText text={props.children} offset={offset} view={stream.view} />;
+      return (
+        <StreamText
+          text={props.children}
+          offset={offset}
+          view={stream.view}
+          together={stream.inTable}
+        />
+      );
     }
     return className?.split(/\s+/).includes("katex-display") ? (
       <MarkdownMath className={className} {...props} />
@@ -326,10 +335,12 @@ export const markdownComponents: Components = {
     return <CodeArtifact lang={lang} code={codeStr} />;
   },
   td({ children, className, align, colSpan, rowSpan, style }) {
+    const value = visibleText(children).trim();
     return (
       <td
         className={className}
-        data-numeric={NUMERIC_CELL.test(visibleText(children).trim()) ? "" : undefined}
+        data-numeric={NUMERIC_CELL.test(value) ? "" : undefined}
+        data-words={/\s/.test(value) ? "" : undefined}
         align={align}
         colSpan={colSpan}
         rowSpan={rowSpan}
@@ -341,14 +352,16 @@ export const markdownComponents: Components = {
     );
   },
   th({ children, className, align, colSpan, rowSpan, style }) {
+    const label = visibleText(children).trim();
     return (
       <th
         className={className}
+        data-numeric={NUMERIC_CELL.test(label) || TIME_HEADING.test(label) ? "" : undefined}
+        data-align={style?.textAlign ?? align}
         align={align}
         colSpan={colSpan}
         rowSpan={rowSpan}
         style={style}
-        dir="auto"
       >
         {children}
       </th>

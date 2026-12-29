@@ -1,32 +1,59 @@
 import type { KeyboardEvent } from "react";
 import { handoffFocus } from "./focus";
-import { isImeKey } from "./keyboard";
+import { isReaderKey } from "./reader-selection";
+import { readingRangeRevealed } from "./reading-range";
+import { hasScrollRange } from "./scroll-reach";
+import { scrollWithHorizontalArrow } from "./scroll-region";
 
 const SCROLL_EDGE_TOLERANCE = 0.5;
 
-export function headerFitsActions(
+export function headerActionInset(
   table: HTMLTableElement,
   direction: string,
-  space: number,
-) {
+  width: number,
+): number | undefined {
   const head = table.tHead;
   if (
     head?.rows.length !== 1 ||
     getComputedStyle(table).direction !== direction
   )
-    return false;
+    return;
   const cells = head.rows[0]!.cells;
   const end = cells.item(cells.length - 1);
-  if (!end) return false;
+  if (!end) return;
   const box = end.getBoundingClientRect();
-  if (box.width < space) return false;
-  // Measure the rendered label, including wrapping and author-specified alignment.
+  if (box.width < width) return;
+  const gap = parseFloat(getComputedStyle(end).paddingInlineStart);
+  // A right-aligned number column can leave the free space before its label.
   const content = table.ownerDocument.createRange();
   content.selectNodeContents(end);
   const label = content.getBoundingClientRect();
-  const gap =
+  const after =
     direction === "rtl" ? label.left - box.left : box.right - label.right;
-  return gap >= space;
+  if (!label.width || after >= width + gap) return 0;
+  const inset = after + label.width + gap;
+  return box.width - inset >= width ? inset : undefined;
+}
+
+// The preview has wider outer gutters. Compare the space for the numbers
+// independently of the padding that the last column contributes.
+export function numericColumnWidth(cells: HTMLTableCellElement[]) {
+  if (
+    !cells.every(
+      (cell) => cell.hasAttribute("data-numeric") && cell.colSpan === 1,
+    )
+  )
+    return 0;
+  const widths = cells.map((cell) => {
+    const style = getComputedStyle(cell);
+    return (
+      cell.offsetWidth -
+      parseFloat(style.paddingLeft) -
+      parseFloat(style.paddingRight)
+    );
+  });
+  if (Math.max(...widths) - Math.min(...widths) > 1) return 0;
+  return Math.max(...cells.map((cell) => cell.offsetWidth));
 }
 
 interface BodyRowAnchor {
@@ -51,7 +78,13 @@ function bodyViewport(table: HTMLTableElement, viewport: HTMLElement) {
 
 function visibleBodyRows(table: HTMLTableElement | null) {
   const viewport = table?.parentElement;
-  if (!table || !viewport || viewport.scrollHeight <= viewport.clientHeight)
+  // Measure against the full box. Reserving space for the horizontal
+  // thumb must not keep a short table in vertical scrolling mode.
+  if (
+    !table ||
+    !viewport ||
+    !hasScrollRange(viewport.scrollHeight, viewport.offsetHeight)
+  )
     return null;
 
   const { top, bottom } = bodyViewport(table, viewport);
@@ -146,31 +179,33 @@ function visibleCellFocus(
     : null;
 }
 
-export function tabToVisibleBodyAction(
+export function handleTableKeyDown(
   event: KeyboardEvent<HTMLElement>,
   table: HTMLTableElement | null,
 ): void {
-  if (
-    !table ||
-    event.key !== "Tab" ||
-    event.defaultPrevented ||
-    !event.cancelable ||
-    event.shiftKey ||
-    event.altKey ||
-    event.ctrlKey ||
-    event.metaKey ||
-    isImeKey(event.nativeEvent)
-  )
-    return;
-
+  if (!table) return;
   const viewport = table.closest<HTMLElement>('[role="region"][aria-label]');
-  if (
-    !viewport ||
-    event.target !== viewport ||
-    viewport.ownerDocument.activeElement !== viewport ||
-    viewport.scrollTop <= SCROLL_EDGE_TOLERANCE
-  )
+  if (!viewport || !isReaderKey(event, viewport)) return;
+  if (event.key !== "Tab") {
+    if (!viewport.hasAttribute("data-whole-columns")) return;
+    const column = table.tHead?.rows[0]?.cells[1];
+    if (!column) return;
+    scrollWithHorizontalArrow(
+      event,
+      (delta) => {
+        // WKWebView can paint the relative movement while the thumb
+        // already reflects the snapped position. Target the column directly.
+        const step = column.getBoundingClientRect().width;
+        viewport.scrollTo({
+          left: viewport.scrollLeft + Math.sign(delta) * step,
+          behavior: "instant",
+        });
+      },
+      viewport,
+    );
     return;
+  }
+  if (viewport.scrollTop <= SCROLL_EDGE_TOLERANCE) return;
 
   // The scrollport precedes every row in tab order, even after the reader scrolls.
   const area = bodyViewport(table, viewport);
@@ -213,15 +248,16 @@ export interface RowRange {
 export function trackTableScroll(
   viewport: HTMLElement,
   showRange: (range: RowRange | null) => void,
+  direction: 1 | -1,
 ) {
-  const direction = getComputedStyle(viewport).direction === "rtl" ? -1 : 1;
   let clientWidth = viewport.clientWidth;
   let scrollWidth = viewport.scrollWidth;
   let clientHeight = viewport.clientHeight;
   let scrollHeight = viewport.scrollHeight;
   let observedLeft = viewport.scrollLeft;
   let observedTop = viewport.scrollTop;
-  let atEnd = false;
+  // A table that initially fits has no scroll event to establish its start.
+  let edge: "start" | "end" | undefined = "start";
   const readRows = (table: HTMLTableElement | null) => {
     const rows = visibleBodyRows(table);
     showRange(rows && { range: rows.range, count: rows.count });
@@ -236,14 +272,23 @@ export function trackTableScroll(
     viewport.clientHeight === clientHeight &&
     viewport.scrollHeight === scrollHeight;
 
-  const onScroll = () => {
+  const capturePosition = (event?: Event) => {
     // Native clamping can dispatch scroll before the new layout is observed.
-    if (clientWidth <= 0 || !currentWidth()) return;
-    const left = viewport.scrollLeft;
-    if (scrollWidth > clientWidth + 1) {
-      atEnd = direction * left >= scrollWidth - clientWidth - 1;
+    // A deliberate reveal already used the new dimensions.
+    const revealed = event?.type === readingRangeRevealed;
+    if (!revealed && (clientWidth <= 0 || !currentWidth())) return;
+    const {
+      scrollLeft: left,
+      clientWidth: width,
+      scrollWidth: content,
+    } = viewport;
+    if (hasScrollRange(content, width)) {
+      const offset = direction * left;
+      if (offset <= 1) edge = "start";
+      else if (offset >= content - width - 1) edge = "end";
+      else edge = undefined;
     }
-    if (!currentHeight()) return;
+    if (!revealed && !currentHeight()) return;
     const top = viewport.scrollTop;
     if (left === observedLeft && top === observedTop) return;
 
@@ -266,8 +311,9 @@ export function trackTableScroll(
       focused = null;
     }
   };
-  onScroll();
-  viewport.addEventListener("scroll", onScroll, { passive: true });
+  capturePosition();
+  viewport.addEventListener(readingRangeRevealed, capturePosition);
+  viewport.addEventListener("scroll", capturePosition, { passive: true });
   viewport.addEventListener("focusin", onFocusIn);
   viewport.addEventListener("focusout", onFocusOut);
 
@@ -308,22 +354,33 @@ export function trackTableScroll(
         readRows(inlineTable(viewport));
         return;
       }
+      // A new horizontal thumb takes space from the last row. Keep that
+      // edge in view without following new rows as a reply streams.
+      const keepBottom =
+        nextScrollHeight === scrollHeight &&
+        hasScrollRange(scrollHeight, clientHeight) &&
+        observedTop >= scrollHeight - clientHeight - 1;
       clientWidth = nextClientWidth;
       scrollWidth = nextScrollWidth;
       clientHeight = nextClientHeight;
       scrollHeight = nextScrollHeight;
 
-      const edge = direction * Math.max(0, scrollWidth - clientWidth);
-      const left =
-        widthChanged && atEnd && viewport.scrollLeft !== edge
-          ? edge
-          : undefined;
+      // A newly wider cell can move the browser's snap target even when
+      // the reader has never left the first column.
+      let left: number | undefined;
+      if (widthChanged && edge) {
+        const target =
+          edge === "start"
+            ? 0
+            : direction * Math.max(0, scrollWidth - clientWidth);
+        if (viewport.scrollLeft !== target) left = target;
+      }
       const table = inlineTable(viewport);
       const currentTop = viewport.scrollTop;
-      const plannedTop = focusRevealingTop(
-        table,
-        widthChanged ? anchoredTop(table, currentTop) : currentTop,
-      );
+      let targetTop = currentTop;
+      if (keepBottom) targetTop = Math.max(0, scrollHeight - clientHeight);
+      else if (widthChanged) targetTop = anchoredTop(table, currentTop);
+      const plannedTop = focusRevealingTop(table, targetTop);
       const top =
         Math.abs(plannedTop - currentTop) > SCROLL_EDGE_TOLERANCE
           ? plannedTop
@@ -331,13 +388,16 @@ export function trackTableScroll(
       if (left !== undefined || top !== undefined) {
         viewport.scrollTo({ left, top, behavior: "instant" });
       }
-      // Keep the row and focused control through our own scroll and native clamp.
+      // Anchoring the bottom changes which row is at the top. If new
+      // rows arrive later, resize from that updated reading position.
       observedLeft = viewport.scrollLeft;
       observedTop = viewport.scrollTop;
-      readRows(table);
+      const visibleAnchor = readRows(table);
+      if (keepBottom) anchor = visibleAnchor;
     },
     disconnect() {
-      viewport.removeEventListener("scroll", onScroll);
+      viewport.removeEventListener(readingRangeRevealed, capturePosition);
+      viewport.removeEventListener("scroll", capturePosition);
       viewport.removeEventListener("focusin", onFocusIn);
       viewport.removeEventListener("focusout", onFocusOut);
     },

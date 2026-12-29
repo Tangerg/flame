@@ -28,11 +28,17 @@ type TranscriptReveal = { sessionId: string } & (
   | { kind: "quote"; source: TranscriptSource; text?: string }
 );
 
+interface CompleteRequest {
+  sessionId: string;
+  hasSearchAnchor?: () => boolean;
+}
+
 const TranscriptReaderContext = createContext<{
   reader: TranscriptReader | null;
   publish: Dispatch<SetStateAction<TranscriptReader | null>>;
   complete: boolean;
-  requestComplete(): () => void;
+  hasSearchAnchor(): boolean;
+  requestComplete(hasSearchAnchor?: () => boolean): () => void;
   reveal: TranscriptReveal | null;
   setReveal: Dispatch<SetStateAction<TranscriptReveal | null>>;
 } | null>(null);
@@ -44,34 +50,37 @@ export function TranscriptReaderProvider({
 }: PropsWithChildren<{ sessionId: string; historyId: string | null }>) {
   const [published, publish] = useState<TranscriptReader | null>(null);
   const [reveal, setReveal] = useState<TranscriptReveal | null>(null);
-  const [requests, setRequests] = useState<ReadonlyMap<symbol, string>>(() => new Map());
+  const [requests, setRequests] = useState<ReadonlyMap<symbol, CompleteRequest>>(() => new Map());
   useLayoutEffect(() => {
     setReveal((current) => (current?.sessionId === sessionId ? current : null));
   }, [sessionId]);
   const reader =
     published?.sessionId === sessionId && published.historyId === historyId ? published : null;
-  const complete = [...requests.values()].includes(sessionId);
-  const requestComplete = useCallback(() => {
-    const request = Symbol();
-    setRequests((current) => new Map(current).set(request, sessionId));
-    return () =>
-      setRequests((current) => {
-        const remaining = new Map(current);
-        remaining.delete(request);
-        return remaining;
-      });
-  }, [sessionId]);
-  const value = useMemo(
-    () => ({
+  const requestComplete = useCallback(
+    (hasSearchAnchor?: () => boolean) => {
+      const request = Symbol();
+      setRequests((current) => new Map(current).set(request, { sessionId, hasSearchAnchor }));
+      return () =>
+        setRequests((current) => {
+          const remaining = new Map(current);
+          remaining.delete(request);
+          return remaining;
+        });
+    },
+    [sessionId],
+  );
+  const value = useMemo(() => {
+    const active = [...requests.values()].filter((item) => item.sessionId === sessionId);
+    return {
       reader,
       publish,
-      complete,
+      complete: active.length > 0,
+      hasSearchAnchor: () => active.some((item) => item.hasSearchAnchor?.()),
       requestComplete,
       reveal: reveal?.sessionId === sessionId ? reveal : null,
       setReveal,
-    }),
-    [reader, complete, requestComplete, reveal, sessionId],
-  );
+    };
+  }, [reader, requests, requestComplete, reveal, sessionId]);
   return <TranscriptReaderContext value={value}>{children}</TranscriptReaderContext>;
 }
 
@@ -95,6 +104,10 @@ export function useCompleteTranscriptRequired(): boolean {
 
 export function useRequestCompleteTranscript() {
   return useContext(TranscriptReaderContext)?.requestComplete;
+}
+
+export function useSearchAnchor() {
+  return useContext(TranscriptReaderContext)?.hasSearchAnchor;
 }
 
 export function useTranscriptReveal() {

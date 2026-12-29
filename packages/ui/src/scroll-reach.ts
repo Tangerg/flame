@@ -4,13 +4,20 @@ function allowsScrolling(overflow: string): boolean {
   return overflow === "auto" || overflow === "scroll";
 }
 
+// Integer scroll and layout sizes can disagree by one pixel at an exact fit.
+export function hasScrollRange(content: number, viewport: number): boolean {
+  return content > viewport + 1;
+}
+
 export function useScrollReach(
   trackViewport?: (node: HTMLElement) => {
     measure(): void;
     disconnect(): void;
   },
+  overflow: "css" | "content" = "css",
 ): {
   props: { ref: RefCallback<HTMLElement>; tabIndex: 0 | undefined };
+  horizontal: boolean;
   vertical: boolean;
 } {
   const [reach, setReach] = useState({ horizontal: false, vertical: false });
@@ -25,13 +32,15 @@ export function useScrollReach(
         if (tracking) tracking.measure();
         else tracking = trackViewport?.(node);
 
-        const style = getComputedStyle(node);
+        // When the reader sets overflow from these measurements, the
+        // previous overflow style must not hide newly arriving content.
+        const style = overflow === "css" ? getComputedStyle(node) : null;
         const horizontal =
-          allowsScrolling(style.overflowX) &&
-          node.scrollWidth > node.clientWidth + 1;
+          (!style || allowsScrolling(style.overflowX)) &&
+          hasScrollRange(node.scrollWidth, node.clientWidth);
         const vertical =
-          allowsScrolling(style.overflowY) &&
-          node.scrollHeight > node.clientHeight + 1;
+          (!style || allowsScrolling(style.overflowY)) &&
+          hasScrollRange(node.scrollHeight, node.clientHeight);
         setReach((prev) =>
           prev.horizontal === horizontal && prev.vertical === vertical
             ? prev
@@ -73,7 +82,7 @@ export function useScrollReach(
         tracking?.disconnect();
       };
     },
-    [trackViewport],
+    [trackViewport, overflow],
   );
 
   return {
@@ -81,6 +90,7 @@ export function useScrollReach(
       ref,
       tabIndex: reach.horizontal || reach.vertical ? 0 : undefined,
     },
+    horizontal: reach.horizontal,
     vertical: reach.vertical,
   };
 }

@@ -18,11 +18,11 @@ export const Waiting = createContext<ReactNode>(null);
 export function deferred<P extends object>(load: () => Promise<ComponentType<P>>) {
   let arrived: ComponentType<P> | undefined;
   let ready: Promise<ComponentType<P>> | undefined;
-  const request = () => {
+  const request = (source = load) => {
     // Wake all waiting rows together. Separate imports can resolve on opposite
     // sides of the list's first measurement, even for the same module.
     ready ??= Promise.resolve()
-      .then(load)
+      .then(source)
       .then(
         (part) => (arrived = part),
         (error: unknown) => {
@@ -51,5 +51,5 @@ export function deferred<P extends object>(load: () => Promise<ComponentType<P>>
       </Waiting>
     );
   };
-  return Object.assign(Deferred, { request });
+  return Object.assign(Deferred, { request, loaded: () => arrived !== undefined });
 }

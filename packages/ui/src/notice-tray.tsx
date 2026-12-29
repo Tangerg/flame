@@ -226,11 +226,12 @@ function Message({ status, icon = Alert, action, children }: MessageProps) {
 
 export interface NoticeTrayItemProps extends MessageProps {
   shown?: boolean;
+  onFocusExit?(): void;
 }
 
-function Item({ shown = true, ...props }: NoticeTrayItemProps) {
+function Item({ shown = true, onFocusExit, ...props }: NoticeTrayItemProps) {
   return (
-    <Row shown={shown}>
+    <Row shown={shown} onFocusExit={onFocusExit}>
       <Message {...props} />
     </Row>
   );
