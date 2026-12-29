@@ -11,6 +11,8 @@ import {
   ItemStepper,
   JumpRail,
   LocationLinks,
+  PageChecklist,
+  usePageChecklist,
   PageLinks,
   PageOverview,
   PageStepper,
@@ -135,6 +137,53 @@ export function PageOverviewExample(props: LabExampleProps) {
           selected: copy.selected,
         }}
         onPageChange={stepper.onPageChange}
+      />
+    </div>
+  );
+}
+
+export function PageChecklistExample(props: LabExampleProps) {
+  const { locale, variant, observe } = props;
+  const copy = foundationMessages[locale];
+  const stepper = usePages(props);
+  const single = variant === views.onePage.id;
+  const unavailable = variant === views.unavailablePage.id;
+  const [selected, setSelected] = useState(single ? [] : unavailable ? [1] : [2, 3, 4, 7]);
+  const checklist = usePageChecklist({
+    page: stepper.page,
+    pages: single ? 1 : 12,
+    reviewed: new Set(single ? [] : [1, 2, 6, 8, 10]),
+    selected,
+    onPageChange: stepper.onPageChange,
+    onSelectionChange(pages) {
+      setSelected(pages);
+      observe("selected", pages.join(","));
+    },
+  });
+  return (
+    <div {...stylex.props(foundationStyles.stack)}>
+      <PageChecklist
+        checklist={checklist}
+        canAdd={!unavailable || stepper.page !== 1}
+        labels={{
+          ...stepper.labels,
+          overview: copy.overview,
+          pageLabel: (page) => pageName(locale, page),
+          reviewed: copy.reviewed,
+          selected: copy.selected,
+          include: (page, reviewed) =>
+            (reviewed ? copy.recheckPage : copy.checkPage).replace("{n}", String(page)),
+        }}
+      />
+      <PageChecklist.Summary
+        checklist={checklist}
+        locale={locale}
+        labels={{
+          pages: copy.checkedPages,
+          empty: copy.noCheckedPages,
+          selected: (ranges) => copy.pagesInReview.replace("{pages}", ranges),
+          next: (page) => copy.nextUncheckedPage.replace("{n}", String(page)),
+        }}
       />
     </div>
   );

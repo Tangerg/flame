@@ -825,15 +825,18 @@ export function Toolbar({
   label,
   actions,
   ref,
+  tabIndex,
 }: {
   children: ReactNode;
   label: string;
   actions?: ReactNode;
   ref?: Ref<HTMLDivElement>;
+  tabIndex?: -1;
 }) {
   return (
     <div
       ref={ref}
+      tabIndex={tabIndex}
       role="group"
       aria-label={label}
       {...stylex.props(styles.toolbar, !!actions && styles.toolbarWithActions)}

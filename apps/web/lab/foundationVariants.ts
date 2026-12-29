@@ -152,6 +152,11 @@ export const foundationViews = {
   summary: { id: "summary", title: { en: "Summary", "zh-CN": "摘要" } },
   running: { id: "running", title: { en: "In progress", "zh-CN": "进行中" } },
   multiple: { id: "multiple", title: { en: "Multiple selection", "zh-CN": "多选" } },
+  unavailablePage: {
+    id: "unavailable-page",
+    title: { en: "Unavailable page", "zh-CN": "当前页不可用" },
+  },
+  onePage: { id: "one-page", title: { en: "One page", "zh-CN": "单页" } },
   numbered: { id: "numbered", title: { en: "Number keys", "zh-CN": "数字键选择" } },
   paged: { id: "paged", title: { en: "Multiple questions", "zh-CN": "多道问题" } },
   minutes: { id: "minutes", title: { en: "Minutes", "zh-CN": "显示到分" } },

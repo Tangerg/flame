@@ -54,7 +54,7 @@ test("packed UI and icons work without the host or a StyleX compiler", async () 
       path.join(dir, "consumer.mjs"),
       `import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { ActivityGroup, ActivityLine, ActivityLink, ActivityText, Alert, AsyncContent, Button, CapacityButton, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, Facts, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Glance, GlanceRow, GlanceSection, Icon, ImageGrid, ImageViewport, InlineDiff, InlineLiteral, JumpRail, LatestButton, LiteralBlock, LiteralChange, MarkdownLabelsProvider, MessageField, MetricTrend, ArrivingText, NavGroup, NavRow, ViewLauncher, ViewMenu, ModeMenu, ToolButton, NoticeTray, DraftActions, DraftBox, Tabs, ViewTabs, UpdateFeed, StatusDot, NavList, FolderName, SplitView, FolderField, SecretField, ContextBar, FigureViewer, CellGrid, useCellGrid, cellAddress, cellBounds, cellInRange, FrameCanvas, ShortcutKeys, ShortcutList, shortcutLabel, BlockEditor, ColorPalette, AddressBar, RatingBar, RatingEditor, DateTimeField, useDateTimeField, InsertMenu, FileDrop, useFileDrop, FileField, ImportField, ToolStrip, AsyncImage, useAsyncImage, ConfirmButton, CodeField, SavedValueField, MissingValue, NumberMatrix, useLiveCount, useNumberMatrix, PassageReader, PatchPreview, PatchReader, Playback, Popover, ProgressBar, QuantityField, RangeField, useRangeField, ReadingBlock, readingViewport, useReadingState, RecordDisclosure, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, ScrollRegion, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, SkeletonForm, Slider, Stats, Steps, StepSummary, Switch, TableReader, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
+import { ActivityGroup, ActivityLine, ActivityLink, ActivityText, Alert, AsyncContent, Button, CapacityButton, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, Facts, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Glance, GlanceRow, GlanceSection, Icon, ImageGrid, ImageViewport, InlineDiff, InlineLiteral, JumpRail, LatestButton, LiteralBlock, LiteralChange, MarkdownLabelsProvider, MessageField, MetricTrend, ArrivingText, NavGroup, NavRow, ViewLauncher, ViewMenu, ModeMenu, ToolButton, NoticeTray, DraftActions, DraftBox, Tabs, ViewTabs, UpdateFeed, StatusDot, NavList, FolderName, SplitView, FolderField, SecretField, ContextBar, FigureViewer, CellGrid, useCellGrid, cellAddress, cellBounds, cellInRange, FrameCanvas, ShortcutKeys, ShortcutList, shortcutLabel, BlockEditor, ColorPalette, AddressBar, RatingBar, RatingEditor, DateTimeField, useDateTimeField, InsertMenu, FileDrop, useFileDrop, FileField, ImportField, ToolStrip, AsyncImage, useAsyncImage, ConfirmButton, CodeField, SavedValueField, PageChecklist, usePageChecklist, MissingValue, NumberMatrix, useLiveCount, useNumberMatrix, PassageReader, PatchPreview, PatchReader, Playback, Popover, ProgressBar, QuantityField, RangeField, useRangeField, ReadingBlock, readingViewport, useReadingState, RecordDisclosure, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, ScrollRegion, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, SkeletonForm, Slider, Stats, Steps, StepSummary, Switch, TableReader, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
 import { Brain, ThumbsUp, ThumbsDown } from '@flame/icons/react';
 import { MarkdownDocument } from './node_modules/@flame/ui/dist/markdown-renderer.js';
 import { providerDisplayName } from '@flame/ui/provider-labels';
@@ -415,6 +415,34 @@ assert.deepEqual(cellsSelected,{start:{row:4,column:2},end:{row:8,column:5}});
 assert.equal(cellInRange(cellsSelected,{row:8,column:5}),true);
 assert.equal(cellInRange(cellsSelected,{row:6,column:3}),true);
 assert.equal(cellInRange(cellsSelected,{row:9,column:4}),false);
+function CheckPages({page = 5, pages = 6, selected = [6, 4, 1], reviewed = [1, 2], canAdd = false}) {
+  const checklist = usePageChecklist({
+    page, pages, selected, reviewed: new Set(reviewed), onPageChange(){}, onSelectionChange(){}
+  });
+  return h('div', {},
+    h(PageChecklist, { checklist, canAdd, labels:{
+      page:'Preview', previous:'Previous', next:'Next page', overview:'Overview',
+      pageLabel:n=>'Page '+n, reviewed:'Reviewed', selected:'Marked',
+      include:(n,done)=>(done?'Recheck ':'Check ')+n
+    }}),
+    h(PageChecklist.Summary, { checklist, locale:'en', labels:{
+      pages:'Checked pages', empty:'Choose pages', selected:range=>'Marked '+range, next:n=>'Review next '+n
+    }})
+  );
+}
+const pageReview = props => renderToStaticMarkup(h(CheckPages, props));
+const waitingReview = pageReview({});
+assert.match(waitingReview,/Review next 3/);
+assert.match(waitingReview,/Check 5/);
+assert.match(waitingReview,/aria-checked="false"/);
+assert.match(waitingReview,/disabled/);
+assert.match(pageReview({page:1}),/Recheck 1/);
+assert.match(pageReview({page:1}),/aria-checked="true"/);
+assert.match(pageReview({selected:[4,3,2]}),/Marked 2–4/);
+assert.doesNotMatch(pageReview({selected:[3,4,6]}),/Review next/);
+const onePageReview = pageReview({page:1,pages:1,selected:[],reviewed:[]});
+assert.match(onePageReview,/Choose pages/);
+assert.doesNotMatch(onePageReview,/Review next|Overview|Next page/);
 function SheetExample({readOnly}){
   const grid=useCellGrid();
   return h(CellGrid, {

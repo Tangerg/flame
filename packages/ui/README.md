@@ -195,6 +195,7 @@ promise settles.
 | Cite from an exact text                              | `PassageReader`, and a `SelectionBar` for what can be done with the passage                           | The text, the passage and how its place is called                                       |
 | Turn the pages of a document                         | `PageStepper`                                                                                         | The page, how many there are and labels                                                 |
 | Move through named items in order                    | `ItemStepper` for adjacent items and a searchable list                                                | Stable keys in reading order, names, search terms and labels                            |
+| Pick document pages for review                       | `PageChecklist` with `usePageChecklist` and `PageChecklist.Summary`                                   | Current page, reviewed pages, selection and navigation labels                           |
 | Find a page during review                            | `PageOverview` beside `PageStepper`                                                                   | Current page, page count and separate sets for human reviews and draft selections       |
 | Read and edit a spreadsheet                          | `CellGrid` with `useCellGrid`                                                                         | Grid size, cell values, locks and edit commands                                         |
 | Move to a spreadsheet cell or range                  | `CellJump` next to the sheet switcher                                                                 | Selected address, labels and the workbook's navigation rules                            |
@@ -782,6 +783,14 @@ keyboard stops. When a focused row leaves the list, the next record takes focus
 or, at the end of the list, the previous one. `LocationLinks` shows up to three
 destinations directly. With more, the group label or a short summary opens a
 menu. `onOpen` receives the selected ID and the trigger after the menu closes.
+For a page-by-page review, share a `usePageChecklist` result between
+`PageChecklist` above the preview and `PageChecklist.Summary` near the
+review form. Pass one-based page numbers. Keep the pages already reviewed
+separate from the current selection. Set `canAdd` from the preview's
+readiness so removing a previous selection remains possible. The summary
+skips both sets and wraps at the end. Use `checklist.reveal` for links
+that should return focus to the page controls.
+
 Use `PageLinks` for numbered pages. It orders the pages, removes duplicates
 and summarizes ranges while keeping every page selectable.
 

@@ -2183,6 +2183,23 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationNavigation").then((module) => ({ default: module.PageOverviewExample })),
   },
   {
+    id: "page-checklist",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "PageChecklist", "zh-CN": "选页审阅 PageChecklist" },
+    summary: {
+      en: "Select pages and jump to the next page still waiting for review.",
+      "zh-CN": "选页，查看页码范围，跳到下一待审页。",
+    },
+    group: groups.navigation,
+    source: "packages/ui/src/page-checklist.tsx",
+    width: CONTROL_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.multiple, views.unavailablePage, views.onePage],
+    load: () =>
+      import("./foundationNavigation").then((module) => ({ default: module.PageChecklistExample })),
+  },
+  {
     id: "page-links",
     kind: "component",
     panel: "foundation",

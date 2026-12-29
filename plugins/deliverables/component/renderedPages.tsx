@@ -1,14 +1,11 @@
 import { ASSET_MIME } from "../contracts/media";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import { imageLabels, failureText, type Translate } from "@flame/component-sdk";
 import {
-  Button,
-  Checkbox,
-  PageOverview,
-  PageStepper,
-  pageRanges,
+  PageChecklist,
+  type PageChecklistState,
+  usePageChecklist,
   Notice,
-  bequeathFocus,
   Disclosure,
   AsyncImage,
   useAsyncImage,
@@ -16,12 +13,10 @@ import {
   CommentForm,
   FormField,
   Metadata,
-  RecordBody,
   RecordGroup,
   RecordMeta,
   RecordDisclosure,
   SegmentedControl,
-  Toolbar,
   imageSizeFromBytes,
 } from "@flame/ui";
 import { METHODS } from "../contracts/methods";
@@ -50,8 +45,7 @@ function ReviewForm({
   value,
   locale,
   blocked,
-  next,
-  onNext,
+  checklist,
   onEdit,
   onSave,
   t,
@@ -59,8 +53,7 @@ function ReviewForm({
   value: ReviewDraft;
   locale: string;
   blocked: boolean;
-  next?: number;
-  onNext(page: number): void;
+  checklist: PageChecklistState;
   onEdit(value: ReviewDraft): void;
   onSave(notes: string): void;
   t: Translate;
@@ -81,28 +74,16 @@ function ReviewForm({
       onValueChange={(notes) => onEdit({ ...value, notes })}
       onSubmit={onSave}
     >
-      <Toolbar
-        label={t("review.pages")}
-        actions={
-          next && (
-            <Button
-              type="button"
-              ref={bequeathFocus}
-              variant="ghost"
-              size="sm"
-              onClick={() => onNext(next)}
-            >
-              {t("review.next", { page: next })}
-            </Button>
-          )
-        }
-      >
-        <RecordBody>
-          {value.pages.length
-            ? t("review.selected", { pages: pageRanges(value.pages, locale) })
-            : t("review.pick")}
-        </RecordBody>
-      </Toolbar>
+      <PageChecklist.Summary
+        checklist={checklist}
+        locale={locale}
+        labels={{
+          pages: t("review.pages"),
+          empty: t("review.pick"),
+          selected: (pages) => t("review.selected", { pages }),
+          next: (page) => t("review.next", { page }),
+        }}
+      />
       <FormField label={t("review.verdict")}>
         <SegmentedControl
           value={value.verdict}
@@ -146,7 +127,6 @@ export function RenderedPages({
   const renderId = assessment.id;
   const entry = state.reviews.get(reviewKey(id, revision, renderId));
   const { draft } = entry;
-  const controls = useRef<HTMLElement>(null);
   const [open, setOpen] = useState(!!draft);
   const count = report.pages.length;
   const [initial] = useState(draft?.page ?? 1);
@@ -190,12 +170,6 @@ export function RenderedPages({
     verdict: draft?.verdict ?? "changes_requested",
     notes: draft?.notes ?? "",
   };
-  const included = new Set(value.pages);
-  const unreviewed = report.pages.filter(
-    ({ number }) =>
-      number !== page && !reviewed.has(number) && !included.has(number),
-  );
-  const next = unreviewed.find((entry) => entry.number > page) ?? unreviewed[0];
   const hasRenderErrors = report.checks.some(
     ({ severity }) => severity === "error",
   );
@@ -205,18 +179,28 @@ export function RenderedPages({
         ? next
         : undefined,
     );
-  const turn = (number: number) => {
-    if (number === page) return;
-    if (draft && !draft.pending) edit({ ...value, page: number });
-    onPageChange(number);
-  };
-  const reveal = (number: number) => {
-    turn(number);
-    controls.current?.focus();
-    controls.current?.scrollIntoView({ block: "start" });
-  };
+  const checklist = usePageChecklist({
+    page,
+    pages: count,
+    reviewed,
+    selected: value.pages,
+    onPageChange(number) {
+      if (number === page) return;
+      if (draft && !draft.pending) edit({ ...value, page: number });
+      onPageChange(number);
+    },
+    onSelectionChange(pages, checked) {
+      edit({ ...value, pages });
+      if (checked) setOpen(true);
+    },
+  });
   const checks = (
-    <Findings render={report} locale={locale} onPageChange={reveal} t={t} />
+    <Findings
+      render={report}
+      locale={locale}
+      onPageChange={checklist.reveal}
+      t={t}
+    />
   );
   return (
     <RecordGroup>
@@ -226,52 +210,21 @@ export function RenderedPages({
         </Notice>
       )}
       {count ? (
-        <RecordGroup
-          ref={controls}
-          aria-label={t("preview.pageLabel")}
-          tabIndex={-1}
-        >
-          <Toolbar label={t("preview.pageLabel")}>
-            <PageStepper
-              page={page}
-              pages={count}
-              onPageChange={turn}
-              labels={{
-                page: t("preview.pageLabel"),
-                previous: t("common.previousPage"),
-                next: t("common.nextPage"),
-              }}
-            />
-            <PageOverview
-              page={page}
-              pages={count}
-              reviewed={reviewed}
-              selected={included}
-              onPageChange={turn}
-              labels={{
-                open: t("review.overview"),
-                page: (page) => t("common.page", { page }),
-                reviewed: t("review.reviewedByPerson"),
-                selected: t("review.inDraft"),
-              }}
-            />
-            <Checkbox
-              checked={included.has(page)}
-              disabled={!included.has(page) && !image.ready}
-              onCheckedChange={(checked) => {
-                const pages = checked
-                  ? [...value.pages, page].sort((a, b) => a - b)
-                  : value.pages.filter((n) => n !== page);
-                edit({ ...value, pages });
-                if (checked) setOpen(true);
-              }}
-            >
-              {reviewed.has(page)
-                ? t("review.repeat", { page })
-                : t("review.include", { page })}
-            </Checkbox>
-          </Toolbar>
-        </RecordGroup>
+        <PageChecklist
+          checklist={checklist}
+          canAdd={image.ready}
+          labels={{
+            page: t("preview.pageLabel"),
+            previous: t("common.previousPage"),
+            next: t("common.nextPage"),
+            overview: t("review.overview"),
+            pageLabel: (page) => t("common.page", { page }),
+            reviewed: t("review.reviewedByPerson"),
+            selected: t("review.inDraft"),
+            include: (page, reviewed) =>
+              t(reviewed ? "review.repeat" : "review.include", { page }),
+          }}
+        />
       ) : (
         <Notice status="warning">{t("preview.empty")}</Notice>
       )}
@@ -309,8 +262,7 @@ export function RenderedPages({
             value={value}
             locale={locale}
             blocked={state.blocked}
-            next={next?.number}
-            onNext={reveal}
+            checklist={checklist}
             onEdit={edit}
             onSave={(notes) =>
               void state.run(

@@ -288,6 +288,12 @@ export {
 } from "./selection-bar";
 export { ItemStepper, PageStepper } from "./page-stepper";
 export { PageOverview } from "./page-overview";
+export {
+  PageChecklist,
+  usePageChecklist,
+  type PageChecklistOptions,
+  type PageChecklistState,
+} from "./page-checklist";
 export { ViewLauncher, type ViewLauncherProps } from "./view-launcher";
 export {
   ViewMenu,
