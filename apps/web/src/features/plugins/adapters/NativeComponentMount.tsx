@@ -1,8 +1,6 @@
 import {
   createContext,
-  useCallback,
   useContext,
-  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -14,6 +12,7 @@ import { bindComponent, mount, type Mounted } from "@frame/runtime/react";
 import type { Service } from "@frame/sdk";
 import type { ObjectRef, Use } from "@frame/runtime/browser";
 import { releaseComponent, trackComponentWork } from "./componentLifetime";
+import { componentTiming } from "./componentTiming";
 import { RpcCancellationError, type ComponentAccess } from "@flame/runtime-client";
 import type { HostComponent, HostContext } from "./componentContext";
 import type {
@@ -207,7 +206,6 @@ export function NativeComponentMount({
   const latestPlacement = useRef<Placement>(placement);
   const [failure, setFailure] = useState<{ error: unknown }>();
   const [stage, setStage] = useState<"opening" | "drawn" | "closed">("opening");
-  const onDrawn = useCallback(() => setStage("drawn"), []);
   useLayoutEffect(() => {
     latest.current = input;
     latestPlacement.current = placement;
@@ -235,8 +233,9 @@ export function NativeComponentMount({
     observer.observe(root, { childList: true, subtree: true });
     return () => observer.disconnect();
   }, []);
-  useEffect(() => {
-    // The same mount can receive new interaction permissions while its delegate opens.
+  useLayoutEffect(() => {
+    // Start the asynchronous acquisition at commit. The same mount can
+    // receive new interaction permissions while its delegate opens.
     const controller = new AbortController();
     const { signal } = controller;
     const ownedState: { value: typeof current.current } = { value: undefined };
@@ -269,6 +268,11 @@ export function NativeComponentMount({
         await releaseComponent(acquisition.use, acquisition.flush);
         return;
       }
+      const drawing = componentTiming();
+      const onDrawn = () => {
+        drawing?.("draw");
+        setStage("drawn");
+      };
       const projection: ContextProjection = {};
       const initial = latest.current;
       let rendered: Mounted<ComponentInput>;

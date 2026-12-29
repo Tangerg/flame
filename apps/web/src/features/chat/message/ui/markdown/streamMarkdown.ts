@@ -1,4 +1,4 @@
-import { markdownFences, type Fence } from "./markdownFences";
+import { markdownFences, openBodyEnd, type Fence } from "./markdownFences";
 import type { Element, Root } from "hast";
 import { rewriteTextNodes } from "./rewriteTextNodes";
 
@@ -45,12 +45,6 @@ export function tableColumnCount(row: string) {
     .replace(/\\./g, "_")
     .replace(/^\||\|$/g, "")
     .split("|").length;
-}
-
-function openBodyEnd(source: string, marker: string) {
-  const last = source.lastIndexOf("\n") + 1;
-  const tail = source.slice(last).trim();
-  return tail && marker.startsWith(tail) ? last : source.length;
 }
 
 // Markdown owns nesting. Offsets in the source index start at the line,
