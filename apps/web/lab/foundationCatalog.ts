@@ -1086,7 +1086,8 @@ export const foundationStories: readonly LabStory[] = [
     width: CONTROL_WIDTH,
     height: CONTROL_HEIGHT,
     variants: [views.menu, views.inline, views.row],
-    load: () => import("./foundationNote").then((module) => ({ default: module.CopyMenuExample })),
+    load: () =>
+      import("./foundationClipboard").then((module) => ({ default: module.CopyMenuExample })),
   },
   {
     id: "more-menu",
@@ -2489,6 +2490,23 @@ export const foundationStories: readonly LabStory[] = [
     height: READING_HEIGHT,
     variants: [views.plain, views.scrolling],
     load: () => import("./foundationData").then((module) => ({ default: module.TableExample })),
+  },
+  {
+    id: "value-table",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "ValueTable", "zh-CN": "数值表 ValueTable" },
+    summary: {
+      en: "Sort the crossings, then copy one row or the whole table in the order shown.",
+      "zh-CN": "调整渡轮班次的顺序，复制选中行或按当前顺序复制整表。",
+    },
+    group: groups.data,
+    source: "packages/ui/src/value-table.tsx",
+    width: READING_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.copyable, views.gaps, views.plain],
+    load: () =>
+      import("./foundationData").then((module) => ({ default: module.ValueTableExample })),
   },
   {
     id: "report-table",

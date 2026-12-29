@@ -422,6 +422,7 @@ export const fr = {
   "slides.frame.invalid": "Saisissez une position valide.",
   "slides.run": "Texte {{number}}",
   "slides.notes": "Notes de l’orateur {{number}}",
+  "slides.chart.missing": "Aucune valeur",
   "slides.chart.category": "Catégorie",
   "slides.chart.categoryNumber": "Catégorie {{number}}",
   "slides.chart.series": "Nom de la série {{number}}",

@@ -202,6 +202,7 @@ promise settles.
 | Edit numbers by row and column                       | `NumberMatrix` with `useNumberMatrix`                                                                 | The initial values, names, label limits and where to apply the edit                     |
 | Expand a table while reading                         | `TableReader`                                                                                         | Table markup, source text, labels and navigation                                        |
 | Copy a reading with its context                      | `Readout`                                                                                             | Formatted figures, units, comparison or sentence parts                                  |
+| Read, sort or copy rows of values                    | `ValueTable`                                                                                          | Stable row keys, scalar projections, controlled sort and selection                      |
 | Compare rows and open their details                  | `ReportTable`                                                                                         | Name, columns, details and an optional shared scale                                     |
 | Compare records                                      | `Table`, or `Facts` for one record's values                                                           | Row order, units, missing values and accessible labels                                  |
 | Show a note or reply within a record                 | `ReadingBlock`                                                                                        | A short accessible name and plain text or a rendered body                               |
@@ -1086,6 +1087,19 @@ revised names and finite numbers, preserving the difference between zero
 and an empty cell. On invalid input it returns `undefined` and marks the
 cells for correction. The form focuses the first error. Keep the same draft
 when a new revision arrives and pass `readOnly` until the editor reopens.
+
+Use `ValueTable` for rows of text and numbers. A column reads one
+formatted value per row. Null or undefined produces a named missing value.
+For a column of quantities that may also contain text, a `numeric` predicate
+keeps valid numbers aligned. Supply `sorting` to cycle from ascending to
+descending to input order. The caller compares original records so precise
+decimals and missing values keep their ordering rules. Selection follows a
+row key. Supply an `unnamedLabel` for a missing row heading.
+
+With `copy`, the heading menu copies the table or a visible selected row
+as Markdown. It preserves displayed values and order. Pass `source` to show
+field names and original row indices alongside the data. These references
+stay out of the copied table.
 
 Use `ReportTable` when each row opens more detail under its name. Supply a
 stable `rowKey` so an open detail follows its row when the order changes.

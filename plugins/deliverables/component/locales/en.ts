@@ -407,6 +407,7 @@ export const en = {
   "slides.frame.invalid": "Enter a valid position.",
   "slides.run": "Text {{number}}",
   "slides.notes": "Speaker notes {{number}}",
+  "slides.chart.missing": "No value",
   "slides.chart.category": "Category",
   "slides.chart.categoryNumber": "Category {{number}}",
   "slides.chart.series": "Series {{number}} name",

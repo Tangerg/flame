@@ -8,6 +8,7 @@ import type { createComponentImplementation } from "@a2ui/react";
 import type { ComponentApi, ComponentContext } from "@a2ui/web_core";
 import type { imageReader } from "./imageReader";
 import type { Translate } from "@flame/component-sdk";
+import type { ValueTableSort } from "@flame/ui";
 import type { trustedComponentApis } from "../contracts/catalog";
 import type { SurfaceBindings } from "../contracts/bindings";
 import type { InteractionController } from "./interactionController";
@@ -15,7 +16,7 @@ import type { InteractionController } from "./interactionController";
 type Preferences = {
   tab: number;
   expanded: boolean;
-  sort: { column: number; descending: boolean } | undefined;
+  sort: ValueTableSort | undefined;
 };
 
 export type ViewPreferences = Map<string, Partial<Preferences>>;

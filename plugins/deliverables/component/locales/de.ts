@@ -420,6 +420,7 @@ export const de = {
   "slides.frame.invalid": "Gib eine gültige Position ein.",
   "slides.run": "Text {{number}}",
   "slides.notes": "Notizen {{number}}",
+  "slides.chart.missing": "Kein Wert",
   "slides.chart.category": "Kategorie",
   "slides.chart.categoryNumber": "Kategorie {{number}}",
   "slides.chart.series": "Name der Reihe {{number}}",

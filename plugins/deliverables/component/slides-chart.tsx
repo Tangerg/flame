@@ -9,7 +9,7 @@ import {
   Notice,
   NumberMatrix,
   useNumberMatrix,
-  Table,
+  ValueTable,
   useFocusReturn,
 } from "@flame/ui";
 import { chartDataSchema, type ChartData } from "../contracts/content";
@@ -33,31 +33,27 @@ export function ChartFields({
   const mixed = chart.workbook === "mixed";
   return (
     <>
-      <Table label={t("changes.chart")} style={{ maxHeight: "16rem" }}>
-        <Table.Header>
-          <Table.Column isRowHeader>{t("slides.chart.category")}</Table.Column>
-          {data.series.map(({ name }, index) => (
-            <Table.Column numeric key={index}>
-              {name || t("slides.chart.series", { number: index + 1 })}
-            </Table.Column>
-          ))}
-        </Table.Header>
-        <Table.Body>
-          {data.categories.map((category, point) => (
-            <Table.Row key={point}>
-              <Table.RowHeader>
-                {category ||
-                  t("slides.chart.categoryNumber", { number: point + 1 })}
-              </Table.RowHeader>
-              {data.series.map(({ values }, index) => (
-                <Table.Cell numeric key={index}>
-                  {values[point] ?? "–"}
-                </Table.Cell>
-              ))}
-            </Table.Row>
-          ))}
-        </Table.Body>
-      </Table>
+      <ValueTable
+        label={t("changes.chart")}
+        style={{ maxHeight: "16rem" }}
+        rows={data.categories.map((_, point) => point)}
+        rowKey={String}
+        missingLabel={t("slides.chart.missing")}
+        columns={[
+          {
+            label: t("slides.chart.category"),
+            isRowHeader: true,
+            value: (point) =>
+              data.categories[point] ||
+              t("slides.chart.categoryNumber", { number: point + 1 }),
+          },
+          ...data.series.map(({ name, values }, index) => ({
+            label: name || t("slides.chart.series", { number: index + 1 }),
+            numeric: true,
+            value: (point: number) => values[point],
+          })),
+        ]}
+      />
       {mixed ? (
         <Callout kind="note">{t("slides.chart.mixed")}</Callout>
       ) : (

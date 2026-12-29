@@ -403,6 +403,7 @@ export const ko = {
   "slides.frame.invalid": "올바른 위치를 입력하세요.",
   "slides.run": "텍스트 {{number}}",
   "slides.notes": "발표자 노트 {{number}}",
+  "slides.chart.missing": "값 없음",
   "slides.chart.category": "범주",
   "slides.chart.categoryNumber": "범주 {{number}}",
   "slides.chart.series": "계열 {{number}} 이름",

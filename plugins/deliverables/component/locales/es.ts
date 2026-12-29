@@ -416,6 +416,7 @@ export const es = {
   "slides.frame.invalid": "Indica una posición válida.",
   "slides.run": "Texto {{number}}",
   "slides.notes": "Notas del orador {{number}}",
+  "slides.chart.missing": "Sin valor",
   "slides.chart.category": "Categoría",
   "slides.chart.categoryNumber": "Categoría {{number}}",
   "slides.chart.series": "Nombre de la serie {{number}}",

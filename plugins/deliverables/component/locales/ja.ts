@@ -405,6 +405,7 @@ export const ja = {
   "slides.frame.invalid": "有効な位置を入力してください。",
   "slides.run": "テキスト {{number}}",
   "slides.notes": "ノート {{number}}",
+  "slides.chart.missing": "値なし",
   "slides.chart.category": "項目",
   "slides.chart.categoryNumber": "項目 {{number}}",
   "slides.chart.series": "系列 {{number}} の名前",

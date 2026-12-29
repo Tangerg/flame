@@ -1,6 +1,9 @@
 import { useState } from "react";
 import { createTranslator } from "@flame/component-sdk";
 import {
+  ValueTable,
+  type ValueTableSort,
+  MoreMenu,
   CellGrid,
   cellAddress,
   Facts,
@@ -14,6 +17,7 @@ import {
   useCellGrid,
   useTableSort,
 } from "@flame/ui";
+import { CopyFeedback } from "./foundationClipboard";
 import { foundationMessages } from "./foundationMessages";
 import { foundationViews as views } from "./foundationVariants";
 import type { LabExampleProps } from "./story";
@@ -151,6 +155,93 @@ export function StatsExample({ locale, variant }: LabExampleProps) {
         [copy.luggage, incomplete ? <MissingValue label={copy.noReading} /> : number.format(7620)],
       ]}
     />
+  );
+}
+
+export function ValueTableExample({ variant, locale, observe }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const [order, setOrder] = useState<ValueTableSort>();
+  const [selected, select] = useState<string | undefined>("2");
+  const [sources, inspect] = useState(false);
+  const plain = variant === views.plain.id;
+  const rows = [
+    ["05:45", 37, 6],
+    ["06:30", 0, 0],
+    [variant === views.gaps.id ? undefined : "08:10", undefined, 13],
+    ["10:20", 65, 8],
+  ].map((cells, i) => ({ cells, id: String(i + 1) }));
+  const fields = ["time", "passengers", "bikes"] as const;
+  return (
+    <CopyFeedback locale={locale} observe={observe}>
+      <ValueTable<(typeof rows)[number]>
+        label={copy.ferryTraffic}
+        rows={rows}
+        rowKey={(row) => row.id}
+        missingLabel={copy.noReading}
+        columns={fields.map((field, i) => ({
+          label: copy[field],
+          field,
+          isRowHeader: i === 0,
+          numeric: i > 0,
+          value: (row) => row.cells[i],
+        }))}
+        sorting={
+          plain
+            ? undefined
+            : {
+                value: order,
+                onChange: setOrder,
+                compare(left, right, { column, descending }) {
+                  const a = left.cells[column],
+                    b = right.cells[column];
+                  if (a === undefined || b === undefined)
+                    return Number(a === undefined) - Number(b === undefined);
+                  const delta =
+                    typeof a === "number" && typeof b === "number"
+                      ? a - b
+                      : String(a).localeCompare(String(b), locale);
+                  return descending ? -delta : delta;
+                },
+              }
+        }
+        selection={
+          plain
+            ? undefined
+            : {
+                value: selected,
+                onChange: (key) => {
+                  select(key);
+                  observe("select", key ?? null);
+                },
+                unnamedLabel: (number) => copy.tableSelectRow.replace("{number}", String(number)),
+              }
+        }
+        copy={
+          plain
+            ? undefined
+            : {
+                label: copy.more,
+                table: copy.tableCopy,
+                row: copy.tableCopyRow,
+                actions: (
+                  <MoreMenu.Item
+                    label={sources ? copy.tableHideSource : copy.tableSource}
+                    onClick={() => inspect(!sources)}
+                  />
+                ),
+              }
+        }
+        source={
+          sources
+            ? {
+                label: copy.tableIndex,
+                index: (row) => row.id,
+                details: <InlineLiteral>crossings.csv</InlineLiteral>,
+              }
+            : undefined
+        }
+      />
+    </CopyFeedback>
   );
 }
 

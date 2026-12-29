@@ -378,6 +378,7 @@ export const zh = {
   "slides.frame.invalid": "请输入有效的位置。",
   "slides.run": "文本 {{number}}",
   "slides.notes": "演讲者备注 {{number}}",
+  "slides.chart.missing": "无值",
   "slides.chart.category": "类别",
   "slides.chart.categoryNumber": "类别 {{number}}",
   "slides.chart.series": "系列 {{number}} 名称",

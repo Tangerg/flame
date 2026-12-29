@@ -380,6 +380,7 @@ export const zhTW = {
   "slides.frame.invalid": "請輸入有效的位置。",
   "slides.run": "文字 {{number}}",
   "slides.notes": "演講者備忘稿 {{number}}",
+  "slides.chart.missing": "無值",
   "slides.chart.category": "類別",
   "slides.chart.categoryNumber": "類別 {{number}}",
   "slides.chart.series": "數列 {{number}} 名稱",

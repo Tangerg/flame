@@ -3,15 +3,7 @@ import { useSignalValue } from "@a2ui/react";
 import * as token from "@flame/ui/tokens.stylex";
 import type { ComponentContext, Signal } from "@a2ui/web_core";
 import { isJSONObject, isJSONNumber } from "@frame/sdk/json";
-import {
-  CopyMenu,
-  Button,
-  MoreMenu,
-  RecordHeading,
-  Metadata,
-  MissingValue,
-  Table,
-} from "@flame/ui";
+import { ValueTable, Button, MoreMenu, Metadata } from "@flame/ui";
 import type { TableColumnKind } from "../contracts/catalog";
 import { quantity } from "../contracts/quantities";
 import {
@@ -315,7 +307,6 @@ export function DataTable(
 ) {
   const { label, rows: records, columns, source, selected, onSelect } = props;
   const { t } = useDisplay();
-  const indexLabel = source?.details ? t("data.index") : undefined;
   const [sort, setSort] = usePreference(props.context, "sort", undefined);
   if (!records.length) return <EmptyRows label={label} />;
   const rows = records.map(({ get, id, index, source }) => ({
@@ -334,148 +325,57 @@ export function DataTable(
       .filter((value) => valueText(value) !== undefined);
     return present.length > 0 && present.every(isJSONNumber);
   });
-  if (sort) {
-    rows.sort((a, b) =>
-      compareCells(
-        a.values[sort.column],
-        b.values[sort.column],
-        !!numericColumns[sort.column],
-        sort.descending,
-      ),
-    );
-  }
-  // The first cell also selects its row, which takes that row's name.
-  const namesRow = (column: number) =>
-    columns[column]?.kind === "rowHeader" || (column === 0 && !!onSelect);
-  const selectedRow = selected
-    ? rows.find((row) => row.id === selected)
-    : undefined;
-  const actions = t("data.actions", { label });
-  function markdown(ordered: typeof rows) {
-    return [
-      markdownRow(columns.map(({ label }) => label)),
-      markdownRow(columns.map(() => "---")),
-      ...ordered.map(({ values }) =>
-        markdownRow(values.map((value) => valueText(value) ?? "—")),
-      ),
-    ].join("\n");
-  }
   return (
-    <>
-      <RecordHeading
-        title={label}
-        actions={
-          <MoreMenu label={actions}>
-            <CopyMenu.Item
-              label={t("data.copyTable")}
-              material={() => markdown(rows)}
-            />
-            {selectedRow && (
-              <CopyMenu.Item
-                label={t("data.copyRow")}
-                material={() => markdown([selectedRow])}
-              />
-            )}
-            {source && (
-              <MoreMenu.Item
-                label={t(source.details ? "data.hideSource" : "data.source")}
-                onClick={source.toggle}
-              />
-            )}
-          </MoreMenu>
-        }
-      />
-      {source?.details}
-      <Table label={label} style={{ maxHeight: "24rem" }}>
-        <Table.Header>
-          {columns.map(({ label, field }, i) => (
-            <Table.Column
-              key={i}
-              numeric={numericColumns[i] && !namesRow(i)}
-              isRowHeader={namesRow(i)}
-              sort={
-                sort?.column === i
-                  ? sort.descending
-                    ? "descending"
-                    : "ascending"
-                  : undefined
-              }
-              onSort={() =>
-                setSort(
-                  sort?.column !== i
-                    ? { column: i, descending: false }
-                    : sort.descending
-                      ? undefined
-                      : { column: i, descending: true },
-                )
-              }
-            >
-              <span>
-                {label}
-                {indexLabel && (
-                  <>
-                    <br />
-                    <code>{field}</code>
-                  </>
-                )}
-              </span>
-            </Table.Column>
-          ))}
-          {indexLabel && <Table.Column numeric>{indexLabel}</Table.Column>}
-        </Table.Header>
-        <Table.Body>
-          {rows.map(({ values, index, id, source }, position) => (
-            <Table.Row
-              key={id ?? index}
-              selected={id !== undefined && id === selected}
-              onSelectedChange={
-                onSelect && id !== undefined
-                  ? (next) => onSelect(next ? id : "")
-                  : undefined
-              }
-            >
-              {values.map((value, j) => {
-                const content = valueText(value);
-                const cell = content ?? (
-                  <MissingValue label={t("data.missing")} />
-                );
-                return namesRow(j) ? (
-                  <Table.RowHeader
-                    key={j}
-                    aria-label={
-                      id && content === undefined
-                        ? t("data.selectRow", { number: position + 1 })
-                        : undefined
-                    }
-                  >
-                    {cell}
-                  </Table.RowHeader>
-                ) : (
-                  <Table.Cell
-                    key={j}
-                    numeric={
-                      numericColumns[j] &&
-                      (content === undefined || quantity(value) !== undefined)
-                    }
-                  >
-                    {cell}
-                  </Table.Cell>
-                );
-              })}
-              {indexLabel && <Table.Cell numeric>{source}</Table.Cell>}
-            </Table.Row>
-          ))}
-        </Table.Body>
-      </Table>
-    </>
+    <ValueTable<(typeof rows)[number]>
+      label={label}
+      rows={rows}
+      rowKey={(row) => row.id ?? String(row.index)}
+      style={{ maxHeight: "24rem" }}
+      columns={columns.map(({ label, field, kind }, i) => ({
+        label,
+        field,
+        isRowHeader: kind === "rowHeader",
+        numeric:
+          numericColumns[i] && ((row) => quantity(row.values[i]) !== undefined),
+        value: (row) => valueText(row.values[i]),
+      }))}
+      missingLabel={t("data.missing")}
+      sorting={{
+        value: sort,
+        onChange: setSort,
+        compare: (a, b, { column, descending }) =>
+          compareCells(
+            a.values[column],
+            b.values[column],
+            !!numericColumns[column],
+            descending,
+          ),
+      }}
+      selection={{
+        value: selected,
+        onChange: onSelect && ((id) => onSelect(id ?? "")),
+        unnamedLabel: (number) => t("data.selectRow", { number }),
+      }}
+      copy={{
+        label: t("data.actions", { label }),
+        table: t("data.copyTable"),
+        row: t("data.copyRow"),
+        actions: source && (
+          <MoreMenu.Item
+            label={t(source.details ? "data.hideSource" : "data.source")}
+            onClick={source.toggle}
+          />
+        ),
+      }}
+      source={
+        source?.details
+          ? {
+              label: t("data.index"),
+              details: source.details,
+              index: (row) => row.source,
+            }
+          : undefined
+      }
+    />
   );
-}
-
-function markdownRow(values: string[]) {
-  const cells = values.map((value) =>
-    value
-      .replace(/([\\|\x60*_~<>\[\]&])/g, "\\$1")
-      .replace(/\r\n?|\n/g, "<br>"),
-  );
-  return "| " + cells.join(" | ") + " |";
 }

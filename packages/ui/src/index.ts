@@ -545,6 +545,11 @@ export {
 } from "./table";
 export { SwitchMatrix, type SwitchMatrixProps } from "./switch-matrix";
 export { ReportTable, type ReportTableProps } from "./report-table";
+export {
+  ValueTable,
+  type ValueTableProps,
+  type ValueTableSort,
+} from "./value-table";
 export { TableReader, type TableReaderProps } from "./table-reader";
 export {
   NumberMatrix,
