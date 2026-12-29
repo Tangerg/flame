@@ -89,13 +89,10 @@ func (r *registry) cancellationLocked(id, rootID identity.RunID) *Cancellation {
 	return r.cancellations[rootID]
 }
 
-func (r *registry) cancellation(id, rootID identity.RunID) (reason string, canceling bool) {
+func (r *registry) cancellation(id, rootID identity.RunID) *Cancellation {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if stop := r.cancellationLocked(id, rootID); stop != nil {
-		return stop.reason, true
-	}
-	return "", false
+	return r.cancellationLocked(id, rootID)
 }
 
 type ControlState struct {

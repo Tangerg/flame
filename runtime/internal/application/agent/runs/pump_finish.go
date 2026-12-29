@@ -72,7 +72,10 @@ func (s *segmentPump) synthesizeRoute(ctx context.Context, route *executorRoute)
 	if route == s.routes.root && s.deferredRootTerminal != nil {
 		reductions, err = next.reduce(s.deferredRootTerminal)
 	} else {
-		reason, _ := s.segments.registry.cancellation(route.runID, s.spec.RunID)
+		var reason string
+		if stop := s.segments.registry.cancellation(route.runID, s.spec.RunID); stop != nil {
+			reason = stop.reason
+		}
 		reductions, err = next.synthesizeTerminal(reason)
 	}
 	if err != nil {

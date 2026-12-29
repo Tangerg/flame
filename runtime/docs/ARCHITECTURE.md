@@ -130,6 +130,14 @@ utility result still settles its original charge, with no authority to
 repopulate the retired history.
 
 An execution fact produces a transient preview or at most one durable write.
+Once the executor hands a write to its Segment observer, only the observer
+can settle it. The executor waits for the receipt while the observer is
+attached, even when the caller stops. A committed start still needs an end.
+Before authorizing dispatch the Segment checks the Run's stop registration,
+which can precede delivery to Scope. A pending stop holds the call until
+Scope withdraws it. Returning a refusal first could end the Run as failed.
+The call closes without invoking the model, running the Tool or creating a child.
+
 When a write carries a Run, its state selects the operation. A running Run
 advances progress with its receipt, a waiting Run belongs to the tree barrier,
 and a finished Run closes its segment. Catalog and view invalidations follow

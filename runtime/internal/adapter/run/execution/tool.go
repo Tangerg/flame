@@ -107,7 +107,7 @@ func refused(reason string) error {
 // neverRan refuses a call that a fault or a stop kept from starting. What the
 // cause asserts about its own operation says nothing about the Tool.
 func neverRan(ctx context.Context, cause error) error {
-	if ctx.Err() != nil {
+	if ctx.Err() != nil || errors.Is(cause, runs.ErrRunStopping) {
 		return refused("the call was stopped before it ran")
 	}
 	return refused("the call did not run: " + run.Diagnostic(cause))
@@ -191,15 +191,23 @@ func (o *observedInteractionTool) capture(call toolDispatch, prepared preparedCa
 	return capture
 }
 
+func (i *interactionSession) commitToolStart(ctx context.Context, member runs.ExecutorMember, start runs.ExecutionFact) (identity.ItemID, error) {
+	admission, err := i.publishFact(ctx, member, start)
+	if err != nil {
+		return identity.ItemID{}, err
+	}
+	return admission.ToolItem, admission.AwaitDispatch(ctx)
+}
+
 func (o *observedInteractionTool) publishStart(ctx context.Context, member runs.ExecutorMember, capture toolCallCapture) (identity.ItemID, error) {
 	if capture.Receipt == nil {
-		return o.session.publishFact(ctx, member, capture.Start)
+		return o.session.commitToolStart(ctx, member, capture.Start)
 	}
 	started, err := o.recoverableStart(ctx, capture.Start)
 	if err != nil {
 		return identity.ItemID{}, err
 	}
-	return o.session.publishFact(ctx, member, started)
+	return o.session.commitToolStart(ctx, member, started)
 }
 
 // recoverableStart adds what a later Runtime needs to ask the original source
@@ -240,6 +248,9 @@ func (o *observedInteractionTool) perform(ctx context.Context, call toolDispatch
 }
 
 func (o *observedInteractionTool) run(ctx context.Context, admitted toolcontract.Invocation) (toolcontract.Result, error) {
+	if err := ctx.Err(); err != nil {
+		return toolcontract.Result{}, neverRan(ctx, err)
+	}
 	result, err := o.inner.Call(ctx, admitted)
 	if stopped := ctx.Err(); stopped != nil && errors.Is(err, stopped) && o.contract.Effect() == toolcontract.EffectSafe {
 		// A Tool that changes nothing left nothing else to report.

@@ -64,8 +64,7 @@ type interruptBoundary struct {
 }
 
 func (r *runTreeOwner) canceling() bool {
-	_, canceling := r.registry.cancellation(r.rootRunID, r.rootRunID)
-	return canceling
+	return r.registry.cancellation(r.rootRunID, r.rootRunID) != nil
 }
 
 // After a failed activation the pump still owns the terminal projection.

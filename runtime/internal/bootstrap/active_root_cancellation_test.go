@@ -2,14 +2,21 @@ package bootstrap
 
 import (
 	"context"
+	"errors"
+	"os"
+	"path/filepath"
 	"reflect"
 	"sync"
+	"sync/atomic"
 	"testing"
 
+	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/sdk/go/identity"
+	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	scoperun "github.com/Tangerg/scope/agent/run"
@@ -32,6 +39,132 @@ func holdModelOnStop(started, stopped chan<- struct{}, finish <-chan struct{}) c
 		<-finish
 		return nil, &invocation.Failure{Kind: invocation.FailureNotExecuted, Cause: ctx.Err()}
 	})
+}
+
+// The model is resolved again for dispatch. That context observes the stop
+// before the provider has been called, while the input commit is still pending.
+type dispatchProvider struct {
+	modelProviders
+	last atomic.Pointer[context.Context]
+}
+
+func (p *dispatchProvider) ResolveChat(ctx context.Context, selection flamemodel.Selection) (modeladapter.Chat, error) {
+	p.last.Store(&ctx)
+	return p.modelProviders.ResolveChat(ctx, selection)
+}
+
+func TestStopDuringCallAdmission(t *testing.T) {
+	const modelStart = "AFTER UPDATE OF applied_call_id ON session_inputs WHEN NEW.applied_call_id IS NOT NULL"
+	const toolStart = "AFTER INSERT ON tool_invocations WHEN NEW.state = 'started'"
+	for _, test := range []struct {
+		name string
+		call chat.ToolCall
+	}{
+		{name: "model"},
+		{name: "shell", call: shellCall("printf ran > effect", false)},
+		{name: "delegate", call: chat.ToolCall{
+			Name: "delegate_task", Arguments: `{"summary":"A","instructions":"child work A"}`,
+		}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			if !runCancellationFixture(t) {
+				return
+			}
+			home, work := t.TempDir(), t.TempDir()
+			t.Setenv("FLAME_HOME", home)
+			trigger := modelStart
+			var expected int64
+			if test.call.Name != "" {
+				trigger, expected = toolStart, 1
+			}
+			stores, committed, release := holdCommitReply(t, home, trigger)
+			defer release()
+			var calls atomic.Int64
+			model := chat.ModelFunc(func(ctx context.Context, _ *chat.Request) (*chat.Response, error) {
+				if calls.Add(1) > expected {
+					t.Error("the model received a canceled dispatch")
+					return nil, &invocation.Failure{Kind: invocation.FailureNotExecuted, Cause: context.Canceled}
+				}
+				call := test.call
+				call.ID = "first"
+				return toolCallResponse(call), nil
+			})
+			cfg := protocolRuntimeConfig(t, stores, model)
+			cfg.approvalMode = approval.ModeYolo
+			providers := &dispatchProvider{modelProviders: cfg.modelProviders}
+			cfg.modelProviders = providers
+			host, api := buildProtocolRuntime(t, cfg)
+			ctx := t.Context()
+			session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
+				SessionDestination: protocol.SessionDestination{WorkspaceID: testWorkspaceID(t, api, work)},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			started, events, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "stop before dispatch"}}, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			waitForSignal(t, committed, "the call start commit")
+			request := cancelRequest(t, api, started.RunID, activeRootCancelReason)
+			reply, err := stopRun(ctx, host, request, acceptedStop(activeRootCancelKey))
+			requireStopRequested(t, reply, err, started.RunID)
+			if trigger == modelStart {
+				dispatch := *providers.last.Load()
+				waitForSignal(t, dispatch.Done(), "the cancellation reaching the dispatch")
+			}
+			get := getRunRequest(t, api, started.RunID)
+			stopping, err := api.query[*protocol.RunDetail](ctx, "runs.get", get)
+			if err != nil || !stopping.Run.Stopping || stopping.Run.Outcome != nil {
+				t.Fatalf("stop before the commit reply: %+v, %v", stopping, err)
+			}
+			release()
+			awaitBoundary(t, events, "the stopped Run")
+			final, err := api.query[*protocol.RunDetail](ctx, "runs.get", get)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if outcome := final.Run.Outcome; outcome == nil || outcome.Kind != runoutcome.Canceled || outcome.LossReason != "" {
+				t.Fatalf("stop during admission ended with %+v", outcome)
+			}
+			if final.Run.Usage.Calls != expected || calls.Load() != expected {
+				t.Fatalf("model calls recorded %d, received %d, want %d", final.Run.Usage.Calls, calls.Load(), expected)
+			}
+			reply, err = stopRun(ctx, host, request, stopKey(activeRootCancelKey))
+			requireStopEnded(t, reply, err, started.RunID, runoutcome.Canceled, request.Reason)
+			if trigger != toolStart {
+				return
+			}
+			page, err := api.query[*protocol.ItemPage](ctx, "items.list", protocol.ListItemsRequest{
+				SessionKey: session.Key(), RunID: started.RunID, Order: protocol.ItemOrderAsc,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			found := 0
+			for _, entry := range page.Data {
+				if entry.Body.Type != protocol.BodyTool {
+					continue
+				}
+				found++
+				if entry.State != protocol.ItemCanceled || entry.Body.Problem == nil ||
+					entry.Body.Problem.Code != protocol.ProblemToolCanceled ||
+					len(entry.Body.Effects) != 0 || len(entry.Body.ChildIDs) != 0 {
+					t.Errorf("expected a canceled call without effects: %+v", entry)
+				}
+			}
+			if found != 1 {
+				t.Errorf("got %d tool calls, want one cancellation", found)
+			}
+			if _, err := os.Stat(filepath.Join(work, "effect")); !errors.Is(err, os.ErrNotExist) {
+				t.Fatalf("the stopped tool wrote to the workspace: %v", err)
+			}
+			listed, err := api.query[*protocol.Page[protocol.Run]](ctx, "runs.list", protocol.ListRunsRequest{SessionID: session.ID, IncludeChildren: true})
+			if err != nil || len(listed.Data) != 1 {
+				t.Fatalf("the stopped call started a child: %+v, %v", listed, err)
+			}
+		})
+	}
 }
 
 func TestLaterStopOfARunningRootJoinsTheFirst(t *testing.T) {

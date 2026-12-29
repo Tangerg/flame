@@ -16,7 +16,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/keylock"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
-	"github.com/Tangerg/flame/sdk/go/identity"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 
 	scoperun "github.com/Tangerg/scope/agent/run"
@@ -270,12 +269,11 @@ func (i *interactionSession) commitFact(ctx context.Context, member runs.Executo
 	return err
 }
 
-// publishFact returns the Item of the Tool call that the fact starts.
 func (i *interactionSession) publishFact(
 	ctx context.Context,
 	member runs.ExecutorMember,
 	fact runs.ExecutionFact,
-) (identity.ItemID, error) {
+) (runs.CallAdmission, error) {
 	owner := i.lifetime.execution
 	switch fact.(type) {
 	case runs.ModelCallCompleted, runs.ModelCallFailed, runs.ToolResultCommitted, runs.ExecutionTreeSettled,
@@ -283,14 +281,14 @@ func (i *interactionSession) publishFact(
 		owner = i.lifetime.releasing
 	}
 	if err := ctx.Err(); err != nil {
-		return identity.ItemID{}, err
+		return runs.CallAdmission{}, err
 	}
 	if err := owner.Err(); err != nil {
-		return identity.ItemID{}, err
+		return runs.CallAdmission{}, err
 	}
 	observer := i.state.observationContext()
 	if observer == nil {
-		return identity.ItemID{}, errInteractionReleased
+		return runs.CallAdmission{}, errInteractionReleased
 	}
 	bound, cancel := context.WithCancel(ctx)
 	stop := context.AfterFunc(owner, cancel)
@@ -303,16 +301,16 @@ func (i *interactionSession) publishFact(
 	if observer.Err() != nil {
 		cancel()
 	}
-	ctx = bound
-	commit, receipt, err := runs.NewExecutionFactCommit(fact)
+	event, receipt, err := runs.NewExecutionFactEvent(member, fact)
 	if err != nil {
-		return identity.ItemID{}, err
+		return runs.CallAdmission{}, err
 	}
-	event := runs.ExecutorEvent{Member: member, Payload: commit}
-	if err := i.lifetime.sendAuthoritative(ctx, event); err != nil {
-		return identity.ItemID{}, err
+	if err := i.lifetime.sendAuthoritative(bound, event); err != nil {
+		return runs.CallAdmission{}, err
 	}
-	return receipt.Await(ctx)
+	// After handoff the observer owns the write. A stop can cancel the
+	// caller while it still needs the receipt to settle a committed start.
+	return receipt.Await(observer)
 }
 
 func (i *interactionSession) await() {

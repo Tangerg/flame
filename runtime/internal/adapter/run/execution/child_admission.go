@@ -72,7 +72,7 @@ func (i *interactionSession) admitDelegateChild(ctx context.Context, admission s
 
 func (i *interactionSession) reserveChildRun(ctx context.Context, managed *managedDelegateCall, relation scoperun.ProcessID) (runs.ChildRunBinding, error) {
 	parent := i.executorMember(managed.identity.parentID)
-	if err := i.commitFact(ctx, parent, managed.toolStart()); err != nil {
+	if _, err := i.commitToolStart(ctx, parent, managed.toolStart()); err != nil {
 		return runs.ChildRunBinding{}, fmt.Errorf("execution: commit Delegate call start: %w", err)
 	}
 	member := runs.ExecutorMember{

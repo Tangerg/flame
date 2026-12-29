@@ -65,8 +65,8 @@ func (s *segmentPump) run() {
 
 func refuseAfterFinish(payload executorPayload) {
 	switch pending := payload.(type) {
-	case ExecutionFactCommit:
-		pending.Complete(ErrRunFinished)
+	case executionFactCommit:
+		pending.complete(CallAdmission{}, ErrRunFinished)
 	case ChildRunReservationRequest:
 		if claimed, ok := pending.claim(); ok {
 			claimed.refuse(ErrRunFinished)
@@ -76,19 +76,13 @@ func refuseAfterFinish(payload executorPayload) {
 
 // A rejected write still yields the executor's settlement; stopping here would
 // tear down the only source able to report it.
-func (s *segmentPump) commitAuthoritative(member ExecutorMember, commit ExecutionFactCommit) bool {
-	if err := commit.validate(); err != nil {
-		commit.Complete(err)
-		s.fail(err)
-		return false
-	}
-	fact := commit.fact
-	err := s.handleAuthoritativeFact(member, commit)
-	commit.Complete(err)
+func (s *segmentPump) commitAuthoritative(member ExecutorMember, commit executionFactCommit) bool {
+	admission, err := s.handleAuthoritativeFact(member, commit.fact)
+	commit.complete(admission, err)
 	if err == nil && s.routes.root.boundary.closed() {
 		// Scope still has to acknowledge its Exit append and close the
 		// stream before the Run owner can release that writer.
-		_, settlingTree := fact.(ExecutionTreeSettled)
+		_, settlingTree := commit.fact.(ExecutionTreeSettled)
 		return settlingTree
 	}
 	return true
@@ -108,7 +102,7 @@ func (s *segmentPump) processEvent(event ExecutorEvent) bool {
 		s.fail(err)
 		return false
 	}
-	if commit, authoritative := event.Payload.(ExecutionFactCommit); authoritative {
+	if commit, authoritative := event.Payload.(executionFactCommit); authoritative {
 		return s.commitAuthoritative(event.Member, commit)
 	}
 	if barrier, interrupted := event.Payload.(TreeInterrupted); interrupted {
@@ -210,47 +204,53 @@ func (s *segmentPump) authoritativeRoute(member ExecutorMember, fact ExecutionFa
 	return route, nil
 }
 
-func (s *segmentPump) handleAuthoritativeFact(member ExecutorMember, commit ExecutionFactCommit) error {
-	fact := commit.fact
+func (s *segmentPump) handleAuthoritativeFact(member ExecutorMember, fact ExecutionFact) (CallAdmission, error) {
+	var admission CallAdmission
 	if tree, ok := fact.(ExecutionTreeSettled); ok {
-		return s.commitExecutionTree(tree)
+		return admission, s.commitExecutionTree(tree)
 	}
 	route, err := s.authoritativeRoute(member, fact)
 	if err != nil {
-		return err
+		return admission, err
 	}
 	if engineEventEndsSegment(fact) {
 		if route == s.routes.root && s.routes.unfinishedCount() > 1 {
-			return errors.New("runs: authoritative root terminal precedes children")
+			return admission, errors.New("runs: authoritative root terminal precedes children")
 		}
 		_, err := s.projectFact(route, fact)
-		return err
+		return admission, err
 	}
 	speculative := route.reducer.clone()
 	batch, err := speculative.reduce(fact)
 	if err != nil {
-		return err
+		return admission, err
 	}
 	p := routedProjection{route: route, next: speculative, reduction: batch}
 	if err := s.publisher.publishFact(s.ownerCtx, p); err != nil {
-		return err
+		return admission, err
 	}
 	var call string
 	switch f := fact.(type) {
+	case ModelCallStarted:
+		// Model calls do not open Tool Items.
 	case ToolCallStarted:
 		call = f.CallID
 	case ToolCallPrepared:
 		call = f.Start.CallID
 	default:
-		return nil
+		return admission, nil
 	}
-	// Only the committed reducer knows the Item reused after an approval or restart.
-	item, ok := speculative.openToolItemID(call)
-	if !ok {
-		return fmt.Errorf("runs: committed tool %q has no open Item", call)
+	if call != "" {
+		// Only the committed reducer knows the Item reused after an approval or restart.
+		item, ok := speculative.openToolItemID(call)
+		if !ok {
+			return admission, fmt.Errorf("runs: committed tool %q has no open Item", call)
+		}
+		admission.ToolItem = item
 	}
-	commit.state.toolItem = item
-	return nil
+	// A stop is registered before its asynchronous delivery to Scope.
+	admission.stop = s.segments.registry.cancellation(route.runID, s.spec.RunID)
+	return admission, nil
 }
 
 func (s *segmentPump) handleTreeBarrier(event ExecutorEvent, barrier TreeInterrupted) bool {

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"sync"
 
 	"github.com/Tangerg/flame/runtime/internal/completion"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
@@ -14,43 +13,48 @@ import (
 	"github.com/samber/lo"
 )
 
-type ExecutionFactCommit struct {
+type executionFactCommit struct {
 	executorPayloadBase
-	fact  ExecutionFact
-	state *executionFactCommitState
+	fact    ExecutionFact
+	receipt *ExecutionFactReceipt
 }
 
 type ExecutionFactReceipt struct {
-	state *executionFactCommitState
+	done      chan struct{}
+	admission CallAdmission
+	err       error
 }
 
-type executionFactCommitState struct {
-	toolItem identity.ItemID
-	once     sync.Once
-	done     chan struct{}
-	err      error
+// A committed start needs settlement even if a stop prevented dispatch.
+type CallAdmission struct {
+	ToolItem identity.ItemID
+	stop     *Cancellation
 }
 
-func NewExecutionFactCommit(fact ExecutionFact) (ExecutionFactCommit, ExecutionFactReceipt, error) {
+// AwaitDispatch needs the call's own context. Scope cancels it when it
+// withdraws the call, before the stop settles. Returning earlier would
+// let a refused dispatch end the process as failed ahead of the stop.
+func (a CallAdmission) AwaitDispatch(ctx context.Context) error {
+	if a.stop == nil {
+		return ctx.Err()
+	}
+	if err := a.stop.Wait(ctx); err != nil {
+		return err
+	}
+	return ErrRunStopping
+}
+
+func NewExecutionFactEvent(member ExecutorMember, fact ExecutionFact) (ExecutorEvent, *ExecutionFactReceipt, error) {
 	if lo.IsNil(fact) {
-		return ExecutionFactCommit{}, ExecutionFactReceipt{}, errors.New("runs: execution fact commit requires a fact")
+		return ExecutorEvent{}, nil, errors.New("runs: execution fact commit requires a fact")
 	}
-	owned, supported := cloneExecutionFact(fact)
-	if !supported {
-		return ExecutionFactCommit{}, ExecutionFactReceipt{}, fmt.Errorf(
-			"runs: execution fact commit does not support %T",
-			fact,
-		)
+	owned, ok := cloneExecutionFact(fact)
+	if !ok {
+		return ExecutorEvent{}, nil, fmt.Errorf("runs: execution fact commit does not support %T", fact)
 	}
-	state := &executionFactCommitState{done: make(chan struct{})}
-	return ExecutionFactCommit{fact: owned, state: state}, ExecutionFactReceipt{state: state}, nil
-}
-
-func (e ExecutionFactCommit) validate() error {
-	if e.fact == nil || e.state == nil || e.state.done == nil {
-		return errors.New("runs: malformed execution fact commit")
-	}
-	return nil
+	receipt := &ExecutionFactReceipt{done: make(chan struct{})}
+	pending := executionFactCommit{fact: owned, receipt: receipt}
+	return ExecutorEvent{Member: member, Payload: pending}, receipt, nil
 }
 
 func cloneExecutionFact(fact ExecutionFact) (ExecutionFact, bool) {
@@ -85,23 +89,21 @@ func cloneExecutionFact(fact ExecutionFact) (ExecutionFact, bool) {
 	}
 }
 
-func (e ExecutionFactCommit) Complete(err error) {
-	if e.state == nil {
-		return
-	}
-	e.state.once.Do(func() {
-		e.state.err = err
-		close(e.state.done)
-	})
+// Each event is consumed once by the segment pump, including a refusal
+// after the segment has finished. Only that consumer can complete the write.
+func (e executionFactCommit) complete(admission CallAdmission, err error) {
+	e.receipt.admission = admission
+	e.receipt.err = err
+	close(e.receipt.done)
 }
 
-// Await returns the Item of the Tool call that the fact started, if it did.
-func (e ExecutionFactReceipt) Await(ctx context.Context) (identity.ItemID, error) {
-	if e.state == nil || e.state.done == nil {
-		return identity.ItemID{}, errors.New("runs: malformed execution fact receipt")
+// Await returns the admission for a call start, or the zero value for other facts.
+func (r *ExecutionFactReceipt) Await(ctx context.Context) (CallAdmission, error) {
+	if r == nil || r.done == nil {
+		return CallAdmission{}, errors.New("runs: malformed execution fact receipt")
 	}
-	if err := completion.Wait(ctx, e.state.done); err != nil {
-		return identity.ItemID{}, err
+	if err := completion.Wait(ctx, r.done); err != nil {
+		return CallAdmission{}, err
 	}
-	return e.state.toolItem, e.state.err
+	return r.admission, r.err
 }

@@ -185,14 +185,19 @@ func (i *interactionModel) begin(
 		started.Opening = invocation.sequence == 1
 		started.Inputs, applied = i.session.state.queuedInputs(dispatched.Steers())
 	}
-	if err := i.session.commitFact(ctx, member, started); err != nil {
+	admission, err := i.session.publishFact(ctx, member, started)
+	if err != nil {
 		return modelDispatch{}, fmt.Errorf("execution: commit model call start: %w", err)
 	}
 	i.session.state.removePendingInputs(applied...)
-	return modelDispatch{
+	dispatch := modelDispatch{
 		source: invocation, callID: started.CallID, member: member,
 		stream: i.session.callComposition.Bind(selected.Streamer(), i.session.composition.Observers),
-	}, nil
+	}
+	if err := admission.AwaitDispatch(ctx); err != nil {
+		return modelDispatch{}, errors.Join(err, i.settleFailedCall(ctx, dispatch, runs.ModelObservation{}))
+	}
+	return dispatch, nil
 }
 
 func (i *interactionModel) complete(ctx context.Context, dispatch modelDispatch, response *corechat.Response) error {
