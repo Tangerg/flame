@@ -36,7 +36,11 @@ async function fixture(t) {
     await write(join(source, "package", name), bytes);
   }
   await chmod(join(source, "package/bin/dsoffice"), 0o755);
+  const version = "1.2.3";
   const manifest = JSON.stringify({
+    version,
+    source: { version: "26.8" },
+    engine: { executable: "bin/dsoffice", programDirectory: "program" },
     files: Object.fromEntries(
       Object.entries(files).map(([name, bytes]) => [name, hash(bytes)]),
     ),
@@ -44,23 +48,24 @@ async function fixture(t) {
   await write(join(source, "package/prebuilds.json"), manifest);
   const cache = join(temporary, "cache");
   await mkdir(cache);
-  const archive = join(cache, "office.tgz");
+  const archive = join(cache, `libreoffice-kit-darwin-arm64-${version}.tgz`);
   execFileSync("tar", ["-czf", archive, "-C", source, "package"]);
   const release = {
-    version: "1.2.3",
-    executable: "bin/dsoffice",
+    version,
     targets: {
       arm64: {
-        url: "https://registry.npmjs.org/office.tgz",
         integrity: `sha512-${hash(await readFile(archive), "sha512", "base64")}`,
         manifestSha256: hash(manifest),
-        executableSha256: hash(files["bin/dsoffice"]),
       },
     },
   };
   await write(
     join(temporary, "backend/office-release.json"),
     JSON.stringify(release),
+  );
+  await copyFile(
+    new URL("../backend/office-package.ts", import.meta.url),
+    join(temporary, "backend/office-package.ts"),
   );
   const script = join(temporary, "scripts/office-toolchain.mjs");
   await mkdir(dirname(script));
@@ -72,7 +77,7 @@ async function fixture(t) {
     cache,
     offline: true,
   };
-  return { stageOffice, options, archive, release, files };
+  return { stageOffice, options, archive, files };
 }
 
 test("stages the complete verified release offline and verifies reuse", async (t) => {
@@ -112,4 +117,37 @@ test("requires a supported architecture and an explicitly prepared offline archi
     stageOffice(options),
     /missing prepared Office artifact/,
   );
+});
+
+test("concurrent installers share one verified release", async (t) => {
+  const { stageOffice, options, files } = await fixture(t);
+  const [first, second] = await Promise.all([
+    stageOffice(options),
+    stageOffice(options),
+  ]);
+  assert.equal(second, first);
+  assert.equal(await readFile(first, "utf8"), files["bin/dsoffice"]);
+  assert.equal((await readdir(options.output)).length, 1);
+});
+
+test("only a complete verified download can populate the offline cache", async (t) => {
+  const { stageOffice, options, archive, files } = await fixture(t);
+  const bytes = await readFile(archive);
+  await rm(archive);
+  const online = { ...options, offline: false };
+  const download = t.mock.method(
+    globalThis,
+    "fetch",
+    async () => new Response("incomplete"),
+  );
+  await assert.rejects(
+    stageOffice(online),
+    /downloaded Office artifact checksum mismatch/,
+  );
+  assert.deepEqual(await readdir(options.cache), []);
+  assert.deepEqual(await readdir(options.output), []);
+  download.mock.mockImplementation(async () => new Response(bytes));
+  const executable = await stageOffice(online);
+  assert.equal(await readFile(executable, "utf8"), files["bin/dsoffice"]);
+  assert.deepEqual(await readFile(archive), bytes);
 });

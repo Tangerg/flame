@@ -1,12 +1,9 @@
-import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { constants, createReadStream } from "node:fs";
+import { constants } from "node:fs";
 import {
   access,
-  lstat,
   mkdir,
   mkdtemp,
-  readFile,
   realpath,
   rename,
   rm,
@@ -15,13 +12,11 @@ import {
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-
-const release = JSON.parse(
-  await readFile(
-    new URL("../backend/office-release.json", import.meta.url),
-    "utf8",
-  ),
-);
+import {
+  verifyOfficePackage,
+  validOfficeArchive,
+} from "../backend/office-package.ts";
+import release from "../backend/office-release.json" with { type: "json" };
 
 async function exists(path) {
   try {
@@ -33,39 +28,50 @@ async function exists(path) {
   }
 }
 
-async function hash(path, algorithm = "sha256", encoding = "hex") {
-  const digest = createHash(algorithm);
-  for await (const chunk of createReadStream(path)) {
-    digest.update(chunk);
+async function prepareArchive(cache, arch, target, offline) {
+  const name = `libreoffice-kit-darwin-${arch}`;
+  const filename = `${name}-${release.version}.tgz`;
+  const archive = join(cache, filename);
+  if (await exists(archive)) {
+    if (!(await validOfficeArchive(archive, target.integrity))) {
+      throw new Error("prepared Office artifact checksum mismatch");
+    }
+    return archive;
   }
-  return digest.digest(encoding);
+  if (offline) throw new Error(`missing prepared Office artifact: ${archive}`);
+  await mkdir(cache, { recursive: true });
+  const download = await mkdtemp(join(cache, ".office-download-"));
+  try {
+    const response = await fetch(
+      `https://registry.npmjs.org/@deepseek-ai/${name}/-/${filename}`,
+      { redirect: "error", signal: AbortSignal.timeout(120_000) },
+    );
+    if (!response.ok || !response.body) {
+      throw new Error(`Office artifact download failed (${response.status})`);
+    }
+    const temporary = join(download, filename);
+    await writeFile(temporary, response.body, { flag: "wx" });
+    if (!(await validOfficeArchive(temporary, target.integrity))) {
+      throw new Error("downloaded Office artifact checksum mismatch");
+    }
+    await rename(temporary, archive);
+    return archive;
+  } finally {
+    await rm(download, { recursive: true, force: true });
+  }
 }
 
 async function verify(directory, target) {
-  if ((await realpath(directory)) !== directory) {
-    throw new Error("Office installation must be canonical");
-  }
-  const manifest = join(directory, "prebuilds.json");
-  if (
-    (await lstat(manifest)).isSymbolicLink() ||
-    (await hash(manifest)) !== target.manifestSha256
-  ) {
-    throw new Error("Office release manifest checksum mismatch");
-  }
-  const { files } = JSON.parse(await readFile(manifest, "utf8"));
-  for (const [name, checksum] of Object.entries(files)) {
-    const file = join(directory, name);
-    if (
-      (await realpath(file)) !== file ||
-      !(await lstat(file)).isFile() ||
-      (await hash(file)) !== checksum
-    ) {
-      throw new Error(`Office installation checksum mismatch: ${name}`);
-    }
-  }
-  await access(join(directory, release.executable), constants.X_OK);
+  const { executable } = await verifyOfficePackage(
+    directory,
+    target.manifestSha256,
+    "installation",
+  );
+  await access(join(directory, executable), constants.X_OK);
+  return executable;
 }
 
+/** Stages the selected macOS Office worker and returns its verified executable. */
 export async function stageOffice({
   arch = process.arch,
   output,
@@ -85,42 +91,9 @@ export async function stageOffice({
     `libreoffice-kit-${release.version}-darwin-${arch}`,
   );
   if (await exists(destination)) {
-    await verify(destination, target);
-    return join(destination, release.executable);
+    return join(destination, await verify(destination, target));
   }
-  await mkdir(cache, { recursive: true });
-  const archive = join(cache, new URL(target.url).pathname.split("/").at(-1));
-  if (!(await exists(archive))) {
-    if (offline) {
-      throw new Error(`missing prepared Office artifact: ${archive}`);
-    }
-    const response = await fetch(target.url, {
-      redirect: "error",
-      signal: AbortSignal.timeout(120_000),
-    });
-    if (!response.ok) {
-      throw new Error(`Office artifact download failed (${response.status})`);
-    }
-    const bytes = Buffer.from(await response.arrayBuffer());
-    if (
-      `sha512-${createHash("sha512").update(bytes).digest("base64")}` !==
-      target.integrity
-    ) {
-      throw new Error("downloaded Office artifact checksum mismatch");
-    }
-    const download = await mkdtemp(join(cache, ".office-download-"));
-    try {
-      await writeFile(join(download, "archive"), bytes, { flag: "wx" });
-      await rename(join(download, "archive"), archive);
-    } finally {
-      await rm(download, { recursive: true, force: true });
-    }
-  }
-  if (
-    `sha512-${await hash(archive, "sha512", "base64")}` !== target.integrity
-  ) {
-    throw new Error("prepared Office artifact checksum mismatch");
-  }
+  const archive = await prepareArchive(cache, arch, target, offline);
   const stage = await mkdtemp(join(dirname(destination), ".office-stage-"));
   try {
     execFileSync("tar", [
@@ -131,12 +104,17 @@ export async function stageOffice({
       "-C",
       stage,
     ]);
-    await verify(stage, target);
-    await rename(stage, destination);
+    const executable = await verify(stage, target);
+    try {
+      await rename(stage, destination);
+    } catch (error) {
+      if (error.code !== "EEXIST" && error.code !== "ENOTEMPTY") throw error;
+      await verify(destination, target);
+    }
+    return join(destination, executable);
   } finally {
     await rm(stage, { recursive: true, force: true });
   }
-  return join(destination, release.executable);
 }
 
 if (import.meta.main) {
