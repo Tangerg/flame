@@ -115,18 +115,18 @@ func (b *browser) input(ctx context.Context, p packet) (event, error) {
 	defer cancel()
 	page := b.page(ctx)
 	switch p.Type {
-	case "down", "move", "up", "scroll", "inspect":
+	case packetDown, packetMove, packetUp, packetScroll, packetInspect:
 		if p.Width != b.width || p.Height != b.height {
 			return event{}, reject(staleDocument, "the browser viewport changed")
 		}
 		fallthrough
-	case "key", "text", "selection", "diagnostics":
+	case packetKey, packetText, packetSelection, packetDiagnostics:
 		if p.Document == 0 || b.chrome.document.Load() != p.Document {
 			return event{}, reject(staleDocument, "the page changed, select the current page again")
 		}
 	}
 	switch p.Type {
-	case "watch":
+	case packetWatch:
 		request := browserWatch{enabled: p.Enabled, applied: make(chan struct{})}
 		select {
 		case b.watch <- request:
@@ -141,9 +141,9 @@ func (b *browser) input(ctx context.Context, p packet) (event, error) {
 		case <-ctx.Done():
 			return event{}, ctx.Err()
 		}
-	case "resize":
+	case packetResize:
 		return event{}, b.resize(page, p)
-	case "navigate":
+	case packetNavigate:
 		address, err := browserURL(p.URL)
 		if err != nil {
 			return event{}, err
@@ -159,17 +159,17 @@ func (b *browser) input(ctx context.Context, p packet) (event, error) {
 		if navigation.ErrorText != "" {
 			return event{}, reject(navigationFailed, "could not load page: "+navigation.ErrorText)
 		}
-	case "reload":
+	case packetReload:
 		return event{}, (proto.PageReload{}).Call(page)
-	case "back", "forward":
+	case packetBack, packetForward:
 		return event{}, navigateHistory(page, p.Type)
-	case "inspect", "selection", "diagnostics":
+	case packetInspect, packetSelection, packetDiagnostics:
 		return b.capture(ctx, p)
-	case "down", "up", "move", "scroll":
+	case packetDown, packetUp, packetMove, packetScroll:
 		return event{}, b.pointer(page, p)
-	case "key":
+	case packetKey:
 		return event{}, browserKey(page, p)
-	case "text":
+	case packetText:
 		return event{}, (proto.InputInsertText{Text: p.Data}).Call(page)
 	default:
 		return event{}, reject(invalidPacket, "unsupported browser action")
@@ -283,7 +283,7 @@ func (b *browser) describeFrame(page debugger, frame screencastFrame) (event, er
 			return event{}, errors.New("browser has no current page")
 		}
 		current := history.Entries[history.CurrentIndex]
-		b.navigation = event{Type: "frame", URL: current.URL, Title: current.Title, Back: history.CurrentIndex > 0, Forward: history.CurrentIndex+1 < len(history.Entries)}
+		b.navigation = event{Type: eventFrame, URL: current.URL, Title: current.Title, Back: history.CurrentIndex > 0, Forward: history.CurrentIndex+1 < len(history.Entries)}
 		b.historyVersion = version
 	}
 	shown := b.navigation
@@ -294,13 +294,13 @@ func (b *browser) describeFrame(page debugger, frame screencastFrame) (event, er
 	return shown, nil
 }
 
-func navigateHistory(page debugger, direction string) error {
+func navigateHistory(page debugger, direction packetType) error {
 	history, err := (proto.PageGetNavigationHistory{}).Call(page)
 	if err != nil {
 		return err
 	}
 	target := history.CurrentIndex + 1
-	if direction == "back" {
+	if direction == packetBack {
 		target = history.CurrentIndex - 1
 	}
 	if target < 0 || target >= len(history.Entries) {
@@ -314,7 +314,7 @@ func (b *browser) pointer(page debugger, p packet) error {
 		return reject(inputDenied, "browser pointer fell outside the current viewport")
 	}
 	action := proto.InputDispatchMouseEvent{X: p.X, Y: p.Y, Modifiers: p.Modifiers}
-	if p.Type == "scroll" {
+	if p.Type == packetScroll {
 		action.Type = proto.InputDispatchMouseEventTypeMouseWheel
 		action.DeltaX, action.DeltaY = math.Max(-1600, math.Min(1600, p.DX)), math.Max(-1600, math.Min(1600, p.DY))
 		return action.Call(page)
@@ -324,9 +324,9 @@ func (b *browser) pointer(page debugger, p packet) error {
 	}
 	action.Buttons = &p.Buttons
 	switch p.Type {
-	case "move":
+	case packetMove:
 		action.Type = proto.InputDispatchMouseEventTypeMouseMoved
-	case "down", "up":
+	case packetDown, packetUp:
 		switch p.Button {
 		case 0:
 			action.Button = proto.InputMouseButtonLeft
@@ -337,7 +337,7 @@ func (b *browser) pointer(page debugger, p packet) error {
 		}
 		action.ClickCount = max(1, p.Count)
 		action.Type = proto.InputDispatchMouseEventTypeMousePressed
-		if p.Type == "up" {
+		if p.Type == packetUp {
 			action.Type = proto.InputDispatchMouseEventTypeMouseReleased
 		}
 	}

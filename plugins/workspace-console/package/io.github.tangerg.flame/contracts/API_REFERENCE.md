@@ -1,6 +1,6 @@
 # `flame.workspace-console.v1`
 
-Contract digest: `054ef0f6e52762827c671d8f02cddc0ed23812c71d39b4ed00cc6da5d17d2bc9`
+Contract digest: `c89d60b11585cca8cb570020b4297330a237179561e539e305c6be1c66cfb25b`
 
 | Method | Kind | Target | Description |
 | --- | --- | --- | --- |

@@ -11,12 +11,21 @@ import (
 const Export = "console"
 const Channel = "flame.workspace-console/channel.v1"
 
+type Surface string
+
+const (
+	Terminal Surface = "terminal"
+	Browser  Surface = "browser"
+)
+
+func (Surface) JSONSchemaEnum() []string { return []string{string(Terminal), string(Browser)} }
+
 type ChannelRequest struct {
-	SessionID string `json:"sessionId"`
-	Directory string `json:"directory"`
-	Project   string `json:"project"`
-	Surface   string `json:"surface"`
-	Origin    string `json:"origin"`
+	SessionID string  `json:"sessionId"`
+	Directory string  `json:"directory"`
+	Project   string  `json:"project"`
+	Surface   Surface `json:"surface"`
+	Origin    string  `json:"origin"`
 }
 
 type ChannelAddress struct {

@@ -5,7 +5,7 @@ export interface ChannelV1Input {
   origin: string;
   project: string;
   sessionId: string;
-  surface: string;
+  surface: "terminal" | "browser";
 }
 
 export interface ChannelV1Output {
@@ -21,5 +21,5 @@ export interface MethodOutputs {
 export const METHODS = {
   ["flame.workspace-console/channel.v1"]: { kind: "query", target: "installation" },
 } as const;
-export const CAPABILITY = { ["composition"]: "collection", ["protocol"]: "io.github.tangerg.flame/plugin/2", ["reference"]: "flame.workspace-console.v1", ["scope"]: "installation", contract: "054ef0f6e52762827c671d8f02cddc0ed23812c71d39b4ed00cc6da5d17d2bc9" } as const;
-export const CAPABILITY_JSON = "{\"composition\":\"collection\",\"methods\":[{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"directory\":{\"type\":\"string\"},\"origin\":{\"type\":\"string\"},\"project\":{\"type\":\"string\"},\"sessionId\":{\"type\":\"string\"},\"surface\":{\"type\":\"string\"}},\"required\":[\"sessionId\",\"directory\",\"project\",\"surface\",\"origin\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.workspace-console/channel.v1\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"url\":{\"type\":\"string\"}},\"required\":[\"url\"],\"type\":\"object\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/2\",\"reference\":\"flame.workspace-console.v1\",\"scope\":\"installation\"}";
+export const CAPABILITY = { ["composition"]: "collection", ["protocol"]: "io.github.tangerg.flame/plugin/2", ["reference"]: "flame.workspace-console.v1", ["scope"]: "installation", contract: "c89d60b11585cca8cb570020b4297330a237179561e539e305c6be1c66cfb25b" } as const;
+export const CAPABILITY_JSON = "{\"composition\":\"collection\",\"methods\":[{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"directory\":{\"type\":\"string\"},\"origin\":{\"type\":\"string\"},\"project\":{\"type\":\"string\"},\"sessionId\":{\"type\":\"string\"},\"surface\":{\"enum\":[\"terminal\",\"browser\"],\"type\":\"string\"}},\"required\":[\"sessionId\",\"directory\",\"project\",\"surface\",\"origin\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.workspace-console/channel.v1\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"url\":{\"type\":\"string\"}},\"required\":[\"url\"],\"type\":\"object\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/2\",\"reference\":\"flame.workspace-console.v1\",\"scope\":\"installation\"}";

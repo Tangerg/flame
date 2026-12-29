@@ -17,6 +17,10 @@
           "type": "string"
         },
         "surface": {
+          "enum": [
+            "terminal",
+            "browser"
+          ],
           "type": "string"
         }
       },

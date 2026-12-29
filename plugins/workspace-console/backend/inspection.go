@@ -33,7 +33,7 @@ func (d *browserDiagnostics) record(method string, data jsonv1.RawMessage) {
 	switch method {
 	case "Runtime.consoleAPICalled":
 		var entry proto.RuntimeConsoleAPICalled
-		if jsonv1.Unmarshal(data, &entry) != nil || (entry.Type != "error" && entry.Type != "warning") {
+		if jsonv1.Unmarshal(data, &entry) != nil || (entry.Type != proto.RuntimeConsoleAPICalledTypeError && entry.Type != proto.RuntimeConsoleAPICalledTypeWarning) {
 			return
 		}
 		parts := []string{string(entry.Type)}
@@ -42,7 +42,7 @@ func (d *browserDiagnostics) record(method string, data jsonv1.RawMessage) {
 				continue
 			}
 			value := arg.Description
-			if arg.Type == "string" {
+			if arg.Type == proto.RuntimeRemoteObjectTypeString {
 				value = arg.Value.Str()
 			}
 			if value != "" {
@@ -109,23 +109,23 @@ const elementDetails = `((x,y)=>{
 func (b *browser) capture(ctx context.Context, p packet) (event, error) {
 	expression := `""`
 	switch p.Type {
-	case "inspect":
+	case packetInspect:
 		if p.X < 0 || p.Y < 0 || p.X >= float64(b.width) || p.Y >= float64(b.height) {
 			return event{}, reject(inputDenied, "select an element inside the page")
 		}
 		expression = fmt.Sprintf(elementDetails, p.X, p.Y)
-	case "selection":
+	case packetSelection:
 		expression = `String(window.getSelection()??"").slice(0,12000)`
 	}
 	value, err := b.readDocument(ctx, expression)
 	if err != nil {
 		return event{}, err
 	}
-	if p.Type == "diagnostics" {
+	if p.Type == packetDiagnostics {
 		value.Text = b.chrome.diagnostics.text()
 	}
 	if p.Document != b.chrome.document.Load() {
 		return event{}, reject(staleDocument, "the selected page changed")
 	}
-	return event{Type: "snapshot", Scope: p.Type, Document: p.Document, URL: value.URL, Title: value.Title, Data: value.Text}, nil
+	return event{Type: eventSnapshot, Scope: p.Type, Document: p.Document, URL: value.URL, Title: value.Title, Data: value.Text}, nil
 }

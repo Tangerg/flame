@@ -89,7 +89,7 @@ func (t *terminal) read() {
 			}
 			t.mu.Unlock()
 			select {
-			case t.output <- event{Type: "output", Data: base64.StdEncoding.EncodeToString(data[:n])}:
+			case t.output <- event{Type: eventOutput, Data: base64.StdEncoding.EncodeToString(data[:n])}:
 			case <-t.done:
 				return
 			}
@@ -133,7 +133,7 @@ func (t *terminal) stream(ctx context.Context, emit func(event) error) {
 				case <-ctx.Done():
 					return
 				}
-				result := event{Type: "exit"}
+				result := event{Type: eventExit}
 				if t.wait != nil {
 					result.Message = t.wait.Error()
 				}
@@ -152,7 +152,7 @@ func (t *terminal) stream(ctx context.Context, emit func(event) error) {
 
 func (t *terminal) input(ctx context.Context, p packet) (event, error) {
 	switch p.Type {
-	case "ack":
+	case packetAck:
 		// The cursor must consume the acknowledgement before the same socket
 		// can detach. A queued acknowledgement could otherwise outlive its stream.
 		select {
@@ -161,7 +161,7 @@ func (t *terminal) input(ctx context.Context, p packet) (event, error) {
 		case <-ctx.Done():
 			return event{}, ctx.Err()
 		}
-	case "input":
+	case packetInput:
 		if len(p.Data) == 0 {
 			return event{}, nil
 		}
@@ -170,7 +170,7 @@ func (t *terminal) input(ctx context.Context, p packet) (event, error) {
 		}
 		_, err := io.WriteString(t.device, p.Data)
 		return event{}, err
-	case "resize":
+	case packetResize:
 		if !terminalSize(p) {
 			return event{}, reject(invalidPacket, "invalid terminal size")
 		}

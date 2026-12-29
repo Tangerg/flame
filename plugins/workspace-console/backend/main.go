@@ -36,11 +36,11 @@ func run(ctx context.Context, directory string) (err error) {
 	if err != nil {
 		return err
 	}
-	terminal, err := console.readTool("terminal", pluginsdk.ToolConfig{Name: "workspace_console_read_terminal", Title: "Read shared terminal output", Description: readTerminalDescription})
+	terminal, err := console.readTool(contract.Terminal, pluginsdk.ToolConfig{Name: "workspace_console_read_terminal", Title: "Read shared terminal output", Description: readTerminalDescription})
 	if err != nil {
 		return err
 	}
-	browser, err := console.readTool("browser", pluginsdk.ToolConfig{Name: "workspace_console_read_browser_page", Title: "Read a shared browser tab", Description: readBrowserPageDescription})
+	browser, err := console.readTool(contract.Browser, pluginsdk.ToolConfig{Name: "workspace_console_read_browser_page", Title: "Read a shared browser tab", Description: readBrowserPageDescription})
 	if err != nil {
 		return err
 	}
@@ -71,7 +71,7 @@ type shareInput struct {
 	Reference string `json:"reference" jsonschema:"required" jsonschema_description:"Share reference from the user's message."`
 }
 
-func (c *console) readTool(surface string, config pluginsdk.ToolConfig) (pluginsdk.Tool, error) {
+func (c *console) readTool(surface contract.Surface, config pluginsdk.ToolConfig) (pluginsdk.Tool, error) {
 	return pluginsdk.NewQueryTool(config, func(ctx context.Context, input shareInput) (observation, error) {
 		return c.inspect(ctx, surface, input.Reference)
 	})

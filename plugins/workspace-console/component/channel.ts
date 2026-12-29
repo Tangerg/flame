@@ -9,11 +9,12 @@ import {
 } from "@flame/component-sdk";
 import {
   CAPABILITY_JSON,
+  type ChannelV1Input,
   type MethodInputs,
   type MethodOutputs,
 } from "../package/io.github.tangerg.flame/contracts/methods.generated";
 
-export type Surface = "terminal" | "browser";
+export type Surface = ChannelV1Input["surface"];
 type Size = { width: number; height: number };
 
 const sequence = z.int().positive();
