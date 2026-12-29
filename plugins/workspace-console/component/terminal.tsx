@@ -1,8 +1,4 @@
-import {
-  type PluginComponentProps,
-  useTranslator,
-  failureText,
-} from "@flame/component-sdk";
+import { type PluginComponentProps, useTranslator } from "@flame/component-sdk";
 import {
   useEffect,
   useEffectEvent,
@@ -13,29 +9,25 @@ import {
 import { Snapshot, type TerminalCapture } from "./snapshot";
 import { styles, sendText, useLaunchFocus } from "./surface";
 import { catalogs } from "./catalogs";
-import { Terminal } from "@xterm/xterm";
-import { SearchAddon } from "@xterm/addon-search";
+import { useCompletionReminder } from "./reminder";
 import {
-  integrate,
-  localAddresses,
-  screenText,
   type CommandResult,
+  localAddresses,
+  openScreen,
+  screenText,
+  type TerminalScreen,
 } from "./terminal-screen";
-import { FitAddon } from "@xterm/addon-fit";
+import { TerminalTools } from "./terminal-tools";
 import terminalCSS from "@xterm/xterm/css/xterm.css?raw";
 import {
-  Bell,
-  FileTerminal,
   Folder,
   FontDecrease,
   FontIncrease,
-  Link,
   Pencil,
   Search,
   SquareStop,
   TerminalSquare,
   Unplug,
-  TextSelect,
   X,
 } from "@flame/icons/react";
 import {
@@ -53,7 +45,6 @@ import {
   Notice,
   SplitView,
   type SplitSelection,
-  ToolStrip,
   Tooltip,
   useContentVisible,
   useFindBar,
@@ -273,8 +264,6 @@ function TerminalPane({
   const [failure, setFailure] = useState<CommandResult>();
   const [origins, setOrigins] = useState<string[]>();
   const [integrated, setIntegrated] = useState(false);
-  const [armed, setArmed] = useState(false);
-  const [asking, setAsking] = useState(false);
   const [query, setQuery] = useState("");
   const [found, setFound] = useState(true);
   const [selected, setSelected] = useState(false);
@@ -283,24 +272,24 @@ function TerminalPane({
   const [stopping, setStopping] = useState(false);
   const [feedback, setFeedback] = useState("");
   const [fontSize, setFontSize] = useState(13);
-  const search = useRef<SearchAddon | null>(null);
   const queued = useRef(0);
   const written = useRef(0);
   const initial = useRef(true);
   const holder = useRef<HTMLDivElement>(null);
-  const terminal = useRef<Terminal | null>(null);
-  const finder = useFindBar({ returnFocus: () => terminal.current?.focus() });
+  const screen = useRef<TerminalScreen | null>(null);
+  const finder = useFindBar({
+    returnFocus: () => screen.current?.terminal.focus(),
+  });
   const {
     show: showFind,
     bar: { inputRef: findInput },
   } = finder;
-  const fit = useRef<FitAddon | null>(null);
   const lastSize = useRef<string>("");
   const { state, send, open, close, dismissError } = useConsoleChannel(
     context,
     "terminal",
     (message) => {
-      if (message.type === "output" && terminal.current) {
+      if (message.type === "output" && screen.current) {
         const seq = message.seq;
         if (seq <= queued.current) {
           if (seq <= written.current) send({ type: "ack", seq });
@@ -309,7 +298,7 @@ function TerminalPane({
         if (seq !== queued.current + 1)
           throw new Error("terminal output sequence was interrupted");
         queued.current = seq;
-        terminal.current.write(
+        screen.current.terminal.write(
           Uint8Array.from(atob(message.data), (byte) => byte.charCodeAt(0)),
           () => {
             written.current = seq;
@@ -326,180 +315,69 @@ function TerminalPane({
   const inputLabel = t("input") + " · " + title;
   useLaunchFocus(
     ready,
-    () => (visible ? (findInput.current ?? terminal.current?.textarea) : null),
+    () =>
+      visible ? (findInput.current ?? screen.current?.terminal.textarea) : null,
     connectionButton,
   );
-  const reminder = useRef<AbortController | null>(null);
-  function cancelReminder() {
-    reminder.current?.abort();
-    reminder.current = null;
-    setArmed(false);
-    setAsking(false);
-  }
+  const reminder = useCompletionReminder(context, ready, setFeedback, t);
   useEffect(() => {
-    if (!ready) {
-      cancelReminder();
-      setStopping(false);
-    }
-    return () => reminder.current?.abort();
-  }, [ready, context.signal]);
-
-  async function toggleReminder() {
-    if (reminder.current) {
-      cancelReminder();
-      return;
-    }
-    const attempt = new AbortController();
-    reminder.current = attempt;
-    setAsking(true);
-    setFeedback("");
-    try {
-      const permission = await context.notifications.requestAuthorization();
-      if (attempt.signal.aborted) return;
-      if (permission === "granted") setArmed(true);
-      else {
-        cancelReminder();
-        setFeedback(t("noNotify"));
-      }
-    } catch (error) {
-      if (!attempt.signal.aborted) {
-        cancelReminder();
-        setFeedback(failureText(error, t, t("noNotify")));
-      }
-    } finally {
-      if (!attempt.signal.aborted) setAsking(false);
-    }
-  }
+    if (!ready) setStopping(false);
+  }, [ready]);
   const completed = useEffectEvent((result: CommandResult) => {
     setLast(result);
     if (result.status) setFailure(result);
-    if (!reminder.current) return;
-    cancelReminder();
-    if (!armed || !context.sessionId) return;
-    const channel = context.notifications;
-    void channel
-      .send({
-        id: crypto.randomUUID(),
-        sessionId: context.sessionId,
-        title: channel.applicationName + " · " + t("terminal"),
-        body: t("finished") + " · " + t("status") + " " + result.status,
-      })
-      .then((sent) => {
-        if (!sent && !context.signal.aborted) setFeedback(t("noNotify"));
-      })
-      .catch((error) => {
-        if (!context.signal.aborted)
-          setFeedback(failureText(error, t, t("noNotify")));
-      });
+    reminder.remind(result.status);
   });
 
   useEffect(() => {
-    const element = holder.current;
-    if (!element) return;
-    const theme = () => {
-      const style = getComputedStyle(element);
-      return {
-        background: style.backgroundColor,
-        foreground: style.color,
-        cursor: style.color,
-        selectionBackground: style.getPropertyValue("--accent"),
-        selectionForeground: style.getPropertyValue("--accent-foreground"),
-      };
-    };
-    const screen = new Terminal({
-      cursorBlink: true,
-      scrollback: 10000,
-      fontSize,
-      lineHeight: 1.15,
-      macOptionIsMeta: true,
-      screenReaderMode: true,
-      theme: theme(),
-    });
-    const addon = new FitAddon();
-    screen.loadAddon(addon);
-    const addonSearch = new SearchAddon();
-    search.current = addonSearch;
-    screen.loadAddon(addonSearch);
-    screen.open(element);
-    const disconnect = integrate(
-      screen,
+    if (!holder.current) return;
+    const opened = openScreen(holder.current, {
       context,
-      path,
-      element,
-      setCwd,
-      completed,
-      () => setIntegrated(true),
-    );
-    const changed = screen.onSelectionChange(() => {
-      // A search that reselects the same range may only emit the initial clear.
-      queueMicrotask(() => {
-        if (terminal.current === screen) setSelected(screen.hasSelection());
-      });
+      root: path,
+      fontSize,
+      onInput: (data) =>
+        sendText(data, (chunk) => send({ type: "input", data: chunk })),
+      onSelection: setSelected,
+      onFind: showFind,
+      onIntegrated: () => setIntegrated(true),
+      onDirectory: setCwd,
+      onCompleted: completed,
     });
-    screen.attachCustomKeyEventHandler((event) => {
-      if (
-        (event.metaKey || (event.ctrlKey && event.shiftKey)) &&
-        event.key.toLowerCase() === "f"
-      ) {
-        if (event.type === "keydown") showFind();
-        event.preventDefault();
-        return false;
-      }
-      return true;
-    });
-    const appearance = new MutationObserver(() => {
-      screen.options.theme = theme();
-    });
-    appearance.observe(element.ownerDocument.documentElement, {
-      attributes: true,
-      attributeFilter: ["class", "style", "data-theme"],
-    });
-    const input = screen.onData((data) =>
-      sendText(data, (chunk) => send({ type: "input", data: chunk })),
-    );
-    terminal.current = screen;
-    fit.current = addon;
+    screen.current = opened;
     return () => {
-      appearance.disconnect();
-      changed.dispose();
-      disconnect();
-      search.current = null;
-      input.dispose();
-      screen.dispose();
-      terminal.current = null;
-      fit.current = null;
+      opened.dispose();
+      screen.current = null;
     };
   }, [send, context, path, showFind]);
   useEffect(() => {
-    const screen = terminal.current;
-    if (screen) {
-      screen.options.disableStdin = !ready;
-      screen.textarea?.setAttribute("aria-label", inputLabel);
+    const terminal = screen.current?.terminal;
+    if (terminal) {
+      terminal.options.disableStdin = !ready;
+      terminal.textarea?.setAttribute("aria-label", inputLabel);
     }
   }, [inputLabel, ready, context, path, send]);
   useEffect(() => {
     const element = holder.current;
     if (!element || !visible) return;
     const resize = () => {
-      const screen = terminal.current;
-      const addon = fit.current;
-      const size = addon?.proposeDimensions();
+      if (!screen.current) return;
+      const { terminal, fit } = screen.current;
+      const size = fit.proposeDimensions();
       // The Dock can briefly lay out a retained pane at its collapsed width.
       // Resizing to the addon's minimum would reflow the live terminal buffer.
-      if (!screen || !addon || !size || size.cols <= 2 || size.rows <= 1)
-        return;
-      if (screen.options.fontSize !== fontSize)
-        screen.options.fontSize = fontSize;
-      addon.fit();
+      if (!size || size.cols <= 2 || size.rows <= 1) return;
+      if (terminal.options.fontSize !== fontSize)
+        terminal.options.fontSize = fontSize;
+      fit.fit();
       if (initial.current) {
         initial.current = false;
-        open({ width: screen.cols, height: screen.rows });
+        open({ width: terminal.cols, height: terminal.rows });
       }
       if (!ready) return;
-      const signature = String(screen.cols) + "x" + String(screen.rows);
+      const signature = terminal.cols + "x" + terminal.rows;
       if (
         lastSize.current !== signature &&
-        send({ type: "resize", width: screen.cols, height: screen.rows })
+        send({ type: "resize", width: terminal.cols, height: terminal.rows })
       )
         lastSize.current = signature;
     };
@@ -510,27 +388,28 @@ function TerminalPane({
 
   function find(value: string, previous = false) {
     setQuery(value);
+    const search = screen.current?.search;
     const match = previous
-      ? search.current?.findPrevious(value)
-      : search.current?.findNext(value);
+      ? search?.findPrevious(value)
+      : search?.findNext(value);
     setFound(!value || !!match);
   }
-  const reconnect = () => {
-    const screen = terminal.current;
-    if (!screen) return;
-    fit.current?.fit();
-    lastSize.current = screen.cols + "x" + screen.rows;
-    open({ width: screen.cols, height: screen.rows }, true);
-  };
+  function reconnect() {
+    if (!screen.current) return;
+    const { terminal, fit } = screen.current;
+    fit.fit();
+    lastSize.current = terminal.cols + "x" + terminal.rows;
+    open({ width: terminal.cols, height: terminal.rows }, true);
+  }
   const connecting = !state || state.phase === "connecting";
   const hasScreen = ready || queued.current > 0;
   const detached = state?.phase === "detached";
-  const capture = (
+  function capture(
     trigger: HTMLElement,
     label: string,
     text: string,
     at = cwd,
-  ) => {
+  ) {
     if (!text) {
       setFeedback(t("noContent"));
       return;
@@ -543,7 +422,22 @@ function TerminalPane({
       directory: at,
       text,
     });
-  };
+  }
+  function jump(trigger: HTMLElement, result: CommandResult) {
+    const terminal = screen.current?.terminal;
+    if (!terminal) return;
+    if (result.marker.isDisposed || terminal.buffer.active.type !== "normal")
+      capture(
+        trigger,
+        t("status") + " " + result.status,
+        result.text,
+        result.directory,
+      );
+    else {
+      terminal.scrollToLine(result.marker.line);
+      terminal.focus();
+    }
+  }
   return (
     <section aria-label={title} style={{ ...styles.pane, padding: 0 }}>
       {finder.open ? (
@@ -730,104 +624,56 @@ function TerminalPane({
         }}
       />
       {hasScreen && (
-        <ToolStrip label={t("terminalControls")}>
-          {ready && integrated && (
-            <ToolStrip.Toggle
-              icon={Bell}
-              label={t("notify")}
-              pressedLabel={t("waiting")}
-              pressed={armed}
-              disabled={asking}
-              onPressedChange={() => void toggleReminder()}
-            />
-          )}
-          {context.views && (
-            <ToolStrip.Toggle
-              icon={Link}
-              label={t("links")}
-              pressed={!!origins}
-              onPressedChange={(show) =>
+        <TerminalTools
+          reminder={ready && integrated ? reminder : undefined}
+          links={
+            context.views && {
+              isShown: !!origins,
+              onShow: (shown) =>
                 setOrigins(
-                  show && terminal.current
-                    ? localAddresses(terminal.current)
+                  shown && screen.current
+                    ? localAddresses(screen.current.terminal)
                     : undefined,
-                )
-              }
-            />
-          )}
-          {failure && (
-            <ToolStrip.Action
-              label={t("jump")}
-              onClick={(event) => {
-                const screen = terminal.current;
-                if (!screen) return;
-                if (
-                  failure.marker.isDisposed ||
-                  screen.buffer.active.type !== "normal"
-                )
+                ),
+            }
+          }
+          onJump={failure && ((trigger) => jump(trigger, failure))}
+          capture={
+            context.composer && {
+              hasSelection: selected,
+              onSelection: (trigger) =>
+                capture(
+                  trigger,
+                  t("selection"),
+                  screen.current?.terminal.getSelection() ?? "",
+                ),
+              onScreen: (trigger) => {
+                if (screen.current)
                   capture(
-                    event.currentTarget,
-                    t("status") + " " + failure.status,
-                    failure.text,
-                    failure.directory,
+                    trigger,
+                    t("screen"),
+                    screenText(screen.current.terminal),
                   );
-                else {
-                  screen.scrollToLine(failure.marker.line);
-                  screen.focus();
+              },
+            }
+          }
+          share={
+            ready && context.composer
+              ? {
+                  isShared: !!state.reference,
+                  onShare: (enabled) => send({ type: "share", enabled }),
                 }
-              }}
-            />
-          )}
-          {context.composer && (
-            <>
-              <ToolStrip.Action
-                icon={TextSelect}
-                label={t("previewSelection")}
-                style={{ marginInlineStart: "auto" }}
-                disabled={!selected}
-                onClick={(event) =>
-                  capture(
-                    event.currentTarget,
-                    t("selection"),
-                    terminal.current?.getSelection() ?? "",
-                  )
-                }
-              />
-              <ToolStrip.Action
-                icon={FileTerminal}
-                label={t("previewOutput")}
-                onClick={(event) => {
-                  if (terminal.current)
-                    capture(
-                      event.currentTarget,
-                      t("screen"),
-                      screenText(terminal.current),
-                    );
-                }}
-              />
-              {ready && (
-                <ToolStrip.Toggle
-                  label={t("raw")}
-                  pressedLabel={t("unshare")}
-                  confirm={{
-                    description: t("rawDetail"),
-                    confirmLabel: t("share"),
-                    cancelLabel: t("common.cancel"),
-                  }}
-                  pressed={!!state.reference}
-                  onPressedChange={(enabled) =>
-                    send({ type: "share", enabled })
-                  }
-                />
-              )}
-            </>
-          )}
-        </ToolStrip>
+              : undefined
+          }
+          t={t}
+        />
       )}
       <Snapshot
         value={snapshot}
         trigger={snapshotTrigger}
-        returnFocus={() => findInput.current ?? terminal.current?.textarea}
+        returnFocus={() =>
+          findInput.current ?? screen.current?.terminal.textarea
+        }
         dismiss={() => setSnapshot(undefined)}
         context={context}
         locale={locale}

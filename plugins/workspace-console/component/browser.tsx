@@ -1,42 +1,34 @@
 import { type PluginComponentProps, useTranslator } from "@flame/component-sdk";
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   type PageCapture,
   type ScreenCapture,
   Screenshot,
   Snapshot,
 } from "./snapshot";
-import { styles, sendText, useLaunchFocus } from "./surface";
+import { styles, useLaunchFocus } from "./surface";
 import { catalogs } from "./catalogs";
+import { Globe } from "@flame/icons/react";
 import {
-  Bug,
-  Camera,
-  Globe,
-  Search,
-  Crosshair,
-  ExternalLink,
-  TextSelect,
-} from "@flame/icons/react";
-import {
-  AddressBar,
   ConfirmDialog,
   DialogPresence,
   EmptyState,
   FindBar,
   Notice,
-  handoffFocus,
-  isImeKey,
-  ToolStrip,
   useContentVisible,
   useFindBar,
 } from "@flame/ui";
+import {
+  type AddressEntry,
+  BrowserAddress,
+  type Engine,
+  typedAddress,
+  useAddressEntry,
+  webAddress,
+} from "./address";
 import { type Frame, useConsoleChannel } from "./channel";
+import { PageTools } from "./page-tools";
+import { RemotePage, useRemoteInput } from "./remote-page";
 import { useWebKit } from "./webkit";
 
 export function BrowserView(props: PluginComponentProps) {
@@ -56,40 +48,19 @@ export function BrowserView(props: PluginComponentProps) {
   );
 }
 
-function webAddress(value: string) {
-  const url = URL.parse(value);
-  return url &&
-    ["http:", "https:"].includes(url.protocol) &&
-    !url.hostname.includes("%") &&
-    !url.username &&
-    !url.password
-    ? url
-    : null;
-}
-
-function typedAddress(value: string) {
-  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(value)) return webAddress(value);
-  const local = /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(?:[/?#]|$)/i.test(
-    value,
-  );
-  return webAddress((local ? "http://" : "https://") + value);
-}
-
-type AddressEntry = {
-  value: string;
-  kind: "editing" | "invalid" | "queued" | "submitted";
-};
-
 function BrowserPane({ context, locale }: PluginComponentProps) {
   const t = useTranslator(catalogs, locale);
   const visible = useContentVisible();
   const viewport = useRef<HTMLDivElement>(null);
   const address = useRef<HTMLInputElement>(null);
-  const [entry, setEntry] = useState<AddressEntry>();
+  const {
+    entry,
+    setEntry,
+    settle: settleAddress,
+  } = useAddressEntry(context.views);
   const [stopping, setStopping] = useState(false);
   const stopButton = useRef<HTMLButtonElement>(null);
   const [frame, setFrame] = useState<Frame>();
-  const [picking, pick] = useState(false);
   const triggers = {
     selection: useRef<HTMLButtonElement>(null),
     inspect: useRef<HTMLButtonElement>(null),
@@ -98,36 +69,6 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
   };
   const [snapshot, setSnapshot] = useState<PageCapture | ScreenCapture>();
   const [feedback, setFeedback] = useState("");
-  const keyboard = useRef<HTMLTextAreaElement>(null);
-  const attachKeyboard = useCallback((field: HTMLTextAreaElement | null) => {
-    if (!field) return;
-    keyboard.current = field;
-    return () => {
-      keyboard.current = null;
-      const page = field.ownerDocument;
-      if (page.activeElement !== field) return;
-      queueMicrotask(() => {
-        if (page.activeElement === page.body)
-          handoffFocus(page.body, keyboard.current);
-      });
-    };
-  }, []);
-  const lastClick = useRef<
-    | { x: number; y: number; time: number; button: number; count: number }
-    | undefined
-  >(undefined);
-  const drag = useRef<
-    | {
-        x: number;
-        y: number;
-        document: number;
-        width: number;
-        height: number;
-        button: number;
-      }
-    | undefined
-  >(undefined);
-
   const finder = useFindBar({ returnFocus: focusAddress });
   const { dismiss: dismissFind } = finder;
   const [query, setQuery] = useState("");
@@ -136,13 +77,9 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
     address.current?.focus();
     address.current?.select();
   }
-  // The previous document may keep painting during navigation. A commit can
-  // retire the submitted address, but must never overwrite a newer edit.
-  function settleAddress(success: boolean) {
-    setEntry((current) => {
-      if (current?.kind !== "submitted") return current;
-      return success ? undefined : { ...current, kind: "editing" };
-    });
+  function show(capture: PageCapture | ScreenCapture | undefined) {
+    setFeedback(capture ? "" : t("noContent"));
+    setSnapshot(capture);
   }
   const native = useWebKit(context, t, (state) => {
     if (state.error !== undefined) settleAddress(!state.error);
@@ -150,8 +87,7 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
     if (state.found !== undefined) setNoMatch(!state.found);
     if (state.selection !== undefined) {
       const source = webAddress(state.url);
-      setFeedback(state.selection ? "" : t("noContent"));
-      setSnapshot(
+      show(
         state.selection
           ? {
               kind: "selection",
@@ -163,14 +99,12 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
           : undefined,
       );
     }
-    if (state.screenshot) {
-      setFeedback("");
-      setSnapshot({
+    if (state.screenshot)
+      show({
         kind: "screenshot",
         title: state.title,
         image: state.screenshot,
       });
-    }
   });
   const { preview, run } = native;
 
@@ -200,9 +134,8 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
           message.code === "input_denied")
       )
         settleAddress(false);
-      if (message.type === "snapshot") {
-        setFeedback(message.data ? "" : t("noContent"));
-        setSnapshot(
+      if (message.type === "snapshot")
+        show(
           message.data
             ? {
                 kind: message.scope,
@@ -217,7 +150,6 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
               }
             : undefined,
         );
-      }
     },
     t,
   );
@@ -227,10 +159,7 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
   const connecting = state?.phase === "connecting" || native.opening;
   const page = preview ? native.page : frame;
   const engine = preview ? "WebKit" : "Chrome";
-  const [stoppedEngine, setStoppedEngine] = useState<typeof engine>();
-  const primary = native.available ? (stoppedEngine ?? "WebKit") : "Chrome";
-  const secondary = primary === "Chrome" ? "WebKit" : "Chrome";
-  const otherBrowser = t(secondary === "Chrome" ? "openChrome" : "openWebKit");
+  const [stoppedEngine, setStoppedEngine] = useState<Engine>();
   function dismissError() {
     if (native.error) native.clearError();
     else dismissChromeError();
@@ -282,31 +211,16 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
     };
   }, [chromeReady, visible, send]);
 
-  useEffect(
-    () =>
-      context.views?.subscribeTarget((value) => {
-        const url = webAddress(value);
-        if (!url) return;
-        setEntry({ value: url.href, kind: "queued" });
-        context.views?.replaceTarget?.(null);
-      }),
-    [context.views],
-  );
   useEffect(() => {
     setNoMatch(false);
     setFeedback("");
   }, [native.page?.url, frame?.document]);
-  useEffect(() => {
-    drag.current = undefined;
-    lastClick.current = undefined;
-    pick(false);
-  }, [frame?.document, frame?.width, frame?.height]);
   const url =
     entry?.value ??
     (ready && page?.url !== "about:blank" ? (page?.url ?? "") : "");
   const loading =
     ready && entry?.kind === "submitted" && !native.error && !state?.error;
-  function submit(browser: "WebKit" | "Chrome") {
+  function submit(browser: Engine) {
     if (connecting || loading) return;
     const value = url.trim();
     const destination = typedAddress(value);
@@ -347,158 +261,80 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
 
   const unreachable = chromeReady && frame?.unreachable;
   const hasPage = !!page?.url && page.url !== "about:blank" && !unreachable;
-  const external = hasPage && webAddress(page.url) ? page.url : undefined;
-  const pointer = (
-    event: { clientX: number; clientY: number },
-    element: HTMLDivElement,
-  ) => {
-    if (!frame || !chromeReady || !hasPage) return null;
-    const rect = element.getBoundingClientRect();
-    const scale = Math.min(
-      rect.width / frame.width,
-      rect.height / frame.height,
-    );
-    if (scale <= 0) return null;
-    const x =
-      (event.clientX - rect.left - (rect.width - frame.width * scale) / 2) /
-      scale;
-    const y =
-      (event.clientY - rect.top - (rect.height - frame.height * scale) / 2) /
-      scale;
-    return x >= 0 && y >= 0 && x < frame.width && y < frame.height
-      ? { x, y, width: frame.width, height: frame.height }
-      : null;
-  };
+  const remotePage = chromeReady && hasPage ? frame : undefined;
+  const remoteInput = useRemoteInput({
+    page: remotePage,
+    send,
+    onLeave: focusAddress,
+  });
 
-  const problem = native.error || (!preview && !unreachable && state?.error);
   const tools = hasPage && (
-    <>
-      {preview && (
-        <ToolStrip.Action
-          icon={Search}
-          aria-expanded={finder.open}
-          label={t("find")}
-          onClick={() => (finder.open ? finder.dismiss() : finder.show())}
-        />
-      )}
-      {chromeReady && (
-        <>
-          <ToolStrip.Toggle
-            ref={triggers.inspect}
-            icon={Crosshair}
-            label={t("inspect")}
-            pressed={picking}
-            onPressedChange={pick}
-          />
-          <ToolStrip.Action
-            icon={Bug}
-            ref={triggers.diagnostics}
-            label={t("diagnostics")}
-            onClick={() => {
-              if (frame)
-                send({ type: "diagnostics", document: frame.document });
-            }}
-          />
-        </>
-      )}
-      <ToolStrip.Action
-        icon={TextSelect}
-        ref={triggers.selection}
-        label={t("previewSelection")}
-        onClick={() => {
-          if (preview) run(() => preview.perform("selection"));
-          else if (frame) send({ type: "selection", document: frame.document });
-        }}
-      />
-      {context.composer?.addImage && (
-        <ToolStrip.Action
-          icon={Camera}
-          ref={triggers.screenshot}
-          label={t("screenshot")}
-          onClick={() => {
-            if (preview) run(() => preview.perform("screenshot"));
-            else if (frame) {
-              setFeedback("");
-              setSnapshot({
-                kind: "screenshot",
-                title: frame.title,
-                image: frame.data,
-              });
-            }
-          }}
-        />
-      )}
-      {external && (
-        <ToolStrip.Link
-          label={t("external")}
-          icon={ExternalLink}
-          href={external}
-        />
-      )}
-      {chromeReady && context.composer && (
-        <ToolStrip.Toggle
-          key={frame?.document}
-          label={t("body")}
-          pressedLabel={t("unshare")}
-          confirm={{
-            description: t("bodyDetail"),
-            confirmLabel: t("share"),
-            cancelLabel: t("common.cancel"),
-          }}
-          pressed={!!state.reference}
-          onPressedChange={(enabled) =>
-            frame &&
-            send({
-              type: "share",
-              enabled,
-              document: frame.document,
-            })
-          }
-        />
-      )}
-    </>
-  );
-  const addressBar = (
-    <AddressBar
-      ref={address}
-      label={t("address")}
-      placeholder={t("enterAddress")}
-      value={url}
-      error={entry?.kind === "invalid" && t("invalidAddress")}
-      isPending={ready ? loading : connecting}
-      submitLabel={
-        ready ? t("go") : t(primary === "Chrome" ? "openChrome" : "openWebKit")
+    <PageTools
+      triggers={triggers}
+      external={webAddress(page.url) ? page.url : undefined}
+      find={
+        preview && {
+          isOpen: finder.open,
+          onToggle: () => (finder.open ? finder.dismiss() : finder.show()),
+        }
       }
-      onSubmit={() => submit(ready ? engine : primary)}
-      onValueChange={(value) => {
-        if (problem) dismissError();
-        setEntry({ value, kind: "editing" });
-      }}
-      onRevert={
-        entry && entry.kind !== "submitted"
-          ? () => {
-              dismissError();
-              setEntry(undefined);
+      inspect={
+        remotePage && {
+          isPicking: remoteInput.isPicking,
+          onPick: remoteInput.pick,
+          onDiagnose: () =>
+            send({ type: "diagnostics", document: remotePage.document }),
+        }
+      }
+      share={
+        remotePage && context.composer
+          ? {
+              document: remotePage.document,
+              isShared: !!state?.reference,
+              onShare: (enabled) =>
+                send({
+                  type: "share",
+                  enabled,
+                  document: remotePage.document,
+                }),
             }
           : undefined
       }
-      feedback={
-        problem && (
-          <Notice
-            status="danger"
-            action={{
-              label: t("common.close"),
-              onClick: dismissError,
-              finalFocus: address,
-            }}
-          >
-            {problem}
-          </Notice>
-        )
+      onSelection={() => {
+        if (preview) run(() => preview.perform("selection"));
+        else if (frame) send({ type: "selection", document: frame.document });
+      }}
+      onScreenshot={
+        context.composer?.addImage &&
+        (() => {
+          if (preview) run(() => preview.perform("screenshot"));
+          else if (frame)
+            show({
+              kind: "screenshot",
+              title: frame.title,
+              image: frame.data,
+            });
+        })
       }
-      {...(ready
-        ? {
-            controls: {
+      t={t}
+    />
+  );
+  const addressBar = (
+    <BrowserAddress
+      ref={address}
+      value={url}
+      entry={entry}
+      onEntry={setEntry}
+      engines={
+        native.available
+          ? stoppedEngine === "Chrome"
+            ? ["Chrome", "WebKit"]
+            : ["WebKit", "Chrome"]
+          : ["Chrome"]
+      }
+      controls={
+        ready
+          ? {
               title: engine,
               back: {
                 label: t("back"),
@@ -525,20 +361,16 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
                 onClick: () => setStopping(true),
               },
               tools,
-            },
-          }
-        : {
-            alternate: native.available
-              ? {
-                  menuLabel: t("otherBrowser"),
-                  label: otherBrowser,
-                  detail: t(
-                    secondary === "Chrome" ? "chromeDetail" : "nativeDetail",
-                  ),
-                  onSelect: () => submit(secondary),
-                }
-              : undefined,
-          })}
+            }
+          : undefined
+      }
+      isPending={ready ? loading : connecting}
+      problem={
+        native.error || (preview || unreachable ? undefined : state?.error)
+      }
+      onDismiss={dismissError}
+      onSubmit={submit}
+      t={t}
     />
   );
 
@@ -607,168 +439,15 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
           display: visible ? "grid" : "none",
           overflow: ready ? "hidden" : "auto",
           position: "relative",
-          cursor: picking ? "crosshair" : "auto",
+          cursor: remoteInput.isPicking ? "crosshair" : "auto",
           touchAction: ready ? "none" : undefined,
           overscrollBehavior: "contain",
         }}
         role={chromeReady ? "application" : undefined}
         aria-label={ready ? t("preview") : undefined}
-        onContextMenu={(event) => {
-          if (chromeReady && hasPage) event.preventDefault();
-        }}
-        onPointerDown={(event) => {
-          const position = pointer(event, event.currentTarget);
-          if (!position || ![0, 2].includes(event.button) || !frame) return;
-          event.preventDefault();
-          if (picking) {
-            send({ type: "inspect", ...position, document: frame.document });
-            pick(false);
-            return;
-          }
-          keyboard.current?.focus({ preventScroll: true });
-          event.currentTarget.setPointerCapture(event.pointerId);
-          const prev = lastClick.current;
-          const count =
-            prev &&
-            prev.button === event.button &&
-            event.timeStamp - prev.time < 450 &&
-            Math.hypot(prev.x - position.x, prev.y - position.y) < 5
-              ? Math.min(3, prev.count + 1)
-              : 1;
-          lastClick.current = {
-            ...position,
-            time: event.timeStamp,
-            button: event.button,
-            count,
-          };
-          drag.current = {
-            ...position,
-            document: frame.document,
-            button: event.button,
-          };
-          send({
-            type: "down",
-            ...drag.current,
-            modifiers: modifiers(event),
-            buttons: event.button === 2 ? 2 : 1,
-            count,
-          });
-        }}
-        onPointerMove={(event) => {
-          if (!frame || picking) return;
-          const position = pointer(event, event.currentTarget);
-          if (!position) return;
-          if (drag.current) drag.current = { ...drag.current, ...position };
-          send({
-            type: "move",
-            ...position,
-            document: frame.document,
-            modifiers: modifiers(event),
-            buttons: drag.current ? (drag.current.button === 2 ? 2 : 1) : 0,
-            count: 0,
-          });
-        }}
-        onLostPointerCapture={(event) => {
-          if (!drag.current) return;
-          send({
-            type: "up",
-            ...drag.current,
-            modifiers: modifiers(event),
-            buttons: 0,
-            count: lastClick.current?.count ?? 1,
-          });
-          drag.current = undefined;
-        }}
-        onWheel={(event) => {
-          const position = pointer(event, event.currentTarget);
-          if (!position || !frame) return;
-          const scale =
-            event.deltaMode === 1
-              ? 16
-              : event.deltaMode === 2
-                ? (frame?.height ?? 1)
-                : 1;
-          send({
-            type: "scroll",
-            document: frame.document,
-            ...position,
-            dx: event.deltaX * scale,
-            dy: event.deltaY * scale,
-            modifiers: modifiers(event),
-          });
-        }}
-        onKeyDown={(event) => {
-          if (
-            event.target !== keyboard.current ||
-            !chromeReady ||
-            !frame ||
-            isImeKey(event.nativeEvent) ||
-            event.key === "Process" ||
-            event.key === "Dead"
-          )
-            return;
-          if (
-            (event.shiftKey && event.key === "Escape") ||
-            ((event.metaKey || event.ctrlKey) &&
-              event.key.toLowerCase() === "l")
-          ) {
-            event.preventDefault();
-            focusAddress();
-            return;
-          }
-          if (
-            event.metaKey ||
-            event.ctrlKey ||
-            ["Meta", "Control", "Alt", "Shift"].includes(event.key)
-          )
-            return;
-          event.preventDefault();
-          send({
-            type: "key",
-            document: frame.document,
-            key: event.key,
-            data: event.code,
-            modifiers: modifiers(event),
-          });
-        }}
-        onPaste={(event) => {
-          if (event.target !== keyboard.current || !chromeReady || !frame)
-            return;
-          event.preventDefault();
-          sendText(event.clipboardData.getData("text/plain"), (data) =>
-            send({ type: "text", document: frame.document, data }),
-          );
-        }}
+        {...remoteInput.handlers}
       >
         {!ready && addressBar}
-        {chromeReady && hasPage && (
-          <textarea
-            key={frame?.document}
-            ref={attachKeyboard}
-            aria-label={t("previewKeys")}
-            style={{
-              position: "absolute",
-              opacity: 0,
-              width: 1,
-              height: 1,
-              padding: 0,
-              border: 0,
-              pointerEvents: "none",
-            }}
-            autoCapitalize="none"
-            autoComplete="off"
-            spellCheck={false}
-            onCompositionEnd={(event) => {
-              if (frame && event.data)
-                send({
-                  type: "text",
-                  data: event.data,
-                  document: frame.document,
-                });
-              event.currentTarget.value = "";
-            }}
-          />
-        )}
         {unreachable && (
           <Notice
             status="danger"
@@ -783,12 +462,12 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
             {t("pageFailed")}
           </Notice>
         )}
-        {chromeReady && hasPage && frame && (
-          <img
-            src={"data:image/jpeg;base64," + frame.data}
-            alt={frame.title || t("preview")}
-            draggable={false}
-            style={styles.image}
+        {remotePage && (
+          <RemotePage
+            page={remotePage}
+            keyboard={remoteInput.attachKeyboard}
+            send={send}
+            t={t}
           />
         )}
       </div>
@@ -799,18 +478,4 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
 function viewportSize(element: HTMLElement) {
   const { clientWidth: width, clientHeight: height } = element;
   return width > 0 && height > 0 ? { width, height } : null;
-}
-
-function modifiers(event: {
-  altKey: boolean;
-  ctrlKey: boolean;
-  metaKey: boolean;
-  shiftKey: boolean;
-}) {
-  return (
-    Number(event.altKey) |
-    (Number(event.ctrlKey) << 1) |
-    (Number(event.metaKey) << 2) |
-    (Number(event.shiftKey) << 3)
-  );
 }

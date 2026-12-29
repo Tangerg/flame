@@ -1,4 +1,6 @@
-import type { ILink, IMarker, Terminal } from "@xterm/xterm";
+import { FitAddon } from "@xterm/addon-fit";
+import { SearchAddon } from "@xterm/addon-search";
+import { type ILink, type IMarker, Terminal } from "@xterm/xterm";
 import type { WorkbenchContext } from "@flame/component-sdk";
 
 export function screenText(
@@ -57,14 +59,24 @@ function workspacePath(root: string, cwd: string, file: string) {
   return path.startsWith(prefix) ? path.slice(prefix.length) : undefined;
 }
 
-export function integrate(
+type ScreenOptions = {
+  context: WorkbenchContext;
+  /** Where the shell starts. A link opens only files inside it. */
+  root: string;
+  fontSize: number;
+  onInput(data: string): void;
+  onSelection(hasSelection: boolean): void;
+  onFind(): void;
+  /** The shell marks its prompts, so the end of a command can be told. */
+  onIntegrated(): void;
+  onDirectory(path: string): void;
+  onCompleted(result: CommandResult): void;
+};
+
+function integrate(
   term: Terminal,
-  context: WorkbenchContext,
-  root: string,
   origin: HTMLElement,
-  directory: (value: string) => void,
-  completed: (result: CommandResult) => void,
-  integrated: () => void,
+  { context, root, onIntegrated, onDirectory, onCompleted }: ScreenOptions,
 ) {
   let cwd = root;
   const prompts = new Map<IMarker, string>();
@@ -72,7 +84,7 @@ export function integrate(
   const change = (value: string) => {
     if (!value.startsWith("/") || /[\x00-\x1f\x7f]/u.test(value)) return;
     cwd = value;
-    directory(value);
+    onDirectory(value);
   };
   const osc7 = term.parser.registerOscHandler(7, (data) => {
     try {
@@ -92,7 +104,7 @@ export function integrate(
     if (term.buffer.active.type !== "normal") return false;
     const [code, argument] = data.split(";");
     if (code === "A") {
-      integrated();
+      onIntegrated();
       const mark = term.registerMarker();
       prompts.set(mark, cwd);
       mark.onDispose(() => prompts.delete(mark));
@@ -111,7 +123,7 @@ export function integrate(
         buffer.baseY + buffer.cursorY + (buffer.cursorX ? 1 : 0),
       );
       if (text)
-        completed({
+        onCompleted({
           directory: prompts.get(current) ?? cwd,
           status: Number(argument),
           marker: current,
@@ -198,5 +210,84 @@ export function integrate(
     osc133.dispose();
     osc633.dispose();
     for (const mark of prompts.keys()) mark.dispose();
+  };
+}
+
+function themeOf(element: HTMLElement) {
+  const style = getComputedStyle(element);
+  return {
+    background: style.backgroundColor,
+    foreground: style.color,
+    cursor: style.color,
+    selectionBackground: style.getPropertyValue("--accent"),
+    selectionForeground: style.getPropertyValue("--accent-foreground"),
+  };
+}
+
+export type TerminalScreen = {
+  terminal: Terminal;
+  search: SearchAddon;
+  fit: FitAddon;
+  dispose(): void;
+};
+
+/** Shows a terminal in the element until it is disposed. */
+export function openScreen(
+  element: HTMLElement,
+  options: ScreenOptions,
+): TerminalScreen {
+  const terminal = new Terminal({
+    cursorBlink: true,
+    scrollback: 10000,
+    fontSize: options.fontSize,
+    lineHeight: 1.15,
+    macOptionIsMeta: true,
+    screenReaderMode: true,
+    theme: themeOf(element),
+  });
+  const fit = new FitAddon();
+  terminal.loadAddon(fit);
+  const search = new SearchAddon();
+  terminal.loadAddon(search);
+  terminal.open(element);
+  const disconnect = integrate(terminal, element, options);
+  let isDisposed = false;
+  const selection = terminal.onSelectionChange(() => {
+    // A search that reselects the same range may only emit the initial clear.
+    queueMicrotask(() => {
+      if (!isDisposed) options.onSelection(terminal.hasSelection());
+    });
+  });
+  const input = terminal.onData(options.onInput);
+  terminal.attachCustomKeyEventHandler((event) => {
+    if (
+      (event.metaKey || (event.ctrlKey && event.shiftKey)) &&
+      event.key.toLowerCase() === "f"
+    ) {
+      if (event.type === "keydown") options.onFind();
+      event.preventDefault();
+      return false;
+    }
+    return true;
+  });
+  const appearance = new MutationObserver(() => {
+    terminal.options.theme = themeOf(element);
+  });
+  appearance.observe(element.ownerDocument.documentElement, {
+    attributes: true,
+    attributeFilter: ["class", "style", "data-theme"],
+  });
+  return {
+    terminal,
+    search,
+    fit,
+    dispose() {
+      isDisposed = true;
+      appearance.disconnect();
+      selection.dispose();
+      input.dispose();
+      disconnect();
+      terminal.dispose();
+    },
   };
 }
