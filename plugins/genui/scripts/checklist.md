@@ -19,7 +19,7 @@ editable fields. Bind each input to one relative field. Use the quoted
 list path and $id for actions. Only @index() depends on position.
 
 ```a2ui render
-root = Column([tasks, progress])
+root = Column([tasks, summary, progress])
 $/draft/tasks = [{id:"design",label:"Sketch",done:false},{id:"review",label:"Review",done:false}]
 tasks = List(_template($/draft/tasks, task))
 task = Row([name, done, moves], align="center")
@@ -27,7 +27,8 @@ name = TextField("Task", $label, weight=1)
 done = CheckBox("Done", $done)
 count = aggregate($/draft/tasks,"count")
 doneCount = aggregate($/draft/tasks,"count","done")
-progress = ProgressIndicator("Completed", doneCount, max=count)
+summary = Sentence([doneCount, " of ", count, " ready"])
+progress = ProgressIndicator("Progress", doneCount, max=count)
 moves = ButtonGroup([up, down], "Move task")
 up = Button(Text("Move up"), variant="borderless", action=move("/draft/tasks", $id, "up"), disabled=equals(@index(),0))
 down = Button(Text("Move down"), variant="borderless", action=move("/draft/tasks", $id, "down"), disabled=equals(@index(),subtract(count,1)))

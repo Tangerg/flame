@@ -3,7 +3,8 @@
 Keep a task and its controls on one wrapping row. Use the task text as
 the checkbox label for fixed tasks. For editable tasks, put the name
 field first and declare it before the checkbox so readers can identify
-each task as it arrives. Show progress once, before move buttons.
+each task as it arrives. Start the column with the list. Put counts
+and progress below the list. Define the move buttons last.
 
 For fixed tasks give each a CheckBox. Prefer a short direct binding.
 Add editing or move buttons only if requested.
@@ -24,7 +25,7 @@ editable fields. Bind each input to one relative field. Use the quoted
 list path and $id for actions. Only @index() depends on position.
 
 ```a2ui render
-root = Column([tasks, progress])
+root = Column([tasks, summary, progress])
 $/draft/tasks = [{id:"design",label:"Sketch",done:false},{id:"review",label:"Review",done:false}]
 tasks = List(_template($/draft/tasks, task))
 task = Row([name, done, moves], align="center")
@@ -32,7 +33,8 @@ name = TextField("Task", $label, weight=1)
 done = CheckBox("Done", $done)
 count = aggregate($/draft/tasks,"count")
 doneCount = aggregate($/draft/tasks,"count","done")
-progress = ProgressIndicator("Completed", doneCount, max=count)
+summary = Sentence([doneCount, " of ", count, " ready"])
+progress = ProgressIndicator("Progress", doneCount, max=count)
 moves = ButtonGroup([up, down], "Move task")
 up = Button(Text("Move up"), variant="borderless", action=move("/draft/tasks", $id, "up"), disabled=equals(@index(),0))
 down = Button(Text("Move down"), variant="borderless", action=move("/draft/tasks", $id, "down"), disabled=equals(@index(),subtract(count,1)))

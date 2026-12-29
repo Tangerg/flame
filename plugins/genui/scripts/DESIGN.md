@@ -7,9 +7,9 @@ digits, signs and units. Never invent a currency.
 Start with the view. State fixed assumptions once if needed.
 Keep changing conclusions in bound results. Omit usage instructions.
 
-Let the reader change one value and see the correct answer immediately.
-Keep that pair in place while adding details. Include all price rules
-before showing a total. Close as soon as the view is complete.
+Lead with one editable value and its correct result. Include every price
+rule before showing a total. Declare anything above the control first.
+Add details below it so the control stays in place. Close when complete.
 
 Avoid extra fields, repeated titles and nested cards. The theme handles
 color, typography and motion. No HTML, CSS, SVG or scripts.
@@ -65,7 +65,8 @@ submit button. A local preview needs no submit.
 Keep a task and its controls on one wrapping row. Use the task text as
 the checkbox label for fixed tasks. For editable tasks, put the name
 field first and declare it before the checkbox so readers can identify
-each task as it arrives. Show progress once, before move buttons.
+each task as it arrives. Start the column with the list. Put counts
+and progress below the list. Define the move buttons last.
 
 ## actions
 

@@ -12,9 +12,9 @@ digits, signs and units. Never invent a currency.
 Start with the view. State fixed assumptions once if needed.
 Keep changing conclusions in bound results. Omit usage instructions.
 
-Let the reader change one value and see the correct answer immediately.
-Keep that pair in place while adding details. Include all price rules
-before showing a total. Close as soon as the view is complete.
+Lead with one editable value and its correct result. Include every price
+rule before showing a total. Declare anything above the control first.
+Add details below it so the control stays in place. Close when complete.
 
 Avoid extra fields, repeated titles and nested cards. The theme handles
 color, typography and motion. No HTML, CSS, SVG or scripts.
