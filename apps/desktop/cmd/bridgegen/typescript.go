@@ -2,6 +2,7 @@ package main
 
 import (
 	json "encoding/json/v2"
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -20,7 +21,7 @@ const notificationAuthorization = "NotificationAuthorization"
 func render(contract *contract) ([]byte, error) {
 	authorization := contract.definitions[notificationAuthorization]
 	if authorization == nil || len(authorization.Enum) == 0 {
-		return nil, fmt.Errorf("notification authorization must retain its typed enum")
+		return nil, errors.New("notification authorization must retain its typed enum")
 	}
 	types := wiregen.NewTypeScript(contract.definitions)
 	var out strings.Builder
@@ -115,7 +116,7 @@ var zodKeywords = []string{"$ref", "type", "enum", "format", "minLength", "minim
 
 func zod(node *wiregen.Schema, definitions wiregen.Definitions) (string, error) {
 	if node == nil {
-		return "", fmt.Errorf("missing wire schema")
+		return "", errors.New("missing wire schema")
 	}
 	keywords, err := schemaKeywords(node)
 	if err != nil {
@@ -135,7 +136,7 @@ func zod(node *wiregen.Schema, definitions wiregen.Definitions) (string, error) 
 		return zodNumber(node)
 	case wiregen.SchemaTypeBoolean:
 		if len(keywords) != 1 {
-			return "", fmt.Errorf("refined boolean is unsupported")
+			return "", errors.New("refined boolean is unsupported")
 		}
 		return "z.boolean()", nil
 	case wiregen.SchemaTypeObject:
@@ -164,12 +165,12 @@ func schemaKeywords(node *wiregen.Schema) (map[string]any, error) {
 
 func zodString(node *wiregen.Schema) (string, error) {
 	if node.Minimum != nil {
-		return "", fmt.Errorf("number refinement on a string")
+		return "", errors.New("number refinement on a string")
 	}
 	result := "z.string()"
 	if len(node.Enum) > 0 {
 		if node.Format != "" || node.MinLength != nil {
-			return "", fmt.Errorf("refined string enum is unsupported")
+			return "", errors.New("refined string enum is unsupported")
 		}
 		result = "z.enum([" + strings.Join(wiregen.QuoteAll(node.Enum), ", ") + "])"
 	}
@@ -187,7 +188,7 @@ func zodString(node *wiregen.Schema) (string, error) {
 
 func zodNumber(node *wiregen.Schema) (string, error) {
 	if len(node.Enum) != 0 || node.MinLength != nil || node.Format != "" {
-		return "", fmt.Errorf("string refinement on a number")
+		return "", errors.New("string refinement on a number")
 	}
 	result := "z.number()"
 	if node.Type == wiregen.SchemaTypeInteger {
@@ -201,7 +202,7 @@ func zodNumber(node *wiregen.Schema) (string, error) {
 
 func zodObject(node *wiregen.Schema, definitions wiregen.Definitions) (string, error) {
 	if node.Format != "" || node.MinLength != nil || node.Minimum != nil || len(node.Enum) != 0 {
-		return "", fmt.Errorf("scalar refinement on an object")
+		return "", errors.New("scalar refinement on an object")
 	}
 	var fields []string
 	for _, name := range slices.Sorted(maps.Keys(node.Properties)) {

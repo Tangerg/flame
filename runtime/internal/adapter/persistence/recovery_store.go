@@ -144,11 +144,7 @@ func (s *RecoveryStore) closeRecoveryConversation(ctx context.Context, tree runs
 func (s *RecoveryStore) deleteChildRunStartReservations(ctx context.Context, commit runs.RecoveryCommit) error {
 	for sessionID := range commit.RecoveredSessionIDs() {
 		if err := s.childRunStarts.DeleteSession(ctx, sessionID); err != nil {
-			return fmt.Errorf(
-				"persistence: delete child run start reservations for session %q: %w",
-				sessionID,
-				err,
-			)
+			return fmt.Errorf("persistence: delete child run start reservations for session %q: %w", sessionID, err)
 		}
 	}
 	return nil

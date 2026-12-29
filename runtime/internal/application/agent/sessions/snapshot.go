@@ -146,11 +146,7 @@ func (s *snapshotRunTree) validateChildSpawn(
 		return fmt.Errorf("snapshot child run %q references unknown root %q", child.ID(), lineage.RootRunID())
 	}
 	if !root.Capabilities().ChildRuns {
-		return fmt.Errorf(
-			"snapshot child run %q belongs to root %q whose run capabilities disallow child runs",
-			child.ID(),
-			root.ID(),
-		)
+		return fmt.Errorf("snapshot child run %q belongs to root %q whose run capabilities disallow child runs", child.ID(), root.ID())
 	}
 	item, found := items[lineage.SpawnedByItemID()]
 	if !found {

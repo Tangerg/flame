@@ -346,10 +346,7 @@ func (e EventCommit) validateToolInvocations(items map[identity.ItemID]transcrip
 		seenToolItems[invocation.ItemID] = struct{}{}
 		item, present := items[invocation.ItemID]
 		if !present || item.Kind() != transcript.ToolCall {
-			return fmt.Errorf(
-				"runs: event commit tool invocation %q has no matching tool item",
-				invocation.CallID,
-			)
+			return fmt.Errorf("runs: event commit tool invocation %q has no matching tool item", invocation.CallID)
 		}
 		if err := validateToolInvocationItem(invocation, item); err != nil {
 			return err

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -17,7 +18,7 @@ func main() {
 	output := flag.String("out", "", "generated Desktop TypeScript path")
 	flag.Parse()
 	if *source == "" || *receiver == "" || *output == "" || flag.NArg() != 0 {
-		fail(fmt.Errorf("source, receiver and out are required"))
+		fail(errors.New("source, receiver and out are required"))
 	}
 	contract, err := loadContract(*source, *receiver)
 	if err != nil {

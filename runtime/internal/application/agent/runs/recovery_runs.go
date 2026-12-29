@@ -57,13 +57,7 @@ func groupRecoveryRunTrees(active []run.Run) (map[identity.RunID]recoveryRunTree
 				)
 			}
 			if r.State() != root.State() {
-				return nil, fmt.Errorf(
-					"runs: recovery run %q is %s while root run %q is %s",
-					r.ID(),
-					r.State(),
-					root.ID(),
-					root.State(),
-				)
+				return nil, fmt.Errorf("runs: recovery run %q is %s while root run %q is %s", r.ID(), r.State(), root.ID(), root.State())
 			}
 		}
 		trees[rootRunID] = recoveryRunTree{root: root, runsByID: runsByID, postorder: topology.Postorder()}

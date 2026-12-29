@@ -34,7 +34,7 @@ const toolSummary = "Read, update and analyze the example reviews."
 
 func newUnit(store *store) (backend.Unit, error) {
 	if store == nil {
-		return backend.Unit{}, fmt.Errorf("reviews: store is required")
+		return backend.Unit{}, errors.New("reviews: store is required")
 	}
 	contracts, err := reviews.NewContracts()
 	if err != nil {
@@ -88,7 +88,7 @@ func (s reviewService) analyze(ctx context.Context) (reviews.Analysis, error) {
 		return reviews.Analysis{}, err
 	}
 	if len(current) != 1 {
-		return reviews.Analysis{}, fmt.Errorf("reviews: expected the owned example review")
+		return reviews.Analysis{}, errors.New("reviews: expected the owned example review")
 	}
 	invocation, found := framecall.InvocationFrom(ctx)
 	if !found {

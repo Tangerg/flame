@@ -111,12 +111,7 @@ func (t *treeContinuation) validate() error {
 	canonical := tree.Postorder()
 	for index, member := range t.continuations {
 		if member.RunID != canonical[index] {
-			return fmt.Errorf(
-				"tree continuation run[%d] is %q, canonical postorder requires %q",
-				index,
-				member.RunID,
-				canonical[index],
-			)
+			return fmt.Errorf("tree continuation run[%d] is %q, canonical postorder requires %q", index, member.RunID, canonical[index])
 		}
 	}
 	for _, open := range t.answered {

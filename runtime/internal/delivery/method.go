@@ -228,10 +228,7 @@ func (m MethodMeta) validateIdentity() error {
 		return errors.New("method name is required")
 	}
 	if !m.Name.Valid() {
-		return fmt.Errorf(
-			"method name %q is invalid; expected dot-separated non-empty segments",
-			m.Name,
-		)
+		return fmt.Errorf("method name %q is invalid; expected dot-separated non-empty segments", m.Name)
 	}
 	return nil
 }
@@ -276,10 +273,7 @@ func (m MethodMeta) validateMaterializes() error {
 func (m MethodMeta) validateCapabilityRules() error {
 	for ruleIndex, rule := range m.CapabilityRules {
 		if len(rule.Requires) == 0 {
-			return fmt.Errorf(
-				"%s: capability rule %d must require at least one feature",
-				m.Name, ruleIndex,
-			)
+			return fmt.Errorf("%s: capability rule %d must require at least one feature", m.Name, ruleIndex)
 		}
 		for conditionIndex, condition := range rule.When {
 			if slices.Contains(rule.When[:conditionIndex], condition) {
@@ -294,25 +288,16 @@ func (m MethodMeta) validateCapabilityRules() error {
 		}
 		for featureIndex, feature := range rule.Requires {
 			if !slices.Contains(protocol.FeatureKeys(), feature) {
-				return fmt.Errorf(
-					"%s: capability rule %d requires unknown feature %q",
-					m.Name, ruleIndex, feature,
-				)
+				return fmt.Errorf("%s: capability rule %d requires unknown feature %q", m.Name, ruleIndex, feature)
 			}
 			if slices.Contains(rule.Requires[:featureIndex], feature) {
-				return fmt.Errorf(
-					"%s: capability rule %d requires feature %q twice",
-					m.Name, ruleIndex, feature,
-				)
+				return fmt.Errorf("%s: capability rule %d requires feature %q twice", m.Name, ruleIndex, feature)
 			}
 		}
 	}
 	if len(m.CapabilityRules) > 0 &&
 		slices.Contains(m.Errors, protocol.ErrCapabilityUnavailable) {
-		return fmt.Errorf(
-			"%s: capability_unavailable is derived from capability rules and must not be declared twice",
-			m.Name,
-		)
+		return fmt.Errorf("%s: capability_unavailable is derived from capability rules and must not be declared twice", m.Name)
 	}
 	return nil
 }
@@ -348,10 +333,7 @@ func ValidateFieldCondition(owner string, shape reflect.Type, condition FieldCon
 		}
 	case OperatorEquals:
 		if condition.Value == "" {
-			return fmt.Errorf(
-				"%s condition field %q: operator %s requires a non-empty value",
-				owner, condition.Field, condition.Operator,
-			)
+			return fmt.Errorf("%s condition field %q: operator %s requires a non-empty value", owner, condition.Field, condition.Operator)
 		}
 		if leaf.Type.Kind() != reflect.String {
 			return fmt.Errorf(

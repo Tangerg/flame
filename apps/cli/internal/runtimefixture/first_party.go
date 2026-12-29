@@ -2,6 +2,7 @@ package runtimefixture
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -16,7 +17,7 @@ const nodeExecutable = "node"
 func BuildRuntimeCompanions(ctx context.Context, deployment localruntime.Distribution) error {
 	_, file, _, ok := runtime.Caller(0)
 	if !ok {
-		return fmt.Errorf("locate first-party test sources")
+		return errors.New("locate first-party test sources")
 	}
 	repository := filepath.Clean(filepath.Join(filepath.Dir(file), "../../../.."))
 	build := exec.CommandContext(ctx, "go", "build", "-mod=readonly", "-o", deployment.Directory(),

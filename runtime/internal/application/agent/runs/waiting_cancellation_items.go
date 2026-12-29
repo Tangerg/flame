@@ -74,11 +74,7 @@ func validateWaitingCancellationSpawningItem(plan waitingCancellationPlan, item 
 			plan.target.Lineage().SpawnedByItemID(),
 		)
 	case item.Status() != transcript.ItemRunning:
-		return fmt.Errorf(
-			"runs: spawning item %q is in status %s, want running",
-			item.ID(),
-			item.Status(),
-		)
+		return fmt.Errorf("runs: spawning item %q is in status %s, want running", item.ID(), item.Status())
 	}
 	call, present := item.ToolCall()
 	if !present {

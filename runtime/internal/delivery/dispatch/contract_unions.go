@@ -57,19 +57,11 @@ func (u *unionValidation) validateForbiddenFields() error {
 		case field == "":
 			return fmt.Errorf("%s: forbidden field %d has no name", u.name, index)
 		case strings.Contains(field, "."):
-			return fmt.Errorf(
-				"%s: forbidden field %q must be a top-level JSON member",
-				u.name,
-				field,
-			)
+			return fmt.Errorf("%s: forbidden field %q must be a top-level JSON member", u.name, field)
 		case slices.Contains(spec.Forbidden[:index], field):
 			return fmt.Errorf("%s: forbidden field %q is declared twice", u.name, field)
 		case slices.Contains(protocol.WireFieldNames(spec.GoType), field):
-			return fmt.Errorf(
-				"%s: forbidden field %q still exists on the Go wire shape",
-				u.name,
-				field,
-			)
+			return fmt.Errorf("%s: forbidden field %q still exists on the Go wire shape", u.name, field)
 		}
 	}
 	return nil
@@ -127,11 +119,7 @@ func (u *unionValidation) claimFields(
 func (u *unionValidation) validateCoverage() error {
 	for _, field := range protocol.WireFieldNames(u.spec.GoType) {
 		if !slices.Contains(u.accounted, field) {
-			return fmt.Errorf(
-				"%s: field %q belongs to no variant — every union field must name its tag",
-				u.name,
-				field,
-			)
+			return fmt.Errorf("%s: field %q belongs to no variant — every union field must name its tag", u.name, field)
 		}
 	}
 	return nil

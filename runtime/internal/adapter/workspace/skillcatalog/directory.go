@@ -218,13 +218,7 @@ func (b *boundedSkillResource) Read(buffer []byte) (int, error) {
 }
 
 func (b *boundedSkillResource) tooLarge() error {
-	return fmt.Errorf(
-		"%w: resource %q/%q exceeds %d bytes",
-		skills.ErrResourceTooLarge,
-		b.name,
-		b.resource,
-		skills.MaxSkillResourceBytes,
-	)
+	return fmt.Errorf("%w: resource %q/%q exceeds %d bytes", skills.ErrResourceTooLarge, b.name, b.resource, skills.MaxSkillResourceBytes)
 }
 
 func (d *directory) documentPath(name string) string {

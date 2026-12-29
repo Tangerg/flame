@@ -100,11 +100,7 @@ func ensureManagedSkillCapacity(root *os.Root) error {
 		return err
 	}
 	if len(active)+len(archived) >= skills.MaxSkillsPerSource {
-		return fmt.Errorf(
-			"%w: scope already contains %d managed skills",
-			skills.ErrLibraryCapacity,
-			len(active)+len(archived),
-		)
+		return fmt.Errorf("%w: scope already contains %d managed skills", skills.ErrLibraryCapacity, len(active)+len(archived))
 	}
 	return nil
 }
@@ -151,12 +147,7 @@ func managedSkillNamesAt(root *os.Root, path string) ([]string, error) {
 			continue
 		}
 		if len(names) == skills.MaxSkillsPerSource {
-			return nil, fmt.Errorf(
-				"%w: %q contains more than %d skills",
-				skills.ErrLibraryCapacity,
-				path,
-				skills.MaxSkillsPerSource,
-			)
+			return nil, fmt.Errorf("%w: %q contains more than %d skills", skills.ErrLibraryCapacity, path, skills.MaxSkillsPerSource)
 		}
 		names = append(names, entry.Name())
 	}

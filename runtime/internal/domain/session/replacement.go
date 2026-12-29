@@ -48,22 +48,12 @@ func (r Replacement) Validate() error {
 			return fmt.Errorf("%w: initial replacement has an expected session", ErrInvalid)
 		}
 		if r.state.Revision() != firstRevision {
-			return fmt.Errorf(
-				"%w: initial replacement revision is %d, want %d",
-				ErrInvalid,
-				r.state.Revision(),
-				firstRevision,
-			)
+			return fmt.Errorf("%w: initial replacement revision is %d, want %d", ErrInvalid, r.state.Revision(), firstRevision)
 		}
 		return nil
 	}
 	if r.expected.ID() != r.state.ID() {
-		return fmt.Errorf(
-			"%w: replacement changes session identity from %q to %q",
-			ErrInvalid,
-			r.expected.ID(),
-			r.state.ID(),
-		)
+		return fmt.Errorf("%w: replacement changes session identity from %q to %q", ErrInvalid, r.expected.ID(), r.state.ID())
 	}
 	if r.state.UpdatedAt().Before(r.expected.UpdatedAt()) {
 		return fmt.Errorf("%w: replacement moves session update time backwards", ErrInvalid)

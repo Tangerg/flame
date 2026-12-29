@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 )
@@ -14,7 +15,7 @@ func main() {
 
 func run(arguments []string) error {
 	if len(arguments) == 0 {
-		return fmt.Errorf("expected contract, feature or backend-protocol")
+		return errors.New("expected contract, feature or backend-protocol")
 	}
 	switch arguments[0] {
 	case "feature":

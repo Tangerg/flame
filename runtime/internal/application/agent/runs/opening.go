@@ -193,9 +193,7 @@ func (o *Openings) startRoot(ctx context.Context, cmd StartCommand) (result Star
 	draft.RunID = o.segments.newRunID()
 	history, err := o.conversation.View(ctx, sess.ID())
 	if err != nil {
-		return StartResult{}, fmt.Errorf(
-			"runs: read conversation for session %q: %w", sess.ID(), err,
-		)
+		return StartResult{}, fmt.Errorf("runs: read conversation for session %q: %w", sess.ID(), err)
 	}
 	if err := o.sessionReader.RequireWorkspace(sess.Workspace()); err != nil {
 		return StartResult{}, err

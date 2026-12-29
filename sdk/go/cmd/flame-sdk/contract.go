@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 
@@ -12,7 +13,7 @@ import (
 
 func runContract(args []string) error {
 	if len(args) != 1 {
-		return fmt.Errorf("expected one contract name")
+		return errors.New("expected one contract name")
 	}
 	var contract *plugincontract.Capability
 	var err error

@@ -128,7 +128,7 @@ func (c StdioConnection) validate() error {
 
 func (c HTTPConnection) validate() error {
 	if c.URL == "" {
-		return fmt.Errorf("URL is required for streamableHttp transport")
+		return errors.New("URL is required for streamableHttp transport")
 	}
 	if _, err := httpguard.ParseEndpoint(c.URL); err != nil {
 		return fmt.Errorf("invalid HTTP endpoint: %w", err)

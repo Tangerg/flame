@@ -2,6 +2,7 @@ package identity
 
 import (
 	"database/sql/driver"
+	"errors"
 	"fmt"
 	"regexp"
 	"strings"
@@ -134,7 +135,7 @@ type InstallationID struct{ value }
 func ParseInstallation(text string) (InstallationID, error) {
 	for _, expression := range installationIDPatterns {
 		if !expression.MatchString(text) {
-			return InstallationID{}, fmt.Errorf("installation identity must be a canonical nonzero UUID")
+			return InstallationID{}, errors.New("installation identity must be a canonical nonzero UUID")
 		}
 	}
 	return InstallationID{value: value{text: text}}, nil

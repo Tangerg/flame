@@ -2,7 +2,7 @@ package testsupport
 
 import (
 	"context"
-	"fmt"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -21,7 +21,7 @@ func PrepareFirstPartyPackages(ctx context.Context, deployment localruntime.Dist
 	}
 	_, file, _, ok := runtime.Caller(0)
 	if !ok {
-		return fmt.Errorf("locate first-party test sources")
+		return errors.New("locate first-party test sources")
 	}
 	script := filepath.Join(filepath.Dir(file), "../../..", "tooling", "plugins", "build-packages.mjs")
 	command := exec.CommandContext(ctx, nodeExecutable, script, "--os", runtime.GOOS, "--arch", runtime.GOARCH, "--output", deployment.PluginDirectory())
@@ -39,7 +39,7 @@ func PrepareRuntimeCompanions(ctx context.Context, deployment localruntime.Distr
 func PrepareNode(ctx context.Context, deployment localruntime.Distribution) error {
 	_, file, _, ok := runtime.Caller(0)
 	if !ok {
-		return fmt.Errorf("locate node companion test preparation")
+		return errors.New("locate node companion test preparation")
 	}
 	script := filepath.Join(filepath.Dir(file), "../../..", "tooling", "node-companion.mjs")
 	command := exec.CommandContext(ctx, nodeExecutable, script, "--os", runtime.GOOS, "--arch", runtime.GOARCH, "--output", deployment.Directory(), "--offline")
@@ -57,7 +57,7 @@ func CrashHelperEnvironment(t testing.TB, entries ...string) []string {
 func prepareNativeCompanions(ctx context.Context, directory string) error {
 	_, file, _, ok := runtime.Caller(0)
 	if !ok {
-		return fmt.Errorf("locate native companion sources")
+		return errors.New("locate native companion sources")
 	}
 	command := exec.CommandContext(ctx, "go", "build", "-mod=readonly", "-o", directory,
 		"github.com/Tangerg/frame/cmd/frame-runner", "./cmd/flame-worktree-writer", "./cmd/flame-plugin-sandbox")

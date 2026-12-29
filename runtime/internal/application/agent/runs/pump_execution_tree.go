@@ -47,7 +47,7 @@ func (s *segmentPump) bindTreeRoot(update ExecutionTreeUpdate) error {
 		}
 	}
 	if update.head.SessionID != s.spec.SessionID || update.head.RootID != s.routes.root.member.MemberID {
-		return fmt.Errorf("runs: foreign execution tree")
+		return errors.New("runs: foreign execution tree")
 	}
 	return nil
 }
@@ -58,22 +58,22 @@ func (s *segmentPump) stageChildPublications(publications []ChildRunPublication,
 	seen := make(map[string]struct{})
 	for _, publication := range publications {
 		if _, duplicate := seen[publication.Binding.MemberID]; duplicate {
-			return nil, nil, fmt.Errorf("runs: duplicate child publication")
+			return nil, nil, errors.New("runs: duplicate child publication")
 		}
 		seen[publication.Binding.MemberID] = struct{}{}
 		if err := publication.Binding.Validate(); err != nil {
 			return nil, nil, err
 		}
 		if !publication.Outcome.Valid() {
-			return nil, nil, fmt.Errorf("runs: invalid child publication outcome")
+			return nil, nil, errors.New("runs: invalid child publication outcome")
 		}
 		managed := s.childStarts[publication.Binding.MemberID]
 		if managed == nil || managed.prepared.reservation.Binding() != publication.Binding {
-			return nil, nil, fmt.Errorf("runs: published child has no matching reservation")
+			return nil, nil, errors.New("runs: published child has no matching reservation")
 		}
 		if managed.outcome.Valid() {
 			if managed.outcome != publication.Outcome {
-				return nil, nil, fmt.Errorf("runs: contradictory child publication")
+				return nil, nil, errors.New("runs: contradictory child publication")
 			}
 			continue
 		}
@@ -142,7 +142,7 @@ func (s *segmentPump) stageTreeFacts(facts []ExecutorEvent, startedRoutes map[st
 func (s *segmentPump) treeFactRoute(event ExecutorEvent, startedRoutes map[string]*executorRoute) (*executorRoute, error) {
 	route := startedRoutes[event.Member.MemberID]
 	if route != nil && route.member != event.Member {
-		return nil, fmt.Errorf("runs: newly published child changed immutable lineage")
+		return nil, errors.New("runs: newly published child changed immutable lineage")
 	}
 	if route == nil {
 		var err error

@@ -245,11 +245,7 @@ func (t TreeInterrupted) validate() error {
 		}
 		key := inputRequestIdentity(request.MemberID, request.RequestID)
 		if _, duplicate := seen[key]; duplicate {
-			return fmt.Errorf(
-				"runs: member %q repeated request %q",
-				request.MemberID,
-				request.RequestID,
-			)
+			return fmt.Errorf("runs: member %q repeated request %q", request.MemberID, request.RequestID)
 		}
 		seen[key] = struct{}{}
 	}

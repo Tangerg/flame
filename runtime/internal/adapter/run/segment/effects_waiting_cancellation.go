@@ -62,18 +62,10 @@ func (e *Effects) claimWaitingCancellation(
 ) error {
 	pending, found, err := e.interrupts.Consume(ctx, commit.RootRunID())
 	if err != nil {
-		return fmt.Errorf(
-			"segment: claim waiting cancellation interrupt for root run %q: %w",
-			commit.RootRunID(),
-			err,
-		)
+		return fmt.Errorf("segment: claim waiting cancellation interrupt for root run %q: %w", commit.RootRunID(), err)
 	}
 	if !found {
-		return fmt.Errorf(
-			"%w: waiting cancellation interrupt for root run %q is no longer open",
-			run.ErrSessionBusy,
-			commit.RootRunID(),
-		)
+		return fmt.Errorf("%w: waiting cancellation interrupt for root run %q is no longer open", run.ErrSessionBusy, commit.RootRunID())
 	}
 	if !pending.Equal(commit.ExpectedPending()) {
 		return fmt.Errorf(
@@ -125,11 +117,7 @@ func (e *Effects) persistWaitingCancellationDisposition(
 ) error {
 	if remaining, stillWaiting := commit.RemainingPending(); stillWaiting {
 		if err := e.interrupts.Open(ctx, remaining); err != nil {
-			return fmt.Errorf(
-				"segment: persist reduced interrupt for root run %q: %w",
-				commit.RootRunID(),
-				err,
-			)
+			return fmt.Errorf("segment: persist reduced interrupt for root run %q: %w", commit.RootRunID(), err)
 		}
 		if err := e.runState.RecordWaitingRunCommit(
 			ctx, commit.SessionID(), commit.RootRunID(), commit.CommitID(),
@@ -146,11 +134,7 @@ func (e *Effects) persistWaitingCancellationDisposition(
 	}
 	for _, event := range commit.OpeningEvents() {
 		if err := e.applyCommit(ctx, event); err != nil {
-			return fmt.Errorf(
-				"segment: persist opening projection for surviving run %q: %w",
-				event.RunID,
-				err,
-			)
+			return fmt.Errorf("segment: persist opening projection for surviving run %q: %w", event.RunID, err)
 		}
 	}
 	if err := e.runState.RecordRunCommit(
@@ -171,10 +155,7 @@ func (e *Effects) reconcileWaitingCancellation(ctx context.Context, commit runs.
 		reconcileCtx, commit.SessionID(), commit.RootRunID(), commit.ResultRoot().ActiveSegmentID(), commit.CommitID(),
 	)
 	if err != nil {
-		return false, fmt.Errorf(
-			"reconcile waiting cancellation commit: %w",
-			err,
-		)
+		return false, fmt.Errorf("reconcile waiting cancellation commit: %w", err)
 	}
 	return settled, nil
 }

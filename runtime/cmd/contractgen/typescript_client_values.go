@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"reflect"
 	"strings"
@@ -53,7 +54,7 @@ func newClientValues(set *schemaSet) (string, error) {
 	fmt.Fprintf(&out, "export const CHANGE_STATUSES = [%s] as const;\n\n", strings.Join(wiregen.QuoteAll(changes), ", "))
 	selector := defName(reflect.TypeFor[protocol.PluginRendererSelector]())
 	if set.defs[selector] == nil {
-		return "", fmt.Errorf("client selector has no schema")
+		return "", errors.New("client selector has no schema")
 	}
 	out.WriteString(wiregen.NewTypeScript(set.defs).Definition(selector, set.defs[selector]))
 	return out.String(), nil

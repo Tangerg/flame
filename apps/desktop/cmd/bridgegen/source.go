@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"go/ast"
 	"go/constant"
@@ -135,7 +136,7 @@ func eventDeclaration(pkg *types.Package, decl *ast.GenDecl, spec *ast.ValueSpec
 	}
 	parts := strings.Fields(annotation)
 	if decl.Tok != token.CONST || len(spec.Names) != 1 || len(parts) != 2 {
-		return event{}, false, fmt.Errorf("event requires one constant and one payload type")
+		return event{}, false, errors.New("event requires one constant and one payload type")
 	}
 	name := spec.Names[0].Name
 	value, ok := pkg.Scope().Lookup(name).(*types.Const)
@@ -424,7 +425,7 @@ func (g *schemaGraph) walkStruct(value *types.Struct) (*wiregen.Schema, error) {
 func jsonField(tag string) (string, bool, error) {
 	parts := strings.Split(reflect.StructTag(tag).Get("json"), ",")
 	if parts[0] == "" {
-		return "", false, fmt.Errorf("wire field requires an explicit JSON name")
+		return "", false, errors.New("wire field requires an explicit JSON name")
 	}
 	optional := false
 	for _, option := range parts[1:] {
@@ -481,17 +482,17 @@ func applyRule(node *wiregen.Schema, kind bridge.RuleKind) error {
 	switch kind {
 	case bridge.Nonempty:
 		if node.Type != wiregen.SchemaTypeString {
-			return fmt.Errorf("nonempty rule requires a string")
+			return errors.New("nonempty rule requires a string")
 		}
 		node.MinLength = new(1)
 	case bridge.Nonnegative:
 		if node.Type != wiregen.SchemaTypeNumber {
-			return fmt.Errorf("nonnegative rule requires a number")
+			return errors.New("nonnegative rule requires a number")
 		}
 		node.Minimum = new(int64(0))
 	case bridge.URL:
 		if node.Type != wiregen.SchemaTypeString {
-			return fmt.Errorf("URL rule requires a string")
+			return errors.New("URL rule requires a string")
 		}
 		node.Format = urlFormat
 	default:

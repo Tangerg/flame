@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -115,7 +116,7 @@ func (c *connector) updateIssue(ctx context.Context, input wire.UpdateIssueInput
 	}{input.Title, input.Body, input.State, input.StateReason, input.DuplicateIssueID, input.Labels, input.Assignees}
 	return writeValue(ctx, c, http.MethodPatch, fmt.Sprintf("%s/issues/%d", repository.apiPath(), input.Number), payload, http.StatusOK, func(w issueWire) (wire.Issue, error) {
 		if w.Number != input.Number {
-			return wire.Issue{}, fmt.Errorf("github: updated issue number differs from original target")
+			return wire.Issue{}, errors.New("github: updated issue number differs from original target")
 		}
 		return w.admit(repository)
 	})

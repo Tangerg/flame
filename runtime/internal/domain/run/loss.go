@@ -1,6 +1,7 @@
 package run
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 )
@@ -38,7 +39,7 @@ func (l Loss) Validate() error {
 		return fmt.Errorf("run: unknown loss reason %q", l.Reason)
 	}
 	if l.Detail != strings.TrimSpace(l.Detail) {
-		return fmt.Errorf("run: loss detail has surrounding whitespace")
+		return errors.New("run: loss detail has surrounding whitespace")
 	}
 	return nil
 }

@@ -54,20 +54,13 @@ func (p parkedRunTerminalization) indexRuns() (map[identity.RunID]run.Run, error
 	runsByID := make(map[identity.RunID]run.Run, len(p.snapshot.Runs))
 	for _, r := range p.snapshot.Runs {
 		if _, duplicate := runsByID[r.ID()]; duplicate {
-			return nil, fmt.Errorf(
-				"sessions: terminalize parked run tree %q: duplicate run %q",
-				p.pending.Root().RunID,
-				r.ID(),
-			)
+			return nil, fmt.Errorf("sessions: terminalize parked run tree %q: duplicate run %q", p.pending.Root().RunID, r.ID())
 		}
 		runsByID[r.ID()] = r.Run
 	}
 	root, found := runsByID[p.pending.Root().RunID]
 	if !found || !root.Lineage().IsRoot() {
-		return nil, fmt.Errorf(
-			"sessions: terminalize parked run tree %q: root run is missing",
-			p.pending.Root().RunID,
-		)
+		return nil, fmt.Errorf("sessions: terminalize parked run tree %q: root run is missing", p.pending.Root().RunID)
 	}
 	pendingRunIDs := make(map[identity.RunID]struct{}, len(p.pending.Continuations))
 	for _, continuation := range p.pending.Continuations {
@@ -235,10 +228,7 @@ func (p *parkedTerminalItemProjection) projectInterrupt(
 
 func (p *parkedTerminalItemProjection) validateComplete() error {
 	if len(p.interrupts) != 0 {
-		return fmt.Errorf(
-			"sessions: terminalize parked run tree %q: transcript is missing an interrupt item",
-			p.owner.pending.Root().RunID,
-		)
+		return fmt.Errorf("sessions: terminalize parked run tree %q: transcript is missing an interrupt item", p.owner.pending.Root().RunID)
 	}
 	if len(p.drained) != 0 {
 		return fmt.Errorf(
@@ -262,11 +252,7 @@ func (p parkedRunTerminalization) terminalDrainedItem(item transcript.Item) (tra
 	case transcript.ItemRunning:
 		settled, err := item.AbandonToolCall(tool.Failure{Kind: tool.FailureCanceled}, p.finishedAt)
 		if err != nil {
-			return transcript.Replacement{}, fmt.Errorf(
-				"sessions: terminalize parked tool call %q: %w",
-				item.ID(),
-				err,
-			)
+			return transcript.Replacement{}, fmt.Errorf("sessions: terminalize parked tool call %q: %w", item.ID(), err)
 		}
 		return settled, nil
 	default:

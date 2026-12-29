@@ -247,10 +247,7 @@ func (a *AgentMemoryStore) countVisibleItems(
 			return fmt.Errorf("sqlite: count visible agent memory items: %w", err)
 		}
 		if count > agentmemory.MaxVisiblePerTarget {
-			return fmt.Errorf(
-				"sqlite: agent memory target exceeds its complete-list bound of %d",
-				agentmemory.MaxVisiblePerTarget,
-			)
+			return fmt.Errorf("sqlite: agent memory target exceeds its complete-list bound of %d", agentmemory.MaxVisiblePerTarget)
 		}
 		result = count
 		return nil

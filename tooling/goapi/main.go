@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
+	"errors"
 	"fmt"
 	"os"
 
@@ -18,7 +19,7 @@ func main() {
 
 func run(args []string) error {
 	if len(args) != 1 {
-		return fmt.Errorf("usage: goapi output.json")
+		return errors.New("usage: goapi output.json")
 	}
 	api, err := loadPublicGoAPI()
 	if err != nil {

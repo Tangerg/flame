@@ -30,18 +30,10 @@ func (t TreeResumeDraft) ValidateForTree(expectedSessionID identity.SessionID, e
 		return err
 	}
 	if t.SessionID() != expectedSessionID {
-		return fmt.Errorf(
-			"run: tree resume session %q does not match requested identity %q",
-			t.SessionID(),
-			expectedSessionID,
-		)
+		return fmt.Errorf("run: tree resume session %q does not match requested identity %q", t.SessionID(), expectedSessionID)
 	}
 	if t.RootRunID() != expectedRootRunID {
-		return fmt.Errorf(
-			"run: tree resume root %q does not match requested identity %q",
-			t.RootRunID(),
-			expectedRootRunID,
-		)
+		return fmt.Errorf("run: tree resume root %q does not match requested identity %q", t.RootRunID(), expectedRootRunID)
 	}
 	return nil
 }

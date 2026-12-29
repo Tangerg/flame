@@ -5,7 +5,6 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"flag"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -42,7 +41,7 @@ func runBackendProtocol(args []string) error {
 		return err
 	}
 	if flags.NArg() != 0 || *nodeRelease == "" || *directory == "" {
-		return fmt.Errorf("node-release and directory are required")
+		return errors.New("node-release and directory are required")
 	}
 	return generateBackendProtocol(*nodeRelease, *directory)
 }
@@ -61,7 +60,7 @@ func generateBackendProtocol(nodeReleasePath, directory string) error {
 		return err
 	}
 	if node.Version == "" {
-		return fmt.Errorf("node distribution version is required")
+		return errors.New("node distribution version is required")
 	}
 	constants := backendProtocolConstants{
 		ContractProtocol: plugincontract.Protocol,

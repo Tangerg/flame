@@ -33,7 +33,7 @@ func TestSessionStartHookFollowsTheFirstAdmittedRun(t *testing.T) {
 				}
 			}
 		}
-		return nil, fmt.Errorf("model request did not contain a prompt")
+		return nil, errors.New("model request did not contain a prompt")
 	})
 	cfg := testRuntimeConfig(t)
 	cfg.modelProviders = scriptedProviders{model: model}

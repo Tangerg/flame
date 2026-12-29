@@ -355,7 +355,7 @@ func (p *planChangingLongContextModel) Call(
 	switch {
 	case p.mainCalls == 1:
 		if !requestContainsText(request, stalePlanText) {
-			return nil, fmt.Errorf("opening model context does not contain the seeded Plan")
+			return nil, errors.New("opening model context does not contain the seeded Plan")
 		}
 		return toolCallResponse(chat.ToolCall{
 			ID:        "call_set_current_plan",
@@ -365,7 +365,7 @@ func (p *planChangingLongContextModel) Call(
 	case p.mainCalls <= modelCallsBeforeMidRunCompaction:
 		if p.mainCalls == 2 &&
 			(requestContainsText(request, stalePlanText) || !requestContainsText(request, currentPlanText)) {
-			return nil, fmt.Errorf("second model call did not replace the opening Plan snapshot")
+			return nil, errors.New("second model call did not replace the opening Plan snapshot")
 		}
 		return toolCallResponse(chat.ToolCall{
 			ID: fmt.Sprintf("call_goal_after_plan_%02d", p.mainCalls), Name: string(builtin.GetGoal), Arguments: `{}`,
@@ -481,7 +481,7 @@ func (p *prefixRecordingPlanModel) Call(_ context.Context, request *chat.Request
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if isCompactionRequest(request) {
-		return nil, fmt.Errorf("unexpected compaction request")
+		return nil, errors.New("unexpected compaction request")
 	}
 	p.requests = append(p.requests, request.Clone())
 	if len(p.requests) == 1 {

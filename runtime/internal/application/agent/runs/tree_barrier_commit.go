@@ -101,11 +101,7 @@ func (t treeBarrierValidator) validateCheckpoint(rootContinuation Continuation) 
 
 func (t treeBarrierValidator) validateRuns() error {
 	if len(t.barrier.runs) != len(t.barrier.pending.Continuations) {
-		return fmt.Errorf(
-			"tree barrier has %d run commits for %d continuations",
-			len(t.barrier.runs),
-			len(t.barrier.pending.Continuations),
-		)
+		return fmt.Errorf("tree barrier has %d run commits for %d continuations", len(t.barrier.runs), len(t.barrier.pending.Continuations))
 	}
 	parked := make([]run.Run, 0, len(t.barrier.runs))
 	for index, runCommit := range t.barrier.runs {

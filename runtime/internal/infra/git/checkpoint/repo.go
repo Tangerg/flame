@@ -147,10 +147,7 @@ func (s sourceRepositorySeed) resolveAlternates(sourceObjects string) ([]string,
 			continue
 		}
 		if len(alternates) == maxSourceAlternates {
-			return nil, fmt.Errorf(
-				"%w: source repository has more than %d object stores",
-				errSnapshotTooLarge, maxSourceAlternates,
-			)
+			return nil, fmt.Errorf("%w: source repository has more than %d object stores", errSnapshotTooLarge, maxSourceAlternates)
 		}
 		alternates = append(alternates, alternate)
 	}
@@ -185,10 +182,7 @@ func (s sourceRepositorySeed) writeAlternates(alternates []string) error {
 	}
 	encodedAlternates := []byte(strings.Join(alternates, "\n") + "\n")
 	if len(encodedAlternates) > maxSourceAlternatesBytes {
-		return fmt.Errorf(
-			"%w: resolved source alternates exceed %d bytes",
-			errSnapshotTooLarge, maxSourceAlternatesBytes,
-		)
+		return fmt.Errorf("%w: resolved source alternates exceed %d bytes", errSnapshotTooLarge, maxSourceAlternatesBytes)
 	}
 	if err := os.WriteFile(alternatesFile(objectDatabase(s.gitDir)), encodedAlternates, filesystem.SharedFileMode); err != nil {
 		return fmt.Errorf("checkpoint: write source alternates: %w", err)

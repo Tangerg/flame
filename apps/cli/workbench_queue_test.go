@@ -112,7 +112,7 @@ func TestWorkbenchQueueSurvivesReopening(t *testing.T) {
 	store, queue := reopen(nil)
 	first := enqueuePrompt(t, queue, sessionID, authoring.Message{Text: "first"})
 	file := authoring.Attachment{
-		ID: "log", Name: "build.log", Path: filepath.Join(directory, "build.log"), Kind: protocol.InputAttachment, MimeType: "text/plain", Size: 3,
+		ID: "log", Name: "build.log", Path: filepath.Join(directory, "build.log"), Kind: protocol.InputAttachment, MIMEType: "text/plain", Size: 3,
 	}
 	message := authoring.Message{Text: "second", Attachments: []authoring.PlacedAttachment{{Attachment: file, Offset: len("second")}}}
 	second := enqueuePrompt(t, queue, sessionID, message)

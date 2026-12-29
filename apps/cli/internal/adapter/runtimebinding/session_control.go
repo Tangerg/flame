@@ -79,7 +79,7 @@ func openingDraft(draft protocol.RestoredDraft) (authoring.Message, error) {
 			if part.Kind == protocol.BlockImage {
 				kind = protocol.InputImage
 			}
-			file := authoring.Attachment{ID: draft.ID + "." + c.Ref, Kind: kind, Name: cmp.Or(c.Name, part.Label, "attachment"), MimeType: c.MediaType, Size: size, DraftRef: c.Ref, Digest: c.SHA256}
+			file := authoring.Attachment{ID: draft.ID + "." + c.Ref, Kind: kind, Name: cmp.Or(c.Name, part.Label, "attachment"), MIMEType: c.MediaType, Size: size, DraftRef: c.Ref, Digest: c.SHA256}
 			message.Attachments = append(message.Attachments, authoring.PlacedAttachment{Attachment: file, Offset: len(message.Text)})
 		default:
 			return authoring.Message{}, runtimeContractViolation("unsupported opening draft block %q", part.Kind)

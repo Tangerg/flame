@@ -126,7 +126,7 @@ func (u UpdateSession) Validate() error {
 		return errors.New("session update: workspace is empty")
 	}
 	if u.Version == "" {
-		return fmt.Errorf("session update requires a version")
+		return errors.New("session update requires a version")
 	}
 	return nil
 }

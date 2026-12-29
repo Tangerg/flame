@@ -82,7 +82,7 @@ func (a *app) showAttachments() error {
 	keys.Bind(showPath, input.Chord{Code: input.Tab})
 	keys.SetPressOnly(showPath, true)
 	detail := func(file composerAttachment) string {
-		return file.item.MimeType + format.Separator + humanize.IBytes(uint64(file.item.Size))
+		return file.item.MIMEType + format.Separator + humanize.IBytes(uint64(file.item.Size))
 	}
 	theme := a.stack.theme
 	var picker *pickerDialog[composerAttachment]

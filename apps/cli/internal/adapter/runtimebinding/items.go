@@ -250,7 +250,7 @@ func (c *Connection) messageContent(ctx context.Context, b *conversation.Block, 
 				b.Images = append(b.Images, image)
 			}
 			if b.Kind == conversation.BlockUser {
-				attachment := authoring.Attachment{ID: id, Name: name, MimeType: ref.MediaType, Kind: kind, Size: size}
+				attachment := authoring.Attachment{ID: id, Name: name, MIMEType: ref.MediaType, Kind: kind, Size: size}
 				if err := attachment.Validate(); err != nil {
 					return fmt.Errorf("item %s attachment %d: %w", b.ID, i+1, err)
 				}

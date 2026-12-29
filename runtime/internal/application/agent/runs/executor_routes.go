@@ -110,18 +110,10 @@ func (e *executorRoutes) unfinishedInPostorder() ([]*executorRoute, error) {
 			if route.lineage.IsChild() {
 				parent := byRunID[route.lineage.ParentRunID()]
 				if parent == nil {
-					return nil, fmt.Errorf(
-						"active executor route %q has no parent route %q",
-						route.runID,
-						route.lineage.ParentRunID(),
-					)
+					return nil, fmt.Errorf("active executor route %q has no parent route %q", route.runID, route.lineage.ParentRunID())
 				}
 				if parent.boundary.closed() {
-					return nil, fmt.Errorf(
-						"active executor route %q descends from finished route %q",
-						route.runID,
-						parent.runID,
-					)
+					return nil, fmt.Errorf("active executor route %q descends from finished route %q", route.runID, parent.runID)
 				}
 			}
 			ordered = append(ordered, route)
@@ -185,11 +177,7 @@ func (e *executorRoutes) bindChildMember(route *executorRoute, member ExecutorMe
 	}
 	parent := e.byRunID[route.lineage.ParentRunID()]
 	if parent == nil || parent.member.MemberID == "" {
-		return fmt.Errorf(
-			"runs: resumed child run %q has no bound parent run %q",
-			route.runID,
-			route.lineage.ParentRunID(),
-		)
+		return fmt.Errorf("runs: resumed child run %q has no bound parent run %q", route.runID, route.lineage.ParentRunID())
 	}
 	if member.ParentID != parent.member.MemberID {
 		return fmt.Errorf(
@@ -207,11 +195,7 @@ func (e *executorRoutes) bindChildMember(route *executorRoute, member ExecutorMe
 func (e *executorRoutes) resolveRoot(member ExecutorMember) (*executorRoute, error) {
 	if e.root.memberBound {
 		if e.root.member != member {
-			return nil, fmt.Errorf(
-				"runs: root executor member changed from %q to %q",
-				e.root.member.MemberID,
-				member.MemberID,
-			)
+			return nil, fmt.Errorf("runs: root executor member changed from %q to %q", e.root.member.MemberID, member.MemberID)
 		}
 		return e.root, nil
 	}
@@ -234,28 +218,16 @@ func (e *executorRoutes) parent(member ExecutorMember) (*executorRoute, error) {
 	}
 	parent := e.byMember[member.ParentID]
 	if parent == nil {
-		return nil, fmt.Errorf(
-			"runs: child executor member %q references unknown parent member %q",
-			member.MemberID,
-			member.ParentID,
-		)
+		return nil, fmt.Errorf("runs: child executor member %q references unknown parent member %q", member.MemberID, member.ParentID)
 	}
 	if parent.member.MemberID != member.ParentID {
 		return nil, fmt.Errorf("runs: child executor member %q parent route is inconsistent", member.MemberID)
 	}
 	if parent.reducer == nil {
-		return nil, fmt.Errorf(
-			"runs: child executor member %q parent member %q has no active reducer",
-			member.MemberID,
-			member.ParentID,
-		)
+		return nil, fmt.Errorf("runs: child executor member %q parent member %q has no active reducer", member.MemberID, member.ParentID)
 	}
 	if parent.boundary.closed() {
-		return nil, fmt.Errorf(
-			"runs: child executor member %q parent member %q already finished",
-			member.MemberID,
-			member.ParentID,
-		)
+		return nil, fmt.Errorf("runs: child executor member %q parent member %q already finished", member.MemberID, member.ParentID)
 	}
 	return parent, nil
 }

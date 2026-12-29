@@ -1,6 +1,6 @@
 // Package environment decides what a program that Flame starts learns from the
 // environment that Flame was started with. Each result is safe for an
-// [exec.Cmd], which hands on everything only when its environment is nil.
+// [os/exec.Cmd], which hands on everything only when its environment is nil.
 package environment
 
 import (

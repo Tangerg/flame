@@ -76,10 +76,7 @@ func validateRuleConditions(owner string, shape reflect.Type, conditions []deliv
 	for index, condition := range conditions {
 		previousConditions := conditions[:index]
 		if slices.Contains(previousConditions, condition) {
-			return fmt.Errorf(
-				"%s: condition for field %q with operator %s is declared twice",
-				owner, condition.Field, condition.Operator,
-			)
+			return fmt.Errorf("%s: condition for field %q with operator %s is declared twice", owner, condition.Field, condition.Operator)
 		}
 		if err := delivery.ValidateFieldCondition(owner, shape, condition); err != nil {
 			return err
@@ -94,10 +91,7 @@ func validateRuleConditions(owner string, shape reflect.Type, conditions []deliv
 					owner, condition.Field, previous.Value, condition.Value,
 				)
 			}
-			return fmt.Errorf(
-				"%s: field %q combines %s and %s conditions",
-				owner, condition.Field, previous.Operator, condition.Operator,
-			)
+			return fmt.Errorf("%s: field %q combines %s and %s conditions", owner, condition.Field, previous.Operator, condition.Operator)
 		}
 	}
 	return nil
@@ -125,10 +119,7 @@ func validateAllowedValueSet(
 		return fmt.Errorf("%s: allowed values for field %q are declared twice", owner, set.Field)
 	}
 	if forbiddenField, found := overlappingForbiddenField(set.Field, forbidden); found {
-		return fmt.Errorf(
-			"%s: allowed-values field %q conflicts with forbidden field %q",
-			owner, set.Field, forbiddenField,
-		)
+		return fmt.Errorf("%s: allowed-values field %q conflicts with forbidden field %q", owner, set.Field, forbiddenField)
 	}
 	_, leaf, found := protocol.WireGoPath(shape, set.Field)
 	if !found {
@@ -177,10 +168,7 @@ func validateVariantAllowedValueSets(owner string, shape reflect.Type, variant V
 		if !slices.ContainsFunc(claimed, func(path string) bool {
 			return fieldPathAtOrBelow(set.Field, path)
 		}) {
-			return fmt.Errorf(
-				"%s: allowed-values field %q is not claimed by the variant",
-				owner, set.Field,
-			)
+			return fmt.Errorf("%s: allowed-values field %q is not claimed by the variant", owner, set.Field)
 		}
 	}
 	return nil

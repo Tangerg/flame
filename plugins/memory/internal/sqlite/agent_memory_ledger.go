@@ -60,10 +60,7 @@ func (a *AgentMemoryStore) PendingLedger(ctx context.Context, project string, wa
 			return errors.New("sqlite: agent memory watermark must not be negative")
 		}
 		if limit <= 0 || limit > agentmemory.MaxLedgerFoldFacts {
-			return fmt.Errorf(
-				"sqlite: agent memory pending limit must be between 1 and %d",
-				agentmemory.MaxLedgerFoldFacts,
-			)
+			return fmt.Errorf("sqlite: agent memory pending limit must be between 1 and %d", agentmemory.MaxLedgerFoldFacts)
 		}
 		rows, err := a.db.Executor(ctx).QueryContext(ctx,
 			`SELECT seq, day, fact, captured_at

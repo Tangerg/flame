@@ -128,7 +128,7 @@ func (t *textRenderer) userBlock(block conversation.Block, text string) {
 		t.block("› ", text)
 	}
 	for _, attachment := range block.Attachments {
-		t.line("  @ " + attachment.Name + " (" + attachment.MimeType + ", " + humanize.IBytes(uint64(attachment.Size)) + ")")
+		t.line("  @ " + attachment.Name + " (" + attachment.MIMEType + ", " + humanize.IBytes(uint64(attachment.Size)) + ")")
 	}
 }
 

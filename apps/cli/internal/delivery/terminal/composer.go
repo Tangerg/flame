@@ -77,7 +77,7 @@ func (c *composerContent) resolveAttachment(path string) (authoring.Attachment, 
 }
 
 func attachmentNotice(item authoring.Attachment) string {
-	return "attached " + attachmentLabel(filepathBase(item.Name)) + " · " + item.MimeType
+	return "attached " + attachmentLabel(filepathBase(item.Name)) + " · " + item.MIMEType
 }
 
 func (c *composerContent) attachPath(path string, accept func(), notify func(string)) error {
@@ -221,7 +221,7 @@ func filepathBase(path string) string {
 func attachmentLines(message authoring.Message) []string {
 	lines := make([]string, 0, len(message.Attachments))
 	for i, item := range message.Attachments {
-		lines = append(lines, fmt.Sprintf("%d. %s · %s · %s", i+1, item.Name, item.MimeType, humanize.IBytes(uint64(item.Size))))
+		lines = append(lines, fmt.Sprintf("%d. %s · %s · %s", i+1, item.Name, item.MIMEType, humanize.IBytes(uint64(item.Size))))
 	}
 	return lines
 }

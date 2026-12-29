@@ -164,7 +164,8 @@ func overtaken(failure error) bool {
 // keepUnsent ends an attempt to start a Run without losing its prompt.
 func (r *runs) keepUnsent(prompt authoring.PromptID, failure error) {
 	id, waits := r.session.Info.ID, overtaken(failure)
-	returned, err := false, error(nil)
+	var returned bool
+	var err error
 	if !waits && r.queue.WaitingCount(id) == 0 {
 		returned, err = r.returnToComposer(prompt)
 	}

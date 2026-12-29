@@ -165,10 +165,7 @@ func checkpointCandidates(ctx context.Context, cwd string, output []byte) ([]str
 			continue
 		}
 		if len(seen) == maxCheckpointPaths {
-			return nil, fmt.Errorf(
-				"%w: more than %d selected paths",
-				errSnapshotTooLarge, maxCheckpointPaths,
-			)
+			return nil, fmt.Errorf("%w: more than %d selected paths", errSnapshotTooLarge, maxCheckpointPaths)
 		}
 		if !filepath.IsLocal(p) {
 			return nil, fmt.Errorf("checkpoint: git returned non-local path %q", p)
@@ -182,10 +179,7 @@ func checkpointCandidates(ctx context.Context, cwd string, output []byte) ([]str
 			continue
 		}
 		if size > maxCheckpointBytes-admittedBytes {
-			return nil, fmt.Errorf(
-				"%w: selected file material exceeds %d bytes",
-				errSnapshotTooLarge, maxCheckpointBytes,
-			)
+			return nil, fmt.Errorf("%w: selected file material exceeds %d bytes", errSnapshotTooLarge, maxCheckpointBytes)
 		}
 		admittedBytes += size
 		stage = append(stage, p)

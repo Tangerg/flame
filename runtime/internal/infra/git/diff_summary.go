@@ -2,6 +2,7 @@ package git
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -78,7 +79,7 @@ func (p Patch) comparisonFiles(maxFiles int) ([]comparisonFile, error) {
 		}
 	}
 	if len(reader.unread) != 0 || patch != "" {
-		return nil, fmt.Errorf("git: numstat or patch contains an unreported file")
+		return nil, errors.New("git: numstat or patch contains an unreported file")
 	}
 	return files, nil
 }
@@ -115,7 +116,7 @@ func (r *changeSummaryReader) change() (comparisonFile, error) {
 		return comparisonFile{}, fmt.Errorf("git: unsupported raw change status %q", status)
 	}
 	if file.Path == "" || file.Status == diff.StatusRenamed && file.PreviousPath == "" {
-		return comparisonFile{}, fmt.Errorf("git: raw change has a missing path")
+		return comparisonFile{}, errors.New("git: raw change has a missing path")
 	}
 	file.Fragments = make([]string, fragments)
 	return file, nil

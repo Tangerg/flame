@@ -107,7 +107,7 @@ func (r *Resolver) project(canonical string, info fs.FileInfo, header []byte) (a
 	}).digest()
 	return authoring.Attachment{
 		ID: "att_" + hex.EncodeToString(digest[:8]), Kind: kind, Name: filepath.ToSlash(name),
-		Path: canonical, MimeType: mimeType, Size: info.Size(),
+		Path: canonical, MIMEType: mimeType, Size: info.Size(),
 	}, true
 }
 

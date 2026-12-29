@@ -3,6 +3,7 @@ package lsp
 import (
 	"context"
 	"encoding/json/jsontext"
+	"errors"
 	"fmt"
 	"strings"
 )
@@ -69,7 +70,7 @@ func (c *client) callHierarchy(ctx context.Context, abs string, pos Position, re
 	seen := make(map[Symbol]bool)
 	for _, item := range items {
 		if item.Kind() != '{' {
-			return nil, fmt.Errorf("lsp: prepareCallHierarchy returned a non-object root")
+			return nil, errors.New("lsp: prepareCallHierarchy returned a non-object root")
 		}
 		calls, err := related(c, ctx, callHierarchyItemParams{Item: item})
 		if err != nil {

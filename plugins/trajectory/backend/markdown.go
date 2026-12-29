@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 
@@ -63,7 +64,7 @@ func renderSessionMarkdown(archive protocol.Archive) (string, error) {
 		}
 	}
 	if len(results) != 0 {
-		return "", fmt.Errorf("trajectory: unmatched tool record")
+		return "", errors.New("trajectory: unmatched tool record")
 	}
 	return strings.TrimRight(b.String(), "\n") + "\n", nil
 }

@@ -89,7 +89,7 @@ type attachmentFrame struct {
 	Kind     string `json:"kind"`
 	Name     string `json:"name"`
 	Path     string `json:"path"`
-	MimeType string `json:"mimeType,omitzero"`
+	MIMEType string `json:"mimeType,omitzero"`
 	Size     int64  `json:"size"`
 }
 
@@ -257,7 +257,7 @@ func encodeBlock(b conversation.Block) *blockFrame {
 	for _, attachment := range b.Attachments {
 		out.Attachments = append(out.Attachments, attachmentFrame{
 			ID: attachment.ID, Kind: string(attachment.Kind), Name: attachment.Name,
-			Path: attachment.Path, MimeType: attachment.MimeType, Size: attachment.Size,
+			Path: attachment.Path, MIMEType: attachment.MIMEType, Size: attachment.Size,
 		})
 	}
 	for _, image := range b.Images {

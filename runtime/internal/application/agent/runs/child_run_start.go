@@ -196,12 +196,7 @@ func (s *Segments) prepareChildStart(
 	}
 	spawningItem, err := parent.reducer.spawningItem(member.SpawnCallID)
 	if err != nil {
-		return nil, fmt.Errorf(
-			"runs: open child member %q from parent run %q: %w",
-			member.MemberID,
-			parent.runID,
-			err,
-		)
+		return nil, fmt.Errorf("runs: open child member %q from parent run %q: %w", member.MemberID, parent.runID, err)
 	}
 	if spawningItem.SessionID() != spec.SessionID {
 		return nil, fmt.Errorf(

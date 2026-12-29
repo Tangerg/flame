@@ -77,13 +77,7 @@ func newRunTreeBuilder(rootRunID identity.RunID, size int) *runTreeBuilder {
 
 func (r *runTreeBuilder) addMember(index int, member TreeMember) error {
 	if err := member.Lineage.Validate(member.RunID); err != nil {
-		return fmt.Errorf(
-			"%w: member[%d] run %q: %w",
-			errInvalidTree,
-			index,
-			member.RunID,
-			err,
-		)
+		return fmt.Errorf("%w: member[%d] run %q: %w", errInvalidTree, index, member.RunID, err)
 	}
 	if _, duplicate := r.lineages[member.RunID]; duplicate {
 		return fmt.Errorf("%w: duplicate run %q", errInvalidTree, member.RunID)
@@ -92,30 +86,15 @@ func (r *runTreeBuilder) addMember(index int, member TreeMember) error {
 
 	if member.Lineage.IsRoot() {
 		if member.RunID != r.rootRunID {
-			return fmt.Errorf(
-				"%w: run %q has root lineage, want only %q",
-				errInvalidTree,
-				member.RunID,
-				r.rootRunID,
-			)
+			return fmt.Errorf("%w: run %q has root lineage, want only %q", errInvalidTree, member.RunID, r.rootRunID)
 		}
 		return nil
 	}
 	if member.RunID == r.rootRunID {
-		return fmt.Errorf(
-			"%w: root run %q carries child lineage",
-			errInvalidTree,
-			r.rootRunID,
-		)
+		return fmt.Errorf("%w: root run %q carries child lineage", errInvalidTree, r.rootRunID)
 	}
 	if member.Lineage.RootRunID() != r.rootRunID {
-		return fmt.Errorf(
-			"%w: child run %q names root %q, want %q",
-			errInvalidTree,
-			member.RunID,
-			member.Lineage.RootRunID(),
-			r.rootRunID,
-		)
+		return fmt.Errorf("%w: child run %q names root %q, want %q", errInvalidTree, member.RunID, member.Lineage.RootRunID(), r.rootRunID)
 	}
 	r.children[member.Lineage.ParentRunID()] = append(
 		r.children[member.Lineage.ParentRunID()],
@@ -130,12 +109,7 @@ func (r *runTreeBuilder) validateParents() error {
 			continue
 		}
 		if _, exists := r.lineages[lineage.ParentRunID()]; !exists {
-			return fmt.Errorf(
-				"%w: child run %q names unknown parent %q",
-				errInvalidTree,
-				runID,
-				lineage.ParentRunID(),
-			)
+			return fmt.Errorf("%w: child run %q names unknown parent %q", errInvalidTree, runID, lineage.ParentRunID())
 		}
 	}
 	for parentRunID := range r.children {

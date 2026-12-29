@@ -143,11 +143,7 @@ func (r *recoveryPlanner) planTree(tree recoveryRunTree) (recoveryTreeOutcome, e
 	}
 	messages, err := TerminalConversation(r.ctx, r.store, root.SessionID(), root.ID(), history, ending, unanswered)
 	if err != nil {
-		return nil, fmt.Errorf(
-			"runs: close recovery conversation for root run %q: %w",
-			root.ID(),
-			err,
-		)
+		return nil, fmt.Errorf("runs: close recovery conversation for root run %q: %w", root.ID(), err)
 	}
 	closure := recoveryConversationClosure{previousCount: len(history), messages: messages}
 	return recoverLostTree(tree, items, closure, r.finishedAt, ending, r.commit.toolAttempts)

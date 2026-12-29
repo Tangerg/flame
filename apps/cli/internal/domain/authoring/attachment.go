@@ -19,7 +19,7 @@ type Attachment struct {
 	Path     string             `json:"path"`
 	DraftRef string             `json:"draftRef"`
 	Digest   string             `json:"digest"`
-	MimeType string             `json:"mimeType"`
+	MIMEType string             `json:"mimeType"`
 	Size     int64              `json:"size"`
 }
 
@@ -31,8 +31,8 @@ func (a Attachment) Validate() error {
 	if !slices.Contains([]protocol.InputKind{protocol.InputImage, protocol.InputAttachment}, a.Kind) {
 		problems = append(problems, fmt.Errorf("kind %q is invalid", a.Kind))
 	}
-	if a.Kind == protocol.InputImage && !IsImageMediaType(a.MimeType) {
-		problems = append(problems, fmt.Errorf("image MIME %q is invalid", a.MimeType))
+	if a.Kind == protocol.InputImage && !IsImageMediaType(a.MIMEType) {
+		problems = append(problems, fmt.Errorf("image MIME %q is invalid", a.MIMEType))
 	}
 	if strings.TrimSpace(a.Name) == "" {
 		problems = append(problems, errors.New("name is empty"))

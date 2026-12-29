@@ -106,24 +106,14 @@ var errInvalidCommandInput = errors.New("hooks: invalid command input")
 
 func ValidateHooksPerFile(count int) error {
 	if count < 0 || count > maxHooksPerFile {
-		return fmt.Errorf(
-			"%w: file contains %d hooks, maximum %d",
-			ErrConfigurationTooLarge,
-			count,
-			maxHooksPerFile,
-		)
+		return fmt.Errorf("%w: file contains %d hooks, maximum %d", ErrConfigurationTooLarge, count, maxHooksPerFile)
 	}
 	return nil
 }
 
 func ValidateHookCascade(count int) error {
 	if count < 0 || count > MaxHooksPerCascade {
-		return fmt.Errorf(
-			"%w: cascade contains %d hooks, maximum %d",
-			ErrConfigurationTooLarge,
-			count,
-			MaxHooksPerCascade,
-		)
+		return fmt.Errorf("%w: cascade contains %d hooks, maximum %d", ErrConfigurationTooLarge, count, MaxHooksPerCascade)
 	}
 	return nil
 }
@@ -141,11 +131,7 @@ func (h Hook) Validate() error {
 		return err
 	}
 	if h.TimeoutMillis < 0 || h.TimeoutMillis > MaxTimeoutMillis {
-		return fmt.Errorf(
-			"%w: timeoutMillis must be between 0 and %d",
-			ErrInvalidHook,
-			MaxTimeoutMillis,
-		)
+		return fmt.Errorf("%w: timeoutMillis must be between 0 and %d", ErrInvalidHook, MaxTimeoutMillis)
 	}
 	if hasInject && h.TimeoutMillis != 0 {
 		return fmt.Errorf("%w: timeoutMillis is only valid for command hooks", ErrInvalidHook)

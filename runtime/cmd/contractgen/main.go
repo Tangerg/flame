@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -41,7 +42,7 @@ func main() {
 
 func run(dir, validator, tsDir, sampleDir, clientValuesFile, manifestFile string, goBindings func(string) error) error {
 	if tsDir != "" && sampleDir == "" {
-		return fmt.Errorf("canonical sample directory is required with TypeScript output")
+		return errors.New("canonical sample directory is required with TypeScript output")
 	}
 	registry, shapes := delivery.Contract(), dispatch.WireShapes()
 	walked := walkWireTypes(registry, shapes)

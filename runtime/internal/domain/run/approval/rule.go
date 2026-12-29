@@ -19,11 +19,7 @@ func Decide(rules []Rule, q Query) (Decision, bool, error) {
 
 func ValidateVisibleRules(rules []Rule, sessionID identity.SessionID, workspaceID string) error {
 	if len(rules) > MaximumVisibleRules {
-		return fmt.Errorf(
-			"approval: visible rule capacity exceeded: got %d rules, maximum %d",
-			len(rules),
-			MaximumVisibleRules,
-		)
+		return fmt.Errorf("approval: visible rule capacity exceeded: got %d rules, maximum %d", len(rules), MaximumVisibleRules)
 	}
 	seen := make(map[string]struct{}, len(rules))
 	for index, rule := range rules {

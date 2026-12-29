@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -19,7 +20,7 @@ func main() {
 
 func run() error {
 	if len(os.Args) != 3 {
-		return fmt.Errorf("fixture: expected proxy endpoint or blocked marker")
+		return errors.New("fixture: expected proxy endpoint or blocked marker")
 	}
 	switch os.Args[1] {
 	case "proxy":
@@ -33,6 +34,6 @@ func run() error {
 		_, err := io.Copy(io.Discard, os.Stdin)
 		return err
 	default:
-		return fmt.Errorf("fixture: unknown mode")
+		return errors.New("fixture: unknown mode")
 	}
 }

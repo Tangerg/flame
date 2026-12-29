@@ -155,10 +155,7 @@ func (f FieldConstraintSpec) validate() error {
 		if slices.ContainsFunc(f.Constraints[:index], func(previous FieldConstraint) bool {
 			return previous.Field == constraint.Field && previous.Kind == constraint.Kind && previous.Value == constraint.Value
 		}) {
-			return fmt.Errorf(
-				"%s.%s declares constraint %s twice",
-				name, constraint.Field, constraint.Kind,
-			)
+			return fmt.Errorf("%s.%s declares constraint %s twice", name, constraint.Field, constraint.Kind)
 		}
 		if err := validateFieldConstraint(name, f.GoType, constraint); err != nil {
 			return err

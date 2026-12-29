@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"go/ast"
@@ -75,7 +76,7 @@ type enumMember struct {
 
 func markEnums(pkg *packages.Package, group *ast.GenDecl, marked map[string]bool) error {
 	if enumMarker(group.Doc) && len(group.Specs) != 1 {
-		return fmt.Errorf("enum marker requires one named type")
+		return errors.New("enum marker requires one named type")
 	}
 	for _, item := range group.Specs {
 		spec, ok := item.(*ast.TypeSpec)

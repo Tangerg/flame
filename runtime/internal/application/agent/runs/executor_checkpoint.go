@@ -78,20 +78,10 @@ func (e ExecutorCheckpoint) ValidateOwnership(rootMemberID string, sessionID ide
 		return fmt.Errorf("%w: expected %w", ErrInvalidExecutorCheckpoint, err)
 	}
 	if e.RootMemberID != rootMemberID {
-		return fmt.Errorf(
-			"%w: root member ID %q does not match owner %q",
-			ErrInvalidExecutorCheckpoint,
-			e.RootMemberID,
-			rootMemberID,
-		)
+		return fmt.Errorf("%w: root member ID %q does not match owner %q", ErrInvalidExecutorCheckpoint, e.RootMemberID, rootMemberID)
 	}
 	if e.SessionID != sessionID {
-		return fmt.Errorf(
-			"%w: session ID %q does not match owner %q",
-			ErrInvalidExecutorCheckpoint,
-			e.SessionID,
-			sessionID,
-		)
+		return fmt.Errorf("%w: session ID %q does not match owner %q", ErrInvalidExecutorCheckpoint, e.SessionID, sessionID)
 	}
 	return nil
 }

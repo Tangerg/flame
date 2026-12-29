@@ -171,7 +171,7 @@ func publicRemoteURL(value string) string {
 func resolveMetadata(directory string) (string, error) {
 	resolved, err := filesystem.CanonicalDirectory(directory)
 	if err != nil {
-		return "", fmt.Errorf("resolve git directory %q: %w", directory, err)
+		return "", fmt.Errorf("git: resolve directory %q: %w", directory, err)
 	}
 	return resolved, nil
 }

@@ -73,7 +73,7 @@ func TestOffloadedToolResultCommitsWithItsItem(t *testing.T) {
 					_, marker, found := strings.Cut(text, `"result_id":"`)
 					id, _, closed := strings.Cut(marker, `"`)
 					if !found || !closed || strings.Contains(text, body) {
-						return nil, fmt.Errorf("model did not receive a bounded preview with a result ID")
+						return nil, errors.New("model did not receive a bounded preview with a result ID")
 					}
 					resultID, err := transcript.ParseToolResultID(id)
 					if err != nil {

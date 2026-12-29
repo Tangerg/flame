@@ -56,7 +56,7 @@ func promptSource(block conversation.Block) string {
 	}
 	files := make([]string, 0, len(block.Attachments))
 	for _, item := range block.Attachments {
-		files = append(files, "@"+item.Name+format.Separator+item.MimeType)
+		files = append(files, "@"+item.Name+format.Separator+item.MIMEType)
 	}
 	source := strings.Join(files, "\n")
 	if block.Text != "" {

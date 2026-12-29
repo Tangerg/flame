@@ -119,10 +119,7 @@ func activeInterruptionsByMemberID(
 	for _, interruption := range interruptions {
 		route := routes.byMember[interruption.MemberID]
 		if route == nil || route.boundary.closed() {
-			return nil, fmt.Errorf(
-				"request source member %q has no active run",
-				interruption.MemberID,
-			)
+			return nil, fmt.Errorf("request source member %q has no active run", interruption.MemberID)
 		}
 		interruptionsByMemberID[interruption.MemberID] = append(
 			interruptionsByMemberID[interruption.MemberID],

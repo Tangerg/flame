@@ -67,7 +67,7 @@ func (c *Connection) CaptureAttachments(ctx context.Context, message authoring.M
 		if attachment.Kind == protocol.InputAttachment && (!utf8.Valid(data) || bytes.IndexByte(data, 0) >= 0) {
 			return nil, unattached(attachment, errors.New("it is not valid text"))
 		}
-		upload := protocol.Upload{Purpose: protocol.ContentAttachment, Name: filepath.Base(attachment.Name), MediaType: attachment.MimeType, Data: data}
+		upload := protocol.Upload{Purpose: protocol.ContentAttachment, Name: filepath.Base(attachment.Name), MediaType: attachment.MIMEType, Data: data}
 		staged, err := transfers.Do(ctx, func(ctx context.Context) (*protocol.Content, error) {
 			return c.stage(ctx, upload)
 		})

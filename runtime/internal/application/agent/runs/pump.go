@@ -280,11 +280,7 @@ func (s *segmentPump) handleExecutionFact(member ExecutorMember, executionFact E
 	}
 	if route == s.routes.root {
 		if s.deferredRootTerminal != nil {
-			return false, fmt.Errorf(
-				"runs: root run %q reported %T after its segment already ended",
-				route.runID,
-				executionFact,
-			)
+			return false, fmt.Errorf("runs: root run %q reported %T after its segment already ended", route.runID, executionFact)
 		}
 		if engineEventEndsSegment(executionFact) && s.routes.unfinishedCount() > 1 {
 			s.deferredRootTerminal = executionFact

@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"context"
 	"encoding/json/jsontext"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -40,7 +41,7 @@ func TestMCPNotificationUpdatesManagementAndSubsequentRunDiscovery(t *testing.T)
 		}
 		name := target.Load().(string)
 		if name == "catalog_write" && slices.ContainsFunc(request.Tools, func(definition toolcontract.Definition) bool { return definition.Name == "catalog_read" }) {
-			return nil, fmt.Errorf("removed tool was advertised to the next Run")
+			return nil, errors.New("removed tool was advertised to the next Run")
 		}
 		if slices.ContainsFunc(request.Tools, func(definition toolcontract.Definition) bool { return definition.Name == name }) {
 			seen.Store(name, true)

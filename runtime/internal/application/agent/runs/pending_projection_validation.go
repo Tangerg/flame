@@ -66,14 +66,7 @@ func claimPendingItem(
 	claimedItems map[identity.ItemID]string,
 ) error {
 	if previous, duplicate := claimedItems[itemID]; duplicate {
-		return fmt.Errorf(
-			"validate parked run tree %q: item %q in run %q is both %s and %s",
-			rootRunID,
-			itemID,
-			runID,
-			previous,
-			role,
-		)
+		return fmt.Errorf("validate parked run tree %q: item %q in run %q is both %s and %s", rootRunID, itemID, runID, previous, role)
 	}
 	claimedItems[itemID] = role
 	return nil

@@ -3,7 +3,7 @@ package model
 import (
 	"bytes"
 	json "encoding/json/v2"
-	"fmt"
+	"errors"
 )
 
 type selectionJSON[T any] struct {
@@ -19,13 +19,13 @@ func (s Selection) MarshalJSON() ([]byte, error) {
 func (s *Selection) UnmarshalJSON(data []byte) error {
 	var encoded selectionJSON[*string]
 	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
-		return fmt.Errorf("model selection: null is not a selection")
+		return errors.New("model selection: null is not a selection")
 	}
 	if err := json.Unmarshal(data, &encoded, json.RejectUnknownMembers(true)); err != nil {
 		return err
 	}
 	if encoded.Provider == nil || encoded.Model == nil || encoded.ReasoningEffort == nil {
-		return fmt.Errorf("model selection: provider, model and reasoningEffort are required")
+		return errors.New("model selection: provider, model and reasoningEffort are required")
 	}
 	value, err := NewWithReasoningEffort(*encoded.Provider, *encoded.Model, *encoded.ReasoningEffort)
 	if err == nil {

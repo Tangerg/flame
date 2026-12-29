@@ -21,12 +21,7 @@ func validateRecoveryTranscript(tree recoveryRunTree, items []transcript.Item) e
 			)
 		}
 		if first, duplicate := seen[item.ID()]; duplicate {
-			return fmt.Errorf(
-				"runs: recovery transcript item[%d] %q duplicates item[%d] identity",
-				index,
-				item.ID(),
-				first,
-			)
+			return fmt.Errorf("runs: recovery transcript item[%d] %q duplicates item[%d] identity", index, item.ID(), first)
 		}
 		seen[item.ID()] = index
 		if item.Status() == transcript.ItemRunning {
@@ -82,12 +77,7 @@ func validateOpenToolAttempts(tree recoveryRunTree, items []transcript.Item, att
 			)
 		}
 		if item.Kind() != transcript.ToolCall || item.Status() != transcript.ItemRunning {
-			return fmt.Errorf(
-				"runs: open tool invocation[%d] %q item %q is not a running tool call",
-				index,
-				invocation.CallID,
-				item.ID(),
-			)
+			return fmt.Errorf("runs: open tool invocation[%d] %q item %q is not a running tool call", index, invocation.CallID, item.ID())
 		}
 	}
 	return nil

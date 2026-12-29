@@ -1,6 +1,7 @@
 package git
 
 import (
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -63,7 +64,7 @@ func (r *patchRowReader) read(patch string) (bool, error) {
 		}
 	}
 	if r.left.remaining != 0 || r.right.remaining != 0 {
-		return false, fmt.Errorf("git: incomplete diff hunk")
+		return false, errors.New("git: incomplete diff hunk")
 	}
 	return true, nil
 }
@@ -86,12 +87,12 @@ func (r *patchRowReader) consume(line string) (bool, error) {
 
 func (r *patchRowReader) markNoNewline() error {
 	if r.lastRow == nil {
-		return fmt.Errorf("git: newline marker without a code row")
+		return errors.New("git: newline marker without a code row")
 	}
 	row := r.lastRow
 	if row.Type == diff.RowHunk || row.NoNewline ||
 		row.LeftLine > 0 && r.left.remaining != 0 || row.RightLine > 0 && r.right.remaining != 0 {
-		return fmt.Errorf("git: newline marker without a terminal code row")
+		return errors.New("git: newline marker without a terminal code row")
 	}
 	row.NoNewline = true
 	return nil
@@ -113,7 +114,7 @@ func (r *patchRowReader) appendHunk(line string) (bool, error) {
 
 func (r *patchRowReader) appendRow(line string) (bool, error) {
 	if len(line) == 0 {
-		return false, fmt.Errorf("git: incomplete diff hunk")
+		return false, errors.New("git: incomplete diff hunk")
 	}
 	rowType, left, right := codeRowSides(line[0])
 	if !left && !right || left && r.left.remaining == 0 || right && r.right.remaining == 0 {

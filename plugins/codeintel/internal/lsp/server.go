@@ -1,6 +1,7 @@
 package lsp
 
 import (
+	"errors"
 	"fmt"
 	"maps"
 	"os"
@@ -41,7 +42,7 @@ func (s ServerSpec) validate() error {
 		}
 	}
 	if len(s.Languages) == 0 {
-		return fmt.Errorf("server requires document languages")
+		return errors.New("server requires document languages")
 	}
 	for extension, language := range s.Languages {
 		if err := validateLanguageRoute(extension, language); err != nil {
@@ -103,12 +104,7 @@ func newServerTable(specs []ServerSpec) (*serverTable, error) {
 	for _, spec := range specs {
 		for ext := range spec.Languages {
 			if owner, duplicate := byExt[ext]; duplicate {
-				return nil, fmt.Errorf(
-					"lsp: file extension %q is assigned to both %q and %q",
-					ext,
-					owner.Name,
-					spec.Name,
-				)
+				return nil, fmt.Errorf("lsp: file extension %q is assigned to both %q and %q", ext, owner.Name, spec.Name)
 			}
 			byExt[ext] = spec
 		}
