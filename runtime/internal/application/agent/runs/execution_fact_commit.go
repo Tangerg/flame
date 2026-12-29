@@ -26,12 +26,19 @@ type ExecutionFactReceipt struct {
 
 // A committed start needs settlement even if a stop prevented dispatch.
 type CallAdmission struct {
-	memberID string
+	runID    identity.RunID
 	toolItem identity.ItemID
 	stop     *Cancellation
 }
 
 func (a CallAdmission) ToolItem() identity.ItemID { return a.toolItem }
+
+// A child can only be bound to the Tool Item the parent actually committed.
+func (a CallAdmission) Child(memberID string) MemberBinding {
+	return MemberBinding{
+		RunID: NewRunID(), MemberID: memberID, ParentRunID: a.runID, SpawnedByItemID: a.toolItem,
+	}
+}
 
 // AwaitDispatch needs the call's own context. Scope cancels it when it
 // withdraws the call, before the stop settles. Returning earlier would

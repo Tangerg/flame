@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	scoperun "github.com/Tangerg/scope/agent/run"
 )
 
@@ -54,45 +53,22 @@ func (i *interactionSession) admitDelegateChild(ctx context.Context, admission s
 		return errors.New("execution: child admission differs from its delegate binding")
 	}
 	if managed.admission.Valid() {
-		if !sameManagedAdmission(managed.admission, admission) ||
-			(managed.binding != (runs.ChildRunBinding{}) && managed.binding.Validate() != nil) {
+		if !sameManagedAdmission(managed.admission, admission) {
 			return errors.New("execution: repeated child admission changed immutable identity")
 		}
 		return nil
 	}
-	binding, err := i.reserveChildRun(ctx, managed, relation)
+	parent, found := i.memberOwner(parentID)
+	if !found {
+		return errors.New("execution: delegate admission has no owning member")
+	}
+	call, err := i.commitToolStart(ctx, parent.String(), managed.toolStart())
 	if err != nil {
-		return err
+		return fmt.Errorf("execution: commit delegate call start: %w", err)
 	}
 	managed.admission = admission
-	managed.binding = binding
+	managed.binding = call.Child(relation.String())
 	return nil
-}
-
-func (i *interactionSession) reserveChildRun(ctx context.Context, managed *managedDelegateCall, relation scoperun.ProcessID) (runs.ChildRunBinding, error) {
-	parent, found := i.memberOwner(managed.identity.parentID)
-	if !found {
-		return runs.ChildRunBinding{}, errors.New("execution: delegate admission has no owning member")
-	}
-	admission, err := i.commitToolStart(ctx, parent.String(), managed.toolStart())
-	if err != nil {
-		return runs.ChildRunBinding{}, fmt.Errorf("execution: commit delegate call start: %w", err)
-	}
-	event, receipt := admission.ReserveChild(relation.String())
-	bound, cancel := i.lifetime.bind(ctx)
-	err = i.lifetime.publish(bound, event)
-	cancel()
-	if err != nil {
-		return runs.ChildRunBinding{}, err
-	}
-	binding, err := receipt.Await(ctx)
-	if err != nil {
-		return runs.ChildRunBinding{}, err
-	}
-	if binding.MemberID != relation.String() || binding.ParentRunID.IsZero() {
-		return runs.ChildRunBinding{}, errors.New("child run reservation returned a different executor member")
-	}
-	return binding, nil
 }
 
 func sameManagedAdmission(left, right scoperun.ProcessAdmission) bool {

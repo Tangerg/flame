@@ -40,7 +40,6 @@ type Bundle struct {
 	Conversations         *ConversationStore
 	ModelCalls            *ModelCallStore
 	ToolInvocations       *ToolInvocationStore
-	ChildRunStarts        *ChildRunStartReservationStore
 	Plan                  *PlanStore
 	ApprovalModes         *ModeStore
 	Goals                 *GoalStore
@@ -118,7 +117,6 @@ func Open(ctx context.Context, config Config) (*Bundle, error) {
 		Conversations:         newConversationStore(db),
 		ModelCalls:            newModelCallStore(db),
 		ToolInvocations:       newToolInvocationStore(db),
-		ChildRunStarts:        newChildRunStartReservationStore(db),
 		Plan:                  newPlanStore(db),
 		ApprovalModes:         newModeStore(db),
 		Goals:                 newGoalStore(db),

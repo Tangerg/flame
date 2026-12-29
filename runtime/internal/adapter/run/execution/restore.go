@@ -222,15 +222,6 @@ func restoreManagedDelegateCall(
 	if err != nil {
 		return nil, fmt.Errorf("decode delegate child %s input: %w", child.ID, err)
 	}
-	var binding runs.ChildRunBinding
-	if survives {
-		binding = runs.ChildRunBinding{
-			MemberID: child.ID.String(), RunID: member.RunID, ParentRunID: member.ParentRunID,
-		}
-		if err := binding.Validate(); err != nil {
-			return nil, err
-		}
-	}
 	callID, err := logicalToolCallID(
 		parent.ID, attribution.ModelCallSequence(), attribution.ToolCallIndex(), call.ID, call.Name,
 	)
@@ -253,7 +244,7 @@ func restoreManagedDelegateCall(
 		modelCallSequence: attribution.ModelCallSequence(),
 		toolCallIndex:     attribution.ToolCallIndex(),
 		callID:            callID,
-		binding:           binding, childProcessID: child.ID,
+		binding:           member.MemberBinding, childProcessID: child.ID,
 		parentToolFinished: !pending,
 		segmentProjected:   !survives,
 	}, nil

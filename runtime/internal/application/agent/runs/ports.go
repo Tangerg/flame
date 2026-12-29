@@ -196,13 +196,17 @@ type RootExecutionStart struct {
 	ChildRunAdmissionEnabled bool
 }
 
-type ExecutionMember struct {
+type MemberBinding struct {
 	RunID           identity.RunID
 	MemberID        string
 	ParentRunID     identity.RunID
 	SpawnedByItemID identity.ItemID
-	ModelSelection  flamemodel.Selection
-	DrainedTools    []DrainedTool
+}
+
+type ExecutionMember struct {
+	MemberBinding
+	ModelSelection flamemodel.Selection
+	DrainedTools   []DrainedTool
 }
 
 type ExecutionContinuation struct {

@@ -4,24 +4,26 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
-	"fmt"
 
 	"github.com/Tangerg/flame/sdk/go/identity"
+	"github.com/google/uuid"
 )
 
-// NewItemID issues an opaque identity. Order belongs to the transcript,
-// even when a resumed executor loads only the Items it can still change.
-func NewItemID() identity.ItemID { return derivedItemID(rand.Text()) }
+func NewRunID() identity.RunID { return mustIdentity(identity.NewRun(uuid.NewString())) }
 
-func derivedItemID(entropy string) identity.ItemID {
-	id, err := identity.NewItem(entropy)
+func newSegmentID() identity.SegmentID { return mustIdentity(identity.NewSegment(uuid.NewString())) }
+
+// Order belongs to the transcript, even on resume with only the open Items.
+func NewItemID() identity.ItemID { return mustIdentity(identity.NewItem(rand.Text())) }
+
+func mustIdentity[T any](value T, err error) T {
 	if err != nil {
-		panic(fmt.Sprintf("runs: derived item identity %q is invalid: %v", entropy, err))
+		panic(err)
 	}
-	return id
+	return value
 }
 
 func steerItemID(key string) identity.ItemID {
 	digest := sha256.Sum256([]byte(string(CommandSteerInput) + ":" + key))
-	return derivedItemID(hex.EncodeToString(digest[:]))
+	return mustIdentity(identity.NewItem(hex.EncodeToString(digest[:])))
 }

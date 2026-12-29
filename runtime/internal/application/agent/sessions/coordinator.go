@@ -145,7 +145,6 @@ type Coordinator struct {
 	rollbackReceipts RollbackReceiptEncoder
 	now              func() time.Time
 	newID            func() identity.SessionID
-	newRunID         func() identity.RunID
 }
 
 type Dependencies struct {
@@ -171,7 +170,6 @@ type Dependencies struct {
 	RollbackReceipts      RollbackReceiptEncoder
 	Now                   func() time.Time
 	NewID                 func() identity.SessionID
-	NewRunID              func() identity.RunID
 }
 
 func New(deps Dependencies) (*Coordinator, error) {
@@ -196,7 +194,6 @@ func New(deps Dependencies) (*Coordinator, error) {
 		"sandbox discarder":        deps.Sandbox,
 		"clock":                    deps.Now,
 		"session id generator":     deps.NewID,
-		"run id generator":         deps.NewRunID,
 		"invalidations":            deps.Invalidations,
 		"rollback receipt encoder": deps.RollbackReceipts,
 	}); err != nil {
@@ -229,6 +226,5 @@ func New(deps Dependencies) (*Coordinator, error) {
 		rollbackReceipts:      deps.RollbackReceipts,
 		now:                   deps.Now,
 		newID:                 deps.NewID,
-		newRunID:              deps.NewRunID,
 	}, nil
 }

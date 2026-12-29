@@ -198,7 +198,7 @@ func openRetirementFixture(t *testing.T, root, cut string) *retirementFixture {
 		Paths:          workspacePaths, Projects: db.Projects, Models: acceptedModelSelections{}, DefaultModelSelection: testsupport.MustModelSelection("anthropic", "claude"),
 		Checkpoints: resources, Sandbox: resources, Goals: goals.NewSessionMutations(),
 		Mutations: db.WorkspaceMutations, Retirer: retirer, Admissions: gate,
-		NewID: newSessionID, NewRunID: newRunID,
+		NewID:         newSessionID,
 		Invalidations: func(invalidation.Notice) {}, RollbackReceipts: delivery.RollbackReceipt(db.Idempotency),
 	})
 	if err != nil {

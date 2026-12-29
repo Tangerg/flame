@@ -87,7 +87,7 @@ func (s *Segments) steerTarget(ctx context.Context, runID identity.RunID, segmen
 	// Keep the addressed owner even if the pump retires it during the read.
 	// The Run may have parked or ended while activation was in progress.
 	owner := s.registry.owner(runID)
-	addressed := owner != nil && owner.segmentID == segmentID
+	addressed := owner != nil && owner.routes.root.segmentID == segmentID
 	var executor *ExecutorRef
 	if addressed {
 		var err error

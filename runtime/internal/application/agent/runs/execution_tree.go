@@ -5,7 +5,9 @@ import (
 	"crypto/rand"
 	"errors"
 	"slices"
+	"time"
 
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	scoperun "github.com/Tangerg/scope/agent/run"
 )
@@ -131,7 +133,7 @@ type ExecutionTreeSettled struct {
 	Steers  []PreparedSteer
 	executionFactBase
 	Update   ExecutionTreeUpdate
-	Children []ChildRunPublication
+	Children []ChildRunStart
 	Facts    []ExecutorEvent
 }
 
@@ -139,18 +141,17 @@ func (e ExecutionTreeSettled) AdvancesHeadOnly() bool {
 	return len(e.Facts) == 0 && len(e.Children) == 0 && e.Context == nil && len(e.Steers) == 0
 }
 
-type ChildRunPublication struct {
-	Binding ChildRunBinding
-	Outcome ChildRunStartOutcome
+type ChildRunStart struct {
+	MemberBinding
+	At time.Time
 }
 
 type ExecutionTreeCommit struct {
-	Context         *ExecutorCheckpoint
-	Steers          []PreparedSteer
-	Update          ExecutionTreeUpdate
-	StartedChildren []StartedChildRun
-	AbortedChildren []ChildRunStartReservation
-	Events          []EventCommit
+	Context  *ExecutorCheckpoint
+	Steers   []PreparedSteer
+	Update   ExecutionTreeUpdate
+	Children []run.Draft
+	Events   []EventCommit
 }
 
 func (e ExecutionTreeSettled) validateFor(root ExecutionRoot) error {
@@ -174,16 +175,6 @@ func (e ExecutionTreeSettled) validateFor(root ExecutionRoot) error {
 }
 
 func (c ExecutionTreeCommit) validatePublications() error {
-	for _, started := range c.StartedChildren {
-		if reservation := started.Reservation(); reservation.SessionID != c.Update.head.SessionID || reservation.RootRunID != c.Update.head.RunID {
-			return errors.New("runs: foreign child run publication")
-		}
-	}
-	for _, aborted := range c.AbortedChildren {
-		if aborted.SessionID != c.Update.head.SessionID || aborted.RootRunID != c.Update.head.RunID {
-			return errors.New("runs: foreign child run withdrawal")
-		}
-	}
 	for index, commit := range c.Events {
 		if commit.endsRoot() &&
 			(commit.RunID != c.Update.head.RunID || index != len(c.Events)-1) {

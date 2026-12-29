@@ -70,8 +70,7 @@ func (t treePublisher) publishCommitted(p routedProjection) {
 			t.publications.previews.settled(commit.SessionID, write.Item().ID())
 		}
 		if commit.EndsRun() {
-			p.route.boundary = boundaryTerminal
-			t.owner.recordTerminalRun(*commit.Run)
+			p.route.settle(commit.Run)
 			t.publications.previews.discard(commit.SessionID, commit.RunID)
 		}
 	}

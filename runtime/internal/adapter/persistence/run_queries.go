@@ -258,17 +258,6 @@ func (r *RunStore) CancellationTarget(ctx context.Context, runID identity.RunID)
 			return runs.CancellationTarget{}, false, fmt.Errorf("persistence: run %q has no root run %q", runID, target.Lineage().RootRunID())
 		}
 		address.Root = root
-		if root.State() != run.Running || target.State().IsTerminal() {
-			return address, true, nil
-		}
-		err = r.db.connection(ctx).QueryRowContext(ctx, `
-			SELECT member_id FROM child_run_start_reservations
-			WHERE run_id = ? AND session_id = ? AND outcome = ?`,
-			runID, target.SessionID(), runs.ChildRunStarted,
-		).Scan(&address.MemberID)
-		if err != nil && !errors.Is(err, sql.ErrNoRows) {
-			return runs.CancellationTarget{}, false, fmt.Errorf("persistence: read admitted member for run %q: %w", runID, err)
-		}
 		return address, true, nil
 	})
 }

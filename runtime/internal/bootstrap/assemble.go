@@ -269,7 +269,6 @@ func buildSessionComposition(cfg assemblyConfig, policy policyComposition, works
 		RollbackReceipts:      delivery.RollbackReceipt(cfg.stores.Idempotency),
 		Now:                   time.Now,
 		NewID:                 newSessionID,
-		NewRunID:              newRunID,
 	}
 	sessionDependencies.Plan = sessions.PlanServices{
 		Boundaries: cfg.stores.Plan, Replacements: execution.tools.plans,

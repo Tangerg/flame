@@ -79,11 +79,6 @@ type executorCheckpointStore interface {
 	SaveCheckpoint(ctx context.Context, checkpoint runs.ExecutorCheckpoint) error
 }
 
-type childRunStartReservationStore interface {
-	Reserve(ctx context.Context, reservation runs.ChildRunStartReservation) error
-	Conclude(ctx context.Context, reservation runs.ChildRunStartReservation, outcome runs.ChildRunStartOutcome) (changed bool, err error)
-}
-
 type Transactor func(ctx context.Context, fn func(context.Context) error) error
 
 type BindingTransactor func(context.Context, string, runs.ExecutorCheckpoint, func(context.Context) error) error
@@ -110,7 +105,6 @@ type Config struct {
 	Conversation          conversationStore
 	State                 RunStore
 	ExecutorCheckpoints   executorCheckpointStore
-	ChildRunStarts        childRunStartReservationStore
 	Tx                    Transactor
 	PluginBindings        BindingTransactor
 	RememberedRules       rememberedRuleStore
@@ -131,7 +125,6 @@ type Effects struct {
 	conversation          conversationStore
 	runState              RunStore
 	executorCheckpoints   executorCheckpointStore
-	childRunStarts        childRunStartReservationStore
 	tx                    Transactor
 	pluginBindings        BindingTransactor
 	rememberedRules       rememberedRuleStore
@@ -140,7 +133,6 @@ type Effects struct {
 
 var (
 	_ runs.OpeningCommitter                    = (*Effects)(nil)
-	_ runs.ChildRunStartCommitter              = (*Effects)(nil)
 	_ runs.EventCommitter                      = (*Effects)(nil)
 	_ runs.TreeBarrierCommitter                = (*Effects)(nil)
 	_ runs.WaitingSubtreeCancellationCommitter = (*Effects)(nil)
@@ -163,7 +155,6 @@ func New(cfg Config) (*Effects, error) {
 		"run store":                   cfg.State,
 		"executor checkpoint store":   cfg.ExecutorCheckpoints,
 		"execution tree store":        cfg.ExecutionTrees,
-		"child run start store":       cfg.ChildRunStarts,
 		"actor authority":             cfg.ActorAuthority,
 		"command acceptance store":    cfg.CommandAcceptances,
 		"transactor":                  cfg.Tx,
@@ -185,7 +176,6 @@ func New(cfg Config) (*Effects, error) {
 		runState:              cfg.State,
 		executorCheckpoints:   cfg.ExecutorCheckpoints,
 		executionTrees:        cfg.ExecutionTrees,
-		childRunStarts:        cfg.ChildRunStarts,
 		tx:                    cfg.Tx,
 		pluginBindings:        cfg.PluginBindings,
 		rememberedRules:       cfg.RememberedRules,

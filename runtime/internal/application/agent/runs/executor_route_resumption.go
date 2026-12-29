@@ -1,29 +1,40 @@
 package runs
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
-	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
-func (s *Segments) resumedExecutorRoutes(spec segmentSpec, resumption treeResumption) (*executorRoutes, error) {
-	continuation := resumption.Continuation
+func (s *Segments) resumedExecutorRoutes(ctx context.Context, spec segmentSpec, continuation *treeContinuation) (*executorRoutes, error) {
 	if err := validateResumedRouteRequest(spec, continuation); err != nil {
 		return nil, err
 	}
-	builder := resumedRouteBuilder{
-		spec:         spec,
-		resumption:   resumption,
-		newSegmentID: s.newSegmentID,
-		now:          s.publications.nowUTC,
-		resumedAt:    s.publications.nowUTC(),
-		routes:       newExecutorRoutes(len(continuation.continuations)),
-		segmentIDs:   map[identity.SegmentID]struct{}{spec.SegmentID: {}},
+	routes := newExecutorRoutes(len(continuation.continuations))
+	resumedAt := s.publications.nowUTC()
+	for _, member := range continuation.continuations {
+		route, err := s.resumedRoute(spec, continuation.runs[member.RunID], member.MemberID, resumedAt)
+		if err != nil {
+			return nil, err
+		}
+		routes.add(route)
 	}
-	return builder.build()
+	if err := routes.bindResumedTools(continuation); err != nil {
+		return nil, fmt.Errorf("runs: bind resumed tools: %w", err)
+	}
+	if spec.restoresSegments() {
+		attempts, err := s.toolAttempts.ListOpenToolInvocations(ctx, spec.SessionID)
+		if err != nil {
+			return nil, err
+		}
+		if err := routes.restoreAttempts(attempts, continuation.recoveredTools); err != nil {
+			return nil, err
+		}
+	}
+	return routes, nil
 }
 
 func validateResumedRouteRequest(spec segmentSpec, continuation *treeContinuation) error {
@@ -48,97 +59,48 @@ func validateResumedRouteRequest(spec segmentSpec, continuation *treeContinuatio
 	return nil
 }
 
-type resumedRouteBuilder struct {
-	spec         segmentSpec
-	resumption   treeResumption
-	newSegmentID func() identity.SegmentID
-	now          func() time.Time
-	resumedAt    time.Time
-	routes       *executorRoutes
-	segmentIDs   map[identity.SegmentID]struct{}
-}
-
-func (r *resumedRouteBuilder) build() (*executorRoutes, error) {
-	for _, continuationState := range r.resumption.Continuation.continuations {
-		route, err := r.newRoute(continuationState)
-		if err != nil {
-			return nil, err
-		}
-		r.routes.add(route)
-	}
-	return r.routes, nil
-}
-
-func (r *resumedRouteBuilder) newRoute(continuationState Continuation) (*executorRoute, error) {
-	segmentID, err := r.segmentIDFor(continuationState.RunID)
-	if err != nil {
-		return nil, err
-	}
-	parked, found := r.resumption.Continuation.run(continuationState.RunID)
-	if !found {
-		return nil, fmt.Errorf("runs: resumed run %q is not parked", continuationState.RunID)
-	}
-	opened := parked
+func (s *Segments) resumedRoute(spec segmentSpec, opened run.Run, memberID string, at time.Time) (*executorRoute, error) {
 	var resumed *run.Replacement
-	if !r.spec.restoresSegments() {
-		replacement, err := parked.Replace().Resume(segmentID, r.resumedAt)
+	if spec.restoresSegments() {
+		if opened.State() != run.Running {
+			return nil, errors.New("runs: accepted member is not running")
+		}
+	} else {
+		segmentID := spec.SegmentID
+		if opened.Lineage().IsChild() {
+			segmentID = newSegmentID()
+		}
+		replacement, err := opened.Replace().Resume(segmentID, at)
 		if err != nil {
-			return nil, fmt.Errorf("runs: resume run %q: %w", continuationState.RunID, err)
+			return nil, fmt.Errorf("runs: resume run %q: %w", opened.ID(), err)
 		}
 		resumed, opened = &replacement, replacement.State()
 	}
-	binding, err := resumeBindingFrom(r.resumption.Continuation, continuationState)
-	if err != nil {
-		return nil, fmt.Errorf("runs: bind tools for run %q: %w", opened.ID(), err)
-	}
-	reducer := newReducer(reducerConfig{
-		Opened: opened, Workspace: r.spec.Workspace, Isolated: r.spec.Isolated, Now: r.now,
-	})
-	reducer.resume = binding
-	for _, attempt := range r.resumption.toolAttempts {
-		if attempt.RunID == opened.ID() && attempt.SegmentID == segmentID {
-			if reducer.restoredToolAttempts == nil {
-				reducer.restoredToolAttempts = make(map[string]OwnedToolAttempt)
-			}
-			reducer.restoredToolAttempts[attempt.CallID] = attempt
-		}
-	}
-	for _, recovered := range r.resumption.Continuation.recoveredTools {
-		if recovered.Invocation.RunID != opened.ID() {
-			continue
-		}
-		if recovered.Invocation.SegmentID != segmentID {
-			return nil, errors.New("runs: recovered tool changed its owner")
-		}
-		if err := reducer.adoptToolAttempt(recovered.Start, recovered.Invocation); err != nil {
-			return nil, err
-		}
-	}
-	return &executorRoute{
-		memberID:  continuationState.MemberID,
-		runID:     continuationState.RunID,
-		segmentID: segmentID,
-		lineage:   parked.Lineage(),
-		resumed:   resumed,
-		reducer:   reducer,
-	}, nil
+	route := s.newRoute(spec, memberID, opened)
+	route.resumed = resumed
+	return route, nil
 }
 
-func (r *resumedRouteBuilder) segmentIDFor(runID identity.RunID) (identity.SegmentID, error) {
-	if r.spec.restoresSegments() {
-		value, found := r.resumption.Continuation.run(runID)
-		if !found || value.State() != run.Running {
-			return identity.SegmentID{}, errors.New("runs: accepted member is not running")
+func (e *executorRoutes) restoreAttempts(attempts []OwnedToolAttempt, recovered []RecoveredTool) error {
+	for _, attempt := range attempts {
+		route := e.byRunID[attempt.RunID]
+		if route == nil || route.segmentID != attempt.SegmentID {
+			continue
 		}
-		return value.ActiveSegmentID(), nil
+		r := route.reducer
+		if r.restoredToolAttempts == nil {
+			r.restoredToolAttempts = make(map[string]OwnedToolAttempt)
+		}
+		r.restoredToolAttempts[attempt.CallID] = attempt
 	}
-	if runID == r.resumption.Continuation.rootRunID {
-		return r.spec.SegmentID, nil
+	for _, tool := range recovered {
+		route := e.byRunID[tool.Invocation.RunID]
+		if route == nil || route.segmentID != tool.Invocation.SegmentID {
+			return errors.New("runs: recovered tool changed its owner")
+		}
+		if err := route.reducer.adoptToolAttempt(tool.Start, tool.Invocation); err != nil {
+			return err
+		}
 	}
-	segmentID := r.newSegmentID()
-	if _, duplicate := r.segmentIDs[segmentID]; duplicate {
-		return identity.SegmentID{}, fmt.Errorf("runs: resumed tree generated duplicate segment %q", segmentID)
-	}
-	r.segmentIDs[segmentID] = struct{}{}
-	return segmentID, nil
+	return nil
 }

@@ -10,12 +10,12 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
-func (c *Coordinator) copyForkMaterial(
+func copyForkMaterial(
 	source ForkMaterial,
 	child session.Session,
 	boundary ForkBoundary,
 ) (ForkMaterial, error) {
-	projection := newForkSnapshotProjection(c, source, child, boundary)
+	projection := newForkSnapshotProjection(source, child, boundary)
 	if err := projection.selectRuns(); err != nil {
 		return ForkMaterial{}, err
 	}
@@ -38,18 +38,16 @@ func (c *Coordinator) copyForkMaterial(
 }
 
 type forkSnapshotProjection struct {
-	coordinator *Coordinator
-	source      ForkMaterial
-	childID     identity.SessionID
-	boundary    ForkBoundary
-	runByID     map[identity.RunID]HistoryRun
-	runIDs      map[identity.RunID]identity.RunID
-	itemIDs     map[identity.ItemID]identity.ItemID
-	forked      ForkMaterial
+	source   ForkMaterial
+	childID  identity.SessionID
+	boundary ForkBoundary
+	runByID  map[identity.RunID]HistoryRun
+	runIDs   map[identity.RunID]identity.RunID
+	itemIDs  map[identity.ItemID]identity.ItemID
+	forked   ForkMaterial
 }
 
 func newForkSnapshotProjection(
-	coordinator *Coordinator,
 	source ForkMaterial,
 	child session.Session,
 	boundary ForkBoundary,
@@ -60,13 +58,12 @@ func newForkSnapshotProjection(
 		runByID[value.ID()] = value
 	}
 	return &forkSnapshotProjection{
-		coordinator: coordinator,
-		source:      source,
-		childID:     childID,
-		boundary:    boundary,
-		runByID:     runByID,
-		runIDs:      make(map[identity.RunID]identity.RunID, len(boundary.RunIDs)),
-		itemIDs:     make(map[identity.ItemID]identity.ItemID),
+		source:   source,
+		childID:  childID,
+		boundary: boundary,
+		runByID:  runByID,
+		runIDs:   make(map[identity.RunID]identity.RunID, len(boundary.RunIDs)),
+		itemIDs:  make(map[identity.ItemID]identity.ItemID),
 		forked: ForkMaterial{Origin: ForkOrigin{SessionID: source.Session.ID(), HistoryID: source.Info.HistoryID, ThroughRunID: boundary.RunID},
 			HistorySnapshot: HistorySnapshot{Session: child, Messages: boundary.Messages},
 		},
@@ -82,7 +79,7 @@ func (p *forkSnapshotProjection) selectRuns() error {
 		if !value.State().IsTerminal() {
 			return fmt.Errorf("sessions: fork boundary run %q is not terminal", sourceID)
 		}
-		p.runIDs[sourceID] = p.coordinator.newRunID()
+		p.runIDs[sourceID] = runs.NewRunID()
 		origin := &p.forked.Origin
 		origin.Runs = append(origin.Runs, RunCopy{Original: sourceID, Copy: p.runIDs[sourceID]})
 	}

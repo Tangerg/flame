@@ -187,6 +187,14 @@ type EventCommit struct {
 	Run *run.Run
 }
 
+func cloneEventCommits(commits []EventCommit) []EventCommit {
+	owned := make([]EventCommit, len(commits))
+	for index, commit := range commits {
+		owned[index] = commit.clone()
+	}
+	return owned
+}
+
 func (e EventCommit) clone() EventCommit {
 	if e.ExecutionContext != nil {
 		e.ExecutionContext = new(e.ExecutionContext.Clone())

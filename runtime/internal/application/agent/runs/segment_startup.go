@@ -41,14 +41,6 @@ func (s *Segments) prepareSegmentStartup(
 	if spec.BeginExecution == nil {
 		return nil, errors.New("runs: segment startup requires an execution start")
 	}
-	if resumption, ok := spec.Opening.(treeResumption); ok && resumption.restoresSegments(spec.RunID) {
-		attempts, err := s.toolAttempts.ListOpenToolInvocations(requestContext, spec.SessionID)
-		if err != nil {
-			return nil, spec.staged.abandon(requestContext, err, "read restored segment tool attempts")
-		}
-		resumption.toolAttempts = attempts
-		spec.Opening = resumption
-	}
 	taskContext, releaseTask, attached := s.tasks.Attach(requestContext)
 	if !attached {
 		return nil, spec.staged.abandon(requestContext, errClosed, "unadmitted executor")
@@ -78,7 +70,7 @@ func (s *Segments) prepareSegmentStartup(
 			}
 		}
 	}
-	startup.routes, err = s.openingRoutes(spec)
+	startup.routes, err = s.openingRoutes(requestContext, spec)
 	if err != nil {
 		return nil, startup.abort(err)
 	}
@@ -94,7 +86,7 @@ func (s *segmentStartup) abort(cause error) error {
 
 func (s *segmentStartup) activate(requestContext context.Context) error {
 	spec := s.spec
-	owner, err := s.segments.registry.reserve(spec.RunID, spec.SegmentID, s.cancelRun)
+	owner, err := s.segments.registry.reserve(s.routes, s.cancelRun)
 	if err != nil {
 		return s.abort(err)
 	}
@@ -122,7 +114,7 @@ func (s *segmentStartup) activate(requestContext context.Context) error {
 	go s.beginExecution()
 	go func() {
 		defer s.releaseTask()
-		s.segments.pump(s.runContext, s.taskContext, spec, s.executorEvents, s.treeOwner, s.routes)
+		s.segments.pump(s.runContext, s.taskContext, spec, s.executorEvents, s.treeOwner)
 	}()
 	if spec.DetachActivation {
 		return nil
@@ -148,11 +140,8 @@ func (s *segmentStartup) beginExecution() {
 	if err := s.activateExecutor(s.taskContext); err != nil {
 		cause := fmt.Errorf("runs: activate execution: %w", err)
 		trace.SpanFromContext(s.taskContext).RecordError(cause)
-		owner.observation.Lock()
-		s.routes.abortUnfinished(cause)
-		owner.observation.Unlock()
 		s.cancelRun()
-		owner.activation.resolve(nil, err)
+		owner.activation.resolve(nil, cause)
 		return
 	}
 	owner.activation.resolve(new(s.spec.executorRef()), nil)

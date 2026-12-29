@@ -55,7 +55,6 @@ type treeResumption struct {
 	ResumeAcceptance      *ResumeAcceptance
 	StageLiveContinuation func(context.Context) error
 	CommitOpening         func(context.Context, OpeningCommit) error
-	toolAttempts          []OwnedToolAttempt
 }
 
 func (o rootOpening) draft(spec segmentSpec) run.Draft {

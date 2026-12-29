@@ -36,7 +36,7 @@ type managedDelegateCall struct {
 	toolCallIndex      uint32
 	callID             runs.InvocationID
 	admission          scoperun.ProcessAdmission
-	binding            runs.ChildRunBinding
+	binding            runs.MemberBinding
 	childProcessID     scoperun.ProcessID
 	parentToolFinished bool
 	segmentProjected   bool

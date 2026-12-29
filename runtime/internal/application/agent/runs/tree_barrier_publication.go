@@ -2,22 +2,22 @@ package runs
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 )
 
-type treeBarrierReduction struct {
-	route *executorRoute
-	next  *reducer
+// All active members park in one transaction, in the same postorder as
+// their continuations. The root owns the receipt for the whole tree.
+type TreeBarrierCommit struct {
+	Pending    Pending
+	Checkpoint ExecutorCheckpoint
+	Events     []EventCommit
 }
 
-type treeBarrierProjection struct {
-	pending    Pending
-	reductions []treeBarrierReduction
-	commits    []EventCommit
+func (t TreeBarrierCommit) Root() EventCommit {
+	return t.Events[len(t.Events)-1]
 }
 
 func (t treePublisher) publishTreeBarrier(
@@ -26,35 +26,23 @@ func (t treePublisher) publishTreeBarrier(
 	barrier TreeInterrupted,
 	boundaryAt time.Time,
 ) error {
-	var projection treeBarrierProjection
-	committed, err := t.owner.commitInterrupt(ctx, func(interruptCtx context.Context) (*run.Run, error) {
-		prepared, err := t.reduceTreeBarrier(routes, barrier, boundaryAt)
-		if err != nil {
-			return nil, err
-		}
-		projection = prepared
-		commit, err := newTreeBarrierCommit(
-			newRunCommitID(), projection.pending, projection.commits, barrier.checkpoint,
-		)
-		if err != nil {
-			return nil, err
-		}
-		t.rootSpec.admission.BeginSettlement()
-		return commit.rootRun(), t.publications.barriers.CommitTreeBarrier(interruptCtx, commit)
-	})
-	if err != nil {
-		return fmt.Errorf("runs: commit tree interrupt barrier: %w", err)
-	}
-	if !committed {
+	routes.mu.Lock()
+	defer routes.mu.Unlock()
+	if t.owner.canceling() {
 		return nil
 	}
-	for _, projected := range projection.reductions {
-		projected.route.reducer = projected.next
-		projected.route.boundary = boundaryParked
+	commit, err := t.reduceTreeBarrier(routes, barrier, boundaryAt)
+	if err != nil {
+		return err
 	}
-	for _, projected := range projection.reductions {
-		t.publications.previews.discard(t.rootSpec.SessionID, projected.route.runID)
-		t.publications.publishWaitingMoved(t.rootSpec.SessionID, projected.route.runID)
+	t.rootSpec.admission.BeginSettlement()
+	if err := t.publications.barriers.CommitTreeBarrier(ctx, commit); err != nil {
+		return fmt.Errorf("runs: commit tree interrupt barrier: %w", err)
+	}
+	for _, parked := range commit.Events {
+		routes.byRunID[parked.RunID].settle(parked.Run)
+		t.publications.previews.discard(t.rootSpec.SessionID, parked.RunID)
+		t.publications.publishWaitingMoved(t.rootSpec.SessionID, parked.RunID)
 	}
 	return nil
 }
@@ -63,52 +51,55 @@ func (t treePublisher) reduceTreeBarrier(
 	routes *executorRoutes,
 	barrier TreeInterrupted,
 	boundaryAt time.Time,
-) (treeBarrierProjection, error) {
-	if routes == nil || routes.root == nil {
-		return treeBarrierProjection{}, errors.New("publish tree barrier without a root executor route")
-	}
-	if err := barrier.validateFor(routes.root.memberID, t.rootSpec.SessionID); err != nil {
-		return treeBarrierProjection{}, err
+) (TreeBarrierCommit, error) {
+	if err := barrier.checkpoint.ValidateOwnership(routes.root.memberID, t.rootSpec.SessionID); err != nil {
+		return TreeBarrierCommit{}, fmt.Errorf("executor tree interrupt checkpoint ownership: %w", err)
 	}
 	interruptionsByMemberID, err := activeInterruptionsByMemberID(routes, barrier.interruptions)
 	if err != nil {
-		return treeBarrierProjection{}, err
+		return TreeBarrierCommit{}, err
 	}
 	activeRoutes, err := routes.unfinishedInPostorder()
 	if err != nil {
-		return treeBarrierProjection{}, err
+		return TreeBarrierCommit{}, err
 	}
 
-	projection := treeBarrierProjection{pending: Pending{
-		ExecutorID: t.rootSpec.ExecutorID,
-		CreatedAt:  boundaryAt,
-	},
-		reductions: make([]treeBarrierReduction, 0, len(activeRoutes)),
-		commits:    make([]EventCommit, 0, len(activeRoutes)),
+	commit := TreeBarrierCommit{
+		Checkpoint: barrier.checkpoint,
+		Pending: Pending{
+			ExecutorID: t.rootSpec.ExecutorID, CreatedAt: boundaryAt,
+			Continuations: make([]Continuation, 0, len(activeRoutes)),
+		},
+		Events: make([]EventCommit, 0, len(activeRoutes)),
 	}
+	waiting := make([]run.Run, 0, len(activeRoutes))
 	for _, route := range activeRoutes {
 		next := route.reducer.clone()
 		memberID := route.memberID
 		parked, err := next.park(interruptionsByMemberID[memberID], route.activeDuration(boundaryAt))
 		if err != nil {
-			return treeBarrierProjection{}, fmt.Errorf("park run %q: %w", route.runID, err)
+			return TreeBarrierCommit{}, fmt.Errorf("park run %q: %w", route.runID, err)
 		}
 		if err := parked.validateRoute(route, t.rootSpec.SessionID); err != nil {
-			return treeBarrierProjection{}, err
+			return TreeBarrierCommit{}, err
 		}
-		projection.pending.Interrupts = append(projection.pending.Interrupts, parked.interrupts...)
-		projection.pending.Continuations = append(projection.pending.Continuations, Continuation{
+		if route == routes.root {
+			parked.commit.CommitID = newRunCommitID()
+		}
+		if err := parked.commit.Validate(); err != nil {
+			return TreeBarrierCommit{}, fmt.Errorf("park run %q: %w", route.runID, err)
+		}
+		waiting = append(waiting, *parked.commit.Run)
+		commit.Pending.Interrupts = append(commit.Pending.Interrupts, parked.interrupts...)
+		commit.Pending.Continuations = append(commit.Pending.Continuations, Continuation{
 			RunID: route.runID, MemberID: memberID, DrainedTools: parked.drained,
 		})
-		projection.reductions = append(projection.reductions, treeBarrierReduction{
-			route: route, next: next,
-		})
-		projection.commits = append(projection.commits, *parked.commit)
+		commit.Events = append(commit.Events, *parked.commit)
 	}
-	if err := projection.pending.requireRoot(routes.root.runID); err != nil {
-		return treeBarrierProjection{}, fmt.Errorf("build pending interrupt set: %w", err)
+	if err := commit.Pending.requireRoot(routes.root.runID); err != nil {
+		return TreeBarrierCommit{}, fmt.Errorf("build pending interrupt set: %w", err)
 	}
-	return projection, nil
+	return commit, validatePendingRunTree(commit.Pending, waiting)
 }
 
 func activeInterruptionsByMemberID(
@@ -118,7 +109,7 @@ func activeInterruptionsByMemberID(
 	interruptionsByMemberID := make(map[string][]MemberInterruption, len(interruptions))
 	for _, interruption := range interruptions {
 		route := routes.byMember[interruption.MemberID]
-		if route == nil || route.boundary.closed() {
+		if route == nil || route.boundary != nil {
 			return nil, fmt.Errorf("request source member %q has no active run", interruption.MemberID)
 		}
 		interruptionsByMemberID[interruption.MemberID] = append(

@@ -61,7 +61,6 @@ func buildRunComposition(
 		State:               cfg.stores.Runs,
 		ExecutorCheckpoints: cfg.stores.ExecutorCheckpoints,
 		ExecutionTrees:      cfg.stores.ExecutorCheckpoints,
-		ChildRunStarts:      cfg.stores.ChildRunStarts,
 		Tx:                  segment.Transactor(cfg.stores.Transactor),
 		PluginBindings: func(ctx context.Context, checkpointID string, checkpoint runs.ExecutorCheckpoint, apply func(context.Context) error) error {
 			return cfg.stores.CommitPluginReferences(ctx, policy.framework.host, checkpointID, checkpoint, apply)
@@ -100,15 +99,12 @@ func buildRunComposition(
 		Publication: runs.PublicationPorts{
 			Openings: runSegmentEffects, Events: runSegmentEffects, Barriers: runSegmentEffects, FileChanges: foundation.fileChanges,
 		},
-		ChildStarts:   runSegmentEffects,
 		Namer:         sessionNamer,
 		Finalizer:     runFinalizer,
 		Runs:          cfg.stores.Runs,
 		ToolAttempts:  cfg.stores.ToolInvocations,
 		Admissions:    foundation.admissions,
 		Now:           time.Now,
-		NewRunID:      newRunID,
-		NewSegmentID:  newSegmentID,
 		Invalidations: policy.invalidations.publish,
 	}
 	runDependencies := runs.Dependencies{

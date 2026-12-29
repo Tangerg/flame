@@ -42,13 +42,8 @@ func (e *Effects) applyExecutionTree(ctx context.Context, tree runs.ExecutionTre
 			return err
 		}
 	}
-	for _, started := range tree.StartedChildren {
-		if err := e.applyStartedChildRun(ctx, started); err != nil {
-			return err
-		}
-	}
-	for _, aborted := range tree.AbortedChildren {
-		if _, err := e.childRunStarts.Conclude(ctx, aborted, runs.ChildRunStartAborted); err != nil {
+	for _, child := range tree.Children {
+		if err := e.runState.Admit(ctx, child); err != nil {
 			return err
 		}
 	}

@@ -200,11 +200,10 @@ func (i *interactionSession) observeSettlement(ctx context.Context, change treeC
 		return err
 	}
 	settled.fact.Facts, settled.terminalChildren = facts, children
-	calls, aborted, err := i.settledCalls(ctx, change)
+	calls, err := i.settledCalls(ctx, change)
 	if err != nil {
 		return err
 	}
-	settled.fact.Children = append(settled.fact.Children, aborted...)
 	for _, call := range calls {
 		member, result, err := i.toolResult(call)
 		if err != nil {

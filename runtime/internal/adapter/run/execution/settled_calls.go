@@ -44,16 +44,15 @@ func (s settledCall) identity() (runs.InvocationID, error) {
 // settledCalls reads the results a change brings to members that are still
 // open: a Tool answers with its own Effect, a Delegate with the end of its
 // child.
-func (i *interactionSession) settledCalls(ctx context.Context, change treeChange) ([]settledCall, []runs.ChildRunPublication, error) {
+func (i *interactionSession) settledCalls(ctx context.Context, change treeChange) ([]settledCall, error) {
 	effects, err := change.settledEffects()
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	// Scope also settles Effects inside canceled subtrees. Their product members
 	// have closed, but the surviving caller still needs its result.
 	retired := i.retiredSubtrees()
 	var calls []settledCall
-	var aborted []runs.ChildRunPublication
 	delegates := i.endedDelegates(change.after.inspection, retired)
 	for _, effect := range effects {
 		if retired.contains(effect.request.ID().Process) {
@@ -61,14 +60,11 @@ func (i *interactionSession) settledCalls(ctx context.Context, change treeChange
 		}
 		if refused := i.refusedDelegate(effect.request); refused != nil {
 			delegates = append(delegates, refused)
-			if publication, admitted := refused.abortedStart(); admitted {
-				aborted = append(aborted, publication)
-			}
 			continue
 		}
 		call, err := i.toolSettlement(effect)
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		if call != nil {
 			calls = append(calls, *call)
@@ -76,14 +72,14 @@ func (i *interactionSession) settledCalls(ctx context.Context, change treeChange
 	}
 	answers, err := i.delegateAnswers(ctx, change, delegates)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	calls = append(calls, answers...)
 	for index, call := range calls {
 		caller, _ := change.before.inspection.Process(call.process)
 		calls[index].stopped = caller.Status == scoperun.StatusDraining
 	}
-	return calls, aborted, nil
+	return calls, nil
 }
 
 // toolSettlement reads the result a settled Tool Effect established. An Unknown

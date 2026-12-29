@@ -17,7 +17,6 @@ func (s *Segments) pump(
 	spec segmentSpec,
 	executorEvents iter.Seq[ExecutorEvent],
 	owner *runTreeOwner,
-	routes *executorRoutes,
 ) {
 	pump := &segmentPump{
 		segments: s,
@@ -26,7 +25,7 @@ func (s *Segments) pump(
 		spec:     spec,
 		events:   executorEvents,
 		owner:    owner,
-		routes:   routes,
+		routes:   owner.routes,
 	}
 	pump.publisher = treePublisher{publications: &s.publications, rootSpec: spec, owner: owner}
 	defer pump.recoverAbandonedRun()
@@ -43,7 +42,6 @@ type segmentPump struct {
 	routes    *executorRoutes
 	publisher treePublisher
 
-	childStarts          map[string]*childStart
 	deferredRootTerminal ExecutionFact
 }
 
@@ -59,13 +57,8 @@ func (s *segmentPump) run() {
 }
 
 func refuseEvent(payload executorPayload, cause error) {
-	switch pending := payload.(type) {
-	case executionFactCommit:
+	if pending, ok := payload.(executionFactCommit); ok {
 		pending.complete(CallAdmission{}, cause)
-	case childRunReservationRequest:
-		if claimed, ok := pending.exchange.claim(); ok {
-			claimed.settle(ChildRunBinding{}, cause)
-		}
 	}
 }
 
@@ -74,7 +67,7 @@ func refuseEvent(payload executorPayload, cause error) {
 func (s *segmentPump) commitAuthoritative(memberID string, commit executionFactCommit) bool {
 	admission, err := s.handleAuthoritativeFact(memberID, commit.fact)
 	commit.complete(admission, err)
-	if err == nil && s.routes.root.boundary.closed() {
+	if err == nil && s.routes.root.boundary != nil {
 		// Scope still has to acknowledge its Exit append and close the
 		// stream before the Run owner can release that writer.
 		_, settlingTree := commit.fact.(ExecutionTreeSettled)
@@ -84,9 +77,7 @@ func (s *segmentPump) commitAuthoritative(memberID string, commit executionFactC
 }
 
 func (s *segmentPump) processEvent(event ExecutorEvent) bool {
-	s.owner.observation.Lock()
-	defer s.owner.observation.Unlock()
-	if s.routes.root.boundary.closed() {
+	if s.routes.root.boundary != nil {
 		refuseEvent(event.Payload, ErrFinished)
 		return true
 	}
@@ -94,13 +85,6 @@ func (s *segmentPump) processEvent(event ExecutorEvent) bool {
 		refuseEvent(event.Payload, err)
 		s.fail(err)
 		return false
-	}
-	if request, reserving := event.Payload.(childRunReservationRequest); reserving {
-		if claimed, ok := request.exchange.claim(); ok {
-			binding, err := s.reserveChild(event.MemberID, request)
-			claimed.settle(binding, err)
-		}
-		return true
 	}
 	if commit, authoritative := event.Payload.(executionFactCommit); authoritative {
 		return s.commitAuthoritative(event.MemberID, commit)
@@ -127,12 +111,6 @@ func (s *segmentPump) processEvent(event ExecutorEvent) bool {
 		return false
 	}
 	return keep
-}
-
-func (s *segmentPump) abortChildStart(reservation ChildRunStartReservation) {
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(s.ownerCtx), runCleanupTimeout)
-	defer cancel()
-	recordRunCleanupError(ctx, s.segments.childStarts.AbortChildRunStart(ctx, reservation))
 }
 
 func (s *segmentPump) authoritativeRoute(memberID string, fact ExecutionFact) (*executorRoute, error) {
@@ -190,7 +168,7 @@ func (s *segmentPump) handleAuthoritativeFact(memberID string, fact ExecutionFac
 		if !ok {
 			return admission, fmt.Errorf("runs: committed tool %q has no open item", call)
 		}
-		admission.memberID = route.memberID
+		admission.runID = route.runID
 		admission.toolItem = item
 	}
 	// A stop is registered before its asynchronous delivery to Scope.
@@ -212,7 +190,7 @@ func (s *segmentPump) handleTreeBarrier(event ExecutorEvent, barrier TreeInterru
 		s.fail(err)
 		return false
 	}
-	return root.boundary != boundaryParked
+	return !root.parked()
 }
 
 func (s *segmentPump) handleExecutionFact(memberID string, executionFact ExecutionFact) (bool, error) {
@@ -252,7 +230,7 @@ func (s *segmentPump) projectFact(route *executorRoute, executionFact ExecutionF
 	if route != s.routes.root {
 		return s.resumeDeferredRootTerminal()
 	}
-	return !s.routes.root.boundary.closed(), nil
+	return s.routes.root.boundary == nil, nil
 }
 
 // A non-authoritative executor may report the root boundary before its children;

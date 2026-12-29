@@ -86,7 +86,7 @@ type preparedResume struct {
 }
 
 func (c *Coordinator) prepareResume(ctx context.Context, sess session.Session, parked parkedTree, cmd ResumeCommand) (preparedResume, error) {
-	segmentID := c.segments.newSegmentID()
+	segmentID := newSegmentID()
 	var input *ResumeInput
 	if len(cmd.Input) > 0 {
 		value, err := NewResumeInput(NewItemID(), cmd.Input)

@@ -222,16 +222,6 @@ func (t TreeInterrupted) validate() error {
 	return nil
 }
 
-func (t TreeInterrupted) validateFor(rootMemberID string, sessionID identity.SessionID) error {
-	if err := t.validate(); err != nil {
-		return err
-	}
-	if err := t.checkpoint.ValidateOwnership(rootMemberID, sessionID); err != nil {
-		return fmt.Errorf("executor tree interrupt checkpoint ownership: %w", err)
-	}
-	return nil
-}
-
 type SegmentEnded struct {
 	executionFactBase
 	Ending       run.Ending

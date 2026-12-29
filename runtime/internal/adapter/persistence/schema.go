@@ -304,9 +304,6 @@ func currentSchema() []string {
 			ON tool_invocations(call_id) WHERE result_digest IS NOT NULL`,
 		`CREATE INDEX IF NOT EXISTS idx_tool_invocations_message
 			ON tool_invocations(source_message_seq) WHERE source_message_seq IS NOT NULL`,
-		childRunStartReservationsSchema(),
-		`CREATE INDEX IF NOT EXISTS idx_child_run_start_reservations_root
-			ON child_run_start_reservations(root_run_id)`,
 		`CREATE TABLE IF NOT EXISTS interrupts (
 			version TEXT NOT NULL DEFAULT (lower(hex(randomblob(16)))),
 			` + pendingSet.Definition() + `,
@@ -691,7 +688,6 @@ func currentSchema() []string {
 		`CREATE TRIGGER IF NOT EXISTS retire_root_execution AFTER UPDATE OF ending ON runs
 			WHEN NEW.root_run_id='' AND NEW.ending IS NOT NULL BEGIN
 				DELETE FROM executor_checkpoints WHERE run_id=NEW.run_id;
-				DELETE FROM child_run_start_reservations WHERE root_run_id=NEW.run_id;
 				DELETE FROM interrupts WHERE root_run_id=NEW.run_id;
 				DELETE FROM accepted_continuations WHERE root_run_id=NEW.run_id;
 			END`,

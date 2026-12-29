@@ -130,7 +130,7 @@ func (c *Cancellations) resumeAfterWaitingChildCancellation(
 	}
 	_, err = c.segments.openSegment(ctx, segmentSpec{
 		RunID:      plan.root.ID(),
-		SegmentID:  c.segments.newSegmentID(),
+		SegmentID:  newSegmentID(),
 		SessionID:  plan.root.SessionID(),
 		Workspace:  sess.Workspace(),
 		Isolated:   sess.Isolated(),

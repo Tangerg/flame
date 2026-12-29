@@ -133,7 +133,7 @@ func (c *Coordinator) prepareFork(ctx context.Context, spec ForkSpec) (ForkPlan,
 	if err != nil {
 		return ForkPlan{}, err
 	}
-	forked, err := c.copyForkMaterial(source, child, boundary)
+	forked, err := copyForkMaterial(source, child, boundary)
 	if err != nil {
 		return ForkPlan{}, err
 	}
