@@ -5,9 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"os/exec"
-	"sync"
 	"time"
 
 	"github.com/Tangerg/flame/sdk/go/capture"
@@ -37,10 +35,7 @@ func (c *Confiner) run(ctx context.Context, dir string, input toolshell.Input) (
 	cmd := exec.CommandContext(runCtx, confined.Name, confined.Args...)
 	cmd.Dir = confined.Dir
 	cmd.Env = confined.Env
-	procgroup.Prepare(cmd)
-	// Cancellation and normal teardown share one signal to the group.
-	stop := sync.OnceValue(func() error { return procgroup.Stop(cmd) })
-	cmd.Cancel = stop
+	stop := procgroup.Prepare(cmd)
 	cmd.WaitDelay = processWaitDelay
 	stdout, stderr := capture.NewWriter(MaxCommandOutputBytes), capture.NewWriter(MaxCommandOutputBytes)
 	cmd.Stdout = stdout
@@ -49,9 +44,6 @@ func (c *Confiner) run(ctx context.Context, dir string, input toolshell.Input) (
 	started := time.Now()
 	err = cmd.Run()
 	cleanupErr := stop()
-	if errors.Is(cleanupErr, os.ErrProcessDone) {
-		cleanupErr = nil
-	}
 	out := toolshell.Output{
 		Stdout:               outputWithMarker(stdout),
 		Stderr:               outputWithMarker(stderr),

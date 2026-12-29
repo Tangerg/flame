@@ -23,6 +23,7 @@ import (
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
+	"github.com/Tangerg/flame/sdk/go/procgroup"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 	"github.com/google/uuid"
@@ -142,12 +143,15 @@ func (c *connector) connect(ctx context.Context, agent string, root protocol.Roo
 	cmd.Dir = root.HostPath
 	cmd.Env = environment.Account(os.Environ())
 	cmd.Stderr = os.Stderr
+	// The transport reaps its direct child. Helpers belong to the same link,
+	// even if the handshake never completes.
+	stop := procgroup.Prepare(cmd)
 	ready, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
 	link := &agentLink{root: root, program: program, bound: make(map[acp.SessionID]*attachedSession)}
 	connection, err := c.client.Connect(ready, acp.NewCommandTransport(&acp.CommandConfig{Command: cmd}))
 	if err != nil {
-		return nil, refuse(agentUnavailable, "the agent did not start: "+err.Error())
+		return nil, refuse(agentUnavailable, "the agent did not start: "+errors.Join(err, stop()).Error())
 	}
 	negotiated := connection.Negotiated()
 	info, _ := negotiated.AgentInfo.Get()
@@ -162,7 +166,7 @@ func (c *connector) connect(ctx context.Context, agent string, root protocol.Roo
 		_, admission = c.originalRoot(ctx, root.ID)
 	}
 	if admission != nil {
-		if err := connection.Close(); err != nil {
+		if err := errors.Join(connection.Close(), stop()); err != nil {
 			slog.WarnContext(ctx, "ACP connection did not close", "agent", program.ID, "error", err)
 		}
 		return nil, admission
@@ -181,7 +185,11 @@ func (c *connector) connect(ctx context.Context, agent string, root protocol.Roo
 	c.links[target] = link
 	c.mu.Unlock()
 	c.joined.Go(func() {
-		if err := connection.Wait(); err != nil && c.ctx.Err() == nil {
+		err := connection.Wait()
+		if errors.Is(err, context.Canceled) && c.ctx.Err() != nil {
+			err = nil
+		}
+		if err := errors.Join(err, stop()); err != nil {
 			slog.WarnContext(c.ctx, "ACP connection ended", "agent", program.ID, "error", err)
 		}
 		c.mu.Lock()

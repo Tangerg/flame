@@ -10,7 +10,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime/debug"
-	"sync"
 	"time"
 
 	"github.com/Tangerg/flame/sdk/go/environment"
@@ -46,7 +45,7 @@ func startClient(ctx context.Context, spec ServerSpec, root string) (_ *client, 
 	cmd.Env = environment.Account(os.Environ())
 	cmd.Stderr = io.Discard
 	cmd.WaitDelay = time.Second
-	procgroup.Prepare(cmd)
+	stopProcess := procgroup.Prepare(cmd)
 
 	pipes, closeChildCopies, err := openStdio(cmd)
 	if err != nil {
@@ -57,13 +56,6 @@ func startClient(ctx context.Context, spec ServerSpec, root string) (_ *client, 
 	if startErr != nil {
 		return nil, closeUnstartedPipes(spec.Command, pipes, errors.Join(fmt.Errorf("lsp: start %s: %w", spec.Command, startErr), childCloseErr))
 	}
-	stopProcess := sync.OnceValue(func() error {
-		err := procgroup.Stop(cmd)
-		if errors.Is(err, os.ErrProcessDone) {
-			return nil
-		}
-		return err
-	})
 	wait := make(chan processEnd, 1)
 	go func() {
 		err := cmd.Wait()

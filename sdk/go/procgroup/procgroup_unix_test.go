@@ -3,52 +3,27 @@
 package procgroup
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
-	"os"
 	"os/exec"
-	"path/filepath"
 	"syscall"
 	"testing"
 	"time"
 )
 
-func TestStopReachesWhatTheChildSpawned(t *testing.T) {
-	marker := filepath.Join(t.TempDir(), "grandchild.pid")
-	command := exec.Command("/bin/sh", "-c",
-		"sh -c 'echo $$ > "+marker+"; sleep 30' & echo started")
-	Prepare(command)
-	if err := command.Start(); err != nil {
-		t.Fatal(err)
-	}
-	stopped := false
-	defer func() {
-		if !stopped {
-			if err := Stop(command); err != nil && !errors.Is(err, os.ErrProcessDone) {
-				t.Errorf("clean up command group: %v", err)
-			}
-		}
-	}()
-	if err := command.Wait(); err != nil {
+func TestRunStopsHelpersAfterTheLaunchingShellExits(t *testing.T) {
+	command := exec.CommandContext(t.Context(), "/bin/sh", "-c",
+		"sleep 30 </dev/null >/dev/null 2>&1 & echo $!")
+	var output bytes.Buffer
+	command.Stdout = &output
+	if err := Run(command); err != nil {
 		t.Fatalf("the launching shell did not exit cleanly: %v", err)
 	}
 	var pid int
-	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); {
-		body, err := os.ReadFile(marker)
-		if err == nil {
-			if _, scanErr := fmt.Sscanf(string(body), "%d", &pid); scanErr == nil && pid > 0 {
-				break
-			}
-		}
-		time.Sleep(10 * time.Millisecond)
+	if _, err := fmt.Fscan(&output, &pid); err != nil || pid <= 0 {
+		t.Fatalf("the shell did not report the helper pid: %d, %v", pid, err)
 	}
-	if pid <= 0 {
-		t.Fatal("the spawned process never reported its pid")
-	}
-	if err := Stop(command); err != nil {
-		t.Fatalf("Stop = %v", err)
-	}
-	stopped = true
 	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); {
 		if err := syscall.Kill(pid, 0); errors.Is(err, syscall.ESRCH) {
 			return

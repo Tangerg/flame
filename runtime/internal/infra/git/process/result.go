@@ -105,8 +105,6 @@ func (e Executable) gitCommand(ctx context.Context, overrides []string, args ...
 	command := exec.CommandContext(ctx, e.path, args...)
 	command.Env = environment.With(e.environment, overrides...)
 	command.WaitDelay = processWaitDelay
-	procgroup.Prepare(command)
-	command.Cancel = func() error { return procgroup.Stop(command) }
 	return command
 }
 
@@ -138,25 +136,20 @@ func (e Executable) run(ctx context.Context, command *exec.Cmd) (Result, error) 
 	defer stderrWriter.Close()
 	command.Stdout = stdoutWriter
 	command.Stderr = stderrWriter
+	stop := procgroup.Prepare(command)
 	if err := command.Start(); err != nil {
 		return Result{}, fmt.Errorf("process: start: %w", errors.Join(err, frame.ContextError(ctx)))
 	}
 	_ = stdoutWriter.Close()
 	_ = stderrWriter.Close()
-	stop := func() error {
-		err := procgroup.Stop(command)
-		if errors.Is(err, os.ErrProcessDone) {
-			return nil
-		}
-		return err
-	}
+	// A failed reader must unblock Wait. The waiter collects the shared stop error.
 	var output []byte
 	stdoutDone := make(chan error, 1)
 	go func() {
 		var err error
 		output, err = readOutput(ctx, stdout)
 		if err != nil {
-			err = errors.Join(err, stop())
+			_ = stop()
 		}
 		stdoutDone <- err
 	}()
@@ -165,7 +158,7 @@ func (e Executable) run(ctx context.Context, command *exec.Cmd) (Result, error) 
 	go func() {
 		_, err := io.Copy(stderr, stderrReader)
 		if err != nil {
-			err = errors.Join(err, stop())
+			_ = stop()
 		}
 		stderrDone <- err
 	}()

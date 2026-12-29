@@ -171,7 +171,12 @@ func TestACPSessionShowsWhatWasSaidAskedAndDecided(t *testing.T) {
 	}))
 	t.Cleanup(gate.Close)
 	const peer = `import {createInterface} from "node:readline"
+import {spawn} from "node:child_process"
+import {writeFileSync} from "node:fs"
 if (process.argv[2]) {
+  const helper = spawn("/bin/sleep", ["30"], {stdio:"ignore"})
+  helper.unref()
+  writeFileSync("startup.pid", String(helper.pid))
   await fetch(process.argv[2])
   process.exit(1)
 }
@@ -245,6 +250,8 @@ await read()`
 	if result := <-slow; !errors.Is(result.Failure, protocol.ErrPluginRefused) || result.Failure.Problem().Plugin.Code != "agent_unavailable" {
 		t.Fatalf("an agent that did not start was not reported: %+v", result)
 	}
+	helper := waitPluginPID(t, filepath.Join(cwd, "startup.pid"), 0, time.Second)
+	assertPluginExited(t, helper, time.Now().Add(2*time.Second))
 
 	var reply strings.Builder
 	for word := range 5000 {
