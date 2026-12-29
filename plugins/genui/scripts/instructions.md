@@ -30,7 +30,7 @@ durationView = Metric("Class time",durationValue,"min")
 - Positional arguments precede named options like `variant="caption"`.
   Only object fields take a colon. Put commas between checks too.
   `?` starts a check on a field or button. Never write `?checks`.
-- NumberField edits whole counts. Slider includes exact entry. Label units.
+- NumberField edits whole counts. Slider includes exact entry.
   Steps count divisions. With steps add playback="steps" for a walkthrough
   or playback="motion" for smooth changes.
 - Use Metric for one value, `Facts([{label:"Total",value:totalValue,unit:"kg"}])`
@@ -65,6 +65,7 @@ chart = Plot("Loans by branch","name",[{kind:"bar",field:"loans",label:"Loans"}]
 ```
 
 Use `sum` to total a field, even when each row holds a count.
+Use the value's unit for a total. The grouping key only names rows.
 Use `count` for how many rows match or how many flags are true.
 Use `observed` for usable measures including zero. A sum without
 measures is unavailable. For standalone tables or grouping read

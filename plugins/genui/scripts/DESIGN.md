@@ -3,8 +3,9 @@
 Use the reader's language. Choose Markdown for a fixed answer, Mermaid
 for a fixed flow. If a factual answer lacks essential inputs, ask for
 them in plain text unless the reader requested a form or exploration.
-Preserve the range, initial value, exact digits, signs and units.
-Never invent a currency.
+Preserve the range, initial value, exact digits and signs.
+Keep supplied units. Never invent a unit or currency. For plain counts,
+name the measure in the label and omit the unit argument.
 
 Start with the view. State fixed assumptions once if needed.
 Bind every changing conclusion. Avoid repeating it in Markdown.
@@ -19,7 +20,7 @@ color, typography and motion. No HTML, CSS, SVG or scripts.
 
 ## estimate
 
-Lead with the quantity being estimated. Pair a result with its unit.
+Lead with the estimate. Include its unit when known.
 Put assumptions beside the input that changes them. Use a stepper for
 whole counts and a slider for exploring a bounded interval.
 

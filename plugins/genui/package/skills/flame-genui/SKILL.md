@@ -8,8 +8,9 @@ description: "Load first for interactive answers in this chat. Build forms, chec
 Use the reader's language. Choose Markdown for a fixed answer, Mermaid
 for a fixed flow. If a factual answer lacks essential inputs, ask for
 them in plain text unless the reader requested a form or exploration.
-Preserve the range, initial value, exact digits, signs and units.
-Never invent a currency.
+Preserve the range, initial value, exact digits and signs.
+Keep supplied units. Never invent a unit or currency. For plain counts,
+name the measure in the label and omit the unit argument.
 
 Start with the view. State fixed assumptions once if needed.
 Bind every changing conclusion. Avoid repeating it in Markdown.
@@ -54,7 +55,7 @@ durationView = Metric("Class time",durationValue,"min")
 - Positional arguments precede named options like `variant="caption"`.
   Only object fields take a colon. Put commas between checks too.
   `?` starts a check on a field or button. Never write `?checks`.
-- NumberField edits whole counts. Slider includes exact entry. Label units.
+- NumberField edits whole counts. Slider includes exact entry.
   Steps count divisions. With steps add playback="steps" for a walkthrough
   or playback="motion" for smooth changes.
 - Use Metric for one value, `Facts([{label:"Total",value:totalValue,unit:"kg"}])`
@@ -89,6 +90,7 @@ chart = Plot("Loans by branch","name",[{kind:"bar",field:"loans",label:"Loans"}]
 ```
 
 Use `sum` to total a field, even when each row holds a count.
+Use the value's unit for a total. The grouping key only names rows.
 Use `count` for how many rows match or how many flags are true.
 Use `observed` for usable measures including zero. A sum without
 measures is unavailable. For standalone tables or grouping read
