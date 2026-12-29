@@ -65,16 +65,19 @@ Choose the kind from the shape fields below.
 
 ## Move a whole object
 
-Scale a group by a positive factor, rotate in degrees about
-`originX,originY` (default 0,0), then add `translateX,translateY`. Use local
-coordinates around zero. Keep upright captions outside a rotating group.
+Use groups only at the top level. Inside a group put marks, traces
+and repeats side by side. Never nest groups. To highlight a single
+mark set its own tone. Scale a group by a positive factor, rotate in
+degrees about `originX,originY` (default 0,0), then add
+`translateX,translateY`. Use local coordinates around zero. Keep
+upright captions outside a rotating group.
 
 To repeat a primitive for each record, map a field with
 `xField,yField,rotateField,scaleField` for translation, clockwise
 rotation or positive scale. Give local coordinates even at 0,0.
-Use group around repeat. Apply tone, emphasis and stroke to the marks
-inside `shapes`. Repeat itself takes no appearance options. Never repeat
-groups, traces or repeats.
+Apply tone, emphasis and stroke to the marks inside `shapes`. Repeat
+itself takes no appearance options. Never repeat groups, traces or
+repeats.
 
 For dials, blades or teeth draw one mark in local coordinates and
 rotate the whole group with a single angle. Repeat the mark using
