@@ -1,5 +1,5 @@
 import { ASSET_MIME } from "../contracts/media";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { imageLabels, failureText, type Translate } from "@flame/component-sdk";
 import {
   Button,
@@ -10,7 +10,8 @@ import {
   Notice,
   bequeathFocus,
   Disclosure,
-  EvidenceImage,
+  AsyncImage,
+  useAsyncImage,
   Facts,
   CommentForm,
   FormField,
@@ -22,8 +23,6 @@ import {
   SegmentedControl,
   Toolbar,
   imageSizeFromBytes,
-  type PixelSize,
-  SkeletonText,
 } from "@flame/ui";
 import { METHODS } from "../contracts/methods";
 import { FIELD_LIMITS } from "../contracts/limits";
@@ -46,114 +45,6 @@ export type EvidenceState = Pick<
   | "signal"
   | "reviews"
 >;
-
-type PageRead =
-  | { kind: "image"; url: string; size?: PixelSize; ready: boolean }
-  | { kind: "downloadFailed"; error: unknown }
-  | { kind: "imageFailed" };
-
-function usePageImage(
-  state: EvidenceState,
-  asset: Asset | undefined,
-  page: number,
-) {
-  const [read, setRead] = useState<PageRead & { page: number; id: string }>();
-  const { operations, signal } = state;
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    setRead(undefined);
-    if (!asset) return;
-    const request = new AbortController();
-    const lifetime = AbortSignal.any([signal, request.signal]);
-    let url: string | undefined;
-    void downloadAsset(
-      (input, owned) => operations.query(METHODS.download, input, owned),
-      asset,
-      lifetime,
-    )
-      .then((bytes) => {
-        if (lifetime.aborted) return;
-        url = URL.createObjectURL(new Blob([bytes], { type: "image/png" }));
-        setRead({
-          id: asset.id,
-          page,
-          kind: "image",
-          ready: false,
-          url,
-          size: imageSizeFromBytes(bytes) ?? undefined,
-        });
-      })
-      .catch((error: unknown) => {
-        if (!lifetime.aborted)
-          setRead({ id: asset.id, page, kind: "downloadFailed", error });
-      });
-    return () => {
-      request.abort();
-      if (url) URL.revokeObjectURL(url);
-    };
-  }, [operations, signal, asset, page, attempt]);
-  const current =
-    read && read.page === page && read.id === asset?.id ? read : undefined;
-  return {
-    current,
-    retry: () => setAttempt((previous) => previous + 1),
-    onLoad: () =>
-      setRead((value) =>
-        value === current && value?.kind === "image"
-          ? { ...value, ready: true }
-          : value,
-      ),
-    onError: () =>
-      setRead((value) =>
-        value && value === current
-          ? { page, id: value.id, kind: "imageFailed" }
-          : value,
-      ),
-  };
-}
-
-function PageImage({
-  image: { current, retry, onLoad, onError },
-  page,
-  t,
-}: {
-  image: ReturnType<typeof usePageImage>;
-  page: number;
-  t: Translate;
-}) {
-  return (
-    <RecordGroup aria-label={t("common.page", { page })} tabIndex={-1}>
-      {!current && <SkeletonText label={t("common.loading")} />}
-      {current && current.kind !== "image" && (
-        <Notice
-          status="warning"
-          action={{ label: t("common.retry"), onClick: retry }}
-        >
-          {current.kind === "downloadFailed"
-            ? t("preview.downloadFailed", { page })
-            : t("preview.imageFailed", { page })}
-        </Notice>
-      )}
-      {current?.kind === "downloadFailed" && (
-        <Disclosure summary={t("common.technicalDetails")}>
-          <RecordBody>{failureText(current.error, t)}</RecordBody>
-        </Disclosure>
-      )}
-      {current?.kind === "image" && (
-        <EvidenceImage
-          onLoad={onLoad}
-          onError={onError}
-          src={current.url}
-          width={current.size?.width}
-          height={current.size?.height}
-          decoding="async"
-          alt={t("common.page", { page })}
-          labels={imageLabels(t)}
-        />
-      )}
-    </RecordGroup>
-  );
-}
 
 function ReviewForm({
   value,
@@ -270,8 +161,22 @@ export function RenderedPages({
     asset &&
     asset.mime === ASSET_MIME.png &&
     asset.sha256 === selected.sha256;
-  const image = usePageImage(state, valid ? asset : undefined, page);
-  const ready = image.current?.kind === "image" && image.current.ready;
+  const { operations } = state;
+  const load = useCallback(
+    async (asset: Asset, signal: AbortSignal) => {
+      const bytes = await downloadAsset(
+        (input, owned) => operations.query(METHODS.download, input, owned),
+        asset,
+        signal,
+      );
+      return {
+        blob: new Blob([bytes], { type: ASSET_MIME.png }),
+        ...imageSizeFromBytes(bytes),
+      };
+    },
+    [operations],
+  );
+  const image = useAsyncImage(valid ? asset : undefined, load, state.signal);
   const reviewed = new Set(
     reviews.flatMap(({ review }) =>
       review.renderId === renderId && review.reviewer.origin === "human"
@@ -352,7 +257,7 @@ export function RenderedPages({
             />
             <Checkbox
               checked={included.has(page)}
-              disabled={!included.has(page) && !ready}
+              disabled={!included.has(page) && !image.ready}
               onCheckedChange={(checked) => {
                 const pages = checked
                   ? [...value.pages, page].sort((a, b) => a - b)
@@ -371,7 +276,21 @@ export function RenderedPages({
         <Notice status="warning">{t("preview.empty")}</Notice>
       )}
       {valid ? (
-        <PageImage image={image} page={page} t={t} />
+        <AsyncImage
+          image={image}
+          alt={t("common.page", { page })}
+          labels={{
+            ...imageLabels(t),
+            loading: t("common.loading"),
+            unavailable: t("preview.imageFailed", { page }),
+          }}
+          retry={{
+            label: t("common.retry"),
+            failed: t("preview.downloadFailed", { page }),
+            details: t("common.technicalDetails"),
+            describe: (error) => failureText(error, t),
+          }}
+        />
       ) : (
         selected && <Notice status="warning">{t("preview.invalid")}</Notice>
       )}

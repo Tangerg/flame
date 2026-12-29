@@ -50,6 +50,8 @@ export const foundationViews = {
   warning: { id: "warning", title: { en: "Warning", "zh-CN": "警告" } },
   caution: { id: "caution", title: { en: "Caution", "zh-CN": "注意" } },
   thumbnail: { id: "thumbnail", title: { en: "Thumbnail and lightbox", "zh-CN": "缩略图与灯箱" } },
+  damaged: { id: "damaged", title: { en: "Damaged image", "zh-CN": "图片损坏" } },
+  missingImage: { id: "missing-image", title: { en: "Missing image", "zh-CN": "图片缺失" } },
   viewport: { id: "viewport", title: { en: "Image viewport", "zh-CN": "图片视口" } },
   retry: { id: "retry", title: { en: "Retry", "zh-CN": "失败重试" } },
   gallery: { id: "gallery", title: { en: "Gallery", "zh-CN": "多图浏览" } },

@@ -377,6 +377,12 @@ export { ImageGallery, ImagePreview, type GalleryImage } from "./image-preview";
 export { ImageGrid, type ImageGridProps } from "./image-grid";
 export { EvidenceImage, type EvidenceImageLabels } from "./evidence-image";
 export {
+  AsyncImage,
+  useAsyncImage,
+  type ImageLoader,
+  type AsyncImageProps,
+} from "./async-image";
+export {
   type Fact,
   RecordGroup,
   RecordHeading,

@@ -199,6 +199,7 @@ promise settles.
 | Read one file from a set of changes                  | `DiffFileList`, `DiffFileHeader` and `PatchReader`                                                    | File summaries, patch data and the preferred layout                                     |
 | Preview a few changed files together                 | `PatchPreview`                                                                                        | Paths, patches, counts and rename information                                           |
 | Show an edit before it is made                       | `FileEdit`                                                                                            | The path, both texts and the words for a new or rewritten file                          |
+| Load a picture before opening it                     | `AsyncImage` with `useAsyncImage`                                                                     | A stable source and reader, validation, labels and any retry details                    |
 | Inspect an image                                     | `EvidenceImage` in a reader, `ImagePreview` for a custom trigger or `ImageViewport` inline            | Source, dimensions, alt text and labels                                                 |
 | Inspect a screenshot or browse images                | `ImageGallery`                                                                                        | Grouping, selection, captions, action and return focus                                  |
 | Write a message with attachments, tools and a status | `DraftBox`, `DraftBox.Input`                                                                          | Draft value or rich editor, attachments, commands and drop policy                       |
@@ -1255,6 +1256,18 @@ Use `data-reading-focus="follow"` on the status that replaces the form.
 Focus on the status preserves automatic scrolling until it leaves the
 viewport, when focus returns to the reader. Focusing a control inside
 the status pauses following as usual.
+
+Use `useAsyncImage(source, read, signal)` when a picture needs to be read
+first. Keep both the source and the reader stable until the picture changes.
+An undefined source or reader waits for input. The reader receives the
+source and an abort signal. Validate the bytes before returning a `blob`
+with optional dimensions. Return undefined for a missing picture.
+
+Pass the result to `AsyncImage`. The hook owns the object URL and sets
+`ready` only when the inline image loads. Use that flag for actions that
+require the picture. A missing or damaged image keeps its name. Provide
+`retry` to offer a fresh read and show details for a rejected request.
+Without `retry`, unexpected errors go to the nearest error boundary.
 
 `EvidenceImage` fits a page or screenshot into the reader and opens it at
 full size. Its `onLoad` and `onError` describe the inline image. Use them to

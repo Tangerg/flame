@@ -1,3 +1,8 @@
+import {
+  RpcError,
+  RpcTransportError,
+  OperationFailure,
+} from "@flame/runtime-client";
 import type { SessionComponentContext } from "@flame/component-sdk";
 import { imageSizeFromBytes } from "@flame/ui";
 import { isJSONObject } from "@frame/sdk/json";
@@ -69,14 +74,25 @@ async function readBytes(
 
 export function imageReader(context: SessionComponentContext) {
   return (source: string, signal: AbortSignal) =>
-    context.track(async (parent) => {
-      const lifetime = AbortSignal.any([parent, signal]);
-      const result = await readBytes(context, source, lifetime);
-      if (!result || lifetime.aborted || result.bytes.byteLength > imageBytes)
-        return;
-      const size = imageSizeFromBytes(result.bytes, result.mime);
-      if (!size || size.width * size.height * 4 > imageBytes) return;
-      const blob = new Blob([result.bytes], { type: result.mime });
-      return { blob, ...size };
-    });
+    context
+      .track(async (parent) => {
+        const lifetime = AbortSignal.any([parent, signal]);
+        const result = await readBytes(context, source, lifetime);
+        if (!result || lifetime.aborted || result.bytes.byteLength > imageBytes)
+          return;
+        const size = imageSizeFromBytes(result.bytes, result.mime);
+        if (!size || size.width * size.height * 4 > imageBytes) return;
+        const blob = new Blob([result.bytes], { type: result.mime });
+        return { blob, ...size };
+      })
+      .catch((cause: unknown) => {
+        if (
+          cause instanceof RpcError ||
+          cause instanceof RpcTransportError ||
+          cause instanceof OperationFailure ||
+          cause instanceof SyntaxError
+        )
+          return undefined;
+        throw cause;
+      });
 }

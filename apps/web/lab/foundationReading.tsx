@@ -1,8 +1,9 @@
 import * as stylex from "@stylexjs/stylex";
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { companion, mark, plush } from "@flame/brand-assets";
 import { codeLabels, createTranslator, imageLabels } from "@flame/component-sdk";
 import {
+  AsyncImage,
   Button,
   Callout,
   CodeBlock,
@@ -13,7 +14,9 @@ import {
   ImageGrid,
   ImageViewport,
   Markdown,
+  PageStepper,
   TableReader,
+  useAsyncImage,
   type CalloutKind,
 } from "@flame/ui";
 import { color, surface } from "@flame/ui/tokens.stylex";
@@ -320,6 +323,63 @@ function sampleImages(locale: LabExampleProps["locale"]) {
     { id: "plush", src: plush, alt: copy.plush },
     { id: "mark", src: mark, alt: copy.mark },
   ];
+}
+
+export function AsyncImageExample({ variant, locale, observe }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const t = createTranslator({}, locale);
+  const [page, setPage] = useState(1);
+  const images = sampleImages(locale);
+  const current = images[page - 1]!;
+  const first = useRef(true);
+  const read = useCallback(
+    async (src: string, signal: AbortSignal) => {
+      if (variant === views.missingImage.id) return;
+      const response = await fetch(src, { signal });
+      if (first.current) {
+        first.current = false;
+        if (variant === views.retry.id) throw new Error(copy.imageInterrupted);
+        if (variant === views.damaged.id) return { blob: new Blob(["?"], { type: "image/png" }) };
+      }
+      return { blob: await response.blob() };
+    },
+    [variant, copy],
+  );
+  const image = useAsyncImage(current.src, variant === views.loading.id ? undefined : read);
+  return (
+    <div {...stylex.props(styles.stack)}>
+      {variant === views.ready.id && (
+        <PageStepper
+          page={page}
+          pages={images.length}
+          labels={{ page: copy.imageType, previous: copy.previousImage, next: copy.nextImage }}
+          onPageChange={(next) => {
+            setPage(next);
+            observe("page", next);
+          }}
+        />
+      )}
+      <AsyncImage
+        image={image}
+        alt={current.alt}
+        labels={{
+          ...imageLabels(t),
+          loading: t("common.loading"),
+          unavailable: copy.imageUnavailable,
+        }}
+        retry={
+          variant === views.missingImage.id
+            ? undefined
+            : {
+                label: t("common.retry"),
+                failed: copy.imageLoadFailed,
+                details: t("common.technicalDetails"),
+                describe: (error) => (error instanceof Error ? error.message : String(error)),
+              }
+        }
+      />
+    </div>
+  );
 }
 
 export function ImageGridExample({ variant, locale, observe }: LabExampleProps) {

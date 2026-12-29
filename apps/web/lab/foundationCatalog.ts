@@ -2946,6 +2946,23 @@ export const foundationStories: readonly LabStory[] = [
     load: () => import("./foundationReading").then((module) => ({ default: module.ImageExample })),
   },
   {
+    id: "async-image",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "AsyncImage", "zh-CN": "异步图片 AsyncImage" },
+    summary: {
+      en: "Switch pictures, retry an interrupted read or open a recovered image at full size.",
+      "zh-CN": "切换图片，在读取中断后重试，恢复后打开大图。",
+    },
+    group: groups.reading,
+    source: "packages/ui/src/async-image.tsx",
+    width: READING_WIDTH,
+    height: 490,
+    variants: [views.ready, views.loading, views.retry, views.damaged, views.missingImage],
+    load: () =>
+      import("./foundationReading").then((module) => ({ default: module.AsyncImageExample })),
+  },
+  {
     id: "image-grid",
     kind: "component",
     panel: "foundation",
