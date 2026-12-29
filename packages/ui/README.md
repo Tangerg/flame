@@ -123,6 +123,7 @@ promise settles.
 | Intent                                               | Use                                                                                                   | Keep in the caller                                                                      |
 | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
 | Perform an action                                    | `Button`, `Dropdown`, or `SplitButton` for the usual way with others in a menu                        | Command, accessible name, pending state and outcome                                     |
+| Copy one value or choose what to copy                | `CopyButton`, `CopyMenu`, `CopyMenu.Item`                                                             | Named values or functions that read them on demand                                      |
 | Choose a value                                       | `SegmentedControl` for a few short options, `Select` or `ChoiceList` for more                         | Options, selection and validation                                                       |
 | Turn independent options on or off                   | `Switch`, or `ToggleButtonGroup` for a compact set                                                    | Each option's state                                                                     |
 | Switch between panels of one item                    | `ContentTabs`                                                                                         | Label, selected value and a list of named panels, including any waiting on data         |
@@ -1479,11 +1480,18 @@ A separate code renderer should expose
 the lines presented to readers through the [reading text API](src/reading-text.ts).
 Capture the exact material at copy time and announce success only after the
 [clipboard operation](src/clipboard.ts) succeeds.
+Use `CopyMenu` when the values available to copy can change. Give each
+item a distinct label. A single value gets a labeled copy button, several
+share one menu, and an empty list leaves no trigger. Use `CopyMenu.Item`
+inside an existing `MoreMenu` or `Dropdown.Menu`. A function in `material`
+reads the current text on activation. Menu items send the outcome to the
+receipt provider even if the menu has already closed.
+
 Use `CopyButton` for a persistent copy action. It confirms success in place
 and sends failures to the receipt provider. Pass a translated `copiedLabel`
 for the announcement. Use `showLabel` when the icon alone would leave the
-copied material unclear. Use `useCopy` for actions such as menu commands whose
-trigger disappears on activation.
+copied material unclear. Reserve `useCopy` for custom controls such as a
+context menu with its own interaction model.
 
 ## Interaction and appearance
 

@@ -1,6 +1,7 @@
 import type { Translate } from "@flame/component-sdk";
 import { Copy, Refresh, Trash } from "@flame/icons/react";
 import {
+  CopyMenu,
   ChoiceMenu,
   Icon,
   MoreMenu,
@@ -27,7 +28,7 @@ export function ReviewToolbar({
   onVersion,
   isSwitching,
   refresh,
-  onCopyLink,
+  link,
   onRemove,
   t,
 }: {
@@ -42,7 +43,7 @@ export function ReviewToolbar({
   /** Another version was chosen and is being read. */
   isSwitching: boolean;
   refresh: { onClick(): void; isPending: boolean; disabled: boolean };
-  onCopyLink?(): void;
+  link?(): string;
   onRemove?(): void;
   t: Translate;
 }) {
@@ -103,11 +104,11 @@ export function ReviewToolbar({
           )
         }
         menu={
-          (onCopyLink || onRemove) && (
+          (link || onRemove) && (
             <>
-              {onCopyLink && (
-                <MoreMenu.Item
-                  onClick={onCopyLink}
+              {link && (
+                <CopyMenu.Item
+                  material={link}
                   icon={Copy}
                   label={t("link.copy")}
                 />

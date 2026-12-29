@@ -5,8 +5,9 @@ import {
   type Translate,
   type WorkbenchContext,
 } from "@flame/component-sdk";
-import { FileCheck, Quote as QuoteIcon } from "@flame/icons/react";
+import { Link, FileCheck, Quote as QuoteIcon } from "@flame/icons/react";
 import {
+  CopyMenu,
   Button,
   EmptyState,
   Metadata,
@@ -24,7 +25,6 @@ import {
 import type { Opened } from "./address";
 import type { Claim, Operations, Work } from "./operations";
 import { claimProblem, newerDocument } from "./problems";
-import { CopyLinkItem } from "./copyLinkItem";
 import { refusalCode, refusalText } from "./refusals";
 import type { Task } from "./tasks";
 
@@ -112,9 +112,10 @@ export function WorkPage({
             />
           )}
           {linkTo && (
-            <CopyLinkItem
-              link={linkTo({ part: "works", id, revision: work.revision })}
-              t={t}
+            <CopyMenu.Item
+              icon={Link}
+              label={t("link.copy")}
+              material={linkTo({ part: "works", id, revision: work.revision })}
             />
           )}
         </MoreMenu>

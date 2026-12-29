@@ -2,13 +2,13 @@ import * as stylex from "@stylexjs/stylex";
 import { Copy, ExternalLink, FolderOpen } from "@flame/icons/react";
 import type { ReactNode } from "react";
 import {
+  CopyMenu,
   CodeMenu,
   Dropdown,
   MoreMenu,
   SegmentedControl,
   Toolbar,
   FilePath,
-  useCopy,
 } from "@flame/ui";
 import { type } from "@flame/ui/tokens.stylex";
 import type { WorkspaceFileMode } from "@/features/workspace/application/navigationState";
@@ -44,7 +44,6 @@ export function FileToolbar({
   onReturnFocus(): void;
 }) {
   const t = useT();
-  const copy = useCopy(copiedPath, t("file.copyPath"));
   return (
     <Toolbar
       label={path}
@@ -77,7 +76,7 @@ export function FileToolbar({
             wrapLabel={text && t("file.wrap")}
           >
             <Dropdown.Section>
-              <MoreMenu.Item icon={Copy} label={t("file.copyPath")} onClick={() => void copy()} />
+              <CopyMenu.Item icon={Copy} label={t("file.copyPath")} material={copiedPath} />
               {onReveal && (
                 <MoreMenu.Item icon={FolderOpen} label={t("file.reveal")} onClick={onReveal} />
               )}

@@ -621,6 +621,11 @@ export {
   type CopyReceipt,
 } from "./clipboard";
 export { CopyButton } from "./copy-button";
+export {
+  CopyMenu,
+  type CopyMenuProps,
+  type CopyMenuItemProps,
+} from "./copy-menu";
 export { findKeyLabel, isFindKey, isImeKey } from "./keyboard";
 export { presentedCodeIn, readingTextPresentation } from "./reading-text";
 export {

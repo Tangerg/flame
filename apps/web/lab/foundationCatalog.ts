@@ -1073,6 +1073,22 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationNote").then((module) => ({ default: module.TextEditorDialogExample })),
   },
   {
+    id: "copy-menu",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "CopyMenu", "zh-CN": "复制菜单 CopyMenu" },
+    summary: {
+      en: "Copy a note or just its title, directly or from a menu.",
+      "zh-CN": "一键复制笔记，或从菜单单独复制标题。",
+    },
+    group: groups.overlays,
+    source: "packages/ui/src/copy-menu.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.menu, views.inline, views.row],
+    load: () => import("./foundationNote").then((module) => ({ default: module.CopyMenuExample })),
+  },
+  {
     id: "more-menu",
     kind: "component",
     panel: "foundation",

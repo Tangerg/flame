@@ -4,10 +4,10 @@ import * as token from "@flame/ui/tokens.stylex";
 import type { ComponentContext, Signal } from "@a2ui/web_core";
 import { isJSONObject, isJSONNumber } from "@frame/sdk/json";
 import {
+  CopyMenu,
   Button,
   MoreMenu,
   RecordHeading,
-  useCopy,
   Metadata,
   MissingValue,
   Table,
@@ -366,14 +366,14 @@ export function DataTable(
         title={label}
         actions={
           <MoreMenu label={actions}>
-            <CopyItem
+            <CopyMenu.Item
               label={t("data.copyTable")}
-              content={() => markdown(rows)}
+              material={() => markdown(rows)}
             />
             {selectedRow && (
-              <CopyItem
+              <CopyMenu.Item
                 label={t("data.copyRow")}
-                content={() => markdown([selectedRow])}
+                material={() => markdown([selectedRow])}
               />
             )}
             {source && (
@@ -478,9 +478,4 @@ function markdownRow(values: string[]) {
       .replace(/\r\n?|\n/g, "<br>"),
   );
   return "| " + cells.join(" | ") + " |";
-}
-
-function CopyItem({ label, content }: { label: string; content(): string }) {
-  const copy = useCopy(content, label);
-  return <MoreMenu.Item label={label} onClick={() => void copy()} />;
 }

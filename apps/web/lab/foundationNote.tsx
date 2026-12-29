@@ -1,9 +1,66 @@
 import { useRef, useState } from "react";
-import { Pencil, Trash } from "@flame/icons/react";
-import { Button, CodeField, MoreMenu, RecordExcerpt, TextEditorDialog, Toolbar } from "@flame/ui";
+import { createTranslator } from "@flame/component-sdk";
+import { Copy, Pencil, Trash } from "@flame/icons/react";
+import {
+  Button,
+  ClipboardReceiptProvider,
+  CodeField,
+  CopyMenu,
+  type CopyReceipt,
+  Metadata,
+  MoreMenu,
+  RecordExcerpt,
+  TextEditorDialog,
+  Toolbar,
+} from "@flame/ui";
 import { foundationMessages } from "./foundationMessages";
 import { foundationViews as views } from "./foundationVariants";
 import type { LabExampleProps } from "./story";
+
+export function CopyMenuExample({ locale, variant, observe }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const copied = createTranslator({}, locale)("common.copied");
+  const [receipt, setReceipt] = useState<CopyReceipt>();
+  const note = {
+    label: copy.copyNote,
+    material: () => copy.readerTitle + "\n\n" + copy.readerBody,
+  };
+  const title = { label: copy.copyTitle, material: copy.readerTitle };
+  return (
+    <ClipboardReceiptProvider
+      onReceipt={(result) => {
+        setReceipt(result);
+        observe(result.status, result.label);
+      }}
+    >
+      <Toolbar
+        label={copy.readerTitle}
+        actions={
+          variant === views.row.id ? (
+            <MoreMenu label={copy.more}>
+              <CopyMenu.Item icon={Copy} {...note} />
+              <CopyMenu.Item icon={Copy} {...title} />
+            </MoreMenu>
+          ) : (
+            <CopyMenu
+              label={copy.copy}
+              copiedLabel={copied}
+              items={variant === views.inline.id ? [note] : [note, title]}
+            />
+          )
+        }
+      >
+        {copy.readerTitle}
+      </Toolbar>
+      <RecordExcerpt>{copy.readerBody}</RecordExcerpt>
+      <Metadata role="status">
+        {receipt && (
+          <span key={receipt.id}>{receipt.status === "copied" ? copied : copy.copyFailed}</span>
+        )}
+      </Metadata>
+    </ClipboardReceiptProvider>
+  );
+}
 
 export function MoreMenuExample(props: LabExampleProps) {
   return <Note {...props} menu />;

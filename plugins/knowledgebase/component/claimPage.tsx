@@ -5,8 +5,9 @@ import {
   type Translate,
   type WorkbenchContext,
 } from "@flame/component-sdk";
-import { Lightbulb, Quote as QuoteIcon } from "@flame/icons/react";
+import { Link, Lightbulb, Quote as QuoteIcon } from "@flame/icons/react";
 import {
+  CopyMenu,
   Button,
   EmptyState,
   formatMoment,
@@ -25,7 +26,6 @@ import { EvidenceRow } from "./evidenceRow";
 import { revisionOf, type Draft } from "./draft";
 import type { Claim, ClaimText, Material, Operations } from "./operations";
 import { evidencePlace, findAgain, quotesOf } from "./passages";
-import { CopyLinkItem } from "./copyLinkItem";
 import { refusalCode, refusalText } from "./refusals";
 
 export function ClaimPage({
@@ -130,13 +130,14 @@ export function ClaimPage({
                 />
               )}
               {linkTo && (
-                <CopyLinkItem
-                  link={linkTo({
+                <CopyMenu.Item
+                  icon={Link}
+                  label={t("link.copy")}
+                  material={linkTo({
                     part: "claims",
                     id,
                     revision: claim.revision,
                   })}
-                  t={t}
                 />
               )}
             </MoreMenu>

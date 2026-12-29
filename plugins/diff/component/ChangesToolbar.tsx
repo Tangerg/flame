@@ -2,12 +2,12 @@ import type { Translate } from "@flame/component-sdk";
 import { Copy, Refresh, Terminal } from "@flame/icons/react";
 import type { ComparisonMode } from "@flame/runtime-client/wire";
 import {
+  CopyMenu,
   ChoiceMenu,
   DiffStat,
   MoreMenu,
   ReviewControls,
   Toolbar,
-  useCopy,
   type ReviewFile,
   type ReviewView,
 } from "@flame/ui";
@@ -54,7 +54,6 @@ export function ChangesToolbar({
   onRefresh(): void;
   openTerminal?: () => void;
 }) {
-  const copyPatch = useCopy(accepted?.patch ?? "", t("patch.copy"));
   const reading = files.length > 0;
   const added = accepted && total(accepted.files, "addedLines");
   const removed = accepted && total(accepted.files, "deletedLines");
@@ -83,14 +82,14 @@ export function ChangesToolbar({
           menu={
             <>
               {accepted?.patch && (
-                <MoreMenu.Item
+                <CopyMenu.Item
                   icon={Copy}
                   label={t(
                     accepted.patches.size < accepted.files.length
                       ? "patch.copyText"
                       : "patch.copy",
                   )}
-                  onClick={() => void copyPatch()}
+                  material={accepted.patch}
                 />
               )}
               {openTerminal && (

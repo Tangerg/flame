@@ -4,13 +4,12 @@ import { ChevronDown } from "@flame/icons/react";
 import type { Translate } from "@flame/component-sdk";
 import { withReferenceSource } from "@flame/component-sdk/view-reference";
 import {
+  CopyMenu,
   Button,
-  CopyButton,
   Icon,
   Metadata,
   copyText,
   Dropdown,
-  useCopy,
 } from "@flame/ui";
 import { METHODS } from "../contracts/methods";
 import type { DocumentRead, Revision, RevisionSummary } from "./types";
@@ -496,35 +495,15 @@ export function CopyLink({
           }),
         )
       : undefined;
-  if (!task) {
-    return (
-      <CopyButton
-        showLabel
-        material={resource}
-        label={t("link.copyResource")}
-        copiedLabel={t("link.copied")}
-      />
-    );
-  }
+  const items = [{ label: t("link.copyResource"), material: resource }];
+  if (task) items.push({ label: t("link.copyTask"), material: task });
   return (
-    <Dropdown>
-      <Button variant="ghost" size="sm">
-        {t("link.copy")}
-        <Icon glyph={ChevronDown} size="xs" />
-      </Button>
-      <Dropdown.Popover placement="bottom start">
-        <Dropdown.Menu>
-          <CopyLinkItem href={resource} label={t("link.copyResource")} />
-          <CopyLinkItem href={task} label={t("link.copyTask")} />
-        </Dropdown.Menu>
-      </Dropdown.Popover>
-    </Dropdown>
+    <CopyMenu
+      label={t("link.copy")}
+      copiedLabel={t("link.copied")}
+      items={items}
+    />
   );
-}
-
-function CopyLinkItem({ href, label }: { href: string; label: string }) {
-  const copy = useCopy(href, label);
-  return <Dropdown.Item onClick={() => void copy()}>{label}</Dropdown.Item>;
 }
 
 // A link's object is located once the editor shows the revision it opened.

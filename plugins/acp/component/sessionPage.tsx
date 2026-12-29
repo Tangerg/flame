@@ -6,6 +6,7 @@ import {
 } from "@flame/component-sdk";
 import { Copy, Message, Plug, Stop } from "@flame/icons/react";
 import {
+  CopyMenu,
   ActivityLine,
   Announcement,
   Button,
@@ -21,7 +22,6 @@ import {
   SegmentedControl,
   Transcript,
   TranscriptLoading,
-  useCopy,
   useReviewView,
 } from "@flame/ui";
 import { layout, space } from "@flame/ui/tokens.stylex";
@@ -92,7 +92,6 @@ function Actions({
   reconnect: { onClick(): void; disabled: boolean };
   t: Translate;
 }) {
-  const copy = useCopy(nativeId, t("copyId"));
   return (
     <RecordActions>
       <SegmentedControl
@@ -106,11 +105,7 @@ function Actions({
         {!connected && (
           <MoreMenu.Item icon={Plug} label={t("reconnect")} {...reconnect} />
         )}
-        <MoreMenu.Item
-          icon={Copy}
-          label={t("copyId")}
-          onClick={() => void copy()}
-        />
+        <CopyMenu.Item icon={Copy} label={t("copyId")} material={nativeId} />
       </MoreMenu>
     </RecordActions>
   );

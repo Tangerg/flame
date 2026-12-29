@@ -23,7 +23,6 @@ import {
   PanelFeedback,
   reveal,
   Switch,
-  useCopy,
   useFocusReturn,
   type ReviewReader,
 } from "@flame/ui";
@@ -131,7 +130,6 @@ export function PullReview({
   const [unquoted, setUnquoted] = useState(false);
   const [isInspecting, startInspecting] = useTransition();
   const { openedFrom, finalFocus } = useFocusReturn();
-  const copyLink = useCopy(() => address(selected?.id) ?? "", t("link.copy"));
 
   // It stands below the button, which can be the last thing in view.
   useEffect(() => {
@@ -244,7 +242,7 @@ export function PullReview({
           isPending: isInspecting,
           disabled: command.busy,
         }}
-        onCopyLink={context.views && (() => void copyLink())}
+        link={context.views && (() => address(selected?.id) ?? "")}
         onRemove={links.has(reference) ? onRemove : undefined}
         t={t}
       />

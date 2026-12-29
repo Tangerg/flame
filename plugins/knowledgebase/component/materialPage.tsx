@@ -1,6 +1,7 @@
 import type { RefObject } from "react";
 import { SnapshotStatus, type Translate } from "@flame/component-sdk";
 import {
+  Link,
   Briefcase,
   FileText,
   Library,
@@ -10,6 +11,7 @@ import {
   Trash,
 } from "@flame/icons/react";
 import {
+  CopyMenu,
   Button,
   EmptyState,
   Notice,
@@ -25,7 +27,6 @@ import type { Opened } from "./address";
 import { MAX_QUOTES } from "./draft";
 import type { Material, PDFSource } from "./operations";
 import { linesText, missingPageLabels, type Quote } from "./passages";
-import { CopyLinkItem } from "./copyLinkItem";
 import { refusalCode, refusalText } from "./refusals";
 import type { Task } from "./tasks";
 import type { MaterialReading } from "./useMaterial";
@@ -171,9 +172,10 @@ export function MaterialPage({
               />
             )}
             {linkTo && value && (
-              <CopyLinkItem
-                link={linkTo({ ...newest, revision, page, passage })}
-                t={t}
+              <CopyMenu.Item
+                icon={Link}
+                label={t("link.copy")}
+                material={linkTo({ ...newest, revision, page, passage })}
               />
             )}
             {isNewest && (
