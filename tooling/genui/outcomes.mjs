@@ -231,22 +231,27 @@ function checkReadings(frames, steps, coverage) {
     )
   )
     return "review";
-  const used = new Set();
+  const unused = new Set(available[0].keys());
   for (let i = 0; i < expected[0].length; i++) {
-    const match = [...available[0].keys()].find(
-      (key) =>
-        !used.has(key) &&
-        available.every((values, j) => {
-          const wanted = expected[j][i];
-          if (wanted === undefined) return true;
-          const actual = values.get(key);
-          return wanted === null
-            ? actual == null
-            : compareQuantities(actual, wanted, "eq");
-        }),
+    const candidates = [...unused].filter((key) =>
+      available.every((values, j) => {
+        const wanted = expected[j][i];
+        if (wanted === undefined || !values.has(key)) return true;
+        const actual = values.get(key);
+        return wanted === null
+          ? actual == null
+          : compareQuantities(actual, wanted, "eq");
+      }),
     );
-    if (match === undefined) return "mismatch";
-    used.add(match);
+    if (!candidates.length) return "mismatch";
+    // A hidden slot or unrecognized text is not evidence of a null measure.
+    const match = candidates.find((key) =>
+      available.every(
+        (values, j) => expected[j][i] === undefined || values.has(key),
+      ),
+    );
+    if (match === undefined) return "review";
+    unused.delete(match);
   }
   return "match";
 }
