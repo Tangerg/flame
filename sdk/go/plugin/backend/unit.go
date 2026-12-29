@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"maps"
 
 	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
@@ -136,13 +137,16 @@ func (u Unit) process() (frameprocess.Unit, error) {
 		}
 		imports[slot] = contract.Service()
 	}
-	return frameprocess.Unit{ID: process.UnitID, Imports: imports, Exports: exports, Prepare: func(ctx context.Context, setup frameprocess.Setup) (frameprocess.Prepared, error) {
-		value, err := backendSetup(setup)
-		if err != nil {
-			return frameprocess.Prepared{}, err
-		}
-		return u.open(ctx, value, exports)
-	}}, nil
+	return frameprocess.Unit{
+		ID: process.UnitID, Imports: imports, Exports: exports, Log: slog.Default(),
+		Prepare: func(ctx context.Context, setup frameprocess.Setup) (frameprocess.Prepared, error) {
+			value, err := backendSetup(setup)
+			if err != nil {
+				return frameprocess.Prepared{}, err
+			}
+			return u.open(ctx, value, exports)
+		},
+	}, nil
 }
 
 // Open prepares the unit inside the calling process and returns the exports
