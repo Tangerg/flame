@@ -24,6 +24,8 @@ export function proposedValue(operation: SlideOperation): unknown {
       return operation.position;
     case "deleteElement":
       return undefined;
+    default:
+      return operation satisfies never;
   }
 }
 
@@ -214,6 +216,8 @@ export function reconcile(
       case "setChartLegend":
         value = current?.chart?.legendPosition;
         break;
+      default:
+        operation satisfies never;
     }
     if (!current || value === undefined)
       return { operation, status: "missing" };

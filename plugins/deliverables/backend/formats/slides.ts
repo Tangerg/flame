@@ -137,6 +137,8 @@ export function propertiesNode(node: XmlNode): XmlNode | undefined {
       return child(node, namespaces.presentation, "spPr");
     case "grpSp":
       return child(node, namespaces.presentation, "grpSpPr");
+    default:
+      return undefined;
   }
 }
 
@@ -284,9 +286,11 @@ function elementKind(node: XmlNode, hasText: boolean): ElementView["kind"] {
       if (uri === namespaces.chart) return "chart";
       if (uri === "http://schemas.openxmlformats.org/drawingml/2006/table")
         return "table";
+      return "other";
     }
+    default:
+      return "other";
   }
-  return "other";
 }
 
 function runsWithin(

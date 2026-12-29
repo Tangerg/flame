@@ -44,6 +44,8 @@ export function ToolStatusMarks({ status }: { status: ToolCall["status"] }) {
       );
     case "ok":
       return null;
+    default:
+      return status satisfies never;
   }
 }
 

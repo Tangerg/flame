@@ -199,6 +199,9 @@ function categoryFields(
       return readFields(result);
     case "task":
       return rawResult(asString(result?.reply) ?? tool.result);
+    // A tool of another origin has no category.
+    default:
+      break;
   }
   return tool.result === undefined
     ? {}

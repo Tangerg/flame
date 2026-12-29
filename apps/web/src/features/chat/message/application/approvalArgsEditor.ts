@@ -6,7 +6,7 @@ export type ApprovalEditField = "command" | "patch" | "new_string" | "json";
 type Draft = { kind: ApprovalEditField; text: string };
 
 function primaryField({ tool }: ApprovalRequest["options"]["proposal"]) {
-  if (tool.origin !== "builtin") return;
+  if (tool.origin !== "builtin") return undefined;
   switch (tool.name) {
     case "shell":
       return "command";
@@ -14,6 +14,8 @@ function primaryField({ tool }: ApprovalRequest["options"]["proposal"]) {
       return "new_string";
     case "apply_patch":
       return "patch";
+    default:
+      return undefined;
   }
 }
 

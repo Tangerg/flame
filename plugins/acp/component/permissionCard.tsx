@@ -73,6 +73,10 @@ export function questionOf(
     case "delete":
     case "move":
       if (file) return t(`ask.${tool.kind}`, { agent, file });
+      break;
+    // The title says what any other kind does.
+    default:
+      break;
   }
   const title = (tool && ownTitle(tool)) ?? file;
   return title ? t("ask.other", { agent, title }) : t("ask.unknown", { agent });

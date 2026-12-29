@@ -49,7 +49,7 @@ function glyph(row: ObservationRow): IconGlyph {
   }
 }
 
-function title(row: ObservationRow, t: Translate) {
+function title(row: ObservationRow, t: Translate): string {
   switch (row.kind) {
     case "run":
       return t(row.run.parentRunId ? "title.subagent" : "title.run");
@@ -76,7 +76,11 @@ function tokens(usage: TokenUsage | undefined, t: Translate, fmt: Formatters) {
   });
 }
 
-function describe(row: ObservationRow, t: Translate, fmt: Formatters) {
+function describe(
+  row: ObservationRow,
+  t: Translate,
+  fmt: Formatters,
+): (string | undefined)[] {
   switch (row.kind) {
     case "run":
       return [row.run.taskLabel, modelName(row.run.model)];

@@ -73,6 +73,8 @@ function TurnEnd({
       return (
         <Notice status="warning">{t(`turn.${stopReason}`, { agent })}</Notice>
       );
+    default:
+      return null;
   }
 }
 

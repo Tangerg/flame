@@ -254,10 +254,8 @@ function placedView(
   }
 }
 
-function contributePlacedComponent(
-  { lifetime, installation, entry, id, failureScope, modules, rendering }: PackageComponent,
-  workspace: WorkspaceAccess,
-) {
+function contributePlacedComponent(target: PackageComponent, workspace: WorkspaceAccess) {
+  const { lifetime, installation, entry, id, failureScope, modules, rendering } = target;
   const { placement } = entry;
   const report = SURFACELESS_PLACEMENTS.has(placement) ? modules.report : undefined;
   const View = placedView(installation, entry, { ...rendering, placement, report });
@@ -325,7 +323,16 @@ function contributePlacedComponent(
         { key: id },
       );
       return;
+    default:
+      contributeWorkspaceView(target, PlacedComponent, workspace);
   }
+}
+
+function contributeWorkspaceView(
+  { lifetime, installation, entry, id }: PackageComponent,
+  component: ComponentType,
+  workspace: WorkspaceAccess,
+) {
   if (entry.toolCategory) {
     lifetime.add(
       TOOL_VIEW_OPENER,
@@ -350,7 +357,7 @@ function contributePlacedComponent(
       ...installedWorkspaceViewTitle(installation, entry),
       release: releaseID(installation),
       ...workspaceViewDestination(entry),
-      component: PlacedComponent,
+      component,
     },
     { key: id },
   );

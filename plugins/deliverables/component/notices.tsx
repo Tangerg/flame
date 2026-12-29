@@ -26,22 +26,24 @@ import { Source } from "./provenance";
 import type { CommandFailure, CommandMethod } from "./types";
 import type { DeliverablesState } from "./useDeliverables";
 
+const refusalCode = (error: unknown) =>
+  error instanceof OperationFailure ? error.code : undefined;
+
 function commandError(error: unknown, t: Translate) {
-  if (error instanceof OperationFailure) {
-    switch (error.code) {
-      case "suggestion_state":
-      case "suggestion_not_found":
-        return t("suggestions.changed");
-      case "thread_capacity":
-        return t("comments.full");
-      case "thread_conflict":
-      case "thread_state":
-        return t("comments.changed");
-      case "thread_not_found":
-        return t("comments.missing");
-    }
+  switch (refusalCode(error)) {
+    case "suggestion_state":
+    case "suggestion_not_found":
+      return t("suggestions.changed");
+    case "thread_capacity":
+      return t("comments.full");
+    case "thread_conflict":
+    case "thread_state":
+      return t("comments.changed");
+    case "thread_not_found":
+      return t("comments.missing");
+    default:
+      return failureText(error, t);
   }
-  return failureText(error, t);
 }
 
 type ErrorContext = Pick<DeliverablesState, "catalog" | "locale" | "selection">;
@@ -51,8 +53,7 @@ function engineHelp(
   state: ErrorContext,
   t: Translate,
 ) {
-  if (!(error instanceof OperationFailure)) return;
-  switch (error.code) {
+  switch (refusalCode(error)) {
     case "engine_not_configured":
       if (method === METHODS.recalculate) return t("preview.setupCalculation");
       return previewSetup(
@@ -69,6 +70,8 @@ function engineHelp(
       return t("preview.busy");
     case "engine_timeout":
       return t("preview.timeout");
+    default:
+      return undefined;
   }
 }
 

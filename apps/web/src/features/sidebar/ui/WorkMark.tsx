@@ -34,6 +34,8 @@ function Glyph({ signal }: { signal: WorkSignal }) {
     case "review":
     case "result":
       return <span {...stylex.props(styles.unread, corner.pill)} />;
+    default:
+      return signal satisfies never;
   }
 }
 

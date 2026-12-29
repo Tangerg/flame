@@ -117,7 +117,7 @@ export const unaryOperator = z.enum([
 export function unary(
   operation: z.infer<typeof unaryOperator>,
   value: unknown,
-) {
+): number | null {
   const n = numeric(value);
   if (n === undefined) return null;
   switch (operation) {

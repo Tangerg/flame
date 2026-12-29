@@ -972,6 +972,8 @@ export function InstalledComponent({
     case "file":
     case "toolResult":
       throw new Error("The component context scope is unsupported.");
+    default:
+      return scope satisfies never;
   }
 }
 

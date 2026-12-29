@@ -86,6 +86,8 @@ function AttachedChip({ block }: { block: Exclude<AttachedBlock, { kind: "image"
           {t(`message.restricted.${block.part}`)}
         </AttachmentChip>
       );
+    default:
+      return block satisfies never;
   }
 }
 

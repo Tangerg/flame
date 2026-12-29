@@ -378,6 +378,11 @@ export function useConsoleChannel(
                   token.current = undefined;
                   setState({ phase: "closed", error: value.message });
                   break;
+                // Only the terminal itself reads what it puts out.
+                case "output":
+                  break;
+                default:
+                  value satisfies never;
               }
               onEvent.current(value);
             } catch (error) {

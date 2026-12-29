@@ -13,6 +13,8 @@ export function runAttention(outcome?: Outcome) {
       return "inboxTimedOut";
     case "lost":
       return "inboxLost";
+    default:
+      return undefined;
   }
 }
 

@@ -184,5 +184,7 @@ export function TaskDialog({
           }
         />
       );
+    default:
+      return task satisfies never;
   }
 }

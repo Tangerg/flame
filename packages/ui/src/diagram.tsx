@@ -343,6 +343,8 @@ function Shape({
           {shape.text}
         </text>
       );
+    default:
+      return shape satisfies never;
   }
 }
 

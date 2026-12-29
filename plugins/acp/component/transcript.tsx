@@ -109,5 +109,7 @@ export const TranscriptEntry = memo(function TranscriptEntry({
       );
     case "disconnected":
       return <ActivityLine icon={Unplug} label={t("talk.disconnected")} />;
+    default:
+      return kind satisfies never;
   }
 });

@@ -427,6 +427,8 @@ export function Research({
           ),
         };
       }
+      default:
+        return opened satisfies never;
     }
   }
   const shown = page();

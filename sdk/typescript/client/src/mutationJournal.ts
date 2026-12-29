@@ -550,6 +550,8 @@ export class MutationJournal {
           case "unresolved":
             observation = { type: "unresolved" };
             break;
+          default:
+            outcome satisfies never;
         }
       }
       activeAttempts--;

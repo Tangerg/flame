@@ -35,7 +35,10 @@ import {
 
 type InboxProps = { context: WorkbenchContext; locale: string; t: Translate };
 
-function requestSummary(request: Request, t: Translate) {
+function requestSummary(
+  request: Request,
+  t: Translate,
+): { title: string; status?: string | false } {
   switch (request.kind) {
     case "approval": {
       const { tool, title = tool.name, targetLabel } = request.options.proposal;
@@ -72,6 +75,8 @@ function outcomeDetail(t: Translate, outcome?: Outcome) {
       return t(`common.loss.${outcome.lossReason}`);
     case "canceled":
       return outcome.detail;
+    default:
+      return undefined;
   }
 }
 

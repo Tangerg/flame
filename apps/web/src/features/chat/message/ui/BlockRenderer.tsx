@@ -118,6 +118,9 @@ function renderBlock(
 
     case "compaction":
       return <CompactionBlock key={key} summary={block.summary} />;
+
+    default:
+      return block satisfies never;
   }
 }
 

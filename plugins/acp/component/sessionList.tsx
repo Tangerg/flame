@@ -20,6 +20,8 @@ function Standing({
       return <RecordMeta tone="danger">{t("state.failed")}</RecordMeta>;
     case "unconfirmed":
       return <RecordMeta tone="warning">{t("state.interrupted")}</RecordMeta>;
+    default:
+      return null;
   }
 }
 

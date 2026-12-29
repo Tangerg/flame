@@ -169,6 +169,8 @@ function mergeDocumentEdits(
           return fieldTarget(operation, parents.get(operation.id));
         case "setParagraphStyle":
           return fieldTarget(operation);
+        default:
+          return operation satisfies never;
       }
     },
   );

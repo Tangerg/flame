@@ -161,30 +161,32 @@ export class RecordedContents {
   }
 }
 
+async function draftPart(
+  client: FlameClient,
+  block: Block,
+  signal?: AbortSignal,
+): Promise<DraftPart> {
+  switch (block.kind) {
+    case "text":
+      return block;
+    case "image":
+    case "attachment": {
+      const part = await readMedia(client, block, signal);
+      if (part.kind === "attachment")
+        part.data = (await client.content.read(part.content, signal)).toBase64();
+      return part;
+    }
+    case "link":
+      return { kind: "reference", label: block.label, text: block.url };
+    case "excerpt":
+      return { kind: "text", text: await readText(client, block.content, signal) };
+    case "restricted":
+      throw new Error("the original input cannot be read");
+  }
+}
+
 export async function openingDraft(client: FlameClient, blocks: Block[], signal?: AbortSignal) {
   const parts: DraftPart[] = [];
-  for (const block of blocks) {
-    switch (block.kind) {
-      case "text":
-        parts.push(block);
-        break;
-      case "image":
-      case "attachment": {
-        const part = await readMedia(client, block, signal);
-        if (part.kind === "attachment")
-          part.data = (await client.content.read(part.content, signal)).toBase64();
-        parts.push(part);
-        break;
-      }
-      case "link":
-        parts.push({ kind: "reference", label: block.label, text: block.url });
-        break;
-      case "excerpt":
-        parts.push({ kind: "text", text: await readText(client, block.content, signal) });
-        break;
-      case "restricted":
-        throw new Error("the original input cannot be read");
-    }
-  }
+  for (const block of blocks) parts.push(await draftPart(client, block, signal));
   return parts;
 }

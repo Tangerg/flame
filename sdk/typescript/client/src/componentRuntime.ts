@@ -168,6 +168,8 @@ export function componentRuntime(client: ComponentClient, target: ComponentConte
           ...workspaceServices(client, has),
         }),
       } as const;
+    default:
+      return target satisfies never;
   }
 }
 export type ComponentAccess = ReturnType<typeof componentRuntime>;

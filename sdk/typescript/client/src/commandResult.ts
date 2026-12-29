@@ -72,6 +72,8 @@ export function decisionValue(decision: CommandDecision): unknown {
     case "pending":
     case "unconfirmed":
       throw MutationLookupError.observed(decision);
+    default:
+      return decision.state satisfies never;
   }
 }
 

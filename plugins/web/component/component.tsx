@@ -253,6 +253,8 @@ function readResponse(
       return documentRows(response);
     case "web-search":
       return searchRows(response, t);
+    default:
+      return;
   }
 }
 

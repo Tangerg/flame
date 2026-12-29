@@ -87,7 +87,14 @@ export function repeatOf(cron: string): Repeat {
   return day === undefined ? custom : { ...at, kind: "monthly", day };
 }
 
-export function cronOf({ kind, every, minute, hour, weekdays, day }: Repeat) {
+export function cronOf({
+  kind,
+  every,
+  minute,
+  hour,
+  weekdays,
+  day,
+}: Repeat): string {
   switch (kind) {
     case "minutes":
       return `*/${every} * * * *`;
@@ -124,7 +131,7 @@ export function weekdayName(
 }
 
 /** How often it fires, in words where there are any. */
-export function repeatText(cron: string, locale: string, t: Translate) {
+export function repeatText(cron: string, locale: string, t: Translate): string {
   const { kind, every, minute, hour, weekdays, day } = repeatOf(cron);
   const time = formatClock(locale, new Date(2026, 0, 1, hour, minute));
   switch (kind) {

@@ -292,6 +292,8 @@ function addElement(
       return addChart(slide, element, authoring);
     case "scatter":
       return addScatter(slide, element, authoring);
+    default:
+      element satisfies never;
   }
 }
 

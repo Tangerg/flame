@@ -75,6 +75,8 @@ function span(row: ObservationRow): [start: string, end?: string] | undefined {
       if (body.type !== "tool" || denied(row)) return;
       return [body.resolution?.at ?? createdAt, finishedAt];
     }
+    default:
+      return;
   }
 }
 
@@ -105,6 +107,8 @@ function recordedState(row: ObservationRow) {
       }
     case "trace":
       return;
+    default:
+      return row satisfies never;
   }
 }
 

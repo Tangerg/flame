@@ -38,7 +38,7 @@ export function toolTarget(body: Extract<ItemBody, { type: "tool" }>) {
 export const answerText = ({ chosen = [], text }: Value) =>
   [...chosen, ...(text ? [text] : [])].join(", ");
 
-export function itemText(body: ItemBody) {
+export function itemText(body: ItemBody): string {
   switch (body.type) {
     case "message":
       return body.blocks.map(blockText).join(" ");

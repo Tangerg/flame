@@ -22,6 +22,9 @@ export function messageDraftContent(message: Message): DraftPart[] {
       case "reference":
         parts.push({ kind: "reference", label: block.label, text: block.text });
         break;
+      // Nobody wrote a tool call, a question or a compaction, and a restricted part cannot be read.
+      default:
+        break;
     }
   }
   return parts;
