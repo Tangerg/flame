@@ -6,8 +6,9 @@ a top-left origin. Leave room around the edges. Units are logical,
 including distances on a drag track.
 
 A Slider can own a `diagram`. Add `handle` only to drag directly on it.
-For an integrated figure put the live reading above the Slider. Refer to
-the drawing by name and define it last. Never repeat it in the layout.
+For an integrated figure put the live reading above the Slider in the
+layout. Declare the control early. Refer to the drawing by name and
+define it last. Never repeat it in the layout.
 Slider takes min and max in the displayed units. Bind the value directly
 so the exact input agrees with the drawing. Map min and max to start and
 end in the diagram, even across zero. For an upward axis use
@@ -42,18 +43,19 @@ To reveal a group from that step use `visible:compare($/draft/n,2,"gte")`.
 Keep `tone`, `stroke`, `lineStyle` and `fill` literal. Never bind or call
 `select` on them. Keep the entire drawing in bounds at every stop.
 
-- Point, circle, ellipse and label are centered at `x,y`. A circle uses
-  `r`, an ellipse uses `rx,ry`. A rect starts at top left with `width,height`.
-  Label uses plain `text` and optional `align` of start, middle or end.
-- Line and arrow go from `x,y` to `x2,y2`. Curve adds `control:{x:40,y:10}`
-  and optionally `control2` for a cubic. Dimension and callout use the
-  same endpoints plus text. Polyline takes `points:[{x:10,y:20},{x:30,y:40}]`.
-  Polygon closes three or more points.
-- Arc, sector and angle use center `x,y`, radius `r` and `start,end` in
-  clockwise degrees from right, up to one turn. Angle labels the sweep.
-  Sector fills it. For an elliptical arc or sector use `r:{x:90,y:50}`.
-  Add `marker:"point"` for an endpoint or `marker:"arrow"` for direction.
-  At zero only the point remains. Use decreasing angles for counterclockwise.
+Choose the kind from the shape fields below.
+
+- Center points, circles, ellipses and labels at `x,y`. Use a circle for
+  a dot with a radius or fill. Align label text at start, middle or end.
+  Rectangles start at the top left.
+- Draw from `x,y` to `x2,y2`. Use `control:{x:40,y:10}` on a curve and
+  add `control2` for a cubic. Supply points as `[{x:10,y:20},{x:30,y:40}]`.
+  A polygon closes three or more points.
+- Sweep from `start` to `end` in clockwise degrees from the right, up
+  to one turn. Decrease angles to go counterclockwise. An angle labels
+  the sweep. An arc draws the path and a sector fills it. Only arcs and
+  sectors take an elliptical radius `r:{x:90,y:50}` or an endpoint
+  `marker:"point"` or `marker:"arrow"`. At zero only the point remains.
 - Tones are default, muted, accent, success, warning and danger.
   Use `tone:"muted"` on guides. Lines and contours accept `stroke` (thin, normal, strong) and
   `lineStyle` (solid, dashed, dotted). Closed areas take `fill` (none,
@@ -63,45 +65,53 @@ Keep `tone`, `stroke`, `lineStyle` and `fill` literal. Never bind or call
 
 ## Move a whole object
 
-Group holds `shapes`. Scale by a positive factor, rotate in degrees about
-`originX,originY` (default 0,0), then add `translateX,translateY`. Use local
-coordinates around zero. Keep upright captions outside a rotating group.
+Use groups only at the top level. Inside a group put marks, traces
+and repeats side by side. Never nest groups. To highlight a single
+mark set its own tone. Scale a group by a positive factor, rotate in
+degrees about `originX,originY` (default 0,0), then add
+`translateX,translateY`. Use local coordinates around zero. Keep
+upright captions outside a rotating group.
 
-Repeat takes `rows` and a fixed `shapes` array. Map at least one
-field with `xField,yField,rotateField,scaleField`. These set translation,
-clockwise rotation and positive scale at the local origin. Keep local
-coordinates explicit, even for `{kind:"point",x:0,y:0}`. Use group
-around repeat for a rotating object. Draw one spoke, tooth or blade
-and repeat it with `rotateField:"value"`. For 12 copies use
-`sequence(0,330,30)`. For eight copies with half a step of offset use
-`sequence(22.5,337.5,45)`. Omit duplicate end samples. Keep groups
-at the top level. Never repeat groups, traces or other repeats.
+To repeat a primitive for each record, map a field with
+`xField,yField,rotateField,scaleField` for translation, clockwise
+rotation or positive scale. Give local coordinates even at 0,0.
+Apply tone, emphasis and stroke to the marks inside `shapes`. Repeat
+itself takes no appearance options. Never repeat groups, traces or
+repeats.
 
-For meshing gears adapt the two groups below directly. Use simple
-rectangular teeth. Choose pitch radii proportional to tooth counts.
-Separate centers by the sum of these radii. Start a tooth on the right
-of the driver, a gap on the left of the driven wheel. For N teeth use
-pitch 360/N and N samples. For an even driven count offset its teeth by
-half a pitch. Keep this drawing offset out of the signed output angle.
-Only change the counts, radii, centers and ranges that need to change.
+For dials, blades or teeth draw one mark in local coordinates and
+rotate the whole group with a single angle. Repeat the mark using
+`rotateField:"value"` and one turn without the endpoint. Twelve
+ticks use `sequence(0,330,30)`. For uneven decimal pitches use integer
+indices, e.g. seven blades use `rotateField:"deg"` with
+`derive(sequence(0,6),"deg","multiply",{field:"value"},divide(360,7))`.
+Leave the hand or a distinct blade outside the repeat. When highlighting
+the first of seven spokes separately at zero, start the remaining row
+indices at 1. Give the distinct spoke and the repeat the same parent
+rotation.
+
+For two meshing wheels put the input and signed output first. Adapt
+the following layout. For tooth counts A and B use pitch radii 5A and
+5B. Separate centers by their sum. Use the same tooth size on both,
+centered at the pitch radius. A tooth on the right meets a gap on the
+left. Offset an even driven count by half a pitch in its repeat alone.
+Keep this offset out of the output angle. Rotation needs no trigonometry.
 
 ```a2ui render
-root = Column([angles, turn],gap="tight")
+root = Column([angles, turn])
 $/draft/angle = 0
 output = divide(multiply(-8,$/draft/angle),12)
 angles = Facts([{label:"8 teeth",value:$/draft/angle,unit:"°"},{label:"12 teeth",value:output,unit:"°"}])
 turn = Slider("Input (°)",0,360,$/draft/angle,steps=360,playback="motion",diagram=pair)
 driver = sequence(0,315,45)
 driven = sequence(15,345,30)
-pair = Diagram("Eight teeth drive twelve in reverse",256,150,[
-  {kind:"group",translateX:68,translateY:75,rotate:$/draft/angle,tone:"accent",shapes:[
-    {kind:"repeat",rows:driver,rotateField:"value",shapes:[{kind:"rect",x:34,y:-7,width:10,height:14,fill:"solid",stroke:"none"}]},
-    {kind:"circle",x:0,y:0,r:35,fill:"soft"},{kind:"line",x:0,y:0,x2:0,y2:-31,stroke:"strong"},{kind:"point",x:0,y:0}]},
-  {kind:"group",translateX:168,translateY:75,rotate:output,tone:"warning",shapes:[
-    {kind:"repeat",rows:driven,rotateField:"value",shapes:[{kind:"rect",x:54,y:-7,width:10,height:14,fill:"solid",stroke:"none"}]},
-    {kind:"circle",x:0,y:0,r:55,fill:"soft"},{kind:"line",x:0,y:0,x2:0,y2:-51,stroke:"strong"},{kind:"point",x:0,y:0}]},
-  {kind:"arc",x:68,y:75,r:52,start:135,end:225,marker:"arrow"},
-  {kind:"arc",x:168,y:75,r:72,start:45,end:-45,marker:"arrow"}])
+pair = Diagram("Eight teeth drive twelve in reverse",240,150,[
+  {kind:"group",translateX:60,translateY:75,rotate:$/draft/angle,tone:"accent",shapes:[
+    {kind:"repeat",rows:driver,rotateField:"value",shapes:[{kind:"rect",x:35,y:-7,width:10,height:14,fill:"solid"}]},
+    {kind:"circle",x:0,y:0,r:36,fill:"soft"},{kind:"line",x:0,y:0,x2:0,y2:-31}]},
+  {kind:"group",translateX:160,translateY:75,rotate:output,tone:"warning",shapes:[
+    {kind:"repeat",rows:driven,rotateField:"value",shapes:[{kind:"rect",x:55,y:-7,width:10,height:14,fill:"solid"}]},
+    {kind:"circle",x:0,y:0,r:56,fill:"soft"},{kind:"line",x:0,y:0,x2:0,y2:-51}]}])
 ```
 
 For distinct selectable instances add `keyField` and `labelField` together.
@@ -149,9 +159,9 @@ rows = derive(square,"y","add",{field:"square"},10)
 path = Diagram("Quadratic path",220,120,[{kind:"trace",rows:rows,xField:"x",yField:"y",tone:"accent"}])
 ```
 
-Use one draft step for playback, caption and choice. Flow already shows
-the stage and its detail. Add playback directly for a walkthrough.
-Use `diagram=` only with a Diagram. Never render it twice.
+Use one draft step for playback, caption and choice. Use `diagram=`
+only with a Diagram. Never render it twice. For long step details, write
+the control first and supply the initial step's description next.
 
 ```a2ui render
 root = Flow("Request",[{label:"Send",detail:$/data/start},{label:"Read",detail:$/data/read},{label:"Reply",detail:$/data/reply}],$/draft/step,playback="steps")

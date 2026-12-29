@@ -6,7 +6,12 @@ import {
   useA2uiSurface,
   type ReactCatalogComponent,
 } from "@a2ui/react";
-import { type ComponentApi, type ResolvedChildRef } from "@a2ui/web_core";
+import {
+  Catalog,
+  type ComponentApi,
+  type ResolvedChildRef,
+} from "@a2ui/web_core";
+import projection from "./catalog.generated.json" with { type: "json" };
 import { operationResultPath } from "../contracts/surfaceData";
 import {
   ArrowLeft,
@@ -44,13 +49,15 @@ import {
   Separator,
 } from "@flame/ui";
 import {
+  A2UI_VERSION,
+  CATALOG_ID,
   catalogFunctions,
-  createCatalog,
   fieldValueSchemas,
   trustedComponentApis,
   type Pending,
 } from "../contracts/catalog";
 import { bindFields } from "../contracts/form";
+import { genuiTiming } from "../contracts/timing";
 import { text, useDisplay, usePreference, type Renderers } from "./display";
 import { PendingView, ReadingBoundary } from "./presentation";
 import { controls } from "./controls";
@@ -101,8 +108,9 @@ function useChildren(
 ) {
   const { bindings } = useDisplay();
   return refs.map((ref) => {
-    if (typeof ref === "string")
+    if (typeof ref === "string") {
       return <Fragment key={ref}>{build(ref)}</Fragment>;
+    }
     const key = JSON.stringify([ref.id, ref.basePath]);
     const child = build(ref.id, ref.basePath);
     const path = ref.basePath;
@@ -149,21 +157,24 @@ function createReactComponents<
       if (
         properties.visible !== undefined &&
         (!("visible" in props) || props.visible !== true)
-      )
+      ) {
         return null;
+      }
       // A2UI can omit an unresolved binding or resolve it to null when
       // an edit clears an operand. Neither supplies a message to display.
       if (
         properties.text !== undefined &&
         (!("text" in props) || props.text == null)
-      )
+      ) {
         return null;
+      }
       if (
         pending &&
         pending !== "button" &&
         !bindings?.isReady(context.componentModel.id, context.dataContext.path)
-      )
+      ) {
         return readOnly ? null : <PendingView kind={pending} values={props} />;
+      }
       const disabled =
         readOnly &&
         (pending === "button" ||
@@ -187,8 +198,9 @@ function createReactComponents<
         const { node } = options;
         const surface = useA2uiSurface();
         useLayoutEffect(() => {
-          if (surface && node.componentId === surface.rootId)
+          if (surface && node.componentId === surface.rootId) {
             return bindFields(surface.dataModel, node);
+          }
         }, [node, surface]);
         return <View {...options} />;
       },
@@ -197,8 +209,51 @@ function createReactComponents<
   return implementations;
 }
 
-export function displayCatalog(locale: string) {
-  return createCatalog(components, catalogFunctions(locale));
+// The SDK walks every schema for both child slots and the Express document.
+// Only function implementations vary by locale. Decode the generated
+// document once per installed module and give each SDK caller a fresh copy.
+const documentTiming = genuiTiming();
+const serializedCatalog = await new Response(
+  new Blob([
+    Uint8Array.from(atob(projection.deflatedDocument), (c) => c.charCodeAt(0)),
+  ])
+    .stream()
+    .pipeThrough(new DecompressionStream("deflate")),
+).text();
+documentTiming?.("document");
+
+const childReferences: Catalog<ReactCatalogComponent>["componentRefMap"] =
+  Object.fromEntries(
+    Object.entries(projection.children).map(
+      ([type, { singleRefs, listRefs, nestedRefs }]) => [
+        type,
+        {
+          singleRefs: new Set<string>(singleRefs),
+          listRefs: new Set<string>(listRefs),
+          nestedRefs: Object.fromEntries(
+            Object.entries<string[]>(nestedRefs).map(([name, refs]) => [
+              name,
+              new Set(refs),
+            ]),
+          ),
+        },
+      ],
+    ),
+  );
+
+/** Per-locale React catalog backed by the generated SDK document and child references. */
+export class DisplayCatalog extends Catalog<ReactCatalogComponent> {
+  constructor(locale: string) {
+    super(CATALOG_ID, A2UI_VERSION, components, catalogFunctions(locale));
+  }
+
+  override toJson(): Record<string, unknown> {
+    return JSON.parse(serializedCatalog);
+  }
+
+  override get componentRefMap() {
+    return childReferences;
+  }
 }
 
 const components = createReactComponents(trustedComponentApis, {
@@ -247,8 +302,12 @@ const components = createReactComponents(trustedComponentApis, {
   diagram,
   diff: ({ props }) => {
     const { t, locale } = useDisplay();
-    if (typeof props.original !== "string" || typeof props.revised !== "string")
+    if (
+      typeof props.original !== "string" ||
+      typeof props.revised !== "string"
+    ) {
       return <Metadata>{t("data.missing")}</Metadata>;
+    }
     return (
       <TextDiff
         label={text(props.label)}
@@ -329,8 +388,9 @@ const components = createReactComponents(trustedComponentApis, {
             bindings.isReady(id, path)
           );
         })
-      )
+      ) {
         minHeight = token.layout.labeledFieldHeight;
+      }
     }
     return (
       <div
@@ -399,6 +459,23 @@ const components = createReactComponents(trustedComponentApis, {
     const [value, setValue] = usePreference(context, "tab", 0);
     const { t, bindings, readOnly } = useDisplay();
     const declared = context.componentModel.properties.tabs;
+    const items = props.tabs.map((tab, index) => ({
+      value: index,
+      label: text(tab.title),
+      disabled: !bindings?.isReady(
+        declared[index].child,
+        context.dataContext.path,
+      ),
+      content: buildChild(tab.child),
+    }));
+    // Keep the active editor when a preceding tab arrives late.
+    const firstReady =
+      !readOnly && !bindings?.closed && items[value]?.disabled
+        ? items.find((item) => !item.disabled)?.value
+        : undefined;
+    useLayoutEffect(() => {
+      if (firstReady !== undefined) setValue(firstReady);
+    }, [firstReady, setValue]);
     return (
       <ContentTabs
         label={t("tabs.label")}
@@ -406,15 +483,7 @@ const components = createReactComponents(trustedComponentApis, {
         value={value}
         onValueChange={setValue}
         pending={!readOnly && <PendingView kind="section" values={props} />}
-        items={props.tabs.map((tab, index) => ({
-          value: index,
-          label: text(tab.title),
-          disabled: !bindings?.isReady(
-            declared[index].child,
-            context.dataContext.path,
-          ),
-          content: buildChild(tab.child),
-        }))}
+        items={items}
       />
     );
   },

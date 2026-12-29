@@ -10,7 +10,7 @@ import {
   type GalleryImage,
   type GalleryLabels,
 } from "./image-preview";
-import type { ImageSource } from "./image-viewport";
+import type { ImageSource } from "./zoom-surface";
 import { selectionTransition } from "./selection-motion";
 import { Spinner } from "./spinner";
 import { color, corner, motion, radius, space, surface } from "./tokens.stylex";
@@ -130,6 +130,7 @@ const styles = stylex.create({
   },
 });
 
+/** A thumbnail button whose caller handles activation and failed image loads. */
 export function AttachmentImage({
   image,
   size,
@@ -180,6 +181,7 @@ interface Picture extends Part {
   label: string;
   remove?: { label: string; onClick(): void };
 }
+/** Stable attachment identity with either caller content or a possibly pending picture. */
 export type AttachmentEntry = Slot | Picture;
 type TrayProps = { draft?: boolean; align?: "end" } & (
   | { items: readonly Slot[]; labels?: never }
@@ -242,6 +244,7 @@ function PictureTile({
   );
 }
 
+/** Keeps pending items visible while limiting gallery navigation to available images. */
 export function AttachmentTray({ items, labels, draft, align }: TrayProps) {
   const pictures: AttachmentEntry[] = [];
   const files: Slot[] = [];
@@ -250,8 +253,11 @@ export function AttachmentTray({ items, labels, draft, align }: TrayProps) {
     if ("image" in item) {
       pictures.push(item);
       if (item.image) ready.push({ ...item.image, id: item.id });
-    } else if (item.picture) pictures.push(item);
-    else files.push(item);
+    } else if (item.picture) {
+      pictures.push(item);
+    } else {
+      files.push(item);
+    }
   }
   const { show, gallery } = useImageSelection(ready, labels);
 
