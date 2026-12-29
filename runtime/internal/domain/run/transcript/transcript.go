@@ -1,12 +1,8 @@
 package transcript
 
 import (
-	"cmp"
 	"errors"
 	"fmt"
-	"maps"
-	"slices"
-	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/sdk/go/identity"
@@ -17,162 +13,109 @@ var (
 	ErrNotRoot     = errors.New("run is not a root run")
 )
 
-type RunNode struct {
-	ID          identity.RunID
-	Lineage     run.Lineage
-	CreatedAt   time.Time
-	MessageMark run.MessageMark
-	Terminal    bool
+type Position string
+
+const (
+	Beginning Position = "beginning"
+	Before    Position = "before"
+	Through   Position = "through"
+	Latest    Position = "latest"
+)
+
+type tree struct {
+	root     identity.RunID
+	mark     run.MessageMark
+	children []identity.RunID
 }
 
-func (r RunNode) IsRoot() bool { return r.Lineage.IsRoot() }
+// A history change always keeps or discards a whole tree.
+type Trees []tree
 
-type Timeline []RunNode
-
-func TimelineFromRuns(runs []run.Run) Timeline {
-	nodes := make(Timeline, len(runs))
-	for i, current := range runs {
-		nodes[i] = RunNode{
-			ID: current.ID(), Lineage: current.Lineage(),
-			CreatedAt: current.CreatedAt(), MessageMark: current.MessageMark(),
-			Terminal: current.State().IsTerminal(),
-		}
-	}
-	return nodes
-}
-
-type Boundary struct {
-	KeepMessageMark run.MessageMark
-	KeepRunID       identity.RunID
-	Dropped         []RunNode
-}
-
-func (b Boundary) DroppedRunIDs() []identity.RunID {
-	ids := make([]identity.RunID, len(b.Dropped))
-	for i, node := range b.Dropped {
-		ids[i] = node.ID
+func (t Trees) RootIDs() []identity.RunID {
+	ids := make([]identity.RunID, len(t))
+	for i, node := range t {
+		ids[i] = node.root
 	}
 	return ids
 }
 
-func (t Timeline) BoundaryAt(runID identity.RunID) (Boundary, error) {
-	nodes, err := t.ordered()
-	if err != nil {
-		return Boundary{}, err
+func (t Trees) RunIDs() []identity.RunID {
+	ids := make([]identity.RunID, 0, len(t))
+	for _, node := range t {
+		ids = append(ids, node.root)
+		ids = append(ids, node.children...)
 	}
-	if index := slices.IndexFunc(nodes, func(n RunNode) bool { return n.ID == runID }); index >= 0 && !nodes[index].IsRoot() {
-		return Boundary{}, fmt.Errorf("%w: %q", ErrNotRoot, runID)
-	}
-	return boundaryAtOrdered(nodes, runID)
+	return ids
 }
 
-// ResolveRoot reduces a movable or exclusive selection to a concrete
-// inclusive boundary. The zero ID always means the empty prefix after review.
-func (t Timeline) ResolveRoot(id identity.RunID, before, latest bool) (identity.RunID, error) {
-	nodes, err := t.ordered()
-	if err != nil {
-		return identity.RunID{}, err
+func (t Trees) LastRoot() identity.RunID {
+	if len(t) == 0 {
+		return identity.RunID{}
 	}
-	var last identity.RunID
-	for _, node := range nodes {
-		if !node.IsRoot() {
+	return t[len(t)-1].root
+}
+
+func (t Trees) MessageCount() (int, error) {
+	if len(t) == 0 {
+		return 0, nil
+	}
+	last := t[len(t)-1]
+	count, known := last.mark.Count()
+	if !known || count < 0 {
+		return 0, fmt.Errorf("%w: root %q has no valid message boundary", ErrRunNotFound, last.root)
+	}
+	return count, nil
+}
+
+type Boundary struct {
+	Kept, Dropped Trees
+}
+
+// Runs arrive in creation order with ID breaking ties. Attach children by
+// lineage because a child can tie with a different tree's root.
+func Split(runs []run.Run, position Position, id identity.RunID) (Boundary, error) {
+	var roots Trees
+	children := make(map[identity.RunID][]identity.RunID)
+	target := -1
+	for _, current := range runs {
+		if !current.State().IsTerminal() {
+			return Boundary{}, run.ErrSessionBusy
+		}
+		if !current.Lineage().IsRoot() {
+			if current.ID() == id {
+				return Boundary{}, fmt.Errorf("%w: %q", ErrNotRoot, id)
+			}
+			root := current.Lineage().RootRunID()
+			children[root] = append(children[root], current.ID())
 			continue
 		}
-		if node.ID == id {
-			if before {
-				return last, nil
-			}
-			return id, nil
+		if current.ID() == id {
+			target = len(roots)
 		}
-		last = node.ID
+		roots = append(roots, tree{root: current.ID(), mark: current.MessageMark()})
 	}
-	if latest {
-		return last, nil
+	for i := range roots {
+		root := &roots[i]
+		root.children = children[root.root]
+		delete(children, root.root)
 	}
-	if id.IsZero() {
-		return id, nil
+	if len(children) != 0 {
+		return Boundary{}, errors.New("timeline contains a child without its root")
 	}
-	return identity.RunID{}, ErrRunNotFound
-}
-
-// Ordering by time alone would let a child whose clock ties another root's land in
-// the wrong tree; identity breaks ties.
-func (t Timeline) ordered() ([]RunNode, error) {
-	byTime := func(a, b RunNode) int { return cmp.Or(a.CreatedAt.Compare(b.CreatedAt), a.ID.Compare(b.ID)) }
-	var roots []RunNode
-	children := make(map[identity.RunID][]RunNode)
-	for index, node := range t {
-		if err := node.Lineage.Validate(node.ID); err != nil {
-			return nil, fmt.Errorf("timeline run[%d]: %w", index, err)
-		}
-		if node.IsRoot() {
-			roots = append(roots, node)
-		} else {
-			children[node.Lineage.RootRunID()] = append(children[node.Lineage.RootRunID()], node)
-		}
-	}
-	slices.SortFunc(roots, byTime)
-	nodes := make([]RunNode, 0, len(t))
-	for _, root := range roots {
-		tree := children[root.ID]
-		slices.SortFunc(tree, byTime)
-		nodes = append(append(nodes, root), tree...)
-		delete(children, root.ID)
-	}
-	if len(children) > 0 {
-		orphan := children[slices.MinFunc(slices.Collect(maps.Keys(children)), identity.RunID.Compare)][0]
-		return nil, fmt.Errorf("timeline child run %q has no root %q", orphan.ID, orphan.Lineage.RootRunID())
-	}
-	return nodes, nil
-}
-
-func boundaryAtOrdered(nodes []RunNode, runID identity.RunID) (Boundary, error) {
-	if runID.IsZero() {
-		return Boundary{KeepMessageMark: run.MessageMarkAt(0), Dropped: nodes}, nil
-	}
-	if err := runID.Validate(); err != nil {
-		return Boundary{}, fmt.Errorf("timeline boundary: %w", err)
-	}
-	idx := slices.IndexFunc(nodes, func(n RunNode) bool { return n.ID == runID })
-	if idx < 0 {
+	var cut int
+	switch {
+	case position == Latest:
+		cut = len(roots)
+	case position == Beginning || position == Through && id.IsZero():
+		cut = 0
+	case target < 0:
 		return Boundary{}, ErrRunNotFound
+	case position == Before:
+		cut = target
+	case position == Through:
+		cut = target + 1
+	default:
+		return Boundary{}, fmt.Errorf("unknown timeline position %q", position)
 	}
-	for k := idx + 1; k < len(nodes); k++ {
-		if nodes[k].IsRoot() {
-			kept := keptTreeRoot(nodes[:k])
-			return Boundary{
-				KeepMessageMark: kept.MessageMark,
-				KeepRunID:       kept.ID,
-				Dropped:         slices.Clone(nodes[k:]),
-			}, nil
-		}
-	}
-	kept := keptTreeRoot(nodes)
-	return Boundary{KeepMessageMark: kept.MessageMark, KeepRunID: kept.ID}, nil
-}
-
-func keptTreeRoot(nodes []RunNode) RunNode {
-	for index := len(nodes) - 1; index >= 0; index-- {
-		if nodes[index].IsRoot() {
-			return nodes[index]
-		}
-	}
-	return nodes[len(nodes)-1]
-}
-
-func (t Timeline) KeptRuns(id identity.RunID) ([]identity.RunID, error) {
-	nodes, err := t.ordered()
-	if err != nil {
-		return nil, err
-	}
-	boundary, err := boundaryAtOrdered(nodes, id)
-	if err != nil {
-		return nil, err
-	}
-	kept := nodes[:len(nodes)-len(boundary.Dropped)]
-	ids := make([]identity.RunID, 0, len(kept))
-	for _, node := range kept {
-		ids = append(ids, node.ID)
-	}
-	return ids, nil
+	return Boundary{Kept: roots[:cut:cut], Dropped: roots[cut:]}, nil
 }

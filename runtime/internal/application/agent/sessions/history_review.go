@@ -9,109 +9,117 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
+type HistoryScope uint8
+
+const (
+	HistoryOnly HistoryScope = iota
+	FilesOnly
+	HistoryAndFiles
+)
+
 type HistorySelection struct {
-	SessionID        identity.SessionID
-	HistoryID        string
-	RunID            identity.RunID
-	Before, Latest   bool
-	SourceVersion    string
-	Destination      *session.Draft
-	Files, FilesOnly bool
+	SessionID     identity.SessionID
+	HistoryID     string
+	RunID         identity.RunID
+	Position      transcript.Position
+	SourceVersion string
+	Destination   *session.Draft
+	Scope         HistoryScope
+}
+
+type ReviewedBoundary struct {
+	Through identity.RunID
+	Opening identity.ItemID
 }
 
 type HistoryReview struct {
 	Basis             HistoryBasis
 	Workspace         session.Workspace
-	Through           identity.RunID
-	Opening           identity.ItemID
+	Boundary          ReviewedBoundary
 	Retained, Removed int
 	AffectedRoots     []identity.RunID
 	Attachments       int
 	Evidence          CheckpointEvidence
 }
 
+type HistoryIndex struct {
+	Info         Info
+	Runs         []run.Run
+	MessageCount int
+	Inputs       []IndexedInput
+}
+
+type IndexedInput struct {
+	Root        identity.RunID
+	Item        identity.ItemID
+	Origin      transcript.UserInputOrigin
+	Attachments int
+}
+
 func (c *Coordinator) ReviewHistory(ctx context.Context, selection HistorySelection) (HistoryReview, error) {
 	var out HistoryReview
-	material, err := c.snapshots.ReadForkMaterial(ctx, selection.SessionID)
+	index, err := c.snapshots.ReadHistoryIndex(ctx, selection.SessionID, selection.Scope)
 	if err != nil {
 		return out, err
 	}
-	if material.Info.HistoryID != selection.HistoryID {
+	if index.Info.HistoryID != selection.HistoryID {
 		return out, ErrHistoryChanged
 	}
-	basis := material.Info.RemovableBasis
-	if selection.Destination != nil {
-		if selection.SourceVersion != "" && material.Info.Version() != selection.SourceVersion {
+	basis := index.Info.RemovableBasis
+	fork := selection.Destination != nil
+	if fork {
+		if selection.SourceVersion != "" && index.Info.Version() != selection.SourceVersion {
 			return out, session.ErrRevisionConflict
 		}
 		if err := c.requireProject(ctx, selection.Destination.Project); err != nil {
 			return out, err
 		}
-		basis = material.Info.HistoryBasis
+		basis = index.Info.HistoryBasis
 	}
 	out.Basis, err = basis()
 	if err != nil {
 		return out, err
 	}
-	out.Workspace = material.Session.Workspace()
-	timeline := transcript.TimelineFromRuns(runsOf(material.Runs))
-	through, err := timeline.ResolveRoot(selection.RunID, selection.Before, selection.Latest)
+	boundary, err := transcript.Split(index.Runs, selection.Position, selection.RunID)
 	if err != nil {
 		return out, err
 	}
-	out.Through = through
-	boundary, err := timeline.BoundaryAt(through)
-	if err != nil {
-		return out, err
-	}
-	if count, ok := boundary.KeepMessageMark.Count(); !ok || count > len(material.Messages) {
+	if count, err := boundary.Kept.MessageCount(); err != nil || count > index.MessageCount {
 		return out, transcript.ErrRunNotFound
 	}
-	if selection.Files {
-		if through.IsZero() {
+	out.Workspace = index.Info.Session.Workspace()
+	out.Boundary.Through = boundary.Kept.LastRoot()
+	if selection.Scope != HistoryOnly {
+		if out.Boundary.Through.IsZero() {
 			return out, ErrCheckpointUnavailable
 		}
-		out.Evidence, err = c.checkpoints.Review(ctx, selection.SessionID, out.Workspace, through)
+		out.Evidence, err = c.checkpoints.Review(ctx, selection.SessionID, out.Workspace, out.Boundary.Through)
 		if err != nil {
 			return out, err
 		}
 	}
-	dropped := make(map[identity.RunID]bool, len(boundary.Dropped))
-	for _, node := range boundary.Dropped {
-		dropped[node.ID] = true
+	out.Retained, out.Removed = len(boundary.Kept), len(boundary.Dropped)
+	if fork {
+		out.AffectedRoots = boundary.Kept.RootIDs()
+	} else {
+		out.AffectedRoots = boundary.Dropped.RootIDs()
 	}
-	for _, value := range material.Runs {
-		if !value.State().IsTerminal() {
-			return out, run.ErrSessionBusy
-		}
-		if !value.Lineage().IsRoot() {
-			continue
-		}
-		cut := dropped[value.ID()]
-		if cut && !selection.FilesOnly {
-			out.Removed++
-		} else {
-			out.Retained++
-		}
-		if cut == (selection.Destination == nil) {
-			out.AffectedRoots = append(out.AffectedRoots, value.ID())
-		}
-	}
-	if selection.FilesOnly {
+	if selection.Scope == FilesOnly {
+		out.Retained += out.Removed
+		out.Removed = 0
 		return out, nil
 	}
-	for _, input := range material.Inputs {
-		cut := dropped[input.RootRunID]
-		if cut != (selection.Destination == nil) {
+	affected := make(map[identity.RunID]bool, len(out.AffectedRoots))
+	for _, id := range out.AffectedRoots {
+		affected[id] = true
+	}
+	for _, input := range index.Inputs {
+		if !affected[input.Root] {
 			continue
 		}
-		if cut && input.Body.Origin == transcript.UserInputOpening && out.Opening.IsZero() {
-			out.Opening = input.ItemID
-		}
-		for _, part := range input.Body.Content {
-			if part.Kind == transcript.ImageContent || part.Kind == transcript.AttachmentContent {
-				out.Attachments++
-			}
+		out.Attachments += input.Attachments
+		if !fork && input.Origin == transcript.UserInputOpening && out.Boundary.Opening.IsZero() {
+			out.Boundary.Opening = input.Item
 		}
 	}
 	return out, nil

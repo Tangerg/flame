@@ -49,7 +49,7 @@ func (h *handler) replayRollback(ctx context.Context, in protocol.Confirmation, 
 			reply := atomicWriteReply(outcome.complete, func(ctx context.Context, result sessions.RollbackResult) ([]byte, error) {
 				return encodeRollback(ctx, h.Store, owner, result, call.method)
 			})
-			return wireBoundaryError(h.Sessions.RollbackHistory(ctx, id, intent.Through, intent.Source, reply))
+			return wireBoundaryError(h.Sessions.RollbackHistory(ctx, id, intent.Boundary, intent.Source, reply))
 		})
 	}
 	receipt := sessions.WorkspaceRollbackReceipt{Owner: owner, Key: call.key, Fingerprint: call.fingerprint}
@@ -74,7 +74,7 @@ func (h *handler) replayRollback(ctx context.Context, in protocol.Confirmation, 
 		if err := h.checkCheckoutRevision(ctx, intent.TargetID, intent.CheckoutRevision); err != nil {
 			return wireBoundaryError(err)
 		}
-		spec := sessions.WorkspaceRollbackSpec{SessionID: id, ToRunID: intent.Through, RestoreHistory: intent.Proposal.Scope == protocol.RollbackHistoryAndFiles, Receipt: receipt, Evidence: intent.Evidence}
+		spec := sessions.WorkspaceRollbackSpec{SessionID: id, Boundary: intent.Boundary, RestoreHistory: intent.Proposal.Scope == protocol.RollbackHistoryAndFiles, Receipt: receipt, Evidence: intent.Evidence}
 		return wireBoundaryError(h.Sessions.RollbackWorkspace(ctx, spec, intent.Source, call.dispatch))
 	}, encodeAcknowledgement)
 	return call.result(ctx, payload, err)

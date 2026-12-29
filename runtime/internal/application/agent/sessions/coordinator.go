@@ -41,7 +41,6 @@ type modelAdmitter interface {
 
 type InterruptStore interface {
 	List(ctx context.Context, sessionID identity.SessionID) ([]runs.Pending, error)
-	Get(ctx context.Context, runID identity.RunID) (runs.Pending, bool, error)
 }
 
 type planBoundaries interface {
@@ -69,12 +68,14 @@ type sessionSnapshots interface {
 	SnapshotReader
 	ReadExport(context.Context, identity.SessionID, string) (ExportSnapshot, error)
 	CheckIdentities(context.Context, HistorySnapshot) error
+	ReadHistoryIndex(context.Context, identity.SessionID, HistoryScope) (HistoryIndex, error)
 	ReadForkMaterial(ctx context.Context, sessionID identity.SessionID) (ForkMaterial, error)
 }
 
 type MaterialReader interface {
 	ReadInfo(context.Context, identity.SessionID) (Info, error)
-	ReadInputs(context.Context, InputQuery) ([]InputRecord, error)
+	ReadInput(context.Context, identity.SessionID, string, identity.ItemID) (InputRecord, error)
+	UnappliedInputs(context.Context, identity.SessionID, []identity.RunID) ([]InputRecord, error)
 }
 
 type transientState interface {
@@ -134,10 +135,6 @@ type resourceRetirements interface {
 	Complete(context.Context, ResourceRetirement) error
 }
 
-type executionReleaser interface {
-	Release(ctx context.Context, ref runs.ExecutorRef) error
-}
-
 type Coordinator struct {
 	sessions              Store
 	transcript            transcriptItems
@@ -148,7 +145,6 @@ type Coordinator struct {
 	material              MaterialReader
 	writes                WriteSets
 	transientState        transientState
-	executionReleaser     executionReleaser
 	paths                 workspaceResolver
 	projects              projectReader
 	models                modelAdmitter
@@ -180,7 +176,6 @@ type Dependencies struct {
 	Material              MaterialReader
 	Writes                WriteSets
 	TransientState        transientState
-	ExecutionReleaser     executionReleaser
 	Paths                 workspaceResolver
 	Projects              projectReader
 	Models                modelAdmitter
@@ -214,7 +209,6 @@ func New(deps Dependencies) (*Coordinator, error) {
 		"session views":            deps.Material,
 		"write sets":               deps.Writes,
 		"session transient state":  deps.TransientState,
-		"execution releaser":       deps.ExecutionReleaser,
 		"workspace resolver":       deps.Paths,
 		"project reader":           deps.Projects,
 		"model admitter":           deps.Models,
@@ -243,7 +237,6 @@ func New(deps Dependencies) (*Coordinator, error) {
 		material:              deps.Material,
 		writes:                deps.Writes,
 		transientState:        deps.TransientState,
-		executionReleaser:     deps.ExecutionReleaser,
 		paths:                 deps.Paths,
 		projects:              deps.Projects,
 		models:                deps.Models,

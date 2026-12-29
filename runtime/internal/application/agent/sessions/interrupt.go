@@ -2,7 +2,6 @@ package sessions
 
 import (
 	"context"
-	"fmt"
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
@@ -10,19 +9,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/sdk/go/identity"
 )
-
-const turnCleanupTimeout = 5 * time.Second
-
-type RunExecutionBinding struct {
-	RunID            identity.RunID
-	SessionID        identity.SessionID
-	ExecutorID       string
-	CheckpointRootID string
-}
-
-func (r RunExecutionBinding) executorRef() runs.ExecutorRef {
-	return runs.ExecutorRef{SessionID: r.SessionID, ExecutorID: r.ExecutorID}
-}
 
 // The caller holds Session admission from the Pending read through publication.
 func (c *Coordinator) CommitParkedTermination(
@@ -65,38 +51,5 @@ func (c *Coordinator) CommitParkedTermination(
 		notices = append(notices, invalidation.InSession(invalidation.Goals, sessionID))
 	}
 	c.invalidations.Notify(notices...)
-	return nil
-}
-
-func (c *Coordinator) parkedExecutions(ctx context.Context, sessionID identity.SessionID, runIDs []identity.RunID) ([]RunExecutionBinding, error) {
-	var out []RunExecutionBinding
-	for _, runID := range runIDs {
-		pending, found, err := c.interrupts.Get(ctx, runID)
-		if err != nil {
-			return nil, err
-		}
-		if !found {
-			continue
-		}
-		root := pending.Root()
-		if root.RunID.IsZero() {
-			return nil, fmt.Errorf("sessions: parked run %q has no root continuation", pending.Root().RunID)
-		}
-		out = append(out, RunExecutionBinding{
-			RunID:            pending.Root().RunID,
-			SessionID:        sessionID,
-			ExecutorID:       pending.ExecutorID,
-			CheckpointRootID: root.MemberID,
-		})
-	}
-	return out, nil
-}
-
-func (c *Coordinator) releaseExecution(ctx context.Context, r RunExecutionBinding) error {
-	cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), turnCleanupTimeout)
-	defer cancel()
-	if err := c.executionReleaser.Release(cleanupCtx, r.executorRef()); err != nil {
-		return fmt.Errorf("sessions: release executor %q for run %q: %w", r.ExecutorID, r.RunID, err)
-	}
 	return nil
 }

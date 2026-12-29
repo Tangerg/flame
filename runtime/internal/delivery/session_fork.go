@@ -29,7 +29,7 @@ func (h *handler) reviewedFork(ctx context.Context, intent historyIntent) (sessi
 	if draft.Workspace.ID() != intent.TargetID {
 		return sessions.ForkSpec{}, protocol.ErrWorkspaceChanged
 	}
-	return sessions.ForkSpec{ParentID: id, FromRunID: intent.Through, Basis: intent.Source, Destination: draft}, nil
+	return sessions.ForkSpec{ParentID: id, FromRunID: intent.Boundary.Through, Basis: intent.Source, Destination: draft}, nil
 }
 
 func (h *handler) replayFork(ctx context.Context, in protocol.Confirmation, call keyedCall) protocol.OperationResult {
