@@ -6,6 +6,7 @@ export function genuiTiming() {
   return (
     phase?:
       | "catalog"
+      | "document"
       | "grammar"
       | "stream"
       | "compile"

@@ -1,4 +1,5 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { deflateSync } from "node:zlib";
 import {
   ComponentPruningTransformer,
   ExpressFormat,
@@ -363,9 +364,14 @@ const skill = new Skill({
 });
 files.set("SKILL.md", skill.toMarkdown());
 await writeFile(
-  new URL("../component/childReferences.generated.json", import.meta.url),
+  new URL("../component/catalog.generated.json", import.meta.url),
   JSON.stringify(
-    catalog.componentRefMap,
+    {
+      children: catalog.componentRefMap,
+      deflatedDocument: deflateSync(JSON.stringify(catalog.toJson()), {
+        level: 9,
+      }).toString("base64"),
+    },
     (_, value) => (value instanceof Set ? [...value] : value),
     2,
   ) + "\n",

@@ -269,11 +269,15 @@ The SDK checks their types. Flame checks icon labels and drawing geometry.
 The [drawing grammar](contracts/diagram.ts) also drives the SDK's React
 binder. Keep nested dynamic properties visible in the catalog, including
 data rows, angles and visibility conditions inside a repeated group.
-The Skill generator also projects the SDK's child reference map for the
-full installed catalog. The compiler and renderer share that catalog per
-locale. Their streams, surfaces and action authority remain independent.
-Pruned authoring catalogs always use the SDK's own reference analysis.
-Regenerate after changing a component declaration.
+The Skill generator captures the SDK's child reference map and complete
+`Catalog.toJson()` document for the installed catalog. The document is
+stored as deflated JSON to avoid shipping a second large schema tree.
+The selected module decompresses it once and returns a fresh copy per
+request. Runtime binding and validation still use the original schemas.
+Only function implementations vary by locale. The compiler and renderer
+share that catalog per locale. Their streams, surfaces and action authority
+remain independent. Pruned authoring catalogs use the SDK's own schema
+analysis. Regenerate after changing a component or function declaration.
 The renderer composes `@flame/ui` controls and uses a fixed icon vocabulary.
 Controls attach the official React accessibility and validation refs to
 their focus or group target and the visible error. Keep useful visible

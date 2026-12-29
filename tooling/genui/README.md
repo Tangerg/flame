@@ -272,9 +272,11 @@ opening a Session. Compare `flame.session.batch` and
 `flame.session.preview` with the component connection and first paint.
 Use the [Web loading trace](../../apps/web/README.md#verify) and set
 `performance.mark("flame.genui")` before the first render. Inspect
-`flame.genui.*` User Timing measures. `catalog`, `grammar`, `display`
-and `stream` measure setup. `compile`, `policy` and `project` time the
-SDK update, admission and presentation for each emitted prefix.
+`flame.genui.*` User Timing measures. `catalog` and `document` measure
+catalog creation and document decompression inside module evaluation.
+`grammar`, `display` and `stream` measure per-locale or per-block setup.
+`compile`, `policy` and `project` time the SDK update, admission and
+presentation for each emitted prefix.
 Clear the mark before starting new streams to stop recording.
 No tracing is enabled by default. Use one active opening at a time.
 Record `firstMountMs` at the start of component connection and

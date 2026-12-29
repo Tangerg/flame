@@ -11,7 +11,7 @@ import {
   type ComponentApi,
   type ResolvedChildRef,
 } from "@a2ui/web_core";
-import references from "./childReferences.generated.json" with { type: "json" };
+import projection from "./catalog.generated.json" with { type: "json" };
 import { operationResultPath } from "../contracts/surfaceData";
 import {
   ArrowLeft,
@@ -56,6 +56,7 @@ import {
   type Pending,
 } from "../contracts/catalog";
 import { bindFields } from "../contracts/form";
+import { genuiTiming } from "../contracts/timing";
 import { text, useDisplay, usePreference, type Renderers } from "./display";
 import { PendingView, ReadingBoundary } from "./presentation";
 import { controls } from "./controls";
@@ -202,11 +203,22 @@ function createReactComponents<
   return implementations;
 }
 
-// The SDK discovers children by walking every schema. This projection is
-// generated from the full catalog, whose child slots are locale independent.
+// The SDK walks every schema for both child slots and the Express document.
+// Only function implementations vary by locale. Decode the generated
+// document once per installed module and give each SDK caller a fresh copy.
+const documentTiming = genuiTiming();
+const serializedCatalog = await new Response(
+  new Blob([
+    Uint8Array.from(atob(projection.deflatedDocument), (c) => c.charCodeAt(0)),
+  ])
+    .stream()
+    .pipeThrough(new DecompressionStream("deflate")),
+).text();
+documentTiming?.("document");
+
 const childReferences: Catalog<ReactCatalogComponent>["componentRefMap"] =
   Object.fromEntries(
-    Object.entries(references).map(
+    Object.entries(projection.children).map(
       ([type, { singleRefs, listRefs, nestedRefs }]) => [
         type,
         {
@@ -226,6 +238,10 @@ const childReferences: Catalog<ReactCatalogComponent>["componentRefMap"] =
 export class DisplayCatalog extends Catalog<ReactCatalogComponent> {
   constructor(locale: string) {
     super(CATALOG_ID, A2UI_VERSION, components, catalogFunctions(locale));
+  }
+
+  override toJson(): Record<string, unknown> {
+    return JSON.parse(serializedCatalog);
   }
 
   override get componentRefMap() {
