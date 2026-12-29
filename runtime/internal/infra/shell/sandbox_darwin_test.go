@@ -4,6 +4,7 @@ package shell
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"testing"
@@ -22,7 +23,11 @@ func TestLaunchSandboxConfinesWrites(t *testing.T) {
 	if err != nil {
 		t.Fatalf("new shells: %v", err)
 	}
-	t.Cleanup(func() { _ = shells.Close() })
+	t.Cleanup(func() {
+		if err := shells.Close(); err != nil {
+			t.Error(err)
+		}
+	})
 
 	run := func(command string) session.ShellOutput {
 		sh, launchErr := shells.Launch(t.Context(), session.ShellOrigin{SessionID: "s1"}, workspace, command, 10*time.Second, false)
@@ -37,6 +42,15 @@ func TestLaunchSandboxConfinesWrites(t *testing.T) {
 		return output
 	}
 
+	git := exec.Command("git", "init", "--quiet")
+	git.Dir = workspace.Path()
+	git.Env = []string{"HOME=" + t.TempDir(), "GIT_CONFIG_NOSYSTEM=1"}
+	if output, err := git.CombinedOutput(); err != nil {
+		t.Fatalf("init repository: %v, %s", err, output)
+	}
+	if output := run("git status --porcelain"); output.Shell.Exit.Code != 0 || len(output.Bytes) != 0 {
+		t.Fatalf("git status exited %d: %q", output.Shell.Exit.Code, output.Bytes)
+	}
 	if output := run("test -n \"$ZSH_VERSION\" && printf inside > inside.txt"); output.Shell.Exit.Code != 0 {
 		t.Fatalf("inside write exited %d: %q", output.Shell.Exit.Code, output.Bytes)
 	}

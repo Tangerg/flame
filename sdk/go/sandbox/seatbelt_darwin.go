@@ -4,26 +4,17 @@ package sandbox
 
 import (
 	"cmp"
-	"context"
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
-	"sync"
-	"time"
-
-	"github.com/Tangerg/flame/sdk/go/capture"
-	"github.com/Tangerg/flame/sdk/go/procgroup"
-	toolshell "github.com/Tangerg/scope/tools/shell"
 )
 
 const (
-	sandboxExecPath         = "/usr/bin/sandbox-exec"
-	systemShellSelector     = "/private/var/select/sh"
-	sandboxProcessWaitDelay = time.Second
+	sandboxExecPath     = "/usr/bin/sandbox-exec"
+	systemShellSelector = "/private/var/select/sh"
 )
 
 func checkBackend() error {
@@ -33,150 +24,56 @@ func checkBackend() error {
 	return nil
 }
 
-func seatbeltCommand(root string, argv, readOnly, hidden []string) Command {
+func (c Confiner) command(root, executable string, args []string) (Command, error) {
+	dir, err := os.MkdirTemp("", "flame-shell-")
+	if err != nil {
+		return Command{}, fmt.Errorf("sandbox: create command home: %w", err)
+	}
+	home, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		return Command{}, errors.Join(fmt.Errorf("sandbox: resolve command home: %w", err), os.RemoveAll(dir))
+	}
+	env := []string{"HOME=" + home, "TMPDIR=" + home}
+	var profile strings.Builder
+	profile.WriteString("(version 1)\n(deny default)\n(allow signal (target self))\n(allow sysctl-read)\n")
+	if c.hiddenHome != "" {
+		profile.WriteString("(allow process*)\n(allow mach-lookup)\n(allow file-read*)\n")
+		fmt.Fprintf(&profile, "(deny file-read* (subpath %s))\n", strconv.Quote(c.hiddenHome))
+		for _, path := range c.readOnlyPaths {
+			fmt.Fprintf(&profile, "(allow file-read* (subpath %s))\n", strconv.Quote(path))
+		}
+		env = append(env, "PATH="+cmp.Or(os.Getenv("PATH"), "/usr/bin:/bin"), "LANG="+cmp.Or(os.Getenv("LANG"), "C.UTF-8"))
+	} else {
+		profile.WriteString("(allow process-fork process-exec)\n")
+		// /bin/sh resolves the system selector before launching its interpreter.
+		fmt.Fprintf(&profile, "(allow file-read-metadata (literal %s))\n", strconv.Quote(systemShellSelector))
+		roots := []string{root, home, "/bin", "/sbin", "/usr/bin", "/usr/sbin", "/usr/lib", "/usr/libexec", "/usr/share", "/System/Library"}
+		allowRestrictedReads(&profile, append(roots, c.readOnlyPaths...))
+		env = append(env, "PATH=/usr/bin:/bin:/usr/sbin:/sbin", "LC_ALL=C", "TZ=UTC")
+		args = append([]string{"-ec", `ulimit -c 0; ulimit -f 131072; exec "$@"`, "flame-check", executable}, args...)
+		executable = "/bin/sh"
+	}
+	profile.WriteString("(allow file-write* (literal \"/dev/null\"))\n")
+	fmt.Fprintf(&profile, "(allow file-read* file-write* (subpath %s) (subpath %s))\n", strconv.Quote(root), strconv.Quote(home))
 	return Command{
+		Dir:  root,
 		Name: sandboxExecPath,
-		Args: append([]string{"-p", seatbeltProfile(root, readOnly, hidden)}, argv...),
-		Env:  scrubbedEnv(root),
-	}
+		Args: append([]string{"-p", profile.String(), executable}, args...),
+		Env:  env,
+		home: home,
+	}, nil
 }
 
-func seatbeltProfile(writableRoot string, readOnlyPaths, hiddenPaths []string) string {
-	var profile strings.Builder
-	profile.WriteString("(version 1)\n(deny default)\n")
-	profile.WriteString("(allow process*)\n(allow signal (target self))\n")
-	profile.WriteString("(allow sysctl-read)\n(allow mach-lookup)\n")
-	profile.WriteString("(allow file-read*)\n")
-	for _, value := range hiddenPaths {
-		profile.WriteString("(deny file-read* (subpath ")
-		profile.WriteString(strconv.Quote(value))
-		profile.WriteString(") )\n")
-	}
-	for _, value := range readOnlyPaths {
-		profile.WriteString("(allow file-read* (subpath ")
-		profile.WriteString(strconv.Quote(value))
-		profile.WriteString(") )\n")
-	}
-	profile.WriteString("(allow file-read* file-write* (subpath ")
-	profile.WriteString(strconv.Quote(writableRoot))
-	profile.WriteString(") )\n")
-	return profile.String()
-}
-
-func restrictedCommand(root, script string, readOnly []string) Command {
-	var profile strings.Builder
-	profile.WriteString("(version 1)\n(deny default)\n(allow process-fork process-exec)\n(allow signal (target self))\n(allow sysctl-read)\n")
+func allowRestrictedReads(profile *strings.Builder, roots []string) {
+	// dyld opens the root directory during initialization.
 	profile.WriteString("(allow file-read-data (literal \"/\"))\n")
 	profile.WriteString("(allow file-read* (literal \"/dev/null\") (literal \"/dev/urandom\"))\n")
-	profile.WriteString("(allow file-write* (literal \"/dev/null\"))\n")
-	// /bin/sh resolves the system selector before launching its interpreter.
-	fmt.Fprintf(&profile, "(allow file-read-metadata (literal %s))\n", strconv.Quote(systemShellSelector))
-	roots := []string{root, "/bin", "/sbin", "/usr/bin", "/usr/sbin", "/usr/lib", "/usr/libexec", "/usr/share", "/System/Library"}
-	roots = append(roots, readOnly...)
-	ancestors := make(map[string]struct{})
-	for _, path := range roots {
-		fmt.Fprintf(&profile, "(allow file-read* (subpath %s))\n", strconv.Quote(path))
-		for parent := filepath.Dir(path); ; parent = filepath.Dir(parent) {
-			if _, seen := ancestors[parent]; seen {
-				break
-			}
-			ancestors[parent] = struct{}{}
-			fmt.Fprintf(&profile, "(allow file-read-metadata (literal %s))\n", strconv.Quote(parent))
-			if parent == "/" {
-				break
-			}
+	parents := make(map[string]bool)
+	for _, root := range roots {
+		fmt.Fprintf(profile, "(allow file-read* (subpath %s))\n", strconv.Quote(root))
+		for parent := filepath.Dir(root); !parents[parent]; parent = filepath.Dir(parent) {
+			parents[parent] = true
+			fmt.Fprintf(profile, "(allow file-read-metadata (literal %s))\n", strconv.Quote(parent))
 		}
 	}
-	fmt.Fprintf(&profile, "(allow file-write* (subpath %s))\n", strconv.Quote(root))
-	return Command{
-		Name: sandboxExecPath,
-		Args: []string{"-p", profile.String(), "/bin/sh", "-ec", `ulimit -c 0; ulimit -f 131072; exec /bin/sh -c "$1"`, "flame-check", script},
-		Env:  []string{"HOME=" + root, "TMPDIR=" + root, "PATH=/usr/bin:/bin:/usr/sbin:/sbin", "LC_ALL=C", "TZ=UTC"},
-	}
-}
-
-func scrubbedEnv(root string) []string {
-	return []string{
-		"HOME=" + root,
-		"TMPDIR=" + root,
-		"PATH=" + cmp.Or(os.Getenv("PATH"), "/usr/bin:/bin"),
-		"LANG=" + cmp.Or(os.Getenv("LANG"), "C.UTF-8"),
-	}
-}
-
-type seatbeltRunner struct {
-	readOnlyPaths []string
-	hiddenPaths   []string
-	restrictReads bool
-}
-
-func platformRunner(config Config) (commandRunner, error) {
-	if err := checkBackend(); err != nil {
-		return nil, err
-	}
-	paths, err := resolveReadOnlyPaths(config.ReadOnlyPaths)
-	if err != nil {
-		return nil, err
-	}
-	if config.RestrictReads {
-		return seatbeltRunner{readOnlyPaths: paths, restrictReads: true}, nil
-	}
-	hidden, err := resolveHiddenHome(config.UserHome)
-	if err != nil {
-		return nil, err
-	}
-	return seatbeltRunner{readOnlyPaths: paths, hiddenPaths: []string{hidden}}, nil
-}
-
-func (s seatbeltRunner) Run(ctx context.Context, dir string, input toolshell.Input) (toolshell.Output, error) {
-	if input.Cmd == "" {
-		return toolshell.Output{}, errors.New("sandbox: command is required")
-	}
-	realDir, err := filepath.EvalSymlinks(dir)
-	if err != nil {
-		return toolshell.Output{}, fmt.Errorf("sandbox: resolve workspace: %w", err)
-	}
-	runCtx := ctx
-	var cancel context.CancelFunc
-	if input.Timeout > 0 {
-		runCtx, cancel = context.WithTimeout(ctx, input.Timeout)
-		defer cancel()
-	}
-	var confined Command
-	if s.restrictReads {
-		confined = restrictedCommand(realDir, input.Cmd, s.readOnlyPaths)
-	} else {
-		confined = seatbeltCommand(realDir, []string{"/bin/sh", "-c", input.Cmd}, s.readOnlyPaths, s.hiddenPaths)
-	}
-	cmd := exec.CommandContext(runCtx, confined.Name, confined.Args...)
-	cmd.Dir = realDir
-	cmd.Env = confined.Env
-	procgroup.Prepare(cmd)
-	// Cancellation and normal teardown share one signal to the group.
-	stop := sync.OnceValue(func() error { return procgroup.Stop(cmd) })
-	cmd.Cancel = stop
-	cmd.WaitDelay = sandboxProcessWaitDelay
-	stdout, stderr := capture.NewWriter(MaxCommandOutputBytes), capture.NewWriter(MaxCommandOutputBytes)
-	cmd.Stdout = stdout
-	cmd.Stderr = stderr
-
-	started := time.Now()
-	err = cmd.Run()
-	cleanupErr := stop()
-	if errors.Is(cleanupErr, os.ErrProcessDone) {
-		cleanupErr = nil
-	}
-	out := toolshell.Output{
-		Stdout:               outputWithMarker(stdout),
-		Stderr:               outputWithMarker(stderr),
-		Duration:             time.Since(started),
-		CancellationObserved: runCtx.Err() != nil,
-	}
-	var runErr error
-	if exitErr, ok := errors.AsType[*exec.ExitError](err); ok {
-		out.ExitCode = exitErr.ExitCode()
-	} else if err != nil {
-		runErr = fmt.Errorf("sandbox: start command: %w", err)
-	}
-	return out, errors.Join(runErr, cleanupErr)
 }

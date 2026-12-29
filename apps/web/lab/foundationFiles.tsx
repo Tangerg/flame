@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import * as stylex from "@stylexjs/stylex";
 import {
   Button,
@@ -15,6 +15,8 @@ import {
   RecordButton,
   RecordGroup,
   SearchOverlay,
+  SuggestionPopup,
+  isImeKey,
 } from "@flame/ui";
 import { foundationMessages } from "./foundationMessages";
 import { foundationStyles } from "./foundationStyles";
@@ -22,6 +24,12 @@ import { foundationViews as views } from "./foundationVariants";
 import type { LabExampleProps } from "./story";
 
 const styles = stylex.create({
+  suggestion: {
+    width: "min(100%, 24rem)",
+    display: "flex",
+    alignItems: "flex-end",
+    height: "min(21rem, 78dvh)",
+  },
   browser: { display: "flex", height: "min(21rem, 80dvh)", minWidth: 0 },
   list: { minHeight: 0, overflowY: "auto" },
 });
@@ -231,6 +239,75 @@ export function FileFilterExample({ locale, variant, observe }: LabExampleProps)
           <FileRows files={paths} current={current} onSelect={select} />
         </div>
       </FileFilter>
+    </div>
+  );
+}
+
+export function SuggestionPopupExample({ locale, variant, observe }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const id = useId();
+  const [owner, setOwner] = useState<HTMLElement | null>(null);
+  const [query, setQuery] = useState(variant === views.noMatches.id ? "notes.pdf" : "");
+  const [failed, setFailed] = useState(variant === views.retry.id);
+  const [open, setOpen] = useState(true);
+  const [selected, setSelected] = useState(0);
+  const options = (
+    failed ? [] : paths.filter((path) => path.toLowerCase().includes(query.toLowerCase()))
+  ).map((path, index) => ({
+    id: id + "-" + index,
+    label: <FileResult path={path} type="file" />,
+    select() {
+      setQuery(path);
+      setOpen(false);
+      setSelected(0);
+      observe("path", path);
+    },
+  }));
+  return (
+    <div {...stylex.props(styles.suggestion)}>
+      <Input
+        ref={setOwner}
+        autoFocus
+        fullWidth
+        role="combobox"
+        aria-autocomplete="list"
+        aria-expanded={open}
+        aria-label={copy.findFile}
+        placeholder={copy.findFile}
+        value={query}
+        onChange={(event) => {
+          setQuery(event.target.value);
+          setSelected(0);
+          setOpen(true);
+        }}
+        onFocus={() => setOpen(true)}
+        onBlur={(event) => {
+          if (!event.relatedTarget?.closest('[data-slot="suggestion-popup"]')) setOpen(false);
+        }}
+        onKeyDown={(event) => {
+          if (isImeKey(event.nativeEvent)) return;
+          if (event.key === "Escape" && open) setOpen(false);
+          else if (event.key === "Enter" && open) options[selected]?.select();
+          else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+            const n = options.length;
+            setOpen(true);
+            if (open && n) setSelected((selected + (event.key === "ArrowDown" ? 1 : -1) + n) % n);
+          } else return;
+          event.preventDefault();
+        }}
+      />
+      {open && owner && (
+        <SuggestionPopup
+          owner={owner}
+          label={copy.fileResults}
+          wide
+          options={options}
+          selectedIndex={selected}
+          onHighlight={setSelected}
+          empty={failed ? copy.filesUnavailable : copy.noMatchingFiles}
+          retry={failed ? { label: copy.retryRead, run: () => setFailed(false) } : undefined}
+        />
+      )}
     </div>
   );
 }

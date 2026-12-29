@@ -55,12 +55,11 @@ baseUrl: ""
 #   threshold: 50000
 
 # Opt-in OS sandbox for the shell tool family. When enabled, each shell command
-# runs in an in-place jail rooted at its working directory: only the workspace
-# is writable, all networking is denied, the real $HOME is hidden, and the
-# environment is scrubbed of inherited credentials. Off by default (a plain
-# /bin/sh -c). Only macOS (Seatbelt) has a backend today — on any other host
-# enabling it refuses startup (fail-closed) rather than running shells
-# unconfined. readOnlyPaths re-opens toolchain roots under $HOME the build needs
+# can write to its workspace, /dev/null and a private temporary directory
+# for HOME and TMPDIR. The directory is removed on exit. Networking is denied,
+# the real home is hidden and the environment excludes inherited credentials.
+# Off by default. Enabling it requires macOS Seatbelt or startup fails.
+# readOnlyPaths re-opens toolchain roots under $HOME the build needs
 # (e.g. a language toolchain or dependency cache). Overridable by
 # FLAME_SANDBOX_SHELL.
 # sandbox:

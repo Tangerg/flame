@@ -27,7 +27,6 @@
     "@flame/icons": "*",
     "@flame/runtime-client": "*",
     "@flame/ui": "*",
-    "@floating-ui/react-dom": "^2.1.10",
     "@frame/runtime": "https://github.com/Tangerg/frame/releases/download/v0.32.2/frame-runtime-0.32.2.tgz",
     "@frame/sdk": "https://github.com/Tangerg/frame/releases/download/v0.32.2/frame-sdk-0.32.2.tgz",
     "@lexical/react": "0.54.0",
