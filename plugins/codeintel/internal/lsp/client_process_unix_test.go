@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -13,6 +14,26 @@ import (
 	"testing"
 	"time"
 )
+
+func TestLanguageServerCanFlushItsLastNotification(t *testing.T) {
+	if _, err := exec.LookPath("gopls"); err != nil {
+		t.Skip("gopls is not installed")
+	}
+	// A launcher can still have buffered notifications when its server exits.
+	const launch = `set -e
+gopls
+last='{"jsonrpc":"2.0","method":"window/logMessage","params":{"type":4,"message":"done"}}'
+printf 'Content-Length: %d\r\n\r\n%s' "${#last}" "$last"`
+	servers := mustNewServers(t, []ServerSpec{{
+		Name: "gopls", Command: "/bin/sh", Args: []string{"-c", launch},
+		Languages: map[string]string{".go": "go"}, RootMarkers: []string{"go.mod"},
+	}})
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	if _, err := servers.DocumentSymbols(ctx, writeModule(t), "main.go"); err != nil {
+		t.Fatal(err)
+	}
+}
 
 func TestFailedInitializationReclaimsServerDescendants(t *testing.T) {
 	for _, test := range []struct {

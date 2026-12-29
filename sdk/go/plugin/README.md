@@ -7,16 +7,16 @@ packaged executable and speaks Frame's process wire over stdio. The SDK lives in
 the independent `sdk/go` module; its closure contains no Runtime host or private
 business implementation.
 
-| Name             | Import                                            | Responsibility                                                |
-| ---------------- | ------------------------------------------------- | ------------------------------------------------------------- |
-| `plugin`         | `github.com/Tangerg/flame/sdk/go/plugin`          | Model roles, host methods, Tools and receipts                 |
-| `backend`        | `github.com/Tangerg/flame/sdk/go/plugin/backend`  | The backend unit, its setup and its process entry             |
-| `plugincontract` | `github.com/Tangerg/flame/sdk/go/plugin/contract` | Flame capability composition, scope and value points          |
+| Name               | Import                                                    | Responsibility                                                          |
+| ------------------ | --------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `plugin`           | `github.com/Tangerg/flame/sdk/go/plugin`                  | Model roles, host methods, Tools and receipts                           |
+| `backend`          | `github.com/Tangerg/flame/sdk/go/plugin/backend`          | Process entry, backend activation and resource cleanup                  |
+| `plugincontract`   | `github.com/Tangerg/flame/sdk/go/plugin/contract`         | Flame capability composition, scope and value points                    |
 | `researchartifact` | `github.com/Tangerg/flame/sdk/go/plugin/researchartifact` | Read an accessible Project document revision or retained PDF extraction |
-| `pluginsqlite`   | `github.com/Tangerg/flame/sdk/go/plugin/sqlite`   | [Commands, receipts and state in a private database](sqlite/README.md) |
-| `frame`          | `github.com/Tangerg/frame/sdk/go`                 | Typed methods, capabilities, implementations and lifetimes    |
-| `framecall`      | `github.com/Tangerg/frame/sdk/go/call`            | Invocation, origin, target and identity-conflict values       |
-| `extension`      | `github.com/Tangerg/flame/sdk/go/extension`       | Flame invocation origins and call/installation scope policy   |
+| `pluginsqlite`     | `github.com/Tangerg/flame/sdk/go/plugin/sqlite`           | [Commands, receipts and state in a private database](sqlite/README.md)  |
+| `frame`            | `github.com/Tangerg/frame/sdk/go`                         | Typed methods, capabilities, implementations and lifetimes              |
+| `framecall`        | `github.com/Tangerg/frame/sdk/go/call`                    | Invocation, origin, target and identity-conflict values                 |
+| `extension`        | `github.com/Tangerg/flame/sdk/go/extension`               | Flame invocation origins and call/installation scope policy             |
 
 TypeScript authors use [`@flame/backend-sdk`](../../typescript/backend/README.md),
 which serves the same unit. React components use
@@ -47,14 +47,16 @@ invoke it, even if a different package republishes the same reference.
 func main() { backend.Main(run) }
 
 func run(ctx context.Context, data string) error {
-	store, err := openStore(ctx, filepath.Join(data, "notes.db"))
-	if err != nil {
-		return err
-	}
-	defer store.Close()
 	return backend.Serve(ctx, backend.Unit{
 		Contributions: map[string]*plugincontract.Capability{"notes": contracts.Capability},
 		Prepare: func(ctx context.Context, setup backend.Setup) (backend.Prepared, error) {
+			store, err := openStore(ctx, filepath.Join(data, "notes.db"))
+			if err != nil {
+				return backend.Prepared{}, err
+			}
+			if err := setup.Cleanup("notes", store.Close); err != nil {
+				return backend.Prepared{}, err
+			}
 			return backend.Prepared{
 				Contributions: map[string][]frame.Implementation{"notes": {read, write}},
 				Receipts:      pluginsqlite.Receipts(store.db),
@@ -85,9 +87,13 @@ imports change. Frame verifies the exact set at startup. A saved
 provider choice needs new approval when its contribution contract changes.
 
 `Prepare` runs once per activation and returns an implementation for
-every member of every declared contribution. Register cleanup with
-`Setup.Lifetime`. `Activate` starts owned background work only after the unit
-is served; `Setup.Background` attributes that work to the installation and is
+every member of every declared contribution. Acquire resources here and
+register them with `Setup.Cleanup`. The runner can terminate the process
+as soon as the activation acknowledges shutdown, before `Serve` returns.
+If registration fails, `Cleanup` releases the resource immediately.
+
+`Activate` starts owned background work only after the unit is served.
+`Setup.Background` attributes that work to the installation and is
 admitted only for a backend that declares a background contribution.
 `Setup.Announce` tells the readers of a contribution that its data changed
 outside a command.

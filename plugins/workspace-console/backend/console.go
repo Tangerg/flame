@@ -62,7 +62,6 @@ type view struct {
 
 type console struct {
 	ctx    context.Context
-	cancel context.CancelFunc
 	data   string
 	chrome string
 
@@ -70,7 +69,6 @@ type console struct {
 	server      *http.Server
 	address     string
 	serverDone  chan error
-	closed      bool
 	opening     int
 	tickets     map[string]ticket
 	views       map[string]*view
@@ -89,9 +87,8 @@ func refused(message string) error {
 }
 
 func newConsole(ctx context.Context, data, chrome string) *console {
-	ctx, cancel := context.WithCancel(ctx)
 	return &console{
-		ctx: ctx, cancel: cancel, data: data, chrome: chrome,
+		ctx: ctx, data: data, chrome: chrome,
 		tickets: make(map[string]ticket), views: make(map[string]*view), shares: make(map[string]*view),
 	}
 }
@@ -146,7 +143,7 @@ func (c *console) prepare(ctx context.Context, runtime *runtimeclient.Client, in
 
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.closed || c.ctx.Err() != nil {
+	if c.ctx.Err() != nil {
 		return empty, refused("the workspace console is shutting down")
 	}
 	now := time.Now()
@@ -187,10 +184,9 @@ func (c *console) listenLocked() error {
 }
 
 func (c *console) close() error {
-	c.cancel()
+	// The activation has canceled c.ctx. Join any claim that got past
+	// cancellation before waiting for its WebSocket to release the surface.
 	c.mu.Lock()
-	c.closed = true
-	clear(c.tickets)
 	server := c.server
 	c.mu.Unlock()
 	if server == nil {
@@ -214,7 +210,7 @@ func (c *console) claim(request *http.Request) (*view, string) {
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.closed || c.ctx.Err() != nil || request.Host != c.address {
+	if c.ctx.Err() != nil || request.Host != c.address {
 		return nil, ""
 	}
 	t, found := c.tickets[id]
@@ -232,7 +228,7 @@ func (c *console) claim(request *http.Request) (*view, string) {
 func (c *console) admit(v *view, first packet) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.closed {
+	if c.ctx.Err() != nil {
 		return reject(surfaceUnavailable, "workspace console is shutting down")
 	}
 	if first.Resume != "" {

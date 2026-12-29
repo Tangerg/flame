@@ -4,17 +4,13 @@ import (
 	"context"
 	json "encoding/json/v2"
 	"errors"
-	"fmt"
 	"os"
-	"os/signal"
-	"syscall"
 
-	"github.com/Tangerg/flame/plugins/codeintel/internal/analyzer"
 	"github.com/Tangerg/flame/plugins/codeintel/internal/lsp"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 )
 
-func run(ctx context.Context) (err error) {
+func run(ctx context.Context, _ string) error {
 	var servers []lsp.ServerSpec
 	if raw, configured := os.LookupEnv("LSP_SERVERS"); configured {
 		if err := json.Unmarshal([]byte(raw), &servers, json.RejectUnknownMembers(true)); err != nil {
@@ -36,23 +32,11 @@ func run(ctx context.Context) (err error) {
 	if err != nil {
 		return err
 	}
-	analysis, err := analyzer.New(ctx, servers)
-	if err != nil {
-		return err
-	}
-	defer func() { err = errors.Join(err, analysis.Close()) }()
-	unit, err := newUnit(analysis, formatting)
+	unit, err := newUnit(servers, formatting)
 	if err != nil {
 		return err
 	}
 	return backend.Serve(ctx, unit)
 }
 
-func main() {
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-	if err := run(ctx); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
-	}
-}
+func main() { backend.Main(run) }
