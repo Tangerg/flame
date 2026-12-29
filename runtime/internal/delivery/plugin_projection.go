@@ -16,6 +16,16 @@ func presentPluginInput(v plugin.Input) protocol.PluginInput {
 	return protocol.PluginInput{PluginLabel: protocol.PluginLabel(v.Label.Titled(v.ID)), ID: v.ID, Secret: v.Secret, Required: v.Required, Key: v.Key}
 }
 
+var pluginMethodKinds = wireVocabulary[frame.MethodKind, protocol.PluginMethodKind]{
+	{frame.Query, protocol.PluginQuery},
+	{frame.Command, protocol.PluginCommand},
+}
+
+var pluginAudiences = wireVocabulary[plugins.Audience, protocol.PluginAudience]{
+	{plugins.Host, protocol.PluginAudienceHost},
+	{plugins.Professional, protocol.PluginAudienceProfessional},
+}
+
 var pluginBackendRuntimes = wireVocabulary[plugin.BackendRuntime, protocol.PluginBackendRuntime]{
 	{plugin.Native, protocol.PluginBackendNative},
 	{plugin.Node, protocol.PluginBackendNode},
@@ -95,7 +105,7 @@ func (h *handler) presentPluginRelease(id identity.InstallationID, release plugi
 
 func presentPoint(point plugin.Point) protocol.PluginPoint {
 	d := point.Contract.Definition()
-	return protocol.PluginPoint{ID: point.ID.String(), Contract: d.Reference, Scope: d.Scope, Composition: string(d.Composition), Ordering: string(d.Ordering), Optional: d.Optional, Attributes: d.Applicability, Value: d.Value}
+	return protocol.PluginPoint{ID: point.ID.String(), Contract: d.Reference, Scope: d.Scope, Composition: d.Composition, Ordering: d.Ordering, Optional: d.Optional, Attributes: d.Applicability, Value: d.Value}
 }
 
 func presentPointValue(source plugin.ContributionSource, value framevalue.JSON) protocol.PluginPointValue {
@@ -121,7 +131,7 @@ func presentClientComponent(value plugin.ClientComponent) protocol.PluginClientC
 func (h *handler) presentContribution(source plugin.ContributionSource, value plugin.Contribution) protocol.PluginContribution {
 	config := value.Contract.Config()
 	return protocol.PluginContribution{
-		ID: value.ID.String(), Source: presentBindingSource(source), Composition: string(config.Composition), Scope: config.Scope,
+		ID: value.ID.String(), Source: presentBindingSource(source), Composition: config.Composition, Scope: config.Scope,
 		Roles: value.SelectionRoles(), Background: value.Background,
 		Requirements: presentAll(value.Requires, func(requirement plugin.Requirement) protocol.PluginRequirement {
 			return protocol.PluginRequirement{ID: requirement.ID.String(), Contract: requirement.Contract.Config().Reference, Optional: requirement.Optional}

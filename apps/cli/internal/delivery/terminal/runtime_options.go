@@ -272,7 +272,7 @@ func resolveApprovalRule(rules []protocol.Rule, identity string) (protocol.Rule,
 
 func approvalModeTitle[T ~string](mode T) string {
 	switch protocol.ApprovalMode(mode) {
-	case "plan":
+	case planMode:
 		return "Plan"
 	case protocol.ApprovalModeSafe:
 		return "Safe"

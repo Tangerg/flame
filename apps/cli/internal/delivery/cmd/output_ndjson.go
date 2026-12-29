@@ -35,6 +35,8 @@ type recordType string
 const (
 	recordResult      recordType = "result"
 	recordRunSnapshot recordType = "run.snapshot"
+	recordPreview     recordType = "session.preview"
+	recordPreviewEnd  recordType = "session.previewEnd"
 )
 
 type eventRecord struct {
@@ -147,11 +149,11 @@ type workJSON struct {
 
 func (n *ndjsonRenderer) Update(update conversation.SessionUpdate) error {
 	if update.Preview != nil && n.roots[update.Preview.RunID] == n.rootID {
-		n.err = writeJSONLine(n.out, eventRecord{Type: "session.preview", Preview: update.Preview})
+		n.err = writeJSONLine(n.out, eventRecord{Type: recordPreview, Preview: update.Preview})
 		return n.err
 	}
 	if update.PreviewEnd != nil {
-		n.err = writeJSONLine(n.out, eventRecord{Type: "session.previewEnd", End: update.PreviewEnd})
+		n.err = writeJSONLine(n.out, eventRecord{Type: recordPreviewEnd, End: update.PreviewEnd})
 		return n.err
 	}
 	if update.Snapshot == nil {

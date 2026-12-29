@@ -342,12 +342,12 @@ func (c *connector) open(ctx context.Context, in wire.OpenRequest) (nativeSessio
 func (c *connector) restore(ctx context.Context, link *agentLink, original nativeSession, known bool, mode string) (nativeSession, error) {
 	if mode == "" {
 		if link.capabilities.Load {
-			mode = "load"
+			mode = wire.ModeLoad
 		} else {
-			mode = "resume"
+			mode = wire.ModeResume
 		}
 	}
-	if !(mode == "load" && link.capabilities.Load || mode == "resume" && link.capabilities.Resume) {
+	if !(mode == wire.ModeLoad && link.capabilities.Load || mode == wire.ModeResume && link.capabilities.Resume) {
 		return nativeSession{}, refuse(sessionUnavailable, "the ACP agent did not advertise this restore operation")
 	}
 	key := acp.SessionID(original.NativeID)
@@ -363,7 +363,7 @@ func (c *connector) restore(ctx context.Context, link *agentLink, original nativ
 
 	var handle *acp.ClientSession
 	var err error
-	if mode == "load" {
+	if mode == wire.ModeLoad {
 		handle, _, err = link.conn.LoadSession(ctx, &acp.LoadSessionRequest{SessionID: key, Cwd: original.CWD, MCPServers: []acp.MCPServer{}})
 	} else {
 		handle, _, err = link.conn.ResumeSession(ctx, &acp.ResumeSessionRequest{SessionID: key, Cwd: original.CWD, MCPServers: []acp.MCPServer{}})
@@ -384,7 +384,7 @@ func (c *connector) restore(ctx context.Context, link *agentLink, original nativ
 		} else if err := c.registerSession(tx, restored); err != nil {
 			return err
 		}
-		if mode == "load" {
+		if mode == wire.ModeLoad {
 			if err := c.forgetHistory(tx, restored.ID); err != nil {
 				return err
 			}

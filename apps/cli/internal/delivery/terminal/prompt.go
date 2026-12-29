@@ -602,7 +602,7 @@ func (p *promptView) drawFooter(frame scene.Frame, title, position string, foote
 func (p *promptView) drawRunOptions(view grid.View, area image.Rectangle, label, model string) []footerControl {
 	style := p.theme.Muted
 	switch p.approvals.current.selected() {
-	case "plan", string(protocol.ApprovalModeAuto):
+	case planMode, string(protocol.ApprovalModeAuto):
 		style = p.theme.Accent
 	case string(protocol.ApprovalModeYolo):
 		style = p.theme.Warning

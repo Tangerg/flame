@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Flame Runtime Protocol wire types",
-  "protocolVersion": "flame.rpc.a9465b576fabe88079fee2d4a7375b42b7744a37c78680b5ccfb9cdd108048f3",
+  "protocolVersion": "flame.rpc.0c09e989ecf35e38ef533929528d0cbe7c0099f4cfa335fc2ceab48fa3557f2d",
   "$defs": {
     "AccessMode": {
       "type": "string",
@@ -1175,6 +1175,13 @@
         "before",
         "through",
         "latest"
+      ]
+    },
+    "BudgetAvailability": {
+      "type": "string",
+      "enum": [
+        "restricted",
+        "unavailable"
       ]
     },
     "CallOrigin": {
@@ -8240,7 +8247,7 @@
       "type": "object",
       "properties": {
         "availability": {
-          "type": "string"
+          "$ref": "#/$defs/BudgetAvailability"
         },
         "frameBytes": {
           "type": "integer"
@@ -9003,6 +9010,13 @@
         "release"
       ]
     },
+    "PluginAudience": {
+      "type": "string",
+      "enum": [
+        "host",
+        "professional"
+      ]
+    },
     "PluginBackend": {
       "type": "object",
       "properties": {
@@ -9223,6 +9237,14 @@
         "title"
       ]
     },
+    "PluginComposition": {
+      "type": "string",
+      "enum": [
+        "collection",
+        "selection",
+        "decoration"
+      ]
+    },
     "PluginContribution": {
       "type": "object",
       "properties": {
@@ -9230,7 +9252,7 @@
           "type": "boolean"
         },
         "composition": {
-          "type": "string"
+          "$ref": "#/$defs/PluginComposition"
         },
         "id": {
           "type": "string",
@@ -9271,6 +9293,13 @@
         "roles",
         "scope",
         "source"
+      ]
+    },
+    "PluginDelivery": {
+      "type": "string",
+      "enum": [
+        "single",
+        "stream"
       ]
     },
     "PluginFailure": {
@@ -9521,19 +9550,19 @@
       "type": "object",
       "properties": {
         "audience": {
-          "type": "string"
+          "$ref": "#/$defs/PluginAudience"
         },
         "delivery": {
-          "type": "string"
+          "$ref": "#/$defs/PluginDelivery"
         },
         "kind": {
-          "type": "string"
+          "$ref": "#/$defs/PluginMethodKind"
         },
         "name": {
           "type": "string"
         },
         "resume": {
-          "type": "string"
+          "$ref": "#/$defs/PluginResume"
         },
         "target": {
           "type": "string"
@@ -9549,11 +9578,18 @@
         "target"
       ]
     },
+    "PluginMethodKind": {
+      "type": "string",
+      "enum": [
+        "query",
+        "command"
+      ]
+    },
     "PluginOperation": {
       "type": "object",
       "properties": {
         "audience": {
-          "type": "string"
+          "$ref": "#/$defs/PluginAudience"
         },
         "budget": {
           "$ref": "#/$defs/OperationBudget"
@@ -9562,16 +9598,16 @@
           "type": "boolean"
         },
         "delivery": {
-          "type": "string"
+          "$ref": "#/$defs/PluginDelivery"
         },
         "kind": {
-          "type": "string"
+          "$ref": "#/$defs/PluginMethodKind"
         },
         "name": {
           "type": "string"
         },
         "resume": {
-          "type": "string"
+          "$ref": "#/$defs/PluginResume"
         },
         "target": {
           "type": "string"
@@ -9604,7 +9640,7 @@
       "properties": {
         "attributes": {},
         "composition": {
-          "type": "string"
+          "$ref": "#/$defs/PluginComposition"
         },
         "contract": {
           "type": "string",
@@ -9618,7 +9654,7 @@
           "type": "boolean"
         },
         "ordering": {
-          "type": "string"
+          "$ref": "#/$defs/PointOrdering"
         },
         "scope": {
           "type": "string"
@@ -9765,7 +9801,7 @@
           "$ref": "#/$defs/FailureData"
         },
         "kind": {
-          "type": "string"
+          "$ref": "#/$defs/PluginMethodKind"
         },
         "value": {
           "$ref": "#/$defs/PluginOutput"
@@ -9867,6 +9903,13 @@
         "contract",
         "id",
         "optional"
+      ]
+    },
+    "PluginResume": {
+      "type": "string",
+      "enum": [
+        "none",
+        "snapshot"
       ]
     },
     "PluginSkill": {
@@ -10490,6 +10533,13 @@
       "enum": [
         "dark",
         "light"
+      ]
+    },
+    "PointOrdering": {
+      "type": "string",
+      "enum": [
+        "canonicalKeys",
+        "explicitList"
       ]
     },
     "PointResult": {

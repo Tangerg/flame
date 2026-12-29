@@ -10,6 +10,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/delivery/dispatch"
+	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	"github.com/Tangerg/flame/sdk/go/wiregen"
@@ -400,6 +401,8 @@ func defName(t reflect.Type) string {
 	switch t {
 	case reflect.TypeFor[runoutcome.Kind]():
 		return "RunOutcomeType"
+	case reflect.TypeFor[plugincontract.Composition]():
+		return "PluginComposition"
 	}
 	genericName, arguments, generic := strings.Cut(t.Name(), "[")
 	if !generic {

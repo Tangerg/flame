@@ -203,7 +203,7 @@ func (v View) Action(id string) (protocol.PluginTerminalAction, bool) {
 
 func (v View) Mutates(action protocol.PluginTerminalAction) bool {
 	return slices.ContainsFunc(v.Contribution.Operations, func(operation protocol.PluginMethod) bool {
-		return operation.Name == action.Method && operation.Kind == "command"
+		return operation.Name == action.Method && operation.Kind == protocol.PluginCommand
 	})
 }
 

@@ -85,7 +85,7 @@ func (h *handler) PreviewHistory(ctx context.Context, in protocol.HistoryProposa
 		return nil, err
 	}
 	if len(roots) > maxInlineWindowBytes {
-		manifest, err := h.publishSessionContent(ctx, in.SessionKey, "result", "affected-roots.json", "application/json", roots)
+		manifest, err := h.publishSessionContent(ctx, in.SessionKey, protocol.ContentResult, "affected-roots.json", "application/json", roots)
 		if err != nil {
 			return nil, err
 		}
@@ -115,7 +115,7 @@ func (h *handler) previewForkTree(ctx context.Context, intent *historyIntent) (*
 	if err != nil {
 		return nil, historyError(err)
 	}
-	patch, err := h.publishSessionContent(ctx, intent.Proposal.SessionKey, "result", "worktree.patch", "text/x-diff", []byte(tree.Patch))
+	patch, err := h.publishSessionContent(ctx, intent.Proposal.SessionKey, protocol.ContentResult, "worktree.patch", "text/x-diff", []byte(tree.Patch))
 	if err != nil {
 		return nil, err
 	}

@@ -9,7 +9,7 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "flame.rpc.a9465b576fabe88079fee2d4a7375b42b7744a37c78680b5ccfb9cdd108048f3";
+export const PROTOCOL_VERSION = "flame.rpc.0c09e989ecf35e38ef533929528d0cbe7c0099f4cfa335fc2ceab48fa3557f2d";
 
 // The maximum length of one opaque pagination cursor on the public wire.
 export const MAXIMUM_PAGINATION_CURSOR_CHARACTERS = 65536;
@@ -652,6 +652,8 @@ export interface Boundary {
 }
 
 export type BoundaryPosition = "beginning" | "before" | "through" | "latest";
+
+export type BudgetAvailability = "restricted" | "unavailable";
 
 export type CallOrigin = "human" | "model" | "automatic";
 
@@ -1919,7 +1921,7 @@ export interface OpenRealmRequest {
 }
 
 export interface OperationBudget {
-  availability: string;
+  availability: BudgetAvailability;
   frameBytes: number;
   reason?: string;
   requestBytes: number;
@@ -2044,6 +2046,8 @@ export interface PluginAssetRequest {
   release: string;
 }
 
+export type PluginAudience = "host" | "professional";
+
 export interface PluginBackend {
   args: string[];
   entry: string;
@@ -2109,9 +2113,11 @@ export interface PluginClientComponent {
   toolCategory?: ToolCategory;
 }
 
+export type PluginComposition = "collection" | "selection" | "decoration";
+
 export interface PluginContribution {
   background: boolean;
-  composition: string;
+  composition: PluginComposition;
   id: string;
   operations: PluginMethod[];
   requirements: PluginRequirement[];
@@ -2119,6 +2125,8 @@ export interface PluginContribution {
   scope: string;
   source: Source;
 }
+
+export type PluginDelivery = "single" | "stream";
 
 export interface PluginFailure {
   code: string;
@@ -2181,22 +2189,24 @@ export interface PluginLocaleCatalog {
 export type PluginManagement = "manual" | "distribution";
 
 export interface PluginMethod {
-  audience: string;
-  delivery: string;
-  kind: string;
+  audience: PluginAudience;
+  delivery: PluginDelivery;
+  kind: PluginMethodKind;
   name: string;
-  resume: string;
+  resume: PluginResume;
   target: string;
 }
 
+export type PluginMethodKind = "query" | "command";
+
 export interface PluginOperation {
-  audience: string;
+  audience: PluginAudience;
   budget: OperationBudget;
   callable: boolean;
-  delivery: string;
-  kind: string;
+  delivery: PluginDelivery;
+  kind: PluginMethodKind;
   name: string;
-  resume: string;
+  resume: PluginResume;
   target: string;
 }
 
@@ -2206,11 +2216,11 @@ export interface PluginOutput {
 
 export interface PluginPoint {
   attributes: unknown;
-  composition: string;
+  composition: PluginComposition;
   contract: string;
   id: string;
   optional: boolean;
-  ordering: string;
+  ordering: PointOrdering;
   scope: string;
   value: unknown;
 }
@@ -2236,7 +2246,7 @@ export type PluginRendererSelector =
 export interface PluginReply {
   decision?: CommandDecision;
   failure?: FailureData;
-  kind: string;
+  kind: PluginMethodKind;
   value?: PluginOutput;
 }
 
@@ -2245,6 +2255,8 @@ export interface PluginRequirement {
   id: string;
   optional: boolean;
 }
+
+export type PluginResume = "none" | "snapshot";
 
 export interface PluginSkill {
   description: string;
@@ -2338,6 +2350,8 @@ export interface PluginThemeColors {
 }
 
 export type PluginThemeScheme = "dark" | "light";
+
+export type PointOrdering = "canonicalKeys" | "explicitList";
 
 export interface PointResult {
   matches: PluginPointValue[];
@@ -3726,6 +3740,7 @@ export const WIRE_ENUMS = {
   BlockKind: ["text", "image", "attachment", "link", "excerpt", "restricted"],
   BodyState: ["included", "pending", "redacted", "expired", "notRequested"],
   BoundaryPosition: ["beginning", "before", "through", "latest"],
+  BudgetAvailability: ["restricted", "unavailable"],
   CallOrigin: ["human", "model", "automatic"],
   CancellationState: ["requested", "alreadyEnded"],
   ChangeKind: ["added", "modified", "deleted", "renamed", "untracked", "conflict"],
@@ -3782,14 +3797,20 @@ export const WIRE_ENUMS = {
   PackageSourceKind: ["catalog", "upload"],
   PartialReason: ["budget", "skipped"],
   PlanStatus: ["pending", "in_progress", "completed"],
+  PluginAudience: ["host", "professional"],
   PluginBackendRuntime: ["native", "node"],
   PluginBrowserContractKind: ["service", "point", "event"],
   PluginBrowserContractMode: ["native", "portable"],
+  PluginComposition: ["collection", "selection", "decoration"],
+  PluginDelivery: ["single", "stream"],
   PluginInputStateType: ["unset", "configured", "value"],
   PluginManagement: ["manual", "distribution"],
+  PluginMethodKind: ["query", "command"],
   PluginPresentation: ["admitted", "withheld"],
   PluginRealization: ["available", "unavailable", "unsupported"],
+  PluginResume: ["none", "snapshot"],
   PluginThemeScheme: ["dark", "light"],
+  PointOrdering: ["canonicalKeys", "explicitList"],
   PreviewChannel: ["text", "output"],
   PreviewEndReason: ["settled", "discarded"],
   ProbeState: ["reachable", "notConfigured", "invalidCredentials", "timedOut", "failed"],

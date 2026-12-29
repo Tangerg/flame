@@ -25,6 +25,17 @@ type usageSource interface {
 	Visit(context.Context, identity.SessionID, time.Time, time.Time, func(modelcall.Record) error) error
 }
 
+type UsageDimension string
+
+const (
+	UsageDay      UsageDimension = "day"
+	UsageProvider UsageDimension = "provider"
+	UsageModel    UsageDimension = "model"
+	UsageUse      UsageDimension = "use"
+	UsageSession  UsageDimension = "session"
+	UsageProject  UsageDimension = "project"
+)
+
 type UsageFilter struct {
 	SessionID       identity.SessionID
 	ProjectID       identity.ProjectID
@@ -32,7 +43,7 @@ type UsageFilter struct {
 	Provider, Model string
 	From, Until     time.Time
 	Zone            string
-	GroupBy         []string
+	GroupBy         []UsageDimension
 }
 
 type UsageKey struct {
@@ -52,25 +63,27 @@ func (f UsageFilter) includes(call modelcall.Record) bool {
 		(f.Model == "" || call.Model() == f.Model)
 }
 
-func (f UsageFilter) key(call modelcall.Record, zone *time.Location) UsageKey {
+func (f UsageFilter) key(call modelcall.Record, zone *time.Location) (UsageKey, error) {
 	var key UsageKey
-	for _, dim := range f.GroupBy {
-		switch dim {
-		case "day":
+	for _, dimension := range f.GroupBy {
+		switch dimension {
+		case UsageDay:
 			key.Day = call.StartedAt.In(zone).Format(time.DateOnly)
-		case "provider":
+		case UsageProvider:
 			key.Provider = call.Selection.Provider()
-		case "model":
+		case UsageModel:
 			key.Model = call.Model()
-		case "use":
+		case UsageUse:
 			key.Use = string(call.Use)
-		case "session":
+		case UsageSession:
 			key.SessionID = call.SessionID.String()
-		case "project":
+		case UsageProject:
 			key.ProjectID = call.ProjectID.String()
+		default:
+			return key, fmt.Errorf("sessions: unknown usage dimension %q", dimension)
 		}
 	}
-	return key
+	return key, nil
 }
 
 type UsageBucket struct {
@@ -117,7 +130,9 @@ func (r *UsageReporter) Report(ctx context.Context, f UsageFilter, limit int, cu
 		return report, ErrUsageRange
 	}
 	filters := []string{f.SessionID.String(), f.ProjectID.String(), f.RunID.String(), f.Provider, f.Model, f.From.UTC().Format(time.RFC3339Nano), f.Until.UTC().Format(time.RFC3339Nano), f.Zone}
-	filters = append(filters, f.GroupBy...)
+	for _, dimension := range f.GroupBy {
+		filters = append(filters, string(dimension))
+	}
 	key, err := pagination.Decode(cursor, namespace, filters)
 	if err != nil {
 		return report, err
@@ -163,7 +178,10 @@ func (r *UsageReporter) Report(ctx context.Context, f UsageFilter, limit int, cu
 			return err
 		}
 		fmt.Fprintf(digest, "%s:%s\n", call.ID, call.State)
-		k := f.key(call, zone)
+		k, err := f.key(call, zone)
+		if err != nil {
+			return err
+		}
 		groups[k], err = groups[k].Add(call.Result)
 		return err
 	})

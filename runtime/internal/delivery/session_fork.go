@@ -100,7 +100,7 @@ func encodeFork(tx context.Context, content operation.ContentStore, result sessi
 	if err != nil {
 		return nil, err
 	}
-	mapping, err := publishFor(tx, content, origin.Owner, protocol.SessionKey{SessionID: child.ID, HistoryID: child.HistoryID}, "result", "identities.json", "application/json", data, time.Now().UTC().Add(operation.StagingLifetime))
+	mapping, err := publishFor(tx, content, origin.Owner, protocol.SessionKey{SessionID: child.ID, HistoryID: child.HistoryID}, protocol.ContentResult, "identities.json", "application/json", data, time.Now().UTC().Add(operation.StagingLifetime))
 	if err != nil {
 		return nil, err
 	}

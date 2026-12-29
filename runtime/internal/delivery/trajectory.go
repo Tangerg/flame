@@ -42,7 +42,7 @@ func (h *handler) ListTrajectory(ctx context.Context, in protocol.ListTrajectory
 	if err != nil {
 		return nil, wirePageError(err)
 	}
-	f := sessions.TrajectoryFilter{SessionID: id, HistoryID: in.HistoryID, RunID: runID, IncludeChildren: in.IncludeChildren, ItemID: item, Kind: in.Kind}
+	f := sessions.TrajectoryFilter{SessionID: id, HistoryID: in.HistoryID, RunID: runID, IncludeChildren: in.IncludeChildren, ItemID: item, Kind: sessions.TrajectoryKind(in.Kind)}
 	if in.Cursor != "" {
 		if err := h.Queries.CheckTrajectory(ctx, f); err != nil {
 			return nil, wireItemScopeError(err)
@@ -134,9 +134,10 @@ func (h *handler) trajectory(ctx context.Context, f sessions.TrajectoryFilter, e
 				}
 				for _, attempt := range tools[item.ID] {
 					id := protocol.ContentDigest([]byte(attempt.CallID + "\x00" + attempt.SegmentID.String()))
-					out.Entries = append(out.Entries, protocol.Trace{ID: "toolAttempt:" + id, Kind: "toolAttempt", SessionID: out.SessionID, RunID: row.RunID, ItemID: item.ID, OccurredAt: attempt.StartedAt, Summary: string(attempt.State), Evidence: row.Evidence})
+					kind := string(sessions.TrajectoryKindToolAttempt)
+					out.Entries = append(out.Entries, protocol.Trace{ID: kind + ":" + id, Kind: kind, SessionID: out.SessionID, RunID: row.RunID, ItemID: item.ID, OccurredAt: attempt.StartedAt, Summary: string(attempt.State), Evidence: row.Evidence})
 				}
-				if f.Kind == "toolAttempt" {
+				if f.Kind == sessions.TrajectoryKindToolAttempt {
 					continue
 				}
 				if export {

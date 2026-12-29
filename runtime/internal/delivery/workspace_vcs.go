@@ -226,7 +226,7 @@ func (h *handler) GetDiff(ctx context.Context, in protocol.GetDiffRequest) (*pro
 		return nil, err
 	}
 	if len(data) > maxInlineWindowBytes {
-		manifest, err := h.publishContent(ctx, "result", "diff.json", "application/json", data)
+		manifest, err := h.publishContent(ctx, protocol.ContentResult, "diff.json", "application/json", data)
 		if err != nil {
 			return nil, err
 		}

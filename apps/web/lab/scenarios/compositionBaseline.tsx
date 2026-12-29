@@ -4,7 +4,11 @@ import * as stylex from "@stylexjs/stylex";
 import { ScrollArea } from "@/ui/index";
 import { AgentWorkspaceView } from "@/ui/agent/index";
 import { type WorkbenchContext } from "@flame/component-sdk";
-import { type PluginClientComponent } from "@flame/runtime-client/wire";
+import type {
+  PluginClientComponent,
+  PluginComposition,
+  PointOrdering,
+} from "@flame/runtime-client/wire";
 import { definePlugin, type ContributionScope } from "@/extensions/definePlugin";
 import { loadPluginsForTest } from "@/test/kernel";
 import { DATA_PROVIDER } from "@/extensions/dataProvider";
@@ -51,10 +55,10 @@ export async function createCompositionFixture(
         {
           id: "frames",
           contract: frames.reference,
-          composition: frames.composition,
+          composition: frames.composition as PluginComposition,
           scope: frames.scope,
           optional: frames.optional,
-          ordering: frames.ordering,
+          ordering: frames.ordering as PointOrdering,
           value: frames.value,
           attributes: frames.applicability,
         },

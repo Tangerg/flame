@@ -174,6 +174,7 @@ const (
 	skillSourceLoad         skillSourceOperation = "load"
 	skillSourceLookup       skillSourceOperation = "lookup"
 	skillSourceOpenResource skillSourceOperation = "open resource"
+	skillSourceReadResource skillSourceOperation = "read resource"
 	skillSourceSelect       skillSourceOperation = "select"
 )
 
@@ -193,7 +194,7 @@ type boundedSkillResource struct {
 }
 
 func (b *boundedSkillResource) Read(buffer []byte) (int, error) {
-	if err := skillSourceContextError(b.ctx, "read resource"); err != nil {
+	if err := skillSourceContextError(b.ctx, skillSourceReadResource); err != nil {
 		return 0, err
 	}
 	remaining := int64(skills.MaxSkillResourceBytes) - b.read
@@ -210,7 +211,7 @@ func (b *boundedSkillResource) Read(buffer []byte) (int, error) {
 		read = int(remaining)
 		err = errors.Join(err, b.tooLarge())
 	}
-	if cancelErr := skillSourceContextError(b.ctx, "read resource"); cancelErr != nil {
+	if cancelErr := skillSourceContextError(b.ctx, skillSourceReadResource); cancelErr != nil {
 		err = errors.Join(err, cancelErr)
 	}
 	return read, err

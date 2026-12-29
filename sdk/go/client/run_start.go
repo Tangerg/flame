@@ -27,7 +27,7 @@ func (c *Client) StartCaptured(ctx context.Context, options protocol.CommandOpti
 	}
 	var sessionID, runID string
 	switch lookup.State {
-	case "absent":
+	case protocol.LookupAbsent:
 		request, err := prepare()
 		if err != nil {
 			return result, err

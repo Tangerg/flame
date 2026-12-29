@@ -68,7 +68,7 @@ func openingDraft(draft protocol.RestoredDraft) (authoring.Message, error) {
 			message.Text += part.Label + " " + part.URL
 		case protocol.BlockImage, protocol.BlockAttachment:
 			c := part.Content
-			if c == nil || c.Purpose != "draft" {
+			if c == nil || c.Purpose != protocol.ContentDraft {
 				return authoring.Message{}, runtimeContractViolation("rollback attachment has no draft authority")
 			}
 			size, err := strconv.ParseInt(c.Bytes, 10, 64)

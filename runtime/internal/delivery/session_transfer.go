@@ -76,7 +76,7 @@ func (h *handler) exportTrajectory(ctx context.Context, id identity.SessionID, i
 	if err != nil {
 		return err
 	}
-	out.purpose, out.name, out.media, out.data = "trajectory", in.SessionID+".trajectory.json", "application/json", data
+	out.purpose, out.name, out.media, out.data = protocol.ContentTrajectory, in.SessionID+".trajectory.json", "application/json", data
 	return nil
 }
 
@@ -105,7 +105,7 @@ func (h *handler) exportSession(ctx context.Context, id identity.SessionID, in p
 		if _, err := decodeArchive(portable, snapshot.Info.Session.Workspace()); err != nil {
 			return archiveFailure(portable.Revision, err)
 		}
-		out.purpose, out.name, out.media, out.data = "archive", in.SessionID+".flame.json", "application/json", data
+		out.purpose, out.name, out.media, out.data = protocol.ContentArchive, in.SessionID+".flame.json", "application/json", data
 		return nil
 	}
 	document, err := h.PluginCalls.RenderSessionMarkdown(ctx, id, data)

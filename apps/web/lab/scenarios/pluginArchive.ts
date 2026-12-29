@@ -9,6 +9,7 @@ import type {
   PackageSource,
   PluginBackend,
   PluginClientComponent,
+  PluginComposition,
   PluginInput,
   PluginInputState,
   PluginInstallation,
@@ -61,7 +62,7 @@ const labelled = (name: string, declared: Partial<PluginLabel>): PluginLabel => 
 });
 
 interface Contract {
-  readonly composition: string;
+  readonly composition: PluginComposition;
   readonly reference: string;
   readonly scope: string;
 }

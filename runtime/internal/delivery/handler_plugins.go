@@ -124,7 +124,7 @@ func (h *handler) packageInput(ctx context.Context, in protocol.PackageSource) (
 		if err != nil {
 			return input, err
 		}
-		if content.Purpose != "package" || content.SHA256 != in.SHA256 {
+		if content.Purpose != string(protocol.ContentPackage) || content.SHA256 != in.SHA256 {
 			return input, protocol.ErrPackageInvalid
 		}
 		input.Archive = content.Data

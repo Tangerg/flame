@@ -64,6 +64,7 @@ export type {
   CommandDecision,
   FailureData,
   PluginFailure,
+  PluginComposition,
   CommandLookup,
   CommandBody,
   GetCommandRequest,
@@ -248,7 +249,6 @@ export {
   pluginContract,
   pluginMethod,
   INSTALLATION_SCOPE,
-  type PluginComposition,
 } from "./request";
 export { RUNTIME_WATCH_METHOD } from "./transport";
 export type {

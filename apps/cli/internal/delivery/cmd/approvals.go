@@ -63,6 +63,13 @@ func newApprovalsCommand(provider runtimeProvider) *cobra.Command {
 	return command
 }
 
+// Plan mode belongs to one session, so its two words stand beside the approval
+// modes the protocol defines for the whole Runtime.
+const (
+	planMode    = "plan"
+	defaultMode = "default"
+)
+
 func newApprovalModeCommand(provider runtimeProvider) *cobra.Command {
 	var sessionID string
 	var asJSON, yes bool
@@ -72,7 +79,7 @@ func newApprovalModeCommand(provider runtimeProvider) *cobra.Command {
 		Args: cobra.MaximumNArgs(1), SilenceUsage: true,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			session := cmd.Flags().Changed(sessionFlag)
-			planChange := len(args) > 0 && (args[0] == "plan" || args[0] == "default")
+			planChange := len(args) > 0 && (args[0] == planMode || args[0] == defaultMode)
 			if planChange && (!session || strings.TrimSpace(sessionID) == "") {
 				return errors.New("plan and default require --session")
 			}
@@ -93,7 +100,7 @@ func newApprovalModeCommand(provider runtimeProvider) *cobra.Command {
 					return about("session", sessionID, err)
 				}
 				if planChange {
-					result, err = runtime.SetPlanMode(cmd.Context(), protocol.SetPlanModeRequest{SessionID: sessionID, Version: result.Version, Enabled: args[0] == "plan"})
+					result, err = runtime.SetPlanMode(cmd.Context(), protocol.SetPlanModeRequest{SessionID: sessionID, Version: result.Version, Enabled: args[0] == planMode})
 					if err != nil {
 						return about("session", sessionID, err)
 					}
@@ -103,7 +110,7 @@ func newApprovalModeCommand(provider runtimeProvider) *cobra.Command {
 				}
 				mode := string(result.Base)
 				if result.PlanOnly {
-					mode = "plan"
+					mode = planMode
 				}
 				_, err = fmt.Fprintln(out, mode)
 				return err

@@ -56,7 +56,7 @@ func (h *handler) readItemContent(ctx context.Context, ref string) (operation.St
 	if err != nil {
 		return empty, ErrContentGone
 	}
-	value := operation.StagedContent{Ref: ref, Purpose: "result", SHA256: source.Digest}
+	value := operation.StagedContent{Ref: ref, Purpose: string(protocol.ContentResult), SHA256: source.Digest}
 	item, found, err := h.Queries.Item(ctx, id, source.HistoryID, itemID)
 	if err != nil && !errors.Is(err, sessions.ErrItemNotCommitted) {
 		if errors.Is(err, session.ErrNotFound) || errors.Is(err, sessions.ErrHistoryChanged) {
@@ -91,7 +91,7 @@ func (h *handler) readItemContent(ctx context.Context, ref string) (operation.St
 		if block.Kind != transcript.ImageContent && block.Kind != transcript.AttachmentContent {
 			return empty, ErrContentGone
 		}
-		value.Purpose = "attachment"
+		value.Purpose = string(protocol.ContentAttachment)
 		value.Data, value.MediaType, value.Name = block.Bytes, block.MediaType, block.Name
 	case found && source.Part == toolResultPart:
 		call, ok := item.ToolCall()

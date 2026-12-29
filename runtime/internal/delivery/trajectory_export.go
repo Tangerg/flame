@@ -22,7 +22,7 @@ func (b *archiveBlobs) reference(_ context.Context, _ protocol.SessionKey, _ str
 	ref := b.add(data, media)
 	ref.Name = name
 	if part >= 0 {
-		ref.Purpose = "attachment"
+		ref.Purpose = protocol.ContentAttachment
 	}
 	return &ref, nil
 }
@@ -36,7 +36,7 @@ func (b *archiveBlobs) add(data []byte, media string) protocol.Content {
 		b.values = append(b.values, protocol.ArchiveBlob{SHA256: sha, Bytes: size, MediaType: media, Data: data})
 		b.captured[sha] = true
 	}
-	return protocol.Content{Ref: sha, Purpose: "result", SHA256: sha, Bytes: size, MediaType: media}
+	return protocol.Content{Ref: sha, Purpose: protocol.ContentResult, SHA256: sha, Bytes: size, MediaType: media}
 }
 
 type encodedSizeLimit struct {

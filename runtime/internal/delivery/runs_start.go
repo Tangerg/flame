@@ -161,7 +161,7 @@ func (h *handler) decodeRunInput(ctx context.Context, blocks []protocol.InputBlo
 				return nil, err
 			}
 			bytes += int64(len(value.Data))
-			if value.Purpose != "attachment" || value.SHA256 != block.SHA256 || bytes > UploadLimit("attachment") {
+			if value.Purpose != string(protocol.ContentAttachment) || value.SHA256 != block.SHA256 || bytes > UploadLimit(protocol.ContentAttachment) {
 				return nil, protocol.ErrInputInvalid
 			}
 			kind := transcript.AttachmentContent

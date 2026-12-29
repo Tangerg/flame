@@ -16,6 +16,8 @@ const (
 	TrajectoryKindRun       TrajectoryKind = "run"
 	TrajectoryKindModelCall TrajectoryKind = "modelCall"
 	TrajectoryKindItem      TrajectoryKind = "item"
+	// An Item stands for the attempts to run its tool.
+	TrajectoryKindToolAttempt TrajectoryKind = "toolAttempt"
 )
 
 type TrajectoryEntry interface {
@@ -60,7 +62,7 @@ type TrajectoryFilter struct {
 	IncludeChildren bool
 	RootsOnly       bool
 	ItemID          identity.ItemID
-	Kind            string
+	Kind            TrajectoryKind
 }
 type TrajectoryBatch struct {
 	Entries     []TrajectoryEntry
@@ -104,7 +106,7 @@ func (c *QueryCoordinator) WalkTrajectory(ctx context.Context, f TrajectoryFilte
 			return err
 		}
 		batch := TrajectoryBatch{Annotations: notes}
-		if f.Kind == "" || f.Kind == "toolAttempt" {
+		if f.Kind == "" || f.Kind == TrajectoryKindToolAttempt {
 			batch.Tools, err = c.toolAttempts.ListSession(tx, f.SessionID)
 			if err != nil {
 				return err

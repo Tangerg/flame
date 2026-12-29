@@ -13,6 +13,13 @@ import (
 	"github.com/Tangerg/oolong/ui/core/text"
 )
 
+// Plan mode belongs to one session, so its two words stand beside the approval
+// modes the protocol defines for the whole Runtime.
+const (
+	planMode    = "plan"
+	defaultMode = "default"
+)
+
 type approvalModes struct {
 	defaults protocol.Policy
 	session  protocol.EffectiveMode
@@ -32,7 +39,7 @@ func readApprovalModes(ctx context.Context, service ApprovalPolicy, sessionID st
 
 func (m approvalModes) selected() string {
 	if m.session.PlanOnly {
-		return "plan"
+		return planMode
 	}
 	return string(m.session.Base)
 }
@@ -77,7 +84,7 @@ func newApprovalScreens(host screenHost, service ApprovalPolicy, busy func() boo
 				return ""
 			},
 			choose: func(choice approvalModeChoice) {
-				if choice.mode == "plan" {
+				if choice.mode == planMode {
 					p.confirmPlanMode(!p.current.session.PlanOnly)
 					return
 				}
@@ -139,7 +146,7 @@ func (s *approvalScreens) choices() []approvalModeChoice {
 		} else if s.current.session.PlanOnly {
 			detail = "Leave Plan and follow the default, " + approvalModeTitle(s.current.defaults.Mode)
 		}
-		items = append(items, approvalModeChoice{mode: "plan", detail: detail})
+		items = append(items, approvalModeChoice{mode: planMode, detail: detail})
 	}
 	return items
 }
@@ -177,11 +184,11 @@ func (s *approvalScreens) ChooseApprovalMode(name string) error {
 		s.refresh()
 		return errors.New("approval modes unavailable, use /mode to reload")
 	}
-	if name == "plan" || name == "default" {
+	if name == planMode || name == defaultMode {
 		if !s.service.SupportsFeature(protocol.FeaturePlan) {
 			return errors.New("plan mode is unavailable")
 		}
-		s.confirmPlanMode(name != "default")
+		s.confirmPlanMode(name == planMode)
 		return nil
 	}
 	for _, choice := range s.choices() {

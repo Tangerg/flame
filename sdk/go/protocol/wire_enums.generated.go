@@ -116,6 +116,13 @@ func (BoundaryPosition) wireEnumValues() []string {
 	}
 }
 
+func (BudgetAvailability) wireEnumValues() []string {
+	return []string{
+		string(BudgetRestricted),
+		string(BudgetUnavailable),
+	}
+}
+
 func (CallOrigin) wireEnumValues() []string {
 	return []string{
 		string(CallOriginHuman),
@@ -557,10 +564,24 @@ func (PlanStatus) wireEnumValues() []string {
 	}
 }
 
+func (PluginAudience) wireEnumValues() []string {
+	return []string{
+		string(PluginAudienceHost),
+		string(PluginAudienceProfessional),
+	}
+}
+
 func (PluginBackendRuntime) wireEnumValues() []string {
 	return []string{
 		string(PluginBackendNative),
 		string(PluginBackendNode),
+	}
+}
+
+func (PluginDelivery) wireEnumValues() []string {
+	return []string{
+		string(PluginDeliverySingle),
+		string(PluginDeliveryStream),
 	}
 }
 
@@ -579,6 +600,13 @@ func (PluginManagement) wireEnumValues() []string {
 	}
 }
 
+func (PluginMethodKind) wireEnumValues() []string {
+	return []string{
+		string(PluginQuery),
+		string(PluginCommand),
+	}
+}
+
 func (PluginPresentation) wireEnumValues() []string {
 	return []string{
 		string(PluginPresentationAdmitted),
@@ -591,6 +619,13 @@ func (PluginRealization) wireEnumValues() []string {
 		string(PluginRealizationAvailable),
 		string(PluginRealizationUnavailable),
 		string(PluginRealizationUnsupported),
+	}
+}
+
+func (PluginResume) wireEnumValues() []string {
+	return []string{
+		string(PluginResumeNone),
+		string(PluginResumeSnapshot),
 	}
 }
 

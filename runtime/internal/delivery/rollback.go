@@ -97,7 +97,7 @@ func encodeRollback(tx context.Context, content operation.ContentStore, owner st
 		now := time.Now().UTC().Truncate(time.Millisecond)
 		expires := now.Add(draftLifetime)
 		project := itemProjection{reference: func(ctx context.Context, _ protocol.SessionKey, _ string, _ int, data []byte, media, name string) (*protocol.Content, error) {
-			ref, err := publishFor(ctx, content, owner, source, "draft", name, media, data, expires)
+			ref, err := publishFor(ctx, content, owner, source, protocol.ContentDraft, name, media, data, expires)
 			return &ref, err
 		}}
 		blocks, err := project.blocks(tx, protocol.SessionKey{}, opening.ItemID.String(), opening.Blocks)
@@ -129,7 +129,7 @@ func encodeRollback(tx context.Context, content operation.ContentStore, owner st
 	return encodeAtomicResult(method, out)
 }
 
-const draftPurpose = "private.draft"
+const draftPurpose = privatePurpose + "draft"
 
 func discloseDraft(ctx context.Context, store operation.ContentStore, result *protocol.RollbackResult) error {
 	draft := result.Draft

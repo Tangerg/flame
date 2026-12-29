@@ -53,6 +53,7 @@ export type WireTypeName =
   | "BodyState"
   | "Boundary"
   | "BoundaryPosition"
+  | "BudgetAvailability"
   | "CallOrigin"
   | "CallPluginRequest"
   | "CancelRunRequest"
@@ -300,6 +301,7 @@ export type WireTypeName =
   | "PlanStatus"
   | "PlanStep"
   | "PluginAssetRequest"
+  | "PluginAudience"
   | "PluginBackend"
   | "PluginBackendRuntime"
   | "PluginBrowserAcquiredUse"
@@ -311,7 +313,9 @@ export type WireTypeName =
   | "PluginCallFailure"
   | "PluginChunk"
   | "PluginClientComponent"
+  | "PluginComposition"
   | "PluginContribution"
+  | "PluginDelivery"
   | "PluginFailure"
   | "PluginInput"
   | "PluginInputState"
@@ -322,6 +326,7 @@ export type WireTypeName =
   | "PluginLocaleCatalog"
   | "PluginManagement"
   | "PluginMethod"
+  | "PluginMethodKind"
   | "PluginOperation"
   | "PluginOutput"
   | "PluginPoint"
@@ -331,6 +336,7 @@ export type WireTypeName =
   | "PluginRendererSelector"
   | "PluginReply"
   | "PluginRequirement"
+  | "PluginResume"
   | "PluginSkill"
   | "PluginStart"
   | "PluginStreamEvent"
@@ -345,6 +351,7 @@ export type WireTypeName =
   | "PluginTheme"
   | "PluginThemeColors"
   | "PluginThemeScheme"
+  | "PointOrdering"
   | "PointResult"
   | "Policy"
   | "Preferences"
@@ -874,6 +881,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     ),
   ]),
   BoundaryPosition: enumOf(["beginning", "before", "through", "latest"]),
+  BudgetAvailability: enumOf(["restricted", "unavailable"]),
   CallOrigin: enumOf(["human", "model", "automatic"]),
   CallPluginRequest: allOf([
     object({
@@ -2978,7 +2986,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     resumeToken: allOf([text(), minLength(1)]),
   }, ["resumeToken"]),
   OperationBudget: object({
-    availability: text(),
+    availability: ref(() => CHECKS.BudgetAvailability),
     frameBytes: integer(),
     reason: text(),
     requestBytes: integer(),
@@ -3197,6 +3205,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     path: text(),
     release: allOf([text(), pattern("^[0-9a-f]{64}$")]),
   }, ["componentId", "installationId", "path", "release"]),
+  PluginAudience: enumOf(["host", "professional"]),
   PluginBackend: object({
     args: array(text()),
     entry: text(),
@@ -3251,9 +3260,10 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     title: text(),
     toolCategory: ref(() => CHECKS.ToolCategory),
   }, ["entry", "export", "id", "inlineResult", "localizedTitles", "placement", "resources", "scope", "title"]),
+  PluginComposition: enumOf(["collection", "selection", "decoration"]),
   PluginContribution: object({
     background: flag(),
-    composition: text(),
+    composition: ref(() => CHECKS.PluginComposition),
     id: allOf([text(), pattern("^[a-z][a-z0-9._-]{0,63}$")]),
     operations: array(ref(() => CHECKS.PluginMethod)),
     requirements: array(ref(() => CHECKS.PluginRequirement)),
@@ -3261,6 +3271,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     scope: text(),
     source: ref(() => CHECKS.Source),
   }, ["background", "composition", "id", "operations", "requirements", "roles", "scope", "source"]),
+  PluginDelivery: enumOf(["single", "stream"]),
   PluginFailure: object({
     code: allOf([text(), minLength(1), maxLength(256)]),
     message: text(),
@@ -3328,21 +3339,22 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   }, ["messages", "tag"]),
   PluginManagement: enumOf(["manual", "distribution"]),
   PluginMethod: object({
-    audience: text(),
-    delivery: text(),
-    kind: text(),
+    audience: ref(() => CHECKS.PluginAudience),
+    delivery: ref(() => CHECKS.PluginDelivery),
+    kind: ref(() => CHECKS.PluginMethodKind),
     name: text(),
-    resume: text(),
+    resume: ref(() => CHECKS.PluginResume),
     target: text(),
   }, ["audience", "delivery", "kind", "name", "resume", "target"]),
+  PluginMethodKind: enumOf(["query", "command"]),
   PluginOperation: object({
-    audience: text(),
+    audience: ref(() => CHECKS.PluginAudience),
     budget: ref(() => CHECKS.OperationBudget),
     callable: flag(),
-    delivery: text(),
-    kind: text(),
+    delivery: ref(() => CHECKS.PluginDelivery),
+    kind: ref(() => CHECKS.PluginMethodKind),
     name: text(),
-    resume: text(),
+    resume: ref(() => CHECKS.PluginResume),
     target: text(),
   }, ["audience", "budget", "callable", "delivery", "kind", "name", "resume", "target"]),
   PluginOutput: object({
@@ -3350,11 +3362,11 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   }, ["output"]),
   PluginPoint: object({
     attributes: anything(),
-    composition: text(),
+    composition: ref(() => CHECKS.PluginComposition),
     contract: allOf([text(), minLength(1)]),
     id: allOf([text(), pattern("^[a-z][a-z0-9._-]{0,63}$")]),
     optional: flag(),
-    ordering: text(),
+    ordering: ref(() => CHECKS.PointOrdering),
     scope: text(),
     value: anything(),
   }, ["attributes", "composition", "contract", "id", "optional", "ordering", "scope", "value"]),
@@ -3399,7 +3411,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     object({
       decision: ref(() => CHECKS.CommandDecision),
       failure: ref(() => CHECKS.FailureData),
-      kind: text(),
+      kind: ref(() => CHECKS.PluginMethodKind),
       value: ref(() => CHECKS.PluginOutput),
     }, ["kind"]),
     anyOf([fields({}, ["value"]), fields({}, ["failure"]), fields({}, ["decision"])]),
@@ -3432,6 +3444,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     id: allOf([text(), pattern("^[a-z][a-z0-9._-]{0,63}$")]),
     optional: flag(),
   }, ["contract", "id", "optional"]),
+  PluginResume: enumOf(["none", "snapshot"]),
   PluginSkill: object({
     description: text(),
     name: text(),
@@ -3639,6 +3652,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     muted: allOf([text(), pattern("^#[0-9a-fA-F]{6}$")]),
   }, []),
   PluginThemeScheme: enumOf(["dark", "light"]),
+  PointOrdering: enumOf(["canonicalKeys", "explicitList"]),
   PointResult: object({
     matches: array(ref(() => CHECKS.PluginPointValue)),
     version: text(),

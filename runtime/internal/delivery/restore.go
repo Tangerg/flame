@@ -56,7 +56,7 @@ func (h *handler) restoreSnapshot(ctx context.Context, in protocol.PreviewRestor
 	if err != nil {
 		return zero, err
 	}
-	if stored.Purpose != "restore" || stored.SHA256 != in.SHA256 || protocol.ContentDigest(stored.Data) != in.SHA256 {
+	if stored.Purpose != string(protocol.ContentRestore) || stored.SHA256 != in.SHA256 || protocol.ContentDigest(stored.Data) != in.SHA256 {
 		return zero, protocol.ErrArchiveInvalid
 	}
 	art, err := loadArchive(stored.Data)

@@ -21,7 +21,7 @@ import (
 // Reserve the largest legal address and command metadata before discovery:
 // neither the caller's session nor its key is known yet.
 func pluginBudget(source protocol.Source, method frame.Method) (protocol.OperationBudget, error) {
-	unavailable := protocol.OperationBudget{Availability: "unavailable", Reason: protocol.ErrOperationLimited.Code()}
+	unavailable := protocol.OperationBudget{Availability: protocol.BudgetUnavailable, Reason: protocol.ErrOperationLimited.Code()}
 	name := PluginsCall
 	if method.Streaming() {
 		name = PluginsStream
@@ -94,7 +94,7 @@ func processValueBudget(method frame.Method, target framecall.Target) (protocol.
 	if method.Streaming() {
 		params["stream"] = token
 	}
-	budget := protocol.OperationBudget{Availability: "restricted", Reason: "encoded_envelope"}
+	budget := protocol.OperationBudget{Availability: protocol.BudgetRestricted, Reason: "encoded_envelope"}
 	wire := framewire.Current()
 	type envelope struct {
 		message    any

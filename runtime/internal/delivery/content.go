@@ -135,7 +135,7 @@ func presentStaging(scope, key string, record operation.CommandEvidence) (protoc
 	}
 	receipt := commandReceipt(scope, key, record)
 	receipt.Refs = resultReferences(&value)
-	return protocol.ContentDecision{State: "done", Value: value, Receipt: *receipt}, nil
+	return protocol.ContentDecision{State: protocol.DecisionDone, Value: value, Receipt: *receipt}, nil
 }
 
 func (e *Endpoint) ReadContent(ctx context.Context, ref string) (operation.StagedContent, error) {
@@ -178,12 +178,16 @@ func (h *handler) readContent(ctx context.Context, ref string) (operation.Staged
 	return readStagedContent(ctx, h.Store, ref)
 }
 
+// privatePurpose starts the purpose of stored content that no client may read by
+// its reference.
+const privatePurpose = "private."
+
 func readStagedContent(ctx context.Context, store operation.ContentStore, ref string) (operation.StagedContent, error) {
 	c, found, err := store.ReadContent(ctx, ref, time.Now())
 	if err != nil {
 		return c, err
 	}
-	if !found || strings.HasPrefix(c.Purpose, "private.") {
+	if !found || strings.HasPrefix(c.Purpose, privatePurpose) {
 		return c, ErrContentGone
 	}
 	return c, nil

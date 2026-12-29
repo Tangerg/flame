@@ -56,7 +56,7 @@ func (b blobReader) blocks(values []protocol.Block) ([]transcript.ContentBlock, 
 			block = transcript.ContentBlock{Kind: transcript.ReferenceContent, Text: value.URL, Label: value.Label}
 		case protocol.BlockImage, protocol.BlockAttachment:
 			ref := value.Content
-			if ref == nil || ref.Ref != ref.SHA256 || !ref.ExpiresAt.IsZero() || ref.Purpose != "attachment" || ref.Source != nil {
+			if ref == nil || ref.Ref != ref.SHA256 || !ref.ExpiresAt.IsZero() || ref.Purpose != protocol.ContentAttachment || ref.Source != nil {
 				return nil, errors.New("invalid attachment reference")
 			}
 			data, err := b.read(ref.SHA256)

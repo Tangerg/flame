@@ -84,8 +84,8 @@ func (s *SessionStore) trajectoryPositions(ctx context.Context, filter sessions.
 	if filter.Kind != "" {
 		query += ` AND kind=?`
 		kind := filter.Kind
-		if kind == "toolAttempt" {
-			kind = string(sessions.TrajectoryKindItem)
+		if kind == sessions.TrajectoryKindToolAttempt {
+			kind = sessions.TrajectoryKindItem
 		}
 		args = append(args, kind)
 	}

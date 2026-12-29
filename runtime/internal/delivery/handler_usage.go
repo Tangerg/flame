@@ -16,6 +16,15 @@ import (
 	"github.com/Tangerg/scope/core/chat"
 )
 
+var usageDimensions = wireVocabulary[sessions.UsageDimension, protocol.UsageDimension]{
+	{sessions.UsageDay, protocol.UsageDay},
+	{sessions.UsageProvider, protocol.UsageProvider},
+	{sessions.UsageModel, protocol.UsageModel},
+	{sessions.UsageUse, protocol.UsageUse},
+	{sessions.UsageSession, protocol.UsageSession},
+	{sessions.UsageProject, protocol.UsageProject},
+}
+
 func (h *handler) UsageReport(ctx context.Context, in protocol.UsageReportRequest) (*protocol.UsageReport, error) {
 	sessionID, err := optionalSessionParameter(in.SessionID)
 	if err != nil {
@@ -46,10 +55,11 @@ func (h *handler) UsageReport(ctx context.Context, in protocol.UsageReportReques
 		filter.Until = in.Until.UTC()
 	}
 	for _, group := range in.GroupBy {
-		if slices.Contains(filter.GroupBy, string(group)) {
+		dimension, known := usageDimensions.domain(group)
+		if !known || slices.Contains(filter.GroupBy, dimension) {
 			return nil, protocol.ErrInvalidParams
 		}
-		filter.GroupBy = append(filter.GroupBy, string(group))
+		filter.GroupBy = append(filter.GroupBy, dimension)
 	}
 	limit, position, err := h.pageRequest(ctx, in.PageQuery)
 	if err != nil {

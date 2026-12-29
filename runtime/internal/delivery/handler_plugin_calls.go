@@ -77,24 +77,27 @@ func (h *handler) GetPluginContract(ctx context.Context, in protocol.GetPluginCo
 }
 
 func (h *handler) pluginMethod(contract *plugincontract.Capability, method frame.Method) protocol.PluginMethod {
-	audience := h.PluginCalls.Audience(contract.Config().Reference, method)
-	op := protocol.PluginMethod{Name: method.Name(), Kind: string(method.Kind()), Target: method.Target(), Delivery: "single", Resume: "none", Audience: string(audience)}
+	op := protocol.PluginMethod{
+		Name: method.Name(), Kind: pluginMethodKinds.mustWire(method.Kind()), Target: method.Target(),
+		Audience: pluginAudiences.mustWire(h.PluginCalls.Audience(contract.Config().Reference, method)),
+		Delivery: protocol.PluginDeliverySingle, Resume: protocol.PluginResumeNone,
+	}
 	if method.Streaming() {
-		op.Delivery = "stream"
+		op.Delivery = protocol.PluginDeliveryStream
 	}
 	if contract.SnapshotStream(method.Name()) {
-		op.Resume = "snapshot"
+		op.Resume = protocol.PluginResumeSnapshot
 	}
 	return op
 }
 
 func describePluginOperation(declaration protocol.PluginMethod, source protocol.Source, method frame.Method, reason string) (protocol.PluginOperation, error) {
 	op := protocol.PluginOperation{PluginMethod: declaration}
-	if declaration.Audience == string(plugins.Host) {
+	if declaration.Audience == protocol.PluginAudienceHost {
 		reason = protocol.ErrAudienceForbidden.Code()
 	}
 	if reason != "" {
-		op.Budget = protocol.OperationBudget{Availability: "unavailable", Reason: reason}
+		op.Budget = protocol.OperationBudget{Availability: protocol.BudgetUnavailable, Reason: reason}
 		return op, nil
 	}
 	budget, err := pluginBudget(source, method)
@@ -102,7 +105,7 @@ func describePluginOperation(declaration protocol.PluginMethod, source protocol.
 		return op, err
 	}
 	op.Budget = budget
-	op.Callable = budget.Availability != "unavailable"
+	op.Callable = budget.Availability != protocol.BudgetUnavailable
 	return op, nil
 }
 
@@ -148,7 +151,7 @@ func (h *handler) preparePlugin(ctx context.Context, in protocol.CallPluginReque
 		if err != nil {
 			return nil, err
 		}
-		if len(in.Input) > budget.RequestBytes || budget.Availability == "unavailable" {
+		if len(in.Input) > budget.RequestBytes || budget.Availability == protocol.BudgetUnavailable {
 			return nil, protocol.ErrOperationLimited
 		}
 	}
@@ -233,7 +236,7 @@ func (e *Endpoint) executePlugin(ctx context.Context, method *Method, in protoco
 			return
 		}
 		value, err := pluginResult(in.InvocationTarget, result, err)
-		reply := &protocol.PluginReply{Kind: string(call.Kind())}
+		reply := &protocol.PluginReply{Kind: pluginMethodKinds.mustWire(call.Kind())}
 		if receipt != nil {
 			reply.Decision, err = CommandDecision(*receipt, value, err)
 			if err != nil {

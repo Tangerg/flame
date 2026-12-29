@@ -5,6 +5,7 @@ import (
 
 	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/extension"
+	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 )
@@ -38,7 +39,7 @@ type PluginChunk struct {
 	Data jsontext.Value `json:"data"`
 }
 type PluginReply struct {
-	Kind     string           `json:"kind"`
+	Kind     PluginMethodKind `json:"kind"`
 	Value    *PluginOutput    `json:"value,omitzero"`
 	Failure  *FailureData     `json:"failure,omitzero"`
 	Decision *CommandDecision `json:"decision,omitzero"`
@@ -229,23 +230,66 @@ type PluginOperation struct {
 	Budget   OperationBudget `json:"budget"`
 }
 
+//flame:enum
+type PluginMethodKind string
+
+const (
+	PluginQuery   PluginMethodKind = "query"
+	PluginCommand PluginMethodKind = "command"
+)
+
+//flame:enum
+type PluginDelivery string
+
+const (
+	PluginDeliverySingle PluginDelivery = "single"
+	PluginDeliveryStream PluginDelivery = "stream"
+)
+
+//flame:enum
+type PluginAudience string
+
+const (
+	// PluginAudienceHost keeps a method for Runtime. No client can call it.
+	PluginAudienceHost         PluginAudience = "host"
+	PluginAudienceProfessional PluginAudience = "professional"
+)
+
+// PluginResume is what a client gets when it subscribes to a stream again.
+//
+//flame:enum
+type PluginResume string
+
+const (
+	PluginResumeNone     PluginResume = "none"
+	PluginResumeSnapshot PluginResume = "snapshot"
+)
+
 // A release describes a method. Only the contract read under the current
 // authority can describe whether the caller may invoke it.
 type PluginMethod struct {
-	Name     string `json:"name"`
-	Kind     string `json:"kind"`
-	Target   string `json:"target"`
-	Delivery string `json:"delivery"`
-	Audience string `json:"audience"`
-	Resume   string `json:"resume"`
+	Name     string           `json:"name"`
+	Kind     PluginMethodKind `json:"kind"`
+	Target   string           `json:"target"`
+	Delivery PluginDelivery   `json:"delivery"`
+	Audience PluginAudience   `json:"audience"`
+	Resume   PluginResume     `json:"resume"`
 }
 
+//flame:enum
+type BudgetAvailability string
+
+const (
+	BudgetRestricted  BudgetAvailability = "restricted"
+	BudgetUnavailable BudgetAvailability = "unavailable"
+)
+
 type OperationBudget struct {
-	Availability  string `json:"availability"`
-	RequestBytes  int    `json:"requestBytes"`
-	ResponseBytes int    `json:"responseBytes"`
-	FrameBytes    int    `json:"frameBytes"`
-	Reason        string `json:"reason,omitempty"`
+	Availability  BudgetAvailability `json:"availability"`
+	RequestBytes  int                `json:"requestBytes"`
+	ResponseBytes int                `json:"responseBytes"`
+	FrameBytes    int                `json:"frameBytes"`
+	Reason        string             `json:"reason,omitempty"`
 }
 
 type ReleaseID struct {
@@ -407,14 +451,14 @@ type ConfigurePluginRequest struct {
 }
 
 type PluginContribution struct {
-	ID           string              `json:"id"`
-	Source       Source              `json:"source"`
-	Composition  string              `json:"composition"`
-	Scope        string              `json:"scope"`
-	Roles        []string            `json:"roles"`
-	Requirements []PluginRequirement `json:"requirements"`
-	Background   bool                `json:"background"`
-	Operations   []PluginMethod      `json:"operations"`
+	ID           string                     `json:"id"`
+	Source       Source                     `json:"source"`
+	Composition  plugincontract.Composition `json:"composition"`
+	Scope        string                     `json:"scope"`
+	Roles        []string                   `json:"roles"`
+	Requirements []PluginRequirement        `json:"requirements"`
+	Background   bool                       `json:"background"`
+	Operations   []PluginMethod             `json:"operations"`
 }
 
 type PluginRequirement struct {
@@ -460,14 +504,14 @@ type Resolved struct {
 }
 
 type PluginPoint struct {
-	Scope       string         `json:"scope"`
-	Composition string         `json:"composition"`
-	Ordering    string         `json:"ordering"`
-	Optional    bool           `json:"optional"`
-	ID          string         `json:"id"`
-	Contract    string         `json:"contract"`
-	Attributes  jsontext.Value `json:"attributes"`
-	Value       jsontext.Value `json:"value"`
+	Scope       string                       `json:"scope"`
+	Composition plugincontract.Composition   `json:"composition"`
+	Ordering    plugincontract.PointOrdering `json:"ordering"`
+	Optional    bool                         `json:"optional"`
+	ID          string                       `json:"id"`
+	Contract    string                       `json:"contract"`
+	Attributes  jsontext.Value               `json:"attributes"`
+	Value       jsontext.Value               `json:"value"`
 }
 type PluginPointValue struct {
 	ID       string         `json:"id"`

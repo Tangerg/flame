@@ -21,10 +21,22 @@ import (
 // up the others.
 const streamTurnBytes = 64 << 10
 
+type streamControlType string
+
+const (
+	// The page sends these three.
+	streamOpen   streamControlType = "open"
+	streamWindow streamControlType = "window"
+	streamCancel streamControlType = "cancel"
+	// The server answers with these two.
+	streamResponse streamControlType = "response"
+	streamEnd      streamControlType = "end"
+)
+
 // A text message opens with one line of control. The request body follows it.
 // A binary message is response bytes after the stream's four-byte number.
 type streamControl struct {
-	Type    string            `json:"type"`
+	Type    streamControlType `json:"type"`
 	Stream  uint32            `json:"stream"`
 	Headers map[string]string `json:"headers,omitzero"`
 	Status  int               `json:"status,omitzero"`
@@ -103,16 +115,16 @@ func (s *streamSocket) receive(kind websocket.MessageType, message []byte) error
 	}
 	stream := s.streams[control.Stream]
 	switch control.Type {
-	case "open":
+	case streamOpen:
 		if stream != nil {
 			return errors.New("the stream is already open")
 		}
-		s.open(control, body)
-	case "window":
+		s.openLocked(control, body)
+	case streamWindow:
 		if stream != nil {
 			stream.grant(control.Window)
 		}
-	case "cancel":
+	case streamCancel:
 		if stream != nil {
 			stream.cancel()
 		}
@@ -122,7 +134,7 @@ func (s *streamSocket) receive(kind websocket.MessageType, message []byte) error
 	return nil
 }
 
-func (s *streamSocket) open(control streamControl, body []byte) {
+func (s *streamSocket) openLocked(control streamControl, body []byte) {
 	ctx, cancel := context.WithCancel(s.upgrade.Context())
 	stream := &socketStream{
 		socket: s, id: control.Stream, ctx: ctx, cancel: cancel,
@@ -147,7 +159,7 @@ func (s *streamSocket) open(control streamControl, body []byte) {
 			delete(s.streams, control.Stream)
 			s.mu.Unlock()
 			cancel()
-			s.send(streamControl{Type: "end", Stream: control.Stream})
+			s.send(streamControl{Type: streamEnd, Stream: control.Stream})
 		}()
 		s.rpc.ServeHTTP(stream, request)
 		stream.WriteHeader(http.StatusOK)
@@ -198,7 +210,7 @@ func (s *socketStream) WriteHeader(status int) {
 	for name, values := range s.header {
 		headers[name] = strings.Join(values, ", ")
 	}
-	s.socket.send(streamControl{Type: "response", Stream: s.id, Status: status, Headers: headers})
+	s.socket.send(streamControl{Type: streamResponse, Stream: s.id, Status: status, Headers: headers})
 }
 
 func (s *socketStream) Write(data []byte) (int, error) {

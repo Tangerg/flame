@@ -76,7 +76,7 @@ func (c *Connection) UploadPackage(ctx context.Context, path string) (protocol.P
 	if err != nil {
 		return protocol.PackageSource{}, unreadPackage(path, err)
 	}
-	staged, err := c.stage(ctx, protocol.Upload{Purpose: "package", MediaType: "application/zip", Name: "package.zip", Data: data})
+	staged, err := c.stage(ctx, protocol.Upload{Purpose: protocol.ContentPackage, MediaType: "application/zip", Name: "package.zip", Data: data})
 	if err != nil {
 		return protocol.PackageSource{}, err
 	}

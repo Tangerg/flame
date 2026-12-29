@@ -10,7 +10,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-const frozenPurpose = "private.page"
+const frozenPurpose = privatePurpose + "page"
 
 type frozenCursor struct {
 	Filter string `json:"filter"`

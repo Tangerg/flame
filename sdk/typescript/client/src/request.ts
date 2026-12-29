@@ -2,7 +2,11 @@ import { type WireMethodName, type WireParams } from "@flame/runtime-client/meth
 import { validateMethodParams } from "@flame/runtime-client/validation";
 import { RpcProtocolError } from "./errors";
 import type { PreparedUpload } from "./transport";
-import type { ContentDecision } from "@flame/runtime-client/wire";
+import {
+  WIRE_ENUMS,
+  type ContentDecision,
+  type PluginComposition,
+} from "@flame/runtime-client/wire";
 import { parseJSON } from "@frame/sdk/json";
 
 export function checkRequest<M extends WireMethodName>(method: M, value: unknown): WireParams<M> {
@@ -11,15 +15,12 @@ export function checkRequest<M extends WireMethodName>(method: M, value: unknown
   return value as WireParams<M>;
 }
 
-// This projection reads routing metadata without re-encoding the feature's
-// canonical source. Runtime alone admits the complete callable contract.
-export const PLUGIN_COMPOSITIONS = ["collection", "selection", "decoration"] as const;
-export type PluginComposition = (typeof PLUGIN_COMPOSITIONS)[number];
-
 function isPluginComposition(value: unknown): value is PluginComposition {
-  return (PLUGIN_COMPOSITIONS as readonly unknown[]).includes(value);
+  return (WIRE_ENUMS.PluginComposition as readonly unknown[]).includes(value);
 }
 
+// This projection reads routing metadata without re-encoding the feature's
+// canonical source. Runtime alone admits the complete callable contract.
 export function pluginContract(text: string) {
   const contract = parseJSON(text);
   if (

@@ -127,10 +127,10 @@ func checkedEvents(acknowledgement any, events iter.Seq2[any, error]) iter.Seq2[
 
 func checkPluginResult(receipt *protocol.Receipt, result protocol.PluginReply) error {
 	if receipt != nil {
-		if result.Kind != "command" || result.Decision == nil || !receipt.Equal(result.Decision.Receipt) {
+		if result.Kind != protocol.PluginCommand || result.Decision == nil || !receipt.Equal(result.Decision.Receipt) {
 			return invalidRemote("plugin result does not match its command")
 		}
-	} else if result.Kind != "query" || (result.Value == nil) == (result.Failure == nil) {
+	} else if result.Kind != protocol.PluginQuery || (result.Value == nil) == (result.Failure == nil) {
 		return invalidRemote("plugin result does not match its query")
 	}
 	return nil

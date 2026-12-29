@@ -69,6 +69,11 @@ type CreateRequest struct {
 	Text    string `json:"text"`
 }
 
+const (
+	ModeLoad   = "load"
+	ModeResume = "resume"
+)
+
 type OpenRequest struct {
 	NativeID string `json:"nativeId,omitempty"`
 	CWD      string `json:"cwd,omitempty"`

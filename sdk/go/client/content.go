@@ -80,7 +80,7 @@ func (c *Client) StageContent(ctx context.Context, upload protocol.Upload) (deci
 	if err != nil {
 		return nil, err
 	}
-	if result.State != "done" || result.Receipt.Key != upload.Key || result.Receipt.Method != "content.stage" ||
+	if result.State != protocol.DecisionDone || result.Receipt.Key != upload.Key || result.Receipt.Method != "content.stage" ||
 		result.Receipt.Scope != upload.Scope || !result.Value.MatchesUpload(intent) {
 		return nil, invalidRemote("inconsistent content receipt")
 	}

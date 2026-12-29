@@ -435,7 +435,7 @@ func poMCPActivate(r *poMCPRuntime, source string) *installedFixture {
 	r.t.Helper()
 	installed := r.activate(source, "package")
 	for _, contribution := range installed.Details.Contributions {
-		if contribution.Composition != string(plugincontract.Selection) {
+		if contribution.Composition != plugincontract.Selection {
 			continue
 		}
 		role := contribution.Source.Contract

@@ -13,6 +13,8 @@ import (
 
 const previewLifetime = 5 * time.Minute
 
+func previewPurpose(method Name) string { return privatePurpose + string(method) }
+
 // preview binds what was reviewed to its caller and method. Only they may submit it.
 func (k actionKey) preview(ctx context.Context, method Name, id string, expiresAt time.Time, reviewed ...string) protocol.Preview {
 	facts := append([]string{id, expiresAt.Format(time.RFC3339Nano)}, reviewed...)
@@ -30,7 +32,7 @@ func (h *handler) issuePreview(ctx context.Context, method Name, source *protoco
 		return protocol.Preview{}, err
 	}
 	now := time.Now().UTC().Truncate(time.Millisecond)
-	stored := operation.StagedContent{Ref: rand.Text(), Purpose: "private." + string(method), MediaType: "application/json", SHA256: protocol.ContentDigest(data), Data: data, ExpiresAt: now.Add(previewLifetime)}
+	stored := operation.StagedContent{Ref: rand.Text(), Purpose: previewPurpose(method), MediaType: "application/json", SHA256: protocol.ContentDigest(data), Data: data, ExpiresAt: now.Add(previewLifetime)}
 	if source != nil {
 		stored.SessionID, stored.HistoryID = source.SessionID, source.HistoryID
 	}
@@ -49,7 +51,7 @@ func (h *handler) inspectPreview(ctx context.Context, method Name, in protocol.P
 	if err != nil {
 		return err
 	}
-	if !ok || stored.Purpose != "private."+string(method) || !samePreview(h.actions.preview(ctx, method, in.ID, stored.ExpiresAt, stored.SHA256), in) {
+	if !ok || stored.Purpose != previewPurpose(method) || !samePreview(h.actions.preview(ctx, method, in.ID, stored.ExpiresAt, stored.SHA256), in) {
 		return protocol.ErrPreviewChanged
 	}
 	return decodeStoredJSON(stored.Data, value)
