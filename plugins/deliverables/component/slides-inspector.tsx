@@ -15,7 +15,7 @@ import {
   type ChartLegendPosition,
   type Frame,
 } from "../contracts/content";
-import { type ElementView, type SlideView } from "../contracts/layouts";
+import type { ElementView, SlideView } from "../contracts/layouts";
 import { label, slideName } from "./slides-presentation";
 import type { ReferenceSource } from "./live";
 import { ChartFields } from "./slides-chart";

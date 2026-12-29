@@ -96,8 +96,9 @@ function docSuggestion(
   }
   const block = blocks.find((entry) => entry.id === operation.id);
   const text = block ? blockText(block) : "";
-  if (operation.type === "deleteBlock")
+  if (operation.type === "deleteBlock") {
     return { title: t("docs.op.deleteBlock"), original: text, revised: "" };
+  }
   return {
     title: text || t("docs.style"),
     original: block ? blockTitle(block, t) : "",
@@ -202,12 +203,13 @@ export function DocumentStudio({
           const block = base.blocks.find((entry) => entry.id === id);
           if (!block) return change;
           const text = blockText(block);
-          if (operation.type === "deleteBlock")
+          if (operation.type === "deleteBlock") {
             return {
               ...change,
               title: change.title + " · " + blockLabel(block, t),
               revised: t("docs.deleted"),
             };
+          }
           return {
             ...change,
             original:

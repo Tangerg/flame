@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { type Translate } from "@flame/component-sdk";
+import type { Translate } from "@flame/component-sdk";
 import {
   FrameCanvas,
   EditorSurface,
@@ -7,7 +7,7 @@ import {
   PanelSection,
   Select,
 } from "@flame/ui";
-import { type Frame } from "../contracts/content";
+import type { Frame } from "../contracts/content";
 import {
   slideLayoutSchema,
   type ElementView,
@@ -200,8 +200,9 @@ export function SlideStudio({
       region &&
       region.ownerDocument.activeElement === region &&
       (selection?.element ?? selection?.slide) === selected
-    )
+    ) {
       selectedControl.current?.focus();
+    }
   }, [selection, selected]);
   const reference = (
     <SelectionActions
@@ -316,12 +317,13 @@ export function SlideStudio({
                   }
                   onDelete={() => remove(element)}
                   onRevert={() => {
-                    if (original)
+                    if (original) {
                       setDraft((current) =>
                         current?.base === live.viewed
                           ? revert(current, original)
                           : current,
                       );
+                    }
                   }}
                 />
               ) : (

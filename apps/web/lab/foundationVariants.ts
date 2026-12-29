@@ -219,7 +219,8 @@ export const foundationTones = [
 
 export function foundationPlacement(value: string): "top" | "right" | "bottom" | "left" {
   const { top, right, bottom, left } = foundationViews;
-  if (value === top.id || value === right.id || value === bottom.id || value === left.id)
+  if (value === top.id || value === right.id || value === bottom.id || value === left.id) {
     return value;
+  }
   throw new Error(`unknown foundation placement: ${value}`);
 }

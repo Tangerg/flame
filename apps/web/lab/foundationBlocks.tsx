@@ -118,8 +118,9 @@ export function EditorSurfaceExample({ locale, variant, observe }: LabExamplePro
               disabled={!active}
               value={active?.align === "center" || active?.align === "end" ? active.align : "start"}
               onValueChange={(align) => {
-                if (selection)
+                if (selection) {
                   change(Number(selection.key), { align: align === "start" ? undefined : align });
+                }
               }}
               options={[
                 { value: "start", label: copy.alignStart },

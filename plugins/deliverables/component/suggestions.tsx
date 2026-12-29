@@ -130,8 +130,9 @@ function SuggestedEdits<T, Operation>({
               !pending &&
               suggestion.status !== "dismissed" &&
               !indexes.includes(index)
-            )
+            ) {
               return [];
+            }
             const { title, original, revised } = describe(operation, source);
             return [
               { key: String(index), title, lines: [{ original, revised }] },
@@ -181,13 +182,15 @@ function SuggestedEdits<T, Operation>({
                   indexes,
                   merge,
                 );
-                if (next.replaces)
+                if (next.replaces) {
                   confirm(event.currentTarget, {
                     pending,
                     chosen: indexes,
                     replace: { from: draft, draft: next.draft },
                   });
-                else apply(event.currentTarget, indexes, next.draft);
+                } else {
+                  apply(event.currentTarget, indexes, next.draft);
+                }
               }}
             >
               {pending ? t("suggestions.adopt") : t("suggestions.restore")}
@@ -242,8 +245,9 @@ function SuggestionRow<T, Operation>(props: RowProps<T, Operation>) {
   const summary = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
     const record = row.current;
-    if (record && record.ownerDocument.activeElement === record)
+    if (record && record.ownerDocument.activeElement === record) {
       summary.current?.focus({ preventScroll: true });
+    }
   }, [pending]);
   const [decision, decide] = useState<Decision<Operation>>();
   const { openedFrom, finalFocus } = useFocusReturn();
@@ -384,7 +388,9 @@ export function Suggestions<T, Operation>(props: Props<T, Operation>) {
       );
       if (!settled.length) return previous;
       const next = { ...previous };
-      for (const item of settled) delete next[item.id];
+      for (const item of settled) {
+        delete next[item.id];
+      }
       return Object.keys(next).length ? next : undefined;
     });
   }, [snapshot, keep]);
@@ -422,8 +428,11 @@ export function Suggestions<T, Operation>(props: Props<T, Operation>) {
             onSelect={(value) =>
               keep((previous) => {
                 const next = { ...previous };
-                if (value) next[suggestion.id] = value;
-                else delete next[suggestion.id];
+                if (value) {
+                  next[suggestion.id] = value;
+                } else {
+                  delete next[suggestion.id];
+                }
                 return Object.keys(next).length ? next : undefined;
               })
             }

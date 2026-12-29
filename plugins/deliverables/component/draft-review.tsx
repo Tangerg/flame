@@ -80,21 +80,26 @@ export function DraftReview<T, Operation>({
     }
     comparing.current = false;
   }, [visible, head]);
-  const choose = (index: number, value?: RevisionSide) => {
+  function choose(index: number, value?: RevisionSide) {
     if (!draft || !review || locked) return;
     const choices = { ...review.choices };
-    if (value) choices[index] = value;
-    else delete choices[index];
+    if (value) {
+      choices[index] = value;
+    } else {
+      delete choices[index];
+    }
     live.setDraft({ ...draft, review: { head, choices } });
-  };
+  }
 
   function status() {
     if (saving) return t("common.saving");
-    if (review?.next)
+    if (review?.next) {
       return t("draft.ready", { count: review.next.operations.length });
+    }
     if (review) return t("draft.remaining", { count: review.remaining });
-    if (draft?.operations.length)
+    if (draft?.operations.length) {
       return t("draft.unsaved", { count: draft.operations.length });
+    }
     return t("draft.clean");
   }
 
@@ -114,7 +119,7 @@ export function DraftReview<T, Operation>({
         },
       };
     }
-    if (newer)
+    if (newer) {
       return {
         label: t("draft.compare"),
         onClick() {
@@ -122,6 +127,7 @@ export function DraftReview<T, Operation>({
           live.open(head);
         },
       };
+    }
     return {
       label: t("draft.save"),
       disabled: !live.dirty || !live.editable,
@@ -163,12 +169,13 @@ export function DraftReview<T, Operation>({
             {t("draft.review")}
           </PanelTitle>
           {results.map((result, index) => {
-            if (result.status === "clean" || result.status === "applied")
+            if (result.status === "clean" || result.status === "applied") {
               return null;
+            }
             const change = describe(result.operation, base);
             const mine = change.revised || t("draft.blank");
             const choice = review.choices[index];
-            if (result.status === "missing")
+            if (result.status === "missing") {
               return (
                 <RecordGroup key={index}>
                   <RecordSummary title={change.title} description={mine} />
@@ -184,6 +191,7 @@ export function DraftReview<T, Operation>({
                   </Checkbox>
                 </RecordGroup>
               );
+            }
             const theirs = describe(result.rebased, layout);
             return (
               <RevisionChoice

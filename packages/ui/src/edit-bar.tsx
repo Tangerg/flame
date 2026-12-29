@@ -77,8 +77,11 @@ export function EditBar({
                 onClick={() => {
                   const invalid =
                     action.validate && refusedControl(editor.current);
-                  if (invalid) invalid.focus();
-                  else action.onClick();
+                  if (invalid) {
+                    invalid.focus();
+                  } else {
+                    action.onClick();
+                  }
                 }}
               >
                 {action.label}

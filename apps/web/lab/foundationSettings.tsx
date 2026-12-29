@@ -120,8 +120,9 @@ export function SwitchMatrixExample({ locale, variant, observe }: LabExampleProp
               setChanges((current) => ({ ...current, [key]: checked }));
               observe("change", `${key} ${checked}`);
             };
-            if (variant === views.pending.id)
+            if (variant === views.pending.id) {
               return new Promise<void>((resolve) => setTimeout(resolve, 2000)).then(apply);
+            }
             apply();
           },
         };

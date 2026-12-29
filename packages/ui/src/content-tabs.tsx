@@ -32,8 +32,9 @@ const skipWaiting: TabsListProps["onKeyDown"] = (event) => {
     event.metaKey ||
     !(target instanceof HTMLButtonElement) ||
     !["ArrowLeft", "ArrowRight", "Home", "End"].includes(key)
-  )
+  ) {
     return;
+  }
   const tabs = Array.from(
     currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'),
   );

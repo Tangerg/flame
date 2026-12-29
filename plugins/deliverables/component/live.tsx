@@ -71,14 +71,16 @@ function useProjection<T>(
     void state.operations
       .query(method, { id: documentId, revision: next }, lifetime)
       .then((result): ProjectionRead<T> => {
-        if (result.revision !== next)
+        if (result.revision !== next) {
           throw new Error("deliverables: projection differs from its revision");
+        }
         return { value: schema.parse(JSON.parse(result.layoutJSON)) };
       })
       .catch((error: unknown): ProjectionRead<T> => ({ error }))
       .then((read) => {
-        if (!lifetime.aborted)
+        if (!lifetime.aborted) {
           setEntries((current) => ({ ...current, [next]: read }));
+        }
       });
     return () => request.abort();
   }, [next, documentId, method, schema, state.operations, state.signal]);
@@ -140,8 +142,9 @@ function useRevisionLayouts<T>(
         [viewed, read],
         [pending, baseRead],
         [compared, comparedRead],
-      ] as const)
+      ] as const) {
         if (revision && entry?.error) projections.retry(revision);
+      }
     },
   };
 }
@@ -213,8 +216,9 @@ export function useLiveEditor<T, Operation>(
   const selection = state.selection;
   const comparisonTrigger = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
-    if (!selection?.changes || document.revision.id !== selection.revision)
+    if (!selection?.changes || document.revision.id !== selection.revision) {
       return;
+    }
     setComparing({ open: true });
     const trigger = comparisonTrigger.current;
     trigger?.focus({ preventScroll: true });
@@ -492,7 +496,7 @@ export function CopyLink({
           }),
         )
       : undefined;
-  if (!task)
+  if (!task) {
     return (
       <CopyButton
         showLabel
@@ -501,6 +505,7 @@ export function CopyLink({
         copiedLabel={t("link.copied")}
       />
     );
+  }
   return (
     <Dropdown>
       <Button variant="ghost" size="sm">

@@ -59,13 +59,15 @@ function windowSlots(
   const slots: WindowSlot[] = [];
   let next = 1;
   for (const index of indices) {
-    if (index > next)
+    if (index > next) {
       slots.push({ kind: "gap", index: next, count: index - next });
+    }
     slots.push({ kind: "item", index });
     next = index + 1;
   }
-  if (next <= total)
+  if (next <= total) {
     slots.push({ kind: "gap", index: next, count: total - next + 1 });
+  }
   return slots;
 }
 
@@ -287,8 +289,9 @@ export function CellGrid({
     column: Math.max(1, Math.min(column, columns)),
   });
   function begin(text = current.input ?? current.text) {
-    if (canEdit && !current.lock)
+    if (canEdit && !current.lock) {
       edit({ address: active, text, source: "cell" });
+    }
   }
   function commit(next?: CellPoint) {
     const value = grid.takeEntry();
@@ -361,7 +364,9 @@ export function CellGrid({
             ? { row: focus.row + shift, column: focus.column }
             : { row: focus.row, column: focus.column + shift },
       );
-    } else return;
+    } else {
+      return;
+    }
     if (fromCell) ref.current?.focus({ preventScroll: true });
   }
 
@@ -440,7 +445,7 @@ export function CellGrid({
           </thead>
           <tbody>
             {rowSlots.map((rowSlot) => {
-              if (rowSlot.kind === "gap")
+              if (rowSlot.kind === "gap") {
                 return (
                   <tr key={rowSlot.index} aria-hidden>
                     <td
@@ -450,6 +455,7 @@ export function CellGrid({
                     />
                   </tr>
                 );
+              }
               const row = rowSlot.index;
               return (
                 <tr key={row} role="row" aria-rowindex={row + 1}>
@@ -461,7 +467,7 @@ export function CellGrid({
                     {row}
                   </th>
                   {columnSlots.map((slot) => {
-                    if (slot.kind === "gap")
+                    if (slot.kind === "gap") {
                       return (
                         <td
                           key={slot.index}
@@ -470,6 +476,7 @@ export function CellGrid({
                           {...stylex.props(styles.gap)}
                         />
                       );
+                    }
                     const column = slot.index;
                     const point = { row, column };
                     const address = cellAddress(point);

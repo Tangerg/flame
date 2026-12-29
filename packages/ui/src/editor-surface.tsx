@@ -39,8 +39,9 @@ export function EditorSurface({
       event.defaultPrevented ||
       isImeKey(event.nativeEvent) ||
       !event.currentTarget.contains(target)
-    )
+    ) {
       return;
+    }
     if (event.key === "Escape" && onClearSelection) {
       event.preventDefault();
       event.stopPropagation();
