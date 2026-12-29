@@ -1,14 +1,15 @@
 import { useLayoutEffect, useState, type RefObject } from "react";
 import { z } from "zod";
 import {
+  codeLabels,
   imageLabels,
   type PluginComponentProps,
   type Translate,
   useTranslator,
 } from "@flame/component-sdk";
 import {
+  SourceDetails,
   DialogPresence,
-  Disclosure,
   Facts,
   ImageGallery,
   ReaderDialog,
@@ -94,9 +95,13 @@ function ElementDetails({ raw, t }: { raw: string; t: Translate }) {
           [t("element.position"), "x " + x + ", y " + y],
         ]}
       />
-      <Disclosure summary={t("element.raw")}>
-        <Output text={raw} />
-      </Disclosure>
+      <SourceDetails
+        summary={t("element.raw")}
+        language="json"
+        labels={codeLabels(t, t("common.copyDetails"))}
+      >
+        {raw}
+      </SourceDetails>
     </>
   );
 }

@@ -180,6 +180,7 @@ promise settles.
 | Open a control that owns its actions                 | `ContentDialog`                                                                                       | Trigger or open state, content and dismissal policy                                     |
 | Enlarge and pan a diagram                            | `FigureViewer`                                                                                        | A natural-size figure with selectable text, its name and translated controls            |
 | Enlarge a chart or document                          | `LightboxDialog`                                                                                      | The chart and controls, or a document and its name                                      |
+| Reveal the source of a record                        | `SourceDetails`                                                                                       | Summary, language, text or a pure formatter for the current record                      |
 | Read a selection or inspect a result                 | `ReaderDialog` with optional source and action                                                        | Title, content, source, close label, action and its outcome                             |
 | Edit a record in place                               | `RecordForm`, `FormField`, `FormGroup` and `FormActions`                                              | Values, submission and translated feedback                                              |
 | Add and remove sets of fields                        | `FieldList` with a `FormRow` for related inputs                                                       | The rows, their fields, a new row and translated action names                           |
@@ -1255,6 +1256,12 @@ reader can accept some of the edits. All options stay visible while choosing.
 Use `InlineLiteral` to keep a short value in reading order and preserve
 its spaces and left-to-right direction. Pass `copy` to offer a button for
 the whole value. Only offer it outside other interactive controls.
+
+Use `SourceDetails` for secondary text such as a record’s original JSON.
+Its summary also names the reader. Wrap and copy sit beside the trigger
+while the source is open. Pass a string or a pure function of the current
+record to defer formatting until the text is needed. Keep decision-critical
+input visible in a `CodeBlock` when it is the only evidence for approval.
 
 Use `LiteralBlock` for exact text without a code toolbar. Supply `copy` to
 offer the full text, including spaces and line breaks. Use `wrap={false}`

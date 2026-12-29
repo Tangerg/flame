@@ -2694,6 +2694,23 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationLiterals").then((module) => ({ default: module.LiteralChangeExample })),
   },
   {
+    id: "source-details",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "SourceDetails", "zh-CN": "原文详情 SourceDetails" },
+    summary: {
+      en: "Reveal the original text and copy it with its line breaks intact.",
+      "zh-CN": "展开查看原文，复制时保留原有换行。",
+    },
+    group: groups.reading,
+    source: "packages/ui/src/source-details.tsx",
+    width: READING_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.short, views.long],
+    load: () =>
+      import("./foundationReading").then((module) => ({ default: module.SourceDetailsExample })),
+  },
+  {
     id: "code-block",
     kind: "component",
     panel: "foundation",

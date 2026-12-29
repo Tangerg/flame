@@ -11,6 +11,7 @@ import {
   type Translate,
 } from "@flame/component-sdk";
 import {
+  SourceDetails,
   CodeBlock,
   CopyButton,
   RecordHeading,
@@ -145,15 +146,13 @@ export const GenUIBlock = defineComponent<
           </p>
           {display}
           {unsent && (
-            <Disclosure summary={t("block.unsent")}>
-              <CodeBlock
-                caption="json"
-                label={t("block.unsent")}
-                labels={codeLabels(t)}
-              >
-                {JSON.stringify(unsent, null, 2)}
-              </CodeBlock>
-            </Disclosure>
+            <SourceDetails
+              summary={t("block.unsent")}
+              labels={codeLabels(t, t("common.copyDetails"))}
+              language="json"
+            >
+              {() => JSON.stringify(unsent, null, 2)}
+            </SourceDetails>
           )}
           <Disclosure summary={t("block.source")}>
             {visible.failure && (

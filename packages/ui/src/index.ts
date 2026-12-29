@@ -158,6 +158,7 @@ export {
 export { Badge, type BadgeProps } from "./badge";
 export { Card, Surface, type CardProps, type SurfaceProps } from "./card";
 export { Disclosure, type DisclosureProps } from "./disclosure";
+export { SourceDetails, type SourceDetailsProps } from "./source-details";
 export {
   Tabs,
   type TabsProps,

@@ -1,8 +1,8 @@
 import { useCallback, useState, type RefObject } from "react";
 import { codeLabels, type Translate } from "@flame/component-sdk";
 import {
+  SourceDetails,
   CodeBlock,
-  Disclosure,
   FileEdit,
   handoffFocus,
   Notice,
@@ -132,11 +132,6 @@ export function PermissionCard({
     [takesFocus, field],
   );
   const labels = codeLabels(t);
-  const details = input !== undefined && (
-    <CodeBlock label={t("ask.arguments")} language="json" labels={labels}>
-      {input}
-    </CodeBlock>
-  );
   return (
     <RequestCard
       key={id}
@@ -180,11 +175,20 @@ export function PermissionCard({
           }}
         />
       ))}
-      {command !== undefined || changes.length > 0
-        ? details && (
-            <Disclosure summary={t("ask.arguments")}>{details}</Disclosure>
-          )
-        : details}
+      {input !== undefined &&
+        (command !== undefined || changes.length > 0 ? (
+          <SourceDetails
+            summary={t("ask.arguments")}
+            language="json"
+            labels={labels}
+          >
+            {input}
+          </SourceDetails>
+        ) : (
+          <CodeBlock label={t("ask.arguments")} language="json" labels={labels}>
+            {input}
+          </CodeBlock>
+        ))}
     </RequestCard>
   );
 }

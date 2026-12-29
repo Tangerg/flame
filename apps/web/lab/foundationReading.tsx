@@ -15,11 +15,13 @@ import {
   ImageViewport,
   Markdown,
   PageStepper,
+  SourceDetails,
   TableReader,
   useAsyncImage,
   type CalloutKind,
 } from "@flame/ui";
 import { color, surface } from "@flame/ui/tokens.stylex";
+import { CopyFeedback } from "./foundationClipboard";
 import { foundationMessages } from "./foundationMessages";
 import { foundationStyles as styles } from "./foundationStyles";
 import { foundationViews as views } from "./foundationVariants";
@@ -125,6 +127,25 @@ function calloutKind(value: string): CalloutKind {
     return value;
   }
   throw new Error(`unknown foundation callout: ${value}`);
+}
+
+export function SourceDetailsExample({ variant, locale, observe }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const t = createTranslator({}, locale);
+  const long = variant === views.long.id;
+  return (
+    <CopyFeedback locale={locale} observe={observe}>
+      <SourceDetails
+        summary={long ? copy.exampleCode : copy.disclosure}
+        language={long ? "typescript" : "json"}
+        labels={codeLabels(t, t(long ? "common.copyCode" : "common.copyDetails"))}
+      >
+        {long
+          ? LONG_CODE
+          : () => JSON.stringify({ time: "05:45", passengers: 37, bicycles: 6 }, null, 2)}
+      </SourceDetails>
+    </CopyFeedback>
+  );
 }
 
 export function CodeExample({ variant, locale }: LabExampleProps) {

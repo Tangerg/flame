@@ -6,10 +6,9 @@ import {
   type Translate,
 } from "@flame/component-sdk";
 import {
+  SourceDetails,
   Button,
   Notice,
-  CodeBlock,
-  Disclosure,
   formatBytes,
   handoffFocus,
   Metadata,
@@ -214,12 +213,13 @@ function CommandRecovery({
               {t("command.retire")}
             </Button>
           </Toolbar>
-          <Disclosure summary={t("common.technicalDetails")}>
-            <CodeBlock
-              label={t("common.technicalDetails")}
-              labels={codeLabels(t, t("common.copyDetails"))}
-            >
-              {JSON.stringify(
+          <SourceDetails
+            summary={t("common.technicalDetails")}
+            labels={codeLabels(t, t("common.copyDetails"))}
+            language="json"
+          >
+            {() =>
+              JSON.stringify(
                 {
                   idempotencyKey: command.id,
                   method: command.method,
@@ -227,9 +227,9 @@ function CommandRecovery({
                 },
                 null,
                 2,
-              )}
-            </CodeBlock>
-          </Disclosure>
+              )
+            }
+          </SourceDetails>
         </>
       )}
     </RecordGroup>

@@ -9,8 +9,7 @@ import {
   type Translate,
 } from "@flame/component-sdk";
 import {
-  CodeBlock,
-  Disclosure,
+  SourceDetails,
   Facts,
   RecordBody,
   RecordExcerpt,
@@ -319,10 +318,12 @@ function RawRecord({
   t: Translate;
 }) {
   return (
-    <Disclosure summary={t("raw.title")}>
-      <CodeBlock label={t("raw.title")} language="json" labels={codeLabels(t)}>
-        {JSON.stringify(record, null, 2)}
-      </CodeBlock>
-    </Disclosure>
+    <SourceDetails
+      summary={t("raw.title")}
+      language="json"
+      labels={codeLabels(t, t("common.copyDetails"))}
+    >
+      {() => JSON.stringify(record, null, 2)}
+    </SourceDetails>
   );
 }
