@@ -461,8 +461,11 @@ export const es = {
   "slides.add.chevron": "Cheurón",
   "slides.newText": "Texto nuevo",
   "slides.deleteSlide": "Eliminar diapositiva",
-  "slides.deleteSlide.confirm":
-    "¿Eliminar la diapositiva {{number}}? La nueva revisión quita sus notas y gráficos; las anteriores los conservan.",
+  "slides.deleteSlide.confirm": "¿Eliminar la diapositiva {{number}}?",
+  "slides.deleteSlide.effect":
+    "La nueva versión ya no incluirá la diapositiva, sus notas ni sus gráficos. Las versiones anteriores los conservarán.",
+  "slides.deleteSlide.changed":
+    "La presentación ha cambiado. Revisa la diapositiva antes de eliminarla.",
   "slides.structureBlocked":
     "Guarda o descarta el borrador antes de cambiar diapositivas o pasarlas al Agent.",
   "draft.title": "Borrador",

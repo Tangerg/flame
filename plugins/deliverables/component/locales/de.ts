@@ -466,8 +466,11 @@ export const de = {
   "slides.add.chevron": "Chevron",
   "slides.newText": "Neuer Text",
   "slides.deleteSlide": "Folie löschen",
-  "slides.deleteSlide.confirm":
-    "Folie {{number}} löschen? Die neue Revision entfernt Notizen und Diagramme; frühere Revisionen behalten sie.",
+  "slides.deleteSlide.confirm": "Folie {{number}} löschen?",
+  "slides.deleteSlide.effect":
+    "Die Folie, ihre Notizen und Diagramme werden aus der neuen Version entfernt. In früheren Versionen bleiben sie erhalten.",
+  "slides.deleteSlide.changed":
+    "Die Präsentation hat sich geändert. Prüfe die Folie vor dem Löschen noch einmal.",
   "slides.structureBlocked":
     "Speichere oder verwirf den Entwurf, bevor du Folien änderst oder an den Agent übergibst.",
   "draft.title": "Entwurf",

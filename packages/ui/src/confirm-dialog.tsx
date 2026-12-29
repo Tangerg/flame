@@ -1,6 +1,7 @@
-import type { ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import * as stylex from "@stylexjs/stylex";
-import { Button } from "./button";
+import { Button, type ButtonProps } from "./button";
+import { DialogPresence } from "./dialog-presence";
 import { useDialogButtonFocus } from "./focus";
 import { AlertDialog, type ModalContainerProps } from "./modal";
 import { color } from "./tokens.stylex";
@@ -9,6 +10,72 @@ const styles = stylex.create({
   body: { color: color.foreground },
   description: { margin: 0, color: color.muted, textWrap: "pretty" },
 });
+
+export interface ConfirmButtonProps extends Pick<
+  ButtonProps,
+  "disabled" | "focusableWhenDisabled" | "isPending" | "size" | "variant"
+> {
+  label: string;
+  title: string;
+  description: string;
+  cancelLabel: string;
+  target: string | number;
+  invalidated: string;
+  onConfirm(): void;
+}
+
+export function ConfirmButton({
+  label,
+  title,
+  description,
+  cancelLabel,
+  target,
+  invalidated,
+  onConfirm,
+  variant = "ghost",
+  ...button
+}: ConfirmButtonProps) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [request, setRequest] =
+    useState<
+      Pick<ConfirmButtonProps, "target" | "title" | "description" | "label">
+    >();
+  const blocked =
+    button.disabled || button.isPending || request?.target !== target;
+  return (
+    <>
+      <Button
+        {...button}
+        variant={variant}
+        ref={trigger}
+        aria-haspopup="dialog"
+        onClick={() => setRequest({ target, title, description, label })}
+      >
+        {label}
+      </Button>
+      <DialogPresence>
+        {request && (
+          <ConfirmDialog
+            open
+            destructive
+            title={request.title}
+            description={request.description}
+            confirmLabel={request.label}
+            cancelLabel={cancelLabel}
+            invalidated={blocked && invalidated}
+            finalFocus={trigger}
+            onCancel={() => setRequest(undefined)}
+            onConfirm={() => {
+              if (blocked) return;
+              setRequest(undefined);
+              onConfirm();
+            }}
+          />
+        )}
+      </DialogPresence>
+    </>
+  );
+}
 
 export interface ConfirmDialogProps {
   open: boolean;

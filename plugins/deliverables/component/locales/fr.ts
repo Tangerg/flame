@@ -467,8 +467,11 @@ export const fr = {
   "slides.add.chevron": "Chevron",
   "slides.newText": "Nouveau texte",
   "slides.deleteSlide": "Supprimer la diapositive",
-  "slides.deleteSlide.confirm":
-    "Supprimer la diapositive {{number}} ? La nouvelle révision retire ses notes et graphiques ; les précédentes les conservent.",
+  "slides.deleteSlide.confirm": "Supprimer la diapositive {{number}} ?",
+  "slides.deleteSlide.effect":
+    "La diapositive, ses notes et ses graphiques seront supprimés de la nouvelle version. Les versions précédentes les conserveront.",
+  "slides.deleteSlide.changed":
+    "La présentation a changé. Vérifiez à nouveau la diapositive avant de la supprimer.",
   "slides.structureBlocked":
     "Enregistrez ou abandonnez le brouillon avant de modifier les diapositives ou de les transmettre à l’Agent.",
   "draft.title": "Brouillon",

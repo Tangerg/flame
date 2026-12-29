@@ -2,6 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import {
   Button,
+  ConfirmButton,
   ConfirmDialog,
   ContentDialog,
   DialogPresence,
@@ -161,6 +162,41 @@ export function FormDialogExample({ variant, locale, observe }: LabExampleProps)
         )}
       </DialogPresence>
     </>
+  );
+}
+
+export function ConfirmButtonExample({ variant, locale, observe }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const pending = variant === views.pending.id;
+  const [draft, setDraft] = useState(copy.pierNote);
+  return (
+    <div {...stylex.props(styles.stack)}>
+      <FormField label={copy.readerTitle}>
+        <TextArea
+          value={draft}
+          rows={3}
+          readOnly={pending}
+          onChange={(event) => setDraft(event.currentTarget.value)}
+        />
+      </FormField>
+      <div {...stylex.props(styles.pair)}>
+        <ConfirmButton
+          label={copy.discard}
+          title={copy.confirmTitle}
+          description={copy.discardNote}
+          cancelLabel={copy.cancel}
+          target={draft}
+          invalidated={copy.discardChanged}
+          disabled={!draft}
+          isPending={pending}
+          focusableWhenDisabled
+          onConfirm={() => {
+            setDraft("");
+            observe("discard");
+          }}
+        />
+      </div>
+    </div>
   );
 }
 

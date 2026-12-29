@@ -423,8 +423,10 @@ export const zhTW = {
   "slides.add.chevron": "V 形箭號",
   "slides.newText": "新文字",
   "slides.deleteSlide": "刪除此頁",
-  "slides.deleteSlide.confirm":
-    "刪除第 {{number}} 頁？新修訂會移除它的備忘稿和圖表，舊修訂仍保留。",
+  "slides.deleteSlide.confirm": "刪除第 {{number}} 頁？",
+  "slides.deleteSlide.effect":
+    "新版本會移除這一頁及其備忘稿和圖表。舊版本仍保留這些內容。",
+  "slides.deleteSlide.changed": "簡報有變更，請重新查看這一頁再刪除。",
   "slides.structureBlocked": "先儲存或捨棄草稿，再調整頁面或交給 Agent。",
   "draft.title": "草稿",
   "draft.temporary": "暫存草稿",

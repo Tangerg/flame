@@ -421,8 +421,10 @@ export const zh = {
   "slides.add.chevron": "V 形箭头",
   "slides.newText": "新文本",
   "slides.deleteSlide": "删除此页",
-  "slides.deleteSlide.confirm":
-    "删除第 {{number}} 页？新修订会去掉它的备注和图表，旧修订仍保留。",
+  "slides.deleteSlide.confirm": "删除第 {{number}} 页？",
+  "slides.deleteSlide.effect":
+    "新版本会移除这一页及其备注和图表。旧版本仍保留这些内容。",
+  "slides.deleteSlide.changed": "演示文稿有变化，请重新查看这一页再删除。",
   "slides.structureBlocked": "先保存或放弃草稿，再调整页面或交给 Agent。",
   "draft.title": "草稿",
   "draft.temporary": "临时草稿",

@@ -897,6 +897,23 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationDialogs").then((module) => ({ default: module.FormDialogExample })),
   },
   {
+    id: "confirm-button",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "ConfirmButton", "zh-CN": "确认按钮 ConfirmButton" },
+    summary: {
+      en: "Edit a local note and choose whether to discard the draft.",
+      "zh-CN": "修改本地笔记，试着取消或确认丢弃草稿。",
+    },
+    group: groups.overlays,
+    source: "packages/ui/src/confirm-dialog.tsx",
+    width: CONTROL_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.confirmation, views.pending],
+    load: () =>
+      import("./foundationDialogs").then((module) => ({ default: module.ConfirmButtonExample })),
+  },
+  {
     id: "confirm-dialog",
     kind: "component",
     panel: "foundation",

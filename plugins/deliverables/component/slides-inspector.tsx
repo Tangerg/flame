@@ -1,10 +1,9 @@
-import { useState, type KeyboardEvent, type ReactNode } from "react";
+import { type KeyboardEvent, type ReactNode } from "react";
 import type { Translate } from "@flame/component-sdk";
 import {
   Button,
-  Callout,
+  ConfirmButton,
   CommitField,
-  FormActions,
   Metadata,
   RecordGroup,
   Select,
@@ -156,6 +155,7 @@ export function SlideInspector({
   slide,
   saved,
   slideCount,
+  revision,
   editable,
   dirty,
   reference,
@@ -168,6 +168,7 @@ export function SlideInspector({
   slide: SlideView;
   saved: SlideView | undefined;
   slideCount: number;
+  revision: string;
   editable: boolean;
   dirty: boolean;
   reference: ReactNode;
@@ -176,7 +177,6 @@ export function SlideInspector({
   onMove(offset: number): void;
   onRestructure(operations: unknown[]): void;
 }) {
-  const [confirmingRemoval, setConfirmingRemoval] = useState(false);
   const structural = editable && !dirty;
   return (
     <RecordGroup>
@@ -218,39 +218,22 @@ export function SlideInspector({
         >
           {t("slides.duplicate")}
         </Button>
-        <Button
+        <ConfirmButton
+          label={t("slides.deleteSlide")}
+          title={t("slides.deleteSlide.confirm", { number: slide.number })}
+          description={t("slides.deleteSlide.effect")}
+          cancelLabel={t("common.cancel")}
+          target={revision}
+          invalidated={t("slides.deleteSlide.changed")}
           disabled={!structural || slideCount < 2}
-          onClick={() => setConfirmingRemoval(true)}
-          variant="ghost"
-        >
-          {t("slides.deleteSlide")}
-        </Button>
+          onConfirm={() =>
+            onRestructure([{ type: "deleteSlide", id: slide.id }])
+          }
+        />
         {reference}
       </Toolbar>
       <Toolbar label={t("slides.additions")}>{additions}</Toolbar>
       {dirty && <Metadata>{t("slides.structureBlocked")}</Metadata>}
-      {confirmingRemoval && (
-        <RecordGroup>
-          <Callout kind="warning">
-            {t("slides.deleteSlide.confirm", { number: slide.number })}
-          </Callout>
-          <FormActions label={t("slides.slideActions")}>
-            <Button onClick={() => setConfirmingRemoval(false)} variant="ghost">
-              {t("common.cancel")}
-            </Button>
-            <Button
-              disabled={!structural}
-              onClick={() => {
-                setConfirmingRemoval(false);
-                onRestructure([{ type: "deleteSlide", id: slide.id }]);
-              }}
-              variant="ghost"
-            >
-              {t("slides.deleteSlide")}
-            </Button>
-          </FormActions>
-        </RecordGroup>
-      )}
     </RecordGroup>
   );
 }

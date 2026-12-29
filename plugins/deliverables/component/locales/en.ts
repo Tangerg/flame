@@ -453,8 +453,11 @@ export const en = {
   "slides.add.chevron": "Chevron",
   "slides.newText": "New text",
   "slides.deleteSlide": "Delete slide",
-  "slides.deleteSlide.confirm":
-    "Delete slide {{number}}? The new revision drops its notes and charts; earlier revisions keep them.",
+  "slides.deleteSlide.confirm": "Delete slide {{number}}?",
+  "slides.deleteSlide.effect":
+    "The slide, its notes and its charts will be removed from the new revision. Earlier revisions keep them.",
+  "slides.deleteSlide.changed":
+    "The presentation has changed. Check the slide again before deleting it.",
   "slides.structureBlocked":
     "Save or discard the draft before changing slides or handing them to the Agent.",
   "draft.title": "Draft",

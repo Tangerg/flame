@@ -451,8 +451,11 @@ export const ja = {
   "slides.add.chevron": "山形",
   "slides.newText": "新しいテキスト",
   "slides.deleteSlide": "スライドを削除",
-  "slides.deleteSlide.confirm":
-    "スライド {{number}} を削除しますか？新しいリビジョンではノートとグラフも削除され、以前のリビジョンには残ります。",
+  "slides.deleteSlide.confirm": "スライド {{number}} を削除しますか？",
+  "slides.deleteSlide.effect":
+    "新しい版ではこのスライドとノート、グラフが削除されます。以前の版には残ります。",
+  "slides.deleteSlide.changed":
+    "プレゼンテーションが更新されました。スライドをもう一度確認してから削除してください。",
   "slides.structureBlocked":
     "スライドの変更や Agent に渡す前に、下書きを保存または破棄してください。",
   "draft.title": "下書き",

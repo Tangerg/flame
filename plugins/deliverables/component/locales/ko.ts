@@ -449,8 +449,11 @@ export const ko = {
   "slides.add.chevron": "갈매기형 수장",
   "slides.newText": "새 텍스트",
   "slides.deleteSlide": "슬라이드 삭제",
-  "slides.deleteSlide.confirm":
-    "슬라이드 {{number}}을(를) 삭제할까요? 새 리비전에서 노트와 차트도 빠지며, 이전 리비전에는 남습니다.",
+  "slides.deleteSlide.confirm": "{{number}}번 슬라이드를 삭제할까요?",
+  "slides.deleteSlide.effect":
+    "새 버전에서 이 슬라이드와 노트, 차트가 삭제됩니다. 이전 버전에는 그대로 남습니다.",
+  "slides.deleteSlide.changed":
+    "프레젠테이션이 변경되었습니다. 슬라이드를 다시 확인한 후 삭제하세요.",
   "slides.structureBlocked":
     "슬라이드를 바꾸거나 Agent에게 넘기기 전에 초안을 저장하거나 버리세요.",
   "draft.title": "초안",

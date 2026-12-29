@@ -152,6 +152,7 @@ promise settles.
 | Read a selection or inspect a result                 | `ReaderDialog` with optional source and action                                                        | Title, content, source, close label, action and its outcome                             |
 | Edit a record in place                               | `RecordForm`, `FormField`, `FormGroup` and `FormActions`                                              | Values, submission and translated feedback                                              |
 | Add and remove sets of fields                        | `FieldList` with a `FormRow` for related inputs                                                       | The rows, their fields, a new row and translated action names                           |
+| Confirm a destructive action at its button           | `ConfirmButton`                                                                                       | The target version, action, consequence and reason to check again                       |
 | Ask before taking something away                     | `ConfirmDialog`                                                                                       | Which record goes, what that leads to and the command                                   |
 | Resolve interruptions above an editor                | `NoticeTray` with `Item`, `List` or `Row`                                                             | Status, keyed messages and recovery actions                                             |
 | Say what came of an action                           | `Notice`                                                                                              | What happened, its status and the way forward                                           |
@@ -422,6 +423,16 @@ window hides the panel, the dialog leaves without canceling the edit. It
 returns with the panel and focuses the same field. Set `finalFocus` to return
 to the opener even after the window has changed. Cancel and Escape still
 discard the draft.
+
+Use `ConfirmButton` for a destructive command with a persistent button.
+Set `target` to a stable identifier for the version the user sees.
+The dialog keeps the original question. A changed target or a disabled
+button replaces the consequence with `invalidated` and prevents confirmation.
+Confirming closes the dialog and starts the command. The caller owns the
+result and can mark the trigger `isPending` until it arrives.
+
+Use `ConfirmDialog` directly when a menu opens it, when the trigger goes
+away, or when a failure and retry belong in the dialog.
 
 `ConfirmDialog` asks before a command that cannot be taken back. Name the
 record in the title and the command on its button, and say what it leads to.

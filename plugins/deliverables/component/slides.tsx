@@ -385,6 +385,7 @@ export function SlideStudio({
                 slide={slide}
                 saved={savedSlide}
                 slideCount={layout.slides.length}
+                revision={live.document.revision.id}
                 editable={editable}
                 dirty={dirty}
                 reference={reference}
