@@ -25,6 +25,9 @@ import { Input } from "./text-field";
 import type { useRangeField } from "./use-range-field";
 import { color, layout, space, type, weight } from "./tokens.stylex";
 
+const singleLineHeading =
+  ':is([data-slot="form-field"]:not(:has(textarea)) > *)';
+
 const styles = stylex.create({
   actions: {
     display: "flex",
@@ -41,8 +44,7 @@ const styles = stylex.create({
     minWidth: 0,
   },
   fieldWithAction: {
-    display: { default: "grid", ":has(textarea)": "flex" },
-    gridTemplateColumns: "minmax(0,1fr) auto",
+    display: "flex",
     flexWrap: "wrap",
     justifyContent: "space-between",
     alignItems: { default: "start", ":has(textarea)": "center" },
@@ -57,6 +59,7 @@ const styles = stylex.create({
   },
   fieldLabel: {
     gridColumn: "1 / -1",
+    flexBasis: { default: "auto", [singleLineHeading]: "100%" },
     justifySelf: "start",
     overflowWrap: "anywhere",
     color: color.foregroundSoft,
@@ -64,13 +67,18 @@ const styles = stylex.create({
   },
   fieldHeading: {
     display: "flex",
+    flexBasis: { default: "auto", [singleLineHeading]: "100%" },
     justifyContent: "space-between",
     gridColumn: "1 / -1",
     alignItems: "baseline",
     columnGap: layout.controlGap,
   },
-  fullLine: { flexBasis: "100%", order: 1 },
-  fieldAction: { gridColumn: "2", gridRow: "2", minWidth: 0 },
+  withAction: {
+    flexGrow: 1,
+    flexBasis: { default: "10em", ":has(textarea)": "100%" },
+    order: { default: 0, ":has(textarea)": 1 },
+  },
+  fieldAction: { minWidth: 0, maxWidth: "100%" },
   rangeLine: {
     display: "flex",
     alignItems: "center",
@@ -439,7 +447,7 @@ function FieldBody({
   children,
 }: FieldMessages & { children: ReactNode; withAction?: boolean }) {
   return (
-    <div {...stylex.props(styles.fieldBody, withAction && styles.fullLine)}>
+    <div {...stylex.props(styles.fieldBody, withAction && styles.withAction)}>
       <InField value>{children}</InField>
       <FieldFeedback hint={hint} error={error} errorRef={errorRef} />
     </div>

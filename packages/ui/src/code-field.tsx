@@ -4,7 +4,6 @@ import { FormField } from "./form";
 import { isImeKey } from "./keyboard";
 import { TextArea, type TextAreaProps } from "./text-field";
 import { leading, radius, space, type } from "./tokens.stylex";
-import { vocab } from "./vocabulary";
 
 const styles = stylex.create({
   code: {
@@ -56,6 +55,7 @@ export function CodeField({
       {...control}
       aria-keyshortcuts={submit ? "Control+Enter Meta+Enter" : undefined}
       fullWidth
+      literal
       rows={fit ? value.split("\n", 12).length : rows}
       value={value}
       onChange={(event) => onValueChange(event.currentTarget.value)}
@@ -72,16 +72,7 @@ export function CodeField({
         event.preventDefault();
         if (!event.repeat) submit();
       }}
-      spellCheck={false}
-      autoCorrect="off"
-      autoCapitalize="none"
-      {...stylex.props(
-        vocab.mono,
-        styles.code,
-        fit && type.code,
-        fit && styles.fit,
-        extra,
-      )}
+      {...stylex.props(styles.code, fit && type.code, fit && styles.fit, extra)}
     />
   );
   return label === undefined ? (

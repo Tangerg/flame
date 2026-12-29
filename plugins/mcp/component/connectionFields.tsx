@@ -2,9 +2,9 @@ import * as stylex from "@stylexjs/stylex";
 import * as token from "@flame/ui/tokens.stylex";
 import type { WorkbenchContext, Translate } from "@flame/component-sdk";
 import {
+  LiteralField,
   Button,
   FieldList,
-  FormField,
   FormGroup,
   Input,
   SavedValueField,
@@ -27,12 +27,6 @@ const launch = {
   alignItems: "center",
   justifyContent: "space-between",
   gap: token.layout.contentGap,
-} as const;
-
-export const LITERAL_INPUT = {
-  autoCapitalize: "none",
-  autoCorrect: "off",
-  spellCheck: false,
 } as const;
 
 function nextId(rows: readonly { id: number }[]) {
@@ -95,14 +89,13 @@ function PairRows({
                 aria-label={t("mcp.form.rows.name")}
                 aria-invalid={!isAboutValues && isAbout(row)}
                 placeholder={t("mcp.form.rows.name")}
-                {...LITERAL_INPUT}
+                literal
                 value={row.name}
                 readOnly={row.isStored}
                 onChange={(event) =>
                   update({ ...row, name: event.currentTarget.value })
                 }
                 disabled={disabled}
-                {...stylex.props(vocab.mono)}
               />
               {field === "headers" ? (
                 <SecretField
@@ -115,8 +108,8 @@ function PairRows({
                 <TextArea
                   rows={1}
                   {...value}
-                  {...LITERAL_INPUT}
-                  {...stylex.props(vocab.mono)}
+                  literal
+
                   onChange={(event) => write(event.currentTarget.value)}
                 />
               )}
@@ -134,17 +127,15 @@ export function HttpFields(props: ConnectionFieldsProps) {
   const isStored = storedSecrets(edit.original).authorization;
   return (
     <>
-      <FormField label={t("mcp.form.url")} {...messageOf("url")}>
-        <Input
-          inputMode="url"
-          placeholder="https://example.com/mcp"
-          {...LITERAL_INPUT}
-          value={url}
-          onChange={(event) => enter({ url: event.currentTarget.value })}
-          disabled={disabled}
-          {...stylex.props(vocab.mono)}
-        />
-      </FormField>
+      <LiteralField
+        label={t("mcp.form.url")}
+        {...messageOf("url")}
+        inputMode="url"
+        placeholder="https://example.com/mcp"
+        value={url}
+        onValueChange={(url) => enter({ url })}
+        disabled={disabled}
+      />
       <SavedValueField
         label={t("mcp.form.authorization")}
         {...messageOf("authorization")}
@@ -246,13 +237,12 @@ export function ProcessFields({
                 <TextArea
                   rows={1}
                   aria-label={t("mcp.form.args.value")}
-                  {...LITERAL_INPUT}
+                  literal
                   value={row.value}
                   onChange={(event) =>
                     update({ ...row, value: event.currentTarget.value })
                   }
                   disabled={disabled}
-                  {...stylex.props(vocab.mono)}
                 />
               )}
             </FieldList>

@@ -1,14 +1,12 @@
-import * as stylex from "@stylexjs/stylex";
 import { useState } from "react";
 import type { Translate } from "@flame/component-sdk";
 import {
+  LiteralField,
   FormField,
-  Input,
   QuantityField,
   Select,
   TimeField,
   WeekdayField,
-  vocab,
 } from "@flame/ui";
 import {
   cronOf,
@@ -142,22 +140,15 @@ export function RepeatFields({
         </div>
       )}
       {kind === "custom" && (
-        <FormField
+        <LiteralField
           label={t("field.cron")}
           hint={t("field.cron.hint")}
           error={error}
-        >
-          <Input
-            value={cron}
-            placeholder="0 9 * * 1"
-            disabled={disabled}
-            onChange={({ target }) => onChange(target.value)}
-            spellCheck={false}
-            autoCorrect="off"
-            autoCapitalize="none"
-            {...stylex.props(vocab.mono)}
-          />
-        </FormField>
+          value={cron}
+          placeholder="0 9 * * 1"
+          disabled={disabled}
+          onValueChange={onChange}
+        />
       )}
     </>
   );

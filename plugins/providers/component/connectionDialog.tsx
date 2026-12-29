@@ -1,4 +1,3 @@
-import * as stylex from "@stylexjs/stylex";
 import { useState, useSyncExternalStore } from "react";
 import {
   failureText,
@@ -8,11 +7,10 @@ import {
 } from "@flame/component-sdk";
 import type { Provider } from "@flame/runtime-client/wire";
 import {
+  LiteralField,
   FormDialog,
   FormField,
-  Input,
   SecretField,
-  vocab,
   type FormDialogProps,
 } from "@flame/ui";
 import { providerDisplayName } from "@flame/ui/provider-labels";
@@ -95,14 +93,10 @@ export function ConnectionDialog({
     };
   };
 
-  const input = (field: keyof ProviderFields) => ({
-    value: fields[field],
-    disabled: isHeld,
-    onChange: ({ currentTarget }: { currentTarget: HTMLInputElement }) => {
-      settings.dismissRefusal(id);
-      setChanges({ ...changes, [field]: currentTarget.value });
-    },
-  });
+  function change(field: keyof ProviderFields, value: string) {
+    settings.dismissRefusal(id);
+    setChanges({ ...changes, [field]: value });
+  }
   const key = (
     <FormField
       key="apiKey"
@@ -112,25 +106,23 @@ export function ConnectionDialog({
       <SecretField
         showLabel={t("common.secret.show")}
         hideLabel={t("common.secret.hide")}
-        {...input("apiKey")}
+        value={fields.apiKey}
+        disabled={isHeld}
+        onChange={({ currentTarget }) => change("apiKey", currentTarget.value)}
       />
     </FormField>
   );
   const address = profile?.endpoint !== "fixed" && (
-    <FormField
+    <LiteralField
       key="baseUrl"
       label={t("providers.form.baseUrl")}
       {...addressMessage()}
-    >
-      <Input
-        placeholder={profile?.endpointPolicy?.example}
-        spellCheck={false}
-        autoCorrect="off"
-        autoCapitalize="none"
-        {...stylex.props(vocab.mono)}
-        {...input("baseUrl")}
-      />
-    </FormField>
+      inputMode="url"
+      placeholder={profile?.endpointPolicy?.example}
+      disabled={isHeld}
+      value={fields.baseUrl}
+      onValueChange={(value) => change("baseUrl", value)}
+    />
   );
 
   return (

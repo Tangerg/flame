@@ -1,17 +1,7 @@
 import { useRef } from "react";
-import * as stylex from "@stylexjs/stylex";
 import { isLoopbackEndpoint } from "@flame/runtime-client";
 import { FolderOpen } from "@flame/icons/react";
-import {
-  Button,
-  DialogPresence,
-  FormDialog,
-  FormField,
-  Icon,
-  Input,
-  Notice,
-  vocab,
-} from "@flame/ui";
+import { LiteralField, Button, DialogPresence, FormDialog, Icon, Notice } from "@flame/ui";
 import { RuntimeLocation } from "@/features/connection/public/runtimeLocation";
 import type { DirectorySelection } from "@/features/navigation/application/workingDirectoryPicker";
 import { useWorkingDirectory } from "@/features/navigation/public/workingDirectory";
@@ -56,7 +46,7 @@ function FolderDialog({
       onSubmit={directory.confirm}
       onClose={directory.cancel}
     >
-      <FormField
+      <LiteralField
         label={t("session.directory.path")}
         error={error?.kind === "folder" && t("rpcError.workspace_unavailable")}
         action={
@@ -67,18 +57,10 @@ function FolderDialog({
             </Button>
           )
         }
-      >
-        <Input
-          value={path}
-          disabled={busy}
-          onChange={(event) => directory.edit(event.target.value)}
-          autoComplete="off"
-          spellCheck={false}
-          autoCorrect="off"
-          autoCapitalize="none"
-          {...stylex.props(vocab.mono)}
-        />
-      </FormField>
+        value={path}
+        disabled={busy}
+        onValueChange={(value) => directory.edit(value)}
+      />
     </FormDialog>
   );
 }

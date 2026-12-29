@@ -11,9 +11,9 @@ import {
   type RoleModel,
 } from "@flame/runtime-client/wire";
 import {
+  LiteralField,
   FormDialog,
   FormField,
-  Input,
   Select,
   type FormDialogProps,
 } from "@flame/ui";
@@ -130,7 +130,7 @@ export function EmbeddingDialog({
           }}
         />
       </FormField>
-      <FormField
+      <LiteralField
         label={t("providers.embedding.name")}
         error={
           sent &&
@@ -140,23 +140,16 @@ export function EmbeddingDialog({
             limit: MAXIMUM_MODEL_IDENTITY_CHARACTERS,
           })
         }
-      >
-        <Input
-          ref={input}
-          spellCheck={false}
-          autoCapitalize="none"
-          autoComplete="off"
-          autoCorrect="off"
-          value={value}
-          disabled={!source}
-          readOnly={held || !!invalidated}
-          onChange={({ currentTarget }) => {
-            if (!source) return;
-            settings.dismissRefusal(role);
-            setNames(new Map(names).set(source.id, currentTarget.value));
-          }}
-        />
-      </FormField>
+        ref={input}
+        value={value}
+        disabled={!source}
+        readOnly={held || !!invalidated}
+        onValueChange={(next) => {
+          if (!source) return;
+          settings.dismissRefusal(role);
+          setNames(new Map(names).set(source.id, next));
+        }}
+      />
     </FormDialog>
   );
 }

@@ -359,6 +359,23 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationNote").then((module) => ({ default: module.LimitedTextFieldExample })),
   },
   {
+    id: "literal-field",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "LiteralField", "zh-CN": "原样输入 LiteralField" },
+    summary: {
+      en: "Enter an address, path or identifier without autocorrection.",
+      "zh-CN": "输入地址、路径或标识符，保留原有拼写和大小写。",
+    },
+    group: groups.controls,
+    source: "packages/ui/src/literal-field.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.editable, views.withActions, views.invalid, views.readOnly],
+    load: () =>
+      import("./foundationNote").then((module) => ({ default: module.LiteralFieldExample })),
+  },
+  {
     id: "code-field",
     kind: "component",
     panel: "foundation",

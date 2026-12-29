@@ -10,6 +10,7 @@ import {
   type MCPServer,
 } from "@flame/runtime-client/wire";
 import {
+  LiteralField,
   FormDialog,
   FormField,
   FormRow,
@@ -20,11 +21,10 @@ import {
 } from "@flame/ui";
 import {
   HttpFields,
-  LITERAL_INPUT,
   ProcessFields,
   type ConnectionFieldsProps,
 } from "./connectionFields";
-import { MCPServerEdit, type MCPServerFields } from "./draft";
+import { MCPServerEdit } from "./draft";
 import { CommandFeedback } from "./feedback";
 import { ADD, type MCPSettings, serverKey } from "./settings";
 
@@ -104,13 +104,6 @@ export function ServerDialog({
     if (await settings.save(context, edit)) onDone();
   }
 
-  const text = (name: "name" | "description") => ({
-    value: fields[name],
-    disabled: isBusy,
-    onChange: ({ currentTarget }: { currentTarget: HTMLInputElement }) =>
-      field.enter({ [name]: currentTarget.value } as Partial<MCPServerFields>),
-  });
-
   return (
     <FormDialog
       open
@@ -161,13 +154,14 @@ export function ServerDialog({
     >
       {!server && (
         <FormRow>
-          <FormField label={t("mcp.form.name")} {...field.messageOf("name")}>
-            <Input
-              placeholder="my-server"
-              {...LITERAL_INPUT}
-              {...text("name")}
-            />
-          </FormField>
+          <LiteralField
+            label={t("mcp.form.name")}
+            {...field.messageOf("name")}
+            placeholder="my-server"
+            value={fields.name}
+            disabled={isBusy}
+            onValueChange={(name) => field.enter({ name })}
+          />
           <FormField label={t("mcp.form.transport")}>
             <SegmentedControl
               value={fields.transport}
@@ -188,7 +182,11 @@ export function ServerDialog({
       )}
       <FormRow>
         <FormField label={t("mcp.form.description")}>
-          <Input {...text("description")} />
+          <Input
+            value={fields.description}
+            disabled={isBusy}
+            onValueChange={(description) => field.enter({ description })}
+          />
         </FormField>
         <QuantityField
           label={t("mcp.form.handshakeMs")}

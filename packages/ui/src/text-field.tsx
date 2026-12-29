@@ -9,12 +9,21 @@ import {
 import { useRetainedFocus, type ControlProps } from "./retained-focus";
 import { useFieldVariant } from "./surface-context";
 
+const exactText = {
+  autoCapitalize: "none",
+  autoComplete: "off",
+  autoCorrect: "off",
+  spellCheck: false,
+  dir: "ltr",
+} as const;
+
 export interface InputProps
   extends ComponentPropsWithRef<typeof BaseInput>, InputVariants {}
 
 export function Input({
   className,
   fullWidth,
+  literal,
   variant,
   ...ownProps
 }: InputProps) {
@@ -23,11 +32,12 @@ export function Input({
   return (
     <BaseInput
       data-slot="input"
+      {...(literal && exactText)}
       {...props}
       className={composeClassName(
         (state) =>
           fieldControlClassName(
-            { fullWidth, variant: resolvedVariant },
+            { fullWidth, literal, variant: resolvedVariant },
             conditionOf(state, props),
           ),
         className,
@@ -45,6 +55,7 @@ export interface TextAreaProps
 export function TextArea({
   className,
   fullWidth,
+  literal,
   rows = 2,
   style,
   variant,
@@ -56,12 +67,13 @@ export function TextArea({
   return (
     <BaseField.Control
       data-slot="textarea"
+      {...(literal && exactText)}
       {...props}
       style={{ ...style, "--field-rows": rows } as CSSProperties}
       className={composeClassName(
         (state) =>
           fieldControlClassName(
-            { fullWidth, variant: resolvedVariant },
+            { fullWidth, literal, variant: resolvedVariant },
             conditionOf(state, props),
             rows,
           ),

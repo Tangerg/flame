@@ -1,16 +1,13 @@
 import type { ReactNode } from "react";
 import type { Translate } from "@flame/component-sdk";
 import {
+  LiteralField,
+  CodeField,
   ConfirmDialog,
   type ConfirmDialogProps,
   FormDialog,
   type FormDialogProps,
-  FormField,
-  Input,
-  TextArea,
-  vocab,
 } from "@flame/ui";
-import * as stylex from "@stylexjs/stylex";
 
 export interface WorktreeDraft {
   source: string;
@@ -57,41 +54,29 @@ export function CreateWorktree({
       onSubmit={onSubmit}
       onClose={onClose}
     >
-      <FormField label={t("sourceField")} error={refusal?.source}>
-        <Input
-          value={draft.source}
-          disabled={locked}
-          onChange={(event) => onChange({ source: event.target.value })}
-          spellCheck={false}
-          autoCorrect="off"
-          autoCapitalize="none"
-          {...stylex.props(vocab.mono)}
-        />
-      </FormField>
-      <FormField label={t("baseField")} error={refusal?.base}>
-        <Input
-          value={draft.base}
-          disabled={locked}
-          onChange={(event) => onChange({ base: event.target.value })}
-          spellCheck={false}
-          autoCorrect="off"
-          autoCapitalize="none"
-          {...stylex.props(vocab.mono)}
-        />
-      </FormField>
-      <FormField label={t("setupField")} error={refusal?.setup}>
-        <TextArea
-          value={draft.setup}
-          disabled={locked}
-          rows={2}
-          placeholder="npm ci"
-          onChange={(event) => onChange({ setup: event.target.value })}
-          spellCheck={false}
-          autoCorrect="off"
-          autoCapitalize="none"
-          {...stylex.props(vocab.mono)}
-        />
-      </FormField>
+      <LiteralField
+        label={t("sourceField")}
+        error={refusal?.source}
+        value={draft.source}
+        disabled={locked}
+        onValueChange={(source) => onChange({ source })}
+      />
+      <LiteralField
+        label={t("baseField")}
+        error={refusal?.base}
+        value={draft.base}
+        disabled={locked}
+        onValueChange={(base) => onChange({ base })}
+      />
+      <CodeField
+        label={t("setupField")}
+        error={refusal?.setup}
+        value={draft.setup}
+        disabled={locked}
+        rows={2}
+        placeholder="npm ci"
+        onValueChange={(setup) => onChange({ setup })}
+      />
     </FormDialog>
   );
 }

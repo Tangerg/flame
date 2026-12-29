@@ -1,6 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { use, useLayoutEffect, useState } from "react";
 import {
+  LiteralField,
   LimitedTextField,
   StatusDot,
   type StatusDotState,
@@ -19,7 +20,6 @@ import {
   RecordHeading,
   SegmentedControl,
   vocab,
-  Input,
   SecretField,
 } from "@flame/ui";
 import { useT, type MessageKey } from "@/lib/i18n/index";
@@ -347,27 +347,21 @@ export function ConnectionPane() {
               ]}
             />
           </FormField>
-          <FormField label={urlField.label} error={urlError && endpointRejectionText(urlError, t)}>
-            <Input
-              ref={urlField.ref}
-              id="runtime-base-url"
-              type="text"
-              inputMode="url"
-              value={url}
-              onChange={(event) => {
-                setUrl(event.currentTarget.value);
-                if (urlError || tokenError === "token_required" || actionError === "trust_failed") {
-                  setFailure(null);
-                }
-              }}
-              placeholder={defaultEndpoint}
-              disabled={registering}
-              spellCheck={false}
-              autoCorrect="off"
-              autoCapitalize="none"
-              {...stylex.props(vocab.mono)}
-            />
-          </FormField>
+          <LiteralField
+            label={urlField.label}
+            error={urlError && endpointRejectionText(urlError, t)}
+            ref={urlField.ref}
+            id="runtime-base-url"
+            inputMode="url"
+            value={url}
+            onValueChange={(next) => {
+              setUrl(next);
+              if (urlError || tokenError === "token_required" || actionError === "trust_failed")
+                setFailure(null);
+            }}
+            placeholder={defaultEndpoint}
+            disabled={registering}
+          />
           <FormField
             label={tokenField.label}
             hint={<span aria-live="polite">{t(tokenHint)}</span>}
@@ -406,21 +400,16 @@ export function ConnectionPane() {
                 limitLabel={t("common.textLimit")}
                 disabled={registering}
               />
-              <FormField label={knownStoreField.label}>
-                <Input
-                  ref={knownStoreField.ref}
-                  value={knownStore}
-                  onChange={(event) => {
-                    setKnownStore(event.currentTarget.value);
-                    if (actionError === "trust_failed") setFailure(null);
-                  }}
-                  disabled={registering}
-                  spellCheck={false}
-                  autoCorrect="off"
-                  autoCapitalize="none"
-                  {...stylex.props(vocab.mono)}
-                />
-              </FormField>
+              <LiteralField
+                label={knownStoreField.label}
+                ref={knownStoreField.ref}
+                value={knownStore}
+                onValueChange={(next) => {
+                  setKnownStore(next);
+                  if (actionError === "trust_failed") setFailure(null);
+                }}
+                disabled={registering}
+              />
             </FormRow>
           )}
           <FormActions

@@ -5,6 +5,7 @@ import {
   Button,
   CodeField,
   LimitedTextField,
+  LiteralField,
   MoreMenu,
   RecordExcerpt,
   TextEditorDialog,
@@ -51,6 +52,40 @@ export function LimitedTextFieldExample({ locale, variant, observe }: LabExample
       hint={copy.nameHint}
       error={invalid && !text.trim() && copy.invalid}
       maxLength={16}
+    />
+  );
+}
+
+export function LiteralFieldExample({ locale, variant, observe }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const address = variant === views.invalid.id;
+  const folder = variant === views.withActions.id;
+  const initial = address
+    ? "https://example.com/east bank"
+    : folder
+      ? "/work/东岸/Notes"
+      : "review/Ferry-Q3";
+  const [value, setValue] = useState(initial);
+  function change(next: string) {
+    setValue(next);
+    observe("value", next);
+  }
+  return (
+    <LiteralField
+      label={address ? copy.address : folder ? copy.folder : copy.contextBranch}
+      inputMode={address ? "url" : undefined}
+      hint={address && copy.addressHint}
+      error={address && /\s/u.test(value) && copy.addressError}
+      action={
+        folder && (
+          <Button variant="tertiary" onClick={() => change(initial)}>
+            {copy.reset}
+          </Button>
+        )
+      }
+      readOnly={variant === views.readOnly.id}
+      value={value}
+      onValueChange={change}
     />
   );
 }

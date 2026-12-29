@@ -8,7 +8,6 @@ import { useSharedRef } from "./shared-ref";
 import { Input, type InputProps } from "./text-field";
 import { color, space } from "./tokens.stylex";
 import { Tooltip } from "./tooltip";
-import { vocab } from "./vocabulary";
 
 const styles = stylex.create({
   root: {
@@ -99,16 +98,13 @@ export function SecretField({
         value={value}
         disabled={disabled}
         fullWidth
-        autoComplete="off"
-        autoCorrect="off"
-        autoCapitalize="none"
-        spellCheck={false}
+        literal
         onKeyDown={(event) => {
           if (event.key === "Enter" && isImeKey(event.nativeEvent)) {
             event.preventDefault();
           }
         }}
-        {...stylex.props(vocab.mono, available && styles.withAction)}
+        {...stylex.props(available && styles.withAction)}
       />
       {available && (
         <Tooltip.Button

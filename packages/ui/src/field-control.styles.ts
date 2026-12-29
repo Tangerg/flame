@@ -1,6 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { layout } from "./tokens.stylex";
 import { controlStyles } from "./control.styles";
+import { vocab } from "./vocabulary";
 const styles = stylex.create({
   base: {
     "@layer components": {
@@ -112,10 +113,11 @@ const styles = stylex.create({
 });
 export interface InputVariants {
   fullWidth?: boolean;
+  literal?: boolean;
   variant?: "primary" | "secondary";
 }
 export function fieldControlClassName(
-  { fullWidth, variant }: InputVariants,
+  { fullWidth, literal, variant }: InputVariants,
   {
     disabled,
     invalid,
@@ -133,6 +135,7 @@ export function fieldControlClassName(
     disabled && controlStyles.disabled,
     rows !== undefined && styles.textarea,
     rows === 1 && styles.oneLine,
+    literal && vocab.mono,
     fullWidth && styles.fullWidth,
     controlStyles.reduceTransition,
   ).className;

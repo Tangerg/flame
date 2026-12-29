@@ -4,7 +4,6 @@ import { Button } from "./button";
 import { FormField } from "./form";
 import { SecretField, type SecretFieldProps } from "./secret-field";
 import { TextArea } from "./text-field";
-import { vocab } from "./vocabulary";
 
 const styles = stylex.create({
   literal: { maxHeight: "6lh" },
@@ -90,12 +89,9 @@ export function SavedValueField({
       ) : (
         <TextArea
           {...field}
-          autoComplete="off"
-          autoCapitalize="none"
-          autoCorrect="off"
-          spellCheck={false}
+          literal
           rows={1}
-          {...stylex.props(vocab.mono, styles.literal)}
+          {...stylex.props(styles.literal)}
         />
       )}
     </FormField>

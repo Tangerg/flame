@@ -6,10 +6,10 @@ import {
 } from "@flame/component-sdk";
 import { isErrorType } from "@flame/runtime-client";
 import {
+  LiteralField,
   FormDialog,
   FormField,
   FormRow,
-  Input,
   Markdown,
   Notice,
   QuantityField,
@@ -77,19 +77,13 @@ function FindingDialog({
         }
       }}
     >
-      <FormField
+      <LiteralField
         label={t("finding.path")}
         error={sent && !path.trim() ? t("finding.path.missing") : undefined}
-      >
-        <Input
-          value={path}
-          placeholder="src/index.ts"
-          autoCapitalize="none"
-          autoCorrect="off"
-          spellCheck={false}
-          onChange={({ target }) => setPath(target.value)}
-        />
-      </FormField>
+        value={path}
+        placeholder="src/index.ts"
+        onValueChange={setPath}
+      />
       <FormRow>
         <QuantityField
           label={t("finding.line")}

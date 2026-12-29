@@ -1,14 +1,12 @@
-import * as stylex from "@stylexjs/stylex";
 import { useState, type ReactNode } from "react";
 import type { Translate } from "@flame/component-sdk";
 import {
+  CodeField,
   LimitedTextField,
   FormDialog,
   type FormDialogProps,
   FormField,
   Select,
-  TextArea,
-  vocab,
 } from "@flame/ui";
 import { MAX_PATHS, readPaths, type PathProblem } from "./paths";
 import type { Destination, FileWatchState, Task } from "./useFileWatch";
@@ -81,7 +79,7 @@ export function RuleEditor({
         disabled={busy}
         onValueChange={setName}
       />
-      <FormField
+      <CodeField
         label={t("paths")}
         hint={t("editor.paths.hint", { folder })}
         error={
@@ -96,22 +94,15 @@ export function RuleEditor({
                 entered: refused.count,
               }))
         }
-      >
-        <TextArea
-          value={paths}
-          placeholder={PATH_EXAMPLE}
-          disabled={busy}
-          rows={3}
-          onChange={(event) => {
-            setPaths(event.target.value);
-            setRefused(undefined);
-          }}
-          spellCheck={false}
-          autoCorrect="off"
-          autoCapitalize="none"
-          {...stylex.props(vocab.mono)}
-        />
-      </FormField>
+        value={paths}
+        placeholder={PATH_EXAMPLE}
+        disabled={busy}
+        rows={3}
+        onValueChange={(next) => {
+          setPaths(next);
+          setRefused(undefined);
+        }}
+      />
       <LimitedTextField
         limitLabel={t("common.textLimit")}
         label={t("instructions")}
