@@ -54,7 +54,7 @@ test("packed UI and icons work without the host or a StyleX compiler", async () 
       path.join(dir, "consumer.mjs"),
       `import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { ActivityGroup, ActivityLine, ActivityLink, ActivityText, Alert, AsyncContent, Button, CapacityButton, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, Facts, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Glance, GlanceRow, GlanceSection, Icon, ImageGrid, ImageViewport, InlineDiff, InlineLiteral, JumpRail, LatestButton, LiteralBlock, LiteralChange, MarkdownLabelsProvider, MessageField, MetricTrend, ArrivingText, NavGroup, NavRow, ViewLauncher, ViewMenu, ModeMenu, ToolButton, NoticeTray, DraftActions, DraftBox, Tabs, ViewTabs, UpdateFeed, StatusDot, NavList, FolderName, SplitView, MissingValue, NumberMatrix, useNumberMatrix, PassageReader, PatchPreview, PatchReader, Playback, Popover, ProgressBar, QuantityField, RangeField, useRangeField, ReadingBlock, readingViewport, useReadingState, RecordDisclosure, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, ScrollRegion, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, SkeletonForm, Slider, Stats, Steps, StepSummary, Switch, TableReader, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
+import { ActivityGroup, ActivityLine, ActivityLink, ActivityText, Alert, AsyncContent, Button, CapacityButton, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, Facts, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Glance, GlanceRow, GlanceSection, Icon, ImageGrid, ImageViewport, InlineDiff, InlineLiteral, JumpRail, LatestButton, LiteralBlock, LiteralChange, MarkdownLabelsProvider, MessageField, MetricTrend, ArrivingText, NavGroup, NavRow, ViewLauncher, ViewMenu, ModeMenu, ToolButton, NoticeTray, DraftActions, DraftBox, Tabs, ViewTabs, UpdateFeed, StatusDot, NavList, FolderName, SplitView, FolderField, MissingValue, NumberMatrix, useNumberMatrix, PassageReader, PatchPreview, PatchReader, Playback, Popover, ProgressBar, QuantityField, RangeField, useRangeField, ReadingBlock, readingViewport, useReadingState, RecordDisclosure, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, ScrollRegion, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, SkeletonForm, Slider, Stats, Steps, StepSummary, Switch, TableReader, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
 import { Brain } from '@flame/icons/react';
 import { MarkdownDocument } from './node_modules/@flame/ui/dist/markdown-renderer.js';
 import { providerDisplayName } from '@flame/ui/provider-labels';
@@ -495,6 +495,19 @@ const saving = renderToStaticMarkup(h(ReviewNoteEditor, {
 }));
 assert.match(saving, /<textarea[^>]*readonly[^>]*>local draft/i);
 assert.doesNotMatch(saving, /<textarea[^>]*disabled|last saved/i);
+const directoryInput = extra=>renderToStaticMarkup(h(FolderField,{
+  label:'Working folder',paths:['/survey/west','/survey/east'],
+  onValueChange(){},value:'/drafts/Field Notes',...extra,
+}));
+const exactFolder=directoryInput({error:'Not available'});
+assert.match(exactFolder,/Working folder/);
+assert.match(exactFolder,/aria-invalid="true"/);
+assert.match(exactFolder,/value="[/]drafts[/]Field Notes"/);
+assert.match(exactFolder,/role="alert".*Not available/);
+assert.match(exactFolder,/<svg/);
+const freeFolder = directoryInput({paths:undefined});
+assert.match(freeFolder,/value="[/]drafts[/]Field Notes"/);
+assert.doesNotMatch(freeFolder,/<svg|role="alert"/);
 const viewMenu = renderToStaticMarkup(h(ChoiceMenu, {
   label: 'View', value: 'current', isPending: true, onValueChange() {},
   options: [{value: 'past', label: 'Earlier'}, {value: 'current', label: 'Today', detail: '12:30'}]

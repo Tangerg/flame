@@ -1,7 +1,12 @@
 import { Combobox } from "@base-ui/react/combobox";
 import { ChevronDown } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
-import { useRef, useState, type ComponentPropsWithRef } from "react";
+import {
+  useRef,
+  useState,
+  type ComponentPropsWithRef,
+  type ReactNode,
+} from "react";
 import { composeClassName } from "./class-name";
 import { guardComboboxEnter } from "./combobox-enter";
 import { controlStyles } from "./control.styles";
@@ -26,9 +31,14 @@ const styles = stylex.create({
 });
 
 /** A text the field can write for the reader. */
-export type Suggestion = Omit<SelectOption<string>, "disabled" | "label">;
+export interface Suggestion extends Omit<
+  SelectOption<string>,
+  "disabled" | "label"
+> {
+  content?: ReactNode;
+}
 
-type Choice = SelectOption<string>;
+type Choice = Suggestion & { label: string };
 
 export interface SuggestFieldProps
   extends
@@ -135,9 +145,14 @@ export function SuggestField({
           }}
           {...stylex.props(field.input, styles.input)}
         />
-        <span aria-hidden="true" className={selectVariants().indicator(shown)}>
-          <Icon glyph={ChevronDown} size="sm" />
-        </span>
+        {choices.length > 0 && (
+          <span
+            aria-hidden="true"
+            className={selectVariants().indicator(shown)}
+          >
+            <Icon glyph={ChevronDown} size="sm" />
+          </span>
+        )}
       </Combobox.InputGroup>
       <Combobox.Portal ref={portalRef}>
         <Combobox.Positioner {...positioner}>

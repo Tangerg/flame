@@ -9,6 +9,7 @@ import {
   CommitField,
   Dropdown,
   FileField,
+  FolderField,
   FormField,
   SearchField,
   Select,
@@ -374,6 +375,47 @@ export function SuggestFieldExample({ variant, locale, observe }: LabExampleProp
         }}
       />
     </FormField>
+  );
+}
+
+export function FolderFieldExample({ variant, locale, observe }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const paths =
+    variant === views.empty.id
+      ? []
+      : variant === views.folderTwins.id
+        ? [
+            "/survey/east/archive/photos",
+            "/survey/west/archive/photos",
+            "/survey/east/archive/photos",
+            "/survey/maps",
+          ]
+        : variant === views.unicode.id
+          ? [
+              "D:\\实地观察\\东岸\\笔记",
+              "D:\\实地观察\\西岸\\笔记",
+              "/survey/النهر/غروب الشمس",
+              "/",
+            ]
+          : FOLDERS.map((folder) => folder.value);
+  const [value, setValue] = useState(
+    variant === views.invalid.id ? "/survey/lost" : variant === views.disabled.id ? paths[0]! : "",
+  );
+  return (
+    <FolderField
+      label={copy.folder}
+      paths={paths}
+      placeholder={copy.folderPlaceholder}
+      error={
+        variant === views.invalid.id && value === "/survey/lost" ? copy.folderMissing : undefined
+      }
+      disabled={variant === views.disabled.id}
+      value={value}
+      onValueChange={(next) => {
+        setValue(next);
+        observe("valueChange", next);
+      }}
+    />
   );
 }
 

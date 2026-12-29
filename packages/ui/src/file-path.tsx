@@ -45,9 +45,17 @@ export interface FilePathProps {
   className?: string;
 }
 
+export function pathText(path: string) {
+  return path.split(/(?<=[/\\])/).map((part, index) => (
+    <Fragment key={index}>
+      {part}
+      {part.endsWith("/") || part.endsWith("\\") ? <wbr /> : null}
+    </Fragment>
+  ));
+}
+
 function WrappedPath({ path, variant, ref, className }: FilePathProps) {
-  const segments = path.split("/");
-  const name = segments.pop();
+  const cut = path.lastIndexOf("/") + 1;
   return (
     <span
       ref={ref}
@@ -60,16 +68,12 @@ function WrappedPath({ path, variant, ref, className }: FilePathProps) {
         className,
       )}
     >
-      {segments.length > 0 && (
+      {cut > 0 && (
         <span {...stylex.props(styles.muted)}>
-          {segments.map((part, index) => (
-            <Fragment key={index}>
-              {part}/<wbr />
-            </Fragment>
-          ))}
+          {pathText(path.slice(0, cut))}
         </span>
       )}
-      {name}
+      {pathText(path.slice(cut))}
     </span>
   );
 }

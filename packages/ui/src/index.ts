@@ -82,6 +82,7 @@ export {
   type Suggestion,
 } from "./suggest-field";
 export { TimeField, type TimeFieldProps } from "./time-field";
+export { FolderField, type FolderFieldProps } from "./folder-field";
 export { shortName } from "./short-name";
 export { FileField, type FileFieldProps } from "./file-field";
 export { Label, Header } from "./menu-text";

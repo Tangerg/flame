@@ -67,9 +67,14 @@ the open list shows the entire option name. A long list opens with a search fiel
 above it, which also finds an option by its `keywords`. An option that is known
 by its looks brings a `preview`, or the `fontFamily` its name is set in.
 
-A `SuggestField` offers texts that are already known, such as folders, and
-takes any other. A `TimeField` offers the half hours that way. It reads what is
-written as a clock time, so its `value` is always one.
+A `SuggestField` offers known values and accepts any text. Use a suggestion's
+`content` to format its value inside the list. A `TimeField` offers half hours.
+It reads typed text as a clock time, so its `value` is always one.
+
+Use `FolderField` for an editable directory path. It includes the field
+label and error. The suggestion list shows each path once and emphasizes
+the shortest suffix that tells it apart from the rest. Typing and choosing
+keep the original spelling. The caller decides whether a path is valid.
 
 A `TextArea` starts as high as its `rows` and grows with its text.
 
@@ -106,6 +111,7 @@ promise settles.
 | Adjust a quantity                                    | `NumberField`, or `Slider` when the position says more than the figure, which `showValue` adds        | Bounds, precision and names for the step buttons                                        |
 | Enter a number a form must accept exactly            | `QuantityField` with a label and `invalidMessage`                                                     | Bounds, allowed decimal places and what to do with an incomplete entry                  |
 | Adjust a value with a slider and exact input         | `RangeField` with `useRangeField`                                                                     | The scale, locale, labels and last accepted value                                       |
+| Enter a folder or choose a known one                 | `FolderField`                                                                                         | Field label, exact paths, editable value and any validation error                       |
 | Write what is often the same                         | `SuggestField`, or `TimeField` for a time of day                                                      | The texts to offer                                                                      |
 | Choose a color                                       | `ColorField`                                                                                          | Which colors are accepted, what they apply to and wording                               |
 | Take a file from the disk                            | `FileField`                                                                                           | Accepted types, checks on the file and wording                                          |

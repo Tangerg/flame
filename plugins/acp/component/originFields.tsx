@@ -1,11 +1,10 @@
-import * as stylex from "@stylexjs/stylex";
 import type { Ref } from "react";
 import {
-  useRuntimeSnapshot,
+  useLocalFolderPaths,
   type Translate,
   type WorkbenchContext,
 } from "@flame/component-sdk";
-import { FormField, Select, SuggestField, vocab } from "@flame/ui";
+import { FolderField, FormField, Select } from "@flame/ui";
 import type { Agent } from "./operations";
 
 /** The agent that works, and the folder it works in. */
@@ -36,17 +35,7 @@ export function OriginFields({
   disabled: boolean;
   t: Translate;
 }) {
-  const known = useRuntimeSnapshot(context, [], async (signal) => {
-    const folders = await context.runtime.workspaces
-      .list({}, signal)
-      .autoPagingToArray();
-    // A task's folder goes away with the task.
-    return folders.flatMap(({ kind, state, root }) =>
-      kind === "local" && state === "ready" && root.hostPath
-        ? [root.hostPath]
-        : [],
-    );
-  });
+  const folders = useLocalFolderPaths(context);
   const missing =
     agentId !== undefined &&
     agents.length > 0 &&
@@ -68,19 +57,16 @@ export function OriginFields({
           />
         </FormField>
       )}
-      <FormField label={t("folder")} error={error}>
-        <SuggestField
-          ref={folder}
-          value={cwd}
-          suggestions={[...new Set(known.value)].map((path) => ({
-            value: path,
-          }))}
-          placeholder={t("folder.placeholder")}
-          disabled={disabled}
-          onValueChange={(cwd) => onChange({ agentId, cwd })}
-          {...stylex.props(vocab.mono)}
-        />
-      </FormField>
+      <FolderField
+        ref={folder}
+        label={t("folder")}
+        error={error}
+        value={cwd}
+        paths={folders.value}
+        placeholder={t("folder.placeholder")}
+        disabled={disabled}
+        onValueChange={(cwd) => onChange({ agentId, cwd })}
+      />
     </>
   );
 }

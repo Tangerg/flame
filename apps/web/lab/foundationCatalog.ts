@@ -301,6 +301,30 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationControls").then((module) => ({ default: module.SuggestFieldExample })),
   },
   {
+    id: "folder-field",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "FolderField", "zh-CN": "目录输入框 FolderField" },
+    summary: {
+      en: "Enter any path or choose a known folder by its name or location.",
+      "zh-CN": "直接输入路径，或按名称和位置查找已知目录。",
+    },
+    group: groups.controls,
+    source: "packages/ui/src/folder-field.tsx",
+    width: CONTROL_WIDTH,
+    height: READING_HEIGHT,
+    variants: [
+      views.editable,
+      views.folderTwins,
+      views.unicode,
+      views.empty,
+      views.invalid,
+      views.disabled,
+    ],
+    load: () =>
+      import("./foundationControls").then((module) => ({ default: module.FolderFieldExample })),
+  },
+  {
     id: "time-field",
     kind: "component",
     panel: "foundation",
