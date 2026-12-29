@@ -28,19 +28,19 @@ func OpenCheckpoints(ctx context.Context, checkpointDir string, backend git.Work
 	return &Checkpoints{store: store}, nil
 }
 
-func (c *Checkpoints) CheckpointsEnabled() bool {
+func (c *Checkpoints) enabled() bool {
 	return c.store != nil
 }
 
 func (c *Checkpoints) Snapshot(ctx context.Context, sessionID identity.SessionID, root session.Workspace, runID identity.RunID) error {
-	if !c.CheckpointsEnabled() {
+	if !c.enabled() {
 		return nil
 	}
 	return c.store.Snapshot(ctx, sessionID.String(), root, runID.String())
 }
 
 func (c *Checkpoints) Review(ctx context.Context, sessionID identity.SessionID, root session.Workspace, runID identity.RunID) (sessions.CheckpointEvidence, error) {
-	if !c.CheckpointsEnabled() {
+	if !c.enabled() {
 		return sessions.CheckpointEvidence{}, sessions.ErrCheckpointUnavailable
 	}
 	evidence, err := c.store.Review(ctx, sessionID.String(), root, runID.String())
@@ -48,7 +48,7 @@ func (c *Checkpoints) Review(ctx context.Context, sessionID identity.SessionID, 
 }
 
 func (c *Checkpoints) Restore(ctx context.Context, sessionID identity.SessionID, root session.Workspace, runID identity.RunID, approved sessions.CheckpointEvidence) error {
-	if !c.CheckpointsEnabled() {
+	if !c.enabled() {
 		return sessions.ErrCheckpointUnavailable
 	}
 	return checkpointError(c.store.Restore(ctx, sessionID.String(), root, runID.String(), checkpoint.Evidence(approved)))
@@ -68,7 +68,7 @@ func checkpointError(err error) error {
 }
 
 func (c *Checkpoints) DropSession(ctx context.Context, sessionID identity.SessionID) error {
-	if !c.CheckpointsEnabled() {
+	if !c.enabled() {
 		return nil
 	}
 	return c.store.DropSession(ctx, sessionID.String())

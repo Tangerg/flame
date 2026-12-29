@@ -29,7 +29,7 @@ func (c *Coordinator) Resume(ctx context.Context, cmd ResumeCommand) error {
 	}
 	defer runAdmission.Discard()
 	if sess.ID() != cmd.SessionID {
-		return ErrRunNotFound
+		return ErrNotFound
 	}
 	parked, err := c.readParkedTree(ctx, cmd)
 	if err != nil {
@@ -208,7 +208,7 @@ func (c *Coordinator) claimResume(ctx context.Context, runID identity.RunID) (se
 		return session.Session{}, ownership.RunAdmission{}, ErrInterruptNotOpen
 	}
 	if c.segments.ControlState(addressed).Stopping {
-		return session.Session{}, ownership.RunAdmission{}, ErrRunStopping
+		return session.Session{}, ownership.RunAdmission{}, ErrStopping
 	}
 	sessionID := addressed.SessionID()
 	sess, err := c.sessionReader.Get(ctx, sessionID)

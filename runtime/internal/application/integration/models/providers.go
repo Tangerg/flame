@@ -49,7 +49,7 @@ const (
 
 var ErrProviderCredentialsRejected = errors.New("models: provider credentials rejected")
 
-var ErrModelDiscoveryFailed = errors.New("models: model discovery failed")
+var ErrDiscoveryFailed = errors.New("models: model discovery failed")
 
 func (c *Coordinator) ListProviders(ctx context.Context, filter string) ([]ProviderSummary, error) {
 	if filter != "" {

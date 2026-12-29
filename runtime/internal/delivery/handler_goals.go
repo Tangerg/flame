@@ -140,11 +140,11 @@ func wireGoalError(err error) error {
 		return protocol.ErrNotFound
 	case errors.Is(err, sessions.ErrHistoryChanged):
 		return protocol.ErrHistoryChanged
-	case errors.Is(err, goals.ErrGoalExists):
+	case errors.Is(err, goals.ErrExists):
 		return protocol.ErrGoalExists
 	case errors.Is(err, goal.ErrStale):
 		return protocol.ErrGoalStale
-	case errors.Is(err, goals.ErrGoalLocked), errors.Is(err, goal.ErrNotEditable):
+	case errors.Is(err, goals.ErrLocked), errors.Is(err, goal.ErrNotEditable):
 		return protocol.ErrGoalLocked
 	case errors.Is(err, goal.ErrNotResumable):
 		return protocol.ErrNotResumable

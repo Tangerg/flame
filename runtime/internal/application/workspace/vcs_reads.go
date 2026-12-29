@@ -47,7 +47,7 @@ type Comparison struct {
 	diff.Result
 }
 
-var ErrWorkspaceChanged = errors.New("workspace: comparison sources changed")
+var ErrChanged = errors.New("workspace: comparison sources changed")
 
 func (v *VCS) Upstream(ctx context.Context, checkout Checkout) (branch, url string, err error) {
 	if checkout.Branch == "" || checkout.Head == "" {
@@ -58,7 +58,7 @@ func (v *VCS) Upstream(ctx context.Context, checkout Checkout) (branch, url stri
 		return "", "", err
 	}
 	if root != checkout.Root {
-		return "", "", ErrWorkspaceChanged
+		return "", "", ErrChanged
 	}
 	return v.git.Upstream(ctx, checkout)
 }
@@ -81,7 +81,7 @@ func (v *VCS) Compare(ctx context.Context, cwd string, mode diff.Mode) (*Compari
 		return nil, err
 	}
 	if current == nil || *current != *checkout {
-		return nil, ErrWorkspaceChanged
+		return nil, ErrChanged
 	}
 	return &Comparison{Checkout: *checkout, Result: result}, nil
 }

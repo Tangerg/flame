@@ -218,7 +218,7 @@ func (t *tsEmitter) protocolVersion(revision string) {
 	t.line("")
 	t.line("// Public Unicode code-point ceilings for model-selection identities.")
 	t.line("export const MAXIMUM_PROVIDER_IDENTITY_CHARACTERS = %d;", flamemodel.MaximumProviderIdentityCharacters)
-	t.line("export const MAXIMUM_MODEL_IDENTITY_CHARACTERS = %d;", flamemodel.MaximumModelIdentityCharacters)
+	t.line("export const MAXIMUM_MODEL_IDENTITY_CHARACTERS = %d;", flamemodel.MaximumIdentityCharacters)
 	t.line("export const MAXIMUM_REASONING_EFFORT_IDENTITY_CHARACTERS = %d;", flamemodel.MaximumReasoningEffortCharacters)
 	t.line("export const MAXIMUM_RESOURCE_IDENTITY_CHARACTERS = %d;", protocol.MaximumResourceIdentityCharacters)
 	t.line("")

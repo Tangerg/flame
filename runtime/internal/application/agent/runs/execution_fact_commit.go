@@ -40,7 +40,7 @@ func (a CallAdmission) AwaitDispatch(ctx context.Context) error {
 	if err := a.stop.Wait(ctx); err != nil {
 		return err
 	}
-	return ErrRunStopping
+	return ErrStopping
 }
 
 func NewExecutionFactEvent(member ExecutorMember, fact ExecutionFact) (ExecutorEvent, *ExecutionFactReceipt, error) {

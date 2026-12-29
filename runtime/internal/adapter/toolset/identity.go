@@ -7,7 +7,7 @@ import (
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
-type identifiedTool interface{ ToolIdentity() tool.Identity }
+type identifiedTool interface{ Identity() tool.Identity }
 
 // Identify says which Tool an executable is, whatever name it was given.
 func Identify(executable toolcontract.Tool) (tool.Identity, error) {
@@ -15,7 +15,7 @@ func Identify(executable toolcontract.Tool) (tool.Identity, error) {
 	if !found {
 		return tool.Identity{}, errors.New("toolset: executable has no source identity")
 	}
-	identity := identified.ToolIdentity()
+	identity := identified.Identity()
 	return identity, identity.Validate()
 }
 
@@ -31,5 +31,5 @@ func (t builtInTool) Definition() toolcontract.Definition {
 	return definition
 }
 
-func (t builtInTool) ToolIdentity() tool.Identity { return tool.Identity{Ref: t.ref} }
-func (t builtInTool) Unwrap() toolcontract.Tool   { return t.Tool }
+func (t builtInTool) Identity() tool.Identity   { return tool.Identity{Ref: t.ref} }
+func (t builtInTool) Unwrap() toolcontract.Tool { return t.Tool }

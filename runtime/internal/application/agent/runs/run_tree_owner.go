@@ -52,7 +52,7 @@ func (a *segmentActivation) wait(ctx context.Context) (*ExecutorRef, error) {
 		return nil, err
 	}
 	if a.err != nil {
-		return nil, fmt.Errorf("%w: segment activation failed: %w", ErrRunFinished, a.err)
+		return nil, fmt.Errorf("%w: segment activation failed: %w", ErrFinished, a.err)
 	}
 	return a.executor, nil
 }

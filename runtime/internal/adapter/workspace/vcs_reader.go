@@ -35,7 +35,7 @@ func (v VCS) Upstream(ctx context.Context, checkout workspace.Checkout) (branch,
 		return "", "", err
 	}
 	if id != checkout.RepositoryID {
-		return "", "", workspace.ErrWorkspaceChanged
+		return "", "", workspace.ErrChanged
 	}
 	upstream, err := v.Git.Upstream(ctx, checkout.Root, process.BranchRefPrefix+checkout.Branch, checkout.Head)
 	return upstream.Branch, upstream.URL, vcsError(err)

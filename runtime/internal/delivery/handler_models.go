@@ -128,7 +128,7 @@ func wireModelError(err error) error {
 		return protocol.ErrInvalidParams
 	case errors.Is(err, plugin.ErrUnavailable):
 		return err
-	case errors.Is(err, models.ErrModelDiscoveryFailed):
+	case errors.Is(err, models.ErrDiscoveryFailed):
 		return protocol.NewFailure(protocol.ErrCatalogUnavailable, "the provider could not supply a valid model catalog; check its configuration and availability", err)
 	case errors.Is(err, models.ErrProviderUnsupported), errors.Is(err, models.ErrProviderUpdateRequired),
 		errors.Is(err, modelprovider.ErrKeyRequired), errors.Is(err, modelprovider.ErrEndpointRequired), errors.Is(err, flamemodel.ErrEndpointOverride),

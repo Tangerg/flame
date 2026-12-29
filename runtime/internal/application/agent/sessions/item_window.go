@@ -184,7 +184,7 @@ func (c *QueryCoordinator) itemScope(ctx context.Context, filter ItemFilter, rea
 				return err
 			}
 			if value.SessionID() != filter.SessionID {
-				return runs.ErrRunNotFound
+				return runs.ErrNotFound
 			}
 		}
 		return read(ctx, filter)

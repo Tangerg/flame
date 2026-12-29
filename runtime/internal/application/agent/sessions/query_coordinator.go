@@ -108,7 +108,7 @@ func (c *QueryCoordinator) Run(ctx context.Context, runID identity.RunID) (run.R
 	case err != nil:
 		return run.Run{}, err
 	case !found:
-		return run.Run{}, runs.ErrRunNotFound
+		return run.Run{}, runs.ErrNotFound
 	}
 	return value, nil
 }
@@ -147,7 +147,7 @@ func (c *QueryCoordinator) RunDetail(ctx context.Context, runID identity.RunID, 
 	case err != nil:
 		return RunDetail{}, err
 	case value.SessionID() != sessionID:
-		return RunDetail{}, runs.ErrRunNotFound
+		return RunDetail{}, runs.ErrNotFound
 	case value.HistoryID != historyID:
 		return RunDetail{}, ErrHistoryChanged
 	}

@@ -89,7 +89,7 @@ func listModels(ctx context.Context, lister modelLister) ([]string, error) {
 		return nil, err
 	}
 	for _, id := range ids {
-		if _, err := flamemodel.NewModelIdentity(id); err != nil {
+		if _, err := flamemodel.NewIdentity(id); err != nil {
 			return nil, fmt.Errorf("model provider: advertised model identity %q: %w", id, err)
 		}
 	}

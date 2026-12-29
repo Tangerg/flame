@@ -55,7 +55,7 @@ func (c *QueryCoordinator) OpenRequests(ctx context.Context, sessionID identity.
 			return transcript.ErrNotRoot
 		}
 		if root.State().IsTerminal() {
-			return runs.ErrRunFinished
+			return runs.ErrFinished
 		}
 		set, err = c.requestSet(ctx, root.RunRecord)
 		return err

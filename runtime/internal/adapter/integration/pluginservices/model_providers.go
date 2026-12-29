@@ -191,11 +191,11 @@ func (p *ModelProviders) CheckSource(ctx context.Context, id string, source plug
 func (p *ModelProviders) ListModels(ctx context.Context, source plugin.ContributionSource, connection modelprovider.Connection) ([]string, error) {
 	ids, err := askProvider(ctx, p.config.Backends, source, modelprovider.RemoteModelsMethod, connection)
 	for _, id := range ids {
-		_, invalid := flamemodel.NewModelIdentity(id)
+		_, invalid := flamemodel.NewIdentity(id)
 		err = errors.Join(err, invalid)
 	}
 	if err != nil {
-		return nil, fmt.Errorf("%w: %w", models.ErrModelDiscoveryFailed, err)
+		return nil, fmt.Errorf("%w: %w", models.ErrDiscoveryFailed, err)
 	}
 	slices.Sort(ids)
 	return slices.Compact(ids), nil

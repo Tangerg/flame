@@ -106,7 +106,7 @@ func refused(reason string) error {
 // neverRan refuses a call that a fault or a stop kept from starting. What the
 // cause asserts about its own operation says nothing about the Tool.
 func neverRan(ctx context.Context, cause error) error {
-	if ctx.Err() != nil || errors.Is(cause, runs.ErrRunStopping) {
+	if ctx.Err() != nil || errors.Is(cause, runs.ErrStopping) {
 		return refused("the call was stopped before it ran")
 	}
 	return refused("the call did not run: " + run.Diagnostic(cause))

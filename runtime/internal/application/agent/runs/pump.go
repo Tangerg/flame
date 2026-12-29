@@ -66,10 +66,10 @@ func (s *segmentPump) run() {
 func refuseAfterFinish(payload executorPayload) {
 	switch pending := payload.(type) {
 	case executionFactCommit:
-		pending.complete(CallAdmission{}, ErrRunFinished)
+		pending.complete(CallAdmission{}, ErrFinished)
 	case ChildRunReservationRequest:
 		if claimed, ok := pending.claim(); ok {
-			claimed.refuse(ErrRunFinished)
+			claimed.refuse(ErrFinished)
 		}
 	}
 }

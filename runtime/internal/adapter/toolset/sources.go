@@ -19,7 +19,7 @@ import (
 // sourcedTool is a Tool that a plugin or an MCP server offers.
 type sourcedTool interface {
 	toolcontract.Tool
-	ToolIdentity() tool.Identity
+	Identity() tool.Identity
 	SourceTitle() string
 	SourceSummary() string
 }
@@ -44,7 +44,7 @@ func publish(current *atomic.Pointer[[]sourcedTool], next []sourcedTool) bool {
 		return len(next) != 0
 	}
 	return !slices.EqualFunc(*previous, next, func(before, after sourcedTool) bool {
-		return before.ToolIdentity() == after.ToolIdentity() && tool.SameDefinition(before.Definition(), after.Definition())
+		return before.Identity() == after.Identity() && tool.SameDefinition(before.Definition(), after.Definition())
 	})
 }
 
@@ -60,7 +60,7 @@ func (r *Resolver) offered() []sourcedTool {
 
 // Offers says whether a source has exactly this Tool right now.
 func (r *Resolver) Offers(wanted tool.Identity) bool {
-	return slices.ContainsFunc(r.offered(), func(offered sourcedTool) bool { return offered.ToolIdentity() == wanted })
+	return slices.ContainsFunc(r.offered(), func(offered sourcedTool) bool { return offered.Identity() == wanted })
 }
 
 // A waiting execution keeps the Tools that it was given, whatever the user has
@@ -78,7 +78,7 @@ func (r *Resolver) resolveSourcedTools(ctx context.Context, retained *Retained, 
 		return err
 	}
 	for _, executable := range r.offered() {
-		if disabled[executable.ToolIdentity().Ref] {
+		if disabled[executable.Identity().Ref] {
 			tools.disabled = append(tools.disabled, executable)
 		} else {
 			tools.deferred = append(tools.deferred, executable)
@@ -104,7 +104,7 @@ func (r *Resolver) restore(ctx context.Context, given []tool.Identity) ([]source
 			failures = append(failures, err)
 			continue
 		}
-		offered := lo.KeyBy(current, sourcedTool.ToolIdentity)
+		offered := lo.KeyBy(current, sourcedTool.Identity)
 		for _, identity := range wanted {
 			executable, found := offered[identity]
 			if !found {

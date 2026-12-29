@@ -13,6 +13,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/sdk/go/builtin"
+	"github.com/Tangerg/scope/agent/interaction"
 	"github.com/Tangerg/scope/core/chat"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 	skillspec "github.com/Tangerg/scope/skills"
@@ -60,7 +61,10 @@ type Discovery struct {
 	inner          toolcontract.Tool
 }
 
-var _ toolcontract.Tool = (*Discovery)(nil)
+var (
+	_ toolcontract.Tool         = (*Discovery)(nil)
+	_ interaction.DiscoveryTool = (*Discovery)(nil)
+)
 
 func newDiscovery(withheld []toolcontract.Tool, skillDirectory string) (*Discovery, error) {
 	if len(withheld) == 0 {

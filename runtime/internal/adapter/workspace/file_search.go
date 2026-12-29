@@ -53,7 +53,7 @@ func (b FileBrowser) Grep(ctx context.Context, root session.Workspace, input wor
 			return workspace.GrepResult{}, err
 		}
 		if position.Revision != "" && position.Revision != revision {
-			return workspace.GrepResult{}, workspace.ErrWorkspaceChanged
+			return workspace.GrepResult{}, workspace.ErrChanged
 		}
 		index = position.Index
 		if index > 0 && index >= len(catalog.paths) {
@@ -128,7 +128,7 @@ func (g *workspaceGrep) scanPath(logical string) (bool, error) {
 	}
 	entry := g.entries[logical]
 	if g.plan.Position != nil && entry.Version != current.Version {
-		return false, workspace.ErrWorkspaceChanged
+		return false, workspace.ErrChanged
 	}
 	if !exists {
 		return true, nil

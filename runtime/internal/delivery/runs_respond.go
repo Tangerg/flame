@@ -85,9 +85,9 @@ func wireResponseError(err error) error {
 			return protocol.NewFailure(protocol.ErrAnswerInvalid, field.Error(), err)
 		}
 		return protocol.ErrAnswerInvalid
-	case errors.Is(err, runs.ErrRunFinished):
+	case errors.Is(err, runs.ErrFinished):
 		return protocol.ErrRunFinished
-	case errors.Is(err, runs.ErrRunStopping):
+	case errors.Is(err, runs.ErrStopping):
 		return protocol.ErrRunStopping
 	case errors.Is(err, runs.ErrPreviewChanged):
 		return protocol.ErrPreviewChanged
@@ -101,7 +101,7 @@ func wireResponseError(err error) error {
 		return protocol.ErrProposalChanged
 	case errors.Is(err, run.ErrSessionBusy):
 		return protocol.ErrConditionStale
-	case errors.Is(err, runs.ErrRunNotFound):
+	case errors.Is(err, runs.ErrNotFound):
 		return protocol.ErrNotFound
 	case errors.Is(err, plugin.ErrStale):
 		return pluginChanged(err)

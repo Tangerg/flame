@@ -235,7 +235,7 @@ func (c *Cancellations) target(ctx context.Context, runID identity.RunID) (Cance
 		return CancellationTarget{}, err
 	}
 	if !found {
-		return CancellationTarget{}, fmt.Errorf("%w: %q", ErrRunNotFound, runID)
+		return CancellationTarget{}, fmt.Errorf("%w: %q", ErrNotFound, runID)
 	}
 	if !target.Run.State().IsTerminal() && target.Run.State() != target.Root.State() {
 		return CancellationTarget{}, fmt.Errorf(

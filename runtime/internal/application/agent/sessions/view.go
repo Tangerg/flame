@@ -64,7 +64,7 @@ type ViewPosition struct {
 	active    identity.RunID
 }
 
-type SessionView struct {
+type View struct {
 	Info Info
 	HistoryPage
 	Requests RequestSet
@@ -74,8 +74,8 @@ type SessionView struct {
 // View reads a session at one point. The first read opens a page and
 // includes older items that can still change. Later reads include only
 // new and revised items, even when several commits arrived together.
-func (c *QueryCoordinator) View(ctx context.Context, id identity.SessionID, children bool, since *ViewPosition, limit int, consume ItemConsumer, include func(ItemRecord) error) (SessionView, error) {
-	var view SessionView
+func (c *QueryCoordinator) View(ctx context.Context, id identity.SessionID, children bool, since *ViewPosition, limit int, consume ItemConsumer, include func(ItemRecord) error) (View, error) {
+	var view View
 	err := c.readSnapshot(ctx, func(ctx context.Context) error {
 		info, err := c.material.ReadInfo(ctx, id)
 		if err != nil {

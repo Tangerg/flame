@@ -30,7 +30,7 @@ func workspaceFailure(err error) (protocol.Failure, bool) {
 		return protocol.NewFailure(protocol.ErrCursorInvalid, ""), true
 	case errors.Is(err, workspace.ErrUnsupportedFile), errors.Is(err, workspace.ErrNotRegularFile):
 		return protocol.NewFailure(protocol.ErrMediaUnsupported, err.Error(), err), true
-	case errors.Is(err, workspace.ErrWorkspaceChanged):
+	case errors.Is(err, workspace.ErrChanged):
 		return protocol.NewFailure(protocol.ErrWorkspaceChanged, ""), true
 	case errors.Is(err, workspace.ErrVCSBaseUnknown):
 		return protocol.NewFailure(protocol.ErrVcsUnavailable, "git could not find a base commit for this comparison", err), true

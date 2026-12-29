@@ -149,7 +149,7 @@ func (c *creator) create(ctx context.Context, args createArgs) (goalResult, erro
 	case err == nil:
 		view := viewOf(created)
 		return goalResult{Goal: &view, Message: "Goal created. It starts working after this turn ends."}, nil
-	case errors.Is(err, goals.ErrGoalExists):
+	case errors.Is(err, goals.ErrExists):
 		return goalResult{Message: "This session already has a goal. Check it with get_goal."}, nil
 	case errors.Is(err, goals.ErrNoSession):
 		return goalResult{Message: "The session no longer exists, so no goal was created."}, nil

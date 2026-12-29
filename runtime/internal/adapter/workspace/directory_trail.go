@@ -88,7 +88,7 @@ func (d *directoryTrail) read(directory string, limit int) ([]fs.DirEntry, bool,
 		return nil, false, fmt.Errorf("list %q: %w", directory, err)
 	}
 	if !exists {
-		return nil, false, fmt.Errorf("%w: directory %q is gone", workspace.ErrWorkspaceChanged, directory)
+		return nil, false, fmt.Errorf("%w: directory %q is gone", workspace.ErrChanged, directory)
 	}
 	children, more, err := filesystem.In(handle, ".").List(limit)
 	if err != nil {

@@ -15,7 +15,7 @@ import (
 
 func wireRunAccessError(err error) error {
 	switch {
-	case errors.Is(err, runs.ErrRunNotFound):
+	case errors.Is(err, runs.ErrNotFound):
 		return protocol.ErrNotFound
 	default:
 		return err
@@ -109,13 +109,13 @@ func wireLiveSegmentError(err error) error {
 		return capabilityGap(uncovered.Missing)
 	}
 	switch {
-	case errors.Is(err, runs.ErrRunNotFound):
+	case errors.Is(err, runs.ErrNotFound):
 		return protocol.ErrNotFound
 	case errors.Is(err, transcript.ErrNotRoot):
 		return protocol.NewFailure(protocol.ErrInvalidParams, err.Error(), err)
-	case errors.Is(err, runs.ErrRunWaiting):
+	case errors.Is(err, runs.ErrWaiting):
 		return protocol.NewFailure(protocol.ErrRunWaiting, err.Error(), err)
-	case errors.Is(err, runs.ErrRunFinished):
+	case errors.Is(err, runs.ErrFinished):
 		return protocol.NewFailure(protocol.ErrRunFinished, err.Error(), err)
 	case errors.Is(err, runs.ErrStaleSegment):
 		return protocol.NewFailure(protocol.ErrConditionStale, err.Error(), err)

@@ -27,8 +27,8 @@ import (
 )
 
 var (
-	ErrGoalExists      = errors.New("goals: the session already has a goal")
-	ErrGoalLocked      = errors.New("goals: this goal is still settling")
+	ErrExists          = errors.New("goals: the session already has a goal")
+	ErrLocked          = errors.New("goals: this goal is still settling")
 	ErrWorkflowRefused = errors.New("goals: workflow refused the change")
 	ErrNoSession       = errors.New("goals: session does not exist")
 	ErrClosed          = errors.New("goals: driver closed")
@@ -139,7 +139,7 @@ func (d *Driver) Start(ctx context.Context, command StartCommand, complete opera
 	}
 	existing, present := slot.Current.Goal()
 	if present && command.Replace == nil {
-		return ErrGoalExists
+		return ErrExists
 	}
 	if slot.Tag() != command.SlotVersion {
 		return goal.ErrStale
@@ -149,7 +149,7 @@ func (d *Driver) Start(ctx context.Context, command StartCommand, complete opera
 			return goal.ErrStale
 		}
 		if !existing.CanChangeObjective() {
-			return ErrGoalLocked
+			return ErrLocked
 		}
 	}
 	if command.Selection.Configured() {
@@ -218,7 +218,7 @@ func (d *Driver) Stop(ctx context.Context, target goalref.Target, complete opera
 		return err
 	}
 	if current.Status() == goal.StatusComplete {
-		return ErrGoalLocked
+		return ErrLocked
 	}
 	if !current.CanStop() {
 		return complete(ctx, func(ctx context.Context) (goal.Goal, error) { return d.loadTarget(ctx, target) })
@@ -341,7 +341,7 @@ func (d *Driver) Clear(ctx context.Context, target goalref.Target, complete oper
 			return goal.Slot{}, err
 		}
 		if !current.CanClear() {
-			return goal.Slot{}, ErrGoalLocked
+			return goal.Slot{}, ErrLocked
 		}
 		applied, err := d.goals.ClearIf(ctx, target.SessionID, current.Version(), goal.Cleared, d.now())
 		if err != nil {

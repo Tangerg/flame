@@ -129,7 +129,7 @@ func (p Profile) Validate() error {
 func (p Profile) validateDefaultModels() error {
 	switch p.ModelSource {
 	case BundledModels:
-		if _, err := flamemodel.NewModelIdentity(p.DefaultModel); err != nil {
+		if _, err := flamemodel.NewIdentity(p.DefaultModel); err != nil {
 			return err
 		}
 	case EndpointModels:
@@ -140,7 +140,7 @@ func (p Profile) validateDefaultModels() error {
 		return errors.New("model provider: invalid model source")
 	}
 	if p.Embedding != nil && p.Embedding.DefaultModel != "" {
-		if _, err := flamemodel.NewModelIdentity(p.Embedding.DefaultModel); err != nil {
+		if _, err := flamemodel.NewIdentity(p.Embedding.DefaultModel); err != nil {
 			return err
 		}
 	}
@@ -153,7 +153,7 @@ func (p Profile) validateCatalog() error {
 		if err := model.Validate(); err != nil {
 			return err
 		}
-		if _, err := flamemodel.NewModelIdentity(model.ID); err != nil {
+		if _, err := flamemodel.NewIdentity(model.ID); err != nil {
 			return err
 		}
 		if _, exists := seen[model.ID]; exists {
@@ -197,7 +197,7 @@ type ChatRequest struct {
 }
 
 func (r ChatRequest) Validate() error {
-	_, err := flamemodel.NewModelIdentity(r.Request.Options.Model)
+	_, err := flamemodel.NewIdentity(r.Request.Options.Model)
 	return errors.Join(r.Connection.Validate(), err, r.Request.Validate())
 }
 
@@ -208,7 +208,7 @@ type EmbeddingRequest struct {
 }
 
 func (r EmbeddingRequest) Validate() error {
-	_, err := flamemodel.NewModelIdentity(r.Request.Options.Model)
+	_, err := flamemodel.NewIdentity(r.Request.Options.Model)
 	return errors.Join(r.Connection.Validate(), err, r.Request.Validate())
 }
 

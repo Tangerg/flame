@@ -26,7 +26,7 @@ func (c *Coordinator) ReviveAcceptedContinuations(ctx context.Context) (bool, er
 		err := c.reviveAcceptedContinuation(ctx, value.SessionID, value.RootRunID())
 		switch {
 		case err == nil:
-		case errors.Is(err, ErrOriginalSourcePending), errors.Is(err, ErrRunAdmissionBusy):
+		case errors.Is(err, ErrOriginalSourcePending), errors.Is(err, ErrAdmissionBusy):
 			pending = true
 		default:
 			return false, fmt.Errorf("runs: revive accepted continuation %q: %w", value.RootRunID(), err)
@@ -45,7 +45,7 @@ func (c *Coordinator) reviveAcceptedContinuation(ctx context.Context, sessionID 
 		return err
 	}
 	if !acquired {
-		return ErrRunAdmissionBusy
+		return ErrAdmissionBusy
 	}
 	defer admission.Discard()
 	accepted, found, err := c.acceptedContinuations.Find(ctx, rootRunID)

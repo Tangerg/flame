@@ -26,7 +26,7 @@ type Tool struct {
 }
 
 func (t Tool) Definition() toolcontract.Definition { return t.source.Definition() }
-func (t Tool) ToolIdentity() tool.Identity         { return t.source.identity }
+func (t Tool) Identity() tool.Identity             { return t.source.identity }
 func (t Tool) SourceTitle() string                 { return t.source.server.Name.String() }
 func (t Tool) SourceSummary() string               { return t.source.instructions }
 

@@ -324,7 +324,7 @@ func (f *Files) Search(ctx context.Context, root session.Workspace, in SearchInp
 			return GrepResult{}, ErrPageCursor
 		}
 		if in.Revision != "" && in.Revision != anchor[0] {
-			return GrepResult{}, ErrWorkspaceChanged
+			return GrepResult{}, ErrChanged
 		}
 		index, indexErr := strconv.Atoi(anchor[1])
 		line, lineErr := strconv.Atoi(anchor[2])

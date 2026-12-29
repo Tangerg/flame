@@ -74,7 +74,7 @@ func (c *Coordinator) Steer(ctx context.Context, cmd SteerCommand) (identity.Ite
 	itemID, err := c.steering.SubmitSteer(ctx, executor, prepared)
 	if err != nil {
 		if errors.Is(err, ErrExecutorNotLive) {
-			return identity.ItemID{}, fmt.Errorf("%w: %w", ErrRunFinished, err)
+			return identity.ItemID{}, fmt.Errorf("%w: %w", ErrFinished, err)
 		}
 		return identity.ItemID{}, err
 	}
@@ -100,7 +100,7 @@ func (s *Segments) steerTarget(ctx context.Context, runID identity.RunID, segmen
 		return ExecutorRef{}, fmt.Errorf("runs: read run %q: %w", runID, err)
 	}
 	if !found {
-		return ExecutorRef{}, ErrRunNotFound
+		return ExecutorRef{}, ErrNotFound
 	}
 	if err := RequireRunningSegment(current, segmentID); err != nil {
 		return ExecutorRef{}, err
@@ -109,7 +109,7 @@ func (s *Segments) steerTarget(ctx context.Context, runID identity.RunID, segmen
 		return ExecutorRef{}, fmt.Errorf("%w: %q", ErrSegmentRecovering, segmentID)
 	}
 	if executor == nil || s.ControlState(current).Stopping {
-		return ExecutorRef{}, ErrRunStopping
+		return ExecutorRef{}, ErrStopping
 	}
 	return *executor, nil
 }
@@ -122,9 +122,9 @@ func RequireRunningSegment(current run.Run, segmentID identity.SegmentID) error 
 	}
 	switch status := current.State(); status {
 	case run.Waiting:
-		return fmt.Errorf("%w: %q", ErrRunWaiting, current.ID())
+		return fmt.Errorf("%w: %q", ErrWaiting, current.ID())
 	case run.Finished:
-		return fmt.Errorf("%w: %q", ErrRunFinished, current.ID())
+		return fmt.Errorf("%w: %q", ErrFinished, current.ID())
 	case run.Running:
 	default:
 		return fmt.Errorf("runs: run %q has unknown status %q", current.ID(), status)

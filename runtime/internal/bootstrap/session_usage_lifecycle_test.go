@@ -28,7 +28,7 @@ func TestProtocolSessionUsageKeepsCompleteProviderModelIdentities(t *testing.T) 
 	}
 	session := created.Value.(*protocol.SessionInfo)
 	sessionID := session.ID
-	model := strings.Repeat("模", flamemodel.MaximumModelIdentityCharacters)
+	model := strings.Repeat("模", flamemodel.MaximumIdentityCharacters)
 	providers := []string{
 		strings.Repeat("a", flamemodel.MaximumProviderIdentityCharacters),
 		strings.Repeat("o", flamemodel.MaximumProviderIdentityCharacters),

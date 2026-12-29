@@ -35,7 +35,7 @@ func newFileCatalogPlan(workspaceID string, input FileListInput) (FileCatalogPla
 			return FileCatalogPlan{}, ErrPageCursor
 		}
 		if input.Revision != "" && input.Revision != anchor[0] {
-			return FileCatalogPlan{}, ErrWorkspaceChanged
+			return FileCatalogPlan{}, ErrChanged
 		}
 		plan.revision = anchor[0]
 		plan.offset, err = strconv.Atoi(anchor[1])
@@ -48,7 +48,7 @@ func newFileCatalogPlan(workspaceID string, input FileListInput) (FileCatalogPla
 
 func (p FileCatalogPlan) ReadPage(ctx context.Context, entries []FileEntry, revision string) (FilePage, error) {
 	if p.revision != "" && p.revision != revision {
-		return FilePage{}, ErrWorkspaceChanged
+		return FilePage{}, ErrChanged
 	}
 	type candidate struct {
 		entry FileEntry

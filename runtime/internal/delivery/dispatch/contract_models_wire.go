@@ -18,7 +18,7 @@ func registerProviderUnions(s *Shapes) {
 
 func modelSelectionIdentities() []FieldConstraint {
 	constraints := boundedIdentity("provider", flamemodel.MaximumProviderIdentityCharacters)
-	constraints = append(constraints, boundedIdentity("model", flamemodel.MaximumModelIdentityCharacters)...)
+	constraints = append(constraints, boundedIdentity("model", flamemodel.MaximumIdentityCharacters)...)
 	constraints = append(constraints,
 		boundedIdentity("reasoningEffort", flamemodel.MaximumReasoningEffortCharacters)...)
 	return constraints
@@ -43,7 +43,7 @@ func registerProviderValues(s *Shapes) {
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ListProvidersRequest](), Constraints: boundedIdentity("provider", flamemodel.MaximumProviderIdentityCharacters)})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.UpdateProviderRequest](), Constraints: append([]FieldConstraint{{Field: "version", Kind: ConstraintNonEmpty}, {Field: "provider", Kind: ConstraintNonEmpty}}, boundedIdentity("provider", flamemodel.MaximumProviderIdentityCharacters)...)})
 	test := append([]FieldConstraint{{Field: "version", Kind: ConstraintNonEmpty}, {Field: "provider", Kind: ConstraintNonEmpty}}, boundedIdentity("provider", flamemodel.MaximumProviderIdentityCharacters)...)
-	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.TestProviderRequest](), Constraints: append(test, boundedIdentity("model", flamemodel.MaximumModelIdentityCharacters)...)})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.TestProviderRequest](), Constraints: append(test, boundedIdentity("model", flamemodel.MaximumIdentityCharacters)...)})
 }
 
 func registerModelValues(s *Shapes) {

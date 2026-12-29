@@ -15,14 +15,14 @@ var errExactSelectionRequired = errors.New("model selection is required")
 func IsInvalid(err error) bool {
 	return errors.Is(err, ErrIncomplete) ||
 		errors.Is(err, ErrProviderIdentity) ||
-		errors.Is(err, ErrModelIdentity) ||
+		errors.Is(err, ErrIdentity) ||
 		errors.Is(err, ErrReasoningEffortWithoutModel) ||
 		errors.Is(err, ErrReasoningEffortIdentity)
 }
 
 type Selection struct {
 	provider        ProviderIdentity
-	model           ModelIdentity
+	model           Identity
 	reasoningEffort ReasoningEffortIdentity
 }
 
@@ -61,7 +61,7 @@ func NewWithReasoningEffort(provider, model, reasoningEffort string) (Selection,
 	}
 	return Selection{
 		provider:        ProviderIdentity{value: provider},
-		model:           ModelIdentity{value: model},
+		model:           Identity{value: model},
 		reasoningEffort: ReasoningEffortIdentity{value: reasoningEffort},
 	}, nil
 }

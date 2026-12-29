@@ -26,12 +26,12 @@ import (
 )
 
 var (
-	ErrRunAdmissionBusy         = fmt.Errorf("%w: run admission busy", run.ErrSessionBusy)
+	ErrAdmissionBusy            = fmt.Errorf("%w: run admission busy", run.ErrSessionBusy)
 	ErrIsolationUnavailable     = errors.New("runs: sandbox isolation unavailable")
-	ErrRunNotFound              = errors.New("runs: run not found")
-	ErrRunWaiting               = errors.New("runs: run is waiting for a response")
-	ErrRunFinished              = errors.New("runs: run has finished")
-	ErrRunStopping              = errors.New("runs: run is stopping")
+	ErrNotFound                 = errors.New("runs: run not found")
+	ErrWaiting                  = errors.New("runs: run is waiting for a response")
+	ErrFinished                 = errors.New("runs: run has finished")
+	ErrStopping                 = errors.New("runs: run is stopping")
 	ErrStaleSegment             = errors.New("runs: run is executing a different segment")
 	ErrSegmentRecovering        = errors.New("runs: running segment has no live owner yet")
 	ErrProposalChanged          = errors.New("runs: proposal changed")
@@ -235,7 +235,7 @@ type CancellationAddress struct {
 func (a CancellationAddress) check(target CancellationTarget) error {
 	switch {
 	case target.Run.SessionID() != a.SessionID, target.Run.Lineage().IsChild() != a.Child:
-		return ErrRunNotFound
+		return ErrNotFound
 	case target.HistoryID != a.HistoryID:
 		return ErrCancellationTargetChanged
 	}
@@ -387,4 +387,4 @@ func (a *ActiveRunConflictError) Error() string {
 	return fmt.Sprintf("runs: session already has a %s run %q", a.Root.State(), a.Root.ID)
 }
 
-func (a *ActiveRunConflictError) Unwrap() error { return ErrRunAdmissionBusy }
+func (a *ActiveRunConflictError) Unwrap() error { return ErrAdmissionBusy }

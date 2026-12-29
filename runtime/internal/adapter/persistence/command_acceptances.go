@@ -80,7 +80,7 @@ func (s *commandAcceptanceStore) admit(ctx context.Context, acceptance runs.Comm
 		return false, err
 	}
 	if !found || current.SessionID() != acceptance.SessionID {
-		return false, runs.ErrRunNotFound
+		return false, runs.ErrNotFound
 	}
 	if acceptance.Operation == runs.CommandCancellation {
 		return false, nil

@@ -106,7 +106,7 @@ func wireSteerError(err error) error {
 	if errors.Is(err, runs.ErrStaleSegment) {
 		return protocol.ErrConditionStale
 	}
-	if errors.Is(err, runs.ErrRunStopping) {
+	if errors.Is(err, runs.ErrStopping) {
 		return protocol.ErrRunStopping
 	}
 	if errors.Is(err, runs.ErrCommandKeyConflict) {

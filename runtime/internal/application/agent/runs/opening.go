@@ -420,7 +420,7 @@ func (o *Openings) claimFreshRun(ctx context.Context, sessionID identity.Session
 		return ownership.RunAdmission{}, conflict
 	}
 	if !ok {
-		return ownership.RunAdmission{}, ErrRunAdmissionBusy
+		return ownership.RunAdmission{}, ErrAdmissionBusy
 	}
 	return runAdmission, nil
 }

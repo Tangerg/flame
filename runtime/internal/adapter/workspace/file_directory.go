@@ -47,7 +47,7 @@ func (b FileBrowser) ListDirectory(ctx context.Context, root session.Workspace, 
 	}
 	if err := directory.Verify(); err != nil {
 		if errors.Is(err, filesystem.ErrChanged) {
-			return workspace.DirectoryPage{}, fmt.Errorf("%w: %w", workspace.ErrWorkspaceChanged, err)
+			return workspace.DirectoryPage{}, fmt.Errorf("%w: %w", workspace.ErrChanged, err)
 		}
 		return workspace.DirectoryPage{}, err
 	}
@@ -70,7 +70,7 @@ func (s fileSelection) readPage(ctx context.Context, backend git.Workspace, dire
 	}
 	revision := fmt.Sprintf("%x", digest.Sum(nil))
 	if plan.Revision != "" && plan.Revision != revision || plan.After != nil && plan.After.Revision != revision {
-		return workspace.DirectoryPage{}, workspace.ErrWorkspaceChanged
+		return workspace.DirectoryPage{}, workspace.ErrChanged
 	}
 	candidates := children[:min(budget, len(children))]
 	var ignored map[string]bool
@@ -169,7 +169,7 @@ func (s fileSelection) orderedDirectoryWindow(ctx context.Context, directory *fi
 					return nil, err
 				}
 				if !exists {
-					return nil, workspace.ErrWorkspaceChanged
+					return nil, workspace.ErrChanged
 				}
 				if _, err := io.WriteString(digest, fileVersion(name, found.info)); err != nil {
 					return nil, err

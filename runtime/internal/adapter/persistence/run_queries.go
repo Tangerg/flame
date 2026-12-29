@@ -149,7 +149,7 @@ func (r *RunStore) RunDetail(ctx context.Context, id identity.RunID) (sessions.R
 			return sessions.RunDetail{}, err
 		}
 		if len(records) == 0 {
-			return sessions.RunDetail{}, runs.ErrRunNotFound
+			return sessions.RunDetail{}, runs.ErrNotFound
 		}
 		detail := sessions.RunDetail{RunRecord: records[0]}
 		if err := r.db.connection(ctx).QueryRowContext(ctx, `SELECT `+treeModelCalls+`, root.max_model_calls

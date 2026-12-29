@@ -33,7 +33,7 @@ type Tool struct {
 }
 
 func (t Tool) Definition() toolcontract.Definition { return t.definition }
-func (t Tool) ToolIdentity() tool.Identity         { return t.identity }
+func (t Tool) Identity() tool.Identity             { return t.identity }
 func (t Tool) SourceTitle() string                 { return t.title }
 func (t Tool) SourceSummary() string               { return t.summary }
 

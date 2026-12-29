@@ -213,7 +213,7 @@ func (d *Driver) startGoalRun(ctx context.Context, g *goal.Goal, span trace.Span
 		if err == nil {
 			return result, runSettlement{}, true, nil
 		}
-		if !errors.Is(err, runs.ErrRunAdmissionBusy) {
+		if !errors.Is(err, runs.ErrAdmissionBusy) {
 			settlement, err := d.resolveGoalRunStartError(ctx, g, span, err)
 			return runs.StartResult{}, settlement, false, err
 		}
@@ -438,7 +438,7 @@ func (d *Driver) cancelRun(ctx context.Context, runID identity.RunID) error {
 	cancelCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), goalRunCleanupTimeout)
 	defer cancel()
 	err := d.cancellations.Cancel(cancelCtx, runID)
-	if errors.Is(err, runs.ErrRunNotFound) {
+	if errors.Is(err, runs.ErrNotFound) {
 		return nil
 	}
 	return err

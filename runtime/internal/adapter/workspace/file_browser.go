@@ -105,7 +105,7 @@ func (FileBrowser) Read(ctx context.Context, root session.Workspace, input works
 	name := filepath.ToSlash(selected.Relative)
 	version := fileVersion(name, file.Info())
 	if input.Version != "" && input.Version != version {
-		return workspace.FileReadResult{}, workspace.ErrWorkspaceChanged
+		return workspace.FileReadResult{}, workspace.ErrChanged
 	}
 	result := workspace.FileReadResult{Path: name, Size: file.Info().Size(), Version: version}
 	switch input.Mode {
@@ -132,7 +132,7 @@ func (FileBrowser) Read(ctx context.Context, root session.Workspace, input works
 		return workspace.FileReadResult{}, fmt.Errorf("workspace: verify %s after reading: %w", input.Path, err)
 	}
 	if current, err := filesystem.ResolveInside(root.Path(), input.Path); err != nil || current != selected {
-		return workspace.FileReadResult{}, workspace.ErrWorkspaceChanged
+		return workspace.FileReadResult{}, workspace.ErrChanged
 	}
 	return result, nil
 }

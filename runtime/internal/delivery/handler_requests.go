@@ -36,9 +36,9 @@ func wireRequestError(err error) error {
 	switch {
 	case errors.Is(err, sessions.ErrHistoryChanged):
 		return protocol.ErrHistoryChanged
-	case errors.Is(err, runs.ErrRunFinished):
+	case errors.Is(err, runs.ErrFinished):
 		return protocol.ErrRunFinished
-	case errors.Is(err, runs.ErrRunNotFound):
+	case errors.Is(err, runs.ErrNotFound):
 		return protocol.ErrNotFound
 	case errors.Is(err, transcript.ErrNotRoot):
 		return protocol.ErrInvalidParams

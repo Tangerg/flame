@@ -7,13 +7,13 @@ import (
 
 const (
 	MaximumProviderIdentityCharacters = 64
-	MaximumModelIdentityCharacters    = 256
+	MaximumIdentityCharacters         = 256
 	MaximumReasoningEffortCharacters  = 32
 )
 
 var (
 	ErrProviderIdentity        = errkind.New("model selection: invalid provider identity")
-	ErrModelIdentity           = errkind.New("model selection: invalid model identity")
+	ErrIdentity                = errkind.New("model selection: invalid model identity")
 	ErrReasoningEffortIdentity = errkind.New("model selection: invalid reasoning effort identity")
 )
 
@@ -28,31 +28,31 @@ func NewProviderIdentity(value string) (ProviderIdentity, error) {
 
 func (i ProviderIdentity) String() string { return i.value }
 
-type ModelIdentity struct{ value string }
+type Identity struct{ value string }
 
-func NewModelIdentity(value string) (ModelIdentity, error) {
-	if err := validateModelIdentity(value); err != nil {
-		return ModelIdentity{}, err
+func NewIdentity(value string) (Identity, error) {
+	if err := validateIdentity(value); err != nil {
+		return Identity{}, err
 	}
-	return ModelIdentity{value: value}, nil
+	return Identity{value: value}, nil
 }
 
-func (i ModelIdentity) String() string { return i.value }
+func (i Identity) String() string { return i.value }
 
 type ReasoningEffortIdentity struct{ value string }
 
 func (i ReasoningEffortIdentity) String() string { return i.value }
 
 func ValidateProviderIdentity(value string) error {
-	return validateIdentity(value, MaximumProviderIdentityCharacters, ErrProviderIdentity)
+	return validateText(value, MaximumProviderIdentityCharacters, ErrProviderIdentity)
 }
 
-func validateModelIdentity(value string) error {
-	return validateIdentity(value, MaximumModelIdentityCharacters, ErrModelIdentity)
+func validateIdentity(value string) error {
+	return validateText(value, MaximumIdentityCharacters, ErrIdentity)
 }
 
 func validateReasoningEffortIdentity(value string) error {
-	return validateIdentity(value, MaximumReasoningEffortCharacters, ErrReasoningEffortIdentity)
+	return validateText(value, MaximumReasoningEffortCharacters, ErrReasoningEffortIdentity)
 }
 
 func ValidateSelection(provider, model, reasoningEffort string) error {
@@ -68,7 +68,7 @@ func ValidateSelection(provider, model, reasoningEffort string) error {
 	if err := ValidateProviderIdentity(provider); err != nil {
 		return err
 	}
-	if err := validateModelIdentity(model); err != nil {
+	if err := validateIdentity(model); err != nil {
 		return err
 	}
 	if reasoningEffort != "" {
@@ -77,9 +77,9 @@ func ValidateSelection(provider, model, reasoningEffort string) error {
 	return nil
 }
 
-func validateIdentity(value string, maximumCharacters int, identityError *errkind.Kind) error {
+func validateText(value string, maximumCharacters int, invalid *errkind.Kind) error {
 	if err := identity.ValidateText(value, maximumCharacters); err != nil {
-		return identityError.Wrap(err)
+		return invalid.Wrap(err)
 	}
 	return nil
 }

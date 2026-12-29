@@ -51,7 +51,7 @@ type pathListing struct {
 }
 
 func outOfReach(err error) bool {
-	return errors.Is(err, fs.ErrPermission) || errors.Is(err, fs.ErrNotExist) || errors.Is(err, workspace.ErrWorkspaceChanged)
+	return errors.Is(err, fs.ErrPermission) || errors.Is(err, fs.ErrNotExist) || errors.Is(err, workspace.ErrChanged)
 }
 
 func (l *pathListing) add(ctx context.Context, directory string) error {
