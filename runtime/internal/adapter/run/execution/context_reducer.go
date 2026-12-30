@@ -165,9 +165,6 @@ func (i *interactionModel) review(
 	}
 	process := invocation.effect.Process
 	budget := contextBudget{InputBudget: limits}
-	s.state.mu.Lock()
-	pending := len(s.state.pendingInputs) > 0
-	s.state.mu.Unlock()
 
 	// A plugin or a shorter history may remove content the selected model cannot
 	// accept. Never send such a candidate to the provider's counter.
@@ -185,7 +182,7 @@ func (i *interactionModel) review(
 	if err != nil {
 		return nil, err
 	}
-	protected := protectedTail(invocation, history, pending)
+	protected := protectedTail(invocation, history, len(s.start.Conversation))
 	if protected < len(history) && budget.NeedsCompaction(count) {
 		measure := func(recent []chat.Message) (int64, error) {
 			candidate := *request
@@ -225,24 +222,22 @@ func (i *interactionModel) review(
 	return nil, budget.Admit(count)
 }
 
-func protectedTail(invocation modelCallSource, history []chat.Message, pending bool) int {
-	first := invocation.sequence == 1
+func protectedTail(invocation modelCallSource, history []chat.Message, initialLength int) int {
 	if !invocation.effect.Process.IsRoot() {
-		if first {
+		if invocation.sequence == 1 {
 			return len(history)
 		}
 		return 0
 	}
-	protected := 0
-	if first {
-		protected = 1
+	if invocation.sequence == 1 {
+		// The opening is the last message of the initial conversation.
+		return len(history) - initialLength + 1
 	}
-	if pending {
-		n := 0
-		for n < len(history) && history[len(history)-1-n].Role == chat.RoleUser {
-			n++
-		}
-		protected = max(protected, n)
+	// Later rounds follow a tool result. Only inputs present in this
+	// preparation belong to its protected suffix.
+	n := 0
+	for n < len(history) && history[len(history)-1-n].Role == chat.RoleUser {
+		n++
 	}
-	return protected
+	return n
 }

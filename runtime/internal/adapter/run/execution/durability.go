@@ -145,16 +145,14 @@ func (i *interactionSession) commitTree(ctx context.Context, update runs.Executi
 	if err := i.startedChildren(change, &settled); err != nil {
 		return err
 	}
+	admissions := change.records[scoperun.SignalAdmitted]()
 	var err error
-	settled.fact.Steers, err = i.admittedSteers(change)
+	settled.fact.Steers, err = i.admittedSteers(admissions)
 	if err != nil {
 		return err
 	}
-	i.state.mu.Lock()
-	contextAdvances := (len(i.state.pendingInputs) > 0 || i.state.deployments.hasToolReceipts()) && i.state.boundary != interactionBoundaryAccepted
-	i.state.mu.Unlock()
-	if i.state.observerAttached() {
-		if err := i.observeSettlement(ctx, change, contextAdvances, &settled); err != nil {
+	if i.state.observationContext() != nil {
+		if err := i.observeSettlement(ctx, change, &settled); err != nil {
 			return err
 		}
 	}
@@ -166,6 +164,11 @@ func (i *interactionSession) commitTree(ctx context.Context, update runs.Executi
 	}
 	i.state.mu.Lock()
 	i.state.bindings.commit(&settled)
+	for _, admission := range admissions {
+		if admission.Process == i.rootID {
+			delete(i.state.steerRequests, admission.Signal.ID())
+		}
+	}
 	i.state.retireToolCalls(change, settled.fact.Facts)
 	i.state.mu.Unlock()
 	for _, child := range settled.terminalChildren {
@@ -188,14 +191,7 @@ type settledTree struct {
 	answered         []scoperun.ProcessID
 }
 
-func (i *interactionSession) observeSettlement(ctx context.Context, change treeChange, contextAdvances bool, settled *settledTree) error {
-	if contextAdvances {
-		checkpoint, err := i.executorCheckpoint(change.after.inspection)
-		if err != nil {
-			return err
-		}
-		settled.fact.Context = &checkpoint
-	}
+func (i *interactionSession) observeSettlement(ctx context.Context, change treeChange, settled *settledTree) error {
 	facts, children, err := i.terminalFacts(change)
 	if err != nil {
 		return err

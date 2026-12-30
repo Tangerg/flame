@@ -351,7 +351,9 @@ independent identities. Never reinterpret an old artifact as a new format.
   was accepted and is not in the history. `inputs.get` reads one input at any
   time and distinguishes pending, applied and unapplied. Check `observation`
   separately for model inclusion. Each admission stores the original input
-  once for the lifetime of its Run. The transcript records when it applied.
+  once for the lifetime of its Run. At dispatch the model request identifies
+  those inputs in mailbox order, including after a restart. The transcript
+  records when each input applied.
   Removing the Run retires that input while the command key still identifies
   the original decision.
 - The `requests` of a Session view are everything that its waiting root needs,

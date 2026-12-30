@@ -70,6 +70,7 @@ type ToolOutputDelta struct {
 // leaves. The call carries the opening input of the Run and Inputs.
 type ModelCallStarted struct {
 	executionFactBase
+	Context *ExecutorCheckpoint
 	CallID  string
 	Opening bool
 	Inputs  []AppliedUserInput
@@ -242,16 +243,11 @@ func NewSegmentEnded(ending run.Ending, duration time.Duration) SegmentEnded {
 	return SegmentEnded{Ending: ending, Duration: duration}
 }
 
-// AppliedUserInput is root user input queued in the root model mailbox. The
-// mailbox order is the order in which inputs enter the model conversation.
-type AppliedUserInput interface {
-	ItemID() identity.ItemID
-	Input() []transcript.ContentBlock
-	appliedUserInput()
+// AppliedUserInput is an accepted input in the model request's mailbox order.
+type AppliedUserInput struct {
+	ItemID identity.ItemID
+	Body   transcript.UserMessageBody
 }
-
-func (PreparedSteer) appliedUserInput() {}
-func (ResumeInput) appliedUserInput()   {}
 
 func (t ToolPresentation) clone() ToolPresentation {
 	if t.Result != nil {

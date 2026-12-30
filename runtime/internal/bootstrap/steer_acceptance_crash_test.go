@@ -14,6 +14,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
+	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/scope/core/chat"
 )
@@ -61,9 +62,9 @@ func TestSteerAcceptanceCrashHelper(t *testing.T) {
 				return err
 			}
 			if acceptance, recorded := record.Accepted(); recorded {
-				checkpoint, err := stores.ExecutorCheckpoints.LoadCheckpoint(ctx, acceptance.RunID)
-				if err != nil || len(checkpoint.Payload) == 0 {
-					t.Fatalf("accepted steer lost context: %v", err)
+				inputs, err := stores.ExecutorCheckpoints.InputsForDispatch(ctx, acceptance.RunID, []identity.ItemID{acceptance.UserItemID})
+				if err != nil || len(inputs) != 1 || len(inputs[0].Body.Content) != 2 || inputs[0].Body.Content[0].Text != steerCrashText {
+					t.Fatalf("accepted steer lost its input: %v", err)
 				}
 				if _, found, err := stores.ExecutorCheckpoints.LoadExecutionTree(ctx, acceptance.RunID); err != nil || !found {
 					t.Fatalf("accepted steer lost head: %t,%v", found, err)

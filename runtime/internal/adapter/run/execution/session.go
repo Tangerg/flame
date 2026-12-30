@@ -21,7 +21,7 @@ import (
 )
 
 type interactionSession struct {
-	executionTrees runs.ExecutionTreeStore
+	executionTrees executionJournal
 	toolResults    originalToolResults
 	ref            runs.ExecutorRef
 	rootID         scoperun.ProcessID
@@ -54,7 +54,7 @@ type interactionState struct {
 	mu             sync.Mutex
 	restoreHead    runs.ExecutionTreeHead
 	toolMetadata   map[string]toolCallMetadata
-	pendingInputs  map[scoperun.SignalID]runs.AppliedUserInput
+	steerRequests  map[scoperun.SignalID]runs.PreparedSteer
 	process        *scoperun.Handle[scoperun.Payload]
 	observer       context.Context
 	phase          interactionPhase
@@ -111,7 +111,7 @@ func (i *InteractionExecutor) newSession(
 		ref:             ref, lifetime: newInteractionLifetime(i.lifetime),
 		rootID: rootID,
 		state: interactionState{
-			pendingInputs: make(map[scoperun.SignalID]runs.AppliedUserInput),
+			steerRequests: make(map[scoperun.SignalID]runs.PreparedSteer),
 			bindings:      newRunBindings(rootID, start.RunID),
 		},
 		modelFailures:   newInteractionModelFailures(),
@@ -153,12 +153,6 @@ func (i *interactionState) attachObserver(ctx context.Context) (func(), bool) {
 			i.observer = nil
 		}
 	}, true
-}
-
-func (i *interactionState) observerAttached() bool {
-	i.mu.Lock()
-	defer i.mu.Unlock()
-	return i.observer != nil
 }
 
 func (i *interactionState) observationContext() context.Context {

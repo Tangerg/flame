@@ -5,17 +5,24 @@ import (
 	"path/filepath"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	framehost "github.com/Tangerg/frame/runtime/host"
+	"github.com/Tangerg/scope/core/chat"
 )
 
 func TestPluginCheckpointSettlesWhenItsCallerCancels(t *testing.T) {
 	cfg := testRuntimeConfig(t)
+	cfg.approvalMode = approval.ModeYolo
+	cfg.modelProviders = scriptedProviders{model: chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
+		return nextScriptedCall(request, "Saved.", chat.ToolCall{
+			ID: "save", Name: "memory_add", Arguments: `{"scope":"user","content":"Use short titles."}`,
+		})
+	})}
 	var interrupted atomic.Bool
 	commit := cfg.stores.CommitPluginReferences
 	cfg.stores.CommitPluginReferences = func(ctx context.Context, host framehost.Host, id string, checkpoint runs.ExecutorCheckpoint, apply func(context.Context) error) error {
@@ -30,24 +37,13 @@ func TestPluginCheckpointSettlesWhenItsCallerCancels(t *testing.T) {
 	}
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "memory"))
-	r.awaitTool(installed.ID, "memory_search")
+	r.awaitTool(installed.ID, "memory_add")
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Finish an admitted checkpoint"}}, fixtureCommandKey("checkpoint-session")).(*protocol.SessionInfo)
-	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
-	defer cancel()
-	openingChanges := observeBefore(t, t.Context(), r.api, session.ID)
-	result := r.Endpoint().Invoke(ctx, delivery.RunsStart, protocol.StartRunRequest{
-		Target: existingTarget(session), Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: "Finish this Run."}},
-	}, protocol.CommandOptions{IdempotencyKey: fixtureCommandKey("checkpoint-run")})
-	if result.Failure != nil {
-		t.Fatalf("Run opening failed: %+v", result.Failure)
-	}
-	started := result.Value.(*protocol.Started)
-	openingChanges.rootID = result.Value.(*protocol.Started).RunID
-	awaitBoundary(t, openingChanges, "original opening")
+	runID := r.runText(session.ID, "Remember to use short titles.", fixtureCommandKey("checkpoint-run"))
 	if !interrupted.Load() {
 		t.Fatal("the installed Run did not reach a checkpoint that names its plugin")
 	}
-	finished := r.must(delivery.RunsGet, getRunRequest(t, r.api, started.RunID), "").(*protocol.RunDetail).Run
+	finished := r.must(delivery.RunsGet, getRunRequest(t, r.api, runID), "").(*protocol.RunDetail).Run
 	if finished.Outcome == nil || finished.Outcome.Kind != runoutcome.Completed {
 		t.Fatalf("cancellation interrupted an already reserved checkpoint: %+v", finished.Outcome)
 	}

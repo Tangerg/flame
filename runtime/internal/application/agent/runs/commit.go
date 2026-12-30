@@ -324,12 +324,6 @@ func (e EventCommit) validateInputDispatch() error {
 	return e.InputDispatch.Validate()
 }
 
-// writesNothing is true for a fact that only its reducer needs to know.
-func (e EventCommit) writesNothing() bool {
-	return len(e.Items) == 0 && len(e.ConversationMessages) == 0 && len(e.ToolInvocations) == 0 &&
-		e.InputDispatch == nil && e.Run == nil
-}
-
 func (e EventCommit) validateToolInvocations(items map[identity.ItemID]transcript.Item) error {
 	seenTools := make(map[string]struct{}, len(e.ToolInvocations))
 	seenToolItems := make(map[identity.ItemID]struct{}, len(e.ToolInvocations))

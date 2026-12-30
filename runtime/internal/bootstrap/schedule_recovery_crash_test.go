@@ -22,7 +22,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
-	framehost "github.com/Tangerg/frame/runtime/host"
 	"github.com/Tangerg/scope/core/chat"
 )
 
@@ -176,9 +175,9 @@ func scheduleCrashReady(evidence string) error {
 // parkAfterScheduleResolution parks the Runtime right after Scope commits the
 // original create's resolution, so the parent can SIGKILL it there.
 func parkAfterScheduleResolution(stores *persistence.Bundle) {
-	commit := stores.CommitPluginReferences
-	stores.CommitPluginReferences = func(ctx context.Context, host framehost.Host, identity string, checkpoint runs.ExecutorCheckpoint, apply func(context.Context) error) error {
-		if err := commit(ctx, host, identity, checkpoint, apply); err != nil {
+	commit := stores.Transactor
+	stores.Transactor = func(ctx context.Context, apply func(context.Context) error) error {
+		if err := commit(ctx, apply); err != nil {
 			return err
 		}
 		settled, err := scheduleResolutionCommitted(ctx, stores)

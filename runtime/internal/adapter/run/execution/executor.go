@@ -39,6 +39,7 @@ type InteractionChatResolver interface {
 
 type executionJournal interface {
 	runs.ExecutionTreeStore
+	InputsForDispatch(ctx context.Context, rootRunID identity.RunID, order []identity.ItemID) ([]runs.AppliedUserInput, error)
 	LoadCheckpoint(ctx context.Context, rootRunID identity.RunID) (runs.ExecutorCheckpoint, error)
 }
 

@@ -10,9 +10,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
-	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/builtin"
-	"github.com/Tangerg/flame/sdk/go/identity"
 	scoperun "github.com/Tangerg/scope/agent/run"
 	"github.com/Tangerg/scope/core/chat"
 )
@@ -25,24 +23,6 @@ type interactionCheckpointPayloadWire struct {
 	ToolCalls       []recoverableToolCallWire      `json:"toolCalls,omitempty"`
 	Handoff         *interactionHandoffWire        `json:"handoff"`
 	Instructions    string                         `json:"instructions"`
-	PendingInputs   []interactionPendingInputWire  `json:"pendingInputs,omitempty"`
-}
-
-// Pending inputs carry no order: Scope's mailbox owns it.
-type interactionPendingInputWire struct {
-	Origin  transcript.UserInputOrigin   `json:"origin"`
-	Command *interactionSteerCommandWire `json:"command,omitzero"`
-	ItemID  identity.ItemID              `json:"itemId"`
-	Content []transcript.ContentBlock    `json:"content"`
-}
-
-type interactionSteerCommandWire struct {
-	RequestID   string             `json:"requestId"`
-	Key         string             `json:"key"`
-	Fingerprint string             `json:"fingerprint"`
-	SessionID   identity.SessionID `json:"sessionId"`
-	RunID       identity.RunID     `json:"runId"`
-	SegmentID   identity.SegmentID `json:"segmentId"`
 }
 
 type interactionCheckpointState struct {
@@ -56,7 +36,6 @@ type interactionCheckpointState struct {
 	tree             *executionTree
 	handoff          interactionHandoff
 	instructions     string
-	pendingInputs    map[scoperun.SignalID]runs.AppliedUserInput
 }
 
 func (i interactionCheckpointState) restoredStart(continuation runs.ExecutionContinuation) runs.RootExecutionStart {
@@ -85,28 +64,6 @@ func (w interactionCheckpointPayloadWire) encode() ([]byte, error) {
 		return nil, fmt.Errorf("execution: encode interaction checkpoint: %w", err)
 	}
 	return payload, nil
-}
-
-func encodeInteractionPendingInputs(
-	pending map[scoperun.SignalID]runs.AppliedUserInput,
-) []interactionPendingInputWire {
-	values := make([]interactionPendingInputWire, 0, len(pending))
-	for _, input := range pending {
-		value := interactionPendingInputWire{Origin: transcript.UserInputResume, ItemID: input.ItemID(), Content: input.Input()}
-		if steer, ok := input.(runs.PreparedSteer); ok {
-			value.Origin = transcript.UserInputSteer
-			command := steer.Command()
-			value.Command = &interactionSteerCommandWire{
-				Key: command.Key, Fingerprint: command.Fingerprint, RequestID: command.RequestID,
-				SessionID: command.SessionID, RunID: command.RunID, SegmentID: command.SegmentID,
-			}
-		}
-		values = append(values, value)
-	}
-	slices.SortFunc(values, func(left, right interactionPendingInputWire) int {
-		return left.ItemID.Compare(right.ItemID)
-	})
-	return values
 }
 
 func decodeInteractionCheckpointPayload(payload []byte) (interactionCheckpointState, error) {
@@ -138,10 +95,6 @@ func (w interactionCheckpointPayloadWire) restore() (interactionCheckpointState,
 	if err != nil {
 		return interactionCheckpointState{}, fmt.Errorf("interaction checkpoint handoff: %w", err)
 	}
-	pendingInputs, err := decodeInteractionPendingInputs(w.PendingInputs)
-	if err != nil {
-		return interactionCheckpointState{}, fmt.Errorf("interaction checkpoint pending inputs: %w", err)
-	}
 	recoverableCalls, err := decodeRecoverableToolCalls(w.ToolCalls, handoff.progress)
 	if err != nil {
 		return interactionCheckpointState{}, err
@@ -149,7 +102,7 @@ func (w interactionCheckpointPayloadWire) restore() (interactionCheckpointState,
 	state := interactionCheckpointState{
 		composition: w.Composition, toolGroups: w.ToolGroups, handoff: handoff,
 		instructions: w.Instructions, options: w.Options.Clone(),
-		pendingInputs: pendingInputs, recoverableCalls: recoverableCalls,
+		recoverableCalls: recoverableCalls,
 	}
 	if w.RestrictedTools != nil {
 		restrictions, err := tool.NewRestrictions(*w.RestrictedTools, false)
@@ -159,50 +112,4 @@ func (w interactionCheckpointPayloadWire) restore() (interactionCheckpointState,
 		state.restrictedTools = &restrictions
 	}
 	return state, nil
-}
-
-func decodeInteractionPendingInputs(
-	values []interactionPendingInputWire,
-) (map[scoperun.SignalID]runs.AppliedUserInput, error) {
-	pending := make(map[scoperun.SignalID]runs.AppliedUserInput, len(values))
-	var previous identity.ItemID
-	for _, value := range values {
-		if value.ItemID.Compare(previous) <= 0 {
-			return nil, errors.New("pending input items are not in canonical order")
-		}
-		input, err := value.decode()
-		if err != nil {
-			return nil, fmt.Errorf("pending input %q: %w", value.ItemID, err)
-		}
-		signalID, err := steerSignalID(input.ItemID())
-		if err != nil {
-			return nil, err
-		}
-		pending[signalID] = input
-		previous = value.ItemID
-	}
-	return pending, nil
-}
-
-func (w interactionPendingInputWire) decode() (runs.AppliedUserInput, error) {
-	switch {
-	case w.Origin == transcript.UserInputResume && w.Command == nil:
-		return runs.NewResumeInput(w.ItemID, w.Content)
-	case w.Origin != transcript.UserInputSteer:
-		return nil, fmt.Errorf("unsupported pending input origin %q", w.Origin)
-	case w.Command == nil:
-		return nil, errors.New("pending steer is missing its command")
-	}
-	binding := runs.SteerCommandBinding{
-		CommandIdentity: runs.CommandIdentity{Key: w.Command.Key, Fingerprint: w.Command.Fingerprint, RequestID: w.Command.RequestID},
-		SessionID:       w.Command.SessionID, RunID: w.Command.RunID, SegmentID: w.Command.SegmentID,
-	}
-	steer, err := binding.Prepare(w.Content)
-	if err != nil {
-		return nil, err
-	}
-	if steer.ItemID() != w.ItemID {
-		return nil, errors.New("pending steer command nominates another item")
-	}
-	return steer, nil
 }

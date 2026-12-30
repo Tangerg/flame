@@ -52,7 +52,6 @@ func (i *interactionSession) stageRecovery(checkpoint interactionCheckpointState
 	defer i.state.mu.Unlock()
 	i.latestChange.Store(&treeChange{after: checkpoint.tree})
 	i.state.restoreHead = checkpoint.tree.head
-	i.state.pendingInputs = checkpoint.pendingInputs
 	i.state.toolMetadata = make(map[string]toolCallMetadata, len(checkpoint.recoverableCalls))
 	for id, capture := range checkpoint.recoverableCalls {
 		i.state.toolMetadata[id] = toolCallMetadata{toolCallCapture: capture}

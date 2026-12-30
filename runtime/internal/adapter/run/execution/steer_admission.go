@@ -7,19 +7,19 @@ import (
 	scoperun "github.com/Tangerg/scope/agent/run"
 )
 
-func (i *interactionSession) admittedSteers(change treeChange) ([]runs.PreparedSteer, error) {
+func (i *interactionSession) admittedSteers(admissions []scoperun.SignalAdmitted) ([]runs.PreparedSteer, error) {
 	var accepted []runs.PreparedSteer
-	for _, admission := range change.records[scoperun.SignalAdmitted]() {
+	for _, admission := range admissions {
 		if admission.Process != i.rootID {
 			continue
 		}
 		i.state.mu.Lock()
-		steer, found := i.state.pendingInputs[admission.Signal.ID()].(runs.PreparedSteer)
+		steer, found := i.state.steerRequests[admission.Signal.ID()]
 		i.state.mu.Unlock()
 		if !found {
 			continue
 		}
-		expected, err := steerSignal(steer)
+		expected, err := steerSignal(steer.ItemID(), steer.Input())
 		if err != nil {
 			return nil, err
 		}

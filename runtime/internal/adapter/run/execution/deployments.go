@@ -55,17 +55,6 @@ func (i *interactionDeploymentSet) interactionChild(reference scoperun.ProgramRe
 	return interaction && reference != i.root.Ref()
 }
 
-func (i *interactionDeploymentSet) hasToolReceipts() bool {
-	for _, group := range i.toolGroups {
-		for _, observed := range group.observed {
-			if observed.keepsReceipts() {
-				return true
-			}
-		}
-	}
-	return false
-}
-
 type interactionDeploymentBuilder struct {
 	executor     *InteractionExecutor
 	session      *interactionSession

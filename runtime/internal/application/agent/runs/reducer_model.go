@@ -31,40 +31,45 @@ func (r *reducer) startModelCall(started ModelCallStarted) (reduction, error) {
 		return reduction{}, fmt.Errorf("%w: model call %q started before %q ended", errExecutorContract, started.CallID, r.modelCall.id)
 	}
 	r.modelCall = &modelCall{id: started.CallID}
-	if !started.Opening && len(started.Inputs) == 0 {
+	hasInput := started.Opening || len(started.Inputs) != 0
+	if !hasInput && started.Context == nil {
 		return reduction{}, nil
+	}
+	out := r.durable()
+	out.commit.ExecutionContext = started.Context
+	if !hasInput {
+		return out, nil
 	}
 	if !r.cfg.Opened.Lineage().IsRoot() {
 		return reduction{}, fmt.Errorf("%w: only the root run receives user input", errExecutorContract)
 	}
-	out := r.durable()
 	dispatch := InputDispatch{CallID: started.CallID, Opening: started.Opening}
 	for index, input := range started.Inputs {
 		// Resume created its Item at acceptance; a Steer Item appears when applied.
-		if steer, ok := input.(PreparedSteer); ok {
-			item, err := transcript.NewUserMessage(r.itemIdentity(steer.itemID), transcript.UserInputSteer, steer.input)
+		if input.Body.Origin == transcript.UserInputSteer {
+			item, err := transcript.NewUserMessage(r.itemIdentity(input.ItemID), input.Body.Origin, input.Body.Content)
 			if err != nil {
 				return reduction{}, fmt.Errorf("%w: applied steer item: %w", errExecutorContract, err)
 			}
 			out.completeItem(ItemWrite{item: item})
 		}
-		message, err := MaterializeUserMessage(input.Input())
+		message, err := MaterializeUserMessage(input.Body.Content)
 		if err != nil {
 			return reduction{}, fmt.Errorf("%w: applied user input %d: %w", errExecutorContract, index, err)
 		}
 		out.commit.ConversationMessages = append(out.commit.ConversationMessages, message)
-		dispatch.Items = append(dispatch.Items, input.ItemID())
+		dispatch.Items = append(dispatch.Items, input.ItemID)
 	}
 	out.commit.InputDispatch = &dispatch
 	return out, nil
 }
 
-func (r *reducer) completeModelCall(completed ModelCallCompleted) (reduction, error) {
-	if err := r.requireModelCall(completed.CallID); err != nil {
-		return reduction{}, err
+func (r *reducer) finishModelCall(id string, message *chat.Message, observed ModelObservation) (reduction, error) {
+	if r.modelCall == nil || r.modelCall.id != id {
+		return reduction{}, fmt.Errorf("%w: model call %q ended without a start", errExecutorContract, id)
 	}
 	out := r.durable()
-	if message := completed.Message; message != nil {
+	if message != nil {
 		if err := r.completeModelMessage(&out, *message); err != nil {
 			return reduction{}, fmt.Errorf("%w: model call completion: %w", errExecutorContract, err)
 		}
@@ -72,22 +77,13 @@ func (r *reducer) completeModelCall(completed ModelCallCompleted) (reduction, er
 			out.commit.ConversationMessages = []chat.Message{message.Clone()}
 		}
 	}
-	return out, r.endModelCall(&out, ModelObservation{})
-}
-
-func (r *reducer) failModelCall(failed ModelCallFailed) (reduction, error) {
-	if err := r.requireModelCall(failed.CallID); err != nil {
+	if err := r.endModelCall(&out, observed); err != nil {
 		return reduction{}, err
 	}
-	out := r.durable()
-	return out, r.endModelCall(&out, failed.Observation)
-}
-
-func (r *reducer) requireModelCall(id string) error {
-	if r.modelCall == nil || r.modelCall.id != id {
-		return fmt.Errorf("%w: model call %q ended without a start", errExecutorContract, id)
+	if len(out.commit.Items) == 0 && len(out.commit.ConversationMessages) == 0 {
+		return reduction{}, nil
 	}
-	return nil
+	return out, nil
 }
 
 // endModelCall closes the call in progress. What it had shown stays when no

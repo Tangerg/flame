@@ -204,11 +204,7 @@ func (i *interactionSession) commitToolStart(ctx context.Context, memberID strin
 }
 
 func (o *observedInteractionTool) recoverableStart(ctx context.Context, start runs.ToolCallStarted) (runs.ToolCallPrepared, error) {
-	inspection, err := o.session.inspectCommittedTree(ctx)
-	if err != nil {
-		return runs.ToolCallPrepared{}, err
-	}
-	checkpoint, err := o.session.executorCheckpoint(inspection)
+	checkpoint, err := o.session.dispatchCheckpoint(ctx)
 	if err != nil {
 		return runs.ToolCallPrepared{}, err
 	}
