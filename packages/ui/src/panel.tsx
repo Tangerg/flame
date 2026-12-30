@@ -55,6 +55,12 @@ const styles = stylex.create({
     minWidth: 0,
     overflowWrap: "anywhere",
   },
+  standIn: {
+    width: "100%",
+    maxWidth: layout.pageWidth,
+    marginInline: "auto",
+    containerType: "inline-size",
+  },
   content: {
     display: "flex",
     flexDirection: "column",
@@ -100,8 +106,6 @@ const styles = stylex.create({
     gap: layout.controlGap,
     paddingInline: layout.edgeGutter,
     paddingBlock: space.s1_5,
-    // The glyph of a closing icon button ends on the text edge, not its fill.
-    "--toolbar-end": "calc((1rem - var(--control-height-sm)) / 2)",
   },
   edgeBody: { flex: 1, minHeight: 0, gap: 0 },
   center: {
@@ -160,6 +164,24 @@ const styles = stylex.create({
     // Its last line runs out under the panel's edge and rests above it.
     paddingBlockEnd: "var(--panel-block)",
     borderRadius: radius.row,
+    // A ring around the whole page would outshout what is on it.
+    outline: {
+      default: null,
+      ":focus-visible": {
+        default: "none",
+        "@media (forced-colors: active)": "var(--focus-ring)",
+      },
+    },
+    backgroundImage: {
+      default: null,
+      ":focus-visible": `linear-gradient(${surface.controlEdge} 0 0)`,
+    },
+    backgroundRepeat: "no-repeat",
+    backgroundSize: "2px var(--control-height-sm)",
+    backgroundPosition: {
+      default: `left 0 top ${space.s2}`,
+      ":dir(rtl)": `right 0 top ${space.s2}`,
+    },
   },
   feedback: {
     // Without a notice it takes no room.
@@ -184,8 +206,8 @@ const styles = stylex.create({
     alignItems: "center",
     gap: layout.controlGap,
     minWidth: 0,
-    "--ghost-hang": 0,
   },
+  trailingActions: { "--ghost-hang-end": 1 },
   description: {
     margin: 0,
     color: color.muted,
@@ -193,7 +215,6 @@ const styles = stylex.create({
     textWrap: "pretty",
   },
   toolbar: {
-    // A toolbar starts its row: a leading borderless button keeps the text edge.
     "--ghost-hang": 1,
     display: "flex",
     flexWrap: "wrap",
@@ -206,6 +227,7 @@ const styles = stylex.create({
   // widest control no longer fits next to them. Growing, not an auto margin, puts the
   // actions on the trailing edge, so once below they start on the leading one.
   toolbarLead: {
+    "--ghost-hang": 1,
     display: "flex",
     flexWrap: "wrap",
     alignItems: "center",
@@ -216,7 +238,6 @@ const styles = stylex.create({
   },
   toolbarActions: {
     minHeight: "max(var(--control-height-md), var(--control-target-min))",
-    marginInlineEnd: "var(--toolbar-end, 0px)",
   },
   title: {
     margin: 0,
@@ -280,6 +301,7 @@ const styles = stylex.create({
     flexWrap: "wrap",
     // In the Dock a longer selection must not push the results down a row.
     flexBasis: { default: "auto", "@container (max-width: 600px)": "100%" },
+    minHeight: "var(--control-height-md)",
     gap: layout.controlGap,
     alignItems: "center",
     minWidth: 0,
@@ -356,6 +378,29 @@ export function PanelHost({
   children: ReactNode;
 }) {
   return <PanelHostContext value={density}>{children}</PanelHostContext>;
+}
+
+/**
+ * The column a hosted panel would have, for what stands in its place. Inside a
+ * panel, or without a host, it adds nothing.
+ */
+export function PanelStandIn(
+  props: Omit<ComponentPropsWithRef<"div">, "className" | "style">,
+) {
+  const density = useContext(PanelHostContext);
+  const inPanel = useContext(FeedbackSlot) !== null;
+  if (density === null || inPanel) return <div {...props} />;
+  return (
+    <div {...stylex.props(styles.standIn)}>
+      <div
+        {...props}
+        {...stylex.props(
+          styles.content,
+          density === "compact" && styles.compactContent,
+        )}
+      />
+    </div>
+  );
 }
 
 type PanelBodyPosition = number | "end";
@@ -854,7 +899,13 @@ export function Toolbar({
       {actions ? (
         <>
           <div {...stylex.props(styles.toolbarLead)}>{children}</div>
-          <div {...stylex.props(styles.actions, styles.toolbarActions)}>
+          <div
+            {...stylex.props(
+              styles.actions,
+              styles.trailingActions,
+              styles.toolbarActions,
+            )}
+          >
             {actions}
           </div>
         </>
@@ -967,7 +1018,11 @@ export function PanelSection({
             </Tag>
             {description && <Metadata>{description}</Metadata>}
           </div>
-          {actions && <div {...stylex.props(styles.actions)}>{actions}</div>}
+          {actions && (
+            <div {...stylex.props(styles.actions, styles.trailingActions)}>
+              {actions}
+            </div>
+          )}
         </div>
       )}
       <HeadingLevel>{children}</HeadingLevel>

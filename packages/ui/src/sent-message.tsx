@@ -13,6 +13,7 @@ import { flushSync } from "react-dom";
 import { ButtonPrimitive } from "./button-primitive";
 import { Icon } from "./font-scale";
 import { SentMessageRow } from "./message-actions";
+import { registerReadingFold } from "./reading-fold";
 import { selectionDurationMs } from "./selection-motion";
 import {
   color,
@@ -89,28 +90,14 @@ const styles = stylex.create({
   up: { rotate: "180deg" },
 });
 
-const revealFold = Symbol();
-type FoldFrame = HTMLDivElement & { [revealFold]?: (range: Range) => void };
-
-function containsRange(frame: HTMLElement, range: Range): boolean {
-  let content = range.commonAncestorContainer;
-  while (!frame.contains(content)) {
-    const root = content.getRootNode();
-    if (!(root instanceof ShadowRoot)) return false;
-    content = root.host;
-  }
-  return true;
-}
-
-export function revealMessageFold(
-  element: HTMLElement,
-  range?: Range,
-): boolean {
-  const reveal = (element as FoldFrame)[revealFold];
-  if (!reveal) return false;
-  if (range) reveal(range);
-  return true;
-}
+/** The edge of the text while the button has taken `covered` of its last line. */
+const edge = (covered: number) => ({
+  overflow: "clip",
+  marginBlockEnd: `${-covered}lh`,
+  clipPath: `inset(0 0 ${covered}lh)`,
+  maskImage: FADE_MASK,
+  maskSize: `100% calc(100% + ${(1 - covered) * FADE_LINES}lh)`,
+});
 
 function resizeFold(
   element: HTMLElement,
@@ -128,20 +115,20 @@ function resizeFold(
     duration,
     easing: style.getPropertyValue("--ease-state").trim(),
   };
+  const line = parseFloat(style.lineHeight);
   let from = start.height;
-  let margin = style.marginBlockEnd;
+  let covered = -parseFloat(style.marginBlockEnd) / line;
   running?.cancel();
 
   // Bring the first page back under the button. Rewinding every page of a
   // long log would carry the button off screen. Only animate the distance
   // left after the reader has reached its scroll limit.
   if (closing && reader && viewport && start.top < viewport.top) {
-    const line = parseFloat(style.lineHeight);
     const limit = FOLDED_LINES * line;
     const travel = Math.min(reader.scrollTop, start.height - limit + line);
     reader.scrollBy({ top: -travel, behavior: "instant" });
     from = start.height - travel + line;
-    margin = "-1lh";
+    covered = 1;
     if (from <= limit + 1)
       return duration ? element.animate({ opacity: [0.65, 1] }, timing) : null;
   }
@@ -149,11 +136,13 @@ function resizeFold(
   const visible = viewport ? viewport.bottom - start.top : element.scrollHeight;
   const end = Math.min(element.scrollHeight, Math.max(start.height, visible));
   return element.animate(
-    {
-      maxHeight: [`${from}px`, closing ? FOLDED_HEIGHT : `${end}px`],
-      marginBlockEnd: [margin, closing ? "-1lh" : "0px"],
-      overflow: ["clip", "clip"],
-    },
+    [
+      { maxHeight: `${from}px`, ...edge(covered) },
+      {
+        maxHeight: closing ? FOLDED_HEIGHT : `${end}px`,
+        ...edge(closing ? 1 : 0),
+      },
+    ],
     timing,
   );
 }
@@ -174,7 +163,7 @@ function MessageBody({
   onExpandedChange?(expanded: boolean): void;
 }) {
   const frameId = useId();
-  const frame = useRef<FoldFrame>(null);
+  const frame = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
   const transition = useRef<Animation | null>(null);
@@ -253,8 +242,8 @@ function MessageBody({
   useLayoutEffect(() => {
     const element = frame.current;
     if (!element) return;
-    element[revealFold] = (range) => {
-      if (!overflows || !containsRange(element, range)) return;
+    return registerReadingFold(element, (range) => {
+      if (!overflows) return;
       transition.current?.cancel();
       if (expanded) return;
       if (hasPreview) {
@@ -274,10 +263,7 @@ function MessageBody({
             box.bottom > clearBottom + 0.5),
       );
       if (obscured) flushSync(() => setExpanded(true));
-    };
-    return () => {
-      delete element[revealFold];
-    };
+    });
   }, [expanded, overflows, hasPreview, setExpanded]);
 
   const folded = !expanded;

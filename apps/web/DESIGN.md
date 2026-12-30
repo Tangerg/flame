@@ -41,6 +41,12 @@ measure. An icon-only action needs an accessible name on its control.
 
 ## Workbench and navigation
 
+- Open the window in one piece. Draw the mark in the document itself, lay the
+  app out behind it and let the app take its place once nothing in the first
+  picture is still being read. Two seconds after the page is there, open it
+  anyway and let each part show its own loading state. Never hold the window
+  for models, branches or the Dock, and never claim that a list is empty
+  before it was read.
 - Keep the active Session identifiable when its list scrolls. Show pending
   decisions before routine history. Preserve the user's expansion and search
   choices across resize. A compact drawer must return focus when dismissed.
@@ -128,12 +134,14 @@ measure. An icon-only action needs an accessible name on its control.
 ## Reading a conversation
 
 Keep prompt, response and tool activity on one reading measure. Group by
-turn and use tighter spacing within a response. Wide code, tables and diagrams
-scroll within the content block. Fill the reading column with every table,
+turn and use tighter spacing within a response. Let a table or diagram that
+needs more than the column use the empty room beside it: a table from the
+start of the text, a diagram around its middle. Only then scroll within the
+content block, as wide code does. Fill the reading column with every table,
 including short summaries. Keep actions in the last column when they clear
-the label, on either side of it. Keep a leading number column near the
-start of the line. For clipped code and tables, keep a thin position
-indicator visible and widen it in place on
+the label, on either side of it, and otherwise in the gap above the table.
+Keep a leading number column near the start of the line. For clipped code
+and tables, keep a thin position indicator visible and widen it in place on
 approach. Count only body rows in a table's reading range. Open the
 expanded reader at the first row shown in that range. Copy selected cells
 as a grid, including when the selection starts or ends partway through a
@@ -175,6 +183,12 @@ Preserve the draft selection on a click. After a keyboard retry, restore
 the selection only if focus came from the editor and is still on the
 notice when it closes.
 
+Show history in whole turns, so an answer never appears without its question.
+Read earlier turns by themselves once the reader is within a view of the first
+row, and leave the passage at their eyes where it is. Say so only when it takes
+long. If it fails, offer one retry in the same line. After a reconnect, show
+everything again that was there before.
+
 When a reply's table separator is off by one cell, use the matching header
 and data widths to recover the grid. Preserve the original Markdown for
 copying. Leave ambiguous rows as written so no values disappear.
@@ -191,6 +205,11 @@ Start and end table text on the prose edges and let row fills reach past them.
 
 Use three inks in code: the accent for keywords, its complement for names and
 green for strings. Leave the rest in the text color.
+
+A single dollar sign opens a formula only when it stands right before it and
+apart from the word before. Prices and shell variables stay text. While a
+diagram is written, show one line in its place and never its source. Open the
+drawing in place once it is complete.
 
 Use a quieter heading scale in replies than in standalone documents.
 Keep list markers, checked tasks, quote rules and inline code neutral.
@@ -211,22 +230,21 @@ the first visible lines in place. Closing a long log brings back its beginning
 under the same control. Remove the fade and the control when the full text
 fits, including after a Dock resize. Reveal search matches immediately.
 
-Follow incoming output while the reader stays at the end. Scrolling up,
-selecting text or working in a row must leave the passage in place. Sending
-takes the reader to the new message: glide to it within a viewport, and go
-there at once from farther away or with reduced motion. Scroll
-text behind the floating jump control down to the composer edge. Keep the
-gap after the last reply inside the transcript. Pointer jumps between turns
-or to the end preserve focus and selection in an active draft. Otherwise the
-jump to the end returns focus to the reading region. Glide to a measured
-reply within one viewport. Go directly to a more distant or unmeasured
-reply. A paused reader returns to the same position after inspecting
-another surface.
-When a pending decision is out of sight, take the reader directly to it.
-Open the owning agent's conversation when necessary and focus the request
-once it is visible. If that jump reaches the end, follow the decision and
-the next reply. An interrupted jump leaves the reader where they stopped.
-Keep the main conversation in place when opening a child.
+Sending takes the reader to the new message: glide to it within two viewports,
+and go there at once from farther away or with reduced motion. Put the message
+at the top and write the reply into the free view below it, so nothing moves
+until that is full. From then on, follow the end while the reader stays at it,
+with one glide for each new line. Stop once the start of a passage reaches the
+upper third, so that it can be read from its first line. Scrolling up,
+selecting text or working in a row must leave the passage in place. Scroll
+text behind the floating jump control down to the composer edge. Keep the gap
+after the last reply inside the transcript, and keep room there for the
+actions of a reply while it is written. Pointer jumps between turns or to the
+end preserve focus and selection in an active draft. Otherwise the jump to the
+end returns focus to the reading region. Glide to a measured reply within one
+viewport. Go directly to a more distant or unmeasured reply. A paused reader
+returns to the same position after inspecting another surface. Keep the main
+conversation in place when opening a child.
 
 Smooth reveal keeps words together. Typewriter advances by grapheme. Keep
 punctuation attached across stream boundaries, settle the final burst promptly
@@ -244,29 +262,39 @@ resumed after approval. Slow the mark while waiting and keep it still with
 reduced motion. Show a brief check only for an observed, confirmed completion.
 Keep unresolved outcomes reachable. Show the initial thinking cue with the
 sent message. Put the first line of the reply in the cue's exact place and
-replace it without painting both over each other.
+replace it without painting both over each other. Nothing claims to think, run
+or send while the Runtime is out of reach.
 
-Show one activity line per tool at its transcript position. Put the action,
-target and outcome on that line. Open it to inspect the actual arguments,
-reported output, range or failure. Scroll just enough to show the details
-above the composer. Keep the heading in view for long results.
-A declined proposal and a failed execution
+Give the steps between two passages one activity line at their place in the
+transcript. During the work it names the step under way, each long enough to be
+read. After a few seconds without a new step it counts how long the model has
+been thinking. Write the next words over the last ones, so that the line
+never blinks or stands empty, and end with a count of what was done. A single
+step keeps a line of its own with the action, target and outcome.
+
+Once a Run has answered, put its steps and remarks behind one line that says
+how long it worked. The answer and the changed files stay. Leave the steps open
+for a reader who is among them or asked to see every step. A Run that
+stopped or failed keeps its steps in view.
+
+Open a step to inspect the actual arguments, reported output, range or
+failure. Scroll just enough to show the details above the composer. Keep the
+heading in view for long results. A declined proposal and a failed execution
 after approval must read differently. Group citations with the block they
-support. Let an approval fold into its activity line in place. Before
-confirmation, show the proposed and revised commands together. Long commands
-scroll independently, with the change signs fixed. Show the command that ran
-and mark an edited approval as such. Keep the original arguments
-available for inspection. Exclude time spent waiting for a decision from
-execution time. Display provider-defined targets as text unless their owner
-supplies a safe open action.
+support. Show the command that ran and mark an edited approval as such. Keep
+the original arguments available for inspection. Exclude time spent waiting
+for a decision from execution time. Display provider-defined targets as text
+unless their owner supplies a safe open action.
 
-Keep the approved edit in the conversation. Show the proposed lines during
-review and keep the original proposal available when the owner revises them.
-When comparing file edits, place the original above the revision. Give each
-the full reading width, with the edit to be approved closest to the decision.
-Keep file headers and line markers visible in a patch.
-If the activity folds into a group, let keyboard focus follow the decision
-to that group without interrupting a reply that is still arriving.
+Let the reader change a proposal where it stands and run it as they wrote it.
+Show it once more only if it then reaches further than what they have seen,
+through a new risk, a conflict with a rule or a permission that needs consent
+of its own. Keep the approved edit in the conversation. Show the proposed
+lines during review and keep the original proposal available when the owner
+revises them. When comparing file edits, place the original above the
+revision. Give each the full reading width, with the edit to be approved
+closest to the decision. Keep file headers and line markers visible in a
+patch.
 
 Below a finished reply, give each changed file one row. Include only changes
 confirmed by successful calls. Open the recorded lines in place and step
@@ -278,8 +306,7 @@ Show a subagent on one line at the step that started it: its task, how it
 stands, and the step it is at or why it failed. The line opens its page in the
 Dock. The page is a conversation that begins with the task. A subagent it
 started itself opens from there and leads back there. List the subagents of a
-Session newest first, each with the beginning of what it came to. A folded
-group says how many of its subagents failed.
+Session newest first, each with the beginning of what it came to.
 
 Copy a settled message from its source. A block action copies only that block.
 A selection copies visible text. Follow the [UI selection rules](../../packages/ui/README.md#interaction-and-appearance).
@@ -343,15 +370,33 @@ Inspecting details returns to the same query and focused option. Preserve the us
 editor selection through a popup and let input methods finish composition
 before acting on Enter or a search change.
 
-Clicking **Allow once** or **Deny** while writing preserves the draft selection.
-A keyboard decision moves focus to the settled row while it remains visible.
-Keep following the answer for a reader at the end. When the row scrolls
-out of view, return focus to the reading region.
-Keep a one-time decision within a single click. Put longer permissions behind
-the adjacent menu and show the proposed scope before confirmation. Show file
-replacements in context. Keep the edited value and selection when returning
-from a preview or correcting an error. Escape cancels a pending preview or
-returns one step without submitting a decision.
+Answer every request in one place, on top of the composer, whichever agent
+asks and wherever the reader is. The conversation only marks the step that
+waits. Show one request at a time, name the subagent that asks and count the
+others. Leave the caret in the draft when a request arrives. Escape denies an
+approval, and Enter allows once if the draft is empty. Ignore both keys for a
+moment after the request appears, because they were meant for something else.
+Clicking **Allow once** or **Deny** while writing preserves the draft
+selection. After a keyboard decision, focus the next request, or the draft
+after the last. Keep a one-time decision within a single click. Put longer
+permissions behind the adjacent menu and show the proposed scope before
+confirmation. Show file replacements in context. Keep the edited value and
+selection when returning from a preview or correcting an error. Escape cancels
+a pending preview or returns one step without submitting a decision.
+
+Write the answer to a question, and the changes to a plan, in the draft. There
+a number alone picks that option of a single choice, anything else answers in
+the reader's own words, and a slash opens no commands. A draft begun before
+the question came up stays the next message, and the card then has a field of
+its own. An approval takes no words, so a draft is always the next message.
+Hold a message sent before the answer, say so on its button, and send it once
+the request is settled. Pressing the button again takes it back. An answered
+card stays as it is until it goes. Put the words back in the draft when the
+Runtime refuses the answer.
+
+Take a message out of the draft on Enter, also while its Session is still
+being opened. What is written next belongs to the next message. If the first
+cannot be sent, put it back above what was written since.
 
 Keep Send and Stop in the same position with separate press targets. Show
 Stop as soon as a message leaves, and ignore a second press until there is a
@@ -362,10 +407,10 @@ for steer input.
 
 | When | Show |
 | --- | --- |
-| A question arrives | Leave focus in the editor. Offer an answer action. Preserve partial answers on collapse and identify unanswered questions before submission. |
+| A question arrives | Leave focus in the editor. Preserve partial answers on collapse and in another Session, and identify unanswered questions before submission. |
 | Approval is required | Show the captured target, change or command, reason and relevant timing. Offer edits only where supported. Keep the settled decision beside the actual result. |
-| Input is queued or awaiting confirmation | Keep the text and receipt together above the draft. Keep Stop and connection recovery reachable. |
-| A Steer reaches model context | Show the committed user message once. Put definitively unapplied input after its Run. Let the user add it before the current draft without sending. Keep unresolved delivery visible. |
+| Input is queued or awaiting confirmation | Keep the text in one row on the composer's tray from the moment it is sent. Keep Stop and connection recovery reachable. |
+| A Steer reaches model context | Move the message into the conversation in the same frame, so it is never in both or in neither. Put definitively unapplied input after its Run. Let the user add it before the current draft without sending. Keep unresolved delivery visible. |
 | A command fails | Name the affected work and the available recovery action. Keep earlier failures beside their own Run. |
 | A Run fails | Say why in one line, below its work and above the actions of its reply. Beside the last one, put what fits the cause: Retry before any work, Continue after some, the settings when a key was rejected. Count down a wait the provider asked for. |
 | A Run is sent again | Keep its message where it is and put the wait for the new reply below it at once. Show none of the steps between. |
@@ -389,7 +434,8 @@ Return to the control that opened Settings. A draft that had focus must
 accept the next keystroke at the original selection.
 Show the connected Runtime separately from edits to its address. Identify
 the Runtime and release when editing a plugin. A busy operation keeps the
-last confirmed value visible until it settles.
+last confirmed value visible until it settles, and says that it is busy only
+once the wait is long enough to notice.
 
 Derive shortcuts from the command and editor registries. Search labels,
 printed chords and typed key names. Name the current command before moving

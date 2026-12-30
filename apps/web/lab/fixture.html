@@ -5,6 +5,32 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Flame · Product scenario</title>
     <link rel="icon" href="data:," />
+    <style>
+      #root:empty::after {
+        content: "";
+        position: fixed;
+        inset: 0;
+        width: 20px;
+        height: 20px;
+        margin: auto;
+        border: 2px solid #8886;
+        border-top-color: #888;
+        border-radius: 50%;
+        animation:
+          turn 0.8s linear infinite,
+          show 0.2s 0.3s backwards;
+      }
+      @keyframes turn {
+        to {
+          rotate: 1turn;
+        }
+      }
+      @keyframes show {
+        from {
+          opacity: 0;
+        }
+      }
+    </style>
   </head>
   <body>
     <div id="root"></div>

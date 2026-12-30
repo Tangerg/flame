@@ -46,60 +46,6 @@
 }
 :root {
   --color-line-soft: transparent;
-  --animate-sweep: flame-sweep calc(1300ms * var(--motion-scale)) linear infinite;
-  --animate-shimmer: flame-shimmer calc(2200ms * var(--motion-scale)) linear infinite;
-  --animate-pulse-dot: flame-pulse calc(1600ms * var(--motion-scale)) ease-in-out infinite;
-  --animate-rise-in: flame-rise-in calc(140ms * var(--motion-scale)) cubic-bezier(0.3, 0, 0, 1);
-  --animate-spin: flame-spin calc(1000ms * var(--motion-scale)) linear infinite;
-  --animate-breathe: flame-breathe calc(2000ms * var(--motion-scale)) cubic-bezier(0.4, 0, 0.6, 1)
-    infinite;
-}
-@keyframes flame-shimmer {
-  0% {
-    background-position: 150% 0;
-  }
-  100% {
-    background-position: -50% 0;
-  }
-}
-@keyframes flame-sweep {
-  from {
-    transform: translateX(-100%);
-  }
-  to {
-    transform: translateX(200%);
-  }
-}
-@keyframes flame-pulse {
-  0%,
-  100% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 0.6;
-    transform: scale(0.9);
-  }
-}
-@keyframes flame-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-@keyframes flame-breathe {
-  50% {
-    opacity: 0.5;
-  }
-}
-@keyframes flame-rise-in {
-  from {
-    transform: scale(0.97) translateY(4px);
-    opacity: 0;
-  }
-  to {
-    transform: scale(1) translateY(0);
-    opacity: 1;
-  }
 }
 
 :root {
@@ -390,26 +336,6 @@ body,
   initial-value: transparent;
 }
 
-/* Scroll edges and the jump button change these; inherited, each change would restyle every
-   transcript row. Untyped for the same WebKit zoom reason as below. */
-@property --transcript-jump-overlap {
-  syntax: "*";
-  inherits: false;
-  initial-value: 0px;
-}
-
-@property --transcript-fade-start {
-  syntax: "*";
-  inherits: false;
-  initial-value: 0px;
-}
-
-@property --transcript-fade-end {
-  syntax: "*";
-  inherits: false;
-  initial-value: 0px;
-}
-
 /* Resolve these expressions at the consumer; typed lengths compound native WebKit page zoom. */
 @property --notification-composer-clearance {
   syntax: "*";
@@ -580,6 +506,15 @@ body,
     );
   }
 }
+/* The Settings title starts where the names of the pages below it do. */
+.agent-shell[data-sidebar="absent"]
+  .agent-settings-layer
+  > .agent-surface-header[data-window-corner] {
+  padding-inline-start: max(
+    calc(var(--density-navigation-gutter) + var(--spacing) * 2),
+    calc(var(--window-controls-gutter) - var(--island-inset, 0px))
+  );
+}
 /* The conversation header follows the transcript's own gutter (readingColumn), which widens
    with the conversation pane, not the window: with the Dock open they differ. */
 @container conversation (max-width: 639.98px) {
@@ -617,36 +552,32 @@ body,
   min-height: var(--window-header-height);
 }
 
+.agent-shell {
+  --pane-duration: 0s;
+  --pane-ease: var(--ease-drawer);
+}
+
+.agent-shell:is([data-sidebar="expanded"], [data-sidebar="collapsed"]) {
+  --pane-duration: var(--dur-drawer);
+}
+
 .agent-dock-row {
   position: relative;
+  --pane-duration: 0s;
+  --pane-ease: var(--ease-out);
+}
+
+.agent-dock-row[data-dock="open"] {
+  --pane-duration: var(--dur-slow);
+}
+
+.agent-dock-row[data-presentation="dock"][data-dock="collapsed"] {
+  --pane-duration: var(--dur-med);
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .agent-shell:is([data-sidebar="expanded"], [data-sidebar="collapsed"])
-    > [data-group]:not([data-resizing])
-    > [data-panel] {
-    transition: flex-grow var(--dur-drawer) var(--ease-drawer);
-  }
-
-  .agent-dock-row[data-dock="open"] {
-    --split-duration: var(--dur-slow);
-  }
-
-  .agent-dock-row[data-presentation="dock"][data-dock="collapsed"] {
-    --split-duration: var(--dur-med);
-  }
-
-  .agent-dock-row > [data-group]:not([data-resizing]) > [data-panel] {
-    transition: flex-grow var(--split-duration, 0s) var(--ease-out);
-  }
-
-  /* Keep the reader at its previous width until the split has room for it again. */
-  .agent-dock-row[data-presentation="dock"]
-    > [data-group]:not([data-resizing])
-    .agent-conversation-pane {
-    transition:
-      opacity var(--polish-fast),
-      min-width 0s var(--split-duration);
+  .agent-dock-row[data-presentation="dock"] .agent-conversation-pane {
+    transition: opacity var(--polish-fast);
   }
 
   .agent-dock-row[data-presentation="main"][data-dock="open"] .agent-conversation-pane {
@@ -670,12 +601,10 @@ body,
 }
 
 .agent-dock-row[data-presentation="dock"] .agent-context-dock > .agent-workspace-surface {
-  min-inline-size: var(--dock-content-width);
   background-color: var(--app-dock-surface);
 }
 
 .agent-dock-row[data-presentation="dock"] .agent-context-dock {
-  --dock-content-width: calc(var(--dock-open-width, 0px) - var(--island-inset, 0px));
   transition: opacity var(--polish-fast);
 }
 
@@ -731,11 +660,6 @@ body,
 .agent-surface-header.agent-dock-header {
   gap: var(--spacing);
   padding-inline: calc(var(--dock-content-edge) - var(--dock-tab-inset)) var(--dock-control-span);
-}
-
-/* The tabs are laid out at the reader's width while the Dock slides open. */
-.agent-dock-row[data-presentation="dock"] .agent-dock-header {
-  min-inline-size: var(--dock-content-width);
 }
 
 .agent-index-scroll {
@@ -811,38 +735,6 @@ body,
   overscroll-behavior: contain;
 }
 
-.transcript-edges {
-  --transcript-fade: 24px;
-  --transcript-fade-start: 0px;
-  --transcript-fade-end: 0px;
-  /* Keep keyboard focus clear of the button without masking the rows beside it. */
-  scroll-padding-block: var(--transcript-fade)
-    calc(var(--transcript-fade) + var(--transcript-jump-overlap, 0px));
-}
-
-.transcript-edges[data-scroll-before] {
-  --transcript-fade-start: var(--transcript-fade);
-}
-
-.transcript-edges[data-scroll-after] {
-  --transcript-fade-end: max(var(--transcript-fade), var(--transcript-jump-overlap, 0px));
-}
-
-.transcript-edges:is([data-scroll-before], [data-scroll-after]) {
-  mask-image: linear-gradient(
-    to bottom,
-    transparent,
-    #000 var(--transcript-fade-start),
-    #000 calc(100% - var(--transcript-fade-end)),
-    transparent 100%
-  );
-}
-
-[data-slot="reading-list"]:has(> .transcript-edges) {
-  position: relative;
-}
-
-[data-slot="reading-list"]:has(> .transcript-edges) > .transcript-edges:focus-visible,
 [data-transcript-message-id] [data-reading-focus="passage"]:focus-visible,
 .agent-settings-layer
   [data-slot="workspace-view-body"]:has([data-slot="settings-frame"]):focus-visible,
@@ -856,7 +748,6 @@ body,
 }
 
 /* Keep the cue outside the scroller and clear of controls that hang into the gutter. */
-[data-slot="reading-list"]:has(> .transcript-edges:focus-visible)::after,
 .agent-settings-layer
   [data-slot="workspace-view-body"]:focus-visible
   [data-slot="settings-frame"]::before,
@@ -899,7 +790,7 @@ body,
   --activity-focus: 1;
 }
 
-/* A wide diagram shrinks to the column only while its labels stay legible, then scrolls. */
+/* A wide diagram shrinks only while its labels stay legible, then scrolls. */
 [data-slot="mermaid-stage"] svg {
   height: auto;
   max-width: 100%;
@@ -909,9 +800,6 @@ body,
 [data-slot="mermaid-full"] svg {
   display: block;
   margin-inline: auto;
-}
-[data-pulse] svg {
-  animation: var(--animate-pulse-dot);
 }
 [data-slot="provider-mark"] > svg {
   width: 100%;

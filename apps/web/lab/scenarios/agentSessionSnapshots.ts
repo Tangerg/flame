@@ -1974,8 +1974,8 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
   },
   "history-paged": {
     runs: [run("finished", { finishedAt: CREATED_AT, outcome: { kind: "completed" } })],
-    items: [RESPONSE],
-    earlierPage: { cursor: "visual-earlier-page", items: [PROMPT] },
+    items: LONG_CONVERSATION.slice(-16),
+    earlierPage: { cursor: "visual-earlier-page", items: LONG_CONVERSATION.slice(-32, -16) },
   },
   "answer-opening": {
     runs: [run("running")],

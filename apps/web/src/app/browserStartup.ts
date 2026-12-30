@@ -2,6 +2,7 @@ import { browserTargets } from "@flame/component-sdk/browser-policy";
 import { initialLocale, localeToBcp47 } from "@/lib/i18n/locale";
 import { failureMessage } from "@/lib/diagnostics";
 import { startupCopy } from "./startupCopy.generated";
+import { leaveStartupScreen } from "./startupScreen";
 
 type BrowserStartupFailure =
   { status: "unsupported"; missing: readonly string[] } | { status: "failed"; cause: unknown };
@@ -56,8 +57,11 @@ export function showBrowserStartupFailure(root: HTMLElement, failure: BrowserSta
     }
     content.append(requirements);
   } else {
+    const retry = document.createElement("button");
+    retry.type = "button";
+    retry.textContent = copy["common.retry"];
+    retry.addEventListener("click", () => document.defaultView?.location.reload());
     const details = document.createElement("details");
-    details.open = true;
     const summary = document.createElement("summary");
     summary.textContent = copy["plugins.renderFailed.details"];
     const diagnostic = document.createElement("pre");
@@ -66,13 +70,10 @@ export function showBrowserStartupFailure(root: HTMLElement, failure: BrowserSta
     diagnostic.setAttribute("aria-label", copy["plugins.renderFailed.details"]);
     diagnostic.textContent = failureMessage(failure.cause);
     details.append(summary, diagnostic);
-    const retry = document.createElement("button");
-    retry.type = "button";
-    retry.textContent = copy["common.retry"];
-    retry.addEventListener("click", () => document.defaultView?.location.reload());
-    content.append(details, retry);
+    content.append(retry, details);
   }
 
   main.append(content);
   root.replaceChildren(main);
+  leaveStartupScreen(document);
 }

@@ -24,6 +24,9 @@ const gutter = `var(--density-navigation-gutter, ${space.s2})`;
 const inset = `calc(${layout.compactGutter} - ${layout.controlGap})`;
 const highlighted = ":is([data-highlighted])";
 
+// A card has an edge of its own, which lines up with the field's.
+const HOLDS_NOTICE = ":has(> [data-slot='notice'])";
+
 const styles = stylex.create({
   header: {
     flexShrink: 0,
@@ -112,13 +115,16 @@ const styles = stylex.create({
     color: color.muted,
   },
   status: {
-    paddingInline: space.s2,
+    paddingInline: { default: space.s2, [HOLDS_NOTICE]: 0 },
     paddingBlock: space.s3,
     color: color.muted,
     overflowWrap: "anywhere",
   },
   menuStatus: { textAlign: "center", paddingBlock: space.s4 },
-  compactStatus: { paddingInline: inset, paddingBlock: 0 },
+  compactStatus: {
+    paddingInline: { default: inset, [HOLDS_NOTICE]: 0 },
+    paddingBlock: 0,
+  },
 });
 
 export interface InlineResult {

@@ -9,6 +9,7 @@ import { tupleKey } from "@/lib/tupleKey";
 import * as stylex from "@stylexjs/stylex";
 import { useMemo, useState } from "react";
 import { useT } from "@/lib/i18n/index";
+import { useHeld } from "@/lib/useHeld";
 import { Icon } from "@/ui/index";
 import {
   RankedCatalogPicker,
@@ -23,7 +24,7 @@ import {
   vocab,
 } from "@flame/ui";
 import { providerDisplayName } from "@flame/ui/provider-labels";
-import { color, space, type as typeStep } from "@flame/ui/tokens.stylex";
+import { color, motion, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { openWorkspaceSettingsPane } from "@/features/workspace/public/navigation";
 import { useSettingsPaneForIntent } from "@/features/settings/public/intent";
@@ -35,7 +36,13 @@ import { useComposer } from "@/features/composer/public/composer";
 import { useComposerChoiceOrigin } from "./choiceOrigin";
 import { modelPickerDetails } from "./ModelPickerDetails";
 
+const appear = stylex.keyframes({ from: { opacity: 0 } });
+// After this it is better to offer the choice without the name of the model.
+const NAME_WITHIN_MS = 800;
+
 const styles = stylex.create({
+  unnamed: { visibility: "hidden" },
+  named: { animationName: appear, animationDuration: motion.med },
   configureAction: { paddingInline: space.s2, gap: space.s1_5 },
   secondaryAction: { color: color.muted },
   unavailable: {
@@ -88,7 +95,9 @@ export function ModelPicker() {
   const composer = useComposer();
   const popup = useChoiceFocus(useComposerChoiceOrigin());
   const sessionId = useActiveSessionId();
-  const { data: session } = useAgentSessionSummary(sessionId || undefined);
+  const { data: session, isPending: sessionPending } = useAgentSessionSummary(
+    sessionId || undefined,
+  );
   const setSessionModel = useSetSessionModel();
   const setUnassignedModel = composer.useSetUnassignedModel();
   const [saving, setSaving] = useState(false);
@@ -142,8 +151,10 @@ export function ModelPicker() {
   const effort =
     selected && selected.reasoningLevels.length > 1 ? selection.reasoningEffort : undefined;
   const detail = effort === undefined ? undefined : reasoningEffortLabel(effort, t);
-  const resolvingLabel = selection !== undefined && !selected && isPending;
-  const label = selected?.label ?? (resolvingLabel ? undefined : selection?.modelId) ?? switchLabel;
+  const label = selected?.label ?? selection?.modelId ?? switchLabel;
+  const naming = !selected && (isPending || (sessionId !== "" && sessionPending));
+  const [namedAtOnce] = useState(!naming);
+  const overdue = useHeld(naming, NAME_WITHIN_MS);
   const provider = selection && providerDisplayName(selection.provider);
   const title = selection
     ? [
@@ -226,7 +237,6 @@ export function ModelPicker() {
                 aria-label={t("composer.switchReasoningEffort")}
                 className={stylex.props(styles.levels).className}
                 size="sm"
-                isDetached
                 disabled={disabled}
                 disallowEmptySelection
                 value={[effort]}
@@ -296,10 +306,11 @@ export function ModelPicker() {
       trigger={
         <ToolButton
           {...popup.trigger}
+          {...stylex.props(!namedAtOnce && (naming && !overdue ? styles.unnamed : styles.named))}
           actionLabel={detail ? t("composer.modelOptions") : switchLabel}
           detail={detail}
           disabled={disabled}
-          aria-busy={resolvingLabel || saving || undefined}
+          aria-busy={naming || saving || undefined}
           hint={title}
           label={label}
         />

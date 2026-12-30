@@ -5,14 +5,11 @@ export {
 } from "@/features/chat/message/ui/MessageAttachments";
 export { TranscriptReadingSurface } from "@/features/chat/message/ui/TranscriptReadingSurface";
 export { MessageTranscript } from "@/features/chat/message/ui/MessageTranscript";
-export { QuestionCard } from "@/features/chat/message/ui/cards/QuestionCard";
+export { RequestForm } from "@/features/chat/message/ui/cards/RequestForm";
+export { subagentName, subagentsOf } from "@/features/chat/message/application/subagents";
 export { type BlockCtx } from "@/features/chat/message/ui/blockContext";
 export { MESSAGE_CONTENT_SELECTOR } from "@/features/chat/message/ui/messageContent";
 export { isMermaidDiagramText } from "@/features/chat/message/ui/markdown/MermaidBlock";
-export {
-  pendingQuestionRequest,
-  type PendingQuestionRequest,
-} from "@/features/chat/message/application/questionRequest";
 export {
   MarkdownNotice,
   MarkdownProvider,
@@ -21,8 +18,4 @@ export {
 export { readingColumn } from "@/features/chat/message/ui/readingColumn";
 export { ReplyWait } from "@/features/chat/message/ui/ReplyWait";
 export { useRevealTranscriptSource } from "@/features/chat/message/ui/useRevealTranscriptSource";
-export {
-  revealTranscriptInterrupt,
-  revealTranscriptRunOutcome,
-  transcriptInterruptMessageId,
-} from "@/features/chat/message/ui/revealTranscriptTarget";
+export { revealTranscriptRunOutcome } from "@/features/chat/message/ui/revealTranscriptTarget";

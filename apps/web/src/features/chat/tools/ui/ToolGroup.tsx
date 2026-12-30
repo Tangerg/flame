@@ -1,68 +1,79 @@
-import { ActivityGroup } from "@flame/ui";
-import { iconGlyph } from "@/ui/icons/index";
-import { settledApprovalFocus } from "@/ui/agent/transcript-source";
-import { type ToolCall } from "@/features/agent/public/sessionView";
+import type { Request } from "@flame/runtime-client/wire";
+import { ActivityLine } from "@flame/ui";
+import { useLayoutEffect } from "react";
+import { useUnanswered } from "@/features/agent/public/hitl";
+import { activityStatus, summarizeActivity } from "@/features/agent/public/messagePresentation";
+import type { ToolCall } from "@/features/agent/public/sessionView";
 import { toolGroupIconFor } from "@/features/agent/public/toolIcon";
-import {
-  activityStatus,
-  toolGroupNeedsAttention,
-  summarizeActivity,
-} from "@/features/agent/public/messagePresentation";
+import { useRuntimeAway } from "@/features/connection/public/serviceStatus";
 import { useT } from "@/lib/i18n/index";
-import { ToolCard } from "@/features/chat/tools/ui/ToolCard";
-import { ToolStatusMarks } from "@/features/chat/tools/ui/ToolRowParts";
-import { useAppearance } from "@/features/theme/public/appearance";
+import { iconGlyph } from "@/ui/icons/index";
+import { useLiveHeading } from "./liveHeading";
+import { ThinkingLine } from "./ThinkingLine";
+import { ToolCard } from "./ToolCard";
+import { ToolStatusMarks } from "./ToolRowParts";
+import { useLiveStep } from "./useLiveStep";
 
-interface ToolGroupRowsProps {
-  tools: ToolCall[];
-  expandedIds: Set<string>;
+interface Props {
+  tools: readonly ToolCall[];
+  awaiting: ReadonlyMap<string, Request>;
+  /** Since when the Run is at work here without a step to show for it. */
+  restingSince?: number;
+  quoteToolId?: string;
+  expandedIds: ReadonlySet<string>;
   onExpandedChange: (id: string, expanded: boolean) => void;
 }
 
-interface Props extends ToolGroupRowsProps {
-  superseded?: boolean;
-  quoteToolId?: string;
-}
-
-export function foldedApprovals(tools: readonly ToolCall[], summary: string) {
-  return settledApprovalFocus(
-    tools.filter((tool) => tool.approvalDecision).map((tool) => tool.id),
-    summary,
-  );
-}
-
+/** Calls in a row on one line: the step they are at, and what they did once that is over. */
 export function ToolGroup({
   tools,
+  awaiting,
+  restingSince: restedSince,
+  quoteToolId,
   expandedIds,
   onExpandedChange,
-  superseded,
-  quoteToolId,
 }: Props) {
   const t = useT();
-  const showSteps = useAppearance((s) => s.showActivitySteps);
-  const summary = summarizeActivity(t, tools);
-  const revealing = quoteToolId !== undefined && tools.some((tool) => tool.id === quoteToolId);
-  return (
-    <ActivityGroup
-      icon={iconGlyph(toolGroupIconFor(tools))}
-      label={summary}
-      closedProps={foldedApprovals(tools, summary)}
-      status={<ToolStatusMarks status={activityStatus(tools)} />}
-      autoOpen={showSteps || (!superseded && toolGroupNeedsAttention(tools))}
-      reveal={revealing}
-    >
-      <ToolGroupRows tools={tools} expandedIds={expandedIds} onExpandedChange={onExpandedChange} />
-    </ActivityGroup>
-  );
-}
+  // Out of reach, nobody can tell whether the model is at the next step.
+  const restingSince = useRuntimeAway() ? undefined : restedSince;
+  const asked = useUnanswered(tools.flatMap(({ id }) => awaiting.get(id) ?? []));
+  const live = useLiveStep(tools, asked, restingSince);
+  const liveHeading = useLiveHeading(live, awaiting);
+  const [first] = tools;
+  const isSingle = tools.length === 1;
+  const id = `${first?.id}:steps`;
+  const revealing = !isSingle && tools.some((tool) => tool.id === quoteToolId);
+  useLayoutEffect(() => {
+    if (revealing) onExpandedChange(id, true);
+  }, [revealing, id, onExpandedChange]);
 
-export function ToolGroupRows({ tools, expandedIds, onExpandedChange }: ToolGroupRowsProps) {
-  return tools.map((tool) => (
+  const card = (tool: ToolCall, at?: typeof live) => (
     <ToolCard
       key={tool.id}
       tool={tool}
+      live={at}
+      awaiting={awaiting}
       expanded={expandedIds.has(tool.id)}
       onExpandedChange={(expanded) => onExpandedChange(tool.id, expanded)}
     />
-  ));
+  );
+  if (isSingle) return card(first!, live);
+
+  const open = revealing || expandedIds.has(id);
+  // Its open steps tell for themselves how they stand.
+  const heading = (!open && liveHeading) || {
+    icon: iconGlyph(toolGroupIconFor(tools)),
+    label: summarizeActivity(t, tools),
+    status: !open && <ToolStatusMarks status={activityStatus(tools)} />,
+  };
+  return (
+    <ActivityLine
+      {...heading}
+      open={open}
+      onOpenChange={(expanded) => onExpandedChange(id, expanded)}
+    >
+      {tools.map((tool) => card(tool))}
+      {restingSince !== undefined && <ThinkingLine since={restingSince} />}
+    </ActivityLine>
+  );
 }

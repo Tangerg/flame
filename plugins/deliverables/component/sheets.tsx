@@ -1,14 +1,13 @@
 import { useMemo, useState } from "react";
 import type { Translate } from "@flame/component-sdk";
 import {
-  Button,
+  bringFocus,
   Callout,
   CellJump,
   useCellGrid,
   cellAddress,
   cellInRange,
   type CellRange,
-  Metadata,
   PanelSection,
   Toolbar,
   ViewSwitcher,
@@ -24,6 +23,7 @@ import type { DocumentRead } from "./types";
 import type { Draft, DraftUpdate } from "./live-draft";
 import {
   CopyLink,
+  SavedButton,
   useFocus,
   useHandoff,
   useLiveEditor,
@@ -143,7 +143,6 @@ function SheetActions({
   t: Translate;
 }) {
   const { document, dirty } = live;
-  const current = live.viewed === live.head && !live.switching;
   const area = rangeText(range);
   const object = cellId(sheet.id, area);
   const uncalculated = sheet.cells.some(
@@ -166,18 +165,18 @@ function SheetActions({
           dirty,
         )}
         <CopyLink state={state} live={live} object={object} t={t} />
-        {uncalculated && (
-          <Button
-            disabled={dirty || state.blocked || !current}
-            onClick={() => recalculate(state, document)}
+        {uncalculated && live.viewed === live.head && (
+          <SavedButton
             variant="ghost"
+            isUnsaved={dirty}
+            disabled={state.blocked || live.switching}
+            onClick={() => recalculate(state, document)}
+            t={t}
           >
             {t("preview.recalculate")}
-          </Button>
+          </SavedButton>
         )}
       </Toolbar>
-      {uncalculated && <Metadata>{t("sheets.pending")}</Metadata>}
-      {dirty && <Metadata>{t("handoff.unsaved")}</Metadata>}
       {handoff.status}
     </>
   );
@@ -253,10 +252,9 @@ export function WorkbookStudio({
       });
     if (changes.length) apply((current) => record(current, changes));
   };
-  const visit = (target: SheetView, area: CellRange) => {
+  const show = (target: SheetView, area: CellRange) => {
     setSheetId(target.id);
     grid.select(area.start, area.end);
-    grid.ref.current?.focus({ preventScroll: true });
     grid.ref.current?.scrollIntoView({ block: "nearest" });
   };
   const locate = (object: string) => {
@@ -267,7 +265,8 @@ export function WorkbookStudio({
       setMissingCell(true);
       return;
     }
-    visit(target, area);
+    bringFocus(grid.ref.current);
+    show(target, area);
   };
   useFocus(link, layout && live.viewed, locate);
   const { range } = grid;
@@ -288,7 +287,8 @@ export function WorkbookStudio({
       );
     }
     if (!target) return t("sheets.unknownSheet");
-    visit(target, area);
+    grid.ref.current?.focus({ preventScroll: true });
+    show(target, area);
   };
   const focusRef = cellAddress(grid.focus);
 
@@ -298,72 +298,35 @@ export function WorkbookStudio({
     revised: entryText(operation.value),
   });
   return (
-    <PanelSection aria-label={t("sheets.title")}>
-      {missingCell && <Callout kind="warning">{t("link.unavailable")}</Callout>}
-      <DraftReview
-        t={t}
-        live={live}
-        editor={grid.ref}
-        reconcile={reconcile}
-        describe={describe}
-      />
-      {sheet && layout && (
-        <WorkbookResults
-          state={state}
-          layout={layout}
-          document={live.document}
-          target={sheet}
-          start={range.start}
-          disabled={!editable || dirty || !!grid.entry}
-          t={t}
-        />
-      )}
-      <Suggestions
-        state={state}
-        live={live}
-        merge={mergeSuggestion}
-        describe={describe}
-        dateTime={dateTime}
-        t={t}
-      />
-      <RevisionChanges live={live} dateTime={dateTime} t={t}>
-        {(before, after) => (
-          <SheetChanges
-            before={before}
-            after={after}
-            onOpen={(target) => locate(cellId(target.sheet, target.ref))}
-            t={t}
-          />
+    <>
+      <PanelSection aria-label={t("sheets.title")}>
+        {missingCell && (
+          <Callout kind="warning">{t("link.unavailable")}</Callout>
         )}
-      </RevisionChanges>
-      {layout && sheet && (
-        <Comments
-          state={state}
+        <DraftReview
+          t={t}
+          live={live}
           editor={grid.ref}
-          document={live.document}
-          selection={cellComment(sheet, focusRef, t)}
-          describe={(object) => describeCell(layout, object, t)}
+          reconcile={reconcile}
+          describe={describe}
+        />
+        <Suggestions
+          state={state}
+          live={live}
+          merge={mergeSuggestion}
+          describe={describe}
           dateTime={dateTime}
           t={t}
         />
-      )}
-      {layout && sheet && (
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            gap: token.layout.controlGap,
-          }}
-        >
+        {layout && sheet && (
           <div
             style={{
               display: "flex",
-              minWidth: 0,
-              alignItems: "center",
+              flexDirection: "column",
               gap: token.layout.controlGap,
             }}
           >
-            {layout.sheets.length > 1 ? (
+            {layout.sheets.length > 1 && (
               <ViewSwitcher
                 label={t("sheets.list")}
                 allLabel={t("sheets.all")}
@@ -378,52 +341,84 @@ export function WorkbookStudio({
                   grid.select({ row: 1, column: 1 });
                 }}
               />
-            ) : (
-              <bdi style={{ flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>
-                {sheet.name}
-              </bdi>
             )}
-            <CellJump
-              address={address}
-              labels={{
-                open: t("sheets.position", { address }),
-                field: t("sheets.address"),
-                go: t("sheets.go"),
-              }}
-              onJump={jump}
+            <SheetGrid
+              grid={grid}
+              address={
+                <CellJump
+                  address={address}
+                  labels={{
+                    open: t("sheets.position", { address }),
+                    field: t("sheets.address"),
+                    go: t("sheets.go"),
+                  }}
+                  onJump={jump}
+                />
+              }
+              sheet={sheet}
+              edits={edits}
+              readOnly={!editable}
+              onCommit={(address, text) => set([address], parseEntry(text))}
+              onClear={(area) =>
+                // Blank cells stay blank, so only cells holding content change.
+                set(
+                  [
+                    ...new Set([
+                      ...sheet.cells.map((cell) => cell.ref),
+                      ...edits.keys(),
+                    ]),
+                  ].filter((ref) => cellInRange(area, pointOf(ref))),
+                  { type: "blank" },
+                )
+              }
+              onUndo={undo}
+              t={t}
+            />
+            <SheetActions
+              state={state}
+              live={live}
+              sheet={sheet}
+              range={range}
+              handoff={handoff}
+              t={t}
             />
           </div>
-          <SheetGrid
-            grid={grid}
-            sheet={sheet}
-            edits={edits}
-            readOnly={!editable}
-            onCommit={(address, text) => set([address], parseEntry(text))}
-            onClear={(area) =>
-              // Blank cells stay blank, so only cells holding content change.
-              set(
-                [
-                  ...new Set([
-                    ...sheet.cells.map((cell) => cell.ref),
-                    ...edits.keys(),
-                  ]),
-                ].filter((ref) => cellInRange(area, pointOf(ref))),
-                { type: "blank" },
-              )
-            }
-            onUndo={undo}
-            t={t}
-          />
-          <SheetActions
-            state={state}
-            live={live}
-            sheet={sheet}
-            range={range}
-            handoff={handoff}
-            t={t}
-          />
-        </div>
+        )}
+      </PanelSection>
+      {layout && sheet && (
+        <Comments
+          state={state}
+          editor={grid.ref}
+          document={live.document}
+          selection={cellComment(sheet, focusRef, t)}
+          describe={(object) => describeCell(layout, object, t)}
+          dateTime={dateTime}
+          t={t}
+        />
       )}
-    </PanelSection>
+      <RevisionChanges live={live} dateTime={dateTime} t={t}>
+        {(before, after) => (
+          <SheetChanges
+            before={before}
+            after={after}
+            onOpen={(target) => locate(cellId(target.sheet, target.ref))}
+            t={t}
+          />
+        )}
+      </RevisionChanges>
+      {layout && sheet && live.viewed === live.head && (
+        <WorkbookResults
+          state={state}
+          layout={layout}
+          document={live.document}
+          target={sheet}
+          start={range.start}
+          isUnsaved={dirty}
+          disabled={!editable || !!grid.entry}
+          dateTime={dateTime}
+          t={t}
+        />
+      )}
+    </>
   );
 }

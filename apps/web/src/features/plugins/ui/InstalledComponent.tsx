@@ -13,12 +13,11 @@ import {
   type ErrorInfo,
   type ReactNode,
 } from "react";
-import * as stylex from "@stylexjs/stylex";
 import { useLocale, useT } from "@/lib/i18n/index";
-import { useContentVisible, EmptyState, Button, SkeletonText } from "@flame/ui";
-import { usePanelHostDensity } from "@flame/ui/panel";
-import { layout, space } from "@flame/ui/tokens.stylex";
+import { useContentVisible, EmptyState, Button, NoticeTray, SkeletonText } from "@flame/ui";
+import { PanelStandIn } from "@flame/ui/panel";
 import { RealmError } from "@frame/runtime/browser";
+import { iconGlyph } from "@/ui/icons/index";
 import { FailureDetails } from "@/ui/index";
 import { Waiting } from "@/ui/deferred";
 import { failureDiagnostics } from "@/lib/diagnostics";
@@ -50,13 +49,13 @@ import {
   useActiveSessionWorkspace,
   useConversationKey,
 } from "@/features/agent/public/session";
+import { useSessionApprovalMode } from "@/features/agent/public/approvalPolicy";
 import { useActiveHistoryId, useActiveSessionPlan } from "@/features/agent/public/sessionMaterial";
 import { tupleKey } from "@/lib/tupleKey";
 import { useWorkspaceFileFocus } from "@/features/workspace/public/navigation";
 import { useOpenRequest } from "@/features/workspace/public/useOpenRequest";
 import { useAgent, type AgentAccess } from "@/features/agent/public/agent";
 import { registerSessionReviews } from "@/features/navigation/public/sessionReviews";
-import { readingColumn } from "@/features/chat/public/message/rendering";
 import { useActiveSessionProject } from "@/features/projects/public/projects";
 import {
   useNotifications,
@@ -156,27 +155,13 @@ export class ComponentBoundary extends Component<
   }
 }
 
-const placeholderStyles = stylex.create({
-  compact: { paddingInline: layout.compactGutter, paddingBlock: layout.compactGutter },
-  page: { paddingBlock: space.s4 },
-});
-
-/** The host's gutters, for what stands in while the component draws nothing itself. */
-function useHostGutters() {
-  const density = usePanelHostDensity();
-  if (density === "compact") return placeholderStyles.compact;
-  return density === "page" && [readingColumn.box, readingColumn.gutter, placeholderStyles.page];
-}
-
 export function ComponentLoading() {
   const t = useT();
-  const waiting = use(Waiting);
-  const gutters = useHostGutters();
   return (
-    waiting ?? (
-      <div {...stylex.props(gutters)}>
+    use(Waiting) ?? (
+      <PanelStandIn>
         <SkeletonText label={t("common.loading")} />
-      </div>
+      </PanelStandIn>
     )
   );
 }
@@ -189,7 +174,6 @@ function ComponentRecovery({
   reload?: () => Promise<void>;
 }) {
   const t = useT();
-  const gutters = useHostGutters();
   const visible = useContentVisible();
   const runtimeStore = useRuntimeProcess()?.storeNamespace;
   const [pending, setPending] = useState(false);
@@ -212,10 +196,9 @@ function ComponentRecovery({
     .filter(Boolean)
     .join("\n\n");
   return (
-    <div
+    <PanelStandIn
       role={reloadRequired && !reloadError ? "status" : "alert"}
       data-slot={reloadRequired && visible && reload ? "installed-component-reload" : undefined}
-      {...stylex.props(gutters)}
     >
       <EmptyState
         align="start"
@@ -234,7 +217,7 @@ function ComponentRecovery({
           )
         }
       />
-    </div>
+    </PanelStandIn>
   );
 }
 
@@ -859,12 +842,13 @@ function WorkspaceComponent(props: InstalledComponentProps) {
         : undefined,
     [workspaceId, cwd, focusPath, focusRevision, folderVisitId],
   );
-  if (!workspace || (!folder && active.pending))
+  if (!workspace || (!folder && active.pending)) {
     return isWorkspaceResolving(selection) || active.pending ? (
       <ComponentLoading />
     ) : (
-      <EmptyState title={t("plugins.view.selectWorkspace")} />
+      <EmptyState icon={iconGlyph("folder")} title={t("plugins.view.selectWorkspace")} />
     );
+  }
   // A workspace action must remain a return target when opening a new file focus.
   const changesAction = props.placement === "workspaceChangesAction";
   const key =
@@ -919,13 +903,22 @@ function ClientComponent(props: InstalledComponentProps) {
   );
 }
 
+/** The plan stands here while a step of it is left to do, and not before the reader agreed to it. */
 export function InstalledComposerStatus(props: InstalledComponentProps) {
   const plan = useActiveSessionPlan();
+  const { data: approval } = useSessionApprovalMode(useActiveSessionId() || undefined);
   const input = useMemo<ComposerStatusInput>(
     () => ({ steps: plan?.steps.map((step) => ({ ...step })) ?? [] }),
     [plan],
   );
-  return <SessionComponent {...props} input={input} />;
+  return (
+    <NoticeTray.Row
+      key={useConversationKey()}
+      shown={!approval?.planOnly && input.steps.some(({ status }) => status !== "completed")}
+    >
+      <SessionComponent {...props} input={input} />
+    </NoticeTray.Row>
+  );
 }
 
 function SessionComponent(props: InstalledComponentProps) {
@@ -933,10 +926,11 @@ function SessionComponent(props: InstalledComponentProps) {
   const composer = useComposer();
   const sessionId = useActiveSessionId();
   const historyId = useActiveHistoryId();
-  if (!sessionId)
+  if (!sessionId) {
     return props.placement === "composerStatus" ? null : (
-      <EmptyState title={t("plugins.view.selectSession")} />
+      <EmptyState icon={iconGlyph("chat")} title={t("plugins.view.selectSession")} />
     );
+  }
   if (!historyId) return props.report ? null : <ComponentLoading />;
   return (
     <RenderingComponent

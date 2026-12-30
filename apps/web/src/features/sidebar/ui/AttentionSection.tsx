@@ -1,6 +1,8 @@
 import * as stylex from "@stylexjs/stylex";
 import { NavRow, vocab } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
+import { useStartupHold } from "@/lib/startup";
+import { useRuntimePresence } from "@/features/connection/public/serviceStatus";
 import { useWorkAttention } from "@/features/navigation/public/workIndex";
 import { useSidebar } from "./SidebarProvider";
 import { CollectionSection } from "./CollectionSection";
@@ -13,7 +15,9 @@ const styles = stylex.create({
 export function AttentionSection() {
   const t = useT();
   const { recents, hidden } = useSidebar().index;
-  const { pending, inputFailure, retry } = useWorkAttention([...recents, ...hidden]);
+  const { pending, isPending, inputFailure, retry } = useWorkAttention([...recents, ...hidden]);
+  const runtime = useRuntimePresence();
+  useStartupHold(runtime !== "missing" && isPending);
 
   if (pending.length === 0 && !inputFailure) return null;
 

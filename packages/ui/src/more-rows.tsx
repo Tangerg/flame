@@ -6,7 +6,12 @@ import { Icon } from "./font-scale";
 import { vocab } from "./vocabulary";
 
 const styles = stylex.create({
-  more: { alignSelf: "flex-start", justifySelf: "start" },
+  // It has a line of its own under the rows, whose text it stands in line with.
+  more: {
+    "--hang-start": "var(--button-inset)",
+    alignSelf: "flex-start",
+    justifySelf: "start",
+  },
 });
 
 export function useNewRowFocus<Item extends object>(

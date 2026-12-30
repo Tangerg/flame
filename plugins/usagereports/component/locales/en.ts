@@ -17,7 +17,7 @@ export const en: Record<string, string> = {
     "{{max}} reports are saved, which is the limit. Delete one to save another.",
   "capture.failed": "Couldn’t save the report.",
   "cost.notReported": "Not reported",
-  "archive.empty.title": "No saved reports",
+  "archive.empty.title": "No saved reports yet",
   "archive.list.label": "Saved reports",
   "removal.description":
     "It covers {{range}} and can’t be recovered. Usage records aren’t affected.",

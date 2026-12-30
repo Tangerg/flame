@@ -2,8 +2,6 @@ import { useState } from "react";
 import { failureText, type Translate } from "@flame/component-sdk";
 import { parseJSON, projectNumbers } from "@frame/sdk/json";
 import {
-  CodeField,
-  Button,
   cellAddress,
   FormDialog,
   type FormDialogProps,
@@ -12,7 +10,7 @@ import {
   RecordGroup,
   Select,
   TextArea,
-  Toolbar,
+  ToggleButton,
   Input,
 } from "@flame/ui";
 import {
@@ -28,18 +26,15 @@ import {
 import { LIMITS } from "../contracts/limits";
 import { METHODS } from "../contracts/methods";
 import { DialogNotice, type DialogNoticeState } from "./notices";
-import { type AuthoringState, cell } from "./authoringItems";
+import type { AuthoringState } from "./authoringItems";
 import { ProvenanceEditor, Source, cleanProvenance } from "./provenance";
+import { parseEntry } from "./sheets-draft";
 
 const creationSchemas = {
   docx: documentContentSchema,
   xlsx: workbookContentSchema,
   pptx: presentationContentSchema,
 };
-
-// Guided authoring fills a format's layout; advanced authoring takes raw content JSON.
-const AUTHORING_MODES = ["guided", "advanced"] as const;
-type AuthoringMode = (typeof AUTHORING_MODES)[number];
 
 function slidePages(body: string) {
   return body
@@ -61,7 +56,10 @@ function slideHint(t: Translate, pages: number) {
   );
 }
 
-function guidedContent(
+const indented = (json: string) => JSON.stringify(JSON.parse(json), null, 2);
+
+/** The document that plain text describes. */
+function writtenContent(
   format: OfficeFormat,
   title: string,
   body: string,
@@ -90,7 +88,7 @@ function guidedContent(
           cells: body.split(/\r?\n/u).flatMap((row, rowIndex) =>
             row.split("\t").map((text, column) => ({
               address: cellAddress({ column: column + 1, row: rowIndex + 1 }),
-              value: cell(text),
+              value: parseEntry(text),
               ...(rowIndex === 0 ? { style: { bold: true } } : {}),
             })),
           ),
@@ -143,7 +141,7 @@ export function CreateForm({
 }) {
   const [title, setTitle] = useState("");
   const [format, setFormat] = useState<OfficeFormat>("docx");
-  const [mode, setMode] = useState<AuthoringMode>("guided");
+  const [inJSON, setInJSON] = useState(false);
   const [bodies, setBodies] = useState<Record<OfficeFormat, string>>({
     docx: "",
     xlsx: "",
@@ -157,10 +155,16 @@ export function CreateForm({
   const [error, setError] = useState<string>();
   const [sent, setSent] = useState(false);
   const entry = state.catalog?.formats.find((item) => item.format === format);
-  const json = jsonDrafts[format] ?? entry?.exampleJSON ?? "{}";
   const busy = state.blocked;
   const pages = format === "pptx" ? slidePages(bodies.pptx).length : undefined;
   const empty = pages === undefined ? !bodies[format].trim() : pages === 0;
+  const written = () => writtenContent(format, title, bodies[format], sheet);
+  // Until the JSON is edited it says what the text does.
+  const json = () =>
+    jsonDrafts[format] ??
+    (empty && entry?.exampleJSON
+      ? indented(entry.exampleJSON)
+      : JSON.stringify(written(), null, 2));
 
   async function submit() {
     if (busy) return;
@@ -168,16 +172,13 @@ export function CreateForm({
     setSent(true);
     if (
       !title.trim() ||
-      (mode === "guided" && (empty || (format === "xlsx" && !sheet.trim())))
+      (!inJSON && (empty || (format === "xlsx" && !sheet.trim())))
     ) {
       return;
     }
     const selection = state.selection;
     try {
-      const content =
-        mode === "guided"
-          ? guidedContent(format, title, bodies[format], sheet)
-          : projectNumbers(parseJSON(json));
+      const content = inJSON ? projectNumbers(parseJSON(json())) : written();
       const parsed = creationSchemas[format].safeParse(content);
       if (!parsed.success) {
         throw new Error(
@@ -254,109 +255,75 @@ export function CreateForm({
           />
         </FormField>
       </FormRow>
-      <Select
-        aria-label={t("author.mode")}
-        disabled={busy}
-        value={mode}
-        onValueChange={(value) => {
-          setMode(value);
-          setSent(false);
-          setError(undefined);
-        }}
-        options={AUTHORING_MODES.map((value) => ({
-          value,
-          label: t(`author.${value}`),
-        }))}
-      />
-      {mode === "guided" ? (
-        <RecordGroup>
-          {format === "xlsx" && (
-            <FormField
-              label={t("author.sheet")}
-              error={
-                sent && !sheet.trim() ? t("author.sheetRequired") : undefined
-              }
-            >
-              <Input
-                value={sheet}
-                disabled={busy}
-                onChange={(event) => setSheet(event.target.value)}
-              />
-            </FormField>
-          )}
-          <FormField
-            label={t(`author.body.${format}`)}
-            hint={
-              pages === undefined
+      <RecordGroup>
+        <FormField
+          label={t(`author.body.${format}`)}
+          hint={
+            inJSON
+              ? undefined
+              : pages === undefined
                 ? t(`author.help.${format}`)
                 : slideHint(t, pages)
-            }
-            error={sent && empty ? t("author.bodyRequired") : error}
-          >
-            <TextArea
-              value={bodies[format]}
-              autoCorrect={format === "docx" ? undefined : "off"}
+          }
+          error={sent && empty && !inJSON ? t("author.bodyRequired") : error}
+          action={
+            <ToggleButton
+              size="sm"
+              variant="ghost"
               disabled={busy}
-              rows={10}
-              required
-              onChange={(event) => {
+              pressed={inJSON}
+              onPressedChange={(pressed) => {
+                setInJSON(pressed);
+                setSent(false);
                 setError(undefined);
-                setBodies({ ...bodies, [format]: event.target.value });
               }}
-            />
-          </FormField>
-        </RecordGroup>
-      ) : (
-        <RecordGroup>
-          <CodeField
-            label={t("author.content")}
-            hint={t("author.advancedHelp")}
-            error={error}
-            rows={16}
-            value={json}
+            >
+              JSON
+            </ToggleButton>
+          }
+        >
+          <TextArea
+            key={inJSON ? "json" : format}
+            literal={inJSON}
+            autoCorrect={format === "docx" ? undefined : "off"}
             disabled={busy}
-            onValueChange={(content) => {
+            required={!inJSON}
+            rows={12}
+            // The JSON is far longer than its text and would make the dialog jump.
+            style={inJSON ? { fieldSizing: "fixed" } : undefined}
+            value={inJSON ? json() : bodies[format]}
+            onChange={({ target: { value } }) => {
               setError(undefined);
-              setJSONDrafts({ ...jsonDrafts, [format]: content });
+              const change = { [format]: value };
+              if (inJSON) {
+                setJSONDrafts((drafts) => ({ ...drafts, ...change }));
+              } else {
+                setBodies((texts) => ({ ...texts, ...change }));
+              }
             }}
           />
-          <Toolbar label={t("author.examples")}>
-            <Button
-              disabled={busy || !entry?.exampleJSON}
-              onClick={() =>
-                setJSONDrafts({ ...jsonDrafts, [format]: entry?.exampleJSON })
-              }
-              variant="ghost"
-            >
-              {t("author.loadExample")}
-            </Button>
-            <Button
+        </FormField>
+        {format === "xlsx" && !inJSON && (
+          <FormField
+            label={t("author.sheet")}
+            error={
+              sent && !sheet.trim() ? t("author.sheetRequired") : undefined
+            }
+          >
+            <Input
+              value={sheet}
               disabled={busy}
-              onClick={() => {
-                try {
-                  setJSONDrafts({
-                    ...jsonDrafts,
-                    [format]: JSON.stringify(
-                      guidedContent(format, title, bodies[format], sheet),
-                      null,
-                      2,
-                    ),
-                  });
-                  setError(undefined);
-                } catch (cause) {
-                  setError(failureText(cause, t));
-                }
-              }}
-              variant="ghost"
-            >
-              {t("author.fromGuided")}
-            </Button>
-          </Toolbar>
-          {entry?.createSchemaJSON && (
-            <Source label={t("author.schema")} value={entry.createSchemaJSON} />
-          )}
-        </RecordGroup>
-      )}
+              onChange={(event) => setSheet(event.target.value)}
+            />
+          </FormField>
+        )}
+        {inJSON && entry?.createSchemaJSON && (
+          <Source
+            label={t("author.schema")}
+            value={indented(entry.createSchemaJSON)}
+          />
+        )}
+      </RecordGroup>
       <ProvenanceEditor
         value={provenance}
         change={setProvenance}

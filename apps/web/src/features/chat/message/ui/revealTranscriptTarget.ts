@@ -9,71 +9,7 @@ import {
   TRANSCRIPT_TOOL_ITEM,
   type TranscriptSource,
 } from "@/ui/agent/transcript-source";
-import { BLOCK_ANCHOR_ATTR, itemBlockAnchor } from "../application/renderUnitAnchor";
 import { quotedRange } from "@/ui/agent/quoted-range";
-
-export function transcriptInterruptMessageId(rows: readonly TranscriptRow[], itemId: string) {
-  return rows.find(({ message }) =>
-    message.blocks.some(
-      (block) => (block.kind === "tool" || block.kind === "question") && block.itemId === itemId,
-    ),
-  )?.message.id;
-}
-
-function requestOffset(viewport: HTMLElement, target: HTMLElement) {
-  const bounds = viewport.getBoundingClientRect();
-  const rect = target.getBoundingClientRect();
-  const padding = getComputedStyle(viewport);
-  const start = bounds.top + (parseFloat(padding.scrollPaddingTop) || 0);
-  const end = bounds.bottom - (parseFloat(padding.scrollPaddingBottom) || 0);
-  const above = rect.top - start;
-  const delta = above < 0 || rect.height > end - start ? above : Math.max(0, rect.bottom - end);
-  return Math.max(
-    0,
-    Math.min(viewport.scrollTop + delta, viewport.scrollHeight - viewport.clientHeight),
-  );
-}
-
-export async function revealTranscriptInterrupt(
-  list: ReadingListHandle,
-  messageId: string,
-  itemId: string,
-  signal: AbortSignal,
-  allowMotion: boolean,
-) {
-  const anchor = CSS.escape(itemBlockAnchor(messageId, itemId));
-  const selector = `[${BLOCK_ANCHOR_ATTR}="${anchor}"] [data-chrome-focus]`;
-  const viewport = list.getScrollableNode();
-  if (!viewport) return false;
-  const focus = viewport.ownerDocument.activeElement;
-  let target = viewport.querySelector<HTMLElement>(selector);
-  if (!target) {
-    await list.scrollToKey({ key: messageId, animated: false, viewOffset: 24 });
-    if (signal.aborted) return false;
-    target = viewport.querySelector<HTMLElement>(selector);
-  }
-  if (!target || isConcealed(target)) return false;
-
-  // An approval may follow a long answer in the same row. Move to the
-  // request itself, without first showing the start of the answer.
-  const offset = requestOffset(viewport, target);
-  const distance = Math.abs(offset - viewport.scrollTop);
-  const animated = allowMotion && distance > 1 && distance <= viewport.clientHeight;
-  // An offset would pin the request to its old position as the form folds.
-  // A jump to the end should follow the decision and the reply that follows.
-  if (viewport.scrollHeight - viewport.clientHeight - offset <= 1)
-    await list.scrollToEnd({ animated });
-  else if (distance > 1) await list.scrollToOffset({ offset, animated });
-  if (signal.aborted || !target.isConnected || isConcealed(target)) return false;
-  // The Dock can reflow during the jump. Recheck the actual request before
-  // focusing it so a wheel or touch interruption stays where the reader left it.
-  if (distance > 1 && Math.abs(viewport.scrollTop - requestOffset(viewport, target)) > 1)
-    return true;
-  const active = viewport.ownerDocument.activeElement;
-  if (active !== focus && active !== viewport) return true;
-  target.focus({ preventScroll: true });
-  return viewport.ownerDocument.activeElement === target;
-}
 
 export function revealTranscriptRunOutcome(
   list: ReadingListHandle,

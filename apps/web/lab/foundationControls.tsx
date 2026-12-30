@@ -310,7 +310,7 @@ export function SearchExample({ variant, locale, observe }: LabExampleProps) {
     setValue(next);
     observe("queryChange.length", next.length);
   };
-  const examples = [copy.trace, copy.metrics, copy.logs].filter((label) =>
+  const examples = [copy.bankBirds, copy.bankPier, copy.bankFerry].filter((label) =>
     label.toLocaleLowerCase(locale).includes(value.toLocaleLowerCase(locale)),
   );
   return (

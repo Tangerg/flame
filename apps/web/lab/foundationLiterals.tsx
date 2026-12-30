@@ -71,13 +71,11 @@ export function LiteralChangeExample({ locale, variant }: LabExampleProps) {
   const long = variant === views.long.id;
   const original = long ? output : 'const start = "05:45";';
   const revised =
-    variant === views.originalOnly.id
-      ? undefined
-      : variant === views.cleared.id
-        ? ""
-        : long
-          ? output.replaceAll("east-bank", "west-bank")
-          : 'const start = "06:30";';
+    variant === views.cleared.id
+      ? ""
+      : long
+        ? output.replaceAll("east-bank", "west-bank")
+        : 'const start = "06:30";';
   return (
     <LiteralChange
       original={original}

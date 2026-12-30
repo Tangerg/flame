@@ -1,9 +1,11 @@
+import { Menu as BaseMenu } from "@base-ui/react/menu";
 import { ChevronDown } from "@flame/icons/react";
 import { Children, useId, useRef, type ReactNode, type Ref } from "react";
 import { Button, type ButtonProps } from "./button";
 import { ButtonGroup } from "./button-group";
 import { Dropdown } from "./dropdown";
 import { Icon } from "./font-scale";
+import type { Placement } from "./overlay-placement";
 import { useSharedRef } from "./shared-ref";
 
 export type SplitButtonProps = Omit<
@@ -15,6 +17,7 @@ export type SplitButtonProps = Omit<
         menu: ReactNode;
         menuLabel: string;
         menuRef?: Ref<HTMLButtonElement>;
+        menuPlacement?: Placement;
         pending?: "primary" | "menu";
         picker?: never;
       }
@@ -22,6 +25,7 @@ export type SplitButtonProps = Omit<
         menu?: never;
         menuLabel?: never;
         menuRef?: never;
+        menuPlacement?: never;
         pending?: "primary";
         picker: { label: string; open: boolean; onOpen(): void } | undefined;
       }
@@ -31,6 +35,7 @@ export function SplitButton({
   menu,
   menuLabel,
   menuRef,
+  menuPlacement = "bottom end",
   picker,
   pending,
   variant,
@@ -58,7 +63,8 @@ export function SplitButton({
       aria-labelledby={id}
       variant={variant}
       size={size}
-      disabled={disabled || !!pending}
+      disabled={disabled}
+      isPending={!!pending}
     >
       <Button {...props} id={id} isPending={pending === "primary"} />
       <Button
@@ -72,7 +78,7 @@ export function SplitButton({
                 picker.onOpen();
               },
             }
-          : { render: <Dropdown.Trigger /> })}
+          : { render: <BaseMenu.Trigger /> })}
         aria-label={picker?.label ?? menuLabel}
         isPending={pending === "menu"}
         focusableWhenDisabled={props.focusableWhenDisabled}
@@ -91,7 +97,7 @@ export function SplitButton({
           {buttons}
           <Dropdown.Popover
             ref={popup}
-            placement="bottom end"
+            placement={menuPlacement}
             aria-label={menuLabel}
             finalFocus={() => {
               const button = trigger.current;

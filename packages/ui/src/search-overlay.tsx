@@ -77,7 +77,12 @@ const styles = stylex.create({
     color: color.muted,
     fontWeight: weight.medium,
     paddingInline: space.s2,
-    paddingBlock: space.s1_5,
+    // Closer to its own rows than to the group before.
+    paddingBlockStart: {
+      default: space.s3,
+      ":is(:first-child > *)": space.s1_5,
+    },
+    paddingBlockEnd: space.s1,
   },
 });
 

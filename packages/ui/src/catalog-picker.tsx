@@ -170,7 +170,6 @@ const styles = stylex.create({
   },
   optionWarning: { display: "block", color: color.muted },
   footer: {
-    "--ghost-hang": 0,
     "--button-radius": radius.menu,
     display: "flex",
     alignItems: "center",

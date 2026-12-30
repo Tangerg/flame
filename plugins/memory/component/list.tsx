@@ -62,7 +62,7 @@ export function MemoryList({
     return (
       <EmptyState
         icon={Bookmark}
-        size="compact"
+        size={items.length ? "compact" : "comfortable"}
         title={t(items.length ? "empty.filtered" : "empty.none")}
         action={
           items.length > 0 && (

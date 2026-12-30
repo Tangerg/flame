@@ -13,7 +13,11 @@ import { SHARED_CLIENT_EFFECT } from "./ui/SharedEffects";
 import { tupleKey } from "@/lib/tupleKey";
 import { WorkspaceChangesAction } from "./ui/WorkspaceChangesAction";
 import { SessionSummaryContribution } from "./ui/SessionSummaryContribution";
-import { TOOL_VIEW_OPENER, TOOL_RESULT_RENDERER } from "@/features/chat/public/tools/types";
+import {
+  TOOL_RESULT_RENDERER,
+  TOOL_STANDING_SURFACE,
+  TOOL_VIEW_OPENER,
+} from "@/features/chat/public/tools/types";
 import type { WorkspaceAccess } from "@/features/workspace/public/workspace";
 import { openWorkspaceViewAtPath } from "@/features/workspace/public/navigation";
 import { localizedText } from "@flame/component-sdk";
@@ -270,6 +274,7 @@ function contributePlacedComponent(target: PackageComponent, workspace: Workspac
   switch (placement) {
     case "composerStatus":
       contributeLayout(lifetime, "composer.status", { id, component: PlacedComponent });
+      lifetime.add(TOOL_STANDING_SURFACE, id, { key: "set_plan" });
       return;
     case "goalEditor":
       contributeLayout(lifetime, "goal.editor", { id, component: PlacedComponent });

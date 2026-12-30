@@ -17,7 +17,7 @@ export const es: Record<string, string> = {
     "Ya hay {{max}} informes guardados, que es el máximo. Elimina uno para guardar otro.",
   "capture.failed": "No se pudo guardar el informe.",
   "cost.notReported": "No informado",
-  "archive.empty.title": "No hay informes guardados",
+  "archive.empty.title": "Aún no hay informes guardados",
   "archive.list.label": "Informes guardados",
   "removal.description":
     "Abarca {{range}} y no se puede recuperar. Tus registros de uso no cambian.",

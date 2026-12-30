@@ -10,7 +10,6 @@ import {
   FileResult,
   FormField,
   Input,
-  ListRow,
   ReaderDialog,
   RecordButton,
   RecordGroup,
@@ -18,6 +17,7 @@ import {
   SuggestionPopup,
   isImeKey,
 } from "@flame/ui";
+import { space } from "@flame/ui/tokens.stylex";
 import { foundationMessages } from "./foundationMessages";
 import { foundationStyles } from "./foundationStyles";
 import { foundationViews as views } from "./foundationVariants";
@@ -31,7 +31,12 @@ const styles = stylex.create({
     height: "min(21rem, 78dvh)",
   },
   browser: { display: "flex", height: "min(21rem, 80dvh)", minWidth: 0 },
-  list: { minHeight: 0, overflowY: "auto" },
+  list: {
+    minHeight: 0,
+    overflowY: "auto",
+    paddingInline: `calc(${space.s2} + ${space.s3})`,
+    paddingBlockStart: space.s2,
+  },
 });
 
 const paths = [
@@ -73,12 +78,7 @@ export function FilePathExample({ locale, variant, observe }: LabExampleProps) {
           }}
         />
       </FormField>
-      <FilePath
-        path={path}
-        variant={
-          variant === views.wrapped.id ? "wrap" : variant === views.literal.id ? "code" : "inspect"
-        }
-      />
+      <FilePath path={path} variant={variant === views.wrapped.id ? "wrap" : "inspect"} />
     </div>
   );
 }
@@ -95,11 +95,13 @@ function FileRows({
   return (
     <RecordGroup variant="list">
       {files.map((path) => (
-        <ListRow key={path}>
-          <RecordButton aria-current={path === current || undefined} onClick={() => onSelect(path)}>
-            <FileResult path={path} />
-          </RecordButton>
-        </ListRow>
+        <RecordButton
+          key={path}
+          aria-current={path === current || undefined}
+          onClick={() => onSelect(path)}
+        >
+          <FileResult path={path} />
+        </RecordButton>
       ))}
     </RecordGroup>
   );
@@ -127,7 +129,7 @@ export function FileResultExample({ locale, variant, observe }: LabExampleProps)
             }}
           />
           <output aria-label={copy.pathValue}>
-            <FilePath path={current} variant="code" />
+            <FilePath path={current} variant="wrap" />
           </output>
         </>
       )}
@@ -249,7 +251,7 @@ export function SuggestionPopupExample({ locale, variant, observe }: LabExampleP
   const [owner, setOwner] = useState<HTMLElement | null>(null);
   const [query, setQuery] = useState(variant === views.noMatches.id ? "notes.pdf" : "");
   const [failed, setFailed] = useState(variant === views.retry.id);
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState(0);
   const options = (
     failed ? [] : paths.filter((path) => path.toLowerCase().includes(query.toLowerCase()))
@@ -267,7 +269,6 @@ export function SuggestionPopupExample({ locale, variant, observe }: LabExampleP
     <div {...stylex.props(styles.suggestion)}>
       <Input
         ref={setOwner}
-        autoFocus
         fullWidth
         role="combobox"
         aria-autocomplete="list"

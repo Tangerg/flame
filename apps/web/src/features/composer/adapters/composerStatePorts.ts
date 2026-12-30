@@ -139,6 +139,7 @@ export function createComposer(
       };
     },
     useText: () => useComposerStore((state) => state.composer.draft.value),
+    usePlainText: () => useComposerStore((state) => state.composer.draft.plainText),
     captureInsertion: (insertion) => {
       const target = editor;
       const source = inputScope;

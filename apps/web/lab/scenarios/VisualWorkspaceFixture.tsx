@@ -16,7 +16,6 @@ import {
 } from "./workspaceFixtureStates";
 import * as stylex from "@stylexjs/stylex";
 import { fx } from "./fixtureStyles";
-import { observationTargetName } from "../observations";
 
 function WorkspaceStateSidebar({
   state,
@@ -196,7 +195,12 @@ function captureWorkspaceLayout({
     controls: layoutRect(controls),
     focus: active ? { tag: active.localName, label: active.getAttribute("aria-label") } : null,
     blur,
-    reading: reading ? { name: observationTargetName(reading), rect: layoutRect(reading) } : null,
+    reading: reading
+      ? {
+          name: reading.getAttribute("aria-label") ?? reading.localName,
+          rect: layoutRect(reading),
+        }
+      : null,
     transcript: captureTranscriptLayout(view, active),
     composer: captureComposerLayout(view, composer),
   };

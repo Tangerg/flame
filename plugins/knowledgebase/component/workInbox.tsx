@@ -9,13 +9,14 @@ import {
   type Translate,
 } from "@flame/component-sdk";
 import type { Outcome, Request } from "@flame/runtime-client/wire";
+import { Inbox } from "@flame/icons/react";
 import {
   Button,
+  EmptyState,
   Facts,
   formatDuration,
   formatMoment,
   RecordTime,
-  Metadata,
   Notice,
   PanelHeader,
   PanelSection,
@@ -43,10 +44,12 @@ function requestSummary(
   switch (request.kind) {
     case "approval": {
       const { tool, title = tool.name, targetLabel } = request.options.proposal;
-      const action = t("inboxApproval", { tool: title });
-      return targetLabel && targetLabel !== title && targetLabel !== tool.name
-        ? { title: targetLabel, status: action }
-        : { title: action };
+      // Only a built-in tool names what it acts on; the label of others is their own name.
+      const targeted = tool.origin === "builtin" && targetLabel !== tool.name;
+      return {
+        title: targeted ? targetLabel : title,
+        status: t("inboxApproval"),
+      };
     }
     case "question": {
       const { fields } = request.options;
@@ -269,9 +272,12 @@ export function WorkspaceInbox(props: InboxProps) {
           </RecordGroup>
         </PanelSection>
       )}
-      {complete && !requests.length && !issues.length && (
-        <Metadata>{t("inboxRunsEmpty")}</Metadata>
-      )}
+      {complete &&
+        !requests.length &&
+        !issues.length &&
+        projects.value?.length === 0 && (
+          <EmptyState icon={Inbox} title={t("inboxEmpty")} />
+        )}
       <ResearchInbox {...props} projects={projects} />
     </RecordPanel>
   );

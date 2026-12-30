@@ -9,6 +9,7 @@ import {
   type RangeSelection,
 } from "lexical";
 import { lookupExtensionByKey } from "@/extensions/selectors/extensions";
+import type { WordsUse } from "@/features/agent/public/hitl";
 import { useTurnTakesSupplements } from "@/features/agent/public/run";
 import {
   $restoreRange,
@@ -26,6 +27,11 @@ import { DraftEditor, type DraftEditorHandle } from "@/features/composer/ui/Draf
 import { useSubmitComposer } from "@/features/composer/ui/useSubmitComposer";
 import { workspaceViewOwnsInitialFocus } from "@/features/workspace/public/viewReloadFocus";
 import { useT } from "@/lib/i18n/index";
+
+const ANSWERING = {
+  answer: "question.freetext.placeholder",
+  changes: "plan.review.changes",
+} as const satisfies Record<WordsUse, string>;
 
 function $insertFileReferenceTrigger(selection: RangeSelection): void {
   const start = selection.isBackward() ? selection.focus : selection.anchor;
@@ -123,7 +129,7 @@ export function ComposerEditor({
   const submit = useSubmitComposer();
   const supplements = useTurnTakesSupplements();
   const commands = useSlashCommandSuggestions();
-  const { warningId, waiting } = use(ComposerCapabilities);
+  const { warningId, waiting, wordsUse } = use(ComposerCapabilities);
   const onKey = useCallback(
     (key: string, event: KeyboardEvent) => {
       const handler = lookupExtensionByKey(COMPOSER_KEY_BINDING, key)?.handler;
@@ -140,14 +146,16 @@ export function ComposerEditor({
       startsSelected={() => !workspaceViewOwnsInitialFocus()}
       label={t("composer.input.label")}
       placeholder={t(
-        waiting
-          ? "composer.placeholder.waiting"
-          : supplements
-            ? "composer.placeholder.steer"
-            : "composer.placeholder",
+        wordsUse
+          ? ANSWERING[wordsUse]
+          : waiting
+            ? "composer.placeholder.waiting"
+            : supplements
+              ? "composer.placeholder.steer"
+              : "composer.placeholder",
       )}
       describedBy={warningId}
-      commands={commands}
+      commands={wordsUse ? undefined : commands}
       onChange={access.checkpoint}
       onKey={onKey}
     >

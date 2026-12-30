@@ -7,6 +7,7 @@ import type { AgentSessionActions } from "@/features/agent/application/session/s
 import type { AgentStoreOwner } from "./agentStore";
 import { t } from "@/lib/i18n/index";
 import type { RuntimeRunOpenings, SentOpening } from "./runtimeRunOpenings";
+import { HISTORY_PAGE, readEarlierTurns, readShownTurns } from "./sessionHistory";
 import {
   applySessionChange,
   isErrorType,
@@ -171,9 +172,11 @@ export function bindAgentSession(
     };
     signal.addEventListener("abort", () => clearTimeout(pending), { once: true });
     try {
-      const watch = await client().sessions.watch({ sessionId }, signal);
+      const watch = await client().sessions.watch({ sessionId, itemLimit: HISTORY_PAGE }, signal);
+      const shown = store().sessions[sessionId]?.view;
+      const opening = await readShownTurns(client(), watch.result, shown, signal);
       if (signal.aborted) return false;
-      observed = watch.result;
+      observed = opening;
       const initial = project();
       void initial.then((committed) => committed && schedulePreview());
       let projecting = initial;
@@ -366,14 +369,13 @@ export function bindAgentSession(
     const loadEarlier: AgentSessionActions["loadEarlier"] = async (reading) => {
       const cursor = observed?.items.next;
       if (signal.aborted || !observed || !cursor) return;
-      const { id, historyId } = observed.info.card.session;
-      const page = await client().items.list(
-        { sessionId: id, historyId, order: "desc", cursor },
+      const read = await readEarlierTurns(
+        client(),
+        observed,
         reading ? AbortSignal.any([signal, reading]) : signal,
       );
       if (signal.aborted || observed.items.next !== cursor) return;
-      if (page.next === cursor) throw new Error("session history page repeated its cursor");
-      observed = withEarlierHistory(observed, page);
+      observed = withEarlierHistory(observed, read.items);
       await project();
     };
     signal.addEventListener("abort", () => runOpening.retire(), { once: true });

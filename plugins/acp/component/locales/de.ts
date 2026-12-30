@@ -35,7 +35,7 @@ export const de = {
   "find.opening": "Wird geöffnet…",
   "find.pages": "Seiten der Sitzungen",
 
-  "state.waiting": "Freigabe erforderlich",
+  "state.waiting": "Wartet auf deine Freigabe",
   "state.running": "Läuft",
   "state.failed": "Fehlgeschlagen",
   "state.interrupted": "Unterbrochen",

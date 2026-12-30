@@ -1,15 +1,19 @@
 import * as stylex from "@stylexjs/stylex";
 import { createRef, type Ref, useId } from "react";
 import { create } from "zustand";
-import { NavRow, DialogPresence, Disclosure, vocab, SkeletonList } from "@flame/ui";
+import { NavRow, DialogPresence, Disclosure, vocab } from "@flame/ui";
 import { AgentWorkIndexGroupList, useAgentShellElement } from "@/ui/agent/index";
 import { useSidebarDrawer } from "@/features/workspace/public/sidebarDrawer";
+import { CollectionLoading } from "@/features/sidebar/ui/CollectionLoading";
 import { CollectionSection } from "@/features/sidebar/ui/CollectionSection";
 import { FailureRow } from "@/features/sidebar/ui/FailureRow";
 import { ProjectRow } from "@/features/sidebar/ui/ProjectRow";
 import { SessionList } from "@/features/sidebar/ui/SessionList";
 import { useT } from "@/lib/i18n/index";
-import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
+import {
+  useRuntimeCommandsAvailable,
+  useRuntimePresence,
+} from "@/features/connection/public/serviceStatus";
 import {
   type WorkProjectGroup,
   type WorkIndexActions,
@@ -78,7 +82,7 @@ function ProjectsSection({ onCreate, ref }: { onCreate(): void; ref: Ref<HTMLBut
   const groups = workIndex.projects;
   const active = groups?.filter((group) => !group.project.archived);
   const available = useRuntimeCommandsAvailable();
-  const showRead = available || groups !== undefined;
+  const showRead = useRuntimePresence() !== "missing" || groups !== undefined;
   const archived = groups?.filter((group) => group.project.archived) ?? [];
   const hasProjects = showRead && (active === undefined || active.length > 0);
 
@@ -109,14 +113,14 @@ function ProjectsSection({ onCreate, ref }: { onCreate(): void; ref: Ref<HTMLBut
       {hasProjects &&
         (active ? (
           render(active)
-        ) : projects.isPending ? (
-          <SkeletonList count={2} variant="compact" label={t("common.loading")} />
-        ) : (
+        ) : projects.isError ? (
           <FailureRow
             failure={projects.error}
             title={t("projects.error.title")}
             onRetry={() => void projects.refetch()}
           />
+        ) : (
+          <CollectionLoading count={2} variant="compact" />
         ))}
       {archived.length > 0 && (
         <NavRow tone="faint" expanded={showArchived} onClick={() => toggle("archived")}>

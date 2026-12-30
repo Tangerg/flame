@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Announcement } from "./announcement";
 import { Button } from "./button";
 import { useCopy } from "./clipboard";
-import { Icon } from "./font-scale";
+import { Icon, type IconGlyph } from "./font-scale";
 import type { Placement } from "./overlay-placement";
 import { color, motion } from "./tokens.stylex";
 import { Tooltip } from "./tooltip";
@@ -33,6 +33,7 @@ export function CopyButton({
   material,
   label,
   copiedLabel,
+  icon = Copy,
   showLabel = false,
   placement,
   write,
@@ -42,6 +43,7 @@ export function CopyButton({
   material: string | (() => string);
   label: string;
   copiedLabel: string;
+  icon?: IconGlyph;
   showLabel?: boolean;
   placement?: Placement;
   write?: (material: string) => Promise<boolean>;
@@ -70,7 +72,7 @@ export function CopyButton({
   const glyphs = (
     <>
       <Icon
-        glyph={Copy}
+        glyph={icon}
         size={size}
         {...stylex.props(styles.glyph, copied && styles.hidden)}
       />

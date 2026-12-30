@@ -1,22 +1,29 @@
 import * as stylex from "@stylexjs/stylex";
-import { face, leading, type } from "@flame/ui/tokens.stylex";
-import { motion } from "motion/react";
-import { type ComponentProps, type ReactNode, use } from "react";
+import { face, leading, space, type } from "@flame/ui/tokens.stylex";
+import { AnimatePresence, motion } from "motion/react";
+import {
+  type ComponentProps,
+  type ReactElement,
+  type ReactNode,
+  type SyntheticEvent,
+  use,
+} from "react";
 import { stepEnter } from "@/lib/motion";
 import { type ContentBlock } from "@/features/agent/public/contentBlock";
 import { submittedInteraction } from "@/features/agent/public/interactionInput";
-import { messageRowKey, type ToolCall } from "@/features/agent/public/sessionView";
+import { messageRowKey, type Message, type ToolCall } from "@/features/agent/public/sessionView";
 import { type TranscriptRow, type TurnFacts } from "@/features/agent/public/conversation";
 import {
   planRenderUnits,
+  toolActivity,
   type MessageRenderUnit,
+  type ToolPlacement,
 } from "@/features/agent/public/messagePresentation";
-import { type BlockCtx } from "@/features/chat/message/ui/blockContext";
+import { quotedTool, type BlockCtx } from "@/features/chat/message/ui/blockContext";
 import { MarkdownMessage } from "@/features/chat/message/ui/markdown/MarkdownMessage";
-import { ApprovalCard } from "@/features/chat/message/ui/cards/index";
-import { CompactionBlock } from "@/features/chat/message/ui/cards/index";
-import { QuestionCard } from "@/features/chat/message/ui/cards/index";
+import { CompactionBlock, SettledRequest } from "@/features/chat/message/ui/cards/index";
 import {
+  ThinkingLine,
   ToolCard,
   ToolGroup,
   type StandaloneToolResult,
@@ -27,34 +34,42 @@ import {
   TOOL_STANDING_SURFACE,
   type ToolResultRendererSpec,
 } from "@/features/chat/public/tools/types";
-import { narratedBlocks } from "@/features/chat/message/application/messageBlockModel";
+import { isStep, narratedBlocks } from "@/features/chat/message/application/messageBlockModel";
+import { renderUnitKey } from "@/features/chat/message/application/renderUnitKey";
 import {
-  BLOCK_ANCHOR_ATTR,
-  renderUnitAnchor,
-  renderUnitKey,
-  itemBlockAnchor,
-} from "@/features/chat/message/application/renderUnitAnchor";
-import { unitSeam } from "@/features/chat/message/application/renderUnitRhythm";
+  blockVoice,
+  SEAM,
+  unitVoice,
+  type UnitSeam,
+} from "@/features/chat/message/application/renderUnitRhythm";
 import { seamStep } from "@/features/chat/message/ui/messageStyles";
 import { SubagentRow } from "@/features/chat/message/ui/SubagentRow";
-import { NarrativeWave } from "@/features/chat/message/ui/NarrativeWave";
 import {
   AttachedRows,
   isAttached,
   type AttachedItem,
 } from "@/features/chat/message/ui/MessageAttachments";
 import { InteractionPreview } from "./InteractionPreview";
-import { TranscriptReaders } from "./TranscriptReaders";
-import { activityLine, SentMessage } from "@flame/ui";
+import { SearchableSteps, TranscriptReaders } from "./TranscriptReaders";
+import { STEPS_OF } from "./useStepFolds";
+import { ActivityFold, activityLine, SentMessage } from "@flame/ui";
 import type { Translate } from "@/lib/i18n/index";
-import { APPROVAL_ITEMS, TRANSCRIPT_MESSAGE_ITEM } from "@/ui/agent/transcript-source";
-import { useStepResize } from "@/ui/atoms/use-step-resize";
+import { TRANSCRIPT_MESSAGE_ITEM } from "@/ui/agent/transcript-source";
 export type { BlockCtx } from "@/features/chat/message/ui/blockContext";
 
 const styles = stylex.create({
   arrival: { position: "relative" },
   literal: { whiteSpace: "pre-wrap", overflowWrap: "anywhere", lineHeight: leading.body },
+  // A figure or a table that does not fit the text uses the free room beside it. The figure
+  // stays centered and clear of the rail, and the table keeps its start edge.
+  reply: {
+    "--figure-room": `calc(100cqi - 2 * ${space.s14})`,
+    "--table-room": `calc((100cqi + 100%) / 2 - ${space.s8})`,
+  },
 });
+
+// Between two steps the model is at it for a moment only, most of the time.
+const PAUSE_SECONDS = 0.6;
 
 function renderToolBlock(
   tool: ToolCall | undefined,
@@ -72,6 +87,7 @@ function renderToolBlock(
     <ToolCard
       key={tool.id}
       tool={tool}
+      awaiting={facts.awaiting}
       inlineRenderer={inlineRenderer}
       expanded={ctx.expandedIds.has(tool.id)}
       onExpandedChange={(expanded) => ctx.onExpandedChange(tool.id, expanded)}
@@ -109,13 +125,7 @@ function renderBlock(
       return renderToolBlock(facts.toolCalls[block.itemId], facts, ctx, inlineRenderer);
 
     case "question":
-      return (
-        <QuestionCard
-          key={block.itemId}
-          body={block.body}
-          request={facts.awaiting.get(block.itemId)}
-        />
-      );
+      return <SettledRequest key={block.itemId} body={block.body} />;
 
     case "compaction":
       return <CompactionBlock key={key} summary={block.summary} />;
@@ -125,60 +135,31 @@ function renderBlock(
   }
 }
 
-function ApprovalStep({ pending, children }: { pending: boolean; children: ReactNode }) {
-  const surface = useStepResize(pending ? "request" : "activity");
-  return <div ref={surface}>{children}</div>;
-}
-
 function renderUnit(
-  messageId: string,
   unit: MessageRenderUnit,
   facts: TurnFacts,
   ctx: BlockCtx,
-  standaloneResults?: ReadonlyMap<string, StandaloneToolResult>,
+  standaloneResults: ReadonlyMap<string, StandaloneToolResult>,
+  restingSince: number | undefined,
 ) {
-  if (unit.kind === "wave")
-    return (
-      <NarrativeWave
-        messageId={messageId}
-        units={unit.units}
-        facts={facts}
-        ctx={ctx}
-        renderUnit={renderUnit}
-      />
-    );
   if (unit.kind === "toolGroup") {
     return (
       <ToolGroup
         tools={unit.tools}
-        quoteToolId={ctx.quoteToolId}
+        awaiting={facts.awaiting}
+        restingSince={restingSince}
+        quoteToolId={quotedTool(ctx)}
         expandedIds={ctx.expandedIds}
         onExpandedChange={ctx.onExpandedChange}
-        superseded={unit.superseded}
       />
     );
   }
-  if (unit.approval) {
-    return (
-      <ApprovalStep pending>
-        <ApprovalCard
-          key={unit.approval.id + ":" + unit.approval.answer.condition}
-          request={unit.approval}
-        />
-      </ApprovalStep>
-    );
-  }
-  const toolId = unit.block.kind === "tool" ? unit.block.itemId : undefined;
+  const { block, index, inlineResult } = unit;
   const inlineRenderer =
-    unit.inlineResult && toolId !== undefined
-      ? standaloneResults?.get(toolId)?.renderer
+    inlineResult && block.kind === "tool"
+      ? standaloneResults.get(block.itemId)?.renderer
       : undefined;
-  const result = renderBlock(unit.block, unit.index, facts, ctx, inlineRenderer);
-  return toolId && facts.toolCalls[toolId]?.approvalDecision ? (
-    <ApprovalStep pending={false}>{result}</ApprovalStep>
-  ) : (
-    result
-  );
+  return renderBlock(block, index, facts, ctx, inlineRenderer);
 }
 
 const standingTool = (name: string) =>
@@ -198,6 +179,113 @@ function unitGroups(units: readonly MessageRenderUnit[]): MessageRenderUnit[][] 
     else groups.push([unit]);
   }
   return groups;
+}
+
+/** What a step put out for the reader. It stays in view when the steps go behind their line. */
+function isOutput(
+  block: ContentBlock,
+  facts: TurnFacts,
+  standaloneToolResult: StandaloneToolResultFor,
+): boolean {
+  if (block.kind !== "tool") return isAttached(block);
+  const tool = facts.toolCalls[block.itemId];
+  return tool !== undefined && standaloneToolResult(tool) !== undefined;
+}
+
+/** Whether a row of steps has any that can go behind a line. */
+export function foldsSteps(
+  { message, facts }: TranscriptRow,
+  standaloneToolResult: StandaloneToolResultFor,
+): boolean {
+  if (message.role === "system") return true;
+  return narratedBlocks(message.blocks, facts.toolCalls, standingTool).some(
+    (block) => !isOutput(block, facts, standaloneToolResult),
+  );
+}
+
+/** How far a row stands from the one before, if both tell what the same Run did. */
+export function rowSeam(
+  previous: TranscriptRow | undefined,
+  row: TranscriptRow,
+  standaloneToolResult: StandaloneToolResultFor,
+): UnitSeam | undefined {
+  if (!previous || row.message.runId === null) return undefined;
+  if (previous.message.runId !== row.message.runId) return undefined;
+  if (previous.message.role === "user" || row.message.role === "user") return undefined;
+  const voiceAt = ({ message, facts }: TranscriptRow, position: number) => {
+    const block = narratedBlocks(message.blocks, facts.toolCalls, standingTool).at(position);
+    return block ? blockVoice(block, isOutput(block, facts, standaloneToolResult)) : "process";
+  };
+  return SEAM[voiceAt(previous, -1)][voiceAt(row, 0)];
+}
+
+/** How a row shows its steps once the Run has answered. */
+export interface RowSteps {
+  /** It has the line that all steps of the Run go behind. */
+  leads: boolean;
+  open: boolean;
+  /** Opens at once, for a step that is about to be shown. */
+  reveal: boolean;
+}
+
+interface StepFold {
+  steps?: RowSteps;
+  label?: string;
+  onOpenChange(open: boolean): void;
+}
+
+interface RenderedUnit {
+  element: ReactElement;
+  output: boolean;
+}
+
+function Steps({
+  runId,
+  label,
+  steps,
+  onOpenChange,
+  children,
+}: StepFold & { runId?: string; children: ReactNode }) {
+  return (
+    <ActivityFold
+      {...{ [STEPS_OF]: runId }}
+      label={label}
+      open={steps?.open ?? true}
+      reveal={steps?.reveal}
+      searchable={use(SearchableSteps)}
+      onOpenChange={onOpenChange}
+    >
+      <AnimatePresence initial={false}>{children}</AnimatePresence>
+    </ActivityFold>
+  );
+}
+
+// A text under way turns out to be the answer only at its end, and the line comes in front of
+// steps that are there. None of it may replace what is being read, so every reply is laid out
+// this way from the start.
+function foldSteps(units: readonly RenderedUnit[], message: Message, fold: StepFold) {
+  const runId = isStep(message) ? (message.runId ?? undefined) : undefined;
+  const parts: RenderedUnit[][] = [[]];
+  let output = false;
+  for (const unit of units) {
+    if (unit.output !== output) parts.push([]);
+    output = unit.output;
+    parts.at(-1)!.push(unit);
+  }
+  return parts.map((part, index) =>
+    part[0]?.output ? (
+      part.map(({ element }) => element)
+    ) : (
+      <Steps
+        key={`steps:${index}`}
+        runId={runId}
+        {...fold}
+        label={index === 0 ? fold.label : undefined}
+      >
+        {part.map(({ element }) => element)}
+      </Steps>
+    ),
+  );
 }
 
 function TranscriptPrompt({
@@ -221,26 +309,42 @@ export function renderMessageBlocks(
   { message, facts }: Pick<TranscriptRow, "message" | "facts">,
   ctx: BlockCtx,
   standaloneToolResult: StandaloneToolResultFor,
-  answerFollows: boolean,
   {
     t,
-    retainedActivity,
-    retainActivity,
+    atWork,
+    listsSteps,
+    visitedSteps,
+    visitStep,
+    fold,
+    room,
   }: {
     t: Translate;
-    retainedActivity: ReadonlySet<string>;
-    retainActivity(anchor: string): void;
+    /** The Run goes on right after this row. */
+    atWork: boolean;
+    /** Every step has a line of its own. */
+    listsSteps: boolean;
+    /** Steps that the reader was in while they had a line of their own. */
+    visitedSteps: ReadonlySet<string>;
+    visitStep(toolId: string): void;
+    fold: StepFold;
+    /** What sets the first unit off from the row before, if the row itself does not. */
+    room?: stylex.StyleXStyles;
   },
 ) {
   const rowKey = messageRowKey(message);
-  if (message.role === "system")
-    return message.blocks.map((block, index) => renderBlock(block, index, facts, ctx));
-
   const user = message.role === "user";
   const submission = submittedInteraction(message);
   const blocks = user
     ? message.blocks.filter((block) => !isAttached(block))
     : narratedBlocks(message.blocks, facts.toolCalls, standingTool);
+  const underWay = blocks.some((block) =>
+    block.kind === "text"
+      ? block.status === "running"
+      : block.kind === "tool" && facts.toolCalls[block.itemId]?.status === "running",
+  );
+  const goesOn = atWork && !user && message.phase !== "final" && !underWay;
+  const since = message.finishedAt ?? (message.createdAt && Date.parse(message.createdAt));
+  const restingSince = goesOn && since ? since : undefined;
 
   const standaloneResults = new Map<string, StandaloneToolResult>();
   for (const block of blocks) {
@@ -249,68 +353,43 @@ export function renderMessageBlocks(
     const result = tool && standaloneToolResult(tool);
     if (result) standaloneResults.set(block.itemId, result);
   }
-  const units = planRenderUnits(
-    blocks,
-    facts.toolCalls,
-    facts.awaiting,
-    answerFollows,
-    new Set(Object.keys(facts.delegatedRuns)),
-    (tool) => {
-      const result = standaloneResults.get(tool.id);
-      if (result) return result.renderer ? "inline" : "standalone";
-      // Joining a group would replace an already visited standalone reader.
-      if (retainedActivity.has(itemBlockAnchor(message.id, tool.id))) return "standalone";
-    },
-  )
-    .filter((unit) => unit.kind !== "block" || unit.block !== ctx.questionInComposer)
-    .flatMap((unit) => {
-      // Folding would reparent the visited reader and discard its local state.
-      if (
-        unit.kind === "wave" &&
-        unit.units.some((member) => retainedActivity.has(renderUnitAnchor(message.id, member)))
-      )
-        return unit.units;
-      return [unit];
-    });
+  const units = planRenderUnits(blocks, facts.toolCalls, (tool): ToolPlacement => {
+    const result = standaloneResults.get(tool.id);
+    if (result) return result.renderer ? "inline" : "block";
+    if (facts.delegatedRuns[tool.id] || toolActivity(tool) === "delegate") return "block";
+    // Another step on the line of one that is being read would take it from the reader.
+    return listsSteps || visitedSteps.has(tool.id) ? "alone" : "shared";
+  });
   const groups = unitGroups(units);
-  const rendered = groups.map((group, position) => {
+  const rendered = groups.map((group, position): RenderedUnit => {
     const unit = group[0]!;
     const previous = groups[position - 1]?.at(-1);
     const attached = group.flatMap((member) => attachedUnit(member) ?? []);
-    const anchor = renderUnitAnchor(message.id, unit);
     const inlineReply =
       message.role === "assistant" && unit.kind === "block" && unit.block.kind === "text";
-    const opensReply = inlineReply && !previous;
-    // Approval controls, the focus they hand back to the settled row, and a row that
-    // leads to a page hold no reader state, so they must not keep the process from folding.
-    const activity =
+    // A line of activity writes its words in where it stands, as a reply does.
+    const isWritten =
+      inlineReply ||
       unit.kind === "toolGroup" ||
-      (unit.kind === "block" &&
-        !unit.approval &&
-        unit.block.kind === "tool" &&
-        !standaloneResults.has(unit.block.itemId) &&
-        !facts.delegatedRuns[unit.block.itemId]);
-    return (
+      (unit.block.kind === "tool" && !standaloneResults.has(unit.block.itemId));
+    const single = unit.kind === "toolGroup" && unit.tools.length === 1 && unit.tools[0]!.id;
+    const visit = single
+      ? ({ nativeEvent, currentTarget }: SyntheticEvent) => {
+          if (nativeEvent.composedPath().includes(currentTarget)) visitStep(single);
+        }
+      : undefined;
+    const goesOnHere = unit === units.at(-1) && unit.kind === "toolGroup" && !unit.alone;
+    const element = (
       <motion.div
         key={renderUnitKey(rowKey, unit)}
-        {...(inlineReply ? {} : stepEnter)}
-        {...{ [BLOCK_ANCHOR_ATTR]: anchor }}
-        onFocusCapture={
-          activity
-            ? (event) => {
-                if (
-                  event.nativeEvent.composedPath().includes(event.currentTarget) &&
-                  !event.target.hasAttribute(APPROVAL_ITEMS)
-                )
-                  retainActivity(anchor);
-              }
-            : undefined
-        }
+        {...(isWritten ? {} : stepEnter)}
+        onFocusCapture={visit}
+        onPointerDownCapture={visit}
         className={
           stylex.props(
             styles.arrival,
-            seamStep[unitSeam(previous, unit) ?? "none"],
-            opensReply && activityLine.openingText,
+            previous ? seamStep[SEAM[unitVoice(previous)][unitVoice(unit)]] : room,
+            inlineReply && [activityLine.text, styles.reply],
           ).className
         }
       >
@@ -325,12 +404,31 @@ export function renderMessageBlocks(
         ) : attached.length > 0 ? (
           <AttachedRows items={attached} />
         ) : (
-          renderUnit(message.id, unit, facts, ctx, standaloneResults)
+          renderUnit(unit, facts, ctx, standaloneResults, goesOnHere ? restingSince : undefined)
         )}
       </motion.div>
     );
+    return {
+      element,
+      output:
+        message.role !== "system" &&
+        unit.kind === "block" &&
+        isOutput(unit.block, facts, standaloneToolResult),
+    };
   });
-  if (!user || rendered.length === 0) return rendered;
+  const last = units.at(-1);
+  if (restingSince !== undefined && !(last?.kind === "toolGroup" && !last.alone)) {
+    rendered.push({
+      element: (
+        <div key="next" {...stylex.props(last ? seamStep[SEAM[unitVoice(last)].process] : room)}>
+          <ThinkingLine since={restingSince} delay={last ? PAUSE_SECONDS : 0} />
+        </div>
+      ),
+      output: false,
+    });
+  }
+  if (rendered.length === 0) return [];
+  if (!user) return foldSteps(rendered, message, fold);
   return [
     <TranscriptPrompt
       key={rowKey}
@@ -343,7 +441,7 @@ export function renderMessageBlocks(
         submission && <InteractionPreview action={submission.action} payload={submission.payload} />
       }
     >
-      {rendered}
+      {rendered.map(({ element }) => element)}
     </TranscriptPrompt>,
   ];
 }

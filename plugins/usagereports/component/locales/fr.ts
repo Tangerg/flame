@@ -17,7 +17,7 @@ export const fr: Record<string, string> = {
     "{{max}} rapports sont enregistrés, soit le maximum. Supprimez-en un pour en enregistrer un autre.",
   "capture.failed": "Impossible d’enregistrer le rapport.",
   "cost.notReported": "Non signalé",
-  "archive.empty.title": "Aucun rapport enregistré",
+  "archive.empty.title": "Aucun rapport enregistré pour l’instant",
   "archive.list.label": "Rapports enregistrés",
   "removal.description":
     "Il couvre {{range}} et ne pourra pas être restauré. Vos données d’utilisation restent inchangées.",

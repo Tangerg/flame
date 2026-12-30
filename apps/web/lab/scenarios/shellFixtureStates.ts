@@ -1,6 +1,15 @@
-export const VISUAL_WORK_INDEX_STATES = ["populated", "empty", "loading", "error"] as const;
+export const VISUAL_WORK_INDEX_SCENARIOS = [
+  { id: "populated", title: { en: "In use", "zh-CN": "使用中" } },
+  { id: "empty", title: { en: "Empty", "zh-CN": "空" } },
+  { id: "loading", title: { en: "Loading", "zh-CN": "加载中" } },
+  { id: "error", title: { en: "Failed to load", "zh-CN": "加载失败" } },
+] as const;
 
-export type VisualWorkIndexState = (typeof VISUAL_WORK_INDEX_STATES)[number];
+export type VisualWorkIndexState = (typeof VISUAL_WORK_INDEX_SCENARIOS)[number]["id"];
+
+export function isVisualWorkIndexState(value: string | null): value is VisualWorkIndexState {
+  return VISUAL_WORK_INDEX_SCENARIOS.some(({ id }) => id === value);
+}
 
 const VISUAL_SHELL_OVERLAYS = ["finder", "commands", "import"] as const;
 

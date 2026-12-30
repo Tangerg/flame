@@ -1,35 +1,33 @@
 import { clsx } from "clsx";
 import * as stylex from "@stylexjs/stylex";
-import { isConcealed, readingViewport, TranscriptLoading, type RequestCardHandle } from "@flame/ui";
+import { isConcealed, readingViewport, TranscriptLoading } from "@flame/ui";
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useActiveTranscript, useEarlierHistoryCursor } from "@/features/agent/public/conversation";
-import { useActiveSessionId, useMarkRunOutcomeRead } from "@/features/agent/public/session";
+import {
+  useActiveSessionId,
+  useDraftOpening,
+  useMarkRunOutcomeRead,
+} from "@/features/agent/public/session";
 import { messageRowKey } from "@/features/agent/public/sessionView";
 import { tupleKey } from "@/lib/tupleKey";
 import { useSessionContent } from "@/features/agent/public/sessionMaterial";
 import { useCurrentRootMaterial } from "@/features/agent/public/run";
 import { useActiveGoalMaterial } from "@/features/goal/public/goals";
-import { usePendingRequestJump } from "@/features/workspace/public/useOpenRequest";
 import { Slot } from "@/extensions/host/Slot";
 import {
   useExpandedWorkspaceToolIds,
   useSetWorkspaceToolExpanded,
-  useWorkspaceInspection,
-  useWorkspaceSubagentRunId,
 } from "@/features/workspace/public/navigation";
 import { ChatErrorBoundary } from "@/features/shell/workbench/panel/ChatErrorBoundary";
-import { ComposerQuestion } from "@/features/shell/workbench/panel/ComposerQuestion";
+import { ComposerRequest } from "@/features/shell/workbench/panel/ComposerRequest";
 import { ComposerSurface } from "@/features/shell/workbench/panel/ComposerSurface";
 import { FloatingComposer } from "@/features/shell/workbench/panel/FloatingComposer";
 import { MessageStream } from "@/features/shell/workbench/panel/MessageStream";
 import { SessionWelcome } from "@/features/shell/workbench/panel/SessionWelcome";
 import {
   TranscriptReadingSurface,
-  pendingQuestionRequest,
   readingColumn,
-  revealTranscriptInterrupt,
   revealTranscriptRunOutcome,
-  transcriptInterruptMessageId,
   useRevealTranscriptSource,
   useMarkdownPending,
 } from "@/features/chat/public/message/rendering";
@@ -41,7 +39,7 @@ import {
 import { useNotifications } from "@/features/notifications/public/notifier";
 import { shellStyles as sh } from "@/features/shell/workbench/shellStyles";
 import { useT } from "@/lib/i18n/index";
-import { useMotionScale } from "@/lib/appearance";
+import { useStartupHold } from "@/lib/startup";
 import { layout, space } from "@flame/ui/tokens.stylex";
 import { useContentVisible } from "@/ui/index";
 import { useSeen } from "@/ui/atoms/use-seen";
@@ -83,9 +81,6 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
   const expandedToolIds = useExpandedWorkspaceToolIds();
   const setToolExpanded = useSetWorkspaceToolExpanded();
 
-  const pendingQuestion = useMemo(() => pendingQuestionRequest(rows), [rows]);
-  const motionScale = useMotionScale();
-
   const beforeItems = useEarlierHistoryCursor();
   const history = useHistoryLoading();
   const root = useCurrentRootMaterial();
@@ -94,7 +89,8 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
   // A goal starts working without a message.
   const hasTranscript = rows.length > 0 || hasEarlier || root.status === "running";
   const blank = !hasTranscript && !goal;
-  const welcome = blank && (!sessionId || content === "empty");
+  const opening = useDraftOpening();
+  const welcome = blank && (sessionId ? content === "empty" : !opening);
 
   const paneRef = useRef<HTMLDivElement>(null);
   const layoutRef = useRef<HTMLDivElement>(null);
@@ -102,7 +98,6 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
   const composerOverlayRef = useRef<HTMLDivElement>(null);
   const jumpRef = useRef<HTMLDivElement>(null);
   const [composerFooter, setComposerFooter] = useState<HTMLDivElement | null>(null);
-  const composerQuestion = useRef<RequestCardHandle>(null);
 
   const visible = useContentVisible();
   const notificationLayer = useAgentNotificationLayer();
@@ -124,7 +119,8 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
   const markdownPending = useMarkdownPending();
   const preparingText = openingText && markdownPending;
   const loading = openingText || (blank && sessionId && content === "loading");
-  const quoteToolId = useRevealTranscriptSource({
+  useStartupHold(Boolean(loading) || (hasTranscript && !list));
+  const quoted = useRevealTranscriptSource({
     rows,
     list,
     history: { ...history, cursor: beforeItems },
@@ -134,30 +130,15 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
       sessionId,
       expandedIds: expandedToolIds,
       onExpandedChange: setToolExpanded,
-      questionInComposer: pendingQuestion?.block,
-      quoteToolId,
+      quoted,
     }),
-    [sessionId, expandedToolIds, setToolExpanded, pendingQuestion, quoteToolId],
+    [sessionId, expandedToolIds, setToolExpanded, quoted],
   );
   const markRunOutcomeRead = useMarkRunOutcomeRead();
   const atEnd = reader?.atEnd === true;
-  const pendingJump = usePendingRequestJump();
-  const inspection = useWorkspaceInspection();
-  const selectedChild = useWorkspaceSubagentRunId();
-  const inspectingRequest =
-    inspection?.viewId === "subagents" &&
-    !!selectedChild &&
-    selectedChild === pendingJump?.childRunId;
-  const inlineRequest = !!pendingJump?.childRunId && !inspectingRequest;
-  const composerQuestionId = pendingQuestion?.block.itemId;
-  const requestMessageId =
-    reveal?.kind === "request" && reveal.childRunId === null
-      ? transcriptInterruptMessageId(rows, reveal.itemId)
-      : undefined;
+  const wanted = reveal?.kind === "runOutcome" ? reveal : undefined;
   const outcomeRow =
-    reveal?.kind === "runOutcome"
-      ? rows.findLast((row) => row.terminalRun && row.message.runId === reveal.runId)
-      : undefined;
+    wanted && rows.findLast((row) => row.terminalRun && row.message.runId === wanted.runId);
   const outcomeRowKey = outcomeRow && messageRowKey(outcomeRow.message);
 
   const { runId, finishedAt } = root;
@@ -170,46 +151,23 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
   });
 
   useEffect(() => {
-    if (
-      !visible ||
-      !reveal ||
-      !setReveal ||
-      (reveal.kind !== "request" && reveal.kind !== "runOutcome")
-    )
-      return;
-    if (reveal.kind === "request" && !requestMessageId) return;
-    const isCurrentOutcome =
-      reveal.kind === "runOutcome" && root.runId === reveal.runId && root.status === "finished";
-    if (reveal.kind === "runOutcome" && !outcomeRowKey && !isCurrentOutcome) return;
+    if (!visible || !wanted || !setReveal) return;
+    const isCurrentOutcome = root.runId === wanted.runId && root.status === "finished";
+    if (!outcomeRowKey && !isCurrentOutcome) return;
+    if (outcomeRowKey && !list) return;
 
-    const complete = () => setReveal((current) => (current === reveal ? null : current));
-    if (
-      reveal.kind === "request" &&
-      reveal.itemId === composerQuestionId &&
-      composerQuestion.current
-    ) {
-      composerQuestion.current.open();
-      complete();
-      return;
-    }
-    if (!list && (reveal.kind === "request" || outcomeRowKey)) return;
     const attempt = new AbortController();
-    const unavailable = t(
-      reveal.kind === "request"
-        ? "taskOverview.requestUnavailable"
-        : "agent.runOutcome.sourceUnavailable",
-    );
     const settle = (shown: boolean) => {
       if (attempt.signal.aborted) return;
-      complete();
-      if (!shown) messages.notify("info", unavailable);
+      setReveal((current) => (current === wanted ? null : current));
+      if (!shown) messages.notify("info", t("agent.runOutcome.sourceUnavailable"));
       if (shown && isCurrentOutcome && root.runId && root.finishedAt) {
         markRunOutcomeRead(sessionId, { runId: root.runId, activityAt: root.finishedAt });
       }
     };
-    if (reveal.kind === "runOutcome" && !outcomeRowKey) {
+    if (!outcomeRowKey || !list) {
       const banner = paneRef.current?.querySelector<HTMLElement>(
-        `[data-session-run-problem="${CSS.escape(reveal.runId)}"]`,
+        `[data-session-run-problem="${CSS.escape(wanted.runId)}"]`,
       );
       if (banner && !isConcealed(banner)) {
         banner.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -218,28 +176,16 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
       settle(banner != null && document.activeElement === banner);
       return;
     }
-    const shown =
-      reveal.kind === "request" && list && requestMessageId
-        ? revealTranscriptInterrupt(
-            list,
-            requestMessageId,
-            reveal.itemId,
-            attempt.signal,
-            motionScale > 0,
-          )
-        : reveal.kind === "runOutcome" && list && outcomeRowKey
-          ? revealTranscriptRunOutcome(list, outcomeRowKey, reveal.runId, attempt.signal)
-          : Promise.resolve(false);
-    void shown.then(settle, () => settle(false));
+    void revealTranscriptRunOutcome(list, outcomeRowKey, wanted.runId, attempt.signal).then(
+      settle,
+      () => settle(false),
+    );
     return () => attempt.abort();
   }, [
     visible,
-    reveal,
+    wanted,
     setReveal,
     list,
-    composerQuestionId,
-    requestMessageId,
-    motionScale,
     outcomeRowKey,
     messages,
     t,
@@ -253,7 +199,7 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
     const layout = layoutRef.current;
     const overlay = composerOverlayRef.current;
     if (!layout || !overlay) return;
-    const jump = reader?.atEnd === false && !inlineRequest ? jumpRef.current : null;
+    const jump = reader?.atEnd === false ? jumpRef.current : null;
     const edges = readingViewport(reader?.list);
 
     // Read the frame before setting any of its insets.
@@ -272,7 +218,7 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
     if (edges) {
       const overlap =
         jumpRect && edgesBottom !== undefined ? Math.max(0, edgesBottom - jumpRect.top) : 0;
-      edges.style.setProperty("--transcript-jump-overlap", `${overlap}px`);
+      edges.style.setProperty("--reading-end-overlap", `${overlap}px`);
     }
     if (!notificationLayer) return;
     const insets = notificationInsets(
@@ -286,7 +232,7 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
 
   useLayoutEffect(() => {
     publishInsets();
-  }, [visible, notificationLayer, composerFooter, reader?.list, reader?.atEnd, inlineRequest]);
+  }, [visible, notificationLayer, composerFooter, reader?.list, reader?.atEnd]);
 
   // The jump button stays mounted. Crossing the end during a row resize
   // changes the overlap, without starting a second round of observations.
@@ -360,24 +306,11 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
         </TranscriptReadingSurface>
         <FloatingComposer
           overlayRef={composerOverlayRef}
-          jump={
-            <AgentJumpToBottom
-              reader={reader}
-              placement="above-composer"
-              dockRef={jumpRef}
-              pending={pendingJump}
-              inspectingRequest={inspectingRequest}
-            />
-          }
+          jump={<AgentJumpToBottom reader={reader} placement="above-composer" dockRef={jumpRef} />}
           newSession={welcome}
-          waitingForInput={root.status === "waiting"}
         >
-          {pendingQuestion && (
-            <ComposerQuestion
-              ref={composerQuestion}
-              key={tupleKey(sessionId, pendingQuestion.request.id)}
-              request={pendingQuestion}
-            />
+          {content !== "loading" && (
+            <ComposerRequest key={sessionId} sessionId={sessionId} rows={rows} />
           )}
           <ComposerSurface initial={welcome} footerRef={setComposerFooter} />
         </FloatingComposer>

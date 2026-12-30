@@ -204,7 +204,7 @@ function Overview({ session }: { session: AgentSessionSummary }) {
               label={<bdi>{title}</bdi>}
               title={title}
               disabled={!inputs.isCurrent}
-              onPress={(origin) => openRequest?.(input, origin)}
+              onPress={() => openRequest?.(input)}
             />
           ))}
           {childFailures.map(({ runId, title }) => (

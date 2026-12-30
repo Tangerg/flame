@@ -7,3 +7,6 @@ export const TranscriptReaders = createContext<{
   fences: Map<string, object>;
   expandedPrompts: Set<string>;
 } | null>(null);
+
+/** Whether a search goes through the whole transcript, folded steps too. */
+export const SearchableSteps = createContext(false);

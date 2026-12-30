@@ -5,6 +5,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ComponentProps,
   type ReactNode,
@@ -14,7 +15,6 @@ import { type TranscriptRow } from "@/features/agent/public/conversation";
 import { messageRowKey, type Message } from "@/features/agent/public/sessionView";
 import { useAgentSessionSummary } from "@/features/agent/public/session";
 import { useComposer } from "@/features/composer/public/composer";
-import { useMotionScale } from "@/lib/appearance";
 import { dayKey, formatDay } from "@/lib/i18n/relativeTime";
 import { useT } from "@/lib/i18n/index";
 import { TranscriptMark } from "@/ui/index";
@@ -24,10 +24,17 @@ import { messageStyles } from "@/features/chat/message/ui/messageStyles";
 import { MessageTurn } from "@/features/chat/message/ui/MessageTurn";
 import { readingColumn as rc } from "@/features/chat/message/ui/readingColumn";
 import { TurnErrorBoundary } from "@/features/chat/message/ui/TurnErrorBoundary";
-import { ToolPathRoot, useStandaloneToolResult } from "@/features/chat/public/tools/rendering";
+import {
+  type StandaloneToolResultFor,
+  ToolPathRoot,
+  useStandaloneToolResult,
+} from "@/features/chat/public/tools/rendering";
 import { changesByMessage, type TurnChange } from "@/features/chat/message/application/turnChanges";
 import { markdownStreamId } from "./markdown/MarkdownMessage";
-import { TranscriptReaders } from "./TranscriptReaders";
+import type { UnitSeam } from "@/features/chat/message/application/renderUnitRhythm";
+import { foldsSteps, rowSeam, type RowSteps } from "./BlockRenderer";
+import { SearchableSteps, TranscriptReaders } from "./TranscriptReaders";
+import { type StepFolds, useStepFolds } from "./useStepFolds";
 import { StreamPacer } from "@/ui/atoms/stream-reveal";
 
 const styles = stylex.create({ dayPad: { paddingBlock: space.s1 } });
@@ -45,6 +52,9 @@ interface Props {
   initialEndLayoutReady?: boolean;
   initialPlace?: ReadingPlace;
   maintainScrollAtEndThreshold?: number;
+  /** Other rows may still come before the first one, which stands apart from them already. */
+  isContinued?: boolean;
+  onStartReached?(): void;
   onFollowChange?(list: ReadingListHandle, atEnd: boolean | undefined): void;
 }
 
@@ -83,14 +93,20 @@ interface TranscriptItem {
   row: TranscriptRow;
   previous?: Message;
   next?: Message;
+  seam?: UnitSeam;
+  isFirst: boolean;
   isLast: boolean;
   opensDay: boolean;
   /** Goes once a message above it that is being changed is sent. */
   replaced: boolean;
   changes?: readonly TurnChange[];
+  steps?: RowSteps;
 }
 
 const itemKey = (item: TranscriptItem) => messageRowKey(item.row.message);
+
+const isText = ({ row }: TranscriptItem) =>
+  row.message.role === "assistant" && row.message.blocks.every(({ kind }) => kind === "text");
 
 function sameChanges(a: readonly TurnChange[] = [], b: readonly TurnChange[] = []): boolean {
   return (
@@ -114,6 +130,12 @@ function sameChanges(a: readonly TurnChange[] = [], b: readonly TurnChange[] = [
   );
 }
 
+function sameSteps(a: RowSteps | undefined, b: RowSteps | undefined): boolean {
+  return (
+    a === b || (!!a && !!b && a.leads === b.leads && a.open === b.open && a.reveal === b.reveal)
+  );
+}
+
 // The list re-renders and re-measures every row whose item changed, so a streamed
 // delta must leave the items of untouched rows as they were.
 const itemByRow = new WeakMap<TranscriptRow, TranscriptItem>();
@@ -122,8 +144,22 @@ function transcriptItems(
   rows: readonly TranscriptRow[],
   changes: ReadonlyMap<string, readonly TurnChange[]> | undefined,
   edited: readonly string[],
+  folds: StepFolds,
+  standaloneToolResult: StandaloneToolResultFor,
+  isContinued: boolean,
 ): TranscriptItem[] {
   const dayBreaks = transcriptDayBreaks(rows);
+  const led = new Set<string>();
+  const stepsOf = (row: TranscriptRow): RowSteps | undefined => {
+    const { runId } = row.message;
+    if (row.answeredInMs === undefined || runId === null) return undefined;
+    const open = folds.isOpen(runId);
+    if (open === undefined) return undefined;
+    const leads = !led.has(runId) && foldsSteps(row, standaloneToolResult);
+    if (leads) led.add(runId);
+    const reveal = folds.revealed === runId;
+    return { leads, open: open || reveal, reveal };
+  };
   const isEdited = (row: TranscriptRow) => edited.includes(row.message.id);
   const firstEdited = edited.length > 0 ? rows.findIndex(isEdited) : -1;
   return rows.map((row, index) => {
@@ -131,22 +167,29 @@ function transcriptItems(
       row,
       previous: rows[index - 1]?.message,
       next: rows[index + 1]?.message,
+      seam: rowSeam(rows[index - 1], row, standaloneToolResult),
+      isFirst: index === 0 && !isContinued,
       isLast: index === rows.length - 1,
       opensDay: dayBreaks[index] ?? false,
       replaced: firstEdited >= 0 && index > firstEdited && !isEdited(row),
       changes: changes?.get(row.message.id),
+      steps: stepsOf(row),
     };
     const kept = itemByRow.get(row);
     if (
       kept &&
       kept.previous === item.previous &&
       kept.next === item.next &&
+      kept.seam === item.seam &&
+      kept.isFirst === item.isFirst &&
       kept.isLast === item.isLast &&
       kept.opensDay === item.opensDay &&
       kept.replaced === item.replaced &&
-      sameChanges(kept.changes, item.changes)
-    )
+      sameChanges(kept.changes, item.changes) &&
+      sameSteps(kept.steps, item.steps)
+    ) {
       return kept;
+    }
     itemByRow.set(row, item);
     return item;
   });
@@ -200,10 +243,11 @@ export function MessageTranscript({
   initialEndLayoutReady,
   initialPlace,
   maintainScrollAtEndThreshold,
+  isContinued = false,
+  onStartReached,
   onFollowChange,
 }: Props) {
   const t = useT();
-  const motionScale = useMotionScale();
   const standaloneToolResult = useStandaloneToolResult();
   const { data: session } = useAgentSessionSummary(sessionId);
   const workspacePath = session?.workspace.path;
@@ -212,7 +256,12 @@ export function MessageTranscript({
     [ctx.childRunId, rows, workspacePath],
   );
   const edited = useComposer().messageDrafts.useEditedMessages(sessionId);
-  const items = useMemo(() => transcriptItems(rows, changes, edited), [rows, changes, edited]);
+  const list = useRef<ReadingListHandle | null>(null);
+  const folds = useStepFolds(rows, list, ctx);
+  const items = useMemo(
+    () => transcriptItems(rows, changes, edited, folds, standaloneToolResult, isContinued),
+    [rows, changes, edited, folds, standaloneToolResult, isContinued],
+  );
   const renderItem = useCallback(
     (item: TranscriptItem) => (
       <TurnErrorBoundary key={itemKey(item)} resetKey={itemKey(item)}>
@@ -220,18 +269,22 @@ export function MessageTranscript({
           row={item.row}
           ctx={ctx}
           sessionId={sessionId}
+          isFirst={item.isFirst}
           isLast={item.isLast}
           isRunning={isRunning}
           standaloneToolResult={standaloneToolResult}
           changes={item.changes}
+          steps={item.steps}
+          onStepsOpenChange={folds.setOpen}
           previous={item.previous}
           next={item.next}
+          seam={item.seam}
           opensDay={item.opensDay}
           replaced={item.replaced}
         />
       </TurnErrorBoundary>
     ),
-    [ctx, sessionId, isRunning, standaloneToolResult],
+    [ctx, sessionId, isRunning, standaloneToolResult, folds.setOpen],
   );
   const [streams] = useState(() => snapshotStreams(rows));
   useEffect(() => {
@@ -243,32 +296,39 @@ export function MessageTranscript({
     () => ({ streams, fences: new Map<string, object>(), expandedPrompts: new Set<string>() }),
     [sessionId, session?.historyId, streams],
   );
+  const followChanged = useCallback(
+    (reader: ReadingListHandle, atEnd: boolean | undefined) => {
+      list.current = reader;
+      onFollowChange?.(reader, atEnd);
+    },
+    [onFollowChange],
+  );
   return (
     <TranscriptReaders value={readers}>
-      <ToolPathRoot value={workspacePath}>
-        <ReadingList
-          role="group"
-          ref={listRef}
-          className={className}
-          data={items}
-          keyExtractor={itemKey}
-          label={t("chat.conversation")}
-          header={header}
-          footer={footer}
-          renderAll={renderAll}
-          trackScrollEdges
-          initialEndLayoutReady={initialEndLayoutReady}
-          initialPlace={initialPlace}
-          maintainScrollAtEndThreshold={maintainScrollAtEndThreshold}
-          onFollowChange={onFollowChange}
-          arrival={({ row }) => {
-            if (row.runOwner.kind !== "unassigned") return undefined;
-            return motionScale > 0 ? "glide" : "jump";
-          }}
-          keepsPlace
-          renderItem={renderItem}
-        />
-      </ToolPathRoot>
+      <SearchableSteps value={renderAll ?? false}>
+        <ToolPathRoot value={workspacePath}>
+          <ReadingList
+            role="group"
+            ref={listRef}
+            className={className}
+            data={items}
+            keyExtractor={itemKey}
+            label={t("chat.conversation")}
+            header={header}
+            footer={footer}
+            renderAll={renderAll}
+            initialEndLayoutReady={initialEndLayoutReady}
+            initialPlace={initialPlace}
+            maintainScrollAtEndThreshold={maintainScrollAtEndThreshold}
+            onStartReached={onStartReached}
+            onFollowChange={followChanged}
+            isOwn={({ row }) => row.runOwner.kind === "unassigned"}
+            keepsStart={isRunning ? isText : undefined}
+            keepsPlace
+            renderItem={renderItem}
+          />
+        </ToolPathRoot>
+      </SearchableSteps>
     </TranscriptReaders>
   );
 }

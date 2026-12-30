@@ -110,7 +110,7 @@ function DropdownRoot<Payload = unknown>({
             : Children.map(children, (child) =>
                 isValidElement(child) &&
                 child.type !== DropdownPopover &&
-                child.type !== DropdownTrigger ? (
+                child.type !== BaseMenu.Trigger ? (
                   <BaseMenu.Trigger
                     render={child as ReactElement<Record<string, unknown>>}
                   />
@@ -121,26 +121,6 @@ function DropdownRoot<Payload = unknown>({
         </BaseMenu.Root>
       </HandoffContext>
     </PositionerContext>
-  );
-}
-
-// Styles a custom trigger; a `Button` placed directly in the root opens the menu as it is.
-function DropdownTrigger({
-  className,
-  ...props
-}: ComponentPropsWithRef<typeof BaseMenu.Trigger>) {
-  const press = usePressFeedback(props);
-  return (
-    <BaseMenu.Trigger
-      data-slot="dropdown-trigger"
-      {...props}
-      {...press.events}
-      className={composeClassName(
-        (state) =>
-          slots.trigger(!state.disabled && (state.open || press.pressed)),
-        className,
-      )}
-    />
   );
 }
 
@@ -524,7 +504,6 @@ const parts = {
 
 export const Dropdown = Object.assign(DropdownRoot, {
   Root: DropdownRoot,
-  Trigger: DropdownTrigger,
   ...parts,
 });
 

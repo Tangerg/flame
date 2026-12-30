@@ -34,6 +34,7 @@ import { useMarkdownLabels } from "./markdown-labels";
 import { isMarkdownFragment, rehypePlaces } from "./markdown-references";
 import {
   CALLOUT_KINDS,
+  fenceCaption,
   remarkCallouts,
   remarkFenceNotes,
   remarkLiteralHtml,
@@ -166,13 +167,12 @@ function MarkdownCode({ node, children }: ComponentProps<"pre"> & ExtraProps) {
     ? (child as FencedCode).props
     : undefined;
   const language = fenced?.className?.match(/language-(\S+)/)?.[1];
-  const caption = [language, fenced?.["data-note"]].filter(Boolean).join(" ");
   const lines = node?.position;
   return (
     <CodeBlock
       label={labels.codeBlock}
       language={language}
-      caption={caption || undefined}
+      caption={fenceCaption(language, fenced?.["data-note"]) || undefined}
       labels={labels.code}
       sourceBodyRef={(body) => {
         if (body && lines)

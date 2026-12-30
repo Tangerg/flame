@@ -65,7 +65,9 @@ export function FileRefLink({
         children
       ) : (
         <>
-          <Icon name={fileIconName(path)} size="sm" />
+          <span data-slot="file-reference-icon">
+            <Icon name={fileIconName(path)} size="sm" />
+          </span>
           {(isMention ? workspaceFileMentionLabel(path) : label)
             .split("/")
             .map((segment, index, segments) => (

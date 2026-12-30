@@ -31,6 +31,8 @@ export type ToolCall = Mutable<Omit<CapturedToolResult, "changes" | "range">> & 
   /** Why it has no result, from the person who denied it or the Runtime that lost it. */
   reason?: string;
   title?: string;
+  /** When it began to run. The wait for a decision on it came before. */
+  startedAt?: number;
   category?: ToolCategory;
   changes?: Mutable<RecordedFileChange>[];
   range?: Mutable<NonNullable<CapturedToolResult["range"]>>;
@@ -46,6 +48,8 @@ export interface Message {
   role: MessageRole;
   phase?: AgentMessagePhase;
   createdAt?: string;
+  /** When the last of what it holds was finished. */
+  finishedAt?: number;
   runId: string | null;
   inputOrigin?: DeliveryOrigin;
   blocks: ContentBlock[];
@@ -111,6 +115,8 @@ export interface AgentRunView {
   contextTokens: number | null;
   createdAt: string;
   finishedAt: string | null;
+  /** How long a finished Run worked, without the time it waited for an answer. */
+  activeMs: number | null;
 }
 
 export type ObservedSession = Pick<

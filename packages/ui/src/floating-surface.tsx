@@ -75,7 +75,6 @@ const styles = stylex.create({
     },
     transitionTimingFunction: MOTION_EASING,
   },
-  rise: { animation: motion.riseIn },
   modal: {
     position: "fixed",
     zIndex: "var(--layer-modal)",

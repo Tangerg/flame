@@ -48,6 +48,7 @@ import { useExtensionPoint } from "@/extensions/selectors/extensions";
 import { useDockLayout } from "@/features/workspace/public/sidebarDrawer";
 import { shellStyles as sh } from "@/features/shell/workbench/shellStyles";
 import { useT } from "@/lib/i18n/index";
+import { useStartupHold } from "@/lib/startup";
 import { iconGlyph } from "@/ui/icons/index";
 import { fileIconGlyph } from "@/ui/icons/fileIcon";
 import {
@@ -103,8 +104,11 @@ const styles = stylex.create({
   },
 });
 
-// Capacity commits can resize body portals and start ancestor observers, so the row
-// publishes its allocation from animation frames before ResizeObserver delivery.
+const RESTS_AFTER_MS = 250;
+
+// Capacity commits can resize body portals and start ancestor observers, so while the row
+// changes its size it publishes its allocation from animation frames before ResizeObserver
+// delivery.
 function useDockAllocation() {
   const [allocation, setAllocation] = useState<number | null>();
   const dockRowRef = useCallback((row: HTMLDivElement | null) => {
@@ -117,6 +121,7 @@ function useDockAllocation() {
       );
     let current = measure();
     let frame = 0;
+    let resizedAt = 0;
     let retired = false;
     setAllocation(current);
     const sample = () => {
@@ -132,11 +137,18 @@ function useDockAllocation() {
           setAllocation(next);
         }
       }
-      if (!retired) frame = view.requestAnimationFrame(sample);
+      if (!retired && view.performance.now() - resizedAt < RESTS_AFTER_MS) {
+        frame = view.requestAnimationFrame(sample);
+      }
     };
-    frame = view.requestAnimationFrame(sample);
+    const resized = new ResizeObserver(() => {
+      resizedAt = view.performance.now();
+      frame ||= view.requestAnimationFrame(sample);
+    });
+    resized.observe(row);
     return () => {
       retired = true;
+      resized.disconnect();
       view.cancelAnimationFrame(frame);
     };
   }, []);
@@ -208,6 +220,7 @@ export function ChatPanel({ ref }: Props) {
   const activeSessionId = useActiveSessionId();
   const conversationKey = useConversationKey();
   const runtime = useRuntimePresence();
+  useStartupHold(runtime === "awaited");
   const t = useT();
   const inspection = useWorkspaceInspection();
   const settingsOpen = activeMainView === WORKSPACE_SETTINGS_VIEW;
@@ -340,15 +353,6 @@ export function ChatPanel({ ref }: Props) {
               resizeLabel={t("dock.action.resize")}
               handleClassName="agent-pane-resizer"
               defaultLayout={dockLayout}
-              onLayoutChange={({ conversation = 0, dock = 0 }) => {
-                // Retain usable reading widths relative to the group, even if the sidebar moves.
-                if (conversation === 0) return;
-                conversationRef.current?.style.setProperty(
-                  "--conversation-width",
-                  `${conversation}cqi`,
-                );
-                if (dock > 0) dockRef.current?.style.setProperty("--dock-open-width", `${dock}cqi`);
-              }}
               onLayoutCommit={saveDockLayout}
             >
               <PaneSplit.Pane

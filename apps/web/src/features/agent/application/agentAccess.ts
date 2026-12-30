@@ -16,7 +16,6 @@ import { stepActiveAgentSession } from "./session/stepSession";
 import { cancelSessionRun, stopCurrentRootRun } from "./run/runCommands";
 import { retrySteerInput } from "./input/steering";
 import { forgetRules, setApprovalMode } from "./approvalPolicy";
-import { submitPendingApproval } from "./hitl/submitPendingApproval";
 import { loadEarlierSessionHistory } from "./session/earlierHistory";
 
 export function createAgentAccess(dependencies: AgentDependencies) {
@@ -117,7 +116,7 @@ export function createAgentAccess(dependencies: AgentDependencies) {
     retrySteerInput: retrySteerInput.bind(undefined, dependencies),
     forgetRules: forgetRules.bind(undefined, dependencies),
     setApprovalMode: setApprovalMode.bind(undefined, dependencies),
-    submitPendingApproval: submitPendingApproval.bind(undefined, dependencies),
+    shownRequest: dependencies.shownRequest,
     registerAgentSessionSharedMaterial: dependencies.sharedMaterial.register,
     getAgentSessionSharedMaterial<T>(sessionId: string, path: string): T | undefined {
       return dependencies.view.getSession(sessionId)?.view.shared[path] as T | undefined;

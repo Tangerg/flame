@@ -99,7 +99,6 @@ export function SearchList({
       {empty && (
         <EmptyState
           icon={empty.icon}
-          size="compact"
           title={empty.title}
           action={
             !!search.value.trim() && (

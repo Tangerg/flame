@@ -1,7 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { layout } from "./tokens.stylex";
 import { controlStyles } from "./control.styles";
-import { joinedButtonStyles } from "./button-group.styles";
 
 const active = ':where(:not(:disabled, [aria-disabled="true"])):active';
 const icon = ":where(*) svg";
@@ -9,8 +8,9 @@ const icon = ":where(*) svg";
 const styles = stylex.create({
   base: {
     "@layer components": {
-      "--toggle-bg": "var(--default)",
-      "--toggle-hover": "var(--default-hover)",
+      "--toggle-bg": "transparent",
+      "--toggle-hover": "color-mix(in srgb, var(--default) 60%, transparent)",
+      "--toggle-edge": "var(--border)",
       "--toggle-ink": "currentColor",
       "--toggle-press-scale": 0.97,
       position: "relative",
@@ -22,7 +22,12 @@ const styles = stylex.create({
       justifyContent: "center",
       gap: "0.5rem",
       borderRadius: "var(--button-radius, var(--radius-3xl))",
-      paddingInline: "1rem",
+      borderWidth: 1,
+      borderStyle: "solid",
+      borderColor: "var(--toggle-edge)",
+      // From the outer edge of the border to the label, as on a button.
+      "--button-inset": "1rem",
+      paddingInline: "calc(var(--button-inset) - 1px)",
       fontSize: "0.875rem",
       lineHeight: "var(--control-line-height-sm)",
       fontWeight: 500,
@@ -37,7 +42,7 @@ const styles = stylex.create({
           "var(--toggle-active-transform, scale(var(--toggle-press-scale)))",
       },
       transition:
-        "transform 250ms var(--ease-smooth), background-color 100ms var(--ease-out), box-shadow 100ms var(--ease-out), opacity var(--dur-fast, 100ms) var(--ease-out)",
+        "transform 250ms var(--ease-smooth), background-color 100ms var(--ease-out), border-color 100ms var(--ease-out), box-shadow 100ms var(--ease-out), opacity var(--dur-fast, 100ms) var(--ease-out)",
       backgroundColor: {
         default: "var(--toggle-rest-bg, var(--toggle-bg))",
         [active]: "var(--toggle-hover)",
@@ -64,7 +69,7 @@ const styles = stylex.create({
         "max(var(--control-target-min, 0px), var(--control-height-sm, 2rem))",
       "--toggle-press-scale": 0.98,
       "--toggle-glyph": "1rem",
-      paddingInline: "0.75rem",
+      "--button-inset": "0.75rem",
     },
   },
   md: {
@@ -82,13 +87,17 @@ const styles = stylex.create({
     },
   },
   iconOnly: {
-    "@layer components": { width: "var(--button-size)", paddingInline: 0 },
+    "@layer components": {
+      "--button-inset": "calc((var(--button-size) - 1rem) / 2)",
+      width: "var(--button-size)",
+      paddingInline: 0,
+    },
   },
   fullWidth: { "@layer components": { width: "100%" } },
   ghost: {
     "@layer components": {
-      "--toggle-bg": "transparent",
       "--toggle-hover": "var(--default)",
+      "--toggle-edge": "transparent",
       "--toggle-ink": "var(--default-foreground)",
     },
   },
@@ -96,6 +105,7 @@ const styles = stylex.create({
     "@layer components": {
       "--toggle-bg": "var(--accent-soft)",
       "--toggle-hover": "var(--accent-soft-hover)",
+      "--toggle-edge": "transparent",
       "--toggle-ink": "var(--accent-soft-foreground)",
     },
   },
@@ -131,16 +141,10 @@ export interface ToggleButtonVariants {
   variant?: "default" | "ghost";
 }
 
-interface ToggleGroupLayout {
-  orientation: "horizontal" | "vertical";
-  isDetached?: boolean;
-  fullWidth?: boolean;
-}
-
 export function toggleButtonVariants(
   { fullWidth, isIconOnly, size = "md", variant }: ToggleButtonVariants,
   { pressed, disabled }: { pressed: boolean; disabled: boolean },
-  group: ToggleGroupLayout | null,
+  group: { fullWidth?: boolean } | null,
   keyboardPressed: boolean,
 ) {
   return stylex.props(
@@ -151,12 +155,12 @@ export function toggleButtonVariants(
     isIconOnly && styles.iconOnly,
     fullWidth && styles.fullWidth,
     variant === "ghost" && styles.ghost,
+    variant === "ghost" && !fullWidth && !group && controlStyles.hangingGhost,
     pressed && styles.selected,
     keyboardPressed && !disabled && styles.pressed,
     disabled && controlStyles.disabled,
     group && styles.grouped,
     group && !isIconOnly && styles.groupedLabel,
-    group && !group.isDetached && joinedButtonStyles[group.orientation],
     group?.fullWidth && styles.stretch,
     controlStyles.reduceTransition,
   ).className;

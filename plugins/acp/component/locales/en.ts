@@ -33,7 +33,7 @@ export const en = {
   "find.opening": "Opening…",
   "find.pages": "Pages of sessions",
 
-  "state.waiting": "Needs approval",
+  "state.waiting": "Needs your approval",
   "state.running": "Running",
   "state.failed": "Failed",
   "state.interrupted": "Interrupted",

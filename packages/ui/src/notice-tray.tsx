@@ -123,6 +123,7 @@ interface RowProps {
   children: ReactNode;
 }
 
+/** A row that comes and goes within an `AnimatePresence` of its owner. */
 function Fold({ children, onFocusExit }: Omit<RowProps, "shown">) {
   const present = useIsPresent();
   const still = useMotionDisabled();
@@ -254,4 +255,4 @@ function List({ items }: { items: readonly NoticeTrayEntry[] }) {
   );
 }
 
-export const NoticeTray = Object.assign(Tray, { Row, Item, List });
+export const NoticeTray = Object.assign(Tray, { Row, Fold, Item, List });

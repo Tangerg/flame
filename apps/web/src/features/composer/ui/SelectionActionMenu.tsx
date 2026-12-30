@@ -28,7 +28,7 @@ export function SelectionActionMenu() {
           if (!selection) return null;
           return {
             reader,
-            viewport: reader.closest(".transcript-edges"),
+            viewport: reader.closest(".reading-viewport"),
             range: selection.range,
             value: selection.invocation,
           };

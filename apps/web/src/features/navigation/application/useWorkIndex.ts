@@ -11,17 +11,15 @@ import {
   useChildFailureReads,
   useHiddenSessions,
   useAgentSessions,
-  type AgentSessionSummary,
 } from "@/features/agent/public/session";
 import type { WorkIndex } from "@/features/navigation/domain/workIndex";
 import { buildWorkIndex } from "./buildWorkIndex";
 import { useSessionReviews } from "./sessionReviews";
-const EMPTY_SESSIONS: AgentSessionSummary[] = [];
 
 export function useWorkIndex(): WorkIndex {
   const folders = useWorkspaceFolders();
   const projects = useProjects();
-  const { data: sessions = EMPTY_SESSIONS } = useAgentSessions();
+  const sessions = useAgentSessions();
   const readOutcomes = useRunOutcomeReads();
   const childFailureReads = useChildFailureReads();
   const hiddenSessions = useHiddenSessions();
@@ -38,10 +36,12 @@ export function useWorkIndex(): WorkIndex {
     for (const { sessionId } of reviews) {
       pendingReviews.set(sessionId, (pendingReviews.get(sessionId) ?? 0) + 1);
     }
+    // Only their Sessions tell what a folder or a Project holds.
+    const settled = !sessions.isPending;
     return buildWorkIndex({
-      folders: folders.data,
-      projects: projects.data,
-      sessions,
+      folders: settled ? folders.data : undefined,
+      projects: settled ? projects.data : undefined,
+      sessions: sessions.data,
       keptSessions: new Set([activeSessionId, ...unsent]),
       hiddenSessions,
       readOutcomes,
@@ -51,7 +51,8 @@ export function useWorkIndex(): WorkIndex {
   }, [
     folders.data,
     projects.data,
-    sessions,
+    sessions.data,
+    sessions.isPending,
     activeSessionId,
     unsent,
     hiddenSessions,
@@ -65,7 +66,7 @@ export function useWorkIndex(): WorkIndex {
     ...content,
     activeSessionId: inSession ? activeSessionId : "",
     activeWorkspaceId: inSession && activeSessionId ? resolvedWorkspaceId(workspace) : undefined,
-    isLoading: folders.isPending && groups === undefined,
+    isLoading: groups === undefined && !folders.isError,
     error: folders.isError && groups === undefined ? folders.error : undefined,
     retry: () => void folders.refetch(),
   };

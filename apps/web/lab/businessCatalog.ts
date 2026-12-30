@@ -1,81 +1,53 @@
 import { COMPOSITION_SAMPLES } from "./scenarios/compositionFixtureStates";
 import { COMPUTER_FIXTURE_VARIANTS } from "./scenarios/computerFixtureStates";
 import { VISUAL_AGENT_SCENARIOS } from "./scenarios/agentFixtureStates";
-import { VISUAL_WORK_INDEX_STATES } from "./scenarios/shellFixtureStates";
+import { VISUAL_WORK_INDEX_SCENARIOS } from "./scenarios/shellFixtureStates";
 import {
-  VISUAL_SETTINGS_PANES,
+  VISUAL_SETTINGS_SCENARIOS,
   VISUAL_WORKSPACE_SCENARIOS,
 } from "./scenarios/workspaceFixtureStates";
 import { businessMessages as messages } from "./businessMessages";
 import { attachmentVariants, referenceVariants } from "./businessVariants";
-import type { FixtureVariant, LabFixtureTarget, LabStory } from "./story";
-
-const PRODUCT_PREVIEW = { width: 1440, height: 900 } as const;
+import { foundationGroups } from "./foundationMessages";
+import type { LabStory, SceneVariant } from "./story";
 
 function variantsFrom<T extends readonly [unknown, ...unknown[]]>(
   values: T,
-  variant: (value: T[number]) => FixtureVariant,
-): readonly [FixtureVariant, ...FixtureVariant[]] {
+  variant: (value: T[number]) => SceneVariant,
+): readonly [SceneVariant, ...SceneVariant[]] {
   return [variant(values[0]), ...values.slice(1).map(variant)];
 }
 
-function fixtureVariants<T extends string>(
-  values: readonly [T, ...T[]],
-  target: (id: T) => LabFixtureTarget,
-) {
-  return variantsFrom(values, (id) => ({ id, title: { "zh-CN": id, en: id }, target: target(id) }));
-}
-
-function compositionVariant(sample: (typeof COMPOSITION_SAMPLES)[number]): FixtureVariant {
-  return {
-    id: sample.id,
-    title: {
-      en: sample.frames === 1 ? "1 frame" : `${sample.frames} frames`,
-      "zh-CN": `${sample.frames} 层框架`,
-    },
-    target: { fixture: "composition", state: sample.id },
-  };
-}
-
-function computerVariant(sample: (typeof COMPUTER_FIXTURE_VARIANTS)[number]): FixtureVariant {
-  return { ...sample, target: { fixture: "computer", state: sample.id } };
-}
+const scene = { kind: "scene", group: messages.scenes } as const;
 
 export const businessStories: readonly LabStory[] = [
   {
-    kind: "component",
-    panel: "business",
+    kind: "advanced",
     id: "business-references",
     ...messages.stories.references,
-    group: messages.groups.conversation,
+    group: foundationGroups.reading,
     source: "apps/web/src/features/chat/message/ui/markdown/MarkdownRenderer.tsx",
-    width: 560,
-    height: 640,
+    fit: "column",
     variants: referenceVariants,
     load: () =>
       import("./businessReferences").then((module) => ({ default: module.ReferencesExample })),
   },
   {
-    kind: "component",
-    panel: "business",
+    kind: "advanced",
     id: "business-attachments",
     ...messages.stories.attachments,
-    group: messages.groups.conversation,
+    group: foundationGroups.attachments,
     source: "apps/web/src/features/composer/ui/ComposerAttachments.tsx",
-    width: 320,
-    height: 360,
+    fit: "column",
     variants: attachmentVariants,
     load: () =>
       import("./businessAttachments").then((module) => ({ default: module.AttachmentsExample })),
   },
   {
-    kind: "fixture",
-    panel: "business",
+    ...scene,
     id: "business-agent-scenarios",
     ...messages.stories.agent,
-    group: messages.groups.scenarios,
     source: "apps/web/lab/scenarios/installVisualAgentFixture.ts",
-    ...PRODUCT_PREVIEW,
     variants: [
       ...variantsFrom(VISUAL_AGENT_SCENARIOS, ({ id, title }) => ({
         id,
@@ -95,13 +67,10 @@ export const businessStories: readonly LabStory[] = [
     ],
   },
   {
-    kind: "fixture",
-    panel: "business",
+    ...scene,
     id: "business-workspace-scenarios",
     ...messages.stories.workspace,
-    group: messages.groups.scenarios,
     source: "apps/web/lab/scenarios/installVisualWorkspaceFixture.ts",
-    ...PRODUCT_PREVIEW,
     variants: variantsFrom(VISUAL_WORKSPACE_SCENARIOS, ({ id, title }) => ({
       id,
       title,
@@ -109,58 +78,50 @@ export const businessStories: readonly LabStory[] = [
     })),
   },
   {
-    kind: "fixture",
-    panel: "business",
+    ...scene,
     id: "business-settings-scenarios",
     ...messages.stories.settings,
-    group: messages.groups.scenarios,
     source: "apps/web/src/features/settings/public/SettingsPage.tsx",
-    ...PRODUCT_PREVIEW,
-    variants: fixtureVariants(VISUAL_SETTINGS_PANES, (pane) => ({
-      fixture: "workspace",
-      state: "settings",
-      pane,
+    variants: variantsFrom(VISUAL_SETTINGS_SCENARIOS, ({ id, title }) => ({
+      id,
+      title,
+      target: { fixture: "workspace", state: "settings", pane: id },
     })),
   },
   {
-    kind: "fixture",
-    panel: "business",
+    ...scene,
     id: "business-shell-scenarios",
     ...messages.stories.shell,
-    group: messages.groups.scenarios,
     source: "apps/web/lab/scenarios/installVisualShellFixture.ts",
-    ...PRODUCT_PREVIEW,
-    variants: fixtureVariants(VISUAL_WORK_INDEX_STATES, (state) => ({ fixture: "shell", state })),
+    variants: variantsFrom(VISUAL_WORK_INDEX_SCENARIOS, ({ id, title }) => ({
+      id,
+      title,
+      target: { fixture: "shell", state: id },
+    })),
   },
   {
-    kind: "fixture",
-    panel: "business",
+    ...scene,
     id: "business-computer",
-    title: { en: "Computer console", "zh-CN": "计算机控制台" },
-    summary: {
-      en: "Production console over recorded surfaces and an in-memory transport.",
-      "zh-CN": "使用记录的画面和内存传输展示生产控制台。",
-    },
-    group: messages.groups.scenarios,
+    ...messages.stories.computer,
     source: "apps/web/lab/scenarios/computerConsoleFixture.tsx",
-    ...PRODUCT_PREVIEW,
-    variants: [
-      computerVariant(COMPUTER_FIXTURE_VARIANTS[0]),
-      ...COMPUTER_FIXTURE_VARIANTS.slice(1).map(computerVariant),
-    ],
+    variants: variantsFrom(COMPUTER_FIXTURE_VARIANTS, ({ id, title }) => ({
+      id,
+      title,
+      target: { fixture: "computer", state: id },
+    })),
   },
   {
-    kind: "fixture",
-    panel: "business",
+    ...scene,
     id: "business-composition",
-    title: { en: "Installed composition", "zh-CN": "安装组件组合" },
-    summary: {
-      en: "Production module loading and decoration rendering over admitted fixture bindings.",
-      "zh-CN": "使用已准入的测试绑定，检查生产模块加载和装饰组合。",
-    },
-    group: messages.groups.scenarios,
+    ...messages.stories.composition,
     source: "apps/web/lab/scenarios/compositionBaseline.tsx",
-    ...PRODUCT_PREVIEW,
-    variants: variantsFrom(COMPOSITION_SAMPLES, compositionVariant),
+    variants: variantsFrom(COMPOSITION_SAMPLES, ({ id, frames }) => ({
+      id,
+      title: {
+        en: frames === 1 ? "1 frame" : `${frames} frames`,
+        "zh-CN": `${frames} 层`,
+      },
+      target: { fixture: "composition", state: id },
+    })),
   },
 ];

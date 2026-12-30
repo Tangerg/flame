@@ -33,7 +33,7 @@ export const es = {
   "find.opening": "Abriendo…",
   "find.pages": "Páginas de sesiones",
 
-  "state.waiting": "Requiere aprobación",
+  "state.waiting": "Espera tu aprobación",
   "state.running": "En curso",
   "state.failed": "Falló",
   "state.interrupted": "Interrumpido",

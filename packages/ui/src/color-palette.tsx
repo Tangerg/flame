@@ -24,12 +24,15 @@ const styles = stylex.create({
     alignItems: "center",
     gap: space.s1,
     minWidth: 0,
+    // The first color, not the room around it, stands on the column's edge.
+    marginInlineStart: `calc((${space.s5} - var(--swatch-target)) / 2)`,
+    "--swatch-target": "max(2rem,var(--control-target-min,0px))",
   },
   target: {
     display: "grid",
     placeItems: "center",
-    width: "max(2rem,var(--control-target-min,0px))",
-    height: "max(2rem,var(--control-target-min,0px))",
+    width: "var(--swatch-target)",
+    height: "var(--swatch-target)",
     padding: 0,
     backgroundColor: { default: "transparent", ":hover": surface.hover },
     cursor: "var(--cursor-interactive)",

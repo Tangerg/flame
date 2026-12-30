@@ -77,7 +77,7 @@ export function subagentStanding(t: Translate, { run, call, facts }: Subagent): 
       const approval = [...facts.awaiting.values()].some(
         ({ runId, kind }) => runId === run.id && kind === "approval",
       );
-      const label = t(approval ? "agent.runTree.status.approval" : "agent.runTree.status.waiting");
+      const label = t(approval ? "tool.state.waiting" : "agent.runTree.status.waiting");
       return { state, label, tone: "warning" };
     }
     case "error":
@@ -110,6 +110,7 @@ export function subagentNote(
   if (isAgentRunFailure(run.outcome)) return describeRunFailure(t, run.outcome).headline;
   const step = run.status === "finished" ? undefined : latestStep(subagent);
   if (!step) return undefined;
-  const { label, detail } = toolIntent(t, step, workspacePath);
+  const isWaiting = subagent.facts.awaiting.has(step.id);
+  const { label, detail } = toolIntent(t, step, workspacePath, isWaiting);
   return detail ? `${label.value} ${detail.value}` : label.value;
 }

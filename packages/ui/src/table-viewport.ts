@@ -245,6 +245,26 @@ export interface RowRange {
   range: string;
 }
 
+/** Lets a table that does not fit its column use the room that the page offers beside it. */
+export function trackTableRoom(viewport: HTMLElement) {
+  const frame = viewport.closest<HTMLElement>('[data-slot="table-reader"]')!;
+  let column = 0;
+  const measure = () => {
+    const width = frame.parentElement!.clientWidth;
+    // Whether it fits shows only while it has the width of the column.
+    if (width !== column) frame.removeAttribute("data-wide");
+    column = width;
+    if (
+      !frame.hasAttribute("data-wide") &&
+      hasScrollRange(viewport.scrollWidth, viewport.clientWidth)
+    ) {
+      frame.setAttribute("data-wide", "");
+    }
+  };
+  measure();
+  return { measure };
+}
+
 export function trackTableScroll(
   viewport: HTMLElement,
   showRange: (range: RowRange | null) => void,

@@ -15,6 +15,8 @@ import { Tooltip } from "./tooltip";
 
 const styles = stylex.create({
   stepper: {
+    "--ghost-hang": { ":first-child": "inherit" },
+    "--ghost-hang-end": { ":last-child": "inherit" },
     display: "flex",
     alignItems: "center",
     flexShrink: 0,

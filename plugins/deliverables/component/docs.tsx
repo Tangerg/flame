@@ -2,9 +2,9 @@ import { useMemo, useRef, useState } from "react";
 import type { Translate } from "@flame/component-sdk";
 import {
   BlockEditor,
+  bringFocus,
   Button,
   EditorSurface,
-  Metadata,
   PanelSection,
   type BlockSelection,
 } from "@flame/ui";
@@ -164,7 +164,8 @@ export function DocumentStudio({
   const handoff = useHandoff(state, live.document, t);
   const body = useRef<HTMLDivElement>(null);
   const layout = live.read?.value;
-  const current = focus?.revision === live.viewed ? focus.selection : undefined;
+  if (focus && focus.revision !== live.viewed) setFocus(undefined);
+  const current = focus?.selection;
   const object = typeof current?.key === "string" ? current.key : undefined;
   const items = useMemo(
     () => (layout ? preview(layout, live.editedDraft?.operations ?? []) : []),
@@ -174,64 +175,109 @@ export function DocumentStudio({
     setFocus(selection && { revision: live.viewed, selection });
     handoff.clear();
   };
-  const insertAfter = (after: BlockView | undefined) => {
+  const insertAfter = (after?: BlockView) => {
     if (!live.editable) return;
     const index = live.editedDraft?.operations.length ?? 0;
     live.apply((draft) => insert(draft, after));
     select({ key: index, editing: true });
   };
   const locate = (id: string) => {
-    body.current?.focus({ preventScroll: true });
+    bringFocus(body.current);
     select({ key: id });
   };
   useFocus(link, layout && live.viewed, locate);
 
   return (
-    <PanelSection aria-label={t("docs.title")}>
-      <DraftReview
-        t={t}
-        live={live}
-        editor={body}
-        reconcile={reconcile}
-        describe={(operation, base) => {
-          const change = docSuggestion(operation, base, t);
-          if (operation.type === "replaceText") return change;
-          const id =
-            operation.type === "insertParagraph"
-              ? operation.after
-              : operation.id;
-          const block = base.blocks.find((entry) => entry.id === id);
-          if (!block) return change;
-          const text = blockText(block);
-          if (operation.type === "deleteBlock") {
+    <>
+      <PanelSection aria-label={t("docs.title")}>
+        <DraftReview
+          t={t}
+          live={live}
+          editor={body}
+          reconcile={reconcile}
+          describe={(operation, base) => {
+            const change = docSuggestion(operation, base, t);
+            if (operation.type === "replaceText") return change;
+            const id =
+              operation.type === "insertParagraph"
+                ? operation.after
+                : operation.id;
+            const block = base.blocks.find((entry) => entry.id === id);
+            if (!block) return change;
+            const text = blockText(block);
+            if (operation.type === "deleteBlock") {
+              return {
+                ...change,
+                title: change.title + " · " + blockLabel(block, t),
+                revised: t("docs.deleted"),
+              };
+            }
             return {
               ...change,
-              title: change.title + " · " + blockLabel(block, t),
-              revised: t("docs.deleted"),
+              original:
+                operation.type === "insertParagraph"
+                  ? text
+                  : [change.original, text].join("\n"),
             };
-          }
-          return {
-            ...change,
-            original:
-              operation.type === "insertParagraph"
-                ? text
-                : [change.original, text].join("\n"),
-          };
-        }}
-      />
-      <Suggestions
-        state={state}
-        live={live}
-        merge={mergeSuggestion}
-        describe={(operation, base) => docSuggestion(operation, base, t)}
-        dateTime={dateTime}
-        t={t}
-      />
-      <RevisionChanges live={live} dateTime={dateTime} t={t}>
-        {(before, after) => (
-          <BlockChanges before={before} after={after} onOpen={locate} t={t} />
+          }}
+        />
+        <Suggestions
+          state={state}
+          live={live}
+          merge={mergeSuggestion}
+          describe={(operation, base) => docSuggestion(operation, base, t)}
+          dateTime={dateTime}
+          t={t}
+        />
+        {layout && (
+          <EditorSurface label={t("docs.title")} onUndo={live.undo}>
+            {!items.length && live.viewed === live.head && (
+              <Button
+                disabled={!live.editable}
+                onClick={() => insertAfter()}
+                variant="ghost"
+              >
+                {t("docs.insertStart")}
+              </Button>
+            )}
+            <BlockEditor
+              ref={body}
+              label={t("docs.body")}
+              description={t("docs.navigate")}
+              emptyLabel={t("docs.empty")}
+              editLabel={t("docs.text")}
+              editDescription={t("docs.keyboard")}
+              selection={current}
+              onSelectionChange={select}
+              readOnly={!live.editable && !current?.editing}
+              blocks={items.map((item, index) =>
+                documentBlock(item, {
+                  isCurrent: live.viewed === live.head,
+                  editable: live.editable,
+                  isFirst: index === 0,
+                  apply: live.apply,
+                  onInsert: insertAfter,
+                  clearSelection: () => select(),
+                  reference: (block) => (
+                    <>
+                      {handoff.menu(() => blockReference(block, t), live.dirty)}
+                      <CopyLink
+                        state={state}
+                        live={live}
+                        object={block.id}
+                        pinned
+                        t={t}
+                      />
+                    </>
+                  ),
+                  t,
+                }),
+              )}
+            />
+            {handoff.status}
+          </EditorSurface>
         )}
-      </RevisionChanges>
+      </PanelSection>
       {layout && (
         <Comments
           state={state}
@@ -243,44 +289,11 @@ export function DocumentStudio({
           t={t}
         />
       )}
-      {layout && (
-        <EditorSurface label={t("docs.title")} onUndo={live.undo}>
-          {live.viewed === live.head && (
-            <Button
-              disabled={!live.editable}
-              onClick={() => insertAfter(undefined)}
-              variant="ghost"
-            >
-              {t("docs.insertStart")}
-            </Button>
-          )}
-          <BlockEditor
-            ref={body}
-            label={t("docs.body")}
-            description={t("docs.navigate")}
-            emptyLabel={t("docs.empty")}
-            editLabel={t("docs.text")}
-            editDescription={t("docs.keyboard")}
-            selection={current}
-            onSelectionChange={select}
-            readOnly={!live.editable && !current?.editing}
-            blocks={items.map((item) =>
-              documentBlock(item, {
-                editable: live.editable,
-                apply: live.apply,
-                onInsert: insertAfter,
-                clearSelection: () => select(),
-                reference: (block) =>
-                  handoff.menu(() => blockReference(block, t), live.dirty),
-                t,
-              }),
-            )}
-          />
-          {live.dirty && <Metadata>{t("handoff.unsaved")}</Metadata>}
-          {handoff.status}
-          <CopyLink state={state} live={live} object={object} pinned t={t} />
-        </EditorSurface>
-      )}
-    </PanelSection>
+      <RevisionChanges live={live} dateTime={dateTime} t={t}>
+        {(before, after) => (
+          <BlockChanges before={before} after={after} onOpen={locate} t={t} />
+        )}
+      </RevisionChanges>
+    </>
   );
 }

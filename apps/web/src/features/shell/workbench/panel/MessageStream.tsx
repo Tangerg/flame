@@ -11,23 +11,39 @@ import {
 } from "@/features/chat/public/message/rendering";
 import type { TranscriptRow } from "@/features/agent/public/conversation";
 import { useComposer } from "@/features/composer/public/composer";
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useCurrentRootMaterial } from "@/features/agent/public/run";
-import { space } from "@flame/ui/tokens.stylex";
-import { Button, handoffFocus, ButtonPrimitive, Link, useReadingState } from "@flame/ui";
+import { color, motion, space } from "@flame/ui/tokens.stylex";
+import { handoffFocus, ButtonPrimitive, Link, Spinner, useReadingState } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
 import { useHistoryLoading } from "./historyLoading";
 import { useReadingPlace } from "./readingPlaces";
 
+const appear = stylex.keyframes({ from: { opacity: 0 } });
+
 const ms = stylex.create({
   start: { paddingBlockStart: space.s4 },
   end: { height: "var(--composer-transcript-gap)" },
+  // Its line reaches into the room above the first row.
   history: {
+    position: "relative",
+    zIndex: 1,
     display: "flex",
     justifyContent: "center",
     alignItems: "center",
     gap: space.s2,
-    paddingBlockEnd: space.s2,
+    boxSizing: "border-box",
+    blockSize: space.s6,
+    paddingBlockStart: space.s6,
+  },
+  // Most of it is there before the reader could see this.
+  loading: {
+    display: "flex",
+    color: color.muted,
+    animationName: appear,
+    animationDuration: motion.med,
+    animationDelay: "400ms",
+    animationFillMode: "backwards",
   },
 });
 
@@ -52,6 +68,9 @@ export function MessageStream({ rows, ctx, sessionId, historyId, hasEarlier }: P
   const place = useReadingPlace(sessionId, historyId, root, reader?.list);
   const renderAll = useCompleteTranscriptRequired();
   const { status, load } = useHistoryLoading();
+  // Rows that come before the first one must not move it, nor may the line above them.
+  const [isContinued, setContinued] = useState(hasEarlier);
+  if (hasEarlier && !isContinued) setContinued(true);
   const draftLoading = useComposer().useDraftLoading();
   const historyControl = useCallback((button: HTMLButtonElement | null) => {
     if (!button) return;
@@ -62,7 +81,7 @@ export function MessageStream({ rows, ctx, sessionId, historyId, hasEarlier }: P
 
   return (
     <MessageTranscript
-      className="msg-scroll-viewport transcript-edges"
+      className="msg-scroll-viewport"
       rows={rows}
       renderAll={renderAll}
       // Let the gap below the final reply scroll away with the reply.
@@ -74,24 +93,19 @@ export function MessageStream({ rows, ctx, sessionId, historyId, hasEarlier }: P
               readingColumn.box,
               readingColumn.gutter,
               ms.start,
-              hasEarlier && ms.history,
+              isContinued && ms.history,
             )}
           >
-            {hasEarlier && (
+            {hasEarlier && status === "loading" && (
+              <span {...stylex.props(ms.loading)}>
+                <Spinner color="current" size="sm" aria-label={t("common.loading")} />
+              </span>
+            )}
+            {hasEarlier && status === "failed" && (
               <>
-                {status === "failed" && (
-                  <span role="status">{t("chat.history.earlierFailed")}</span>
-                )}
-                <Link
-                  render={
-                    <ButtonPrimitive
-                      ref={historyControl}
-                      disabled={status === "loading"}
-                      onClick={load}
-                    />
-                  }
-                >
-                  {status === "loading" ? t("common.loading") : t("chat.history.loadEarlier")}
+                <span role="status">{t("chat.history.earlierFailed")}</span>
+                <Link render={<ButtonPrimitive ref={historyControl} onClick={load} />}>
+                  {t("common.retry")}
                 </Link>
               </>
             )}
@@ -106,6 +120,8 @@ export function MessageStream({ rows, ctx, sessionId, historyId, hasEarlier }: P
       initialPlace={place}
       // Keep the reader's chosen position when the latest reply grows.
       maintainScrollAtEndThreshold={0}
+      isContinued={isContinued}
+      onStartReached={hasEarlier && status === "idle" ? load : undefined}
       onFollowChange={follow}
       ctx={ctx}
       sessionId={sessionId}

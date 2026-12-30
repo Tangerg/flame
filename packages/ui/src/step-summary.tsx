@@ -38,7 +38,8 @@ const styles = stylex.create({
   popup: { padding: space.s1_5 },
   reader: {
     position: "relative",
-    width: "min(24rem, var(--available-width) - 0.75rem)",
+    width:
+      "min(max(24rem, var(--anchor-width, 0px) - 0.75rem), 32rem, var(--available-width) - 0.75rem)",
     maxHeight: "min(21rem, var(--available-height) - 0.75rem)",
     padding: space.s2_5,
     lineHeight: leading.body,

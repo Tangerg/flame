@@ -3,11 +3,11 @@ import { controlStyles } from "./control.styles";
 import { fieldGroupStyles as field } from "./field-group.styles";
 
 const styles = stylex.create({
-  // The fill and the tinted glyph already show focus on a quiet field.
+  // The fill and the darker glyph already show focus on a quiet field.
   secondary: {
     "@layer components": {
       "--group-field-focus-fill": "var(--fill-hover)",
-      "--search-icon-ink": { ":focus-within": "var(--accent-soft-foreground)" },
+      "--search-icon-ink": { ":focus-within": "var(--foreground)" },
       boxShadow: {
         default: "var(--group-field-shadow)",
         ":focus-within": "none",

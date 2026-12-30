@@ -1,9 +1,10 @@
 import * as stylex from "@stylexjs/stylex";
 import type { ReactNode, Ref } from "react";
+import { RAISED_SURFACE } from "./control-surface";
 import { DraftInput } from "./draft-input";
 import { FileDrop, type FileDropCue } from "./file-drop";
 import { SkeletonText } from "./skeleton";
-import { color, leading, motion, radius, space, type } from "./tokens.stylex";
+import { color, leading, motion, space, type } from "./tokens.stylex";
 import { Tooltip } from "./tooltip";
 
 const compact = "@container composer (width < 480px)";
@@ -19,13 +20,13 @@ const styles = stylex.create({
         "color-mix(in oklab, var(--app-composer-surface, var(--default)) 25%, var(--field-background))",
       [writing]: "var(--field-background)",
     },
-    "--composer-edge": {
+    "--raised-edge": {
       default: "color-mix(in oklab, var(--foreground) 12%, transparent)",
       "@media (hover: hover)": {
         ":hover": "color-mix(in oklab, var(--foreground) 16%, transparent)",
       },
     },
-    "--composer-depth": {
+    "--raised-depth": {
       default:
         "color-mix(in oklab, var(--shadow-cast, black) 20%, transparent)",
       [writing]:
@@ -39,7 +40,6 @@ const styles = stylex.create({
     containerType: "inline-size",
     containerName: "composer",
     overflow: "hidden",
-    borderRadius: radius.composer,
     backgroundColor: {
       default: "var(--composer-fill)",
       [flat]: "color-mix(in oklab, var(--composer-fill) 86%, transparent)",
@@ -49,8 +49,6 @@ const styles = stylex.create({
       [flat]: "var(--composer-backdrop, none)",
     },
     backdropFilter: { default: null, [flat]: "var(--composer-backdrop, none)" },
-    boxShadow:
-      "0 0 0 var(--hairline-width, 1px) var(--composer-edge), 0 3px 8px var(--composer-depth), 0 0 20px color-mix(in oklab, var(--shadow-cast, black) 22%, transparent)",
     caretColor: { default: "var(--focus)", [choosing]: "transparent" },
     transitionProperty: "background-color, box-shadow",
     transitionDuration: motion.fast,
@@ -150,7 +148,7 @@ function Box({
       drop={drop}
       data-slot="composer-root"
       data-surface-pending={loadingLabel ? "" : undefined}
-      {...stylex.props(styles.surface)}
+      {...stylex.props(RAISED_SURFACE.face, styles.surface)}
     >
       <div
         {...stylex.props(styles.editor)}

@@ -47,7 +47,7 @@ const fc = stylex.create({
     pointerEvents: "auto",
     position: "relative",
     // Keep the open form ahead of the draft even when only one fits in the viewport.
-    display: { default: "flex", ":has([data-slot=composer-question])": "block" },
+    display: { default: "flex", ":has([data-slot=composer-request])": "block" },
     minHeight: 0,
     flexDirection: "column",
     overflowY: "auto",
@@ -70,13 +70,7 @@ const fc = stylex.create({
   },
 });
 
-function ComposerNotices({
-  newSession,
-  waitingForInput,
-}: {
-  newSession: boolean;
-  waitingForInput: boolean;
-}) {
+function ComposerNotices({ newSession }: { newSession: boolean }) {
   const t = useT();
   const { captureEditorFocusReturn } = useComposer();
   const draftReturn = useRef<(() => boolean) | null>(null);
@@ -110,19 +104,16 @@ function ComposerNotices({
       <UnfinishedHistoryRows />
       <UnansweredInputRows />
       <Slot name="composer.overlay.top" />
-      {!waitingForInput && (
-        <div ref={retainStatusFocus}>
-          <Slot name="composer.status" />
-        </div>
-      )}
+      <div ref={retainStatusFocus}>
+        <Slot name="composer.status" />
+      </div>
       <ComposerEnvironment shown={newSession} />
     </NoticeTray>
   );
 }
 
 export function composerFocusRegion(target: Element): "editing" | "overlay" | null {
-  if (target.closest('[data-slot="composer-question"], [data-slot="notice-tray"]'))
-    return "overlay";
+  if (target.closest('[data-slot="composer-request"], [data-slot="notice-tray"]')) return "overlay";
   if (target.closest('[data-slot="composer-scrollport"]')) return "editing";
   return target.closest('[data-slot="composer-overlay"]') ? "overlay" : null;
 }
@@ -131,13 +122,11 @@ export function FloatingComposer({
   overlayRef,
   jump,
   newSession,
-  waitingForInput,
   children,
 }: {
   overlayRef: RefObject<HTMLDivElement | null>;
   jump: ReactNode;
   newSession: boolean;
-  waitingForInput: boolean;
   children: ReactNode;
 }) {
   return (
@@ -145,7 +134,7 @@ export function FloatingComposer({
       <div {...stylex.props(rc.gutter, fc.floor)}>
         {jump}
         <div data-slot="composer-scrollport" {...stylex.props(fc.holder)}>
-          <ComposerNotices newSession={newSession} waitingForInput={waitingForInput} />
+          <ComposerNotices newSession={newSession} />
           {children}
         </div>
       </div>

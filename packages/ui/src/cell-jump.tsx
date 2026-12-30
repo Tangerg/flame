@@ -1,8 +1,6 @@
-import { Crosshair } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
 import { useRef, useState } from "react";
 import { Button } from "./button";
-import { Icon } from "./font-scale";
 import { Form, FormField } from "./form";
 import { Popover } from "./popover";
 import { Input } from "./text-field";
@@ -10,7 +8,8 @@ import { layout, radius } from "./tokens.stylex";
 import { Tooltip } from "./tooltip";
 
 const styles = stylex.create({
-  trigger: { maxWidth: "48%", minWidth: 0 },
+  // What stands after it keeps its place whatever the address.
+  trigger: { width: "6.5rem", flexShrink: 0, justifyContent: "flex-start" },
   address: {
     overflow: "hidden",
     textOverflow: "ellipsis",
@@ -57,14 +56,13 @@ export function CellJump({
         size="sm"
         {...stylex.props(styles.trigger)}
       >
-        <Icon glyph={Crosshair} size="sm" />
         <bdi dir="ltr" {...stylex.props(styles.address)}>
           {address}
         </bdi>
       </Tooltip.Button>
       <Popover.Content
         aria-label={labels.field}
-        placement="bottom end"
+        placement="bottom start"
         offset={6}
         initialFocus={input}
         finalFocus={() => !jumped.current}

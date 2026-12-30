@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
-import { Component, useState, type ErrorInfo, type ReactNode } from "react";
-import { startupMessages } from "./browserStartup";
+import { Component, useLayoutEffect, useState, type ErrorInfo, type ReactNode } from "react";
+import { leaveStartupScreen } from "./startupScreen";
 import { failureDiagnostics, failureMessage } from "@/lib/diagnostics";
 import { t } from "@/lib/i18n/index";
 import { FailureDetails } from "@/ui/index";
@@ -8,34 +8,33 @@ import { Button } from "@flame/ui";
 import { color, leading, space, surface, type, weight } from "@flame/ui/tokens.stylex";
 const styles = stylex.create({
   page: {
-    display: "grid",
+    boxSizing: "border-box",
     minHeight: "100vh",
-    placeItems: "center",
-    padding: space.s8,
+    padding: space.s6,
     backgroundColor: surface.canvas,
     color: color.foreground,
   },
-  card: { display: "flex", maxWidth: "520px", flexDirection: "column", gap: space.s3 },
+  card: {
+    display: "flex",
+    maxWidth: "26rem",
+    flexDirection: "column",
+    gap: space.s3,
+    marginInline: "auto",
+    marginBlockStart: "34vh",
+  },
   title: { margin: 0, fontWeight: weight.semibold },
-  body: { margin: 0, lineHeight: leading.prose, color: color.foregroundSoft },
+  body: {
+    margin: 0,
+    lineHeight: leading.prose,
+    overflowWrap: "anywhere",
+    color: color.foregroundSoft,
+  },
   actions: { display: "flex", gap: space.s2 },
-  detail: { margin: 0, overflowWrap: "anywhere", color: color.muted },
 });
 
 export const FAILURE_SCOPE = { startup: "startup", rootRender: "root-render" } as const;
 
 type FailureScope = (typeof FAILURE_SCOPE)[keyof typeof FAILURE_SCOPE];
-
-export function DesktopStartup() {
-  const { copy } = startupMessages();
-  return (
-    <main {...stylex.props(styles.page)}>
-      <p role="status" {...stylex.props(styles.card, styles.body, type.uiMd)}>
-        {copy["startup.desktop"]}
-      </p>
-    </main>
-  );
-}
 
 export function StartupFailure({
   scope,
@@ -48,6 +47,7 @@ export function StartupFailure({
 }) {
   const [pending, setPending] = useState(false);
   const [closeFailure, setCloseFailure] = useState<{ error: unknown }>();
+  useLayoutEffect(() => leaveStartupScreen(document), []);
   const retry = async () => {
     if (pending) return;
     setPending(true);
@@ -63,11 +63,11 @@ export function StartupFailure({
     <main role="alert" {...stylex.props(styles.page)}>
       <div {...stylex.props(styles.card)}>
         <h1 {...stylex.props(styles.title, type.displaySm)}>{t("startup.failed.title")}</h1>
-        <p {...stylex.props(styles.body, type.uiMd)}>{t("startup.failed.body")}</p>
+        <p {...stylex.props(styles.body, type.uiMd)}>{failureMessage(error)}</p>
         <div {...stylex.props(styles.actions)}>
           <Button
             variant="primary"
-            disabled={pending}
+            isPending={pending}
             onClick={() => {
               void retry();
             }}
@@ -75,7 +75,6 @@ export function StartupFailure({
             {t("common.retry")}
           </Button>
         </div>
-        <p {...stylex.props(styles.detail, type.uiSm)}>{failureMessage(error)}</p>
         <FailureDetails diagnostics={failureDiagnostics(scope, error)} />
         {closeFailure && (
           <FailureDetails diagnostics={failureDiagnostics("client cleanup", closeFailure.error)} />

@@ -16,7 +16,7 @@ export const zh: Record<string, string> = {
   "capture.full": "最多保存 {{max}} 份报告，现已存满。删除一份后再保存。",
   "capture.failed": "无法保存报告。",
   "cost.notReported": "未报告",
-  "archive.empty.title": "没有已保存的报告",
+  "archive.empty.title": "还没有保存的报告",
   "archive.list.label": "已保存的报告",
   "removal.description":
     "它统计的是 {{range}} 的用量，删除后无法恢复。用量记录不受影响。",

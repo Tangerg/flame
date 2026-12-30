@@ -177,17 +177,19 @@ export function DraftActionsExample({ locale, variant, observe }: LabExampleProp
   const copy = foundationMessages[locale];
   const target = variant === views.chooseTarget.id;
   const held = variant === views.disabled.id;
+  const aside = variant === views.queued.id;
+  const [queued, setQueued] = useState(aside);
   const [open, setOpen] = useState(false);
   const [chosen, setChosen] = useState(false);
   const [draft, setDraft] = useState<string>(
     variant === views.running.id
       ? ""
-      : variant === views.followUp.id
+      : aside || variant === views.followUp.id
         ? copy.draftHint
         : copy.beaconQuestion,
   );
   const [phase, setPhase] = useState<"ready" | "running" | "stopping">(
-    variant === views.running.id || variant === views.followUp.id ? "running" : "ready",
+    aside || variant === views.running.id || variant === views.followUp.id ? "running" : "ready",
   );
   const field = useRef<HTMLInputElement>(null);
   const reason = useId();
@@ -220,6 +222,11 @@ export function DraftActionsExample({ locale, variant, observe }: LabExampleProp
                 setOpen(true);
                 return;
               }
+              if (aside) {
+                observe("queue", !queued);
+                setQueued(!queued);
+                return;
+              }
               observe(phase === "running" ? "add" : "send", draft.length);
               setDraft("");
               setPhase("running");
@@ -231,9 +238,12 @@ export function DraftActionsExample({ locale, variant, observe }: LabExampleProp
               : {
                   label: stopping ? copy.draftStopping : copy.stopText,
                   isPending: stopping,
+                  isAside: aside,
                   followUp:
                     hasDraft && !stopping
-                      ? { label: copy.draftAddFull, shortLabel: copy.draftAdd }
+                      ? aside
+                        ? { label: copy.draftAfter, isQueued: queued }
+                        : { label: copy.draftAddFull, shortLabel: copy.draftAdd }
                       : undefined,
                   onClick: async () => {
                     observe("stop");

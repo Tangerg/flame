@@ -18,15 +18,9 @@ export const motion = stylex.defineVars({
   fast: "var(--dur-fast)",
   instant: "var(--dur-instant)",
   med: "var(--dur-med)",
-  riseIn: "var(--animate-rise-in)",
   color: "var(--dur-color)",
   easeOut: "var(--ease-out)",
   easeState: "var(--ease-state)",
-  shimmer: "var(--animate-shimmer)",
-  sweep: "var(--animate-sweep)",
-  pulseDot: "var(--animate-pulse-dot)",
-  spin: "var(--animate-spin)",
-  breathe: "var(--animate-breathe)",
 });
 
 export const surface = stylex.defineVars({

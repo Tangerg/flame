@@ -4,6 +4,7 @@ import {
   selectOpeningUserMessage,
   type AgentRunOutcome,
   type AgentRunStatus,
+  type AgentRunView,
   type AgentSessionView,
   type Message,
   type ToolCall,
@@ -42,6 +43,8 @@ export interface TerminalRun {
 export interface TranscriptRow {
   inputFeedback?: SteerInputFeedback;
   terminalRun?: TerminalRun;
+  /** Set on a step towards an answer that is there now: how long the Run worked for it. */
+  answeredInMs?: number;
   message: Message;
   runOwner: TranscriptRunOwner;
   facts: TurnFacts;
@@ -67,7 +70,7 @@ function transcriptRow(
   message: Message,
   runOwner: TranscriptRunOwner,
   known: TurnFacts,
-  terminalRun: TerminalRun | undefined,
+  { terminalRun, answeredInMs }: Pick<TranscriptRow, "terminalRun" | "answeredInMs">,
 ): TranscriptRow {
   const inputFeedback = steerInputFeedback(message);
   const { facts, identities: read } = readTurnFacts(message, known);
@@ -76,6 +79,7 @@ function transcriptRow(
     inputFeedback,
     terminalRun?.outcome,
     terminalRun?.worked,
+    answeredInMs,
     ...read,
   ];
   const last = drawn.get(message);
@@ -86,6 +90,7 @@ function transcriptRow(
     facts,
     ...(inputFeedback ? { inputFeedback } : {}),
     ...(terminalRun ? { terminalRun } : {}),
+    ...(answeredInMs !== undefined ? { answeredInMs } : {}),
   };
   drawn.set(message, { row, identities });
   return row;
@@ -99,9 +104,30 @@ export function buildTranscriptRows(view: AgentSessionView): readonly Transcript
     awaiting: selectOpenRequests(view),
   };
   const terminalRuns = terminalRunRows(messages, view);
+  const steps = answeredSteps(messages, view.runsById);
   return messages.map((message) =>
-    transcriptRow(message, transcriptRunOwner(message, view), known, terminalRuns.get(message.id)),
+    transcriptRow(message, transcriptRunOwner(message, view), known, {
+      terminalRun: terminalRuns.get(message.id),
+      answeredInMs: steps.get(message.id),
+    }),
   );
+}
+
+/** The messages a Run came to its answer with, and how long it worked for it. */
+function answeredSteps(
+  messages: readonly Message[],
+  runs: ReadonlyMap<string, AgentRunView>,
+): ReadonlyMap<string, number> {
+  const steps = new Map<string, number>();
+  const answered = new Set<string>();
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const { id, runId, role, phase } = messages[index]!;
+    const run = runId === null ? undefined : runs.get(runId);
+    if (!run || run.outcome?.type !== "completed" || run.activeMs === null) continue;
+    if (phase === "final") answered.add(run.id);
+    else if (role !== "user" && answered.has(run.id)) steps.set(id, run.activeMs);
+  }
+  return steps;
 }
 
 /** The rows before a Run, and the message that opened it if that is sent again. */
@@ -195,13 +221,12 @@ export function delegatedTranscriptRows(
     status === "finished" && outcome && hasRunOutcomeDetails(outcome)
       ? { outcome, finishedAt, worked: messages.some(({ role }) => role !== "user") }
       : undefined;
+  const steps = answeredSteps(messages, new Map([[run.id, run]]));
   return messages.map((message, index) =>
-    transcriptRow(
-      message,
-      { kind: "owned", runId: run.id, status },
-      facts,
-      index === messages.length - 1 ? terminalRun : undefined,
-    ),
+    transcriptRow(message, { kind: "owned", runId: run.id, status }, facts, {
+      terminalRun: index === messages.length - 1 ? terminalRun : undefined,
+      answeredInMs: steps.get(message.id),
+    }),
   );
 }
 

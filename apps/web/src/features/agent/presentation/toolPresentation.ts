@@ -70,9 +70,18 @@ const CHANGE_LABEL = {
   deleted: "tool.done.deletedPath",
 } as const;
 
-/** Use the effective target and recorded changes to describe a call. */
-export function toolIntent(t: Translate, tool: ToolCall, workspacePath?: string): ToolIntent {
-  const [changed, ...others] = changedFiles(tool, workspacePath);
+/**
+ * Use the effective target and recorded changes to describe a call: what it is about while it
+ * waits for a decision, what it does while it is under way, and what it did.
+ */
+export function toolIntent(
+  t: Translate,
+  tool: ToolCall,
+  workspacePath?: string,
+  isWaiting = false,
+  isUnderWay = tool.status === "running" && !isWaiting,
+): ToolIntent {
+  const [changed, ...others] = isUnderWay ? [] : changedFiles(tool, workspacePath);
   if (changed && others.length > 0) {
     return {
       label: { kind: "prose", value: t("tool.done.changedFiles", { count: others.length + 1 }) },
@@ -84,7 +93,7 @@ export function toolIntent(t: Translate, tool: ToolCall, workspacePath?: string)
       detail: { kind: "path", value: changed.path },
     };
   }
-  const tense = tool.status === "running" ? "doing" : tool.status === "ok" ? "done" : "action";
+  const tense = isUnderWay ? "doing" : tool.status === "ok" ? "done" : "action";
   const [requested, ...more] = toolFileChanges(tool);
   if (more.length > 0) {
     return {
@@ -165,13 +174,6 @@ export function toolMetaItems(t: Translate, tool: ToolCall): ToolMetaItem[] {
     items.push({ id: "duration", label: fmtDuration(t, tool.durationMillis), tone: "muted" });
   }
   return items;
-}
-
-/** Keep a group visible while its outcome needs attention. */
-export function toolGroupNeedsAttention(tools: readonly ToolCall[]): boolean {
-  return tools.some(
-    ({ status }) => status === "running" || status === "err" || status === "unknown",
-  );
 }
 
 function text(value: string | undefined): ToolDetail | undefined {

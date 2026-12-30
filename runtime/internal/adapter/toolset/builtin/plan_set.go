@@ -23,7 +23,7 @@ type setArgs struct {
 
 type stepArg struct {
 	ID          string      `json:"id,omitempty" jsonschema_description:"The original id of an existing step. Omit for a new step."`
-	Description string      `json:"description" jsonschema:"minLength=1" jsonschema_description:"A short action the user can follow, such as Run the upload tests."`
+	Description string      `json:"description" jsonschema:"minLength=1" jsonschema_description:"A short action the user can follow. Write it in the user's language."`
 	Status      plan.Status `json:"status" jsonschema_description:"Current progress of this step. Only one step can be in progress at a time."`
 }
 

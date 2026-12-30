@@ -222,9 +222,11 @@ export function projectToolCall(
   const decision = resolution?.decision;
   const approvalDecision = decision === "allow" || decision === "deny" ? decision : undefined;
   // An item exists while approval is pending. That wait is not execution time.
+  const startedAt =
+    !resolution || decision === "allow" ? Date.parse(resolution?.at ?? item.createdAt) : undefined;
   const duration =
-    item.finishedAt && (!resolution || decision === "allow")
-      ? Date.parse(item.finishedAt) - Date.parse(resolution?.at ?? item.createdAt)
+    item.finishedAt && startedAt !== undefined
+      ? Date.parse(item.finishedAt) - startedAt
       : undefined;
   return {
     id: item.id,
@@ -233,6 +235,7 @@ export function projectToolCall(
     runId: item.runId,
     name: source.name,
     title,
+    startedAt,
     source,
     category: tool.category,
     resultShape: presentation?.resultShape,

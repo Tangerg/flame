@@ -9,6 +9,7 @@ export function ChoiceListExample({ locale, variant, observe }: LabExampleProps)
   const pending = variant === views.pending.id;
   const multiple = variant === views.multiple.id;
   const [value, setValue] = useState(multiple ? ["docx", "zip"] : ["docx"]);
+  const [own, setOwn] = useState("");
   return (
     <ChoiceList
       aria-label={copy.formatLabel}
@@ -36,8 +37,22 @@ export function ChoiceListExample({ locale, variant, observe }: LabExampleProps)
           busy: pending,
         },
       ]}
+      own={
+        variant === views.numbered.id
+          ? {
+              label: copy.formatLabel,
+              placeholder: copy.formatOther,
+              value: own,
+              onValueChange(text) {
+                setOwn(text);
+                setValue([]);
+              },
+            }
+          : undefined
+      }
       value={value}
       onValueChange={(next) => {
+        setOwn("");
         setValue(next);
         observe("selection", next.join(", "));
       }}

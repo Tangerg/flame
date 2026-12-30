@@ -220,6 +220,22 @@ const styles = stylex.create({
       marginTop: "auto",
     },
   },
+  // The room above gives way once the dialog needs all of the height.
+  containerHeld: {
+    "@layer components": {
+      "::before": {
+        content: "",
+        flex: "0 1 var(--dialog-room)",
+      },
+    },
+  },
+  dialogHeld: {
+    "@layer components": {
+      marginTop: 0,
+      marginBottom: "auto",
+      flexShrink: 0,
+    },
+  },
   xs: {
     "@layer components": {
       maxWidth: "20rem",
@@ -411,21 +427,27 @@ function dialogSlots({
           ? backdropMotion.enter
           : state.transitionStatus === "ending" && backdropMotion.exit,
       ).className,
-    container: (state: MotionState, placement: DialogPlacement) =>
+    container: (
+      state: MotionState,
+      placement: DialogPlacement,
+      isHeld: boolean,
+    ) =>
       stylex.props(
         styles.container,
         full && styles.containerFull,
         outside && styles.containerOutside,
+        isHeld && styles.containerHeld,
         (state.open || state.transitionStatus === "ending") &&
           dialogMotion(placement, full),
       ).className,
-    dialog: (placement: DialogPlacement = "auto") =>
+    dialog: (placement: DialogPlacement = "auto", isHeld = false) =>
       stylex.props(
         styles.dialog,
         styles[placement],
         styles[size],
         alert && styles.alertDialog,
         outside ? styles.dialogOutside : styles.dialogInside,
+        isHeld && styles.dialogHeld,
       ).className,
     body: () =>
       stylex.props(

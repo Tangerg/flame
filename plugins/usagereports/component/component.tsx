@@ -5,7 +5,7 @@ import {
   useTranslator,
   type PluginComponentProps,
 } from "@flame/component-sdk";
-import { Trash } from "@flame/icons/react";
+import { ChartColumn, Trash } from "@flame/icons/react";
 import {
   Announcement,
   Button,
@@ -175,7 +175,7 @@ function Archive({
             t={t}
           />
         ) : (
-          <EmptyState title={t("archive.empty.title")} />
+          <EmptyState icon={ChartColumn} title={t("archive.empty.title")} />
         ))}
       <DialogPresence>
         {removing && (

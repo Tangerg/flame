@@ -133,7 +133,7 @@ export function SheetGrid({
   ...props
 }: Pick<
   CellGridProps,
-  "grid" | "readOnly" | "onCommit" | "onClear" | "onUndo"
+  "grid" | "address" | "readOnly" | "onCommit" | "onClear" | "onUndo"
 > & {
   sheet: SheetView;
   edits: ReadonlyMap<string, CellValue>;

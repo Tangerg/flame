@@ -18,11 +18,7 @@ export interface TranscriptReader extends ReadingState {
 }
 
 type TranscriptReveal = { sessionId: string } & (
-  | {
-      kind: "request";
-      itemId: string;
-      childRunId: string | null;
-    }
+  | { kind: "request"; itemId: string }
   | { kind: "runOutcome" | "runResult"; runId: string }
   | { kind: "childFailure"; runId: string }
   | { kind: "quote"; source: TranscriptSource; text?: string }

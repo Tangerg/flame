@@ -21,7 +21,12 @@ import type {
 } from "@flame/runtime-client/wire";
 import type { RollbackScope } from "@/foundation/protocolValues.generated";
 export type { RollbackScope };
-import type { AgentPlan, AgentRunView, ObservedSession } from "@/features/agent/public/sessionView";
+import type {
+  AgentPlan,
+  AgentRunView,
+  AgentSessionView,
+  ObservedSession,
+} from "@/features/agent/public/sessionView";
 import type { RunAdmission } from "@flame/runtime-client";
 import type { AgentSessionSummary } from "@/features/agent/application/session/sessionQueries";
 export type AgentSteerInput = { runId: string; userItemId: string; input: DraftPart[] };
@@ -137,10 +142,10 @@ export interface AgentRuntimeGateway {
     signal?: AbortSignal,
   ): Promise<{ id: string; workspaceId: string; path: string }[]>;
   forkSession(review: HistoryPreview): Promise<string>;
+  /** Reads what is `shown` anew, unless a watch has brought the `baseline`. */
   loadSessionMaterial(
     sessionId: string,
-    signal?: AbortSignal,
-    baseline?: SessionView,
+    known: { baseline?: SessionView; shown?: AgentSessionView; signal?: AbortSignal },
   ): Promise<AgentSessionMaterialRead | null>;
   pendingHistory(sessionId: string): PendingHistoryAction[];
   subscribePending(notify: () => void): () => void;

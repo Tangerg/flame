@@ -5,6 +5,7 @@ import {
   type ValueTableSort,
   MoreMenu,
   CellGrid,
+  CellJump,
   cellAddress,
   Facts,
   InlineLiteral,
@@ -42,6 +43,9 @@ export function CellGridExample({ locale, variant, observe }: LabExampleProps) {
   const readOnly = variant === views.readOnly.id;
   const locked = (row: number, column: number) =>
     variant === views.lockedCells.id && column === 2 && row >= 2 && row <= 5;
+  const [rows, columns] = scrolling ? [160, 32] : [8, 4];
+  const { start, end } = grid.range;
+  const place = [...new Set([cellAddress(start), cellAddress(end)])].join(":");
   const values = [
     [copy.stopName, copy.time, copy.passengers],
     [copy.flowDock, "08:10", "38"],
@@ -52,11 +56,28 @@ export function CellGridExample({ locale, variant, observe }: LabExampleProps) {
   return (
     <CellGrid
       grid={grid}
+      address={
+        <CellJump
+          address={place}
+          labels={{ open: copy.jumpCell + " · " + place, field: copy.cell, go: copy.go }}
+          onJump={(address) => {
+            const [, letter, number] = /^([a-z])(\d+)$/i.exec(address) ?? [];
+            const row = Number(number);
+            const column = letter ? letter.toUpperCase().charCodeAt(0) - 64 : 0;
+            if (!(row >= 1 && row <= rows && column >= 1 && column <= columns)) {
+              return copy.cellRange;
+            }
+            grid.select({ row, column });
+            grid.ref.current?.focus();
+            return undefined;
+          }}
+        />
+      }
       label={copy.flowRoute}
       description={readOnly ? undefined : copy.cellKeys}
       entryLabel={(address) => copy.cellContents.replace("{address}", address)}
-      rows={scrolling ? 160 : 8}
-      columns={scrolling ? 32 : 4}
+      rows={rows}
+      columns={columns}
       getCell={({ row, column }, address) => {
         const text = edits[address] ?? values[row - 1]?.[column - 1] ?? (scrolling ? address : "");
         return {

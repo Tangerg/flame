@@ -18,7 +18,7 @@ import { useFieldVariant } from "./surface-context";
 const styles = stylex.create({
   input: {
     "@layer components": {
-      textAlign: "center",
+      paddingInlineEnd: "0.25rem",
       fontVariantNumeric: "tabular-nums",
     },
   },
@@ -27,26 +27,28 @@ const styles = stylex.create({
       display: "inline-flex",
       justifyContent: "center",
       alignItems: "center",
-      height: "100%",
+      height: "calc(100% - 0.5rem)",
       flexShrink: 0,
-      width: "max(var(--control-target-min, 0px), 2.5rem)",
-      borderColor:
-        "color-mix(in srgb, var(--field-placeholder) 15%, transparent)",
-      borderStyle: "solid",
-      color: "inherit",
+      width: "max(var(--control-target-min, 0px), 1.75rem)",
+      borderWidth: 0,
+      borderRadius: "calc(var(--field-radius) - 0.25rem)",
+      color: {
+        default: "var(--muted)",
+        "@media (hover: hover)": { ":hover": "inherit" },
+      },
       backgroundColor: {
         default: "transparent",
         "@media (hover: hover)": {
-          ":hover": "color-mix(in srgb, currentColor 5%, transparent)",
+          ":hover": "color-mix(in srgb, currentColor 7%, transparent)",
         },
-        ":active": "color-mix(in srgb, currentColor 10%, transparent)",
+        ":active": "color-mix(in srgb, currentColor 12%, transparent)",
       },
       outlineOffset: -2,
-      transition: "background-color 150ms var(--ease-out)",
+      transition:
+        "background-color 150ms var(--ease-out), color 150ms var(--ease-out)",
     },
   },
-  decrease: { "@layer components": { borderInlineEndWidth: 1 } },
-  increase: { "@layer components": { borderInlineStartWidth: 1 } },
+  last: { "@layer components": { marginInlineEnd: "0.25rem" } },
 });
 
 type FieldProps = Pick<
@@ -81,11 +83,11 @@ export interface NumberFieldProps
 }
 
 const stepClass =
-  (side: "decrease" | "increase") =>
+  (last?: boolean) =>
   ({ disabled }: { disabled: boolean }) =>
     stylex.props(
       styles.step,
-      styles[side],
+      last && styles.last,
       disabled && controlStyles.disabled,
       controlStyles.reduceTransition,
     ).className;
@@ -141,22 +143,22 @@ export function NumberField({
         className,
       )}
     >
-      <BaseNumberField.Decrement
-        aria-label={decreaseLabel}
-        className={stepClass("decrease")}
-      >
-        <Minus size={16} aria-hidden="true" />
-      </BaseNumberField.Decrement>
       <BaseNumberField.Input
         {...props}
         {...(inputValue !== undefined && { value: inputValue })}
         {...stylex.props(field.input, styles.input)}
       />
+      <BaseNumberField.Decrement
+        aria-label={decreaseLabel}
+        className={stepClass()}
+      >
+        <Minus size={14} aria-hidden="true" />
+      </BaseNumberField.Decrement>
       <BaseNumberField.Increment
         aria-label={increaseLabel}
-        className={stepClass("increase")}
+        className={stepClass(true)}
       >
-        <Plus size={16} aria-hidden="true" />
+        <Plus size={14} aria-hidden="true" />
       </BaseNumberField.Increment>
     </BaseNumberField.Root>
   );

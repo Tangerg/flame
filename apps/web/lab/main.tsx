@@ -1,28 +1,26 @@
 import * as stylex from "@stylexjs/stylex";
-import { FAILURE_TITLE_ID, failurePresentation, failureRootProps, failureStyles } from "./failure";
 import { createRoot } from "react-dom/client";
 import { disposeOnHmr } from "@/lib/hmr";
 import "@flame/ui/styles.css";
 import "@/styles/globals.css";
+import "@/styles/markdown.css";
 import "@/styles/overlays.css";
 import "./lab.css";
-import { catalog } from "./catalog";
-import { ComponentLab } from "./ComponentLab";
+import { readAddress } from "./address";
 import { createLabEnvironment } from "./environment";
-import { readSelection } from "./selection";
+import { FAILURE_TITLE_ID, failurePresentation, failureRootProps, failureStyles } from "./failure";
 import { messages } from "./messages";
+import { Showcase } from "./site/Showcase";
 
 const container = document.getElementById("root");
-if (!container) throw new Error("Component lab root is missing");
+if (!container) throw new Error("The lab has no root element");
 const root = createRoot(container);
-const query = new URLSearchParams(window.location.search);
 
 try {
-  const selection = readSelection(query.toString(), catalog);
-  const environment = await createLabEnvironment(selection);
+  const environment = await createLabEnvironment(readAddress(window.location));
   root.render(
     <environment.Wrapper>
-      <ComponentLab initial={selection} environment={environment} />
+      <Showcase environment={environment} />
     </environment.Wrapper>,
   );
   const dispose = () => {
@@ -35,7 +33,7 @@ try {
     dispose();
   });
 } catch (error) {
-  const failure = failurePresentation(query);
+  const failure = failurePresentation(new URLSearchParams(window.location.search));
   root.render(
     <main
       {...failureRootProps}
@@ -44,7 +42,7 @@ try {
       aria-labelledby={FAILURE_TITLE_ID}
     >
       <h1 {...stylex.props(failureStyles.heading)} id={FAILURE_TITLE_ID}>
-        {messages.invalidLink[failure.locale]}
+        {messages.renderError[failure.locale]}
       </h1>
       <pre {...stylex.props(failureStyles.detail)}>
         {error instanceof Error ? error.message : String(error)}

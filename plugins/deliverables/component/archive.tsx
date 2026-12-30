@@ -4,30 +4,26 @@ import {
   FileSpreadsheet,
   FileText,
 } from "@flame/icons/react";
-import {
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-  type RefObject,
-} from "react";
+import { useRef, useState, type ReactNode, type RefObject } from "react";
 import {
   pageLabels,
   SnapshotStatus,
   type Translate,
 } from "@flame/component-sdk";
 import {
+  Button,
+  ChoiceMenu,
   ResultPager,
   DaySections,
   formatMoment,
   Disclosure,
   EmptyState,
   Facts,
-  Metadata,
   FilterBar,
+  FilterMenu,
   RecordEntry,
   RecordGroup,
-  Select,
+  RecordTime,
   SkeletonText,
 } from "@flame/ui";
 import {
@@ -136,60 +132,103 @@ const FORMAT_ICONS = {
   xlsx: FileSpreadsheet,
   pdf: FilePdf,
 };
-export function ArchiveList({
-  state,
-  draftLabel,
-  locale,
-  onOpen,
-  actions,
-  t,
-}: Omit<ArchiveProps, "dateTime"> & {
-  draftLabel(entry: Header): string | undefined;
-  onOpen: OpenForReading;
-  locale: string;
-  actions: ReactNode;
-}) {
-  const date = useMemo(
-    () => new Intl.DateTimeFormat(locale, { dateStyle: "medium" }),
-    [locale],
-  );
+
+export function useArchiveFilters(locale: string) {
   const [search, setSearch] = useState("");
-  const first = useRef<HTMLButtonElement>(null);
   const [format, setFormat] = useState<Format | typeof ALL_FORMATS>(
     ALL_FORMATS,
   );
+  const field = useRef<HTMLInputElement>(null);
   const query = search.trim().toLocaleLowerCase(locale);
-  const entries =
-    state.list?.value?.entries.filter(
-      (entry) =>
-        (format === ALL_FORMATS || entry.format === format) &&
-        entry.title.toLocaleLowerCase(locale).includes(query),
-    ) ?? [];
+  return {
+    search,
+    setSearch,
+    format,
+    setFormat,
+    field,
+    /** Names what they keep. */
+    view: `${format} ${query}`,
+    isActive: format !== ALL_FORMATS,
+    keeps: (entry: Header) =>
+      (format === ALL_FORMATS || entry.format === format) &&
+      entry.title.toLocaleLowerCase(locale).includes(query),
+    clear() {
+      setSearch("");
+      setFormat(ALL_FORMATS);
+      field.current?.focus();
+    },
+  };
+}
+
+type ArchiveFilters = ReturnType<typeof useArchiveFilters>;
+
+export function ArchiveControls({
+  filters,
+  actions,
+  t,
+}: {
+  filters: ArchiveFilters;
+  actions: ReactNode;
+  t: Translate;
+}) {
+  return (
+    <FilterBar
+      label={t("list.filters")}
+      search={{
+        ref: filters.field,
+        label: t("list.search"),
+        clearLabel: t("common.clearSearch"),
+        value: filters.search,
+        onValueChange: filters.setSearch,
+      }}
+      actions={
+        <>
+          <FilterMenu
+            label={
+              filters.isActive
+                ? t("common.filtersActive", { n: 1 })
+                : t("common.filters")
+            }
+            isActive={filters.isActive}
+          >
+            <ChoiceMenu.Group
+              label={t("list.format")}
+              value={filters.format}
+              onValueChange={filters.setFormat}
+              options={[
+                { value: ALL_FORMATS, label: t("list.all") },
+                ...formatSchema.options.map((value) => ({
+                  value,
+                  label: t(`format.${value}`),
+                })),
+              ]}
+            />
+          </FilterMenu>
+          {actions}
+        </>
+      }
+    />
+  );
+}
+
+export function ArchiveList({
+  state,
+  filters,
+  draftLabel,
+  locale,
+  onOpen,
+  t,
+}: Omit<ArchiveProps, "dateTime"> & {
+  filters: ArchiveFilters;
+  draftLabel(entry: Header): string | undefined;
+  onOpen: OpenForReading;
+  locale: string;
+}) {
+  const first = useRef<HTMLButtonElement>(null);
+  const listed = state.list?.value?.entries;
+  const entries = listed?.filter(filters.keeps) ?? [];
   return (
     <>
-      <FilterBar
-        label={t("list.filters")}
-        actions={actions}
-        search={{
-          label: t("list.search"),
-          clearLabel: t("common.clearSearch"),
-          value: search,
-          onValueChange: setSearch,
-        }}
-      >
-        <Select
-          aria-label={t("list.format")}
-          value={format}
-          onValueChange={setFormat}
-          options={[
-            { value: ALL_FORMATS, label: t("list.all") },
-            ...formatSchema.options.map((value) => ({
-              value,
-              label: t(`format.${value}`),
-            })),
-          ]}
-        />
-      </FilterBar>
       <DocumentReadStatus read={state.list} retry={state.refresh} t={t} />
       <RecordGroup variant="list" hidden={!entries.length}>
         {entries.map((entry) => (
@@ -203,7 +242,7 @@ export function ArchiveList({
             }
             icon={FORMAT_ICONS[entry.format]}
             title={entry.title}
-            time={formatTimestamp(entry.createdAt, date)}
+            time={<RecordTime at={entry.createdAt} locale={locale} />}
             description={[
               draftLabel(entry),
               entry.title.toLowerCase().endsWith("." + entry.format)
@@ -216,11 +255,18 @@ export function ArchiveList({
           />
         ))}
       </RecordGroup>
-      {state.list?.value && !entries.length && (
+      {listed && !entries.length && (
         <EmptyState
-          title={t(
-            query || format !== ALL_FORMATS ? "list.noMatch" : "list.empty",
-          )}
+          icon={FileText}
+          size={listed.length ? "compact" : "comfortable"}
+          title={t(listed.length ? "list.noMatch" : "list.empty")}
+          action={
+            listed.length > 0 && (
+              <Button variant="tertiary" size="sm" onClick={filters.clear}>
+                {t("common.clearFilters")}
+              </Button>
+            )
+          }
         />
       )}
       <ArchivePaging state={state} page="list" first={first} t={t} />

@@ -168,19 +168,20 @@ export function RankedCatalogPickerExample({ variant, locale, observe }: LabExam
               render: (item) => ({ title: item.label, body: item.text }),
             }
       }
-      feedback={offline ? <Notice status="warning">{copy.offlineNotes}</Notice> : undefined}
-      actions={
+      feedback={
         offline ? (
-          <Button
-            size="sm"
-            variant="tertiary"
-            onClick={() => {
-              setOffline(false);
-              observe("retry", true);
+          <Notice
+            status="warning"
+            action={{
+              label: copy.retryRead,
+              onClick() {
+                setOffline(false);
+                observe("retry", true);
+              },
             }}
           >
-            {copy.retryRead}
-          </Button>
+            {copy.offlineNotes}
+          </Notice>
         ) : undefined
       }
       onOpenChange={(open) => observe("openChange", open)}
@@ -220,18 +221,13 @@ export function TooltipExample({ variant, locale, observe }: LabExampleProps) {
 
 export function PopoverExample({ variant, locale, observe }: LabExampleProps) {
   const copy = foundationMessages[locale];
-  const [open, setOpen] = useState(false);
   const [value, setValue] = useState(copy.draft);
-  const change = (next: boolean) => {
-    setOpen(next);
-    observe("openChange", next);
-  };
   return (
-    <Popover open={open} onOpenChange={change}>
+    <Popover onOpenChange={(open) => observe("openChange", open)}>
       <Button variant="outline">{copy.details}</Button>
       <Popover.Content placement={foundationPlacement(variant)} aria-label={copy.details}>
         <Popover.Dialog>
-          <div {...stylex.props(styles.stack, styles.popup)}>
+          <div {...stylex.props(styles.popup)}>
             <FormField label={copy.note}>
               <Input
                 value={value}
@@ -241,9 +237,6 @@ export function PopoverExample({ variant, locale, observe }: LabExampleProps) {
                 }}
               />
             </FormField>
-            <Button onClick={() => change(false)} variant="ghost">
-              {copy.close}
-            </Button>
           </div>
         </Popover.Dialog>
       </Popover.Content>

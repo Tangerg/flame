@@ -4,7 +4,6 @@ import {
   Button,
   Input,
   LatestButton,
-  ReaderDialog,
   ReadingList,
   RecordBody,
   RecordMeta,
@@ -98,33 +97,17 @@ export function ReadingListExample({ locale, variant, observe }: LabExampleProps
   );
 }
 
-export function LatestButtonExample({ locale, variant, observe }: LabExampleProps) {
+export function LatestButtonExample({ locale, variant }: LabExampleProps) {
   const copy = foundationMessages[locale];
   const entries = journal(copy.readerJournal);
-  const latest = entries.at(-1)!;
   const draftVisible = variant === views.inline.id;
-  const hasAction = variant === views.latestAction.id;
   const [reader, follow] = useReadingState();
-  const [open, setOpen] = useState(false);
-  const origin = useRef<HTMLButtonElement>(null);
   const draft = useRef<HTMLInputElement>(null);
   const jump = (
     <LatestButton
       reader={reader}
       label={copy.latestText}
-      inline={draftVisible || hasAction}
-      action={
-        hasAction
-          ? {
-              label: copy.openLatest,
-              open(trigger) {
-                origin.current = trigger;
-                setOpen(true);
-                observe("open", latest.time);
-              },
-            }
-          : undefined
-      }
+      inline={draftVisible}
       preserveFocus={(trigger) => trigger.ownerDocument.activeElement === draft.current}
     />
   );
@@ -139,25 +122,14 @@ export function LatestButtonExample({ locale, variant, observe }: LabExampleProp
           renderItem={note}
           onFollowChange={follow}
         />
-        {!draftVisible && !hasAction && jump}
+        {!draftVisible && jump}
       </div>
-      {hasAction && jump}
       {draftVisible && (
         <div {...stylex.props(styles.draft)}>
           <Input ref={draft} aria-label={copy.composeText} placeholder={copy.messagePrompt} />
           {jump}
         </div>
       )}
-      <ReaderDialog
-        open={open}
-        title={copy.readerTitle}
-        source={latest.time}
-        closeLabel={copy.close}
-        finalFocus={origin}
-        onClose={() => setOpen(false)}
-      >
-        {latest.body}
-      </ReaderDialog>
     </div>
   );
 }

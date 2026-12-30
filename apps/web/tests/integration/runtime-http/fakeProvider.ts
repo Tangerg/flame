@@ -8,6 +8,9 @@ export const liveMCPToolName = "http-e2e-stdio_ping";
 
 export const killedMCPToolName = "http-e2e-kill_ping";
 
+/** More steps than one page of history holds. */
+export const longTaskReads = 510;
+
 export const compactionCutpointMarker = "E2E_COMPACTION_CUTPOINT";
 
 export const compactionSummaryMarker = "E2E_COMPACTION_SUMMARY";
@@ -161,7 +164,7 @@ const SCRIPT: readonly ScriptRule[] = [
     when: (turn) =>
       said(turn, "E2E_LONG_TASK_READS") && turn.tools.has("read") && turn.toolResults === 0,
     reply: () => ({
-      tools: Array.from({ length: 60 }, () => ({
+      tools: Array.from({ length: longTaskReads }, () => ({
         name: "read",
         arguments: JSON.stringify({ path: "long-task.txt" }),
       })),

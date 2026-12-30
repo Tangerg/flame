@@ -204,6 +204,20 @@ export class ComposerDraft {
   get slashCommand() {
     return this.beforeEditor.length ? null : parseComposerSlashCommand(this.value);
   }
+  /** What it says, unless it holds more than text. */
+  get plainText(): string | undefined {
+    const texts: string[] = [];
+    for (const part of [...this.beforeEditor, this.value, ...this.afterEditor]) {
+      if (typeof part === "string") {
+        if (part) texts.push(part);
+      } else if (part.kind === "text") {
+        texts.push(part.text);
+      } else {
+        return undefined;
+      }
+    }
+    return texts.join("\n");
+  }
 
   private get attachments(): readonly ComposerAttachment[] {
     return [...this.beforeEditor, ...this.afterEditor];

@@ -4,6 +4,7 @@ import { clsx } from "clsx";
 import {
   useId,
   useLayoutEffect,
+  useRef,
   useState,
   type ComponentPropsWithoutRef,
   type ReactNode,
@@ -17,7 +18,7 @@ import { Disclosure } from "./disclosure";
 import { useClippedPath } from "./file-path";
 import { handoffFocus } from "./focus";
 import { Icon, type IconGlyph } from "./font-scale";
-import { Spinner } from "./spinner";
+import { selectionDurationMs, useMotionDisabled } from "./selection-motion";
 import { color, leading, motion, space, type } from "./tokens.stylex";
 import { Tooltip } from "./tooltip";
 import { toneInk } from "./tone-ink";
@@ -25,13 +26,41 @@ import { vocab } from "./vocabulary";
 
 const HEIGHT = "max(var(--control-height-md), var(--control-target-min))";
 const NARROW = "@container activity (width < 22rem)";
+const PLAIN = "@media (forced-colors: active)";
 
 export const activityLine = stylex.create({
   row: { minHeight: HEIGHT, lineHeight: leading.body },
-  openingText: {
+  // Prose takes at least the room of a line, so either can give way to the other in place.
+  text: {
     minHeight: HEIGHT,
     paddingBlock: `calc((${HEIGHT} - 1lh) / 2)`,
   },
+  // On what a line begins with, inside its trigger.
+  focusMark: {
+    position: "relative",
+    "::before": {
+      content: '""',
+      position: "absolute",
+      insetBlock: 0,
+      insetInlineStart: `calc(-1 * ${space.s1_5})`,
+      borderInlineStartWidth: "2px",
+      borderInlineStartStyle: "solid",
+      borderRadius: 999,
+      borderInlineStartColor: {
+        default: "var(--focus)",
+        "@media (forced-colors: active)": "Highlight",
+      },
+      opacity: {
+        default: "var(--activity-focus, 0)",
+        ":is([data-slot='activity-trigger']:focus-visible > *)": 1,
+      },
+    },
+  },
+});
+
+const passing = stylex.keyframes({
+  from: { backgroundPosition: "150% 0" },
+  to: { backgroundPosition: "-50% 0" },
 });
 
 const styles = stylex.create({
@@ -66,30 +95,13 @@ const styles = stylex.create({
     backgroundColor: "transparent",
   },
   mark: {
-    position: "relative",
     display: "grid",
     placeItems: "center",
     flexShrink: 0,
     height: "var(--icon-md, 16px)",
     width: "var(--icon-md, 16px)",
-    "::before": {
-      content: '""',
-      position: "absolute",
-      insetBlock: 0,
-      insetInlineStart: `calc(-1 * ${space.s1_5})`,
-      borderInlineStartWidth: "2px",
-      borderInlineStartStyle: "solid",
-      borderRadius: 999,
-      borderInlineStartColor: {
-        default: "var(--focus)",
-        "@media (forced-colors: active)": "Highlight",
-      },
-      opacity: {
-        default: "var(--activity-focus, 0)",
-        ":is([data-slot='activity-trigger']:focus-visible > *)": 1,
-      },
-    },
   },
+  place: { position: "relative", display: "flex", minWidth: 0 },
   words: {
     display: "flex",
     minWidth: 0,
@@ -103,6 +115,33 @@ const styles = stylex.create({
     minWidth: 0,
     alignItems: "center",
     gap: space.s2,
+  },
+  replaced: {
+    position: "absolute",
+    insetBlock: 0,
+    insetInlineStart: 0,
+    width: "max-content",
+    flexWrap: "nowrap",
+  },
+  // One light runs over all the words.
+  active: {
+    "--activity-detail": { default: "transparent", [PLAIN]: "CanvasText" },
+    "--path-folder": "var(--activity-detail)",
+    color: { default: "transparent", [PLAIN]: "CanvasText" },
+    backgroundImage: {
+      default: `linear-gradient(90deg, var(--activity-ink) 35%, ${color.foreground} 50%, var(--activity-ink) 65%)`,
+      [PLAIN]: "none",
+    },
+    backgroundSize: "200% 100%",
+    backgroundClip: "text",
+    animationName: passing,
+    animationDuration: "calc(2200ms * var(--motion-scale, 1))",
+    animationTimingFunction: "linear",
+    animationIterationCount: "infinite",
+  },
+  activeStill: {
+    "--activity-detail": color.foreground,
+    color: color.foreground,
   },
   phrase: { display: "flex", minWidth: 0, maxWidth: "100%" },
   verb: { flexShrink: 0, maxWidth: "60%" },
@@ -167,9 +206,11 @@ type Tone = "default" | "warning" | "danger";
 type FrameProps = Omit<ComponentPropsWithoutRef<"div">, "children">;
 
 interface Heading {
-  icon?: IconGlyph;
+  icon: IconGlyph;
   label: Text;
   detail?: Text;
+  /** It is going on. */
+  active?: boolean;
   status?: ReactNode;
   tone?: Tone;
   actions?: ReactNode;
@@ -185,21 +226,11 @@ export type ActivityLineProps = FrameProps &
     | { open?: never; onOpenChange?: never }
   );
 
-export interface ActivityGroupProps {
-  icon: IconGlyph;
-  label: string;
-  status?: ReactNode;
-  closedProps?: FrameProps;
-  autoOpen?: boolean;
-  reveal?: boolean;
-  children: ReactNode;
-}
-
 export interface ActivityLinkProps extends FrameProps {
   icon: IconGlyph;
   label: string;
-  name: string;
   note?: string;
+  active?: boolean;
   status?: ReactNode;
   current?: boolean;
   actions?: ReactNode;
@@ -226,10 +257,162 @@ function leaveToLine(controls: HTMLElement | null) {
 
 type Destination = Pick<ActivityLinkProps, "current" | "note" | "onOpen">;
 
+type Words = Pick<Heading, "label" | "detail" | "active" | "status" | "tone">;
+
+/**
+ * Writes words from their start. Those that they replace stand until they are written over, so
+ * that a line at work is never empty, and what follows them glides to the new end.
+ */
+function write(
+  words: HTMLElement,
+  replaced: HTMLElement | null,
+  onEnd: () => void,
+) {
+  const place = words.parentElement!;
+  const to = words.getBoundingClientRect().width;
+  let from = to;
+  if (replaced) {
+    // They can have been cut short, so ask what the line has room for.
+    place.style.width = `${replaced.getBoundingClientRect().width}px`;
+    from = place.getBoundingClientRect().width;
+    place.style.width = "";
+  }
+  const across = Math.max(from, to);
+  const edge = 24;
+  const timing = {
+    duration: selectionDurationMs(),
+    easing: getComputedStyle(words).getPropertyValue("--ease-state").trim(),
+  };
+  const front = (behind: string, ahead: string) => {
+    const image = `linear-gradient(90deg, ${behind} ${across}px, ${ahead} ${across + edge}px)`;
+    const size = `${across * 2 + edge}px 100%`;
+    return {
+      maskImage: [image, image],
+      maskSize: [size, size],
+      maskPosition: [`${-across - edge}px 0`, "0 0"],
+    };
+  };
+  const before = `${from}px`;
+  const after = `${to}px`;
+  const animations = [
+    words.animate(
+      {
+        ...front("#000", "transparent"),
+        width: [after, after],
+        flexShrink: ["0", "0"],
+      },
+      timing,
+    ),
+  ];
+  if (replaced) {
+    animations.push(
+      replaced.animate(
+        {
+          ...front("transparent", "#000"),
+          width: [before, before],
+          clipPath: ["inset(0)", `inset(0 ${Math.max(0, from - to)}px 0 0)`],
+        },
+        { ...timing, fill: "forwards" },
+      ),
+      place.animate({ width: [before, after] }, timing),
+    );
+  }
+  animations[0]!.onfinish = onEnd;
+  return () => {
+    for (const animation of animations) {
+      animation.cancel();
+    }
+  };
+}
+
+function useWriting(line: string, words: Words) {
+  const still = useMotionDisabled();
+  const wordsRef = useRef<HTMLSpanElement>(null);
+  const replacedRef = useRef<HTMLSpanElement>(null);
+  const shown = useRef(words);
+  useLayoutEffect(() => {
+    shown.current = words;
+  });
+  const [writing, setWriting] = useState<{
+    line: string;
+    // They came in just now, on a line at work or in place of others.
+    isWritten: boolean;
+    replaced?: { line: string; words: Words };
+  }>({ line, isWritten: !!words.active });
+  if (writing.line !== line) {
+    setWriting({
+      line,
+      isWritten: true,
+      replaced: { line: writing.line, words: shown.current },
+    });
+  }
+  const { isWritten, replaced } = writing;
+  useLayoutEffect(() => {
+    if (!isWritten || still) return;
+    return write(wordsRef.current!, replacedRef.current, () =>
+      setWriting({ line, isWritten }),
+    );
+  }, [line, isWritten, still]);
+  return { wordsRef, replacedRef, replaced: still ? undefined : replaced };
+}
+
+// Lines that take over from one another keep the light moving evenly.
+function inStep(words: HTMLElement | null) {
+  for (const light of words?.getAnimations() ?? []) {
+    light.startTime = 0;
+  }
+}
+
+function LineWords({
+  label,
+  detail,
+  active,
+  status,
+  tone = "default",
+  wrap,
+  pathRef,
+}: Words & { wrap?: boolean; pathRef?: Ref<HTMLSpanElement> }) {
+  const still = useMotionDisabled();
+  return (
+    <>
+      <span
+        ref={active && !still ? inStep : undefined}
+        data-active={active || undefined}
+        {...stylex.props(
+          styles.subject,
+          active && (still ? styles.activeStill : styles.active),
+        )}
+      >
+        <span
+          data-slot="activity-label"
+          {...stylex.props(styles.phrase, !!detail && styles.verb)}
+        >
+          <ActivityText value={label} styles={styles.full} wrap={wrap} />
+        </span>
+        {detail && (
+          <span
+            {...stylex.props(styles.phrase, !pathOf(detail) && styles.detail)}
+          >
+            <ActivityText value={detail} ref={pathRef} styles={styles.full} />
+          </span>
+        )}
+      </span>
+      {status != null && (
+        <span
+          {...stylex.props(styles.status, tone !== "default" && toneInk[tone])}
+        >
+          {status}
+        </span>
+      )}
+    </>
+  );
+}
+
 function ActivityHeader({
   icon,
   label,
   detail,
+  active = false,
   status,
   actions,
   tone = "default",
@@ -245,48 +428,36 @@ function ActivityHeader({
   const full = [text(label), detail && text(detail), link?.note]
     .filter(Boolean)
     .join(" ");
+  const line = [text(label), detail && text(detail)].join(" ");
+  const heading = { label, detail, active, status, tone };
+  const { wordsRef, replacedRef, replaced } = useWriting(line, heading);
   const words = (
     <>
       <span
         aria-hidden
         data-slot="activity-mark"
-        {...stylex.props(styles.mark, toneInk[tone])}
+        {...stylex.props(styles.mark, activityLine.focusMark, toneInk[tone])}
       >
-        {icon ? <Icon glyph={icon} /> : <Spinner size="sm" color="current" />}
+        <Icon glyph={icon} />
       </span>
-      <span {...stylex.props(styles.words)}>
-        <span {...stylex.props(styles.subject)}>
+      <span {...stylex.props(styles.place)}>
+        {replaced && (
           <span
-            data-slot="activity-label"
-            {...stylex.props(styles.phrase, !!detail && styles.verb)}
+            key={replaced.line}
+            ref={replacedRef}
+            aria-hidden
+            {...stylex.props(styles.words, styles.replaced)}
           >
-            <ActivityText
-              value={label}
-              styles={styles.full}
-              wrap={expanded && !pathOf(detail)}
-            />
-          </span>
-          {detail && (
-            <span
-              {...stylex.props(
-                styles.phrase,
-                !link && !pathOf(detail) && styles.detail,
-              )}
-            >
-              <ActivityText value={detail} ref={pathRef} styles={styles.full} />
-            </span>
-          )}
-        </span>
-        {status != null && (
-          <span
-            {...stylex.props(
-              styles.status,
-              tone !== "default" && toneInk[tone],
-            )}
-          >
-            {status}
+            <LineWords {...replaced.words} />
           </span>
         )}
+        <span key={line} ref={wordsRef} {...stylex.props(styles.words)}>
+          <LineWords
+            {...heading}
+            wrap={expanded && !pathOf(detail)}
+            pathRef={pathRef}
+          />
+        </span>
       </span>
       {link ? (
         <>
@@ -385,6 +556,7 @@ export function ActivityLine({
   icon,
   label,
   detail,
+  active,
   tone = "default",
   status,
   actions,
@@ -418,6 +590,7 @@ export function ActivityLine({
         icon={icon}
         label={label}
         detail={detail}
+        active={active}
         tone={tone}
         status={status}
         actions={actions}
@@ -452,39 +625,11 @@ export function ActivityLine({
   );
 }
 
-export function ActivityGroup({
-  icon,
-  label,
-  status,
-  closedProps,
-  autoOpen = false,
-  reveal = false,
-  children,
-}: ActivityGroupProps) {
-  const [pinned, setPinned] = useState<boolean>();
-  useLayoutEffect(() => {
-    if (reveal) setPinned(true);
-  }, [reveal]);
-  const open = reveal || (pinned ?? autoOpen);
-  return (
-    <ActivityLine
-      {...(!open && closedProps)}
-      icon={icon}
-      label={label}
-      status={open ? undefined : status}
-      open={open}
-      onOpenChange={setPinned}
-    >
-      <div onFocusCapture={() => setPinned(true)}>{children}</div>
-    </ActivityLine>
-  );
-}
-
 export function ActivityLink({
   icon,
   label,
-  name,
   note,
+  active,
   current,
   actions,
   status,
@@ -500,7 +645,7 @@ export function ActivityLink({
       <ActivityHeader
         icon={icon}
         label={label}
-        detail={name}
+        active={active}
         status={status}
         actions={actions}
         link={{ note, current, onOpen }}

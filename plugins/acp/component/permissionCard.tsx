@@ -1,10 +1,10 @@
-import { useCallback, useState, type RefObject } from "react";
+import { useCallback, type RefObject } from "react";
 import { codeLabels, type Translate } from "@flame/component-sdk";
 import {
   SourceDetails,
-  CodeBlock,
   FileEdit,
   handoffFocus,
+  LiteralBlock,
   Notice,
   DecisionBar,
   RequestCard,
@@ -115,7 +115,6 @@ export function PermissionCard({
   onAnswer(option: Option): void;
   t: Translate;
 }) {
-  const [chosen, setChosen] = useState<string>();
   const command = commandOf(tool, input);
   const answers = options.toSorted(
     (left, right) => ORDER.indexOf(left.kind) - ORDER.indexOf(right.kind),
@@ -139,6 +138,7 @@ export function PermissionCard({
       ref={attach}
       question={question}
       note={others > 0 ? t("ask.others", { count: others }) : undefined}
+      pendingLabel={isSending ? t("common.loading") : undefined}
       answers={answers.map((option, index) => (
         <DecisionBar.Action
           key={option.id}
@@ -147,12 +147,8 @@ export function PermissionCard({
               ? "primary"
               : "tertiary"
           }
-          disabled={isHeld || isSending}
-          isPending={isSending && chosen === option.id}
-          onClick={() => {
-            setChosen(option.id);
-            onAnswer(option);
-          }}
+          disabled={isHeld && !isSending}
+          onClick={() => onAnswer(option)}
         >
           {nameOf(option, t)}
         </DecisionBar.Action>
@@ -160,9 +156,7 @@ export function PermissionCard({
     >
       {truncated && <Notice status="warning">{t("ask.truncated")}</Notice>}
       {command !== undefined && (
-        <CodeBlock label={t("ask.command")} language="bash" labels={labels}>
-          {command}
-        </CodeBlock>
+        <LiteralBlock label={t("ask.command")} text={command} />
       )}
       {changes.map(({ path, before, after }) => (
         <FileEdit
@@ -186,9 +180,7 @@ export function PermissionCard({
             {input}
           </SourceDetails>
         ) : (
-          <CodeBlock label={t("ask.arguments")} language="json" labels={labels}>
-            {input}
-          </CodeBlock>
+          <LiteralBlock label={t("ask.arguments")} text={input} />
         ))}
     </RequestCard>
   );

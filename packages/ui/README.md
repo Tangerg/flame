@@ -38,6 +38,12 @@ Hosts compiling StyleX select the `stylex` condition for shared and local styles
 in the same transform. Both can read `@flame/ui/tokens.stylex`. Portable
 components use its variable groups in inline styles.
 
+StyleX drops the shorthands `all`, `animation`, `background` and those of the
+borders without a word. Write `animationName`, `backgroundColor` or
+`borderBlockStartWidth` instead. An `animationName` also replaces the
+animation of a component that has one, such as a `Spinner`, so give it to an
+element around the component.
+
 ## Name a control
 
 A control is one element. Its `FormField` names it, describes it and marks it
@@ -225,8 +231,8 @@ promise settles.
 | Show how things stand without leaving the page       | `Glance` with `GlanceSection` and `GlanceRow`                                                         | What each row says, where it leads and what can be done from it                         |
 | Follow a text that grows at its end                  | `ReadingList` with a `LatestButton`                                                                   | The lines, and whether the reader is at the end                                         |
 | Look back on what happened                           | `DaySections` with `RecordEntry` or `RecordDisclosure`                                                | The records in their order and how earlier ones are reached                             |
-| Read one item's activity                             | `EventHistory`                                                                                       | Events in reading order, each with optional text, a destination or expandable detail     |
-| Show when a record changed                           | `RecordTime`                                                                                         | An ISO timestamp, locale and the precision the reader needs                              |
+| Read one item's activity                             | `EventHistory`                                                                                        | Events in reading order, each with optional text, a destination or expandable detail    |
+| Show when a record changed                           | `RecordTime`                                                                                          | An ISO timestamp, locale and the precision the reader needs                             |
 | Edit numbers by row and column                       | `NumberMatrix` with `useNumberMatrix`                                                                 | The initial values, names, label limits and where to apply the edit                     |
 | Expand a table while reading                         | `TableReader`                                                                                         | Table markup, source text, labels and navigation                                        |
 | Copy a reading with its context                      | `Readout`                                                                                             | Formatted figures, units, comparison or sentence parts                                  |
@@ -245,7 +251,7 @@ promise settles.
 | Pick document pages for review                       | `PageChecklist` with `usePageChecklist` and `PageChecklist.Summary`                                   | Current page, reviewed pages, selection and navigation labels                           |
 | Find a page during review                            | `PageOverview` beside `PageStepper`                                                                   | Current page, page count and separate sets for human reviews and draft selections       |
 | Read and edit a spreadsheet                          | `CellGrid` with `useCellGrid`                                                                         | Grid size, cell values, locks and edit commands                                         |
-| Move to a spreadsheet cell or range                  | `CellJump` next to the sheet switcher                                                                 | Selected address, labels and the workbook's navigation rules                            |
+| Move to a spreadsheet cell or range                  | `CellJump` as the grid's `address`                                                                    | Selected address, labels and the workbook's navigation rules                            |
 | Move through a long reading                          | `JumpRail` in the reading margin                                                                      | Stable marks, current location, preview text and jump                                   |
 | Jump to related locations                            | `LocationLinks` for named places such as affected cells                                               | Stable IDs, visible names, a group label and where to move focus                        |
 | Jump to specific pages                               | `PageLinks`, or `pageRanges` for a read-only list                                                     | One-based pages, locale, accessible labels and where to open the page                   |
@@ -307,13 +313,17 @@ choices. Each option has a `value`, a `label` and an optional `description`.
 A short `note` beside its label is also read with the description. For a
 richer row supply `content` and keep the text for its accessible name and
 description. Rows extend into the surrounding gutter to align the marks
-with the text. Set `bleed={false}` in an unpadded surface or grid cell.
+with the text.
 
-Use `numbered` for a single choice with shortcuts 1 through 9. A disabled
-option keeps its place and cannot be selected. Use `pending` to hold the
-selection while a change is in flight and `busy` to identify the option
-concerned. `selectedRef` points to the first selected key's button. With
-`autoFocus` the selected button or the first enabled option starts focused.
+Supply `own` when the reader may answer in their own words instead. It adds
+one more row with a field for them.
+
+Use `numbered` for a single choice with shortcuts 1 through 9. Its `handle`
+can `pick()` a number typed elsewhere. A disabled option keeps its place and
+cannot be selected. Use `pending` to hold the selection while a change is in
+flight and `busy` to identify the option concerned. `selectedRef` points to
+the first selected key's button. With `autoFocus` the selected button or the
+first enabled option starts focused.
 
 Use `RevisionChoice` for a field changed in both a draft and its saved
 version. Give each option its action and full text. Similar versions
@@ -417,7 +427,11 @@ that keeps valid changes on blur, check `refusedControl(editor)` before saving
 the draft. Focus that control if the reader still has a value to correct.
 
 A view has one `primary` action. Its others are `tertiary`, or `ghost` in a
-toolbar or a row.
+toolbar or a row. At either end of such a row the label of a `ghost` control
+stands on the edge of the text, and only its fill reaches past it. A row of
+your own asks for this with `--ghost-hang` for its start and
+`--ghost-hang-end` for its end. It holds for its direct children, so an element
+in between passes it on with `inherit`.
 
 Show what came of a command where it was sent. A refusal about one field is
 that field's `error`; move focus there. Anything else is a `Notice` at the
@@ -434,13 +448,14 @@ row that held it. This only moves focus if it is still on the action.
 
 Put a `NoticeTray` above an editor for updates that can wait while the user
 types. Keep each `Item` to one message and at most one action. Use `pending`
-while reconnecting. All messages are polite and describe their own action.
-For several recoveries, give `List` stable IDs and mark only the active
-action pending. A `Row` can hold related controls with their own semantics.
-Let `shown` fold it away. The tray takes focus when a focused row leaves
-and yields it to `finalFocus` or the enclosing region when empty. Use
-`onFocusExit` on an `Item` or `Row` to return directly to the editor
-when the focused notice closes.
+while reconnecting. All messages are polite and describe their own action. For
+several recoveries, give `List` stable IDs and mark only the active action
+pending. A `Row` can hold related controls with their own semantics. Let
+`shown` fold it away, or use `Fold` for the rows of an `AnimatePresence` of
+your own. The tray takes focus when a focused row leaves and yields it to
+`finalFocus` or the enclosing region when empty. Use `onFocusExit` on an
+`Item` or `Row` to return directly to the editor when the focused notice
+closes.
 
 Pass `AsyncContent` an `undefined` value until the first read completes. Set
 `loading` to the placeholder that fits the content, such as `SkeletonList` or
@@ -462,6 +477,11 @@ type scale. When fields in a row arrive at different times, use
 announces one loading label and keeps its shapes out of the tab order.
 
 ## Dialogs
+
+A dialog opens in the middle of the window. From the first press or key inside
+it, its top edge stays in place and only the lower one follows the content,
+until there is no more room below. Put what comes and goes under the control
+that changes it.
 
 Use `ContentDialog` when the content owns its controls, including a form
 supplied by an extension. Pass a `trigger` for a button in place, or `open`
@@ -526,8 +546,10 @@ button replaces the consequence with `invalidated` and prevents confirmation.
 Confirming closes the dialog and starts the command. The caller owns the
 result and can mark the trigger `isPending` until it arrives.
 
-Use `ConfirmDialog` directly when a menu opens it, when the trigger goes
-away, or when a failure and retry belong in the dialog.
+When the command sits in a menu, `useActionConfirmation` asks in the same way.
+Pass its `open` to the item's `onAfterClose` and render its `dialog` beside the
+menu. Use `ConfirmDialog` directly when the trigger goes away, or when a failure
+and retry belong in the dialog.
 
 `ConfirmDialog` asks before a command that cannot be taken back. Name the
 record in the title and the command on its button, and say what it leads to.
@@ -541,7 +563,8 @@ Render either one only while it is open, inside a `DialogPresence`. It keeps
 what the dialog showed last while the dialog leaves. Focus then returns to the
 control that opened it. When a menu item opened it, or the command takes the
 record away, `useFocusReturn` names the control and falls back to the next
-record. A record that moved out of sight meanwhile is scrolled back into it.
+record, then to the body of the panel. A record that moved out of sight
+meanwhile is scrolled back into it.
 A dialog that gives way to the next one reports its close too, so `onClose`
 drops only the task it was opened for.
 
@@ -555,6 +578,10 @@ before them, in `lists`. Choices that narrow the list are its children and take
 the next line. Those rarely used go in a `FilterMenu`, whose `label` says how
 many apply. Use `ChoiceMenu.Group` for mutually exclusive options and
 `FilterMenu.Toggle` for an independent filter.
+
+A page with nothing on it yet shows an `EmptyState` with the icon of the page.
+Where a search or filter leaves nothing, make it `compact` and offer to clear
+them. A part of a page that has nothing to show stays out of sight.
 
 Use `ContextBar` to keep the current location, branch or other context
 beside the actions that depend on it. An `Item` with a distinct `fullValue`
@@ -632,10 +659,10 @@ Use `SplitButton` for a usual action with alternatives. Supply `menu` for
 a short list of actions, or `picker` when choosing needs its own dialog.
 With no alternatives, only the main action appears. Set `pending` to `"primary"`
 or `"menu"` to mark the choice that is running and block both buttons. A menu
-returns focus to its trigger only if another control has not taken it.
-For paged searches,
-place the controls in the `footer` of `SearchOverlay`. Its `query.ref` can
-receive focus after changing pages.
+returns focus to its trigger only if another control has not taken it. At the
+foot of a page set `menuPlacement` to `"top end"`. For paged searches, place
+the controls in the `footer` of `SearchOverlay`. Its `query.ref` can receive
+focus after changing pages.
 
 Use `SuggestionPopup` when typing inside an existing editor offers a
 completion. The editor owns the query, keyboard, composition and insertion.
@@ -707,7 +734,7 @@ directory of the suffix when names match. Give the full path to the row's
 the most room. Use `inspect` in a toolbar to make a clipped path focusable
 and reveal it in a tooltip. Inside another button use the compact form and
 `useClippedPath` to show the rest on expansion. Use `wrap` for the full path
-in prose or `code` in a review.
+in prose or a review.
 
 Use `SessionResult` in search and session pickers. Pass the short workspace
 name and the full path together. When two titles in one folder match, set
@@ -808,9 +835,10 @@ Use `PaneSplit` for two adjacent work areas with a shared resize handle.
 Give each `PaneSplit.Pane` a stable id. Numeric sizes are pixels, percentages
 use strings. A collapsed pane stays mounted and inert. Omit a pane when its
 content moves elsewhere, or set `resizeLabel` to null while covered.
-Read the saved proportions once with `defaultLayout`. Store only
-`onLayoutCommit` values. `onLayoutChange` also reports temporary sizes as
-the window changes, for positioning content during transitions.
+Read the saved proportions once with `defaultLayout` and store the values
+of `onLayoutCommit`. A pane slides open and shut while its content keeps the
+width it has when open. Set `--pane-duration` and `--pane-ease` around the
+split to match a slower movement beside it.
 
 Use `SplitView` when one of the open views can stay beside another.
 Keep `active` and the optional `beside` in a single `SplitSelection`.
@@ -877,11 +905,15 @@ Give its flex column a bounded height so the list has a viewport.
 It keeps the list behind the record, shows the record's name, its commands and
 the way back in one bar, and returns the focus to the row. The record takes the
 focus when `initialFocus` is absent, hidden or disabled. Otherwise the
-chosen control takes focus. The commands go in
-`RecordActions`, inside whichever part of the record knows them. Use
-`placement="footer"` for draft actions that must stay in reach as the body
-scrolls. Mount these actions only while there is a draft to act on. Put notices
-that concern both into `feedback`. When the record leaves its list while it is
+chosen control takes focus. A record can take a while to appear, and comes back
+with its session. A reader at work elsewhere by then keeps the focus. Use
+`bringFocus` for the same rule inside the record, such as for the passage that a
+link names.
+
+The commands go in `RecordActions`, inside whichever part of the record knows
+them. Use `placement="footer"` for draft actions that must stay in reach as the
+body scrolls. Mount these actions only while there is a draft to act on. Put
+notices that concern both into `feedback`. When the record leaves its list while it is
 read, keep showing it, say so, and take its commands away. Name each part of a
 record that has several with the `view` of what is `opened`. A structured
 `heading` such as `DiffFileHeader` can stand in for the visible title.
@@ -897,10 +929,10 @@ Escape clears the choice before leaving the record.
 
 Give an openable record a `RecordEntry`. Its `onOpen` receives the button
 to pass as `opened.row`. Use `RecordButton` directly when the row needs
-a custom body. For a record opened from a link, supply a `recordId` matching
-`opened.id`. Set `listPending` while the first page is loading. Returning to
-the list then focuses the matching row when it arrives, provided the reader
-has kept focus on the list. Pass the actual `row` when opening from the list
+a custom body. For a record opened from a link or just created, supply a
+`recordId` matching `opened.id`. Set `listPending` while the list is loading.
+Returning to the list then focuses the matching row when it arrives, provided
+the reader has kept focus on the list. Pass the actual `row` when opening from the list
 so a neighboring record can take over if that row disappears. A matching
 `recordId` also finds a record that moved to another group. For a button
 in the list controls, pass its ref as `row`. Those controls mount again when
@@ -1070,29 +1102,30 @@ reads as a detail of it, so what is rarely needed can wait there.
 `Conversation` fills an `edgeToEdge` panel with a talk over the dock where its
 reader answers. The `Transcript` opens at its end and follows what comes until
 the reader goes up. Its `partOf` tells a message of the reader, a reply and an
-activity apart, which spaces them. Show a message as a `SentMessage`, a reply as
-`Markdown` and an activity as an `ActivityLine`. An activity without an `icon`
-is going on. Its `status` says only what is out of the ordinary. What the talk
-led to, such as the changed files, takes its place through `instead` and leaves
-it where it was.
+activity apart, which spaces them. Show a message as a `SentMessage`, a reply
+as `Markdown` and an activity as an `ActivityLine`. An `active` one is going
+on. Its `status` says only what is out of the ordinary. What the talk led to,
+such as the changed files, takes its place through `instead` and leaves it
+where it was.
 
 An `ActivityLine` takes a short label and an optional detail. Either may be
 text or an `ActivityValue` with `kind` set to `path`, `machine` or `prose`.
 Use `ActivityText` to present the same values elsewhere. The line adds a
-disclosure only when it has children. A clipped path appears in full above
-the opened result. Pass `open` and `onOpenChange` together when a transcript
-owns the expanded items. Place independent controls in `actions` and an
-action failure in `notice`, so either remains reachable while collapsed.
+disclosure only when it has children. A clipped path appears in full above the
+opened result. Pass `open` and `onOpenChange` together when a transcript owns
+the expanded items. Place independent controls in `actions` and an action
+failure in `notice`, so either remains reachable while collapsed. One `active`
+line can go through several steps. Change its words and icon in place and the
+new words are written over the last ones.
 
-Use `ActivityGroup` when several steps share a summary. The group follows
-`autoOpen` until the reader toggles the group or focuses a step. Set `reveal`
-while locating a particular step. Its group stays open afterwards. A closed
-group keeps its opened steps and hides them from focus and assistive technology.
-Pass `closedProps` when the summary takes the place of a hidden step as a
-focus destination. The step regains that role when the group opens.
-Use `ActivityLink` for work with a separate view. Its `onOpen` receives the
-button that should regain focus when that view closes. `actionVisibility.shown`
-on a secondary control reveals it on hover, keyboard focus and touch.
+Put the steps behind an answer into an `ActivityFold` with a `label` that says
+what they came to. Several folds can share the line of the first. Steps that
+close stand still while what follows them moves up. Set `reveal` to open them
+at once for a passage that is about to be shown, and `searchable` to keep
+closed steps where a search finds them. Use `ActivityLink` for work with a
+separate view. Its `onOpen` receives the button that should regain focus when
+that view closes. `actionVisibility.shown` on a secondary control reveals it
+on hover, keyboard focus and touch.
 
 Give `SentMessage` the full text and translated `labels` for opening and
 closing long messages. A short `preview` can stand in for the text until it
@@ -1182,8 +1215,11 @@ A `MessageField` includes `DraftActions`. For a custom editor, pass
 focus back in the editor. A `dialogIcon` means the next step is a choice
 in a dialog. Use `descriptionId` to point to a reason sending is blocked.
 While work is running, provide `stop`. Its optional `followUp` gives the
-send command a short visible label and a full name for adding to the current
-work. The stop button stays separate. Switching actions retires the old
+send command a visible label for adding to the current work, and a
+`shortLabel` when the full name is too long to show. Set `isAside` when the
+work waits for something else first, such as an answer, and `isQueued` once
+the text was sent and waits for its turn. Pressing it again takes it back.
+The stop button stays separate. Switching actions retires the old
 button so a press cannot carry over to the new one.
 
 The dock holds what waits for the reader over a `MessageField`. A `Notice`
@@ -1191,11 +1227,15 @@ directly in the dock shares its background and keeps its action alongside
 the message when space permits. The next message can be written at any time.
 Use `isHeld` while it cannot be sent.
 
-A `RequestCard` keeps its question and answers in view while the subject scrolls.
-Code always wraps so that the whole command can be read before allowing it.
-Its answers sit in a `DecisionBar`. Use `DecisionBar.Action` for each answer,
-with the primary action last. Use `isPending` on the chosen answer or
-`pendingLabel` on the card for a shared progress indicator.
+A `RequestCard` stands on the field it holds up, on the same raised face. It
+keeps its question and answers in view while the subject scrolls. Code always
+wraps so that the whole command can be read before allowing it. Say what a
+request is for in `description`, one quiet line under the question. Use
+`leading` for what can be done with the subject itself. Its answers sit in a
+`DecisionBar`. Use `DecisionBar.Action` for each answer, with the primary
+action last. Set `pendingLabel` while an answer is on its way. The card keeps
+its look, takes no other answer and shows progress only when the wait is long
+enough to notice. Pass `focusAnswer` when the answer is written elsewhere.
 
 For an inline decision outside a request, use `DecisionBar` directly. Put scope,
 progress or an edit command in `leading`. Keep the answers together, including
@@ -1203,13 +1243,14 @@ any `SplitButton`. A double click cannot apply its second click to the next
 decision. The caller owns which actions are allowed and what needs review.
 Use `FormActions` for ordinary form submissions.
 
-Pass `disclosure` for a question that starts folded. Escape returns to its
-heading and keeps the draft. Reopening the same question resumes editing at
-the caret or selection left in a text field. Its optional ref can `open()` the
-question from elsewhere. For several questions supply `progress` with a
-zero-based index and a different `questionId` per prompt. Use that ID to
-label the controls. Returning to a question focuses its choice or the
-first available field.
+Pass `isFoldable` when the reader may have to look elsewhere before answering.
+Escape then folds the card down to its question and keeps the draft. Reopening
+the same question resumes editing at the caret or selection left in a text
+field. Its `handle` can `open()` it from elsewhere. `onEscape` gives the key
+another meaning on a card that stays open. For several questions supply
+`progress` with a zero-based index and a different `questionId` per prompt.
+Use that ID to label the controls. Returning to a question focuses its choice
+or the first available field.
 
 ## Tables
 
@@ -1278,7 +1319,8 @@ Use `cellBounds`, `cellInRange` and `cellAddress` for related actions.
 Keep sorting and row commands in `Table`, and small chart inputs with
 separate fields in `NumberMatrix`.
 
-`CellJump` shows the current selection. Keep the address being typed in its
+`CellJump` shows the current selection. Pass it to `CellGrid` as `address`, so
+it stands before the contents field. Keep the address being typed in its
 popover until the reader submits it. The workbook resolves sheet names and
 ranges in `onJump`. Return a field error for an unknown destination. On
 success, select the cells and focus the grid. Escape restores the previous
@@ -1420,13 +1462,12 @@ Patches default to unwrapped lines. Only an overflowing block joins the
 tab order. Its label names the scrollable region. Inside a focused reader,
 Select All selects that value. Copying a whole value keeps its final newline.
 
-Use `LiteralChange` for a proposed command or exact replacement. Give it
-the complete original and revised values. Omitting `revised` keeps only the
-original visible while an editor supplies the replacement. An empty string
-means deletion. Each value scrolls independently so the proposed text
-remains visible below a long original. In a bounded comparison, set
-`--literal-max-height` on the parent to limit each block or pair of values.
-Short values take only the space they need.
+Use `LiteralChange` for a proposed command or exact replacement. Give it the
+complete original and revised values. An empty string means deletion. Each
+value scrolls independently so the proposed text remains visible below a long
+original. In a bounded comparison, set `--literal-max-height` on the parent to
+limit each block or pair of values. Short values take only the space they
+need.
 
 `TextDiff` computes a word comparison in the reader's locale. When most
 words on both sides change, it shows the two versions on separate lines. For code it
@@ -1497,44 +1538,49 @@ Set `edgeToEdge` for content that scrolls itself and fills to the edge, such as
 a review. Its text starts at `layout.edgeGutter`, in line with other panels.
 Where such content alternates with a page, give the page
 `edgeToEdge="controls"`, so that the controls keep their place. An `EmptyState`
-in place of such content stands in a `PanelCenter`.
+in place of such content stands in a `PanelCenter`. What the host shows in place
+of the panel itself, while it loads or after it failed, goes in a
+`PanelStandIn` to keep the same column.
 
-[ReadingList](src/reading-list.tsx) delegates virtualization, anchor correction
-and end following to Legend. Use its handle for navigation. Stable keys let
-the list retain selected rows and rows with focus, composition or open portals.
-While `renderAll` makes every row available to a search, keep the list
-mounted. Both directions of the switch preserve the visible row and its
-nested `ScrollFrame` positions, even when the search is reopened before
-the first measurement. Keep disclosure state that should
-survive virtualization with the owner of the rows.
-User scrolling releases automatic reveal. An expanded disclosure keeps
-its focused trigger and as much of its content as fits in view. A focused
-invalid field stays visible with its feedback when both fit.
-`maintainScrollAtEndThreshold` is a fraction of viewport height.
-Zero follows only at the edge.
-When the list itself has focus, Home and End jump to the ends of the list.
-Editors inside it keep their own keys.
+[ReadingList](src/reading-list.tsx) delegates virtualization, anchor
+correction and end following to Legend. Use its handle for navigation. Stable
+keys let the list retain selected rows and rows with focus, composition or
+open portals. While `renderAll` makes every row available to a search, keep
+the list mounted. Both directions of the switch preserve the visible row and
+its nested `ScrollFrame` positions, even when the search is reopened before
+the first measurement. Keep disclosure state that should survive
+virtualization with the owner of the rows. User scrolling releases automatic
+reveal. An expanded disclosure keeps its focused trigger and as much of its
+content as fits in view. A focused invalid field stays visible with its
+feedback when both fit. When the list itself has focus, Home and End jump to
+the ends of the list. Editors inside it keep their own keys.
 
-`useReadingState()` returns a reader and a callback for `onFollowChange`.
-Pass the reader to `LatestButton`. The button appears once the reader has
-moved away from the end. A short jump glides only when the last row is
-measured and the reader allows motion. Use `isInstant` for fast output
-that can outpace a glide. Place the button over the list in a positioned
-container or pass `inline` in a footer. Supply `preserveFocus` for a pointer
-jump from an active editor. An `action` with a visible label can open a
-pending item and receives the button to restore focus to on close.
-Use `readingViewport(list)` to reach the scroller from outside the list.
-It returns null while a reader is unbound.
+`maintainScrollAtEndThreshold` is a fraction of viewport height. Zero follows
+only at the edge. Mark an item that the reader just added with `isOwn`. The
+list takes them to it from wherever they were and holds it at the top, over a
+space for what follows. Mark a text with `keepsStart` to stop following it
+before its first line leaves the view.
 
-Use `data-reading-focus="passage"` for text that grows in place. A reader
-who can still see the passage keeps their place as more lines appear.
-Use `data-reading-focus="group"` for an inline form whose controls need to
-stay together while editing. When the form exceeds the available height,
-the list follows the focused control and its validation feedback.
-Use `data-reading-focus="follow"` on the status that replaces the form.
-Focus on the status preserves automatic scrolling until it leaves the
-viewport, when focus returns to the reader. Focusing a control inside
-the status pauses following as usual.
+Use `onStartReached` to read earlier rows. It runs when the first row is less
+than a view away. Rows put before it leave the reader in place as long as the
+`header` keeps its height and the first row its margins. Wrap what comes in at
+the end of a row in `Unfold`, so the list glides along instead of making room
+at once.
+
+`useReadingState()` returns a reader and a callback for `onFollowChange`. Pass
+the reader to `LatestButton`. The button appears once the reader has moved
+away from the end. It glides over up to two views and goes at once from
+farther away, with reduced motion or with `isInstant`, for fast output that
+can outpace a glide. Place the button over the list in a positioned container
+or pass `inline` in a footer. Supply `preserveFocus` for a pointer jump from
+an active editor. Use `readingViewport(list)` to reach the scroller from
+outside the list. It returns null while a reader is unbound.
+
+Use `data-reading-focus="passage"` for text that grows in place. A reader who
+can still see the passage keeps their place as more lines appear. Use
+`data-reading-focus="group"` for an inline form whose controls need to stay
+together while editing. When the form exceeds the available height, the list
+follows the focused control and its validation feedback.
 
 Use `useAsyncImage(source, read, signal)` when a picture needs to be read
 first. Keep both the source and the reader stable until the picture changes.
@@ -1651,8 +1697,9 @@ Escape discards it and leaving the field applies it without pulling
 focus back. Removing a focused block selects its successor or the new last
 block. A paragraph has one logical line and wraps at the available
 width. Put actions such as insertion, styling and undo with the owner of
-the document. To locate a passage from a reference, focus the list ref
-and select the block by key.
+the document. To locate a passage from a reference, pass the list ref to
+`bringFocus` and select the block by key. The block comes to the middle of
+the view, also when a reader at work elsewhere keeps the focus.
 
 Use `ReadingBlock` to keep a long reply within reading height. A string keeps
 its line breaks and wraps to the reading measure. Supply children for an
@@ -1699,7 +1746,8 @@ Capture the exact material at copy time and announce success only after the
 [clipboard operation](src/clipboard.ts) succeeds.
 Use `CopyMenu` when the values available to copy can change. Give each
 item a distinct label. A single value gets a labeled copy button, several
-share one menu, and an empty list leaves no trigger. Use `CopyMenu.Item`
+share one menu, and an empty list leaves no trigger. Between other tools,
+give it an `icon` that stands for its words. Use `CopyMenu.Item`
 inside an existing `MoreMenu` or `Dropdown.Menu`. A function in `material`
 reads the current text on activation. Menu items send the outcome to the
 receipt provider even if the menu has already closed.
@@ -1744,7 +1792,12 @@ context menu with its own interaction model.
   window's width only changes the layout.
 - Preserve focus while a button is pending. `Button` centers its spinner over
   a plain text label while retaining the label's width and accessible name.
-  Use the control's disabled semantics to block repeat activation. A focused
+  Most work ends before the spinner shows. Use the control's disabled
+  semantics to block repeat activation. A filled button turns neutral while it
+  is disabled, so that it never stands out from the ones that can be pressed.
+  Neither look appears for a state that lasts only a moment. To say why a
+  button is off, give it `focusableWhenDisabled` and a `Tooltip`: it takes no
+  press, but the pointer and the keyboard still reach the reason. A focused
   `Input` or `TextArea` that becomes `disabled` turns read-only and keeps its
   focus, so a refused command returns the user to the field. Keep keyboard
   focus, selected value, current destination and disclosure state distinct.

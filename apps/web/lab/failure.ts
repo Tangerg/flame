@@ -2,10 +2,9 @@ import * as stylex from "@stylexjs/stylex";
 import type { CSSProperties } from "react";
 import { color, surface } from "@flame/ui/tokens.stylex";
 import { defaultAppearance } from "@/features/theme/kit/appearance";
-import { customPalette } from "@/features/theme/kit/customPalette";
 import { paletteThemeContribution, type PaletteTheme } from "@/features/theme/kit/palette";
 import { uiTypeLadderCssVariables } from "@/features/theme/kit/typeLadder";
-import { failureSelection, fixtureColors, recoveryURL } from "./selection";
+import { addressURL, readAppearance } from "./address";
 
 export const FAILURE_TITLE_ID = "lab-failure-title";
 
@@ -59,43 +58,40 @@ const scopedSurface = stylex.createTheme(surface, {
 });
 export const failureRootProps = stylex.props(failureStyles.root, scopedColor, scopedSurface);
 
-export function failurePresentation(query: URLSearchParams, context: "lab" | "fixture" = "lab") {
-  const selection = failureSelection(query, context);
-  const preference = {
-    ...defaultAppearance(),
-    theme: selection.theme,
-    ...(context === "fixture" ? fixtureColors(query) : {}),
+/** A document that failed before its theme started carries the requested colours itself. */
+export function failurePresentation(query: URLSearchParams) {
+  const appearance = readAppearance(query);
+  const scheme =
+    appearance.theme === "system"
+      ? window.matchMedia("(prefers-color-scheme: dark)").matches
+        ? "dark"
+        : "light"
+      : appearance.theme;
+  const preference = defaultAppearance();
+  const palette: PaletteTheme = {
+    id: scheme,
+    label: `settings.theme.${scheme}`,
+    scheme,
+    palette: {},
   };
-  const palette: PaletteTheme =
-    preference.theme === "custom"
-      ? customPalette(preference.customTheme)
-      : {
-          id: selection.theme,
-          label: `settings.theme.${selection.theme}`,
-          scheme: selection.theme,
-          palette: {},
-        };
-  const contribution = paletteThemeContribution(
+  const { tokens } = paletteThemeContribution(
     palette,
     preference.accent,
     preference.contrast,
     preference,
   );
-  const tokens = contribution.tokens;
   if (tokens === undefined) throw new Error("lab failure palette has no color tokens");
-  // Fatal readers project request appearance locally; the document painter keeps its owner.
-  const variables: Record<string, string> = Object.fromEntries(
-    Object.entries(tokens).map(([name, value]) => [`--${name}`, value]),
-  );
-  Object.assign(variables, uiTypeLadderCssVariables(selection.fontSize), {
-    "--motion-scale": selection.motion === "off" ? "0" : "1",
-  });
-  const style: CSSProperties = { ...variables, colorScheme: palette.scheme };
+  const variables: Record<string, string> = {
+    ...Object.fromEntries(Object.entries(tokens).map(([name, value]) => [`--${name}`, value])),
+    ...uiTypeLadderCssVariables(appearance.fontSize),
+    "--motion-scale": appearance.motion === "off" ? "0" : "1",
+  };
+  const style: CSSProperties = { ...variables, colorScheme: scheme };
   return {
-    locale: selection.locale,
-    href: recoveryURL({ ...selection, theme: palette.scheme }),
+    locale: appearance.locale,
+    href: addressURL({ ...appearance, shelf: "all", storyId: null, variantId: null }),
     variables,
-    scheme: palette.scheme,
+    scheme,
     style,
   };
 }

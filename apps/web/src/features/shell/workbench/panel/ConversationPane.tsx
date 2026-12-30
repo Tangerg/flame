@@ -21,6 +21,7 @@ import { RunAnnouncer } from "@/features/shell/workbench/panel/RunAnnouncer";
 import { SessionIdentity } from "@/features/shell/workbench/panel/SessionIdentity";
 import { WorkspaceWindowHeader } from "@/features/shell/workbench/panel/WorkspaceWindowHeader";
 import { useT } from "@/lib/i18n/index";
+import { useStartupHold } from "@/lib/startup";
 import { shellStyles as sh } from "@/features/shell/workbench/shellStyles";
 
 interface ConversationContentProps {
@@ -37,12 +38,16 @@ function ConversationContent({ runtime, sessionId, fullWidth }: ConversationCont
     sessionId && summary.isPending
       ? sessions?.find((entry) => entry.id === sessionId)
       : (summary.data ?? undefined);
+  const unnamed = sessionId !== "" && summary.isPending && !session;
+  useStartupHold(runtime === "reached" && unnamed);
   return (
     <>
       <AgentSurfaceHeader corner="window" className="agent-conversation-header">
         {runtime === "reached" && (
           <>
-            <SessionIdentity session={session} title={sessionDisplayTitle(t, session?.title)} />
+            {!unnamed && (
+              <SessionIdentity session={session} title={sessionDisplayTitle(t, session?.title)} />
+            )}
             <Slot name="chat.search" className={stylex.props(paneStyles.find).className} />
           </>
         )}
@@ -154,7 +159,7 @@ export const paneStyles = stylex.create({
     containerType: "inline-size",
     containerName: "conversation",
   },
-  coveredConversation: { minWidth: "var(--conversation-width, 0px)", opacity: 0 },
+  coveredConversation: { opacity: 0 },
   belowHeader: {
     marginBlockStart: "calc(-1 * var(--window-header-height))",
     height: "calc(100% + var(--window-header-height))",

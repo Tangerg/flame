@@ -2,9 +2,15 @@ import DOMPurify from "dompurify";
 import { type TextMeasurer } from "pele/lazy";
 import { color, surface } from "@flame/ui/tokens.stylex";
 import { type ReadingTypography } from "@/lib/appearance";
+import { measureMermaidRender } from "@/lib/metrics";
+import { type DiagramSize, keepDiagramSize } from "./diagramSize";
 
 declare const renderedMermaid: unique symbol;
 export type RenderedMermaidSvg = string & { readonly [renderedMermaid]: true };
+
+export interface Diagram extends DiagramSize {
+  readonly svg: RenderedMermaidSvg;
+}
 
 const THEME = new Map([
   ["--pele-bg", surface.default],
@@ -100,11 +106,20 @@ function readingMeasurer({ fontFamily, fontFamilyMono }: ReadingTypography): Tex
   return measurer;
 }
 
-export async function renderMermaid(
-  code: string,
-  idPrefix: string,
-  typography: ReadingTypography,
-): Promise<RenderedMermaidSvg> {
+const DRAWN_LIMIT = 100;
+const drawn = new WeakMap<ReadingTypography, Map<string, Diagram>>();
+
+/** A diagram drawn before, for a block that comes back into view. */
+export function drawnMermaid(code: string, typography: ReadingTypography): Diagram | undefined {
+  return drawn.get(typography)?.get(code);
+}
+
+export async function renderMermaid(code: string, typography: ReadingTypography): Promise<Diagram> {
+  const known = drawn.get(typography) ?? new Map<string, Diagram>();
+  drawn.set(typography, known);
+  const before = known.get(code);
+  if (before) return before;
+  const start = performance.now();
   const [{ renderAsync }] = await Promise.all([
     import(/* @flame-lazy:diagram-rendering */ "pele/lazy"),
     // Measure with the same loaded faces the generated SVG will use.
@@ -114,7 +129,6 @@ export async function renderMermaid(
     ]),
   ]);
   const { svg } = await renderAsync(code, {
-    idPrefix,
     ...typography,
     measurer: readingMeasurer(typography),
     autoDirection: false,
@@ -136,16 +150,20 @@ export async function renderMermaid(
   );
   scopeReferences(root);
   const theme = Array.from(THEME, ([name, value]) => `${name}:${value}`).join(";");
-  const width = Number(root.getAttribute("width"));
-  const natural = Number.isFinite(width) && width > 0 ? `;--diagram-width:${width}px` : "";
-  root.setAttribute(
-    "style",
-    `${root.getAttribute("style") ?? ""};${theme};background:transparent${natural}`,
-  );
-  return new XMLSerializer().serializeToString(root) as RenderedMermaidSvg;
+  root.setAttribute("style", `${root.getAttribute("style") ?? ""};${theme};background:transparent`);
+  const diagram = {
+    svg: new XMLSerializer().serializeToString(root) as RenderedMermaidSvg,
+    width: Number(root.getAttribute("width")),
+    height: Number(root.getAttribute("height")),
+  };
+  if (known.size >= DRAWN_LIMIT) known.clear();
+  known.set(code, diagram);
+  keepDiagramSize(code, typography, diagram);
+  measureMermaidRender(performance.now() - start);
+  return diagram;
 }
 
-// The lightbox and transcript coexist, so each copy needs its own SVG fragment IDs.
+// Several copies coexist on the page, so each needs its own SVG fragment IDs.
 export function copyMermaidSvg(svg: RenderedMermaidSvg, prefix: string): RenderedMermaidSvg {
   const root = svgRoot(svg);
   scopeReferences(root, prefix);

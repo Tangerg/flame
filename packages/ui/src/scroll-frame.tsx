@@ -9,7 +9,7 @@ import {
   scrollReaderWithLocalArrow,
 } from "./reader-selection";
 import { scrollWithHorizontalArrow } from "./scroll-region";
-import { color, radius } from "./tokens.stylex";
+import { color, radius, space } from "./tokens.stylex";
 
 const inlineEdge = "20px";
 const blockEdge = "16px";
@@ -37,6 +37,12 @@ const styles = stylex.create({
         outlineOffset: "var(--focus-inset-offset)",
         pointerEvents: "none",
       },
+    },
+  },
+  // Bare text stands on the column's edge, so the ring stands off it.
+  bare: {
+    ":has(> :focus-visible)": {
+      "::after": { insetInline: `calc(-1 * ${space.s1_5})` },
     },
   },
   viewport: {
@@ -127,11 +133,14 @@ export function ScrollFrame({
   className,
   contentElement,
   onKeyDown,
+  bare,
   pinnedHeader,
   pinnedStart,
   ...viewport
 }: ComponentPropsWithRef<"div"> & {
   contentElement?: ReactElement;
+  /** Set for text without a surface of its own. */
+  bare?: boolean;
   /** Replaces the viewport's own element. */
   render?: ScrollArea.Viewport.Props["render"];
   /** Set for each edge whose content stays in view, which must not fade. */
@@ -147,7 +156,7 @@ export function ScrollFrame({
     <ScrollArea.Root
       data-slot="scroll-frame"
       dir={viewport.dir}
-      {...stylex.props(styles.frame)}
+      {...stylex.props(styles.frame, bare && styles.bare)}
     >
       <ScrollArea.Viewport
         {...viewport}

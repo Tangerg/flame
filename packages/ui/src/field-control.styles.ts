@@ -84,6 +84,17 @@ const styles = stylex.create({
       "--field-hover-fill": "var(--fill-hover)",
       "--field-focus-fill": "var(--fill)",
       "--field-control-shadow": "0 0 transparent",
+      "--fill-read-only": "color-mix(in oklab, var(--fill) 50%, transparent)",
+    },
+  },
+  // Paler than its neighbours and without an edge, so that nobody starts typing.
+  readOnly: {
+    "@layer components": {
+      "--field-fill": "var(--fill-read-only)",
+      "--field-hover-fill": "var(--field-fill)",
+      "--field-focus-fill": "var(--field-fill)",
+      "--field-control-shadow": "0 0 transparent",
+      cursor: "default",
     },
   },
   invalid: {
@@ -127,9 +138,11 @@ export function fieldControlClassName(
   {
     disabled,
     invalid,
+    readOnly,
   }: {
     disabled?: boolean;
     invalid?: boolean;
+    readOnly?: boolean;
   },
   /** Of a text area. */
   rows?: number,
@@ -137,6 +150,7 @@ export function fieldControlClassName(
   return stylex.props(
     styles.base,
     variant === "secondary" && styles.secondary,
+    readOnly && styles.readOnly,
     invalid && styles.invalid,
     disabled && controlStyles.disabled,
     rows !== undefined && styles.textarea,

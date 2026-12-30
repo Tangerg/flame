@@ -5,12 +5,11 @@ import { toolFileChanges } from "./fileChanges";
 import type { BuiltinToolName } from "@/foundation/protocolValues.generated";
 import { basename } from "@/lib/path";
 
-/** What a call does, the most telling first: a summary names them in this order. */
-const ACTIVITIES = [
+/** What steps on one line did, the most telling first: a summary names them in this order. */
+const SUMMED_UP = [
   "edit",
   "run",
   "stop",
-  "delegate",
   "propose",
   "call",
   "read",
@@ -23,7 +22,10 @@ const ACTIVITIES = [
   "lookUp",
 ] as const;
 
-export type Activity = (typeof ACTIVITIES)[number];
+export type SummedActivity = (typeof SUMMED_UP)[number];
+
+/** What a call does. A task that is handed over has a line of its own. */
+type Activity = SummedActivity | "delegate";
 
 const BUILTIN_ACTIVITY: Record<BuiltinToolName, Activity> = {
   apply_patch: "edit",
@@ -31,7 +33,7 @@ const BUILTIN_ACTIVITY: Record<BuiltinToolName, Activity> = {
   create_goal: "goal",
   delegate_task: "delegate",
   edit: "edit",
-  enter_plan_mode: "plan",
+  enter_plan_mode: "lookUp",
   exit_plan_mode: "plan",
   get_goal: "lookUp",
   glob: "search",
@@ -57,13 +59,6 @@ export function toolActivity(tool: Pick<ToolCall, "source">): Activity {
   return name === undefined ? "call" : BUILTIN_ACTIVITY[name];
 }
 
-const LOOKING_UP = new Set<Activity>(["read", "search", "skill", "output", "lookUp"]);
-
-/** A call that only looks something up. Such steps in a row read as one. */
-export function isLookupTool(tool: Pick<ToolCall, "source">): boolean {
-  return LOOKING_UP.has(toolActivity(tool));
-}
-
 // Steps the agent takes for itself. A summary leaves them out beside anything else.
 const HOUSEKEEPING = new Set<Activity>(["output", "lookUp"]);
 
@@ -81,21 +76,15 @@ export function activityStatus(tools: readonly ToolCall[]): ToolCall["status"] {
   return OUTCOMES.find((status) => tools.some((tool) => tool.status === status)) ?? "ok";
 }
 
-/** How many subagents came to nothing among several steps that otherwise went on. */
-export function failedDelegations(tools: readonly ToolCall[]): number {
-  if (activityStatus(tools) === "err") return 0;
-  return tools.filter((tool) => tool.status === "err" && toolActivity(tool) === "delegate").length;
-}
-
 // These took place even when they failed or were stopped.
-const ATTEMPTS = new Set<Activity>(["run", "delegate", "call"]);
+const ATTEMPTS = new Set<Activity>(["run", "call"]);
 
 function tookEffect(tool: ToolCall): boolean {
   if (tool.status === "err" || tool.status === "canceled") return ATTEMPTS.has(toolActivity(tool));
   return tool.status !== "denied";
 }
 
-function groupByActivity(tools: readonly ToolCall[]): [Activity, ToolCall[]][] {
+function groupByActivity(tools: readonly ToolCall[]): [SummedActivity, ToolCall[]][] {
   const effective = tools.filter(tookEffect);
   const groups = new Map<Activity, ToolCall[]>();
   for (const tool of effective.length > 0 ? effective : tools) {
@@ -107,15 +96,15 @@ function groupByActivity(tools: readonly ToolCall[]): [Activity, ToolCall[]][] {
       groups.set(activity, [tool]);
     }
   }
-  const ordered = ACTIVITIES.flatMap((activity) => {
+  const ordered = SUMMED_UP.flatMap((activity) => {
     const group = groups.get(activity);
-    return group ? [[activity, group] satisfies [Activity, ToolCall[]]] : [];
+    return group ? [[activity, group] satisfies [SummedActivity, ToolCall[]]] : [];
   });
   const telling = ordered.filter(([activity]) => !HOUSEKEEPING.has(activity));
   return telling.length > 0 ? telling : ordered;
 }
 
-export function leadingActivity(tools: readonly ToolCall[]): Activity | undefined {
+export function leadingActivity(tools: readonly ToolCall[]): SummedActivity | undefined {
   return groupByActivity(tools)[0]?.[0];
 }
 
@@ -138,7 +127,6 @@ export function summarizeActivity(t: Translate, tools: readonly ToolCall[]): str
         return t("tool.group.skill", { count: names.size });
       }
       case "run":
-      case "delegate":
       case "propose":
       case "call":
         return t(`tool.group.${activity}`, { count: calls.length });

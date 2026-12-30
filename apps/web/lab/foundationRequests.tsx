@@ -115,7 +115,7 @@ export function RequestCardExample({ locale, variant, observe }: LabExampleProps
   const title = id + "-" + index;
   const reset = useRef<HTMLButtonElement>(null);
   const card = useRef<HTMLElement>(null);
-  const disclosure = useRef<RequestCardHandle>(null);
+  const handle = useRef<RequestCardHandle>(null);
   const returning = useRef(false);
   useLayoutEffect(() => {
     if (result) {
@@ -123,7 +123,7 @@ export function RequestCardExample({ locale, variant, observe }: LabExampleProps
     } else if (returning.current) {
       returning.current = false;
       if (paged) {
-        disclosure.current?.open();
+        handle.current?.open();
       } else {
         card.current?.focus();
       }
@@ -165,7 +165,8 @@ export function RequestCardExample({ locale, variant, observe }: LabExampleProps
       <RequestCard
         questionId={title}
         question={questions[index]!}
-        disclosure={{ ref: disclosure }}
+        isFoldable
+        handle={handle}
         progress={{
           index,
           count: questions.length,
@@ -200,16 +201,13 @@ export function RequestCardExample({ locale, variant, observe }: LabExampleProps
         ref={card}
         question={copy.requestShare}
         note={pending ? copy.notesPending : undefined}
+        pendingLabel={pending ? copy.requestSending : undefined}
         answers={
           <>
-            <DecisionBar.Action
-              variant="tertiary"
-              disabled={pending}
-              onClick={() => finish(copy.requestRefused)}
-            >
+            <DecisionBar.Action variant="tertiary" onClick={() => finish(copy.requestRefused)}>
               {copy.decline}
             </DecisionBar.Action>
-            <DecisionBar.Action isPending={pending} onClick={() => finish(copy.requestShared)}>
+            <DecisionBar.Action onClick={() => finish(copy.requestShared)}>
               {copy.allowOnce}
             </DecisionBar.Action>
           </>

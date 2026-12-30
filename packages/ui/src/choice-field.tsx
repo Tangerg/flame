@@ -121,7 +121,6 @@ export function ChoiceField<Value extends string>({
           multiple
           onValueChange={onValueChange}
           disabled={disabled}
-          isDetached
           size="sm"
           {...stylex.props(styles.group)}
         >
@@ -137,7 +136,6 @@ export function ChoiceField<Value extends string>({
         </ToggleButtonGroup>
       ) : (
         <ChoiceList
-          bleed={false}
           {...group}
           value={selected}
           options={matches}

@@ -1,83 +1,61 @@
-import * as stylex from "@stylexjs/stylex";
-import { useLayoutEffect, type RefObject } from "react";
+import { useLayoutEffect, useRef } from "react";
 import type { useApprovalArgsEditor } from "@/features/chat/message/application/approvalArgsEditor";
 import { useT } from "@/lib/i18n/index";
-import { TextButton } from "@/ui/index";
 import { CodeField } from "@flame/ui";
-import { weight } from "@flame/ui/tokens.stylex";
+import { requestStyles } from "./requestStyles";
 
-const styles = stylex.create({
-  command: { fontWeight: weight.medium },
-});
-
-const fieldLabels = {
+const LABEL = {
   command: "approval.args.command",
   patch: "approval.args.patch",
   new_string: "approval.edit.after",
   json: "approval.args.label",
 } as const;
 
+const INVALID = {
+  command: "approval.args.emptyCommand",
+  patch: "approval.args.emptyPatch",
+  new_string: "approval.args.invalid",
+  json: "approval.args.invalid",
+} as const;
+
 export function ApprovalArgsEditor({
-  field,
-  editor,
+  editor: { draft, invalid, setText },
   disabled,
   error,
 }: {
-  field: RefObject<HTMLTextAreaElement | null>;
   editor: ReturnType<typeof useApprovalArgsEditor>;
   disabled: boolean;
   error?: string;
 }) {
   const t = useT();
-  const { draft, invalid, editAll, setText } = editor;
-  const feedback = invalid
-    ? t(
-        draft?.kind === "command"
-          ? "approval.args.emptyCommand"
-          : draft?.kind === "patch"
-            ? "approval.args.emptyPatch"
-            : "approval.args.invalid",
-      )
-    : error;
+  const field = useRef<HTMLTextAreaElement>(null);
+  const feedback = invalid && draft ? t(INVALID[draft.kind]) : error;
+  useLayoutEffect(() => {
+    const input = field.current;
+    // What a command of one line lacks is mostly at its end.
+    if (draft?.kind !== "command" || !input || input.value.includes("\n")) return;
+    input.setSelectionRange(input.value.length, input.value.length);
+  }, [draft?.kind]);
   useLayoutEffect(() => {
     const input = field.current;
     if (!input) return;
-    const doc = input.ownerDocument;
-    if (
-      feedback &&
-      doc.activeElement !== doc.body &&
-      !input.closest('[data-slot="approval-surface"]')?.contains(doc.activeElement)
-    ) {
-      return;
-    }
-    input.focus({ preventScroll: true });
-  }, [draft?.kind, feedback, field]);
+    const active = input.ownerDocument.activeElement;
+    // A failure that arrives later leaves the reader where they have gone since.
+    const isElsewhere =
+      active !== input.ownerDocument.body && !input.closest("section")?.contains(active);
+    if (!feedback || !isElsewhere) input.focus({ preventScroll: true });
+  }, [draft?.kind, feedback]);
   if (!draft) return null;
-
-  const inline = !editAll && (draft.kind === "command" || draft.kind === "patch");
-  const label = t(fieldLabels[draft.kind]);
-  const action = editAll && (
-    <TextButton
-      type="button"
-      shape="link"
-      tone="accent"
-      size="xs"
-      disabled={disabled}
-      onClick={editAll}
-    >
-      {t("approval.args.editAll")}
-    </TextButton>
-  );
   return (
     <CodeField
       ref={field}
-      {...(inline ? { "aria-label": label } : { label, action })}
+      aria-label={t(LABEL[draft.kind])}
       error={feedback}
       rows="fit"
       value={draft.text}
       onValueChange={setText}
       readOnly={disabled}
-      styles={draft.kind === "command" ? styles.command : undefined}
+      styles={requestStyles.field}
     />
   );
 }

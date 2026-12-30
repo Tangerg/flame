@@ -133,11 +133,19 @@ export function useDeliverables(context: WorkbenchContext, locale: string) {
           return head.id;
         },
         (previous, next) => {
-          setNotice((current) =>
-            current?.kind === "error" || current?.kind === "save"
-              ? undefined
-              : current,
-          );
+          setNotice((current) => {
+            switch (current?.kind) {
+              case "error":
+              case "save":
+                return undefined;
+              case "command":
+                return current.revision?.id === next?.revision
+                  ? current
+                  : undefined;
+              default:
+                return current;
+            }
+          });
           abort(METHODS.read);
           if (previous?.id === next?.id) return;
           abort(METHODS.threads);
@@ -252,16 +260,21 @@ export function useDeliverables(context: WorkbenchContext, locale: string) {
   useEffect(() => {
     if (current) void query(METHODS.catalog, {});
   }, [current, query]);
+  // Kept current behind an opened document, so that going back does not move it.
+  const listed = archiveOpen || list?.value !== undefined;
   useEffect(() => {
     // A target delivered during layout may replace the initial archive render.
-    if (!current || !archiveOpen || !navigation.archiveOpen()) return;
+    const wanted =
+      navigation.archiveOpen() || archivePager.snapshot()?.value !== undefined;
+    if (!current || !listed || !wanted) return;
     void archivePager.refresh();
+    return archivePager.stop;
+  }, [current, listed, archivePager, navigation]);
+  useEffect(() => {
+    if (!current || !archiveOpen || !navigation.archiveOpen()) return;
     void query(METHODS.uploads, {});
-    return () => {
-      archivePager.stop();
-      abort(METHODS.uploads);
-    };
-  }, [current, abort, archiveOpen, archivePager, navigation, query]);
+    return () => abort(METHODS.uploads);
+  }, [current, abort, archiveOpen, navigation, query]);
   useEffect(() => {
     if (current && selection) {
       const { id, revision } = selection;
@@ -366,7 +379,6 @@ export function useDeliverables(context: WorkbenchContext, locale: string) {
     locale,
     catalog,
     catalogError: support?.error ?? catalogError,
-    limits: support?.value?.limitsJSON,
     list,
     uploads: values[METHODS.uploads],
     read,

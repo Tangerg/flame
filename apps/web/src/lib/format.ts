@@ -26,7 +26,11 @@ function clockText(t: Translate, seconds: number): string {
 export function fmtDuration(t: Translate, ms: number): string {
   if (ms < 1000) return t("duration.milliseconds", { ms: Math.round(ms) });
   if (ms < 10_000) return t("duration.seconds", { sec: secondsText(ms / 1000) });
-  return clockText(t, Math.round(ms / 1000));
+  const seconds = Math.round(ms / 1000);
+  const min = Math.floor(seconds / 60);
+  if (min >= 60 && min % 60 === 0) return t("duration.wholeHours", { hr: min / 60 });
+  if (min > 0 && min < 60 && seconds % 60 === 0) return t("duration.wholeMinutes", { min });
+  return clockText(t, seconds);
 }
 
 export function durationText(t: Translate, start: number, end: number | null): string {

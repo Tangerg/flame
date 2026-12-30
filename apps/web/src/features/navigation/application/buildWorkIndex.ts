@@ -21,7 +21,8 @@ import type {
 interface BuildWorkIndexInput {
   folders: readonly WorkspaceFolderSummary[] | undefined;
   projects: readonly ProjectSummary[] | undefined;
-  sessions: readonly AgentSessionSummary[];
+  /** Undefined when they could not be read. */
+  sessions: readonly AgentSessionSummary[] | undefined;
   /** Listed even while blank: the one on the page, and those holding something unsent. */
   keptSessions: ReadonlySet<string>;
   hiddenSessions: HiddenSessions;
@@ -95,7 +96,7 @@ export function buildWorkIndex({
   const worktreeNames = new Map(
     folders?.filter(({ kind }) => kind === "task").map(({ id, name }) => [id, name]),
   );
-  const catalog = sessions
+  const catalog = (sessions ?? [])
     .map((session) => ({
       ...toWorkSession(session, readOutcomes, childFailureReads, pendingReviews.get(session.id)),
       projectName: session.projectId ? projectNames.get(session.projectId) : undefined,
@@ -137,7 +138,7 @@ export function buildWorkIndex({
   // A folder whose Sessions all joined Projects has nothing left to show here.
   const groups: WorkGroup[] | undefined = folders?.flatMap((folder) => {
     const owned = byDirectory.get(folder.id) ?? [];
-    if (!indexedDirectories.has(folder.id) && folder.sessionCount > 0) return [];
+    if (sessions && !indexedDirectories.has(folder.id) && folder.sessionCount > 0) return [];
     return [
       {
         folder: toWorkFolder(folder),

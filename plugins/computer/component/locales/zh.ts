@@ -55,7 +55,6 @@ export const zh = {
   "approval.failed": "没能提交你的回答",
   "approval.answer": "回答",
   "history.unread": "无法读取操作记录",
-  "history.empty": "还没有操作",
   "history.pages": "操作记录分页",
   "history.running": "正在进行",
   "history.manual": "手动操作",

@@ -31,7 +31,11 @@ const styles = stylex.create({
     alignItems: "center",
     minWidth: 0,
   },
-  recordActions: { flexShrink: 0, paddingInlineEnd: rowInset.inline },
+  recordActions: {
+    "--ghost-hang-end": 1,
+    flexShrink: 0,
+    paddingInlineEnd: rowInset.inline,
+  },
   recordButton: {
     display: "flex",
     width: "100%",
@@ -116,6 +120,7 @@ const styles = stylex.create({
   headingTitleLabels: { flexWrap: "nowrap" },
   // A heading holding a switch or small button keeps the pitch of one holding an md field.
   actions: {
+    "--ghost-hang-end": 1,
     display: "flex",
     flexWrap: "wrap",
     alignItems: "center",
@@ -197,6 +202,7 @@ const styles = stylex.create({
     maxWidth: "75ch",
     textWrapStyle: "pretty",
   },
+  quotation: { color: color.muted },
   document: {
     minWidth: 0,
     width: "100%",
@@ -583,7 +589,10 @@ export function RecordBody({
   children: ReactNode;
 }) {
   return (
-    <Tag data-copyable="" {...stylex.props(styles.body)}>
+    <Tag
+      data-copyable=""
+      {...stylex.props(styles.body, Tag === "blockquote" && styles.quotation)}
+    >
       {children}
     </Tag>
   );

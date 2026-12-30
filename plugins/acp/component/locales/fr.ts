@@ -34,7 +34,7 @@ export const fr = {
   "find.opening": "Ouverture…",
   "find.pages": "Pages de sessions",
 
-  "state.waiting": "Approbation requise",
+  "state.waiting": "Attend votre accord",
   "state.running": "En cours",
   "state.failed": "Échec",
   "state.interrupted": "Interrompu",

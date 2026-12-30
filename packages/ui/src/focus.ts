@@ -42,6 +42,24 @@ export function handoffFocus(
   return target.ownerDocument.activeElement === target;
 }
 
+/** Whether the focus is in the panel of a place, around it or nowhere, not with a reader at work elsewhere. */
+export function isReaderAt(place: HTMLElement): boolean {
+  const { activeElement } = place.ownerDocument;
+  return (
+    !activeElement ||
+    activeElement.contains(place) ||
+    Boolean(place.closest('[data-slot="panel"]')?.contains(activeElement))
+  );
+}
+
+/**
+ * Moves the focus to what a link leads to. That can take a while to appear, and
+ * comes back with its session, so a reader at work elsewhere keeps the focus.
+ */
+export function bringFocus(place: HTMLElement | null) {
+  if (place && isReaderAt(place)) place.focus({ preventScroll: true });
+}
+
 export function useFocusExit(onExit: (from: HTMLElement) => void) {
   const current = useRef(onExit);
   useLayoutEffect(() => {
@@ -92,12 +110,20 @@ export function recordRow(list: ParentNode, id: string) {
   );
 }
 
-/** Who takes over from an element that goes: the next record, else the one before, else the region around them. */
+/** The region an element is in, or the body of the panel whose controls it belongs to. */
+function regionOf(element: HTMLElement) {
+  const body = element
+    .closest('[data-slot="panel"]')
+    ?.querySelector<HTMLElement>('[data-slot="panel-body"][tabindex]');
+  return body && !body.contains(element)
+    ? body
+    : element.parentElement?.closest<HTMLElement>("[tabindex]");
+}
+
+/** Who takes over from an element that goes: the next record, else the one before, else the region of both. */
 function heirsOf(element: HTMLElement): HTMLElement[] {
   const record = element.closest<HTMLElement>(RECORD);
-  const region = (record ?? element).parentElement?.closest<HTMLElement>(
-    "[tabindex]",
-  );
+  const region = regionOf(record ?? element);
   if (!record) return region ? [region] : [];
   const records = [
     ...(region ?? record.ownerDocument).querySelectorAll<HTMLElement>(RECORD),

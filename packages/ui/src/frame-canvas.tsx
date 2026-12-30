@@ -37,8 +37,8 @@ const styles = stylex.create({
   canvas: {
     position: "relative",
     width: "100%",
-    backgroundColor: surface.surfaceSecondary,
     borderRadius: radius.sm,
+    boxShadow: `0 0 0 1px ${surface.border}`,
     overflow: "hidden",
     userSelect: "none",
   },

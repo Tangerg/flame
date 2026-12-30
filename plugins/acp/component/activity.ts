@@ -82,14 +82,15 @@ export function toolLine(
   const title = ownTitle(tool);
   const files = filesOf(tool, cwd, t);
   const verb = t(isDone || isOver ? `tool.did.${kind}` : `tool.does.${kind}`);
-  const isOther = kind === "other";
-  const detail: ActivityValue | undefined =
-    title && !isOther && !(files && ON_FILES.has(kind))
-      ? { kind: kind === "execute" ? "machine" : "prose", value: title }
-      : files;
+  const titled: ActivityValue | undefined = title
+    ? { kind: kind === "execute" ? "machine" : "prose", value: title }
+    : undefined;
+  const subject = files && ON_FILES.has(kind) ? files : (titled ?? files);
+  // The verb of a call that waits to be allowed would say that it is under way.
+  const isTitled = !!titled && (isWaiting || kind === "other");
   return {
-    label: isOther && title ? title : verb,
-    detail,
+    label: isTitled ? titled : verb,
+    detail: !isTitled ? subject : isWaiting ? undefined : files,
     ...(answer?.startsWith("reject")
       ? { status: t("tool.rejected") }
       : status === "failed"

@@ -17,9 +17,10 @@ export async function readRuntimeSessionSummaries(
   client: FlameClient,
   signal?: AbortSignal,
 ): Promise<AgentSessionSummary[]> {
-  const cards = await client.sessions.list(undefined, signal).autoPagingToArray();
-  if (!cards.length) return [];
-  const catalog = await client.workspaces.list(undefined, signal).autoPagingToArray();
+  const [cards, catalog] = await Promise.all([
+    client.sessions.list(undefined, signal).autoPagingToArray(),
+    client.workspaces.list(undefined, signal).autoPagingToArray(),
+  ]);
   const byId = new Map(catalog.map((value) => [value.id, value]));
   return Promise.all(
     cards.map((card) =>

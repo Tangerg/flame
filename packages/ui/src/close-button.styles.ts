@@ -52,12 +52,17 @@ const styles = stylex.create({
   default: {
     "@layer components": {
       backgroundColor: {
-        default: "var(--default)",
+        default: "transparent",
         "@media (hover: hover)": {
-          ":hover": "var(--default-hover)",
+          ":hover": "var(--default)",
         },
       },
-      color: "var(--muted)",
+      color: {
+        default: "var(--muted)",
+        "@media (hover: hover)": {
+          ":hover": "var(--foreground)",
+        },
+      },
     },
   },
   pressed: {

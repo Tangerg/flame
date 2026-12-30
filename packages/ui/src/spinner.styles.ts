@@ -1,9 +1,11 @@
 import * as stylex from "@stylexjs/stylex";
+import { motion } from "./tokens.stylex";
 const spin = stylex.keyframes({
   to: {
     transform: "rotate(360deg)",
   },
 });
+const appear = stylex.keyframes({ from: { opacity: 0 } });
 const styles = stylex.create({
   base: {
     "@layer components": {
@@ -64,6 +66,16 @@ const styles = stylex.create({
     "@layer components": {
       width: "2.5rem",
       height: "2.5rem",
+    },
+  },
+});
+export const spinnerIcon = stylex.create({
+  delayed: {
+    "@layer components": {
+      animationName: appear,
+      animationDuration: motion.med,
+      animationDelay: "250ms",
+      animationFillMode: "backwards",
     },
   },
 });

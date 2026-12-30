@@ -20,7 +20,9 @@ import {
   useScrollReach,
   SkeletonList,
 } from "@flame/ui";
+import { PanelStandIn } from "@flame/ui/panel";
 import { type MessageKey, useT } from "@/lib/i18n/index";
+import { useStartupHold } from "@/lib/startup";
 import { PluginBoundary } from "@/extensions/host/PluginBoundary";
 import { useRuntimeProcess } from "@/features/connection/public/runtime";
 import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
@@ -46,13 +48,6 @@ interface Props {
 }
 
 const styles = stylex.create({
-  // Keep a Panel's gutters so the placeholder starts where the view's content will.
-  pending: {
-    paddingInline: {
-      default: layout.pageGutter,
-      "@container (max-width: 600px)": layout.compactGutter,
-    },
-  },
   viewport: {
     display: "flex",
     flex: 1,
@@ -71,7 +66,6 @@ const styles = stylex.create({
     borderStyle: "solid",
     borderColor: "transparent",
   },
-  recovery: { paddingInline: layout.compactGutter },
   actions: { display: "flex", flexWrap: "wrap", gap: layout.contentGap },
 });
 
@@ -82,6 +76,16 @@ const RECOVERY_MESSAGES = {
   unverified: "plugins.problem.files",
   failed: "plugins.view.failed",
 } satisfies Record<Exclude<InstalledViewIssue["kind"], "checking">, MessageKey>;
+
+function ViewLoading({ main }: { main: boolean }) {
+  // An opening window waits for the view that fills it. The Dock fills in beside a conversation.
+  useStartupHold(main);
+  return (
+    <PanelStandIn data-surface-pending="">
+      <SkeletonList count={6} label={useT()("common.loading")} />
+    </PanelStandIn>
+  );
+}
 
 function WorkspaceViewRecovery({
   issue,
@@ -100,7 +104,7 @@ function WorkspaceViewRecovery({
       ? RECOVERY_MESSAGES[issue.kind]
       : "workspace.view.unavailable.title";
   return (
-    <div {...stylex.props(styles.recovery)}>
+    <PanelStandIn>
       <EmptyState
         align="start"
         title={t(message)}
@@ -156,7 +160,7 @@ function WorkspaceViewRecovery({
           )
         }
       />
-    </div>
+    </PanelStandIn>
   );
 }
 
@@ -185,7 +189,6 @@ export function WorkspaceViewBody({
   onClose,
   ref,
 }: Props) {
-  const t = useT();
   const scroll = useScrollReach().props;
   const element = useRef<HTMLDivElement>(null);
   const visible = useContentVisible();
@@ -205,11 +208,7 @@ export function WorkspaceViewBody({
     [scrollRef],
   );
   useImperativeHandle(ref, () => element.current!, []);
-  const waiting = (
-    <div data-surface-pending="" {...stylex.props(styles.pending)}>
-      <SkeletonList count={6} label={t("common.loading")} />
-    </div>
-  );
+  const waiting = <ViewLoading main={presentation === "main"} />;
   return (
     <AgentDockPanel
       value={viewId}

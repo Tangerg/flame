@@ -1,13 +1,15 @@
 import * as stylex from "@stylexjs/stylex";
-import { vocab } from "@flame/ui";
+import { AnimatePresence } from "motion/react";
+import { NoticeTray, vocab } from "@flame/ui";
 import { radius, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { useAgentDependencies } from "@/features/agent/application/agentContext";
 import { steerInputFeedback } from "@/features/agent/application/view/steerInputFeedback";
+import { useActiveSessionId } from "@/features/agent/public/session";
+import { messageRowKey } from "@/features/agent/public/sessionView";
 import { SteerInputStatus } from "./SteerInputStatus";
 import { Icon } from "@/ui/index";
 
 const si = stylex.create({
-  list: { display: "flex", flexDirection: "column", paddingBlock: space.s1 },
   row: {
     display: "grid",
     gridTemplateColumns: {
@@ -19,13 +21,7 @@ const si = stylex.create({
     rowGap: space.s1,
     minHeight: "max(calc(var(--spacing) * 6), var(--control-target-min))",
     paddingInline: space.s3,
-    paddingBlock: {
-      default: 0,
-      "@container conversation (max-width: 480px)": {
-        default: space.s1,
-        "@container (max-height: 24rem)": space.s0_5,
-      },
-    },
+    paddingBlock: { default: space.s1, "@container (max-height: 24rem)": space.s0_5 },
   },
   input: { display: "flex", alignItems: "center", gap: space.s1_5 },
   status: {
@@ -44,51 +40,53 @@ const si = stylex.create({
  * from then on it is a user message in the transcript.
  */
 export function SteerInputs() {
+  const sessionId = useActiveSessionId();
   const inputs = useAgentDependencies().view.useSteerInputs();
-  if (inputs.length === 0) return null;
   return (
-    <div {...stylex.props(si.list)}>
+    <AnimatePresence key={sessionId} initial={false}>
       {inputs.map((message) => (
-        <div key={message.id} role="status" {...stylex.props(si.row, typeStep.uiMd)}>
-          <Icon
-            name="arrow-up"
-            size="md"
-            className={stylex.props(vocab.hold, vocab.muted).className}
-          />
-          <span {...stylex.props(si.input, vocab.min)}>
-            {message.blocks.map((block, index) => {
-              if (block.kind === "image") {
-                return (
-                  <img
-                    key={index}
-                    alt=""
-                    src={`data:${block.mime};base64,${block.data}`}
-                    {...stylex.props(si.image, vocab.hold)}
-                  />
-                );
-              }
-              const text =
-                block.kind === "text"
-                  ? block.text
-                  : block.kind === "reference" || block.kind === "attachment"
-                    ? block.label
-                    : "";
-              return text ? (
-                <span key={index} {...stylex.props(vocab.truncate)}>
-                  {text}
-                </span>
-              ) : null;
-            })}
-          </span>
-          <div {...stylex.props(si.status)}>
-            <SteerInputStatus
-              feedback={steerInputFeedback(message)}
-              messageId={message.id}
-              reason={message.steer?.reason}
+        <NoticeTray.Fold key={messageRowKey(message)}>
+          <div role="status" {...stylex.props(si.row, typeStep.uiMd)}>
+            <Icon
+              name="arrow-up"
+              size="md"
+              className={stylex.props(vocab.hold, vocab.muted).className}
             />
+            <span {...stylex.props(si.input, vocab.min)}>
+              {message.blocks.map((block, index) => {
+                if (block.kind === "image") {
+                  return (
+                    <img
+                      key={index}
+                      alt=""
+                      src={`data:${block.mime};base64,${block.data}`}
+                      {...stylex.props(si.image, vocab.hold)}
+                    />
+                  );
+                }
+                const text =
+                  block.kind === "text"
+                    ? block.text
+                    : block.kind === "reference" || block.kind === "attachment"
+                      ? block.label
+                      : "";
+                return text ? (
+                  <span key={index} {...stylex.props(vocab.truncate)}>
+                    {text}
+                  </span>
+                ) : null;
+              })}
+            </span>
+            <div {...stylex.props(si.status)}>
+              <SteerInputStatus
+                feedback={steerInputFeedback(message)}
+                messageId={message.id}
+                reason={message.steer?.reason}
+              />
+            </div>
           </div>
-        </div>
+        </NoticeTray.Fold>
       ))}
-    </div>
+    </AnimatePresence>
   );
 }

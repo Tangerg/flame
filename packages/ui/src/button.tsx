@@ -1,4 +1,4 @@
-import { use } from "react";
+import { use, useEffect, useState } from "react";
 import { composeClassName } from "./class-name";
 import { ButtonGroupContext, BUTTON_GROUP_CHILD } from "./button-group";
 import { ButtonPrimitive, type ButtonPrimitiveProps } from "./button-primitive";
@@ -13,6 +13,22 @@ import {
 } from "./button.styles";
 
 export { buttonVariants, type ButtonVariants };
+
+// Most work ends sooner than a spinner can be read.
+const SPINNER_AFTER_MS = 250;
+
+function useLate(isPending: boolean | undefined): boolean {
+  const [isLate, setLate] = useState(false);
+  useEffect(() => {
+    if (!isPending) return;
+    const timer = setTimeout(() => setLate(true), SPINNER_AFTER_MS);
+    return () => {
+      clearTimeout(timer);
+      setLate(false);
+    };
+  }, [isPending]);
+  return !!isPending && isLate;
+}
 
 export interface ButtonProps extends ButtonPrimitiveProps, ButtonVariants {
   [BUTTON_GROUP_CHILD]?: boolean;
@@ -36,7 +52,10 @@ export function Button({
   const press = usePressFeedback(props);
   const triggerPressed = props["data-pressed"];
   const expanded = props["aria-expanded"];
-  const replaceLabel = isPending && !isIconOnly && typeof children === "string";
+  const isLate = useLate(isPending);
+  const isLabel = !isIconOnly && typeof children === "string";
+  // A spinner beside other content comes at once, because it takes room of its own.
+  const spins = isIconOnly || isLabel ? isLate : isPending;
   return (
     <ButtonPrimitive
       {...props}
@@ -44,7 +63,7 @@ export function Button({
       data-control={undefined}
       data-slot="button"
       isPending={isPending}
-      disabled={disabled ?? context?.disabled}
+      disabled={disabled ?? (context?.disabled || context?.isPending)}
       className={composeClassName(
         (state) =>
           buttonClassName(
@@ -56,7 +75,8 @@ export function Button({
             },
             {
               disabled: state.disabled,
-              pending: isPending,
+              focusableWhenDisabled: props.focusableWhenDisabled,
+              pending: isPending || context?.isPending,
               pressed:
                 !state.disabled &&
                 (press.pressed ||
@@ -71,16 +91,12 @@ export function Button({
         className,
       )}
     >
-      {isPending && (
-        <Spinner
-          color="current"
-          size="sm"
-          {...(replaceLabel && pendingSpinner)}
-        />
+      {spins && (
+        <Spinner color="current" size="sm" {...(isLabel && pendingSpinner)} />
       )}
-      {replaceLabel ? (
+      {spins && isLabel ? (
         <span {...pendingLabel}>{children}</span>
-      ) : isPending && isIconOnly ? null : (
+      ) : spins && isIconOnly ? null : (
         children
       )}
     </ButtonPrimitive>

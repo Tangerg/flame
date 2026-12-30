@@ -16,6 +16,7 @@ import {
   availableFocusTarget,
   caretToEnd,
   handoffFocus,
+  isReaderAt,
   recordRow,
   reveal,
   useFocusReturn,
@@ -40,7 +41,7 @@ const styles = stylex.create({
     minWidth: 0,
   },
   behind: { display: "none" },
-  actions: { display: "contents" },
+  actions: { display: "contents", "--ghost-hang-end": "inherit" },
   footer: {
     display: { default: "block", ":empty": "none" },
     flexShrink: 0,
@@ -48,6 +49,7 @@ const styles = stylex.create({
     paddingBlockEnd: "var(--panel-block)",
   },
   heading: {
+    "--ghost-hang": 1,
     display: "flex",
     alignItems: "start",
     gap: layout.controlGap,
@@ -104,7 +106,7 @@ export function RecordBar({
           data-name={title}
           {...stylex.props(styles.name, type.displaySm)}
         >
-          {heading ?? (
+          {heading || (
             <PanelTitle size="sm" aria-level={2}>
               {title}
             </PanelTitle>
@@ -188,6 +190,7 @@ export function RecordPanel({
   feedback,
   controls,
   bodyViewportRef,
+  onFocusCapture,
   onKeyDown,
   children,
   ...panel
@@ -205,6 +208,8 @@ export function RecordPanel({
   const [footer, setFooter] = useState<HTMLElement | null>(null);
   const context = useMemo(() => ({ bar, footer, body }), [bar, footer]);
   const { openedFrom, finalFocus } = useFocusReturn();
+  // Also in a dialog or a menu opened from here.
+  const focused = useRef<EventTarget>(null);
   const id = opened?.id;
   const row = opened?.row;
   useLayoutEffect(() => {
@@ -212,12 +217,16 @@ export function RecordPanel({
     if (!region) return;
     const before = shown.current;
     shown.current = { id, row };
+    const { activeElement } = region.ownerDocument;
+    // A record can come back by itself, with its session.
+    const isReaderHere =
+      activeElement === focused.current || isReaderAt(region);
     if (opened) {
       if (before?.id !== id || before?.row !== row) {
         openedFrom(row && !("current" in row) ? row : region);
       }
       // Whoever opened the panel with the record decides where the focus goes.
-      if (before && before.id !== id) {
+      if (before && before.id !== id && isReaderHere) {
         const target = opened.initialFocus?.current;
         const place = availableFocusTarget(target) ? target : region;
         place.focus({ preventScroll: true });
@@ -226,10 +235,8 @@ export function RecordPanel({
       return;
     }
     const returning = before?.id ?? before?.awaiting;
-    if (returning === undefined) return;
-    const { activeElement, body: page } = region.ownerDocument;
+    if (returning === undefined || !isReaderHere) return;
     if (before?.awaiting !== undefined && activeElement !== region) return;
-    if (activeElement !== page && !region.contains(activeElement)) return;
     const from = before?.row;
     let place = from && "current" in from ? from.current : from;
     if (!availableFocusTarget(place) && list.current) {
@@ -253,6 +260,10 @@ export function RecordPanel({
       footer={
         opened && <div ref={setFooter} {...stylex.props(styles.footer)} />
       }
+      onFocusCapture={(event) => {
+        onFocusCapture?.(event);
+        focused.current = event.target;
+      }}
       onKeyDown={(event) => {
         onKeyDown?.(event);
         const reader = opened?.reader;

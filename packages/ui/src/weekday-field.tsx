@@ -58,7 +58,6 @@ export function WeekdayField({
       <div {...stylex.props(styles.week)}>
         <ToggleButtonGroup
           multiple
-          isDetached
           disallowEmptySelection
           aria-label={label}
           disabled={disabled}

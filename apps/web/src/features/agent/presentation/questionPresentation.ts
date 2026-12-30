@@ -40,3 +40,14 @@ export function chooseAnswer(field: Field, value: Value, chosen: string[]): Valu
 export function writeAnswer(field: Field, value: Value, text: string): Value {
   return field.kind === "multi" ? { ...value, text } : { text };
 }
+
+export function takesOwnWords({ kind, allowCustom }: Field): boolean {
+  return kind === "text" || !!allowCustom;
+}
+
+/** What words written elsewhere answer. The number of a choice stands for it. */
+export function readAnswer(field: Field, value: Value, words: string): Value {
+  const number = field.kind === "single" && /^[1-9]$/.test(words.trim()) ? Number(words) : 0;
+  const choice = field.choices?.[number - 1];
+  return choice ? chooseAnswer(field, value, [choice.label]) : writeAnswer(field, value, words);
+}

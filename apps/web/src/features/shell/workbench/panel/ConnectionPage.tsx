@@ -16,6 +16,7 @@ import { openWorkspaceSettingsPane } from "@/features/workspace/public/navigatio
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { useT } from "@/lib/i18n/index";
 import { useMotion } from "@/lib/motion";
+import { useStartupHold } from "@/lib/startup";
 import { OpeningPage, openingStyles } from "./OpeningPage";
 
 const START_COMMAND = "./flame-runtime";
@@ -89,6 +90,11 @@ function TokenForm({ rejected, pending }: { rejected: boolean; pending: boolean 
   );
 }
 
+function Connecting() {
+  useStartupHold(true);
+  return <OpeningPage title={useT()("runtime.connection.connecting")} />;
+}
+
 /** Stands in for the conversation until the window has reached a Runtime for the first time. */
 export function ConnectionPage() {
   const t = useT();
@@ -136,7 +142,7 @@ export function ConnectionPage() {
   const describe = () => {
     switch (failure?.reason) {
       case undefined:
-        return <OpeningPage title={t("runtime.connection.connecting")} />;
+        return <Connecting />;
       case "unauthenticated":
         return page(
           t("runtime.connection.token.title"),

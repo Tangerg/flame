@@ -4,17 +4,8 @@ import type { ReactNode } from "react";
 import { ContentVisibility } from "./content-visibility";
 import { LatestButton } from "./latest-button";
 import { ReadingList, useReadingState } from "./reading-list";
-import { selectionDurationMs } from "./selection-motion";
 import { Skeleton, SkeletonGroup } from "./skeleton";
-import {
-  corner,
-  edge,
-  layout,
-  leading,
-  radius,
-  space,
-  type,
-} from "./tokens.stylex";
+import { corner, layout, leading, radius, space, type } from "./tokens.stylex";
 
 const besides = (width: string) =>
   `max(${layout.edgeGutter}, (${width} - ${layout.readingWidth}) / 2)`;
@@ -31,12 +22,12 @@ const styles = stylex.create({
   },
   // Lines stay short enough to read however wide the panel is.
   column: { minWidth: 0, paddingInline: besides("100%") },
-  // The scroller keeps room for its focus ring on both sides and for a scrollbar
-  // at the end. The talk stays in line with the dock all the same.
+  // The scroller keeps room for a scrollbar at its end. The talk stays in line with the
+  // dock all the same.
   row: {
     minWidth: 0,
-    paddingInlineStart: `calc(${besides("100cqi")} - ${edge.focusInset})`,
-    paddingInlineEnd: `calc(${besides("100cqi")} + ${edge.focusInset} - (100cqi - 100%))`,
+    paddingInlineStart: besides("100cqi"),
+    paddingInlineEnd: `calc(${besides("100cqi")} - (100cqi - 100%))`,
   },
   header: {
     display: { default: null, ":empty": "none" },
@@ -153,17 +144,11 @@ export function Transcript<T>({
       <ReadingList
         role="group"
         label={label}
-        className="reading-focus-edge"
         data={items}
         keyExtractor={keyOf}
         onFollowChange={follow}
-        arrival={(item) =>
-          partOf(item) !== "sent"
-            ? undefined
-            : selectionDurationMs() > 0
-              ? "glide"
-              : "jump"
-        }
+        isOwn={(item) => partOf(item) === "sent"}
+        keepsStart={(item) => partOf(item) === "reply"}
         header={
           header && (
             <div {...stylex.props(styles.row, styles.header)}>{header}</div>

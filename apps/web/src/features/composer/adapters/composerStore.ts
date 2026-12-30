@@ -257,10 +257,11 @@ export function createComposerStore() {
     },
     moveDraft,
     loadSession: (sessionId) =>
-      current.publish((state) => ({
-        composer: state.composer.activate(sessionId),
-        heldDraft: null,
-      })),
+      current.publish((state) => {
+        const composer = state.composer.activate(sessionId);
+        // A held draft can move on with the Session that was opened for the message before it.
+        return { composer, heldDraft: composer.draft === state.heldDraft ? composer.draft : null };
+      }),
     discardSession: (sessionId) => {
       reads.cancel(current, sessionId);
       const { composer, pendingInputDeliveries } = current.state;

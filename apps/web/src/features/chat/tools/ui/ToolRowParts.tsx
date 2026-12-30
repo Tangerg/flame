@@ -3,7 +3,7 @@ import { iconGlyph } from "@/ui/icons/index";
 import * as stylex from "@stylexjs/stylex";
 import type { ToolCall } from "@/features/agent/public/sessionView";
 import { builtinToolName, type ToolDetail } from "@/features/agent/public/messagePresentation";
-import { StatusDot, actionVisibility, vocab, Button, CopyButton, Tooltip, Icon } from "@flame/ui";
+import { actionVisibility, vocab, Button, CopyButton, Tooltip, Icon } from "@flame/ui";
 import { useMemo, type ReactNode } from "react";
 import { useT, labelText, type Translate } from "@/lib/i18n/index";
 import { useAsyncFeedback } from "@/lib/useAsyncFeedback";
@@ -16,14 +16,23 @@ import { toolCardViewOpener } from "@/features/chat/tools/application/toolCardMo
 import { color } from "@flame/ui/tokens.stylex";
 const styles = stylex.create({
   failure: { flexShrink: 0, color: color.dangerSoftForeground },
-  unknown: { flexShrink: 0, color: color.warningSoftForeground },
+  warning: { flexShrink: 0, color: color.warningSoftForeground },
 });
 
-export function ToolStatusMarks({ status }: { status: ToolCall["status"] }) {
+/** What is out of the ordinary about a call. */
+export function ToolStatusMarks(
+  props: { status: ToolCall["status"]; isWaiting?: false } | { status?: never; isWaiting: true },
+) {
   const t = useT();
+  if (props.isWaiting) {
+    return (
+      <span data-slot="tool-status" data-tone="warning" {...stylex.props(styles.warning)}>
+        {t("tool.state.waiting")}
+      </span>
+    );
+  }
+  const { status } = props;
   switch (status) {
-    case "running":
-      return <StatusDot state="running" />;
     case "err":
       return (
         <span data-slot="tool-status" data-tone="danger" {...stylex.props(styles.failure)}>
@@ -32,7 +41,7 @@ export function ToolStatusMarks({ status }: { status: ToolCall["status"] }) {
       );
     case "unknown":
       return (
-        <span data-slot="tool-status" data-tone="warning" {...stylex.props(styles.unknown)}>
+        <span data-slot="tool-status" data-tone="warning" {...stylex.props(styles.warning)}>
           {t("tool.state.unknown")}
         </span>
       );
@@ -44,6 +53,7 @@ export function ToolStatusMarks({ status }: { status: ToolCall["status"] }) {
         </span>
       );
     case "ok":
+    case "running":
       return null;
     default:
       return status satisfies never;

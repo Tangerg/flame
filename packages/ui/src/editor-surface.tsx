@@ -9,7 +9,8 @@ const styles = stylex.create({
   columns: {
     display: "flex",
     flexWrap: "wrap",
-    gap: layout.contentGap,
+    // The fill of what is chosen reaches past the text.
+    gap: layout.sectionGap,
     alignItems: "flex-start",
   },
   editor: { flex: "3 1 22rem", minWidth: 0 },

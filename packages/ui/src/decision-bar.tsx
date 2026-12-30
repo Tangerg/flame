@@ -4,7 +4,11 @@ import type { ReactNode } from "react";
 import { Button, type ButtonProps } from "./button";
 import { composeClassName } from "./class-name";
 import { Spinner } from "./spinner";
-import { space } from "./tokens.stylex";
+import { motion, space } from "./tokens.stylex";
+
+const stepBack = stylex.keyframes({
+  to: { opacity: "var(--disabled-opacity)" },
+});
 
 const styles = stylex.create({
   row: {
@@ -17,10 +21,21 @@ const styles = stylex.create({
     maxWidth: "100%",
   },
   bar: { flexShrink: 0 },
-  leading: { marginInlineEnd: "auto", justifyContent: "flex-start" },
+  leading: {
+    "--ghost-hang": 1,
+    marginInlineEnd: "auto",
+    justifyContent: "flex-start",
+  },
+  // Once the wait shows, the answers step back with it.
+  waiting: {
+    animationName: stepBack,
+    animationDuration: motion.med,
+    animationDelay: "250ms",
+    animationFillMode: "forwards",
+  },
   action: {
     minWidth: 0,
-    maxWidth: "100%",
+    maxWidth: "calc(100% + var(--hang-start, 0px) + var(--hang-end, 0px))",
     flexShrink: 1,
     textAlign: "center",
     overflowWrap: "anywhere",
@@ -68,8 +83,12 @@ function DecisionBarRoot({
           }
         }}
       >
-        {pendingLabel && <Spinner size="sm" aria-label={pendingLabel} />}
-        {children}
+        {pendingLabel && (
+          <Spinner isDelayed size="sm" aria-label={pendingLabel} />
+        )}
+        <div {...stylex.props(styles.row, !!pendingLabel && styles.waiting)}>
+          {children}
+        </div>
       </div>
     </div>
   );

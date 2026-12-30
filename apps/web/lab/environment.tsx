@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import { installMarkdownCopy } from "@/features/chat/message/ui/markdown/markdownSelectionCopy";
 import { ApplicationSurface } from "@/app/ApplicationSurface";
-import type { Scheme } from "@/lib/appearance";
 import { createTheme } from "@/features/theme/adapters/theme";
 import { createAppearancePlugins } from "@/features/theme/index";
 import { ThemeProvider } from "@/features/theme/public/theme";
@@ -12,16 +11,11 @@ import { selectLocale } from "@/features/i18n/application/localeSelection";
 import { lookupExtensionByKey } from "@/extensions/selectors/extensions";
 import { loadPluginsForTest, resetKernelForTest } from "@/test/kernel";
 import { visualLocalePackages } from "./scenarios/localePackages";
-import type { LabMotion } from "./story";
+import type { LabAppearance } from "./address";
 
-interface LabAppearance {
-  readonly theme: Scheme;
-  readonly locale: string;
-  readonly motion: LabMotion;
-  readonly fontSize: number;
-}
+type EnvironmentAppearance = Omit<LabAppearance, "locale"> & { readonly locale: string };
 
-export async function createLabEnvironment(initial: LabAppearance) {
+export async function createLabEnvironment(initial: EnvironmentAppearance) {
   const theme = createTheme(document, window);
   theme.store.setState({
     ...defaultAppearance(),
@@ -32,7 +26,7 @@ export async function createLabEnvironment(initial: LabAppearance) {
   await loadPluginsForTest(i18nPlugin, visualLocalePackages, ...createAppearancePlugins(theme));
   let disposed = false;
 
-  async function update(next: LabAppearance) {
+  async function update(next: EnvironmentAppearance) {
     if (disposed) return;
     const locale = lookupExtensionByKey(LOCALE, next.locale === "zh-CN" ? "zh" : next.locale);
     if (!locale) throw new Error(`Lab locale is unavailable: ${next.locale}`);

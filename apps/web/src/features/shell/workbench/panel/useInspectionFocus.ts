@@ -317,8 +317,10 @@ export function useInspectionFocus({
       !target.contains(active) &&
       (hiddenPanes.some((pane) => pane?.contains(active)) ||
         (enteringSettings && active !== null && isConcealed(active)));
+    // Nobody can have lost the focus in a window that no one has used yet.
+    const lost = active === doc.body && doc.defaultView!.navigator.userActivation.hasBeenActive;
     if (
-      active === doc.body ||
+      lost ||
       (previous.fullPaneViewId === null && active === dockRef.current) ||
       (launcherMoved && active && dockRef.current?.contains(active) && isConcealed(active)) ||
       hiddenOrigin

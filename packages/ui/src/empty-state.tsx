@@ -61,7 +61,7 @@ const styles = stylex.create({
     overflowWrap: "break-word",
     textWrap: "pretty",
   },
-  centeredSub: { maxWidth: "min(100%,32ch)" },
+  centeredSub: { maxWidth: "min(100%,27em)", textWrap: "balance" },
   action: {
     display: "flex",
     flexWrap: "wrap",

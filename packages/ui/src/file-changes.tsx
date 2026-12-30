@@ -7,10 +7,11 @@ import { CARD_SURFACE } from "./control-surface";
 import { DiffFileTooltip } from "./diff-files";
 import { DiffStat } from "./diff-stat";
 import { Disclosure } from "./disclosure";
-import { FileLabel, FileRow, fileRow, type FileSummary } from "./file-row";
+import { FileRow, FileTitle, fileRow, type FileSummary } from "./file-row";
 import { Icon } from "./font-scale";
 import { useHeadingTag } from "./heading-level";
 import { useNewRowFocus } from "./more-rows";
+import { ReviewCounts } from "./review";
 import { color, motion, space, type, weight } from "./tokens.stylex";
 import { Tooltip } from "./tooltip";
 import { vocab } from "./vocabulary";
@@ -39,9 +40,10 @@ const styles = stylex.create({
     color: color.foreground,
     overflowWrap: "anywhere",
   },
+  // Its fill ends where the fills of the rows below do.
   review: {
     marginInlineStart: "auto",
-    marginInlineEnd: `calc(-1 * ${space.s1})`,
+    marginInlineEnd: `calc(-1 * ${space.s2_5})`,
   },
   files: { margin: 0, padding: 0, listStyle: "none" },
   caret: {
@@ -49,16 +51,14 @@ const styles = stylex.create({
     width: "var(--icon-md)",
     height: "var(--icon-md)",
   },
-  heading: {
-    display: "flex",
-    alignItems: "center",
-    minWidth: 0,
+  row: {
     "--show-file-action": {
       "@media (hover: hover)": { ":not(:hover, :has(:focus-visible))": 0 },
     },
   },
   name: { flex: 1, minWidth: 0 },
   open: {
+    position: "relative",
     opacity: "var(--show-file-action, 1)",
     transitionProperty: "opacity",
     transitionDuration: motion.color,
@@ -107,20 +107,24 @@ function ChangeRow({
   const { action } = preview;
   return (
     <Disclosure defaultOpen={preview.defaultOpen}>
-      <div {...stylex.props(styles.heading)}>
+      <div
+        {...stylex.props(
+          fileRow.row,
+          fileRow.action,
+          fileRow.host,
+          styles.row,
+          type.uiMd,
+        )}
+      >
         <Disclosure.Heading className={stylex.props(styles.name).className}>
           <DiffFileTooltip file={file}>
             <Disclosure.Trigger
               ref={ref}
               render={<ButtonPrimitive />}
               type="button"
-              data-focus-inset=""
-              className={
-                stylex.props(fileRow.row, fileRow.action, type.uiMd).className
-              }
+              className={stylex.props(fileRow.cover).className}
             >
-              <FileLabel file={file} />
-              <Disclosure.Indicator />
+              <FileTitle file={file} />
             </Disclosure.Trigger>
           </DiffFileTooltip>
         </Disclosure.Heading>
@@ -128,6 +132,7 @@ function ChangeRow({
           <Tooltip.Button
             aria-label={action.label}
             aria-description={file.path}
+            data-focus-inset=""
             variant="ghost"
             size="sm"
             isIconOnly
@@ -141,6 +146,8 @@ function ChangeRow({
             <Icon glyph={PanelRight} size="sm" />
           </Tooltip.Button>
         )}
+        <ReviewCounts {...file} />
+        <Disclosure.Indicator />
       </div>
       <Disclosure.Content>{preview.content}</Disclosure.Content>
     </Disclosure>

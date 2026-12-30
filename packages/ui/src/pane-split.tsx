@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { clsx } from "clsx";
-import { useState, type ReactElement, type ReactNode } from "react";
+import { useRef, useState, type ReactElement, type ReactNode } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import { space, surface } from "./tokens.stylex";
 
@@ -13,6 +13,12 @@ const styles = stylex.create({
     containerType: "inline-size",
   },
   end: { display: "flex", justifyContent: "flex-end" },
+  content: {
+    flexShrink: 0,
+    width: "100%",
+    minWidth: "var(--pane-held-width, 0px)",
+    height: "100%",
+  },
   handle: {
     position: "relative",
     width: 0,
@@ -61,6 +67,7 @@ function Pane({
   minSize,
   maxSize,
   align,
+  children,
   ...props
 }: PaneSplitPaneProps) {
   return (
@@ -72,7 +79,9 @@ function Pane({
       minSize={collapsed ? 0 : minSize}
       maxSize={collapsed ? 0 : maxSize}
       style={{ overflow: "clip" }}
-    />
+    >
+      <div {...stylex.props(styles.content)}>{children}</div>
+    </Panel>
   );
 }
 
@@ -84,8 +93,13 @@ export interface PaneSplitProps {
   resizeLabel: string | null;
   handleClassName?: string;
   defaultLayout?: Readonly<Layout> | null;
-  onLayoutChange?(layout: Layout): void;
   onLayoutCommit?(layout: Layout): void;
+}
+
+/** The share a pane's content is laid out for while the pane slides past it. */
+function heldShare(before: number, after: number) {
+  if (after === 0) return before;
+  return before === 0 ? after : Math.min(before, after);
 }
 
 function PaneSplitRoot({
@@ -93,10 +107,11 @@ function PaneSplitRoot({
   resizeLabel,
   handleClassName,
   defaultLayout,
-  onLayoutChange,
   onLayoutCommit,
 }: PaneSplitProps) {
   const [initial] = useState(() => defaultLayout ?? undefined);
+  const group = useRef<HTMLDivElement>(null);
+  const shares = useRef<Layout>({});
   const handleLabel =
     first && second && !first.props.collapsed && !second.props.collapsed
       ? resizeLabel
@@ -104,10 +119,24 @@ function PaneSplitRoot({
   return (
     <Group
       {...stylex.props(styles.group)}
+      elementRef={group}
       data-slot="pane-split"
       defaultLayout={initial}
       disabled={!handleLabel}
-      onLayoutChange={onLayoutChange}
+      onLayoutChange={(layout) => {
+        for (const pane of group.current?.children ?? []) {
+          const after = layout[pane.id];
+          if (after === undefined) continue;
+          const held = heldShare(shares.current[pane.id] ?? 0, after);
+          if (held > 0) {
+            (pane as HTMLElement).style.setProperty(
+              "--pane-held-width",
+              `${held}cqi`,
+            );
+          }
+        }
+        shares.current = layout;
+      }}
       onLayoutChanged={(layout, meta) => {
         if (meta.isUserInteraction)
           onLayoutCommit?.(meta.requestedLayout ?? layout);

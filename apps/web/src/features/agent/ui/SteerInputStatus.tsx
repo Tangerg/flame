@@ -1,13 +1,23 @@
 import type { ReactNode } from "react";
 import * as stylex from "@stylexjs/stylex";
-import { Button, Chip, vocab } from "@flame/ui";
-import { space, type as typeStep } from "@flame/ui/tokens.stylex";
+import { Button, vocab } from "@flame/ui";
+import { motion, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { useAgent } from "@/features/agent/public/agent";
+import { useRuntimeAway } from "@/features/connection/public/serviceStatus";
 import type { SteerInputFeedback } from "@/features/agent/application/view/steerInputFeedback";
 import { useT } from "@/lib/i18n/index";
 
+const appear = stylex.keyframes({ from: { opacity: 0 } });
+
 const styles = stylex.create({
   text: { overflowWrap: "anywhere", whiteSpace: "normal" },
+  // Most are taken in sooner than this can be read.
+  late: {
+    animationName: appear,
+    animationDuration: motion.med,
+    animationDelay: "400ms",
+    animationFillMode: "backwards",
+  },
   delivery: {
     display: "flex",
     alignItems: "center",
@@ -52,25 +62,29 @@ export function SteerInputStatus({
 }) {
   const agentAccess = useAgent();
   const t = useT();
+  const away = useRuntimeAway();
   if (!feedback || feedback === "applied") return null;
-  if (feedback === "notApplied") {
-    return (
-      <div {...stylex.props(styles.delivery)}>
-        <span {...stylex.props(styles.text, typeStep.uiSm, vocab.muted)}>
-          {t(notAppliedLabel(reason))}
-        </span>
-        {notAppliedAction}
-      </div>
-    );
-  }
+  // What the conversation waits for is said once, for everything it holds.
+  if (feedback === "pending" && away) return null;
   return (
-    <>
-      <Chip {...stylex.props(styles.text)}>{t(LABELS[feedback])}</Chip>
+    <div {...stylex.props(styles.delivery)}>
+      <span
+        key={feedback}
+        {...stylex.props(
+          styles.text,
+          feedback === "pending" && styles.late,
+          typeStep.uiSm,
+          vocab.muted,
+        )}
+      >
+        {t(feedback === "notApplied" ? notAppliedLabel(reason) : LABELS[feedback])}
+      </span>
+      {feedback === "notApplied" && notAppliedAction}
       {feedback === "unknown" && (
         <Button variant="ghost" size="sm" onClick={() => agentAccess.retrySteerInput(messageId)}>
           {t("agent.command.retry")}
         </Button>
       )}
-    </>
+    </div>
   );
 }

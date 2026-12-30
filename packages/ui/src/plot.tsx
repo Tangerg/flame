@@ -21,10 +21,12 @@ import {
 } from "./tokens.stylex";
 import {
   LABEL_GAP,
+  labelWidth,
   measureLabel,
   plotLayout,
   type PlotData,
   type PlotRow,
+  type PlotTick,
 } from "./plot-layout";
 
 const inks = [
@@ -125,6 +127,36 @@ function barPath(x: number, base: number, end: number, breadth: number) {
   return `M${x},${base}V${end + turn}Q${x},${end} ${x + corner},${end}H${right - corner}Q${right},${end} ${right},${end + turn}V${base}Z`;
 }
 
+/**
+ * Names stand under their ticks and meet halfway. The outer two stay inside the plot,
+ * beside what their neighbor leaves.
+ */
+function placeTicks(ticks: readonly PlotTick[], width: number, font: number) {
+  const placed = ticks.map(({ at, label }, i) => {
+    const before = i ? (at - ticks[i - 1]!.at) / 2 : at;
+    const after =
+      i < ticks.length - 1 ? (ticks[i + 1]!.at - at) / 2 : width - at;
+    const anchor: "start" | "end" | "middle" =
+      before < after / 2 ? "start" : after < before / 2 ? "end" : "middle";
+    return { at, label, anchor, side: Math.min(before, after) };
+  });
+  return placed.map(({ at, label, anchor, side }, i) => {
+    const next = placed[anchor === "end" ? i - 1 : i + 1];
+    let room = 2 * side;
+    if (anchor !== "middle" && next) {
+      const distance = Math.abs(at - next.at);
+      const taken = labelWidth(next.label) * font;
+      room = Math.max(
+        distance / 2,
+        distance - (next.anchor === "middle" ? taken / 2 : taken),
+      );
+    } else if (anchor !== "middle") {
+      room = anchor === "end" ? at : width - at;
+    }
+    return { at, label, anchor, text: shorten(label, room / font - 0.4) };
+  });
+}
+
 function Axes({ layout: l, font }: { layout: Layout; font: number }) {
   const { intervals, left, right, top, bottom } = l;
   const xTicks = intervals ? l.ticks : l.labels;
@@ -153,27 +185,14 @@ function Axes({ layout: l, font }: { layout: Layout; font: number }) {
           {shorten(label, l.labelCapacity)}
         </text>
       ))}
-      {xTicks.map(({ at, label }, i) => {
-        // Bound every label by the midpoints to its neighbors, including
-        // irregular time ticks and a single centered observation.
-        const previous = xTicks[i - 1];
-        const next = xTicks[i + 1];
-        // Only the row of labels itself is this low, so the outer two may use its whole width.
-        const before = previous ? (at - previous.at) / 2 : at;
-        const after = next ? (next.at - at) / 2 : l.width - at;
-        const anchor =
-          before < after / 2 ? "start" : after < before / 2 ? "end" : "middle";
-        const width =
-          anchor === "middle"
-            ? 2 * Math.min(before, after)
-            : Math.max(before, after);
-        return (
+      {placeTicks(xTicks, l.width, font).map(
+        ({ at, label, anchor, text }, i) => (
           <text key={i} x={at} y={l.height - font * 0.55} textAnchor={anchor}>
             <title>{label}</title>
-            {shorten(label, width / font - 0.4)}
+            {text}
           </text>
-        );
-      })}
+        ),
+      )}
     </g>
   );
 }

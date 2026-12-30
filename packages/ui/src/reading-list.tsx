@@ -14,18 +14,23 @@ import {
   type RefObject,
 } from "react";
 import { flushSync } from "react-dom";
-import { LegendList, type LegendListRef } from "@legendapp/list/react";
+import { LegendList } from "@legendapp/list/react";
+import { clsx } from "clsx";
 import { useContentVisible } from "./content-visibility";
-import { handoffFocus } from "./focus";
 import { isImeKey } from "./keyboard";
+import {
+  changesSize,
+  readingViewport,
+  useEndHeldThroughLayout,
+  useReadingEnd,
+  type ReadingListHandle,
+} from "./reading-end";
 import {
   isReaderKey,
   scrollReaderWithForeignSelection,
   scrollReaderWithLocalArrow,
 } from "./reader-selection";
 import { scrollWithHorizontalArrow } from "./scroll-region";
-
-export type ReadingListHandle = LegendListRef;
 
 export interface ReadingState {
   readonly list: ReadingListHandle;
@@ -45,13 +50,6 @@ export function useReadingState() {
     [],
   );
   return [reader, follow] as const;
-}
-
-// A retiring list can lose its scroller before its replacement reports in.
-export function readingViewport(
-  list: ReadingListHandle | null | undefined,
-): HTMLElement | null {
-  return list?.getNativeScrollRef() ? list.getScrollableNode() : null;
 }
 
 /**
@@ -105,7 +103,6 @@ const GROUP = '[data-reading-focus="group"]';
 const PASSAGE = '[data-reading-focus="passage"]';
 
 function readingFocus(element: Element) {
-  if (element.getAttribute("data-reading-focus") === "follow") return "follow";
   return element.closest(GROUP) ? "group" : "anchor";
 }
 
@@ -195,9 +192,9 @@ function useInitialEndPlacement({
   };
 }
 
-function useScrollEdges(list: ReadingListHandle | null, tracked: boolean) {
+function useScrollEdges(list: ReadingListHandle | null, visible: boolean) {
   useLayoutEffect(() => {
-    if (!list || !tracked) return;
+    if (!list || !visible) return;
     const viewport = list.getScrollableNode();
     if (!viewport) return;
     const publishEdges = () => {
@@ -236,55 +233,7 @@ function useScrollEdges(list: ReadingListHandle | null, tracked: boolean) {
       viewport.removeAttribute("data-scroll-before");
       viewport.removeAttribute("data-scroll-after");
     };
-  }, [list, tracked]);
-}
-
-// The browser moves a reader at the end up when the viewport gets taller or the
-// content shorter. When a row then grows in the same frame, Legend takes that for
-// the reader leaving the end.
-function useEndHeldThroughLayout(list: ReadingListHandle | null) {
-  useLayoutEffect(() => {
-    const viewport = list?.getScrollableNode();
-    if (!list || !viewport) return;
-    const measure = () => ({
-      top: viewport.scrollTop,
-      height: viewport.clientHeight,
-      content: viewport.scrollHeight,
-    });
-    let previous = measure();
-    const read = () => {
-      previous = measure();
-    };
-    viewport.addEventListener("scroll", read, { passive: true });
-    const { listen } = list.getState();
-    // The space below a held row moves the end without a scroll.
-    let frame = 0;
-    const stopSpace = listen("anchoredEndSpaceSize", () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(read);
-    });
-    const stopFollowing = listen("isFollowingEnd", (following) => {
-      // Once the reader leaves the end, its old position cannot prove
-      // that a later resize interrupted end following.
-      if (following || previous.content - previous.top - previous.height > 1)
-        return;
-      const now = measure();
-      const moved =
-        now.height > previous.height || now.content < previous.content;
-      if (!moved || now.top >= previous.top) return;
-      queueMicrotask(() => {
-        // Each scroll to the end interrupts the following that it then resumes.
-        if (!list.getState().isFollowingEnd)
-          void list.scrollToEnd({ animated: false });
-      });
-    });
-    return () => {
-      viewport.removeEventListener("scroll", read);
-      cancelAnimationFrame(frame);
-      stopSpace();
-      stopFollowing();
-    };
-  }, [list]);
+  }, [list, visible]);
 }
 
 function focusedControlBounds(
@@ -385,14 +334,12 @@ function useFocusedControlVisible({
       const bounds = focusedControlBounds(active, row, end - start);
       // A following list already reveals the lower edge on each layout.
       // A second scroll request here would interrupt that follow.
-      if (focused.mode !== "anchor" && list.getState().isFollowingEnd) {
-        if (bounds.top >= start) return;
-        // A status can take focus from a disappearing form. Keep following
-        // the reply when the status leaves the viewport.
-        if (focused.mode === "follow") {
-          handoffFocus(active, viewport);
-          return;
-        }
+      if (
+        focused.mode === "group" &&
+        list.getState().isFollowingEnd &&
+        bounds.top >= start
+      ) {
+        return;
       }
       // A growing passage stays readable where it was opened, even before
       // the expanding message reaches the full height of the viewport.
@@ -423,32 +370,9 @@ function useFocusedControlVisible({
         reveal();
       });
     };
-    const index = list.getState().indexByKey(focused.key);
-    const item =
-      focused.mode !== "anchor" && index !== undefined
-        ? list.getState().elementAtIndex(index)
-        : undefined;
-    const observer = new ResizeObserver((entries) => {
-      // Legend normally defers shrinking an item until a later frame.
-      // A closing form and the status taking its focus must stay in step.
-      if (
-        item &&
-        item.contains(row) &&
-        retain.current &&
-        list.getState().isFollowingEnd
-      ) {
-        const box = entries.find((entry) => entry.target === item)
-          ?.borderBoxSize[0];
-        if (box?.blockSize)
-          list.setItemSize(focused.key, {
-            height: box.blockSize,
-            width: box.inlineSize,
-          });
-      }
-      reveal();
-    });
+    const observer = new ResizeObserver(reveal);
     observer.observe(viewport);
-    observer.observe(item ?? row);
+    observer.observe(row);
     row.addEventListener("focusin", requestReveal);
     const stop = list.getState().listen("lastPositionUpdate", requestReveal);
     return () => {
@@ -458,6 +382,29 @@ function useFocusedControlVisible({
       if (frame !== undefined) cancelAnimationFrame(frame);
     };
   }, [focused, list, visible, rowSelector, root, retain]);
+}
+
+// Legend takes the new height of a shorter row a frame later, in case it is about to grow
+// again. A row that folds is shorter on every frame, and what follows it would then move on
+// every second one.
+function observeFoldingRows(list: RefObject<ReadingListHandle | null>) {
+  const heights = new WeakMap<Element, number>();
+  return new ResizeObserver((entries) => {
+    const state = list.current?.getState();
+    for (const { target, borderBoxSize } of entries) {
+      const height = borderBoxSize[0]!.blockSize;
+      const last = heights.get(target);
+      heights.set(target, height);
+      if (!state || last === undefined || height >= last) continue;
+      if (!target.getAnimations({ subtree: true }).some(changesSize)) continue;
+      const key = (target as HTMLElement).dataset.readingKey!;
+      const index = state.indexByKey(key);
+      const item = index !== undefined && state.elementAtIndex(index);
+      if (!item) continue;
+      const size = item.getBoundingClientRect();
+      list.current?.setItemSize(key, size);
+    }
+  });
 }
 
 // Rows the reader is working in stay mounted outside the rendered window.
@@ -503,113 +450,6 @@ function readerKeyDown(
   } else {
     scrollReaderWithForeignSelection(event, "vertical");
   }
-}
-
-interface HeldRow {
-  key: string;
-  offset: number;
-  // The last row before the ones after this one were taken back.
-  replaces: string | undefined;
-  followed: boolean;
-}
-
-// Where a row stays once it is the last one: in its place, unless too little of
-// it would then be in view.
-function heldOffset(list: ReadingListHandle, key: string): number | undefined {
-  const { scroll, scrollLength, ...state } = list.getState();
-  const index = state.indexByKey(key);
-  const viewport = list.getScrollableNode();
-  if (index === undefined || !viewport) return undefined;
-  const row = state.elementAtIndex(index);
-  const top = row
-    ? row.getBoundingClientRect().top - viewport.getBoundingClientRect().top
-    : state.positionAtIndex(index) - scroll;
-  const inset = parseFloat(getComputedStyle(viewport).scrollPaddingTop) || 0;
-  const height = state.sizeAtIndex(index) ?? 0;
-  return Math.max(top, inset + Math.min(height, scrollLength / 3) - height);
-}
-
-// Follow streamed growth through row measurements, not every text delta.
-const FOLLOW_LAYOUT = {
-  animated: false,
-  on: { itemLayout: true, footerLayout: true, layout: true },
-} as const;
-
-// How the list answers a change of its last row.
-function useTail<T>({
-  list,
-  data,
-  keyExtractor,
-  followsEnd,
-  arrival,
-  keepsPlace,
-}: {
-  list: ReadingListHandle | null;
-  data: readonly T[];
-  keyExtractor(item: T): string;
-  followsEnd: boolean;
-  arrival?(item: T): "glide" | "jump" | undefined;
-  keepsPlace: boolean;
-}) {
-  const last = data[data.length - 1];
-  const key = data.length ? keyExtractor(last!) : undefined;
-  const [committed, setCommitted] = useState(key);
-  const [held, setHeld] = useState<HeldRow | null>(null);
-  const changed = key !== undefined && key !== committed;
-  const offset =
-    keepsPlace && changed && list ? heldOffset(list, key) : undefined;
-  if (
-    offset !== undefined &&
-    (held?.key !== key || held?.replaces !== committed)
-  )
-    setHeld({
-      key: key!,
-      offset,
-      replaces: committed,
-      followed: list!.getState().isAtEnd,
-    });
-  const returned = changed && held?.replaces === key;
-  const arriving =
-    changed && offset === undefined ? arrival?.(last!) : undefined;
-  const settle = useEffectEvent(() => {
-    if (!list) return;
-    if (returned) {
-      if (!held?.followed) list.cancelScroll();
-      setHeld(null);
-      return;
-    }
-    if (offset !== undefined) {
-      void list.scrollToEnd({ animated: false });
-      return;
-    }
-    if (!arriving || followsEnd) return;
-    const { positionAtIndex, scroll, scrollLength } = list.getState();
-    const below = positionAtIndex(data.length - 1) - scroll - scrollLength;
-    void list.scrollToEnd({
-      animated: arriving === "glide" && below <= scrollLength,
-    });
-  });
-  useLayoutEffect(() => {
-    setCommitted(key);
-    settle();
-  }, [key]);
-  const anchorIndex = held
-    ? data.findLastIndex((item) => keyExtractor(item) === held.key)
-    : -1;
-  return {
-    space:
-      held && anchorIndex >= 0
-        ? { anchorIndex, anchorOffset: held.offset }
-        : undefined,
-    // Let Legend retain its end intent while a new last row is still an estimate.
-    followEnd: !changed
-      ? FOLLOW_LAYOUT
-      : returned && !held?.followed
-        ? false
-        : arriving === "glide"
-          ? { animated: true }
-          : true,
-  };
 }
 
 const ESTIMATED_ITEM_SIZE = 160;
@@ -714,12 +554,13 @@ export function ReadingList<T>({
   ref,
   style,
   renderAll = false,
-  trackScrollEdges = false,
   maintainScrollAtEndThreshold,
   initialEndLayoutReady,
   initialPlace,
-  arrival,
+  isOwn,
+  keepsStart,
   keepsPlace = false,
+  onStartReached,
   onFollowChange,
 }: {
   role?: "region" | "group";
@@ -733,17 +574,21 @@ export function ReadingList<T>({
   ref?: Ref<ReadingListHandle>;
   style?: CSSProperties;
   renderAll?: boolean;
-  trackScrollEdges?: boolean;
   maintainScrollAtEndThreshold?: number;
   initialEndLayoutReady?: boolean;
   // Where the reader left these rows. Without it the list opens at its end.
   initialPlace?: ReadingPlace;
-  // How the reader is taken to an item they just added, wherever they were reading.
-  // Any other new row takes its place at once, so a stream never lags behind.
-  arrival?(item: T): "glide" | "jump" | undefined;
-  // The last rows can be taken back, and what then remains stays where the reader
-  // sees it. New rows fill the space below before the list follows them.
+  // An item that the reader just added themselves. The list takes them to it wherever
+  // they were reading and holds it at the top of the view, over a space for what follows.
+  isOwn?(item: T): boolean;
+  // While an item like this grows, the list follows it only until its start is in the
+  // upper third of the view, and leaves the rest to the reader.
+  keepsStart?(item: T): boolean;
+  // The last rows can be taken back. What then remains stays where the reader sees it,
+  // and new rows fill the space below before the list follows them.
   keepsPlace?: boolean;
+  // The first row is less than a view away. Rows put before it leave the reader in place.
+  onStartReached?(): void;
   // The handle is available for search as soon as it mounts. End position
   // is unknown until the initial scroll has released control of the list.
   onFollowChange?(list: ReadingListHandle, atEnd: boolean | undefined): void;
@@ -786,21 +631,33 @@ export function ReadingList<T>({
   });
   const waitingForInitialEnd = initialEnd.waiting;
   const releaseInitialEnd = initialEnd.release;
-  useScrollEdges(list, trackScrollEdges && visible);
+  useScrollEdges(list, visible);
   useEndHeldThroughLayout(list);
+  const foldingRows = useRef<ResizeObserver | null>(null);
+  const measureRow = useCallback((row: HTMLElement | null) => {
+    if (!row) return;
+    foldingRows.current ??= observeFoldingRows(currentList);
+    foldingRows.current.observe(row);
+    return () => foldingRows.current?.unobserve(row);
+  }, []);
   const renderedAll = useRef(renderAll);
   const [selected, setSelected] = useState<string[]>([]);
   const [focused, setFocused] = useState<FocusedRow | null>(null);
   const allowFollow = focused?.mode !== "anchor";
-  const { followEnd, space } = useTail({
+  const { followEnd, space, blank, riding, stay } = useReadingEnd({
     list,
     data,
     keyExtractor,
-    followsEnd,
-    arrival,
+    isOwn,
+    keepsStart,
     keepsPlace,
   });
-  const following = allowFollow && followsEnd;
+  // What the reader does in the list leaves them where they are.
+  const stop = useCallback(() => {
+    stay();
+    currentList.current?.cancelScroll();
+  }, [stay]);
+  const following = riding || (allowFollow && followsEnd);
   const [composing, setComposing] = useState<string | null>(null);
   const focusOwner = useRef<{ key: string; target: Element } | null>(null);
   const retainFocusVisibility = useRef(true);
@@ -822,6 +679,10 @@ export function ReadingList<T>({
     (value: ReadingListHandle, atEnd: boolean | undefined) =>
       onFollowChange?.(value, atEnd),
   );
+  const isAtEnd = useEffectEvent((value: ReadingListHandle) => {
+    const state = value.getState();
+    return state.isAtEnd || (!!space && state.distanceFromEnd <= blank.current);
+  });
   const bind = useCallback(
     (value: ReadingListHandle | null) => {
       currentList.current = value;
@@ -842,20 +703,28 @@ export function ReadingList<T>({
       publish(list, true);
       return;
     }
-    const state = list.getState();
-    publish(list, state.isAtEnd);
+    publish(list, isAtEnd(list));
     // A disclosure and the scroll that reveals it can move the edge in
     // opposite directions during a single layout. Publish the settled edge.
     let frame: number | undefined;
-    const stop = state.listen("isAtEnd", () => {
-      if (frame !== undefined) return;
-      frame = requestAnimationFrame(() => {
+    const settle = () => {
+      frame ??= requestAnimationFrame(() => {
         frame = undefined;
-        publish(list, list.getState().isAtEnd);
+        publish(list, isAtEnd(list));
       });
-    });
+    };
+    const { listen } = list.getState();
+    const viewport = list.getScrollableNode();
+    const stops = [
+      listen("isAtEnd", settle),
+      listen("anchoredEndSpaceSize", settle),
+    ];
+    viewport?.addEventListener("scroll", settle, { passive: true });
     return () => {
-      stop();
+      for (const stop of stops) {
+        stop();
+      }
+      viewport?.removeEventListener("scroll", settle);
       if (frame !== undefined) cancelAnimationFrame(frame);
     };
   }, [list, waitingForInitialEnd, following]);
@@ -868,13 +737,13 @@ export function ReadingList<T>({
       // A replaced windowed list is already unmounted; only the live list settles.
       if (currentList.current !== list) return;
       // Cancelling a pending scroll also clears Legend's end-following intent.
-      const following = list.getState().isFollowingEnd;
+      const following = stay() || list.getState().isFollowingEnd;
       resumeFollowing.current = following ? list : null;
       releaseInitialEnd();
       list.cancelScroll();
       if (!following) list.anchorVisibleContent();
     };
-  }, [list, releaseInitialEnd, visible]);
+  }, [list, releaseInitialEnd, stay, visible]);
   const compact = useEffectEvent(() => {
     const node = root.current;
     if (
@@ -957,7 +826,7 @@ export function ReadingList<T>({
     )
       return;
     releaseInitialEnd();
-    list.cancelScroll();
+    stop();
     list.anchorVisibleContent({ key: rows[0]!.dataset.readingKey });
     setSelected(keys);
   });
@@ -1022,7 +891,7 @@ export function ReadingList<T>({
       return;
     const frames = visibleFrames(list);
     const atEnd = list.getState().isAtEnd;
-    if (!atEnd) list.cancelScroll();
+    if (!atEnd) stop();
     const anchor = atEnd ? undefined : list.anchorVisibleContent();
     // Reordering mounted rows can clear inner offsets and truncate a
     // fractional outer scroll position. Re-align before the next paint.
@@ -1056,10 +925,12 @@ export function ReadingList<T>({
     <div
       ref={root}
       data-slot="reading-list"
+      data-fills-below={space && ""}
       style={{ display: "flex", flex: 1, minHeight: 0, minWidth: 0, ...style }}
       onFocusCapture={waitingForInitialEnd ? releaseInitialEnd : undefined}
       onWheelCapture={() => {
         releaseInitialEnd();
+        stay();
         retainFocusVisibility.current = false;
       }}
       onInputCapture={() => {
@@ -1074,10 +945,11 @@ export function ReadingList<T>({
         retainFocusVisibility.current = true;
         // At the end Legend ignores a new anchor until following is interrupted.
         // Release it on expansion, so tabbing past a disclosure keeps following.
-        if (trigger.closest(PASSAGE)) list?.cancelScroll();
+        if (trigger.closest(PASSAGE)) stop();
       }}
       onPointerDownCapture={(event) => {
         releaseInitialEnd();
+        stay();
         if (event.target === readingViewport(list))
           retainFocusVisibility.current = false;
       }}
@@ -1088,8 +960,11 @@ export function ReadingList<T>({
         role={role}
         aria-label={label}
         tabIndex={0}
-        onKeyDown={(event) => readerKeyDown(event, currentList.current)}
-        className={className}
+        onKeyDown={(event) => {
+          if (isReaderKey(event, event.currentTarget)) stay();
+          readerKeyDown(event, currentList.current);
+        }}
+        className={clsx("reading-viewport", className)}
         contentContainerClassName="reading-list-content"
         data={data}
         extraData={renderItem}
@@ -1104,6 +979,8 @@ export function ReadingList<T>({
         maintainScrollAtEndThreshold={maintainScrollAtEndThreshold}
         onReady={restoring ? ready : initialEnd.onReady}
         onLayout={initialEnd.onLayout}
+        onStartReached={onStartReached}
+        onStartReachedThreshold={1}
         anchoredEndSpace={space}
         initialScrollAtEnd={windowed.anchor === null}
         initialScrollIndex={windowed.anchor ?? undefined}
@@ -1120,6 +997,7 @@ export function ReadingList<T>({
           const key = keyExtractor(item);
           return (
             <div
+              ref={measureRow}
               data-reading-key={key}
               data-reading-owner={ownerId}
               onFocusCapture={(event) => {
@@ -1129,15 +1007,16 @@ export function ReadingList<T>({
                 setFocused({ key, mode });
                 // Let Legend retain end-follow intent during a focus-only visit.
                 const state = list?.getState();
-                if (mode !== "anchor" && state?.isFollowingEnd) return;
-                if (!state?.isAtEnd || !state.isFollowingEnd)
-                  list?.cancelScroll();
+                if (mode !== "anchor" && (riding || state?.isFollowingEnd)) {
+                  return;
+                }
+                if (!state?.isAtEnd || !state.isFollowingEnd) stop();
                 list?.anchorVisibleContent({ key });
               }}
               onCompositionStartCapture={() => {
                 retainFocusVisibility.current = true;
                 setComposing(key);
-                list?.cancelScroll();
+                stop();
               }}
               onCompositionEndCapture={() => setComposing(null)}
             >

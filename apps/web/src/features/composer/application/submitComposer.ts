@@ -13,7 +13,7 @@ import { t } from "@/lib/i18n/index";
 export type SendReadiness = "ready" | "waiting" | "refused";
 
 interface SubmitDeps {
-  agent: Pick<AgentAccess, "getDraftPlace" | "startDraft" | "openDraft">;
+  agent: Pick<AgentAccess, "getDraftPlace" | "startDraft" | "openDraft" | "shownRequest">;
   composer: Pick<
     ComposerAccess,
     "captureSubmission" | "captureFocus" | "captureDraftRecovery" | "takeBackSend"
@@ -92,6 +92,7 @@ export function submitComposer(deps: SubmitDeps): void {
   const submission = composer.captureSubmission();
   const { draft, sessionId, model } = submission;
   if (!draft.hasInput || (rejectsImages && draft.hasImages)) return;
+  if (agent.shownRequest.takeWords()) return;
   const command = capturedCommand(submission);
   if (command && draft.attachmentsReady && (sessionId || !command.startsWork)) {
     runCommand(command, submission, composer.captureFocus());

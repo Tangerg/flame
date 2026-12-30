@@ -97,6 +97,7 @@ const styles = stylex.create({
   },
   iconOnly: {
     "@layer components": {
+      "--button-inset": "calc((var(--button-size) - 1rem) / 2)",
       width: "var(--button-size)",
       height: "var(--button-size)",
       flexShrink: 0,
@@ -112,6 +113,7 @@ const styles = stylex.create({
   },
   filled: {
     "@layer components": {
+      "--kbd-fg": "color-mix(in oklab, var(--button-fg) 75%, transparent)",
       outline: {
         "@media (forced-colors: active)": {
           ":not(:focus-visible)": "1px solid ButtonText",
@@ -144,22 +146,6 @@ const styles = stylex.create({
       "--button-bg-hover": "var(--default)",
       "--button-bg-pressed": "var(--default)",
       "--button-fg": "var(--default-foreground)",
-    },
-  },
-  leadingGhost: {
-    "@layer components": {
-      // Keep the text edge steady while the hover fill can extend into the gutter. An open
-      // popup inserts focus guards before its trigger; they must not end the trigger's lead.
-      marginInlineStart: {
-        ":nth-child(1 of :not([data-base-ui-focus-guard]))":
-          "calc(-1 * var(--ghost-hang, 0) * var(--button-inset))",
-      },
-      // The hung part sits outside a parent that fits its content.
-      maxWidth: {
-        default: "100%",
-        ":nth-child(1 of :not([data-base-ui-focus-guard]))":
-          "calc(100% + var(--ghost-hang, 0) * var(--button-inset))",
-      },
     },
   },
   outline: {
@@ -216,6 +202,20 @@ const styles = stylex.create({
       },
     },
   },
+  off: {
+    "@layer components": {
+      // Off for a moment, while other work ends, it does not blink.
+      transition:
+        "transform 250ms var(--ease-smooth), background-color 150ms 150ms var(--ease-out), color 150ms 150ms var(--ease-out), opacity 150ms 150ms var(--ease-out)",
+    },
+  },
+  // It still answers the pointer with its hint.
+  offInReach: {
+    "@layer components": {
+      "--button-bg-hover": "var(--button-bg)",
+      pointerEvents: "auto",
+    },
+  },
   pendingLabel: {
     "@layer components": { opacity: 0 },
   },
@@ -245,16 +245,24 @@ export function buttonClassName(
   { fullWidth, isIconOnly, size = "md", variant = "primary" }: ButtonVariants,
   {
     disabled,
+    focusableWhenDisabled,
     pending,
     pressed,
     orientation,
   }: {
     disabled?: boolean;
+    focusableWhenDisabled?: boolean;
     pending?: boolean;
     pressed?: boolean;
     orientation?: "horizontal" | "vertical";
   } = {},
 ) {
+  const isOff = disabled && !pending;
+  // A button that cannot be pressed must not be the loudest one.
+  const fill =
+    isOff && (variant === "primary" || variant === "danger")
+      ? "tertiary"
+      : variant;
   return stylex.props(
     styles.base,
     controlStyles.buttonFocus,
@@ -262,14 +270,15 @@ export function buttonClassName(
     styles[size],
     isIconOnly ? styles.iconOnly : styles.wrapping,
     fullWidth && styles.fullWidth,
-    variant === "danger-soft"
+    fill === "danger-soft"
       ? styles.dangerSoft
-      : variant === "outline"
+      : fill === "outline"
         ? styles.ghost
-        : styles[variant],
-    variant === "ghost" && !isIconOnly && !fullWidth && styles.leadingGhost,
+        : styles[fill],
+    variant === "ghost" && !fullWidth && controlStyles.hangingGhost,
     variant === "outline" && styles.outline,
     pressed && styles.pressed,
+    isOff && styles.off,
     orientation && styles.joined,
     orientation && joinedButtonStyles[orientation],
     variant === "outline" &&
@@ -279,7 +288,8 @@ export function buttonClassName(
       orientation === "vertical" &&
       styles.joinedOutlineVertical,
     controlStyles.reduceTransition,
-    disabled && !pending && controlStyles.disabled,
+    isOff && controlStyles.disabled,
+    isOff && focusableWhenDisabled && styles.offInReach,
     pending && controlStyles.inert,
   ).className;
 }

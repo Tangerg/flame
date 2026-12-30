@@ -58,6 +58,7 @@ function FolderDialog({
           )
         }
         value={path}
+        placeholder="/path/to/folder"
         disabled={busy}
         onValueChange={(value) => directory.edit(value)}
       />

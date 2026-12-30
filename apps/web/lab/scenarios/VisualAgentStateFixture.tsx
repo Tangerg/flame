@@ -8,7 +8,6 @@ import { AgentSurfaceHeader } from "@/ui/agent/index";
 import type { VisualAgentState } from "./agentFixtureStates";
 import * as stylex from "@stylexjs/stylex";
 import { fx } from "./fixtureStyles";
-import { type as typeStep } from "@flame/ui/tokens.stylex";
 import { Button } from "@flame/ui";
 
 interface FixtureDelivery {
@@ -46,10 +45,6 @@ export function VisualAgentStateFixture({
         </Button>
       )}
       <ScenarioList fixture="agent" state={state} />
-      <div {...stylex.props(fx.footGap)} />
-      <div {...stylex.props(fx.listFoot, typeStep.uiXs)}>
-        Canonical snapshot → production projection
-      </div>
     </div>
   );
 

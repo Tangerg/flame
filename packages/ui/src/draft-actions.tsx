@@ -1,6 +1,6 @@
-import { ArrowUp, Stop } from "@flame/icons/react";
+import { ArrowUp, Clock, Stop } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
-import { motion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { Button } from "./button";
 import { useFocusExit } from "./focus";
 import { Icon, type IconGlyph } from "./font-scale";
@@ -23,7 +23,7 @@ const styles = stylex.create({
   additional: { display: "flex", minWidth: 0, marginInlineEnd: space.s2 },
   follow: {
     paddingInline: space.s3,
-    gap: space.s1,
+    gap: space.s1_5,
     overflowWrap: "anywhere",
   },
 });
@@ -39,8 +39,14 @@ export interface DraftAction {
 export interface DraftActionsProps {
   send: DraftAction & { descriptionId?: string; dialogIcon?: IconGlyph };
   stop?: DraftAction & {
+    /** Something else is to be done first, such as answering a request. */
     isAside?: boolean;
-    followUp?: { label: string; shortLabel: string };
+    followUp?: {
+      label: string;
+      shortLabel?: string;
+      /** Whether it was sent and waits for its turn. Pressing again takes it back. */
+      isQueued?: boolean;
+    };
   };
   onFocusExit(): void;
   focusableWhenDisabled?: boolean;
@@ -57,7 +63,6 @@ export function DraftActions({
   const still = useMotionDisabled();
   const dialog = !stop && !!send.dialogIcon;
   const follow = stop?.followUp;
-  const secondary = stop ? stop.isAside : send.disabled && !send.isPending;
 
   return (
     <span
@@ -86,16 +91,34 @@ export function DraftActions({
             disabled={send.disabled}
             isPending={send.isPending}
             aria-label={follow.label}
+            aria-pressed={follow.isQueued}
             aria-describedby={send.descriptionId}
+            onMouseDown={(event) => event.preventDefault()}
             onClick={send.onClick}
-            variant="primary"
+            variant={stop.isAside ? "tertiary" : "primary"}
             size="md"
             {...stylex.props(corner.pill, styles.follow)}
           >
             {!send.isPending && (
-              <Icon glyph={ArrowUp} size={16} data-glyph="full" />
+              <AnimatePresence initial={false}>
+                <motion.span
+                  key={follow.isQueued ? "queued" : "send"}
+                  initial={still ? false : { scale: 0.8, opacity: 0.5 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  transition={
+                    still ? reducedSelectionTransition : selectionTransition
+                  }
+                  {...stylex.props(styles.control)}
+                >
+                  <Icon
+                    glyph={follow.isQueued ? Clock : ArrowUp}
+                    size={16}
+                    data-glyph="full"
+                  />
+                </motion.span>
+              </AnimatePresence>
             )}
-            {follow.shortLabel}
+            {follow.shortLabel ?? follow.label}
           </Button>
         </motion.span>
       )}
@@ -117,7 +140,7 @@ export function DraftActions({
           aria-describedby={stop ? undefined : send.descriptionId}
           aria-haspopup={dialog ? "dialog" : undefined}
           onClick={action.onClick}
-          variant={follow ? "ghost" : secondary ? "tertiary" : "primary"}
+          variant={follow || stop?.isAside ? "tertiary" : "primary"}
           isIconOnly
           size="md"
           {...stylex.props(corner.pill)}

@@ -76,6 +76,7 @@ export function RevisionChanges<T, Operation>({
   children(before: T, after: T): ReactNode;
 }) {
   const { comparison } = live;
+  if (live.document.revision.parent === undefined) return null;
   const before = comparison.read?.value;
   const after = live.read?.value;
   const locale = dateTime.resolvedOptions().locale;
@@ -91,9 +92,7 @@ export function RevisionChanges<T, Operation>({
       onOpenChange={comparison.setOpen}
       summary={t("changes.title")}
     >
-      {comparison.base === undefined ? (
-        <Metadata>{t("changes.first")}</Metadata>
-      ) : (
+      {comparison.base !== undefined && (
         <>
           <Select
             aria-label={t("changes.base")}

@@ -1,11 +1,13 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Translate } from "@flame/component-sdk";
 import {
+  bringFocus,
   FrameCanvas,
   EditorSurface,
   ItemStepper,
   PanelSection,
   Select,
+  Toolbar,
 } from "@flame/ui";
 import type { Frame } from "../contracts/content";
 import {
@@ -75,19 +77,16 @@ function SelectionActions({
   t: Translate;
 }) {
   return (
-    <>
+    <Toolbar label={t("handoff.add")}>
       {saved &&
-        handoff.menu(
-          () => selectionReference(saved, original, t),
-          element !== undefined && !original,
-        )}
+        handoff.menu(() => selectionReference(saved, original, t), live.dirty)}
       <CopyLink
         state={state}
         live={live}
         object={element?.id ?? saved?.id}
         t={t}
       />
-    </>
+    </Toolbar>
   );
 }
 
@@ -168,11 +167,13 @@ export function SlideStudio({
   const insert = useInsertion(live, savedLayout, (slide, added) => {
     select({ slide, element: added });
   });
+  const isCurrent = live.viewed === live.head;
   const additions = savedSlide && savedLayout && (
     <SlideAdditions
       layout={savedLayout}
       slide={savedSlide}
-      disabled={!editable || dirty}
+      disabled={!editable}
+      isUnsaved={dirty}
       onInsert={insert}
       t={t}
     />
@@ -184,10 +185,24 @@ export function SlideStudio({
     const target = index + offset;
     if (target < 0 || target >= ids.length) return;
     [ids[index], ids[target]] = [ids[target]!, ids[index]!];
-    restructure([{ type: "reorderSlides", ids }]);
+    // Unless it was chosen, the slide shown is the first one, whichever that is.
+    select({ slide: slide.id });
+    void restructure([{ type: "reorderSlides", ids }]);
+  };
+  const deleteSlide = () => {
+    if (!layout || !slide) return;
+    const { id } = slide;
+    const index = layout.slides.indexOf(slide);
+    const neighbour = layout.slides[index + 1] ?? layout.slides[index - 1];
+    void restructure([{ type: "deleteSlide", id }])?.then((revision) => {
+      if (!revision || !neighbour) return;
+      setSelection((current) =>
+        current?.slide === id ? { slide: neighbour.id } : current,
+      );
+    });
   };
   const locate = (target: SlideTarget) => {
-    editor.current?.focus({ preventScroll: true });
+    bringFocus(editor.current);
     select(target);
   };
   useFocus(link, savedLayout && live.viewed, (object) =>
@@ -217,32 +232,156 @@ export function SlideStudio({
   );
 
   return (
-    <PanelSection aria-label={t("slides.title")}>
-      <DraftReview
-        t={t}
-        live={live}
-        editor={editor}
-        reconcile={reconcile}
-        describe={(operation, base) => {
-          const change = slideSuggestion(operation, base, t);
-          return operation.type === "deleteElement"
-            ? { ...change, revised: t("slides.kind.deleted") }
-            : change;
-        }}
-      />
-      <Suggestions
-        state={state}
-        live={live}
-        merge={mergeSuggestion}
-        describe={(operation, base) => slideSuggestion(operation, base, t)}
-        dateTime={dateTime}
-        t={t}
-      />
-      <RevisionChanges live={live} dateTime={dateTime} t={t}>
-        {(before, after) => (
-          <SlideChanges before={before} after={after} onOpen={locate} t={t} />
+    <>
+      <PanelSection aria-label={t("slides.title")}>
+        <DraftReview
+          t={t}
+          live={live}
+          editor={editor}
+          reconcile={reconcile}
+          describe={(operation, base) => {
+            const change = slideSuggestion(operation, base, t);
+            return operation.type === "deleteElement"
+              ? { ...change, revised: t("slides.kind.deleted") }
+              : change;
+          }}
+        />
+        <Suggestions
+          state={state}
+          live={live}
+          merge={mergeSuggestion}
+          describe={(operation, base) => slideSuggestion(operation, base, t)}
+          dateTime={dateTime}
+          t={t}
+        />
+        {layout && slide && (
+          <EditorSurface
+            ref={editor}
+            label={t("slides.title")}
+            onUndo={undo}
+            onClearSelection={
+              element ? () => locate({ slide: slide.id }) : undefined
+            }
+            inspector={
+              <>
+                {slide.elements.length > 0 && (
+                  <Select
+                    ref={element ? selectedControl : undefined}
+                    aria-label={t("slides.elements")}
+                    value={element?.id ?? slide.id}
+                    onValueChange={(id) =>
+                      select({
+                        slide: slide.id,
+                        element: id === slide.id ? undefined : id,
+                      })
+                    }
+                    search={{
+                      label: t("slides.findElement"),
+                      empty: t("common.noMatches"),
+                    }}
+                    options={[
+                      { value: slide.id, label: t("slides.whole") },
+                      ...slide.elements.map((entry) =>
+                        elementChoice(entry, changed(entry), t),
+                      ),
+                    ]}
+                  />
+                )}
+                {element ? (
+                  <ElementInspector
+                    key={element.id}
+                    t={t}
+                    element={element}
+                    original={original}
+                    isCurrent={isCurrent}
+                    editable={editable}
+                    revertible={!!original && changed(element)}
+                    reference={reference}
+                    onFrame={(frame) => setFrame(element.id, frame)}
+                    onText={setText}
+                    onChart={(expect, data) =>
+                      change({
+                        type: "setChartData",
+                        id: element.id,
+                        expect,
+                        data,
+                      })
+                    }
+                    onLegend={(expect, position) =>
+                      change({
+                        type: "setChartLegend",
+                        id: element.id,
+                        expect,
+                        position,
+                      })
+                    }
+                    onDelete={() => remove(element)}
+                    onRevert={() => {
+                      if (original) {
+                        setDraft((current) =>
+                          current?.base === live.viewed
+                            ? revert(current, original)
+                            : current,
+                        );
+                      }
+                    }}
+                  />
+                ) : (
+                  <SlideInspector
+                    t={t}
+                    slide={slide}
+                    saved={savedSlide}
+                    slideCount={layout.slides.length}
+                    revision={live.document.revision.id}
+                    isCurrent={isCurrent}
+                    editable={editable}
+                    dirty={dirty}
+                    reference={reference}
+                    additions={additions}
+                    onText={setText}
+                    onMove={move}
+                    onDuplicate={() =>
+                      insert([{ type: "duplicateSlide", id: slide.id }])
+                    }
+                    onDelete={deleteSlide}
+                  />
+                )}
+                {handoff.status}
+              </>
+            }
+          >
+            <ItemStepper
+              ref={element ? undefined : selectedControl}
+              items={layout.slides.map((entry) => slideChoice(entry, t))}
+              value={slide.id}
+              onValueChange={(id) => select({ slide: id })}
+              labels={{
+                current: t("slides.list"),
+                previous: t("slides.previous"),
+                next: t("slides.next"),
+              }}
+              search={{ label: t("slides.find"), empty: t("common.noMatches") }}
+            />
+            <FrameCanvas
+              key={slide.id}
+              label={t("slides.canvas", { number: slide.number })}
+              description={editable ? t("slides.keyboard") : undefined}
+              width={layout.width}
+              height={layout.height}
+              items={slide.elements.map((entry) => canvasItem(entry, t))}
+              selectedKey={element?.id}
+              onSelectionChange={(id) =>
+                id === null
+                  ? locate({ slide: slide.id })
+                  : select({ slide: slide.id, element: id })
+              }
+              step={EMU_PER_INCH / 10}
+              onFrameChange={editable ? setFrame : undefined}
+              onDelete={editable && element ? () => remove(element) : undefined}
+            />
+          </EditorSurface>
         )}
-      </RevisionChanges>
+      </PanelSection>
       {savedLayout && savedSlide && (
         <Comments
           state={state}
@@ -254,130 +393,11 @@ export function SlideStudio({
           t={t}
         />
       )}
-      {layout && slide && (
-        <EditorSurface
-          ref={editor}
-          label={t("slides.title")}
-          onUndo={undo}
-          onClearSelection={
-            element ? () => locate({ slide: slide.id }) : undefined
-          }
-          inspector={
-            <>
-              {slide.elements.length > 0 && (
-                <Select
-                  ref={element ? selectedControl : undefined}
-                  aria-label={t("slides.elements")}
-                  value={element?.id ?? slide.id}
-                  onValueChange={(id) =>
-                    select({
-                      slide: slide.id,
-                      element: id === slide.id ? undefined : id,
-                    })
-                  }
-                  search={{
-                    label: t("slides.findElement"),
-                    empty: t("common.noMatches"),
-                  }}
-                  options={[
-                    { value: slide.id, label: t("slides.whole") },
-                    ...slide.elements.map((entry) =>
-                      elementChoice(entry, changed(entry), t),
-                    ),
-                  ]}
-                />
-              )}
-              {element ? (
-                <ElementInspector
-                  key={element.id}
-                  t={t}
-                  element={element}
-                  original={original}
-                  editable={editable}
-                  revertible={!!editedDraft && changed(element) && !!original}
-                  dirty={dirty}
-                  reference={reference}
-                  onFrame={(frame) => setFrame(element.id, frame)}
-                  onText={setText}
-                  onChart={(expect, data) =>
-                    change({
-                      type: "setChartData",
-                      id: element.id,
-                      expect,
-                      data,
-                    })
-                  }
-                  onLegend={(expect, position) =>
-                    change({
-                      type: "setChartLegend",
-                      id: element.id,
-                      expect,
-                      position,
-                    })
-                  }
-                  onDelete={() => remove(element)}
-                  onRevert={() => {
-                    if (original) {
-                      setDraft((current) =>
-                        current?.base === live.viewed
-                          ? revert(current, original)
-                          : current,
-                      );
-                    }
-                  }}
-                />
-              ) : (
-                <SlideInspector
-                  key={slide.id}
-                  t={t}
-                  slide={slide}
-                  saved={savedSlide}
-                  slideCount={layout.slides.length}
-                  revision={live.document.revision.id}
-                  editable={editable}
-                  dirty={dirty}
-                  reference={reference}
-                  additions={additions}
-                  onText={setText}
-                  onMove={move}
-                  onRestructure={restructure}
-                />
-              )}
-              {handoff.status}
-            </>
-          }
-        >
-          <ItemStepper
-            ref={element ? undefined : selectedControl}
-            items={layout.slides.map((entry) => slideChoice(entry, t))}
-            value={slide.id}
-            onValueChange={(id) => select({ slide: id })}
-            labels={{
-              current: t("slides.list"),
-              previous: t("slides.previous"),
-              next: t("slides.next"),
-            }}
-            search={{ label: t("slides.find"), empty: t("common.noMatches") }}
-          />
-          <FrameCanvas
-            key={slide.id}
-            label={t("slides.canvas", { number: slide.number })}
-            description={editable ? t("slides.keyboard") : undefined}
-            width={layout.width}
-            height={layout.height}
-            items={slide.elements.map((entry) => canvasItem(entry, t))}
-            selectedKey={element?.id}
-            onSelectionChange={(id) =>
-              id === null
-                ? locate({ slide: slide.id })
-                : select({ slide: slide.id, element: id })
-            }
-            step={EMU_PER_INCH / 10}
-            onFrameChange={editable ? setFrame : undefined}
-            onDelete={editable && element ? () => remove(element) : undefined}
-          />
-        </EditorSurface>
-      )}
-    </PanelSection>
+      <RevisionChanges live={live} dateTime={dateTime} t={t}>
+        {(before, after) => (
+          <SlideChanges before={before} after={after} onOpen={locate} t={t} />
+        )}
+      </RevisionChanges>
+    </>
   );
 }

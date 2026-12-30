@@ -1,6 +1,6 @@
 import type { DraftPart } from "@/features/agent/public/contentBlock";
 import { openingDraft, stageInput } from "@/features/agent/adapters/runtimeContent";
-import { mkdtemp } from "node:fs/promises";
+import { mkdtemp, rename } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { asRunId, asSessionId } from "@flame/runtime-client";
@@ -122,6 +122,37 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
       release.resolve();
       stopDelivery();
       stopPage();
+      web.dispose();
+      await client.close();
+    }
+  }, 30_000);
+
+  it("puts a refused first message back above what was written since", async () => {
+    const path = await mkdtemp(join(fixture.root, "first-message-"));
+    const workspaceId = await fixture.resolveWorkspaceId(path);
+    const release = Promise.withResolvers<void>();
+    const client = fixture.createRuntimeClient(async (url, init) => {
+      const method = new Headers(init?.headers).get(HTTP_HEADERS.method);
+      if (method === "sessions.create") await release.promise;
+      return fetch(url, init);
+    });
+    const web = await openWebConversation(fixture.baseUrl, client, "");
+    const { composer } = web;
+    const { access } = web.agent;
+    const text = "E2E_RUN first message";
+    const later = "written while its Session opens";
+    try {
+      access.startDraft({ place: { folder: { workspaceId, path } } });
+      composer.access.checkpoint(DraftContent.fromText(text));
+      sendWebInput(web, composer);
+      expect(composer.access.currentDraft().hasInput).toBe(false);
+      composer.access.checkpoint(DraftContent.fromText(later));
+      await rename(path, `${path}-moved`);
+      release.resolve();
+      await expect.poll(() => composer.access.currentDraft().value).toBe(`${text}\n\n${later}`);
+      expect(access.getActiveSessionId()).toBe("");
+    } finally {
+      release.resolve();
       web.dispose();
       await client.close();
     }

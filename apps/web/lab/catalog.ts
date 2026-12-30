@@ -1,63 +1,30 @@
-import { foundationStories } from "./foundationCatalog";
 import { businessStories } from "./businessCatalog";
+import { foundationStories } from "./foundationCatalog";
 import {
   localize,
-  matchesLevel,
-  type LabLevel,
+  onShelf,
   type LabLocale,
-  type LabPanel,
+  type LabShelf,
   type LabStory,
+  type LabText,
   type LabVariant,
 } from "./story";
 
 const IDENTIFIER = /^[a-z][a-z0-9-]*$/;
 
-function ownVariants<V extends LabVariant>(
-  variants: readonly [V, ...V[]],
-  copy: (variant: V) => V,
-): readonly [V, ...V[]] {
-  const owned: [V, ...V[]] = [copy(variants[0]), ...variants.slice(1).map(copy)];
-  return Object.freeze(owned);
-}
-
-function ownStory(story: LabStory): LabStory {
-  const description = {
-    title: Object.freeze({ ...story.title }),
-    summary: Object.freeze({ ...story.summary }),
-    group: Object.freeze({ ...story.group }),
-  };
-  if (story.kind === "fixture") {
-    return Object.freeze({
-      ...story,
-      ...description,
-      variants: ownVariants(story.variants, (variant) =>
-        Object.freeze({
-          ...variant,
-          title: Object.freeze({ ...variant.title }),
-          target: Object.freeze({ ...variant.target }),
-        }),
-      ),
-    });
-  }
-  return Object.freeze({
-    ...story,
-    ...description,
-    variants: ownVariants(story.variants, (variant) =>
-      Object.freeze({
-        ...variant,
-        title: Object.freeze({ ...variant.title }),
-      }),
-    ),
-  });
+export interface StoryGroup {
+  readonly title: LabText;
+  readonly stories: readonly LabStory[];
 }
 
 export interface StoryMatch {
   readonly story: LabStory;
-  readonly variantId?: string;
+  /** Set when the words describe this variant rather than the story itself. */
+  readonly variant?: LabVariant;
 }
 
 export class StoryCatalog {
-  readonly stories: readonly LabStory[];
+  readonly #stories: readonly LabStory[];
 
   constructor(stories: readonly LabStory[]) {
     const ids = new Set<string>();
@@ -66,83 +33,76 @@ export class StoryCatalog {
         throw new Error(`Invalid or duplicate story: ${story.id}`);
       }
       ids.add(story.id);
-      if (!story.variants.length) throw new Error(`Story has no variants: ${story.id}`);
       const variants = new Set<string>();
-      for (const variant of story.variants) {
-        if (!IDENTIFIER.test(variant.id) || variants.has(variant.id)) {
-          throw new Error(`Invalid or duplicate variant: ${story.id}/${variant.id}`);
+      for (const { id } of story.variants) {
+        if (!IDENTIFIER.test(id) || variants.has(id)) {
+          throw new Error(`Invalid or duplicate variant: ${story.id}#${id}`);
         }
-        variants.add(variant.id);
-      }
-      if (![story.width, story.height].every((value) => Number.isSafeInteger(value) && value > 0)) {
-        throw new Error(`Invalid preview dimensions: ${story.id}`);
+        variants.add(id);
       }
       if (!/^[\w.-]+(?:\/[\w.-]+)+$/.test(story.source) || story.source.includes("..")) {
         throw new Error(`Invalid source path: ${story.id}`);
       }
     }
-    this.stories = Object.freeze(stories.map(ownStory));
-    for (const panel of ["foundation", "business"] as const) {
-      if (!stories.some((story) => story.panel === panel)) {
-        throw new Error(`Empty component panel: ${panel}`);
-      }
+    this.#stories = stories;
+  }
+
+  find(id: string): LabStory | undefined {
+    return this.#stories.find((story) => story.id === id);
+  }
+
+  list(shelf: LabShelf): readonly LabStory[] {
+    return this.#stories.filter((story) => onShelf(story, shelf));
+  }
+
+  groups(shelf: LabShelf): readonly StoryGroup[] {
+    const groups = new Map<string, { title: LabText; stories: LabStory[] }>();
+    for (const story of this.list(shelf)) {
+      const group = groups.get(story.group.en);
+      if (group) group.stories.push(story);
+      else groups.set(story.group.en, { title: story.group, stories: [story] });
     }
+    return [...groups.values()];
   }
 
-  story(id: string): LabStory {
-    const story = this.stories.find((candidate) => candidate.id === id);
-    if (!story) throw new Error(`Unknown story: ${id}`);
-    return story;
-  }
-
-  first(panel: LabPanel, level: LabLevel): LabStory {
-    const first = this.stories.find((story) => story.panel === panel && matchesLevel(story, level));
-    if (!first) throw new Error(`Empty catalog: ${panel}/${level}`);
-    return first;
-  }
-
-  search(
-    panel: LabPanel,
-    level: LabLevel,
-    query: string,
-    locale: LabLocale,
-  ): readonly StoryMatch[] {
+  search(query: string, locale: LabLocale): readonly StoryMatch[] {
     const term = query.trim().toLocaleLowerCase(locale);
     const words = term.split(/\s+/);
-    const results: StoryMatch[] = [];
-    for (const story of this.stories) {
-      if (story.panel !== panel || !matchesLevel(story, level)) continue;
-      if (!term) {
-        results.push({ story });
+    const exact: StoryMatch[] = [];
+    const named: StoryMatch[] = [];
+    const described: StoryMatch[] = [];
+    for (const story of this.#stories) {
+      const names = [story.id, story.title.en, localize(story.title, locale)].map((name) =>
+        name.toLocaleLowerCase(locale),
+      );
+      if (names.includes(term)) {
+        exact.push({ story });
         continue;
       }
-      const name = story.title.en.toLocaleLowerCase(locale);
-      if (term === story.id || term === name) {
-        results.unshift({ story });
+      if (words.every((word) => names.some((name) => name.includes(word)))) {
+        named.push({ story });
         continue;
       }
-      const searchable = [
-        story.id,
+      const text = [
+        ...names,
         story.source,
-        name,
-        localize(story.title, locale),
         localize(story.group, locale),
         localize(story.summary, locale),
       ]
         .join(" ")
         .toLocaleLowerCase(locale);
-      const remaining = words.filter((word) => !searchable.includes(word));
-      if (!remaining.length) {
-        results.push({ story });
+      const rest = words.filter((word) => !text.includes(word));
+      if (!rest.length) {
+        described.push({ story });
         continue;
       }
       const variant = story.variants.find(({ id, title }) => {
-        const text = `${id} ${localize(title, locale)}`.toLocaleLowerCase(locale);
-        return remaining.every((word) => text.includes(word));
+        const label = `${id} ${localize(title, locale)}`.toLocaleLowerCase(locale);
+        return rest.every((word) => label.includes(word));
       });
-      if (variant) results.push({ story, variantId: variant.id });
+      if (variant) described.push({ story, variant });
     }
-    return results;
+    return [...exact, ...named, ...described];
   }
 }
 

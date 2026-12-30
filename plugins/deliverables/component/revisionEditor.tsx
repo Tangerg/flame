@@ -164,7 +164,7 @@ export function RevisionEditor({
             ...(format === "docx"
               ? [{ value: "append", label: t("edit.append") }]
               : []),
-            { value: "advanced", label: t("author.advanced") },
+            { value: "advanced", label: "JSON" },
           ]}
         />
         {mode === "advanced" ? (

@@ -194,6 +194,7 @@ function DirectoryFeedback({
     <Button
       variant="ghost"
       size="sm"
+      className={stylex.props(styles.more).className}
       isPending={busy}
       onClick={(e) => run(e.currentTarget)}
     >

@@ -94,7 +94,7 @@ function anchorRect(owner: HTMLElement, frame: Element, tokenLength?: number) {
   });
 }
 
-const gap = 4;
+const gap = 6;
 
 export function SuggestionPopup({
   owner,

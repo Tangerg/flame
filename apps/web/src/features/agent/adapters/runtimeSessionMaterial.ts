@@ -2,7 +2,6 @@ import type {
   RunCommandRecovery,
   SessionView,
   FlameClient,
-  Item,
   Started,
   Responded,
 } from "@flame/runtime-client";
@@ -12,8 +11,9 @@ import type {
 } from "@/features/agent/application/runtimeGateway";
 import type { AgentSharedMaterial } from "@/features/agent/application/session/sharedMaterial";
 import { runtimeRun } from "./runtimeAgentFacts";
-import { pendingInput, type MediaPart, type RecordedContents } from "./runtimeContent";
+import { pendingInput, type RecordedContents } from "./runtimeContent";
 import { acceptedOpening, type RuntimeRunOpenings } from "./runtimeRunOpenings";
+import { wholeTurns } from "./sessionHistory";
 
 export async function runtimeSessionMaterial(
   client: FlameClient,
@@ -23,22 +23,16 @@ export async function runtimeSessionMaterial(
   signal?: AbortSignal,
 ) {
   const { card, current } = observed.info;
-  const { runs, inputs, next } = observed.items;
-  const items: Item[] = [];
-  const media = new Map<string, MediaPart>();
-  const addMedia = async (blocks: Parameters<RecordedContents["media"]>[1]) => {
-    for (const [ref, part] of await contents.media(client, blocks, signal)) {
-      media.set(ref, part);
-    }
-  };
-  for (const recorded of observed.items.items.toReversed()) {
-    const item = await contents.item(client, recorded, signal);
-    if (item.body.type === "message") await addMedia(item.body.blocks);
-    items.push(item);
-  }
-  for (const { blocks } of inputs) {
-    await addMedia(blocks);
-  }
+  const { items: recorded, runs, inputs, next } = wholeTurns(observed.items);
+  const items = await Promise.all(
+    recorded.toReversed().map((item) => contents.item(client, item, signal)),
+  );
+  const messages = items.flatMap(({ body }) => (body.type === "message" ? [body.blocks] : []));
+  const parts = await Promise.all(
+    [...messages, ...inputs.map(({ blocks }) => blocks)].map((blocks) =>
+      contents.media(client, blocks, signal),
+    ),
+  );
   signal?.throwIfAborted();
   return {
     snapshot: {
@@ -47,7 +41,7 @@ export async function runtimeSessionMaterial(
       items,
       runs: runs.map(runtimeRun),
       inputs,
-      media,
+      media: new Map(parts.flatMap((part) => [...part])),
       beforeItems: next,
       requests: observed.requests,
       start: current.start,

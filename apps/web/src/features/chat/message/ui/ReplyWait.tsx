@@ -1,26 +1,12 @@
 import * as stylex from "@stylexjs/stylex";
-import { activityLine, useContentVisible } from "@flame/ui";
-import { color, space, type } from "@flame/ui/tokens.stylex";
-import { motion } from "motion/react";
 import { useMessageUnderWay } from "@/features/agent/public/input";
-import { useRuntimeAway } from "@/features/connection/public/serviceStatus";
-import { useMotion } from "@/lib/motion";
-import { useT } from "@/lib/i18n";
-import { Icon, Loader } from "@/ui/index";
-
-const styles = stylex.create({
-  wait: {
-    display: "flex",
-    alignItems: "center",
-    gap: space.s2,
-    color: color.muted,
-    pointerEvents: "none",
-  },
-});
+import { ThinkingLine } from "@/features/chat/tools/ui/ThinkingLine";
 
 interface WaitProps {
   /** Whether it waits for a Run that is still to start. */
   opening?: boolean;
+  /** Since when the model is at it. */
+  since?: number;
   styles?: stylex.StyleXStyles;
 }
 
@@ -29,25 +15,12 @@ export function ReplyWait({ waiting, ...props }: WaitProps & { waiting: boolean 
   return waiting ? <Waiting {...props} /> : null;
 }
 
-function Waiting({ opening = false, styles: placement }: WaitProps) {
-  const t = useT();
-  const visible = useContentVisible();
-  // Out of reach, nobody can tell what the model is doing.
-  const away = useRuntimeAway();
+function Waiting({ opening = false, since, styles }: WaitProps) {
   const underWay = useMessageUnderWay();
-  const { disclosureTransition } = useMotion();
-  if (!visible || away || (opening && !underWay)) return null;
+  if (opening && !underWay) return null;
   return (
-    <motion.div
-      role="status"
-      data-markdown-copy="exclude"
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ ...disclosureTransition, delay: disclosureTransition.duration }}
-      {...stylex.props(styles.wait, activityLine.row, type.uiMd, placement)}
-    >
-      <Icon name="brain" size="md" />
-      <Loader text={t("message.thinking")} />
-    </motion.div>
+    <div role="status" {...stylex.props(styles)}>
+      <ThinkingLine since={since} />
+    </div>
   );
 }

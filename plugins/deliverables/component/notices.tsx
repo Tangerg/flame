@@ -6,6 +6,7 @@ import {
   type Translate,
 } from "@flame/component-sdk";
 import {
+  Announcement,
   SourceDetails,
   Button,
   Notice,
@@ -252,7 +253,7 @@ export function PendingCommands({
   );
   return (
     <>
-      {unconfirmed.length ? (
+      {unconfirmed.length > 0 && (
         <Notice
           status="warning"
           action={{
@@ -264,9 +265,7 @@ export function PendingCommands({
             commandLabel(unconfirmed[0]!.method, t) + " · "}
           {t("command.unknown")}
         </Notice>
-      ) : state.commands.length ? (
-        <Metadata role="status">{t("command.running")}</Metadata>
-      ) : null}
+      )}
       <DialogPresence>
         {opener && state.commands.length > 0 && (
           <ReaderDialog
@@ -298,65 +297,62 @@ export function PendingCommands({
 
 export function Notices({
   state,
+  covered,
   t,
 }: {
   state: DeliverablesState;
+  /** A dialog in front of the page reports its own errors. */
+  covered: boolean;
   t: Translate;
 }) {
   const { notice, transfer, locale } = state;
-  if (!notice && !transfer) return null;
-  if (notice?.kind === "asset" && !transfer) {
-    const failed = "error" in notice;
-    return (
-      <Notice
-        status={failed ? "danger" : "default"}
-        title={notice.filename}
-        action={{
-          label: t(failed ? "common.retry" : "common.save"),
-          onClick: () => void state.save(notice),
-        }}
-      >
-        {failed ? failureText(notice.error, t) : t("export.ready")}
-      </Notice>
-    );
-  }
-  const error = notice?.kind === "error" && (
-    <CommandError notice={notice} state={state} t={t} />
-  );
-  if (error && !transfer) return error;
+  const result = notice?.kind === "command" ? notice : undefined;
+  const elsewhere =
+    result?.revision && result.revision.id !== state.selection?.revision
+      ? result.revision
+      : undefined;
+  const failed = notice?.kind === "asset" && "error" in notice;
   return (
-    <RecordGroup aria-live="polite">
-      {error}
+    <>
+      <Announcement>{result && !elsewhere && t(result.message)}</Announcement>
+      {result && elsewhere && (
+        <Notice
+          action={{
+            label: t("command.openRevision"),
+            onClick: () =>
+              state.open({
+                id: elsewhere.documentId,
+                revision: elsewhere.id,
+              }),
+          }}
+        >
+          {t(result.message)}
+        </Notice>
+      )}
+      {notice?.kind === "error" && !covered && (
+        <CommandError notice={notice} state={state} t={t} />
+      )}
+      {notice?.kind === "asset" && !transfer && (
+        <Notice
+          status={failed ? "danger" : "default"}
+          title={notice.filename}
+          action={{
+            label: t(failed ? "common.retry" : "common.save"),
+            onClick: () => void state.save(notice),
+          }}
+        >
+          {failed ? failureText(notice.error, t) : t("export.ready")}
+        </Notice>
+      )}
       {notice?.kind === "canceled" && (
-        <Metadata>
+        <Metadata role="status">
           {t("command.canceled", { action: commandLabel(notice.method, t) })}
         </Metadata>
       )}
       {notice?.kind === "save" && (
-        <Metadata>
+        <Metadata role="status">
           {t(`save.${notice.result}`, { filename: notice.filename })}
         </Metadata>
-      )}
-      {notice?.kind === "command" && (
-        <>
-          <Metadata>{t(notice.message)}</Metadata>
-          {notice.revision &&
-            state.selection?.revision !== notice.revision.id && (
-              <Button
-                onClick={() => {
-                  if (notice.revision) {
-                    state.open({
-                      id: notice.revision.documentId,
-                      revision: notice.revision.id,
-                    });
-                  }
-                }}
-                variant="ghost"
-              >
-                {t("command.openRevision")}
-              </Button>
-            )}
-        </>
       )}
       {transfer && (
         <TransferProgress
@@ -370,6 +366,6 @@ export function Notices({
           }}
         />
       )}
-    </RecordGroup>
+    </>
   );
 }

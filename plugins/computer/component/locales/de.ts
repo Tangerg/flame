@@ -60,7 +60,6 @@ export const de = {
   "approval.failed": "Deine Antwort konnte nicht gesendet werden",
   "approval.answer": "Antwort",
   "history.unread": "Die Aktionen konnten nicht gelesen werden",
-  "history.empty": "Noch keine Aktionen",
   "history.pages": "Seiten der Aktionen",
   "history.running": "Läuft",
   "history.manual": "Manuelle Aktion",

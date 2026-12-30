@@ -124,16 +124,20 @@ function StyleChoice({
 export function documentBlock(
   item: DocItem,
   {
+    isCurrent,
     editable,
+    isFirst,
     apply,
     onInsert,
     clearSelection,
     reference,
     t,
   }: {
+    isCurrent: boolean;
     editable: boolean;
+    isFirst: boolean;
     apply(change: (draft: Draft<DocOperation>) => Draft<DocOperation>): void;
-    onInsert(after: BlockView): void;
+    onInsert(after?: BlockView): void;
     clearSelection(): void;
     reference(block: BlockView): ReactNode;
     t: Translate;
@@ -185,7 +189,9 @@ export function documentBlock(
         block={saved}
         style={block.kind === "paragraph" ? block.style : ""}
         deleted={deleted}
+        isCurrent={isCurrent}
         editable={editable}
+        isFirst={isFirst}
         apply={apply}
         onInsert={onInsert}
         reference={reference(saved)}
@@ -220,7 +226,9 @@ function SavedActions({
   block,
   style,
   deleted,
+  isCurrent,
   editable,
+  isFirst,
   apply,
   onInsert,
   reference,
@@ -230,46 +238,61 @@ function SavedActions({
   // The paragraph style the draft shows.
   style: string;
   deleted: boolean;
+  isCurrent: boolean;
   editable: boolean;
+  isFirst: boolean;
   apply(change: (draft: Draft<DocOperation>) => Draft<DocOperation>): void;
-  onInsert(after: BlockView): void;
+  onInsert(after?: BlockView): void;
   reference: ReactNode;
   t: Translate;
 }) {
   return (
     <>
       <Toolbar label={t("docs.actions")}>
-        {block.kind === "paragraph" && !deleted && (
-          <StyleChoice
-            value={style}
-            disabled={!editable}
-            onChange={(style) =>
-              apply((draft) => setStyle(draft, block, style))
-            }
-            t={t}
-          />
+        {isCurrent && (
+          <>
+            {block.kind === "paragraph" && !deleted && (
+              <StyleChoice
+                value={style}
+                disabled={!editable}
+                onChange={(style) =>
+                  apply((draft) => setStyle(draft, block, style))
+                }
+                t={t}
+              />
+            )}
+            {isFirst && (
+              <Button
+                disabled={!editable}
+                onClick={() => onInsert()}
+                variant="ghost"
+              >
+                {t("docs.insertAbove")}
+              </Button>
+            )}
+            <Button
+              disabled={!editable || deleted}
+              onClick={() => onInsert(block)}
+              variant="ghost"
+            >
+              {t("docs.insertBelow")}
+            </Button>
+            <Button
+              disabled={!editable}
+              onClick={() =>
+                apply((draft) =>
+                  deleted ? restore(draft, block) : remove(draft, block),
+                )
+              }
+              variant="ghost"
+            >
+              {t(deleted ? "docs.restore" : "docs.delete")}
+            </Button>
+          </>
         )}
-        <Button
-          disabled={!editable || deleted}
-          onClick={() => onInsert(block)}
-          variant="ghost"
-        >
-          {t("docs.insert")}
-        </Button>
-        <Button
-          disabled={!editable}
-          onClick={() =>
-            apply((draft) =>
-              deleted ? restore(draft, block) : remove(draft, block),
-            )
-          }
-          variant="ghost"
-        >
-          {t(deleted ? "docs.restore" : "docs.delete")}
-        </Button>
         {reference}
       </Toolbar>
-      {block.kind === "paragraph" && !block.runs.length && (
+      {isCurrent && block.kind === "paragraph" && !block.runs.length && (
         <Metadata>{t("docs.emptyHelp")}</Metadata>
       )}
     </>

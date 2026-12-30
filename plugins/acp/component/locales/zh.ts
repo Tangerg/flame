@@ -31,7 +31,7 @@ export const zh = {
   "find.opening": "正在打开…",
   "find.pages": "会话分页",
 
-  "state.waiting": "待审批",
+  "state.waiting": "等你确认",
   "state.running": "运行中",
   "state.failed": "失败",
   "state.interrupted": "已中断",
