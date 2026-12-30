@@ -3,7 +3,10 @@ import { fileIconName } from "@/ui/icons/fileIcon";
 import type { ToolCall } from "./sessionView";
 import type { BuiltinToolName } from "@/foundation/protocolValues.generated";
 import { builtinToolName } from "@/features/agent/domain/toolCategory";
-import { leadingActivity, type Activity } from "@/features/agent/presentation/activitySummary";
+import {
+  leadingActivity,
+  type SummedActivity,
+} from "@/features/agent/presentation/activitySummary";
 
 const ICONS: Record<BuiltinToolName, IconName> = {
   apply_patch: "file-edit",
@@ -32,11 +35,10 @@ const ICONS: Record<BuiltinToolName, IconName> = {
   stop_shell: "stop",
 };
 
-const ACTIVITY_ICONS: Record<Activity, IconName> = {
+const ACTIVITY_ICONS: Record<SummedActivity, IconName> = {
   edit: "file-edit",
   run: "terminal",
   stop: "stop",
-  delegate: "bot",
   propose: "book-open",
   call: "tool",
   read: "file-text",
@@ -49,14 +51,10 @@ const ACTIVITY_ICONS: Record<Activity, IconName> = {
   lookUp: "search",
 };
 
-export function toolIconFor(tool: Pick<ToolCall, "source">, path?: string): IconName {
-  const name = builtinToolName(tool);
-  if (name === "read" && path) return fileIconName(path);
-  return name === undefined ? "tool" : ICONS[name];
-}
-
 export function toolCallIconFor(tool: ToolCall): IconName {
-  return toolIconFor(tool, tool.fnKind === "path" ? tool.fn : undefined);
+  const name = builtinToolName(tool);
+  if (name === "read" && tool.fnKind === "path" && tool.fn) return fileIconName(tool.fn);
+  return name === undefined ? "tool" : ICONS[name];
 }
 
 /** Stands for what the line beside it names first. */

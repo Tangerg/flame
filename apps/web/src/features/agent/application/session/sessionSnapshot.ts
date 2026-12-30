@@ -87,9 +87,11 @@ export function projectAgentSessionSnapshot(snapshot: AgentSessionSnapshot): Age
   const openTurns = new Map<string, Message>();
   function assistant(item: Item, blocks: ContentBlock[], phase: Message["phase"] = "commentary") {
     const turn = phase === "commentary" ? openTurns.get(item.runId) : undefined;
+    const finishedAt = item.finishedAt && Date.parse(item.finishedAt);
     if (turn) {
       turn.blocks.push(...blocks);
       turn.evidence = undefined;
+      if (finishedAt) turn.finishedAt = Math.max(turn.finishedAt ?? 0, finishedAt);
       return;
     }
     const message: Message = {
@@ -99,6 +101,7 @@ export function projectAgentSessionSnapshot(snapshot: AgentSessionSnapshot): Age
           ? { id: item.id, historyId: item.historyId, evidenceDigest: item.evidenceDigest }
           : undefined,
       createdAt: item.createdAt,
+      ...(finishedAt ? { finishedAt } : {}),
     };
     messages.push(message);
     if (phase === "commentary") {
@@ -151,6 +154,7 @@ export function projectAgentSessionSnapshot(snapshot: AgentSessionSnapshot): Age
           runId,
           role: "system",
           createdAt: item.createdAt,
+          ...(item.finishedAt ? { finishedAt: Date.parse(item.finishedAt) } : {}),
           blocks: [
             body.type === "compaction"
               ? { kind: "compaction", summary: body.summary }

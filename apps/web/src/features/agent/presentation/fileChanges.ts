@@ -32,6 +32,24 @@ export function toolFileChanges(tool: ToolCall): readonly FileChange[] {
   return changes;
 }
 
+/** What the arguments of an editing tool would change. */
+export function requestedFileChanges(
+  name: string | undefined,
+  args: Record<string, unknown>,
+): readonly FileChange[] {
+  if (name === "apply_patch") {
+    return typeof args.patch === "string" ? patchedFiles(args.patch) : [];
+  }
+  return name === "edit" && typeof args.path === "string" ? [replacedText(args.path, args)] : [];
+}
+
+function replacedText(path: string, args: Record<string, unknown>, times = 1): FileChange {
+  const change: FileChange = { path, status: "modified" };
+  const { old_string: before, new_string: after } = args;
+  if (typeof before !== "string" || typeof after !== "string") return change;
+  return { ...change, ...replacement(basename(path), before, after, times) };
+}
+
 function readChanges(tool: ToolCall): readonly FileChange[] {
   const name = builtinToolName(tool);
   if (name !== "edit" && name !== "apply_patch") return [];
@@ -55,10 +73,7 @@ function readChanges(tool: ToolCall): readonly FileChange[] {
   }
   if (tool.fnKind !== "path") return [];
   if (tool.status === "ok" && !replacements) return [];
-  const change: FileChange = { path: tool.fn, status: "modified" };
-  const { old_string: before, new_string: after } = args;
-  if (typeof before !== "string" || typeof after !== "string") return [change];
-  return [{ ...change, ...replacement(basename(tool.fn), before, after, replacements ?? 1) }];
+  return [replacedText(tool.fn, args, replacements)];
 }
 
 function replacement(

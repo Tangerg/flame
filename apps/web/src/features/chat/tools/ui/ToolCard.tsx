@@ -1,5 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { useId } from "react";
+import type { Request } from "@flame/runtime-client/wire";
+import { useAnswer } from "@/features/agent/public/hitl";
 import { type ToolCall } from "@/features/agent/public/sessionView";
 import { iconGlyph } from "@/ui/icons/index";
 import { settledApproval, type ToolMetaItem } from "@/features/agent/public/messagePresentation";
@@ -12,10 +14,17 @@ import { type ToolResultRendererSpec } from "@/features/chat/public/tools/types"
 import { space } from "@flame/ui/tokens.stylex";
 import { useBackgroundCommand } from "@/features/chat/tools/ui/backgroundCommand";
 import { useToolPathRoot } from "@/features/chat/tools/ui/toolPathRoot";
-import { settledApprovalFocus, TRANSCRIPT_TOOL_ITEM } from "@/ui/agent/transcript-source";
+import { TRANSCRIPT_TOOL_ITEM } from "@/ui/agent/transcript-source";
 import { ToolStatusMarks, useToolRowActions } from "@/features/chat/tools/ui/ToolRowParts";
+import { useLiveHeading } from "@/features/chat/tools/ui/liveHeading";
+import type { LiveStep } from "@/features/chat/tools/ui/useLiveStep";
+
 interface Props {
   tool: ToolCall;
+  /** What its line tells instead, where the Run is at work on it. */
+  live?: LiveStep;
+  /** What waits for a decision. That is given at the composer. */
+  awaiting: ReadonlyMap<string, Request>;
   inlineRenderer?: ToolResultRendererSpec;
   expanded: boolean;
   onExpandedChange: (expanded: boolean) => void;
@@ -38,43 +47,50 @@ const tc = stylex.create({
 
 const TOOL_QUOTE_SOURCE = quoteSourceProps({ kind: "tool-output" });
 
-export function ToolCard({ tool, inlineRenderer, expanded, onExpandedChange }: Props) {
+export function ToolCard({
+  tool,
+  live,
+  awaiting,
+  inlineRenderer,
+  expanded,
+  onExpandedChange,
+}: Props) {
   const t = useT();
+  const isWaiting = useAnswer(awaiting.get(tool.id)).available;
+  const own: LiveStep | undefined =
+    tool.status === "running" ? { kind: isWaiting ? "waiting" : "running", tool } : undefined;
+  const liveHeading = useLiveHeading(live ?? own, awaiting);
   const model = toolCardModel(t, tool, useToolPathRoot());
   const summaryId = useId();
   const { label, detail } = model.intent;
   const { actions, feedback } = useToolRowActions(tool, detail, summaryId);
   const background = useBackgroundCommand(tool);
   const approval = settledApproval(tool);
-  const decision = approval && t(`approval.settled.${approval}`);
   return (
-    <div
-      id={tool.id}
-      {...{ [TRANSCRIPT_TOOL_ITEM]: tool.id }}
-      {...TOOL_QUOTE_SOURCE}
-      {...(approval && settledApprovalFocus([tool.id], `${decision} · ${tool.fn}`))}
-    >
+    <div id={tool.id} {...{ [TRANSCRIPT_TOOL_ITEM]: tool.id }} {...TOOL_QUOTE_SOURCE}>
       {inlineRenderer && <InlineToolResult tool={tool} renderer={inlineRenderer} />}
       <ActivityLine
         data-tool={tool.name}
         className={inlineRenderer ? stylex.props(tc.details).className : undefined}
-        icon={iconGlyph(toolCallIconFor(tool))}
         summaryId={summaryId}
-        label={inlineRenderer ? t("toolInspector.details") : label}
-        detail={inlineRenderer ? undefined : detail}
-        status={
-          <>
-            {approval && approval !== "approved" && (
-              <span {...stylex.props(tc.approval)}>{decision}</span>
-            )}
-            {model.counts && <DiffStat {...model.counts} />}
-            <ToolMeta items={model.metaItems} />
-            {background?.status ??
-              ((model.status !== "denied" || tool.approvalDecision !== "deny") && (
-                <ToolStatusMarks status={model.status} />
-              ))}
-          </>
-        }
+        {...(liveHeading ?? {
+          icon: iconGlyph(toolCallIconFor(tool)),
+          label: inlineRenderer ? t("toolInspector.details") : label,
+          detail: inlineRenderer ? undefined : detail,
+          status: (
+            <>
+              {approval && approval !== "approved" && (
+                <span {...stylex.props(tc.approval)}>{t(`approval.settled.${approval}`)}</span>
+              )}
+              {model.counts && <DiffStat {...model.counts} />}
+              <ToolMeta items={model.metaItems} />
+              {background?.status ??
+                ((model.status !== "denied" || tool.approvalDecision !== "deny") && (
+                  <ToolStatusMarks status={model.status} />
+                ))}
+            </>
+          ),
+        })}
         actions={
           background?.controls || actions.length > 0 ? (
             <>

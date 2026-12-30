@@ -41,5 +41,7 @@ export function runtimeRun(run: Run): AgentRunView {
     contextTokens: typeof tokens === "number" && Number.isSafeInteger(tokens) ? tokens : null,
     createdAt: run.createdAt,
     finishedAt: run.finishedAt ?? null,
+    // It grows with every segment, and a Run that is still at work has no use for it.
+    activeMs: run.status === "finished" ? Number(run.activeMs) : null,
   };
 }

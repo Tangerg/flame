@@ -116,7 +116,7 @@ const styles = stylex.create({
     maxWidth: COLUMN_WIDTH,
     textAlign: "start",
   },
-  gap: { padding: 0, border: 0 },
+  gap: { padding: 0, borderWidth: 0 },
   header: {
     position: "sticky",
     backgroundColor: surface.default,
@@ -144,9 +144,9 @@ const styles = stylex.create({
   editor: {
     width: "100%",
     minWidth: 0,
-    border: 0,
+    borderWidth: 0,
     outline: "none",
-    background: "transparent",
+    backgroundColor: "transparent",
     font: "inherit",
     color: "inherit",
     padding: 0,

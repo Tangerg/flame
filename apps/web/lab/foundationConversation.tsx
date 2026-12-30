@@ -2,14 +2,15 @@ import { CircleAlert, FileText, Terminal, Bot, Stop } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
 import { useRef, useState } from "react";
 import {
+  ActivityFold,
   ActivityLine,
-  ActivityGroup,
   ActivityLink,
   ActivityText,
   ReaderDialog,
   Icon,
   Tooltip,
   actionVisibility,
+  activityLine,
   Button,
   Conversation,
   isImeKey,
@@ -283,7 +284,14 @@ export function SentMessageExample({ locale, variant, observe }: LabExampleProps
 export function ActivityLineExample({ locale, variant }: LabExampleProps) {
   const copy = foundationMessages[locale];
   if (variant === views.running.id) {
-    return <ActivityLine detail={{ kind: "path", value: file }} label={copy.readingNotes} />;
+    return (
+      <ActivityLine
+        icon={FileText}
+        detail={{ kind: "path", value: file }}
+        label={copy.readingNotes}
+        active
+      />
+    );
   }
   if (variant === views.warning.id) {
     return (
@@ -339,16 +347,19 @@ export function ActivityTextExample({ variant, locale, observe }: LabExampleProp
   );
 }
 
-export function ActivityGroupExample({ variant, locale, observe }: LabExampleProps) {
+export function ActivityFoldExample({ variant, locale, observe }: LabExampleProps) {
   const copy = foundationMessages[locale];
   const [running, setRunning] = useState(variant === views.running.id);
+  const [open, setOpen] = useState(running);
   return (
     <div {...stylex.props(styles.stack)}>
-      <ActivityGroup
-        icon={FileText}
-        label={copy.noteGroup}
-        autoOpen={running}
-        status={running ? copy.stepCurrent : undefined}
+      <ActivityFold
+        label={running ? undefined : copy.workedFor}
+        open={open}
+        onOpenChange={(next) => {
+          setOpen(next);
+          observe("open", next);
+        }}
       >
         <ActivityLine
           icon={FileText}
@@ -358,18 +369,19 @@ export function ActivityGroupExample({ variant, locale, observe }: LabExamplePro
           <RecordBody>{copy.readerBody}</RecordBody>
         </ActivityLine>
         <ActivityLine
-          icon={running ? undefined : Terminal}
+          icon={Terminal}
           detail={{ kind: "machine", value: "wc -l " + logFile }}
           label={copy.runCommand}
-        >
-          {!running && <RecordBody>24</RecordBody>}
-        </ActivityLine>
-      </ActivityGroup>
+          active={running}
+        />
+      </ActivityFold>
+      <div {...stylex.props(activityLine.text)}>{copy.countedLines}</div>
       <Button
         size="sm"
         variant="tertiary"
         onClick={() => {
           setRunning(!running);
+          setOpen(!running);
           observe("running", !running);
         }}
       >
@@ -389,7 +401,7 @@ export function ActivityLinkExample({ variant, locale, observe }: LabExampleProp
       <ActivityLink
         icon={Bot}
         label={copy.noteTask}
-        name={copy.reviewNotes}
+        active={running}
         current={open}
         status={
           running ? copy.stepCurrent : variant === views.running.id ? copy.taskStopped : undefined

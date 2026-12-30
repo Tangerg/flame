@@ -2,9 +2,9 @@ import { useCallback, useState, type RefObject } from "react";
 import { codeLabels, type Translate } from "@flame/component-sdk";
 import {
   SourceDetails,
-  CodeBlock,
   FileEdit,
   handoffFocus,
+  LiteralBlock,
   Notice,
   RequestCard,
 } from "@flame/ui";
@@ -159,9 +159,7 @@ export function PermissionCard({
     >
       {truncated && <Notice status="warning">{t("ask.truncated")}</Notice>}
       {command !== undefined && (
-        <CodeBlock label={t("ask.command")} language="bash" labels={labels}>
-          {command}
-        </CodeBlock>
+        <LiteralBlock label={t("ask.command")} text={command} />
       )}
       {changes.map(({ path, before, after }) => (
         <FileEdit
@@ -185,9 +183,7 @@ export function PermissionCard({
             {input}
           </SourceDetails>
         ) : (
-          <CodeBlock label={t("ask.arguments")} language="json" labels={labels}>
-            {input}
-          </CodeBlock>
+          <LiteralBlock label={t("ask.arguments")} text={input} />
         ))}
     </RequestCard>
   );

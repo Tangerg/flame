@@ -14,6 +14,7 @@ import {
 import { HTTP_HEADERS, type SessionView } from "@flame/runtime-client/wire";
 import { pixel, readMarkdown } from "./transfer";
 import { bindAgentSession } from "@/features/agent/adapters/agentSessionBinding";
+import { HISTORY_PAGE } from "@/features/agent/adapters/sessionHistory";
 import { retrySteerInput } from "@/features/agent/application/input/steering";
 import { selectInputTarget } from "@/features/agent/application/input/inputTarget";
 import { submitAgentInput } from "@/features/agent/application/input/submitAgentInput";
@@ -23,7 +24,7 @@ import type { AgentAccess } from "@/features/agent/public/agent";
 import { DraftContent } from "@/features/composer/domain/draft";
 import { createSystemNotifier } from "@/features/notifications/systemNotifier";
 import { startSystemNotificationRouting } from "@/features/notifications/systemNotificationRouting";
-import { createProviderGate } from "./fakeProvider";
+import { createProviderGate, longTaskReads } from "./fakeProvider";
 import { rpcCommandKey, useRuntimeFixture } from "./fixture";
 import { faultUnaryResponse } from "./transportFaults";
 import { MemoryMutationStorage } from "./mutationStorage";
@@ -545,8 +546,9 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
   }, 30000);
 
   it("shows the message and its delegated task while that task fills more than a page", async () => {
-    await writeFile(join(fixture.root, "long-task.txt"), "One line of a long task.\n");
-    const gate = createProviderGate("E2E_LONG_TASK_READS", { minimumToolResults: 60 });
+    const folder = await fixture.workspacePath(fixture.workspaceId);
+    await writeFile(join(folder, "long-task.txt"), "One line of a long task.\n");
+    const gate = createProviderGate("E2E_LONG_TASK_READS", { minimumToolResults: longTaskReads });
     fixture.providerGate = gate;
     const session = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });
     const sessionId = asSessionId(session.card.session.id);
@@ -568,14 +570,26 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
         target: await fixture.startTarget(sessionId),
         input: [{ kind: "text", text: "E2E_LONG_TASK hand the reading over." }],
       });
-      await within(gate.arrived.promise, "the delegated task after its reads");
-      await expect.poll(() => calls(web).filter((name) => name === "read")).toHaveLength(60);
+      await within(gate.arrived.promise, "the delegated task after its reads", 15_000);
+      await expect
+        .poll(() => calls(web).filter((name) => name === "read"))
+        .toHaveLength(longTaskReads);
       expect(calls(web)).toContain("delegate_task");
       const { messages } = web.agent.dependencies.view.getCurrentView();
       expect(messages.some(({ id }) => id === started.userItemId)).toBe(true);
-      // A window that opens now begins with the task that is still running.
+      const { historyId } = session.card.session;
+      const page = await fixture.client.items.list({
+        sessionId,
+        historyId,
+        order: "desc",
+        limit: HISTORY_PAGE,
+      });
+      expect(page.items.some(({ id }) => id === started.userItemId)).toBe(false);
       expect(await late.agent.access.synchronizeRewrittenSessionView(sessionId)).toBe(true);
-      expect(calls(late)).toContain("delegate_task");
+      expect(calls(late)).toEqual(calls(web));
+      expect(late.agent.dependencies.view.getCurrentView().messages).toMatchObject(
+        messages.map(({ id }) => ({ id })),
+      );
       gate.release.resolve();
       await awaitRun(fixture.client, started);
     } finally {

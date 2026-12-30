@@ -32,12 +32,17 @@ captured link:
 - `/lab/?panel=business&story=business-agent-scenarios&variant=waiting&mode=inspect`
 - `/lab/fixture.html?fixture=agent&state=waiting&approval-arrival&sidebar=open`
   Choose **Deliver approval in 3 seconds**. Scroll into the long answer or
-  several turns back. The new request must leave the passage in place.
-  Jump to the approval and edit the command. Check both versions, press
-  Escape to return to the draft, then review again. Use Tab and Enter to
-  confirm. Focus should move to the revised command as the form folds
-  into one line, without pulling the transcript back up. Repeat with the
-  Dock open, with reduced motion, and with a long multiline command.
+  several turns back. The request must rise from the composer and leave the
+  passage in place. Escape or Enter in the first half second must do nothing.
+  Edit the command. The caret should be at its end. Escape brings the
+  proposal back. Change it again and use Tab and Enter on **Allow once**.
+  The line should show the command as you wrote it, and focus should move to
+  the composer as the request folds away. Repeat with a draft, with
+  the Dock open, with reduced motion, and with a long multiline command.
+- `/lab/fixture.html?fixture=agent&state=history-paged&sidebar=open`
+  Scroll up with the wheel, then with Page Up and Home. Earlier turns should
+  be there before their place is reached. The line at the eyes must not move
+  while they come in.
 - `/lab/fixture.html?fixture=agent&state=plan-review&sidebar=open`
   Leave a draft in the composer. Request changes, enter a note and select
   a word backwards. Fold with Escape and reopen with Enter. Typing should
@@ -45,13 +50,12 @@ captured link:
   option should have focus. Repeat by clicking the heading in `question-multi`
   with a checked answer and a note. The composer draft should survive submission.
 - `/lab/fixture.html?fixture=agent&state=waiting-patch&sidebar=open`
-  Edit a line, review the patch and open **Show original proposal**. Compare
-  both versions, including file headers and change markers. The revised
-  patch should stay closest to the decision buttons. Tab into a long patch.
-  Scroll to the last line with End. Select All and copy just that version,
-  including its last newline. Copy part of a line. Press Escape to resume
-  editing with the selection intact.
-  In `waiting-edit`, compare one line with six, then two with sixty-four.
+  Tab into a long patch. Scroll to the last line with End. Select All and
+  copy just the patch, including its last newline. Copy part of a line. Edit
+  a line, including file headers and change markers. Escape should bring the
+  proposal back.
+  In `waiting-edit`, the text that goes should stay above the field while the
+  new one is edited. Compare one line with six, then two with sixty-four.
   Check that short replacements fit and long ones scroll independently.
   Try deleting the replacement and check its empty label.
 - `/lab/fixture.html?fixture=agent&state=file-review&sidebar=open`
@@ -62,7 +66,8 @@ captured link:
   files with Enter. Focus should land on the fifth file. Tab to the last
   file and fold the list again. Focus should stay on the toggle. Try the
   far end of that row with the pointer. Its arrow should turn in the file
-  icon column. Check the original proposal in the tool details. Failed
+  icon column. Open **Worked for 1s** and the edit in it to check the
+  original proposal. Failed
   and declined changes must stay out of the file list.
 - `/lab/fixture.html?fixture=agent&state=stopped-before-reply&sidebar=open`
   Check that **Regenerate response** appears beside **Stopped**. Compare
@@ -1006,7 +1011,7 @@ release. Stop its workers and remove the disposable profile and app afterward.
 | Separate selection from commands                   | Foundation `select` and `dropdown`                                     | [Usage periods](../../../plugins/usage/component/component.tsx), [plugin actions](../src/features/plugins/ui/PluginRow.tsx)                                    |
 | Read or change a shortcut                          | Foundation `shortcut-keys`, `shortcut-list`                            | [Shortcut settings](../src/features/command/shortcuts/ShortcutsPane.tsx), [Command menu](../src/features/command/menu/ui/CommandMenu.tsx)                      |
 | Choose with hints and disabled options             | Foundation `choice-field`                                              | [File formats](../../../plugins/deliverables/component/exportDialog.tsx), [Permissions](../../../plugins/computer/component/permission.tsx)                    |
-| Choose with number keys or filter selected items   | Foundation `choice-list`, `choice-field`                               | [Plan review](../src/features/chat/message/ui/cards/PlanReview.tsx), [Generated controls](../../../plugins/genui/component/controls.tsx)                       |
+| Choose with number keys or filter selected items   | Foundation `choice-list`, `choice-field`                               | [Plan review](../src/features/chat/message/ui/cards/PlanForm.tsx), [Generated controls](../../../plugins/genui/component/controls.tsx)                         |
 | Change matching switches across records            | Foundation `switch-matrix`                                             | [Tool settings](../../../plugins/tools/component/component.tsx)                                                                                                |
 | Toggle a setting and retry an edit                 | Foundation `setting-switch`                                            | [Notifications](../../../plugins/notifications/component/component.tsx), [Behavior](../src/features/settings/ui/BehaviorPane.tsx)                              |
 | Change a setting in place                          | Foundation `setting-choice`, `setting-field`, `setting-group`          | [Appearance](../src/features/settings/ui/AppearancePane.tsx), [Model roles](../../../plugins/providers/component/roles.tsx)                                    |
@@ -1050,7 +1055,7 @@ release. Stop its workers and remove the disposable profile and app afterward.
 | Navigate a virtual file tree                       | Foundation `file-tree`                                                 | [Files](../../../plugins/file-browser/component/tree.tsx)                                                                                                      |
 | Find a file and read its path                      | Foundation `file-path`, `file-result`, `file-filter`, `search-overlay` | [File browser](../../../plugins/file-browser/component/tree.tsx), [Quick open](../src/features/command/menu/ui/useWorkbenchSearch.tsx)                         |
 | Browse matching lines or changed files             | Foundation `file-matches`, `file-changes`                              | [Search hits](../src/features/chat/tools/ui/ToolMatches.tsx), [Files changed in a turn](../src/features/chat/message/ui/TurnChanges.tsx)                       |
-| Inspect an exact value or replacement              | Foundation `literal-block`, `literal-change`                           | [Connection](../src/features/shell/workbench/panel/ConnectionPage.tsx), [Approvals](../src/features/chat/message/ui/cards/ApprovalProposal.tsx)                |
+| Inspect an exact value or replacement              | Foundation `literal-block`, `literal-change`                           | [Connection](../src/features/shell/workbench/panel/ConnectionPage.tsx), [Approvals](../src/features/chat/message/ui/cards/ApprovalForm.tsx)                    |
 | Compare versions and select edits                  | Foundation `edit-list`, `inline-diff`, `text-diff`                     | [Revision changes](../../../plugins/deliverables/component/changes.tsx), [Suggestions](../../../plugins/deliverables/component/suggestions.tsx)                |
 | Pick and read a changed file                       | Foundation `diff-file-list`, `diff-file-header`, `patch-reader`        | [Task worktrees](../../../plugins/task-worktrees/component/WorktreePage.tsx)                                                                                   |
 | Preview proposed and applied edits                 | Foundation `patch-preview`, `file-edit`                                | [Tool changes](../src/features/chat/tools/ui/ToolPreview.tsx), [Edit permission](../../../plugins/acp/component/permissionCard.tsx)                            |
@@ -1084,8 +1089,8 @@ release. Stop its workers and remove the disposable profile and app afterward.
 | Read a document or inspect a figure                | Foundation `lightbox-dialog`                                           | [Table preview](../../../packages/ui/src/table-reader.tsx), [Diagrams](../src/features/chat/message/ui/markdown/MermaidBlock.tsx)                              |
 | Ask before a destructive button runs               | Foundation `confirm-button`                                            | [Slide removal](../../../plugins/deliverables/component/slides-inspector.tsx), [Environment reset](../../../plugins/computer/component/manual.tsx)             |
 | Confirm changes and return focus                   | Foundation `form-dialog`, `confirm-dialog`                             | [Project rename](../src/features/projects/ui/ProjectNameDialog.tsx), [Session delete](../src/features/navigation/public/SessionActionsMenu.tsx)                |
-| Answer or fold a question                          | Foundation `request-card`                                              | [Questions](../src/features/chat/message/ui/cards/Questions.tsx), [ACP permissions](../../../plugins/acp/component/permissionCard.tsx)                         |
-| Inspect current and pending steps                  | Foundation `steps`, `step-summary`                                     | [Plan progress](../../../plugins/plans/component/component.tsx), [Plan review](../src/features/chat/message/ui/cards/PlanReview.tsx)                           |
+| Answer or fold a question                          | Foundation `request-card`                                              | [Questions](../src/features/chat/message/ui/cards/QuestionForm.tsx), [ACP permissions](../../../plugins/acp/component/permissionCard.tsx)                      |
+| Inspect current and pending steps                  | Foundation `steps`, `step-summary`                                     | [Plan progress](../../../plugins/plans/component/component.tsx), [Plan review](../src/features/chat/message/ui/cards/PlanForm.tsx)                             |
 | Preview and jump through a reading                 | Foundation `jump-rail`                                                 | [Conversation margin](../../../plugins/turn-navigation/component/component.tsx)                                                                                |
 | Follow new rows and return to the latest entry     | Foundation `reading-list`, `latest-button`                             | [Chat](../src/features/shell/workbench/panel/MessageStream.tsx), [Subagents](../src/features/chat/message/ui/SubagentsPanel.tsx)                               |
 | Choose or drop a file into a form                  | Foundation `import-field`                                              | [Documents](../../../plugins/deliverables/component/importing.tsx) and [materials](../../../plugins/knowledgebase/component/materialDialogs.tsx)               |
@@ -1094,6 +1099,6 @@ release. Stop its workers and remove the disposable profile and app afterward.
 | Write with attachments and a toolbar               | Foundation `draft-box`                                                 | [Main editor](../src/features/composer/ui/Composer.tsx), [Attachment preview](businessAttachments.tsx)                                                         |
 | Send, add instructions or stop                     | Foundation `draft-actions`                                             | [Chat toolbar](../src/features/composer/send.tsx), [Message field](../../../packages/ui/src/message-field.tsx)                                                 |
 | Read and reply while a request waits               | Foundation `conversation`, `transcript`, `message-field`               | [ACP](../../../plugins/acp/component/sessionPage.tsx)                                                                                                          |
-| Group related steps and open a separate view       | Foundation `activity-group`, `activity-link`, `activity-text`          | [Tool groups](../src/features/chat/tools/ui/ToolGroup.tsx), [Subagents](../src/features/chat/message/ui/SubagentRow.tsx)                                       |
+| Group related steps and open a separate view       | Foundation `activity-fold`, `activity-link`, `activity-text`           | [Tool groups](../src/features/chat/tools/ui/ToolGroup.tsx), [Subagents](../src/features/chat/message/ui/SubagentRow.tsx)                                       |
 | Reveal long messages and inspect actions           | Foundation `sent-message`, `activity-line`                             | [Chat](../src/features/chat/message/ui/MessageBlock.tsx), [ACP](../../../plugins/acp/component/transcript.tsx)                                                 |
 | Inspect captured file and installed report reads   | Workspace `dock-review` and `dock-usage-reports`                       | [Diff](../../../plugins/diff/README.md), [Saved usage reports](../../../plugins/usagereports/README.md)                                                        |

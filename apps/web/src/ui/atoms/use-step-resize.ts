@@ -6,9 +6,13 @@ export const KEEPS_LINES = { "data-keeps-lines": "" };
 
 /**
  * Carries a surface to the size of its next step, with its end edge in place. Typing and
- * resizing by hand within a step take effect at once.
+ * resizing by hand within a step take effect at once. Content that adapts to every size in
+ * between need not be clipped.
  */
-export function useStepResize(step: string): RefObject<HTMLDivElement | null> {
+export function useStepResize(
+  step: string,
+  { clips = true }: { clips?: boolean } = {},
+): RefObject<HTMLDivElement | null> {
   const surface = useRef<HTMLDivElement>(null);
   const painted = useRef({ width: 0, height: 0 });
   const appearance = useAppearanceProjection();
@@ -47,7 +51,7 @@ export function useStepResize(step: string): RefObject<HTMLDivElement | null> {
             maxWidth: ["none", "none"],
             marginInlineStart: [`${wider}px`, "0px"],
             height: [`${from.height}px`, `${to.height}px`],
-            overflow: ["clip", "clip"],
+            ...(clips && { overflow: ["clip", "clip"] }),
           },
           timing,
         ),
@@ -68,6 +72,6 @@ export function useStepResize(step: string): RefObject<HTMLDivElement | null> {
         animation.cancel();
       }
     };
-  }, [step, appearance, scale]);
+  }, [step, clips, appearance, scale]);
   return surface;
 }

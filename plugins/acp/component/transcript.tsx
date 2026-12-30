@@ -84,7 +84,8 @@ export const TranscriptEntry = memo(function TranscriptEntry({
     case "thought":
       return (
         <ActivityLine
-          icon={isCurrent ? undefined : Brain}
+          icon={Brain}
+          active={isCurrent}
           label={t(isCurrent ? "talk.thinking" : "talk.thought")}
           detail={isCurrent ? undefined : gistOf(text)}
         >
@@ -96,7 +97,8 @@ export const TranscriptEntry = memo(function TranscriptEntry({
       return (
         tool && (
           <ActivityLine
-            icon={isCurrent ? undefined : toolIcon(tool)}
+            icon={toolIcon(tool)}
+            active={isCurrent}
             {...toolLine(tool, { cwd, isWaiting, isOver, t })}
           />
         )

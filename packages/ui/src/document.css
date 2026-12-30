@@ -255,6 +255,13 @@
 .reading-list-content :has(> [data-reading-key]) {
   contain: layout style !important;
 }
+/* What glides to its place at the end adds nothing to scroll to. */
+.reading-list-content {
+  overflow-y: clip;
+}
+.reading-list-content > * {
+  position: relative;
+}
 
 .reading-unwrapped-rows {
   overscroll-behavior-x: contain;
@@ -641,11 +648,23 @@
   color: var(--muted);
   text-decoration-color: transparent;
 }
-:where([data-slot="file-reference"]:not([data-file-reference-authored-label]))
-  > svg {
-  display: inline;
-  vertical-align: -0.15em;
-  margin-inline-end: 0.25em;
+/* A line may end before a picture in the text and after it. The mark of a reference
+   is out of the text, and a space without a size ties its room to the name. */
+:where([data-slot="file-reference-icon"]) {
+  position: relative;
+  padding-inline: 1em 0.25em;
+}
+:where([data-slot="file-reference-icon"])::before {
+  content: "\00a0";
+  font-size: 0;
+}
+:where([data-slot="file-reference-icon"]) > svg {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  margin-block: auto;
+  inline-size: 1em;
+  block-size: 1em;
 }
 :where([data-slot="file-reference-name"]) {
   color: var(--foreground);
@@ -757,6 +776,14 @@
   color: var(--foreground);
   overflow-wrap: anywhere;
   word-break: break-word;
+}
+/* Chrome never breaks a line between CJK punctuation and an isolate. Only text that
+   runs the other way needs one. */
+:where(
+  [data-slot="document-body"] :not(pre):dir(ltr) > code,
+  :dir(ltr) > [data-slot="inline-code"]
+) {
+  unicode-bidi: normal;
 }
 :where([data-prose])
   :where(

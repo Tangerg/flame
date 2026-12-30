@@ -1,9 +1,8 @@
 import * as stylex from "@stylexjs/stylex";
 import { color, leading, motion, space, surface } from "@flame/ui/tokens.stylex";
 export const seamStep = stylex.create({
-  none: {},
   tight: { marginTop: space.s1 },
-  close: { marginTop: space.s3_5 },
+  close: { marginTop: space.s3 },
   apart: { marginTop: space.s5 },
   wide: { marginTop: space.s6 },
 });
@@ -50,7 +49,11 @@ export const messageStyles = stylex.create({
     gap: space.s2,
     minWidth: 0,
   },
-  changes: { position: "relative", minWidth: 0, marginBlockStart: space.s2 },
+  // The gap opens along with what comes in.
+  changes: {
+    marginBlockStart: `calc(-1 * ${columnGap})`,
+    paddingBlockStart: `calc(${columnGap} + ${space.s2})`,
+  },
   column: {
     position: "relative",
     display: "flex",
@@ -79,6 +82,8 @@ export const messageStyles = stylex.create({
       },
     },
   },
+  // The end of a reply stays where it is as its actions come in.
+  roomForActions: { paddingBlockEnd: `calc(${columnGap} + var(--control-height-sm))` },
   // Where the reply would have started.
   unanswered: { marginTop: space.s4 },
   replaceable: {

@@ -67,7 +67,7 @@ export function RootRunOutcome({
         {...stylex.props(
           ro.line,
           activityLine.row,
-          activityLine.openingText,
+          activityLine.text,
           typeStep.uiMd,
           canceled && ro.canceled,
         )}

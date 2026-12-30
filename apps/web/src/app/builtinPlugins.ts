@@ -131,7 +131,7 @@ export function createBuiltinPlugins({
   const composer: AnyPlugin[] = [
     createComposerBootstrap(composerOwner),
     composerToolbar,
-    composerKeymap(agentAccess, composerAccess, runtimeAccess),
+    composerKeymap(agentAccess, composerAccess),
     composerSend,
   ];
 

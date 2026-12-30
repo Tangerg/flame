@@ -51,6 +51,23 @@ export const CARD_SURFACE = stylex.create({
   },
 });
 
+/** The composer, and what it holds up for an answer: an edge and a deeper shadow. */
+export const RAISED_SURFACE = stylex.create({
+  face: {
+    "--raised-edge": "color-mix(in oklab, var(--foreground) 12%, transparent)",
+    "--raised-depth":
+      "color-mix(in oklab, var(--shadow-cast, black) 20%, transparent)",
+    borderRadius: radius.composer,
+    backgroundColor: "var(--field-background)",
+    boxShadow:
+      "0 0 0 var(--hairline-width, 1px) var(--raised-edge), 0 3px 8px var(--raised-depth), 0 0 20px color-mix(in oklab, var(--shadow-cast, black) 22%, transparent)",
+    outline: {
+      default: null,
+      "@media (forced-colors: active)": "1px solid CanvasText",
+    },
+  },
+});
+
 export const CHOICE_SURFACE = stylex.create({
   mark: {
     display: "grid",

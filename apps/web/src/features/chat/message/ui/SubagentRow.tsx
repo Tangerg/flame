@@ -6,7 +6,7 @@ import {
   useCurrentRootMaterial,
   useRunCancellationPending,
 } from "@/features/agent/public/run";
-import { agentRunIsFinished } from "@/features/agent/public/runPresentation";
+import { agentRunIsFinished, agentRunIsRunning } from "@/features/agent/public/runPresentation";
 import { useMarkChildFailureRead } from "@/features/agent/public/session";
 import type { AgentRunView } from "@/features/agent/public/sessionView";
 import {
@@ -16,6 +16,7 @@ import {
   type Subagent,
 } from "@/features/chat/message/application/subagents";
 import { useToolPathRoot } from "@/features/chat/public/tools/rendering";
+import { useRuntimeAway } from "@/features/connection/public/serviceStatus";
 import {
   openWorkspaceSubagentRun,
   useShownSubagentRunId,
@@ -74,6 +75,9 @@ export function SubagentRow({ subagent }: { subagent: Subagent }) {
   const { run, call } = subagent;
   const current = useShownSubagentRunId() === run.id;
   const stopping = useRunCancellationPending(run.id);
+  // Out of reach, nobody can tell whether it goes on.
+  const away = useRuntimeAway();
+  const atWork = agentRunIsRunning(run);
   const name = subagentName(t, call);
   const note = subagentNote(t, subagent, useToolPathRoot());
   return (
@@ -81,9 +85,9 @@ export function SubagentRow({ subagent }: { subagent: Subagent }) {
       id={call.id}
       {...{ [TRANSCRIPT_TOOL_ITEM]: call.id, [SUBAGENT_RUN]: run.id }}
       icon={iconGlyph("bot")}
-      label={t("agent.runTree.delegated.one")}
-      name={name}
-      status={<SubagentStanding subagent={subagent} />}
+      label={name}
+      active={atWork && !away}
+      status={!atWork && <SubagentStanding subagent={subagent} />}
       note={note}
       current={current}
       onOpen={(origin) => openWorkspaceSubagentRun(workspace, run.id, origin)}

@@ -12,6 +12,7 @@ import {
 import { flushSync } from "react-dom";
 import { ButtonPrimitive } from "./button-primitive";
 import { Icon } from "./font-scale";
+import { registerReadingFold } from "./reading-fold";
 import { selectionDurationMs } from "./selection-motion";
 import {
   color,
@@ -88,29 +89,6 @@ const styles = stylex.create({
   up: { rotate: "180deg" },
 });
 
-const revealFold = Symbol();
-type FoldFrame = HTMLDivElement & { [revealFold]?: (range: Range) => void };
-
-function containsRange(frame: HTMLElement, range: Range): boolean {
-  let content = range.commonAncestorContainer;
-  while (!frame.contains(content)) {
-    const root = content.getRootNode();
-    if (!(root instanceof ShadowRoot)) return false;
-    content = root.host;
-  }
-  return true;
-}
-
-export function revealMessageFold(
-  element: HTMLElement,
-  range?: Range,
-): boolean {
-  const reveal = (element as FoldFrame)[revealFold];
-  if (!reveal) return false;
-  if (range) reveal(range);
-  return true;
-}
-
 function resizeFold(
   element: HTMLElement,
   closing: boolean,
@@ -173,7 +151,7 @@ function MessageBody({
   onExpandedChange?(expanded: boolean): void;
 }) {
   const frameId = useId();
-  const frame = useRef<FoldFrame>(null);
+  const frame = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
   const transition = useRef<Animation | null>(null);
@@ -252,8 +230,8 @@ function MessageBody({
   useLayoutEffect(() => {
     const element = frame.current;
     if (!element) return;
-    element[revealFold] = (range) => {
-      if (!overflows || !containsRange(element, range)) return;
+    return registerReadingFold(element, (range) => {
+      if (!overflows) return;
       transition.current?.cancel();
       if (expanded) return;
       if (hasPreview) {
@@ -273,10 +251,7 @@ function MessageBody({
             box.bottom > clearBottom + 0.5),
       );
       if (obscured) flushSync(() => setExpanded(true));
-    };
-    return () => {
-      delete element[revealFold];
-    };
+    });
   }, [expanded, overflows, hasPreview, setExpanded]);
 
   const folded = !expanded;

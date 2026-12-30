@@ -2,7 +2,7 @@ import type { PluggableList } from "unified";
 import remarkBreaks from "remark-breaks";
 import remarkCjkFriendly from "remark-cjk-friendly";
 import remarkGfm from "remark-gfm";
-import remarkMath from "remark-math";
+import { remarkFormulas } from "./remarkFormulas";
 import { remarkWorkspaceFileMentions } from "./remarkWorkspaceFileMentions";
 
 export const remarkSyntax: PluggableList = [
@@ -10,5 +10,5 @@ export const remarkSyntax: PluggableList = [
   remarkGfm,
   remarkBreaks,
   remarkCjkFriendly,
-  [remarkMath, { singleDollarTextMath: false }],
+  remarkFormulas,
 ];

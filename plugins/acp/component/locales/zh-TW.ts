@@ -31,7 +31,7 @@ export const zhTW = {
   "find.opening": "正在開啟…",
   "find.pages": "工作階段分頁",
 
-  "state.waiting": "待核准",
+  "state.waiting": "等你確認",
   "state.running": "執行中",
   "state.failed": "失敗",
   "state.interrupted": "已中斷",

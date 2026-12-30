@@ -1,4 +1,3 @@
-export { ApprovalCard } from "@/features/chat/message/ui/cards/ApprovalCard";
 export { CompactionBlock } from "@/features/chat/message/ui/cards/CompactionBlock";
 export { ImageBlock } from "@/features/chat/message/ui/cards/ImageBlock";
-export { QuestionCard } from "@/features/chat/message/ui/cards/QuestionCard";
+export { SettledRequest } from "@/features/chat/message/ui/cards/SettledRequest";

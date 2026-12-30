@@ -15,7 +15,7 @@ const styles = stylex.create({
     fontVariantLigatures: "none",
     fontWeight: weight.regular,
   },
-  muted: { color: color.muted },
+  muted: { color: `var(--path-folder, ${color.muted})` },
   folder: {
     minWidth: "min(1em, 20%)",
     maxWidth: "max-content",

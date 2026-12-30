@@ -66,6 +66,25 @@ export class AnswerDrafts {
     return accepted;
   }
 
+  waiting(requests: readonly Request[]): readonly Request[] {
+    return requests.filter(
+      ({ sessionId, id, kind, answer }) =>
+        kind !== "unavailable" && answer.condition && this.state(sessionId, id) === "unsubmitted",
+    );
+  }
+
+  /** The request to answer next, and the last one answered until the Runtime has them all. */
+  inTurn(requests: readonly Request[], pickedItemId?: string): Request | undefined {
+    const waiting = this.waiting(requests);
+    if (waiting.length > 0) {
+      return waiting.find(({ itemId }) => itemId === pickedItemId) ?? waiting[0];
+    }
+    const batch = requests[0] && this.#batches.get(requests[0].sessionId);
+    if (!batch || batch.submitted) return undefined;
+    const last = [...batch.answers.keys()].at(-1);
+    return requests.find(({ id }) => id === last);
+  }
+
   state(sessionId: string, requestId: string): SubmissionState {
     const batch = this.#batches.get(sessionId);
     if (!batch?.answers.has(requestId)) return "unsubmitted";

@@ -69,7 +69,7 @@ const styles = stylex.create({
       alignItems: "center",
       justifyContent: "center",
       borderRadius: "50%",
-      border: 0,
+      borderWidth: 0,
       backgroundColor: "transparent",
       padding: 0,
       color: "var(--foreground)",

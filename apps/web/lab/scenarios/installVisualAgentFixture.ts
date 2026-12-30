@@ -705,7 +705,7 @@ export async function installVisualAgentFixture(
     visualRuntimeStream(visual),
     visualNavigationBootstrap(visual),
     createComposerBootstrap(visual.composer),
-    composerKeymap(visual.agent.access, visual.composer.access, visual.runtime),
+    composerKeymap(visual.agent.access, visual.composer.access),
     composerToolbar,
     contextUsage,
     composerSend,

@@ -113,8 +113,11 @@ const styles = stylex.create({
   },
 });
 
-// Capacity commits can resize body portals and start ancestor observers, so the row
-// publishes its allocation from animation frames before ResizeObserver delivery.
+const RESTS_AFTER_MS = 250;
+
+// Capacity commits can resize body portals and start ancestor observers, so while the row
+// changes its size it publishes its allocation from animation frames before ResizeObserver
+// delivery.
 function useDockAllocation() {
   const [allocation, setAllocation] = useState<number | null>();
   const dockRowRef = useCallback((row: HTMLDivElement | null) => {
@@ -127,6 +130,7 @@ function useDockAllocation() {
       );
     let current = measure();
     let frame = 0;
+    let resizedAt = 0;
     let retired = false;
     setAllocation(current);
     const sample = () => {
@@ -142,11 +146,18 @@ function useDockAllocation() {
           setAllocation(next);
         }
       }
-      if (!retired) frame = view.requestAnimationFrame(sample);
+      if (!retired && view.performance.now() - resizedAt < RESTS_AFTER_MS) {
+        frame = view.requestAnimationFrame(sample);
+      }
     };
-    frame = view.requestAnimationFrame(sample);
+    const resized = new ResizeObserver(() => {
+      resizedAt = view.performance.now();
+      frame ||= view.requestAnimationFrame(sample);
+    });
+    resized.observe(row);
     return () => {
       retired = true;
+      resized.disconnect();
       view.cancelAnimationFrame(frame);
     };
   }, []);

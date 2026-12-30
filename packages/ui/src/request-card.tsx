@@ -1,4 +1,4 @@
-import { ChevronDown, CircleQuestion } from "@flame/icons/react";
+import { ChevronDown } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
 import {
   useCallback,
@@ -13,7 +13,7 @@ import {
 import { Button, type ButtonProps } from "./button";
 import { ButtonPrimitive } from "./button-primitive";
 import { WholeCodeContext } from "./code-block";
-import { CARD_SURFACE } from "./control-surface";
+import { RAISED_SURFACE } from "./control-surface";
 import { availableFocusTarget, isConcealed } from "./focus";
 import { Icon } from "./font-scale";
 import { useHeadingTag } from "./heading-level";
@@ -35,64 +35,67 @@ import {
 } from "./tokens.stylex";
 import { vocab } from "./vocabulary";
 
+const appear = stylex.keyframes({ from: { opacity: 0 } });
+
 const styles = stylex.create({
   card: {
     display: "flex",
+    flexGrow: 1,
     flexDirection: "column",
     minWidth: 0,
     minHeight: 0,
     overflow: "clip",
     color: color.foreground,
   },
-  head: {
-    display: "flex",
-    flexWrap: "wrap",
-    alignItems: "baseline",
-    columnGap: space.s3,
-    rowGap: space.s1,
-    paddingInline: space.s4,
-    paddingBlock: `${space.s3} ${space.s2}`,
-  },
-  question: {
-    flex: "1 1 16rem",
-    minWidth: 0,
+  headline: {
+    flexShrink: 0,
     margin: 0,
     fontWeight: weight.medium,
     lineHeight: leading.body,
-    overflowWrap: "anywhere",
-    textWrap: "pretty",
-  },
-  headline: {
-    flexShrink: 0,
     maxHeight: "min(12rem, 22cqh)",
     overflowY: "auto",
     overscrollBehavior: "contain",
   },
-  toggle: {
+  head: {
     display: "flex",
-    alignItems: "center",
-    minHeight: "max(var(--control-target-min), var(--control-height-lg))",
     width: "100%",
-    gap: space.s2,
+    alignItems: "baseline",
+    gap: space.s3,
     paddingInline: space.s4,
-    paddingBlock: space.s2_5,
+    paddingBlock: `${space.s3_5} ${space.s0_5}`,
     textAlign: "start",
-    borderRadius: radius.card,
+  },
+  words: {
+    flex: 1,
+    minWidth: 0,
+    overflowWrap: "anywhere",
+    textWrap: "pretty",
+  },
+  note: { flexShrink: 0, color: color.muted, fontWeight: weight.regular },
+  toggle: {
     cursor: "var(--cursor-interactive)",
+    borderRadius: radius.composer,
+    "--request-caret": { default: color.muted, ":hover": color.foreground },
+  },
+  folded: {
+    paddingBlockEnd: space.s3_5,
     backgroundColor: { "@media (hover: hover)": { ":hover": surface.hover } },
     transitionProperty: "background-color",
     transitionDuration: motion.color,
   },
   caret: {
     flexShrink: 0,
-    color: color.muted,
-    transitionProperty: "rotate",
+    alignSelf: "center",
+    color: "var(--request-caret)",
+    transitionProperty: "rotate, color",
     transitionDuration: motion.med,
     transitionTimingFunction: motion.easeOut,
   },
-  folded: { rotate: "180deg" },
+  // The card stands on the composer, so it opens upwards.
+  raises: { rotate: "180deg" },
   panel: {
     display: "grid",
+    flexGrow: 1,
     minHeight: 0,
     gridTemplateRows: "1fr",
     opacity: 1,
@@ -112,6 +115,13 @@ const styles = stylex.create({
     minHeight: 0,
     overflow: "clip",
   },
+  description: {
+    flexShrink: 0,
+    paddingInline: space.s4,
+    lineHeight: leading.body,
+    color: color.muted,
+    overflowWrap: "anywhere",
+  },
   scroller: { overscrollBehavior: "contain" },
   subject: {
     "--code-max-height": "none",
@@ -119,7 +129,7 @@ const styles = stylex.create({
     flexDirection: "column",
     gap: space.s2,
     paddingInline: space.s4,
-    paddingBlock: `${space.s0_5} ${space.s1}`,
+    paddingBlock: `${space.s2} ${space.s1}`,
   },
   footer: {
     display: "flex",
@@ -128,17 +138,25 @@ const styles = stylex.create({
     alignItems: "center",
     flexShrink: 0,
     gap: space.s2,
-    paddingInline: {
-      default: space.s4,
-      "@container (max-height: 30rem)": space.s3,
-    },
-    paddingBlock: `${space.s2} ${space.s3}`,
+    marginBlockStart: "auto",
+    // Its last button stands over the composer's.
+    paddingInline: `${space.s4} ${space.s2}`,
+    paddingBlock: space.s2,
+  },
+  start: {
+    "--ghost-hang": 1,
+    display: "flex",
+    minWidth: 0,
+    alignItems: "center",
+    gap: space.s2,
+    marginInlineEnd: "auto",
   },
   progress: {
     display: "flex",
     alignItems: "center",
     gap: space.s1,
-    marginInlineEnd: "auto",
+    // The first arrow stands on the text edge, not its button.
+    marginInlineStart: "calc((var(--icon-sm) - var(--control-height-sm)) / 2)",
     color: color.muted,
   },
   count: {
@@ -155,17 +173,32 @@ const styles = stylex.create({
     gap: space.s2,
   },
   action: { minWidth: 0, flexShrink: 1, textAlign: "center" },
+  busy: { pointerEvents: "none" },
+  waiting: {
+    display: "flex",
+    animationName: appear,
+    animationDuration: motion.med,
+    // Most answers arrive sooner than a spinner can be read.
+    animationDelay: "400ms",
+    animationFillMode: "backwards",
+  },
 });
 
 export interface RequestCardHandle {
+  /** Unfolds the card and puts the keyboard on its first control. */
   open(): void;
 }
 
 export interface RequestCardProps {
   question: string;
   questionId?: string;
+  /** One quiet line about the question. */
+  description?: ReactNode;
   note?: string;
-  disclosure?: { ref?: Ref<RequestCardHandle> };
+  /** The question alone stays in view while the reader looks at something else. */
+  isFoldable?: boolean;
+  /** Takes the Escape key from within the card. One that folds does so by itself. */
+  onEscape?(): void;
   progress?: {
     index: number;
     count: number;
@@ -173,21 +206,29 @@ export interface RequestCardProps {
     onChange(index: number): void;
     hint?: ReactNode;
   };
+  /** An answer is on its way, so no other can be given. */
   pendingLabel?: string;
+  /** What can be done with the question itself, apart from its answers. */
+  start?: ReactNode;
   answers: ReactNode;
   children?: ReactNode;
+  handle?: Ref<RequestCardHandle>;
   ref?: Ref<HTMLElement>;
 }
 
 function RequestCardRoot({
   question,
   questionId,
+  description,
   note,
-  disclosure,
+  isFoldable,
+  onEscape,
   progress,
   pendingLabel,
+  start,
   answers,
   children,
+  handle,
   ref,
 }: RequestCardProps) {
   const id = useId();
@@ -196,29 +237,29 @@ function RequestCardRoot({
   const Heading = useHeadingTag();
   const card = useRef<HTMLElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
-  const reading = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
   const editing = useRef<HTMLElement | null>(null);
-  const [opening, setOpening] = useState<{ origin: Element | null } | null>(
-    null,
-  );
-  const expanded = !disclosure || !!opening;
+  const [isFolded, setFolded] = useState(false);
+  const [opening, setOpening] = useState<{ origin: Element | null }>();
+  const isOpen = !isFoldable || !isFolded;
   const shown = useRef({ title, opening });
   const open = useCallback(() => {
-    setOpening({ origin: toggle.current?.ownerDocument.activeElement ?? null });
+    setFolded(false);
+    setOpening({ origin: card.current?.ownerDocument.activeElement ?? null });
   }, []);
-  useImperativeHandle(disclosure?.ref, () => ({ open }), [open]);
-  function close() {
+  useImperativeHandle(handle, () => ({ open }), [open]);
+  function fold() {
     toggle.current?.focus({ preventScroll: true });
-    setOpening(null);
+    setFolded(true);
   }
 
   useLayoutEffect(() => {
     const before = shown.current;
     shown.current = { title, opening };
     if (title !== before.title) editing.current = null;
-    const region = reading.current;
-    const opened = opening !== before.opening ? opening : null;
-    if (!region || !expanded || (!opened && title === before.title)) return;
+    const region = panel.current;
+    const opened = opening !== before.opening ? opening : undefined;
+    if (!region || (!opened && title === before.title)) return;
     const doc = region.ownerDocument;
     const origin = opened ? opened.origin : doc.activeElement;
     let canceled = false;
@@ -234,7 +275,7 @@ function RequestCardRoot({
         field.focus();
         return;
       }
-      region.scrollTop = 0;
+      region.querySelector("[data-reading-scroll]")?.scrollTo({ top: 0 });
       const target =
         region.querySelector<HTMLElement>(
           '[aria-checked="true"]:not(:disabled)',
@@ -247,68 +288,86 @@ function RequestCardRoot({
     return () => {
       canceled = true;
     };
-  }, [title, opening, expanded]);
+  }, [title, opening]);
 
+  // The step that had the focus can go while the card stays.
+  const hasFocus = useRef(false);
+  useLayoutEffect(() => {
+    const node = card.current;
+    if (!node || !hasFocus.current) return;
+    const { activeElement, body } = node.ownerDocument;
+    if (activeElement === body) node.focus({ preventScroll: true });
+  });
+
+  const escape = isFoldable ? (isOpen ? fold : undefined) : onEscape;
+  const headline = (
+    <>
+      <span id={title} {...stylex.props(styles.words)}>
+        {question}
+      </span>
+      {note && <span {...stylex.props(styles.note, type.uiSm)}>{note}</span>}
+    </>
+  );
   return (
     <section
       ref={useSharedRef(card, ref)}
       tabIndex={-1}
       aria-labelledby={title}
+      aria-busy={pendingLabel ? true : undefined}
       data-slot="request"
       data-focus-inset=""
+      onFocus={() => {
+        hasFocus.current = true;
+      }}
+      onBlur={({ currentTarget, relatedTarget }) => {
+        if (!currentTarget.contains(relatedTarget)) hasFocus.current = false;
+      }}
       onKeyDown={(event) => {
         if (
-          !disclosure ||
-          !expanded ||
+          !escape ||
           event.key !== "Escape" ||
           event.defaultPrevented ||
           isImeKey(event.nativeEvent) ||
           !event.currentTarget.contains(event.target as Node)
-        )
+        ) {
           return;
+        }
         event.preventDefault();
         event.stopPropagation();
-        close();
+        if (!event.repeat) escape();
       }}
-      {...stylex.props(CARD_SURFACE.face, styles.card, type.uiMd)}
+      {...stylex.props(RAISED_SURFACE.face, styles.card, type.uiMd)}
     >
-      <div {...stylex.props(styles.headline, !disclosure && styles.head)}>
-        <Heading {...stylex.props(styles.question, type.uiMd)}>
-          {disclosure ? (
-            <ButtonPrimitive
-              ref={toggle}
-              aria-expanded={expanded}
-              aria-controls={bodyId}
-              data-focus-inset=""
-              onClick={expanded ? close : open}
-              {...stylex.props(styles.toggle)}
-            >
-              <Icon
-                glyph={CircleQuestion}
-                {...stylex.props(vocab.hold, vocab.accent)}
-              />
-              <span
-                id={title}
-                {...stylex.props(vocab.fill, !expanded && vocab.truncate)}
-              >
-                {question}
-              </span>
-              <Icon
-                glyph={ChevronDown}
-                size="sm"
-                {...stylex.props(styles.caret, !expanded && styles.folded)}
-              />
-            </ButtonPrimitive>
-          ) : (
-            <span id={title}>{question}</span>
-          )}
-        </Heading>
-        {note && <span {...stylex.props(vocab.muted, type.uiSm)}>{note}</span>}
-      </div>
+      <Heading {...stylex.props(styles.headline, type.uiMd)}>
+        {isFoldable ? (
+          <ButtonPrimitive
+            ref={toggle}
+            aria-expanded={isOpen}
+            aria-controls={bodyId}
+            data-focus-inset=""
+            onClick={isOpen ? fold : open}
+            {...stylex.props(
+              styles.head,
+              styles.toggle,
+              !isOpen && styles.folded,
+            )}
+          >
+            {headline}
+            <Icon
+              glyph={ChevronDown}
+              size="sm"
+              {...stylex.props(styles.caret, !isOpen && styles.raises)}
+            />
+          </ButtonPrimitive>
+        ) : (
+          <span {...stylex.props(styles.head)}>{headline}</span>
+        )}
+      </Heading>
       <div
+        ref={panel}
         id={bodyId}
-        inert={!expanded}
-        {...stylex.props(styles.panel, !expanded && styles.collapsed)}
+        inert={!isOpen}
+        {...stylex.props(styles.panel, !isOpen && styles.collapsed)}
       >
         <div
           onFocusCapture={({ target }) => {
@@ -319,12 +378,16 @@ function RequestCardRoot({
                 ? target
                 : null;
           }}
-          {...stylex.props(styles.content)}
+          {...stylex.props(styles.content, !!pendingLabel && styles.busy)}
         >
           <SurfaceContext value>
+            {description && (
+              <div {...stylex.props(styles.description, type.uiSm)}>
+                {description}
+              </div>
+            )}
             {children && (
               <ScrollFrame
-                ref={reading}
                 contentElement={
                   <div
                     {...stylex.props(styles.subject)}
@@ -337,8 +400,9 @@ function RequestCardRoot({
               </ScrollFrame>
             )}
             <div {...stylex.props(styles.footer)}>
+              {start && <div {...stylex.props(styles.start)}>{start}</div>}
               {progress && progress.count > 1 && (
-                <>
+                <div {...stylex.props(styles.start)}>
                   <div {...stylex.props(styles.progress, type.uiSm)}>
                     <StepButton
                       previous
@@ -362,11 +426,13 @@ function RequestCardRoot({
                     />
                   </div>
                   {progress.hint}
-                </>
+                </div>
               )}
               <div {...stylex.props(styles.answers)}>
                 {pendingLabel && (
-                  <Spinner size="sm" aria-label={pendingLabel} />
+                  <span {...stylex.props(styles.waiting)}>
+                    <Spinner size="sm" aria-label={pendingLabel} />
+                  </span>
                 )}
                 {answers}
               </div>

@@ -9,7 +9,7 @@ import { createAgentCommands } from "@/features/agent/application/agentCommandOw
 import { setApprovalMode } from "@/features/agent/application/approvalPolicy";
 import { buildTranscriptRows } from "@/features/agent/application/conversation/transcriptRows";
 import { APPROVAL_MODE_KEY } from "@/features/agent/public/approvalPolicy";
-import { planRenderUnits, waveToolCalls } from "@/features/agent/public/messagePresentation";
+import { planRenderUnits } from "@/features/agent/public/messagePresentation";
 import { createAgentSharedMaterial } from "@/features/agent/application/session/sharedMaterial";
 import { projectAgentSessionSnapshot } from "@/features/agent/application/session/sessionSnapshot";
 import {
@@ -437,17 +437,14 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Plans and interrupts", () => {
     );
     const waitingView = projectAgentSessionSnapshot(waitingMaterial.snapshot);
     const waitingRows = buildTranscriptRows(waitingView);
-    const requests = waitingRows.flatMap(({ message, facts }) =>
-      planRenderUnits(message.blocks, facts.toolCalls, facts.awaiting),
-    );
-    expect(
-      requests.filter(
-        (unit) =>
-          unit.kind === "block" &&
-          unit.block.kind === "tool" &&
-          unit.block.itemId === approval.itemId,
+    const waitingSteps = waitingRows.flatMap(({ message, facts }) =>
+      planRenderUnits(message.blocks, facts.toolCalls).flatMap((unit) =>
+        unit.kind === "toolGroup"
+          ? unit.tools.flatMap(({ id }) => facts.awaiting.get(id) ?? [])
+          : [],
       ),
-    ).toMatchObject([{ approval: onlyApproval(recovered) }]);
+    );
+    expect(waitingSteps).toMatchObject([onlyApproval(recovered)]);
 
     const remember = approval.options.remember.find((choice) => choice.scope === "session");
     if (!remember) throw new Error("session approval unavailable");
@@ -513,13 +510,11 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Plans and interrupts", () => {
     const view = projectAgentSessionSnapshot(material.snapshot);
     const rows = buildTranscriptRows(view);
     const units = rows.flatMap(({ message, facts }) =>
-      planRenderUnits(message.blocks, facts.toolCalls, facts.awaiting),
+      planRenderUnits(message.blocks, facts.toolCalls),
     );
     const approvalIds = new Set([approval.itemId, siblingApproval.itemId]);
     const receipts = units.flatMap((unit) =>
-      unit.kind === "block" && unit.block.kind === "tool" && approvalIds.has(unit.block.itemId)
-        ? [view.toolCalls[unit.block.itemId]]
-        : [],
+      unit.kind === "toolGroup" ? unit.tools.filter(({ id }) => approvalIds.has(id)) : [],
     );
     expect(receipts).toMatchObject([
       {
@@ -535,13 +530,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Plans and interrupts", () => {
         fn: "Print the sibling approval marker",
       },
     ]);
-    expect(units.some((unit) => unit.kind === "block" && unit.approval)).toBe(false);
-    const grouped = units.flatMap((unit) =>
-      unit.kind === "wave" ? unit.units : unit.kind === "toolGroup" ? [unit] : [],
-    );
-    expect(
-      waveToolCalls(grouped, view.toolCalls).filter((tool) => approvalIds.has(tool.id)),
-    ).toEqual([]);
+    expect(rows.some(({ facts }) => facts.awaiting.size > 0)).toBe(false);
 
     const rules = await fixture.client.rules.list({ sessionId: session.card.session.id });
     await Promise.all(

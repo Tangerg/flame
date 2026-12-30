@@ -34,9 +34,9 @@ export function useWorkAttention(sessions: readonly WorkSession[]) {
           sessionId: input.sessionId,
           title: sessionDisplayTitle(t, session.title),
           detail: pendingRunInputTitle(t, input),
-          open: (origin: HTMLElement) => {
+          open: () => {
             actions.selectSession(input.sessionId);
-            openRequest?.(input, origin);
+            openRequest?.(input);
           },
         },
       ];

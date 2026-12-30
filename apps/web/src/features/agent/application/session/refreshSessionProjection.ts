@@ -31,7 +31,11 @@ export async function refreshAgentSessionProjection(
   const token = viewPort.beginViewRefresh(sessionId, options.history ?? "retain");
   if (!token) return false;
 
-  const read = agentAccess.runtime.loadSessionMaterial(sessionId, options.signal, options.baseline);
+  const read = agentAccess.runtime.loadSessionMaterial(sessionId, {
+    baseline: options.baseline,
+    shown: viewPort.getSession(sessionId)?.view,
+    signal: options.signal,
+  });
   const material = options.signal ? await settleBeforeAbort(read, options.signal) : await read;
   if (material === ABORTED) return false;
   if (!material || (options.canCommit && !options.canCommit())) return false;

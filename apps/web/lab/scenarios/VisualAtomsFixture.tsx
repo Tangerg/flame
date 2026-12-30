@@ -38,7 +38,7 @@ import {
   DiffStat,
   Popover,
 } from "@flame/ui";
-import { TranscriptMark, Loader, SectionLabel, TextButton } from "@/ui/index";
+import { TranscriptMark, SectionLabel, TextButton } from "@/ui/index";
 const styles = stylex.create({
   page: {
     display: "grid",
@@ -415,7 +415,6 @@ function AtomsGallery() {
         <div {...stylex.props(styles.column, styles.fill)}>
           <ProgressBar value={40} aria-label="Bar" />
           <ProgressBar value={70} aria-label="Row" size="sm" />
-          <Loader text="Loading" />
         </div>
       </Specimen>
       <Specimen name="system-message">

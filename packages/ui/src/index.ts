@@ -260,6 +260,7 @@ export {
   ChoiceList,
   type ChoiceListProps,
   type ChoiceOption,
+  type OwnChoice,
   RevisionChoice,
   type RevisionSide,
 } from "./choice-list";
@@ -363,7 +364,8 @@ export {
   type TranscriptPart,
   type TranscriptProps,
 } from "./conversation";
-export { SentMessage, revealMessageFold } from "./sent-message";
+export { SentMessage } from "./sent-message";
+export { revealMessageFold } from "./reading-fold";
 export { ArrivingText } from "./arriving-text";
 export { NavList, type NavListProps } from "./nav-list";
 export { NavGroup, type NavGroupProps } from "./nav-group";
@@ -374,13 +376,13 @@ export { actionVisibility } from "./action-visibility";
 export { ActivityText, type ActivityValue } from "./activity-text";
 export {
   ActivityLine,
-  ActivityGroup,
   ActivityLink,
   activityLine,
   type ActivityLineProps,
-  type ActivityGroupProps,
   type ActivityLinkProps,
 } from "./activity-line";
+export { ActivityFold, type ActivityFoldProps } from "./activity-fold";
+export { Unfold } from "./unfold";
 export { MessageField, type MessageFieldProps } from "./message-field";
 export {
   RequestCard,
@@ -714,12 +716,11 @@ export {
   ReadingList,
   readingPlace,
   readingRow,
-  readingViewport,
   useReadingState,
-  type ReadingListHandle,
   type ReadingPlace,
   type ReadingState,
 } from "./reading-list";
+export { readingViewport, type ReadingListHandle } from "./reading-end";
 
 export { codeSyntaxColors } from "./code-syntax";
 export { ImageNotice } from "./image-notice";

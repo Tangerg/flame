@@ -1,8 +1,12 @@
 import * as stylex from "@stylexjs/stylex";
 import { clsx } from "clsx";
 import type { ReactNode } from "react";
-import { color, corner, motion, space, type } from "./tokens.stylex";
+import { color, corner, space, type } from "./tokens.stylex";
 import { vocab } from "./vocabulary";
+
+const pulse = stylex.keyframes({
+  "50%": { opacity: 0.6, scale: 0.9 },
+});
 
 const styles = stylex.create({
   dot: {
@@ -14,7 +18,10 @@ const styles = stylex.create({
   idle: { backgroundColor: color.foregroundFaint },
   running: {
     backgroundColor: color.accentSoftForeground,
-    animation: motion.pulseDot,
+    animationName: pulse,
+    animationDuration: "calc(1600ms * var(--motion-scale, 1))",
+    animationTimingFunction: "ease-in-out",
+    animationIterationCount: "infinite",
   },
   warning: { backgroundColor: color.warningSoftForeground },
   success: { backgroundColor: color.successSoftForeground },

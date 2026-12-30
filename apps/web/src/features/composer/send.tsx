@@ -11,6 +11,7 @@ import {
   useRunCancellationPending,
   useStopCurrentRootRun,
 } from "@/features/agent/public/run";
+import { useRequestInTurn } from "@/features/agent/public/hitl";
 import { useT } from "@/lib/i18n/index";
 import { contributeLayout } from "@/extensions/contributeHelpers";
 import { definePlugin } from "@/extensions/definePlugin";
@@ -42,6 +43,7 @@ function SendButton() {
   const openingDraft = useDraftOpening() && !activeSessionId;
   const { readiness, warningId } = use(ComposerCapabilities);
   const bindings = useExtensionPoint(COMPOSER_KEY_BINDING);
+  const { request } = useRequestInTurn();
   const canSend = readiness !== "refused";
   const needsFolder = !activeSessionId && hasInput && place !== null && !place.folder;
   const sending = deliveryPending || held || openingDraft;
@@ -57,7 +59,9 @@ function SendButton() {
     const restoreFocus = captureComposerFocus(composerAccess);
     if (stop?.()) restoreFocus();
   };
-  const keys = shortcut ? shortcutLabel(shortcut) : undefined;
+  // Escape answers an approval before it stops the work.
+  const isKeyTaken = showStop && request?.kind === "approval";
+  const keys = shortcut && !isKeyTaken ? shortcutLabel(shortcut) : undefined;
   return (
     <DraftActions
       focusableWhenDisabled
@@ -78,6 +82,8 @@ function SendButton() {
               shortcut: keys,
               disabled: opening || !stop,
               isPending: stopping,
+              // The answer is what the work waits for.
+              isAside: !!request && !stopping,
               onClick: cancel,
               followUp: steering
                 ? {

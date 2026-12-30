@@ -1,39 +1,53 @@
 import { useCallback, useEffect, useState } from "react";
-import type { ApprovalPreview } from "@flame/runtime-client/wire";
+import type { ApprovalPreview, RememberChoice } from "@flame/runtime-client/wire";
 import type { ApprovalDecision, ApprovalRequest } from "@/features/agent/domain/hitl";
 import { useAgentDependencies } from "@/features/agent/application/agentContext";
 import { useAnswer } from "./useAnswer";
-import type { ApprovalActions } from "./approvalActions";
+import type { ApprovalKeyActions } from "./approvalKeys";
 
 export interface ApprovalSubmitOptions {
   editedArgs?: Record<string, unknown>;
-  rememberId?: string;
+  remember?: RememberChoice;
 }
 
-type PreviewState =
-  | { status: "pending"; controller: AbortController; source: "edit" | "rule" }
+type Check =
+  | { status: "pending"; controller: AbortController }
   | { status: "ready"; review: ApprovalPreview }
   | { status: "failed"; error: unknown };
 
+/** An answer that reaches further than what the reader has seen is shown to them first. */
+function reachesFurther(
+  { conflicts, proposal: { risk } }: ApprovalPreview,
+  { options }: ApprovalRequest,
+  remember: RememberChoice | undefined,
+): boolean {
+  const known = options.proposal.risk.reasons;
+  return (
+    conflicts.length > 0 ||
+    !!remember?.requiresExplicitConsent ||
+    risk.level === "critical" ||
+    risk.reasons.some((reason) => !known.includes(reason))
+  );
+}
+
 export function useApprovalSubmit(request: ApprovalRequest) {
-  const { runtime, approvalActions } = useAgentDependencies();
+  const { runtime, approvalKeys } = useAgentDependencies();
   const { state, available, submit } = useAnswer(request);
-  const [preview, setPreview] = useState<PreviewState>();
-  const review = preview?.status === "ready" ? preview.review : undefined;
-  const pending = preview?.status === "pending" ? preview : undefined;
+  const [check, setCheck] = useState<Check>();
+  const review = check?.status === "ready" ? check.review : undefined;
+  const pending = check?.status === "pending" ? check.controller : undefined;
   const { condition } = request.answer;
-  useEffect(() => () => pending?.controller.abort(), [pending]);
+  useEffect(() => () => pending?.abort(), [pending]);
   const send = useCallback(
-    (decision: ApprovalDecision, options?: ApprovalSubmitOptions) => {
+    (decision: ApprovalDecision, { editedArgs, remember }: ApprovalSubmitOptions = {}) => {
       if (!available || pending || review || !condition) return;
-      const { editedArgs, rememberId } = options ?? {};
-      if (editedArgs === undefined && rememberId === undefined) {
-        setPreview(undefined);
+      if (editedArgs === undefined && remember === undefined) {
+        setCheck(undefined);
         submit({ decision });
         return;
       }
       const controller = new AbortController();
-      setPreview({ status: "pending", controller, source: rememberId ? "rule" : "edit" });
+      setCheck({ status: "pending", controller });
       void runtime
         .previewAnswer(
           {
@@ -43,16 +57,22 @@ export function useApprovalSubmit(request: ApprovalRequest) {
             condition,
             decision,
             ...(editedArgs !== undefined ? { arguments: editedArgs } : {}),
-            ...(rememberId ? { rememberId } : {}),
+            ...(remember ? { rememberId: remember.id } : {}),
           },
           controller.signal,
         )
         .then(
-          (value) => {
-            if (!controller.signal.aborted) setPreview({ status: "ready", review: value });
+          (checked) => {
+            if (controller.signal.aborted) return;
+            if (reachesFurther(checked, request, remember)) {
+              setCheck({ status: "ready", review: checked });
+            } else {
+              setCheck(undefined);
+              submit({ decision: checked.decision, preview: checked.preview });
+            }
           },
           (error: unknown) => {
-            if (!controller.signal.aborted) setPreview({ status: "failed", error });
+            if (!controller.signal.aborted) setCheck({ status: "failed", error });
           },
         );
     },
@@ -62,22 +82,27 @@ export function useApprovalSubmit(request: ApprovalRequest) {
     if (!available || !review || review.conflicts.length) return;
     submit({ decision: review.decision, preview: review.preview });
   };
-  const registerActions = useCallback(
-    (actions: ApprovalActions) => approvalActions.register(request.id, actions),
-    [approvalActions, request.id],
+  const registerKeys = useCallback(
+    (actions: ApprovalKeyActions) => approvalKeys.register(request.id, actions),
+    [approvalKeys, request.id],
   );
   return {
     send,
-    available: available && !pending,
-    responseStaged: state !== "unsubmitted",
-    registerActions,
-    pending: pending?.source,
-    failure: preview?.status === "failed" ? preview : undefined,
+    available,
+    isAnswered: state !== "unsubmitted",
+    isChecking: !!pending,
+    failure: check?.status === "failed" ? check : undefined,
     review,
     confirm,
+    /** Leaves the review, or an answer that is still being checked. */
     back: () => {
-      pending?.controller.abort();
-      setPreview(undefined);
+      pending?.abort();
+      setCheck(undefined);
     },
+    registerKeys,
+    pressKey: useCallback(
+      (key: keyof ApprovalKeyActions) => approvalKeys.press(key),
+      [approvalKeys],
+    ),
   };
 }

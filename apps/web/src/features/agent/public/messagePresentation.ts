@@ -4,26 +4,27 @@ export {
   type ToolDetail,
 } from "@/features/agent/presentation/toolLabel";
 export { builtinToolName } from "@/features/agent/domain/toolCategory";
-export { planRenderUnits, waveToolCalls } from "@/features/agent/presentation/messageRenderUnits";
-export type {
-  MessageRenderUnit,
-  ToolResultPlacement,
+export {
+  planRenderUnits,
+  type MessageRenderUnit,
+  type ToolPlacement,
 } from "@/features/agent/presentation/messageRenderUnits";
 export {
   changedLines,
   type FileChange,
+  recordedPath,
+  requestedFileChanges,
   toolFileChanges,
 } from "@/features/agent/presentation/fileChanges";
 export {
   activityStatus,
-  failedDelegations,
   summarizeActivity,
+  toolActivity,
 } from "@/features/agent/presentation/activitySummary";
 export {
   changedFiles,
   reviewFileName,
   settledApproval,
-  toolGroupNeedsAttention,
   toolIntent,
   toolMetaItems,
 } from "@/features/agent/presentation/toolPresentation";

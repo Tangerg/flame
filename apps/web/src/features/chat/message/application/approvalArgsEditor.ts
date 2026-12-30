@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { equalJSON, isJSONObject, parseJSON, prettyJSON } from "@frame/sdk/json";
 import type { ApprovalRequest } from "@/features/agent/public/hitl";
 
-export type ApprovalEditField = "command" | "patch" | "new_string" | "json";
+type ApprovalEditField = "command" | "patch" | "new_string" | "json";
 type Draft = { kind: ApprovalEditField; text: string };
 
 function primaryField({ tool }: ApprovalRequest["options"]["proposal"]) {
@@ -89,9 +89,9 @@ export function useApprovalArgsEditor(
 
   return {
     editable,
-    primary: direct?.kind ?? ("json" as const),
     draft,
-    changed: value !== undefined,
+    /** The arguments without the text under edit, to see what it takes the place of. */
+    replaced: draft?.kind === "new_string" && editable ? { ...args, new_string: "" } : undefined,
     invalid,
     edit,
     editAll: draft && draft.kind !== "json" && editablePaths.length > 1 ? editAll : undefined,

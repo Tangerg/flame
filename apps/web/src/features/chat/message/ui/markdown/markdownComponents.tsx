@@ -324,8 +324,8 @@ export const markdownComponents: Components = {
         />
       );
     }
+    if (lang === "mermaid") return <MermaidBlock code={codeStr} isWriting={!!live} />;
     if (live) return <CodeArtifact lang={lang} code={codeStr} stream={live} />;
-    if (lang === "mermaid") return <MermaidBlock code={codeStr} />;
     if (
       lang === "svg" ||
       ((lang === "xml" || lang === "html" || lang === "htm") &&

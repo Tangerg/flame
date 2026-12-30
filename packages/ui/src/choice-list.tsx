@@ -15,13 +15,14 @@ import {
   surface,
   type,
 } from "./tokens.stylex";
-import { Check } from "@flame/icons/react";
+import { Check, Pencil } from "@flame/icons/react";
 import { checkmarkClass } from "./control.styles";
 import { CHOICE_SURFACE } from "./control-surface";
 import { ButtonPrimitive } from "./button-primitive";
 import { FieldOption, FormField } from "./form";
 import { allowRadioSubmit } from "./form-attempt";
 import { RecordMeta, RecordSummary } from "./records";
+import { Input } from "./text-field";
 import { wordDiff } from "./word-diff";
 import { Icon } from "./font-scale";
 import { CheckboxGroup as CheckboxGroupPrimitive } from "@base-ui/react/checkbox-group";
@@ -89,6 +90,26 @@ const styles = stylex.create({
         surface.hover,
     },
   },
+  // The row is the field, so the words stand on the edge of the labels above them.
+  own: { alignItems: "center", paddingBlock: 0, cursor: "text" },
+  ownOpen: {
+    backgroundColor: {
+      default: null,
+      ":hover:not([data-disabled])": surface.hover,
+      ":focus-within": surface.hover,
+    },
+  },
+  words: {
+    "--field-fill": "transparent",
+    "--field-hover-fill": "transparent",
+    "--field-focus-fill": "transparent",
+    "--field-control-shadow": "0 0 transparent",
+    "--field-focus-shadow": "0 0 transparent",
+    flex: 1,
+    minWidth: 0,
+    minHeight: space.s8,
+    padding: 0,
+  },
   radioRow: {
     "--choice-radio-press": { default: 1, [activeChoice]: 0.95 },
     "--choice-radio-dot": { default: 1, [activeChoice]: 8 / 6 },
@@ -152,6 +173,14 @@ export interface ChoiceOption<Value extends string = string> {
   content?: ReactNode;
 }
 
+/** An answer in the reader's own words, given in one more row. */
+export interface OwnChoice {
+  label: string;
+  placeholder: string;
+  value: string;
+  onValueChange(value: string): void;
+}
+
 export interface ChoiceListProps<Value extends string = string> extends Pick<
   ComponentProps<"div">,
   "aria-describedby" | "aria-label" | "aria-labelledby"
@@ -159,6 +188,7 @@ export interface ChoiceListProps<Value extends string = string> extends Pick<
   multiple?: boolean;
   value: Value[];
   options: readonly ChoiceOption<Value>[];
+  own?: OwnChoice;
   ref?: Ref<HTMLDivElement>;
   selectedRef?: Ref<HTMLButtonElement>;
   autoFocus?: boolean;
@@ -173,6 +203,7 @@ export function ChoiceList<Value extends string>({
   multiple = false,
   value,
   options,
+  own,
   selectedRef,
   autoFocus,
   bleed = true,
@@ -219,7 +250,8 @@ export function ChoiceList<Value extends string>({
 
   const shared = {
     ...aria,
-    className: stylex.props(styles.list, bleed && styles.bleed).className,
+    className: stylex.props(styles.list, bleed && !own && styles.bleed)
+      .className,
     disabled,
     "aria-disabled": pending ? true : undefined,
     onKeyDown: pending ? undefined : selectNumberedChoice,
@@ -249,7 +281,7 @@ export function ChoiceList<Value extends string>({
       />
     );
   });
-  return multiple ? (
+  const group = multiple ? (
     <CheckboxGroupPrimitive
       {...shared}
       value={value}
@@ -269,6 +301,58 @@ export function ChoiceList<Value extends string>({
     >
       {rows}
     </RadioGroupPrimitive>
+  );
+  if (!own) return group;
+  return (
+    <div {...stylex.props(styles.list, bleed && styles.bleed)}>
+      {group}
+      <OwnRow {...own} disabled={disabled} pending={pending} />
+    </div>
+  );
+}
+
+function OwnRow({
+  label,
+  placeholder,
+  value,
+  disabled,
+  pending,
+  onValueChange,
+}: OwnChoice & { disabled?: boolean; pending?: boolean }) {
+  const isWritten = value.trim() !== "";
+  return (
+    <label
+      data-disabled={disabled || pending ? "" : undefined}
+      {...stylex.props(
+        styles.row,
+        styles.own,
+        isWritten ? styles.rowChosen : styles.ownOpen,
+      )}
+    >
+      <span
+        aria-hidden
+        {...stylex.props(
+          CHOICE_SURFACE.mark,
+          corner.pill,
+          isWritten && CHOICE_SURFACE.selected,
+          styles.markMotion,
+          styles.reduceTransition,
+        )}
+      >
+        <Icon glyph={Pencil} size="xs" />
+      </span>
+      <Input
+        autoComplete="off"
+        aria-label={label}
+        placeholder={placeholder}
+        value={value}
+        disabled={disabled}
+        readOnly={pending}
+        aria-disabled={pending || undefined}
+        onChange={(event) => onValueChange(event.currentTarget.value)}
+        {...stylex.props(styles.words)}
+      />
+    </label>
   );
 }
 

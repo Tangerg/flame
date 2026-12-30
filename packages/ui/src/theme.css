@@ -118,7 +118,7 @@
   --link: var(--foreground);
 
   /* Backdrop */
-  --backdrop: rgba(0, 0, 0, 0.5);
+  --backdrop: rgba(0, 0, 0, 0.18);
 
   /* Calculated Colors */
   --surface-hover: color-mix(
@@ -309,7 +309,7 @@
   --link: var(--foreground);
 
   /* Backdrop */
-  --backdrop: rgba(0, 0, 0, 0.6);
+  --backdrop: rgba(0, 0, 0, 0.48);
 
   /* Shadows */
   --surface-shadow:

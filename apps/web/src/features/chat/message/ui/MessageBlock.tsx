@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence } from "motion/react";
 import { type BlockCtx } from "@/features/chat/message/ui/BlockRenderer";
 import { SteerInputStatus, type TranscriptRow } from "@/features/agent/public/conversation";
 import { type TurnChange } from "@/features/chat/message/application/turnChanges";
@@ -28,14 +28,15 @@ import {
   type MessageActionsVisibility,
 } from "@/features/chat/message-actions/public/messageActions";
 import { useComposer } from "@/features/composer/public/composer";
+import { useAppearance } from "@/features/theme/public/appearance";
 import { messageActionMaterialization } from "@/features/chat/message/application/messageBlockModel";
 import { clsx } from "clsx";
+import { fmtDuration } from "@/lib/format";
 import { useT } from "@/lib/i18n/index";
-import { stepEnter } from "@/lib/motion";
 import { MESSAGE_CONTENT_CLASS } from "@/features/chat/message/ui/messageContent";
 import { MessageContextMenu } from "@/features/chat/message/ui/MessageContextMenu";
 import { MessageEditor } from "@/features/chat/message/ui/MessageEditor";
-import { renderMessageBlocks } from "@/features/chat/message/ui/BlockRenderer";
+import { renderMessageBlocks, type RowSteps } from "@/features/chat/message/ui/BlockRenderer";
 import { isAttached, MessageAttachments } from "@/features/chat/message/ui/MessageAttachments";
 import { type StandaloneToolResultFor } from "@/features/chat/public/tools/rendering";
 import {
@@ -44,17 +45,20 @@ import {
   useVisibleActionMaterialization,
 } from "@/features/chat/message/ui/messageVisibleMaterial";
 import { KEEPS_LINES, useStepResize } from "@/ui/atoms/use-step-resize";
-import { actionVisibility, Button, quoteSourceProps, SentMessage, Tooltip } from "@flame/ui";
+import {
+  actionVisibility,
+  Button,
+  quoteSourceProps,
+  SentMessage,
+  Tooltip,
+  Unfold,
+} from "@flame/ui";
 import { type as typeStep } from "@flame/ui/tokens.stylex";
 import { messageStyles } from "@/features/chat/message/ui/messageStyles";
 import { RootRunOutcome } from "@/features/chat/message/ui/RootRunOutcome";
 import { RunRecovery } from "@/features/chat/message/ui/RunRecovery";
 import { TurnChanges } from "@/features/chat/message/ui/TurnChanges";
-import {
-  APPROVAL_ITEMS,
-  transcriptSourceScope,
-  TRANSCRIPT_MESSAGE_ITEM,
-} from "@/ui/agent/transcript-source";
+import { transcriptSourceScope, TRANSCRIPT_MESSAGE_ITEM } from "@/ui/agent/transcript-source";
 
 /** Opens a sent message for changes, and holds them until it is sent again or they are given up. */
 function useMessageEdit(sessionId: string, { message, runOwner }: TranscriptRow) {
@@ -86,7 +90,7 @@ function useMessageEdit(sessionId: string, { message, runOwner }: TranscriptRow)
 // Pointer focus has no keyboard position to keep, and a focused row would
 // stop the transcript from following the stream.
 function useStreamFocusReclaim(column: RefObject<HTMLDivElement | null>) {
-  const lastFocused = useRef<{ element: Element; approval?: string } | null>(null);
+  const lastFocused = useRef<Element | null>(null);
   useEffect(() => {
     const node = column.current;
     const prior = lastFocused.current;
@@ -94,28 +98,12 @@ function useStreamFocusReclaim(column: RefObject<HTMLDivElement | null>) {
     const doc = node.ownerDocument;
     if (doc.activeElement !== doc.body) return;
     lastFocused.current = null;
-    if (prior.element.isConnected) return;
-    // A reply can fold this tool into a group anchored to an earlier read.
-    if (prior.approval)
-      node
-        .querySelector<HTMLElement>(`[${APPROVAL_ITEMS}~="${CSS.escape(prior.approval)}"]`)
-        ?.focus({ preventScroll: true });
-    if (doc.activeElement === doc.body) node.focus({ preventScroll: true });
+    if (!prior.isConnected) node.focus({ preventScroll: true });
   });
   function remember(event: FocusEvent<HTMLDivElement> | KeyboardEvent<HTMLDivElement>) {
-    const element = event.target;
-    if (!(element instanceof Element) || !element.matches(":focus-visible")) {
-      lastFocused.current = null;
-      return;
-    }
-    const owner = element.closest(`[${APPROVAL_ITEMS}]`);
-    lastFocused.current = {
-      element,
-      approval:
-        owner && event.currentTarget.contains(owner)
-          ? owner.getAttribute(APPROVAL_ITEMS)?.split(" ", 1)[0]
-          : undefined,
-    };
+    const { target } = event;
+    lastFocused.current =
+      target instanceof Element && target.matches(":focus-visible") ? target : null;
   }
   return {
     onFocusCapture: remember,
@@ -221,7 +209,9 @@ function MessageBlockInner({
   isRunning,
   standaloneToolResult,
   changes,
-  answerFollows = false,
+  steps,
+  onStepsOpenChange,
+  room,
 }: {
   row: TranscriptRow;
   ctx: BlockCtx;
@@ -230,13 +220,16 @@ function MessageBlockInner({
   isRunning: boolean;
   standaloneToolResult: StandaloneToolResultFor;
   changes?: readonly TurnChange[];
-  answerFollows?: boolean;
+  steps?: RowSteps;
+  onStepsOpenChange(runId: string, open: boolean): void;
+  room?: stylex.StyleXStyles;
 }) {
   const msg = row.message;
   const isUser = msg.role === "user";
   const t = useT();
   const columnRef = useRef<HTMLDivElement>(null);
-  const [retainedActivity, setRetainedActivity] = useState<ReadonlySet<string>>(() => new Set());
+  const listsSteps = useAppearance((s) => s.showActivitySteps);
+  const [visitedSteps, setVisitedSteps] = useState<ReadonlySet<string>>(() => new Set());
   const { draft: edited, edit, cancel, startsSelected, button } = useMessageEdit(sessionId, row);
   const messageContext = useMemo(
     () => ({ sessionId, message: msg, runActive: isRunning, edit, editButton: button }),
@@ -273,13 +266,26 @@ function MessageBlockInner({
       }
     />
   );
-  const content = renderMessageBlocks(row, ctx, standaloneToolResult, answerFollows, {
+  const { answeredInMs = 0, runOwner } = row;
+  const content = renderMessageBlocks(row, ctx, standaloneToolResult, {
     t,
-    retainedActivity,
-    retainActivity(anchor) {
-      setRetainedActivity((current) =>
-        current.has(anchor) ? current : new Set(current).add(anchor),
-      );
+    atWork: isLast && isRunning && runOwner.kind === "owned" && runOwner.status === "running",
+    listsSteps,
+    visitedSteps,
+    visitStep(toolId) {
+      setVisitedSteps((current) => (current.has(toolId) ? current : new Set(current).add(toolId)));
+    },
+    room,
+    fold: {
+      steps,
+      label: steps?.leads
+        ? t("message.workedFor", {
+            duration: fmtDuration(t, Math.max(1, Math.round(answeredInMs / 1000)) * 1000),
+          })
+        : undefined,
+      onOpenChange(open) {
+        if (msg.runId) onStepsOpenChange(msg.runId, open);
+      },
     },
   });
 
@@ -296,13 +302,9 @@ function MessageBlockInner({
   const roleLabel = t(isUser ? userRole : "role.assistant");
 
   const changed = (
-    <AnimatePresence initial={false}>
-      {changes && (
-        <motion.div key="changes" {...stepEnter} {...stylex.props(messageStyles.changes)}>
-          <TurnChanges changes={changes} sessionId={sessionId} />
-        </motion.div>
-      )}
-    </AnimatePresence>
+    <Unfold {...stylex.props(messageStyles.changes)}>
+      {changes && <TurnChanges changes={changes} sessionId={sessionId} />}
+    </Unfold>
   );
   const attached = isUser
     ? msg.blocks.flatMap((block, index) =>
@@ -325,6 +327,7 @@ function MessageBlockInner({
   const actions = actionsVisibility !== "absent" && !edited && (
     <MessageActionsRow visibility={actionsVisibility} user={isUser} />
   );
+  const awaitsActions = !isUser && isLast && !actions && (isRunning || closesReply);
   const messageColumn = (
     <div
       ref={columnRef}
@@ -336,11 +339,14 @@ function MessageBlockInner({
         !isUser && actionVisibility.host,
         messageStyles.column,
         isUser && messageStyles.columnUser,
+        awaitsActions && messageStyles.roomForActions,
       )}
     >
-      <h2 className={clsx("sr-only", stylex.props(messageStyles.unselectable).className)}>
-        {roleLabel}
-      </h2>
+      {(!steps || steps.leads || steps.open) && (
+        <h2 className={clsx("sr-only", stylex.props(messageStyles.unselectable).className)}>
+          {roleLabel}
+        </h2>
+      )}
       {isUser ? (
         <>
           <div

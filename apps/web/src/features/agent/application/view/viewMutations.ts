@@ -128,6 +128,13 @@ export function projectLocalMessages(
   }
 
   const sameHistory = previous?.session?.historyId === authoritative.session?.historyId;
+  // Only its receipt tells that an input just taken in is one still on its way from here.
+  const known = new Set(previous?.messages.map(({ id }) => id));
+  const sendingTo = new Set(
+    local.map(({ steer }) => steer?.delivery === "pending" && !steer.receipt && steer.runId),
+  );
+  const isUnclaimed = ({ id, runId, steer }: Message) =>
+    steer !== undefined && runId === null && sendingTo.has(steer.runId) && !known.has(id);
   const rows = new Map<string, string | undefined>();
   const pending: Message[] = [];
   for (const message of local) {
@@ -137,9 +144,15 @@ export function projectLocalMessages(
     if (published.has(id)) {
       rows.set(id, message.localId);
     } else if (message.steer) {
-      if (message.steer.delivery && !message.steer.receipt) {
+      const { delivery, receipt, application, runId } = message.steer;
+      // A Run that goes on lists all it was given, unless it was read before.
+      const isNewer =
+        receipt === "accepted" &&
+        !application &&
+        authoritative.runsById.get(runId)?.finishedAt === null;
+      if (delivery && !receipt) {
         pending.push(message);
-      } else if (message.steer.receipt === "retired" && sameHistory) {
+      } else if (sameHistory && (receipt === "retired" || isNewer)) {
         pending.push(message);
       }
     } else if (message.runId === null && sameHistory) {
@@ -155,9 +168,11 @@ export function projectLocalMessages(
   return {
     ...authoritative,
     messages: [
-      ...authoritative.messages.map((message) =>
-        rows.has(message.id) ? { ...message, localId: rows.get(message.id) } : message,
-      ),
+      ...authoritative.messages
+        .filter((message) => !isUnclaimed(message))
+        .map((message) =>
+          rows.has(message.id) ? { ...message, localId: rows.get(message.id) } : message,
+        ),
       ...pending,
     ],
   };

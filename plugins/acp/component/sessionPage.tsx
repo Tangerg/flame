@@ -4,7 +4,7 @@ import {
   type Translate,
   type WorkbenchContext,
 } from "@flame/component-sdk";
-import { Copy, Message, Plug, Stop } from "@flame/icons/react";
+import { Brain, Copy, Message, Plug, Stop } from "@flame/icons/react";
 import {
   CopyMenu,
   ActivityLine,
@@ -455,11 +455,17 @@ export function SessionPage({
             }
             footer={
               connect.running ? (
-                <ActivityLine label={t("talk.starting", { agent })} />
+                <ActivityLine
+                  icon={Plug}
+                  label={t("talk.starting", { agent })}
+                  active
+                />
               ) : isRunning ? (
                 !request &&
                 !(last && isCurrent(last)) && (
                   <ActivityLine
+                    icon={Brain}
+                    active
                     label={t(
                       turn.cancelRequested ? "stopping" : "talk.working",
                     )}

@@ -6,23 +6,29 @@ import { clsx } from "clsx";
 import { useMotion } from "@/lib/motion";
 import type { Message } from "@/features/agent/public/sessionView";
 import { MessageBlock } from "./MessageBlock";
-import { finalAnswerFollows } from "@/features/chat/message/application/messageBlockModel";
+import type { UnitSeam } from "@/features/chat/message/application/renderUnitRhythm";
+import { seamStep } from "@/features/chat/message/ui/messageStyles";
 import { ReplyWait } from "./ReplyWait";
 const styles = stylex.create({
   turn: { position: "relative" },
   next: { marginTop: space.s6 },
   response: { marginTop: space.s4 },
-  continuation: { marginTop: space.s2 },
+  halfResponse: { marginTop: space.s2 },
 });
 
 export function MessageTurn({
+  isFirst,
   previous,
   next,
+  seam,
   className,
   ...props
-}: Omit<ComponentProps<typeof MessageBlock>, "answerFollows"> & {
+}: Omit<ComponentProps<typeof MessageBlock>, "room"> & {
+  isFirst: boolean;
   previous?: Message;
   next?: Message;
+  /** How far it stands from the row before, if it goes on from that. */
+  seam?: UnitSeam;
   className?: string;
 }) {
   const { enterUp, openingUp } = useMotion();
@@ -31,25 +37,28 @@ export function MessageTurn({
   const [arrives] = useState(() => props.isLast && message.localId !== undefined);
   const respondsToPrompt =
     previous?.role === "user" &&
-    message.role === "assistant" &&
+    message.role !== "user" &&
     message.runId !== null &&
     message.runId === previous.runId;
-  const continuation =
-    previous &&
-    message.phase !== "final" &&
-    previous.role === message.role &&
-    previous.runId === message.runId;
-  const followsCommentary = previous && finalAnswerFollows(previous, message);
+  const room =
+    !isFirst && (seam ? seamStep[seam] : respondsToPrompt ? styles.response : styles.next);
+  // Steps without a line of their own take their room along when they go behind it, and leave
+  // what sets off the answer from a message in between.
+  const foldsWhole = props.steps !== undefined && !props.steps.leads;
   const awaitsReply =
     message.role === "user" &&
-    !message.steer &&
-    (runOwner.kind === "unassigned" || (props.isRunning && runOwner.status === "running")) &&
+    (runOwner.kind === "unassigned"
+      ? !message.steer
+      : props.isRunning && runOwner.status === "running") &&
     (!next ||
       (next.role === "assistant" &&
         next.runId === message.runId &&
         next.blocks.every(
           (block) => block.kind === "text" && block.status === "running" && !block.text,
         )));
+  const taken = message.createdAt === undefined ? undefined : Date.parse(message.createdAt);
+  // A message to a Run at work is read once the step before it is over.
+  const readSince = message.steer && previous?.finishedAt;
   // A goal goes on by itself, so its next turn has no message to wait under.
   const awaitsNextTurn =
     message.role === "assistant" &&
@@ -59,22 +68,22 @@ export function MessageTurn({
     runOwner.status === "finished";
   return (
     <motion.div
-      {...(arrives ? (previous ? enterUp : openingUp) : {})}
+      {...(arrives ? (isFirst ? openingUp : enterUp) : {})}
       className={clsx(
-        stylex.props(
-          styles.turn,
-          previous && styles.next,
-          respondsToPrompt && styles.response,
-          (continuation || followsCommentary) && styles.continuation,
-        ).className,
+        stylex.props(styles.turn, foldsWhole ? respondsToPrompt && styles.halfResponse : room)
+          .className,
         className,
       )}
     >
-      <MessageBlock {...props} answerFollows={finalAnswerFollows(message, next)} />
+      <MessageBlock
+        {...props}
+        room={foldsWhole ? (respondsToPrompt ? styles.halfResponse : room) : undefined}
+      />
       {message.role === "user" && (
         <ReplyWait
           waiting={awaitsReply}
           opening={runOwner.kind === "unassigned"}
+          since={taken && Math.max(taken, readSince ?? 0)}
           styles={styles.response}
         />
       )}

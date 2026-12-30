@@ -1,163 +1,50 @@
-import type { Request } from "@flame/runtime-client/wire";
 import type { ContentBlock } from "@/features/agent/public/contentBlock";
 import type { ToolCall } from "@/features/agent/public/sessionView";
 import { isQuestionTool } from "@/features/agent/domain/toolCategory";
-import { isLookupTool } from "./activitySummary";
-type Superseded = { superseded: boolean };
 
-export type ToolResultPlacement = "inline" | "standalone";
+/**
+ * Where a call shows. Calls in a row share a line, unless one keeps a line to itself or
+ * stands in the conversation as a block, with or without its result.
+ */
+export type ToolPlacement = "shared" | "alone" | "block" | "inline";
 
 export type MessageRenderUnit =
-  | ({
-      kind: "block";
-      block: ContentBlock;
-      index: number;
-      inlineResult?: true;
-      approval?: Extract<Request, { kind: "approval" }>;
-    } & Superseded)
-  | ({ kind: "toolGroup"; tools: ToolCall[] } & Superseded)
-  | { kind: "wave"; units: MessageRenderUnit[] };
-
-interface PositionedBlock {
-  block: ContentBlock;
-  index: number;
-}
-
-const EMPTY_DELEGATING: ReadonlySet<string> = new Set();
+  | { kind: "block"; block: ContentBlock; index: number; inlineResult?: true }
+  | { kind: "toolGroup"; tools: ToolCall[]; alone?: true };
 
 export function planRenderUnits(
   blocks: ContentBlock[],
   toolCalls: Record<string, ToolCall>,
-  awaiting: ReadonlyMap<string, Request>,
-  answerFollows = false,
-  delegating: ReadonlySet<string> = EMPTY_DELEGATING,
-  toolResultPlacement?: (tool: ToolCall) => ToolResultPlacement | undefined,
+  placementOf: (tool: ToolCall) => ToolPlacement = () => "shared",
 ): MessageRenderUnit[] {
   const hasQuestion = blocks.some((block) => block.kind === "question");
-  const ownedByPrompt = (tool: ToolCall) =>
-    hasQuestion && isQuestionTool(tool) && tool.status !== "err" && tool.status !== "denied";
-  const answered = answeredAfter(blocks, answerFollows);
   const units: MessageRenderUnit[] = [];
-  let wave: PositionedBlock[] = [];
-
-  const flushWave = () => {
-    if (wave.length === 0) return;
-    const inner = planWithinWave(wave, toolCalls, ownedByPrompt, answered, delegating);
-    const last = wave[wave.length - 1]!;
-    if (answered[last.index] && inner.length >= 2) {
-      units.push({ kind: "wave", units: inner });
-    } else {
-      units.push(...inner);
-    }
-    wave = [];
-  };
-
   blocks.forEach((block, index) => {
-    const tool = toolOf(block, toolCalls);
-    const pending = block.kind === "tool" ? awaiting.get(block.itemId) : undefined;
-    const approval = pending?.kind === "approval" ? pending : undefined;
-    const placement =
-      tool && !approval && !ownedByPrompt(tool) ? toolResultPlacement?.(tool) : undefined;
-    if (block.kind === "tool" && !placement && !approval) {
-      wave.push({ block, index });
+    // It stands at the composer until it is answered.
+    if (block.kind === "question" && !block.body.resolution) return;
+    const tool = block.kind === "tool" ? toolCalls[block.itemId] : undefined;
+    if (!tool) {
+      units.push({ kind: "block", block, index });
       return;
     }
-    flushWave();
-    units.push({
-      kind: "block",
-      block,
-      index,
-      superseded: answered[index]!,
-      inlineResult: placement === "inline" ? true : undefined,
-      approval,
-    });
-  });
-
-  flushWave();
-  return units;
-}
-
-function answeredAfter(blocks: ContentBlock[], answerFollows: boolean): boolean[] {
-  const answered: boolean[] = Array.from({ length: blocks.length }, () => false);
-  let seen = answerFollows;
-  for (let index = blocks.length - 1; index >= 0; index -= 1) {
-    answered[index] = seen;
-    const block = blocks[index]!;
-    if (block.kind === "text" && block.text.trim() !== "") seen = true;
-  }
-  return answered;
-}
-
-function planWithinWave(
-  positioned: readonly PositionedBlock[],
-  toolCalls: Record<string, ToolCall>,
-  ownedByPrompt: (tool: ToolCall) => boolean,
-  answered: readonly boolean[],
-  delegating: ReadonlySet<string>,
-): MessageRenderUnit[] {
-  const units: MessageRenderUnit[] = [];
-  let reads: PositionedBlock[] = [];
-
-  const flushReads = () => {
-    if (reads.length >= 2) {
+    const toldByQuestion = hasQuestion && isQuestionTool(tool);
+    if (toldByQuestion && tool.status !== "err" && tool.status !== "denied") return;
+    const placement = placementOf(tool);
+    const last = units.at(-1);
+    if (placement === "alone") {
+      units.push({ kind: "toolGroup", tools: [tool], alone: true });
+    } else if (placement !== "shared") {
       units.push({
-        kind: "toolGroup",
-        tools: reads.map((item) => toolOf(item.block, toolCalls)!),
-        superseded: answered[reads[reads.length - 1]!.index]!,
+        kind: "block",
+        block,
+        index,
+        ...(placement === "inline" ? { inlineResult: true } : {}),
       });
+    } else if (last?.kind === "toolGroup" && !last.alone) {
+      last.tools.push(tool);
     } else {
-      for (const item of reads) {
-        units.push({
-          kind: "block",
-          block: item.block,
-          index: item.index,
-          superseded: answered[item.index]!,
-        });
-      }
+      units.push({ kind: "toolGroup", tools: [tool] });
     }
-    reads = [];
-  };
-
-  for (const item of positioned) {
-    const tool = toolOf(item.block, toolCalls);
-    if (tool && ownedByPrompt(tool)) {
-      flushReads();
-      continue;
-    }
-    if (tool && isLookupTool(tool) && !delegating.has(tool.id)) {
-      reads.push(item);
-      continue;
-    }
-    flushReads();
-    units.push({
-      kind: "block",
-      block: item.block,
-      index: item.index,
-      superseded: answered[item.index]!,
-    });
-  }
-
-  flushReads();
+  });
   return units;
-}
-
-function toolOf(block: ContentBlock, toolCalls: Record<string, ToolCall>): ToolCall | undefined {
-  return block.kind === "tool" ? toolCalls[block.itemId] : undefined;
-}
-
-export function waveToolCalls(
-  units: readonly MessageRenderUnit[],
-  toolCalls: Record<string, ToolCall>,
-): ToolCall[] {
-  const tools: ToolCall[] = [];
-  for (const unit of units) {
-    if (unit.kind === "toolGroup") {
-      tools.push(...unit.tools);
-      continue;
-    }
-    if (unit.kind !== "block" || unit.block.kind !== "tool") continue;
-    const tool = toolCalls[unit.block.itemId];
-    if (tool) tools.push(tool);
-  }
-  return tools;
 }

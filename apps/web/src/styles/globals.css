@@ -46,65 +46,10 @@
 }
 :root {
   --color-line-soft: transparent;
-  --animate-sweep: flame-sweep calc(1300ms * var(--motion-scale)) linear infinite;
-  --animate-shimmer: flame-shimmer calc(2200ms * var(--motion-scale)) linear infinite;
-  --animate-pulse-dot: flame-pulse calc(1600ms * var(--motion-scale)) ease-in-out infinite;
-  --animate-rise-in: flame-rise-in calc(140ms * var(--motion-scale)) cubic-bezier(0.3, 0, 0, 1);
-  --animate-spin: flame-spin calc(1000ms * var(--motion-scale)) linear infinite;
-  --animate-breathe: flame-breathe calc(2000ms * var(--motion-scale)) cubic-bezier(0.4, 0, 0.6, 1)
-    infinite;
 }
 @starting-style {
   [data-slot="latest-reply-actions"] {
     opacity: 0;
-  }
-}
-
-@keyframes flame-shimmer {
-  0% {
-    background-position: 150% 0;
-  }
-  100% {
-    background-position: -50% 0;
-  }
-}
-@keyframes flame-sweep {
-  from {
-    transform: translateX(-100%);
-  }
-  to {
-    transform: translateX(200%);
-  }
-}
-@keyframes flame-pulse {
-  0%,
-  100% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 0.6;
-    transform: scale(0.9);
-  }
-}
-@keyframes flame-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-@keyframes flame-breathe {
-  50% {
-    opacity: 0.5;
-  }
-}
-@keyframes flame-rise-in {
-  from {
-    transform: scale(0.97) translateY(4px);
-    opacity: 0;
-  }
-  to {
-    transform: scale(1) translateY(0);
-    opacity: 1;
   }
 }
 

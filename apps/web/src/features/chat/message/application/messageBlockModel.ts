@@ -5,6 +5,8 @@ import type { TranscriptRow } from "@/features/agent/public/conversation";
 import type { MessageActionMaterialization } from "@/features/chat/message-actions/public/messageActions";
 import { builtinToolName } from "@/features/agent/public/messagePresentation";
 import { agentRunIsFinished } from "@/features/agent/public/runPresentation";
+
+/** What a message tells. A call whose outcome stands elsewhere is only told when it went wrong. */
 export function narratedBlocks(
   blocks: ContentBlock[],
   toolCalls: Record<string, ToolCall>,
@@ -13,21 +15,16 @@ export function narratedBlocks(
   return blocks.filter((block) => {
     if (block.kind !== "tool") return true;
     const tool = toolCalls[block.itemId];
-    if (tool?.status !== "ok" || tool.approvalDecision !== undefined) return true;
+    if (!tool || tool.approvalDecision !== undefined) return true;
+    if (tool.status !== "ok" && tool.status !== "running") return true;
     const builtin = builtinToolName(tool);
     return builtin === undefined || !standing(builtin);
   });
 }
 
-export function finalAnswerFollows(message: Message, next?: Message): boolean {
-  return (
-    message.role === "assistant" &&
-    message.phase === "commentary" &&
-    message.runId !== null &&
-    next?.role === "assistant" &&
-    next.phase === "final" &&
-    next.runId === message.runId
-  );
+/** What a Run said, did or had to shorten on the way to its answer. */
+export function isStep({ role, phase, runId }: Message): boolean {
+  return runId !== null && (role === "system" || (role === "assistant" && phase === "commentary"));
 }
 
 export function messageActionMaterialization(row: TranscriptRow): MessageActionMaterialization {

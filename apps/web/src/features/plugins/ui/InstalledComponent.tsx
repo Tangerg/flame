@@ -15,7 +15,7 @@ import {
 } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { useLocale, useT } from "@/lib/i18n/index";
-import { useContentVisible, EmptyState, Button, SkeletonText } from "@flame/ui";
+import { useContentVisible, EmptyState, Button, NoticeTray, SkeletonText } from "@flame/ui";
 import { usePanelHostDensity } from "@flame/ui/panel";
 import { layout, space } from "@flame/ui/tokens.stylex";
 import { RealmError } from "@frame/runtime/browser";
@@ -50,6 +50,7 @@ import {
   useActiveSessionWorkspace,
   useConversationKey,
 } from "@/features/agent/public/session";
+import { useSessionApprovalMode } from "@/features/agent/public/approvalPolicy";
 import { useActiveHistoryId, useActiveSessionPlan } from "@/features/agent/public/sessionMaterial";
 import { tupleKey } from "@/lib/tupleKey";
 import { useWorkspaceFileFocus } from "@/features/workspace/public/navigation";
@@ -919,13 +920,22 @@ function ClientComponent(props: InstalledComponentProps) {
   );
 }
 
+/** The plan stands here while a step of it is left to do, and not before the reader agreed to it. */
 export function InstalledComposerStatus(props: InstalledComponentProps) {
   const plan = useActiveSessionPlan();
+  const { data: approval } = useSessionApprovalMode(useActiveSessionId() || undefined);
   const input = useMemo<ComposerStatusInput>(
     () => ({ steps: plan?.steps.map((step) => ({ ...step })) ?? [] }),
     [plan],
   );
-  return <SessionComponent {...props} input={input} />;
+  return (
+    <NoticeTray.Row
+      key={useConversationKey()}
+      shown={!approval?.planOnly && input.steps.some(({ status }) => status !== "completed")}
+    >
+      <SessionComponent {...props} input={input} />
+    </NoticeTray.Row>
+  );
 }
 
 function SessionComponent(props: InstalledComponentProps) {

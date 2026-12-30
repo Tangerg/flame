@@ -4,7 +4,6 @@ import type { ReactNode } from "react";
 import { ContentVisibility } from "./content-visibility";
 import { LatestButton } from "./latest-button";
 import { ReadingList, useReadingState } from "./reading-list";
-import { selectionDurationMs } from "./selection-motion";
 import { Skeleton, SkeletonGroup } from "./skeleton";
 import {
   corner,
@@ -157,13 +156,8 @@ export function Transcript<T>({
         data={items}
         keyExtractor={keyOf}
         onFollowChange={follow}
-        arrival={(item) =>
-          partOf(item) !== "sent"
-            ? undefined
-            : selectionDurationMs() > 0
-              ? "glide"
-              : "jump"
-        }
+        isOwn={(item) => partOf(item) === "sent"}
+        keepsStart={(item) => partOf(item) === "reply"}
         header={
           header && (
             <div {...stylex.props(styles.row, styles.header)}>{header}</div>

@@ -4,6 +4,7 @@ import type { TranscriptRow } from "@/features/agent/public/conversation";
 import { useNotifications } from "@/features/notifications/public/notifier";
 import { useT } from "@/lib/i18n/index";
 import { useTranscriptReveal } from "@/ui/agent/transcript-reader";
+import type { TranscriptSource } from "@/ui/agent/transcript-source";
 import {
   revealTranscriptRunResult,
   revealTranscriptSource,
@@ -27,7 +28,7 @@ export function useRevealTranscriptSource({
   rows: readonly TranscriptRow[];
   list?: ReadingListHandle;
   history?: EarlierHistory;
-}): string | undefined {
+}): TranscriptSource | undefined {
   const visible = useContentVisible();
   const t = useT();
   const { messages } = useNotifications();
@@ -71,5 +72,5 @@ export function useRevealTranscriptSource({
     return () => attempt.abort();
   }, [visible, request, quote, result, setReveal, list, rowKey, cursor, status, load, messages, t]);
 
-  return quote?.source.kind === "tool" && rowKey ? quote.source.itemId : undefined;
+  return quote && rowKey ? quote.source : undefined;
 }

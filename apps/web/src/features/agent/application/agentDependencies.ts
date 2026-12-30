@@ -6,7 +6,7 @@ import type { AgentRuntimeGateway } from "./runtimeGateway";
 import type { AgentCommands } from "./agentCommandOwner";
 import type { AgentSharedMaterial } from "@/features/agent/application/session/sharedMaterial";
 import type { AnswerDrafts } from "@/features/agent/application/hitl/answerDrafts";
-import type { ApprovalActionRegistry } from "@/features/agent/application/hitl/approvalActions";
+import type { ApprovalKeys } from "@/features/agent/application/hitl/approvalKeys";
 import type { RunStops } from "@/features/agent/application/run/runStops";
 import type { RuntimeStream } from "@/features/connection/public/services";
 import type { NotificationFeed } from "@/features/notifications/public/notifications";
@@ -24,5 +24,5 @@ export interface AgentDependencies {
   readonly stops: RunStops;
   readonly sharedMaterial: AgentSharedMaterial;
   readonly answers: AnswerDrafts;
-  readonly approvalActions: ApprovalActionRegistry;
+  readonly approvalKeys: ApprovalKeys;
 }

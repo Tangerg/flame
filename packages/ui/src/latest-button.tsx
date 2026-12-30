@@ -4,8 +4,8 @@ import { useLayoutEffect, useRef } from "react";
 import { Button } from "./button";
 import { handoffFocus } from "./focus";
 import { Icon } from "./font-scale";
-import { readingViewport, type ReadingState } from "./reading-list";
-import { selectionDurationMs } from "./selection-motion";
+import { readingViewport, takeToEnd } from "./reading-end";
+import type { ReadingState } from "./reading-list";
 import { corner, motion, space, surface } from "./tokens.stylex";
 import { Tooltip } from "./tooltip";
 
@@ -38,8 +38,6 @@ const styles = stylex.create({
     },
   },
   shown: { pointerEvents: "auto" },
-  action: { gap: space.s1_5, paddingInline: space.s3, maxWidth: "100%" },
-  label: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
 });
 
 export interface LatestButtonProps {
@@ -47,7 +45,6 @@ export interface LatestButtonProps {
   label: string;
   inline?: boolean;
   isInstant?: boolean;
-  action?: { label: string; open(origin: HTMLButtonElement): void };
   preserveFocus?: (trigger: HTMLButtonElement) => boolean;
 }
 
@@ -56,7 +53,6 @@ export function LatestButton({
   label,
   inline = false,
   isInstant,
-  action,
   preserveFocus,
 }: LatestButtonProps) {
   const button = useRef<HTMLButtonElement>(null);
@@ -76,52 +72,31 @@ export function LatestButton({
         !visible && styles.hidden,
       )}
     >
-      <Tooltip disabled={!visible || !!action}>
+      <Tooltip disabled={!visible}>
         <Button
           ref={button}
           type="button"
-          aria-label={action?.label ?? label}
+          aria-label={label}
           variant="tertiary"
-          isIconOnly={!action}
+          isIconOnly
           inert={!visible}
           onMouseDown={(event) => {
-            if (
-              !action &&
-              event.button === 0 &&
-              preserveFocus?.(event.currentTarget)
-            ) {
+            if (event.button === 0 && preserveFocus?.(event.currentTarget)) {
               event.preventDefault();
             }
           }}
           onClick={({ currentTarget }) => {
             if (!visible || !list) return;
-            if (action) return action.open(currentTarget);
             const viewport = readingViewport(list);
             if (!viewport) return;
             if (!preserveFocus?.(currentTarget)) {
               viewport.focus({ preventScroll: true });
             }
-            const { data, distanceFromEnd, scrollLength, sizeAtIndex } =
-              list.getState();
-            const animated =
-              !isInstant &&
-              selectionDurationMs() > 0 &&
-              distanceFromEnd <= scrollLength &&
-              data.length > 0 &&
-              sizeAtIndex(data.length - 1) > 0;
-            void list.scrollToEnd({ animated });
+            takeToEnd(list, { isInstant });
           }}
-          {...stylex.props(
-            corner.pill,
-            styles.button,
-            visible && styles.shown,
-            action && styles.action,
-          )}
+          {...stylex.props(corner.pill, styles.button, visible && styles.shown)}
         >
-          <Icon glyph={ArrowDown} size={action ? "md" : "lg"} />
-          {action && (
-            <span {...stylex.props(styles.label)}>{action.label}</span>
-          )}
+          <Icon glyph={ArrowDown} size="lg" />
         </Button>
         <Tooltip.Content>{label}</Tooltip.Content>
       </Tooltip>

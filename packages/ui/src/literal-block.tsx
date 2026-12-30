@@ -1,5 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
-import { Fragment, useRef, type ComponentProps } from "react";
+import { Fragment, use, useRef, type ComponentProps } from "react";
+import { WholeCodeContext } from "./code-block";
 import { CopyButton } from "./copy-button";
 import { ReadingBlock } from "./reading-block";
 import { color, face, leading, space, surface, type } from "./tokens.stylex";
@@ -70,9 +71,15 @@ const styles = stylex.create({
   header: { color: color.muted },
   insertions: { backgroundColor: surface.successSoft },
   deletions: { backgroundColor: surface.dangerSoft },
+  bare: {
+    borderRadius: 0,
+    backgroundColor: "transparent",
+  },
+  flush: { paddingInline: 0, paddingBlock: 0 },
   viewport: {
     maxHeight: "min(15rem, var(--literal-max-height, 50dvh))",
   },
+  unbounded: { maxHeight: "none" },
   changes: {
     // Share a bounded review without forcing a short value to scroll or
     // reserving space when both sides fit.
@@ -90,6 +97,7 @@ const styles = stylex.create({
     overflow: "clip",
     color: color.foreground,
   },
+  extended: { height: "auto", maxHeight: "none" },
   change: {
     display: "flex",
     minWidth: 0,
@@ -178,12 +186,18 @@ function LiteralPane({
   empty?: string;
 }) {
   const content = useRef<HTMLElement>(null);
+  const isWhole = use(WholeCodeContext);
+  const wrapped = wrap || isWhole;
   const change = empty !== undefined;
   return (
     <ReadingBlock
       label={label}
       source={text ? { content, text } : undefined}
-      styles={[styles.viewport, change && styles.half]}
+      styles={[
+        styles.viewport,
+        change && styles.half,
+        isWhole && styles.unbounded,
+      ]}
     >
       <code
         ref={content}
@@ -191,9 +205,10 @@ function LiteralPane({
         data-copyable=""
         {...stylex.props(
           styles.content,
-          !wrap && styles.raw,
+          isWhole && !change && !diff && styles.flush,
+          !wrapped && styles.raw,
           diff && styles.source,
-          diff && !wrap && styles.unwrapped,
+          diff && !wrapped && styles.unwrapped,
           change && styles.compact,
         )}
       >
@@ -250,10 +265,17 @@ export interface LiteralBlockProps {
 }
 
 export function LiteralBlock({ copy, ...props }: LiteralBlockProps) {
+  // The surface that holds the whole text also scrolls it.
+  const isWhole = use(WholeCodeContext) && !props.diff;
   return (
     <div
       data-slot="literal-block"
-      {...stylex.props(WELL_SURFACE.face, type.code, styles.block)}
+      {...stylex.props(
+        WELL_SURFACE.face,
+        type.code,
+        styles.block,
+        isWhole && styles.bare,
+      )}
     >
       <LiteralPane {...props} />
       {copy && (
@@ -267,7 +289,7 @@ export function LiteralBlock({ copy, ...props }: LiteralBlockProps) {
 
 export interface LiteralChangeProps {
   original: string;
-  revised?: string;
+  revised: string;
   labels: { original: string; revised: string; empty: string };
 }
 
@@ -296,10 +318,15 @@ export function LiteralChange({
     <dl
       data-slot="literal-change"
       dir="ltr"
-      {...stylex.props(WELL_SURFACE.face, type.code, styles.changes)}
+      {...stylex.props(
+        WELL_SURFACE.face,
+        type.code,
+        styles.changes,
+        use(WholeCodeContext) && styles.extended,
+      )}
     >
       {line(original, false)}
-      {revised !== undefined && line(revised, true)}
+      {line(revised, true)}
     </dl>
   );
 }

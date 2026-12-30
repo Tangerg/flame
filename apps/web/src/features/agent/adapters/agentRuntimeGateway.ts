@@ -28,6 +28,7 @@ import type { AgentCommands } from "@/features/agent/application/agentCommandOwn
 import { readRuntimeSessionSummary, runtimeSessionSummary } from "./runtimeSessionSummary";
 
 import { RuntimeRunOpenings } from "./runtimeRunOpenings";
+import { HISTORY_PAGE, readShownTurns } from "./sessionHistory";
 export class RuntimeAgentGateway implements AgentRuntimeGateway {
   constructor(
     private readonly runtimeClient: () => FlameClient,
@@ -118,7 +119,10 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
     return fork.session.id;
   }
 
-  async loadSessionMaterial(sessionId: string, signal?: AbortSignal, baseline?: SessionView) {
+  async loadSessionMaterial(
+    sessionId: string,
+    { baseline, shown, signal }: Parameters<AgentRuntimeGateway["loadSessionMaterial"]>[1],
+  ) {
     const client = this.runtimeClient();
     const commandOwner = this.commands.current();
     const sid = asSessionId(sessionId);
@@ -126,7 +130,14 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
       // A bound Session learns of a Run through its watch, even if the receipt arrives first.
       const commands = await client.runs.recoverCommands(signal, sessionId);
       signal?.throwIfAborted();
-      const observed = baseline ?? (await client.sessions.snapshot({ sessionId: sid }, signal));
+      const observed =
+        baseline ??
+        (await readShownTurns(
+          client,
+          await client.sessions.snapshot({ sessionId: sid, itemLimit: HISTORY_PAGE }, signal),
+          shown,
+          signal,
+        ));
       const material = await runtimeSessionMaterial(
         client,
         this.sharedMaterial,

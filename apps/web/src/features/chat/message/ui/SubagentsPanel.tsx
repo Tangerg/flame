@@ -46,7 +46,6 @@ import type { BlockCtx } from "./BlockRenderer";
 import { MessageTranscript } from "./MessageTranscript";
 import { RootRunOutcome } from "./RootRunOutcome";
 import { SubagentStopButton } from "./SubagentStopButton";
-import { useNotifications } from "@/features/notifications/public/notifier";
 import {
   openWorkspaceSubagentRun,
   useActiveWorkspaceViewId,
@@ -56,19 +55,13 @@ import {
   useWorkspaceSubagentRunId,
   type WorkspaceInspection,
 } from "@/features/workspace/public/navigation";
-import { usePendingRequestJump } from "@/features/workspace/public/useOpenRequest";
 import { useWorkspace } from "@/features/workspace/public/workspace";
-import { useMotionScale } from "@/lib/appearance";
 import { useT } from "@/lib/i18n/index";
 import { AgentJumpToBottom } from "@/ui/agent/index";
 import { useTranscriptReveal } from "@/ui/agent/transcript-reader";
 import { iconGlyph } from "@/ui/icons/index";
 import { ContentVisibility, ScrollArea, useContentVisible } from "@/ui/index";
-import {
-  revealTranscriptInterrupt,
-  revealTranscriptRunOutcome,
-  transcriptInterruptMessageId,
-} from "./revealTranscriptTarget";
+import { revealTranscriptRunOutcome } from "./revealTranscriptTarget";
 import { SUBAGENT_RUN, subagentOpener, SubagentStanding, useFailureSeen } from "./SubagentRow";
 import { TranscriptReadingSurface } from "./TranscriptReadingSurface";
 import { useRevealTranscriptSource } from "./useRevealTranscriptSource";
@@ -314,48 +307,30 @@ function SubagentPage({
       delegatedTranscriptRows({ run, messages: prompt ? [prompt, ...messages] : messages }, facts),
     [run, messages, prompt, facts],
   );
-  const pendingJump = usePendingRequestJump(childRunId);
-  const inspecting = useWorkspaceInspection()?.viewId === "subagents";
   const list = reader?.atEnd === undefined ? undefined : reader.list;
-  const quoteToolId = useRevealTranscriptSource({ rows, list, childRunId });
+  const quoted = useRevealTranscriptSource({ rows, list, childRunId });
   const ctx = useMemo<BlockCtx>(
-    () => ({ sessionId, childRunId, expandedIds, onExpandedChange, quoteToolId }),
-    [sessionId, childRunId, expandedIds, onExpandedChange, quoteToolId],
+    () => ({ sessionId, childRunId, expandedIds, onExpandedChange, quoted }),
+    [sessionId, childRunId, expandedIds, onExpandedChange, quoted],
   );
 
   const place = useRef<HTMLDivElement>(null);
   useFailureSeen(place, run, active && visible && reader?.atEnd === true);
 
-  const { messages: notices } = useNotifications();
   const [reveal, setReveal] = useTranscriptReveal();
   const wanted =
-    (reveal?.kind === "request" && reveal.childRunId === childRunId) ||
-    (reveal?.kind === "childFailure" && reveal.runId === childRunId)
-      ? reveal
-      : undefined;
+    reveal?.kind === "childFailure" && reveal.runId === childRunId ? reveal : undefined;
   const lastRow = rows.at(-1);
-  const rowKey =
-    wanted?.kind === "request"
-      ? transcriptInterruptMessageId(rows, wanted.itemId)
-      : lastRow && messageRowKey(lastRow.message);
-  const motionScale = useMotionScale();
+  const rowKey = lastRow && messageRowKey(lastRow.message);
   useEffect(() => {
     if (!active || !visible || !wanted || !setReveal || !rowKey || !list) return;
     const attempt = new AbortController();
-    const settle = (shown: boolean) => {
-      if (attempt.signal.aborted) return;
-      setReveal((current) => (current === wanted ? null : current));
-      if (!shown && wanted.kind === "request") {
-        notices.notify("info", t("taskOverview.requestUnavailable"));
-      }
+    const settle = () => {
+      if (!attempt.signal.aborted) setReveal((current) => (current === wanted ? null : current));
     };
-    const shown =
-      wanted.kind === "request"
-        ? revealTranscriptInterrupt(list, rowKey, wanted.itemId, attempt.signal, motionScale > 0)
-        : revealTranscriptRunOutcome(list, rowKey, childRunId, attempt.signal);
-    void shown.then(settle, () => settle(false));
+    void revealTranscriptRunOutcome(list, rowKey, childRunId, attempt.signal).then(settle, settle);
     return () => attempt.abort();
-  }, [active, visible, wanted, setReveal, rowKey, list, childRunId, notices, t, motionScale]);
+  }, [active, visible, wanted, setReveal, rowKey, list, childRunId]);
 
   // The keyboard scrolls the list, not the page around it. Until its first placement the list
   // would take the focus for the wish to stay where it is.
@@ -396,11 +371,7 @@ function SubagentPage({
         sessionId={sessionId}
         isRunning={agentRunIsRunning(run)}
       />
-      <AgentJumpToBottom
-        reader={reader}
-        placement="reader-footer"
-        pending={fullWidth || inspecting ? pendingJump : undefined}
-      />
+      <AgentJumpToBottom reader={reader} placement="reader-footer" />
     </TranscriptReadingSurface>
   );
 }
