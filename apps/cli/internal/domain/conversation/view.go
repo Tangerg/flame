@@ -10,13 +10,30 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
+// Blocks indexes the resolved items of an immutable view. A later page
+// shares the display data of every item it did not revise.
+type Blocks map[string]*Block
+
+func (b Blocks) With(later Blocks) Blocks {
+	if len(later) == 0 {
+		return b
+	}
+	if len(b) == 0 {
+		return later
+	}
+	merged := make(Blocks, len(b)+len(later))
+	maps.Copy(merged, b)
+	maps.Copy(merged, later)
+	return merged
+}
+
 // View shares one Runtime view with all its readers. The binding resolves the
 // workspace, message content and review forms before publishing it. Readers
 // treat the view and its contents as immutable.
 type View struct {
 	protocol.SessionView
 	Workspace  workspace.Binding
-	Blocks     map[string]Block
+	Blocks     Blocks
 	Interrupts []Interrupt
 }
 
@@ -24,16 +41,13 @@ type View struct {
 // Only the SDK determines which Items are present and in what order.
 type HistoryPage struct {
 	Items  protocol.ItemPage
-	Blocks map[string]Block
+	Blocks Blocks
 }
 
 // WithEarlier keeps revisions received while the page was in flight.
 func (v View) WithEarlier(earlier HistoryPage) View {
 	v.SessionView = v.SessionView.Extend(earlier.Items)
-	blocks := make(map[string]Block, len(v.Items.Data))
-	maps.Copy(blocks, earlier.Blocks)
-	maps.Copy(blocks, v.Blocks)
-	v.Blocks = blocks
+	v.Blocks = earlier.Blocks.With(v.Blocks)
 	return v
 }
 
@@ -56,7 +70,7 @@ func (v View) WithLoadedHistory(previous View) View {
 func (v View) Transcript() []Block {
 	blocks := make([]Block, 0, len(v.Items.Data))
 	for _, item := range slices.Backward(v.Items.Data) {
-		blocks = append(blocks, v.Blocks[item.ID])
+		blocks = append(blocks, *v.Blocks[item.ID])
 	}
 	return blocks
 }
@@ -70,16 +84,7 @@ func (v View) Session() Session {
 // SamePage compares the loaded history and pending requests independently
 // of catalog edits such as a change to the session title.
 func (v View) SamePage(other View) bool {
-	return v.Items.PageContinuation == other.Items.PageContinuation &&
-		sameRecords(v.Items.Data, other.Items.Data) &&
-		sameRecords(v.Items.Runs, other.Items.Runs) &&
-		sameRecords(v.Items.Inputs, other.Items.Inputs) &&
-		sameRecords(v.Requests, other.Requests)
-}
-
-// A watch change may leave an empty collection nil. A snapshot uses an empty array.
-func sameRecords[T any](a, b []T) bool {
-	return len(a) == 0 && len(b) == 0 || reflect.DeepEqual(a, b)
+	return reflect.DeepEqual(v.Items, other.Items) && reflect.DeepEqual(v.Requests, other.Requests)
 }
 
 func (v View) RunByID(id string) (protocol.Run, bool) {

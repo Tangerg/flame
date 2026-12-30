@@ -2,7 +2,6 @@ package protocol
 
 import (
 	"cmp"
-	"maps"
 	"slices"
 	"strings"
 )
@@ -14,7 +13,7 @@ func compareDecimal(left, right string) int {
 // CompareItems orders the items of a history from the oldest to the newest.
 func CompareItems(a, b Item) int { return compareDecimal(a.Ordinal, b.Ordinal) }
 
-// Apply returns the view that the change leads to.
+// Apply returns the next view without modifying the current one.
 func (v SessionView) Apply(change ViewChange) (SessionView, error) {
 	key := v.Info.Key()
 	if change.Info.Key() != key || slices.ContainsFunc(change.Items, func(item Item) bool { return item.SessionKey != key }) {
@@ -24,37 +23,66 @@ func (v SessionView) Apply(change ViewChange) (SessionView, error) {
 	return SessionView{Info: change.Info, Items: v.Items.join(revised), Requests: change.Requests}, nil
 }
 
-// Extend returns the view with the page of history before it.
+// Extend adds the preceding page of history in newest-first order.
 func (v SessionView) Extend(earlier ItemPage) SessionView {
 	v.Items = earlier.join(v.Items)
 	return v
 }
 
-// join adds what was read later. The later page wins, and the earlier one still
-// says where the history goes on.
+// Pages and watch changes carry the same stable ordering. A revision
+// occupies its original position. The older page keeps the cursor.
 func (p ItemPage) join(later ItemPage) ItemPage {
-	items := index(func(item Item) string { return item.ID }, p.Data, later.Data)
-	inputs := index(func(input InputRecord) string { return input.Delivery.UserItemID }, p.Inputs, later.Inputs)
-	// A message that has entered the history is no input any more.
-	maps.DeleteFunc(inputs, func(id string, _ InputRecord) bool { _, entered := items[id]; return entered })
-	runs := index(func(run Run) string { return run.ID }, p.Runs, later.Runs)
-	return ItemPage{
-		Page: Page[Item]{PageContinuation: p.PageContinuation, Data: slices.SortedFunc(maps.Values(items), func(a, b Item) int { return CompareItems(b, a) })},
-		Runs: slices.SortedFunc(maps.Values(runs), func(a, b Run) int {
-			return cmp.Or(a.CreatedAt.Compare(b.CreatedAt), strings.Compare(a.ID, b.ID))
-		}),
-		Inputs: slices.SortedFunc(maps.Values(inputs), func(a, b InputRecord) int {
-			return compareDecimal(a.Delivery.Sequence, b.Delivery.Sequence)
-		}),
-	}
+	p.Data = mergeRevisions(p.Data, later.Data, func(a, b Item) int { return CompareItems(b, a) })
+	p.Runs = mergeRevisions(p.Runs, later.Runs, func(a, b Run) int {
+		return cmp.Or(a.CreatedAt.Compare(b.CreatedAt), strings.Compare(a.ID, b.ID))
+	})
+	p.Inputs = mergeRevisions(unappliedInputs(p.Inputs, later.Data), later.Inputs, func(a, b InputRecord) int {
+		return compareDecimal(a.Delivery.Sequence, b.Delivery.Sequence)
+	})
+	return p
 }
 
-func index[T any](key func(T) string, lists ...[]T) map[string]T {
-	records := map[string]T{}
-	for _, list := range lists {
-		for _, record := range list {
-			records[key(record)] = record
+// Once a message enters history, its item represents the accepted input.
+// Inputs on the later page are already absent from that page's history.
+func unappliedInputs(inputs []InputRecord, added []Item) []InputRecord {
+	if len(inputs) == 0 || len(added) == 0 {
+		return inputs
+	}
+	entered := make(map[string]bool)
+	for i := range added {
+		if added[i].Kind == ItemUser {
+			entered[added[i].ID] = true
 		}
 	}
-	return records
+	if len(entered) == 0 {
+		return inputs
+	}
+	return slices.DeleteFunc(slices.Clone(inputs), func(input InputRecord) bool {
+		return entered[input.Delivery.UserItemID]
+	})
+}
+
+// At the same position, consume both records and keep the later one.
+func mergeRevisions[T any](older, later []T, compare func(T, T) int) []T {
+	if len(later) == 0 {
+		return older
+	}
+	if len(older) == 0 {
+		return later
+	}
+	out := make([]T, 0, len(older)+len(later))
+	for len(older) > 0 && len(later) > 0 {
+		order := compare(older[0], later[0])
+		if order < 0 {
+			out = append(out, older[0])
+			older = older[1:]
+			continue
+		}
+		if order == 0 {
+			older = older[1:]
+		}
+		out = append(out, later[0])
+		later = later[1:]
+	}
+	return append(append(out, older...), later...)
 }

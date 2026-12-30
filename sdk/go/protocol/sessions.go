@@ -67,7 +67,9 @@ type GetSessionSnapshotRequest struct {
 }
 
 // SessionView is all that a client shows of a session, read at one point. Its
-// items are the newest ones and older ones that can still change.
+// items are the newest ones and older ones that can still change, newest
+// first. Apply and Extend share unchanged records and slices. Treat the view,
+// changes and pages as immutable.
 type SessionView struct {
 	Info     SessionInfo `json:"info"`
 	Items    ItemPage    `json:"items"`

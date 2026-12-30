@@ -3,7 +3,6 @@ package runtimebinding
 import (
 	"context"
 	"fmt"
-	"maps"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
@@ -52,8 +51,8 @@ func (c *Connection) earlierPage(ctx context.Context, key protocol.SessionKey, p
 	if err != nil {
 		return conversation.HistoryPage{}, err
 	}
-	blocks := make(map[string]conversation.Block, len(page.Data))
-	if err := c.bindItems(ctx, key, *page, blocks); err != nil {
+	blocks, err := c.bindItems(ctx, key, *page)
+	if err != nil {
 		return conversation.HistoryPage{}, err
 	}
 	return conversation.HistoryPage{Items: *page, Blocks: blocks}, nil
@@ -67,14 +66,14 @@ func (c *Connection) openView(ctx context.Context, id string, source *protocol.S
 	if err != nil {
 		return conversation.View{}, err
 	}
-	blocks := make(map[string]conversation.Block, len(source.Items.Data))
-	if err := c.bindItems(ctx, source.Info.Key(), source.Items, blocks); err != nil {
+	blocks, err := c.bindItems(ctx, source.Info.Key(), source.Items)
+	if err != nil {
 		return conversation.View{}, err
 	}
 	return projectView(*source, bound, blocks)
 }
 
-func projectView(source protocol.SessionView, bound workspace.Binding, blocks map[string]conversation.Block) (conversation.View, error) {
+func projectView(source protocol.SessionView, bound workspace.Binding, blocks conversation.Blocks) (conversation.View, error) {
 	view := conversation.View{SessionView: source, Workspace: bound, Blocks: blocks}
 	key := source.Info.Key()
 	for _, request := range source.Requests {
@@ -90,26 +89,28 @@ func projectView(source protocol.SessionView, bound workspace.Binding, blocks ma
 	return view, nil
 }
 
-func (c *Connection) bindItems(ctx context.Context, key protocol.SessionKey, page protocol.ItemPage, blocks map[string]conversation.Block) error {
+func (c *Connection) bindItems(ctx context.Context, key protocol.SessionKey, page protocol.ItemPage) (conversation.Blocks, error) {
 	for _, run := range page.Runs {
 		if run.Key() != key {
-			return runtimeContractViolation("run %q has the wrong session history", run.ID)
+			return nil, runtimeContractViolation("run %q has the wrong session history", run.ID)
 		}
 	}
-	for i, item := range page.Data {
+	blocks := make(conversation.Blocks, len(page.Data))
+	for i := range page.Data {
+		item := &page.Data[i]
 		if item.SessionKey != key {
-			return runtimeContractViolation("item %s belongs to another session history", item.ID)
+			return nil, runtimeContractViolation("item %s belongs to another session history", item.ID)
 		}
-		if err := c.resolveItemBody(ctx, &page.Data[i]); err != nil {
-			return err
+		if err := c.resolveItemBody(ctx, item); err != nil {
+			return nil, err
 		}
-		block, err := c.projectItem(ctx, page.Data[i])
+		block, err := c.projectItem(ctx, *item)
 		if err != nil {
-			return err
+			return nil, err
 		}
-		blocks[item.ID] = block
+		blocks[item.ID] = &block
 	}
-	return nil
+	return blocks, nil
 }
 
 func (c *Connection) ObserveSession(ctx context.Context, id string) (conversation.Observation, error) {
@@ -156,8 +157,8 @@ func (c *Connection) follow(ctx context.Context, bound *workspace.Binding, event
 			*bound = updated
 		}
 		page := protocol.ItemPage{Page: protocol.Page[protocol.Item]{Data: change.Items}, Runs: change.Runs}
-		blocks := make(map[string]conversation.Block, len(change.Items))
-		if err := c.bindItems(ctx, change.Info.Key(), page, blocks); err != nil {
+		blocks, err := c.bindItems(ctx, change.Info.Key(), page)
+		if err != nil {
 			return conversation.SessionEvent{}, err
 		}
 		resolved := *bound
@@ -166,10 +167,7 @@ func (c *Connection) follow(ctx context.Context, bound *workspace.Binding, event
 			if err != nil {
 				return conversation.View{}, runtimeContractViolation("invalid session change")
 			}
-			all := make(map[string]conversation.Block, len(source.Items.Data))
-			maps.Copy(all, view.Blocks)
-			maps.Copy(all, blocks)
-			return projectView(source, resolved, all)
+			return projectView(source, resolved, view.Blocks.With(blocks))
 		}}, nil
 	case event.Reset == nil:
 		return conversation.SessionEvent{}, runtimeContractViolation("empty session notification")

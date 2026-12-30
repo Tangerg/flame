@@ -86,9 +86,10 @@ acknowledgement, notifications and refusals against the dispatched request.
 - `sessions.watch({ sessionId }, signal)` returns the Session view as `result`
   and its changes as `events`. `applySessionChange(view, event.change)` returns
   the next view and `withEarlierHistory(view, page)` adds an earlier page of
-  `items.list`. Both keep the object of every record that did not change. Open
-  a new watch after a lost stream or a `historyChanged` reset. Clear the view
-  on deletion or loss of access.
+  `items.list` in the default newest-first order. Treat views, pages and
+  changes as immutable because unchanged records and arrays are shared.
+  Open a new watch after a lost stream or a `historyChanged` reset. Clear the
+  view on deletion or loss of access.
 - A transport sends each event as the `params` of a `<method>.event`
   notification. For example, `sessions.watch.event` carries exactly one of
   `change`, `reset`, `preview` or `previewEnd`. The generated event types

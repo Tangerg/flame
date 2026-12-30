@@ -138,13 +138,13 @@ and routing. Browser and Desktop share the [Web product](../apps/web/README.md).
 
 ## Public surfaces
 
-| Consumer | Entry |
-| --- | --- |
-| In-process Go host | [`runtime.Runtime`](runtime.go) |
-| Remote Go caller | [`sdk/go/client`](../sdk/go/client/README.md) |
-| TypeScript caller | [`@flame/runtime-client`](../sdk/typescript/client/README.md) |
+| Consumer               | Entry                                                                                                               |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| In-process Go host     | [`runtime.Runtime`](runtime.go)                                                                                     |
+| Remote Go caller       | [`sdk/go/client`](../sdk/go/client/README.md)                                                                       |
+| TypeScript caller      | [`@flame/runtime-client`](../sdk/typescript/client/README.md)                                                       |
 | Direct protocol caller | [Operation index](contract/API_REFERENCE.md), [OpenRPC](contract/openrpc.json), [wire schema](contract/schema.json) |
-| Plugin author | [Go plugin SDK](../sdk/go/plugin/README.md), [first-party and independent authoring](../plugins/README.md) |
+| Plugin author          | [Go plugin SDK](../sdk/go/plugin/README.md), [first-party and independent authoring](../plugins/README.md)          |
 
 ### Open an in-process Runtime
 
@@ -217,12 +217,12 @@ After the acknowledgement, each JSON-RPC notification uses the requested
 method with `.event` appended. Its `params` is the same event object delivered
 through the Go and Frame bindings. Exactly one member identifies each event.
 
-| Method | Notification | Event members |
-| --- | --- | --- |
+| Method           | Notification           | Event members                              |
+| ---------------- | ---------------------- | ------------------------------------------ |
 | `sessions.watch` | `sessions.watch.event` | `preview`, `previewEnd`, `change`, `reset` |
-| `runtime.watch` | `runtime.watch.event` | `invalidate`, `resync` |
-| `shells.watch` | `shells.watch.event` | `data`, `exit` |
-| `plugins.stream` | `plugins.stream.event` | `chunk`, `result` |
+| `runtime.watch`  | `runtime.watch.event`  | `invalidate`, `resync`                     |
+| `shells.watch`   | `shells.watch.event`   | `data`, `exit`                             |
+| `plugins.stream` | `plugins.stream.event` | `chunk`, `result`                          |
 
 For example, `{"jsonrpc":"2.0","method":"sessions.watch.event","params":{"reset":{"reason":"deleted"}}}`
 ends a watch on a deleted Session. A terminal failure uses `stream.error`.
@@ -421,10 +421,10 @@ source control. Each grant contains a unique declaration `id`, a nonempty
 `value` and exactly one `recipient`. Every recipient includes the selected
 `installationId`.
 
-| Recipient | Additional fields |
-| --- | --- |
-| Provider | `release`, `provider`, `contributionId` and the exact normalized `baseUrl` when an override is used |
-| MCP HTTP | `server` name, exact `url` and case-insensitive `header` name, including `authorization` |
+| Recipient   | Additional fields                                                                                                        |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Provider    | `release`, `provider`, `contributionId` and the exact normalized `baseUrl` when an override is used                      |
+| MCP HTTP    | `server` name, exact `url` and case-insensitive `header` name, including `authorization`                                 |
 | MCP process | `server` name, `executableId`, `executableVersion`, ordered `args`, optional `workspaceId` and case-sensitive `variable` |
 
 A provider key is handed to installed code, so its grant names the `release`
@@ -509,8 +509,11 @@ Session and history IDs from `info.card.session`. Continue `items.next` with
 
 `sessions.watch` acknowledges with the same view and then sends what changes.
 A change has the complete `info` and `requests` and every item, Run and input
-that is new or was revised. It never takes a record away. Upsert by ID and
-order items by descending decimal ordinal. An input ends when its item enters
+that is new or was revised. History grows until a reset. Pages and changes
+use the same order as the snapshot. Items have descending decimal ordinals,
+Runs are oldest first by creation time then ID, and inputs follow acceptance
+sequence. Each position identifies one record throughout the history.
+A revision replaces the record in place. An input ends when its item enters
 the history. Earlier pages join the same way and the watch keeps them current.
 Applying a change again has no effect. A watch may coalesce several commits.
 After a lost stream open a new watch, which starts with the newest page. A
