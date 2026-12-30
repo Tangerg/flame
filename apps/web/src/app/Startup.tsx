@@ -67,7 +67,7 @@ export function StartupFailure({
         <div {...stylex.props(styles.actions)}>
           <Button
             variant="primary"
-            disabled={pending}
+            isPending={pending}
             onClick={() => {
               void retry();
             }}

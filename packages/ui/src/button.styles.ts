@@ -112,6 +112,7 @@ const styles = stylex.create({
   },
   filled: {
     "@layer components": {
+      "--kbd-fg": "color-mix(in oklab, var(--button-fg) 75%, transparent)",
       outline: {
         "@media (forced-colors: active)": {
           ":not(:focus-visible)": "1px solid ButtonText",
@@ -216,6 +217,13 @@ const styles = stylex.create({
       },
     },
   },
+  off: {
+    "@layer components": {
+      // Off for a moment, while other work ends, it does not blink.
+      transition:
+        "transform 250ms var(--ease-smooth), background-color 150ms 150ms var(--ease-out), color 150ms 150ms var(--ease-out), opacity 150ms 150ms var(--ease-out)",
+    },
+  },
   pendingLabel: {
     "@layer components": { opacity: 0 },
   },
@@ -255,6 +263,12 @@ export function buttonClassName(
     orientation?: "horizontal" | "vertical";
   } = {},
 ) {
+  const isOff = disabled && !pending;
+  // A button that cannot be pressed must not be the loudest one.
+  const fill =
+    isOff && (variant === "primary" || variant === "danger")
+      ? "tertiary"
+      : variant;
   return stylex.props(
     styles.base,
     controlStyles.buttonFocus,
@@ -262,14 +276,15 @@ export function buttonClassName(
     styles[size],
     isIconOnly ? styles.iconOnly : styles.wrapping,
     fullWidth && styles.fullWidth,
-    variant === "danger-soft"
+    fill === "danger-soft"
       ? styles.dangerSoft
-      : variant === "outline"
+      : fill === "outline"
         ? styles.ghost
-        : styles[variant],
+        : styles[fill],
     variant === "ghost" && !isIconOnly && !fullWidth && styles.leadingGhost,
     variant === "outline" && styles.outline,
     pressed && styles.pressed,
+    isOff && styles.off,
     orientation && styles.joined,
     orientation && joinedButtonStyles[orientation],
     variant === "outline" &&
@@ -279,7 +294,7 @@ export function buttonClassName(
       orientation === "vertical" &&
       styles.joinedOutlineVertical,
     controlStyles.reduceTransition,
-    disabled && !pending && controlStyles.disabled,
+    isOff && controlStyles.disabled,
     pending && controlStyles.inert,
   ).className;
 }

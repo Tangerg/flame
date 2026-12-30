@@ -44,6 +44,7 @@ const styles = stylex.create({
       height: "auto",
       paddingInline: 0,
       backgroundColor: "transparent",
+      color: "var(--kbd-fg, var(--muted))",
       fontSize: "var(--fs-ui-xs)",
     },
   },
