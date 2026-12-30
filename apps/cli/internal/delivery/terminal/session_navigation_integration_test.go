@@ -203,10 +203,10 @@ func TestPausedQueueNeedsAttentionOnlyWhileItsSessionIsIdle(t *testing.T) {
 	host.Hides(t, "1 session waiting")
 	workspaceUnavailable.Store(false)
 	view, err := connection.GetSession(ctx, session.ID)
-	if err != nil || view.Info.ActiveRootID != opened.RootRunID {
-		t.Fatalf("active Run = %q, want %q: %v", view.Info.ActiveRootID, opened.RootRunID, err)
+	if err != nil || view.Info.ActiveRootID != opened.RunID {
+		t.Fatalf("active Run = %q, want %q: %v", view.Info.ActiveRootID, opened.RunID, err)
 	}
-	if _, err := connection.CancelRun(ctx, view.CancelRequest(opened.RootRunID, "the other client stopped")); err != nil {
+	if _, err := connection.CancelRun(ctx, view.CancelRequest(opened.RunID, "the other client stopped")); err != nil {
 		t.Fatal(err)
 	}
 	host.Shows(t, "1 session waiting")

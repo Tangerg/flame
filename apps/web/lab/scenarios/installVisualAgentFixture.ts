@@ -867,6 +867,7 @@ export async function installVisualAgentFixture(
       return Promise.resolve({
         status: "accepted",
         sessionId: VISUAL_SESSION_ID,
+        historyId: VISUAL_HISTORY_ID,
         runId: VISUAL_ROOT_RUN_ID,
         userItemId: "item_visual_submitted",
       });

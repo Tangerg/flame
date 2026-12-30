@@ -367,8 +367,10 @@ independent identities. Never reinterpret an old artifact as a new format.
   `body.resolution`, including `cancel` for a stop and `superseded` for
   lost execution state. This evidence survives export and restore.
 - Start, Steer, Respond and Cancel are unary admissions. After a lost reply,
-  inspect `commands.get` under the original scope, method and key. Verify
-  the history before following the admitted Run through `sessions.watch`.
+  inspect `commands.get` under the original scope, method and key. The
+  receipt references the original `Session`, `History`, `Run` and any input
+  `Item`, even without a result body. Compare both Session and history IDs
+  on every `sessions.watch` opening before following the admitted Run.
   The receipt belongs to the committed admission, even if the caller stops
   waiting. A receipt can survive removal of the work it originally identified.
 - `runs.cancel` takes the targeted Run and its current cancel condition. An

@@ -216,7 +216,7 @@ func TestTerminalStopsSuccessiveRunsBeforeTheFirstReply(t *testing.T) {
 			host.Shows(t, "❯ started elsewhere")
 			stop()
 			host.Shows(t, idle)
-			requireCanceledRun(t, ctx, connection, session.Key(), opened.RootRunID)
+			requireCanceledRun(t, ctx, connection, session.Key(), opened.RunID)
 		})
 	}
 }

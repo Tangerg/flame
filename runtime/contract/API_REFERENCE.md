@@ -4,7 +4,7 @@
 > declarations to change this reference. The adjacent JSON files carry the
 > machine-readable contract.
 
-Protocol `flame.rpc.1d10792a90cd3a8bc684fa343c9ea19d7626cd73f6c10ce7d31446018c62882d` · 131 methods
+Protocol `flame.rpc.e6ed108f6912f4310e47859dbccbf47b0d4f4836437f3803c92316bb6de10b3d` · 131 methods
 
 ## Methods
 
@@ -1355,6 +1355,8 @@ enforced by a validator — a frame-local check cannot see the whole system.
   - maintained by: `runtime.watch`, `sessions.update`, `sessions.delete`, `history.restore`
 - **`command_registration_and_delivery_are_distinct`** — A recorded refusal settles the key. An unrecorded refusal only describes this attempt. A processing timeout or lost acknowledgement leaves the original command unresolved.
   - maintained by: `content.stage`, `commands.get`, `commands.retire`
+- **`run_receipts_identify_the_admitted_history`** — Run command receipts retain the Session, History, Run and any admitted input Item even after removal. Restoring the same IDs in a new history cannot transfer an earlier admission.
+  - maintained by: `runs.start`, `runs.steer`, `runs.respond`, `runs.cancel`, `commands.get`, `history.restore`, `history.rollback`
 - **`receipt_verification_is_independent_of_disclosure`** — The original provider alone can prove a dispatched command. A withdrawn installation or a host checking another component can attest the decision without obtaining its body or permission to dispatch.
   - maintained by: `commands.get`, `plugins.call`, `plugins.stream`
 - **`model_calls_are_never_imported`** — History keeps what its Runs used and how long they worked. The model calls counted by localCallsUsed remain with the store that made them.

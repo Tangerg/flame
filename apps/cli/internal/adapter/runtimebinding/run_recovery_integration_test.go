@@ -68,7 +68,7 @@ func TestRunningTreeRecoveryUsesTheRuntimeSnapshotAndSuccessorTail(t *testing.T)
 	defer cancel()
 	command := testStartRequest(t, connection, session.ID, runtimefixture.DelegateApprovalProbe)
 	command.Options = authoring.RunOptions{Provider: "deepseek", Model: "deepseek-chat"}
-	rootRunID := startTestRun(t, ctx, connection, command)
+	rootRunID := startTestRun(t, ctx, connection, command).RunID
 	select {
 	case <-childEntered:
 	case <-ctx.Done():
@@ -213,7 +213,7 @@ func (r *interruptedRootStream) ObserveSession(ctx context.Context, id string) (
 	if !ok {
 		return conversation.Observation{}, conversation.ErrNotFound
 	}
-	watch := runworkflow.Follow{Source: r.Connection, SessionID: id, RootRunID: root.ID, Update: func(conversation.SessionUpdate) error { return nil }}
+	watch := runworkflow.Follow{Source: r.Connection, Admission: protocol.RunAdmission{SessionKey: root.Key(), RunID: root.ID}, Update: func(conversation.SessionUpdate) error { return nil }}
 	waiting, err := watch.UntilBoundary(ctx)
 	if err != nil {
 		return conversation.Observation{}, err
@@ -225,7 +225,7 @@ func (r *interruptedRootStream) ObserveSession(ctx context.Context, id string) (
 	return conversation.Observation{}, conversation.ErrDisconnected
 }
 
-func (r *interruptedRootStream) RespondRun(decisions conversation.InterruptDecisions) mutation.Delivery[runworkflow.Admission] {
+func (r *interruptedRootStream) RespondRun(decisions conversation.InterruptDecisions) mutation.Delivery[protocol.RunAdmission] {
 	r.resumptions++
 	return r.Connection.RespondRun(decisions)
 }
@@ -234,7 +234,7 @@ type recoveryRenderer struct {
 	snapshots []conversation.View
 }
 
-func (*recoveryRenderer) Begin(runworkflow.Admission, authoring.RunOptions) error { return nil }
+func (*recoveryRenderer) Begin(protocol.RunAdmission, authoring.RunOptions) error { return nil }
 func (*recoveryRenderer) Close() error                                            { return nil }
 func (r *recoveryRenderer) Update(update conversation.SessionUpdate) error {
 	if update.Snapshot != nil {

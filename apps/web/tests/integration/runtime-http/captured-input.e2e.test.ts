@@ -220,6 +220,7 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
         ).resolves.toEqual({
           status: "accepted",
           sessionId,
+          historyId: started.historyId,
           runId: started.runId,
           userItemId: applied[0]!.id,
         });

@@ -235,7 +235,7 @@ func TestLostFeedbackAndUploadResumeTheirOriginalWritesAfterReopening(t *testing
 	}
 	run := func(prompt string) string {
 		t.Helper()
-		awaitRunBoundary(t, ctx, connection, created.ID, startTestRun(t, ctx, connection, testStartRequest(t, connection, created.ID, prompt)))
+		awaitRunBoundary(t, ctx, connection, startTestRun(t, ctx, connection, testStartRequest(t, connection, created.ID, prompt)))
 		for reply, err := range connection.RecentAssistantReplies(ctx, created.Key()) {
 			if err != nil {
 				t.Fatal(err)
@@ -327,8 +327,9 @@ func TestLostCancellationReadsTheOriginalDecisionAfterRunFinishes(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	runID := startTestRun(t, ctx, connection, testStartRequest(t, connection, session.ID, runtimefixture.DelegateApprovalProbe))
-	if len(awaitRunBoundary(t, ctx, connection, session.ID, runID).Interrupts) == 0 {
+	admitted := startTestRun(t, ctx, connection, testStartRequest(t, connection, session.ID, runtimefixture.DelegateApprovalProbe))
+	runID := admitted.RunID
+	if len(awaitRunBoundary(t, ctx, connection, admitted).Interrupts) == 0 {
 		t.Fatal("the Run did not reach the delegated approval")
 	}
 	watch, err := connection.ObserveSession(ctx, session.ID)

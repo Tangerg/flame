@@ -208,7 +208,12 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: run commands after lost respon
       );
       await expect(stop.retry()).rejects.toMatchObject({
         name: "RunHistoryRemovedError",
-        admission: { status: "retired", sessionId, runId: opening.runId },
+        admission: {
+          status: "retired",
+          sessionId,
+          historyId: opening.historyId,
+          runId: opening.runId,
+        },
       });
       expect(client.runtime.pendingCommands()).toEqual([]);
       expect(fault.lookups()).toEqual([stop.idempotencyKey]);

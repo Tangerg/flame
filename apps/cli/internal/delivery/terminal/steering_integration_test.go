@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/runtimebinding"
-	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
@@ -29,7 +28,7 @@ func TestAcceptedSteerSettlesEvenWhenTheFollowingDraftCannotBeSaved(t *testing.T
 	connection, source := openTerminalIntegrationRuntime(t, provider)
 	ctx, cancel := context.WithTimeout(t.Context(), 25*time.Second)
 	defer cancel()
-	observed := make(chan runworkflow.Admission, 1)
+	observed := make(chan protocol.RunAdmission, 1)
 	release := make(chan struct{})
 	backend := &heldTerminalSteerReceipt{Connection: connection, accepted: observed, release: release}
 	directory := t.TempDir()
@@ -94,14 +93,14 @@ func TestAcceptedSteerSettlesEvenWhenTheFollowingDraftCannotBeSaved(t *testing.T
 
 type heldTerminalSteerReceipt struct {
 	*runtimebinding.Connection
-	accepted chan<- runworkflow.Admission
+	accepted chan<- protocol.RunAdmission
 	release  <-chan struct{}
 }
 
-func (r *heldTerminalSteerReceipt) SteerRun(request authoring.SteerRun) mutation.Delivery[runworkflow.Admission] {
+func (r *heldTerminalSteerReceipt) SteerRun(request authoring.SteerRun) mutation.Delivery[protocol.RunAdmission] {
 	delivery := r.Connection.SteerRun(request)
 	send := delivery.Send
-	delivery.Send = func(ctx context.Context, id mutation.CommandID) (runworkflow.Admission, error) {
+	delivery.Send = func(ctx context.Context, id mutation.CommandID) (protocol.RunAdmission, error) {
 		receipt, err := send(ctx, id)
 		if err != nil {
 			return receipt, err
@@ -159,7 +158,7 @@ func TestStoppedSteerSurvivesAWorkbenchWriteFailure(t *testing.T) {
 		t.Run(step, func(t *testing.T) {
 			provider, _, _ := openSteeringModel(t)
 			conn, source := openTerminalIntegrationRuntime(t, provider)
-			accepted := make(chan runworkflow.Admission, 1)
+			accepted := make(chan protocol.RunAdmission, 1)
 			release := make(chan struct{})
 			backend := &heldTerminalSteerReceipt{Connection: conn, accepted: accepted, release: release}
 			directory := t.TempDir()
@@ -170,7 +169,7 @@ func TestStoppedSteerSurvivesAWorkbenchWriteFailure(t *testing.T) {
 			defer cancel()
 			const instruction = "check the tests too"
 			invokeTerminalAction(t, host, "/steer "+instruction)
-			var receipt runworkflow.Admission
+			var receipt protocol.RunAdmission
 			select {
 			case receipt = <-accepted:
 			case <-ctx.Done():
@@ -285,7 +284,7 @@ func TestStoppedRunReturnsItsInstructionsTogetherAcrossALateReply(t *testing.T) 
 			watch := &delayedSessionUpdates{Runtime: conn}
 			dispatch := holdSteerDispatch(watch)
 			dispatch.release <- struct{}{} // Let the first command through.
-			replies := make(chan runworkflow.Admission, 1)
+			replies := make(chan protocol.RunAdmission, 1)
 			var backend Runtime = dispatch
 			if order == "late_acceptance" {
 				backend = &heldTerminalSteerReceipt{Connection: conn, accepted: replies, release: dispatch.release}
@@ -388,7 +387,7 @@ func TestSteeringAnotherRunDoesNotClaimAnEarlierInstruction(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if preview := event.Preview; preview != nil && preview.RunID == opened.RootRunID && preview.Channel == protocol.PreviewText {
+		if preview := event.Preview; preview != nil && preview.RunID == opened.RunID && preview.Channel == protocol.PreviewText {
 			streaming = true
 			break
 		}
@@ -406,7 +405,7 @@ func TestSteeringAnotherRunDoesNotClaimAnEarlierInstruction(t *testing.T) {
 	if draft, _ := store().Draft(source.ID); draft.Text != first {
 		t.Fatalf("first draft = %q", draft.Text)
 	}
-	if pending := store().Steers(source.ID); len(pending) != 1 || pending[0].Target.RunID != opened.RootRunID || pending[0].Prompt.Message.Text != second {
+	if pending := store().Steers(source.ID); len(pending) != 1 || pending[0].Target.RunID != opened.RunID || pending[0].Prompt.Message.Text != second {
 		t.Fatalf("other instructions = %+v", pending)
 	}
 }
@@ -489,7 +488,7 @@ func TestDeletedSessionReturnsOnlyAnUnacceptedSteer(t *testing.T) {
 		t.Run(state, func(t *testing.T) {
 			provider, _, _ := openSteeringModel(t)
 			conn, source := openTerminalIntegrationRuntime(t, provider)
-			accepted := make(chan runworkflow.Admission, 1)
+			accepted := make(chan protocol.RunAdmission, 1)
 			dispatch := holdSteerDispatch(conn)
 			var backend Runtime = dispatch
 			if state == "accepted" {

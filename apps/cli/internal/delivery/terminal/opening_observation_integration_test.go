@@ -12,7 +12,6 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/localstate"
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/runtimebinding"
-	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
@@ -177,17 +176,17 @@ func (o *openingObservationFault) GetSession(ctx context.Context, id string) (co
 	return o.Connection.GetSession(ctx, id)
 }
 
-func (o *openingObservationFault) StartRun(request authoring.StartRun) mutation.Delivery[runworkflow.Admission] {
+func (o *openingObservationFault) StartRun(request authoring.StartRun) mutation.Delivery[protocol.RunAdmission] {
 	delivery := o.Connection.StartRun(request)
 	send := delivery.Send
-	delivery.Send = func(ctx context.Context, id mutation.CommandID) (runworkflow.Admission, error) {
+	delivery.Send = func(ctx context.Context, id mutation.CommandID) (protocol.RunAdmission, error) {
 		o.starts <- id
 		admitted, err := send(ctx, id)
 		if err != nil {
 			return admitted, err
 		}
-		o.accepted <- admitted.RootRunID
-		return runworkflow.Admission{}, protocol.ErrInvalidResponse
+		o.accepted <- admitted.RunID
+		return protocol.RunAdmission{}, protocol.ErrInvalidResponse
 	}
 	return delivery
 }

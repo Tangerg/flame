@@ -84,8 +84,9 @@ permissions. Keep IPC, launch credentials and local paths behind the host.
    including its outstanding reads. Waiters for the first usable view follow
    the replacement history. Only referenced content is fetched,
    once for each record. Commit metadata,
-   details and action conditions together. A retired receipt never authorizes
-   attachment to a reused Run ID. Bind forks to the history and version on the
+   details and action conditions together. Match receipts and local message
+   rows within the admitted history. Restoring the same Run and Item IDs
+   cannot carry those associations over. Bind forks to the history and version on the
    selected Session. Confirm the displayed preview. Rollback keeps the original
    history even while it waits for a turn to stop. Report a failed refresh
    separately from the command result.

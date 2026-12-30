@@ -1785,7 +1785,7 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
         const staleSteer = entry()?.view.messages.find(
           (message) => message.steer?.delivery === "unknown",
         );
-        const retired = { status: "retired", sessionId, runId, userItemId };
+        const retired = { status: "retired", sessionId, historyId, runId, userItemId };
         unavailable = false;
         if (recovery === "retry") {
           const [command] = await client.runs.recoverCommands(undefined, sessionId);

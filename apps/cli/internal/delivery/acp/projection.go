@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"github.com/Tangerg/acp"
-	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -35,8 +34,8 @@ func newProjection(ctx context.Context, session *acp.AgentSession) *projection {
 	}
 }
 
-func (p *projection) Begin(opened runworkflow.Admission, _ authoring.RunOptions) error {
-	p.root = opened.RootRunID
+func (p *projection) Begin(opened protocol.RunAdmission, _ authoring.RunOptions) error {
+	p.root = opened.RunID
 	return nil
 }
 

@@ -16,6 +16,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Tangerg/flame/apps/cli/internal/application/agent/session"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
 	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
@@ -149,6 +150,77 @@ func TestOneShotRunKeepsItsResultWhenItsRecordRemains(t *testing.T) {
 	if result.Status != string(protocol.RunStatusFinished) || result.Text != "input received" ||
 		strings.Count(warnings.String(), "record could not be removed") != 1 {
 		t.Fatalf("run result = %+v, warnings = %q", result, warnings.String())
+	}
+}
+
+func TestOneShotRunStaysWithTheAdmittedHistory(t *testing.T) {
+	for _, reply := range []string{"direct", "lost"} {
+		t.Run(reply, func(t *testing.T) {
+			provider := httptest.NewServer(http.HandlerFunc(runtimefixture.ServeInteractiveModel))
+			t.Cleanup(provider.Close)
+			hosted := startTestRuntime(t, provider.URL)
+			connection := observePTYRuntime(t, hosted.remote)
+			link := breakConnection(t, &hosted)
+			method := "sessions.watch"
+			if reply == "lost" {
+				link.losing.Store(&lostRequest{method: "runs.start", delivered: true})
+				method = "commands.get"
+			}
+			held := link.pause(method)
+			ctx := t.Context()
+			command := exec.CommandContext(ctx, standaloneBinary(t), "run", "--output-format", "streaming-json", "answer")
+			command.Dir = hosted.workspace
+			command.Env = terminalTestEnvironment(t, map[string]string{"FLAME_CLI_RUNTIME_ENDPOINT": hosted.remote.Endpoint, "FLAME_RUNTIME_TOKEN": hosted.remote.Token})
+			var output, warnings bytes.Buffer
+			command.Stdout, command.Stderr = &output, &warnings
+			if err := command.Start(); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() {
+				if command.ProcessState == nil {
+					_ = command.Wait()
+				}
+			})
+			waitForHeldRequest(t, held)
+			if reply == "lost" {
+				lookup := held
+				held = link.pause("sessions.watch")
+				link.away.Store(false)
+				close(lookup.resume)
+				waitForHeldRequest(t, held)
+			}
+			// A restore can reuse every Run and Item ID before the first watch opens.
+			before := waitForFinishedRuns(t, connection, readPTYSession(t, connection).Info.ID, 1)
+			original := before.Items.Runs[0]
+			archive, err := connection.ExportSession(ctx, protocol.ExportHistoryRequest{SessionKey: original.Key(), Format: protocol.ExportArchive})
+			if err != nil {
+				t.Fatal(err)
+			}
+			changed, err := session.NewDocument(protocol.ExportArchive, bytes.ReplaceAll(archive.Bytes(), []byte("input received"), []byte("imported reply")))
+			if err != nil {
+				t.Fatal(err)
+			}
+			choices, err := connection.PreviewImport(ctx, changed, before.Info.WorkspaceID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			restored, err := connection.ImportSession(ctx, choices.Current)
+			if err != nil {
+				t.Fatal(err)
+			}
+			current := readPTYSession(t, connection)
+			if _, ok := current.RunByID(original.ID); !ok || restored.HistoryID == original.HistoryID ||
+				!slices.ContainsFunc(current.Transcript(), func(block conversation.Block) bool {
+					return block.RunID == original.ID && block.Text == "imported reply"
+				}) {
+				t.Fatalf("replacement did not keep Run %q with the imported reply: %+v", original.ID, current.Transcript())
+			}
+			close(held.resume)
+			err = command.Wait()
+			if err == nil || output.Len() != 0 || !strings.Contains(warnings.String(), "session history changed") {
+				t.Fatalf("observed a replacement history: %v, stdout %q, stderr %q", err, output.String(), warnings.String())
+			}
+		})
 	}
 }
 

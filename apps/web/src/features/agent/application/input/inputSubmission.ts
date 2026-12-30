@@ -7,18 +7,8 @@ export type InputTarget =
   | { kind: "steer"; historyId: string; condition: string; runId: string };
 
 export type AgentInputSettlement =
-  | {
-      readonly status: "accepted";
-      readonly sessionId: string;
-      readonly runId: string;
-      readonly userItemId: string;
-    }
-  | {
-      readonly status: "retired";
-      readonly sessionId: string;
-      readonly runId: string;
-      readonly userItemId?: string;
-    }
+  | (RunAdmission & { readonly status: "accepted"; readonly userItemId: string })
+  | (RunAdmission & { readonly status: "retired" })
   | {
       readonly status: "unknown";
       readonly idempotencyKey: string;

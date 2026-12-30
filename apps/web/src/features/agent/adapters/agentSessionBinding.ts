@@ -283,7 +283,10 @@ export function bindAgentSession(
     const openingSettled = (idempotencyKey: string, admission: RunAdmission) => {
       store().withdrawOpeningCommand(sessionId, idempotencyKey);
       const id = openingMessageId(idempotencyKey);
-      if (admission.status === "retired") {
+      if (
+        admission.status === "retired" ||
+        admission.historyId !== store().sessions[sessionId]?.view.session?.historyId
+      ) {
         store().dropMessage(sessionId, id);
       } else if (admission.userItemId) {
         store().reconcileMessageIdentity(sessionId, id, admission.userItemId);

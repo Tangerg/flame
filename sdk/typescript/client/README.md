@@ -230,7 +230,8 @@ only for display. Wait for the command result or recover its receipt before
 acknowledging it.
 
 For a recorded Run command, `observation.admission` names the original
-Session, Run and optional user Item. Its status is `retired` when Runtime
+Session, history, Run and optional user Item. Check both `sessionId` and
+`historyId` before following the Run. Its status is `retired` when Runtime
 accepted the command and its history was later removed. A retry that needs
 the original result then raises `RunHistoryRemovedError` with that admission
 and receipt. Never send it again or attach it to a replacement Run.

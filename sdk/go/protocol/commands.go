@@ -190,37 +190,62 @@ type CommandLookup struct {
 	Retirement *Retirement      `json:"retirement,omitzero"`
 }
 
-// RunReferences remain available after the command body or history is gone.
-// Only the receipt from the original store, method and key proves admission.
-func (l CommandLookup) RunReferences(scope, method, key string) (sessionID, runID, itemID string, err error) {
+// RunAdmission identifies the committed target even when its history is gone.
+// A retained Run ID can appear in another history after a restore.
+type RunAdmission struct {
+	SessionKey
+	RunID      string
+	UserItemID string
+	Retired    bool
+}
+
+func (l CommandLookup) RunAdmission(scope, method, key string) (RunAdmission, error) {
 	if err := l.verify(scope, method, key, nil); err != nil {
-		return "", "", "", err
+		return RunAdmission{}, err
 	}
 	if l.Outcome != DecisionDone {
-		return "", "", "", l.unavailable()
+		return RunAdmission{}, l.unavailable()
 	}
-	receipt := l.Receipt
-	for _, ref := range receipt.Refs {
+	admission := RunAdmission{Retired: l.Body.State == BodyExpired}
+	for _, ref := range l.Receipt.Refs {
 		var dest *string
 		switch ref.Type {
 		case "Session":
-			dest = &sessionID
+			dest = &admission.SessionID
+		case "History":
+			dest = &admission.HistoryID
 		case "Run":
-			dest = &runID
+			dest = &admission.RunID
 		case "Item":
-			dest = &itemID
+			dest = &admission.UserItemID
 		default:
 			continue
 		}
 		if *dest != "" || ref.ID == "" {
-			return "", "", "", ErrInvalidResponse
+			return RunAdmission{}, ErrInvalidResponse
 		}
 		*dest = ref.ID
 	}
-	if ValidateSessionID(sessionID) != nil || ValidateRunID(runID) != nil || ((method == "runs.start" || method == "runs.steer") && ValidateItemID(itemID) != nil) {
-		return "", "", "", ErrInvalidResponse
+	if ValidateSessionID(admission.SessionID) != nil || admission.HistoryID == "" || ValidateRunID(admission.RunID) != nil {
+		return RunAdmission{}, ErrInvalidResponse
 	}
-	return sessionID, runID, itemID, nil
+	switch method {
+	case "runs.start", "runs.steer":
+		if admission.UserItemID == "" {
+			return RunAdmission{}, ErrInvalidResponse
+		}
+	case "runs.respond":
+	case "runs.cancel":
+		if admission.UserItemID != "" {
+			return RunAdmission{}, ErrInvalidResponse
+		}
+	default:
+		return RunAdmission{}, ErrInvalidResponse
+	}
+	if admission.UserItemID != "" && ValidateItemID(admission.UserItemID) != nil {
+		return RunAdmission{}, ErrInvalidResponse
+	}
+	return admission, nil
 }
 
 func (r Receipt) MatchesPlugin(binding InvocationTarget) bool {

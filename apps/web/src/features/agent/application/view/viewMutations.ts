@@ -112,6 +112,8 @@ export function projectLocalMessages(
   const local = previous?.messages.filter(({ localId }) => localId !== undefined) ?? [];
   if (!local.length && !unresolvedOpenings.length) return authoritative;
 
+  const historyId = authoritative.session?.historyId;
+  const sameHistory = previous?.session?.historyId === historyId;
   const published = new Set(authoritative.messages.map(({ id }) => id));
   const openings = new Map<string, string | null>();
   for (const [key, itemId] of publishedOpenings) {
@@ -120,28 +122,31 @@ export function projectLocalMessages(
   for (const { operation, idempotencyKey, admission } of recorded) {
     if (operation !== "start") continue;
     const id = openingMessageId(idempotencyKey);
-    if (admission.status === "retired") {
+    if (admission.status === "retired" || admission.historyId !== historyId) {
       openings.set(id, null);
     } else if (admission.userItemId) {
       openings.set(id, admission.userItemId);
     }
   }
 
-  const sameHistory = previous?.session?.historyId === authoritative.session?.historyId;
   // Only its receipt tells that an input just taken in is one still on its way from here.
   const known = new Set(previous?.messages.map(({ id }) => id));
   const sendingTo = new Set(
     local.map(({ steer }) => steer?.delivery === "pending" && !steer.receipt && steer.runId),
   );
   const isUnclaimed = ({ id, runId, steer }: Message) =>
-    steer !== undefined && runId === null && sendingTo.has(steer.runId) && !known.has(id);
+    sameHistory &&
+    steer !== undefined &&
+    runId === null &&
+    sendingTo.has(steer.runId) &&
+    !known.has(id);
   const rows = new Map<string, string | undefined>();
   const pending: Message[] = [];
   for (const message of local) {
     const opening = openings.get(message.id);
     if (opening === null) continue;
     const id = opening ?? message.id;
-    if (published.has(id)) {
+    if (sameHistory && published.has(id)) {
       rows.set(id, message.localId);
     } else if (message.steer) {
       const { delivery, receipt, application, runId } = message.steer;

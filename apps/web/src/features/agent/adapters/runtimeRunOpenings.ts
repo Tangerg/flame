@@ -2,6 +2,7 @@ import {
   createMutationSettler,
   openingKeyDigest,
   type SessionView,
+  type SessionKey,
   RunHistoryRemovedError,
   type RunAdmission,
   MutationLookupError,
@@ -27,10 +28,11 @@ export interface SentOpening {
   retry(): Promise<RunAdmission>;
 }
 
-export function acceptedOpening(sessionId: string, result: Started | Responded): RunAdmission {
+export function acceptedOpening(target: SessionKey, result: Started | Responded): RunAdmission {
   return {
     status: "accepted",
-    sessionId,
+    sessionId: target.sessionId,
+    historyId: target.historyId,
     runId: "runId" in result ? result.runId : result.rootRunId,
     userItemId: result.delivery?.userItemId,
   };
@@ -104,7 +106,7 @@ export class RuntimeRunOpenings {
   }
 
   #open<T extends Started | Responded>(
-    sessionId: string,
+    target: SessionKey,
     open: (signal: AbortSignal) => MutationPromise<T>,
     input?: DraftPart[],
     onSent?: (opening: SentOpening) => void,
@@ -114,7 +116,7 @@ export class RuntimeRunOpenings {
       onCommand?: (command: MutationPromise<T>) => void,
     ) =>
       acceptedOpening(
-        sessionId,
+        target,
         await this.#settler.settle(open, { parent: this.#connection.signal, onCommand }),
       );
     let sent: SentOpening | undefined;
@@ -123,7 +125,7 @@ export class RuntimeRunOpenings {
       void answer.promise.catch(() => {});
       sent = {
         idempotencyKey,
-        sessionId,
+        sessionId: target.sessionId,
         input,
         answered: answer.promise,
         retry: () =>
@@ -149,7 +151,7 @@ export class RuntimeRunOpenings {
       throw new Error("the Runtime was replaced while preparing the draft");
     }
     return this.#open(
-      target.sessionId,
+      target,
       (signal) => client.runs.start({ target, input }, signal),
       draft,
       onSent,
@@ -158,7 +160,7 @@ export class RuntimeRunOpenings {
 
   respond(request: RespondRunRequest) {
     const client = this.runtimeClient();
-    return this.#open(request.sessionId, (signal) => client.runs.respond(request, signal));
+    return this.#open(request, (signal) => client.runs.respond(request, signal));
   }
 
   /** Another store knows nothing of what was sent to this one. */

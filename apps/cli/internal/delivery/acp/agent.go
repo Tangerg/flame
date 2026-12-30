@@ -17,6 +17,8 @@ import (
 
 type Runtime interface {
 	runworkflow.Runtime
+	GetSession(context.Context, string) (conversation.View, error)
+	ReadSessionTranscript(context.Context, string) (conversation.View, error)
 	CreateSession(context.Context, string) (protocol.Session, error)
 	AcknowledgeEffects(context.Context, conversation.Session) error
 	ListSessions(context.Context, conversation.SessionQuery) (conversation.SessionPage, error)
@@ -178,6 +180,8 @@ func runtimeError(err error) error {
 	switch {
 	case errors.Is(err, conversation.ErrNotFound):
 		return &acp.Error{Code: acp.ErrorCodeResourceNotFound, Message: "resource not found"}
+	case errors.Is(err, protocol.ErrHistoryChanged):
+		return &acp.Error{Code: acp.ErrorCodeInvalidRequest, Message: "the session history changed"}
 	case errors.Is(err, conversation.ErrSessionBusy):
 		return &acp.Error{Code: acp.ErrorCodeInvalidRequest, Message: "session has pending work"}
 	case errors.Is(err, errQuestionRequiresFlame):

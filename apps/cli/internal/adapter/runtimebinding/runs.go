@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"time"
 
-	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
 	"github.com/Tangerg/flame/apps/cli/internal/application/journal"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
@@ -34,23 +33,22 @@ func (c *Connection) PrepareStart(ctx context.Context, destination authoring.Des
 
 // admission still finds a Run that has been removed. An answer about another
 // Run than the expected one proves nothing.
-func (c *Connection) admission(method string, expected runworkflow.Admission, send func(context.Context, protocol.CommandOptions) (runworkflow.Admission, error)) mutation.Delivery[runworkflow.Admission] {
-	return c.delivery(send, func(record protocol.CommandLookup, scope, key string) (runworkflow.Admission, error) {
-		sessionID, runID, itemID, err := record.RunReferences(scope, method, key)
-		removed := record.Body != nil && record.Body.State == protocol.BodyExpired
-		return runworkflow.Admission{SessionID: sessionID, RootRunID: runID, UserItemID: itemID, Retired: removed}, err
-	}).Reading(func(found runworkflow.Admission) (runworkflow.Admission, error) {
-		if expected.SessionID != "" && found.SessionID != expected.SessionID || expected.RootRunID != "" && found.RootRunID != expected.RootRunID {
-			return runworkflow.Admission{}, runtimeContractViolation("%s answered for another run", method)
+func (c *Connection) admission(method string, expected protocol.SessionKey, rootID string, send func(context.Context, protocol.CommandOptions) (protocol.RunAdmission, error)) mutation.Delivery[protocol.RunAdmission] {
+	return c.delivery(send, func(record protocol.CommandLookup, scope, key string) (protocol.RunAdmission, error) {
+		return record.RunAdmission(scope, method, key)
+	}).Reading(func(found protocol.RunAdmission) (protocol.RunAdmission, error) {
+		if found.HistoryID == "" || expected.SessionID != "" && found.SessionKey != expected || rootID != "" && found.RunID != rootID {
+			return protocol.RunAdmission{}, runtimeContractViolation("%s answered for another run", method)
 		}
 		return found, nil
 	})
 }
 
-func (c *Connection) StartRun(input authoring.StartRun) mutation.Delivery[runworkflow.Admission] {
-	return c.admission("runs.start", runworkflow.Admission{SessionID: input.Target.SessionID}, func(ctx context.Context, options protocol.CommandOptions) (runworkflow.Admission, error) {
+func (c *Connection) StartRun(input authoring.StartRun) mutation.Delivery[protocol.RunAdmission] {
+	expected := protocol.SessionKey{SessionID: input.Target.SessionID, HistoryID: input.Target.HistoryID}
+	return c.admission("runs.start", expected, "", func(ctx context.Context, options protocol.CommandOptions) (protocol.RunAdmission, error) {
 		if err := errors.Join(input.Validate(), c.requireInputCapabilities(input.Input)); err != nil {
-			return runworkflow.Admission{}, err
+			return protocol.RunAdmission{}, err
 		}
 		settings := input.Options
 		opts := protocol.RunOptions{RunSettings: protocol.RunSettings{GenerationParams: settings.Generation}}
@@ -62,24 +60,25 @@ func (c *Connection) StartRun(input authoring.StartRun) mutation.Delivery[runwor
 		}
 		started, err := c.client.StartRun(ctx, protocol.StartRunRequest{Target: input.Target, Input: input.Input, Options: &opts}, options)
 		if err != nil {
-			return runworkflow.Admission{}, err
+			return protocol.RunAdmission{}, err
 		}
-		return runworkflow.Admission{SessionID: started.SessionID, RootRunID: started.RunID, UserItemID: started.UserItemID}, nil
+		return protocol.RunAdmission{SessionKey: started.SessionKey, RunID: started.RunID, UserItemID: started.UserItemID}, nil
 	})
 }
 
-func (c *Connection) SteerRun(input authoring.SteerRun) mutation.Delivery[runworkflow.Admission] {
-	return c.admission("runs.steer", runworkflow.Admission{SessionID: input.SessionID, RootRunID: input.RunID}, func(ctx context.Context, options protocol.CommandOptions) (runworkflow.Admission, error) {
+func (c *Connection) SteerRun(input authoring.SteerRun) mutation.Delivery[protocol.RunAdmission] {
+	key := protocol.SessionKey{SessionID: input.SessionID, HistoryID: input.HistoryID}
+	return c.admission("runs.steer", key, input.RunID, func(ctx context.Context, options protocol.CommandOptions) (protocol.RunAdmission, error) {
 		if err := errors.Join(input.Validate(), c.requireInputCapabilities(input.Input)); err != nil {
-			return runworkflow.Admission{}, err
+			return protocol.RunAdmission{}, err
 		}
 		delivery, err := c.client.SteerRun(ctx, protocol.SteerRunRequest{
-			SessionKey: protocol.SessionKey{SessionID: input.SessionID, HistoryID: input.HistoryID}, RootRunID: input.RunID, Condition: input.Condition, Input: input.Input,
+			SessionKey: key, RootRunID: input.RunID, Condition: input.Condition, Input: input.Input,
 		}, options)
 		if err != nil {
-			return runworkflow.Admission{}, err
+			return protocol.RunAdmission{}, err
 		}
-		return runworkflow.Admission{SessionID: input.SessionID, RootRunID: delivery.RootRunID, UserItemID: delivery.UserItemID}, nil
+		return protocol.RunAdmission{SessionKey: key, RunID: delivery.RootRunID, UserItemID: delivery.UserItemID}, nil
 	})
 }
 

@@ -57,6 +57,7 @@ export function steerRunningTurn(
         const submission = open();
         const settlement = observeSteer(agentAccess, owner, sessionId, {
           runId,
+          historyId,
           input: prepared,
           submission,
         });
@@ -110,6 +111,7 @@ export function restoreUnresolvedSteers(
 type Steer =
   | AgentUnresolvedSteer
   | {
+      historyId: string;
       runId: string;
       input: DraftPart[];
       submission: AgentSteerSubmission;
@@ -121,7 +123,7 @@ function observeSteer(
   sessionId: string,
   steer: Steer,
 ): Promise<AgentInputSettlement> | null {
-  const { runId } = steer;
+  const { runId, historyId } = steer;
   const { view } = agentAccess;
   const { idempotencyKey } = "submission" in steer ? steer.submission : steer;
   const localId = steerMessageId(idempotencyKey);
@@ -166,9 +168,13 @@ function observeSteer(
       view.appendRetiredSteer(sessionId, { runId, userItemId, input: prepared });
       return admission;
     }
+    const current = view.getSession(sessionId)?.view;
+    if (current?.session?.historyId !== admission.historyId) {
+      view.dropMessage(sessionId, localId);
+      return admission;
+    }
     const received = { runId, receipt: "accepted" as const };
-    const messages = view.getSession(sessionId)?.view.messages;
-    if (messages && !messages.some(({ id }) => id === localId || id === userItemId)) {
+    if (!current.messages.some(({ id }) => id === localId || id === userItemId)) {
       view.appendSteerInput(sessionId, userItemId, prepared, received);
     } else {
       view.reconcileMessageIdentity(sessionId, localId, userItemId, received);
@@ -185,7 +191,7 @@ function observeSteer(
       const submission = open();
       return submission.then(
         ({ userItemId }) => {
-          const accepted = settle({ status: "accepted", sessionId, runId, userItemId });
+          const accepted = settle({ status: "accepted", sessionId, historyId, runId, userItemId });
           if (owner.isCurrent()) synchronize();
           return accepted;
         },

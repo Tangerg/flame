@@ -72,9 +72,9 @@ func TestRollbackRecoveryUsesTheOriginalReceiptAfterMoreRuns(t *testing.T) {
 	}
 	startRun := func(prompt string) string {
 		t.Helper()
-		runID := startTestRun(t, ctx, connection, testStartRequest(t, connection, created.ID, prompt))
-		awaitRunBoundary(t, ctx, connection, created.ID, runID)
-		return runID
+		admitted := startTestRun(t, ctx, connection, testStartRequest(t, connection, created.ID, prompt))
+		awaitRunBoundary(t, ctx, connection, admitted)
+		return admitted.RunID
 	}
 	kept := startRun("Keep this prompt.")
 	const droppedInput = "Recover this prompt from the original receipt."

@@ -38,10 +38,11 @@ func (c *Client) StartCaptured(ctx context.Context, options protocol.CommandOpti
 		}
 		sessionID, runID = ack.SessionID, ack.RunID
 	default:
-		sessionID, runID, _, err = lookup.RunReferences(options.IdempotencyNamespace, "runs.start", key)
+		admission, err := lookup.RunAdmission(options.IdempotencyNamespace, "runs.start", key)
 		if err != nil {
 			return result, err
 		}
+		sessionID, runID = admission.SessionID, admission.RunID
 	}
 	result.SessionID, err = identity.ParseSession(sessionID)
 	if err != nil {

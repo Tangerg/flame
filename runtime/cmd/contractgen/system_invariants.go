@@ -91,6 +91,10 @@ func systemInvariants() []invariantEntry {
 		Why:        "A recorded refusal settles the key. An unrecorded refusal only describes this attempt. A processing timeout or lost acknowledgement leaves the original command unresolved.",
 		Boundaries: []string{"content.stage", "commands.get", "commands.retire"},
 	}, {
+		Key:        "run_receipts_identify_the_admitted_history",
+		Why:        "Run command receipts retain the Session, History, Run and any admitted input Item even after removal. Restoring the same IDs in a new history cannot transfer an earlier admission.",
+		Boundaries: []string{"runs.start", "runs.steer", "runs.respond", "runs.cancel", "commands.get", boundarySessionsImport, boundarySessionsRollback},
+	}, {
 		Key:        "receipt_verification_is_independent_of_disclosure",
 		Why:        "The original provider alone can prove a dispatched command. A withdrawn installation or a host checking another component can attest the decision without obtaining its body or permission to dispatch.",
 		Boundaries: []string{"commands.get", "plugins.call", "plugins.stream"},

@@ -85,8 +85,10 @@ identity or reporting an unknown acknowledgement for a local encoding failure.
 `StartRun`, `RespondRun` and `SteerRun` return an admission. Use
 `GetCommand` after a lost response. `CommandLookup.Result[T]` verifies
 the scope, method and key before decoding the original typed value.
-`RunReferences` can still identify an admitted Run if the result expired.
-Check the current history before reattaching. `WatchSession` acknowledges with
+`CommandLookup.RunAdmission` reads the original Session key, Run ID and
+any input Item ID even if the result expired. A retired Run can no longer be
+followed. Check the original Session key on each new watch because an
+import can reuse a Run ID. `WatchSession` acknowledges with
 the Session view and then sends its changes. Apply each change with
 `SessionView.Apply`. Open a new watch after a lost stream or a changed history.
 Before delivering a snapshot, page or change, the client checks that each

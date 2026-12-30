@@ -80,6 +80,7 @@ export interface AgentSteerSubmission extends Promise<Delivery> {
 
 export interface AgentUnresolvedSteer {
   idempotencyKey: string;
+  historyId: string;
   runId: string;
   input: DraftPart[];
   retry(): AgentSteerSubmission;
