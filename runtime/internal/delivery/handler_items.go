@@ -263,6 +263,9 @@ func sequenceOrderFromWire(order protocol.ItemOrder) (transcript.SequenceOrder, 
 }
 
 func wireItemScopeError(err error) error {
+	if errors.Is(err, transcript.ErrNotRoot) {
+		return protocol.ErrInvalidParams
+	}
 	if errors.Is(err, session.ErrNotFound) {
 		return protocol.ErrNotFound
 	}

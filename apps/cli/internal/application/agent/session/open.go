@@ -8,9 +8,13 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-type runtime interface {
-	CreateSession(context.Context, string) (protocol.Session, error)
+type Observer interface {
 	ObserveSession(context.Context, string) (conversation.Observation, error)
+}
+
+type runtime interface {
+	Observer
+	CreateSession(context.Context, string) (protocol.Session, error)
 }
 
 func Open(ctx context.Context, rt runtime, id, workspace string) (conversation.Observation, error) {

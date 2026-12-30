@@ -108,9 +108,9 @@ func loseReplies(t *testing.T, endpoint string, lost func(*http.Request) bool) s
 	})
 }
 
-func awaitRunBoundary(t *testing.T, ctx context.Context, c *Connection, admitted protocol.RunAdmission) conversation.View {
+func awaitRunBoundary(t *testing.T, ctx context.Context, c *Connection, admitted protocol.RunAdmission) *conversation.RunView {
 	t.Helper()
-	follower := runworkflow.Follow{Source: c, Admission: admitted, Update: func(conversation.SessionUpdate) error { return nil }}
+	follower := runworkflow.Follow{Source: c, Admission: admitted, Update: func(conversation.RunUpdate) error { return nil }}
 	snapshot, err := follower.UntilBoundary(ctx)
 	if err != nil {
 		t.Fatal(err)

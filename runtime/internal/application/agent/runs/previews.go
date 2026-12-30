@@ -25,13 +25,14 @@ const (
 )
 
 type Preview struct {
-	ID      string
-	RunID   identity.RunID
-	ItemID  identity.ItemID
-	Channel PreviewChannel
-	Offset  uint64
-	Text    string
-	End     PreviewEnd
+	ID        string
+	RunID     identity.RunID
+	RootRunID identity.RunID
+	ItemID    identity.ItemID
+	Channel   PreviewChannel
+	Offset    uint64
+	Text      string
+	End       PreviewEnd
 }
 
 type previewFeed struct {
@@ -45,7 +46,6 @@ type sessionPreviews struct {
 }
 type livePreview struct {
 	position Preview
-	child    bool
 	prefix   []byte
 }
 
@@ -53,11 +53,12 @@ type livePreview struct {
 // stall execution nor lose a contiguous preview just because a provider
 // split a small reply into many one-character deltas.
 type PreviewReader struct {
-	feed     *previewFeed
-	next     map[string]uint64
-	children bool
-	ready    chan struct{}
-	queue    []queuedPreview
+	feed      *previewFeed
+	next      map[string]uint64
+	rootRunID identity.RunID
+	children  bool
+	ready     chan struct{}
+	queue     []queuedPreview
 }
 
 type queuedPreview struct {
@@ -101,9 +102,9 @@ func (f *previewFeed) pruneLocked(id identity.SessionID) {
 	}
 }
 
-func (s *Segments) ObservePreviews(ctx context.Context, id identity.SessionID, children bool) (*PreviewReader, func()) {
+func (s *Segments) ObservePreviews(ctx context.Context, id identity.SessionID, rootRunID identity.RunID, children bool) (*PreviewReader, func()) {
 	feed := &s.publications.previews
-	reader := &PreviewReader{feed: feed, next: make(map[string]uint64), children: children, ready: make(chan struct{}, 1)}
+	reader := &PreviewReader{feed: feed, next: make(map[string]uint64), rootRunID: rootRunID, children: children, ready: make(chan struct{}, 1)}
 	feed.mu.Lock()
 	session := feed.sessionLocked(id)
 	session.readers[reader] = struct{}{}
@@ -115,7 +116,7 @@ func (s *Segments) ObservePreviews(ctx context.Context, id identity.SessionID, c
 		}
 		part := p.position
 		part.Text, part.Offset = string(p.prefix), 0
-		reader.offerLocked(p.child, part)
+		reader.offerLocked(part)
 	}
 	feed.mu.Unlock()
 	remove := func() {
@@ -140,14 +141,14 @@ type previewText struct {
 	text    string
 }
 
-func (f *previewFeed) publish(id identity.SessionID, runID identity.RunID, child bool, delta previewText) {
+func (f *previewFeed) publish(id identity.SessionID, rootRunID, runID identity.RunID, delta previewText) {
 	text := delta.text
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	session := f.sessionLocked(id)
 	p := session.active[delta.item]
 	if p == nil {
-		p = &livePreview{position: Preview{ID: rand.Text(), RunID: runID, ItemID: delta.item, Channel: delta.channel}, child: child}
+		p = &livePreview{position: Preview{ID: rand.Text(), RunID: runID, RootRunID: rootRunID, ItemID: delta.item, Channel: delta.channel}}
 		session.active[delta.item] = p
 	}
 	part := p.position
@@ -163,7 +164,7 @@ func (f *previewFeed) publish(id identity.SessionID, runID identity.RunID, child
 		p.prefix = nil
 	}
 	for r := range session.readers {
-		r.offerLocked(child, part)
+		r.offerLocked(part)
 	}
 }
 
@@ -190,6 +191,7 @@ func (f *previewFeed) discard(id identity.SessionID, runID identity.RunID) {
 	}
 	f.pruneLocked(id)
 }
+
 func (s *sessionPreviews) endLocked(id identity.ItemID, reason PreviewEnd) {
 	p := s.active[id]
 	if p == nil {
@@ -199,12 +201,12 @@ func (s *sessionPreviews) endLocked(id identity.ItemID, reason PreviewEnd) {
 	last := p.position
 	last.End = reason
 	for reader := range s.readers {
-		reader.offerLocked(p.child, last)
+		reader.offerLocked(last)
 	}
 }
 
-func (r *PreviewReader) offerLocked(child bool, part Preview) {
-	if child && !r.children {
+func (r *PreviewReader) offerLocked(part Preview) {
+	if !r.rootRunID.IsZero() && r.rootRunID != part.RootRunID || !r.children && part.RunID != part.RootRunID {
 		return
 	}
 	if part.End != "" {

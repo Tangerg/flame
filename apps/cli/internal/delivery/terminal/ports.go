@@ -45,6 +45,7 @@ type CatalogChanges interface {
 }
 
 type Sessions interface {
+	session.Observer
 	session.Catalog
 	GetSession(context.Context, string) (conversation.View, error)
 	ReadSessionCard(context.Context, string) (protocol.SessionCard, error)
@@ -67,6 +68,7 @@ type Shells interface {
 
 type Runs interface {
 	runworkflow.Lifecycle
+
 	// NewCommand identifies a change that the workbench keeps until its end is
 	// known. The others are kept in the Journal.
 	NewCommand() mutation.Command

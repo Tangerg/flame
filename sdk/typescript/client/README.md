@@ -90,6 +90,10 @@ acknowledgement, notifications and refusals against the dispatched request.
   `client.maximumPageSize` for the largest page advertised by the supplied
   capabilities. Without them, leave the size to Runtime. Treat views, pages and
   changes as immutable because unchanged records and arrays are shared.
+  For a single turn, pass `rootRunId` to `sessions.snapshot` or `sessions.watch`.
+  It scopes history, queued inputs and previews. Continue with that `runId` and
+  the same `includeChildren` in `items.list`. Session information, active and
+  last Run trees and open requests still describe the whole Session.
   The client checks the Session and history of every Item, Run and request
   before delivering a snapshot, page or change. A mismatch raises
   `RpcProtocolError`.

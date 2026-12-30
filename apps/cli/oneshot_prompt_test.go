@@ -224,6 +224,43 @@ func TestOneShotRunStaysWithTheAdmittedHistory(t *testing.T) {
 	}
 }
 
+func TestOneShotOutputBelongsToTheAdmittedTurn(t *testing.T) {
+	provider := httptest.NewServer(http.HandlerFunc(runtimefixture.ServeInteractiveModel))
+	t.Cleanup(provider.Close)
+	hosted := startTestRuntime(t, provider.URL)
+	connection := observePTYRuntime(t, hosted.remote)
+	held := breakConnection(t, &hosted).pause("sessions.watch")
+	binary := standaloneBinary(t)
+	env := terminalTestEnvironment(t, map[string]string{"FLAME_CLI_RUNTIME_ENDPOINT": hosted.remote.Endpoint, "FLAME_RUNTIME_TOKEN": hosted.remote.Token})
+	command := exec.CommandContext(t.Context(), binary, "run", "first answer")
+	command.Dir = hosted.workspace
+	command.Env = env
+	var out, diagnostics bytes.Buffer
+	command.Stdout, command.Stderr = &out, &diagnostics
+	if err := command.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if command.ProcessState == nil {
+			_ = command.Wait()
+		}
+	})
+	waitForHeldRequest(t, held)
+	first := waitForFinishedRuns(t, connection, readPTYSession(t, connection).Info.ID, 1)
+	later := runTestBinary(t, binary, env, "run", "--session", first.Info.ID, "exercise a long session plan")
+	close(held.resume)
+	if err := command.Wait(); err != nil {
+		t.Fatalf("original command: %v\n%s", err, diagnostics.String())
+	}
+	const step = "Collect the evidence"
+	if !bytes.Contains(later, []byte(step)) {
+		t.Fatalf("later command did not publish its plan: %s", later)
+	}
+	if !strings.Contains(out.String(), "input received") || strings.Contains(out.String(), step) {
+		t.Fatalf("original command output: %s", out.String())
+	}
+}
+
 func TestScriptLearnsWhyACommandFailed(t *testing.T) {
 	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)

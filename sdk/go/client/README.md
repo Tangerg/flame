@@ -95,6 +95,11 @@ Before delivering a snapshot, page or change, the client checks that each
 Item, Run and request belongs to the same Session and history. A mismatch
 returns an error matching `protocol.ErrInvalidResponse`.
 
+Set `RootRunID` on `GetSessionSnapshotRequest` for a snapshot or watch of one
+turn's history, queued inputs and previews. Pass it as `RunID` to `ListItems`
+with the same `IncludeChildren` for earlier pages. Session information, active
+and last Run trees and open requests still describe the whole Session.
+
 `CancelRun` returns the outcome of a Run that ends within `WaitMs`. A reply of
 `requested` leaves the stop in force. Follow the Run to its end.
 

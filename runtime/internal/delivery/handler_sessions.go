@@ -100,11 +100,15 @@ func (h *handler) viewReader(in protocol.GetSessionSnapshotRequest) (*viewReader
 	if err != nil {
 		return nil, err
 	}
+	root, err := wireIdentity("rootRunId", in.RootRunID, identity.ParseOptionalRun)
+	if err != nil {
+		return nil, err
+	}
 	window, err := h.itemWindow(in.ItemLimit, in.ItemBytes)
 	if err != nil {
 		return nil, err
 	}
-	return &viewReader{sessionID: id, children: includeChildren(in.IncludeChildren), window: window}, nil
+	return &viewReader{sessionID: id, rootRunID: root, children: includeChildren(in.IncludeChildren), window: window}, nil
 }
 
 func (r *viewReader) read(ctx context.Context) (*protocol.SessionView, error) {
@@ -113,7 +117,7 @@ func (r *viewReader) read(ctx context.Context) (*protocol.SessionView, error) {
 	// the opening page can stop at the first item that does not fit.
 	page, extra := r.window, r.window
 	read, err := s.Queries.View(ctx, sessions.ViewRequest{
-		SessionID: r.sessionID, IncludeChildren: r.children, Since: r.position,
+		SessionID: r.sessionID, RootRunID: r.rootRunID, IncludeChildren: r.children, Since: r.position,
 		Limit: page.limit, Consume: page.consume(ctx),
 		Include: func(row sessions.ItemRecord) error { return extra.add(ctx, row) },
 	})

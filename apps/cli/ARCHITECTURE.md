@@ -107,9 +107,12 @@ after a disconnect. Execution can continue while observation is disconnected.
 
 Command output and ACP prompts follow the Session history and root from the
 Start admission, including after a lost reply. Check that history on every
-watch opening. A stop targets the same admission. Command output reads the full
-transcript when the first page does not hold the whole Run. The
-[terminal](internal/delivery/terminal/session_watch.go) opens the selected
+watch opening. A stop targets the same admission. The binding passes the root
+to `sessions.watch` and continues its cursor through `items.list` for the
+rest of that turn. All renderers read the same Run tree, with requests only
+while it is active and the Session plan only while it is the latest turn.
+
+The [terminal](internal/delivery/terminal/session_watch.go) opens the selected
 Session with `sessions.watch` and keeps that watch through idle periods,
 reviews and new Runs. A catalog notification refreshes lists and previews.
 The attached conversation advances only through its watch and earlier pages.

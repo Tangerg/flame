@@ -116,9 +116,8 @@ func testSteerReceiptAtModelBoundary(t *testing.T, mode protocol.ApprovalMode, r
 	if mode == protocol.ApprovalModeSafe {
 		mark("first provider released; waiting for approval stream")
 		waiting := awaitRunBoundary(t, ctx, connection, admitted)
-		root, active := waiting.ActiveRun()
-		if !active || root.Status != protocol.RunStatusWaiting || len(waiting.Interrupts) != 1 ||
-			slices.ContainsFunc(waiting.Transcript(), findReceiptItem) {
+		if waiting.Root.ID != runID || waiting.Root.Status != protocol.RunStatusWaiting || len(waiting.Interrupts) != 1 ||
+			slices.ContainsFunc(waiting.Transcript, findReceiptItem) {
 			t.Fatalf("accepted steer crossed the model boundary before approval: %+v", waiting)
 		}
 		mark("waiting snapshot validated; response requested")

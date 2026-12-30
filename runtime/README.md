@@ -517,6 +517,14 @@ Session and history IDs from `info.card.session`. Continue `items.next` with
 `items.list` in descending order and the original `includeChildren` choice.
 `itemLimit` and `itemBytes` bound a page.
 
+To follow one turn, pass its `rootRunId` to `sessions.snapshot` or
+`sessions.watch`. History, queued inputs and previews then cover that Run
+and, by default, its descendants. Pass `includeChildren: false` for the root's
+own items and previews. Continue the cursor with that root as `items.list`'s
+`runId` and the same `includeChildren`. The Session's `info`, active and last
+Run trees and open requests stay current. Items needed to answer a request
+can appear outside the selected history.
+
 `sessions.watch` acknowledges with the same view and then sends what changes.
 A change has the complete `info` and `requests` and every item, Run and input
 that is new or was revised. History grows until a reset. Pages and changes

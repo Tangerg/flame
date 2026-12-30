@@ -2,7 +2,6 @@ package cmd
 
 import (
 	"encoding/json/jsontext"
-	"fmt"
 	"io"
 	"slices"
 	"time"
@@ -14,18 +13,15 @@ import (
 )
 
 type ndjsonRenderer struct {
-	out    io.Writer
-	err    error
-	rootID string
-	roots  map[string]string
+	out io.Writer
+	err error
 }
 
 func newNDJSONRenderer(w io.Writer) *ndjsonRenderer {
 	return &ndjsonRenderer{out: w}
 }
 
-func (n *ndjsonRenderer) Begin(opened protocol.RunAdmission, _ authoring.RunOptions) error {
-	n.rootID = opened.RunID
+func (n *ndjsonRenderer) Begin(protocol.RunAdmission, authoring.RunOptions) error {
 	return n.err
 }
 
@@ -147,8 +143,8 @@ type workJSON struct {
 	Usage         *protocol.UsageSummary `json:"usage,omitzero"`
 }
 
-func (n *ndjsonRenderer) Update(update conversation.SessionUpdate) error {
-	if update.Preview != nil && n.roots[update.Preview.RunID] == n.rootID {
+func (n *ndjsonRenderer) Update(update conversation.RunUpdate) error {
+	if update.Preview != nil {
 		n.err = writeJSONLine(n.out, eventRecord{Type: recordPreview, Preview: update.Preview})
 		return n.err
 	}
@@ -163,33 +159,23 @@ func (n *ndjsonRenderer) Update(update conversation.SessionUpdate) error {
 	if n.err != nil {
 		return n.err
 	}
-	target, err := resolveSnapshotRun(snapshot, n.rootID)
-	if err != nil {
-		n.err = fmt.Errorf("render NDJSON snapshot: %w", err)
-		return n.err
-	}
-	n.roots = snapshot.Roots()
+	target := *snapshot.Root
+
 	frame := eventRecord{
 		Type: recordRunSnapshot, RunID: target.ID, SessionID: target.SessionID, HistoryID: target.HistoryID,
 		Status:   string(target.Status),
 		Stopping: target.Stopping, Recovering: target.Recovering, workJSON: encodeWork(target),
-		Transcript: make([]blockFrame, 0, len(snapshot.Items.Data)),
-		Runs:       make([]runJSONFrame, 0, len(snapshot.Items.Runs)),
+		Transcript: make([]blockFrame, 0, len(snapshot.Transcript)),
+		Runs:       make([]runJSONFrame, 0, len(snapshot.Runs)),
 	}
-	for _, run := range snapshot.Items.Runs {
-		if run.RootRunID == target.ID {
-			frame.Runs = append(frame.Runs, encodeRun(run))
-		}
+	for _, run := range snapshot.Runs {
+		frame.Runs = append(frame.Runs, encodeRun(*run))
 	}
-	for _, block := range snapshot.Transcript() {
-		if n.roots[block.RunID] == n.rootID {
-			frame.Transcript = append(frame.Transcript, *encodeBlock(block))
-		}
+	for _, block := range snapshot.Transcript {
+		frame.Transcript = append(frame.Transcript, *encodeBlock(block))
 	}
-	if latest, ok := snapshot.LatestRun(); ok && latest.ID == target.ID {
-		if snapshot.Info.Current.Plan != nil {
-			frame.PlanVersion, frame.Plan = snapshot.Info.Current.Plan.Version, encodePlan(snapshot.Info.Current.Plan.Steps)
-		}
+	if snapshot.Plan != nil {
+		frame.PlanVersion, frame.Plan = snapshot.Plan.Version, encodePlan(snapshot.Plan.Steps)
 	}
 	if target.Status == protocol.RunStatusWaiting {
 		frame.Interrupts = encodeInterrupts(snapshot.Interrupts)

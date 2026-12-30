@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Flame Runtime Protocol wire types",
-  "protocolVersion": "flame.rpc.e6ed108f6912f4310e47859dbccbf47b0d4f4836437f3803c92316bb6de10b3d",
+  "protocolVersion": "flame.rpc.58080c5e67dfdd80751ed53d200522b0497cbd243dbbf588a91d9660dd03123a",
   "$defs": {
     "AccessMode": {
       "type": "string",
@@ -4168,6 +4168,12 @@
         "itemLimit": {
           "type": "integer",
           "minimum": 1
+        },
+        "rootRunId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "sessionId": {
           "type": "string",
@@ -17342,6 +17348,12 @@
         },
         "previews": {
           "type": "boolean"
+        },
+        "rootRunId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "sessionId": {
           "type": "string",

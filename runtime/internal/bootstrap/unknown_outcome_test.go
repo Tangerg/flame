@@ -218,3 +218,28 @@ func TestCrashDuringACommandHoldsItsSession(t *testing.T) {
 		t.Fatalf("next Run = %s", generatedJSON(t, outcome))
 	}
 }
+
+func TestEarlierRunKeepsTheSessionHoldOutsideItsHistory(t *testing.T) {
+	f := openCallingRuntime(t, approval.ModeYolo)
+	earlier := f.start()
+	if result := earlier.end(); result.Kind != runoutcome.Completed {
+		t.Fatalf("first turn: %v", result)
+	}
+	f.connectServer(answerCalls(t, func(http.ResponseWriter, *http.Request) { panic(http.ErrAbortHandler) }))
+	if result := f.start().end(); result.Kind != runoutcome.Lost {
+		t.Fatalf("interrupted call: %v", result)
+	}
+	effect := f.heldBy(f.session.ID)
+	view, err := f.api.query[*protocol.SessionView](t.Context(), "sessions.snapshot", protocol.GetSessionSnapshotRequest{
+		SessionID: f.session.ID, RootRunID: earlier.id, ItemLimit: new(1),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(view.Info.Current.Unresolved) != 1 || view.Info.Current.Unresolved[0].ID != effect.ID || view.Info.Current.Start.Allowed() {
+		t.Fatal("the earlier view hid the unresolved action")
+	}
+	if view.Items.NextCursor == "" || len(view.Items.Data) != 1 || view.Items.Data[0].RunID != earlier.id {
+		t.Fatalf("first page of earlier turn contains %d items, want only its latest item", len(view.Items.Data))
+	}
+}

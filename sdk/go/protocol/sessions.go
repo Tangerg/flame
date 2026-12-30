@@ -60,7 +60,10 @@ type GetSessionRequest struct {
 }
 
 type GetSessionSnapshotRequest struct {
-	SessionID       string `json:"sessionId"`
+	SessionID string `json:"sessionId"`
+	// RootRunID selects the tree for history and previews. Session information
+	// and open requests remain complete. Pass this ID as RunID to ListItems.
+	RootRunID       string `json:"rootRunId,omitempty"`
 	IncludeChildren *bool  `json:"includeChildren,omitzero"`
 	ItemLimit       *int   `json:"itemLimit,omitzero"`
 	ItemReadWindow

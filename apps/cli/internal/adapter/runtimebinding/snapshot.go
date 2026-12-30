@@ -23,14 +23,14 @@ func (c *Connection) ReadSessionTranscript(ctx context.Context, id string) (conv
 	if err != nil {
 		return conversation.View{}, err
 	}
-	return c.LoadHistory(ctx, view)
+	return c.loadHistory(ctx, view, "")
 }
 
-func (c *Connection) LoadHistory(ctx context.Context, view conversation.View) (conversation.View, error) {
+func (c *Connection) loadHistory(ctx context.Context, view conversation.View, runID string) (conversation.View, error) {
 	pages := pagination.FromCursor(view.Items.NextCursor)
 	var earlier []conversation.HistoryPage
 	for pages.Cursor() != "" {
-		page, err := c.earlierPage(ctx, view.Info.Key(), &pages, &c.discovery.Limits.PageSize)
+		page, err := c.earlierPage(ctx, view.Info.Key(), runID, &pages, &c.discovery.Limits.PageSize)
 		if err != nil {
 			return conversation.View{}, err
 		}
@@ -41,12 +41,12 @@ func (c *Connection) LoadHistory(ctx context.Context, view conversation.View) (c
 
 func (c *Connection) ReadEarlier(ctx context.Context, key protocol.SessionKey, cursor string) (conversation.HistoryPage, error) {
 	pages := pagination.FromCursor(cursor)
-	return c.earlierPage(ctx, key, &pages, nil)
+	return c.earlierPage(ctx, key, "", &pages, nil)
 }
 
-func (c *Connection) earlierPage(ctx context.Context, key protocol.SessionKey, pages *pagination.Traversal, limit *int) (conversation.HistoryPage, error) {
+func (c *Connection) earlierPage(ctx context.Context, key protocol.SessionKey, runID string, pages *pagination.Traversal, limit *int) (conversation.HistoryPage, error) {
 	page, err := c.readItemPage(ctx, protocol.ListItemsRequest{
-		SessionKey: key, Order: protocol.ItemOrderDesc,
+		SessionKey: key, RunID: runID, Order: protocol.ItemOrderDesc,
 		PageQuery: protocol.PageQuery{Cursor: pages.Cursor(), Limit: limit},
 	}, pages)
 	if err != nil {
@@ -100,13 +100,28 @@ func (c *Connection) bindItems(ctx context.Context, items []protocol.Item) (conv
 }
 
 func (c *Connection) ObserveSession(ctx context.Context, id string) (conversation.Observation, error) {
+	return c.observe(ctx, protocol.GetSessionSnapshotRequest{SessionID: id}, "")
+}
+
+func (c *Connection) ObserveRun(ctx context.Context, admitted protocol.RunAdmission) (conversation.Observation, error) {
+	return c.observe(ctx, protocol.GetSessionSnapshotRequest{SessionID: admitted.SessionID, RootRunID: admitted.RunID}, admitted.HistoryID)
+}
+
+func (c *Connection) observe(ctx context.Context, request protocol.GetSessionSnapshotRequest, historyID string) (conversation.Observation, error) {
 	streamCtx, cancel := context.WithCancel(ctx)
-	source, events, err := c.client.WatchSession(streamCtx, protocol.WatchSessionRequest{GetSessionSnapshotRequest: protocol.GetSessionSnapshotRequest{SessionID: id}})
+	source, events, err := c.client.WatchSession(streamCtx, protocol.WatchSessionRequest{GetSessionSnapshotRequest: request})
 	if err != nil {
 		cancel()
 		return conversation.Observation{}, classifyError(err)
 	}
+	if request.RootRunID != "" && source.Info.HistoryID != historyID {
+		cancel()
+		return conversation.Observation{}, fmt.Errorf("session history changed while following run %s: %w", request.RootRunID, protocol.ErrHistoryChanged)
+	}
 	view, err := c.openView(streamCtx, source)
+	if err == nil && request.RootRunID != "" {
+		view, err = c.loadHistory(streamCtx, view, request.RootRunID)
+	}
 	if err != nil {
 		cancel()
 		return conversation.Observation{}, err

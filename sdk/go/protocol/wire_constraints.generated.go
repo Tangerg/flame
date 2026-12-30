@@ -227,6 +227,13 @@ func (g GetSessionSnapshotRequest) validateWire(object wireObject) []FieldError 
 		identifier("sessionId", g.SessionID),
 		maxLength("sessionId", g.SessionID, 256),
 	)
+	if object.present("rootRunId") {
+		violations.add(
+			nonEmptyText("rootRunId", g.RootRunID),
+			identifier("rootRunId", g.RootRunID),
+			maxLength("rootRunId", g.RootRunID, 256),
+		)
+	}
 	if object.present("itemLimit") {
 		violations.add(
 			positiveNumber("itemLimit", *g.ItemLimit),
@@ -247,6 +254,13 @@ func (w WatchSessionRequest) validateWire(object wireObject) []FieldError {
 		identifier("sessionId", w.SessionID),
 		maxLength("sessionId", w.SessionID, 256),
 	)
+	if object.present("rootRunId") {
+		violations.add(
+			nonEmptyText("rootRunId", w.RootRunID),
+			identifier("rootRunId", w.RootRunID),
+			maxLength("rootRunId", w.RootRunID, 256),
+		)
+	}
 	if object.present("itemLimit") {
 		violations.add(
 			positiveNumber("itemLimit", *w.ItemLimit),

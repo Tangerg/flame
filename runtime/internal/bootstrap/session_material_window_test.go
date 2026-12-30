@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"context"
 	json "encoding/json/v2"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -61,6 +62,21 @@ func TestSessionSnapshotReopensHistoryWithinAnItemWindow(t *testing.T) {
 	if slices.ContainsFunc(snapshot.Items.Data, func(item protocol.Item) bool { return item.RunID == completedRuns[0] }) {
 		t.Fatal("initial snapshot included an older Run outside its history window")
 	}
+	target := protocol.GetSessionSnapshotRequest{SessionID: session.ID, RootRunID: completedRuns[0], ItemLimit: new(1)}
+	first, err := client.GetSessionSnapshot(ctx, target)
+	if err != nil || len(first.Items.Data) != 1 || first.Items.Data[0].RunID != target.RootRunID || first.Items.NextCursor == "" {
+		t.Fatalf("reopen first Run: %+v, %v", first, err)
+	}
+	previous := protocol.ListItemsRequest{SessionKey: session.Key(), Order: protocol.ItemOrderDesc, PageQuery: protocol.PageQuery{Cursor: first.Items.NextCursor}}
+	if _, err := client.ListItems(ctx, previous); !errors.Is(err, protocol.ErrCursorInvalid) {
+		t.Fatalf("a Run cursor continued the whole Session: %v", err)
+	}
+	previous.RunID = target.RootRunID
+	opening, err := client.ListItems(ctx, previous)
+	if err != nil || len(opening.Data) != 1 || opening.NextCursor != "" || opening.Data[0].RunID != target.RootRunID || opening.Data[0].Kind != protocol.ItemUser {
+		t.Fatalf("opening of the selected Run: %+v, %v", opening, err)
+	}
+
 	earliest := protocol.PageQuery{Limit: new(1)}
 	history := protocol.ListItemsRequest{SessionKey: session.Key(), Kind: []protocol.ItemKind{protocol.ItemUser}, Order: protocol.ItemOrderAsc, PageQuery: earliest}
 	initialItems, err := client.ListItems(ctx, history)
@@ -172,6 +188,55 @@ func TestSessionSnapshotReopensHistoryWithinAnItemWindow(t *testing.T) {
 	if err != nil || len(current.Items.Data) == 0 || current.Items.Data[0].RunID != newer.RunID {
 		t.Fatalf("current snapshot did not incorporate the later completion: %v", err)
 	}
+}
+
+func TestSessionSnapshotKeepsQueuedInputsWithTheirRun(t *testing.T) {
+	ctx := t.Context()
+	home := t.TempDir()
+	t.Setenv("FLAME_HOME", home)
+	gate, release := context.WithCancel(ctx)
+	defer release()
+	model := &materialWindowModel{reply: newReplyStub("answer"), holding: make(chan struct{}), release: gate.Done()}
+	_, api, _ := openProtocolRuntime(t, model)
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{WorkspaceID: testWorkspaceID(t, api, home)}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	start := func(text string) (*protocol.Started, *sessionObservation) {
+		t.Helper()
+		run, events, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: text}}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return run, events
+	}
+	earlier, events := start("first")
+	awaitBoundary(t, events, "earlier turn")
+	model.holdNext.Store(true)
+	active, events := start("next")
+	waitForSignal(t, model.holding, "live model call")
+	steer := steerRequest(t, ctx, api, session.Key(), active.RunID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "use the new context"}})
+	queued, err := api.command[*protocol.Delivery](ctx, "runs.steer", steer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	read := func(root string) *protocol.SessionView {
+		t.Helper()
+		view, err := api.query[*protocol.SessionView](ctx, "sessions.snapshot", protocol.GetSessionSnapshotRequest{SessionID: session.ID, RootRunID: root})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return view
+	}
+	if inputs := read(active.RunID).Items.Inputs; len(inputs) != 1 || inputs[0].Delivery.UserItemID != queued.UserItemID {
+		t.Fatalf("active tree lost the queued input %s: %+v", queued.UserItemID, inputs)
+	}
+	previous := read(earlier.RunID)
+	if previous.Info.ActiveRootID != active.RunID || len(previous.Items.Inputs) != 0 {
+		t.Errorf("earlier tree shows active root %q and %d unrelated inputs", previous.Info.ActiveRootID, len(previous.Items.Inputs))
+	}
+	release()
+	awaitBoundary(t, events, "steered turn")
 }
 
 type materialWindowModel struct {

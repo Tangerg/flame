@@ -13,7 +13,8 @@ import (
 // Stay on the selected Session while idle, while answering a request and
 // across successive Runs. Only attaching another Session replaces this worker.
 func (l *sessionLifecycle) watchSession(observed conversation.Observation, stop context.CancelFunc) {
-	watch := runworkflow.Watch{Source: l.runtime, SessionID: observed.Snapshot.Info.ID, Updates: observed.Updates}
+	id := observed.Snapshot.Info.ID
+	watch := runworkflow.Watch{Open: func(ctx context.Context) (conversation.Observation, error) { return l.runtime.ObserveSession(ctx, id) }, Updates: observed.Updates}
 	l.tasks.operations.Go(sessionWatchOperation, func(ctx context.Context, lease *operationLease) {
 		defer stop()
 		disconnect := context.AfterFunc(ctx, stop)

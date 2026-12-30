@@ -1691,6 +1691,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     includeChildren: flag(),
     itemBytes: allOf([integer(), minimum("1")]),
     itemLimit: allOf([integer(), minimum("1")]),
+    rootRunId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
   }, ["sessionId"]),
   Goal: allOf([
@@ -5456,6 +5457,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     itemBytes: allOf([integer(), minimum("1")]),
     itemLimit: allOf([integer(), minimum("1")]),
     previews: flag(),
+    rootRunId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
   }, ["sessionId"]),
   WatchShellRequest: object({

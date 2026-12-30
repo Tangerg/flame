@@ -41,7 +41,7 @@ func (p *projection) Begin(opened protocol.RunAdmission, _ authoring.RunOptions)
 
 func (*projection) Close() error { return nil }
 
-func (p *projection) Update(update conversation.SessionUpdate) error {
+func (p *projection) Update(update conversation.RunUpdate) error {
 	if delta := update.Preview; delta != nil && delta.Channel == protocol.PreviewText && delta.RunID == p.root {
 		key := conversation.BlockKey(delta.RunID, delta.ItemID)
 		text := p.text[key]
@@ -62,15 +62,12 @@ func (p *projection) Update(update conversation.SessionUpdate) error {
 		return nil
 	}
 	snapshot := *update.Snapshot
-	roots := snapshot.Roots()
-	for _, block := range snapshot.Transcript() {
-		if roots[block.RunID] == p.root {
-			if err := p.block(block, block.RunID == p.root, false); err != nil {
-				return err
-			}
+	for _, block := range snapshot.Transcript {
+		if err := p.block(block, block.RunID == p.root, false); err != nil {
+			return err
 		}
 	}
-	return p.plan(snapshot.Info.Current.Plan)
+	return p.plan(snapshot.Plan)
 }
 
 func (p *projection) replay(snapshot conversation.View) error {

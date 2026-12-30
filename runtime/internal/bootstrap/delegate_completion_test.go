@@ -89,6 +89,10 @@ func TestProtocolCompletesAllDelegates(t *testing.T) {
 			t.Fatalf("root history contained child item %s from %s", item.ID, item.RunID)
 		}
 	}
+	tree, err := api.query[*protocol.SessionView](ctx, "sessions.snapshot", protocol.GetSessionSnapshotRequest{SessionID: session.ID, RootRunID: rootRunID})
+	if err != nil || !slices.EqualFunc(tree.Items.Data, change.Items.Data, func(a, b protocol.Item) bool { return a.ID == b.ID }) {
+		t.Fatalf("selected history lost part of the delegated tree: %+v, %v", tree, err)
+	}
 	completedChildren := 0
 	for _, value := range finished.Data {
 		read := endpoint.Invoke(ctx, delivery.ItemsList, protocol.ListItemsRequest{SessionKey: value.Key(), RunID: value.ID, Order: protocol.ItemOrderAsc, IncludeChildren: new(false)}, options)
@@ -111,6 +115,9 @@ func TestProtocolCompletesAllDelegates(t *testing.T) {
 			t.Fatalf("child %s missing from delegation %s", value.ID, value.SpawnedByItemID)
 		}
 		if value.ID != rootRunID {
+			if _, err := api.query[*protocol.SessionView](ctx, "sessions.snapshot", protocol.GetSessionSnapshotRequest{SessionID: session.ID, RootRunID: value.ID}); !errors.Is(err, protocol.ErrInvalidParams) {
+				t.Fatalf("a child selected as a root: %v", err)
+			}
 			read := protocol.CommandOptions{}
 			for _, reply := range []protocol.OperationResult{
 				endpoint.Invoke(ctx, delivery.RunsGet, protocol.GetRunRequest{SessionKey: session.Key(), RunID: value.ID}, read),

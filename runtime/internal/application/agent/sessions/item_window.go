@@ -140,9 +140,10 @@ func (c *QueryCoordinator) around(ctx context.Context, filter ItemFilter, member
 		return page, err
 	}
 	var roots []identity.RunID
+	// Additional trees for Session controls do not contribute queued inputs.
 	for _, record := range page.Runs {
-		if !record.Lineage().IsChild() {
-			roots = append(roots, record.ID())
+		if record.ID() == filter.RunID || filter.RunID.IsZero() && record.Lineage().IsRoot() {
+			roots = append(roots, record.RootID())
 		}
 	}
 	if len(roots) > 0 {

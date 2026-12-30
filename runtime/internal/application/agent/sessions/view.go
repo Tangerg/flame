@@ -81,6 +81,7 @@ type WaitingRoot struct {
 // outside the page: older ones that can still change, and changed ones.
 type ViewRequest struct {
 	SessionID       identity.SessionID
+	RootRunID       identity.RunID
 	IncludeChildren bool
 	Since           *ViewPosition
 	Limit           int
@@ -129,7 +130,7 @@ func (r *viewRead) collect(ctx context.Context) error {
 		r.members = append(r.members, info.LastRoot.ID)
 	}
 	history := ItemFilter{
-		SessionID: r.request.SessionID, HistoryID: info.HistoryID,
+		SessionID: r.request.SessionID, HistoryID: info.HistoryID, RunID: r.request.RootRunID,
 		IncludeChildren: r.request.IncludeChildren, Order: transcript.NewestFirst,
 	}
 	var next string
@@ -150,6 +151,17 @@ func (r *viewRead) collect(ctx context.Context) error {
 }
 
 func (r *viewRead) open(ctx context.Context, history ItemFilter) (string, error) {
+	if !history.RunID.IsZero() {
+		root, err := r.coordinator.runInSession(ctx, history.RunID, history.SessionID)
+		if err != nil {
+			return "", err
+		}
+		if root.Lineage().IsChild() {
+			return "", transcript.ErrNotRoot
+		}
+		// A Goal can stop before it publishes its first Item.
+		r.members = append(r.members, root.ID())
+	}
 	next, err := r.coordinator.readItems(ctx, history, "", r.request.Limit, func(row ItemRecord) (bool, error) {
 		accepted, err := r.request.Consume(row)
 		if accepted {
@@ -162,8 +174,9 @@ func (r *viewRead) open(ctx context.Context, history ItemFilter) (string, error)
 	}
 	info := r.view.Info
 	if info.ActiveRoot != nil {
-		history.Active = true
-		if err := r.include(ctx, history, next.last); err != nil {
+		active := history
+		active.Active = true
+		if err := r.include(ctx, active, next.last); err != nil {
 			return "", err
 		}
 	}
@@ -173,7 +186,11 @@ func (r *viewRead) open(ctx context.Context, history ItemFilter) (string, error)
 			unresolved[id] = 0
 		}
 	}
-	return next.cursor, r.includeKnown(ctx, unresolved)
+	if len(unresolved) > 0 {
+		history.AfterRevision = unresolved
+		err = r.include(ctx, history, ItemPosition{})
+	}
+	return next.cursor, err
 }
 
 func (r *viewRead) follow(ctx context.Context, history ItemFilter, since ViewPosition) error {

@@ -55,7 +55,7 @@ func registerItemConditions(s *Shapes) {
 	}})
 	s.valueConstraint(FieldConstraintSpec{
 		GoType:      typeOf[protocol.GetSessionSnapshotRequest](),
-		Constraints: append(resourceIDs("sessionId"), FieldConstraint{Field: "itemLimit", Kind: ConstraintPositive}),
+		Constraints: append(resourceIDs("sessionId", "rootRunId"), FieldConstraint{Field: "itemLimit", Kind: ConstraintPositive}),
 	})
 	rules := []ConditionalRule{}
 	for _, state := range []protocol.ItemState{protocol.ItemOpen, protocol.ItemSettled, protocol.ItemFailed, protocol.ItemCanceled} {

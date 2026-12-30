@@ -71,13 +71,13 @@ func TestTerminalResumesAColdDelegatedApprovalThroughTheWorkbench(t *testing.T) 
 			if err != nil {
 				t.Fatal(err)
 			}
-			follow := runworkflow.Follow{Source: connection, Admission: opened, Update: func(conversation.SessionUpdate) error { return nil }}
+			follow := runworkflow.Follow{Source: connection, Admission: opened, Update: func(conversation.RunUpdate) error { return nil }}
 			snapshot, err := follow.UntilBoundary(t.Context())
 			if err != nil {
 				t.Fatal(err)
 			}
-			root, ok := snapshot.ActiveRun()
-			if !ok || root.Status != protocol.RunStatusWaiting || len(snapshot.Interrupts) != 1 {
+			root := snapshot.Root
+			if root.ID != opened.RunID || root.Status != protocol.RunStatusWaiting || len(snapshot.Interrupts) != 1 {
 				t.Fatalf("waiting tree = %+v", snapshot)
 			}
 			childID := snapshot.Interrupts[0].Target().RunID
@@ -137,10 +137,10 @@ func TestTerminalResumesAColdDelegatedApprovalThroughTheWorkbench(t *testing.T) 
 			if _, given := pending.Decisions(snapshot.Interrupts); !given || pending.RunID != root.ID || pending.ID == saved.ID {
 				t.Fatalf("answers on their way = %+v", pending)
 			}
-			if len(finished.Items.Runs) != 2 || !slices.ContainsFunc(finished.Items.Runs, func(run protocol.Run) bool {
+			if len(finished.Runs) != 2 || !slices.ContainsFunc(finished.Runs, func(run *protocol.Run) bool {
 				return run.ID == root.ID && run.Status == protocol.RunStatusFinished && run.Outcome.Kind == runoutcome.Completed
 			}) {
-				t.Fatalf("resumed tree = %+v", finished.Items.Runs)
+				t.Fatalf("resumed tree = %+v", finished.Runs)
 			}
 			store, err := openTestWorkbench(t, stateDirectory)
 			if err != nil {
