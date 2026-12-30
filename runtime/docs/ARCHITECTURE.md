@@ -250,6 +250,13 @@ Item, its offloaded body and the Run's other dependent records when the Run
 is deleted. A rollback removes the selected Runs. Deleting the Session
 cascades through the whole history in the acknowledgement transaction.
 
+A preview identifies the last root to retain. Within a consistent read,
+the last admission in that tree bounds the selected Runs, Items, inputs
+and Plan revisions. The root's message watermark bounds the original
+conversation. A fork reads just this prefix and assigns new identities in
+parent-first order. A rollback uses the same boundary to name the suffix
+to retire. Both check that the reviewed history is still current.
+
 Replacing a Session keeps its identity and compares the previous Plan
 revision. Runtime clears the superseded history before installing the new
 one. Command receipts and feedback have independent retention rules.

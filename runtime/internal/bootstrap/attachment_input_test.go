@@ -210,3 +210,76 @@ func TestUploadedInputReachesTheModelAndSurvivesRestart(t *testing.T) {
 		t.Fatalf("download after restart: %q,%v", data, err)
 	}
 }
+
+func TestHistoryBoundariesKeepTheSelectedTurnsAndTheirAttachments(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("FLAME_HOME", home)
+	ctx := t.Context()
+	host, api, _ := openProtocolRuntime(t, newReplyStub("saved"))
+	e := host.Endpoint()
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{WorkspaceID: testWorkspaceID(t, api, home)}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	turn := func(name string) *protocol.Started {
+		t.Helper()
+		input := []protocol.InputBlock{{Kind: protocol.InputText, Text: "read " + name}}
+		upload := protocol.Upload{Scope: e.Scope(ctx), Key: fixtureCommandKey("input-" + name), Purpose: protocol.ContentAttachment, MediaType: "text/plain", Name: name + ".txt", Data: []byte(name)}
+		staged, _, err := e.StageContent(ctx, upload, upload.Key, protocol.ContentDigest(upload.Data))
+		if err != nil {
+			t.Fatal(err)
+		}
+		input = append(input, protocol.InputBlock{Kind: protocol.InputAttachment, Ref: staged.Value.Ref, SHA256: staged.Value.SHA256})
+		started, events, err := api.startObserved(ctx, session.ID, input, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		awaitBoundary(t, events, name)
+		return started
+	}
+	first := turn("first")
+	second := turn("second")
+	third := turn("third")
+	fork := historyProposal(t, e, session.ID, first.RunID, protocol.HistoryFork)
+	fork.Boundary.Position = protocol.BoundaryBefore
+	empty := reviewChange(t, e, fork)
+	if empty.Retained != 0 || empty.Removed != 3 || empty.Attachments != 0 || len(empty.AffectedRoots) != 0 {
+		t.Fatalf("before the first turn: %+v", empty)
+	}
+	fork.Boundary.RunID = second.RunID
+	preview := reviewChange(t, e, fork)
+	if preview.Retained != 1 || preview.Removed != 2 || preview.Attachments != 1 || preview.OpeningItemID != "" || !slices.Equal(preview.AffectedRoots, []string{first.RunID}) {
+		t.Fatalf("fork preview: %+v", preview)
+	}
+	copied, err := e.Call[protocol.Confirmation, *protocol.Forked](ctx, "history.fork", protocol.Confirmation{Preview: preview.Preview}, protocol.CommandOptions{IdempotencyKey: fixtureCommandKey("copy-first-only")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved, err := api.exportArchive(ctx, copied.Session.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if copied.ThroughRunID != first.RunID || len(saved.Runs) != 1 || len(saved.Inputs) != 1 || len(saved.Items) != 2 ||
+		len(saved.Messages) != 2 || len(saved.Blobs) != 1 || string(saved.Blobs[0].Data) != "first" {
+		t.Fatalf("copied prefix through %s: %d runs, %d inputs, %d items, %d messages, blobs %v", copied.ThroughRunID, len(saved.Runs), len(saved.Inputs), len(saved.Items), len(saved.Messages), saved.Blobs)
+	}
+	fork.Boundary.RunID = saved.Runs[0].ID
+	if _, err := api.query[*protocol.HistoryPreview](ctx, "history.preview", fork); !errors.Is(err, protocol.ErrBoundaryInvalid) {
+		t.Fatalf("accepted a boundary from another session: %v", err)
+	}
+
+	drop := historyProposal(t, e, session.ID, first.RunID, protocol.HistoryRollback)
+	drop.Scope = protocol.RollbackHistory
+	preview = reviewChange(t, e, drop)
+	if preview.Retained != 1 || preview.Removed != 2 || preview.Attachments != 2 || preview.OpeningItemID != second.UserItemID || !slices.Equal(preview.AffectedRoots, []string{second.RunID, third.RunID}) {
+		t.Fatalf("rollback preview: %+v", preview)
+	}
+	result, err := callSessionRollback(ctx, e, protocol.Confirmation{Preview: preview.Preview}, fixtureCommandKey("remove-two-turns"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Draft == nil || result.Draft.RunID != second.RunID || result.Draft.OpeningItemID != second.UserItemID ||
+		len(result.Draft.Blocks) != 2 || result.Draft.Blocks[1].Content == nil || result.Draft.Blocks[1].Content.Name != "second.txt" {
+		t.Fatalf("restored draft: %+v", result.Draft)
+	}
+}

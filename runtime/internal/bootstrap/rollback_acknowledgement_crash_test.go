@@ -150,7 +150,7 @@ func testRollbackAcknowledgementCrash(t *testing.T, cut string, scope protocol.R
 	}
 	reopenTestStores(t, &cfg)
 	if material != "" && cut == receiptWrite {
-		persisted, err := cfg.stores.Runs.ListRuns(ctx, testsupport.MustSessionID(session.ID))
+		persisted, err := cfg.stores.Runs.History(ctx, testsupport.MustSessionID(session.ID))
 		if err != nil || len(persisted) != 2 {
 			t.Fatalf("history changed before the receipt committed: %v, %v", persisted, err)
 		}

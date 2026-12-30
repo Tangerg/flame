@@ -138,7 +138,7 @@ func TestGoalOwnedRunLostOnRestartIsChargedOnceAndHandedBackToTheUser(t *testing
 		t.Fatalf("recover uncertain executions: %v", err)
 	}
 
-	storedRuns, err := cfg.stores.Runs.ListRuns(ctx, testsupport.MustSessionID(sessionID))
+	storedRuns, err := cfg.stores.Runs.History(ctx, testsupport.MustSessionID(sessionID))
 	if err != nil || len(storedRuns) != 1 {
 		t.Fatalf("runs after recovery = (%+v, %v), want one", storedRuns, err)
 	}

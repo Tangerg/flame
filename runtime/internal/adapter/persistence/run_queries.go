@@ -6,6 +6,7 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
+	"math"
 	"strings"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
@@ -298,51 +299,36 @@ func (r *RunStore) readTree(ctx context.Context, runID identity.RunID, target st
 	})
 }
 
-func (r *RunStore) ListRuns(ctx context.Context, sessionID identity.SessionID) ([]run.Run, error) {
-	return scopedValue(ctx, r.db.read, func(ctx context.Context) ([]run.Run, error) {
-		if err := validateResource("list session runs", sessionID); err != nil {
+// History returns the Runs of a Session with what their model calls used.
+func (r *RunStore) History(ctx context.Context, id identity.SessionID) ([]sessions.HistoryRun, error) {
+	return scopedValue(ctx, r.db.read, func(ctx context.Context) ([]sessions.HistoryRun, error) {
+		if err := validateResource("list session runs", id); err != nil {
 			return nil, err
 		}
-		rows, err := r.db.connection(ctx).QueryContext(ctx, `SELECT `+runColumns+`
-		 FROM runs AS r
-		 `+runReadJoins+`
-		 WHERE r.session_id = ? ORDER BY r.seq`, sessionID)
-		if err != nil {
-			return nil, fmt.Errorf("persistence: list runs: %w", err)
-		}
-		defer rows.Close()
-		var out []run.Run
-		for rows.Next() {
-			scanned, err := scanRun(rows)
-			if err != nil {
-				return nil, fmt.Errorf("persistence: list runs: %w", err)
-			}
-			out = append(out, scanned)
-		}
-		if err := rows.Err(); err != nil {
-			return nil, fmt.Errorf("persistence: list runs: %w", err)
-		}
-		return out, nil
+		return r.historyThrough(ctx, id, math.MaxInt64)
 	})
 }
 
-// History returns the Runs of a Session with what their model calls used.
-func (r *RunStore) History(ctx context.Context, sessionID identity.SessionID) ([]sessions.HistoryRun, error) {
-	return scopedValue(ctx, r.db.read, func(ctx context.Context) ([]sessions.HistoryRun, error) {
-		values, err := r.ListRuns(ctx, sessionID)
+func (r *RunStore) historyThrough(ctx context.Context, id identity.SessionID, last int64) ([]sessions.HistoryRun, error) {
+	const selected = `r.session_id=? AND r.seq<=?`
+	usage, err := r.db.runUsage(ctx, selected, id, last)
+	if err != nil {
+		return nil, err
+	}
+	history := make([]sessions.HistoryRun, 0, len(usage))
+	err = r.db.eachRow(ctx, `SELECT `+runColumns+` FROM runs r `+runReadJoins+`
+  WHERE `+selected+` ORDER BY r.seq`, []any{id, last}, func(row scanRow) error {
+		value, err := scanRun(row)
 		if err != nil {
-			return nil, err
+			return err
 		}
-		usage, err := r.db.runUsage(ctx, `r.session_id = ?`, sessionID)
-		if err != nil {
-			return nil, err
-		}
-		history := make([]sessions.HistoryRun, len(values))
-		for i, value := range values {
-			history[i] = sessions.HistoryRun{Run: value, Usage: usage[value.ID()]}
-		}
-		return history, nil
+		history = append(history, sessions.HistoryRun{Run: value, Usage: usage[value.ID()]})
+		return nil
 	})
+	if err != nil {
+		return nil, fmt.Errorf("persistence: list runs: %w", err)
+	}
+	return history, nil
 }
 
 func stateColumns(statuses []run.State) ([]any, error) {

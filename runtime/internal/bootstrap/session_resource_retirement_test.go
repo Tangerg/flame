@@ -246,11 +246,15 @@ func (f *retirementFixture) seed(t *testing.T) sessions.Snapshot {
 	if err := f.resources.Snapshot(t.Context(), original.ID(), original.Workspace(), testsupport.MustRunID("run_boundary")); err != nil {
 		t.Fatal(err)
 	}
-	material, err := f.db.SessionStores().ReadForkMaterial(t.Context(), original.ID())
+	info, err := f.db.SessionStores().ReadInfo(t.Context(), original.ID())
 	if err != nil {
 		t.Fatal(err)
 	}
-	snapshot := sessions.Snapshot{HistorySnapshot: material.HistorySnapshot, Plan: material.Info.Plan.Document()}
+	exported, err := f.db.SessionStores().ReadExport(t.Context(), original.ID(), info.HistoryID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	snapshot := sessions.Snapshot{HistorySnapshot: sessions.HistorySnapshot{Session: original, Messages: exported.Messages, Runs: exported.Runs}, Plan: info.Plan.Document()}
 	captured := snapshot.Session.Snapshot()
 	captured.Title = "replacement"
 	snapshot.Session = testsupport.Must(session.Restore(captured))

@@ -52,8 +52,9 @@ type WriteSets interface {
 type sessionSnapshots interface {
 	ReadExport(context.Context, identity.SessionID, string) (ExportSnapshot, error)
 	CheckIdentities(context.Context, HistorySnapshot) error
-	ReadHistoryIndex(context.Context, identity.SessionID, HistoryScope) (HistoryIndex, error)
-	ReadForkMaterial(ctx context.Context, sessionID identity.SessionID) (ForkMaterial, error)
+	ReadHistoryReview(context.Context, HistorySelection) (HistoryReview, error)
+	// ReadForkMaterial transfers an independent copy of the reviewed prefix.
+	ReadForkMaterial(context.Context, ForkSpec) (ForkMaterial, error)
 }
 
 type MaterialReader interface {

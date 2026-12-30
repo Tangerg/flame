@@ -185,34 +185,25 @@ func (p *PlanStore) Boundary(ctx context.Context, runID identity.RunID) (plan.Do
 	})
 }
 
-func (p *PlanStore) ListBoundaries(ctx context.Context, sessionID identity.SessionID) ([]sessions.RunPlanBoundary, error) {
-	return scopedValue(ctx, p.db.read, func(ctx context.Context) ([]sessions.RunPlanBoundary, error) {
-		if err := validateResource("read plan boundaries", sessionID); err != nil {
-			return nil, err
+func (p *PlanStore) listBoundaries(ctx context.Context, sessionID identity.SessionID, through int64) ([]sessions.RunPlanBoundary, error) {
+	var boundaries []sessions.RunPlanBoundary
+	err := p.db.eachRow(ctx, `SELECT b.run_id, doc.content
+    FROM plan_boundaries b JOIN runs r ON r.run_id=b.run_id
+    LEFT JOIN plan_documents doc ON doc.digest=b.document
+    WHERE r.session_id=? AND r.seq<=? ORDER BY r.seq`, []any{sessionID, through}, func(row scanRow) error {
+		var id identity.RunID
+		var stored *storedPlan
+		if err := row.Scan(&id, planContent.OrNull().Into(&stored)); err != nil {
+			return fmt.Errorf("persistence: scan plan boundary: %w", err)
 		}
-		rows, err := p.db.connection(ctx).QueryContext(ctx, `SELECT b.run_id, doc.content
-			FROM plan_boundaries b JOIN runs r ON r.run_id = b.run_id
-			LEFT JOIN plan_documents doc ON doc.digest = b.document
-			WHERE r.session_id = ? ORDER BY b.run_id`, sessionID)
+		document, err := restorePlan(stored)
 		if err != nil {
-			return nil, fmt.Errorf("persistence: read plan boundaries: %w", err)
+			return fmt.Errorf("persistence: read plan boundary for run %q: %w", id, err)
 		}
-		defer rows.Close()
-		var boundaries []sessions.RunPlanBoundary
-		for rows.Next() {
-			var id identity.RunID
-			var stored *storedPlan
-			if err := rows.Scan(&id, planContent.OrNull().Into(&stored)); err != nil {
-				return nil, fmt.Errorf("persistence: scan plan boundary: %w", err)
-			}
-			document, err := restorePlan(stored)
-			if err != nil {
-				return nil, fmt.Errorf("persistence: read plan boundary for run %q: %w", id, err)
-			}
-			boundaries = append(boundaries, sessions.RunPlanBoundary{RunID: id, Document: document})
-		}
-		return boundaries, rows.Err()
+		boundaries = append(boundaries, sessions.RunPlanBoundary{RunID: id, Document: document})
+		return nil
 	})
+	return boundaries, err
 }
 
 func (p *PlanStore) RestoreBoundaries(ctx context.Context, boundaries []sessions.RunPlanBoundary) error {

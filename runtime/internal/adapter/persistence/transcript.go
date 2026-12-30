@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
@@ -227,32 +228,32 @@ func (t *TranscriptStore) UnknownOutcomes(ctx context.Context, sessionID identit
 	return t.listMatching(ctx, `h.session_id=? AND h.run_id=? AND `+unknownOutcome, sessionID, runID)
 }
 
-func (t *TranscriptStore) ListStored(ctx context.Context, sessionID identity.SessionID) ([]transcript.Item, error) {
-	return scopedValue(ctx, t.db.read, func(ctx context.Context) ([]transcript.Item, error) {
-		rows, err := t.db.connection(ctx).QueryContext(ctx, `SELECT `+storedTranscriptColumns+` `+storedTranscriptFrom+`
-		  WHERE h.session_id = ?
-		  ORDER BY h.seq`, sessionID)
+// Select positions first so SQLite can use the Run index without sorting
+// payloads or loading inputs and tool results past the cut.
+func (t *TranscriptStore) forkTranscript(ctx context.Context, id identity.SessionID, through int64) ([]transcript.Item, []transcript.ToolResultBlob, error) {
+	var items []transcript.Item
+	var bodies []transcript.ToolResultBlob
+	err := t.db.eachRow(ctx, `SELECT `+storedTranscriptColumns+`, b.body, b.created_at_ns `+storedTranscriptFrom+`
+   WHERE h.seq IN (SELECT item.seq FROM runs r JOIN history_items item ON item.run_id=r.run_id
+     WHERE r.session_id=? AND r.seq<=?)
+   ORDER BY h.seq`, []any{id, through}, func(row scanRow) error {
+		var stored storedTranscriptRow
+		var body sql.NullString
+		var created sql.NullInt64
+		if err := row.Scan(append(stored.fields(), &body, &created)...); err != nil {
+			return fmt.Errorf("persistence: read fork item %q: %w", stored.ItemID, err)
+		}
+		item, err := stored.restore()
 		if err != nil {
-			return nil, fmt.Errorf("persistence: list stored history items: %w", err)
+			return err
 		}
-		defer rows.Close()
-		var out []transcript.Item
-		for rows.Next() {
-			var stored storedTranscriptRow
-			if err := rows.Scan(stored.fields()...); err != nil {
-				return nil, fmt.Errorf("persistence: scan stored history item %q: %w", stored.ItemID, err)
-			}
-			item, err := stored.restore()
-			if err != nil {
-				return nil, err
-			}
-			out = append(out, item)
+		items = append(items, item)
+		if ref, ok := item.ToolResultRef(); ok {
+			bodies = append(bodies, transcript.ToolResultBlob{ID: ref.ID, SessionID: id, Body: body.String, CreatedAt: time.Unix(0, created.Int64).UTC()})
 		}
-		if err := rows.Err(); err != nil {
-			return nil, fmt.Errorf("persistence: list stored history items: %w", err)
-		}
-		return out, nil
+		return nil
 	})
+	return items, bodies, err
 }
 
 const activeRunItems = `h.run_id IN (SELECT run_id FROM runs WHERE session_id=? AND ` + nonTerminalRunPredicate + `)`

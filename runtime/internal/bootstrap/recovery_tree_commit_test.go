@@ -72,7 +72,7 @@ func TestRecoveryKeepsEachConversationWithItsRunTree(t *testing.T) {
 
 	read := func(tree abandonedTree) (run.Run, []chat.Message) {
 		t.Helper()
-		stored, err := cfg.stores.Runs.ListRuns(ctx, tree.sessionID)
+		stored, err := cfg.stores.Runs.History(ctx, tree.sessionID)
 		if err != nil || len(stored) != 1 || stored[0].ID() != tree.rootID {
 			t.Fatalf("read original Run %q: %+v, %v", tree.rootID, stored, err)
 		}
@@ -80,7 +80,7 @@ func TestRecoveryKeepsEachConversationWithItsRunTree(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return stored[0], messages
+		return stored[0].Run, messages
 	}
 	const openMessageCount = 2
 	for _, tree := range trees {

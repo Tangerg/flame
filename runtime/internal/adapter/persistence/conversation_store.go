@@ -49,7 +49,7 @@ func (c *ConversationStore) View(ctx context.Context, sessionID identity.Session
 			}
 			covered = item.Compaction.CoveredMessages
 		}
-		recent, err := c.readAfter(ctx, sessionID, covered)
+		recent, err := c.readRange(ctx, sessionID, covered, -1)
 		if err != nil {
 			return conversation.View{}, err
 		}
@@ -64,12 +64,12 @@ func (c *ConversationStore) Read(ctx context.Context, sessionID identity.Session
 		return nil, err
 	}
 	return scopedValue(ctx, c.db.read, func(ctx context.Context) ([]chat.Message, error) {
-		return c.readAfter(ctx, sessionID, 0)
+		return c.readRange(ctx, sessionID, 0, -1)
 	})
 }
 
-func (c *ConversationStore) readAfter(ctx context.Context, sessionID identity.SessionID, covered int) ([]chat.Message, error) {
-	rows, err := c.db.connection(ctx).QueryContext(ctx, `SELECT seq, message FROM messages WHERE session_id = ? ORDER BY seq LIMIT -1 OFFSET ?`, sessionID, covered)
+func (c *ConversationStore) readRange(ctx context.Context, sessionID identity.SessionID, offset, limit int) ([]chat.Message, error) {
+	rows, err := c.db.connection(ctx).QueryContext(ctx, `SELECT seq, message FROM messages WHERE session_id = ? ORDER BY seq LIMIT ? OFFSET ?`, sessionID, limit, offset)
 	if err != nil {
 		return nil, fmt.Errorf("persistence: read messages: %w", err)
 	}

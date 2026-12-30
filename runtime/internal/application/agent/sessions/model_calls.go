@@ -44,14 +44,6 @@ func (r HistoryRun) validateFinished() error {
 	return nil
 }
 
-func runsOf(history []HistoryRun) []run.Run {
-	values := make([]run.Run, len(history))
-	for i, value := range history {
-		values[i] = value.Run
-	}
-	return values
-}
-
 // ModelCall is a call with what it sent and what came back.
 type ModelCall struct {
 	modelcall.Record

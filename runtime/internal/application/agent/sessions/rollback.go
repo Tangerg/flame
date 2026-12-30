@@ -7,7 +7,6 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
-	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/runtime/internal/domain/session/plan"
 	"github.com/Tangerg/flame/sdk/go/identity"
 )
@@ -48,19 +47,11 @@ type resolvedRollbackBoundary struct {
 }
 
 func (c *Coordinator) resolveRollbackBoundary(ctx context.Context, sessionID identity.SessionID, target ReviewedBoundary) (resolvedRollbackBoundary, error) {
-	runs, err := c.runs.ListRuns(ctx, sessionID)
+	keep, drop, err := c.runs.RollbackSuffix(ctx, sessionID, target.Through)
 	if err != nil {
 		return resolvedRollbackBoundary{}, err
 	}
-	boundary, err := transcript.Split(runs, transcript.Through, target.Through)
-	if err != nil {
-		return resolvedRollbackBoundary{}, err
-	}
-	keep, err := boundary.Kept.MessageCount()
-	if err != nil {
-		return resolvedRollbackBoundary{}, err
-	}
-	return resolvedRollbackBoundary{target: target, keepMessages: keep, drop: boundary.Dropped.RunIDs()}, nil
+	return resolvedRollbackBoundary{target: target, keepMessages: keep, drop: drop}, nil
 }
 
 func (r resolvedRollbackBoundary) keepsHistory() bool { return len(r.drop) == 0 }

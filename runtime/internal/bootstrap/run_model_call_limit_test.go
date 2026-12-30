@@ -298,6 +298,13 @@ func TestChildFailureRemainsAvailableOutsideTheTranscriptTail(t *testing.T) {
 	if err != nil || !reflect.DeepEqual(observed.Run, failure) {
 		t.Fatalf("child evidence diverged: %+v, %v", observed, err)
 	}
+	for _, position := range []protocol.BoundaryPosition{protocol.BoundaryBefore, protocol.BoundaryThrough} {
+		proposal := historyProposal(t, host.Endpoint(), session.ID, failure.ID, protocol.HistoryFork)
+		proposal.Boundary.Position = position
+		if _, err := api.query[*protocol.HistoryPreview](ctx, "history.preview", proposal); !errors.Is(err, protocol.ErrBoundaryInvalid) {
+			t.Fatalf("fork %s child %q: %v", position, failure.ID, err)
+		}
+	}
 	for _, tc := range []struct {
 		name string
 		task bool

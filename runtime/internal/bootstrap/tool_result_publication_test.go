@@ -341,7 +341,7 @@ func flagDetachedBodies(ctx context.Context, stores *persistence.Bundle, probe *
 	if bodies == 0 {
 		return nil
 	}
-	items, err := stores.Transcript.ListStored(ctx, testsupport.MustSessionID(owner))
+	items, err := stores.Transcript.List(ctx, testsupport.MustSessionID(owner))
 	if err != nil {
 		return err
 	}
