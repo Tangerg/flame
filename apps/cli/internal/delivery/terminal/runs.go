@@ -14,7 +14,6 @@ import (
 type runLink interface {
 	terminalClosed() bool
 	raiseAttention(signal attentionSignal)
-	refreshOpenTimeline()
 }
 
 type runSession interface {

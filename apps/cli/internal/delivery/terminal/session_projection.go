@@ -114,11 +114,7 @@ func (l *sessionLifecycle) reconcileRunSnapshot(view conversation.View, previews
 	l.runs.releaseObservedOpening()
 	l.root.presentTranscript(transcript).Close()
 
-	if err := l.runs.presentRun(&previous, observed); err != nil {
-		return err
-	}
-	l.runs.link.refreshOpenTimeline()
-	return nil
+	return l.runs.presentRun(&previous, observed)
 }
 
 func (l *sessionLifecycle) restoreActivity(previous *sessionState) {
@@ -153,6 +149,7 @@ func displayTitle(title string, written ...string) string {
 }
 
 func (a *app) presentSession(changed bool) {
+	a.timeline.observe(a.session.Items)
 	if changed {
 		a.screens.approvals.changeSession()
 		a.shellPicker.shells = nil

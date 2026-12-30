@@ -50,7 +50,7 @@ type Sessions interface {
 	ReadSessionCard(context.Context, string) (protocol.SessionCard, error)
 	ReadEarlier(context.Context, protocol.SessionKey, string) (conversation.HistoryPage, error)
 	ReadSessionRuns(context.Context, protocol.SessionKey) ([]protocol.Run, error)
-	ReadOpeningPrompts(context.Context, protocol.SessionKey) (map[string]string, error)
+	ReadOpeningPrompts(context.Context, protocol.SessionKey) (conversation.OpeningPrompts, error)
 	RecentAssistantReplies(context.Context, protocol.SessionKey) iter.Seq2[conversation.Block, error]
 	ForkFromSession(ctx context.Context, source protocol.Session, through, title string) (protocol.Session, error)
 	ReviewRollback(ctx context.Context, key protocol.SessionKey, through string, scope protocol.RollbackScope) (conversation.RollbackSession, error)

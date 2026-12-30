@@ -126,7 +126,10 @@ When a prompt reaches the front of its queue, capture the history and Start
 condition from that view. A background queue takes them from the same read
 that released the prompt. A history rewrite invalidates this destination.
 Timeline pages, rollback choices and forks use the history key from the
-displayed Session or Run. Capture the fork destination from the same view.
+displayed Session or Run. An open timeline keeps its search and selected
+Run as the watch updates that history. Both the shortcut and its hint read
+current Run admission, which can change when a late receipt arrives without
+a new snapshot. Capture the fork destination from the same view.
 Only a standalone fork by ID looks up its source, after checking for an
 unanswered command.
 

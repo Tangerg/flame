@@ -45,7 +45,7 @@ func (a *app) showEarlier(view conversation.View) {
 	}
 	a.reader.restoreSource(transcript.restoreReading(a.transcript, a.reader.source))
 	a.lifecycle.adopt(view)
-	a.replaceTranscript(transcript).Close()
+	a.presentTranscript(transcript).Close()
 	if a.steering.follow() {
 		a.steering.goOn()
 	}
