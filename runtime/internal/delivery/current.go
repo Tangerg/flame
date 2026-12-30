@@ -128,7 +128,8 @@ func (h *handler) presentRun(ctx context.Context, record sessions.RunRecord, con
 	value := record.Run
 	lineage := value.Lineage()
 	out := protocol.Run{
-		ID: value.ID().String(), SessionID: value.SessionID().String(), HistoryID: record.HistoryID, RootRunID: value.RootID().String(),
+		Ordinal: strconv.FormatInt(record.Ordinal, 10),
+		ID:      value.ID().String(), SessionID: value.SessionID().String(), HistoryID: record.HistoryID, RootRunID: value.RootID().String(),
 		ParentRunID: lineage.ParentRunID().String(), SpawnedByItemID: lineage.SpawnedByItemID().String(), TaskLabel: record.TaskLabel,
 		OpeningItemID: record.OpeningItemID.String(), OpeningKeyDigest: record.OpeningKeyDigest,
 		GoalID: value.GoalIncarnationID().String(),

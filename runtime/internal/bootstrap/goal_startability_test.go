@@ -58,6 +58,23 @@ func TestGoalContinuesAfterEarlierManualQuestionIsCanceled(t *testing.T) {
 	if err != nil || stopped.Current == nil || stopped.Current.Status != protocol.GoalPaused || stopped.Current.Used.Runs != 1 {
 		t.Fatalf("Goal after Stop = %+v, %v; want paused with only the Goal-owned Run charged", stopped, err)
 	}
+
+	// The stopped Goal never produced a visible Item. It must remain
+	// observable once a later turn takes its place on the Session card.
+	goalRun := page.Data[0].ID
+	close(model.releaseResumedCall)
+	latest, updates, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "A new manual turn"}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	awaitBoundary(t, updates, "the new manual turn")
+	view, err := api.query[*protocol.SessionView](ctx, "sessions.snapshot", protocol.GetSessionSnapshotRequest{SessionID: session.ID, RootRunID: goalRun})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if view.Info.LastRootID() != latest.RunID || len(view.Items.Data) != 0 || len(view.Items.Runs) != 2 || view.Items.Runs[0].ID != goalRun {
+		t.Fatalf("stopped Goal %q after new turn %q: got %d Runs and %d Items", goalRun, latest.RunID, len(view.Items.Runs), len(view.Items.Data))
+	}
 }
 
 func TestGoalWaitsWhenAManualRunWinsAdmission(t *testing.T) {

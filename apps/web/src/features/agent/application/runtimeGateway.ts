@@ -33,6 +33,7 @@ export type AgentSteerInput = { runId: string; userItemId: string; input: DraftP
 
 export interface AgentSessionSnapshot {
   session: ObservedSession;
+  currentRootId: string | null;
   annotationCount: string;
   /** Oldest first, with their whole content. */
   items: readonly Item[];

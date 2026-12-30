@@ -456,12 +456,12 @@ func TestFailedModelCallLeavesTheSessionReady(t *testing.T) {
 				t.Fatal(err)
 			}
 			info := awaitBoundary(t, events, test.name).Info
-			current, outcome := info.Current, info.LastRootOutcome
-			if outcome == nil || outcome.Kind != runoutcome.Failed || outcome.Problem == nil || outcome.Problem.Code != test.problem {
-				t.Fatalf("Run outcome = %+v, want failure %s", outcome, test.problem)
+			current, last := info.Current, info.LastRoot
+			if last == nil || last.Outcome.Kind != runoutcome.Failed || last.Outcome.Problem == nil || last.Outcome.Problem.Code != test.problem {
+				t.Fatalf("Run outcome = %+v, want failure %s", last, test.problem)
 			}
 			if len(current.Unresolved) != 0 || !current.Start.Allowed() {
-				t.Fatalf("a failed model call blocked the session: %+v, start = %+v", outcome, current.Start)
+				t.Fatalf("a failed model call blocked the session: %+v, start = %+v", last, current.Start)
 			}
 		})
 	}

@@ -41,7 +41,7 @@ export {
   type AgentSessionChildFailure,
 } from "@/features/agent/application/session/sessionQueries";
 export {
-  isRunOutcomeRead,
+  coversRun,
   unreadChildFailures,
   type ChildFailureReads,
   type RunOutcomeReads,

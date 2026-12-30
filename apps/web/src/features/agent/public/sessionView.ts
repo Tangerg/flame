@@ -102,6 +102,7 @@ export interface AgentModelSelection {
 
 export interface AgentRunView {
   id: string;
+  ordinal: string;
   sessionId: string;
   parentRunId: string | null;
   rootRunId: string;
@@ -126,6 +127,7 @@ export type ObservedSession = Pick<
 
 export interface AgentSessionView {
   session: ObservedSession | null;
+  currentRootId: string | null;
   annotationCount: string;
   messages: Message[];
   beforeItems: string | null;
@@ -144,6 +146,7 @@ export interface AgentSessionView {
 
 export const EMPTY_AGENT_SESSION_VIEW: AgentSessionView = {
   session: null,
+  currentRootId: null,
   annotationCount: "0",
   messages: [],
   beforeItems: null,

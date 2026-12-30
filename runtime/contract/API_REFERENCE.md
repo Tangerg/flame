@@ -4,7 +4,7 @@
 > declarations to change this reference. The adjacent JSON files carry the
 > machine-readable contract.
 
-Protocol `flame.rpc.e6ed108f6912f4310e47859dbccbf47b0d4f4836437f3803c92316bb6de10b3d` · 131 methods
+Protocol `flame.rpc.ba9b1e4e22dc4bf2d067dd5b1a0622245d162f66597ad11d35173422952a7db5` · 131 methods
 
 ## Methods
 
@@ -563,6 +563,9 @@ TypeScript validator from this single registry projection.
 | `GetSessionSnapshotRequest` | `sessionId` | `nonEmpty` |
 | `GetSessionSnapshotRequest` | `sessionId` | `identity` |
 | `GetSessionSnapshotRequest` | `sessionId` | `maxLength(256)` |
+| `GetSessionSnapshotRequest` | `rootRunId` | `nonEmpty` |
+| `GetSessionSnapshotRequest` | `rootRunId` | `identity` |
+| `GetSessionSnapshotRequest` | `rootRunId` | `maxLength(256)` |
 | `GetSessionSnapshotRequest` | `itemLimit` | `positive` |
 | `Item` | `revision` | `nonEmpty` |
 | `Item` | `ordinal` | `nonEmpty` |
@@ -600,6 +603,10 @@ TypeScript validator from this single registry projection.
 | `Session` | `workspaceId` | `identity` |
 | `Session` | `workspaceId` | `maxLength(256)` |
 | `Session` | `version` | `nonEmpty` |
+| `SettledRoot` | `id` | `nonEmpty` |
+| `SettledRoot` | `id` | `identity` |
+| `SettledRoot` | `id` | `maxLength(256)` |
+| `SettledRoot` | `ordinal` | `pattern("^(0|[1-9][0-9]*)$")` |
 | `ListSessionsRequest` | `projectId` | `nonEmpty` |
 | `ListSessionsRequest` | `projectId` | `identity` |
 | `ListSessionsRequest` | `projectId` | `maxLength(256)` |
@@ -673,6 +680,11 @@ TypeScript validator from this single registry projection.
 | `Trajectory` | `format` | `pattern("^flame\\.trajectory$")` |
 | `Trajectory` | `revision` | `nonEmpty` |
 | `ArchiveSession` | `id` | `nonEmpty` |
+| `ArchiveSession` | `id` | `identity` |
+| `ArchiveSession` | `id` | `maxLength(256)` |
+| `ArchiveSession` | `inheritedThrough` | `nonEmpty` |
+| `ArchiveSession` | `inheritedThrough` | `identity` |
+| `ArchiveSession` | `inheritedThrough` | `maxLength(256)` |
 | `ArchiveItem` | `id` | `nonEmpty` |
 | `ArchiveItem` | `runId` | `nonEmpty` |
 | `ArchiveItem` | `ordinal` | `nonEmpty` |
@@ -689,6 +701,7 @@ TypeScript validator from this single registry projection.
 | `PreviewRestoreRequest` | `ref` | `nonEmpty` |
 | `PreviewRestoreRequest` | `sha256` | `nonEmpty` |
 | `PreviewRestoreRequest` | `workspaceId` | `nonEmpty` |
+| `Run` | `ordinal` | `pattern("^(0|[1-9][0-9]*)$")` |
 | `Run` | `openingKeyDigest` | `pattern("^[0-9a-f]{64}$")` |
 | `StartTarget` | `sessionId` | `nonEmpty` |
 | `StartTarget` | `sessionId` | `identity` |

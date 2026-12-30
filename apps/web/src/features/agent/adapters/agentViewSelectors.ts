@@ -15,7 +15,6 @@ import {
 import {
   selectCurrentRootRun,
   selectMessageHistory,
-  selectRootRollbackBoundary,
 } from "@/features/agent/application/view/runTree";
 import {
   selectUnknownOutcomes,
@@ -128,8 +127,8 @@ export function createAgentViewSelectors(
 
   function useHasPrecedingRootRun(runId: string | null): boolean {
     return useActiveAgentView(({ runsById, beforeItems }) => {
-      const boundary = runId && selectRootRollbackBoundary(runsById.values(), runId);
-      return !!boundary && (!!boundary.toRunId || !!beforeItems);
+      if (runId === null || runsById.get(runId)?.parentRunId !== null) return false;
+      return !!beforeItems || runsById.keys().next().value !== runId;
     });
   }
 

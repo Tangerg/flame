@@ -75,9 +75,9 @@ func TestSessionPreviewKeepsTheFirstTextBlockContiguous(t *testing.T) {
 			}
 			settled = true
 		}
-		if change := event.Change; change != nil && change.Info.LastRootID == started.RunID {
-			if change.Info.LastRootOutcome.Kind != runoutcome.Completed {
-				t.Fatalf("interleaved text run ended with %s", change.Info.LastRootOutcome.Kind)
+		if change := event.Change; change != nil && change.Info.LastRootID() == started.RunID {
+			if change.Info.LastRoot.Outcome.Kind != runoutcome.Completed {
+				t.Fatalf("interleaved text run ended with %s", change.Info.LastRoot.Outcome.Kind)
 			}
 			completed = true
 		}
@@ -100,6 +100,35 @@ func TestSessionPreviewKeepsTheFirstTextBlockContiguous(t *testing.T) {
 	if len(blocks) != 2 || blocks[0].Text != first.String() || blocks[1].Text != "second block" || preview.String() != blocks[0].Text {
 		t.Fatalf("got %d preview bytes, want %d bytes and two intact blocks", preview.Len(), first.Len())
 	}
+
+	window.RootRunID = started.RunID
+	previous, changes, err := api.subscribe[*protocol.SessionView, protocol.SessionEvent](ctx, "sessions.watch", window)
+	if err != nil {
+		t.Fatal(err)
+	}
+	later, err := api.command[*protocol.Started](ctx, "runs.start", protocol.StartRunRequest{
+		Target: existingTarget(&previous.Info), Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: "another answer"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for event, err := range changes {
+		if err != nil {
+			t.Fatal(err)
+		}
+		if event.Preview != nil || event.PreviewEnd != nil {
+			t.Fatal("a later Run sent a preview to the earlier tree")
+		}
+		if change := event.Change; change != nil {
+			if len(change.Items) > 0 {
+				t.Fatalf("earlier history received an Item from %s", change.Items[0].RunID)
+			}
+			if change.Info.LastRootID() == later.RunID {
+				return
+			}
+		}
+	}
+	t.Fatal("a history filter hid the Session's latest activity")
 }
 
 func TestSessionReopensCitedTextAlongsideInlineAndReferencedMedia(t *testing.T) {

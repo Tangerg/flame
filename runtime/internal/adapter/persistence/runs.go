@@ -29,10 +29,6 @@ func newRunStore(db *database) *RunStore {
 	return &RunStore{db: db}
 }
 
-// Two constraints can reject this INSERT with opposite meanings: the primary key
-// says the id is taken, the partial index says the Session already owns another
-// root tree. Besides Restore this is the capabilities column's only writer, which
-// keeps it frozen by construction.
 func (r *RunStore) Admit(ctx context.Context, draft run.Draft) error {
 	admitted, err := run.Admit(draft)
 	if err != nil {
@@ -72,22 +68,26 @@ func (r *RunStore) Admit(ctx context.Context, draft run.Draft) error {
 				return err
 			}
 		}
-		_, err = r.db.connection(ctx).ExecContext(ctx, `INSERT INTO runs(
+		// A duplicate identity must remain distinguishable from a competing active root.
+		result, err := r.db.connection(ctx).ExecContext(ctx, `INSERT INTO runs(
 			   run_id, session_id, spawned_by_item_id, parent_run_id, root_run_id,
 			   active_segment_id, provider, model, reasoning_effort, goal_incarnation_id,
 			   capabilities, max_model_calls,generation, message_mark, created_at, updated_at)
-			 VALUES (?, ?, NULLIF(?, ''), NULLIF(?, ''), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			 VALUES (?, ?, NULLIF(?, ''), NULLIF(?, ''), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(run_id) DO NOTHING`,
 			admitted.ID(), admitted.SessionID(), lineage.SpawnedByItemID(), lineage.ParentRunID(), admitted.RootID(),
 			admitted.ActiveSegmentID(), admitted.ModelSelection().Provider(), admitted.ModelSelection().Model(),
 			admitted.ModelSelection().ReasoningEffort(), admitted.GoalIncarnationID().String(),
 			runCapabilities.Of(admitted.Capabilities()), admitted.MaxModelCalls(), runGeneration.Of(admitted.Generation()), nil, now, now)
 		switch {
-		case isPrimaryKeyViolation(err):
-			return fmt.Errorf("%w: run %q already exists", run.ErrIdentityConflict, draft.RunID)
 		case isUniqueViolation(err):
 			return run.ErrSessionBusy
 		case err != nil:
 			return fmt.Errorf("persistence: admit run %q: %w", draft.RunID, err)
+		}
+		if inserted, err := result.RowsAffected(); err != nil {
+			return err
+		} else if inserted == 0 {
+			return fmt.Errorf("%w: run %q already exists", run.ErrIdentityConflict, draft.RunID)
 		}
 		return nil
 	})
@@ -404,7 +404,7 @@ func (r *RunStore) Restore(ctx context.Context, value sessions.HistoryRun) error
 			row.Provider, row.Model, row.ReasoningEffort, row.GoalIncarnationID,
 			runEnding.Of(row.Ending), row.ActiveDurationNS, importedUsage.Of(new(newRunUsageRow(value.Usage))),
 			runCapabilities.Of(row.Capabilities), row.MaxModelCalls, runGeneration.Of(row.Generation), row.MessageMark, row.CreatedAt, row.FinishedAt, row.UpdatedAt)
-		if isPrimaryKeyViolation(err) {
+		if isUniqueViolation(err) {
 			return fmt.Errorf("%w: run %q already exists", run.ErrIdentityConflict, row.ID)
 		}
 		if err != nil {

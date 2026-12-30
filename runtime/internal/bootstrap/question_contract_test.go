@@ -173,7 +173,7 @@ func TestQuestionContractRejectsInvalidFieldsAndPersistsExplicitSkips(t *testing
 		}
 	}
 	complete := awaitBoundary(t, events, "questions resolved")
-	if last := complete.Info.LastRootOutcome; last == nil || last.Kind != runoutcome.Completed {
+	if last := complete.Info.LastRoot; last == nil || last.Outcome.Kind != runoutcome.Completed {
 		t.Fatalf("model did not accept selected values: %+v", last)
 	}
 	assertAnswers(api, started.SessionKey, started.RunID)
@@ -264,8 +264,8 @@ func TestQuestionsBeyondOneAnswerBatchFinishInCompleteRounds(t *testing.T) {
 	for {
 		view := awaitBoundary(t, events, "question round")
 		if info := view.Info; info.ActiveRootID == "" {
-			if len(seen) != protocol.MaxAnswerBatch+1 || info.LastRootID != started.RunID || info.LastRootOutcome.Kind != runoutcome.Completed {
-				t.Fatalf("finished after %d answers: %+v", len(seen), info.LastRootOutcome)
+			if len(seen) != protocol.MaxAnswerBatch+1 || info.LastRootID() != started.RunID || info.LastRoot.Outcome.Kind != runoutcome.Completed {
+				t.Fatalf("finished after %d answers: %+v", len(seen), info.LastRoot)
 			}
 			break
 		}

@@ -13,27 +13,9 @@ export type DelegatedRunNarrativesByItemId = Record<string, DelegatedRunNarrativ
 type AgentRootAttention =
   { status: "idle"; runId: null } | { status: AgentRunView["status"]; runId: string };
 
-export function selectRootRollbackBoundary(
-  orderedRuns: Iterable<Pick<AgentRunView, "id" | "parentRunId">>,
-  runId: string,
-): { toRunId?: string } | null {
-  let precedingRootId: string | undefined;
-  for (const run of orderedRuns) {
-    if (run.parentRunId !== null) continue;
-    if (run.id === runId) return precedingRootId ? { toRunId: precedingRootId } : {};
-    precedingRootId = run.id;
-  }
-  return null;
-}
-
+/** The Session card names the active root or, while idle, the last settled one. */
 export function selectCurrentRootRun(view: AgentSessionView): AgentRunView | null {
-  let latest: AgentRunView | null = null;
-  for (const run of view.runsById.values()) {
-    if (run.parentRunId !== null) continue;
-    if (run.status !== "finished") return run;
-    latest = run;
-  }
-  return latest;
+  return view.currentRootId === null ? null : (view.runsById.get(view.currentRootId) ?? null);
 }
 
 export function selectCurrentRootAttention(view: AgentSessionView): AgentRootAttention {

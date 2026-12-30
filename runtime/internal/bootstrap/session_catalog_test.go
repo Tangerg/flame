@@ -1,6 +1,7 @@
 package bootstrap
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
@@ -129,8 +130,8 @@ func deletionRequest(t *testing.T, api *protocolFixture, id string) protocol.Del
 
 func deletionFrom(card protocol.SessionCard) protocol.DeleteSessionRequest {
 	target := protocol.DeleteSessionRequest{SessionKey: protocol.SessionKey{SessionID: card.ID, HistoryID: card.HistoryID}, Version: card.Version}
-	if card.LastRootID != "" {
-		target.ExpectedLatestRootID = new(card.LastRootID)
+	if card.LastRoot != nil {
+		target.ExpectedLatestRootID = new(card.LastRoot.ID)
 	}
 	return target
 }
@@ -191,7 +192,7 @@ func TestSessionCatalogDoesNotRepeatARolledBackConversation(t *testing.T) {
 		t.Fatalf("refreshed order: %+v", refreshed)
 	}
 	changed := refreshed.Data[1]
-	if changed.HistoryID == older.HistoryID || changed.LastRootID != "" || changed.LastRootOutcome != nil ||
+	if changed.HistoryID == older.HistoryID || changed.LastRoot != nil ||
 		changed.Preferences.Version == older.Preferences.Version || changed.Preferences.Favorite != older.Preferences.Favorite {
 		t.Fatalf("rolled-back card: %+v", changed)
 	}
@@ -229,5 +230,79 @@ func TestSessionCatalogRestoresTheArchivedFavoriteWithTheHistory(t *testing.T) {
 	restarted := reopenPluginRuntime(t, r, &cfg)
 	if latest := restarted.sessionInfo(opened.ID); latest.Preferences != created.Preferences || latest.HistoryID != created.HistoryID {
 		t.Fatalf("reopened card: %+v, want %+v", latest.SessionCard, created.SessionCard)
+	}
+}
+
+func TestForkInheritsResultsWithoutAdvancingActivity(t *testing.T) {
+	t.Setenv("FLAME_HOME", t.TempDir())
+	host, api, _ := openProtocolRuntime(t, newReplyStub("done"))
+	endpoint, ctx := host.Endpoint(), t.Context()
+	parent, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{WorkspaceID: testWorkspaceID(t, api, t.TempDir())}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	start := func(id string) string {
+		t.Helper()
+		opening, events, err := api.startObserved(ctx, id, []protocol.InputBlock{{Kind: protocol.InputText, Text: "answer here"}}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		awaitBoundary(t, events, "completed turn")
+		return opening.RunID
+	}
+	from := start(parent.ID)
+	archive, err := api.exportArchive(ctx, parent.ID)
+	if err != nil || len(archive.Runs) != 1 {
+		t.Fatalf("export original turn: %v", err)
+	}
+	// The source computer's clock is ahead of the one doing the fork.
+	archive.Runs[0].EndedAt = archive.Runs[0].EndedAt.AddDate(1, 0, 0)
+	if _, err := restoreArchive(ctx, endpoint, *archive); err != nil {
+		t.Fatal(err)
+	}
+	preview := reviewFork(t, endpoint, parent.ID, from, "copy", false)
+	fork, err := endpoint.Call[protocol.Confirmation, *protocol.Forked](ctx, "history.fork", protocol.Confirmation{Preview: preview.Preview}, protocol.CommandOptions{IdempotencyKey: fixtureCommandKey("inherit-work")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	read := func() *protocol.SessionInfo {
+		t.Helper()
+		info, err := api.query[*protocol.SessionInfo](ctx, "sessions.get", protocol.GetSessionRequest{SessionID: fork.Session.ID})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return info
+	}
+	inherited := read()
+	if inherited.LastRoot == nil || !inherited.LastRoot.Inherited || !inherited.LastActivityAt.Equal(inherited.CreatedAt) {
+		t.Fatalf("copied root %q, activity %v, want fork creation %v", inherited.LastRootID(), inherited.LastActivityAt, inherited.CreatedAt)
+	}
+	local := start(inherited.ID)
+	current := read()
+	if current.LastRootID() != local || current.LastRoot.Inherited || !current.LastActivityAt.Before(archive.Runs[0].EndedAt) {
+		t.Errorf("local root %q at %v, want %q before imported time", current.LastRootID(), current.LastActivityAt, local)
+	}
+	saved, err := api.exportArchive(ctx, inherited.ID)
+	if err != nil || saved.Session.InheritedThrough != inherited.LastRootID() {
+		t.Fatalf("export lost inherited work: %v", err)
+	}
+	if _, err := restoreArchive(ctx, endpoint, *saved); err != nil {
+		t.Fatal(err)
+	}
+	restored := read()
+	if restored.LastRootID() != local || restored.LastRoot.Inherited || !restored.LastActivityAt.Equal(current.LastActivityAt) {
+		t.Fatalf("restore changed which turn belongs to the fork: %+v", restored.Session)
+	}
+	proposal := reviewRollback(t, endpoint, inherited.ID, inherited.LastRootID(), protocol.RollbackHistory)
+	if _, err := callSessionRollback(ctx, endpoint, proposal, fixtureCommandKey("rollback-to-inherited")); err != nil {
+		t.Fatal(err)
+	}
+	rolled := read()
+	if rolled.LastRootID() != inherited.LastRootID() || !rolled.LastRoot.Inherited || !rolled.LastActivityAt.Equal(rolled.CreatedAt) {
+		t.Fatalf("rollback resurfaced inherited activity: %+v", rolled.Session)
+	}
+	saved.Session.InheritedThrough = "missing-root"
+	if _, err := previewArchive(ctx, endpoint, *saved, ""); !errors.Is(err, protocol.ErrArchiveInvalid) {
+		t.Fatalf("unknown inherited boundary: %v", err)
 	}
 }

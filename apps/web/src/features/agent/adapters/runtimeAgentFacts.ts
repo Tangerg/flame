@@ -28,6 +28,7 @@ export function runtimeRun(run: Run): AgentRunView {
   const tokens = run.contextTokens && Number(run.contextTokens);
   return {
     id: run.id,
+    ordinal: run.ordinal,
     sessionId: run.sessionId,
     parentRunId: run.parentRunId ?? null,
     rootRunId: run.rootRunId,

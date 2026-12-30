@@ -11,6 +11,7 @@ const ArchiveFormat = "flame.session"
 
 // Archive is one exported Session. Its revision is the Protocol version of the Runtime that
 // wrote it. The contract decides whether it can be read, the revision only explains a refusal.
+// Runs preserve admission order with each tree together and parents before children.
 type Archive struct {
 	Format      string          `json:"format"`
 	Revision    string          `json:"revision"`
@@ -26,14 +27,15 @@ type Archive struct {
 }
 
 type ArchiveSession struct {
-	ID             string        `json:"id"`
-	Title          string        `json:"title"`
-	CreatedAt      time.Time     `json:"createdAt"`
-	UpdatedAt      time.Time     `json:"updatedAt"`
-	WorkspaceLabel string        `json:"workspaceLabel,omitempty"`
-	Isolated       bool          `json:"isolated"`
-	Favorite       bool          `json:"favorite"`
-	Model          *SessionModel `json:"model,omitzero"`
+	InheritedThrough string        `json:"inheritedThrough,omitempty"`
+	ID               string        `json:"id"`
+	Title            string        `json:"title"`
+	CreatedAt        time.Time     `json:"createdAt"`
+	UpdatedAt        time.Time     `json:"updatedAt"`
+	WorkspaceLabel   string        `json:"workspaceLabel,omitempty"`
+	Isolated         bool          `json:"isolated"`
+	Favorite         bool          `json:"favorite"`
+	Model            *SessionModel `json:"model,omitzero"`
 }
 
 type ArchiveRun struct {

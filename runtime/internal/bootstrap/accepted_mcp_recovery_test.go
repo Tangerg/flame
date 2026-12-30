@@ -280,8 +280,8 @@ func testAcceptedContinuationMCPStartup(t *testing.T, restoredTool string, outco
 		if event.Change == nil {
 			continue
 		}
-		if info := event.Change.Info; info.LastRootID == id {
-			if info.ActiveRootID != "" || info.LastRootOutcome.Kind != outcome || outcome == runoutcome.Canceled && info.LastRootOutcome.Detail != stopRun.Reason {
+		if info := event.Change.Info; info.LastRootID() == id {
+			if info.ActiveRootID != "" || info.LastRoot.Outcome.Kind != outcome || outcome == runoutcome.Canceled && info.LastRoot.Outcome.Detail != stopRun.Reason {
 				t.Fatalf("unexpected restored outcome: %+v", info)
 			}
 			observed = true

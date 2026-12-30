@@ -430,8 +430,8 @@ func (p *protocolLifecycleFixture) assertColdState() {
 		p.t.Fatalf("cold run = %+v, want finished(canceled) with closed actions", recovered)
 	}
 	catalog := p.requireCatalogStatus(restartedAPI, protocol.SessionStatusIdle)
-	if last := catalog.LastRootOutcome; last == nil || catalog.LastRootID != recovered.Run.ID ||
-		last.Kind != runoutcome.Canceled || !catalog.LastActivityAt.Equal(recovered.Run.FinishedAt) {
+	if last := catalog.LastRoot; last == nil || last.ID != recovered.Run.ID || last.Ordinal != recovered.Run.Ordinal ||
+		last.Outcome.Kind != runoutcome.Canceled || !catalog.LastActivityAt.Equal(recovered.Run.FinishedAt) {
 		p.t.Fatalf("cold Session outcome = %+v, want the recovered Run outcome", last)
 	}
 	items, err := restartedAPI.query[*protocol.ItemPage](p.ctx, "items.list", protocol.ListItemsRequest{
@@ -450,8 +450,8 @@ func (p *protocolLifecycleFixture) assertColdState() {
 	if err != nil || len(snapshot.Items.Inputs) != 0 {
 		p.t.Fatalf("applied input retained a pending steer projection: %+v, %v", snapshot, err)
 	}
-	if last := snapshot.Info.LastRootOutcome; last == nil || snapshot.Info.LastRootID != catalog.LastRootID || !reflect.DeepEqual(last, catalog.LastRootOutcome) {
-		p.t.Fatalf("cold Session snapshot outcome = %+v, want %+v", last, catalog.LastRootOutcome)
+	if last := snapshot.Info.LastRoot; !reflect.DeepEqual(last, catalog.LastRoot) {
+		p.t.Fatalf("cold Session snapshot outcome = %+v, want %+v", last, catalog.LastRoot)
 	}
 	applied := false
 	for _, item := range snapshot.Items.Data {

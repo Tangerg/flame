@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Tangerg/flame/apps/cli/internal/adapter/runtimebinding"
 	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
@@ -167,7 +168,7 @@ func TestApprovalPreviewBelongsToItsForm(t *testing.T) {
 	}
 }
 
-func startAnotherApproval(t *testing.T, ctx context.Context, conn Runtime, source conversation.Session, title string) {
+func startAnotherApproval(t *testing.T, ctx context.Context, conn *runtimebinding.Connection, source conversation.Session, title string) {
 	t.Helper()
 	other, err := conn.CreateSession(ctx, source.Workspace.Path)
 	if err != nil {
@@ -188,7 +189,7 @@ func startAnotherApproval(t *testing.T, ctx context.Context, conn Runtime, sourc
 	if err != nil {
 		t.Fatal(err)
 	}
-	follow := runworkflow.Follow{Source: conn, Admission: admitted, Update: func(conversation.SessionUpdate) error { return nil }}
+	follow := runworkflow.Follow{Source: conn, Admission: admitted, Update: func(conversation.RunUpdate) error { return nil }}
 	if _, err := follow.UntilBoundary(ctx); err != nil {
 		t.Fatal(err)
 	}

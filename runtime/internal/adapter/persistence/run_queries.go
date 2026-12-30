@@ -32,7 +32,6 @@ const runSubtree = `(WITH RECURSIVE subtree(run_id) AS (
 	SELECT child.run_id FROM runs child JOIN subtree parent ON child.parent_run_id=parent.run_id
 ) SELECT run_id FROM subtree)`
 
-const runCatalogOrder = "created_at DESC, run_id DESC"
 const rootRunPredicate = `parent_run_id IS NULL`
 const nonTerminalRunPredicate = `state != '` + string(run.Finished) + `'`
 const activeRootRunPredicate = nonTerminalRunPredicate + ` AND ` + rootRunPredicate
@@ -83,7 +82,7 @@ func (r *RunStore) ActiveRoot(ctx context.Context, sessionID identity.SessionID)
 // The launch item owns the task label. History rewrites remap that item
 // together with its child, so a page never needs a separately stored label.
 const runRecordJoins = runReadJoins + ` LEFT JOIN project_background_runs AS bg ON bg.run_id=r.run_id AND bg.retired_ending IS NULL `
-const runRecordColumns = runColumns + `,
+const runRecordColumns = runColumns + `, r.seq,
     coalesce(bg.project_id,''),coalesce(bg.installation_id,''),coalesce(bg.release_digest,''),coalesce(bg.contribution,''),coalesce(bg.contract,''),coalesce(bg.contract_digest,''),
     coalesce(bg.source_name,''),coalesce(bg.source_id,''),coalesce(bg.source_version,''),coalesce(bg.title,''),
     CASE WHEN i.root_run_id=r.run_id THEN i.version ELSE '' END,
@@ -133,7 +132,7 @@ func scanRunRecord(row scanRow) (sessions.RunRecord, error) {
 	var err error
 	var source project.BackgroundSource
 	var projectID, openingKey string
-	v.Run, err = scanRunRow(row, requirePendingSet,
+	v.Run, err = scanRunRow(row, requirePendingSet, &v.Ordinal,
 		&projectID, &source.InstallationID, &source.Release, &source.Contribution, &source.Contract, &source.ContractDigest, &source.Name, &source.ID, &source.Version, &source.Title,
 		&v.RequestVersion, &v.RequiredCount, &v.HistoryID, &v.OpeningItemID, &openingKey, &v.TaskLabel)
 	if err == nil && openingKey != "" && !v.OpeningItemID.IsZero() {
@@ -168,7 +167,7 @@ func (r *RunStore) RunDetail(ctx context.Context, id identity.RunID) (sessions.R
 	})
 }
 
-func (r *RunStore) PageRuns(ctx context.Context, filter sessions.RunPageFilter, before *run.PageAnchor, limit int) ([]sessions.RunRecord, error) {
+func (r *RunStore) PageRuns(ctx context.Context, filter sessions.RunPageFilter, before int64, limit int) ([]sessions.RunRecord, error) {
 	return scopedValue(ctx, r.db.read, func(ctx context.Context) ([]sessions.RunRecord, error) {
 		var args []any
 		var conditions []string
@@ -194,15 +193,15 @@ func (r *RunStore) PageRuns(ctx context.Context, filter sessions.RunPageFilter, 
 			conditions = append(conditions, `r.state IN (`+placeholders(len(columns))+`)`)
 			args = append(args, columns...)
 		}
-		if before != nil {
-			conditions = append(conditions, `(r.created_at, r.run_id) < (?, ?)`)
-			args = append(args, before.CreatedAt().UnixNano(), before.RunID())
+		if before != 0 {
+			conditions = append(conditions, "r.seq < ?")
+			args = append(args, before)
 		}
 		var clause string
 		if len(conditions) > 0 {
 			clause = `WHERE ` + strings.Join(conditions, ` AND `)
 		}
-		return r.db.runRecords(ctx, clause+` ORDER BY r.created_at DESC, r.run_id DESC LIMIT ?`, append(args, limit)...)
+		return r.db.runRecords(ctx, clause+` ORDER BY r.seq DESC LIMIT ?`, append(args, limit)...)
 	})
 }
 
@@ -215,7 +214,7 @@ func (r *RunStore) RunTrees(ctx context.Context, members []identity.RunID) ([]se
 	return scopedValue(ctx, r.db.read, func(ctx context.Context) ([]sessions.RunRecord, error) {
 		return r.db.runRecords(ctx, `WHERE r.root_run_id IN (
 			SELECT root_run_id FROM runs WHERE run_id IN (SELECT value FROM json_each(?)))
-			ORDER BY r.created_at, r.run_id`, list)
+			ORDER BY r.seq`, list)
 	})
 }
 
@@ -307,7 +306,7 @@ func (r *RunStore) ListRuns(ctx context.Context, sessionID identity.SessionID) (
 		rows, err := r.db.connection(ctx).QueryContext(ctx, `SELECT `+runColumns+`
 		 FROM runs AS r
 		 `+runReadJoins+`
-		 WHERE r.session_id = ? ORDER BY r.created_at, r.run_id`, sessionID)
+		 WHERE r.session_id = ? ORDER BY r.seq`, sessionID)
 		if err != nil {
 			return nil, fmt.Errorf("persistence: list runs: %w", err)
 		}

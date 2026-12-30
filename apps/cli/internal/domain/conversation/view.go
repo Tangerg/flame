@@ -68,11 +68,11 @@ func (v View) WithEarlier(earlier ...HistoryPage) View {
 // An open tool or an unresolved effect can appear outside that page and
 // cannot prove that the intervening items and revisions are present.
 func (v View) WithLoadedHistory(previous View) View {
-	if v.Items.NextCursor == "" || previous.Info.LastRootID == "" || len(previous.Info.Current.Unresolved) > 0 {
+	if v.Items.NextCursor == "" || previous.Info.LastRoot == nil || len(previous.Info.Current.Unresolved) > 0 {
 		return v
 	}
 	for _, item := range v.Items.Data {
-		if _, loaded := previous.Blocks[item.ID]; loaded && item.RunID == previous.Info.LastRootID {
+		if _, loaded := previous.Blocks[item.ID]; loaded && item.RunID == previous.Info.LastRootID() {
 			return v.WithEarlier(HistoryPage{Items: previous.Items, Blocks: previous.Blocks})
 		}
 	}
@@ -117,15 +117,59 @@ func (v View) Roots() map[string]string {
 }
 
 func (v View) LatestRun() (protocol.Run, bool) {
-	return v.RunByID(cmp.Or(v.Info.ActiveRootID, v.Info.LastRootID))
+	return v.RunByID(cmp.Or(v.Info.ActiveRootID, v.Info.LastRootID()))
 }
 
 func (v View) ActiveRun() (protocol.Run, bool) {
 	return v.RunByID(v.Info.ActiveRootID)
 }
 
-func (v View) HasWhole(run protocol.Run) bool {
-	return v.Items.NextCursor == "" || slices.ContainsFunc(v.Items.Data, func(item protocol.Item) bool { return item.ID == run.OpeningItemID })
+// A command follows one admitted root. Only the latest root can show the
+// Session's current plan, and only its active root can accept answers.
+type RunView struct {
+	Root       *protocol.Run
+	Runs       []*protocol.Run
+	Transcript []Block
+	Plan       *protocol.Plan
+	Interrupts []Interrupt
+}
+
+type RunUpdate struct {
+	Snapshot   *RunView
+	Preview    *protocol.PreviewDelta
+	PreviewEnd *protocol.PreviewEnd
+}
+
+func (v View) ForRun(id string) *RunView {
+	result := &RunView{Transcript: make([]Block, 0, len(v.Items.Data))}
+	members := make(map[string]bool)
+	for i := range v.Items.Runs {
+		run := &v.Items.Runs[i]
+		if run.RootRunID != id {
+			continue
+		}
+		result.Runs = append(result.Runs, run)
+		members[run.ID] = true
+		if run.ID == id {
+			result.Root = run
+		}
+	}
+	if result.Root == nil {
+		return nil
+	}
+
+	for _, item := range slices.Backward(v.Items.Data) {
+		if members[item.RunID] {
+			result.Transcript = append(result.Transcript, *v.Blocks[item.ID])
+		}
+	}
+	if v.Info.ActiveRootID == id {
+		result.Interrupts = v.Interrupts
+	}
+	if latest, ok := v.LatestRun(); ok && latest.ID == id {
+		result.Plan = v.Info.Current.Plan
+	}
+	return result
 }
 
 func (v View) Delivery(id string) (protocol.Delivery, bool) {

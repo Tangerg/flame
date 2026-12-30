@@ -13,6 +13,7 @@ interface AgentSessionWorkspace {
 
 export interface AgentSessionRootOutcome {
   runId: string;
+  ordinal: string;
   type: AgentRunOutcome["type"];
   activityAt: string;
 }

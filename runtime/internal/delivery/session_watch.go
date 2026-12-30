@@ -106,6 +106,7 @@ type digests map[string][sha256.Size]byte
 // because an in-process caller may change the view it receives.
 type viewReader struct {
 	sessionID    identity.SessionID
+	rootRunID    identity.RunID
 	children     bool
 	window       itemWindow
 	position     *sessions.ViewPosition
@@ -178,7 +179,7 @@ func (h *handler) WatchSession(ctx context.Context, request protocol.WatchSessio
 	var previews *runs.PreviewReader
 	var stopPreviews func()
 	if request.Previews == nil || *request.Previews {
-		previews, stopPreviews = h.RunStreams.ObservePreviews(ctx, reader.sessionID, reader.children)
+		previews, stopPreviews = h.RunStreams.ObservePreviews(ctx, reader.sessionID, reader.rootRunID, reader.children)
 	}
 	return first, func(yield func(protocol.SessionEvent, error) bool) {
 		defer remove()

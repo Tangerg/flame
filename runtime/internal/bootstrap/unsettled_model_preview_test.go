@@ -62,8 +62,8 @@ func TestUnsettledModelPreviewStaysIncomplete(t *testing.T) {
 			}
 			offset += len(part.Text)
 		}
-		if change := event.Change; change != nil && change.Info.LastRootID == started.RunID {
-			failed = change.Info.LastRootOutcome.Kind == runoutcome.Failed
+		if change := event.Change; change != nil && change.Info.LastRootID() == started.RunID {
+			failed = change.Info.LastRoot.Outcome.Kind == runoutcome.Failed
 		}
 		if failed && offset != 0 {
 			break

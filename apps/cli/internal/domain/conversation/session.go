@@ -52,10 +52,10 @@ func (c Card) DefaultModel() protocol.SessionModel {
 }
 
 func (c Card) LastEnding() runoutcome.Kind {
-	if c.LastRootOutcome == nil {
+	if c.LastRoot == nil || c.LastRoot.Inherited {
 		return ""
 	}
-	return c.LastRootOutcome.Kind
+	return c.LastRoot.Outcome.Kind
 }
 
 type ModelRef struct {
@@ -160,7 +160,7 @@ type DeleteSession struct {
 }
 
 func (c Card) Deletion() DeleteSession {
-	return DeleteSession{SessionID: c.ID, HistoryID: c.HistoryID, Version: c.Version, LatestRootID: c.LastRootID}
+	return DeleteSession{SessionID: c.ID, HistoryID: c.HistoryID, Version: c.Version, LatestRootID: c.LastRootID()}
 }
 
 func (d DeleteSession) Validate() error {

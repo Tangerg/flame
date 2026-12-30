@@ -227,6 +227,13 @@ func (g GetSessionSnapshotRequest) validateWire(object wireObject) []FieldError 
 		identifier("sessionId", g.SessionID),
 		maxLength("sessionId", g.SessionID, 256),
 	)
+	if object.present("rootRunId") {
+		violations.add(
+			nonEmptyText("rootRunId", g.RootRunID),
+			identifier("rootRunId", g.RootRunID),
+			maxLength("rootRunId", g.RootRunID, 256),
+		)
+	}
 	if object.present("itemLimit") {
 		violations.add(
 			positiveNumber("itemLimit", *g.ItemLimit),
@@ -247,6 +254,13 @@ func (w WatchSessionRequest) validateWire(object wireObject) []FieldError {
 		identifier("sessionId", w.SessionID),
 		maxLength("sessionId", w.SessionID, 256),
 	)
+	if object.present("rootRunId") {
+		violations.add(
+			nonEmptyText("rootRunId", w.RootRunID),
+			identifier("rootRunId", w.RootRunID),
+			maxLength("rootRunId", w.RootRunID, 256),
+		)
+	}
 	if object.present("itemLimit") {
 		violations.add(
 			positiveNumber("itemLimit", *w.ItemLimit),
@@ -3320,6 +3334,17 @@ func (s Session) validateWire(object wireObject) []FieldError {
 	return violations
 }
 
+func (s SettledRoot) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("id", s.ID),
+		identifier("id", s.ID),
+		maxLength("id", s.ID, 256),
+		textPattern("ordinal", s.Ordinal, wirePattern4),
+	)
+	return violations
+}
+
 func (s SessionDestination) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	if object.present("projectId") {
@@ -3427,7 +3452,16 @@ func (a ArchiveSession) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
 		nonEmptyText("id", a.ID),
+		identifier("id", a.ID),
+		maxLength("id", a.ID, 256),
 	)
+	if object.present("inheritedThrough") {
+		violations.add(
+			nonEmptyText("inheritedThrough", a.InheritedThrough),
+			identifier("inheritedThrough", a.InheritedThrough),
+			maxLength("inheritedThrough", a.InheritedThrough, 256),
+		)
+	}
 	return violations
 }
 
@@ -3472,6 +3506,9 @@ func (a ArchiveBlob) validateWire(object wireObject) []FieldError {
 
 func (r Run) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
+	violations.add(
+		textPattern("ordinal", r.Ordinal, wirePattern4),
+	)
 	if object.present("openingKeyDigest") {
 		violations.add(
 			textPattern("openingKeyDigest", r.OpeningKeyDigest, wirePattern5),

@@ -577,13 +577,13 @@ export function useRuntimeFixture(
     },
     async deletionTarget(sessionId: SessionId): Promise<DeleteSessionRequest> {
       const {
-        card: { session, lastRootId },
+        card: { session, lastRoot },
       } = await current().client.sessions.get(sessionId);
       return {
         sessionId,
         historyId: session.historyId,
         version: session.version,
-        expectedLatestRootId: lastRootId ?? null,
+        expectedLatestRootId: lastRoot?.id ?? null,
       };
     },
     async workspacePath(workspaceId: string | undefined) {

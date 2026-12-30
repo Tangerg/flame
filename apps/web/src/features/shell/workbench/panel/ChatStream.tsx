@@ -145,13 +145,10 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
     wanted && rows.findLast((row) => row.terminalRun && row.message.runId === wanted.runId);
   const outcomeRowKey = outcomeRow && messageRowKey(outcomeRow.message);
 
-  const { runId, finishedAt } = root;
-  const ended =
-    root.status === "finished" &&
-    finishedAt !== null &&
-    rows.some(({ message }) => message.runId === runId);
-  useSeen(paneRef, visible && atEnd && ended && runId ? runId : undefined, () => {
-    if (runId && finishedAt) markRunOutcomeRead(sessionId, { runId, activityAt: finishedAt });
+  const { runId, ordinal } = root;
+  const ended = root.status === "finished" && rows.some(({ message }) => message.runId === runId);
+  useSeen(paneRef, visible && atEnd && ended && ordinal ? ordinal : undefined, () => {
+    if (ordinal) markRunOutcomeRead(sessionId, ordinal);
   });
 
   useEffect(() => {
@@ -165,9 +162,7 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
       if (attempt.signal.aborted) return;
       setReveal((current) => (current === wanted ? null : current));
       if (!shown) messages.notify("info", t("agent.runOutcome.sourceUnavailable"));
-      if (shown && isCurrentOutcome && root.runId && root.finishedAt) {
-        markRunOutcomeRead(sessionId, { runId: root.runId, activityAt: root.finishedAt });
-      }
+      if (shown && isCurrentOutcome && root.ordinal) markRunOutcomeRead(sessionId, root.ordinal);
     };
     if (!outcomeRowKey || !list) {
       const banner = paneRef.current?.querySelector<HTMLElement>(

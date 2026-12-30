@@ -4,10 +4,9 @@ import { createJSONStorage, persist } from "zustand/middleware";
 import { ScopedPersistence } from "@/lib/persistedStore";
 import { openSession } from "@/features/agent/application/session/sessionSelectionModel";
 import {
-  isRunOutcomeRead,
+  coversRun,
   type ChildFailureRead,
   type ChildFailureReads,
-  type RunOutcomeRead,
   type RunOutcomeReads,
 } from "@/features/agent/application/session/outcomeReads";
 import type {
@@ -23,6 +22,8 @@ import {
   type HiddenSessions,
   type SessionListEntry,
 } from "@/features/agent/application/session/sessionListVisibility";
+
+const ordinal = z.string().regex(/^[1-9][0-9]*$/);
 const sessionPersistSchema = z.object({
   lastSessionId: z.string(),
   draftPlace: z
@@ -33,16 +34,8 @@ const sessionPersistSchema = z.object({
     .nullable()
     .default(null),
   openSessionIds: z.array(z.string()),
-  hiddenSessions: z.record(z.string(), z.iso.datetime({ offset: true }).nullable()),
-  readOutcomes: z
-    .record(
-      z.string(),
-      z.object({
-        runId: z.string(),
-        activityAt: z.string(),
-      }),
-    )
-    .nullable(),
+  hiddenSessions: z.record(z.string(), ordinal.nullable()),
+  readOutcomes: z.record(z.string(), ordinal).nullable(),
   readChildFailures: z
     .record(
       z.string(),
@@ -77,7 +70,7 @@ interface AgentSessionActions {
   revealChangedSessions: (sessions: readonly AgentSessionSummary[]) => void;
   setSessionHidden: (session: SessionListEntry, hidden: boolean) => boolean;
   forgetSessionVisibility: (id: string) => void;
-  markRunOutcomeRead: (id: string, outcome: RunOutcomeRead) => void;
+  markRunOutcomeRead: (id: string, ordinal: string) => void;
   markChildFailureRead: (
     id: string,
     outcome: Pick<AgentSessionChildFailure, "runId" | "rootRunId">,
@@ -87,7 +80,7 @@ interface AgentSessionActions {
 
 // One owner for the persisted store key: the ScopedPersistence slot and persist's
 // name must agree, or a reload reads from a different slot than it wrote.
-const PERSISTENCE_KEY = "flame.agent-session.by-runtime-store";
+const PERSISTENCE_KEY = "flame.agent-session.by-runtime-store.v2";
 
 export function createAgentSessionStore() {
   const persistence = new ScopedPersistence<AgentSessionState>(PERSISTENCE_KEY);
@@ -136,8 +129,7 @@ export function createAgentSessionStore() {
         setSessionHidden: (session, hidden) => {
           if (persistence.scope === null || (hidden && session.status !== "idle")) return false;
           if (hidden) {
-            // Runtime time survives client restarts and keeps rolled-back history hidden.
-            const through = session.lastRootOutcome?.activityAt ?? null;
+            const through = session.lastRootOutcome?.ordinal ?? null;
             set({ hiddenSessions: { ...get().hiddenSessions, [session.id]: through } });
           } else {
             get().forgetSessionVisibility(session.id);
@@ -174,12 +166,11 @@ export function createAgentSessionStore() {
           }
           // An initial catalog sets the baseline for this client. Later catalog
           // reads preserve unseen results even when they finished offline.
-          const roots: Record<string, RunOutcomeRead> = {};
+          const roots: Record<string, string> = {};
           const children: Record<string, ChildFailureRead> = {};
           for (const { id, lastRootOutcome, childFailures } of sessions) {
             if (readOutcomes === null && lastRootOutcome) {
-              const { runId, activityAt } = lastRootOutcome;
-              roots[id] = { runId, activityAt };
+              roots[id] = lastRootOutcome.ordinal;
             }
             const first = childFailures?.[0];
             if (readChildFailures === null && childFailures && first) {
@@ -194,11 +185,10 @@ export function createAgentSessionStore() {
             readChildFailures: readChildFailures ?? children,
           });
         },
-        markRunOutcomeRead: (id, outcome) => {
+        markRunOutcomeRead: (id, ordinal) => {
           const { readOutcomes } = get();
-          if (!readOutcomes || isRunOutcomeRead(readOutcomes[id], outcome)) return;
-          const { runId, activityAt } = outcome;
-          set({ readOutcomes: { ...readOutcomes, [id]: { runId, activityAt } } });
+          if (!readOutcomes || coversRun(readOutcomes[id], ordinal)) return;
+          set({ readOutcomes: { ...readOutcomes, [id]: ordinal } });
         },
         markChildFailureRead: (id, { runId, rootRunId }) => {
           const { readChildFailures } = get();

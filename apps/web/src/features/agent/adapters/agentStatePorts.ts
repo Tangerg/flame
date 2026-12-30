@@ -172,8 +172,8 @@ export function createAgentState(
       store.revealChangedSessions(sessions);
       store.suggestDraftPlace(sessions);
     },
-    markRunOutcomeRead: (id, outcome) => {
-      if (activeSessionId() === id) useAgentSessionStore.getState().markRunOutcomeRead(id, outcome);
+    markRunOutcomeRead: (id, ordinal) => {
+      if (activeSessionId() === id) useAgentSessionStore.getState().markRunOutcomeRead(id, ordinal);
     },
     markChildFailureRead: (id, failure) => {
       if (activeSessionId() === id) {

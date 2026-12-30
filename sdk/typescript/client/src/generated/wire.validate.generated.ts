@@ -486,6 +486,7 @@ export type WireTypeName =
   | "SetPluginReleaseTrackingRequest"
   | "SetSessionDefaultsRequest"
   | "SetSkillStateRequest"
+  | "SettledRoot"
   | "Setup"
   | "Shell"
   | "ShellData"
@@ -759,7 +760,8 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   ArchiveSession: object({
     createdAt: text(),
     favorite: flag(),
-    id: allOf([text(), minLength(1)]),
+    id: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+    inheritedThrough: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     isolated: flag(),
     model: ref(() => CHECKS.SessionModel),
     title: text(),
@@ -1691,6 +1693,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     includeChildren: flag(),
     itemBytes: allOf([integer(), minimum("1")]),
     itemLimit: allOf([integer(), minimum("1")]),
+    rootRunId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
   }, ["sessionId"]),
   Goal: allOf([
@@ -4535,6 +4538,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     model: ref(() => CHECKS.SessionModel),
     openingItemId: text(),
     openingKeyDigest: allOf([text(), pattern("^[0-9a-f]{64}$")]),
+    ordinal: allOf([text(), pattern("^(0|[1-9][0-9]*)$")]),
     outcome: ref(() => CHECKS.Outcome),
     parentRunId: text(),
     recovering: flag(),
@@ -4545,7 +4549,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     stopping: flag(),
     taskLabel: text(),
     usage: ref(() => CHECKS.UsageSummary),
-  }, ["actions", "activeMs", "createdAt", "historyId", "id", "model", "recovering", "rootRunId", "sessionId", "status", "stopping", "usage"]),
+  }, ["actions", "activeMs", "createdAt", "historyId", "id", "model", "ordinal", "recovering", "rootRunId", "sessionId", "status", "stopping", "usage"]),
   RunActions: object({
     cancel: ref(() => CHECKS.Action),
     respond: ref(() => CHECKS.Action),
@@ -4717,8 +4721,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     activity: ref(() => CHECKS.SessionStatus),
     defaults: ref(() => CHECKS.SessionDefaults),
     hasFailedChild: flag(),
-    lastRootId: text(),
-    lastRootOutcome: ref(() => CHECKS.Outcome),
+    lastRoot: ref(() => CHECKS.SettledRoot),
     openRequests: integer(),
     preferences: ref(() => CHECKS.Preferences),
     session: ref(() => CHECKS.Session),
@@ -4839,6 +4842,12 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     state: ref(() => CHECKS.SkillState),
     version: allOf([text(), minLength(1)]),
   }, ["skillId", "state", "version"]),
+  SettledRoot: object({
+    id: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+    inherited: flag(),
+    ordinal: allOf([text(), pattern("^(0|[1-9][0-9]*)$")]),
+    outcome: ref(() => CHECKS.Outcome),
+  }, ["id", "inherited", "ordinal", "outcome"]),
   Setup: object({
     command: text(),
     exitCode: integer(),
@@ -5456,6 +5465,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     itemBytes: allOf([integer(), minimum("1")]),
     itemLimit: allOf([integer(), minimum("1")]),
     previews: flag(),
+    rootRunId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
   }, ["sessionId"]),
   WatchShellRequest: object({

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Flame Runtime Protocol wire types",
-  "protocolVersion": "flame.rpc.e6ed108f6912f4310e47859dbccbf47b0d4f4836437f3803c92316bb6de10b3d",
+  "protocolVersion": "flame.rpc.ba9b1e4e22dc4bf2d067dd5b1a0622245d162f66597ad11d35173422952a7db5",
   "$defs": {
     "AccessMode": {
       "type": "string",
@@ -762,7 +762,15 @@
         },
         "id": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
+        },
+        "inheritedThrough": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "isolated": {
           "type": "boolean"
@@ -4168,6 +4176,12 @@
         "itemLimit": {
           "type": "integer",
           "minimum": 1
+        },
+        "rootRunId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "sessionId": {
           "type": "string",
@@ -13620,6 +13634,10 @@
           "type": "string",
           "pattern": "^[0-9a-f]{64}$"
         },
+        "ordinal": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
         "outcome": {
           "$ref": "#/$defs/Outcome"
         },
@@ -13659,6 +13677,7 @@
         "historyId",
         "id",
         "model",
+        "ordinal",
         "recovering",
         "rootRunId",
         "sessionId",
@@ -14356,11 +14375,8 @@
         "hasFailedChild": {
           "type": "boolean"
         },
-        "lastRootId": {
-          "type": "string"
-        },
-        "lastRootOutcome": {
-          "$ref": "#/$defs/Outcome"
+        "lastRoot": {
+          "$ref": "#/$defs/SettledRoot"
         },
         "openRequests": {
           "type": "integer"
@@ -14865,6 +14881,34 @@
         "skillId",
         "state",
         "version"
+      ]
+    },
+    "SettledRoot": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
+        },
+        "inherited": {
+          "type": "boolean"
+        },
+        "ordinal": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "outcome": {
+          "$ref": "#/$defs/Outcome"
+        }
+      },
+      "unevaluatedProperties": false,
+      "required": [
+        "id",
+        "inherited",
+        "ordinal",
+        "outcome"
       ]
     },
     "Setup": {
@@ -17342,6 +17386,12 @@
         },
         "previews": {
           "type": "boolean"
+        },
+        "rootRunId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "sessionId": {
           "type": "string",

@@ -72,3 +72,79 @@ func TestSessionImportRetiresCheckpointsFromTheReplacedHistory(t *testing.T) {
 		t.Fatalf("workspace content after refused rollback = %q, %v", content, err)
 	}
 }
+
+func TestSessionHistoryKeepsAdmissionOrderWhenTheClockMovesBack(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("FLAME_HOME", home)
+	host, api, _ := openProtocolRuntime(t, newReplyStub("answer"))
+	ctx := t.Context()
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{WorkspaceID: testWorkspaceID(t, api, home)}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	start := func(text string) string {
+		t.Helper()
+		opened, events, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: text}}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		awaitBoundary(t, events, text)
+		return opened.RunID
+	}
+	first, last := start("keep this turn"), start("remove this turn")
+	original, err := api.exportArchive(ctx, session.ID)
+	if err != nil || len(original.Runs) != 2 {
+		t.Fatalf("capture both turns: %v", err)
+	}
+	// The archive records two turns in order even if their wall clock readings go backwards.
+	original.Runs[1].StartedAt = original.Runs[0].StartedAt.Add(-1)
+	if _, err := restoreArchive(ctx, host.Endpoint(), *original); err != nil {
+		t.Fatal(err)
+	}
+	client := connectRuntimeHTTP(t, host, 1<<20)
+	snapshot, err := client.GetSessionSnapshot(ctx, protocol.GetSessionSnapshotRequest{SessionID: session.ID, ItemLimit: new(2)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if snapshot.Items.NextCursor == "" {
+		t.Fatal("missing the earlier page")
+	}
+	earlier, err := client.ListItems(ctx, protocol.ListItemsRequest{SessionKey: snapshot.Info.Key(), Order: protocol.ItemOrderDesc, PageQuery: protocol.PageQuery{Cursor: snapshot.Items.NextCursor}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	snapshot = new(snapshot.Extend(*earlier))
+	if snapshot.Info.LastRootID() != last || len(snapshot.Items.Runs) != 2 || snapshot.Items.Runs[0].ID != first || snapshot.Items.Runs[1].ID != last {
+		t.Errorf("last root %q, want %q with first root %q", snapshot.Info.LastRootID(), last, first)
+	}
+	list := protocol.ListRunsRequest{SessionID: session.ID, HistoryID: snapshot.Info.HistoryID, PageQuery: protocol.PageQuery{Limit: new(1)}}
+	page, err := client.ListRuns(ctx, list)
+	if err != nil || len(page.Data) != 1 || page.NextCursor == "" {
+		t.Fatalf("first page: %v", err)
+	}
+	if page.Data[0].ID != last {
+		t.Errorf("newest Run %q, want %q", page.Data[0].ID, last)
+	}
+	list.Cursor = page.NextCursor
+	page, err = client.ListRuns(ctx, list)
+	if err != nil || len(page.Data) != 1 || page.NextCursor != "" || page.Data[0].ID != first {
+		t.Errorf("continuation did not return the earlier Run: %v", err)
+	}
+	roundtrip, err := api.exportArchive(ctx, session.ID)
+	if err != nil || len(roundtrip.Runs) != 2 || roundtrip.Runs[1].ID != last || !roundtrip.Runs[1].StartedAt.Equal(original.Runs[1].StartedAt) {
+		t.Errorf("archived order or timestamps changed: %v", err)
+	}
+	proposal := historyProposal(t, host.Endpoint(), session.ID, first, protocol.HistoryRollback)
+	proposal.Scope = protocol.RollbackHistory
+	review := reviewChange(t, host.Endpoint(), proposal)
+	if review.Retained != 1 || review.Removed != 1 || len(review.AffectedRoots) != 1 || review.AffectedRoots[0] != last {
+		t.Fatalf("rollback retained %d, removed %d, affected %v, want only %q removed", review.Retained, review.Removed, review.AffectedRoots, last)
+	}
+	if _, err := callSessionRollback(ctx, host.Endpoint(), protocol.Confirmation{Preview: review.Preview}, fixtureCommandKey("keep-first-by-order")); err != nil {
+		t.Fatal(err)
+	}
+	kept, err := api.exportArchive(ctx, session.ID)
+	if err != nil || len(kept.Runs) != 1 || kept.Runs[0].ID != first || len(kept.Items) != 2 || len(kept.Messages) != 2 {
+		t.Fatalf("rollback did not preserve just the first exchange: %v", err)
+	}
+}

@@ -9,7 +9,7 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "flame.rpc.e6ed108f6912f4310e47859dbccbf47b0d4f4836437f3803c92316bb6de10b3d";
+export const PROTOCOL_VERSION = "flame.rpc.ba9b1e4e22dc4bf2d067dd5b1a0622245d162f66597ad11d35173422952a7db5";
 
 // The maximum length of one opaque pagination cursor on the public wire.
 export const MAXIMUM_PAGINATION_CURSOR_CHARACTERS = 65536;
@@ -556,6 +556,7 @@ export interface ArchiveSession {
   createdAt: string;
   favorite: boolean;
   id: string;
+  inheritedThrough?: string;
   isolated: boolean;
   model?: SessionModel;
   title: string;
@@ -1195,6 +1196,7 @@ export interface GetSessionSnapshotRequest {
   includeChildren?: boolean;
   itemBytes?: number;
   itemLimit?: number;
+  rootRunId?: string;
   sessionId: string;
 }
 
@@ -2767,6 +2769,7 @@ export interface Run {
   model: SessionModel;
   openingItemId?: string;
   openingKeyDigest?: string;
+  ordinal: string;
   outcome?: Outcome;
   parentRunId?: string;
   recovering: boolean;
@@ -2955,8 +2958,7 @@ export interface SessionCard {
   activity: SessionStatus;
   defaults: SessionDefaults;
   hasFailedChild: boolean;
-  lastRootId?: string;
-  lastRootOutcome?: Outcome;
+  lastRoot?: SettledRoot;
   openRequests: number;
   preferences: Preferences;
   session: Session;
@@ -3066,6 +3068,13 @@ export interface SetSkillStateRequest {
   skillId: string;
   state: SkillState;
   version: string;
+}
+
+export interface SettledRoot {
+  id: string;
+  inherited: boolean;
+  ordinal: string;
+  outcome: Outcome;
 }
 
 export interface Setup {
@@ -3519,6 +3528,7 @@ export interface WatchSessionRequest {
   itemBytes?: number;
   itemLimit?: number;
   previews?: boolean;
+  rootRunId?: string;
   sessionId: string;
 }
 

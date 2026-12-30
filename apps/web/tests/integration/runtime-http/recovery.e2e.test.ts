@@ -10,6 +10,7 @@ import { batch } from "@dougongjs/reactive";
 import { QueryObserver } from "@tanstack/react-query";
 import {
   applySessionChange,
+  withEarlierHistory,
   asRunId,
   asSessionId,
   createFlameClient,
@@ -184,7 +185,12 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       for (const id of ids)
         await client.sessions.delete(await fixture.deletionTarget(asSessionId(id)));
     });
-    const create = async (favorite: boolean, createdAt: string, updatedAt: string) => {
+    const create = async (
+      favorite: boolean,
+      createdAt: string,
+      updatedAt: string,
+      inherited = false,
+    ) => {
       const session = await client.sessions.create({ workspaceId: fixture.workspaceId });
       ids.push(session.card.session.id);
       const id = asSessionId(session.card.session.id);
@@ -202,7 +208,12 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
         fixture.workspaceId,
         {
           ...artifact,
-          session: { ...artifact.session, createdAt, updatedAt },
+          session: {
+            ...artifact.session,
+            createdAt,
+            updatedAt,
+            ...(inherited && { inheritedThrough: started.runId }),
+          },
           runs: artifact.runs.map((run) => ({
             ...run,
             startedAt: origin + "Z",
@@ -221,7 +232,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       return client.sessions.get(id);
     };
     const pinned = await create(true, origin + "Z", older);
-    const recent = await create(false, later, later);
+    const recent = await create(false, later, later, true);
     expect([pinned.card.session.updatedAt, recent.card.session.updatedAt]).toEqual([older, later]);
     const catalog = sessionSearchCatalog(
       [pinned.card, recent.card],
@@ -239,7 +250,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
           .get({
             sessionId: recent.card.session.id,
             historyId: recent.card.session.historyId,
-            runId: asRunId(recent.card.lastRootId!),
+            runId: asRunId(recent.card.lastRoot!.id),
           })
           .then(({ run }) => run)
       ).finishedAt,
@@ -266,7 +277,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
         },
       ],
       projects: [],
-      readOutcomes: { [pinned.card.session.id]: { runId: "already-read-run", activityAt: later } },
+      readOutcomes: { [pinned.card.session.id]: pinned.card.lastRoot!.ordinal },
       childFailureReads: {},
       pendingReviews: new Map([[recent.card.session.id, 1]]),
     });
@@ -282,6 +293,82 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     expect(
       index.recents.find(({ id }) => id === pinned.card.session.id)?.unreadOutcome,
     ).toBeUndefined();
+  }, 30_000);
+
+  it("recognizes unread work across equal timestamps, a rollback and a new admission", async () => {
+    const { client } = fixture;
+    const created = await client.sessions.create({ workspaceId: fixture.workspaceId });
+    const sessionId = asSessionId(created.card.session.id);
+    onTestFinished(async () => {
+      await client.sessions.delete(await fixture.deletionTarget(sessionId));
+    });
+    const start = async (text: string) => {
+      const opening = await client.runs.start({
+        target: await fixture.startTarget(sessionId),
+        input: [{ kind: "text", text }],
+      });
+      await awaitRun(client, opening);
+      return opening.runId;
+    };
+    const first = await start("Earlier turn.");
+    const latest = await start("Recent turn.");
+    const artifact = await readArchive(client, sessionId);
+    if (!artifact) throw new Error("Missing completed history");
+    // A later admission has an earlier clock reading and both end at the same instant.
+    const instant = artifact.runs[0]!.endedAt;
+    await restoreArchive(client, fixture.workspaceId, {
+      ...artifact,
+      runs: artifact.runs.map((run) => ({
+        ...run,
+        startedAt: run.id === first ? instant : artifact.runs[0]!.startedAt,
+        endedAt: instant,
+      })),
+    });
+    const view = await client.sessions.snapshot({ sessionId, itemLimit: 2 });
+    const page = await client.items.list({
+      sessionId,
+      historyId: view.info.card.session.historyId,
+      cursor: view.items.next!,
+      order: "desc",
+    });
+    const { items } = withEarlierHistory(view, page);
+    expect(items.runs.map((run) => run.id)).toEqual([first, latest]);
+    const [earlier, read] = items.runs;
+    expect(view.info.card.lastRoot).toMatchObject({
+      id: latest,
+      ordinal: read!.ordinal,
+      inherited: false,
+    });
+    const work = async (through: string) => {
+      const session = await readRuntimeSessionSummary(client, sessionId);
+      if (!session) throw new Error("Missing Session");
+      return buildWorkIndex({
+        sessions: [session],
+        folders: [],
+        projects: [],
+        keptSessions: new Set(),
+        hiddenSessions: { [sessionId]: through },
+        readOutcomes: { [sessionId]: through },
+        childFailureReads: {},
+        pendingReviews: new Map(),
+      });
+    };
+    expect((await work(earlier!.ordinal)).recents[0]?.unreadOutcome?.runId).toBe(latest);
+    await client.history.rollback(
+      await client.history.preview({
+        sessionId,
+        historyId: view.info.card.session.historyId,
+        kind: "rollback",
+        scope: "history",
+        boundary: { position: "through", runId: first },
+      }),
+    );
+    const rolled = await work(read!.ordinal);
+    expect(rolled.recents).toEqual([]);
+    expect(rolled.hidden[0]).toMatchObject({ id: sessionId, lastRootId: first });
+    expect(rolled.hidden[0]?.unreadOutcome).toBeUndefined();
+    const next = await start("A new turn after rollback.");
+    expect((await work(read!.ordinal)).recents[0]?.unreadOutcome?.runId).toBe(next);
   }, 30_000);
 
   it("refuses a favorite change from a superseded catalog even when the flag has changed back", async () => {
@@ -940,7 +1027,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       await expect(
         fixture.client.sessions.snapshot({ sessionId: sourceId }),
       ).resolves.toMatchObject({
-        info: { card: { session: { id: sourceId, title }, lastRootId: run.runId } },
+        info: { card: { session: { id: sourceId, title }, lastRoot: { id: run.runId } } },
       });
       expect(importsSent).toBe(1);
       releaseCatalog.resolve();
@@ -1870,7 +1957,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
         fixture.client.sessions.snapshot({ sessionId: activeGoalSessionId }),
       ).resolves.toMatchObject({
         info: {
-          card: { lastRootId: activeGoalRunId, lastRootOutcome: { kind: "lost" } },
+          card: { lastRoot: { id: activeGoalRunId, outcome: { kind: "lost" } } },
           current: {
             goal: {
               status: "paused",

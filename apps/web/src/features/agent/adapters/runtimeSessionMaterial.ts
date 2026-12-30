@@ -37,6 +37,7 @@ export async function runtimeSessionMaterial(
   return {
     snapshot: {
       session: card.session,
+      currentRootId: card.activeRootId ?? card.lastRoot?.id ?? null,
       annotationCount: observed.info.annotationCount,
       items,
       runs: runs.map(runtimeRun),

@@ -21,19 +21,19 @@ const cancellationTimeout = 5 * time.Second
 
 type Renderer interface {
 	Begin(protocol.RunAdmission, authoring.RunOptions) error
-	Update(conversation.SessionUpdate) error
+	Update(conversation.RunUpdate) error
 	Close() error
 }
 
 type Lifecycle interface {
 	Commands
-	Observer
 	PrepareStart(context.Context, authoring.Destination) (protocol.StartTarget, error)
 	CancelRun(context.Context, protocol.CancelRunRequest) (protocol.Cancellation, error)
 }
 
 type Runtime interface {
 	Lifecycle
+	RunSource
 	Journal() (*journal.Journal, error)
 }
 
@@ -120,10 +120,7 @@ func Execute(ctx context.Context, invocation Invocation) (runErr error) {
 		if err != nil {
 			return err
 		}
-		root, ok := snapshot.RunByID(opened.RunID)
-		if !ok {
-			return conversation.ErrNotFound
-		}
+		root := *snapshot.Root
 		if root.Status == protocol.RunStatusFinished {
 			return errorForOutcome(conversation.OutcomeOf(root))
 		}

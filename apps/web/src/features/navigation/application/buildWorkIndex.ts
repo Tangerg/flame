@@ -1,7 +1,7 @@
 import { compareRuntimeInstants } from "@flame/runtime-client";
 import {
   isBlankSession,
-  isRunOutcomeRead,
+  coversRun,
   isSessionHidden,
   unreadChildFailures,
   type AgentSessionSummary,
@@ -46,7 +46,7 @@ function toWorkSession(
     readOutcomes &&
     outcome &&
     outcome.type !== "canceled" &&
-    !isRunOutcomeRead(readOutcomes[session.id], outcome);
+    !coversRun(readOutcomes[session.id], outcome.ordinal);
   const childFailures = unreadChildFailures(session, childFailureReads);
   return {
     id: session.id,

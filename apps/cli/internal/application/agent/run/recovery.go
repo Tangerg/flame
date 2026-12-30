@@ -10,16 +10,15 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-type Observer interface {
-	ObserveSession(context.Context, string) (conversation.Observation, error)
-	LoadHistory(context.Context, conversation.View) (conversation.View, error)
+// RunSource opens the complete admitted tree and follows it in the same history.
+type RunSource interface {
+	ObserveRun(context.Context, protocol.RunAdmission) (conversation.Observation, error)
 }
 
 // Watch starts with an already opened stream or opens one with a fresh
 // view. A lost transport never decides how a Run ended or resends a command.
 type Watch struct {
-	Source       Observer
-	SessionID    string
+	Open         func(context.Context) (conversation.Observation, error)
 	Updates      iter.Seq2[conversation.SessionEvent, error]
 	Reconnecting func()
 }
@@ -33,7 +32,7 @@ func (w Watch) Events(ctx context.Context) iter.Seq2[conversation.SessionEvent, 
 			var err error
 			if updates == nil {
 				var observed conversation.Observation
-				observed, err = w.Source.ObserveSession(watchCtx, w.SessionID)
+				observed, err = w.Open(watchCtx)
 				if err == nil {
 					if !yield(conversation.SessionEvent{Snapshot: &observed.Snapshot}, nil) {
 						cancel()
@@ -85,45 +84,38 @@ func (w Watch) Events(ctx context.Context) iter.Seq2[conversation.SessionEvent, 
 
 // A command follows its own root until that Run ends or asks for input.
 type Follow struct {
-	Source    Observer
+	Source    RunSource
 	Admission protocol.RunAdmission
-	Update    func(conversation.SessionUpdate) error
+	Update    func(conversation.RunUpdate) error
 }
 
-func (f Follow) UntilBoundary(ctx context.Context) (conversation.View, error) {
+func (f Follow) UntilBoundary(ctx context.Context) (*conversation.RunView, error) {
 	var view conversation.View
-	watch := Watch{Source: f.Source, SessionID: f.Admission.SessionID}
+	watch := Watch{Open: func(ctx context.Context) (conversation.Observation, error) {
+		return f.Source.ObserveRun(ctx, f.Admission)
+	}}
 	for event, err := range watch.Events(ctx) {
 		if err != nil {
-			return conversation.View{}, err
+			return nil, err
 		}
 		update, err := event.Resolve(view)
 		if err != nil {
-			return view, err
+			return nil, err
 		}
-		done := false
-		if update.Snapshot != nil {
-			view = *update.Snapshot
-			if view.Info.Key() != f.Admission.SessionKey {
-				return conversation.View{}, fmt.Errorf("session history changed while following run %s: %w", f.Admission.RunID, protocol.ErrHistoryChanged)
+		if update.Snapshot == nil {
+			if err := f.Update(conversation.RunUpdate{Preview: update.Preview, PreviewEnd: update.PreviewEnd}); err != nil {
+				return nil, err
 			}
-			current, ok := view.RunByID(f.Admission.RunID)
-			if !ok && view.Items.NextCursor != "" || ok && current.Status != protocol.RunStatusRunning && !view.HasWhole(current) {
-				view, err = f.Source.LoadHistory(ctx, view)
-				if err != nil {
-					return conversation.View{}, err
-				}
-				current, ok = view.RunByID(f.Admission.RunID)
-				update.Snapshot = &view
-			}
-			if !ok {
-				return view, fmt.Errorf("%w: %s", conversation.ErrNotFound, f.Admission.RunID)
-			}
-			done = current.Status != protocol.RunStatusRunning
+			continue
 		}
-		if err := f.Update(update); done || err != nil {
-			return view, err
+		view = *update.Snapshot
+		snapshot := view.ForRun(f.Admission.RunID)
+		if snapshot == nil {
+			return nil, fmt.Errorf("%w: %s", conversation.ErrNotFound, f.Admission.RunID)
+		}
+		if err := f.Update(conversation.RunUpdate{Snapshot: snapshot}); err != nil || snapshot.Root.Status != protocol.RunStatusRunning {
+			return snapshot, err
 		}
 	}
-	return conversation.View{}, conversation.ErrDisconnected
+	return nil, conversation.ErrDisconnected
 }

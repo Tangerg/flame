@@ -62,7 +62,7 @@ func (s *segmentPump) publishCommitted(p routedProjection) {
 		}
 	}
 	if p.preview != nil {
-		pub.previews.publish(s.spec.SessionID, p.route.runID, p.route.lineage.IsChild(), *p.preview)
+		pub.previews.publish(s.spec.SessionID, s.spec.RunID, p.route.runID, *p.preview)
 	}
 	if p.fileChange != nil {
 		pub.fileChanges(*p.fileChange)

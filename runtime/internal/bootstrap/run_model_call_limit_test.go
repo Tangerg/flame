@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -229,7 +230,7 @@ func TestChildFailureRemainsAvailableOutsideTheTranscriptTail(t *testing.T) {
 	awaitBoundary(t, stream, "delegated budget failure")
 
 	page, err := api.query[*protocol.Page[protocol.SessionCard]](ctx, "sessions.list", protocol.ListSessionsRequest{IDPrefix: session.ID, HasFailedChild: new(true)})
-	if err != nil || len(page.Data) != 1 || !page.Data[0].HasFailedChild || page.Data[0].LastRootID != ack.RunID {
+	if err != nil || len(page.Data) != 1 || !page.Data[0].HasFailedChild || page.Data[0].LastRootID() != ack.RunID {
 		t.Fatalf("sessions with a failed child = %+v, %v; want this one", page, err)
 	}
 	clean, err := api.query[*protocol.Page[protocol.SessionCard]](ctx, "sessions.list", protocol.ListSessionsRequest{IDPrefix: session.ID, HasFailedChild: new(false)})
@@ -272,7 +273,7 @@ func TestChildFailureRemainsAvailableOutsideTheTranscriptTail(t *testing.T) {
 		SessionID: session.ID, IncludeChildren: new(true),
 		ItemReadWindow: protocol.ItemReadWindow{ItemBytes: new(1)},
 	})
-	if err != nil || snapshot.Items.NextCursor == "" || !snapshot.Info.HasFailedChild || snapshot.Info.LastRootID != failure.RootRunID {
+	if err != nil || snapshot.Items.NextCursor == "" || !snapshot.Info.HasFailedChild || snapshot.Info.LastRootID() != failure.RootRunID {
 		t.Fatalf("the bounded snapshot lost the catalog failure: %+v, %v", snapshot, err)
 	}
 	items, err := api.query[*protocol.ItemPage](ctx, "items.list", protocol.ListItemsRequest{SessionKey: ack.SessionKey, RunID: ack.RunID, Order: protocol.ItemOrderAsc})
@@ -309,11 +310,11 @@ func TestChildFailureRemainsAvailableOutsideTheTranscriptTail(t *testing.T) {
 			}
 			fork := &result.Session
 			savedFork, err := api.query[*protocol.SessionInfo](ctx, "sessions.get", protocol.GetSessionRequest{SessionID: fork.ID})
-			if err != nil || !savedFork.HasFailedChild || savedFork.Session != *fork {
+			if err != nil || !savedFork.HasFailedChild || savedFork.LastRoot == nil || !savedFork.LastRoot.Inherited || savedFork.Session != *fork {
 				t.Fatalf("forked session and receipt differ: %+v %+v %v", fork, savedFork, err)
 			}
 			child := failedChild(t, fork.ID)
-			if child.ID == failure.ID || child.RootRunID == failure.RootRunID || child.RootRunID != savedFork.LastRootID {
+			if child.ID == failure.ID || child.RootRunID == failure.RootRunID || child.RootRunID != savedFork.LastRootID() {
 				t.Fatalf("forked tree lost the remapped child failure: %+v", child)
 			}
 		})
@@ -330,8 +331,17 @@ func TestChildFailureRemainsAvailableOutsideTheTranscriptTail(t *testing.T) {
 	if restored.HistoryID == failure.HistoryID || restored.HistoryID != imported.Session.HistoryID {
 		t.Fatalf("restored child references the wrong history: %+v, imported %+v", restored, imported.Session)
 	}
+	originalOrdinal, err := strconv.ParseInt(failure.Ordinal, 10, 64)
+	if err != nil || originalOrdinal <= 0 {
+		t.Fatalf("invalid child position %q", failure.Ordinal)
+	}
+	restoredOrdinal, err := strconv.ParseInt(restored.Ordinal, 10, 64)
+	if err != nil || restoredOrdinal <= originalOrdinal {
+		t.Fatalf("restored child position %q must follow the original %q", restored.Ordinal, failure.Ordinal)
+	}
 	expected := failure
 	expected.HistoryID = imported.Session.HistoryID
+	expected.Ordinal = restored.Ordinal
 	if !reflect.DeepEqual(restored, expected) {
 		t.Errorf("import lost the original child failure: %+v, want %+v", restored, expected)
 	}

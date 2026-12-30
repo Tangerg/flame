@@ -1066,8 +1066,12 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
         .then(({ run }) => run);
       const failedSession = await fixture.client.sessions.list({ idPrefix: sessionId });
       expect(failedSession.items[0]).toMatchObject({
-        lastRootId: failedReceipt.id,
-        lastRootOutcome: failedReceipt.outcome,
+        lastRoot: {
+          id: failedReceipt.id,
+          ordinal: failedReceipt.ordinal,
+          outcome: failedReceipt.outcome,
+          inherited: false,
+        },
       });
 
       expect(await web.agent.access.synchronizeRewrittenSessionView(session.card.session.id)).toBe(
@@ -1093,8 +1097,12 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
       expect(running.card.activity).toBe("running");
       expect(running.card).toMatchObject({
         activeRootId: later.runId,
-        lastRootId: failedReceipt.id,
-        lastRootOutcome: failedReceipt.outcome,
+        lastRoot: {
+          id: failedReceipt.id,
+          ordinal: failedReceipt.ordinal,
+          outcome: failedReceipt.outcome,
+          inherited: false,
+        },
       });
       followUp.release.resolve();
       const succeeded = await awaitRun(fixture.client, later);
@@ -1107,8 +1115,12 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
         })
         .then(({ run }) => run);
       expect((await fixture.client.sessions.get(sessionId)).card).toMatchObject({
-        lastRootId: completed.id,
-        lastRootOutcome: completed.outcome,
+        lastRoot: {
+          id: completed.id,
+          ordinal: completed.ordinal,
+          outcome: completed.outcome,
+          inherited: false,
+        },
       });
       expect(await web.agent.access.synchronizeRewrittenSessionView(session.card.session.id)).toBe(
         true,

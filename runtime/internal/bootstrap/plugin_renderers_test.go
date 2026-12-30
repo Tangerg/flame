@@ -195,7 +195,7 @@ func TestAssistantBlockKeepsItsSourceAndActionAcrossRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	view := awaitBoundary(t, events, "the assistant answer")
-	if last := view.Info.LastRootOutcome; last == nil || last.Kind != runoutcome.Completed {
+	if last := view.Info.LastRoot; last == nil || last.Outcome.Kind != runoutcome.Completed {
 		t.Fatalf("assistant answer did not complete: %+v requests=%+v", view.Info, view.Requests)
 	}
 	r = reopenPluginRuntime(t, r, &cfg)

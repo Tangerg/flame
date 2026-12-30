@@ -13,7 +13,8 @@ import (
 // Stay on the selected Session while idle, while answering a request and
 // across successive Runs. Only attaching another Session replaces this worker.
 func (l *sessionLifecycle) watchSession(observed conversation.Observation, stop context.CancelFunc) {
-	watch := runworkflow.Watch{Source: l.runtime, SessionID: observed.Snapshot.Info.ID, Updates: observed.Updates}
+	id := observed.Snapshot.Info.ID
+	watch := runworkflow.Watch{Open: func(ctx context.Context) (conversation.Observation, error) { return l.runtime.ObserveSession(ctx, id) }, Updates: observed.Updates}
 	l.tasks.operations.Go(sessionWatchOperation, func(ctx context.Context, lease *operationLease) {
 		defer stop()
 		disconnect := context.AfterFunc(ctx, stop)
@@ -129,7 +130,7 @@ func (l *sessionLifecycle) presentSessionUpdate(event conversation.SessionUpdate
 
 func (l *sessionLifecycle) presentSessionChange(view conversation.View, previews *transcriptView, observed time.Time) error {
 	previous := l.session
-	sameTurn := previous.Info.LastRootID == view.Info.LastRootID && previous.Info.ActiveRootID == view.Info.ActiveRootID
+	sameTurn := previous.Info.LastRootID() == view.Info.LastRootID() && previous.Info.ActiveRootID == view.Info.ActiveRootID
 	if previous.starting && !l.runs.openingVisible(view) {
 		// Keep the echo, but a competing turn ends the cleared screen.
 		previous.cleared = previous.cleared && sameTurn
@@ -144,7 +145,7 @@ func (l *sessionLifecycle) presentSessionChange(view conversation.View, previews
 		l.runs.drainQueue()
 		return nil
 	}
-	finished := previous.busy() || previous.Info.LastRootID != view.Info.LastRootID
+	finished := previous.busy() || previous.Info.LastRootID() != view.Info.LastRootID()
 	if err := l.reconcileRunSnapshot(view, previews, "", observed); err != nil {
 		return err
 	}

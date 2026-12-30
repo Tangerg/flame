@@ -431,8 +431,8 @@ func runContextTurn(t *testing.T, api *protocolFixture, sessionID, input string)
 		t.Fatal(err)
 	}
 	info := awaitBoundary(t, changes, "context preparation").Info
-	if info.LastRootID != started.RunID || info.LastRootOutcome == nil || info.LastRootOutcome.Kind != runoutcome.Completed {
-		t.Fatalf("Run %s: %s", started.RunID, generatedJSON(t, info.LastRootOutcome))
+	if info.LastRootID() != started.RunID || info.LastRoot == nil || info.LastRoot.Outcome.Kind != runoutcome.Completed {
+		t.Fatalf("Run %s: %s", started.RunID, generatedJSON(t, info.LastRoot))
 	}
 	return started.RunID
 }

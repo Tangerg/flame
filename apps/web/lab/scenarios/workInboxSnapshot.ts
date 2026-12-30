@@ -5,7 +5,7 @@ import { VisualRefusal } from "./visualRefusal";
 
 export type VisualInboxState = "ready" | "interrupted" | "projects";
 
-function session(root: Run, title: string, openRequests = 0): SessionCard {
+function session(root: Run, title: string, openRequests = 0, inherited = false): SessionCard {
   const at = root.finishedAt ?? root.createdAt;
   return {
     session: {
@@ -25,7 +25,7 @@ function session(root: Run, title: string, openRequests = 0): SessionCard {
     openRequests,
     hasFailedChild: false,
     ...(root.outcome
-      ? { lastRootId: root.id, lastRootOutcome: root.outcome }
+      ? { lastRoot: { id: root.id, ordinal: root.ordinal, outcome: root.outcome, inherited } }
       : { activeRootId: root.id }),
   };
 }
@@ -58,7 +58,7 @@ export function visualWorkInbox(
   };
   const failed = ended("run-export", 1, rejection);
   const copied = ended("run-export-copy", 1, rejection);
-  const copy = session(copied, "Review the copied report");
+  const copy = session(copied, "Review the copied report", 0, true);
   const createdAt = new Date(VISUAL_NOW - 300_000).toISOString();
   copy.session = { ...copy.session, createdAt, updatedAt: createdAt, lastActivityAt: createdAt };
   const timedOut = ended("run-report", 3, { kind: "timedOut" });

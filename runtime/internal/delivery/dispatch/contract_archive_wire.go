@@ -31,7 +31,7 @@ func registerModelCallConditions(s *Shapes) {
 func registerArchiveValues(s *Shapes) {
 	exportedDocument[protocol.Archive](s, protocol.ArchiveFormat)
 	exportedDocument[protocol.Trajectory](s, protocol.TrajectoryFormat)
-	nonEmpty[protocol.ArchiveSession](s, "id")
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ArchiveSession](), Constraints: resourceIDs("id", "inheritedThrough")})
 	nonEmpty[protocol.ArchiveItem](s, "id", "runId", "ordinal", "revision")
 	nonEmpty[protocol.ArchiveRun](s, "id", "rootRunId")
 	nonEmpty[protocol.ArchiveResult](s, "itemId")

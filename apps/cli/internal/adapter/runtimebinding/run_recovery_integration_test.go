@@ -184,9 +184,8 @@ func TestOneShotRecoversADelegatedApprovalBeforeResumingTheRoot(t *testing.T) {
 	}) {
 		t.Fatalf("approved child tool did not complete: %+v", snapshot.Transcript())
 	}
-	if !slices.ContainsFunc(renderer.snapshots, func(snapshot conversation.View) bool {
-		current, ok := snapshot.RunByID(root.ID)
-		return ok && current.Status == protocol.RunStatusFinished
+	if !slices.ContainsFunc(renderer.snapshots, func(snapshot conversation.RunView) bool {
+		return snapshot.Root.ID == root.ID && snapshot.Root.Status == protocol.RunStatusFinished
 	}) {
 		t.Fatal("the recovered root completion was not rendered")
 	}
@@ -199,27 +198,19 @@ type interruptedRootStream struct {
 	resumptions   int
 }
 
-func (r *interruptedRootStream) ObserveSession(ctx context.Context, id string) (conversation.Observation, error) {
+func (r *interruptedRootStream) ObserveRun(ctx context.Context, admitted protocol.RunAdmission) (conversation.Observation, error) {
 	r.subscriptions++
 	if r.disconnected {
-		return r.Connection.ObserveSession(ctx, id)
+		return r.Connection.ObserveRun(ctx, admitted)
 	}
 	// Lose the first observation at the real delegated approval boundary.
-	initial, err := r.Connection.GetSession(ctx, id)
-	if err != nil {
-		return conversation.Observation{}, err
-	}
-	root, ok := initial.LatestRun()
-	if !ok {
-		return conversation.Observation{}, conversation.ErrNotFound
-	}
-	watch := runworkflow.Follow{Source: r.Connection, Admission: protocol.RunAdmission{SessionKey: root.Key(), RunID: root.ID}, Update: func(conversation.SessionUpdate) error { return nil }}
+	watch := runworkflow.Follow{Source: r.Connection, Admission: admitted, Update: func(conversation.RunUpdate) error { return nil }}
 	waiting, err := watch.UntilBoundary(ctx)
 	if err != nil {
 		return conversation.Observation{}, err
 	}
 	if len(waiting.Interrupts) != 1 {
-		return conversation.Observation{}, fmt.Errorf("interrupts before the disconnect = %d, want one delegated approval: runs = %+v, cause = %v", len(waiting.Interrupts), waiting.Items.Runs, context.Cause(ctx))
+		return conversation.Observation{}, fmt.Errorf("interrupts before the disconnect = %d, want one delegated approval: runs = %+v, cause = %v", len(waiting.Interrupts), waiting.Runs, context.Cause(ctx))
 	}
 	r.disconnected = true
 	return conversation.Observation{}, conversation.ErrDisconnected
@@ -231,12 +222,12 @@ func (r *interruptedRootStream) RespondRun(decisions conversation.InterruptDecis
 }
 
 type recoveryRenderer struct {
-	snapshots []conversation.View
+	snapshots []conversation.RunView
 }
 
 func (*recoveryRenderer) Begin(protocol.RunAdmission, authoring.RunOptions) error { return nil }
 func (*recoveryRenderer) Close() error                                            { return nil }
-func (r *recoveryRenderer) Update(update conversation.SessionUpdate) error {
+func (r *recoveryRenderer) Update(update conversation.RunUpdate) error {
 	if update.Snapshot != nil {
 		r.snapshots = append(r.snapshots, *update.Snapshot)
 	}

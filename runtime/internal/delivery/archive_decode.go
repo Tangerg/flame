@@ -81,6 +81,10 @@ func decodeArchive(art protocol.Archive, workspace session.Workspace) (sessions.
 	if err != nil {
 		return out, err
 	}
+	out.InheritedThrough, err = identity.ParseOptionalRun(value.InheritedThrough)
+	if err != nil {
+		return out, err
+	}
 	out.Favorite = value.Favorite
 	if art.Plan != nil {
 		archived, err := restoreArchivePlan(value.ID, *art.Plan)

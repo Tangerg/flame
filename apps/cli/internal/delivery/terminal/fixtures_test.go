@@ -9,6 +9,7 @@ import (
 	"time"
 
 	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
+	"github.com/Tangerg/flame/apps/cli/internal/application/agent/session"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/oolong/ui/core/term"
@@ -84,9 +85,9 @@ func waitForTerminalState(t *testing.T, ctx context.Context, label string, read 
 	}
 }
 
-func waitForPromptOrder(t *testing.T, ctx context.Context, conn runworkflow.Observer, id string, want []string) conversation.View {
+func waitForPromptOrder(t *testing.T, ctx context.Context, conn session.Observer, id string, want []string) conversation.View {
 	t.Helper()
-	watch := runworkflow.Watch{Source: conn, SessionID: id}
+	watch := runworkflow.Watch{Open: func(ctx context.Context) (conversation.Observation, error) { return conn.ObserveSession(ctx, id) }}
 	var view conversation.View
 	var got []string
 	for event, err := range watch.Events(ctx) {

@@ -28,7 +28,7 @@ const settledAtSQL = `COALESCE(json_extract(h.payload,'$.finishedAt'),h.occurred
 func itemRecordSQL(columns string) string {
 	return `SELECT h.seq,h.revision,s.history_id,` + settledAtSQL + `,` + columns + `,
     COALESCE(i.seq,0),COALESCE(i.accepted_at,0),r.finished_at,r.outcome,` + inputEvidence + `,
-    (SELECT json_group_array(child.run_id ORDER BY child.created_at,child.run_id) FROM runs child
+    (SELECT json_group_array(child.run_id ORDER BY child.seq) FROM runs child
      WHERE child.parent_run_id=h.run_id AND child.spawned_by_item_id=h.item_id),
     CASE WHEN json_extract(h.payload,'$.kind')='compaction' THEN
         (SELECT prior.item_id FROM history_items prior JOIN runs prior_run ON prior_run.run_id=prior.run_id

@@ -2,7 +2,6 @@ package cmd
 
 import (
 	"cmp"
-	"fmt"
 	"io"
 	"strconv"
 	"strings"
@@ -22,7 +21,6 @@ type textRenderer struct {
 	planVersion string
 	w           io.Writer
 	err         error
-	rootID      string
 	seen        map[string]struct{}
 	shown       map[string]struct{}
 	settled     bool
@@ -37,8 +35,7 @@ func newTextRenderer(w io.Writer) *textRenderer {
 	}
 }
 
-func (t *textRenderer) Begin(opened protocol.RunAdmission, _ authoring.RunOptions) error {
-	t.rootID = opened.RunID
+func (t *textRenderer) Begin(protocol.RunAdmission, authoring.RunOptions) error {
 	return t.err
 }
 
@@ -56,7 +53,7 @@ func (t *textRenderer) finish(b conversation.Block, child bool) {
 	t.renderCompletedBlock(b, b.Text, child)
 }
 
-func (t *textRenderer) Update(update conversation.SessionUpdate) error {
+func (t *textRenderer) Update(update conversation.RunUpdate) error {
 	if update.Snapshot == nil {
 		return nil
 	}
@@ -64,20 +61,16 @@ func (t *textRenderer) Update(update conversation.SessionUpdate) error {
 	if t.err != nil {
 		return t.err
 	}
-	target, err := resolveSnapshotRun(snapshot, t.rootID)
-	if err != nil {
-		t.err = fmt.Errorf("render text snapshot: %w", err)
-		return t.err
-	}
-	roots := snapshot.Roots()
-	for _, block := range conversation.Readable(snapshot.Transcript()) {
-		if roots[block.RunID] == t.rootID && block.Status != conversation.BlockStatusRunning {
-			t.finish(block, block.RunID != t.rootID)
+	target := *snapshot.Root
+
+	for _, block := range conversation.Readable(snapshot.Transcript) {
+		if block.Status != conversation.BlockStatusRunning {
+			t.finish(block, block.RunID != target.ID)
 		}
 	}
-	if snapshot.Info.Current.Plan != nil && t.planVersion != snapshot.Info.Current.Plan.Version {
-		t.planVersion = snapshot.Info.Current.Plan.Version
-		t.plan(snapshot.Info.Current.Plan.Steps)
+	if snapshot.Plan != nil && t.planVersion != snapshot.Plan.Version {
+		t.planVersion = snapshot.Plan.Version
+		t.plan(snapshot.Plan.Steps)
 	}
 	if target.Status == protocol.RunStatusWaiting {
 		for _, interrupt := range snapshot.Interrupts {

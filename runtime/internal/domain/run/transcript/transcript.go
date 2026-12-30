@@ -71,11 +71,9 @@ type Boundary struct {
 	Kept, Dropped Trees
 }
 
-// Runs arrive in creation order with ID breaking ties. Attach children by
-// lineage because a child can tie with a different tree's root.
+// Each tree occupies one contiguous range in admission order.
 func Split(runs []run.Run, position Position, id identity.RunID) (Boundary, error) {
 	var roots Trees
-	children := make(map[identity.RunID][]identity.RunID)
 	target := -1
 	for _, current := range runs {
 		if !current.State().IsTerminal() {
@@ -85,22 +83,17 @@ func Split(runs []run.Run, position Position, id identity.RunID) (Boundary, erro
 			if current.ID() == id {
 				return Boundary{}, fmt.Errorf("%w: %q", ErrNotRoot, id)
 			}
-			root := current.RootID()
-			children[root] = append(children[root], current.ID())
+			if roots.LastRoot() != current.RootID() {
+				return Boundary{}, errors.New("timeline child does not follow its root")
+			}
+			root := &roots[len(roots)-1]
+			root.children = append(root.children, current.ID())
 			continue
 		}
 		if current.ID() == id {
 			target = len(roots)
 		}
 		roots = append(roots, tree{root: current.ID(), mark: current.MessageMark()})
-	}
-	for i := range roots {
-		root := &roots[i]
-		root.children = children[root.root]
-		delete(children, root.root)
-	}
-	if len(children) != 0 {
-		return Boundary{}, errors.New("timeline contains a child without its root")
 	}
 	var cut int
 	switch {

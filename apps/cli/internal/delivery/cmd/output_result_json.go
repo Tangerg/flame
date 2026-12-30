@@ -2,7 +2,6 @@ package cmd
 
 import (
 	"errors"
-	"fmt"
 	"io"
 	"strings"
 
@@ -61,7 +60,7 @@ func (r *resultJSONRenderer) Begin(opened protocol.RunAdmission, options authori
 	return nil
 }
 
-func (r *resultJSONRenderer) Update(update conversation.SessionUpdate) error {
+func (r *resultJSONRenderer) Update(update conversation.RunUpdate) error {
 	if update.Snapshot == nil {
 		return nil
 	}
@@ -76,12 +75,8 @@ func (r *resultJSONRenderer) Update(update conversation.SessionUpdate) error {
 	r.phase = resultStarted
 	var text []string
 	r.frame.Images = nil
-	target, err := resolveSnapshotRun(snapshot, r.frame.RunID)
-	if err != nil {
-		r.err = fmt.Errorf("render result snapshot: %w", err)
-		return r.err
-	}
-	for _, block := range snapshot.Transcript() {
+	target := *snapshot.Root
+	for _, block := range snapshot.Transcript {
 		if block.RunID == target.ID && block.Status != conversation.BlockStatusRunning && block.Kind == conversation.BlockAssistant {
 			if block.Text != "" {
 				text = append(text, block.Text)

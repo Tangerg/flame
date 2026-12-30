@@ -87,6 +87,8 @@ func TestProductionTerminalUsesHistoryOutsideTheSessionWindow(t *testing.T) {
 		appendItem(opening, id, protocol.ItemUser, openedAt, openedAt, protocol.ItemBody{Type: protocol.BodyMessage, Delivery: &delivery, Blocks: blocks})
 		if index == 0 {
 			artifact.Runs[0].RequiredFeatures = []string{protocol.FeatureChildRuns}
+			// The child shares the next root's opening timestamp but belongs to the first tree.
+			artifact.Runs = append(artifact.Runs, protocol.ArchiveRun{ID: childID, SpawnedByItemID: spawnItem, ParentRunID: id, RootRunID: id, Model: selection, Outcome: outcome, StartedAt: closedAt, EndedAt: closedAt})
 			appendItem(spawnItem, id, protocol.ItemTool, openedAt, closedAt, protocol.ItemBody{Type: protocol.BodyTool, Tool: &tool, Target: &name, Arguments: []byte("{}"), ChildIDs: []string{childID}, Effects: []protocol.Effect{}, Result: []protocol.Block{{Kind: protocol.BlockText, Text: "Finished"}}})
 			artifact.ToolResults = []protocol.ArchiveResult{{ItemID: spawnItem, Tool: tool, Invocation: []byte(`{"name":"delegate_task","arguments":{},"durationNs":"1000000000"}`), Result: []byte(`"Finished"`)}}
 			appendItem("item_timeline_first_answer", id, protocol.ItemAssistant, closedAt, closedAt, protocol.ItemBody{Type: protocol.BodyMessage, Phase: protocol.MessagePhaseFinalAnswer, Blocks: []protocol.Block{{Kind: protocol.BlockText, Text: firstAnswer}}})
@@ -98,9 +100,6 @@ func TestProductionTerminalUsesHistoryOutsideTheSessionWindow(t *testing.T) {
 			}
 		}
 	}
-	// A child finishing at the root boundary can share the next root's opening timestamp.
-	boundary := createdAt.Add(time.Second)
-	artifact.Runs = append(artifact.Runs, protocol.ArchiveRun{ID: childID, SpawnedByItemID: spawnItem, ParentRunID: artifact.Runs[0].ID, RootRunID: artifact.Runs[0].ID, Model: selection, Outcome: outcome, StartedAt: boundary, EndedAt: boundary})
 	discovery, err := client.Discover(ctx)
 	if err != nil {
 		t.Fatal(err)
