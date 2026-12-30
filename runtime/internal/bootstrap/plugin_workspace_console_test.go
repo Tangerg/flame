@@ -29,10 +29,11 @@ func TestWorkspaceConsoleReleasesAnOpenTerminalBeforeShutdown(t *testing.T) {
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
 		WorkspaceID: testWorkspaceID(t, r.api, cfg.defaultWorkspacePath), Title: "Terminal",
 	}}, fixtureCommandKey("open-terminal")).(*protocol.SessionInfo)
+	workspace := testWorkspace(t, r.api, session.WorkspaceID)
 	const origin = "http://localhost"
 	call := installedCapabilityRequests(t, installed, "console")
 	request := call("flame.workspace-console/channel.v1", map[string]string{
-		"sessionId": session.ID, "project": session.ProjectID, "directory": cfg.defaultWorkspacePath, "surface": "terminal", "origin": origin,
+		"sessionId": session.ID, "project": session.ProjectID, "directory": workspace.Root.HostPath, "surface": "terminal", "origin": origin,
 	})
 	address := pluginOutput[struct {
 		URL string `json:"url"`

@@ -199,40 +199,48 @@ func TestTerminalScheduleRetainsItsWorkspaceUntilTheFolderIsEdited(t *testing.T)
 		t.Fatalf("missing schedules view: %v", catalog.Problems)
 	}
 	view := catalog.Views[at]
-	read := func() pluginview.Row {
-		t.Helper()
-		request, err := view.Request(view.List.Method, []byte(`{"limit":10}`))
-		if err != nil {
-			t.Fatal(err)
-		}
-		result, err := connection.QueryPlugin(t.Context(), request)
-		if err != nil {
-			t.Fatal(err)
-		}
-		page, err := view.Page(result.Output)
-		if err != nil || len(page.Rows) != 1 {
-			t.Fatalf("schedule page: %v, %v", page, err)
-		}
-		return page.Rows[0]
+	request, err := view.Request(view.List.Method, []byte(`{"limit":10}`))
+	if err != nil {
+		t.Fatal(err)
 	}
-	host, _, _ := runUIFromConfig(t, sessionNavigationConfig(connection, source))
-	host.Shows(t, "Ask flame")
-	submit := func(actionID, key string, change func(string)) {
+	host := openSessionNavigationTerminal(t, connection, source)
+	submit := func(actionID string, previous pluginview.Row, change func(string)) pluginview.Row {
 		t.Helper()
 		action, ok := view.Action(actionID)
 		if !ok {
 			t.Fatal("missing action", actionID)
 		}
+		key := previous.Text("/id")
 		invokeTerminalAction(t, host, strings.TrimSpace("/schedules "+actionID+" "+key))
 		fillScheduleForm(t, host, action, change)
-		host.Shows(t, strings.ToLower(action.Title)+" done")
+
+		// Replacing the watched directory can displace the completion notice.
+		// Only the schedule's revision proves that this edit committed.
+		ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+		defer cancel()
+		var row pluginview.Row
+		waitForTerminalState(t, ctx, action.Title, func() (bool, error) {
+			result, err := connection.QueryPlugin(ctx, request)
+			if err != nil {
+				return false, err
+			}
+			page, err := view.Page(result.Output)
+			if err != nil || len(page.Rows) == 0 {
+				return false, err
+			}
+			if len(page.Rows) != 1 {
+				t.Fatalf("expected one schedule, got %v", page.Rows)
+			}
+			row = page.Rows[0]
+			return row.Text("/revision") != previous.Text("/revision"), nil
+		})
+		return row
 	}
-	submit("create", "", func(field string) {
+	item := submit("create", nil, func(field string) {
 		if field == "/instructions" {
 			host.Type("Check the project")
 		}
 	})
-	item := read()
 	original := source.Workspace
 	if id := item.Text("/workspaceId"); id != original.ID {
 		t.Fatalf("created in %q, want %s", id, original.ID)
@@ -248,23 +256,22 @@ func TestTerminalScheduleRetainsItsWorkspaceUntilTheFolderIsEdited(t *testing.T)
 		t.Fatalf("replacement: %v, %v", replacement, err)
 	}
 
-	key := item.Text("/id")
-	submit("edit", key, func(field string) {
+	row := submit("edit", item, func(field string) {
 		if field == "/title" {
 			host.Type("Renamed")
 		}
 	})
-	if row := read(); row.Text("/title") != "Renamed" || row.Text("/workspaceId") != original.ID {
+	if row.Text("/title") != "Renamed" || row.Text("/workspaceId") != original.ID {
 		t.Fatalf("title edit saved %q in workspace %q, want Renamed in %q", row.Text("/title"), row.Text("/workspaceId"), original.ID)
 	}
-	submit("edit", key, func(field string) {
+	row = submit("edit", row, func(field string) {
 		if field == "/locator" {
 			if !host.Press(input.End) || !host.Type("x") || !host.Press(input.Backspace) {
 				t.Fatal("could not re-enter the original folder")
 			}
 		}
 	})
-	if id := read().Text("/workspaceId"); id != replacement.ID {
+	if id := row.Text("/workspaceId"); id != replacement.ID {
 		t.Fatalf("reselected folder kept %q, want %s", id, replacement.ID)
 	}
 }
