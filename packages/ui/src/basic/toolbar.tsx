@@ -23,7 +23,7 @@ const styles = stylex.create({
     gap: layout.controlGap,
     flex: "1 1 0",
     minWidth: "min-content",
-    minHeight: "max(var(--control-height-md), var(--control-target-min))",
+    minHeight: layout.controlHeight,
   },
   actions: {
     "--ghost-hang-end": 1,
@@ -32,7 +32,7 @@ const styles = stylex.create({
     alignItems: "center",
     gap: layout.controlGap,
     minWidth: 0,
-    minHeight: "max(var(--control-height-md), var(--control-target-min))",
+    minHeight: layout.controlHeight,
   },
 });
 

@@ -9,7 +9,7 @@ import { useSharedRef } from "../shared-ref";
 
 export type SplitButtonProps = Omit<
   ButtonProps,
-  "fullWidth" | "id" | "isIconOnly" | "isPending" | "render"
+  "id" | "isIconOnly" | "isPending" | "render"
 > &
   (
     | {
@@ -37,9 +37,6 @@ export function SplitButton({
   menuPlacement = "bottom end",
   picker,
   pending,
-  variant,
-  size,
-  disabled,
   ...props
 }: SplitButtonProps) {
   const id = useId();
@@ -47,24 +44,10 @@ export function SplitButton({
   const popup = useRef<HTMLDivElement>(null);
   const ref = useSharedRef(trigger, menuRef);
   if (!picker && Children.toArray(menu).length === 0) {
-    return (
-      <Button
-        {...props}
-        variant={variant}
-        size={size}
-        disabled={disabled}
-        isPending={!!pending}
-      />
-    );
+    return <Button {...props} isPending={!!pending} />;
   }
   const buttons = (
-    <ButtonGroup
-      aria-labelledby={id}
-      variant={variant}
-      size={size}
-      disabled={disabled}
-      isPending={!!pending}
-    >
+    <ButtonGroup aria-labelledby={id} isPending={!!pending}>
       <Button {...props} id={id} isPending={pending === "primary"} />
       <Button
         ref={ref}
@@ -78,13 +61,15 @@ export function SplitButton({
               },
             }
           : { render: <Dropdown.Trigger /> })}
+        variant={props.variant}
+        size={props.size}
+        disabled={props.disabled}
+        focusableWhenDisabled={props.focusableWhenDisabled}
         aria-label={picker?.label ?? menuLabel}
         isPending={pending === "menu"}
-        focusableWhenDisabled={props.focusableWhenDisabled}
         isIconOnly
       >
-        <ButtonGroup.Separator />
-        <Icon glyph={ChevronDown} size="xs" />
+        <Icon glyph={ChevronDown} />
       </Button>
     </ButtonGroup>
   );

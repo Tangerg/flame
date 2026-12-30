@@ -59,8 +59,7 @@ const styles = stylex.create({
   // The first line of a long name stands in line with the buttons on both sides.
   name: {
     flex: 1,
-    paddingBlock:
-      "calc((max(var(--control-height-sm), var(--control-target-min)) - 1lh) / 2)",
+    paddingBlock: `calc((${layout.controlHeightSm} - 1lh) / 2)`,
     fontWeight: weight.semibold,
     // Holds room for the first words. Where they do not fit beside the commands,
     // those go below, which no width or container query can tell from the name.

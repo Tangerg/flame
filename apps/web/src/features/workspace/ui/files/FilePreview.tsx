@@ -9,10 +9,10 @@ import {
   type ReactNode,
 } from "react";
 import {
-  Alert,
   Button,
   EmptyState,
   isFindKey,
+  Notice,
   Panel,
   quoteLineRangeProps,
   scrollReaderWithForeignSelection,
@@ -300,24 +300,16 @@ export function FilePreview({
     >
       <div {...stylex.props(styles.notices)}>
         {file && error != null && !read.unsupported && !read.refreshing && (
-          <Alert status="danger">
-            <Alert.Indicator />
-            <Alert.Content>
-              <Alert.Title>{t("file.readRefreshError.title")}</Alert.Title>
-              <Alert.Description>{t("file.readRefreshError.sub")}</Alert.Description>
-            </Alert.Content>
-            <Button size="sm" variant="tertiary" onClick={read.retry}>
-              {t("common.retry")}
-            </Button>
-          </Alert>
+          <Notice
+            status="danger"
+            title={t("file.readRefreshError.title")}
+            action={{ label: t("common.retry"), onClick: read.retry }}
+          >
+            {t("file.readRefreshError.sub")}
+          </Notice>
         )}
         {settled && expectedSha256 !== undefined && file.version.sha256 !== expectedSha256 && (
-          <Alert status="warning">
-            <Alert.Indicator />
-            <Alert.Content>
-              <Alert.Description>{t("file.quote.versionChanged")}</Alert.Description>
-            </Alert.Content>
-          </Alert>
+          <Notice status="warning">{t("file.quote.versionChanged")}</Notice>
         )}
       </div>
       {body()}

@@ -1,9 +1,9 @@
 import * as stylex from "@stylexjs/stylex";
 import { motion } from "motion/react";
 import { type ComponentProps, useState } from "react";
+import { themeTransition } from "@flame/ui";
 import { space } from "@flame/ui/tokens.stylex";
 import { clsx } from "clsx";
-import { useMotion } from "@/lib/motion";
 import type { Message } from "@/features/agent/public/sessionView";
 import { MessageBlock } from "./MessageBlock";
 import type { UnitSeam } from "@/features/chat/message/application/renderUnitRhythm";
@@ -15,6 +15,14 @@ const styles = stylex.create({
   response: { marginTop: space.s4 },
   halfResponse: { marginTop: space.s2 },
 });
+
+const sent = { initial: { y: 6 }, animate: { y: 0 }, transition: themeTransition.med };
+// The message that opens a conversation has no scrolling list to carry it.
+const opening = {
+  initial: { opacity: 0, y: 48 },
+  animate: { opacity: 1, y: 0 },
+  transition: themeTransition.slow,
+};
 
 export function MessageTurn({
   isFirst,
@@ -31,7 +39,6 @@ export function MessageTurn({
   seam?: UnitSeam;
   className?: string;
 }) {
-  const { enterUp, openingUp } = useMotion();
   const { message, runOwner } = props.row;
   // A row scrolled back into view mounts again, but only a message sent just now arrives.
   const [arrives] = useState(() => props.isLast && message.localId !== undefined);
@@ -68,7 +75,7 @@ export function MessageTurn({
     runOwner.status === "finished";
   return (
     <motion.div
-      {...(arrives ? (isFirst ? openingUp : enterUp) : {})}
+      {...(arrives ? (isFirst ? opening : sent) : {})}
       className={clsx(
         stylex.props(styles.turn, foldsWhole ? respondsToPrompt && styles.halfResponse : room)
           .className,

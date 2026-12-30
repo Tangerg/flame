@@ -4,7 +4,8 @@ import { useRef, type ComponentProps, type ReactNode } from "react";
 import { composeClassName } from "../class-name";
 import { Icon, type IconGlyph } from "./font-scale";
 import { color, motion, radius, space, type, weight } from "../tokens.stylex";
-import { Tooltip, useClampedText } from "./tooltip";
+import { useClampedText } from "./text-clipping";
+import { Tooltip } from "./tooltip";
 import { vocab } from "../vocabulary";
 
 const appear = stylex.keyframes({ from: { opacity: 0 } });

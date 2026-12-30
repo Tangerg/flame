@@ -10,7 +10,6 @@ type JumpDockPlacement = "above-composer" | "reader-footer";
 const styles = stylex.create({
   dock: { pointerEvents: "none" },
   aboveComposer: {
-    "--latest-shadow": "var(--surface-shadow), 0 0 6px 3px var(--app-content-surface)",
     position: "absolute",
     left: "50%",
     translate: "-50% 0",

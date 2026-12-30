@@ -81,7 +81,7 @@ export function MessageStream({ rows, ctx, sessionId, historyId, hasEarlier }: P
 
   return (
     <MessageTranscript
-      className="msg-scroll-viewport"
+      className={stylex.props(readingColumn.viewport).className}
       rows={rows}
       renderAll={renderAll}
       // Let the gap below the final reply scroll away with the reply.
@@ -98,7 +98,7 @@ export function MessageStream({ rows, ctx, sessionId, historyId, hasEarlier }: P
           >
             {hasEarlier && status === "loading" && (
               <span {...stylex.props(ms.loading)}>
-                <Spinner color="current" size="sm" aria-label={t("common.loading")} />
+                <Spinner aria-label={t("common.loading")} />
               </span>
             )}
             {hasEarlier && status === "failed" && (

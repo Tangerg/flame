@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import type { ReactNode } from "react";
 import type { Tone } from "../tone";
-import { color, radius, space, surface } from "../tokens.stylex";
+import { color, radius, space } from "../tokens.stylex";
 import { toneFill } from "./tone-fill";
 
 const styles = stylex.create({
@@ -13,7 +13,8 @@ const styles = stylex.create({
   },
   accent: {
     color: color.accentSoftForeground,
-    backgroundImage: surface.emphasis,
+    backgroundImage:
+      "linear-gradient(145deg, color-mix(in oklab, var(--accent) 18%, var(--surface)), color-mix(in oklab, var(--accent) 5%, var(--surface)))",
   },
   small: { width: space.s7, height: space.s7 },
   medium: { width: space.s9, height: space.s9 },

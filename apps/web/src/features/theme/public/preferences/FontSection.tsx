@@ -2,6 +2,7 @@ import { type Ref, useMemo } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { Select, type SelectOption, SettingGroup, SettingSwitch } from "@flame/ui";
 import {
+  typeSizePx,
   UI_FONT_SIZE_DEFAULT_PX,
   UI_FONT_SIZE_MAX_PX,
   UI_FONT_SIZE_MIN_PX,
@@ -10,7 +11,6 @@ import { useT } from "@/lib/i18n/index";
 import { systemFonts } from "@/features/theme/application/preferences/systemFonts";
 import { DEFAULT_CODE_FONT } from "@/features/theme/kit/appearance";
 import { fontStack } from "@/features/theme/kit/fontStack";
-import { uiTypeLadder } from "@/features/theme/kit/typeLadder";
 import { useAppearance, useAppearanceEdit } from "@/features/theme/public/appearance";
 import { useTheme } from "@/features/theme/public/theme";
 import { APPEARANCE_FIELDS, useSettingsField } from "@/features/settings/public/fieldFocus";
@@ -139,7 +139,7 @@ export function FontSection() {
           options={[
             {
               value: FOLLOW,
-              label: pixels(uiTypeLadder(fontSize).code),
+              label: pixels(typeSizePx("code", fontSize)),
               detail: t("settings.font.followsInterface"),
             },
             ...CODE_SIZES.map((size) => ({ value: size, label: pixels(size) })),

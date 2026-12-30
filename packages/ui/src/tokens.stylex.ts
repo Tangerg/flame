@@ -21,10 +21,13 @@ export const motion = stylex.defineVars({
   color: "var(--dur-color)",
   easeOut: "var(--ease-out)",
   easeState: "var(--ease-state)",
+  // How far a control gives way while it is pressed, and the thumb of one that slides.
+  press: "scale(0.98)",
+  pressThumb: "0.9",
 });
 
 export const surface = stylex.defineVars({
-  texture: "var(--surface-texture, none)",
+  texture: "var(--surface-texture)",
   canvas: "var(--color-canvas)",
   surfaceSecondary: "var(--surface-secondary)",
   surfaceTertiary: "var(--surface-tertiary)",
@@ -37,9 +40,7 @@ export const surface = stylex.defineVars({
   border: "var(--border)",
   borderStrong: "var(--border-strong)",
   controlEdge: "var(--color-control-edge)",
-  backdrop: "var(--backdrop)",
   accent: "var(--accent)",
-  accentHover: "var(--accent-hover)",
   accentSoft: "var(--accent-soft)",
   match: "var(--accent-match)",
   dangerSoft: "var(--danger-soft)",
@@ -51,11 +52,7 @@ export const surface = stylex.defineVars({
   navHover: "var(--wash-nav-hover)",
   navCurrent: "var(--wash-nav-current)",
   navCurrentHover: "var(--wash-nav-current-hover)",
-  floating: "var(--app-floating-surface)",
-  card: "var(--app-card-surface)",
-  emphasis: "var(--surface-emphasis)",
-  joinSeam: "var(--button-join-seam)",
-  lineSoft: "var(--color-line-soft)",
+  card: "var(--surface)",
   mediaScrim: "var(--color-media-scrim)",
   mediaField: "var(--color-media-preview)",
 });
@@ -65,17 +62,17 @@ export const radius = stylex.defineConsts({
   step2xs: "var(--shape-2xs)",
   xs: "var(--shape-xs)",
   card: "var(--surface-card-radius)",
-  bubble: "var(--shape-bubble)",
   sm: "var(--shape-sm)",
+  md: "var(--shape-md)",
   lg: "var(--shape-lg)",
   field: "var(--field-radius)",
   mark: "var(--mark-radius)",
-  menu: "var(--menu-item-radius)",
+  // A row of a list keeps the corners of the popup around it.
+  menu: "max(0px, calc(var(--floating-panel-radius) - var(--layout-menu-inset)))",
   row: "var(--row-radius)",
   button: "var(--button-radius)",
   floatingPanel: "var(--floating-panel-radius)",
-  floatingTip: "var(--floating-tip-radius)",
-  composer: "var(--shape-composer, var(--radius-3xl))",
+  composer: "var(--shape-composer)",
   xl: "var(--shape-xl)",
 });
 
@@ -88,7 +85,6 @@ export const space = stylex.defineVars({
   s3: "calc(var(--spacing) * 3)",
   s3_5: "calc(var(--spacing) * 3.5)",
   s4: "calc(var(--spacing) * 4)",
-  s4_5: "calc(var(--spacing) * 4.5)",
   s5: "calc(var(--spacing) * 5)",
   s6: "calc(var(--spacing) * 6)",
   s7: "calc(var(--spacing) * 7)",
@@ -135,8 +131,7 @@ export const edge = stylex.defineVars({
 });
 
 export const corner = stylex.create({
-  pill: { borderRadius: "var(--shape-pill)", "corner-shape": "round" },
-  bubble: { borderRadius: "var(--shape-bubble)", "corner-shape": "round" },
+  pill: { borderRadius: "var(--shape-pill)" },
 });
 
 export const type = stylex.create({
@@ -185,12 +180,42 @@ export const rowInset = stylex.defineConsts({
 });
 
 const controlHeight =
-  "max(var(--control-target-min, 0px), var(--control-height-md, 2.25rem))";
+  "max(var(--control-target-min), var(--control-height-md))";
+const controlHeightSm =
+  "max(var(--control-target-min), var(--control-height-sm))";
+const controlHeightXs =
+  "max(var(--control-target-min), var(--control-height-xs))";
+
+const toastMinHeight = `calc(${controlHeight} + var(--spacing) * 8)`;
+
+/** The messages over the window. */
+export const toast = stylex.defineConsts({
+  gutter: "calc(var(--spacing) * 4)",
+  padding: "calc(var(--spacing) * 4)",
+  listPadding: "calc(var(--spacing) * 2)",
+  minHeight: toastMinHeight,
+  // The least height in which a message can be read.
+  room: `calc(${toastMinHeight} + var(--spacing) * 8)`,
+});
+
+// The draft keeps clear of its round corners. A button in one of them can only take a radius of
+// half its own height.
+const draftEdge = `max(calc(var(--spacing) * 2), calc(var(--shape-composer) - ${controlHeight} / 2))`;
+
+/** The composer. What stands above it starts in line with its text. */
+export const draft = stylex.defineConsts({
+  edge: draftEdge,
+  textStart: `calc(${draftEdge} + var(--spacing) * 2)`,
+  above: "calc(var(--spacing) * 3.5)",
+  below: "calc(var(--spacing) * 2)",
+});
 
 // Resolve layout at the control so a panel can override its spacing locally.
 export const layout = stylex.defineConsts({
   readingWidth: "45rem",
   controlHeight,
+  controlHeightSm,
+  controlHeightXs,
   labeledFieldHeight: `calc(var(--fs-ui-sm) * var(--leading-body) + var(--layout-label-gap) + ${controlHeight})`,
   pageWidth: "var(--layout-page-width)",
   pageGutter: "var(--layout-page-gutter)",
@@ -206,4 +231,5 @@ export const layout = stylex.defineConsts({
   fieldGap: "var(--layout-field-gap)",
   controlGap: "var(--layout-control-gap)",
   menuInset: "var(--layout-menu-inset)",
+  menuRowHeight: "max(var(--control-target-min), var(--menu-row-height))",
 });

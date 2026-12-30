@@ -16,7 +16,7 @@ import { ImageViewport, isImageCameraTarget } from "./image-viewport";
 import { mediaButton } from "./zoom-surface";
 import { isImeKey } from "../keyboard";
 import { LightboxDialog, type LightboxDialogProps } from "./lightbox-dialog";
-import { Notice } from "./notice";
+import { Notice } from "../basic/notice";
 import { ScrollRegion } from "../basic/scroll-region";
 import { color, radius, space, surface, type } from "../tokens.stylex";
 import { Tooltip } from "../basic/tooltip";
@@ -86,7 +86,7 @@ const styles = stylex.create({
     minWidth: 0,
     gap: space.s1,
     paddingBlock: space.s2,
-    paddingInlineStart: `max(${space.s3}, var(--window-controls-gutter, 0px))`,
+    paddingInlineStart: `max(${space.s3}, var(--window-controls-gutter))`,
     paddingInlineEnd: space.s3,
   },
   identity: {
@@ -209,7 +209,6 @@ export function ImageGallery({
   const control = {
     variant: "ghost",
     isIconOnly: true,
-    size: "lg",
     ...stylex.props(mediaButton.tray),
   } as const;
   return (

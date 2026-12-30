@@ -2,13 +2,13 @@ import * as stylex from "@stylexjs/stylex";
 import { useId, useRef, type ReactNode, type RefObject } from "react";
 import { Button } from "../basic/button";
 import { Modal, type ModalContainerProps } from "../basic/modal";
-import { Notice } from "./notice";
+import { Notice } from "../basic/notice";
 import { scrollReaderWithLocalArrow } from "../reader-selection";
 import { RecordBody } from "../basic/records";
 import { color, layout, space, type } from "../tokens.stylex";
 
 const styles = stylex.create({
-  feedback: { marginBlock: space.s3 },
+  feedback: { marginBlockStart: space.s3 },
   body: {
     color: color.foreground,
     gap: layout.contentGap,

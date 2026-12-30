@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { useLayoutEffect, useRef } from "react";
 import { color, radius, surface } from "../tokens.stylex";
-import { observeTextAppearance } from "./tooltip";
+import { observeTextAppearance } from "./text-clipping";
 
 const styles = stylex.create({
   match: {

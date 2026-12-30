@@ -78,6 +78,8 @@ function workspaceReadingTarget(
   return target?.isConnected && reader?.contains(target) ? target : null;
 }
 
+const TRANSCRIPT = '[data-slot="reading-list"] > [tabindex]';
+
 function captureComposerLayout(view: Window, composer: HTMLElement | null) {
   if (!composer) return null;
   const scrollport = view.document.querySelector<HTMLElement>('[data-slot="composer-scrollport"]');
@@ -106,7 +108,7 @@ function captureComposerLayout(view: Window, composer: HTMLElement | null) {
 }
 
 function captureTranscriptLayout(view: Window, active: Element | null) {
-  const viewport = view.document.querySelector<HTMLElement>(".msg-scroll-viewport");
+  const viewport = view.document.querySelector<HTMLElement>(TRANSCRIPT);
   if (!viewport) return null;
   const rect = viewport.getBoundingClientRect();
   const style = view.getComputedStyle(viewport);
@@ -301,7 +303,7 @@ function WorkspaceLayoutReadout({ enabled }: { enabled: boolean }) {
       // Content can reflow inside an unchanged viewport.
       const body = reader?.querySelector('[data-slot="panel-body"]') ?? null;
       const composer = document.querySelector<HTMLElement>('[data-slot="composer-root"]');
-      const transcript = document.querySelector(".msg-scroll-viewport");
+      const transcript = document.querySelector(TRANSCRIPT);
       const transcriptContent = transcript?.firstElementChild ?? null;
       for (const [before, next] of [
         [state.observedReader, reader],

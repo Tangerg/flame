@@ -150,7 +150,6 @@ export function Sidebar({ address, onSearch }: { address: LabAddress; onSearch()
       </NavRow>
       <div {...stylex.props(styles.shelf)}>
         <SegmentedControl<LabShelf>
-          fullWidth
           size="sm"
           aria-label={t("title")}
           value={shelf}

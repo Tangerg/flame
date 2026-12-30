@@ -147,7 +147,6 @@ export const foundationViews = {
   matches: { id: "matches", title: { en: "Matches", "zh-CN": "匹配项" } },
   forward: { id: "forward", title: { en: "Next only", "zh-CN": "只查下一个" } },
   withDetails: { id: "details", title: { en: "With details", "zh-CN": "附带信息" } },
-  fullWidth: { id: "full-width", title: { en: "Full width", "zh-CN": "占满行宽" } },
   eventList: {
     id: "history",
     title: { en: "With EventHistory", "zh-CN": "活动记录 EventHistory" },
@@ -220,7 +219,7 @@ export const foundationButtonVariants = [
   "danger-soft",
 ] as const satisfies readonly NonNullable<ButtonProps["variant"]>[];
 
-export const foundationControlSizes = ["sm", "md", "lg"] as const satisfies readonly NonNullable<
+export const foundationControlSizes = ["sm", "md"] as const satisfies readonly NonNullable<
   ButtonProps["size"]
 >[];
 

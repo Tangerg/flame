@@ -11,27 +11,26 @@ import { SessionProblemRow } from "@/features/shell/workbench/panel/SessionProbl
 import { UnknownOutcomesRow } from "@/features/shell/workbench/panel/UnknownOutcomesRow";
 import { useComposer } from "@/features/composer/public/composer";
 import { UnansweredInputRows, UnfinishedHistoryRows } from "@/features/composer/public/ui";
-import { space } from "@flame/ui/tokens.stylex";
+import { draft, layout, space, toast } from "@flame/ui/tokens.stylex";
 import { MarkdownNotice, readingColumn as rc } from "@/features/chat/public/message/rendering";
+
+const TRAY_LIMIT =
+  "min(var(--composer-frame-height, 100cqh) * 0.4, max(var(--control-target-min), var(--composer-available-height) - var(--composer-resting-height)))";
+const LINE = "var(--fs-prose) * var(--leading-body)";
 
 const fc = stylex.create({
   overlay: {
-    "--notice-tray-limit":
-      "min(calc(var(--composer-frame-height, 100cqh) * 0.4), max(var(--control-target-min), var(--composer-available-height) - var(--composer-resting-height)))",
-    "--notice-tray-background": "var(--app-composer-tray-surface)",
-    "--notice-tray-backdrop": "var(--composer-tray-backdrop)",
-    "--composer-available-height":
-      "calc(var(--composer-frame-height, 100cqh) - var(--composer-transcript-gap) - max(var(--control-height-md), var(--control-target-min)) - 1rem - var(--notification-composer-clearance, 0px))",
+    "--composer-message-room": { default: "0px", ":is([data-toasts] *)": toast.room },
+    "--composer-available-height": `calc(var(--composer-frame-height, 100cqh) - var(--composer-transcript-gap) - ${layout.controlHeight} - 1rem - var(--composer-message-room))`,
     "--composer-floor-padding": {
       default: space.s3,
       "@container conversation (min-width: 640px)": space.s4,
     },
-    "--composer-editor-min-height": {
-      default: null,
-      "@container (max-height: 24rem)": "var(--composer-editor-line-height)",
+    "--composer-text-height": {
+      default: `calc(${LINE} * 1.5)`,
+      "@container (max-height: 24rem)": `calc(${LINE})`,
     },
-    "--composer-resting-height":
-      "calc(var(--composer-editor-min-height) + var(--composer-editor-top) + var(--composer-editor-bottom) + var(--composer-footer-height, 0px) + var(--composer-floor-padding))",
+    "--composer-resting-height": `calc(var(--composer-text-height) + ${draft.above} + ${draft.below} + var(--composer-footer-height, 0px) + var(--composer-floor-padding))`,
     // Reading can shorten the draft's scrolling area while keeping the wrapped toolbar in view.
     "--composer-draft-height-limit":
       "min(var(--composer-available-height), max(var(--composer-resting-height), var(--composer-frame-height, 100cqh) * var(--composer-height-share, 1)))",
@@ -62,10 +61,6 @@ const fc = stylex.create({
     display: "flex",
     minHeight: 0,
     flexDirection: "column",
-    "--composer-surface-min":
-      "max(0px, calc(min(var(--composer-resting-height), var(--composer-available-height)) - var(--composer-floor-padding)))",
-    "--composer-surface-limit":
-      "max(0px, calc(var(--composer-draft-height-limit) - var(--composer-floor-padding)))",
     paddingBottom: "var(--composer-floor-padding)",
   },
 });
@@ -84,7 +79,7 @@ function ComposerNotices({ newSession }: { newSession: boolean }) {
     };
   }, []);
   return (
-    <NoticeTray label={t("chat.notices")}>
+    <NoticeTray label={t("chat.notices")} maxHeight={TRAY_LIMIT}>
       <ConnectionRow />
       <ClosedSessionRow />
       <UnknownOutcomesRow />

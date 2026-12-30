@@ -159,12 +159,7 @@ const styles = stylex.create({
   editor: {
     width: "100%",
     minWidth: 0,
-    borderWidth: 0,
     outline: "none",
-    backgroundColor: "transparent",
-    font: "inherit",
-    color: "inherit",
-    padding: 0,
   },
 });
 

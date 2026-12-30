@@ -1,16 +1,20 @@
 import { Input as BaseInput } from "@base-ui/react/input";
 import * as stylex from "@stylexjs/stylex";
-import { useId, useRef, useState, type ComponentPropsWithRef } from "react";
+import {
+  use,
+  useId,
+  useRef,
+  useState,
+  type ComponentPropsWithRef,
+} from "react";
 import { clsx } from "clsx";
 import { ButtonPrimitive } from "./button-primitive";
-import { controlStyles } from "../control.styles";
-import type { InputVariants } from "./field-control.styles";
-import { fieldGroupStyles as field } from "./field-group.styles";
+import { fieldGroup, groupInput } from "./field-group.styles";
 import { selectOnPress } from "../focus";
 import { isImeKey } from "../keyboard";
 import { useRetainedFocus } from "./retained-focus";
-import { useFieldVariant } from "../surface-context";
-import { corner, font } from "../tokens.stylex";
+import { SurfaceContext } from "../surface-context";
+import { corner, font, space } from "../tokens.stylex";
 
 const styles = stylex.create({
   picker: {
@@ -18,15 +22,14 @@ const styles = stylex.create({
     flexShrink: 0,
     alignSelf: "stretch",
     alignItems: "center",
-    paddingInlineStart: "0.75rem",
-    paddingInlineEnd: "0.5rem",
-    backgroundColor: "transparent",
+    paddingInlineStart: space.s3,
+    paddingInlineEnd: space.s2,
     cursor: "var(--cursor-interactive)",
     outlineOffset: -4,
   },
   swatch: {
-    width: "1rem",
-    height: "1rem",
+    width: space.s4,
+    height: space.s4,
     forcedColorAdjust: "none",
     boxShadow:
       "inset 0 0 0 1px color-mix(in srgb, var(--foreground) 18%, transparent)",
@@ -40,13 +43,10 @@ const styles = stylex.create({
   },
 });
 
-export interface ColorFieldProps
-  extends
-    Omit<
-      ComponentPropsWithRef<"input">,
-      "children" | "defaultValue" | "onChange" | "type" | "value"
-    >,
-    Pick<InputVariants, "variant"> {
+export interface ColorFieldProps extends Omit<
+  ComponentPropsWithRef<"input">,
+  "children" | "defaultValue" | "onChange" | "type" | "value"
+> {
   /** Always a whole color, as in "#0f1117". */
   value: string;
   onValueChange(value: string): void;
@@ -77,13 +77,12 @@ export function ColorField({
   pickLabel,
   style,
   value,
-  variant,
   ...props
 }: ColorFieldProps) {
   const [draft, setDraft] = useState<string>();
   const picker = useRef<HTMLInputElement>(null);
   const valueId = useId();
-  const fill = useFieldVariant(variant);
+  const raised = use(SurfaceContext);
 
   function choose(color: string | undefined) {
     setDraft(undefined);
@@ -129,11 +128,11 @@ export function ColorField({
           style={style}
           className={clsx(
             stylex.props(
-              field.group,
-              fill === "secondary" && field.secondary,
-              state.valid === false && field.invalidGroup,
-              (state.disabled || disabled) && controlStyles.disabled,
-              controlStyles.reduceTransition,
+              fieldGroup({
+                raised,
+                invalid: state.valid === false,
+                disabled: state.disabled || disabled,
+              }),
             ).className,
             className,
           )}
@@ -161,7 +160,7 @@ export function ColorField({
             value={value}
             onChange={(event) => choose(event.currentTarget.value)}
           />
-          <input {...element} {...stylex.props(field.input, styles.input)} />
+          <input {...element} {...stylex.props(groupInput, styles.input)} />
         </div>
       )}
     />

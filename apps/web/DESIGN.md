@@ -7,7 +7,8 @@ with their draft intact. Browser and Wails use the same layout.
 | Decision | Source |
 | --- | --- |
 | Theme colors, readable ink and contrast | [Scale](src/features/theme/kit/scale.ts) and [palette](src/features/theme/kit/palette.ts) |
-| Region geometry, density and motion | [Visual style](src/features/theme/visualStyles/tokens.ts) |
+| Type, spacing, density, shapes and motion | [Theme of Flame UI](../../packages/ui/src/theme.css) |
+| Window, Dock and reading measures | [Region geometry](src/styles/globals.css) |
 | Shared fields, actions, menus and documents | [Flame UI](../../packages/ui/README.md) |
 | Icon geometry and optical sizes | [Flame icons](../../packages/icons/README.md) |
 | Session, navigation and recovery state | [Client architecture](ARCHITECTURE.md) |
@@ -17,8 +18,8 @@ with their draft intact. Browser and Wails use the same layout.
 **Islands** places the window toolbar and navigation on one canvas. Gaps
 separate the rounded reading surfaces below. Resize grips appear in those
 gaps on hover, focus or drag. **Classic** keeps the reading plane flush against
-the drawer and uses a seam for the Dock. Use the visual style's edges in
-both layouts. A feature drawing its own separator can double the seam.
+the drawer and uses a seam for the Dock. The regions draw these edges. A
+feature drawing its own separator can double the seam.
 
 Within each region, group related material by spacing. Use a filled surface
 for independently readable records, a recessed fill for fields and an overlay

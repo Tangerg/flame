@@ -1,5 +1,5 @@
-import type { IconGlyph } from "@flame/ui";
-import { memo } from "react";
+import { Icon as SizedIcon, type IconGlyph } from "@flame/ui";
+import { memo, type ComponentProps } from "react";
 import {
   Activity,
   Alert,
@@ -108,10 +108,7 @@ import {
   Wrench,
   X,
   type IconComponent,
-  type IconProps,
 } from "@flame/icons/react";
-import { useUiFontSize } from "@/lib/appearance";
-import { productIconSizePx, type ProductIconSize } from "@/lib/productIconScale";
 const DRAWINGS = {
   server: Server,
   monitor: Monitor,
@@ -238,25 +235,10 @@ export function iconGlyph(name: IconName | undefined): IconGlyph | undefined {
   return name === undefined ? undefined : ICON_MAP[name];
 }
 
-interface Props {
-  name: IconName;
-  size?: ProductIconSize;
-  style?: IconProps["style"];
-  className?: string;
-  full?: boolean;
-}
-
-export const Icon = memo(function Icon({ name, size = "md", style, className, full }: Props) {
-  const fontSize = useUiFontSize();
-  const pixels = productIconSizePx(size, fontSize);
-  const Glyph = ICON_MAP[name];
-  return (
-    <Glyph
-      aria-hidden="true"
-      data-glyph={full ? "full" : undefined}
-      className={className}
-      size={pixels}
-      style={style}
-    />
-  );
+/** The library sizes an icon with the interface. The app knows its icons by name. */
+export const Icon = memo(function Icon({
+  name,
+  ...props
+}: Omit<ComponentProps<typeof SizedIcon>, "glyph"> & { name: IconName }) {
+  return <SizedIcon aria-hidden="true" {...props} glyph={ICON_MAP[name]} />;
 });

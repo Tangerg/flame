@@ -10,7 +10,6 @@ export {
 export { useCodeWrap, type CodeActionLabels } from "./code-actions";
 export { codeSyntaxColors } from "./code-syntax";
 export { ContentVisibility, useContentVisible } from "./content-visibility";
-export { CARD_SURFACE } from "./control-surface";
 export {
   dayKey,
   formatClock,
@@ -53,7 +52,12 @@ export {
   selectAllInReader,
 } from "./reader-selection";
 export { useScrollReach } from "./scroll-reach";
-export { selectionTransition, useMotionDisabled } from "./selection-motion";
+export {
+  themeMs,
+  themeTiming,
+  themeTransition,
+  useMotionDisabled,
+} from "./theme-motion";
 export { useSharedRef } from "./shared-ref";
 export { shortName } from "./short-name";
 export type { Tone } from "./tone";
@@ -62,7 +66,6 @@ export { vocab } from "./vocabulary";
 
 // Single controls, visual elements and layout primitives.
 export { ActivityText, type ActivityValue } from "./basic/activity-text";
-export { Alert, type AlertProps } from "./basic/alert";
 export { Announcement } from "./basic/announcement";
 export { ArrivingText } from "./basic/arriving-text";
 export {
@@ -71,7 +74,7 @@ export {
 } from "./basic/attachment-chip";
 export { AttachmentImage } from "./basic/attachment-image";
 export { BackButton } from "./basic/back-button";
-export { Badge, type BadgeProps } from "./basic/badge";
+export { Badge } from "./basic/badge";
 export { Button, type ButtonProps } from "./basic/button";
 export { ButtonGroup, type ButtonGroupProps } from "./basic/button-group";
 export {
@@ -79,7 +82,7 @@ export {
   type ButtonPrimitiveProps,
 } from "./basic/button-primitive";
 export { Callout } from "./basic/callout";
-export { Card, Surface, type CardProps, type SurfaceProps } from "./basic/card";
+export { Card, type CardProps } from "./basic/card";
 export { Checkbox, type CheckboxProps } from "./basic/checkbox";
 export { Chip, type ChipProps } from "./basic/chip";
 export { ColorField, type ColorFieldProps } from "./basic/color-field";
@@ -133,7 +136,6 @@ export {
   type LiteralBlockProps,
   type LiteralChangeProps,
 } from "./basic/literal-block";
-export { Label, Header } from "./basic/menu-text";
 export { Metadata } from "./basic/metadata";
 export {
   Modal,
@@ -145,6 +147,7 @@ export type { NavAction, NavToggle } from "./basic/nav-controls";
 export { NavGroup, type NavGroupProps } from "./basic/nav-group";
 export type { NavRowPreview } from "./basic/nav-preview";
 export { NavRow, type NavRowProps } from "./basic/nav-row";
+export { Notice, type NoticeAction, type NoticeProps } from "./basic/notice";
 export { NumberField, type NumberFieldProps } from "./basic/number-field";
 export type { Placement as OverlayPlacement } from "./basic/overlay-placement";
 export {
@@ -275,9 +278,9 @@ export {
   type ToolStripLinkProps,
 } from "./basic/tool-strip";
 export { Toolbar } from "./basic/toolbar";
+export { useClampedText } from "./basic/text-clipping";
 export {
   Tooltip,
-  useClampedText,
   type TooltipProps,
   type TooltipActions,
 } from "./basic/tooltip";
@@ -417,6 +420,7 @@ export {
   type DraftAction,
 } from "./advanced/draft-actions";
 export { DraftBox, type DraftBoxProps } from "./advanced/draft-box";
+export { DraftFrame, draftText } from "./advanced/draft-frame";
 export type { DraftInputProps } from "./advanced/draft-input";
 export { EditBar, type EditBarProps } from "./advanced/edit-bar";
 export {
@@ -571,7 +575,6 @@ export {
 export { MoreMenu, type MoreMenuProps } from "./advanced/more-menu";
 export { useMoreRows } from "./advanced/more-rows";
 export { NavList, type NavListProps } from "./advanced/nav-list";
-export { Notice, type NoticeAction, type NoticeProps } from "./advanced/notice";
 export {
   NoticeTray,
   type NoticeTrayProps,

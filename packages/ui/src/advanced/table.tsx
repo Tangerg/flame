@@ -11,6 +11,7 @@ import {
 } from "react";
 import { ButtonPrimitive } from "../basic/button-primitive";
 import { Disclosure } from "../basic/disclosure";
+import { controlStyles } from "../control.styles";
 import { Icon } from "../basic/font-scale";
 import { ScrollFrame } from "../basic/scroll-frame";
 import { ScrollRegion } from "../basic/scroll-region";
@@ -205,13 +206,6 @@ const styles = stylex.create({
     borderEndStartRadius: { default: null, ":first-child": radius.row },
     borderStartEndRadius: { default: null, ":last-child": radius.row },
     borderEndEndRadius: { default: null, ":last-child": radius.row },
-  },
-  ring: {
-    outline: {
-      default: "none",
-      "@media (forced-colors: active)": "revert-layer",
-    },
-    boxShadow: { ":focus-visible": "inset 0 0 0 2px var(--focus)" },
   },
   // Its button fills the cell, which leaves no dead edge around the text.
   holdsButton: {
@@ -479,7 +473,7 @@ function TableColumn({
           {...stylex.props(
             styles.sort,
             numeric && styles.sortNumeric,
-            styles.ring,
+            controlStyles.ringInside,
           )}
         >
           {children}
@@ -577,7 +571,7 @@ function TableRowHeader({
   const action = use(RowActionContext);
   const button = {
     "aria-label": label,
-    ...stylex.props(styles.button, styles.ring),
+    ...stylex.props(styles.button, controlStyles.ringInside),
   };
   const name = (
     <span {...stylex.props(styles.name, fluid && styles.fluidName)}>
@@ -659,7 +653,11 @@ function TableCell({
         <ButtonPrimitive
           aria-label={label}
           onClick={onClick}
-          {...stylex.props(styles.button, styles.cellButton, styles.ring)}
+          {...stylex.props(
+            styles.button,
+            styles.cellButton,
+            controlStyles.ringInside,
+          )}
         >
           {children}
         </ButtonPrimitive>

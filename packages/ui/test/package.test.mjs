@@ -54,16 +54,22 @@ test("packed UI and icons work without the host or a StyleX compiler", async () 
       path.join(dir, "consumer.mjs"),
       `import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { ActivityFold, ActivityLine, ActivityLink, ActivityText, Alert, AsyncContent, Button, CapacityButton, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, EventHistory, RecordTime, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, Facts, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Glance, GlanceRow, GlanceSection, Icon, ImageGrid, ImageViewport, InlineDiff, InlineLiteral, JumpRail, LatestButton, LiteralBlock, LiteralChange, MarkdownLabelsProvider, MessageField, MetricTrend, ArrivingText, NavGroup, NavRow, ViewLauncher, ViewMenu, ModeMenu, ToolButton, NoticeTray, DraftActions, DraftBox, Tabs, ViewTabs, UpdateFeed, StatusDot, NavList, FolderName, SplitView, FolderField, SecretField, ContextBar, FigureViewer, CellGrid, useCellGrid, cellAddress, cellBounds, cellInRange, FrameCanvas, ShortcutKeys, ShortcutList, shortcutLabel, BlockEditor, ColorPalette, AddressBar, RatingBar, RatingEditor, DateTimeField, useDateTimeField, InsertMenu, FileDrop, useFileDrop, FileField, ImportField, ToolStrip, AsyncImage, useAsyncImage, ConfirmButton, CodeField, SavedValueField, PageChecklist, usePageChecklist, EditorSurface, ColorSample, ThemeChoice, SettingSwitch, EditBar, ContentTabs, ReportTable, SwitchMatrix, WeekdayField, formatWeekday, ChoiceField, Readout, CopyMenu, ValueTable, SourceDetails, LimitedTextField, ResourceLink, Link, LiteralField, Input, TextArea, ResultPager, resultPage, TextAttachment, firstLineLabel, textAttachmentLabel, TextIndex, RecordExcerpt, MissingValue, NumberMatrix, useLiveCount, useNumberMatrix, PassageReader, PatchPreview, PatchReader, Playback, Popover, ProgressBar, TransferProgress, QuantityField, RangeField, useRangeField, ReadingBlock, readingViewport, useReadingState, RecordDisclosure, RecordEntry, DecisionBar, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, ScrollRegion, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, SkeletonForm, SkeletonList, SkeletonText, Slider, Stats, Steps, StepSummary, Switch, TableReader, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
+import { ActivityFold, ActivityLine, ActivityLink, ActivityText, AsyncContent, Button, CapacityButton, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, EventHistory, RecordTime, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, Facts, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Glance, GlanceRow, GlanceSection, Icon, ImageGrid, ImageViewport, InlineDiff, InlineLiteral, JumpRail, LatestButton, LiteralBlock, LiteralChange, MarkdownLabelsProvider, MessageField, MetricTrend, ArrivingText, NavGroup, NavRow, ViewLauncher, ViewMenu, ModeMenu, ToolButton, Notice, NoticeTray, DraftActions, DraftBox, Tabs, ViewTabs, UpdateFeed, StatusDot, NavList, FolderName, SplitView, FolderField, SecretField, ContextBar, FigureViewer, CellGrid, useCellGrid, cellAddress, cellBounds, cellInRange, FrameCanvas, ShortcutKeys, ShortcutList, shortcutLabel, BlockEditor, ColorPalette, AddressBar, RatingBar, RatingEditor, DateTimeField, useDateTimeField, InsertMenu, FileDrop, useFileDrop, FileField, ImportField, ToolStrip, AsyncImage, useAsyncImage, ConfirmButton, CodeField, SavedValueField, PageChecklist, usePageChecklist, EditorSurface, ColorSample, ThemeChoice, SettingSwitch, EditBar, ContentTabs, ReportTable, SwitchMatrix, WeekdayField, formatWeekday, ChoiceField, Readout, CopyMenu, ValueTable, SourceDetails, LimitedTextField, ResourceLink, Link, LiteralField, Input, TextArea, ResultPager, resultPage, TextAttachment, firstLineLabel, textAttachmentLabel, TextIndex, RecordExcerpt, MissingValue, NumberMatrix, useLiveCount, useNumberMatrix, PassageReader, PatchPreview, PatchReader, Playback, Popover, ProgressBar, TransferProgress, QuantityField, RangeField, useRangeField, ReadingBlock, readingViewport, useReadingState, RecordDisclosure, RecordEntry, DecisionBar, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, ScrollRegion, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, SkeletonForm, SkeletonList, SkeletonText, Slider, Stats, Steps, StepSummary, Switch, TableReader, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
 import { Brain, ThumbsUp, ThumbsDown } from '@flame/icons/react';
 import { MarkdownDocument } from './node_modules/@flame/ui/dist/advanced/markdown-renderer.js';
 import { providerDisplayName } from '@flame/ui/provider-labels';
 import { FileTree } from '@flame/ui/file-tree';
+import { typeScaleVariables } from '@flame/ui/typography';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 const h = createElement;
 assert.equal(providerDisplayName('AZUREOPENAI'), 'Azure OpenAI');
 assert.equal(providerDisplayName('openai-compatible'), 'OpenAI-compatible');
 assert.equal(providerDisplayName('local-gateway'), 'Local-gateway');
+const theme = readFileSync(new URL(import.meta.resolve('@flame/ui/theme.css')), 'utf8');
+for (const [name, size] of Object.entries(typeScaleVariables())) {
+  assert.ok(theme.includes(name + ': ' + size + ';'), name);
+}
 function Visibility() { return h('output', null, useContentVisible() ? 'content-visible' : 'content-hidden'); }
 const pagerTurns=[];
 const pageOptions={page:1,size:3,first:{current:null},locale:'en',onPageChange:page=>pagerTurns.push(page)};
@@ -235,7 +241,7 @@ assert.match(lastByte, /Stop download/);
 assert.doesNotMatch(transfer(2400000), /Stop download/);
 console.log(renderToStaticMarkup(h(ProgressBar, {label: 'Review coverage', value: 3, max: 4, locale: 'en'})));
 console.log(renderToStaticMarkup(h(Popover, null, h(Popover.Trigger, null, 'Open details'), h(Popover.Content, {'aria-label': 'Portable details'}, 'Captured detail'))));
-console.log(renderToStaticMarkup(h(Alert, {status: 'warning'}, h(Alert.Indicator), h(Alert.Content, null, h(Alert.Title, null, 'Reload required')), h(Button, {size: 'sm', isPending: true}, 'Reload window'))));
+console.log(renderToStaticMarkup(h(Notice, {status: 'warning', title: 'Reload required', action: {label: 'Reload window', isPending: true, onClick() {}}})));
 for (const [variant, count] of [['field', 2], ['dialog', 3]]) {
   const pending = renderToStaticMarkup(h(SkeletonForm, {variant, label: 'Loading form'}));
   assert.equal(pending.match(/role="status"/g)?.length, 1);
@@ -626,9 +632,9 @@ const updateButton=entries=>renderToStaticMarkup(h(UpdateFeed,{
 }));
 const updateSummary=updateButton([{id:"seen",title:"Seen",read:true}]);
 assert.match(updateSummary,/aria-label="1 unread"/);
-assert.match(updateSummary,/data-slot="badge-label"[^>]*>1</);
+assert.match(updateSummary,/aria-hidden="true"[^>]*>1</);
 assert.doesNotMatch(updateSummary,/In progress|Seen/);
-assert.match(updateButton(Array.from({length:10},(_,i)=>({id:String(i),title:"Done"}))),/aria-label="11 unread".*data-slot="badge-label"[^>]*>9[+]</);
+assert.match(updateButton(Array.from({length:10},(_,i)=>({id:String(i),title:"Done"}))),/aria-label="11 unread".*aria-hidden="true"[^>]*>9[+]</);
 assert.match(renderToStaticMarkup(h(StatusDot,{label:"Working",state:"running"})),/data-state="running".*role="img".*aria-label="Working"/);
 assert.match(renderToStaticMarkup(h(StatusDot,{state:"danger"},"Upload failed")),/aria-hidden="true".*Upload failed/);
 const treeMarkup = renderToStaticMarkup(h(FileTree, {
@@ -1188,7 +1194,7 @@ assert.match(weekendService,/scope="row".*Stop at Mill.*aria-label="Mill sat".*a
 const resourceURI = 'https://example.test/notes/first';
 const resourceMarkup = props=>renderToStaticMarkup(h(ResourceLink,{uri:resourceURI,...props}));
 const namedSource = resourceMarkup({title:'First ferry',description:'Six bicycles'});
-assert.match(namedSource,/href="https:[/][/]example[.]test[/]notes[/]first".*target="_blank".*rel="noopener noreferrer".*First ferry.*data-slot="link-icon".*<[/]a>.*dir="ltr".*example[.]test.*Six bicycles/);
+assert.match(namedSource,/href="https:[/][/]example[.]test[/]notes[/]first".*target="_blank".*rel="noopener noreferrer".*First ferry.*<svg.*<[/]a>.*dir="ltr".*example[.]test.*Six bicycles/);
 for (const title of [undefined,resourceURI,'  ']) {
   const single = resourceMarkup({title});
   assert.equal(single.split(resourceURI).length,3);
@@ -1197,10 +1203,10 @@ for (const title of [undefined,resourceURI,'  ']) {
 for (const uri of ['urn:river:0530','/notes/first','https://','file:///notes','javascript:void(0)','https://person@example.test/notes','http://:pass@example.test']) {
   const textOnly = resourceMarkup({uri,title:'Crossing'});
   assert.ok(textOnly.includes('Crossing') && textOnly.includes(uri));
-  assert.doesNotMatch(textOnly,/<a |link-icon/);
+  assert.doesNotMatch(textOnly,/<a |<svg/);
 }
 const outside = renderToStaticMarkup(h(Link.External,{href:'http://example.test',quiet:true}));
-assert.match(outside,/href="http:[/][/]example[.]test[/]".*>http:[/][/]example[.]test.*link-icon/);
+assert.match(outside,/href="http:[/][/]example[.]test[/]".*>http:[/][/]example[.]test.*<svg/);
 
 const shortEntry = props=>renderToStaticMarkup(h(LimitedTextField,{
  label:'Trip',value:'A🚢',onValueChange(){},maxLength:3,limitLabel:'Length limit reached.',...props

@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, type ComponentPropsWithoutRef } from "react";
-import { selectionDurationMs, useMotionDisabled } from "../selection-motion";
+import { themeTiming } from "../theme-motion";
 
 export function unfold(element: HTMLElement) {
   const style = getComputedStyle(element);
@@ -9,10 +9,7 @@ export function unfold(element: HTMLElement) {
       paddingBlock: ["0px", style.paddingBlock],
       overflowY: ["clip", "clip"],
     },
-    {
-      duration: selectionDurationMs("med"),
-      easing: style.getPropertyValue("--ease-state").trim(),
-    },
+    themeTiming("med"),
   );
 }
 
@@ -25,13 +22,12 @@ export function Unfold({
   ...props
 }: ComponentPropsWithoutRef<"div">) {
   const box = useRef<HTMLDivElement>(null);
-  const still = useMotionDisabled();
   const filled = Boolean(children);
   const drawn = useRef(filled);
   useLayoutEffect(() => {
-    if (filled && !drawn.current && !still) unfold(box.current!);
+    if (filled && !drawn.current) unfold(box.current!);
     drawn.current = filled;
-  }, [filled, still]);
+  }, [filled]);
   if (!filled) return null;
   return (
     <div {...props} ref={box}>

@@ -13,9 +13,10 @@ import { flushSync } from "react-dom";
 import { activityLine } from "./activity-line";
 import { ButtonPrimitive } from "../basic/button-primitive";
 import { ContentVisibility } from "../content-visibility";
+import { controlStyles } from "../control.styles";
 import { Icon } from "../basic/font-scale";
 import { registerReadingFold } from "./reading-fold";
-import { selectionDurationMs, useMotionDisabled } from "../selection-motion";
+import { themeTiming } from "../theme-motion";
 import { color, motion, space, type } from "../tokens.stylex";
 import { unfold } from "./unfold";
 import { vocab } from "../vocabulary";
@@ -90,14 +91,13 @@ function resize({ box, open, covered, running }: Resize): Animation[] {
     top: 0,
     bottom: page.clientHeight,
   };
-  const easing = getComputedStyle(box).getPropertyValue("--ease-state").trim();
   const clip = { overflowY: ["clip", "clip"] };
 
   if (open) {
     const height = Math.min(full, view.bottom - top);
     const from = shown ?? 0;
     if (height <= from) return [];
-    const timing = { duration: selectionDurationMs("med"), easing };
+    const timing = themeTiming("med");
     return [
       box.animate({ height: [`${from}px`, `${height}px`], ...clip }, timing),
       steps.animate({ top: [`${offset}px`, "0px"] }, timing),
@@ -118,10 +118,7 @@ function resize({ box, open, covered, running }: Resize): Animation[] {
   const stops = [0, room, room + travel, seen].filter(
     (stop, index) => index === 0 || stop <= seen,
   );
-  const timing = {
-    duration: selectionDurationMs(seen > 240 ? "slow" : "med"),
-    easing,
-  };
+  const timing = themeTiming(seen > 240 ? "slow" : "med");
   return [
     box.animate({ height: [`${seen}px`, "0px"], ...clip }, timing),
     steps.animate(
@@ -153,7 +150,6 @@ export function ActivityFold({
   const [mounted, setMounted] = useState(shown);
   if ((shown || searchable) && !mounted) setMounted(true);
 
-  const still = useMotionDisabled();
   const drawn = useRef({ shown, labelled });
   const running = useRef<readonly Animation[]>([]);
   const atOnce = useRef(false);
@@ -171,7 +167,7 @@ export function ActivityFold({
         line.getBoundingClientRect().top < reader.getBoundingClientRect().top
       ) {
         reader.scrollBy({ top: line.offsetHeight, behavior: "instant" });
-      } else if (!still) {
+      } else {
         unfold(line);
       }
       return;
@@ -179,7 +175,7 @@ export function ActivityFold({
     const moving = running.current.filter(
       ({ playState }) => playState === "running",
     );
-    if (still || reveal || atOnce.current) {
+    if (reveal || atOnce.current) {
       for (const animation of moving) {
         animation.cancel();
       }
@@ -192,7 +188,7 @@ export function ActivityFold({
       covered: line ? line.offsetHeight : 0,
       running: moving,
     });
-  }, [shown, labelled, reveal, still]);
+  }, [shown, labelled, reveal]);
 
   useLayoutEffect(() => {
     if (!box.current) return;
@@ -217,11 +213,15 @@ export function ActivityFold({
         <ButtonPrimitive
           ref={trigger}
           data-slot="activity-trigger"
-          data-chrome-focus=""
           aria-expanded={shown}
           aria-controls={id}
           onClick={() => onOpenChange(!shown)}
-          {...stylex.props(styles.trigger, type.uiMd, activityLine.row)}
+          {...stylex.props(
+            styles.trigger,
+            controlStyles.ringless,
+            type.uiMd,
+            activityLine.row,
+          )}
         >
           <span {...stylex.props(activityLine.focusMark)}>{label}</span>
           <Icon

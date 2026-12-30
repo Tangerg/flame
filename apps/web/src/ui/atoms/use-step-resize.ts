@@ -1,5 +1,5 @@
+import { themeTiming, useMotionDisabled } from "@flame/ui";
 import { useLayoutEffect, useRef, type RefObject } from "react";
-import { useAppearanceProjection, useMotionScale } from "@/lib/appearance";
 
 /** Marks text inside a surface that changes its width, so that its lines break only once. */
 export const KEEPS_LINES = { "data-keeps-lines": "" };
@@ -15,11 +15,10 @@ export function useStepResize<Surface extends HTMLElement = HTMLDivElement>(
 ): RefObject<Surface | null> {
   const surface = useRef<Surface>(null);
   const painted = useRef({ width: 0, height: 0 });
-  const appearance = useAppearanceProjection();
-  const scale = useMotionScale();
+  const still = useMotionDisabled();
   useLayoutEffect(() => {
     const node = surface.current;
-    if (!node || !scale) return;
+    if (!node || still) return;
     // A change starts at the last painted size, even one that turns another back half way.
     const observer = new ResizeObserver(([entry]) => {
       const { inlineSize: width, blockSize: height } = entry!.borderBoxSize[0]!;
@@ -33,11 +32,7 @@ export function useStepResize<Surface extends HTMLElement = HTMLDivElement>(
     let frame: number | undefined;
     if (from.height && (Math.abs(wider) > 1 || Math.abs(to.height - from.height) > 1)) {
       // Resizing moves the surrounding transcript too. Ease into the motion.
-      const timing = {
-        duration: appearance.read().motion.mediumMs * scale,
-        easing: getComputedStyle(node).getPropertyValue("--ease-state").trim(),
-        fill: "backwards" as const,
-      };
+      const timing = { ...themeTiming("med"), fill: "backwards" as const };
       if (Math.abs(wider) > 1) {
         for (const text of node.querySelectorAll("[data-keeps-lines]")) {
           const { width } = getComputedStyle(text);
@@ -72,6 +67,6 @@ export function useStepResize<Surface extends HTMLElement = HTMLDivElement>(
         animation.cancel();
       }
     };
-  }, [step, clips, appearance, scale]);
+  }, [step, clips, still]);
   return surface;
 }

@@ -84,7 +84,6 @@ export function WorkspaceWindowHeader({
           <Tooltip>
             <Button
               aria-label={t("common.close")}
-              data-chrome-focus=""
               onClick={exit.onClose}
               variant="ghost"
               isIconOnly

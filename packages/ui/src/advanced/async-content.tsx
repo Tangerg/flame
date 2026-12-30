@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Notice, type NoticeAction } from "./notice";
+import { Notice, type NoticeAction } from "../basic/notice";
 
 export interface AsyncContentProps<T> {
   value: T | undefined;

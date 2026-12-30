@@ -1,13 +1,108 @@
 import { Switch as BaseSwitch } from "@base-ui/react/switch";
+import * as stylex from "@stylexjs/stylex";
 import { useState, type ComponentPropsWithRef, type ReactNode } from "react";
 import { composeClassName } from "../class-name";
+import { controlStyles } from "../control.styles";
+import {
+  color,
+  layout,
+  motion,
+  radius,
+  space,
+  surface,
+} from "../tokens.stylex";
+import { toggle } from "./markers.stylex";
 import { usePressFeedback } from "./press-feedback";
 import { Spinner } from "./spinner";
-import {
-  switchClasses,
-  switchProgress,
-  switchProgressMark,
-} from "./switch.stylex";
+
+const trackHeight = "1.25rem";
+const thumbWidth = "1.375rem";
+
+const styles = stylex.create({
+  root: {
+    "@layer components": {
+      "--thumb-scale": {
+        default: 1,
+        ':not([aria-disabled="true"], [aria-readonly="true"]):active':
+          motion.pressThumb,
+      },
+      display: "flex",
+      flexShrink: 0,
+      alignItems: "center",
+      gap: layout.contentGap,
+      width: "fit-content",
+      minWidth: 0,
+      cursor: "var(--cursor-interactive)",
+      userSelect: "none",
+      outline: "none",
+    },
+  },
+  labeled: { "@layer components": { flexShrink: 1 } },
+  pressed: { "@layer components": { "--thumb-scale": motion.pressThumb } },
+  pending: { "@layer components": { cursor: "progress" } },
+  track: {
+    "--track": surface.default,
+    "--track-hover": `color-mix(in oklab, ${surface.default}, transparent 20%)`,
+    position: "relative",
+    display: "flex",
+    flexShrink: 0,
+    alignItems: "center",
+    width: "2.5rem",
+    height: trackHeight,
+    borderRadius: radius.sm,
+    backgroundColor: {
+      default: "var(--track)",
+      [stylex.when.ancestor(":hover", toggle)]: "var(--track-hover)",
+      [stylex.when.ancestor(":active", toggle)]: "var(--track-hover)",
+    },
+    outline: {
+      default: null,
+      [stylex.when.ancestor(":focus-visible", toggle)]: "var(--focus-ring)",
+      "@media (forced-colors: active)": {
+        default: "1px solid ButtonText",
+        [stylex.when.ancestor(":focus-visible", toggle)]: "var(--focus-ring)",
+      },
+    },
+    outlineOffset: {
+      [stylex.when.ancestor(":focus-visible", toggle)]:
+        "var(--focus-ring-offset)",
+    },
+    transitionProperty: "background-color",
+    transitionDuration: motion.med,
+    transitionTimingFunction: motion.easeState,
+  },
+  checkedTrack: {
+    "--track": surface.accent,
+    "--track-hover": "var(--accent-hover)",
+  },
+  thumb: {
+    position: "relative",
+    insetInlineStart: space.s0_5,
+    display: "grid",
+    placeItems: "center",
+    width: thumbWidth,
+    height: `calc(${trackHeight} - 2 * ${space.s0_5})`,
+    borderRadius: radius.xs,
+    backgroundColor: "white",
+    color: "black",
+    boxShadow: "var(--field-shadow)",
+    outline: { "@media (forced-colors: active)": "2px solid ButtonText" },
+    outlineOffset: { "@media (forced-colors: active)": -2 },
+    scale: "var(--thumb-scale)",
+    transitionProperty: "inset-inline-start, scale",
+    transitionDuration: `${motion.med}, ${motion.fast}`,
+    transitionTimingFunction: `${motion.easeOut}, ${motion.easeState}`,
+  },
+  checkedThumb: {
+    insetInlineStart: `calc(100% - ${thumbWidth} - ${space.s0_5})`,
+    color: color.accent,
+    boxShadow: "0 0 1px rgb(0 0 0 / 30%), 0 2px 10px rgb(0 0 0 / 6%)",
+  },
+  disabledThumb: {
+    backgroundColor: `color-mix(in oklab, ${color.foreground} 20%, transparent)`,
+  },
+  disabledCheckedThumb: { opacity: 0.4 },
+});
 
 export interface SwitchProps extends Omit<
   ComponentPropsWithRef<typeof BaseSwitch.Root>,
@@ -31,7 +126,6 @@ export function Switch({
 }: SwitchProps) {
   const press = usePressFeedback(props);
   const [pending, setPending] = useState(false);
-  const labeled = Boolean(children);
   async function change(checked: boolean) {
     const settlement = onCheckedChange?.(checked);
     if (!(settlement instanceof Promise)) return;
@@ -53,18 +147,34 @@ export function Switch({
       onCheckedChange={(checked) => void change(checked)}
       className={composeClassName(
         (state) =>
-          switchClasses.root(state, { labeled, pressed: press.pressed }),
+          stylex.props(
+            toggle,
+            styles.root,
+            controlStyles.label,
+            !!children && styles.labeled,
+            press.pressed &&
+              !state.disabled &&
+              !state.readOnly &&
+              styles.pressed,
+            state.readOnly && styles.pending,
+            state.disabled && controlStyles.disabled,
+          ).className,
         className,
       )}
-      render={(root, state) => (
+      render={(root, { checked, disabled: off }) => (
         <span {...root}>
-          <span className={switchClasses.track(state)}>
-            <span className={switchClasses.thumb(state)}>
-              {pending && (
-                <span {...switchProgressMark}>
-                  <Spinner color="current" size="sm" {...switchProgress} />
-                </span>
+          <span {...stylex.props(styles.track, checked && styles.checkedTrack)}>
+            <span
+              {...stylex.props(
+                styles.thumb,
+                checked && styles.checkedThumb,
+                off &&
+                  (checked
+                    ? styles.disabledCheckedThumb
+                    : styles.disabledThumb),
               )}
+            >
+              {pending && <Spinner size="xs" isDelayed />}
             </span>
           </span>
           {children}

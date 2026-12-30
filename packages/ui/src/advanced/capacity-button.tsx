@@ -12,6 +12,7 @@ const styles = stylex.create({
     overflowY: "auto",
     overflowWrap: "anywhere",
   },
+  dial: { width: "var(--icon-md)", height: "var(--icon-md)" },
 });
 
 const RADIUS = 4.5;
@@ -53,7 +54,12 @@ export function CapacityButton({
         isIconOnly
         {...stylex.props(vocab.hold)}
       >
-        <svg aria-hidden="true" viewBox="0 0 16 16" fill="currentColor">
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 16 16"
+          fill="currentColor"
+          {...stylex.props(styles.dial)}
+        >
           <circle
             cx="8"
             cy="8"
@@ -75,13 +81,7 @@ export function CapacityButton({
         aria-describedby={description}
       >
         <Popover.Dialog {...stylex.props(styles.panel, vocab.column, gap.s2)}>
-          <Meter
-            label={label}
-            value={used}
-            max={max}
-            locale={locale}
-            size="sm"
-          />
+          <Meter label={label} value={used} max={max} locale={locale} />
           <span id={description} {...stylex.props(vocab.muted, vocab.figures)}>
             {formatDetail(used, max)}
           </span>

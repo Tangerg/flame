@@ -6,12 +6,8 @@ import { Icon } from "../basic/font-scale";
 import { vocab } from "../vocabulary";
 
 const styles = stylex.create({
-  // It has a line of its own under the rows, whose text it stands in line with.
-  more: {
-    "--hang-start": "var(--button-inset)",
-    alignSelf: "flex-start",
-    justifySelf: "start",
-  },
+  // A line of its own under the rows, whose text it stands in line with.
+  line: { "--ghost-hang": 1, display: "flex" },
 });
 
 export function useNewRowFocus<Item extends object>(
@@ -45,17 +41,19 @@ export function useMoreRows<Item extends object>(
     refFor,
     more:
       options && count > 0 ? (
-        <Button
-          size="sm"
-          variant="ghost"
-          className={stylex.props(styles.more, vocab.muted).className}
-          onClick={() =>
-            setPage({ start: limit, end: limit + (options.step ?? Infinity) })
-          }
-        >
-          {options.label(count)}
-          <Icon glyph={ChevronDown} size="xs" />
-        </Button>
+        <div {...stylex.props(styles.line)}>
+          <Button
+            size="sm"
+            variant="ghost"
+            {...stylex.props(vocab.muted)}
+            onClick={() =>
+              setPage({ start: limit, end: limit + (options.step ?? Infinity) })
+            }
+          >
+            {options.label(count)}
+            <Icon glyph={ChevronDown} size="xs" />
+          </Button>
+        </div>
       ) : null,
   };
 }

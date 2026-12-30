@@ -1,14 +1,8 @@
-import * as stylex from "@stylexjs/stylex";
-import { useCopy, Alert, Icon, Button } from "@flame/ui";
-import { space } from "@flame/ui/tokens.stylex";
-import { useComposer, type ComposerAccess } from "@/features/composer/public/composer";
+import { Notice, useCopy } from "@flame/ui";
+import { useComposer } from "@/features/composer/public/composer";
 import { useT } from "@/lib/i18n/index";
 import { useHeld } from "@/lib/useHeld";
 import { TextButton } from "@/ui/index";
-
-const styles = stylex.create({
-  actions: { display: "flex", flexWrap: "wrap", gap: space.s3, marginTop: space.s1 },
-});
 
 // The editor's place is held from the start, and drafts are usually back within a frame or two.
 const LOADING_WORTH_SAYING_MS = 1_000;
@@ -40,55 +34,32 @@ export function ComposerPersistenceNotice() {
             ? "composer.persistence.readFailed"
             : "composer.persistence.saveFailed";
 
-  return (
-    <Alert
-      status={
-        persistence.status === "loading" || persistence.status === "pending" ? "default" : "danger"
-      }
-    >
-      <Alert.Indicator />
-      <Alert.Content>
-        <Alert.Description>
-          {t(message)}
-          <div {...stylex.props(styles.actions)}>
-            {(persistence.status === "failed" ||
-              (persistence.status === "pending" && persistence.retrying)) && (
-              <PersistenceRetry
-                composer={composer}
-                pending={persistence.status === "pending"}
-                label={t("common.retry")}
-              />
-            )}
-            <TextButton tone="accent" onClick={() => void copyDrafts()}>
-              {t("composer.persistence.copy")}
-            </TextButton>
-          </div>
-        </Alert.Description>
-      </Alert.Content>
-    </Alert>
-  );
-}
+  const waiting = persistence.status === "loading" || persistence.status === "pending";
+  const copy = {
+    label: t("composer.persistence.copy"),
+    onClick: () => void copyDrafts(),
+  };
+  const retry = (persistence.status === "failed" || persistence.status === "pending") && {
+    label: t("common.retry"),
+    isPending: waiting,
+    onClick: () => {
+      const restore = composer.captureFocus();
+      composer.retryPersistence();
+      restore();
+    },
+  };
 
-function PersistenceRetry({
-  composer,
-  pending,
-  label,
-}: {
-  composer: ComposerAccess;
-  pending: boolean;
-  label: string;
-}) {
   return (
-    <TextButton
-      tone="accent"
-      isPending={pending}
-      onClick={() => {
-        const restore = composer.captureFocus();
-        composer.retryPersistence();
-        restore();
-      }}
-    >
-      {label}
-    </TextButton>
+    <Notice status={waiting ? "default" : "danger"} action={retry || copy}>
+      {t(message)}
+      {retry && (
+        <>
+          {" "}
+          <TextButton tone="accent" shape="link" onClick={copy.onClick}>
+            {copy.label}
+          </TextButton>
+        </>
+      )}
+    </Notice>
   );
 }

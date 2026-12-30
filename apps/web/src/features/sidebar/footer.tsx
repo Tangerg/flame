@@ -2,10 +2,9 @@ import { iconGlyph } from "@/ui/icons/index";
 import { useTheme } from "@/features/theme/public/theme";
 import * as stylex from "@stylexjs/stylex";
 import { AnimatePresence, motion } from "motion/react";
-import { useMotion } from "@/lib/motion";
 import { AgentWorkIndexFooter } from "@/ui/agent/index";
 import { Icon } from "@/ui/index";
-import { NavRow, Tooltip } from "@flame/ui";
+import { NavRow, themeTransition, Tooltip } from "@flame/ui";
 import { useCommandShortcutLabel } from "@/features/command/public/shortcutOverrides";
 import { useT } from "@/lib/i18n/index";
 import { useWorkIndexActions } from "@/features/navigation/public/workIndex";
@@ -22,7 +21,6 @@ const sf = stylex.create({
 });
 
 function ThemeToggle() {
-  const { glyphSwapTransition } = useMotion();
   const t = useT();
   const themeAccess = useTheme();
   const theme = useAppearance((s) => s.theme);
@@ -31,7 +29,6 @@ function ThemeToggle() {
   return (
     <Tooltip.Button
       onClick={() => toggleThemeScheme(themeAccess)}
-      data-chrome-focus=""
       aria-label={t(isLight ? "theme.switchToDark" : "theme.switchToLight")}
       shortcut={shortcut}
       placement="top end"
@@ -46,7 +43,7 @@ function ThemeToggle() {
           initial={{ opacity: 0, scale: 0.25, filter: "blur(4px)" }}
           animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
           exit={{ opacity: 0, scale: 0.25, filter: "blur(4px)" }}
-          transition={glyphSwapTransition}
+          transition={themeTransition.slow}
         >
           <Icon name={isLight ? "moon" : "sun"} />
         </motion.span>

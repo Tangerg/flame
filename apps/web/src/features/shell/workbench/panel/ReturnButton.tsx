@@ -3,14 +3,7 @@ import { iconGlyph } from "@/ui/icons/index";
 
 export function ReturnButton({ label, onReturn }: { label: string; onReturn: () => void }) {
   return (
-    <Tooltip.Button
-      aria-label={label}
-      data-chrome-focus=""
-      onClick={onReturn}
-      variant="ghost"
-      size="sm"
-      isIconOnly
-    >
+    <Tooltip.Button aria-label={label} onClick={onReturn} variant="ghost" size="sm" isIconOnly>
       <Icon glyph={iconGlyph("arrow-left")} />
     </Tooltip.Button>
   );

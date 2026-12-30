@@ -329,9 +329,7 @@ const components = createReactComponents(trustedComponentApis, {
   },
   badge: ({ props }) => (
     <span>
-      <Chip size="sm" variant="soft" color={props.tone}>
-        {text(props.text)}
-      </Chip>
+      <Chip tone={props.tone}>{text(props.text)}</Chip>
     </span>
   ),
   banner: ({ props }) => (
@@ -445,12 +443,7 @@ const components = createReactComponents(trustedComponentApis, {
     </div>
   ),
   card: ({ props, buildChild }) => (
-    <Card
-      variant="secondary"
-      style={{ minWidth: 0, maxWidth: "100%", flexGrow: props.weight }}
-    >
-      <Card.Content>{buildChild(props.child)}</Card.Content>
-    </Card>
+    <Card style={{ flexGrow: props.weight }}>{buildChild(props.child)}</Card>
   ),
   divider: ({ props }) => (
     <Separator orientation={props.axis} style={{ flexGrow: props.weight }} />

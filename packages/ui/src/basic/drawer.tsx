@@ -1,16 +1,16 @@
 import { Drawer as BaseDrawer } from "@base-ui/react/drawer";
 import * as stylex from "@stylexjs/stylex";
-import { clsx } from "clsx";
 import { useRef, type ReactElement, type ReactNode } from "react";
 import { ContentVisibility } from "../content-visibility";
-import { controlStyles } from "../control.styles";
 import { isImeKey } from "../keyboard";
+import { OverlayContent } from "../surface-context";
+import { radius, surface } from "../tokens.stylex";
 
 const styles = stylex.create({
   layer: {
     "@layer components": {
       position: "relative",
-      zIndex: "calc(var(--layer-chrome-control, 20) + 1)",
+      zIndex: "var(--layer-drawer)",
     },
   },
   screen: { "@layer components": { position: "fixed", inset: 0 } },
@@ -23,8 +23,7 @@ const styles = stylex.create({
         ":is([data-starting-style], [data-ending-style])": 0,
       },
       transition: {
-        default:
-          "opacity var(--dur-drawer, 200ms) var(--ease-drawer, ease-out)",
+        default: "opacity var(--dur-drawer) var(--ease-drawer)",
         ":is([data-closed])": "none",
       },
     },
@@ -35,9 +34,9 @@ const styles = stylex.create({
       insetBlock: 0,
       insetInlineStart: 0,
       width: "min(20rem, calc(100% - 3rem))",
-      borderStartEndRadius: "var(--app-island-radius, var(--radius-xl))",
-      borderEndEndRadius: "var(--app-island-radius, var(--radius-xl))",
-      backgroundColor: "var(--app-drawer-surface, var(--surface))",
+      borderStartEndRadius: radius.floatingPanel,
+      borderEndEndRadius: radius.floatingPanel,
+      backgroundColor: surface.overlay,
       boxShadow: "var(--overlay-shadow)",
       overflow: "clip",
       pointerEvents: "auto",
@@ -47,8 +46,7 @@ const styles = stylex.create({
         ":is([data-starting-style], [data-ending-style])": "-100% 0",
       },
       transition: {
-        default:
-          "translate var(--dur-drawer, 200ms) var(--ease-drawer, ease-out)",
+        default: "translate var(--dur-drawer) var(--ease-drawer)",
         ":is([data-swiping], [data-closed])": "none",
       },
     },
@@ -62,7 +60,6 @@ interface DrawerProps {
   trigger: ReactElement | null;
   closeButton: ReactElement;
   controlClassName?: string;
-  className?: string;
   children: ReactNode;
 }
 
@@ -73,7 +70,6 @@ export function Drawer({
   trigger,
   closeButton,
   controlClassName,
-  className,
   children,
 }: DrawerProps) {
   const opener = useRef<HTMLButtonElement>(null);
@@ -98,20 +94,12 @@ export function Drawer({
       )}
       <BaseDrawer.Portal {...stylex.props(styles.layer)} keepMounted>
         <BaseDrawer.Backdrop
-          {...stylex.props(
-            styles.screen,
-            styles.backdrop,
-            controlStyles.reduceTransition,
-          )}
+          {...stylex.props(styles.screen, styles.backdrop)}
         />
         <BaseDrawer.Viewport {...stylex.props(styles.screen, styles.viewport)}>
           <BaseDrawer.Popup
             ref={popup}
-            className={clsx(
-              stylex.props(styles.panel, controlStyles.reduceTransition)
-                .className,
-              className,
-            )}
+            {...stylex.props(styles.panel)}
             aria-label={label}
             initialFocus={close}
             finalFocus={() => {
@@ -128,7 +116,7 @@ export function Drawer({
               <BaseDrawer.Close ref={close} render={closeButton} />
             </div>
             <ContentVisibility visible={open} fallbackFocus={opener}>
-              {children}
+              <OverlayContent>{children}</OverlayContent>
             </ContentVisibility>
           </BaseDrawer.Popup>
         </BaseDrawer.Viewport>

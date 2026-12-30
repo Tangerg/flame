@@ -1,13 +1,13 @@
 import { Field as BaseField } from "@base-ui/react/field";
 import { Input as BaseInput } from "@base-ui/react/input";
-import type { ComponentPropsWithRef, CSSProperties } from "react";
+import { use, type ComponentPropsWithRef, type CSSProperties } from "react";
 import { composeClassName } from "../class-name";
 import {
   fieldControlClassName,
-  type InputVariants,
+  type InputLayout,
 } from "./field-control.styles";
 import { useRetainedFocus, type ControlProps } from "./retained-focus";
-import { useFieldVariant } from "../surface-context";
+import { SurfaceContext } from "../surface-context";
 
 const exactText = {
   autoCapitalize: "none",
@@ -18,17 +18,17 @@ const exactText = {
 } as const;
 
 export interface InputProps
-  extends ComponentPropsWithRef<typeof BaseInput>, InputVariants {}
+  extends ComponentPropsWithRef<typeof BaseInput>, InputLayout {}
 
 export function Input({
   className,
+  face,
   fullWidth,
   literal,
-  variant,
   ...ownProps
 }: InputProps) {
   const props = useRetainedFocus(ownProps);
-  const resolvedVariant = useFieldVariant(variant);
+  const raised = use(SurfaceContext);
   return (
     <BaseInput
       data-slot="input"
@@ -37,8 +37,8 @@ export function Input({
       className={composeClassName(
         (state) =>
           fieldControlClassName(
-            { fullWidth, literal, variant: resolvedVariant },
-            conditionOf(state, props),
+            { face, fullWidth, literal },
+            { raised, ...conditionOf(state, props) },
           ),
         className,
       )}
@@ -47,22 +47,22 @@ export function Input({
 }
 
 export interface TextAreaProps
-  extends ComponentPropsWithRef<"textarea">, InputVariants {
+  extends ComponentPropsWithRef<"textarea">, InputLayout {
   /** Its least height. It grows with its text from there. */
   rows?: number;
 }
 
 export function TextArea({
   className,
+  face,
   fullWidth,
   literal,
   rows = 2,
   style,
-  variant,
   ...ownProps
 }: TextAreaProps) {
   const props = useRetainedFocus(ownProps as ControlProps);
-  const resolvedVariant = useFieldVariant(variant);
+  const raised = use(SurfaceContext);
   // Field.Control owns value, validity and labelling; the textarea only supplies the element.
   return (
     <BaseField.Control
@@ -73,8 +73,8 @@ export function TextArea({
       className={composeClassName(
         (state) =>
           fieldControlClassName(
-            { fullWidth, literal, variant: resolvedVariant },
-            conditionOf(state, props),
+            { face, fullWidth, literal },
+            { raised, ...conditionOf(state, props) },
             rows,
           ),
         className,

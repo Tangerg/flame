@@ -12,7 +12,6 @@ export function BackButton({
     <Tooltip.Button
       {...props}
       aria-label={label}
-      data-chrome-focus=""
       variant="ghost"
       size="sm"
       isIconOnly

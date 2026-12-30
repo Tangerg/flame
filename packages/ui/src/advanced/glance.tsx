@@ -12,6 +12,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
+import { controlStyles } from "../control.styles";
 import { ButtonPrimitive } from "../basic/button-primitive";
 import { availableFocusTarget, handoffFocus } from "../focus";
 import { Icon, type IconGlyph } from "../basic/font-scale";
@@ -22,6 +23,7 @@ import { Spinner } from "../basic/spinner";
 import {
   color,
   layout,
+  motion,
   radius,
   space,
   surface,
@@ -37,7 +39,6 @@ const ENGAGED = ":has(:focus-visible, [data-pending])" as const;
 const styles = stylex.create({
   popup: {
     "--layout-menu-inset": space.s1_5,
-    "--menu-item-radius": `max(0px, calc(${radius.floatingPanel} - ${layout.menuInset}))`,
     display: "flex",
     flexDirection: "column",
     width: "min(22rem, var(--available-width))",
@@ -75,8 +76,7 @@ const styles = stylex.create({
     alignItems: "center",
     gap: space.s2,
     minWidth: 0,
-    minHeight:
-      "max(var(--menu-row-height, 2rem), var(--control-target-min, 0px))",
+    minHeight: layout.menuRowHeight,
     paddingInline: space.s2,
     borderRadius: radius.menu,
   },
@@ -86,8 +86,8 @@ const styles = stylex.create({
       ":hover": { default: null, "@media (hover: hover)": surface.default },
     },
     transitionProperty: "background-color",
-    transitionDuration: "150ms",
-    transitionTimingFunction: "var(--ease-smooth)",
+    transitionDuration: motion.color,
+    transitionTimingFunction: motion.easeState,
   },
   subject: {
     display: "flex",
@@ -101,27 +101,14 @@ const styles = stylex.create({
   },
   // The whole row takes the press; what stands at its end stays above it.
   press: {
-    borderWidth: 0,
-    backgroundColor: "transparent",
-    outline: "none",
     cursor: {
       default: "var(--cursor-interactive)",
       ":is(:disabled, [aria-disabled=true])": "not-allowed",
     },
     opacity: { default: 1, ":disabled": "var(--disabled-opacity)" },
-    "::after": {
-      content: '""',
-      position: "absolute",
-      inset: 0,
-      borderRadius: radius.menu,
-    },
-    ":focus-visible::after": {
-      outline: "var(--focus-ring)",
-      outlineOffset: "var(--focus-inset-offset)",
-    },
+    "::after": { borderRadius: radius.menu },
   },
   icon: { flexShrink: 0, color: color.muted },
-  spinner: { color: color.muted },
   label: { flex: 1, minWidth: 0 },
   end: {
     display: "grid",
@@ -356,7 +343,7 @@ export function GlanceRow({
   const subject = (
     <>
       {isPending ? (
-        <Spinner size="sm" color="current" {...stylex.props(styles.spinner)} />
+        <Spinner {...stylex.props(styles.icon)} />
       ) : (
         <Icon
           glyph={icon}
@@ -386,7 +373,7 @@ export function GlanceRow({
             onPress(place?.opener.current ?? currentTarget);
             if (!stays) place?.leave();
           }}
-          {...stylex.props(styles.subject, styles.press)}
+          {...stylex.props(styles.subject, styles.press, controlStyles.cover)}
         >
           {subject}
         </ButtonPrimitive>

@@ -6,7 +6,7 @@ import {
 } from "../content-visibility";
 import { HeadingLevel, useHeadingLevel } from "../heading-level";
 import { PanelHost, usePanelHostDensity, type PanelDensity } from "./panel";
-import { SurfaceContext } from "../surface-context";
+import { DetailContext, SurfaceContext } from "../surface-context";
 
 /**
  * Facts that belong to where a subtree is shown rather than to the app. A
@@ -18,6 +18,7 @@ export interface Placement {
   visibility: ContentVisibilityValue;
   headingLevel: number;
   onSurface: boolean;
+  isDetail: boolean;
 }
 
 export function usePlacement(): Placement {
@@ -25,9 +26,10 @@ export function usePlacement(): Placement {
   const visibility = use(ContentVisibilityContext);
   const headingLevel = useHeadingLevel();
   const onSurface = use(SurfaceContext);
+  const isDetail = use(DetailContext);
   return useMemo(
-    () => ({ density, visibility, headingLevel, onSurface }),
-    [density, visibility, headingLevel, onSurface],
+    () => ({ density, visibility, headingLevel, onSurface, isDetail }),
+    [density, visibility, headingLevel, onSurface, isDetail],
   );
 }
 
@@ -44,7 +46,9 @@ export function Placed({
       fallbackFocus={placement.visibility.fallbackFocus}
     >
       <SurfaceContext value={placement.onSurface}>
-        <HeadingLevel value={placement.headingLevel}>{children}</HeadingLevel>
+        <DetailContext value={placement.isDetail}>
+          <HeadingLevel value={placement.headingLevel}>{children}</HeadingLevel>
+        </DetailContext>
       </SurfaceContext>
     </ContentVisibility>
   );

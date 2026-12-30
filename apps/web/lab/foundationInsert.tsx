@@ -1,7 +1,7 @@
 import { At, Image, TextQuote, FileText } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
 import { useRef, useState } from "react";
-import { Dropdown, Header, Input, InsertMenu } from "@flame/ui";
+import { Dropdown, Input, InsertMenu } from "@flame/ui";
 import { foundationMessages } from "./foundationMessages";
 import { foundationStyles } from "./foundationStyles";
 import { foundationViews as views } from "./foundationVariants";
@@ -68,7 +68,7 @@ export function InsertMenuExample({ locale, variant, observe }: LabExampleProps)
           />
           {!value && (
             <Dropdown.Section>
-              <Header>{copy.recentFiles}</Header>
+              <Dropdown.Header>{copy.recentFiles}</Dropdown.Header>
               <InsertMenu.Item
                 label={copy.notesFile}
                 icon={FileText}

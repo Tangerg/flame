@@ -3,11 +3,18 @@ import { Fragment, use, useRef, type ComponentProps } from "react";
 import { WholeCodeContext } from "../code-actions";
 import { CopyButton } from "./copy-button";
 import { ReadingBlock } from "./reading-block";
-import { color, face, leading, space, surface, type } from "../tokens.stylex";
+import {
+  color,
+  face,
+  layout,
+  leading,
+  space,
+  surface,
+  type,
+} from "../tokens.stylex";
 import { WELL_SURFACE } from "./well-surface";
 
-const IN_DESCRIPTION =
-  ":is([data-slot='alert-description'] > [data-slot='literal-block'] *)";
+const NOTICE = ":is([data-slot='notice'] *)";
 
 const styles = stylex.create({
   inline: {
@@ -25,14 +32,10 @@ const styles = stylex.create({
   },
   whole: {
     userSelect: "all",
-    paddingBlock:
-      "max(0px, (max(var(--control-height-sm), var(--control-target-min)) - 1lh) / 2)",
+    paddingBlock: `max(0px, (${layout.controlHeightSm} - 1lh) / 2)`,
   },
   block: {
-    "--literal-inset": {
-      default: space.s2_5,
-      ":is([data-slot='alert-description'] > *)": space.s1,
-    },
+    "--literal-inset": { default: space.s2_5, [NOTICE]: space.s1 },
     display: "flex",
     alignItems: "flex-start",
     minWidth: 0,
@@ -40,7 +43,7 @@ const styles = stylex.create({
     paddingBlock: 0,
     backgroundColor: {
       default: surface.surfaceTertiary,
-      ":is([data-slot='alert-description'] > *)": "transparent",
+      [NOTICE]: "transparent",
     },
     color: color.foreground,
   },
@@ -55,7 +58,7 @@ const styles = stylex.create({
     display: "block",
     minWidth: 0,
     margin: 0,
-    paddingInline: { default: space.s3, [IN_DESCRIPTION]: 0 },
+    paddingInline: { default: space.s3, [NOTICE]: 0 },
     paddingBlock: `var(--literal-inset, ${space.s2_5})`,
     whiteSpace: "pre-wrap",
     overflowWrap: "anywhere",

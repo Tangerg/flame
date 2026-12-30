@@ -11,4 +11,3 @@ export { useCodeActionLabels } from "@/ui/atoms/codeActionLabels";
 export { TextButton } from "@/ui/atoms/text-button";
 
 export { chevron } from "@/ui/atoms/chevron";
-export { Surface } from "@/ui/atoms/surface";

@@ -18,7 +18,7 @@ import { useContentVisible } from "../content-visibility";
 import { isConcealed } from "../focus";
 import { Icon } from "../basic/font-scale";
 import { StepButton } from "./page-stepper";
-import { useMotionDisabled } from "../selection-motion";
+import { useMotionDisabled } from "../theme-motion";
 import { space } from "../tokens.stylex";
 import { Tooltip } from "../basic/tooltip";
 

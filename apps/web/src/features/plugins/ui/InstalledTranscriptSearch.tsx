@@ -7,13 +7,13 @@ import {
   readingTextPresentation,
   revealMessageFold,
   useContentVisible,
+  useMotionDisabled,
   type ReadingListHandle,
 } from "@flame/ui";
 import {
   isMermaidDiagramText,
   MESSAGE_CONTENT_SELECTOR,
 } from "@/features/chat/public/message/rendering";
-import { useAppearanceProjection } from "@/lib/appearance";
 import { useT } from "@/lib/i18n/index";
 import { useRequestCompleteTranscript, useTranscriptReader } from "@/ui/agent/transcript-reader";
 import { tupleKey } from "@/lib/tupleKey";
@@ -71,7 +71,7 @@ function transcriptSearchNavigation(
 export function InstalledTranscriptSearch(props: InstalledComponentProps) {
   const t = useT();
   const closeLabel = t("common.close");
-  const appearance = useAppearanceProjection();
+  const still = useMotionDisabled();
   const visible = useContentVisible();
   const reader = useTranscriptReader();
   const list = reader?.list;
@@ -90,12 +90,10 @@ export function InstalledTranscriptSearch(props: InstalledComponentProps) {
             requestComplete,
             expandFold: revealMessageFold,
             ...transcriptSearchNavigation(list, scrollport),
-            prefersAnimatedReveal: () =>
-              appearance.read().motionScale !== 0 &&
-              !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+            prefersAnimatedReveal: () => !still,
           }
         : null,
-    [appearance, closeLabel, list, requestComplete, scrollport],
+    [still, closeLabel, list, requestComplete, scrollport],
   );
   if (!visible || !reader?.sessionId || !input) return null;
   return (

@@ -1,10 +1,9 @@
 import { useMemo } from "react";
 import type { TranscriptRailInput, TranscriptRailMessage } from "@flame/component-sdk";
-import { readingViewport, type ReadingListHandle } from "@flame/ui";
+import { readingViewport, useMotionDisabled, type ReadingListHandle } from "@flame/ui";
 import { useActiveConversationMessages } from "@/features/agent/public/conversation";
 import { submittedInteraction } from "@/features/agent/public/interactionInput";
 import { messageRowKey } from "@/features/agent/public/sessionView";
-import { useMotionScale } from "@/lib/appearance";
 import { useTranscriptReader } from "@/ui/agent/transcript-reader";
 import { tupleKey } from "@/lib/tupleKey";
 import { RenderingComponent, type InstalledComponentProps } from "./InstalledComponent";
@@ -12,7 +11,7 @@ import { RenderingComponent, type InstalledComponentProps } from "./InstalledCom
 function transcriptNavigation(
   list: ReadingListHandle,
   signal: AbortSignal,
-  allowMotion: boolean,
+  still: boolean,
 ): TranscriptRailInput["navigation"] {
   return {
     readLayout(itemIds) {
@@ -50,7 +49,7 @@ function transcriptNavigation(
       const measured = state.sizeAtIndex(index) !== undefined;
       const viewOffset = 24;
       const animated =
-        allowMotion &&
+        !still &&
         !options?.instant &&
         measured &&
         top !== undefined &&
@@ -64,7 +63,7 @@ function transcriptNavigation(
 }
 
 export function InstalledTranscriptRail(props: InstalledComponentProps) {
-  const motionScale = useMotionScale();
+  const still = useMotionDisabled();
   const reader = useTranscriptReader();
   const list = reader?.list;
   const records = useActiveConversationMessages();
@@ -84,8 +83,8 @@ export function InstalledTranscriptRail(props: InstalledComponentProps) {
     [records],
   );
   const navigation = useMemo(
-    () => list && transcriptNavigation(list, props.resources, motionScale > 0),
-    [list, props.resources, motionScale],
+    () => list && transcriptNavigation(list, props.resources, still),
+    [list, props.resources, still],
   );
   if (!reader || !navigation) return null;
   const input: TranscriptRailInput = { messages, navigation };

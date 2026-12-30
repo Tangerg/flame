@@ -1,22 +1,19 @@
 import type { StoreApi } from "zustand";
+import { typeScaleVariables } from "@flame/ui/typography";
 import {
   type AppLayout,
   type AppearancePreference,
   type ColorThemeId,
-  type VisualStyleId,
   SYSTEM_THEME,
+  type UiDensity,
 } from "@/features/theme/kit/appearance";
 import type { AppearancePublisher } from "@/lib/appearance";
-import { densityCssVariables } from "@/features/theme/kit/density";
 import { fontStack } from "@/features/theme/kit/fontStack";
-import { productIconScaleCssVariables } from "@/lib/productIconScale";
-import { uiTypeLadderCssVariables } from "@/features/theme/kit/typeLadder";
 import { paperTextureImage } from "@/features/theme/kit/paperTexture";
-import { COLOR_THEME, VISUAL_STYLE } from "@/features/theme/public/extensionPoints";
+import { COLOR_THEME } from "@/features/theme/public/extensionPoints";
 import { contributionsTo } from "@/extensions/kernel";
 import { lookupExtensionByKey } from "@/extensions/selectors/extensions";
 import { depthStep } from "@/features/theme/kit/tokens";
-import { visualStyleMotionTokens } from "@/features/theme/visualStyles/tokens";
 import { resolveThemeScheme } from "@/features/theme/application/themeScheme";
 import type { SystemAppearance } from "@/features/theme/application/systemAppearance";
 import { forgetThemePaint, rememberThemePaint } from "./themePaint";
@@ -29,6 +26,12 @@ const COLOR_SETTINGS = ["theme", "accent", "contrast"] as const;
 const PAPER_SETTINGS = ["paperTexture", "paperTextureStrength", "theme"] as const;
 const FONT_SETTINGS = ["uiFont", "codeFont", "fontSize", "codeFontSize", "fontSmoothing"] as const;
 const SHAPE_SETTINGS = ["density", "radiusScale", "motionScale"] as const;
+
+const DENSITY_SCALE: Readonly<Record<UiDensity, number>> = {
+  compact: 0.85,
+  comfortable: 1,
+  spacious: 1.15,
+};
 
 export function installDocumentAppearance<T extends AppearancePreference>(
   document: Document,
@@ -55,8 +58,6 @@ export function installDocumentAppearance<T extends AppearancePreference>(
 
   let appliedColorTokens: string[] = [];
 
-  let appliedStyleTokens: string[] = [];
-
   function applyColorTheme(theme: ColorThemeId, contrast: number): void {
     const root = document.documentElement;
     const scheme = resolveThemeScheme(system, theme);
@@ -79,16 +80,6 @@ export function installDocumentAppearance<T extends AppearancePreference>(
     }
   }
 
-  function applyVisualStyle(id: VisualStyleId): void {
-    const root = document.documentElement;
-    const spec =
-      lookupExtensionByKey(VISUAL_STYLE, id) ?? lookupExtensionByKey(VISUAL_STYLE, "flame");
-    const motionTokens = spec ? visualStyleMotionTokens(spec.motion) : {};
-    appliedStyleTokens = replaceTokens(appliedStyleTokens, { ...spec?.tokens, ...motionTokens });
-    if (spec) appearance.publishVisualStyleMotion(spec.motion);
-    root.dataset.visualStyle = spec?.id ?? "flame";
-  }
-
   function applyLayout(layout: AppLayout): void {
     document.documentElement.dataset.layout = layout;
   }
@@ -108,8 +99,7 @@ export function installDocumentAppearance<T extends AppearancePreference>(
     root.style.setProperty("--font-mono", codeFont ? fontStack(codeFont, "mono") : "");
 
     for (const [property, value] of Object.entries({
-      ...uiTypeLadderCssVariables(fontSize),
-      ...productIconScaleCssVariables(fontSize),
+      ...typeScaleVariables(fontSize),
       ...(codeFontSize === null ? {} : { "--fs-code": `${codeFontSize}px` }),
     })) {
       root.style.setProperty(property, value);
@@ -123,11 +113,9 @@ export function installDocumentAppearance<T extends AppearancePreference>(
     });
   }
 
-  function applyShape(density: string, radiusScale: number, motionScale: number): void {
+  function applyShape(density: UiDensity, radiusScale: number, motionScale: number): void {
     const root = document.documentElement;
-    for (const [property, value] of Object.entries(densityCssVariables(density))) {
-      root.style.setProperty(property, value);
-    }
+    root.style.setProperty("--density-scale", String(DENSITY_SCALE[density]));
     root.style.setProperty("--radius-scale", String(radiusScale));
     applyMotion(motionScale);
   }
@@ -163,7 +151,6 @@ export function installDocumentAppearance<T extends AppearancePreference>(
 
   const initial = store.getState();
   applyColorTheme(initial.theme, initial.contrast);
-  applyVisualStyle(initial.visualStyle);
   applyLayout(initial.layout);
   applyFonts(
     initial.uiFont,
@@ -178,12 +165,7 @@ export function installDocumentAppearance<T extends AppearancePreference>(
   const unsubscribeUi = store.subscribe((state, previous) => {
     const changed = (keys: readonly (keyof AppearancePreference)[]) =>
       keys.some((key) => state[key] !== previous[key]);
-    if (changed(COLOR_SETTINGS)) {
-      applyColorTheme(state.theme, state.contrast);
-      applyVisualStyle(state.visualStyle);
-    } else if (changed(["visualStyle"])) {
-      applyVisualStyle(state.visualStyle);
-    }
+    if (changed(COLOR_SETTINGS)) applyColorTheme(state.theme, state.contrast);
     if (changed(["layout"])) applyLayout(state.layout);
     if (changed(PAPER_SETTINGS)) applyPaperTexture(state);
     if (changed(FONT_SETTINGS)) {
@@ -201,13 +183,9 @@ export function installDocumentAppearance<T extends AppearancePreference>(
   function repaintTheme() {
     const current = store.getState();
     applyColorTheme(current.theme, current.contrast);
-    applyVisualStyle(current.visualStyle);
     applyPaperTexture(current);
   }
   const unsubscribeThemes = contributionsTo(COLOR_THEME).subscribe(repaintTheme);
-  const unsubscribeStyles = contributionsTo(VISUAL_STYLE).subscribe(() =>
-    applyVisualStyle(store.getState().visualStyle),
-  );
 
   const unsubscribeScheme = system.subscribe(() => {
     if (store.getState().theme === SYSTEM_THEME) repaintTheme();
@@ -222,13 +200,11 @@ export function installDocumentAppearance<T extends AppearancePreference>(
     disposed = true;
     reducedMotion.removeEventListener("change", onReducedMotionChange);
     unsubscribeScheme();
-    unsubscribeStyles();
     unsubscribeThemes();
     unsubscribeUi();
     if (documentPainters.get(document) !== dispose) return;
     documentPainters.delete(document);
     replaceTokens(appliedColorTokens, {});
-    replaceTokens(appliedStyleTokens, {});
   }
   documentPainters.set(document, dispose);
   return dispose;

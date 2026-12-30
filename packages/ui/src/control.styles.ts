@@ -1,30 +1,67 @@
 import * as stylex from "@stylexjs/stylex";
+import { color, fontSize, motion, weight } from "./tokens.stylex";
 
 // An open popup inserts focus guards around its trigger; they do not take its place in the row.
 const first = ":nth-child(1 of :not([data-base-ui-focus-guard]))";
 const last = ":nth-last-child(1 of :not([data-base-ui-focus-guard]))";
 
 export const controlStyles = stylex.create({
-  buttonFocus: {
+  // The document draws the focus ring. A control with a shape of its own keeps it outside where
+  // a pane turns the rings of its rows inwards.
+  ringOutside: {
     "@layer components": {
+      outlineOffset: { ":focus-visible": "var(--focus-ring-offset)" },
       scrollMarginInline: {
-        ":focus-visible": "calc(2px + var(--ring-offset-width))",
-      },
-      boxShadow: {
-        ":focus-visible":
-          "0 0 0 var(--ring-offset-width) var(--background), 0 0 0 calc(2px + var(--ring-offset-width)) var(--focus)",
+        ":focus-visible": "calc(var(--focus-ring-offset) + 2px)",
       },
     },
   },
-  toggleFocus: {
+  ringInside: {
+    "@layer components": {
+      outlineOffset: { ":focus-visible": "var(--focus-inset-offset)" },
+    },
+  },
+  // For what marks the focus itself.
+  ringless: {
     "@layer components": {
       outline: {
-        default: "none",
-        "@media (forced-colors: active)": {
-          ":focus-visible": "var(--focus-ring)",
+        ":focus-visible": {
+          default: "none",
+          "@media (forced-colors: active)": "var(--focus-ring)",
         },
       },
-      outlineOffset: { "@media (forced-colors: active)": 2 },
+    },
+  },
+  // Takes the press of all that is around it, up to what is positioned, and rings all of that.
+  cover: {
+    "@layer components": {
+      outline: "none",
+      "::after": {
+        content: '""',
+        position: "absolute",
+        inset: 0,
+        borderRadius: "inherit",
+        outlineOffset: "var(--focus-inset-offset)",
+      },
+      ":focus-visible::after": { outline: "var(--focus-ring)" },
+    },
+  },
+  // The words of a control beside it.
+  label: {
+    "@layer components": {
+      color: color.foreground,
+      fontSize: fontSize.uiMd,
+      fontWeight: weight.medium,
+      lineHeight: "var(--control-line-height-sm)",
+    },
+  },
+  // What is said below the name of a control or of an option.
+  description: {
+    "@layer components": {
+      color: color.muted,
+      fontSize: fontSize.uiXs,
+      lineHeight: "var(--control-line-height-xs)",
+      overflowWrap: "break-word",
     },
   },
   disabled: {
@@ -59,30 +96,15 @@ export const controlStyles = stylex.create({
   checkmark: {
     "@layer components": {
       clipPath: "inset(0 100% 0 0)",
-      transition: "clip-path 100ms var(--ease-out)",
+      transitionProperty: "clip-path",
+      transitionDuration: motion.color,
+      transitionTimingFunction: motion.easeOut,
     },
   },
   checked: {
     "@layer components": {
       clipPath: "inset(0)",
-      transition: "clip-path 150ms var(--ease-out)",
-    },
-  },
-  reduceTransition: {
-    "@layer components": {
-      transitionProperty: {
-        ':is([data-reduce-motion="true"], [data-reduce-motion="true"] *, [data-motion="off"], [data-motion="off"] *)':
-          "none",
-        "@media (prefers-reduced-motion: reduce)": "none",
-      },
+      transitionDuration: motion.fast,
     },
   },
 });
-
-export function checkmarkClass(checked: boolean) {
-  return stylex.props(
-    controlStyles.checkmark,
-    checked && controlStyles.checked,
-    controlStyles.reduceTransition,
-  ).className;
-}

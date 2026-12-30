@@ -73,7 +73,7 @@ function AutocompleteSearch({
       render={({ defaultValue: _defaultValue, ...input }) => (
         <SearchBox
           {...place}
-          variant="secondary"
+          quiet
           input={{ ...input, placeholder, "aria-label": label }}
           onClear={onClear}
           clearLabel={clearLabel}

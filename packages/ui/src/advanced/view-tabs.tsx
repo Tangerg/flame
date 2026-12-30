@@ -37,13 +37,14 @@ import {
 import { actionVisibility } from "../action-visibility";
 import { Button } from "../basic/button";
 import { useContentVisible } from "../content-visibility";
+import { controlStyles } from "../control.styles";
 import { ContextMenu } from "../basic/dropdown";
 import { FilePath } from "../basic/file-path";
 import { handoffFocus } from "../focus";
 import { Icon } from "../basic/font-scale";
 import { isImeKey } from "../keyboard";
 import { MenuActions } from "./menu-actions";
-import { selectionDurationMs, useMotionDisabled } from "../selection-motion";
+import { themeTiming } from "../theme-motion";
 import { Tabs, type TabsProps } from "../basic/tabs";
 import { type } from "../tokens.stylex";
 import { tabStyles as styles } from "./view-tabs.styles";
@@ -94,8 +95,7 @@ const SelectionContext = createContext<Selection | null>(null);
 function ViewTabsRoot({ value, onValueChange, ...props }: ViewTabsProps) {
   return (
     <SelectionContext value={{ value, onValueChange }}>
-      <Tabs.Root
-        unstyled
+      <Tabs
         data-slot="view-tabs"
         value={value}
         onValueChange={onValueChange}
@@ -107,14 +107,10 @@ function ViewTabsRoot({ value, onValueChange, ...props }: ViewTabsProps) {
 
 const tabMotion: Transition = {
   get duration() {
-    return selectionDurationMs("fast");
+    return themeTiming("fast").duration;
   },
   get easing() {
-    return typeof document === "undefined"
-      ? "ease-out"
-      : getComputedStyle(document.documentElement)
-          .getPropertyValue("--ease-out")
-          .trim() || "ease-out";
+    return themeTiming("fast").easing;
   },
 };
 
@@ -153,7 +149,6 @@ function SortableTabRow({
   index,
   disabled,
   dragging,
-  transition,
   reorderLabel,
   reorderInstructions,
   onClose,
@@ -164,7 +159,6 @@ function SortableTabRow({
   index: number;
   disabled: boolean;
   dragging: boolean;
-  transition: Transition | null;
   reorderLabel: string;
   reorderInstructions?: string;
   onClose(source: HTMLElement): void;
@@ -173,7 +167,7 @@ function SortableTabRow({
     id: tab.id,
     index,
     disabled,
-    transition,
+    transition: tabMotion,
   });
   const showHandle = selected && !disabled;
   return (
@@ -276,7 +270,6 @@ function TabLabel({
             value={tab.id}
             aria-label={file || display ? tab.title : undefined}
             aria-description={tab.description}
-            data-chrome-focus=""
             onFocus={(event) => {
               // A pointer press may turn into a drag. Only a completed click should switch views.
               if (event.currentTarget.matches(":active")) {
@@ -294,6 +287,7 @@ function TabLabel({
             }}
             {...stylex.props(
               styles.label,
+              controlStyles.ringless,
               type.uiSm,
               qualified && styles.qualifiedFile,
             )}
@@ -407,7 +401,6 @@ function SortableList({
       aria-label={label}
       onMouseDown={onMouseDown}
       {...stylex.props(styles.list)}
-      activateOnFocus
     >
       {children(Boolean(source))}
     </Tabs.List>
@@ -432,7 +425,6 @@ function ViewTabList({
   if (!selection) throw new Error("ViewTabs.List must render inside ViewTabs");
   const { value, onValueChange } = selection;
   const rootRef = useRef<HTMLDivElement>(null);
-  const transition = useMotionDisabled() ? null : tabMotion;
   const [announcement, setAnnouncement] = useState("");
   const visible = useContentVisible();
   const active = useRef(false);
@@ -530,8 +522,8 @@ function ViewTabList({
             .map((plugin) =>
               plugin === Feedback
                 ? Feedback.configure({
-                    dropAnimation: transition,
-                    keyboardTransition: transition,
+                    dropAnimation: tabMotion,
+                    keyboardTransition: tabMotion,
                   })
                 : plugin,
             )
@@ -574,7 +566,6 @@ function ViewTabList({
                   index={index}
                   disabled={!visible || !reorder || tabs.length < 2}
                   dragging={dragging}
-                  transition={transition}
                   reorderLabel={reorder?.handleLabel(tab.title) ?? tab.title}
                   reorderInstructions={reorder?.instructions}
                   onClose={(source) => close(tab, source)}

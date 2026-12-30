@@ -3,32 +3,58 @@ import { useRender } from "@base-ui/react/use-render";
 import * as stylex from "@stylexjs/stylex";
 import type { ComponentPropsWithRef, ReactNode } from "react";
 import { clsx } from "clsx";
+import { controlStyles } from "../control.styles";
+import { color, motion, radius, space, weight } from "../tokens.stylex";
+import { Icon } from "./font-scale";
 import { usePressFeedback } from "./press-feedback";
-import { linkVariants } from "./link.styles";
-
-const slots = linkVariants();
 
 const styles = stylex.create({
   // A long address wraps like any text, and what follows it stays with its last word.
-  root: {
-    display: "inline",
-    boxDecorationBreak: "clone",
-    "-webkit-box-decoration-break": "clone",
+  link: {
+    "@layer components": {
+      display: "inline",
+      boxDecorationBreak: "clone",
+      "-webkit-box-decoration-break": "clone",
+      borderRadius: radius.sm,
+      color: color.foreground,
+      fontWeight: weight.medium,
+      cursor: "var(--cursor-interactive)",
+      textDecorationLine: "underline",
+      textDecorationThickness: "1.5px",
+      textUnderlineOffset: "4px",
+      textDecorationColor: {
+        default: "transparent",
+        ":hover:not(:active)": {
+          default: null,
+          "@media (hover: hover)": `color-mix(in oklab, ${color.muted} 50%, transparent)`,
+        },
+        ":active": color.muted,
+      },
+      transitionProperty: "text-decoration-color",
+      transitionDuration: motion.color,
+      transitionTimingFunction: motion.easeState,
+    },
   },
-  icon: { verticalAlign: "middle" },
-  quiet: { color: "inherit", fontWeight: "inherit" },
+  quiet: { "@layer components": { color: "inherit", fontWeight: "inherit" } },
+  pressed: { "@layer components": { textDecorationColor: color.muted } },
+  arrow: {
+    display: "inline",
+    marginInlineStart: space.s1,
+    verticalAlign: "0.05em",
+    opacity: 0.6,
+  },
 });
 
 const WORD_JOINER = "\u2060";
 
 export interface LinkProps extends ComponentPropsWithRef<"a"> {
   render?: useRender.RenderProp;
+  /** Reads like the text around it until it is pointed at. */
+  quiet?: boolean;
 }
 
-function LinkRoot({ className, render, ...props }: LinkProps) {
+function LinkRoot({ className, quiet, render, ...props }: LinkProps) {
   const press = usePressFeedback(props, { allowSpace: false });
-  const disabled =
-    props["aria-disabled"] === true || props["aria-disabled"] === "true";
   return useRender({
     defaultTagName: "a",
     render,
@@ -37,33 +63,24 @@ function LinkRoot({ className, render, ...props }: LinkProps) {
       ...props,
       ...press.events,
       className: clsx(
-        slots.base(press.pressed && !disabled),
-        stylex.props(styles.root).className,
+        stylex.props(
+          styles.link,
+          controlStyles.ringOutside,
+          quiet && styles.quiet,
+          press.pressed && styles.pressed,
+        ).className,
         className,
       ),
     },
   });
 }
 
-function LinkIcon({
-  children,
-  className,
-  ...props
-}: ComponentPropsWithRef<"span">) {
+/** Says that the link leads somewhere else. */
+function LinkIcon() {
   return (
     <>
       {WORD_JOINER}
-      <span
-        data-slot="link-icon"
-        {...props}
-        className={clsx(
-          slots.icon(children == null),
-          stylex.props(styles.icon).className,
-          className,
-        )}
-      >
-        {children ?? <ArrowUpRight size={12} data-slot="link-default-icon" />}
-      </span>
+      <Icon glyph={ArrowUpRight} size="xs" {...stylex.props(styles.arrow)} />
     </>
   );
 }
@@ -92,7 +109,7 @@ function External({
       href={url.href}
       target="_blank"
       rel="noopener noreferrer"
-      {...stylex.props(quiet && styles.quiet)}
+      quiet={quiet}
     >
       {text}
       <LinkIcon />
@@ -100,8 +117,4 @@ function External({
   );
 }
 
-export const Link = Object.assign(LinkRoot, {
-  Root: LinkRoot,
-  Icon: LinkIcon,
-  External,
-});
+export const Link = Object.assign(LinkRoot, { Icon: LinkIcon, External });

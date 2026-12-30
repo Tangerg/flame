@@ -1,5 +1,6 @@
 import { ChevronDown } from "@flame/icons/react";
 import { Select as BaseSelect } from "@base-ui/react/select";
+import { use } from "react";
 import { composeClassName } from "../class-name";
 import { Icon } from "./font-scale";
 import {
@@ -9,9 +10,9 @@ import {
   type SelectOption,
 } from "./select-popup";
 import { SearchedSelect, type SelectSearch } from "./select-search";
-import { selectListClasses, selectVariants } from "./select.styles";
+import { selectClasses, selectListClasses } from "./select.styles";
 import { useSharedRef } from "../shared-ref";
-import { useFieldVariant } from "../surface-context";
+import { SurfaceContext } from "../surface-context";
 
 export type { SelectOption } from "./select-popup";
 export type { SelectSearch } from "./select-search";
@@ -46,10 +47,9 @@ function PlainSelect<Value extends string | number>({
   placeholder,
   ref,
   value,
-  variant,
   ...props
 }: SelectChoiceProps<Value>) {
-  const slots = selectVariants({ variant: useFieldVariant(variant) });
+  const raised = use(SurfaceContext);
   const { root, trigger, portalRef, positioner, finalFocus } = useSelectPopup();
   return (
     <BaseSelect.Root
@@ -67,7 +67,8 @@ function PlainSelect<Value extends string | number>({
         ref={useSharedRef(trigger, ref)}
         className={composeClassName(
           (state) =>
-            slots.trigger({
+            selectClasses.trigger({
+              raised,
               disabled: state.disabled,
               invalid: state.valid === false,
             }),
@@ -86,9 +87,11 @@ function PlainSelect<Value extends string | number>({
         {options.find((option) => option.value === value)?.preview}
         <BaseSelect.Value
           placeholder={placeholder}
-          className={(state) => slots.value(state.placeholder)}
+          className={(state) => selectClasses.value(state.placeholder)}
         />
-        <BaseSelect.Icon className={(state) => slots.indicator(state.open)}>
+        <BaseSelect.Icon
+          className={(state) => selectClasses.indicator(state.open)}
+        >
           <Icon glyph={ChevronDown} size="sm" />
         </BaseSelect.Icon>
       </BaseSelect.Trigger>

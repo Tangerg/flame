@@ -197,7 +197,6 @@ export function MermaidBlock({ code, isWriting = false }: { code: string; isWrit
       <div {...stylex.props(mb.figure, size && mb.natural(size.width), actionVisibility.host)}>
         <CodeActions
           data-markdown-copy="exclude"
-          data-reveal="hover"
           code={fencedCode}
           labels={{ ...labels, copy: t("message.mermaid.copy") }}
           wrappable={false}

@@ -1,26 +1,57 @@
 import * as stylex from "@stylexjs/stylex";
 import { useId, type ComponentPropsWithRef } from "react";
 import { clsx } from "clsx";
-import {
-  spinnerIcon,
-  spinnerVariants,
-  type SpinnerVariants,
-} from "./spinner.styles";
+import { motion } from "../tokens.stylex";
 
-export interface SpinnerProps
-  extends Omit<ComponentPropsWithRef<"span">, "color">, SpinnerVariants {
+const spin = stylex.keyframes({ to: { transform: "rotate(360deg)" } });
+const appear = stylex.keyframes({ from: { opacity: 0 } });
+
+const styles = stylex.create({
+  root: {
+    "@layer components": {
+      display: "inline-flex",
+      flexShrink: 0,
+      pointerEvents: "none",
+      animationName: spin,
+      animationDuration: "calc(750ms * var(--motion-scale))",
+      animationTimingFunction: "linear",
+      animationIterationCount: "infinite",
+    },
+  },
+  delayed: {
+    animationName: appear,
+    animationDuration: motion.med,
+    animationDelay: "250ms",
+    animationFillMode: "backwards",
+  },
+});
+const sizes = stylex.create({
+  xs: {
+    "@layer components": { width: "var(--icon-xs)", height: "var(--icon-xs)" },
+  },
+  sm: {
+    "@layer components": { width: "var(--icon-sm)", height: "var(--icon-sm)" },
+  },
+  md: {
+    "@layer components": { width: "var(--icon-md)", height: "var(--icon-md)" },
+  },
+});
+
+export interface SpinnerProps extends ComponentPropsWithRef<"span"> {
+  /** That of the icon it stands in for. */
+  size?: keyof typeof sizes;
   /** Out of sight at first: most work ends sooner than a spinner can be read. */
   isDelayed?: boolean;
 }
 
 /**
- * An unlabeled spinner is decorative: the busy control or region around it carries the status.
+ * It takes the color of the text around it. Without a label it is decorative: the busy
+ * control or region around it carries the status.
  */
 export function Spinner({
   className,
-  color,
   isDelayed,
-  size,
+  size = "md",
   ...props
 }: SpinnerProps) {
   const id = useId();
@@ -32,13 +63,15 @@ export function Spinner({
       aria-hidden={labeled ? undefined : true}
       data-slot="spinner"
       {...props}
-      className={clsx(spinnerVariants({ color, size }), className)}
+      className={clsx(
+        stylex.props(styles.root, sizes[size]).className,
+        className,
+      )}
     >
       <svg
         aria-hidden
-        data-slot="spinner-icon"
         viewBox="0 0 24 24"
-        {...stylex.props(isDelayed && spinnerIcon.delayed)}
+        {...stylex.props(isDelayed && styles.delayed)}
       >
         <defs>
           <linearGradient

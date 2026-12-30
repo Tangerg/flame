@@ -12,6 +12,7 @@ import {
   RadioPrimitive,
   type RadioGroupPrimitiveProps,
 } from "../basic/choice-primitive";
+import { controlStyles } from "../control.styles";
 import { ItemHighlight } from "../basic/item-highlight";
 import {
   color,
@@ -47,11 +48,6 @@ const styles = stylex.create({
       default: "var(--cursor-interactive)",
       ':is([aria-disabled="true"])': "default",
     },
-    outline: {
-      default: "none",
-      "@media (forced-colors: active)": "revert-layer",
-    },
-    boxShadow: { ":focus-visible": "inset 0 0 0 2px var(--focus)" },
   },
   highlight: {
     borderRadius: radius.row,
@@ -142,7 +138,7 @@ function StatSwitchItem({
       data-slot="stat-switch-item"
       value={value}
       disabled={disabled}
-      {...stylex.props(styles.item)}
+      {...stylex.props(styles.item, controlStyles.ringInside)}
     >
       {chosen.value === value && (
         <ItemHighlight layoutId={chosen.layoutId} styles={styles.highlight} />

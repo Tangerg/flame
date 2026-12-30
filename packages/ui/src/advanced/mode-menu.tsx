@@ -1,29 +1,15 @@
 import { Check } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
-import { clsx } from "clsx";
 import { useEffect, useId, useState } from "react";
 import { Announcement } from "../basic/announcement";
 import { useChoiceFocus, type ChoiceOrigin } from "./choice-focus";
 import { Dropdown } from "../basic/dropdown";
 import { Icon, type IconGlyph } from "../basic/font-scale";
 import { Spinner } from "../basic/spinner";
-import {
-  color,
-  leading,
-  motion,
-  space,
-  surface,
-  type,
-  weight,
-} from "../tokens.stylex";
+import { color, leading, motion, space, type, weight } from "../tokens.stylex";
 import { ToolButton } from "../basic/tool-button";
 
 const styles = stylex.create({
-  warning: {
-    "--tool-button-fg": color.warningSoftForeground,
-    "--button-bg-hover": surface.warningSoft,
-    "--button-bg-pressed": surface.warningSoft,
-  },
   stack: { display: "grid", placeItems: "center", flexShrink: 0 },
   glyph: {
     display: "flex",
@@ -33,20 +19,10 @@ const styles = stylex.create({
     transitionTimingFunction: motion.easeOut,
   },
   hidden: { opacity: 0, scale: 0.75 },
-  heading: {
-    paddingInline: space.s2,
-    paddingTop: space.s1,
-    paddingBottom: space.s0_5,
-    fontWeight: weight.medium,
-    color: color.foregroundFaint,
-    overflowWrap: "anywhere",
-  },
   row: {
     alignItems: "flex-start",
     gap: space.s2,
     paddingBlock: space.s2,
-    paddingInlineStart: space.s2,
-    paddingInlineEnd: space.s8,
   },
   icon: {
     display: "grid",
@@ -70,10 +46,6 @@ const styles = stylex.create({
     display: "block",
     lineHeight: leading.snug,
     color: color.muted,
-  },
-  check: {
-    top: `calc(${space.s2} + 0.5lh)`,
-    color: color.accentSoftForeground,
   },
 });
 
@@ -146,10 +118,8 @@ export function ModeMenu<Value extends string>({
           hint={receipt || trigger.hint}
           aria-busy={pending}
           disabled={disabled}
-          className={clsx(
-            trigger.className,
-            stylex.props(trigger.warning && styles.warning).className,
-          )}
+          tone={trigger.warning ? "warning" : undefined}
+          className={trigger.className}
           leading={
             <span {...stylex.props(styles.stack)}>
               <span
@@ -165,7 +135,7 @@ export function ModeMenu<Value extends string>({
               </span>
               {pending && (
                 <span {...stylex.props(styles.glyph)}>
-                  <Spinner color="current" size="sm" />
+                  <Spinner />
                 </span>
               )}
             </span>
@@ -175,12 +145,9 @@ export function ModeMenu<Value extends string>({
           placement="top start"
           ref={popup.popupRef}
           finalFocus={popup.finalFocus}
-          aria-labelledby={id}
+          aria-label={label}
         >
           <Dropdown.Menu>
-            <div id={id} {...stylex.props(styles.heading, type.uiSm)}>
-              {label}
-            </div>
             <Dropdown.Section
               selectionMode="single"
               selectedKeys={[value]}
@@ -191,6 +158,7 @@ export function ModeMenu<Value extends string>({
                 if (selected) void apply(selected.value);
               }}
             >
+              <Dropdown.Header>{label}</Dropdown.Header>
               {options.map((option, index) => {
                 const detail = `${id}-${index}`;
                 return (
@@ -217,10 +185,6 @@ export function ModeMenu<Value extends string>({
                         {option.description}
                       </span>
                     </span>
-                    <Dropdown.ItemIndicator
-                      placement="end"
-                      {...stylex.props(styles.check, type.uiMd)}
-                    />
                   </Dropdown.Item>
                 );
               })}

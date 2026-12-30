@@ -1,9 +1,8 @@
 import * as stylex from "@stylexjs/stylex";
-import { motion } from "motion/react";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { isLoopbackEndpoint } from "@flame/runtime-client";
 import { Button, FormField, SecretField, LiteralBlock, vocab } from "@flame/ui";
-import { color, face, leading, space, type as typeStep } from "@flame/ui/tokens.stylex";
+import { color, face, leading, motion, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import {
   endpointRejectionText,
   type RuntimeEndpointRejection,
@@ -15,14 +14,19 @@ import { CONNECTION_PANE } from "@/features/settings/public/paneIDs";
 import { openWorkspaceSettingsPane } from "@/features/workspace/public/navigation";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { useT } from "@/lib/i18n/index";
-import { useMotion } from "@/lib/motion";
 import { useStartupHold } from "@/lib/startup";
 import { OpeningPage, openingStyles } from "./OpeningPage";
 
 const START_COMMAND = "./flame-runtime";
 const TOKEN_COMMAND = "cat ~/.flame/runtime/local-token";
 
+const appear = stylex.keyframes({ from: { opacity: 0 } });
 const styles = stylex.create({
+  page: {
+    animationName: appear,
+    animationDuration: "var(--dur-slow)",
+    animationTimingFunction: motion.easeOut,
+  },
   guide: {
     display: "flex",
     flexDirection: "column",
@@ -101,7 +105,6 @@ export function ConnectionPage() {
   const workspace = useWorkspace();
   const { endpoint } = useRuntime();
   const service = useRuntimeServiceStatus();
-  const { placementTransition } = useMotion();
   const pending = service.phase === "checking";
   // An attempt someone started leaves the page as it is until its answer is in.
   const [failure, setFailure] = useState(service.failure);
@@ -173,15 +176,12 @@ export function ConnectionPage() {
     }
   };
   return (
-    <motion.section
+    <section
       aria-live="polite"
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={placementTransition}
       data-slot="connection-page"
-      {...stylex.props(openingStyles.stage, face.text)}
+      {...stylex.props(openingStyles.stage, styles.page, face.text)}
     >
       {describe()}
-    </motion.section>
+    </section>
   );
 }

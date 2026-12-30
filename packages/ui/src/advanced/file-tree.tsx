@@ -22,7 +22,7 @@ import { FileIcon } from "../basic/file-icon";
 import { handoffFocus } from "../focus";
 import { Icon, type IconGlyph } from "../basic/font-scale";
 import { MenuActions } from "./menu-actions";
-import { Notice } from "./notice";
+import { Notice } from "../basic/notice";
 import { Skeleton, SkeletonGroup, SkeletonList } from "../basic/skeleton";
 import { StatusDot } from "../basic/status-dot";
 import type { Tone } from "../tone";

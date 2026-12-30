@@ -93,10 +93,7 @@ export function SubagentRow({ subagent }: { subagent: Subagent }) {
       onOpen={(origin) => openWorkspaceSubagentRun(workspace, run.id, origin)}
       actions={
         agentRunIsFinished(run) ? undefined : (
-          <span
-            data-reveal={stopping || current ? undefined : "hover"}
-            {...stylex.props(!stopping && !current && actionVisibility.shown)}
-          >
+          <span {...stylex.props(!stopping && !current && actionVisibility.shown)}>
             <SubagentStopButton run={run} runLabel={name} />
           </span>
         )

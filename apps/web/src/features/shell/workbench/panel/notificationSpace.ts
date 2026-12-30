@@ -1,7 +1,7 @@
 import { clamp } from "@/lib/clamp";
 
-export const NOTIFICATION_TOP_PROPERTY = "--notification-top";
-export const NOTIFICATION_BOTTOM_PROPERTY = "--notification-bottom";
+export const NOTIFICATION_TOP_PROPERTY = "--toast-top";
+export const NOTIFICATION_BOTTOM_PROPERTY = "--toast-bottom";
 
 interface NotificationInsets {
   top: number;

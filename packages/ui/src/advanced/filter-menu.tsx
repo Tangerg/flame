@@ -47,10 +47,7 @@ function FilterMenuToggle({
       selectedKeys={isOn ? ["on"] : []}
       onSelectionChange={(keys) => onChange(keys.has("on"))}
     >
-      <Dropdown.Item id="on">
-        {children}
-        <Dropdown.ItemIndicator placement="end" />
-      </Dropdown.Item>
+      <Dropdown.Item id="on">{children}</Dropdown.Item>
     </Dropdown.Section>
   );
 }

@@ -11,10 +11,6 @@ const styles = stylex.create({
     minWidth: 0,
     paddingInline: space.s1_5,
     scrollMarginInline: space.s1,
-    "--field-border": "transparent",
-    "--field-control-shadow": "0 0 transparent",
-    "--field-fill": "transparent",
-    "--field-hover-fill": "var(--fill-hover)",
     textOverflow: "ellipsis",
   },
   heading: { fontWeight: weight.medium },
@@ -126,6 +122,7 @@ export function NumberMatrix({
               onChange={(event) =>
                 field.renameColumn(column, event.target.value)
               }
+              face="quiet"
               fullWidth
               readOnly={readOnly}
             />
@@ -144,6 +141,7 @@ export function NumberMatrix({
                 value={title}
                 maxLength={maxLength?.row}
                 onChange={(event) => field.renameRow(row, event.target.value)}
+                face="quiet"
                 fullWidth
                 readOnly={readOnly}
               />
@@ -167,6 +165,7 @@ export function NumberMatrix({
                         onChange={(event) =>
                           field.edit(row, column, event.target.value)
                         }
+                        face="quiet"
                         fullWidth
                         readOnly={readOnly}
                       />

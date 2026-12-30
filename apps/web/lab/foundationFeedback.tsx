@@ -28,7 +28,6 @@ import type { LabExampleProps } from "./story";
 
 const INITIAL_PROGRESS = 40;
 const STEPPED_INCREMENT = 10;
-const BAR_SIZES = ["sm", "md"] as const;
 const SHARES = [0, 1, 2] as const;
 const CAPACITY_GB = 64;
 const SIGNALS = ["trace", "metrics", "logs"] as const;
@@ -42,7 +41,6 @@ export function SegmentedControlExample({ variant, locale, observe }: LabExample
       {sizes.map((size) => (
         <SegmentedControl
           key={size}
-          fullWidth={variant === views.fullWidth.id}
           size={size}
           disabled={variant === views.disabled.id}
           aria-label={copy.diagnostics}
@@ -136,7 +134,7 @@ export function ChipExample({ locale }: LabExampleProps) {
   return (
     <div {...stylex.props(styles.row)}>
       {foundationTones.map((tone) => (
-        <Chip key={tone} color={tone}>
+        <Chip key={tone} tone={tone}>
           {copy[tone]}
         </Chip>
       ))}
@@ -208,12 +206,7 @@ export function ProgressExample({ locale, observe }: LabExampleProps) {
           observe("valueChange", next);
         }}
       />
-      {BAR_SIZES.map((size) => (
-        <div key={size} {...stylex.props(styles.stack)}>
-          <span {...stylex.props(styles.label)}>{size}</span>
-          <ProgressBar label={copy.progress} size={size} value={value} locale={locale} />
-        </div>
-      ))}
+      <ProgressBar label={copy.progress} value={value} locale={locale} />
     </div>
   );
 }
@@ -249,20 +242,14 @@ export function CapacityButtonExample({ locale, variant, observe }: LabExamplePr
 export function MeterExample({ locale }: LabExampleProps) {
   return (
     <div {...stylex.props(styles.stack)}>
-      {BAR_SIZES.map((size) => (
-        <div key={size} {...stylex.props(styles.stack)}>
-          <span {...stylex.props(styles.label)}>{size}</span>
-          {SHARES.map((used) => (
-            <Meter
-              key={used}
-              label={foundationMessages[locale].storage}
-              size={size}
-              value={used}
-              max={2}
-              locale={locale}
-            />
-          ))}
-        </div>
+      {SHARES.map((used) => (
+        <Meter
+          key={used}
+          label={foundationMessages[locale].storage}
+          value={used}
+          max={2}
+          locale={locale}
+        />
       ))}
     </div>
   );

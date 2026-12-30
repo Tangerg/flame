@@ -1,5 +1,4 @@
 import type { VisualAgentState } from "./agentFixtureStates";
-import type { Scheme } from "@/lib/appearance";
 import { visualFilePage } from "./filePage";
 import type { NotificationFeed } from "@/features/notifications/public/notifications";
 import type { VisualClient } from "./client";
@@ -955,7 +954,6 @@ export async function installVisualWorkspaceFixture(
   visual: VisualClient,
   runtimeClient: () => FlameClient,
   state: VisualWorkspaceState,
-  theme: Scheme,
   { agentState, snapshot, capabilities, readDiff }: ReturnType<typeof visualWorkspaceRuntime>,
   {
     sidebarOpen,
@@ -1026,7 +1024,6 @@ export async function installVisualWorkspaceFixture(
     target: projectView === PROJECT_HOME_VIEW ? null : viewTarget,
     settings: state === "settings" ? pane : null,
   });
-  visual.theme.store.setState({ theme, visualStyle: "flame" });
   visual.workspace.layout.setState({
     sidebarCollapsed: !sidebarOpen,
     sidebarLayout: null,

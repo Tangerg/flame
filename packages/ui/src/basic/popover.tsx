@@ -1,4 +1,5 @@
 import { Popover as BasePopover } from "@base-ui/react/popover";
+import * as stylex from "@stylexjs/stylex";
 import {
   Children,
   isValidElement,
@@ -13,10 +14,25 @@ import {
   useHiddenPopupRelease,
   useHiddenRootRetirement,
 } from "./popup-visibility";
-import { popoverVariants } from "./popover.styles";
-import { SurfaceContext } from "../surface-context";
+import { controlStyles } from "../control.styles";
+import { overlayMotion } from "../overlay.styles";
+import { OverlayContent } from "../surface-context";
+import { fontSize, radius, space, surface } from "../tokens.stylex";
 
-const slots = popoverVariants();
+const styles = stylex.create({
+  popup: {
+    "@layer components": {
+      transformOrigin: "var(--transform-origin)",
+      borderRadius: radius.floatingPanel,
+      backgroundColor: surface.overlay,
+      boxShadow: "var(--overlay-shadow)",
+      fontSize: fontSize.uiMd,
+      lineHeight: "var(--control-line-height-sm)",
+    },
+  },
+  dialog: { "@layer components": { padding: space.s4 } },
+});
+
 // Long enough to cross the gap between the trigger and its popover.
 const HOVER_CLOSE_DELAY = 100;
 
@@ -76,10 +92,7 @@ export interface PopoverContentProps extends Omit<
   children: ReactNode;
   placement?: Placement;
   offset?: number;
-  crossOffset?: number;
   anchor?: PositionerProps["anchor"];
-  positionMethod?: PositionerProps["positionMethod"];
-  collisionPadding?: PositionerProps["collisionPadding"];
 }
 
 function PopoverContent({
@@ -87,10 +100,7 @@ function PopoverContent({
   className,
   placement = "bottom",
   offset = 8,
-  crossOffset,
   anchor,
-  positionMethod,
-  collisionPadding,
   finalFocus,
   ...props
 }: PopoverContentProps) {
@@ -102,20 +112,25 @@ function PopoverContent({
         side={side}
         align={align}
         sideOffset={offset}
-        alignOffset={crossOffset}
         anchor={anchor}
-        positionMethod={positionMethod}
-        collisionPadding={collisionPadding}
-        style={{ zIndex: "var(--z-index-overlay)" }}
+        style={{ zIndex: "var(--layer-overlay)" }}
       >
         <BasePopover.Popup
           data-slot="popover"
           {...props}
           // A hidden owner cannot take focus back from its retired popup.
           finalFocus={visible ? finalFocus : false}
-          className={composeClassName(slots.base, className)}
+          className={composeClassName(
+            (state) =>
+              stylex.props(
+                styles.popup,
+                controlStyles.ringless,
+                overlayMotion(state),
+              ).className,
+            className,
+          )}
         >
-          <SurfaceContext value>{children}</SurfaceContext>
+          <OverlayContent>{children}</OverlayContent>
         </BasePopover.Popup>
       </BasePopover.Positioner>
     </BasePopover.Portal>
@@ -127,42 +142,8 @@ function PopoverDialog({ className, ...props }: ComponentPropsWithRef<"div">) {
     <div
       data-slot="popover-dialog"
       {...props}
-      className={clsx(slots.dialog(), className)}
+      className={clsx(stylex.props(styles.dialog).className, className)}
     />
-  );
-}
-
-function PopoverHeading({
-  className,
-  ...props
-}: ComponentPropsWithRef<typeof BasePopover.Title>) {
-  return (
-    <BasePopover.Title
-      {...props}
-      className={composeClassName(slots.heading(), className)}
-    />
-  );
-}
-
-function PopoverArrow({
-  children,
-  ...props
-}: ComponentPropsWithRef<typeof BasePopover.Arrow>) {
-  return (
-    <BasePopover.Arrow data-slot="popover-overlay-arrow-group" {...props}>
-      {children ?? (
-        <svg
-          data-slot="popover-overlay-arrow"
-          fill="none"
-          height="12"
-          viewBox="0 0 12 12"
-          width="12"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <path d="M0 0C5.48483 8 6.5 8 12 0Z" />
-        </svg>
-      )}
-    </BasePopover.Arrow>
   );
 }
 
@@ -171,6 +152,4 @@ export const Popover = Object.assign(PopoverRoot, {
   Trigger: BasePopover.Trigger,
   Content: PopoverContent,
   Dialog: PopoverDialog,
-  Heading: PopoverHeading,
-  Arrow: PopoverArrow,
 });

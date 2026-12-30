@@ -1,5 +1,5 @@
 import type { Translate } from "@flame/component-sdk";
-import { Label, Metadata, Meter, ProgressBar, Readout } from "@flame/ui";
+import { Facts, Meter, ProgressBar, Readout } from "@flame/ui";
 import { calculate, numeric } from "../contracts/quantities";
 import { valueText } from "../contracts/records";
 import { text, useDisplay, type Renderers } from "./display";
@@ -49,12 +49,7 @@ function BoundedReading({
         : value == null || max == null
           ? "data.unavailable"
           : "data.outOfRange";
-    return (
-      <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>
-        <Label>{label}</Label>
-        <Metadata>{t(issue)}</Metadata>
-      </div>
-    );
+    return <Facts values={[[label, t(issue)]]} />;
   }
   const Bar = progress ? ProgressBar : Meter;
   return <Bar label={label} value={amount} max={total} locale={locale} />;

@@ -68,7 +68,6 @@ export function FileWorkspace() {
               aria-label={browseLabel}
               aria-expanded={expanded}
               aria-controls={browser.disclosure?.controls}
-              data-chrome-focus=""
               onClick={({ currentTarget }) => browser.activate(currentTarget)}
               variant="ghost"
               size="sm"

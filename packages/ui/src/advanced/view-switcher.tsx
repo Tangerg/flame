@@ -7,7 +7,7 @@ import { Icon } from "../basic/font-scale";
 import { horizontalPlacement } from "../basic/scroll-region";
 import { ScrollShadow } from "../basic/scroll-shadow";
 import { ToggleButton, ToggleButtonGroup } from "../basic/toggle-button";
-import { color, space } from "../tokens.stylex";
+import { color, layout, space, surface } from "../tokens.stylex";
 import { Tooltip } from "../basic/tooltip";
 
 const styles = stylex.create({
@@ -18,20 +18,20 @@ const styles = stylex.create({
     alignItems: "center",
     containerType: "inline-size",
   },
-  viewport: { minWidth: 0, flex: 1, scrollPaddingInline: space.s4 },
+  viewport: { minWidth: 0, flex: 1 },
   strip: { width: "max-content", padding: space.s1, display: "flex" },
   tab: {
-    maxWidth: `calc(100cqi - var(--button-size) - 2 * ${space.s4})`,
-    "--toggle-ink": {
+    maxWidth: `calc(100cqi - ${layout.controlHeightSm} - 2 * ${space.s4})`,
+    "--button-fg": {
       default: color.muted,
       "@media (hover: hover)": { ":hover": color.foreground },
     },
   },
   // Marked as a tab is: it says where the reader is, not what was chosen.
   current: {
-    "--toggle-bg": "var(--default)",
-    "--toggle-hover": "var(--default)",
-    "--toggle-ink": color.foreground,
+    "--button-bg": surface.default,
+    "--button-bg-hover": surface.default,
+    "--button-fg": color.foreground,
   },
   title: {
     minWidth: 0,
@@ -101,9 +101,8 @@ export function ViewSwitcher({
       <ScrollShadow
         ref={viewport}
         hideScrollBar
-        data-scroll-shadow-mode="controlled"
         orientation="horizontal"
-        size={14}
+        size={16}
         {...stylex.props(styles.viewport)}
       >
         <div ref={strip} {...stylex.props(styles.strip)}>

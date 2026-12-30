@@ -1,4 +1,4 @@
-import { Dropdown, Header, InsertMenu } from "@flame/ui";
+import { Dropdown, InsertMenu } from "@flame/ui";
 import { iconGlyph } from "@/ui/icons/index";
 import { useComposer } from "@/features/composer/public/composer";
 import { labelText, useT } from "@/lib/i18n/index";
@@ -30,7 +30,7 @@ export function StarterItems() {
 
   return (
     <Dropdown.Section>
-      <Header>{t("composer.starters")}</Header>
+      <Dropdown.Header>{t("composer.starters")}</Dropdown.Header>
       {material && (
         <InsertMenu.Item
           label={t(`composer.starters.${material}`)}

@@ -16,23 +16,16 @@ import {
 } from "react";
 import { clsx } from "clsx";
 import { composeClassName } from "../class-name";
+import { Icon } from "./font-scale";
 import { Kbd } from "./kbd";
 import { useKeptSelection } from "./kept-selection";
-import { HeaderContext } from "./menu-text";
 import { usePressFeedback } from "./press-feedback";
 import { positionerPlacement, type Placement } from "./overlay-placement";
 import {
   useHiddenPopupRelease,
   useHiddenRootRetirement,
 } from "./popup-visibility";
-import { dropdownVariants } from "./dropdown.styles";
-import {
-  menuItemVariants,
-  type OptionItemVariants,
-} from "./option-item.styles";
-import { menuSectionVariants } from "./menu-section.styles";
-
-const slots = dropdownVariants();
+import { dropdownClasses } from "./dropdown.styles";
 
 type SelectionMode = "none" | "single" | "multiple";
 
@@ -84,14 +77,6 @@ function useHandoff<Details>(menu: {
   };
 }
 
-interface ItemState {
-  slots: ReturnType<typeof menuItemVariants>;
-  selected: boolean;
-  hasSubmenu: boolean;
-}
-
-const ItemContext = createContext<ItemState | null>(null);
-
 export type DropdownProps<Payload = unknown> = BaseMenu.Root.Props<Payload>;
 
 function DropdownRoot<Payload = unknown>({
@@ -133,7 +118,6 @@ export interface DropdownPopoverProps extends Omit<
   children: ReactNode;
   placement?: Placement;
   offset?: number;
-  crossOffset?: number;
   anchor?: PositionerProps["anchor"];
 }
 
@@ -148,10 +132,8 @@ function DropdownPopover({
   className,
   placement,
   offset,
-  crossOffset,
   anchor,
   finalFocus,
-  style,
   ...props
 }: DropdownPopoverProps) {
   const Positioner = use(PositionerContext);
@@ -164,9 +146,8 @@ function DropdownPopover({
         side={position?.side}
         align={position?.align}
         sideOffset={offset ?? 8}
-        alignOffset={crossOffset}
         anchor={anchor}
-        style={{ zIndex: "var(--z-index-overlay)" }}
+        style={{ zIndex: "var(--layer-overlay)" }}
       >
         <BaseMenu.Popup
           data-slot="dropdown-popover"
@@ -178,8 +159,7 @@ function DropdownPopover({
               ? finalFocus.current
               : (finalFocus ?? true);
           }}
-          style={{ maxHeight: "var(--available-height)", ...style }}
-          className={composeClassName(slots.popover, className)}
+          className={composeClassName(dropdownClasses.popover, className)}
         >
           <SelectionKeeper />
           <PositionerContext value={BaseMenu.Positioner}>
@@ -274,11 +254,8 @@ function DropdownMenu({
     <Selectable selection={selection}>
       <div
         data-slot="dropdown-menu"
-        data-selection-mode={
-          selection.mode === "none" ? undefined : selection.mode
-        }
         {...props}
-        className={clsx(slots.menu(), className)}
+        className={clsx(dropdownClasses.menu, className)}
       />
     </Selectable>
   );
@@ -306,23 +283,49 @@ function DropdownSection({
     <div
       data-slot="menu-section"
       {...props}
-      className={clsx(menuSectionVariants(), className)}
+      className={clsx(dropdownClasses.section, className)}
     />
   );
   const group =
     selectionMode === "single" ? section : <BaseMenu.Group render={section} />;
-  return (
-    <HeaderContext value={BaseMenu.GroupLabel}>
-      {selectionMode ? <Selectable selection={own}>{group}</Selectable> : group}
-    </HeaderContext>
+  return selectionMode ? (
+    <Selectable selection={own}>{group}</Selectable>
+  ) : (
+    group
   );
 }
 
-export interface DropdownItemProps
-  extends
-    Omit<ComponentPropsWithRef<typeof BaseMenu.Item>, "id" | "label">,
-    OptionItemVariants {
-  /** The key a selectable menu reports for this item. */
+/** Names the section it opens. */
+function DropdownHeader({
+  className,
+  ...props
+}: ComponentPropsWithRef<typeof BaseMenu.GroupLabel>) {
+  return (
+    <BaseMenu.GroupLabel
+      {...props}
+      className={composeClassName(dropdownClasses.header, className)}
+    />
+  );
+}
+
+function DropdownSeparator({
+  className,
+  ...props
+}: ComponentPropsWithRef<typeof BaseMenu.Separator>) {
+  return (
+    <BaseMenu.Separator
+      {...props}
+      className={composeClassName(dropdownClasses.separator, className)}
+    />
+  );
+}
+
+export interface DropdownItemProps extends Omit<
+  ComponentPropsWithRef<typeof BaseMenu.Item>,
+  "id" | "label"
+> {
+  variant?: "danger";
+  /** The key a selectable menu reports for this item, which marks it once chosen. */
   id?: string;
   /** The text typeahead matches when the item's content is not plain text. */
   textValue?: string;
@@ -338,6 +341,7 @@ function DropdownItem({
   id,
   onAfterClose,
   onClick,
+  onMouseEnter,
   shortcut,
   textValue,
   variant,
@@ -346,18 +350,11 @@ function DropdownItem({
   const selection = use(SelectionContext);
   const handoff = use(HandoffContext);
   const submenu = use(SubmenuContext);
-  const itemSlots = menuItemVariants({ variant });
   const press = usePressFeedback(props);
-  const selected = id !== undefined && selection.keys.has(id);
-  const state = useMemo(
-    () => ({ slots: itemSlots, selected, hasSubmenu: submenu }),
-    [itemSlots, selected, submenu],
-  );
+  const key = submenu || selection.mode === "none" ? undefined : id;
+  const selected = key !== undefined && selection.keys.has(key);
   const shared = {
     "data-slot": "menu-item",
-    "data-selection-mode":
-      selection.mode === "none" ? undefined : selection.mode,
-    "data-has-submenu": submenu ? "true" : undefined,
     label: textValue,
     ...props,
     ...press.events,
@@ -365,113 +362,50 @@ function DropdownItem({
       onClick?.(event);
       if (onAfterClose) handoff.current = { run: onAfterClose };
     },
+    onMouseEnter(event: Parameters<NonNullable<typeof onMouseEnter>>[0]) {
+      onMouseEnter?.(event);
+      // A menu that moves under a resting pointer keeps the row the keys chose.
+      if (!event.movementX && !event.movementY) event.preventBaseUIHandler();
+    },
     className: composeClassName(
-      (state) => itemSlots.item(state, press.pressed),
+      (state) => dropdownClasses.item(state, press.pressed, variant),
       className,
     ),
     children: (
-      <ItemContext value={state}>
+      <>
         {children}
         {shortcut && (
           <Kbd
             variant="light"
             aria-hidden="true"
-            className={itemSlots.shortcut()}
+            className={dropdownClasses.shortcut}
           >
             {shortcut}
           </Kbd>
         )}
-      </ItemContext>
+        {key !== undefined && (
+          <Icon glyph={Check} className={dropdownClasses.check(selected)} />
+        )}
+        {submenu && (
+          <Icon glyph={ChevronRight} className={dropdownClasses.submenu} />
+        )}
+      </>
     ),
   };
   if (submenu) return <BaseMenu.SubmenuTrigger {...shared} />;
-  if (selection.mode === "single" && id !== undefined) {
-    return <BaseMenu.RadioItem value={id} closeOnClick {...shared} />;
+  if (key !== undefined && selection.mode === "single") {
+    return <BaseMenu.RadioItem value={key} closeOnClick {...shared} />;
   }
-  if (selection.mode === "multiple" && id !== undefined) {
+  if (key !== undefined) {
     return (
       <BaseMenu.CheckboxItem
         checked={selected}
-        onCheckedChange={() => selection.toggle(id)}
+        onCheckedChange={() => selection.toggle(key)}
         {...shared}
       />
     );
   }
   return <BaseMenu.Item {...shared} />;
-}
-
-export interface DropdownItemIndicatorProps extends Omit<
-  ComponentPropsWithRef<"span">,
-  "children"
-> {
-  children?: ReactNode | ((state: { isSelected: boolean }) => ReactNode);
-  type?: "checkmark" | "dot";
-  /** An item that opens with its own glyph marks its choice at the end. */
-  placement?: "start" | "end";
-}
-
-function DropdownItemIndicator({
-  children,
-  className,
-  type = "checkmark",
-  placement = "start",
-  ...props
-}: DropdownItemIndicatorProps) {
-  const item = use(ItemContext);
-  const { mode } = use(SelectionContext);
-  const multiple = mode === "multiple";
-  const isSelected = item?.selected ?? false;
-  const content =
-    typeof children === "function" ? (
-      children({ isSelected })
-    ) : children ? (
-      children
-    ) : type === "dot" ? (
-      <span
-        data-slot="menu-item-indicator--dot"
-        className={(item?.slots ?? menuItemVariants()).dot(
-          isSelected,
-          multiple,
-        )}
-      />
-    ) : (
-      <Check
-        data-slot="menu-item-indicator--checkmark"
-        className={(item?.slots ?? menuItemVariants()).checkmark(isSelected)}
-      />
-    );
-  return (
-    <span
-      aria-hidden="true"
-      data-slot="menu-item-indicator"
-      data-type={type}
-      data-placement={placement}
-      data-visible={isSelected || undefined}
-      {...props}
-      className={clsx(item?.slots.indicator(placement), className)}
-    >
-      {content}
-    </span>
-  );
-}
-
-function DropdownSubmenuIndicator({
-  children,
-  className,
-  ...props
-}: ComponentPropsWithRef<"span">) {
-  const item = use(ItemContext);
-  if (!item?.hasSubmenu) return null;
-  return (
-    <span
-      aria-hidden="true"
-      data-slot="submenu-indicator"
-      {...props}
-      className={clsx(item.slots.submenuIndicator(), className)}
-    >
-      {children ?? <ChevronRight size={14} />}
-    </span>
-  );
 }
 
 /** Pairs the item that opens a submenu with the submenu's `Dropdown.Popover`. */
@@ -496,9 +430,9 @@ const parts = {
   Popover: DropdownPopover,
   Menu: DropdownMenu,
   Section: DropdownSection,
+  Header: DropdownHeader,
+  Separator: DropdownSeparator,
   Item: DropdownItem,
-  ItemIndicator: DropdownItemIndicator,
-  SubmenuIndicator: DropdownSubmenuIndicator,
   SubmenuTrigger: DropdownSubmenuTrigger,
 };
 

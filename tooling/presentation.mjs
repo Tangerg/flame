@@ -29,32 +29,17 @@ import { APP_LAYOUTS, defaultAppearance } from "@/features/theme/kit/appearance"
 import { APPEARANCE_STORAGE_KEY, THEME_PAINT_STORAGE_KEY } from "@/features/theme/kit/documentTheme";
 import { paletteThemeContribution } from "@/features/theme/kit/palette";
 import { depthStep } from "@/features/theme/kit/tokens";
-import { densityCssVariables } from "@/features/theme/kit/density";
-import { uiTypeLadderCssVariables } from "@/features/theme/kit/typeLadder";
-import { productIconScaleCssVariables } from "@/lib/productIconScale";
-import { flameStyle } from "@/features/theme/visualStyles/flame";
-import { visualStyleMotionTokens } from "@/features/theme/visualStyles/tokens";
 const preference = defaultAppearance();
 const palette = (scheme) => ({
   ...paletteThemeContribution({ id: scheme, label: scheme, scheme, palette: {} }, preference.accent, preference.contrast, preference).tokens,
   "depth-step": depthStep(scheme, preference.contrast),
 });
-const withoutPrefix = (values) => Object.fromEntries(Object.entries(values).map(([key, value]) => [key.replace(/^--/, ""), value]));
 export default {
   startupCopy: {${startupCopyKeys.map((key) => `${JSON.stringify(key)}: en[${JSON.stringify(key)}]`).join(",")}},
   product: { name: PRODUCT_NAME, slug: PRODUCT_SLUG, ...desktopProduct },
   light: palette("light"),
   dark: palette("dark"),
-  defaults: {
-    ...flameStyle.tokens,
-    ...visualStyleMotionTokens(flameStyle.motion),
-    ...withoutPrefix(densityCssVariables(preference.density)),
-    ...withoutPrefix(uiTypeLadderCssVariables(preference.fontSize)),
-    ...withoutPrefix(productIconScaleCssVariables(preference.fontSize)),
-    "radius-scale": String(preference.radiusScale),
-    "motion-scale": String(preference.motionScale),
-  },
-  preference: { visualStyle: preference.visualStyle, layout: preference.layout },
+  layout: preference.layout,
   layouts: APP_LAYOUTS,
   storage: { appearance: APPEARANCE_STORAGE_KEY, paint: THEME_PAINT_STORAGE_KEY },
 };
@@ -217,8 +202,7 @@ function appearanceBootstrap(facts) {
     }
   } catch (_) {}
   const documentRoot = document.documentElement;
-  documentRoot.dataset.visualStyle = typeof state?.visualStyle === "string" && state.visualStyle ? state.visualStyle : ${JSON.stringify(facts.preference.visualStyle)};
-  documentRoot.dataset.layout = ${JSON.stringify(facts.layouts)}.includes(state?.layout) ? state.layout : ${JSON.stringify(facts.preference.layout)};
+  documentRoot.dataset.layout = ${JSON.stringify(facts.layouts)}.includes(state?.layout) ? state.layout : ${JSON.stringify(facts.layout)};
   documentRoot.dataset.theme = scheme;
   documentRoot.style.backgroundColor = paint?.background ?? (scheme === "light" ? ${JSON.stringify(facts.light.background)} : ${JSON.stringify(facts.dark.background)});
 })();
@@ -230,7 +214,7 @@ function stylesheet(facts) {
     Object.entries(values)
       .map(([key, value]) => `  --${key}: ${value};`)
       .join("\n");
-  return `/* ${generated} */\n:root {\n${declarations({ ...facts.light, ...facts.defaults })}\n}\n\n[data-theme="dark"] {\n${declarations(facts.dark)}\n}\n`;
+  return `/* ${generated} */\n:root {\n${declarations(facts.light)}\n}\n\n[data-theme="dark"] {\n${declarations(facts.dark)}\n}\n`;
 }
 
 function nativeSource(facts) {

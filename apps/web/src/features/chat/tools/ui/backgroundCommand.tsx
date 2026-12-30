@@ -52,7 +52,6 @@ function BackgroundControls({ shell }: { shell: SessionShell }) {
     <>
       <Tooltip>
         <Button
-          data-reveal="hover"
           aria-label={`${label} · ${shell.title}`}
           onClick={({ currentTarget }) => openShellOutput(workspace, shell, currentTarget)}
           className={stylex.props(actionVisibility.shown).className}

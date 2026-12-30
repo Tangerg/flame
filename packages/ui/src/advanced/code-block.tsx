@@ -186,7 +186,6 @@ interface CodeActionsProps {
   labels: CodeActionLabels;
   wrappable?: boolean;
   copyable?: boolean;
-  copyReveal?: { "data-reveal": string; className: string };
 }
 
 export function CodeActions({
@@ -194,7 +193,6 @@ export function CodeActions({
   labels,
   wrappable = true,
   copyable = true,
-  copyReveal,
   className,
   children,
   ...props
@@ -206,7 +204,6 @@ export function CodeActions({
       {wrappable && <CodeWrapButton labels={labels} />}
       {copyable && (
         <CopyButton
-          {...copyReveal}
           material={code}
           label={labels.copy}
           copiedLabel={labels.copied}
@@ -222,7 +219,6 @@ export function CodeCaption({
   labels,
   wrappable,
   copyable,
-  copyReveal,
   children,
   ...props
 }: Omit<ComponentPropsWithoutRef<"div">, "className" | "style"> &
@@ -241,7 +237,6 @@ export function CodeCaption({
         labels={labels}
         wrappable={wrappable}
         copyable={copyable}
-        copyReveal={copyReveal}
       >
         {children}
       </CodeActions>

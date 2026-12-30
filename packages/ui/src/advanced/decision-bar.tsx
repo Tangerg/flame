@@ -83,9 +83,7 @@ function DecisionBarRoot({
           }
         }}
       >
-        {pendingLabel && (
-          <Spinner isDelayed size="sm" aria-label={pendingLabel} />
-        )}
+        {pendingLabel && <Spinner isDelayed aria-label={pendingLabel} />}
         <div {...stylex.props(styles.row, !!pendingLabel && styles.waiting)}>
           {children}
         </div>

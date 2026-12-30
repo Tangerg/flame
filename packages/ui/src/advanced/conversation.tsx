@@ -5,7 +5,7 @@ import { ContentVisibility } from "../content-visibility";
 import { LatestButton } from "./latest-button";
 import { ReadingList, useReadingState } from "./reading-list";
 import { Skeleton, SkeletonGroup } from "../basic/skeleton";
-import { corner, layout, leading, radius, space, type } from "../tokens.stylex";
+import { layout, leading, radius, space, type } from "../tokens.stylex";
 
 const besides = (width: string) =>
   `max(${layout.edgeGutter}, (${width} - ${layout.readingWidth}) / 2)`;
@@ -60,6 +60,7 @@ const styles = stylex.create({
     width: "40%",
     height: `calc(1lh + 2 * ${space.s2_5})`,
     marginBlockEnd: space.s4,
+    borderRadius: radius.xl,
   },
   loadingLine: { height: "0.65em", borderRadius: radius.xs },
 });
@@ -200,7 +201,7 @@ export function TranscriptLoading({
         columnClassName ?? stylex.props(styles.column).className,
       )}
     >
-      <Skeleton {...stylex.props(corner.bubble, styles.loadingSent)} />
+      <Skeleton {...stylex.props(styles.loadingSent)} />
       {["92%", "100%", "64%"].map((width) => (
         <Skeleton
           key={width}

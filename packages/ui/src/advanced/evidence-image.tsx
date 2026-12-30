@@ -1,6 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { useState } from "react";
 import { ButtonPrimitive } from "../basic/button-primitive";
+import { controlStyles } from "../control.styles";
 import { ImageNotice } from "../basic/image-notice";
 import type { ImageSource } from "../image-view";
 import { ImagePreview, type ImagePreviewLabels } from "./image-preview";
@@ -17,10 +18,6 @@ const styles = stylex.create({
     maxWidth: "100%",
     alignItems: "center",
     justifyContent: "center",
-    padding: 0,
-    borderWidth: 0,
-    borderRadius: 0,
-    backgroundColor: "transparent",
     verticalAlign: "middle",
     cursor: "zoom-in",
   },
@@ -82,8 +79,7 @@ function Preview({
       trigger={
         <ButtonPrimitive
           aria-label={alt ? `${labels.view}: ${alt}` : labels.view}
-          data-focus-outset=""
-          {...stylex.props(styles.trigger)}
+          {...stylex.props(styles.trigger, controlStyles.ringOutside)}
         >
           <img
             src={src}

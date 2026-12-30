@@ -45,6 +45,7 @@ const styles = stylex.create({
   },
   documentBody: {
     minHeight: 0,
+    outline: "none",
     overscrollBehavior: "contain",
     marginInline: layout.controlGap,
     "--document-inset": `calc(${space.s6} - ${layout.controlGap})`,
@@ -141,7 +142,6 @@ export function LightboxDialog(props: LightboxDialogProps) {
                       ref={documentRef}
                       dir={props.contentDirection}
                       label={props.contentLabel}
-                      data-chrome-focus=""
                       data-focus-inset=""
                       styles={styles.documentBody}
                       onKeyDown={(event) => {

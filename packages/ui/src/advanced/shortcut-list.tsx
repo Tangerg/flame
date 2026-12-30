@@ -29,6 +29,7 @@ import { color, layout, space, type as typeStep } from "../tokens.stylex";
 const styles = stylex.create({
   rows: { "--layout-row-padding": space.s1 },
   controls: {
+    "--ghost-hang-end": 1,
     display: "flex",
     flexWrap: "wrap",
     minWidth: 0,
@@ -37,7 +38,6 @@ const styles = stylex.create({
   },
   alternative: { display: "inline-flex", alignItems: "center", gap: space.s2 },
   alternativeLead: { color: color.muted },
-  last: { marginInlineEnd: "calc(-1 * var(--button-inset))" },
   recorder: { width: "12em", maxWidth: "100%" },
 });
 
@@ -273,7 +273,6 @@ function ShortcutRow({
                 onClick={beginRecording}
                 variant="ghost"
                 size="sm"
-                {...stylex.props(styles.last)}
               >
                 {row.combo && <ShortcutKeys combo={row.combo} id={keysId} />}
                 <Icon glyph={row.combo ? Pencil : Plus} size="sm" />
@@ -305,12 +304,7 @@ function ShortcutRow({
               </Button>
             )}
             {mine && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={cancelEditing}
-                {...stylex.props(styles.last)}
-              >
+              <Button variant="ghost" size="sm" onClick={cancelEditing}>
                 {labels.cancel}
               </Button>
             )}

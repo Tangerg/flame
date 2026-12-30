@@ -3,7 +3,7 @@ import { useMemo, useRef, type ReactNode } from "react";
 import { FileResult } from "../basic/file-name";
 import { InlineAutocomplete } from "./inline-autocomplete";
 import { isFindKey, isImeKey } from "../keyboard";
-import { Notice } from "./notice";
+import { Notice } from "../basic/notice";
 
 const styles = stylex.create({
   view: {

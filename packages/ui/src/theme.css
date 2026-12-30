@@ -1,530 +1,377 @@
 /* HeroUI v3 theme variables, licensed under Apache-2.0 (see LICENSE-HeroUI). */
-/* HeroUI Default Theme */
+@layer theme, base, components;
 
-/*
- * == Common Variables ==
- * Identical in every theme, so they are also declared on `:host`: `:root` matches
- * nothing inside a shadow tree, and the theme blocks below never re-declare these.
- */
-:root,
-:host {
-  /* Primitive Colors (Do not change between light and dark) */
-  --white: oklch(100% 0 0);
-  --black: oklch(0% 0 0);
-  --snow: oklch(0.9911 0 0);
-  --eclipse: oklch(0.2103 0.0059 285.89);
-
-  /* Spacing scale */
-  --spacing: 0.25rem;
-
-  /* Border */
-  --border-width: 1px;
-  --field-border-width: 0px;
-  --disabled-opacity: 0.5;
-
-  /* Ring offset - Used for focus ring */
-  --ring-offset-width: 2px;
-
-  /* Cursor */
-  --cursor-interactive: pointer;
-  --cursor-disabled: not-allowed;
-
-  /* Radius */
-  --radius: 0.5rem;
-  --field-radius: calc(var(--radius) * 1.5);
-
-  /* Accent and status hues (shared with the dark theme) */
-  --accent: oklch(0.6204 0.195 253.83);
-  --accent-foreground: var(--snow);
-
-  --success: oklch(0.7329 0.1935 150.81);
-  --success-foreground: var(--eclipse);
-
-  /* no border by default on form fields */
-  --field-border: transparent;
-
-  /* Skeleton Default Global Animation */
-  --skeleton-animation: shimmer; /* shimmer, pulse, none */
-
-  /* Tooltip Default Delays */
-  --tooltip-delay: 420ms;
-  --tooltip-close-delay: 0ms;
+/* Scripts read these times, so they have to compute. */
+@property --dur-instant {
+  syntax: "<time>";
+  inherits: true;
+  initial-value: 0s;
+}
+@property --dur-color {
+  syntax: "<time>";
+  inherits: true;
+  initial-value: 0s;
+}
+@property --dur-fast {
+  syntax: "<time>";
+  inherits: true;
+  initial-value: 0s;
+}
+@property --dur-med {
+  syntax: "<time>";
+  inherits: true;
+  initial-value: 0s;
+}
+@property --dur-slow {
+  syntax: "<time>";
+  inherits: true;
+  initial-value: 0s;
+}
+@property --dur-drawer {
+  syntax: "<time>";
+  inherits: true;
+  initial-value: 0s;
 }
 
-:root,
-.light,
-.default,
-[data-theme="light"],
-[data-theme="default"],
-:host(.light),
-:host(.default),
-:host([data-theme="light"]),
-:host([data-theme="default"]) {
-  color-scheme: light;
+@layer theme {
+  /* What a host sets from its reader's preferences and for its window. */
+  :root {
+    --density-scale: 1;
+    --motion-scale: 1;
+    --radius-scale: 1;
 
-  /* == Light Theme Variables == */
+    /* The type scale at its default size. Hosts set another with `typeScaleVariables`. */
+    --fs-ui-2xs: 10px;
+    --fs-ui-xs: 12px;
+    --fs-ui-sm: 13px;
+    --fs-ui-md: 14px;
+    --fs-prose: 16px;
+    --fs-code: 13px;
+    --fs-display-sm: 18px;
+    --fs-display-md: 20px;
+    --fs-display-lg: 24px;
 
-  /* Base Colors */
-  --background: oklch(0.9702 0 0);
-  --foreground: var(--eclipse);
+    --font-sans:
+      -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue",
+      Arial, sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --font-reading-han: var(--font-sans);
 
-  /* Surface: Used for non-overlay components (cards, accordions, disclosure groups) */
-  --surface: var(--white);
-  --surface-foreground: var(--foreground);
+    --surface-texture: none;
+    /* The start of the top edge that the window's own buttons take. */
+    --window-controls-gutter: 0px;
+    /* What the messages of a `Toaster` keep clear of at the top and the bottom of the window. */
+    --toast-top: 0px;
+    --toast-bottom: 0px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    :root {
+      --motion-scale: 0;
+    }
+  }
 
-  --surface-secondary: oklch(0.9524 0.0013 286.37);
-  --surface-secondary-foreground: var(--foreground);
+  :root {
+    color-scheme: light;
 
-  --surface-tertiary: oklch(0.9373 0.0013 286.37);
-  --surface-tertiary-foreground: var(--foreground);
+    --background: oklch(0.9702 0 0);
+    --color-canvas: var(--background);
+    --surface: #fff;
+    --surface-secondary: oklch(0.9524 0.0013 286.37);
+    --surface-tertiary: oklch(0.9373 0.0013 286.37);
+    --overlay: var(--surface);
+    --field-background: var(--surface);
+    --segment: var(--surface);
+    --default: oklch(94% 0.001 286.375);
+    --message-surface: var(--surface-secondary);
+    --backdrop: rgb(0 0 0 / 18%);
 
-  /* Overlay: Used for floating/overlay components (tooltips, popovers, modals, menus) */
-  --overlay: var(--white);
-  --overlay-foreground: var(--foreground);
+    --foreground: oklch(0.2103 0.0059 285.89);
+    --foreground-bright: var(--foreground);
+    --foreground-soft: color-mix(in oklab, var(--foreground) 80%, var(--muted));
+    --muted: oklch(0.5517 0.0138 285.94);
+    --foreground-faint: color-mix(in oklab, var(--muted) 85%, var(--surface));
+    --field-placeholder: var(--foreground-faint);
 
-  --muted: oklch(0.5517 0.0138 285.94);
+    --border: oklch(90% 0.004 286.32);
+    --border-strong: color-mix(in oklab, var(--border) 88%, var(--foreground));
+    --separator: oklch(92% 0.004 286.32);
+    --color-control-edge: var(--muted);
+    --focus: var(--accent);
 
-  --scrollbar: var(--scrollbar-thumb);
-  --scrollbar-thumb: color-mix(in oklch, var(--foreground) 15%, transparent);
-  --scrollbar-track: transparent;
-  --scrollbar-gutter: auto;
-  --scrollbar-width: thin;
-  --scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+    --accent: oklch(0.6204 0.195 253.83);
+    --accent-foreground: oklch(0.9911 0 0);
+    --accent-strong: color-mix(in oklab, var(--accent) 45%, var(--foreground));
+    --accent-hover: color-mix(
+      in oklab,
+      var(--accent) 90%,
+      var(--accent-foreground)
+    );
+    --accent-soft: color-mix(in oklab, var(--accent) 15%, transparent);
+    --accent-soft-foreground: color-mix(
+      in oklab,
+      var(--accent) 70%,
+      var(--foreground)
+    );
+    --accent-soft-hover: color-mix(in oklab, var(--accent) 20%, transparent);
+    --accent-match: color-mix(in oklab, var(--accent) 28%, transparent);
 
-  --default: oklch(94% 0.001 286.375);
-  --default-foreground: var(--eclipse);
+    --success: oklch(0.7329 0.1935 150.81);
+    --success-soft: color-mix(in oklab, var(--success) 15%, transparent);
+    --success-soft-foreground: color-mix(
+      in oklab,
+      var(--success) 80%,
+      var(--foreground) 60%
+    );
 
-  /* Form Fields */
-  --field-background: var(--white);
-  --field-foreground: oklch(0.2103 0.0059 285.89);
-  --field-placeholder: var(--foreground-faint, var(--muted));
+    --warning: oklch(0.7819 0.1585 72.33);
+    --warning-soft: color-mix(in oklab, var(--warning) 15%, transparent);
+    --warning-soft-foreground: color-mix(
+      in oklab,
+      var(--warning) 80%,
+      var(--foreground) 70%
+    );
 
-  /* Status Colors */
-  --warning: oklch(0.7819 0.1585 72.33);
-  --warning-foreground: var(--eclipse);
+    --danger: oklch(0.6532 0.2328 25.74);
+    --danger-foreground: oklch(0.9911 0 0);
+    --danger-solid: color-mix(in oklab, var(--danger) 88%, black);
+    --danger-hover: color-mix(in oklab, var(--danger-solid) 94%, black);
+    --danger-soft: color-mix(in oklab, var(--danger) 15%, transparent);
+    --danger-soft-foreground: color-mix(
+      in oklab,
+      var(--danger) 70%,
+      var(--foreground) 40%
+    );
+    --danger-soft-hover: color-mix(in oklab, var(--danger) 20%, transparent);
 
-  --danger: oklch(0.6532 0.2328 25.74);
-  --danger-solid: color-mix(in oklab, var(--danger) 88%, var(--black));
-  --danger-foreground: var(--snow);
+    --default-hover: color-mix(in oklab, var(--default) 96%, var(--foreground));
+    --default-soft: color-mix(in oklab, var(--default) 50%, transparent);
+    --surface-tertiary-hover: color-mix(
+      in oklab,
+      var(--surface-tertiary) 95%,
+      var(--foreground)
+    );
+    --field-hover: color-mix(
+      in oklab,
+      var(--field-background) 90%,
+      var(--foreground) 2%
+    );
+    --fill: color-mix(in oklab, var(--foreground) 4.5%, transparent);
+    --fill-hover: color-mix(in oklab, var(--foreground) 7%, transparent);
+    --fill-read-only: var(--fill);
 
-  /* Component Colors */
-  --segment: var(--white);
-  --segment-foreground: var(--eclipse);
+    --wash-hover: var(--surface-tertiary);
+    --wash-selected: color-mix(in srgb, var(--accent) 10%, var(--color-canvas));
+    --wash-selected-hover: color-mix(
+      in srgb,
+      var(--accent) 15%,
+      var(--color-canvas)
+    );
+    --wash-nav-hover: color-mix(in srgb, var(--wash-hover) 50%, transparent);
+    --wash-nav-current: var(--default);
+    --wash-nav-current-hover: var(--default);
 
-  /* Misc Colors */
-  --border: oklch(90% 0.004 286.32);
-  --separator: oklch(92% 0.004 286.32);
-  --focus: var(--accent);
-  --link: var(--foreground);
+    --shadow-cast: rgb(0 0 0 / 20%);
+    --surface-shadow: 0 0 0 1px rgb(0 0 0 / 4%), 0 1px 2px rgb(0 0 0 / 4%);
+    --field-shadow: 0 0 0 1px rgb(0 0 0 / 11%), 0 1px 2px rgb(0 0 0 / 4%);
+    --overlay-shadow:
+      0 2px 8px 0 rgb(0 0 0 / 6%), 0 -6px 12px 0 rgb(0 0 0 / 3%),
+      0 14px 28px 0 rgb(0 0 0 / 8%);
 
-  /* Backdrop */
-  --backdrop: rgba(0, 0, 0, 0.18);
+    --color-media-edge: rgb(0 0 0 / 10%);
+    --color-media-preview: #161616;
+    --color-media-scrim: rgb(0 0 0 / 55%);
+    --color-on-media: #fff;
 
-  /* Calculated Colors */
-  --surface-hover: color-mix(
-    in oklab,
-    var(--surface) 92%,
-    var(--surface-foreground) 8%
-  );
+    --scrollbar-thumb: color-mix(in oklch, var(--foreground) 15%, transparent);
+  }
 
-  --background-secondary: color-mix(
-    in oklab,
-    var(--background) 96%,
-    var(--foreground) 4%
-  );
-  --background-tertiary: color-mix(
-    in oklab,
-    var(--background) 92%,
-    var(--foreground) 8%
-  );
-  --background-inverse: var(--foreground);
+  [data-theme="dark"] {
+    color-scheme: dark;
 
-  --default-hover: color-mix(
-    in oklab,
-    var(--default) 96%,
-    var(--default-foreground) 4%
-  );
-  --accent-hover: color-mix(
-    in oklab,
-    var(--accent) 90%,
-    var(--accent-foreground) 10%
-  );
-  --success-hover: color-mix(
-    in oklab,
-    var(--success) 90%,
-    var(--success-foreground) 10%
-  );
-  --warning-hover: color-mix(
-    in oklab,
-    var(--warning) 90%,
-    var(--warning-foreground) 10%
-  );
-  --danger-hover: color-mix(in oklab, var(--danger-solid) 94%, var(--black));
+    --background: oklch(12% 0.005 285.823);
+    --surface: oklch(0.2103 0.0059 285.89);
+    --surface-secondary: oklch(0.257 0.0037 286.14);
+    --surface-tertiary: oklch(0.2721 0.0024 247.91);
+    --segment: oklch(0.3964 0.01 285.93);
+    --default: oklch(27.4% 0.006 286.033);
+    --message-surface: var(--surface-tertiary);
+    --backdrop: rgb(0 0 0 / 48%);
 
-  --field-hover: color-mix(
-    in oklab,
-    var(--field-background, var(--default)) 90%,
-    var(--field-foreground, var(--foreground)) 2%
-  );
-  --field-focus: var(--field-background, var(--default));
-  --field-border-hover: color-mix(
-    in oklab,
-    var(--field-border, var(--border)) 88%,
-    var(--field-foreground, var(--foreground)) 10%
-  );
-  --field-border-focus: color-mix(
-    in oklab,
-    var(--field-border, var(--border)) 74%,
-    var(--field-foreground, var(--foreground)) 22%
-  );
+    --foreground: oklch(0.9911 0 0);
+    --muted: oklch(70.5% 0.015 286.067);
 
-  --default-soft: color-mix(in oklab, var(--default) 50%, transparent);
-  --default-soft-foreground: var(--default-foreground);
-  --default-soft-hover: color-mix(in oklab, var(--default) 60%, transparent);
+    --border: oklch(28% 0.006 286.033);
+    --separator: oklch(25% 0.006 286.033);
 
-  --accent-soft: color-mix(in oklab, var(--accent) 15%, transparent);
-  --accent-soft-foreground: color-mix(
-    in oklab,
-    var(--accent) 70%,
-    var(--foreground) 30%
-  );
-  --accent-soft-hover: color-mix(in oklab, var(--accent) 20%, transparent);
-  --accent-match: color-mix(in oklab, var(--accent) 28%, transparent);
+    --accent-soft: color-mix(in oklab, var(--accent) 12%, transparent);
+    --accent-soft-foreground: color-mix(
+      in oklab,
+      var(--accent) 80%,
+      var(--foreground) 30%
+    );
+    --accent-soft-hover: color-mix(in oklab, var(--accent) 16%, transparent);
+    --accent-match: color-mix(in oklab, var(--accent) 36%, transparent);
 
-  --danger-soft: color-mix(in oklab, var(--danger) 15%, transparent);
-  --danger-soft-foreground: color-mix(
-    in oklab,
-    var(--danger) 70%,
-    var(--foreground) 40%
-  );
-  --danger-soft-hover: color-mix(in oklab, var(--danger) 20%, transparent);
+    --success-soft: color-mix(in oklab, var(--success) 12%, transparent);
+    --success-soft-foreground: color-mix(
+      in oklab,
+      var(--success) 80%,
+      var(--foreground) 30%
+    );
 
-  --warning-soft: color-mix(in oklab, var(--warning) 15%, transparent);
-  --warning-soft-foreground: color-mix(
-    in oklab,
-    var(--warning) 80%,
-    var(--foreground) 70%
-  );
-  --warning-soft-hover: color-mix(in oklab, var(--warning) 20%, transparent);
+    --warning: oklch(0.8203 0.1388 76.34);
+    --warning-soft: color-mix(in oklab, var(--warning) 12%, transparent);
+    --warning-soft-foreground: color-mix(
+      in oklab,
+      var(--warning) 80%,
+      var(--foreground) 30%
+    );
 
-  --success-soft: color-mix(in oklab, var(--success) 15%, transparent);
-  --success-soft-foreground: color-mix(
-    in oklab,
-    var(--success) 80%,
-    var(--foreground) 60%
-  );
-  --success-soft-hover: color-mix(in oklab, var(--success) 20%, transparent);
+    --danger: oklch(0.594 0.1967 24.63);
+    --danger-solid: color-mix(in oklab, var(--danger) 96%, black);
+    --danger-soft-foreground: color-mix(
+      in oklab,
+      var(--danger) 80%,
+      var(--foreground) 30%
+    );
 
-  --separator-secondary: color-mix(
-    in oklab,
-    var(--surface) 85%,
-    var(--surface-foreground) 15%
-  );
-  --separator-tertiary: color-mix(
-    in oklab,
-    var(--surface) 81%,
-    var(--surface-foreground) 19%
-  );
+    --fill: color-mix(in oklab, var(--foreground) 9%, transparent);
+    --fill-hover: color-mix(in oklab, var(--foreground) 12%, transparent);
+    --fill-read-only: color-mix(in oklab, var(--foreground) 3.5%, transparent);
 
-  --border-secondary: color-mix(
-    in oklab,
-    var(--surface) 78%,
-    var(--surface-foreground) 22%
-  );
-  --border-tertiary: color-mix(
-    in oklab,
-    var(--surface) 66%,
-    var(--surface-foreground) 34%
-  );
+    --shadow-cast: rgb(0 0 0 / 55%);
+    --surface-shadow:
+      0 0 0 1px rgb(255 255 255 / 14%), 0 1px 2px rgb(0 0 0 / 40%);
+    --field-shadow: var(--surface-shadow);
+    --overlay-shadow:
+      inset 0 0 0 1px rgb(255 255 255 / 9%), 0 2px 6px rgb(0 0 0 / 24%),
+      0 12px 28px -4px rgb(0 0 0 / 38%);
 
-  /* Shadows */
-  --surface-shadow: 0 0 0 1px rgb(0 0 0 / 4%), 0 1px 2px rgb(0 0 0 / 4%);
-  --field-shadow: 0 0 0 1px rgb(0 0 0 / 11%), 0 1px 2px rgb(0 0 0 / 4%);
-  --fill: color-mix(in oklab, var(--foreground) 4.5%, transparent);
-  --fill-read-only: var(--fill);
-  --fill-hover: color-mix(in oklab, var(--foreground) 7%, transparent);
-  /* Overlay shadow */
-  --overlay-shadow:
-    0 2px 8px 0 rgba(0, 0, 0, 0.06), 0 -6px 12px 0 rgba(0, 0, 0, 0.03),
-    0 14px 28px 0 rgba(0, 0, 0, 0.08);
-}
+    --color-media-edge: rgb(255 255 255 / 10%);
+  }
 
-.dark,
-[data-theme="dark"],
-:host(.dark),
-:host([data-theme="dark"]) {
-  color-scheme: dark;
-  /* == Dark Theme Variables == */
+  :root {
+    --spacing: 0.25rem;
+    --layout-page-width: 56rem;
+    --layout-page-gutter: calc(var(--spacing) * 6);
+    --layout-page-block: calc(var(--spacing) * 8);
+    --layout-compact-gutter: calc(var(--spacing) * 4);
+    --layout-content-gap: calc(var(--spacing) * 3);
+    --layout-label-gap: calc(var(--spacing) * 1.5);
+    --layout-row-padding: calc(var(--spacing) * 3);
+    --layout-section-gap: calc(var(--spacing) * 6);
+    --layout-card-padding: calc(var(--spacing) * 5);
+    --layout-field-gap: calc(var(--spacing) * 4);
+    --layout-control-gap: calc(var(--spacing) * 2);
+    --layout-menu-inset: var(--spacing);
 
-  /* Base Colors */
-  --background: oklch(12% 0.005 285.823);
-  --foreground: var(--snow);
+    --density-row-height: round(calc(32px * var(--density-scale)), 1px);
+    --density-row-gap: round(calc(8px * var(--density-scale)), 1px);
+    --density-navigation-gutter: round(calc(10px * var(--density-scale)), 1px);
 
-  /* Surface: Used for non-overlay components (cards, accordions, disclosure groups) */
-  --surface: oklch(0.2103 0.0059 285.89);
-  --surface-foreground: var(--foreground);
+    --shape-2xs: calc(2px * var(--radius-scale));
+    --shape-xs: calc(4px * var(--radius-scale));
+    --shape-sm: calc(6px * var(--radius-scale));
+    --shape-md: calc(8px * var(--radius-scale));
+    --shape-lg: calc(10px * var(--radius-scale));
+    --shape-xl: calc(12px * var(--radius-scale));
+    --shape-composer: calc(22px * var(--radius-scale));
+    --shape-pill: 9999px;
+    --mark-radius: var(--shape-sm);
+    --field-radius: var(--shape-md);
+    --button-radius: var(--shape-md);
+    --row-radius: var(--shape-md);
+    --surface-card-radius: var(--shape-xl);
+    --floating-panel-radius: var(--shape-xl);
 
-  --surface-secondary: oklch(0.257 0.0037 286.14);
-  --surface-secondary-foreground: var(--foreground);
+    --control-height-xs: 24px;
+    --control-height-sm: 28px;
+    --control-height-md: 32px;
+    --control-height-lg: 36px;
+    --menu-row-height: 30px;
+    --control-edge-width: 1px;
+    --disabled-opacity: 0.5;
+    --cursor-interactive: pointer;
+    --cursor-disabled: not-allowed;
 
-  --surface-tertiary: oklch(0.2721 0.0024 247.91);
-  --surface-tertiary-foreground: var(--foreground);
+    --focus-ring: 2px solid var(--focus);
+    --focus-ring-offset: 2px;
+    --focus-inset-edge: 2px;
+    --focus-inset-offset: calc(-1 * var(--focus-inset-edge));
 
-  /* Overlay: Used for floating/overlay components (tooltips, popovers, modals, menus) - lighter for contrast */
-  --overlay: oklch(0.2103 0.0059 285.89);
-  --overlay-foreground: var(--foreground);
+    --touch-target: 44px;
+    --control-target-min: 0px;
+    --field-text-size: var(--fs-ui-md);
 
-  --muted: oklch(70.5% 0.015 286.067);
+    --icon-xs: calc(var(--fs-ui-md) - 2px);
+    --icon-sm: var(--fs-ui-md);
+    --icon-md: calc(var(--fs-ui-md) + 2px);
 
-  --scrollbar: var(--scrollbar-thumb);
-  --scrollbar-thumb: color-mix(in oklch, var(--foreground) 15%, transparent);
-  --scrollbar-track: transparent;
-  --scrollbar-gutter: auto;
-  --scrollbar-width: thin;
-  --scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+    --fw-regular: 400;
+    --fw-medium: 500;
+    --fw-semibold: 600;
+    --leading-tight: 1.15;
+    --leading-snug: 1.35;
+    --leading-body: 1.55;
+    --leading-relaxed: 1.65;
+    --leading-prose: 1.75;
+    --control-line-height-xs: calc(1 / 0.75);
+    --control-line-height-sm: calc(1.25 / 0.875);
+    --tracking-ui: 0em;
+    --tracking-display: normal;
 
-  --default: oklch(27.4% 0.006 286.033);
-  --default-foreground: var(--snow);
+    --dur-instant: calc(80ms * var(--motion-scale));
+    --dur-color: calc(100ms * var(--motion-scale));
+    --dur-fast: calc(150ms * var(--motion-scale));
+    --dur-med: calc(200ms * var(--motion-scale));
+    --dur-slow: calc(300ms * var(--motion-scale));
+    --dur-drawer: calc(500ms * var(--motion-scale));
+    --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    --ease-state: cubic-bezier(0.4, 0, 0.2, 1);
+    --ease-drawer: linear(
+      0,
+      0.06981,
+      0.21761,
+      0.38345,
+      0.53716,
+      0.66615,
+      0.76765,
+      0.84375,
+      0.89859,
+      0.93672,
+      0.96233,
+      0.97894,
+      0.98929,
+      0.99544,
+      0.99887,
+      1.00061,
+      1.00135,
+      1.00152,
+      1.00142,
+      1.00119,
+      1
+    );
 
-  /* Form Fields */
-  --field-background: oklch(0.2103 0.0059 285.89);
-  --field-foreground: var(--foreground);
-  --field-placeholder: var(--foreground-faint, var(--muted));
+    --visual-viewport-height: 100dvh;
 
-  /* Status Colors */
-  --warning: oklch(0.8203 0.1388 76.34);
-  --warning-foreground: var(--eclipse);
+    /* A pane's handle lies over the panes, a drawer over what stays at the top of the window,
+       and messages over both. */
+    --layer-resizer: 25;
+    --layer-drawer: 31;
+    --layer-notification: 40;
+    --layer-overlay: 100000;
+  }
 
-  --danger: oklch(0.594 0.1967 24.63);
-  --danger-solid: color-mix(in oklab, var(--danger) 96%, var(--black));
-  --danger-foreground: var(--snow);
-
-  /* Component Colors */
-  --segment: oklch(0.3964 0.01 285.93);
-  --segment-foreground: var(--foreground);
-
-  /* Misc Colors */
-  --border: oklch(28% 0.006 286.033);
-  --separator: oklch(25% 0.006 286.033);
-  --focus: var(--accent);
-  --link: var(--foreground);
-
-  /* Backdrop */
-  --backdrop: rgba(0, 0, 0, 0.48);
-
-  /* Shadows */
-  --surface-shadow:
-    0 0 0 1px rgb(255 255 255 / 14%), 0 1px 2px rgb(0 0 0 / 40%);
-  --field-shadow: var(--surface-shadow);
-  --fill: color-mix(in oklab, var(--foreground) 9%, transparent);
-  --fill-read-only: color-mix(in oklab, var(--foreground) 3.5%, transparent);
-  --fill-hover: color-mix(in oklab, var(--foreground) 12%, transparent);
-  --overlay-shadow:
-    inset 0 0 0 1px rgb(255 255 255 / 9%), 0 2px 6px rgb(0 0 0 / 24%),
-    0 12px 28px -4px rgb(0 0 0 / 38%);
-
-  /* Calculated Colors */
-  --surface-hover: color-mix(
-    in oklab,
-    var(--surface) 92%,
-    var(--surface-foreground) 8%
-  );
-
-  --background-secondary: color-mix(
-    in oklab,
-    var(--background) 96%,
-    var(--foreground) 4%
-  );
-  --background-tertiary: color-mix(
-    in oklab,
-    var(--background) 92%,
-    var(--foreground) 8%
-  );
-  --background-inverse: var(--foreground);
-
-  --default-hover: color-mix(
-    in oklab,
-    var(--default) 96%,
-    var(--default-foreground) 4%
-  );
-  --accent-hover: color-mix(
-    in oklab,
-    var(--accent) 90%,
-    var(--accent-foreground) 10%
-  );
-  --success-hover: color-mix(
-    in oklab,
-    var(--success) 90%,
-    var(--success-foreground) 10%
-  );
-  --warning-hover: color-mix(
-    in oklab,
-    var(--warning) 90%,
-    var(--warning-foreground) 10%
-  );
-  --danger-hover: color-mix(in oklab, var(--danger-solid) 94%, var(--black));
-
-  --field-hover: color-mix(
-    in oklab,
-    var(--field-background, var(--default)) 90%,
-    var(--field-foreground, var(--foreground)) 2%
-  );
-  --field-focus: var(--field-background, var(--default));
-  --field-border-hover: color-mix(
-    in oklab,
-    var(--field-border, var(--border)) 88%,
-    var(--field-foreground, var(--foreground)) 10%
-  );
-  --field-border-focus: color-mix(
-    in oklab,
-    var(--field-border, var(--border)) 74%,
-    var(--field-foreground, var(--foreground)) 22%
-  );
-
-  --default-soft: color-mix(in oklab, var(--default) 50%, transparent);
-  --default-soft-foreground: var(--default-foreground);
-  --default-soft-hover: color-mix(in oklab, var(--default) 60%, transparent);
-
-  --accent-soft: color-mix(in oklab, var(--accent) 12%, transparent);
-  --accent-soft-foreground: color-mix(
-    in oklab,
-    var(--accent) 80%,
-    var(--foreground) 30%
-  );
-  --accent-soft-hover: color-mix(in oklab, var(--accent) 16%, transparent);
-  --accent-match: color-mix(in oklab, var(--accent) 36%, transparent);
-
-  --danger-soft: color-mix(in oklab, var(--danger) 15%, transparent);
-  --danger-soft-foreground: color-mix(
-    in oklab,
-    var(--danger) 80%,
-    var(--foreground) 30%
-  );
-  --danger-soft-hover: color-mix(in oklab, var(--danger) 20%, transparent);
-
-  --warning-soft: color-mix(in oklab, var(--warning) 12%, transparent);
-  --warning-soft-foreground: color-mix(
-    in oklab,
-    var(--warning) 80%,
-    var(--foreground) 30%
-  );
-  --warning-soft-hover: color-mix(in oklab, var(--warning) 16%, transparent);
-
-  --success-soft: color-mix(in oklab, var(--success) 12%, transparent);
-  --success-soft-foreground: color-mix(
-    in oklab,
-    var(--success) 80%,
-    var(--foreground) 30%
-  );
-  --success-soft-hover: color-mix(in oklab, var(--success) 16%, transparent);
-
-  --separator-secondary: color-mix(
-    in oklab,
-    var(--surface) 85%,
-    var(--surface-foreground) 15%
-  );
-  --separator-tertiary: color-mix(
-    in oklab,
-    var(--surface) 81%,
-    var(--surface-foreground) 19%
-  );
-
-  --border-secondary: color-mix(
-    in oklab,
-    var(--surface) 78%,
-    var(--surface-foreground) 22%
-  );
-  --border-tertiary: color-mix(
-    in oklab,
-    var(--surface) 66%,
-    var(--surface-foreground) 34%
-  );
-}
-
-/* Vibrant palette - more saturated soft foregrounds, less contrast */
-[data-vibrant-palette="true"]:not(.dark):not([data-theme="dark"]) {
-  --accent-soft-foreground: color-mix(
-    in oklab,
-    var(--accent) 92%,
-    var(--foreground) 8%
-  );
-  --danger-soft-foreground: color-mix(
-    in oklab,
-    var(--danger) 92%,
-    var(--foreground) 8%
-  );
-  --warning-soft-foreground: color-mix(
-    in oklab,
-    var(--warning) 92%,
-    var(--foreground) 8%
-  );
-  --success-soft-foreground: color-mix(
-    in oklab,
-    var(--success) 92%,
-    var(--foreground) 8%
-  );
-}
-
-[data-vibrant-palette="true"].dark,
-[data-vibrant-palette="true"][data-theme="dark"] {
-  --accent-soft-foreground: color-mix(
-    in oklab,
-    var(--accent) 92%,
-    var(--foreground) 8%
-  );
-  --danger-soft-foreground: color-mix(
-    in oklab,
-    var(--danger) 92%,
-    var(--foreground) 8%
-  );
-  --warning-soft-foreground: color-mix(
-    in oklab,
-    var(--warning) 92%,
-    var(--foreground) 8%
-  );
-  --success-soft-foreground: color-mix(
-    in oklab,
-    var(--success) 92%,
-    var(--foreground) 8%
-  );
-}
-
-:root,
-:host {
-  --font-sans:
-    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue",
-    Arial, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --color-canvas: var(--background);
-  --control-line-height-xs: calc(1 / 0.75);
-  --control-line-height-sm: calc(1.25 / 0.875);
-  --radius-xl: calc(var(--radius) * 1.5);
-  --radius-2xl: calc(var(--radius) * 2);
-  --radius-3xl: calc(var(--radius) * 3);
-  --ease-smooth: ease;
-  --ease-out: cubic-bezier(0, 0, 0.2, 1);
-  --ease-out-quad: cubic-bezier(0.25, 0.46, 0.45, 0.94);
-  --ease-out-quart: cubic-bezier(0.165, 0.84, 0.44, 1);
-  --ease-out-fluid: cubic-bezier(0.32, 0.72, 0, 1);
-  --ease-linear: linear;
-  --visual-viewport-height: 100dvh;
-  --z-index-overlay: 100000;
-  --z-index-toast: calc(var(--z-index-overlay) + 1);
-}
-[data-scrollbar="thin"] {
-  --scrollbar-width: thin;
-  --scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
-  --scrollbar-gutter: auto;
-}
-
-[data-scrollbar="default"] {
-  --scrollbar-width: auto;
-  --scrollbar-color: auto;
-  --scrollbar-gutter: auto;
-}
-
-[data-scrollbar="none"] {
-  --scrollbar-width: none;
-  --scrollbar-color: auto;
-  --scrollbar-gutter: auto;
+  @media (pointer: coarse) {
+    :root {
+      --control-target-min: var(--touch-target);
+      /* iOS zooms into a focused field whose text is any smaller. */
+      --field-text-size: max(16px, var(--fs-ui-md));
+    }
+  }
+  @media (forced-colors: active) {
+    :root {
+      --focus-ring: 2px solid Highlight;
+    }
+  }
 }

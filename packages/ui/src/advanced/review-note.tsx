@@ -103,15 +103,9 @@ const styles = stylex.create({
     },
     outlineOffset: "var(--focus-inset-offset)",
     backgroundColor: surface.card,
-    boxShadow: "var(--surface-shadow), var(--shadow-raised, 0 0 transparent)",
+    boxShadow: "var(--field-shadow)",
   },
   field: {
-    "--field-fill": "transparent",
-    "--field-hover-fill": "transparent",
-    "--field-focus-fill": "transparent",
-    "--field-control-shadow": "0 0 transparent",
-    "--field-focus-shadow": "0 0 transparent",
-    boxSizing: "border-box",
     width: "100%",
     maxHeight: "16lh",
     paddingInline: space.s3,
@@ -272,6 +266,7 @@ export function ReviewNoteEditor({
         {...stylex.props(styles.editor)}
       >
         <TextArea
+          face="bare"
           ref={field}
           id={id}
           name="review-note"

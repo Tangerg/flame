@@ -1,3 +1,4 @@
+import * as stylex from "@stylexjs/stylex";
 import { use, useCallback, useEffect, type Ref, type RefObject } from "react";
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
 import {
@@ -27,6 +28,10 @@ import { DraftEditor, type DraftEditorHandle } from "@/features/composer/ui/Draf
 import { useSubmitComposer } from "@/features/composer/ui/useSubmitComposer";
 import { workspaceViewOwnsInitialFocus } from "@/features/workspace/public/viewReloadFocus";
 import { useT } from "@/lib/i18n/index";
+
+const styles = stylex.create({
+  text: { minHeight: "var(--composer-text-height, 1.5lh)", maxHeight: "8lh" },
+});
 
 const ANSWERING = {
   answer: "question.freetext.placeholder",
@@ -158,6 +163,7 @@ export function ComposerEditor({
       commands={wordsUse ? undefined : commands}
       onChange={access.checkpoint}
       onKey={onKey}
+      styles={styles.text}
     >
       <ComposerBinding draftKey={draftKey} />
     </DraftEditor>

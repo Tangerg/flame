@@ -1,8 +1,6 @@
 import { FLAME_ORANGE } from "@flame/brand-assets/color";
 export type ColorThemeId = string;
 
-export type VisualStyleId = string;
-
 export const UI_DENSITY_MODES = ["compact", "comfortable", "spacious"] as const;
 
 export type UiDensity = (typeof UI_DENSITY_MODES)[number];
@@ -41,7 +39,6 @@ interface CustomTheme {
 
 export interface AppearancePreference {
   theme: ColorThemeId;
-  visualStyle: VisualStyleId;
   layout: AppLayout;
   accent: string;
   customTheme: CustomTheme;
@@ -62,7 +59,6 @@ export interface AppearancePreference {
 
 export interface AppearanceEdit {
   setTheme: (theme: ColorThemeId) => void;
-  setVisualStyle: (visualStyle: VisualStyleId) => void;
   setLayout: (layout: AppLayout) => void;
   setAccent: (accent: string) => void;
   setCustomTheme: (colors: Readonly<CustomTheme>) => boolean;
@@ -87,7 +83,6 @@ export const SYSTEM_THEME = "system";
 export function defaultAppearance(): AppearancePreference {
   return {
     theme: SYSTEM_THEME,
-    visualStyle: "flame",
     layout: DEFAULT_APP_LAYOUT,
     accent: DEFAULT_ACCENT,
     customTheme: { ...DEFAULT_CUSTOM_THEME },

@@ -16,10 +16,20 @@ import { Search } from "@flame/icons/react";
 import { Icon } from "../basic/font-scale";
 import { Autocomplete } from "../basic/autocomplete";
 import { Modal } from "../basic/modal";
+import { optionItem } from "../basic/option-item.styles";
+import { ScrollShadow } from "../basic/scroll-shadow";
+import { controlStyles } from "../control.styles";
 import { NoticeFocus } from "../notice-focus";
-import { MENU_SURFACE } from "../control-surface";
-import { color, layout, radius, space, type, weight } from "../tokens.stylex";
-import { floatingRow } from "./option-row";
+import {
+  color,
+  fontSize,
+  layout,
+  radius,
+  space,
+  type,
+  weight,
+} from "../tokens.stylex";
+
 const styles = stylex.create({
   place: { paddingBlockStart: space.s24 },
   panel: { padding: 0, borderRadius: radius.floatingPanel },
@@ -41,15 +51,15 @@ const styles = stylex.create({
     backgroundColor: "transparent",
     color: color.foreground,
     font: "inherit",
-    outline: "none",
     "::placeholder": { color: color.foregroundFaint },
   },
   list: {
     minHeight: 0,
     maxHeight: "calc(var(--spacing) * 80)",
-    overflowY: "auto",
+    padding: layout.menuInset,
     overscrollBehavior: "contain",
   },
+  option: { minHeight: "var(--control-height-lg)", fontSize: fontSize.uiMd },
   footer: {
     display: "flex",
     flexShrink: 0,
@@ -333,7 +343,9 @@ function SearchOverlayContent({
       key={option.id}
       value={option}
       index={index}
-      {...stylex.props(floatingRow("flex", "lg"))}
+      className={(state) =>
+        stylex.props(optionItem(state), styles.option).className
+      }
       onClick={() => onChoose(option)}
     >
       {option.children}
@@ -351,19 +363,15 @@ function SearchOverlayContent({
         <Icon glyph={Search} size="md" />
         <Autocomplete.Input
           ref={queryRef}
-          data-chrome-focus=""
           autoFocus={open}
           viewport={viewportRef}
           placeholder={placeholder}
           aria-label={placeholder}
           aria-describedby={descriptionId}
-          {...stylex.props(styles.input)}
+          {...stylex.props(styles.input, controlStyles.ringless)}
         />
       </div>
-      <div
-        ref={viewportRef}
-        {...stylex.props(MENU_SURFACE.content, styles.list)}
-      >
+      <ScrollShadow ref={viewportRef} size={24} {...stylex.props(styles.list)}>
         <div {...stylex.props(styles.notices)}>{notice}</div>
         <Autocomplete.List aria-label={label} hidden={feedback != null}>
           {(item: SearchGroup | SearchOption, index: number) =>
@@ -385,7 +393,7 @@ function SearchOverlayContent({
         </Autocomplete.List>
         {feedback == null && items.length === 0 && empty}
         {feedback}
-      </div>
+      </ScrollShadow>
       {footer && <div {...stylex.props(styles.footer)}>{footer}</div>}
     </Autocomplete>
   );

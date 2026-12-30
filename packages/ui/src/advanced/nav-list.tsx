@@ -9,7 +9,7 @@ import {
 } from "react";
 import { availableFocusTarget, useFocusExit } from "../focus";
 import { NavRow, type NavRowProps } from "../basic/nav-row";
-import { selectionDurationMs, useMotionDisabled } from "../selection-motion";
+import { themeTransition } from "../theme-motion";
 import { color, surface } from "../tokens.stylex";
 import { vocab } from "../vocabulary";
 
@@ -90,8 +90,6 @@ export function NavList<Item extends { id: string }>({
   const reveal = useRef<string[]>([]);
   const [expanded, setExpanded] = useState(false);
   const [engaged, setEngaged] = useState<string>();
-  const still = useMotionDisabled();
-  const duration = still ? 0 : selectionDurationMs("med") / 1000;
   const extras = items.slice(initial).filter((item) => item.id !== currentId);
   const shown = expanded
     ? items
@@ -128,11 +126,11 @@ export function NavList<Item extends { id: string }>({
               role="listitem"
               data-nav-id={item.id}
               data-engaged={item.id === engaged ? "" : undefined}
-              layout={still ? false : "position"}
+              layout="position"
               layoutDependency={order}
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
-              transition={{ duration, ease: "easeOut" }}
+              transition={themeTransition.med}
               onFocusCapture={() => setEngaged(item.id)}
               onBlurCapture={() => setEngaged(undefined)}
               {...stylex.props(styles.item)}

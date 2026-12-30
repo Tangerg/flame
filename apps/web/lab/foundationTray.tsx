@@ -9,7 +9,7 @@ import { foundationViews as views } from "./foundationVariants";
 import type { LabExampleProps } from "./story";
 
 const styles = stylex.create({
-  example: { "--notice-tray-limit": "min(12rem, 50dvh)", width: "100%", minWidth: 0 },
+  example: { width: "100%", minWidth: 0 },
   choice: { flexWrap: "wrap", padding: space.s1 },
   newer: { flexGrow: 1, paddingInline: space.s2, overflowWrap: "anywhere" },
 });
@@ -39,7 +39,7 @@ export function NoticeTrayExample({ variant, locale, observe }: LabExampleProps)
   return (
     <div {...stylex.props(foundationStyles.pair)}>
       <div {...stylex.props(styles.example)}>
-        <NoticeTray label={copy.trayLabel} finalFocus={field}>
+        <NoticeTray label={copy.trayLabel} maxHeight="min(12rem, 50dvh)" finalFocus={field}>
           {variant === views.restoreList.id ? (
             <NoticeTray.List
               items={remaining.map((name) => ({

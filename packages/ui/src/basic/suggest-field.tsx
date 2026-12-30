@@ -2,6 +2,7 @@ import { Combobox } from "@base-ui/react/combobox";
 import { ChevronDown } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
 import {
+  use,
   useRef,
   useState,
   type ComponentPropsWithRef,
@@ -9,9 +10,7 @@ import {
 } from "react";
 import { composeClassName } from "../class-name";
 import { guardComboboxEnter } from "./combobox-enter";
-import { controlStyles } from "../control.styles";
-import type { InputVariants } from "./field-control.styles";
-import { fieldGroupStyles as field } from "./field-group.styles";
+import { fieldGroup, groupInput } from "./field-group.styles";
 import { Icon } from "./font-scale";
 import { useHiddenRootRetirement } from "./popup-visibility";
 import { useRetainedFocus } from "./retained-focus";
@@ -21,13 +20,14 @@ import {
   useSelectOption,
   type SelectOption,
 } from "./select-popup";
-import { selectListClasses, selectVariants } from "./select.styles";
-import { useFieldVariant } from "../surface-context";
+import { selectClasses, selectListClasses } from "./select.styles";
+import { SurfaceContext } from "../surface-context";
 import { conditionOf } from "./text-field";
+import { space } from "../tokens.stylex";
 
 const styles = stylex.create({
   field: { "@layer components": { cursor: "text" } },
-  input: { "@layer components": { paddingInlineEnd: "1.75rem" } },
+  input: { "@layer components": { paddingInlineEnd: space.s7 } },
 });
 
 /** A text the field can write for the reader. */
@@ -40,13 +40,10 @@ export interface Suggestion extends Omit<
 
 type Choice = Suggestion & { label: string };
 
-export interface SuggestFieldProps
-  extends
-    Omit<
-      ComponentPropsWithRef<"input">,
-      "children" | "defaultValue" | "onChange" | "type" | "value"
-    >,
-    Pick<InputVariants, "variant"> {
+export interface SuggestFieldProps extends Omit<
+  ComponentPropsWithRef<"input">,
+  "children" | "defaultValue" | "onChange" | "type" | "value"
+> {
   value: string;
   onValueChange(value: string): void;
   suggestions: readonly Suggestion[];
@@ -64,14 +61,13 @@ export function SuggestField({
   style,
   suggestions,
   value,
-  variant,
   ...props
 }: SuggestFieldProps) {
   const { onBlur, readOnly, ...input } = useRetainedFocus({
     ...props,
     disabled,
   });
-  const fill = useFieldVariant(variant);
+  const raised = use(SurfaceContext);
   const find = useMatches();
   const [open, setOpen] = useState(false);
   // What stands in the field already is no search for something else.
@@ -120,17 +116,14 @@ export function SuggestField({
         data-slot="suggest-field"
         role={undefined}
         style={style}
-        className={composeClassName((state) => {
-          const condition = conditionOf(state, input);
-          return stylex.props(
-            field.group,
-            styles.field,
-            fill === "secondary" && field.secondary,
-            condition.invalid && field.invalidGroup,
-            condition.disabled && controlStyles.disabled,
-            controlStyles.reduceTransition,
-          ).className;
-        }, className)}
+        className={composeClassName(
+          (state) =>
+            stylex.props(
+              fieldGroup({ raised, ...conditionOf(state, input) }),
+              styles.field,
+            ).className,
+          className,
+        )}
       >
         <Combobox.Input
           {...input}
@@ -142,13 +135,10 @@ export function SuggestField({
             setOpen(false);
             onBlur(event);
           }}
-          {...stylex.props(field.input, styles.input)}
+          {...stylex.props(groupInput, styles.input)}
         />
         {choices.length > 0 && (
-          <span
-            aria-hidden="true"
-            className={selectVariants().indicator(shown)}
-          >
+          <span aria-hidden="true" className={selectClasses.indicator(shown)}>
             <Icon glyph={ChevronDown} size="sm" />
           </span>
         )}

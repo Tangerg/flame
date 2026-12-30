@@ -37,7 +37,6 @@ export interface SecretFieldProps extends Pick<
   | "placeholder"
   | "autoFocus"
   | "disabled"
-  | "variant"
   | "onChange"
 > {
   value: string;

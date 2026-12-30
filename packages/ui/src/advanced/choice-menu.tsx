@@ -4,7 +4,6 @@ import { useRef, type ReactElement, type ReactNode } from "react";
 import { Button } from "../basic/button";
 import { Dropdown } from "../basic/dropdown";
 import { Icon, type IconGlyph } from "../basic/font-scale";
-import { Label } from "../basic/menu-text";
 import type { Placement } from "../basic/overlay-placement";
 import { color } from "../tokens.stylex";
 import { vocab } from "../vocabulary";
@@ -82,11 +81,10 @@ function ChoiceGroup<Value extends string>({
           onAfterClose={onAfterClose}
         >
           {icon && <Icon glyph={icon} {...stylex.props(vocab.muted)} />}
-          <Label>{option.content ?? <bdi>{option.label}</bdi>}</Label>
+          {option.content ?? <bdi>{option.label}</bdi>}
           {option.detail != null && (
             <bdi {...stylex.props(styles.detail)}>{option.detail}</bdi>
           )}
-          <Dropdown.ItemIndicator placement="end" />
         </Dropdown.Item>
       ))}
     </Dropdown.Section>
@@ -135,7 +133,7 @@ function ChoiceMenuRoot<Value extends string>({
               {group.icon && (
                 <Icon glyph={group.icon} {...stylex.props(vocab.faint)} />
               )}
-              <Label>{loadingLabel}</Label>
+              {loadingLabel}
             </Dropdown.Item>
           ) : (
             <ChoiceGroup {...group} />
@@ -155,7 +153,7 @@ function ChoiceMenuRoot<Value extends string>({
               }}
             >
               <Icon glyph={action.icon} {...stylex.props(vocab.muted)} />
-              <Label>{action.label}</Label>
+              {action.label}
             </Dropdown.Item>
           )}
         </Dropdown.Menu>

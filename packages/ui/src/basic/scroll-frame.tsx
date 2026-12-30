@@ -9,7 +9,7 @@ import {
   scrollReaderWithLocalArrow,
 } from "../reader-selection";
 import { scrollWithHorizontalArrow } from "./scroll-region";
-import { color, radius, space } from "../tokens.stylex";
+import { color, motion, radius, space } from "../tokens.stylex";
 
 const inlineEdge = "20px";
 const blockEdge = "16px";
@@ -90,12 +90,8 @@ const styles = stylex.create({
       "@media (forced-colors: active)": 1,
     },
     transitionProperty: "opacity",
-    transitionDuration: {
-      default: "var(--dur-fast, 140ms)",
-      ':is([data-motion="off"] *, [data-reduce-motion="true"] *)': "0s",
-      "@media (prefers-reduced-motion: reduce)": "0s",
-    },
-    transitionTimingFunction: "var(--ease-out)",
+    transitionDuration: motion.fast,
+    transitionTimingFunction: motion.easeOut,
   },
   vertical: { width: "var(--frame-rail-size)" },
   horizontal: { height: "var(--frame-rail-size)" },
@@ -109,7 +105,7 @@ const styles = stylex.create({
       content: '""',
       position: "absolute",
       inset: 0,
-      borderRadius: 999,
+      borderRadius: "var(--shape-pill)",
       backgroundColor: {
         default: color.foreground,
         "@media (forced-colors: active)": "CanvasText",

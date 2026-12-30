@@ -133,7 +133,6 @@ export function Usage({ context, locale }: PluginComponentProps) {
             actions={
               <Select
                 aria-label={t("group.label")}
-                variant="secondary"
                 value={group}
                 onValueChange={setGroup}
                 options={GROUPS.map((value) => ({

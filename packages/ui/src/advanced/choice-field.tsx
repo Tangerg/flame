@@ -1,4 +1,3 @@
-import * as stylex from "@stylexjs/stylex";
 import { useState, type ReactNode, type Ref } from "react";
 import { ChoiceList, type ChoiceOption } from "./choice-list";
 import { FormField, FormGroup } from "./form";
@@ -8,23 +7,6 @@ import { useMatches } from "../basic/search-words";
 import { SegmentedControl } from "../basic/segmented-control";
 import type { SelectSearch } from "../basic/select-search";
 import { ToggleButton, ToggleButtonGroup } from "../basic/toggle-button";
-
-const styles = stylex.create({
-  group: {
-    flexWrap: "wrap",
-    justifyContent: "start",
-    maxWidth: "100%",
-  },
-  option: {
-    maxWidth: "100%",
-    minWidth: 0,
-    whiteSpace: "normal",
-    overflowWrap: "anywhere",
-    height: "auto",
-    minHeight: "var(--button-size)",
-    paddingBlock: "calc((var(--button-size) - 1lh) / 2)",
-  },
-});
 
 export interface ChoiceFieldProps<Value extends string = string> {
   ref?: Ref<HTMLDivElement>;
@@ -117,14 +99,9 @@ export function ChoiceField<Value extends string>({
           onValueChange={onValueChange}
           disabled={disabled}
           size="sm"
-          {...stylex.props(styles.group)}
         >
           {matches.map((option) => (
-            <ToggleButton
-              key={option.value}
-              value={option.value}
-              {...stylex.props(styles.option)}
-            >
+            <ToggleButton key={option.value} value={option.value}>
               {option.label}
             </ToggleButton>
           ))}

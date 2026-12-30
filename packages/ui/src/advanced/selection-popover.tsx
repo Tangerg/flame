@@ -11,7 +11,7 @@ import { FLOATING_SURFACE } from "../control-surface";
 import { isConcealed } from "../focus";
 import { Icon, type IconGlyph } from "../basic/font-scale";
 import { isImeKey } from "../keyboard";
-import { selectionDurationMs, useMotionDisabled } from "../selection-motion";
+import { themeTransition } from "../theme-motion";
 import { radius, space } from "../tokens.stylex";
 
 export interface SelectionTarget<Value> {
@@ -103,7 +103,6 @@ function PassageActions<Value>({
   dismiss: () => void;
 }) {
   const present = useIsPresent();
-  const still = useMotionDisabled();
   const { reference } = passage;
   const { layer, placement, isAnchorHidden } = useAnchoredLayer({
     anchor: reference,
@@ -147,10 +146,7 @@ function PassageActions<Value>({
         initial={{ opacity: 0, x, y }}
         animate={{ opacity: 1, x: 0, y: 0 }}
         exit={{ opacity: 0, x: x / 2, y: y / 2 }}
-        transition={{
-          duration: still ? 0 : selectionDurationMs("fast") / 1000,
-          ease: "easeOut",
-        }}
+        transition={themeTransition.fast}
       >
         {actions.map((action) => (
           <Button

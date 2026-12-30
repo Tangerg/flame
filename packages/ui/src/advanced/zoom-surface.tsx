@@ -8,7 +8,7 @@ import {
   type ReactZoomPanPinchContentRef,
 } from "react-zoom-pan-pinch";
 import { FitToView, ZoomIn, ZoomOut } from "@flame/icons/react";
-import { selectionDurationMs } from "../selection-motion";
+import { themeMs } from "../theme-motion";
 import { color, space, type as typeStep } from "../tokens.stylex";
 import { Tooltip } from "../basic/tooltip";
 import { Icon } from "../basic/font-scale";
@@ -17,7 +17,7 @@ import type { ImageSource, ImageViewportLabels } from "../image-view";
 const styles = stylex.create({
   pan: { cursor: { default: "grab", ":active": "grabbing" } },
   focus: {
-    ":focus-visible:not([data-chrome-focus]):not([contenteditable])": {
+    ":focus-visible": {
       outline: "none",
       "::after": {
         content: "",
@@ -44,7 +44,6 @@ export const mediaButton = stylex.create({
   tray: {
     "--button-fg": color.onMedia,
     "--button-bg-hover": `color-mix(in srgb, ${color.onMedia} 12%, transparent)`,
-    "--button-bg-pressed": `color-mix(in srgb, ${color.onMedia} 16%, transparent)`,
   },
 });
 
@@ -60,7 +59,6 @@ export function ZoomControls({
   const { minScale, maxScale } = controls.instance.setup;
   const percentage = Math.round(scale * 100) + "%";
   const button = {
-    size: media ? "lg" : "md",
     variant: "ghost",
     ...stylex.props(media && mediaButton.tray),
   } as const;
@@ -71,7 +69,7 @@ export function ZoomControls({
         {...button}
         aria-label={labels.zoomOut}
         disabled={scale <= minScale}
-        onClick={() => void controls.zoomOut(undefined, selectionDurationMs())}
+        onClick={() => void controls.zoomOut(undefined, themeMs("slow"))}
         isIconOnly
       >
         <Icon glyph={ZoomOut} />
@@ -80,7 +78,7 @@ export function ZoomControls({
         {...button}
         aria-label={percentage + ", " + labels.actualSize}
         hint={labels.actualSize}
-        onClick={() => void controls.centerView(1, selectionDurationMs())}
+        onClick={() => void controls.centerView(1, themeMs("slow"))}
         {...stylex.props(media && mediaButton.tray, styles.zoomReset)}
       >
         {percentage}
@@ -89,7 +87,7 @@ export function ZoomControls({
         {...button}
         aria-label={labels.zoomIn}
         disabled={scale >= maxScale}
-        onClick={() => void controls.zoomIn(undefined, selectionDurationMs())}
+        onClick={() => void controls.zoomIn(undefined, themeMs("slow"))}
         isIconOnly
       >
         <Icon glyph={ZoomIn} />
@@ -100,7 +98,7 @@ export function ZoomControls({
         onClick={() =>
           void controls.fitToView({
             maxScale: 1,
-            animationTime: selectionDurationMs(),
+            animationTime: themeMs("slow"),
           })
         }
         isIconOnly

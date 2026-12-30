@@ -56,7 +56,7 @@ const styles = stylex.create({
     alignContent: "center",
     alignItems: "center",
     gap: space.s1_5,
-    minHeight: "max(1.75rem, var(--control-target-min, 0px))",
+    minHeight: layout.controlHeightSm,
     fontSize: fontSize.uiSm,
     color: color.foreground,
     paddingInlineStart: `min(35%, calc(${layout.compactGutter} - ${layout.controlGap} + var(--tree-depth) * ${space.s3}))`,

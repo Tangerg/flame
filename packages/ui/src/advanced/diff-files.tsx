@@ -14,7 +14,8 @@ import { useHeadingTag } from "../heading-level";
 import { RecordButton, RecordGroup } from "../basic/records";
 import { color, layout, space, type, weight } from "../tokens.stylex";
 import { workspaceLabels } from "../workspace-labels";
-import { Tooltip, useClampedText } from "../basic/tooltip";
+import { useClampedText } from "../basic/text-clipping";
+import { Tooltip } from "../basic/tooltip";
 
 export interface DiffFileSummary {
   path: string;

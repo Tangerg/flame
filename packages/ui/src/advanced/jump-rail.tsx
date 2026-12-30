@@ -29,7 +29,6 @@ const styles = stylex.create({
     width: space.s9,
     maxHeight: "min(100%, 70dvh, 40rem)",
     overscrollBehavior: "contain",
-    scrollPaddingBlock: "var(--scroll-shadow-size)",
   },
   target: {
     display: "flex",
@@ -53,11 +52,7 @@ const styles = stylex.create({
     transformOrigin: { default: "left", ":dir(rtl)": "right" },
     transform: "scaleX(0.35)",
     pointerEvents: "none",
-    transitionProperty: {
-      default: "transform, opacity, color",
-      ':is([data-motion="off"] *, [data-reduce-motion="true"] *)': "none",
-      "@media (prefers-reduced-motion: reduce)": "none",
-    },
+    transitionProperty: "transform, opacity, color",
     transitionDuration: `${motion.fast}, ${motion.instant}, ${motion.instant}`,
     transitionTimingFunction: motion.easeOut,
   },
@@ -327,7 +322,6 @@ export function JumpRail({
     >
       <Tooltip
         delay={highlighted >= 0 ? 0 : 80}
-        closeDelay={0}
         open={highlighted >= 0}
         triggerId={item ? markerPrefix + previewIndex : null}
         // Home and End can scroll another trigger under a stationary pointer.

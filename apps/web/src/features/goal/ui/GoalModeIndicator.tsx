@@ -45,10 +45,8 @@ function SessionGoalModeIndicator({ sessionId }: { sessionId: string }) {
         }}
         leading={
           <GlyphSwap
-            rest={
-              <Icon name="target" size="composer" className={stylex.props(vocab.hold).className} />
-            }
-            hover={<Icon name="x" size="composer" className={stylex.props(vocab.hold).className} />}
+            rest={<Icon name="target" className={stylex.props(vocab.hold).className} />}
+            hover={<Icon name="x" className={stylex.props(vocab.hold).className} />}
           />
         }
       />
