@@ -5,54 +5,77 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
-func (p Pending) ProjectInterrupts(itemsByID map[identity.ItemID]transcript.Item) ([]transcript.Interrupt, error) {
+// An OpenRequest pairs a waiting Item with the review details kept in the
+// continuation. A question needs only its Item.
+type OpenRequest struct {
+	Item     transcript.Item
+	Approval *ApprovalPrompt
+}
+
+func (p Pending) requestItems(sessionID identity.SessionID, items map[identity.ItemID]transcript.Item) ([]transcript.Item, error) {
 	members, err := p.validatedMembers()
 	if err != nil {
 		return nil, err
 	}
-	projected := make([]transcript.Interrupt, len(p.Interrupts))
-	for index, open := range p.Interrupts {
-		continuation := members[open.MemberID]
-		item, found := itemsByID[open.ItemID]
-		if !found || item.ID() != open.ItemID || item.RunID() != continuation.RunID {
-			return nil, fmt.Errorf("interrupt item %q is not an item of run %q", open.ItemID, continuation.RunID)
+	ordered := make([]transcript.Item, len(p.Interrupts))
+	for i, open := range p.Interrupts {
+		item, found := items[open.ItemID]
+		if !found || item.ID() != open.ItemID || item.SessionID() != sessionID || item.RunID() != members[open.MemberID] {
+			return nil, fmt.Errorf("interrupt item %q does not belong to run %q in session %q", open.ItemID, members[open.MemberID], sessionID)
 		}
-		value, err := open.project(item)
-		if err != nil {
-			return nil, fmt.Errorf("interrupt item %q: %w", open.ItemID, err)
-		}
-		projected[index] = value
+		ordered[i] = item
 	}
-	return projected, nil
+	return ordered, nil
 }
 
-func (o OpenInterrupt) project(item transcript.Item) (transcript.Interrupt, error) {
-	projected := transcript.Interrupt{
-		ItemID: item.ID(), ItemOccurredAt: item.OccurredAt(),
-		RunID: item.RunID(),
+func (o OpenInterrupt) checkOpen(item transcript.Item) error {
+	if o.Approval == nil {
+		if item.Kind() != transcript.QuestionItem || item.Status() != transcript.ItemRunning {
+			return errors.New("not a question awaiting answers")
+		}
+		return nil
 	}
-	switch o.Type() {
-	case run.InterruptApproval:
-		call, present := item.ToolCall()
-		if !present || item.Status() != transcript.ItemRunning || call.Approval != nil {
-			return transcript.Interrupt{}, errors.New("is not a tool call awaiting a verdict")
-		}
-		projected.Prompt = transcript.Approval{
-			Tool: call.Invocation, Cause: o.Approval.Cause,
-		}
-	case run.InterruptQuestion:
-		question, present := item.Question()
-		if !present || item.Status() != transcript.ItemRunning {
-			return transcript.Interrupt{}, errors.New("is not a question awaiting answers")
-		}
-		projected.Prompt = question
+	call, ok := item.ToolCall()
+	if !ok || item.Status() != transcript.ItemRunning || call.Approval != nil {
+		return errors.New("not a tool call awaiting a verdict")
 	}
-	return projected, nil
+	return nil
+}
+
+func (p Pending) openItems(sessionID identity.SessionID, items map[identity.ItemID]transcript.Item) ([]transcript.Item, error) {
+	ordered, err := p.requestItems(sessionID, items)
+	if err != nil {
+		return nil, err
+	}
+	for i, item := range ordered {
+		if err := p.Interrupts[i].checkOpen(item); err != nil {
+			return nil, fmt.Errorf("interrupt item %q: %w", item.ID(), err)
+		}
+	}
+	return ordered, nil
+}
+
+func (p Pending) openRequests(sessionID identity.SessionID, items map[identity.ItemID]transcript.Item) ([]OpenRequest, error) {
+	ordered, err := p.openItems(sessionID, items)
+	if err != nil {
+		return nil, err
+	}
+	requests := make([]OpenRequest, len(ordered))
+	for i, item := range ordered {
+		requests[i].Item = item
+		if a := p.Interrupts[i].Approval; a != nil {
+			prompt, err := a.promptFor(item)
+			if err != nil {
+				return nil, err
+			}
+			requests[i].Approval = &prompt
+		}
+	}
+	return requests, nil
 }
 
 func drainedToolItem(
@@ -67,13 +90,26 @@ func drainedToolItem(
 	return item, nil
 }
 
-// An accepted continuation can refer to already answered Items. Read the
-// original set by ID, independently of the current open requests.
-func (p Pending) readItems(ctx context.Context, source ItemProjection) (map[identity.ItemID]transcript.Item, error) {
+func (p Pending) requestItemIDs() []identity.ItemID {
 	ids := make([]identity.ItemID, 0, len(p.Interrupts))
 	for _, open := range p.Interrupts {
 		ids = append(ids, open.ItemID)
 	}
+	return ids
+}
+
+func (p Pending) ReadRequests(ctx context.Context, sessionID identity.SessionID, source ItemProjection) ([]OpenRequest, error) {
+	items, err := source.Items(ctx, p.requestItemIDs())
+	if err != nil {
+		return nil, err
+	}
+	return p.openRequests(sessionID, indexItems(items))
+}
+
+// An accepted continuation can refer to already answered Items. Read the
+// original set by ID, independently of the current open requests.
+func (p Pending) readItems(ctx context.Context, source ItemProjection) (map[identity.ItemID]transcript.Item, error) {
+	ids := p.requestItemIDs()
 	for _, continuation := range p.Continuations {
 		for _, drained := range continuation.DrainedTools {
 			ids = append(ids, drained.ItemID)
@@ -97,7 +133,7 @@ func indexItems(items []transcript.Item) map[identity.ItemID]transcript.Item {
 	return index
 }
 
-func (a ApprovalReview) Prompt(item transcript.Item) (ApprovalPrompt, error) {
+func (a ApprovalReview) promptFor(item transcript.Item) (ApprovalPrompt, error) {
 	call, ok := item.ToolCall()
 	if !ok {
 		return ApprovalPrompt{}, errors.New("runs: approval item carries no tool call")

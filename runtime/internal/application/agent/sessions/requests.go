@@ -28,20 +28,15 @@ type RequestPosition struct {
 	CreatedAt time.Time
 }
 
-type Request struct {
-	Item     transcript.Item
-	Approval *runs.ApprovalPrompt
-}
-
 type RequestSet struct {
 	Root        RunRecord
 	WorkspaceID string
-	Requests    []Request
+	Requests    []runs.OpenRequest
 }
 
 type RequestRow struct {
 	Set     *RequestSet
-	Request Request
+	Request runs.OpenRequest
 }
 
 func (c *QueryCoordinator) OpenRequests(ctx context.Context, sessionID identity.SessionID, historyID string, rootID identity.RunID) (RequestSet, error) {
@@ -64,11 +59,7 @@ func (c *QueryCoordinator) OpenRequests(ctx context.Context, sessionID identity.
 }
 
 func (c *QueryCoordinator) requestSet(ctx context.Context, root RunRecord) (RequestSet, error) {
-	session, err := c.sessions.Get(ctx, root.SessionID())
-	if err != nil {
-		return RequestSet{}, err
-	}
-	set := RequestSet{Root: root, WorkspaceID: session.Workspace().ID()}
+	set := RequestSet{Root: root}
 	if root.State() != run.Waiting {
 		return set, nil
 	}
@@ -79,30 +70,19 @@ func (c *QueryCoordinator) requestSet(ctx context.Context, root RunRecord) (Requ
 	if !found || len(pending.Interrupts) != root.RequiredCount {
 		return RequestSet{}, fmt.Errorf("sessions: waiting run %q lacks a complete request set", root.ID())
 	}
-	items := make(map[identity.ItemID]transcript.Item, len(pending.Interrupts))
-	for _, open := range pending.Interrupts {
-		item, found, err := c.transcript.Item(ctx, open.ItemID)
-		if err != nil {
-			return RequestSet{}, err
-		}
-		if !found || item.SessionID() != root.SessionID() {
-			return RequestSet{}, fmt.Errorf("sessions: missing request item %q", open.ItemID)
-		}
-		items[open.ItemID] = item
-	}
-	if _, err := pending.ProjectInterrupts(items); err != nil {
+	set.Requests, err = pending.ReadRequests(ctx, root.SessionID(), c.transcript)
+	if err != nil {
 		return RequestSet{}, fmt.Errorf("sessions: requests of run %q: %w", root.ID(), err)
 	}
-	for _, open := range pending.Interrupts {
-		request := Request{Item: items[open.ItemID]}
-		if open.Approval != nil {
-			prompt, err := open.Approval.Prompt(request.Item)
+	for _, request := range set.Requests {
+		if request.Approval != nil {
+			owner, err := c.sessions.Get(ctx, root.SessionID())
 			if err != nil {
 				return RequestSet{}, err
 			}
-			request.Approval = &prompt
+			set.WorkspaceID = owner.Workspace().ID()
+			break
 		}
-		set.Requests = append(set.Requests, request)
 	}
 	return set, nil
 }
@@ -192,11 +172,11 @@ func (c *QueryCoordinator) Requests(ctx context.Context, filter RequestFilter, c
 	return result, err
 }
 
-func (s RequestSet) ByItem(id identity.ItemID) (Request, bool) {
+func (s RequestSet) ByItem(id identity.ItemID) (runs.OpenRequest, bool) {
 	for _, request := range s.Requests {
 		if request.Item.ID() == id {
 			return request, true
 		}
 	}
-	return Request{}, false
+	return runs.OpenRequest{}, false
 }

@@ -216,7 +216,7 @@ func TestRememberedApprovalsFollowTheirRequestsAcrossDuplicateToolCallIDs(t *tes
 	if err != nil {
 		t.Fatal(err)
 	}
-	awaitBoundary(t, events, "both approvals")
+	waiting := awaitBoundary(t, events, "both approvals")
 	pending, err := api.query[*protocol.Page[protocol.Request]](ctx, "requests.list", protocol.ListRequestsRequest{RootRunID: started.RunID})
 	if err != nil || len(pending.Data) != 2 {
 		t.Fatalf("waiting tree = %+v, %v", pending, err)
@@ -243,9 +243,33 @@ func TestRememberedApprovalsFollowTheirRequestsAcrossDuplicateToolCallIDs(t *tes
 		denial := rememberedApproval(t, ctx, api, interrupt, protocol.DecisionDeny, nil)
 		reply.Answers = append(reply.Answers, denial.Answers[0])
 	}
-	_, events, err = api.respondObserved(ctx, reply)
+	duplicate := reply
+	duplicate.Answers = []protocol.Answer{reply.Answers[0], reply.Answers[0]}
+	if _, err := api.command[*protocol.Responded](ctx, "runs.respond", duplicate); !errors.Is(err, protocol.ErrAnswersIncomplete) {
+		t.Fatalf("duplicate approval: %v", err)
+	}
+	if rules, err := api.query[*protocol.Page[protocol.Rule]](ctx, "rules.list", protocol.ListRulesRequest{SessionID: session.ID}); err != nil || len(rules.Data) != 0 {
+		t.Fatalf("partial rules after a rejected answer set: %+v, %v", rules, err)
+	}
+	if len(waiting.Requests) != 2 {
+		t.Fatalf("snapshot has %d requests", len(waiting.Requests))
+	}
+	if reply.Answers[0].RequestID == waiting.Requests[0].ID {
+		slices.Reverse(reply.Answers)
+	}
+	accepted, events, err := api.respondObserved(ctx, reply)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if len(accepted.Resolutions) != len(waiting.Requests) {
+		t.Fatalf("incomplete receipt: %+v", accepted)
+	}
+	for _, request := range pending.Data {
+		if !slices.ContainsFunc(accepted.Resolutions, func(resolution protocol.ResolvedRequest) bool {
+			return resolution.RequestID == request.ID && resolution.ItemID == request.ItemID && resolution.ProposalDigest == request.Options.Proposal.Digest
+		}) {
+			t.Fatalf("missing resolution for %s: %+v", request.ID, accepted.Resolutions)
+		}
 	}
 	awaitBoundary(t, events, "both approval decisions")
 	rules, err := api.query[*protocol.Page[protocol.Rule]](ctx, "rules.list", protocol.ListRulesRequest{SessionID: session.ID})

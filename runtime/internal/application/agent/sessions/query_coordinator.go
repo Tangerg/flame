@@ -25,7 +25,7 @@ const (
 
 type queryTranscriptReader interface {
 	LastOrdinal(context.Context, identity.SessionID) (int64, error)
-	Item(ctx context.Context, itemID identity.ItemID) (transcript.Item, bool, error)
+	runs.ItemProjection
 
 	// WalkItems returns the position to resume after, or zero when the filter is exhausted.
 	WalkItems(context.Context, ItemFilter, ItemPosition, int, ItemConsumer) (ItemPosition, error)

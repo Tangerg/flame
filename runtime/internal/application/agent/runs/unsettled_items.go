@@ -14,15 +14,12 @@ type unsettledItems struct {
 	tools    []transcript.Item
 }
 
-func (p Pending) matchItems(open map[identity.ItemID]transcript.Item) (unsettledItems, error) {
-	requests, err := p.ProjectInterrupts(open)
+func (p Pending) matchItems(sessionID identity.SessionID, open map[identity.ItemID]transcript.Item) (unsettledItems, error) {
+	requests, err := p.openItems(sessionID, open)
 	if err != nil {
 		return unsettledItems{}, err
 	}
-	matched := unsettledItems{requests: make([]transcript.Item, len(requests))}
-	for i, request := range requests {
-		matched.requests[i] = open[request.ItemID]
-	}
+	matched := unsettledItems{requests: requests}
 	for _, member := range p.Continuations {
 		for _, ref := range member.DrainedTools {
 			item, err := drainedToolItem(open, member.RunID, ref)
