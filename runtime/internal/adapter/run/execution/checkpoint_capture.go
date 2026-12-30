@@ -51,13 +51,9 @@ func (i *interactionSession) captureCheckpointPayload(
 		return strings.Compare(left.CallID, right.CallID)
 	})
 
-	toolGroups, err := i.captureToolGroups()
-	if err != nil {
-		return nil, err
-	}
 	wire := interactionCheckpointPayloadWire{
 		Composition:  i.composition,
-		ToolGroups:   toolGroups,
+		ToolGroups:   i.state.deployments.captureToolGroups(),
 		ToolCalls:    recoverable,
 		Options:      new(executionOptions(i.start.ModelSelection, i.start.Options)),
 		Handoff:      i.handoff(inspection, progress),

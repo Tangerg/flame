@@ -50,7 +50,7 @@ func (o *observedInteractionTool) readOnlyScriptTools() map[string]*observedInte
 	readOnly := make(map[string]*observedInteractionTool)
 	for identity, candidate := range o.scriptCatalog {
 		definition := candidate.Definition()
-		if identity != o.identity && definition.Effect == toolcontract.EffectSafe {
+		if identity != o.offer.Identity && definition.Effect == toolcontract.EffectSafe {
 			readOnly[definition.Name] = candidate
 		}
 	}
@@ -69,7 +69,7 @@ func (o *observedInteractionTool) scriptRequiresApproval(ctx context.Context, ar
 		if !found {
 			return false, fmt.Errorf("%w: %q is not a read-only tool a script can call", tool.ErrInvalidArguments, name)
 		}
-		asks, err := o.authorizer.AsksForTool(ctx, o.start.SessionID, target.identity)
+		asks, err := o.authorizer.AsksForTool(ctx, o.session.start.SessionID, target.offer.Identity)
 		if err != nil {
 			return false, err
 		}

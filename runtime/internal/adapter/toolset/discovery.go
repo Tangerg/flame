@@ -66,16 +66,12 @@ var (
 	_ interaction.DiscoveryTool = (*Discovery)(nil)
 )
 
-func newDiscovery(withheld []toolcontract.Tool, skillDirectory string) (*Discovery, error) {
+func newDiscovery(withheld []*Offer, skillDirectory string) (*Discovery, error) {
 	if len(withheld) == 0 {
 		return nil, errors.New("discovery: withheld tools are required")
 	}
 	t := &Discovery{skillDirectory: skillDirectory, byName: make(map[string]discoverableTool, len(withheld))}
 	for _, executable := range withheld {
-		identity, err := Identify(executable)
-		if err != nil {
-			return nil, fmt.Errorf("discovery: resolve tool identity: %w", err)
-		}
 		label, summary := "built-in", ""
 		if described, ok := toolcontract.As[sourcedTool](executable); ok {
 			label, summary = directoryLine(described.SourceTitle()), directoryLine(described.SourceSummary())
@@ -83,7 +79,7 @@ func newDiscovery(withheld []toolcontract.Tool, skillDirectory string) (*Discove
 		def := executable.Definition()
 		lead, details, _ := strings.Cut(def.Description, "\n")
 		e := discoverableTool{
-			ref:          identity.Ref,
+			ref:          executable.Identity.Ref,
 			name:         def.Name,
 			headline:     cmp.Or(strings.TrimSpace(lead), def.Title),
 			label:        label,

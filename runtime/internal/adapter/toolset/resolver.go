@@ -207,7 +207,7 @@ func newResolver(d resolverDeps) (*Resolver, error) {
 
 func (r *Resolver) appendStatic(ctx context.Context, into *manifestBuilder, at placement, group tool.Group) {
 	for _, spec := range r.staticSpecs {
-		if spec.placement != at || !spec.audience.includes(group) || !spec.availability.admits(ctx, into.workflows) {
+		if spec.placement != at || !spec.audience.includes(group) || !spec.availability.admits(ctx, into.Capture.Workflows) {
 			continue
 		}
 		if spec.deferred {
@@ -249,12 +249,9 @@ func (r *Resolver) Manifest(ctx context.Context, group tool.Group, retained *Ret
 	if err != nil {
 		return Manifest{}, err
 	}
-	manifest, err := resolved.manifest(r.telemetry)
-	if err == nil {
-		err = retained.validateManifest(manifest)
-	}
-	if err != nil {
-		return Manifest{}, errors.Join(err, resolved.close())
+	manifest := resolved.finish(r.telemetry)
+	if err := retained.validateManifest(manifest); err != nil {
+		return Manifest{}, errors.Join(err, resolved.Close())
 	}
 	return manifest, nil
 }
@@ -329,7 +326,10 @@ func (r *Resolver) resolve(ctx context.Context, group tool.Group, retained *Reta
 		codingWorkspaceTools = retained.CodingWorkspaceTools
 	}
 	tools := manifestBuilder{
-		close: localTools.close, workflows: offers, codingWorkspaceTools: codingWorkspaceTools,
+		Manifest: Manifest{
+			close:   localTools.close,
+			Capture: Capture{Workflows: offers, CodingWorkspaceTools: codingWorkspaceTools},
+		},
 	}
 	if restrictions != nil {
 		offer := func(candidate toolcontract.Tool) {
@@ -345,7 +345,7 @@ func (r *Resolver) resolve(ctx context.Context, group tool.Group, retained *Reta
 			offer(localTools.applyPatch)
 		}
 		for _, spec := range r.staticSpecs {
-			if spec.audience.includes(group) && spec.availability.admits(ctx, tools.workflows) {
+			if spec.audience.includes(group) && spec.availability.admits(ctx, tools.Capture.Workflows) {
 				offer(spec.tool)
 			}
 		}
@@ -365,7 +365,7 @@ func (r *Resolver) resolve(ctx context.Context, group tool.Group, retained *Reta
 		return manifestBuilder{}, fmt.Errorf("%w: the captured shell backend is unavailable", plugin.ErrStale)
 	}
 	if codingWorkspaceTools && (retained == nil || retained.ShellBackend != "") {
-		tools.shellBackend = r.shellBackend
+		tools.Capture.ShellBackend = r.shellBackend
 		tools.direct(r.shell...)
 	}
 	var engine extension.ContributionSource
@@ -382,7 +382,7 @@ func (r *Resolver) resolve(ctx context.Context, group tool.Group, retained *Reta
 	tools.direct(tools.script.Tool)
 	r.appendStatic(ctx, &tools, interactionTail, group)
 	if group == tool.GroupRoot {
-		if tools.workflows.CreateGoal {
+		if tools.Capture.Workflows.CreateGoal {
 			tools.direct(createGoal)
 		}
 		r.appendStatic(ctx, &tools, rootTail, group)
@@ -397,16 +397,16 @@ func (m *manifestBuilder) bindDiscovery() error {
 	if err := m.bindModelNames(); err != nil {
 		return err
 	}
-	if len(m.deferred) == 0 {
+	if len(m.Deferred) == 0 {
 		return nil
 	}
-	search, err := newDiscovery(m.deferred, m.skillDirectory)
+	search, err := newDiscovery(m.Deferred, m.skillDirectory)
 	if err != nil {
 		return fmt.Errorf("toolset: resolve search_tools: %w", err)
 	}
 	m.direct(search)
 	m.discovery = search
-	return nil
+	return m.err
 }
 
 func (r *Resolver) resolveSkillTools(ctx context.Context, cwd session.Workspace, retained *Retained, tools *manifestBuilder) error {
@@ -430,7 +430,7 @@ func (r *Resolver) resolveSkillTools(ctx context.Context, cwd session.Workspace,
 			tools.deferTools(described)
 		}
 	}
-	tools.skills = readers.Selection
+	tools.Capture.Skills = readers.Selection
 	tools.skillDirectory = skillDirectory(readers.Summaries)
 	return nil
 }

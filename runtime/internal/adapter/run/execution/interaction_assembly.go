@@ -5,9 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 
-	"github.com/Tangerg/flame/runtime/internal/adapter/toolset"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
@@ -16,9 +14,7 @@ import (
 	"github.com/Tangerg/scope/agent/interaction"
 	scoperun "github.com/Tangerg/scope/agent/run"
 	"github.com/Tangerg/scope/core/chat"
-	toolcontract "github.com/Tangerg/scope/core/tool"
 	otelagent "github.com/Tangerg/scope/otel/agent"
-	"github.com/samber/lo"
 )
 
 func (i *InteractionExecutor) StageRoot(
@@ -177,54 +173,6 @@ func (i *InteractionExecutor) interactionConfiguration(
 		return nil, fmt.Errorf("execution: encode interaction configuration identity: %w", err)
 	}
 	return configuration.JSON(), nil
-}
-
-func (i *InteractionExecutor) interactionToolConfiguration(manifest toolset.Manifest, observed map[tool.Identity]*observedInteractionTool) ([]byte, error) {
-	visible, err := toolConfigurations(manifest.Visible, observed)
-	if err != nil {
-		return nil, err
-	}
-	deferred, err := toolConfigurations(manifest.Deferred, observed)
-	if err != nil {
-		return nil, err
-	}
-	// Deferred authority is a set; discovery owns its presentation order.
-	// Reconnection order must not change a waiting execution's identity.
-	slices.SortFunc(deferred, func(a, b toolConfiguration) int {
-		return strings.Compare(a.Identity.Ref.String(), b.Identity.Ref.String())
-	})
-	releases := lo.Map(manifest.Plugins, func(release plugin.Dependency, _ int) string { return release.String() })
-	configuration, err := scoperun.EncodePayload(struct {
-		Plugins           []string                   `json:"plugins"`
-		ToolResultOffload *toolResultOffloadIdentity `json:"toolResultOffload,omitzero"`
-		VisibleTools      []toolConfiguration        `json:"visibleTools,omitempty"`
-		DeferredTools     []toolConfiguration        `json:"deferredTools,omitempty"`
-	}{releases, i.offload.identity(), visible, deferred})
-	if err != nil {
-		return nil, fmt.Errorf("encode interaction tool configuration identity: %w", err)
-	}
-	return configuration.JSON(), nil
-}
-
-type toolConfiguration struct {
-	Definition toolcontract.Definition `json:"definition"`
-	Identity   tool.Identity           `json:"identity"`
-}
-
-func toolConfigurations(tools []toolcontract.Tool, observed map[tool.Identity]*observedInteractionTool) ([]toolConfiguration, error) {
-	configurations := make([]toolConfiguration, 0, len(tools))
-	for _, executable := range tools {
-		identity, err := toolset.Identify(executable)
-		if err != nil {
-			return nil, err
-		}
-		owner := observed[identity]
-		if owner == nil {
-			return nil, fmt.Errorf("tool %s has no admitted contract", identity.Ref)
-		}
-		configurations = append(configurations, toolConfiguration{Definition: owner.Definition(), Identity: identity})
-	}
-	return configurations, nil
 }
 
 func (i *InteractionExecutor) discardInteraction(session *interactionSession) error {

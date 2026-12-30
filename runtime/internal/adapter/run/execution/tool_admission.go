@@ -20,10 +20,10 @@ type toolAdmission struct {
 func (o *observedInteractionTool) authorizationRequest(callID string, arguments tool.Arguments) ToolAuthorizationRequest {
 	definition := o.Definition()
 	return ToolAuthorizationRequest{
-		SessionID: o.start.SessionID, CallID: callID,
-		Tool: o.identity, Name: definition.Name, Title: definition.Title,
+		SessionID: o.session.start.SessionID, CallID: callID,
+		Tool: o.offer.Identity, Name: definition.Name, Title: definition.Title,
 		InputSchema: string(definition.InputSchema.JSON()), Arguments: arguments,
-		FileMutation: fileMutationScope(o.inner, arguments, o.start.Directory().Path()),
+		FileMutation: fileMutationScope(o.offer, arguments, o.session.start.Directory().Path()),
 	}
 }
 
@@ -40,7 +40,7 @@ func (o *observedInteractionTool) bindCall(arguments tool.Arguments, admission t
 
 func (o *observedInteractionTool) admit(ctx context.Context, callID string, arguments tool.Arguments, admission toolcontract.Admission) (toolAdmission, error) {
 	hook, err := o.hooks.beforeToolUse(ctx, toolHookInput{
-		ExecutionScope: o.start.ExecutionScope, ToolName: o.contract.Name(), Arguments: arguments,
+		ExecutionScope: o.session.start.ExecutionScope, ToolName: o.contract.Name(), Arguments: arguments,
 	})
 	if err != nil {
 		return toolAdmission{}, fmt.Errorf("run the hooks before it: %w", err)

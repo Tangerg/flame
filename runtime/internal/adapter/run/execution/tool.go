@@ -19,7 +19,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
-	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
@@ -28,14 +27,12 @@ import (
 )
 
 type observedInteractionTool struct {
-	identity      tool.Identity
-	inner         toolcontract.Tool
+	offer         *toolset.Offer
 	contract      toolcontract.Contract
 	session       *interactionSession
 	authorizer    interactionToolAuthorizer
 	hooks         *WorkingContextComposer
 	offloadPolicy toolResultOffloadPolicy
-	start         runs.RootExecutionStart
 	// scriptCatalog holds every Tool of the Run when this Tool is run_script.
 	scriptCatalog map[tool.Identity]*observedInteractionTool
 }
@@ -43,14 +40,14 @@ type observedInteractionTool struct {
 // keepsReceipts reports whether the source can still say how a call ended after
 // a restart.
 func (o *observedInteractionTool) keepsReceipts() bool {
-	return o.identity.Ref.Source().Kind() == tool.PluginKind
+	return o.offer.Identity.Ref.Source().Kind() == tool.PluginKind
 }
 
 func (o *observedInteractionTool) Definition() toolcontract.Definition {
 	return o.contract.Definition()
 }
 
-func (o *observedInteractionTool) Unwrap() toolcontract.Tool { return o.inner }
+func (o *observedInteractionTool) Unwrap() toolcontract.Tool { return o.offer }
 
 // Scope reads capabilities through Unwrap. An admitted call may pause for
 // approval or have its arguments rewritten, even if the inner tool is read-only.
@@ -151,9 +148,9 @@ func (o *observedInteractionTool) dispatched(ctx context.Context, bound toolcont
 }
 
 func (o *observedInteractionTool) callContext(ctx context.Context, call toolDispatch) context.Context {
-	ctx = executionctx.WithRun(runExecutionContext(ctx, o.start), call.runID)
+	ctx = executionctx.WithRun(runExecutionContext(ctx, o.session.start), call.runID)
 	ctx = operation.Adopt(ctx, call.id.String(), extension.Model, callerID("member", call.memberID))
-	return runinput.WithCapabilities(ctx, o.start.InterruptTypes)
+	return runinput.WithCapabilities(ctx, o.session.start.InterruptTypes)
 }
 
 // begin captures how the call enters the product, so its result finds the same
@@ -188,7 +185,7 @@ func (o *observedInteractionTool) capture(call toolDispatch, prepared preparedCa
 		MemberID: call.memberID, ProcessID: effect.Process,
 		Start: runs.ToolCallStarted{
 			CallID: call.id.String(), ModelCallSequence: call.invocation.ModelCallSequence(), ToolCallIndex: call.invocation.ToolCallIndex(),
-			SourceCallID: proposal.ID, Tool: o.identity, ToolName: proposal.Name, Title: o.Definition().Title,
+			SourceCallID: proposal.ID, Tool: o.offer.Identity, ToolName: proposal.Name, Title: o.Definition().Title,
 			Input: transcript.AdmittedInput(prepared.arguments), Effect: o.contract.Effect(),
 		},
 	}
@@ -224,7 +221,7 @@ func (o *observedInteractionTool) recoverableStart(ctx context.Context, start ru
 }
 
 func (o *observedInteractionTool) perform(ctx context.Context, call toolDispatch, item identity.ItemID, prepared preparedCall) (toolcontract.Result, error) {
-	if name, ok := o.identity.Ref.BuiltIn(); ok && name.ResultShape() == extension.ResultShapeCommand {
+	if name, ok := o.offer.Identity.Ref.BuiltIn(); ok && name.ResultShape() == extension.ResultShapeCommand {
 		ctx = executionctx.WithToolOutput(ctx, item, func(text string) bool {
 			return o.session.lifetime.offer(runs.ExecutorEvent{
 				MemberID: call.memberID, Payload: runs.ToolOutputDelta{CallID: call.id.String(), Text: text},
@@ -245,7 +242,7 @@ func (o *observedInteractionTool) run(ctx context.Context, admitted toolcontract
 	if err := ctx.Err(); err != nil {
 		return toolcontract.Result{}, neverRan(ctx, err)
 	}
-	result, err := o.inner.Call(ctx, admitted)
+	result, err := o.offer.Call(ctx, admitted)
 	if stopped := ctx.Err(); stopped != nil && errors.Is(err, stopped) && o.contract.Effect() == toolcontract.EffectSafe {
 		// A Tool that changes nothing left nothing else to report.
 		err = errors.New("the call was stopped before it returned a result")
@@ -292,7 +289,7 @@ func (o *observedInteractionTool) presentOutput(output toolcontract.Output, fail
 	projection := projectedToolResult{output: output, failure: failure}
 	if failure.Kind() != toolcontract.FailureKindRejected {
 		var err error
-		name, _ := o.identity.Ref.BuiltIn()
+		name, _ := o.offer.Identity.Ref.BuiltIn()
 		projection.output, projection.presentation.Offload, err = o.offloadPolicy.project(name, output)
 		if err != nil {
 			return projectedToolResult{}, err
@@ -302,7 +299,7 @@ func (o *observedInteractionTool) presentOutput(output toolcontract.Output, fail
 	if offload := projection.presentation.Offload; offload != nil && offload.Ref.ModelOnly {
 		recorded = output
 	}
-	result, err := toolset.Present(o.identity.Ref, recorded)
+	result, err := toolset.Present(o.offer.Identity.Ref, recorded)
 	if err != nil {
 		return projectedToolResult{}, err
 	}
@@ -329,12 +326,12 @@ func (o *observedInteractionTool) runAfterToolUseHook(
 	result, err := hookToolOutput(output)
 	if err == nil {
 		err = o.hooks.afterToolUse(hookCtx, toolHookInput{
-			ExecutionScope: o.start.ExecutionScope, ToolName: name, Arguments: arguments, Result: result, FailureKind: failureKind,
+			ExecutionScope: o.session.start.ExecutionScope, ToolName: name, Arguments: arguments, Result: result, FailureKind: failureKind,
 		})
 	}
 	if err != nil {
 		slog.ErrorContext(hookCtx, "execution: post-tool hook failed",
-			telemetry.SessionID(o.start.SessionID), telemetry.ToolName(name), telemetry.ToolCallID(callID.String()), telemetry.Error(err),
+			telemetry.SessionID(o.session.start.SessionID), telemetry.ToolName(name), telemetry.ToolCallID(callID.String()), telemetry.Error(err),
 		)
 	}
 }
@@ -345,65 +342,4 @@ func hookToolOutput(output toolcontract.Output) (string, error) {
 	}
 	encoded, err := json.Marshal(output)
 	return string(encoded), err
-}
-
-func wrapInteractionTools(
-	manifest toolset.Manifest,
-	session *interactionSession,
-	config InteractionExecutorConfig,
-	offloadPolicy toolResultOffloadPolicy,
-	start runs.RootExecutionStart,
-) (visible []toolcontract.Tool, deferred []toolcontract.Tool, owners map[tool.Identity]*observedInteractionTool, err error) {
-	wrapping := toolWrapping{
-		session: session, config: config, offloadPolicy: offloadPolicy, start: start,
-		owners: make(map[tool.Identity]*observedInteractionTool),
-	}
-	visible, err = wrapping.wrapAll(manifest.Visible)
-	if err != nil {
-		return nil, nil, nil, err
-	}
-	deferred, err = wrapping.wrapAll(manifest.Deferred)
-	return visible, deferred, wrapping.owners, err
-}
-
-type toolWrapping struct {
-	session       *interactionSession
-	config        InteractionExecutorConfig
-	offloadPolicy toolResultOffloadPolicy
-	start         runs.RootExecutionStart
-	owners        map[tool.Identity]*observedInteractionTool
-}
-
-func (w toolWrapping) wrapAll(values []toolcontract.Tool) ([]toolcontract.Tool, error) {
-	wrapped := make([]toolcontract.Tool, len(values))
-	for index, executable := range values {
-		observed, err := w.observe(executable)
-		if err != nil {
-			return nil, fmt.Errorf("interaction tool[%d]: %w", index, err)
-		}
-		w.owners[observed.identity] = observed
-		wrapped[index] = observed
-	}
-	return wrapped, nil
-}
-
-func (w toolWrapping) observe(executable toolcontract.Tool) (*observedInteractionTool, error) {
-	binding, err := toolcontract.Bind(executable)
-	if err != nil {
-		return nil, err
-	}
-	toolIdentity, err := toolset.Identify(executable)
-	if err != nil {
-		return nil, err
-	}
-	observed := &observedInteractionTool{
-		identity: toolIdentity, inner: executable, contract: binding.Contract(), session: w.session,
-		authorizer: w.config.ToolAuthorizer,
-		hooks:      w.config.WorkingContexts, offloadPolicy: w.offloadPolicy,
-		start: w.start,
-	}
-	if toolIdentity.Ref.IsBuiltIn(builtin.RunScript) {
-		observed.scriptCatalog = w.owners
-	}
-	return observed, nil
 }

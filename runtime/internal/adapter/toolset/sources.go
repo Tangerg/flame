@@ -66,22 +66,28 @@ func (r *Resolver) Offers(wanted tool.Identity) bool {
 // A waiting execution keeps the Tools that it was given, whatever the user has
 // turned off since.
 func (r *Resolver) resolveSourcedTools(ctx context.Context, retained *Retained, tools *manifestBuilder) error {
+	var offered []sourcedTool
+	var disabled map[tool.Ref]bool
+	var err error
 	if retained != nil {
-		given, err := r.restore(ctx, retained.Tools)
-		for _, executable := range given {
-			tools.deferred = append(tools.deferred, executable)
-		}
-		return err
+		offered, err = r.restore(ctx, retained.Tools)
+	} else {
+		disabled, err = r.disabledTools(ctx)
+		offered = r.offered()
 	}
-	disabled, err := r.disabledTools(ctx)
 	if err != nil {
 		return err
 	}
-	for _, executable := range r.offered() {
-		if disabled[executable.Identity().Ref] {
-			tools.disabled = append(tools.disabled, executable)
+	for _, executable := range offered {
+		identity := executable.Identity()
+		if err := identity.Validate(); err != nil {
+			return fmt.Errorf("toolset: invalid tool source: %w", err)
+		}
+		entry := &Offer{Tool: executable, Identity: identity, definition: executable.Definition()}
+		if disabled[identity.Ref] {
+			tools.disabled = append(tools.disabled, entry)
 		} else {
-			tools.deferred = append(tools.deferred, executable)
+			tools.Deferred = append(tools.Deferred, entry)
 		}
 	}
 	return nil

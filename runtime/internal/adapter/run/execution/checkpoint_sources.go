@@ -8,17 +8,12 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 )
 
-func (i *interactionSession) captureToolGroups() (map[tool.Group]toolset.Capture, error) {
-	deployments := i.state.deployments
-	captures := make(map[tool.Group]toolset.Capture, len(deployments.toolGroups))
-	for group, tools := range deployments.toolGroups {
-		capture, err := tools.manifest.Capture()
-		if err != nil {
-			return nil, fmt.Errorf("execution: capture %s tools: %w", group, err)
-		}
-		captures[group] = capture
+func (i *interactionDeploymentSet) captureToolGroups() map[tool.Group]toolset.Capture {
+	captures := make(map[tool.Group]toolset.Capture, len(i.toolGroups))
+	for group, tools := range i.toolGroups {
+		captures[group] = tools.manifest.Capture
 	}
-	return captures, nil
+	return captures
 }
 
 func validateCapturedToolGroups(groups map[tool.Group]toolset.Capture) error {

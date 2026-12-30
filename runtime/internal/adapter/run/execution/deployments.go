@@ -102,7 +102,7 @@ func (i *InteractionExecutor) buildInteractionDeployments(
 		if err != nil {
 			return nil, err
 		}
-		bound, err := i.bindInteractionToolGroup(manifest, session, start)
+		bound, err := i.bindInteractionToolGroup(manifest, session)
 		if err != nil {
 			return nil, errors.Join(fmt.Errorf("execution: bind interaction tool group %s: %w", group, err), manifest.Close())
 		}
@@ -237,5 +237,5 @@ func (i *InteractionExecutor) resolveInteractionManifest(
 	if err != nil {
 		return toolset.Manifest{}, fmt.Errorf("execution: resolve interaction %s tools: %w", group, err)
 	}
-	return manifest.Clone(), nil
+	return manifest, nil
 }
