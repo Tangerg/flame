@@ -1,5 +1,6 @@
 import { Dialog as BaseDialog } from "@base-ui/react/dialog";
 import { AlertDialog as BaseAlertDialog } from "@base-ui/react/alert-dialog";
+import { mergeProps } from "@base-ui/react/merge-props";
 import {
   Children,
   createContext,
@@ -10,9 +11,11 @@ import {
   useState,
   type ComponentProps,
   type ComponentPropsWithRef,
+  type CSSProperties,
   type ReactElement,
   type ReactNode,
   type RefObject,
+  type SyntheticEvent,
 } from "react";
 import { clsx } from "clsx";
 import { composeClassName } from "./class-name";
@@ -43,6 +46,7 @@ interface Dismissal {
 interface DialogContext {
   slots: Slots;
   placement?: Placement;
+  isHeld?: boolean;
   setDismissal(dismissal: Dismissal): void;
 }
 
@@ -226,14 +230,29 @@ function dialogComponent<Variants extends DialogVariants>(
     const parent = use(Context);
     const owner = use(ContentVisibilityContext);
     const slots = variants({ scroll, size } as Variants);
+    // A dialog opens in the middle. From the first press or key on its top edge stays
+    // where it is, so that content which comes and goes moves nothing above it.
+    const [room, setRoom] = useState<number>();
+    const isHeld = room !== undefined;
     const context = useMemo(
       () => ({
         ...parent,
         placement,
+        isHeld,
         slots: { ...parent.slots, ...pick(slots) },
       }),
-      [parent, placement, slots],
+      [parent, placement, isHeld, slots],
     );
+    function hold({ currentTarget }: SyntheticEvent) {
+      const dialog = currentTarget.querySelector(
+        `[data-slot="${block}-dialog"]`,
+      );
+      if (isHeld || !dialog) return;
+      const { marginTop, marginBottom } = getComputedStyle(dialog);
+      const above = parseFloat(marginTop);
+      // One that rests on the bottom edge grows upwards.
+      if (above - parseFloat(marginBottom) < 1) setRoom(above);
+    }
     return (
       <BaseDialog.Popup
         data-placement={placement}
@@ -251,11 +270,22 @@ function dialogComponent<Variants extends DialogVariants>(
                 )
         }
         className={composeClassName(
-          (state) => slots.container(state, placement),
+          (state) => slots.container(state, placement, isHeld),
           className,
         )}
-        // A second press while the dialog leaves must not send its command again.
-        render={(popup, state) => <div {...popup} inert={!state.open} />}
+        render={(popup, state) => (
+          <div
+            {...mergeProps<"div">(popup, {
+              onPointerDownCapture: hold,
+              onKeyDownCapture: hold,
+              style: {
+                "--dialog-room": isHeld && `${room}px`,
+              } as CSSProperties,
+            })}
+            // A second press while the dialog leaves must not send its command again.
+            inert={!state.open}
+          />
+        )}
       >
         <Context value={context}>{children}</Context>
       </BaseDialog.Popup>
@@ -269,14 +299,14 @@ function dialogComponent<Variants extends DialogVariants>(
   }
 
   function Dialog({ className, ...props }: ComponentPropsWithRef<"div">) {
-    const { slots, placement } = use(Context);
+    const { slots, placement, isHeld } = use(Context);
     return (
       <SurfaceContext value>
         <div
           data-placement={placement}
           data-slot={`${block}-dialog`}
           {...props}
-          className={clsx(slots.dialog(placement), className)}
+          className={clsx(slots.dialog(placement, isHeld), className)}
         />
       </SurfaceContext>
     );
