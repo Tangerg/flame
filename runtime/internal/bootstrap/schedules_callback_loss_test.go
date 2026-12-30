@@ -134,7 +134,7 @@ func TestSchedulesReconcilesLostCoreOpeningBeforePrivateAcknowledgement(t *testi
 	r.must(delivery.SessionsDelete, deletionRequest(t, r.api, current.SessionID), "retire-accepted-material")
 	r = reopenPluginRuntime(t, r, &cfg)
 	r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, true), fixtureCommandKey("reenable"))
-	r.awaitTool(installed.ID, "schedules_list")
+	awaitRecoveredScheduleRun(r, installed, accepted.RunID)
 	replay := readScheduleRun(r, request, fixtureCommandKey("lost-core"))
 	if replay.SessionId != current.SessionID || replay.RunId != accepted.RunID {
 		t.Fatalf("retired Core acceptance opened another Run: %+v", replay)
