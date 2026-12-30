@@ -93,18 +93,18 @@ func RollbackReceipt(content operation.ContentStore) sessions.RollbackReceiptEnc
 func encodeRollback(ctx context.Context, content operation.ContentStore, owner string, result sessions.RollbackResult, method *Method) ([]byte, error) {
 	out := &protocol.RollbackResult{Maintenance: presentMaintenance(result.Maintenance)}
 	if opening := result.Opening; opening != nil {
-		source := protocol.SessionKey{SessionID: out.Maintenance.SessionID, HistoryID: out.Maintenance.HistoryID}
+		scope := operation.ContentScope{Principal: owner, SessionID: out.Maintenance.SessionID, HistoryID: out.Maintenance.HistoryID}
 		now := time.Now().UTC().Truncate(time.Millisecond)
-		expires := now.Add(draftLifetime)
-		project := itemProjection{reference: func(ctx context.Context, _ protocol.SessionKey, _ string, _ int, data []byte, media, name string) (*protocol.Content, error) {
-			ref, err := publishFor(ctx, content, owner, source, protocol.ContentDraft, name, media, data, expires)
-			return &ref, err
+		files := stagedFiles{expires: now.Add(draftLifetime)}
+		project := itemProjection{reference: func(_ context.Context, _ protocol.SessionKey, _ string, _ int, data []byte, media, name string) (*protocol.Content, error) {
+			ref := files.add(protocol.ContentDraft, name, media, data)
+			return &ref, nil
 		}}
 		blocks, err := project.blocks(ctx, protocol.SessionKey{}, opening.ItemID.String(), opening.Body.Content)
 		if err != nil {
 			return nil, err
 		}
-		out.Draft = &protocol.RestoredDraft{ID: rand.Text(), RunID: opening.RootRunID.String(), OpeningItemID: opening.ItemID.String(), Blocks: blocks, ExpiresAt: expires}
+		out.Draft = &protocol.RestoredDraft{ID: rand.Text(), RunID: opening.RootRunID.String(), OpeningItemID: opening.ItemID.String(), Blocks: blocks, ExpiresAt: files.expires}
 		if err := method.Meta.ValidateResult(out); err != nil {
 			return nil, err
 		}
@@ -114,11 +114,8 @@ func encodeRollback(ctx context.Context, content operation.ContentStore, owner s
 		if err != nil {
 			return nil, err
 		}
-		if err := content.PublishContent(ctx, owner, operation.StagedContent{
-			SessionID: source.SessionID, HistoryID: source.HistoryID,
-			Ref: out.Draft.ID, Purpose: draftPurpose, MediaType: "application/json",
-			SHA256: protocol.ContentDigest(data), Data: data, ExpiresAt: expires,
-		}, now); err != nil {
+		draft := privateJSON(out.Draft.ID, draftPurpose, data, files.expires)
+		if err := content.PublishContent(ctx, scope, now, append(files.parts, draft)...); err != nil {
 			return nil, err
 		}
 		out.Draft.Blocks = nil

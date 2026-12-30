@@ -127,7 +127,7 @@ func (h *handler) ReadFile(ctx context.Context, in protocol.ReadFileRequest) (*p
 	}
 	out := protocol.FileRead{Path: read.Path, Version: read.Version, Bytes: strconv.FormatInt(read.Size, 10), Range: protocol.Range{Start: strconv.FormatInt(read.Start, 10), End: strconv.FormatInt(read.End, 10)}}
 	if in.Mode == protocol.ReadRaw {
-		file, err := h.publishContent(ctx, protocol.ContentFile, path.Base(read.Path), http.DetectContentType(read.Raw), read.Raw)
+		file, err := h.publishContent(ctx, protocol.SessionKey{}, protocol.ContentFile, path.Base(read.Path), http.DetectContentType(read.Raw), read.Raw)
 		if err != nil {
 			return nil, err
 		}

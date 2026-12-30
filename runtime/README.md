@@ -534,8 +534,9 @@ Pass `previews: false` to omit them.
 Mutable catalog cursors retain the first page's ordered range of IDs. Each
 continuation rechecks membership, visibility and current values. Follow
 `next` even on an empty page. IDs sort in ascending order unless the
-catalog has its own ordering. A trajectory
-cursor keeps the original evidence snapshot for its history.
+catalog has its own ordering. A trajectory cursor keeps the original evidence
+snapshot for its history. While the cursor is valid, clients can replay it
+after a Runtime restart or change the page size without shifting the next row.
 
 Omit unused IDs in catalog filters. An explicit empty resource ID is
 invalid and cannot remove a filter or broaden a subscription.

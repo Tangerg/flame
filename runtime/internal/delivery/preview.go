@@ -26,17 +26,18 @@ func samePreview(issued, given protocol.Preview) bool {
 }
 
 // The stored preparation is immutable, but its preconditions must be checked again.
-func (h *handler) issuePreview(ctx context.Context, method Name, source *protocol.SessionKey, value any) (protocol.Preview, error) {
+func (h *handler) issuePreview(ctx context.Context, method Name, source *protocol.SessionKey, value any, files ...operation.StagedContent) (protocol.Preview, error) {
 	data, err := json.Marshal(value, json.Deterministic(true))
 	if err != nil {
 		return protocol.Preview{}, err
 	}
 	now := time.Now().UTC().Truncate(time.Millisecond)
-	stored := operation.StagedContent{Ref: rand.Text(), Purpose: previewPurpose(method), MediaType: "application/json", SHA256: protocol.ContentDigest(data), Data: data, ExpiresAt: now.Add(previewLifetime)}
+	stored := privateJSON(rand.Text(), previewPurpose(method), data, now.Add(previewLifetime))
+	scope := operation.ContentScope{Principal: operation.ContentOwner(ctx)}
 	if source != nil {
-		stored.SessionID, stored.HistoryID = source.SessionID, source.HistoryID
+		scope.SessionID, scope.HistoryID = source.SessionID, source.HistoryID
 	}
-	if err := h.Store.PublishContent(ctx, operation.ContentOwner(ctx), stored, now); err != nil {
+	if err := h.Store.PublishContent(ctx, scope, now, append(files, stored)...); err != nil {
 		return protocol.Preview{}, err
 	}
 	return h.actions.preview(ctx, method, stored.Ref, stored.ExpiresAt, stored.SHA256), nil

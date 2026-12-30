@@ -4,7 +4,6 @@ import (
 	"context"
 	json "encoding/json/v2"
 	"errors"
-	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
@@ -100,7 +99,8 @@ func encodeFork(ctx context.Context, content operation.ContentStore, result sess
 	if err != nil {
 		return nil, err
 	}
-	mapping, err := publishFor(ctx, content, origin.Owner, protocol.SessionKey{SessionID: child.ID, HistoryID: child.HistoryID}, protocol.ContentResult, "identities.json", "application/json", data, time.Now().UTC().Add(operation.StagingLifetime))
+	scope := operation.ContentScope{Principal: origin.Owner, SessionID: child.ID, HistoryID: child.HistoryID}
+	mapping, err := publishFor(ctx, content, scope, protocol.ContentResult, "identities.json", "application/json", data)
 	if err != nil {
 		return nil, err
 	}

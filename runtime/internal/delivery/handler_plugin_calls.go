@@ -65,7 +65,7 @@ func (h *handler) GetPluginContract(ctx context.Context, in protocol.GetPluginCo
 		return nil, err
 	}
 	if len(body) > MaxRPCBodyBytes/2 {
-		content, err := h.publishContent(ctx, protocol.ContentContract, "signatures.json", "application/json", body)
+		content, err := h.publishContent(ctx, protocol.SessionKey{}, protocol.ContentContract, "signatures.json", "application/json", body)
 		if err != nil {
 			return nil, err
 		}
