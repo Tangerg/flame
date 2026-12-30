@@ -131,11 +131,25 @@ func TestQueuedUserInputsReachTheRootModelAfterRestart(t *testing.T) {
 			if failure := host.Endpoint().Invoke(ctx, delivery.RunsSteer, stale, runCommandOptions(host.Endpoint(), "previous-window-steering")).Failure; !errors.Is(failure, protocol.ErrConditionStale) {
 				t.Fatalf("previous steer condition crossed a response: %v", failure)
 			}
-			if failure := host.Endpoint().Invoke(ctx, delivery.RunsSteer, late, runCommandOptions(host.Endpoint(), "late-steer-after-response")).Failure; failure != nil {
-				t.Fatal(failure)
+			admitted := host.Endpoint().Invoke(ctx, delivery.RunsSteer, late, runCommandOptions(host.Endpoint(), "late-steer-after-response"))
+			if admitted.Failure != nil {
+				t.Fatal(admitted.Failure)
 			}
-			close(releaseDispatch)
-			watch := &sessionObservation{view: view, changes: changes, cancel: cancel, rootID: started.RunID}
+			// The watch must keep tracking the earlier answers across an unrelated change.
+			lateID := admitted.Value.(*protocol.Delivery).UserItemID
+			watch := &sessionObservation{view: view, cancel: cancel, rootID: started.RunID}
+			watch.changes = func(yield func(protocol.SessionEvent, error) bool) {
+				for event, err := range changes {
+					if change := event.Change; change != nil && slices.ContainsFunc(change.Inputs, func(input protocol.InputRecord) bool {
+						return input.Delivery.UserItemID == lateID && input.Delivery.Disposition == protocol.InputPending
+					}) {
+						close(releaseDispatch)
+					}
+					if !yield(event, err) {
+						return
+					}
+				}
+			}
 			checkAnswers(awaitBoundary(t, watch, "observation of earlier inputs"), protocol.ObservationIncluded)
 		}
 		awaitBoundary(t, resumed, "answered question")
