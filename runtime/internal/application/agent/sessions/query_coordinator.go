@@ -103,12 +103,55 @@ func NewQueryCoordinator(deps QueryDependencies) (*QueryCoordinator, error) {
 	}, nil
 }
 
-func (c *QueryCoordinator) Run(ctx context.Context, runID identity.RunID) (run.Run, error) {
+func (c *QueryCoordinator) checkHistory(ctx context.Context, id identity.SessionID, history string) error {
+	current, err := c.sessions.HistoryID(ctx, id)
+	if err != nil {
+		return err
+	}
+	if current != history {
+		return ErrHistoryChanged
+	}
+	return nil
+}
+
+// A list may start without a history. Bind its cursor to the one it reads.
+func (c *QueryCoordinator) bindPageHistory(ctx context.Context, id identity.SessionID, history *string) error {
+	if id.IsZero() {
+		return nil
+	}
+	if *history != "" {
+		return c.checkHistory(ctx, id, *history)
+	}
+	current, err := c.sessions.HistoryID(ctx, id)
+	if err != nil {
+		return err
+	}
+	*history = current
+	return nil
+}
+
+func (c *QueryCoordinator) Run(ctx context.Context, runID identity.RunID, sessionID identity.SessionID, historyID string) (run.Run, error) {
+	var value run.Run
+	err := c.readSnapshot(ctx, func(ctx context.Context) error {
+		work, err := c.runInSession(ctx, runID, sessionID)
+		if err != nil {
+			return err
+		}
+		if err := c.checkHistory(ctx, sessionID, historyID); err != nil {
+			return err
+		}
+		value = work
+		return nil
+	})
+	return value, err
+}
+
+func (c *QueryCoordinator) runInSession(ctx context.Context, runID identity.RunID, sessionID identity.SessionID) (run.Run, error) {
 	value, found, err := c.runs.Run(ctx, runID)
 	switch {
 	case err != nil:
 		return run.Run{}, err
-	case !found:
+	case !found || value.SessionID() != sessionID:
 		return run.Run{}, runs.ErrNotFound
 	}
 	return value, nil
@@ -174,15 +217,8 @@ func (c *QueryCoordinator) ListRunPage(ctx context.Context, filter RunPageFilter
 	}
 	var result pagination.Page[RunRecord]
 	err := c.readSnapshot(ctx, func(ctx context.Context) error {
-		if !filter.SessionID.IsZero() {
-			current, err := c.sessions.HistoryID(ctx, filter.SessionID)
-			if err != nil {
-				return err
-			}
-			if filter.HistoryID != "" && current != filter.HistoryID {
-				return ErrHistoryChanged
-			}
-			filter.HistoryID = current
+		if err := c.bindPageHistory(ctx, filter.SessionID, &filter.HistoryID); err != nil {
+			return err
 		}
 		filters := []string{filter.SessionID.String(), filter.HistoryID, filter.RootRunID.String(), filter.ParentRunID.String(), statusFilter(filter.Statuses), strconv.FormatBool(filter.IncludeChildren)}
 		before, err := runPageAnchor(cursor, runPageNamespace, filters)

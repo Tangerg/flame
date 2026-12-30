@@ -15,6 +15,8 @@ import (
 
 func wireRunAccessError(err error) error {
 	switch {
+	case errors.Is(err, sessions.ErrHistoryChanged):
+		return protocol.ErrHistoryChanged
 	case errors.Is(err, runs.ErrNotFound):
 		return protocol.ErrNotFound
 	default:
@@ -32,9 +34,6 @@ func (h *handler) GetRun(ctx context.Context, in protocol.GetRunRequest) (*proto
 		return nil, err
 	}
 	detail, err := h.Queries.RunDetail(ctx, runID, sessionID, in.HistoryID)
-	if errors.Is(err, sessions.ErrHistoryChanged) {
-		return nil, protocol.ErrHistoryChanged
-	}
 	if err != nil {
 		return nil, wireRunAccessError(err)
 	}

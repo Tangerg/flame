@@ -7,7 +7,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/identity"
@@ -112,17 +111,6 @@ func (c *QueryCoordinator) Item(ctx context.Context, id identity.SessionID, hist
 	return item, found, err
 }
 
-func (c *QueryCoordinator) checkHistory(ctx context.Context, id identity.SessionID, history string) error {
-	current, err := c.sessions.HistoryID(ctx, id)
-	if err != nil {
-		return err
-	}
-	if current != history {
-		return ErrHistoryChanged
-	}
-	return nil
-}
-
 func (c *QueryCoordinator) History(ctx context.Context, filter ItemFilter, cursor string, limit int, consume ItemConsumer) (HistoryPage, error) {
 	var page HistoryPage
 	err := c.itemScope(ctx, filter, func(ctx context.Context, filter ItemFilter) error {
@@ -175,23 +163,12 @@ func (c *QueryCoordinator) Items(ctx context.Context, filter ItemFilter, cursor 
 
 func (c *QueryCoordinator) itemScope(ctx context.Context, filter ItemFilter, read func(context.Context, ItemFilter) error) error {
 	return c.readSnapshot(ctx, func(ctx context.Context) error {
-		if !filter.SessionID.IsZero() {
-			current, err := c.sessions.HistoryID(ctx, filter.SessionID)
-			if err != nil {
-				return err
-			}
-			if filter.HistoryID != "" && current != filter.HistoryID {
-				return ErrHistoryChanged
-			}
-			filter.HistoryID = current
+		if err := c.bindPageHistory(ctx, filter.SessionID, &filter.HistoryID); err != nil {
+			return err
 		}
 		if !filter.RunID.IsZero() {
-			value, err := c.Run(ctx, filter.RunID)
-			if err != nil {
+			if _, err := c.runInSession(ctx, filter.RunID, filter.SessionID); err != nil {
 				return err
-			}
-			if value.SessionID() != filter.SessionID {
-				return runs.ErrNotFound
 			}
 		}
 		return read(ctx, filter)

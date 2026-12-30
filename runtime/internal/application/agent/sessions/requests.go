@@ -113,15 +113,8 @@ func (c *QueryCoordinator) requestSets(ctx context.Context, sources []RequestSou
 func (c *QueryCoordinator) Requests(ctx context.Context, filter RequestFilter, cursor string, size int) (pagination.Page[RequestRow], error) {
 	var result pagination.Page[RequestRow]
 	err := c.readSnapshot(ctx, func(ctx context.Context) error {
-		if !filter.SessionID.IsZero() {
-			history, err := c.sessions.HistoryID(ctx, filter.SessionID)
-			if err != nil {
-				return err
-			}
-			if filter.HistoryID != "" && history != filter.HistoryID {
-				return ErrHistoryChanged
-			}
-			filter.HistoryID = history
+		if err := c.bindPageHistory(ctx, filter.SessionID, &filter.HistoryID); err != nil {
+			return err
 		}
 		if err := c.requireRoot(ctx, filter.RootRunID); err != nil {
 			return err
