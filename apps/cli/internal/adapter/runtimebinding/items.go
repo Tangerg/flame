@@ -23,6 +23,7 @@ func (c *Connection) ReadRunTranscript(ctx context.Context, key protocol.Session
 	request := protocol.ListItemsRequest{
 		SessionKey: key, RunID: runID,
 		IncludeChildren: new(false),
+		PageQuery:       protocol.PageQuery{Limit: &c.discovery.Limits.PageSize},
 		Order:           protocol.ItemOrderAsc,
 	}
 	var blocks []conversation.Block
@@ -52,7 +53,7 @@ func (c *Connection) ReadRunTranscript(ctx context.Context, key protocol.Session
 func (c *Connection) ReadOpeningPrompts(ctx context.Context, key protocol.SessionKey) (conversation.OpeningPrompts, error) {
 	request := protocol.ListItemsRequest{
 		SessionKey: key, IncludeChildren: new(false), Kind: []protocol.ItemKind{protocol.ItemUser},
-		PageQuery: protocol.PageQuery{Limit: new(conversation.MaximumPageRows)}, Order: protocol.ItemOrderDesc,
+		PageQuery: protocol.PageQuery{Limit: &c.discovery.Limits.PageSize}, Order: protocol.ItemOrderDesc,
 	}
 	prompts := make(conversation.OpeningPrompts)
 	for page, err := range c.itemPages(ctx, request) {

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
@@ -32,14 +33,14 @@ type createWrite struct {
 }
 
 func (w *TaskWorktrees) PrepareCreate(ctx context.Context, source session.Workspace, base, setup string) ([]byte, error) {
-	common, err := w.taskRepository(ctx, source)
+	tree, err := w.taskRepository(ctx, source)
 	if err != nil {
 		return nil, err
 	}
 	if setup != "" && !sandbox.Available() {
 		return nil, workspace.ErrSetupForbidden
 	}
-	commit, err := w.git.value(ctx, source.Path(), "rev-parse", "--verify", "--end-of-options", base+"^{commit}")
+	commit, err := w.git.Output(ctx, tree.Root, "rev-parse", "--verify", "--end-of-options", base+"^{commit}")
 	if err != nil {
 		return nil, errors.Join(workspace.ErrTaskWorktreeInput, err)
 	}
@@ -48,7 +49,8 @@ func (w *TaskWorktrees) PrepareCreate(ctx context.Context, source session.Worksp
 		return nil, err
 	}
 	return encodeTaskPlan(writeCreate, createWrite{
-		SourceID: source.ID(), Checkout: w.checkoutPath(id), Source: source.Path(), Repository: common, Base: commit,
+		SourceID: source.ID(), Source: source.Path(), Checkout: w.checkoutPath(id),
+		Repository: tree.CommonDir, Base: strings.TrimSuffix(string(commit), "\n"),
 		Setup: setup, ToolDirs: w.toolDirs,
 	})
 }

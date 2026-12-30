@@ -8,12 +8,12 @@ import {
   crashAfterGit,
   crashAt,
   gitIn,
-  holdGitWrite,
+  holdGitStep,
   taskKey,
   taskOpening,
   writerFates,
 } from "./gitCrash";
-import { defaultTestDeadlineMilliseconds } from "./observation";
+import { defaultTestDeadlineMilliseconds, processStartupMilliseconds, within } from "./observation";
 
 const file = "tracked.txt";
 
@@ -26,7 +26,7 @@ async function openTask(fixture: ReturnType<typeof useRuntimeFixture>, name: str
   await git("add", "--", file);
   await git("commit", "--quiet", "-m", "baseline");
   const task = await fixture.client.tasks.create(await taskOpening(fixture, source));
-  return { git, task, path: await fixture.workspacePath(task.workspaceId) };
+  return { git, task, source, path: await fixture.workspacePath(task.workspaceId) };
 }
 
 const operations = (["apply", "release"] as const).flatMap((operation) =>
@@ -94,6 +94,62 @@ describe.each(operations)(
   },
 );
 
+describe("worktree handoff after the writer exits", () => {
+  const fixture = useRuntimeFixture("index-change", { packages: [] });
+
+  it(
+    "rejects a handoff when new work is staged during recovery",
+    async () => {
+      const { git, task, path, source } = await openTask(fixture, "source");
+      const proposed = "approved for handoff\n";
+      await writeFile(join(path, file), proposed);
+      const { preview, digest } = await fixture.client.tasks.previewHandoff(taskKey(task));
+      const commandKey = crypto.randomUUID();
+      const call = () =>
+        fixture
+          .postRPC(
+            "tasks.handoff",
+            { preview, digest },
+            {
+              commandKey,
+              [HTTP_HEADERS.scope]: fixture.discovery.scope,
+            },
+          )
+          .then((response) => response.json());
+      const apply = await holdGitStep(fixture, "apply", "before");
+      try {
+        await crashAt(fixture, apply, "dies", call);
+      } finally {
+        await apply.abandon();
+      }
+      // Only the index holds the approved patch. Staging the new work later
+      // makes the files match the index, but the approved tree never held both.
+      const blob = (await git("hash-object", "-w", join(path, file))).stdout.trim();
+      await git("update-index", "--cacheinfo", "100644", blob, file);
+
+      const edited = "new work before recovery\n";
+      await writeFile(join(source, file), edited);
+      const comparison = await holdGitStep(fixture, "compare-index", "after");
+      const restarting = fixture.startRuntimeProcess();
+      try {
+        await within(comparison.entered, "the index comparison");
+        await git("add", "--", file);
+      } finally {
+        await comparison.resume();
+        await restarting;
+      }
+      const receipt = await call();
+      expect((await git("show", `:${file}`)).stdout).toBe(edited);
+      await expect(readFile(join(source, file), "utf8")).resolves.toBe(edited);
+      expect(receipt).toMatchObject({
+        result: { state: "failed", failure: { code: "workspace_changed", recorded: true } },
+      });
+      await expect(call()).resolves.toEqual(receipt);
+    },
+    processStartupMilliseconds,
+  );
+});
+
 describe("Git worktree removal that stopped halfway", () => {
   const fixture = useRuntimeFixture("git-half-removed", { packages: [] });
 
@@ -107,7 +163,7 @@ describe("Git worktree removal that stopped halfway", () => {
           [HTTP_HEADERS.scope]: fixture.discovery.scope,
         })
         .then((response) => response.json());
-    const boundary = await holdGitWrite(fixture, "remove", "before");
+    const boundary = await holdGitStep(fixture, "remove", "before");
     try {
       await crashAt(fixture, boundary, "dies", call, async () => {
         await rm(join(path, file));

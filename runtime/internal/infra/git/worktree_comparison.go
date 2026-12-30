@@ -20,6 +20,23 @@ var ErrUnpatchablePath = errors.New("git: path cannot be represented in a patch"
 
 const maxUntrackedDiffPaths = 10_000
 
+// MatchesTree checks the index and the tracked files against a single index
+// snapshot. A concurrent git add must not let the files match a different index.
+func (w Workspace) MatchesTree(ctx context.Context, dir, tree string) (bool, error) {
+	const different = 1
+	result, err := w.Command.ObserveWorktree(ctx, dir, func(query process.WorktreeQuery) (process.Result, error) {
+		index, err := query(nil, "diff", "--quiet", "--cached", tree, "--")
+		if err != nil || index.ExitCode != 0 {
+			return index, err
+		}
+		return query(nil, "diff", "--quiet", "--")
+	})
+	if _, err := readCommandOutput([]string{"diff"}, result, err, different); err != nil {
+		return false, err
+	}
+	return result.ExitCode == 0, nil
+}
+
 func (w Workspace) WorktreePatch(ctx context.Context, dir, revision string, maxBytes int) (Patch, error) {
 	args := []string{"-c", "diff." + lfsDriver + ".binary=true", "diff", "--no-ext-diff", "--no-textconv", "--no-color"}
 	args = append(args, changeSummaryFlags()...)

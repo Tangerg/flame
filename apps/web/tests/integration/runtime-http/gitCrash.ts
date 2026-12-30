@@ -34,7 +34,7 @@ function shellWord(value: string) {
   return `'${value.replaceAll("'", "'\\''")}'`;
 }
 
-type GitWrite = "add" | "apply" | "remove" | "read-tree";
+type GitStep = "add" | "apply" | "remove" | "read-tree" | "compare-index";
 
 async function interceptWriter(
   fixture: ReturnType<typeof useRuntimeFixture>,
@@ -101,15 +101,14 @@ export function holdTaskWriter(fixture: ReturnType<typeof useRuntimeFixture>) {
   return interceptWriter(fixture, (_native, pause) => `${pause("$$")}\nexec "$0" "$@"`);
 }
 
-export function holdGitWrite(
+export function holdGitStep(
   fixture: ReturnType<typeof useRuntimeFixture>,
-  command: GitWrite,
+  command: GitStep,
   phase: "before" | "after",
 ) {
   return interceptWriter(fixture, async (native, pause) => {
     const control = join(fixture.root, `${command}-git`);
     await mkdir(control, { recursive: true });
-    const git = (await exec("/bin/sh", ["-c", "command -v git"])).stdout.trim();
     const intercepted = join(control, "git");
     const held = pause("$PPID");
     await writeFile(
@@ -122,18 +121,19 @@ for argument do
     add) if [ "$previous" = worktree ]; then selected=add; fi ;;
     apply) selected=apply ;;
     remove) if [ "$previous" = worktree ]; then selected=remove; fi ;;
+    --cached) if [ "$previous" = --quiet ]; then selected=compare-index; fi ;;
     --reset) if [ "$previous" = read-tree ]; then selected=read-tree; fi ;;
   esac
   previous=$argument
 done
 if [ "$selected" != ${shellWord(command)} ]; then
-  exec ${shellWord(git)} "$@"
+  exec "$writer_git" "$@"
 fi
-${phase === "before" ? `${held}\nexec ${shellWord(git)} "$@"` : `${shellWord(git)} "$@" || exit\n${held}`}
+${phase === "before" ? `${held}\nexec "$writer_git" "$@"` : `"$writer_git" "$@" || exit\n${held}`}
 `,
       { mode: 0o700 },
     );
-    return `exec ${shellWord(native)} "$1" ${shellWord(intercepted)}`;
+    return `export writer_git="$2"\nexec ${shellWord(native)} "$1" ${shellWord(intercepted)}`;
   });
 }
 
@@ -175,13 +175,13 @@ export async function crashAt(
 
 export async function crashAfterGit(
   fixture: ReturnType<typeof useRuntimeFixture>,
-  command: GitWrite,
+  command: GitStep,
   fate: WriterFate,
   invoke: () => Promise<unknown>,
   observeWrite: () => Promise<void>,
   afterExit?: () => Promise<void>,
 ) {
-  const boundary = await holdGitWrite(fixture, command, "after");
+  const boundary = await holdGitStep(fixture, command, "after");
   try {
     await crashAt(fixture, boundary, fate, invoke, observeWrite);
     await afterExit?.();

@@ -150,7 +150,10 @@ export class ComponentModules {
   });
   readonly #openClient: OpenBrowserRealmClient;
   readonly #wrap: (children: ReactNode) => ReactNode;
-  #attachedGeneration?: RuntimeConnectionGeneration;
+  #connection?: {
+    readonly generation: RuntimeConnectionGeneration;
+    readonly ready: Promise<void>;
+  };
   #rpc?: RealmRPC;
   #line?: RuntimeLine;
   #host: RuntimeConnectionGeneration | null = null;
@@ -161,7 +164,6 @@ export class ComponentModules {
   readonly #sealKey = crypto.randomUUID();
   readonly #executions = new WeakMap<PlannedUnit, { executionId: string; componentId: string }>();
   #runtime?: RealmSession;
-  #connection?: Promise<void>;
   #retiring?: Promise<void>;
   #left?: Promise<void>;
   #phase: DocumentPhase = "active";
@@ -216,26 +218,12 @@ export class ComponentModules {
     );
   }
 
-  // What is opened while the Runtime is away waits for it to come back.
-  async #connected(
-    process: RuntimeProcess,
-    signal: AbortSignal,
-  ): Promise<RuntimeConnectionGeneration> {
-    while (this.#host?.process !== process) {
-      await settleBeforeAbort(this.#arrival.promise, signal);
-      signal.throwIfAborted();
-    }
-    return this.#host;
-  }
-
   // What fails while its connection goes says nothing about the component.
-  async #lineWentDown(generation: RuntimeConnectionGeneration): Promise<boolean> {
-    if (this.#host === generation) {
-      await this.#rpc?.client.runtime.describe().catch((error: unknown) => {
-        if (error instanceof RpcConnectionError) this.#line?.reportConnectionLoss(generation);
-      });
-    }
-    return this.#host !== generation;
+  async #checkLine(generation: RuntimeConnectionGeneration): Promise<void> {
+    if (this.#host !== generation || this.#rpc?.generation !== generation) return;
+    await this.#rpc.client.runtime.describe().catch((error: unknown) => {
+      if (error instanceof RpcConnectionError) this.#line?.reportConnectionLoss(generation);
+    });
   }
 
   readonly reloadRequired = (): boolean => this.#phase !== "active" || this.#storeChanged();
@@ -264,138 +252,128 @@ export class ComponentModules {
 
   async #connect(generation: RuntimeConnectionGeneration): Promise<void> {
     this.#bootstrap.assertOpen();
-    // Its failure goes to whoever asked for it.
-    if (this.#connection) await this.#connection.catch(() => {});
-    const preceding = this.#rpc;
-    if (
-      preceding &&
-      preceding.generation.process.storeNamespace !== generation.process.storeNamespace
-    ) {
+    const previous = this.#connection;
+    if (previous?.generation === generation) return previous.ready;
+    const ready = this.#bootstrap
+      .run(async (signal) => {
+        // Wait for the old channel to settle. Its failure belongs to its own callers.
+        await previous?.ready.catch(() => {});
+        if (this.#host !== generation || this.#ended) return;
+        if (this.#phase === "retiring" && !this.#session) return;
+        await this.#attach(generation, signal);
+      })
+      .catch(async (error: unknown) => {
+        if (this.#session && isErrorType(error, "realm_invalid")) {
+          this.#endWithoutProof();
+          return;
+        }
+        await this.#checkLine(generation);
+        if (this.#host !== generation) return;
+        this.#connection = undefined;
+        throw error;
+      });
+    this.#connection = { generation, ready };
+    return ready;
+  }
+
+  async #attach(generation: RuntimeConnectionGeneration, signal: AbortSignal): Promise<void> {
+    if (this.#storeChanged()) {
       throw new RealmError(
         "reload_required",
         "an evaluated browser Realm belongs to its original Runtime store",
       );
     }
-    if (this.#phase === "retiring" && !this.#session) {
-      throw new RealmError("closed", "this document is retiring its browser Realm");
+    const preceding = this.#rpc;
+    let rpc = preceding;
+    if (!rpc || rpc.generation !== generation) {
+      const client = await this.#openClient(generation);
+      const lifetime = this.#bootstrap.branch("realm-rpc");
+      lifetime.cleanup(() => client.close());
+      rpc = { generation, client, lifetime };
+      this.#rpc = rpc;
+      if (preceding) {
+        const outcome = await preceding.lifetime.close();
+        if (outcome.status !== "released") {
+          throw new RealmError("close_unconfirmed", "previous browser Realm RPC has not released");
+        }
+      }
     }
-    if (this.#attachedGeneration === generation || this.#ended) return;
-    this.#connection = this.#bootstrap
-      .run(async (signal) => {
-        let rpc = preceding;
-        if (!rpc || rpc.generation !== generation) {
-          const client = await this.#openClient(generation);
-          const lifetime = this.#bootstrap.branch("realm-rpc");
-          lifetime.cleanup(() => client.close());
-          rpc = { generation, client, lifetime };
-          this.#rpc = rpc;
-          this.#attachedGeneration = undefined;
-          if (preceding) {
-            const outcome = await preceding.lifetime.close();
-            if (outcome.status !== "released") {
-              throw new RealmError(
-                "close_unconfirmed",
-                "previous browser Realm RPC has not released",
-              );
+    const { realm, transport } = await this.#openRealm(rpc, signal);
+    if (!this.#runtime) {
+      this.#runtime = this.#startRealm(realm, transport);
+      return;
+    }
+    await this.#runtime.reconnect(transport);
+    if (this.#runtime.connection === "cleanupOnly" && this.#phase === "active") {
+      this.#changePhase("reloadRequired");
+    }
+  }
+
+  #startRealm(realm: RealmOpened["realm"], transport: RealmTransport): RealmSession {
+    const contract = new Service<SourceComponent>(realm.componentContract);
+    return connectRealm({
+      transport,
+      modules: (unit, signal) => this.#openArtifact(unit, signal),
+      preparationCapacity: realm.preparationCapacity,
+      onError: this.report,
+      seal: () => this.#seal(),
+      resume: async () => (await this.#openRealm(this.#rpc!)).transport,
+      load: async (plan, owner, modules) => {
+        const { unit } = plan;
+        assertComponentPlan(unit, contract.ref);
+        if (!HTMLScriptElement.supports("importmap")) {
+          throw new RealmError(
+            "unavailable",
+            "this client cannot share installed component modules",
+          );
+        }
+        const configuration = componentConfiguration(unit.configurationJson);
+        this.#executions.set(unit, {
+          executionId: plan.executionId,
+          componentId: configuration.componentId,
+        });
+        const timing = componentTiming();
+        const exports = await modules
+          .evaluate(plan, owner)
+          .finally(() => this.#executions.delete(unit))
+          .catch((error: unknown) => {
+            if (
+              error instanceof RealmError &&
+              error.code === "reload_required" &&
+              this.#phase === "active"
+            ) {
+              this.#changePhase("reloadRequired");
             }
-          }
-        }
-        const opened = await this.#openRealm(rpc, signal);
-        const transport = this.#transport(opened, generation);
-        this.#session = opened;
-        const session = opened.realm;
-        if (this.#runtime) {
-          await this.#runtime.reconnect(transport);
-          if (this.#runtime.connection === "cleanupOnly" && this.#phase === "active") {
-            this.#changePhase("reloadRequired");
-          }
-        } else {
-          const contract = new Service<SourceComponent>(session.componentContract);
-          this.#runtime = connectRealm({
-            transport,
-            modules: (unit, signal) => this.#openArtifact(unit, signal),
-            preparationCapacity: session.preparationCapacity,
-            onError: this.report,
-            seal: () => this.#seal(),
-            resume: async () => {
-              const rpc = this.#rpc!;
-              if (this.#addressDisplaced(rpc.generation)) {
-                throw new RealmError("unavailable", "the original Runtime store is unavailable");
-              }
-              const resumed = await this.#openRealm(rpc);
-              this.#session = resumed;
-              return this.#transport(resumed, rpc.generation);
-            },
-            load: async (plan, owner, modules) => {
-              const { unit } = plan;
-              assertComponentPlan(unit, contract.ref);
-              if (!HTMLScriptElement.supports("importmap")) {
-                throw new RealmError(
-                  "unavailable",
-                  "this client cannot share installed component modules",
-                );
-              }
-              const configuration = componentConfiguration(unit.configurationJson);
-              this.#executions.set(unit, {
-                executionId: plan.executionId,
-                componentId: configuration.componentId,
-              });
-              const timing = componentTiming();
-              const exports = await modules
-                .evaluate(plan, owner)
-                .finally(() => this.#executions.delete(unit))
-                .catch((error: unknown) => {
-                  if (
-                    error instanceof RealmError &&
-                    error.code === "reload_required" &&
-                    this.#phase === "active"
-                  ) {
-                    this.#changePhase("reloadRequired");
-                  }
-                  throw error;
-                });
-              timing?.("module");
-              const component = exports[configuration.export];
-              if (
-                !component ||
-                (typeof component !== "function" && typeof component !== "object")
-              ) {
-                throw new RealmError(
-                  "contract_mismatch",
-                  "declared React component export is unavailable",
-                );
-              }
-              const view: SourceComponent = ({ instantiate, ...props }) => {
-                const Entry = isComponentDefinition(component)
-                  ? instantiate(component, owner.signal)
-                  : component;
-                return createElement(Entry as ComponentType<typeof props>, props);
-              };
-              return defineUnit({
-                id: unit.source.unitId,
-                imports: {},
-                exports: { [componentExport]: contract },
-                setup: () => ({ [componentExport]: view }),
-              });
-            },
-            remote: () => {
-              throw new RealmError(
-                "contract_mismatch",
-                "Flame component authoring declares no portable setup imports",
-              );
-            },
+            throw error;
           });
+        timing?.("module");
+        const component = exports[configuration.export];
+        if (!component || (typeof component !== "function" && typeof component !== "object")) {
+          throw new RealmError(
+            "contract_mismatch",
+            "declared React component export is unavailable",
+          );
         }
-        this.#attachedGeneration = generation;
-      })
-      .catch((error: unknown) => {
-        if (!this.#session || !isErrorType(error, "realm_invalid")) throw error;
-        this.#endWithoutProof();
-      })
-      .finally(() => {
-        this.#connection = undefined;
-      });
-    await this.#connection;
+        const view: SourceComponent = ({ instantiate, ...props }) => {
+          const Entry = isComponentDefinition(component)
+            ? instantiate(component, owner.signal)
+            : component;
+          return createElement(Entry as ComponentType<typeof props>, props);
+        };
+        return defineUnit({
+          id: unit.source.unitId,
+          imports: {},
+          exports: { [componentExport]: contract },
+          setup: () => ({ [componentExport]: view }),
+        });
+      },
+      remote: () => {
+        throw new RealmError(
+          "contract_mismatch",
+          "Flame component authoring declares no portable setup imports",
+        );
+      },
+    });
   }
 
   // A window that slept while the Runtime stopped was settled without its answer.
@@ -405,15 +383,21 @@ export class ComponentModules {
     if (this.#phase === "active") this.#changePhase("reloadRequired");
   }
 
-  #openRealm(rpc: RealmRPC, signal?: AbortSignal): Promise<RealmOpened> {
+  async #openRealm(rpc: RealmRPC, signal?: AbortSignal) {
+    if (this.#addressDisplaced(rpc.generation)) {
+      throw new RealmError("unavailable", "the original Runtime store is unavailable");
+    }
     const resumeRealmId = this.#session?.realm.id;
-    return rpc.client.host.openRealm(
+    const opened = await rpc.client.host.openRealm(
       { resumeToken: this.#opening.resumeToken, ...(resumeRealmId ? { resumeRealmId } : {}) },
       {
         idempotencyKey: resumeRealmId ? crypto.randomUUID() : this.#opening.idempotencyKey,
         signal,
       },
     );
+    const transport = this.#transport(opened, rpc.generation);
+    this.#session = opened;
+    return { realm: opened.realm, transport };
   }
 
   #transport(
@@ -533,32 +517,39 @@ export class ComponentModules {
     ): Promise<ComponentAcquisition> => {
       const owners = AbortSignal.any([mountSignal, context.signal, scope.lifetime.signal]);
       for (;;) {
-        const generation = await this.#connected(process, owners);
+        owners.throwIfAborted();
+        const generation = this.#host;
+        if (generation?.process !== process) {
+          await settleBeforeAbort(this.#arrival.promise, owners);
+          continue;
+        }
+        const timing = componentTiming();
+        await this.#connect(generation);
+        timing?.("connect");
+        if (this.#host !== generation) continue;
+        owners.throwIfAborted();
+        if (this.#phase !== "active") {
+          throw new RealmError(
+            "reload_required",
+            "the previous browser authority requires a controlled Realm reload",
+          );
+        }
         try {
-          return await acquireOver(generation, owners, context, mountSignal, parent);
+          return await acquireOver(generation, timing, context, mountSignal, parent);
         } catch (error) {
-          if (owners.aborted || !(await this.#lineWentDown(generation))) throw error;
+          if (owners.aborted) throw error;
+          await this.#checkLine(generation);
+          if (this.#host === generation) throw error;
         }
       }
     };
     const acquireOver = async (
       generation: RuntimeConnectionGeneration,
-      owners: AbortSignal,
+      timing: ReturnType<typeof componentTiming>,
       context: HostContext,
       mountSignal: AbortSignal,
       parent?: Use,
     ): Promise<ComponentAcquisition> => {
-      owners.throwIfAborted();
-      const timing = componentTiming();
-      await this.#connect(generation);
-      timing?.("connect");
-      owners.throwIfAborted();
-      if (this.#phase !== "active") {
-        throw new RealmError(
-          "reload_required",
-          "the previous browser authority requires a controlled Realm reload",
-        );
-      }
       const rpc = this.#rpc!;
       const runtime = this.#runtime!;
       const { realm: session, credential } = this.#session!;
@@ -574,11 +565,7 @@ export class ComponentModules {
       const use = await this.#bootstrap
         .run((owner) =>
           runtime.acquireFrom(async (command, signal) => {
-            if (
-              this.#phase !== "active" ||
-              this.#rpc !== rpc ||
-              this.#addressDisplaced(rpc.generation)
-            ) {
+            if (this.#phase !== "active" || this.#host !== generation) {
               throw new RealmError(
                 "unavailable",
                 "component admission requires its original Host channel",
@@ -759,7 +746,7 @@ export class ComponentModules {
   async #close(): Promise<void> {
     // Closing this client now would take the goodbye back.
     if (this.#left) return this.#left;
-    if (this.#connection) await this.#connection;
+    if (this.#connection) await this.#connection.ready;
     if (!this.#ended) await this.#runtime?.close();
     const outcome = await this.#bootstrap.close();
     if (outcome.status !== "released") {

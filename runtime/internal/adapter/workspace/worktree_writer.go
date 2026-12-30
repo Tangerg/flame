@@ -381,7 +381,7 @@ func (r checkoutRemoval) requireClean(ctx context.Context, checkouts taskGit) er
 	if err != nil || id != r.WorkspaceID {
 		return workspace.ErrTaskWorktreeChanged
 	}
-	status, err := checkouts.output(ctx, r.Checkout, "status", "--porcelain=v1", "-z", "--ignored=matching", "--untracked-files=all")
+	status, err := checkouts.Output(ctx, r.Checkout, "status", "--porcelain=v1", "-z", "--ignored=matching", "--untracked-files=all")
 	if err != nil {
 		return errors.Join(workspace.ErrTaskWorktreeChanged, err)
 	}

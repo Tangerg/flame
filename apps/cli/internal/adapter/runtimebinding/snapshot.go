@@ -28,14 +28,15 @@ func (c *Connection) ReadSessionTranscript(ctx context.Context, id string) (conv
 
 func (c *Connection) LoadHistory(ctx context.Context, view conversation.View) (conversation.View, error) {
 	pages := pagination.FromCursor(view.Items.NextCursor)
+	var earlier []conversation.HistoryPage
 	for pages.Cursor() != "" {
-		page, err := c.earlierPage(ctx, view.Info.Key(), &pages, new(conversation.MaximumPageRows))
+		page, err := c.earlierPage(ctx, view.Info.Key(), &pages, &c.discovery.Limits.PageSize)
 		if err != nil {
 			return conversation.View{}, err
 		}
-		view = view.WithEarlier(page)
+		earlier = append(earlier, page)
 	}
-	return view, nil
+	return view.WithEarlier(earlier...), nil
 }
 
 func (c *Connection) ReadEarlier(ctx context.Context, key protocol.SessionKey, cursor string) (conversation.HistoryPage, error) {

@@ -60,23 +60,49 @@ func (v SessionView) Apply(change ViewChange) (SessionView, error) {
 	return SessionView{Info: change.Info, Items: v.Items.join(change.page()), Requests: change.Requests}, nil
 }
 
-// Extend adds the preceding page of history in newest-first order.
-func (v SessionView) Extend(earlier ItemPage) SessionView {
-	v.Items = earlier.join(v.Items)
+// Extend adds pages from ListItems in newest-first cursor order. Revisions
+// already in the view win, including open items outside the first page.
+func (v SessionView) Extend(earlier ...ItemPage) SessionView {
+	if len(earlier) > 0 {
+		v.Items = historyPages(earlier).join(v.Items)
+	}
 	return v
+}
+
+// The cursor keeps item ranges disjoint. Each range still carries the
+// complete trees of its Runs and their outstanding inputs.
+func historyPages(pages []ItemPage) ItemPage {
+	if len(pages) == 1 {
+		return pages[0]
+	}
+	items := make([][]Item, len(pages))
+	runs := make([][]Run, len(pages))
+	inputs := make([][]InputRecord, len(pages))
+	for i, page := range pages {
+		items[i], runs[i], inputs[i] = page.Data, page.Runs, page.Inputs
+	}
+	p := pages[len(pages)-1]
+	p.Data = slices.Concat(items...)
+	p.Runs = mergeRevisions(compareRuns, runs...)
+	p.Inputs = unappliedInputs(mergeRevisions(compareInputs, inputs...), p.Data)
+	return p
 }
 
 // Pages and watch changes carry the same stable ordering. A revision
 // occupies its original position. The older page keeps the cursor.
 func (p ItemPage) join(later ItemPage) ItemPage {
-	p.Data = mergeRevisions(p.Data, later.Data, func(a, b Item) int { return CompareItems(b, a) })
-	p.Runs = mergeRevisions(p.Runs, later.Runs, func(a, b Run) int {
-		return cmp.Or(a.CreatedAt.Compare(b.CreatedAt), strings.Compare(a.ID, b.ID))
-	})
-	p.Inputs = mergeRevisions(unappliedInputs(p.Inputs, later.Data), later.Inputs, func(a, b InputRecord) int {
-		return compareDecimal(a.Delivery.Sequence, b.Delivery.Sequence)
-	})
+	p.Data = mergeRevisions(func(a, b Item) int { return CompareItems(b, a) }, later.Data, p.Data)
+	p.Runs = mergeRevisions(compareRuns, later.Runs, p.Runs)
+	p.Inputs = mergeRevisions(compareInputs, later.Inputs, unappliedInputs(p.Inputs, later.Data))
 	return p
+}
+
+func compareRuns(a, b Run) int {
+	return cmp.Or(a.CreatedAt.Compare(b.CreatedAt), strings.Compare(a.ID, b.ID))
+}
+
+func compareInputs(a, b InputRecord) int {
+	return compareDecimal(a.Delivery.Sequence, b.Delivery.Sequence)
 }
 
 // Once a message enters history, its item represents the accepted input.
@@ -99,8 +125,15 @@ func unappliedInputs(inputs []InputRecord, added []Item) []InputRecord {
 	})
 }
 
-// At the same position, consume both records and keep the later one.
-func mergeRevisions[T any](older, later []T, compare func(T, T) int) []T {
+// Merge newest-first ranges in pairs. At each shared position the newer
+// revision wins, regardless of the order used within each range.
+func mergeRevisions[T any](compare func(T, T) int, ranges ...[]T) []T {
+	if len(ranges) == 1 {
+		return ranges[0]
+	}
+	middle := len(ranges) / 2
+	later := mergeRevisions(compare, ranges[:middle]...)
+	older := mergeRevisions(compare, ranges[middle:]...)
 	if len(later) == 0 {
 		return older
 	}

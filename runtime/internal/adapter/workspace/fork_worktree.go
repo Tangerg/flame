@@ -28,20 +28,19 @@ func (w *TaskWorktrees) PreviewFork(ctx context.Context, source session.Workspac
 	if !isTaskID(id) {
 		return workspace.WorktreeFork{}, workspace.ErrTaskWorktreeInput
 	}
-	common, err := w.taskRepository(ctx, source)
+	tree, err := w.taskRepository(ctx, source)
 	if err != nil {
 		return workspace.WorktreeFork{}, err
 	}
-	head, err := w.git.value(ctx, source.Path(), "rev-parse", "--verify", "HEAD")
-	if err != nil {
-		return workspace.WorktreeFork{}, err
+	if tree.Commit == "" {
+		return workspace.WorktreeFork{}, workspace.ErrTaskWorktreeInput
 	}
-	patch, err := w.git.WorktreePatch(ctx, source.Path(), head, maxHandoffPatchBytes)
+	patch, err := w.git.WorktreePatch(ctx, tree.Root, tree.Commit, maxHandoffPatchBytes)
 	if err != nil {
 		return workspace.WorktreeFork{}, vcsError(err)
 	}
 	return workspace.WorktreeFork{
-		ID: id, Source: source, Repository: common, Head: head, Path: w.checkoutPath(id), Patch: string(patch.Bytes),
+		ID: id, Source: source, Repository: tree.CommonDir, Head: tree.Commit, Path: w.checkoutPath(id), Patch: string(patch.Bytes),
 	}, nil
 }
 

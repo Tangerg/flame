@@ -169,7 +169,6 @@ func TestTaskWorktreesForkPreviewBindsHistoryHeadAndUncommittedFiles(t *testing.
 
 func TestTaskForkUsesTheCheckoutContainingTheSessionDirectory(t *testing.T) {
 	source, git := taskWorktreeTestRepository(t)
-	git("commit", "--quiet", "--allow-empty", "-m", "base")
 	child := filepath.Join(source, "app")
 	if err := os.Mkdir(child, 0o700); err != nil {
 		t.Fatal(err)
@@ -180,6 +179,11 @@ func TestTaskForkUsesTheCheckoutContainingTheSessionDirectory(t *testing.T) {
 	parent := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
 		WorkspaceID: testWorkspaceID(t, r.api, child),
 	}}, fixtureCommandKey("nested-parent")).(*protocol.SessionInfo)
+	proposal := historyProposal(t, r.Endpoint(), parent.ID, "", protocol.HistoryFork)
+	proposal.NewTask = true
+	r.mustFail("history.preview", proposal, "", protocol.ErrInvalidParams)
+
+	git("commit", "--quiet", "--allow-empty", "-m", "base")
 	repositoryID := testWorkspace(t, r.api, parent.WorkspaceID).RepositoryID
 	review := reviewFork(t, r.Endpoint(), parent.ID, "", "", true)
 	if tree := review.Worktree; tree == nil || tree.Source.WorkspaceID != repositoryID {

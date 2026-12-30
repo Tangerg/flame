@@ -318,7 +318,7 @@ func (w Workspace) observeComparison(lifetime context.Context, root string) (com
 		return err
 	})
 	reads.Go(func() (err error) {
-		index, err = w.run(ctx, root, "ls-files", "--stage", "-z")
+		index, err = w.Output(ctx, root, "ls-files", "--stage", "-z")
 		return err
 	})
 	reads.Go(func() (err error) {
@@ -450,7 +450,7 @@ func (w Workspace) looseReferencePaths(ctx context.Context, root string, refs []
 		}
 		refs = targets
 	}
-	locations, err := w.run(ctx, root, args...)
+	locations, err := w.Output(ctx, root, args...)
 	if err != nil {
 		return nil, err
 	}

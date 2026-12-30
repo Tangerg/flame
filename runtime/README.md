@@ -845,6 +845,9 @@ path, previous path on rename, kind, line counts and patch `fragments`.
 Concatenating the fragments in order yields the exact reviewed patch,
 including Git binary patches. The 512 KiB limit applies to that patch.
 An interrupted write settles before the next start serves requests.
+To confirm an interrupted handoff, Runtime compares one Git index snapshot
+with both the reviewed tree and the tracked files. If new work conflicts,
+Runtime preserves it and records a refusal for the original command.
 See [Task worktrees](../plugins/task-worktrees/README.md) and
 [workspace ownership](docs/ARCHITECTURE.md#composition-and-lifecycle).
 

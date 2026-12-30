@@ -31,7 +31,9 @@ func (w Workspace) RemoveWorktree(ctx context.Context, commonDir, registration, 
 	})
 }
 
-func (w Workspace) run(ctx context.Context, dir string, args ...string) ([]byte, error) {
+// Output returns stdout for a successful command, preserving Git's
+// diagnostic and the cause of any process or output failure.
+func (w Workspace) Output(ctx context.Context, dir string, args ...string) ([]byte, error) {
 	return w.runAllowingExitCode(ctx, dir, -1, args...)
 }
 
@@ -83,7 +85,7 @@ func (w Workspace) ListFiles(ctx context.Context, dir, relPath string) ([]string
 		return nil, err
 	}
 	args = append(args, "--", scope)
-	out, err := w.run(ctx, dir, args...)
+	out, err := w.Output(ctx, dir, args...)
 	if err != nil {
 		return nil, err
 	}

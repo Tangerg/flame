@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/pagination"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
@@ -47,7 +46,7 @@ func (c *Connection) ListRuns(ctx context.Context, query protocol.ListRunsReques
 func (c *Connection) ReadSessionRuns(ctx context.Context, key protocol.SessionKey) ([]protocol.Run, error) {
 	children := c.SupportsFeature(protocol.FeatureChildRuns)
 	runs, err := catalogItems(func(q protocol.PageQuery) (*protocol.Page[protocol.Run], error) {
-		q.Limit = new(conversation.MaximumPageRows)
+		q.Limit = &c.discovery.Limits.PageSize
 		return c.runPage(ctx, protocol.ListRunsRequest{
 			SessionID: key.SessionID, HistoryID: key.HistoryID, IncludeChildren: children, PageQuery: q,
 		})

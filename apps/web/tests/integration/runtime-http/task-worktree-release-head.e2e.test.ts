@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { HTTP_HEADERS } from "@flame/runtime-client/wire";
 import { beforeEach, describe, expect, it } from "vitest";
 import { useRuntimeFixture } from "./fixture";
-import { gitIn, holdGitWrite, holdTaskWriter, taskOpening, taskKey } from "./gitCrash";
+import { gitIn, holdGitStep, holdTaskWriter, taskOpening, taskKey } from "./gitCrash";
 import { defaultTestDeadlineMilliseconds, within } from "./observation";
 
 describe("task worktree release", () => {
@@ -84,7 +84,7 @@ describe("task worktree release", () => {
     await git("commit", "--quiet", "--allow-empty", "-m", "later commit in source");
     const later = (await git("rev-parse", "HEAD")).stdout.trim();
 
-    const boundary = await holdGitWrite(fixture, "remove", "before");
+    const boundary = await holdGitStep(fixture, "remove", "before");
     const release = fixture.client.tasks.release(taskKey(task));
     try {
       await within(
