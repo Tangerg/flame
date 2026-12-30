@@ -1,6 +1,7 @@
 package workbench
 
 import (
+	"encoding/json/jsontext"
 	"fmt"
 	"maps"
 	"slices"
@@ -53,7 +54,11 @@ func (t *table[V]) definition() Table { return Table{Name: t.name, Shape: sqljso
 
 func (t *table[V]) load(storage Storage) error {
 	return storage.Load(t.name, func(key, document string) error {
-		value, err := t.decode(key, document)
+		var value V
+		err := framevalue.DecodeValue(jsontext.Value(document), &value, "document")
+		if err == nil {
+			err = t.check(key, value)
+		}
 		if err != nil {
 			return fmt.Errorf("%s %s: %w", t.name, key, err)
 		}
@@ -62,31 +67,16 @@ func (t *table[V]) load(storage Storage) error {
 	})
 }
 
-func (t *table[V]) decode(key, document string) (V, error) {
-	var value V
-	parsed, err := framevalue.ParseJSON([]byte(document))
-	if err == nil {
-		err = parsed.Decode(&value)
-	}
-	if err == nil {
-		err = t.check(key, value)
-	}
-	return value, err
-}
-
-// put keeps what a later process will read, so no value is accepted that could
-// not be read again.
 func (t *table[V]) put(c *change, key string, value V) error {
-	document, err := framevalue.EncodeJSON(value)
+	document, stored, err := sqljson.Snapshot(value)
+	if err == nil {
+		err = t.check(key, stored)
+	}
 	if err != nil {
 		return fmt.Errorf("%s %s: %w", t.name, key, err)
 	}
-	kept, err := t.decode(key, document.String())
-	if err != nil {
-		return fmt.Errorf("%s %s: %w", t.name, key, err)
-	}
-	c.rows = append(c.rows, Row{Table: t.name, Key: key, Document: document.String()})
-	c.then(func() { t.rows[key] = kept })
+	c.rows = append(c.rows, Row{Table: t.name, Key: key, Document: document})
+	c.then(func() { t.rows[key] = stored })
 	return nil
 }
 

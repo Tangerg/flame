@@ -52,6 +52,11 @@ Frame supplies invocation values in `github.com/Tangerg/frame/sdk/go/call`
 and the process wire in `github.com/Tangerg/frame/sdk/go/process`. Use the
 Flame backend entry for its Runtime callbacks, host methods and Tool exports.
 
+For a SQLite column, use `sqljson.New[T]` with `Of` and `Into`. If you
+also cache the value, `sqljson.Snapshot` gives you the document to store
+and the independent value a reader will see. Publish that value only after
+the transaction commits.
+
 Use `procgroup.Run(cmd)` for a command whose helpers must end with it.
 For an interactive command, call `procgroup.Prepare(cmd)` before `Start`.
 Keep the returned stop function and call it after `Wait`, even on success.

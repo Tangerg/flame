@@ -62,6 +62,19 @@ func (o Optional[T]) Into(target **T) sql.Scanner {
 	return optionalDestination[T]{column: o.column, target: target}
 }
 
+// Snapshot returns the canonical document and the independent value a reader
+// will recover from it. A cache can publish that value once the write commits.
+func Snapshot[T any](value T) (document string, stored T, err error) {
+	encoded, err := framevalue.EncodeJSON(value)
+	if err != nil {
+		return "", stored, err
+	}
+	if err := encoded.Decode(&stored); err != nil {
+		return "", stored, err
+	}
+	return encoded.String(), stored, nil
+}
+
 type argument[T any] struct {
 	column string
 	value  *T
@@ -71,14 +84,11 @@ func (a argument[T]) Value() (driver.Value, error) {
 	if a.value == nil {
 		return nil, nil
 	}
-	document, err := framevalue.EncodeJSON(*a.value)
-	if err == nil {
-		err = document.Decode(new(T))
-	}
+	document, _, err := Snapshot(*a.value)
 	if err != nil {
 		return nil, fmt.Errorf("sqljson: encode %s: %w", a.column, err)
 	}
-	return document.String(), nil
+	return document, nil
 }
 
 type destination[T any] struct {
