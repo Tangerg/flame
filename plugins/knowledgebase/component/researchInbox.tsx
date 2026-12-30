@@ -8,7 +8,6 @@ import {
 } from "@flame/component-sdk";
 import {
   ListRow,
-  Metadata,
   Notice,
   PageLinks,
   PanelSection,
@@ -132,6 +131,7 @@ export function ResearchInbox({
 }: Props & { projects: ReturnType<typeof useInboxProjects> }) {
   const { t } = props;
   const title = t("inboxProjects");
+  if (!projects.value?.length && projects.error === undefined) return null;
   return (
     <PanelSection title={title} aria-label={title} tabIndex={-1}>
       <SnapshotStatus
@@ -139,12 +139,9 @@ export function ResearchInbox({
         failed={t("inboxCheckIncomplete")}
         t={t}
       />
-      {projects.value &&
-        (projects.value.length ? (
-          <ProjectReviews {...props} projects={projects.value} />
-        ) : (
-          <Metadata>{t("inboxNoProjects")}</Metadata>
-        ))}
+      {projects.value && (
+        <ProjectReviews {...props} projects={projects.value} />
+      )}
     </PanelSection>
   );
 }

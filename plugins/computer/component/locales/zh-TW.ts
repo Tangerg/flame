@@ -55,7 +55,6 @@ export const zhTW = {
   "approval.failed": "無法提交你的回答",
   "approval.answer": "回答",
   "history.unread": "無法讀取操作記錄",
-  "history.empty": "還沒有操作",
   "history.pages": "操作記錄分頁",
   "history.running": "進行中",
   "history.manual": "手動操作",

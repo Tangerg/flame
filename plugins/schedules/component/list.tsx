@@ -57,7 +57,7 @@ export function ScheduleList({
     return (
       <EmptyState
         icon={CalendarClock}
-        size="compact"
+        size={items.length ? "compact" : "comfortable"}
         title={t(items.length ? "empty.filtered" : "empty.none")}
         action={
           items.length > 0 && (

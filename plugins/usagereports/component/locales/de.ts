@@ -17,7 +17,7 @@ export const de: Record<string, string> = {
     "Es sind {{max}} Berichte gespeichert, mehr geht nicht. Lösche einen, um einen weiteren zu speichern.",
   "capture.failed": "Der Bericht konnte nicht gespeichert werden.",
   "cost.notReported": "Nicht gemeldet",
-  "archive.empty.title": "Keine gespeicherten Berichte",
+  "archive.empty.title": "Noch keine gespeicherten Berichte",
   "archive.list.label": "Gespeicherte Berichte",
   "removal.description":
     "Er umfasst {{range}} und lässt sich nicht wiederherstellen. Deine Nutzungsdaten bleiben unverändert.",

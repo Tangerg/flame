@@ -55,7 +55,6 @@ export const ko = {
   "approval.failed": "답변을 제출하지 못했습니다",
   "approval.answer": "답변",
   "history.unread": "작업 기록을 읽을 수 없습니다",
-  "history.empty": "아직 작업이 없습니다",
   "history.pages": "작업 기록 페이지",
   "history.running": "진행 중",
   "history.manual": "수동 작업",

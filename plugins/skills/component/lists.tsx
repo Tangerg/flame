@@ -58,7 +58,7 @@ function List<T extends Described>({
         ) : (
           <EmptyState
             icon={BookOpen}
-            size="compact"
+            size={items?.length ? "compact" : "comfortable"}
             title={t(items?.length ? "empty.filtered" : `empty.${section}`)}
             action={
               Boolean(items?.length) && (

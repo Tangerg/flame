@@ -12,6 +12,7 @@ import {
   SkeletonText,
   TextEditorDialog,
 } from "@flame/ui";
+import { iconGlyph } from "@/ui/icons/index";
 import { DataError, Icon } from "@/ui/index";
 import { useT } from "@/lib/i18n/index";
 import { rpcErrorText } from "@/lib/rpcErrors";
@@ -58,7 +59,7 @@ export function ProjectHome() {
     return projects.isPending || projects.isFetching ? (
       <SkeletonText label={t("common.loading")} />
     ) : (
-      <EmptyState title={t("projects.home.missing")} />
+      <EmptyState icon={iconGlyph("project")} title={t("projects.home.missing")} />
     );
   }
   return <LoadedProjectHome key={project.id} project={project} />;

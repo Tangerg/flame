@@ -19,6 +19,7 @@ import { useContentVisible, EmptyState, Button, NoticeTray, SkeletonText } from 
 import { usePanelHostDensity } from "@flame/ui/panel";
 import { layout, space } from "@flame/ui/tokens.stylex";
 import { RealmError } from "@frame/runtime/browser";
+import { iconGlyph } from "@/ui/icons/index";
 import { FailureDetails } from "@/ui/index";
 import { Waiting } from "@/ui/deferred";
 import { failureDiagnostics } from "@/lib/diagnostics";
@@ -860,12 +861,13 @@ function WorkspaceComponent(props: InstalledComponentProps) {
         : undefined,
     [workspaceId, cwd, focusPath, focusRevision, folderVisitId],
   );
-  if (!workspace || (!folder && active.pending))
+  if (!workspace || (!folder && active.pending)) {
     return isWorkspaceResolving(selection) || active.pending ? (
       <ComponentLoading />
     ) : (
-      <EmptyState title={t("plugins.view.selectWorkspace")} />
+      <EmptyState icon={iconGlyph("folder")} title={t("plugins.view.selectWorkspace")} />
     );
+  }
   // A workspace action must remain a return target when opening a new file focus.
   const changesAction = props.placement === "workspaceChangesAction";
   const key =
@@ -943,10 +945,11 @@ function SessionComponent(props: InstalledComponentProps) {
   const composer = useComposer();
   const sessionId = useActiveSessionId();
   const historyId = useActiveHistoryId();
-  if (!sessionId)
+  if (!sessionId) {
     return props.placement === "composerStatus" ? null : (
-      <EmptyState title={t("plugins.view.selectSession")} />
+      <EmptyState icon={iconGlyph("chat")} title={t("plugins.view.selectSession")} />
     );
+  }
   if (!historyId) return props.report ? null : <ComponentLoading />;
   return (
     <RenderingComponent

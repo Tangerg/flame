@@ -8,7 +8,6 @@ import {
   ResultPager,
   DaySections,
   Disclosure,
-  EmptyState,
   RecordMeta,
   RecordSummary,
 } from "@flame/ui";
@@ -99,9 +98,6 @@ export function History({
         failed={t("history.unread")}
         t={t}
       />
-      {value && !entries.length && (
-        <EmptyState size="compact" title={t("history.empty")} />
-      )}
       <DaySections
         records={entries}
         at={({ admittedAt }) => admittedAt}

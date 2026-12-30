@@ -16,7 +16,7 @@ export const zhTW: Record<string, string> = {
   "capture.full": "最多儲存 {{max}} 份報告，現已存滿。刪除一份後再儲存。",
   "capture.failed": "無法儲存報告。",
   "cost.notReported": "未回報",
-  "archive.empty.title": "沒有已儲存的報告",
+  "archive.empty.title": "還沒有儲存的報告",
   "archive.list.label": "已儲存的報告",
   "removal.description":
     "它統計的是 {{range}} 的用量，刪除後無法復原。用量記錄不受影響。",

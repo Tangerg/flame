@@ -17,7 +17,7 @@ export const ja: Record<string, string> = {
     "保存できるレポートは {{max}} 件までで、上限に達しています。1 件削除すると保存できます。",
   "capture.failed": "レポートを保存できませんでした。",
   "cost.notReported": "未報告",
-  "archive.empty.title": "保存済みレポートはありません",
+  "archive.empty.title": "保存済みレポートはまだありません",
   "archive.list.label": "保存済みレポート",
   "removal.description":
     "対象期間は {{range}} です。削除すると復元できません。使用量の記録はそのまま残ります。",

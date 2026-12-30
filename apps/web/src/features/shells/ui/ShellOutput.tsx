@@ -13,6 +13,7 @@ import { SHELL_OUTPUT_VIEW } from "@/features/shells/application/shellsAccess";
 import { useShellsAccess } from "@/features/shells/application/shellsContext";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { type Translate, useLocale, useT } from "@/lib/i18n/index";
+import { iconGlyph } from "@/ui/icons/index";
 import { ShellStopButton } from "./ShellStopButton";
 
 /** The last value there was, while there is none. */
@@ -36,7 +37,12 @@ export function ShellOutput() {
   const shell = target && last?.id !== target ? undefined : last;
   if (shell) return <FollowedShell key={shell.id} shell={shell} />;
   if (!shells) return <SkeletonList count={6} label={t("common.loading")} />;
-  return <EmptyState title={t(target ? "shells.released" : "shells.none")} />;
+  return (
+    <EmptyState
+      icon={iconGlyph("terminal")}
+      title={t(target ? "shells.released" : "shells.none")}
+    />
+  );
 }
 
 function useShellLog(shell: SessionShell) {

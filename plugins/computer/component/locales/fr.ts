@@ -58,7 +58,6 @@ export const fr = {
   "approval.failed": "Impossible d’envoyer votre réponse",
   "approval.answer": "Réponse",
   "history.unread": "Impossible de lire les opérations",
-  "history.empty": "Aucune opération pour l’instant",
   "history.pages": "Pages des opérations",
   "history.running": "En cours",
   "history.manual": "Opération manuelle",

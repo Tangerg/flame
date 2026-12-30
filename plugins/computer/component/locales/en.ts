@@ -57,7 +57,6 @@ export const en = {
   "approval.failed": "Your answer couldn’t be submitted",
   "approval.answer": "Answer",
   "history.unread": "Couldn’t read the operations",
-  "history.empty": "No operations yet",
   "history.pages": "Pages of operations",
   "history.running": "In progress",
   "history.manual": "Manual operation",

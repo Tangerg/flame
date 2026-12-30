@@ -58,7 +58,6 @@ export const ja = {
   "approval.failed": "回答を送信できませんでした",
   "approval.answer": "回答",
   "history.unread": "操作の記録を読み取れませんでした",
-  "history.empty": "操作はまだありません",
   "history.pages": "操作の記録のページ",
   "history.running": "実行中",
   "history.manual": "手動操作",

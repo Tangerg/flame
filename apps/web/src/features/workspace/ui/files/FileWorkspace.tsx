@@ -16,6 +16,7 @@ import { useWorkspace } from "@/features/workspace/public/workspace";
 import { FilePreview } from "./FilePreview";
 import { useT } from "@/lib/i18n/index";
 import { AgentWorkspaceView } from "@/ui/agent/index";
+import { iconGlyph } from "@/ui/icons/index";
 import { Icon } from "@/ui/index";
 
 export function FileWorkspace() {
@@ -39,7 +40,7 @@ export function FileWorkspace() {
   const browse = browser && (browser.disclosure !== undefined || !backToBrowser);
 
   if (!viewer || path === undefined) {
-    return <EmptyState title={t("workspace.view.filePreview.empty")} />;
+    return <EmptyState icon={iconGlyph("file")} title={t("workspace.view.filePreview.empty")} />;
   }
 
   const cwd = workspace.status === "ready" ? workspace.cwd : undefined;

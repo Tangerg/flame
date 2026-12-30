@@ -17,7 +17,7 @@ export const ko: Record<string, string> = {
     "보고서는 최대 {{max}}개까지 저장할 수 있으며 한도에 도달했습니다. 하나를 삭제한 뒤 저장하세요.",
   "capture.failed": "보고서를 저장할 수 없습니다.",
   "cost.notReported": "보고되지 않음",
-  "archive.empty.title": "저장된 보고서 없음",
+  "archive.empty.title": "아직 저장된 보고서가 없습니다",
   "archive.list.label": "저장된 보고서",
   "removal.description":
     "{{range}}의 사용량을 담고 있으며, 삭제하면 복원할 수 없습니다. 사용량 기록은 그대로 유지됩니다.",
