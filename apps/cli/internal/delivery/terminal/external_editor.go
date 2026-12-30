@@ -8,19 +8,18 @@ import (
 	"io"
 	"os"
 	"os/exec"
-	"slices"
 	"strings"
 	"unicode/utf8"
 
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/filesystem/localfile"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
-	"github.com/Tangerg/oolong/ui/core/program"
 	"github.com/mattn/go-shellwords"
 )
 
 type draftEditor struct {
-	command []string
+	name string
+	args []string
 }
 
 func configuredDraftEditor() (*draftEditor, error) {
@@ -40,32 +39,15 @@ func configuredDraftEditor() (*draftEditor, error) {
 	if len(command) == 0 || strings.TrimSpace(command[0]) == "" {
 		return nil, errors.New("editor command is empty")
 	}
-	return &draftEditor{command: command}, nil
+	return &draftEditor{name: command[0], args: command[1:]}, nil
 }
 
-// Edit leaves its copy behind when it cannot take it back, for the text is
-// nowhere else. A copy that cannot be removed does not hold back the text.
-func (d *draftEditor) Edit(ctx context.Context, session program.Session, workspace, original string) (string, error) {
-	editor := d.command[0]
-	path, err := writeEditorDraft(original)
-	if err != nil {
-		return "", fmt.Errorf("could not hand the draft to %s: %w", editor, localfile.Unusable(err))
-	}
-	arguments := append(slices.Clone(d.command[1:]), path)
-	command := exec.CommandContext(ctx, editor, arguments...) //nolint:gosec // The user explicitly configures their editor command.
+func (d *draftEditor) command(ctx context.Context, workspace, path string) *exec.Cmd {
+	command := exec.CommandContext(ctx, d.name, d.args...) //nolint:gosec // The user explicitly configures their editor command.
+	command.Args = append(command.Args, path)
 	command.Dir = workspace
 	command.Stdin, command.Stdout, command.Stderr = os.Stdin, os.Stdout, os.Stderr
-	if err := session.Hand(command.Run); err != nil {
-		if missing, ok := errors.AsType[*exec.Error](err); ok {
-			err = missing.Err
-		}
-		return "", errors.Join(fmt.Errorf("could not edit the draft in %s: %w", editor, localfile.Unusable(err)), removeEditorDraft(path))
-	}
-	edited, err := readEditedDraft(ctx, path)
-	if err != nil {
-		return "", fmt.Errorf("could not take the draft back from %s: %w. It is still in %s", editor, err, path)
-	}
-	return edited, removeEditorDraft(path)
+	return command
 }
 
 func writeEditorDraft(original string) (_ string, err error) {
@@ -114,12 +96,42 @@ func (c *promptComposer) editExternally() error {
 	if err != nil {
 		return err
 	}
-	edited, err := c.editor.Edit(c.ctx, c.terminal, authoringDirectory(c.localDirectory, c.session.Workspace.Path), message.Text)
-	if err != nil && edited == "" {
+	path, err := writeEditorDraft(message.Text)
+	if err != nil {
+		return fmt.Errorf("could not hand the draft to %s: %w", c.editor.name, localfile.Unusable(err))
+	}
+	workspace := authoringDirectory(c.localDirectory, c.session.Workspace.Path)
+	command := c.editor.command(c.ctx, workspace, path)
+	err = c.terminal.Hand(command.Run)
+	if err != nil {
+		if missing, ok := errors.AsType[*exec.Error](err); ok {
+			err = missing.Err
+		}
+		err = fmt.Errorf("could not edit the draft in %s: %w", c.editor.name, localfile.Unusable(err))
+		if command.Process == nil {
+			return errors.Join(err, removeEditorDraft(path))
+		}
+	}
+
+	// Even an unsuccessful editor may have saved the only copy of an edit.
+	edited, readErr := readEditedDraft(c.ctx, path)
+	if readErr != nil {
+		failure := fmt.Errorf("could not take the draft back from %s: %w", c.editor.name, readErr)
+		if !errors.Is(readErr, os.ErrNotExist) {
+			failure = fmt.Errorf("%w. It is still in %s", failure, path)
+		}
+		return errors.Join(err, failure)
+	}
+	if err == nil {
+		c.replaceDraft(message.WithText(edited))
+		err = c.persistDraft()
+	}
+	if err != nil && edited != message.Text {
+		return fmt.Errorf("%w. It is still in %s", err, path)
+	}
+	if err := errors.Join(err, removeEditorDraft(path)); err != nil {
 		return err
 	}
-	if c.recoverDraft(message.WithText(edited)) == nil && err == nil {
-		c.notices.tell("updated prompt from external editor")
-	}
-	return err
+	c.notices.tell("updated prompt from external editor")
+	return nil
 }

@@ -10,6 +10,7 @@ import type { ReleaseID, Source } from "@flame/runtime-client/wire";
 import type { ContributionScope } from "@/extensions/definePlugin";
 import { DATA_PROVIDER, requiredParams } from "@/extensions/dataProvider";
 import { ComponentCompositions } from "@/features/plugins/ui/ComponentCompositions";
+import { PACKAGE_ID_PREFIX } from "@flame/component-sdk/view-reference";
 import type { WorkbenchContext } from "@flame/component-sdk";
 import { replaceCachedRead } from "@/lib/queryClient";
 import { settleBeforeAbort } from "@/lib/asyncOwnership";
@@ -29,7 +30,6 @@ import {
   type PackageRealizationFailure,
   type PackageRealizationSettlement,
   INSTALLED_PLUGIN_LOADER,
-  PACKAGE_ID_PREFIX,
   PACKAGES_KEY,
   releaseID,
   operationBinding,

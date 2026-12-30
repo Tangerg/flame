@@ -164,7 +164,7 @@ export interface WorkspaceNavigationPort {
   /** Calls the listener with each target the view is shown with, the current one first. */
   subscribeViewTarget(id: string, listener: (target: string) => void): () => void;
   viewHref(id: string, target?: string): string;
-  viewReference(id: string, target: string): string;
+  viewReference(id: string, target: string): string | undefined;
   taskViewReference(id: string, target: string, openedTarget: string): string | undefined;
   selectDockView(id: string): void;
   addDockView(id: string): void;

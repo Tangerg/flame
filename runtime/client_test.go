@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/json/jsontext"
@@ -147,8 +148,18 @@ func TestRuntimeClients(t *testing.T) {
 	})
 
 	t.Run("content_authority_is_shared_by_local_and_network_bindings", func(t *testing.T) {
-		remote := remoteTestClient(t, server.URL)
-		upload := protocol.Upload{Key: "binding-shared-upload-key", Scope: discovery.Scope, Purpose: "restore", MediaType: "application/json", Name: "file name.json", Data: []byte("{}")}
+		// A content response may be larger than an entire RPC envelope.
+		const maxMessageBytes = 1 << 20
+		remote := testsupport.Must(runtimeclient.Connect(t.Context(), runtimeclient.RemoteConfig{
+			Endpoint: server.URL, Token: "test-local-token", MaxMessageBytes: maxMessageBytes,
+		}))
+		t.Cleanup(func() {
+			if err := remote.Close(); err != nil {
+				t.Error(err)
+			}
+		})
+		payload := append(bytes.Repeat([]byte(" "), maxMessageBytes), '{', '}')
+		upload := protocol.Upload{Key: "binding-shared-upload-key", Scope: discovery.Scope, Purpose: "restore", MediaType: "application/json", Name: "file name.json", Data: payload}
 		sent, err := remote.StageContent(t.Context(), upload)
 		if err != nil {
 			t.Fatal(err)
@@ -182,10 +193,20 @@ func TestRuntimeClients(t *testing.T) {
 			t.Fatal(err)
 		}
 		assertRecorded(retired, protocol.ErrCommandRetired)
-		for _, read := range []func(context.Context, string) ([]byte, error){rt.ReadContent, remote.ReadContent} {
-			data, err := read(t.Context(), again.Value.Ref)
-			if err != nil || string(data) != "{}" {
-				t.Fatalf("read %q: %v", data, err)
+		for _, read := range []func(context.Context, protocol.Content) ([]byte, error){rt.ReadContent, remote.ReadContent} {
+			data, err := read(t.Context(), again.Value)
+			if err != nil || !bytes.Equal(data, payload) {
+				t.Fatalf("read %d bytes, want %d: %v", len(data), len(payload), err)
+			}
+			wrong := again.Value
+			wrong.SHA256 = protocol.ContentDigest(changed.Data)
+			if _, err := read(t.Context(), wrong); err == nil {
+				t.Fatal("read content with the wrong digest")
+			}
+			wrong = again.Value
+			wrong.Bytes = "1"
+			if _, err := read(t.Context(), wrong); err == nil {
+				t.Fatal("read content with the wrong length")
 			}
 		}
 	})

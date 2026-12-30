@@ -5,15 +5,13 @@ import {
   type Translate,
   type WorkbenchContext,
 } from "@flame/component-sdk";
-import { Link, Lightbulb, Quote as QuoteIcon } from "@flame/icons/react";
+import { Lightbulb } from "@flame/icons/react";
 import {
-  CopyMenu,
   Button,
   EmptyState,
   formatMoment,
   Notice,
   PanelSection,
-  MoreMenu,
   RecordActions,
   RecordBody,
   RecordGroup,
@@ -22,6 +20,7 @@ import {
   Tooltip,
 } from "@flame/ui";
 import type { Opened } from "./address";
+import { ReferenceMenu } from "./referenceMenu";
 import { EvidenceRow } from "./evidenceRow";
 import { revisionOf, type Draft } from "./draft";
 import type { Claim, ClaimText, Material, Operations } from "./operations";
@@ -66,7 +65,7 @@ export function ClaimPage({
   onNewest(): void;
   onOpen(opened: Opened): void;
   onQuote?(claim: ClaimText): void;
-  linkTo?(opened: Opened): string;
+  linkTo(opened: Opened): string | undefined;
   locale: string;
   t: Translate;
 }) {
@@ -121,26 +120,13 @@ export function ClaimPage({
                 <Tooltip.Content>{t("claim.revise.held")}</Tooltip.Content>
               </Tooltip>
             )}
-            <MoreMenu label={t("more")}>
-              {onQuote && claim.statement && (
-                <MoreMenu.Item
-                  icon={QuoteIcon}
-                  label={t("quote")}
-                  onClick={() => onQuote(claim)}
-                />
-              )}
-              {linkTo && (
-                <CopyMenu.Item
-                  icon={Link}
-                  label={t("link.copy")}
-                  material={linkTo({
-                    part: "claims",
-                    id,
-                    revision: claim.revision,
-                  })}
-                />
-              )}
-            </MoreMenu>
+            <ReferenceMenu
+              onQuote={
+                onQuote && claim.statement ? () => onQuote(claim) : undefined
+              }
+              link={linkTo({ part: "claims", id, revision: claim.revision })}
+              t={t}
+            />
           </RecordActions>
           {!isNewest ? (
             <Notice

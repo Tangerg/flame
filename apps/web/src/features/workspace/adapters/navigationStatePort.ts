@@ -1,4 +1,4 @@
-import { installedViewProtocol } from "@flame/component-sdk/view-reference";
+import { installedViewReference } from "@flame/component-sdk/view-reference";
 import { lookupExtensionByKey } from "@/extensions/selectors/extensions";
 import { isFileBrowser, WORKSPACE_VIEW } from "@/features/workspace/public/views";
 import { fileBrowserCompanionAttribute } from "@/features/workspace/public/fileBrowser";
@@ -88,7 +88,7 @@ export function createWorkspaceNavigation(
   navigation: Navigator,
   dockStore: ContextDockStore,
   useShellLayoutStore: ShellLayoutStore,
-  viewReference: (id: string, target: string, source?: string) => string,
+  page?: URL,
 ) {
   const useContextDockStore = dockStore.store;
   const panels = createPanels(useShellLayoutStore);
@@ -454,7 +454,7 @@ export function createWorkspaceNavigation(
     },
     viewHref: (id, target) =>
       navigation.href({ session: "", view: id, dock: null, target: target ?? null }),
-    viewReference: (id, target) => viewReference(id, target),
+    viewReference: (view, target) => installedViewReference({ view, target }, page),
     taskViewReference: (id, target, openedTarget) => {
       const location = navigation.get();
       if (shownTarget(id, location) !== openedTarget) return;
@@ -463,8 +463,7 @@ export function createWorkspaceNavigation(
       const source = location.source ?? (captured?.target === openedTarget ? captured.href : null);
       const parsed = source ? URL.parse(source) : null;
       if (!source || !parsed || !readTranscriptSource(parsed)) return;
-      const href = viewReference(id, target, source);
-      if (href.length <= installedViewProtocol.maximumLength) return href;
+      return installedViewReference({ view: id, target, source }, page);
     },
     selectDockView: (id) => {
       if (useContextDockStore.getState().dockTabs.some(({ viewId }) => viewId === id)) {

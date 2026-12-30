@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
-	"maps"
 	"slices"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/workspace/skillcatalog"
@@ -12,7 +11,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
-	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
 type workflowOffers struct {
@@ -32,27 +30,6 @@ type Capture struct {
 
 	CodingWorkspaceTools bool   `json:"codingWorkspaceTools"`
 	ShellBackend         string `json:"shellBackend,omitzero"`
-}
-
-func (m Manifest) Capture() (Capture, error) {
-	capture := Capture{
-		CodingWorkspaceTools: m.codingWorkspaceTools,
-		ShellBackend:         m.shellBackend,
-		Skills:               maps.Clone(m.skills), ScriptEngine: m.scriptEngine, Workflows: m.workflows,
-	}
-	for _, tools := range [2][]toolcontract.Tool{m.Visible, m.Deferred} {
-		for _, executable := range tools {
-			identity, err := Identify(executable)
-			if err != nil {
-				return Capture{}, err
-			}
-			if identity.Ref.Source().Kind() != tool.BuiltInKind {
-				capture.Tools = append(capture.Tools, identity)
-			}
-		}
-	}
-	slices.SortFunc(capture.Tools, byReference)
-	return capture, nil
 }
 
 func byReference(a, b tool.Identity) int { return cmp.Compare(a.Ref.String(), b.Ref.String()) }

@@ -1,5 +1,5 @@
 import { localUserMessage } from "@/features/agent/application/view/optimisticUserMessage";
-import { installedViewProtocol } from "@flame/component-sdk/view-reference";
+import { PACKAGE_ID_PREFIX } from "@flame/component-sdk/view-reference";
 import { retiredSteerMessageId } from "@/features/agent/application/view/optimisticMessageIdentity";
 import type { AgentSessionStore } from "./agentSessionStore";
 import { WORKSPACE_SETTINGS_VIEW, type Navigator } from "@/lib/navigation";
@@ -102,8 +102,7 @@ export function createAgentState(
       const store = useAgentSessionStore.getState();
       const location = navigation.get();
       const current = location.session;
-      const openingMaterial =
-        location.target && location.view?.startsWith(installedViewProtocol.viewPrefix);
+      const openingMaterial = location.target && location.view?.startsWith(PACKAGE_ID_PREFIX);
       const selected =
         previousStore === null && (current || openingMaterial) ? current : store.lastSessionId;
       if (selected === current) store.rememberSelection(selected);

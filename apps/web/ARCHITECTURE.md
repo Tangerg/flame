@@ -59,8 +59,10 @@ permissions. Keep IPC, launch credentials and local paths behind the host.
 
 1. Capture the editor, Session and model choice before asynchronous work.
    Changing focus or opening another Session cannot redirect a submission.
-   Agent sends the ordered input. Acknowledgement consumes the captured draft
-   and preserves subsequent edits. Replacing an unsent draft, including its
+   Composer detaches the submitted draft before opening a Session. The pending
+   input and later edits move to that Session together. Agent sends only the
+   captured input. Acknowledgement consumes it. Refusal restores it ahead of
+   any later edits. Replacing an unsent draft, including its
    references, requires confirmation.
 2. The [Runtime client](../../sdk/typescript/client/README.md) owns request
    identity, receipt lookup and retry. Web supplies [journal storage](src/features/connection/adapters/runtimeMutationJournalStorage.ts).

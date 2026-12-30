@@ -103,12 +103,6 @@ func (c *Connection) readContent(ctx context.Context, content *protocol.Content)
 	if content == nil || content.Ref == "" {
 		return nil, runtimeContractViolation("missing content reference")
 	}
-	data, err := c.client.ReadContent(ctx, content.Ref)
-	if err != nil {
-		return nil, classifyError(err)
-	}
-	if protocol.ContentDigest(data) != content.SHA256 || strconv.Itoa(len(data)) != content.Bytes {
-		return nil, runtimeContractViolation("content does not match its reference")
-	}
-	return data, nil
+	data, err := c.client.ReadContent(ctx, *content)
+	return data, classifyError(err)
 }

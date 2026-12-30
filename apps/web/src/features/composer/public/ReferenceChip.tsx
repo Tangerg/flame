@@ -2,7 +2,7 @@ import type { ReactElement } from "react";
 import { AttachmentChip, type AttachmentChipProps } from "@flame/ui";
 import {
   readReferenceSource,
-  readViewSource,
+  readInstalledViewReference,
   type InstalledViewTarget,
 } from "@flame/component-sdk/view-reference";
 import { iconGlyph } from "@/ui/icons/index";
@@ -34,7 +34,7 @@ function readReference(text: string): { source?: ReferenceSource; body: string }
     reference &&
     (readFileReference(reference.link) ??
       readTranscriptSource(reference.link) ??
-      readViewSource(reference.link, new URL(window.location.href)));
+      readInstalledViewReference(reference.link, new URL(window.location.href)));
   return source ? { source, body: reference.text } : { body: text };
 }
 

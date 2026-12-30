@@ -10,7 +10,7 @@ import (
 
 func (e *Effects) CommitExecutionTree(ctx context.Context, tree runs.ExecutionTreeCommit) error {
 	var applyErr error
-	err := e.runCheckpointTx(ctx, tree.Update.Head().CommitID, tree.Context, func(ctx context.Context) (err error) {
+	err := e.tx(ctx, func(ctx context.Context) (err error) {
 		defer func() { applyErr = err }()
 		return e.applyExecutionTree(ctx, tree)
 	})
@@ -34,11 +34,6 @@ func (e *Effects) applyExecutionTree(ctx context.Context, tree runs.ExecutionTre
 	}
 	for _, steer := range tree.Steers {
 		if err := e.commandAcceptances.SaveSteer(ctx, steer); err != nil {
-			return err
-		}
-	}
-	if tree.Context != nil {
-		if err := e.executorCheckpoints.SaveCheckpoint(ctx, *tree.Context); err != nil {
 			return err
 		}
 	}

@@ -234,14 +234,17 @@ func (s *interactionState) retireToolCalls(change treeChange, published []runs.E
 	}
 }
 
-func (i *interactionSession) retireToolReceiptPrefix(memberID string) {
+func (i *interactionSession) retireToolReceiptPrefix(memberID string) bool {
 	i.state.mu.Lock()
 	defer i.state.mu.Unlock()
+	retired := false
 	for id, metadata := range i.state.toolMetadata {
 		if metadata.MemberID == memberID && metadata.Receipt != nil {
 			delete(i.state.toolMetadata, id)
+			retired = true
 		}
 	}
+	return retired
 }
 
 func decodeRecoverableToolCalls(values []recoverableToolCallWire, processes handoffProgress) (map[string]toolCallCapture, error) {

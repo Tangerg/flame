@@ -5,7 +5,6 @@ import { followRuntime, type RuntimeStream } from "@/features/connection/public/
 import {
   type ComposerEditor,
   type ComposerFocusPresentation,
-  type ComposerInputDelivery,
   type ComposerStatePort,
 } from "@/features/composer/application/state";
 import { createComposerStore } from "@/features/composer/adapters/composerStore";
@@ -74,20 +73,6 @@ export function createComposer(
     if (editor?.draftKey === draftKey(activeSessionId))
       editor.restore(draft, reason === "submitted");
   };
-  const presentDelivery = (delivery: ComposerInputDelivery): ComposerInputDelivery => ({
-    ...delivery,
-    detachDraft: () => {
-      const detached = delivery.detachDraft();
-      if (detached) presentDraft("submitted");
-      return detached;
-    },
-    moveTo: (sessionId) => presentDelivery(delivery.moveTo(sessionId)),
-    settle: (action) => {
-      const changed = delivery.settle(action);
-      if (changed) presentDraft(action === "consume" ? "submitted" : undefined);
-      return changed;
-    },
-  });
   const access: ComposerStatePort = {
     messageDrafts,
     useDraftKey: () => useComposerStore((state) => draftKey(state.composer.activeSessionId)),
@@ -192,21 +177,7 @@ export function createComposer(
     moveDraft: (from, to) => {
       if (!disposed) useComposerStore.getState().moveDraft(from, to);
     },
-    captureSubmission: (sessionId) => {
-      const submission = useComposerStore.getState().captureSubmission(sessionId);
-      return {
-        ...submission,
-        claimInputDelivery: () => {
-          const delivery = submission.claimInputDelivery();
-          return delivery && presentDelivery(delivery);
-        },
-        consume: () => {
-          const consumed = submission.consume();
-          if (consumed) presentDraft("submitted");
-          return consumed;
-        },
-      };
-    },
+    captureSubmission: (sessionId) => owner.captureSubmission(presentDraft, sessionId),
     captureDraftRecovery: (sessionId) => {
       const { recover } = useComposerStore.getState().captureDraft(sessionId);
       return (input, draftId, acknowledge) => {

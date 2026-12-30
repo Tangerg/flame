@@ -437,11 +437,6 @@ func (c *promptComposer) commitAuthoring(apply func() error) error {
 	return err
 }
 
-func (c *promptComposer) recoverDraft(message authoring.Message) error {
-	c.replaceDraft(message)
-	return c.persistDraft()
-}
-
 func (c *promptComposer) replaceDraft(message authoring.Message) {
 	c.restoreDraft(workbench.Draft{Message: message})
 }

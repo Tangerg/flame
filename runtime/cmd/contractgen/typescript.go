@@ -100,6 +100,8 @@ func (t *tsEmitter) httpHeaders() {
 func (t *tsEmitter) httpEndpoints() {
 	t.line("export const RPC_HTTP = {")
 	t.line("  callStatus: %d,", protocol.RPCCallStatus)
+	t.line("  maximumMessageBytes: %d,", protocol.MaximumMessageBytes)
+	t.line("  maximumContentBytes: %d,", protocol.MaximumContentBytes)
 	t.line("  documentMediaType: %s,", wiregen.Literal(protocol.RPCDocumentMediaType))
 	t.line("  streamMediaType: %s,", wiregen.Literal(protocol.RPCStreamMediaType))
 	t.line("  problemMediaType: %s,", wiregen.Literal(protocol.HTTPProblemMediaType))

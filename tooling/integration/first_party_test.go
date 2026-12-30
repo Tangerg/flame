@@ -184,7 +184,7 @@ func TestFirstPartyInitializationAndRestartPreserveUserDecisions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	body, err := current.ReadContent(t.Context(), export.File.Ref)
+	body, err := current.ReadContent(t.Context(), export.File)
 	if err != nil || !strings.Contains(string(body), session.Title) {
 		t.Fatalf("first on-demand Markdown export: %+v, %v", export, err)
 	}

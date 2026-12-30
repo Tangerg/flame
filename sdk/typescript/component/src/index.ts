@@ -625,7 +625,8 @@ export interface ComponentViews {
   open(componentId: string, target?: string, origin?: HTMLElement): void;
   replaceTarget?(target: string | null): void;
   href(componentId: string, target?: string): string;
-  reference(componentId: string, target: string): string;
+  /** Undefined when the host cannot share the complete target. */
+  reference(componentId: string, target: string): string | undefined;
   // Only an inspection of the given opened target can supply a task source.
   taskReference?(
     componentId: string,

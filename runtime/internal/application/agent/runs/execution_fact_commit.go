@@ -70,7 +70,13 @@ func cloneExecutionFact(fact ExecutionFact) (ExecutionFact, bool) {
 	case MessageDelta, ReasoningDelta, ToolOutputDelta, ModelCallFailed, ToolCallStarted:
 		return fact, true
 	case ModelCallStarted:
+		if value.Context != nil {
+			value.Context = new(value.Context.Clone())
+		}
 		value.Inputs = slices.Clone(value.Inputs)
+		for n := range value.Inputs {
+			value.Inputs[n].Body = value.Inputs[n].Body.Clone()
+		}
 		return value, true
 	case ModelCallCompleted:
 		if value.Message != nil {

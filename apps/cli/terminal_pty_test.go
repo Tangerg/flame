@@ -191,25 +191,51 @@ func TestProductionTerminalPreservesTrailingLinesThroughExternalEditor(t *testin
 	}
 }
 
-func TestInteractiveEditorKeepsTheTextItCannotReturn(t *testing.T) {
+func TestInteractiveEditorReturnsOrPreservesEachEdit(t *testing.T) {
 	hosted := startPTYRuntime(t, nil)
-	location := filepath.Join(t.TempDir(), "location")
-	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 28}, map[string]string{
-		"TERM":                       "xterm-256color",
-		"FLAME_EDITOR":               `sh -c 'printf "an hour of work \377" > "$1"; printf %s "$1" > "$FLAME_TEST_EDITOR_LOCATION"' sh`,
-		"FLAME_TEST_EDITOR_LOCATION": location,
-	})
-	waitForVisibleTerminalText(t, session, "Ask flame")
-	writeTerminalInput(t, session, "first thought\x05")
-	waitForVisibleTerminalText(t, session, "could not take the draft back", "It is still in", "first thought")
-	quitInteractiveSession(t, session)
-	kept, err := os.ReadFile(location)
-	if err != nil {
-		t.Fatal(err)
-	}
-	written, err := os.ReadFile(string(kept))
-	if err != nil || string(written) != "an hour of work \377" {
-		t.Fatalf("the edited text was lost: %q, %v", written, err)
+	for _, test := range []struct {
+		name   string
+		editor string
+		notice string
+		prompt string
+		kept   string
+	}{
+		{"saved", `sh -c 'printf "new text" > "$1"' sh`, "updated prompt from external editor", "new text", ""},
+		{"invalid", `sh -c 'printf "an hour of work \377" > "$1"' sh`, "could not take the draft back", "first thought", "an hour of work \377"},
+		{"failed after saving", `sh -c 'printf "an hour of work" > "$1"; exit 2' sh`, "could not edit the draft", "first thought", "an hour of work"},
+		{"failed without saving", `sh -c 'exit 2' sh`, "could not edit the draft", "first thought", ""},
+		{"missing editor", "flame-no-such-draft-editor", "could not edit the draft", "first thought", ""},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			dir := t.TempDir()
+			session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 28}, map[string]string{
+				"TERM": "xterm-256color", "TMPDIR": dir, "FLAME_EDITOR": test.editor,
+			})
+			waitForVisibleTerminalText(t, session, "Ask flame")
+			writeTerminalInput(t, session, "first thought\x05")
+			waitForVisibleTerminalText(t, session, test.notice, test.prompt)
+			if test.kept != "" {
+				waitForVisibleTerminalText(t, session, "It is still in")
+			}
+			quitInteractiveSession(t, session)
+			files, err := os.ReadDir(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if test.kept == "" {
+				if len(files) != 0 {
+					t.Fatalf("editor left files behind: %v", files)
+				}
+				return
+			}
+			if len(files) != 1 {
+				t.Fatalf("wanted one recoverable edit, got %v", files)
+			}
+			written, err := os.ReadFile(filepath.Join(dir, files[0].Name()))
+			if err != nil || string(written) != test.kept {
+				t.Fatalf("the edited text was lost: %q, %v", written, err)
+			}
+		})
 	}
 }
 

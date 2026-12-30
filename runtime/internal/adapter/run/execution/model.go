@@ -15,7 +15,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
-	scoperun "github.com/Tangerg/scope/agent/run"
 	"github.com/Tangerg/scope/core/chat"
 	coreinvocation "github.com/Tangerg/scope/core/invocation"
 )
@@ -213,18 +212,27 @@ func (i *interactionModel) begin(
 			return modelDispatch{}, fmt.Errorf("execution: commit prepared context compaction: %w", err)
 		}
 	}
-	i.session.retireToolReceiptPrefix(memberID)
 	started := runs.ModelCallStarted{CallID: callID.String()}
-	var applied []scoperun.SignalID
 	if process == i.session.rootID {
 		started.Opening = invocation.sequence == 1
-		started.Inputs, applied = i.session.state.queuedInputs(dispatched.Steers())
+		started.Inputs, err = i.session.dispatchInputs(ctx, dispatched.Steers())
+		if err != nil {
+			return modelDispatch{}, err
+		}
+	}
+	// The next model takes over the tool results. Recovery must no longer
+	// attribute a later interruption to a receipt from the preceding round.
+	if i.session.retireToolReceiptPrefix(memberID) {
+		checkpoint, err := i.session.dispatchCheckpoint(ctx)
+		if err != nil {
+			return modelDispatch{}, err
+		}
+		started.Context = &checkpoint
 	}
 	admission, err := i.session.publishFact(ctx, memberID, started)
 	if err != nil {
 		return modelDispatch{}, fmt.Errorf("execution: commit model call start: %w", err)
 	}
-	i.session.state.removePendingInputs(applied...)
 	dispatch := modelDispatch{
 		source: invocation, callID: started.CallID, memberID: memberID,
 		stream: i.session.callComposition.Bind(selected.Streamer(), i.session.composition.Observers),

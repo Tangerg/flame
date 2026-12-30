@@ -302,7 +302,9 @@ the original key. A conflicting intent and a retired key both return 409
 with distinct codes. A successful delivery, replay and same-principal lookup
 identify the same resources in `receipt.refs`, even without a result body.
 `GET /content/{ref}` rechecks authority before cache validators or a
-single byte range. Staging expires independently of receipt retention.
+single byte range. Go callers pass the complete `protocol.Content` to
+`ReadContent` so both bindings verify the bytes against the original reference.
+Staging expires independently of receipt retention.
 Runtime checks the persisted deadlines at startup and wakes for the
 next expiry even when no further uploads arrive. Cleanup leaves command
 evidence and content retained by other owners intact.
@@ -349,7 +351,9 @@ independent identities. Never reinterpret an old artifact as a new format.
   was accepted and is not in the history. `inputs.get` reads one input at any
   time and distinguishes pending, applied and unapplied. Check `observation`
   separately for model inclusion. Each admission stores the original input
-  once for the lifetime of its Run. The transcript records when it applied.
+  once for the lifetime of its Run. At dispatch the model request identifies
+  those inputs in mailbox order, including after a restart. The transcript
+  records when each input applied.
   Removing the Run retires that input while the command key still identifies
   the original decision.
 - The `requests` of a Session view are everything that its waiting root needs,

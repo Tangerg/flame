@@ -87,10 +87,11 @@ func (c *Client) StageContent(ctx context.Context, upload protocol.Upload) (deci
 	return &result, nil
 }
 
-func (c *Client) ReadContent(ctx context.Context, ref string) ([]byte, error) {
+func (c *Client) ReadContent(ctx context.Context, content protocol.Content) ([]byte, error) {
 	if c.runtime != nil {
 		return nil, errors.New("runtime: direct content download requires a host connection")
 	}
+	ref := content.Ref
 	if ref == "" || ref == "." || ref == ".." || url.PathEscape(ref) != ref {
 		return nil, errors.New("runtime: invalid content reference")
 	}
@@ -122,11 +123,15 @@ func (c *Client) ReadContent(ctx context.Context, ref string) ([]byte, error) {
 	if _, err := c.confirmResponse(request, response); err != nil {
 		return nil, err
 	}
-	data, err := readRemoteMessage(body, c.maxMessageBytes)
-	if err != nil {
+	size := response.ContentLength
+	if size < 0 || size > protocol.MaximumContentBytes || !content.MatchesRepresentation(size, response.Header.Get(headerSHA256)) {
+		return nil, invalidRemote("content headers differ from the reference")
+	}
+	data := make([]byte, size)
+	if _, err := io.ReadFull(body, data); err != nil {
 		return nil, call.readError(err)
 	}
-	if response.Header.Get(headerSHA256) != protocol.ContentDigest(data) || response.ContentLength != int64(len(data)) {
+	if protocol.ContentDigest(data) != content.SHA256 {
 		return nil, invalidRemote("content integrity check failed")
 	}
 	return data, nil

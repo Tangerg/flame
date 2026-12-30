@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
@@ -20,41 +19,30 @@ func (r *Resolver) Catalog(ctx context.Context, sessionID identity.SessionID, ro
 	if err != nil {
 		return nil, err
 	}
-	defer func() { err = errors.Join(err, current.close()) }()
-	offered, err := describeCatalog(slices.Concat(current.visible, current.deferred))
-	if err != nil {
-		return nil, err
+	defer func() { err = errors.Join(err, current.Close()) }()
+	catalog := make([]tool.Tool, 0, len(current.Visible)+len(current.Deferred)+len(current.disabled))
+	list := func(tools []*Offer, enabled bool) {
+		for _, offered := range tools {
+			catalog = append(catalog, tool.Tool{Definition: offered.Definition(), Identity: offered.Identity, Enabled: enabled})
+		}
 	}
-	for index := range offered {
-		offered[index].Enabled = true
+	list(current.Visible, true)
+	list(current.Deferred, true)
+	if len(current.disabled) == 0 {
+		return catalog, nil
 	}
-	disabled, err := describeCatalog(current.disabled)
-	if err != nil {
-		return nil, err
-	}
-	catalog := append(offered, disabled...)
+	enabled := len(catalog)
+	list(current.disabled, false)
 	refs := make([]tool.Ref, len(catalog))
 	for index, listed := range catalog {
 		refs[index] = listed.Identity.Ref
 	}
 	// A Tool that is turned off takes no name from one that a model can call.
 	names := tool.Names(refs)
-	for index := len(offered); index < len(catalog); index++ {
+	for index := enabled; index < len(catalog); index++ {
 		catalog[index].Name = names[catalog[index].Identity.Ref]
 	}
 	return catalog, nil
-}
-
-func describeCatalog(tools []toolcontract.Tool) ([]tool.Tool, error) {
-	described := make([]tool.Tool, len(tools))
-	for index, executable := range tools {
-		toolIdentity, err := Identify(executable)
-		if err != nil {
-			return nil, err
-		}
-		described[index] = tool.Tool{Definition: executable.Definition(), Identity: toolIdentity}
-	}
-	return described, nil
 }
 
 func (r *Resolver) InvokeDiagnostic(ctx context.Context, root session.Workspace, ref tool.Ref, arguments tool.Arguments) (_ tool.Result, err error) {

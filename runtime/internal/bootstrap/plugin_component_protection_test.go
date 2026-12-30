@@ -95,11 +95,11 @@ func (r *poMCPRuntime) requireComponentModule(asset protocol.PluginAssetRequest)
 	if err != nil || content.Purpose != "module" || content.SHA256 != plan.Unit.Module.Digest.String() {
 		t.Fatalf("module metadata: %+v, %v", content, err)
 	}
-	bytes, err := client.ReadContent(loader, content.Ref)
+	bytes, err := client.ReadContent(loader, *content)
 	if err != nil || len(bytes) == 0 || protocol.ContentDigest(bytes) != content.SHA256 {
 		t.Fatalf("prepared module bytes: %d, %v", len(bytes), err)
 	}
-	if _, err := client.ReadContent(ctx, content.Ref); err == nil {
+	if _, err := client.ReadContent(ctx, *content); err == nil {
 		t.Fatal("unprivileged read used the loader's reference")
 	}
 	stop()
@@ -115,7 +115,7 @@ func (r *poMCPRuntime) requireComponentModule(asset protocol.PluginAssetRequest)
 	if err != nil || *again != *closed {
 		t.Fatalf("seal replay changed the original result: %+v, %v", again, err)
 	}
-	if _, err := client.ReadContent(loader, content.Ref); err == nil {
+	if _, err := client.ReadContent(loader, *content); err == nil {
 		t.Fatal("sealed Realm could still read an issued module reference")
 	}
 }

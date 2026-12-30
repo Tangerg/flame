@@ -1,5 +1,4 @@
-import type { Navigator } from "@/lib/navigation";
-import { installedViewReference } from "@flame/component-sdk/view-reference";
+import { EMPTY_LOCATION, type Navigator } from "@/lib/navigation";
 import type { ClientHost } from "@/platform/host";
 import type { AgentSessions } from "@/features/agent/public/services";
 import type { WorkspaceAccess } from "@/features/workspace/application/workspaceAccess";
@@ -22,18 +21,7 @@ export function createWorkspace(
     navigation,
     dock,
     layout,
-    (view, target, source) =>
-      host.kind === "desktop"
-        ? installedViewReference(view, target, source)
-        : navigation.href({
-            session: "",
-            view,
-            dock: null,
-            settings: null,
-            subagent: null,
-            target,
-            source: source ?? null,
-          }),
+    host.kind === "desktop" ? undefined : new URL(navigation.href(EMPTY_LOCATION)),
   );
   const access: WorkspaceAccess = {
     navigation: navigationState,

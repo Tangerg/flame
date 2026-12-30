@@ -12,7 +12,7 @@ func (s *segmentPump) commitExecutionTree(tree ExecutionTreeSettled) error {
 	if err := tree.validateFor(root); err != nil {
 		return err
 	}
-	commit := ExecutionTreeCommit{Update: tree.Update, Context: tree.Context, Steers: tree.Steers}
+	commit := ExecutionTreeCommit{Update: tree.Update, Steers: tree.Steers}
 	startedRoutes, err := s.stageChildPublications(tree.Children, &commit)
 	if err != nil {
 		return err

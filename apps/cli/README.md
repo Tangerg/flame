@@ -162,6 +162,7 @@ window, a second line of text takes precedence over the shortcut hints.
 | --- | --- |
 | Send a prompt, or queue a follow-up during a Run | `Enter` |
 | Insert a newline | `Shift+Enter` or `Alt+Enter` |
+| Edit the prompt in another editor | `Ctrl+E` uses `FLAME_EDITOR`, `VISUAL`, `EDITOR`, then `vi`. If the editor fails after saving changes, the original prompt stays in place. The warning gives the path to the edited copy. |
 | Select text | Hold `Shift` with the arrows, `Home` or `End`. Add `Alt` to `Shift+Left` or `Shift+Right` to select by word. `Alt+A` selects the whole draft. |
 | Edit selected text in a draft | Type or paste to replace it. The send key, `Ctrl+Enter` in the main composer and `Ctrl+S` in the dashboard replace it with a newline and leave the draft unsent. `Left` and `Right` move to either edge. `Esc` clears the selection. |
 | Copy, paste and undo | `Alt+C` copies the selection, `Ctrl+V` or `Alt+V` pastes clipboard text and `Ctrl+_` undoes an edit. Undoing a replacement restores the original selection. |

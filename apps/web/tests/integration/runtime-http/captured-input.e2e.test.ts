@@ -39,15 +39,21 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
     vi.unstubAllGlobals();
   });
 
-  it("opens one Session for a first message and sends it once when the reply is lost", async () => {
+  it("sends the first message once across a lost reply and keeps edits made while opening", async () => {
     const path = await mkdtemp(join(fixture.root, "first-message-"));
     const sent: string[] = [];
+    const created = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
     let offline = false;
     const client = fixture.createRuntimeClient(async (url, init) => {
       const method = new Headers(init?.headers).get(HTTP_HEADERS.method);
       if (method === "sessions.create" || method === "runs.start") sent.push(method);
       if (offline && method === "commands.get") throw new Error("receipt lookup interrupted");
       const response = await fetch(url, init);
+      if (method === "sessions.create") {
+        created.resolve();
+        await release.promise;
+      }
       if (method === "runs.start") {
         offline = true;
         await response.arrayBuffer();
@@ -80,10 +86,15 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
       ]);
       expect(sent).toEqual([]);
       sendWebInput(web, composer, folders.access);
+      await within(created.promise, "the held Session reply");
+      expect(composer.access.captureSubmission().draft.hasInput).toBe(false);
+      const later = "E2E_RUN keep these edits in the composer";
+      composer.access.checkpoint(DraftContent.fromText(later));
+      release.resolve();
       const sessionId = asSessionId(await within(shown.promise, "the first message's Session"));
       await within(settled.promise, "the first message's delivery");
       expect(sent).toEqual(["sessions.create", "runs.start"]);
-      expect(composer.access.captureSubmission().draft.hasInput).toBe(false);
+      expect(composer.access.captureSubmission().draft.value).toBe(later);
       expect(composer.access.captureSubmission("").draft.hasInput).toBe(false);
 
       const { session } = (await fixture.client.sessions.get(sessionId)).card;
@@ -108,6 +119,7 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
         { kind: "image", data: pixel.data },
       ]);
     } finally {
+      release.resolve();
       stopDelivery();
       stopPage();
       web.dispose();
@@ -115,64 +127,36 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
     }
   }, 30_000);
 
-  it.each(["opens", "is refused"] as const)(
-    "keeps what is written until the Session of a first message %s",
-    async (ending) => {
-      const path = await mkdtemp(join(fixture.root, "first-message-"));
-      const workspaceId = await fixture.resolveWorkspaceId(path);
-      const opening = Promise.withResolvers<void>();
-      const client = fixture.createRuntimeClient(async (url, init) => {
-        const method = new Headers(init?.headers).get(HTTP_HEADERS.method);
-        if (method === "sessions.create") await opening.promise;
-        return fetch(url, init);
-      });
-      const web = await openWebConversation(fixture.baseUrl, client, "");
-      const { composer } = web;
-      const { access } = web.agent;
-      const text = "E2E_RUN first message";
-      const next = "written while its Session opens";
-      const shown = Promise.withResolvers<string>();
-      const stopPage = access.subscribeActiveSessionId(shown.resolve);
-      try {
-        access.startDraft({ place: { folder: { workspaceId, path } } });
-        composer.access.checkpoint(DraftContent.fromText(text));
-        sendWebInput(web, composer);
-        expect(composer.access.currentDraft().hasInput).toBe(false);
-        composer.access.checkpoint(DraftContent.fromText(next));
-
-        if (ending === "is refused") {
-          await rename(path, `${path}-moved`);
-          opening.resolve();
-          await expect.poll(() => composer.access.currentDraft().value).toBe(`${text}\n\n${next}`);
-          expect(access.getActiveSessionId()).toBe("");
-          return;
-        }
-        opening.resolve();
-        const sessionId = asSessionId(await within(shown.promise, "the first message's Session"));
-        expect(composer.access.currentDraft().value).toBe(next);
-        await expect
-          .poll(async () => (await fixture.client.runs.list({ sessionId })).items)
-          .toHaveLength(1);
-        const [first] = (await fixture.client.runs.list({ sessionId })).items;
-        if (!first) throw new Error("the first message started no Run");
-        const { session } = (await fixture.client.sessions.get(sessionId)).card;
-        const run = { sessionId, historyId: session.historyId, runId: asRunId(first.id) };
-        await awaitRun(fixture.client, run);
-        const [user] = await fixture.client.items
-          .list({ ...run, kind: ["user"] })
-          .autoPagingToArray();
-        if (user?.body.type !== "message") throw new Error("missing opening message");
-        expect(await openingDraft(fixture.client, user.body.blocks)).toEqual([
-          { kind: "text", text },
-        ]);
-      } finally {
-        stopPage();
-        web.dispose();
-        await client.close();
-      }
-    },
-    30_000,
-  );
+  it("puts a refused first message back above what was written since", async () => {
+    const path = await mkdtemp(join(fixture.root, "first-message-"));
+    const workspaceId = await fixture.resolveWorkspaceId(path);
+    const release = Promise.withResolvers<void>();
+    const client = fixture.createRuntimeClient(async (url, init) => {
+      const method = new Headers(init?.headers).get(HTTP_HEADERS.method);
+      if (method === "sessions.create") await release.promise;
+      return fetch(url, init);
+    });
+    const web = await openWebConversation(fixture.baseUrl, client, "");
+    const { composer } = web;
+    const { access } = web.agent;
+    const text = "E2E_RUN first message";
+    const later = "written while its Session opens";
+    try {
+      access.startDraft({ place: { folder: { workspaceId, path } } });
+      composer.access.checkpoint(DraftContent.fromText(text));
+      sendWebInput(web, composer);
+      expect(composer.access.currentDraft().hasInput).toBe(false);
+      composer.access.checkpoint(DraftContent.fromText(later));
+      await rename(path, `${path}-moved`);
+      release.resolve();
+      await expect.poll(() => composer.access.currentDraft().value).toBe(`${text}\n\n${later}`);
+      expect(access.getActiveSessionId()).toBe("");
+    } finally {
+      release.resolve();
+      web.dispose();
+      await client.close();
+    }
+  }, 30_000);
 
   it("withdraws a pending Steer when its first observer replaces the command owner", async () => {
     const session = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });

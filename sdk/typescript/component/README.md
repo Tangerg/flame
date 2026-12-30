@@ -322,10 +322,13 @@ refusal can invalidate the confirmation before the updated list arrives.
 ## Use Host capabilities
 
 - `views.open` and `views.href` address this installation's views.
-  `views.reference` creates a shareable link. Use `openRelatedMaterial`
-  for a declared dependency. `openSession` reports `opened`, `missing` or
-  `superseded`. `useSessionOpener(context, t)` opens one from a control and
-  keeps the words for a deleted Session or a failure. Use `captureFocusReturn` when
+  `views.reference` returns a shareable link or `undefined` when the full
+  target cannot be shared. Offer a copy action only for a returned link.
+  A quote can still include the selected text without a link.
+  Use `openRelatedMaterial` for a declared dependency.
+  `openSession` reports `opened`, `missing` or `superseded`.
+  `useSessionOpener(context, t)` opens one from a control and keeps the
+  words for a deleted Session or a failure. Use `captureFocusReturn` when
   opening a temporary surface.
 - For a session picker, `createSessionSearchCatalog` in
   `@flame/component-sdk/session-search` takes the entries and a function

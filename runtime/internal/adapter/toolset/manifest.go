@@ -4,37 +4,34 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/Tangerg/flame/runtime/internal/adapter/workspace/skillcatalog"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/sdk/go/builtin"
-	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/scope/core/chat"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 	oteltool "github.com/Tangerg/scope/otel/tool"
 )
 
-type Manifest struct {
-	// Plugins are the releases that the Tools, the script engine and the Skills
-	// come from.
-	Plugins      []plugin.Dependency
-	Visible      []toolcontract.Tool
-	Deferred     []toolcontract.Tool
-	skills       skillcatalog.Selection
-	scriptEngine extension.ContributionSource
-	workflows    workflowOffers
-	discovery    *Discovery
-	close        func() error
-
-	codingWorkspaceTools bool
-	shellBackend         string
+// An Offer keeps a Tool's source when the model sees a different name or
+// middleware wraps the executable.
+type Offer struct {
+	toolcontract.Tool
+	Identity   tool.Identity
+	definition toolcontract.Definition
 }
 
-func (m Manifest) Clone() Manifest {
-	m.Plugins = slices.Clone(m.Plugins)
-	m.Visible = slices.Clone(m.Visible)
-	m.Deferred = slices.Clone(m.Deferred)
-	return m
+func (o *Offer) Definition() toolcontract.Definition { return o.definition }
+func (o *Offer) Unwrap() toolcontract.Tool           { return o.Tool }
+
+// A Manifest and its recovery capture belong to one Run. Both are read-only
+// after resolution, even when the provider publishes new tools.
+type Manifest struct {
+	Plugins   []plugin.Dependency
+	Visible   []*Offer
+	Deferred  []*Offer
+	Capture   Capture
+	discovery *Discovery
+	close     func() error
 }
 
 func (m Manifest) DeferredCatalog() string {
@@ -91,127 +88,80 @@ func (m Manifest) Close() error {
 }
 
 type manifestBuilder struct {
-	skills         skillcatalog.Selection
+	Manifest
 	skillDirectory string
 	script         ScriptTool
-	workflows      workflowOffers
-	visible        []toolcontract.Tool
-	deferred       []toolcontract.Tool
-	disabled       []toolcontract.Tool
-	discovery      *Discovery
-	close          func() error
+	disabled       []*Offer
 	err            error
-
-	codingWorkspaceTools bool
-	shellBackend         string
 }
 
 func (m *manifestBuilder) direct(tools ...toolcontract.Tool) {
-	for _, candidate := range tools {
-		if candidate != nil {
-			m.visible = append(m.visible, m.builtIn(candidate))
-		}
-	}
+	m.Visible = m.appendBuiltIns(m.Visible, tools)
 }
 
 func (m *manifestBuilder) deferTools(tools ...toolcontract.Tool) {
-	for _, candidate := range tools {
-		if candidate != nil {
-			m.deferred = append(m.deferred, m.builtIn(candidate))
-		}
-	}
+	m.Deferred = m.appendBuiltIns(m.Deferred, tools)
 }
 
-func (m *manifestBuilder) manifest(telemetry oteltool.Middleware) (Manifest, error) {
-	if m.err != nil {
-		return Manifest{}, m.err
+func (m *manifestBuilder) appendBuiltIns(dst []*Offer, tools []toolcontract.Tool) []*Offer {
+	for _, executable := range tools {
+		if executable == nil {
+			continue
+		}
+		definition := executable.Definition()
+		name := builtin.Name(definition.Name)
+		ref, err := tool.BuiltIn(name)
+		if err != nil {
+			m.err = err
+			return dst
+		}
+		definition.Title = name.Title()
+		dst = append(dst, &Offer{Tool: executable, Identity: tool.Identity{Ref: ref}, definition: definition})
 	}
-	releases := m.skills.Packages()
-	var engine extension.ContributionSource
+	return dst
+}
+
+func (m *manifestBuilder) finish(telemetry oteltool.Middleware) Manifest {
+	releases := m.Capture.Skills.Packages()
 	if m.script.Tool != nil {
-		engine = m.script.Engine.Member()
+		m.Capture.ScriptEngine = m.script.Engine.Member()
 		releases = append(releases, m.script.Engine.Dependency())
 	}
-	for _, tools := range [2][]toolcontract.Tool{m.visible, m.deferred} {
-		for index, executable := range tools {
-			identity, err := Identify(executable)
-			if err != nil {
-				return Manifest{}, err
+	for _, tools := range [2][]*Offer{m.Visible, m.Deferred} {
+		for _, offered := range tools {
+			if offered.Identity.Ref.Source().Kind() != tool.BuiltInKind {
+				m.Capture.Tools = append(m.Capture.Tools, offered.Identity)
 			}
-			if release, installed := plugin.ToolRelease(identity); installed {
+			if release, installed := plugin.ToolRelease(offered.Identity); installed {
 				releases = append(releases, release)
 			}
-			tools[index] = toolcontract.Wrap(executable, telemetry.Call)
+			offered.Tool = toolcontract.Wrap(offered.Tool, telemetry.Call)
 		}
 	}
-	return Manifest{
-		Plugins:      plugin.CompactDependencies(releases),
-		Visible:      m.visible,
-		Deferred:     m.deferred,
-		skills:       m.skills,
-		scriptEngine: engine,
-		workflows:    m.workflows,
-		discovery:    m.discovery,
-		close:        m.close,
-
-		codingWorkspaceTools: m.codingWorkspaceTools,
-		shellBackend:         m.shellBackend,
-	}, nil
+	slices.SortFunc(m.Capture.Tools, byReference)
+	m.Plugins = plugin.CompactDependencies(releases)
+	return m.Manifest
 }
-
-func (m *manifestBuilder) builtIn(executable toolcontract.Tool) toolcontract.Tool {
-	ref, err := tool.BuiltIn(builtin.Name(executable.Definition().Name))
-	if err != nil {
-		m.err = err
-		return executable
-	}
-	return builtInTool{Tool: executable, ref: ref}
-}
-
-type namedTool struct {
-	toolcontract.Tool
-	name string
-}
-
-func (t namedTool) Definition() toolcontract.Definition {
-	definition := t.Tool.Definition()
-	definition.Name = t.name
-	return definition
-}
-
-func (t namedTool) Unwrap() toolcontract.Tool { return t.Tool }
 
 func (m *manifestBuilder) bindModelNames() error {
 	if m.err != nil {
 		return m.err
 	}
-	var refs []tool.Ref
-	for _, set := range [][]toolcontract.Tool{m.visible, m.deferred} {
-		for _, executable := range set {
-			identity, err := Identify(executable)
-			if err != nil {
-				return err
-			}
-			refs = append(refs, identity.Ref)
-		}
+	tools := slices.Concat(m.Visible, m.Deferred)
+	refs := make([]tool.Ref, len(tools))
+	for index, offered := range tools {
+		refs[index] = offered.Identity.Ref
 	}
 	names := tool.Names(refs)
-	assigned := make(map[string]tool.Ref)
-	for _, set := range [][]toolcontract.Tool{m.visible, m.deferred} {
-		for index, executable := range set {
-			identity, err := Identify(executable)
-			if err != nil {
-				return err
-			}
-			name := names[identity.Ref]
-			if other, found := assigned[name]; found {
-				return fmt.Errorf("toolset: duplicate published name %q for %s and %s", name, other, identity.Ref)
-			}
-			assigned[name] = identity.Ref
-			if name != executable.Definition().Name {
-				set[index] = namedTool{Tool: executable, name: name}
-			}
+	assigned := make(map[string]tool.Ref, len(tools))
+	for _, offered := range tools {
+		ref := offered.Identity.Ref
+		name := names[ref]
+		if other, found := assigned[name]; found {
+			return fmt.Errorf("toolset: duplicate published name %q for %s and %s", name, other, ref)
 		}
+		assigned[name] = ref
+		offered.definition.Name = name
 	}
 	return nil
 }

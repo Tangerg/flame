@@ -83,7 +83,7 @@ func TestWorkspaceReadGrantBindsDiscoveryFilesAndContent(t *testing.T) {
 	if err != nil || file.File == nil {
 		t.Fatalf("owner file = %+v %v", file, err)
 	}
-	if _, err := reader.ReadContent(ctx, file.File.Ref); !errors.Is(err, protocol.ErrContentGone) {
+	if _, err := reader.ReadContent(ctx, *file.File); !errors.Is(err, protocol.ErrContentGone) {
 		t.Fatalf("owner content: %v", err)
 	}
 	request.WorkspaceID = child.ID
@@ -91,7 +91,7 @@ func TestWorkspaceReadGrantBindsDiscoveryFilesAndContent(t *testing.T) {
 	if err != nil || file.File == nil || file.File.Purpose != "file" {
 		t.Fatalf("shared file = %+v %v", file, err)
 	}
-	if data, err := reader.ReadContent(ctx, file.File.Ref); err != nil || string(data) != "shared bytes" {
+	if data, err := reader.ReadContent(ctx, *file.File); err != nil || string(data) != "shared bytes" {
 		t.Fatalf("shared bytes: %s %v", data, err)
 	}
 

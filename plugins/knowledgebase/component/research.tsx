@@ -103,13 +103,11 @@ export function Research({
   const statement = useRef<HTMLTextAreaElement>(null);
   const addClaim = useRef<HTMLButtonElement>(null);
   const search = typed.trim();
-  const linkTo =
-    views &&
-    ((opened: Opened) =>
-      views.reference(
-        context.component.componentId,
-        addressText({ projectId, opened }),
-      ));
+  const linkTo = (opened: Opened) =>
+    views?.reference(
+      context.component.componentId,
+      addressText({ projectId, opened }),
+    );
 
   /** Turns to something else, so what was said about the last thing goes. */
   function leave() {

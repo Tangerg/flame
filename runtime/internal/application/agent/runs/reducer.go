@@ -106,9 +106,6 @@ func (r *reducer) reduce(ev ExecutionFact) (reduction, error) {
 	if err != nil {
 		return reduction{}, err
 	}
-	if out.commit != nil && out.commit.writesNothing() {
-		out.commit = nil
-	}
 	if out.commit != nil {
 		out.commit.CommitID = newRunCommitID()
 	}
@@ -139,9 +136,9 @@ func (r *reducer) reduceFact(ev ExecutionFact) (reduction, error) {
 	case ModelCallStarted:
 		return r.startModelCall(e)
 	case ModelCallCompleted:
-		return r.completeModelCall(e)
+		return r.finishModelCall(e.CallID, e.Message, ModelObservation{})
 	case ModelCallFailed:
-		return r.failModelCall(e)
+		return r.finishModelCall(e.CallID, nil, e.Observation)
 	case ToolCallStarted:
 		if attempt, restored := r.restoredToolAttempts[e.CallID]; restored {
 			return reduction{}, r.adoptToolAttempt(e, attempt)

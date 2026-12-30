@@ -35,7 +35,7 @@ export function createContentTransfer(
   untilClosed: (signal?: AbortSignal) => AbortSignal,
   active: Set<Promise<unknown>>,
 ): Transport["content"] {
-  const { baseUrl, documentLimit } = connection;
+  const { baseUrl, documentLimit, contentLimit } = connection;
 
   async function transfer<T>(
     negotiated: string | undefined,
@@ -152,7 +152,7 @@ export function createContentTransfer(
           bound,
           {},
         );
-        const bytes = await readResponseBytes(response, documentLimit, "Content", id, bound.signal);
+        const bytes = await readResponseBytes(response, contentLimit, "Content", id, bound.signal);
         if (
           response.status !== 200 ||
           response.headers.get("Content-Length") !== String(bytes.length) ||

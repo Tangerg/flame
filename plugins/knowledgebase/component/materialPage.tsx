@@ -103,7 +103,7 @@ export function MaterialPage({
   onTask(task: Task, opener: HTMLElement): void;
   /** Shows a page of the PDF as it was rendered. */
   onOriginal?(source: PDFSource, page: number, opener: HTMLElement): void;
-  linkTo?(opened: Opened): string;
+  linkTo(opened: Opened): string | undefined;
   locale: string;
   t: Translate;
 }) {
@@ -133,6 +133,7 @@ export function MaterialPage({
   const isNewest = revision === material.revision;
   const about = isNewest ? material : document;
   const passage = value && opened.passage;
+  const link = value && linkTo({ ...newest, revision, page, passage });
   const correct = (opener: HTMLElement) =>
     onTask({ kind: "correct", material, page, text }, opener);
   const showOriginal =
@@ -155,7 +156,7 @@ export function MaterialPage({
             next: t("common.nextPage"),
           }}
         />
-        {(isNewest || showOriginal || (linkTo && value)) && (
+        {(isNewest || showOriginal || link) && (
           <MoreMenu label={t("more")}>
             {showOriginal && (
               <MoreMenu.Item
@@ -171,11 +172,11 @@ export function MaterialPage({
                 onAfterClose={correct}
               />
             )}
-            {linkTo && value && (
+            {link && (
               <CopyMenu.Item
                 icon={Link}
                 label={t("link.copy")}
-                material={linkTo({ ...newest, revision, page, passage })}
+                material={link}
               />
             )}
             {isNewest && (

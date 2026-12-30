@@ -15,7 +15,6 @@ import {
 import { parseJSON } from "@frame/sdk/json";
 import { projectWire, validateWire } from "../generated/wire.validate.generated";
 
-const DEFAULT_DOCUMENT_BYTES = 128 * 1024 * 1024;
 const httpProblemShape = "HTTPProblem";
 
 export function responseMediaType(response: Response): string | undefined {
@@ -64,7 +63,7 @@ export function httpFailure(text: string, response: Response): RpcTransportError
   );
 }
 
-export function responseDocumentLimit(configured = DEFAULT_DOCUMENT_BYTES): number {
+export function responseDocumentLimit(configured: number = RPC_HTTP.maximumMessageBytes): number {
   if (!Number.isSafeInteger(configured) || configured <= 0) {
     throw new RangeError("HTTP document capacity must be a positive safe integer");
   }

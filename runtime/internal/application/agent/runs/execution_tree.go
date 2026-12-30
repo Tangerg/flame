@@ -129,8 +129,7 @@ func (u ExecutionTreeUpdate) Reconcile(ctx context.Context, store ExecutionTreeS
 }
 
 type ExecutionTreeSettled struct {
-	Context *ExecutorCheckpoint
-	Steers  []PreparedSteer
+	Steers []PreparedSteer
 	executionFactBase
 	Update   ExecutionTreeUpdate
 	Children []ChildRunStart
@@ -138,7 +137,7 @@ type ExecutionTreeSettled struct {
 }
 
 func (e ExecutionTreeSettled) AdvancesHeadOnly() bool {
-	return len(e.Facts) == 0 && len(e.Children) == 0 && e.Context == nil && len(e.Steers) == 0
+	return len(e.Facts) == 0 && len(e.Children) == 0 && len(e.Steers) == 0
 }
 
 type ChildRunStart struct {
@@ -147,7 +146,6 @@ type ChildRunStart struct {
 }
 
 type ExecutionTreeCommit struct {
-	Context  *ExecutorCheckpoint
 	Steers   []PreparedSteer
 	Update   ExecutionTreeUpdate
 	Children []run.Draft
@@ -157,14 +155,6 @@ type ExecutionTreeCommit struct {
 func (e ExecutionTreeSettled) validateFor(root ExecutionRoot) error {
 	if e.Update.head.ExecutionRoot != root {
 		return errors.New("runs: foreign execution tree")
-	}
-	if e.Context != nil {
-		if e.Context.ExecutionRoot != root {
-			return errors.New("runs: foreign execution checkpoint")
-		}
-		if err := e.Context.Validate(); err != nil {
-			return err
-		}
 	}
 	for _, steer := range e.Steers {
 		if steer.command.SessionID != root.SessionID || steer.command.RunID != root.RunID {
@@ -186,9 +176,6 @@ func (c ExecutionTreeCommit) validatePublications() error {
 
 func (e ExecutionTreeSettled) clone() (ExecutionTreeSettled, bool) {
 	e.Steers = slices.Clone(e.Steers)
-	if e.Context != nil {
-		e.Context = new(e.Context.Clone())
-	}
 	e.Children = slices.Clone(e.Children)
 	e.Facts = slices.Clone(e.Facts)
 	for index := range e.Facts {

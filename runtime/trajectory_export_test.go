@@ -164,7 +164,7 @@ func TestExportTrajectoryReopensCompleteEvidenceThroughBinding(t *testing.T) {
 	request := protocol.ExportHistoryRequest{SessionKey: key, Format: protocol.ExportTrajectory, IncludeChildren: new(true)}
 	options := protocol.CommandOptions{IdempotencyKey: rand.Text()}
 	exported := testsupport.Must(rt.ExportHistory(ctx, request, options))
-	data := testsupport.Must(rt.ReadContent(ctx, exported.File.Ref))
+	data := testsupport.Must(rt.ReadContent(ctx, exported.File))
 	replay := testsupport.Must(rt.ExportHistory(ctx, request, options))
 	if replay.File.Ref != exported.File.Ref || exported.File.SHA256 != protocol.ContentDigest(data) || exported.ThroughRunID != root.ID().String() {
 		t.Fatal("export command lost the original snapshot")

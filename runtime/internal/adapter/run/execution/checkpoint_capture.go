@@ -1,13 +1,21 @@
 package execution
 
 import (
-	"maps"
+	"context"
 	"slices"
 	"strings"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	scoperun "github.com/Tangerg/scope/agent/run"
 )
+
+func (i *interactionSession) dispatchCheckpoint(ctx context.Context) (runs.ExecutorCheckpoint, error) {
+	inspection, err := i.inspectCommittedTree(ctx)
+	if err != nil {
+		return runs.ExecutorCheckpoint{}, err
+	}
+	return i.executorCheckpoint(inspection)
+}
 
 func (i *interactionSession) executorCheckpoint(
 	inspection scoperun.TreeInspection,
@@ -31,7 +39,6 @@ func (i *interactionSession) captureCheckpointPayload(
 	inspection scoperun.TreeInspection,
 ) ([]byte, error) {
 	i.state.mu.Lock()
-	pendingInputs := maps.Clone(i.state.pendingInputs)
 	progress := make(handoffProgress, len(inspection.Processes))
 	for _, snapshot := range inspection.Processes {
 		progress[snapshot.ID] = processProgress{
@@ -51,13 +58,9 @@ func (i *interactionSession) captureCheckpointPayload(
 		return strings.Compare(left.CallID, right.CallID)
 	})
 
-	toolGroups, err := i.captureToolGroups()
-	if err != nil {
-		return nil, err
-	}
 	wire := interactionCheckpointPayloadWire{
 		Composition:  i.composition,
-		ToolGroups:   toolGroups,
+		ToolGroups:   i.state.deployments.captureToolGroups(),
 		ToolCalls:    recoverable,
 		Options:      new(executionOptions(i.start.ModelSelection, i.start.Options)),
 		Handoff:      i.handoff(inspection, progress),
@@ -66,6 +69,5 @@ func (i *interactionSession) captureCheckpointPayload(
 	if i.start.RestrictedTools != nil {
 		wire.RestrictedTools = new(i.start.RestrictedTools.Allowed())
 	}
-	wire.PendingInputs = encodeInteractionPendingInputs(pendingInputs)
 	return wire.encode()
 }

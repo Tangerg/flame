@@ -86,6 +86,42 @@ func (t *TranscriptStore) RecordInputDispatch(ctx context.Context, runID identit
 	})
 }
 
+// InputsForDispatch follows the order in Scope's committed model request.
+func (s *ExecutorCheckpointStore) InputsForDispatch(ctx context.Context, runID identity.RunID, order []identity.ItemID) ([]runs.AppliedUserInput, error) {
+	ids, err := idList(order)
+	if err != nil {
+		return nil, err
+	}
+	return scopedValue(ctx, s.db.read, func(ctx context.Context) ([]runs.AppliedUserInput, error) {
+		rows, err := s.db.connection(ctx).QueryContext(ctx, `SELECT i.item_id, i.origin, i.blocks
+			FROM json_each(?) AS signal JOIN session_inputs i ON i.item_id=signal.value
+			WHERE i.run_id=? AND i.applied_call_id IS NULL AND i.origin IN (?,?)
+			ORDER BY signal.key`, ids, runID, transcript.UserInputSteer, transcript.UserInputResume)
+		if err != nil {
+			return nil, err
+		}
+		defer rows.Close()
+		inputs := make([]runs.AppliedUserInput, 0, len(order))
+		for rows.Next() {
+			var input runs.AppliedUserInput
+			if err := rows.Scan(&input.ItemID, &input.Body.Origin, inputBlocks.Into(&input.Body.Content)); err != nil {
+				return nil, err
+			}
+			if err := input.Body.Validate(); err != nil {
+				return nil, err
+			}
+			inputs = append(inputs, input)
+		}
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
+		if len(inputs) != len(order) {
+			return nil, fmt.Errorf("persistence: missing input for run %q", runID)
+		}
+		return inputs, nil
+	})
+}
+
 const inputSelect = `SELECT i.seq,i.item_id,i.origin,i.accepted_at,i.blocks,r.run_id,r.outcome,r.finished_at,h.occurred_at,` + inputEvidence + `
  FROM session_inputs i JOIN runs r ON r.run_id=i.run_id
  LEFT JOIN history_items h ON h.item_id=i.item_id AND h.session_id=i.session_id AND h.run_id=i.run_id

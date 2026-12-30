@@ -52,7 +52,7 @@ func (o *observedInteractionTool) prepare(ctx context.Context, bound toolcontrac
 	if err != nil || admitted.prompt == nil {
 		return admitted.call, err
 	}
-	if !slices.Contains(o.start.InterruptTypes, run.InterruptApproval) {
+	if !slices.Contains(o.session.start.InterruptTypes, run.InterruptApproval) {
 		return refuseCall(admitted.call.arguments, "approval input is unavailable for this run"), nil
 	}
 	input, err := runinput.Request(ctx, *admitted.prompt)
@@ -111,7 +111,7 @@ func (o *observedInteractionTool) resolveToolApproval(arguments tool.Arguments, 
 	if err != nil || call.failure != nil {
 		return call, err
 	}
-	_, err = o.identity.Ref.ApprovalSubject(arguments)
+	_, err = o.offer.Identity.Ref.ApprovalSubject(arguments)
 	if errors.Is(err, tool.ErrInvalidArguments) {
 		return refuseCall(arguments, "invalid effective arguments: "+run.Diagnostic(err)), nil
 	}
@@ -119,6 +119,6 @@ func (o *observedInteractionTool) resolveToolApproval(arguments tool.Arguments, 
 		return preparedCall{}, fmt.Errorf("derive its approved subject: %w", err)
 	}
 	call.approved = true
-	call.revisedFileEdit = o.identity.Ref.IsFileEdit() && verdict.EditedArguments() != nil
+	call.revisedFileEdit = o.offer.Identity.Ref.IsFileEdit() && verdict.EditedArguments() != nil
 	return call, nil
 }
