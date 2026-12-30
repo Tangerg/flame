@@ -191,12 +191,27 @@ func (t *TranscriptStore) Item(ctx context.Context, itemID identity.ItemID) (tra
 	})
 }
 
-func (t *TranscriptStore) Items(ctx context.Context, ids []identity.ItemID) ([]transcript.Item, error) {
+func (t *TranscriptStore) ItemsByID(ctx context.Context, ids []identity.ItemID) (map[identity.ItemID]transcript.Item, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
 	keys, err := idList(ids)
 	if err != nil {
 		return nil, err
 	}
-	return t.listMatching(ctx, `h.item_id IN (SELECT value FROM json_each(?))`, keys)
+	return scopedValue(ctx, t.db.read, func(ctx context.Context) (map[identity.ItemID]transcript.Item, error) {
+		items := make(map[identity.ItemID]transcript.Item, len(ids))
+		err := t.db.eachRow(ctx, `SELECT `+visibleTranscriptColumns+` `+storedTranscriptFrom+`
+          WHERE h.item_id IN (SELECT value FROM json_each(?))`, []any{keys}, func(row scanRow) error {
+			item, err := scanTranscriptItem(row)
+			if err != nil {
+				return err
+			}
+			items[item.ID()] = item
+			return nil
+		})
+		return items, err
+	})
 }
 
 func (t *TranscriptStore) List(ctx context.Context, sessionID identity.SessionID) ([]transcript.Item, error) {

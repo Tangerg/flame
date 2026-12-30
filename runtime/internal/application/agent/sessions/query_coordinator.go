@@ -13,7 +13,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/project"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
-	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/pagination"
 )
@@ -25,14 +24,13 @@ const (
 
 type queryTranscriptReader interface {
 	LastOrdinal(context.Context, identity.SessionID) (int64, error)
-	runs.ItemProjection
+	ItemsByID(context.Context, []identity.ItemID) (map[identity.ItemID]transcript.Item, error)
 
 	// WalkItems returns the position to resume after, or zero when the filter is exhausted.
 	WalkItems(context.Context, ItemFilter, ItemPosition, int, ItemConsumer) (ItemPosition, error)
 }
 
 type querySessionReader interface {
-	Get(context.Context, identity.SessionID) (session.Session, error)
 	HistoryID(context.Context, identity.SessionID) (string, error)
 	TrajectoryExportSize(context.Context, identity.SessionID) (records, bytes int64, err error)
 	PageTrajectory(context.Context, TrajectoryFilter, *TrajectoryPosition, int) ([]TrajectoryEntry, bool, error)
@@ -41,6 +39,7 @@ type querySessionReader interface {
 
 type QueryInterruptReader interface {
 	Get(context.Context, identity.RunID) (runs.Pending, bool, error)
+	RequestSources(context.Context, []identity.RunID) ([]RequestSource, error)
 	RequestIndex(context.Context, RequestFilter, *RequestPosition, int) ([]RequestPosition, error)
 }
 
@@ -124,15 +123,19 @@ type RunPageFilter struct {
 	IncludeChildren bool
 }
 
-type RunRecord struct {
+type RunState struct {
 	run.Run
+	HistoryID      string
+	RequestVersion string
+	RequiredCount  int
+}
+
+type RunRecord struct {
+	RunState
 	Background       *project.BackgroundSource
-	HistoryID        string
 	OpeningItemID    identity.ItemID
 	OpeningKeyDigest string
 	TaskLabel        string
-	RequestVersion   string
-	RequiredCount    int
 	Usage            RunUsage
 }
 
@@ -145,15 +148,23 @@ type RunDetail struct {
 
 func (c *QueryCoordinator) RunDetail(ctx context.Context, runID identity.RunID, sessionID identity.SessionID, historyID string) (RunDetail, error) {
 	value, err := c.runs.RunDetail(ctx, runID)
-	switch {
-	case err != nil:
+	if err != nil {
 		return RunDetail{}, err
-	case value.SessionID() != sessionID:
-		return RunDetail{}, runs.ErrNotFound
-	case value.HistoryID != historyID:
-		return RunDetail{}, ErrHistoryChanged
+	}
+	if err := checkRunSession(value.Run, value.HistoryID, sessionID, historyID); err != nil {
+		return RunDetail{}, err
 	}
 	return value, nil
+}
+
+func checkRunSession(work run.Run, history string, sessionID identity.SessionID, historyID string) error {
+	if work.SessionID() != sessionID {
+		return runs.ErrNotFound
+	}
+	if history != historyID {
+		return ErrHistoryChanged
+	}
+	return nil
 }
 
 func (c *QueryCoordinator) ListRunPage(ctx context.Context, filter RunPageFilter, cursor string, size int) (pagination.Page[RunRecord], error) {

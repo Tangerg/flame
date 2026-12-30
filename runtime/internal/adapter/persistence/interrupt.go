@@ -100,6 +100,34 @@ func scanPending(row scanRow) (runs.Pending, error) {
 	return pending, nil
 }
 
+func (s *InterruptStore) RequestSources(ctx context.Context, ids []identity.RunID) ([]sessions.RequestSource, error) {
+	keys, err := idList(ids)
+	if err != nil {
+		return nil, err
+	}
+	return scopedValue(ctx, s.db.read, func(ctx context.Context) ([]sessions.RequestSource, error) {
+		sources := make([]sessions.RequestSource, 0, len(ids))
+		err := s.db.eachRow(ctx, `SELECT `+runColumns+`, s.history_id, COALESCE(s.workspace_id,''),
+            CASE WHEN r.run_id=i.root_run_id THEN i.pending END, COALESCE(i.version,'')
+		FROM runs r JOIN sessions s ON s.id=r.session_id `+runReadJoins+`
+		WHERE r.run_id IN (SELECT value FROM json_each(?))`, []any{keys}, func(row scanRow) error {
+			var source sessions.RequestSource
+			var version string
+			root, err := scanRunRow(row, requirePendingSet, &source.HistoryID, &source.WorkspaceID, pendingSet.OrNull().Into(&source.Pending), &version)
+			if err != nil {
+				return err
+			}
+			source.Root = root
+			if source.Pending != nil {
+				source.Pending.Version = version
+			}
+			sources = append(sources, source)
+			return nil
+		})
+		return sources, err
+	})
+}
+
 func (s *InterruptStore) RequestIndex(ctx context.Context, filter sessions.RequestFilter, after *sessions.RequestPosition, limit int) ([]sessions.RequestPosition, error) {
 	return scopedValue(ctx, s.db.read, func(ctx context.Context) ([]sessions.RequestPosition, error) {
 		query := `SELECT i.root_run_id,h.item_id,h.occurred_at FROM interrupts i

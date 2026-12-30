@@ -2,6 +2,7 @@ package sessions
 
 import (
 	"context"
+	"fmt"
 	"maps"
 	"slices"
 
@@ -136,7 +137,7 @@ func (r *viewRead) collect(ctx context.Context) error {
 	}
 	r.view.HistoryPage, err = r.coordinator.around(ctx, history, r.members)
 	r.view.NextItems = next
-	if err != nil || info.ActiveRoot == nil {
+	if err != nil || info.ActiveRoot == nil || info.ActiveRoot.State() != run.Waiting {
 		return err
 	}
 	return r.readRequests(ctx)
@@ -185,11 +186,26 @@ func (r *viewRead) follow(ctx context.Context, history ItemFilter, since ViewPos
 func (r *viewRead) readRequests(ctx context.Context) error {
 	root := r.view.Info.ActiveRoot.ID
 	active := slices.IndexFunc(r.view.Runs, func(record RunRecord) bool { return record.ID() == root })
-	set, err := r.coordinator.requestSet(ctx, r.view.Runs[active])
-	r.view.Requests = set
+	if active < 0 {
+		return fmt.Errorf("sessions: missing active run %q", root)
+	}
+	record := r.view.Runs[active]
+	pending, found, err := r.coordinator.interrupts.Get(ctx, root)
 	if err != nil {
 		return err
 	}
+	if !found || len(pending.Interrupts) != record.RequiredCount {
+		return fmt.Errorf("sessions: waiting run %q lacks a complete request set", root)
+	}
+	sets, err := r.coordinator.requestSets(ctx, []RequestSource{{
+		Root: record.Run, HistoryID: record.HistoryID,
+		WorkspaceID: r.view.Info.Session.Workspace().ID(), Pending: &pending,
+	}})
+	if err != nil {
+		return err
+	}
+	set := sets[root]
+	r.view.Requests = *set
 	asked := make(ItemRevisions, len(set.Requests))
 	for _, request := range set.Requests {
 		if id := request.Item.ID(); r.view.Position.unsettled[id] == 0 {

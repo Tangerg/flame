@@ -22,7 +22,7 @@ type ResumeAcceptance struct {
 
 func (c *Coordinator) prepareResumeAcceptance(ctx context.Context, workspaceID string, segmentID identity.SegmentID, parked parkedTree, cmd ResumeCommand) (ResumeAcceptance, error) {
 	pending, items := parked.pending, parked.items
-	requests, err := pending.openRequests(cmd.SessionID, items)
+	requests, err := pending.OpenRequests(cmd.SessionID, items)
 	if err != nil {
 		return ResumeAcceptance{}, fmt.Errorf("runs: read open requests: %w", err)
 	}

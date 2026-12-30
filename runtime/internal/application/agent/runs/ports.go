@@ -180,7 +180,7 @@ type Projection interface {
 }
 
 type ItemProjection interface {
-	Items(ctx context.Context, ids []identity.ItemID) ([]transcript.Item, error)
+	ItemsByID(ctx context.Context, ids []identity.ItemID) (map[identity.ItemID]transcript.Item, error)
 	Item(ctx context.Context, itemID identity.ItemID) (transcript.Item, bool, error)
 }
 

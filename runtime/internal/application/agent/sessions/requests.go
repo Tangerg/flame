@@ -28,8 +28,16 @@ type RequestPosition struct {
 	CreatedAt time.Time
 }
 
+// A request page needs the owning Run and continuation, without its history or usage.
+type RequestSource struct {
+	Root        run.Run
+	HistoryID   string
+	WorkspaceID string
+	Pending     *runs.Pending
+}
+
 type RequestSet struct {
-	Root        RunRecord
+	Root        RunState
 	WorkspaceID string
 	Requests    []runs.OpenRequest
 }
@@ -42,49 +50,62 @@ type RequestRow struct {
 func (c *QueryCoordinator) OpenRequests(ctx context.Context, sessionID identity.SessionID, historyID string, rootID identity.RunID) (RequestSet, error) {
 	var set RequestSet
 	err := c.readSnapshot(ctx, func(ctx context.Context) error {
-		root, err := c.RunDetail(ctx, rootID, sessionID, historyID)
+		sources, err := c.interrupts.RequestSources(ctx, []identity.RunID{rootID})
 		if err != nil {
 			return err
 		}
-		if root.Lineage().IsChild() {
+		if len(sources) == 0 {
+			return runs.ErrNotFound
+		}
+		source := sources[0]
+		if err := checkRunSession(source.Root, source.HistoryID, sessionID, historyID); err != nil {
+			return err
+		}
+		if source.Root.Lineage().IsChild() {
 			return transcript.ErrNotRoot
 		}
-		if root.State().IsTerminal() {
+		if source.Root.State().IsTerminal() {
 			return runs.ErrFinished
 		}
-		set, err = c.requestSet(ctx, root.RunRecord)
-		return err
+		sets, err := c.requestSets(ctx, sources)
+		if err != nil {
+			return err
+		}
+		set = *sets[rootID]
+		return nil
 	})
 	return set, err
 }
 
-func (c *QueryCoordinator) requestSet(ctx context.Context, root RunRecord) (RequestSet, error) {
-	set := RequestSet{Root: root}
-	if root.State() != run.Waiting {
-		return set, nil
-	}
-	pending, found, err := c.interrupts.Get(ctx, root.ID())
-	if err != nil {
-		return RequestSet{}, err
-	}
-	if !found || len(pending.Interrupts) != root.RequiredCount {
-		return RequestSet{}, fmt.Errorf("sessions: waiting run %q lacks a complete request set", root.ID())
-	}
-	set.Requests, err = pending.ReadRequests(ctx, root.SessionID(), c.transcript)
-	if err != nil {
-		return RequestSet{}, fmt.Errorf("sessions: requests of run %q: %w", root.ID(), err)
-	}
-	for _, request := range set.Requests {
-		if request.Approval != nil {
-			owner, err := c.sessions.Get(ctx, root.SessionID())
-			if err != nil {
-				return RequestSet{}, err
-			}
-			set.WorkspaceID = owner.Workspace().ID()
-			break
+func (c *QueryCoordinator) requestSets(ctx context.Context, sources []RequestSource) (map[identity.RunID]*RequestSet, error) {
+	var ids []identity.ItemID
+	for _, s := range sources {
+		if s.Pending != nil {
+			ids = s.Pending.AppendRequestItemIDs(ids)
 		}
 	}
-	return set, nil
+	items, err := c.transcript.ItemsByID(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	sets := make(map[identity.RunID]*RequestSet, len(sources))
+	for _, s := range sources {
+		set := &RequestSet{Root: RunState{Run: s.Root, HistoryID: s.HistoryID}, WorkspaceID: s.WorkspaceID}
+		if pending := s.Pending; pending != nil {
+			if s.Root.State() != run.Waiting || s.Root.Lineage().IsChild() {
+				return nil, fmt.Errorf("sessions: run %q cannot own requests", s.Root.ID())
+			}
+			requests, err := pending.OpenRequests(s.Root.SessionID(), items)
+			if err != nil {
+				return nil, fmt.Errorf("sessions: requests of run %q: %w", s.Root.ID(), err)
+			}
+			set.Requests = requests
+			set.Root.RequiredCount = len(requests)
+			set.Root.RequestVersion = pending.Version
+		}
+		sets[s.Root.ID()] = set
+	}
+	return sets, nil
 }
 
 // Page by individual prompts, reading each owning set and its condition in
@@ -146,20 +167,26 @@ func (c *QueryCoordinator) Requests(ctx context.Context, filter RequestFilter, c
 			return err
 		}
 		result.NextCursor = page.NextCursor
-		loaded := make(map[identity.RunID]*RequestSet)
+		if len(page.Rows) == 0 {
+			return nil
+		}
+		ids := make([]identity.RunID, len(page.Rows))
+		for i, item := range page.Rows {
+			ids[i] = item.RootRunID
+		}
+		sources, err := c.interrupts.RequestSources(ctx, ids)
+		if err != nil {
+			return err
+		}
+		loaded, err := c.requestSets(ctx, sources)
+		if err != nil {
+			return err
+		}
+		result.Rows = make([]RequestRow, 0, len(page.Rows))
 		for _, position := range page.Rows {
 			set := loaded[position.RootRunID]
 			if set == nil {
-				root, err := c.runs.RunDetail(ctx, position.RootRunID)
-				if err != nil {
-					return err
-				}
-				batch, err := c.requestSet(ctx, root.RunRecord)
-				if err != nil {
-					return err
-				}
-				set = &batch
-				loaded[position.RootRunID] = set
+				return fmt.Errorf("sessions: missing request root %q", position.RootRunID)
 			}
 			request, ok := set.ByItem(position.ItemID)
 			if !ok {

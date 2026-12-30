@@ -59,7 +59,7 @@ func (p Pending) openItems(sessionID identity.SessionID, items map[identity.Item
 	return ordered, nil
 }
 
-func (p Pending) openRequests(sessionID identity.SessionID, items map[identity.ItemID]transcript.Item) ([]OpenRequest, error) {
+func (p Pending) OpenRequests(sessionID identity.SessionID, items map[identity.ItemID]transcript.Item) ([]OpenRequest, error) {
 	ordered, err := p.openItems(sessionID, items)
 	if err != nil {
 		return nil, err
@@ -90,39 +90,30 @@ func drainedToolItem(
 	return item, nil
 }
 
-func (p Pending) requestItemIDs() []identity.ItemID {
-	ids := make([]identity.ItemID, 0, len(p.Interrupts))
+func (p Pending) AppendRequestItemIDs(ids []identity.ItemID) []identity.ItemID {
 	for _, open := range p.Interrupts {
 		ids = append(ids, open.ItemID)
 	}
 	return ids
 }
 
-func (p Pending) ReadRequests(ctx context.Context, sessionID identity.SessionID, source ItemProjection) ([]OpenRequest, error) {
-	items, err := source.Items(ctx, p.requestItemIDs())
-	if err != nil {
-		return nil, err
-	}
-	return p.openRequests(sessionID, indexItems(items))
-}
-
 // An accepted continuation can refer to already answered Items. Read the
 // original set by ID, independently of the current open requests.
 func (p Pending) readItems(ctx context.Context, source ItemProjection) (map[identity.ItemID]transcript.Item, error) {
-	ids := p.requestItemIDs()
+	ids := p.AppendRequestItemIDs(make([]identity.ItemID, 0, len(p.Interrupts)))
 	for _, continuation := range p.Continuations {
 		for _, drained := range continuation.DrainedTools {
 			ids = append(ids, drained.ItemID)
 		}
 	}
-	items, err := source.Items(ctx, ids)
+	items, err := source.ItemsByID(ctx, ids)
 	if err != nil {
 		return nil, fmt.Errorf("runs: read waiting items: %w", err)
 	}
 	if len(items) != len(ids) {
 		return nil, fmt.Errorf("runs: found %d of %d waiting items", len(items), len(ids))
 	}
-	return indexItems(items), nil
+	return items, nil
 }
 
 func indexItems(items []transcript.Item) map[identity.ItemID]transcript.Item {
