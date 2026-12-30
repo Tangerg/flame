@@ -102,10 +102,10 @@ func (p *pluginScreens) registerViewCommands(host *app) {
 		descriptor := extensions.CommandDescriptor{
 			Name: viewCommandIdentity(view), Title: view.Title, Category: commandCategoryPlugins,
 		}
-		run := func(argument string) error { return p.runPluginView(view, argument) }
+		var runHostAction func(string) error
 		var available func(*app) extensions.CommandAvailability
 		if view.HostAction != "" {
-			descriptor.Arguments, run, available = p.hostAction(host, view)
+			descriptor.Arguments, runHostAction, available = p.hostAction(host, view)
 		} else if usage := pluginViewUsage(view); usage != "" {
 			descriptor.Arguments = extensions.Optional(usage)
 		}
@@ -113,8 +113,14 @@ func (p *pluginScreens) registerViewCommands(host *app) {
 			descriptor.Name, descriptor.Aliases = view.ID, []string{descriptor.Name}
 		}
 		if err := p.commands.add(view.InstallationID, descriptor, "", func(argument string, accept func()) {
-			accept()
-			if err := run(argument); err != nil {
+			var err error
+			if runHostAction == nil {
+				err = p.runPluginView(view, argument, accept)
+			} else {
+				accept()
+				err = runHostAction(argument)
+			}
+			if err != nil {
 				p.warn(err.Error())
 			}
 		}, available); err != nil {
@@ -164,14 +170,15 @@ func (p *pluginScreens) pluginViewContext() pluginview.Context {
 	return pluginview.Context{Workspace: p.session.Workspace.Path, WorkspaceID: p.session.Workspace.ID, TimeZone: zone}
 }
 
-func (p *pluginScreens) runPluginView(view pluginview.View, argument string) error {
+func (p *pluginScreens) runPluginView(view pluginview.View, argument string, accept func()) error {
 	here := p.pluginViewContext()
 	words := strings.Fields(argument)
 	if len(words) > 0 {
 		if action, found := view.Action(words[0]); found {
-			return p.startPluginViewAction(view, here, action, strings.Join(words[1:], " "))
+			return p.startPluginViewAction(view, here, action, strings.Join(words[1:], " "), accept)
 		}
 	}
+	accept()
 	fields, err := view.ListForm(here)
 	if err != nil {
 		return err
@@ -334,12 +341,16 @@ func pluginViewValue(row pluginview.Row, field string) string {
 	return row.Text(field)
 }
 
-func (p *pluginScreens) startPluginViewAction(view pluginview.View, here pluginview.Context, action protocol.PluginTerminalAction, key string) error {
+func (p *pluginScreens) startPluginViewAction(view pluginview.View, here pluginview.Context, action protocol.PluginTerminalAction, key string, accept func()) error {
 	key = strings.TrimSpace(key)
 	if action.Target == extension.TerminalActionView {
 		if key != "" {
 			return fmt.Errorf("/%s %s does not accept a row key", p.commandName(view), action.ID)
 		}
+		if p.tasks.operations.Active(pluginViewOperation) {
+			return pluginViewOperation.busy()
+		}
+		accept()
 		return p.preparePluginViewAction(view, here, action, nil, "")
 	}
 	if key == "" {
@@ -355,7 +366,7 @@ func (p *pluginScreens) startPluginViewAction(view pluginview.View, here pluginv
 		}
 		form = listForm(fields, nil)
 	}
-	p.tasks.application(pluginViewOperation,
+	if !p.tasks.application(pluginViewOperation,
 		func(ctx context.Context) (pluginview.Row, error) {
 			page, err := p.readPluginView(ctx, view, here, form)
 			if err != nil {
@@ -372,7 +383,10 @@ func (p *pluginScreens) startPluginViewAction(view pluginview.View, here pluginv
 				p.warn(err.Error())
 			}
 		},
-	)
+	) {
+		return pluginViewOperation.busy()
+	}
+	accept()
 	return nil
 }
 

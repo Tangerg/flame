@@ -188,6 +188,27 @@ func invokeTerminalAction(t *testing.T, host *uitest.Host, command string) {
 	}
 }
 
+type heldPluginReply struct {
+	Runtime
+	committed chan<- error
+	release   <-chan struct{}
+}
+
+func (h heldPluginReply) SubmitPluginCall(ctx context.Context, slot string, request protocol.CallPluginRequest) error {
+	err := h.Runtime.SubmitPluginCall(ctx, slot, request)
+	select {
+	case h.committed <- err:
+	case <-ctx.Done():
+		return context.Cause(ctx)
+	}
+	select {
+	case <-h.release:
+		return err
+	case <-ctx.Done():
+		return context.Cause(ctx)
+	}
+}
+
 func TestTerminalScheduleRetainsItsWorkspaceUntilTheFolderIsEdited(t *testing.T) {
 	connection, source := openSessionNavigationRuntime(t)
 	catalog, err := pluginview.ReadViews(t.Context(), connection)
@@ -203,48 +224,72 @@ func TestTerminalScheduleRetainsItsWorkspaceUntilTheFolderIsEdited(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	host := openSessionNavigationTerminal(t, connection, source)
-	submit := func(actionID string, previous pluginview.Row, change func(string)) pluginview.Row {
+	committed := make(chan error, 1)
+	release := make(chan struct{})
+	host := openSessionNavigationTerminal(t, heldPluginReply{Runtime: connection, committed: committed, release: release}, source)
+	create, ok := view.Action("create")
+	if !ok {
+		t.Fatal("missing schedule creation")
+	}
+	edit, ok := view.Action("edit")
+	if !ok {
+		t.Fatal("missing schedule editing")
+	}
+	revision := func(previous pluginview.Row) pluginview.Row {
 		t.Helper()
-		action, ok := view.Action(actionID)
-		if !ok {
-			t.Fatal("missing action", actionID)
-		}
-		key := previous.Text("/id")
-		invokeTerminalAction(t, host, strings.TrimSpace("/schedules "+actionID+" "+key))
-		fillScheduleForm(t, host, action, change)
-
-		// Replacing the watched directory can displace the completion notice.
-		// Only the schedule's revision proves that this edit committed.
 		ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 		defer cancel()
-		var row pluginview.Row
-		waitForTerminalState(t, ctx, action.Title, func() (bool, error) {
-			result, err := connection.QueryPlugin(ctx, request)
+		select {
+		case err := <-committed:
 			if err != nil {
-				return false, err
+				t.Fatal(err)
 			}
-			page, err := view.Page(result.Output)
-			if err != nil || len(page.Rows) == 0 {
-				return false, err
-			}
-			if len(page.Rows) != 1 {
-				t.Fatalf("expected one schedule, got %v", page.Rows)
-			}
-			row = page.Rows[0]
-			return row.Text("/revision") != previous.Text("/revision"), nil
-		})
+		case <-ctx.Done():
+			t.Fatal("schedule command did not finish", context.Cause(ctx))
+		}
+		result, err := connection.QueryPlugin(ctx, request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		page, err := view.Page(result.Output)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(page.Rows) != 1 {
+			t.Fatalf("expected one schedule, got %v", page.Rows)
+		}
+		row := page.Rows[0]
+		if row.Text("/revision") == previous.Text("/revision") {
+			t.Fatalf("unchanged schedule: %v", row)
+		}
 		return row
 	}
-	item := submit("create", nil, func(field string) {
+	invokeTerminalAction(t, host, "/schedules create")
+	fillScheduleForm(t, host, create, func(field string) {
 		if field == "/instructions" {
 			host.Type("Check the project")
 		}
 	})
+	item := revision(nil)
 	original := source.Workspace
 	if id := item.Text("/workspaceId"); id != original.ID {
 		t.Fatalf("created in %q, want %s", id, original.ID)
 	}
+	// The schedule exists while the terminal is still waiting for the reply.
+	for _, command := range []string{"/schedules create", "/plugins check cmd_pending"} {
+		invokeTerminalAction(t, host, command)
+		host.Shows(t, "wait for the current plugin action to finish")
+		host.Shows(t, command)
+		if !host.Send(input.Key{Code: input.Character, Rune: 'u', Mods: input.Ctrl}) {
+			t.Fatal("could not clear the command")
+		}
+	}
+	command := "/schedules edit " + item.Text("/id")
+	invokeTerminalAction(t, host, command)
+	host.Shows(t, "wait for the current plugin action to finish")
+	host.Shows(t, command)
+	close(release)
+	host.Shows(t, strings.ToLower(create.Title)+" done")
 	if err := os.Rename(original.Path, filepath.Join(t.TempDir(), "original")); err != nil {
 		t.Fatal(err)
 	}
@@ -256,21 +301,28 @@ func TestTerminalScheduleRetainsItsWorkspaceUntilTheFolderIsEdited(t *testing.T)
 		t.Fatalf("replacement: %v, %v", replacement, err)
 	}
 
-	row := submit("edit", item, func(field string) {
+	if !host.Press(input.Enter) {
+		t.Fatal("terminal refused the retained edit")
+	}
+	fillScheduleForm(t, host, edit, func(field string) {
 		if field == "/title" {
 			host.Type("Renamed")
 		}
 	})
+	host.Shows(t, strings.ToLower(edit.Title)+" done")
+	row := revision(item)
 	if row.Text("/title") != "Renamed" || row.Text("/workspaceId") != original.ID {
 		t.Fatalf("title edit saved %q in workspace %q, want Renamed in %q", row.Text("/title"), row.Text("/workspaceId"), original.ID)
 	}
-	row = submit("edit", row, func(field string) {
+	invokeTerminalAction(t, host, command)
+	fillScheduleForm(t, host, edit, func(field string) {
 		if field == "/locator" {
 			if !host.Press(input.End) || !host.Type("x") || !host.Press(input.Backspace) {
 				t.Fatal("could not re-enter the original folder")
 			}
 		}
 	})
+	row = revision(row)
 	if id := row.Text("/workspaceId"); id != replacement.ID {
 		t.Fatalf("reselected folder kept %q, want %s", id, replacement.ID)
 	}

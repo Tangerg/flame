@@ -2,6 +2,7 @@ package terminal
 
 import (
 	"slices"
+	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/extensions"
 	"github.com/Tangerg/flame/apps/cli/internal/application/integration/models"
@@ -123,11 +124,16 @@ func builtinCommands(root func(*app) string) []localCommand {
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: mcpAuthorizationCommand, Title: "Sign in to an MCP server", Arguments: extensions.Required("<server>")}, Available: requiresRuntimeFeature(protocol.FeatureMCP), Run: func(a *app, server string) error { return a.screens.mcp.AuthorizeMCPServer(server) }},
 		),
 		commandGroup(commandCategoryPlugins,
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "plugins", Title: "See the installed plugins", Arguments: extensions.Optional("[check <command-id>]")}, Run: func(a *app, args string) error {
-				if args != "" {
-					return a.screens.plugins.checkCommand(args)
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "plugins", Title: "See the installed plugins", Arguments: extensions.Optional("[check <command-id>]")}, Stage: func(a *app, args string, accept func()) error {
+				if strings.TrimSpace(args) == "" {
+					accept()
+					a.screens.plugins.ShowPlugins(a.extensions, a.runtime.SupportsFeature(protocol.FeaturePlugins))
+					return nil
 				}
-				a.screens.plugins.ShowPlugins(a.extensions, a.runtime.SupportsFeature(protocol.FeaturePlugins))
+				if err := a.screens.plugins.checkCommand(args); err != nil {
+					return err
+				}
+				accept()
 				return nil
 			}},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: pluginRestartCommand, Title: "Restart the program of a plugin", Arguments: extensions.Required("<plugin>")}, Available: requiresRuntimeFeature(protocol.FeaturePlugins), Run: func(a *app, name string) error { return a.screens.plugins.RestartPlugin(name) }},
