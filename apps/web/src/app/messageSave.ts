@@ -1,4 +1,5 @@
 import type { FlameClient } from "@flame/runtime-client";
+import { attachmentBytes } from "@/features/agent/public/contentBlock";
 import type { RuntimeServerScope } from "@/features/connection/public/services";
 import type { MessageSave } from "@/features/chat/public/messageSave";
 import type { ClientHost } from "@/platform/host";
@@ -12,15 +13,19 @@ export function createMessageSave(
 ): MessageSave {
   return {
     image: createImageExport(IMAGE_FILENAME_STEM, saveFile),
-    async attachment(content) {
+    async attachment(file) {
+      const { content } = file;
       const reading = new AbortController();
-      const stop = scope.subscribeReplacement(() => reading.abort());
+      let stop: (() => void) | undefined;
       try {
-        const bytes = await client().content.read(content, reading.signal);
+        const bytes = await attachmentBytes(file, (source) => {
+          stop = scope.subscribeReplacement(() => reading.abort());
+          return client().content.read(source, reading.signal);
+        });
         reading.signal.throwIfAborted();
         return saveFile({ filename: content.name ?? "attachment", mime: content.mediaType, bytes });
       } finally {
-        stop();
+        stop?.();
       }
     },
   };

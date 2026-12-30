@@ -11,14 +11,11 @@ export function messageDraftContent(message: Message): DraftPart[] {
       case "image":
         parts.push({ kind: "image", mime: block.mime, data: block.data, label: block.label });
         break;
-      case "attachment":
-        parts.push({
-          kind: "attachment",
-          label: block.label,
-          content: block.content,
-          data: block.data,
-        });
+      case "attachment": {
+        const { itemId: _itemId, ...file } = block;
+        parts.push(file);
         break;
+      }
       case "reference":
         parts.push({ kind: "reference", label: block.label, text: block.text });
         break;

@@ -1,6 +1,4 @@
 import { z } from "zod";
-import type { Content } from "@flame/runtime-client/wire";
-import { validateWire } from "@flame/runtime-client/validation";
 import type {
   DurableComposerDraft,
   ComposerDraft,
@@ -31,7 +29,11 @@ const attachmentRecord = z.discriminatedUnion("kind", [
     ...bodyIdentity,
     kind: z.literal("attachment"),
     label: z.string(),
-    content: z.custom<Content>((value) => validateWire("Content", value).length === 0),
+    content: z.object({
+      name: z.string().optional(),
+      mediaType: z.string().min(1),
+      sha256: z.hash("sha256").lowercase(),
+    }),
   }),
   z.object({ kind: z.literal("text"), ...bodyIdentity }).strict(),
   z

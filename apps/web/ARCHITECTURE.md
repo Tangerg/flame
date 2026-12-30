@@ -97,6 +97,9 @@ permissions. Keep IPC, launch credentials and local paths behind the host.
    Item exists. A steer can settle as `notApplied` without entering history.
    Read its actual reason from the input record. A rollback command stays
    recoverable until the composer receives its restored text and attachments.
+   The recovered draft owns each file's bytes for both download and resubmission.
+   Discard the expiring Runtime reference. Files with the same bytes still keep
+   their own names, labels and media types.
    The saved delivery marker prevents a second insertion after reopening.
    A text preview and the committed assistant Item share a transcript row
    identity. The preview ID tracks byte delivery only. The committed view
