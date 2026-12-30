@@ -242,9 +242,7 @@ func (c *promptComposer) applyStash(stash workbench.Stash) error {
 	} else if !draft.IsEmpty() {
 		return errors.New("the composer is not empty. Stash or clear it first")
 	}
-	err := c.saveDraft(stash.Draft)
-	c.report(workbenchDraft, err)
-	if err != nil {
+	if err := c.saveDraft(stash.Draft); err != nil {
 		return fmt.Errorf("restore stashed prompt: save session draft: %w", err)
 	}
 	c.restoreDraft(stash.Draft)

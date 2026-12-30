@@ -20,8 +20,6 @@ import (
 
 const fileElement base.ElementKind = 1
 
-const draftPersistenceDelay = 150 * time.Millisecond
-
 type composerContent struct {
 	completedEditor
 	ctx      context.Context
@@ -41,7 +39,7 @@ type promptComposer struct {
 	session        *sessionState
 
 	after   func(time.Duration, func()) func()
-	closed  func() bool
+	scope   *program.Scope
 	notices notices
 	flash   func(string)
 	report  func(workbenchConcern, error)
@@ -306,7 +304,7 @@ func editorDraft(editor *base.Editor) (workbench.Draft, error) {
 			anchor = end
 		}
 	} else if cursor.Compare(draftEnd(snapshot.Content.Text())) == 0 {
-		// A missing position already opens at the end, including in older records.
+		// A missing position opens at the end.
 		return draft, nil
 	}
 	files := composerAttachments(editor.Elements())
@@ -369,72 +367,6 @@ func restoreDraftSelection(editor *base.Editor, selection *workbench.DraftSelect
 		cursor.Affinity = text.Backward
 	}
 	editor.SetCursor(cursor)
-}
-
-func (c *promptComposer) persistDraft() error {
-	c.drafts.cancel()
-	draft, err := c.unsentDraft()
-	if err == nil {
-		err = c.saveDraft(draft)
-	}
-	c.report(workbenchDraft, err)
-	return err
-}
-
-type draftAutosave struct {
-	writer  *draftPersistence
-	pending func()
-}
-
-func (d *draftAutosave) schedule(after func(time.Duration, func()) func(), capture func() (string, workbench.Draft, error), report func(error)) {
-	d.cancel()
-	d.pending = after(draftPersistenceDelay, func() {
-		d.pending = nil
-		sessionID, draft, err := capture()
-		if err != nil {
-			report(err)
-			return
-		}
-		if err := d.writer.Schedule(sessionID, draft); err != nil {
-			report(err)
-		}
-	})
-}
-
-func (d *draftAutosave) cancel() {
-	if d.pending == nil {
-		return
-	}
-	d.pending()
-	d.pending = nil
-}
-
-func (c *promptComposer) scheduleDraftPersistence() {
-	if c.closed() {
-		return
-	}
-	c.drafts.schedule(c.after, func() (string, workbench.Draft, error) {
-		draft, err := c.unsentDraft()
-		return c.session.Info.ID, draft, err
-	}, func(err error) { c.report(workbenchDraft, err) })
-}
-
-func (c *promptComposer) saveDraft(draft workbench.Draft) error {
-	sessionID := c.session.Info.ID
-	return c.commitAuthoring(func() error {
-		if sessionID == "" {
-			return nil
-		}
-		return c.workbench.SaveDraft(sessionID, draft)
-	})
-}
-
-func (c *promptComposer) commitAuthoring(apply func() error) error {
-	err := c.drafts.writer.Commit(apply)
-	if err == nil {
-		c.drafts.cancel()
-	}
-	return err
 }
 
 func (c *promptComposer) replaceDraft(message authoring.Message) {

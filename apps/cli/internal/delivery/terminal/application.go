@@ -198,20 +198,10 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 		workbench:       cfg.workbench, session: a.session,
 		editor: cfg.editor, terminal: loop.Session(), localDirectory: cfg.localDirectory.Path,
 		busy:  a.runs.blocksAdmission,
-		after: a.after, closed: func() bool { return a.closed },
+		after: a.after, scope: a.scope,
 		notices: a.status, flash: a.flashPrompt, report: a.reportWorkbenchIssue,
 		cleared: a.confirmation.Reset,
 	}
-	a.composer.drafts.writer = newDraftPersistence(cfg.workbench.SaveDraft, func(result draftPersistenceResult) {
-		if err := loop.Dispatcher().Post(func() {
-			if a.closed || !a.composer.drafts.writer.Current(result.revision) {
-				return
-			}
-			a.reportWorkbenchIssue(workbenchDraft, result.err)
-		}); err != nil {
-			a.operations.failDelivery(err)
-		}
-	})
 	diagramTheme := "flexoki-dark"
 	if loop.Environment().Ground().Light() {
 		diagramTheme = "flexoki"
@@ -249,7 +239,6 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 	a.registerCommands()
 	a.lifecycle.restore()
 	a.lifecycle.restoreSessionOutbox()
-	_ = a.composer.persistDraft()
 	a.followRuntimeChanges()
 	return a, errors.Join(a.runtimeErr, loop.SetFramePreparation(a.prepareFrame))
 }
@@ -440,9 +429,8 @@ func (a *app) Close(ctx context.Context) error {
 	if a.composer.stopObserving != nil {
 		a.composer.stopObserving()
 	}
-	a.composer.drafts.cancel()
-	closeErr = errors.Join(closeErr, a.composer.persistDraft())
-	closeErr = errors.Join(closeErr, a.composer.drafts.writer.Close())
+	_, draftErr := a.composer.saveCurrentDraft()
+	closeErr = errors.Join(closeErr, draftErr)
 	closeErr = errors.Join(closeErr, a.runs.finishShutdown(ctx, shutdown))
 	a.transcript.Close()
 	closeErr = errors.Join(closeErr, a.media.releaseErr)

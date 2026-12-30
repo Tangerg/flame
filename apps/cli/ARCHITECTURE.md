@@ -41,6 +41,10 @@ Keep Cobra, Viper and Oolong at their delivery or adapter edges.
    draft or editing the prompt gives the author the original paths again.
    Writes commit in order. The terminal can still read the last committed
    state while a draft saves. A successful write publishes all changes together.
+   Session activation commits the initial draft. The composer keeps editing
+   during one [autosave](internal/delivery/terminal/draft_persistence.go) at a time.
+   Sending, stashing, switching sessions and closing wait for that write
+   before committing the visible draft or consuming it.
 3. [Journal](internal/application/journal) records every other command before it
    is sent, and only until its end is known.
 4. [Delivery](internal/application/mutation/delivery.go) is the one way to send
