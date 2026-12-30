@@ -3,7 +3,6 @@ import {
   createMutationSettler,
   isErrorType,
   type FlameClient,
-  type SessionView,
   readTaskCatalog,
 } from "@flame/runtime-client";
 import type {

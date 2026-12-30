@@ -34,7 +34,6 @@ import {
   type,
   weight,
 } from "./tokens.stylex";
-import { vocab } from "./vocabulary";
 
 const styles = stylex.create({
   card: {
