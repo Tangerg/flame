@@ -10,6 +10,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/directoryid"
+	"github.com/Tangerg/flame/runtime/internal/infra/git/process"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 	"github.com/Tangerg/flame/sdk/go/repository"
 )
@@ -27,11 +28,11 @@ func (g taskGit) addCheckout(ctx context.Context, path string, record taskRecord
 		return taskRecord{}, err
 	}
 	// Force replaces the registration that a stopped attempt left at this path.
-	if _, err := g.value(ctx, record.CommonDir, "worktree", "add", "--force", "--force", "--detach", "--quiet", "--no-checkout", "--", path, record.Base); err != nil {
+	if _, err := g.Output(ctx, record.CommonDir, "worktree", "add", "--force", "--force", "--detach", "--quiet", "--no-checkout", "--", path, record.Base); err != nil {
 		return taskRecord{}, errors.Join(workspace.ErrVCSUnavailable, err)
 	}
 	// HEAD keeps the approved commit while the files come from the prepared tree.
-	_, err := g.value(ctx, path, "read-tree", "--reset", "-u", tree)
+	_, err := g.Output(ctx, path, "read-tree", "--reset", "-u", tree)
 	if err == nil {
 		err = g.stampCustody(ctx, path, record.ID)
 	}
@@ -39,20 +40,23 @@ func (g taskGit) addCheckout(ctx context.Context, path string, record taskRecord
 		record.WorkspaceID, err = directoryid.Of(path)
 	}
 	if err != nil {
-		_, removeErr := g.value(ctx, record.CommonDir, "worktree", "remove", "--force", "--force", "--", path)
+		_, removeErr := g.Output(ctx, record.CommonDir, "worktree", "remove", "--force", "--force", "--", path)
 		return taskRecord{}, errors.Join(workspace.ErrVCSUnavailable, err, removeErr)
 	}
 	return record, nil
 }
 
 func (g taskGit) stampCustody(ctx context.Context, checkout, id string) error {
-	gitDir, err := g.value(ctx, checkout, "rev-parse", "--absolute-git-dir")
+	refs, err := g.checkoutRefs(ctx, checkout)
 	if err != nil {
 		return err
 	}
+	if !isLinkedGitDirectory(refs.GitDir) {
+		return workspace.ErrTaskWorktreeChanged
+	}
 	// Git removes the registration and its custody stamp together. A new
 	// checkout can reuse both the working path and Git's registration name.
-	if err := os.WriteFile(filepath.Join(gitDir, taskCustody), []byte(id), filesystem.PrivateFileMode); err != nil {
+	if err := os.WriteFile(filepath.Join(refs.GitDir, taskCustody), []byte(id), filesystem.PrivateFileMode); err != nil {
 		return fmt.Errorf("workspace: record task worktree custody: %w", err)
 	}
 	return nil
@@ -139,14 +143,14 @@ func isLinkedGitDirectory(path string) bool {
 }
 
 func (r taskRecord) registrationForRelease(ctx context.Context, git taskGit, checkout string) (*taskRegistration, error) {
-	gitDir, err := git.checkoutDirectory(ctx, checkout)
+	refs, err := git.checkoutRefs(ctx, checkout)
 	if errors.Is(err, os.ErrNotExist) {
 		return r.registration()
 	}
 	if err != nil {
 		return nil, err
 	}
-	registration, err := r.registrationAt(gitDir)
+	registration, err := r.registrationAt(refs.GitDir)
 	if err == nil && registration == nil {
 		return nil, fmt.Errorf("%w: the task path belongs to another checkout or directory", workspace.ErrTaskWorktreeChanged)
 	}
@@ -154,7 +158,7 @@ func (r taskRecord) registrationForRelease(ctx context.Context, git taskGit, che
 }
 
 func (t *taskCheckout) checkoutRegistration(ctx context.Context) (*taskRegistration, error) {
-	gitDir, err := t.git.checkoutDirectory(ctx, t.path)
+	refs, err := t.git.checkoutRefs(ctx, t.path)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, nil
 	}
@@ -168,7 +172,7 @@ func (t *taskCheckout) checkoutRegistration(ctx context.Context) (*taskRegistrat
 	if id != t.record.WorkspaceID {
 		return nil, nil
 	}
-	registration, err := t.record.registrationAt(gitDir)
+	registration, err := t.record.registrationAt(refs.GitDir)
 	if registration != nil && registration.checkout != t.path {
 		return nil, nil
 	}
@@ -190,17 +194,14 @@ func (t *taskCheckout) PrepareRelease(ctx context.Context) ([]byte, error) {
 	return encodeTaskPlan(writeRelease, write)
 }
 
-func (g taskGit) checkoutDirectory(ctx context.Context, checkout string) (string, error) {
+func (g taskGit) checkoutRefs(ctx context.Context, checkout string) (process.WorktreeRefs, error) {
 	info, err := os.Lstat(checkout)
-	if err != nil {
-		return "", err
+	if err != nil || !info.IsDir() {
+		return process.WorktreeRefs{}, err
 	}
-	if !info.IsDir() {
-		return "", nil
+	tree, err := g.Worktree(ctx, checkout)
+	if err != nil || tree == nil || tree.Root != checkout {
+		return process.WorktreeRefs{}, err
 	}
-	top, err := g.WorktreeRoot(ctx, checkout)
-	if err != nil || top != checkout {
-		return "", err
-	}
-	return g.value(ctx, checkout, "rev-parse", "--absolute-git-dir")
+	return tree.WorktreeRefs, nil
 }

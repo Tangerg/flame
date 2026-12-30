@@ -17,6 +17,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/directoryid"
 	"github.com/Tangerg/flame/runtime/internal/infra/git"
+	"github.com/Tangerg/flame/runtime/internal/infra/git/process"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 )
 
@@ -73,21 +74,21 @@ func (w *TaskWorktrees) CheckoutPath(id string) (string, error) {
 	return w.checkoutPath(id), nil
 }
 
-func (w *TaskWorktrees) taskRepository(ctx context.Context, source session.Workspace) (string, error) {
+func (w *TaskWorktrees) taskRepository(ctx context.Context, source session.Workspace) (*process.Worktree, error) {
 	if err := directoryid.Verify(source); err != nil {
-		return "", errors.Join(workspace.ErrTaskWorktreeChanged, err)
+		return nil, errors.Join(workspace.ErrTaskWorktreeChanged, err)
 	}
-	root, err := w.git.WorktreeRoot(ctx, source.Path())
-	if err != nil || root == "" {
-		return "", errors.Join(workspace.ErrVCSUnavailable, err)
+	tree, err := w.git.Worktree(ctx, source.Path())
+	if err != nil || tree == nil {
+		return nil, errors.Join(workspace.ErrVCSUnavailable, err)
 	}
-	if root != source.Path() {
-		return "", workspace.ErrTaskWorktreeInput
+	if tree.Root != source.Path() {
+		return nil, workspace.ErrTaskWorktreeInput
 	}
-	if _, inside := filesystem.RelativeTo(root, w.root); inside {
-		return "", fmt.Errorf("%w: task storage must be outside the source checkout", workspace.ErrTaskWorktreeInput)
+	if _, inside := filesystem.RelativeTo(tree.Root, w.root); inside {
+		return nil, fmt.Errorf("%w: task storage must be outside the source checkout", workspace.ErrTaskWorktreeInput)
 	}
-	return w.git.commonDirectory(ctx, root)
+	return tree, nil
 }
 
 func newTaskID() (string, error) {
@@ -265,30 +266,6 @@ func (r taskRecord) view(available bool) workspace.TaskWorktree {
 }
 
 type taskGit struct{ git.Workspace }
-
-func (g taskGit) commonDirectory(ctx context.Context, path string) (string, error) {
-	common, err := g.value(ctx, path, "rev-parse", "--path-format=absolute", "--git-common-dir")
-	if err != nil {
-		return "", err
-	}
-	return filesystem.CanonicalDirectory(common)
-}
-
-func (g taskGit) value(ctx context.Context, path string, args ...string) (string, error) {
-	raw, err := g.output(ctx, path, args...)
-	return strings.TrimSuffix(string(raw), "\n"), err
-}
-
-func (g taskGit) output(ctx context.Context, path string, args ...string) ([]byte, error) {
-	result, err := g.Command.At(ctx, path, args...)
-	if err != nil {
-		return nil, err
-	}
-	if result.ExitCode != 0 {
-		return nil, fmt.Errorf("workspace: git %s failed with exit %d: %s", args[0], result.ExitCode, strings.TrimSpace(result.Stderr))
-	}
-	return result.Stdout, nil
-}
 
 // The plan fixes every version its write passes through, so the record alone
 // tells a successor how far the write got.

@@ -7,7 +7,7 @@ import {
   crashAfterGit,
   crashAt,
   gitIn,
-  holdGitWrite,
+  holdGitStep,
   holdTaskWriter,
   taskOpening,
   writerFates,
@@ -99,7 +99,7 @@ describe("task worktree creation", () => {
   it("goes on when only its writer was killed", async () => {
     const { opening, registrations } = repository;
     const original = await registrations();
-    const boundary = await holdGitWrite(fixture, "add", "after");
+    const boundary = await holdGitStep(fixture, "add", "after");
     const creation = create(opening, crypto.randomUUID());
     try {
       const writer = await within(boundary.entered, "the held task writer");

@@ -21,12 +21,16 @@ type Checkout struct {
 
 func (c Checkout) Linked() bool { return c.Refs.GitDir != c.Refs.CommonDir }
 
-// worktreeAt reads an absent repository from the marker's layout. Once a
-// repository is there, every refusal by Git, such as unsafe ownership, is an error.
-func (w Workspace) worktreeAt(ctx context.Context, dir string) (*process.Worktree, error) {
+// Worktree returns the canonical paths and current commit reported together
+// by Git. A missing repository has no worktree. Git refusals are errors.
+func (w Workspace) Worktree(ctx context.Context, dir string) (*process.Worktree, error) {
 	if present, err := hasRepository(ctx, dir); err != nil || !present {
 		return nil, err
 	}
+	return w.readWorktree(ctx, dir)
+}
+
+func (w Workspace) readWorktree(ctx context.Context, dir string) (*process.Worktree, error) {
 	worktree, answer, err := w.Command.WorktreeAt(ctx, dir)
 	if err == nil && string(answer.Stdout) == process.OutsideWorktree {
 		return nil, nil
@@ -34,20 +38,24 @@ func (w Workspace) worktreeAt(ctx context.Context, dir string) (*process.Worktre
 	if _, err := readCommandOutput([]string{"rev-parse"}, answer, err, process.UnbornExit); err != nil {
 		return nil, err
 	}
+	worktree.Root, err = filesystem.CanonicalDirectory(worktree.Root)
+	if err != nil {
+		return nil, err
+	}
+	worktree.GitDir, err = resolveMetadata(worktree.GitDir)
+	if err != nil {
+		return nil, err
+	}
+	worktree.CommonDir, err = resolveMetadata(worktree.CommonDir)
+	if err != nil {
+		return nil, err
+	}
 	return &worktree, nil
 }
 
 func (w Workspace) IsRepo(ctx context.Context, dir string) (bool, error) {
-	worktree, err := w.worktreeAt(ctx, dir)
+	worktree, err := w.Worktree(ctx, dir)
 	return worktree != nil, err
-}
-
-func (w Workspace) WorktreeRoot(ctx context.Context, dir string) (string, error) {
-	worktree, err := w.worktreeAt(ctx, dir)
-	if err != nil || worktree == nil {
-		return "", err
-	}
-	return filesystem.CanonicalDirectory(worktree.Root)
 }
 
 func (w Workspace) Checkout(ctx context.Context, dir string) (*Checkout, error) {
@@ -58,10 +66,10 @@ func (w Workspace) Checkout(ctx context.Context, dir string) (*Checkout, error) 
 	var raw []byte
 	var listing errgroup.Group
 	listing.Go(func() (err error) {
-		raw, err = w.run(ctx, dir, "worktree", "list", "--porcelain", "-z")
+		raw, err = w.Output(ctx, dir, "worktree", "list", "--porcelain", "-z")
 		return err
 	})
-	worktree, err := w.worktreeAt(ctx, dir)
+	worktree, err := w.readWorktree(ctx, dir)
 	listErr := listing.Wait()
 	if err != nil || worktree == nil {
 		return nil, err
@@ -69,26 +77,14 @@ func (w Workspace) Checkout(ctx context.Context, dir string) (*Checkout, error) 
 	if listErr != nil {
 		return nil, listErr
 	}
-	root, err := filesystem.CanonicalDirectory(worktree.Root)
-	if err != nil {
-		return nil, err
-	}
-	gitDir, err := resolveMetadata(worktree.GitDir)
-	if err != nil {
-		return nil, err
-	}
-	commonDir, err := resolveMetadata(worktree.CommonDir)
-	if err != nil {
-		return nil, err
-	}
-	checkout := &Checkout{Root: root, Refs: process.WorktreeRefs{GitDir: gitDir, CommonDir: commonDir}}
+	checkout := &Checkout{Root: worktree.Root, Refs: worktree.WorktreeRefs}
 	// The first entry owns the common Git directory. Its listed path can be
 	// the metadata directory when the primary checkout stores Git separately.
 	primary := true
 	linked := checkout.Linked()
 	for entry := range bytes.SplitSeq(raw, []byte{0, 0}) {
 		path, fields, _ := bytes.Cut(entry, []byte{0})
-		selected := primary && !linked || !primary && linked && string(path) == "worktree "+root
+		selected := primary && !linked || !primary && linked && string(path) == "worktree "+checkout.Root
 		primary = false
 		if !selected {
 			continue
@@ -106,7 +102,7 @@ func (w Workspace) Checkout(ctx context.Context, dir string) (*Checkout, error) 
 		}
 		return checkout, nil
 	}
-	return nil, fmt.Errorf("git: %q is missing from the worktree list", root)
+	return nil, fmt.Errorf("git: %q is missing from the worktree list", checkout.Root)
 }
 
 type Upstream struct {
@@ -121,7 +117,7 @@ func (w Workspace) Upstream(ctx context.Context, root, reference, head string) (
 		return Upstream{}, nil
 	}
 	const format = "--format=%(refname)%09%(objectname)%09%(upstream:remotename)%09%(upstream:remoteref)"
-	raw, err := w.run(ctx, root, "for-each-ref", format, "--", reference)
+	raw, err := w.Output(ctx, root, "for-each-ref", format, "--", reference)
 	if err != nil {
 		return Upstream{}, err
 	}
