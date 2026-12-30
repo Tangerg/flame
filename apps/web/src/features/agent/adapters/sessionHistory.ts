@@ -1,4 +1,4 @@
-import { type FlameClient, type SessionView, withEarlierHistory } from "@flame/runtime-client";
+import type { FlameClient, SessionView } from "@flame/runtime-client";
 import type { ItemPage } from "@flame/runtime-client/wire";
 import type { AgentSessionView } from "@/features/agent/public/sessionView";
 
@@ -60,15 +60,15 @@ export async function readEarlierTurns(
   return earlier;
 }
 
-/** Reopen the last turn whole, together with every turn already shown of this history. */
-export async function readShownTurns(
+/** Read the pages needed to reopen the last turn and every turn already shown of this history. */
+export function readShownPages(
   client: FlameClient,
   view: SessionView,
   shown: AgentSessionView | undefined,
   signal?: AbortSignal,
-): Promise<SessionView> {
+): Promise<ItemPage[]> {
   const same = shown?.session?.historyId === view.info.card.session.historyId;
   const oldest = same ? shown.messages.find(({ runId }) => runId !== null) : undefined;
   const through = oldest?.runId ?? view.items.items[0]?.runId;
-  return withEarlierHistory(view, ...(await readEarlierTurns(client, view, signal, through)));
+  return readEarlierTurns(client, view, signal, through);
 }

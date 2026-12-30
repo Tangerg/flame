@@ -12,6 +12,7 @@ import { createProviderGate } from "./fakeProvider";
 import { useRuntimeFixture } from "./fixture";
 import { awaitRun, within } from "./observation";
 import {
+  holdSessionChanges,
   openWebComposer,
   openWebConversation,
   openWebSession,
@@ -260,6 +261,65 @@ describe("Web history actions through Runtime", () => {
       await client.close();
     }
   }, 30_000);
+
+  it.each(["reset", "page"])(
+    "follows a replacement history while opening when the %s arrives first",
+    async (first) => {
+      const { card } = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });
+      const sessionId = asSessionId(card.session.id);
+      const turn = await fixture.client.runs.start({
+        target: await fixture.startTarget(sessionId),
+        input: [{ kind: "text", text: "The original message." }],
+      });
+      await awaitRun(fixture.client, turn);
+      if (!turn.userItemId) throw new Error("missing opening message");
+      const original = await readArchive(fixture.client, sessionId);
+      await restoreArchive(
+        fixture.client,
+        fixture.workspaceId,
+        withLongOpenings(original, [turn.userItemId]),
+      );
+
+      const reading = Promise.withResolvers<void>();
+      const restored = Promise.withResolvers<void>();
+      const release = Promise.withResolvers<void>();
+      let delayReset: Promise<void> | undefined;
+      const client = fixture.createRuntimeClient(async (input, init) => {
+        const method = new Headers(init?.headers).get(HTTP_HEADERS.method);
+        if (method === "sessions.watch" && first === "page" && !delayReset) {
+          return holdSessionChanges(await fetch(input, init), () => delayReset);
+        }
+        if (method === "items.list") {
+          delayReset = release.promise;
+          reading.resolve();
+          await (first === "reset" ? release : restored).promise;
+        }
+        return fetch(input, init);
+      });
+      const web = await openWebConversation(fixture.baseUrl, client, sessionId);
+      const { view } = web.agent.dependencies;
+      try {
+        await within(reading.promise, "the opening watch reading earlier history");
+        const opening = view.getSession(sessionId)!.synchronize!("after-live");
+        const replacement = await restoreArchive(fixture.client, fixture.workspaceId, original);
+        restored.resolve();
+        expect(await within(opening, "the replacement history becoming actionable", 2_000)).toBe(
+          true,
+        );
+        expect(view.getSession(sessionId)?.actions).toBeTruthy();
+        expect(view.getCurrentView().session?.historyId).toBe(replacement.session.historyId);
+        expect(view.getCurrentView().messages[0]).toMatchObject({
+          id: turn.userItemId,
+          blocks: [{ text: "The original message." }],
+        });
+      } finally {
+        restored.resolve();
+        release.resolve();
+        web.dispose();
+        await client.close();
+      }
+    },
+  );
 
   it("opens a turn longer than a page whole and preserves the exact opening identity", async () => {
     const session = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });

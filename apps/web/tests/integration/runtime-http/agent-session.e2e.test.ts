@@ -39,26 +39,16 @@ import {
   sessionKey,
   answerText,
 } from "./observation";
-import { openWebConversation, openWebSession, sendWebInput } from "./webSessionFixture";
+import {
+  holdSessionChanges,
+  openWebConversation,
+  openWebSession,
+  sendWebInput,
+} from "./webSessionFixture";
 
 const handBack: Parameters<AgentAccess["resendRunMessage"]>[2]["handBack"] = () => {
   throw new Error("the message was handed back");
 };
-
-function holdSessionChanges(response: Response, until: () => Promise<void> | undefined) {
-  if (!response.body) throw new Error("missing Session watch stream");
-  const delayed = new TransformStream<Uint8Array, Uint8Array>({
-    async transform(chunk, controller) {
-      const wait = until();
-      if (wait) await wait;
-      controller.enqueue(chunk);
-    },
-  });
-  return new Response(response.body.pipeThrough(delayed), {
-    headers: response.headers,
-    status: response.status,
-  });
-}
 
 describe("Web agent Session recovery over Runtime HTTP", () => {
   const fixture = useRuntimeFixture("agent-session-recovery", {

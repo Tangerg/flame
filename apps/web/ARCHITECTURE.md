@@ -79,7 +79,10 @@ permissions. Keep IPC, launch credentials and local paths behind the host.
    pages extend it, and the page is drawn from it without another read. A watch
    can carry the preceding Run without any of its messages. Follow the Item
    cursor through the last turn and any earlier turns already shown, then
-   merge the pages with the live view. Only referenced content is fetched,
+   merge the pages with the live view. Observe changes while those pages
+   are in flight. A history reset or a refused stale page ends that watch,
+   including its outstanding reads. Waiters for the first usable view follow
+   the replacement history. Only referenced content is fetched,
    once for each record. Commit metadata,
    details and action conditions together. A retired receipt never authorizes
    attachment to a reused Run ID. Bind forks to the history and version on the
