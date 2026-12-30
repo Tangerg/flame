@@ -213,7 +213,6 @@ export interface ChoiceListProps<Value extends string = string> extends Pick<
   handle?: Ref<ChoiceListHandle>;
   selectedRef?: Ref<HTMLButtonElement>;
   autoFocus?: boolean;
-  bleed?: boolean;
   disabled?: boolean;
   numbered?: boolean;
   pending?: boolean;
@@ -228,7 +227,6 @@ export function ChoiceList<Value extends string>({
   handle,
   selectedRef,
   autoFocus,
-  bleed = true,
   disabled,
   numbered,
   pending,
@@ -284,8 +282,7 @@ export function ChoiceList<Value extends string>({
 
   const shared = {
     ...aria,
-    className: stylex.props(styles.list, bleed && !own && styles.bleed)
-      .className,
+    className: stylex.props(styles.list, !own && styles.bleed).className,
     disabled,
     "aria-disabled": pending ? true : undefined,
     ref: group,
@@ -339,7 +336,7 @@ export function ChoiceList<Value extends string>({
   );
   if (!own) return choices;
   return (
-    <div {...stylex.props(styles.list, bleed && styles.bleed)}>
+    <div {...stylex.props(styles.list, styles.bleed)}>
       {choices}
       <OwnRow {...own} disabled={disabled} pending={pending} />
     </div>

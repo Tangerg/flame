@@ -1256,6 +1256,19 @@ table[data-slot="prose-table"] [data-numeric]:first-child {
   align-self: stretch;
 }
 
+/* A row says it of its own buttons, not of those in a group inside it. */
+@property --ghost-hang {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --ghost-hang-end {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
 @property --scroll-shadow-start-fade {
   syntax: "<length>";
   inherits: false;

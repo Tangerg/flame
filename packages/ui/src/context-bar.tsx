@@ -16,7 +16,6 @@ const styles = stylex.create({
     alignItems: "center",
     minWidth: 0,
     gap: space.s1,
-    "--ghost-hang": 0,
   },
   inset: { paddingInline: space.s1, paddingBlock: space.s1 },
   items: { flex: "1 1 12ch", containerType: "inline-size" },

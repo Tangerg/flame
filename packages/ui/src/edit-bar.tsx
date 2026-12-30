@@ -12,6 +12,7 @@ import { Tooltip } from "./tooltip";
 
 const styles = stylex.create({
   status: {
+    "--ghost-hang": "inherit",
     display: "flex",
     alignItems: "center",
     gap: space.s2,

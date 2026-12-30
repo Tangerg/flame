@@ -7,6 +7,7 @@ import {
   radius,
   space,
   surface,
+  weight,
 } from "./tokens.stylex";
 
 export const fileTreeStyles = stylex.create({
@@ -44,12 +45,19 @@ export const fileTreeStyles = stylex.create({
   name: { display: "flex", minWidth: 0 },
   extension: { flexShrink: 0, maxInlineSize: "40%" },
   feedback: {
+    "--ghost-hang": 1,
     gridColumn: "2 / -1",
     paddingBlock: space.s1,
     overflowWrap: "anywhere",
   },
+  more: {
+    color: color.muted,
+    fontSize: "inherit",
+    fontWeight: weight.regular,
+  },
   loading: { width: "40%", height: 8 },
   statuses: {
+    "--ghost-hang": 1,
     flexShrink: 0,
     maxHeight: "40dvh",
     overflow: "auto",

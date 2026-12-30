@@ -27,6 +27,7 @@ import { color, layout, space, type, weight } from "./tokens.stylex";
 
 const singleLineHeading =
   ':is([data-slot="form-field"]:not(:has(textarea)) > *)';
+const textAreaHeading = ':is([data-slot="form-field"]:has(textarea) > *)';
 
 const styles = stylex.create({
   actions: {
@@ -78,7 +79,16 @@ const styles = stylex.create({
     flexBasis: { default: "10em", ":has(textarea)": "100%" },
     order: { default: 0, ":has(textarea)": 1 },
   },
-  fieldAction: { minWidth: 0, maxWidth: "100%" },
+  // Beside a text area's name, it leaves the line as tall as the name.
+  fieldAction: {
+    "--ghost-hang-end": 1,
+    minWidth: 0,
+    maxWidth: "100%",
+    marginBlock: {
+      default: 0,
+      [textAreaHeading]: "calc((1lh - var(--control-height-md)) / 2)",
+    },
+  },
   rangeLine: {
     display: "flex",
     alignItems: "center",
@@ -189,6 +199,8 @@ const styles = stylex.create({
     minWidth: 0,
     maxWidth: "20rem",
   },
+  // Each control stands closer to its own name than to the next one.
+  settingControlGroup: { columnGap: space.s6 },
   formSection: { margin: 0, padding: 0, borderWidth: 0, minWidth: 0 },
   legend: {
     padding: 0,
@@ -428,7 +440,9 @@ export function FormField({
       >
         {children}
       </FieldBody>
-      {action && <div {...stylex.props(styles.fieldAction)}>{action}</div>}
+      {action && (
+        <div {...stylex.props(styles.fieldAction, type.uiSm)}>{action}</div>
+      )}
     </BaseField.Root>
   );
 }
@@ -591,7 +605,11 @@ export function SettingGroup({
         )}
       </div>
       <div {...stylex.props(styles.settingControl, styles.fieldBody)}>
-        <div {...stylex.props(styles.settingControls)}>{children}</div>
+        <div
+          {...stylex.props(styles.settingControls, styles.settingControlGroup)}
+        >
+          {children}
+        </div>
         {group.message}
       </div>
     </div>

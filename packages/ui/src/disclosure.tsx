@@ -38,6 +38,7 @@ const styles = stylex.create({
   },
   lead: { flex: "1 1 12rem" },
   actions: {
+    "--ghost-hang-end": 1,
     display: "flex",
     flexWrap: "wrap",
     alignItems: "center",

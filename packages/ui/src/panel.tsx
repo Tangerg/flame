@@ -106,8 +106,6 @@ const styles = stylex.create({
     gap: layout.controlGap,
     paddingInline: layout.edgeGutter,
     paddingBlock: space.s1_5,
-    // The glyph of a closing icon button ends on the text edge, not its fill.
-    "--toolbar-end": "calc((1rem - var(--control-height-sm)) / 2)",
   },
   edgeBody: { flex: 1, minHeight: 0, gap: 0 },
   center: {
@@ -208,8 +206,8 @@ const styles = stylex.create({
     alignItems: "center",
     gap: layout.controlGap,
     minWidth: 0,
-    "--ghost-hang": 0,
   },
+  trailingActions: { "--ghost-hang-end": 1 },
   description: {
     margin: 0,
     color: color.muted,
@@ -217,7 +215,6 @@ const styles = stylex.create({
     textWrap: "pretty",
   },
   toolbar: {
-    // A toolbar starts its row: a leading borderless button keeps the text edge.
     "--ghost-hang": 1,
     display: "flex",
     flexWrap: "wrap",
@@ -230,6 +227,7 @@ const styles = stylex.create({
   // widest control no longer fits next to them. Growing, not an auto margin, puts the
   // actions on the trailing edge, so once below they start on the leading one.
   toolbarLead: {
+    "--ghost-hang": 1,
     display: "flex",
     flexWrap: "wrap",
     alignItems: "center",
@@ -240,7 +238,6 @@ const styles = stylex.create({
   },
   toolbarActions: {
     minHeight: "max(var(--control-height-md), var(--control-target-min))",
-    marginInlineEnd: "var(--toolbar-end, 0px)",
   },
   title: {
     margin: 0,
@@ -304,6 +301,7 @@ const styles = stylex.create({
     flexWrap: "wrap",
     // In the Dock a longer selection must not push the results down a row.
     flexBasis: { default: "auto", "@container (max-width: 600px)": "100%" },
+    minHeight: "var(--control-height-md)",
     gap: layout.controlGap,
     alignItems: "center",
     minWidth: 0,
@@ -901,7 +899,13 @@ export function Toolbar({
       {actions ? (
         <>
           <div {...stylex.props(styles.toolbarLead)}>{children}</div>
-          <div {...stylex.props(styles.actions, styles.toolbarActions)}>
+          <div
+            {...stylex.props(
+              styles.actions,
+              styles.trailingActions,
+              styles.toolbarActions,
+            )}
+          >
             {actions}
           </div>
         </>
@@ -1014,7 +1018,11 @@ export function PanelSection({
             </Tag>
             {description && <Metadata>{description}</Metadata>}
           </div>
-          {actions && <div {...stylex.props(styles.actions)}>{actions}</div>}
+          {actions && (
+            <div {...stylex.props(styles.actions, styles.trailingActions)}>
+              {actions}
+            </div>
+          )}
         </div>
       )}
       <HeadingLevel>{children}</HeadingLevel>

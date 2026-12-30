@@ -313,7 +313,7 @@ choices. Each option has a `value`, a `label` and an optional `description`.
 A short `note` beside its label is also read with the description. For a
 richer row supply `content` and keep the text for its accessible name and
 description. Rows extend into the surrounding gutter to align the marks
-with the text. Set `bleed={false}` in an unpadded surface or grid cell.
+with the text.
 
 Supply `own` when the reader may answer in their own words instead. It adds
 one more row with a field for them.
@@ -427,7 +427,11 @@ that keeps valid changes on blur, check `refusedControl(editor)` before saving
 the draft. Focus that control if the reader still has a value to correct.
 
 A view has one `primary` action. Its others are `tertiary`, or `ghost` in a
-toolbar or a row.
+toolbar or a row. At either end of such a row the label of a `ghost` control
+stands on the edge of the text, and only its fill reaches past it. A row of
+your own asks for this with `--ghost-hang` for its start and
+`--ghost-hang-end` for its end. It holds for its direct children, so an element
+in between passes it on with `inherit`.
 
 Show what came of a command where it was sent. A refusal about one field is
 that field's `error`; move focus there. Anything else is a `Notice` at the

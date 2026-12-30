@@ -7,7 +7,7 @@ import { Icon } from "./font-scale";
 import { horizontalPlacement } from "./scroll-region";
 import { ScrollShadow } from "./scroll-shadow";
 import { ToggleButton, ToggleButtonGroup } from "./toggle-button";
-import { space } from "./tokens.stylex";
+import { color, space } from "./tokens.stylex";
 import { Tooltip } from "./tooltip";
 
 const styles = stylex.create({
@@ -22,6 +22,16 @@ const styles = stylex.create({
   strip: { width: "max-content", padding: space.s1, display: "flex" },
   tab: {
     maxWidth: `calc(100cqi - var(--button-size) - 2 * ${space.s4})`,
+    "--toggle-ink": {
+      default: color.muted,
+      "@media (hover: hover)": { ":hover": color.foreground },
+    },
+  },
+  // Marked as a tab is: it says where the reader is, not what was chosen.
+  current: {
+    "--toggle-bg": "var(--default)",
+    "--toggle-hover": "var(--default)",
+    "--toggle-ink": color.foreground,
   },
   title: {
     minWidth: 0,
@@ -99,7 +109,6 @@ export function ViewSwitcher({
         <div ref={strip} {...stylex.props(styles.strip)}>
           <ToggleButtonGroup
             aria-label={label}
-            isDetached
             disallowEmptySelection
             size="sm"
             value={[value]}
@@ -112,7 +121,10 @@ export function ViewSwitcher({
                 variant="ghost"
                 value={item.value}
                 title={item.label}
-                {...stylex.props(styles.tab)}
+                {...stylex.props(
+                  styles.tab,
+                  item.value === value && styles.current,
+                )}
               >
                 <bdi {...stylex.props(styles.title)}>{item.label}</bdi>
                 {item.detail}

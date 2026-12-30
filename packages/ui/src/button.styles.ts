@@ -97,6 +97,7 @@ const styles = stylex.create({
   },
   iconOnly: {
     "@layer components": {
+      "--button-inset": "calc((var(--button-size) - 1rem) / 2)",
       width: "var(--button-size)",
       height: "var(--button-size)",
       flexShrink: 0,
@@ -145,22 +146,6 @@ const styles = stylex.create({
       "--button-bg-hover": "var(--default)",
       "--button-bg-pressed": "var(--default)",
       "--button-fg": "var(--default-foreground)",
-    },
-  },
-  leadingGhost: {
-    "@layer components": {
-      // Keep the text edge steady while the hover fill can extend into the gutter. An open
-      // popup inserts focus guards before its trigger; they must not end the trigger's lead.
-      marginInlineStart: {
-        ":nth-child(1 of :not([data-base-ui-focus-guard]))":
-          "calc(-1 * var(--ghost-hang, 0) * var(--button-inset))",
-      },
-      // The hung part sits outside a parent that fits its content.
-      maxWidth: {
-        default: "100%",
-        ":nth-child(1 of :not([data-base-ui-focus-guard]))":
-          "calc(100% + var(--ghost-hang, 0) * var(--button-inset))",
-      },
     },
   },
   outline: {
@@ -290,7 +275,7 @@ export function buttonClassName(
       : fill === "outline"
         ? styles.ghost
         : styles[fill],
-    variant === "ghost" && !isIconOnly && !fullWidth && styles.leadingGhost,
+    variant === "ghost" && !fullWidth && controlStyles.hangingGhost,
     variant === "outline" && styles.outline,
     pressed && styles.pressed,
     isOff && styles.off,

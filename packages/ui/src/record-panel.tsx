@@ -41,7 +41,7 @@ const styles = stylex.create({
     minWidth: 0,
   },
   behind: { display: "none" },
-  actions: { display: "contents" },
+  actions: { display: "contents", "--ghost-hang-end": "inherit" },
   footer: {
     display: { default: "block", ":empty": "none" },
     flexShrink: 0,
@@ -49,6 +49,7 @@ const styles = stylex.create({
     paddingBlockEnd: "var(--panel-block)",
   },
   heading: {
+    "--ghost-hang": 1,
     display: "flex",
     alignItems: "start",
     gap: layout.controlGap,

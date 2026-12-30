@@ -39,6 +39,7 @@ const styles = stylex.create({
     alignItems: "start",
   },
   row: {
+    "--ghost-hang-end": 1,
     display: "grid",
     gridTemplateColumns: "minmax(0, 1fr) auto",
     gap: layout.controlGap,

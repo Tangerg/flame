@@ -1,7 +1,6 @@
 import { Toggle as BaseToggle } from "@base-ui/react/toggle";
 import { ToggleGroup as BaseToggleGroup } from "@base-ui/react/toggle-group";
 import { createContext, use, useMemo, type ComponentPropsWithRef } from "react";
-import { clsx } from "clsx";
 import { composeClassName } from "./class-name";
 import { usePressFeedback } from "./press-feedback";
 import {
@@ -13,15 +12,10 @@ import {
   type ToggleButtonVariants,
 } from "./toggle-button.styles";
 
-interface GroupState {
-  slots: ReturnType<typeof toggleButtonGroupVariants>;
-  size?: ToggleButtonVariants["size"];
-  fullWidth?: boolean;
-  isDetached?: boolean;
-  orientation: "horizontal" | "vertical";
-}
-
-const GroupContext = createContext<GroupState | null>(null);
+const GroupContext = createContext<Pick<
+  ToggleButtonVariants,
+  "size" | "fullWidth"
+> | null>(null);
 
 export interface ToggleButtonProps
   extends ComponentPropsWithRef<typeof BaseToggle>, ToggleButtonVariants {}
@@ -77,24 +71,17 @@ export interface ToggleButtonGroupProps<Value extends string>
   disallowEmptySelection?: boolean;
 }
 
-function ToggleButtonGroupRoot<Value extends string>({
+/** Several toggles that belong together. The arrow keys move between them. */
+export function ToggleButtonGroup<Value extends string>({
   className,
   fullWidth,
-  isDetached,
-  orientation = "horizontal",
+  orientation,
   size,
   disallowEmptySelection,
   onValueChange,
   ...props
 }: ToggleButtonGroupProps<Value>) {
-  const slots = useMemo(
-    () => toggleButtonGroupVariants({ fullWidth, isDetached, orientation }),
-    [fullWidth, isDetached, orientation],
-  );
-  const state = useMemo(
-    () => ({ slots, size, fullWidth, isDetached, orientation }),
-    [slots, size, fullWidth, isDetached, orientation],
-  );
+  const state = useMemo(() => ({ size, fullWidth }), [size, fullWidth]);
   return (
     <GroupContext value={state}>
       <BaseToggleGroup
@@ -108,28 +95,11 @@ function ToggleButtonGroupRoot<Value extends string>({
           }
           onValueChange?.(value, details);
         }}
-        className={composeClassName(slots.base(), className)}
+        className={composeClassName(
+          toggleButtonGroupVariants({ fullWidth, orientation }),
+          className,
+        )}
       />
     </GroupContext>
   );
 }
-
-function ToggleButtonGroupSeparator({
-  className,
-  ...props
-}: ComponentPropsWithRef<"span">) {
-  const group = use(GroupContext);
-  return (
-    <span
-      aria-hidden="true"
-      data-slot="toggle-button-group-separator"
-      {...props}
-      className={clsx(group?.slots.separator(), className)}
-    />
-  );
-}
-
-export const ToggleButtonGroup = Object.assign(ToggleButtonGroupRoot, {
-  Root: ToggleButtonGroupRoot,
-  Separator: ToggleButtonGroupSeparator,
-});

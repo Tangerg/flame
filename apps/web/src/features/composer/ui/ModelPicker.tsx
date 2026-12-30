@@ -237,7 +237,6 @@ export function ModelPicker() {
                 aria-label={t("composer.switchReasoningEffort")}
                 className={stylex.props(styles.levels).className}
                 size="sm"
-                isDetached
                 disabled={disabled}
                 disallowEmptySelection
                 value={[effort]}

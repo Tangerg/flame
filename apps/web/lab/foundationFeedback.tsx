@@ -68,7 +68,6 @@ export function ToggleButtonGroupExample({ variant, locale, observe }: LabExampl
   return (
     <ToggleButtonGroup
       multiple
-      isDetached
       disabled={variant === views.disabled.id}
       aria-label={copy.diagnostics}
       value={value}

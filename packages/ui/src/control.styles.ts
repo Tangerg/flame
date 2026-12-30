@@ -1,5 +1,9 @@
 import * as stylex from "@stylexjs/stylex";
 
+// An open popup inserts focus guards around its trigger; they do not take its place in the row.
+const first = ":nth-child(1 of :not([data-base-ui-focus-guard]))";
+const last = ":nth-last-child(1 of :not([data-base-ui-focus-guard]))";
+
 export const controlStyles = stylex.create({
   buttonFocus: {
     "@layer components": {
@@ -33,6 +37,25 @@ export const controlStyles = stylex.create({
     },
   },
   inert: { "@layer components": { pointerEvents: "none" } },
+  // In a row that asks for it, the label of a borderless control at either end keeps the edge
+  // of the text, and only its fill reaches past it.
+  hangingGhost: {
+    "@layer components": {
+      "--ghost-hang": "inherit",
+      "--ghost-hang-end": "inherit",
+      "--hang-start": {
+        default: "0px",
+        [first]: "calc(var(--ghost-hang) * var(--button-inset))",
+      },
+      "--hang-end": {
+        default: "0px",
+        [last]: "calc(var(--ghost-hang-end) * var(--button-inset))",
+      },
+      marginInlineStart: "calc(-1 * var(--hang-start))",
+      marginInlineEnd: "calc(-1 * var(--hang-end))",
+      maxWidth: "calc(100% + var(--hang-start) + var(--hang-end))",
+    },
+  },
   checkmark: {
     "@layer components": {
       clipPath: "inset(0 100% 0 0)",
