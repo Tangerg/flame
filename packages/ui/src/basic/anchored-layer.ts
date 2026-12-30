@@ -9,7 +9,7 @@ import {
   type Placement,
   type VirtualElement,
 } from "@floating-ui/react-dom";
-import type { MouseEvent } from "react";
+import type { CSSProperties, MouseEvent } from "react";
 
 export type LayerPlacement = Placement;
 
@@ -32,6 +32,21 @@ function transformOrigin(placement: Placement): string {
   return `${OPPOSITE[layerSide(placement)]} ${align ? ALIGN[align] : "center"}`;
 }
 
+export interface AnchoredLayer {
+  placement: Placement;
+  isPositioned: boolean;
+  /** The anchor has left its scroll container. */
+  isAnchorHidden: boolean;
+  /** Measures again after the anchor moved within its element. */
+  update(): void;
+  /** For the element that floats. */
+  layer: {
+    ref(element: HTMLElement | null): void;
+    style: CSSProperties;
+    onMouseDown(event: MouseEvent): void;
+  };
+}
+
 /**
  * Floats beside an anchor while the focus and the selection stay where the reader
  * has them. `--available-width` and `--available-height` tell how much room it has.
@@ -50,7 +65,7 @@ export function useAnchoredLayer({
   gap: number | ((placement: Placement) => number);
   /** Keeps it within this, as well as within the window. */
   boundary?: Element | null;
-}) {
+}): AnchoredLayer {
   const limits = { boundary: boundary ?? [], padding: EDGE };
   const floating = useFloating({
     elements: { reference: anchor },
@@ -86,7 +101,7 @@ export function useAnchoredLayer({
         zIndex: "var(--z-index-overlay)",
         visibility: isPositioned && !isAnchorHidden ? "visible" : "hidden",
         "--transform-origin": transformOrigin(placement),
-      } as const,
+      } as CSSProperties,
       onMouseDown: (event: MouseEvent) => event.preventDefault(),
     },
   };
