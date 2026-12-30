@@ -1,8 +1,14 @@
 import { useState } from "react";
 import type { Translate } from "@flame/component-sdk";
-import { Button, Dropdown, MenuActions } from "@flame/ui";
+import {
+  Button,
+  Dropdown,
+  MenuActions,
+  type MenuActionsProps,
+} from "@flame/ui";
 import { ADDED_SHAPES, type Frame } from "../contracts/content";
 import type { SlideLayout, SlideView } from "../contracts/layouts";
+import { SavedButton } from "./live";
 import type { Revision } from "./types";
 
 type Insert = (operations: unknown[], within?: SlideView) => void;
@@ -62,91 +68,107 @@ function centered(layout: SlideLayout, width: number, height: number): Frame {
   };
 }
 
+function Additions({
+  label,
+  items,
+  isUnsaved,
+  disabled,
+  t,
+}: Pick<MenuActionsProps, "items"> & {
+  label: string;
+  isUnsaved: boolean;
+  disabled: boolean;
+  t: Translate;
+}) {
+  if (isUnsaved) {
+    return (
+      <SavedButton variant="tertiary" isUnsaved disabled={disabled} t={t}>
+        {label}
+      </SavedButton>
+    );
+  }
+  return (
+    <Dropdown>
+      <Button variant="tertiary" disabled={disabled}>
+        {label}
+      </Button>
+      <Dropdown.Popover placement="bottom start" aria-label={label}>
+        <Dropdown.Menu>
+          <MenuActions items={items} />
+        </Dropdown.Menu>
+      </Dropdown.Popover>
+    </Dropdown>
+  );
+}
+
 export function SlideAdditions({
   layout,
   slide,
-  disabled,
   onInsert,
   t,
+  ...state
 }: {
   layout: SlideLayout;
   slide: SlideView;
+  isUnsaved: boolean;
   disabled: boolean;
   onInsert: Insert;
   t: Translate;
 }) {
   return (
     <>
-      <Dropdown>
-        <Button variant="tertiary" disabled={disabled}>
-          {t("slides.insertSlide")}
-        </Button>
-        <Dropdown.Popover
-          placement="bottom start"
-          aria-label={t("slides.insertSlide")}
-        >
-          <Dropdown.Menu>
-            <MenuActions
-              items={layout.layouts.map((entry, index) => ({
-                id: entry.id,
-                label: entry.name || t("slides.layout", { number: index + 1 }),
-                onClick: () =>
-                  onInsert([
-                    { type: "insertSlide", after: slide.id, layout: entry.id },
-                  ]),
-              }))}
-            />
-          </Dropdown.Menu>
-        </Dropdown.Popover>
-      </Dropdown>
-      <Dropdown>
-        <Button variant="tertiary" disabled={disabled}>
-          {t("slides.addElement")}
-        </Button>
-        <Dropdown.Popover
-          placement="bottom start"
-          aria-label={t("slides.addElement")}
-        >
-          <Dropdown.Menu>
-            <MenuActions
-              items={[
-                {
-                  id: "text",
-                  label: t("slides.add.text"),
-                  onClick: () =>
-                    onInsert(
-                      [
-                        {
-                          type: "addText",
-                          slide: slide.id,
-                          frame: centered(layout, 0.5, 0.15),
-                          text: t("slides.newText"),
-                        },
-                      ],
-                      slide,
-                    ),
-                },
-                ...ADDED_SHAPES.map((shape) => ({
-                  id: shape,
-                  label: t(`slides.add.${shape}`),
-                  onClick: () =>
-                    onInsert(
-                      [
-                        {
-                          type: "addShape",
-                          slide: slide.id,
-                          frame: centered(layout, 0.25, 0.25),
-                          shape,
-                        },
-                      ],
-                      slide,
-                    ),
-                })),
-              ]}
-            />
-          </Dropdown.Menu>
-        </Dropdown.Popover>
-      </Dropdown>
+      <Additions
+        {...state}
+        label={t("slides.insertSlide")}
+        items={layout.layouts.map((entry, index) => ({
+          id: entry.id,
+          label: entry.name || t("slides.layout", { number: index + 1 }),
+          onClick: () =>
+            onInsert([
+              { type: "insertSlide", after: slide.id, layout: entry.id },
+            ]),
+        }))}
+        t={t}
+      />
+      <Additions
+        {...state}
+        label={t("slides.addElement")}
+        items={[
+          {
+            id: "text",
+            label: t("slides.add.text"),
+            onClick: () =>
+              onInsert(
+                [
+                  {
+                    type: "addText",
+                    slide: slide.id,
+                    frame: centered(layout, 0.5, 0.15),
+                    text: t("slides.newText"),
+                  },
+                ],
+                slide,
+              ),
+          },
+          ...ADDED_SHAPES.map((shape) => ({
+            id: shape,
+            label: t(`slides.add.${shape}`),
+            onClick: () =>
+              onInsert(
+                [
+                  {
+                    type: "addShape",
+                    slide: slide.id,
+                    frame: centered(layout, 0.25, 0.25),
+                    shape,
+                  },
+                ],
+                slide,
+              ),
+          })),
+        ]}
+        t={t}
+      />
     </>
   );
 }

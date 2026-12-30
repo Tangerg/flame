@@ -1,5 +1,4 @@
 import type { Translate } from "@flame/component-sdk";
-import { Callout, Disclosure, Facts, Metadata } from "@flame/ui";
 import {
   formatCatalogSchema,
   inspectionSchema,
@@ -14,7 +13,6 @@ import {
 } from "../contracts/evidence";
 import type { METHODS } from "../contracts/methods";
 import type { MethodOutputs } from "./methods.generated";
-import { Source } from "./provenance";
 import type { DocumentRead } from "./types";
 
 export function readCatalog(value?: MethodOutputs[typeof METHODS.catalog]) {
@@ -45,7 +43,7 @@ export function previewSetup(
   const tools = new Intl.ListFormat(locale).format(
     missing.map((name) => (name === "office" ? "LibreOffice" : name)),
   );
-  return t(pdf ? "preview.setupPdf" : "capabilities.setup", { tools });
+  return t(pdf ? "preview.setupPdf" : "preview.setupOffice", { tools });
 }
 
 export function inspectRevision(document: DocumentRead | undefined): {
@@ -64,60 +62,4 @@ export function inspectRevision(document: DocumentRead | undefined): {
   } catch (error) {
     return { error };
   }
-}
-
-export function Capabilities({
-  catalog,
-  limits,
-  locale,
-  t,
-}: {
-  catalog: ReturnType<typeof readCatalog>["catalog"];
-  limits?: string;
-  locale: string;
-  t: Translate;
-}) {
-  return (
-    <Disclosure summary={t("capabilities.title")}>
-      {catalog?.engines && (
-        <>
-          <Facts
-            values={[
-              [t("preview.platform"), catalog.engines.platform],
-              [
-                t("capabilities.configured"),
-                t(catalog.engines.configured ? "yes" : "no"),
-              ],
-            ]}
-          />
-          {!catalog.engines.configured && (
-            <Callout kind="note">
-              {previewSetup(catalog.engines, false, locale, t)}
-            </Callout>
-          )}
-          <Source
-            label={t("capabilities.engines")}
-            value={JSON.stringify(catalog.engines.configuration, null, 2)}
-          />
-          {catalog.engines.limitations.map((limitation) => (
-            <Metadata key={limitation}>{limitation}</Metadata>
-          ))}
-        </>
-      )}
-      {catalog?.formats.map((entry) => (
-        <Disclosure key={entry.format} summary={t(`format.${entry.format}`)}>
-          {entry.limitations.map((limitation) => (
-            <Metadata key={limitation}>{limitation}</Metadata>
-          ))}
-          {entry.createSchemaJSON && (
-            <Source label={t("author.schema")} value={entry.createSchemaJSON} />
-          )}
-          <Source label={t("edit.schema")} value={entry.editSchemaJSON} />
-        </Disclosure>
-      ))}
-      {limits !== undefined && (
-        <Source label={t("capabilities.limits")} value={limits} />
-      )}
-    </Disclosure>
-  );
 }

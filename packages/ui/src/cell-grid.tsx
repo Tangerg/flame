@@ -6,7 +6,9 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type CSSProperties,
   type KeyboardEvent,
+  type ReactNode,
 } from "react";
 import {
   cellAddress,
@@ -33,9 +35,11 @@ import {
 
 const ROW_HEIGHT = 28;
 const VIEW_ROWS = 18;
-const ROW_HEADER_WIDTH = 80;
 const COLUMN_WIDTH = 144;
 const OVERSCAN = 8;
+
+const rowHeaderWidth = (rows: number) =>
+  24 + 8 * Math.max(3, String(rows).length);
 
 type WindowSlot =
   | { kind: "item"; index: number }
@@ -77,6 +81,16 @@ const styles = stylex.create({
     flexDirection: "column",
     minWidth: 0,
     gap: layout.controlGap,
+    "--cell-place": {
+      default: surface.controlEdge,
+      ":focus-within": color.accent,
+    },
+  },
+  bar: {
+    display: "flex",
+    alignItems: "center",
+    gap: layout.controlGap,
+    "--ghost-hang": 1,
   },
   viewport: {
     position: "relative",
@@ -88,7 +102,8 @@ const styles = stylex.create({
     borderStyle: "solid",
     borderColor: surface.border,
     borderRadius: radius.sm,
-    backgroundColor: surface.surfaceSecondary,
+    // The current cell marks the place.
+    outline: "none",
     fontVariantNumeric: "tabular-nums",
     userSelect: "none",
     minWidth: 0,
@@ -119,8 +134,8 @@ const styles = stylex.create({
   gap: { padding: 0, borderWidth: 0 },
   header: {
     position: "sticky",
-    backgroundColor: surface.default,
-    color: color.foregroundSoft,
+    backgroundColor: surface.surfaceSecondary,
+    color: color.muted,
     fontSize: fontSize.uiXs,
     fontWeight: weight.medium,
     textAlign: "center",
@@ -130,17 +145,18 @@ const styles = stylex.create({
     left: 0,
     zIndex: 1,
     paddingInline: space.s1,
-    width: ROW_HEADER_WIDTH,
-    minWidth: ROW_HEADER_WIDTH,
-    maxWidth: ROW_HEADER_WIDTH,
+    width: "var(--row-header-width)",
+    minWidth: "var(--row-header-width)",
+    maxWidth: "var(--row-header-width)",
   },
   corner: { zIndex: 3 },
+  within: { color: color.foreground },
   numeric: { textAlign: "end" },
   pending: { color: color.foregroundSoft },
   selected: { backgroundColor: surface.accentSoft },
   locked: { backgroundColor: surface.surfaceTertiary },
   changed: { color: color.accentSoftForeground, fontWeight: weight.medium },
-  focused: { outline: `2px solid ${color.accent}`, outlineOffset: -2 },
+  focused: { outline: "2px solid var(--cell-place)", outlineOffset: -2 },
   editor: {
     width: "100%",
     minWidth: 0,
@@ -164,6 +180,8 @@ export interface GridCell {
 
 export interface CellGridProps {
   grid: ReturnType<typeof useCellGrid>;
+  /** Where the selection stands, before what its cell holds: a `CellJump`. */
+  address?: ReactNode;
   label: string;
   description?: string;
   entryLabel(address: string): string;
@@ -191,6 +209,7 @@ function keepVisible(
 
 function useWindow(grid: CellGridProps["grid"], rows: number, columns: number) {
   const { focus, ref } = grid;
+  const headerWidth = rowHeaderWidth(rows);
   const [viewportWindow, setViewportWindow] = useState({
     row: 1,
     column: 1,
@@ -204,7 +223,7 @@ function useWindow(grid: CellGridProps["grid"], rows: number, columns: number) {
       column: Math.max(1, Math.floor(viewport.scrollLeft / COLUMN_WIDTH) + 1),
       columns: Math.max(
         1,
-        Math.ceil((viewport.clientWidth - ROW_HEADER_WIDTH) / COLUMN_WIDTH) + 1,
+        Math.ceil((viewport.clientWidth - headerWidth) / COLUMN_WIDTH) + 1,
       ),
     };
     setViewportWindow((current) =>
@@ -214,7 +233,7 @@ function useWindow(grid: CellGridProps["grid"], rows: number, columns: number) {
         ? current
         : next,
     );
-  }, [ref]);
+  }, [headerWidth, ref]);
   useLayoutEffect(() => {
     const viewport = ref.current;
     if (!viewport) return;
@@ -237,13 +256,14 @@ function useWindow(grid: CellGridProps["grid"], rows: number, columns: number) {
     viewport.scrollLeft = keepVisible(
       (focus.column - 1) * COLUMN_WIDTH,
       COLUMN_WIDTH,
-      ROW_HEADER_WIDTH,
+      headerWidth,
       viewport.scrollLeft,
       viewport.clientWidth,
     );
     readWindow();
-  }, [focus, ref, readWindow]);
+  }, [focus, headerWidth, ref, readWindow]);
   return {
+    headerWidth,
     readWindow,
     rowSlots: windowSlots(rows, viewportWindow.row, VIEW_ROWS, focus.row),
     columnSlots: windowSlots(
@@ -264,6 +284,7 @@ const STEPS: Record<string, [number, number]> = {
 
 export function CellGrid({
   grid,
+  address: place,
   label,
   description,
   entryLabel,
@@ -276,7 +297,11 @@ export function CellGrid({
   onUndo,
 }: CellGridProps) {
   const { focus, anchor, range, entry, edit, select, ref } = grid;
-  const { rowSlots, columnSlots, readWindow } = useWindow(grid, rows, columns);
+  const { headerWidth, rowSlots, columnSlots, readWindow } = useWindow(
+    grid,
+    rows,
+    columns,
+  );
   const id = useId();
   const field = useRef<HTMLInputElement>(null);
   const active = cellAddress(focus);
@@ -372,22 +397,26 @@ export function CellGrid({
 
   return (
     <div data-slot="cell-grid" {...stylex.props(styles.root)}>
-      <Input
-        ref={field}
-        aria-label={labelForValue}
-        aria-describedby={current.lock ? `${id}-lock` : undefined}
-        value={draft?.text ?? current.input ?? current.text}
-        onChange={(event) =>
-          edit({
-            address: active,
-            text: event.currentTarget.value,
-            source: "bar",
-          })
-        }
-        onBlur={() => commit()}
-        onKeyDown={editorKeys}
-        readOnly={(!canEdit && draft?.source !== "bar") || !!current.lock}
-      />
+      <div {...stylex.props(styles.bar)}>
+        {place}
+        <Input
+          ref={field}
+          fullWidth
+          aria-label={labelForValue}
+          aria-describedby={current.lock ? `${id}-lock` : undefined}
+          value={draft?.text ?? current.input ?? current.text}
+          onChange={(event) =>
+            edit({
+              address: active,
+              text: event.currentTarget.value,
+              source: "bar",
+            })
+          }
+          onBlur={() => commit()}
+          onKeyDown={editorKeys}
+          readOnly={(!canEdit && draft?.source !== "bar") || !!current.lock}
+        />
+      </div>
       <div
         ref={ref}
         role="grid"
@@ -402,12 +431,17 @@ export function CellGrid({
         dir="ltr"
         onKeyDown={keys}
         onScroll={readWindow}
-        style={{ gridTemplateRows: `${(rows + 1) * ROW_HEIGHT}px` }}
+        style={
+          {
+            gridTemplateRows: `${(rows + 1) * ROW_HEIGHT}px`,
+            "--row-header-width": `${headerWidth}px`,
+          } as CSSProperties
+        }
         {...stylex.props(styles.viewport)}
       >
         <table
           role="presentation"
-          style={{ width: ROW_HEADER_WIDTH + columns * COLUMN_WIDTH }}
+          style={{ width: headerWidth + columns * COLUMN_WIDTH }}
           {...stylex.props(styles.table)}
         >
           <thead>
@@ -435,7 +469,14 @@ export function CellGrid({
                     key={slot.index}
                     role="columnheader"
                     aria-colindex={slot.index + 1}
-                    {...stylex.props(styles.cell, styles.header, styles.top)}
+                    {...stylex.props(
+                      styles.cell,
+                      styles.header,
+                      styles.top,
+                      slot.index >= range.start.column &&
+                        slot.index <= range.end.column &&
+                        styles.within,
+                    )}
                   >
                     {columnName(slot.index)}
                   </th>
@@ -462,7 +503,14 @@ export function CellGrid({
                   <th
                     role="rowheader"
                     aria-colindex={1}
-                    {...stylex.props(styles.cell, styles.header, styles.side)}
+                    {...stylex.props(
+                      styles.cell,
+                      styles.header,
+                      styles.side,
+                      row >= range.start.row &&
+                        row <= range.end.row &&
+                        styles.within,
+                    )}
                   >
                     {row}
                   </th>
@@ -506,7 +554,7 @@ export function CellGrid({
                           cell.numeric && styles.numeric,
                           cell.pending && styles.pending,
                           !!cell.lock && styles.locked,
-                          selected && styles.selected,
+                          selected && !focused && styles.selected,
                           cell.changed && styles.changed,
                           focused && styles.focused,
                         )}

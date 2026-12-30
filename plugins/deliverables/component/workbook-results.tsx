@@ -4,13 +4,15 @@ import {
   Button,
   cellAddress,
   type CellPoint,
-  Callout,
   Disclosure,
+  Facts,
   FormField,
   Input,
   Metadata,
+  Notice,
   RecordGroup,
   Select,
+  Spinner,
   Toolbar,
   ToggleButton,
 } from "@flame/ui";
@@ -25,7 +27,7 @@ import type { Processing, WorkbookTransfer } from "../contracts/evidence";
 import { METHODS } from "../contracts/methods";
 import { LIMITS } from "../contracts/limits";
 import type { DocumentRead, Header, Revision } from "./types";
-import type { LiveState } from "./live";
+import { SavedButton, type LiveState } from "./live";
 import { cellId, entryText } from "./sheets-draft";
 import {
   inGrid,
@@ -112,6 +114,7 @@ function preview(
   source: ReturnType<typeof workbookCells>,
   operation: Revision["operation"],
   target: ReturnType<typeof workbookCells>,
+  shown: string,
   mapping: WorkbookTransfer["cells"],
 ) {
   const changes = [];
@@ -129,20 +132,13 @@ function preview(
     const original = output.cell;
     changes.push({
       request: { from, to, expect: original?.expect ?? "" },
-      description:
-        input.sheet.name +
-        "!" +
-        input.ref +
-        " → " +
-        output.sheet.name +
-        "!" +
-        output.ref +
-        "  ·  " +
-        (original
-          ? entryText(original.input) || shownText(original.shown)
-          : "∅") +
-        " → " +
-        shownText(input.cell.shown),
+      place:
+        output.sheet.id === shown
+          ? output.ref
+          : `${output.sheet.name} · ${output.ref}`,
+      before:
+        original && (entryText(original.input) || shownText(original.shown)),
+      after: shownText(input.cell.shown),
     });
   }
   return changes;
@@ -154,7 +150,9 @@ export function WorkbookResults({
   layout,
   target,
   start,
+  isUnsaved,
   disabled,
+  dateTime,
   t,
 }: {
   state: LiveState;
@@ -162,7 +160,9 @@ export function WorkbookResults({
   layout: WorkbookLayout;
   target: SheetView;
   start: CellPoint;
+  isUnsaved: boolean;
   disabled: boolean;
+  dateTime: Intl.DateTimeFormat;
   t: Translate;
 }) {
   const previous = useMemo(() => transferOf(document), [document]);
@@ -172,7 +172,8 @@ export function WorkbookResults({
   const [sheetId, setSheetId] = useState("");
   const [range, setRange] = useState("A1");
   const [repeatRevision, setRepeatRevision] = useState<string>();
-  const [retry, setRetry] = useState(0);
+  const [reads, setReads] = useState(0);
+  const reload = () => setReads((count) => count + 1);
   const [error, setError] = useState<unknown>();
   const [source, setSource] = useState<{
     revision: Revision;
@@ -185,7 +186,6 @@ export function WorkbookResults({
     const controller = new AbortController();
     const lifetime = AbortSignal.any([signal, controller.signal]);
     setError(undefined);
-    setEntries(undefined);
     setSource(undefined);
     async function read() {
       const options: Header[] = [];
@@ -239,7 +239,7 @@ export function WorkbookResults({
     operations,
     signal,
     selected,
-    retry,
+    reads,
     document.revision.id,
     state.context,
   ]);
@@ -269,6 +269,7 @@ export function WorkbookResults({
         sourceCells,
         active.revision.operation,
         targetCells,
+        target.id,
         mapping,
       );
     }
@@ -287,19 +288,35 @@ export function WorkbookResults({
     <Disclosure open={open} onOpenChange={setOpen} summary={t("cells.title")}>
       {old && (
         <RecordGroup>
-          <Button
-            variant="ghost"
-            onClick={() =>
-              state.open({
-                id: old.id,
-                revision: old.revision,
-                object: previous.cells[0]?.from,
-              })
-            }
-          >
-            {old.title} · {old.revision.slice(0, 12)}
-          </Button>
-          <Metadata>{old.sha256}</Metadata>
+          <Toolbar label={t("cells.source")}>
+            <Button
+              variant="ghost"
+              onClick={() =>
+                state.open({
+                  id: old.id,
+                  revision: old.revision,
+                  object: previous.cells[0]?.from,
+                })
+              }
+            >
+              {old.title}
+            </Button>
+            <ToggleButton
+              size="sm"
+              variant="ghost"
+              pressed={repeat}
+              onPressedChange={(pressed) => {
+                setRepeatRevision(pressed ? document.revision.id : undefined);
+                if (pressed) {
+                  setSelected(old.id);
+                  setSource(undefined);
+                  reload();
+                }
+              }}
+            >
+              {t("cells.reuse")}
+            </ToggleButton>
+          </Toolbar>
           {entries && (
             <Metadata>
               {entries.some(
@@ -309,30 +326,19 @@ export function WorkbookResults({
                 : t("cells.stale")}
             </Metadata>
           )}
-          <ToggleButton
-            size="sm"
-            variant="ghost"
-            pressed={repeat}
-            onPressedChange={(pressed) => {
-              setRepeatRevision(pressed ? document.revision.id : undefined);
-              if (pressed) {
-                setSelected(old.id);
-                setSource(undefined);
-                setRetry((v) => v + 1);
-              }
-            }}
-          >
-            {t("cells.reuse")}
-          </ToggleButton>
-          {previous.cells.map(({ from, to }) => (
-            <Metadata key={to}>
-              {from} → {to}
-            </Metadata>
-          ))}
         </RecordGroup>
       )}
-      <Toolbar label={t("cells.title")}>
-        {entries?.length ? (
+      {error !== undefined && (
+        <Notice
+          status="warning"
+          action={{ label: t("common.retry"), onClick: reload }}
+        >
+          {failureText(error, t)}
+        </Notice>
+      )}
+      {entries?.length === 0 && <Metadata>{t("cells.empty")}</Metadata>}
+      <Toolbar label={t("cells.source")}>
+        {!!entries?.length && (
           <Choice
             value={
               entries.some((entry) => entry.id === selected) ? selected : ""
@@ -345,68 +351,61 @@ export function WorkbookResults({
             label={t("cells.source")}
             options={entries.map((item) => ({
               value: item.id,
-              label: item.title + " · " + item.head.slice(0, 12),
+              label: item.title,
+              description: dateTime.format(new Date(item.createdAt)),
             }))}
           />
-        ) : (
-          <Metadata>
-            {entries
-              ? t("cells.empty")
-              : error === undefined && t("common.loading")}
-          </Metadata>
         )}
-        <Button variant="ghost" onClick={() => setRetry((v) => v + 1)}>
-          {t("common.refresh")}
-        </Button>
+        {active && !repeat && active.layout.sheets.length > 1 && (
+          <Choice
+            label={t("author.sheet")}
+            value={sheet?.id ?? ""}
+            change={setSheetId}
+            options={active.layout.sheets.map((s) => ({
+              value: s.id,
+              label: s.name,
+            }))}
+          />
+        )}
+        {active && (
+          <Button
+            variant="ghost"
+            disabled={state.blocked}
+            onClick={() =>
+              void state.run(
+                METHODS.recalculate,
+                { id: selected, expectedRevision: active.revision.id },
+                reload,
+              )
+            }
+          >
+            {t("cells.recalculate")}
+          </Button>
+        )}
+        {error === undefined && (entries ? !!selected && !active : open) && (
+          <Spinner isDelayed size="sm" aria-label={t("common.loading")} />
+        )}
       </Toolbar>
-      {error !== undefined && (
-        <Callout kind="warning">{failureText(error, t)}</Callout>
-      )}
       {active && (
         <>
-          <Toolbar label={t("cells.source")}>
-            {!repeat && (
-              <Choice
-                label={t("author.sheet")}
-                value={sheet?.id ?? ""}
-                change={setSheetId}
-                options={active.layout.sheets.map((s) => ({
-                  value: s.id,
-                  label: s.name,
-                }))}
-              />
-            )}
-            <Button
-              variant="ghost"
-              disabled={state.blocked}
-              onClick={() =>
-                void state.run(
-                  METHODS.recalculate,
-                  { id: selected, expectedRevision: active.revision.id },
-                  () => setRetry((v) => v + 1),
-                )
-              }
-            >
-              {t("cells.recalculate")}
-            </Button>
-          </Toolbar>
           {!repeat && (
             <FormField label={t("cells.range")}>
               <Input value={range} onChange={(e) => setRange(e.target.value)} />
             </FormField>
           )}
           {changes ? (
-            <RecordGroup>
-              {changes.map((change) => (
-                <Metadata key={change.request.to}>
-                  {change.description}
-                </Metadata>
-              ))}
-            </RecordGroup>
+            <Facts
+              layout="rows"
+              values={changes.map(({ place, before, after }) => [
+                place,
+                `${before || t("draft.blank")} → ${after}`,
+              ])}
+            />
           ) : (
             <Metadata>{t("cells.invalid")}</Metadata>
           )}
-          <Button
+          <SavedButton
+            isUnsaved={isUnsaved}
             disabled={disabled || !changes?.length}
             onClick={() => {
               if (!changes) return;
@@ -422,9 +421,10 @@ export function WorkbookResults({
                 (value) => state.selectRevision(value, { id, revision }),
               );
             }}
+            t={t}
           >
             {t("cells.update")}
-          </Button>
+          </SavedButton>
         </>
       )}
     </Disclosure>

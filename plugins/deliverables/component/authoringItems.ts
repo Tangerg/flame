@@ -12,15 +12,6 @@ export type AuthoringState = Pick<
   "blocked" | "run" | "selectRevision" | "selection" | "signal"
 >;
 
-export function cell(text: string): CellValue {
-  if (text.startsWith("=")) return { type: "formula", value: text };
-  if (text === "") return { type: "blank" };
-  if (/^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?$/u.test(text)) {
-    return { type: "number", value: projectNumber(parseJSON(text)) };
-  }
-  return { type: "string", value: text };
-}
-
 export type EditMode = "item" | "append" | "advanced";
 
 export type InspectionItem = Inspection["items"][number];

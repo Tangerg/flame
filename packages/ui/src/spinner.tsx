@@ -1,14 +1,28 @@
+import * as stylex from "@stylexjs/stylex";
 import { useId, type ComponentPropsWithRef } from "react";
 import { clsx } from "clsx";
-import { spinnerVariants, type SpinnerVariants } from "./spinner.styles";
+import {
+  spinnerIcon,
+  spinnerVariants,
+  type SpinnerVariants,
+} from "./spinner.styles";
 
 export interface SpinnerProps
-  extends Omit<ComponentPropsWithRef<"span">, "color">, SpinnerVariants {}
+  extends Omit<ComponentPropsWithRef<"span">, "color">, SpinnerVariants {
+  /** Out of sight at first: most work ends sooner than a spinner can be read. */
+  isDelayed?: boolean;
+}
 
 /**
  * An unlabeled spinner is decorative: the busy control or region around it carries the status.
  */
-export function Spinner({ className, color, size, ...props }: SpinnerProps) {
+export function Spinner({
+  className,
+  color,
+  isDelayed,
+  size,
+  ...props
+}: SpinnerProps) {
   const id = useId();
   const labeled =
     props["aria-label"] != null || props["aria-labelledby"] != null;
@@ -20,7 +34,12 @@ export function Spinner({ className, color, size, ...props }: SpinnerProps) {
       {...props}
       className={clsx(spinnerVariants({ color, size }), className)}
     >
-      <svg aria-hidden data-slot="spinner-icon" viewBox="0 0 24 24">
+      <svg
+        aria-hidden
+        data-slot="spinner-icon"
+        viewBox="0 0 24 24"
+        {...stylex.props(isDelayed && spinnerIcon.delayed)}
+      >
         <defs>
           <linearGradient
             id={`${id}-head`}

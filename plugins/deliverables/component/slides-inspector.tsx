@@ -1,13 +1,22 @@
+import {
+  ArrowLeft,
+  ArrowRight,
+  Copy,
+  Ellipsis,
+  Trash,
+} from "@flame/icons/react";
 import type { ReactNode } from "react";
 import type { Translate } from "@flame/component-sdk";
 import {
   Button,
-  ConfirmButton,
   CommitField,
+  Icon,
   Metadata,
+  MoreMenu,
   RecordGroup,
   Select,
   Toolbar,
+  useActionConfirmation,
 } from "@flame/ui";
 import {
   CHART_LEGEND_POSITIONS,
@@ -17,7 +26,7 @@ import {
 } from "../contracts/content";
 import type { ElementView, SlideView } from "../contracts/layouts";
 import { label, slideName } from "./slides-presentation";
-import type { ReferenceSource } from "./live";
+import { SavedButton, type ReferenceSource } from "./live";
 import { ChartFields } from "./slides-chart";
 import { FrameFields } from "./slides-fields";
 
@@ -44,13 +53,16 @@ export function selectionReference(
   };
 }
 
+const numbered = (name: string, index: number, { length }: unknown[]) =>
+  length > 1 ? `${name} ${index + 1}` : name;
+
 export function ElementInspector({
   t,
   element,
   original,
+  isCurrent,
   editable,
   revertible,
-  dirty,
   reference,
   onFrame,
   onText,
@@ -62,9 +74,9 @@ export function ElementInspector({
   t: Translate;
   element: ElementView;
   original: ElementView | undefined;
+  isCurrent: boolean;
   editable: boolean;
   revertible: boolean;
-  dirty: boolean;
   reference: ReactNode;
   onFrame(frame: Frame): void;
   onText(id: string, expect: string, text: string): void;
@@ -88,16 +100,21 @@ export function ElementInspector({
           t={t}
         />
       )}
-      {element.text.map((run, index) => {
+      {element.text.map((run, index, runs) => {
         const saved =
           original?.text.find((entry) => entry.id === run.id)?.text ?? run.text;
         return (
           <CommitField
             type="multiline"
             key={run.id}
-            label={t(
-              element.kind === "chart" ? "slides.chart.titleRun" : "slides.run",
-              { number: index + 1 },
+            label={numbered(
+              t(
+                element.kind === "chart"
+                  ? "slides.chart.titleRun"
+                  : "slides.run",
+              ),
+              index,
+              runs,
             )}
             value={run.text}
             readOnly={!editable}
@@ -128,17 +145,105 @@ export function ElementInspector({
           t={t}
         />
       )}
-      <Toolbar label={t("slides.elementActions")}>
-        <Button disabled={!editable} onClick={onDelete} variant="ghost">
-          {t("slides.delete")}
-        </Button>
-        <Button disabled={!revertible} onClick={onRevert} variant="ghost">
-          {t("slides.revert")}
-        </Button>
-        {reference}
-      </Toolbar>
-      {dirty && <Metadata>{t("slides.handoff.saved")}</Metadata>}
+      {isCurrent && (
+        <Toolbar label={t("slides.elementActions")}>
+          <Button disabled={!editable} onClick={onDelete} variant="ghost">
+            {t("slides.delete")}
+          </Button>
+          {revertible && (
+            <Button disabled={!editable} onClick={onRevert} variant="ghost">
+              {t("slides.revert")}
+            </Button>
+          )}
+        </Toolbar>
+      )}
+      {reference}
     </RecordGroup>
+  );
+}
+
+interface SlideCommands {
+  onMove(offset: number): void;
+  onDuplicate(): void;
+  onDelete(): void;
+}
+
+function SlideMenu({
+  t,
+  slide,
+  slideCount,
+  revision,
+  editable,
+  dirty,
+  onMove,
+  onDuplicate,
+  onDelete,
+}: SlideCommands & {
+  t: Translate;
+  slide: SlideView;
+  slideCount: number;
+  revision: string;
+  editable: boolean;
+  dirty: boolean;
+}) {
+  const label = t("slides.slideActions");
+  const removable = editable && slideCount > 1;
+  const removal = useActionConfirmation(
+    {
+      label: t("slides.deleteSlide"),
+      title: t("slides.deleteSlide.confirm", { number: slide.number }),
+      description: t("slides.deleteSlide.effect"),
+      cancelLabel: t("common.cancel"),
+      invalidated: t("slides.deleteSlide.changed"),
+      onConfirm: onDelete,
+    },
+    `${revision} ${slide.id}`,
+    !removable,
+  );
+  return (
+    <>
+      {dirty ? (
+        <SavedButton
+          isUnsaved
+          isIconOnly
+          size="sm"
+          variant="ghost"
+          aria-label={label}
+          t={t}
+        >
+          <Icon glyph={Ellipsis} />
+        </SavedButton>
+      ) : (
+        <MoreMenu label={label}>
+          <MoreMenu.Item
+            icon={ArrowLeft}
+            label={t("slides.moveUp")}
+            disabled={!editable || slide.number === 1}
+            onClick={() => onMove(-1)}
+          />
+          <MoreMenu.Item
+            icon={ArrowRight}
+            label={t("slides.moveDown")}
+            disabled={!editable || slide.number === slideCount}
+            onClick={() => onMove(1)}
+          />
+          <MoreMenu.Item
+            icon={Copy}
+            label={t("slides.duplicate")}
+            disabled={!editable}
+            onClick={onDuplicate}
+          />
+          <MoreMenu.Item
+            icon={Trash}
+            label={t("slides.deleteSlide")}
+            disabled={!removable}
+            variant="danger"
+            onAfterClose={removal.open}
+          />
+        </MoreMenu>
+      )}
+      {removal.dialog}
+    </>
   );
 }
 
@@ -148,84 +253,57 @@ export function SlideInspector({
   saved,
   slideCount,
   revision,
+  isCurrent,
   editable,
   dirty,
   reference,
   additions,
   onText,
-  onMove,
-  onRestructure,
-}: {
+  ...commands
+}: SlideCommands & {
   t: Translate;
   slide: SlideView;
   saved: SlideView | undefined;
   slideCount: number;
   revision: string;
+  isCurrent: boolean;
   editable: boolean;
   dirty: boolean;
   reference: ReactNode;
   additions: ReactNode;
   onText(id: string, expect: string, text: string): void;
-  onMove(offset: number): void;
-  onRestructure(operations: unknown[]): void;
 }) {
-  const structural = editable && !dirty;
   return (
     <RecordGroup>
-      {slide.notes.map((run, index) => {
+      {slide.notes.map((run, index, runs) => {
         const savedText =
           saved?.notes.find((entry) => entry.id === run.id)?.text ?? run.text;
         return (
           <CommitField
             type="multiline"
             key={run.id}
-            label={t("slides.notes", { number: index + 1 })}
+            label={numbered(t("slides.notes"), index, runs)}
             value={run.text}
             readOnly={!editable}
             onCommit={(text) => onText(run.id, savedText, text)}
           />
         );
       })}
-      <Toolbar label={t("slides.slideActions")}>
-        <Button
-          disabled={!structural || slide.number === 1}
-          onClick={() => onMove(-1)}
-          variant="ghost"
-        >
-          {t("slides.moveUp")}
-        </Button>
-        <Button
-          disabled={!structural || slide.number === slideCount}
-          onClick={() => onMove(1)}
-          variant="ghost"
-        >
-          {t("slides.moveDown")}
-        </Button>
-        <Button
-          disabled={!structural}
-          onClick={() =>
-            onRestructure([{ type: "duplicateSlide", id: slide.id }])
-          }
-          variant="ghost"
-        >
-          {t("slides.duplicate")}
-        </Button>
-        <ConfirmButton
-          label={t("slides.deleteSlide")}
-          title={t("slides.deleteSlide.confirm", { number: slide.number })}
-          description={t("slides.deleteSlide.effect")}
-          cancelLabel={t("common.cancel")}
-          target={revision}
-          invalidated={t("slides.deleteSlide.changed")}
-          disabled={!structural || slideCount < 2}
-          onConfirm={() =>
-            onRestructure([{ type: "deleteSlide", id: slide.id }])
-          }
-        />
-        {reference}
-      </Toolbar>
-      <Toolbar label={t("slides.additions")}>{additions}</Toolbar>
-      {dirty && <Metadata>{t("slides.structureBlocked")}</Metadata>}
+      {isCurrent && (
+        <Toolbar label={t("slides.slideActions")}>
+          {additions}
+          <SlideMenu
+            t={t}
+            slide={slide}
+            slideCount={slideCount}
+            revision={revision}
+            editable={editable}
+            dirty={dirty}
+            {...commands}
+          />
+        </Toolbar>
+      )}
+      {reference}
     </RecordGroup>
   );
 }

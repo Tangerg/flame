@@ -4,9 +4,7 @@ import type { ReactNode } from "react";
 import { Button, type ButtonProps } from "./button";
 import { composeClassName } from "./class-name";
 import { Spinner } from "./spinner";
-import { motion, space } from "./tokens.stylex";
-
-const appear = stylex.keyframes({ from: { opacity: 0 } });
+import { space } from "./tokens.stylex";
 
 const styles = stylex.create({
   row: {
@@ -23,14 +21,6 @@ const styles = stylex.create({
     "--ghost-hang": 1,
     marginInlineEnd: "auto",
     justifyContent: "flex-start",
-  },
-  waiting: {
-    display: "flex",
-    animationName: appear,
-    animationDuration: motion.med,
-    // Most answers arrive sooner than a spinner can be read.
-    animationDelay: "400ms",
-    animationFillMode: "backwards",
   },
   action: {
     minWidth: 0,
@@ -83,9 +73,7 @@ function DecisionBarRoot({
         }}
       >
         {pendingLabel && (
-          <span {...stylex.props(styles.waiting)}>
-            <Spinner size="sm" aria-label={pendingLabel} />
-          </span>
+          <Spinner isDelayed size="sm" aria-label={pendingLabel} />
         )}
         {children}
       </div>

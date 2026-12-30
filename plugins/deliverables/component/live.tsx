@@ -1,9 +1,16 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+} from "react";
 import type { z } from "zod/v4";
-import { ChevronDown } from "@flame/icons/react";
+import { ChevronDown, Link } from "@flame/icons/react";
 import type { Translate } from "@flame/component-sdk";
 import { withReferenceSource } from "@flame/component-sdk/view-reference";
 import {
+  bringFocus,
   CopyMenu,
   Button,
   Icon,
@@ -11,6 +18,7 @@ import {
   copyText,
   Dropdown,
   MenuActions,
+  Tooltip,
 } from "@flame/ui";
 import { METHODS } from "../contracts/methods";
 import type { DocumentRead, Revision, RevisionSummary } from "./types";
@@ -221,7 +229,7 @@ export function useLiveEditor<T, Operation>(
     }
     setComparing({ open: true });
     const trigger = comparisonTrigger.current;
-    trigger?.focus({ preventScroll: true });
+    bringFocus(trigger);
     trigger?.scrollIntoView({ block: "start" });
   }, [selection, document.revision.id]);
   const history = state.history?.value?.known;
@@ -365,6 +373,21 @@ export type LiveEditor<T, Operation> = ReturnType<
   typeof useLiveEditor<T, Operation>
 >;
 
+/** A command on the saved version. It waits while the draft is not in it. */
+export function SavedButton({
+  isUnsaved,
+  t,
+  ...button
+}: ComponentProps<typeof Button> & { isUnsaved: boolean; t: Translate }) {
+  if (!isUnsaved || button.disabled) return <Button {...button} />;
+  return (
+    <Tooltip>
+      <Button {...button} disabled focusableWhenDisabled />
+      <Tooltip.Content>{t("draft.saveFirst")}</Tooltip.Content>
+    </Tooltip>
+  );
+}
+
 export type ReferenceSource = {
   label: string;
   excerpt: string;
@@ -431,27 +454,37 @@ export function useHandoff(
       setHandoff(done ? "copied" : "failed"),
     );
   };
+  const trigger = (
+    <>
+      {t(composer ? "handoff.add" : "handoff.copy")}
+      <Icon glyph={ChevronDown} size="xs" />
+    </>
+  );
   return {
     clear: () => setHandoff(undefined),
-    menu: (source: () => ReferenceSource, disabled = false) => (
-      <Dropdown>
-        <Button variant="ghost" disabled={disabled}>
-          {t(composer ? "handoff.add" : "handoff.copy")}
-          <Icon glyph={ChevronDown} size="xs" />
-        </Button>
-        <Dropdown.Popover placement="bottom start">
-          <Dropdown.Menu>
-            <MenuActions
-              items={(["ask", "suggest", "change"] as const).map((intent) => ({
-                id: intent,
-                label: t("comments." + intent),
-                onClick: () => attach(source(), intent),
-              }))}
-            />
-          </Dropdown.Menu>
-        </Dropdown.Popover>
-      </Dropdown>
-    ),
+    menu: (source: () => ReferenceSource, isUnsaved = false) =>
+      isUnsaved ? (
+        <SavedButton variant="ghost" isUnsaved t={t}>
+          {trigger}
+        </SavedButton>
+      ) : (
+        <Dropdown>
+          <Button variant="ghost">{trigger}</Button>
+          <Dropdown.Popover placement="bottom start">
+            <Dropdown.Menu>
+              <MenuActions
+                items={(["ask", "suggest", "change"] as const).map(
+                  (intent) => ({
+                    id: intent,
+                    label: t("comments." + intent),
+                    onClick: () => attach(source(), intent),
+                  }),
+                )}
+              />
+            </Dropdown.Menu>
+          </Dropdown.Popover>
+        </Dropdown>
+      ),
     status: handoff && (
       <Metadata role="status">{t(`handoff.${handoff}`)}</Metadata>
     ),
@@ -461,29 +494,26 @@ export function useHandoff(
 // A link addresses the shown object. It pins the revision when the editor
 // shows an earlier one or the object's identity is a position, so a link to
 // the head otherwise keeps following it.
-export function CopyLink({
-  state,
-  live,
-  object,
-  pinned = false,
-  t,
-}: {
-  state: LiveState;
+interface LinkedView {
   live: { documentId: string; viewed: string; head: string };
   object?: string;
   pinned?: boolean;
-  t: Translate;
-}) {
-  const views = state.context.views;
-  if (!views) return null;
+}
+
+/** The links to a view of a document, each under the name of its copy action. */
+export function linksTo(
+  { context, selection }: Pick<LiveState, "context" | "selection">,
+  { live, object, pinned = false }: LinkedView,
+  t: Translate,
+) {
+  const { views } = context;
   const target: ViewTarget = {
     document: live.documentId,
     ...(live.viewed === live.head && !pinned ? {} : { revision: live.viewed }),
     ...(object ? { object } : {}),
   };
-  const resource = views.reference(DELIVERABLES_VIEW, encodeTarget(target));
-  if (!resource) return null;
-  const selection = state.selection;
+  const resource = views?.reference(DELIVERABLES_VIEW, encodeTarget(target));
+  if (!views || !resource) return [];
   const task =
     selection?.id === live.documentId && selection.revision === live.viewed
       ? views.taskReference?.(
@@ -496,13 +526,22 @@ export function CopyLink({
           }),
         )
       : undefined;
-  const items = [{ label: t("link.copyResource"), material: resource }];
-  if (task) items.push({ label: t("link.copyTask"), material: task });
+  const links = [{ label: t("link.copy"), material: resource }];
+  if (task) links.push({ label: t("link.copyTask"), material: task });
+  return links;
+}
+
+export function CopyLink({
+  state,
+  t,
+  ...view
+}: LinkedView & { state: LiveState; t: Translate }) {
   return (
     <CopyMenu
+      icon={Link}
       label={t("link.copy")}
       copiedLabel={t("link.copied")}
-      items={items}
+      items={linksTo(state, view, t)}
     />
   );
 }

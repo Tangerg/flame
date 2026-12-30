@@ -5,6 +5,7 @@ import { CopyButton } from "./copy-button";
 import { Dropdown } from "./dropdown";
 import { Icon, type IconGlyph } from "./font-scale";
 import { MoreMenu } from "./more-menu";
+import { Tooltip } from "./tooltip";
 
 interface CopyChoice {
   label: string;
@@ -16,6 +17,8 @@ export interface CopyMenuProps {
   label: string;
   copiedLabel: string;
   items: readonly CopyChoice[];
+  /** Stands for the words of the button, which it then shows as a hint. */
+  icon?: IconGlyph;
 }
 
 /** A copy action in a menu that can also contain other commands. */
@@ -30,13 +33,14 @@ function CopyMenuItem({ icon, label, material }: CopyMenuItemProps) {
   );
 }
 
-function CopyMenuRoot({ label, copiedLabel, items }: CopyMenuProps) {
+function CopyMenuRoot({ label, copiedLabel, items, icon }: CopyMenuProps) {
   const first = items[0];
   if (!first) return null;
   if (items.length === 1) {
     return (
       <CopyButton
-        showLabel
+        icon={icon}
+        showLabel={!icon}
         label={first.label}
         material={first.material}
         copiedLabel={copiedLabel}
@@ -45,10 +49,16 @@ function CopyMenuRoot({ label, copiedLabel, items }: CopyMenuProps) {
   }
   return (
     <Dropdown>
-      <Button variant="ghost" size="sm">
-        {label}
-        <Icon glyph={ChevronDown} size="xs" />
-      </Button>
+      {icon ? (
+        <Tooltip.Button aria-label={label} variant="ghost" size="sm" isIconOnly>
+          <Icon glyph={icon} />
+        </Tooltip.Button>
+      ) : (
+        <Button variant="ghost" size="sm">
+          {label}
+          <Icon glyph={ChevronDown} size="xs" />
+        </Button>
+      )}
       <Dropdown.Popover placement="bottom start">
         <Dropdown.Menu aria-label={label}>
           {items.map((item) => (

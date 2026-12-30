@@ -2,6 +2,7 @@ import {
   Copy,
   Download,
   History,
+  Link,
   Plus,
   Trash,
   Upload,
@@ -15,13 +16,15 @@ import {
 } from "@flame/component-sdk";
 import {
   Button,
-  Metadata,
+  CopyMenu,
   Notice,
   Checkbox,
   Disclosure,
   RecordActions,
+  RecordMeta,
   RecordPanel,
   PanelHeader,
+  PanelTitle,
   DialogPresence,
   Icon,
   handoffFocus,
@@ -34,20 +37,23 @@ import { DocumentDialog } from "./documentDialog";
 import { ExportDialog } from "./exportDialog";
 import { CreateForm } from "./authoring";
 import {
+  ArchiveControls,
   ArchiveList,
   RevisionHistory,
   DocumentReadStatus,
   revisionLabel,
+  useArchiveFilters,
   type OpenForReading,
 } from "./archive";
 import { ImportForm } from "./importing";
 import { SlideStudio } from "./slides";
 import { DocumentStudio } from "./docs";
+import { linksTo } from "./live";
 import { WorkbookStudio } from "./sheets";
 import { useDeliverables, type DeliverablesState } from "./useDeliverables";
 import type { DocumentRead } from "./types";
 import { catalogs } from "./catalogs";
-import { Capabilities, inspectRevision } from "./capabilities";
+import { inspectRevision } from "./capabilities";
 import { Notices, PendingCommands } from "./notices";
 import { RevisionActivity } from "./activity";
 import { Comments } from "./comments";
@@ -74,6 +80,7 @@ function Workspace({ context, locale }: PluginComponentProps) {
     [locale],
   );
   const state = useDeliverables(context, locale);
+  const filters = useArchiveFilters(locale);
   const [origin, setOrigin] = useState<HTMLElement>();
   const { openedFrom, finalFocus } = useFocusReturn();
   const [dialog, setDialog] = useState<
@@ -99,20 +106,24 @@ function Workspace({ context, locale }: PluginComponentProps) {
     setOrigin(origin);
     state.open(value);
   };
-  const { catalog, catalogError } = state;
+  const { catalogError } = state;
   const document = state.shown;
   const [sheet, setSheet] = useState<{ documentId: string; id: string }>();
   if (sheet && sheet.documentId !== document?.document.id) setSheet(undefined);
   const switching = document && document.revision.id !== selection?.revision;
+  // A dialog is about the version asked for and opens once that one is shown.
   if (
     dialog &&
     "revision" in dialog &&
-    (switching ||
-      dialog.revision !== document?.revision.id ||
+    (dialog.revision !== selection?.revision ||
       (dialog.action === "remove" &&
-        dialog.revision !== document.document.head))
+        !switching &&
+        dialog.revision !== document?.document.head))
   ) {
     setDialog(undefined);
+  }
+  function ask(action: "export" | "copy" | "remove" | "restore") {
+    if (selection) setDialog({ action, revision: selection.revision });
   }
   const focus = switching ? undefined : selection;
   const { installationId } = context.component;
@@ -126,6 +137,20 @@ function Workspace({ context, locale }: PluginComponentProps) {
       ? drafts[document.revision.format]
       : undefined;
   const draftIssues = [local?.issue, state.comments.issue, state.reviews.issue];
+  // Dialogs and the draft's own bar show the progress of their commands, and
+  // what a command has just made arrives as its outcome.
+  const working =
+    !dialog &&
+    !local?.editor.draft?.operations.length &&
+    state.commands.some((command) => command.state === "active");
+  const made =
+    state.notice?.kind === "command" &&
+    state.notice.revision?.id === selection?.revision;
+  const busy = working
+    ? t("command.running")
+    : switching && !made
+      ? t("common.loading")
+      : undefined;
   const inspection = useMemo(
     () => inspectRevision(document),
     [document?.inspectionJSON, document?.revision.format],
@@ -162,26 +187,9 @@ function Workspace({ context, locale }: PluginComponentProps) {
     title;
   const reader = (
     <>
-      {switching && (
+      {document && (
         <RecordActions>
-          <Spinner aria-label={t("common.loading")} />
-        </RecordActions>
-      )}
-      {document && !switching && (
-        <RecordActions>
-          <Button
-            ref={exportButton}
-            size="sm"
-            variant="ghost"
-            disabled={!!state.transfer}
-            focusableWhenDisabled
-            onClick={() =>
-              setDialog({ action: "export", revision: document.revision.id })
-            }
-          >
-            <Icon glyph={Download} />
-            {t("export.action")}
-          </Button>
+          {busy && <Spinner isDelayed size="sm" aria-label={busy} />}
           {historical && (
             <Button
               onClick={() =>
@@ -196,6 +204,17 @@ function Workspace({ context, locale }: PluginComponentProps) {
               {t("revision.openHead")}
             </Button>
           )}
+          <Button
+            ref={exportButton}
+            size="sm"
+            variant="ghost"
+            disabled={!!state.transfer}
+            focusableWhenDisabled
+            onClick={() => ask("export")}
+          >
+            <Icon glyph={Download} />
+            {t("export.action")}
+          </Button>
           {document.revision.format !== "pdf" && (
             <ResearchReference state={state} document={document} t={t} />
           )}
@@ -210,21 +229,27 @@ function Workspace({ context, locale }: PluginComponentProps) {
               icon={Copy}
               label={t("copy.action")}
               disabled={state.blocked}
-              onAfterClose={() =>
-                setDialog({ action: "copy", revision: document.revision.id })
-              }
+              onAfterClose={() => ask("copy")}
             />
+            {linksTo(
+              state,
+              {
+                live: {
+                  documentId: document.document.id,
+                  viewed: document.revision.id,
+                  head: document.document.head,
+                },
+              },
+              t,
+            ).map((link) => (
+              <CopyMenu.Item key={link.label} icon={Link} {...link} />
+            ))}
             {historical ? (
               <MoreMenu.Item
                 icon={History}
                 label={t("history.restore")}
                 disabled={state.blocked}
-                onAfterClose={() =>
-                  setDialog({
-                    action: "restore",
-                    revision: document.revision.id,
-                  })
-                }
+                onAfterClose={() => ask("restore")}
               />
             ) : (
               <MoreMenu.Item
@@ -232,24 +257,11 @@ function Workspace({ context, locale }: PluginComponentProps) {
                 label={t("remove.action")}
                 disabled={state.blocked}
                 variant="danger"
-                onAfterClose={() =>
-                  setDialog({
-                    action: "remove",
-                    revision: document.revision.id,
-                  })
-                }
+                onAfterClose={() => ask("remove")}
               />
             )}
           </MoreMenu>
         </RecordActions>
-      )}
-      {historical && (
-        <Metadata
-          style={{ display: "flex", flexWrap: "wrap", columnGap: "0.6em" }}
-        >
-          {t("revision.historical")}
-          <time dateTime={document.revision.createdAt}>{version}</time>
-        </Metadata>
       )}
       {state.link && state.link.status !== "opening" && (
         <Notice status="warning" title={t("link.unavailable")}>
@@ -351,14 +363,37 @@ function Workspace({ context, locale }: PluginComponentProps) {
   return (
     <RecordPanel
       label={title}
-      listPending={!state.list?.value && state.list?.error === undefined}
+      listPending={state.list?.loading ?? true}
+      view={filters.view}
       bodyViewportRef={body}
       header={<PanelHeader title={title} />}
+      controls={
+        <ArchiveControls
+          filters={filters}
+          actions={
+            <>
+              <Button
+                variant="tertiary"
+                onClick={(event) =>
+                  startDocument("import", event.currentTarget)
+                }
+              >
+                <Icon glyph={Upload} size="sm" /> {t("import.open")}
+              </Button>
+              <Button
+                variant="primary"
+                onClick={(event) => startDocument("new", event.currentTarget)}
+              >
+                <Icon glyph={Plus} size="sm" /> {t("author.new")}
+              </Button>
+            </>
+          }
+          t={t}
+        />
+      }
       feedback={
         <>
-          {(!dialog || state.notice?.kind !== "error") && (
-            <Notices state={state} t={t} />
-          )}
+          <Notices state={state} covered={!!dialog} t={t} />
           <PendingCommands state={state} body={body} t={t} />
           <KeptStateNotice
             title={
@@ -379,6 +414,17 @@ function Workspace({ context, locale }: PluginComponentProps) {
               view: document?.revision.id ?? selection?.revision,
               row: origin,
               title: name,
+              heading: historical && (
+                <PanelTitle size="sm" aria-level={2}>
+                  {name}{" "}
+                  <RecordMeta>
+                    {t("revision.historical")}
+                    <time dateTime={document.revision.createdAt}>
+                      {version}
+                    </time>
+                  </RecordMeta>
+                </PanelTitle>
+              ),
               backLabel: t("list.back"),
               onBack: state.showArchive,
               children: reader,
@@ -395,6 +441,7 @@ function Workspace({ context, locale }: PluginComponentProps) {
       )}
       <ArchiveList
         state={state}
+        filters={filters}
         draftLabel={(entry) => {
           if (!state.archiveOpen) return;
           const saved =
@@ -423,28 +470,6 @@ function Workspace({ context, locale }: PluginComponentProps) {
         }}
         onOpen={openFromArchive}
         locale={locale}
-        actions={
-          <>
-            <Button
-              variant="tertiary"
-              onClick={(event) => startDocument("import", event.currentTarget)}
-            >
-              <Icon glyph={Upload} size="sm" /> {t("import.open")}
-            </Button>
-            <Button
-              variant="primary"
-              onClick={(event) => startDocument("new", event.currentTarget)}
-            >
-              <Icon glyph={Plus} size="sm" /> {t("author.new")}
-            </Button>
-          </>
-        }
-        t={t}
-      />
-      <Capabilities
-        catalog={catalog}
-        limits={state.limits}
-        locale={locale}
         t={t}
       />
       <DialogPresence>
@@ -464,7 +489,7 @@ function Workspace({ context, locale }: PluginComponentProps) {
             t={t}
           />
         )}
-        {dialog?.action === "export" && document && (
+        {dialog?.action === "export" && document && !switching && (
           <ExportDialog
             version={version}
             state={state}
@@ -482,7 +507,8 @@ function Workspace({ context, locale }: PluginComponentProps) {
         {dialog &&
           "revision" in dialog &&
           dialog.action !== "export" &&
-          document && (
+          document &&
+          !switching && (
             <DocumentDialog
               action={dialog.action}
               version={version}
