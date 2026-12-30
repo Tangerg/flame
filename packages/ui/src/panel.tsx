@@ -55,6 +55,12 @@ const styles = stylex.create({
     minWidth: 0,
     overflowWrap: "anywhere",
   },
+  standIn: {
+    width: "100%",
+    maxWidth: layout.pageWidth,
+    marginInline: "auto",
+    containerType: "inline-size",
+  },
   content: {
     display: "flex",
     flexDirection: "column",
@@ -374,6 +380,29 @@ export function PanelHost({
   children: ReactNode;
 }) {
   return <PanelHostContext value={density}>{children}</PanelHostContext>;
+}
+
+/**
+ * The column a hosted panel would have, for what stands in its place. Inside a
+ * panel, or without a host, it adds nothing.
+ */
+export function PanelStandIn(
+  props: Omit<ComponentPropsWithRef<"div">, "className" | "style">,
+) {
+  const density = useContext(PanelHostContext);
+  const inPanel = useContext(FeedbackSlot) !== null;
+  if (density === null || inPanel) return <div {...props} />;
+  return (
+    <div {...stylex.props(styles.standIn)}>
+      <div
+        {...props}
+        {...stylex.props(
+          styles.content,
+          density === "compact" && styles.compactContent,
+        )}
+      />
+    </div>
+  );
 }
 
 type PanelBodyPosition = number | "end";

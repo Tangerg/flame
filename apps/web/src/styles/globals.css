@@ -506,6 +506,15 @@ body,
     );
   }
 }
+/* The Settings title starts where the names of the pages below it do. */
+.agent-shell[data-sidebar="absent"]
+  .agent-settings-layer
+  > .agent-surface-header[data-window-corner] {
+  padding-inline-start: max(
+    calc(var(--density-navigation-gutter) + var(--spacing) * 2),
+    calc(var(--window-controls-gutter) - var(--island-inset, 0px))
+  );
+}
 /* The conversation header follows the transcript's own gutter (readingColumn), which widens
    with the conversation pane, not the window: with the Dock open they differ. */
 @container conversation (max-width: 639.98px) {

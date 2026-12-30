@@ -1534,7 +1534,9 @@ Set `edgeToEdge` for content that scrolls itself and fills to the edge, such as
 a review. Its text starts at `layout.edgeGutter`, in line with other panels.
 Where such content alternates with a page, give the page
 `edgeToEdge="controls"`, so that the controls keep their place. An `EmptyState`
-in place of such content stands in a `PanelCenter`.
+in place of such content stands in a `PanelCenter`. What the host shows in place
+of the panel itself, while it loads or after it failed, goes in a
+`PanelStandIn` to keep the same column.
 
 [ReadingList](src/reading-list.tsx) delegates virtualization, anchor
 correction and end following to Legend. Use its handle for navigation. Stable

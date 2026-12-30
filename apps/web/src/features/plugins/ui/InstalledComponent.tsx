@@ -13,11 +13,9 @@ import {
   type ErrorInfo,
   type ReactNode,
 } from "react";
-import * as stylex from "@stylexjs/stylex";
 import { useLocale, useT } from "@/lib/i18n/index";
 import { useContentVisible, EmptyState, Button, NoticeTray, SkeletonText } from "@flame/ui";
-import { usePanelHostDensity } from "@flame/ui/panel";
-import { layout, space } from "@flame/ui/tokens.stylex";
+import { PanelStandIn } from "@flame/ui/panel";
 import { RealmError } from "@frame/runtime/browser";
 import { iconGlyph } from "@/ui/icons/index";
 import { FailureDetails } from "@/ui/index";
@@ -58,7 +56,6 @@ import { useWorkspaceFileFocus } from "@/features/workspace/public/navigation";
 import { useOpenRequest } from "@/features/workspace/public/useOpenRequest";
 import { useAgent, type AgentAccess } from "@/features/agent/public/agent";
 import { registerSessionReviews } from "@/features/navigation/public/sessionReviews";
-import { readingColumn } from "@/features/chat/public/message/rendering";
 import { useActiveSessionProject } from "@/features/projects/public/projects";
 import {
   useNotifications,
@@ -158,27 +155,13 @@ export class ComponentBoundary extends Component<
   }
 }
 
-const placeholderStyles = stylex.create({
-  compact: { paddingInline: layout.compactGutter, paddingBlock: layout.compactGutter },
-  page: { paddingBlock: space.s4 },
-});
-
-/** The host's gutters, for what stands in while the component draws nothing itself. */
-function useHostGutters() {
-  const density = usePanelHostDensity();
-  if (density === "compact") return placeholderStyles.compact;
-  return density === "page" && [readingColumn.box, readingColumn.gutter, placeholderStyles.page];
-}
-
 export function ComponentLoading() {
   const t = useT();
-  const waiting = use(Waiting);
-  const gutters = useHostGutters();
   return (
-    waiting ?? (
-      <div {...stylex.props(gutters)}>
+    use(Waiting) ?? (
+      <PanelStandIn>
         <SkeletonText label={t("common.loading")} />
-      </div>
+      </PanelStandIn>
     )
   );
 }
@@ -191,7 +174,6 @@ function ComponentRecovery({
   reload?: () => Promise<void>;
 }) {
   const t = useT();
-  const gutters = useHostGutters();
   const visible = useContentVisible();
   const runtimeStore = useRuntimeProcess()?.storeNamespace;
   const [pending, setPending] = useState(false);
@@ -214,10 +196,9 @@ function ComponentRecovery({
     .filter(Boolean)
     .join("\n\n");
   return (
-    <div
+    <PanelStandIn
       role={reloadRequired && !reloadError ? "status" : "alert"}
       data-slot={reloadRequired && visible && reload ? "installed-component-reload" : undefined}
-      {...stylex.props(gutters)}
     >
       <EmptyState
         align="start"
@@ -236,7 +217,7 @@ function ComponentRecovery({
           )
         }
       />
-    </div>
+    </PanelStandIn>
   );
 }
 

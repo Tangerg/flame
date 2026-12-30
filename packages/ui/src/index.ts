@@ -297,6 +297,7 @@ export { HeadingLevel } from "./heading-level";
 export {
   PanelFeedback,
   PanelHost,
+  PanelStandIn,
   Panel,
   PanelHeader,
   Toolbar,
