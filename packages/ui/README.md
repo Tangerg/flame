@@ -251,7 +251,7 @@ promise settles.
 | Pick document pages for review                       | `PageChecklist` with `usePageChecklist` and `PageChecklist.Summary`                                   | Current page, reviewed pages, selection and navigation labels                           |
 | Find a page during review                            | `PageOverview` beside `PageStepper`                                                                   | Current page, page count and separate sets for human reviews and draft selections       |
 | Read and edit a spreadsheet                          | `CellGrid` with `useCellGrid`                                                                         | Grid size, cell values, locks and edit commands                                         |
-| Move to a spreadsheet cell or range                  | `CellJump` next to the sheet switcher                                                                 | Selected address, labels and the workbook's navigation rules                            |
+| Move to a spreadsheet cell or range                  | `CellJump` as the grid's `address`                                                                    | Selected address, labels and the workbook's navigation rules                            |
 | Move through a long reading                          | `JumpRail` in the reading margin                                                                      | Stable marks, current location, preview text and jump                                   |
 | Jump to related locations                            | `LocationLinks` for named places such as affected cells                                               | Stable IDs, visible names, a group label and where to move focus                        |
 | Jump to specific pages                               | `PageLinks`, or `pageRanges` for a read-only list                                                     | One-based pages, locale, accessible labels and where to open the page                   |
@@ -474,6 +474,11 @@ announces one loading label and keeps its shapes out of the tab order.
 
 ## Dialogs
 
+A dialog opens in the middle of the window. From the first press or key inside
+it, its top edge stays in place and only the lower one follows the content,
+until there is no more room below. Put what comes and goes under the control
+that changes it.
+
 Use `ContentDialog` when the content owns its controls, including a form
 supplied by an extension. Pass a `trigger` for a button in place, or `open`
 and `onClose` for a command elsewhere. Keyboard focus starts at the first
@@ -537,8 +542,10 @@ button replaces the consequence with `invalidated` and prevents confirmation.
 Confirming closes the dialog and starts the command. The caller owns the
 result and can mark the trigger `isPending` until it arrives.
 
-Use `ConfirmDialog` directly when a menu opens it, when the trigger goes
-away, or when a failure and retry belong in the dialog.
+When the command sits in a menu, `useActionConfirmation` asks in the same way.
+Pass its `open` to the item's `onAfterClose` and render its `dialog` beside the
+menu. Use `ConfirmDialog` directly when the trigger goes away, or when a failure
+and retry belong in the dialog.
 
 `ConfirmDialog` asks before a command that cannot be taken back. Name the
 record in the title and the command on its button, and say what it leads to.
@@ -552,7 +559,8 @@ Render either one only while it is open, inside a `DialogPresence`. It keeps
 what the dialog showed last while the dialog leaves. Focus then returns to the
 control that opened it. When a menu item opened it, or the command takes the
 record away, `useFocusReturn` names the control and falls back to the next
-record. A record that moved out of sight meanwhile is scrolled back into it.
+record, then to the body of the panel. A record that moved out of sight
+meanwhile is scrolled back into it.
 A dialog that gives way to the next one reports its close too, so `onClose`
 drops only the task it was opened for.
 
@@ -566,6 +574,10 @@ before them, in `lists`. Choices that narrow the list are its children and take
 the next line. Those rarely used go in a `FilterMenu`, whose `label` says how
 many apply. Use `ChoiceMenu.Group` for mutually exclusive options and
 `FilterMenu.Toggle` for an independent filter.
+
+A page with nothing on it yet shows an `EmptyState` with the icon of the page.
+Where a search or filter leaves nothing, make it `compact` and offer to clear
+them. A part of a page that has nothing to show stays out of sight.
 
 Use `ContextBar` to keep the current location, branch or other context
 beside the actions that depend on it. An `Item` with a distinct `fullValue`
@@ -888,11 +900,15 @@ Give its flex column a bounded height so the list has a viewport.
 It keeps the list behind the record, shows the record's name, its commands and
 the way back in one bar, and returns the focus to the row. The record takes the
 focus when `initialFocus` is absent, hidden or disabled. Otherwise the
-chosen control takes focus. The commands go in
-`RecordActions`, inside whichever part of the record knows them. Use
-`placement="footer"` for draft actions that must stay in reach as the body
-scrolls. Mount these actions only while there is a draft to act on. Put notices
-that concern both into `feedback`. When the record leaves its list while it is
+chosen control takes focus. A record can take a while to appear, and comes back
+with its session. A reader at work elsewhere by then keeps the focus. Use
+`bringFocus` for the same rule inside the record, such as for the passage that a
+link names.
+
+The commands go in `RecordActions`, inside whichever part of the record knows
+them. Use `placement="footer"` for draft actions that must stay in reach as the
+body scrolls. Mount these actions only while there is a draft to act on. Put
+notices that concern both into `feedback`. When the record leaves its list while it is
 read, keep showing it, say so, and take its commands away. Name each part of a
 record that has several with the `view` of what is `opened`. A structured
 `heading` such as `DiffFileHeader` can stand in for the visible title.
@@ -908,10 +924,10 @@ Escape clears the choice before leaving the record.
 
 Give an openable record a `RecordEntry`. Its `onOpen` receives the button
 to pass as `opened.row`. Use `RecordButton` directly when the row needs
-a custom body. For a record opened from a link, supply a `recordId` matching
-`opened.id`. Set `listPending` while the first page is loading. Returning to
-the list then focuses the matching row when it arrives, provided the reader
-has kept focus on the list. Pass the actual `row` when opening from the list
+a custom body. For a record opened from a link or just created, supply a
+`recordId` matching `opened.id`. Set `listPending` while the list is loading.
+Returning to the list then focuses the matching row when it arrives, provided
+the reader has kept focus on the list. Pass the actual `row` when opening from the list
 so a neighboring record can take over if that row disappears. A matching
 `recordId` also finds a record that moved to another group. For a button
 in the list controls, pass its ref as `row`. Those controls mount again when
@@ -1298,7 +1314,8 @@ Use `cellBounds`, `cellInRange` and `cellAddress` for related actions.
 Keep sorting and row commands in `Table`, and small chart inputs with
 separate fields in `NumberMatrix`.
 
-`CellJump` shows the current selection. Keep the address being typed in its
+`CellJump` shows the current selection. Pass it to `CellGrid` as `address`, so
+it stands before the contents field. Keep the address being typed in its
 popover until the reader submits it. The workbook resolves sheet names and
 ranges in `onJump`. Return a field error for an unknown destination. On
 success, select the cells and focus the grid. Escape restores the previous
@@ -1673,8 +1690,9 @@ Escape discards it and leaving the field applies it without pulling
 focus back. Removing a focused block selects its successor or the new last
 block. A paragraph has one logical line and wraps at the available
 width. Put actions such as insertion, styling and undo with the owner of
-the document. To locate a passage from a reference, focus the list ref
-and select the block by key.
+the document. To locate a passage from a reference, pass the list ref to
+`bringFocus` and select the block by key. The block comes to the middle of
+the view, also when a reader at work elsewhere keeps the focus.
 
 Use `ReadingBlock` to keep a long reply within reading height. A string keeps
 its line breaks and wraps to the reading measure. Supply children for an
@@ -1721,7 +1739,8 @@ Capture the exact material at copy time and announce success only after the
 [clipboard operation](src/clipboard.ts) succeeds.
 Use `CopyMenu` when the values available to copy can change. Give each
 item a distinct label. A single value gets a labeled copy button, several
-share one menu, and an empty list leaves no trigger. Use `CopyMenu.Item`
+share one menu, and an empty list leaves no trigger. Between other tools,
+give it an `icon` that stands for its words. Use `CopyMenu.Item`
 inside an existing `MoreMenu` or `Dropdown.Menu`. A function in `material`
 reads the current text on activation. Menu items send the outcome to the
 receipt provider even if the menu has already closed.
@@ -1769,7 +1788,9 @@ context menu with its own interaction model.
   Most work ends before the spinner shows. Use the control's disabled
   semantics to block repeat activation. A filled button turns neutral while it
   is disabled, so that it never stands out from the ones that can be pressed.
-  Neither look appears for a state that lasts only a moment. A focused
+  Neither look appears for a state that lasts only a moment. To say why a
+  button is off, give it `focusableWhenDisabled` and a `Tooltip`: it takes no
+  press, but the pointer and the keyboard still reach the reason. A focused
   `Input` or `TextArea` that becomes `disabled` turns read-only and keeps its
   focus, so a refused command returns the user to the field. Keep keyboard
   focus, selected value, current destination and disclosure state distinct.

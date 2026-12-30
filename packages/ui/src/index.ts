@@ -51,6 +51,7 @@ export {
   ConfirmDialog,
   type ConfirmButtonProps,
   type ConfirmDialogProps,
+  useActionConfirmation,
 } from "./confirm-dialog";
 export { FormDialog, type FormDialogProps } from "./form-dialog";
 export { FieldList, type FieldListProps } from "./field-list";
@@ -742,6 +743,7 @@ export {
 
 export {
   bequeathFocus,
+  bringFocus,
   caretToEnd,
   handoffFocus,
   isConcealed,

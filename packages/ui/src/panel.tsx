@@ -160,6 +160,24 @@ const styles = stylex.create({
     // Its last line runs out under the panel's edge and rests above it.
     paddingBlockEnd: "var(--panel-block)",
     borderRadius: radius.row,
+    // A ring around the whole page would outshout what is on it.
+    outline: {
+      default: null,
+      ":focus-visible": {
+        default: "none",
+        "@media (forced-colors: active)": "var(--focus-ring)",
+      },
+    },
+    backgroundImage: {
+      default: null,
+      ":focus-visible": `linear-gradient(${surface.controlEdge} 0 0)`,
+    },
+    backgroundRepeat: "no-repeat",
+    backgroundSize: "2px var(--control-height-sm)",
+    backgroundPosition: {
+      default: `left 0 top ${space.s2}`,
+      ":dir(rtl)": `right 0 top ${space.s2}`,
+    },
   },
   feedback: {
     // Without a notice it takes no room.

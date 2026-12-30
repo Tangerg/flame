@@ -65,7 +65,6 @@ const styles = stylex.create({
     flexDirection: "column",
     minWidth: 0,
     gap: space.s1,
-    paddingInlineStart: space.s4,
   },
   row: {
     position: "relative",
@@ -74,26 +73,47 @@ const styles = stylex.create({
     gap: layout.controlGap,
     minWidth: 0,
     paddingBlock: space.s1_5,
-    paddingInline: space.s2,
+    // The fill reaches out, so that the text stands at the edge of the page.
+    marginInline: `calc(-1 * ${space.s2})`,
+    paddingInlineStart: space.s2,
+    paddingInlineEnd: space.s6,
     borderRadius: radius.sm,
     backgroundColor: {
       default: "transparent",
       ":has(> [data-slot='block-trigger']:hover)": surface.hover,
     },
+    // The keyboard's place. A ring would run through the text.
+    backgroundImage: {
+      default: null,
+      ":has(> [data-slot='block-trigger']:focus-visible)":
+        "linear-gradient(var(--focus) 0 0)",
+    },
+    backgroundRepeat: "no-repeat",
+    backgroundSize: "2px 100%",
+    backgroundPosition: { default: "left", ":dir(rtl)": "right" },
   },
   active: { backgroundColor: surface.selected },
   change: {
     display: "flex",
+    alignItems: "center",
     position: "absolute",
-    insetInlineStart: `calc(-1 * ${space.s4})`,
-    top: `calc(${space.s1_5} + .3em)`,
+    insetInlineEnd: space.s2,
+    top: space.s1_5,
+    height: "1lh",
+    lineHeight: leading.relaxed,
     color: color.foregroundSoft,
   },
   trigger: {
     minWidth: 0,
     overflowWrap: "anywhere",
     cursor: "pointer",
-    borderRadius: radius.xs,
+    outline: {
+      default: null,
+      ":focus-visible": {
+        default: "none",
+        "@media (forced-colors: active)": "var(--focus-ring)",
+      },
+    },
   },
   editable: { cursor: "text" },
   deleted: { textDecoration: "line-through", color: color.foregroundSoft },
@@ -130,14 +150,18 @@ const styles = stylex.create({
   },
 });
 
+const headingSize = {
+  title: styles.title,
+  1: styles.first,
+  2: styles.second,
+  3: styles.third,
+};
+
 function paragraphStyle({ heading, align }: EditorParagraph, editing = false) {
   return stylex.props(
     styles.paragraph,
     !!heading && styles.heading,
-    heading === "title" && styles.title,
-    heading === 1 && styles.first,
-    heading === 2 && styles.second,
-    heading === 3 && styles.third,
+    !!heading && headingSize[heading],
     align && styles[align],
     editing && styles.editor,
   );
@@ -204,6 +228,7 @@ export function BlockEditor({
   const shared = useSharedRef(list, ref);
   const current = useRef<HTMLButtonElement>(null);
   const restore = useRef<boolean | number>(false);
+  const shown = useRef(selection?.key);
   const selected = blocks.findIndex(({ key }) => key === selection?.key);
   const tabStop = Math.max(0, selected);
   const recover = useFocusExit(() => {
@@ -214,8 +239,15 @@ export function BlockEditor({
     if (!root) return;
     const focused = root.ownerDocument.activeElement;
     const locate = focused === root && selected !== -1;
+    const isNew = selection?.key !== shown.current;
+    shown.current = selection?.key;
     const returning = restore.current;
     restore.current = false;
+    // Chosen by a link while the reader is at work elsewhere.
+    if (isNew && selected !== -1 && !root.contains(focused)) {
+      current.current?.scrollIntoView({ block: "center" });
+      return;
+    }
     if (!locate && returning === false) return;
     if (!root.contains(focused) && focused !== root.ownerDocument.body) return;
     if (typeof returning === "number" && selected === -1 && blocks.length) {
@@ -280,7 +312,10 @@ export function BlockEditor({
               <span
                 aria-hidden
                 title={change.label}
-                {...stylex.props(styles.change)}
+                {...stylex.props(
+                  styles.change,
+                  !!paragraph?.heading && headingSize[paragraph.heading],
+                )}
               >
                 <Icon size="xs" glyph={changes[change.kind]} />
               </span>
