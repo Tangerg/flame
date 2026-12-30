@@ -107,10 +107,12 @@ startup records the outcome as unknown.
 
 [Session observation](../internal/delivery/session_watch.go) registers
 before the initial read. Notifications coalesce while the reader is busy.
-On each read, Runtime follows new and unfinished records and compares their
-digests with the previous read. A change carries the complete Session info
-and requests plus every new or revised record. Earlier pages extend the
-same view. A history rewrite or deletion ends the watch with a reset.
+The watch keeps the latest Item ordinal and the revisions of Items that can
+still change. Storage selects new and revised Items before loading their
+bodies. A final revision retires the Item from that set. Runtime compares
+digests for the other records. A change carries the complete Session info
+and requests plus every new or revised record. Earlier pages extend the same
+view. A history rewrite or deletion ends the watch with a reset.
 
 See [caller recovery](../README.md#run-commands-and-strict-request-identity)
 for the public contract.

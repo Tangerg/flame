@@ -7,7 +7,11 @@ import {
   type InputBlock,
   type Item,
 } from "@flame/runtime-client";
-import type { DraftPart } from "@/features/agent/public/contentBlock";
+import {
+  attachmentBytes,
+  savedAttachment,
+  type DraftPart,
+} from "@/features/agent/public/contentBlock";
 
 function attachmentName(label: string) {
   const clean = label.replace(/[\\/:]|\p{Cc}/gu, "_").trim();
@@ -42,10 +46,7 @@ export async function stageInput(
           : {
               mediaType: part.content.mediaType,
               name: part.content.name,
-              data:
-                part.data === undefined
-                  ? await client.content.read(part.content, signal)
-                  : Uint8Array.fromBase64(part.data),
+              data: await attachmentBytes(part, (content) => client.content.read(content, signal)),
             };
     const { value } = await client.content.stage({ purpose: "attachment", ...source }, signal);
     const { ref, sha256 } = value;
@@ -170,7 +171,8 @@ async function draftPart(
     case "attachment": {
       const part = await readMedia(client, block, signal);
       if (part.kind === "attachment") {
-        part.data = (await client.content.read(part.content, signal)).toBase64();
+        const bytes = await client.content.read(block.content, signal);
+        return savedAttachment(part, bytes.toBase64());
       }
       return part;
     }

@@ -60,7 +60,7 @@ const unlimited = -1
 // change. The previous active tree may have finished between two reads.
 type ViewPosition struct {
 	newest    int64
-	unsettled map[identity.ItemID]int64
+	unsettled ItemRevisions
 	active    identity.RunID
 }
 
@@ -116,7 +116,7 @@ func (r *viewRead) collect(ctx context.Context) error {
 		return err
 	}
 	r.view.Info = info
-	r.view.Position.unsettled = make(map[identity.ItemID]int64)
+	r.view.Position.unsettled = make(ItemRevisions)
 	if info.ActiveRoot != nil {
 		r.view.Position.active = info.ActiveRoot.ID
 		r.members = append(r.members, info.ActiveRoot.ID)
@@ -165,15 +165,18 @@ func (r *viewRead) open(ctx context.Context, history ItemFilter) (string, error)
 			return "", err
 		}
 	}
-	unresolved := make([]identity.ItemID, len(info.Unresolved))
-	for i, call := range info.Unresolved {
-		unresolved[i] = call.ID()
+	unresolved := make(ItemRevisions, len(info.Unresolved))
+	for _, call := range info.Unresolved {
+		if id := call.ID(); r.view.Position.unsettled[id] == 0 {
+			unresolved[id] = 0
+		}
 	}
 	return next, r.includeKnown(ctx, unresolved)
 }
 
 func (r *viewRead) follow(ctx context.Context, history ItemFilter, since ViewPosition) error {
 	r.view.Position.newest = since.newest
+	maps.Copy(r.view.Position.unsettled, since.unsettled)
 	if !since.active.IsZero() {
 		r.members = append(r.members, since.active)
 	}
@@ -181,7 +184,7 @@ func (r *viewRead) follow(ctx context.Context, history ItemFilter, since ViewPos
 	if err := r.include(ctx, history, ItemPosition{}); err != nil {
 		return err
 	}
-	return r.includeKnown(ctx, slices.Collect(maps.Keys(since.unsettled)))
+	return r.includeKnown(ctx, since.unsettled)
 }
 
 func (r *viewRead) readRequests(ctx context.Context) error {
@@ -192,35 +195,28 @@ func (r *viewRead) readRequests(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	asked := make([]identity.ItemID, len(set.Requests))
-	for i, request := range set.Requests {
-		asked[i] = request.Item.ID()
+	asked := make(ItemRevisions, len(set.Requests))
+	for _, request := range set.Requests {
+		if id := request.Item.ID(); r.view.Position.unsettled[id] == 0 {
+			asked[id] = 0
+		}
 	}
 	return r.includeKnown(ctx, asked)
 }
 
 func (r *viewRead) include(ctx context.Context, filter ItemFilter, before ItemPosition) error {
-	since := r.request.Since
 	return r.coordinator.transcript.WalkItems(ctx, filter, before, unlimited, func(row ItemRecord) (bool, error) {
-		if filter.Active && row.Final() {
-			return true, nil
-		}
 		r.show(row)
-		if since != nil && since.unsettled[row.ID()] == row.Revision {
-			return true, nil
-		}
 		return true, r.request.Include(row)
 	})
 }
 
-// Open requests and unresolved effects may already be in this window.
-func (r *viewRead) includeKnown(ctx context.Context, ids []identity.ItemID) error {
-	ids = slices.DeleteFunc(ids, func(id identity.ItemID) bool { return r.view.Position.unsettled[id] != 0 })
-	if len(ids) == 0 {
+func (r *viewRead) includeKnown(ctx context.Context, revisions ItemRevisions) error {
+	if len(revisions) == 0 {
 		return nil
 	}
 	return r.include(ctx, ItemFilter{
-		SessionID: r.request.SessionID, HistoryID: r.view.Info.HistoryID, ItemIDs: ids,
+		SessionID: r.request.SessionID, HistoryID: r.view.Info.HistoryID, AfterRevision: revisions,
 		IncludeChildren: true, Order: transcript.NewestFirst,
 	}, ItemPosition{})
 }
@@ -228,7 +224,9 @@ func (r *viewRead) includeKnown(ctx context.Context, ids []identity.ItemID) erro
 func (r *viewRead) show(row ItemRecord) {
 	r.members = append(r.members, row.RunID())
 	r.view.Position.newest = max(r.view.Position.newest, row.Position.Ordinal)
-	if !row.Final() {
+	if row.Final() {
+		delete(r.view.Position.unsettled, row.ID())
+	} else {
 		r.view.Position.unsettled[row.ID()] = row.Revision
 	}
 }

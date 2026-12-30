@@ -1,6 +1,25 @@
 import type { Content, ItemBody } from "@flame/runtime-client/wire";
 
-export type DraftFile = { kind: "attachment"; content: Content; label: string; data?: string };
+/** A file reads from the current history or carries its own bytes after rollback. */
+export type DraftFile = { kind: "attachment"; label: string } & (
+  | { content: Content; data?: undefined }
+  | { content: Pick<Content, "name" | "mediaType" | "sha256"> & { ref?: never }; data: string }
+);
+
+/** Keep the edited file's identity when its Runtime reference expires. */
+export function savedAttachment({ label, content }: DraftFile, data: string): DraftFile {
+  const { name, mediaType, sha256 } = content;
+  return { kind: "attachment", label, content: { name, mediaType, sha256 }, data };
+}
+
+/** Resolve a file for submission or download without consulting a retired history. */
+export async function attachmentBytes(
+  file: DraftFile,
+  read: (content: Content) => Promise<Uint8Array>,
+): Promise<Uint8Array> {
+  return file.data === undefined ? read(file.content) : Uint8Array.fromBase64(file.data);
+}
+
 export type DraftPart =
   | DraftFile
   | { kind: "text"; text: string }

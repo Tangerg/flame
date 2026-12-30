@@ -100,7 +100,7 @@ function FileChip({ file }: { file: DraftFile }) {
       icon={iconGlyph(fileIconName(file.label))}
       hint={t("message.attachment.download")}
       isPending={download.busy}
-      onOpen={() => download.run(() => save.attachment(file.content))}
+      onOpen={() => download.run(() => save.attachment(file))}
     >
       {file.label}
     </AttachmentChip>

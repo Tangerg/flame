@@ -99,13 +99,10 @@ function inputPart(attachment: ComposerAttachment): DraftPart {
         data: attachment.data,
         label: attachment.label,
       };
-    case "attachment":
-      return {
-        kind: "attachment",
-        content: attachment.content,
-        label: attachment.label,
-        data: attachment.data,
-      };
+    case "attachment": {
+      const { id: _id, revision: _revision, ...file } = attachment;
+      return file;
+    }
     case "reference":
       return { kind: "reference", label: attachment.label, text: attachment.text };
     case "text":

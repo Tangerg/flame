@@ -15,6 +15,8 @@ import { requireCapabilities } from "./preflight";
 import { createWireCallPath, type WireCallPath } from "./wireCallPath";
 
 export interface FlameClient extends Methods {
+  /** Largest page advertised by the current connection, absent before discovery. */
+  readonly maximumPageSize: number | undefined;
   readonly content: ReturnType<typeof contentClient>;
   readonly componentCommands: ReturnType<typeof componentCommands>;
   queryJSON: WireCallPath["queryJSON"];
@@ -60,12 +62,16 @@ export function createFlameClient(
     return closePromise;
   };
   const methods = createMethods(wire, mutationJournal);
-  return Object.assign(methods, {
+  return {
+    ...methods,
+    get maximumPageSize() {
+      return capabilities?.()?.limits.pageSize;
+    },
     componentCommands: componentCommands(mutationStorage, scope, methods.commands),
     close,
     content: contentClient(transport.content, mutationJournal, wire, scope),
     queryJSON: wire.queryJSON,
-  });
+  };
 }
 
 export type ComponentClient = FlameClient & {

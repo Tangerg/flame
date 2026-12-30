@@ -1,4 +1,4 @@
-import type { DraftPart } from "@/features/agent/public/contentBlock";
+import { savedAttachment, type DraftPart } from "@/features/agent/public/contentBlock";
 import { acrossConnections, lostConnection } from "@/features/agent/application/acrossConnections";
 import type { AgentDependencies } from "@/features/agent/application/agentDependencies";
 import {
@@ -136,15 +136,18 @@ export function resendRunMessage(
   return withSessionRollback(agentAccess, sessionId, { runId, resending: { input } }, resend);
 }
 
-/** An attachment left in a changed message needs the contents read back for the original one. */
+/** The digest identifies bytes. Several files can share them under different names and types. */
 export function withSavedContents(input: DraftPart[], original: DraftPart[] = []): DraftPart[] {
+  const bytes = new Map<string, string>();
+  for (const saved of original) {
+    if (saved.kind === "attachment" && saved.data !== undefined) {
+      bytes.set(saved.content.sha256, saved.data);
+    }
+  }
   return input.map((part) => {
     if (part.kind !== "attachment" || part.data !== undefined) return part;
-    const { sha256 } = part.content;
-    return (
-      original.find((saved) => saved.kind === "attachment" && saved.content.sha256 === sha256) ??
-      part
-    );
+    const data = bytes.get(part.content.sha256);
+    return data === undefined ? part : savedAttachment(part, data);
   });
 }
 

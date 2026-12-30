@@ -1,6 +1,7 @@
 import { readArchive, restoreArchive, pixel } from "./transfer";
 
 import { stageInput } from "@/features/agent/adapters/runtimeContent";
+import { createMessageSave } from "@/app/messageSave";
 import { mkdtemp, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it, onTestFinished } from "vitest";
@@ -1387,6 +1388,12 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       name: "report.pdf",
       data: report,
     });
+    const { value: copy } = await fixture.client.content.stage({
+      purpose: "attachment",
+      mediaType: "application/octet-stream",
+      name: "copy.bin",
+      data: report,
+    });
     const run = await fixture.client.runs.start({
       target: await fixture.startTarget(sessionId),
       input: [
@@ -1395,6 +1402,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
           { kind: "reference", ...originalReference },
         ])),
         { kind: "attachment", ref: file.ref, sha256: file.sha256 },
+        { kind: "attachment", ref: copy.ref, sha256: copy.sha256 },
       ],
     });
     await awaitRun(fixture.client, run);
@@ -1440,7 +1448,13 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
         {
           kind: "attachment",
           label: "report.pdf",
-          content: expect.objectContaining({ mediaType: "application/pdf" }),
+          content: { mediaType: "application/pdf", name: "report.pdf", sha256: file.sha256 },
+          data: report.toString("base64"),
+        },
+        {
+          kind: "attachment",
+          label: "copy.bin",
+          content: { mediaType: "application/octet-stream", name: "copy.bin", sha256: copy.sha256 },
           data: report.toString("base64"),
         },
         { kind: "text", text: laterText },
@@ -1452,6 +1466,21 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
         info: { card: { activity: "idle" } },
         items: { items: [] },
       });
+
+      const folder = await mkdtemp(join(fixture.root, "downloads-"));
+      const save = createMessageSave(
+        () => client,
+        web.connection.scope,
+        async ({ filename, bytes }) => {
+          await writeFile(join(folder, filename), bytes, { flag: "wx" });
+          return "saved";
+        },
+      );
+      for (const part of restoredInput()) {
+        if (part.kind === "attachment") await save.attachment(part);
+      }
+      expect(await readFile(join(folder, "report.pdf"))).toEqual(report);
+      expect(await readFile(join(folder, "copy.bin"))).toEqual(report);
     } finally {
       release.resolve();
       composer.dispose();

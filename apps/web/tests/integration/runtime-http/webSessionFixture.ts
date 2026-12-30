@@ -24,6 +24,22 @@ import type { TopicName } from "@flame/runtime-client/wire";
 import { onTestFinished, vi } from "vitest";
 import { within } from "./observation";
 
+/** Delay the old watch without holding responses to other HTTP requests. */
+export function holdSessionChanges(response: Response, until: () => Promise<void> | undefined) {
+  if (!response.body) throw new Error("missing Session watch stream");
+  const delayed = new TransformStream<Uint8Array, Uint8Array>({
+    async transform(chunk, controller) {
+      const wait = until();
+      if (wait) await wait;
+      controller.enqueue(chunk);
+    },
+  });
+  return new Response(response.body.pipeThrough(delayed), {
+    headers: response.headers,
+    status: response.status,
+  });
+}
+
 export function openWebSession(
   client: FlameClient,
   sessionId: string,

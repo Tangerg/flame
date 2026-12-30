@@ -76,8 +76,14 @@ permissions. Keep IPC, launch credentials and local paths behind the host.
 3. A Session change can arrive before the admission. The
    [Session binding](src/features/agent/adapters/agentSessionBinding.ts) holds
    the one view of a mounted Session. `sessions.watch` and earlier history
-   pages extend it, and the page is drawn from it without another read. Only
-   referenced content is fetched, once for each record. Commit metadata,
+   pages extend it, and the page is drawn from it without another read. A watch
+   can carry the preceding Run without any of its messages. Follow the Item
+   cursor through the last turn and any earlier turns already shown, then
+   merge the pages with the live view. Observe changes while those pages
+   are in flight. A history reset or a refused stale page ends that watch,
+   including its outstanding reads. Waiters for the first usable view follow
+   the replacement history. Only referenced content is fetched,
+   once for each record. Commit metadata,
    details and action conditions together. A retired receipt never authorizes
    attachment to a reused Run ID. Bind forks to the history and version on the
    selected Session. Confirm the displayed preview. Rollback keeps the original
@@ -91,6 +97,9 @@ permissions. Keep IPC, launch credentials and local paths behind the host.
    Item exists. A steer can settle as `notApplied` without entering history.
    Read its actual reason from the input record. A rollback command stays
    recoverable until the composer receives its restored text and attachments.
+   The recovered draft owns each file's bytes for both download and resubmission.
+   Discard the expiring Runtime reference. Files with the same bytes still keep
+   their own names, labels and media types.
    The saved delivery marker prevents a second insertion after reopening.
    A text preview and the committed assistant Item share a transcript row
    identity. The preview ID tracks byte delivery only. The committed view

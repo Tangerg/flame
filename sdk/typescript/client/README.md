@@ -85,8 +85,10 @@ acknowledgement, notifications and refusals against the dispatched request.
   as `sourceVersion`. Pass that review to `history.fork`.
 - `sessions.watch({ sessionId }, signal)` returns the Session view as `result`
   and its changes as `events`. `applySessionChange(view, event.change)` returns
-  the next view and `withEarlierHistory(view, page)` adds an earlier page of
-  `items.list` in the default newest-first order. Treat views, pages and
+  the next view and `withEarlierHistory(view, ...pages)` adds consecutive
+  `items.list` pages in the default newest-first cursor order. Use
+  `client.maximumPageSize` for the largest page advertised by the supplied
+  capabilities. Without them, leave the size to Runtime. Treat views, pages and
   changes as immutable because unchanged records and arrays are shared.
   The client checks the Session and history of every Item, Run and request
   before delivering a snapshot, page or change. A mismatch raises

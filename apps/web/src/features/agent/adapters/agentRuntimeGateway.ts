@@ -4,6 +4,7 @@ import {
   isErrorType,
   type FlameClient,
   readTaskCatalog,
+  withEarlierHistory,
 } from "@flame/runtime-client";
 import type {
   AgentRuntimeGateway,
@@ -27,7 +28,7 @@ import type { AgentCommands } from "@/features/agent/application/agentCommandOwn
 import { readRuntimeSessionSummary, runtimeSessionSummary } from "./runtimeSessionSummary";
 
 import { RuntimeRunOpenings } from "./runtimeRunOpenings";
-import { HISTORY_PAGE, readShownTurns } from "./sessionHistory";
+import { readShownPages } from "./sessionHistory";
 export class RuntimeAgentGateway implements AgentRuntimeGateway {
   constructor(
     private readonly runtimeClient: () => FlameClient,
@@ -129,14 +130,15 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
       // A bound Session learns of a Run through its watch, even if the receipt arrives first.
       const commands = await client.runs.recoverCommands(signal, sessionId);
       signal?.throwIfAborted();
-      const observed =
-        baseline ??
-        (await readShownTurns(
-          client,
-          await client.sessions.snapshot({ sessionId: sid, itemLimit: HISTORY_PAGE }, signal),
-          shown,
+      let observed = baseline;
+      if (!observed) {
+        const snapshot = await client.sessions.snapshot(
+          { sessionId: sid, itemLimit: client.maximumPageSize },
           signal,
-        ));
+        );
+        const earlier = await readShownPages(client, snapshot, shown, signal);
+        observed = withEarlierHistory(snapshot, ...earlier);
+      }
       const material = await runtimeSessionMaterial(
         client,
         this.sharedMaterial,

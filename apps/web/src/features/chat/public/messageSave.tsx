@@ -4,7 +4,7 @@ import type { DraftFile } from "@/features/agent/public/contentBlock";
 
 export interface MessageSave {
   image(source: string): Promise<FileSaveResult>;
-  attachment(content: DraftFile["content"]): Promise<FileSaveResult>;
+  attachment(file: DraftFile): Promise<FileSaveResult>;
 }
 
 export const MessageSaveContext = createContext<MessageSave | null>(null);

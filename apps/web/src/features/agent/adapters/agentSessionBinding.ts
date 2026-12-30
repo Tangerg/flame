@@ -7,7 +7,8 @@ import type { AgentSessionActions } from "@/features/agent/application/session/s
 import type { AgentStoreOwner } from "./agentStore";
 import { t } from "@/lib/i18n/index";
 import type { RuntimeRunOpenings, SentOpening } from "./runtimeRunOpenings";
-import { HISTORY_PAGE, readEarlierTurns, readShownTurns } from "./sessionHistory";
+import { readEarlierTurns, readShownPages } from "./sessionHistory";
+import type { ItemPage } from "@flame/runtime-client/wire";
 import {
   applySessionChange,
   isErrorType,
@@ -15,7 +16,7 @@ import {
   type FlameClient,
   type RespondRunRequest,
   type RunAdmission,
-  type SessionView,
+  type SessionReset,
   RpcConnectionError,
   RpcStreamError,
   withEarlierHistory,
@@ -53,7 +54,12 @@ export function bindAgentSession(
   const store = projection.store.getState;
   store().ensureSession(sessionId);
 
-  let observation: { controller: AbortController; actions: AgentSessionActions } | null = null;
+  type Observation = {
+    controller: AbortController;
+    opening: PromiseWithResolvers<boolean>;
+    project?: () => Promise<boolean>;
+  };
+  let observation: Observation | undefined;
   let disposed = false;
 
   const reportSynchronizationFailure = (error: unknown) => {
@@ -70,44 +76,19 @@ export function bindAgentSession(
     });
   };
 
-  let openingWatch: Promise<boolean> | undefined;
-  // Everything this window knows of the history. The page is drawn from it alone.
-  let observed: SessionView | undefined;
-  const projectionSynchronization = createSessionProjectionSynchronization({
-    async synchronize(signal) {
-      if (!observed) return false;
-      try {
-        const shown = await refreshAgentSessionProjection(agentAccess, sessionId, {
-          signal,
-          baseline: observed,
-          canCommit: () => !signal.aborted && !disposed,
-        });
-        if (disposed || signal.aborted || !observation || !shown) return false;
-        if (store().sessions[sessionId]?.actions !== observation.actions) {
-          store().setActions(sessionId, observation.actions);
-        }
-        return true;
-      } catch (error) {
-        if (!signal.aborted && !disposed) reportSynchronizationFailure(error);
-        return false;
-      }
-    },
-  });
-  const project = () => {
-    if (!observation || disposed) return Promise.resolve(false);
-    return projectionSynchronization.request();
+  const refresh = () => {
+    if (!observation) return Promise.resolve(false);
+    return observation.project?.() ?? observation.opening.promise;
   };
-  const refresh = () => openingWatch ?? project();
-  const stopObservation = () => {
+  const retireWatch = () => {
     if (!observation) return;
     const current = observation;
-    observation = null;
-    openingWatch = undefined;
-    observed = undefined;
-    projectionSynchronization.retire();
+    observation = undefined;
     current.controller.abort();
     store().setActions(sessionId, null);
+    if (!current.project) return current.opening;
   };
+  const stopObservation = () => retireWatch()?.resolve(false);
   function observationFailed(error: unknown) {
     stopObservation();
     if (
@@ -120,27 +101,32 @@ export function bindAgentSession(
     }
     reportSynchronizationFailure(error);
   }
-  // What was read stays on the page until the next watch has it anew. A sent message keeps
-  // its row that way.
-  function resetObservation() {
+  function resetObservation(reason: SessionReset["reason"]) {
     recordSessionEvent("reset");
-    stopObservation();
-    store().retireProjectionGeneration([sessionId]);
-  }
-  async function observe(): Promise<boolean> {
-    stopObservation();
-    if (disposed) return false;
-    const controller = new AbortController();
-    observation = { controller, actions: createActions(controller.signal) };
-    const opened = openWatch(controller.signal);
-    openingWatch = opened;
-    try {
-      return await opened;
-    } finally {
-      if (openingWatch === opened) openingWatch = undefined;
+    if (reason === "deleted") {
+      stopObservation();
+      store().replaceServerScope([sessionId]);
+      return;
     }
+    // Readers waiting for the first usable view follow a replacement of this history.
+    const opening = retireWatch();
+    store().retireProjectionGeneration([sessionId]);
+    void observe(opening);
   }
-  async function openWatch(signal: AbortSignal): Promise<boolean> {
+  function observe(opening = Promise.withResolvers<boolean>()): Promise<boolean> {
+    if (disposed) {
+      opening.resolve(false);
+      return opening.promise;
+    }
+    const current: Observation = { controller: new AbortController(), opening };
+    observation = current;
+    void openWatch(current).catch((error: unknown) => {
+      if (!current.controller.signal.aborted) observationFailed(error);
+    });
+    return opening.promise;
+  }
+  async function openWatch(current: Observation) {
+    const { signal } = current.controller;
     const previews = new SessionPreviews();
     // WebKit can suspend animation frames for an occluded window while
     // network events keep arriving. Batch bursts without waiting for paint.
@@ -171,73 +157,109 @@ export function bindAgentSession(
       pending ??= setTimeout(publishPreviews, Math.max(0, due - performance.now()));
     };
     signal.addEventListener("abort", () => clearTimeout(pending), { once: true });
-    try {
-      const watch = await client().sessions.watch({ sessionId, itemLimit: HISTORY_PAGE }, signal);
-      const shown = store().sessions[sessionId]?.view;
-      const opening = await readShownTurns(client(), watch.result, shown, signal);
-      if (signal.aborted) return false;
-      observed = opening;
-      const initial = project();
-      void initial.then((committed) => committed && schedulePreview());
-      let projecting = initial;
-      void (async () => {
-        for await (const event of watch.events) {
-          if (signal.aborted) return;
-          if (event.reset) {
-            resetObservation();
-            if (event.reset.reason === "historyChanged") {
-              void observe();
-            } else {
-              store().replaceServerScope([sessionId]);
-            }
-            return;
-          }
-          if (event.change) {
-            recordSessionEvent("change");
-            if (!observed) throw new Error("missing watch baseline");
-            observed = applySessionChange(observed, event.change);
-            projecting = project();
-            void projecting.then((committed) => {
-              if (committed && store().sessions[sessionId]?.previews.length) publishPreviews();
-            });
-          } else if (event.previewEnd) {
-            recordSessionEvent("previewEnd");
-            const end = event.previewEnd;
-            const clear = () => {
-              previews.end(end);
-              publishPreviews();
-            };
-            // A settled boundary follows its committed batch on the wire, but
-            // the batch can still be resolving referenced history and media.
-            if (end.reason === "settled") {
-              void projecting.then(clear);
-            } else {
-              clear();
-            }
+    const runtime = client();
+    const watch = await runtime.sessions.watch(
+      { sessionId, itemLimit: runtime.maximumPageSize },
+      signal,
+    );
+    if (signal.aborted) return;
+    // Changes and earlier pages extend this watch's one view, in either arrival order.
+    let view = watch.result;
+    const extend = async (pages: Promise<ItemPage[]>) => {
+      const cursor = view.items.next;
+      try {
+        const earlier = await pages;
+        if (signal.aborted || view.items.next !== cursor) return false;
+        view = withEarlierHistory(view, ...earlier);
+        return true;
+      } catch (error) {
+        if (signal.aborted) return false;
+        if (!isErrorType(error, "history_changed")) throw error;
+        resetObservation("historyChanged");
+        return false;
+      }
+    };
+    const actions = createActions(signal, async (reading) => {
+      if (signal.aborted || !view.items.next) return;
+      const scope = reading ? AbortSignal.any([signal, reading]) : signal;
+      if (await extend(readEarlierTurns(runtime, view, scope))) await project();
+    });
+    const project = createSessionProjectionSynchronization(signal, async (read) => {
+      try {
+        const shown = await refreshAgentSessionProjection(agentAccess, sessionId, {
+          signal: read,
+          baseline: view,
+        });
+        if (read.aborted || !shown) return false;
+        if (store().sessions[sessionId]?.actions !== actions) {
+          store().setActions(sessionId, actions);
+        }
+        return true;
+      } catch (error) {
+        if (!read.aborted) reportSynchronizationFailure(error);
+        return false;
+      }
+    });
+
+    // Start consuming resets immediately. Only publish after the opening turns are whole.
+    let projecting: Promise<boolean> | undefined;
+    void (async () => {
+      for await (const event of watch.events) {
+        if (signal.aborted) return;
+        if (event.reset) {
+          resetObservation(event.reset.reason);
+          return;
+        }
+        if (event.change) {
+          recordSessionEvent("change");
+          view = applySessionChange(view, event.change);
+          if (!projecting) continue;
+          projecting = project();
+          void projecting.then((committed) => {
+            if (committed && store().sessions[sessionId]?.previews.length) publishPreviews();
+          });
+        } else if (event.previewEnd) {
+          recordSessionEvent("previewEnd");
+          const end = event.previewEnd;
+          const clear = () => {
+            previews.end(end);
+            if (projecting) publishPreviews();
+          };
+          // A settled boundary follows its committed batch on the wire, but
+          // the batch can still be resolving referenced history and media.
+          if (projecting && end.reason === "settled") {
+            void projecting.then(clear);
           } else {
-            recordSessionEvent("preview");
-            if (previews.append(event.preview)) {
-              if (trace) received ??= performance.now();
-              schedulePreview();
-            }
+            clear();
+          }
+        } else {
+          recordSessionEvent("preview");
+          if (previews.append(event.preview) && projecting) {
+            if (trace) received ??= performance.now();
+            schedulePreview();
           }
         }
-        if (!signal.aborted) throw new RpcConnectionError("session observation ended unexpectedly");
-      })().catch((error: unknown) => {
-        if (!signal.aborted) observationFailed(error);
-      });
-      return await initial;
-    } catch (error) {
-      if (!signal.aborted) {
-        observationFailed(error);
       }
-      return false;
-    }
+      if (!signal.aborted) throw new RpcConnectionError("session observation ended unexpectedly");
+    })().catch((error: unknown) => {
+      if (!signal.aborted) observationFailed(error);
+    });
+    const shown = store().sessions[sessionId]?.view;
+    if (!(await extend(readShownPages(runtime, watch.result, shown, signal)))) return;
+    projecting = project();
+    const committed = await projecting;
+    if (signal.aborted) return;
+    current.project = project;
+    current.opening.resolve(committed);
+    if (committed) schedulePreview();
   }
 
   // Each watch publishes one set of actions after its first committed view.
   // A callback retained by a previous window or connection cannot act on the next one.
-  function createActions(signal: AbortSignal): AgentSessionActions {
+  function createActions(
+    signal: AbortSignal,
+    loadEarlier: AgentSessionActions["loadEarlier"],
+  ): AgentSessionActions {
     const showStartError = (error: AgentProblem) => {
       store().setCommandError(sessionId, error);
       // Nothing announces a folder that is gone, so every list still offers it.
@@ -366,36 +388,20 @@ export function bindAgentSession(
       });
       return opening;
     };
-    const loadEarlier: AgentSessionActions["loadEarlier"] = async (reading) => {
-      const cursor = observed?.items.next;
-      if (signal.aborted || !observed || !cursor) return;
-      const read = await readEarlierTurns(
-        client(),
-        observed,
-        reading ? AbortSignal.any([signal, reading]) : signal,
-      );
-      if (signal.aborted || observed.items.next !== cursor) return;
-      observed = withEarlierHistory(observed, read.items);
-      await project();
-    };
     signal.addEventListener("abort", () => runOpening.retire(), { once: true });
     return { send, respond, retryOpening, loadEarlier };
   }
 
   store().setSynchronize(sessionId, (ownership) => {
-    if (ownership === "retire-live") {
-      stopObservation();
-      return Promise.resolve(false);
-    }
-    if (ownership === "replace-live" || ownership === "replace-server") return observe();
-    return refresh();
+    if (ownership === "after-live") return refresh();
+    stopObservation();
+    return ownership === "retire-live" ? Promise.resolve(false) : observe();
   });
   void observe();
 
   return () => {
     disposed = true;
     stopObservation();
-    projectionSynchronization.dispose();
     store().setSynchronize(sessionId, null);
   };
 }

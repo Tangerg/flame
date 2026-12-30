@@ -14,7 +14,6 @@ import {
 import { HTTP_HEADERS, type SessionView } from "@flame/runtime-client/wire";
 import { pixel, readMarkdown } from "./transfer";
 import { bindAgentSession } from "@/features/agent/adapters/agentSessionBinding";
-import { HISTORY_PAGE } from "@/features/agent/adapters/sessionHistory";
 import { retrySteerInput } from "@/features/agent/application/input/steering";
 import { selectInputTarget } from "@/features/agent/application/input/inputTarget";
 import { submitAgentInput } from "@/features/agent/application/input/submitAgentInput";
@@ -40,26 +39,16 @@ import {
   sessionKey,
   answerText,
 } from "./observation";
-import { openWebConversation, openWebSession, sendWebInput } from "./webSessionFixture";
+import {
+  holdSessionChanges,
+  openWebConversation,
+  openWebSession,
+  sendWebInput,
+} from "./webSessionFixture";
 
 const handBack: Parameters<AgentAccess["resendRunMessage"]>[2]["handBack"] = () => {
   throw new Error("the message was handed back");
 };
-
-function holdSessionChanges(response: Response, until: () => Promise<void> | undefined) {
-  if (!response.body) throw new Error("missing Session watch stream");
-  const delayed = new TransformStream<Uint8Array, Uint8Array>({
-    async transform(chunk, controller) {
-      const wait = until();
-      if (wait) await wait;
-      controller.enqueue(chunk);
-    },
-  });
-  return new Response(response.body.pipeThrough(delayed), {
-    headers: response.headers,
-    status: response.status,
-  });
-}
 
 describe("Web agent Session recovery over Runtime HTTP", () => {
   const fixture = useRuntimeFixture("agent-session-recovery", {
@@ -552,6 +541,11 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
     fixture.providerGate = gate;
     const session = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });
     const sessionId = asSessionId(session.card.session.id);
+    const previous = await fixture.client.runs.start({
+      target: await fixture.startTarget(sessionId),
+      input: [{ kind: "text", text: "A completed turn before the long task." }],
+    });
+    await awaitRun(fixture.client, previous);
     const web = openWebSession(fixture.client, sessionId);
     const late = openWebSession(fixture.client, sessionId);
     const unbind = bindAgentSession(
@@ -576,13 +570,14 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
         .toHaveLength(longTaskReads);
       expect(calls(web)).toContain("delegate_task");
       const { messages } = web.agent.dependencies.view.getCurrentView();
+      expect(messages.some(({ id }) => id === previous.userItemId)).toBe(true);
       expect(messages.some(({ id }) => id === started.userItemId)).toBe(true);
       const { historyId } = session.card.session;
       const page = await fixture.client.items.list({
         sessionId,
         historyId,
         order: "desc",
-        limit: HISTORY_PAGE,
+        limit: fixture.discovery.limits.pageSize,
       });
       expect(page.items.some(({ id }) => id === started.userItemId)).toBe(false);
       expect(await late.agent.access.synchronizeRewrittenSessionView(sessionId)).toBe(true);

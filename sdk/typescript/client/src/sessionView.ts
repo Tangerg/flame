@@ -56,6 +56,8 @@ function compareDecimal(left: string, right: string) {
 function mergeRevisions<T>(older: T[], later: T[], compare: (a: T, b: T) => number): T[] {
   if (!later.length) return older;
   if (!older.length) return later;
+  if (compare(older.at(-1)!, later[0]!) < 0) return older.concat(later);
+  if (compare(later.at(-1)!, older[0]!) < 0) return later.concat(older);
   const result: T[] = [];
   let i = 0;
   let j = 0;
@@ -109,7 +111,16 @@ export function applySessionChange(view: SessionView, change: ViewChange): Sessi
   };
 }
 
-/** Returns the view with the preceding newest-first page of history. */
-export function withEarlierHistory(view: SessionView, earlier: ItemPage): SessionView {
-  return { ...view, items: join(earlier, view.items) };
+// Neighboring pages share Run trees and inputs. Merge in pairs so a long
+// read does not rebuild the entire transcript at every cursor.
+function history(pages: ItemPage[], start: number, end: number): ItemPage {
+  if (end - start === 1) return pages[start]!;
+  const middle = Math.floor((start + end) / 2);
+  return join(history(pages, middle, end), history(pages, start, middle));
+}
+
+/** Add consecutive newest-first pages in cursor order, retaining live revisions on overlap. */
+export function withEarlierHistory(view: SessionView, ...earlier: ItemPage[]): SessionView {
+  if (!earlier.length) return view;
+  return { ...view, items: join(history(earlier, 0, earlier.length), view.items) };
 }

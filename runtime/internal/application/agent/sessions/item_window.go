@@ -17,6 +17,10 @@ import (
 var ErrItemNotCommitted = errors.New("sessions: input has not committed a transcript item")
 var ErrItemExceedsWindow = errors.New("sessions: the first item cannot fit in this window")
 
+// ItemRevisions selects records newer than the revision read for each ID.
+// Revisions start at one, so zero selects an item the reader hasn't seen.
+type ItemRevisions map[identity.ItemID]int64
+
 type ItemFilter struct {
 	// Beyond and Through bound the ordinals. Zero does not.
 	Beyond          int64
@@ -27,8 +31,8 @@ type ItemFilter struct {
 	IncludeChildren bool
 	Kinds           []string
 	Order           transcript.SequenceOrder
-	ItemIDs         []identity.ItemID
-	// Active selects candidates for revisions in unfinished Runs.
+	AfterRevision   ItemRevisions
+	// Active selects running items and inputs still awaiting a response.
 	Active bool
 	// ResultsOf selects the results of one exact Tool.
 	ResultsOf tool.Identity
@@ -79,7 +83,10 @@ func (c *QueryCoordinator) Item(ctx context.Context, id identity.SessionID, hist
 		if err := c.checkHistory(ctx, id, history); err != nil {
 			return err
 		}
-		filter := ItemFilter{SessionID: id, HistoryID: history, ItemIDs: []identity.ItemID{itemID}, IncludeChildren: true, Order: transcript.NewestFirst}
+		filter := ItemFilter{
+			SessionID: id, HistoryID: history, AfterRevision: ItemRevisions{itemID: 0},
+			IncludeChildren: true, Order: transcript.NewestFirst,
+		}
 		err := c.transcript.WalkItems(ctx, filter, ItemPosition{}, 1, func(row ItemRecord) (bool, error) {
 			item, found = row, true
 			return false, nil

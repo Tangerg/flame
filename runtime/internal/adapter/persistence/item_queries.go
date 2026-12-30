@@ -3,6 +3,7 @@ package persistence
 import (
 	"context"
 	"encoding/json/jsontext"
+	json "encoding/json/v2"
 	"errors"
 	"fmt"
 	"time"
@@ -70,17 +71,19 @@ func (t *TranscriptStore) walkItems(ctx context.Context, columns string, f sessi
 		query += " AND h.seq<=?"
 		args = append(args, f.Through)
 	}
-	if len(f.ItemIDs) > 0 {
-		wanted, err := idList(f.ItemIDs)
+	if f.AfterRevision != nil {
+		wanted, err := json.Marshal(f.AfterRevision)
 		if err != nil {
 			return err
 		}
-		query += " AND h.item_id IN (SELECT value FROM json_each(?))"
-		args = append(args, wanted)
+		query += ` AND h.seq IN (SELECT item.seq FROM json_each(?) known
+            JOIN history_items item ON item.item_id=known.key WHERE item.revision>known.value)`
+		args = append(args, string(wanted))
 	}
 	if f.Active {
-		query += ` AND ` + activeRunItems + ` AND (i.item_id IS NOT NULL OR json_extract(h.payload,'$.status')=?)`
-		args = append(args, f.SessionID, transcript.ItemRunning)
+		query += ` AND ` + activeRunItems + ` AND (
+            json_extract(h.payload,'$.status')=? OR (i.item_id IS NOT NULL AND ` + inputEvidence + `!=?))`
+		args = append(args, f.SessionID, transcript.ItemRunning, sessions.InputIncluded)
 	}
 	if !f.RunID.IsZero() {
 		if f.IncludeChildren {

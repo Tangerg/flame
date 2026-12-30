@@ -18,7 +18,6 @@ import {
 interface RefreshSessionProjectionOptions {
   baseline?: SessionView;
   history?: HistoryRefresh;
-  canCommit?: () => boolean;
   signal?: AbortSignal;
 }
 
@@ -37,8 +36,7 @@ export async function refreshAgentSessionProjection(
     signal: options.signal,
   });
   const material = options.signal ? await settleBeforeAbort(read, options.signal) : await read;
-  if (material === ABORTED) return false;
-  if (!material || (options.canCommit && !options.canCommit())) return false;
+  if (material === ABORTED || !material || options.signal?.aborted) return false;
   const projected = measureSessionProjection(() => projectAgentSessionSnapshot(material.snapshot));
   const shared = material.projectAssociatedSharedMaterial(projected.shared);
   const view = shared === projected.shared ? projected : { ...projected, shared };
