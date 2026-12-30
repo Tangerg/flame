@@ -38,7 +38,7 @@ func (h *handler) GetRun(ctx context.Context, in protocol.GetRunRequest) (*proto
 		return nil, wireRunAccessError(err)
 	}
 	out := &protocol.RunDetail{
-		Run:              h.presentRun(ctx, detail.RunRecord),
+		Run:              h.presentRun(ctx, detail.RunRecord, h.RunStreams.ControlState(detail.Run)),
 		Options:          protocol.RunSettings{GenerationParams: protocol.GenerationParams(detail.Generation())},
 		LocalCallsUsed:   detail.LocalCallsUsed,
 		Effects:          presentEffects(detail.UnknownOutcomes),
@@ -81,7 +81,7 @@ func (h *handler) ListRuns(ctx context.Context, in protocol.ListRunsRequest) (*p
 	if err != nil {
 		return nil, wirePageError(wireSessionError(err))
 	}
-	return protocol.NewPageWithCursor(h.presentRuns(ctx, page.Rows), h.pageCursor(ctx, page.NextCursor)), nil
+	return protocol.NewPageWithCursor(h.presentRuns(ctx, page.Rows, h.runControls(page.Rows)), h.pageCursor(ctx, page.NextCursor)), nil
 }
 
 // Go's decoder puts any string into a named string type, so an unknown value must

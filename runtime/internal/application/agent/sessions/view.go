@@ -65,8 +65,14 @@ type ViewPosition struct {
 type View struct {
 	Info Info
 	HistoryPage
-	Requests RequestSet
+	Waiting  *WaitingRoot
 	Position ViewPosition
+}
+
+// WaitingRoot links the open requests to the Run that answers them in HistoryPage.Runs.
+type WaitingRoot struct {
+	Index    int
+	Requests RequestSet
 }
 
 // ViewRequest asks for a session at one point. Without a position the read
@@ -205,7 +211,7 @@ func (r *viewRead) readRequests(ctx context.Context) error {
 		return err
 	}
 	set := sets[root]
-	r.view.Requests = *set
+	r.view.Waiting = &WaitingRoot{Index: active, Requests: *set}
 	asked := make(ItemRevisions, len(set.Requests))
 	for _, request := range set.Requests {
 		if id := request.Item.ID(); r.view.Position.unsettled[id] == 0 {

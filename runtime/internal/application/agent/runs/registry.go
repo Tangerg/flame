@@ -115,9 +115,29 @@ func (s *Segments) controlState(id, root identity.RunID, segment identity.Segmen
 	registry := &s.registry
 	registry.mu.Lock()
 	defer registry.mu.Unlock()
-	state := ControlState{Stopping: registry.cancellationLocked(id, root) != nil}
+	return registry.controlStateLocked(id, root, segment)
+}
+
+// ObserveControls captures all live Runs in one read of the registry.
+// In particular a root stop cannot split a tree across two observations.
+func (s *Segments) ObserveControls(active []*run.Run) map[identity.RunID]ControlState {
+	if len(active) == 0 {
+		return nil
+	}
+	states := make(map[identity.RunID]ControlState, len(active))
+	registry := &s.registry
+	registry.mu.Lock()
+	defer registry.mu.Unlock()
+	for _, v := range active {
+		states[v.ID()] = registry.controlStateLocked(v.ID(), v.RootID(), v.ActiveSegmentID())
+	}
+	return states
+}
+
+func (r *registry) controlStateLocked(id, root identity.RunID, segment identity.SegmentID) ControlState {
+	state := ControlState{Stopping: r.cancellationLocked(id, root) != nil}
 	if !segment.IsZero() {
-		owner := registry.owners[root]
+		owner := r.owners[root]
 		state.Recovering = owner == nil || id == root && owner.routes.root.segmentID != segment
 	}
 	return state

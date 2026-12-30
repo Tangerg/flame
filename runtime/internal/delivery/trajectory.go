@@ -63,6 +63,10 @@ func (h *handler) trajectory(ctx context.Context, f sessions.TrajectoryFilter, e
 	notes := make(map[string][]annotation.Entry)
 	tools := make(map[string][]runs.OwnedToolAttempt)
 	blobs := archiveBlobs{}
+	// Only live Runs need the registry. Preserve their places across batches
+	// and read their controls together after the walk.
+	var live []sessions.RunRecord
+	var positions []int
 	projection := h.items()
 	if export {
 		projection.reference = blobs.reference
@@ -91,7 +95,13 @@ func (h *handler) trajectory(ctx context.Context, f sessions.TrajectoryFilter, e
 				row.Summary = string(presentRunStatus(source.State()))
 				row.Evidence = []protocol.Ref{{Type: "Run", ID: pos.ID}}
 				if export {
-					out.Runs = append(out.Runs, h.presentRun(ctx, source.RunRecord))
+					if source.State().IsTerminal() {
+						out.Runs = append(out.Runs, h.presentRun(ctx, source.RunRecord, runs.ControlState{}))
+					} else {
+						positions = append(positions, len(out.Runs))
+						live = append(live, source.RunRecord)
+						out.Runs = append(out.Runs, protocol.Run{})
+					}
 				}
 			case sessions.TrajectoryModelCall:
 				row.RunID, row.CallID = source.RunID.String(), pos.ID
@@ -152,6 +162,10 @@ func (h *handler) trajectory(ctx context.Context, f sessions.TrajectoryFilter, e
 	})
 	if err != nil {
 		return nil, err
+	}
+	controls := h.runControls(live)
+	for i, record := range live {
+		out.Runs[positions[i]] = h.presentRun(ctx, record, controls[record.ID()])
 	}
 	slices.SortFunc(out.Entries, func(a, b protocol.Trace) int {
 		return cmp.Or(a.OccurredAt.Compare(b.OccurredAt), cmp.Compare(a.ID, b.ID))

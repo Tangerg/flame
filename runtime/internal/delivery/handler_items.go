@@ -106,7 +106,7 @@ func (w *itemWindow) place(ctx context.Context, item protocol.Item, size int) er
 	return nil
 }
 
-func (h *handler) presentHistory(ctx context.Context, key protocol.SessionKey, items []protocol.Item, page sessions.HistoryPage) (*protocol.ItemPage, error) {
+func (h *handler) presentHistory(ctx context.Context, key protocol.SessionKey, items []protocol.Item, page sessions.HistoryPage, controls runControls) (*protocol.ItemPage, error) {
 	inputs := make([]protocol.InputRecord, len(page.Inputs))
 	for i, input := range page.Inputs {
 		record, err := h.presentInput(ctx, key, input)
@@ -115,7 +115,7 @@ func (h *handler) presentHistory(ctx context.Context, key protocol.SessionKey, i
 		}
 		inputs[i] = *record
 	}
-	return &protocol.ItemPage{Page: *protocol.NewPageWithCursor(items, h.pageCursor(ctx, page.NextItems)), Runs: h.presentRuns(ctx, page.Runs), Inputs: inputs}, nil
+	return &protocol.ItemPage{Page: *protocol.NewPageWithCursor(items, h.pageCursor(ctx, page.NextItems)), Runs: h.presentRuns(ctx, page.Runs, controls), Inputs: inputs}, nil
 }
 
 func wirePageError(err error) error {
@@ -221,7 +221,7 @@ func (h *handler) ListItems(ctx context.Context, in protocol.ListItemsRequest) (
 	if err != nil {
 		return nil, wireItemScopeError(wirePageError(err))
 	}
-	return h.presentHistory(ctx, in.SessionKey, window.items, page)
+	return h.presentHistory(ctx, in.SessionKey, window.items, page, h.runControls(page.Runs))
 }
 
 func (h *handler) ListItemResults(ctx context.Context, in protocol.ListResultsRequest) (*protocol.Page[protocol.ResultRecord], error) {

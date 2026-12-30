@@ -196,6 +196,14 @@ func TestLaterStopOfARunningRootJoinsTheFirst(t *testing.T) {
 	if err != nil || !stopping.Run.Stopping || stopping.Run.Actions.Cancel.Allowed() {
 		t.Fatalf("the Run does not show that it is being stopped: %+v, %v", stopping, err)
 	}
+	view, err := api.query[*protocol.SessionView](ctx, "sessions.snapshot", protocol.GetSessionSnapshotRequest{SessionID: session.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := shownRun(view, started.RunID)
+	if view.Info.Activity != protocol.SessionStatusStopping || root == nil || !root.Stopping || root.Actions != stopping.Run.Actions {
+		t.Fatalf("session activity %q disagrees with the accepted stop: %+v", view.Info.Activity, root)
+	}
 	waitForSignal(t, modelCanceled, "the stop reaching the model")
 	later := request
 	later.Reason = laterCancelReason

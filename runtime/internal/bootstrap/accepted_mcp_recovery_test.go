@@ -223,8 +223,12 @@ func testAcceptedContinuationMCPStartup(t *testing.T, restoredTool string, outco
 	detaching, detach := context.WithCancel(ctx)
 	defer detach()
 	first, detached, err := client.WatchSession(detaching, target)
-	if err != nil || first.Info.ActiveRootID != id || !shownRun(first, id).Recovering {
-		t.Fatalf("inspect recovering run: %+v, %v", first, err)
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := shownRun(first, id)
+	if first.Info.ActiveRootID != id || first.Info.Activity != protocol.SessionStatusRecovering || root == nil || !root.Recovering || root.Actions != held.Run.Actions {
+		t.Fatalf("inspect recovering run: %+v", first)
 	}
 	detach()
 	for _, err := range detached {

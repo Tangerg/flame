@@ -13,6 +13,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/project"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/sdk/go/identity"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
@@ -67,8 +68,8 @@ func (h *handler) startAction(ctx context.Context, entry sessions.Info) (protoco
 	return h.actions.allow(ctx, RunsStart, basis.SessionID.String(), basis.HistoryID, basis.LatestRoot.String(), basis.WorkspaceID, basis.Project.String(), strconv.FormatUint(basis.ProjectRevision, 10), strconv.FormatBool(basis.Isolated), basis.DefaultsVersion), basis, nil
 }
 
-func (h *handler) presentInfo(ctx context.Context, entry sessions.Info) (*protocol.SessionInfo, error) {
-	card := presentCard(entry.Card(h.RunStreams.RootControlState))
+func (h *handler) presentInfo(ctx context.Context, entry sessions.Info, control func(runs.ActiveRoot) runs.ControlState) (*protocol.SessionInfo, error) {
+	card := presentCard(entry.Card(control))
 	start, _, _ := h.startAction(ctx, entry)
 	current := protocol.Current{Start: start, Policy: *presentEffectiveMode(h.Approvals.Resolve(entry.Policy), card.ID), Unresolved: presentEffects(entry.Unresolved)}
 	if entry.Goal != nil {
@@ -98,17 +99,34 @@ func presentSessionModel(model flamemodel.Selection) protocol.SessionModel {
 	return protocol.SessionModel{Provider: model.Provider(), Model: model.Model(), ReasoningEffort: model.ReasoningEffort()}
 }
 
-func (h *handler) presentRuns(ctx context.Context, records []sessions.RunRecord) []protocol.Run {
+type runControls map[identity.RunID]runs.ControlState
+
+func (controls runControls) root(active runs.ActiveRoot) runs.ControlState {
+	return controls[active.ID]
+}
+
+func (h *handler) runControls(records []sessions.RunRecord) runControls {
+	var active []*run.Run
+	for i := range records {
+		value := &records[i].Run
+		if !value.State().IsTerminal() {
+			active = append(active, value)
+		}
+	}
+	return h.RunStreams.ObserveControls(active)
+}
+
+func (h *handler) presentRuns(ctx context.Context, records []sessions.RunRecord, controls runControls) []protocol.Run {
 	out := make([]protocol.Run, len(records))
 	for i, record := range records {
-		out[i] = h.presentRun(ctx, record)
+		out[i] = h.presentRun(ctx, record, controls[record.ID()])
 	}
 	return out
 }
 
-func (h *handler) presentRun(ctx context.Context, record sessions.RunRecord) protocol.Run {
+func (h *handler) presentRun(ctx context.Context, record sessions.RunRecord, control runs.ControlState) protocol.Run {
 	value := record.Run
-	lineage, control := value.Lineage(), h.RunStreams.ControlState(value)
+	lineage := value.Lineage()
 	out := protocol.Run{
 		ID: value.ID().String(), SessionID: value.SessionID().String(), HistoryID: record.HistoryID, RootRunID: value.RootID().String(),
 		ParentRunID: lineage.ParentRunID().String(), SpawnedByItemID: lineage.SpawnedByItemID().String(), TaskLabel: record.TaskLabel,
