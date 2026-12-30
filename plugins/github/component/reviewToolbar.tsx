@@ -43,7 +43,7 @@ export function ReviewToolbar({
   /** Another version was chosen and is being read. */
   isSwitching: boolean;
   refresh: { onClick(): void; isPending: boolean; disabled: boolean };
-  link?(): string;
+  link?: string;
   onRemove?(): void;
   t: Translate;
 }) {

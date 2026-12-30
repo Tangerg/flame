@@ -482,6 +482,7 @@ export function CopyLink({
     ...(object ? { object } : {}),
   };
   const resource = views.reference(DELIVERABLES_VIEW, encodeTarget(target));
+  if (!resource) return null;
   const selection = state.selection;
   const task =
     selection?.id === live.documentId && selection.revision === live.viewed

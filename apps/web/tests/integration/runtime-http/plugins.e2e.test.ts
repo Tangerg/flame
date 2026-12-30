@@ -16,7 +16,11 @@ import {
 import { readComponentModule, openComponentRealm } from "./componentRealm";
 import { chmod, cp, readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished } from "vitest";
+import { readInstalledViewReference } from "@flame/component-sdk/view-reference";
+import { createWorkspace } from "@/features/workspace/adapters/workspace";
+import { createBrowserHost } from "@/platform/browserHost";
+import { createMemoryNavigator } from "@/test/memoryNavigator";
 import { hostModuleProfile } from "@flame/component-sdk/runtime-profile";
 import { Lifetime } from "@frame/sdk";
 import {
@@ -42,12 +46,17 @@ import { runtimeSessionMaterial } from "@/features/agent/adapters/runtimeSession
 import { createAgentSharedMaterial } from "@/features/agent/application/session/sharedMaterial";
 import { projectAgentSessionSnapshot } from "@/features/agent/application/session/sessionSnapshot";
 import { METHODS } from "../../../../../plugins/deliverables/contracts/methods";
+import {
+  DELIVERABLES_VIEW,
+  encodeTarget,
+} from "../../../../../plugins/deliverables/component/targets";
 import { METHODS as REPORTS } from "../../../../../plugins/usagereports/contracts/methods";
 import { bindDeliverableOperations } from "../../../../../plugins/deliverables/component/operations";
 import type { Revision } from "../../../../../plugins/deliverables/component/types";
 import { faultUnaryResponse } from "./transportFaults";
 import {
   operationBinding,
+  packageScopedId,
   installationTarget,
   releaseID,
 } from "@/features/plugins/adapters/packages";
@@ -176,9 +185,31 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: selection changes", () => {
   }, 30_000);
 });
 
-describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: contribution requirements", () => {
+describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: installed contributions", () => {
   const fixture = useRuntimeFixture("requirements", {
     packages: ["knowledgebase", "deliverables"],
+  });
+
+  it("only shares Deliverables selections that reopen intact without the sender's Session", async () => {
+    const installed = await fixture.packageNamed("flame.deliverables");
+    const view = packageScopedId(installed.id, DELIVERABLES_VIEW);
+    const page = new URL("/workbench/", fixture.baseUrl);
+    const workspace = createWorkspace(
+      createMemoryNavigator({ session: "reader" }, page.href),
+      createBrowserHost(),
+      () => false,
+    );
+    onTestFinished(workspace.dispose);
+    const navigation = workspace.access.navigation;
+    const selection = (object: string) =>
+      encodeTarget({ document: "a".repeat(64), revision: "b".repeat(64), object });
+    const target = selection("表格 & notes!A1:C4");
+    const href = navigation.viewReference(view, target);
+    if (!href) throw new Error("the selection has no share link");
+    const link = new URL(href);
+    expect(link.searchParams.has("session")).toBe(false);
+    expect(readInstalledViewReference(link, page)).toEqual({ view, target });
+    expect(navigation.viewReference(view, selection("文".repeat(250)))).toBeUndefined();
   });
 
   it("resolves an exact dependency source and distinguishes optional absence from a stale owner", async () => {

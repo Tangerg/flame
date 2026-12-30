@@ -242,7 +242,7 @@ export function PullReview({
           isPending: isInspecting,
           disabled: command.busy,
         }}
-        link={context.views && (() => address(selected?.id) ?? "")}
+        link={address(selected?.id)}
         onRemove={links.has(reference) ? onRemove : undefined}
         t={t}
       />

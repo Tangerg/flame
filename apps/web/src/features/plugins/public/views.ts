@@ -1,7 +1,7 @@
 import {
   installedWorkspaceViewTitle,
   installationTarget,
-  PACKAGE_ID_PREFIX,
+  installationOf,
   packageId,
   packageScopedId,
   type PackageRealizationFailure,
@@ -20,17 +20,13 @@ export type InstalledViewIssue = { title?: WorkspaceViewTitle; settingsTarget?: 
 export function useInstalledViewIssues(): (id: string) => InstalledViewIssue | undefined {
   const settlement = useInstalledPlugins().useSettlement();
   return (id) => {
-    if (!id.startsWith(PACKAGE_ID_PREFIX)) return undefined;
+    const installationId = installationOf(id);
+    if (!installationId) return undefined;
     if (!settlement) return { kind: "checking" };
     if (settlement.failure) return { kind: "failed", failure: settlement.failure };
-    for (const [installationId, failure] of settlement.failures) {
-      if (id.startsWith(packageScopedId(installationId, ""))) {
-        return { kind: "failed", failure, settingsTarget: packageId(installationId) };
-      }
-    }
-    const installation = settlement.installations.find((item) =>
-      id.startsWith(packageScopedId(item.id, "")),
-    );
+    const failure = settlement.failures.get(installationId);
+    if (failure) return { kind: "failed", failure, settingsTarget: packageId(installationId) };
+    const installation = settlement.installations.find((item) => item.id === installationId);
     if (!installation) return { kind: "uninstalled" };
     const entry = installation.release.components.find(
       (entry) =>

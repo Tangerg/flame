@@ -5,15 +5,13 @@ import {
   type Translate,
   type WorkbenchContext,
 } from "@flame/component-sdk";
-import { Link, FileCheck, Quote as QuoteIcon } from "@flame/icons/react";
+import { FileCheck } from "@flame/icons/react";
 import {
-  CopyMenu,
   Button,
   EmptyState,
   Metadata,
   Notice,
   PanelSection,
-  MoreMenu,
   RecordActions,
   RecordBody,
   RecordButton,
@@ -23,6 +21,7 @@ import {
   RecordSummary,
 } from "@flame/ui";
 import type { Opened } from "./address";
+import { ReferenceMenu } from "./referenceMenu";
 import type { Claim, Operations, Work } from "./operations";
 import { claimProblem, newerDocument } from "./problems";
 import { refusalCode, refusalText } from "./refusals";
@@ -60,7 +59,7 @@ export function WorkPage({
   onTask(task: Task, opener: HTMLElement): void;
   onDocument?(artifact: Artifact, opener: HTMLElement): void;
   onQuote?(work: Work): void;
-  linkTo?(opened: Opened): string;
+  linkTo(opened: Opened): string | undefined;
   t: Translate;
 }) {
   const isEarlier = revision !== undefined && revision !== listed?.revision;
@@ -103,22 +102,11 @@ export function WorkPage({
             {t("work.renew")}
           </Button>
         )}
-        <MoreMenu label={t("more")}>
-          {onQuote && title && (
-            <MoreMenu.Item
-              icon={QuoteIcon}
-              label={t("quote")}
-              onClick={() => onQuote(work)}
-            />
-          )}
-          {linkTo && (
-            <CopyMenu.Item
-              icon={Link}
-              label={t("link.copy")}
-              material={linkTo({ part: "works", id, revision: work.revision })}
-            />
-          )}
-        </MoreMenu>
+        <ReferenceMenu
+          onQuote={onQuote && title ? () => onQuote(work) : undefined}
+          link={linkTo({ part: "works", id, revision: work.revision })}
+          t={t}
+        />
       </RecordActions>
       {isEarlier ? (
         <Notice
