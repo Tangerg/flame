@@ -134,12 +134,14 @@ measure. An icon-only action needs an accessible name on its control.
 ## Reading a conversation
 
 Keep prompt, response and tool activity on one reading measure. Group by
-turn and use tighter spacing within a response. Wide code, tables and diagrams
-scroll within the content block. Fill the reading column with every table,
+turn and use tighter spacing within a response. Let a table or diagram that
+needs more than the column use the empty room beside it: a table from the
+start of the text, a diagram around its middle. Only then scroll within the
+content block, as wide code does. Fill the reading column with every table,
 including short summaries. Keep actions in the last column when they clear
-the label, on either side of it. Keep a leading number column near the
-start of the line. For clipped code and tables, keep a thin position
-indicator visible and widen it in place on
+the label, on either side of it, and otherwise in the gap above the table.
+Keep a leading number column near the start of the line. For clipped code
+and tables, keep a thin position indicator visible and widen it in place on
 approach. Count only body rows in a table's reading range. Open the
 expanded reader at the first row shown in that range. Copy selected cells
 as a grid, including when the selection starts or ends partway through a

@@ -22,6 +22,7 @@ import {
   numericColumnWidth,
   restoreTablePosition,
   tablePosition,
+  trackTableRoom,
   trackTableScroll,
   type RowRange,
   type TablePosition,
@@ -34,13 +35,16 @@ const styles = stylex.create({
     display: "grid",
     gridTemplateColumns: "minmax(0, 1fr)",
     gridTemplateRows: {
-      default: "auto minmax(0, 1fr)",
-      ":is([data-table-actions])": "minmax(0, 1fr)",
+      default: "minmax(0, 1fr)",
+      ":is([data-clipped])": "auto minmax(0, 1fr)",
     },
     alignItems: "start",
-    rowGap:
-      "var(--table-row-gap, var(--prose-space, calc(var(--fs-prose) / 4)))",
-    width: "calc(100% + 2 * var(--table-bleed, 0px))",
+    rowGap: "var(--prose-space, calc(var(--fs-prose) / 4))",
+    width: {
+      default: "calc(100% + 2 * var(--table-bleed, 0px))",
+      ":is([data-wide])":
+        "max(100% + 2 * var(--table-bleed, 0px), var(--table-room, 0px))",
+    },
     minWidth: 0,
     minHeight: "var(--table-min-height, 0px)",
     maxHeight: "min(36rem, 80dvh)",
@@ -61,7 +65,12 @@ const styles = stylex.create({
     marginInlineEnd: {
       ":is([data-table-actions] > *)": "var(--table-action-inset)",
     },
-    zIndex: { ":is([data-table-actions] > *)": 2 },
+    // Without room in the heading they hang in the gap above the table.
+    translate: {
+      ":is(:not([data-clipped], [data-table-actions]) > *)":
+        "0 var(--table-actions-lift, calc(-100% + var(--spacing)))",
+    },
+    zIndex: 2,
   },
   clipped: {
     justifySelf: "stretch",
@@ -242,8 +251,9 @@ export function TableReader({
   const { write } = copy;
   const [shown, setShown] = useState<RowRange | null>(null);
   const track = useCallback(
-    (node: HTMLElement) =>
-      trackTableScroll(
+    (node: HTMLElement) => {
+      const room = trackTableRoom(node);
+      const reading = trackTableScroll(
         node,
         (next) => {
           setShown((prev) =>
@@ -253,7 +263,15 @@ export function TableReader({
           );
         },
         direction === "rtl" ? -1 : 1,
-      ),
+      );
+      return {
+        measure() {
+          room.measure();
+          reading.measure();
+        },
+        disconnect: reading.disconnect,
+      };
+    },
     [direction],
   );
   const {
@@ -307,7 +325,7 @@ export function TableReader({
       // Keep one body line visible below the sticky header in a short reading viewport.
       let height =
         (header?.height ?? 0) +
-        (inset !== undefined ? 0 : toolbar.height + parseFloat(style.rowGap));
+        (reachable ? toolbar.height + parseFloat(style.rowGap) : 0);
       if (cell) {
         const line = getComputedStyle(cell);
         height +=

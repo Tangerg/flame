@@ -7,11 +7,11 @@ export const KEEPS_LINES = { "data-keeps-lines": "" };
 /**
  * Carries a surface to the size of its next step, with its end edge in place. Typing and
  * resizing by hand within a step take effect at once. Content that adapts to every size in
- * between need not be clipped.
+ * between need not be clipped, and content that is wider than its surface only in its height.
  */
 export function useStepResize(
   step: string,
-  { clips = true }: { clips?: boolean } = {},
+  { clips = true }: { clips?: boolean | "block" } = {},
 ): RefObject<HTMLDivElement | null> {
   const surface = useRef<HTMLDivElement>(null);
   const painted = useRef({ width: 0, height: 0 });
@@ -51,7 +51,7 @@ export function useStepResize(
             maxWidth: ["none", "none"],
             marginInlineStart: [`${wider}px`, "0px"],
             height: [`${from.height}px`, `${to.height}px`],
-            ...(clips && { overflow: ["clip", "clip"] }),
+            ...(clips && { overflow: Array(2).fill(clips === "block" ? "visible clip" : "clip") }),
           },
           timing,
         ),

@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { face, leading, type } from "@flame/ui/tokens.stylex";
+import { face, leading, space, type } from "@flame/ui/tokens.stylex";
 import { AnimatePresence, motion } from "motion/react";
 import {
   type ComponentProps,
@@ -60,6 +60,12 @@ export type { BlockCtx } from "@/features/chat/message/ui/blockContext";
 const styles = stylex.create({
   arrival: { position: "relative" },
   literal: { whiteSpace: "pre-wrap", overflowWrap: "anywhere", lineHeight: leading.body },
+  // A figure or a table that does not fit the text uses the free room beside it. The figure
+  // stays centered and clear of the rail, and the table keeps its start edge.
+  reply: {
+    "--figure-room": `calc(100cqi - 2 * ${space.s14})`,
+    "--table-room": `calc((100cqi + 100%) / 2 - ${space.s8})`,
+  },
 });
 
 // Between two steps the model is at it for a moment only, most of the time.
@@ -383,7 +389,7 @@ export function renderMessageBlocks(
           stylex.props(
             styles.arrival,
             previous ? seamStep[SEAM[unitVoice(previous)][unitVoice(unit)]] : room,
-            inlineReply && activityLine.text,
+            inlineReply && [activityLine.text, styles.reply],
           ).className
         }
       >

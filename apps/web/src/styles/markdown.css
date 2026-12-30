@@ -105,14 +105,9 @@
   --table-space-left: var(--table-action-space);
 }
 .md > [data-prose-level] + [data-slot="table-reader"]:not([data-clipped], [data-table-actions]) {
-  margin-block-start: 0;
-  --table-row-gap: calc(2 * var(--prose-space));
-}
-.md
-  > [data-prose-level]
-  + [data-slot="table-reader"]:not([data-clipped], [data-table-actions])
-  > [data-slot="table-reader-actions"] {
-  margin-block-start: calc(-1 * var(--table-action-size));
+  --table-caption-gap: calc(2 * var(--prose-space));
+  --table-actions-lift: calc(-100% - var(--table-caption-gap));
+  margin-block-start: var(--table-caption-gap);
 }
 
 .md .katex-display {

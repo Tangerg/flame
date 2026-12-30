@@ -42,7 +42,9 @@ import { StreamText } from "@/ui/atoms/stream-text";
 import type { RevealedText } from "@/ui/atoms/stream-reveal";
 const WHITESPACE_ONLY = /^\s*$/;
 
-const NUMERIC_CELL = /^[+-]?\d[\d,\u202f\u00a0]*(?:\.\d+)?\s*(?:%|[a-zA-Z]{1,3})?$/;
+const NUMERIC_CELL =
+  /^[-+−±~≈<>≤≥]?\s*[$¥€£]?\d[\d,\u202f\u00a0]*(?:\.\d+)?\s*(?:[%×]|[a-zA-Z]{1,3}|\p{Script=Han}{1,3})?$/u;
+const WORDLESS = /^[^\p{L}\p{N}]*$/u;
 const TIME_HEADING = /^\d{1,2}:\d{2}(?::\d{2})?$/;
 
 type MarkdownImageElementProps = ComponentProps<typeof MarkdownImage> & {
@@ -188,11 +190,7 @@ export const markdownComponents: Components = {
         key: image.props.src ?? 0,
         layout: "paragraph",
       });
-      return (
-        <p className="md-media-paragraph md-media-wide-block" data-wide-markdown-block="true">
-          {paragraphImage}
-        </p>
-      );
+      return <p className="md-media-paragraph md-media-wide-block">{paragraphImage}</p>;
     }
     return (
       <p className={className} dir="auto">
@@ -336,10 +334,11 @@ export const markdownComponents: Components = {
   },
   td({ children, className, align, colSpan, rowSpan, style }) {
     const value = visibleText(children).trim();
+    const missing = (style?.textAlign ?? align) === "right" && WORDLESS.test(value);
     return (
       <td
         className={className}
-        data-numeric={NUMERIC_CELL.test(value) ? "" : undefined}
+        data-numeric={missing || NUMERIC_CELL.test(value) ? "" : undefined}
         data-words={/\s/.test(value) ? "" : undefined}
         align={align}
         colSpan={colSpan}

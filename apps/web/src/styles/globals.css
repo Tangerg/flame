@@ -845,7 +845,7 @@ body,
   --activity-focus: 1;
 }
 
-/* A wide diagram shrinks to the column only while its labels stay legible, then scrolls. */
+/* A wide diagram shrinks only while its labels stay legible, then scrolls. */
 [data-slot="mermaid-stage"] svg {
   height: auto;
   max-width: 100%;

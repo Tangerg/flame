@@ -862,7 +862,7 @@
   background: transparent;
   color: inherit;
 }
-[data-slot="table-reader"][data-table-actions] > * {
+[data-slot="table-reader"]:not([data-clipped]) > * {
   grid-area: 1 / 1;
 }
 [data-slot="table-reader-viewport"] > table {
@@ -883,7 +883,7 @@
     > table
     > tbody
     > tr
-    > td:not([data-numeric]) {
+    > td:not([data-numeric], tr + tr > :empty) {
     /* Fit a whole number of regular columns at either end of a wide table. */
     min-inline-size: 7em;
     min-inline-size: calc(100cqi / max(1, round(100cqi / 7em, 1)));

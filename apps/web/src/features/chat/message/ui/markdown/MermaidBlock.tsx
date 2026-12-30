@@ -13,7 +13,6 @@ import {
   actionVisibility,
   ActivityLine,
   CodeActions,
-  CodeFrame,
   FigureViewer,
   ScrollFrame,
   useContentVisible,
@@ -24,23 +23,34 @@ import { iconGlyph } from "@/ui/icons/index";
 import { useCodeActionLabels } from "@/ui/atoms/codeActionLabels";
 import { useReadingTypography } from "@/lib/appearance";
 import { useT } from "@/lib/i18n/index";
+import { useStartupHold } from "@/lib/startup";
 import { clsx } from "clsx";
 import { motion, radius, space, surface } from "@flame/ui/tokens.stylex";
-import { artifactFrame, artifactMargin } from "@/ui/atoms/artifact-frame";
+import { artifactMargin } from "@/ui/atoms/artifact-frame";
 import { useStepResize } from "@/ui/atoms/use-step-resize";
+import { knownDiagramSize } from "./diagramSize";
 import {
   copyMermaidSvg,
+  type Diagram,
   drawnMermaid,
   renderMermaid,
   type RenderedMermaidSvg,
-} from "@/features/chat/message/ui/markdown/mermaid";
+} from "./mermaid";
+
+const appear = stylex.keyframes({ from: { opacity: 0 } });
+
+// It takes the free room beside the text before its labels get smaller.
+const figureWidth = "max(100%, min(var(--diagram-width, 0px), var(--figure-room, 0px)))";
 
 const mb = stylex.create({
   sourceText: { whiteSpace: "pre-wrap" },
   pending: { height: space.s24 },
-  // Keep the scroll port at its natural size while the frame opens, or a
-  // short diagram briefly gets a vertical scrollbar.
-  frame: { display: "block", position: "relative" },
+  figure: {
+    position: "relative",
+    width: figureWidth,
+    marginInline: `calc((100% - ${figureWidth}) / 2)`,
+  },
+  natural: (width: number) => ({ "--diagram-width": `${width}px` }),
   // They lie over the drawing, which can reach into the corner.
   actions: {
     position: "absolute",
@@ -54,9 +64,17 @@ const mb = stylex.create({
     transitionTimingFunction: motion.easeOut,
   },
   // A tall diagram scrolls within its block like code, so the reply after it stays near.
-  stage: { maxHeight: "min(36rem, 70dvh)", overscrollBehavior: "contain auto" },
-  // Pele already includes a gutter on both sides of its view box.
-  canvas: { paddingBlock: space.s4 },
+  stage: {
+    maxHeight: "min(36rem, 70dvh)",
+    overscrollBehavior: "contain auto",
+    // Room for the scrollbar.
+    paddingBlockEnd: { ":is([data-has-overflow-x])": space.s3 },
+  },
+  late: {
+    animationName: appear,
+    animationDuration: motion.med,
+    animationTimingFunction: motion.easeState,
+  },
 });
 
 // Diagram text is SVG, positioned by coordinates rather than text flow.
@@ -74,13 +92,13 @@ export function MermaidBlock({ code, isWriting = false }: { code: string; isWrit
   const away = useRuntimeAway();
   const fencedCode = useMemo(() => `\`\`\`mermaid\n${code}\n\`\`\``, [code]);
   // Null when the source is not a diagram that can be drawn.
-  const [drawing, setDrawing] = useState<RenderedMermaidSvg | null | undefined>(
+  const [drawing, setDrawing] = useState<Diagram | null | undefined>(
     () => (!isWriting && typography && drawnMermaid(code, typography)) || undefined,
   );
   useEffect(() => {
     if (isWriting || !typography) return;
     let canceled = false;
-    function show(next: RenderedMermaidSvg | null) {
+    function show(next: Diagram | null) {
       // It changes the height of its row. Keep that out of the reader's
       // synchronous resize measurements.
       if (!canceled) startTransition(() => setDrawing(next));
@@ -92,8 +110,12 @@ export function MermaidBlock({ code, isWriting = false }: { code: string; isWrit
   }, [code, isWriting, typography]);
   const id = useId();
   const svg = useMemo(
-    () => drawing && copyMermaidSvg(drawing, `mermaid-${id.replace(/[^A-Za-z0-9_-]/g, "_")}`),
+    () => drawing && copyMermaidSvg(drawing.svg, `mermaid-${id.replace(/[^A-Za-z0-9_-]/g, "_")}`),
     [drawing, id],
+  );
+  const size = useMemo(
+    () => drawing ?? (typography && knownDiagramSize(code, typography)),
+    [drawing, code, typography],
   );
   const stage = useRef<HTMLDivElement>(null);
   const sourceBody = useRef<HTMLDivElement>(null);
@@ -102,7 +124,10 @@ export function MermaidBlock({ code, isWriting = false }: { code: string; isWrit
   // Only a diagram the reader waited for opens up. In a reply read later it is simply there.
   const [isAwaited] = useState(isWriting);
   const isPending = drawing === undefined;
-  const frameRef = useStepResize(isAwaited && !drawing ? "awaited" : "drawn");
+  const [isLate] = useState(!isWriting && isPending);
+  // It would push what follows once the window is open.
+  useStartupHold(isPending && !isAwaited && !size);
+  const frameRef = useStepResize(isAwaited && !drawing ? "awaited" : "drawn", { clips: "block" });
   const presentationRef = useCallback(
     (root: HTMLDivElement | null) => {
       if (!root) return;
@@ -158,62 +183,66 @@ export function MermaidBlock({ code, isWriting = false }: { code: string; isWrit
   }
 
   return (
-    <CodeFrame
+    <div
       ref={presentationRef}
       onFocusCapture={({ currentTarget, target }) => {
         // Portal events bubble through the diagram frame even though the dialog lives elsewhere.
         portalFocus.current = currentTarget.contains(target) ? null : target;
       }}
-      styles={[artifactFrame.frame, mb.frame]}
-      className={stylex.props(actionVisibility.host).className}
       aria-busy={isPending || undefined}
       data-markdown-copy="code-block"
       data-markdown-copy-text={fencedCode}
-      data-wide-markdown-block="true"
+      {...stylex.props(artifactMargin)}
     >
-      <CodeActions
-        data-markdown-copy="exclude"
-        data-reveal="hover"
-        code={fencedCode}
-        labels={{ ...labels, copy: t("message.mermaid.copy") }}
-        wrappable={false}
-        className={stylex.props(mb.actions, actionVisibility.shown).className}
-      >
-        {drawing && (
-          <FigureViewer
-            label={t("markdown.diagram")}
-            labels={{
-              open: t("message.mermaid.enlarge"),
-              close: t("common.close"),
-              pan: t("message.mermaid.pan"),
-              zoomOut: t("message.mermaid.zoomOut"),
-              zoomIn: t("message.mermaid.zoomIn"),
-              fit: t("message.mermaid.fit"),
-              actualSize: t("message.media.centerActualSize"),
-            }}
-          >
-            <ExpandedDiagram svg={drawing} />
-          </FigureViewer>
-        )}
-      </CodeActions>
-      {svg ? (
-        <ScrollFrame
-          ref={stage}
-          role="img"
-          aria-label={t("markdown.diagram")}
-          dir="ltr"
-          data-slot="mermaid-stage"
-          data-focus-inset=""
-          className={stylex.props(mb.stage).className}
+      <div {...stylex.props(mb.figure, size && mb.natural(size.width), actionVisibility.host)}>
+        <CodeActions
+          data-markdown-copy="exclude"
+          data-reveal="hover"
+          code={fencedCode}
+          labels={{ ...labels, copy: t("message.mermaid.copy") }}
+          wrappable={false}
+          className={stylex.props(mb.actions, actionVisibility.shown).className}
         >
-          <div {...stylex.props(mb.canvas)} dangerouslySetInnerHTML={{ __html: svg }} />
-        </ScrollFrame>
-      ) : (
-        <div {...stylex.props(mb.pending)} />
-      )}
+          {drawing && (
+            <FigureViewer
+              label={t("markdown.diagram")}
+              labels={{
+                open: t("message.mermaid.enlarge"),
+                close: t("common.close"),
+                pan: t("message.mermaid.pan"),
+                zoomOut: t("message.mermaid.zoomOut"),
+                zoomIn: t("message.mermaid.zoomIn"),
+                fit: t("message.mermaid.fit"),
+                actualSize: t("message.media.centerActualSize"),
+              }}
+            >
+              <ExpandedDiagram svg={drawing.svg} />
+            </FigureViewer>
+          )}
+        </CodeActions>
+        {size ? (
+          <ScrollFrame
+            ref={stage}
+            role="img"
+            aria-label={t("markdown.diagram")}
+            dir="ltr"
+            data-slot="mermaid-stage"
+            data-focus-inset=""
+            className={stylex.props(mb.stage).className}
+          >
+            {svg ? (
+              <div {...stylex.props(isLate && mb.late)} dangerouslySetInnerHTML={{ __html: svg }} />
+            ) : (
+              <svg {...size} viewBox={`0 0 ${size.width} ${size.height}`} />
+            )}
+          </ScrollFrame>
+        ) : (
+          <div {...stylex.props(mb.pending)} />
+        )}
+      </div>
       <span className="sr-only">{t("message.mermaid.source")}</span>
       <pre className={clsx("sr-only", stylex.props(mb.sourceText).className)}>{code}</pre>
-    </CodeFrame>
+    </div>
   );
 }
 

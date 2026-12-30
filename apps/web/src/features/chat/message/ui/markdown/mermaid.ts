@@ -3,9 +3,14 @@ import { type TextMeasurer } from "pele/lazy";
 import { color, surface } from "@flame/ui/tokens.stylex";
 import { type ReadingTypography } from "@/lib/appearance";
 import { measureMermaidRender } from "@/lib/metrics";
+import { type DiagramSize, keepDiagramSize } from "./diagramSize";
 
 declare const renderedMermaid: unique symbol;
 export type RenderedMermaidSvg = string & { readonly [renderedMermaid]: true };
+
+export interface Diagram extends DiagramSize {
+  readonly svg: RenderedMermaidSvg;
+}
 
 const THEME = new Map([
   ["--pele-bg", surface.default],
@@ -102,21 +107,15 @@ function readingMeasurer({ fontFamily, fontFamilyMono }: ReadingTypography): Tex
 }
 
 const DRAWN_LIMIT = 100;
-const drawn = new WeakMap<ReadingTypography, Map<string, RenderedMermaidSvg>>();
+const drawn = new WeakMap<ReadingTypography, Map<string, Diagram>>();
 
 /** A diagram drawn before, for a block that comes back into view. */
-export function drawnMermaid(
-  code: string,
-  typography: ReadingTypography,
-): RenderedMermaidSvg | undefined {
+export function drawnMermaid(code: string, typography: ReadingTypography): Diagram | undefined {
   return drawn.get(typography)?.get(code);
 }
 
-export async function renderMermaid(
-  code: string,
-  typography: ReadingTypography,
-): Promise<RenderedMermaidSvg> {
-  const known = drawn.get(typography) ?? new Map<string, RenderedMermaidSvg>();
+export async function renderMermaid(code: string, typography: ReadingTypography): Promise<Diagram> {
+  const known = drawn.get(typography) ?? new Map<string, Diagram>();
   drawn.set(typography, known);
   const before = known.get(code);
   if (before) return before;
@@ -151,17 +150,17 @@ export async function renderMermaid(
   );
   scopeReferences(root);
   const theme = Array.from(THEME, ([name, value]) => `${name}:${value}`).join(";");
-  const width = Number(root.getAttribute("width"));
-  const natural = Number.isFinite(width) && width > 0 ? `;--diagram-width:${width}px` : "";
-  root.setAttribute(
-    "style",
-    `${root.getAttribute("style") ?? ""};${theme};background:transparent${natural}`,
-  );
-  const result = new XMLSerializer().serializeToString(root) as RenderedMermaidSvg;
+  root.setAttribute("style", `${root.getAttribute("style") ?? ""};${theme};background:transparent`);
+  const diagram = {
+    svg: new XMLSerializer().serializeToString(root) as RenderedMermaidSvg,
+    width: Number(root.getAttribute("width")),
+    height: Number(root.getAttribute("height")),
+  };
   if (known.size >= DRAWN_LIMIT) known.clear();
-  known.set(code, result);
+  known.set(code, diagram);
+  keepDiagramSize(code, typography, diagram);
   measureMermaidRender(performance.now() - start);
-  return result;
+  return diagram;
 }
 
 // Several copies coexist on the page, so each needs its own SVG fragment IDs.
