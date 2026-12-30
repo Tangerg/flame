@@ -84,7 +84,7 @@ func (h *handler) GetSession(ctx context.Context, in protocol.GetSessionRequest)
 	if err != nil {
 		return nil, wireSessionError(err)
 	}
-	return h.presentInfo(ctx, view)
+	return h.presentInfo(ctx, view, h.RunStreams.RootControlState)
 }
 
 func (h *handler) GetSessionSnapshot(ctx context.Context, in protocol.GetSessionSnapshotRequest) (*protocol.SessionView, error) {
@@ -125,17 +125,19 @@ func (r *viewReader) read(ctx context.Context) (*protocol.SessionView, error) {
 		shown = append(page.items, shown...)
 	}
 	slices.SortFunc(shown, func(a, b protocol.Item) int { return protocol.CompareItems(b, a) })
-	info, err := s.presentInfo(ctx, read.Info)
+	controls := s.runControls(read.Runs)
+	info, err := s.presentInfo(ctx, read.Info, controls.root)
 	if err != nil {
 		return nil, err
 	}
-	items, err := s.presentHistory(ctx, info.Key(), shown, read.HistoryPage)
+	items, err := s.presentHistory(ctx, info.Key(), shown, read.HistoryPage, controls)
 	if err != nil {
 		return nil, err
 	}
 	view := &protocol.SessionView{Info: *info, Items: *items, Requests: []protocol.Request{}}
-	if len(read.Requests.Requests) > 0 {
-		view.Requests, err = presentRequests(s.Approvals, read.Requests, s.answerAction(ctx, read.Requests.Root))
+	if waiting := read.Waiting; waiting != nil {
+		answer := items.Runs[waiting.Index].Actions.Respond
+		view.Requests, err = presentRequests(s.Approvals, waiting.Requests, answer)
 	}
 	r.position = new(read.Position)
 	return view, err
@@ -143,7 +145,7 @@ func (r *viewReader) read(ctx context.Context) (*protocol.SessionView, error) {
 
 func (h *handler) commitCreateSession(ctx context.Context, in protocol.CreateSessionRequest, outcome atomicOutcome) error {
 	reply := atomicReply(outcome.complete, func(saved sessions.Info) ([]byte, error) {
-		info, err := h.presentInfo(ctx, saved)
+		info, err := h.presentInfo(ctx, saved, h.RunStreams.RootControlState)
 		if err != nil {
 			return nil, err
 		}

@@ -273,8 +273,15 @@ func TestQuestionsBeyondOneAnswerBatchFinishInCompleteRounds(t *testing.T) {
 		if len(asked) == 0 || len(asked) > protocol.MaxAnswerBatch || !asked[0].Answer.Allowed() || asked[0].RequiredCount != len(asked) {
 			t.Fatalf("unanswerable checkpoint: %+v", asked)
 		}
+		root := shownRun(view, started.RunID)
+		if view.Info.Activity != protocol.SessionStatusWaiting || root == nil || !root.Actions.Respond.Allowed() {
+			t.Fatalf("questions without a waiting root: %q, %+v", view.Info.Activity, root)
+		}
 		reply := protocol.RespondRunRequest{SessionKey: started.SessionKey, RootRunID: started.RunID, Condition: asked[0].Answer.Condition}
 		for _, request := range asked {
+			if request.Answer != root.Actions.Respond {
+				t.Fatalf("question %s and its root disagree on the answer condition", request.ID)
+			}
 			if seen[request.ID] || len(seen) > protocol.MaxAnswerBatch {
 				t.Fatalf("unexpected question %s after %d answers", request.ID, len(seen))
 			}
