@@ -154,7 +154,7 @@ func TestTerminalReaderAndSearchClicksKeepTheQuotedDraft(t *testing.T) {
 	host.Type("show the release checklist")
 	host.Press(input.Enter)
 	host.Shows(t, "skip last")
-	host.Shows(t, "complete")
+	host.Shows(t, "completed")
 	host.Type("draft!")
 	host.Press(input.Left)
 	host.Press(input.Tab)
