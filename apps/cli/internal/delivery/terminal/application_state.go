@@ -2,6 +2,7 @@ package terminal
 
 import (
 	"slices"
+	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
@@ -11,6 +12,8 @@ import (
 
 type sessionState struct {
 	conversation.View
+	// Only an observed segment has a local time base, including prior active time.
+	activeSince time.Time
 	// The prompt is on screen from attachment preparation until its Run
 	// appears in the watch or the prompt is withdrawn.
 	starting bool
@@ -82,8 +85,7 @@ type openingReceipt struct {
 type executionState struct {
 	opening       *openingReceipt
 	pendingCancel *pendingCancellation
-	stopClock     func()
-	clock         activeDurationClock
+	stopAnimation func()
 	queue         queueProgress
 }
 

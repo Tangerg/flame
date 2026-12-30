@@ -114,21 +114,10 @@ func (l *sessionLifecycle) reconcileRunSnapshot(view conversation.View, previews
 	l.runs.releaseObservedOpening()
 	l.root.presentTranscript(transcript).Close()
 
-	r := l.runs
-	switch {
-	case l.session.waiting():
-		r.awaitAnswers()
-	case l.session.running():
-		active, err := r.observeSegment(&previous, observed)
-		if err != nil {
-			return err
-		}
-		r.showRunProgress(active)
-	default:
-		r.settleCurrentRunStatus()
+	if err := l.runs.presentRun(&previous, observed); err != nil {
+		return err
 	}
-	r.link.refreshOpenTimeline()
-	r.syncAnimation()
+	l.runs.link.refreshOpenTimeline()
 	return nil
 }
 
@@ -138,7 +127,6 @@ func (l *sessionLifecycle) restoreActivity(previous *sessionState) {
 		previous.runID() == l.session.runID() && previous.outcome().Equal(l.session.outcome()) {
 		return
 	}
-	l.status.Reset()
 	l.runs.resumeRestored(previous)
 }
 

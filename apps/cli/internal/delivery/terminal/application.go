@@ -450,7 +450,7 @@ func (a *app) Close(ctx context.Context) error {
 		a.reader.shutdown()
 		a.reviewReader.shutdown()
 	}
-	a.runs.stopClock()
+	a.runs.stopAnimation()
 	closeErr = errors.Join(closeErr, a.operations.Failure())
 	a.closeErr = closeErr
 	return closeErr

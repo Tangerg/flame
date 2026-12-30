@@ -189,7 +189,6 @@ func (l *sessionLifecycle) install(s sessionInstallation) {
 	l.root.enterSessionHealth()
 	previousTranscript.Close()
 	l.restoreActivity(&previous)
-	l.runs.syncAnimation()
 	l.steering.follow()
 	l.restoreSessionOutbox()
 	if l.session.Workspace != previous.Workspace {

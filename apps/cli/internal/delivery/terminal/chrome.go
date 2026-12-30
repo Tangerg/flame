@@ -411,9 +411,8 @@ type statusView struct {
 	notice  notice
 	problem string
 	offline bool
-	elapsed string
 	session *sessionState
-	status  kit.Status
+	spinner kit.Spinner
 	phase   statusPhase
 }
 
@@ -540,9 +539,9 @@ func (s *statusView) draw(view grid.View, room int, finding, atEnd bool) (used i
 		line := append(text.Of("! ", s.theme.Danger), text.Of(conversation.ErrDisconnected.Error()+retrying, s.theme.Text)...)
 		used = line.Truncate(width, ellipsis).Draw(view, 0, 0)
 	case s.phase == statusActive:
-		status := s.status
+		status := kit.Status{Spinner: s.spinner, Elapsed: liveDuration(s.session.activeSince)}
 		status.Theme = s.theme
-		status.Label, status.Elapsed = statusLineText(s.doing), s.elapsed
+		status.Label = statusLineText(s.doing)
 		n := status.Width()
 		if n > width && status.Elapsed != "" {
 			status.Elapsed = ""
@@ -719,22 +718,21 @@ func (m modelCaption) fit(width int) string {
 	return ""
 }
 
-func (s *statusView) tick(elapsed time.Duration) {
-	s.status.Tick()
-	if elapsed == 0 {
-		s.elapsed = ""
-	} else if elapsed >= time.Minute {
-		s.elapsed = elapsed.Truncate(time.Second).String()
-	} else {
-		s.elapsed = fmt.Sprintf("%.1fs", elapsed.Seconds())
+func liveDuration(since time.Time) string {
+	if since.IsZero() {
+		return ""
 	}
+	elapsed := time.Since(since)
+	if elapsed >= time.Minute {
+		return elapsed.Truncate(time.Second).String()
+	}
+	return fmt.Sprintf("%.1fs", elapsed.Seconds())
 }
 
 func (s *statusView) settled() {
 	if s.phase == statusActive {
 		s.dropReadNotice()
 	}
-	s.elapsed = ""
 	s.phase = statusSettled
 	s.doing = ""
 }
@@ -751,11 +749,6 @@ func outcomeWarning(outcome conversation.Outcome) string {
 		return outcomeSummary(outcome)
 	}
 	return ""
-}
-
-func (s *statusView) beginRun(label string) {
-	s.elapsed = ""
-	s.active(label)
 }
 
 func (s *statusView) active(label string) {
@@ -787,7 +780,6 @@ func (s *statusView) dropReadNotice() {
 // fail leaves the reason to the conversation.
 func (s *statusView) fail(busy bool) {
 	s.doing, s.notice = "failed", notice{}
-	s.elapsed = ""
 	s.phase = statusFailed
 	if busy {
 		s.phase = statusActive

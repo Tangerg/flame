@@ -345,6 +345,7 @@ editor. If the user has already written a draft, keep the input in history.
   The active status and live link use the same transcript entry. Runtime
   snapshots supply settled active time and take precedence during recovery
   and cancellation. Only an observed transition can start a live clock.
+  Each frame reads that clock directly, even before the first animation tick.
   Replacing the view within that segment preserves its original time base.
   The status link checks the displayed Run and live entry again
   before opening that entry independently of the transcript cursor.
