@@ -79,6 +79,27 @@ test("the collection rejects archives inside the replaced directory", () =>
     assert.deepEqual(await readdir(output), ["previous-release.txt"]);
   }));
 
+test("an empty catalog publishes its preset without a Go toolchain", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "flame-build-packages-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const preset = join(dir, "empty.json");
+  const output = join(dir, "release");
+  const contents = JSON.stringify({
+    packages: {},
+    workspaceTools: "read-only",
+  });
+  await writeFile(preset, contents);
+  await run(
+    process.execPath,
+    [script, "--output", output, "--preset", preset],
+    {
+      env: { ...process.env, PATH: dir },
+    },
+  );
+  assert.deepEqual(await readdir(output), ["preset.json"]);
+  assert.equal(await readFile(join(output, "preset.json"), "utf8"), contents);
+});
+
 test("an explicit preset builds only its named releases", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "flame-build-packages-"));
   t.after(() => rm(dir, { recursive: true, force: true }));

@@ -80,6 +80,10 @@ From the repository root, build target-specific packages into a new directory:
 node tooling/plugins/build-packages.mjs --os darwin --arch arm64 --output /absolute/new/packages
 ```
 
+The builder compiles `pluginpack` once for the build machine and removes it
+when the build ends. Pass `--package-tool /absolute/path/to/pluginpack` to
+use an existing executable. An empty catalog needs no packaging tool.
+
 Use `--preset /absolute/preset.json` to choose another catalog. The shipped
 [`preset.json`](preset.json) declares the included package directories and
 their initial enablement, explicit provider selections, and optional Run

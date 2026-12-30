@@ -2,12 +2,14 @@ import {
   access,
   cp,
   mkdir,
+  mkdtempDisposable,
   readFile,
   realpath,
   rm,
   writeFile,
 } from "node:fs/promises";
 import { execFile } from "node:child_process";
+import { tmpdir } from "node:os";
 import {
   basename,
   dirname,
@@ -237,21 +239,18 @@ async function archivePath(plan, { source, archives, os, arch }) {
   return join(archives, `plugin-${name}-${version}${target}.zip`);
 }
 
-async function runPackageTool(packageTool, args, source) {
-  const env = { ...process.env, GOOS: "", GOARCH: "" };
-  const bundled = fileURLToPath(
-    new URL(
-      "./tools/pluginpack" + (process.platform === "win32" ? ".exe" : ""),
-      import.meta.url,
-    ),
-  );
-  if (packageTool || (await exists(bundled))) {
-    return run(packageTool ?? bundled, args, {
-      cwd: source,
-      env,
-      maxBuffer: TOOL_OUTPUT_BYTES,
-    });
-  }
+export const buildFlags = {
+  output: { type: "string" },
+  os: { type: "string" },
+  arch: { type: "string" },
+  archives: { type: "string" },
+  "package-tool": { type: "string" },
+};
+
+const packageToolName =
+  "pluginpack" + (process.platform === "win32" ? ".exe" : "");
+
+async function buildPackageTool(directory, env) {
   const runtimeModule = fileURLToPath(
     new URL("../../runtime/", import.meta.url),
   );
@@ -260,21 +259,53 @@ async function runPackageTool(packageTool, args, source) {
       "independent author builds require their prebuilt pluginpack tool",
     );
   }
-  return run("go", ["run", "./cmd/pluginpack", ...args], {
-    cwd: runtimeModule,
-    env,
-    maxBuffer: TOOL_OUTPUT_BYTES,
-  });
+  const executable = join(directory, packageToolName);
+  await run(
+    "go",
+    ["build", "-mod=readonly", "-o", executable, "./cmd/pluginpack"],
+    {
+      cwd: runtimeModule,
+      env,
+      maxBuffer: TOOL_OUTPUT_BYTES,
+    },
+  );
+  return executable;
 }
 
-export async function buildPlugin(options) {
-  const { source, output, os, arch, archives, archiveURL, packageTool } =
-    options;
-  await validateDestination(source, output);
-  await validateArchiveDirectory(output, archives);
+export async function buildPlugins(projects, flags) {
+  if (projects.length === 0) return [];
+  const { os, arch, archives } = flags;
+  for (const { source, output } of projects) {
+    await validateDestination(source, output);
+    await validateArchiveDirectory(output, archives);
+  }
+  let packageTool = flags["package-tool"];
   if (packageTool !== undefined && !isAbsolute(packageTool)) {
     throw new Error("package tool must be an absolute executable path");
   }
+  const bundled = fileURLToPath(
+    new URL(`./tools/${packageToolName}`, import.meta.url),
+  );
+  if (!packageTool && (await exists(bundled))) packageTool = bundled;
+
+  const env = { ...process.env, GOOS: "", GOARCH: "" };
+  await using tools = packageTool
+    ? null
+    : await mkdtempDisposable(join(tmpdir(), "flame-pluginpack-"));
+  if (tools) packageTool = await buildPackageTool(tools.path, env);
+  const pack = (cwd, args) =>
+    run(packageTool, args, { cwd, env, maxBuffer: TOOL_OUTPUT_BYTES });
+
+  const target = { os, arch, archives, archiveURL: flags["archive-url"] };
+  const entries = [];
+  for (const project of projects) {
+    entries.push(await buildPlugin({ ...project, ...target }, pack));
+  }
+  return entries;
+}
+
+async function buildPlugin(options, pack) {
+  const { source, output, os, arch, archives, archiveURL } = options;
   const plan = await readBuildPlan(source);
   const archive = await archivePath(plan, options);
   if (archiveURL && !archive) {
@@ -292,7 +323,7 @@ export async function buildPlugin(options) {
     await buildDeclaredComponent(plan, output);
     if (plan.declaration.backend) await buildDeclaredBackend(plan, options);
     if (archive) await mkdir(archives, { recursive: true });
-    const { stdout } = await runPackageTool(packageTool, packageArgs, source);
+    const { stdout } = await pack(source, packageArgs);
     return stdout;
   } catch (failure) {
     try {
@@ -309,23 +340,17 @@ export async function buildPlugin(options) {
 if (import.meta.main) {
   const { values } = parseArgs({
     options: {
+      ...buildFlags,
       source: { type: "string" },
-      output: { type: "string" },
-      os: { type: "string" },
-      arch: { type: "string" },
-      archives: { type: "string" },
       "archive-url": { type: "string" },
-      "package-tool": { type: "string" },
     },
   });
   if (!values.source || !values.output) {
     throw new Error("--source and --output are required");
   }
-  const entry = await buildPlugin({
-    ...values,
-    source: resolve(values.source),
-    packageTool: values["package-tool"],
-    archiveURL: values["archive-url"],
-  });
+  const [entry] = await buildPlugins(
+    [{ source: resolve(values.source), output: values.output }],
+    values,
+  );
   if (values["archive-url"]) process.stdout.write(entry);
 }
