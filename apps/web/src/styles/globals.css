@@ -47,11 +47,6 @@
 :root {
   --color-line-soft: transparent;
 }
-@starting-style {
-  [data-slot="latest-reply-actions"] {
-    opacity: 0;
-  }
-}
 
 :root {
   --wash-step: max(3%, var(--depth-step));
@@ -332,14 +327,7 @@ body,
 
 .agent-seam-rail,
 .agent-pane-resizer {
-  position: relative;
-  cursor: col-resize;
-  z-index: var(--layer-resizer);
-}
-
-.agent-pane-resizer {
-  /* The group expands this hit region without taking width from either pane. */
-  inline-size: 0;
+  --pane-grip: transparent;
 }
 
 @property --shell-boundary {
@@ -452,72 +440,12 @@ body,
   --island-inset: var(--app-island-gap);
 }
 
-/* The rails take no width: the sidebar's own inset and the Dock island's margin are the gaps,
-   so each rail draws a short grip centred in its gap only while it is being aimed at. */
-:root[data-layout="islands"] :is(.agent-seam-rail, .agent-pane-resizer)::before {
-  --grip-thickness: 2px;
-  --grip-length: calc(var(--spacing) * 9);
-  --grip-inset: calc((var(--island-inset) - var(--grip-thickness)) / 2);
-  --grip-ink: var(--color-control-edge);
-  --grip-focus-ink: var(--focus);
-  content: "";
-  position: absolute;
-  border-radius: calc(var(--grip-thickness) / 2);
-  pointer-events: none;
-  transition: background-color var(--polish-fast);
+:root[data-layout="islands"] .agent-seam-rail {
+  --pane-grip-offset: calc(var(--island-inset) / -2);
 }
 
-:root[data-layout="islands"]
-  :is(.agent-seam-rail, .agent-pane-resizer)[aria-orientation="vertical"]::before {
-  inset-block: 0;
-  margin-block: auto;
-  inline-size: var(--grip-thickness);
-  block-size: min(100%, var(--grip-length));
-}
-
-:root[data-layout="islands"] .agent-seam-rail[aria-orientation="vertical"]::before {
-  inset-inline-end: var(--grip-inset);
-}
-
-:root[data-layout="islands"] .agent-pane-resizer[aria-orientation="vertical"]::before {
-  inset-inline-start: var(--grip-inset);
-}
-
-:root[data-layout="islands"]
-  :is(.agent-seam-rail, .agent-pane-resizer)[aria-orientation="horizontal"]::before {
-  inset-inline: 0;
-  inset-block-start: var(--grip-inset);
-  margin-inline: auto;
-  inline-size: min(100%, var(--grip-length));
-  block-size: var(--grip-thickness);
-}
-
-@media (hover: hover) {
-  :root[data-layout="islands"]
-    :is(.agent-seam-rail, .agent-pane-resizer)[data-separator="hover"]::before {
-    background-color: var(--grip-ink);
-  }
-}
-
-:root[data-layout="islands"]
-  :is(.agent-seam-rail, .agent-pane-resizer)[data-separator="active"]::before {
-  background-color: var(--grip-ink);
-}
-
-:root[data-layout="islands"] :is(.agent-seam-rail, .agent-pane-resizer):focus-visible {
-  outline: none;
-}
-
-:root[data-layout="islands"] :is(.agent-seam-rail, .agent-pane-resizer):focus-visible::before {
-  background-color: var(--grip-focus-ink);
-}
-
-@media (forced-colors: active) {
-  :root[data-layout="islands"] :is(.agent-seam-rail, .agent-pane-resizer)::before {
-    --grip-ink: CanvasText;
-    --grip-focus-ink: Highlight;
-    forced-color-adjust: none;
-  }
+:root[data-layout="islands"] .agent-pane-resizer {
+  --pane-grip-offset: calc(var(--island-inset) / 2);
 }
 
 /* Beside the sidebar, the drawer's inset is the card's gap. */
@@ -829,16 +757,6 @@ body,
   overscroll-behavior: contain;
 }
 
-@media (hover: hover) and (pointer: fine) {
-  /* Keep the action row in flow so revealing it cannot move the reading position. The leading
-     action (copy, or regenerate for a reply that ended without text) stays in view. */
-  [data-slot="latest-reply-actions"]:not(:has([aria-pressed="true"]))
-    button:not([data-slot="latest-reply-actions"] > :first-child) {
-    opacity: var(--reveal, 1);
-    pointer-events: var(--reveal-events, auto);
-  }
-}
-
 .transcript-edges {
   --transcript-fade: 24px;
   --transcript-fade-start: 0px;
@@ -937,9 +855,6 @@ body,
 [data-slot="mermaid-full"] svg {
   display: block;
   margin-inline: auto;
-}
-[data-pulse] svg {
-  animation: var(--animate-pulse-dot);
 }
 [data-slot="provider-mark"] > svg {
   width: 100%;

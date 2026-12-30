@@ -36,7 +36,7 @@ func (i *interactionSession) terminalFacts(change treeChange) ([]runs.ExecutorEv
 		}
 		duration := i.segmentClock.duration(process.StartedAt, exit.At)
 		ended := runs.NewSegmentEnded(i.endingForProcess(exit.Process, exit.Termination), duration)
-		facts = append(facts, runs.ExecutorEvent{Member: i.executorMember(exit.Process), Payload: ended.WithUnknownCalls(unknown)})
+		facts = append(facts, runs.ExecutorEvent{MemberID: exit.Process.String(), Payload: ended.WithUnknownCalls(unknown)})
 	}
 	return facts, children, nil
 }

@@ -108,6 +108,10 @@ func (t *treeContinuation) validate() error {
 	if err != nil {
 		return fmt.Errorf("tree continuation topology: %w", err)
 	}
+	owner := ExecutionRoot{SessionID: root.SessionID(), RunID: root.ID()}
+	if memberOwners[owner.MemberID()] != root.ID() {
+		return errors.New("tree continuation root member differs from its run")
+	}
 	canonical := tree.Postorder()
 	for index, member := range t.continuations {
 		if member.RunID != canonical[index] {

@@ -5,8 +5,10 @@ import (
 	"database/sql"
 	"encoding/json/jsontext"
 	"errors"
+	"path/filepath"
 
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
+	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
@@ -15,6 +17,19 @@ import (
 // The input can be large or hold a secret, and a repeated command is recognized
 // by its digest alone.
 const CommandsSchema = `CREATE TABLE IF NOT EXISTS commands (id TEXT PRIMARY KEY, method TEXT NOT NULL, input_digest TEXT NOT NULL, reply TEXT CHECK(reply IS NULL OR json_valid(reply)))`
+
+// Open gives the activation a database for its command receipts and state.
+// The activation closes it after its calls and background work finish.
+func Open(ctx context.Context, setup backend.Setup, path string, schema ...string) (framesqlite.Database, error) {
+	db, err := framesqlite.OpenSchema(ctx, path, append([]string{CommandsSchema}, schema...))
+	if err != nil {
+		return framesqlite.Database{}, err
+	}
+	if err := setup.Cleanup(filepath.Base(path), db.Close); err != nil {
+		return framesqlite.Database{}, err
+	}
+	return db, nil
+}
 
 // storedCommand is one admitted command. A nil reply means it has no end.
 type storedCommand struct {

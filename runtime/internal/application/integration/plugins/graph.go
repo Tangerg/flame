@@ -10,7 +10,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/identity"
-	"github.com/Tangerg/flame/sdk/go/plugin/backend"
+	"github.com/Tangerg/flame/sdk/go/plugin/process"
 	framehost "github.com/Tangerg/frame/runtime/host"
 	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
@@ -167,17 +167,17 @@ func (c requirementCatalog) graph(root plugin.Snapshot) (*Graph, error) {
 }
 
 func backendUnitRef(snapshot plugin.Snapshot) frame.UnitRef {
-	return frame.UnitRef{InstallationID: snapshot.Installation.ID().Host(), Release: snapshot.Selected.Digest(), UnitID: backend.UnitID}
+	return frame.UnitRef{InstallationID: snapshot.Installation.ID().Host(), Release: snapshot.Selected.Digest(), UnitID: process.UnitID}
 }
 
 func hostChoices(source frame.UnitRef, isolated bool) ([]framehost.BindingChoice, error) {
-	exports, err := HostExports()
+	contracts, err := fixedBackendContracts()
 	if err != nil {
 		return nil, err
 	}
 	provider := frame.UnitRef{InstallationID: source.InstallationID, Release: source.Release, UnitID: HostUnit}
-	choices := make([]framehost.BindingChoice, 0, len(exports))
-	for _, export := range exports {
+	choices := make([]framehost.BindingChoice, 0, len(contracts.host))
+	for _, export := range contracts.host {
 		choice := framehost.BindingChoice{Unit: source, Slot: export.Name, Providers: []frame.ExportRef{}}
 		if !isolated {
 			choice.Providers = append(choice.Providers, provider.Export(export.Name, export.Contract))
@@ -189,16 +189,17 @@ func hostChoices(source frame.UnitRef, isolated bool) ([]framehost.BindingChoice
 
 // backendExports roots a backend's plan at every export Runtime calls.
 func backendExports(root plugin.Snapshot) ([]frame.ExportRef, error) {
-	source := backendUnitRef(root)
-	roots := []frame.ExportRef{}
-	for _, name := range []string{backend.ReceiptsExport, backend.ToolsExport} {
-		ref, err := BackendExport(source, name)
-		if err != nil {
-			return nil, err
-		}
-		roots = append(roots, ref)
+	contracts, err := fixedBackendContracts()
+	if err != nil {
+		return nil, err
 	}
-	for _, contribution := range root.Selected.Declaration().Contributions {
+	source := backendUnitRef(root)
+	contributions := root.Selected.Declaration().Contributions
+	roots := make([]frame.ExportRef, 0, len(contracts.backend)+len(contributions))
+	for _, export := range contracts.backend {
+		roots = append(roots, source.Export(export.Name, export.Contract))
+	}
+	for _, contribution := range contributions {
 		ref, err := contributionExport(source, contribution.ID, contribution.Contract)
 		if err != nil {
 			return nil, err

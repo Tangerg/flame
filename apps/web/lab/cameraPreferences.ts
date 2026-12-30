@@ -5,6 +5,7 @@ export interface Size {
   height: number;
 }
 const checkpoint = z.object({
+  frame: z.string(),
   positionX: z.number().finite(),
   positionY: z.number().finite(),
   scale: z.number().min(0.01).max(16),

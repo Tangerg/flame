@@ -116,14 +116,7 @@ func runFormatter(ctx context.Context, input []byte, directory, name string, arg
 	cmd.Stdout = stdout
 	cmd.Stderr = stderr
 	cmd.WaitDelay = time.Second
-	procgroup.Prepare(cmd)
-	cmd.Cancel = func() error { return procgroup.Stop(cmd) }
-	runErr := cmd.Run()
-	cleanupErr := procgroup.Stop(cmd)
-	if errors.Is(cleanupErr, os.ErrProcessDone) {
-		cleanupErr = nil
-	}
-	failure := errors.Join(runErr, cleanupErr, frame.ContextError(ctx))
+	failure := errors.Join(procgroup.Run(cmd), frame.ContextError(ctx))
 	target := name
 	if len(args) > 0 {
 		target = args[len(args)-1]

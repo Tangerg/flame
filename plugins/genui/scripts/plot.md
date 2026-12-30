@@ -1,13 +1,10 @@
 # Plot measurements
 
 For a parameterized curve declare its control and live answer first.
-Use a named expression for the rows. Plot has an expandable sortable
-table. For a visible sample table pass the same rows to DataTable.
-Headers sort automatically. Use `kind:"quantity"` for numeric columns
-and put units in labels. For text filtering use
-`query = Search("Filter",$/draft/query)` with an empty string default,
-then `matches = search($/data/items,$/draft/query)`. Keep supplied units
-and give each series a short label. Each series uses the same rows and unit.
+Name the rows once. Give Plot a short `xLabel` for the first column.
+Set `tableLabel="Samples"` to show its sortable table. Use a separate
+DataTable only for different columns or a different ranking.
+Give each series a short label. Series share the rows and unit.
 Use one of these literal shapes in the series array.
 
 - `{kind:"line",field:"latency",label:"Median"}` for a trend. Use `kind:"area"` to
@@ -19,7 +16,8 @@ Use one of these literal shapes in the series array.
 - Omit the axis for ordered categories. Use `"number"` for proportional
   spacing or `"time"` for ISO dates or timestamps with a zone. Numeric and
   time axes sort observations by position. A missing measure leaves a gap.
-  For a reading at a fixed x, omit `selection` on the plot and table.
+  To mark a fixed sample use `referenceX=3` for the exact x value 3.
+  This requires one match. Omit `selection` for a fixed reference.
   For scrubbing, `selection` needs a writable `value` like `$/draft/date`.
 - A threshold draws a rule and marks values at or above it. A band shades
   an interval. Neither removes observations. The reader can expand the exact
@@ -58,16 +56,13 @@ simulations. For grouped measurements, `groupBy(rows,"team","avg","ms")`
 returns a text `key` and numeric `value` for each team.
 
 ```a2ui render
-root = Column([rate, result, curve, table])
+root = Column([rate, result, curve])
 $/draft/rate = 2
 rate = Slider("Units per hour", 1, 5, $/draft/rate, steps=4)
-$/draft/hours = 12
-result = Metric(formatString("Output at hour ${/draft/hours}"),multiply($/draft/hours,$/draft/rate),"units")
+result = Metric("Output at hour 12",multiply(12,$/draft/rate),"units")
 samples = sequence(0, 24, 2)
 output = derive(samples,"units","multiply",{field:"value"},$/draft/rate)
-sample = {field:"value",value:$/draft/hours}
-curve = Plot("Output by hour","value",[{kind:"line",field:"units",label:"Units"}],output,axis="number",selection=sample)
-table = DataTable("Samples",[{field:"value",label:"Hour",kind:"quantity"},{field:"units",label:"Units",kind:"quantity"}],output,selection=sample)
+curve = Plot("Output by hour","value",[{kind:"line",field:"units",label:"Units"}],output,axis="number",referenceX=12,xLabel="Hour",tableLabel="Samples")
 ```
 
 For an animated sweep, give the slider an integer division count and
@@ -78,7 +73,7 @@ root = Column([phase, wave])
 $/draft/phase = 0
 phase = Slider("Phase (degrees)", 0, 360, $/draft/phase, steps=36, playback="motion")
 samples = sequence(0,360,10)
-angles = derive(samples,"angle","add",{field:"value"},$/draft/phase)
-curve = derive(angles,"y","sinDeg",{field:"angle"})
+shifted = derive(samples,"angle","add",{field:"value"},$/draft/phase)
+curve = derive(shifted,"y","sinDeg",{field:"angle"})
 wave = Plot("Sine", "value", [{kind:"line",field:"y",label:"Amplitude"}], curve, axis="number")
 ```

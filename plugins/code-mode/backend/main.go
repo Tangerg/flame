@@ -11,20 +11,20 @@ import (
 	frame "github.com/Tangerg/frame/sdk/go"
 )
 
-func run(ctx context.Context, _ string) error {
+func newUnit(_ string) (backend.Unit, error) {
 	contract, err := codemode.Contract()
 	if err != nil {
-		return err
+		return backend.Unit{}, err
 	}
 	method, err := codemode.RunMethod()
 	if err != nil {
-		return err
+		return backend.Unit{}, err
 	}
 	tool, err := codemode.ToolMethod()
 	if err != nil {
-		return err
+		return backend.Unit{}, err
 	}
-	return backend.Serve(ctx, backend.Unit{
+	return backend.Unit{
 		Contributions: map[string]*plugincontract.Capability{"code-mode": contract},
 		Prepare: func(_ context.Context, setup backend.Setup) (backend.Prepared, error) {
 			if !setup.Host.Valid() {
@@ -38,7 +38,7 @@ func run(ctx context.Context, _ string) error {
 			}
 			return backend.Prepared{Contributions: map[string][]frame.Implementation{"code-mode": {run}}}, nil
 		},
-	})
+	}, nil
 }
 
 type scriptHost struct {
@@ -77,4 +77,4 @@ func runScript(ctx context.Context, host *scriptHost, request codemode.Request) 
 	return machine.run(request.Script)
 }
 
-func main() { backend.Main(run) }
+func main() { backend.Main(newUnit) }

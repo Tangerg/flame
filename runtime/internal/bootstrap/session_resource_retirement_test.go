@@ -11,7 +11,6 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	workspaceadapter "github.com/Tangerg/flame/runtime/internal/adapter/workspace"
-	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/application/goals"
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
@@ -131,11 +130,10 @@ func (w retirementWrites) ApplyDelete(ctx context.Context, value sessions.Delete
 
 type retirementTransient struct{}
 
-func (retirementTransient) QuiesceSession(identity.SessionID) error         { return nil }
-func (retirementTransient) QuiesceWorkspace(string) error                   { return nil }
-func (retirementTransient) ForgetSessionContext(identity.SessionID)         {}
-func (retirementTransient) ForgetWorkspace(string)                          {}
-func (retirementTransient) Release(context.Context, runs.ExecutorRef) error { return nil }
+func (retirementTransient) QuiesceSession(identity.SessionID) error { return nil }
+func (retirementTransient) QuiesceWorkspace(string) error           { return nil }
+func (retirementTransient) ForgetSessionContext(identity.SessionID) {}
+func (retirementTransient) ForgetWorkspace(string)                  {}
 
 func openRetirementFixture(t *testing.T, root, cut string) *retirementFixture {
 	t.Helper()
@@ -193,14 +191,14 @@ func openRetirementFixture(t *testing.T, root, cut string) *retirementFixture {
 		t.Fatal(err)
 	}
 	coordinator, err := sessions.New(sessions.Dependencies{
-		Sessions: db.Sessions, Transcript: db.Transcript, Interrupts: db.Interrupts, Runs: db.Runs, Now: time.Now,
+		Sessions: db.Sessions, Transcript: db.Transcript, Runs: db.Runs, Now: time.Now,
 		Snapshots: stores, Material: stores, Writes: writes,
 		Plan:           sessions.PlanServices{Boundaries: db.Plan, Replacements: mustPlanCoordinator(sessions.PlanDependencies{Store: db.Plan, Now: time.Now})},
-		TransientState: retirementTransient{}, ExecutionReleaser: retirementTransient{},
-		Paths: workspacePaths, Projects: db.Projects, Models: acceptedModelSelections{}, DefaultModelSelection: testsupport.MustModelSelection("anthropic", "claude"),
+		TransientState: retirementTransient{},
+		Paths:          workspacePaths, Projects: db.Projects, Models: acceptedModelSelections{}, DefaultModelSelection: testsupport.MustModelSelection("anthropic", "claude"),
 		Checkpoints: resources, Sandbox: resources, Goals: goals.NewSessionMutations(),
 		Mutations: db.WorkspaceMutations, Retirer: retirer, Admissions: gate,
-		NewID: newSessionID, NewRunID: newRunID, NewItemID: newItemID,
+		NewID:         newSessionID,
 		Invalidations: func(invalidation.Notice) {}, RollbackReceipts: delivery.RollbackReceipt(db.Idempotency),
 	})
 	if err != nil {
@@ -248,10 +246,11 @@ func (f *retirementFixture) seed(t *testing.T) sessions.Snapshot {
 	if err := f.resources.Snapshot(t.Context(), original.ID(), original.Workspace(), testsupport.MustRunID("run_boundary")); err != nil {
 		t.Fatal(err)
 	}
-	snapshot, err := f.db.SessionStores().ReadSnapshot(t.Context(), original.ID())
+	material, err := f.db.SessionStores().ReadForkMaterial(t.Context(), original.ID())
 	if err != nil {
 		t.Fatal(err)
 	}
+	snapshot := sessions.Snapshot{HistorySnapshot: material.HistorySnapshot, Plan: material.Info.Plan.Document()}
 	captured := snapshot.Session.Snapshot()
 	captured.Title = "replacement"
 	snapshot.Session = testsupport.Must(session.Restore(captured))

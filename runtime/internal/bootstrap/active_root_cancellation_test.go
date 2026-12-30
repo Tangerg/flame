@@ -345,13 +345,13 @@ func TestRefusedRootCancellationCannotOverwriteANewerWriter(t *testing.T) {
 	stop := stopAside(ctx, host, request, stopKey(activeRootCancelKey))
 	waitForSignal(t, refusal.refused, "SQLite's refusal of the canceled Run")
 
-	sessionID, err := identity.ParseSession(request.SessionID)
+	runID, err := identity.ParseRun(request.RunID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	store := stores.ExecutorCheckpoints
 	history := readWaitingChildScopeLog(t, home)
-	previous, ok, err := store.LoadExecutionTree(ctx, sessionID, history.Root.String())
+	previous, ok, err := store.LoadExecutionTree(ctx, runID)
 	if err != nil || !ok {
 		t.Fatalf("load original execution head: %+v, %v", previous, err)
 	}
@@ -359,12 +359,12 @@ func TestRefusedRootCancellationCannotOverwriteANewerWriter(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	activation, err := runs.NewExecutionTreeUpdate(sessionID, previous, batch)
+	activation, err := runs.NewExecutionTreeUpdate(previous.ExecutionRoot, previous, batch)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := store.SaveExecutionTree(ctx, activation); err != nil {
-		t.Fatal(err)
+	if appended, err := store.AppendExecutionTree(ctx, activation); err != nil || !appended {
+		t.Fatalf("take over the execution: appended %v, %v", appended, err)
 	}
 	refusal.drop(t, home)
 
@@ -374,7 +374,7 @@ func TestRefusedRootCancellationCannotOverwriteANewerWriter(t *testing.T) {
 	}
 	reply, err := awaitStop(t, stop)
 	requireStopEnded(t, reply, err, request.RunID, final.Run.Outcome.Kind, final.Run.Outcome.Detail)
-	if current, found, err := store.LoadExecutionTree(ctx, sessionID, history.Root.String()); err != nil || !found || current != activation.Head() {
+	if current, found, err := store.LoadExecutionTree(ctx, runID); err != nil || !found || current != activation.Head() {
 		t.Fatalf("stale writer changed the new head: %+v, %v", current, err)
 	}
 	if err := host.Close(); err != nil {

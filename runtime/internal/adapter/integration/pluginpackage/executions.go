@@ -7,7 +7,7 @@ import (
 	"runtime"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
-	"github.com/Tangerg/flame/sdk/go/plugin/backend"
+	"github.com/Tangerg/flame/sdk/go/plugin/process"
 	"github.com/Tangerg/frame/runtime/distribution"
 	"github.com/Tangerg/frame/runtime/managed"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
@@ -85,7 +85,7 @@ func (r *Releases) expectedExecutable(declared plugin.Backend, variant distribut
 }
 
 func selectedVariant(manifest distribution.Manifest) (distribution.Variant, error) {
-	unit, _ := manifest.Unit(backend.UnitID)
+	unit, _ := manifest.Unit(process.UnitID)
 	for _, variant := range unit.Variants {
 		if variant.OS == runtime.GOOS && variant.Arch == runtime.GOARCH {
 			return variant, nil

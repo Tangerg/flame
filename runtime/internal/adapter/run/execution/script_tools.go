@@ -26,12 +26,12 @@ import (
 // runs only when the user approved the script and no hook asks for this call.
 type scriptTools struct {
 	callID   runs.InvocationID
-	member   runs.ExecutorMember
+	memberID string
 	byName   map[string]*observedInteractionTool
 	approved bool
 }
 
-func (o *observedInteractionTool) scriptTools(callID runs.InvocationID, member runs.ExecutorMember, arguments tool.Arguments, approved bool) (scriptTools, error) {
+func (o *observedInteractionTool) scriptTools(callID runs.InvocationID, memberID string, arguments tool.Arguments, approved bool) (scriptTools, error) {
 	names, err := tool.ScriptToolNames(arguments)
 	if err != nil {
 		return scriptTools{}, err
@@ -43,7 +43,7 @@ func (o *observedInteractionTool) scriptTools(callID runs.InvocationID, member r
 			byName[name] = target
 		}
 	}
-	return scriptTools{callID: callID, member: member, byName: byName, approved: approved}, nil
+	return scriptTools{callID: callID, memberID: memberID, byName: byName, approved: approved}, nil
 }
 
 func (o *observedInteractionTool) readOnlyScriptTools() map[string]*observedInteractionTool {
@@ -107,7 +107,7 @@ func (s scriptTools) Call(ctx context.Context, index int, call codemode.Call) (t
 	if err != nil {
 		return toolset.ScriptToolCall{}, err
 	}
-	ctx = operation.Adopt(ctx, id.String(), extension.Model, callerID("member", s.member.MemberID))
+	ctx = operation.Adopt(ctx, id.String(), extension.Model, callerID("member", s.memberID))
 	admitted, err := target.admit(ctx, id.String(), arguments, toolcontract.Admission{})
 	if err != nil {
 		admitted.call = preparedCall{arguments: arguments, failure: neverRan(ctx, err)}

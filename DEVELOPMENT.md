@@ -50,7 +50,7 @@ Run from the repository root:
 
 | Command                                 | Responsibility                                                                                                                        |
 | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `make setup`                            | Check the toolchain, download Go module dependencies, install root npm dependencies and shared assets                                 |
+| `make setup`                            | Check the toolchain, prepare the Node archive for offline staging, install Go and npm dependencies and shared assets                  |
 | `make generate`                         | Invoke SDK, publisher, Host, consumer and Native generators in dependency order                                                       |
 | `make check`                            | Generated artifact consistency, independent Go member builds and product/distribution tests                                           |
 | `make check-native`                     | Verify the signed macOS package and test/build Desktop                                                                               |
@@ -94,7 +94,7 @@ Owner checks can be run directly, for example `go test ./runtime/...` or
 `npm run typecheck --workspace @flame/web`. Use `npm ci` only at the root, then
 `make setup`/`make generate` for prerequisites. Do not create package-local
 locks or install graphs. `make check-generated` seeds a stale RPC revision, Go wire enums,
-validators, backend method names and a discovery sample version in a disposable copy. It
+validators, client methods, backend descriptors and sample versions in a disposable copy. It
 reruns generation and checks for added, deleted and changed outputs.
 
 Only edit hand-authored sources. Registry-owned Go methods and metadata,

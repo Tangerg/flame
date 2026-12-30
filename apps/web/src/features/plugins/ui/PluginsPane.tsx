@@ -282,7 +282,7 @@ function InstalledPlugins({ operations }: { operations: PackageOperations }) {
         )}
         <AsyncContent
           value={installed.data}
-          loading={{ label: t("common.loading") }}
+          loading={<SkeletonList label={t("common.loading")} />}
           failure={
             installed.error
               ? {

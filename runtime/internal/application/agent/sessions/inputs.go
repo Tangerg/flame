@@ -36,12 +36,11 @@ type InputRecord struct {
 	ItemID         identity.ItemID
 	RootRunID      identity.RunID
 	Sequence       int64
-	Origin         transcript.UserInputOrigin
+	Body           transcript.UserMessageBody
 	AcceptedAt     time.Time
 	AppliedAt      time.Time
 	RootFinishedAt time.Time
 	Outcome        runoutcome.Kind
-	Blocks         []transcript.ContentBlock
 	Evidence       InputEvidence
 }
 
@@ -74,24 +73,9 @@ func (i InputRecord) RejectionReason() string {
 	return "root_ended"
 }
 
-type InputQuery struct {
-	SessionID identity.SessionID
-	HistoryID string
-	ItemID    identity.ItemID
-	// UnappliedBy selects the inputs of these roots that are not in the history.
-	UnappliedBy []identity.RunID
-}
-
 func (c *QueryCoordinator) Input(ctx context.Context, sessionID identity.SessionID, historyID string, itemID identity.ItemID) (InputRecord, error) {
 	if historyID == "" {
 		return InputRecord{}, ErrHistoryChanged
 	}
-	inputs, err := c.material.ReadInputs(ctx, InputQuery{SessionID: sessionID, HistoryID: historyID, ItemID: itemID})
-	if err != nil {
-		return InputRecord{}, err
-	}
-	if len(inputs) == 0 {
-		return InputRecord{}, ErrInputUnavailable
-	}
-	return inputs[0], nil
+	return c.material.ReadInput(ctx, sessionID, historyID, itemID)
 }

@@ -1,7 +1,8 @@
 import * as stylex from "@stylexjs/stylex";
-import { useEffect, useState, type Ref, type ReactElement } from "react";
+import type { Ref, ReactElement } from "react";
 import {
-  failureText,
+  SnapshotStatus,
+  useRuntimeSnapshot,
   problemText,
   useSessionOpener,
   type Translate,
@@ -24,7 +25,6 @@ import {
   type Tone,
   SkeletonText,
 } from "@flame/ui";
-import type { MethodOutputs } from "../package/io.github.tangerg.flame/contracts/methods.generated";
 import { METHODS } from "./methods";
 import { Paths } from "./rule";
 import {
@@ -73,19 +73,13 @@ export function History({
   const leadsElsewhere = rows.some(elsewhere);
   return (
     <>
-      {runs.error !== undefined && (
-        <Notice
-          status="warning"
-          title={t("history.unread")}
-          action={{
-            label: t("common.retry"),
-            onClick: runs.reload,
-            isPending: runs.loading,
-          }}
-        >
-          {failureText(runs.error, t)}
-        </Notice>
-      )}
+      <SnapshotStatus
+        snapshot={runs}
+        failed={t("history.unread")}
+        status="warning"
+        placeholder={null}
+        t={t}
+      />
       <DaySections
         records={rows}
         at={({ observedAt }) => observedAt}
@@ -182,6 +176,7 @@ function ObservationRow({
     >
       <Capture
         t={t}
+        context={context}
         operations={operations}
         id={id}
         title={title}
@@ -194,47 +189,30 @@ function ObservationRow({
 /** What the watch saw and handed over. */
 function Capture({
   t,
+  context,
   operations,
   id,
   title,
   problem,
-}: Pick<HistoryProps, "t" | "operations" | "title"> & {
+}: Pick<HistoryProps, "t" | "context" | "operations" | "title"> & {
   id: string;
   problem: string | undefined;
 }) {
-  const [read, setRead] = useState<{
-    capture?: MethodOutputs[typeof METHODS.event]["capture"];
-    error?: unknown;
-  }>();
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    const reader = new AbortController();
-    operations.query(METHODS.event, { id }, reader.signal).then(
-      ({ capture }) => {
-        if (!reader.signal.aborted) setRead({ capture });
-      },
-      (error) => {
-        if (!reader.signal.aborted) setRead({ error });
-      },
-    );
-    return () => reader.abort();
-  }, [operations, id, attempt]);
-  const { capture, error } = read ?? {};
+  const read = useRuntimeSnapshot(
+    context,
+    [],
+    (signal) => operations.query(METHODS.event, { id }, signal),
+    { subject: id },
+  );
+  const capture = read.value?.capture;
   return (
     <RecordGroup>
       {problem && <RecordBody>{problem}</RecordBody>}
-      {!read && <SkeletonText label={t("common.loading")} />}
-      {error !== undefined && (
-        <Notice
-          status="danger"
-          action={{
-            label: t("common.retry"),
-            onClick: () => setAttempt((current) => current + 1),
-          }}
-        >
-          {failureText(error, t)}
-        </Notice>
-      )}
+      <SnapshotStatus
+        snapshot={read}
+        placeholder={<SkeletonText label={t("common.loading")} />}
+        t={t}
+      />
       {capture?.kind === "resync" && (
         <Metadata>{t("history.resync.sub")}</Metadata>
       )}

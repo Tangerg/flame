@@ -103,28 +103,25 @@ func NewRegistry(config Config) (*Registry, error) {
 	}, nil
 }
 
-func (r *Registry) command(cwd, command string, isolated bool) (name string, args, env []string, err error) {
+func (r *Registry) command(cwd, command string, isolated bool) (sandbox.Command, error) {
 	if r.program == "" {
-		return "", nil, nil, errShellUnavailable
+		return sandbox.Command{}, errShellUnavailable
 	}
+	args := []string{"-c", command}
 	if !r.alwaysJail && !isolated {
-		return r.program, []string{"-c", command}, environment.With(r.environment, "PWD="+cwd), nil
+		return sandbox.Command{Dir: cwd, Name: r.program, Args: args, Env: environment.With(r.environment, "PWD="+cwd)}, nil
 	}
 	if r.confiner == nil {
-		return "", nil, nil, fmt.Errorf("shell: confine isolated command: %w", r.unconfinable)
+		return sandbox.Command{}, fmt.Errorf("shell: confine isolated command: %w", r.unconfinable)
 	}
-	confined, err := r.confiner.Confine(cwd, r.program, []string{"-c", command})
-	if err != nil {
-		return "", nil, nil, err
-	}
-	return confined.Name, confined.Args, confined.Env, nil
+	return r.confiner.Prepare(cwd, r.program, args)
 }
 
 type Shell struct {
 	id          string
 	retained    bool // guarded by the registry; only retained handles are externally addressable
 	cancel      context.CancelFunc
-	process     *shellProcessOwner
+	stopProcess func() error
 	started     time.Time
 	origin      session.ShellOrigin
 	cwd         string
@@ -192,10 +189,6 @@ func (r *Registry) Launch(ctx context.Context, origin session.ShellOrigin, direc
 		return nil, errors.New("shell: negative execution timeout")
 	}
 	cwd := directory.Path()
-	name, args, env, err := r.command(cwd, command, isolated)
-	if err != nil {
-		return nil, err
-	}
 	r.lifecycle.Lock()
 	defer r.lifecycle.Unlock()
 	r.mu.Lock()
@@ -210,6 +203,10 @@ func (r *Registry) Launch(ctx context.Context, origin session.ShellOrigin, direc
 	if err := r.admitShellLocked(ctx, sh); err != nil {
 		return nil, err
 	}
+	spec, err := r.command(cwd, command, isolated)
+	if err != nil {
+		return nil, errors.Join(err, sh.releaseLog())
+	}
 	// A retained process can outlive its Run. Keep its timeout and stop
 	// function independent of the caller's event publishers and credentials.
 	base := context.Background()
@@ -222,28 +219,31 @@ func (r *Registry) Launch(ctx context.Context, origin session.ShellOrigin, direc
 	} else {
 		runCtx, cancel = context.WithCancel(base)
 	}
-	cmd := exec.CommandContext(runCtx, name, args...)
-	cmd.Dir = cwd
-	cmd.Env = env
+	cmd := exec.CommandContext(runCtx, spec.Name, spec.Args...)
+	cmd.Dir = spec.Dir
+	cmd.Env = spec.Env
 	// On kill/timeout, force-close the pipes shortly after so the Wait goroutine
 	// (and thus Done) returns promptly even when a child the shell spawned still
 	// holds them — otherwise Wait blocks until that child exits.
 	cmd.WaitDelay = processWaitDelay
-	process := newShellProcessOwner(cmd)
-	sh.cancel, sh.process, sh.started = cancel, process, time.Now()
+	sh.cancel, sh.stopProcess, sh.started = cancel, procgroup.Prepare(cmd), time.Now()
 	cmd.Stdout = sh
 	cmd.Stderr = sh
 
 	if err := cmd.Start(); err != nil {
 		cancel()
-		return nil, errors.Join(fmt.Errorf("shell: start command: %w", err), sh.releaseLog())
+		return nil, errors.Join(fmt.Errorf("shell: start command: %w", err), spec.Close(), sh.releaseLog())
 	}
 	r.shells[sh.id] = sh
 	go func() {
 		err := cmd.Wait()
 		killed := runCtx.Err() != nil
 		cancel()
-		cleanupErr := process.stop()
+		cleanupErr := sh.stopProcess()
+		if cleanupErr != nil {
+			cleanupErr = fmt.Errorf("a process of the command may still be running: %w", cleanupErr)
+		}
+		cleanupErr = errors.Join(cleanupErr, spec.Close())
 		info, code := exitStatus(cmd, err)
 		// Serialize exit with retention so a finished foreground command
 		// cannot publish a second change just as Collect exposes its log.
@@ -494,36 +494,11 @@ func stopDetachedShells(shells map[string]*Shell, action string) ([]string, erro
 	return released, errors.Join(errs...)
 }
 
-type shellProcessOwner struct {
-	command *exec.Cmd
-	once    sync.Once
-	err     error
-}
-
-func newShellProcessOwner(command *exec.Cmd) *shellProcessOwner {
-	procgroup.Prepare(command)
-	owner := &shellProcessOwner{command: command}
-	command.Cancel = owner.stop
-	return owner
-}
-
-func (s *shellProcessOwner) stop() error {
-	s.once.Do(func() {
-		s.err = procgroup.Stop(s.command)
-		if errors.Is(s.err, os.ErrProcessDone) {
-			s.err = nil
-		}
-	})
-	return s.err
-}
-
 func (s *Shell) finish(info string, code int, signal string, killed bool, cleanup error) {
 	s.mu.Lock()
 	ended := time.Now()
 	s.exit = session.ShellExit{Info: info, Code: code, Signal: signal, Killed: killed, Duration: ended.Sub(s.started), EndedAt: ended.UTC()}
-	if cleanup != nil {
-		s.cleanup = fmt.Errorf("a process of the command may still be running: %w", cleanup)
-	}
+	s.cleanup = cleanup
 	close(s.done)
 	s.signalOutputLocked()
 	s.mu.Unlock()
@@ -540,7 +515,7 @@ func (s *Shell) RequestStop() (bool, error) {
 	s.stopping = true
 	s.mu.Unlock()
 	s.cancel()
-	if err := s.process.stop(); err != nil {
+	if err := s.stopProcess(); err != nil {
 		return true, fmt.Errorf("the command could not be stopped: %w", err)
 	}
 	return true, nil

@@ -1,33 +1,40 @@
 package runs
 
 import (
+	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
-	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
-func (s *Segments) resumedExecutorRoutes(spec segmentSpec, resumption treeResumption) (*executorRoutes, error) {
-	continuation := resumption.Continuation
+func (s *Segments) resumedExecutorRoutes(ctx context.Context, spec segmentSpec, continuation *treeContinuation) (*executorRoutes, error) {
 	if err := validateResumedRouteRequest(spec, continuation); err != nil {
 		return nil, err
 	}
-	builder := resumedRouteBuilder{
-		spec:         spec,
-		resumption:   resumption,
-		newSegmentID: s.newSegmentID,
-		now:          s.publications.nowUTC,
-		resumedAt:    s.publications.nowUTC(),
-		routes: &executorRoutes{
-			byMember: make(map[string]*executorRoute, len(continuation.continuations)),
-			byRunID:  make(map[identity.RunID]*executorRoute, len(continuation.continuations)),
-		},
-		segmentIDs: map[identity.SegmentID]struct{}{spec.SegmentID: {}},
+	routes := newExecutorRoutes(len(continuation.continuations))
+	resumedAt := s.publications.nowUTC()
+	for _, member := range continuation.continuations {
+		route, err := s.resumedRoute(spec, continuation.runs[member.RunID], member.MemberID, resumedAt)
+		if err != nil {
+			return nil, err
+		}
+		routes.add(route)
 	}
-	return builder.build()
+	if err := routes.bindResumedTools(continuation); err != nil {
+		return nil, fmt.Errorf("runs: bind resumed tools: %w", err)
+	}
+	if spec.restoresSegments() {
+		attempts, err := s.toolAttempts.ListOpenToolInvocations(ctx, spec.SessionID)
+		if err != nil {
+			return nil, err
+		}
+		if err := routes.restoreAttempts(attempts, continuation.recoveredTools); err != nil {
+			return nil, err
+		}
+	}
+	return routes, nil
 }
 
 func validateResumedRouteRequest(spec segmentSpec, continuation *treeContinuation) error {
@@ -52,158 +59,48 @@ func validateResumedRouteRequest(spec segmentSpec, continuation *treeContinuatio
 	return nil
 }
 
-type resumedRouteBuilder struct {
-	spec         segmentSpec
-	resumption   treeResumption
-	newSegmentID func() identity.SegmentID
-	now          func() time.Time
-	resumedAt    time.Time
-	routes       *executorRoutes
-	segmentIDs   map[identity.SegmentID]struct{}
-}
-
-func (r *resumedRouteBuilder) build() (*executorRoutes, error) {
-	for _, continuationState := range r.resumption.Continuation.continuations {
-		route, err := r.newRoute(continuationState)
-		if err != nil {
-			return nil, err
-		}
-		r.routes.byMember[route.member.MemberID] = route
-		r.routes.byRunID[route.runID] = route
-		if route.runID == r.resumption.Continuation.rootRunID {
-			r.routes.root = route
-		}
-	}
-	if r.routes.root == nil {
-		return nil, errors.New("runs: resumed tree has no root route")
-	}
-	if err := r.orderRoutesPreorder(); err != nil {
-		return nil, err
-	}
-	return r.routes, nil
-}
-
-func (r *resumedRouteBuilder) restoreSegment(reducer *reducer, runID identity.RunID, segmentID identity.SegmentID) error {
-	var ids []identity.ItemID
-	for _, item := range r.resumption.Continuation.items {
-		if item.RunID() == runID {
-			ids = append(ids, item.ID())
-		}
-	}
-	if err := reducer.itemIDs.Restore(ids); err != nil {
-		return err
-	}
-	reducer.restoredToolAttempts = make(map[string]OwnedToolAttempt)
-	for _, attempt := range r.resumption.toolAttempts {
-		if attempt.RunID == runID && attempt.SegmentID == segmentID {
-			reducer.restoredToolAttempts[attempt.CallID] = attempt
-		}
-	}
-	return nil
-}
-
-func (r *resumedRouteBuilder) newRoute(continuationState Continuation) (*executorRoute, error) {
-	segmentID, err := r.segmentIDFor(continuationState.RunID)
-	if err != nil {
-		return nil, err
-	}
-	member := ExecutorMember{MemberID: continuationState.MemberID}
-	if err := member.Validate(); err != nil {
-		return nil, fmt.Errorf("runs: resumed run %q member: %w", continuationState.RunID, err)
-	}
-	parked, found := r.resumption.Continuation.run(continuationState.RunID)
-	if !found {
-		return nil, fmt.Errorf("runs: resumed run %q is not parked", continuationState.RunID)
-	}
-	opened := parked
+func (s *Segments) resumedRoute(spec segmentSpec, opened run.Run, memberID string, at time.Time) (*executorRoute, error) {
 	var resumed *run.Replacement
-	if !r.spec.restoresSegments() {
-		replacement, err := parked.Replace().Resume(segmentID, r.resumedAt)
+	if spec.restoresSegments() {
+		if opened.State() != run.Running {
+			return nil, errors.New("runs: accepted member is not running")
+		}
+	} else {
+		segmentID := spec.SegmentID
+		if opened.Lineage().IsChild() {
+			segmentID = newSegmentID()
+		}
+		replacement, err := opened.Replace().Resume(segmentID, at)
 		if err != nil {
-			return nil, fmt.Errorf("runs: resume run %q: %w", continuationState.RunID, err)
+			return nil, fmt.Errorf("runs: resume run %q: %w", opened.ID(), err)
 		}
 		resumed, opened = &replacement, replacement.State()
 	}
-	binding, err := resumeBindingFrom(r.resumption.Continuation, continuationState)
-	if err != nil {
-		return nil, fmt.Errorf("runs: bind tools for run %q: %w", opened.ID(), err)
-	}
-	reducer := newReducer(reducerConfig{
-		Opened: opened, Workspace: r.spec.Workspace, Isolated: r.spec.Isolated, Now: r.now,
-	})
-	reducer.resume = binding
-	if r.spec.restoresSegments() {
-		if err := r.restoreSegment(reducer, opened.ID(), segmentID); err != nil {
-			return nil, err
-		}
-	}
-	for _, recovered := range r.resumption.Continuation.recoveredTools {
-		if recovered.Invocation.RunID != opened.ID() {
+	route := s.newRoute(spec, memberID, opened)
+	route.resumed = resumed
+	return route, nil
+}
+
+func (e *executorRoutes) restoreAttempts(attempts []OwnedToolAttempt, recovered []RecoveredTool) error {
+	for _, attempt := range attempts {
+		route := e.byRunID[attempt.RunID]
+		if route == nil || route.segmentID != attempt.SegmentID {
 			continue
 		}
-		if recovered.Invocation.SegmentID != segmentID {
-			return nil, errors.New("runs: recovered tool changed its owner")
+		r := route.reducer
+		if r.restoredToolAttempts == nil {
+			r.restoredToolAttempts = make(map[string]OwnedToolAttempt)
 		}
-		if err := reducer.adoptToolAttempt(recovered.Start, recovered.Invocation); err != nil {
-			return nil, err
+		r.restoredToolAttempts[attempt.CallID] = attempt
+	}
+	for _, tool := range recovered {
+		route := e.byRunID[tool.Invocation.RunID]
+		if route == nil || route.segmentID != tool.Invocation.SegmentID {
+			return errors.New("runs: recovered tool changed its owner")
 		}
-	}
-	return &executorRoute{
-		member:      member,
-		memberBound: parked.Lineage().IsRoot(),
-		runID:       continuationState.RunID,
-		segmentID:   segmentID,
-		rootRunID:   r.resumption.Continuation.rootRunID,
-		lineage:     parked.Lineage(),
-		resumed:     resumed,
-		reducer:     reducer,
-	}, nil
-}
-
-func (r *resumedRouteBuilder) segmentIDFor(runID identity.RunID) (identity.SegmentID, error) {
-	if r.spec.restoresSegments() {
-		value, found := r.resumption.Continuation.run(runID)
-		if !found || value.State() != run.Running {
-			return identity.SegmentID{}, errors.New("runs: accepted member is not running")
+		if err := route.reducer.adoptToolAttempt(tool.Start, tool.Invocation); err != nil {
+			return err
 		}
-		return value.ActiveSegmentID(), nil
-	}
-	if runID == r.resumption.Continuation.rootRunID {
-		return r.spec.SegmentID, nil
-	}
-	segmentID := r.newSegmentID()
-	if _, duplicate := r.segmentIDs[segmentID]; duplicate {
-		return identity.SegmentID{}, fmt.Errorf("runs: resumed tree generated duplicate segment %q", segmentID)
-	}
-	r.segmentIDs[segmentID] = struct{}{}
-	return segmentID, nil
-}
-
-func (r *resumedRouteBuilder) orderRoutesPreorder() error {
-	childrenByParentRunID := make(map[identity.RunID][]*executorRoute, len(r.routes.byRunID))
-	for _, route := range r.routes.byRunID {
-		if route != r.routes.root {
-			childrenByParentRunID[route.lineage.ParentRunID()] = append(
-				childrenByParentRunID[route.lineage.ParentRunID()],
-				route,
-			)
-		}
-	}
-	for parentRunID := range childrenByParentRunID {
-		slices.SortFunc(childrenByParentRunID[parentRunID], func(left, right *executorRoute) int {
-			return left.runID.Compare(right.runID)
-		})
-	}
-	var appendPreorder func(*executorRoute)
-	appendPreorder = func(route *executorRoute) {
-		r.routes.admissionOrder = append(r.routes.admissionOrder, route)
-		for _, child := range childrenByParentRunID[route.runID] {
-			appendPreorder(child)
-		}
-	}
-	appendPreorder(r.routes.root)
-	if len(r.routes.admissionOrder) != len(r.resumption.Continuation.continuations) {
-		return errors.New("runs: resumed route tree is disconnected")
 	}
 	return nil
 }

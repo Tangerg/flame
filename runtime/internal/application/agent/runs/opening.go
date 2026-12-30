@@ -175,7 +175,7 @@ func (o *Openings) Start(ctx context.Context, cmd StartCommand) (StartResult, er
 }
 
 func (o *Openings) startRoot(ctx context.Context, cmd StartCommand) (result StartResult, err error) {
-	segmentID := o.segments.newSegmentID()
+	segmentID := newSegmentID()
 	modelOnlyInput := !cmd.GoalIncarnationID.IsZero()
 	runAdmission, preparation, err := o.admitRootStart(ctx, cmd)
 	if err != nil {
@@ -190,7 +190,7 @@ func (o *Openings) startRoot(ctx context.Context, cmd StartCommand) (result Star
 	if err != nil {
 		return StartResult{}, err
 	}
-	draft.RunID = o.segments.newRunID()
+	draft.RunID = NewRunID()
 	history, err := o.conversation.View(ctx, sess.ID())
 	if err != nil {
 		return StartResult{}, fmt.Errorf("runs: read conversation for session %q: %w", sess.ID(), err)
@@ -287,9 +287,7 @@ func (o *Openings) startRoot(ctx context.Context, cmd StartCommand) (result Star
 	o.segments.publications.publishRunMoved(sess.ID(), runID)
 	return StartResult{
 		RunID: runID,
-		Wait: func(ctx context.Context) (*run.Run, error) {
-			return owner.waitRoot(ctx, runID)
-		},
+		Wait:  owner.waitRoot,
 	}, nil
 }
 

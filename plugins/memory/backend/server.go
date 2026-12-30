@@ -3,10 +3,12 @@ package main
 import (
 	"context"
 	"errors"
+	"path/filepath"
 
 	"github.com/Tangerg/flame/plugins/memory/internal/agentmemory"
 	rpc "github.com/Tangerg/flame/plugins/memory/internal/contract"
 	"github.com/Tangerg/flame/plugins/memory/internal/coordination"
+	"github.com/Tangerg/flame/plugins/memory/internal/sqlite"
 	"github.com/Tangerg/flame/plugins/memory/internal/wire"
 	"github.com/Tangerg/flame/sdk/go/pagination"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
@@ -14,42 +16,43 @@ import (
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	"github.com/Tangerg/flame/sdk/go/plugin/runmaintenance"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
-	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 	frame "github.com/Tangerg/frame/sdk/go"
 )
 
-type store interface {
-	coordination.Store
-	coordination.CurationStore
-	coordination.ReadStore
-	Reconcile(context.Context, agentmemory.Publication) (bool, error)
-}
-
 const (
+	databaseFile            = "memory.db"
 	operationsContribution  = "memory-operations"
 	contextContribution     = "memory-context"
 	maintenanceContribution = "memory-maintenance"
 )
 
-func newUnit(db framesqlite.Database, store store) (backend.Unit, error) {
+func newUnit(data string) (backend.Unit, error) {
 	contracts, contractsErr := rpc.NewContracts()
 	runContext, runContextErr := pluginsdk.RunContextContract()
 	afterRun, afterRunErr := runmaintenance.Contract()
 	contribute, contributeErr := pluginsdk.RunContextMethod()
 	complete, completeErr := runmaintenance.CompleteMethod()
-	coordinator, coordinatorErr := coordination.New(coordination.Config{Store: store})
-	if err := errors.Join(contractsErr, runContextErr, afterRunErr, contributeErr, completeErr, coordinatorErr); err != nil {
-		return backend.Unit{}, err
-	}
-	management, err := managementCommands(db, contracts, coordinator)
-	if err != nil {
+	if err := errors.Join(contractsErr, runContextErr, afterRunErr, contributeErr, completeErr); err != nil {
 		return backend.Unit{}, err
 	}
 	return backend.Unit{
 		Contributions: map[string]*plugincontract.Capability{
 			operationsContribution: contracts.Capability, contextContribution: runContext, maintenanceContribution: afterRun,
 		},
-		Prepare: func(_ context.Context, setup backend.Setup) (backend.Prepared, error) {
+		Prepare: func(ctx context.Context, setup backend.Setup) (backend.Prepared, error) {
+			db, err := pluginstorage.Open(ctx, setup, filepath.Join(data, databaseFile), sqlite.Schema()...)
+			if err != nil {
+				return backend.Prepared{}, err
+			}
+			store := sqlite.NewAgentMemoryStore(db)
+			coordinator, err := coordination.New(coordination.Config{Store: store})
+			if err != nil {
+				return backend.Prepared{}, err
+			}
+			management, err := managementCommands(db, contracts, coordinator)
+			if err != nil {
+				return backend.Prepared{}, err
+			}
 			read, err := coordination.NewReadModel(store, embedder(setup.Host))
 			if err != nil {
 				return backend.Prepared{}, err

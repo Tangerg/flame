@@ -1,74 +1,29 @@
 package runs
 
 import (
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
-	"errors"
-	"fmt"
-	"math"
-	"strconv"
-	"strings"
 
 	"github.com/Tangerg/flame/sdk/go/identity"
+	"github.com/google/uuid"
 )
 
-const (
-	segmentItemSeparator         = "_"
-	userMessageItemDiscriminator = "user"
-)
+func NewRunID() identity.RunID { return mustIdentity(identity.NewRun(uuid.NewString())) }
 
-var errItemIdentitySequenceExhausted = errors.New("segment item identity sequence exhausted")
+func newSegmentID() identity.SegmentID { return mustIdentity(identity.NewSegment(uuid.NewString())) }
 
-func derivedItemID(entropy string) identity.ItemID {
-	id, err := identity.NewItem(entropy)
+// Order belongs to the transcript, even on resume with only the open Items.
+func NewItemID() identity.ItemID { return mustIdentity(identity.NewItem(rand.Text())) }
+
+func mustIdentity[T any](value T, err error) T {
 	if err != nil {
-		panic(fmt.Sprintf("runs: derived item identity %q is invalid: %v", entropy, err))
+		panic(err)
 	}
-	return id
+	return value
 }
 
 func steerItemID(key string) identity.ItemID {
 	digest := sha256.Sum256([]byte(string(CommandSteerInput) + ":" + key))
-	return derivedItemID(hex.EncodeToString(digest[:]))
-}
-
-type segmentItemIdentities struct {
-	segmentDigest string
-	sequence      uint64
-}
-
-func newSegmentItemIdentities(segmentID identity.SegmentID) segmentItemIdentities {
-	digest := sha256.Sum256([]byte(segmentID.String()))
-	return segmentItemIdentities{segmentDigest: hex.EncodeToString(digest[:])}
-}
-
-func (i *segmentItemIdentities) Next() (identity.ItemID, error) {
-	if i.sequence == math.MaxUint64 {
-		return identity.ItemID{}, errItemIdentitySequenceExhausted
-	}
-	i.sequence++
-	return derivedItemID(i.segmentDigest + segmentItemSeparator + strconv.FormatUint(i.sequence, 10)), nil
-}
-
-func (i *segmentItemIdentities) Restore(ids []identity.ItemID) error {
-	prefix := identity.ItemPrefix + i.segmentDigest + segmentItemSeparator
-	var highest uint64
-	for _, id := range ids {
-		ordinal, owned := strings.CutPrefix(id.String(), prefix)
-		if !owned || ordinal == userMessageItemDiscriminator {
-			continue
-		}
-		sequence, err := strconv.ParseUint(ordinal, 10, 64)
-		if err != nil || sequence == 0 || strconv.FormatUint(sequence, 10) != ordinal {
-			return errors.New("runs: invalid committed segment item identity")
-		}
-		highest = max(highest, sequence)
-	}
-	i.sequence = highest
-	return nil
-}
-
-func userMessageItemID(segmentID identity.SegmentID) identity.ItemID {
-	identities := newSegmentItemIdentities(segmentID)
-	return derivedItemID(identities.segmentDigest + segmentItemSeparator + userMessageItemDiscriminator)
+	return mustIdentity(identity.NewItem(hex.EncodeToString(digest[:])))
 }

@@ -69,30 +69,25 @@ type ForkBoundary struct {
 
 func resolveForkBoundary(msgs []chat.Message, runs []run.Run, fromRunID identity.RunID) (ForkBoundary, error) {
 	for _, r := range runs {
-		if !r.State().IsTerminal() || !r.Lineage().IsRoot() {
+		if !r.Lineage().IsRoot() {
 			continue
 		}
 		if count, known := r.MessageMark().Count(); !known || count > len(msgs) {
 			return ForkBoundary{}, fmt.Errorf("sessions: terminal run %q has invalid message watermark %s", r.ID(), r.MessageMark())
 		}
 	}
-	timeline := transcript.TimelineFromRuns(runs)
-	boundary, err := timeline.BoundaryAt(fromRunID)
+	boundary, err := transcript.Split(runs, transcript.Through, fromRunID)
 	if err != nil {
 		return ForkBoundary{}, err
 	}
-	keep, known := boundary.KeepMessageMark.Count()
-	if !known {
-		return ForkBoundary{}, fmt.Errorf("sessions: fork boundary at %q has no message watermark", boundary.KeepRunID)
-	}
-	ids, err := timeline.KeptRuns(fromRunID)
+	keep, err := boundary.Kept.MessageCount()
 	if err != nil {
 		return ForkBoundary{}, err
 	}
 	return ForkBoundary{
 		Messages: cloneSnapshotMessages(msgs[:keep]),
-		RunIDs:   ids,
-		RunID:    boundary.KeepRunID,
+		RunIDs:   boundary.Kept.RunIDs(),
+		RunID:    boundary.Kept.LastRoot(),
 	}, nil
 }
 
@@ -138,7 +133,7 @@ func (c *Coordinator) prepareFork(ctx context.Context, spec ForkSpec) (ForkPlan,
 	if err != nil {
 		return ForkPlan{}, err
 	}
-	forked, err := c.copyForkMaterial(source, child, boundary)
+	forked, err := copyForkMaterial(source, child, boundary)
 	if err != nil {
 		return ForkPlan{}, err
 	}

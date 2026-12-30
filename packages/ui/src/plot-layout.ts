@@ -195,13 +195,11 @@ export function plotLayout(
     : intervals
       ? Math.max(8, Math.min(20, rows.length * 2.6 + 3)) * font
       : 14 * font;
-  const top = isCompact ? 6 : font;
-  const bottom = height - (isCompact ? 6 : 2 * font);
   const nice = intervals ? 6 : 4;
   const names = intervals
     ? rows.map((row) => row.label)
     : numericTicks(
-        scaleLinear([min, max], [bottom, top]).nice(nice),
+        scaleLinear().domain([min, max]).nice(nice),
         3,
         locale,
         formatTick,
@@ -214,9 +212,26 @@ export function plotLayout(
         (Math.max(...names.map(labelWidth)) + labelPadding) * font,
       );
   const right = Math.max(left + 1, width - (isCompact ? 6 : 0));
+  const count = Math.max(2, Math.floor((right - left) / (font * 6)));
+  // Exact labels make a recorded zero distinguishable from a gap. Keep
+  // the entire set or none, so density never singles out a subset of bars.
+  const columnWidth = (right - left) / rows.length / font;
+  const barLabels =
+    !isCompact &&
+    axis === "category" &&
+    !threshold &&
+    !band &&
+    series.length === 1 &&
+    series[0]!.kind === "bar" &&
+    columnWidth >= 4 &&
+    rows.every(
+      ({ values }) => labelWidth(values[0]?.text ?? "—") + 1 <= columnWidth,
+    );
+  const top = isCompact ? 6 : (barLabels ? 1.75 : 1) * font;
+  const bottom =
+    height - (isCompact ? 6 : (barLabels && min < 0 ? 3.5 : 2) * font);
   const span = intervals ? bottom - top : right - left;
   const start = intervals ? top : left;
-  const count = Math.max(2, Math.floor((right - left) / (font * 6)));
   const y = scaleLinear(
     [min, max],
     intervals ? [left, right] : [bottom, top],
@@ -238,10 +253,12 @@ export function plotLayout(
   const slot = group / Math.max(1, bars.length);
   const labels: Tick[] = [];
   if (axis === "category") {
-    const stride = Math.max(
-      1,
-      Math.ceil(rows.length / (intervals ? span / (font * 1.6) : count)),
-    );
+    const stride = barLabels
+      ? 1
+      : Math.max(
+          1,
+          Math.ceil(rows.length / (intervals ? span / (font * 1.6) : count)),
+        );
     for (let i = 0; i < rows.length; i += stride) {
       labels.push({ at: centers[i]!, label: rows[i]!.label });
     }
@@ -267,6 +284,7 @@ export function plotLayout(
     slot,
     group,
     bars,
+    barLabels,
     labels,
     ticks: numericTicks(
       y,

@@ -11,7 +11,7 @@ import {
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative } from "node:path";
-import { stageDevelopmentNode } from "./node-companion.mjs";
+import { prepareNodeArchive } from "./node-companion.mjs";
 import { checkAll, root, run } from "./repository.mjs";
 import {
   goWorkspaceMembers,
@@ -51,7 +51,6 @@ async function generateRuntimeContract(repository, env) {
       [join(sourceRoot, wireRevision)]: revision,
       [validator]: "",
       [join(sourceRoot, runtimeDescriptors)]: descriptors,
-      [join(sourceRoot, "sdk/go/plugin/backend/unit.go")]: "",
     };
     await writeFile(
       overlay,
@@ -275,6 +274,10 @@ export async function checkGenerated() {
     await writeFile(
       join(scratch, runtimeDescriptors),
       "package protocol\n\nvar runtimeDescriptors []RemovedWireDescriptor\n",
+    );
+    await writeFile(
+      join(scratch, "sdk/go/client/operations.generated.go"),
+      "package client\n\nfunc (*Client) Removed(RemovedRequest) {}\n",
     );
     const discoverySample = join(
       scratch,
@@ -511,7 +514,7 @@ async function setup() {
   await prepareGoDependencies(root, workspaceGoEnvironment());
   await buildShared();
   const target = hostTarget();
-  await stageDevelopmentNode({
+  await prepareNodeArchive({
     os: target.GOOS,
     arch: target.GOARCH,
   });

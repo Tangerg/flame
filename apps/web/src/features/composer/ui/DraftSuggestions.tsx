@@ -1,15 +1,4 @@
-import {
-  useCallback,
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
-import { createPortal } from "react-dom";
-import { autoUpdate, flip, offset, shift, size, useFloating } from "@floating-ui/react-dom";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
 import {
   LexicalTypeaheadMenuPlugin,
@@ -22,14 +11,16 @@ import {
   $getSelection,
   $isRangeSelection,
   $isTextNode,
+  COMMAND_PRIORITY_BEFORE_LOW,
+  KEY_ARROW_DOWN_COMMAND,
+  KEY_ARROW_UP_COMMAND,
+  mergeRegister,
   type RangeSelection,
   type TextNode,
 } from "lexical";
 import type { FileKind } from "@flame/runtime-client/wire";
 import * as stylex from "@stylexjs/stylex";
-import { Button, ButtonPrimitive, FileResult, MENU_SURFACE } from "@flame/ui";
-import { FLOATING_PANEL } from "@flame/ui/floating-surface";
-import { color, radius, space, surface, type as typeStep } from "@flame/ui/tokens.stylex";
+import { FileResult, SuggestionPopup, isImeKey } from "@flame/ui";
 import { resolvedWorkspaceId, useActiveSessionWorkspace } from "@/features/agent/public/session";
 import { $createFileReference } from "@/features/composer/adapters/composerDocument";
 import type { SlashCommandSuggestion } from "@/features/composer/public/extensionPoints";
@@ -37,52 +28,11 @@ import { useWorkspaceFileSearch } from "@/features/workspace/public/queries";
 import { labelText, useT, type Label } from "@/lib/i18n/index";
 
 const styles = stylex.create({
-  menuAnchor: { visibility: { default: "hidden", ":has(> *)": "visible" } },
-  // Lexical owns the caret anchor, not the visible menu's collision geometry.
-  menuHost: { position: "relative", width: 0, height: 0 },
-  menu: {
-    zIndex: "var(--layer-floating)",
-    overflow: "auto",
-    overscrollBehavior: "contain",
-    boxSizing: "border-box",
-    width: "max-content",
-    minWidth: "min(14rem, var(--composer-menu-width, 90vw))",
-    maxWidth: "min(30rem, 90vw, var(--composer-menu-width, 90vw))",
-    maxHeight: "min(18rem, var(--composer-menu-height, 100dvh))",
-  },
-  fileMenu: { width: "min(22rem, 90vw, var(--composer-menu-width, 90vw))" },
-  option: {
-    display: "flex",
-    alignItems: "baseline",
-    gap: space.s2,
-    width: "100%",
-    textAlign: "start",
-    paddingBlock: space.s1_5,
-    paddingInline: space.s2,
-    borderRadius: radius.menu,
-    color: color.foreground,
-    backgroundColor: "transparent",
-    borderWidth: 0,
-  },
-  selected: { backgroundColor: surface.hover },
-  optionDescription: {
-    minWidth: 0,
-    overflow: "hidden",
-    color: color.muted,
-    textOverflow: "ellipsis",
-    whiteSpace: "nowrap",
-  },
-  feedback: {
-    display: "flex",
-    flexWrap: "wrap",
-    alignItems: "center",
-    gap: space.s2,
-    padding: space.s2,
-    color: color.muted,
-    overflowWrap: "anywhere",
+  menuAnchor: {
+    visibility: { default: "hidden", ':has(> [data-slot="suggestion-popup"])': "visible" },
   },
 });
-const MENU_GAP = 4;
+
 // More are asked for than are shown, so a longer query narrows them before it is answered.
 const MENTION_MATCHES = 50;
 const MENTION_ROWS = 8;
@@ -90,124 +40,22 @@ const MENTION_ROWS = 8;
 // Lexical uses this ID format for keyboard-driven aria-activedescendant.
 const optionId = (index: number) => `typeahead-item-${index}`;
 
-function MenuPlacement({
-  anchor,
-  label,
-  kind,
-  tokenLength,
-  selectedIndex,
-  children,
-}: {
-  anchor: HTMLElement;
-  label: string;
-  kind: "file" | "slash";
-  tokenLength: number;
-  selectedIndex: number | null;
-  children: ReactNode;
-}) {
+function SuggestionStatus({ message }: { message: string }) {
   const [editor] = useLexicalComposerContext();
-  const editorRoot = editor.getRootElement();
-  const labelId = useId();
   useLayoutEffect(() => {
-    anchor.setAttribute("aria-labelledby", labelId);
-    return () => anchor.removeAttribute("aria-labelledby");
-  }, [anchor, labelId]);
-  useEffect(() => {
-    const root = editor.getRootElement();
-    if (!root) return;
-    const activeOption =
-      selectedIndex !== null && selectedIndex >= 0 ? optionId(selectedIndex) : null;
-    // Selection can also move on hover or when the result list shrinks.
-    if (activeOption) {
-      root.setAttribute("aria-activedescendant", activeOption);
-    } else {
-      root.removeAttribute("aria-activedescendant");
-    }
-    return () => {
-      if (root.getAttribute("aria-activedescendant") === activeOption) {
-        root.removeAttribute("aria-activedescendant");
-      }
+    // Lexical would point aria-activedescendant at option -1 in an empty custom menu.
+    const stay = (event: KeyboardEvent) => {
+      if (!isImeKey(event)) event.preventDefault();
+      return true;
     };
-  }, [editor, selectedIndex]);
-
-  const reference = useMemo(
-    () => ({
-      contextElement: editorRoot ?? anchor,
-      getBoundingClientRect() {
-        const selection = editorRoot?.ownerDocument.getSelection();
-        const node = selection?.anchorNode;
-        if (
-          !selection?.isCollapsed ||
-          !selection.rangeCount ||
-          !node ||
-          !editorRoot?.contains(node)
-        ) {
-          return (editorRoot ?? anchor).getBoundingClientRect();
-        }
-
-        const range = selection.getRangeAt(0).cloneRange();
-        const start = selection.anchorOffset - tokenLength;
-        if (node.nodeType === Node.TEXT_NODE && start >= 0) range.setStart(node, start);
-        const token = range.getClientRects()[0] ?? range.getBoundingClientRect();
-        // Follow the token across but open beyond the composer's edge, not over its frame.
-        const surface = editorRoot.closest('[data-slot="composer-root"]')?.getBoundingClientRect();
-        if (!surface || surface.top > token.top) return token;
-        return DOMRect.fromRect({
-          x: token.left,
-          y: surface.top,
-          width: token.width,
-          height: token.bottom - surface.top,
-        });
-      },
-    }),
-    [anchor, editorRoot, tokenLength],
-  );
-  const { refs, floatingStyles, isPositioned, update } = useFloating({
-    elements: { reference },
-    strategy: "fixed",
-    placement: "top-start",
-    whileElementsMounted: autoUpdate,
-    middleware: [
-      offset(MENU_GAP),
-      flip({ padding: MENU_GAP }),
-      shift({ padding: MENU_GAP }),
-      size({
-        padding: MENU_GAP,
-        apply({ availableWidth, availableHeight, elements }) {
-          elements.floating.style.setProperty(
-            "--composer-menu-width",
-            `${Math.max(0, availableWidth)}px`,
-          );
-          elements.floating.style.setProperty(
-            "--composer-menu-height",
-            `${Math.max(0, availableHeight)}px`,
-          );
-        },
-      }),
-    ],
-  });
-  useEffect(() => editor.registerUpdateListener(update), [editor, update]);
-  return (
-    <div {...stylex.props(styles.menuHost)}>
-      <span id={labelId} hidden>
-        {label}
-      </span>
-      <div
-        ref={refs.setFloating}
-        {...stylex.props(
-          FLOATING_PANEL,
-          MENU_SURFACE.content,
-          styles.menu,
-          kind === "file" && styles.fileMenu,
-          typeStep.uiSm,
-        )}
-        style={{ ...floatingStyles, visibility: isPositioned ? "visible" : "hidden" }}
-      >
-        {children}
-      </div>
-    </div>
-  );
+    return mergeRegister(
+      editor.registerCommand(KEY_ARROW_UP_COMMAND, stay, COMMAND_PRIORITY_BEFORE_LOW),
+      editor.registerCommand(KEY_ARROW_DOWN_COMMAND, stay, COMMAND_PRIORITY_BEFORE_LOW),
+    );
+  }, [editor]);
+  return message;
 }
+
 class Candidate extends MenuOption {
   constructor(
     readonly label: string,
@@ -305,75 +153,60 @@ export function DraftSuggestions({ commands }: { commands: readonly SlashCommand
     anchor,
     { selectedIndex, setHighlightedIndex, selectOptionAndCleanUp, options: items },
     matchingString,
-  ) =>
-    anchor.current
-      ? createPortal(
-          <MenuPlacement
-            anchor={anchor.current}
-            label={t(kind === "file" ? "composer.mention.heading" : "composer.slash.heading")}
-            kind={kind}
-            tokenLength={1 + matchingString.length}
-            selectedIndex={selectedIndex}
-          >
-            <div>
-              {items.map((option, index) => (
-                <ButtonPrimitive
-                  type="button"
-                  role="option"
-                  id={optionId(index)}
-                  aria-selected={selectedIndex === index}
-                  tabIndex={-1}
-                  key={option.key}
-                  ref={(node) => option.setRefElement(node)}
-                  onMouseDown={(event) => event.preventDefault()}
-                  onMouseEnter={() => setHighlightedIndex(index)}
-                  onClick={() => selectOptionAndCleanUp(option)}
-                  {...stylex.props(styles.option, selectedIndex === index && styles.selected)}
-                >
-                  {option.source.kind === "file" ? (
-                    <FileResult path={option.label} type={option.source.type} />
-                  ) : (
-                    <>
-                      <span>{option.label}</span>
-                      {option.source.description && (
-                        <span {...stylex.props(styles.optionDescription)}>
-                          {labelText(option.source.description, t)}
-                        </span>
-                      )}
-                    </>
-                  )}
-                </ButtonPrimitive>
-              ))}
-            </div>
-            {kind === "file" && items.length === 0 && (
-              <div role="status" {...stylex.props(styles.feedback)}>
-                {workspaceId === undefined ? (
-                  t("composer.mention.status.no-workspace")
-                ) : files.isPending ? (
-                  t("common.loading")
-                ) : files.error ? (
-                  <>
-                    <span>{files.error.message}</span>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => {
-                        void files.refetch();
-                        editor.focus();
-                      }}
-                    >
-                      {t("common.retry")}
-                    </Button>
-                  </>
-                ) : (
-                  t("composer.mention.status.empty")
-                )}
-              </div>
-            )}
-          </MenuPlacement>,
-          anchor.current,
-        )
-      : null;
+  ) => {
+    const owner = editor.getRootElement();
+    if (!anchor.current || !owner) return null;
+    return (
+      <SuggestionPopup
+        owner={owner}
+        frame={owner.closest('[data-slot="composer-root"]')}
+        listbox={anchor.current}
+        label={t(kind === "file" ? "composer.mention.heading" : "composer.slash.heading")}
+        tokenLength={1 + matchingString.length}
+        wide={kind === "file"}
+        selectedIndex={selectedIndex}
+        onHighlight={setHighlightedIndex}
+        options={items.map((option, index) => ({
+          id: optionId(index),
+          label:
+            option.source.kind === "file" ? (
+              <FileResult path={option.label} type={option.source.type} />
+            ) : (
+              option.label
+            ),
+          description:
+            option.source.kind === "slash" && option.source.description
+              ? labelText(option.source.description, t)
+              : undefined,
+          select: () => selectOptionAndCleanUp(option),
+        }))}
+        empty={
+          <SuggestionStatus
+            message={
+              workspaceId === undefined
+                ? t("composer.mention.status.no-workspace")
+                : files.isPending
+                  ? t("common.loading")
+                  : files.error
+                    ? files.error.message
+                    : t("composer.mention.status.empty")
+            }
+          />
+        }
+        retry={
+          workspaceId !== undefined && files.error && !files.isPending
+            ? {
+                label: t("common.retry"),
+                run: () => {
+                  void files.refetch();
+                  editor.focus();
+                },
+              }
+            : undefined
+        }
+      />
+    );
+  };
 
   // Keep the caret match while command hints load. Lexical's empty default menu leaves the keys to the editor.
   const showMenu = kind === "file" || options.length > 0;

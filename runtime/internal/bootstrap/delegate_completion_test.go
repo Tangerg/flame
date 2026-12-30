@@ -212,9 +212,6 @@ func completedWithUsage(text string) *chat.Response {
 	return response
 }
 
-// streamedDelegateOutcomes drains the tree's stream, requiring each Run to emit
-// exactly one assistant answer before its terminal, and returns every Run's
-// streamed outcome and answer count.
 // committedAnswers counts a Run's durable assistant answers, each of which must
 // be the completed text the Run produced.
 func committedAnswers(t *testing.T, runID string, items []protocol.Item, want string) int {
@@ -230,4 +227,86 @@ func committedAnswers(t *testing.T, runID string, items []protocol.Item, want st
 		}
 	}
 	return answers
+}
+
+func TestChildRunLimitHoldsThroughAPause(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("FLAME_HOME", home)
+	ctx := t.Context()
+	model := chat.ModelFunc(func(_ context.Context, req *chat.Request) (*chat.Response, error) {
+		for _, m := range req.Messages {
+			if m.Role == chat.RoleTool {
+				return completedTextResponse("continued"), nil
+			}
+			if m.Role == chat.RoleUser && strings.Contains(m.Text(), "wait for input") {
+				return toolCallResponse(chat.ToolCall{ID: "ask", Name: "ask_user", Arguments: `{"questions":[{"question":"Proceed?"}]}`}), nil
+			}
+		}
+		var parts []chat.Part
+		for n := range 5 {
+			parts = append(parts, chat.NewToolCallPart(chat.ToolCall{
+				ID: fmt.Sprintf("child_%d", n), Name: "delegate_task",
+				Arguments: fmt.Sprintf(`{"summary":"Child %d","instructions":"wait for input %d"}`, n, n),
+			}))
+		}
+		message := chat.NewAssistantMessage(parts...)
+		return &chat.Response{Message: &message, FinishReason: chat.FinishReasonToolCalls}, nil
+	})
+	_, api, _ := openProtocolRuntime(t, model)
+	info, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
+		SessionDestination: protocol.SessionDestination{WorkspaceID: testWorkspaceID(t, api, home)},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	started, events, err := api.startObserved(ctx, info.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Start five siblings."}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	change := awaitBoundary(t, events, "child run limit")
+	listed, err := api.query[*protocol.Page[protocol.Run]](ctx, "runs.list", protocol.ListRunsRequest{SessionID: info.ID, IncludeChildren: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(change.Requests) != 4 || len(listed.Data) != 5 {
+		t.Fatalf("got %d questions across %d runs, want four waiting children and their parent", len(change.Requests), len(listed.Data))
+	}
+	if _, err := api.command[*protocol.Cancellation](ctx, "runs.cancel", cancelRequest(t, api, started.RunID, "stop all siblings")); err != nil {
+		t.Fatal(err)
+	}
+	waitForProtocolRunTerminal(t, ctx, api, started.RunID)
+}
+
+func TestRepeatedChildCommitKeepsOneOutcome(t *testing.T) {
+	if !runCancellationFixture(t) {
+		return
+	}
+	home := t.TempDir()
+	t.Setenv("FLAME_HOME", home)
+	const cut = "AFTER UPDATE OF ending ON runs WHEN NEW.ending IS NOT NULL AND NEW.parent_run_id != ''"
+	replayed := make(chan error, 1)
+	stores := interceptCommit(t, home, cut, func(_ context.Context, repeat func() error) error {
+		replayed <- repeat()
+		return errors.New("lost acknowledgement of the child's terminal commit")
+	})
+	var calls atomic.Int32
+	_, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, completeAllDelegatesScript{calls: &calls}))
+	info, err := api.command[*protocol.SessionInfo](t.Context(), "sessions.create", protocol.CreateSessionRequest{
+		SessionDestination: protocol.SessionDestination{WorkspaceID: testWorkspaceID(t, api, home)},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	runContextTurn(t, api, info.ID, "delegate both tasks")
+	select {
+	case err := <-replayed:
+		if err != nil {
+			t.Fatalf("repeating a committed child outcome: %v", err)
+		}
+	default:
+		t.Fatal("no child outcome was committed")
+	}
+	if calls.Load() != 4 {
+		t.Fatalf("got %d model calls, want two for the parent and one per child", calls.Load())
+	}
 }

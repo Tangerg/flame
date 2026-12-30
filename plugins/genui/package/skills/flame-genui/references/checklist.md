@@ -65,7 +65,6 @@ supplies the ID. Never edit projections or source records.
 List(children,direction?*,align?*,weight?*,visible?) direction="vertical"|"horizontal" align="start"|"center"|"end"|"stretch"
 ButtonGroup(children,label,visible?) children=Button
 pluralize(value,zero?,one?,two?,few?,many?,other)
-aggregate(items,op,field?,weightField?) op="count"|"sum"|"avg"|"min"|"max"
 append(path,item) action
 remove(path,id) action
 move(path,id,direction) direction="up"|"down" action

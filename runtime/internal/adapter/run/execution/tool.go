@@ -121,7 +121,7 @@ func neverRan(ctx context.Context, cause error) error {
 type toolDispatch struct {
 	invocation interaction.ToolInvocation
 	id         runs.InvocationID
-	member     runs.ExecutorMember
+	memberID   string
 	runID      identity.RunID
 	proposed   tool.Arguments
 }
@@ -151,12 +151,12 @@ func (o *observedInteractionTool) dispatched(ctx context.Context, bound toolcont
 	if err != nil {
 		return toolDispatch{}, err
 	}
-	return toolDispatch{invocation: invocation, id: id, member: member, runID: runID, proposed: proposed}, nil
+	return toolDispatch{invocation: invocation, id: id, memberID: member.String(), runID: runID, proposed: proposed}, nil
 }
 
 func (o *observedInteractionTool) callContext(ctx context.Context, call toolDispatch) context.Context {
 	ctx = executionctx.WithRun(runExecutionContext(ctx, o.start), call.runID)
-	ctx = operation.Adopt(ctx, call.id.String(), extension.Model, callerID("member", call.member.MemberID))
+	ctx = operation.Adopt(ctx, call.id.String(), extension.Model, callerID("member", call.memberID))
 	return runinput.WithCapabilities(ctx, o.start.InterruptTypes)
 }
 
@@ -169,20 +169,27 @@ func (o *observedInteractionTool) begin(ctx context.Context, call toolDispatch, 
 	if prepared.failure != nil {
 		return identity.ItemID{}, prepared.failure
 	}
-	var item identity.ItemID
-	if err == nil {
-		item, err = o.publishStart(ctx, call.member, capture)
-	}
 	if err != nil {
 		return identity.ItemID{}, neverRan(ctx, err)
 	}
-	return item, nil
+	var start runs.ExecutionFact = capture.Start
+	if capture.Receipt != nil {
+		start, err = o.recoverableStart(ctx, capture.Start)
+		if err != nil {
+			return identity.ItemID{}, neverRan(ctx, err)
+		}
+	}
+	admission, err := o.session.commitToolStart(ctx, call.memberID, start)
+	if err != nil {
+		return identity.ItemID{}, neverRan(ctx, err)
+	}
+	return admission.ToolItem(), nil
 }
 
 func (o *observedInteractionTool) capture(call toolDispatch, prepared preparedCall) toolCallCapture {
 	effect, proposal := call.invocation.Effect.ID(), call.invocation.ToolCall()
 	capture := toolCallCapture{
-		MemberID: call.member.MemberID, ProcessID: effect.Process,
+		MemberID: call.memberID, ProcessID: effect.Process,
 		Start: runs.ToolCallStarted{
 			CallID: call.id.String(), ModelCallSequence: call.invocation.ModelCallSequence(), ToolCallIndex: call.invocation.ToolCallIndex(),
 			SourceCallID: proposal.ID, Tool: o.identity, ToolName: proposal.Name, Title: o.Definition().Title,
@@ -195,27 +202,14 @@ func (o *observedInteractionTool) capture(call toolDispatch, prepared preparedCa
 	return capture
 }
 
-func (i *interactionSession) commitToolStart(ctx context.Context, member runs.ExecutorMember, start runs.ExecutionFact) (identity.ItemID, error) {
-	admission, err := i.publishFact(ctx, member, start)
+func (i *interactionSession) commitToolStart(ctx context.Context, memberID string, start runs.ExecutionFact) (runs.CallAdmission, error) {
+	admission, err := i.publishFact(ctx, memberID, start)
 	if err != nil {
-		return identity.ItemID{}, err
+		return runs.CallAdmission{}, err
 	}
-	return admission.ToolItem, admission.AwaitDispatch(ctx)
+	return admission, admission.AwaitDispatch(ctx)
 }
 
-func (o *observedInteractionTool) publishStart(ctx context.Context, member runs.ExecutorMember, capture toolCallCapture) (identity.ItemID, error) {
-	if capture.Receipt == nil {
-		return o.session.commitToolStart(ctx, member, capture.Start)
-	}
-	started, err := o.recoverableStart(ctx, capture.Start)
-	if err != nil {
-		return identity.ItemID{}, err
-	}
-	return o.session.commitToolStart(ctx, member, started)
-}
-
-// recoverableStart adds what a later Runtime needs to ask the original source
-// how the call ended.
 func (o *observedInteractionTool) recoverableStart(ctx context.Context, start runs.ToolCallStarted) (runs.ToolCallPrepared, error) {
 	inspection, err := o.session.inspectCommittedTree(ctx)
 	if err != nil {
@@ -237,12 +231,12 @@ func (o *observedInteractionTool) perform(ctx context.Context, call toolDispatch
 	if name, ok := o.identity.Ref.BuiltIn(); ok && name.ResultShape() == extension.ResultShapeCommand {
 		ctx = executionctx.WithToolOutput(ctx, item, func(text string) bool {
 			return o.session.lifetime.offer(runs.ExecutorEvent{
-				Member: call.member, Payload: runs.ToolOutputDelta{CallID: call.id.String(), Text: text},
+				MemberID: call.memberID, Payload: runs.ToolOutputDelta{CallID: call.id.String(), Text: text},
 			})
 		})
 	}
 	if o.scriptCatalog != nil {
-		tools, err := o.scriptTools(call.id, call.member, prepared.arguments, prepared.approved)
+		tools, err := o.scriptTools(call.id, call.memberID, prepared.arguments, prepared.approved)
 		if err != nil {
 			return toolcontract.Result{}, neverRan(ctx, err)
 		}

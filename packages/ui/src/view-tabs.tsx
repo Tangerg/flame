@@ -42,7 +42,7 @@ import { FilePath } from "./file-path";
 import { handoffFocus } from "./focus";
 import { Icon } from "./font-scale";
 import { isImeKey } from "./keyboard";
-import { Label } from "./menu-text";
+import { MenuActions } from "./menu-actions";
 import { selectionDurationMs, useMotionDisabled } from "./selection-motion";
 import { Tabs, type TabsProps } from "./tabs";
 import { type } from "./tokens.stylex";
@@ -585,59 +585,57 @@ function ViewTabList({
                   finalFocus={menuReturnFocus}
                 >
                   <ContextMenu.Menu>
-                    {pin && tab.file && !tab.file.pinned && (
-                      <ContextMenu.Item onClick={() => pin.onClick(tab.id)}>
-                        <Icon glyph={Pin} />
-                        <Label>{pin.label}</Label>
-                      </ContextMenu.Item>
-                    )}
-                    {reorder && (
-                      <>
-                        <ContextMenu.Item
-                          onClick={() => move(tab.id, index - 1)}
-                          disabled={index === 0}
-                        >
-                          <Icon glyph={ArrowLeft} />
-                          <Label>{reorder.moveLeftLabel}</Label>
-                        </ContextMenu.Item>
-                        <ContextMenu.Item
-                          onClick={() => move(tab.id, index + 1)}
-                          disabled={index === tabs.length - 1}
-                        >
-                          <Icon glyph={ArrowRight} />
-                          <Label>{reorder.moveRightLabel}</Label>
-                        </ContextMenu.Item>
-                      </>
-                    )}
-                    <ContextMenu.Item
-                      onAfterClose={() =>
-                        closeFromMenu(() => onClose(tab.id), tabs.length === 1)
-                      }
-                    >
-                      <Icon glyph={X} />
-                      <Label>{closeLabel(tab.title)}</Label>
-                    </ContextMenu.Item>
-                    {closeOthers && (
-                      <ContextMenu.Item
-                        onAfterClose={() =>
-                          closeFromMenu(() => closeOthers.onClick(tab.id))
-                        }
-                        disabled={tabs.length < 2}
-                      >
-                        <Icon glyph={CloseOthers} />
-                        <Label>{closeOthers.label}</Label>
-                      </ContextMenu.Item>
-                    )}
-                    {closeAll && (
-                      <ContextMenu.Item
-                        onAfterClose={() =>
-                          closeFromMenu(closeAll.onClick, true)
-                        }
-                      >
-                        <Icon glyph={CloseAll} />
-                        <Label>{closeAll.label}</Label>
-                      </ContextMenu.Item>
-                    )}
+                    <MenuActions
+                      items={[
+                        pin &&
+                          tab.file &&
+                          !tab.file.pinned && {
+                            id: "pin",
+                            icon: Pin,
+                            label: pin.label,
+                            onClick: () => pin.onClick(tab.id),
+                          },
+                        reorder && {
+                          id: "left",
+                          icon: ArrowLeft,
+                          label: reorder.moveLeftLabel,
+                          disabled: index === 0,
+                          onClick: () => move(tab.id, index - 1),
+                        },
+                        reorder && {
+                          id: "right",
+                          icon: ArrowRight,
+                          label: reorder.moveRightLabel,
+                          disabled: index === tabs.length - 1,
+                          onClick: () => move(tab.id, index + 1),
+                        },
+                        {
+                          id: "close",
+                          icon: X,
+                          label: closeLabel(tab.title),
+                          onAfterClose: () =>
+                            closeFromMenu(
+                              () => onClose(tab.id),
+                              tabs.length === 1,
+                            ),
+                        },
+                        closeOthers && {
+                          id: "close-others",
+                          icon: CloseOthers,
+                          label: closeOthers.label,
+                          disabled: tabs.length < 2,
+                          onAfterClose: () =>
+                            closeFromMenu(() => closeOthers.onClick(tab.id)),
+                        },
+                        closeAll && {
+                          id: "close-all",
+                          icon: CloseAll,
+                          label: closeAll.label,
+                          onAfterClose: () =>
+                            closeFromMenu(closeAll.onClick, true),
+                        },
+                      ]}
+                    />
                   </ContextMenu.Menu>
                 </ContextMenu.Popover>
               </ContextMenu>

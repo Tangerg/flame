@@ -80,7 +80,7 @@ func TestScopeRootCompletionCrashHelper(t *testing.T) {
 		questionCrashDatabase(t, home, `CREATE TRIGGER crash_root_completion BEFORE UPDATE OF ending ON runs
 			WHEN NEW.outcome = 'completed'
 			BEGIN SELECT test_exit_during_root_completion(
-				(`+selectSessionScopeLog+`)
+				(`+selectRunScopeLog+`)
 			); END`)
 	}
 	ctx := t.Context()

@@ -51,11 +51,10 @@ type rootOpening struct {
 
 type treeResumption struct {
 	Continuation          *treeContinuation
-	Input                 []transcript.ContentBlock
+	Input                 *ResumeInput
 	ResumeAcceptance      *ResumeAcceptance
 	StageLiveContinuation func(context.Context) error
 	CommitOpening         func(context.Context, OpeningCommit) error
-	toolAttempts          []OwnedToolAttempt
 }
 
 func (o rootOpening) draft(spec segmentSpec) run.Draft {

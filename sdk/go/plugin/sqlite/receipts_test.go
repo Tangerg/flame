@@ -7,8 +7,8 @@ import (
 	"testing"
 
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
+	"github.com/Tangerg/flame/sdk/go/plugin/backendtest"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
-	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
@@ -16,8 +16,9 @@ import (
 func TestUndecodableCommandReplyCannotCommitAnEffect(t *testing.T) {
 	ctx := t.Context()
 	path := filepath.Join(t.TempDir(), "commands.db")
-	schema := []string{pluginstorage.CommandsSchema, "CREATE TABLE effects (id TEXT PRIMARY KEY)"}
-	db, err := framesqlite.OpenSchema(ctx, path, schema)
+	const schema = "CREATE TABLE effects (id TEXT PRIMARY KEY)"
+	setup, stop := backendtest.NewSetup(t)
+	db, err := pluginstorage.Open(ctx, setup, path, schema)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,14 +43,12 @@ func TestUndecodableCommandReplyCannotCommitAnEffect(t *testing.T) {
 	}
 	_, decidedErr := pluginstorage.Invoke(ctx, db, command("decided"), nil, record("decided"))
 	_, performedErr := pluginstorage.Perform(ctx, db, command("performed"), nil, pluginstorage.External[*int]{Run: record("performed")})
-	if err := db.Close(); err != nil {
-		t.Fatal(err)
-	}
-	db, err = framesqlite.OpenSchema(ctx, path, schema)
+	stop()
+	setup, _ = backendtest.NewSetup(t)
+	db, err = pluginstorage.Open(ctx, setup, path, schema)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
 	var effects int
 	if err := db.RunReadSnapshot(ctx, func(ctx context.Context) error {
 		return db.Executor(ctx).QueryRowContext(ctx, "SELECT count(*) FROM effects").Scan(&effects)

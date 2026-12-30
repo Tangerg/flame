@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { useId, useState } from "react";
-import { RequestCard, Steps } from "@flame/ui";
+import { DecisionBar, RequestCard, Steps } from "@flame/ui";
 import { type as typeStep } from "@flame/ui/tokens.stylex";
 import { useRequestAnswer } from "@/features/chat/message/application/questionRequest";
 import { useT } from "@/lib/i18n/index";
@@ -28,40 +28,40 @@ export function PlanForm({ request, asker, note, handle }: RequestFormProps<"pla
       answers={
         isRevising ? (
           <>
-            <RequestCard.Action variant="outline" onClick={() => setRevising(false)}>
+            <DecisionBar.Action variant="outline" onClick={() => setRevising(false)}>
               {t("common.cancel")}
-            </RequestCard.Action>
-            <RequestCard.Action
+            </DecisionBar.Action>
+            <DecisionBar.Action
               variant="primary"
               disabled={isHeld || !reason}
               onClick={() => submit({ decision: "requestChanges", reason })}
             >
               {t("plan.review.submit")}
-            </RequestCard.Action>
+            </DecisionBar.Action>
           </>
         ) : (
           <>
-            <RequestCard.Action
+            <DecisionBar.Action
               variant="ghost"
               disabled={isHeld}
               onClick={() => submit({ decision: "rejectPlan" })}
             >
               {t("plan.review.reject")}
-            </RequestCard.Action>
-            <RequestCard.Action
+            </DecisionBar.Action>
+            <DecisionBar.Action
               variant="outline"
               disabled={isHeld}
               onClick={() => setRevising(true)}
             >
               {t("plan.review.revise")}
-            </RequestCard.Action>
-            <RequestCard.Action
+            </DecisionBar.Action>
+            <DecisionBar.Action
               variant="primary"
               disabled={isHeld}
               onClick={() => submit({ decision: "approvePlan" })}
             >
               {t("plan.review.approve")}
-            </RequestCard.Action>
+            </DecisionBar.Action>
           </>
         )
       }

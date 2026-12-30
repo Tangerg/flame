@@ -7,7 +7,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 )
 
-func TestRootCancellationWhileAChildReservesItsStart(t *testing.T) {
+func TestRootCancellationWhileChildrenAreStarting(t *testing.T) {
 	if !runCancellationFixture(t) {
 		return
 	}
@@ -15,12 +15,12 @@ func TestRootCancellationWhileAChildReservesItsStart(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("FLAME_HOME", home)
 	model := cancelTreeScript{childEntered: make(chan string, 2)}
-	stores, reserving, releaseReservation := holdCommitReply(t, home, "AFTER INSERT ON child_run_start_reservations")
+	stores, committed, releaseStart := holdCommitReply(t, home, "AFTER INSERT ON runs WHEN NEW.parent_run_id != ''")
 	host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, model))
-	defer releaseReservation()
+	defer releaseStart()
 	ctx := t.Context()
 	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
-		WorkspaceID: testWorkspaceID(t, api, home), Title: "cancel the root during child reservation",
+		WorkspaceID: testWorkspaceID(t, api, home), Title: "cancel the root during child start",
 	}})
 	if err != nil {
 		t.Fatal(err)
@@ -29,20 +29,24 @@ func TestRootCancellationWhileAChildReservesItsStart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	collected := events
-	waitForSignal(t, reserving, "the committed reservation before the child is admitted")
+	waitForSignal(t, committed, "the committed child start")
 
-	const reason = "stop the tree before a child starts"
+	const reason = "stop the tree during child publication"
 	reply, err := stopRun(ctx, host, cancelRequest(t, api, started.RunID, reason), acceptedStop(activeRootCancelKey))
 	requireStopRequested(t, reply, err, started.RunID)
-	waitForRunOutcomeAfter(t, ctx, api, started.RunID, runoutcome.Canceled, releaseReservation)
-	awaitBoundary(t, collected, "the canceled root stream")
-	root, err := api.query[*protocol.RunDetail](ctx, "runs.get", protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
+	waitForRunOutcomeAfter(t, ctx, api, started.RunID, runoutcome.Canceled, releaseStart)
+	awaitBoundary(t, events, "the canceled root stream")
+	listed, err := api.query[*protocol.Page[protocol.Run]](ctx, "runs.list", protocol.ListRunsRequest{SessionID: session.ID, IncludeChildren: true})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if root.Run.Outcome == nil || root.Run.Outcome.Detail != reason {
-		t.Fatalf("the root did not settle the original cancellation: %+v", root.Run.Outcome)
+	if len(listed.Data) < 2 {
+		t.Fatal("cancellation lost the committed child")
+	}
+	for _, current := range listed.Data {
+		if current.Outcome == nil || current.Outcome.Kind != runoutcome.Canceled || current.Outcome.Detail != reason {
+			t.Fatalf("run %s did not settle the original cancellation: %+v", current.ID, current.Outcome)
+		}
 	}
 }
 

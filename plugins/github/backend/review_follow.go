@@ -2,14 +2,12 @@ package main
 
 import (
 	"context"
-	"errors"
 	"log/slog"
 	"slices"
 	"time"
 
 	"github.com/Tangerg/flame/plugins/github/internal/wire"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
-	"github.com/Tangerg/flame/sdk/go/protocol"
 	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 	frame "github.com/Tangerg/frame/sdk/go"
 )
@@ -21,28 +19,11 @@ type followedReview struct {
 	scope string
 }
 
-func (c *connector) startReviewFollow(setup backend.Setup, source protocol.Source) error {
-	if setup.Runtime == nil {
-		return nil
-	}
-	lifetime := setup.Lifetime.Context()
-	closeWebhook, err := c.startReviewWebhook(lifetime)
-	if err != nil {
+func (c *connector) startReviewFollow(setup backend.Setup, interval time.Duration, notify func(context.Context) error) error {
+	if err := c.startReviewWebhook(setup); err != nil {
 		return err
 	}
-	notify := func(ctx context.Context) error { return setup.Announce(ctx, source) }
-	err = setup.Lifetime.Go(lifetime, func(ctx context.Context) {
-		c.followReviews(ctx, reviewPollInterval, notify)
-		if closeWebhook != nil {
-			if err := closeWebhook(); err != nil {
-				slog.WarnContext(ctx, "github: close webhook", "error", err)
-			}
-		}
-	})
-	if err != nil && closeWebhook != nil {
-		return errors.Join(err, closeWebhook())
-	}
-	return err
+	return setup.Lifetime.Go(setup.Lifetime.Context(), func(ctx context.Context) { c.followReviews(ctx, interval, notify) })
 }
 
 func (c *connector) followReviews(ctx context.Context, interval time.Duration, notify func(context.Context) error) {

@@ -3,17 +3,17 @@ package runs
 import (
 	"errors"
 	"fmt"
+
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
 )
 
 func (s *segmentPump) commitExecutionTree(tree ExecutionTreeSettled) error {
-	if err := tree.validateFor(s.routes.root.runID); err != nil {
+	root := ExecutionRoot{SessionID: s.spec.SessionID, RunID: s.spec.RunID}
+	if err := tree.validateFor(root); err != nil {
 		return err
 	}
-	if err := s.bindTreeRoot(tree.Update); err != nil {
-		return err
-	}
-	commit := ExecutionTreeCommit{Update: tree.Update, Context: tree.Context, InputAcceptances: tree.InputAcceptances}
-	children, startedRoutes, err := s.stageChildPublications(tree.Children, &commit)
+	commit := ExecutionTreeCommit{Update: tree.Update, Context: tree.Context, Steers: tree.Steers}
+	startedRoutes, err := s.stageChildPublications(tree.Children, &commit)
 	if err != nil {
 		return err
 	}
@@ -27,72 +27,55 @@ func (s *segmentPump) commitExecutionTree(tree ExecutionTreeSettled) error {
 	if n := len(commit.Events); n > 0 && commit.Events[n-1].endsRoot() {
 		s.spec.admission.BeginSettlement()
 	}
+	if len(startedRoutes) > 0 {
+		s.routes.mu.Lock()
+		defer s.routes.mu.Unlock()
+	}
 	write := func() error { return s.segments.publications.events.CommitExecutionTree(s.ownerCtx, commit) }
 	if err := commitRunBoundary(s.ownerCtx, s.spec.SessionID, s.spec.RunID, write, commit.durability()); err != nil {
 		return err
 	}
-	s.settleChildStarts(children, startedRoutes)
+	for _, child := range tree.Children {
+		s.routes.add(startedRoutes[child.MemberID])
+		s.segments.publications.publishRunMoved(s.spec.SessionID, child.RunID)
+	}
 	for _, projected := range projections {
 		s.publisher.publishCommitted(projected)
 	}
 	return nil
 }
 
-func (s *segmentPump) bindTreeRoot(update ExecutionTreeUpdate) error {
-	if s.routes.root.member.MemberID == "" {
-		member := ExecutorMember{MemberID: update.head.RootID}
-		route, err := s.routes.resolve(member)
-		if err != nil || route != s.routes.root {
-			return errors.Join(errors.New("runs: tree activation has no product root"), err)
-		}
+func (s *segmentPump) stageChildPublications(children []ChildRunStart, commit *ExecutionTreeCommit) (map[string]*executorRoute, error) {
+	if len(children) == 0 {
+		return nil, nil
 	}
-	if update.head.SessionID != s.spec.SessionID || update.head.RootID != s.routes.root.member.MemberID {
-		return errors.New("runs: foreign execution tree")
+	started := make(map[string]*executorRoute, len(children))
+	for _, child := range children {
+		if err := ValidateMember(child.MemberID); err != nil {
+			return nil, err
+		}
+		if s.routes.byMember[child.MemberID] != nil || started[child.MemberID] != nil {
+			return nil, fmt.Errorf("runs: child member %q already admitted", child.MemberID)
+		}
+		parent := s.routes.byRunID[child.ParentRunID]
+		if parent == nil || parent.boundary != nil {
+			return nil, fmt.Errorf("runs: child member %q has no active parent", child.MemberID)
+		}
+		draft := run.Draft{
+			RunID: child.RunID, SessionID: s.spec.SessionID, SegmentID: newSegmentID(),
+			SpawnedByItemID: child.SpawnedByItemID, ParentRunID: parent.runID, RootRunID: s.spec.RunID,
+			ModelSelection: parent.reducer.cfg.Opened.ModelSelection(), CreatedAt: child.At,
+		}
+		opened, err := run.Admit(draft)
+		if err != nil {
+			return nil, fmt.Errorf("runs: admit child member %q: %w", child.MemberID, err)
+		}
+		commit.Children = append(commit.Children, draft)
+		route := s.segments.newRoute(s.spec, child.MemberID, opened)
+		route.segmentStartedAt = child.At
+		started[child.MemberID] = route
 	}
-	return nil
-}
-
-func (s *segmentPump) stageChildPublications(publications []ChildRunPublication, commit *ExecutionTreeCommit) ([]*managedChildStart, map[string]*executorRoute, error) {
-	startedRoutes := make(map[string]*executorRoute)
-	var children []*managedChildStart
-	seen := make(map[string]struct{})
-	for _, publication := range publications {
-		if _, duplicate := seen[publication.Binding.MemberID]; duplicate {
-			return nil, nil, errors.New("runs: duplicate child publication")
-		}
-		seen[publication.Binding.MemberID] = struct{}{}
-		if err := publication.Binding.Validate(); err != nil {
-			return nil, nil, err
-		}
-		if !publication.Outcome.Valid() {
-			return nil, nil, errors.New("runs: invalid child publication outcome")
-		}
-		managed := s.childStarts[publication.Binding.MemberID]
-		if managed == nil || managed.prepared.reservation.Binding() != publication.Binding {
-			return nil, nil, errors.New("runs: published child has no matching reservation")
-		}
-		if managed.outcome.Valid() {
-			if managed.outcome != publication.Outcome {
-				return nil, nil, errors.New("runs: contradictory child publication")
-			}
-			continue
-		}
-		prepared := managed.prepared
-		if publication.Outcome != ChildRunStarted {
-			commit.AbortedChildren = append(commit.AbortedChildren, prepared.reservation)
-			children = append(children, managed)
-			continue
-		}
-		if prepared.route.reducer == nil {
-			if err := s.segments.finalizeChildOpening(s.spec, prepared, s.segments.publications.nowUTC()); err != nil {
-				return nil, nil, err
-			}
-		}
-		commit.StartedChildren = append(commit.StartedChildren, prepared.started)
-		startedRoutes[prepared.member.MemberID] = prepared.route
-		children = append(children, managed)
-	}
-	return children, startedRoutes, nil
+	return started, nil
 }
 
 func (s *segmentPump) stageTreeFacts(facts []ExecutorEvent, startedRoutes map[string]*executorRoute, commit *ExecutionTreeCommit) ([]routedProjection, error) {
@@ -140,13 +123,10 @@ func (s *segmentPump) stageTreeFacts(facts []ExecutorEvent, startedRoutes map[st
 }
 
 func (s *segmentPump) treeFactRoute(event ExecutorEvent, startedRoutes map[string]*executorRoute) (*executorRoute, error) {
-	route := startedRoutes[event.Member.MemberID]
-	if route != nil && route.member != event.Member {
-		return nil, errors.New("runs: newly published child changed immutable lineage")
-	}
+	route := startedRoutes[event.MemberID]
 	if route == nil {
 		var err error
-		route, err = s.routes.resolve(event.Member)
+		route, err = s.routes.resolve(event.MemberID)
 		if err != nil {
 			return nil, err
 		}
@@ -157,16 +137,4 @@ func (s *segmentPump) treeFactRoute(event ExecutorEvent, startedRoutes map[strin
 		return nil, fmt.Errorf("runs: unsupported tree settlement fact %T", event.Payload)
 	}
 	return route, nil
-}
-
-func (s *segmentPump) settleChildStarts(children []*managedChildStart, startedRoutes map[string]*executorRoute) {
-	for _, managed := range children {
-		prepared := managed.prepared
-		if startedRoutes[prepared.member.MemberID] == nil {
-			managed.outcome = ChildRunStartAborted
-			continue
-		}
-		managed.outcome = ChildRunStarted
-		s.segments.activatePreparedChild(s.spec, s.routes, prepared)
-	}
 }

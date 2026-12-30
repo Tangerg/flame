@@ -8,6 +8,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/domain/automation/goalref"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
+	"github.com/Tangerg/flame/runtime/internal/domain/modelcall"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/sdk/go/exactint"
 	"github.com/Tangerg/flame/sdk/go/goalworkflow"
@@ -324,18 +325,16 @@ func (g Goal) CheckResume() error {
 }
 
 func (g Goal) CheckBudget() error {
-	if remaining, limited := g.RemainingCalls(); limited && remaining == 0 {
+	if g.CallBudget().Exhausted() {
 		return ErrBudgetExceeded
 	}
 	return nil
 }
 
-func (g Goal) RemainingCalls() (int64, bool) {
-	if g.maxModelCalls == 0 {
-		return 0, false
-	}
-	return max(0, g.maxModelCalls-g.used.Calls), true
+func (g Goal) CallBudget() modelcall.Budget {
+	return modelcall.Budget{Limit: g.maxModelCalls, Used: g.used.Calls}
 }
+
 func (g Goal) DecisionTag() string {
 	return identity.DigestStrings("goal", g.Version().String()).String()
 }

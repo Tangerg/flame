@@ -47,7 +47,11 @@ func mustNewServers(t *testing.T, specs []ServerSpec) *Servers {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = servers.Close() })
+	t.Cleanup(func() {
+		if err := servers.Close(); err != nil {
+			t.Error(err)
+		}
+	})
 	return servers
 }
 

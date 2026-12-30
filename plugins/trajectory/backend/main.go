@@ -16,7 +16,7 @@ const (
 	titleContribution      = "session-title"
 )
 
-func run(ctx context.Context, _ string) error {
+func newUnit(_ string) (backend.Unit, error) {
 	markdown, markdownErr := pluginsdk.SessionMarkdownContract()
 	title, titleErr := pluginsdk.SessionTitleContract()
 	compaction, compactionErr := pluginsdk.CompactionContract()
@@ -24,9 +24,9 @@ func run(ctx context.Context, _ string) error {
 	titleMethod, titleMethodErr := pluginsdk.SessionTitleMethod()
 	instructions, instructionsErr := pluginsdk.CompactionInstructionsImplementation(compactionInstructions)
 	if err := errors.Join(markdownErr, titleErr, compactionErr, renderErr, titleMethodErr, instructionsErr); err != nil {
-		return err
+		return backend.Unit{}, err
 	}
-	return backend.Serve(ctx, backend.Unit{
+	return backend.Unit{
 		Contributions: map[string]*plugincontract.Capability{
 			compactionContribution: compaction, markdownContribution: markdown, titleContribution: title,
 		},
@@ -50,7 +50,7 @@ func run(ctx context.Context, _ string) error {
 				compactionContribution: {instructions}, markdownContribution: {rendering}, titleContribution: {titling},
 			}}, nil
 		},
-	})
+	}, nil
 }
 
-func main() { backend.Main(run) }
+func main() { backend.Main(newUnit) }

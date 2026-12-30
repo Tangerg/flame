@@ -1,6 +1,8 @@
 package bootstrap
 
 import (
+	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -10,6 +12,9 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/sdk/go/identity"
+	"github.com/Tangerg/flame/sdk/go/protocol"
+	"github.com/Tangerg/flame/sdk/go/runoutcome"
+	scoperun "github.com/Tangerg/scope/agent/run"
 	"github.com/Tangerg/scope/core/chat"
 )
 
@@ -101,5 +106,67 @@ func TestRecoveryKeepsEachConversationWithItsRunTree(t *testing.T) {
 			closure.Parts[0].ToolResult == nil || closure.Parts[0].ToolResult.ID != tree.callID {
 			t.Fatalf("Run %q closed a different ToolCall: %+v", root.ID(), closure)
 		}
+	}
+}
+
+func TestRollbackAndRecoveryKeepTheEarlierExecution(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("FLAME_HOME", home)
+	ctx := t.Context()
+	model := chat.ModelFunc(func(ctx context.Context, req *chat.Request) (*chat.Response, error) {
+		for _, msg := range req.Messages {
+			if msg.Role == chat.RoleUser && msg.Text() == "Ask first." {
+				return questionContractScript(ctx, req)
+			}
+		}
+		return completedTextResponse("Done."), nil
+	})
+	host, api, stores := openProtocolRuntime(t, model)
+	info, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{
+		SessionDestination: protocol.SessionDestination{WorkspaceID: testWorkspaceID(t, api, home)},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	keep := runContextTurn(t, api, info.ID, "First turn.")
+	discard := runContextTurn(t, api, info.ID, "Private follow-up.")
+	first, found, err := stores.ExecutorCheckpoints.LoadExecutionTree(ctx, testsupport.MustRunID(keep))
+	if err != nil || !found {
+		t.Fatalf("first execution: %v, %v", found, err)
+	}
+	second, found, err := stores.ExecutorCheckpoints.LoadExecutionTree(ctx, testsupport.MustRunID(discard))
+	if err != nil || !found {
+		t.Fatalf("follow-up execution: %v, %v", found, err)
+	}
+	review := reviewRollback(t, host.Endpoint(), info.ID, keep, protocol.RollbackHistory)
+	if _, err := callSessionRollback(ctx, host.Endpoint(), review, fixtureCommandKey("discard-followup")); err != nil {
+		t.Fatal(err)
+	}
+	if entries, err := stores.ExecutorCheckpoints.ReadExecutionEntries(ctx, second, 0); len(entries) != 0 || !errors.Is(err, scoperun.ErrInvalidLog) {
+		t.Fatalf("discarded execution still readable: %d entries, %v", len(entries), err)
+	}
+
+	waiting, events, err := api.startObserved(ctx, info.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Ask first."}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(awaitBoundary(t, events, "waiting for a question").Requests) != 1 {
+		t.Fatal("follow-up did not park")
+	}
+	if err := host.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := stores.Close(); err != nil {
+		t.Fatal(err)
+	}
+	questionCrashDatabase(t, home, "DELETE FROM executor_checkpoints")
+	_, restarted, reopened := openProtocolRuntime(t, model)
+	lost := waitForProtocolRunTerminal(t, ctx, restarted, waiting.RunID)
+	if lost.Run.Outcome == nil || lost.Run.Outcome.Kind != runoutcome.Lost {
+		t.Fatalf("expected abandoned run, got %+v", lost.Run.Outcome)
+	}
+	current, found, err := reopened.ExecutorCheckpoints.LoadExecutionTree(ctx, first.RunID)
+	if err != nil || !found || current != first {
+		t.Fatalf("abandoning the follow-up changed the first execution: %+v, %v, %v", current, found, err)
 	}
 }

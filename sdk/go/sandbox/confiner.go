@@ -3,45 +3,67 @@ package sandbox
 import (
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 )
 
+// Command owns its private home until Close, independently of the workspace.
 type Command struct {
+	Dir  string
 	Name string
 	Args []string
 	Env  []string
+	home string
 }
 
+// Close releases scratch files after the command and its descendants have stopped.
+func (c Command) Close() error {
+	if c.home == "" {
+		return nil
+	}
+	if err := os.RemoveAll(c.home); err != nil {
+		return fmt.Errorf("sandbox: remove command home: %w", err)
+	}
+	return nil
+}
+
+// A Confiner with no hidden home allows reads only from the explicit roots
+// and the system paths needed to launch a check.
 type Confiner struct {
 	readOnlyPaths []string
-	hiddenPaths   []string
+	hiddenHome    string
 }
 
 func Available() bool { return checkBackend() == nil }
 
-// NewConfiner fails closed with ErrUnavailable so a caller that asked for confinement is
-// refused rather than silently running unconfined.
+// NewConfiner prepares the shell policy that hides the user's home.
 func NewConfiner(userHome string, readOnlyPaths []string) (*Confiner, error) {
+	return Config{UserHome: userHome, ReadOnlyPaths: readOnlyPaths}.confiner()
+}
+
+func (config Config) confiner() (*Confiner, error) {
 	if err := checkBackend(); err != nil {
 		return nil, err
 	}
-	hidden, err := resolveHiddenHome(userHome)
+	paths, err := resolveReadOnlyPaths(config.ReadOnlyPaths)
 	if err != nil {
 		return nil, err
 	}
-	readable, err := resolveReadOnlyPaths(readOnlyPaths)
-	if err != nil {
-		return nil, err
+	c := &Confiner{readOnlyPaths: paths}
+	if !config.RestrictReads {
+		c.hiddenHome, err = resolveHiddenHome(config.UserHome)
+		if err != nil {
+			return nil, err
+		}
 	}
-	return &Confiner{readOnlyPaths: readable, hiddenPaths: []string{hidden}}, nil
+	return c, nil
 }
 
-func (c *Confiner) Confine(root, executable string, args []string) (Command, error) {
-	if c == nil || len(c.hiddenPaths) == 0 {
-		return Command{}, errors.New("sandbox: constructed confiner is required")
-	}
+// Prepare allocates a private command home. Close the returned command after
+// its process group stops, including when the command fails to start.
+func (c *Confiner) Prepare(root, executable string, args []string) (Command, error) {
 	if !filepath.IsAbs(executable) {
 		return Command{}, errors.New("sandbox: executable must be absolute")
 	}
@@ -49,7 +71,7 @@ func (c *Confiner) Confine(root, executable string, args []string) (Command, err
 	if err != nil {
 		return Command{}, fmt.Errorf("sandbox: resolve root: %w", err)
 	}
-	return seatbeltCommand(realRoot, append([]string{executable}, args...), c.readOnlyPaths, c.hiddenPaths), nil
+	return c.command(realRoot, executable, args)
 }
 
 func resolveReadOnlyPaths(in []string) ([]string, error) {

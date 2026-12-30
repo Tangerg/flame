@@ -7,7 +7,6 @@ export const seamStep = stylex.create({
   wide: { marginTop: space.s6 },
 });
 
-const roomForPromptActions = "@container message (min-width: 18rem)";
 const columnGap = space.s2;
 const focusedPassage = ':is(:focus-visible, :has([data-reading-focus="passage"]:focus-visible))';
 
@@ -21,16 +20,6 @@ export const messageStyles = stylex.create({
     paddingInline: space.s4,
     paddingBottom: space.s2,
   },
-  cardActions: {
-    display: "flex",
-    flexWrap: "wrap",
-    alignItems: "center",
-    justifyContent: "flex-end",
-    gap: space.s2,
-    paddingInline: space.s4,
-    paddingTop: space.s2,
-    paddingBottom: space.s4,
-  },
   identity: {
     display: "flex",
     minWidth: 0,
@@ -41,14 +30,6 @@ export const messageStyles = stylex.create({
   },
 
   body: { minWidth: 0, textWrap: "pretty", lineHeight: leading.prose, color: color.foreground },
-  promptContent: {
-    gridArea: "message",
-    display: "flex",
-    flexDirection: "column",
-    alignItems: "flex-end",
-    gap: space.s2,
-    minWidth: 0,
-  },
   // The gap opens along with what comes in.
   changes: {
     marginBlockStart: `calc(-1 * ${columnGap})`,
@@ -96,46 +77,11 @@ export const messageStyles = stylex.create({
   columnUser: {
     alignItems: "flex-end",
     containerType: "inline-size",
-    containerName: "message",
     [focusedPassage]: {
       "::before": {
         marginInlineEnd: `calc(-1 * ${space.s2_5})`,
         translate: `0 ${space.s2}`,
       },
-    },
-  },
-  prompt: {
-    display: { default: "flex", [roomForPromptActions]: "grid" },
-    flexDirection: "column",
-    gridTemplateAreas: '"actions message"',
-    gridTemplateColumns: "fit-content(28cqi) minmax(0, max-content)",
-    alignItems: "end",
-    justifyItems: "end",
-    maxInlineSize: "100%",
-    gap: space.s2,
-    isolation: "isolate",
-  },
-  promptOpen: { display: "flex", alignItems: "stretch", width: "100%" },
-  actions: {
-    display: "flex",
-    flexShrink: 0,
-    transitionProperty: "opacity, visibility",
-    transitionDuration: motion.fast,
-    transitionTimingFunction: motion.easeState,
-  },
-  actionsPinned: { opacity: 1 },
-  actionsOutdentStart: {
-    marginInlineStart: "calc((var(--control-height-sm) - var(--icon-sm)) / -2)",
-  },
-  actionsPrompt: {
-    gridArea: "actions",
-    flexWrap: "wrap",
-    justifyContent: "flex-end",
-    maxInlineSize: "100%",
-    marginBlockEnd: { default: 0, [roomForPromptActions]: space.s1 },
-    marginInlineEnd: {
-      default: "calc((var(--control-height-sm) - var(--icon-sm)) / -2)",
-      [roomForPromptActions]: 0,
     },
   },
   unselectable: { userSelect: "none" },

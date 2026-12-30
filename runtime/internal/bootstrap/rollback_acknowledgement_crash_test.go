@@ -96,6 +96,7 @@ func testRollbackAcknowledgementCrash(t *testing.T, cut string, scope protocol.R
 		t.Fatal(err)
 	}
 	var runIDs []string
+	var opening string
 	for index, input := range []string{"First turn to retain", discardedInput} {
 		if material != "" && index == 1 {
 			if err := os.WriteFile(material, []byte(laterFile), 0o600); err != nil {
@@ -109,9 +110,18 @@ func testRollbackAcknowledgementCrash(t *testing.T, cut string, scope protocol.R
 		awaitBoundary(t, events, "original turn to complete")
 		waitForProtocolRunTerminal(t, ctx, runtime.api, started.RunID)
 		runIDs = append(runIDs, started.RunID)
+		if index == 1 && scope != protocol.RollbackFiles {
+			opening = started.UserItemID
+		}
 	}
 	runtime.must(delivery.PluginsSetEnablement, runtime.enablement(provider.ID, false), "retire-fixture-provider")
-	request := reviewRollback(t, runtime.Endpoint(), session.ID, runIDs[0], scope)
+	proposal := historyProposal(t, runtime.Endpoint(), session.ID, runIDs[0], protocol.HistoryRollback)
+	proposal.Scope = scope
+	review := reviewChange(t, runtime.Endpoint(), proposal)
+	if review.OpeningItemID != opening {
+		t.Fatalf("preview chose opening %q, want %q", review.OpeningItemID, opening)
+	}
+	request := protocol.Confirmation{Preview: review.Preview}
 	encoded, err := json.Marshal(request)
 	if err != nil {
 		t.Fatal(err)
@@ -145,7 +155,7 @@ func testRollbackAcknowledgementCrash(t *testing.T, cut string, scope protocol.R
 			t.Fatalf("history changed before the receipt committed: %v, %v", persisted, err)
 		}
 		pending, err := cfg.stores.WorkspaceMutations.ListPending(ctx)
-		if err != nil || len(pending) != 1 || pending[0].ToRunID.String() != runIDs[0] || pending[0].Receipt.Key != rollbackCrashKey {
+		if err != nil || len(pending) != 1 || pending[0].Boundary.Through.String() != runIDs[0] || pending[0].Receipt.Key != rollbackCrashKey {
 			t.Fatalf("crash lost the original workspace intent: %+v, %v", pending, err)
 		}
 	}

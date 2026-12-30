@@ -18,7 +18,7 @@ func (r Replacement) Expected() Item { return r.expected }
 func (r Replacement) State() Item { return r.state }
 
 func (r Replacement) WithdrawsQuestion() bool {
-	return r.expected.Kind() == QuestionItem && r.expected.decision.By == "" &&
+	return r.expected.Kind() == QuestionItem && r.expected.Status() == ItemRunning &&
 		r.state.decision.By != "" && r.state.decision.By != ResolutionOwnerUser
 }
 

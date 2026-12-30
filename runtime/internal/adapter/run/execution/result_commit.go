@@ -136,16 +136,20 @@ func (i *interactionSession) suspendToolCall(callID string) {
 // toolResult projects a settled call to the fact that publishes it. A call that
 // never ran or that Scope settled itself has no presentation: its committed
 // output is all there is to show.
-func (i *interactionSession) toolResult(call settledCall) (runs.ExecutorMember, runs.ToolResultCommitted, error) {
-	entry, member := call.entry, i.executorMember(call.process)
+func (i *interactionSession) toolResult(call settledCall) (string, runs.ToolResultCommitted, error) {
+	entry := call.entry
+	member, found := i.memberOwner(call.process)
+	if !found {
+		return "", runs.ToolResultCommitted{}, fmt.Errorf("execution: tool result has no owner for %s", call.process)
+	}
 	start, presentation, err := i.settledStart(call, member)
 	if err != nil {
-		return runs.ExecutorMember{}, runs.ToolResultCommitted{}, err
+		return "", runs.ToolResultCommitted{}, err
 	}
 	if presentation == nil {
 		result, err := toolset.Present(start.Tool.Ref, entry.Result.Output)
 		if err != nil {
-			return runs.ExecutorMember{}, runs.ToolResultCommitted{}, err
+			return "", runs.ToolResultCommitted{}, err
 		}
 		presentation = &runs.ToolPresentation{Result: result}
 	}
@@ -155,9 +159,9 @@ func (i *interactionSession) toolResult(call settledCall) (runs.ExecutorMember, 
 	}
 	encoded, err := json.Marshal(entry, json.Deterministic(true))
 	if err != nil {
-		return runs.ExecutorMember{}, runs.ToolResultCommitted{}, fmt.Errorf("execution: encode tool result: %w", err)
+		return "", runs.ToolResultCommitted{}, fmt.Errorf("execution: encode tool result: %w", err)
 	}
-	return member, runs.ToolResultCommitted{
+	return member.String(), runs.ToolResultCommitted{
 		Start:        start,
 		Presentation: published,
 		Publication:  runs.ResultPublication{Digest: scoperun.ComputeDigest(encoded), ModelResult: entry.Result.Clone()},
@@ -166,7 +170,7 @@ func (i *interactionSession) toolResult(call settledCall) (runs.ExecutorMember, 
 
 // settledStart finds how a settled call entered the product: as it started or,
 // for a proposal nothing started, as the captured offer names it.
-func (i *interactionSession) settledStart(call settledCall, member runs.ExecutorMember) (runs.ToolCallStarted, *runs.ToolPresentation, error) {
+func (i *interactionSession) settledStart(call settledCall, member scoperun.ProcessID) (runs.ToolCallStarted, *runs.ToolPresentation, error) {
 	if call.delegate != nil {
 		return call.delegate.toolStart(), nil, nil
 	}
@@ -178,7 +182,7 @@ func (i *interactionSession) settledStart(call settledCall, member runs.Executor
 	metadata, started := i.state.toolMetadata[identity.String()]
 	i.state.mu.Unlock()
 	if started {
-		if metadata.MemberID != member.MemberID || metadata.ProcessID != call.process {
+		if metadata.MemberID != member.String() || metadata.ProcessID != call.process {
 			return runs.ToolCallStarted{}, nil, errors.New("execution: result metadata belongs to another member")
 		}
 		return metadata.Start, metadata.presentation, nil
@@ -196,7 +200,7 @@ func (i *interactionSession) settledStart(call settledCall, member runs.Executor
 		return runs.ToolCallStarted{}, nil, err
 	}
 	group := tool.GroupRoot
-	if member.Child() {
+	if member != i.rootID {
 		group = tool.GroupDelegated
 	}
 	for offered, observed := range deployments.toolGroups[group].observed {

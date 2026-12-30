@@ -42,7 +42,6 @@ if (import.meta.main) {
   const node = await stageDevelopmentNode({
     os: process.platform,
     arch: process.arch === "x64" ? "amd64" : process.arch,
-    offline: true,
   });
   execFileSync(
     node,

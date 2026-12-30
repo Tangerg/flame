@@ -12,6 +12,8 @@ import {
   plans,
   teams,
   samples,
+  coverage,
+  reference,
   calendar,
   signed,
   inspection,
@@ -86,6 +88,8 @@ const examples: Record<string, string> = {
   plans,
   teams,
   samples,
+  coverage,
+  reference,
   calendar,
   signed,
   inspection,
@@ -100,6 +104,10 @@ const examples: Record<string, string> = {
   "invalid-reset": "root = Text(resetDraft())",
   "invalid-track":
     'root = Slider("Coincident", -1, 1, $/draft/x, steps=2, diagram=drawing, handle={axis:"x",start:40,end:40,y:10})\n$/draft/x = 0\ndrawing = Diagram("Coincident",80,20,[{kind:"point",x:40,y:10}])',
+  "invalid-reference":
+    'root = Plot("Both choices","time",[{kind:"line",field:"cost",label:"Cost"}],$/data/items,referenceX=0,selection={field:"time",value:$/draft/time})\n$/data/items = [{time:0,cost:10}]\n$/draft/time = 0',
+  "invalid-width":
+    'root = Metric("Total",aggregate(records($/data/items,["name","kg"]),"sum","kg"),"kg")\n$/data/items = [["A",10],["B"]]',
   "invalid-rows": 'root = DataTable("Values",[{field:"v",label:"Value"}],[{v:1}, 2])',
   "invalid-calculation":
     'root = DataTable("Prices", [{field:"price",label:"Price"}], derive($/data/rows,"price","add",{field:"price"},1))\n$/data/rows = [{price:12}]',

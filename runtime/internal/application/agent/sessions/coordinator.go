@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/dependency"
 	"github.com/Tangerg/flame/runtime/internal/domain/project"
@@ -39,18 +38,8 @@ type modelAdmitter interface {
 	AdmitSelection(ctx context.Context, selection flamemodel.Selection) error
 }
 
-type InterruptStore interface {
-	List(ctx context.Context, sessionID identity.SessionID) ([]runs.Pending, error)
-	Get(ctx context.Context, runID identity.RunID) (runs.Pending, bool, error)
-}
-
 type planBoundaries interface {
 	Boundary(ctx context.Context, runID identity.RunID) (plan.Document, bool, error)
-}
-
-type RunStore interface {
-	runs.ToolResultPublications
-	runReader
 }
 
 type WriteSets interface {
@@ -58,23 +47,19 @@ type WriteSets interface {
 	ApplyRollback(ctx context.Context, rollback RollbackPlan) error
 	ApplyRestore(ctx context.Context, restore RestorePlan) (Info, error)
 	ApplyDelete(ctx context.Context, deletion DeletePlan) error
-	ApplyTerminal(ctx context.Context, terminal TerminalPlan) error
-}
-
-type SnapshotReader interface {
-	ReadSnapshot(ctx context.Context, sessionID identity.SessionID) (Snapshot, error)
 }
 
 type sessionSnapshots interface {
-	SnapshotReader
 	ReadExport(context.Context, identity.SessionID, string) (ExportSnapshot, error)
 	CheckIdentities(context.Context, HistorySnapshot) error
+	ReadHistoryIndex(context.Context, identity.SessionID, HistoryScope) (HistoryIndex, error)
 	ReadForkMaterial(ctx context.Context, sessionID identity.SessionID) (ForkMaterial, error)
 }
 
 type MaterialReader interface {
 	ReadInfo(context.Context, identity.SessionID) (Info, error)
-	ReadInputs(context.Context, InputQuery) ([]InputRecord, error)
+	ReadInput(context.Context, identity.SessionID, string, identity.ItemID) (InputRecord, error)
+	UnappliedInputs(context.Context, identity.SessionID, []identity.RunID) ([]InputRecord, error)
 }
 
 type transientState interface {
@@ -134,21 +119,15 @@ type resourceRetirements interface {
 	Complete(context.Context, ResourceRetirement) error
 }
 
-type executionReleaser interface {
-	Release(ctx context.Context, ref runs.ExecutorRef) error
-}
-
 type Coordinator struct {
 	sessions              Store
 	transcript            transcriptItems
-	interrupts            InterruptStore
-	runs                  RunStore
+	runs                  runReader
 	plan                  PlanServices
 	snapshots             sessionSnapshots
 	material              MaterialReader
 	writes                WriteSets
 	transientState        transientState
-	executionReleaser     executionReleaser
 	paths                 workspaceResolver
 	projects              projectReader
 	models                modelAdmitter
@@ -166,21 +145,17 @@ type Coordinator struct {
 	rollbackReceipts RollbackReceiptEncoder
 	now              func() time.Time
 	newID            func() identity.SessionID
-	newRunID         func() identity.RunID
-	newItemID        func() identity.ItemID
 }
 
 type Dependencies struct {
 	Sessions              Store
 	Transcript            transcriptItems
-	Interrupts            InterruptStore
-	Runs                  RunStore
+	Runs                  runReader
 	Plan                  PlanServices
 	Snapshots             sessionSnapshots
 	Material              MaterialReader
 	Writes                WriteSets
 	TransientState        transientState
-	ExecutionReleaser     executionReleaser
 	Paths                 workspaceResolver
 	Projects              projectReader
 	Models                modelAdmitter
@@ -195,8 +170,6 @@ type Dependencies struct {
 	RollbackReceipts      RollbackReceiptEncoder
 	Now                   func() time.Time
 	NewID                 func() identity.SessionID
-	NewRunID              func() identity.RunID
-	NewItemID             func() identity.ItemID
 }
 
 func New(deps Dependencies) (*Coordinator, error) {
@@ -208,13 +181,11 @@ func New(deps Dependencies) (*Coordinator, error) {
 		"goal mutation guard":      deps.Goals,
 		"workspace mutations":      deps.Mutations,
 		"session resource retirer": deps.Retirer,
-		"interrupt store":          deps.Interrupts,
 		"run store":                deps.Runs,
 		"snapshot reader":          deps.Snapshots,
 		"session views":            deps.Material,
 		"write sets":               deps.Writes,
 		"session transient state":  deps.TransientState,
-		"execution releaser":       deps.ExecutionReleaser,
 		"workspace resolver":       deps.Paths,
 		"project reader":           deps.Projects,
 		"model admitter":           deps.Models,
@@ -223,8 +194,6 @@ func New(deps Dependencies) (*Coordinator, error) {
 		"sandbox discarder":        deps.Sandbox,
 		"clock":                    deps.Now,
 		"session id generator":     deps.NewID,
-		"run id generator":         deps.NewRunID,
-		"item id generator":        deps.NewItemID,
 		"invalidations":            deps.Invalidations,
 		"rollback receipt encoder": deps.RollbackReceipts,
 	}); err != nil {
@@ -236,14 +205,12 @@ func New(deps Dependencies) (*Coordinator, error) {
 	return &Coordinator{
 		sessions:              deps.Sessions,
 		transcript:            deps.Transcript,
-		interrupts:            deps.Interrupts,
 		runs:                  deps.Runs,
 		plan:                  deps.Plan,
 		snapshots:             deps.Snapshots,
 		material:              deps.Material,
 		writes:                deps.Writes,
 		transientState:        deps.TransientState,
-		executionReleaser:     deps.ExecutionReleaser,
 		paths:                 deps.Paths,
 		projects:              deps.Projects,
 		models:                deps.Models,
@@ -259,7 +226,5 @@ func New(deps Dependencies) (*Coordinator, error) {
 		rollbackReceipts:      deps.RollbackReceipts,
 		now:                   deps.Now,
 		newID:                 deps.NewID,
-		newRunID:              deps.NewRunID,
-		newItemID:             deps.NewItemID,
 	}, nil
 }

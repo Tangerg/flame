@@ -14,7 +14,6 @@ import (
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	"github.com/Tangerg/flame/sdk/go/plugin/process"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
-	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 	frame "github.com/Tangerg/frame/sdk/go"
 )
 
@@ -70,37 +69,35 @@ func ServeIsolation(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	db, err := framesqlite.OpenSchema(ctx, filepath.Join(os.Getenv(process.DataVariable), "isolation.db"), []string{
-		pluginstorage.CommandsSchema,
-		`CREATE TABLE IF NOT EXISTS probe (id INTEGER PRIMARY KEY CHECK(id=1), revision INTEGER NOT NULL)`,
-		`INSERT INTO probe(id,revision) VALUES(1,0) ON CONFLICT(id) DO NOTHING`,
-	})
-	if err != nil {
-		return err
-	}
-	defer db.Close()
-	write, err := methods.Write.ImplementInvocation(func(ctx context.Context, command frame.Invocation, input IsolationWrite) (int, error) {
-		revision, err := pluginstorage.Invoke(ctx, db, command, nil, func(ctx context.Context) (pluginstorage.CommandPlan[int], error) {
-			var revision int
-			if err := db.Executor(ctx).QueryRowContext(ctx, `SELECT revision FROM probe WHERE id=1`).Scan(&revision); err != nil {
-				return pluginstorage.CommandPlan[int]{}, err
-			}
-			return pluginstorage.NewCommandPlan(revision+1, func(ctx context.Context) error {
-				_, err := db.Executor(ctx).ExecContext(ctx, `UPDATE probe SET revision=? WHERE id=1`, revision+1)
-				return err
-			})
-		})
-		if err == nil && input.LoseReply {
-			os.Exit(24)
-		}
-		return revision, err
-	})
-	if err != nil {
-		return err
-	}
 	return backend.Serve(ctx, backend.Unit{
 		Contributions: map[string]*plugincontract.Capability{IsolationExport: contract},
-		Prepare: func(_ context.Context, setup backend.Setup) (backend.Prepared, error) {
+		Prepare: func(ctx context.Context, setup backend.Setup) (backend.Prepared, error) {
+			db, err := pluginstorage.Open(ctx, setup, filepath.Join(os.Getenv(process.DataVariable), "isolation.db"),
+				`CREATE TABLE IF NOT EXISTS probe (id INTEGER PRIMARY KEY CHECK(id=1), revision INTEGER NOT NULL)`,
+				`INSERT INTO probe(id,revision) VALUES(1,0) ON CONFLICT(id) DO NOTHING`,
+			)
+			if err != nil {
+				return backend.Prepared{}, err
+			}
+			write, err := methods.Write.ImplementInvocation(func(ctx context.Context, command frame.Invocation, input IsolationWrite) (int, error) {
+				revision, err := pluginstorage.Invoke(ctx, db, command, nil, func(ctx context.Context) (pluginstorage.CommandPlan[int], error) {
+					var revision int
+					if err := db.Executor(ctx).QueryRowContext(ctx, `SELECT revision FROM probe WHERE id=1`).Scan(&revision); err != nil {
+						return pluginstorage.CommandPlan[int]{}, err
+					}
+					return pluginstorage.NewCommandPlan(revision+1, func(ctx context.Context) error {
+						_, err := db.Executor(ctx).ExecContext(ctx, `UPDATE probe SET revision=? WHERE id=1`, revision+1)
+						return err
+					})
+				})
+				if err == nil && input.LoseReply {
+					os.Exit(24)
+				}
+				return revision, err
+			})
+			if err != nil {
+				return backend.Prepared{}, err
+			}
 			hosted := setup.Runtime != nil || setup.Host.Valid()
 			inspect, err := methods.Inspect.ImplementQuery(func(ctx context.Context, probe IsolationProbe) (IsolationResult, error) {
 				result := inspectIsolation(ctx, probe)

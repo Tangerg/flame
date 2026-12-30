@@ -19,8 +19,9 @@ func (s *segmentPump) fail(err error) {
 
 func (s *segmentPump) finish() {
 	<-s.owner.activation.done
-	s.owner.observation.Lock()
-	defer s.owner.observation.Unlock()
+	if err := s.owner.activation.err; err != nil {
+		s.routes.abortUnfinished(err)
+	}
 	// Deferred so a terminal projection that cannot complete still ends the Segment
 	// for callers waiting on the owner.
 	defer s.finishBoundary()
@@ -28,19 +29,13 @@ func (s *segmentPump) finish() {
 	for _, route := range s.routes.byMember {
 		s.segments.publications.previews.discard(s.spec.SessionID, route.runID)
 	}
-	for memberID, managed := range s.childStarts {
-		if !managed.outcome.Valid() {
-			s.abortPreparedChildStart(managed.prepared)
-		}
-		delete(s.childStarts, memberID)
-	}
-	if !s.routes.root.boundary.closed() {
+	if s.routes.root.boundary == nil {
 		s.synthesizeUnfinished()
 	}
 }
 
 func (s *segmentPump) releaseExecutorTree() {
-	if s.routes.root.boundary != boundaryParked {
+	if !s.routes.root.parked() {
 		s.tearDownExecutor()
 	}
 }
@@ -60,7 +55,7 @@ func (s *segmentPump) synthesizeUnfinished() {
 			childrenClosed = s.synthesizeRoute(ctx, route) && childrenClosed
 		}
 	}
-	if childrenClosed && !s.routes.root.boundary.closed() {
+	if childrenClosed && s.routes.root.boundary == nil {
 		s.synthesizeRoute(ctx, s.routes.root)
 	}
 }
@@ -109,25 +104,18 @@ func (s *segmentPump) finishBoundary() {
 // Maintenance runs while admission still holds the Session and working tree so a
 // following Run cannot write into this Run's snapshot.
 func (s *segmentPump) settleMaintenanceFence() {
-	boundary := s.routes.root.boundary
-	if boundary != boundaryParked {
+	root := s.routes.root
+	if !root.parked() {
 		s.owner.cancel()
 	}
-	if !boundary.closed() {
+	if root.boundary == nil {
 		s.segments.admission.ReportUnsettled()
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(s.ownerCtx), runCleanupTimeout)
 	defer cancel()
 	finish := Finish{SessionID: s.spec.SessionID, RunID: s.spec.RunID, Workspace: s.spec.Workspace}
-	if boundary != boundaryParked {
-		terminal := s.owner.terminalRun(s.spec.RunID)
-		if terminal == nil {
-			recordRunCleanupError(ctx, fmt.Errorf("runs: finished root run %q has no committed outcome", s.spec.RunID))
-			return
-		}
-		finish.ending, _ = terminal.Ending()
-	}
+	finish.ending, _ = root.boundary.Ending()
 	if err := s.segments.finalizer.Finish(ctx, finish); err != nil {
 		recordRunCleanupError(ctx, err)
 	}

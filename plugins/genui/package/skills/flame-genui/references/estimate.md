@@ -1,6 +1,6 @@
 # Adjust an estimate
 
-Lead with the quantity being estimated. Pair a result with its unit.
+Lead with the estimate. Include its unit when known.
 Put assumptions beside the input that changes them. Use a stepper for
 whole counts and a slider for exploring a bounded interval.
 
@@ -74,5 +74,4 @@ dateIsBefore(a,b)
 dateIsBeforeOrEqual(a,b)
 daysBetween(a,b)
 addDays(date,days)
-aggregate(items,op,field?,weightField?) op="count"|"sum"|"avg"|"min"|"max"
 adjustValue(path,delta,min?,max?) action

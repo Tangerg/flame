@@ -42,20 +42,32 @@ test("parallel Node staging publishes only a verified executable", async (t) => 
   await mkdir(join(root, "tooling"));
   const module = join(root, "tooling/node-companion.mjs");
   await cp(new URL("./node-companion.mjs", import.meta.url), module);
-  const { stageNode } = await import(pathToFileURL(module));
+  const { prepareNodeArchive, stageNode, stageDevelopmentNode } = await import(
+    pathToFileURL(module)
+  );
   const options = {
     os: "linux",
     arch: "amd64",
     output: join(root, "out"),
-    cache: join(root, "cache"),
   };
-  await mkdir(options.cache);
-  await writeFile(join(options.cache, archive), bytes.subarray(0, 3));
+  const cache = join(root, "out/node-artifacts");
+  await mkdir(cache, { recursive: true });
+  await writeFile(join(cache, archive), bytes.subarray(0, 3));
   await assert.rejects(stageNode({ ...options, offline: true }), /checksum/);
   t.mock.method(globalThis, "fetch", async () => new Response(bytes));
   const [a, b] = await Promise.all([stageNode(options), stageNode(options)]);
   assert.equal(a, b);
   assert.deepEqual(await readFile(a), payload);
+  const host = { os: "linux", arch: "amd64" };
+  await stageDevelopmentNode(host);
+  await rm(join(cache, archive));
+  await prepareNodeArchive(host);
+  const fresh = await stageNode({
+    ...options,
+    output: join(root, "fresh"),
+    offline: true,
+  });
+  assert.deepEqual(await readFile(fresh), payload);
   await chmod(a, 0o644);
   await assert.rejects(stageNode(options), /regular executable/);
   await rm(a);

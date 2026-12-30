@@ -9,11 +9,11 @@ import (
 	"io"
 	"net"
 	"os"
-	"path/filepath"
 	"sync"
 	"testing"
 
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
+	"github.com/Tangerg/flame/sdk/go/plugin/backendtest"
 )
 
 func openTestStore(t *testing.T, directory string) *store {
@@ -21,15 +21,11 @@ func openTestStore(t *testing.T, directory string) *store {
 	if err := os.MkdirAll(directory, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	store, err := openStore(t.Context(), filepath.Join(directory, "fixture.db"))
+	setup, _ := backendtest.NewSetup(t)
+	store, err := openStore(t.Context(), setup, directory)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() {
-		if err := store.Close(); err != nil {
-			t.Error(err)
-		}
-	})
 	return store
 }
 

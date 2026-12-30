@@ -6,6 +6,7 @@ import {
   handoffFocus,
   LiteralBlock,
   Notice,
+  DecisionBar,
   RequestCard,
 } from "@flame/ui";
 import { filesNamed, ownTitle } from "./activity";
@@ -139,7 +140,7 @@ export function PermissionCard({
       question={question}
       note={others > 0 ? t("ask.others", { count: others }) : undefined}
       answers={answers.map((option, index) => (
-        <RequestCard.Action
+        <DecisionBar.Action
           key={option.id}
           variant={
             index === answers.length - 1 && option.kind.startsWith("allow")
@@ -154,7 +155,7 @@ export function PermissionCard({
           }}
         >
           {nameOf(option, t)}
-        </RequestCard.Action>
+        </DecisionBar.Action>
       ))}
     >
       {truncated && <Notice status="warning">{t("ask.truncated")}</Notice>}

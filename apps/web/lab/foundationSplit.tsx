@@ -1,6 +1,8 @@
 import * as stylex from "@stylexjs/stylex";
-import { SplitView, TextArea, type SplitSelection } from "@flame/ui";
+import { Button, PaneSplit, SplitView, TextArea, type SplitSelection } from "@flame/ui";
+import { space } from "@flame/ui/tokens.stylex";
 import { useState } from "react";
+import { RecordPanelExample } from "./foundationHistory";
 import { foundationMessages } from "./foundationMessages";
 import { foundationViews as views } from "./foundationVariants";
 import type { LabExampleProps } from "./story";
@@ -8,7 +10,66 @@ import type { LabExampleProps } from "./story";
 const styles = stylex.create({
   frame: { display: "flex", width: "100%", height: "min(22rem,75dvh)" },
   editor: { flex: 1, minHeight: 0, resize: "none" },
+  pair: {
+    display: "flex",
+    width: "100%",
+    flexDirection: "column",
+    alignItems: "flex-start",
+    gap: space.s2,
+    height: "min(20rem, 84dvh)",
+  },
+  note: {
+    display: "flex",
+    height: "100%",
+    flexDirection: "column",
+    gap: space.s2,
+    padding: space.s2,
+    overflowWrap: "anywhere",
+  },
 });
+
+export function PaneSplitExample({ locale, variant, observe }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const withRecords = variant === views.withRecords.id;
+  const [open, setOpen] = useState(variant !== views.collapsed.id);
+  const [first = "", second = ""] = copy.readerJournal.split("\n\n");
+  const editor = (label: string, text: string) => (
+    <label {...stylex.props(styles.note)}>
+      {label}
+      <TextArea defaultValue={text} fullWidth rows={3} {...stylex.props(styles.editor)} />
+    </label>
+  );
+  return (
+    <div {...stylex.props(styles.pair)}>
+      <Button
+        size="sm"
+        variant="tertiary"
+        aria-expanded={open}
+        onClick={() => {
+          setOpen(!open);
+          observe("expanded", !open);
+        }}
+      >
+        {open ? copy.paneHide : copy.paneShow}
+      </Button>
+      <PaneSplit
+        resizeLabel={copy.paneResize}
+        onLayoutCommit={({ ferry }) => observe("firstPanePercent", ferry)}
+      >
+        <PaneSplit.Pane id="ferry" minSize={92}>
+          {withRecords ? (
+            <RecordPanelExample locale={locale} variant={views.eventList.id} observe={observe} />
+          ) : (
+            editor(copy.bankFerry, first)
+          )}
+        </PaneSplit.Pane>
+        <PaneSplit.Pane id="pier" minSize={92} defaultSize="40%" collapsed={!open}>
+          {withRecords ? editor(copy.note, "") : editor(copy.bankPier, second)}
+        </PaneSplit.Pane>
+      </PaneSplit>
+    </div>
+  );
+}
 
 export function SplitViewExample({ locale, variant, observe }: LabExampleProps) {
   const copy = foundationMessages[locale];

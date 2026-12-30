@@ -14,6 +14,7 @@ import {
   Facts,
   formatDuration,
   formatMoment,
+  RecordTime,
   Metadata,
   Notice,
   PanelHeader,
@@ -111,9 +112,7 @@ function PendingRequest({
           </bdi>
         }
         status={status && <RecordMeta>{status}</RecordMeta>}
-        time={
-          <time dateTime={createdAt}>{formatMoment(locale, createdAt)}</time>
-        }
+        time={<RecordTime at={createdAt} locale={locale} />}
         description={
           <>
             <bdi>{session}</bdi>
@@ -263,7 +262,7 @@ export function WorkspaceInbox(props: InboxProps) {
                     )}
                   </RecordMeta>
                 }
-                time={<time dateTime={at}>{formatMoment(locale, at)}</time>}
+                time={<RecordTime at={at} locale={locale} />}
                 description={issueDescription(t, outcome)}
               />
             ))}

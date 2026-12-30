@@ -1,6 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { Group, Panel } from "react-resizable-panels";
-import { Button, Tooltip, type ViewTab } from "@flame/ui";
+import { Button, PaneSplit, Tooltip, type ViewTab } from "@flame/ui";
 import { PanelHost } from "@flame/ui/panel";
 import { useFolderName } from "./startingPlace";
 import { useWorkspace } from "@/features/workspace/public/workspace";
@@ -24,7 +23,6 @@ import {
   AgentContentCard,
   AgentContextDock,
   AgentDockRow,
-  AgentDockSeparator,
   AgentDockToggle,
 } from "@/ui/agent/index";
 import { useActiveSessionId, useConversationKey } from "@/features/agent/public/session";
@@ -92,14 +90,6 @@ export interface ChatPanelHandle {
 interface Props {
   ref?: Ref<ChatPanelHandle>;
 }
-
-const PANEL_SIZES = {
-  main: { conversation: { minSize: 0, maxSize: 0 }, dock: { minSize: "100%" } },
-  closed: {
-    conversation: { minSize: CONVERSATION_READING_MIN_PX },
-    dock: { minSize: 0, maxSize: 0 },
-  },
-} as const;
 
 const styles = stylex.create({
   pathHint: { wordBreak: "normal", overflowWrap: "anywhere" },
@@ -225,7 +215,6 @@ export function ChatPanel({ ref }: Props) {
   const dock = useWorkspaceDock();
   const views = useExtensionPoint(WORKSPACE_VIEW);
   const { layout: dockLayout, save: saveDockLayout } = useDockLayout();
-  const [initialDockLayout] = useState(() => dockLayout ?? undefined);
   const [settingsTitleSlot, setSettingsTitleSlot] = useState<HTMLDivElement | null>(null);
   const activeSessionId = useActiveSessionId();
   const conversationKey = useConversationKey();
@@ -257,7 +246,6 @@ export function ChatPanel({ ref }: Props) {
     presentation,
     presentedViewId,
     panelLayout,
-    resizable,
     dockHeaderShown,
     dockControlShown,
     dockTabValue,
@@ -330,13 +318,6 @@ export function ChatPanel({ ref }: Props) {
     };
   const panelTitle = (id: string) => describePanel(id).label;
   const dockTabs = useDockTabs(dock.tabs, viewsById, dock.fileReaders, describePanel);
-  const panelSizes =
-    panelLayout === "dock" && dockAvailable
-      ? { conversation: PANEL_SIZES.closed.conversation, dock: { minSize: dockAllocation } }
-      : panelLayout === "main"
-        ? PANEL_SIZES.main
-        : PANEL_SIZES.closed;
-
   return (
     <AgentContentCard
       label={t("shell.region.workspace")}
@@ -366,9 +347,10 @@ export function ChatPanel({ ref }: Props) {
             open={dockVisible || dockFills}
             presentation={presentation}
           >
-            <Group
-              orientation="horizontal"
-              defaultLayout={initialDockLayout}
+            <PaneSplit
+              resizeLabel={t("dock.action.resize")}
+              handleClassName="agent-pane-resizer"
+              defaultLayout={dockLayout}
               onLayoutChange={({ conversation = 0, dock = 0 }) => {
                 // Retain usable reading widths relative to the group, even if the sidebar moves.
                 if (conversation === 0) return;
@@ -378,12 +360,13 @@ export function ChatPanel({ ref }: Props) {
                 );
                 if (dock > 0) dockRef.current?.style.setProperty("--dock-open-width", `${dock}cqi`);
               }}
-              onLayoutChanged={(layout, meta) => {
-                if (meta.isUserInteraction) saveDockLayout(meta.requestedLayout ?? layout);
-              }}
-              style={{ flex: 1, width: "100%", minHeight: 0, containerType: "inline-size" }}
+              onLayoutCommit={saveDockLayout}
             >
-              <Panel id="conversation" {...panelSizes.conversation} style={{ overflow: "clip" }}>
+              <PaneSplit.Pane
+                id="conversation"
+                minSize={CONVERSATION_READING_MIN_PX}
+                collapsed={panelLayout === "main"}
+              >
                 <ConversationPane
                   ref={conversationRef}
                   hidden={presentation === "main"}
@@ -393,13 +376,12 @@ export function ChatPanel({ ref }: Props) {
                   runtime={runtime}
                   sessionId={activeSessionId}
                 />
-              </Panel>
-              {resizable && <AgentDockSeparator label={t("dock.action.resize")} />}
-              <Panel
+              </PaneSplit.Pane>
+              <PaneSplit.Pane
                 id="dock"
                 defaultSize={DOCK_DEFAULT_PX}
-                style={{ overflow: "clip" }}
-                {...panelSizes.dock}
+                minSize={panelLayout === "main" ? "100%" : (dockAllocation ?? 0)}
+                collapsed={panelLayout === "closed"}
               >
                 {viewsReady && (
                   <Fragment key={conversationKey}>
@@ -409,7 +391,6 @@ export function ChatPanel({ ref }: Props) {
                         if (id !== null) workspaceAccess.navigation.selectDockView(id);
                       }}
                       ref={dockRef}
-                      inert={panelLayout === "closed"}
                       {...(presentation === "main" && !dockFills
                         ? { role: "presentation" }
                         : {
@@ -459,8 +440,8 @@ export function ChatPanel({ ref }: Props) {
                     </AgentContextDock>
                   </Fragment>
                 )}
-              </Panel>
-            </Group>
+              </PaneSplit.Pane>
+            </PaneSplit>
             {dockControlShown && (
               <div className="agent-dock-control">
                 {activeSessionId && <TaskOverview ref={taskOverview} />}

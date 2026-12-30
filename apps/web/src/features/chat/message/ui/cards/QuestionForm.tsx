@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { useId, useState } from "react";
 import type { Field, Value } from "@flame/runtime-client/wire";
-import { ChoiceList, isImeKey, RequestCard, vocab } from "@flame/ui";
+import { ChoiceList, DecisionBar, isImeKey, RequestCard, vocab } from "@flame/ui";
 import { type as typeStep } from "@flame/ui/tokens.stylex";
 import {
   choiceWords,
@@ -72,30 +72,30 @@ export function QuestionForm({ request, asker, note, handle }: RequestFormProps<
       }}
       answers={
         <>
-          <RequestCard.Action
+          <DecisionBar.Action
             variant="ghost"
             disabled={isHeld}
             onClick={() => submit(questionAnswer(emptyQuestionDraft(fields)))}
           >
             {t("question.action.decline")}
-          </RequestCard.Action>
+          </DecisionBar.Action>
           {fields.length > 1 && (
-            <RequestCard.Action
+            <DecisionBar.Action
               variant="ghost"
               disabled={isHeld}
               onClick={() => goOn(draft.with(index, {}))}
             >
               {t(last ? "question.action.skipSubmit" : "question.action.skip")}
-            </RequestCard.Action>
+            </DecisionBar.Action>
           )}
-          <RequestCard.Action
+          <DecisionBar.Action
             variant="primary"
             disabled={!canGoOn}
             aria-describedby={unanswered > 0 ? unansweredId : undefined}
             onClick={() => goOn(draft)}
           >
             {t(last ? "question.action.submit" : "question.action.advance")}
-          </RequestCard.Action>
+          </DecisionBar.Action>
         </>
       }
     >

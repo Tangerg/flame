@@ -59,6 +59,19 @@ export function formatClock(
   return d ? dateTime(locale, d, clockOf(precision)) : "";
 }
 
+export function formatFullMoment(
+  locale: string,
+  date: Date,
+  precision: ClockPrecision,
+) {
+  return dateTime(locale, date, {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    ...clockOf(precision === "minute" ? "second" : precision),
+  });
+}
+
 /** When something happens: the time, and its date unless that is today. */
 export function formatMoment(
   locale: string,

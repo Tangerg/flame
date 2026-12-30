@@ -4,7 +4,7 @@ import {
   createFunctionImplementation,
 } from "@a2ui/web_core";
 import { DynamicNumberSchema, DynamicValueSchema } from "@a2ui/web_core/v1_0";
-import { isJSONObject } from "@frame/sdk/json";
+import { isJSONObject, isJSONNumber } from "@frame/sdk/json";
 import type { Decimal } from "decimal.js";
 import { z } from "zod3";
 import { limits, validateContentCapacity } from "./capacity.ts";
@@ -38,7 +38,7 @@ function projected<T extends object>(row: T, inputs: readonly object[]) {
 const reduction = z
   .object({
     items: DynamicValueSchema.nullable(),
-    op: z.enum(["count", "sum", "avg", "min", "max"]),
+    op: z.enum(["count", "observed", "sum", "avg", "min", "max"]),
     field: fieldPath.optional(),
     weightField: fieldPath.optional(),
   })
@@ -66,6 +66,10 @@ function summarize({
     const factor =
       typeof weight === "boolean" ? Number(weight) : numeric(weight);
     if (amount === undefined || factor === undefined) continue;
+    if (op === "observed") {
+      count++;
+      continue;
+    }
     const term = Estimate.mul(amount, factor);
     if (!total) {
       total = term;
@@ -78,7 +82,7 @@ function summarize({
     }
     if (op === "avg") weights = weights.plus(factor);
   }
-  if (op === "count") return count;
+  if (op === "count" || op === "observed") return count;
   if (!total || (op === "avg" && weights.isZero())) return null;
   return projectEstimate(op === "avg" ? total.div(weights) : total);
 }
@@ -88,7 +92,7 @@ export const aggregate = createFunctionImplementation(
     name: "aggregate",
     returnType: "any",
     description:
-      "Reduce items by row-relative field. Count truthy fields or multiply numeric values by weightField. Booleans count as 1 or 0.",
+      "Count rows or truthy fields with count. Use observed to count usable measures including zeros. Booleans are 1 or 0. weightField multiplies measures.",
     schema: reduction,
   },
   summarize,
@@ -104,6 +108,57 @@ function result<T>(rows: T[]) {
   return rows;
 }
 
+const fieldName = fieldPath.refine((name) =>
+  /^[a-zA-Z_][a-zA-Z_0-9]*$/.test(name),
+);
+const columns = z
+  .array(fieldName)
+  .min(1)
+  .max(limits.columns)
+  .refine(
+    (fields) => new Set(fields).size === fields.length,
+    "Column names must be unique.",
+  );
+
+export const records = createFunctionImplementation(
+  {
+    name: "records",
+    returnType: "any",
+    description:
+      "Give a rectangular array of scalar rows unique column names. Use null for a missing cell.",
+    schema: z
+      .object({ items: reduction.shape.items, fields: columns })
+      .strict(),
+  },
+  ({ items, fields }) => {
+    if (!Array.isArray(items)) return null;
+    return result(
+      items.map((row) => {
+        if (
+          !Array.isArray(row) ||
+          row.length !== fields.length ||
+          !row.every(
+            (cell) =>
+              cell === null ||
+              typeof cell === "string" ||
+              typeof cell === "boolean" ||
+              isJSONNumber(cell),
+          )
+        ) {
+          throw new A2uiExpressionError(
+            "records requires one scalar cell per column on every row",
+            "records",
+          );
+        }
+        return projected(
+          Object.fromEntries(fields.map((field, i) => [field, row[i]])),
+          [row],
+        );
+      }),
+    );
+  },
+);
+
 export const derive = createFunctionImplementation(
   {
     name: "derive",
@@ -113,7 +168,7 @@ export const derive = createFunctionImplementation(
     schema: z
       .object({
         items: reduction.shape.items,
-        name: fieldPath.refine((name) => /^[a-zA-Z_][a-zA-Z_0-9]*$/.test(name)),
+        name: fieldName,
         op: z.enum([...arithmeticOperator.options, ...unaryOperator.options]),
         a: rowOperand,
         b: rowOperand.optional(),
@@ -204,6 +259,45 @@ export const groupBy = createFunctionImplementation(
   },
 );
 
+function validLength(length: number) {
+  return (
+    Number.isSafeInteger(length) &&
+    length > 0 &&
+    length <= MAX_DYNAMIC_CHILD_LIST_SIZE &&
+    1 + length * 2 <= limits.jsonNodes
+  );
+}
+
+export const angles = createFunctionImplementation(
+  {
+    name: "angles",
+    returnType: "any",
+    description:
+      "Divide one turn into count evenly spaced angles in degrees, starting at offset modulo 360. Each record has value. Excludes the repeated endpoint.",
+    schema: z
+      .object({
+        count: DynamicNumberSchema,
+        offset: DynamicNumberSchema.optional(),
+      })
+      .strict(),
+  },
+  ({ count, offset = 0 }) => {
+    if (
+      typeof count !== "number" ||
+      !validLength(count) ||
+      typeof offset !== "number" ||
+      !Number.isFinite(offset)
+    )
+      return null;
+    const start = offset % 360;
+    return result(
+      Array.from({ length: count }, (_, index) => ({
+        value: start + (360 * index) / count,
+      })),
+    );
+  },
+);
+
 export const sequence = createFunctionImplementation(
   {
     name: "sequence",
@@ -234,12 +328,7 @@ export const sequence = createFunctionImplementation(
     if (first === undefined || last === undefined || !stride) return null;
     const distance = last - first;
     const length = Math.floor(distance / stride) + 1;
-    if (
-      !Number.isSafeInteger(distance) ||
-      length < 1 ||
-      length > MAX_DYNAMIC_CHILD_LIST_SIZE ||
-      1 + length * 2 > limits.jsonNodes
-    ) {
+    if (!Number.isSafeInteger(distance) || !validLength(length)) {
       return null;
     }
     const rows = [];

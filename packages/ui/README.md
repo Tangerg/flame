@@ -157,6 +157,7 @@ promise settles.
 | Pick files or insert at an editor selection          | `InsertMenu` with `InsertMenu.Item`                                                                   |
 | Move between nearby commands with the arrow keys     | `ToolStrip` with `Action`, `Toggle` and `Link`                                                        | Names, icons, pressed states and any confirmation before enabling                       |
 | Choose a mode and confirm a change                   | `ModeMenu` with a `ToolButton` trigger                                                                | Applicable mode, choices, how to apply and what to announce                             |
+| Resize two adjacent work areas                       | `PaneSplit`                                                                                           | Two named panes, minimum widths, a resize label and optional layout storage             |
 | Work in two open views at once                       | `SplitView`                                                                                           | Ordered items, the active and companion values, controls and a pane per item            |
 | Switch between open views in a narrow space          | `ViewSwitcher` adds a menu of all views when the buttons no longer fit                                | Full names, optional status, active view, group and menu labels                         |
 | Show or reassign keyboard shortcuts                  | `ShortcutKeys` for one binding, `ShortcutList` for groups                                             | Key combinations, translated labels and a callback to resolve ownership                 |
@@ -164,6 +165,7 @@ promise settles.
 | Find an item                                         | `SearchList` in settings, `FilterBar` for panel controls or a standalone `SearchField`                | Controlled query, filtering and empty state                                             |
 | Choose from a catalog with details                   | `RankedCatalogPicker`                                                                                 | Items, recent IDs, details and applying a choice                                        |
 | Navigate matches straight from a search field        | `InlineAutocomplete`                                                                                  | Matching entries, the current destination and opening a result                          |
+| Suggest a completion while editing                   | `SuggestionPopup`                                                                                     | Input owner, candidate rows, highlighted index and insertion behavior                   |
 | Filter visible choices                               | `ChoiceField` with `search` and optional `multiple`                                                   | Options and the names of selections outside the results                                 |
 | Distinguish folders with matching names              | `FolderName`                                                                                          | A unique suffix from `workspaceLabels`                                                  |
 | Show a path in order                                 | `FilePath`                                                                                            | The exact path and where it appears                                                     |
@@ -197,6 +199,7 @@ promise settles.
 | Show a measured share                                | `Meter`                                                                                               | Measured value, positive range and handling of unavailable values                       |
 | Inspect a limited resource from a toolbar            | `CapacityButton`                                                                                      | Visibility, label, value, limit, locale and wording for exact amounts                   |
 | Show task completion                                 | `ProgressBar`                                                                                         | Completed work and total. Reserve `value={null}` for a running task of unknown duration |
+| Show a file transfer or a partial upload             | `TransferProgress`                                                                                    | Confirmed bytes, positive total, locale, label, amount wording and optional stop action |
 | Choose a step on an ordered path                     | `Flow`                                                                                                | Ordered labels and details, one-based selection and change handler                      |
 | Play a path or sweep through a range                 | `Playback` with one or more `Playback.Controls`                                                       | The current stop, the number of stops and a way to change the value                     |
 | Follow work through its steps                        | `Steps` or `StepSummary` when the list opens on demand                                                | Order, each step's status and that status in words                                      |
@@ -228,6 +231,8 @@ promise settles.
 | Show how things stand without leaving the page       | `Glance` with `GlanceSection` and `GlanceRow`                                                         | What each row says, where it leads and what can be done from it                         |
 | Follow a text that grows at its end                  | `ReadingList` with a `LatestButton`                                                                   | The lines, and whether the reader is at the end                                         |
 | Look back on what happened                           | `DaySections` with `RecordEntry` or `RecordDisclosure`                                                | The records in their order and how earlier ones are reached                             |
+| Read one item's activity                             | `EventHistory`                                                                                        | Events in reading order, each with optional text, a destination or expandable detail    |
+| Show when a record changed                           | `RecordTime`                                                                                          | An ISO timestamp, locale and the precision the reader needs                             |
 | Edit numbers by row and column                       | `NumberMatrix` with `useNumberMatrix`                                                                 | The initial values, names, label limits and where to apply the edit                     |
 | Expand a table while reading                         | `TableReader`                                                                                         | Table markup, source text, labels and navigation                                        |
 | Copy a reading with its context                      | `Readout`                                                                                             | Formatted figures, units, comparison or sentence parts                                  |
@@ -331,7 +336,8 @@ to the editor for review before saving it.
 `SegmentedControl` takes an array of `options` with a value, a short label
 and an optional `detail` such as a count. Give an option an `aria-label` when
 the count needs a name. Use `null` until a choice is made. A `selectedRef`
-follows the chosen button as the selection changes.
+follows the chosen button as the selection changes. Use `fullWidth` to
+share the available space after each option's label has room.
 
 `ChoiceField` gives a form's options one label and room for a hint or error.
 Use `multiple` for independent choices and supply `empty` when the set may
@@ -446,12 +452,16 @@ your own. The tray takes focus when a focused row leaves and yields it to
 `Item` or `Row` to return directly to the editor when the focused notice
 closes.
 
-Pass `AsyncContent` an `undefined` value until the first read completes. An
+Pass `AsyncContent` an `undefined` value until the first read completes. Set
+`loading` to the placeholder that fits the content, such as `SkeletonList` or
+`SkeletonText`. Use `null` for a secondary read that needs no placeholder. An
 empty list is a result. Render its empty state in the child function. Keep
 the last value during refresh so rows stay mounted and usable. On failure
 the notice shows the reason and a retry action. Its `staleTitle` tells readers
 when they are looking at earlier results. Omit the child function when the
-results live elsewhere in the same view.
+results live elsewhere in the same view. Set `failure.status` to `"warning"`
+when the rest of the view remains useful. Keep a failed read's notice and
+focused retry button mounted while its retry is pending.
 
 Use `SkeletonForm` for a labeled control or `variant="dialog"` for a single
 input followed by two actions. These follow control density, target size and
@@ -577,6 +587,13 @@ an alternative such as clearing the selection, or `onOpen` to ask in a
 dialog. Both run after the menu closes. The latter restores the opener
 first so a cancelled dialog can return there.
 
+Use `MenuActions` inside a `Dropdown.Menu` or `ContextMenu.Menu` when a command
+list has submenus or belongs to more than one trigger. Give each item a stable
+sibling ID and a label. Supply `onClick` for an immediate action, `onAfterClose`
+to take focus after dismissal, or `items` for a submenu. Conditional entries
+can be false or absent. A submenu with no visible entries disappears. Keep
+selection controls in `Dropdown.Section` and single row menus in `MoreMenu`.
+
 Use `InsertMenu` when a file picker and insertion actions share a trigger.
 Each `InsertMenu.Item` captures the destination at selection time. Return
 a function that inserts when the menu releases focus. Return false if the
@@ -623,9 +640,21 @@ offers the retry in its `Notice`.
 
 Use `SplitButton` for a usual action with alternatives. Supply `menu` for
 a short list of actions, or `picker` when choosing needs its own dialog.
-With no alternatives, only the main action appears. For paged searches,
-place the controls in the `footer` of `SearchOverlay`. Its `query.ref` can
-receive focus after changing pages.
+With no alternatives, only the main action appears. Set `pending` to `"primary"`
+or `"menu"` to mark the choice that is running and block both buttons. A menu
+returns focus to its trigger only if another control has not taken it. At the
+foot of a page set `menuPlacement` to `"top end"`. For paged searches, place
+the controls in the `footer` of `SearchOverlay`. Its `query.ref` can receive
+focus after changing pages.
+
+Use `SuggestionPopup` when typing inside an existing editor offers a
+completion. The editor owns the query, keyboard, composition and insertion.
+Pass the focused element as `owner`, and provide a unique DOM id for each
+option. Keep `selectedIndex` in sync with `onHighlight`. The popup keeps
+the active result visible and exposes it to assistive technology.
+Pass an existing `listbox` only when the editor already creates one.
+For rich text, `tokenLength` aligns the popup to the start of the match
+and `frame` keeps it outside the editing surface. Use `wide` for paths.
 
 Use `InlineAutocomplete` to open a result with the arrow keys and Enter
 while keeping the query in focus. Provide the field's `search` as in
@@ -785,6 +814,14 @@ tab can come back into sight. Keep the full name in `title` and use
 `display` to distinguish similar names on two lines. Use `finalFocus`
 to return to a draft or focus the selected tab.
 
+Use `PaneSplit` for two adjacent work areas with a shared resize handle.
+Give each `PaneSplit.Pane` a stable id. Numeric sizes are pixels, percentages
+use strings. A collapsed pane stays mounted and inert. Omit a pane when its
+content moves elsewhere, or set `resizeLabel` to null while covered.
+Read the saved proportions once with `defaultLayout`. Store only
+`onLayoutCommit` values. `onLayoutChange` also reports temporary sizes as
+the window changes, for positioning content during transitions.
+
 Use `SplitView` when one of the open views can stay beside another.
 Keep `active` and the optional `beside` in a single `SplitSelection`.
 Give each item a stable string `value` and a label. Both selected values
@@ -846,6 +883,7 @@ Use `ArrivingText` for the same title in a heading.
 An empty group shows only its action, if provided.
 
 A record too long for its row opens in the place of the list with `RecordPanel`.
+Give its flex column a bounded height so the list has a viewport.
 It keeps the list behind the record, shows the record's name, its commands and
 the way back in one bar, and returns the focus to the row. The record takes the
 focus when `initialFocus` is absent, hidden or disabled. Otherwise the
@@ -1002,7 +1040,18 @@ or to a focusable read-only row. The first newly visible record takes
 focus when more appear, even across day headings. Omit `step` to show
 everything on the first press.
 
-In a history, `DaySections` lists the records under the days they happened on.
+Use `EventHistory` for the short history of one item. Pass the events in
+reading order with stable ids and an ISO timestamp in `at`. A plain event
+has no button. Use `onOpen` to visit its source or `details` to expand it in
+place. Keep notes in `body` so the reader can select them outside the button.
+
+Use `RecordTime` for a record's timestamp. The default follows `formatMoment`.
+Use `variant="clock"` under a date heading, `"day"` for a date or
+`"relative"` for recent activity. The original instant stays in `dateTime`
+and the full local timestamp is available on hover. Pass it as `time` on a
+record row so it can move below the title in a narrow pane.
+
+In a longer history, `DaySections` lists the records under the days they happened on.
 The child receives `(record, time)`. Pass `time` to `RecordEntry` or `RecordDisclosure`
 to show the clock at the end of the title line. The day and clock both come
 from `at`. Set `precision="second"` for events close together. Elsewhere
@@ -1062,7 +1111,17 @@ opens. Search reads only the original. Use `revealMessageFold(frame, range)`
 on the `[data-slot="message-fold"]` around a match before measuring the
 destination. A match already above the fade keeps the fold closed.
 
-Compose `SentMessage.Bubble` and `SentMessage.Body` for rich messages. Keep
+For replies, put `MessageActions` inside the `actionVisibility.host` of the reply.
+Keep the row in flow so it can appear without shifting the text. Set `pinned`
+on the latest settled reply to keep its first button visible. A pressed rating
+keeps its neighbors visible too. Use `MessageActions.Button` for individual
+commands, `CopyButton` for text and `RatingBar` for feedback. Expensive action
+details can subscribe while `useMessageActionsActive()` is true.
+
+Pass the same buttons as `actions` to `SentMessage`. Compose `SentMessage.Row`,
+`SentMessage.Bubble` and `SentMessage.Body` for rich messages inside an
+inline-size container. On the row, set `editing` to give the editor the whole
+width and hide the actions. Keep
 attachments outside the body so they stay visible. Pass the active `editor`
 to the bubble for a full-width draft. If a row can leave the render window,
 record each message's expansion in `onExpandedChange` and restore it with
@@ -1143,14 +1202,21 @@ directly in the dock shares its background and keeps its action alongside
 the message when space permits. The next message can be written at any time.
 Use `isHeld` while it cannot be sent.
 
-A `RequestCard` stands on the field it holds up, on the same raised face.
-It keeps its question and answers in view while the subject scrolls. Code
-always wraps so that the whole command can be read before allowing it. Say
-what a request is for in `description`, one quiet line under the question. Use
-`RequestCard.Action` for each answer, with the primary action last, and
-`start` for what can be done with the subject itself. A double click cannot
-apply its second click to the next question. Use `isPending` on the chosen
-answer or `pendingLabel` on the card for a shared progress indicator.
+A `RequestCard` stands on the field it holds up, on the same raised face. It
+keeps its question and answers in view while the subject scrolls. Code always
+wraps so that the whole command can be read before allowing it. Say what a
+request is for in `description`, one quiet line under the question. Use
+`leading` for what can be done with the subject itself. Its answers sit in a
+`DecisionBar`. Use `DecisionBar.Action` for each answer, with the primary
+action last. Use `isPending` on the chosen answer or `pendingLabel` on the
+card for a shared progress indicator, which only shows when the wait is long
+enough to notice.
+
+For an inline decision outside a request, use `DecisionBar` directly. Put scope,
+progress or an edit command in `leading`. Keep the answers together, including
+any `SplitButton`. A double click cannot apply its second click to the next
+decision. The caller owns which actions are allowed and what needs review.
+Use `FormActions` for ordinary form submissions.
 
 Pass `isFoldable` when the reader may have to look elsewhere before answering.
 Escape then folds the card down to its question and keeps the draft. Reopening
@@ -1244,6 +1310,16 @@ a display string distinct from the numeric estimate used for geometry.
 A range supplies both endpoints. A category plot of ranges shows horizontal
 intervals. Use the compact presentation for a small trend. Supply `readout` to replace
 the caption and legend with a summary of the active row.
+
+A single categorical bar series shows direct readings when the values and
+all categories fit and no rule or band competes for space. A dash marks a
+missing observation. Place the unit in the series name.
+
+A fixed `reference` identifies one row by key and names its role in the
+legend and the accessible point label. Keep the reference separate from
+editable selection. Previewing another row leaves it marked. A tap previews
+a read-only figure. Keyboard users can move across it with arrow keys.
+Keep the exact data available alongside or directly below a plot.
 
 Use `MetricTrend` to switch between figures above a plot. Supply the series
 for the current metric in `plot`. The `readout` receives the row under the
@@ -1526,7 +1602,14 @@ that comes from elsewhere, such as a link, is brought into view. Pass
 excerpt, including whitespace. A blank selection has no actions. After
 clearing, focus returns to the active line number.
 
-For other selections put `SelectionBar` last in the panel body. List the
+Use `SelectionPopover` for a pointer shortcut beside selected prose. Mount one
+for the surface. Its `capture` checks that the gesture and both ends belong to
+one reader, then supplies a static range, that reader and the value to act on.
+Pass its scrolling `viewport` to allow a short selection to use the gutter.
+Keep a keyboard route to the same actions in the context menu or commands.
+The shortcut leaves focus and the text selection alone.
+
+For persistent selections put `SelectionBar` last in the panel body. List the
 most likely action first. Omit unavailable actions and use `disabledReason`
 for a temporary limit. Each action receives its button to return to from
 a dialog. Set `returnFocus` to the place to resume after clearing.
@@ -1653,7 +1736,9 @@ context menu with its own interaction model.
   Keep surrounding rows, controls and layout surfaces unselectable.
 - Use native focus visibility. An inset ring fits a clipped row. Keep an
   outset ring clear of neighboring controls. Preserve system outlines in
-  forced colors. Use [focus handoff](src/focus.ts) when removing an opener.
+  forced colors. Test fields, checked states and range positions with
+  system colors in both palettes. A shadow alone disappears in this mode.
+  Use [focus handoff](src/focus.ts) when removing an opener.
 - Let the innermost overlay handle Escape. A tooltip explains a control.
   Put interactive content in a popover or dialog. Give icon-only controls
   their own names even when a tooltip is present.

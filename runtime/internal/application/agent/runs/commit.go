@@ -184,8 +184,15 @@ type EventCommit struct {
 	InputDispatch        *InputDispatch
 	ToolInvocations      []ToolInvocationCommit
 	// Run is set when the commit parks or ends it.
-	Run                      *run.Run
-	ObsoleteCheckpointRootID string
+	Run *run.Run
+}
+
+func cloneEventCommits(commits []EventCommit) []EventCommit {
+	owned := make([]EventCommit, len(commits))
+	for index, commit := range commits {
+		owned[index] = commit.clone()
+	}
+	return owned
 }
 
 func (e EventCommit) clone() EventCommit {
@@ -282,15 +289,15 @@ func (e EventCommit) validateEnvelope() error {
 		if e.Run != nil {
 			return errors.New("runs: execution context cannot accompany a lifecycle transition")
 		}
-		if err := e.ExecutionContext.ValidateOwnership(e.ExecutionContext.RootMemberID, e.SessionID); err != nil {
+		if e.ExecutionContext.SessionID != e.SessionID {
+			return errors.New("runs: execution checkpoint belongs to a different session")
+		}
+		if err := e.ExecutionContext.Validate(); err != nil {
 			return err
 		}
 	}
 	if err := e.SegmentID.Validate(); err != nil {
 		return fmt.Errorf("runs: event commit: %w", err)
-	}
-	if err := validateOptionalMember(e.ObsoleteCheckpointRootID); err != nil {
-		return fmt.Errorf("runs: event commit checkpoint root: %w", err)
 	}
 	return nil
 }
@@ -384,9 +391,6 @@ func validateToolInvocationItem(invocation ToolInvocationCommit, item transcript
 }
 
 func (e EventCommit) validateLifecycle() error {
-	if e.ObsoleteCheckpointRootID != "" && !e.endsRoot() {
-		return errors.New("runs: only a root terminal retires execution checkpoints")
-	}
 	if e.Run == nil {
 		return nil
 	}

@@ -5,7 +5,7 @@ import { useRef } from "react";
 import { formatHotkey, parseHotkey } from "@tanstack/hotkeys";
 import { PLUGINS_PANE } from "@/features/settings/public/paneIDs";
 import { Icon } from "@/ui/index";
-import { NavRow, actionVisibility, HoverTrack, Kbd, vocab, Dropdown } from "@flame/ui";
+import { NavRow, actionVisibility, HoverTrack, Kbd, vocab, Dropdown, MenuActions } from "@flame/ui";
 import { useLocale, useT } from "@/lib/i18n/index";
 import { useWorkIndexActions } from "@/features/navigation/public/workIndex";
 import { openWorkspaceSettingsPane } from "@/features/workspace/public/navigation";
@@ -56,31 +56,36 @@ function ResourcesMenu() {
         finalFocus={() => workspace.navigation.activeViewId() === openedFrom.current}
       >
         <Dropdown.Menu>
-          {resources.map(({ id, label }) => (
-            <Dropdown.Item
-              key={id}
-              aria-current={activeViewId === id ? "page" : undefined}
-              onClick={() => {
-                if (workspace.navigation.activeViewId() !== id) {
-                  workspace.navigation.openView(id, {
-                    placement: "main",
-                    origin: trigger.current ?? undefined,
-                  });
-                }
-              }}
-            >
-              {label}
-            </Dropdown.Item>
-          ))}
-          {resources.length === 0 && (
-            <Dropdown.Item
-              onClick={() =>
-                openWorkspaceSettingsPane(workspace, PLUGINS_PANE, trigger.current ?? undefined)
-              }
-            >
-              {t("workspace.view.managePlugins")}
-            </Dropdown.Item>
-          )}
+          <MenuActions
+            items={
+              resources.length
+                ? resources.map(({ id, label }) => ({
+                    id,
+                    label,
+                    "aria-current": activeViewId === id ? ("page" as const) : undefined,
+                    onClick: () => {
+                      if (workspace.navigation.activeViewId() !== id) {
+                        workspace.navigation.openView(id, {
+                          placement: "main",
+                          origin: trigger.current ?? undefined,
+                        });
+                      }
+                    },
+                  }))
+                : [
+                    {
+                      id: "manage",
+                      label: t("workspace.view.managePlugins"),
+                      onClick: () =>
+                        openWorkspaceSettingsPane(
+                          workspace,
+                          PLUGINS_PANE,
+                          trigger.current ?? undefined,
+                        ),
+                    },
+                  ]
+            }
+          />
         </Dropdown.Menu>
       </Dropdown.Popover>
     </Dropdown>

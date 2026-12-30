@@ -88,8 +88,9 @@ func buildAssemblyCore(
 	if err != nil {
 		return nil, err
 	}
+	recoveryPersistence := cfg.stores.Recovery()
 	runUseCases, err := buildRunComposition(cfg, lifetime, policy, workspaceServices, execution, runFoundation{
-		sessions: sessionCoordinator, queries: readServices.queries, admissions: admissionGate, fileChanges: fileChanges.publish,
+		sessions: sessionCoordinator, queries: readServices.queries, recovery: recoveryPersistence, admissions: admissionGate, fileChanges: fileChanges.publish,
 	})
 	if err != nil {
 		return nil, err
@@ -131,7 +132,7 @@ func buildAssemblyCore(
 	}
 	execution.tools.tools.Resolver.UseCreateGoalTool(createGoalTool)
 
-	recoveryPersistence, ownershipRecovery, err := buildBootRecovery(cfg, execution, runUseCases.cancellations, admissionGate, goalDriver, policy)
+	ownershipRecovery, err := buildBootRecovery(recoveryPersistence, execution, runUseCases.cancellations, admissionGate, goalDriver, policy)
 	if err != nil {
 		return nil, err
 	}
@@ -253,13 +254,11 @@ func buildSessionComposition(cfg assemblyConfig, policy policyComposition, works
 	sessionDependencies := sessions.Dependencies{
 		Sessions:              cfg.stores.Sessions,
 		Transcript:            cfg.stores.Transcript,
-		Interrupts:            cfg.stores.Interrupts,
 		Runs:                  cfg.stores.Runs,
 		Snapshots:             sessionStores,
 		Material:              sessionStores,
 		Writes:                sessionStores,
 		TransientState:        execution.transientSessions,
-		ExecutionReleaser:     execution.executor,
 		Paths:                 workspacePaths,
 		Projects:              cfg.stores.Projects,
 		Models:                execution.models.coordinator,
@@ -270,8 +269,6 @@ func buildSessionComposition(cfg assemblyConfig, policy policyComposition, works
 		RollbackReceipts:      delivery.RollbackReceipt(cfg.stores.Idempotency),
 		Now:                   time.Now,
 		NewID:                 newSessionID,
-		NewRunID:              newRunID,
-		NewItemID:             newItemID,
 	}
 	sessionDependencies.Plan = sessions.PlanServices{
 		Boundaries: cfg.stores.Plan, Replacements: execution.tools.plans,
@@ -321,8 +318,7 @@ func buildIntegrationComposition(cfg assemblyConfig, lifetime *runtimeLifetime, 
 	return integrationComposition{mcp: mcpCoordinator, plugins: pluginCoordinator, bindings: pluginBindings}, nil
 }
 
-func buildBootRecovery(cfg assemblyConfig, execution executionComposition, cancellations *runs.Cancellations, admissionGate *ownership.Gate, goalDriver *goals.Driver, policy policyComposition) (*persistence.RecoveryStore, *ownership.RecoveryCoordinator, error) {
-	recoveryPersistence := cfg.stores.Recovery()
+func buildBootRecovery(recoveryPersistence *persistence.RecoveryStore, execution executionComposition, cancellations *runs.Cancellations, admissionGate *ownership.Gate, goalDriver *goals.Driver, policy policyComposition) (*ownership.RecoveryCoordinator, error) {
 	bootRecovery, err := runs.NewRecovery(
 		recoveryPersistence,
 		cancellations,
@@ -331,12 +327,12 @@ func buildBootRecovery(cfg assemblyConfig, execution executionComposition, cance
 		policy.invalidations.publish,
 	)
 	if err != nil {
-		return nil, nil, fmt.Errorf("runtime: boot recovery: %w", err)
+		return nil, fmt.Errorf("runtime: boot recovery: %w", err)
 	}
 
 	ownershipRecovery, err := ownership.NewRecovery(bootRecovery, goalDriver, admissionGate)
 	if err != nil {
-		return nil, nil, fmt.Errorf("runtime: ownership recovery: %w", err)
+		return nil, fmt.Errorf("runtime: ownership recovery: %w", err)
 	}
 	// Parked and pending executions depend on their original sources, so a
 	// source change may settle or lose them.
@@ -346,7 +342,7 @@ func buildBootRecovery(cfg assemblyConfig, execution executionComposition, cance
 			ownershipRecovery.Wake()
 		}
 	})
-	return recoveryPersistence, ownershipRecovery, nil
+	return ownershipRecovery, nil
 }
 
 func sessionResourceCleanups(checkpoints *workspaceadapter.Checkpoints, isolation workspaceIsolation) []sessions.Cleanup {

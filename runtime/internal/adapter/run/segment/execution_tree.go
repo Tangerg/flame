@@ -5,9 +5,7 @@ import (
 	"errors"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
-	"github.com/Tangerg/flame/sdk/go/identity"
 	framehost "github.com/Tangerg/frame/runtime/host"
-	scoperun "github.com/Tangerg/scope/agent/run"
 )
 
 func (e *Effects) CommitExecutionTree(ctx context.Context, tree runs.ExecutionTreeCommit) error {
@@ -27,15 +25,15 @@ func (e *Effects) CommitExecutionTree(ctx context.Context, tree runs.ExecutionTr
 	}
 	readCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), runCommitReconciliationTimeout)
 	defer cancel()
-	return e.reconcileExecutionTree(readCtx, tree, err)
+	return tree.Update.Reconcile(readCtx, e.executionTrees, err)
 }
 
 func (e *Effects) applyExecutionTree(ctx context.Context, tree runs.ExecutionTreeCommit) error {
-	if err := e.executionTrees.SaveExecutionTree(ctx, tree.Update); err != nil {
+	if appended, err := e.executionTrees.AppendExecutionTree(ctx, tree.Update); err != nil || !appended {
 		return err
 	}
-	for _, acceptance := range tree.InputAcceptances {
-		if err := e.commandAcceptances.Save(ctx, acceptance); err != nil {
+	for _, steer := range tree.Steers {
+		if err := e.commandAcceptances.SaveSteer(ctx, steer); err != nil {
 			return err
 		}
 	}
@@ -44,82 +42,14 @@ func (e *Effects) applyExecutionTree(ctx context.Context, tree runs.ExecutionTre
 			return err
 		}
 	}
-	for _, started := range tree.StartedChildren {
-		if err := e.applyStartedChildRun(ctx, started); err != nil {
-			return err
-		}
-	}
-	for _, aborted := range tree.AbortedChildren {
-		if _, err := e.childRunStarts.Conclude(ctx, aborted, runs.ChildRunStartAborted); err != nil {
+	for _, child := range tree.Children {
+		if err := e.runState.Admit(ctx, child); err != nil {
 			return err
 		}
 	}
 	for _, commit := range tree.Events {
 		if err := e.applyCommit(ctx, commit); err != nil {
 			return err
-		}
-	}
-	return nil
-}
-
-func (e *Effects) reconcileExecutionTree(readCtx context.Context, tree runs.ExecutionTreeCommit, err error) error {
-	expected, commits := tree.Update.Head(), tree.Events
-	head, found, readErr := e.executionTrees.LoadExecutionTree(readCtx, expected.SessionID, expected.RootID)
-	if readErr != nil || !found || head != expected {
-		return errors.Join(err, readErr)
-	}
-	for _, acceptance := range tree.InputAcceptances {
-		record, lookupErr := e.commandAcceptances.Lookup(readCtx, acceptance.Key)
-		accepted, found := record.Accepted()
-		if lookupErr != nil || !found || !accepted.Equal(acceptance) {
-			return errors.Join(err, lookupErr)
-		}
-	}
-	for _, started := range tree.StartedChildren {
-		confirmed, lookupErr := e.reconcileOpeningCommit(readCtx, started.Opening())
-		if lookupErr != nil || !confirmed {
-			return errors.Join(err, lookupErr)
-		}
-	}
-	for _, aborted := range tree.AbortedChildren {
-		confirmed, lookupErr := e.childRunStarts.Concluded(readCtx, aborted, runs.ChildRunStartAborted)
-		if lookupErr != nil || !confirmed {
-			return errors.Join(err, lookupErr)
-		}
-	}
-	return e.reconcileExecutionTreeEvents(readCtx, commits, err)
-}
-
-func (e *Effects) reconcileExecutionTreeEvents(readCtx context.Context, commits []runs.EventCommit, err error) error {
-	last := make(map[identity.RunID]runs.EventCommit)
-	for _, commit := range commits {
-		last[commit.RunID] = commit
-	}
-	for _, commit := range last {
-		if _, ok := commit.ResultReceipt(); ok {
-			continue
-		}
-		confirmed, lookupErr := e.runState.RunCommitCommitted(readCtx, commit.SessionID, commit.RunID, commit.SegmentID, commit.CommitID)
-		if lookupErr != nil || !confirmed {
-			return errors.Join(err, lookupErr)
-		}
-	}
-	for _, commit := range commits {
-		receipt, ok := commit.ResultReceipt()
-		if !ok {
-			continue
-		}
-		var confirmed bool
-		var lookupErr error
-		if last[commit.RunID].EndsRun() {
-			var published scoperun.Digest
-			published, confirmed, lookupErr = e.executionTrees.PublishedResult(readCtx, commit.SessionID, receipt.CallID)
-			confirmed = confirmed && published == receipt.Digest
-		} else {
-			confirmed, lookupErr = e.runState.ResultPublicationCommitted(readCtx, commit.SessionID, commit.RunID, commit.SegmentID, receipt)
-		}
-		if lookupErr != nil || !confirmed {
-			return errors.Join(err, lookupErr)
 		}
 	}
 	return nil

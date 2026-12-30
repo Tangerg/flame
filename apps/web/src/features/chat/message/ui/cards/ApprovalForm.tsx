@@ -1,18 +1,20 @@
 import * as stylex from "@stylexjs/stylex";
-import { Fragment, useRef, type RefObject } from "react";
+import { Fragment, useRef } from "react";
 import { runtimeFailure } from "@flame/runtime-client";
 import type { RememberChoice } from "@flame/runtime-client/wire";
 import {
   Button,
-  ButtonGroup,
+  DecisionBar,
   Dropdown,
   Header,
   LiteralBlock,
   LiteralChange,
+  MenuActions,
   Notice,
   PatchPreview,
   RequestCard,
   ShortcutKeys,
+  SplitButton,
   vocab,
 } from "@flame/ui";
 import { reviewFileName } from "@/features/agent/public/messagePresentation";
@@ -23,6 +25,7 @@ import { useT } from "@/lib/i18n/index";
 import { rpcErrorText } from "@/lib/rpcErrors";
 import { retainDraftFocus } from "@/ui/agent/index";
 import { Icon } from "@/ui/index";
+import { iconGlyph } from "@/ui/icons/index";
 import { useStepResize } from "@/ui/atoms/use-step-resize";
 import { space } from "@flame/ui/tokens.stylex";
 import { useApprovalForm } from "../../application/approvalForm";
@@ -103,7 +106,7 @@ export function ApprovalForm({ request, asker, note, handle }: RequestFormProps<
       }
       onEscape={() => form.pressKey("escape")}
       pendingLabel={form.isPending ? t("common.loading") : undefined}
-      start={
+      leading={
         step === "read" && editor.editable ? (
           <Button variant="ghost" size="sm" disabled={isHeld} onClick={editor.edit}>
             <Icon name="edit" size="sm" />
@@ -120,7 +123,7 @@ export function ApprovalForm({ request, asker, note, handle }: RequestFormProps<
       }
       answers={
         <>
-          <RequestCard.Action
+          <DecisionBar.Action
             variant="outline"
             disabled={!form.canLeave}
             focusableWhenDisabled
@@ -129,18 +132,17 @@ export function ApprovalForm({ request, asker, note, handle }: RequestFormProps<
           >
             {t(LEAVE[step])}
             <ShortcutKeys compact combo="Escape" />
-          </RequestCard.Action>
+          </DecisionBar.Action>
           {step === "review" ? (
-            <RequestCard.Action
+            <DecisionBar.Action
               variant={isCritical ? "danger" : "primary"}
               disabled={isHeld || !!review?.conflicts.length}
               onClick={form.confirm}
             >
               {t(rule ? "approval.preview.confirm" : "approval.action.allowOnce")}
-            </RequestCard.Action>
+            </DecisionBar.Action>
           ) : (
             <Allow
-              card={card}
               remember={request.options.remember}
               isCritical={isCritical}
               isHeld={isHeld}
@@ -173,14 +175,12 @@ export function ApprovalForm({ request, asker, note, handle }: RequestFormProps<
 }
 
 function Allow({
-  card,
   remember,
   isCritical,
   isHeld,
   showsKey,
   onAllow,
 }: {
-  card: RefObject<HTMLElement | null>;
   remember: readonly RememberChoice[];
   isCritical: boolean;
   isHeld: boolean;
@@ -188,68 +188,36 @@ function Allow({
   onAllow(remember?: RememberChoice): void;
 }) {
   const t = useT();
-  const trigger = useRef<HTMLButtonElement>(null);
-  const menu = useRef<HTMLDivElement>(null);
-  const variant = isCritical ? "danger" : "primary";
-  const once = (
-    <RequestCard.Action
-      variant={variant}
+  const [choice] = remember;
+  return (
+    <SplitButton
+      variant={isCritical ? "danger" : "primary"}
+      size="sm"
       disabled={isHeld}
       focusableWhenDisabled
       onMouseDown={retainDraftFocus}
       onClick={() => onAllow()}
+      menuLabel={t("approval.action.allowOptions")}
+      menuPlacement="top end"
+      menu={
+        choice && (
+          <Dropdown.Section>
+            <Header>{readCoverage(t, choice.subject)}</Header>
+            <MenuActions
+              items={remember.map((choice) => ({
+                id: choice.id,
+                icon: iconGlyph(SCOPES[choice.scope].icon),
+                label: t(SCOPES[choice.scope].label),
+                onClick: () => onAllow(choice),
+              }))}
+            />
+          </Dropdown.Section>
+        )
+      }
     >
       {t("approval.action.allowOnce")}
       {showsKey && <ShortcutKeys compact combo="Enter" />}
-    </RequestCard.Action>
-  );
-  const [choice] = remember;
-  if (!choice) return once;
-
-  function returnFocus() {
-    const heir = trigger.current ?? card.current;
-    const active = heir?.ownerDocument.activeElement;
-    // The answer may have moved the focus on before the menu has closed.
-    return active === heir?.ownerDocument.body || menu.current?.contains(active ?? null)
-      ? heir
-      : false;
-  }
-  return (
-    <Dropdown>
-      {() => (
-        <>
-          <ButtonGroup aria-label={t("approval.action.allowOptions")}>
-            {once}
-            <Button
-              ref={trigger}
-              render={<Dropdown.Trigger />}
-              focusableWhenDisabled
-              aria-label={t("approval.action.allowOptions")}
-              variant={variant}
-              size="sm"
-              isIconOnly
-              disabled={isHeld}
-            >
-              <ButtonGroup.Separator />
-              <Icon name="chevron-down" size="xs" />
-            </Button>
-          </ButtonGroup>
-          <Dropdown.Popover ref={menu} placement="top end" finalFocus={returnFocus}>
-            <Dropdown.Menu>
-              <Dropdown.Section>
-                <Header>{readCoverage(t, choice.subject)}</Header>
-                {remember.map((choice) => (
-                  <Dropdown.Item key={choice.id} onClick={() => onAllow(choice)}>
-                    <Icon name={SCOPES[choice.scope].icon} />
-                    {t(SCOPES[choice.scope].label)}
-                  </Dropdown.Item>
-                ))}
-              </Dropdown.Section>
-            </Dropdown.Menu>
-          </Dropdown.Popover>
-        </>
-      )}
-    </Dropdown>
+    </SplitButton>
   );
 }
 

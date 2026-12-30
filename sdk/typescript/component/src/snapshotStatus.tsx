@@ -1,4 +1,5 @@
-import { AsyncContent, type NoticeAction } from "@flame/ui";
+import type { ReactNode } from "react";
+import { AsyncContent, SkeletonList, type NoticeAction } from "@flame/ui";
 import { failureText } from "./errorText";
 import type { Translate } from "./translate";
 
@@ -6,9 +7,11 @@ import type { Translate } from "./translate";
 export function SnapshotStatus({
   snapshot: { value, error, loading, reload },
   failed,
+  status,
   finalFocus,
   explain = failureText,
   t,
+  placeholder = <SkeletonList label={t("common.loading")} />,
 }: {
   snapshot: {
     value?: unknown;
@@ -17,7 +20,9 @@ export function SnapshotStatus({
     reload(): void;
   };
   /** The heading while there is no answer at all. */
-  failed: string;
+  failed?: string;
+  status?: "warning" | "danger";
+  placeholder?: ReactNode;
   finalFocus?: NoticeAction["finalFocus"];
   /** Says why in the words of a provider whose refusals are known. */
   explain?(error: unknown, t: Translate): string;
@@ -26,11 +31,12 @@ export function SnapshotStatus({
   return (
     <AsyncContent
       value={value}
-      loading={{ label: t("common.loading") }}
+      loading={loading ? placeholder : null}
       failure={
         error === undefined
           ? undefined
           : {
+              status,
               title: failed,
               staleTitle: t("common.outOfDate"),
               message: explain(error, t),

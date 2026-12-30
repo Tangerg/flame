@@ -18,19 +18,15 @@ import (
 
 type SessionStores struct {
 	db                  *database
-	commandAcceptances  *commandAcceptanceStore
 	resourceRetirements *ResourceRetirementStore
 	sessions            *SessionStore
 	transcript          *TranscriptStore
-	interrupts          *InterruptStore
 	runs                *RunStore
-	executorCheckpoints *ExecutorCheckpointStore
 	history             *ConversationStore
 	plan                *PlanStore
 	approvalRules       *ApprovalRuleStore
 	modes               *ModeStore
 	toolResults         *ToolResultStore
-	childRunStarts      *ChildRunStartReservationStore
 	goals               *GoalStore
 	replay              *idempotencyStore
 	tx                  Transactor
@@ -40,19 +36,15 @@ type SessionStores struct {
 func (b *Bundle) SessionStores() *SessionStores {
 	return &SessionStores{
 		db:                  b.db,
-		commandAcceptances:  b.CommandAcceptances,
 		resourceRetirements: b.ResourceRetirements,
 		sessions:            b.Sessions,
 		transcript:          b.Transcript,
-		interrupts:          b.Interrupts,
 		runs:                b.Runs,
-		executorCheckpoints: b.ExecutorCheckpoints,
 		history:             b.Conversations,
 		plan:                b.Plan,
 		approvalRules:       b.ApprovalRules,
 		modes:               b.ApprovalModes,
 		toolResults:         b.ToolResults,
-		childRunStarts:      b.ChildRunStarts,
 		goals:               b.Goals,
 		replay:              b.Idempotency,
 		tx:                  b.Transactor,
@@ -61,7 +53,6 @@ func (b *Bundle) SessionStores() *SessionStores {
 }
 
 var (
-	_ sessions.SnapshotReader = (*SessionStores)(nil)
 	_ sessions.MaterialReader = (*SessionStores)(nil)
 	_ sessions.WriteSets      = (*SessionStores)(nil)
 )
@@ -156,73 +147,68 @@ func (s *SessionStores) readInfo(ctx context.Context, id identity.SessionID) (se
 	return info, nil
 }
 
-func (s *SessionStores) ReadSnapshot(ctx context.Context, sessionID identity.SessionID) (sessions.Snapshot, error) {
-	var snapshot sessions.Snapshot
+func (s *SessionStores) ReadHistoryIndex(ctx context.Context, id identity.SessionID, scope sessions.HistoryScope) (sessions.HistoryIndex, error) {
+	var index sessions.HistoryIndex
 	err := s.readSnapshot(ctx, func(ctx context.Context) error {
-		history, err := s.readHistory(ctx, sessionID)
+		var err error
+		if index.Info, err = s.readInfo(ctx, id); err != nil {
+			return err
+		}
+		if index.Runs, err = s.runs.ListRuns(ctx, id); err != nil {
+			return err
+		}
+		if index.MessageCount, err = s.history.Count(ctx, id); err != nil {
+			return err
+		}
+		if scope == sessions.FilesOnly {
+			return nil
+		}
+		rows, err := s.db.connection(ctx).QueryContext(ctx, `SELECT i.run_id, i.item_id, i.origin,
+    (SELECT count(*) FROM json_each(i.blocks) b WHERE b.value ->> 'kind' IN (?, ?))
+    FROM session_inputs i WHERE i.session_id=? ORDER BY i.seq`, transcript.ImageContent, transcript.AttachmentContent, id)
 		if err != nil {
 			return err
 		}
-		planHead, err := s.plan.State(ctx, sessionID)
-		if err != nil {
-			return err
+		defer rows.Close()
+		for rows.Next() {
+			var input sessions.IndexedInput
+			if err := rows.Scan(&input.Root, &input.Item, &input.Origin, &input.Attachments); err != nil {
+				return err
+			}
+			index.Inputs = append(index.Inputs, input)
 		}
-		snapshot.HistorySnapshot = history
-		snapshot.Plan = planHead.Document()
-		return nil
+		return rows.Err()
 	})
-	return snapshot, err
+	return index, err
 }
 
 func (s *SessionStores) ReadForkMaterial(ctx context.Context, sessionID identity.SessionID) (sessions.ForkMaterial, error) {
 	var material sessions.ForkMaterial
 	err := s.readSnapshot(ctx, func(ctx context.Context) error {
-		history, err := s.readHistory(ctx, sessionID)
-		if err != nil {
+		var err error
+		if material.Info, err = s.readInfo(ctx, sessionID); err != nil {
 			return err
 		}
-		boundaries, err := s.plan.ListBoundaries(ctx, sessionID)
-		if err != nil {
+		material.Session = material.Info.Session
+		if material.Messages, err = s.history.Read(ctx, sessionID); err != nil {
 			return err
 		}
-		info, err := s.readInfo(ctx, sessionID)
-		if err != nil {
+		if material.Items, err = s.transcript.ListStored(ctx, sessionID); err != nil {
 			return err
 		}
-		history.Inputs, err = s.readInputs(ctx, sessions.InputQuery{SessionID: sessionID, HistoryID: info.HistoryID})
-		if err != nil {
+		if material.Runs, err = s.runs.History(ctx, sessionID); err != nil {
 			return err
 		}
-		material = sessions.ForkMaterial{Info: info, HistorySnapshot: history, PlanBoundaries: boundaries}
-		return nil
+		if material.ToolResults, err = s.toolResults.List(ctx, sessionID); err != nil {
+			return err
+		}
+		if material.Inputs, err = s.listInputs(ctx, inputSelect, sessionID); err != nil {
+			return err
+		}
+		material.PlanBoundaries, err = s.plan.ListBoundaries(ctx, sessionID)
+		return err
 	})
 	return material, err
-}
-
-func (s *SessionStores) readHistory(ctx context.Context, sessionID identity.SessionID) (sessions.HistorySnapshot, error) {
-	ses, err := s.sessions.Get(ctx, sessionID)
-	if err != nil {
-		return sessions.HistorySnapshot{}, err
-	}
-	messages, err := s.history.Read(ctx, sessionID)
-	if err != nil {
-		return sessions.HistorySnapshot{}, err
-	}
-	items, err := s.transcript.ListStored(ctx, sessionID)
-	if err != nil {
-		return sessions.HistorySnapshot{}, err
-	}
-	history, err := s.runs.History(ctx, sessionID)
-	if err != nil {
-		return sessions.HistorySnapshot{}, err
-	}
-	toolResults, err := s.toolResults.List(ctx, sessionID)
-	if err != nil {
-		return sessions.HistorySnapshot{}, err
-	}
-	return sessions.HistorySnapshot{
-		Session: ses, Messages: messages, Items: items, Runs: history, ToolResults: toolResults,
-	}, nil
 }
 
 func (s *SessionStores) ApplyFork(ctx context.Context, fork sessions.ForkPlan) (sessions.CatalogEntry, error) {
@@ -272,42 +258,37 @@ func (s *SessionStores) insertFork(ctx context.Context, snapshot sessions.Histor
 }
 
 func (s *SessionStores) ApplyRollback(ctx context.Context, rollback sessions.RollbackPlan) error {
-	sessionID := rollback.SessionID()
-	dropRunIDs := rollback.DropRunIDs()
-	checkpointRootIDs := rollback.CheckpointRootIDs()
+	ids, err := idList(rollback.DropRunIDs)
+	if err != nil {
+		return err
+	}
+	id := rollback.SessionID
 	return s.tx(ctx, func(ctx context.Context) error {
-		if err := s.replaceHistory(ctx, sessionID, nil); err != nil {
+		if err := s.replaceHistory(ctx, id, nil); err != nil {
 			return err
 		}
-		if err := s.republishRollbackState(ctx, rollback); err != nil {
+		if err := s.savePlanReplacement(ctx, id, rollback.PlanReplacement); err != nil {
 			return err
 		}
-		for _, runID := range dropRunIDs {
-			if err := s.runs.Delete(ctx, sessionID, runID); err != nil {
-				return err
-			}
+		if err := s.goals.Clear(ctx, id); err != nil {
+			return err
 		}
-		if len(checkpointRootIDs) > 0 {
-			if err := s.executorCheckpoints.DeleteCheckpoints(ctx, sessionID, checkpointRootIDs); err != nil {
-				return err
-			}
+		if err := s.history.Truncate(ctx, id, rollback.KeepMessages); err != nil {
+			return err
 		}
-		return s.deleteChildRunStarts(ctx, sessionID)
+		result, err := s.db.connection(ctx).ExecContext(ctx, `DELETE FROM runs WHERE session_id=? AND run_id IN (SELECT value FROM json_each(?))`, id, ids)
+		if err != nil {
+			return fmt.Errorf("persistence: delete rolled back runs: %w", err)
+		}
+		count, err := result.RowsAffected()
+		if err != nil {
+			return err
+		}
+		if count != int64(len(rollback.DropRunIDs)) {
+			return sessions.ErrHistoryChanged
+		}
+		return nil
 	})
-}
-
-func (s *SessionStores) republishRollbackState(ctx context.Context, rollback sessions.RollbackPlan) error {
-	sessionID := rollback.SessionID()
-	if err := s.savePlanReplacement(ctx, sessionID, rollback.PlanReplacement()); err != nil {
-		return err
-	}
-	if err := s.goals.Clear(ctx, sessionID); err != nil {
-		return err
-	}
-	if mark, known := rollback.TruncationMark(); known {
-		return s.history.Truncate(ctx, sessionID, mark)
-	}
-	return nil
 }
 
 func (s *SessionStores) ApplyRestore(ctx context.Context, restore sessions.RestorePlan) (sessions.Info, error) {
@@ -426,9 +407,6 @@ func (s *SessionStores) prepareRestore(ctx context.Context, replacement session.
 	if err := s.history.Clear(ctx, sessionID); err != nil {
 		return err
 	}
-	if err := s.executorCheckpoints.DeleteSessionCheckpoints(ctx, sessionID); err != nil {
-		return err
-	}
 	if err := s.runs.DeleteForSession(ctx, sessionID); err != nil {
 		return err
 	}
@@ -441,38 +419,7 @@ func (s *SessionStores) prepareRestore(ctx context.Context, replacement session.
 	if err := s.goals.Clear(ctx, sessionID); err != nil {
 		return err
 	}
-	return s.deleteChildRunStarts(ctx, sessionID)
-}
-
-func (s *SessionStores) ApplyTerminal(ctx context.Context, terminal sessions.TerminalPlan) error {
-	root, _ := terminal.RootRun()
-	items := terminal.Items()
-	messages := terminal.Messages()
-	return s.tx(ctx, func(ctx context.Context) error {
-		for _, item := range items {
-			if err := s.transcript.ReplaceItem(ctx, item); err != nil {
-				return err
-			}
-		}
-		if len(messages) != 0 {
-			if err := s.history.Write(ctx, root.SessionID(), messages...); err != nil {
-				return fmt.Errorf("persistence: append terminal conversation messages: %w", err)
-			}
-		}
-		if err := s.clearParkedRunState(
-			ctx,
-			root,
-			terminal.CheckpointRootID(),
-		); err != nil {
-			return err
-		}
-		for _, replacement := range terminal.Runs() {
-			if err := s.runs.Terminalize(ctx, replacement); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
+	return nil
 }
 
 func (s *SessionStores) restoreTranscript(ctx context.Context, items []transcript.Item, bodies []transcript.ToolResultBlob) error {
@@ -485,34 +432,12 @@ func (s *SessionStores) restoreTranscript(ctx context.Context, items []transcrip
 		if ref, ok := item.ToolResultRef(); ok {
 			body = byID[ref.ID]
 		}
-		if err := s.transcript.writeItem(ctx, item, appendPrecondition(), body); err != nil {
+		if err := s.transcript.insertItem(ctx, item); err != nil {
 			return err
 		}
-	}
-	return nil
-}
-
-func (s *SessionStores) clearParkedRunState(
-	ctx context.Context,
-	root run.Run,
-	checkpointRootID string,
-) error {
-	if checkpointRootID != "" {
-		if err := s.executorCheckpoints.DeleteCheckpoints(ctx, root.SessionID(), []string{checkpointRootID}); err != nil {
+		if err := s.transcript.writeToolResult(ctx, item, body); err != nil {
 			return err
 		}
-	}
-	// Delete the interrupt before the terminal write: while it exists the Run is
-	// parked on it, and a Run cannot be both finished and waiting.
-	if err := s.interrupts.Delete(ctx, root.ID()); err != nil {
-		return err
-	}
-	return s.deleteChildRunStarts(ctx, root.SessionID())
-}
-
-func (s *SessionStores) deleteChildRunStarts(ctx context.Context, sessionID identity.SessionID) error {
-	if err := s.childRunStarts.DeleteSession(ctx, sessionID); err != nil {
-		return fmt.Errorf("persistence: delete child run start reservations for session %q: %w", sessionID, err)
 	}
 	return nil
 }

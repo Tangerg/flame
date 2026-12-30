@@ -18,6 +18,8 @@ export const ko: Record<string, string> = {
   "data.hideSource": "값 출처 숨기기",
   "data.invalidRows": "각 행은 레코드여야 합니다.",
   "plot.preview": "미리보기",
+  "plot.reference": "기준점",
+  "plot.unmatched": "일치하는 x값이 하나일 때만 기준점을 표시합니다.",
   "plot.selected": "선택됨",
   "plot.navigate": "화살표 키로 미리 보고 Enter 또는 스페이스 키로 선택하세요.",
   "plot.noMeasures": "표시할 측정값이 없습니다. 아래 데이터를 확인하세요.",

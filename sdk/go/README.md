@@ -36,20 +36,27 @@ original-command recovery.
 
 ## Choose the public contract
 
-| Task | Package |
-| --- | --- |
-| Make typed calls or issue a registered unary query as JSON | `client`, `protocol` |
-| Declare a backend, capability, Tool or model role | [plugin](plugin/README.md), `plugin/backend`, `plugin/contract` |
-| Commit a plugin change with its original receipt | [plugin/sqlite](plugin/sqlite/README.md) |
-| Keep a Go value as a JSON document in a SQLite column | `sqljson` |
-| Identify an installed contribution and its invocation scope | `extension` |
-| Present a built-in Tool result or edit a structured answer | `builtin`, `question` |
-| Select a model and its options | [model](model/README.md) |
-| Walk cursor pages or resolve filesystem identities | `pagination`, `filesystem` |
+| Task                                                        | Package                                                         |
+| ----------------------------------------------------------- | --------------------------------------------------------------- |
+| Make typed calls or issue a registered unary query as JSON  | `client`, `protocol`                                            |
+| Declare a backend, capability, Tool or model role           | [plugin](plugin/README.md), `plugin/backend`, `plugin/contract` |
+| Commit a plugin change with its original receipt            | [plugin/sqlite](plugin/sqlite/README.md)                        |
+| Keep a Go value as a JSON document in a SQLite column       | `sqljson`                                                       |
+| Identify an installed contribution and its invocation scope | `extension`                                                     |
+| Present a built-in Tool result or edit a structured answer  | `builtin`, `question`                                           |
+| Select a model and its options                              | [model](model/README.md)                                        |
+| Walk cursor pages or resolve filesystem identities          | `pagination`, `filesystem`                                      |
+| Own the helpers a command starts                            | `procgroup`                                                     |
 
 Frame supplies invocation values in `github.com/Tangerg/frame/sdk/go/call`
 and the process wire in `github.com/Tangerg/frame/sdk/go/process`. Use the
 Flame backend entry for its Runtime callbacks, host methods and Tool exports.
+
+Use `procgroup.Run(cmd)` for a command whose helpers must end with it.
+For an interactive command, call `procgroup.Prepare(cmd)` before `Start`.
+Keep the returned stop function and call it after `Wait`, even on success.
+Cancellation through `exec.CommandContext` and explicit stops share one
+signal and result.
 
 ## Plugin lifecycle
 
@@ -124,6 +131,17 @@ session. Refresh both on `protocol.TopicPolicy`.
 - For a built-in `edit` or `apply_patch`, use `ItemBody.EditedArguments` when
   present in place of the submitted `Arguments`. Check the outcome and the
   Tool result before presenting an edit as applied.
+
+## Confined commands
+
+Use `sandbox.RunInPlace` for a command in an existing directory or
+`sandbox.New` for an owned copy. Each command gets a temporary home
+outside its working files. Call `Workspace.Shutdown` to release the copy.
+
+For a shell with its own process lifecycle, `Confiner.Prepare` returns
+the executable, arguments, directory and environment. Call `Command.Close`
+when the process group stops or if startup fails. Keeping the output
+does not require keeping the command home.
 
 ## Develop against the module
 

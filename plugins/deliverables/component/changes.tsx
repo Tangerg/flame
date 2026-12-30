@@ -1,14 +1,12 @@
 import { useMemo, type ReactNode } from "react";
-import { failureText, type Translate } from "@flame/component-sdk";
+import type { Translate } from "@flame/component-sdk";
 import {
   EditList,
   type EditItem,
   type EditLine,
-  Notice,
   Disclosure,
   Metadata,
   Select,
-  SkeletonText,
 } from "@flame/ui";
 import {
   DEFAULT_PARAGRAPH_STYLE,
@@ -22,7 +20,7 @@ import type {
   SlideLayout,
   WorkbookLayout,
 } from "../contracts/layouts";
-import { revisionLabel } from "./archive";
+import { DocumentReadStatus, revisionLabel } from "./archive";
 import {
   compareBlocks,
   compareSheets,
@@ -111,19 +109,16 @@ export function RevisionChanges<T, Operation>({
                 : [{ value: comparison.base, label: t("changes.previous") }]
             }
           />
-          {comparison.read?.error !== undefined && (
-            <Notice
-              status="warning"
-              action={{ label: t("common.retry"), onClick: live.retry }}
-            >
-              {failureText(comparison.read.error, t)}
-            </Notice>
-          )}
-          {before && after
-            ? children(before, after)
-            : comparison.read?.error === undefined && (
-                <SkeletonText label={t("common.loading")} />
-              )}
+          <DocumentReadStatus
+            read={{
+              value: before && after,
+              loading: !comparison.read || !live.read,
+              error: comparison.read?.error,
+            }}
+            retry={live.retry}
+            t={t}
+          />
+          {before && after && children(before, after)}
         </>
       )}
     </Disclosure>

@@ -22,13 +22,10 @@ type Segments struct {
 	releases     ExecutionReleaser
 	namer        SessionNamer
 	finalizer    SegmentFinalizer
-	childStarts  ChildRunStartCommitter
 	runs         Projection
 	toolAttempts openToolInvocationReader
 	admission    *ownership.Gate
 	publications runPublications
-	newRunID     func() identity.RunID
-	newSegmentID func() identity.SegmentID
 }
 
 type PublicationPorts struct {
@@ -42,20 +39,17 @@ type SegmentDependencies struct {
 	Observations  ExecutionObserver
 	Releases      ExecutionReleaser
 	Publication   PublicationPorts
-	ChildStarts   ChildRunStartCommitter
 	Namer         SessionNamer
 	Finalizer     SegmentFinalizer
 	Runs          Projection
 	ToolAttempts  openToolInvocationReader
 	Admissions    *ownership.Gate
 	Now           func() time.Time
-	NewRunID      func() identity.RunID
-	NewSegmentID  func() identity.SegmentID
 	Invalidations invalidation.Publish
 }
 
 type openToolInvocationReader interface {
-	ListOpenToolInvocations(context.Context) ([]OwnedToolAttempt, error)
+	ListOpenToolInvocations(context.Context, identity.SessionID) ([]OwnedToolAttempt, error)
 }
 
 func NewSegments(deps SegmentDependencies) (*Segments, error) {
@@ -66,15 +60,12 @@ func NewSegments(deps SegmentDependencies) (*Segments, error) {
 		"event committer":             deps.Publication.Events,
 		"tree barrier committer":      deps.Publication.Barriers,
 		"workspace change publisher":  deps.Publication.FileChanges,
-		"child run start committer":   deps.ChildStarts,
 		"session namer":               deps.Namer,
 		"segment finalizer":           deps.Finalizer,
 		"run projection":              deps.Runs,
 		"open tool invocation reader": deps.ToolAttempts,
 		"admission gate":              deps.Admissions,
 		"clock":                       deps.Now,
-		"run id generator":            deps.NewRunID,
-		"segment id generator":        deps.NewSegmentID,
 		"invalidations":               deps.Invalidations,
 	}); err != nil {
 		return nil, err
@@ -88,13 +79,10 @@ func NewSegments(deps SegmentDependencies) (*Segments, error) {
 		releases:     deps.Releases,
 		namer:        deps.Namer,
 		finalizer:    deps.Finalizer,
-		childStarts:  deps.ChildStarts,
 		runs:         deps.Runs,
 		toolAttempts: deps.ToolAttempts,
 		admission:    deps.Admissions,
 		publications: newRunPublications(deps.Publication, deps.Invalidations, deps.Now),
-		newRunID:     deps.NewRunID,
-		newSegmentID: deps.NewSegmentID,
 	}, nil
 }
 

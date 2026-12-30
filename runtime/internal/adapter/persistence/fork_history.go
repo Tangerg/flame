@@ -100,7 +100,15 @@ func (f forkHistory) restore(workspace session.Workspace) (sessions.HistorySnaps
 		}
 		history.Runs = append(history.Runs, sessions.HistoryRun{Run: value, Usage: usage})
 	}
+	inputs := make(map[identity.ItemID]*sessions.InputRecord, len(f.Inputs))
+	for index := range f.Inputs {
+		input := &f.Inputs[index]
+		inputs[input.ItemID] = input
+	}
 	for _, item := range f.Items {
+		if input := inputs[item.ItemID]; input != nil && input.RootRunID == item.RunID {
+			item.inputOrigin, item.inputBlocks = input.Body.Origin, &input.Body.Content
+		}
 		value, err := item.restore()
 		if err != nil {
 			return sessions.HistorySnapshot{}, nil, err

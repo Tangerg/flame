@@ -20,6 +20,8 @@ export const en: Record<string, string> = {
   "data.hideSource": "Hide value sources",
   "data.invalidRows": "Each row must be a record.",
   "plot.preview": "Preview",
+  "plot.reference": "Reference",
+  "plot.unmatched": "This reference needs exactly one matching x value.",
   "plot.selected": "Selected",
   "plot.navigate": "Preview with arrow keys. Press Enter or Space to select.",
   "plot.noMeasures": "No measured values to plot. Check the data below.",

@@ -1,4 +1,5 @@
-import { CircleAlert, FileText, Terminal, Bot, Stop } from "@flame/icons/react";
+import { createTranslator } from "@flame/component-sdk";
+import { CircleAlert, FileText, Terminal, Bot, Stop, Pencil } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
 import { useRef, useState } from "react";
 import {
@@ -13,10 +14,13 @@ import {
   activityLine,
   Button,
   Conversation,
+  MessageActions,
+  CopyButton,
   isImeKey,
   Markdown,
   MessageField,
   RecordBody,
+  DecisionBar,
   RequestCard,
   SentMessage,
   TextArea,
@@ -24,12 +28,14 @@ import {
   TranscriptLoading,
   type TranscriptPart,
 } from "@flame/ui";
+import { RatingBarExample } from "./foundationRating";
 import { foundationMessages } from "./foundationMessages";
 import { foundationStyles as styles } from "./foundationStyles";
 import { foundationViews as views } from "./foundationVariants";
 import type { LabExampleProps, LabLocale } from "./story";
 
 const layout = stylex.create({
+  reply: { display: "flex", flexDirection: "column", gap: "0.5rem" },
   reader: { display: "flex", flexDirection: "column", minWidth: 0, height: "min(23rem, 85dvh)" },
   message: {
     containerType: "inline-size",
@@ -48,7 +54,15 @@ const fieldLabels = (copy: Copy) => ({
   sendLabel: copy.sendText,
 });
 
-function Notes({ copy, items }: { copy: Copy; items: Entry[] }) {
+function Notes({
+  copy,
+  items,
+  actions,
+}: {
+  copy: Copy;
+  items: Entry[];
+  actions?: LabExampleProps;
+}) {
   return (
     <Transcript
       label={copy.conversationTitle}
@@ -56,7 +70,7 @@ function Notes({ copy, items }: { copy: Copy; items: Entry[] }) {
       keyOf={(item) => item.id}
       partOf={(item) => item.part}
       latestLabel={copy.latestText}
-      renderItem={({ part, text }) => {
+      renderItem={({ part, text, id }) => {
         switch (part) {
           case "sent":
             return <SentMessage labels={foldLabels(copy)}>{text}</SentMessage>;
@@ -71,7 +85,11 @@ function Notes({ copy, items }: { copy: Copy; items: Entry[] }) {
               </ActivityLine>
             );
           case "reply":
-            return <Markdown size="sm">{text}</Markdown>;
+            return actions ? (
+              <ReplyWithActions {...actions} text={text} pinned={id === String(items.length - 1)} />
+            ) : (
+              <Markdown size="sm">{text}</Markdown>
+            );
         }
       }}
     />
@@ -109,7 +127,8 @@ export function TranscriptExample({ locale, variant }: LabExampleProps) {
   );
 }
 
-export function ConversationExample({ locale, variant, observe }: LabExampleProps) {
+export function ConversationExample(props: LabExampleProps) {
+  const { locale, variant, observe } = props;
   const copy = foundationMessages[locale];
   const [items, setItems] = useState(() => messages(copy));
   const [held, hold] = useState(variant === views.held.id);
@@ -131,12 +150,12 @@ export function ConversationExample({ locale, variant, observe }: LabExampleProp
                 question={copy.requestShare}
                 answers={
                   <>
-                    <RequestCard.Action variant="tertiary" onClick={() => answer(false)}>
+                    <DecisionBar.Action variant="tertiary" onClick={() => answer(false)}>
                       {copy.decline}
-                    </RequestCard.Action>
-                    <RequestCard.Action onClick={() => answer(true)}>
+                    </DecisionBar.Action>
+                    <DecisionBar.Action onClick={() => answer(true)}>
                       {copy.allowOnce}
-                    </RequestCard.Action>
+                    </DecisionBar.Action>
                   </>
                 }
               >
@@ -159,7 +178,11 @@ export function ConversationExample({ locale, variant, observe }: LabExampleProp
           </>
         }
       >
-        <Notes copy={copy} items={items} />
+        <Notes
+          copy={copy}
+          items={items}
+          actions={variant === views.replyActions.id ? props : undefined}
+        />
       </Conversation>
     </div>
   );
@@ -231,52 +254,97 @@ export function SentMessageExample({ locale, variant, observe }: LabExampleProps
   }
   return (
     <div {...stylex.props(layout.message)}>
-      <SentMessage.Bubble
-        editor={
-          draft !== undefined && (
-            <div {...stylex.props(styles.stack)}>
-              <TextArea
-                autoFocus
-                rows={3}
-                aria-label={copy.editMessage}
-                value={draft}
-                onChange={(event) => setDraft(event.currentTarget.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Escape" && !isImeKey(event.nativeEvent)) {
-                    event.preventDefault();
-                    close(false);
-                  }
-                }}
-              />
-              <div {...stylex.props(styles.row)}>
-                <Button variant="tertiary" size="sm" onClick={() => close(false)}>
-                  {copy.cancel}
-                </Button>
-                <Button size="sm" disabled={!draft.trim()} onClick={() => close(true)}>
-                  {copy.saveText}
-                </Button>
-              </div>
-            </div>
-          )
+      <SentMessage.Row
+        editing={draft !== undefined}
+        actions={
+          <MessageActions.Button
+            ref={edit}
+            icon={Pencil}
+            label={copy.editMessage}
+            onClick={() => {
+              setDraft(text);
+              observe("edit");
+            }}
+          />
         }
       >
-        <SentMessage.Body labels={foldLabels(copy)}>
-          <RecordBody>{text}</RecordBody>
-        </SentMessage.Body>
-      </SentMessage.Bubble>
-      {draft === undefined && (
-        <Button
-          ref={edit}
-          size="sm"
-          variant="ghost"
-          onClick={() => {
-            setDraft(text);
-            observe("edit");
-          }}
+        <SentMessage.Bubble
+          editor={
+            draft !== undefined && (
+              <div {...stylex.props(styles.stack)}>
+                <TextArea
+                  autoFocus
+                  rows={3}
+                  aria-label={copy.editMessage}
+                  value={draft}
+                  onChange={(event) => setDraft(event.currentTarget.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Escape" && !isImeKey(event.nativeEvent)) {
+                      event.preventDefault();
+                      close(false);
+                    }
+                  }}
+                />
+                <div {...stylex.props(styles.row)}>
+                  <Button variant="tertiary" size="sm" onClick={() => close(false)}>
+                    {copy.cancel}
+                  </Button>
+                  <Button size="sm" disabled={!draft.trim()} onClick={() => close(true)}>
+                    {copy.saveText}
+                  </Button>
+                </div>
+              </div>
+            )
+          }
         >
-          {copy.editMessage}
-        </Button>
-      )}
+          <SentMessage.Body labels={foldLabels(copy)}>
+            <RecordBody>{text}</RecordBody>
+          </SentMessage.Body>
+        </SentMessage.Bubble>
+      </SentMessage.Row>
+    </div>
+  );
+}
+
+function ReplyWithActions({
+  text,
+  pinned,
+  ...props
+}: LabExampleProps & { text: string; pinned: boolean }) {
+  const { locale, variant } = props;
+  return (
+    <div {...stylex.props(layout.reply, actionVisibility.host)}>
+      <span data-copyable="">{text}</span>
+      <MessageActions pinned={pinned}>
+        <CopyButton
+          label={foundationMessages[locale].copy}
+          copiedLabel={createTranslator({}, locale)("common.copied")}
+          material={text}
+        />
+        <RatingBarExample
+          {...props}
+          variant={variant === "rated" ? views.stored.id : views.plain.id}
+        />
+      </MessageActions>
+    </div>
+  );
+}
+
+export function MessageActionsExample(props: LabExampleProps) {
+  const { locale, variant } = props;
+  const copy = foundationMessages[locale];
+  const copied = createTranslator({}, locale)("common.copied");
+  return (
+    <div {...stylex.props(styles.stack)}>
+      <SentMessage
+        labels={foldLabels(copy)}
+        actions={
+          <CopyButton label={copy.copy} copiedLabel={copied} material={copy.beaconQuestion} />
+        }
+      >
+        {copy.beaconQuestion}
+      </SentMessage>
+      <ReplyWithActions {...props} text={copy.beaconAnswer} pinned={variant !== "earlier"} />
     </div>
   );
 }

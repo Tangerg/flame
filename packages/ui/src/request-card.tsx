@@ -10,7 +10,7 @@ import {
   type ReactNode,
   type Ref,
 } from "react";
-import { Button, type ButtonProps } from "./button";
+import { DecisionBar } from "./decision-bar";
 import { ButtonPrimitive } from "./button-primitive";
 import { WholeCodeContext } from "./code-block";
 import { RAISED_SURFACE } from "./control-surface";
@@ -21,7 +21,6 @@ import { isImeKey } from "./keyboard";
 import { StepButton } from "./page-stepper";
 import { ScrollFrame } from "./scroll-frame";
 import { useSharedRef } from "./shared-ref";
-import { Spinner } from "./spinner";
 import { SurfaceContext } from "./surface-context";
 import {
   color,
@@ -34,8 +33,6 @@ import {
   weight,
 } from "./tokens.stylex";
 import { vocab } from "./vocabulary";
-
-const appear = stylex.keyframes({ from: { opacity: 0 } });
 
 const styles = stylex.create({
   card: {
@@ -132,24 +129,10 @@ const styles = stylex.create({
     paddingBlock: `${space.s2} ${space.s1}`,
   },
   footer: {
-    display: "flex",
-    flexWrap: "wrap",
-    justifyContent: "flex-end",
-    alignItems: "center",
-    flexShrink: 0,
-    gap: space.s2,
-    marginBlockStart: "auto",
     // Its last button stands over the composer's.
     paddingInline: `${space.s4} ${space.s2}`,
     paddingBlock: space.s2,
-  },
-  start: {
-    "--ghost-hang": 1,
-    display: "flex",
-    minWidth: 0,
-    alignItems: "center",
-    gap: space.s2,
-    marginInlineEnd: "auto",
+    marginBlockStart: "auto",
   },
   progress: {
     display: "flex",
@@ -164,24 +147,7 @@ const styles = stylex.create({
     textAlign: "center",
     fontVariantNumeric: "tabular-nums",
   },
-  answers: {
-    display: "flex",
-    alignItems: "center",
-    flexWrap: "wrap",
-    justifyContent: "flex-end",
-    maxWidth: "100%",
-    gap: space.s2,
-  },
-  action: { minWidth: 0, flexShrink: 1, textAlign: "center" },
   busy: { pointerEvents: "none" },
-  waiting: {
-    display: "flex",
-    animationName: appear,
-    animationDuration: motion.med,
-    // Most answers arrive sooner than a spinner can be read.
-    animationDelay: "400ms",
-    animationFillMode: "backwards",
-  },
 });
 
 export interface RequestCardHandle {
@@ -209,14 +175,14 @@ export interface RequestCardProps {
   /** An answer is on its way, so no other can be given. */
   pendingLabel?: string;
   /** What can be done with the question itself, apart from its answers. */
-  start?: ReactNode;
+  leading?: ReactNode;
   answers: ReactNode;
   children?: ReactNode;
   handle?: Ref<RequestCardHandle>;
   ref?: Ref<HTMLElement>;
 }
 
-function RequestCardRoot({
+export function RequestCard({
   question,
   questionId,
   description,
@@ -225,7 +191,7 @@ function RequestCardRoot({
   onEscape,
   progress,
   pendingLabel,
-  start,
+  leading: aside,
   answers,
   children,
   handle,
@@ -399,64 +365,45 @@ function RequestCardRoot({
                 <WholeCodeContext value>{children}</WholeCodeContext>
               </ScrollFrame>
             )}
-            <div {...stylex.props(styles.footer)}>
-              {start && <div {...stylex.props(styles.start)}>{start}</div>}
-              {progress && progress.count > 1 && (
-                <div {...stylex.props(styles.start)}>
-                  <div {...stylex.props(styles.progress, type.uiSm)}>
-                    <StepButton
-                      previous
-                      label={progress.labels.previous}
-                      onStep={
-                        progress.index > 0 && !pendingLabel
-                          ? () => progress.onChange(progress.index - 1)
-                          : undefined
-                      }
-                    />
-                    <span {...stylex.props(styles.count)}>
-                      {progress.labels.current}
-                    </span>
-                    <StepButton
-                      label={progress.labels.next}
-                      onStep={
-                        progress.index + 1 < progress.count && !pendingLabel
-                          ? () => progress.onChange(progress.index + 1)
-                          : undefined
-                      }
-                    />
-                  </div>
-                  {progress.hint}
-                </div>
-              )}
-              <div {...stylex.props(styles.answers)}>
-                {pendingLabel && (
-                  <span {...stylex.props(styles.waiting)}>
-                    <Spinner size="sm" aria-label={pendingLabel} />
-                  </span>
-                )}
-                {answers}
-              </div>
-            </div>
+            <DecisionBar
+              {...stylex.props(styles.footer)}
+              pendingLabel={pendingLabel}
+              leading={
+                aside ||
+                (progress && progress.count > 1 && (
+                  <>
+                    <div {...stylex.props(styles.progress, type.uiSm)}>
+                      <StepButton
+                        previous
+                        label={progress.labels.previous}
+                        onStep={
+                          progress.index > 0 && !pendingLabel
+                            ? () => progress.onChange(progress.index - 1)
+                            : undefined
+                        }
+                      />
+                      <span {...stylex.props(styles.count)}>
+                        {progress.labels.current}
+                      </span>
+                      <StepButton
+                        label={progress.labels.next}
+                        onStep={
+                          progress.index + 1 < progress.count && !pendingLabel
+                            ? () => progress.onChange(progress.index + 1)
+                            : undefined
+                        }
+                      />
+                    </div>
+                    {progress.hint}
+                  </>
+                ))
+              }
+            >
+              {answers}
+            </DecisionBar>
           </SurfaceContext>
         </div>
       </div>
     </section>
   );
 }
-
-function RequestAction({ onClick, ...props }: ButtonProps) {
-  return (
-    <Button
-      size="sm"
-      {...props}
-      {...stylex.props(styles.action)}
-      onClick={(event) => {
-        if (event.detail <= 1) onClick?.(event);
-      }}
-    />
-  );
-}
-
-export const RequestCard = Object.assign(RequestCardRoot, {
-  Action: RequestAction,
-});

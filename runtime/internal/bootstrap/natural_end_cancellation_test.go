@@ -66,7 +66,7 @@ func TestStopDuringTheNaturalEndReportsHowTheRunEnded(t *testing.T) {
 	questionCrashDatabase(t, home, `CREATE TRIGGER gate_natural_exit_before_cancel BEFORE UPDATE OF ending ON runs
 		WHEN NEW.outcome = 'completed'
 		BEGIN SELECT test_gate_natural_exit_before_cancel(
-			(`+selectSessionScopeLog+`)
+			(`+selectRunScopeLog+`)
 		); END`)
 	request := cancelRequest(t, api, started.RunID, activeRootCancelReason)
 	close(finish)

@@ -16,6 +16,16 @@ import (
 // worktree or a submodule records it as a file that names the directory.
 const MetadataDirectory = ".git"
 
+// InMetadata reports whether a resolved path names a Git marker or a file under one.
+func InMetadata(path string) bool {
+	for name := range strings.SplitSeq(filepath.ToSlash(path), "/") {
+		if name == MetadataDirectory {
+			return true
+		}
+	}
+	return false
+}
+
 // Marker is the closest metadata directory at or above a directory, or "" when
 // there is none. An uninspectable directory is an error, not an absence: walking
 // past the real root would bind trust and instructions to a different one.

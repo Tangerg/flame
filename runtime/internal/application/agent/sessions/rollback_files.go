@@ -20,7 +20,7 @@ var (
 type RollbackReceiptEncoder func(ctx context.Context, owner string, result RollbackResult, cause error) ([]byte, error)
 
 func (c *Coordinator) RollbackWorkspace(ctx context.Context, spec WorkspaceRollbackSpec, basis HistoryBasis, dispatch operation.Dispatch) error {
-	if spec.ToRunID.IsZero() {
+	if spec.Boundary.Through.IsZero() {
 		return errors.New("sessions: file restore requires target run")
 	}
 	release, claimed, err := c.admissions.AcquireWorkspaceRollback(ctx, spec.SessionID)
@@ -63,11 +63,11 @@ func (c *Coordinator) RollbackWorkspace(ctx context.Context, spec WorkspaceRollb
 }
 
 func (c *Coordinator) resolveWorkspaceRollbackBoundary(ctx context.Context, spec WorkspaceRollbackSpec) (resolvedRollbackBoundary, error) {
-	boundary, err := c.resolveRollbackBoundary(ctx, spec.SessionID, spec.ToRunID)
+	boundary, err := c.resolveRollbackBoundary(ctx, spec.SessionID, spec.Boundary)
 	if err != nil || spec.RestoreHistory {
 		return boundary, err
 	}
-	return boundary.keepingHistory(), nil
+	return resolvedRollbackBoundary{}, nil
 }
 
 // A recorded rollback ends as committed or as failed. Only a stopping Runtime or
@@ -103,7 +103,7 @@ func (c *Coordinator) restoreWorkspace(ctx context.Context, m WorkspaceMutation,
 	if err := c.quiesceRollbackWorkspace(m.SessionID, m.Workspace.Path()); err != nil {
 		return err
 	}
-	err := c.checkpoints.Restore(ctx, m.SessionID, m.Workspace, m.ToRunID, m.Evidence)
+	err := c.checkpoints.Restore(ctx, m.SessionID, m.Workspace, m.Boundary.Through, m.Evidence)
 	c.transientState.ForgetWorkspace(m.Workspace.Path())
 	if err != nil || !boundary.keepsHistory() {
 		return err

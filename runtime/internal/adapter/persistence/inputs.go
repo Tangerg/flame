@@ -15,7 +15,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/sqljson"
 )
 
-var archivedInput = sqljson.New[[]transcript.ContentBlock]("archived_body").OrNull()
+var inputBlocks = sqljson.New[[]transcript.ContentBlock]("blocks")
 
 func (s *SessionStore) HistoryID(ctx context.Context, sessionID identity.SessionID) (string, error) {
 	return s.db.sessionHistoryID(ctx, sessionID)
@@ -40,34 +40,17 @@ func (s *SessionStore) checkHistory(ctx context.Context, sessionID identity.Sess
 	return nil
 }
 
-// Admission order survives delayed application. The index never owns a second
-// copy of the body or a mutable disposition.
-func (db *database) indexInput(ctx context.Context, sessionID identity.SessionID, runID identity.RunID, itemID identity.ItemID, origin transcript.UserInputOrigin, at time.Time, key string) error {
-	result, err := db.connection(ctx).ExecContext(ctx, `INSERT INTO session_inputs(session_id,run_id,item_id,origin,accepted_at,command_key)
-        VALUES (?,?,?,?,?,NULLIF(?,''))
-        ON CONFLICT(item_id) DO UPDATE SET item_id=excluded.item_id
-        WHERE session_inputs.session_id=excluded.session_id AND session_inputs.run_id=excluded.run_id
-          AND session_inputs.origin=excluded.origin AND excluded.command_key IS NULL`, sessionID, runID, itemID, origin, at.UnixNano(), key)
-	if err != nil {
-		return err
+// An admission owns the original content for the lifetime of its Run. Its
+// position in the transcript is assigned separately, when the input applies.
+func (db *database) insertInput(ctx context.Context, sessionID identity.SessionID, input sessions.InputRecord) error {
+	_, err := db.connection(ctx).ExecContext(ctx, `INSERT INTO session_inputs(
+		session_id, run_id, item_id, origin, accepted_at, blocks, archived_observation
+	) VALUES (?, ?, ?, ?, ?, ?, nullif(?, ''))`, sessionID, input.RootRunID, input.ItemID,
+		input.Body.Origin, input.AcceptedAt.UnixNano(), inputBlocks.Of(input.Body.Content), input.Evidence)
+	if isUniqueViolation(err) {
+		return fmt.Errorf("%w: input %q: %w", transcript.ErrIdentityConflict, input.ItemID, err)
 	}
-	count, err := result.RowsAffected()
-	if err != nil {
-		return err
-	}
-	if count != 1 {
-		return fmt.Errorf("%w: input belongs to another admission", transcript.ErrIdentityConflict)
-	}
-	return nil
-}
-
-func (s *SessionStores) ReadInputs(ctx context.Context, q sessions.InputQuery) ([]sessions.InputRecord, error) {
-	return scopedValue(ctx, s.readSnapshot, func(ctx context.Context) ([]sessions.InputRecord, error) {
-		if err := s.sessions.checkHistory(ctx, q.SessionID, q.HistoryID); err != nil {
-			return nil, err
-		}
-		return s.readInputs(ctx, q)
-	})
+	return err
 }
 
 // Only the model call that carries the input can attest to its delivery.
@@ -103,103 +86,76 @@ func (t *TranscriptStore) RecordInputDispatch(ctx context.Context, runID identit
 	})
 }
 
-func (s *SessionStores) readInputs(ctx context.Context, q sessions.InputQuery) ([]sessions.InputRecord, error) {
-	query := `SELECT i.seq,i.item_id,i.origin,i.accepted_at,i.command_key,i.archived_body,r.run_id,r.outcome,r.finished_at,h.occurred_at,` + inputEvidence + `
-        FROM session_inputs i JOIN runs r ON r.run_id=i.run_id
-        LEFT JOIN history_items h ON h.item_id=i.item_id AND h.session_id=i.session_id AND h.run_id=i.run_id
-        WHERE i.session_id=? AND r.parent_run_id=''`
-	args := []any{q.SessionID}
-	if !q.ItemID.IsZero() {
-		query += " AND i.item_id=?"
-		args = append(args, q.ItemID)
-	}
-	if len(q.UnappliedBy) > 0 {
-		roots, err := idList(q.UnappliedBy)
-		if err != nil {
-			return nil, err
+const inputSelect = `SELECT i.seq,i.item_id,i.origin,i.accepted_at,i.blocks,r.run_id,r.outcome,r.finished_at,h.occurred_at,` + inputEvidence + `
+ FROM session_inputs i JOIN runs r ON r.run_id=i.run_id
+ LEFT JOIN history_items h ON h.item_id=i.item_id AND h.session_id=i.session_id AND h.run_id=i.run_id
+ WHERE i.session_id=? AND r.parent_run_id=''`
+
+func (s *SessionStores) ReadInput(ctx context.Context, id identity.SessionID, historyID string, itemID identity.ItemID) (sessions.InputRecord, error) {
+	return scopedValue(ctx, s.readSnapshot, func(ctx context.Context) (sessions.InputRecord, error) {
+		if err := s.sessions.checkHistory(ctx, id, historyID); err != nil {
+			return sessions.InputRecord{}, err
 		}
-		query += " AND h.item_id IS NULL AND i.run_id IN (SELECT value FROM json_each(?))"
-		args = append(args, roots)
+		row := s.db.connection(ctx).QueryRowContext(ctx, inputSelect+" AND i.item_id=?", id, itemID)
+		input, err := scanInput(row)
+		if errors.Is(err, sql.ErrNoRows) {
+			return sessions.InputRecord{}, sessions.ErrInputUnavailable
+		}
+		return input, err
+	})
+}
+
+func (s *SessionStores) UnappliedInputs(ctx context.Context, id identity.SessionID, roots []identity.RunID) ([]sessions.InputRecord, error) {
+	ids, err := idList(roots)
+	if err != nil {
+		return nil, err
 	}
+	return scopedValue(ctx, s.readSnapshot, func(ctx context.Context) ([]sessions.InputRecord, error) {
+		return s.listInputs(ctx, inputSelect+" AND h.item_id IS NULL AND i.run_id IN (SELECT value FROM json_each(?))", id, ids)
+	})
+}
+
+func (s *SessionStores) listInputs(ctx context.Context, query string, args ...any) ([]sessions.InputRecord, error) {
 	rows, err := s.db.connection(ctx).QueryContext(ctx, query+" ORDER BY i.seq", args...)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	var inputs []sessions.InputRecord
-	var keys []sql.NullString
 	for rows.Next() {
-		var input sessions.InputRecord
-		var at, end int64
-		var applied sql.NullInt64
-		var key sql.NullString
-		var archived *[]transcript.ContentBlock
-		if err := rows.Scan(&input.Sequence, &input.ItemID, &input.Origin, &at, &key, archivedInput.Into(&archived), &input.RootRunID, &input.Outcome, &end, &applied, &input.Evidence); err != nil {
+		input, err := scanInput(rows)
+		if err != nil {
 			return nil, err
-		}
-		input.AcceptedAt = time.Unix(0, at).UTC()
-		if end != 0 {
-			input.RootFinishedAt = time.Unix(0, end).UTC()
-		}
-		if applied.Valid {
-			input.AppliedAt = time.Unix(0, applied.Int64).UTC()
-		}
-		if archived != nil {
-			input.Blocks = *archived
 		}
 		inputs = append(inputs, input)
-		keys = append(keys, key)
 	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	for index := range inputs {
-		input := &inputs[index]
-		if !input.AppliedAt.IsZero() {
-			item, ok, err := s.transcript.Item(ctx, input.ItemID)
-			if err != nil {
-				return nil, err
-			}
-			if !ok {
-				return nil, errors.New("persistence: missing applied input")
-			}
-			user, ok := item.Body().(transcript.UserMessageBody)
-			if !ok {
-				return nil, errors.New("persistence: expected a user message")
-			}
-			input.Blocks = user.Content
-			continue
-		}
-		if len(input.Blocks) > 0 {
-			continue
-		}
-		record, err := s.commandAcceptances.Lookup(ctx, keys[index].String)
-		if err != nil {
-			return nil, err
-		}
-		accepted, ok := record.Accepted()
-		if !ok || !record.RetainsMaterial() || accepted.UserItemID != input.ItemID || accepted.SessionID != q.SessionID || accepted.RunID != input.RootRunID {
-			return nil, errors.New("persistence: input admission is missing its receipt")
-		}
-		input.Blocks = accepted.SteerInput
-	}
-	return inputs, nil
+	return inputs, rows.Err()
 }
 
-// Restored history has no local admission command or billing ledger.
-// Preserve an unapplied body only when no committed Item owns the bytes.
+func scanInput(row scanRow) (sessions.InputRecord, error) {
+	var input sessions.InputRecord
+	var at, end int64
+	var applied sql.NullInt64
+	if err := row.Scan(&input.Sequence, &input.ItemID, &input.Body.Origin, &at, inputBlocks.Into(&input.Body.Content),
+		&input.RootRunID, &input.Outcome, &end, &applied, &input.Evidence); err != nil {
+		return sessions.InputRecord{}, err
+	}
+	if err := input.Body.Validate(); err != nil {
+		return sessions.InputRecord{}, fmt.Errorf("persistence: decode input %q: %w", input.ItemID, err)
+	}
+	input.AcceptedAt = time.Unix(0, at).UTC()
+	if end != 0 {
+		input.RootFinishedAt = time.Unix(0, end).UTC()
+	}
+	if applied.Valid {
+		input.AppliedAt = time.Unix(0, applied.Int64).UTC()
+	}
+	return input, nil
+}
+
 func (s *SessionStores) restoreInputs(ctx context.Context, id identity.SessionID, inputs []sessions.InputRecord) error {
 	for _, input := range inputs {
-		var body *[]transcript.ContentBlock
-		if input.AppliedAt.IsZero() {
-			body = &input.Blocks
-		}
-		_, err := s.db.connection(ctx).ExecContext(ctx, `INSERT INTO session_inputs(session_id,run_id,item_id,origin,accepted_at,archived_body,archived_observation)
-    VALUES (?,?,?,?,?,?,nullif(?,''))`, id, input.RootRunID, input.ItemID, input.Origin, input.AcceptedAt.UnixNano(), archivedInput.Of(body), input.Evidence)
-		if err != nil {
+		if err := s.db.insertInput(ctx, id, input); err != nil {
 			return err
 		}
 	}

@@ -34,16 +34,16 @@ type registry struct {
 
 // Reserve the owner before a reader can see the committed Segment. Only
 // commands that need its executor wait for activation.
-func (r *registry) reserve(root identity.RunID, segment identity.SegmentID, cancel context.CancelFunc) (*runTreeOwner, error) {
+func (r *registry) reserve(routes *executorRoutes, cancel context.CancelFunc) (*runTreeOwner, error) {
+	root := routes.root.runID
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.owners[root] != nil {
 		return nil, fmt.Errorf("runs: run %q already has an active segment", root)
 	}
 	owner := &runTreeOwner{
-		registry: r, rootRunID: root, segmentID: segment, cancel: cancel,
+		registry: r, routes: routes, cancel: cancel,
 		done:       make(chan struct{}),
-		endings:    make(map[identity.RunID]*runEnding),
 		activation: segmentActivation{done: make(chan struct{})},
 	}
 	r.owners[root] = owner
@@ -53,8 +53,8 @@ func (r *registry) reserve(root identity.RunID, segment identity.SegmentID, canc
 func (r *registry) remove(owner *runTreeOwner) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.owners[owner.rootRunID] == owner {
-		delete(r.owners, owner.rootRunID)
+	if r.owners[owner.routes.root.runID] == owner {
+		delete(r.owners, owner.routes.root.runID)
 	}
 }
 
@@ -118,7 +118,7 @@ func (s *Segments) controlState(id, root identity.RunID, segment identity.Segmen
 	state := ControlState{Stopping: registry.cancellationLocked(id, root) != nil}
 	if !segment.IsZero() {
 		owner := registry.owners[root]
-		state.Recovering = owner == nil || id == root && owner.segmentID != segment
+		state.Recovering = owner == nil || id == root && owner.routes.root.segmentID != segment
 	}
 	return state
 }

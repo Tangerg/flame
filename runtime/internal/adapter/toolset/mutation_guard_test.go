@@ -59,7 +59,7 @@ func TestRestoringAPathDoesNotAuthorizeEditingAnUnreadFile(t *testing.T) {
 	root, executor, closeFiles, err := openFilesystem(directory)
 	check(err)
 	t.Cleanup(func() { check(closeFiles()) })
-	tracker := newReadTracker()
+	access := newFileAccess()
 	session, err := identity.NewSession("local")
 	check(err)
 	ctx := executionctx.WithSessionScope(t.Context(), session, directory)
@@ -72,7 +72,7 @@ func TestRestoringAPathDoesNotAuthorizeEditingAnUnreadFile(t *testing.T) {
 		_, err = bound.Call(ctx, call)
 		return err
 	}
-	read, err := newRuntimeReadTool(trackedReader{next: replacingReader{dir, executor}, tracker: tracker, root: root})
+	read, err := newRuntimeReadTool(trackedReader{root: root, access: access, next: replacingReader{dir, executor}})
 	check(err)
 	err = invoke(read, "read", `{"path":"notes","max_lines":1}`)
 	if _, definite := toolcontract.ClassifyFailure(err); !definite {
@@ -80,7 +80,9 @@ func TestRestoringAPathDoesNotAuthorizeEditingAnUnreadFile(t *testing.T) {
 	}
 	edit, err := fs.NewEditTool(executor)
 	check(err)
-	err = invoke(withMutationGuard(edit, tracker, root), "edit", `{"path":"notes","old_string":"first","new_string":"changed"}`)
+	guarded, err := (fileMutations{root: root, access: access, executor: executor}).tool(edit, editCopy)
+	check(err)
+	err = invoke(guarded, "edit", `{"path":"notes","old_string":"first","new_string":"changed"}`)
 	if refusal, ok := toolcontract.ClassifyFailure(err); !ok || refusal.Kind() != toolcontract.FailureKindRejected {
 		t.Errorf("edit after inconsistent read returned %v", err)
 	}

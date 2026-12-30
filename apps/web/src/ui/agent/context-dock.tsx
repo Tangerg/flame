@@ -1,12 +1,7 @@
-import { Separator as ResizeHandle } from "react-resizable-panels";
 import * as stylex from "@stylexjs/stylex";
 import type { ComponentProps, ReactNode, Ref } from "react";
 import { clsx } from "clsx";
 import { Tabs, Tooltip, ViewTabs } from "@flame/ui";
-
-export function AgentDockSeparator({ label }: { label: string }) {
-  return <ResizeHandle aria-label={label} className="agent-pane-resizer" />;
-}
 
 const styles = stylex.create({
   row: {

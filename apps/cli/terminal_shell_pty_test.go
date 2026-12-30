@@ -220,7 +220,7 @@ func TestInteractiveStopOfARunningCommandKeepsTheSession(t *testing.T) {
 	writeTerminalInput(t, session, "\x03")
 	waitForVisibleTerminalText(t, session, "stopped", "compile running", "Canceled", "Ask flame")
 	writeTerminalInput(t, session, "run after cancellation\r")
-	waitForVisibleTerminalText(t, session, "run after cancellation", "input received", "complete")
+	waitForVisibleTerminalText(t, session, "run after cancellation", "input received", "completed")
 	snapshot := readPTYSession(t, observePTYRuntime(t, hosted.remote))
 	if len(snapshot.Items.Runs) != 2 || snapshot.Items.Runs[0].Outcome.Kind != runoutcome.Canceled || snapshot.Items.Runs[1].Outcome.Kind != runoutcome.Completed {
 		t.Fatalf("stopping the command cost the session its next Run: %+v", snapshot.Items.Runs)

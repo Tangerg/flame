@@ -59,7 +59,7 @@ func (c *Coordinator) readParkedTree(ctx context.Context, cmd ResumeCommand) (pa
 	if pending.Version == "" || pending.Version != cmd.SetVersion {
 		return parkedTree{}, ErrAnswerSetChanged
 	}
-	items, err := pendingItems(ctx, c.items, pending)
+	items, err := pending.readItems(ctx, c.items)
 	if err != nil {
 		return parkedTree{}, err
 	}
@@ -86,10 +86,10 @@ type preparedResume struct {
 }
 
 func (c *Coordinator) prepareResume(ctx context.Context, sess session.Session, parked parkedTree, cmd ResumeCommand) (preparedResume, error) {
-	segmentID := c.segments.newSegmentID()
+	segmentID := newSegmentID()
 	var input *ResumeInput
 	if len(cmd.Input) > 0 {
-		value, err := NewResumeInput(userMessageItemID(segmentID), cmd.Input)
+		value, err := NewResumeInput(NewItemID(), cmd.Input)
 		if err != nil {
 			return preparedResume{}, err
 		}
@@ -112,7 +112,7 @@ func (c *Coordinator) prepareResume(ctx context.Context, sess session.Session, p
 	if rootContinuation.RunID.IsZero() {
 		return preparedResume{}, errors.New("runs: pending interrupt set has no root continuation")
 	}
-	checkpoint, err := c.checkpoints.ReadWaitingCheckpoint(ctx, rootContinuation.MemberID)
+	checkpoint, err := c.checkpoints.LoadCheckpoint(ctx, rootContinuation.RunID)
 	if err != nil {
 		return preparedResume{}, err
 	}
@@ -159,10 +159,6 @@ func (c *Coordinator) openResumedSegment(
 			return err
 		}
 	}
-	var input []transcript.ContentBlock
-	if prepared.input != nil {
-		input = prepared.input.Input()
-	}
 	_, err = c.segments.openSegment(ctx, segmentSpec{
 		RunID:      cmd.RunID,
 		SegmentID:  prepared.segmentID,
@@ -172,7 +168,7 @@ func (c *Coordinator) openResumedSegment(
 		ExecutorID: ref.ExecutorID,
 		Opening: treeResumption{
 			Continuation:          prepared.continuation,
-			Input:                 input,
+			Input:                 prepared.input,
 			ResumeAcceptance:      &prepared.acceptance,
 			StageLiveContinuation: stageLive,
 		},

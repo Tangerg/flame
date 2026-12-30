@@ -114,7 +114,7 @@ export function Notice({
             </Alert.Description>
           )}
         </Alert.Content>
-        {action && <WayForward {...action} />}
+        {action && <NoticeControl {...action} />}
       </div>
     </Alert>
   );
@@ -160,7 +160,7 @@ export function useNoticeActionFocus(finalFocus?: NoticeAction["finalFocus"]) {
   );
 }
 
-function WayForward({ label, finalFocus, ...action }: NoticeAction) {
+export function NoticeControl({ label, finalFocus, ...action }: NoticeAction) {
   const ref = useNoticeActionFocus(finalFocus);
   const placement = stylex.props(styles.action);
   if (action.href === undefined) {

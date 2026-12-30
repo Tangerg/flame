@@ -30,7 +30,7 @@ type browserWatch struct {
 }
 
 func openBrowser(ctx context.Context, data, executable string, first packet) (_ *browser, err error) {
-	chrome, err := startChromium(ctx, data, executable)
+	chrome, err := startChromium(data, executable)
 	if err != nil {
 		return nil, err
 	}

@@ -79,6 +79,8 @@ func describeParameters(schema jsonschema.Schema, parameters map[string]string) 
 	return jsonschema.Parse(described)
 }
 
+const mutationReadNote = "Use the read tool on each existing file before changing it. Read again before a further change. Shell and search output do not count."
+
 const codeIntelligenceNote = "When code intelligence is on, changed files are formatted and new diagnostics are listed in the result."
 
 var readCopy = toolCopy{description: fmt.Sprintf("Read a text file.\n\n"+
@@ -88,7 +90,7 @@ var readCopy = toolCopy{description: fmt.Sprintf("Read a text file.\n\n"+
 
 var editCopy = toolCopy{
 	description: "Replace exact text in a file.\n\n" +
-		"Read the file first and copy old_string from the read output. The call fails if old_string is missing, or matches more than once without replace_all. " +
+		mutationReadNote + " Copy old_string from the read output. The call fails if old_string is missing, or matches more than once without replace_all. " +
 		"Use apply_patch to create, delete or rename files, or to change several places in one call. " + codeIntelligenceNote,
 	parameters: map[string]string{
 		"old_string":  "Exact text to replace, with just enough surrounding lines to match once.",
@@ -99,7 +101,7 @@ var editCopy = toolCopy{
 
 var applyPatchCopy = toolCopy{
 	description: "Create, update, delete or rename workspace files with a Git unified diff.\n\n" +
-		"Read existing files before changing them. Use edit for one exact replacement. " + codeIntelligenceNote + "\n\n" +
+		mutationReadNote + " Use edit for one exact replacement. " + codeIntelligenceNote + "\n\n" +
 		"Use workspace-relative paths and one diff --git header per file. In each @@ hunk, count context lines on both sides, removed lines on the old side and added lines on the new side. " +
 		"Prefix context with a space, removals with - and additions with +. For deletions use deleted file mode 100644 and +++ /dev/null. For renames use rename from and rename to. Binary files, symlinks and permission changes are refused.\n\n" +
 		`Example that updates one file and adds another:

@@ -11,11 +11,12 @@ import (
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
+	"github.com/Tangerg/flame/sdk/go/plugin/process"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
-	"github.com/Tangerg/frame/sdk/go/process"
+	frameprocess "github.com/Tangerg/frame/sdk/go/process"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
@@ -32,10 +33,7 @@ const (
 
 const toolSummary = "Read, update and analyze the example reviews."
 
-func newUnit(store *store) (backend.Unit, error) {
-	if store == nil {
-		return backend.Unit{}, errors.New("reviews: store is required")
-	}
+func newUnit(data string) (backend.Unit, error) {
 	contracts, err := reviews.NewContracts()
 	if err != nil {
 		return backend.Unit{}, err
@@ -44,11 +42,15 @@ func newUnit(store *store) (backend.Unit, error) {
 	if err != nil {
 		return backend.Unit{}, err
 	}
-	slot := backend.RequirementSlot(contribution, analyzers)
+	slot := process.RequirementSlot(contribution, analyzers)
 	return backend.Unit{
 		Contributions: map[string]*plugincontract.Capability{contribution: contracts.Capability},
 		Requirements:  map[string]*plugincontract.Capability{slot: analyzer.Capability},
-		Prepare: func(_ context.Context, setup backend.Setup) (backend.Prepared, error) {
+		Prepare: func(ctx context.Context, setup backend.Setup) (backend.Prepared, error) {
+			store, err := openStore(ctx, setup, data)
+			if err != nil {
+				return backend.Prepared{}, err
+			}
 			service := reviewService{owner: protocol.ReleaseID{InstallationID: setup.Installation, Release: setup.Release}, store: store, contracts: contracts, runtime: setup.Runtime, analyzers: setup.Requirements[slot]}
 			tools, err := service.modelTools()
 			if err != nil {
@@ -74,7 +76,7 @@ type reviewService struct {
 	contracts reviews.Contracts
 	// runtime is nil when the package is isolated.
 	runtime   *runtimeclient.Client
-	analyzers []process.Import
+	analyzers []frameprocess.Import
 }
 
 func (s reviewService) read(ctx context.Context) (reviews.ListResult, error) {

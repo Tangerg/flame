@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { Translate } from "@flame/component-sdk";
-import { Button, Dropdown } from "@flame/ui";
+import { Button, Dropdown, MenuActions } from "@flame/ui";
 import { ADDED_SHAPES, type Frame } from "../contracts/content";
 import type { SlideLayout, SlideView } from "../contracts/layouts";
 import type { Revision } from "./types";
@@ -86,18 +86,16 @@ export function SlideAdditions({
           aria-label={t("slides.insertSlide")}
         >
           <Dropdown.Menu>
-            {layout.layouts.map((entry, index) => (
-              <Dropdown.Item
-                key={entry.id}
-                onClick={() =>
+            <MenuActions
+              items={layout.layouts.map((entry, index) => ({
+                id: entry.id,
+                label: entry.name || t("slides.layout", { number: index + 1 }),
+                onClick: () =>
                   onInsert([
                     { type: "insertSlide", after: slide.id, layout: entry.id },
-                  ])
-                }
-              >
-                {entry.name || t("slides.layout", { number: index + 1 })}
-              </Dropdown.Item>
-            ))}
+                  ]),
+              }))}
+            />
           </Dropdown.Menu>
         </Dropdown.Popover>
       </Dropdown>
@@ -110,43 +108,42 @@ export function SlideAdditions({
           aria-label={t("slides.addElement")}
         >
           <Dropdown.Menu>
-            <Dropdown.Item
-              onClick={() =>
-                onInsert(
-                  [
-                    {
-                      type: "addText",
-                      slide: slide.id,
-                      frame: centered(layout, 0.5, 0.15),
-                      text: t("slides.newText"),
-                    },
-                  ],
-                  slide,
-                )
-              }
-            >
-              {t("slides.add.text")}
-            </Dropdown.Item>
-            {ADDED_SHAPES.map((shape) => (
-              <Dropdown.Item
-                key={shape}
-                onClick={() =>
-                  onInsert(
-                    [
-                      {
-                        type: "addShape",
-                        slide: slide.id,
-                        frame: centered(layout, 0.25, 0.25),
-                        shape,
-                      },
-                    ],
-                    slide,
-                  )
-                }
-              >
-                {t(`slides.add.${shape}`)}
-              </Dropdown.Item>
-            ))}
+            <MenuActions
+              items={[
+                {
+                  id: "text",
+                  label: t("slides.add.text"),
+                  onClick: () =>
+                    onInsert(
+                      [
+                        {
+                          type: "addText",
+                          slide: slide.id,
+                          frame: centered(layout, 0.5, 0.15),
+                          text: t("slides.newText"),
+                        },
+                      ],
+                      slide,
+                    ),
+                },
+                ...ADDED_SHAPES.map((shape) => ({
+                  id: shape,
+                  label: t(`slides.add.${shape}`),
+                  onClick: () =>
+                    onInsert(
+                      [
+                        {
+                          type: "addShape",
+                          slide: slide.id,
+                          frame: centered(layout, 0.25, 0.25),
+                          shape,
+                        },
+                      ],
+                      slide,
+                    ),
+                })),
+              ]}
+            />
           </Dropdown.Menu>
         </Dropdown.Popover>
       </Dropdown>

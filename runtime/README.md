@@ -37,6 +37,8 @@ with:
   directory, `PATH`, the language and the proxies, and what they were
   configured with.
 - An isolated plugin and a confined command get a private home directory.
+  Each confined command uses its own temporary directory for `HOME` and
+  `TMPDIR`. Its caches are removed on exit even when the log is retained.
 
 `FLAME_HOME` selects an absolute product root. The default is `~/.flame`.
 Runtime state lives beneath its `runtime/` directory. One serving Runtime owns
@@ -338,16 +340,28 @@ independent identities. Never reinterpret an old artifact as a new format.
 - A positive `maxModelCalls` bounds every model call made for the tree, also
   by its Tools. Responding keeps the original budget. A call whose answer was
   lost consumes a slot. A call proved unexecuted frees it.
+  For a bounded Run, each interaction request shows the remaining calls at
+  preparation time, including the request itself. This snapshot reserves
+  no calls. It is refreshed after compaction and stays out of conversation
+  history. Runtime enforces the limit when each call starts.
 - `runs.steer` takes the active root, its steer condition and the input.
   Retain the returned `userItemId`. The `inputs` of a Session view are what
   was accepted and is not in the history. `inputs.get` reads one input at any
   time and distinguishes pending, applied and unapplied. Check `observation`
-  separately for model inclusion.
+  separately for model inclusion. Each admission stores the original input
+  once for the lifetime of its Run. The transcript records when it applied.
+  Removing the Run retires that input while the command key still identifies
+  the original decision.
 - The `requests` of a Session view are everything that its waiting root needs,
   across the whole Run tree. They share `rootRunId` and `answer.condition`.
   Answer all of them in one `runs.respond` with that root and condition.
   Include any new input in the same command. The result reports each
   resolution and whether the Run is resuming, stopping or finished.
+  `requests.list` orders open requests by creation time, then Item ID.
+  If a waiting Run ends without an answer, its question leaves the request
+  list. The canceled Item retains the withdrawal time and cause in
+  `body.resolution`, including `cancel` for a stop and `superseded` for
+  lost execution state. This evidence survives export and restore.
 - Start, Steer, Respond and Cancel are unary admissions. After a lost reply,
   inspect `commands.get` under the original scope, method and key. Verify
   the history before following the admitted Run through `sessions.watch`.
@@ -630,10 +644,19 @@ follow the reviewed destination.
 `history.fork` remaps retained identities and returns the mapping as content.
 `history.rollback` accepts one of the reviewed scopes (`history`, `files`
 or `historyAndFiles`). A files-only change leaves the transcript intact.
-Read the public operation state via `history.operation`. Recover a draft
-through the original command receipt. A restored input is never sent
-automatically. While a rollback is `restoring`, the session takes no other
-work. It always ends as `committed` or `failed`.
+History changes require an idle session. Resolve any waiting request or
+cancel its Run before previewing a change. For a rollback that removes
+history, the preview's `openingItemId` identifies the first discarded
+opening, if any. Until the draft expires, the original command receipt
+recovers that same draft even after a restart. Read the operation state via
+`history.operation`. A restored input is never sent automatically. While a
+rollback is `restoring`, the session takes no other work. It always ends as
+`committed` or `failed`.
+
+Each root Run owns its execution log. Removing a Run through rollback
+or replacement also removes that log. If recovery must abandon a Run,
+it discards only that execution's log and checkpoint. Earlier Runs in
+the same Session keep their evidence.
 
 `history.export` freezes an idle session and returns a content reference.
 The `archive` format (`flame.session`) contains the complete continuation
@@ -725,6 +748,12 @@ the complete replacement. An archive retains the edit in the invocation.
 If the Item repeats it, both copies must agree. Use the reviewed version
 to show the lines and the settled result to identify which files changed.
 A failed or denied call contributes no changes to the turn.
+
+Before changing an existing file, use `read` directly in the same session.
+Shell output, search results and script reads grant no editing authority.
+Changing a file consumes its read. A rejected patch or a hunk that leaves
+the bytes unchanged preserves the original read. Replacing or compacting the
+session context discards its reads.
 
 After a successful revised edit, the model receives a notice to verify
 the file before quoting it. The notice omits the replacement text and

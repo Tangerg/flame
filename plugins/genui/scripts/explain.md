@@ -3,7 +3,8 @@
 Use Flow for a selectable path as shown in the core. For spatial
 relationships use Diagram with fixed dimensions and
 a top-left origin. Leave room around the edges. Units are logical,
-including distances on a drag track.
+including distances on a drag track. Express computes the geometry
+locally. Use `angles` and repeat directly, without scripts or shell.
 
 A Slider can own a `diagram`. Add `handle` only to drag directly on it.
 For an integrated figure put the live reading above the Slider in the
@@ -46,8 +47,9 @@ Keep `tone`, `stroke`, `lineStyle` and `fill` literal. Never bind or call
 Choose the kind from the shape fields below.
 
 - Center points, circles, ellipses and labels at `x,y`. Use a circle for
-  a dot with a radius or fill. Align label text at start, middle or end.
-  Rectangles start at the top left.
+  a dot with a radius or fill. Rectangles start at the top left.
+  Omit `align` on labels for automatic centering and edge alignment.
+  To force a centered label use `align:"middle"`.
 - Draw from `x,y` to `x2,y2`. Use `control:{x:40,y:10}` on a curve and
   add `control2` for a cubic. Supply points as `[{x:10,y:20},{x:30,y:40}]`.
   A polygon closes three or more points.
@@ -56,10 +58,8 @@ Choose the kind from the shape fields below.
   the sweep. An arc draws the path and a sector fills it. Only arcs and
   sectors take an elliptical radius `r:{x:90,y:50}` or an endpoint
   `marker:"point"` or `marker:"arrow"`. At zero only the point remains.
-- Tones are default, muted, accent, success, warning and danger.
-  Use `tone:"muted"` on guides. Lines and contours accept `stroke` (thin, normal, strong) and
-  `lineStyle` (solid, dashed, dotted). Closed areas take `fill` (none,
-  soft, solid) and may omit their stroke with `stroke:"none"`.
+- Use `tone:"muted"` on guides. Use `lineStyle` to distinguish a
+  projection from the actual path. Use `fill` only for closed areas.
 - Use `key` only for selection. With `selection` on Diagram, give each
   target a unique string key and accessible label. Omit keys elsewhere.
 
@@ -81,14 +81,10 @@ repeats.
 
 For dials, blades or teeth draw one mark in local coordinates and
 rotate the whole group with a single angle. Repeat the mark using
-`rotateField:"value"` and one turn without the endpoint. Twelve
-ticks use `sequence(0,330,30)`. For uneven decimal pitches use integer
-indices, e.g. seven blades use `rotateField:"deg"` with
-`derive(sequence(0,6),"deg","multiply",{field:"value"},divide(360,7))`.
-Leave the hand or a distinct blade outside the repeat. When highlighting
-the first of seven spokes separately at zero, start the remaining row
-indices at 1. Give the distinct spoke and the repeat the same parent
-rotation.
+`rotateField:"value"` and `angles(count,offset)`. This yields one turn
+in degrees without repeating the endpoint. Offset defaults to zero.
+For a distinct first spoke draw it at zero in the same group and repeat
+the rest with `rows:slice(angles(7),1)`.
 
 For two meshing wheels put the input and signed output first. Adapt
 the following layout. For tooth counts A and B use pitch radii 5A and
@@ -98,13 +94,13 @@ left. Offset an even driven count by half a pitch in its repeat alone.
 Keep this offset out of the output angle. Rotation needs no trigonometry.
 
 ```a2ui render
-root = Column([angles, turn])
+root = Column([readings, turn])
 $/draft/angle = 0
 output = divide(multiply(-8,$/draft/angle),12)
-angles = Facts([{label:"8 teeth",value:$/draft/angle,unit:"°"},{label:"12 teeth",value:output,unit:"°"}])
+readings = Facts([{label:"8 teeth",value:$/draft/angle,unit:"°"},{label:"12 teeth",value:output,unit:"°"}])
 turn = Slider("Input (°)",0,360,$/draft/angle,steps=360,playback="motion",diagram=pair)
-driver = sequence(0,315,45)
-driven = sequence(15,345,30)
+driver = angles(8)
+driven = angles(12,15)
 pair = Diagram("Eight teeth drive twelve in reverse",240,150,[
   {kind:"group",translateX:60,translateY:75,rotate:$/draft/angle,tone:"accent",shapes:[
     {kind:"repeat",rows:driver,rotateField:"value",shapes:[{kind:"rect",x:35,y:-7,width:10,height:14,fill:"solid"}]},

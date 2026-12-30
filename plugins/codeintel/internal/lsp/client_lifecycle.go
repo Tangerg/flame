@@ -10,7 +10,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime/debug"
-	"sync"
 	"time"
 
 	"github.com/Tangerg/flame/sdk/go/environment"
@@ -46,7 +45,7 @@ func startClient(ctx context.Context, spec ServerSpec, root string) (_ *client, 
 	cmd.Env = environment.Account(os.Environ())
 	cmd.Stderr = io.Discard
 	cmd.WaitDelay = time.Second
-	procgroup.Prepare(cmd)
+	stopProcess := procgroup.Prepare(cmd)
 
 	pipes, closeChildCopies, err := openStdio(cmd)
 	if err != nil {
@@ -57,13 +56,6 @@ func startClient(ctx context.Context, spec ServerSpec, root string) (_ *client, 
 	if startErr != nil {
 		return nil, closeUnstartedPipes(spec.Command, pipes, errors.Join(fmt.Errorf("lsp: start %s: %w", spec.Command, startErr), childCloseErr))
 	}
-	stopProcess := sync.OnceValue(func() error {
-		err := procgroup.Stop(cmd)
-		if errors.Is(err, os.ErrProcessDone) {
-			return nil
-		}
-		return err
-	})
 	wait := make(chan processEnd, 1)
 	go func() {
 		err := cmd.Wait()
@@ -76,25 +68,21 @@ func startClient(ctx context.Context, spec ServerSpec, root string) (_ *client, 
 		close(wait)
 	}()
 
-	// WithoutCancel: the cached connection's read loop outlives this call but keeps
-	// the trace values.
-	shutdownBase := context.WithoutCancel(ctx)
-	connCtx, cancel := context.WithCancel(shutdownBase)
+	// The cached connection keeps the trace values beyond this handshake.
 	c := &client{
 		workspace:    workspace,
 		directory:    filesystem.At(root).Expect(info),
 		spec:         spec,
 		stopProcess:  stopProcess,
-		cancel:       cancel,
 		wait:         wait,
-		shutdownBase: shutdownBase,
+		shutdownBase: context.WithoutCancel(ctx),
 		open:         map[string]openDoc{},
 		diags:        map[string]diagSet{},
 		updated:      make(chan struct{}),
 	}
 	workspace = nil
 	stream := jsonrpc2.NewBufferedStream(pipes, lspObjectCodec{})
-	c.conn = newConnection(connCtx, stream, jsonrpc2.AsyncHandler(c))
+	c.conn = newConnection(c.shutdownBase, stream, jsonrpc2.AsyncHandler(c))
 	if childCloseErr != nil {
 		return c, fmt.Errorf("lsp: close inherited pipe copies: %w", childCloseErr)
 	}
@@ -161,14 +149,9 @@ func (c *client) close() processEnd {
 		ctx, cancel := context.WithTimeout(c.shutdownBase, clientShutdownTimeout)
 		defer cancel()
 
-		closeConnection := func() error {
-			err := c.conn.Close()
-			c.cancel()
-			return err
-		}
 		// jsonrpc2 serializes writes without observing Call's context. Closing
 		// stdio at the deadline releases a blocked write before shutdown can join.
-		stopClose := context.AfterFunc(ctx, func() { closeConnection() })
+		stopClose := context.AfterFunc(ctx, func() { _ = c.conn.Close() })
 		defer stopClose()
 
 		// Protocol shutdown is advisory: a crashed or wedged server still needs
@@ -176,11 +159,9 @@ func (c *client) close() processEnd {
 		_ = c.conn.Call(ctx, "shutdown", nil, nil)
 		_ = c.conn.Notify(ctx, "exit", nil)
 
+		// Keep draining stdout until the server exits. Closing the read end
+		// here can turn its final notification into a broken pipe.
 		var errs []error
-		if err := closeConnection(); err != nil {
-			errs = append(errs, fmt.Errorf("lsp: close %s connection: %w", c.spec.Name, err))
-		}
-
 		select {
 		case end := <-c.wait:
 			if end.exitErr != nil {
@@ -199,6 +180,9 @@ func (c *client) close() processEnd {
 			if err := killAndJoinProcess(c.spec.Name, c.stopProcess, c.wait); err != nil {
 				errs = append(errs, err)
 			}
+		}
+		if err := c.conn.Close(); err != nil {
+			errs = append(errs, fmt.Errorf("lsp: close %s connection: %w", c.spec.Name, err))
 		}
 		errs = append(errs, c.workspace.Close())
 		c.end.cleanupErr = errors.Join(errs...)

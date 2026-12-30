@@ -52,7 +52,7 @@ type commandResponse struct {
 	Message  string `json:"message"`
 }
 
-func (e executableCommand) Execute(ctx context.Context, request extensions.CommandRequest) (extensions.CommandResult, error) {
+func (e executableCommand) Execute(ctx context.Context, request extensions.CommandRequest) (_ extensions.CommandResult, err error) {
 	if err := validateCommandRequest(request); err != nil {
 		return extensions.CommandResult{}, fmt.Errorf("plugin %s command /%s request: %w", e.pluginID, e.command, err)
 	}
@@ -73,16 +73,13 @@ func (e executableCommand) Execute(ctx context.Context, request extensions.Comma
 	if err != nil {
 		return extensions.CommandResult{}, fmt.Errorf("create private command directory: %w", err)
 	}
-	defer func() { _ = os.RemoveAll(privateDir) }()
+	defer func() { err = errors.Join(err, os.RemoveAll(privateDir)) }()
 	entry, err := e.source.stage(ctx, privateDir)
 	if err != nil {
 		return extensions.CommandResult{}, fmt.Errorf("plugin %s command /%s: %w", e.pluginID, e.command, err)
 	}
 	// #nosec G204 -- stage verified the private executable against the discovery digest.
 	process := exec.CommandContext(ctx, entry)
-	// A command may spawn helpers; cancellation must reach its whole tree.
-	procgroup.Prepare(process)
-	process.Cancel = func() error { return procgroup.Stop(process) }
 	process.WaitDelay = processWaitDelay
 	process.Dir = e.directory
 	process.Env = environment.With(environment.Account(os.Environ()),
@@ -93,15 +90,15 @@ func (e executableCommand) Execute(ctx context.Context, request extensions.Comma
 	process.Stdin = bytes.NewReader(append(payload, '\n'))
 	stdout, stderr := capture.NewWriter(maxCommandOutputBytes), capture.NewWriter(maxCommandOutputBytes)
 	process.Stdout, process.Stderr = stdout, stderr
-	if err := process.Run(); err != nil {
+	if err := procgroup.Run(process); err != nil {
 		if cause := context.Cause(ctx); cause != nil {
-			return extensions.CommandResult{}, fmt.Errorf("plugin %s command /%s: %w", e.pluginID, e.command, cause)
+			return extensions.CommandResult{}, fmt.Errorf("plugin %s command /%s: %w", e.pluginID, e.command, errors.Join(cause, err))
 		}
 		detail := strings.TrimSpace(stderr.Diagnostic())
-		if detail == "" {
-			detail = err.Error()
+		if detail != "" {
+			err = fmt.Errorf("%s: %w", detail, err)
 		}
-		return extensions.CommandResult{}, fmt.Errorf("plugin %s command /%s failed: %s", e.pluginID, e.command, detail)
+		return extensions.CommandResult{}, fmt.Errorf("plugin %s command /%s failed: %w", e.pluginID, e.command, err)
 	}
 	if stdout.Truncated() || stderr.Truncated() {
 		return extensions.CommandResult{}, fmt.Errorf("plugin %s command /%s exceeded the %d-byte output limit", e.pluginID, e.command, maxCommandOutputBytes)

@@ -44,6 +44,7 @@ export const fieldGroupStyles = stylex.create({
       outline: {
         default: "none",
         "@media (forced-colors: active)": {
+          default: "1px solid FieldText",
           ":focus-within": "var(--focus-ring)",
         },
       },

@@ -1,7 +1,7 @@
 import type { ReactElement } from "react";
 import {
   pageLabels,
-  failureText,
+  SnapshotStatus,
   type CursorPager,
 } from "@flame/component-sdk";
 import {
@@ -9,10 +9,8 @@ import {
   DaySections,
   Disclosure,
   EmptyState,
-  Notice,
   RecordMeta,
   RecordSummary,
-  SkeletonList,
 } from "@flame/ui";
 import { METHODS } from "../contracts/methods";
 import { MODEL_TOOLS } from "../contracts/tools";
@@ -96,20 +94,11 @@ export function History({
   const pending = cursors.length ? [] : openEnded(session, entries);
   return (
     <>
-      {error !== undefined ? (
-        <Notice
-          status="danger"
-          title={value ? t("common.outOfDate") : t("history.unread")}
-          action={{
-            label: t("common.retry"),
-            onClick: () => void pager.refresh(),
-          }}
-        >
-          {failureText(error, t)}
-        </Notice>
-      ) : (
-        !value && <SkeletonList label={t("common.loading")} />
-      )}
+      <SnapshotStatus
+        snapshot={{ value, loading, error, reload: pager.refresh }}
+        failed={t("history.unread")}
+        t={t}
+      />
       {value && !entries.length && (
         <EmptyState size="compact" title={t("history.empty")} />
       )}

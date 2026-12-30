@@ -30,8 +30,8 @@ func newUnit(data string, profiles map[string]agentProfile) (backend.Unit, error
 			if err != nil {
 				return backend.Prepared{}, err
 			}
-			if _, err := setup.Lifetime.Cleanup("ACP sessions", c.close); err != nil {
-				return backend.Prepared{}, errors.Join(err, c.close())
+			if err := setup.Cleanup("ACP sessions", c.close); err != nil {
+				return backend.Prepared{}, err
 			}
 			implementations, err := c.implement(methods)
 			if err != nil {

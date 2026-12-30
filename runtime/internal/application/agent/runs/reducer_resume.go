@@ -11,35 +11,48 @@ type resumeBinding struct {
 	order     []DrainedTool
 }
 
-func resumeBindingFrom(continuation *treeContinuation, member Continuation) (resumeBinding, error) {
-	var binding resumeBinding
+// An answered approval precedes the attempts drained at the same pause.
+func (e *executorRoutes) bindResumedTools(continuation *treeContinuation) error {
 	for _, answer := range continuation.answered {
-		if answer.Approval == nil || answer.MemberID != member.MemberID {
+		if answer.Approval == nil {
 			continue
 		}
 		item := continuation.items[answer.ItemID]
 		call, ok := item.ToolCall()
 		if !ok || call.Approval == nil {
-			return resumeBinding{}, fmt.Errorf("resume tool approval %q has no accepted resolution", item.ID())
+			return fmt.Errorf("resume tool approval %q has no accepted resolution", answer.ItemID)
 		}
-		binding.order = append(binding.order, DrainedTool{ItemID: item.ID(), CallID: answer.Approval.ToolCallID})
-	}
-	binding.order = append(binding.order, member.DrainedTools...)
-	if len(binding.order) == 0 {
-		return binding, nil
-	}
-	binding.callItems = make(map[string]transcript.Item, len(binding.order))
-	for _, ref := range binding.order {
-		item, err := drainedToolItem(continuation.items, member.RunID, ref)
-		if err != nil {
-			return resumeBinding{}, err
+		ref := DrainedTool{ItemID: answer.ItemID, CallID: answer.Approval.ToolCallID}
+		if err := e.byMember[answer.MemberID].bindTool(continuation, ref); err != nil {
+			return err
 		}
-		if _, claimed := binding.callItems[ref.CallID]; claimed {
-			return resumeBinding{}, fmt.Errorf("resume tool call %q already claimed", ref.CallID)
-		}
-		binding.callItems[ref.CallID] = item
 	}
-	return binding, nil
+	for _, member := range continuation.continuations {
+		route := e.byRunID[member.RunID]
+		for _, ref := range member.DrainedTools {
+			if err := route.bindTool(continuation, ref); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func (e *executorRoute) bindTool(continuation *treeContinuation, ref DrainedTool) error {
+	item, err := drainedToolItem(continuation.items, e.runID, ref)
+	if err != nil {
+		return err
+	}
+	binding := &e.reducer.resume
+	if binding.callItems == nil {
+		binding.callItems = make(map[string]transcript.Item)
+	}
+	if _, claimed := binding.callItems[ref.CallID]; claimed {
+		return fmt.Errorf("resume tool call %q already claimed", ref.CallID)
+	}
+	binding.order = append(binding.order, ref)
+	binding.callItems[ref.CallID] = item
+	return nil
 }
 
 func (r *reducer) reuseOrCreateToolItem(callID string, invocation transcript.ToolInvocation) (transcript.Item, error) {
@@ -51,11 +64,7 @@ func (r *reducer) reuseOrCreateToolItem(callID string, invocation transcript.Too
 		delete(r.resume.callItems, callID)
 		return item, nil
 	}
-	id, err := r.nextItemID()
-	if err != nil {
-		return transcript.Item{}, err
-	}
-	return transcript.NewToolCall(r.itemIdentity(id, r.now()), invocation)
+	return transcript.NewToolCall(r.itemIdentity(NewItemID()), invocation)
 }
 
 func (r *resumeBinding) remainingDrainedTools() []DrainedTool {

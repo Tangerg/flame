@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useState } from "react";
 import { AnimatePresence, motion, useIsPresent } from "motion/react";
 import {
   autoUpdate,
@@ -10,35 +10,63 @@ import {
   type Placement,
 } from "@floating-ui/react-dom";
 import * as stylex from "@stylexjs/stylex";
-import type { TextSelectionAction } from "@flame/component-sdk";
-import { Button, Icon, isConcealed, quotedReaderOf } from "@flame/ui";
-import { FLOATING_FACE, FLOATING_LAYER } from "@flame/ui/floating-surface";
-import { radius, space } from "@flame/ui/tokens.stylex";
-import { useComposer } from "@/features/composer/public/composer";
-import {
-  captureTextSelection,
-  type CapturedTextSelection,
-  useTextSelectionActions,
-} from "@/features/composer/public/textSelection";
-import { useMotion } from "@/lib/motion";
+import { Button } from "./button";
+import { isConcealed } from "./focus";
+import { Icon, type IconGlyph } from "./font-scale";
+import { FLOATING_FACE, FLOATING_LAYER } from "./floating-surface";
+import { isImeKey } from "./keyboard";
+import { selectionDurationMs, useMotionDisabled } from "./selection-motion";
+import { radius, space } from "./tokens.stylex";
+
+export interface SelectionTarget<Value> {
+  range: StaticRange;
+  reader: HTMLElement;
+  viewport?: Element | null;
+  value: Value;
+}
+
+export interface SelectionPopoverProps<Value> {
+  capture(start: Element): SelectionTarget<Value> | null;
+  actions: readonly {
+    id: string;
+    label: string;
+    glyph: IconGlyph;
+    run(value: Value): void;
+  }[];
+}
 
 const styles = stylex.create({
   bar: {
     display: "flex",
+    flexWrap: "wrap",
+    maxWidth: "calc(100dvw - 12px)",
     alignItems: "center",
     borderRadius: radius.floatingPanel,
     padding: space.s0_5,
   },
-  action: { gap: space.s1_5, paddingInline: space.s2_5 },
+  action: {
+    gap: space.s1_5,
+    paddingInline: space.s2_5,
+    overflowWrap: "anywhere",
+  },
 });
 
-function anchorPassage({ range: selection, invocation }: CapturedTextSelection, y: number) {
+function anchorPassage<Value>(
+  { range: selection, reader, viewport, value }: SelectionTarget<Value>,
+  y: number,
+) {
   const { startContainer, startOffset, endContainer, endOffset } = selection;
   const contextElement =
-    startContainer instanceof Element ? startContainer : startContainer.parentElement;
-  const reader = quotedReaderOf(startContainer);
-  if (!contextElement || !reader) return null;
-  const range = document.createRange();
+    startContainer instanceof Element
+      ? startContainer
+      : startContainer.parentElement;
+  if (
+    !contextElement?.isConnected ||
+    !reader.isConnected ||
+    isConcealed(reader)
+  )
+    return null;
+  const range = reader.ownerDocument.createRange();
   range.setStart(startContainer, startOffset);
   range.setEnd(endContainer, endOffset);
   const box = range.getBoundingClientRect();
@@ -46,8 +74,7 @@ function anchorPassage({ range: selection, invocation }: CapturedTextSelection, 
   const first = range.getClientRects()[0];
   const multiline = first && box.height > first.height + 1;
   const last = multiline && y > box.top + box.height / 2;
-  const column = reader.host.getBoundingClientRect();
-  const viewport = reader.host.closest(".transcript-edges");
+  const column = reader.getBoundingClientRect();
   // Near the edge, put the action in the gutter, clear of adjacent rows.
   const left = box.left - column.left;
   const right = column.right - box.right;
@@ -65,50 +92,47 @@ function anchorPassage({ range: selection, invocation }: CapturedTextSelection, 
       return new DOMRect(line.left, bounds.top, line.width, bounds.height);
     },
   };
-  return { invocation, reference, placement, reader: reader.host, viewport, left, right };
+  return { value, reference, placement, reader, viewport, left, right };
 }
 
-type Passage = NonNullable<ReturnType<typeof anchorPassage>>;
+type Passage<Value> = NonNullable<ReturnType<typeof anchorPassage<Value>>>;
 
-function PassageActions({
+function PassageActions<Value>({
   passage,
   actions,
   dismiss,
 }: {
-  passage: Passage;
-  actions: readonly TextSelectionAction[];
+  passage: Passage<Value>;
+  actions: SelectionPopoverProps<Value>["actions"];
   dismiss: () => void;
 }) {
   const present = useIsPresent();
-  const { disclosureExitTransition } = useMotion();
+  const still = useMotionDisabled();
   const { reference } = passage;
-  const collision = {
-    boundary: passage.viewport ?? undefined,
-    altBoundary: true,
-    padding: 6,
-  };
-  const { refs, floatingStyles, placement, isPositioned, middlewareData } = useFloating({
-    elements: { reference },
-    strategy: "fixed",
-    placement: passage.placement,
-    whileElementsMounted: autoUpdate,
-    middleware: [
-      offset(({ placement }) => {
-        if (placement === "left") return Math.max(0, passage.left) + 16;
-        if (placement === "right") return Math.max(0, passage.right) + 16;
-        return 10;
-      }),
-      flip({
-        ...collision,
-        fallbackPlacements:
-          passage.placement === "left" || passage.placement === "right"
-            ? ["top", "bottom"]
-            : undefined,
-      }),
-      shift(collision),
-      hide(),
-    ],
-  });
+  const collision = { boundary: passage.viewport ?? [], padding: 6 };
+  const { refs, floatingStyles, placement, isPositioned, middlewareData } =
+    useFloating({
+      elements: { reference },
+      strategy: "fixed",
+      placement: passage.placement,
+      whileElementsMounted: autoUpdate,
+      middleware: [
+        offset(({ placement }) => {
+          if (placement === "left") return Math.max(0, passage.left) + 16;
+          if (placement === "right") return Math.max(0, passage.right) + 16;
+          return 10;
+        }),
+        flip({
+          ...collision,
+          fallbackPlacements:
+            passage.placement === "left" || passage.placement === "right"
+              ? ["top", "bottom"]
+              : undefined,
+        }),
+        shift(collision),
+        hide(),
+      ],
+    });
   const hidden = middlewareData.hide?.referenceHidden;
   useEffect(() => {
     if (!present) return;
@@ -116,7 +140,7 @@ function PassageActions({
     const controller = new AbortController();
     const { signal } = controller;
     const key = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !event.isComposing) {
+      if (event.key === "Escape" && !isImeKey(event)) {
         event.preventDefault();
         event.stopPropagation();
       }
@@ -134,9 +158,12 @@ function PassageActions({
     <div
       ref={refs.setFloating}
       {...stylex.props(FLOATING_LAYER)}
-      data-slot="selection-actions"
+      data-slot="selection-popover"
       inert={!present}
-      style={{ ...floatingStyles, visibility: isPositioned && !hidden ? "visible" : "hidden" }}
+      style={{
+        ...floatingStyles,
+        visibility: isPositioned && !hidden ? "visible" : "hidden",
+      }}
       onMouseDown={(event) => event.preventDefault()}
     >
       <motion.div
@@ -144,7 +171,10 @@ function PassageActions({
         initial={{ opacity: 0, x, y }}
         animate={{ opacity: 1, x: 0, y: 0 }}
         exit={{ opacity: 0, x: x / 2, y: y / 2 }}
-        transition={disclosureExitTransition}
+        transition={{
+          duration: still ? 0 : selectionDurationMs("fast") / 1000,
+          ease: "easeOut",
+        }}
       >
         {actions.map((action) => (
           <Button
@@ -155,8 +185,12 @@ function PassageActions({
             className={stylex.props(styles.action).className}
             onClick={() => {
               dismiss();
-              if (reference.contextElement.isConnected && !isConcealed(passage.reader))
-                action.run(passage.invocation);
+              if (
+                reference.contextElement.isConnected &&
+                passage.reader.isConnected &&
+                !isConcealed(passage.reader)
+              )
+                action.run(passage.value);
             }}
           >
             <Icon glyph={action.glyph} size="sm" />
@@ -168,14 +202,24 @@ function PassageActions({
   );
 }
 
-export function SelectionActions() {
-  const { captureAddReference } = useComposer();
-  const actions = useTextSelectionActions();
-  const [passage, setPassage] = useState<Passage | null>(null);
+/** A pointer shortcut that leaves the native text selection and focus in its reader. */
+export function SelectionPopover<Value>({
+  actions,
+  capture,
+}: SelectionPopoverProps<Value>) {
+  const [passage, setPassage] = useState<Passage<Value> | null>(null);
   const dismiss = useCallback(() => setPassage(null), []);
+  const release = useEffectEvent((start: Element, y: number) => {
+    const target = capture(start);
+    if (target) setPassage(anchorPassage(target, y));
+  });
+  const enabled = actions.length > 0;
   useEffect(() => {
-    if (!actions.length) return;
-    let start: Node | undefined;
+    if (!enabled) {
+      dismiss();
+      return;
+    }
+    let start: Element | undefined;
     let frame = 0;
     const reset = () => {
       cancelAnimationFrame(frame);
@@ -185,16 +229,20 @@ export function SelectionActions() {
     const begin = (event: PointerEvent) => {
       if (
         event.target instanceof Element &&
-        event.target.closest('[data-slot="selection-actions"]')
+        event.target.closest('[data-slot="selection-popover"]')
       )
         return;
       reset();
-      if (!event.isPrimary || event.button !== 0 || event.pointerType === "touch") return;
+      if (
+        !event.isPrimary ||
+        event.button !== 0 ||
+        event.pointerType === "touch"
+      )
+        return;
       const node = event.composedPath()[0];
       if (
         node instanceof Element &&
-        !node.closest("input,textarea,[contenteditable],button") &&
-        quotedReaderOf(node)
+        !node.closest("input,textarea,[contenteditable],button")
       )
         start = node;
     };
@@ -203,10 +251,7 @@ export function SelectionActions() {
       start = undefined;
       if (!trigger || !event.isPrimary || event.button !== 0) return;
       // A selection restored by following a reference is not a new gesture.
-      frame = requestAnimationFrame(() => {
-        const captured = captureTextSelection(captureAddReference, trigger);
-        if (captured) setPassage(anchorPassage(captured, event.clientY));
-      });
+      frame = requestAnimationFrame(() => release(trigger, event.clientY));
     };
     const controller = new AbortController();
     const options = { capture: true, signal: controller.signal };
@@ -218,10 +263,10 @@ export function SelectionActions() {
       cancelAnimationFrame(frame);
       controller.abort();
     };
-  }, [captureAddReference, actions.length, dismiss]);
+  }, [enabled, dismiss]);
   return (
     <AnimatePresence>
-      {passage && actions.length > 0 && (
+      {passage && enabled && (
         <PassageActions passage={passage} actions={actions} dismiss={dismiss} />
       )}
     </AnimatePresence>

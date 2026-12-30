@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 import type { TextSelectionInvocation } from "@flame/component-sdk";
-import { Dropdown } from "@flame/ui";
+import { Dropdown, quotedReaderOf, SelectionPopover } from "@flame/ui";
 import { useComposer } from "@/features/composer/public/composer";
 import { SelectionItems } from "@/features/composer/public/SelectionItems";
-import { captureTextSelection } from "@/features/composer/public/textSelection";
-import { SelectionActions } from "./SelectionActions";
+import {
+  captureTextSelection,
+  useTextSelectionActions,
+} from "@/features/composer/public/textSelection";
 
 interface SelectionMenu {
   readonly x: number;
@@ -13,9 +15,25 @@ interface SelectionMenu {
 }
 
 export function SelectionActionMenu() {
+  const { captureAddReference } = useComposer();
+  const actions = useTextSelectionActions();
   return (
     <>
-      <SelectionActions />
+      <SelectionPopover
+        actions={actions}
+        capture={(start) => {
+          const reader = quotedReaderOf(start)?.host;
+          if (!reader) return null;
+          const selection = captureTextSelection(captureAddReference, start);
+          if (!selection) return null;
+          return {
+            reader,
+            viewport: reader.closest(".transcript-edges"),
+            range: selection.range,
+            value: selection.invocation,
+          };
+        }}
+      />
       <SelectionContextMenu />
     </>
   );

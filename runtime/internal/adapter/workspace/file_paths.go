@@ -62,7 +62,7 @@ func (l *pathListing) add(ctx context.Context, directory string) error {
 	if !scope.directory {
 		return workspace.ErrNotDirectory
 	}
-	if insideGitMetadata(scope.physical) {
+	if repository.InMetadata(scope.physical) {
 		return nil
 	}
 	scope.directories = l.directories

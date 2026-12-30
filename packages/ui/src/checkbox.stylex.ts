@@ -18,7 +18,6 @@ const styles = stylex.create({
       fontWeight: 500,
       color: "var(--foreground)",
       cursor: "var(--cursor-interactive)",
-      outline: "none",
       userSelect: "none",
       WebkitTapHighlightColor: "transparent",
     },
@@ -124,8 +123,12 @@ const styles = stylex.create({
 
 export const checkboxClasses = {
   root: ({ disabled }: Checkbox.Root.State) =>
-    stylex.props(checkbox, styles.root, disabled && controlStyles.disabled)
-      .className,
+    stylex.props(
+      checkbox,
+      styles.root,
+      controlStyles.toggleFocus,
+      disabled && controlStyles.disabled,
+    ).className,
   box: ({ checked, indeterminate, valid }: Checkbox.Root.State) => {
     const marked = checked || indeterminate;
     return stylex.props(

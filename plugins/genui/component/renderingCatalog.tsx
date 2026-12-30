@@ -31,7 +31,6 @@ import {
 import {
   Notice,
   Button,
-  ButtonGroup,
   Card,
   Chip,
   Disclosure,
@@ -341,9 +340,11 @@ const components = createReactComponents(trustedComponentApis, {
     </Notice>
   ),
   buttonGroup: ({ props, buildChild }) => (
-    <ButtonGroup
+    <div
+      role="group"
       aria-label={text(props.label)}
       style={{
+        display: "flex",
         flexWrap: "wrap",
         alignItems: "start",
         justifyContent: "start",
@@ -352,7 +353,7 @@ const components = createReactComponents(trustedComponentApis, {
       }}
     >
       {useChildren(props.children, buildChild)}
-    </ButtonGroup>
+    </div>
   ),
   text: ({ props }) => (
     <span
@@ -520,7 +521,8 @@ const components = createReactComponents(trustedComponentApis, {
         columns={props.columns.map(({ field, label, kind }) => ({
           field,
           label: text(label),
-          kind,
+          isRowHeader: kind === "rowHeader",
+          numeric: kind && kind === "quantity",
         }))}
       />
     ));
@@ -532,6 +534,9 @@ const components = createReactComponents(trustedComponentApis, {
         {...view}
         label={text(props.label)}
         xField={props.xField}
+        xLabel={props.xLabel && text(props.xLabel)}
+        tableLabel={props.tableLabel && text(props.tableLabel)}
+        referenceX={props.referenceX}
         axis={props.axis}
         series={props.series.map((series) => ({
           kind: series.kind,

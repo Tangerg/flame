@@ -25,52 +25,33 @@ type Config struct {
 	RestrictReads bool
 }
 
-type workspaceState uint8
-
-const (
-	workspaceRunning workspaceState = iota
-	workspaceShutdown
-)
-
-type commandRunner interface {
-	Run(ctx context.Context, dir string, input toolshell.Input) (toolshell.Output, error)
-}
-
 type Workspace struct {
-	mu     sync.RWMutex
-	dir    string
-	runner commandRunner
-	state  workspaceState
+	mu       sync.RWMutex
+	dir      string
+	confiner *Confiner
 }
 
 var _ toolshell.Executor = (*Workspace)(nil)
 
-func New(ctx context.Context, config Config, source string) (*Workspace, error) {
-	runner, err := platformRunner(config)
-	if err != nil {
-		return nil, err
-	}
-	return newWorkspace(ctx, config, source, runner)
-}
-
 // RunInPlace confines a command to a workspace whose lifecycle the caller owns.
 func RunInPlace(ctx context.Context, config Config, path string, input toolshell.Input) (toolshell.Output, error) {
-	runner, err := platformRunner(config)
+	confiner, err := config.confiner()
 	if err != nil {
 		return toolshell.Output{}, err
 	}
-	return runner.Run(ctx, path, input)
+	return confiner.run(ctx, path, input)
 }
 
-func newWorkspace(ctx context.Context, config Config, source string, runner commandRunner) (_ *Workspace, err error) {
+func New(ctx context.Context, config Config, source string) (*Workspace, error) {
 	if ctx == nil {
 		return nil, errors.New("sandbox: context is required")
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if runner == nil {
-		return nil, errors.New("sandbox: command runner is nil")
+	confiner, err := config.confiner()
+	if err != nil {
+		return nil, err
 	}
 	if config.BaseDir == "" {
 		return nil, errors.New("sandbox: base directory is required")
@@ -85,25 +66,18 @@ func newWorkspace(ctx context.Context, config Config, source string, runner comm
 	if err != nil {
 		return nil, fmt.Errorf("sandbox: create workspace: %w", err)
 	}
-	cleanup := true
-	defer func() {
-		if cleanup {
-			err = errors.Join(err, os.RemoveAll(dir))
-		}
-	}()
 	if source != "" {
-		if copyErr := copyTree(ctx, source, dir); copyErr != nil {
-			return nil, fmt.Errorf("sandbox: copy source: %w", copyErr)
+		if err := copyTree(ctx, source, dir); err != nil {
+			return nil, errors.Join(fmt.Errorf("sandbox: copy source: %w", err), os.RemoveAll(dir))
 		}
 	}
-	cleanup = false
-	return &Workspace{dir: dir, runner: runner}, nil
+	return &Workspace{dir: dir, confiner: confiner}, nil
 }
 
 func (w *Workspace) Path() (string, error) {
 	w.mu.RLock()
 	defer w.mu.RUnlock()
-	if w.state == workspaceShutdown {
+	if w.dir == "" {
 		return "", ErrShutdown
 	}
 	return w.dir, nil
@@ -112,21 +86,21 @@ func (w *Workspace) Path() (string, error) {
 func (w *Workspace) Run(ctx context.Context, input toolshell.Input) (toolshell.Output, error) {
 	w.mu.RLock()
 	defer w.mu.RUnlock()
-	if w.state == workspaceShutdown {
+	if w.dir == "" {
 		return toolshell.Output{}, ErrShutdown
 	}
-	return w.runner.Run(ctx, w.dir, input)
+	return w.confiner.run(ctx, w.dir, input)
 }
 
 func (w *Workspace) Shutdown() error {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	if w.state == workspaceShutdown {
+	if w.dir == "" {
 		return nil
 	}
 	if err := os.RemoveAll(w.dir); err != nil {
 		return fmt.Errorf("sandbox: remove workspace: %w", err)
 	}
-	w.state = workspaceShutdown
+	w.dir = ""
 	return nil
 }

@@ -3,16 +3,103 @@ import * as stylex from "@stylexjs/stylex";
 import { useRef, useState } from "react";
 import {
   Checkbox,
+  ContextMenu,
+  MenuActions,
   Panel,
   PassageReader,
   ReaderDialog,
   SelectionBar,
+  SelectionPopover,
   type Passage,
 } from "@flame/ui";
 import { foundationMessages } from "./foundationMessages";
 import { foundationStyles as styles } from "./foundationStyles";
 import { foundationViews as views } from "./foundationVariants";
 import type { LabExampleProps } from "./story";
+
+const prose = stylex.create({
+  text: { whiteSpace: "pre-wrap", lineHeight: 1.65, overflowWrap: "anywhere" },
+});
+
+export function SelectionPopoverExample({ locale, variant, observe }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const source = useRef<HTMLElement>(null);
+  const scroll = useRef<HTMLDivElement>(null);
+  const [excerpt, setExcerpt] = useState("");
+  const [pending, setPending] = useState("");
+  const long = variant === views.scrolling.id;
+  const text = long ? copy.readerJournal : copy.readerBody;
+
+  function capture(start: Element) {
+    const reader = source.current;
+    const selection = document.getSelection();
+    const range = selection?.getComposedRanges()[0];
+    const value = selection?.toString();
+    if (
+      !reader?.contains(start) ||
+      !range ||
+      !value?.trim() ||
+      !reader.contains(range.startContainer) ||
+      !reader.contains(range.endContainer)
+    )
+      return null;
+    return { reader, range, value, viewport: long ? scroll.current : null };
+  }
+  function read(value: string) {
+    setExcerpt(value);
+    observe("view.length", value.length);
+  }
+
+  return (
+    <>
+      <div ref={scroll} {...stylex.props(styles.scroll)}>
+        <ContextMenu>
+          <ContextMenu.Trigger
+            render={
+              <article
+                ref={source}
+                tabIndex={0}
+                data-copyable=""
+                aria-label={copy.readerTitle}
+                {...stylex.props(prose.text)}
+              />
+            }
+            onContextMenu={(event) => setPending(capture(event.currentTarget)?.value ?? "")}
+          >
+            {text}
+          </ContextMenu.Trigger>
+          <ContextMenu.Popover aria-label={copy.readerTitle} finalFocus={source}>
+            <ContextMenu.Menu>
+              <MenuActions
+                items={[
+                  {
+                    id: "read",
+                    label: pending ? copy.readSelection : copy.openReader,
+                    icon: Quote,
+                    onAfterClose: () => read(pending || text),
+                  },
+                ]}
+              />
+            </ContextMenu.Menu>
+          </ContextMenu.Popover>
+        </ContextMenu>
+      </div>
+      <SelectionPopover
+        capture={capture}
+        actions={[{ id: "read", label: copy.readSelection, glyph: Quote, run: read }]}
+      />
+      <ReaderDialog
+        title={copy.readerTitle}
+        open={!!excerpt}
+        closeLabel={copy.close}
+        finalFocus={source}
+        onClose={() => setExcerpt("")}
+      >
+        {excerpt}
+      </ReaderDialog>
+    </>
+  );
+}
 
 function useExcerpt({ locale, observe }: LabExampleProps) {
   const copy = foundationMessages[locale];

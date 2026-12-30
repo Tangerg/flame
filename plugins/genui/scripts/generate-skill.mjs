@@ -24,6 +24,13 @@ const common = [
   "NumberField",
   "TextField",
   "CheckBox",
+  "Switch",
+  "areComponentsValid",
+  "Search",
+  "search",
+  "Plot",
+  "aggregate",
+  "records",
   "Metric",
   "Facts",
   "Sentence",
@@ -55,17 +62,7 @@ const common = [
 const math = ["power", "sqrt"];
 const angles = ["sinDeg", "cosDeg", "atan2Deg"];
 const selected = ["lookup", "get"];
-const records = [
-  "DataTable",
-  "Plot",
-  "Search",
-  "search",
-  "groupBy",
-  "aggregate",
-  "sort",
-  "filter",
-  "derive",
-];
+const records = ["DataTable", "groupBy", "sort", "filter", "derive"];
 const dates = [
   "DateTimeInput",
   "dateEquals",
@@ -84,7 +81,6 @@ const tasks = {
       "ButtonGroup",
       "Banner",
       "adjustValue",
-      "aggregate",
       "numeric",
     ],
   },
@@ -95,17 +91,15 @@ const tasks = {
       ...selected,
       "Disclosure",
       "DataTable",
-      "Plot",
       "sequence",
       "derive",
-      "aggregate",
       "filter",
       "sort",
       "slice",
     ],
   },
   explore: {
-    goal: "Search or group supplied rows with totals, sortable tables and charts",
+    goal: "Standalone tables, selected rows, groups, filters and rankings",
     entries: [
       ...selected,
       ...records,
@@ -132,6 +126,8 @@ const tasks = {
     entries: [
       ...math,
       "Diagram",
+      "angles",
+      "slice",
       ...selected,
       ...angles,
       "sequence",
@@ -148,14 +144,13 @@ const tasks = {
   },
   review: {
     goal: "Recorded images or code revisions",
-    entries: ["Image", "Switch", "Card", "Dialog", "Disclosure"],
+    entries: ["Image", "Card", "Dialog", "Disclosure"],
   },
   collect: {
-    goal: "Quotes and forms including prices, choices, checks, reset and chat submission",
+    goal: "Forms with choices, dates or extra checks (email, length, regex)",
     entries: [
       ...dates,
       "ChoicePicker",
-      "Switch",
       "email",
       "regex",
       "length",
@@ -164,7 +159,6 @@ const tasks = {
       "or",
       "not",
       "contains",
-      "areComponentsValid",
     ],
   },
   checklist: {
@@ -176,21 +170,12 @@ const tasks = {
       "remove",
       "move",
       "@index",
-      "aggregate",
       "pluralize",
     ],
   },
   actions: {
     goal: "Query an installed plugin, use results or confirm a command",
-    entries: [
-      ...selected,
-      "DataTable",
-      "OperationResult",
-      "filter",
-      "search",
-      "Search",
-      "areComponentsValid",
-    ],
+    entries: [...selected, ...records, "OperationResult"],
   },
 };
 
@@ -290,22 +275,32 @@ function reference(entries) {
       "",
     );
     const shapes = diagram.properties.shapes.items.anyOf;
+    const literals = new Set();
     for (const { properties, required } of shapes) {
       const { kind, ...fields } = properties;
       const names = required.filter((key) => key !== "kind");
-      for (const key of Object.keys(fields)) {
+      for (const [key, field] of Object.entries(fields)) {
         if (!required.includes(key)) names.push(key + "?");
+        if (field.enum) literals.add(choices(key, field.enum, ":"));
       }
       lines.push(
         `- ${kind.const ?? kind.enum.join(" or ")} → ${names.join(",")}`,
       );
     }
+    lines.push(
+      "",
+      'Literal choices on shapes that accept the field. Only shapes with `fill` also accept `stroke:"none"`.',
+      "",
+      ...Array.from(literals, (rule) => `- ${rule}`),
+    );
   }
   return lines.join("\n");
 }
 
-function choices(key, values) {
-  return key + "=" + values.map((value) => JSON.stringify(value)).join("|");
+function choices(key, values, separator = "=") {
+  return (
+    key + separator + values.map((value) => JSON.stringify(value)).join("|")
+  );
 }
 
 // Design advice travels with the signatures it needs. Reading the Skill
@@ -355,7 +350,7 @@ const format = new ExpressFormat([base], {
 const coreSkill = new SkillGenerator(format).generateCoreSkill({
   name: "flame-genui",
   description:
-    "Load first for interactive answers in this chat. Build forms, checklists, adjustable calculations, diagrams, playback, data explorers or reviews with A2UI Express. For supplied data go straight to this Skill. Skip workspace inspection, shell and scripts. Use Markdown for fixed answers.",
+    "Load first for interactive answers in this chat. Build forms, checklists, adjustable calculations, diagrams, playback, data explorers or reviews with A2UI Express. Use Markdown for fixed answers or to ask for missing facts. For supplied data go straight to this Skill. Skip workspace inspection, shell and scripts.",
 });
 const directory = [];
 const files = new Map();

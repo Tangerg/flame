@@ -1,22 +1,17 @@
 package main
 
 import (
-	"context"
 	"os"
 
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 )
 
-func run(ctx context.Context, _ string) error {
+func declare(_ string) (backend.Unit, error) {
 	deployments, err := parseAzureDeployments(os.Getenv(azureDeploymentsVariable))
 	if err != nil {
-		return err
+		return backend.Unit{}, err
 	}
-	unit, err := newUnit(gateway{http: newModelHTTPClient(), deployments: deployments})
-	if err != nil {
-		return err
-	}
-	return backend.Serve(ctx, unit)
+	return newUnit(gateway{http: newModelHTTPClient(), deployments: deployments})
 }
 
-func main() { backend.Main(run) }
+func main() { backend.Main(declare) }

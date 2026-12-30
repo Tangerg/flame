@@ -11,6 +11,7 @@ import {
   EmptyState,
   Facts,
   formatMoment,
+  RecordTime,
   ListRow,
   MoreMenu,
   Notice,
@@ -179,9 +180,7 @@ function ScheduleRow({
             [
               t("fact.lastRun"),
               latestRun && (
-                <time dateTime={latestRun.firedAt}>
-                  {formatMoment(locale, latestRun.firedAt)}
-                </time>
+                <RecordTime at={latestRun.firedAt} locale={locale} />
               ),
             ],
             [t("field.project"), project],

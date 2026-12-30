@@ -22,6 +22,8 @@ export const es: Record<string, string> = {
   "data.hideSource": "Ocultar fuentes de datos",
   "data.invalidRows": "Cada fila debe ser un registro.",
   "plot.preview": "Vista previa",
+  "plot.reference": "Referencia",
+  "plot.unmatched": "La referencia necesita una sola coincidencia en el eje x.",
   "plot.selected": "Selección",
   "plot.navigate":
     "Usa las flechas para explorar y pulsa Intro o Espacio para seleccionar.",

@@ -1,6 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
-import { useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import {
+  type ReactZoomPanPinchRef,
   TransformComponent,
   TransformWrapper,
   useTransformComponent,
@@ -72,30 +73,48 @@ export function PreviewCanvas({
   locale: LabLocale;
   content: Size;
 }) {
-  const [saved] = useState(() => readCamera(panel));
+  const surface = useRef<HTMLDivElement>(null);
+  const camera = useRef<ReactZoomPanPinchRef>(null);
+  const frame = useRef("");
+  useLayoutEffect(() => {
+    const node = surface.current!;
+    function fit() {
+      const controls = camera.current;
+      if (!controls || !node.clientWidth || !node.clientHeight) return;
+      const size = `${content.width}x${content.height}/${node.clientWidth}x${node.clientHeight}`;
+      if (size === frame.current) return;
+      const saved = frame.current ? undefined : readCamera(panel);
+      frame.current = size;
+      if (saved?.frame === size) {
+        void controls.setTransform(saved.positionX, saved.positionY, saved.scale, 0);
+      } else {
+        void controls.fitToView({ maxScale: 1, animationTime: 0 });
+      }
+    }
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [panel, content.width, content.height]);
   const t = (key: keyof typeof messages) => localize(messages[key], locale);
   return (
     <div {...stylex.props(styles.canvasShell)}>
       <TransformWrapper
-        key={panel}
+        ref={camera}
         minScale={0.01}
         maxScale={16}
         limitToBounds={false}
-        initialPositionX={saved?.positionX}
-        initialPositionY={saved?.positionY}
-        initialScale={saved?.scale}
         panning={{ excluded, velocityDisabled: true }}
         wheel={{ excluded, activationKeys: ["Control", "Meta"] }}
         pinch={{ excluded }}
         trackPadPanning={{ excluded }}
         doubleClick={{ disabled: true }}
         keyboard={{ disabled: false, excluded }}
-        onInit={(controls) => {
-          if (!saved) void controls.fitToView({ maxScale: 1, animationTime: 0 });
+        onTransform={(_controls, state) => {
+          if (frame.current) saveCamera(panel, { ...state, frame: frame.current });
         }}
-        onTransform={(_controls, state) => saveCamera(panel, state)}
       >
-        <div {...stylex.props(styles.canvas)} data-lab-pan-surface>
+        <div ref={surface} {...stylex.props(styles.canvas)} data-lab-pan-surface>
           <TransformComponent
             wrapperStyle={{ width: "100%", height: "100%" }}
             wrapperProps={{ role: "region", "aria-label": t("canvas") }}

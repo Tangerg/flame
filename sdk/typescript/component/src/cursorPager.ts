@@ -6,7 +6,7 @@ interface PageValue {
 
 type PageRead<T> = Readonly<
   { cursors: readonly string[] } & (
-    | { loading: true; value?: T; error?: never }
+    | { loading: true; value?: T; error?: unknown }
     | { loading: false; value: T; error?: never }
     | { loading: false; value?: T; error: unknown }
   )
@@ -51,10 +51,12 @@ export class CursorPager<T extends PageValue> {
       if (!page.cursors.length) return;
       this.#requested = page.cursors.slice(0, -1);
     }
-    return this.refresh();
+    return this.#load();
   }
 
-  refresh = async () => {
+  refresh = () => this.#load(this.#page?.error);
+
+  async #load(previousError?: unknown) {
     if (!this.read || this.signal.aborted) return;
     this.stop();
     const cursors = this.#requested;
@@ -65,7 +67,7 @@ export class CursorPager<T extends PageValue> {
       value: this.#page?.value,
       cursors: this.#page?.cursors ?? [],
     };
-    this.#publish({ ...retained, loading: true });
+    this.#publish({ ...retained, loading: true, error: previousError });
     try {
       const value = await this.read(cursors.at(-1), signal);
       if (!signal.aborted) this.#publish({ value, cursors, loading: false });
@@ -76,7 +78,7 @@ export class CursorPager<T extends PageValue> {
     } finally {
       if (this.#request === request) this.#request = undefined;
     }
-  };
+  }
 
   #publish(page: PageRead<T>) {
     this.#page = page;

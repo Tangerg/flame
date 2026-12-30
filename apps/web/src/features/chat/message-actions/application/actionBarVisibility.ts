@@ -1,6 +1,6 @@
 export type MessageActionMaterialization = "active" | "settled";
 
-export type MessageActionsVisibility = "absent" | "hover" | "pinned";
+type MessageActionsVisibility = "absent" | "hover" | "pinned";
 
 interface MessageActionsVisibilityInput {
   materialization: MessageActionMaterialization;

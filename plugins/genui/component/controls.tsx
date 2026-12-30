@@ -4,6 +4,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type CompositionEvent,
   type ReactNode,
 } from "react";
 import { effect, type ComponentContext } from "@a2ui/web_core";
@@ -71,6 +72,7 @@ function Field({
   weight,
   width,
   label,
+  hint,
   errors,
   errorRef,
   children,
@@ -78,13 +80,19 @@ function Field({
   weight?: number;
   width?: string;
   label?: string;
+  hint?: string;
   errors?: readonly string[];
   errorRef?: (element: Element | null) => void;
   children: ReactNode;
 }) {
   return (
     <div style={{ ...placement, flexGrow: weight, width }}>
-      <FormField label={label} error={errors?.join(" ")} errorRef={errorRef}>
+      <FormField
+        label={label}
+        hint={hint}
+        error={errors?.join(" ")}
+        errorRef={errorRef}
+      >
         {children}
       </FormField>
     </div>
@@ -107,6 +115,36 @@ function useRejectedEdit(
     if (!invalid) return;
     return rejectEdit(context, reset);
   }, [context, invalid]);
+}
+
+// IME candidates belong to the editor until confirmation. Publishing them
+// to the SDK can briefly empty a search or enable a submission mid-word.
+function useTextEdit(
+  context: ComponentContext,
+  value: string,
+  setValue: (value: string) => void,
+) {
+  const change = useChange(context, setValue);
+  const [composition, setComposition] = useState<string>();
+  useRejectedEdit(context, composition !== undefined, () =>
+    setComposition(undefined),
+  );
+  return {
+    value: composition ?? value,
+    onCompositionStart(
+      event: CompositionEvent<HTMLInputElement | HTMLTextAreaElement>,
+    ) {
+      setComposition(event.currentTarget.value);
+    },
+    onCompositionEnd(
+      event: CompositionEvent<HTMLInputElement | HTMLTextAreaElement>,
+    ) {
+      setComposition(undefined);
+      if (event.currentTarget.value !== value)
+        change(event.currentTarget.value);
+    },
+    onValueChange: composition === undefined ? change : setComposition,
+  };
 }
 
 export const controls = {
@@ -235,7 +273,11 @@ export const controls = {
     );
   },
   textField: ({ props, context, accessibilityRef, validationErrorsRef }) => {
-    const change = useChange(context, props.setValue);
+    const { onValueChange, ...editor } = useTextEdit(
+      context,
+      text(props.value ?? ""),
+      props.setValue,
+    );
     const { t } = useDisplay();
     const { input, issue, discard } = useInputValidity(() =>
       t("number.invalid"),
@@ -244,7 +286,7 @@ export const controls = {
     const native = useSharedRef<HTMLInputElement>(input.ref, accessibilityRef);
     const field = {
       ...fieldName(props["@accessibility"]?.label),
-      value: text(props.value ?? ""),
+      ...editor,
       placeholder:
         props.placeholder === undefined ? undefined : text(props.placeholder),
       disabled: props.disabled,
@@ -254,20 +296,25 @@ export const controls = {
         errorRef={validationErrorsRef}
         weight={props.weight}
         label={text(props.label)}
-        errors={issue ? [issue] : props.validationErrors}
+        hint={
+          !issue && !field.value ? props.validationErrors?.join(" ") : undefined
+        }
+        errors={
+          issue ? [issue] : field.value ? props.validationErrors : undefined
+        }
       >
         {props.variant === "longText" ? (
           <TextArea
             ref={accessibilityRef}
             {...field}
-            onChange={(event) => change(event.target.value)}
+            onChange={(event) => onValueChange(event.currentTarget.value)}
           />
         ) : (
           <Input
             {...field}
             {...input}
             ref={native}
-            onChange={(event) => change(event.currentTarget.value)}
+            onChange={(event) => onValueChange(event.currentTarget.value)}
             type={props.variant === "number" ? "number" : "text"}
             step={props.variant === "number" ? "any" : undefined}
           />
@@ -358,7 +405,11 @@ export const controls = {
     </Field>
   ),
   search: ({ props, context, accessibilityRef, validationErrorsRef }) => {
-    const change = useChange(context, props.setValue);
+    const editor = useTextEdit(
+      context,
+      text(props.value ?? ""),
+      props.setValue,
+    );
     const { t } = useDisplay();
     return (
       <Field
@@ -373,8 +424,7 @@ export const controls = {
           placeholder={props.placeholder}
           clearLabel={t("common.clearSearch")}
           disabled={props.disabled}
-          value={text(props.value ?? "")}
-          onValueChange={change}
+          {...editor}
         />
       </Field>
     );

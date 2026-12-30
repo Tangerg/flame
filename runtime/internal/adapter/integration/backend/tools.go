@@ -15,7 +15,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/directoryid"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
-	"github.com/Tangerg/flame/sdk/go/plugin/backend"
+	"github.com/Tangerg/flame/sdk/go/plugin/process"
 	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
@@ -113,20 +113,20 @@ func (l *Lease) sendToolCall(ctx context.Context, callID string, effect toolcont
 		return result, err
 	}
 	if effect == toolcontract.EffectSafe {
-		err := l.Call(ctx, backend.ToolsExport, func(ctx context.Context, tools frame.Service) error {
+		err := l.Call(ctx, process.ToolsExport, func(ctx context.Context, tools frame.Service) error {
 			var err error
 			result, err = methods.Call.Command(ctx, tools, command, call)
 			return err
 		})
 		return result, queryError(ctx, call.Name, err)
 	}
-	ended, err := settle(ctx, l, backend.ToolsExport,
+	ended, err := settle(ctx, l, process.ToolsExport,
 		func(ctx context.Context, tools frame.Service) (*pluginsdk.ToolResult, error) {
 			result, err := methods.Call.Command(ctx, tools, command, call)
 			return &result, err
 		},
 		func(ctx context.Context, lease *Lease) (ended *pluginsdk.ToolResult, _ error) {
-			err := lease.read(ctx, backend.ToolsExport, func(ctx context.Context, tools frame.Service) error {
+			err := lease.read(ctx, process.ToolsExport, func(ctx context.Context, tools frame.Service) error {
 				var err error
 				ended, err = pluginsdk.ReadToolReceipt(ctx, tools, callID, call.Name, admitted)
 				return err
@@ -158,7 +158,7 @@ func (l *Lease) listTools(ctx context.Context) ([]Tool, error) {
 		return nil, err
 	}
 	var catalog pluginsdk.ToolCatalog
-	err = l.Query(ctx, backend.ToolsExport, func(ctx context.Context, tools frame.Service) error {
+	err = l.Query(ctx, process.ToolsExport, func(ctx context.Context, tools frame.Service) error {
 		var err error
 		catalog, err = methods.List.Query(ctx, tools, struct{}{})
 		return err

@@ -48,30 +48,30 @@ const (
 	compactionContribution = "plan-compaction"
 )
 
-func run(ctx context.Context, _ string) error {
+func newUnit(_ string) (backend.Unit, error) {
 	contract, err := plancontract.Contract()
 	if err != nil {
-		return err
+		return backend.Unit{}, err
 	}
 	compaction, err := pluginsdk.CompactionContract()
 	if err != nil {
-		return err
+		return backend.Unit{}, err
 	}
 	authorMethod, err := plancontract.AuthorMethod()
 	if err != nil {
-		return err
+		return backend.Unit{}, err
 	}
 	authoring, err := authorMethod.ImplementQuery(func(_ context.Context, proposal planworkflow.Proposal) (planworkflow.Decision, error) {
 		return author(proposal)
 	})
 	if err != nil {
-		return err
+		return backend.Unit{}, err
 	}
 	instructions, err := pluginsdk.CompactionInstructionsImplementation(compactionInstructions)
 	if err != nil {
-		return err
+		return backend.Unit{}, err
 	}
-	return backend.Serve(ctx, backend.Unit{
+	return backend.Unit{
 		Contributions: map[string]*plugincontract.Capability{planContribution: contract, compactionContribution: compaction},
 		Prepare: func(context.Context, backend.Setup) (backend.Prepared, error) {
 			return backend.Prepared{Contributions: map[string][]frame.Implementation{
@@ -79,7 +79,7 @@ func run(ctx context.Context, _ string) error {
 				compactionContribution: {instructions},
 			}}, nil
 		},
-	})
+	}, nil
 }
 
-func main() { backend.Main(run) }
+func main() { backend.Main(newUnit) }

@@ -18,6 +18,8 @@ export const ja: Record<string, string> = {
   "data.hideSource": "値の出典を隠す",
   "data.invalidRows": "各行にレコードが必要です。",
   "plot.preview": "プレビュー",
+  "plot.reference": "基準点",
+  "plot.unmatched": "一致する x 値が 1 件だけの場合に基準点を表示します。",
   "plot.selected": "選択中",
   "plot.navigate": "矢印キーで確認し、Enter またはスペースで選択できます。",
   "plot.noMeasures": "描画できる値がありません。下のデータを確認してください。",

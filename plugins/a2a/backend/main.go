@@ -1,37 +1,26 @@
 package main
 
 import (
-	"context"
 	json "encoding/json/v2"
 	"errors"
 	"os"
-	"path/filepath"
 
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 )
 
 const maxAgentsConfigBytes = 1 << 20
 
-func run(ctx context.Context, data string) (err error) {
+func declare(data string) (backend.Unit, error) {
 	var specs []agentSpec
 	if raw, configured := os.LookupEnv("A2A_AGENTS"); configured {
 		if len(raw) > maxAgentsConfigBytes {
-			return errors.New("a2a: A2A_AGENTS exceeds the configuration limit")
+			return backend.Unit{}, errors.New("a2a: A2A_AGENTS exceeds the configuration limit")
 		}
 		if err := json.Unmarshal([]byte(raw), &specs, json.RejectUnknownMembers(true)); err != nil || specs == nil {
-			return errors.New("a2a: A2A_AGENTS must be a valid agent configuration array")
+			return backend.Unit{}, errors.New("a2a: A2A_AGENTS must be a valid agent configuration array")
 		}
 	}
-	connector, err := openConnector(ctx, filepath.Join(data, "a2a.db"), specs)
-	if err != nil {
-		return err
-	}
-	defer func() { err = errors.Join(err, connector.db.Close()) }()
-	unit, err := newUnit(connector)
-	if err != nil {
-		return err
-	}
-	return backend.Serve(ctx, unit)
+	return newUnit(data, specs)
 }
 
-func main() { backend.Main(run) }
+func main() { backend.Main(declare) }

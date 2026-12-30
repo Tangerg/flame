@@ -150,7 +150,6 @@ export function workspacePresentation({
     dockTabValue: dockTabValue(fullPaneViewId ?? dock.activeViewId),
     viewsReady,
     panelLayout: panelLayout(main, dockVisible),
-    resizable: !main && dockVisible,
     // Another view over the whole workspace has a header of its own.
     dockHeaderShown: main ? dockFills : dockVisible,
     dockControlShown: viewsReady && (!main || dockFills),

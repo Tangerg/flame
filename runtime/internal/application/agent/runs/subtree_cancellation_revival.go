@@ -125,7 +125,7 @@ func (c *Cancellations) prepareAcceptedSubtreeRevival(ctx context.Context, reviv
 		return errors.New("accepted cancellation target is missing its terminal decision")
 	}
 	rootMember := accepted.Pending.Root()
-	checkpoint, err := c.checkpoints.ReadWaitingCheckpoint(ctx, rootMember.MemberID)
+	checkpoint, err := c.checkpoints.LoadCheckpoint(ctx, rootMember.RunID)
 	if err != nil {
 		return err
 	}
@@ -168,7 +168,7 @@ func (c *Cancellations) reviveRunningSubtreeCancellation(
 	if err := validateAcceptedSegments(sess.ID(), accepted.Segments, revival.tree); err != nil {
 		return err
 	}
-	items, err := pendingItems(ctx, c.items, accepted.Pending)
+	items, err := accepted.Pending.readItems(ctx, c.items)
 	if err != nil {
 		return err
 	}

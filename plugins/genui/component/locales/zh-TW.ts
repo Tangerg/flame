@@ -15,6 +15,8 @@ export const zhTW: Record<string, string> = {
   "data.hideSource": "隱藏資料來源",
   "data.invalidRows": "每一列都必須是一筆資料。",
   "plot.preview": "預覽",
+  "plot.reference": "參考點",
+  "plot.unmatched": "找不到唯一的橫軸值，未標出參考點。",
   "plot.selected": "已選",
   "plot.navigate": "用方向鍵預覽，按 Enter 或空白鍵選取。",
   "plot.noMeasures": "沒有可繪製的數值，請查看下方資料。",

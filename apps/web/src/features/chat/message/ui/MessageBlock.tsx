@@ -17,15 +17,10 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import { Slot } from "@/extensions/host/Slot";
-import {
-  MessageActionsActive,
-  MessageContext,
-  useMessageContext,
-} from "@/features/chat/public/messageContext";
+import { MessageContext, useMessageContext } from "@/features/chat/public/messageContext";
 import {
   messageActionsVisibility,
   messageDraftContent,
-  type MessageActionsVisibility,
 } from "@/features/chat/message-actions/public/messageActions";
 import { useComposer } from "@/features/composer/public/composer";
 import { useAppearance } from "@/features/theme/public/appearance";
@@ -48,9 +43,9 @@ import { KEEPS_LINES, useStepResize } from "@/ui/atoms/use-step-resize";
 import {
   actionVisibility,
   Button,
+  MessageActions,
   quoteSourceProps,
   SentMessage,
-  Tooltip,
   Unfold,
 } from "@flame/ui";
 import { type as typeStep } from "@flame/ui/tokens.stylex";
@@ -140,41 +135,6 @@ function Prompt({ editor, body }: { editor?: ReactNode; body: ReactNode }) {
     <SentMessage.Bubble ref={surface} editor={editor}>
       {body}
     </SentMessage.Bubble>
-  );
-}
-
-function MessageActionsRow({
-  visibility,
-  user,
-}: {
-  visibility: Exclude<MessageActionsVisibility, "absent">;
-  user: boolean;
-}) {
-  const [pointed, setPointed] = useState(false);
-  const [focused, setFocused] = useState(false);
-  const pinned = visibility === "pinned";
-  return (
-    <div
-      data-slot={pinned ? "latest-reply-actions" : undefined}
-      data-reveal={visibility === "hover" ? "hover" : undefined}
-      onPointerEnter={() => setPointed(true)}
-      onPointerLeave={() => setPointed(false)}
-      onFocus={() => setFocused(true)}
-      onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false);
-      }}
-      {...stylex.props(
-        messageStyles.actions,
-        ACTIONS_VISIBILITY[visibility],
-        user ? messageStyles.actionsPrompt : messageStyles.actionsOutdentStart,
-      )}
-    >
-      <Tooltip.Provider>
-        <MessageActionsActive value={pinned || pointed || focused}>
-          <Slot name="message.actions" />
-        </MessageActionsActive>
-      </Tooltip.Provider>
-    </div>
   );
 }
 
@@ -324,9 +284,7 @@ function MessageBlockInner({
       {content}
     </MessageContentBody>
   );
-  const actions = actionsVisibility !== "absent" && !edited && (
-    <MessageActionsRow visibility={actionsVisibility} user={isUser} />
-  );
+  const actions = actionsVisibility !== "absent" && <Slot name="message.actions" />;
   const awaitsActions = !isUser && isLast && !actions && (isRunning || closesReply);
   const messageColumn = (
     <div
@@ -349,33 +307,24 @@ function MessageBlockInner({
       )}
       {isUser ? (
         <>
-          <div
-            {...stylex.props(
-              actionVisibility.host,
-              messageStyles.prompt,
-              edited && messageStyles.promptOpen,
+          <SentMessage.Row actions={actions} editing={!!edited}>
+            {attached.length > 0 && !edited && (
+              <MessageAttachments items={attached} pictures="small" align="end" />
             )}
-          >
-            <div {...stylex.props(messageStyles.promptContent)}>
-              {attached.length > 0 && !edited && (
-                <MessageAttachments items={attached} pictures="small" align="end" />
-              )}
-              <Prompt
-                body={body}
-                editor={
-                  edited && (
-                    <MessageEditor
-                      message={msg}
-                      edit={edited}
-                      startsSelected={startsSelected}
-                      onCancel={cancel}
-                    />
-                  )
-                }
-              />
-            </div>
-            {actions}
-          </div>
+            <Prompt
+              body={body}
+              editor={
+                edited && (
+                  <MessageEditor
+                    message={msg}
+                    edit={edited}
+                    startsSelected={startsSelected}
+                    onCancel={cancel}
+                  />
+                )
+              }
+            />
+          </SentMessage.Row>
           <SteerInputStatus
             feedback={row.inputFeedback}
             messageId={msg.id}
@@ -388,7 +337,9 @@ function MessageBlockInner({
           {body}
           {changed}
           {outcome}
-          {actions}
+          {actions && (
+            <MessageActions pinned={actionsVisibility === "pinned"}>{actions}</MessageActions>
+          )}
         </>
       )}
     </div>
@@ -422,8 +373,3 @@ function MessageBlockInner({
 export const MessageBlock = memo(MessageBlockInner);
 
 const MESSAGE_QUOTE_SOURCE = quoteSourceProps({ kind: "message" });
-
-const ACTIONS_VISIBILITY = {
-  hover: actionVisibility.shown,
-  pinned: messageStyles.actionsPinned,
-} as const satisfies Record<Exclude<MessageActionsVisibility, "absent">, unknown>;

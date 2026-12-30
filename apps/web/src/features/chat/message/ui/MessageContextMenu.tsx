@@ -7,8 +7,8 @@ import { captureTextSelection } from "@/features/composer/public/textSelection";
 import { useRuntime } from "@/features/connection/public/runtime";
 import { type Message } from "@/features/agent/public/sessionView";
 import { type ReactElement, type ReactNode, useState } from "react";
-import { Icon } from "@/ui/index";
-import { useCopy, ContextMenu, Separator, Label } from "@flame/ui";
+import { iconGlyph } from "@/ui/icons/index";
+import { useCopy, ContextMenu, Separator, MenuActions } from "@flame/ui";
 import {
   forkFromMessage,
   regenerateMessage,
@@ -30,91 +30,12 @@ interface Props {
   children: ReactNode;
 }
 
-type MenuModel = ReturnType<typeof messageContextMenuModel>;
-
-function RestoreSubmenu({ msg, options }: { msg: Message; options: MenuModel["user"] }) {
-  const t = useT();
-  const { messages } = useNotifications();
-  const agentAccess = useAgent();
-  const composerAccess = useComposer();
-  return (
-    <ContextMenu.SubmenuTrigger>
-      <ContextMenu.Item>
-        <Icon name="history" />
-        <Label>{t("msgActions.restore")}</Label>
-        <ContextMenu.SubmenuIndicator />
-      </ContextMenu.Item>
-      <ContextMenu.Popover placement="right top">
-        <ContextMenu.Menu>
-          <ContextMenu.Item
-            onClick={() => restoreCheckpoint(messages, agentAccess, composerAccess, msg, "history")}
-          >
-            <Icon name="message-clock" />
-            <Label>{t("msgActions.restoreConversation")}</Label>
-          </ContextMenu.Item>
-          {options.restoreFiles && (
-            <ContextMenu.Item
-              onClick={() => restoreCheckpoint(messages, agentAccess, composerAccess, msg, "files")}
-            >
-              <Icon name="folder-clock" />
-              <Label>{t("msgActions.restoreFiles")}</Label>
-            </ContextMenu.Item>
-          )}
-          {options.restoreBoth && (
-            <ContextMenu.Item
-              onClick={() =>
-                restoreCheckpoint(messages, agentAccess, composerAccess, msg, "historyAndFiles")
-              }
-            >
-              <Icon name="history" />
-              <Label>{t("msgActions.restoreBoth")}</Label>
-            </ContextMenu.Item>
-          )}
-        </ContextMenu.Menu>
-      </ContextMenu.Popover>
-    </ContextMenu.SubmenuTrigger>
-  );
-}
-
-function AssistantItems({ msg, options }: { msg: Message; options: MenuModel["assistant"] }) {
-  const t = useT();
-  const { messages } = useNotifications();
-  const agentAccess = useAgent();
-  const composerAccess = useComposer();
-  return (
-    <>
-      {options.regenerate && (
-        <ContextMenu.Item
-          onClick={() => regenerateMessage(messages, agentAccess, composerAccess, msg)}
-        >
-          <Icon name="rerun" />
-          <Label>{t("msgActions.regenerate")}</Label>
-        </ContextMenu.Item>
-      )}
-      {options.regenerateRestore && (
-        <ContextMenu.Item
-          onClick={() =>
-            regenerateMessage(messages, agentAccess, composerAccess, msg, { restoreFiles: true })
-          }
-        >
-          <Icon name="folder-clock" />
-          <Label>{t("msgActions.regenerateRestore")}</Label>
-        </ContextMenu.Item>
-      )}
-    </>
-  );
-}
-
 export function MessageContextMenu({ msg, label, disabled, children }: Props) {
-  const agentAccess = useAgent();
   const composerAccess = useComposer();
   const runtimeAccess = useRuntime();
-  const { edit } = useMessageContext();
 
-  const t = useT();
   const [selection, setSelection] = useState<TextSelectionInvocation | null>(null);
   const copyText = disabled ? "" : messageCopyText(msg);
-  const copy = useCopy(copyText, t("msgActions.copy"));
   const canRestoreFilesBeforeRun =
     useHasPrecedingRootRun(msg.runId) && runtimeCapability(runtimeAccess, "checkpoints");
   const conversation = useActiveMessageHistory();
@@ -145,32 +66,93 @@ export function MessageContextMenu({ msg, label, disabled, children }: Props) {
               <Separator />
             </>
           )}
-          {menu.copy && (
-            <ContextMenu.Item onClick={() => void copy()}>
-              <Icon name="copy" />
-              <Label>{t("msgActions.copy")}</Label>
-            </ContextMenu.Item>
-          )}
-          {menu.user.visible && (
-            <>
-              {menu.user.edit && (
-                <ContextMenu.Item onAfterClose={edit}>
-                  <Icon name="edit" />
-                  <Label>{t("msgActions.edit")}</Label>
-                </ContextMenu.Item>
-              )}
-              {menu.user.restore && <RestoreSubmenu msg={msg} options={menu.user} />}
-              {menu.user.fork && (
-                <ContextMenu.Item onClick={() => forkFromMessage(agentAccess, msg)}>
-                  <Icon name="fork" />
-                  <Label>{t("msgActions.fork")}</Label>
-                </ContextMenu.Item>
-              )}
-            </>
-          )}
-          {menu.assistant.visible && <AssistantItems msg={msg} options={menu.assistant} />}
+          <MessageMenuActions msg={msg} menu={menu} copyText={copyText} />
         </ContextMenu.Menu>
       </ContextMenu.Popover>
     </ContextMenu>
+  );
+}
+
+function MessageMenuActions({
+  msg,
+  menu: { copy: canCopy, user, assistant },
+  copyText,
+}: {
+  msg: Message;
+  menu: ReturnType<typeof messageContextMenuModel>;
+  copyText: string;
+}) {
+  const t = useT();
+  const { edit } = useMessageContext();
+  const { messages } = useNotifications();
+  const agentAccess = useAgent();
+  const composerAccess = useComposer();
+  const copy = useCopy(copyText, t("msgActions.copy"));
+  return (
+    <MenuActions
+      items={[
+        canCopy && {
+          id: "copy",
+          icon: iconGlyph("copy"),
+          label: t("msgActions.copy"),
+          onClick: () => void copy(),
+        },
+        user.visible &&
+          user.edit && {
+            id: "edit",
+            icon: iconGlyph("edit"),
+            label: t("msgActions.edit"),
+            onAfterClose: edit,
+          },
+        user.restore && {
+          id: "restore",
+          icon: iconGlyph("history"),
+          label: t("msgActions.restore"),
+          items: [
+            {
+              id: "history",
+              icon: iconGlyph("message-clock"),
+              label: t("msgActions.restoreConversation"),
+              onClick: () =>
+                restoreCheckpoint(messages, agentAccess, composerAccess, msg, "history"),
+            },
+            user.restoreFiles && {
+              id: "files",
+              icon: iconGlyph("folder-clock"),
+              label: t("msgActions.restoreFiles"),
+              onClick: () => restoreCheckpoint(messages, agentAccess, composerAccess, msg, "files"),
+            },
+            user.restoreBoth && {
+              id: "both",
+              icon: iconGlyph("history"),
+              label: t("msgActions.restoreBoth"),
+              onClick: () =>
+                restoreCheckpoint(messages, agentAccess, composerAccess, msg, "historyAndFiles"),
+            },
+          ],
+        },
+        user.fork && {
+          id: "fork",
+          icon: iconGlyph("fork"),
+          label: t("msgActions.fork"),
+          onClick: () => forkFromMessage(agentAccess, msg),
+        },
+        assistant.regenerate && {
+          id: "regenerate",
+          icon: iconGlyph("rerun"),
+          label: t("msgActions.regenerate"),
+          onClick: () => regenerateMessage(messages, agentAccess, composerAccess, msg),
+        },
+        assistant.regenerateRestore && {
+          id: "regenerateRestore",
+          icon: iconGlyph("folder-clock"),
+          label: t("msgActions.regenerateRestore"),
+          onClick: () =>
+            regenerateMessage(messages, agentAccess, composerAccess, msg, {
+              restoreFiles: true,
+            }),
+        },
+      ]}
+    />
   );
 }

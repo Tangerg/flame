@@ -42,7 +42,7 @@ func (r *reducer) startModelCall(started ModelCallStarted) (reduction, error) {
 	for index, input := range started.Inputs {
 		// Resume created its Item at acceptance; a Steer Item appears when applied.
 		if steer, ok := input.(PreparedSteer); ok {
-			item, err := transcript.NewUserMessage(r.itemIdentity(steer.itemID, r.now()), transcript.UserInputSteer, steer.input)
+			item, err := transcript.NewUserMessage(r.itemIdentity(steer.itemID), transcript.UserInputSteer, steer.input)
 			if err != nil {
 				return reduction{}, fmt.Errorf("%w: applied steer item: %w", errExecutorContract, err)
 			}

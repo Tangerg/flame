@@ -184,11 +184,16 @@ Set `office-executable` to the printed `dsoffice` path. Add its package director
 `Cellar` and `opt`, or `/opt/local` for MacPorts. Use MacPorts for Intel macOS.
 The desktop `soffice` launcher requires services outside the worker's profile.
 
-The [release manifest](backend/office-release.json) pins packages for `arm64`
-and `x64`. Use `--arch` to select one and `--offline` to use the prepared cache.
-Staging verifies the archive and installed files, retaining notices, licenses
-and corresponding source. Replace a damaged installation as a unit while the
-backend is quiescent. Activation never downloads or repairs tools.
+The [release pins](backend/office-release.json) authenticate the archive and
+its `prebuilds.json` manifest for `arm64` and `x64`. That manifest supplies the
+engine version, paths and file digests. Staging verifies every listed file
+before publishing or reusing an installation. The backend rechecks the
+manifest and worker before use.
+
+Use `--arch` to select a package and `--offline` to use the prepared cache.
+Keep the notices, licenses and corresponding source with the installation.
+Replace a damaged installation as a unit while the backend is quiescent.
+Activation never downloads or repairs tools.
 
 ## Export and recovery
 

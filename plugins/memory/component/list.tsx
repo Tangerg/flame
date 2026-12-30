@@ -9,7 +9,7 @@ import { Bookmark } from "@flame/icons/react";
 import {
   Button,
   EmptyState,
-  formatDay,
+  RecordTime,
   ListRow,
   MoreMenu,
   Notice,
@@ -160,9 +160,7 @@ function MemoryRow({
         <RecordMeta>
           {item.pinned && <span>{t("pinned")}</span>}
           <span>{t(`origin.${item.origin}`)}</span>
-          <time dateTime={item.updatedAt}>
-            {formatDay(locale, item.updatedAt)}
-          </time>
+          <RecordTime at={item.updatedAt} locale={locale} variant="day" />
         </RecordMeta>
         {!saved && (
           <Toolbar label={t("actions.for", { name })}>

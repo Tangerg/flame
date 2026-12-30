@@ -3,18 +3,19 @@ package sessions
 import (
 	"fmt"
 
+	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
-func (c *Coordinator) copyForkMaterial(
+func copyForkMaterial(
 	source ForkMaterial,
 	child session.Session,
 	boundary ForkBoundary,
 ) (ForkMaterial, error) {
-	projection := newForkSnapshotProjection(c, source, child, boundary)
+	projection := newForkSnapshotProjection(source, child, boundary)
 	if err := projection.selectRuns(); err != nil {
 		return ForkMaterial{}, err
 	}
@@ -37,18 +38,16 @@ func (c *Coordinator) copyForkMaterial(
 }
 
 type forkSnapshotProjection struct {
-	coordinator *Coordinator
-	source      ForkMaterial
-	childID     identity.SessionID
-	boundary    ForkBoundary
-	runByID     map[identity.RunID]HistoryRun
-	runIDs      map[identity.RunID]identity.RunID
-	itemIDs     map[identity.ItemID]identity.ItemID
-	forked      ForkMaterial
+	source   ForkMaterial
+	childID  identity.SessionID
+	boundary ForkBoundary
+	runByID  map[identity.RunID]HistoryRun
+	runIDs   map[identity.RunID]identity.RunID
+	itemIDs  map[identity.ItemID]identity.ItemID
+	forked   ForkMaterial
 }
 
 func newForkSnapshotProjection(
-	coordinator *Coordinator,
 	source ForkMaterial,
 	child session.Session,
 	boundary ForkBoundary,
@@ -59,13 +58,12 @@ func newForkSnapshotProjection(
 		runByID[value.ID()] = value
 	}
 	return &forkSnapshotProjection{
-		coordinator: coordinator,
-		source:      source,
-		childID:     childID,
-		boundary:    boundary,
-		runByID:     runByID,
-		runIDs:      make(map[identity.RunID]identity.RunID, len(boundary.RunIDs)),
-		itemIDs:     make(map[identity.ItemID]identity.ItemID),
+		source:   source,
+		childID:  childID,
+		boundary: boundary,
+		runByID:  runByID,
+		runIDs:   make(map[identity.RunID]identity.RunID, len(boundary.RunIDs)),
+		itemIDs:  make(map[identity.ItemID]identity.ItemID),
 		forked: ForkMaterial{Origin: ForkOrigin{SessionID: source.Session.ID(), HistoryID: source.Info.HistoryID, ThroughRunID: boundary.RunID},
 			HistorySnapshot: HistorySnapshot{Session: child, Messages: boundary.Messages},
 		},
@@ -81,7 +79,7 @@ func (p *forkSnapshotProjection) selectRuns() error {
 		if !value.State().IsTerminal() {
 			return fmt.Errorf("sessions: fork boundary run %q is not terminal", sourceID)
 		}
-		p.runIDs[sourceID] = p.coordinator.newRunID()
+		p.runIDs[sourceID] = runs.NewRunID()
 		origin := &p.forked.Origin
 		origin.Runs = append(origin.Runs, RunCopy{Original: sourceID, Copy: p.runIDs[sourceID]})
 	}
@@ -172,7 +170,7 @@ func (p *forkSnapshotProjection) mapItem(id identity.ItemID, request bool) ident
 	if mapped, ok := p.itemIDs[id]; ok {
 		return mapped
 	}
-	mapped := p.coordinator.newItemID()
+	mapped := runs.NewItemID()
 	p.itemIDs[id] = mapped
 	p.forked.Origin.Items = append(p.forked.Origin.Items, ItemCopy{Original: id, Copy: mapped, Request: request})
 	return mapped

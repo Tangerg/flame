@@ -64,14 +64,14 @@ const styles = stylex.create({
     display: "block",
     width: "100%",
     overflow: "visible",
-    touchAction: "pan-y",
+    touchAction: "pan-y pinch-zoom",
     // Browsers outline a focused SVG after a click as well.
     outline: { default: "none", ":focus-visible": "var(--focus-ring)" },
     outlineOffset: space.s1,
     borderRadius: radius.xs,
   },
   selectable: { cursor: "pointer" },
-  scrub: { touchAction: "pan-y pinch-zoom", cursor: "ew-resize" },
+  scrub: { cursor: "ew-resize" },
 });
 
 interface PlotLabels {
@@ -81,9 +81,19 @@ interface PlotLabels {
 
 export type PlotProps<Row extends PlotRow = PlotRow> = PlotData<Row> & {
   label: string;
-  selectedKey?: string;
-  onSelectionChange?: (key: string | null) => void;
 } & (
+    | {
+        reference: { key: string; label: string };
+        selectedKey?: never;
+        onSelectionChange?: never;
+      }
+    | {
+        reference?: never;
+        selectedKey?: string;
+        onSelectionChange?: (key: string | null) => void;
+      }
+  ) &
+  (
     | {
         labels: PlotLabels & { preview: string; selected: string };
         readout?: undefined;
@@ -158,7 +168,7 @@ function Axes({ layout: l, font }: { layout: Layout; font: number }) {
             ? 2 * Math.min(before, after)
             : Math.max(before, after);
         return (
-          <text key={i} x={at} y={bottom + font * 1.45} textAnchor={anchor}>
+          <text key={i} x={at} y={l.height - font * 0.55} textAnchor={anchor}>
             <title>{label}</title>
             {shorten(label, width / font - 0.4)}
           </text>
@@ -277,6 +287,19 @@ function Datum({
             strokeDasharray={selected ? undefined : "3 3"}
           />
         ))}
+      {l.barLabels && (
+        <text
+          aria-hidden="true"
+          x={at}
+          y={y(row.values[0]?.value ?? 0)}
+          dy={(row.values[0]?.value ?? 0) < 0 ? "1.25em" : "-0.5em"}
+          fill={color.foreground}
+          fontSize={font}
+          textAnchor="middle"
+        >
+          {row.values[0]?.text ?? "—"}
+        </text>
+      )}
       {series.map((s, j) => {
         const v = row.values[j];
         if (!v) return null;
@@ -358,6 +381,7 @@ export function Plot<Row extends PlotRow>(props: PlotProps<Row>) {
     isCompact,
     locale,
     formatTick,
+    reference,
     selectedKey,
     onSelectionChange,
   } = props;
@@ -394,16 +418,19 @@ export function Plot<Row extends PlotRow>(props: PlotProps<Row>) {
     ],
   );
   const [cursor, setCursor] = useState<string>();
-  // A click leaves the cursor where the arrow keys will continue, which is not a preview yet.
-  const [keyboard, setKeyboard] = useState(false);
+  // Keyboard navigation and tapping a read-only chart preview a point.
+  // Activating an editable point commits the choice instead.
+  const [showCursor, setShowCursor] = useState(false);
   const [hover, setHover] = useState<string>();
   const current = rows.findIndex((row) => row.key === cursor);
-  const selected = rows.findIndex((row) => row.key === selectedKey);
-  const focused = current >= 0 ? current : Math.max(0, selected);
+  const pinned = rows.findIndex(
+    (row) => row.key === (reference?.key ?? selectedKey),
+  );
+  const focused = current >= 0 ? current : Math.max(0, pinned);
   const preview =
     rows.find((row) => row.key === hover) ??
-    (keyboard && cursor !== undefined ? rows[focused] : undefined);
-  const chosen = rows[selected];
+    (showCursor && cursor !== undefined ? rows[focused] : undefined);
+  const chosen = rows[pinned];
   const active = preview ?? chosen;
   const readout = active ?? (isCompact ? rows.at(-1) : undefined);
   const scrub =
@@ -475,7 +502,7 @@ export function Plot<Row extends PlotRow>(props: PlotProps<Row>) {
         )}
         onPointerDown={(event) => {
           if (!event.isPrimary || event.button !== 0) return;
-          setKeyboard(false);
+          setShowCursor(false);
           press.current = undefined;
           if (!scrub) return;
           press.current = {
@@ -511,7 +538,7 @@ export function Plot<Row extends PlotRow>(props: PlotProps<Row>) {
         }}
         onFocus={(event) => {
           setCursor(rows[focused]?.key);
-          setKeyboard(event.currentTarget.matches(":focus-visible"));
+          setShowCursor(event.currentTarget.matches(":focus-visible"));
         }}
         onBlur={() => setCursor(undefined)}
         onClick={(event) => {
@@ -524,6 +551,7 @@ export function Plot<Row extends PlotRow>(props: PlotProps<Row>) {
           if (row) {
             setHover(undefined);
             setCursor(row.key);
+            setShowCursor(!onSelectionChange);
             select(row);
           }
         }}
@@ -553,7 +581,7 @@ export function Plot<Row extends PlotRow>(props: PlotProps<Row>) {
           }
           event.preventDefault();
           setHover(undefined);
-          setKeyboard(true);
+          setShowCursor(true);
           setCursor(rows[Math.min(rows.length - 1, Math.max(0, next))]?.key);
         }}
       >
@@ -566,10 +594,12 @@ export function Plot<Row extends PlotRow>(props: PlotProps<Row>) {
                 key={row.key}
                 id={id + "-" + i}
                 role="option"
-                aria-selected={i === selected}
+                aria-selected={!reference && i === pinned}
                 aria-disabled={!selectable(row) || undefined}
                 aria-label={[
-                  row.label,
+                  reference && i === pinned
+                    ? reference.label + " · " + row.label
+                    : row.label,
                   ...series.map((s, j) => {
                     const value = row.values[j];
                     const rule =
@@ -588,9 +618,9 @@ export function Plot<Row extends PlotRow>(props: PlotProps<Row>) {
                   layout={layout}
                   font={font}
                   series={series}
-                  selected={i === selected}
+                  selected={i === pinned}
                   active={row === active}
-                  recedes={!!chosen && i !== selected}
+                  recedes={!!chosen && i !== pinned}
                 />
               </g>
             ))}
@@ -601,12 +631,15 @@ export function Plot<Row extends PlotRow>(props: PlotProps<Row>) {
         <div {...stylex.props(styles.key)} data-copyable="">
           {chosen && (
             <span {...stylex.props(styles.selected)}>
-              {props.labels.selected} · <bdi>{chosen.label}</bdi>
+              {reference?.label ?? props.labels.selected} ·{" "}
+              <bdi>{chosen.label}</bdi>
             </span>
           )}
           {readout && readout !== chosen && (
             <strong>
-              {preview && onSelectionChange && props.labels.preview + " · "}
+              {preview &&
+                (onSelectionChange || reference) &&
+                props.labels.preview + " · "}
               <bdi>{readout.label}</bdi>
             </strong>
           )}

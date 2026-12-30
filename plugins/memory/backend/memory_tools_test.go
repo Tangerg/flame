@@ -10,12 +10,15 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/plugins/memory/internal/agentmemory"
+	"github.com/Tangerg/flame/plugins/memory/internal/sqlite"
 	"github.com/Tangerg/flame/plugins/memory/internal/wire"
 	"github.com/Tangerg/flame/sdk/go/exactint"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
-	"github.com/Tangerg/flame/sdk/go/plugin/backend"
+	"github.com/Tangerg/flame/sdk/go/plugin/backendtest"
+	"github.com/Tangerg/flame/sdk/go/plugin/process"
+	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	toolcontract "github.com/Tangerg/scope/core/tool"
@@ -39,7 +42,7 @@ func callMemoryModelTool(t *testing.T, b memoryBackend, project, id, name string
 	if err != nil {
 		t.Fatal(err)
 	}
-	result, err := methods.Call.Command(ctx, b.exports[backend.ToolsExport], command, pluginsdk.ToolCall{Name: name, Arguments: admitted.Bytes(), Execution: pluginsdk.Execution{SessionID: "ses_tools", CWD: t.TempDir(), Workspace: project}})
+	result, err := methods.Call.Command(ctx, b.exports[process.ToolsExport], command, pluginsdk.ToolCall{Name: name, Arguments: admitted.Bytes(), Execution: pluginsdk.Execution{SessionID: "ses_tools", CWD: t.TempDir(), Workspace: project}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,8 +63,8 @@ func memoryToolValue[T any](t *testing.T, result pluginsdk.ToolResult) T {
 
 func TestMemoryToolsShareTheOwnerAndRecoverOriginalResultsAfterRestart(t *testing.T) {
 	project := t.TempDir()
-	path := filepath.Join(t.TempDir(), "memory.db")
-	owner := openMemoryBackend(t, path)
+	data := t.TempDir()
+	owner := openMemoryBackend(t, data)
 	add, addInput := callMemoryModelTool(t, owner, project, "add", addMemoryTool, addMemoryArgs{Scope: agentmemory.ScopeProject, Content: "original memory marker"})
 	original := memoryToolValue[memoryView](t, add)
 	if original.ID == "" || original.Revision != 1 || original.Status != agentmemory.StatusActive {
@@ -77,7 +80,7 @@ func TestMemoryToolsShareTheOwnerAndRecoverOriginalResultsAfterRestart(t *testin
 		if toolcontract.FailureKind(result.FailureKind) != toolcontract.FailureKindRejected {
 			t.Fatalf("delete without an exact revision (%v): %+v", revision, result)
 		}
-		if receipt, err := pluginsdk.ReadToolReceipt(t.Context(), owner.exports[backend.ToolsExport], id, deleteMemoryTool, input); err != nil || receipt == nil || receipt.FailureKind != toolcontract.FailureKindFailed {
+		if receipt, err := pluginsdk.ReadToolReceipt(t.Context(), owner.exports[process.ToolsExport], id, deleteMemoryTool, input); err != nil || receipt == nil || receipt.FailureKind != toolcontract.FailureKindFailed {
 			t.Fatalf("invalid deletion reached the command store: %+v, %v", receipt, err)
 		}
 	}
@@ -123,9 +126,9 @@ func TestMemoryToolsShareTheOwnerAndRecoverOriginalResultsAfterRestart(t *testin
 		{"stale", updateMemoryTool, staleInput, stale},
 	}
 	owner.close()
-	owner = openMemoryBackend(t, path)
+	owner = openMemoryBackend(t, data)
 	for _, p := range proofs {
-		result, err := pluginsdk.ReadToolReceipt(t.Context(), owner.exports[backend.ToolsExport], p.id, p.method, p.input)
+		result, err := pluginsdk.ReadToolReceipt(t.Context(), owner.exports[process.ToolsExport], p.id, p.method, p.input)
 		if err != nil || !reflect.DeepEqual(result, &p.live) {
 			t.Fatalf("receipt differs from live %s result: %+v, %v", p.id, result, err)
 		}
@@ -134,8 +137,14 @@ func TestMemoryToolsShareTheOwnerAndRecoverOriginalResultsAfterRestart(t *testin
 
 func TestMemoryToolsReviewProposalsAndFenceTheCapturedProject(t *testing.T) {
 	project, other := t.TempDir(), t.TempDir()
-	owner := openMemoryBackend(t, filepath.Join(t.TempDir(), "memory.db"))
-	store := owner.store
+	data := t.TempDir()
+	owner := openMemoryBackend(t, data)
+	setup, _ := backendtest.NewSetup(t)
+	db, err := pluginstorage.Open(t.Context(), setup, filepath.Join(data, databaseFile), sqlite.Schema()...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := sqlite.NewAgentMemoryStore(db)
 	canonical, err := filepath.EvalSymlinks(project)
 	if err != nil {
 		t.Fatal(err)
@@ -205,7 +214,7 @@ func TestMemoryToolsReviewProposalsAndFenceTheCapturedProject(t *testing.T) {
 		if err != nil || !found || stored.Status() != status || stored.Revision() != item.Revision+1 {
 			t.Fatalf("review did not reach the owner: %+v, %v", stored, err)
 		}
-		if result, err := pluginsdk.ReadToolReceipt(t.Context(), owner.exports[backend.ToolsExport], item.ID, reviewMemoryTool, admitted); err != nil || result == nil || result.FailureKind != "" {
+		if result, err := pluginsdk.ReadToolReceipt(t.Context(), owner.exports[process.ToolsExport], item.ID, reviewMemoryTool, admitted); err != nil || result == nil || result.FailureKind != "" {
 			t.Fatalf("review receipt is unavailable: %+v, %v", result, err)
 		}
 	}

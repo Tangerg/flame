@@ -4,30 +4,32 @@ Declare search first, then the required rows and their filtered total.
 Use the same matches for the table and chart. Every table header sorts
 both ways. Use `sort` only for a derived ranking. For exact decimal
 strings use `kind:"quantity"`. The table menu copies visible rows or a
-selection as Markdown. Plot has an expandable table. Include a separate
-DataTable for an explicit table, extra fields or independent ranking.
+selection as Markdown. Set `tableLabel` on Plot for an inline table.
+Use DataTable alone, or for extra columns or an independent ranking.
+For a named field, search just that field. A hidden ID should never
+make a title match.
 
 ```a2ui render
 root = Column([query, total, table, chart, detail])
 $/draft/query = ""
 query = Search("Find a site", $/draft/query)
-$/data/sites = [{site:"North", distance:"421.50", gate:"A"}, {site:"South", distance:"310.00", gate:"B"}]
-matches = search($/data/sites, $/draft/query)
+$/data/sites = [["North","421.50","A"],["South","310.00","B"]]
+sites = records($/data/sites,["site","distance","gate"])
+matches = search(sites, $/draft/query, ["site"])
 total = Metric("Combined distance",aggregate(matches,"sum","distance"),"m")
 $/draft/site = ""
 choice = {field:"site", value:$/draft/site}
-table = DataTable("Sites", [{field:"site", label:"Site", kind:"rowHeader"}, {field:"distance", label:"Distance (m)", kind:"quantity"}], matches, selection=choice)
+table = DataTable("Sites", [{field:"site", label:"Site", kind:"rowHeader"}, {field:"distance", label:"Distance (m)", kind:"quantity"}, {field:"gate",label:"Gate"}], matches, selection=choice)
 chart = Plot("Distance (m)","site",[{kind:"bar",field:"distance",label:"Distance"}],matches,selection=choice)
 current = lookup(matches, choice)
-detail = Facts([{label:"Gate",value:get(current,"gate")}], visible=required(current))
+detail = Metric("Round trip",multiply(get(current,"distance"),2),"m",visible=required(current))
 ```
 
 - Use unique nonempty text keys for IDs or safe integers for samples.
   Initialize the draft with the same type. Only text keys can be cleared.
   Omit selection on a read-only view. Filtering preserves the key.
-  For actions on visible records, use `lookup` against those rows, gate the
-  button with `?required` and send only the intended fields of that record.
-  A missing or ambiguous record stops an action that uses the lookup.
+  Use `lookup` on the visible rows. A missing or ambiguous record stops
+  any action that uses the lookup.
 - Use row-relative fields such as `measurement/value`. Keep identifiers and
   exact decimals as strings. Put units in column and detail labels. Each
   Facts entry takes `label`, `value` and optional `unit`. Missing values differ from
@@ -42,6 +44,35 @@ detail = Facts([{label:"Gate",value:get(current,"gate")}], visible=required(curr
 - Use Evidence for a verified quotation with a real source title and location.
   Cite it in Markdown. Never invent figures, quotes or locations. Only results
   of user-triggered operations can populate `$/data/operations`.
+
+For a requested handoff, require a visible choice and read the requested
+fields from the same lookup. Filtering can hide a previously selected row.
+
+```a2ui render
+root = Column([find, routes, review])
+$/draft/q = ""
+find = Search("Find a route",$/draft/q)
+$/data/routes = [["Park","P4"],["Lake","L8"]]
+visibleRoutes = search(records($/data/routes,["name","code"]),$/draft/q,["name"])
+$/draft/code = ""
+choice = {field:"code",value:$/draft/code}
+routes = DataTable("Routes",[{field:"name",label:"Route",kind:"rowHeader"}],visibleRoutes,selection=choice)
+current = lookup(visibleRoutes,choice)
+review = Button(Text("Review route code"),action=Event("followup",{code:get(current,"code")},userMessage="Discuss this route"),?required(current,"Select a route."))
+```
+
+For incomplete data, label a subtotal as measured. A zero observation
+counts. If a complete total is required, hide it while any value is
+unavailable. Keep the missing rows visible.
+
+```a2ui render
+root = Column([summary, samples])
+$/data/days = [["Mon",4],["Tue",null],["Wed",0]]
+days = records($/data/days,["day","rain"])
+seen = aggregate(days,"observed","rain")
+summary = Facts([{label:"Measured days",value:seen},{label:"Missing days",value:subtract(aggregate(days,"count"),seen)},{label:"Measured rainfall",value:aggregate(days,"sum","rain"),unit:"mm"}])
+samples = Plot("Rainfall","day",[{kind:"line",field:"rain",label:"Rain (mm)"}],days,xLabel="Day",tableLabel="Observations")
+```
 
 To compare weighted quantities, derive a fresh numeric field from two
 operands. Pass a row field as `{field:"price"}` and a common value as a

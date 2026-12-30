@@ -45,6 +45,22 @@ async function version() {
   };
 }
 
+export function resolved(surface, read) {
+  const resolver = new NodeResolver(surface);
+  try {
+    const root = getValue(resolver.rootNode);
+    if (!root) throw new Error("missing root on accepted surface");
+    const unbind = bindFields(surface.dataModel, root);
+    try {
+      return read(root);
+    } finally {
+      unbind();
+    }
+  } finally {
+    resolver.dispose();
+  }
+}
+
 // Resolved actions serialize as "<Action>". Capture the actual targets
 // separately, without dispatching them or installing a host.
 function inspect(surface, edits) {
@@ -59,35 +75,25 @@ function inspect(surface, edits) {
   const actions = graph.flatMap(({ id, properties }) =>
     properties.action ? [[id, properties.action]] : [],
   );
-  const resolver = new NodeResolver(surface);
-  try {
-    const root = getValue(resolver.rootNode);
-    if (!root) throw new Error("missing root on accepted surface");
-    const unbind = bindFields(dataModel, root);
-    try {
-      const defaults = digest(dataModel.get("/"));
-      const initial = digest(root.toJSON());
-      const changes = [];
-      for (const { path, value } of edits) {
-        if (!dataModel.hasPath(path)) {
-          throw new Error("unknown replay draft field");
-        }
-        dataModel.set(path, value);
-        changes.push(digest(root.toJSON()));
+  return resolved(surface, (root) => {
+    const defaults = digest(dataModel.get("/"));
+    const initial = digest(root.toJSON());
+    const changes = [];
+    for (const { path, value } of edits) {
+      if (!dataModel.hasPath(path)) {
+        throw new Error("unknown replay draft field");
       }
-      return {
-        defaults,
-        graph: digest(graph),
-        actions: digest(actions),
-        initial,
-        changes,
-      };
-    } finally {
-      unbind();
+      dataModel.set(path, value);
+      changes.push(digest(root.toJSON()));
     }
-  } finally {
-    resolver.dispose();
-  }
+    return {
+      defaults,
+      graph: digest(graph),
+      actions: digest(actions),
+      initial,
+      changes,
+    };
+  });
 }
 
 export async function history(responses, file) {

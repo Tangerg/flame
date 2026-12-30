@@ -568,7 +568,7 @@ func TestInteractiveDraftSurvivesStashHistoryAndTurnNavigation(t *testing.T) {
 	writeTerminalInput(t, session, "\x13")
 	waitForVisibleTerminalText(t, session, "restored stashed prompt", "draft 你好", "next line")
 	writeTerminalInput(t, session, "\r")
-	waitForVisibleTerminalText(t, session, "draft 你好", "next line", "Ask flame", "complete", "tab read")
+	waitForVisibleTerminalText(t, session, "draft 你好", "next line", "Ask flame", "completed", "tab read")
 	writeTerminalInput(t, session, "unsent edit\x1b\r保留!\x1b[1;2D")
 	waitForVisibleTerminalText(t, session, "保留!", "esc deselect")
 	writeTerminalInput(t, session, "\t\x1b[1;2D\x1b[1;2D\r")
@@ -586,7 +586,7 @@ func TestInteractiveDraftSurvivesStashHistoryAndTurnNavigation(t *testing.T) {
 	clickTerminalLabel(t, session, reading, "保留!")
 	waitForVisibleTerminalText(t, session, "unsent edit", "保留!", "esc deselect")
 	writeTerminalInput(t, session, "选区\r")
-	waitForVisibleTerminalText(t, session, "unsent edit", "Ask flame", "complete", "tab read")
+	waitForVisibleTerminalText(t, session, "unsent edit", "Ask flame", "completed", "tab read")
 	connection := observePTYRuntime(t, hosted.remote)
 	snapshot, err := connection.ReadSessionTranscript(t.Context(), readPTYSession(t, connection).Info.ID)
 	if err != nil {
@@ -631,12 +631,7 @@ func TestInteractiveToolSelectionAndSearchFollowTheVisibleCommand(t *testing.T) 
 	if stopX != afterX || stopY != afterY || !strings.Contains(after.Rows()[afterY-1], "waiting") {
 		t.Fatalf("copy displaced the waiting state or stop control: %v", after.Rows())
 	}
-	var channel clipboard.Channel
-	copied, err := channel.Copy(clipboard.System, "approval")
-	if err != nil {
-		t.Fatal(err)
-	}
-	ptytest.RequireContains(t, s.Transcript().Bytes(), copied)
+	waitForTerminalCopy(t, s, "approval")
 	if err := s.Resize(ptytest.Size{Cols: 96, Rows: 24}); err != nil {
 		t.Fatal(err)
 	}
@@ -927,7 +922,7 @@ func TestInteractiveReplyKeepsItsFoldAcrossTurnNavigation(t *testing.T) {
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 120, Rows: 32}, nil)
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "review my changes\r")
-	waitForVisibleTerminalText(t, session, "complete", "input received")
+	waitForVisibleTerminalText(t, session, "completed", "input received")
 	writeTerminalInput(t, session, "draft\t")
 	waitForVisibleTerminalText(t, session, "tab prompt", "input received")
 	writeTerminalInput(t, session, "\t")
@@ -946,7 +941,7 @@ func TestInteractiveAnswerKeepsBlockSourceInReader(t *testing.T) {
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 94, Rows: 24}, nil)
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "compare the delivery choices\r")
-	screen := waitForVisibleTerminalText(t, session, "complete", "Before the choices", "Interactive block", "After the choices", "ordinary sample", "nested sample")
+	screen := waitForVisibleTerminalText(t, session, "completed", "Before the choices", "Interactive block", "After the choices", "ordinary sample", "nested sample")
 	if strings.Contains(strings.Join(screen.Rows(), "\n"), "private-widget-body") {
 		t.Fatal("the terminal expanded an interactive block as source")
 	}
@@ -996,12 +991,7 @@ func TestInteractiveCopyKeepsTheSelectedRowInView(t *testing.T) {
 	if rows := strings.Join(after.Rows(), "\n"); !strings.Contains(rows, first) || strings.Contains(rows, "v show") {
 		t.Fatalf("copy hid the selected row %q:\n%s", first, rows)
 	}
-	var channel clipboard.Channel
-	copied, err := channel.Copy(clipboard.System, first)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ptytest.RequireContains(t, s.Transcript().Bytes(), copied)
+	waitForTerminalCopy(t, s, first)
 	writeTerminalInput(t, s, "v")
 	waitForVisibleTerminalText(t, s, "esc close", first)
 	writeTerminalInput(t, s, "\x1b[27u")
@@ -1020,12 +1010,12 @@ func TestInteractiveReaderQuotesSelectedRowsAtTheCaret(t *testing.T) {
 	writeTerminalInput(t, session, "draft!\x1b[D\t")
 	waitForVisibleTerminalText(t, session, "alt+u reuse", "tab prompt", "draft!")
 	respond()
-	reading := waitForVisibleTerminalText(t, session, "complete", "tab prompt", "draft!")
+	reading := waitForVisibleTerminalText(t, session, "completed", "tab prompt", "draft!")
 	if shown := strings.Join(reading.Rows(), "\n"); !strings.Contains(shown, "❯ show the release checklist") || !strings.Contains(shown, "below") {
 		t.Fatalf("a new reply displaced the prompt selected for quoting:\n%s", shown)
 	}
 	writeTerminalInput(t, session, "\x1b[1;5F\t")
-	waitForVisibleTerminalText(t, session, "skip last", "complete", "enter send")
+	waitForVisibleTerminalText(t, session, "skip last", "completed", "enter send")
 	writeTerminalInput(t, session, "\tv")
 	reader := waitForVisibleTerminalText(t, session, "esc close", "r source", "Checklist")
 	clickTerminalLabel(t, session, reader, "Checklist")
@@ -1079,7 +1069,7 @@ func TestInteractiveReaderQuotesSelectedRowsAtTheCaret(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "> item two", "再验!")
 	connection := observePTYRuntime(t, hosted.remote)
 	view := submitPTYTurn(t, session, connection, 2)
-	waitForVisibleTerminalText(t, session, "Ask flame", "complete")
+	waitForVisibleTerminalText(t, session, "Ask flame", "completed")
 	snapshot, err := connection.ReadSessionTranscript(t.Context(), view.Info.ID)
 	if err != nil {
 		t.Fatal(err)
@@ -1260,12 +1250,7 @@ func TestInteractiveWrappedListKeepsItsMarkersOutOfTheQuote(t *testing.T) {
 	writeTerminalInput(t, s, "y")
 	waitForVisibleTerminalText(t, s, "copied to the clipboard")
 	const item = "缓存已经写入的记录编号。"
-	var channel clipboard.Channel
-	copied, err := channel.Copy(clipboard.System, item)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ptytest.RequireContains(t, s.Transcript().Bytes(), copied)
+	waitForTerminalCopy(t, s, item)
 	if err := s.Resize(ptytest.Size{Cols: 96, Rows: 24}); err != nil {
 		t.Fatal(err)
 	}
@@ -1328,12 +1313,7 @@ func TestInteractiveWrappedTableKeepsSearchCopyAndQuoteTogether(t *testing.T) {
 	waitForVisibleTerminalText(t, s, "enter quote", "3 rows")
 	writeTerminalInput(t, s, "y")
 	waitForVisibleTerminalText(t, s, "copied to the clipboard")
-	var channel clipboard.Channel
-	copied, err := channel.Copy(clipboard.System, field)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ptytest.RequireContains(t, s.Transcript().Bytes(), copied)
+	waitForTerminalCopy(t, s, field)
 	writeTerminalInput(t, s, "\r")
 	waitForVisibleTerminalText(t, s, "draft", "> 目标:", "enter send")
 	connection := observePTYRuntime(t, hosted.remote)
@@ -1562,7 +1542,7 @@ func TestInteractiveReadingSurvivesRunSettlement(t *testing.T) {
 	writeTerminalInput(t, session, "\x1b[27u")
 	waitForVisibleTerminalText(t, session, "esc close", "Markdown", "Inspecting the changes")
 	writeTerminalInput(t, session, "q")
-	waitForVisibleTerminalText(t, session, "complete", "▸ Inspecting", "tab prompt")
+	waitForVisibleTerminalText(t, session, "completed", "▸ Inspecting", "tab prompt")
 	writeTerminalInput(t, session, "\x1b[C")
 	screen := waitForVisibleTerminalText(t, session, "Inspecting the changes", "v read full")
 	clickTerminalLabel(t, session, screen, "Inspecting the changes")
@@ -1606,7 +1586,7 @@ func TestInteractiveVimNavigationProtectsTheDraft(t *testing.T) {
 	writeTerminalInput(t, session, "\th")
 	waitForVisibleTerminalText(t, session, "VIM", "▸ Inspecting", "l expand")
 	close(resume)
-	waitForVisibleTerminalText(t, session, "complete", "▸ Inspecting", "i prompt")
+	waitForVisibleTerminalText(t, session, "completed", "▸ Inspecting", "i prompt")
 	writeTerminalInput(t, session, "ElGr")
 	waitForVisibleTerminalText(t, session, "esc close", "**All clear**")
 	writeTerminalInput(t, session, "\x1b")
@@ -1929,7 +1909,7 @@ func TestInteractiveAgentDashboardKeepsAttachmentsWithTheirTargets(t *testing.T)
 	writeTerminalInput(t, session, "Confirm scope")
 	waitForVisibleTerminalText(t, session, "Confirm scope", "enter queue", "ctrl+s queue and open")
 	writeTerminalInput(t, session, "\r")
-	waitForVisibleTerminalText(t, session, "1 queued")
+	waitForVisibleTerminalText(t, session, "1 queued", runtimefixture.MaintenanceReply)
 	page, err := connection.ListSessions(t.Context(), conversation.SessionQuery{})
 	if err != nil || len(page.Items) != 2 {
 		t.Fatalf("sessions = %+v, %v", page, err)
@@ -2157,13 +2137,15 @@ func TestInteractiveAgentDashboardCommandsFollowTheSelectedAgent(t *testing.T) {
 	writeTerminalInput(t, session, "\t/read plan.md\r")
 	waitForVisibleTerminalText(t, session, "plan.md", "1 line", "MOBILE_VERSION")
 	writeTerminalInput(t, session, "\x1b")
-	waitForVisibleTerminalText(t, session, "Reply to ")
+	// Automatic naming can finish after the Run. The editor submits
+	// the Session version it saw when it opened.
+	waitForVisibleTerminalText(t, session, "Reply to "+runtimefixture.MaintenanceReply)
 	writeTerminalInput(t, session, "/help\r")
 	waitForVisibleTerminalText(t, session, "Agent commands", "search commands")
 	writeTerminalInput(t, session, "rename")
 	waitForVisibleTerminalText(t, session, "❯ rename")
 	writeTerminalInput(t, session, "\r")
-	waitForVisibleTerminalText(t, session, "Rename session", "Mobile run", "enter rename")
+	waitForVisibleTerminalText(t, session, "Rename session", "Mobile run", runtimefixture.MaintenanceReply, "enter rename")
 	writeTerminalInput(t, session, "Phone QA\r")
 	waitForVisibleTerminalText(t, session, "Reply to Phone QA")
 	writeTerminalInput(t, session, "/pin\r")
@@ -2213,14 +2195,13 @@ func TestInteractiveAgentDashboardActionsDoNotWaitForEachOther(t *testing.T) {
 	}
 	agent := slices.IndexFunc(page.Items, func(item conversation.Card) bool { return item.ID != current.ID })
 	writeTerminalInput(t, session, "\ta:Check the phone")
-	waitForVisibleTerminalText(t, session, "❯ a:Check the phone")
+	waitForVisibleTerminalText(t, session, "❯ a:Check the phone", runtimefixture.MaintenanceReply)
 	rename := &heldRequest{method: "sessions.update", arrived: make(chan struct{})}
 	link.holding.Store(rename)
 	writeTerminalInput(t, session, "\t/rename Phone QA\r")
 	waitForHeldRequest(t, rename)
 	writeTerminalInput(t, session, "/pin\r")
-	// Runtime can have named the agent by now.
-	waitForVisibleTerminalText(t, session, "● * ")
+	waitForVisibleTerminalText(t, session, "● * "+runtimefixture.MaintenanceReply)
 	writeTerminalInput(t, session, "then the tablet\r")
 	finished := waitForFinishedRuns(t, connection, page.Items[agent].ID, 2)
 	if prompts := submittedUserTexts(finished); !finished.Info.Preferences.Favorite || !slices.Equal(prompts, []string{"Check the phone", "then the tablet"}) {
@@ -2804,7 +2785,7 @@ func TestInteractiveVoiceEditsTheDraftOnlyAfterRecognition(t *testing.T) {
 		t.Fatal("dictation submitted a Run without the user's send gesture")
 	}
 	writeTerminalInput(t, session, "\r")
-	waitForVisibleTerminalText(t, session, "input received", "complete")
+	waitForVisibleTerminalText(t, session, "input received", "completed")
 	quitInteractiveSession(t, session)
 }
 
@@ -2824,7 +2805,12 @@ func TestInteractiveVoiceFailurePreservesDraftDuringRun(t *testing.T) {
 	writeTerminalInput(t, session, "original\x1b[19~")
 	waitForVisibleTerminalText(t, session, "dictation failed", "❯ original")
 	close(resume)
-	waitForVisibleTerminalText(t, session, "complete", "All clear", "❯ original")
+	waitForVisibleTerminalText(t, session, "All clear", "❯ original", "enter send")
+	// The dictation error has the status line. Read the Run outcome from Runtime.
+	snapshot := readPTYSession(t, observePTYRuntime(t, hosted.remote))
+	if root, ok := snapshot.LatestRun(); !ok || root.Outcome == nil || root.Outcome.Kind != runoutcome.Completed {
+		t.Fatalf("Run during failed dictation = %+v", root)
+	}
 	writeTerminalInput(t, session, " draft")
 	waitForVisibleTerminalText(t, session, "❯ original draft")
 	quitInteractiveSession(t, session)
@@ -3886,7 +3872,7 @@ func TestInteractiveCommandsProtectTheDraft(t *testing.T) {
 	writeTerminalInput(t, session, "\tMorning review\r")
 	waitForVisibleTerminalText(t, session, "Flame  Morning review", "Ask flame")
 	writeTerminalInput(t, session, "\x13\r")
-	waitForVisibleTerminalText(t, session, "saved draft", "input received", "complete")
+	waitForVisibleTerminalText(t, session, "saved draft", "input received", "completed")
 	snapshot := readPTYSession(t, observePTYRuntime(t, hosted.remote))
 	if snapshot.Info.Title != "Morning review" || len(snapshot.Items.Runs) != 1 {
 		t.Fatalf("command or original prompt was lost: %+v", snapshot)
@@ -4300,6 +4286,20 @@ func requireDecisionSheet(t *testing.T, screen *ptytest.Screen, title string) {
 	below := strings.TrimSpace(strings.Join(rows[top+2+body:], "\n"))
 	if !strings.HasPrefix(below, "enter submit") || strings.Contains(below, "\n") {
 		t.Fatalf("the sheet has more than its key hints below it:\n%s", strings.Join(rows, "\n"))
+	}
+}
+
+func waitForTerminalCopy(t *testing.T, session *ptytest.Session, want string) {
+	t.Helper()
+	var channel clipboard.Channel
+	sequence, err := channel.Copy(clipboard.System, want)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	if err := session.Transcript().WaitFor(ctx, sequence); err != nil {
+		t.Fatalf("terminal never copied %q: %v", want, err)
 	}
 }
 

@@ -46,8 +46,9 @@ paths, use the SDK's `formatString`. Use ordinary Express calls for math.
 Keep summaries stable. Put the changing conclusion in the same surface
 as its inputs. A task page includes the supporting views, examples and signatures
 for that interaction. For a sampled curve, the plot page covers both
-the initial reading and an explicit sortable sample table. For supplied
-records, the explore page covers the filter, total, table and chart.
+the initial reading and the sortable sample table. The core covers search,
+simple charts, summaries, required inputs and a reviewed chat reply.
+Use explore for grouping, ranking, standalone tables or selected records.
 Keep local calculations in the same view. A chat follow-up needs no
 operation discovery. Names can recur across tasks.
 Their sole definitions live in the renderer catalog.
@@ -194,8 +195,13 @@ command subscription. Rendering and replay never invoke actions.
 - [Group checks](contracts/form.ts) use A2UI's resolved field validity
   and the browser's unfinished edits. Each group names only the inputs it
   needs in the same data scope. A hidden field's declared checks still apply.
-  Groups cannot recursively validate themselves. A partial native date, time
-  or number survives ordinary appends and closure. Escape or Reset discards
+  Groups cannot recursively validate themselves. A blank TextField presents
+  the check message as a requirement. Invalid entered text and unfinished
+  native input use error feedback. Neither changes SDK validity.
+  Search and TextField keep unfinished IME composition in the editor.
+  The draft and dependent results use the last committed text until
+  composition ends. A partial native date, time or number survives
+  ordinary appends and closure. Escape or Reset discards
   the private state of an incomplete editor and preserves focus if it held it.
 - Flow displays ordered choices and the selected explanation. A one-based
   step binds to a numeric draft field. A null step leaves the group unselected.
@@ -295,6 +301,10 @@ cannot run scripts or supply HTML, CSS, SVG paths or resource URLs.
 ## Exploring data
 
 The [record functions](contracts/records.ts) accept ordinary arrays.
+`search(items,query,fields?)` searches only the requested row-relative
+fields when provided. An empty query returns all rows. An omitted field
+list searches the entire record. Scope title searches to the title even
+when the records also contain status, tags or method metadata.
 `search`, `filter`, `sort` and `slice` select or reorder records without
 writing them back. Express inlines named expressions in their consumers.
 The SDK supplies reactive bindings. Keep metrics, tables, charts and
@@ -337,7 +347,10 @@ baseline. Missing readings omit the unit. The data table
 retains the original values and decimal strings keep their spelling.
 Arithmetic rejects inputs that cannot be projected safely. Missing inputs,
 division by zero and reductions without observations yield no estimate.
-Counting an empty list yields zero.
+Counting an empty list yields zero. The `count` operation counts rows
+or truthy fields. Use `observed` to count values accepted by a numeric
+reduction, including zero and false. The same test applies to weights.
+Show coverage alongside measured subtotals when observations are missing.
 
 Finite operands use 34 significant decimal digits for sums, differences,
 products, division, integer powers, positive-divisor remainders, linear
@@ -357,6 +370,11 @@ requests an indeterminate progress bar.
 
 [Derived records](contracts/projections.ts) stay outside the data model.
 
+- `records(items,fields)` projects equal-width arrays of scalars into
+  named records. Each of the one to sixteen names is a unique top-level
+  identifier. Use null for a missing cell. A malformed row invalidates
+  the projection. Source inspection follows the original array positions.
+  Use ordinary objects for nested records, editable lists and method results.
 - `derive(items,name,op,a,b)` adds a fresh top-level numeric field to each row.
   A literal `{field:"rate"}` reads a relative field. A scalar or a live
   binding applies to every row. Operations share the scalar arithmetic
@@ -366,6 +384,9 @@ requests an indeterminate progress bar.
   `aggregate`. Missing keys and field collisions leave the view unavailable.
   Source inspection follows all original indices through groups, derivations,
   filters and sorting. This metadata never becomes part of an action payload.
+- `angles(count,offset?)` yields exactly one turn in `count` equal steps,
+  starting at the supplied angle modulo 360 degrees or zero. The last point
+  never repeats the first. Bind `rotateField:"value"` in a repeat.
 - `sequence(start,end,step?)` samples in either direction and yields records
   with a numeric `value`. The default step is 1. Values must share a decimal
   scale with safe integer ticks. The end is included if reached exactly.
@@ -385,6 +406,12 @@ requests an indeterminate progress bar.
   the same choice as the plot. Previewing a value by keyboard or pointer
   leaves the selected point marked until the user commits a new choice.
   Missing and all-zero measurements have distinct presentations.
+  Set `xLabel` to name the first table column. A nonempty `tableLabel`
+  displays that table inline in place of the disclosure. Numeric axes sort
+  numerically in the table, independently of the plot order. Use
+  `referenceX` for a fixed, exact x match with no writable `selection`.
+  An absent or ambiguous reference leaves the chart unmarked with a notice.
+  Pointer and keyboard previews leave the reference in place.
 - [Diagram](scripts/explain.md) binds logical coordinates, emphasis and labels
   with the SDK. Tones, fills, strokes and line styles are literal choices.
   A selectable shape needs a unique key and a description.
@@ -488,12 +515,22 @@ source identifiers. Editing, copying and search use that full text.
 
 ## Migration and verification
 
-Publish the 18.0.0 renderer and its generated Skill with the matching
-Host and `@flame/ui`. Upgrade the Runtime and its clients together. The
-[preview contract](../../runtime/README.md#read-history-and-evidence)
-now specifies a contiguous prefix of the first answer block when it is
-text, which changes the RPC revision. Catalog v12 and stored Markdown
-require no migration.
+Publish the 19.0.0 renderer, catalog v13 and generated Skill together
+with the matching Host and `@flame/ui`. This release adds catalog
+capabilities without changing the Runtime [preview contract](../../runtime/README.md#read-history-and-evidence)
+or the stored Markdown format. Older clients cannot display the new
+catalog options. Upgrade clients and installed plugins together.
+
+An installation on 18.x stays on that release until you review the new
+major version. To keep following [bundled updates](../../runtime/README.md#first-party-initialization),
+use the plugin manager's update from the distribution catalog. Review
+the 19.x candidate and select its digest. If the current plugin is in
+use, finish the active work and check the selection and staged digest
+again before switching.
+
+Selecting a [manually uploaded ZIP](../../apps/cli/README.md#upload-and-enable-a-release)
+pins the installation. Even an identical ZIP lacks the catalog provenance
+required for distribution management.
 
 A follow-up uses the standard `userMessage` argument and puts submitted
 fields directly in `context`. Use `resetDraft()` for a local reset.
@@ -513,7 +550,7 @@ Copying sends nothing. No older catalog or compatibility adapter is installed.
 The [Runtime integration test](../../runtime/internal/bootstrap/plugin_renderers_test.go)
 covers Skill discovery, operation binding and replay after restart. Inspect
 the `genui-report` conversation and `/lab/a2ui.html` in the
-[UI lab](../../apps/web/lab/README.md). Start with `choices`, `budget`, `signed`, `inspection`, `shares`, `allocation`,
+[UI lab](../../apps/web/lab/README.md). Start with `coverage`, `reference`, `choices`, `budget`, `signed`, `inspection`, `shares`, `allocation`,
 `routes`, `plans` and the invalid-input scenarios. Check focus, native selection and IME in
 the actual Host under production CSP. See the
 [model evaluation guide](../../tooling/genui/README.md) for opt-in comparisons.

@@ -26,7 +26,7 @@ func (b FileBrowser) ListDirectory(ctx context.Context, root session.Workspace, 
 	if !scope.directory {
 		return workspace.DirectoryPage{}, workspace.ErrNotDirectory
 	}
-	if insideGitMetadata(scope.physical) {
+	if repository.InMetadata(scope.physical) {
 		return workspace.DirectoryPage{}, workspace.ErrPathOutsideRoot
 	}
 	handle, err := openBoundRoot(scope.root)

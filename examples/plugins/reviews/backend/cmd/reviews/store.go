@@ -5,9 +5,11 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"path/filepath"
 
 	reviews "github.com/Tangerg/flame/examples/plugins/reviews/backend/contract"
 	"github.com/Tangerg/flame/sdk/go/exactint"
+	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 	frame "github.com/Tangerg/frame/sdk/go"
@@ -17,21 +19,19 @@ type store struct {
 	db framesqlite.Database
 }
 
-func openStore(ctx context.Context, path string) (*store, error) {
+func openStore(ctx context.Context, setup backend.Setup, data string) (*store, error) {
 	statements := []string{fmt.Sprintf(`CREATE TABLE IF NOT EXISTS reviews (
  id TEXT PRIMARY KEY CHECK (id = '%s'),
  title TEXT NOT NULL CHECK (length(title) > 0),
  status TEXT NOT NULL CHECK (status IN ('%s', '%s')),
  revision INTEGER NOT NULL CHECK (revision BETWEEN 1 AND %d)
-)`, reviews.ExampleReviewID, reviews.Open, reviews.Resolved, int64(exactint.Maximum)), pluginstorage.CommandsSchema, fmt.Sprintf(`INSERT INTO reviews VALUES ('%s', 'Inspect the plugin ownership boundary', '%s', 1)`, reviews.ExampleReviewID, reviews.Open)}
-	db, err := framesqlite.OpenSchema(ctx, path, statements)
+)`, reviews.ExampleReviewID, reviews.Open, reviews.Resolved, int64(exactint.Maximum)), fmt.Sprintf(`INSERT INTO reviews VALUES ('%s', 'Inspect the plugin ownership boundary', '%s', 1)`, reviews.ExampleReviewID, reviews.Open)}
+	db, err := pluginstorage.Open(ctx, setup, filepath.Join(data, "reviews.db"), statements...)
 	if err != nil {
-		return nil, errors.Join(fmt.Errorf("reviews: open private database: %w", err), db.Close())
+		return nil, fmt.Errorf("reviews: open private database: %w", err)
 	}
 	return &store{db: db}, nil
 }
-
-func (s *store) Close() error { return s.db.Close() }
 
 func (s *store) list(ctx context.Context) ([]reviews.Snapshot, error) {
 	var snapshot reviews.Snapshot

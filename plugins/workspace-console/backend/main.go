@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"errors"
 	"os"
 
 	"github.com/Tangerg/flame/plugins/workspace-console/internal/contract"
@@ -24,29 +23,30 @@ const (
 		"Use the reference in the user's message to inspect the shared tab, including pages that require sign-in. If sharing ended, ask the user to share it again. Only the first 12,000 characters of rendered body text are returned, including text outside the viewport."
 )
 
-func run(ctx context.Context, directory string) (err error) {
-	console := newConsole(ctx, directory, os.Getenv("FLAME_WORKSPACE_CONSOLE_CHROME"))
-	defer func() { err = errors.Join(err, console.close()) }()
-
+func newUnit(directory string) (backend.Unit, error) {
 	method, err := contract.ChannelMethod()
 	if err != nil {
-		return err
+		return backend.Unit{}, err
 	}
 	capability, err := contract.Capability()
 	if err != nil {
-		return err
+		return backend.Unit{}, err
 	}
-	terminal, err := console.readTool(contract.Terminal, pluginsdk.ToolConfig{Name: "workspace_console_read_terminal", Title: "Read shared terminal output", Description: readTerminalDescription})
-	if err != nil {
-		return err
-	}
-	browser, err := console.readTool(contract.Browser, pluginsdk.ToolConfig{Name: "workspace_console_read_browser_page", Title: "Read a shared browser tab", Description: readBrowserPageDescription})
-	if err != nil {
-		return err
-	}
-	return backend.Serve(ctx, backend.Unit{
+	return backend.Unit{
 		Contributions: map[string]*plugincontract.Capability{contract.Export: capability},
 		Prepare: func(_ context.Context, setup backend.Setup) (backend.Prepared, error) {
+			console := newConsole(setup.Lifetime.Context(), directory, os.Getenv("FLAME_WORKSPACE_CONSOLE_CHROME"))
+			if err := setup.Cleanup("workspace console", console.close); err != nil {
+				return backend.Prepared{}, err
+			}
+			terminal, err := console.readTool(contract.Terminal, pluginsdk.ToolConfig{Name: "workspace_console_read_terminal", Title: "Read shared terminal output", Description: readTerminalDescription})
+			if err != nil {
+				return backend.Prepared{}, err
+			}
+			browser, err := console.readTool(contract.Browser, pluginsdk.ToolConfig{Name: "workspace_console_read_browser_page", Title: "Read a shared browser tab", Description: readBrowserPageDescription})
+			if err != nil {
+				return backend.Prepared{}, err
+			}
 			channel, err := method.ImplementQuery(func(ctx context.Context, request contract.ChannelRequest) (contract.ChannelAddress, error) {
 				invocation, found := framecall.InvocationFrom(ctx)
 				if !found || invocation.Origin != extension.Human {
@@ -64,7 +64,7 @@ func run(ctx context.Context, directory string) (err error) {
 				Tools:         []pluginsdk.Tool{terminal, browser},
 			}, nil
 		},
-	})
+	}, nil
 }
 
 type shareInput struct {
@@ -77,4 +77,4 @@ func (c *console) readTool(surface contract.Surface, config pluginsdk.ToolConfig
 	})
 }
 
-func main() { backend.Main(run) }
+func main() { backend.Main(newUnit) }

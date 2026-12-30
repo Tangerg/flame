@@ -1,10 +1,12 @@
 import { useRef, useState } from "react";
-import { BookOpen, Plus, X } from "@flame/icons/react";
+import { BookOpen, ChevronDown, FileText, Plus, Save, Trash, X } from "@flame/icons/react";
 import { createTranslator } from "@flame/component-sdk";
 import * as stylex from "@stylexjs/stylex";
 import {
   Button,
   ChoiceMenu,
+  ConfirmDialog,
+  ContextMenu,
   CopyButton,
   DialogPresence,
   Disclosure,
@@ -14,6 +16,7 @@ import {
   FormDialog,
   FormField,
   Icon,
+  MenuActions,
   Notice,
   Popover,
   RankedCatalogPicker,
@@ -291,6 +294,97 @@ export function ReaderDialogExample({ variant, locale, observe }: LabExampleProp
         {plain ? copy.readerBody : copy.readerJournal}
       </ReaderDialog>
     </>
+  );
+}
+
+export function MenuActionsExample({ variant, locale, observe }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [note, setNote] = useState(copy.bankPier);
+  const [result, setResult] = useState("");
+  const [confirm, setConfirm] = useState(false);
+  const restricted = variant === views.disabled.id;
+  const actions = (
+    <MenuActions
+      items={[
+        {
+          id: "save",
+          label: copy.save,
+          icon: Save,
+          disabled: restricted,
+          onClick: () => {
+            setResult(copy.saved);
+            observe("save", note);
+          },
+        },
+        {
+          id: "notes",
+          label: copy.chooseNote,
+          icon: BookOpen,
+          items: [copy.bankFerry, copy.bankPier, copy.bankBirds].map(
+            (name) =>
+              !restricted && {
+                id: name,
+                label: name,
+                disabled: note === name,
+                onClick: () => {
+                  setNote(name);
+                  setResult("");
+                  observe("open", name);
+                },
+              },
+          ),
+        },
+        {
+          id: "discard",
+          label: copy.discard,
+          icon: Trash,
+          variant: "danger",
+          onAfterClose: () => setConfirm(true),
+        },
+      ]}
+    />
+  );
+  return (
+    <div {...stylex.props(styles.pair)}>
+      <ContextMenu>
+        <ContextMenu.Trigger render={<div />}>
+          <Dropdown>
+            <Button variant="tertiary" ref={trigger}>
+              <Icon glyph={FileText} />
+              {note}
+              <Icon glyph={ChevronDown} size="xs" />
+            </Button>
+            <Dropdown.Popover placement="bottom start" aria-label={note}>
+              <Dropdown.Menu>{actions}</Dropdown.Menu>
+            </Dropdown.Popover>
+          </Dropdown>
+        </ContextMenu.Trigger>
+        <ContextMenu.Popover aria-label={note} finalFocus={trigger}>
+          <ContextMenu.Menu>{actions}</ContextMenu.Menu>
+        </ContextMenu.Popover>
+      </ContextMenu>
+      <span role="status">{result}</span>
+      <DialogPresence>
+        {confirm && (
+          <ConfirmDialog
+            open
+            title={copy.confirmTitle}
+            description={copy.discardNote}
+            confirmLabel={copy.discard}
+            cancelLabel={copy.cancel}
+            finalFocus={trigger}
+            destructive
+            onConfirm={() => {
+              setConfirm(false);
+              setResult(copy.discarded);
+              observe("discard", note);
+            }}
+            onCancel={() => setConfirm(false)}
+          />
+        )}
+      </DialogPresence>
+    </div>
   );
 }
 

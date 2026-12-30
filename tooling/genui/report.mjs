@@ -301,6 +301,15 @@ export function* summarize(reports) {
           },
         ]),
       ),
+      outcomeChecks: Object.fromEntries(
+        Array.from(
+          Map.groupBy(
+            rows.filter((row) => row.outcomeCheck),
+            (row) => row.outcomeCheck.status,
+          ),
+          ([status, entries]) => [status, entries.map(({ id }) => id)],
+        ),
+      ),
       review: {
         composition: review(rows, "compositionPassed"),
         capability: review(rows, "capabilityPassed"),
@@ -393,6 +402,12 @@ export function* compare(baseline, candidates) {
       matched: matched.length,
       regressions: changes(true, false),
       improvements: changes(false, true),
+      outcomeChanges: group.flatMap(({ original, current }) => {
+        const from = original.outcomeCheck?.status;
+        const to = current.outcomeCheck?.status;
+        if (!from || !to || from === to) return [];
+        return [{ id: current.id, round: current.round, from, to }];
+      }),
       measurements,
     };
   }

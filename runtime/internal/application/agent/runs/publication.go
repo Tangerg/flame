@@ -27,9 +27,6 @@ func (t treePublisher) prepareFact(p routedProjection) error {
 	if commit == nil {
 		return nil
 	}
-	if commit.endsRoot() {
-		commit.ObsoleteCheckpointRootID = p.route.member.MemberID
-	}
 	if commit.CommitID.IsZero() {
 		return fmt.Errorf("%w: execution fact has no commit identity", errReducerInvariant)
 	}
@@ -73,8 +70,7 @@ func (t treePublisher) publishCommitted(p routedProjection) {
 			t.publications.previews.settled(commit.SessionID, write.Item().ID())
 		}
 		if commit.EndsRun() {
-			p.route.boundary = boundaryTerminal
-			t.owner.recordTerminalRun(*commit.Run)
+			p.route.settle(commit.Run)
 			t.publications.previews.discard(commit.SessionID, commit.RunID)
 		}
 	}

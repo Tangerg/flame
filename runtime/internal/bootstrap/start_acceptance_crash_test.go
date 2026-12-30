@@ -84,9 +84,8 @@ func TestStartAcceptanceSurvivesCommitBeforeResponseCrash(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	record, err := stores.CommandAcceptances.Lookup(t.Context(), startCrashKey)
-	acceptance, recorded := record.Accepted()
-	if err != nil || !recorded || !record.RetainsMaterial() {
+	record, found, err := stores.Idempotency.InspectCommand(t.Context(), startCrashKey)
+	if err != nil || !found || record.Removed || record.InputSequence == 0 {
 		t.Fatalf("committed opening: %+v,%v", record, err)
 	}
 	if err := stores.Close(); err != nil {
@@ -103,8 +102,8 @@ func TestStartAcceptanceSurvivesCommitBeforeResponseCrash(t *testing.T) {
 	if err := json.Unmarshal(encoded, &ack); err != nil {
 		t.Fatal(err)
 	}
-	if ack.Delivery.Origin != protocol.DeliveryOpening || ack.Delivery.UserItemID != ack.UserItemID || ack.RunID != acceptance.RunID.String() || ack.HistoryID == "" || ack.UserItemID != acceptance.UserItemID.String() || ack.SessionID != acceptance.SessionID.String() {
-		t.Fatalf("fresh query changed acceptance: %+v, original=%+v", ack, acceptance)
+	if ack.Delivery.Origin != protocol.DeliveryOpening || ack.Delivery.UserItemID != ack.UserItemID || ack.RunID != record.RunID || ack.HistoryID == "" || ack.UserItemID != record.UserItemID || ack.SessionID != record.SessionID {
+		t.Fatalf("fresh query changed acceptance: %+v, original=%+v", ack, record)
 	}
 	if _, err := os.Stat(filepath.Join(home, "unexpected-model-call")); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("acceptance query dispatched model work: %v", err)
@@ -120,7 +119,10 @@ func TestStartKeepsItsReceiptWhenTheCallerCancelsAtCommit(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	key := fixtureCommandKey("start-before-interruption")
-	stores := interceptCommit(t, home, "AFTER INSERT ON idempotency_records WHEN NEW.key='"+key+"'", func(context.Context) { cancel() })
+	stores := interceptCommit(t, home, "AFTER INSERT ON idempotency_records WHEN NEW.key='"+key+"'", func(context.Context, func() error) error {
+		cancel()
+		return nil
+	})
 	host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, newReplyStub("completed")))
 	session, err := api.command[*protocol.SessionInfo](t.Context(), delivery.SessionsCreate, protocol.CreateSessionRequest{
 		SessionDestination: protocol.SessionDestination{Title: "Start receipt", WorkspaceID: testWorkspaceID(t, api, home)},

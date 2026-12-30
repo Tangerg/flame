@@ -82,8 +82,18 @@ func TestAssistantBlockKeepsItsSourceAndActionAcrossRestart(t *testing.T) {
 			return toolCallResponse(chat.ToolCall{ID: "instructions", Name: "load_skill", Arguments: `{"name":"flame-genui"}`}), nil
 		}
 		body, _ := skill.Output.Text()
-		if skill.IsError || !strings.Contains(body, "a2ui render") || strings.Contains(body, "DataTable(") || strings.Contains(body, "Plot(") {
-			return nil, fmt.Errorf("missing Express instructions or catalog: %s", body)
+		if skill.IsError {
+			return nil, fmt.Errorf("load GenUI skill: %s", body)
+		}
+		for _, required := range []string{"a2ui render", "Search(", "records(", "aggregate(", "Plot("} {
+			if !strings.Contains(body, required) {
+				return nil, fmt.Errorf("GenUI core missing %s", required)
+			}
+		}
+		for _, deferred := range []string{"DataTable(", "Sparkline(", "Diagram(", "OperationResult("} {
+			if strings.Contains(body, deferred) {
+				return nil, fmt.Errorf("GenUI core included deferred %s", deferred)
+			}
 		}
 		pages := []struct {
 			task     string
@@ -92,7 +102,7 @@ func TestAssistantBlockKeepsItsSourceAndActionAcrossRestart(t *testing.T) {
 			{"explore", []string{"DataTable(", "lookup(", "groupBy("}},
 			{"compare", []string{"Plot(", "derive(", "aggregate("}},
 			{"plot", []string{"Plot(", "Sparkline(", "sequence("}},
-			{"explain", []string{"Diagram(", "playback", "sinDeg(", "handle"}},
+			{"explain", []string{"Diagram(", "playback", "sinDeg(", "angles(", "handle"}},
 			{"review", []string{"Diff(", "Image("}},
 			{"actions", []string{operations, "OperationResult(", "followup"}},
 		}

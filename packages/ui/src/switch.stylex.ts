@@ -29,7 +29,6 @@ const styles = stylex.create({
       fontWeight: 500,
       color: "var(--foreground)",
       cursor: "var(--cursor-interactive)",
-      outline: "none",
       userSelect: "none",
       WebkitTapHighlightColor: "transparent",
     },
@@ -50,6 +49,7 @@ const styles = stylex.create({
       alignItems: "center",
       overflow: "hidden",
       borderRadius: "calc(var(--radius) * 1.5)",
+      outline: { "@media (forced-colors: active)": "1px solid ButtonText" },
       width: "var(--switch-width)",
       height: "var(--switch-height)",
       backgroundColor: {
@@ -80,6 +80,8 @@ const styles = stylex.create({
       marginInlineStart: "0.125rem",
       insetInlineStart: 0,
       width: "var(--switch-thumb-width)",
+      outline: { "@media (forced-colors: active)": "2px solid ButtonText" },
+      outlineOffset: { "@media (forced-colors: active)": -2 },
       height: "calc(var(--switch-height) - 0.25rem)",
       backgroundColor: "#fff",
       color: "#000",
@@ -135,6 +137,7 @@ export const switchClasses = {
     stylex.props(
       toggle,
       styles.root,
+      controlStyles.toggleFocus,
       labeled && styles.labeled,
       pressed && !disabled && !readOnly && styles.pressed,
       readOnly && styles.pending,

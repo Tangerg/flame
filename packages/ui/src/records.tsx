@@ -156,12 +156,15 @@ const styles = stylex.create({
   summaryLine: {
     display: "flex",
     alignItems: "baseline",
-    gap: layout.contentGap,
+    flexWrap: "wrap",
+    columnGap: layout.contentGap,
+    rowGap: space.s1,
     minWidth: 0,
   },
-  summaryHead: { flex: 1, minWidth: 0 },
+  summaryHead: { flex: "1 1 9em", minWidth: 0 },
   summaryTime: {
-    flexShrink: 0,
+    minWidth: 0,
+    overflowWrap: "anywhere",
     color: color.muted,
     fontWeight: weight.regular,
     fontVariantNumeric: "tabular-nums",
@@ -199,6 +202,9 @@ const styles = stylex.create({
     width: "100%",
     maxWidth: "45em",
   },
+  // A reading can live inside Markdown. Prose definition lists indent
+  // definitions, but the record grid already positions each value.
+  definition: { margin: 0, padding: 0 },
   facts: {
     display: "grid",
     gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,12rem),1fr))",
@@ -266,6 +272,12 @@ const styles = stylex.create({
     },
     fontWeight: weight.medium,
     fontVariantNumeric: "tabular-nums",
+  },
+  headline: {
+    fontSize: {
+      default: "var(--fs-display-md)",
+      "@container stats (width < 17rem)": "var(--fs-display-sm)",
+    },
   },
   grid: {
     containerType: "inline-size",
@@ -476,7 +488,7 @@ export function RecordSummary({
   title: ReactNode;
   description?: ReactNode;
   status?: ReactNode;
-  /** When it happened, at the end of the title's line. */
+  /** When it happened, beside the title when space permits. */
   time?: ReactNode;
   icon?: IconGlyph;
   size?: "sm" | "md";
@@ -542,6 +554,7 @@ export function RecordButton({
       ref={row}
       data-slot="record-button"
       data-record-id={recordId}
+      data-focus-inset=""
       {...stylex.props(styles.recordButton, extra)}
     >
       {children}
@@ -631,7 +644,7 @@ export function Facts({
           )}
         >
           <dt {...stylex.props(styles.label, type.uiXs)}>{label}</dt>
-          <dd {...stylex.props(styles.value)}>
+          <dd {...stylex.props(styles.definition, styles.value)}>
             <bdi>{value}</bdi>
           </dd>
         </div>
@@ -652,7 +665,14 @@ export function Stats({
       {items.map(([label, value], index) => (
         <div key={index} {...stylex.props(styles.stat)}>
           <dt {...stylex.props(styles.label, type.uiSm)}>{label}</dt>
-          <dd {...stylex.props(type.displaySm, styles.count)}>
+          <dd
+            {...stylex.props(
+              styles.definition,
+              type.displaySm,
+              styles.count,
+              items.length === 1 && styles.headline,
+            )}
+          >
             <bdi>{value}</bdi>
           </dd>
         </div>

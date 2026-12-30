@@ -23,7 +23,6 @@ type CancellationTarget struct {
 	HistoryID string
 	Run       run.Run
 	Root      run.Run
-	MemberID  string
 }
 
 type cancellationProjection interface {
@@ -45,11 +44,11 @@ type Cancellations struct {
 	waitingSubtreeCancellations        WaitingSubtreeCancellationCommitter
 	acceptedSubtreeCancellations       acceptedSubtreeCancellationStore
 	subtreeCancellationRestorer        AcceptedSubtreeCancellationRestorer
-	terminations                       terminationCommitter
+	terminations                       terminationStore
 	acceptances                        cancellationAcceptanceStore
 	sessionReader                      sessionReader
 	interrupts                         pendingReader
-	checkpoints                        WaitingCheckpointReader
+	checkpoints                        CheckpointReader
 	releases                           ExecutionReleaser
 	segments                           *Segments
 	runs                               cancellationProjection
@@ -64,11 +63,11 @@ type CancellationDependencies struct {
 	WaitingSubtreeCancellations        WaitingSubtreeCancellationCommitter
 	AcceptedSubtreeCancellations       acceptedSubtreeCancellationStore
 	SubtreeCancellationRestorer        AcceptedSubtreeCancellationRestorer
-	Terminations                       terminationCommitter
+	Terminations                       terminationStore
 	Acceptances                        cancellationAcceptanceStore
 	Sessions                           sessionReader
 	Interrupts                         pendingReader
-	Checkpoints                        WaitingCheckpointReader
+	Checkpoints                        CheckpointReader
 	Releases                           ExecutionReleaser
 	Segments                           *Segments
 	Runs                               cancellationProjection
@@ -84,7 +83,7 @@ func NewCancellations(deps CancellationDependencies) (*Cancellations, error) {
 		"waiting subtree cancellation committer": deps.WaitingSubtreeCancellations,
 		"accepted subtree cancellation store":    deps.AcceptedSubtreeCancellations,
 		"accepted subtree cancellation restorer": deps.SubtreeCancellationRestorer,
-		"run termination committer":              deps.Terminations,
+		"run termination store":                  deps.Terminations,
 		"cancellation acceptance store":          deps.Acceptances,
 		"session reader":                         deps.Sessions,
 		"pending interrupt reader":               deps.Interrupts,
@@ -218,7 +217,7 @@ func (c *Cancellations) cancel(ctx context.Context, runID identity.RunID, reason
 			if errors.Is(err, errRunMoved) {
 				err = completion.Wait(ctx, changed)
 			}
-		} else if owner := c.segments.registry.owner(target.Root.ID()); owner != nil && owner.segmentID == target.Root.ActiveSegmentID() {
+		} else if owner := c.segments.registry.owner(target.Root.ID()); owner != nil && owner.routes.root.segmentID == target.Root.ActiveSegmentID() {
 			err = c.cancelLive(ctx, target, reason, owner)
 		} else {
 			err = completion.Wait(ctx, changed)
@@ -255,20 +254,29 @@ func (c *Cancellations) cancelWaiting(ctx context.Context, target CancellationTa
 
 // cancelLive returns once the Run has ended or its tree has lost this owner.
 func (c *Cancellations) cancelLive(ctx context.Context, target CancellationTarget, reason string, owner *runTreeOwner) error {
-	executor, err := owner.cancellationTarget(ctx)
-	if err != nil {
+	if err := completion.Wait(ctx, owner.activation.done); err != nil {
 		return err
 	}
-	if executor != nil {
-		c.requestCancellation(ctx, *executor, target, reason)
+	executor := owner.activation.executor
+	if executor == nil {
+		return completion.Wait(ctx, owner.done)
 	}
-	ended := owner.ended(target.Run.ID())
-	if target.Run.Lineage().IsRoot() {
-		// The Session is free for its next Run only after the tree's cleanup.
-		ended = owner.done
+
+	route := owner.routes.cancellationTarget(target.Run.ID())
+	if route == nil {
+		return fmt.Errorf("runs: active run %q has no executor route", target.Run.ID())
 	}
 	select {
-	case <-ended:
+	case <-route.settled:
+	default:
+		c.requestCancellation(ctx, *executor, route, reason)
+	}
+	if route == owner.routes.root {
+		// The Session is free for its next Run only after the tree's cleanup.
+		return completion.Wait(ctx, owner.done)
+	}
+	select {
+	case <-route.settled:
 	case <-owner.done:
 	case <-ctx.Done():
 		return context.Cause(ctx)
@@ -278,14 +286,14 @@ func (c *Cancellations) cancelLive(ctx context.Context, target CancellationTarge
 
 // A tree that takes no cancellation is about to end or to wait for input, and
 // its owner reports either.
-func (c *Cancellations) requestCancellation(ctx context.Context, ref ExecutorRef, target CancellationTarget, reason string) {
+func (c *Cancellations) requestCancellation(ctx context.Context, ref ExecutorRef, target *executorRoute, reason string) {
 	var err error
-	if target.Run.Lineage().IsRoot() {
+	if target.lineage.IsRoot() {
 		err = c.rootCancellation.RequestRootCancellation(ctx, ref, reason)
 	} else {
-		err = c.runningSubtreeCanceler.CancelRunningSubtree(ctx, ref, target.MemberID, reason)
+		err = c.runningSubtreeCanceler.CancelRunningSubtree(ctx, ref, target.memberID, reason)
 	}
 	if err != nil && !errors.Is(err, ErrExecutorNotLive) && !errors.Is(err, ErrExecutorParking) {
-		slog.WarnContext(ctx, "runs: executor refused a cancellation", telemetry.RunID(target.Run.ID()), telemetry.Error(err))
+		slog.WarnContext(ctx, "runs: executor refused a cancellation", telemetry.RunID(target.runID), telemetry.Error(err))
 	}
 }

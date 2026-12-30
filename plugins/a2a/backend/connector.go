@@ -11,6 +11,7 @@ import (
 
 	"github.com/Tangerg/flame/plugins/a2a/internal/wire"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
+	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	"github.com/Tangerg/flame/sdk/go/sqljson"
 	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
@@ -44,15 +45,14 @@ const (
 	refusalTaskUnavailable   = "task_unavailable"
 )
 
-func openConnector(ctx context.Context, path string, specs []agentSpec) (*connector, error) {
+func openConnector(ctx context.Context, setup backend.Setup, path string, specs []agentSpec) (*connector, error) {
 	agents, err := configureAgents(specs)
 	if err != nil {
 		return nil, err
 	}
-	db, err := framesqlite.OpenSchema(ctx, path, []string{
-		pluginstorage.CommandsSchema,
-		`CREATE TABLE IF NOT EXISTS bindings (request_id TEXT PRIMARY KEY REFERENCES commands(id), ` + storedBinding.Definition() + `)`,
-	})
+	db, err := pluginstorage.Open(ctx, setup, path,
+		`CREATE TABLE IF NOT EXISTS bindings (request_id TEXT PRIMARY KEY REFERENCES commands(id), `+storedBinding.Definition()+`)`,
+	)
 	if err != nil {
 		return nil, err
 	}

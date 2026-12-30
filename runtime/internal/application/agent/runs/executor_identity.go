@@ -53,13 +53,6 @@ func ValidateInvocation(text string) error {
 	return validateExecutionIdentity("invocation identity", text)
 }
 
-func validateOptionalMember(text string) error {
-	if text == "" {
-		return nil
-	}
-	return ValidateMember(text)
-}
-
 type MemberID struct{ executorIdentityValue }
 
 func ParseMember(text string) (MemberID, error) {

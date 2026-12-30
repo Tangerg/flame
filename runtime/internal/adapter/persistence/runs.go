@@ -416,21 +416,6 @@ func (r *RunStore) Restore(ctx context.Context, value sessions.HistoryRun) error
 	})
 }
 
-func (r *RunStore) Delete(ctx context.Context, sessionID identity.SessionID, runID identity.RunID) error {
-	return r.db.write(ctx, func(ctx context.Context) error {
-		if err := validateResource("delete run", sessionID); err != nil {
-			return err
-		}
-		if err := validateResource("delete run", runID); err != nil {
-			return err
-		}
-		if _, err := r.db.connection(ctx).ExecContext(ctx, `DELETE FROM runs WHERE run_id = ? AND session_id = ?`, runID, sessionID); err != nil {
-			return fmt.Errorf("persistence: delete run: %w", err)
-		}
-		return nil
-	})
-}
-
 func (r *RunStore) DeleteForSession(ctx context.Context, sessionID identity.SessionID) error {
 	return r.db.write(ctx, func(ctx context.Context) error {
 		if err := validateResource("delete session runs", sessionID); err != nil {

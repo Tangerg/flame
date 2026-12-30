@@ -6,16 +6,18 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"maps"
 
 	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
+	"github.com/Tangerg/flame/sdk/go/plugin/process"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
-	"github.com/Tangerg/frame/sdk/go/process"
+	frameprocess "github.com/Tangerg/frame/sdk/go/process"
 	"github.com/google/uuid"
 )
 
@@ -23,7 +25,7 @@ import (
 type Unit struct {
 	// Contributions maps each contribution ID to its declared contract.
 	Contributions map[string]*plugincontract.Capability
-	// Requirements maps each RequirementSlot to its declared contract.
+	// Requirements maps each process.RequirementSlot to its declared contract.
 	Requirements map[string]*plugincontract.Capability
 	Prepare      func(context.Context, Setup) (Prepared, error)
 }
@@ -37,7 +39,16 @@ type Setup struct {
 	Release      string
 	Runtime      *runtimeclient.Client
 	Host         frame.Service
-	Requirements map[string][]process.Import
+	Requirements map[string][]frameprocess.Import
+}
+
+// Cleanup releases a resource before the activation acknowledges shutdown.
+// If registration fails, it releases the resource immediately.
+func (s Setup) Cleanup(name string, release func() error) error {
+	if _, err := s.Lifetime.Cleanup(name, release); err != nil {
+		return errors.Join(err, release())
+	}
+	return nil
 }
 
 func (s Setup) Source(contribution string, contract *plugincontract.Capability) protocol.Source {
@@ -98,7 +109,7 @@ func Serve(ctx context.Context, unit Unit) error {
 	if err != nil {
 		return err
 	}
-	return process.ServeStdio(ctx, served)
+	return frameprocess.ServeStdio(ctx, served)
 }
 
 // ServeChannel serves the unit on a channel other than the process's stdio,
@@ -108,39 +119,42 @@ func ServeChannel(ctx context.Context, channel io.ReadWriteCloser, unit Unit) er
 	if err != nil {
 		return err
 	}
-	return process.Serve(ctx, channel, served)
+	return frameprocess.Serve(ctx, channel, served)
 }
 
-func (u Unit) process() (process.Unit, error) {
+func (u Unit) process() (frameprocess.Unit, error) {
 	exports, err := u.exports()
 	if err != nil {
-		return process.Unit{}, err
+		return frameprocess.Unit{}, err
 	}
-	imports, err := FixedImports()
+	imports, err := process.FixedImports()
 	if err != nil {
-		return process.Unit{}, err
+		return frameprocess.Unit{}, err
 	}
 	for slot, contract := range u.Requirements {
 		if _, fixed := imports[slot]; fixed || contract == nil {
-			return process.Unit{}, fmt.Errorf("backend: invalid requirement slot %q", slot)
+			return frameprocess.Unit{}, fmt.Errorf("backend: invalid requirement slot %q", slot)
 		}
 		imports[slot] = contract.Service()
 	}
-	return process.Unit{ID: UnitID, Imports: imports, Exports: exports, Prepare: func(ctx context.Context, setup process.Setup) (process.Prepared, error) {
-		value, err := backendSetup(setup)
-		if err != nil {
-			return process.Prepared{}, err
-		}
-		return u.open(ctx, value, exports)
-	}}, nil
+	return frameprocess.Unit{
+		ID: process.UnitID, Imports: imports, Exports: exports, Log: slog.Default(),
+		Prepare: func(ctx context.Context, setup frameprocess.Setup) (frameprocess.Prepared, error) {
+			value, err := backendSetup(setup)
+			if err != nil {
+				return frameprocess.Prepared{}, err
+			}
+			return u.open(ctx, value, exports)
+		},
+	}, nil
 }
 
 // Open prepares the unit inside the calling process and returns the exports
 // Serve would offer Runtime for the same setup.
-func (u Unit) Open(ctx context.Context, setup Setup) (process.Prepared, error) {
+func (u Unit) Open(ctx context.Context, setup Setup) (frameprocess.Prepared, error) {
 	exports, err := u.exports()
 	if err != nil {
-		return process.Prepared{}, err
+		return frameprocess.Prepared{}, err
 	}
 	return u.open(ctx, setup, exports)
 }
@@ -149,7 +163,7 @@ func (u Unit) exports() (map[string]frame.Capability, error) {
 	if u.Prepare == nil {
 		return nil, errors.New("backend: preparation is required")
 	}
-	exports, err := FixedExports()
+	exports, err := process.FixedExports()
 	if err != nil {
 		return nil, err
 	}
@@ -162,14 +176,14 @@ func (u Unit) exports() (map[string]frame.Capability, error) {
 	return exports, nil
 }
 
-func backendSetup(setup process.Setup) (Setup, error) {
+func backendSetup(setup frameprocess.Setup) (Setup, error) {
 	value := Setup{Lifetime: setup.Lifetime, Requirements: maps.Clone(setup.Imports)}
 	imports, err := protocol.RuntimeCapabilities()
 	if err != nil {
 		return Setup{}, err
 	}
-	host := setup.Imports[HostImport]
-	delete(value.Requirements, HostImport)
+	host := setup.Imports[process.HostImport]
+	delete(value.Requirements, process.HostImport)
 	if len(host) > 1 {
 		return Setup{}, frame.ErrContractMismatch
 	}
@@ -201,13 +215,13 @@ func backendSetup(setup process.Setup) (Setup, error) {
 	return value, nil
 }
 
-func (u Unit) open(ctx context.Context, setup Setup, exports map[string]frame.Capability) (process.Prepared, error) {
+func (u Unit) open(ctx context.Context, setup Setup, exports map[string]frame.Capability) (frameprocess.Prepared, error) {
 	prepared, err := u.Prepare(ctx, setup)
 	if err != nil {
-		return process.Prepared{}, err
+		return frameprocess.Prepared{}, err
 	}
 	if len(prepared.Contributions) != len(u.Contributions) {
-		return process.Prepared{}, errors.New("backend: prepared contributions differ from the declared contributions")
+		return frameprocess.Prepared{}, errors.New("backend: prepared contributions differ from the declared contributions")
 	}
 	commands := pluginsdk.NewCommands(prepared.Receipts)
 	served := make(map[string]frame.Service, len(exports))
@@ -217,15 +231,15 @@ func (u Unit) open(ctx context.Context, setup Setup, exports map[string]frame.Ca
 			service, err = commands.Contribution(service)
 		}
 		if err != nil {
-			return process.Prepared{}, fmt.Errorf("backend: contribution %s: %w", id, err)
+			return frameprocess.Prepared{}, fmt.Errorf("backend: contribution %s: %w", id, err)
 		}
 		served[id] = service
 	}
 	var receiptsErr, toolsErr error
-	served[ReceiptsExport], receiptsErr = commands.Receipts()
-	served[ToolsExport], toolsErr = commands.Tools(prepared.ToolSummary, prepared.Tools)
+	served[process.ReceiptsExport], receiptsErr = commands.Receipts()
+	served[process.ToolsExport], toolsErr = commands.Tools(prepared.ToolSummary, prepared.Tools)
 	if err := errors.Join(receiptsErr, toolsErr); err != nil {
-		return process.Prepared{}, err
+		return frameprocess.Prepared{}, err
 	}
-	return process.Prepared{Exports: served, Activate: prepared.Activate}, nil
+	return frameprocess.Prepared{Exports: served, Activate: prepared.Activate}, nil
 }

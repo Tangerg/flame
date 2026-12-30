@@ -29,8 +29,8 @@ func (i *interactionSession) startedDelegates(change treeChange) iter.Seq2[scope
 	}
 }
 
-func (i *interactionSession) startedChildren(change treeChange) ([]runs.ChildRunPublication, error) {
-	var publications []runs.ChildRunPublication
+func (i *interactionSession) startedChildren(change treeChange) ([]runs.ChildRunStart, error) {
+	var publications []runs.ChildRunStart
 	for started, managed := range i.startedDelegates(change) {
 		managed.mu.Lock()
 		admission, binding := managed.admission, managed.binding
@@ -38,7 +38,7 @@ func (i *interactionSession) startedChildren(change treeChange) ([]runs.ChildRun
 		if !admission.Valid() || admission.ProcessID() != started.Process || admission.ProgramRef() != started.Program {
 			return nil, errors.New("execution: published child differs from its admission")
 		}
-		publications = append(publications, runs.ChildRunPublication{Binding: binding, Outcome: runs.ChildRunStarted})
+		publications = append(publications, runs.ChildRunStart{MemberBinding: binding, At: started.At.UTC()})
 	}
 	return publications, nil
 }
@@ -62,13 +62,6 @@ func (i *interactionSession) refusedDelegate(request scoperun.EffectRequest) *ma
 		return nil
 	}
 	return i.delegateCall(request.ID().Process, start.Key)
-}
-
-// abortedStart withdraws the child Run a refused start had reserved.
-func (m *managedDelegateCall) abortedStart() (runs.ChildRunPublication, bool) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return runs.ChildRunPublication{Binding: m.binding, Outcome: runs.ChildRunStartAborted}, m.admission.Valid()
 }
 
 // endedDelegates finds the calls whose child has ended and whose surviving

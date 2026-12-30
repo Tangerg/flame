@@ -15,7 +15,6 @@ type client struct {
 	syncPolicy documentSynchronization
 
 	conn         *connection
-	cancel       context.CancelFunc
 	wait         <-chan processEnd
 	stopProcess  func() error
 	shutdownBase context.Context

@@ -22,8 +22,8 @@ type TreeBarrierCommitter interface {
 	CommitTreeBarrier(ctx context.Context, barrier TreeBarrierCommit) error
 }
 
-type WaitingCheckpointReader interface {
-	ReadWaitingCheckpoint(ctx context.Context, rootMemberID string) (ExecutorCheckpoint, error)
+type CheckpointReader interface {
+	LoadCheckpoint(ctx context.Context, rootRunID identity.RunID) (ExecutorCheckpoint, error)
 }
 
 type WaitingSubtreeCancellationCommitter interface {

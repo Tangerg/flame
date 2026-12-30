@@ -1,11 +1,15 @@
 # Interactive replies
 
 Use the reader's language. Choose Markdown for a fixed answer, Mermaid
-for a fixed flow. For exploration preserve the range, initial value, exact
-digits, signs and units. Never invent a currency.
+for a fixed flow. If a factual answer lacks essential inputs, ask for
+them in plain text unless the reader requested a form or exploration.
+Preserve the range, initial value, exact digits and signs.
+Keep supplied units. Never invent a unit or currency. For plain counts,
+name the measure in the label and omit the unit argument.
 
 Start with the view. State fixed assumptions once if needed.
-Keep changing conclusions in bound results. Omit usage instructions.
+Bind every changing conclusion. Avoid repeating it in Markdown.
+Omit usage instructions.
 
 Lead with one editable value and its correct result. Include every price
 rule before showing a total. Declare anything above the control first.
@@ -16,7 +20,7 @@ color, typography and motion. No HTML, CSS, SVG or scripts.
 
 ## estimate
 
-Lead with the quantity being estimated. Pair a result with its unit.
+Lead with the estimate. Include its unit when known.
 Put assumptions beside the input that changes them. Use a stepper for
 whole counts and a slider for exploring a bounded interval.
 
@@ -30,14 +34,16 @@ readable even at a tie. A positive change can be a cost increase.
 
 Give rows a recognizable name. Preserve the supplied groups. For a
 threshold on group totals, group by the given key before filtering.
-Put search above the records. Count visible results and keep search
-available when none match. Show only new details below a selection.
+Put search above the records. Compute the requested totals over the
+matches. Keep search available when none match. Show only new details
+below a selection.
 
 ## plot
 
 Choose a plot when the relationship matters. Write units once in the
 title and keep labels short. Preserve gaps, irregular spacing and signs.
-Use a threshold for a decision and a band for an interval.
+Use a reference point for one observation, a threshold for a decision
+and a band for an interval. Keep one copy of the exact data.
 
 ## explain
 
@@ -57,8 +63,8 @@ details into surrounding text.
 ## collect
 
 Use persistent labels with units. Group related short fields together.
-Explain how to fix a failed check at the field. Name the effect of a
-submit button. A local preview needs no submit.
+Explain how to fix a failed check at the field. Label a review button
+with what the reader will check.
 
 ## checklist
 

@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"os"
 	"os/exec"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
@@ -51,11 +50,11 @@ func dial(
 }
 
 type dialedConnection struct {
-	client  *sdk.Client
-	server  mcpserver.Server
-	host    []string
-	oauth   auth.OAuthHandler
-	command *exec.Cmd
+	client *sdk.Client
+	server mcpserver.Server
+	host   []string
+	oauth  auth.OAuthHandler
+	stop   func() error
 }
 
 func (d *dialedConnection) connect(ctx context.Context) (*sdk.ClientSession, error) {
@@ -82,9 +81,7 @@ func (d *dialedConnection) connect(ctx context.Context) (*sdk.ClientSession, err
 		}
 		cmd.Env = environment.With(d.host, configured...)
 		cmd.Dir = connection.Dir
-		procgroup.Prepare(cmd)
-		cmd.Cancel = func() error { return procgroup.Stop(cmd) }
-		d.command = cmd
+		d.stop = procgroup.Prepare(cmd)
 		return d.client.Connect(ctx, &sdk.CommandTransport{Command: cmd}, nil)
 	default:
 		return nil, fmt.Errorf("mcp: unknown transport %q", cfg.Transport())
@@ -96,10 +93,10 @@ func (d *dialedConnection) cleanup(cancelLifetime context.CancelFunc) sessionCle
 		if cancelLifetime != nil {
 			cancelLifetime()
 		}
-		if d.command == nil {
+		if d.stop == nil {
 			return nil
 		}
-		if err := procgroup.Stop(d.command); err != nil && !errors.Is(err, os.ErrProcessDone) {
+		if err := d.stop(); err != nil {
 			return fmt.Errorf("mcp: stop stdio process group: %w", err)
 		}
 		return nil

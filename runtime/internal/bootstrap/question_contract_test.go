@@ -1,12 +1,15 @@
 package bootstrap
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
@@ -16,6 +19,62 @@ import (
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	"github.com/Tangerg/scope/core/chat"
 )
+
+func TestRequestPagesKeepNanosecondsAndBreakTiesByItem(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("FLAME_HOME", home)
+	ctx := t.Context()
+	_, api, _ := openProtocolRuntime(t, chat.ModelFunc(questionContractScript))
+	workspaceID := testWorkspaceID(t, api, home)
+	db, err := persistencefixture.OpenRawSQL(home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := db.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	base := time.Now().UTC().Truncate(time.Second)
+	var want []protocol.Request
+	for _, delay := range []time.Duration{time.Millisecond + time.Nanosecond, time.Millisecond, time.Millisecond} {
+		session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
+			WorkspaceID: workspaceID, Title: "Questions",
+		}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, events, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Ask first."}}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		waiting := awaitBoundary(t, events, "waiting for a question")
+		if len(waiting.Requests) != 1 {
+			t.Fatalf("expected one question, got %+v", waiting.Requests)
+		}
+		request := waiting.Requests[0]
+		request.CreatedAt = base.Add(delay)
+		if _, err := db.ExecContext(ctx, `UPDATE history_items SET occurred_at=? WHERE item_id=?`, request.CreatedAt.UnixNano(), request.ItemID); err != nil {
+			t.Fatal(err)
+		}
+		want = append(want, request)
+	}
+	slices.SortFunc(want, func(a, b protocol.Request) int {
+		return cmp.Or(a.CreatedAt.Compare(b.CreatedAt), strings.Compare(a.ItemID, b.ItemID))
+	})
+	query := protocol.ListRequestsRequest{PageQuery: protocol.PageQuery{Limit: new(1)}}
+	for i, request := range want {
+		page, err := api.query[*protocol.Page[protocol.Request]](ctx, "requests.list", query)
+		if err != nil || len(page.Data) != 1 || (page.NextCursor != "") != (i+1 < len(want)) {
+			t.Fatalf("request page %d = %+v, %v", i, page, err)
+		}
+		got := page.Data[0]
+		if got.ItemID != request.ItemID || !got.CreatedAt.Equal(request.CreatedAt) {
+			t.Fatalf("request page %d = %s at %s, want %s at %s", i, got.ItemID, got.CreatedAt, request.ItemID, request.CreatedAt)
+		}
+		query.Cursor = page.NextCursor
+	}
+}
 
 func TestQuestionContractRejectsInvalidFieldsAndPersistsExplicitSkips(t *testing.T) {
 	home := t.TempDir()

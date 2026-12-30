@@ -90,25 +90,26 @@ func (a requestArgs) request() httpreq.Request {
 	return httpreq.Request{URL: a.URL, Method: httpreq.Method(a.Method), Headers: a.Headers, Query: a.Query, TimeoutMS: a.TimeoutMS}
 }
 
-func newUnit(research *research, requests *requests) (backend.Unit, error) {
-	if research == nil || requests == nil {
-		return backend.Unit{}, errors.New("web: research and request owners are required")
-	}
+func newUnit(data string, keys providerKeys, requests *requests) (backend.Unit, error) {
 	contracts, err := rpc.NewContracts()
-	if err != nil {
-		return backend.Unit{}, err
-	}
-	tools, err := webTools(research, requests)
-	if err != nil {
-		return backend.Unit{}, err
-	}
-	methods, err := implementMethods(contracts, research, requests)
 	if err != nil {
 		return backend.Unit{}, err
 	}
 	return backend.Unit{
 		Contributions: map[string]*plugincontract.Capability{contribution: contracts.Capability},
-		Prepare: func(context.Context, backend.Setup) (backend.Prepared, error) {
+		Prepare: func(ctx context.Context, setup backend.Setup) (backend.Prepared, error) {
+			research, err := openResearch(ctx, setup, data, keys)
+			if err != nil {
+				return backend.Prepared{}, err
+			}
+			tools, err := webTools(research, requests)
+			if err != nil {
+				return backend.Prepared{}, err
+			}
+			methods, err := implementMethods(contracts, research, requests)
+			if err != nil {
+				return backend.Prepared{}, err
+			}
 			return backend.Prepared{
 				Contributions: map[string][]frame.Implementation{contribution: methods},
 				ToolSummary:   toolSummary,

@@ -4,7 +4,6 @@ import * as token from "@flame/ui/tokens.stylex";
 import type { ComponentContext, Signal } from "@a2ui/web_core";
 import { isJSONObject, isJSONNumber } from "@frame/sdk/json";
 import { ValueTable, Button, MoreMenu, Metadata } from "@flame/ui";
-import type { TableColumnKind } from "../contracts/catalog";
 import { quantity } from "../contracts/quantities";
 import {
   compareCells,
@@ -301,7 +300,8 @@ export function DataTable(
     columns: ReadonlyArray<{
       field: string;
       label: string;
-      kind?: TableColumnKind;
+      isRowHeader?: boolean;
+      numeric?: boolean;
     }>;
   },
 ) {
@@ -318,8 +318,8 @@ export function DataTable(
       return typeof value === "string" && !value.trim() ? undefined : value;
     }),
   }));
-  const numericColumns = columns.map(({ kind }, index) => {
-    if (kind !== undefined) return kind === "quantity";
+  const numericColumns = columns.map(({ numeric }, index) => {
+    if (numeric !== undefined) return numeric;
     const present = rows
       .map((row) => row.values[index])
       .filter((value) => valueText(value) !== undefined);
@@ -331,10 +331,10 @@ export function DataTable(
       rows={rows}
       rowKey={(row) => row.id ?? String(row.index)}
       style={{ maxHeight: "24rem" }}
-      columns={columns.map(({ label, field, kind }, i) => ({
+      columns={columns.map(({ label, field, isRowHeader }, i) => ({
         label,
         field,
-        isRowHeader: kind === "rowHeader",
+        isRowHeader,
         numeric:
           numericColumns[i] && ((row) => quantity(row.values[i]) !== undefined),
         value: (row) => valueText(row.values[i]),

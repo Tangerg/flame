@@ -128,8 +128,8 @@ func (a admissionOpening) validate() error {
 	if err := a.draft.Validate(); err != nil {
 		return fmt.Errorf("runs: opening admission: %w", err)
 	}
-	if a.draft.Lineage().IsChild() && (a.initial != nil || a.actor != nil || a.basis != nil) {
-		return errors.New("runs: child opening carries root admission facts")
+	if a.draft.Lineage().IsChild() {
+		return errors.New("runs: child admission belongs to the execution tree")
 	}
 	if a.basis != nil && (a.initial != nil || a.basis.SessionID != a.draft.SessionID) {
 		return errors.New("runs: start condition addresses a different session")
@@ -164,9 +164,6 @@ func (o OpeningCommit) validateCommandAcceptance() error {
 	if o.commandAcceptance == nil {
 		return nil
 	}
-	if admission, ok := o.action.(admissionOpening); ok && admission.draft.Lineage().IsChild() {
-		return errors.New("runs: child opening carries root admission facts")
-	}
 	expected, err := acceptCommand(o.commandAcceptance.Key, o.commandAcceptance.Fingerprint, o.commandAcceptance.RequestID, o)
 	if err != nil {
 		return err
@@ -196,7 +193,7 @@ func (o OpeningCommit) validateEvents() error {
 }
 
 func validateOpeningProjection(commit EventCommit) error {
-	if commit.Run != nil || commit.ObsoleteCheckpointRootID != "" {
+	if commit.Run != nil {
 		return errors.New("opening projection carries lifecycle facts")
 	}
 	if commit.InputDispatch != nil || len(commit.ToolInvocations) != 0 {
@@ -216,10 +213,6 @@ func (a admissionOpening) ownsEvent(commit EventCommit) error {
 		if commit.SegmentID != a.draft.SegmentID {
 			return errors.New("admitted run event belongs to another segment")
 		}
-		return nil
-	}
-	lineage := a.draft.Lineage()
-	if lineage.IsChild() && commit.RunID == lineage.ParentRunID() {
 		return nil
 	}
 	return errors.New("event belongs to a run outside the admission")

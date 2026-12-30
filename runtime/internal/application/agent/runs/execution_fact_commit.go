@@ -26,8 +26,18 @@ type ExecutionFactReceipt struct {
 
 // A committed start needs settlement even if a stop prevented dispatch.
 type CallAdmission struct {
-	ToolItem identity.ItemID
+	runID    identity.RunID
+	toolItem identity.ItemID
 	stop     *Cancellation
+}
+
+func (a CallAdmission) ToolItem() identity.ItemID { return a.toolItem }
+
+// A child can only be bound to the Tool Item the parent actually committed.
+func (a CallAdmission) Child(memberID string) MemberBinding {
+	return MemberBinding{
+		RunID: NewRunID(), MemberID: memberID, ParentRunID: a.runID, SpawnedByItemID: a.toolItem,
+	}
 }
 
 // AwaitDispatch needs the call's own context. Scope cancels it when it
@@ -43,7 +53,7 @@ func (a CallAdmission) AwaitDispatch(ctx context.Context) error {
 	return ErrStopping
 }
 
-func NewExecutionFactEvent(member ExecutorMember, fact ExecutionFact) (ExecutorEvent, *ExecutionFactReceipt, error) {
+func NewExecutionFactEvent(memberID string, fact ExecutionFact) (ExecutorEvent, *ExecutionFactReceipt, error) {
 	if lo.IsNil(fact) {
 		return ExecutorEvent{}, nil, errors.New("runs: execution fact commit requires a fact")
 	}
@@ -53,7 +63,7 @@ func NewExecutionFactEvent(member ExecutorMember, fact ExecutionFact) (ExecutorE
 	}
 	receipt := &ExecutionFactReceipt{done: make(chan struct{})}
 	pending := executionFactCommit{fact: owned, receipt: receipt}
-	return ExecutorEvent{Member: member, Payload: pending}, receipt, nil
+	return ExecutorEvent{MemberID: memberID, Payload: pending}, receipt, nil
 }
 
 func cloneExecutionFact(fact ExecutionFact) (ExecutionFact, bool) {

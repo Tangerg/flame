@@ -2,11 +2,9 @@ package mcp
 
 import (
 	"context"
-	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"path/filepath"
-	"runtime"
 
 	mcpapp "github.com/Tangerg/flame/runtime/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
@@ -43,18 +41,18 @@ func programVersion(ctx context.Context, path string) (version string, err error
 		return "", err
 	}
 	defer func() { err = errors.Join(err, file.Close()) }()
-	if runtime.GOOS != "windows" && file.Info().Mode().Perm()&0o111 == 0 {
+	if !file.HasExecutableMode() {
 		return "", mcpserver.ErrLaunchForbidden
 	}
 	id, err := file.ID()
 	if err != nil {
 		return "", err
 	}
-	digest := sha256.New()
-	if err := file.CopyTo(ctx, digest); err != nil {
+	digest, err := file.SHA256(ctx)
+	if err != nil {
 		return "", err
 	}
-	return identity.DigestStrings(id, hex.EncodeToString(digest.Sum(nil))).String(), nil
+	return identity.DigestStrings(id, hex.EncodeToString(digest[:])).String(), nil
 }
 
 // Grants survive restarts. Recheck the allowlist and both filesystem identities

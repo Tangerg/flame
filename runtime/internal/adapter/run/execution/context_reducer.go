@@ -79,18 +79,14 @@ func (i *interactionModel) prepare(ctx context.Context, preparation interaction.
 	if err != nil {
 		return interaction.PreparedContext{}, err
 	}
-	state, err := i.composer.currentSessionState(calling, i.session.start.SessionID)
-	if err != nil {
-		return interaction.PreparedContext{}, err
-	}
-	return i.reduce(calling, preparation, invocation, request, slices.Concat(state, i.catalog))
+	return i.reduce(calling, preparation, invocation, request)
 }
 
 // Scope supplies an owned request. Only the retained conversation is replaced.
 // Plugin input and the live state tail apply to this call alone.
 func (i *interactionModel) reduce(
 	ctx context.Context, preparation interaction.ContextInvocation, invocation modelCallSource,
-	request *chat.Request, tail []chat.Message,
+	request *chat.Request,
 ) (interaction.PreparedContext, error) {
 	s := i.session
 	selected, err := s.resolveChat(ctx)
@@ -98,7 +94,10 @@ func (i *interactionModel) reduce(
 		return interaction.PreparedContext{}, err
 	}
 	history := request.Messages[1:]
-	request.Messages = append(request.Messages, tail...)
+	tail, err := i.appendTail(ctx, request)
+	if err != nil {
+		return interaction.PreparedContext{}, err
+	}
 	change, err := i.review(ctx, selected, invocation, request, history, tail)
 	if err != nil {
 		return interaction.PreparedContext{}, err
@@ -117,7 +116,11 @@ func (i *interactionModel) reduce(
 		if err != nil {
 			return interaction.PreparedContext{}, err
 		}
-		request.Messages = append(request.Messages, tail...)
+		// The summary itself can spend one or more calls from the shared budget.
+		tail, err = i.appendTail(ctx, request)
+		if err != nil {
+			return interaction.PreparedContext{}, err
+		}
 	}
 	transforms := s.composition.Inputs
 	if len(transforms) > 0 {
@@ -136,6 +139,18 @@ func (i *interactionModel) reduce(
 	}
 	prepared.Annotation, err = scoperun.EncodePayload(annotation)
 	return prepared, err
+}
+
+func (i *interactionModel) appendTail(ctx context.Context, request *chat.Request) ([]chat.Message, error) {
+	start := &i.session.start
+	state, err := i.composer.currentRunState(ctx, start.SessionID, start.RunID)
+	if err != nil {
+		return nil, err
+	}
+	first := len(request.Messages)
+	request.Messages = append(request.Messages, state...)
+	request.Messages = append(request.Messages, i.catalog...)
+	return request.Messages[first:], nil
 }
 
 // Check the complete offer before loading the durable prefix. A transform or

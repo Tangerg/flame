@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { Bell } from "@flame/icons/react";
 import {
@@ -9,6 +9,7 @@ import {
   Meter,
   NumberField,
   ProgressBar,
+  TransferProgress,
   RecordMeta,
   SegmentedControl,
   Slider,
@@ -41,6 +42,7 @@ export function SegmentedControlExample({ variant, locale, observe }: LabExample
       {sizes.map((size) => (
         <SegmentedControl
           key={size}
+          fullWidth={variant === views.fullWidth.id}
           size={size}
           disabled={variant === views.disabled.id}
           aria-label={copy.diagnostics}
@@ -139,6 +141,57 @@ export function ChipExample({ locale }: LabExampleProps) {
           {copy[tone]}
         </Chip>
       ))}
+    </div>
+  );
+}
+
+export function TransferProgressExample({ locale, variant, observe }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const total = 2_400_000;
+  const staged = variant === views.stagedFile.id;
+  const [received, setReceived] = useState(variant === views.lastByte.id ? total - 1 : 960_000);
+  const [stopped, setStopped] = useState(staged);
+  const advance = useRef<HTMLButtonElement>(null);
+  const complete = received === total;
+  return (
+    <div {...stylex.props(styles.stack)}>
+      <TransferProgress
+        label={copy.fileTransfer}
+        filename={staged ? undefined : copy.readerTitle + ".pdf"}
+        received={received}
+        total={total}
+        locale={locale}
+        formatAmount={({ received, total }) =>
+          copy.transferAmount.replace("{received}", received).replace("{total}", total)
+        }
+        cancel={
+          stopped || staged
+            ? undefined
+            : {
+                label: copy.stopTransfer,
+                finalFocus: advance,
+                onClick() {
+                  setStopped(true);
+                  observe("stopped", received);
+                },
+              }
+        }
+      />
+      <div {...stylex.props(styles.row)}>
+        <Button
+          ref={advance}
+          size="sm"
+          variant="tertiary"
+          onClick={() => {
+            const next = complete ? 0 : Math.min(total, received + 480_000);
+            setReceived(next);
+            setStopped(false);
+            observe("received", next);
+          }}
+        >
+          {complete ? copy.reset : stopped ? copy.resumeTransfer : copy.advanceTransfer}
+        </Button>
+      </div>
     </div>
   );
 }

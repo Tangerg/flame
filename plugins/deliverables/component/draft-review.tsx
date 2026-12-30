@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, type RefObject } from "react";
-import { failureText, type Translate } from "@flame/component-sdk";
+import type { Translate } from "@flame/component-sdk";
 import {
   Checkbox,
   Disclosure,
@@ -13,9 +13,9 @@ import {
   RecordSummary,
   RevisionChoice,
   type RevisionSide,
-  SkeletonText,
   bequeathFocus,
 } from "@flame/ui";
+import { DocumentReadStatus } from "./archive";
 import type { LiveEditor } from "./live";
 import { reviewDraft, type Reconciliation } from "./live-draft";
 
@@ -66,6 +66,7 @@ export function DraftReview<T, Operation>({
   const comparing = useRef(false);
   const newer = viewed !== head;
   const visible = !!review;
+  const content = pending && !newer ? results : layout;
   useLayoutEffect(() => {
     const title = heading.current;
     if (!title || !visible) return;
@@ -151,18 +152,15 @@ export function DraftReview<T, Operation>({
           {t("draft.elsewhere")}
         </Notice>
       )}
-      {pending && !newer && !results && failure === undefined && read && (
-        <SkeletonText label={t("common.loading")} />
-      )}
-      {failure !== undefined && (
-        <Notice
-          status="warning"
-          action={{ label: t("common.retry"), onClick: live.retry }}
-        >
-          {failureText(failure, t)}
-        </Notice>
-      )}
-      {!read && <SkeletonText label={t("common.loading")} />}
+      <DocumentReadStatus
+        read={{
+          value: content,
+          loading: content === undefined && failure === undefined,
+          error: failure,
+        }}
+        retry={live.retry}
+        t={t}
+      />
       {results && review && base && layout && (
         <RecordGroup ref={bequeathFocus}>
           <PanelTitle ref={heading} tabIndex={-1}>

@@ -174,16 +174,13 @@ type pendingReader interface {
 	Get(ctx context.Context, rootRunID identity.RunID) (Pending, bool, error)
 }
 
-type terminationCommitter interface {
-	CommitParkedTermination(ctx context.Context, sessionID identity.SessionID, pending Pending, finishedAt time.Time, ending run.Ending) error
-}
-
 type Projection interface {
 	Run(ctx context.Context, runID identity.RunID) (run.Run, bool, error)
 	Tree(ctx context.Context, runID identity.RunID) ([]run.Run, error)
 }
 
 type ItemProjection interface {
+	Items(ctx context.Context, ids []identity.ItemID) ([]transcript.Item, error)
 	Item(ctx context.Context, itemID identity.ItemID) (transcript.Item, bool, error)
 }
 
@@ -199,13 +196,17 @@ type RootExecutionStart struct {
 	ChildRunAdmissionEnabled bool
 }
 
-type ExecutionMember struct {
+type MemberBinding struct {
 	RunID           identity.RunID
 	MemberID        string
 	ParentRunID     identity.RunID
 	SpawnedByItemID identity.ItemID
-	ModelSelection  flamemodel.Selection
-	DrainedTools    []DrainedTool
+}
+
+type ExecutionMember struct {
+	MemberBinding
+	ModelSelection flamemodel.Selection
+	DrainedTools   []DrainedTool
 }
 
 type ExecutionContinuation struct {

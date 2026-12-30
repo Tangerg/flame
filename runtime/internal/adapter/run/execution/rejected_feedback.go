@@ -26,7 +26,7 @@ func (i *interactionSession) commitRejectedToolFeedback(ctx context.Context, pre
 		if err != nil {
 			return err
 		}
-		_, published, err := i.executionTrees.PublishedResult(ctx, i.start.SessionID, identity.String())
+		published, err := i.executionTrees.ResultPublished(ctx, i.start.SessionID, identity.String())
 		if err != nil {
 			return err
 		}

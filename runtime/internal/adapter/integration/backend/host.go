@@ -8,7 +8,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
-	"github.com/Tangerg/flame/sdk/go/plugin/backend"
+	"github.com/Tangerg/flame/sdk/go/plugin/process"
 	framehost "github.com/Tangerg/frame/runtime/host"
 	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
@@ -90,7 +90,7 @@ func (h *Host) Setup(ctx context.Context, preparation frame.Setup) ([]frame.Expo
 	}
 	exports := setup.Unit().Exports
 	served := hostService{host: h, actor: actor, backend: frame.UnitRef{
-		InstallationID: binding.Source.InstallationID, Release: binding.Source.Release, UnitID: backend.UnitID,
+		InstallationID: binding.Source.InstallationID, Release: binding.Source.Release, UnitID: process.UnitID,
 	}}
 	values := make([]frame.ExportValue, 0, len(exports))
 	for _, export := range exports {
@@ -99,7 +99,7 @@ func (h *Host) Setup(ctx context.Context, preparation frame.Setup) ([]frame.Expo
 			return nil, err
 		}
 		transport := frame.Transport{Call: served.invokeRuntime}
-		if export.Name == backend.HostImport {
+		if export.Name == process.HostImport {
 			transport.Call = served.invokeHost(capability)
 		}
 		service, err := transport.Bind(capability)

@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { failureText, type Translate } from "@flame/component-sdk";
 import {
-  Button,
   EditList,
   ConfirmDialog,
   DialogPresence,
@@ -12,15 +11,14 @@ import {
   RecordBody,
   RecordGroup,
   RecordMeta,
-  RecordSummary,
-  Toolbar,
-  formatMoment,
+  RecordDisclosure,
+  DecisionBar,
+  RecordTime,
   handoffFocus,
   useFocusReturn,
 } from "@flame/ui";
 import { parseJSON, projectNumbers } from "@frame/sdk/json";
 import { METHODS } from "../contracts/methods";
-import { formatTimestamp } from "./archive";
 import { choiceRanges } from "./assessments";
 import type { Draft } from "./live-draft";
 import type { LiveEditor, LiveState } from "./live";
@@ -113,12 +111,7 @@ function SuggestedEdits<T, Operation>({
     <RecordGroup>
       <RecordMeta>
         {author}
-        <time
-          dateTime={suggestion.createdAt}
-          title={formatTimestamp(suggestion.createdAt, dateTime)}
-        >
-          {formatMoment(locale, suggestion.createdAt)}
-        </time>
+        <RecordTime at={suggestion.createdAt} locale={locale} />
       </RecordMeta>
       {pending && suggestion.note && <RecordBody>{suggestion.note}</RecordBody>}
       {source !== undefined ? (
@@ -168,9 +161,49 @@ function SuggestedEdits<T, Operation>({
         <Notice>{t("suggestions.elsewhere")}</Notice>
       )}
       {!awaitingSource && (pending || restorable || published) && (
-        <Toolbar label={t("suggestions.actions")}>
+        <DecisionBar
+          label={t("suggestions.actions")}
+          leading={
+            pending &&
+            source !== undefined && (
+              <Metadata>
+                {t("suggestions.selection", {
+                  selected: chosen.length,
+                  total: values.length,
+                })}
+              </Metadata>
+            )
+          }
+        >
+          {published && (
+            <DecisionBar.Action
+              variant="ghost"
+              onClick={() =>
+                state.open({
+                  id: suggestion.documentId,
+                  revision: published.revision,
+                  changes: true,
+                })
+              }
+            >
+              {t("suggestions.published", {
+                items: choiceRanges(published.choices, locale),
+              })}
+            </DecisionBar.Action>
+          )}
+          {pending && (
+            <DecisionBar.Action
+              disabled={disabled}
+              variant="ghost"
+              onClick={(event) =>
+                confirm(event.currentTarget, { pending, chosen: [] })
+              }
+            >
+              {t("suggestions.dismiss")}
+            </DecisionBar.Action>
+          )}
           {(pending || restorable) && source !== undefined && (
-            <Button
+            <DecisionBar.Action
               variant={pending ? "primary" : "ghost"}
               disabled={disabled || elsewhere || !chosen.length}
               onClick={(event) => {
@@ -194,44 +227,9 @@ function SuggestedEdits<T, Operation>({
               }}
             >
               {pending ? t("suggestions.adopt") : t("suggestions.restore")}
-            </Button>
+            </DecisionBar.Action>
           )}
-          {pending && (
-            <Button
-              disabled={disabled}
-              variant="ghost"
-              onClick={(event) =>
-                confirm(event.currentTarget, { pending, chosen: [] })
-              }
-            >
-              {t("suggestions.dismiss")}
-            </Button>
-          )}
-          {pending && source !== undefined && (
-            <Metadata>
-              {t("suggestions.selection", {
-                selected: chosen.length,
-                total: values.length,
-              })}
-            </Metadata>
-          )}
-          {published && (
-            <Button
-              variant="ghost"
-              onClick={() =>
-                state.open({
-                  id: suggestion.documentId,
-                  revision: published.revision,
-                  changes: true,
-                })
-              }
-            >
-              {t("suggestions.published", {
-                items: choiceRanges(published.choices, locale),
-              })}
-            </Button>
-          )}
-        </Toolbar>
+        </DecisionBar>
       )}
     </RecordGroup>
   );
@@ -298,31 +296,20 @@ function SuggestionRow<T, Operation>(props: RowProps<T, Operation>) {
       {pending ? (
         body
       ) : (
-        <Disclosure
+        <RecordDisclosure
           triggerRef={summary}
-          summary={
-            <RecordSummary
-              title={
-                suggestion.status === "dismissed"
-                  ? t("suggestions.dismissed")
-                  : t("suggestions.chosen", {
-                      items: choiceRanges(suggestion.chosen, locale),
-                    })
-              }
-              description={suggestion.note}
-              time={
-                <time
-                  dateTime={suggestion.settledAt}
-                  title={formatTimestamp(suggestion.settledAt, dateTime)}
-                >
-                  {formatMoment(locale, suggestion.settledAt)}
-                </time>
-              }
-            />
+          title={
+            suggestion.status === "dismissed"
+              ? t("suggestions.dismissed")
+              : t("suggestions.chosen", {
+                  items: choiceRanges(suggestion.chosen, locale),
+                })
           }
+          description={suggestion.note}
+          time={<RecordTime at={suggestion.settledAt} locale={locale} />}
         >
           {body}
-        </Disclosure>
+        </RecordDisclosure>
       )}
       <DialogPresence>
         {decision && (

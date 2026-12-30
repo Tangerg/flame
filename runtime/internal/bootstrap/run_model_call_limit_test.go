@@ -1,13 +1,17 @@
 package bootstrap
 
 import (
+	"context"
 	json "encoding/json/v2"
 	"errors"
+	"fmt"
 	"reflect"
 	"slices"
+	"strings"
 	"sync/atomic"
 	"testing"
 
+	"github.com/Tangerg/flame/runtime/internal/adapter/run/execution"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
@@ -37,6 +41,27 @@ func TestSessionCardReportsOnlyConfiguredCallLimits(t *testing.T) {
 	check("clear", 0)
 }
 
+func checkCallBudget(t *testing.T, request *chat.Request, remaining, limit int) {
+	t.Helper()
+	marker := execution.RuntimeContextOpening(execution.RuntimeContextCallBudget)
+	if limit == 0 {
+		if requestContainsText(request, marker) {
+			t.Error("a per-call budget leaked into a summary or an unlimited run")
+		}
+		return
+	}
+	var budgets []string
+	for _, message := range request.Messages {
+		if text := message.Text(); strings.HasPrefix(text, marker) {
+			budgets = append(budgets, text)
+		}
+	}
+	want := fmt.Sprintf("%d of %d", remaining, limit)
+	if len(budgets) != 1 || !strings.Contains(budgets[0], " "+want+" ") {
+		t.Errorf("model saw budgets %q, want one block with %s calls remaining", budgets, want)
+	}
+}
+
 func TestRunModelCallLimitFollowsOriginalTreeAcrossRestart(t *testing.T) {
 	const limit = 3
 	home := t.TempDir()
@@ -45,10 +70,14 @@ func TestRunModelCallLimitFollowsOriginalTreeAcrossRestart(t *testing.T) {
 	child := chat.ToolCall{ID: "delegate_budget", Name: "delegate_task", Arguments: `{"summary":"Budgeted child","instructions":"waiting sibling A"}`}
 	proceed := make(chan struct{})
 	close(proceed)
-	model := siblingRestartScript{
+	script := siblingRestartScript{
 		delegations: []chat.Part{chat.NewToolCallPart(child)}, expectedResults: []string{child.ID},
 		releaseA: proceed, calls: &calls,
 	}
+	model := chat.ModelFunc(func(ctx context.Context, request *chat.Request) (*chat.Response, error) {
+		checkCallBudget(t, request, limit-int(calls.Load()), limit)
+		return script.Call(ctx, request)
+	})
 	host, api, _ := openProtocolRuntime(t, model)
 
 	ctx := t.Context()

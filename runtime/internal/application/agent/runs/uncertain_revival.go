@@ -13,10 +13,10 @@ import (
 )
 
 type uncertainRevivalSource interface {
-	ListRecoveryCandidates(context.Context) ([]run.Run, error)
+	ListRecoveryCandidates(context.Context) ([]RecoveryCandidate, error)
 	RecoveryTree(context.Context, identity.RunID) ([]run.Run, error)
-	ListTranscript(ctx context.Context, sessionID identity.SessionID) ([]transcript.Item, error)
-	ListOpenToolInvocations(context.Context) ([]OwnedToolAttempt, error)
+	OpenItems(ctx context.Context, sessionID identity.SessionID) ([]transcript.Item, error)
+	openToolInvocationReader
 }
 
 type ActiveExecution struct {
@@ -63,14 +63,14 @@ func (r *UncertainRevival) Reconcile(ctx context.Context, c *Coordinator, source
 		return err
 	}
 	for _, candidate := range values {
-		if candidate.State() != run.Running || !candidate.Lineage().IsRoot() {
+		if candidate.State() != run.Running {
 			continue
 		}
-		sess, err := c.sessionReader.Get(ctx, candidate.SessionID())
+		sess, err := c.sessionReader.Get(ctx, candidate.SessionID)
 		if err != nil {
 			return err
 		}
-		admission, held := r.deferred[candidate.ID()]
+		admission, held := r.deferred[candidate.ID]
 		if !held {
 			var acquired bool
 			admission, acquired, err = c.admission.AcquireRun(ctx, sess.ID(), sess.Workspace().Path())
@@ -83,7 +83,7 @@ func (r *UncertainRevival) Reconcile(ctx context.Context, c *Coordinator, source
 		}
 		err = r.reviveRoot(ctx, c, source, executor, candidate, sess, admission)
 		if err != nil {
-			return fmt.Errorf("runs: revive uncertain execution %q: %w", candidate.ID(), err)
+			return fmt.Errorf("runs: revive uncertain execution %q: %w", candidate.ID, err)
 		}
 	}
 	if len(r.deferred) > 0 {
@@ -92,14 +92,14 @@ func (r *UncertainRevival) Reconcile(ctx context.Context, c *Coordinator, source
 	return nil
 }
 
-func (r *UncertainRevival) reviveRoot(ctx context.Context, c *Coordinator, source uncertainRevivalSource, executor uncertainExecutionRecovery, candidate run.Run, sess session.Session, admission ownership.RunAdmission) error {
-	delete(r.deferred, candidate.ID())
+func (r *UncertainRevival) reviveRoot(ctx context.Context, c *Coordinator, source uncertainRevivalSource, executor uncertainExecutionRecovery, candidate RecoveryCandidate, sess session.Session, admission ownership.RunAdmission) error {
+	delete(r.deferred, candidate.ID)
 	defer func() {
-		if _, pending := r.deferred[candidate.ID()]; !pending {
+		if _, pending := r.deferred[candidate.ID]; !pending {
 			admission.Discard()
 		}
 	}()
-	values, err := source.RecoveryTree(ctx, candidate.ID())
+	values, err := source.RecoveryTree(ctx, candidate.ID)
 	if err != nil {
 		return err
 	}
@@ -107,19 +107,15 @@ func (r *UncertainRevival) reviveRoot(ctx context.Context, c *Coordinator, sourc
 		return nil
 	}
 	root := values[0]
-	items, err := source.ListTranscript(ctx, root.SessionID())
+	items, err := source.OpenItems(ctx, root.SessionID())
 	if err != nil {
 		return err
 	}
-	tools, err := source.ListOpenToolInvocations(ctx)
+	tools, err := source.ListOpenToolInvocations(ctx, root.SessionID())
 	if err != nil {
 		return err
 	}
-	byID := make(map[identity.ItemID]transcript.Item, len(items))
-	for _, item := range items {
-		byID[item.ID()] = item
-	}
-	active := ActiveExecution{Run: root, Session: sess, Tools: tools, Items: byID}
+	active := ActiveExecution{Run: root, Session: sess, Tools: tools, Items: indexItems(items)}
 	decision, err := executor.StageUncertainExecution(ctx, active)
 	if err != nil {
 		return err
@@ -131,7 +127,7 @@ func (r *UncertainRevival) reviveRoot(ctx context.Context, c *Coordinator, sourc
 		if r.deferred == nil {
 			r.deferred = make(map[identity.RunID]ownership.RunAdmission)
 		}
-		r.deferred[candidate.ID()] = admission
+		r.deferred[candidate.ID] = admission
 		return nil
 	case StagedRecovery:
 		return c.openRevivedSegment(ctx, active, admission, result, executor)

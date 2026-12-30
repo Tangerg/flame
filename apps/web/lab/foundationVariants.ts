@@ -94,6 +94,8 @@ export const foundationViews = {
   editorOnly: { id: "editor-only", title: { en: "Editor only", "zh-CN": "仅编辑区" } },
   twoColumns: { id: "two-columns", title: { en: "Up to two columns", "zh-CN": "最多两列" } },
   rows: { id: "rows", title: { en: "Aligned rows", "zh-CN": "对齐行" } },
+  stagedFile: { id: "staged", title: { en: "Partial upload", "zh-CN": "未传完的文件" } },
+  lastByte: { id: "last-byte", title: { en: "Last byte", "zh-CN": "剩余一字节" } },
   partialCapacity: { id: "partial", title: { en: "Partly used", "zh-CN": "部分使用" } },
   zeroCapacity: { id: "zero", title: { en: "Unused", "zh-CN": "未使用" } },
   fullCapacity: { id: "full", title: { en: "Full", "zh-CN": "已用满" } },
@@ -144,6 +146,19 @@ export const foundationViews = {
   matches: { id: "matches", title: { en: "Matches", "zh-CN": "匹配项" } },
   forward: { id: "forward", title: { en: "Next only", "zh-CN": "只查下一个" } },
   withDetails: { id: "details", title: { en: "With details", "zh-CN": "附带信息" } },
+  fullWidth: { id: "full-width", title: { en: "Full width", "zh-CN": "占满行宽" } },
+  eventList: {
+    id: "history",
+    title: { en: "With EventHistory", "zh-CN": "活动记录 EventHistory" },
+  },
+  replyActions: {
+    id: "actions",
+    title: { en: "With MessageActions", "zh-CN": "回复操作 MessageActions" },
+  },
+  withRecords: {
+    id: "records",
+    title: { en: "With RecordPanel", "zh-CN": "列表与详情 RecordPanel" },
+  },
   withActions: { id: "actions", title: { en: "With actions", "zh-CN": "带操作" } },
   range: { id: "range", title: { en: "Several lines", "zh-CN": "多行" } },
   characters: { id: "characters", title: { en: "Part of a line", "zh-CN": "行内选段" } },

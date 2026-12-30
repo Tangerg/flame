@@ -19,7 +19,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
-	"github.com/Tangerg/flame/runtime/internal/keylock"
 	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/identity"
@@ -35,8 +34,7 @@ type Resolver struct {
 	skillsUserDir     string
 	skillUsage        builtinadapter.SkillUsageRecorder
 	codeIntel         CodeIntelligence
-	readTracker       *readTracker
-	pathLocker        *keylock.Set
+	access            *fileAccess
 	shell             []toolcontract.Tool
 	shellBackend      string
 	files             workspaceadapter.FileBrowser
@@ -135,7 +133,6 @@ type resolverDeps struct {
 	GoalReport        toolcontract.Tool
 	ProposeSkill      toolcontract.Tool
 	CodeIntel         CodeIntelligence
-	ReadTracker       *readTracker
 	DisabledTools     func(context.Context) (map[tool.Ref]bool, error)
 	ReleaseTools      func(context.Context, plugin.Dependency) ([]backendadapter.Tool, error)
 	ServerTools       func(context.Context, mcpserver.Name, framevalue.Digest) ([]mcp.Tool, error)
@@ -145,7 +142,6 @@ type resolverDeps struct {
 
 func newResolver(d resolverDeps) (*Resolver, error) {
 	if err := dependency.Require("toolset: resolver", dependency.Set{
-		"read tracker":                  d.ReadTracker,
 		"code intelligence":             d.CodeIntel,
 		"skill usage recorder":          d.SkillUsage,
 		"goal availability":             d.GoalAvailable,
@@ -199,8 +195,7 @@ func newResolver(d resolverDeps) (*Resolver, error) {
 			{tool: d.GoalReport, audience: audienceRoot, placement: rootTail, availability: goalRunsOnly},
 		},
 		codeIntel:     d.CodeIntel,
-		readTracker:   d.ReadTracker,
-		pathLocker:    keylock.NewSet(),
+		access:        newFileAccess(),
 		disabledTools: d.DisabledTools,
 		releaseTools:  d.ReleaseTools,
 		serverTools:   d.ServerTools,
@@ -237,13 +232,13 @@ func (r *Resolver) createGoalTool() toolcontract.Tool {
 
 // A replaced or compacted context must earn fresh read-before-write authority.
 func (r *Resolver) ForgetSessionContext(sessionID identity.SessionID) {
-	r.readTracker.forgetSession(sessionID)
+	r.access.forgetSession(sessionID)
 }
 
 // Sessions may share a working tree, so invalidating only the requesting Session
 // would leave sibling authority stale.
 func (r *Resolver) ForgetWorkspace(root string) {
-	r.readTracker.forgetWorkspace(root)
+	r.access.forgetWorkspace(root)
 }
 
 func (r *Resolver) Manifest(ctx context.Context, group tool.Group, retained *Retained, restrictions *tool.Restrictions) (Manifest, error) {
@@ -320,7 +315,7 @@ func (r *Resolver) resolve(ctx context.Context, group tool.Group, retained *Reta
 			return manifestBuilder{}, err
 		}
 	}
-	localTools, err := openCWDTools(cwd, r.files, r.codeIntel, r.readTracker, r.pathLocker)
+	localTools, err := openCWDTools(cwd, r.files, r.codeIntel, r.access)
 	if err != nil {
 		return manifestBuilder{}, err
 	}

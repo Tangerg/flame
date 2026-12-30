@@ -26,6 +26,7 @@ import {
   OpenUrlApi,
   createBasicCatalogFunctions,
 } from "@a2ui/web_core/catalogs/basic/v1";
+import { limits } from "./capacity.ts";
 import { expressions, localActions } from "./functions.ts";
 import { recordFunctions, selectionSchema } from "./records.ts";
 import { actionPattern } from "./operations.ts";
@@ -35,7 +36,7 @@ import { fieldPath } from "./surfaceData.ts";
 import { genuiTiming } from "./timing.ts";
 
 /** Identity shared by the generated Skill, Express compiler and renderer. */
-export const CATALOG_ID = "https://flame.app/a2ui/catalog/v12";
+export const CATALOG_ID = "https://flame.app/a2ui/catalog/v13";
 /** Wire version used by both the compiler and the surface processor. */
 export const A2UI_VERSION = SpecVersion.V1_0;
 const DialogApi = {
@@ -49,8 +50,6 @@ const rowField = fieldPath.describe(
 );
 const selection = selectionSchema.optional();
 const tableColumnKind = z.enum(["rowHeader", "quantity"]);
-/** Column presentation admitted by the table schema. */
-export type TableColumnKind = z.infer<typeof tableColumnKind>;
 
 const DataTableApi = {
   name: "DataTable",
@@ -72,7 +71,7 @@ const DataTableApi = {
             .strict(),
         )
         .min(1)
-        .max(16),
+        .max(limits.columns),
       rows: DynamicValueSchema.describe(
         "An array of records or a binding to rows in the data model.",
       ),
@@ -118,6 +117,18 @@ const plot = z
       .object({ from: level, to: level, label: DynamicStringSchema })
       .strict()
       .optional(),
+    xLabel: DynamicStringSchema.optional().describe(
+      "Header for the horizontal field in the data table.",
+    ),
+    tableLabel: DynamicStringSchema.optional().describe(
+      "Show the sortable table inline under this title. Omit for a disclosure.",
+    ),
+    referenceX: z
+      .union([z.number().finite(), z.string().min(1)])
+      .optional()
+      .describe(
+        "Mark one exact x value without a writable selection. Omit selection.",
+      ),
   })
   .strict();
 

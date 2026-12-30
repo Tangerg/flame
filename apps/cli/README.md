@@ -972,8 +972,12 @@ plugins that require it.
 `plugins set-management --request '<JSON>'` takes `installationId`, `release`,
 `version` and `management`. Use `manual` to pin or `distribution` to follow
 the verified bundled package at startup. A staged candidate pauses automatic
-updates. Selecting it pins the release. Use `plugins track` on a manual
-installation to stage a catalog update for review.
+updates. Selecting a release from the distribution or catalog the installation
+already follows keeps that policy. Selecting an upload pins the release.
+[Distribution management](../../runtime/README.md#first-party-initialization)
+requires a verified distribution source, even when an upload has the same
+digest. Use `plugins track` on a manual installation to stage a catalog
+update for review.
 
 `plugins search [query]` searches Runtime's trusted catalogs. `--catalog`
 takes a catalog ID. A catalog source uses `kind: "catalog"` and the exact

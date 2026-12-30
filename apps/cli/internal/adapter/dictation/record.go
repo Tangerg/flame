@@ -29,7 +29,7 @@ const (
 
 // The workspace may supply .flame.yaml. Only the launching user's environment
 // may select executable code that will have access to the microphone.
-func Record(parent context.Context, finish <-chan struct{}, progress func(string)) (string, error) {
+func Record(parent context.Context, finish <-chan struct{}, progress func(string)) (_ string, err error) {
 	ctx, cancel := context.WithTimeout(parent, recordingLimit)
 	defer cancel()
 	path := os.Getenv(commandVariable)
@@ -39,7 +39,6 @@ func Record(parent context.Context, finish <-chan struct{}, progress func(string
 		if !nativeAvailable {
 			return "", errors.New("set " + commandVariable + " to an absolute path to a dictation program")
 		}
-		var err error
 		path, err = os.Executable()
 		if err != nil {
 			return "", fmt.Errorf("locate dictation helper: %w", err)
@@ -51,8 +50,7 @@ func Record(parent context.Context, finish <-chan struct{}, progress func(string
 
 	// #nosec G204 -- only this executable or an explicit absolute user command, without a shell.
 	cmd := exec.CommandContext(ctx, path, args...)
-	procgroup.Prepare(cmd)
-	cmd.Cancel = func() error { return procgroup.Stop(cmd) }
+	stop := procgroup.Prepare(cmd)
 	cmd.WaitDelay = 2 * time.Second
 	cmd.Dir = filepath.Dir(path)
 	cmd.Env = environment.Account(os.Environ())
@@ -73,6 +71,7 @@ func Record(parent context.Context, finish <-chan struct{}, progress func(string
 	if err := cmd.Start(); err != nil {
 		return "", fmt.Errorf("start dictation: %w", err)
 	}
+	defer func() { err = errors.Join(err, stop()) }()
 	if native {
 		if _, err := control.Write([]byte{1}); err != nil {
 			cancel()

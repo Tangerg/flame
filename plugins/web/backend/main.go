@@ -1,12 +1,10 @@
 package main
 
 import (
-	"context"
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	"github.com/Tangerg/scope/tools/httpreq"
@@ -20,52 +18,29 @@ func configuredKey(name string) (apiKey, error) {
 	return newAPIKey(&value)
 }
 
-func run(ctx context.Context, data string) (err error) {
+func declare(data string) (backend.Unit, error) {
 	jina, err := configuredKey("JINA_API_KEY")
 	if err != nil {
-		return err
+		return backend.Unit{}, err
 	}
 	tavily, err := configuredKey("TAVILY_API_KEY")
 	if err != nil {
-		return err
-	}
-	store, err := openStore(ctx, filepath.Join(data, "pages.db"))
-	if err != nil {
-		return err
-	}
-	defer func() { err = errors.Join(err, store.db.Close()) }()
-	client := newProviderHTTPClient()
-	defer client.CloseIdleConnections()
-	fetch, err := jinaSource(ctx, jina, client)
-	if err != nil {
-		return err
-	}
-	search, err := tavilySource(ctx, tavily, client)
-	if err != nil {
-		return err
-	}
-	research, err := newResearch(store, fetch, search)
-	if err != nil {
-		return err
+		return backend.Unit{}, err
 	}
 	var allowedHosts []string
 	if raw, present := os.LookupEnv("HTTP_ALLOWED_HOSTS"); present {
 		if err := json.Unmarshal([]byte(raw), &allowedHosts); err != nil {
-			return fmt.Errorf("web: HTTP_ALLOWED_HOSTS must be a JSON array of hosts: %w", err)
+			return backend.Unit{}, fmt.Errorf("web: HTTP_ALLOWED_HOSTS must be a JSON array of hosts: %w", err)
 		}
 		if allowedHosts == nil {
-			return errors.New("web: HTTP_ALLOWED_HOSTS must be a JSON array of hosts")
+			return backend.Unit{}, errors.New("web: HTTP_ALLOWED_HOSTS must be a JSON array of hosts")
 		}
 	}
 	requests, err := newRequests(httpreq.ClientConfig{AllowedHosts: allowedHosts})
 	if err != nil {
-		return err
+		return backend.Unit{}, err
 	}
-	unit, err := newUnit(research, requests)
-	if err != nil {
-		return err
-	}
-	return backend.Serve(ctx, unit)
+	return newUnit(data, providerKeys{jina: jina, tavily: tavily}, requests)
 }
 
-func main() { backend.Main(run) }
+func main() { backend.Main(declare) }

@@ -11,8 +11,8 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/identity"
-	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
+	"github.com/Tangerg/flame/sdk/go/plugin/process"
 	framehost "github.com/Tangerg/frame/runtime/host"
 	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
@@ -56,7 +56,7 @@ func DecodeFrameworkConfiguration(record framehost.InstallationRecord) (plugin.R
 }
 
 func requirementSlot(contribution, requirement plugin.ContributionID) string {
-	return backend.RequirementSlot(contribution.String(), requirement.String())
+	return process.RequirementSlot(contribution.String(), requirement.String())
 }
 
 type backendContracts struct {
@@ -78,8 +78,8 @@ func (c *backendContracts) declare(services map[string]frame.Capability) ([]fram
 }
 
 var fixedBackendContracts = sync.OnceValues(func() (backendContracts, error) {
-	imports, importsErr := backend.FixedImports()
-	exports, exportsErr := backend.FixedExports()
+	imports, importsErr := process.FixedImports()
+	exports, exportsErr := process.FixedExports()
 	if err := errors.Join(importsErr, exportsErr); err != nil {
 		return backendContracts{}, err
 	}
@@ -92,26 +92,6 @@ var fixedBackendContracts = sync.OnceValues(func() (backendContracts, error) {
 	contracts.backend, err = contracts.declare(exports)
 	return contracts, err
 })
-
-// HostExports names the contracts a host unit serves.
-func HostExports() ([]frame.ExportDeclaration, error) {
-	contracts, err := fixedBackendContracts()
-	return slices.Clone(contracts.host), err
-}
-
-// BackendExport names one export of a backend unit by its contract.
-func BackendExport(source frame.UnitRef, name string) (frame.ExportRef, error) {
-	contracts, err := fixedBackendContracts()
-	if err != nil {
-		return frame.ExportRef{}, err
-	}
-	for _, export := range contracts.backend {
-		if export.Name == name {
-			return source.Export(name, export.Contract), nil
-		}
-	}
-	return frame.ExportRef{}, plugin.ErrInvalid
-}
 
 const PointValuesUnit frame.UnitID = "point-values"
 
@@ -230,7 +210,7 @@ func (p frameworkProjection) backendUnit(contributions []plugin.Contribution) (f
 	if err != nil {
 		return frame.Unit{}, err
 	}
-	unit := frame.UnitDeclaration{ID: backend.UnitID, Profile: frame.LocalProcess,
+	unit := frame.UnitDeclaration{ID: process.UnitID, Profile: frame.LocalProcess,
 		Exports: slices.Clone(contracts.backend),
 	}
 	for _, export := range contracts.host {

@@ -22,6 +22,8 @@ export const fr: Record<string, string> = {
   "data.hideSource": "Masquer les sources",
   "data.invalidRows": "Chaque ligne doit être un enregistrement.",
   "plot.preview": "Aperçu",
+  "plot.reference": "Repère",
+  "plot.unmatched": "Le repère exige une seule valeur x correspondante.",
   "plot.selected": "Sélection",
   "plot.navigate":
     "Parcourez avec les flèches et sélectionnez avec Entrée ou Espace.",

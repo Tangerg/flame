@@ -10,6 +10,7 @@ export class InterfaceLimit extends InvalidInterface {}
 
 export const limits = {
   bytes: 512 * 1024,
+  columns: 16,
   horizontalSpace: 1024,
   operations: 32,
   jsonNodes: 20_000,

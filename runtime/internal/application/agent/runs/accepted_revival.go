@@ -107,7 +107,7 @@ func (c *Coordinator) restoreAccepted(ctx context.Context, accepted AcceptedCont
 	if err := validateAcceptedSegments(accepted.SessionID, accepted.Segments, values); err != nil {
 		return acceptedResumption{}, unrestorableError{err}
 	}
-	items, err := pendingItems(ctx, c.items, accepted.Pending)
+	items, err := accepted.Pending.readItems(ctx, c.items)
 	if err != nil {
 		return acceptedResumption{}, err
 	}
@@ -120,7 +120,7 @@ func (c *Coordinator) restoreAccepted(ctx context.Context, accepted AcceptedCont
 		return acceptedResumption{}, err
 	}
 	member := accepted.Pending.Root()
-	checkpoint, err := c.checkpoints.ReadWaitingCheckpoint(ctx, member.MemberID)
+	checkpoint, err := c.checkpoints.LoadCheckpoint(ctx, member.RunID)
 	if errors.Is(err, ErrExecutorCheckpointNotFound) || errors.Is(err, ErrInvalidExecutorCheckpoint) {
 		return acceptedResumption{}, unrestorableError{err}
 	}

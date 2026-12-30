@@ -22,6 +22,8 @@ export const de: Record<string, string> = {
   "data.hideSource": "Datenquellen ausblenden",
   "data.invalidRows": "Jede Zeile muss ein Datensatz sein.",
   "plot.preview": "Vorschau",
+  "plot.reference": "Referenz",
+  "plot.unmatched": "Für den Referenzpunkt muss genau ein x-Wert passen.",
   "plot.selected": "Ausgewählt",
   "plot.navigate":
     "Mit den Pfeiltasten ansehen und mit Eingabe oder Leertaste auswählen.",

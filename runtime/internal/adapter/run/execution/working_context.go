@@ -12,6 +12,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/hooks"
 	"github.com/Tangerg/flame/runtime/internal/dependency"
+	"github.com/Tangerg/flame/runtime/internal/domain/modelcall"
 	"github.com/Tangerg/flame/runtime/internal/domain/project"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
@@ -32,6 +33,7 @@ type WorkingContextConfig struct {
 	Plugins                  runContextPlugins
 	Plan                     planReader
 	ApprovalMode             func(context.Context, identity.SessionID) (approval.Mode, error)
+	CallBudget               func(context.Context, identity.RunID) (modelcall.Budget, error)
 	Goal                     goalReader
 	Shells                   *shell.Registry
 	Hooks                    workingContextHookResolver
@@ -58,6 +60,7 @@ func NewWorkingContextComposer(config WorkingContextConfig) (*WorkingContextComp
 		"plugin context": config.Plugins,
 		"plan reader":    config.Plan,
 		"approval mode":  config.ApprovalMode,
+		"call budget":    config.CallBudget,
 		"goal reader":    config.Goal,
 		"shell registry": config.Shells,
 		"hook resolver":  config.Hooks,

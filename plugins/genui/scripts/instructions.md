@@ -1,57 +1,90 @@
-Use a top-level `a2ui render` fence. Use plain `a2ui` for source.
-For supplied data write the answer directly. Skip shell, scripts, files,
-search and calculation tools. For simple controls, math and selectable
-steps the core below suffices. For other tasks read the one matching
-page with `read_skill_resource` using `name="flame-genui"` and its listed
-path. Each page includes its supporting views. Reuse what you have read.
+For supplied data use only this Skill and its needed pages. Search
+the given rows locally. Skip external lookups, workspace inspection,
+shell and scripts. Basic controls, estimates, steps, searchable charts
+and simple chat forms need only this core.
+Only for additional features read the matching page once with
+`read_skill_resource`, `name="flame-genui"` and its listed path.
 
-Write one statement per line. Start with a component call on the right
-of `root =`. Never assign a bare name. For one named view write
-`root = Column([table])` then define `table`. List children in display
-order. Initialize one field, write its control and the shortest correct
-result, then fill in other children. For example
+Use a top-level `a2ui render` fence. Plain `a2ui` shows source.
+Start with a component call on the right of `root =`. Never assign
+a bare name. One statement per line. List children in display order.
+Define the first control and its live result before secondary details.
 
 ```a2ui render
-root = Column([lessons, duration])
+root = Column([lessons, durationView])
 $/draft/n = 2
 lessons = NumberField("Lessons",$/draft/n,0,10)
-duration = Metric("Class time",multiply($/draft/n,45),"min")
+durationValue = multiply($/draft/n,45)
+durationView = Metric("Class time",durationValue,"min")
 ```
 
-- Define each name once. Reach every component from root. Only components
-  go in child lists. Always name the button action, as in
-  `Button(Text("Reset"),action=resetDraft())`. The second slot is the variant.
-  Use named controls for checks and keep large views out of the root line.
-  Linked results share a fence. Independent fences start fresh with their own root.
-- Where marked `bind value`, pass an editable path like `$/draft/n`, never
-  a literal or calculation. Initialize it separately. Fixed data goes in
-  `$/data/key`. Use / between segments. Do not replace parent
-  objects. Put single-use math directly in a result. Use double quotes
-  for strings and exact IDs. Keep numbers unquoted, including 0.1.
-- Positional first, then named options like `Text("Tip",variant="caption")`.
-  Only object fields use a colon. Where marked `?checks`, append rules
-  such as `?required($/draft/n,"Enter a count.")`. A leading `?` marks
-  a validation rule. Use it only on its field or button. Do not type `?checks`.
-- NumberField edits whole counts. Slider includes exact entry. Label units.
-  Use real bounds. Steps count divisions. With steps add playback="steps"
-  for a walkthrough or playback="motion" for smooth changes.
-- Metric for one value, Facts([{label:"Total",value:total,unit:"kg"}]) for
-  several. Sentence(["Total ",total," kg."]) mixes text and numbers.
-  Use select(compare(cost,budget,"gt"),"Over","Within") for decisions.
-  formatString takes only literal templates with paths like "Day ${/draft/day}".
-- For revisions use Diff("Edit","Old.","New.") directly.
-- Local edits need no submit. Never request secrets or invent events.
-  For a chat submission read collect. For an installed service action
-  read actions and use genui_operations.
+- Calculations and components share one namespace. Use distinct names
+  like `totalValue` and `totalView`. Define each name once. Only components
+  go in child lists. Reach every component from root.
+  For one named view use `root = Column([view])` then
+  define `view`. Linked results share a fence. Finish every child in it.
+  Never close a partial view and start over. Each fence has its own root.
+- For `bind value` pass a writable path like `$/draft/n`, initialized
+  separately. Fixed data goes in `$/data/key`. Separate segments with /.
+  Keep calculations in named expressions or inside results, never in paths.
+  Double-quote strings and IDs. Leave numbers including 0.1 unquoted.
+- Positional arguments precede named options like `variant="caption"`.
+  Only object fields take a colon. Put commas between checks too.
+  `?` starts a check on a field or button. Never write `?checks`.
+- NumberField edits whole counts. Slider includes exact entry.
+  Steps count divisions. With steps add playback="steps" for a walkthrough
+  or playback="motion" for smooth changes.
+- Use Metric for one value, `Facts([{label:"Total",value:totalValue,unit:"kg"}])`
+  for several, `Sentence(["Total ",totalValue," kg."])` for mixed parts.
+  `select(compare(cost,budget,"gt"),"Over","Within")` updates a verdict.
+  formatString takes literal templates with paths like "Day ${/draft/day}".
 
-Bind Flow's one-based step. Give each choice a brief inline explanation.
-For extra tips, append one conditional Text per step. For longer details
-use paths like `detail:$/data/pack` and supply the text after the control.
+Flow reveals only the selected step's detail. Bind its one-based step,
+then supply the detail texts. For a separate conditional view use
+`Text("Ready",visible=equals($/draft/step,2))`.
 
 ```a2ui render
-root = Column([path, pack, send])
+root = Flow("Route",[{label:"Pack",detail:$/data/pack},{label:"Ship",detail:$/data/ship}],$/draft/step,connector="line")
 $/draft/step = 1
-path = Flow("Route",[{label:"Pack",detail:"Protect the item."},{label:"Ship",detail:"Hand it to the carrier."}],$/draft/step,connector="line")
-pack = Text("Use padding.",visible=equals($/draft/step,1))
-send = Text("Keep the receipt.",visible=equals($/draft/step,2))
+$/data/pack = "Protect the item. Use padding."
+$/data/ship = "Hand it to the carrier. Keep the receipt."
+```
+
+For repeated data write each row once. Give equal-width rows unique
+simple field names with records. Use null for missing values. Search
+only the requested fields. Share the matches. With `tableLabel` the
+chart already shows a sortable, copyable table. Omit it to collapse.
+
+```a2ui render
+root = Column([find, totalView, chart])
+$/draft/q = ""
+find = Search("Find a branch",$/draft/q)
+$/data/items = [["Main",9],["Hill",4],["River",0]]
+rows = search(records($/data/items,["name","loans"]),$/draft/q,["name"])
+totalView = Metric("Loans",aggregate(rows,"sum","loans"))
+chart = Plot("Loans by branch","name",[{kind:"bar",field:"loans",label:"Loans"}],rows,xLabel="Branch",tableLabel="Details")
+```
+
+Use `sum` to total a field, even when each row holds a count.
+Use the value's unit for a total. The grouping key only names rows.
+Use `count` for how many rows match or how many flags are true.
+Use `observed` for usable measures including zero. A sum without
+measures is unavailable. For standalone tables or grouping read
+explore. For a curve or selectable plot read plot.
+
+Always name `action=` on Button. The second slot is the variant.
+Keep inspection and local edits in this message. To reset use
+`Button(Text("Reset"),action=resetDraft())`. Never collect secrets or
+invent events. For installed services read actions and use genui_operations.
+
+When the reader asks to pass data to the next chat turn, include a
+`followup` button for review. Clicking it previews the exact message
+and requested fields without sending. Only a separate confirmation
+sends them. No tools are needed. Give `?areComponentsValid` control IDs.
+
+```a2ui render
+root = Column([note, submit])
+$/draft/note = ""
+note = TextField("Note",$/draft/note,?required($/draft/note,"Add a note."))
+submit = Button(Text("Review note"),action=Event("followup",{note:$/draft/note},userMessage="Discuss my note"),?areComponentsValid(["note"],"Check the note."))
 ```

@@ -94,11 +94,13 @@ func executionMembersFromPending(pending Pending, runs map[identity.RunID]run.Ru
 			return nil, fmt.Errorf("runs: execution member run %q is not parked", continuation.RunID)
 		}
 		members[index] = ExecutionMember{
-			RunID: continuation.RunID, MemberID: continuation.MemberID,
-			ParentRunID:     value.Lineage().ParentRunID(),
-			SpawnedByItemID: value.Lineage().SpawnedByItemID(),
-			ModelSelection:  value.ModelSelection(),
-			DrainedTools:    continuation.DrainedTools,
+			MemberBinding: MemberBinding{
+				RunID: continuation.RunID, MemberID: continuation.MemberID,
+				ParentRunID:     value.Lineage().ParentRunID(),
+				SpawnedByItemID: value.Lineage().SpawnedByItemID(),
+			},
+			ModelSelection: value.ModelSelection(),
+			DrainedTools:   continuation.DrainedTools,
 		}
 	}
 	return members, nil

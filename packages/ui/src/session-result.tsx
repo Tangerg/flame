@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { formatMoment, formatRelative } from "./date-time";
+import { RecordTime } from "./record-time";
 import { RecordMeta, RecordSummary } from "./records";
 import { vocab } from "./vocabulary";
 
@@ -26,15 +26,17 @@ export function SessionResult({
   project?: string;
   pinned?: string;
 }) {
-  const exact = formatMoment(locale, time, "second");
   return (
     <RecordSummary
       title={title}
       status={pinned && <RecordMeta>{pinned}</RecordMeta>}
       time={
-        <time dateTime={time} title={precise ? undefined : exact}>
-          {precise ? exact : formatRelative(locale, time)}
-        </time>
+        <RecordTime
+          at={time}
+          locale={locale}
+          variant={precise ? "moment" : "relative"}
+          precision="second"
+        />
       }
       description={
         (workspace || project) && (

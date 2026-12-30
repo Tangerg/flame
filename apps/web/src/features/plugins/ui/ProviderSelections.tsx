@@ -1,6 +1,13 @@
 import { useState, useSyncExternalStore } from "react";
 import type { BindingChoice, Role } from "@flame/runtime-client/wire";
-import { AsyncContent, ListRow, PanelSection, RecordGroup, SettingChoice } from "@flame/ui";
+import {
+  AsyncContent,
+  ListRow,
+  PanelSection,
+  RecordGroup,
+  SettingChoice,
+  SkeletonList,
+} from "@flame/ui";
 import { usePluginProviders, type PackageOperations } from "@/features/plugins/adapters/packages";
 import { chooseProvider, roleSubject } from "@/features/plugins/adapters/pluginTasks";
 import { isHeld, type CommandState } from "@/features/plugins/adapters/trackedCommands";
@@ -36,7 +43,7 @@ export function ProviderSelections({
     <PanelSection title={t("plugins.roles")}>
       <AsyncContent
         value={roles.data}
-        loading={{ label: t("common.loading"), variant: "label" }}
+        loading={<SkeletonList label={t("common.loading")} variant="label" />}
         failure={
           roles.error
             ? {

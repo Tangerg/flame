@@ -13,46 +13,6 @@ import (
 	framehost "github.com/Tangerg/frame/runtime/host"
 )
 
-func (e *Effects) ReserveChildRunStart(
-	ctx context.Context,
-	reservation runs.ChildRunStartReservation,
-) error {
-	return e.tx(ctx, func(ctx context.Context) error {
-		if err := e.childRunStarts.Reserve(ctx, reservation); err != nil {
-			return fmt.Errorf("segment: reserve child run start: %w", err)
-		}
-		return nil
-	})
-}
-
-func (e *Effects) applyStartedChildRun(ctx context.Context, started runs.StartedChildRun) error {
-	opening := started.Opening()
-	changed, err := e.childRunStarts.Conclude(ctx, started.Reservation(), runs.ChildRunStarted)
-	if err != nil {
-		return fmt.Errorf("segment: conclude started child run reservation: %w", err)
-	}
-	if changed {
-		return e.commitOpening(ctx, opening)
-	}
-	settled, err := e.reconcileOpeningCommit(ctx, opening)
-	if settled {
-		return nil
-	}
-	return errors.Join(errors.New("segment: child run start was concluded by another opening write-set"), err)
-}
-
-func (e *Effects) AbortChildRunStart(
-	ctx context.Context,
-	reservation runs.ChildRunStartReservation,
-) error {
-	return e.tx(ctx, func(ctx context.Context) error {
-		if _, err := e.childRunStarts.Conclude(ctx, reservation, runs.ChildRunStartAborted); err != nil {
-			return fmt.Errorf("segment: abort child run start: %w", err)
-		}
-		return nil
-	})
-}
-
 func (e *Effects) CommitOpening(ctx context.Context, opening runs.OpeningCommit) error {
 	err := e.tx(ctx, func(ctx context.Context) error {
 		return e.commitOpening(ctx, opening)
@@ -121,7 +81,7 @@ func (e *Effects) admitOpening(ctx context.Context, opening runs.OpeningCommit) 
 		if err := e.sessions.Insert(ctx, initial); err != nil {
 			return fmt.Errorf("segment: persist opening initial session: %w", err)
 		}
-	} else if admission.Lineage().IsRoot() {
+	} else {
 		if err := e.sessions.CheckOpening(ctx, admission.SessionID, opening.Basis()); err != nil {
 			return err
 		}
@@ -225,33 +185,25 @@ func (e *Effects) reconcileRunCommit(
 }
 
 func (e *Effects) CommitTreeBarrier(ctx context.Context, barrier runs.TreeBarrierCommit) error {
-	pending := barrier.Pending()
-	checkpoint := barrier.Checkpoint()
-	commits := barrier.Runs()
-	commitID := barrier.CommitID()
-
-	err := e.runCheckpointTx(ctx, commitID.String(), &checkpoint, func(ctx context.Context) error {
-		if err := e.executorCheckpoints.SaveCheckpoint(ctx, checkpoint); err != nil {
+	root := barrier.Root()
+	err := e.runCheckpointTx(ctx, root.CommitID.String(), &barrier.Checkpoint, func(ctx context.Context) error {
+		if err := e.executorCheckpoints.SaveCheckpoint(ctx, barrier.Checkpoint); err != nil {
 			return fmt.Errorf("segment: persist tree barrier executor checkpoint: %w", err)
 		}
-		if err := e.acceptedContinuations.Delete(ctx, pending.Root().RunID); err != nil {
+		if err := e.acceptedContinuations.Delete(ctx, root.RunID); err != nil {
 			return err
 		}
-		if err := e.openInterrupt(ctx, pending); err != nil {
+		if err := e.openInterrupt(ctx, barrier.Pending); err != nil {
 			return err
 		}
-		for _, original := range commits {
-			commit := original
-			if commit.RunID == pending.Root().RunID {
-				commit.CommitID = commitID
-			}
+		for _, commit := range barrier.Events {
 			if err := e.applyCommit(ctx, commit); err != nil {
 				return err
 			}
 		}
 		// A checkpoint is indivisible. Validate the complete projection in
 		// the writing transaction before the tree can become visibly parked.
-		return e.checkRequests(ctx, barrier.SessionID(), pending.Root().RunID)
+		return e.checkRequests(ctx, root.SessionID, root.RunID)
 	})
 	if err == nil {
 		return nil
@@ -259,19 +211,7 @@ func (e *Effects) CommitTreeBarrier(ctx context.Context, barrier runs.TreeBarrie
 	if errors.Is(err, framehost.ErrRecoveryRequired) {
 		return err
 	}
-	var rootSegmentID identity.SegmentID
-	for _, commit := range commits {
-		if commit.RunID == pending.Root().RunID {
-			rootSegmentID = commit.SegmentID
-			break
-		}
-	}
-	if rootSegmentID.IsZero() {
-		return errors.Join(err, errors.New("segment: tree barrier has no root run commit"))
-	}
-	settled, settleErr := e.reconcileRunCommit(
-		ctx, barrier.SessionID(), pending.Root().RunID, rootSegmentID, commitID,
-	)
+	settled, settleErr := e.reconcileRunCommit(ctx, root.SessionID, root.RunID, root.SegmentID, root.CommitID)
 	if settled {
 		return nil
 	}

@@ -21,10 +21,10 @@ import (
 )
 
 type modelDispatch struct {
-	stream chat.Streamer
-	source modelCallSource
-	callID string
-	member runs.ExecutorMember
+	stream   chat.Streamer
+	source   modelCallSource
+	callID   string
+	memberID string
 
 	// A preview has one append-only text channel. Other blocks can
 	// interleave and are delivered with the complete message.
@@ -114,7 +114,7 @@ func (i *interactionModel) Stream(
 				if payload == nil {
 					continue
 				}
-				failure = i.session.lifetime.publish(callCtx, runs.ExecutorEvent{Member: dispatch.member, Payload: payload})
+				failure = i.session.lifetime.publish(callCtx, runs.ExecutorEvent{MemberID: dispatch.memberID, Payload: payload})
 				if failure != nil {
 					break stream
 				}
@@ -165,7 +165,7 @@ func (i *interactionModel) finishFailedCall(
 func (i *interactionModel) settleFailedCall(ctx context.Context, dispatch modelDispatch, observation runs.ModelObservation) error {
 	projectionCtx, cancel := i.session.lifetime.publicationContext(ctx)
 	defer cancel()
-	return i.session.commitFact(projectionCtx, dispatch.member, runs.ModelCallFailed{CallID: dispatch.callID, Observation: observation})
+	return i.session.commitFact(projectionCtx, dispatch.memberID, runs.ModelCallFailed{CallID: dispatch.callID, Observation: observation})
 }
 
 func (i *interactionModel) begin(
@@ -200,29 +200,33 @@ func (i *interactionModel) begin(
 	if err != nil {
 		return modelDispatch{}, err
 	}
-	member := i.session.executorMember(process)
+	owner, found := i.session.memberOwner(process)
+	if !found {
+		return modelDispatch{}, fmt.Errorf("execution: model process %s has no product owner", process)
+	}
+	memberID := owner.String()
 	// Scope can supersede preparation when new steering arrives. Only the
 	// dispatched model call adopts the compaction prepared for its input.
 	if prepared.Compaction != nil {
 		boundary := runs.CompactionBoundary{Compaction: *prepared.Compaction}
-		if err := i.session.commitFact(ctx, member, boundary); err != nil {
+		if err := i.session.commitFact(ctx, memberID, boundary); err != nil {
 			return modelDispatch{}, fmt.Errorf("execution: commit prepared context compaction: %w", err)
 		}
 	}
-	i.session.retireToolReceiptPrefix(member.MemberID)
+	i.session.retireToolReceiptPrefix(memberID)
 	started := runs.ModelCallStarted{CallID: callID.String()}
 	var applied []scoperun.SignalID
 	if process == i.session.rootID {
 		started.Opening = invocation.sequence == 1
 		started.Inputs, applied = i.session.state.queuedInputs(dispatched.Steers())
 	}
-	admission, err := i.session.publishFact(ctx, member, started)
+	admission, err := i.session.publishFact(ctx, memberID, started)
 	if err != nil {
 		return modelDispatch{}, fmt.Errorf("execution: commit model call start: %w", err)
 	}
 	i.session.state.removePendingInputs(applied...)
 	dispatch := modelDispatch{
-		source: invocation, callID: started.CallID, member: member,
+		source: invocation, callID: started.CallID, memberID: memberID,
 		stream: i.session.callComposition.Bind(selected.Streamer(), i.session.composition.Observers),
 	}
 	if err := admission.AwaitDispatch(ctx); err != nil {
@@ -235,7 +239,7 @@ func (i *interactionModel) complete(ctx context.Context, dispatch modelDispatch,
 	projectionCtx, cancel := i.session.lifetime.publicationContext(ctx)
 	defer cancel()
 	fact := runs.ModelCallCompleted{CallID: dispatch.callID, Message: response.Message}
-	if err := i.session.commitFact(projectionCtx, dispatch.member, fact); err != nil {
+	if err := i.session.commitFact(projectionCtx, dispatch.memberID, fact); err != nil {
 		return err
 	}
 	if response.Message != nil {

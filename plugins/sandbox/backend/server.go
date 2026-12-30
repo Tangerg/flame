@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"path/filepath"
 
 	rpc "github.com/Tangerg/flame/plugins/sandbox/internal/contract"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
@@ -22,12 +23,12 @@ const executeDescription = "Run a shell script in a fresh, empty sandbox directo
 	"Each call starts in a new temporary directory. Writes stay there and the directory is removed afterwards. The script can read only that directory and system files.\n\n" +
 	"The result has status, exit_code, stdout and stderr. status is timed_out when the script reaches timeout_millis. Long output is truncated, and output that is not UTF-8 is returned as base64."
 
-func newUnit(scratch string) (backend.Unit, error) {
+func newUnit(data string) (backend.Unit, error) {
 	contracts, err := rpc.NewContracts()
 	if err != nil {
 		return backend.Unit{}, err
 	}
-	scripts := runner{scratch: scratch}
+	scripts := runner{scratch: filepath.Join(data, "scratch")}
 	execute, err := pluginsdk.NewQueryTool(pluginsdk.ToolConfig{Name: executeToolName, Title: "Run a sandboxed script", Description: executeDescription}, scripts.execute)
 	if err != nil {
 		return backend.Unit{}, err

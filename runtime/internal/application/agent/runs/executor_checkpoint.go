@@ -35,11 +35,10 @@ func (e ExecutionScope) Directory() session.Workspace {
 
 type ExecutorCheckpoint struct {
 	// Plugins are the releases that the execution was given.
-	Plugins      []plugin.Dependency
-	RootMemberID string
-	SessionID    identity.SessionID
-	Payload      []byte
-	BuildID      string
+	Plugins []plugin.Dependency
+	ExecutionRoot
+	Payload []byte
+	BuildID string
 }
 
 func (e ExecutorCheckpoint) Clone() ExecutorCheckpoint {
@@ -52,7 +51,7 @@ func (e ExecutorCheckpoint) Validate() error {
 	if err := plugin.ValidateDependencies(e.Plugins); err != nil {
 		return fmt.Errorf("%w: %w", ErrInvalidExecutorCheckpoint, err)
 	}
-	if err := ValidateMember(e.RootMemberID); err != nil {
+	if err := e.RunID.Validate(); err != nil {
 		return fmt.Errorf("%w: %w", ErrInvalidExecutorCheckpoint, err)
 	}
 	if len(e.Payload) == 0 {
@@ -71,23 +70,14 @@ func (e ExecutorCheckpoint) ValidateOwnership(rootMemberID string, sessionID ide
 	if err := e.Validate(); err != nil {
 		return err
 	}
-	if err := ValidateMember(rootMemberID); err != nil {
-		return fmt.Errorf("%w: expected %w", ErrInvalidExecutorCheckpoint, err)
-	}
-	if err := sessionID.Validate(); err != nil {
-		return fmt.Errorf("%w: expected %w", ErrInvalidExecutorCheckpoint, err)
-	}
-	if e.RootMemberID != rootMemberID {
-		return fmt.Errorf("%w: root member ID %q does not match owner %q", ErrInvalidExecutorCheckpoint, e.RootMemberID, rootMemberID)
-	}
-	if e.SessionID != sessionID {
-		return fmt.Errorf("%w: session ID %q does not match owner %q", ErrInvalidExecutorCheckpoint, e.SessionID, sessionID)
+	if e.SessionID != sessionID || e.MemberID() != rootMemberID {
+		return fmt.Errorf("%w: checkpoint belongs to a different execution", ErrInvalidExecutorCheckpoint)
 	}
 	return nil
 }
 
 func (e ExecutorCheckpoint) Equal(other ExecutorCheckpoint) bool {
-	return e.RootMemberID == other.RootMemberID && e.SessionID == other.SessionID &&
+	return e.ExecutionRoot == other.ExecutionRoot &&
 		e.BuildID == other.BuildID && bytes.Equal(e.Payload, other.Payload) &&
 		slices.Equal(e.Plugins, other.Plugins)
 }

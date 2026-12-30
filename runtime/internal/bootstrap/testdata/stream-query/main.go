@@ -71,13 +71,13 @@ func main() {
 	if err != nil {
 		fail(err)
 	}
-	backend.Main(func(ctx context.Context, _ string) error {
-		return backend.Serve(ctx, backend.Unit{
+	backend.Main(func(_ string) (backend.Unit, error) {
+		return backend.Unit{
 			Contributions: map[string]*contract.Capability{"contributor": capability},
 			Prepare: func(context.Context, backend.Setup) (backend.Prepared, error) {
 				return backend.Prepared{Contributions: map[string][]frame.Implementation{"contributor": {read, rows}}}, nil
 			},
-		})
+		}, nil
 	})
 }
 

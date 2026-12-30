@@ -12,13 +12,9 @@ import (
 )
 
 func (i *interactionSession) rememberModelFailure(source scoperun.ProcessID, cause error) error {
-	member, found := i.executorMemberByProcessID(source)
+	owner, found := i.memberOwner(source)
 	if !found {
 		return fmt.Errorf("execution: failed model process %s has no product owner", source)
-	}
-	owner, err := scoperun.ParseProcessID(member.MemberID)
-	if err != nil {
-		return err
 	}
 	i.modelFailures.record(owner, modelFailure(cause))
 	return nil

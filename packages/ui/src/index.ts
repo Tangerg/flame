@@ -29,6 +29,7 @@ export { BackButton } from "./back-button";
 export { ButtonPrimitive, type ButtonPrimitiveProps } from "./button-primitive";
 export { ButtonGroup, type ButtonGroupProps } from "./button-group";
 export { SplitButton, type SplitButtonProps } from "./split-button";
+export { DecisionBar, type DecisionBarProps } from "./decision-bar";
 export { Spinner, type SpinnerProps } from "./spinner";
 export {
   Tooltip,
@@ -85,6 +86,11 @@ export {
 export { AddressBar, type AddressBarProps } from "./address-bar";
 export { SearchField, type SearchFieldProps } from "./search-field";
 export { MoreMenu, type MoreMenuProps } from "./more-menu";
+export {
+  MenuActions,
+  type MenuAction,
+  type MenuActionsProps,
+} from "./menu-actions";
 export {
   ChoiceMenu,
   type ChoiceMenuProps,
@@ -181,6 +187,10 @@ export {
   type ProgressBarProps,
   type MeterProps,
 } from "./progress-bar";
+export {
+  TransferProgress,
+  type TransferProgressProps,
+} from "./transfer-progress";
 export { CapacityButton, type CapacityButtonProps } from "./capacity-button";
 export {
   Skeleton,
@@ -245,6 +255,11 @@ export { formatBytes } from "./byte-size";
 export { Drawer } from "./drawer";
 export { ToastProvider, useToast, useToastsPresent, Toaster } from "./toaster";
 export { SearchOverlay } from "./search-overlay";
+export {
+  SuggestionPopup,
+  type SuggestionOption,
+  type SuggestionPopupProps,
+} from "./suggestion-popup";
 export { SessionResult } from "./session-result";
 export {
   RankedCatalogPicker,
@@ -309,6 +324,11 @@ export {
   type SelectionAction,
   type SelectionBarProps,
 } from "./selection-bar";
+export {
+  SelectionPopover,
+  type SelectionTarget,
+  type SelectionPopoverProps,
+} from "./selection-popover";
 export { ItemStepper, PageStepper } from "./page-stepper";
 export {
   ResultPager,
@@ -343,6 +363,11 @@ export {
   type SplitSelection,
   type SplitViewProps,
 } from "./split-view";
+export {
+  PaneSplit,
+  type PaneSplitProps,
+  type PaneSplitPaneProps,
+} from "./pane-split";
 export { CellJump } from "./cell-jump";
 export { CellGrid, type CellGridProps, type GridCell } from "./cell-grid";
 export {
@@ -366,6 +391,12 @@ export {
 } from "./conversation";
 export { SentMessage } from "./sent-message";
 export { revealMessageFold } from "./reading-fold";
+export {
+  MessageActions,
+  useMessageActionsActive,
+  type MessageActionsProps,
+  type MessageActionButtonProps,
+} from "./message-actions";
 export { ArrivingText } from "./arriving-text";
 export { NavList, type NavListProps } from "./nav-list";
 export { NavGroup, type NavGroupProps } from "./nav-group";
@@ -390,6 +421,12 @@ export {
   type RequestCardHandle,
 } from "./request-card";
 export { DaySections } from "./day-sections";
+export {
+  EventHistory,
+  type EventHistoryProps,
+  type HistoryEvent,
+} from "./event-history";
+export { RecordTime, type RecordTimeProps } from "./record-time";
 export {
   RecordDisclosure,
   type RecordDisclosureProps,

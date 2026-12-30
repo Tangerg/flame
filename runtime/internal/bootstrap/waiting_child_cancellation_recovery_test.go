@@ -11,6 +11,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -101,10 +102,11 @@ func TestCommittedChildStopSurvivesThePreparationDeadline(t *testing.T) {
 	expired, resume := make(chan struct{}), make(chan struct{})
 	release := sync.OnceFunc(func() { close(resume) })
 	const trigger = "AFTER INSERT ON accepted_continuations WHEN NEW.canceled_run_id IS NOT NULL"
-	stores := interceptCommit(t, home, trigger, func(ctx context.Context) {
+	stores := interceptCommit(t, home, trigger, func(ctx context.Context, _ func() error) error {
 		<-ctx.Done()
 		close(expired)
 		<-resume
+		return nil
 	})
 	host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, singleWaitingChildModel(nil, nil)))
 	defer release()
@@ -301,22 +303,26 @@ func testWaitingChildCancellationRecovery(t *testing.T, cut string) {
 	}
 }
 
-// selectScopeLog reads one log in the form that Scope decodes.
-const selectScopeLog = `SELECT json_object('root', entry.root_id, 'entries', json_group_array(
+// A crash trigger can see the current transaction only on its own connection.
+const selectScopeLog = `SELECT json_object('RunID', entry.run_id,
+	'SessionID', (SELECT session_id FROM runs WHERE run_id=entry.run_id), 'entries', json_group_array(
 	json_object('lsn', entry.position, 'epoch', entry.epoch, 'kind', entry.kind, 'body', json(entry.body)) ORDER BY entry.position)) FROM `
 
-// selectSessionScopeLog reads the log of the Session whose Run a trigger sees.
-const selectSessionScopeLog = selectScopeLog + `execution_log entry JOIN execution_trees tree USING(root_id) WHERE tree.session_id = NEW.session_id`
+const selectRunScopeLog = selectScopeLog + `execution_log entry WHERE entry.run_id = NEW.run_id`
 
 func decodeStoredScopeLog(stored driver.Value) (scoperun.Log, error) {
 	text, ok := stored.(string)
 	if !ok {
 		return scoperun.Log{}, fmt.Errorf("the stored Scope log is %T", stored)
 	}
-	var history scoperun.Log
-	if err := json.Unmarshal([]byte(text), &history); err != nil {
+	var storedLog struct {
+		runs.ExecutionRoot
+		Entries []scoperun.Entry `json:"entries"`
+	}
+	if err := json.Unmarshal([]byte(text), &storedLog); err != nil {
 		return scoperun.Log{}, err
 	}
+	history := scoperun.Log{Root: storedLog.StartID().Root(), Entries: storedLog.Entries}
 	return history, history.Validate()
 }
 

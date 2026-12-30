@@ -11,12 +11,15 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { pageLabels, failureText, type Translate } from "@flame/component-sdk";
+import {
+  pageLabels,
+  SnapshotStatus,
+  type Translate,
+} from "@flame/component-sdk";
 import {
   ResultPager,
   DaySections,
   formatMoment,
-  Notice,
   Disclosure,
   EmptyState,
   Facts,
@@ -68,11 +71,7 @@ export function formatTimestamp(
     : value;
 }
 
-/**
- * A read that already shows a value reads again without a status line, so
- * background refreshes do not shift the page.
- */
-export function ArchiveReadStatus({
+export function DocumentReadStatus({
   read,
   retry,
   t,
@@ -81,24 +80,14 @@ export function ArchiveReadStatus({
   read?: { loading: boolean; value?: unknown; error?: unknown };
   t: Translate;
 }) {
+  if (!read) return null;
   return (
-    <>
-      {read?.loading && !read.value && (
-        <SkeletonText label={t("common.loading")} />
-      )}
-      {read?.error !== undefined && (
-        <Notice
-          status="warning"
-          action={{
-            label: t("common.retry"),
-            onClick: retry,
-            isPending: read.loading,
-          }}
-        >
-          {failureText(read.error, t)}
-        </Notice>
-      )}
-    </>
+    <SnapshotStatus
+      snapshot={{ ...read, reload: retry }}
+      status="warning"
+      placeholder={<SkeletonText label={t("common.loading")} />}
+      t={t}
+    />
   );
 }
 
@@ -201,7 +190,7 @@ export function ArchiveList({
           ]}
         />
       </FilterBar>
-      <ArchiveReadStatus read={state.list} retry={state.refresh} t={t} />
+      <DocumentReadStatus read={state.list} retry={state.refresh} t={t} />
       <RecordGroup variant="list" hidden={!entries.length}>
         {entries.map((entry) => (
           <RecordEntry
@@ -343,7 +332,7 @@ export function RevisionHistory({
   const entries = page?.entries ?? [];
   return (
     <>
-      <ArchiveReadStatus read={state.history} retry={state.refresh} t={t} />
+      <DocumentReadStatus read={state.history} retry={state.refresh} t={t} />
       <DaySections
         precision="second"
         records={entries}
