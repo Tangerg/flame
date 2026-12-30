@@ -137,7 +137,7 @@ export class Composer {
 
   moveDraft(from: string, to: string, newId: () => string): Composer {
     const moving = this.drafts.get(from);
-    if (!moving || moving.isEmpty || from === to) return this;
+    if (!moving || from === to) return this;
     const waiting = this.drafts.get(to) ?? ComposerDraft.empty();
     const drafts = new Map(this.drafts)
       .set(to, waiting.prependRecoveredInput(moving, newId))

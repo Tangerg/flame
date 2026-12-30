@@ -81,11 +81,18 @@ export function useActiveRun(runId: string | null): AgentRunView | null {
   return useAgentDependencies().view.useActiveRun(runId);
 }
 
-/** What is written now joins the turn under way. One that stops leaves its place to the next. */
+/**
+ * What is written now joins the turn under way, or the one that the last message starts. A turn
+ * that stops leaves its place to the next.
+ */
 export function useTurnTakesSupplements(): boolean {
-  const runId = useAgentDependencies().view.useSupplementedRunId();
+  const { state, view } = useAgentDependencies();
+  const runId = view.useSupplementedRunId();
   const stopRequested = useStopRequested(runId);
-  return runId !== null && !stopRequested;
+  const runOpening = view.useRunOpening();
+  const sessionId = state.useActiveSessionId();
+  const draftOpening = state.useDraftOpening();
+  return runOpening || (draftOpening && !sessionId) || (runId !== null && !stopRequested);
 }
 
 export function useIsRunOpening(): boolean {

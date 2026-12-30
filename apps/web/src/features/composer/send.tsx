@@ -80,7 +80,8 @@ function SendButton() {
           ? {
               label: t(stopping ? "composer.action.stopping" : "composer.action.stop"),
               shortcut: keys,
-              disabled: opening || !stop,
+              // There is no Run to stop yet, and a second press was not meant for it.
+              disabled: !stop && !opening,
               isPending: stopping,
               // The answer is what the work waits for.
               isAside: !!request && !stopping,

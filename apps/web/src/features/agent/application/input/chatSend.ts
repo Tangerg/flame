@@ -43,9 +43,9 @@ export function useAgentInputAvailability() {
   return {
     allowed: sessionId ? !editing && ready : !opening,
     reason,
-    // The Session is being read or taken back, an earlier message is on its way out, or a Run
-    // is stopping.
-    pending: Boolean(sessionId) && !editing && !ready && !reason,
+    // The Session is being opened, read or taken back, an earlier message is on its way out, or a
+    // Run is stopping.
+    pending: sessionId ? !editing && !ready && !reason : opening,
   };
 }
 

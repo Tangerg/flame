@@ -13,7 +13,10 @@ import type {
 } from "@/features/composer/domain/draft";
 export interface ComposerInputDelivery {
   readonly sessionId: string;
+  readonly draft: ComposerDraft;
   detachDraft(): boolean;
+  /** Goes on in the Session that was opened for it, along with what was written since. */
+  moveTo(sessionId: string): ComposerInputDelivery;
   settle(action: "consume" | "restore"): boolean;
 }
 

@@ -6,7 +6,7 @@ import type {
   ComposerSubmission,
 } from "@/features/composer/application/state";
 import type { Composer } from "@/features/composer/domain/composer";
-import type { DraftTextBlocks } from "@/features/composer/domain/composerDraft";
+import type { ComposerDraft, DraftTextBlocks } from "@/features/composer/domain/composerDraft";
 import type {
   ComposerDraftReference,
   ComposerReference,
@@ -105,64 +105,102 @@ export function createComposerStore() {
     return true;
   }
 
+  function inputDelivery(
+    drafts: RuntimeDrafts,
+    sessionId: string,
+    draft: ComposerDraft,
+    initial: InputDeliveryClaim,
+  ): ComposerInputDelivery {
+    let claim = initial;
+    const isShown = () => drafts === current && activeSessionId() === sessionId;
+    const isClaimed = () =>
+      !disposed && drafts.state.pendingInputDeliveries.get(sessionId) === claim;
+    return {
+      sessionId,
+      draft,
+      detachDraft: () => {
+        if (!isClaimed()) return false;
+        const before = drafts.state.composer;
+        const composer = before.detachDraft(sessionId, draft);
+        if (before === composer) return false;
+        claim = { detachedDraft: draft };
+        drafts.publish({
+          composer,
+          pendingInputDeliveries: inputDeliveries(drafts.state, sessionId, claim),
+        });
+        return isShown();
+      },
+      moveTo: (next) => {
+        if (isClaimed()) {
+          const pendingInputDeliveries = new Map(drafts.state.pendingInputDeliveries);
+          pendingInputDeliveries.delete(sessionId);
+          pendingInputDeliveries.set(next, claim);
+          move(drafts, sessionId, next, { pendingInputDeliveries });
+        }
+        return inputDelivery(drafts, next, draft, claim);
+      },
+      settle: (action) => {
+        if (!isClaimed()) return false;
+        const before = drafts.state.composer;
+        let composer = before;
+        if (action === "consume") {
+          composer = before.consumeDraft(sessionId, draft);
+        } else if (claim.detachedDraft) {
+          composer = before.recoverDraft(sessionId, claim.detachedDraft, newAttachmentId) ?? before;
+        }
+        const changed = before.activate(sessionId).draft !== composer.activate(sessionId).draft;
+        const settled = {
+          composer,
+          pendingInputDeliveries: inputDeliveries(drafts.state, sessionId),
+        };
+        if (claim.detachedDraft || changed) {
+          drafts.publish(settled, { sessionId, text: "replaced" });
+        } else {
+          drafts.publish(settled);
+        }
+        return changed && isShown();
+      },
+    };
+  }
+
+  /** What is on its way moves with the draft, so both are saved in the new place. */
+  function move(
+    drafts: RuntimeDrafts,
+    from: string,
+    to: string,
+    change?: Pick<ComposerState, "pendingInputDeliveries">,
+  ) {
+    const { composer } = drafts.state;
+    const next = composer.moveDraft(from, to, newAttachmentId);
+    if (next === composer) return;
+    reads.move(drafts, from, to);
+    drafts.publish(
+      { ...change, composer: next, ...(!from && { unassignedModel: undefined }) },
+      { sessionId: from, text: "replaced" },
+      { sessionId: to, text: "replaced" },
+    );
+  }
+
   function captureSubmission(sessionId: string): ComposerSubmission {
     const drafts = current;
     const captured = activation;
     const { draft } = drafts.state.composer.activate(sessionId);
-    const isShown = () => drafts === current && activeSessionId() === sessionId;
 
     function claimInputDelivery(): ComposerInputDelivery | null {
       const { composer, pendingInputDeliveries } = drafts.state;
       if (
         captured !== activation ||
+        !draft.attachmentsReady ||
         composer.activate(sessionId).draft !== draft ||
         pendingInputDeliveries.has(sessionId)
       ) {
         return null;
       }
-      let claim: InputDeliveryClaim = {};
-      const isClaimed = () =>
-        !disposed && drafts.state.pendingInputDeliveries.get(sessionId) === claim;
+      const claim: InputDeliveryClaim = {};
       drafts.publish({
         pendingInputDeliveries: inputDeliveries(drafts.state, sessionId, claim),
       });
-      return {
-        sessionId,
-        detachDraft: () => {
-          if (!isClaimed()) return false;
-          const before = drafts.state.composer;
-          const composer = before.detachDraft(sessionId, draft);
-          if (before === composer) return false;
-          claim = { detachedDraft: draft };
-          drafts.publish({
-            composer,
-            pendingInputDeliveries: inputDeliveries(drafts.state, sessionId, claim),
-          });
-          return isShown();
-        },
-        settle: (action) => {
-          if (!isClaimed()) return false;
-          const before = drafts.state.composer;
-          let composer = before;
-          if (action === "consume") {
-            composer = before.consumeDraft(sessionId, draft);
-          } else if (claim.detachedDraft) {
-            composer =
-              before.recoverDraft(sessionId, claim.detachedDraft, newAttachmentId) ?? before;
-          }
-          const changed = before.activate(sessionId).draft !== composer.activate(sessionId).draft;
-          const settled = {
-            composer,
-            pendingInputDeliveries: inputDeliveries(drafts.state, sessionId),
-          };
-          if (claim.detachedDraft || changed) {
-            drafts.publish(settled, { sessionId, text: "replaced" });
-          } else {
-            drafts.publish(settled);
-          }
-          return changed && isShown();
-        },
-      };
+      return inputDelivery(drafts, sessionId, draft, claim);
     }
 
     return {
@@ -261,22 +299,13 @@ export function createComposerStore() {
       reads.cancel(current, activeSessionId(), id);
       edit((draft) => draft.removeAttachment(id));
     },
-    moveDraft: (from, to) => {
-      const { composer } = current.state;
-      const next = composer.moveDraft(from, to, newAttachmentId);
-      if (next === composer) return;
-      reads.move(current, from, to);
-      current.publish(
-        { composer: next, ...(!from && { unassignedModel: undefined }) },
-        { sessionId: from, text: "compared" },
-        { sessionId: to, text: "compared" },
-      );
-    },
+    moveDraft: (from, to) => move(current, from, to),
     loadSession: (sessionId) =>
-      current.publish((state) => ({
-        composer: state.composer.activate(sessionId),
-        heldDraft: null,
-      })),
+      current.publish((state) => {
+        const composer = state.composer.activate(sessionId);
+        // A held draft can move on with the Session that was opened for the message before it.
+        return { composer, heldDraft: composer.draft === state.heldDraft ? composer.draft : null };
+      }),
     discardSession: (sessionId) => {
       reads.cancel(current, sessionId);
       current.publish(

@@ -3,7 +3,11 @@ import * as stylex from "@stylexjs/stylex";
 import { isConcealed, readingViewport, TranscriptLoading } from "@flame/ui";
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useActiveTranscript, useEarlierHistoryCursor } from "@/features/agent/public/conversation";
-import { useActiveSessionId, useMarkRunOutcomeRead } from "@/features/agent/public/session";
+import {
+  useActiveSessionId,
+  useDraftOpening,
+  useMarkRunOutcomeRead,
+} from "@/features/agent/public/session";
 import { messageRowKey } from "@/features/agent/public/sessionView";
 import { tupleKey } from "@/lib/tupleKey";
 import { useSessionContent } from "@/features/agent/public/sessionMaterial";
@@ -85,7 +89,8 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
   // A goal starts working without a message.
   const hasTranscript = rows.length > 0 || hasEarlier || root.status === "running";
   const blank = !hasTranscript && !goal;
-  const welcome = blank && (!sessionId || content === "empty");
+  const opening = useDraftOpening();
+  const welcome = blank && (sessionId ? content === "empty" : !opening);
 
   const paneRef = useRef<HTMLDivElement>(null);
   const layoutRef = useRef<HTMLDivElement>(null);

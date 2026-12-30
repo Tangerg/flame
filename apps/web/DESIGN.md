@@ -384,6 +384,10 @@ confirmation. Show file replacements in context. Keep the edited value and
 selection when returning from a preview or correcting an error. Escape cancels
 a pending preview or returns one step without submitting a decision.
 
+Take a message out of the draft on Enter, also while its Session is still
+being opened. What is written next belongs to the next message. If the first
+cannot be sent, put it back above what was written since.
+
 Keep Send and Stop in the same position with separate press targets. Show
 Stop as soon as a message leaves, and ignore a second press until there is a
 Run to stop. When an action disappears under keyboard focus, return focus to
@@ -420,7 +424,8 @@ Return to the control that opened Settings. A draft that had focus must
 accept the next keystroke at the original selection.
 Show the connected Runtime separately from edits to its address. Identify
 the Runtime and release when editing a plugin. A busy operation keeps the
-last confirmed value visible until it settles.
+last confirmed value visible until it settles, and says that it is busy only
+once the wait is long enough to notice.
 
 Derive shortcuts from the command and editor registries. Search labels,
 printed chords and typed key names. Name the current command before moving

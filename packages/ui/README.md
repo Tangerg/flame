@@ -1762,7 +1762,8 @@ context menu with its own interaction model.
   window's width only changes the layout.
 - Preserve focus while a button is pending. `Button` centers its spinner over
   a plain text label while retaining the label's width and accessible name.
-  Use the control's disabled semantics to block repeat activation. A focused
+  Most work ends before the spinner shows. Use the control's disabled
+  semantics to block repeat activation. A focused
   `Input` or `TextArea` that becomes `disabled` turns read-only and keeps its
   focus, so a refused command returns the user to the field. Keep keyboard
   focus, selected value, current destination and disclosure state distinct.

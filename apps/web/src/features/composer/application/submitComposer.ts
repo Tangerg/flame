@@ -1,6 +1,6 @@
 import type { AgentAccess } from "@/features/agent/public/agent";
 import type { SubmitChatInput } from "@/features/agent/public/input";
-import type { ComposerSubmission } from "./state";
+import type { ComposerInputDelivery, ComposerSubmission } from "./state";
 import type { ComposerAccess } from "@/features/composer/public/composer";
 import { lookupSlashCommandOwner, SLASH_COMMAND } from "@/features/composer/public/extensionPoints";
 import type { SlashCommandHandler } from "@/features/composer/public/types";
@@ -64,13 +64,12 @@ function runCommand(
 
 async function deliver(
   { composer, sendInput }: Pick<SubmitDeps, "composer" | "sendInput">,
-  submission: ComposerSubmission,
+  delivery: ComposerInputDelivery,
   restoreFocus: () => void,
 ): Promise<void> {
-  const delivery = submission.draft.attachmentsReady && submission.claimInputDelivery();
-  if (!delivery) return;
+  const { sessionId, draft } = delivery;
   try {
-    const pending = sendInput(submission.sessionId, submission.draft.toInput());
+    const pending = sendInput(sessionId, draft.toInput());
     if (!pending) {
       delivery.settle("restore");
       return;
@@ -79,14 +78,55 @@ async function deliver(
     const settlement = await pending;
     delivery.settle("consume");
     if (settlement.status === "unknown") {
-      const restore = composer.captureDraftRecovery(submission.sessionId);
-      void settlement.answered.catch(() => restore(submission.draft.toInput()));
+      const restore = composer.captureDraftRecovery(sessionId);
+      void settlement.answered.catch(() => restore(draft.toInput()));
     }
   } catch {
     // The transcript shows the failure.
     delivery.settle("restore");
   }
   restoreFocus();
+}
+
+type OpenDraft = AgentAccess["openDraft"];
+type Opening = ReturnType<OpenDraft>;
+
+/** The message leaves the draft at once, so what is written until its Session is there stays. */
+async function openForMessage(
+  deps: SubmitDeps,
+  destination: Parameters<OpenDraft>[0],
+  submission: ComposerSubmission,
+): Opening {
+  const { agent, composer } = deps;
+  const delivery = submission.claimInputDelivery();
+  if (!delivery) return "settled";
+  delivery.detachDraft();
+  const outcome = await agent.openDraft(destination, (opened) => {
+    const moved = delivery.moveTo(opened.sessionId);
+    const restoreFocus = opened.show() ? composer.captureFocus() : () => undefined;
+    void deliver(deps, moved, restoreFocus);
+    return true;
+  });
+  // Changes nothing once the message went along with its Session.
+  delivery.settle("restore");
+  return outcome;
+}
+
+/** The text of a command stays in the draft until the command accepts it. */
+function openForCommand(
+  { agent, composer }: SubmitDeps,
+  destination: Parameters<OpenDraft>[0],
+): Opening {
+  return agent.openDraft(destination, (opened) => {
+    composer.moveDraft("", opened.sessionId);
+    const submission = composer.captureSubmission(opened.sessionId);
+    if (!submission.draft.hasInput) return false;
+    // It acts on the conversation on the page. Out of sight, its text waits in the Session.
+    if (!opened.show()) return true;
+    const command = capturedCommand(submission);
+    if (command) runCommand(command, submission, composer.captureFocus());
+    return true;
+  });
 }
 
 export function submitComposer(deps: SubmitDeps): void {
@@ -107,7 +147,8 @@ export function submitComposer(deps: SubmitDeps): void {
   }
   if (ready !== "ready") return;
   if (sessionId) {
-    void deliver(deps, submission, composer.captureFocus());
+    const delivery = submission.claimInputDelivery();
+    if (delivery) void deliver(deps, delivery, composer.captureFocus());
     return;
   }
   const { folder, projectId } = agent.getDraftPlace() ?? {};
@@ -121,23 +162,11 @@ export function submitComposer(deps: SubmitDeps): void {
     });
     return;
   }
-  void agent
-    .openDraft({ workspaceId: folder.workspaceId, projectId, model }, (opened) => {
-      composer.moveDraft(sessionId, opened.sessionId);
-      const moved = composer.captureSubmission(opened.sessionId);
-      if (!moved.draft.hasInput) return false;
-      const shown = opened.show();
-      const restoreFocus = shown ? composer.captureFocus() : () => undefined;
-      const start = capturedCommand(moved);
-      // A command acts on the conversation on the page. Out of sight, its text waits in the Session.
-      if (!start) {
-        void deliver(deps, moved, restoreFocus);
-      } else if (shown) {
-        runCommand(start, moved, restoreFocus);
-      }
-      return true;
-    })
-    .then((outcome) => {
-      if (outcome === "interrupted") submission.hold();
-    });
+  const destination = { workspaceId: folder.workspaceId, projectId, model };
+  const opening = command
+    ? openForCommand(deps, destination)
+    : openForMessage(deps, destination, submission);
+  void opening.then((outcome) => {
+    if (outcome === "interrupted") submission.hold();
+  });
 }
