@@ -11,18 +11,26 @@ import {
   useRunCancellationPending,
   useStopCurrentRootRun,
 } from "@/features/agent/public/run";
-import { useRequestInTurn } from "@/features/agent/public/hitl";
+import { useRequestInTurn, type WordsUse } from "@/features/agent/public/hitl";
 import { useT } from "@/lib/i18n/index";
 import { contributeLayout } from "@/extensions/contributeHelpers";
 import { definePlugin } from "@/extensions/definePlugin";
 import { captureComposerFocus, focusComposer } from "@/features/composer/public/focus";
 import { useSubmitComposer } from "@/features/composer/ui/useSubmitComposer";
-import { useRuntimeAway } from "@/features/connection/public/serviceStatus";
+import {
+  useRuntimeAway,
+  useRuntimeCommandsAvailable,
+} from "@/features/connection/public/serviceStatus";
 import {
   useActiveSessionId,
   useDraftOpening,
   useDraftPlace,
 } from "@/features/agent/public/session";
+
+const ANSWERS = {
+  answer: "question.action.answer",
+  changes: "plan.review.revise",
+} as const satisfies Record<WordsUse, string>;
 
 function SendButton() {
   const composerAccess = useComposer();
@@ -41,12 +49,14 @@ function SendButton() {
   const activeSessionId = useActiveSessionId();
   const place = useDraftPlace();
   const openingDraft = useDraftOpening() && !activeSessionId;
-  const { readiness, warningId } = use(ComposerCapabilities);
+  const { readiness, warningId, waiting, wordsUse } = use(ComposerCapabilities);
   const bindings = useExtensionPoint(COMPOSER_KEY_BINDING);
   const { request } = useRequestInTurn();
-  const canSend = readiness !== "refused";
+  const reachable = useRuntimeCommandsAvailable();
+  // A message can wait until the Runtime is back, an answer cannot.
+  const canSend = wordsUse ? reachable : readiness !== "refused";
   const needsFolder = !activeSessionId && hasInput && place !== null && !place.folder;
-  const sending = deliveryPending || held || openingDraft;
+  const sending = deliveryPending || (held && !waiting) || openingDraft;
 
   const showStop = opening || root.running || root.status === "waiting" || stopping;
   const steering = root.running && !stopping && hasInput;
@@ -59,8 +69,8 @@ function SendButton() {
     const restoreFocus = captureComposerFocus(composerAccess);
     if (stop?.()) restoreFocus();
   };
-  // Escape answers an approval before it stops the work.
-  const isKeyTaken = showStop && request?.kind === "approval";
+  // Escape answers an approval, or takes a message back, before it stops the work.
+  const isKeyTaken = showStop && (request?.kind === "approval" || held);
   const keys = shortcut && !isKeyTaken ? shortcutLabel(shortcut) : undefined;
   return (
     <DraftActions
@@ -73,7 +83,7 @@ function SendButton() {
         descriptionId: warningId,
         isPending: sending,
         dialogIcon: needsFolder ? FolderOpen : undefined,
-        onClick: submit,
+        onClick: waiting && held ? composerAccess.takeBackSend : submit,
       }}
       stop={
         showStop
@@ -91,7 +101,11 @@ function SendButton() {
                     label: t("composer.action.steer"),
                     shortLabel: t("composer.action.steerShort"),
                   }
-                : undefined,
+                : waiting && hasInput
+                  ? wordsUse
+                    ? { label: t(ANSWERS[wordsUse]) }
+                    : { label: t("composer.action.sendAfterAnswer"), isQueued: held }
+                  : undefined,
             }
           : undefined
       }

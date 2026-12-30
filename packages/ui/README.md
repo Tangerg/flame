@@ -318,11 +318,12 @@ with the text. Set `bleed={false}` in an unpadded surface or grid cell.
 Supply `own` when the reader may answer in their own words instead. It adds
 one more row with a field for them.
 
-Use `numbered` for a single choice with shortcuts 1 through 9. A disabled
-option keeps its place and cannot be selected. Use `pending` to hold the
-selection while a change is in flight and `busy` to identify the option
-concerned. `selectedRef` points to the first selected key's button. With
-`autoFocus` the selected button or the first enabled option starts focused.
+Use `numbered` for a single choice with shortcuts 1 through 9. Its `handle`
+can `pick()` a number typed elsewhere. A disabled option keeps its place and
+cannot be selected. Use `pending` to hold the selection while a change is in
+flight and `busy` to identify the option concerned. `selectedRef` points to
+the first selected key's button. With `autoFocus` the selected button or the
+first enabled option starts focused.
 
 Use `RevisionChoice` for a field changed in both a draft and its saved
 version. Give each option its action and full text. Similar versions
@@ -1193,8 +1194,11 @@ A `MessageField` includes `DraftActions`. For a custom editor, pass
 focus back in the editor. A `dialogIcon` means the next step is a choice
 in a dialog. Use `descriptionId` to point to a reason sending is blocked.
 While work is running, provide `stop`. Its optional `followUp` gives the
-send command a short visible label and a full name for adding to the current
-work. The stop button stays separate. Switching actions retires the old
+send command a visible label for adding to the current work, and a
+`shortLabel` when the full name is too long to show. Set `isAside` when the
+work waits for something else first, such as an answer, and `isQueued` once
+the text was sent and waits for its turn. Pressing it again takes it back.
+The stop button stays separate. Switching actions retires the old
 button so a press cannot carry over to the new one.
 
 The dock holds what waits for the reader over a `MessageField`. A `Notice`
@@ -1208,9 +1212,9 @@ wraps so that the whole command can be read before allowing it. Say what a
 request is for in `description`, one quiet line under the question. Use
 `leading` for what can be done with the subject itself. Its answers sit in a
 `DecisionBar`. Use `DecisionBar.Action` for each answer, with the primary
-action last. Use `isPending` on the chosen answer or `pendingLabel` on the
-card for a shared progress indicator, which only shows when the wait is long
-enough to notice.
+action last. Set `pendingLabel` while an answer is on its way. The card keeps
+its look, takes no other answer and shows progress only when the wait is long
+enough to notice. Pass `focusAnswer` when the answer is written elsewhere.
 
 For an inline decision outside a request, use `DecisionBar` directly. Put scope,
 progress or an edit command in `leading`. Keep the answers together, including

@@ -14,12 +14,12 @@ export const composerKeymap = (agentAccess: AgentAccess, composerAccess: Compose
     setup(ctx) {
       for (const binding of composerKeyBindings({
         send: ({ submit }) => {
-          if (composerAccess.hasInput() || !agentAccess.pressApprovalKey("allow")) submit();
+          if (composerAccess.hasInput() || !agentAccess.shownRequest.press("confirm")) submit();
           return true;
         },
-        declineApproval: () => agentAccess.pressApprovalKey("deny"),
+        declineApproval: () => agentAccess.shownRequest.press("deny"),
         stopRun: () =>
-          agentAccess.pressApprovalKey("escape") ||
+          agentAccess.shownRequest.press("escape") ||
           composerAccess.takeBackSend() ||
           agentAccess.stopCurrentRootRun(),
         historyPrevious: () => recallPreviousComposerHistory(composerAccess),

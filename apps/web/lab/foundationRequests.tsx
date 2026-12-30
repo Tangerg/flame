@@ -201,16 +201,13 @@ export function RequestCardExample({ locale, variant, observe }: LabExampleProps
         ref={card}
         question={copy.requestShare}
         note={pending ? copy.notesPending : undefined}
+        pendingLabel={pending ? copy.requestSending : undefined}
         answers={
           <>
-            <DecisionBar.Action
-              variant="tertiary"
-              disabled={pending}
-              onClick={() => finish(copy.requestRefused)}
-            >
+            <DecisionBar.Action variant="tertiary" onClick={() => finish(copy.requestRefused)}>
               {copy.decline}
             </DecisionBar.Action>
-            <DecisionBar.Action isPending={pending} onClick={() => finish(copy.requestShared)}>
+            <DecisionBar.Action onClick={() => finish(copy.requestShared)}>
               {copy.allowOnce}
             </DecisionBar.Action>
           </>

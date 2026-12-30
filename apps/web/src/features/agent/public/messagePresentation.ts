@@ -40,6 +40,8 @@ export {
   emptyQuestionDraft,
   questionAnswer,
   questionAnswered,
+  readAnswer,
+  takesOwnWords,
   writeAnswer,
 } from "@/features/agent/presentation/questionPresentation";
 export type { QuestionDraft } from "@/features/agent/presentation/questionPresentation";

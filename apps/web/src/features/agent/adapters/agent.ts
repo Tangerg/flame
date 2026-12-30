@@ -13,7 +13,7 @@ import { createAgentCommands } from "@/features/agent/application/agentCommandOw
 import { createAgentSharedMaterial } from "@/features/agent/application/session/sharedMaterial";
 import { resumeInput } from "@/features/agent/application/input/resumeInput";
 import { AnswerDrafts } from "@/features/agent/application/hitl/answerDrafts";
-import { ApprovalKeys } from "@/features/agent/application/hitl/approvalKeys";
+import { ShownRequest } from "@/features/agent/application/hitl/shownRequest";
 import { createAgentSessionStore } from "./agentSessionStore";
 import { createAgentStore } from "./agentStore";
 import { createAgentState } from "./agentStatePorts";
@@ -64,7 +64,7 @@ export function composeAgent(
     if (problem) projection.store.getState().setCommandError(sessionId, problem);
   });
   const answers = new AnswerDrafts(state.view);
-  const approvalKeys = new ApprovalKeys();
+  const shownRequest = new ShownRequest();
   const sessionDependencies = () => ({
     agentAccess: dependencies,
     projection,
@@ -86,7 +86,7 @@ export function composeAgent(
     stops,
     sharedMaterial,
     answers,
-    approvalKeys,
+    shownRequest,
   };
   let access = createAgentAccess(dependencies);
   const leave: Array<() => void> = [];

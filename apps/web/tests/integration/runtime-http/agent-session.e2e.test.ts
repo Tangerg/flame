@@ -1517,7 +1517,7 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
       });
       const states: string[] = [];
       const stopResponse = answers.subscribe(() => {
-        const state = answers.state(sessionId, question.id);
+        const state = answers.state(question);
         states.push(state);
         if (state === "accepted") accepted.resolve();
       });
@@ -1548,7 +1548,7 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
           expect(states).toEqual(["pending", "accepted"]);
         } else {
           await within(finished.promise, "seeing the resumed Run settle before the receipt");
-          expect(states).toEqual(["pending", "unsubmitted"]);
+          expect(states).toEqual(["pending", "settled"]);
         }
         releaseSecond.resolve();
         await expect(
@@ -1573,7 +1573,7 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
         });
         await expect(client.requests.list({ sessionId })).resolves.toMatchObject({ items: [] });
         expect(states).toEqual(
-          first === "receipt" ? ["pending", "accepted", "unsubmitted"] : ["pending", "unsubmitted"],
+          first === "receipt" ? ["pending", "accepted", "settled"] : ["pending", "settled"],
         );
       } finally {
         releaseDispatch.resolve();

@@ -2,6 +2,7 @@ import { ChevronDown } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
 import {
   useCallback,
+  useEffectEvent,
   useId,
   useImperativeHandle,
   useLayoutEffect,
@@ -9,6 +10,7 @@ import {
   useState,
   type ReactNode,
   type Ref,
+  type SyntheticEvent,
 } from "react";
 import { DecisionBar } from "./decision-bar";
 import { ButtonPrimitive } from "./button-primitive";
@@ -150,6 +152,11 @@ const styles = stylex.create({
   busy: { pointerEvents: "none" },
 });
 
+function stop(event: SyntheticEvent) {
+  event.preventDefault();
+  event.stopPropagation();
+}
+
 export interface RequestCardHandle {
   /** Unfolds the card and puts the keyboard on its first control. */
   open(): void;
@@ -172,8 +179,10 @@ export interface RequestCardProps {
     onChange(index: number): void;
     hint?: ReactNode;
   };
-  /** An answer is on its way, so no other can be given. */
+  /** An answer is on its way. The card stays as it was answered and takes no other. */
   pendingLabel?: string;
+  /** Puts the keyboard where the answer is written, when that is not on the card. */
+  focusAnswer?(): void;
   /** What can be done with the question itself, apart from its answers. */
   leading?: ReactNode;
   answers: ReactNode;
@@ -191,6 +200,7 @@ export function RequestCard({
   onEscape,
   progress,
   pendingLabel,
+  focusAnswer,
   leading: aside,
   answers,
   children,
@@ -208,6 +218,7 @@ export function RequestCard({
   const [isFolded, setFolded] = useState(false);
   const [opening, setOpening] = useState<{ origin: Element | null }>();
   const isOpen = !isFoldable || !isFolded;
+  const hasFocus = useRef(false);
   const shown = useRef({ title, opening });
   const open = useCallback(() => {
     setFolded(false);
@@ -219,20 +230,31 @@ export function RequestCard({
     setFolded(true);
   }
 
+  const focusElsewhere = useEffectEvent(() => {
+    if (focusAnswer) {
+      focusAnswer();
+    } else {
+      card.current?.focus();
+    }
+  });
   useLayoutEffect(() => {
     const before = shown.current;
     shown.current = { title, opening };
     if (title !== before.title) editing.current = null;
     const region = panel.current;
     const opened = opening !== before.opening ? opening : undefined;
-    if (!region || (!opened && title === before.title)) return;
+    if (!region) return;
+    // The next question leaves the focus alone when it is elsewhere.
+    if (!opened && (title === before.title || !hasFocus.current)) return;
     const doc = region.ownerDocument;
     const origin = opened ? opened.origin : doc.activeElement;
     let canceled = false;
     queueMicrotask(() => {
       const active = doc.activeElement;
       const ownsFocus =
-        active === origin || (!origin?.isConnected && active === doc.body);
+        active === origin ||
+        active === card.current ||
+        (!origin?.isConnected && active === doc.body);
       if (canceled || !region.isConnected || isConcealed(region) || !ownsFocus)
         return;
       // Folding keeps the field mounted with its original caret and selection.
@@ -249,7 +271,11 @@ export function RequestCard({
         region.querySelector<HTMLElement>(
           ':is([role="radio"], [role="checkbox"], textarea, input:not([type="hidden"])):not(:disabled)',
         );
-      (target ?? card.current)?.focus();
+      if (target) {
+        target.focus();
+      } else {
+        focusElsewhere();
+      }
     });
     return () => {
       canceled = true;
@@ -257,7 +283,6 @@ export function RequestCard({
   }, [title, opening]);
 
   // The step that had the focus can go while the card stays.
-  const hasFocus = useRef(false);
   useLayoutEffect(() => {
     const node = card.current;
     if (!node || !hasFocus.current) return;
@@ -344,6 +369,16 @@ export function RequestCard({
                 ? target
                 : null;
           }}
+          onClickCapture={pendingLabel ? stop : undefined}
+          onKeyDownCapture={
+            pendingLabel
+              ? (event) => {
+                  if (event.key !== "Tab" && event.key !== "Escape") {
+                    stop(event);
+                  }
+                }
+              : undefined
+          }
           {...stylex.props(styles.content, !!pendingLabel && styles.busy)}
         >
           <SurfaceContext value>
@@ -377,7 +412,7 @@ export function RequestCard({
                         previous
                         label={progress.labels.previous}
                         onStep={
-                          progress.index > 0 && !pendingLabel
+                          progress.index > 0
                             ? () => progress.onChange(progress.index - 1)
                             : undefined
                         }
@@ -388,7 +423,7 @@ export function RequestCard({
                       <StepButton
                         label={progress.labels.next}
                         onStep={
-                          progress.index + 1 < progress.count && !pendingLabel
+                          progress.index + 1 < progress.count
                             ? () => progress.onChange(progress.index + 1)
                             : undefined
                         }

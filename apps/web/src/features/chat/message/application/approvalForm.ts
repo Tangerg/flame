@@ -1,6 +1,10 @@
 import { useEffect } from "react";
 import type { RememberChoice } from "@flame/runtime-client/wire";
-import { useApprovalSubmit, type ApprovalRequest } from "@/features/agent/public/hitl";
+import {
+  useApprovalSubmit,
+  useShownRequest,
+  type ApprovalRequest,
+} from "@/features/agent/public/hitl";
 import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
 import { useApprovalArgsEditor } from "./approvalArgsEditor";
 
@@ -8,7 +12,7 @@ export function useApprovalForm(request: ApprovalRequest) {
   const isReachable = useRuntimeCommandsAvailable();
   const answer = useApprovalSubmit(request);
   const { send, available, isAnswered, isChecking, review, back, failure } = answer;
-  const { registerKeys, pressKey } = answer;
+  const shown = useShownRequest();
   const editor = useApprovalArgsEditor(request.options, failure && back);
   const step = review ? "review" : editor.draft ? "edit" : "read";
   const isHeld = !isReachable || !available || isChecking;
@@ -22,10 +26,10 @@ export function useApprovalForm(request: ApprovalRequest) {
   function deny() {
     if (!isHeld) send("deny");
   }
-  const canLeave = !isAnswered && (step !== "read" || isChecking || !isHeld);
+  const canLeave = step !== "read" || isChecking || isReachable;
   /** Goes one step back, and denies when there is none. */
   function leave() {
-    if (!canLeave) return;
+    if (isAnswered || !canLeave) return;
     if (review || isChecking) {
       back();
     } else if (editor.draft) {
@@ -37,8 +41,8 @@ export function useApprovalForm(request: ApprovalRequest) {
   // What may do serious damage is only allowed with a deliberate click.
   const allowsByKey = step === "read" && !isCritical;
   useEffect(() =>
-    registerKeys({
-      allow: () => {
+    shown.register(request.id, {
+      confirm: () => {
         if (allowsByKey) allow();
       },
       deny,
@@ -50,7 +54,7 @@ export function useApprovalForm(request: ApprovalRequest) {
     review,
     failure,
     editor,
-    isHeld,
+    disabled: !isReachable,
     isCritical,
     isPending: isAnswered || isChecking,
     allowsByKey,
@@ -58,6 +62,6 @@ export function useApprovalForm(request: ApprovalRequest) {
     canLeave,
     leave,
     confirm: answer.confirm,
-    pressKey,
+    pressEscape: () => shown.press("escape"),
   } as const;
 }

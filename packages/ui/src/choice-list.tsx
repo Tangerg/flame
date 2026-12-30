@@ -1,6 +1,8 @@
 import * as stylex from "@stylexjs/stylex";
 import {
+  useImperativeHandle,
   useMemo,
+  useRef,
   type ComponentProps,
   type KeyboardEvent,
   type ReactNode,
@@ -19,6 +21,7 @@ import { Check, Pencil } from "@flame/icons/react";
 import { checkmarkClass } from "./control.styles";
 import { CHOICE_SURFACE } from "./control-surface";
 import { ButtonPrimitive } from "./button-primitive";
+import { isConcealed } from "./focus";
 import { FieldOption, FormField } from "./form";
 import { allowRadioSubmit } from "./form-attempt";
 import { RecordMeta, RecordSummary } from "./records";
@@ -36,6 +39,8 @@ const motionOff =
   ':is([data-motion="off"], [data-motion="off"] *, [data-reduce-motion="true"], [data-reduce-motion="true"] *)';
 const reducedMotion = "@media (prefers-reduced-motion: reduce)";
 
+const appear = stylex.keyframes({ from: { opacity: 0 } });
+
 const styles = stylex.create({
   list: {
     display: "flex",
@@ -47,6 +52,13 @@ const styles = stylex.create({
     marginInline: `calc(-1 * ${space.s2})`,
   },
   text: { minWidth: 0, whiteSpace: "pre-wrap", overflowWrap: "anywhere" },
+  // Most choices are taken over sooner than this can be read.
+  waiting: {
+    animationName: appear,
+    animationDuration: motion.med,
+    animationDelay: "250ms",
+    animationFillMode: "backwards",
+  },
   difference: {
     backgroundColor: surface.match,
     color: color.foreground,
@@ -63,9 +75,13 @@ const styles = stylex.create({
     paddingInline: space.s2,
     paddingBlock: space.s1_5,
     textAlign: "start",
-    transitionProperty: "color, background-color, border-color",
+    transitionProperty: "color, background-color, border-color, opacity",
     transitionDuration: motion.color,
     transitionTimingFunction: motion.easeState,
+    transitionDelay: {
+      default: null,
+      ':is(:disabled, [aria-disabled="true"], [data-disabled])': "150ms",
+    },
     cursor: {
       default: null,
       ':is(:disabled, [aria-disabled="true"], [data-disabled])': "not-allowed",
@@ -181,6 +197,11 @@ export interface OwnChoice {
   onValueChange(value: string): void;
 }
 
+export interface ChoiceListHandle {
+  /** Picks the choice with this number as its key does, and says whether there is one. */
+  pick(number: number): boolean;
+}
+
 export interface ChoiceListProps<Value extends string = string> extends Pick<
   ComponentProps<"div">,
   "aria-describedby" | "aria-label" | "aria-labelledby"
@@ -189,7 +210,7 @@ export interface ChoiceListProps<Value extends string = string> extends Pick<
   value: Value[];
   options: readonly ChoiceOption<Value>[];
   own?: OwnChoice;
-  ref?: Ref<HTMLDivElement>;
+  handle?: Ref<ChoiceListHandle>;
   selectedRef?: Ref<HTMLButtonElement>;
   autoFocus?: boolean;
   bleed?: boolean;
@@ -204,6 +225,7 @@ export function ChoiceList<Value extends string>({
   value,
   options,
   own,
+  handle,
   selectedRef,
   autoFocus,
   bleed = true,
@@ -213,11 +235,31 @@ export function ChoiceList<Value extends string>({
   onValueChange,
   ...aria
 }: ChoiceListProps<Value>) {
-  function selectNumberedChoice(event: KeyboardEvent<HTMLDivElement>) {
+  const group = useRef<HTMLDivElement>(null);
+  function pick(number: number): boolean {
+    const option = options[number - 1];
+    const list = group.current;
     if (
       multiple ||
       !numbered ||
       disabled ||
+      pending ||
+      !option ||
+      !list ||
+      isConcealed(list)
+    ) {
+      return false;
+    }
+    if (!option.disabled) {
+      onValueChange([option.value]);
+      list.querySelectorAll<HTMLElement>('[role="radio"]')[number - 1]?.focus();
+    }
+    return true;
+  }
+  useImperativeHandle(handle, () => ({ pick }));
+
+  function pickByKey(event: KeyboardEvent<HTMLDivElement>) {
+    if (
       event.defaultPrevented ||
       event.ctrlKey ||
       event.metaKey ||
@@ -229,15 +271,7 @@ export function ChoiceList<Value extends string>({
     ) {
       return;
     }
-    const index = Number(event.key) - 1;
-    const option = options[index];
-    if (!option) return;
-    event.preventDefault();
-    if (option.disabled) return;
-    onValueChange([option.value]);
-    event.currentTarget
-      .querySelectorAll<HTMLElement>('[role="radio"]')
-      [index]?.focus();
+    if (pick(Number(event.key))) event.preventDefault();
   }
 
   function changeMultiple(next: string[]) {
@@ -254,7 +288,8 @@ export function ChoiceList<Value extends string>({
       .className,
     disabled,
     "aria-disabled": pending ? true : undefined,
-    onKeyDown: pending ? undefined : selectNumberedChoice,
+    ref: group,
+    onKeyDown: pickByKey,
   };
 
   const first =
@@ -281,7 +316,7 @@ export function ChoiceList<Value extends string>({
       />
     );
   });
-  const group = multiple ? (
+  const choices = multiple ? (
     <CheckboxGroupPrimitive
       {...shared}
       value={value}
@@ -302,10 +337,10 @@ export function ChoiceList<Value extends string>({
       {rows}
     </RadioGroupPrimitive>
   );
-  if (!own) return group;
+  if (!own) return choices;
   return (
     <div {...stylex.props(styles.list, bleed && styles.bleed)}>
-      {group}
+      {choices}
       <OwnRow {...own} disabled={disabled} pending={pending} />
     </div>
   );
@@ -452,7 +487,13 @@ function ChoiceRow({
         (description || note ? (
           <RecordSummary
             title={label}
-            status={note && <RecordMeta>{note}</RecordMeta>}
+            status={
+              note && (
+                <RecordMeta>
+                  <span {...stylex.props(busy && styles.waiting)}>{note}</span>
+                </RecordMeta>
+              )
+            }
             description={
               description && (
                 <span {...stylex.props(styles.text)}>{description}</span>

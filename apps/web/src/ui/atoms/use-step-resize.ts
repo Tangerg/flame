@@ -9,11 +9,11 @@ export const KEEPS_LINES = { "data-keeps-lines": "" };
  * resizing by hand within a step take effect at once. Content that adapts to every size in
  * between need not be clipped, and content that is wider than its surface only in its height.
  */
-export function useStepResize(
+export function useStepResize<Surface extends HTMLElement = HTMLDivElement>(
   step: string,
   { clips = true }: { clips?: boolean | "block" } = {},
-): RefObject<HTMLDivElement | null> {
-  const surface = useRef<HTMLDivElement>(null);
+): RefObject<Surface | null> {
+  const surface = useRef<Surface>(null);
   const painted = useRef({ width: 0, height: 0 });
   const appearance = useAppearanceProjection();
   const scale = useMotionScale();

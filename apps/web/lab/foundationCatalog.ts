@@ -1905,6 +1905,7 @@ export const foundationStories: readonly LabStory[] = [
       views.plain,
       views.running,
       views.followUp,
+      views.queued,
       views.pending,
       views.disabled,
       views.chooseTarget,

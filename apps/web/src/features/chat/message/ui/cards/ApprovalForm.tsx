@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { Fragment, useRef } from "react";
+import { Fragment } from "react";
 import { runtimeFailure } from "@flame/runtime-client";
 import type { RememberChoice } from "@flame/runtime-client/wire";
 import {
@@ -39,7 +39,6 @@ import {
 import { ApprovalArgsEditor } from "./ApprovalArgsEditor";
 import type { RequestFormProps } from "./requestFormProps";
 import { requestStyles } from "./requestStyles";
-import { useApprovalKeys } from "./useApprovalKeys";
 
 const styles = stylex.create({
   subject: { display: "flex", flexDirection: "column", gap: space.s2 },
@@ -61,15 +60,13 @@ const SCOPES = {
 export function ApprovalForm({ request, asker, note, handle }: RequestFormProps<"approval">) {
   const t = useT();
   const form = useApprovalForm(request);
-  const { step, review, editor, failure, isHeld, isCritical } = form;
+  const { step, review, editor, failure, disabled, isCritical } = form;
   const root = useToolPathRoot();
   const proposal = review?.proposal ?? request.options.proposal;
   const reading = readProposal(t, proposal, root);
   const origin = useToolSource()(proposal.tool);
   const risk = readRisk(t, proposal.risk);
   const hasDraft = useComposer().useHasInput();
-  const card = useRef<HTMLElement>(null);
-  useApprovalKeys(card, form.pressKey);
 
   const rule = review?.rule;
   const said = [asker, ...(rule ? readRule(t, rule, root) : [origin, ...reading.details])];
@@ -89,7 +86,6 @@ export function ApprovalForm({ request, asker, note, handle }: RequestFormProps<
 
   return (
     <RequestCard
-      ref={card}
       handle={handle}
       question={
         rule ? t("approval.ask.action", { action: t(SCOPES[rule.scope].label) }) : reading.question
@@ -104,18 +100,18 @@ export function ApprovalForm({ request, asker, note, handle }: RequestFormProps<
           </Fragment>
         ))
       }
-      onEscape={() => form.pressKey("escape")}
+      onEscape={form.pressEscape}
       pendingLabel={form.isPending ? t("common.loading") : undefined}
       leading={
         step === "read" && editor.editable ? (
-          <Button variant="ghost" size="sm" disabled={isHeld} onClick={editor.edit}>
+          <Button variant="ghost" size="sm" disabled={disabled} onClick={editor.edit}>
             <Icon name="edit" size="sm" />
             {t("approval.action.edit")}
           </Button>
         ) : (
           step === "edit" &&
           editor.editAll && (
-            <Button variant="ghost" size="sm" disabled={isHeld} onClick={editor.editAll}>
+            <Button variant="ghost" size="sm" disabled={disabled} onClick={editor.editAll}>
               {t("approval.args.editAll")}
             </Button>
           )
@@ -136,7 +132,7 @@ export function ApprovalForm({ request, asker, note, handle }: RequestFormProps<
           {step === "review" ? (
             <DecisionBar.Action
               variant={isCritical ? "danger" : "primary"}
-              disabled={isHeld || !!review?.conflicts.length}
+              disabled={disabled || !!review?.conflicts.length}
               onClick={form.confirm}
             >
               {t(rule ? "approval.preview.confirm" : "approval.action.allowOnce")}
@@ -145,7 +141,7 @@ export function ApprovalForm({ request, asker, note, handle }: RequestFormProps<
             <Allow
               remember={request.options.remember}
               isCritical={isCritical}
-              isHeld={isHeld}
+              disabled={disabled}
               showsKey={form.allowsByKey && !hasDraft}
               onAllow={form.allow}
             />
@@ -164,7 +160,7 @@ export function ApprovalForm({ request, asker, note, handle }: RequestFormProps<
         {step === "edit" && (
           <ApprovalArgsEditor
             editor={editor}
-            disabled={isHeld}
+            disabled={disabled}
             error={isWrongEdit ? failureText : undefined}
           />
         )}
@@ -177,13 +173,13 @@ export function ApprovalForm({ request, asker, note, handle }: RequestFormProps<
 function Allow({
   remember,
   isCritical,
-  isHeld,
+  disabled,
   showsKey,
   onAllow,
 }: {
   remember: readonly RememberChoice[];
   isCritical: boolean;
-  isHeld: boolean;
+  disabled: boolean;
   showsKey: boolean;
   onAllow(remember?: RememberChoice): void;
 }) {
@@ -193,7 +189,7 @@ function Allow({
     <SplitButton
       variant={isCritical ? "danger" : "primary"}
       size="sm"
-      disabled={isHeld}
+      disabled={disabled}
       focusableWhenDisabled
       onMouseDown={retainDraftFocus}
       onClick={() => onAllow()}

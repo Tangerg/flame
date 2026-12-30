@@ -116,7 +116,7 @@ export function createAgentAccess(dependencies: AgentDependencies) {
     retrySteerInput: retrySteerInput.bind(undefined, dependencies),
     forgetRules: forgetRules.bind(undefined, dependencies),
     setApprovalMode: setApprovalMode.bind(undefined, dependencies),
-    pressApprovalKey: dependencies.approvalKeys.press.bind(dependencies.approvalKeys),
+    shownRequest: dependencies.shownRequest,
     registerAgentSessionSharedMaterial: dependencies.sharedMaterial.register,
     getAgentSessionSharedMaterial<T>(sessionId: string, path: string): T | undefined {
       return dependencies.view.getSession(sessionId)?.view.shared[path] as T | undefined;

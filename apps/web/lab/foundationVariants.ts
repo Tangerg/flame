@@ -71,6 +71,7 @@ export const foundationViews = {
   wrappedStatus: { id: "wrapped-status", title: { en: "Long status", "zh-CN": "长状态" } },
   dropCue: { id: "drop", title: { en: "File drop", "zh-CN": "拖入文件" } },
   followUp: { id: "follow-up", title: { en: "Add instructions", "zh-CN": "补充说明" } },
+  queued: { id: "queued", title: { en: "Waits its turn", "zh-CN": "等待发送" } },
   chooseTarget: { id: "choose", title: { en: "Choose a destination", "zh-CN": "先选目标" } },
   createChoice: { id: "create", title: { en: "Add an option", "zh-CN": "新增选项" } },
   clearChoice: { id: "clear", title: { en: "Clear the choice", "zh-CN": "清空选择" } },

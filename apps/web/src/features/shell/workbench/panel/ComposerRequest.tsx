@@ -19,6 +19,7 @@ import { useMotion } from "@/lib/motion";
 import { useTranscriptReveal } from "@/ui/agent/transcript-reader";
 import { useStepResize } from "@/ui/atoms/use-step-resize";
 import { TextButton, useContentVisible } from "@/ui/index";
+import { useReadingKeys } from "./useReadingKeys";
 
 const styles = stylex.create({
   row: {
@@ -98,7 +99,9 @@ export function ComposerRequest({
   const card = useRef<RequestCardHandle>(null);
   const id = request?.id;
   const frame = useStepResize(id ?? "", { clips: false });
+  const place = useRef<HTMLDivElement>(null);
   const hasFocus = useRef(false);
+  useReadingKeys(place);
 
   useEffect(() => {
     if (!visible || !wanted) return;
@@ -113,16 +116,16 @@ export function ComposerRequest({
   // The next request takes over the focus, and after the last one the draft does.
   useLayoutEffect(() => {
     if (!hasFocus.current) return;
-    const next = id && frame.current?.querySelector<HTMLElement>('[data-slot="request"]');
-    if (next) {
-      next.focus({ preventScroll: true });
+    if (id) {
+      card.current?.open();
     } else {
       focusComposer(composer);
     }
-  }, [id, frame, composer]);
+  }, [id, composer]);
 
   return (
     <div
+      ref={place}
       onFocus={() => {
         hasFocus.current = true;
       }}

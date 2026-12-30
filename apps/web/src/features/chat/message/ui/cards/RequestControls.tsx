@@ -11,16 +11,11 @@ const styles = stylex.create({
   textArea: { maxHeight: "min(8lh, 32dvh)", display: "block", resize: "none" },
 });
 
-export interface RequestControlState {
-  disabled: boolean;
-  /** It takes no input now and keeps the focus. */
-  readOnly: boolean;
-}
-
-interface TextProps extends RequestControlState {
+interface TextProps {
   label: string;
   placeholder: string;
   autoFocus?: boolean;
+  disabled: boolean;
   value: string;
   onChange(value: string): void;
 }
@@ -31,7 +26,6 @@ export function RequestText({
   autoFocus,
   value,
   disabled,
-  readOnly,
   onChange,
 }: TextProps) {
   return (
@@ -44,8 +38,6 @@ export function RequestText({
         placeholder={placeholder}
         autoFocus={autoFocus}
         disabled={disabled}
-        readOnly={readOnly}
-        aria-disabled={readOnly || undefined}
         onChange={(event) => onChange(event.currentTarget.value)}
         {...stylex.props(requestStyles.field, styles.textArea)}
       />

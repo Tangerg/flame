@@ -11,6 +11,7 @@ import { ComposerAttachments } from "./ComposerAttachments";
 import { ComposerPersistenceNotice } from "./ComposerPersistenceNotice";
 import { useComposerDeliveryModel } from "@/features/composer/public/selectedModel";
 import { ComposerCapabilities } from "./composerCapabilities";
+import { useWordsUse } from "@/features/agent/public/hitl";
 import { useAgentInputAvailability } from "@/features/agent/public/input";
 import { HeldSend, useSendReadiness } from "./sendReadiness";
 import { describeFailureCode } from "@/lib/rpcErrors";
@@ -36,13 +37,15 @@ export function Composer({
   const hasImages = composer.useHasImages();
   const warningId = useId();
   const { reason } = useAgentInputAvailability();
-  // The conversation or the tray already shows what these wait for.
-  const explained = reason === "run_waiting" || reason === "effect_unresolved";
+  const waiting = reason === "run_waiting";
+  const wordsUse = useWordsUse();
+  // The tray already shows what this waits for.
+  const explained = reason === "effect_unresolved";
   const imageWarning =
     rejectingModel && hasImages
       ? t("composer.attachImage.compatibility", { model: rejectingModel.label })
       : undefined;
-  const warning = imageWarning ?? describeFailureCode(reason) ?? reason;
+  const warning = imageWarning ?? (waiting ? undefined : (describeFailureCode(reason) ?? reason));
   const readiness = useSendReadiness(Boolean(warning));
   const inputRef = useRef<HTMLDivElement>(null);
   const editor = useRef<DraftEditorHandle>(null);
@@ -97,7 +100,8 @@ export function Composer({
         input: inputRef,
         offerStarters: initial && !draftLoading,
         readiness,
-        waiting: reason === "run_waiting",
+        waiting,
+        wordsUse,
         acceptsImages,
         rejectsImages: Boolean(rejectingModel),
         warningId: warning ? warningId : undefined,

@@ -2,7 +2,7 @@ import type { Answer, Request } from "@flame/runtime-client/wire";
 import type { AgentSessionViewPort } from "@/features/agent/application/session/sessionAccess";
 import type { AnswerContent } from "@/features/agent/domain/hitl";
 
-type SubmissionState = "unsubmitted" | "pending" | "accepted";
+type SubmissionState = "unsubmitted" | "pending" | "accepted" | "settled";
 interface Batch {
   condition: string;
   answers: Map<string, Answer>;
@@ -11,6 +11,7 @@ interface Batch {
 
 export class AnswerDrafts {
   readonly #batches = new Map<string, Batch>();
+  readonly #forms = new Map<string, { request: Request; state: unknown }>();
   readonly #listeners = new Set<() => void>();
   readonly #unsubscribe: () => void;
   #retired = false;
@@ -22,6 +23,9 @@ export class AnswerDrafts {
           this.#batches.delete(sessionId);
           changed = true;
         }
+      }
+      for (const [id, { request }] of this.#forms) {
+        if (!this.#isOpen(request)) this.#forms.delete(id);
       }
       if (changed) this.#changed();
     });
@@ -68,8 +72,10 @@ export class AnswerDrafts {
 
   waiting(requests: readonly Request[]): readonly Request[] {
     return requests.filter(
-      ({ sessionId, id, kind, answer }) =>
-        kind !== "unavailable" && answer.condition && this.state(sessionId, id) === "unsubmitted",
+      (request) =>
+        request.kind !== "unavailable" &&
+        request.answer.condition &&
+        this.state(request) === "unsubmitted",
     );
   }
 
@@ -85,10 +91,19 @@ export class AnswerDrafts {
     return requests.find(({ id }) => id === last);
   }
 
-  state(sessionId: string, requestId: string): SubmissionState {
-    const batch = this.#batches.get(sessionId);
-    if (!batch?.answers.has(requestId)) return "unsubmitted";
-    return batch.submitted ? "accepted" : "pending";
+  state(request: Request): SubmissionState {
+    const batch = this.#batches.get(request.sessionId);
+    if (batch?.answers.has(request.id)) return batch.submitted ? "accepted" : "pending";
+    return this.#isOpen(request) ? "unsubmitted" : "settled";
+  }
+
+  /** What its form held when it was last on screen. */
+  form({ id }: Request): unknown {
+    return this.#forms.get(id)?.state;
+  }
+
+  keepForm(request: Request, state: unknown) {
+    if (!this.#retired) this.#forms.set(request.id, { request, state });
   }
 
   subscribe = (listener: () => void) => {
@@ -106,8 +121,14 @@ export class AnswerDrafts {
   retire() {
     this.#retired = true;
     this.#unsubscribe();
+    this.#forms.clear();
     this.discard();
     this.#listeners.clear();
+  }
+
+  #isOpen({ sessionId, id }: Request): boolean {
+    const requests = this.view.getSession(sessionId)?.view.requests;
+    return !!requests?.some((request) => request.id === id);
   }
 
   #changed() {

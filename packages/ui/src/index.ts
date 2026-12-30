@@ -273,6 +273,7 @@ export {
 } from "./limited-text-field";
 export {
   ChoiceList,
+  type ChoiceListHandle,
   type ChoiceListProps,
   type ChoiceOption,
   type OwnChoice,

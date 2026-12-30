@@ -105,6 +105,8 @@ export interface ComposerStatePort {
   registerEditor(editor: ComposerEditor): () => void;
   checkpoint(content: DraftContent, blocks?: DraftTextBlocks): void;
   useText(): string;
+  /** What the draft says, unless it holds more than text. */
+  usePlainText(): string | undefined;
   captureInsertion(
     insertion:
       | { kind: "file" }

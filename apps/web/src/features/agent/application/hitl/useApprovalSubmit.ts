@@ -3,7 +3,6 @@ import type { ApprovalPreview, RememberChoice } from "@flame/runtime-client/wire
 import type { ApprovalDecision, ApprovalRequest } from "@/features/agent/domain/hitl";
 import { useAgentDependencies } from "@/features/agent/application/agentContext";
 import { useAnswer } from "./useAnswer";
-import type { ApprovalKeyActions } from "./approvalKeys";
 
 export interface ApprovalSubmitOptions {
   editedArgs?: Record<string, unknown>;
@@ -31,7 +30,7 @@ function reachesFurther(
 }
 
 export function useApprovalSubmit(request: ApprovalRequest) {
-  const { runtime, approvalKeys } = useAgentDependencies();
+  const { runtime } = useAgentDependencies();
   const { state, available, submit } = useAnswer(request);
   const [check, setCheck] = useState<Check>();
   const review = check?.status === "ready" ? check.review : undefined;
@@ -82,10 +81,6 @@ export function useApprovalSubmit(request: ApprovalRequest) {
     if (!available || !review || review.conflicts.length) return;
     submit({ decision: review.decision, preview: review.preview });
   };
-  const registerKeys = useCallback(
-    (actions: ApprovalKeyActions) => approvalKeys.register(request.id, actions),
-    [approvalKeys, request.id],
-  );
   return {
     send,
     available,
@@ -99,10 +94,5 @@ export function useApprovalSubmit(request: ApprovalRequest) {
       pending?.abort();
       setCheck(undefined);
     },
-    registerKeys,
-    pressKey: useCallback(
-      (key: keyof ApprovalKeyActions) => approvalKeys.press(key),
-      [approvalKeys],
-    ),
   };
 }

@@ -2,9 +2,13 @@ import type { Request } from "@flame/runtime-client/wire";
 import { useAnswer } from "@/features/agent/public/hitl";
 import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
 
-/** Its controls keep the focus while an answer is on its way, and lose it without a Runtime. */
+/** Once answered it stays so until it has left the screen. */
 export function useRequestAnswer(request: Request) {
-  const { state, available, submit } = useAnswer(request);
-  const disabled = !useRuntimeCommandsAvailable();
-  return { pending: state === "pending", disabled, readOnly: !available, submit };
+  const { state, submit } = useAnswer(request);
+  return {
+    isPending: state !== "unsubmitted",
+    isSettled: state === "settled",
+    disabled: !useRuntimeCommandsAvailable(),
+    submit,
+  };
 }

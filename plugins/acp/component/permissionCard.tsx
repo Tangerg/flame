@@ -1,4 +1,4 @@
-import { useCallback, useState, type RefObject } from "react";
+import { useCallback, type RefObject } from "react";
 import { codeLabels, type Translate } from "@flame/component-sdk";
 import {
   SourceDetails,
@@ -115,7 +115,6 @@ export function PermissionCard({
   onAnswer(option: Option): void;
   t: Translate;
 }) {
-  const [chosen, setChosen] = useState<string>();
   const command = commandOf(tool, input);
   const answers = options.toSorted(
     (left, right) => ORDER.indexOf(left.kind) - ORDER.indexOf(right.kind),
@@ -139,6 +138,7 @@ export function PermissionCard({
       ref={attach}
       question={question}
       note={others > 0 ? t("ask.others", { count: others }) : undefined}
+      pendingLabel={isSending ? t("common.loading") : undefined}
       answers={answers.map((option, index) => (
         <DecisionBar.Action
           key={option.id}
@@ -147,12 +147,8 @@ export function PermissionCard({
               ? "primary"
               : "tertiary"
           }
-          disabled={isHeld || isSending}
-          isPending={isSending && chosen === option.id}
-          onClick={() => {
-            setChosen(option.id);
-            onAnswer(option);
-          }}
+          disabled={isHeld && !isSending}
+          onClick={() => onAnswer(option)}
         >
           {nameOf(option, t)}
         </DecisionBar.Action>

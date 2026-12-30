@@ -1,4 +1,4 @@
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback, useState, useSyncExternalStore } from "react";
 import type { Request } from "@flame/runtime-client/wire";
 import { useAgentDependencies } from "@/features/agent/application/agentContext";
 import type { AnswerContent } from "@/features/agent/domain/hitl";
@@ -23,11 +23,25 @@ export function useUnanswered(requests: readonly Request[]): Request | undefined
 export function useAnswer(request?: Request) {
   const { answers } = useAgentDependencies();
   const state = useSyncExternalStore(answers.subscribe, () =>
-    request ? answers.state(request.sessionId, request.id) : "unsubmitted",
+    request ? answers.state(request) : "unsubmitted",
   );
   const submit = useCallback(
     (content: AnswerContent) => request !== undefined && answers.stage(request, content),
     [answers, request],
   );
   return { state, available: !!request?.answer.condition && state === "unsubmitted", submit };
+}
+
+/** State of a form that lasts as long as its request, even while another conversation is shown. */
+export function useRequestState<T>(request: Request, initial: () => T): [T, (next: T) => void] {
+  const { answers } = useAgentDependencies();
+  const [state, setState] = useState(() => (answers.form(request) as T | undefined) ?? initial());
+  const change = useCallback(
+    (next: T) => {
+      answers.keepForm(request, next);
+      setState(next);
+    },
+    [answers, request],
+  );
+  return [state, change];
 }

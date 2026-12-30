@@ -373,9 +373,9 @@ before acting on Enter or a search change.
 Answer every request in one place, on top of the composer, whichever agent
 asks and wherever the reader is. The conversation only marks the step that
 waits. Show one request at a time, name the subagent that asks and count the
-others. Leave the caret in the draft when a request arrives. Escape denies,
-and Enter allows once if the draft is empty. Ignore both keys for a moment
-after the request appears, because they were meant for something else.
+others. Leave the caret in the draft when a request arrives. Escape denies an
+approval, and Enter allows once if the draft is empty. Ignore both keys for a
+moment after the request appears, because they were meant for something else.
 Clicking **Allow once** or **Deny** while writing preserves the draft
 selection. After a keyboard decision, focus the next request, or the draft
 after the last. Keep a one-time decision within a single click. Put longer
@@ -383,6 +383,16 @@ permissions behind the adjacent menu and show the proposed scope before
 confirmation. Show file replacements in context. Keep the edited value and
 selection when returning from a preview or correcting an error. Escape cancels
 a pending preview or returns one step without submitting a decision.
+
+Write the answer to a question, and the changes to a plan, in the draft. There
+a number alone picks that option of a single choice, anything else answers in
+the reader's own words, and a slash opens no commands. A draft begun before
+the question came up stays the next message, and the card then has a field of
+its own. An approval takes no words, so a draft is always the next message.
+Hold a message sent before the answer, say so on its button, and send it once
+the request is settled. Pressing the button again takes it back. An answered
+card stays as it is until it goes. Put the words back in the draft when the
+Runtime refuses the answer.
 
 Take a message out of the draft on Enter, also while its Session is still
 being opened. What is written next belongs to the next message. If the first
@@ -397,7 +407,7 @@ for steer input.
 
 | When | Show |
 | --- | --- |
-| A question arrives | Leave focus in the editor. Preserve partial answers on collapse and identify unanswered questions before submission. |
+| A question arrives | Leave focus in the editor. Preserve partial answers on collapse and in another Session, and identify unanswered questions before submission. |
 | Approval is required | Show the captured target, change or command, reason and relevant timing. Offer edits only where supported. Keep the settled decision beside the actual result. |
 | Input is queued or awaiting confirmation | Keep the text in one row on the composer's tray from the moment it is sent. Keep Stop and connection recovery reachable. |
 | A Steer reaches model context | Move the message into the conversation in the same frame, so it is never in both or in neither. Put definitively unapplied input after its Run. Let the user add it before the current draft without sending. Keep unresolved delivery visible. |
