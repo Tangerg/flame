@@ -17,6 +17,9 @@ give the SDK a version and the exported project its own dependency graph.
   root. Cross-feature imports go through the target's public directory.
   [Source checks](../../tooling/check-source-imports.mjs) resolve aliases,
   type imports and re-exports before TypeScript erases them.
+- [Shared components](../../packages/ui/README.md#add-a-component) come in two
+  levels. Complete tasks are composed of basic controls, and only those touch
+  the primitives. The same source checks hold the direction.
 - [Desktop](../../apps/desktop/README.md) stages the built Web bundle in
   `assets/web`. Native packaging inputs live in `apps/desktop/build`.
 - [Plugins](../../plugins/README.md#package-layout) compile against the SDK.

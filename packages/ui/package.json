@@ -47,9 +47,9 @@
       "import": "./dist/icon-scale.js"
     },
     "./file-tree": {
-      "stylex": "./src/file-tree.tsx",
-      "types": "./dist/file-tree.d.ts",
-      "import": "./dist/file-tree.js"
+      "stylex": "./src/advanced/file-tree.tsx",
+      "types": "./dist/advanced/file-tree.d.ts",
+      "import": "./dist/advanced/file-tree.js"
     }
   },
   "scripts": {

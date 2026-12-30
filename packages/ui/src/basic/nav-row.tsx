@@ -1,0 +1,476 @@
+import * as stylex from "@stylexjs/stylex";
+import { ChevronDown } from "@flame/icons/react";
+import {
+  isValidElement,
+  type ReactElement,
+  type ReactNode,
+  type Ref,
+  useId,
+  useRef,
+  useLayoutEffect,
+} from "react";
+import { clsx } from "clsx";
+import { actionVisibility } from "../action-visibility";
+import { ArrivingText } from "./arriving-text";
+import { ButtonPrimitive, type ButtonPrimitiveProps } from "./button-primitive";
+import { Icon, type IconGlyph } from "./font-scale";
+import { GlyphSwap } from "./glyph-swap";
+import { ItemHighlight, useHoverTrackItem } from "./item-highlight";
+import {
+  navControls,
+  NavActionButton,
+  NavToggleButton,
+  type NavAction,
+  type NavToggle,
+} from "./nav-controls";
+import { navDescription, NavPreview, type NavRowPreview } from "./nav-preview";
+import {
+  color,
+  leading,
+  motion,
+  radius,
+  space,
+  surface,
+  type,
+} from "../tokens.stylex";
+import { Tooltip, type TooltipActions, useClampedText } from "./tooltip";
+import { vocab } from "../vocabulary";
+
+const rowStyles = stylex.create({
+  base: {
+    display: "flex",
+    width: "100%",
+    alignItems: "center",
+    justifyContent: "flex-start",
+    borderRadius: radius.row,
+    fontWeight: "var(--row-weight, var(--fw-regular))",
+    height: "auto",
+    minHeight: "max(var(--density-row-height), var(--control-target-min))",
+    gap: "var(--density-row-gap)",
+    paddingInline: space.s2,
+    borderWidth: 0,
+    textAlign: "start",
+
+    color: {
+      default: `var(--row-ink, ${color.foreground})`,
+      ":hover:not(:disabled, [aria-disabled=true], [data-disabled])":
+        color.foreground,
+      ":is([data-active])": color.foreground,
+    },
+    "--row-glyph-ink": {
+      default: color.muted,
+      ":hover:not(:disabled, [aria-disabled=true], [data-disabled])":
+        color.foreground,
+      ":is([data-active])": color.foreground,
+    },
+    backgroundColor: {
+      default: "var(--row-fill, transparent)",
+      ":hover:not(:disabled, [aria-disabled=true], [data-disabled])":
+        surface.navHover,
+      ":focus-visible": surface.navHover,
+      ":is([data-active])": surface.navCurrent,
+      ":is([data-active]):is(:hover:not(:disabled, [aria-disabled=true], [data-disabled]), :focus-visible)":
+        surface.navCurrentHover,
+    },
+    transitionProperty: "background-color, color",
+    transitionDuration: motion.color,
+    transitionTimingFunction: motion.easeState,
+  },
+  tracked: {
+    backgroundColor: {
+      default: "var(--row-fill, transparent)",
+      ":not([data-active]):has(> [data-slot=item-highlight])": "transparent",
+      ":hover:not(:disabled, [aria-disabled=true], [data-disabled])":
+        "transparent",
+      ":focus-visible": surface.navHover,
+      ":is([data-active])": surface.navCurrent,
+      ":is([data-active]):is(:hover:not(:disabled, [aria-disabled=true], [data-disabled]), :focus-visible)":
+        surface.navCurrent,
+    },
+    position: "relative",
+    isolation: "isolate",
+  },
+  stacked: {
+    height: "auto",
+    alignItems: "flex-start",
+    paddingBlock: space.s2,
+  },
+  nested: {
+    paddingInlineStart:
+      "calc(2 * var(--spacing) + var(--icon-md) + var(--density-row-gap))",
+  },
+  faint: {
+    color: {
+      default: color.foregroundFaint,
+      ":hover:not(:disabled, [aria-disabled=true], [data-disabled])":
+        color.foreground,
+    },
+  },
+  failed: { "--row-glyph-ink": color.dangerSoftForeground },
+  fade: {
+    transitionProperty: "opacity",
+    transitionDuration: motion.fast,
+    transitionTimingFunction: motion.easeState,
+  },
+  glyph: {
+    display: "flex",
+    flexShrink: 0,
+    color: "var(--row-glyph-ink)",
+    transitionProperty: "color, opacity",
+    transitionDuration: motion.color,
+    transitionTimingFunction: motion.easeState,
+  },
+  glyphStacked: { marginTop: "1px" },
+  stack: {
+    display: "flex",
+    minWidth: 0,
+    flex: 1,
+    flexDirection: "column",
+    gap: "1px",
+  },
+  line: { display: "flex", minWidth: 0, alignItems: "center" },
+  lineStacked: { lineHeight: leading.body },
+  lineAlone: { lineHeight: leading.snug },
+  label: { minWidth: 0, flex: 1 },
+  clip: { overflow: "hidden", whiteSpace: "nowrap" },
+  clipped: {
+    maskImage: {
+      default: "linear-gradient(to right, #000 calc(100% - 20px), transparent)",
+      ":dir(rtl)":
+        "linear-gradient(to left, #000 calc(100% - 20px), transparent)",
+    },
+  },
+
+  trailing: {
+    display: "inline-flex",
+    flexShrink: 0,
+    alignItems: "center",
+    gap: space.s2,
+    marginInlineStart: space.s2,
+  },
+
+  mark: {
+    display: "inline-flex",
+    justifyContent: "center",
+    minInlineSize: "var(--icon-md)",
+  },
+  actionColumn: {
+    flexShrink: 0,
+    inlineSize: {
+      default: "calc(var(--spacing) * 6 * var(--reveal, 1))",
+      "@media (hover: none)": space.s6,
+    },
+  },
+  note: {
+    maxInlineSize: "14ch",
+    fontVariantNumeric: "tabular-nums",
+    color: color.foregroundFaint,
+  },
+  detail: {
+    minWidth: 0,
+    lineHeight: leading.body,
+    color: color.foregroundFaint,
+  },
+  host: { position: "relative", userSelect: "none" },
+  leadingActionSlot: {
+    position: "absolute",
+    insetBlock: 0,
+    insetInlineStart: space.s2,
+    inlineSize: "var(--icon-md)",
+    zIndex: 1,
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  actionSlot: {
+    position: "absolute",
+    insetBlock: 0,
+    insetInlineEnd: space.s1,
+    display: "grid",
+    placeItems: "center",
+  },
+});
+
+const AT_REST = [actionVisibility.displaced, rowStyles.fade] as const;
+
+const ON_APPROACH = [actionVisibility.shown, rowStyles.fade] as const;
+
+export type NavRowProps = Omit<
+  ButtonPrimitiveProps,
+  "children" | "className" | "aria-expanded"
+> & {
+  className?: string;
+  active?: boolean;
+  note?: string;
+  detail?: ReactNode;
+  trailing?: ReactNode;
+  action?: NavAction | ReactElement | false;
+  indent?: "none" | "nested";
+  tone?: "row" | "faint" | "failed";
+  preview?: NavRowPreview;
+  children?: ReactNode;
+} & (
+    | { icon: IconGlyph; toggle?: NavToggle; expanded?: never }
+    | { icon?: IconGlyph; toggle?: never; expanded?: boolean }
+  );
+
+function RowGlyph({
+  icon,
+  expanded,
+  displaced,
+  stacked,
+}: {
+  icon: IconGlyph;
+  expanded: boolean | undefined;
+  displaced: boolean;
+  stacked: boolean;
+}) {
+  const glyph = <Icon glyph={icon} />;
+  return (
+    <span
+      {...stylex.props(
+        rowStyles.glyph,
+        stacked && rowStyles.glyphStacked,
+        displaced && actionVisibility.displaced,
+      )}
+    >
+      {expanded === undefined ? (
+        glyph
+      ) : (
+        <GlyphSwap
+          rest={glyph}
+          hover={
+            <Icon
+              glyph={ChevronDown}
+              size="md"
+              {...stylex.props(
+                navControls.chevron,
+                !expanded && navControls.closed,
+              )}
+            />
+          }
+        />
+      )}
+    </span>
+  );
+}
+
+function RowLabel({
+  labelRef,
+  clipped,
+  note,
+  trailing,
+  hasAction,
+  detail,
+  children,
+}: {
+  labelRef: Ref<HTMLSpanElement>;
+  clipped: boolean;
+  note: string | undefined;
+  trailing: ReactNode;
+  hasAction: boolean;
+  detail: ReactNode;
+  children: ReactNode;
+}) {
+  const plain = typeof children === "string";
+  return (
+    <span {...stylex.props(rowStyles.stack)}>
+      <span
+        {...stylex.props(
+          rowStyles.line,
+          detail ? rowStyles.lineStacked : rowStyles.lineAlone,
+        )}
+      >
+        <span
+          ref={labelRef}
+          dir={plain ? "auto" : undefined}
+          {...stylex.props(
+            rowStyles.label,
+            plain ? rowStyles.clip : vocab.truncate,
+            clipped && rowStyles.clipped,
+          )}
+        >
+          {plain ? <ArrivingText>{children}</ArrivingText> : children}
+        </span>{" "}
+        {note || trailing ? (
+          <span
+            data-reveal={hasAction ? "rest" : undefined}
+            {...stylex.props(rowStyles.trailing, hasAction && AT_REST)}
+          >
+            {note && (
+              <span
+                dir="rtl"
+                {...stylex.props(rowStyles.note, type.uiXs, vocab.truncate)}
+              >
+                <bdi dir="auto">{note}</bdi>
+              </span>
+            )}
+            {trailing && (
+              <span {...stylex.props(rowStyles.mark)}>{trailing}</span>
+            )}
+          </span>
+        ) : (
+          hasAction && (
+            <span aria-hidden {...stylex.props(rowStyles.actionColumn)} />
+          )
+        )}
+      </span>{" "}
+      {detail != null && (
+        <span {...stylex.props(rowStyles.detail, type.uiXs, vocab.truncate)}>
+          {detail}
+        </span>
+      )}
+    </span>
+  );
+}
+
+export function NavRow({
+  active,
+  icon,
+  expanded,
+  note,
+  detail,
+  trailing,
+  toggle,
+  action,
+  indent = "none",
+  tone = "row",
+  preview: details,
+  className,
+  children,
+  type: buttonType = "button",
+  ...props
+}: NavRowProps) {
+  const track = useHoverTrackItem();
+  const text = typeof children === "string" ? children : undefined;
+  const descriptionId = useId();
+  const description = details && navDescription(details);
+  const preview = description ? details : undefined;
+  const labelRef = useRef<HTMLSpanElement>(null);
+  const tooltipActions = useRef<TooltipActions>(null);
+  const clipped = useClampedText(labelRef, text);
+  useLayoutEffect(() => {
+    if (
+      !preview &&
+      !clipped &&
+      labelRef.current
+        ?.closest('[data-slot="nav-row"]')
+        ?.matches(":hover, :focus-visible")
+    ) {
+      tooltipActions.current?.close();
+    }
+  }, [preview, clipped, text]);
+  const stacked = Boolean(detail);
+  const wrapped = Boolean(action || toggle);
+  const skin = stylex.props(
+    rowStyles.base,
+    type.uiMd,
+    stacked && rowStyles.stacked,
+    indent === "nested" && rowStyles.nested,
+    tone === "faint" && rowStyles.faint,
+    tone === "failed" && rowStyles.failed,
+    track ? rowStyles.tracked : null,
+    !wrapped && actionVisibility.host,
+  );
+  const button = (
+    <ButtonPrimitive
+      data-focus-inset=""
+      aria-expanded={expanded}
+      {...props}
+      aria-describedby={
+        description
+          ? [props["aria-describedby"], descriptionId].filter(Boolean).join(" ")
+          : props["aria-describedby"]
+      }
+      type={buttonType}
+      data-active={active ? "" : undefined}
+      onPointerEnter={(event) => {
+        props.onPointerEnter?.(event);
+        track?.onPointerEnter();
+      }}
+      data-slot="nav-row"
+      className={clsx(skin.className, className)}
+    >
+      {track?.hovered && <ItemHighlight layoutId={track.layoutId} />}
+      {icon && (
+        <RowGlyph
+          icon={icon}
+          expanded={expanded}
+          displaced={Boolean(toggle)}
+          stacked={stacked}
+        />
+      )}
+      <RowLabel
+        labelRef={labelRef}
+        clipped={clipped}
+        note={note}
+        trailing={trailing}
+        hasAction={Boolean(action)}
+        detail={detail}
+      >
+        {children}
+      </RowLabel>
+      {description && (
+        <span hidden id={descriptionId}>
+          {description}
+        </span>
+      )}
+    </ButtonPrimitive>
+  );
+  const row =
+    preview || text !== undefined ? (
+      <Tooltip
+        canOpen={() => {
+          if (preview) return true;
+          const label = labelRef.current;
+          return label !== null && label.scrollWidth > label.clientWidth;
+        }}
+        actionsRef={tooltipActions}
+        delay={500}
+      >
+        {button}
+        <Tooltip.Content
+          placement={preview ? "right start" : "right"}
+          offset={8}
+        >
+          {preview ? (
+            <NavPreview title={text} preview={preview} />
+          ) : (
+            <span aria-hidden dir="auto">
+              {text}
+            </span>
+          )}
+        </Tooltip.Content>
+      </Tooltip>
+    ) : (
+      button
+    );
+
+  if (!wrapped) return row;
+
+  return (
+    <div {...stylex.props(rowStyles.host, actionVisibility.host)}>
+      {toggle && (
+        <span
+          data-reveal="hover"
+          {...stylex.props(rowStyles.leadingActionSlot, ON_APPROACH)}
+        >
+          <NavToggleButton toggle={toggle} />
+        </span>
+      )}
+      {row}
+      {action && (
+        <span
+          data-reveal="hover"
+          {...stylex.props(rowStyles.actionSlot, navControls.slot, ON_APPROACH)}
+        >
+          {isValidElement(action) ? (
+            action
+          ) : (
+            <NavActionButton action={action} />
+          )}
+        </span>
+      )}
+    </div>
+  );
+}
