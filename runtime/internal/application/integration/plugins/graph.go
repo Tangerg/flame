@@ -28,6 +28,8 @@ type Graph struct {
 
 func (g *Graph) Installation() plugin.Snapshot { return g.root }
 
+func (g *Graph) Title() string { return g.root.Selected.Label().Title }
+
 func (g *Graph) Unit() frame.UnitRef { return backendUnitRef(g.root) }
 
 // Collaborators are the plugins of the other backends that the Graph reaches.

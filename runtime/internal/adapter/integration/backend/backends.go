@@ -66,15 +66,15 @@ type Backends struct {
 	watchers sync.WaitGroup
 }
 
-// entry outlives what its backend runs, so that a new attempt can wait until
-// the last one has left the slot.
 type entry struct {
 	id identity.InstallationID
-	// attempt is the last one, which can have ended. A live instance and a
-	// failure both stem from it.
-	attempt *attempt
+	// A failed start or process leaves its graph for the next catalog change.
+	// Withdrawing the backend releases the graph and everything it ran with.
+	graph   *plugins.Graph
+	pending *attempt
 	live    *instance
-	failed  bool
+	// The next start waits for cleanup even after withdrawal.
+	settled <-chan struct{}
 	// answers are the client reads that find their source here. An ended
 	// instance keeps them: a call starts its successor.
 	answers []invalidation.Resource
@@ -82,30 +82,26 @@ type entry struct {
 	refused bool
 }
 
-func (e *entry) starting() bool { return e.attempt != nil && !e.attempt.over }
-
 func (e *entry) state() plugins.BackendState {
 	switch {
+	case e.pending != nil:
+		return plugins.BackendStarting
 	case e.live != nil:
 		return plugins.BackendRunning
-	case e.starting():
-		return plugins.BackendStarting
-	case e.failed:
+	case e.graph != nil:
 		return plugins.BackendFailed
 	default:
 		return plugins.BackendIdle
 	}
 }
 
-// withdrawLocked ends the running attempt and returns the live instance, which
-// the caller retires outside the lock.
+// The caller retires the withdrawn instance outside the lock.
 func (e *entry) withdrawLocked() *instance {
-	if e.starting() {
-		e.attempt.over = true
-		e.attempt.cancel()
+	if e.pending != nil {
+		e.pending.cancel()
 	}
 	live := e.live
-	e.live, e.failed = nil, false
+	e.graph, e.pending, e.live = nil, nil, nil
 	return live
 }
 
@@ -170,7 +166,7 @@ func (b *Backends) Pending(releases []plugin.Dependency) error {
 			continue
 		}
 		if state := current.state(); state == plugins.BackendStarting || state == plugins.BackendFailed {
-			return plugin.NotRunning(current.attempt.title(), nil)
+			return plugin.NotRunning(current.graph.Title(), nil)
 		}
 	}
 	return nil
@@ -211,7 +207,7 @@ func (b *Backends) followHeld(ctx context.Context) (plugins.Graphs, error) {
 		if current.state() == plugins.BackendIdle {
 			continue
 		}
-		if graph, err := graphs.Backend(id); err == nil && graph.Equal(current.attempt.graph) {
+		if graph, err := graphs.Backend(id); err == nil && graph.Equal(current.graph) {
 			continue
 		}
 		outdated = append(outdated, current.withdrawLocked())
@@ -241,8 +237,8 @@ func (b *Backends) joinHeld(graphs plugins.Graphs, id identity.InstallationID) (
 	switch {
 	case current.live != nil:
 		return current.live, nil, nil
-	case current.starting():
-		return nil, current.attempt, nil
+	case current.pending != nil:
+		return nil, current.pending, nil
 	default:
 		return nil, b.beginLocked(current, graph), nil
 	}
@@ -318,7 +314,7 @@ func (b *Backends) await(ctx context.Context, id identity.InstallationID) (*inst
 			return joined.live, nil
 		}
 		if !errors.Is(joined.err, errReplaced) {
-			return nil, plugin.NotRunning(joined.title(), joined.err)
+			return nil, plugin.NotRunning(joined.graph.Title(), joined.err)
 		}
 	}
 }

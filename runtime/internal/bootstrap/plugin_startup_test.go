@@ -61,6 +61,10 @@ func TestEnabledPluginCannotBlockRuntimeManagementAfterRestart(t *testing.T) {
 				t.Fatalf("plugin management became unavailable: %+v", page.Data)
 			}
 			restarted.awaitTools(healthy, onlyTool("ping"))
+			restarted.must(delivery.BackendsRestart, protocol.RestartBackendRequest{InstallationID: blocked}, fixtureCommandKey("restart"))
+			waitStartupSignal(t, settled, "replaced connection retirement")
+			waitStartupSignal(t, entered, "replacement connection")
+			restarted.awaitBackend(blocked, protocol.BackendStarting)
 			cancel()
 			restarted.must(delivery.PluginsSetEnablement, restarted.enablement(blocked, false), fixtureCommandKey("disable"))
 			waitStartupSignal(t, settled, "disabled connection retirement")
