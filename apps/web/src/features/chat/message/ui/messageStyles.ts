@@ -47,7 +47,7 @@ export const messageStyles = stylex.create({
       "::before": {
         content: '""',
         position: "sticky",
-        insetBlockStart: `var(--transcript-fade, ${space.s4})`,
+        insetBlockStart: `var(--reading-fade, ${space.s4})`,
         inlineSize: 2,
         pointerEvents: "none",
         blockSize: "var(--control-height-sm)",

@@ -218,7 +218,7 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
     if (edges) {
       const overlap =
         jumpRect && edgesBottom !== undefined ? Math.max(0, edgesBottom - jumpRect.top) : 0;
-      edges.style.setProperty("--transcript-jump-overlap", `${overlap}px`);
+      edges.style.setProperty("--reading-end-overlap", `${overlap}px`);
     }
     if (!notificationLayer) return;
     const insets = notificationInsets(

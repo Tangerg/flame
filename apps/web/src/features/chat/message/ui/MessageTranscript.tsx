@@ -317,7 +317,6 @@ export function MessageTranscript({
             header={header}
             footer={footer}
             renderAll={renderAll}
-            trackScrollEdges
             initialEndLayoutReady={initialEndLayoutReady}
             initialPlace={initialPlace}
             maintainScrollAtEndThreshold={maintainScrollAtEndThreshold}

@@ -15,6 +15,7 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import { LegendList } from "@legendapp/list/react";
+import { clsx } from "clsx";
 import { useContentVisible } from "./content-visibility";
 import { isImeKey } from "./keyboard";
 import {
@@ -191,9 +192,9 @@ function useInitialEndPlacement({
   };
 }
 
-function useScrollEdges(list: ReadingListHandle | null, tracked: boolean) {
+function useScrollEdges(list: ReadingListHandle | null, visible: boolean) {
   useLayoutEffect(() => {
-    if (!list || !tracked) return;
+    if (!list || !visible) return;
     const viewport = list.getScrollableNode();
     if (!viewport) return;
     const publishEdges = () => {
@@ -232,7 +233,7 @@ function useScrollEdges(list: ReadingListHandle | null, tracked: boolean) {
       viewport.removeAttribute("data-scroll-before");
       viewport.removeAttribute("data-scroll-after");
     };
-  }, [list, tracked]);
+  }, [list, visible]);
 }
 
 function focusedControlBounds(
@@ -553,7 +554,6 @@ export function ReadingList<T>({
   ref,
   style,
   renderAll = false,
-  trackScrollEdges = false,
   maintainScrollAtEndThreshold,
   initialEndLayoutReady,
   initialPlace,
@@ -574,7 +574,6 @@ export function ReadingList<T>({
   ref?: Ref<ReadingListHandle>;
   style?: CSSProperties;
   renderAll?: boolean;
-  trackScrollEdges?: boolean;
   maintainScrollAtEndThreshold?: number;
   initialEndLayoutReady?: boolean;
   // Where the reader left these rows. Without it the list opens at its end.
@@ -632,7 +631,7 @@ export function ReadingList<T>({
   });
   const waitingForInitialEnd = initialEnd.waiting;
   const releaseInitialEnd = initialEnd.release;
-  useScrollEdges(list, trackScrollEdges && visible);
+  useScrollEdges(list, visible);
   useEndHeldThroughLayout(list);
   const foldingRows = useRef<ResizeObserver | null>(null);
   const measureRow = useCallback((row: HTMLElement | null) => {
@@ -965,7 +964,7 @@ export function ReadingList<T>({
           if (isReaderKey(event, event.currentTarget)) stay();
           readerKeyDown(event, currentList.current);
         }}
-        className={className}
+        className={clsx("reading-viewport", className)}
         contentContainerClassName="reading-list-content"
         data={data}
         extraData={renderItem}

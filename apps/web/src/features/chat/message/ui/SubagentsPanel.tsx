@@ -360,7 +360,6 @@ function SubagentPage({
       )}
     >
       <MessageTranscript
-        className="transcript-edges"
         initialEndLayoutReady
         maintainScrollAtEndThreshold={0}
         onFollowChange={follow}

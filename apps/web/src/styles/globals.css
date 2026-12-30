@@ -336,26 +336,6 @@ body,
   initial-value: transparent;
 }
 
-/* Scroll edges and the jump button change these; inherited, each change would restyle every
-   transcript row. Untyped for the same WebKit zoom reason as below. */
-@property --transcript-jump-overlap {
-  syntax: "*";
-  inherits: false;
-  initial-value: 0px;
-}
-
-@property --transcript-fade-start {
-  syntax: "*";
-  inherits: false;
-  initial-value: 0px;
-}
-
-@property --transcript-fade-end {
-  syntax: "*";
-  inherits: false;
-  initial-value: 0px;
-}
-
 /* Resolve these expressions at the consumer; typed lengths compound native WebKit page zoom. */
 @property --notification-composer-clearance {
   syntax: "*";
@@ -746,38 +726,6 @@ body,
   overscroll-behavior: contain;
 }
 
-.transcript-edges {
-  --transcript-fade: 24px;
-  --transcript-fade-start: 0px;
-  --transcript-fade-end: 0px;
-  /* Keep keyboard focus clear of the button without masking the rows beside it. */
-  scroll-padding-block: var(--transcript-fade)
-    calc(var(--transcript-fade) + var(--transcript-jump-overlap, 0px));
-}
-
-.transcript-edges[data-scroll-before] {
-  --transcript-fade-start: var(--transcript-fade);
-}
-
-.transcript-edges[data-scroll-after] {
-  --transcript-fade-end: max(var(--transcript-fade), var(--transcript-jump-overlap, 0px));
-}
-
-.transcript-edges:is([data-scroll-before], [data-scroll-after]) {
-  mask-image: linear-gradient(
-    to bottom,
-    transparent,
-    #000 var(--transcript-fade-start),
-    #000 calc(100% - var(--transcript-fade-end)),
-    transparent 100%
-  );
-}
-
-[data-slot="reading-list"]:has(> .transcript-edges) {
-  position: relative;
-}
-
-[data-slot="reading-list"]:has(> .transcript-edges) > .transcript-edges:focus-visible,
 [data-transcript-message-id] [data-reading-focus="passage"]:focus-visible,
 .agent-settings-layer
   [data-slot="workspace-view-body"]:has([data-slot="settings-frame"]):focus-visible,
@@ -791,7 +739,6 @@ body,
 }
 
 /* Keep the cue outside the scroller and clear of controls that hang into the gutter. */
-[data-slot="reading-list"]:has(> .transcript-edges:focus-visible)::after,
 .agent-settings-layer
   [data-slot="workspace-view-body"]:focus-visible
   [data-slot="settings-frame"]::before,

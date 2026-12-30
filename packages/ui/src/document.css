@@ -190,8 +190,9 @@
 /* Component focus styles can replace the document's default outline. */
 @layer base {
   :focus-visible:not([data-chrome-focus]):not([contenteditable]),
-  [data-chrome-focus][aria-invalid="true"]:focus-visible:not([contenteditable]),
-  [data-slot="reading-list"]:has(> .reading-focus-edge:focus-visible) {
+  [data-chrome-focus][aria-invalid="true"]:focus-visible:not(
+      [contenteditable]
+    ) {
     outline: var(--focus-ring);
     outline-offset: var(--focus-outline-offset, var(--ring-offset-width));
   }
@@ -202,8 +203,7 @@
   }
   :is([data-focus-inset]:focus-visible, [data-focus-inset] :focus-visible):not(
       [data-chrome-focus]
-    ):not([contenteditable]):not([data-focus-outset]),
-  [data-slot="reading-list"]:has(> .reading-focus-edge:focus-visible) {
+    ):not([contenteditable]):not([data-focus-outset]) {
     outline-offset: var(--focus-outline-offset, var(--focus-inset-offset));
   }
   [data-focus-proxy]:is(:focus-visible, :has(:focus-visible)) {
@@ -223,12 +223,66 @@
   }
 }
 
-/* Keep the inset perimeter outside Legend's measured viewport. */
-[data-slot="reading-list"]:has(> .reading-focus-edge) {
-  padding: var(--focus-inset-edge);
+/* What scrolls out of a reading list fades. Scroll edges and a button over the end change
+   these; inherited, each change would restyle every row. Untyped, because typed lengths
+   compound native WebKit page zoom. */
+@property --reading-fade-start {
+  syntax: "*";
+  inherits: false;
+  initial-value: 0px;
 }
-[data-slot="reading-list"] > .reading-focus-edge:focus-visible {
+@property --reading-fade-end {
+  syntax: "*";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --reading-end-overlap {
+  syntax: "*";
+  inherits: false;
+  initial-value: 0px;
+}
+.reading-viewport {
+  --reading-fade: 24px;
+  /* Keyboard focus stays clear of the button without masking the rows beside it. */
+  scroll-padding-block: var(--reading-fade)
+    calc(var(--reading-fade) + var(--reading-end-overlap, 0px));
+}
+.reading-viewport[data-scroll-before] {
+  --reading-fade-start: var(--reading-fade);
+}
+.reading-viewport[data-scroll-after] {
+  --reading-fade-end: max(var(--reading-fade), var(--reading-end-overlap, 0px));
+}
+.reading-viewport:is([data-scroll-before], [data-scroll-after]) {
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    #000 var(--reading-fade-start),
+    #000 calc(100% - var(--reading-fade-end)),
+    transparent 100%
+  );
+}
+/* A ring around the whole list would outshout what is in it. The cue stands outside the
+   scroller, clear of controls that hang into the gutter. */
+.reading-viewport:focus-visible {
   outline: none;
+}
+[data-slot="reading-list"] {
+  position: relative;
+}
+[data-slot="reading-list"]:has(> .reading-viewport:focus-visible)::after {
+  content: "";
+  position: absolute;
+  inset-block-start: calc(var(--spacing) * 4);
+  inset-inline-start: var(--focus-inset-edge);
+  block-size: var(--control-height-sm);
+  border-inline-start: 2px solid var(--color-control-edge);
+  border-radius: var(--shape-pill);
+  pointer-events: none;
+
+  @media (forced-colors: active) {
+    border-inline-start-color: Highlight;
+  }
 }
 
 /* The split library styles its pane element itself, so the slide is set from here. A drag and

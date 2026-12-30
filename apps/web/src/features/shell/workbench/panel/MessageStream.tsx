@@ -81,7 +81,7 @@ export function MessageStream({ rows, ctx, sessionId, historyId, hasEarlier }: P
 
   return (
     <MessageTranscript
-      className="msg-scroll-viewport transcript-edges"
+      className="msg-scroll-viewport"
       rows={rows}
       renderAll={renderAll}
       // Let the gap below the final reply scroll away with the reply.
