@@ -70,7 +70,8 @@ byte count, including zero for an empty file. Creation is exclusive. A
 replacement rechecks the selected version immediately before rename and
 requires a new selection if the destination changed.
 
-Cancellation, main-frame navigation, shutdown or failure discards staged
-bytes. Publication and cleanup both verify the identity of the staged file
-so a replacement at the same path is left untouched. A cleanup failure
-stays visible and blocks the next export until the staging file is removed.
+Cancellation, main-frame navigation, shutdown or failure revokes the handle
+immediately. Publication and cleanup both verify the identity of the staged
+file so a replacement at the same path is left untouched. If cleanup fails,
+the next save must finish it before opening a new picker. While the file
+remains inaccessible, the caller receives the cleanup error.

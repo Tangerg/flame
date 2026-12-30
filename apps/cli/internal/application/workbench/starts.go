@@ -67,6 +67,8 @@ func (q *Queue) BeginDispatch(key string) (authoring.Prompt, bool) {
 // ReleasePreparation is for work that was cut off before it could tell what
 // became of its prompt.
 func (q *Queue) ReleasePreparation(key string) {
+	q.store.writer.Lock()
+	defer q.store.writer.Unlock()
 	q.store.mu.Lock()
 	defer q.store.mu.Unlock()
 	if waiting := q.store.queues.rows[key]; q.ahead(waiting) == 1 {

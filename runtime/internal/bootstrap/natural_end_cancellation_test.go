@@ -7,6 +7,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	"github.com/Tangerg/scope/core/chat"
@@ -14,7 +15,7 @@ import (
 )
 
 func TestStopDuringTheNaturalEndReportsHowTheRunEnded(t *testing.T) {
-	if !runSQLiteFixture(t) {
+	if !disttest.RunSQLiteFixture(t, lifecycleWaitBudget(t)) {
 		return
 	}
 	completing, commit := make(chan struct{}), make(chan struct{})

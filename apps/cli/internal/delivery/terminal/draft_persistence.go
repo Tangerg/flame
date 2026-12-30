@@ -1,193 +1,107 @@
 package terminal
 
 import (
-	"errors"
-	"sync"
+	"context"
+	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
+	"github.com/Tangerg/oolong/ui/core/program"
 )
 
-var errDraftPersistenceClosed = errors.New("draft persistence is closed")
+const draftPersistenceDelay = 150 * time.Millisecond
 
-type draftRevision uint64
-
-type draftSnapshot struct {
-	revision  draftRevision
-	sessionID string
-	draft     workbench.Draft
+// The editor owns the latest edit. Only the snapshot being written leaves
+// the UI goroutine, even when more edits arrive during a slow write.
+type draftAutosave struct {
+	stopDelay func()
+	writing   *program.Task
+	due       bool
 }
 
-type draftPersistenceResult struct {
-	revision draftRevision
-	err      error
-}
-
-type draftPersistence struct {
-	writeDraft func(string, workbench.Draft) error
-	notify     func(draftPersistenceResult)
-
-	commandMu sync.Mutex
-	mu        sync.Mutex
-	pending   *draftSnapshot
-	revision  draftRevision
-	closed    bool
-	wake      chan struct{}
-	commit    chan draftCommit
-	shutdown  chan chan error
-	done      chan struct{}
-}
-
-type draftCommit struct {
-	revision draftRevision
-	apply    func() error
-	done     chan error
-}
-
-func newDraftPersistence(writeDraft func(string, workbench.Draft) error, notify func(draftPersistenceResult)) *draftPersistence {
-	persistence := &draftPersistence{
-		writeDraft: writeDraft,
-		notify:     notify,
-		wake:       make(chan struct{}, 1),
-		commit:     make(chan draftCommit),
-		shutdown:   make(chan chan error),
-		done:       make(chan struct{}),
+func (d *draftAutosave) cancelPending() {
+	if d.stopDelay != nil {
+		d.stopDelay()
+		d.stopDelay = nil
 	}
-	go persistence.run()
-	return persistence
+	d.due = false
 }
 
-func (d *draftPersistence) Schedule(sessionID string, draft workbench.Draft) error {
-	if sessionID == "" {
-		return nil
+func (c *promptComposer) scheduleDraftPersistence() {
+	d := &c.drafts
+	d.cancelPending()
+	d.stopDelay = c.after(draftPersistenceDelay, func() {
+		d.stopDelay = nil
+		d.due = true
+		c.autosave()
+	})
+}
+
+func (c *promptComposer) autosave() {
+	d := &c.drafts
+	if d.writing != nil || !d.due {
+		return
 	}
-	d.mu.Lock()
-	revision, err := d.advanceLocked()
+	d.due = false
+	draft, err := c.unsentDraft()
 	if err != nil {
-		d.mu.Unlock()
+		c.report(workbenchDraft, err)
+		return
+	}
+	store, id := c.workbench, c.session.Info.ID
+	var task *program.Task
+	task, err = c.scope.Start(program.Work[struct{}]{
+		Run: func(ctx context.Context) (struct{}, error) {
+			if err := ctx.Err(); err != nil {
+				return struct{}{}, err
+			}
+			return struct{}{}, store.SaveDraft(id, draft)
+		},
+		Apply: func(_ struct{}, err error) {
+			if d.writing != task {
+				return
+			}
+			d.writing = nil
+			c.report(workbenchDraft, err)
+			c.autosave()
+		},
+		Discard: discardTaskResult[struct{}],
+	})
+	if err != nil {
+		c.report(workbenchDraft, err)
+		return
+	}
+	d.writing = task
+}
+
+// A draft-consuming change must follow the in-flight write. Done closes
+// before UI delivery, so joining the write here never waits on this frame.
+func (c *promptComposer) commitAuthoring(apply func() error) error {
+	d := &c.drafts
+	if d.writing != nil {
+		<-d.writing.Done()
+		d.writing = nil
+	}
+	if err := apply(); err != nil {
+		c.autosave()
 		return err
 	}
-	snapshot := draftSnapshot{revision: revision, sessionID: sessionID, draft: draft}
-	d.pending = &snapshot
-	d.mu.Unlock()
-	d.signal()
+	d.cancelPending()
 	return nil
 }
 
-// A workbench change that consumes the visible draft must run after any older
-// autosave has finished so that an old snapshot cannot bring the draft back.
-func (d *draftPersistence) Commit(apply func() error) error {
-	d.commandMu.Lock()
-	defer d.commandMu.Unlock()
-	d.mu.Lock()
-	revision, err := d.advanceLocked()
-	d.mu.Unlock()
+func (c *promptComposer) saveCurrentDraft() (workbench.Draft, error) {
+	draft, err := c.unsentDraft()
 	if err != nil {
-		return err
+		c.report(workbenchDraft, err)
+		return workbench.Draft{}, err
 	}
-	request := draftCommit{revision: revision, apply: apply, done: make(chan error, 1)}
-	select {
-	case d.commit <- request:
-		return <-request.done
-	case <-d.done:
-		return errDraftPersistenceClosed
-	}
+	return draft, c.saveDraft(draft)
 }
 
-func (d *draftPersistence) Current(revision draftRevision) bool {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	return !d.closed && revision == d.revision
-}
-
-func (d *draftPersistence) Close() error {
-	d.commandMu.Lock()
-	defer d.commandMu.Unlock()
-	d.mu.Lock()
-	if d.closed {
-		d.mu.Unlock()
-		<-d.done
-		return nil
-	}
-	d.closed = true
-	d.mu.Unlock()
-
-	result := make(chan error, 1)
-	select {
-	case d.shutdown <- result:
-		err := <-result
-		<-d.done
-		return err
-	case <-d.done:
-		return nil
-	}
-}
-
-func (d *draftPersistence) advanceLocked() (draftRevision, error) {
-	if d.closed {
-		return 0, errDraftPersistenceClosed
-	}
-	d.revision++
-	return d.revision, nil
-}
-
-func (d *draftPersistence) takePending() (draftSnapshot, bool) {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	if d.pending == nil {
-		return draftSnapshot{}, false
-	}
-	snapshot := *d.pending
-	d.pending = nil
-	return snapshot, true
-}
-
-func (d *draftPersistence) discardPendingThrough(revision draftRevision) {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	if d.pending != nil && d.pending.revision <= revision {
-		d.pending = nil
-	}
-}
-
-func (d *draftPersistence) signal() {
-	select {
-	case d.wake <- struct{}{}:
-	default:
-	}
-}
-
-func (d *draftPersistence) run() {
-	defer close(d.done)
-	for {
-		select {
-		case <-d.wake:
-			if snapshot, ok := d.takePending(); ok {
-				d.publish(snapshot, d.save(snapshot))
-			}
-		case request := <-d.commit:
-			err := request.apply()
-			if err == nil {
-				d.discardPendingThrough(request.revision)
-			}
-			request.done <- err
-			if snapshot, ok := d.takePending(); ok {
-				d.publish(snapshot, d.save(snapshot))
-			}
-		case result := <-d.shutdown:
-			var err error
-			if snapshot, ok := d.takePending(); ok {
-				err = d.save(snapshot)
-			}
-			result <- err
-			return
-		}
-	}
-}
-
-func (d *draftPersistence) save(snapshot draftSnapshot) error {
-	return d.writeDraft(snapshot.sessionID, snapshot.draft)
-}
-
-func (d *draftPersistence) publish(snapshot draftSnapshot, err error) {
-	d.notify(draftPersistenceResult{revision: snapshot.revision, err: err})
+func (c *promptComposer) saveDraft(draft workbench.Draft) error {
+	err := c.commitAuthoring(func() error {
+		return c.workbench.SaveDraft(c.session.Info.ID, draft)
+	})
+	c.report(workbenchDraft, err)
+	return err
 }

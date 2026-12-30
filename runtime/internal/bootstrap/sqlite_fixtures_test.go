@@ -4,9 +4,6 @@ import (
 	"context"
 	"database/sql/driver"
 	"errors"
-	"os"
-	"os/exec"
-	"regexp"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -102,22 +99,4 @@ func interceptCommit(t *testing.T, home, trigger string, reply func(context.Cont
 		return err
 	}
 	return stores
-}
-
-// runSQLiteFixture runs the test in its own process, because the SQL
-// functions a test registers belong to the whole process.
-func runSQLiteFixture(t *testing.T) bool {
-	t.Helper()
-	const fixture = "FLAME_TEST_SQLITE_FIXTURE"
-	if os.Getenv(fixture) == t.Name() {
-		return true
-	}
-	ctx, cancel := context.WithTimeout(t.Context(), lifecycleWaitBudget(t))
-	defer cancel()
-	child := exec.CommandContext(ctx, os.Args[0], "-test.run=^"+regexp.QuoteMeta(t.Name())+"$", "-test.v")
-	child.Env = append(os.Environ(), fixture+"="+t.Name())
-	if out, err := child.CombinedOutput(); err != nil {
-		t.Fatalf("the SQLite fixture failed: %v\n%s", err, out)
-	}
-	return false
 }

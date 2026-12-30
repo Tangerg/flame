@@ -124,7 +124,7 @@ func (c *promptComposer) editExternally() error {
 	}
 	if err == nil {
 		c.replaceDraft(message.WithText(edited))
-		err = c.persistDraft()
+		_, err = c.saveCurrentDraft()
 	}
 	if err != nil && edited != message.Text {
 		return fmt.Errorf("%w. It is still in %s", err, path)

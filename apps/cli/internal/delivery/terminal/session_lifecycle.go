@@ -126,11 +126,7 @@ func (l *sessionLifecycle) prepareSessionInstallation(snapshot conversation.View
 }
 
 func (l *sessionLifecycle) activateSessionAuthoring(session conversation.Session) (workbench.ActivatedSession, error) {
-	current, err := l.composer.unsentDraft()
-	if err != nil {
-		return workbench.ActivatedSession{}, err
-	}
-	if err := l.composer.saveDraft(current); err != nil {
+	if _, err := l.composer.saveCurrentDraft(); err != nil {
 		return workbench.ActivatedSession{}, fmt.Errorf("save source session draft: %w", err)
 	}
 	activation := workbench.SessionActivation{SessionID: session.ID, WorkspacePath: session.Workspace.Path}
@@ -189,7 +185,6 @@ func (l *sessionLifecycle) install(s sessionInstallation) {
 	l.root.enterSessionHealth()
 	previousTranscript.Close()
 	l.restoreActivity(&previous)
-	l.runs.syncAnimation()
 	l.steering.follow()
 	l.restoreSessionOutbox()
 	if l.session.Workspace != previous.Workspace {

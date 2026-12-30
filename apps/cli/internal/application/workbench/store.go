@@ -14,6 +14,9 @@ import (
 // Store belongs to one terminal. Whatever an operation changes is stored
 // together or not at all.
 type Store struct {
+	// Writers serialize through commit. Readers continue to see the previous
+	// snapshot during I/O and share the lock only with publication.
+	writer  sync.Mutex
 	mu      sync.Mutex
 	storage Storage
 	closed  bool
@@ -79,8 +82,8 @@ func Open(storage Storage) (*Store, error) {
 }
 
 func (s *Store) Close() error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	s.writer.Lock()
+	defer s.writer.Unlock()
 	if s.closed {
 		return nil
 	}
@@ -89,8 +92,8 @@ func (s *Store) Close() error {
 }
 
 func (s *Store) update(edit func(*change) error) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	s.writer.Lock()
+	defer s.writer.Unlock()
 	if s.closed {
 		return errors.New("workbench is closed")
 	}
@@ -103,6 +106,8 @@ func (s *Store) update(edit func(*change) error) error {
 			return err
 		}
 	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	for _, publish := range next.published {
 		publish()
 	}

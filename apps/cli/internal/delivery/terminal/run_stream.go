@@ -18,40 +18,7 @@ import (
 	"github.com/Tangerg/oolong/ui/core/term"
 )
 
-const (
-	animationInterval = 100 * time.Millisecond
-)
-
-type activeDurationClock struct {
-	carried          time.Duration
-	segmentStartedAt time.Time
-}
-
-// Runtime settles active time at segment boundaries. A snapshot can tell us
-// that a segment is running, but not how long it ran before we attached.
-func (r *runs) observeSegment(previous *sessionState, at time.Time) (protocol.Run, error) {
-	active, _ := r.session.ActiveRun()
-	duration, err := conversation.ActiveDuration(active)
-	if err != nil {
-		return protocol.Run{}, err
-	}
-	if previous == nil || !previous.running() || previous.runID() != active.ID || r.execution.clock.carried != duration {
-		r.execution.clock = activeDurationClock{carried: duration, segmentStartedAt: at}
-		r.status.elapsed = ""
-	}
-	return active, nil
-}
-
-func (a *activeDurationClock) elapsed(at time.Time) time.Duration {
-	if a.segmentStartedAt.IsZero() {
-		return 0
-	}
-	current := at.Sub(a.segmentStartedAt)
-	if current < 0 {
-		return a.carried
-	}
-	return a.carried + current
-}
+const animationInterval = 100 * time.Millisecond
 
 type preparedStart struct {
 	target      protocol.StartTarget
@@ -99,7 +66,7 @@ func (r *runs) startQueuedRun(prompt authoring.Prompt) bool {
 	r.session.starting = true
 	r.transcript().echoPrompt(prompt.Message)
 	r.transcript().Follow()
-	r.status.beginRun("starting")
+	r.status.active("starting")
 	return true
 }
 
@@ -109,8 +76,6 @@ func (r *runs) startPreparedRun(prompt authoring.PromptID, prepared preparedStar
 	if err != nil {
 		return err
 	}
-	// Runtime active time starts with the Run.
-	r.execution.clock = activeDurationClock{}
 	if !r.tasks.session(startRunOperation, func(ctx context.Context) (runworkflow.Admission, error) {
 		return runworkflow.Start(ctx, r.runtime, start)
 	}, func(admitted runworkflow.Admission, err error) {
@@ -212,10 +177,8 @@ func (r *runs) withdrawPrompt() {
 	if r.session.starting {
 		r.session.starting = false
 		r.sessions.presentRecorded()
-		r.status.Reset()
 		r.resumeRestored(nil)
 	}
-	r.syncAnimation()
 }
 
 // forgetStart drops a prompt whose Run has been removed since.
@@ -281,19 +244,14 @@ func (r *runs) fail(err error) {
 }
 
 func (r *runs) syncAnimation() {
-	running := r.session.running()
-	switch {
-	case running && r.execution.stopClock == nil:
-		r.execution.stopClock = r.every(animationInterval, func() {
-			r.status.tick(r.execution.clock.elapsed(time.Now()))
-		})
-	case !running && r.execution.stopClock != nil:
-		r.execution.stopClock()
-		r.execution.stopClock = nil
-	}
 	state := term.Progress{}
-	if running {
+	if r.session.running() {
+		if r.execution.stopAnimation == nil {
+			r.execution.stopAnimation = r.every(animationInterval, r.status.spinner.Tick)
+		}
 		state.State = term.ProgressIndeterminate
+	} else {
+		r.stopAnimation()
 	}
 	r.setProgress(state)
 }

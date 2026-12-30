@@ -3714,22 +3714,23 @@ func TestInteractiveReopeningAnActiveReplyDoesNotRestartItsTimer(t *testing.T) {
 	session := open("--workspace", hosted.workspace)
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "check the release\r")
-	// Wait for an animation tick, not the first frame before the clock runs.
-	hasTime := func() bool {
+	status := func(screen *ptytest.Screen) string {
 		t.Helper()
-		screen := waitForVisibleTerminalText(t, session, "Inspecting", "⠸", "f9 live")
 		_, row := terminalLabelCell(t, screen, "f9 live")
-		status, _, _ := strings.Cut(screen.Rows()[row-1], "f9 live")
-		return strings.ContainsAny(status, "0123456789")
+		label, _, _ := strings.Cut(screen.Rows()[row-1], "f9 live")
+		return strings.TrimSpace(label)
 	}
-	if !hasTime() {
-		t.Fatal("no elapsed time on the Run started here")
+	first := status(waitForVisibleTerminalText(t, session, "Inspecting", "f9 live"))
+	if !strings.ContainsAny(first, "0123456789") {
+		t.Fatalf("no elapsed time on the Run started here: %q", first)
 	}
 	id := readPTYSession(t, connection).Info.ID
 	quitInteractiveSession(t, session)
 	session = open("--session", id)
-	if hasTime() {
-		t.Fatal("the new terminal measured an already running reply from attachment")
+	// Let the new terminal animate the reply before checking its clock.
+	reopened := status(waitForVisibleTerminalText(t, session, "Inspecting", "⠸", "f9 live"))
+	if strings.ContainsAny(reopened, "0123456789") {
+		t.Fatalf("the new terminal measured an already running reply from attachment: %q", reopened)
 	}
 	close(resume)
 	view := waitForFinishedRuns(t, connection, id, 1)

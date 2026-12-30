@@ -133,17 +133,11 @@ func (l *sessionLifecycle) beginSessionChange(action string, kind sessionChangeK
 	}
 	l.tasks.operations.Cancel(runtimeStatusOperation)
 	l.sessions.dismissCatalog()
-	baseline, err := l.composer.unsentDraft()
+	baseline, err := l.composer.saveCurrentDraft()
 	if err != nil {
-		warnFailed(l.status, action, err)
-		return false
-	}
-	if err := l.composer.saveDraft(baseline); err != nil {
-		l.report(workbenchDraft, err)
 		warnFailed(l.status, action, fmt.Errorf("the draft cannot be saved: %w", err))
 		return false
 	}
-	l.report(workbenchDraft, nil)
 	// Only user edits may move to the destination. A returned instruction
 	// belongs to the source, even if it arrives while the draft is empty.
 	l.tasks.operations.Cancel(steerReadOperation)

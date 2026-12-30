@@ -10,6 +10,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
@@ -278,7 +279,7 @@ func TestChildRunLimitHoldsThroughAPause(t *testing.T) {
 }
 
 func TestRepeatedChildCommitKeepsOneOutcome(t *testing.T) {
-	if !runSQLiteFixture(t) {
+	if !disttest.RunSQLiteFixture(t, lifecycleWaitBudget(t)) {
 		return
 	}
 	home := t.TempDir()

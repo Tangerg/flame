@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
@@ -111,7 +112,7 @@ func TestStartAcceptanceSurvivesCommitBeforeResponseCrash(t *testing.T) {
 }
 
 func TestStartKeepsItsReceiptWhenTheCallerCancelsAtCommit(t *testing.T) {
-	if !runSQLiteFixture(t) {
+	if !disttest.RunSQLiteFixture(t, lifecycleWaitBudget(t)) {
 		return
 	}
 	home := t.TempDir()

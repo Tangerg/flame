@@ -3,6 +3,7 @@ package main
 import (
 	"crypto/rand"
 	"errors"
+	"fmt"
 	"sync"
 
 	"github.com/Tangerg/flame/apps/desktop/internal/bridge"
@@ -11,13 +12,10 @@ import (
 type exportDestinationPicker interface{ ChooseFileDestination(string) (string, error) }
 
 type exportTransfer struct {
-	mu      sync.Mutex
-	current *exportAttempt
-}
-
-type exportAttempt struct {
-	id   string
-	file *exportFile
+	mu sync.Mutex
+	id string
+	// Revocation is immediate. Cleanup can outlive the handle that owned the file.
+	staged *exportFile
 }
 
 var errUnownedExport = bridge.Reject(bridge.SaveMissing, errors.New("export does not belong to this transfer"))
@@ -29,15 +27,28 @@ func (t *exportTransfer) abort() error {
 }
 
 func (t *exportTransfer) discardLocked() error {
-	var err error
-	if t.current != nil && t.current.file != nil {
-		err = t.current.file.discard()
-		if t.current.file.ownsStagingFile() {
-			return err
-		}
+	t.id = ""
+	if t.staged == nil {
+		return nil
 	}
-	t.current = nil
+	err := t.staged.discard()
+	if !t.staged.ownsStagingFile() {
+		t.staged = nil
+	}
 	return err
+}
+
+func (t *exportTransfer) reserve() (string, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.id != "" {
+		return "", bridge.Reject(bridge.SaveBusy, errors.New("another file export is in progress"))
+	}
+	if err := t.discardLocked(); err != nil {
+		return "", fmt.Errorf("discard previous export: %w", err)
+	}
+	t.id = rand.Text()
+	return t.id, nil
 }
 
 func (t *exportTransfer) begin(name string, size int, picker exportDestinationPicker) (string, error) {
@@ -47,38 +58,31 @@ func (t *exportTransfer) begin(name string, size int, picker exportDestinationPi
 	if size < 0 {
 		return "", bridge.Reject(bridge.InvalidArgs, errors.New("export size cannot be negative"))
 	}
-	t.mu.Lock()
-	if t.current != nil {
-		t.mu.Unlock()
-		return "", bridge.Reject(bridge.SaveBusy, errors.New("another file export is in progress"))
+	id, err := t.reserve()
+	if err != nil {
+		return "", err
 	}
-	attempt := &exportAttempt{id: rand.Text()}
-	t.current = attempt
-	t.mu.Unlock()
 	// Navigation can revoke the originating document while the native picker is open.
 	destination, err := picker.ChooseFileDestination(name)
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if t.current != attempt {
+	if t.id != id {
 		return "", nil
 	}
-	if err != nil || destination == "" {
-		t.current = nil
-		return "", err
+	if err == nil && destination != "" {
+		t.staged, err = prepareExport(destination, size)
 	}
-	attempt.file, err = prepareExport(destination, size)
-	if err != nil {
-		t.current = nil
-		return "", err
+	if t.staged == nil {
+		t.id = ""
 	}
-	return attempt.id, nil
+	return t.id, err
 }
 
 func (t *exportTransfer) stagedFileLocked(id string) *exportFile {
-	if t.current != nil && t.current.id == id {
-		return t.current.file
+	if id == "" || id != t.id {
+		return nil
 	}
-	return nil
+	return t.staged
 }
 
 func (t *exportTransfer) appendChunk(id string, offset int, encoded string) error {

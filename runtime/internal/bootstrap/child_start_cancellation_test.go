@@ -3,12 +3,13 @@ package bootstrap
 import (
 	"testing"
 
+	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 )
 
 func TestRootCancellationWhileChildrenAreStarting(t *testing.T) {
-	if !runSQLiteFixture(t) {
+	if !disttest.RunSQLiteFixture(t, lifecycleWaitBudget(t)) {
 		return
 	}
 
@@ -51,7 +52,7 @@ func TestRootCancellationWhileChildrenAreStarting(t *testing.T) {
 }
 
 func TestListedChildAcceptsCancellationBeforeItsStartReply(t *testing.T) {
-	if !runSQLiteFixture(t) {
+	if !disttest.RunSQLiteFixture(t, lifecycleWaitBudget(t)) {
 		return
 	}
 	home := t.TempDir()

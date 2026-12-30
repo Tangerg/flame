@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
+	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/core/term"
 )
@@ -88,10 +89,10 @@ func (r *runs) releaseObservedOpening() {
 	}
 }
 
-func (r *runs) stopClock() {
-	if r.execution.stopClock != nil {
-		r.execution.stopClock()
-		r.execution.stopClock = nil
+func (r *runs) stopAnimation() {
+	if r.execution.stopAnimation != nil {
+		r.execution.stopAnimation()
+		r.execution.stopAnimation = nil
 	}
 }
 
@@ -151,20 +152,47 @@ func unconfirmedStop(err error) error {
 }
 
 func (r *runs) resumeRestored(previous *sessionState) {
-	switch {
-	case r.session.waiting():
-		r.awaitAnswers()
-	case r.session.running():
-		active, err := r.observeSegment(previous, time.Time{})
-		if err != nil {
-			r.fail(err)
-			return
-		}
-		r.status.active(runActivity(active, statusWorking))
-		r.syncAnimation()
-	case r.session.outcome().Kind != "":
-		r.status.settled()
+	r.status.Reset()
+	if err := r.presentRun(previous, time.Time{}); err != nil {
+		r.fail(err)
 	}
+}
+
+func (r *runs) presentRun(previous *sessionState, observed time.Time) error {
+	r.session.activeSince = time.Time{}
+	active, found := r.session.ActiveRun()
+	switch {
+	case !found:
+		r.settleCurrentRunStatus()
+	case active.Status == protocol.RunStatusWaiting:
+		r.awaitAnswers()
+	default:
+		since, err := activeSince(previous, active, observed)
+		if err != nil {
+			return err
+		}
+		r.session.activeSince = since
+		r.showRunProgress(active)
+	}
+	r.syncAnimation()
+	return nil
+}
+
+// Runtime settles active time at segment boundaries. Replacing the view
+// within a segment preserves its time base, even when we joined too late
+// to know it.
+func activeSince(previous *sessionState, run protocol.Run, observed time.Time) (time.Time, error) {
+	if previous != nil {
+		prior, ok := previous.currentRun()
+		if ok && prior.ID == run.ID && prior.Status == protocol.RunStatusRunning && prior.ActiveMS == run.ActiveMS {
+			return previous.activeSince, nil
+		}
+	}
+	carried, err := conversation.ActiveDuration(run)
+	if err != nil || observed.IsZero() {
+		return time.Time{}, err
+	}
+	return observed.Add(-carried), nil
 }
 
 func runActivity(run protocol.Run, label string) string {

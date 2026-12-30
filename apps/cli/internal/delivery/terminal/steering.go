@@ -49,10 +49,8 @@ func (s *steerDesk) steerRun(instruction string) error {
 		return err
 	}
 	if err := s.composer.saveDraft(source); err != nil {
-		s.report(workbenchDraft, err)
 		return fmt.Errorf("steer blocked: save command draft: %w", err)
 	}
-	s.report(workbenchDraft, nil)
 	if s.tasks.operations.Active(steerRunOperation.forTarget(s.session.Info.ID)) || !s.tasks.sessionSettlement(inputPreparationOperation,
 		func(ctx context.Context) ([]protocol.InputBlock, error) {
 			return s.runtime.CaptureAttachments(ctx, message, retry.Once)
