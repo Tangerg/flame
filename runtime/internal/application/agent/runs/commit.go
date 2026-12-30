@@ -417,10 +417,6 @@ func (e EventCommit) endsRoot() bool {
 	return e.EndsRun() && e.Run.Lineage().IsRoot()
 }
 
-func (e EventCommit) SuspendsRun() bool {
-	return e.Run != nil && e.Run.State() == run.Waiting
-}
-
 func (e EventCommit) ChargesGoal() bool {
 	return e.EndsRun() && !e.Run.GoalIncarnationID().IsZero()
 }

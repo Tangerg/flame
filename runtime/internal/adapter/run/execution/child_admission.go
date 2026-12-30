@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 
 	scoperun "github.com/Tangerg/scope/agent/run"
 )
@@ -17,10 +16,7 @@ func (i *interactionSession) admitProcess(
 		return errors.New("execution: interaction received an invalid process admission")
 	}
 	relation := admission.ProcessID()
-	deployments, err := i.state.boundDeployments()
-	if err != nil {
-		return err
-	}
+	deployments := i.state.deployments
 	if relation.Depth() == 0 {
 		if admission.ProgramRef() != deployments.root.Ref() {
 			return errors.New("execution: interaction root admission changed deployment")
@@ -30,9 +26,6 @@ func (i *interactionSession) admitProcess(
 		}
 		return nil
 	}
-	if !deployments.managedChild(admission.ProgramRef()) {
-		return errors.New("execution: unmanaged child process is outside the Runtime projection contract")
-	}
 	if deployments.interactionChild(admission.ProgramRef()) {
 		return nil
 	}
@@ -40,41 +33,25 @@ func (i *interactionSession) admitProcess(
 }
 
 func (i *interactionSession) admitDelegateChild(ctx context.Context, admission scoperun.ProcessAdmission) error {
-	relation := admission.ProcessID()
-	parentID, _ := relation.Parent()
-	childKey, _ := relation.Key()
-	managed := i.delegateCall(parentID, childKey)
-	if managed == nil {
-		return errors.New("execution: child admission has no durably observed delegate call")
-	}
-	managed.mu.Lock()
-	defer managed.mu.Unlock()
-	if managed.target != admission.ProgramRef() {
+	child := admission.ProcessID()
+	parent, _ := child.Parent()
+	owner := interactionMember(parent)
+	i.state.mu.Lock()
+	call := i.state.bindings.calls[child]
+	runID := i.state.bindings.members[owner]
+	i.state.mu.Unlock()
+	if call == nil || call.launch == nil || call.launch.program != admission.ProgramRef() {
 		return errors.New("execution: child admission differs from its delegate binding")
 	}
-	if managed.admission.Valid() {
-		if !sameManagedAdmission(managed.admission, admission) {
-			return errors.New("execution: repeated child admission changed immutable identity")
-		}
-		return nil
-	}
-	parent, found := i.memberOwner(parentID)
-	if !found {
+	if runID.IsZero() {
 		return errors.New("execution: delegate admission has no owning member")
 	}
-	call, err := i.commitToolStart(ctx, parent.String(), managed.toolStart())
+	admitted, err := i.commitToolStart(ctx, owner.String(), call.start)
 	if err != nil {
 		return fmt.Errorf("execution: commit delegate call start: %w", err)
 	}
-	managed.admission = admission
-	managed.binding = call.Child(relation.String())
+	i.state.mu.Lock()
+	call.launch.binding = admitted.Child(child.String())
+	i.state.mu.Unlock()
 	return nil
-}
-
-func sameManagedAdmission(left, right scoperun.ProcessAdmission) bool {
-	return left.Valid() && right.Valid() && left.ProcessID() == right.ProcessID() &&
-		left.ProgramRef() == right.ProgramRef() &&
-		left.Descriptor().Digest() == right.Descriptor().Digest() &&
-		left.Budget() == right.Budget() &&
-		slices.Equal(left.Capabilities().Values(), right.Capabilities().Values())
 }

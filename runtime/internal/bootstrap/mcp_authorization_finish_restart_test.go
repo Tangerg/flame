@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 	"github.com/Tangerg/flame/sdk/go/mcpconnector"
@@ -27,7 +28,7 @@ func TestMCPAuthorizationDeliversRecordedOutcomeBeforeRetiringItsEpoch(t *testin
 	r.awaitTools(server, onlyTool("record"))
 
 	ownerPath := filepath.Join(cfg.stores.DataDirectory, "plugins", "data", installed.ID, "external-servers.db")
-	owner, err := persistencefixture.OpenExistingSQL(ownerPath)
+	owner, err := disttest.OpenExistingSQLite(ownerPath)
 	if err != nil {
 		t.Fatal(err)
 	}

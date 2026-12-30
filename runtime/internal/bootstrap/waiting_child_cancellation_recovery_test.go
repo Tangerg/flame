@@ -94,7 +94,7 @@ func startWaitingChild(t *testing.T, ctx context.Context, api *protocolFixture, 
 }
 
 func TestCommittedChildStopSurvivesThePreparationDeadline(t *testing.T) {
-	if !runCancellationFixture(t) {
+	if !runSQLiteFixture(t) {
 		return
 	}
 	home := t.TempDir()
@@ -188,7 +188,7 @@ func TestWaitingChildCancellationRecoveryHelper(t *testing.T) {
 	}
 	if afterRelease {
 		if cut == waitingChildRetirementRefused {
-			questionCrashDatabase(t, home, `CREATE TRIGGER waiting_child_cancel_retirement BEFORE DELETE ON accepted_continuations
+			execRuntimeSQL(t, home, `CREATE TRIGGER waiting_child_cancel_retirement BEFORE DELETE ON accepted_continuations
 				WHEN OLD.canceled_run_id IS NOT NULL
 				BEGIN SELECT RAISE(ABORT, 'test refused cancellation retirement'); END`)
 		}
@@ -209,7 +209,7 @@ func TestWaitingChildCancellationRecoveryHelper(t *testing.T) {
 		}
 		os.Exit(commandCrashExit)
 	}
-	questionCrashDatabase(t, home, fmt.Sprintf(`CREATE TRIGGER waiting_child_cancel_crash BEFORE INSERT ON execution_log
+	execRuntimeSQL(t, home, fmt.Sprintf(`CREATE TRIGGER waiting_child_cancel_crash BEFORE INSERT ON execution_log
 		WHEN EXISTS (SELECT 1 FROM runs WHERE run_id = '%s' AND outcome = 'canceled')
 		BEGIN SELECT test_crash_waiting_child_cancel(
 			(`+selectScopeLog+earlierEntries+`), (SELECT active_segment_id FROM runs WHERE run_id = '%s')
@@ -240,7 +240,7 @@ func testReleasedChildCancellation(t *testing.T, cut string) {
 		t.Fatal(err)
 	}
 	if cut == waitingChildRetirementRefused {
-		questionCrashDatabase(t, home, "DROP TRIGGER waiting_child_cancel_retirement")
+		execRuntimeSQL(t, home, "DROP TRIGGER waiting_child_cancel_retirement")
 	}
 	_, api, stores := openProtocolRuntime(t, singleWaitingChildModel(nil, nil))
 	runtimeCtx := t.Context()
@@ -270,7 +270,7 @@ func testWaitingChildCancellationRecovery(t *testing.T, cut string) {
 	t.Setenv("FLAME_HOME", home)
 	path := filepath.Join(t.TempDir(), "waiting-child-cancellation.json")
 	requireCrash(t, "TestWaitingChildCancellationRecoveryHelper", waitingChildCutEnv+"="+cut, waitingChildMarkerEnv+"="+path)
-	questionCrashDatabase(t, home, "DROP TRIGGER waiting_child_cancel_crash")
+	execRuntimeSQL(t, home, "DROP TRIGGER waiting_child_cancel_crash")
 	data, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)

@@ -11,6 +11,15 @@ import (
 	"github.com/Tangerg/scope/core/chat"
 )
 
+func (e *Effects) applyEvents(ctx context.Context, events []runs.EventCommit) error {
+	for _, commit := range events {
+		if err := e.applyCommit(ctx, commit); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (e *Effects) applyCommit(ctx context.Context, commit runs.EventCommit) error {
 	if receipt, ok := commit.ResultReceipt(); ok {
 		applied, err := e.runState.ResultPublicationCommitted(ctx, commit.SessionID, commit.RunID, commit.SegmentID, receipt)

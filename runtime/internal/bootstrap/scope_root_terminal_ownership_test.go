@@ -49,7 +49,7 @@ func TestScopeRootCancellationTransactionCrashHelper(t *testing.T) {
 	if err := os.WriteFile(path, encoded, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	questionCrashDatabase(t, home, fmt.Sprintf(`CREATE TRIGGER crash_scope_cancel_projection BEFORE UPDATE OF ending ON runs
+	execRuntimeSQL(t, home, fmt.Sprintf(`CREATE TRIGGER crash_scope_cancel_projection BEFORE UPDATE OF ending ON runs
 		WHEN NEW.run_id = '%s' AND NEW.outcome = 'canceled'
 		BEGIN SELECT test_exit_during_cancel_run_projection(
 			(`+selectRunScopeLog+`)
@@ -92,7 +92,7 @@ func TestInterruptedRootCancellationReportsTheLostRun(t *testing.T) {
 	if err := db.Close(); err != nil {
 		t.Fatal(err)
 	}
-	questionCrashDatabase(t, home, "DROP TRIGGER crash_scope_cancel_projection")
+	execRuntimeSQL(t, home, "DROP TRIGGER crash_scope_cancel_projection")
 
 	var calls atomic.Int32
 	reply := newReplyStub("only a new Run can dispatch after recovery")

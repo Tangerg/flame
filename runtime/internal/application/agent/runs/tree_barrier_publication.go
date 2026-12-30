@@ -1,58 +1,53 @@
 package runs
 
 import (
-	"context"
 	"fmt"
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 )
 
-// All active members park in one transaction, in the same postorder as
-// their continuations. The root owns the receipt for the whole tree.
+// A TreeBoundary contains all active members in postorder. The root's
+// receipt proves the entire pause or termination committed.
+type TreeBoundary []EventCommit
+
+func (b TreeBoundary) Root() EventCommit {
+	return b[len(b)-1]
+}
+
 type TreeBarrierCommit struct {
 	Pending    Pending
 	Checkpoint ExecutorCheckpoint
-	Events     []EventCommit
+	Events     TreeBoundary
 }
 
-func (t TreeBarrierCommit) Root() EventCommit {
-	return t.Events[len(t.Events)-1]
-}
-
-func (t treePublisher) publishTreeBarrier(
-	ctx context.Context,
-	routes *executorRoutes,
-	barrier TreeInterrupted,
-	boundaryAt time.Time,
-) error {
+func (s *segmentPump) publishTreeBarrier(barrier TreeInterrupted) error {
+	routes := s.routes
+	pub := &s.segments.publications
 	routes.mu.Lock()
 	defer routes.mu.Unlock()
-	if t.owner.canceling() {
+	if s.owner.canceling() {
 		return nil
 	}
-	commit, err := t.reduceTreeBarrier(routes, barrier, boundaryAt)
+	commit, err := s.reduceTreeBarrier(barrier, pub.nowUTC())
 	if err != nil {
 		return err
 	}
-	t.rootSpec.admission.BeginSettlement()
-	if err := t.publications.barriers.CommitTreeBarrier(ctx, commit); err != nil {
+	s.spec.admission.BeginSettlement()
+	if err := pub.barriers.CommitTreeBarrier(s.ownerCtx, commit); err != nil {
 		return fmt.Errorf("runs: commit tree interrupt barrier: %w", err)
 	}
 	for _, parked := range commit.Events {
 		routes.byRunID[parked.RunID].settle(parked.Run)
-		t.publications.previews.discard(t.rootSpec.SessionID, parked.RunID)
-		t.publications.publishWaitingMoved(t.rootSpec.SessionID, parked.RunID)
+		pub.previews.discard(s.spec.SessionID, parked.RunID)
+		pub.publishWaitingMoved(s.spec.SessionID, parked.RunID)
 	}
 	return nil
 }
 
-func (t treePublisher) reduceTreeBarrier(
-	routes *executorRoutes,
-	barrier TreeInterrupted,
-	boundaryAt time.Time,
-) (TreeBarrierCommit, error) {
-	if err := barrier.checkpoint.ValidateOwnership(routes.root.memberID, t.rootSpec.SessionID); err != nil {
+func (s *segmentPump) reduceTreeBarrier(barrier TreeInterrupted, boundaryAt time.Time) (TreeBarrierCommit, error) {
+	routes := s.routes
+	if err := barrier.checkpoint.ValidateOwnership(routes.root.memberID, s.spec.SessionID); err != nil {
 		return TreeBarrierCommit{}, fmt.Errorf("executor tree interrupt checkpoint ownership: %w", err)
 	}
 	interruptionsByMemberID, err := activeInterruptionsByMemberID(routes, barrier.interruptions)
@@ -67,10 +62,10 @@ func (t treePublisher) reduceTreeBarrier(
 	commit := TreeBarrierCommit{
 		Checkpoint: barrier.checkpoint,
 		Pending: Pending{
-			ExecutorID: t.rootSpec.ExecutorID, CreatedAt: boundaryAt,
+			ExecutorID: s.spec.ExecutorID, CreatedAt: boundaryAt,
 			Continuations: make([]Continuation, 0, len(activeRoutes)),
 		},
-		Events: make([]EventCommit, 0, len(activeRoutes)),
+		Events: make(TreeBoundary, 0, len(activeRoutes)),
 	}
 	waiting := make([]run.Run, 0, len(activeRoutes))
 	for _, route := range activeRoutes {
@@ -80,7 +75,7 @@ func (t treePublisher) reduceTreeBarrier(
 		if err != nil {
 			return TreeBarrierCommit{}, fmt.Errorf("park run %q: %w", route.runID, err)
 		}
-		if err := parked.validateRoute(route, t.rootSpec.SessionID); err != nil {
+		if err := parked.validateRoute(route, s.spec.SessionID); err != nil {
 			return TreeBarrierCommit{}, err
 		}
 		if route == routes.root {

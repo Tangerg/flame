@@ -5,8 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
-	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 	connectormcp "github.com/Tangerg/flame/sdk/go/plugin/mcpconnector"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
@@ -27,7 +27,7 @@ func TestMCPAuthorizationFinishesWithoutAnObserver(t *testing.T) {
 	ref := r.must(delivery.MCPAuthorizationAttemptsCreate, request, "begin-finish-without-observer").(*protocol.MCPAuthorization)
 
 	path := filepath.Join(cfg.stores.DataDirectory, "plugins", "data", installed.ID, "external-servers.db")
-	db, err := persistencefixture.OpenExistingSQL(path)
+	db, err := disttest.OpenExistingSQLite(path)
 	if err != nil {
 		t.Fatal(err)
 	}

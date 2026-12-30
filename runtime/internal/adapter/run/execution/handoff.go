@@ -33,20 +33,10 @@ type interactionHandoff struct {
 	inputs   map[string]interactionInputTarget
 }
 
-// Internal Interaction processes belong to their nearest product member.
-// Scope embeds the full parent path in each process identity.
-func (p handoffProgress) member(id scoperun.ProcessID) (scoperun.ProcessID, bool) {
-	for id.Valid() {
-		progress, found := p[id]
-		if !found {
-			break
-		}
-		if progress.Member {
-			return id, true
-		}
-		id, _ = id.Parent()
-	}
-	return scoperun.ProcessID{}, false
+func (p handoffProgress) member(process scoperun.ProcessID) (scoperun.ProcessID, bool) {
+	owner := interactionMember(process)
+	entry, found := p[process]
+	return owner, found && entry.Member == process.IsRoot() && p[owner].Member
 }
 
 func (i *interactionSession) handoff(inspection scoperun.TreeInspection, progress handoffProgress) *interactionHandoffWire {
@@ -56,8 +46,8 @@ func (i *interactionSession) handoff(inspection scoperun.TreeInspection, progres
 		if progress[wait.Process].Status != scoperun.StatusPaused {
 			continue
 		}
-		member, owned := progress.member(wait.Process)
-		if !owned || progress[member].Status != scoperun.StatusPaused || i.state.projectedDelegate(member) {
+		member, id := i.state.member(wait.Process)
+		if id.IsZero() || progress[member].Status != scoperun.StatusPaused {
 			continue
 		}
 		wire.Inputs = append(wire.Inputs, wait)

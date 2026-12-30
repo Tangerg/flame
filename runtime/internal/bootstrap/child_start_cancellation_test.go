@@ -8,7 +8,7 @@ import (
 )
 
 func TestRootCancellationWhileChildrenAreStarting(t *testing.T) {
-	if !runCancellationFixture(t) {
+	if !runSQLiteFixture(t) {
 		return
 	}
 
@@ -51,7 +51,7 @@ func TestRootCancellationWhileChildrenAreStarting(t *testing.T) {
 }
 
 func TestListedChildAcceptsCancellationBeforeItsStartReply(t *testing.T) {
-	if !runCancellationFixture(t) {
+	if !runSQLiteFixture(t) {
 		return
 	}
 	home := t.TempDir()

@@ -153,11 +153,3 @@ func (e *executorRoutes) resolve(memberID string) (*executorRoute, error) {
 	}
 	return route, nil
 }
-
-func (e *executorRoutes) abortUnfinished(cause error) {
-	for _, route := range e.byRunID {
-		if route.boundary == nil {
-			route.reducer.abort(cause)
-		}
-	}
-}

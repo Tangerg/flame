@@ -27,22 +27,20 @@ func (s *Segments) pump(
 		owner:    owner,
 		routes:   owner.routes,
 	}
-	pump.publisher = treePublisher{publications: &s.publications, rootSpec: spec, owner: owner}
 	defer pump.recoverAbandonedRun()
 	pump.run()
 }
 
 type segmentPump struct {
-	segments  *Segments
-	ctx       context.Context
-	ownerCtx  context.Context
-	spec      segmentSpec
-	events    iter.Seq[ExecutorEvent]
-	owner     *runTreeOwner
-	routes    *executorRoutes
-	publisher treePublisher
+	segments *Segments
+	ctx      context.Context
+	ownerCtx context.Context
+	spec     segmentSpec
+	events   iter.Seq[ExecutorEvent]
+	owner    *runTreeOwner
+	routes   *executorRoutes
 
-	deferredRootTerminal ExecutionFact
+	failure *ExecutorFailed
 }
 
 func (s *segmentPump) run() {
@@ -62,20 +60,6 @@ func refuseEvent(payload executorPayload, cause error) {
 	}
 }
 
-// A rejected write still yields the executor's settlement; stopping here would
-// tear down the only source able to report it.
-func (s *segmentPump) commitAuthoritative(memberID string, commit executionFactCommit) bool {
-	admission, err := s.handleAuthoritativeFact(memberID, commit.fact)
-	commit.complete(admission, err)
-	if err == nil && s.routes.root.boundary != nil {
-		// Scope still has to acknowledge its Exit append and close the
-		// stream before the Run owner can release that writer.
-		_, settlingTree := commit.fact.(ExecutionTreeSettled)
-		return settlingTree
-	}
-	return true
-}
-
 func (s *segmentPump) processEvent(event ExecutorEvent) bool {
 	if s.routes.root.boundary != nil {
 		refuseEvent(event.Payload, ErrFinished)
@@ -86,31 +70,32 @@ func (s *segmentPump) processEvent(event ExecutorEvent) bool {
 		s.fail(err)
 		return false
 	}
-	if commit, authoritative := event.Payload.(executionFactCommit); authoritative {
-		return s.commitAuthoritative(event.MemberID, commit)
-	}
-	if barrier, interrupted := event.Payload.(TreeInterrupted); interrupted {
-		return s.handleTreeBarrier(event, barrier)
-	}
-	executionFact, ok := event.Payload.(ExecutionFact)
-	if !ok {
+	switch payload := event.Payload.(type) {
+	case executionFactCommit:
+		admission, err := s.handleAuthoritativeFact(event.MemberID, payload.fact)
+		payload.complete(admission, err)
+		// The writer must receive its append result and close the stream,
+		// including after the root exit or a rejected write.
+		return true
+	case TreeInterrupted:
+		return s.handleTreeBarrier(event, payload)
+	case ExecutorFailed:
+		if event.MemberID != s.routes.root.memberID {
+			s.fail(errors.New("runs: only the root can report an executor failure"))
+		} else {
+			s.failure = &payload
+		}
+		return false
+	case ExecutionFact:
+		if err := s.handleNotification(event.MemberID, payload); err != nil {
+			s.fail(err)
+			return false
+		}
+		return true
+	default:
 		s.fail(fmt.Errorf("runs: unsupported executor payload %T", event.Payload))
 		return false
 	}
-	if _, ok := executionFact.(CompactionBoundary); ok {
-		s.fail(errors.New("runs: compaction requires a commit receipt"))
-		return false
-	}
-	if _, unacknowledged := executionFact.(ToolResultCommitted); unacknowledged {
-		s.fail(errors.New("runs: tool result publication requires a commit receipt"))
-		return false
-	}
-	keep, err := s.handleExecutionFact(event.MemberID, executionFact)
-	if err != nil {
-		s.fail(err)
-		return false
-	}
-	return keep
 }
 
 func (s *segmentPump) authoritativeRoute(memberID string, fact ExecutionFact) (*executorRoute, error) {
@@ -135,20 +120,7 @@ func (s *segmentPump) handleAuthoritativeFact(memberID string, fact ExecutionFac
 	if err != nil {
 		return admission, err
 	}
-	if engineEventEndsSegment(fact) {
-		if route == s.routes.root && s.routes.unfinishedCount() > 1 {
-			return admission, errors.New("runs: authoritative root terminal precedes children")
-		}
-		_, err := s.projectFact(route, fact)
-		return admission, err
-	}
-	speculative := route.reducer.clone()
-	batch, err := speculative.reduce(fact)
-	if err != nil {
-		return admission, err
-	}
-	p := routedProjection{route: route, next: speculative, reduction: batch}
-	if err := s.publisher.publishFact(s.ownerCtx, p); err != nil {
+	if err := s.publishFact(route, route.reducer.clone(), fact); err != nil {
 		return admission, err
 	}
 	var call string
@@ -164,7 +136,7 @@ func (s *segmentPump) handleAuthoritativeFact(memberID string, fact ExecutionFac
 	}
 	if call != "" {
 		// Only the committed reducer knows the Item reused after an approval or restart.
-		item, ok := speculative.openToolItemID(call)
+		item, ok := route.reducer.openToolItemID(call)
 		if !ok {
 			return admission, fmt.Errorf("runs: committed tool %q has no open item", call)
 		}
@@ -186,63 +158,24 @@ func (s *segmentPump) handleTreeBarrier(event ExecutorEvent, barrier TreeInterru
 		s.fail(errors.New("runs: tree interrupt must be emitted by the root executor member"))
 		return false
 	}
-	if err := s.publisher.publishTreeBarrier(s.ownerCtx, s.routes, barrier, s.segments.publications.nowUTC()); err != nil {
+	if err := s.publishTreeBarrier(barrier); err != nil {
 		s.fail(err)
 		return false
 	}
 	return !root.parked()
 }
 
-func (s *segmentPump) handleExecutionFact(memberID string, executionFact ExecutionFact) (bool, error) {
+func (s *segmentPump) handleNotification(memberID string, fact ExecutionFact) error {
+	switch fact.(type) {
+	case MessageDelta, ReasoningDelta, ToolOutputDelta, ToolCallStarted:
+	default:
+		return fmt.Errorf("runs: %T requires a commit receipt", fact)
+	}
 	route, err := s.routes.resolve(memberID)
 	if err != nil {
-		return false, err
+		return err
 	}
-	if route == s.routes.root {
-		if s.deferredRootTerminal != nil {
-			return false, fmt.Errorf("runs: root run %q reported %T after its segment already ended", route.runID, executionFact)
-		}
-		if engineEventEndsSegment(executionFact) && s.routes.unfinishedCount() > 1 {
-			s.deferredRootTerminal = executionFact
-			return true, nil
-		}
-	}
-	return s.projectFact(route, executionFact)
-}
-
-func (s *segmentPump) projectFact(route *executorRoute, executionFact ExecutionFact) (bool, error) {
-	projecting := route.reducer
-	terminalFact := engineEventEndsSegment(executionFact)
-	if terminalFact {
-		projecting = route.reducer.clone()
-		if projecting == nil {
-			return false, fmt.Errorf("runs: run %q has no cloneable terminal reducer", route.runID)
-		}
-	}
-	reductions, err := projecting.reduce(executionFact)
-	if err != nil {
-		return false, err
-	}
-	p := routedProjection{route: route, next: projecting, reduction: reductions}
-	if err := s.publisher.publishFact(s.ownerCtx, p); err != nil {
-		return false, err
-	}
-	if route != s.routes.root {
-		return s.resumeDeferredRootTerminal()
-	}
-	return s.routes.root.boundary == nil, nil
-}
-
-// A non-authoritative executor may report the root boundary before its children;
-// synthesizing it would discard the root's outcome, so the exact fact is held
-// until the children finish.
-func (s *segmentPump) resumeDeferredRootTerminal() (bool, error) {
-	if s.deferredRootTerminal == nil || s.routes.unfinishedCount() != 1 {
-		return true, nil
-	}
-	held := s.deferredRootTerminal
-	s.deferredRootTerminal = nil
-	return s.projectFact(s.routes.root, held)
+	return s.publishFact(route, route.reducer, fact)
 }
 
 // Deferred directly so recover() sees the panic; it keeps one Run's impossible
@@ -271,13 +204,4 @@ func (s *segmentPump) recoverAbandonedRun() {
 	trace.SpanFromContext(s.ownerCtx).RecordError(
 		fmt.Errorf("runs: run %q projection abandoned its run: %v", s.spec.RunID, recovered),
 	)
-}
-
-func engineEventEndsSegment(event ExecutionFact) bool {
-	switch event.(type) {
-	case SegmentEnded:
-		return true
-	default:
-		return false
-	}
 }

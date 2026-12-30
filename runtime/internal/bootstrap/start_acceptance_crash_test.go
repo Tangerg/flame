@@ -111,7 +111,7 @@ func TestStartAcceptanceSurvivesCommitBeforeResponseCrash(t *testing.T) {
 }
 
 func TestStartKeepsItsReceiptWhenTheCallerCancelsAtCommit(t *testing.T) {
-	if !runCancellationFixture(t) {
+	if !runSQLiteFixture(t) {
 		return
 	}
 	home := t.TempDir()

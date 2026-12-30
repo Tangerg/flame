@@ -55,30 +55,16 @@ func (i *InteractionExecutor) checkContinuation(ctx context.Context, continuatio
 	if err != nil {
 		return nil, err
 	}
-	retired, err := continuationRetiredProcesses(checkpoint.handoff, continuation.Members)
+	survivors, err := checkpoint.handoff.survivors(continuation)
 	if err != nil {
 		return nil, err
 	}
-	return planContinuationRelease(checkpoint.handoff, checkpoint.tree.inspection, retired, answers)
+	return planContinuationRelease(checkpoint.handoff, checkpoint.tree.inspection, checkpoint.handoff.retired(survivors), answers)
 }
 
-func continuationRetiredProcesses(cut interactionHandoff, members []runs.ExecutionMember) (retiredSubtrees, error) {
-	survivors, err := continuationSurvivors(cut, members)
-	if err != nil {
-		return nil, err
-	}
-	retired := make(retiredSubtrees)
-	for id, progress := range cut.progress {
-		if _, survives := survivors[id]; !survives && progress.Member && id != cut.rootID {
-			retired[id] = struct{}{}
-		}
-	}
-	return retired, nil
-}
-
-func continuationSurvivors(cut interactionHandoff, members []runs.ExecutionMember) (map[scoperun.ProcessID]runs.ExecutionMember, error) {
-	survivors := make(map[scoperun.ProcessID]runs.ExecutionMember)
-	for _, member := range members {
+func (cut interactionHandoff) survivors(continuation runs.ExecutionContinuation) (map[scoperun.ProcessID]runs.ExecutionMember, error) {
+	survivors := make(map[scoperun.ProcessID]runs.ExecutionMember, len(continuation.Members))
+	for _, member := range continuation.Members {
 		id, err := scoperun.ParseProcessID(member.MemberID)
 		if err != nil {
 			return nil, err
@@ -89,14 +75,15 @@ func continuationSurvivors(cut interactionHandoff, members []runs.ExecutionMembe
 		}
 		survivors[id] = member
 	}
+	root := survivors[cut.rootID]
+	if root.RunID != continuation.RootRunID || !root.ParentRunID.IsZero() {
+		return nil, fmt.Errorf("%w: root lineage changed", runs.ErrExecutorStateLost)
+	}
 	for id, member := range survivors {
-		parent, child := id.Parent()
 		if id == cut.rootID {
-			if child || !member.ParentRunID.IsZero() {
-				return nil, fmt.Errorf("%w: root lineage changed", runs.ErrExecutorStateLost)
-			}
 			continue
 		}
+		parent, _ := id.Parent()
 		owner, found := cut.progress.member(parent)
 		if !found || survivors[owner].RunID != member.ParentRunID {
 			return nil, fmt.Errorf("%w: child lineage changed", runs.ErrExecutorStateLost)

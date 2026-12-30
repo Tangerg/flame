@@ -72,12 +72,12 @@ func TestScopeRootCompletionCrashHelper(t *testing.T) {
 		}
 		runtime := &poMCPRuntime{t: t, Instance: host, api: api}
 		installCallContributor(t, runtime, fixturePath("call-contributor"), "completed-run", os.Getenv(rootCompletionTrace), contract)
-		questionCrashDatabase(t, home, `CREATE TRIGGER crash_before_maintenance BEFORE INSERT ON plugin_commands
+		execRuntimeSQL(t, home, `CREATE TRIGGER crash_before_maintenance BEFORE INSERT ON plugin_commands
 			BEGIN SELECT test_exit_before_maintenance(); END`)
 		host.startWorkers()
 	}
 	if cut == rootCompletionTx {
-		questionCrashDatabase(t, home, `CREATE TRIGGER crash_root_completion BEFORE UPDATE OF ending ON runs
+		execRuntimeSQL(t, home, `CREATE TRIGGER crash_root_completion BEFORE UPDATE OF ending ON runs
 			WHEN NEW.outcome = 'completed'
 			BEGIN SELECT test_exit_during_root_completion(
 				(`+selectRunScopeLog+`)
@@ -131,10 +131,10 @@ func TestScopeRootCompletionIsAtomicAfterProcessExit(t *testing.T) {
 			}
 			want := runoutcome.Completed
 			if cut == rootCompletionTx {
-				questionCrashDatabase(t, home, "DROP TRIGGER crash_root_completion")
+				execRuntimeSQL(t, home, "DROP TRIGGER crash_root_completion")
 				want = runoutcome.Lost
 			} else {
-				questionCrashDatabase(t, home, "DROP TRIGGER crash_before_maintenance")
+				execRuntimeSQL(t, home, "DROP TRIGGER crash_before_maintenance")
 			}
 			originalCall := assertRootCompletionAtCrash(t, home, original, cut)
 			var dispatched atomic.Int32

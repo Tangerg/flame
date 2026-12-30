@@ -15,9 +15,10 @@ import (
 // call knows how its child ended.
 type settledCall struct {
 	process  scoperun.ProcessID
+	program  scoperun.ProgramRef
 	sequence uint64
 	entry    interaction.ResultEntry
-	delegate *managedDelegateCall
+	delegate *delegateCall
 	child    scoperun.Termination
 	stopped  bool
 }
@@ -51,15 +52,27 @@ func (i *interactionSession) settledCalls(ctx context.Context, change treeChange
 	}
 	// Scope also settles Effects inside canceled subtrees. Their product members
 	// have closed, but the surviving caller still needs its result.
-	retired := i.retiredSubtrees()
+	i.state.mu.Lock()
+	delegates := i.state.bindings.endedDelegates(change.after.inspection)
+	i.state.mu.Unlock()
 	var calls []settledCall
-	delegates := i.endedDelegates(change.after.inspection, retired)
 	for _, effect := range effects {
-		if retired.contains(effect.request.ID().Process) {
+		process := effect.request.ID().Process
+		if _, id := i.state.member(process); id.IsZero() {
 			continue
 		}
-		if refused := i.refusedDelegate(effect.request); refused != nil {
-			delegates = append(delegates, refused)
+		// Only refusal settles a child start Effect.
+		if start, found := effect.request.Effect().ChildStart(); found {
+			child, err := process.Child(start.Key)
+			if err != nil {
+				return nil, err
+			}
+			i.state.mu.Lock()
+			refused := i.state.bindings.calls[child]
+			i.state.mu.Unlock()
+			if refused != nil {
+				delegates = append(delegates, refused)
+			}
 			continue
 		}
 		call, err := i.toolSettlement(effect)
@@ -77,6 +90,7 @@ func (i *interactionSession) settledCalls(ctx context.Context, change treeChange
 	calls = append(calls, answers...)
 	for index, call := range calls {
 		caller, _ := change.before.inspection.Process(call.process)
+		calls[index].program = caller.Program
 		calls[index].stopped = caller.Status == scoperun.StatusDraining
 	}
 	return calls, nil
@@ -105,7 +119,7 @@ func (i *interactionSession) toolSettlement(effect settledEffect) (*settledCall,
 
 // toolInvocation reads the Tool call an Effect executes; other Effects have none.
 func (i *interactionSession) toolInvocation(request scoperun.EffectRequest) (interaction.ToolInvocation, bool, error) {
-	if _, owned := i.state.deployments.interactions[request.ProgramRef()]; !owned {
+	if _, owned := i.state.deployments.layers[request.ProgramRef()]; !owned {
 		return interaction.ToolInvocation{}, false, nil
 	}
 	intent, err := interaction.DecodeDispatchIntent(request.Effect())
@@ -118,15 +132,14 @@ func (i *interactionSession) toolInvocation(request scoperun.EffectRequest) (int
 
 // delegateAnswers reads what the parents of ended children receive. Scope
 // renders it only from the complete history.
-func (i *interactionSession) delegateAnswers(ctx context.Context, change treeChange, delegates []*managedDelegateCall) ([]settledCall, error) {
+func (i *interactionSession) delegateAnswers(ctx context.Context, change treeChange, delegates []*delegateCall) ([]settledCall, error) {
 	if len(delegates) == 0 {
 		return nil, nil
 	}
-	history, err := readExecutionHistory(ctx, i.executionTrees, change.before.head, change.before.segment.Root)
+	history, err := change.history(ctx, i.executionTrees)
 	if err != nil {
 		return nil, err
 	}
-	history.Entries = append(history.Entries, change.entries...)
 	projected, err := interaction.ProjectHistory(history, i.state.deployments.interactionRefs()...)
 	if err != nil {
 		return nil, err
@@ -139,27 +152,26 @@ func (i *interactionSession) delegateAnswers(ctx context.Context, change treeCha
 	}
 	rounds := projected.SettledResults()
 	answers := make([]settledCall, len(delegates))
-	for index, managed := range delegates {
-		answer, found := managed.answerIn(rounds)
+	for index, call := range delegates {
+		answer, found := call.answerIn(rounds)
 		if !found {
-			return nil, fmt.Errorf("execution: ended delegate call %s has no result", managed.callID)
+			return nil, fmt.Errorf("execution: ended delegate call %s has no result", call.start.CallID)
 		}
-		managed.mu.Lock()
-		answer.child = exits[managed.childProcessID]
-		managed.mu.Unlock()
+		answer.child = exits[call.child]
 		answers[index] = answer
 	}
 	return answers, nil
 }
 
-func (m *managedDelegateCall) answerIn(rounds []interaction.RoundResults) (settledCall, bool) {
+func (m *delegateCall) answerIn(rounds []interaction.RoundResults) (settledCall, bool) {
+	parent, _ := m.child.Parent()
 	for _, round := range rounds {
-		if round.ProcessID() != m.identity.parentID || round.ModelCallSequence() != m.modelCallSequence {
+		if round.ProcessID() != parent || round.ModelCallSequence() != m.start.ModelCallSequence {
 			continue
 		}
 		for _, entry := range round.Entries() {
-			if entry.ToolCallIndex == m.toolCallIndex {
-				return settledCall{process: m.identity.parentID, sequence: m.modelCallSequence, entry: entry, delegate: m}, true
+			if entry.ToolCallIndex == m.start.ToolCallIndex {
+				return settledCall{process: parent, sequence: m.start.ModelCallSequence, entry: entry, delegate: m}, true
 			}
 		}
 	}

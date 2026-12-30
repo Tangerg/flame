@@ -111,7 +111,7 @@ func TestCommittedMCPWithdrawalDetachesToolsEvenIfLocalSettlementFails(t *testin
 			}, "create-before-withdrawal")
 			runtime.awaitTools(serverName, toolCount(1))
 			request := scenario.request(runtime.serverTarget(serverName))
-			questionCrashDatabase(t, cfg.stores.DataDirectory, scenario.trigger)
+			execRuntimeSQL(t, cfg.stores.DataDirectory, scenario.trigger)
 
 			options := protocol.CommandOptions{
 				IdempotencyKey: fixtureCommandKey("withdraw-server")}
@@ -136,7 +136,7 @@ func TestCommittedMCPWithdrawalDetachesToolsEvenIfLocalSettlementFails(t *testin
 				t.Errorf("withdrawn MCP server still advertises %d tools", len(tools))
 			}
 
-			questionCrashDatabase(t, cfg.stores.DataDirectory, "DROP TRIGGER "+scenario.triggerName)
+			execRuntimeSQL(t, cfg.stores.DataDirectory, "DROP TRIGGER "+scenario.triggerName)
 			result = runtime.Endpoint().Invoke(t.Context(), scenario.method, request, options)
 			if result.Failure != nil {
 				t.Fatalf("recovery failed: %v", result.Failure)

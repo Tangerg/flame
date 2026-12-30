@@ -58,7 +58,7 @@ func TestAcceptedChildCancellationSurvivesLossOfItsCapturedDeployment(t *testing
 	path := filepath.Join(t.TempDir(), "original-cancellation.json")
 	requireCrash(t, "TestWaitingChildCancellationRecoveryHelper", waitingChildCutEnv+"="+waitingChildBeforeControl, waitingChildMarkerEnv+"="+path,
 		waitingChildBackendEnv+"="+upstream.address, acceptedCrashMCPRunnerEnv+"="+runnerDir)
-	questionCrashDatabase(t, home, "DROP TRIGGER waiting_child_cancel_crash")
+	execRuntimeSQL(t, home, "DROP TRIGGER waiting_child_cancel_crash")
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)

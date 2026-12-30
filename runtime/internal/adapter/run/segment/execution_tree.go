@@ -47,10 +47,5 @@ func (e *Effects) applyExecutionTree(ctx context.Context, tree runs.ExecutionTre
 			return err
 		}
 	}
-	for _, commit := range tree.Events {
-		if err := e.applyCommit(ctx, commit); err != nil {
-			return err
-		}
-	}
-	return nil
+	return e.applyEvents(ctx, tree.Events)
 }

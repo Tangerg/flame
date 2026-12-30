@@ -65,7 +65,7 @@ func TestSkillReviewCrashChild(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(home, skillReviewFixtureFile), encoded, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	questionCrashDatabase(t, home, `CREATE TRIGGER interrupt_skill_review_acknowledgement
+	execRuntimeSQL(t, home, `CREATE TRIGGER interrupt_skill_review_acknowledgement
 		BEFORE UPDATE OF payload ON idempotency_records
 		WHEN OLD.key = '`+skillReviewCrashKey+`' AND NEW.kind = 'response'
 		BEGIN SELECT test_skill_review_crash(); END`)
@@ -93,7 +93,7 @@ func TestSkillReviewAcknowledgementSurvivesAbruptExit(t *testing.T) {
 				env = append(env, skillReviewConflict+"=1")
 			}
 			requireCrash(t, "TestSkillReviewCrashChild", env...)
-			questionCrashDatabase(t, home, "DROP TRIGGER interrupt_skill_review_acknowledgement")
+			execRuntimeSQL(t, home, "DROP TRIGGER interrupt_skill_review_acknowledgement")
 			encoded, err := os.ReadFile(filepath.Join(home, skillReviewFixtureFile))
 			if err != nil {
 				t.Fatal(err)
@@ -144,7 +144,7 @@ func TestSkillReviewAcknowledgementSurvivesAbruptExit(t *testing.T) {
 					t.Fatal(err)
 				}
 				const laterArchive = "later-archive-awaiting-receipt"
-				questionCrashDatabase(t, home, `CREATE TRIGGER refuse_later_skill_archive
+				execRuntimeSQL(t, home, `CREATE TRIGGER refuse_later_skill_archive
 					BEFORE UPDATE OF payload ON idempotency_records WHEN OLD.key = '`+laterArchive+`'
 					BEGIN SELECT RAISE(ABORT, 'later archive receipt withheld'); END`)
 				archive := r.Endpoint().Invoke(t.Context(), delivery.SkillsSetState, skillMoveQuery(r, original.Name, protocol.SkillArchived), protocol.CommandOptions{IdempotencyKey: laterArchive})
@@ -206,12 +206,12 @@ func TestCommittedSkillReviewAllowsShutdownBeforeAcknowledgement(t *testing.T) {
 	ref := stageSkillReview(t, r, cfg, "shutdown-proposal", instructions)
 
 	const key = "approve-before-shutdown"
-	questionCrashDatabase(t, home, `CREATE TRIGGER refuse_review_acknowledgement
+	execRuntimeSQL(t, home, `CREATE TRIGGER refuse_review_acknowledgement
 		BEFORE UPDATE OF payload ON idempotency_records
 		WHEN OLD.key = '`+key+`' AND NEW.kind = 'response'
 		BEGIN SELECT RAISE(ABORT, 'review acknowledgement refused'); END`)
 	allowReceipt := sync.OnceFunc(func() {
-		questionCrashDatabase(t, home, "DROP TRIGGER refuse_review_acknowledgement")
+		execRuntimeSQL(t, home, "DROP TRIGGER refuse_review_acknowledgement")
 	})
 	defer allowReceipt()
 	result := r.Endpoint().Invoke(t.Context(), delivery.SkillsReview, reviewSkill(ref, protocol.SkillApprove), protocol.CommandOptions{IdempotencyKey: key})

@@ -7,7 +7,6 @@ import (
 	"slices"
 
 	"github.com/Tangerg/flame/runtime/internal/completion"
-	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/samber/lo"
 )
@@ -88,11 +87,6 @@ func cloneExecutionFact(fact ExecutionFact) (ExecutionFact, bool) {
 	case CompactionBoundary:
 		value.Compaction = value.Compaction.Clone()
 		return value, true
-	case SegmentEnded:
-		if run.ValidateEnding(value.Ending) != nil {
-			return nil, false
-		}
-		return value.WithUnknownCalls(value.unknownCalls), true
 	default:
 		return nil, false
 	}

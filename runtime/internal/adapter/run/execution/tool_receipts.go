@@ -44,7 +44,7 @@ func (i *interactionSession) retainedToolReceipt(request scoperun.EffectRequest)
 	if !retained || metadata.Receipt == nil {
 		return toolCallCapture{}, nil, nil
 	}
-	owner := deployments.observedTools[request.ProgramRef()][metadata.Start.Tool]
+	owner := deployments.layers[request.ProgramRef()].observed[metadata.Start.Tool]
 	if owner == nil || request.ID() != *metadata.Receipt {
 		return toolCallCapture{}, nil, errors.New("execution: tool receipt source differs from the captured tool")
 	}
@@ -88,7 +88,7 @@ func (i *interactionSession) publishToolReceipt(ctx context.Context, request sco
 		state = interaction.ResultFailed
 	}
 	i.presentToolCall(capture.Start.CallID, projection.presentation)
-	settlement, err := interaction.SettleToolResult(i.state.deployments.interactions[request.ProgramRef()], request, toolcontract.Result{Output: projection.output}, state)
+	settlement, err := interaction.SettleToolResult(i.state.deployments.layers[request.ProgramRef()].program, request, toolcontract.Result{Output: projection.output}, state)
 	if err != nil {
 		return err
 	}

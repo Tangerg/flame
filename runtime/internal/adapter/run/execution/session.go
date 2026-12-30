@@ -13,7 +13,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/taskgroup"
 	"github.com/Tangerg/flame/runtime/internal/completion"
-	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/keylock"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
@@ -26,7 +25,6 @@ type interactionSession struct {
 	toolResults    originalToolResults
 	ref            runs.ExecutorRef
 	rootID         scoperun.ProcessID
-	deployment     scoperun.Program[scoperun.Payload, scoperun.Payload]
 	input          scoperun.Payload
 	engine         *scoperun.Runtime
 	latestChange   atomic.Pointer[treeChange]
@@ -74,19 +72,7 @@ type interactionState struct {
 	cancellationsInFlight int
 	subtree               *subtreeClaim
 	deployments           *interactionDeploymentSet
-	delegateCalls         map[delegateCallIdentity]*managedDelegateCall
-	delegateChildren      map[scoperun.ProcessID]*managedDelegateCall
-}
-
-var errDeploymentsUnbound = errors.New("execution: interaction deployments are unavailable")
-
-func (i *interactionState) boundDeployments() (*interactionDeploymentSet, error) {
-	i.mu.Lock()
-	defer i.mu.Unlock()
-	if i.deployments == nil {
-		return nil, errDeploymentsUnbound
-	}
-	return i.deployments, nil
+	bindings              runBindings
 }
 
 type interactionPhase uint8
@@ -115,6 +101,7 @@ func (i *InteractionExecutor) newSession(
 	observer *otelagent.Observer,
 ) *interactionSession {
 	config := i.config
+	rootID := start.Root().StartID().Root()
 	return &interactionSession{
 		telemetry:       observer,
 		observations:    &i.observations,
@@ -122,11 +109,10 @@ func (i *InteractionExecutor) newSession(
 		executionTrees:  config.ExecutionTrees,
 		toolResults:     config.OriginalToolResults,
 		ref:             ref, lifetime: newInteractionLifetime(i.lifetime),
-		rootID: start.Root().StartID().Root(),
+		rootID: rootID,
 		state: interactionState{
-			pendingInputs:    make(map[scoperun.SignalID]runs.AppliedUserInput),
-			delegateCalls:    make(map[delegateCallIdentity]*managedDelegateCall),
-			delegateChildren: make(map[scoperun.ProcessID]*managedDelegateCall),
+			pendingInputs: make(map[scoperun.SignalID]runs.AppliedUserInput),
+			bindings:      newRunBindings(rootID, start.RunID),
 		},
 		modelFailures:   newInteractionModelFailures(),
 		chatResolver:    config.ChatResolver,
@@ -270,8 +256,7 @@ func (i *interactionSession) publishFact(
 ) (runs.CallAdmission, error) {
 	owner := i.lifetime.execution
 	switch fact.(type) {
-	case runs.ModelCallCompleted, runs.ModelCallFailed, runs.ToolResultCommitted, runs.ExecutionTreeSettled,
-		runs.SegmentEnded:
+	case runs.ModelCallCompleted, runs.ModelCallFailed, runs.ToolResultCommitted, runs.ExecutionTreeSettled:
 		owner = i.lifetime.releasing
 	}
 	if err := ctx.Err(); err != nil {
@@ -324,27 +309,6 @@ func (i *interactionSession) reportProjectionFailure(err error) {
 	if !releasedDuringProjection(err) {
 		i.publishProjectionFailure(err)
 	}
-}
-
-func (i *interactionSession) publishProjectionFailure(cause error) {
-	if writerFailed(cause) {
-		err := i.publishRuntimeFailure(cause)
-		if err == nil {
-			return
-		}
-		cause = errors.Join(cause, err)
-	}
-	failure := run.Failure{
-		Kind:   run.FailureInternal,
-		Detail: run.Diagnostic(cause),
-	}
-	if failure.Detail == "" {
-		failure.Detail = "executor result could not be projected"
-	}
-	i.lifetime.send(runs.ExecutorEvent{
-		MemberID: i.rootID.String(),
-		Payload:  runs.NewSegmentEnded(run.Failed{Failure: failure}, 0),
-	})
 }
 
 func (i *interactionSession) release(ctx context.Context) error {

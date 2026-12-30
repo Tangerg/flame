@@ -12,8 +12,8 @@ import (
 )
 
 func (i *interactionSession) rememberModelFailure(source scoperun.ProcessID, cause error) error {
-	owner, found := i.memberOwner(source)
-	if !found {
+	owner := interactionMember(source)
+	if !owner.Valid() {
 		return fmt.Errorf("execution: failed model process %s has no product owner", source)
 	}
 	i.modelFailures.record(owner, modelFailure(cause))
@@ -61,4 +61,14 @@ func (i *interactionModelFailures) forget(processID scoperun.ProcessID) {
 	i.mu.Lock()
 	delete(i.byProcess, processID)
 	i.mu.Unlock()
+}
+
+func (i *interactionModelFailures) byMember() map[string]run.Failure {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	failures := make(map[string]run.Failure, len(i.byProcess))
+	for owner, failure := range i.byProcess {
+		failures[owner.String()] = failure
+	}
+	return failures
 }

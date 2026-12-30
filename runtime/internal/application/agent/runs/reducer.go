@@ -33,7 +33,6 @@ type reducer struct {
 	toolPositions        map[toolPosition]string
 	restoredToolAttempts map[string]OwnedToolAttempt
 	tools                map[string]*openTool
-	errFailure           *run.Failure
 }
 
 func newReducer(cfg reducerConfig) *reducer {
@@ -114,7 +113,7 @@ func (r *reducer) reduce(ev ExecutionFact) (reduction, error) {
 		out.commit.CommitID = newRunCommitID()
 	}
 	expected := run.Running
-	if engineEventEndsSegment(ev) {
+	if _, terminal := ev.(SegmentEnded); terminal {
 		expected = run.Finished
 	}
 	return out, out.validate(expected)
@@ -180,20 +179,6 @@ func (r *reducer) endSegment(ended SegmentEnded) (reduction, error) {
 	}
 	out.commit.Run = &terminal
 	return out, nil
-}
-
-func (r *reducer) synthesizeTerminal(cancellationReason string) (reduction, error) {
-	var ending run.Ending = run.Canceled{Detail: cancellationReason}
-	if r.errFailure != nil {
-		ending = run.Failed{Failure: *r.errFailure}
-	}
-	return r.reduce(NewSegmentEnded(ending, r.now().Sub(r.cfg.Opened.UpdatedAt())))
-}
-
-func (r *reducer) abort(cause error) {
-	if r.errFailure == nil {
-		r.errFailure = &run.Failure{Kind: run.FailureInternal, Detail: run.Diagnostic(cause)}
-	}
 }
 
 func (r *reducer) now() time.Time {

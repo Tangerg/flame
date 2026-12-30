@@ -9,7 +9,7 @@ import (
 
 // Exited is the transition. A draining parent can reap a child in the
 // same append, leaving only its unresolved effects in the inspection.
-func (i *interactionSession) terminalFacts(change treeChange) ([]runs.ExecutorEvent, []*managedDelegateCall, error) {
+func (i *interactionSession) terminalFacts(change treeChange) ([]runs.ExecutorEvent, []scoperun.ProcessID, error) {
 	exits := change.records[scoperun.Exited]()
 	if len(exits) == 0 {
 		return nil, nil, nil
@@ -19,16 +19,16 @@ func (i *interactionSession) terminalFacts(change treeChange) ([]runs.ExecutorEv
 		return nil, nil, err
 	}
 	var facts []runs.ExecutorEvent
-	var children []*managedDelegateCall
+	var children []scoperun.ProcessID
 	for _, exit := range exits {
 		if exit.Process != i.rootID {
 			i.state.mu.Lock()
-			managed := i.state.delegateChildren[exit.Process]
+			runID := i.state.bindings.members[exit.Process]
 			i.state.mu.Unlock()
-			if managed == nil || managed.projected() {
+			if runID.IsZero() {
 				continue
 			}
-			children = append(children, managed)
+			children = append(children, exit.Process)
 		}
 		process, found := change.before.inspection.Process(exit.Process)
 		if !found {

@@ -63,7 +63,7 @@ func TestLaterStopOfARunningChildJoinsTheFirst(t *testing.T) {
 }
 
 func TestChildCancellationWaitsForAPauseThatIsStillSettling(t *testing.T) {
-	if !runCancellationFixture(t) {
+	if !runSQLiteFixture(t) {
 		return
 	}
 	home := t.TempDir()
@@ -102,10 +102,10 @@ func TestChildCancellationWaitsForAPauseThatIsStillSettling(t *testing.T) {
 }
 
 func TestRefusedChildTerminalKeepsItsSpawningItemOpen(t *testing.T) {
-	if !runCancellationFixture(t) {
+	if !runSQLiteFixture(t) {
 		return
 	}
-	refusal := registerCanceledRunRefusal(t)
+	refusal := registerRunEndRefusal(t)
 	home := t.TempDir()
 	t.Setenv("FLAME_HOME", home)
 	entered := make(chan struct{})
@@ -113,7 +113,7 @@ func TestRefusedChildTerminalKeepsItsSpawningItemOpen(t *testing.T) {
 
 	ctx := t.Context()
 	child := startCancelableActiveChild(t, ctx, api, entered, home)
-	refusal.install(t, home)
+	refusal.install(t, home, canceledRun)
 	request := cancelRequest(t, api, child.ID, activeChildCancelReason)
 	reply, err := stopRun(ctx, host, request, acceptedStop(activeChildCancelKey))
 	requireStopRequested(t, reply, err, child.ID)

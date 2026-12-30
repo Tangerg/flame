@@ -19,7 +19,7 @@ func (i *interactionSession) commitRejectedToolFeedback(ctx context.Context, pre
 	calls, results := latestToolRound(request.Messages)
 	for index, proposed := range calls {
 		call := settledCall{
-			process: preparation.effect.Process, sequence: preparation.sequence - 1,
+			process: preparation.effect.Process, program: preparation.program, sequence: preparation.sequence - 1,
 			entry: interaction.ResultEntry{ToolCallIndex: uint32(index), Call: proposed, Disposition: interaction.ResultRejected},
 		}
 		identity, err := call.identity()
@@ -48,6 +48,12 @@ func (i *interactionSession) commitRejectedToolFeedback(ctx context.Context, pre
 		if err := i.commitFact(ctx, member, result); err != nil {
 			return err
 		}
+	}
+	// A rejected round produces no child start Effects to consume its proposals.
+	if len(calls) != 0 {
+		i.state.mu.Lock()
+		i.state.bindings.forgetCalls(preparation.effect.Process)
+		i.state.mu.Unlock()
 	}
 	return nil
 }

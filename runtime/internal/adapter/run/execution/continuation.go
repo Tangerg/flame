@@ -71,7 +71,10 @@ func (i *interactionSession) prepareContinuationRelease(
 	if err != nil {
 		return nil, err
 	}
-	return planContinuationRelease(checkpointState.handoff, inspection, i.retiredSubtrees(), answers)
+	i.state.mu.Lock()
+	retired := checkpointState.handoff.retired(i.state.bindings.members)
+	i.state.mu.Unlock()
+	return planContinuationRelease(checkpointState.handoff, inspection, retired, answers)
 }
 
 type continuationAnswer struct {

@@ -40,7 +40,7 @@ func (s *segmentPump) commitExecutionTree(tree ExecutionTreeSettled) error {
 		s.segments.publications.publishRunMoved(s.spec.SessionID, child.RunID)
 	}
 	for _, projected := range projections {
-		s.publisher.publishCommitted(projected)
+		s.publishCommitted(projected)
 	}
 	return nil
 }
@@ -95,12 +95,8 @@ func (s *segmentPump) stageTreeFacts(facts []ExecutorEvent, startedRoutes map[st
 		if candidate == nil {
 			candidate = route.reducer.clone()
 		}
-		batch, err := candidate.reduce(fact)
+		projected, err := s.project(route, candidate, fact)
 		if err != nil {
-			return nil, err
-		}
-		projected := routedProjection{route: route, next: candidate, reduction: batch}
-		if err := s.publisher.prepareFact(projected); err != nil {
 			return nil, err
 		}
 		if projected.commit == nil {

@@ -24,7 +24,7 @@ func TestSchedulesServeOnlyTheirRuntimeStore(t *testing.T) {
 	accepted := readScheduleRun(r, request, fixtureCommandKey("run-in-the-original-store"))
 	waitForProtocolRunTerminal(t, t.Context(), r.api, accepted.RunId)
 	r.close()
-	questionCrashDatabase(t, cfg.stores.DataDirectory, `UPDATE runtime_identity SET store_id = lower(hex(randomblob(16)))`)
+	execRuntimeSQL(t, cfg.stores.DataDirectory, `UPDATE runtime_identity SET store_id = lower(hex(randomblob(16)))`)
 	reopenTestStores(t, &cfg)
 	r = poMCPOpen(t, cfg)
 	r.mustFail(delivery.PluginsCall, request, fixtureCommandKey("run-in-another-store"), protocol.ErrPluginUnavailable)

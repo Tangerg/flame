@@ -192,20 +192,16 @@ func (e ExecutionTreeSettled) clone() (ExecutionTreeSettled, bool) {
 	e.Children = slices.Clone(e.Children)
 	e.Facts = slices.Clone(e.Facts)
 	for index := range e.Facts {
-		var fact ExecutionFact
 		switch value := e.Facts[index].Payload.(type) {
 		case ToolResultCommitted:
-			fact = value
+			e.Facts[index].Payload = value.clone()
 		case SegmentEnded:
-			fact = value
+			if run.ValidateEnding(value.Ending) != nil {
+				return ExecutionTreeSettled{}, false
+			}
 		default:
 			return ExecutionTreeSettled{}, false
 		}
-		owned, supported := cloneExecutionFact(fact)
-		if !supported {
-			return ExecutionTreeSettled{}, false
-		}
-		e.Facts[index].Payload = owned
 	}
 	return e, true
 }

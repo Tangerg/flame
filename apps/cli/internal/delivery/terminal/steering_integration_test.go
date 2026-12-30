@@ -18,6 +18,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/uitest"
@@ -62,12 +63,7 @@ func TestAcceptedSteerSettlesEvenWhenTheFollowingDraftCannotBeSaved(t *testing.T
 		t.Fatal("the original steer was never staged in the Workbench")
 	}
 	const draft = "following draft whose write is refused"
-	database := inspectSessionWorkbench(t, directory)
-	if _, err := database.ExecContext(ctx, `CREATE TRIGGER refuse_following_draft
-		BEFORE INSERT ON drafts WHEN instr(new.document, 'following draft whose write is refused') > 0
-		BEGIN SELECT RAISE(ABORT, 'following draft refused'); END`); err != nil {
-		t.Fatal(err)
-	}
+	resumeWrites := runtimefixture.RefuseWorkbenchWrites(t, ctx, directory, "INSERT ON drafts WHEN instr(new.document, '"+draft+"') > 0")
 	if !host.Type(draft) {
 		t.Fatal("terminal refused the following draft")
 	}
@@ -79,9 +75,7 @@ func TestAcceptedSteerSettlesEvenWhenTheFollowingDraftCannotBeSaved(t *testing.T
 		return !pending, nil
 	})
 	host.Shows(t, draft)
-	if _, err := database.ExecContext(ctx, "DROP TRIGGER refuse_following_draft"); err != nil {
-		t.Fatal(err)
-	}
+	resumeWrites()
 	stop()
 	reopened, err := openTestWorkbench(t, directory)
 	if err != nil {
@@ -160,20 +154,6 @@ func waitForSteeredRunEnd(t *testing.T, ctx context.Context, conn Runtime, id st
 	})
 }
 
-func refuseSteerWrite(t *testing.T, ctx context.Context, directory, write string) func() {
-	t.Helper()
-	database := inspectSessionWorkbench(t, directory)
-	if _, err := database.ExecContext(ctx, "CREATE TRIGGER refuse_steer BEFORE "+write+" ON steers BEGIN SELECT RAISE(ABORT, 'steer write refused'); END"); err != nil {
-		t.Fatal(err)
-	}
-	return func() {
-		t.Helper()
-		if _, err := database.ExecContext(ctx, "DROP TRIGGER refuse_steer"); err != nil {
-			t.Fatal(err)
-		}
-	}
-}
-
 func TestStoppedSteerSurvivesAWorkbenchWriteFailure(t *testing.T) {
 	for _, step := range []string{"receipt", "return"} {
 		t.Run(step, func(t *testing.T) {
@@ -200,7 +180,7 @@ func TestStoppedSteerSurvivesAWorkbenchWriteFailure(t *testing.T) {
 			if step == "return" {
 				write = "DELETE"
 			}
-			resumeWrites := refuseSteerWrite(t, ctx, directory, write)
+			resumeWrites := runtimefixture.RefuseWorkbenchWrites(t, ctx, directory, write+" ON steers")
 			close(release)
 			const warning = "could not record your message"
 			if step == "receipt" {
@@ -382,15 +362,10 @@ func TestSteeringAnotherRunDoesNotClaimAnEarlierInstruction(t *testing.T) {
 	const first = "only the earlier instruction"
 	invokeTerminalAction(t, host, "/steer "+first)
 	waitForSteerHistory(t, ctx, store(), first)
-	db := inspectSessionWorkbench(t, root)
-	run := func(query string) {
-		t.Helper()
-		if _, err := db.ExecContext(ctx, query); err != nil {
-			t.Fatal(err)
-		}
-	}
-	run("CREATE TRIGGER hold_old BEFORE DELETE ON steers BEGIN SELECT RAISE(ABORT, 'hold old'); END")
-	run("CREATE TRIGGER keep_old BEFORE UPDATE ON steers WHEN instr(new.document,'only the earlier instruction')=0 BEGIN SELECT RAISE(ABORT, 'keep old'); END")
+	resumeWrites := runtimefixture.RefuseWorkbenchWrites(t, ctx, root,
+		"DELETE ON steers",
+		"UPDATE ON steers WHEN instr(new.document, 'only the earlier instruction') = 0",
+	)
 	stopSteeredRun(t, ctx, conn, source.ID)
 	host.Shows(t, "could not record your message")
 	watch, err := conn.ObserveSession(ctx, source.ID)
@@ -426,8 +401,7 @@ func TestSteeringAnotherRunDoesNotClaimAnEarlierInstruction(t *testing.T) {
 	invokeTerminalAction(t, host, "/steer "+second)
 	waitForSteerHistory(t, ctx, store(), second)
 	host.Shows(t, "2 steering  "+second)
-	run("DROP TRIGGER keep_old")
-	run("DROP TRIGGER hold_old")
+	resumeWrites()
 	host.Shows(t, "❯ "+first)
 	if draft, _ := store().Draft(source.ID); draft.Text != first {
 		t.Fatalf("first draft = %q", draft.Text)
@@ -541,7 +515,7 @@ func TestDeletedSessionReturnsOnlyAnUnacceptedSteer(t *testing.T) {
 			}
 			var resumeWrites func()
 			if state == "writing" {
-				resumeWrites = refuseSteerWrite(t, ctx, directory, "DELETE")
+				resumeWrites = runtimefixture.RefuseWorkbenchWrites(t, ctx, directory, "DELETE ON steers")
 			}
 			stopSteeredRun(t, ctx, conn, source.ID)
 			host.Shows(t, "Canceled")

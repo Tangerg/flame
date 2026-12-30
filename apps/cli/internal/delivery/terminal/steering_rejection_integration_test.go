@@ -16,6 +16,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/core/input"
 )
@@ -146,7 +147,7 @@ func TestMissedSteerKeepsItsPlaceUntilTheWorkbenchCanSaveIt(t *testing.T) {
 	backend.waitForDispatch(t, ctx)
 	invokeTerminalAction(t, host, "then review the comments")
 	host.Shows(t, "1 queued")
-	resumeWrites := refuseSteerWrite(t, ctx, directory, "DELETE")
+	resumeWrites := runtimefixture.RefuseWorkbenchWrites(t, ctx, directory, "DELETE ON steers")
 	finish()
 	host.Shows(t, "completed")
 	backend.expectRefusal(t, ctx)
@@ -221,7 +222,7 @@ func TestBackgroundQueueWaitsForAnEarlierSteer(t *testing.T) {
 				if delay == "local_transfer" {
 					write = "DELETE"
 				}
-				resumeWrites := refuseSteerWrite(t, ctx, directory, write)
+				resumeWrites := runtimefixture.RefuseWorkbenchWrites(t, ctx, directory, write+" ON steers")
 				finish()
 				host.Shows(t, "completed")
 				backend.expectRefusal(t, ctx)

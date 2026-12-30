@@ -21,7 +21,7 @@ type executionTree struct {
 
 func newExecutionTree(head runs.ExecutionTreeHead, history scoperun.Log) (*executionTree, error) {
 	for index, entry := range slices.Backward(history.Entries) {
-		if _, checkpoint := entry.Record.(scoperun.Checkpoint); checkpoint {
+		if _, checkpoint := entry.Record.(scoperun.Checkpoint); checkpoint && index > 0 {
 			history.Entries = slices.Clone(history.Entries[index:])
 			break
 		}
@@ -41,8 +41,7 @@ func (t *executionTree) advance(head runs.ExecutionTreeHead, entries []scoperun.
 	return treeChange{before: t, after: after, entries: entries}, nil
 }
 
-// treeChange is one step of the committed tree. Everything a step settles was
-// pending before it, so what the step means never needs the history.
+// A treeChange pairs a pending batch with the two positions it connects.
 type treeChange struct {
 	before, after *executionTree
 	entries       []scoperun.Entry
@@ -76,6 +75,20 @@ func (c treeChange) settledEffects() ([]settledEffect, error) {
 		settled = append(settled, settledEffect{request: process.PendingEffects[index].Request, outcome: record.Outcome})
 	}
 	return settled, nil
+}
+
+// Projecting the answers of a delegate needs the original start. After a
+// checkpoint the store still has that prefix, but not this pending batch.
+func (c treeChange) history(ctx context.Context, store runs.ExecutionTreeStore) (scoperun.Log, error) {
+	if c.after.segment.Complete() {
+		return c.after.segment, nil
+	}
+	history, err := readExecutionHistory(ctx, store, c.before.head, c.before.segment.Root)
+	if err != nil {
+		return scoperun.Log{}, err
+	}
+	history.Entries = append(history.Entries, c.entries...)
+	return history, nil
 }
 
 // readExecutionHistory reads the complete log a head names.

@@ -12,6 +12,16 @@ import (
 
 const defaultDelegateDepth = 4
 
+// The root runs its own Interaction. Each delegate runs its Interaction as
+// the direct child of workflow.Adapt. A late effect must stay with that
+// member even after its Run has closed.
+func interactionMember(process scoperun.ProcessID) scoperun.ProcessID {
+	if parent, child := process.Parent(); child {
+		return parent
+	}
+	return process
+}
+
 func compileDelegatedInteraction(
 	build scoperun.Build,
 	name, revision string,

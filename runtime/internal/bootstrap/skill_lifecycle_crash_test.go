@@ -58,7 +58,7 @@ func TestSkillMoveCrashHelper(t *testing.T) {
 	if point == skillMoveBeforeRename {
 		cut = "AFTER INSERT ON pending_skill_move"
 	}
-	questionCrashDatabase(t, home, `CREATE TRIGGER interrupt_skill_move_settlement
+	execRuntimeSQL(t, home, `CREATE TRIGGER interrupt_skill_move_settlement
 		`+cut+` BEGIN SELECT test_skill_lifecycle_crash(); END`)
 	result := callSkillMove(t.Context(), runtime, request, skillMoveCrashKey)
 	if point == skillMoveBeforeRename && result.Receipt != nil && errors.Is(result.Failure, protocol.ErrDispatchUnconfirmed) {
@@ -257,7 +257,7 @@ func crashSkillMove(t *testing.T, method protocol.SkillState, point string) (sou
 	writeSkillMoveFixture(t, source, skillMoveCrashResource)
 	testsupport.StartRecoveryRunner(t, testsupport.CurrentDistribution(t), filepath.Join(home, "runner"))
 	requireCrash(t, "TestSkillMoveCrashHelper", skillMoveCrashVariable+"="+string(method), skillMoveCutVariable+"="+point)
-	questionCrashDatabase(t, home, "DROP TRIGGER interrupt_skill_move_settlement")
+	execRuntimeSQL(t, home, "DROP TRIGGER interrupt_skill_move_settlement")
 	if point == skillMoveBeforeRename {
 		if err := os.Remove(filepath.Dir(destination)); err != nil {
 			t.Fatal(err)

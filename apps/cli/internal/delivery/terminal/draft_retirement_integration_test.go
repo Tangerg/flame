@@ -7,6 +7,7 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
+	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
 	"github.com/Tangerg/oolong/ui/core/input"
 )
 
@@ -31,12 +32,7 @@ func TestDraftClearCommitsHistoryAndRetirementTogether(t *testing.T) {
 	host, stop, currentStore := runUIFromConfig(t, config)
 	defer stop()
 	host.Shows(t, draftText)
-	database := inspectSessionWorkbench(t, directory)
-	if _, err := database.ExecContext(ctx, `CREATE TRIGGER refuse_draft_clear
-		BEFORE DELETE ON drafts
-		BEGIN SELECT RAISE(ABORT, 'draft clear refused'); END`); err != nil {
-		t.Fatal(err)
-	}
+	resumeWrites := runtimefixture.RefuseWorkbenchWrites(t, ctx, directory, "DELETE ON drafts")
 	clearDraft := func() {
 		t.Helper()
 		if !host.Send(input.Key{Code: input.Character, Rune: 'c', Mods: input.Ctrl}) {
@@ -49,9 +45,7 @@ func TestDraftClearCommitsHistoryAndRetirementTogether(t *testing.T) {
 	if history := currentStore().History(); len(history) != 0 {
 		t.Fatalf("failed clear recorded a history entry: %+v", history)
 	}
-	if _, err := database.ExecContext(ctx, "DROP TRIGGER refuse_draft_clear"); err != nil {
-		t.Fatal(err)
-	}
+	resumeWrites()
 	clearDraft()
 	host.Hides(t, draftText)
 	stop()
@@ -89,12 +83,7 @@ func TestStashCommitsVisibleDraftWithoutSavingItFirst(t *testing.T) {
 	host, stop, _ := runUIFromConfig(t, config)
 	defer stop()
 	host.Shows(t, stored)
-	database := inspectSessionWorkbench(t, directory)
-	if _, err := database.ExecContext(ctx, `CREATE TRIGGER refuse_intermediate_draft_write
-		BEFORE UPDATE ON drafts
-		BEGIN SELECT RAISE(ABORT, 'intermediate draft write refused'); END`); err != nil {
-		t.Fatal(err)
-	}
+	resumeWrites := runtimefixture.RefuseWorkbenchWrites(t, ctx, directory, "UPDATE ON drafts")
 	if !host.Press(input.End) || !host.Type(edit) {
 		t.Fatal("terminal refused the new draft text")
 	}
@@ -112,9 +101,7 @@ func TestStashCommitsVisibleDraftWithoutSavingItFirst(t *testing.T) {
 	}
 	host.Shows(t, "stashed prompt")
 	stop()
-	if _, err := database.ExecContext(ctx, "DROP TRIGGER refuse_intermediate_draft_write"); err != nil {
-		t.Fatal(err)
-	}
+	resumeWrites()
 	reopened, err := openTestWorkbench(t, directory)
 	if err != nil {
 		t.Fatal(err)

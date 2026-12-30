@@ -14,7 +14,7 @@ import (
 )
 
 func TestStopDuringTheNaturalEndReportsHowTheRunEnded(t *testing.T) {
-	if !runCancellationFixture(t) {
+	if !runSQLiteFixture(t) {
 		return
 	}
 	completing, commit := make(chan struct{}), make(chan struct{})
@@ -63,7 +63,7 @@ func TestStopDuringTheNaturalEndReportsHowTheRunEnded(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitForSignal(t, entered, "the original Run's model")
-	questionCrashDatabase(t, home, `CREATE TRIGGER gate_natural_exit_before_cancel BEFORE UPDATE OF ending ON runs
+	execRuntimeSQL(t, home, `CREATE TRIGGER gate_natural_exit_before_cancel BEFORE UPDATE OF ending ON runs
 		WHEN NEW.outcome = 'completed'
 		BEGIN SELECT test_gate_natural_exit_before_cancel(
 			(`+selectRunScopeLog+`)
@@ -83,7 +83,7 @@ func TestStopDuringTheNaturalEndReportsHowTheRunEnded(t *testing.T) {
 	if err := host.Close(); err != nil {
 		t.Fatal(err)
 	}
-	questionCrashDatabase(t, home, "DROP TRIGGER gate_natural_exit_before_cancel")
+	execRuntimeSQL(t, home, "DROP TRIGGER gate_natural_exit_before_cancel")
 	restarted, cold, _ := openProtocolRuntime(t, newReplyStub("the original Run is already completed"))
 	stopped, err = stopRun(ctx, restarted, request, stopKey(activeRootCancelKey))
 	requireStopEnded(t, stopped, err, started.RunID, runoutcome.Completed, "")

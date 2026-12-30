@@ -38,7 +38,7 @@ func TestGoalPausesWhenCommittedResourceRetirementFails(t *testing.T) {
 	if err != nil || archive == nil {
 		t.Fatalf("export Session before replacement: %v", err)
 	}
-	questionCrashDatabase(t, cfg.stores.DataDirectory, `CREATE TRIGGER refuse_goal_retirement_completion
+	execRuntimeSQL(t, cfg.stores.DataDirectory, `CREATE TRIGGER refuse_goal_retirement_completion
 		BEFORE DELETE ON committed_session_resource_retirements
 		BEGIN
 			SELECT test_count_goal_retirement();
@@ -98,7 +98,7 @@ func TestGoalPausesWhenCommittedResourceRetirementFails(t *testing.T) {
 		t.Fatalf("failed admission opened a Run: %+v, %v", page, err)
 	}
 
-	questionCrashDatabase(t, cfg.stores.DataDirectory, `DROP TRIGGER refuse_goal_retirement_completion`)
+	execRuntimeSQL(t, cfg.stores.DataDirectory, `DROP TRIGGER refuse_goal_retirement_completion`)
 	if goal.GoalID != started.GoalID {
 		t.Fatal("changed goal identity")
 	}

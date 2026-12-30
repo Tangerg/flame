@@ -316,12 +316,12 @@ func TestRemoteShellReattachesToOriginalProcessAndOutput(t *testing.T) {
 	// Lose only the final write after dispatch. A later replay must not
 	// attempt to stop the shell again, even after its handle disappears.
 	uncertain := options("stop-ended-lost-receipt")
-	questionCrashDatabase(t, cfg.stores.DataDirectory, `CREATE TRIGGER lose_stop_receipt
+	execRuntimeSQL(t, cfg.stores.DataDirectory, `CREATE TRIGGER lose_stop_receipt
         BEFORE UPDATE OF kind ON idempotency_records
         WHEN OLD.method='shells.stop' AND OLD.kind='pending_response' AND NEW.kind='response'
         BEGIN SELECT RAISE(ABORT, 'lost stop receipt'); END`)
 	_, err = second.StopShell(ctx, ref, uncertain)
-	questionCrashDatabase(t, cfg.stores.DataDirectory, "DROP TRIGGER lose_stop_receipt")
+	execRuntimeSQL(t, cfg.stores.DataDirectory, "DROP TRIGGER lose_stop_receipt")
 	if errors.Is(err, runtimeclient.ErrAcknowledgementUnknown) || !errors.Is(err, protocol.ErrDispatchUnconfirmed) {
 		t.Fatalf("lost dispatch receipt: %v", err)
 	}

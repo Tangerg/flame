@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
-	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 )
@@ -267,7 +267,7 @@ func testAutomaticScheduleDispatch(t *testing.T, source string, restart bool) {
 
 func openScheduleDatabase(t *testing.T, cfg assemblyConfig, installation string) *sql.DB {
 	t.Helper()
-	db, err := persistencefixture.OpenExistingSQL(filepath.Join(cfg.stores.DataDirectory, "plugins", "data", installation, "schedules.db"))
+	db, err := disttest.OpenExistingSQLite(filepath.Join(cfg.stores.DataDirectory, "plugins", "data", installation, "schedules.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

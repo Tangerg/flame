@@ -9,10 +9,7 @@ import (
 )
 
 func (i *interactionSession) captureToolGroups() (map[tool.Group]toolset.Capture, error) {
-	deployments, err := i.state.boundDeployments()
-	if err != nil {
-		return nil, err
-	}
+	deployments := i.state.deployments
 	captures := make(map[tool.Group]toolset.Capture, len(deployments.toolGroups))
 	for group, tools := range deployments.toolGroups {
 		capture, err := tools.manifest.Capture()

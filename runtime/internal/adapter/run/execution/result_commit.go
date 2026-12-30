@@ -138,8 +138,8 @@ func (i *interactionSession) suspendToolCall(callID string) {
 // output is all there is to show.
 func (i *interactionSession) toolResult(call settledCall) (string, runs.ToolResultCommitted, error) {
 	entry := call.entry
-	member, found := i.memberOwner(call.process)
-	if !found {
+	member, id := i.state.member(call.process)
+	if id.IsZero() {
 		return "", runs.ToolResultCommitted{}, fmt.Errorf("execution: tool result has no owner for %s", call.process)
 	}
 	start, presentation, err := i.settledStart(call, member)
@@ -172,7 +172,7 @@ func (i *interactionSession) toolResult(call settledCall) (string, runs.ToolResu
 // for a proposal nothing started, as the captured offer names it.
 func (i *interactionSession) settledStart(call settledCall, member scoperun.ProcessID) (runs.ToolCallStarted, *runs.ToolPresentation, error) {
 	if call.delegate != nil {
-		return call.delegate.toolStart(), nil, nil
+		return call.delegate.start, nil, nil
 	}
 	identity, err := call.identity()
 	if err != nil {
@@ -195,58 +195,42 @@ func (i *interactionSession) settledStart(call settledCall, member scoperun.Proc
 		CallID: identity.String(), SourceCallID: proposed.ID, ModelCallSequence: call.sequence,
 		ToolCallIndex: call.entry.ToolCallIndex, ToolName: proposed.Name, Input: transcript.RejectedInput(proposed.Arguments),
 	}
-	deployments, err := i.state.boundDeployments()
-	if err != nil {
-		return runs.ToolCallStarted{}, nil, err
+	layer, found := i.state.deployments.layers[call.program]
+	if !found {
+		return runs.ToolCallStarted{}, nil, fmt.Errorf("execution: tool proposal has no interaction layer for %s", call.process)
 	}
-	group := tool.GroupRoot
-	if member != i.rootID {
-		group = tool.GroupDelegated
+	if _, managed := layer.delegateTarget(proposed.Name); managed {
+		start.Tool, start.Title, start.Effect = delegateTool, builtin.DelegateTask.Title(), toolcontract.EffectSafe
+		return start, nil, nil
 	}
-	for offered, observed := range deployments.toolGroups[group].observed {
-		if definition := observed.Definition(); definition.Name == proposed.Name {
-			start.Tool, start.Title, start.Effect = offered, definition.Title, observed.contract.Effect()
+	for identity, observed := range layer.observed {
+		if observed.contract.Name() == proposed.Name {
+			start.Tool, start.Title, start.Effect = identity, observed.Definition().Title, observed.contract.Effect()
 			break
 		}
-	}
-	if len(deployments.delegates) > 0 && proposed.Name == delegateToolName {
-		start.Tool, start.Title, start.Effect = delegateTool, builtin.DelegateTask.Title(), toolcontract.EffectSafe
 	}
 	return start, nil, nil
 }
 
 // retireToolCalls drops what a committed step made useless. A receipt stays past
 // its result, because a recovery that replays the call has to find it.
-func (i *interactionSession) retireToolCalls(change treeChange, published []runs.ExecutorEvent) {
-	i.state.mu.Lock()
-	var delegates []*managedDelegateCall
+func (s *interactionState) retireToolCalls(change treeChange, published []runs.ExecutorEvent) {
 	for _, fact := range published {
 		result, settled := fact.Payload.(runs.ToolResultCommitted)
 		if !settled {
 			continue
 		}
 		id := result.Start.CallID
-		if metadata := i.state.toolMetadata[id]; metadata.Receipt != nil {
+		if metadata := s.toolMetadata[id]; metadata.Receipt != nil {
 			metadata.presentation = nil
-			i.state.toolMetadata[id] = metadata
+			s.toolMetadata[id] = metadata
 		} else {
-			delete(i.state.toolMetadata, id)
-		}
-		for _, managed := range i.state.delegateCalls {
-			if managed.callID.String() == id {
-				delegates = append(delegates, managed)
-				break
-			}
+			delete(s.toolMetadata, id)
 		}
 	}
 	for _, exit := range change.records[scoperun.Exited]() {
-		maps.DeleteFunc(i.state.toolMetadata, func(_ string, metadata toolCallMetadata) bool { return metadata.ProcessID == exit.Process })
-	}
-	i.state.mu.Unlock()
-	for _, managed := range delegates {
-		managed.mu.Lock()
-		managed.parentToolFinished = true
-		managed.mu.Unlock()
+		s.bindings.forgetCalls(exit.Process)
+		maps.DeleteFunc(s.toolMetadata, func(_ string, metadata toolCallMetadata) bool { return metadata.ProcessID == exit.Process })
 	}
 }
 

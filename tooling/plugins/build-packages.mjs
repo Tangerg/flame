@@ -11,7 +11,8 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { publishDirectory } from "../publish-directory.mjs";
 import {
-  buildPlugin,
+  buildFlags,
+  buildPlugins,
   pluginManifestName,
   validateArchiveDirectory,
   validateDestination,
@@ -92,13 +93,9 @@ async function existingCatalog(output, replace) {
 const source = fileURLToPath(new URL("../../plugins/", import.meta.url));
 const { values } = parseArgs({
   options: {
-    output: { type: "string" },
-    os: { type: "string" },
-    arch: { type: "string" },
+    ...buildFlags,
     plugin: { type: "string" },
     preset: { type: "string" },
-    archives: { type: "string" },
-    "package-tool": { type: "string" },
     replace: { type: "boolean", default: false },
   },
 });
@@ -147,14 +144,13 @@ await publishDirectory(values.output, {
   prepare: async (candidate) => {
     await mkdir(candidate);
     if (preset) await writeFile(join(candidate, distributionPreset), preset);
-    for (const name of plan) {
-      await buildPlugin({
-        ...values,
+    await buildPlugins(
+      plan.map((name) => ({
         source: join(source, name),
         output: join(candidate, name),
-        packageTool: values["package-tool"],
-      });
-    }
+      })),
+      values,
+    );
   },
   admitReplacement: (output) => existingCatalog(output, values.replace),
 });

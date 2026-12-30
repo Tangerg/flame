@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
@@ -68,14 +67,7 @@ func scheduleModelManualRun(t *testing.T, lost bool) {
 			t.Fatalf("deleting evidence for an unresolved tool call: %v", err)
 		}
 		r = reopenPluginRuntime(t, r, &cfg)
-		r.awaitTool(installed.ID, "schedules_list")
-		ctx, stop := context.WithTimeout(t.Context(), 5*time.Second)
-		defer stop()
-		awaitRuntimeState(t, ctx, r.api, protocol.Topic{Name: protocol.TopicContribution, Source: new(installed.source("schedules-provider"))}, "recovered manual schedule", func(context.Context) (*testsupport.SchedulesListV2Output, error) {
-			return readSchedulePage(r), nil
-		}, func(page *testsupport.SchedulesListV2Output) bool {
-			return len(page.Rows) == 1 && page.Rows[0].LatestRun != nil
-		})
+		awaitRecoveredScheduleRun(r, installed, accepted.RunId)
 	} else {
 		var received struct {
 			RunID     string `json:"run_id"`

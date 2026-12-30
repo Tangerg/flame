@@ -67,7 +67,7 @@ func TestStopDuringCallAdmission(t *testing.T) {
 		}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			if !runCancellationFixture(t) {
+			if !runSQLiteFixture(t) {
 				return
 			}
 			home, work := t.TempDir(), t.TempDir()
@@ -217,7 +217,7 @@ func TestLaterStopOfARunningRootJoinsTheFirst(t *testing.T) {
 }
 
 func TestRootCancellationWaitsForAPauseThatIsStillSettling(t *testing.T) {
-	if !runCancellationFixture(t) {
+	if !runSQLiteFixture(t) {
 		return
 	}
 	home := t.TempDir()
@@ -251,7 +251,7 @@ func TestRootCancellationWaitsForAPauseThatIsStillSettling(t *testing.T) {
 }
 
 func TestRootCancellationStopsTheRunItsAnswerIsResuming(t *testing.T) {
-	if !runCancellationFixture(t) {
+	if !runSQLiteFixture(t) {
 		return
 	}
 	home := t.TempDir()
@@ -304,17 +304,17 @@ func TestRootCancellationStopsTheRunItsAnswerIsResuming(t *testing.T) {
 }
 
 func TestRefusedTerminalWriteKeepsTheStopInForce(t *testing.T) {
-	if !runCancellationFixture(t) {
+	if !runSQLiteFixture(t) {
 		return
 	}
-	refusal := registerCanceledRunRefusal(t)
+	refusal := registerRunEndRefusal(t)
 	home := t.TempDir()
 	t.Setenv("FLAME_HOME", home)
 	model := newLifecycleModel()
 	host, api, _ := openProtocolRuntime(t, model)
 	ctx := t.Context()
 	request := startCancelableActiveRoot(t, ctx, api, model, home)
-	refusal.install(t, home)
+	refusal.install(t, home, canceledRun)
 	reply, err := stopRun(ctx, host, request, acceptedStop(activeRootCancelKey))
 	requireStopRequested(t, reply, err, request.RunID)
 	waitForSignal(t, refusal.refused, "SQLite's refusal of the canceled Run")
@@ -331,17 +331,17 @@ func TestRefusedTerminalWriteKeepsTheStopInForce(t *testing.T) {
 }
 
 func TestRefusedRootCancellationCannotOverwriteANewerWriter(t *testing.T) {
-	if !runCancellationFixture(t) {
+	if !runSQLiteFixture(t) {
 		return
 	}
-	refusal := registerCanceledRunRefusal(t)
+	refusal := registerRunEndRefusal(t)
 	home := t.TempDir()
 	t.Setenv("FLAME_HOME", home)
 	model := newLifecycleModel()
 	host, api, stores := openProtocolRuntime(t, model)
 	ctx := t.Context()
 	request := startCancelableActiveRoot(t, ctx, api, model, home)
-	refusal.install(t, home)
+	refusal.install(t, home, canceledRun)
 	stop := stopAside(ctx, host, request, stopKey(activeRootCancelKey))
 	waitForSignal(t, refusal.refused, "SQLite's refusal of the canceled Run")
 

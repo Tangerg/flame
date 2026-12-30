@@ -13,7 +13,6 @@ import (
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
-	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	modernsqlite "modernc.org/sqlite"
 )
@@ -62,7 +61,7 @@ func TestMCPAuthorizationAcknowledgementCrashChild(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	questionCrashDatabase(t, home, `CREATE TRIGGER interrupt_mcp_authorization_acknowledgement
+	execRuntimeSQL(t, home, `CREATE TRIGGER interrupt_mcp_authorization_acknowledgement
 		BEFORE UPDATE OF payload ON idempotency_records
 		WHEN OLD.key = '`+authorizationAckCrashKey+`' AND NEW.kind = 'response'
 		BEGIN SELECT test_mcp_authorization_ack_crash(NEW.payload); END`)
@@ -183,7 +182,7 @@ func TestMCPAuthorizationSettlesAnUnacceptedStartAfterRestart(t *testing.T) {
 
 func connectorStore(t *testing.T, home, installation string) *sql.DB {
 	t.Helper()
-	store, err := persistencefixture.OpenExistingSQL(filepath.Join(home, "plugins", "data", installation, "external-servers.db"))
+	store, err := disttest.OpenExistingSQLite(filepath.Join(home, "plugins", "data", installation, "external-servers.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -200,6 +199,6 @@ func crashMCPAuthorization(t *testing.T, environment ...string) (home, runnerDir
 	remote := poMCPRemote(t, "record")
 	requireCrash(t, "TestMCPAuthorizationAcknowledgementCrashChild", append(environment, authorizationAckCrashHome+"="+home,
 		authorizationAckCrashRunner+"="+runnerDir, authorizationAckCrashRemote+"="+remote)...)
-	questionCrashDatabase(t, home, "DROP TRIGGER interrupt_mcp_authorization_acknowledgement")
+	execRuntimeSQL(t, home, "DROP TRIGGER interrupt_mcp_authorization_acknowledgement")
 	return home, runnerDir
 }

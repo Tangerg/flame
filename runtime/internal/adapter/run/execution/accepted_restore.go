@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"maps"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	scoperun "github.com/Tangerg/scope/agent/run"
@@ -113,19 +112,14 @@ func (r retiredSubtrees) contains(id scoperun.ProcessID) bool {
 	return false
 }
 
-func projectedSubtrees(children map[scoperun.ProcessID]*managedDelegateCall) retiredSubtrees {
-	roots := make(retiredSubtrees)
-	for id, child := range children {
-		if child.projected() {
-			roots[id] = struct{}{}
+// A handoff can predate a committed subtree cancellation. The surviving
+// members define which part of that handoff still participates in release.
+func (h interactionHandoff) retired[M any](survivors map[scoperun.ProcessID]M) retiredSubtrees {
+	retired := make(retiredSubtrees)
+	for id, progress := range h.progress {
+		if _, survives := survivors[id]; !survives && progress.Member && id != h.rootID {
+			retired[id] = struct{}{}
 		}
 	}
-	return roots
-}
-
-func (i *interactionSession) retiredSubtrees() retiredSubtrees {
-	i.state.mu.Lock()
-	children := maps.Clone(i.state.delegateChildren)
-	i.state.mu.Unlock()
-	return projectedSubtrees(children)
+	return retired
 }

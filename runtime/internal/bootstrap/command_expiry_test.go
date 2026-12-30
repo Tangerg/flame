@@ -89,7 +89,7 @@ func TestExpiredReceiptNeverReadmitsALateCommand(t *testing.T) {
 	request := protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Original"}}
 	original := r.must(delivery.SessionsCreate, request, key).(*protocol.SessionInfo)
 	r.close()
-	questionCrashDatabase(t, cfg.stores.DataDirectory, `UPDATE idempotency_records SET expires_at=0 WHERE key='expiring-session-creation'`)
+	execRuntimeSQL(t, cfg.stores.DataDirectory, `UPDATE idempotency_records SET expires_at=0 WHERE key='expiring-session-creation'`)
 	reopenTestStores(t, &cfg)
 	r = poMCPOpen(t, cfg)
 	verify := func() {

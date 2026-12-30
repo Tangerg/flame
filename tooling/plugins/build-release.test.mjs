@@ -15,7 +15,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { buildPlugin } from "./build.mjs";
+import { buildPlugins } from "./build.mjs";
 import { buildBackend } from "@flame/plugin-build/backend";
 
 test("exported native author plans load without a Node backend SDK", async () => {
@@ -202,7 +202,10 @@ test("replacement refuses to erase the author project", async () => {
     await writeFile(join(author, "package/plugin.json"), manifest);
     for (const output of [author, root, join(author, "package/out")]) {
       await assert.rejects(
-        buildPlugin({ source: author, output, os: "darwin", arch: "arm64" }),
+        buildPlugins([{ source: author, output }], {
+          os: "darwin",
+          arch: "arm64",
+        }),
         /build destinations must be outside the plugin source/,
       );
     }
@@ -236,18 +239,20 @@ test("an archive collision preserves the ZIP and leaves the build path retryable
   );
   const archives = join(root, "archives");
   const archive = "plugin-flame.locale.fr-1.0.0.zip";
-  await buildPlugin({ source, output: join(root, "original"), archives });
+  await buildPlugins([{ source, output: join(root, "original") }], {
+    archives,
+  });
   const original = await readFile(join(archives, archive));
 
   const output = join(root, "retry");
   await assert.rejects(
-    buildPlugin({ source, output, archives }),
+    buildPlugins([{ source, output }], { archives }),
     /file (?:already )?exists/i,
   );
   await assert.rejects(access(output), { code: "ENOENT" });
   assert.deepEqual(await readFile(join(archives, archive)), original);
 
-  await buildPlugin({ source, output, archives: root });
+  await buildPlugins([{ source, output }], { archives: root });
   const release = JSON.parse(
     await readFile(join(output, "manifest.json"), "utf8"),
   );

@@ -48,7 +48,7 @@ func TestAnswerThatCannotBeRecordedEndsItsRun(t *testing.T) {
 				t.Fatal(err)
 			}
 			waitForSignal(t, entered, "model dispatch")
-			questionCrashDatabase(t, home, `CREATE TRIGGER refuse_answer `+test.refusal+`
+			execRuntimeSQL(t, home, `CREATE TRIGGER refuse_answer `+test.refusal+`
 				BEGIN SELECT RAISE(ABORT, 'the answer was refused'); END`)
 			close(release)
 			awaitBoundary(t, events, "the Run whose answer was refused")
@@ -62,7 +62,7 @@ func TestAnswerThatCannotBeRecordedEndsItsRun(t *testing.T) {
 				before.Run.Outcome.Problem == nil || !strings.Contains(before.Run.Outcome.Problem.Message, "the answer was refused") {
 				t.Fatalf("the Run ended without the refused write: %+v", before.Run.Outcome)
 			}
-			questionCrashDatabase(t, home, "DROP TRIGGER refuse_answer")
+			execRuntimeSQL(t, home, "DROP TRIGGER refuse_answer")
 			if err := host.Close(); err != nil {
 				t.Fatal(err)
 			}

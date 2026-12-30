@@ -13,6 +13,8 @@ The caller owns removal of the shared directory.
 
 Use `disttest.TempDirectory(t)` for a disposable Runtime home or runner directory.
 It keeps Unix socket paths short and removes read-only plugin contents at cleanup.
+Use `disttest.OpenExistingSQLite` to inspect a database or inject a write failure
+while its owner is running. The suite must register the `sqlite` driver.
 
 `webassets` owns delivery of a built Web distribution for Runtime HTTP and the
 native embedded filesystem. The build policy names every public artifact and
