@@ -61,9 +61,13 @@ func (s *segmentPump) stageChildPublications(children []ChildRunStart, commit *E
 		if parent == nil || parent.boundary != nil {
 			return nil, fmt.Errorf("runs: child member %q has no active parent", child.MemberID)
 		}
+		lineage, err := run.NewLineage(child.RunID, s.spec.RunID, parent.runID, child.SpawnedByItemID)
+		if err != nil {
+			return nil, fmt.Errorf("runs: child member %q: %w", child.MemberID, err)
+		}
 		draft := run.Draft{
 			RunID: child.RunID, SessionID: s.spec.SessionID, SegmentID: newSegmentID(),
-			SpawnedByItemID: child.SpawnedByItemID, ParentRunID: parent.runID, RootRunID: s.spec.RunID,
+			Lineage:        lineage,
 			ModelSelection: parent.reducer.cfg.Opened.ModelSelection(), CreatedAt: child.At,
 		}
 		opened, err := run.Admit(draft)

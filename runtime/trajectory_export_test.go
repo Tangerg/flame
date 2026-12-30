@@ -53,11 +53,12 @@ func TestExportTrajectoryReopensCompleteEvidenceThroughBinding(t *testing.T) {
 		Lifecycle:    run.Termination{Ending: run.Completed{}, FinishedAt: finishedAt},
 		Capabilities: run.Capabilities{ChildRuns: true}, ModelSelection: selection, CreatedAt: at, UpdatedAt: finishedAt,
 	}))
+	childID := testsupport.MustRunID("run_export_child")
 	child := testsupport.Must(run.Restore(run.Snapshot{
-		ID: testsupport.MustRunID("run_export_child"), SessionID: sessionID,
+		ID: childID, SessionID: sessionID,
 		Lifecycle: run.Termination{Ending: run.Canceled{}, FinishedAt: finishedAt},
 		CreatedAt: at, UpdatedAt: finishedAt,
-		ModelSelection: root.ModelSelection(), Lineage: testsupport.Must(run.NewLineage(spawnID, root.ID(), root.ID())),
+		ModelSelection: root.ModelSelection(), Lineage: testsupport.Must(run.NewLineage(childID, root.ID(), root.ID(), spawnID)),
 	}))
 	for _, value := range []run.Run{root, child} {
 		if err := db.Runs.Restore(t.Context(), sessions.HistoryRun{Run: value}); err != nil {

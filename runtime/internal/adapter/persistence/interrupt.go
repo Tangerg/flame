@@ -39,9 +39,9 @@ func (s *InterruptStore) Open(ctx context.Context, pending runs.Pending) error {
 			WHERE NOT EXISTS (
 				SELECT 1 FROM runs AS member WHERE member.run_id = (c.value ->> 'runId')
 				  AND member.session_id = root.session_id
-				  AND (member.run_id = root.run_id OR member.root_run_id = root.run_id)
+				  AND member.root_run_id = root.run_id
 			) LIMIT 1
-		) FROM runs AS root WHERE root.run_id = ?1 AND root.root_run_id = ''`, root.RunID, stored).Scan(&foreign)
+		) FROM runs AS root WHERE root.run_id = ?1 AND root.parent_run_id IS NULL`, root.RunID, stored).Scan(&foreign)
 		if errors.Is(err, sql.ErrNoRows) {
 			return fmt.Errorf("%w: pending root run %q is not a root run", transcript.ErrIdentityConflict, root.RunID)
 		}

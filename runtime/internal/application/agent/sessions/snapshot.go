@@ -107,18 +107,13 @@ func validateSnapshotRunTree(runs []run.Run, items map[identity.ItemID]transcrip
 	}
 	membersByRoot := make(map[identity.RunID][]run.TreeMember, len(runs))
 	for _, value := range runs {
-		lineage := value.Lineage()
-		rootRunID := value.ID()
-		if lineage.IsChild() {
+		if value.Lineage().IsChild() {
 			if err := index.validateChildSpawn(value, items); err != nil {
 				return err
 			}
-			rootRunID = lineage.RootRunID()
 		}
-		membersByRoot[rootRunID] = append(
-			membersByRoot[rootRunID],
-			run.TreeMember{RunID: value.ID(), Lineage: lineage},
-		)
+		root := value.RootID()
+		membersByRoot[root] = append(membersByRoot[root], value.TreeMember())
 	}
 	for _, rootRunID := range slices.SortedFunc(maps.Keys(membersByRoot), identity.RunID.Compare) {
 		if _, err := run.NewTree(rootRunID, membersByRoot[rootRunID]); err != nil {
@@ -141,9 +136,9 @@ func (s *snapshotRunTree) validateChildSpawn(
 	if !parentFound {
 		return fmt.Errorf("snapshot child run %q references unknown parent %q", child.ID(), lineage.ParentRunID())
 	}
-	root, rootFound := s.runByID[lineage.RootRunID()]
+	root, rootFound := s.runByID[child.RootID()]
 	if !rootFound {
-		return fmt.Errorf("snapshot child run %q references unknown root %q", child.ID(), lineage.RootRunID())
+		return fmt.Errorf("snapshot child run %q references unknown root %q", child.ID(), child.RootID())
 	}
 	if !root.Capabilities().ChildRuns {
 		return fmt.Errorf("snapshot child run %q belongs to root %q whose run capabilities disallow child runs", child.ID(), root.ID())

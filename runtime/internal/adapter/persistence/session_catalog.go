@@ -16,7 +16,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 )
 
-const failedChild = `child.root_run_id != '' AND child.outcome IN ('` + string(runoutcome.Failed) + `','` + string(runoutcome.TimedOut) + `','` + string(runoutcome.Lost) + `')`
+const failedChild = `child.parent_run_id IS NOT NULL AND child.outcome IN ('` + string(runoutcome.Failed) + `','` + string(runoutcome.TimedOut) + `','` + string(runoutcome.Lost) + `')`
 
 const catalogFailure = `EXISTS(SELECT 1 FROM runs AS child WHERE child.root_run_id = coalesce(catalog.active_root_id, catalog.last_root_id) AND child.session_id = catalog.id AND ` + failedChild + `)`
 

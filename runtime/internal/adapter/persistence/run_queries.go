@@ -23,13 +23,17 @@ const runColumns = `r.run_id, r.session_id, r.spawned_by_item_id, r.parent_run_i
 	r.capabilities, r.max_model_calls,r.generation,
 	r.message_mark, r.created_at, r.finished_at, r.updated_at, i.root_run_id IS NOT NULL`
 const pendingRequestCount = `json_array_length(i.pending, '$.interrupts')`
-const runReadJoins = `LEFT JOIN interrupts AS i
-		   ON i.root_run_id = CASE
-		        WHEN r.root_run_id = '' THEN r.run_id
-		        ELSE r.root_run_id
-		      END`
+const runReadJoins = `LEFT JOIN interrupts AS i ON i.root_run_id = r.root_run_id`
+
+// A branch starts at the requested Run and never includes its siblings.
+const runSubtree = `(WITH RECURSIVE subtree(run_id) AS (
+	SELECT ?
+	UNION ALL
+	SELECT child.run_id FROM runs child JOIN subtree parent ON child.parent_run_id=parent.run_id
+) SELECT run_id FROM subtree)`
+
 const runCatalogOrder = "created_at DESC, run_id DESC"
-const rootRunPredicate = `root_run_id = ''`
+const rootRunPredicate = `parent_run_id IS NULL`
 const nonTerminalRunPredicate = `state != '` + string(run.Finished) + `'`
 const activeRootRunPredicate = nonTerminalRunPredicate + ` AND ` + rootRunPredicate
 
@@ -152,8 +156,10 @@ func (r *RunStore) RunDetail(ctx context.Context, id identity.RunID) (sessions.R
 			return sessions.RunDetail{}, runs.ErrNotFound
 		}
 		detail := sessions.RunDetail{RunRecord: records[0]}
-		if err := r.db.connection(ctx).QueryRowContext(ctx, `SELECT `+treeModelCalls+`, root.max_model_calls
-			FROM runs AS r JOIN runs AS root ON root.run_id=coalesce(nullif(r.root_run_id,''),r.run_id)
+		// A finished child's count never includes later calls by its siblings.
+		if err := r.db.connection(ctx).QueryRowContext(ctx, `SELECT CASE WHEN r.parent_run_id IS NULL THEN `+treeModelCalls+`
+				ELSE (SELECT COUNT(*) FROM visible_model_calls WHERE run_id=r.run_id) END, root.max_model_calls
+			FROM runs AS r JOIN runs AS root ON root.run_id=r.root_run_id
 			WHERE r.run_id=?`, id).Scan(&detail.LocalCallsUsed, &detail.CallLimit); err != nil {
 			return sessions.RunDetail{}, fmt.Errorf("persistence: read the model calls of a run tree: %w", err)
 		}
@@ -173,8 +179,8 @@ func (r *RunStore) PageRuns(ctx context.Context, filter sessions.RunPageFilter, 
 			conditions = append(conditions, "r."+rootRunPredicate)
 		}
 		if !filter.RootRunID.IsZero() {
-			conditions = append(conditions, "((r.run_id = ? AND r.root_run_id='') OR r.root_run_id = ?)")
-			args = append(args, filter.RootRunID, filter.RootRunID)
+			conditions = append(conditions, "r.root_run_id = ?")
+			args = append(args, filter.RootRunID)
 		}
 		if !filter.SessionID.IsZero() {
 			conditions = append(conditions, "r.session_id = ?")
@@ -202,13 +208,13 @@ func (r *RunStore) PageRuns(ctx context.Context, filter sessions.RunPageFilter, 
 
 // RunTrees reads the complete trees that members belong to, oldest first.
 func (r *RunStore) RunTrees(ctx context.Context, members []identity.RunID) ([]sessions.RunRecord, error) {
-	const roots = `(SELECT CASE WHEN root_run_id = '' THEN run_id ELSE root_run_id END FROM runs WHERE run_id IN (SELECT value FROM json_each(?1)))`
 	list, err := idList(members)
 	if err != nil {
 		return nil, err
 	}
 	return scopedValue(ctx, r.db.read, func(ctx context.Context) ([]sessions.RunRecord, error) {
-		return r.db.runRecords(ctx, `WHERE r.run_id IN `+roots+` OR (r.root_run_id != '' AND r.root_run_id IN `+roots+`)
+		return r.db.runRecords(ctx, `WHERE r.root_run_id IN (
+			SELECT root_run_id FROM runs WHERE run_id IN (SELECT value FROM json_each(?)))
 			ORDER BY r.created_at, r.run_id`, list)
 	})
 }
@@ -250,12 +256,12 @@ func (r *RunStore) CancellationTarget(ctx context.Context, runID identity.RunID)
 		if !target.Lineage().IsChild() {
 			return address, true, nil
 		}
-		root, found, err := r.Run(ctx, target.Lineage().RootRunID())
+		root, found, err := r.Run(ctx, target.RootID())
 		if err != nil {
 			return runs.CancellationTarget{}, false, err
 		}
 		if !found {
-			return runs.CancellationTarget{}, false, fmt.Errorf("persistence: run %q has no root run %q", runID, target.Lineage().RootRunID())
+			return runs.CancellationTarget{}, false, fmt.Errorf("persistence: run %q has no root run %q", runID, target.RootID())
 		}
 		address.Root = root
 		return address, true, nil
@@ -263,8 +269,7 @@ func (r *RunStore) CancellationTarget(ctx context.Context, runID identity.RunID)
 }
 
 func (r *RunStore) Tree(ctx context.Context, runID identity.RunID) ([]run.Run, error) {
-	const containingRoot = `SELECT CASE WHEN root_run_id = '' THEN run_id ELSE root_run_id END AS tree_root_id
-		FROM runs WHERE run_id = ?`
+	const containingRoot = `SELECT root_run_id FROM runs WHERE run_id = ?`
 	return r.readTree(ctx, runID, containingRoot, requirePendingSet)
 }
 
@@ -273,11 +278,8 @@ func (r *RunStore) readTree(ctx context.Context, runID identity.RunID, target st
 		if err := validateResource("read run tree", runID); err != nil {
 			return nil, err
 		}
-		rows, err := r.db.connection(ctx).QueryContext(ctx, `WITH target AS (`+target+`)
-		 SELECT `+runColumns+`
-		 FROM target CROSS JOIN runs AS r
-		 `+runReadJoins+`
-		 WHERE (r.run_id = target.tree_root_id OR (r.root_run_id != '' AND r.root_run_id = target.tree_root_id))`, runID)
+		rows, err := r.db.connection(ctx).QueryContext(ctx, `SELECT `+runColumns+` FROM runs AS r `+runReadJoins+`
+			WHERE r.root_run_id = (`+target+`)`, runID)
 		if err != nil {
 			return nil, fmt.Errorf("persistence: read tree containing run %q: %w", runID, err)
 		}

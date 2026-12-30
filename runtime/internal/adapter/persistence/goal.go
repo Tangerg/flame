@@ -242,10 +242,8 @@ func (g *GoalStore) usage(ctx context.Context, sessionID identity.SessionID, inc
 	if err := g.db.connection(ctx).QueryRowContext(ctx, `SELECT COUNT(*) `+charged, args...).Scan(&used.Runs); err != nil {
 		return goal.Usage{}, fmt.Errorf("persistence: count goal runs: %w", err)
 	}
-	err := g.db.eachRow(ctx, `WITH roots AS (SELECT root.run_id `+charged+`)
-		SELECT `+callResultColumns+` FROM model_calls AS m WHERE m.run_id IN (
-			SELECT run_id FROM roots
-			UNION ALL SELECT child.run_id FROM runs AS child JOIN roots ON child.root_run_id = roots.run_id)`, args, func(row scanRow) error {
+	err := g.db.eachRow(ctx, `SELECT `+callResultColumns+` FROM model_calls AS m WHERE m.run_id IN (
+		SELECT run_id FROM runs WHERE root_run_id IN (SELECT root.run_id `+charged+`))`, args, func(row scanRow) error {
 		result, err := scanCallResult(row)
 		if err == nil {
 			used.Summary, err = used.Add(result)

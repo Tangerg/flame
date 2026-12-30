@@ -93,8 +93,8 @@ func (r *runTreeBuilder) addMember(index int, member TreeMember) error {
 	if member.RunID == r.rootRunID {
 		return fmt.Errorf("%w: root run %q carries child lineage", errInvalidTree, r.rootRunID)
 	}
-	if member.Lineage.RootRunID() != r.rootRunID {
-		return fmt.Errorf("%w: child run %q names root %q, want %q", errInvalidTree, member.RunID, member.Lineage.RootRunID(), r.rootRunID)
+	if member.Lineage.rootRunID != r.rootRunID {
+		return fmt.Errorf("%w: child run %q names root %q, want %q", errInvalidTree, member.RunID, member.Lineage.rootRunID, r.rootRunID)
 	}
 	r.children[member.Lineage.ParentRunID()] = append(
 		r.children[member.Lineage.ParentRunID()],

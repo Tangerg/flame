@@ -45,7 +45,7 @@ func TestRunOpeningConflictReportsTheActiveRoot(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := cfg.stores.Runs.Admit(ctx, run.Draft{
-		RunID: childID, SessionID: sessionID, SpawnedByItemID: itemID, ParentRunID: rootID, RootRunID: rootID,
+		RunID: childID, SessionID: sessionID, Lineage: testsupport.Must(run.NewLineage(childID, rootID, rootID, itemID)),
 		SegmentID: testsupport.MustSegmentID("seg_child"), CreatedAt: openedAt, ModelSelection: cfg.defaultSelection,
 	}); err != nil {
 		t.Fatal(err)

@@ -32,13 +32,12 @@ func (r *RunStore) DueMaintenance(ctx context.Context) (run.CompletedWork, bool,
 		var finished int64
 		err := r.db.connection(ctx).QueryRowContext(ctx, `
 		SELECT root.run_id, root.session_id, root.finished_at, (
-		    SELECT COUNT(DISTINCT attempt.call_id)
+		    SELECT COUNT(*)
 		      FROM tool_invocations AS attempt
 		     WHERE attempt.session_id = root.session_id AND attempt.state = ?
 		       AND attempt.run_id IN (
 		           SELECT member.run_id FROM runs AS member
-		            WHERE member.session_id = root.session_id
-		              AND (member.run_id = root.run_id OR member.root_run_id = root.run_id)
+		            WHERE member.root_run_id = root.run_id
 		       )
 		), EXISTS (
 		    SELECT 1 FROM history_items AS item

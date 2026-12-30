@@ -131,6 +131,13 @@ history removes what its calls sent and received at once. A late title or
 utility result still settles its original charge, with no authority to
 repopulate the retired history.
 
+Every Run belongs to one tree. The root names itself. A child also names
+its immediate parent and the Item in that parent that started it.
+[Storage](../internal/adapter/persistence/run_queries.go) indexes the root
+for whole-tree reads and the parent for branch reads. A branch can exclude
+its ancestors even when its Item page carries the complete tree of Runs.
+Only the root counts calls from the whole tree against its shared budget.
+
 An execution fact produces a transient preview or at most one durable write.
 Once the executor hands a write to its Segment observer, only the observer
 can settle it. The executor waits for the receipt while the observer is
@@ -209,7 +216,9 @@ the same open request and Item.
   the provider, model, options and source that will execute each operation.
 - **While waiting** retain the tree, its build identity, members, input requests,
   Items and approvals. One pause at the root holds the whole tree, and ending it
-  releases every member. Resume and subtree cancellation address the captured
+  releases every member. A continuation retains the surviving Runs' original
+  lineage in tree postorder. Its last member owns the checkpoint.
+  Resume and subtree cancellation address the captured
   requests. The [handoff](../internal/adapter/run/execution/handoff.go) stores
   progress by Scope process ID. Each path defines its ancestors. The nearest
   member on that path owns a wait, and the process and wait key identify its

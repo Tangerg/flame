@@ -110,7 +110,7 @@ func (h *handler) presentRun(ctx context.Context, record sessions.RunRecord) pro
 	value := record.Run
 	lineage, control := value.Lineage(), h.RunStreams.ControlState(value)
 	out := protocol.Run{
-		ID: value.ID().String(), SessionID: value.SessionID().String(), HistoryID: record.HistoryID, RootRunID: lineage.TreeRootID(value.ID()).String(),
+		ID: value.ID().String(), SessionID: value.SessionID().String(), HistoryID: record.HistoryID, RootRunID: value.RootID().String(),
 		ParentRunID: lineage.ParentRunID().String(), SpawnedByItemID: lineage.SpawnedByItemID().String(), TaskLabel: record.TaskLabel,
 		OpeningItemID: record.OpeningItemID.String(), OpeningKeyDigest: record.OpeningKeyDigest,
 		GoalID: value.GoalIncarnationID().String(),

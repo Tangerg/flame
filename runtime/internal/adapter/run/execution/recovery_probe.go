@@ -90,7 +90,7 @@ func (i *InteractionExecutor) WaitingLoss(ctx context.Context, continuation runs
 }
 
 func (i *InteractionExecutor) probeWaiting(ctx context.Context, continuation runs.ExecutionContinuation, checkpoint interactionCheckpointState) (err error) {
-	if err := i.admitRecovery(ctx, checkpoint.plugins, continuation.RootModelSelection()); err != nil {
+	if err := i.admitRecovery(ctx, checkpoint.plugins, continuation.Root().ModelSelection); err != nil {
 		return err
 	}
 	ref := runs.ExecutorRef{SessionID: continuation.Session.ID(), ExecutorID: continuation.ExecutorID}

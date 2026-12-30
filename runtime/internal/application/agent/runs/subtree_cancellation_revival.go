@@ -121,7 +121,7 @@ func (c *Cancellations) prepareAcceptedSubtreeRevival(ctx context.Context, reviv
 	target, found := runByID(revival.tree, accepted.TargetRunID)
 	ending, _ := target.Ending()
 	canceled, decided := ending.(run.Canceled)
-	if !found || !decided || target.Lineage().RootRunID() != revival.root.ID() {
+	if !found || !decided || target.Lineage().IsRoot() || target.RootID() != revival.root.ID() {
 		return errors.New("accepted cancellation target is missing its terminal decision")
 	}
 	rootMember := accepted.Pending.Root()

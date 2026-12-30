@@ -84,12 +84,12 @@ func (i *InteractionExecutor) publishRestored(
 }
 
 func (i *InteractionExecutor) loadCheckpointTree(ctx context.Context, continuation runs.ExecutionContinuation) (interactionCheckpointState, error) {
-	checkpoint, err := decodeRunCheckpoint(continuation.Checkpoint, continuation.Session.ID(), continuation.RootRunID)
+	checkpoint, err := decodeRunCheckpoint(continuation.Checkpoint, continuation.Session.ID(), continuation.Root().RunID)
 	if err != nil {
 		return interactionCheckpointState{}, fmt.Errorf("%w: parse interaction checkpoint: %w", runs.ErrExecutorStateLost, err)
 	}
 	rootID := checkpoint.handoff.rootID
-	head, found, err := i.config.ExecutionTrees.LoadExecutionTree(ctx, continuation.RootRunID)
+	head, found, err := i.config.ExecutionTrees.LoadExecutionTree(ctx, continuation.Root().RunID)
 	if err != nil {
 		return interactionCheckpointState{}, err
 	}

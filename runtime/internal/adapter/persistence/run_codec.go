@@ -174,7 +174,7 @@ func newTerminalRunRow(value run.Run) (runRow, error) {
 	lineage, selection := value.Lineage(), value.ModelSelection()
 	return runRow{
 		ID: value.ID(), SessionID: value.SessionID(), SpawnedByItemID: lineage.SpawnedByItemID(),
-		ParentRunID: lineage.ParentRunID(), RootRunID: lineage.RootRunID(),
+		ParentRunID: lineage.ParentRunID(), RootRunID: value.RootID(),
 		Provider: selection.Provider(), Model: selection.Model(), ReasoningEffort: selection.ReasoningEffort(),
 		GoalIncarnationID: value.GoalIncarnationID().String(), Ending: new(newRunEndingRow(ending)),
 		ActiveDurationNS: int64(value.ActiveDuration()), Capabilities: value.Capabilities(),
@@ -185,7 +185,7 @@ func newTerminalRunRow(value run.Run) (runRow, error) {
 }
 
 func (r runRow) snapshot() (run.Snapshot, error) {
-	lineage, err := run.NewLineage(r.SpawnedByItemID, r.ParentRunID, r.RootRunID)
+	lineage, err := run.NewLineage(r.ID, r.RootRunID, r.ParentRunID, r.SpawnedByItemID)
 	if err != nil {
 		return run.Snapshot{}, fmt.Errorf("run %q: %w", r.ID, err)
 	}

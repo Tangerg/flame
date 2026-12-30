@@ -29,23 +29,23 @@ func restoreArchiveRun(sessionID identity.SessionID, in protocol.ArchiveRun) (se
 	if err != nil {
 		return empty, err
 	}
-	var root identity.RunID
-	var mark run.MessageMark
-	if parent.IsZero() {
-		n, err := archiveNumber(in.MessageMark)
-		if err != nil || in.RootRunID != in.ID {
-			return empty, errors.New("invalid root or conversation position")
-		}
-		mark = run.MessageMarkAt(int(n))
-	} else {
-		root, err = identity.ParseRun(in.RootRunID)
-		if err != nil || in.MessageMark != "" || in.OpeningItemID != "" || len(in.RequiredFeatures) > 0 {
-			return empty, errors.New("invalid child run")
-		}
-	}
-	lineage, err := run.NewLineage(spawn, parent, root)
+	root, err := identity.ParseRun(in.RootRunID)
 	if err != nil {
 		return empty, err
+	}
+	lineage, err := run.NewLineage(id, root, parent, spawn)
+	if err != nil {
+		return empty, err
+	}
+	var mark run.MessageMark
+	if lineage.IsRoot() {
+		n, err := archiveNumber(in.MessageMark)
+		if err != nil {
+			return empty, errors.New("invalid conversation position")
+		}
+		mark = run.MessageMarkAt(int(n))
+	} else if in.MessageMark != "" || in.OpeningItemID != "" || len(in.RequiredFeatures) > 0 {
+		return empty, errors.New("invalid child run")
 	}
 	selection, err := selectionFromWire(in.Model)
 	if err != nil {

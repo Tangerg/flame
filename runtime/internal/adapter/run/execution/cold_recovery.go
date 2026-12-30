@@ -66,10 +66,10 @@ func (i *InteractionExecutor) planUncertainRecovery(ctx context.Context, active 
 	}
 	ref := newExecutorRef(root.SessionID())
 	continuation, err := runs.NewExecutionContinuation(runs.ExecutionContinuation{
-		Session: active.Session, ExecutorID: ref.ExecutorID, RootRunID: root.ID(),
+		Session: active.Session, ExecutorID: ref.ExecutorID,
 		Checkpoint: retained, Capabilities: root.Capabilities(), GoalIncarnationID: root.GoalIncarnationID(),
 		Members: []runs.ExecutionMember{{
-			MemberBinding:  runs.MemberBinding{RunID: root.ID(), MemberID: checkpoint.handoff.rootID.String()},
+			TreeMember: root.TreeMember(), MemberID: checkpoint.handoff.rootID.String(),
 			ModelSelection: root.ModelSelection(),
 		}},
 	})

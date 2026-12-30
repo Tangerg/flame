@@ -204,7 +204,8 @@ type MemberBinding struct {
 }
 
 type ExecutionMember struct {
-	MemberBinding
+	run.TreeMember
+	MemberID       string
 	ModelSelection flamemodel.Selection
 	DrainedTools   []DrainedTool
 }
@@ -212,7 +213,6 @@ type ExecutionMember struct {
 type ExecutionContinuation struct {
 	Session           session.Session
 	ExecutorID        string
-	RootRunID         identity.RunID
 	Members           []ExecutionMember
 	Checkpoint        ExecutorCheckpoint
 	Capabilities      run.Capabilities

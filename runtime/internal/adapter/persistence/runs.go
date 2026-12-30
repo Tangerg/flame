@@ -68,7 +68,7 @@ func (r *RunStore) Admit(ctx context.Context, draft run.Draft) error {
 			return err
 		}
 		if lineage.IsChild() {
-			if err := r.validateChildPlacement(ctx, admitChild, draft.RunID, draft.SessionID, draft.ParentRunID, draft.RootRunID); err != nil {
+			if err := r.validateChildPlacement(ctx, admitChild, admitted); err != nil {
 				return err
 			}
 		}
@@ -76,8 +76,8 @@ func (r *RunStore) Admit(ctx context.Context, draft run.Draft) error {
 			   run_id, session_id, spawned_by_item_id, parent_run_id, root_run_id,
 			   active_segment_id, provider, model, reasoning_effort, goal_incarnation_id,
 			   capabilities, max_model_calls,generation, message_mark, created_at, updated_at)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			admitted.ID(), admitted.SessionID(), lineage.SpawnedByItemID(), lineage.ParentRunID(), lineage.RootRunID(),
+			 VALUES (?, ?, NULLIF(?, ''), NULLIF(?, ''), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			admitted.ID(), admitted.SessionID(), lineage.SpawnedByItemID(), lineage.ParentRunID(), admitted.RootID(),
 			admitted.ActiveSegmentID(), admitted.ModelSelection().Provider(), admitted.ModelSelection().Model(),
 			admitted.ModelSelection().ReasoningEffort(), admitted.GoalIncarnationID().String(),
 			runCapabilities.Of(admitted.Capabilities()), admitted.MaxModelCalls(), runGeneration.Of(admitted.Generation()), nil, now, now)
@@ -144,14 +144,16 @@ const (
 
 func (p childPlacement) requiresOpenTree() bool { return p == admitChild }
 
-func (r *RunStore) validateChildPlacement(ctx context.Context, operation childPlacement, runID identity.RunID, sessionID identity.SessionID, parentRunID identity.RunID, rootRunID identity.RunID) error {
+func (r *RunStore) validateChildPlacement(ctx context.Context, operation childPlacement, child run.Run) error {
+	runID, sessionID := child.ID(), child.SessionID()
+	parentRunID, rootRunID := child.Lineage().ParentRunID(), child.RootID()
 	return r.db.read(ctx, func(ctx context.Context) error {
 		var (
 			parentSession identity.SessionID
 			parentRoot    identity.RunID
 			parentState   string
 			rootSession   identity.SessionID
-			rootParent    string
+			rootParent    identity.RunID
 			rootState     string
 		)
 		err := r.db.connection(ctx).QueryRowContext(ctx, `SELECT parent.session_id, parent.root_run_id, parent.state,
@@ -173,19 +175,15 @@ func (r *RunStore) validateChildPlacement(ctx context.Context, operation childPl
 		if err != nil {
 			return fmt.Errorf("persistence: %s child run %q: root: %w", operation, runID, err)
 		}
-		parentTreeRoot := parentRoot
-		if parentTreeRoot.IsZero() {
-			parentTreeRoot = parentRunID
-		}
 		switch {
 		case parentSession != sessionID:
 			return fmt.Errorf("persistence: %s child run %q: parent %q belongs to session %q, want %q", operation, runID, parentRunID, parentSession, sessionID)
 		case rootSession != sessionID:
 			return fmt.Errorf("persistence: %s child run %q: root %q belongs to session %q, want %q", operation, runID, rootRunID, rootSession, sessionID)
-		case rootParent != "":
+		case !rootParent.IsZero():
 			return fmt.Errorf("persistence: %s child run %q: root %q is itself a child", operation, runID, rootRunID)
-		case parentTreeRoot != rootRunID:
-			return fmt.Errorf("persistence: %s child run %q: parent %q belongs to root %q, want %q", operation, runID, parentRunID, parentTreeRoot, rootRunID)
+		case parentRoot != rootRunID:
+			return fmt.Errorf("persistence: %s child run %q: parent %q belongs to root %q, want %q", operation, runID, parentRunID, parentRoot, rootRunID)
 		case operation.requiresOpenTree() && parentRunState == run.Finished:
 			return fmt.Errorf("persistence: %s child run %q: parent %q is terminal", operation, runID, parentRunID)
 		case operation.requiresOpenTree() && rootRunState == run.Finished:
@@ -392,7 +390,7 @@ func (r *RunStore) Restore(ctx context.Context, value sessions.HistoryRun) error
 	}
 	return r.db.write(ctx, func(ctx context.Context) error {
 		if value.Lineage().IsChild() {
-			if err := r.validateChildPlacement(ctx, restoreChild, row.ID, row.SessionID, row.ParentRunID, row.RootRunID); err != nil {
+			if err := r.validateChildPlacement(ctx, restoreChild, value.Run); err != nil {
 				return err
 			}
 		}
@@ -401,7 +399,7 @@ func (r *RunStore) Restore(ctx context.Context, value sessions.HistoryRun) error
 		   provider, model, reasoning_effort, goal_incarnation_id,
 		   ending, active_duration_ns, imported_usage,
 		   capabilities, max_model_calls,generation, message_mark, created_at, finished_at, updated_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		 VALUES (?, ?, NULLIF(?, ''), NULLIF(?, ''), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			row.ID, row.SessionID, row.SpawnedByItemID, row.ParentRunID, row.RootRunID,
 			row.Provider, row.Model, row.ReasoningEffort, row.GoalIncarnationID,
 			runEnding.Of(row.Ending), row.ActiveDurationNS, importedUsage.Of(new(newRunUsageRow(value.Usage))),

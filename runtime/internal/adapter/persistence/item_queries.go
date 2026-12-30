@@ -28,11 +28,12 @@ const settledAtSQL = `COALESCE(json_extract(h.payload,'$.finishedAt'),h.occurred
 func itemRecordSQL(columns string) string {
 	return `SELECT h.seq,h.revision,s.history_id,` + settledAtSQL + `,` + columns + `,
     COALESCE(i.seq,0),COALESCE(i.accepted_at,0),r.finished_at,r.outcome,` + inputEvidence + `,
-    (SELECT json_group_array(child.run_id ORDER BY child.created_at,child.run_id) FROM runs child WHERE child.spawned_by_item_id=h.item_id),
+    (SELECT json_group_array(child.run_id ORDER BY child.created_at,child.run_id) FROM runs child
+     WHERE child.parent_run_id=h.run_id AND child.spawned_by_item_id=h.item_id),
     CASE WHEN json_extract(h.payload,'$.kind')='compaction' THEN
         (SELECT prior.item_id FROM history_items prior JOIN runs prior_run ON prior_run.run_id=prior.run_id
          WHERE prior.session_id=h.session_id AND prior.seq<h.seq AND json_extract(prior.payload,'$.kind')!='reasoning'
-           AND (prior.run_id=h.run_id OR (r.parent_run_id='' AND prior_run.parent_run_id=''))
+           AND (prior.run_id=h.run_id OR (r.parent_run_id IS NULL AND prior_run.parent_run_id IS NULL))
          ORDER BY prior.seq DESC LIMIT 1) END
     ` + storedTranscriptFrom + `
     JOIN sessions s ON s.id=h.session_id
@@ -87,15 +88,13 @@ func (t *TranscriptStore) walkItems(ctx context.Context, columns string, f sessi
 	}
 	if !f.RunID.IsZero() {
 		if f.IncludeChildren {
-			query += ` AND h.run_id IN (WITH RECURSIVE subtree(run_id) AS (
-                SELECT ? UNION SELECT c.run_id FROM runs c JOIN subtree p ON c.parent_run_id=p.run_id
-            ) SELECT run_id FROM subtree)`
+			query += ` AND h.run_id IN ` + runSubtree
 		} else {
 			query += " AND h.run_id=?"
 		}
 		args = append(args, f.RunID)
 	} else if !f.IncludeChildren {
-		query += " AND r.parent_run_id=''"
+		query += " AND r.parent_run_id IS NULL"
 	}
 	if len(f.Kinds) > 0 {
 		query += " AND (" + itemKindSQL + ") IN (" + placeholders(len(f.Kinds)) + ")"

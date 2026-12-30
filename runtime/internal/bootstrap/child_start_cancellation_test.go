@@ -16,7 +16,7 @@ func TestRootCancellationWhileChildrenAreStarting(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("FLAME_HOME", home)
 	model := cancelTreeScript{childEntered: make(chan string, 2)}
-	stores, committed, releaseStart := holdCommitReply(t, home, "AFTER INSERT ON runs WHEN NEW.parent_run_id != ''")
+	stores, committed, releaseStart := holdCommitReply(t, home, "AFTER INSERT ON runs WHEN NEW.parent_run_id IS NOT NULL")
 	host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, model))
 	defer releaseStart()
 	ctx := t.Context()
@@ -57,7 +57,7 @@ func TestListedChildAcceptsCancellationBeforeItsStartReply(t *testing.T) {
 	}
 	home := t.TempDir()
 	t.Setenv("FLAME_HOME", home)
-	stores, committed, release := holdCommitReply(t, home, "AFTER INSERT ON runs WHEN NEW.parent_run_id != ''")
+	stores, committed, release := holdCommitReply(t, home, "AFTER INSERT ON runs WHEN NEW.parent_run_id IS NOT NULL")
 	host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, cancelableActiveChildModel(make(chan struct{}))))
 	defer release()
 	ctx := t.Context()
