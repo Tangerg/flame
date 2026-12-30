@@ -16,7 +16,13 @@ import {
   RpcStreamError,
 } from "@flame/runtime-client";
 import { wireMethodRequiresIdempotency, type WireMethodName } from "@flame/runtime-client/methods";
-import { HTTP_HEADERS, PROTOCOL_VERSION, RPC_HTTP } from "@flame/runtime-client/wire";
+import {
+  HTTP_HEADERS,
+  PROTOCOL_VERSION,
+  RPC_HTTP,
+  type ItemPage,
+  type SessionView,
+} from "@flame/runtime-client/wire";
 import { createProviderGate } from "./fakeProvider";
 import {
   collectSessionChanges,
@@ -393,6 +399,35 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
     } finally {
       gate.release.resolve();
       fixture.providerGate = undefined;
+    }
+  });
+
+  it("rejects items from another history before exposing a snapshot or page", async () => {
+    const { client } = fixture;
+    const { card } = await client.sessions.create({ workspaceId: fixture.workspaceId });
+    const started = await client.runs.start({
+      target: await fixture.startTarget(asSessionId(card.session.id)),
+      input: [{ kind: "text", text: "E2E_RUN complete without tools." }],
+    });
+    await awaitRun(client, started);
+    const reader = fixture.createRuntimeClient(async (url, init) => {
+      const response = await fetch(url, init);
+      const method = new Headers(init?.headers).get(HTTP_HEADERS.method);
+      if (method !== "sessions.snapshot" && method !== "items.list") return response;
+      const body = (await response.json()) as { result: SessionView | ItemPage };
+      const page = "info" in body.result ? body.result.items : body.result;
+      const item = page.items[0]!;
+      expect(item.historyId).toBe(started.historyId);
+      item.historyId = "history_different";
+      return Response.json(body, { headers: response.headers });
+    });
+    try {
+      await expect(
+        reader.sessions.snapshot({ sessionId: started.sessionId }),
+      ).rejects.toBeInstanceOf(RpcProtocolError);
+      await expect(reader.items.list(sessionKey(started))).rejects.toBeInstanceOf(RpcProtocolError);
+    } finally {
+      await reader.close();
     }
   });
 

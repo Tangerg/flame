@@ -123,9 +123,6 @@ func (c *Connection) readItemPage(ctx context.Context, request protocol.ListItem
 	if err != nil {
 		return nil, classifyError(err)
 	}
-	if page == nil {
-		return nil, runtimeContractViolation("list items returned a nil page")
-	}
 	if err := pages.Advance(page.NextCursor); err != nil {
 		return nil, runtimeContractViolation("list items: %v", err)
 	}

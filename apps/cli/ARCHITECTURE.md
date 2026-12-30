@@ -12,12 +12,12 @@ and supplies the [Runtime connection and Workbench](runtime_owner.go).
 The [local runtime module](../../packages/local-runtime)
 resolves the product root and local connection defaults.
 
-| Surface | Responsibility |
-| --- | --- |
-| [Cobra commands](internal/delivery/cmd) | Parse command input, select output and exit status, and keep diagnostics separate from machine-readable stdout. |
-| [Terminal](internal/delivery/terminal) | Route input to the visible target, edit drafts, review decisions and present the current conversation. |
-| [Agent Client Protocol](internal/delivery/acp) | Translate editor sessions, turns, permissions and cancellation over stdio. |
-| [Runtime binding](internal/adapter/runtimebinding) | Negotiate capabilities, translate protocol values and failures, and own HTTP and stream lifetimes. |
+| Surface                                            | Responsibility                                                                                                  |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| [Cobra commands](internal/delivery/cmd)            | Parse command input, select output and exit status, and keep diagnostics separate from machine-readable stdout. |
+| [Terminal](internal/delivery/terminal)             | Route input to the visible target, edit drafts, review decisions and present the current conversation.          |
+| [Agent Client Protocol](internal/delivery/acp)     | Translate editor sessions, turns, permissions and cancellation over stdio.                                      |
+| [Runtime binding](internal/adapter/runtimebinding) | Negotiate capabilities, translate protocol values and failures, and own HTTP and stream lifetimes.              |
 
 Application workflows declare the Runtime capabilities they use. Domain types
 own local decisions such as queue order and how to present a tool result.
@@ -97,6 +97,7 @@ refused with the folder to move away.
 
 ## Reattaching to a Run
 
+The SDK checks the Session and history of each Item, Run and request.
 The [Runtime binding](internal/adapter/runtimebinding/snapshot.go) resolves
 message content and the workspace before delivering a change. Each reader
 applies that change to its [view](internal/domain/conversation/view.go) with

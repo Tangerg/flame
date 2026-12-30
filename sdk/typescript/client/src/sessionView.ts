@@ -3,11 +3,33 @@ import type {
   InputRecord,
   Item,
   ItemPage,
+  Request,
+  SessionKey,
   SessionCard,
   SessionView,
   ViewChange,
 } from "@flame/runtime-client/wire";
 import { compareRuntimeInstants } from "./instant";
+
+/** Names the first set of records outside the requested history. */
+export function historyMismatch(
+  key: SessionKey,
+  page: Pick<ViewChange, "items" | "runs">,
+  requests?: Request[],
+) {
+  const foreign = (record: SessionKey) =>
+    record.sessionId !== key.sessionId || record.historyId !== key.historyId;
+  if (page.items?.some(foreign)) return "items";
+  if (page.runs?.some(foreign)) return "runs";
+  if (requests?.some(foreign)) return "requests";
+}
+
+/** Checks a change against the history established by the opening frame. */
+export function changeMismatch(key: SessionKey, change: ViewChange): string | undefined {
+  const { id, historyId } = change.info.card.session;
+  if (id !== key.sessionId || historyId !== key.historyId) return "info.card.session";
+  return historyMismatch(key, change, change.requests);
+}
 
 export function latestSessionOutcome(card: SessionCard) {
   const { session, activity, lastRootId, lastRootOutcome } = card;

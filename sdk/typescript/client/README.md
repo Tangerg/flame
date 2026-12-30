@@ -88,6 +88,9 @@ acknowledgement, notifications and refusals against the dispatched request.
   the next view and `withEarlierHistory(view, page)` adds an earlier page of
   `items.list` in the default newest-first order. Treat views, pages and
   changes as immutable because unchanged records and arrays are shared.
+  The client checks the Session and history of every Item, Run and request
+  before delivering a snapshot, page or change. A mismatch raises
+  `RpcProtocolError`.
   Open a new watch after a lost stream or a `historyChanged` reset. Clear the
   view on deletion or loss of access.
 - A transport sends each event as the `params` of a `<method>.event`

@@ -13,14 +13,51 @@ func compareDecimal(left, right string) int {
 // CompareItems orders the items of a history from the oldest to the newest.
 func CompareItems(a, b Item) int { return compareDecimal(a.Ordinal, b.Ordinal) }
 
+// BelongsTo checks the history of every record that can be used outside
+// this page. An input is scoped by its root Run and has no key of its own.
+func (p ItemPage) BelongsTo(key SessionKey) bool {
+	for i := range p.Data {
+		if p.Data[i].SessionKey != key {
+			return false
+		}
+	}
+	for i := range p.Runs {
+		if p.Runs[i].Key() != key {
+			return false
+		}
+	}
+	return true
+}
+
+func (key SessionKey) matches(page ItemPage, requests []Request) bool {
+	for i := range requests {
+		if requests[i].SessionKey != key {
+			return false
+		}
+	}
+	return page.BelongsTo(key)
+}
+
+// Matches checks the requested session and the history established by its snapshot.
+func (v SessionView) Matches(sessionID string) bool {
+	return v.Info.ID == sessionID && v.Info.Key().matches(v.Items, v.Requests)
+}
+
+// Matches checks a change against the history established at subscription.
+func (c ViewChange) Matches(key SessionKey) bool {
+	return c.Info.Key() == key && key.matches(c.page(), c.Requests)
+}
+
+func (c ViewChange) page() ItemPage {
+	return ItemPage{Page: Page[Item]{Data: c.Items}, Runs: c.Runs, Inputs: c.Inputs}
+}
+
 // Apply returns the next view without modifying the current one.
 func (v SessionView) Apply(change ViewChange) (SessionView, error) {
-	key := v.Info.Key()
-	if change.Info.Key() != key || slices.ContainsFunc(change.Items, func(item Item) bool { return item.SessionKey != key }) {
+	if !change.Matches(v.Info.Key()) {
 		return SessionView{}, ErrInvalidResponse
 	}
-	revised := ItemPage{Page: Page[Item]{Data: change.Items}, Runs: change.Runs, Inputs: change.Inputs}
-	return SessionView{Info: change.Info, Items: v.Items.join(revised), Requests: change.Requests}, nil
+	return SessionView{Info: change.Info, Items: v.Items.join(change.page()), Requests: change.Requests}, nil
 }
 
 // Extend adds the preceding page of history in newest-first order.

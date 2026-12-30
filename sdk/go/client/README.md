@@ -87,8 +87,12 @@ identity or reporting an unknown acknowledgement for a local encoding failure.
 the scope, method and key before decoding the original typed value.
 `RunReferences` can still identify an admitted Run if the result expired.
 Check the current history before reattaching. `WatchSession` acknowledges with
-the Session view and then sends its changes. Apply each one with
+the Session view and then sends its changes. Apply each change with
 `SessionView.Apply`. Open a new watch after a lost stream or a changed history.
+Before delivering a snapshot, page or change, the client checks that each
+Item, Run and request belongs to the same Session and history. A mismatch
+returns an error matching `protocol.ErrInvalidResponse`.
+
 `CancelRun` returns the outcome of a Run that ends within `WaitMs`. A reply of
 `requested` leaves the stop in force. Follow the Run to its end.
 

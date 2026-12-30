@@ -91,8 +91,8 @@ func checkedEvents(acknowledgement any, events iter.Seq2[any, error]) iter.Seq2[
 					}
 				case protocol.SessionEvent:
 					terminal = event.Reset != nil
-					if event.Change != nil && event.Change.Info.Key() != session {
-						err = invalidRemote("session change belongs to another session")
+					if event.Change != nil && !event.Change.Matches(session) {
+						err = invalidRemote("session change contains another session history")
 					}
 				case protocol.PluginStreamEvent:
 					terminal = event.Result != nil
