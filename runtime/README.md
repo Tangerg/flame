@@ -129,6 +129,14 @@ retiring when the command returns. Until their release or exit is confirmed,
 and required dependencies also prevent removal. Uninstalling retains the
 plugin's private data.
 
+## Backend startup
+
+Once a backend's dependencies are ready and its previous instance has drained,
+Runtime gives it 30 seconds to start, activate and list its Tools. Callers
+share one startup attempt. If it times out, Runtime retires the instance and
+reports `failed` in `backends.list`. The next use can start it again.
+This deadline ends when the backend is ready. Calls have their own lifetimes.
+
 ## Serve the browser application
 
 `make dev-runtime` serves the packaged `web/` directory. For a separately built
