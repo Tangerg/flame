@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import type { CSSProperties, ReactNode } from "react";
 import { color, leading, layout, space, type, weight } from "../tokens.stylex";
-import { bequeathFocus } from "../focus";
+import { bequeathFocus } from "./record-focus";
 import { Icon, type IconGlyph } from "./font-scale";
 import { IconMark } from "./icon-mark";
 import type { Tone } from "../tone";

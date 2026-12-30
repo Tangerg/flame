@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { useCallback, useId, useMemo, useRef, useState } from "react";
 import { Button, Checkbox, isHanText, isImeKey, vocab } from "@flame/ui";
-import { space, type as typeStep } from "@flame/ui/tokens.stylex";
+import { leading, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { useAgent } from "@/features/agent/public/agent";
 import {
   useActiveConversationMessages,
@@ -26,11 +26,10 @@ import { useT } from "@/lib/i18n/index";
 import { KEEPS_LINES } from "@/ui/atoms/use-step-resize";
 
 const styles = stylex.create({
-  form: {
-    display: "flex",
-    flexDirection: "column",
-    lineHeight: "var(--leading-prose)",
-  },
+  form: { display: "flex", flexDirection: "column" },
+  // Its lines stand where those of the message were.
+  lines: { lineHeight: leading.relaxed },
+  hanLines: { lineHeight: leading.relaxedHan },
   text: { minHeight: "1lh", maxHeight: "min(20lh, 50dvh)" },
   warning: { marginBlockStart: space.s2 },
   footer: {
@@ -103,8 +102,6 @@ export function MessageEditor({
   return (
     <form
       aria-label={t("msgActions.edit")}
-      data-slot="message-form"
-      data-han={han ? "" : undefined}
       onSubmit={(event) => {
         event.preventDefault();
         send();
@@ -115,7 +112,7 @@ export function MessageEditor({
         event.stopPropagation();
         onCancel();
       }}
-      {...stylex.props(styles.form)}
+      {...stylex.props(styles.form, han ? styles.hanLines : styles.lines)}
     >
       <div {...KEEPS_LINES}>
         <ComposerAttachments

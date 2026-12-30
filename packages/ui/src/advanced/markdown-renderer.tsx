@@ -27,7 +27,6 @@ import remarkGfm from "remark-gfm";
 import { Callout } from "../basic/callout";
 import { CodeBlock } from "./code-block";
 import { Icon } from "../basic/font-scale";
-import { useHeadingLevel } from "../heading-level";
 import { ImageNotice } from "../basic/image-notice";
 import { Kbd } from "../basic/kbd";
 import { useMarkdownLabels } from "../markdown-labels";
@@ -45,7 +44,16 @@ import {
 } from "../markdown-syntax";
 import { markQuoteLine, quoteLineRangeProps } from "./quote-source";
 import { ScrollRegion } from "../basic/scroll-region";
-import { TaskListItem } from "./task-list-item";
+import { TaskListItem } from "../basic/task-list-item";
+import {
+  InlineCode,
+  ProseCell,
+  ProseHeaderCell,
+  ProseHeading,
+  ProseTable,
+  type ProseLevel,
+} from "../basic/prose";
+import { color, fontSize } from "../tokens.stylex";
 import { rehypeTypesetting } from "./typesetting";
 
 const WEB = /^https?:/i;
@@ -54,6 +62,7 @@ const ELSEWHERE = { target: "_blank", rel: "noopener noreferrer" };
 const styles = stylex.create({
   // The row fills extend by one cell inset on both sides of the text column.
   tableRegion: { maxWidth: "none" },
+  destination: { color: color.muted, fontSize: fontSize.uiSm },
 });
 
 /** What is inside a link opens nothing of its own. */
@@ -64,25 +73,19 @@ const linesOf = (node: ExtraProps["node"]) =>
   quoteLineRangeProps(node.position.start.line, node.position.end.line);
 
 /** Each block starts on the side its own text starts on. */
-function block(tag: "p" | "ul" | "ol" | "li" | "td" | "th" | "table") {
+function block(tag: "p" | "ul" | "ol" | "li") {
   return ({ node, ...props }: ComponentProps<typeof tag> & ExtraProps) =>
     createElement(tag, { dir: "auto", ...props, ...linesOf(node) });
 }
 
-const [Item, Table] = [block("li"), block("table")];
+const Item = block("li");
 
-/** The author's titles look the way they were written and stay below the title of their place. */
-function heading(level: number) {
+function heading(level: ProseLevel) {
   return function Heading({
     node,
     ...props
   }: ComponentProps<"h1"> & ExtraProps) {
-    return createElement(`h${Math.min(useHeadingLevel() + level - 1, 6)}`, {
-      dir: "auto",
-      ...props,
-      ...linesOf(node),
-      "data-prose-level": level,
-    });
+    return <ProseHeading {...props} {...linesOf(node)} level={level} />;
   };
 }
 
@@ -91,9 +94,9 @@ function goToPlace(event: MouseEvent<HTMLAnchorElement>) {
   const id = link.getAttribute("href")!.slice(1);
   // The address belongs to the application, so the text is moved without it.
   event.preventDefault();
-  const place = link
-    .closest("[data-slot='document-body']")
-    ?.querySelector<HTMLElement>(`#${CSS.escape(id)}`);
+  const place = (link.getRootNode() as Document | ShadowRoot).getElementById(
+    id,
+  );
   if (!place) return;
   if (place.tabIndex < 0) place.tabIndex = -1;
   place.scrollIntoView({ block: "start" });
@@ -131,7 +134,7 @@ function MarkdownLink({
     <span id={props.id} title={title}>
       {children}
       {href && !isShown && (
-        <small data-slot="link-destination"> ({href})</small>
+        <small {...stylex.props(styles.destination)}> ({href})</small>
       )}
     </span>
   );
@@ -189,8 +192,8 @@ const document: Components = {
   p: block("p"),
   ul: block("ul"),
   ol: block("ol"),
-  td: block("td"),
-  th: block("th"),
+  td: ({ node, ...props }) => <ProseCell {...props} {...linesOf(node)} />,
+  th: ({ node, ...props }) => <ProseHeaderCell {...props} {...linesOf(node)} />,
   h1: heading(1),
   h2: heading(2),
   h3: heading(3),
@@ -200,7 +203,7 @@ const document: Components = {
   a: MarkdownLink,
   img: MarkdownImage,
   pre: MarkdownCode,
-  code: ({ children }) => <code dir="ltr">{children}</code>,
+  code: ({ children }) => <InlineCode>{children}</InlineCode>,
   kbd: ({ children }) => <Kbd>{children}</Kbd>,
   li(props) {
     const task = props.className?.includes("task-list-item")
@@ -226,7 +229,7 @@ const document: Components = {
       <blockquote dir="auto">{children}</blockquote>
     );
   },
-  table(props) {
+  table({ node, ...props }) {
     const { table } = useMarkdownLabels();
     return (
       <ScrollRegion
@@ -235,7 +238,7 @@ const document: Components = {
         data-focus-inset=""
         styles={styles.tableRegion}
       >
-        <Table {...props} />
+        <ProseTable {...props} {...linesOf(node)} />
       </ScrollRegion>
     );
   },

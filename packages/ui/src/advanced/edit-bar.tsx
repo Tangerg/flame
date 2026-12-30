@@ -5,7 +5,7 @@ import { Button } from "../basic/button";
 import { type Confirmation, useActionConfirmation } from "./confirm-dialog";
 import { handoffFocus, useFocusExit } from "../focus";
 import { Icon } from "../basic/font-scale";
-import { refusedControl } from "../form-attempt";
+import { refusedControl } from "../basic/form-attempt";
 import { Metadata } from "../basic/metadata";
 import { Toolbar } from "../basic/toolbar";
 import { space } from "../tokens.stylex";

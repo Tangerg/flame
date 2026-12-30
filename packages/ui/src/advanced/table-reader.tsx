@@ -14,6 +14,7 @@ import { useContentVisible } from "../content-visibility";
 import { CopyButton } from "../basic/copy-button";
 import { Icon } from "../basic/font-scale";
 import { LightboxDialog } from "./lightbox-dialog";
+import { Prose, ProseTable } from "../basic/prose";
 import { ScrollFrame } from "../basic/scroll-frame";
 import { hasScrollRange, useScrollReach } from "../scroll-reach";
 import {
@@ -27,8 +28,12 @@ import {
   type RowRange,
   type TablePosition,
 } from "./table-viewport";
-import { color, fontSize, motion, space } from "../tokens.stylex";
+import { color, fontSize, motion, room, space } from "../tokens.stylex";
 import { Tooltip } from "../basic/tooltip";
+
+// Rewrapping the last column when a table starts to scroll could keep it scrolling even after
+// every row would fit again, so its rail takes the room that a cell leaves at its end.
+const CELL_INSET = "calc(var(--fs-ui-md) / 2)";
 
 const styles = stylex.create({
   frame: {
@@ -39,11 +44,10 @@ const styles = stylex.create({
       ":is([data-clipped])": "auto minmax(0, 1fr)",
     },
     alignItems: "start",
-    rowGap: "var(--prose-space, calc(var(--fs-prose) / 4))",
+    rowGap: `var(--prose-space, ${space.s1})`,
     width: {
       default: "calc(100% + 2 * var(--table-bleed, 0px))",
-      ":is([data-wide])":
-        "max(100% + 2 * var(--table-bleed, 0px), var(--table-room, 0px))",
+      ":is([data-wide])": `max(100% + 2 * var(--table-bleed, 0px), ${room.table})`,
     },
     minWidth: 0,
     minHeight: "var(--table-min-height, 0px)",
@@ -194,15 +198,13 @@ function TablePreview({
 }) {
   useRowLabels(tableRef, children);
   return (
-    <div
+    <Prose
+      scale="message"
       data-slot="table-reader-preview"
-      data-prose=""
       {...stylex.props(styles.preview)}
     >
-      <table ref={tableRef} dir="auto" data-slot="prose-table">
-        {children}
-      </table>
-    </div>
+      <ProseTable ref={tableRef}>{children}</ProseTable>
+    </Prose>
   );
 }
 
@@ -392,7 +394,6 @@ export function TableReader({
       <div
         ref={actionsRef}
         data-slot="table-reader-actions"
-        data-markdown-copy="exclude"
         {...stylex.props(
           styles.actions,
           reachable ? styles.clipped : styles.reveal,
@@ -469,19 +470,15 @@ export function TableReader({
         {...scroll}
         dir={direction}
         pinnedHeader
-        contentElement={
-          <table ref={tableRef} dir="auto" data-slot="prose-table" />
-        }
+        reach={{ horizontal, vertical }}
+        endRoom={CELL_INSET}
+        contentElement={<ProseTable ref={tableRef} />}
         data-slot="table-reader-viewport"
         {...stylex.props(styles.viewport)}
-        style={{
-          overflow: `${horizontal ? "auto" : "hidden"} ${vertical ? "auto" : "hidden"}`,
-        }}
         role={reachable ? "region" : undefined}
         aria-label={reachable ? labels.content : undefined}
         aria-describedby={rows ? rowCountId : undefined}
         data-column-range={horizontal ? "" : undefined}
-        data-row-range={rows ? "" : undefined}
         data-focus-inset={reachable ? "" : undefined}
         onKeyDown={(event) => handleTableKeyDown(event, tableRef.current)}
       >

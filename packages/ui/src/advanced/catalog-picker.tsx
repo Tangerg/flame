@@ -38,8 +38,7 @@ import { focusGridListRow, GridList } from "../basic/grid-list";
 import { useMatches, type Searchable } from "../basic/search-words";
 
 const hoverOnly = "@media (hover: hover) and (not (any-pointer: coarse))";
-const focusedChoiceOrDetails =
-  ':has(:focus-visible, [data-slot="button"]:focus)';
+const focusedChoiceOrDetails = ":has(:focus-visible, button:focus)";
 
 const styles = stylex.create({
   hideWhenEmpty: { display: { default: null, ":empty": "none" } },

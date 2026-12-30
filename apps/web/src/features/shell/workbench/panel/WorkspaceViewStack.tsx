@@ -1,7 +1,14 @@
 import * as stylex from "@stylexjs/stylex";
 import { clsx } from "clsx";
 import { useEffectEvent, useId, useLayoutEffect, useRef, useState } from "react";
-import { EmptyState, handoffFocus, PanelHost, ViewLauncher, type ViewGroup } from "@flame/ui";
+import {
+  EmptyState,
+  focusBar,
+  handoffFocus,
+  PanelHost,
+  ViewLauncher,
+  type ViewGroup,
+} from "@flame/ui";
 import { layout, motion } from "@flame/ui/tokens.stylex";
 import { ContentVisibility } from "@/ui/index";
 import { useWorkspace } from "@/features/workspace/public/workspace";
@@ -202,11 +209,11 @@ export function WorkspaceViewStack({
   return (
     <div
       ref={stack}
-      data-file-split={split ? "" : undefined}
       className={clsx(
         "agent-workspace-surface",
         stylex.props(
           sh.anchor,
+          focusBar.surface,
           styles.stack,
           main && styles.mainStack,
           fitsFileSplit && browserOpen && styles.browserOpen,
@@ -219,7 +226,7 @@ export function WorkspaceViewStack({
           ref={main ? mainViewRef : undefined}
           tabIndex={main ? -1 : undefined}
           data-focus-inset=""
-          {...stylex.props(sh.overlay)}
+          {...stylex.props(sh.overlay, focusBar.pane)}
         >
           <ViewLauncher
             ref={launcherRef}
@@ -239,19 +246,18 @@ export function WorkspaceViewStack({
         const visible = companion || (viewId === presentedViewId && shown);
         const file = fileViewIds.has(viewId);
         const title = viewTitle(viewId);
-        const column = split && visible && (isBrowser || file);
         return (
           <div
             key={viewId}
             ref={isBrowser ? browser : undefined}
             id={isBrowser ? browserRegion : undefined}
-            data-file-split-column={column ? "" : undefined}
             inert={!visible}
             aria-hidden={!visible || undefined}
             {...dockViewMarker(addressable ? viewId : undefined)}
             {...(companion ? { [fileBrowserCompanionAttribute]: "" } : {})}
             {...stylex.props(
               sh.overlay,
+              focusBar.surface,
               inColumns && isBrowser && styles.treeColumn,
               inColumns && file && visible && styles.readerColumn,
               !visible && paneStyles.inactiveView,

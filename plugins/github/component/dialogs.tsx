@@ -155,9 +155,7 @@ function DecisionDialog({
         if (!problem) onDecide(disposition, reason.trim());
       }}
     >
-      <Markdown size="sm" breaks>
-        {summary}
-      </Markdown>
+      <Markdown breaks>{summary}</Markdown>
       <FormField
         label={t("decide.choice")}
         hint={t(`${word(disposition)}.hint`)}

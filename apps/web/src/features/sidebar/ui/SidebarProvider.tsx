@@ -1,4 +1,5 @@
 import { createContext, type ReactNode, useContext, useState } from "react";
+import { useRuntimePresence } from "@/features/connection/public/serviceStatus";
 import { useWorkIndex } from "@/features/navigation/public/workIndex";
 import { useShownProjectHome } from "@/features/projects/public/projects";
 
@@ -11,6 +12,8 @@ const SidebarContext = createContext<{
   shownProject?: string;
   expanded: ReadonlySet<Disclosure>;
   toggle(key: Disclosure): void;
+  /** How a project or a folder marks the open page, which a list of conversations can show too. */
+  groupMark: true | "repeated";
 } | null>(null);
 
 function reveal(expanded: ReadonlySet<Disclosure>, key: Disclosure) {
@@ -27,6 +30,7 @@ function reveal(expanded: ReadonlySet<Disclosure>, key: Disclosure) {
 /** The drawer and docked index mount separately but share the same browsing position. */
 export function SidebarProvider({ children }: { children: ReactNode }) {
   const index = useWorkIndex();
+  const presence = useRuntimePresence();
   const shownProject = useShownProjectHome();
   const active = index.recents.find((session) => session.id === index.activeSessionId);
   const group: Group | undefined =
@@ -63,8 +67,20 @@ export function SidebarProvider({ children }: { children: ReactNode }) {
     });
   }
 
+  let list: Section | undefined;
+  if (active) {
+    list = active.preferences.favorite ? "pinned" : "recent";
+  } else if (index.hidden.some((session) => session.id === index.activeSessionId)) {
+    list = "hidden";
+  }
+  const isListed =
+    list !== undefined && expanded.has(list) && !(list === "recent" && presence === "missing");
+  const groupMark = isListed ? "repeated" : true;
+
   return (
-    <SidebarContext value={{ index, shownProject, expanded, toggle }}>{children}</SidebarContext>
+    <SidebarContext value={{ index, shownProject, expanded, toggle, groupMark }}>
+      {children}
+    </SidebarContext>
   );
 }
 

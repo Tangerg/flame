@@ -1,6 +1,8 @@
 import * as stylex from "@stylexjs/stylex";
 import { type ReactNode, createContext, useContext, useMemo, useState } from "react";
 import { ContentVisibility, PaneSplit } from "@flame/ui";
+import { room } from "@flame/ui/tokens.stylex";
+import { clsx } from "clsx";
 import { AgentCompactSidebar, AgentSidebar } from "./sidebar";
 import { AgentDrawerToggle } from "./surface-header";
 interface AgentAppShellProps {
@@ -21,6 +23,8 @@ interface AgentAppShellProps {
 }
 
 const styles = stylex.create({
+  // The floor between the two islands is the end of the sidebar's pane.
+  seam: { [room.paneGrip]: "calc(var(--island-inset, 0px) / -2)" },
   content: {
     position: "relative",
     display: "flex",
@@ -111,7 +115,8 @@ export function AgentAppShell({
         )}
         <PaneSplit
           resizeLabel={sidebarCovered ? null : sidebarResizeLabel}
-          handleClassName="agent-seam-rail"
+          handleClassName={clsx("agent-seam-rail", stylex.props(styles.seam).className)}
+          slide={dockedSidebar ? "drawer" : "none"}
           defaultLayout={sidebarLayout}
           onLayoutCommit={onLayoutChanged}
         >

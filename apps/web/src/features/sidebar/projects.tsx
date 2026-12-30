@@ -42,7 +42,7 @@ function ProjectGroupNode({
   activeSessionId: string;
 }) {
   const access = useProjectsAccess();
-  const { expanded, toggle } = useSidebar();
+  const { expanded, toggle, groupMark } = useSidebar();
   const key = `project:${group.project.id}` as const;
   const open = expanded.has(key);
   const sessionsId = useId();
@@ -50,7 +50,7 @@ function ProjectGroupNode({
     <Disclosure open={open} {...stylex.props(vocab.column)}>
       <ProjectRow
         project={group.project}
-        active={shown}
+        active={shown && groupMark}
         open={open}
         hasSessions={group.sessions.length > 0}
         sessionsId={sessionsId}

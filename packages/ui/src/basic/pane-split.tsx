@@ -2,7 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { clsx } from "clsx";
 import { useRef, useState, type ReactElement, type ReactNode } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
-import { motion, space, surface } from "../tokens.stylex";
+import { motion, room, space, surface } from "../tokens.stylex";
 
 const styles = stylex.create({
   group: {
@@ -26,7 +26,7 @@ const styles = stylex.create({
     outline: "none",
     zIndex: "var(--layer-resizer)",
     color: {
-      default: "var(--pane-grip, var(--border-strong))",
+      default: "transparent",
       ":is([data-separator=hover], [data-separator=active])":
         surface.controlEdge,
       ":focus-visible": "var(--focus)",
@@ -45,7 +45,7 @@ const styles = stylex.create({
       position: "absolute",
       insetBlock: 0,
       marginBlock: "auto",
-      insetInlineStart: "calc(var(--pane-grip-offset, 0px) - 1px)",
+      insetInlineStart: `calc(${room.paneGrip} - 1px)`,
       width: 2,
       height: `min(100%, ${space.s9})`,
       borderRadius: 1,
@@ -94,6 +94,11 @@ export interface PaneSplitProps {
   children: [Slot, Slot];
   resizeLabel: string | null;
   handleClassName?: string;
+  /**
+   * How a pane opens and closes. A `drawer` moves with what the window shows above it, and
+   * `none` changes the page at once.
+   */
+  slide?: "panel" | "drawer" | "none";
   defaultLayout?: Readonly<Layout> | null;
   onLayoutCommit?(layout: Layout): void;
 }
@@ -108,21 +113,23 @@ function PaneSplitRoot({
   children: [first, second],
   resizeLabel,
   handleClassName,
+  slide = "panel",
   defaultLayout,
   onLayoutCommit,
 }: PaneSplitProps) {
   const [initial] = useState(() => defaultLayout ?? undefined);
   const group = useRef<HTMLDivElement>(null);
   const shares = useRef<Layout>({});
-  const handleLabel =
-    first && second && !first.props.collapsed && !second.props.collapsed
-      ? resizeLabel
-      : null;
+  const open =
+    first && second && !first.props.collapsed && !second.props.collapsed;
+  const handleLabel = open ? resizeLabel : null;
   return (
     <Group
       {...stylex.props(styles.group)}
       elementRef={group}
       data-slot="pane-split"
+      data-slide={slide}
+      data-open={open ? "" : undefined}
       defaultLayout={initial}
       disabled={!handleLabel}
       onLayoutChange={(layout) => {

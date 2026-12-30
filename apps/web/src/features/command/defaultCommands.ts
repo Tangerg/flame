@@ -10,7 +10,7 @@ import {
   type CommandSpec,
 } from "@/features/command/public/commands";
 import { toggleThemeScheme } from "@/features/theme/public/scheme";
-import { handoffFocus, isConcealed } from "@flame/ui";
+import { closestViewTab, handoffFocus, isConcealed } from "@flame/ui";
 
 import {
   closeWorkspaceView,
@@ -133,7 +133,7 @@ function prepareFocusedClose(
     close = () => closeWorkspaceView(workspaceAccess, view);
   } else {
     if (!dock) return null;
-    const tab = origin.closest<HTMLElement>("[data-view-tab]")?.dataset.viewTab ?? dock;
+    const tab = closestViewTab(origin) ?? dock;
     close = () => {
       if (tab === WORKSPACE_DOCK_LAUNCHER) {
         workspace.collapseDock();

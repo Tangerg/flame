@@ -32,7 +32,7 @@ function FolderGroupNode({
   activeWorkspaceId: string | undefined;
   activeSessionId: string;
 }) {
-  const { expanded, toggle } = useSidebar();
+  const { expanded, toggle, groupMark } = useSidebar();
   const { id, path = "" } = group.folder;
   const key = `folder:${id}` as const;
   const open = expanded.has(key);
@@ -41,7 +41,7 @@ function FolderGroupNode({
     <Disclosure open={open} {...stylex.props(vocab.column)}>
       <FolderRow
         folder={group.folder}
-        active={id === activeWorkspaceId && !open}
+        active={id === activeWorkspaceId && !open && groupMark}
         open={open}
         signal={open ? undefined : groupSignal(group)}
         onToggle={() => toggle(key)}

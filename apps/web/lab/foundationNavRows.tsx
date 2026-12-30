@@ -13,15 +13,10 @@ import {
   NavRow,
   vocab,
 } from "@flame/ui";
-import { space } from "@flame/ui/tokens.stylex";
 import { foundationMessages } from "./foundationMessages";
 import { foundationStyles } from "./foundationStyles";
 import { foundationViews as views } from "./foundationVariants";
 import type { LabExampleProps, LabLocale } from "./story";
-
-const styles = stylex.create({
-  groups: { gap: space.s4 },
-});
 
 function notes(locale: LabLocale) {
   const copy = foundationMessages[locale];
@@ -300,7 +295,7 @@ export function NavListExample({ locale, variant, observe }: LabExampleProps) {
     );
   };
   return (
-    <HoverTrack styles={[vocab.column, movable && styles.groups]}>
+    <HoverTrack styles={vocab.column}>
       {movable ? (
         <>
           <NavGroup label={copy.tabPinned} open={pinnedOpen} onOpenChange={showPinned}>

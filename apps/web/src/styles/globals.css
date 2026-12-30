@@ -52,7 +52,6 @@
   --content-max: 736px;
   --reading-column-max: calc(var(--content-max) + 2 * var(--reading-gutter-wide));
 
-  --density-navigation-section-gap: round(calc(14px * var(--density-scale)), 1px);
   --density-navigation-group-gap: round(calc(2px * var(--density-scale)), 1px);
 
   --seam-wash: color-mix(in oklab, var(--shadow-cast) 20%, transparent);
@@ -153,8 +152,6 @@ body,
 
 .agent-drawer-surface {
   position: relative;
-  outline: inherit;
-  outline-offset: inherit;
   display: flex;
   width: 100%;
   height: 100%;
@@ -162,12 +159,6 @@ body,
   flex-direction: column;
   contain: layout paint;
   background: var(--color-drawer);
-  --row-ink: var(--muted);
-}
-
-.agent-seam-rail,
-.agent-pane-resizer {
-  --pane-grip: transparent;
 }
 
 @property --shell-boundary {
@@ -251,14 +242,6 @@ body,
    other layout sets. */
 :root[data-layout="islands"] {
   --island-inset: calc(var(--spacing) * 2);
-}
-
-:root[data-layout="islands"] .agent-seam-rail {
-  --pane-grip-offset: calc(var(--island-inset) / -2);
-}
-
-:root[data-layout="islands"] .agent-pane-resizer {
-  --pane-grip-offset: calc(var(--island-inset) / 2);
 }
 
 /* Beside the sidebar, the drawer's inset is the card's gap. */
@@ -388,27 +371,8 @@ body,
   min-height: var(--window-header-height);
 }
 
-.agent-shell {
-  --pane-duration: 0s;
-  --pane-ease: var(--ease-drawer);
-}
-
-.agent-shell:is([data-sidebar="expanded"], [data-sidebar="collapsed"]) {
-  --pane-duration: var(--dur-drawer);
-}
-
 .agent-dock-row {
   position: relative;
-  --pane-duration: 0s;
-  --pane-ease: var(--ease-out);
-}
-
-.agent-dock-row[data-dock="open"] {
-  --pane-duration: var(--dur-slow);
-}
-
-.agent-dock-row[data-presentation="dock"][data-dock="collapsed"] {
-  --pane-duration: var(--dur-med);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -503,85 +467,9 @@ body,
   mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent);
 }
 
-.agent-index-section:has(~ .agent-index-section:not(:empty)) {
-  margin-block-end: var(--density-navigation-section-gap);
-
-  &:has(> [data-slot="disclosure"]) {
-    transition: margin-block-end var(--dur-med) var(--ease-state);
-  }
-
-  &:has(> [data-slot="disclosure"]:not([data-expanded])) {
-    margin-block-end: 0;
-  }
-
-  /* Sections that are still a single action read as one list. */
-  &:has(> [data-slot="nav-row"]):has(+ .agent-index-section > [data-slot="nav-row"]) {
-    margin-block-end: 0;
-  }
-}
-
-/* Reserve the selection fill for the current history row while its list is expanded. */
-.agent-index-scroll:has([data-work-session][aria-current="page"]:not([hidden] *))
-  [data-slot="work-index-group"]
-  [data-active] {
-  --wash-nav-current: transparent;
-  --wash-nav-current-hover: var(--wash-nav-hover);
-  --row-weight: var(--fw-medium);
-}
-
-[data-transcript-message-id] [data-reading-focus="passage"]:focus-visible,
-.agent-settings-layer
-  [data-slot="workspace-view-body"]:has([data-slot="settings-frame"]):focus-visible,
-.agent-dock-row
-  :is(
-    .agent-conversation-pane,
-    .agent-context-dock,
-    [data-slot="workspace-view-body"]
-  )[data-focus-inset]:focus-visible {
-  outline: none;
-}
-
-/* Keep the cue outside the scroller and clear of controls that hang into the gutter. */
-.agent-settings-layer
-  [data-slot="workspace-view-body"]:focus-visible
-  [data-slot="settings-frame"]::before,
-[data-slot="settings-frame"]:has(> [data-slot="settings-pane"]:focus-visible)::after,
-.agent-dock-row
-  :is(.agent-conversation-pane, .agent-context-dock):focus-visible
-  > .agent-workspace-surface::after,
-.agent-dock-row
-  .agent-workspace-surface:not([data-file-split]):has(
-    [data-slot="workspace-view-body"]:focus-visible
-  )::after,
-.agent-dock-row
-  [data-file-split-column]:has(> [data-slot="workspace-view-body"]:focus-visible)::after {
-  content: "";
-  position: absolute;
-  inset-block-start: calc(var(--spacing) * 4);
-  inset-inline-start: var(--focus-inset-edge);
-  block-size: var(--control-height-sm);
-  border-inline-start: 2px solid var(--color-control-edge);
-  border-radius: var(--shape-pill);
-  pointer-events: none;
-
-  @media (forced-colors: active) {
-    border-inline-start-color: Highlight;
-  }
-}
-
-[data-slot="settings-frame"]::before,
-[data-slot="settings-frame"]::after {
-  z-index: 2;
-}
-
-[data-slot="settings-frame"]::after {
-  grid-column: -2 / -1;
-  grid-row: 1;
-}
-
-[data-approval-items][data-slot="activity"]:focus-visible,
-[data-approval-items]:focus-visible > [data-slot="activity"] {
-  --activity-focus: 1;
+[data-markdown-copy="exclude"] {
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 /* A wide diagram shrinks only while its labels stay legible, then scrolls. */

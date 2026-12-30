@@ -76,7 +76,7 @@ export function Discussion({
             ),
           }))}
           renderText={(text) => (
-            <Markdown size="sm" breaks html>
+            <Markdown breaks html>
               {text}
             </Markdown>
           )}

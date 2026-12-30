@@ -17,7 +17,7 @@ import {
   FORM_FIELD_CONTROL,
   refusedControl,
   submitFromAnywhere,
-} from "../form-attempt";
+} from "../basic/form-attempt";
 import { Modal, type ModalContainerProps } from "../basic/modal";
 import { color, space, type } from "../tokens.stylex";
 

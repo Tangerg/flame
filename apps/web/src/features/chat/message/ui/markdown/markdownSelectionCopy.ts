@@ -1,8 +1,6 @@
+import { readingTextPresentation } from "@flame/ui";
 import { clipboardCodeElement } from "@/lib/clipboard";
-
-const ROOT_ATTR = "data-markdown-copy-root";
-export const MARKDOWN_COPY_ROOT = { [ROOT_ATTR]: "" } as const;
-const ROOT_SELECTOR = `[${ROOT_ATTR}]`;
+import { MARKDOWN_SELECTOR } from "../messageContent";
 
 const COPY_ATTR = "data-markdown-copy";
 
@@ -10,7 +8,7 @@ const COPY_TEXT_ATTR = "data-markdown-copy-text";
 
 const COPY_SELECTOR = `[${COPY_ATTR}]`;
 
-const EXCLUDED_SELECTOR = `[${COPY_ATTR}="exclude"], .sr-only, [aria-hidden="true"]`;
+const EXCLUDED_SELECTOR = `[${COPY_ATTR}="exclude"], [aria-hidden="true"]`;
 
 const BLOCK_ELEMENTS = new Set([
   "BLOCKQUOTE",
@@ -57,8 +55,8 @@ function textFromNode(node: Node): string {
 }
 
 function sanitizeFragment(fragment: DocumentFragment): void {
-  for (const excluded of Array.from(fragment.querySelectorAll(EXCLUDED_SELECTOR))) {
-    excluded.remove();
+  for (const element of fragment.querySelectorAll("*")) {
+    if (element.matches(EXCLUDED_SELECTOR) || readingTextPresentation(element)) element.remove();
   }
   for (const block of Array.from(fragment.querySelectorAll(`[${COPY_ATTR}="code-block"]`))) {
     const text = block.getAttribute(COPY_TEXT_ATTR) ?? block.textContent ?? "";
@@ -120,7 +118,7 @@ export function installMarkdownCopy(document: Document): () => void {
     if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return;
     const start = selection.getRangeAt(0).startContainer;
     const element = start instanceof Element ? start : start.parentElement;
-    const root = element?.closest<HTMLElement>(ROOT_SELECTOR);
+    const root = element?.closest<HTMLElement>(MARKDOWN_SELECTOR);
     if (!root) return;
     const payload = markdownSelectionPayload(root, selection);
     if (!payload) return;

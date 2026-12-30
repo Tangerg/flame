@@ -90,20 +90,12 @@ const styles = stylex.create({
     backgroundColor: "transparent",
   },
   flush: { paddingInline: 0 },
-  viewport: {
-    maxHeight: "min(15rem, var(--literal-max-height, 50dvh))",
-  },
+  viewport: { maxHeight: "min(15rem, 50dvh)" },
   unbounded: { maxHeight: "none" },
   changes: {
-    // Share a bounded review without forcing a short value to scroll or
-    // reserving space when both sides fit.
     display: "grid",
     gridTemplateColumns: "minmax(0, 1fr)",
-    gridAutoRows: "minmax(0, auto)",
-    alignContent: "start",
     lineHeight: leading.body,
-    height: "var(--literal-max-height, auto)",
-    maxHeight: "fit-content",
     minWidth: 0,
     paddingInline: 0,
     paddingBlock: 0,
@@ -111,7 +103,6 @@ const styles = stylex.create({
     overflow: "clip",
     color: color.foreground,
   },
-  extended: { height: "auto", maxHeight: "none" },
   change: {
     display: "flex",
     minWidth: 0,
@@ -333,12 +324,7 @@ export function LiteralChange({
     <dl
       data-slot="literal-change"
       dir="ltr"
-      {...stylex.props(
-        WELL_SURFACE.face,
-        type.code,
-        styles.changes,
-        use(WholeCodeContext) && styles.extended,
-      )}
+      {...stylex.props(WELL_SURFACE.face, type.code, styles.changes)}
     >
       {line(original, false)}
       {line(revised, true)}

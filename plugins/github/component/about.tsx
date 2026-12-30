@@ -64,7 +64,7 @@ export function About({
       </div>
       {pull?.body.trim() && (
         <Disclosure summary={t("description")}>
-          <Markdown size="sm" breaks html>
+          <Markdown breaks html>
             {pull.body}
           </Markdown>
         </Disclosure>

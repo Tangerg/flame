@@ -1,11 +1,28 @@
-import { Button, Drawer, Icon } from "@flame/ui";
+import { Button, Drawer, focusBar, Icon } from "@flame/ui";
+import { color, room } from "@flame/ui/tokens.stylex";
+import * as stylex from "@stylexjs/stylex";
+import { clsx } from "clsx";
 import type { ReactNode } from "react";
 import { iconGlyph } from "@/ui/icons/index";
 
+const styles = stylex.create({ surface: { [room.rowInk]: color.muted } });
+
 export function AgentSidebar({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <aside aria-label={label} className="agent-drawer" tabIndex={-1} data-focus-inset="">
-      <div className="agent-drawer-surface">{children}</div>
+    <aside
+      aria-label={label}
+      className={clsx("agent-drawer", stylex.props(focusBar.pane).className)}
+      tabIndex={-1}
+      data-focus-inset=""
+    >
+      <div
+        className={clsx(
+          "agent-drawer-surface",
+          stylex.props(styles.surface, focusBar.surface).className,
+        )}
+      >
+        {children}
+      </div>
     </aside>
   );
 }

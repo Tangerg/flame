@@ -10,7 +10,7 @@ import {
 } from "react";
 import { ChevronLeft, ChevronRight, X } from "@flame/icons/react";
 import { Button } from "../basic/button";
-import { useFocusReturn } from "../focus";
+import { useFocusReturn } from "../basic/record-focus";
 import type { ImageSource, ImageViewportLabels } from "../image-view";
 import { ImageViewport, isImageCameraTarget } from "./image-viewport";
 import { mediaButton } from "./zoom-surface";

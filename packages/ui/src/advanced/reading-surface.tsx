@@ -1,13 +1,28 @@
-import { Component, type ComponentPropsWithoutRef, type Ref, type SyntheticEvent } from "react";
-import { readingRow, readingViewport, type ReadingListHandle } from "@flame/ui";
+import {
+  Component,
+  type ComponentPropsWithRef,
+  type Ref,
+  type SyntheticEvent,
+} from "react";
+import { useContentVisible } from "../content-visibility";
+import { readingViewport, type ReadingListHandle } from "./reading-end";
+import { readingRow } from "./reading-list";
 
-interface Props extends ComponentPropsWithoutRef<"div"> {
+export interface ReadingSurfaceProps extends ComponentPropsWithRef<"div"> {
   reader: ReadingListHandle | null;
-  hasSearchAnchor?: () => boolean;
-  containerRef?: Ref<HTMLDivElement>;
-  visible: boolean;
-  fullWidth: boolean;
+  /** A new value tells that the list is about to get another width. */
+  widthKey: string | number | boolean;
+  /** Whether something else, such as a found passage, holds the reader in place. */
+  isHeld?(): boolean;
 }
+
+interface Props extends Omit<ReadingSurfaceProps, "ref"> {
+  rootRef: Ref<HTMLDivElement> | undefined;
+  visible: boolean;
+}
+
+const BLOCKS =
+  "[data-prose] :is(p,h1,h2,h3,h4,h5,h6,li,pre,figure,table,[data-reading-scroll]):not([data-reading-scroll] *)";
 
 interface BlockAnchor {
   node: HTMLElement;
@@ -26,13 +41,15 @@ interface PresentationSnapshot {
   width: number;
 }
 
-function captureAnchor(reader: ReadingListHandle, viewport: HTMLElement): ReadingAnchor | null {
+function captureAnchor(
+  reader: ReadingListHandle,
+  viewport: HTMLElement,
+): ReadingAnchor | null {
   const view = viewport.getBoundingClientRect();
-  // Anchor the first readable line, outside the transcript's fading edge.
-  const start = view.top + (parseFloat(getComputedStyle(viewport).scrollPaddingTop) || 0);
-  const blocks = viewport.querySelectorAll<HTMLElement>(
-    ".md :is(p,h1,h2,h3,h4,h5,h6,li,pre,figure,table,[data-reading-scroll]):not([data-reading-scroll] *)",
-  );
+  // Anchor the first readable line, outside the list's fading edge.
+  const start =
+    view.top + (parseFloat(getComputedStyle(viewport).scrollPaddingTop) || 0);
+  const blocks = viewport.querySelectorAll<HTMLElement>(BLOCKS);
   for (const node of blocks) {
     const bounds = node.getBoundingClientRect();
     if (
@@ -40,19 +57,24 @@ function captureAnchor(reader: ReadingListHandle, viewport: HTMLElement): Readin
       bounds.bottom <= start ||
       bounds.top >= view.bottom ||
       node.closest("[hidden], [inert]")
-    )
+    ) {
       continue;
+    }
 
     let top = Math.max(bounds.top, start);
     let line: BlockAnchor["line"] = null;
     // A table above the reading line can extend through the rest of a turn
-    // behind its clip. Its own reader keeps the row, the transcript keeps the frame.
+    // behind its clip. Its own reader keeps the row, the list keeps the frame.
     if (bounds.top < start && !node.hasAttribute("data-reading-scroll")) {
       const caret = node.ownerDocument.caretRangeFromPoint?.(
         Math.max(bounds.left, view.left) + 2,
         Math.min(bounds.bottom - 1, start + 3),
       );
-      if (caret && caret.startContainer instanceof Text && node.contains(caret.startContainer)) {
+      if (
+        caret &&
+        caret.startContainer instanceof Text &&
+        node.contains(caret.startContainer)
+      ) {
         const rect = caret.getBoundingClientRect();
         if (rect.height && rect.bottom >= start) {
           line = { text: caret.startContainer, offset: caret.startOffset };
@@ -77,7 +99,10 @@ function captureAnchor(reader: ReadingListHandle, viewport: HTMLElement): Readin
   return row ? { block: null, row } : null;
 }
 
-function blockTop(anchor: BlockAnchor, viewport: HTMLElement): number | undefined {
+function blockTop(
+  anchor: BlockAnchor,
+  viewport: HTMLElement,
+): number | undefined {
   const { node, line, portion } = anchor;
   if (!viewport.contains(node)) return;
   const bounds = node.getBoundingClientRect();
@@ -117,10 +142,14 @@ function measuredRow(
 ): { index: number | undefined; bounds: DOMRect | undefined } | null {
   const index = row ? state.indexByKey(row.key) : undefined;
   const bounds =
-    index === undefined ? undefined : state.elementAtIndex(index)?.getBoundingClientRect();
+    index === undefined
+      ? undefined
+      : state.elementAtIndex(index)?.getBoundingClientRect();
   if (bounds && index !== undefined) {
     const measured = state.sizeAtIndex(index);
-    if (!Number.isFinite(measured) || Math.abs(measured - bounds.height) > 1) return null;
+    if (!Number.isFinite(measured) || Math.abs(measured - bounds.height) > 1) {
+      return null;
+    }
   }
   return { index, bounds };
 }
@@ -136,7 +165,7 @@ function anchoredTop(
   return rowBounds && row ? rowBounds.top + row.offset : undefined;
 }
 
-export class TranscriptReadingSurface extends Component<
+class AnchoredSurface extends Component<
   Props,
   unknown,
   PresentationSnapshot | null
@@ -150,7 +179,12 @@ export class TranscriptReadingSurface extends Component<
   };
 
   private retireOnInput = (event: SyntheticEvent<HTMLDivElement>) => {
-    if (event.target instanceof Node && event.currentTarget.contains(event.target)) this.retire();
+    if (
+      event.target instanceof Node &&
+      event.currentTarget.contains(event.target)
+    ) {
+      this.retire();
+    }
   };
 
   private retireOnScroll = (event: SyntheticEvent<HTMLDivElement>) => {
@@ -160,19 +194,22 @@ export class TranscriptReadingSurface extends Component<
     if (event.target === readingViewport(this.props.reader)) this.retire();
   };
 
-  override getSnapshotBeforeUpdate(previous: Props): PresentationSnapshot | null {
-    const { reader, visible, fullWidth } = this.props;
+  override getSnapshotBeforeUpdate(
+    previous: Props,
+  ): PresentationSnapshot | null {
+    const { reader, visible, widthKey } = this.props;
     if (
       !visible ||
       !previous.visible ||
       !reader ||
       reader !== previous.reader ||
-      fullWidth === previous.fullWidth ||
+      widthKey === previous.widthKey ||
       // Find already anchors its visible hit. Moving the top paragraph
       // as well would override it when earlier rows finish wrapping.
-      this.props.hasSearchAnchor?.()
-    )
+      this.props.isHeld?.()
+    ) {
       return null;
+    }
     const viewport = readingViewport(reader);
     if (!viewport?.isConnected) return null;
 
@@ -191,12 +228,12 @@ export class TranscriptReadingSurface extends Component<
     _state: unknown,
     snapshot: PresentationSnapshot | null,
   ) {
-    const { reader, visible, fullWidth } = this.props;
+    const { reader, visible, widthKey } = this.props;
     if (!visible || reader !== previous.reader) {
       this.retire();
       return;
     }
-    if (fullWidth === previous.fullWidth) return;
+    if (widthKey === previous.widthKey) return;
     this.stopSettling?.();
     this.anchor = snapshot?.anchor ?? null;
     if (!snapshot || !reader) return;
@@ -252,8 +289,9 @@ export class TranscriptReadingSurface extends Component<
         frame = undefined;
         if (viewport.getBoundingClientRect().width === width) stop();
       });
-      if (Math.abs(offset - viewport.scrollTop) > 1)
+      if (Math.abs(offset - viewport.scrollTop) > 1) {
         void reader.scrollToOffset({ offset, animated: false });
+      }
     };
     const schedule = () => {
       if (queued) return;
@@ -287,15 +325,15 @@ export class TranscriptReadingSurface extends Component<
   override render() {
     const {
       reader: _reader,
-      hasSearchAnchor: _hasSearchAnchor,
+      isHeld: _isHeld,
       visible: _visible,
-      fullWidth: _fullWidth,
-      containerRef,
+      widthKey: _widthKey,
+      rootRef,
       ...props
     } = this.props;
     return (
       <div
-        ref={containerRef}
+        ref={rootRef}
         {...props}
         onClickCapture={this.retireOnInput}
         onScrollCapture={this.retireOnScroll}
@@ -306,4 +344,11 @@ export class TranscriptReadingSurface extends Component<
       />
     );
   }
+}
+
+/** Around a ReadingList. The passage at the top stays there as the list gets another width. */
+export function ReadingSurface({ ref, ...props }: ReadingSurfaceProps) {
+  return (
+    <AnchoredSurface {...props} rootRef={ref} visible={useContentVisible()} />
+  );
 }

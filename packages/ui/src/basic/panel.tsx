@@ -13,8 +13,8 @@ import {
   type RefObject,
 } from "react";
 import { createPortal } from "react-dom";
-import { controlStyles } from "../control.styles";
 import { useContentVisible } from "../content-visibility";
+import { focusBar } from "../focus-bar";
 import { HeadingLevel, useHeadingTag } from "../heading-level";
 import { Metadata } from "./metadata";
 import { NoticeFocus } from "../notice-focus";
@@ -24,6 +24,7 @@ import { SurfaceContext } from "../surface-context";
 import { BODY, useViewPlace, ViewsContext } from "../view-places";
 import {
   color,
+  edge,
   font,
   layout,
   leading,
@@ -162,16 +163,10 @@ const styles = stylex.create({
     // Its last line runs out under the panel's edge and rests above it.
     paddingBlockEnd: "var(--panel-block)",
     borderRadius: radius.row,
-    // A ring around the whole page would outshout what is on it.
-    backgroundImage: {
-      default: null,
-      ":focus-visible": `linear-gradient(${surface.controlEdge} 0 0)`,
-    },
-    backgroundRepeat: "no-repeat",
-    backgroundSize: "2px var(--control-height-sm)",
-    backgroundPosition: {
-      default: `left 0 top ${space.s2}`,
-      ":dir(rtl)": `right 0 top ${space.s2}`,
+    "::before": {
+      insetBlockStart: space.s2,
+      marginBlockEnd: `calc(-1 * (var(--control-height-sm) + ${layout.sectionGap}))`,
+      marginInlineStart: `calc(-1 * ${space.s3})`,
     },
   },
   feedback: {
@@ -334,6 +329,25 @@ export interface PanelProps extends Omit<
   edgeToEdge?: boolean | "controls";
 }
 
+/** For the element that scrolls a panel which has no body of its own to scroll. */
+export const panelViewport = stylex.create({
+  scroller: {
+    display: "flex",
+    flex: 1,
+    flexDirection: "column",
+    minWidth: 0,
+    minHeight: 0,
+    overflowY: "auto",
+    overscrollBehavior: "contain",
+  },
+  // What scrolls stays clear of the ring inside the edge. A panel up to the edges scrolls by itself.
+  edge: {
+    borderWidth: { default: edge.focusInset, ":has([data-edge-to-edge])": 0 },
+    borderStyle: "solid",
+    borderColor: "transparent",
+  },
+});
+
 const FeedbackSlot = createContext<{
   outlet: RefObject<HTMLDivElement | null>;
   previous: RefObject<HTMLElement | null>;
@@ -445,7 +459,11 @@ export function Panel({
               {...stylex.props(
                 styles.body,
                 bounded &&
-                  !filled && [styles.bodyViewport, controlStyles.ringless],
+                  !filled && [
+                    focusBar.pane,
+                    focusBar.along,
+                    styles.bodyViewport,
+                  ],
                 filled && styles.edgeBody,
                 edgeToEdge === "controls" && styles.edgePage,
               )}

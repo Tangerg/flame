@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import type { ComponentProps, ReactNode, Ref } from "react";
 import { clsx } from "clsx";
-import { Tabs, Tooltip, ViewTabs } from "@flame/ui";
+import { focusBar, Tabs, Tooltip, ViewTabs } from "@flame/ui";
 
 const styles = stylex.create({
   row: {
@@ -27,7 +27,16 @@ export function AgentContextDock({
     <ViewTabs
       value={value}
       onValueChange={onValueChange}
-      render={<aside {...props} className={clsx("agent-context-dock", className)} />}
+      render={
+        <aside
+          {...props}
+          className={clsx(
+            "agent-context-dock",
+            stylex.props(focusBar.pane, focusBar.surface).className,
+            className,
+          )}
+        />
+      }
     >
       {children}
     </ViewTabs>

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { TextSelectionInvocation } from "@flame/component-sdk";
-import { Dropdown, quotedReaderOf, SelectionPopover } from "@flame/ui";
+import { closestReadingViewport, Dropdown, quotedReaderOf, SelectionPopover } from "@flame/ui";
 import { useComposer } from "@/features/composer/public/composer";
 import { SelectionItems } from "@/features/composer/public/SelectionItems";
 import {
@@ -28,7 +28,7 @@ export function SelectionActionMenu() {
           if (!selection) return null;
           return {
             reader,
-            viewport: reader.closest(".reading-viewport"),
+            viewport: closestReadingViewport(reader),
             range: selection.range,
             value: selection.invocation,
           };

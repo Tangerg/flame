@@ -1,5 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
-import { color, leading, motion, space, surface } from "@flame/ui/tokens.stylex";
+import { color, layout, leading, motion, space } from "@flame/ui/tokens.stylex";
+
 export const seamStep = stylex.create({
   tight: { marginTop: space.s1 },
   close: { marginTop: space.s3 },
@@ -8,7 +9,6 @@ export const seamStep = stylex.create({
 });
 
 const columnGap = space.s2;
-const focusedPassage = ':is(:focus-visible, :has([data-reading-focus="passage"]:focus-visible))';
 
 export const messageStyles = stylex.create({
   cardClip: { overflow: "hidden" },
@@ -41,26 +41,10 @@ export const messageStyles = stylex.create({
     minWidth: 0,
     flexDirection: "column",
     gap: columnGap,
-    // A reply can be taller than the viewport and its tables extend past the text.
-    [focusedPassage]: {
-      outline: "none",
-      "::before": {
-        content: '""',
-        position: "sticky",
-        insetBlockStart: `var(--reading-fade, ${space.s4})`,
-        inlineSize: 2,
-        pointerEvents: "none",
-        blockSize: "var(--control-height-sm)",
-        marginBlockEnd: `calc(-1 * (var(--control-height-sm) + ${columnGap}))`,
-        marginInlineStart: `calc(-1 * ${space.s4})`,
-        borderInlineStartWidth: 2,
-        borderInlineStartStyle: "solid",
-        borderInlineStartColor: {
-          default: surface.controlEdge,
-          "@media (forced-colors: active)": "Highlight",
-        },
-        borderRadius: "var(--shape-pill)",
-      },
+    "::before": {
+      insetBlockStart: layout.readingFade,
+      marginBlockEnd: `calc(-1 * (var(--control-height-sm) + ${columnGap}))`,
+      marginInlineStart: `calc(-1 * ${space.s4})`,
     },
   },
   // The end of a reply stays where it is as its actions come in.
@@ -77,11 +61,9 @@ export const messageStyles = stylex.create({
   columnUser: {
     alignItems: "flex-end",
     containerType: "inline-size",
-    [focusedPassage]: {
-      "::before": {
-        marginInlineEnd: `calc(-1 * ${space.s2_5})`,
-        translate: `0 ${space.s2}`,
-      },
+    "::before": {
+      marginInlineEnd: `calc(-1 * ${space.s2_5})`,
+      translate: `0 ${space.s2}`,
     },
   },
   unselectable: { userSelect: "none" },

@@ -2,7 +2,7 @@ import { useWorkspace } from "@/features/workspace/public/workspace";
 import * as stylex from "@stylexjs/stylex";
 import { type KeyboardEvent, type ReactNode, type Ref, type RefObject } from "react";
 import { clsx } from "clsx";
-import { ContentVisibility, Tooltip } from "@flame/ui";
+import { ContentVisibility, focusBar, Tooltip } from "@flame/ui";
 import { AgentSurfaceHeader } from "@/ui/agent/index";
 import {
   sessionDisplayTitle,
@@ -52,7 +52,12 @@ function ConversationContent({ runtime, sessionId, fullWidth }: ConversationCont
           </>
         )}
       </AgentSurfaceHeader>
-      <div className={clsx("agent-workspace-surface", stylex.props(sh.paneNarrow).className)}>
+      <div
+        className={clsx(
+          "agent-workspace-surface",
+          stylex.props(sh.paneNarrow, focusBar.surface).className,
+        )}
+      >
         {runtime === "reached" && (
           <>
             <ChatStream fullWidth={fullWidth} />
@@ -93,6 +98,7 @@ export function ConversationPane({
         "agent-conversation-pane",
         stylex.props(
           sh.paneNarrow,
+          focusBar.pane,
           paneStyles.conversation,
           hidden && [
             paneStyles.inactiveView,

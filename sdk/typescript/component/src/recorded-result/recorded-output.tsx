@@ -136,14 +136,8 @@ function RecordedLines({
         ) : (
           <span style={{ ...quiet, ...outputHead }}>{t("output.caption")}</span>
         )}
-        <span
-          style={{
-            flexShrink: 0,
-            opacity: "var(--code-wrap-opacity, 1)",
-            transition: `opacity ${token.motion.fast} ${token.motion.easeState}`,
-          }}
-        >
-          <OutputActions lines={lines} t={t}>
+        <span style={{ flexShrink: 0 }}>
+          <OutputActions lines={lines} quiet t={t}>
             {expanded && (
               <OutputFind search={search} onSearch={setSearch} t={t} />
             )}

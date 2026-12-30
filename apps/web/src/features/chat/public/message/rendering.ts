@@ -3,7 +3,6 @@ export {
   MessageAttachments,
   type AttachedItem,
 } from "@/features/chat/message/ui/MessageAttachments";
-export { TranscriptReadingSurface } from "@/features/chat/message/ui/TranscriptReadingSurface";
 export { MessageTranscript } from "@/features/chat/message/ui/MessageTranscript";
 export { RequestForm } from "@/features/chat/message/ui/cards/RequestForm";
 export { subagentName, subagentsOf } from "@/features/chat/message/application/subagents";

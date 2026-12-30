@@ -1,5 +1,14 @@
 import * as stylex from "@stylexjs/stylex";
-import { useId, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
+import {
+  createContext,
+  use,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { createPortal } from "react-dom";
 import { layerSide, useAnchoredLayer } from "../basic/anchored-layer";
 import { Button } from "../basic/button";
@@ -42,6 +51,10 @@ const styles = stylex.create({
   },
 });
 
+/** The box around an editor. Suggestions stand outside of it. */
+export const SuggestionFrameContext =
+  createContext<RefObject<HTMLElement | null> | null>(null);
+
 export interface SuggestionOption {
   id: string;
   label: ReactNode;
@@ -53,7 +66,6 @@ export interface SuggestionPopupProps {
   owner: HTMLElement;
   listbox?: HTMLElement;
   label: string;
-  frame?: Element | null;
   tokenLength?: number;
   wide?: boolean;
   options: readonly SuggestionOption[];
@@ -92,7 +104,6 @@ export function SuggestionPopup({
   owner,
   listbox,
   label,
-  frame,
   tokenLength,
   wide,
   options,
@@ -102,13 +113,14 @@ export function SuggestionPopup({
   retry,
 }: SuggestionPopupProps) {
   const id = useId();
+  const frame = use(SuggestionFrameContext);
   const active =
     selectedIndex === null ? undefined : options[selectedIndex]?.id;
   const reference = useMemo(
     () => ({
       contextElement: owner,
       getBoundingClientRect: () =>
-        anchorRect(owner, frame ?? owner, tokenLength),
+        anchorRect(owner, frame?.current ?? owner, tokenLength),
     }),
     [owner, frame, tokenLength],
   );

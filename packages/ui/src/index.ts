@@ -1,5 +1,6 @@
 // Shared by every component.
 export { actionVisibility } from "./action-visibility";
+export { focusBar } from "./focus-bar";
 export { formatBytes } from "./byte-size";
 export {
   copyText,
@@ -20,17 +21,7 @@ export {
 } from "./date-time";
 export { DialogPresence } from "./dialog-presence";
 export { useFieldVisibility } from "./field-visibility";
-export {
-  bequeathFocus,
-  bringFocus,
-  caretToEnd,
-  handoffFocus,
-  isConcealed,
-  recordRow,
-  reveal,
-  useFocusReturn,
-} from "./focus";
-export { refusedControl } from "./form-attempt";
+export { caretToEnd, handoffFocus, isConcealed } from "./focus";
 export { HeadingLevel } from "./heading-level";
 export type { ImageSource, ImageViewportLabels } from "./image-view";
 export { isFindKey, isImeKey } from "./keyboard";
@@ -114,8 +105,10 @@ export {
   useClippedPath,
   type FilePathProps,
 } from "./basic/file-path";
+export { FileReference, type FileReferenceProps } from "./basic/file-reference";
 export { FolderName } from "./basic/folder-name";
 export { type IconGlyph, FontScaleProvider, Icon } from "./basic/font-scale";
+export { refusedControl } from "./basic/form-attempt";
 export { GlyphSwap } from "./basic/glyph-swap";
 export { Hang } from "./basic/hang";
 export { ImageNotice } from "./basic/image-notice";
@@ -166,6 +159,7 @@ export {
   PanelCenter,
   PanelFooter,
   closestPanelBody,
+  panelViewport,
 } from "./basic/panel";
 export { Placed, usePlacement, type Placement } from "./basic/placement";
 export { Popover, type PopoverProps } from "./basic/popover";
@@ -176,11 +170,28 @@ export {
   type MeterProps,
 } from "./basic/progress-bar";
 export {
+  InlineCode,
+  Prose,
+  ProseCell,
+  ProseHeaderCell,
+  ProseHeading,
+  ProseTable,
+  type ProseLevel,
+  type ProseProps,
+} from "./basic/prose";
+export {
   ProviderGlyphContext,
   ProviderIcon,
   useProviderGlyph,
 } from "./basic/provider-icon";
 export { ReadingBlock, type ReadingBlockProps } from "./basic/reading-block";
+export {
+  bequeathFocus,
+  bringFocus,
+  recordRow,
+  reveal,
+  useFocusReturn,
+} from "./basic/record-focus";
 export { RecordTime, type RecordTimeProps } from "./basic/record-time";
 export {
   type Fact,
@@ -193,7 +204,6 @@ export {
   RecordSummary,
   RecordButton,
   RecordBody,
-  DocumentBody,
   Facts,
   Stats,
   TileGrid,
@@ -251,6 +261,7 @@ export {
   type TabProps,
   type TabsPanelProps,
 } from "./basic/tabs";
+export { TaskListItem } from "./basic/task-list-item";
 export {
   Input,
   TextArea,
@@ -291,6 +302,8 @@ export {
   ActivityLine,
   ActivityLink,
   activityLine,
+  activityTrigger,
+  hasOpenActivity,
   type ActivityLineProps,
   type ActivityLinkProps,
 } from "./advanced/activity-line";
@@ -645,6 +658,8 @@ export {
 } from "./advanced/rating";
 export { ReaderDialog, type ReaderDialogProps } from "./advanced/reader-dialog";
 export {
+  closestReadingViewport,
+  coverReadingEnd,
   readingViewport,
   type ReadingListHandle,
 } from "./advanced/reading-end";
@@ -661,6 +676,10 @@ export {
   readingRangeLayout,
   type ReadingRangePosition,
 } from "./advanced/reading-range";
+export {
+  ReadingSurface,
+  type ReadingSurfaceProps,
+} from "./advanced/reading-surface";
 export {
   presentedCodeIn,
   readingTextPresentation,
@@ -793,7 +812,6 @@ export {
   type TableProps,
 } from "./advanced/table";
 export { TableReader, type TableReaderProps } from "./advanced/table-reader";
-export { TaskListItem } from "./advanced/task-list-item";
 export {
   TextAttachment,
   textAttachmentLabel,
@@ -848,6 +866,7 @@ export {
 export { ViewSwitcher } from "./advanced/view-switcher";
 export { activeViewTab } from "./advanced/view-tab-strip";
 export {
+  closestViewTab,
   ViewTabs,
   type ViewTabsProps,
   type ViewTab,

@@ -57,7 +57,6 @@ import {
   type VisualSettingsPane,
   type VisualWorkspaceState,
 } from "./workspaceFixtureStates";
-import "@/styles/markdown.css";
 import "@/styles/globals.css";
 import { loadPluginsForTest } from "@/test/kernel";
 import { VISUAL_NOW } from "./agentFixtureFacts";
@@ -558,7 +557,7 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
         },
         sessions,
       );
-      const { view, delivery } = await installVisualAgentFixture(
+      const { delivery } = await installVisualAgentFixture(
         visualClient,
         () => runtimeClient,
         state,
@@ -578,7 +577,7 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
         sidebarCollapsed: !sidebarOpen,
         sidebarLayout: null,
       });
-      return <VisualAgentStateFixture state={state} view={view} delivery={delivery} />;
+      return <VisualAgentStateFixture state={state} delivery={delivery} />;
     }
 
     const { i18nPlugin } = await import("@/features/i18n/index");

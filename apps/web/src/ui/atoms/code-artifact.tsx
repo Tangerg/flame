@@ -1,16 +1,8 @@
 import * as stylex from "@stylexjs/stylex";
 import { useEffect, useState, type ReactNode, type Ref } from "react";
-import {
-  actionVisibility,
-  ARTIFACT_SURFACE,
-  CodeActions,
-  CodeBody,
-  CodeCaption,
-  CodeFrame,
-} from "@flame/ui";
+import { ARTIFACT_SURFACE, CodeActions, CodeBody, CodeCaption, CodeFrame } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
-import { clsx } from "clsx";
-import { edge, space } from "@flame/ui/tokens.stylex";
+import { edge, prose, space } from "@flame/ui/tokens.stylex";
 import { artifactFrame } from "@/ui/atoms/artifact-frame";
 import { useCodeActionLabels } from "@/ui/atoms/codeActionLabels";
 import { StreamText } from "@/ui/atoms/stream-text";
@@ -34,7 +26,7 @@ const styles = stylex.create({
   outputFrame: {
     flexDirection: "row",
     alignItems: "flex-start",
-    marginBlock: "calc(var(--prose-space) * 3)",
+    marginBlock: `calc(${prose.step} * 3)`,
   },
   outputBody: {
     paddingBlockStart: `calc(${space.s3} - var(--focus-inset-edge))`,
@@ -63,6 +55,12 @@ const styles = stylex.create({
     [`${previewFocus} > ${previewButtonFocus}`]: { outline: "none" },
   },
   compact: { maxHeight: "calc(var(--spacing) * 60)" },
+  stream: {
+    display: "block",
+    // The highlighted lines that replace it start as far below the edge.
+    paddingBlock: "var(--diffs-gap-block, 8px)",
+    whiteSpace: "inherit",
+  },
 });
 
 // A capped block would otherwise stream its newest lines below its fold.
@@ -116,7 +114,7 @@ export function CodeArtifact({
       styles={[scrollLabel !== undefined && styles.compact, plainOutput && styles.outputBody]}
     >
       {stream ? (
-        <code className="stream-code">
+        <code {...stylex.props(styles.stream)}>
           <StreamText text={code} offset={stream.offset} view={stream.view} />
         </code>
       ) : (
@@ -129,7 +127,6 @@ export function CodeArtifact({
       ref={ref}
       bounded
       dir="ltr"
-      data-slot="code-block"
       data-reading-focus="passage"
       tabIndex={-1}
       aria-busy={stream ? true : undefined}
@@ -142,10 +139,6 @@ export function CodeArtifact({
         plainOutput && styles.outputFrame,
         scrollLabel !== undefined && styles.embedded,
       ]}
-      className={clsx(
-        "code-artifact",
-        plainOutput && stylex.props(actionVisibility.host).className,
-      )}
     >
       {plainOutput ? (
         <>
@@ -154,8 +147,9 @@ export function CodeArtifact({
             code={code}
             labels={{ ...labels, copy: t("message.code.copyText") }}
             copyable={copyable}
+            quiet
             data-markdown-copy="exclude"
-            className={stylex.props(styles.outputActions, actionVisibility.shown).className}
+            className={stylex.props(styles.outputActions).className}
           />
         </>
       ) : (

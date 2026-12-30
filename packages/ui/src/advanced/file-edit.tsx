@@ -76,7 +76,7 @@ function PatchSection({
         </DiffFileTooltip>
       </Disclosure.Heading>
       <Disclosure.Content>
-        <div {...stylex.props(styles.diff, type.code, vocab.previewHeight)}>
+        <div {...stylex.props(styles.diff, type.code, vocab.sourceHeight)}>
           {children}
         </div>
       </Disclosure.Content>
@@ -95,11 +95,7 @@ function patchBody({ patch, path, excerpt }: PatchFile) {
 export function PatchPreview({ files, omitSingleHeading }: PatchPreviewProps) {
   if (!files.length) return null;
   if (omitSingleHeading && files.length === 1 && files[0]?.patch) {
-    return (
-      <CodeFrame bounded styles={vocab.previewHeight}>
-        {patchBody(files[0])}
-      </CodeFrame>
-    );
+    return <CodeFrame bounded>{patchBody(files[0])}</CodeFrame>;
   }
   return (
     <CodeFrame>

@@ -10,5 +10,10 @@ export function ReferencesExample({ variant, locale }: LabExampleProps) {
     scenario.long ? messages.samples.referenceLong : messages.samples.referenceShort,
     locale,
   );
-  return <MarkdownRenderer text={`${answer}\n\n[^来源]: ${note.replaceAll("\n\n", "\n\n    ")}`} />;
+  return (
+    <MarkdownRenderer
+      scale="message"
+      text={`${answer}\n\n[^来源]: ${note.replaceAll("\n\n", "\n\n    ")}`}
+    />
+  );
 }

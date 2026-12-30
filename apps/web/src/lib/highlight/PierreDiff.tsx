@@ -20,7 +20,7 @@ import { useScheme } from "@/lib/appearance";
 import { copyDiffSelection, selectedDiffRange } from "./diffSelection";
 import { CODE_RENDERING, DIFF_APPEARANCE } from "./pierreAppearance";
 import { diffColumns, indexedLine, indexedLines, rowIndexPair } from "./pierreMarkup";
-import { radius } from "@flame/ui/tokens.stylex";
+import { radius, room } from "@flame/ui/tokens.stylex";
 
 const styles = stylex.create({
   frame: {
@@ -53,7 +53,7 @@ const styles = stylex.create({
 });
 
 const appearance = `${DIFF_APPEARANCE}
-:host { --diffs-bg: var(--code-face, var(--color-canvas)); }
+:host { --diffs-bg: ${room.sourceFace}; }
 [data-separator=line-info-basic] {
   block-size: 1lh;
 }`;

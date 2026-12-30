@@ -1,12 +1,12 @@
 import * as stylex from "@stylexjs/stylex";
-import { color, font, space, weight } from "./tokens.stylex";
+import { color, font, room, space, weight } from "./tokens.stylex";
 
 export const vocab = stylex.create({
   fill: { minWidth: 0, flex: 1 },
   grow: { flex: 1 },
   hold: { flexShrink: 0 },
   min: { minWidth: 0 },
-  previewHeight: { maxHeight: "var(--code-max-height, min(24rem, 60dvh))" },
+  sourceHeight: { maxHeight: room.source },
   column: { display: "flex", flexDirection: "column" },
   line: { display: "flex", alignItems: "center", gap: space.s2 },
   lineTight: { display: "flex", alignItems: "center", gap: space.s1_5 },

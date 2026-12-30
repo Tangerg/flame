@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { face, leading, space, type } from "@flame/ui/tokens.stylex";
+import { face, leading, room, space, type } from "@flame/ui/tokens.stylex";
 import { themeTransition } from "@flame/ui";
 import { AnimatePresence, motion } from "motion/react";
 import {
@@ -59,12 +59,18 @@ export type { BlockCtx } from "@/features/chat/message/ui/blockContext";
 
 const styles = stylex.create({
   arrival: { position: "relative" },
+  // A positioned block in WebKit paints a selection across the gaps between paragraphs.
+  text: {
+    position: "relative",
+    display: "grid",
+    gridTemplateColumns: "minmax(0, 1fr)",
+  },
   literal: { whiteSpace: "pre-wrap", overflowWrap: "anywhere", lineHeight: leading.body },
   // A figure or a table that does not fit the text uses the free room beside it. The figure
   // stays centered and clear of the rail, and the table keeps its start edge.
   reply: {
     "--figure-room": `calc(100cqi - 2 * ${space.s14})`,
-    "--table-room": `calc((100cqi + 100%) / 2 - ${space.s8})`,
+    [room.table]: `calc((100cqi + 100%) / 2 - ${space.s8})`,
   },
 });
 
@@ -108,8 +114,13 @@ function renderBlock(
   switch (block.kind) {
     case "text":
       return (
-        <div key={key} data-slot="message-text" {...{ [TRANSCRIPT_MESSAGE_ITEM]: block.itemId }}>
+        <div
+          key={key}
+          {...{ [TRANSCRIPT_MESSAGE_ITEM]: block.itemId }}
+          {...stylex.props(styles.text)}
+        >
           <MarkdownMessage
+            scale="message"
             text={block.text}
             status={block.status}
             assistant={block.assistant}
@@ -398,9 +409,8 @@ export function renderMessageBlocks(
       >
         {submission ? (
           <div
-            data-slot="message-text"
             {...{ [TRANSCRIPT_MESSAGE_ITEM]: submission.itemId }}
-            {...stylex.props(styles.literal, type.code, face.mono)}
+            {...stylex.props(styles.text, styles.literal, type.code, face.mono)}
           >
             {submission.text}
           </div>

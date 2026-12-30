@@ -47,25 +47,24 @@ for (const member of members) {
   }
 }
 
-const sources = new Set(
-  run(
-    "git",
-    ["ls-files", "--cached", "--others", "--exclude-standard", "-z"],
-    root,
-    process.env,
-    true,
+const authored = run(
+  "git",
+  ["ls-files", "--cached", "--others", "--exclude-standard", "-z"],
+  root,
+  process.env,
+  true,
+)
+  .toString()
+  .split("\0")
+  .filter(
+    (file) =>
+      !/(?:^|\/)(?:package|test|tests|testdata|fixtures)\//.test(file) &&
+      /\.(?:[cm]?[jt]sx?|css)$/.test(file) &&
+      !/\.test\.[cm]?[jt]sx?$/.test(file) &&
+      existsSync(resolve(root, file)),
   )
-    .toString()
-    .split("\0")
-    .filter(
-      (file) =>
-        !/(?:^|\/)(?:package|test|tests|testdata|fixtures)\//.test(file) &&
-        /\.[cm]?[jt]sx?$/.test(file) &&
-        !/\.test\.[cm]?[jt]sx?$/.test(file) &&
-        existsSync(resolve(root, file)),
-    )
-    .map((file) => resolve(root, file)),
-);
+  .map((file) => resolve(root, file));
+const sources = new Set(authored.filter((file) => !file.endsWith(".css")));
 
 // Turn each authored import into an edge before TypeScript erasure or tree shaking.
 function importsOnly(filename, source) {
@@ -161,6 +160,92 @@ try {
 } finally {
   await bundle.close();
 }
+
+// The marks of the library's parts and the variables behind its styles are its own. Others use
+// its components, tokens and theme, and a level knows the marks of its own level and below.
+const texts = await Promise.all(
+  authored.map(async (file) => [file, await readFile(file, "utf8")]),
+);
+const uiTexts = texts.filter(([file]) => file.startsWith(uiSource));
+const otherTexts = texts.filter(([file]) => !file.startsWith(uiSource));
+
+function names(text, pattern) {
+  return new Set(
+    Array.from(text.matchAll(pattern), (match) => match.slice(1).find(Boolean)),
+  );
+}
+const givenMark =
+  /(?<!\[)data-slot["']?\s*[=:]\s*(?:(["'`])[\w-]+\1|\{[^}]*\}|[^,\n]*)/g;
+const givenMarks = (text) =>
+  Array.from(text.matchAll(givenMark), ([given]) => [
+    ...names(given.replace("data-slot", ""), /["'`]([\w-]+)["'`]/g),
+  ]).flat();
+const soughtMarks = (text) =>
+  names(text, /\[data-slot[~|^$*]?=\\?["']?([\w-]+)/g);
+const usedVariables = (text) =>
+  names(
+    text,
+    /var\(\s*(--[a-z][\w-]*)|["'`](--[a-z][\w-]*)["'`]|(?:^|[\s;{])(--[a-z][\w-]*)\s*:/gm,
+  );
+
+const markLevels = new Map();
+for (const [file, text] of uiTexts) {
+  for (const mark of givenMarks(text)) {
+    const level = Math.min(markLevels.get(mark) ?? Infinity, uiLevel(file));
+    markLevels.set(mark, level);
+  }
+}
+const joined = (files) => files.map(([, text]) => text).join("\n");
+const definedVariables = names(
+  joined(uiTexts),
+  /(?<!var\(\s*)(?<![\w-])(--[a-z][\w-]*)/g,
+);
+// What the theme and the document's own styles declare is there for everyone.
+const sharedVariables = names(
+  joined(
+    uiTexts.filter(
+      ([file]) => file.endsWith(".css") && uiLevels[uiLevel(file)] === ".",
+    ),
+  ),
+  /(?:@property\s+|^\s*)(--[a-z][\w-]*)/gm,
+);
+// Base UI measures these for its parts, and Pierre reads the last ones.
+const foreignVariable =
+  /^--(?:anchor|available|collapsible-panel|drawer-swipe|scroll-area|toast-swipe|diffs)-|^--transform-origin$/;
+
+const crossings = [];
+for (const [file, text] of uiTexts) {
+  for (const mark of soughtMarks(text)) {
+    if (!(markLevels.get(mark) <= uiLevel(file))) {
+      crossings.push(`${relative(root, file)}: no part below sets ${mark}`);
+    }
+  }
+  for (const variable of usedVariables(text)) {
+    if (!definedVariables.has(variable) && !foreignVariable.test(variable)) {
+      crossings.push(`${relative(root, file)}: nothing here sets ${variable}`);
+    }
+  }
+}
+for (const [file, text] of otherTexts) {
+  for (const mark of [...soughtMarks(text), ...givenMarks(text)]) {
+    if (markLevels.has(mark)) {
+      crossings.push(`${relative(root, file)}: ${mark} is a mark of @flame/ui`);
+    }
+  }
+  for (const variable of usedVariables(text)) {
+    if (
+      definedVariables.has(variable) &&
+      !sharedVariables.has(variable) &&
+      !foreignVariable.test(variable)
+    ) {
+      crossings.push(
+        `${relative(root, file)}: ${variable} is private to @flame/ui`,
+      );
+    }
+  }
+}
+if (crossings.length > 0) throw new Error(crossings.join("\n"));
+
 console.log(
-  `Checked module cycles, UI levels and Web feature boundaries in ${sources.size} authored modules.`,
+  `Checked module cycles, UI levels, the insides of @flame/ui and Web feature boundaries in ${authored.length} authored files.`,
 );

@@ -18,6 +18,7 @@ import {
   rehypeFootnoteLabels,
   rehypeTypesetting,
   remarkCallouts,
+  type ProseProps,
 } from "@flame/ui";
 import { useVisibleTextMaterial } from "../messageVisibleMaterial";
 import { useT } from "@/lib/i18n/index";
@@ -32,11 +33,13 @@ const markdownUrlTransform: NonNullable<
 
 export const MarkdownRenderer = memo(function MarkdownRenderer({
   text,
+  scale,
   arrivals = [],
   pending = false,
   render,
 }: {
   text: string;
+  scale: ProseProps["scale"];
   arrivals?: RevealedText["arrivals"];
   pending?: boolean;
   render?: AssistantMarkdown;
@@ -58,7 +61,7 @@ export const MarkdownRenderer = memo(function MarkdownRenderer({
   // A table header or a fence may arrive well before anything we can draw.
   if (pending && render && text && !markdown.trim()) return <ReplyWait waiting />;
   return (
-    <MarkdownProse text={text} pending={pending}>
+    <MarkdownProse text={text} scale={scale} pending={pending}>
       <MarkdownStream value={{ view: { text, arrivals }, codeStart, render }}>
         <ReactMarkdown
           remarkPlugins={[

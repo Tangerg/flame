@@ -7,7 +7,6 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
-  type CSSProperties,
   type KeyboardEvent,
   type ReactNode,
   type Ref,
@@ -15,8 +14,10 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import { LegendList } from "@legendapp/list/react";
+import * as stylex from "@stylexjs/stylex";
 import { clsx } from "clsx";
 import { useContentVisible } from "../content-visibility";
+import { focusBar } from "../focus-bar";
 import { isImeKey } from "../keyboard";
 import {
   changesSize,
@@ -552,7 +553,7 @@ export function ReadingList<T>({
   footer,
   header,
   ref,
-  style,
+  wrapped = true,
   renderAll = false,
   maintainScrollAtEndThreshold,
   initialEndLayoutReady,
@@ -572,7 +573,8 @@ export function ReadingList<T>({
   footer?: ReactNode;
   header?: ReactNode;
   ref?: Ref<ReadingListHandle>;
-  style?: CSSProperties;
+  // Rows that do not wrap keep their own width, and the list scrolls sideways too.
+  wrapped?: boolean;
   renderAll?: boolean;
   maintainScrollAtEndThreshold?: number;
   initialEndLayoutReady?: boolean;
@@ -926,7 +928,8 @@ export function ReadingList<T>({
       ref={root}
       data-slot="reading-list"
       data-fills-below={space && ""}
-      style={{ display: "flex", flex: 1, minHeight: 0, minWidth: 0, ...style }}
+      data-unwrapped={wrapped ? undefined : ""}
+      {...stylex.props(focusBar.surface)}
       onFocusCapture={waitingForInitialEnd ? releaseInitialEnd : undefined}
       onWheelCapture={() => {
         releaseInitialEnd();
@@ -964,7 +967,11 @@ export function ReadingList<T>({
           if (isReaderKey(event, event.currentTarget)) stay();
           readerKeyDown(event, currentList.current);
         }}
-        className={clsx("reading-viewport", className)}
+        className={clsx(
+          "reading-viewport",
+          stylex.props(focusBar.pane).className,
+          className,
+        )}
         contentContainerClassName="reading-list-content"
         data={data}
         extraData={renderItem}

@@ -58,7 +58,7 @@ const gs = stylex.create({
     textDecorationLine: "underline",
     textDecorationColor: {
       default: "transparent",
-      ":hover:not(:disabled, [aria-disabled=true], [data-disabled])": "currentColor",
+      ":hover:not(:disabled, [aria-disabled=true])": "currentColor",
     },
     cursor: { default: null, ':is(:disabled, [aria-disabled="true"])': "default" },
     opacity: { default: null, ':is(:disabled, [aria-disabled="true"])': 1 },

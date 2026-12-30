@@ -37,9 +37,7 @@ export function CommentListExample({ locale, variant, observe }: LabExampleProps
   const [quote, setQuote] = useState<string>();
   const messages = discussion(locale, formatted);
   const quoted = messages.find(({ id }) => id === quote);
-  const renderText = formatted
-    ? (text: string) => <Markdown size="sm">{text}</Markdown>
-    : undefined;
+  const renderText = formatted ? (text: string) => <Markdown>{text}</Markdown> : undefined;
   return (
     <RecordGroup>
       <CommentList
@@ -62,7 +60,7 @@ export function CommentListExample({ locale, variant, observe }: LabExampleProps
         }))}
         renderText={renderText}
       />
-      {quoted && <Markdown size="sm">{`> ${quoted.author} · ${quoted.text}`}</Markdown>}
+      {quoted && <Markdown>{`> ${quoted.author} · ${quoted.text}`}</Markdown>}
     </RecordGroup>
   );
 }

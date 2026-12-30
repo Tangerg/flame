@@ -43,6 +43,7 @@ import { KEEPS_LINES, useStepResize } from "@/ui/atoms/use-step-resize";
 import {
   actionVisibility,
   Button,
+  focusBar,
   MessageActions,
   quoteSourceProps,
   SentMessage,
@@ -295,6 +296,9 @@ function MessageBlockInner({
       {...focusReclaim}
       {...stylex.props(
         !isUser && actionVisibility.host,
+        focusBar.pane,
+        focusBar.along,
+        focusBar.passages,
         messageStyles.column,
         isUser && messageStyles.columnUser,
         awaitsActions && messageStyles.roomForActions,

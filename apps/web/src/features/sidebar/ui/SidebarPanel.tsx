@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { AgentSurfaceHeader, AgentWorkIndexBody, AgentWorkIndexSection } from "@/ui/agent/index";
+import { AgentSurfaceHeader, AgentWorkIndexBody } from "@/ui/agent/index";
 import { useWorkIndexItems } from "@/features/navigation/public/workIndex";
 import { PluginBoundary } from "@/extensions/host/PluginBoundary";
 import { Slot } from "@/extensions/host/Slot";
@@ -30,11 +30,13 @@ export function SidebarPanel() {
         {items.map((item) => {
           const Body = item.component;
           return (
-            <AgentWorkIndexSection key={item.id}>
-              <PluginBoundary plugin={`work-index:${item.id}`} label={`${item.id} work index item`}>
-                <Body />
-              </PluginBoundary>
-            </AgentWorkIndexSection>
+            <PluginBoundary
+              key={item.id}
+              plugin={`work-index:${item.id}`}
+              label={`${item.id} work index item`}
+            >
+              <Body />
+            </PluginBoundary>
           );
         })}
       </AgentWorkIndexBody>

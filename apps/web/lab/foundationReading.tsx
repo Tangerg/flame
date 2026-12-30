@@ -18,6 +18,8 @@ import {
   ImageViewport,
   Markdown,
   PageStepper,
+  ProseCell,
+  ProseHeaderCell,
   SourceDetails,
   TableReader,
   useAsyncImage,
@@ -228,22 +230,22 @@ export function TableReaderExample({ variant, locale, observe }: LabExampleProps
       <thead>
         <tr>
           {header.map((label, index) => (
-            <th key={label} scope="col" data-numeric={wide && index > 0 ? "" : undefined}>
+            <ProseHeaderCell key={label} scope="col" numeric={wide && index > 0}>
               {label}
-            </th>
+            </ProseHeaderCell>
           ))}
         </tr>
       </thead>
       <tbody>
         {rows.map(([date, ...values]) => (
           <tr key={date}>
-            <th scope="row" data-numeric="">
+            <ProseHeaderCell scope="row" numeric>
               {date}
-            </th>
+            </ProseHeaderCell>
             {values.map((value, index) => (
-              <td key={header[index + 1]} data-numeric="">
+              <ProseCell key={header[index + 1]} numeric>
                 {value}
-              </td>
+              </ProseCell>
             ))}
           </tr>
         ))}
@@ -254,7 +256,12 @@ export function TableReaderExample({ variant, locale, observe }: LabExampleProps
 
 export function MarkdownExample({ variant, locale }: LabExampleProps) {
   return (
-    <Markdown html size={variant === views.record.id ? "sm" : "md"}>
+    <Markdown
+      html
+      scale={
+        variant === views.record.id ? "record" : variant === views.reply.id ? "message" : "page"
+      }
+    >
       {MARKDOWN[locale]}
     </Markdown>
   );

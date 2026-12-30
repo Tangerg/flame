@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
-import { NoticeTray, handoffFocus } from "@flame/ui";
-import { useCallback, useRef, type ReactNode, type RefObject } from "react";
+import { NoticeTray } from "@flame/ui";
+import { useRef, type ReactNode, type RefObject } from "react";
 import { retainDraftFocus } from "@/ui/agent/index";
 import { useT } from "@/lib/i18n/index";
 import { Slot } from "@/extensions/host/Slot";
@@ -56,6 +56,7 @@ const fc = stylex.create({
     margin: `-2px calc(-1 * ${space.s3}) calc(-1 * ${space.s3})`,
     scrollPaddingBlock: space.s3,
   },
+  notices: { display: "contents" },
   floor: {
     position: "relative",
     display: "flex",
@@ -69,46 +70,39 @@ function ComposerNotices({ newSession }: { newSession: boolean }) {
   const t = useT();
   const { captureEditorFocusReturn } = useComposer();
   const draftReturn = useRef<(() => boolean) | null>(null);
-  const retainStatusFocus = useCallback((status: HTMLDivElement | null) => {
-    if (!status) return;
-    const conversation = status.closest<HTMLElement>(
-      '[role="region"]:not([data-slot="notice-tray"])',
-    );
-    return () => {
-      handoffFocus(status, conversation);
-    };
-  }, []);
   return (
-    <NoticeTray label={t("chat.notices")} maxHeight={TRAY_LIMIT}>
-      <ConnectionRow />
-      <ClosedSessionRow />
-      <UnknownOutcomesRow />
-      <SessionProblemRow />
-      <div
-        onMouseDown={retainDraftFocus}
-        onBlurCapture={() => {
-          draftReturn.current = null;
-        }}
-        onFocusCapture={({ relatedTarget }) => {
-          draftReturn.current =
-            relatedTarget instanceof HTMLElement ? captureEditorFocusReturn(relatedTarget) : null;
-        }}
-      >
-        <MarkdownNotice active={!newSession} onFocusExit={() => draftReturn.current?.()} />
-      </div>
-      <UnfinishedHistoryRows />
-      <UnansweredInputRows />
-      <Slot name="composer.overlay.top" />
-      <div ref={retainStatusFocus}>
+    <div data-slot="composer-notices" {...stylex.props(fc.notices)}>
+      <NoticeTray label={t("chat.notices")} maxHeight={TRAY_LIMIT}>
+        <ConnectionRow />
+        <ClosedSessionRow />
+        <UnknownOutcomesRow />
+        <SessionProblemRow />
+        <div
+          onMouseDown={retainDraftFocus}
+          onBlurCapture={() => {
+            draftReturn.current = null;
+          }}
+          onFocusCapture={({ relatedTarget }) => {
+            draftReturn.current =
+              relatedTarget instanceof HTMLElement ? captureEditorFocusReturn(relatedTarget) : null;
+          }}
+        >
+          <MarkdownNotice active={!newSession} onFocusExit={() => draftReturn.current?.()} />
+        </div>
+        <UnfinishedHistoryRows />
+        <UnansweredInputRows />
+        <Slot name="composer.overlay.top" />
         <Slot name="composer.status" />
-      </div>
-      <ComposerEnvironment shown={newSession} />
-    </NoticeTray>
+        <ComposerEnvironment shown={newSession} />
+      </NoticeTray>
+    </div>
   );
 }
 
 export function composerFocusRegion(target: Element): "editing" | "overlay" | null {
-  if (target.closest('[data-slot="composer-request"], [data-slot="notice-tray"]')) return "overlay";
+  if (target.closest('[data-slot="composer-request"], [data-slot="composer-notices"]')) {
+    return "overlay";
+  }
   if (target.closest('[data-slot="composer-scrollport"]')) return "editing";
   return target.closest('[data-slot="composer-overlay"]') ? "overlay" : null;
 }

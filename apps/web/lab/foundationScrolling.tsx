@@ -1,6 +1,15 @@
 import * as stylex from "@stylexjs/stylex";
 import { useRef, useState } from "react";
-import { Button, ReadingBlock, ScrollFrame, ScrollRegion, ScrollShadow } from "@flame/ui";
+import {
+  Button,
+  ProseCell,
+  ProseHeaderCell,
+  ProseTable,
+  ReadingBlock,
+  ScrollFrame,
+  ScrollRegion,
+  ScrollShadow,
+} from "@flame/ui";
 import { space, surface } from "@flame/ui/tokens.stylex";
 import { foundationMessages } from "./foundationMessages";
 import { foundationStyles } from "./foundationStyles";
@@ -106,22 +115,22 @@ export function ScrollFrameExample({ locale }: LabExampleProps) {
       role="region"
       aria-label={copy.ferryTraffic}
       pinnedHeader
-      contentElement={<table data-slot="prose-table" />}
+      contentElement={<ProseTable />}
       {...stylex.props(styles.table)}
     >
       <thead {...stylex.props(styles.head)}>
         <tr>
-          <th scope="col">{copy.month}</th>
-          <th scope="col">{copy.passengers}</th>
-          <th scope="col">{copy.bikes}</th>
+          <ProseHeaderCell scope="col">{copy.month}</ProseHeaderCell>
+          <ProseHeaderCell scope="col">{copy.passengers}</ProseHeaderCell>
+          <ProseHeaderCell scope="col">{copy.bikes}</ProseHeaderCell>
         </tr>
       </thead>
       <tbody>
         {months(locale).map((name, i) => (
           <tr key={name}>
-            <th scope="row">{name}</th>
-            <td data-numeric="">{310 + i * 9}</td>
-            <td data-numeric="">{i * 5}</td>
+            <ProseHeaderCell scope="row">{name}</ProseHeaderCell>
+            <ProseCell>{310 + i * 9}</ProseCell>
+            <ProseCell>{i * 5}</ProseCell>
           </tr>
         ))}
       </tbody>

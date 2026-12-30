@@ -29,6 +29,7 @@ import {
   leading,
   motion,
   radius,
+  room,
   space,
   surface,
   type,
@@ -122,7 +123,7 @@ const styles = stylex.create({
   },
   scroller: { overscrollBehavior: "contain" },
   subject: {
-    "--code-max-height": "none",
+    [room.source]: "none",
     display: "flex",
     flexDirection: "column",
     gap: space.s2,

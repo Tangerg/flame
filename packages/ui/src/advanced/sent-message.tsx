@@ -13,6 +13,7 @@ import { flushSync } from "react-dom";
 import { ButtonPrimitive } from "../basic/button-primitive";
 import { Icon } from "../basic/font-scale";
 import { SentMessageRow } from "./message-actions";
+import { closestReadingViewport } from "./reading-end";
 import { registerReadingFold } from "./reading-fold";
 import { themeTiming } from "../theme-motion";
 import { color, leading, motion, radius, space, type } from "../tokens.stylex";
@@ -102,9 +103,7 @@ function resizeFold(
   running: Animation | null,
 ): Animation {
   const start = element.getBoundingClientRect();
-  const reader = element.closest<HTMLElement>(
-    '[data-slot="reading-list"] > [tabindex]',
-  );
+  const reader = closestReadingViewport(element);
   const viewport = reader?.getBoundingClientRect();
   const style = getComputedStyle(element);
   const timing = themeTiming("med");
@@ -280,6 +279,7 @@ function MessageBody({
         <div {...stylex.props(styles.toggle)}>
           <ButtonPrimitive
             ref={toggle}
+            data-slot="message-toggle"
             {...stylex.props(styles.action, type.uiMd)}
             aria-expanded={expanded}
             aria-controls={frameId}

@@ -1,6 +1,6 @@
 import { Briefcase, Folder } from "@flame/icons/react";
 import { useRef } from "react";
-import { NavRow } from "@flame/ui";
+import { NavRow, type NavRowProps } from "@flame/ui";
 import { useLocale, useT } from "@/lib/i18n/index";
 import { sessionSignal, type WorkSession } from "@/features/navigation/public/workIndex";
 import { sessionDisplayTitle } from "@/features/agent/public/session";
@@ -11,7 +11,7 @@ interface Props {
   session: WorkSession;
   detail?: string;
   note?: string;
-  active: boolean;
+  active: NavRowProps["active"];
   indented?: boolean;
   onSelect: (id: string) => void;
 }

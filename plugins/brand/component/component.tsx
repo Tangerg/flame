@@ -7,10 +7,10 @@ import {
 } from "@flame/component-sdk";
 import {
   Disclosure,
-  DocumentBody,
   ImageGrid,
   ColorSample,
   PanelSection,
+  Prose,
 } from "@flame/ui";
 import { en } from "./locales/en";
 import { zh } from "./locales/zh";
@@ -86,13 +86,13 @@ export function Brand({ context, locale }: PluginComponentProps) {
           }}
         />
       </PanelSection>
-      <Disclosure summary={t("guidelines.title")} style={{ maxWidth: "42rem" }}>
-        <DocumentBody>
+      <Disclosure summary={t("guidelines.title")}>
+        <Prose scale="record">
           <ul>
             <li>{t("guidelines.shape")}</li>
             <li>{t("guidelines.color")}</li>
           </ul>
-        </DocumentBody>
+        </Prose>
       </Disclosure>
     </>
   );

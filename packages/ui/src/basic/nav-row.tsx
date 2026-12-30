@@ -29,9 +29,11 @@ import {
   leading,
   motion,
   radius,
+  room,
   space,
   surface,
   type,
+  weight,
 } from "../tokens.stylex";
 import { useClampedText } from "./text-clipping";
 import { Tooltip, type TooltipActions } from "./tooltip";
@@ -44,7 +46,7 @@ const rowStyles = stylex.create({
     alignItems: "center",
     justifyContent: "flex-start",
     borderRadius: radius.row,
-    fontWeight: "var(--row-weight, var(--fw-regular))",
+    fontWeight: weight.regular,
     height: "auto",
     minHeight: "max(var(--density-row-height), var(--control-target-min))",
     gap: "var(--density-row-gap)",
@@ -53,7 +55,7 @@ const rowStyles = stylex.create({
     textAlign: "start",
 
     color: {
-      default: `var(--row-ink, ${color.foreground})`,
+      default: room.rowInk,
       ":hover:not(:disabled, [aria-disabled=true], [data-disabled])":
         color.foreground,
       ":is([data-active])": color.foreground,
@@ -65,7 +67,7 @@ const rowStyles = stylex.create({
       ":is([data-active])": color.foreground,
     },
     backgroundColor: {
-      default: "var(--row-fill, transparent)",
+      default: room.rowFill,
       ":hover:not(:disabled, [aria-disabled=true], [data-disabled])":
         surface.navHover,
       ":focus-visible": surface.navHover,
@@ -79,7 +81,7 @@ const rowStyles = stylex.create({
   },
   tracked: {
     backgroundColor: {
-      default: "var(--row-fill, transparent)",
+      default: room.rowFill,
       ":not([data-active]):has(> [data-slot=item-highlight])": "transparent",
       ":hover:not(:disabled, [aria-disabled=true], [data-disabled])":
         "transparent",
@@ -108,6 +110,11 @@ const rowStyles = stylex.create({
     },
   },
   failed: { "--row-glyph-ink": color.dangerSoftForeground },
+  repeated: {
+    "--row-glyph-ink": color.foreground,
+    color: color.foreground,
+    fontWeight: weight.medium,
+  },
   fade: {
     transitionProperty: "opacity",
     transitionDuration: motion.fast,
@@ -201,7 +208,11 @@ export type NavRowProps = Omit<
   "children" | "className" | "aria-expanded"
 > & {
   className?: string;
-  active?: boolean;
+  /**
+   * Set where it leads to the open page, and to `repeated` where another row in view does so
+   * too and has the fill.
+   */
+  active?: boolean | "repeated";
   note?: string;
   detail?: ReactNode;
   trailing?: ReactNode;
@@ -367,6 +378,7 @@ export function NavRow({
     indent === "nested" && rowStyles.nested,
     tone === "faint" && rowStyles.faint,
     tone === "failed" && rowStyles.failed,
+    active === "repeated" && rowStyles.repeated,
     track ? rowStyles.tracked : null,
     !wrapped && actionVisibility.host,
   );
@@ -381,7 +393,7 @@ export function NavRow({
           : props["aria-describedby"]
       }
       type={buttonType}
-      data-active={active ? "" : undefined}
+      data-active={active === true ? "" : undefined}
       onPointerEnter={(event) => {
         props.onPointerEnter?.(event);
         track?.onPointerEnter();

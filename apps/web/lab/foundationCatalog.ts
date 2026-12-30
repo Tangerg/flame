@@ -1464,6 +1464,20 @@ const components: readonly Omit<ComponentStory, "kind">[] = [
     load: () => import("./foundationFiles").then((module) => ({ default: module.FilePathExample })),
   },
   {
+    id: "file-reference",
+    title: { en: "FileReference", "zh-CN": "正文里的文件" },
+    summary: {
+      en: "Opens a file from the text that names it. Its words can still be selected.",
+      "zh-CN": "在正文里点开提到的文件，文字仍然可以选中。",
+    },
+    group: groups.files,
+    source: "packages/ui/src/basic/file-reference.tsx",
+    fit: "column",
+    variants: [views.plain],
+    load: () =>
+      import("./foundationFiles").then((module) => ({ default: module.FileReferenceExample })),
+  },
+  {
     id: "file-result",
     title: { en: "FileResult", "zh-CN": "文件结果" },
     summary: {
@@ -2857,13 +2871,13 @@ const components: readonly Omit<ComponentStory, "kind">[] = [
     id: "markdown",
     title: { en: "Markdown", "zh-CN": "正文排版" },
     summary: {
-      en: "Read a text that somebody wrote in Markdown, as a page or within a record.",
-      "zh-CN": "阅读用 Markdown 写成的文字，可以是整页，也可以是一条记录的正文。",
+      en: "Read a text that somebody wrote in Markdown, as a page, a message or a record.",
+      "zh-CN": "阅读用 Markdown 写成的文字，可以是整页、一条消息，也可以是一条记录。",
     },
     group: groups.reading,
     source: "packages/ui/src/advanced/markdown.tsx",
     fit: "reading",
-    variants: [views.document, views.record],
+    variants: [views.document, views.reply, views.record],
     load: () =>
       import("./foundationReading").then((module) => ({ default: module.MarkdownExample })),
   },

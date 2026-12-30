@@ -28,9 +28,8 @@ import { useWorkspaceFileSearch } from "@/features/workspace/public/queries";
 import { labelText, useT, type Label } from "@/lib/i18n/index";
 
 const styles = stylex.create({
-  menuAnchor: {
-    visibility: { default: "hidden", ':has(> [data-slot="suggestion-popup"])': "visible" },
-  },
+  // Lexical places an anchor of its own, which stays out of the way until it holds the options.
+  menuAnchor: { visibility: { default: "hidden", ':has([role="option"])': "visible" } },
 });
 
 // More are asked for than are shown, so a longer query narrows them before it is answered.
@@ -159,7 +158,6 @@ export function DraftSuggestions({ commands }: { commands: readonly SlashCommand
     return (
       <SuggestionPopup
         owner={owner}
-        frame={owner.closest('[data-slot="composer-root"]')}
         listbox={anchor.current}
         label={t(kind === "file" ? "composer.mention.heading" : "composer.slash.heading")}
         tokenLength={1 + matchingString.length}

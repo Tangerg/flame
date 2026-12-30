@@ -2,7 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { clsx } from "clsx";
 import { use, type ComponentPropsWithRef } from "react";
 import { CARD_SURFACE } from "../control-surface";
-import { bequeathFocus } from "../focus";
+import { bequeathFocus } from "./record-focus";
 import { useSharedRef } from "../shared-ref";
 import { DetailContext, SurfaceContext } from "../surface-context";
 import { layout, radius, rowInset } from "../tokens.stylex";

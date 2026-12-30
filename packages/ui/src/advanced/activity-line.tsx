@@ -52,12 +52,24 @@ export const activityLine = stylex.create({
         "@media (forced-colors: active)": "Highlight",
       },
       opacity: {
-        default: "var(--activity-focus, 0)",
+        default: 0,
         ":is([data-slot='activity-trigger']:focus-visible > *)": 1,
       },
     },
   },
 });
+
+const TRIGGER = '[data-slot="activity-trigger"]';
+
+/** The line of the first activity in an element, where the focus goes. */
+export function activityTrigger(element: Element): HTMLElement | null {
+  return element.querySelector<HTMLElement>(TRIGGER);
+}
+
+/** Whether an activity in an element shows what it came to. */
+export function hasOpenActivity(element: Element): boolean {
+  return element.querySelector(`${TRIGGER}[aria-expanded="true"]`) !== null;
+}
 
 const passing = stylex.keyframes({
   from: { backgroundPosition: "150% 0" },

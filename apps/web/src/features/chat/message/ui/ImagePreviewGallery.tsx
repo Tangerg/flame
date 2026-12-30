@@ -5,7 +5,7 @@ import { useT } from "@/lib/i18n/index";
 import { imageGalleryLabels } from "@/ui/imageLabels";
 import { useCommandAction } from "@/features/command/public/commandAction";
 import { useMessageSave } from "@/features/chat/public/messageSave";
-import { MESSAGE_CONTENT_SELECTOR } from "./messageContent";
+import { MARKDOWN_SELECTOR, MESSAGE_CONTENT_SELECTOR } from "./messageContent";
 
 const PREVIEW_TRIGGER_ATTR = "data-message-image-preview-trigger";
 
@@ -38,23 +38,16 @@ function numericAttribute(image: HTMLImageElement, name: "width" | "height") {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
 }
 
-function galleryRoot(trigger: HTMLButtonElement) {
-  return trigger.closest(MESSAGE_CONTENT_SELECTOR) ?? trigger.closest(".md");
-}
-
 function collectGallery(trigger: HTMLButtonElement, fallback: ImageSource): GalleryState {
-  const root = galleryRoot(trigger);
+  const scope = trigger.closest(MESSAGE_CONTENT_SELECTOR)
+    ? MESSAGE_CONTENT_SELECTOR
+    : MARKDOWN_SELECTOR;
+  const root = trigger.closest(scope);
   if (!root) return { items: [fallback], index: 0 };
 
-  const messageRoot = root.matches(MESSAGE_CONTENT_SELECTOR) ? root : null;
-  const markdownRoot = messageRoot ? null : root;
-  const triggers = Array.from(
-    root.querySelectorAll<HTMLButtonElement>(`button[${PREVIEW_TRIGGER_ATTR}="true"]`),
-  ).filter((candidate) =>
-    messageRoot
-      ? candidate.closest(MESSAGE_CONTENT_SELECTOR) === messageRoot
-      : candidate.closest(".md") === markdownRoot,
-  );
+  const triggers = [
+    ...root.querySelectorAll<HTMLButtonElement>(`button[${PREVIEW_TRIGGER_ATTR}="true"]`),
+  ].filter((candidate) => candidate.closest(scope) === root);
 
   const items: ImageSource[] = [];
   let index = 0;

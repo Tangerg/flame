@@ -2,7 +2,8 @@ import { useState, type ReactNode, type RefObject } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { Button, type ButtonProps } from "../basic/button";
 import { DialogPresence } from "../dialog-presence";
-import { useDialogButtonFocus, useFocusReturn } from "../focus";
+import { useDialogButtonFocus } from "../focus";
+import { useFocusReturn } from "../basic/record-focus";
 import { AlertDialog, type ModalContainerProps } from "../basic/modal";
 import { color } from "../tokens.stylex";
 

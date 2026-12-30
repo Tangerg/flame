@@ -1,0 +1,595 @@
+@layer base {
+  :where([data-prose])
+    :where(p, li, h1, h2, h3, h4, h5, h6, th, td, figcaption):not(
+      :where(.sr-only, :is(button, summary, [role="button"], .sr-only) *)
+    ) {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+}
+
+:where([data-prose]) {
+  --prose-space: calc(var(--fs-prose) / 4);
+  --prose-measure: 40em;
+  overflow-wrap: anywhere;
+  font-variant-numeric: normal;
+  line-height: var(--leading-prose);
+  text-wrap: pretty;
+}
+:where([data-prose][data-han]) {
+  --prose-measure: none;
+}
+/* A text within a record keeps to the size of the record. */
+:where([data-prose="record"]) {
+  --fs-prose: var(--fs-ui-md);
+  --leading-prose: var(--leading-body);
+}
+/* A message is short and one of many, so its lines, paragraphs and titles stand closer. */
+:where([data-prose="message"]) {
+  --leading-prose: var(--leading-relaxed);
+}
+:where([data-prose="message"][data-han]) {
+  --leading-prose: var(--leading-relaxed-han);
+}
+/* Han lines break between any two characters; evening them out only pulls the edge in. */
+:where([data-prose][data-han], [data-prose][data-han] :is(p, li, blockquote)) {
+  font-family: var(--font-reading-han);
+  text-wrap: wrap;
+}
+/* A full line keeps its break while the text after it arrives. */
+:where([data-prose="message"], [data-prose="message"] :is(p, li, blockquote)) {
+  text-wrap: stable;
+}
+[data-trim="end"] {
+  margin-inline-end: -0.5em;
+}
+[data-trim="start"] {
+  margin-inline-start: -0.5em;
+}
+/* Traditional Chinese centres its marks, so there is no blank half to close. */
+:where(:lang(zh-TW)) [data-trim] {
+  margin-inline: 0;
+}
+[data-keep] {
+  white-space: nowrap;
+}
+:where([data-prose]) :where(p) {
+  margin: 0;
+  font-size: inherit;
+  line-height: var(--leading-prose);
+  color: inherit;
+  letter-spacing: inherit;
+}
+:where([data-prose], [data-prose] details) > :where(* + *) {
+  margin-block-start: calc(var(--prose-space) * 4);
+}
+:where([data-prose]) :where(h1, h2, h3, h4, h5, h6) {
+  font-weight: var(--fw-semibold);
+  letter-spacing: normal;
+  color: var(--foreground);
+  margin: calc(var(--prose-space) * 8) 0 calc(var(--prose-space) * 2);
+  text-wrap: balance;
+  line-height: 1.3;
+}
+:where([data-prose], [data-prose] details)
+  > :where(:is(h1, h2, h3, h4, h5, h6) + *) {
+  margin-block-start: 0;
+}
+:where([data-prose])
+  :where(h1:not([data-prose-level]), [data-prose-level="1"]) {
+  margin-block-start: calc(var(--prose-space) * 9);
+  margin-block-end: calc(var(--prose-space) * 3);
+  font-size: round(calc(var(--fs-prose) * 1.5), 1px);
+}
+:where([data-prose])
+  :where(h2:not([data-prose-level]), [data-prose-level="2"]) {
+  font-size: round(calc(var(--fs-prose) * 1.25), 1px);
+}
+:where([data-prose])
+  :where(h3:not([data-prose-level]), [data-prose-level="3"]) {
+  margin-block-start: calc(var(--prose-space) * 7);
+  font-size: round(calc(var(--fs-prose) * 1.125), 1px);
+}
+:where([data-prose])
+  :where(h4:not([data-prose-level]), [data-prose-level="4"]) {
+  margin-block-start: calc(var(--prose-space) * 6);
+  margin-block-end: calc(var(--prose-space) * 2);
+  font-size: var(--fs-prose);
+}
+:where([data-prose])
+  :where(
+    h5:not([data-prose-level]),
+    h6:not([data-prose-level]),
+    [data-prose-level="5"],
+    [data-prose-level="6"]
+  ) {
+  margin: calc(var(--prose-space) * 5) 0 calc(var(--prose-space) * 2);
+  font-size: var(--fs-prose);
+  font-weight: var(--fw-medium);
+}
+:where([data-prose])
+  :where(h6:not([data-prose-level]), [data-prose-level="6"]) {
+  color: var(--muted);
+}
+/* There its titles stay below that of the record. */
+:where([data-prose="record"])
+  :where([data-prose-level="1"], [data-prose-level="2"]) {
+  margin-block-start: calc(var(--prose-space) * 6);
+  margin-block-end: calc(var(--prose-space) * 1.5);
+  font-size: round(calc(var(--fs-prose) * 1.125), 1px);
+}
+:where([data-prose="record"])
+  :where(
+    [data-prose-level="3"],
+    [data-prose-level="4"],
+    [data-prose-level="5"],
+    [data-prose-level="6"]
+  ) {
+  margin-block-start: calc(var(--prose-space) * 5);
+  margin-block-end: var(--prose-space);
+  font-size: var(--fs-prose);
+}
+:where([data-prose="message"]) :where([data-prose-level]) {
+  font-size: var(--fs-prose);
+  line-height: var(--leading-snug);
+}
+:where([data-prose="message"]) :where([data-prose-level="1"]) {
+  font-size: round(calc(var(--fs-prose) * 1.25), 1px);
+}
+:where([data-prose="message"]) :where([data-prose-level="2"]) {
+  font-size: round(calc(var(--fs-prose) * 1.125), 1px);
+}
+[data-prose="message"] > [data-prose-level]:where(:not(:first-child)) {
+  margin-block-start: calc(var(--prose-space) * 6);
+}
+[data-prose="message"]
+  > :where([data-prose-level="1"], [data-prose-level="2"]):not(:first-child) {
+  margin-block-start: calc(var(--prose-space) * 7);
+}
+[data-prose="message"] > [data-prose-level] + [data-prose-level] {
+  margin-block-start: 0;
+}
+:where([data-prose]) :where([data-literal]) {
+  white-space: pre-wrap;
+}
+:where([data-prose]) :where(summary) {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--spacing) * 2);
+  width: fit-content;
+  max-width: 100%;
+  border-radius: var(--shape-2xs);
+  font-weight: var(--fw-medium);
+  list-style: none;
+  cursor: var(--cursor-interactive);
+}
+:where([data-prose]) :where(summary)::-webkit-details-marker {
+  display: none;
+}
+:where([data-prose]) :where(summary) > :where(svg) {
+  flex-shrink: 0;
+  color: var(--muted);
+  transition: rotate var(--dur-color) var(--ease-state);
+}
+:where([data-prose]) :where(details[open] > summary) > :where(svg) {
+  rotate: -180deg;
+}
+:where([data-prose]) :where(details:not(:last-child)) {
+  margin-block-end: calc(var(--prose-space) * 4);
+}
+:where([data-prose]) :where(dt) {
+  font-weight: var(--fw-medium);
+}
+:where([data-prose]) :where(dd) {
+  margin: 0 0 calc(var(--prose-space) * 2);
+  padding-inline-start: calc(var(--fs-prose) * 1.625);
+}
+:where([data-prose]) :where(ul, ol) {
+  margin: 0;
+  padding-inline-start: calc(var(--fs-prose) * 1.625);
+  list-style-position: outside;
+  font-size: inherit;
+  line-height: var(--leading-prose);
+  color: inherit;
+}
+:where([data-prose]) :where(ul) {
+  list-style-type: disc;
+}
+:where([data-prose]) :where(ol) {
+  list-style-type: decimal;
+}
+:where([data-prose], [data-prose] details) > :where(p + :is(ul, ol)) {
+  margin-block-start: calc(var(--prose-space) * 2);
+}
+:where([data-prose], [data-prose] details)
+  > :where(:is(ul, ol):not(:last-child)) {
+  margin-block-end: calc(var(--prose-space) * 4);
+}
+:where([data-prose]) :where(ul ul) {
+  list-style-type: circle;
+}
+:where([data-prose]) :where(ul ul ul) {
+  list-style-type: square;
+}
+:where([data-prose]) :where(li) {
+  margin: 0;
+  padding-inline-start: calc(var(--prose-space) / 2);
+}
+:where([data-prose]) :where(li + li) {
+  margin-block-start: calc(var(--prose-space) * 1.5);
+}
+:where([data-prose]) :where(li:has(> p) + li) {
+  margin-block-start: calc(var(--prose-space) * 2);
+}
+:where([data-prose]) :where(li)::marker {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+:where([data-prose]) :where(ul > li)::marker {
+  font-size: 0.875em;
+}
+:where([data-prose]) :where(li > p) {
+  margin: 0;
+}
+:where([data-prose]) :where(li > p + p) {
+  margin-block-start: calc(var(--prose-space) * 4);
+}
+:where([data-prose="message"]) :where(li > p + p),
+:where([data-prose="message"]) > :where(p + p) {
+  margin-block-start: calc(var(--prose-space) * 3);
+}
+:where([data-prose]) :where(li > :is(ul, ol)) {
+  margin-block-start: var(--prose-space);
+  margin-block-end: 0;
+}
+:where([data-prose]) :where(li > p + :is(ul, ol), li > :is(ul, ol) + p) {
+  margin-block-start: calc(var(--prose-space) * 2);
+}
+:where([data-prose])
+  :where(ul.contains-task-list:not(:has(> li:not(.task-list-item)))) {
+  padding-inline-start: 0;
+}
+:where([data-prose]) :where(ul > li.task-list-item) {
+  list-style-type: none;
+}
+.task-list-item {
+  --task-label-inset: 1.5em;
+  position: relative;
+  padding-inline-start: var(--task-label-inset);
+}
+:where([data-prose])
+  :where(ul:has(> li:not(.task-list-item)) > .task-list-item) {
+  /* Hang the checkbox in the bullet gutter so sibling text shares one edge. */
+  margin-inline-start: calc(var(--prose-space) / 2 - var(--task-label-inset));
+}
+:where([data-prose]) :where(blockquote) {
+  position: relative;
+  margin: calc(var(--prose-space) * 4) 0;
+  padding-inline-start: calc(var(--prose-space) * 4);
+  border: 0;
+  color: var(--foreground-soft);
+  line-height: var(--leading-prose);
+  background: transparent;
+}
+:where([data-prose]) :where(blockquote > p) {
+  margin: 0;
+  line-height: inherit;
+}
+:where([data-prose])
+  :where(
+    blockquote > p + p,
+    blockquote > p + :is(ul, ol),
+    blockquote > :is(ul, ol) + p
+  ) {
+  margin-block-start: calc(var(--prose-space) * 2);
+}
+:where([data-prose]) :where(blockquote > :first-child) {
+  margin-block-start: 0;
+}
+:where([data-prose]) :where(blockquote > :last-child) {
+  margin-block-end: 0;
+}
+:where([data-prose]) :where(blockquote)::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 2px;
+  border-radius: var(--shape-2xs);
+  background: var(--border-strong);
+}
+[data-slot="callout"] {
+  --callout-ink: var(--accent-soft-foreground);
+  margin-block: calc(var(--prose-space) * 5);
+}
+[data-callout="tip"] {
+  --callout-ink: var(--success-soft-foreground);
+}
+[data-callout="important"] {
+  --callout-ink: var(--accent-soft-foreground);
+}
+[data-callout="warning"] {
+  --callout-ink: var(--warning-soft-foreground);
+}
+[data-callout="caution"] {
+  --callout-ink: var(--danger-soft-foreground);
+}
+[data-slot="callout-title"] {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--spacing) * 2);
+  margin: 0 0 var(--prose-space);
+  color: var(--callout-ink);
+  font-size: var(--fs-ui-sm);
+  font-weight: var(--fw-semibold);
+  line-height: var(--leading-snug);
+}
+[data-slot="callout"] > :not([data-slot="callout-title"]) {
+  margin-block: 0;
+}
+[data-slot="callout"] > :not([data-slot="callout-title"]) + * {
+  margin-block-start: calc(var(--prose-space) * 2);
+}
+[data-slot="callout"] li::marker {
+  color: var(--callout-ink);
+}
+:where([data-prose]) :where(a[href], [data-slot="file-reference"]) {
+  color: color-mix(
+    in oklab,
+    var(--accent-soft-foreground) 25%,
+    var(--foreground)
+  );
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, currentColor 40%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+  transition:
+    color var(--dur-color) var(--ease-state),
+    text-decoration-color var(--dur-color) var(--ease-state);
+}
+:where([data-prose]) :where([data-slot="file-reference"]:not([data-authored])) {
+  color: var(--muted);
+  text-decoration-color: transparent;
+}
+/* A line may end before a picture in the text and after it. The mark of a reference
+   is out of the text, and a space without a size ties its room to the name. */
+:where([data-slot="file-reference-icon"]) {
+  position: relative;
+  padding-inline: 1em 0.25em;
+}
+:where([data-slot="file-reference-icon"])::before {
+  content: "\00a0";
+  font-size: 0;
+}
+:where([data-slot="file-reference-icon"]) > svg {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  margin-block: auto;
+  inline-size: 1em;
+  block-size: 1em;
+}
+:where([data-slot="file-reference-name"]) {
+  color: var(--foreground);
+  font-weight: var(--fw-medium);
+  transition: color var(--dur-color) var(--ease-state);
+}
+:where([data-prose])
+  :where(a[href], [data-slot="file-reference"]):focus-visible,
+:where([data-slot="file-reference"]):focus-visible
+  [data-slot="file-reference-name"] {
+  color: var(--accent-strong);
+  text-decoration-color: currentColor;
+}
+@media (hover: hover) {
+  :where([data-prose])
+    :where(a[href]:hover, [data-slot="file-reference"]:hover),
+  :where([data-slot="file-reference"]:hover) [data-slot="file-reference-name"] {
+    color: var(--accent-strong);
+    text-decoration-color: currentColor;
+  }
+}
+:where([data-prose]) :where([data-footnotes]) {
+  margin-block-start: calc(var(--prose-space) * 8);
+  color: var(--muted);
+  font-size: var(--fs-ui-sm);
+}
+:where([data-prose]) :where([data-footnotes] > ol) {
+  margin-block: 0;
+}
+:where([data-prose]) :where([data-footnote-ref], [data-footnote-backref]) {
+  font-variant-numeric: tabular-nums;
+}
+:where([data-prose]) :where([data-footnote-ref]) {
+  text-decoration: none;
+  scroll-margin-block-start: calc(var(--prose-space) * 4);
+}
+:where([data-prose]) :where([data-footnote-backref]) {
+  white-space: nowrap;
+  text-decoration: none;
+}
+:where([data-prose]) :where(hr) {
+  clear: both;
+  border: 0;
+  border-block-start: 1px solid var(--separator);
+  margin: calc(var(--prose-space) * 8) 0;
+}
+[data-prose] hr + * {
+  margin-block-start: 0;
+}
+:where([data-prose="message"]) > :where(hr) {
+  margin-block: calc(var(--prose-space) * 6);
+}
+/* The title after a break already opens a section. */
+[data-prose="message"] > hr:has(+ [data-prose-level]) {
+  display: none;
+}
+:where([data-prose]) :where(strong, b) {
+  color: var(--foreground-bright);
+  font-weight: var(--fw-semibold);
+}
+:where([data-prose]) :where(em, i) {
+  font-style: italic;
+}
+/* Han has no italic; a slanted copy reads as a rendering fault. */
+:where([data-prose][data-han]) :where(em, i) {
+  font-synthesis-style: none;
+}
+:where([data-prose][data-han]) :where(p, li, td) > :where(em, i) {
+  font-weight: var(--fw-medium);
+}
+[data-prose] > :first-child {
+  margin-block-start: 0;
+}
+[data-prose] > :last-child {
+  margin-block-end: 0;
+}
+:where([data-prose]) :where(p, ul, ol, blockquote) {
+  max-inline-size: var(--prose-measure);
+  margin-inline-end: auto;
+}
+:where([data-prose]) :where(sup, sub) {
+  line-height: 0;
+}
+:where(
+  [data-slot="inline-code"],
+  [data-slot="file-reference"]:not([data-authored])
+) {
+  font-family: var(--font-mono);
+  font-size: 0.875em;
+  letter-spacing: 0;
+  font-variant-ligatures: none;
+}
+:where([data-slot="inline-code"]) > [data-slot="file-reference"] {
+  font-size: inherit;
+}
+:where([data-slot="file-reference"]) {
+  -webkit-user-select: text;
+  user-select: text;
+  cursor: var(--cursor-interactive);
+}
+:where([data-slot="inline-code"]) {
+  display: inline;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  padding: 0.125em 0.325em;
+  border-radius: var(--shape-2xs);
+  background: color-mix(in oklab, var(--foreground) 6%, transparent);
+  color: var(--foreground);
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+/* Chrome never breaks a line between CJK punctuation and an isolate. Only text that
+   runs the other way needs one. */
+:where(:dir(ltr) > [data-slot="inline-code"]) {
+  unicode-bidi: normal;
+}
+:where([data-prose])
+  :where(a[href], [data-slot="file-reference"][data-authored])
+  :where(strong, b, code:not(pre > code)) {
+  color: inherit;
+}
+:where([data-slot="prose-table"]) {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: auto;
+  font-size: var(--fs-prose);
+  line-height: var(--leading-prose);
+  text-align: start;
+}
+/* Cell text keeps the prose edges; row fills reach past them. */
+:where([data-prose], [data-prose] details)
+  > :where(:has(> [data-slot="prose-table"])) {
+  --cell-inset: calc(var(--fs-prose) * 0.75);
+  margin-inline: calc(-1 * var(--cell-inset));
+}
+:where([data-slot="prose-table"]) :is(th, td) {
+  padding-inline: var(--cell-inset, calc(var(--fs-prose) * 0.75));
+  text-align: start;
+  vertical-align: top;
+  white-space: normal;
+}
+:where([data-slot="prose-table"]) th {
+  color: var(--muted);
+  font-weight: var(--fw-semibold);
+  overflow-wrap: normal;
+}
+/* Short tables have no stripes to connect the columns across a wide page. */
+:where([data-slot="prose-table"]):not(:has(> tbody > tr:nth-child(3)))
+  > thead
+  > tr:last-child
+  > th {
+  border-block-end: 1px solid var(--border);
+}
+:where([data-slot="prose-table"]) th:not([scope="row"]) {
+  padding-block: calc(var(--fs-prose) * 0.375) calc(var(--fs-prose) * 0.5);
+  vertical-align: bottom;
+}
+:where([data-slot="prose-table"]) :is(th[scope="row"], td) {
+  padding-block: calc(var(--fs-prose) * 0.625);
+}
+:where([data-slot="prose-table"]) td {
+  overflow-wrap: break-word;
+}
+:where([data-slot="prose-table"]) [data-numeric] {
+  min-width: calc(3ch + var(--spacing) * 6);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+/* Keep the cell's reading direction while aligning it with its column. */
+:where([data-slot="prose-table"]:dir(ltr)) > tbody > tr > td:dir(rtl) {
+  text-align: left;
+}
+:where([data-slot="prose-table"]:dir(rtl)) > tbody > tr > td:dir(ltr) {
+  text-align: right;
+}
+@container (max-width: 600px) {
+  :where([data-prose], [data-prose] details)
+    > :where(:has(> [data-slot="prose-table"])) {
+    --cell-inset: calc(var(--fs-prose) / 2);
+    /* Leave three em for short headings and measurements beside a long column. */
+    & th:not([scope="row"]) {
+      min-inline-size: 4em;
+    }
+  }
+}
+:where([data-slot="prose-table"]) td code {
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+:where([data-slot="prose-table"]) :is(th, td) > code {
+  padding: 0;
+  background: transparent;
+  color: inherit;
+}
+
+:where([data-slot="prose-table"]) tbody > tr {
+  > :first-child {
+    border-start-start-radius: var(--shape-sm);
+    border-end-start-radius: var(--shape-sm);
+  }
+  > :last-child {
+    border-start-end-radius: var(--shape-sm);
+    border-end-end-radius: var(--shape-sm);
+  }
+  /* One or two shaded rows read as a selection, not as a reading aid. */
+  :where(tbody:has(> tr:nth-child(3))) > &:nth-child(odd) > :is(th, td) {
+    --table-row-fill: var(--default-soft);
+    background-color: var(--table-row-fill);
+  }
+  @media (hover: hover) {
+    &:hover > :is(th, td) {
+      --table-row-fill: var(--default);
+      background-color: var(--table-row-fill);
+    }
+  }
+}
+@media (forced-colors: active) {
+  :where([data-slot="prose-table"])
+    :is(thead > tr, tbody > tr:not(:last-child))
+    > :is(th, td) {
+    border-radius: 0;
+    border-block-end: 1px solid CanvasText;
+  }
+}

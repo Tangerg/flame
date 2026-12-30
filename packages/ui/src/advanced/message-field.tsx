@@ -77,7 +77,6 @@ export function MessageField({
   const isReady = !stop && !isHeld && !isPending && value.trim() !== "";
   return (
     <div
-      data-slot="message-field"
       onMouseDown={(event) => {
         if (event.target !== event.currentTarget) return;
         event.preventDefault();
@@ -87,6 +86,7 @@ export function MessageField({
     >
       <DraftInput
         ref={field}
+        inline
         label={label}
         placeholder={placeholder}
         value={value}

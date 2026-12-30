@@ -106,6 +106,7 @@ export const weight = stylex.defineVars({
 export const leading = stylex.defineVars({
   body: "var(--leading-body)",
   relaxed: "var(--leading-relaxed)",
+  relaxedHan: "var(--leading-relaxed-han)",
   prose: "var(--leading-prose)",
   snug: "var(--leading-snug)",
   tight: "var(--leading-tight)",
@@ -128,6 +129,26 @@ export const fontSize = stylex.defineVars({
 export const edge = stylex.defineVars({
   control: "var(--control-edge-width)",
   focusInset: "var(--focus-inset-edge)",
+});
+
+/** What a text gives to a figure that stands in it. */
+export const prose = stylex.defineConsts({
+  // The step of its rhythm, a quarter of the size of its type.
+  step: "var(--prose-space)",
+});
+
+/** What a place gives to the parts in it. */
+export const room = stylex.defineVars({
+  // How wide a table may get that does not fit the text around it.
+  table: "0px",
+  // How high source may get before it scrolls, and what it stands on.
+  source: "min(24rem, 60dvh)",
+  sourceFace: "var(--color-canvas)",
+  // Where the bar between two panes stands, measured from their edge.
+  paneGrip: "0px",
+  // The rows of a navigation at rest.
+  rowInk: "var(--foreground)",
+  rowFill: "transparent",
 });
 
 export const corner = stylex.create({
@@ -224,6 +245,8 @@ export const layout = stylex.defineConsts({
   // Where text starts in a panel without gutters, in line with the panels that have them.
   edgeGutter: "calc(var(--layout-compact-gutter) + var(--focus-inset-edge))",
   contentGap: "var(--layout-content-gap)",
+  // How far what scrolls out of a reading list fades.
+  readingFade: "var(--layout-reading-fade)",
   labelGap: "var(--layout-label-gap)",
   rowPadding: "var(--layout-row-padding)",
   sectionGap: "var(--layout-section-gap)",

@@ -49,6 +49,7 @@ export const foundationViews = {
   short: { id: "short", title: { en: "Short source", "zh-CN": "短源码" } },
   long: { id: "long", title: { en: "Long source", "zh-CN": "长源码" } },
   document: { id: "document", title: { en: "Page to read", "zh-CN": "整页阅读" } },
+  reply: { id: "reply", title: { en: "In a message", "zh-CN": "消息正文" } },
   record: { id: "record", title: { en: "In a record", "zh-CN": "记录正文" } },
   note: { id: "note", title: { en: "Note", "zh-CN": "备注" } },
   tip: { id: "tip", title: { en: "Tip", "zh-CN": "提示" } },

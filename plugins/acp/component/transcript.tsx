@@ -77,7 +77,7 @@ export const TranscriptEntry = memo(function TranscriptEntry({
     case "agent":
       return (
         <>
-          <Markdown size="sm">{text}</Markdown>
+          <Markdown>{text}</Markdown>
           {cut}
         </>
       );
@@ -89,7 +89,7 @@ export const TranscriptEntry = memo(function TranscriptEntry({
           label={t(isCurrent ? "talk.thinking" : "talk.thought")}
           detail={isCurrent ? undefined : gistOf(text)}
         >
-          <Markdown size="sm">{text}</Markdown>
+          <Markdown>{text}</Markdown>
           {cut}
         </ActivityLine>
       );

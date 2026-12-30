@@ -41,17 +41,9 @@ import {
   useRuntimeServiceStatus,
   type RuntimeServicePhase,
 } from "@/features/connection/public/serviceStatus";
-import { layout, space } from "@flame/ui/tokens.stylex";
+import { layout } from "@flame/ui/tokens.stylex";
 const cp = stylex.create({
   form: { display: "grid", gap: layout.fieldGap, minWidth: 0 },
-  details: {
-    minWidth: "min(16rem, var(--available-width))",
-    maxWidth: "min(28rem, var(--available-width))",
-    maxHeight: "var(--available-height)",
-    overflowY: "auto",
-    paddingInline: space.s3,
-    paddingBlock: space.s2_5,
-  },
 });
 
 const DOT_STATE: Record<RuntimeServicePhase, StatusDotState> = {
@@ -133,11 +125,7 @@ function RuntimeServiceStatus({
             <Button type="button" variant="ghost" size="sm">
               {detailsLabel}
             </Button>
-            <Popover.Content
-              placement="bottom end"
-              aria-label={detailsLabel}
-              className={stylex.props(cp.details).className}
-            >
+            <Popover.Content placement="bottom end" aria-label={detailsLabel}>
               <Popover.Dialog>
                 <Facts layout="rows" values={facts} />
               </Popover.Dialog>

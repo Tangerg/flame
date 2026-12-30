@@ -1,5 +1,11 @@
 import * as stylex from "@stylexjs/stylex";
-import { isConcealed, readingViewport, TranscriptLoading } from "@flame/ui";
+import {
+  coverReadingEnd,
+  isConcealed,
+  ReadingSurface,
+  readingViewport,
+  TranscriptLoading,
+} from "@flame/ui";
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useActiveTranscript, useEarlierHistoryCursor } from "@/features/agent/public/conversation";
 import {
@@ -24,7 +30,6 @@ import { FloatingComposer } from "@/features/shell/workbench/panel/FloatingCompo
 import { MessageStream } from "@/features/shell/workbench/panel/MessageStream";
 import { SessionWelcome } from "@/features/shell/workbench/panel/SessionWelcome";
 import {
-  TranscriptReadingSurface,
   readingColumn,
   revealTranscriptRunOutcome,
   useRevealTranscriptSource,
@@ -199,14 +204,14 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
     const overlay = composerOverlayRef.current;
     if (!layout || !overlay) return;
     const jump = reader?.atEnd === false ? jumpRef.current : null;
-    const edges = readingViewport(reader?.list);
+    const viewport = readingViewport(reader?.list);
 
     // Read the frame before setting any of its insets.
     const layoutRect = layout.getBoundingClientRect();
     const footerHeight = composerFooter?.getBoundingClientRect().height;
     const overlayRect = overlay.getBoundingClientRect();
     const jumpRect = jump?.getBoundingClientRect();
-    const edgesBottom = jumpRect && edges?.getBoundingClientRect().bottom;
+    const viewportBottom = jumpRect && viewport?.getBoundingClientRect().bottom;
     const viewportHeight = document.documentElement.clientHeight;
     // Native hidden reflow can clamp scrolling before cleanup; retain this published frame.
     // Only the composer reads these, and an inherited property set on the pane would
@@ -214,10 +219,10 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
     overlay.style.setProperty("--composer-frame-height", `${layoutRect.height}px`);
     if (footerHeight !== undefined)
       overlay.style.setProperty("--composer-footer-height", `${footerHeight}px`);
-    if (edges) {
-      const overlap =
-        jumpRect && edgesBottom !== undefined ? Math.max(0, edgesBottom - jumpRect.top) : 0;
-      edges.style.setProperty("--reading-end-overlap", `${overlap}px`);
+    if (viewport) {
+      const covered =
+        jumpRect && viewportBottom !== undefined ? Math.max(0, viewportBottom - jumpRect.top) : 0;
+      coverReadingEnd(viewport, covered);
     }
     if (!notificationLayer) return;
     const insets = notificationInsets(
@@ -259,12 +264,11 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
   return (
     <div ref={paneRef} {...stylex.props(sh.paneAnchored, cst.queryable)}>
       <div ref={layoutRef} {...stylex.props(sh.paneAnchored, cst.layoutFrame)}>
-        <TranscriptReadingSurface
-          containerRef={transcriptRef}
+        <ReadingSurface
+          ref={transcriptRef}
           reader={list ?? null}
-          hasSearchAnchor={hasSearchAnchor}
-          visible={visible}
-          fullWidth={fullWidth}
+          widthKey={fullWidth}
+          isHeld={hasSearchAnchor}
           {...stylex.props(sh.paneAnchored, cst.transcriptFrame)}
         >
           <ChatErrorBoundary resetKey={sessionId} label={`session:${sessionId}`}>
@@ -302,7 +306,7 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
             )}
           </ChatErrorBoundary>
           <SessionWelcome shown={welcome} />
-        </TranscriptReadingSurface>
+        </ReadingSurface>
         <FloatingComposer
           overlayRef={composerOverlayRef}
           jump={<AgentJumpToBottom reader={reader} placement="above-composer" dockRef={jumpRef} />}

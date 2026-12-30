@@ -13,5 +13,4 @@ export {
   AgentWorkIndexBody,
   AgentWorkIndexFooter,
   AgentWorkIndexGroupList,
-  AgentWorkIndexSection,
 } from "@/ui/agent/work-index";

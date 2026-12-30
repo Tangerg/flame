@@ -17,6 +17,7 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import { clsx } from "clsx";
+import { room } from "@flame/ui/tokens.stylex";
 import { ContentVisibility } from "@/ui/index";
 import {
   AgentContentCard,
@@ -93,6 +94,8 @@ interface Props {
 
 const styles = stylex.create({
   pathHint: { wordBreak: "normal", overflowWrap: "anywhere" },
+  // The floor between the two islands is the start of the Dock's pane.
+  seam: { [room.paneGrip]: "calc(var(--island-inset, 0px) / 2)" },
   // Cover the sidebar's retained slot while keeping Settings inside the workspace focus scope.
   settingsLayer: {
     position: "fixed",
@@ -350,7 +353,8 @@ export function ChatPanel({ ref }: Props) {
           >
             <PaneSplit
               resizeLabel={t("dock.action.resize")}
-              handleClassName="agent-pane-resizer"
+              handleClassName={clsx("agent-pane-resizer", stylex.props(styles.seam).className)}
+              slide={presentation === "main" && !dockFills ? "none" : "panel"}
               defaultLayout={dockLayout}
               onLayoutCommit={saveDockLayout}
             >

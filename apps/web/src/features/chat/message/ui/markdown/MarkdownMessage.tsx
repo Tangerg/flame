@@ -1,4 +1,5 @@
 import { use, useLayoutEffect, useMemo, useState } from "react";
+import type { ProseProps } from "@flame/ui";
 import { useAppearance } from "@/features/theme/public/appearance";
 import { TranscriptReaders } from "@/features/chat/message/ui/TranscriptReaders";
 import { StreamPacer, useStreamReveal, type StreamUnit } from "@/ui/atoms/stream-reveal";
@@ -24,11 +25,13 @@ function smoothUnit(shown: string): StreamUnit {
 
 export function MarkdownMessage({
   text,
+  scale,
   status,
   itemId,
   assistant,
 }: {
   text: string;
+  scale: ProseProps["scale"];
   status: BlockStatus;
   itemId?: string;
   assistant?: AssistantTextSource;
@@ -74,5 +77,5 @@ export function MarkdownMessage({
     render?.through,
   );
   const pending = streaming || view.text !== text;
-  return <MarkdownBody {...view} pending={pending} render={render} />;
+  return <MarkdownBody {...view} scale={scale} pending={pending} render={render} />;
 }

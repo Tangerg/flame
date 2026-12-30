@@ -62,7 +62,6 @@ import { FIXTURE_DEFAULT_LOCALE, readAppearance } from "./address";
 import { PierreCode } from "@/lib/highlight/PierreCode";
 import "@flame/ui/styles.css";
 import "@/styles/globals.css";
-import "@/styles/markdown.css";
 const definition = Object.values(
   import.meta.glob<{ GenUIBlock: ComponentDefinition<unknown, unknown, SessionComponentContext> }>(
     "../../../plugins/genui/package/io.github.tangerg.flame/components/component.js",

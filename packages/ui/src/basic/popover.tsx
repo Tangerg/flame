@@ -30,7 +30,15 @@ const styles = stylex.create({
       lineHeight: "var(--control-line-height-sm)",
     },
   },
-  dialog: { "@layer components": { padding: space.s4 } },
+  dialog: {
+    "@layer components": {
+      maxWidth: "min(28rem, var(--available-width))",
+      maxHeight: "var(--available-height)",
+      overflowY: "auto",
+      overscrollBehavior: "contain",
+      padding: space.s4,
+    },
+  },
 });
 
 // Long enough to cross the gap between the trigger and its popover.
@@ -137,6 +145,7 @@ function PopoverContent({
   );
 }
 
+/** The body of a popover with something to read or fill in. It scrolls when there is no room. */
 function PopoverDialog({ className, ...props }: ComponentPropsWithRef<"div">) {
   return (
     <div

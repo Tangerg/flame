@@ -531,7 +531,10 @@ async function check() {
   await checkAll([
     ["tooling", () => run("npm", ["run", "test:tooling"])],
     ["boundaries", () => run("node", ["tooling/check-boundaries.mjs"])],
-    ["source imports", () => run("node", ["tooling/check-source-imports.mjs"])],
+    [
+      "source boundaries",
+      () => run("node", ["tooling/check-source-boundaries.mjs"]),
+    ],
     ["generated files", checkGenerated],
     ...(await goMemberChecks(false)),
     ...packages,

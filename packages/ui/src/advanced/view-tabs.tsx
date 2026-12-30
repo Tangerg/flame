@@ -64,6 +64,11 @@ type Selection = {
   onValueChange?(id: string | null): void;
 };
 
+/** The id of the tab that an element stands in. */
+export function closestViewTab(element: Element): string | undefined {
+  return element.closest<HTMLElement>("[data-view-tab]")?.dataset.viewTab;
+}
+
 export interface ViewTabsProps
   extends Selection, Pick<TabsProps, "children" | "className" | "render"> {}
 

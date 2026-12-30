@@ -11,7 +11,6 @@ const styles = stylex.create({
   },
   sections: { display: "flex", flexDirection: "column" },
   group: { display: "flex", flexDirection: "column", gap: "var(--density-navigation-group-gap)" },
-  item: { minWidth: 0, display: { default: "block", ":empty": "none" } },
   footer: {
     display: "flex",
     alignItems: "center",
@@ -33,29 +32,8 @@ export function AgentWorkIndexBody({ children }: { children: ReactNode }) {
   );
 }
 
-export function AgentWorkIndexSection({ children }: { children: ReactNode }) {
-  return (
-    <div className={clsx("agent-index-section", stylex.props(styles.item).className)}>
-      {children}
-    </div>
-  );
-}
-
-export function AgentWorkIndexGroupList({
-  children,
-  className,
-}: {
-  children: ReactNode;
-  className?: string;
-}) {
-  return (
-    <div
-      data-slot="work-index-group"
-      className={clsx(stylex.props(styles.group).className, className)}
-    >
-      {children}
-    </div>
-  );
+export function AgentWorkIndexGroupList({ children }: { children: ReactNode }) {
+  return <div {...stylex.props(styles.group)}>{children}</div>;
 }
 
 export function AgentWorkIndexFooter({ children }: { children: ReactNode }) {

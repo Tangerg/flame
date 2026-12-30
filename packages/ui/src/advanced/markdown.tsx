@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { useEffect, useState } from "react";
 import type { DocumentOptions } from "./markdown-renderer";
-import { DocumentBody } from "../basic/records";
+import { Prose, type ProseProps } from "../basic/prose";
 import { isHanText } from "./typesetting";
 
 type Renderers = typeof import("./markdown-renderer");
@@ -39,15 +39,18 @@ function useRenderers(): Renderers | "waiting" | "unavailable" {
 }
 
 export interface MarkdownProps extends DocumentOptions {
-  /** `sm` is for a text within a record, `md` for a page to read. */
-  size?: "sm" | "md";
+  scale?: ProseProps["scale"];
 }
 
 /** A text that somebody wrote in Markdown, laid out as they meant it. */
-export function Markdown({ size, children, ...options }: MarkdownProps) {
+export function Markdown({
+  scale = "record",
+  children,
+  ...options
+}: MarkdownProps) {
   const renderers = useRenderers();
   return (
-    <DocumentBody han={isHanText(children)} size={size}>
+    <Prose scale={scale} han={isHanText(children)}>
       {typeof renderers === "object" ? (
         <renderers.MarkdownDocument {...options}>
           {children}
@@ -62,7 +65,7 @@ export function Markdown({ size, children, ...options }: MarkdownProps) {
           {children}
         </p>
       )}
-    </DocumentBody>
+    </Prose>
   );
 }
 

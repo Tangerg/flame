@@ -13,6 +13,7 @@ import { color, motion, radius, space } from "../tokens.stylex";
 
 const inlineEdge = "20px";
 const blockEdge = "16px";
+const railWidth = "12px";
 const inlineFade = `linear-gradient(var(--frame-direction), transparent, #000 min(var(--frame-start), var(--scroll-area-overflow-x-start, 0px)), #000 calc(100% - min(var(--frame-end), var(--scroll-area-overflow-x-end, 0px))), transparent)`;
 const blockFade = `linear-gradient(to bottom, transparent, #000 min(var(--frame-top), var(--scroll-area-overflow-y-start, 0px)), #000 calc(100% - min(${blockEdge}, var(--scroll-area-overflow-y-end, 0px))), transparent)`;
 
@@ -72,8 +73,13 @@ const styles = stylex.create({
   },
   pinnedHeader: { "--frame-top": "0px" },
   pinnedStart: { "--frame-start": "0px" },
+  // Without it the last row in view would lie under the lower rail.
+  strip: {
+    borderBlockEndWidth: railWidth,
+    borderBlockEndStyle: "solid",
+    borderBlockEndColor: "transparent",
+  },
   rail: {
-    "--frame-rail-size": "12px",
     zIndex: 1,
     padding: 2,
     userSelect: "none",
@@ -93,8 +99,12 @@ const styles = stylex.create({
     transitionDuration: motion.fast,
     transitionTimingFunction: motion.easeOut,
   },
-  vertical: { width: "var(--frame-rail-size)" },
-  horizontal: { height: "var(--frame-rail-size)" },
+  vertical: { width: railWidth },
+  horizontal: { height: railWidth },
+  // A pixel stays between the content and where a drag starts.
+  beside: (room: string) => ({
+    marginInlineEnd: `calc(${room} - 1px - ${railWidth})`,
+  }),
   thumb: {
     position: "relative",
     width: "100%",
@@ -129,9 +139,12 @@ export function ScrollFrame({
   className,
   contentElement,
   onKeyDown,
+  style,
   bare,
   pinnedHeader,
   pinnedStart,
+  reach,
+  endRoom,
   ...viewport
 }: ComponentPropsWithRef<"div"> & {
   contentElement?: ReactElement;
@@ -142,22 +155,42 @@ export function ScrollFrame({
   /** Set for each edge whose content stays in view, which must not fade. */
   pinnedHeader?: boolean;
   pinnedStart?: boolean;
+  /** Which ways it scrolls, where its owner has measured that. */
+  reach?: { horizontal: boolean; vertical: boolean };
+  /**
+   * The room that the content leaves at its end. The rails then stand beside the content and
+   * not over it.
+   */
+  endRoom?: string;
 }) {
   const port = stylex.props(
     styles.viewport,
     pinnedHeader && styles.pinnedHeader,
     pinnedStart && styles.pinnedStart,
+    !!endRoom && reach?.horizontal && reach.vertical && styles.strip,
   );
+  const overflow = {
+    overflowX: reach?.horizontal ? "auto" : "hidden",
+    overflowY: reach?.vertical ? "auto" : "hidden",
+  } as const;
+  // A rounded pixel is no edge. A new threshold also has Base UI measure the rails again, which
+  // come and go with the reach.
+  const threshold = reach && {
+    xEnd: reach.horizontal ? 0 : 1,
+    yEnd: reach.vertical ? 0 : 1,
+  };
   const frame = (
     <ScrollArea.Root
       data-slot="scroll-frame"
       dir={viewport.dir}
+      overflowEdgeThreshold={threshold}
       {...stylex.props(styles.frame, bare && styles.bare)}
     >
       <ScrollArea.Viewport
         {...viewport}
         data-reading-scroll=""
         className={clsx(port.className, className)}
+        style={reach ? { ...style, ...overflow } : style}
         onKeyDown={(event) => {
           onKeyDown?.(event);
           if (!isReaderKey(event, event.currentTarget)) return;
@@ -173,15 +206,22 @@ export function ScrollFrame({
           {children}
         </ScrollArea.Content>
       </ScrollArea.Viewport>
-      {(["vertical", "horizontal"] as const).map((axis) => (
-        <ScrollArea.Scrollbar
-          key={axis}
-          orientation={axis}
-          {...stylex.props(styles.rail, styles[axis])}
-        >
-          <ScrollArea.Thumb {...stylex.props(styles.thumb)} />
-        </ScrollArea.Scrollbar>
-      ))}
+      {(["vertical", "horizontal"] as const).map(
+        (axis) =>
+          (!reach || reach[axis]) && (
+            <ScrollArea.Scrollbar
+              key={axis}
+              orientation={axis}
+              {...stylex.props(
+                styles.rail,
+                styles[axis],
+                axis === "vertical" && !!endRoom && styles.beside(endRoom),
+              )}
+            >
+              <ScrollArea.Thumb {...stylex.props(styles.thumb)} />
+            </ScrollArea.Scrollbar>
+          ),
+      )}
       <ScrollArea.Corner />
     </ScrollArea.Root>
   );

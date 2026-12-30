@@ -17,6 +17,19 @@ export function readingViewport(
   return list?.getNativeScrollRef() ? list.getScrollableNode() : null;
 }
 
+/** The part of a reading list that scrolls, from something in it. */
+export function closestReadingViewport(element: Element): HTMLElement | null {
+  return element.closest<HTMLElement>(".reading-viewport");
+}
+
+/**
+ * Tells how much of the end of a list lies under a control over it. What scrolls there fades
+ * out above that, and what takes the focus stays clear of it.
+ */
+export function coverReadingEnd(viewport: HTMLElement, height: number): void {
+  viewport.style.setProperty("--reading-end-overlap", `${height}px`);
+}
+
 const takers = new WeakMap<
   ReadingListHandle,
   (isInstant: boolean | undefined) => void

@@ -12,15 +12,13 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { BackButton } from "../basic/back-button";
+import { availableFocusTarget, caretToEnd, handoffFocus } from "../focus";
 import {
-  availableFocusTarget,
-  caretToEnd,
-  handoffFocus,
   isReaderAt,
   recordRow,
   reveal,
   useFocusReturn,
-} from "../focus";
+} from "../basic/record-focus";
 import { isImeKey } from "../keyboard";
 import { selectAllInReader } from "../reader-selection";
 import { useSharedRef } from "../shared-ref";
