@@ -100,10 +100,7 @@ func (c *subtreeClaim) prepare(ctx context.Context) (runs.PreparedWaitingSubtree
 }
 
 func (i *interactionSession) subtreeMembers(inspection scoperun.TreeInspection, target scoperun.ProcessID) (map[string]identity.RunID, error) {
-	deployments, err := i.state.boundDeployments()
-	if err != nil {
-		return nil, err
-	}
+	deployments := i.state.deployments
 	i.state.mu.Lock()
 	defer i.state.mu.Unlock()
 	members := make(map[string]identity.RunID)

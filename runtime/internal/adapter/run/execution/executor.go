@@ -205,7 +205,7 @@ func (i *InteractionExecutor) BeginRoot(_ context.Context, ref runs.ExecutorRef)
 	}
 	process, err := session.engine.Start(
 		runExecutionContext(session.lifetime.execution, session.start),
-		session.deployment,
+		session.state.deployments.root,
 		scoperun.StartRequest[scoperun.Payload]{ID: session.start.Root().StartID(), Input: session.input},
 	)
 	if err != nil {

@@ -195,22 +195,19 @@ func (i *interactionSession) settledStart(call settledCall, member scoperun.Proc
 		CallID: identity.String(), SourceCallID: proposed.ID, ModelCallSequence: call.sequence,
 		ToolCallIndex: call.entry.ToolCallIndex, ToolName: proposed.Name, Input: transcript.RejectedInput(proposed.Arguments),
 	}
-	deployments, err := i.state.boundDeployments()
-	if err != nil {
-		return runs.ToolCallStarted{}, nil, err
+	layer, found := i.state.deployments.layers[call.program]
+	if !found {
+		return runs.ToolCallStarted{}, nil, fmt.Errorf("execution: tool proposal has no interaction layer for %s", call.process)
 	}
-	group := tool.GroupRoot
-	if member != i.rootID {
-		group = tool.GroupDelegated
+	if _, managed := layer.delegateTarget(proposed.Name); managed {
+		start.Tool, start.Title, start.Effect = delegateTool, builtin.DelegateTask.Title(), toolcontract.EffectSafe
+		return start, nil, nil
 	}
-	for offered, observed := range deployments.toolGroups[group].observed {
-		if definition := observed.Definition(); definition.Name == proposed.Name {
-			start.Tool, start.Title, start.Effect = offered, definition.Title, observed.contract.Effect()
+	for identity, observed := range layer.observed {
+		if observed.contract.Name() == proposed.Name {
+			start.Tool, start.Title, start.Effect = identity, observed.Definition().Title, observed.contract.Effect()
 			break
 		}
-	}
-	if len(deployments.delegates) > 0 && proposed.Name == delegateToolName {
-		start.Tool, start.Title, start.Effect = delegateTool, builtin.DelegateTask.Title(), toolcontract.EffectSafe
 	}
 	return start, nil, nil
 }

@@ -123,8 +123,8 @@ func externallyAddressedWait(inspection scoperun.TreeInspection) bool {
 
 func (i *interactionSession) pendingInputs(inspection scoperun.TreeInspection) []interaction.PendingToolInput {
 	var inputs []interaction.PendingToolInput
-	for _, program := range i.state.deployments.interactions {
-		inputs = append(inputs, interaction.PendingToolInputs(program, inspection)...)
+	for _, layer := range i.state.deployments.layers {
+		inputs = append(inputs, interaction.PendingToolInputs(layer.program, inspection)...)
 	}
 	return inputs
 }

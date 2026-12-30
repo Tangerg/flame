@@ -95,12 +95,9 @@ func (i *interactionSession) registerDelegateCalls(
 	if !invocation.valid() || message == nil {
 		return errors.New("execution: cannot register unattributed delegate calls")
 	}
-	deployments, err := i.state.boundDeployments()
-	if err != nil {
-		return err
-	}
+	layer := i.state.deployments.layers[invocation.program]
 	for index, call := range message.ToolCalls() {
-		target, managed := deployments.delegateTarget(invocation.program, call.Name)
+		target, managed := layer.delegateTarget(call.Name)
 		if !managed {
 			continue
 		}

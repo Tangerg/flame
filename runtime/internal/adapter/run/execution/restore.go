@@ -64,7 +64,7 @@ func (i *interactionSession) stageRecovery(checkpoint interactionCheckpointState
 }
 
 func (i *interactionSession) recoverTree() error {
-	process, err := i.engine.Recover(runExecutionContext(i.lifetime.execution, i.start), i.deployment, i.rootID)
+	process, err := i.engine.Recover(runExecutionContext(i.lifetime.execution, i.start), i.state.deployments.root, i.rootID)
 	if err != nil {
 		return fmt.Errorf("execution: recover acknowledged interaction tree: %w", err)
 	}
@@ -94,10 +94,7 @@ func (i *interactionSession) restoreBindings(
 	snapshots map[scoperun.ProcessID]scoperun.ProcessInspection,
 	members map[scoperun.ProcessID]runs.ExecutionMember,
 ) (runBindings, error) {
-	deployments, err := i.state.boundDeployments()
-	if err != nil {
-		return runBindings{}, err
-	}
+	deployments := i.state.deployments
 	for id, process := range snapshots {
 		_, survives := members[id]
 		active := !process.Status.Terminal() && !deployments.interactionChild(process.Program)
@@ -142,7 +139,7 @@ func (b runBindings) restoreDelegate(
 		b.members[child.ID] = member.RunID
 	}
 	call := attribution.ToolCall()
-	target, managed := deployments.delegateTarget(parent.Program, call.Name)
+	target, managed := deployments.layers[parent.Program].delegateTarget(call.Name)
 	if !managed || target.Ref() != child.Program {
 		return errors.New("changed exact deployment")
 	}
@@ -174,7 +171,7 @@ func (b runBindings) restoreDelegate(
 // restorable reports whether the checkpointed tree restores against the
 // current program without fencing the writer that holds it.
 func (i *interactionSession) restorable(ctx context.Context, segment scoperun.Log) error {
-	err := i.engine.VerifyRecovery(ctx, i.deployment, segment)
+	err := i.engine.VerifyRecovery(ctx, i.state.deployments.root, segment)
 	if errors.Is(err, scoperun.ErrInvalidLog) || errors.Is(err, scoperun.ErrInvalidProgram) {
 		return fmt.Errorf("%w: %w", runs.ErrExecutorStateLost, err)
 	}

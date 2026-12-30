@@ -16,10 +16,7 @@ func (i *interactionSession) admitProcess(
 		return errors.New("execution: interaction received an invalid process admission")
 	}
 	relation := admission.ProcessID()
-	deployments, err := i.state.boundDeployments()
-	if err != nil {
-		return err
-	}
+	deployments := i.state.deployments
 	if relation.Depth() == 0 {
 		if admission.ProgramRef() != deployments.root.Ref() {
 			return errors.New("execution: interaction root admission changed deployment")

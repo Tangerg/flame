@@ -62,12 +62,8 @@ func (i *InteractionExecutor) StageRoot(
 			err = errors.Join(err, i.discardInteraction(session))
 		}
 	}()
-	deployments, err := session.state.boundDeployments()
-	if err != nil {
-		return runs.ExecutorRef{}, err
-	}
 	messages := slices.Concat([]chat.Message{start.SystemMessage()}, start.Conversation)
-	if err := deployments.toolGroups[tool.GroupRoot].manifest.RebindDisclosures(messages); err != nil {
+	if err := session.state.deployments.toolGroups[tool.GroupRoot].manifest.RebindDisclosures(messages); err != nil {
 		return runs.ExecutorRef{}, fmt.Errorf("execution: interaction: %w", err)
 	}
 	input, err := scoperun.EncodePayload(interaction.Input{
@@ -123,9 +119,10 @@ func (i *InteractionExecutor) assembleInteraction(
 	if err != nil {
 		return nil, err
 	}
-	if err := session.installDeployments(deployments); err != nil {
-		return nil, errors.Join(err, deployments.close())
-	}
+	// Release collection can already see the session while it is assembling.
+	session.state.mu.Lock()
+	session.state.deployments = deployments
+	session.state.mu.Unlock()
 	return session, nil
 }
 
@@ -240,16 +237,5 @@ func (i *InteractionExecutor) discardInteraction(session *interactionSession) er
 		return fmt.Errorf("execution: discard interaction %q: %w", session.ref.ExecutorID, err)
 	}
 	i.sessions.remove(session)
-	return nil
-}
-
-func (i *interactionSession) installDeployments(deployments *interactionDeploymentSet) error {
-	if deployments == nil || !deployments.root.Valid() {
-		return errors.New("execution: install invalid interaction deployments")
-	}
-	i.state.mu.Lock()
-	i.state.deployments = deployments
-	i.deployment = deployments.root
-	i.state.mu.Unlock()
 	return nil
 }

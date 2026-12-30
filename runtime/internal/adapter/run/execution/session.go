@@ -25,7 +25,6 @@ type interactionSession struct {
 	toolResults    originalToolResults
 	ref            runs.ExecutorRef
 	rootID         scoperun.ProcessID
-	deployment     scoperun.Program[scoperun.Payload, scoperun.Payload]
 	input          scoperun.Payload
 	engine         *scoperun.Runtime
 	latestChange   atomic.Pointer[treeChange]
@@ -74,17 +73,6 @@ type interactionState struct {
 	subtree               *subtreeClaim
 	deployments           *interactionDeploymentSet
 	bindings              runBindings
-}
-
-var errDeploymentsUnbound = errors.New("execution: interaction deployments are unavailable")
-
-func (i *interactionState) boundDeployments() (*interactionDeploymentSet, error) {
-	i.mu.Lock()
-	defer i.mu.Unlock()
-	if i.deployments == nil {
-		return nil, errDeploymentsUnbound
-	}
-	return i.deployments, nil
 }
 
 type interactionPhase uint8

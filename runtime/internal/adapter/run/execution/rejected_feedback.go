@@ -19,7 +19,7 @@ func (i *interactionSession) commitRejectedToolFeedback(ctx context.Context, pre
 	calls, results := latestToolRound(request.Messages)
 	for index, proposed := range calls {
 		call := settledCall{
-			process: preparation.effect.Process, sequence: preparation.sequence - 1,
+			process: preparation.effect.Process, program: preparation.program, sequence: preparation.sequence - 1,
 			entry: interaction.ResultEntry{ToolCallIndex: uint32(index), Call: proposed, Disposition: interaction.ResultRejected},
 		}
 		identity, err := call.identity()

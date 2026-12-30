@@ -15,6 +15,7 @@ import (
 // call knows how its child ended.
 type settledCall struct {
 	process  scoperun.ProcessID
+	program  scoperun.ProgramRef
 	sequence uint64
 	entry    interaction.ResultEntry
 	delegate *delegateCall
@@ -89,6 +90,7 @@ func (i *interactionSession) settledCalls(ctx context.Context, change treeChange
 	calls = append(calls, answers...)
 	for index, call := range calls {
 		caller, _ := change.before.inspection.Process(call.process)
+		calls[index].program = caller.Program
 		calls[index].stopped = caller.Status == scoperun.StatusDraining
 	}
 	return calls, nil
@@ -117,7 +119,7 @@ func (i *interactionSession) toolSettlement(effect settledEffect) (*settledCall,
 
 // toolInvocation reads the Tool call an Effect executes; other Effects have none.
 func (i *interactionSession) toolInvocation(request scoperun.EffectRequest) (interaction.ToolInvocation, bool, error) {
-	if _, owned := i.state.deployments.interactions[request.ProgramRef()]; !owned {
+	if _, owned := i.state.deployments.layers[request.ProgramRef()]; !owned {
 		return interaction.ToolInvocation{}, false, nil
 	}
 	intent, err := interaction.DecodeDispatchIntent(request.Effect())

@@ -18,15 +18,25 @@ import (
 type interactionDeploymentSet struct {
 	// Connection publication can occur between group resolutions. Recovery must
 	// retain each group's authority rather than reconstructing their union.
-	toolGroups    map[tool.Group]interactionToolGroup
-	root          scoperun.Program[scoperun.Payload, scoperun.Payload]
-	delegates     map[scoperun.ProgramRef]scoperun.Program[scoperun.Payload, scoperun.Payload]
-	interactions  map[scoperun.ProgramRef]scoperun.Program[interaction.Input, interaction.Output]
-	observedTools map[scoperun.ProgramRef]map[tool.Identity]*observedInteractionTool
+	toolGroups map[tool.Group]interactionToolGroup
+	root       scoperun.Program[scoperun.Payload, scoperun.Payload]
+	layers     map[scoperun.ProgramRef]interactionLayer
+}
+
+// Delegated layers share the same tools but only a layer with a successor
+// offers delegate_task. A rejected proposal still belongs to its own layer.
+type interactionLayer struct {
+	program  scoperun.Program[interaction.Input, interaction.Output]
+	delegate scoperun.Program[scoperun.Payload, scoperun.Payload]
+	observed map[tool.Identity]*observedInteractionTool
+}
+
+func (l interactionLayer) delegateTarget(name string) (scoperun.Program[scoperun.Payload, scoperun.Payload], bool) {
+	return l.delegate, name == delegateToolName && l.delegate.Valid()
 }
 
 func (i *interactionDeploymentSet) interactionRefs() []scoperun.ProgramRef {
-	return slices.Collect(maps.Keys(i.interactions))
+	return slices.Collect(maps.Keys(i.layers))
 }
 
 func (i *interactionDeploymentSet) close() error {
@@ -41,16 +51,13 @@ func (i *interactionDeploymentSet) close() error {
 }
 
 func (i *interactionDeploymentSet) interactionChild(reference scoperun.ProgramRef) bool {
-	_, interaction := i.interactions[reference]
+	_, interaction := i.layers[reference]
 	return interaction && reference != i.root.Ref()
 }
 
 func (i *interactionDeploymentSet) hasToolReceipts() bool {
-	if i == nil {
-		return false
-	}
-	for _, tools := range i.observedTools {
-		for _, observed := range tools {
+	for _, group := range i.toolGroups {
+		for _, observed := range group.observed {
 			if observed.keepsReceipts() {
 				return true
 			}
@@ -59,67 +66,34 @@ func (i *interactionDeploymentSet) hasToolReceipts() bool {
 	return false
 }
 
-// delegateTarget is the program that a Tool call starts, if it delegates.
-func (i *interactionDeploymentSet) delegateTarget(
-	parent scoperun.ProgramRef,
-	name string,
-) (scoperun.Program[scoperun.Payload, scoperun.Payload], bool) {
-	target, found := i.delegates[parent]
-	return target, found && name == delegateToolName
+type interactionDeploymentBuilder struct {
+	executor     *InteractionExecutor
+	session      *interactionSession
+	instructions chat.Message
+	deployments  *interactionDeploymentSet
 }
 
 func (i *InteractionExecutor) buildInteractionDeployments(
 	ctx context.Context,
 	session *interactionSession,
 	checkpoint *interactionCheckpointState,
-) (*interactionDeploymentSet, error) {
-	builder, err := i.newInteractionDeploymentBuilder(
-		ctx, session, checkpoint,
-	)
-	if err != nil {
-		return nil, err
-	}
-	deployments, err := builder.build(ctx)
-	if err != nil {
-		return nil, errors.Join(err, builder.deployments.close())
-	}
-	return deployments, nil
-}
-
-type interactionDeploymentBuilder struct {
-	executor     *InteractionExecutor
-	session      *interactionSession
-	maxDepth     uint32
-	instructions chat.Message
-	deployments  *interactionDeploymentSet
-}
-
-func (i *InteractionExecutor) newInteractionDeploymentBuilder(
-	ctx context.Context,
-	session *interactionSession,
-	checkpoint *interactionCheckpointState,
-) (_ *interactionDeploymentBuilder, err error) {
+) (_ *interactionDeploymentSet, err error) {
 	start := session.start
-	builder := &interactionDeploymentBuilder{
-		executor: i, session: session,
-		instructions: start.SystemMessage(),
-		deployments: &interactionDeploymentSet{
-			toolGroups:    make(map[tool.Group]interactionToolGroup),
-			interactions:  make(map[scoperun.ProgramRef]scoperun.Program[interaction.Input, interaction.Output]),
-			observedTools: make(map[scoperun.ProgramRef]map[tool.Identity]*observedInteractionTool),
-			delegates:     make(map[scoperun.ProgramRef]scoperun.Program[scoperun.Payload, scoperun.Payload]),
-		},
+	deployments := &interactionDeploymentSet{
+		toolGroups: make(map[tool.Group]interactionToolGroup),
+		layers:     make(map[scoperun.ProgramRef]interactionLayer),
 	}
 	defer func() {
 		if err != nil {
-			err = errors.Join(err, builder.deployments.close())
+			err = errors.Join(err, deployments.close())
 		}
 	}()
+	var maxDepth int
 	groups := []tool.Group{tool.GroupRoot}
 	if start.ChildRunAdmissionEnabled {
-		builder.maxDepth = defaultDelegateDepth
+		maxDepth = defaultDelegateDepth
 		if start.RestrictedTools != nil {
-			builder.maxDepth = 1
+			maxDepth = 1
 		}
 		groups = append(groups, tool.GroupDelegated)
 	}
@@ -132,31 +106,31 @@ func (i *InteractionExecutor) newInteractionDeploymentBuilder(
 		if err != nil {
 			return nil, errors.Join(fmt.Errorf("execution: bind interaction tool group %s: %w", group, err), manifest.Close())
 		}
-		builder.deployments.toolGroups[group] = bound
+		deployments.toolGroups[group] = bound
 	}
-	return builder, nil
-}
 
-func (i *interactionDeploymentBuilder) build(ctx context.Context) (*interactionDeploymentSet, error) {
+	builder := interactionDeploymentBuilder{
+		executor: i, session: session, instructions: start.SystemMessage(), deployments: deployments,
+	}
 	var next scoperun.Program[scoperun.Payload, scoperun.Payload]
-	for depth := int(i.maxDepth); depth >= 0; depth-- {
-		deployment, err := i.buildAtDepth(ctx, depth, next)
+	for depth := maxDepth; depth >= 0; depth-- {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		next, err = builder.buildAtDepth(depth, next)
 		if err != nil {
 			return nil, err
 		}
-		next = deployment
 	}
-	i.deployments.root = next
-	return i.deployments, nil
+	deployments.root = next
+	return deployments, nil
 }
 
-func (i *interactionDeploymentBuilder) buildAtDepth(ctx context.Context, depth int, next scoperun.Program[scoperun.Payload, scoperun.Payload]) (scoperun.Program[scoperun.Payload, scoperun.Payload], error) {
-	if err := ctx.Err(); err != nil {
-		return scoperun.Program[scoperun.Payload, scoperun.Payload]{}, err
-	}
-	group, definitionName, definitionDescription := i.layerIdentity(depth)
+func (i *interactionDeploymentBuilder) buildAtDepth(depth int, next scoperun.Program[scoperun.Payload, scoperun.Payload]) (scoperun.Program[scoperun.Payload, scoperun.Payload], error) {
+	group, definitionName, definitionDescription := layerIdentity(depth)
 	bound := i.deployments.toolGroups[group]
-	tools, err := i.toolLayer(bound, next)
+	layer := interactionLayer{delegate: next, observed: bound.observed}
+	tools, err := layer.toolSet(bound.entries)
 	if err != nil {
 		return scoperun.Program[scoperun.Payload, scoperun.Payload]{}, fmt.Errorf("execution: offer tools at depth %d: %w", depth, err)
 	}
@@ -181,12 +155,8 @@ func (i *interactionDeploymentBuilder) buildAtDepth(ctx context.Context, depth i
 	if err != nil {
 		return scoperun.Program[scoperun.Payload, scoperun.Payload]{}, fmt.Errorf("execution: compile interaction at depth %d: %w", depth, err)
 	}
-	reference := program.Ref()
-	i.deployments.interactions[reference] = program
-	i.deployments.observedTools[reference] = bound.observed
-	if next.Valid() {
-		i.deployments.delegates[reference] = next
-	}
+	layer.program = program
+	i.deployments.layers[program.Ref()] = layer
 	deployment := program.Erase()
 	if depth > 0 {
 		adapted, err := compileDelegatedInteraction(build,
@@ -210,7 +180,7 @@ func deferredCatalogMessage(manifest toolset.Manifest) []chat.Message {
 	return []chat.Message{runtimeContextMessage(RuntimeContextDeferredTools, catalog)}
 }
 
-func (i *interactionDeploymentBuilder) layerIdentity(depth int) (group tool.Group, name, description string) {
+func layerIdentity(depth int) (group tool.Group, name, description string) {
 	if depth == 0 {
 		return tool.GroupRoot, interactionDefinitionName, interactionDefinitionDescription
 	}
@@ -221,19 +191,16 @@ func delegatedDefinitionName(depth int) string {
 	return fmt.Sprintf("%s.delegate.depth%d", interactionDefinitionName, depth)
 }
 
-// toolLayer offers a depth its Tool group and, above the deepest one, the
-// Delegate that starts the next.
-func (i *interactionDeploymentBuilder) toolLayer(group interactionToolGroup, next scoperun.Program[scoperun.Payload, scoperun.Payload]) (interaction.ToolSet, error) {
-	entries := slices.Clone(group.entries)
-	if next.Valid() {
+func (l interactionLayer) toolSet(entries []interaction.ToolEntry) (interaction.ToolSet, error) {
+	if l.delegate.Valid() {
 		delegate, err := interaction.NewDelegate(interaction.DelegateConfig{
 			Name: delegateToolName, Description: delegateDescription,
-			Child: scoperun.ChildBinding{Program: next},
+			Child: scoperun.ChildBinding{Program: l.delegate},
 		})
 		if err != nil {
 			return interaction.ToolSet{}, err
 		}
-		entries = append(entries, interaction.ToolEntry{Delegate: delegate, Loading: chat.ToolLoadingEager})
+		entries = append(slices.Clip(entries), interaction.ToolEntry{Delegate: delegate, Loading: chat.ToolLoadingEager})
 	}
 	if len(entries) == 0 {
 		return interaction.ToolSet{}, nil
