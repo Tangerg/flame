@@ -29,7 +29,6 @@ const styles = stylex.create({
     resize: "none",
     paddingBlock: space.s3,
     paddingInline: space.s4,
-    "--field-focus-shadow": "0 0 0 1px var(--focus)",
   },
 });
 

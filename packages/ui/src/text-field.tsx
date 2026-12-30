@@ -89,12 +89,16 @@ export function TextArea({
  */
 export function conditionOf(
   state: Pick<BaseField.Control.State, "disabled" | "valid">,
-  props: Pick<ControlProps, "aria-disabled" | "aria-invalid" | "disabled">,
+  props: Pick<
+    ControlProps,
+    "aria-disabled" | "aria-invalid" | "disabled" | "readOnly"
+  >,
 ) {
   return {
     disabled:
       state.disabled || props.disabled || isTrue(props["aria-disabled"]),
     invalid: state.valid === false || isTrue(props["aria-invalid"]),
+    readOnly: props.readOnly,
   };
 }
 
