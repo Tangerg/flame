@@ -49,6 +49,12 @@ func (i *interactionSession) commitRejectedToolFeedback(ctx context.Context, pre
 			return err
 		}
 	}
+	// A rejected round produces no child start Effects to consume its proposals.
+	if len(calls) != 0 {
+		i.state.mu.Lock()
+		i.state.bindings.forgetCalls(preparation.effect.Process)
+		i.state.mu.Unlock()
+	}
 	return nil
 }
 

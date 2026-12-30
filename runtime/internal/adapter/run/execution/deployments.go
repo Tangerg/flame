@@ -18,13 +18,11 @@ import (
 type interactionDeploymentSet struct {
 	// Connection publication can occur between group resolutions. Recovery must
 	// retain each group's authority rather than reconstructing their union.
-	toolGroups          map[tool.Group]interactionToolGroup
-	root                scoperun.Program[scoperun.Payload, scoperun.Payload]
-	delegates           map[scoperun.ProgramRef]scoperun.Program[scoperun.Payload, scoperun.Payload]
-	managedChildren     map[scoperun.ProgramRef]struct{}
-	interactionChildren map[scoperun.ProgramRef]struct{}
-	interactions        map[scoperun.ProgramRef]scoperun.Program[interaction.Input, interaction.Output]
-	observedTools       map[scoperun.ProgramRef]map[tool.Identity]*observedInteractionTool
+	toolGroups    map[tool.Group]interactionToolGroup
+	root          scoperun.Program[scoperun.Payload, scoperun.Payload]
+	delegates     map[scoperun.ProgramRef]scoperun.Program[scoperun.Payload, scoperun.Payload]
+	interactions  map[scoperun.ProgramRef]scoperun.Program[interaction.Input, interaction.Output]
+	observedTools map[scoperun.ProgramRef]map[tool.Identity]*observedInteractionTool
 }
 
 func (i *interactionDeploymentSet) interactionRefs() []scoperun.ProgramRef {
@@ -42,14 +40,9 @@ func (i *interactionDeploymentSet) close() error {
 	return err
 }
 
-func (i *interactionDeploymentSet) managedChild(reference scoperun.ProgramRef) bool {
-	_, found := i.managedChildren[reference]
-	return found
-}
-
 func (i *interactionDeploymentSet) interactionChild(reference scoperun.ProgramRef) bool {
-	_, found := i.interactionChildren[reference]
-	return found
+	_, interaction := i.interactions[reference]
+	return interaction && reference != i.root.Ref()
 }
 
 func (i *interactionDeploymentSet) hasToolReceipts() bool {
@@ -111,12 +104,10 @@ func (i *InteractionExecutor) newInteractionDeploymentBuilder(
 		executor: i, session: session,
 		instructions: start.SystemMessage(),
 		deployments: &interactionDeploymentSet{
-			toolGroups:          make(map[tool.Group]interactionToolGroup),
-			interactionChildren: make(map[scoperun.ProgramRef]struct{}),
-			interactions:        make(map[scoperun.ProgramRef]scoperun.Program[interaction.Input, interaction.Output]),
-			observedTools:       make(map[scoperun.ProgramRef]map[tool.Identity]*observedInteractionTool),
-			delegates:           make(map[scoperun.ProgramRef]scoperun.Program[scoperun.Payload, scoperun.Payload]),
-			managedChildren:     make(map[scoperun.ProgramRef]struct{}),
+			toolGroups:    make(map[tool.Group]interactionToolGroup),
+			interactions:  make(map[scoperun.ProgramRef]scoperun.Program[interaction.Input, interaction.Output]),
+			observedTools: make(map[scoperun.ProgramRef]map[tool.Identity]*observedInteractionTool),
+			delegates:     make(map[scoperun.ProgramRef]scoperun.Program[scoperun.Payload, scoperun.Payload]),
 		},
 	}
 	defer func() {
@@ -152,9 +143,6 @@ func (i *interactionDeploymentBuilder) build(ctx context.Context) (*interactionD
 		deployment, err := i.buildAtDepth(ctx, depth, next)
 		if err != nil {
 			return nil, err
-		}
-		if depth > 0 {
-			i.deployments.managedChildren[deployment.Ref()] = struct{}{}
 		}
 		next = deployment
 	}
@@ -201,8 +189,6 @@ func (i *interactionDeploymentBuilder) buildAtDepth(ctx context.Context, depth i
 	}
 	deployment := program.Erase()
 	if depth > 0 {
-		i.deployments.managedChildren[reference] = struct{}{}
-		i.deployments.interactionChildren[reference] = struct{}{}
 		adapted, err := compileDelegatedInteraction(build,
 			fmt.Sprintf("flame.runtime.delegated_task.depth%d", depth),
 			config.Revision, program, i.instructions, delegatedExecutionOptions(i.session.start))

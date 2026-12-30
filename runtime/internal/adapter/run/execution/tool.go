@@ -139,13 +139,9 @@ func (o *observedInteractionTool) dispatched(ctx context.Context, bound toolcont
 		return toolDispatch{}, err
 	}
 	process := invocation.Effect.ID().Process
-	member, hasCaller := o.session.toolCallMember(process)
-	if !hasCaller {
+	member, runID := o.session.state.member(process)
+	if runID.IsZero() {
 		return toolDispatch{}, errors.New("execution: tool call has no calling interaction member")
-	}
-	runID, err := o.session.memberRun(process)
-	if err != nil {
-		return toolDispatch{}, err
 	}
 	proposed, err := tool.ParseArguments(bound.Arguments())
 	if err != nil {

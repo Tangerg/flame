@@ -7,7 +7,6 @@ import (
 	"maps"
 	"slices"
 	"strings"
-	"sync"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
@@ -20,133 +19,73 @@ import (
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
-type delegateCallIdentity struct {
-	parentID scoperun.ProcessID
-	childKey scoperun.ChildKey
+// members holds live Runs, calls holds outstanding answers. A child may be
+// refused without a Run or finish while its parent is still parked.
+type runBindings struct {
+	members map[scoperun.ProcessID]identity.RunID
+	calls   map[scoperun.ProcessID]*delegateCall
 }
 
-type managedDelegateCall struct {
-	mu sync.Mutex
-
-	identity           delegateCallIdentity
-	target             scoperun.ProgramRef
-	call               chat.ToolCall
-	arguments          tool.Arguments
-	modelCallSequence  uint64
-	toolCallIndex      uint32
-	callID             runs.InvocationID
-	admission          scoperun.ProcessAdmission
-	binding            runs.MemberBinding
-	childProcessID     scoperun.ProcessID
-	parentToolFinished bool
-	segmentProjected   bool
+func newRunBindings(root scoperun.ProcessID, id identity.RunID) runBindings {
+	return runBindings{
+		members: map[scoperun.ProcessID]identity.RunID{root: id},
+		calls:   make(map[scoperun.ProcessID]*delegateCall),
+	}
 }
 
-func (m *managedDelegateCall) markProjected() {
-	m.mu.Lock()
-	m.segmentProjected = true
-	m.mu.Unlock()
+type delegateCall struct {
+	child  scoperun.ProcessID
+	start  runs.ToolCallStarted
+	launch *childLaunch
 }
 
-func (m *managedDelegateCall) projected() bool {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return m.segmentProjected
+// Spawned consumes the admission. Only the parent's call survives it.
+type childLaunch struct {
+	program scoperun.ProgramRef
+	binding runs.MemberBinding
 }
 
-func (m *managedDelegateCall) answered() bool {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return m.parentToolFinished
+func (s *interactionState) member(process scoperun.ProcessID) (scoperun.ProcessID, identity.RunID) {
+	id := interactionMember(process)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return id, s.bindings.members[id]
 }
 
-func (i *interactionState) projectedDelegate(processID scoperun.ProcessID) bool {
-	i.mu.Lock()
-	managed := i.delegateChildren[processID]
-	i.mu.Unlock()
-	return managed != nil && managed.projected()
+func (b runBindings) retireSubtree(target scoperun.ProcessID) {
+	maps.DeleteFunc(b.members, func(member scoperun.ProcessID, _ identity.RunID) bool {
+		return target.Contains(member)
+	})
+	// Only the caller outside the subtree still needs an answer.
+	maps.DeleteFunc(b.calls, func(child scoperun.ProcessID, _ *delegateCall) bool {
+		return child != target && target.Contains(child)
+	})
+}
+
+func (b runBindings) forgetCalls(parent scoperun.ProcessID) {
+	maps.DeleteFunc(b.calls, func(child scoperun.ProcessID, _ *delegateCall) bool {
+		owner, _ := child.Parent()
+		return owner == parent
+	})
 }
 
 // The child Run owns what it changed, so the call that started it has no effect
 // of its own.
-func (m *managedDelegateCall) toolStart() runs.ToolCallStarted {
-	return runs.ToolCallStarted{
-		CallID: m.callID.String(), ModelCallSequence: m.modelCallSequence,
-		ToolCallIndex: m.toolCallIndex, SourceCallID: m.call.ID,
-		Tool: delegateTool, ToolName: m.call.Name, Title: builtin.DelegateTask.Title(),
-		Input: transcript.AdmittedInput(m.arguments), Effect: toolcontract.EffectSafe,
+func newDelegateCall(child scoperun.ProcessID, sequence uint64, index uint32, call chat.ToolCall, arguments tool.Arguments) (*delegateCall, error) {
+	parent, _ := child.Parent()
+	id, err := logicalToolCallID(parent, sequence, index, call.ID, call.Name)
+	if err != nil {
+		return nil, err
 	}
-}
-
-// Scope retains the admitted child, so continuation cannot obtain this start from
-// admitProcess again.
-func (i *interactionSession) continuedDelegateTools() ([]runs.ExecutorEvent, error) {
-	i.state.mu.Lock()
-	var canceled scoperun.ProcessID
-	switch i.state.boundary {
-	case interactionBoundaryAccepted:
-	case interactionBoundarySubtreePrepared:
-		canceled = i.state.subtree.control.Target
-	default:
-		i.state.mu.Unlock()
-		return nil, nil
-	}
-	children := maps.Clone(i.state.delegateChildren)
-	i.state.mu.Unlock()
-
-	retired := projectedSubtrees(children)
-	if canceled.Valid() {
-		retired[canceled] = struct{}{}
-	}
-	type reopenedTool struct {
-		memberID string
-		start    runs.ToolCallStarted
-	}
-	var reopened []reopenedTool
-	for _, managed := range children {
-		// The surviving parent is still owed the canceled child's result.
-		// Skip only calls whose owner is inside a retired subtree, including
-		// calls issued by the member's internal Interaction process.
-		parent := managed.identity.parentID
-		if retired.contains(parent) {
-			continue
-		}
-		managed.mu.Lock()
-		finished, start := managed.parentToolFinished, managed.toolStart()
-		managed.mu.Unlock()
-		if !finished {
-			owner, found := i.memberOwner(parent)
-			if !found {
-				return nil, fmt.Errorf("execution: resumed delegate call has no owner for %s", parent)
-			}
-			reopened = append(reopened, reopenedTool{memberID: owner.String(), start: start})
-		}
-	}
-	slices.SortFunc(reopened, func(left, right reopenedTool) int {
-		if parent := strings.Compare(left.memberID, right.memberID); parent != 0 {
-			return parent
-		}
-		if call := cmp.Compare(left.start.ModelCallSequence, right.start.ModelCallSequence); call != 0 {
-			return call
-		}
-		return cmp.Compare(left.start.ToolCallIndex, right.start.ToolCallIndex)
-	})
-	events := make([]runs.ExecutorEvent, len(reopened))
-	for index, value := range reopened {
-		events[index] = runs.ExecutorEvent{MemberID: value.memberID, Payload: value.start}
-	}
-	return events, nil
-}
-
-func (i *interactionSession) installDeployments(deployments *interactionDeploymentSet) error {
-	if deployments == nil || !deployments.root.Valid() {
-		return errors.New("execution: install invalid interaction deployments")
-	}
-	i.state.mu.Lock()
-	i.state.deployments = deployments
-	i.deployment = deployments.root
-	i.state.mu.Unlock()
-	return nil
+	return &delegateCall{
+		child: child,
+		start: runs.ToolCallStarted{
+			CallID: id.String(), ModelCallSequence: sequence,
+			ToolCallIndex: index, SourceCallID: call.ID,
+			Tool: delegateTool, ToolName: call.Name, Title: builtin.DelegateTask.Title(),
+			Input: transcript.AdmittedInput(arguments), Effect: toolcontract.EffectSafe,
+		},
+	}, nil
 }
 
 func (i *interactionSession) registerDelegateCalls(
@@ -175,30 +114,17 @@ func (i *interactionSession) registerDelegateCalls(
 		if err != nil {
 			return err
 		}
-		callIdentity := delegateCallIdentity{
-			parentID: invocation.effect.Process, childKey: childKey,
-		}
-		callID, err := logicalToolCallID(
-			invocation.effect.Process, invocation.sequence, uint32(index), call.ID, call.Name,
-		)
+		child, err := invocation.effect.Process.Child(childKey)
 		if err != nil {
 			return err
 		}
-		managedCall := &managedDelegateCall{
-			identity: callIdentity, target: target.Ref(),
-			call: call, arguments: arguments,
-			modelCallSequence: invocation.sequence, toolCallIndex: uint32(index),
-			callID: callID,
+		pending, err := newDelegateCall(child, invocation.sequence, uint32(index), call, arguments)
+		if err != nil {
+			return err
 		}
+		pending.launch = &childLaunch{program: target.Ref()}
 		i.state.mu.Lock()
-		if prior := i.state.delegateCalls[callIdentity]; prior != nil {
-			i.state.mu.Unlock()
-			return fmt.Errorf(
-				"execution: delegate child %q was registered more than once for parent %s",
-				childKey, invocation.effect.Process,
-			)
-		}
-		i.state.delegateCalls[callIdentity] = managedCall
+		i.state.bindings.calls[child] = pending
 		i.state.mu.Unlock()
 	}
 	return nil
@@ -219,41 +145,50 @@ func decodeDelegateCall(call chat.ToolCall, descriptor scoperun.Descriptor) (too
 	return tool.TakeArguments(erased.JSON())
 }
 
-func (i *interactionSession) memberOwner(processID scoperun.ProcessID) (scoperun.ProcessID, bool) {
-	for current := processID; current.Valid(); {
-		i.state.mu.Lock()
-		managed := i.state.delegateChildren[current]
-		i.state.mu.Unlock()
-		if managed != nil || current == i.rootID {
-			return current, true
-		}
-		parent, child := current.Parent()
-		if !child {
-			break
-		}
-		current = parent
-	}
-	return scoperun.ProcessID{}, false
-}
-
-// memberRun is the Run that the work of a Process belongs to.
-func (i *interactionSession) memberRun(processID scoperun.ProcessID) (identity.RunID, error) {
-	owner, found := i.memberOwner(processID)
-	if !found {
-		return identity.RunID{}, fmt.Errorf("execution: process %s belongs to no run", processID)
-	}
-	if owner == i.rootID {
-		return i.start.RunID, nil
-	}
+// Scope retains the admitted child, so continuation cannot obtain this start from
+// admitProcess again.
+func (i *interactionSession) continuedDelegateTools() ([]runs.ExecutorEvent, error) {
 	i.state.mu.Lock()
-	managed := i.state.delegateChildren[owner]
-	i.state.mu.Unlock()
-	managed.mu.Lock()
-	defer managed.mu.Unlock()
-	return managed.binding.RunID, nil
-}
-
-func (i *interactionSession) toolCallMember(processID scoperun.ProcessID) (scoperun.ProcessID, bool) {
-	owner, found := i.memberOwner(processID)
-	return owner, found && !i.state.projectedDelegate(owner)
+	defer i.state.mu.Unlock()
+	var canceled scoperun.ProcessID
+	switch i.state.boundary {
+	case interactionBoundaryAccepted:
+	case interactionBoundarySubtreePrepared:
+		canceled = i.state.subtree.control.Target
+	default:
+		return nil, nil
+	}
+	type reopenedTool struct {
+		memberID string
+		start    runs.ToolCallStarted
+	}
+	var reopened []reopenedTool
+	for child, call := range i.state.bindings.calls {
+		if call.launch != nil {
+			continue
+		}
+		parent, _ := child.Parent()
+		if canceled.Contains(parent) {
+			continue
+		}
+		owner := interactionMember(parent)
+		if i.state.bindings.members[owner].IsZero() {
+			return nil, fmt.Errorf("execution: resumed delegate call has no owner for %s", parent)
+		}
+		reopened = append(reopened, reopenedTool{memberID: owner.String(), start: call.start})
+	}
+	slices.SortFunc(reopened, func(left, right reopenedTool) int {
+		if parent := strings.Compare(left.memberID, right.memberID); parent != 0 {
+			return parent
+		}
+		if call := cmp.Compare(left.start.ModelCallSequence, right.start.ModelCallSequence); call != 0 {
+			return call
+		}
+		return cmp.Compare(left.start.ToolCallIndex, right.start.ToolCallIndex)
+	})
+	events := make([]runs.ExecutorEvent, len(reopened))
+	for index, value := range reopened {
+		events[index] = runs.ExecutorEvent{MemberID: value.memberID, Payload: value.start}
+	}
+	return events, nil
 }

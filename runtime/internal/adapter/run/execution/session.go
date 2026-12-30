@@ -73,8 +73,7 @@ type interactionState struct {
 	cancellationsInFlight int
 	subtree               *subtreeClaim
 	deployments           *interactionDeploymentSet
-	delegateCalls         map[delegateCallIdentity]*managedDelegateCall
-	delegateChildren      map[scoperun.ProcessID]*managedDelegateCall
+	bindings              runBindings
 }
 
 var errDeploymentsUnbound = errors.New("execution: interaction deployments are unavailable")
@@ -114,6 +113,7 @@ func (i *InteractionExecutor) newSession(
 	observer *otelagent.Observer,
 ) *interactionSession {
 	config := i.config
+	rootID := start.Root().StartID().Root()
 	return &interactionSession{
 		telemetry:       observer,
 		observations:    &i.observations,
@@ -121,11 +121,10 @@ func (i *InteractionExecutor) newSession(
 		executionTrees:  config.ExecutionTrees,
 		toolResults:     config.OriginalToolResults,
 		ref:             ref, lifetime: newInteractionLifetime(i.lifetime),
-		rootID: start.Root().StartID().Root(),
+		rootID: rootID,
 		state: interactionState{
-			pendingInputs:    make(map[scoperun.SignalID]runs.AppliedUserInput),
-			delegateCalls:    make(map[delegateCallIdentity]*managedDelegateCall),
-			delegateChildren: make(map[scoperun.ProcessID]*managedDelegateCall),
+			pendingInputs: make(map[scoperun.SignalID]runs.AppliedUserInput),
+			bindings:      newRunBindings(rootID, start.RunID),
 		},
 		modelFailures:   newInteractionModelFailures(),
 		chatResolver:    config.ChatResolver,

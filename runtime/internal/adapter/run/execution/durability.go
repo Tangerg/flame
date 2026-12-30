@@ -138,23 +138,21 @@ func (i *interactionSession) commitTree(ctx context.Context, update runs.Executi
 		return err
 	}
 	settled := settledTree{fact: runs.ExecutionTreeSettled{Update: update}}
-	var err error
-	settled.fact.Children, err = i.startedChildren(change)
-	if err != nil {
+	// A waiting subtree cancellation and a Scope append can both retire
+	// members. Neither can publish facts against the other's old bindings.
+	i.delegateSettlement.Lock()
+	defer i.delegateSettlement.Unlock()
+	if err := i.startedChildren(change, &settled); err != nil {
 		return err
 	}
+	var err error
 	settled.fact.Steers, err = i.admittedSteers(change)
 	if err != nil {
 		return err
 	}
 	i.state.mu.Lock()
-	hasChildren := len(i.state.delegateChildren) > 0
 	contextAdvances := (len(i.state.pendingInputs) > 0 || i.state.deployments.hasToolReceipts()) && i.state.boundary != interactionBoundaryAccepted
 	i.state.mu.Unlock()
-	if hasChildren {
-		i.delegateSettlement.Lock()
-		defer i.delegateSettlement.Unlock()
-	}
 	if i.state.observerAttached() {
 		if err := i.observeSettlement(ctx, change, contextAdvances, &settled); err != nil {
 			return err
@@ -166,12 +164,13 @@ func (i *interactionSession) commitTree(ctx context.Context, update runs.Executi
 	if err := i.persistSettledTree(ctx, settled.fact); err != nil {
 		return fmt.Errorf("execution: commit execution tree: %w", scopeCommitConflict(err))
 	}
-	i.bindStartedChildren(change)
+	i.state.mu.Lock()
+	i.state.bindings.commit(&settled)
+	i.state.retireToolCalls(change, settled.fact.Facts)
+	i.state.mu.Unlock()
 	for _, child := range settled.terminalChildren {
-		child.markProjected()
-		i.modelFailures.forget(child.childProcessID)
+		i.modelFailures.forget(child)
 	}
-	i.retireToolCalls(change, settled.fact.Facts)
 	return nil
 }
 
@@ -184,7 +183,9 @@ func (i *interactionSession) persistSettledTree(ctx context.Context, fact runs.E
 
 type settledTree struct {
 	fact             runs.ExecutionTreeSettled
-	terminalChildren []*managedDelegateCall
+	started          []*delegateCall
+	terminalChildren []scoperun.ProcessID
+	answered         []scoperun.ProcessID
 }
 
 func (i *interactionSession) observeSettlement(ctx context.Context, change treeChange, contextAdvances bool, settled *settledTree) error {
@@ -208,6 +209,9 @@ func (i *interactionSession) observeSettlement(ctx context.Context, change treeC
 		member, result, err := i.toolResult(call)
 		if err != nil {
 			return err
+		}
+		if call.delegate != nil {
+			settled.answered = append(settled.answered, call.delegate.child)
 		}
 		settled.fact.Facts = append(settled.fact.Facts, runs.ExecutorEvent{MemberID: member, Payload: result})
 	}

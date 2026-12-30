@@ -50,9 +50,9 @@ func (d *modelDispatch) preview(part chat.PartDelta) runs.ExecutionFact {
 
 // modelCallContext carries the identity of a model call and the Run it belongs to.
 func (i *interactionSession) modelCallContext(ctx context.Context, source modelCallSource, id string) (context.Context, error) {
-	runID, err := i.memberRun(source.effect.Process)
-	if err != nil {
-		return nil, err
+	_, runID := i.state.member(source.effect.Process)
+	if runID.IsZero() {
+		return nil, fmt.Errorf("execution: model process %s has no product owner", source.effect.Process)
 	}
 	return framecall.WithInvocation(executionctx.WithRun(ctx, runID), framecall.Invocation{
 		ID: id, Origin: extension.Automatic,
@@ -200,8 +200,8 @@ func (i *interactionModel) begin(
 	if err != nil {
 		return modelDispatch{}, err
 	}
-	owner, found := i.session.memberOwner(process)
-	if !found {
+	owner, runID := i.session.state.member(process)
+	if runID.IsZero() {
 		return modelDispatch{}, fmt.Errorf("execution: model process %s has no product owner", process)
 	}
 	memberID := owner.String()

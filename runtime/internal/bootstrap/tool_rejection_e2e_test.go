@@ -28,6 +28,7 @@ const (
 func TestRuntimeRejectedToolSurvivesFollowingCallsAndHistoryReads(t *testing.T) {
 	for _, test := range []rejectionScript{
 		{name: "invalid_requests", finish: chat.FinishReasonToolCalls, calls: []chat.ToolCall{
+			{ID: "valid_delegate", Name: "delegate_task", Arguments: `{"summary":"review","instructions":"inspect the changes"}`},
 			{ID: "schema", Name: "read", Arguments: `{"shell":"bash"}`},
 			{ID: "malformed", Name: "read", Arguments: `{"path":`},
 			{ID: "non_object", Name: "read", Arguments: `[]`},

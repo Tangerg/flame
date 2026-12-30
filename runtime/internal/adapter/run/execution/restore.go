@@ -22,16 +22,16 @@ func (i *interactionSession) bindContinuationTree(ctx context.Context, continuat
 	if err := i.restorable(ctx, checkpoint.tree.segment); err != nil {
 		return err
 	}
-	members, err := i.restoredExecutionMembers(continuation, snapshots, inspection.Root)
+	members, err := checkpoint.handoff.survivors(continuation)
 	if err != nil {
-		return fmt.Errorf("%w: %w", runs.ErrExecutorStateLost, err)
+		return err
 	}
-	calls, children, err := i.restoreDelegateCalls(checkpoint.history, snapshots, members)
+	bindings, err := i.restoreBindings(checkpoint.history, snapshots, members)
 	if err != nil {
 		return fmt.Errorf("%w: waiting delegate bindings: %w", runs.ErrExecutorStateLost, err)
 	}
 	if accepted {
-		if err := acceptedReleaseBoundary(checkpoint.handoff, inspection, projectedSubtrees(children)); err != nil {
+		if err := acceptedReleaseBoundary(checkpoint.handoff, inspection, checkpoint.handoff.retired(members)); err != nil {
 			return err
 		}
 	}
@@ -42,8 +42,7 @@ func (i *interactionSession) bindContinuationTree(ctx context.Context, continuat
 	if i.state.phase != interactionPending || i.state.process != nil {
 		return runs.ErrExecutionClaimed
 	}
-	i.state.delegateCalls = calls
-	i.state.delegateChildren = children
+	i.state.bindings = bindings
 	i.state.waitingCheckpoint = continuation.Checkpoint.Clone()
 	return nil
 }
@@ -90,81 +89,27 @@ func (i *interactionSession) recoverInputHandoff(ctx context.Context) error {
 	return nil
 }
 
-func (i *interactionSession) restoredExecutionMembers(
-	continuation runs.ExecutionContinuation,
-	snapshots map[scoperun.ProcessID]scoperun.ProcessInspection,
-	rootID scoperun.ProcessID,
-) (map[scoperun.ProcessID]runs.ExecutionMember, error) {
-	deployments, err := i.state.boundDeployments()
-	if err != nil {
-		return nil, err
-	}
-	members := make(map[scoperun.ProcessID]runs.ExecutionMember, len(continuation.Members))
-	for _, member := range continuation.Members {
-		processID, err := scoperun.ParseProcessID(member.MemberID)
-		if err != nil {
-			return nil, fmt.Errorf("execution member %q: %w", member.MemberID, err)
-		}
-		snapshot, found := snapshots[processID]
-		if !found || snapshot.Status.Terminal() {
-			return nil, fmt.Errorf("execution member %q has no active process", processID)
-		}
-		members[processID] = member
-	}
-	rootMember, found := members[rootID]
-	if !found || rootMember.RunID != continuation.RootRunID || !rootMember.ParentRunID.IsZero() {
-		return nil, errors.New("restored root process differs from the product root member")
-	}
-	if err := validateRestoredLineage(deployments, members, snapshots, rootID); err != nil {
-		return nil, err
-	}
-	for processID, snapshot := range snapshots {
-		if snapshot.Status.Terminal() || deployments.interactionChild(snapshot.Program) {
-			continue
-		}
-		if _, survives := members[processID]; !survives {
-			return nil, fmt.Errorf("active process %s has no surviving product member", processID)
-		}
-	}
-	return members, nil
-}
-
-func validateRestoredLineage(deployments *interactionDeploymentSet, members map[scoperun.ProcessID]runs.ExecutionMember, snapshots map[scoperun.ProcessID]scoperun.ProcessInspection, rootID scoperun.ProcessID) error {
-	for processID, member := range members {
-		relation := snapshots[processID].ID
-		if processID == rootID {
-			if relation.Depth() != 0 {
-				return errors.New("restored product root has a child process relation")
-			}
-			continue
-		}
-		parentID, child := relation.Parent()
-		for child && deployments.interactionChild(snapshots[parentID].Program) {
-			parentID, child = parentID.Parent()
-		}
-		parentMember, parentSurvives := members[parentID]
-		if !child || !parentSurvives || parentMember.RunID != member.ParentRunID {
-			return fmt.Errorf("restored member %s differs from product lineage", processID)
-		}
-	}
-	return nil
-}
-
-func (i *interactionSession) restoreDelegateCalls(
+func (i *interactionSession) restoreBindings(
 	history scoperun.Log,
 	snapshots map[scoperun.ProcessID]scoperun.ProcessInspection,
 	members map[scoperun.ProcessID]runs.ExecutionMember,
-) (map[delegateCallIdentity]*managedDelegateCall, map[scoperun.ProcessID]*managedDelegateCall, error) {
+) (runBindings, error) {
 	deployments, err := i.state.boundDeployments()
 	if err != nil {
-		return nil, nil, err
+		return runBindings{}, err
+	}
+	for id, process := range snapshots {
+		_, survives := members[id]
+		active := !process.Status.Terminal() && !deployments.interactionChild(process.Program)
+		if active != survives {
+			return runBindings{}, fmt.Errorf("process %s disagrees with the surviving members", id)
+		}
 	}
 	projected, err := interaction.ProjectHistory(history, deployments.interactionRefs()...)
 	if err != nil {
-		return nil, nil, err
+		return runBindings{}, err
 	}
-	calls := make(map[delegateCallIdentity]*managedDelegateCall)
-	children := make(map[scoperun.ProcessID]*managedDelegateCall)
+	bindings := newRunBindings(history.Root, members[history.Root].RunID)
 	for _, attribution := range projected.DelegateAttributions() {
 		parentID, _ := attribution.ProcessID().Parent()
 		parent, parentHeld := snapshots[parentID]
@@ -172,95 +117,58 @@ func (i *interactionSession) restoreDelegateCalls(
 		if !parentHeld || !childHeld {
 			continue
 		}
-		managed, err := restoreManagedDelegateCall(deployments, members, parent, child, attribution)
-		if err != nil {
-			return nil, nil, err
+		if err := bindings.restoreDelegate(deployments, members, parent, child, attribution); err != nil {
+			return runBindings{}, fmt.Errorf("delegate child %s: %w", child.ID, err)
 		}
-		calls[managed.identity], children[child.ID] = managed, managed
 	}
 	for processID := range members {
-		if processID.Depth() == 0 {
-			continue
-		}
-		if children[processID] == nil {
-			return nil, nil, fmt.Errorf("surviving child %s has no delegate attribution", processID)
+		if bindings.members[processID].IsZero() {
+			return runBindings{}, fmt.Errorf("surviving member %s has no delegate attribution", processID)
 		}
 	}
-	return calls, children, nil
+	return bindings, nil
 }
 
-func nearestProductMember(process scoperun.ProcessID, members map[scoperun.ProcessID]runs.ExecutionMember) (runs.ExecutionMember, bool) {
-	for process.Valid() {
-		if member, found := members[process]; found {
-			return member, true
-		}
-		parent, child := process.Parent()
-		if !child {
-			break
-		}
-		process = parent
-	}
-	return runs.ExecutionMember{}, false
-}
-
-func restoreManagedDelegateCall(
+// The surviving parent's drained tools say which answers are still owed
+// even when the child has already ended.
+func (b runBindings) restoreDelegate(
 	deployments *interactionDeploymentSet,
 	members map[scoperun.ProcessID]runs.ExecutionMember,
 	parent, child scoperun.ProcessInspection,
 	attribution interaction.DelegateAttribution,
-) (*managedDelegateCall, error) {
-	call := attribution.ToolCall()
+) error {
 	member, survives := members[child.ID]
-	if !survives && !child.Status.Terminal() {
-		return nil, fmt.Errorf("delegate child %s has no surviving run binding", child.ID)
+	if survives {
+		b.members[child.ID] = member.RunID
 	}
+	call := attribution.ToolCall()
 	target, managed := deployments.delegateTarget(parent.Program, call.Name)
 	if !managed || target.Ref() != child.Program {
-		return nil, fmt.Errorf("delegate child %s changed exact deployment", child.ID)
+		return errors.New("changed exact deployment")
 	}
 	arguments, err := decodeDelegateCall(call, target.Descriptor())
 	if err != nil {
-		return nil, fmt.Errorf("decode delegate child %s input: %w", child.ID, err)
+		return fmt.Errorf("decode delegate input: %w", err)
 	}
-	callID, err := logicalToolCallID(
-		parent.ID, attribution.ModelCallSequence(), attribution.ToolCallIndex(), call.ID, call.Name,
-	)
+	pending, err := newDelegateCall(child.ID, attribution.ModelCallSequence(), attribution.ToolCallIndex(), call, arguments)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	parentMember, _ := nearestProductMember(parent.ID, members)
-	pending, err := parentToolPending(parentMember, callID, call.ID)
-	if err != nil {
-		return nil, fmt.Errorf("delegate child %s: %w", child.ID, err)
-	}
-	if survives && !pending {
-		return nil, fmt.Errorf("delegate child %s has no unfinished parent tool", child.ID)
-	}
-	return &managedDelegateCall{
-		identity:          delegateCallIdentity{parentID: parent.ID, childKey: attribution.ChildKey()},
-		target:            target.Ref(),
-		call:              call,
-		arguments:         arguments,
-		modelCallSequence: attribution.ModelCallSequence(),
-		toolCallIndex:     attribution.ToolCallIndex(),
-		callID:            callID,
-		binding:           member.MemberBinding, childProcessID: child.ID,
-		parentToolFinished: !pending,
-		segmentProjected:   !survives,
-	}, nil
-}
-
-func parentToolPending(parent runs.ExecutionMember, callID runs.InvocationID, sourceCallID string) (bool, error) {
-	for _, drained := range parent.DrainedTools {
-		if drained.CallID != callID.String() {
+	owner := interactionMember(parent.ID)
+	for _, drained := range members[owner].DrainedTools {
+		if drained.CallID != pending.start.CallID {
 			continue
 		}
-		if drained.SourceCallID != sourceCallID {
-			return false, errors.New("child differs from its unfinished parent tool")
+		if drained.SourceCallID != call.ID {
+			return errors.New("child differs from its unfinished parent tool")
 		}
-		return true, nil
+		b.calls[child.ID] = pending
+		return nil
 	}
-	return false, nil
+	if survives {
+		return errors.New("no unfinished parent tool")
+	}
+	return nil
 }
 
 // restorable reports whether the checkpointed tree restores against the

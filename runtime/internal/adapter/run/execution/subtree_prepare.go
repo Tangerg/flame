@@ -50,7 +50,7 @@ func (i *interactionSession) claimSubtree(checkpoint runs.ExecutorCheckpoint, co
 		return nil, runs.ErrExecutionClaimed
 	case !i.state.waitingCheckpoint.Equal(checkpoint):
 		return nil, fmt.Errorf("%w: live interaction checkpoint differs from the waiting subtree request", runs.ErrInvalidExecutorCheckpoint)
-	case i.state.delegateChildren[control.Target] == nil:
+	case control.Target == i.rootID || i.state.bindings.members[control.Target].IsZero():
 		return nil, errors.New("execution: waiting subtree target has no delegate binding")
 	}
 	claim := &subtreeClaim{session: i, control: control, done: make(chan struct{})}
@@ -104,20 +104,18 @@ func (i *interactionSession) subtreeMembers(inspection scoperun.TreeInspection, 
 	if err != nil {
 		return nil, err
 	}
+	i.state.mu.Lock()
+	defer i.state.mu.Unlock()
 	members := make(map[string]identity.RunID)
 	for _, process := range inspection.Processes {
 		if process.Status.Terminal() || !target.Contains(process.ID) || deployments.interactionChild(process.Program) {
 			continue
 		}
-		i.state.mu.Lock()
-		managed := i.state.delegateChildren[process.ID]
-		i.state.mu.Unlock()
-		if managed == nil {
+		id := i.state.bindings.members[process.ID]
+		if id.IsZero() {
 			return nil, fmt.Errorf("execution: canceled interaction member %s has no delegate binding", process.ID)
 		}
-		managed.mu.Lock()
-		members[process.ID.String()] = managed.binding.RunID
-		managed.mu.Unlock()
+		members[process.ID.String()] = id
 	}
 	return members, nil
 }

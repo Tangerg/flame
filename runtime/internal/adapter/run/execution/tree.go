@@ -138,8 +138,8 @@ func (i *interactionSession) memberInterruptions(inspection scoperun.TreeInspect
 	interruptions := make([]runs.MemberInterruption, 0, len(pendingInputs))
 	for _, pending := range pendingInputs {
 		wait := pending.WaitID()
-		member, bound := i.toolCallMember(wait.Process)
-		if !bound {
+		member, runID := i.state.member(wait.Process)
+		if runID.IsZero() {
 			continue
 		}
 		prompt, err := runinput.DecodePrompt(pending.Prompt().JSON())

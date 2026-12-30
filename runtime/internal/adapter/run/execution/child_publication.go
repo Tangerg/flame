@@ -2,8 +2,6 @@ package execution
 
 import (
 	"errors"
-	"iter"
-	"maps"
 	"slices"
 	"strings"
 
@@ -11,75 +9,51 @@ import (
 	scoperun "github.com/Tangerg/scope/agent/run"
 )
 
-func (i *interactionSession) delegateCall(parent scoperun.ProcessID, key scoperun.ChildKey) *managedDelegateCall {
+func (i *interactionSession) startedChildren(change treeChange, settled *settledTree) error {
 	i.state.mu.Lock()
 	defer i.state.mu.Unlock()
-	return i.state.delegateCalls[delegateCallIdentity{parentID: parent, childKey: key}]
-}
-
-func (i *interactionSession) startedDelegates(change treeChange) iter.Seq2[scoperun.Spawned, *managedDelegateCall] {
-	return func(yield func(scoperun.Spawned, *managedDelegateCall) bool) {
-		for _, started := range change.records[scoperun.Spawned]() {
-			parent, _ := started.Process.Parent()
-			key, _ := started.Process.Key()
-			if managed := i.delegateCall(parent, key); managed != nil && !yield(started, managed) {
-				return
-			}
+	for _, started := range change.records[scoperun.Spawned]() {
+		if i.state.deployments.interactionChild(started.Program) {
+			continue
 		}
-	}
-}
-
-func (i *interactionSession) startedChildren(change treeChange) ([]runs.ChildRunStart, error) {
-	var publications []runs.ChildRunStart
-	for started, managed := range i.startedDelegates(change) {
-		managed.mu.Lock()
-		admission, binding := managed.admission, managed.binding
-		managed.mu.Unlock()
-		if !admission.Valid() || admission.ProcessID() != started.Process || admission.ProgramRef() != started.Program {
-			return nil, errors.New("execution: published child differs from its admission")
+		call := i.state.bindings.calls[started.Process]
+		if call == nil || call.launch == nil || call.launch.program != started.Program || call.launch.binding.RunID.IsZero() {
+			return errors.New("execution: published child differs from its admission")
 		}
-		publications = append(publications, runs.ChildRunStart{MemberBinding: binding, At: started.At.UTC()})
+		settled.started = append(settled.started, call)
+		settled.fact.Children = append(settled.fact.Children, runs.ChildRunStart{
+			MemberBinding: call.launch.binding, At: started.At.UTC(),
+		})
 	}
-	return publications, nil
+	return nil
 }
 
-func (i *interactionSession) bindStartedChildren(change treeChange) {
-	for started, managed := range i.startedDelegates(change) {
-		managed.mu.Lock()
-		managed.childProcessID = started.Process
-		managed.mu.Unlock()
-		i.state.mu.Lock()
-		i.state.delegateChildren[started.Process] = managed
-		i.state.mu.Unlock()
-	}
-}
-
-// refusedDelegate returns the Delegate call whose child start an Effect asked
-// for. Only a refusal settles that Effect.
-func (i *interactionSession) refusedDelegate(request scoperun.EffectRequest) *managedDelegateCall {
-	start, found := request.Effect().ChildStart()
-	if !found {
-		return nil
-	}
-	return i.delegateCall(request.ID().Process, start.Key)
-}
-
-// endedDelegates finds the calls whose child has ended and whose surviving
-// parent has no result yet. A child can end while the tree is parked with no
-// Segment to receive the result, so the tree answers, not the change.
-func (i *interactionSession) endedDelegates(inspection scoperun.TreeInspection, retired retiredSubtrees) []*managedDelegateCall {
-	i.state.mu.Lock()
-	children := maps.Clone(i.state.delegateChildren)
-	i.state.mu.Unlock()
-	var ended []*managedDelegateCall
-	for id, managed := range children {
+// A child can end while the tree is parked with no Segment to receive the
+// result. Only outstanding calls need to be checked when the tree resumes.
+func (b runBindings) endedDelegates(inspection scoperun.TreeInspection) []*delegateCall {
+	var ended []*delegateCall
+	for id, call := range b.calls {
+		if call.launch != nil {
+			continue
+		}
 		if child, held := inspection.Process(id); held && !child.Status.Terminal() {
 			continue
 		}
-		if !managed.answered() && !retired.contains(managed.identity.parentID) {
-			ended = append(ended, managed)
-		}
+		ended = append(ended, call)
 	}
-	slices.SortFunc(ended, func(a, b *managedDelegateCall) int { return strings.Compare(a.callID.String(), b.callID.String()) })
+	slices.SortFunc(ended, func(a, b *delegateCall) int { return strings.Compare(a.start.CallID, b.start.CallID) })
 	return ended
+}
+
+func (b runBindings) commit(settled *settledTree) {
+	for _, call := range settled.started {
+		b.members[call.child] = call.launch.binding.RunID
+		call.launch = nil
+	}
+	for _, child := range settled.terminalChildren {
+		delete(b.members, child)
+	}
+	for _, child := range settled.answered {
+		delete(b.calls, child)
+	}
 }

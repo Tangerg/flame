@@ -12,8 +12,8 @@ import (
 )
 
 func (i *interactionSession) rememberModelFailure(source scoperun.ProcessID, cause error) error {
-	owner, found := i.memberOwner(source)
-	if !found {
+	owner := interactionMember(source)
+	if !owner.Valid() {
 		return fmt.Errorf("execution: failed model process %s has no product owner", source)
 	}
 	i.modelFailures.record(owner, modelFailure(cause))

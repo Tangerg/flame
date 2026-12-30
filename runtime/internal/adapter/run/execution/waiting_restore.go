@@ -70,7 +70,9 @@ func (i *InteractionExecutor) publishRestored(
 	subtree *subtreeCancellationRestore,
 ) error {
 	if subtree != nil {
-		session.retireSubtree(subtree.control.Target)
+		session.state.mu.Lock()
+		session.state.bindings.retireSubtree(subtree.control.Target)
+		session.state.mu.Unlock()
 		return i.publishInteraction(ctx, session)
 	}
 	if boundary == interactionBoundaryAccepted {

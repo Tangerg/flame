@@ -242,3 +242,14 @@ func (i *InteractionExecutor) discardInteraction(session *interactionSession) er
 	i.sessions.remove(session)
 	return nil
 }
+
+func (i *interactionSession) installDeployments(deployments *interactionDeploymentSet) error {
+	if deployments == nil || !deployments.root.Valid() {
+		return errors.New("execution: install invalid interaction deployments")
+	}
+	i.state.mu.Lock()
+	i.state.deployments = deployments
+	i.deployment = deployments.root
+	i.state.mu.Unlock()
+	return nil
+}

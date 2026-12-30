@@ -68,31 +68,14 @@ func (c *subtreeClaim) commitProjection() error {
 
 	state := &session.state
 	state.mu.Lock()
+	defer state.mu.Unlock()
 	if state.phase == interactionFinished || state.subtree != c || state.boundary != interactionBoundarySubtreePrepared {
-		state.mu.Unlock()
 		return runs.ErrExecutionClaimed
 	}
 	state.boundary = interactionBoundarySubtreeApplying
 	state.waitingCheckpoint = c.checkpoint
-	state.mu.Unlock()
-	session.retireSubtree(c.control.Target)
+	state.bindings.retireSubtree(c.control.Target)
 	return nil
-}
-
-func (i *interactionSession) retireSubtree(target scoperun.ProcessID) {
-	i.state.mu.Lock()
-	var retired []*managedDelegateCall
-	for id, child := range i.state.delegateChildren {
-		if target.Contains(id) {
-			retired = append(retired, child)
-		}
-	}
-	i.state.mu.Unlock()
-
-	// Child admission can acquire the session lock with a child already held.
-	for _, child := range retired {
-		child.markProjected()
-	}
 }
 
 func (i *interactionSession) settleWaitingSubtree(ctx context.Context, control scoperun.Cancellation) error {
