@@ -353,15 +353,6 @@ export function ChatPanel({ ref }: Props) {
               resizeLabel={t("dock.action.resize")}
               handleClassName="agent-pane-resizer"
               defaultLayout={dockLayout}
-              onLayoutChange={({ conversation = 0, dock = 0 }) => {
-                // Retain usable reading widths relative to the group, even if the sidebar moves.
-                if (conversation === 0) return;
-                conversationRef.current?.style.setProperty(
-                  "--conversation-width",
-                  `${conversation}cqi`,
-                );
-                if (dock > 0) dockRef.current?.style.setProperty("--dock-open-width", `${dock}cqi`);
-              }}
               onLayoutCommit={saveDockLayout}
             >
               <PaneSplit.Pane

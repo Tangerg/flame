@@ -159,7 +159,7 @@ export const paneStyles = stylex.create({
     containerType: "inline-size",
     containerName: "conversation",
   },
-  coveredConversation: { minWidth: "var(--conversation-width, 0px)", opacity: 0 },
+  coveredConversation: { opacity: 0 },
   belowHeader: {
     marginBlockStart: "calc(-1 * var(--window-header-height))",
     height: "calc(100% + var(--window-header-height))",

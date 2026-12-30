@@ -563,36 +563,32 @@ body,
   min-height: var(--window-header-height);
 }
 
+.agent-shell {
+  --pane-duration: 0s;
+  --pane-ease: var(--ease-drawer);
+}
+
+.agent-shell:is([data-sidebar="expanded"], [data-sidebar="collapsed"]) {
+  --pane-duration: var(--dur-drawer);
+}
+
 .agent-dock-row {
   position: relative;
+  --pane-duration: 0s;
+  --pane-ease: var(--ease-out);
+}
+
+.agent-dock-row[data-dock="open"] {
+  --pane-duration: var(--dur-slow);
+}
+
+.agent-dock-row[data-presentation="dock"][data-dock="collapsed"] {
+  --pane-duration: var(--dur-med);
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .agent-shell:is([data-sidebar="expanded"], [data-sidebar="collapsed"])
-    > [data-group]:not([data-resizing])
-    > [data-panel] {
-    transition: flex-grow var(--dur-drawer) var(--ease-drawer);
-  }
-
-  .agent-dock-row[data-dock="open"] {
-    --split-duration: var(--dur-slow);
-  }
-
-  .agent-dock-row[data-presentation="dock"][data-dock="collapsed"] {
-    --split-duration: var(--dur-med);
-  }
-
-  .agent-dock-row > [data-group]:not([data-resizing]) > [data-panel] {
-    transition: flex-grow var(--split-duration, 0s) var(--ease-out);
-  }
-
-  /* Keep the reader at its previous width until the split has room for it again. */
-  .agent-dock-row[data-presentation="dock"]
-    > [data-group]:not([data-resizing])
-    .agent-conversation-pane {
-    transition:
-      opacity var(--polish-fast),
-      min-width 0s var(--split-duration);
+  .agent-dock-row[data-presentation="dock"] .agent-conversation-pane {
+    transition: opacity var(--polish-fast);
   }
 
   .agent-dock-row[data-presentation="main"][data-dock="open"] .agent-conversation-pane {
@@ -616,12 +612,10 @@ body,
 }
 
 .agent-dock-row[data-presentation="dock"] .agent-context-dock > .agent-workspace-surface {
-  min-inline-size: var(--dock-content-width);
   background-color: var(--app-dock-surface);
 }
 
 .agent-dock-row[data-presentation="dock"] .agent-context-dock {
-  --dock-content-width: calc(var(--dock-open-width, 0px) - var(--island-inset, 0px));
   transition: opacity var(--polish-fast);
 }
 
@@ -677,11 +671,6 @@ body,
 .agent-surface-header.agent-dock-header {
   gap: var(--spacing);
   padding-inline: calc(var(--dock-content-edge) - var(--dock-tab-inset)) var(--dock-control-span);
-}
-
-/* The tabs are laid out at the reader's width while the Dock slides open. */
-.agent-dock-row[data-presentation="dock"] .agent-dock-header {
-  min-inline-size: var(--dock-content-width);
 }
 
 .agent-index-scroll {

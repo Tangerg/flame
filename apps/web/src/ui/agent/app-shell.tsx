@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { type ReactNode, createContext, useContext, useMemo, useRef, useState } from "react";
+import { type ReactNode, createContext, useContext, useMemo, useState } from "react";
 import { ContentVisibility, PaneSplit } from "@flame/ui";
 import { AgentCompactSidebar, AgentSidebar } from "./sidebar";
 import { AgentDrawerToggle } from "./surface-header";
@@ -30,11 +30,7 @@ const styles = stylex.create({
     flex: 1,
     zIndex: "var(--layer-card)",
   },
-  drawer: {
-    height: "100%",
-    flexShrink: 0,
-    width: "var(--sidebar-open-width, 100%)",
-  },
+  drawer: { height: "100%" },
   hidden: { visibility: "hidden" },
 });
 
@@ -71,7 +67,6 @@ export function AgentAppShell({
   const [shell, setShell] = useState<HTMLDivElement | null>(null);
   const [notificationLayer, setNotificationLayer] = useState<HTMLDivElement | null>(null);
   const elements = useMemo(() => ({ shell, notificationLayer }), [shell, notificationLayer]);
-  const drawerRef = useRef<HTMLDivElement>(null);
   const hasSidebar = sidebar !== undefined;
   const showSidebar = hasSidebar && !sidebarCovered;
   const dockedSidebar = hasSidebar && !compactSidebar;
@@ -118,12 +113,6 @@ export function AgentAppShell({
           resizeLabel={sidebarCovered ? null : sidebarResizeLabel}
           handleClassName="agent-seam-rail"
           defaultLayout={sidebarLayout}
-          onLayoutChange={({ sidebar = 0 }) => {
-            // Slide a full-width sidebar behind the window edge without wrapping its rows.
-            if (sidebar > 0) {
-              drawerRef.current?.style.setProperty("--sidebar-open-width", `${sidebar}cqi`);
-            }
-          }}
           onLayoutCommit={onLayoutChanged}
         >
           {dockedSidebar && (
@@ -136,7 +125,6 @@ export function AgentAppShell({
               align="end"
             >
               <div
-                ref={drawerRef}
                 inert={sidebarCovered}
                 aria-hidden={sidebarCovered || undefined}
                 {...stylex.props(styles.drawer, sidebarCovered && styles.hidden)}

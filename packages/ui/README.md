@@ -831,9 +831,10 @@ Use `PaneSplit` for two adjacent work areas with a shared resize handle.
 Give each `PaneSplit.Pane` a stable id. Numeric sizes are pixels, percentages
 use strings. A collapsed pane stays mounted and inert. Omit a pane when its
 content moves elsewhere, or set `resizeLabel` to null while covered.
-Read the saved proportions once with `defaultLayout`. Store only
-`onLayoutCommit` values. `onLayoutChange` also reports temporary sizes as
-the window changes, for positioning content during transitions.
+Read the saved proportions once with `defaultLayout` and store the values
+of `onLayoutCommit`. A pane slides open and shut while its content keeps the
+width it has when open. Set `--pane-duration` and `--pane-ease` around the
+split to match a slower movement beside it.
 
 Use `SplitView` when one of the open views can stay beside another.
 Keep `active` and the optional `beside` in a single `SplitSelection`.

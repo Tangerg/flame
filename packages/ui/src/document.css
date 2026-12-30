@@ -231,6 +231,15 @@
   outline: none;
 }
 
+/* The split library styles its pane element itself, so the slide is set from here. A drag and
+   a window being resized move the panes at once. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-slot="pane-split"]:not([data-resizing]) > [data-panel] {
+    transition: flex-grow var(--pane-duration, var(--dur-med))
+      var(--pane-ease, var(--ease-out));
+  }
+}
+
 /* A borderless record list bleeds into the gutter for row fills; a disclosure row has none,
    so it takes the inset back to keep its mark and text on the column edge. */
 @layer components {
