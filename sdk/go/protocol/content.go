@@ -12,6 +12,10 @@ import (
 	"unicode/utf8"
 )
 
+// MaximumContentBytes bounds a complete binary response, including plugin
+// archives which can be larger than an RPC envelope.
+const MaximumContentBytes = 256 << 20
+
 //flame:enum
 type ContentPurpose string
 
@@ -65,6 +69,10 @@ func (u Upload) Intent() (Content, error) {
 
 func (c Content) MatchesUpload(intent Content) bool {
 	return c.Ref != "" && c.SHA256 == intent.SHA256 && c.Purpose == intent.Purpose && c.Name == intent.Name && c.Bytes == intent.Bytes && c.MediaType == intent.MediaType
+}
+
+func (c Content) MatchesRepresentation(size int64, digest string) bool {
+	return c.Bytes == strconv.FormatInt(size, 10) && c.SHA256 == digest
 }
 
 func ContentDigest(data []byte) string {

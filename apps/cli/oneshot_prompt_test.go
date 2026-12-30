@@ -211,7 +211,7 @@ func requireStoredAttachments(t *testing.T, remote runtimeclient.RemoteConfig, i
 			if part.Content == nil {
 				t.Fatal("missing attachment reference")
 			}
-			data, err := client.ReadContent(t.Context(), part.Content.Ref)
+			data, err := client.ReadContent(t.Context(), *part.Content)
 			if err != nil || protocol.ContentDigest(data) != part.Content.SHA256 {
 				t.Fatalf("saved attachment = %v, %v", part.Content, err)
 			}

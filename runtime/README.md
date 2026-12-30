@@ -302,7 +302,9 @@ the original key. A conflicting intent and a retired key both return 409
 with distinct codes. A successful delivery, replay and same-principal lookup
 identify the same resources in `receipt.refs`, even without a result body.
 `GET /content/{ref}` rechecks authority before cache validators or a
-single byte range. Staging expires independently of receipt retention.
+single byte range. Go callers pass the complete `protocol.Content` to
+`ReadContent` so both bindings verify the bytes against the original reference.
+Staging expires independently of receipt retention.
 Runtime checks the persisted deadlines at startup and wakes for the
 next expiry even when no further uploads arrive. Cleanup leaves command
 evidence and content retained by other owners intact.

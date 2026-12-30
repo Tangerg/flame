@@ -19,14 +19,17 @@ func (r *Runtime) StageContent(ctx context.Context, upload protocol.Upload) (*pr
 	return &decision, nil
 }
 
-func (r *Runtime) ReadContent(ctx context.Context, ref string) ([]byte, error) {
+func (r *Runtime) ReadContent(ctx context.Context, content protocol.Content) ([]byte, error) {
 	endpoint, err := r.endpoint(ctx)
 	if err != nil {
 		return nil, err
 	}
-	c, err := endpoint.ReadContent(ctx, ref)
+	c, err := endpoint.ReadContent(ctx, content.Ref)
 	if err != nil {
 		return nil, err
+	}
+	if !content.MatchesRepresentation(int64(len(c.Data)), c.SHA256) || protocol.ContentDigest(c.Data) != content.SHA256 {
+		return nil, protocol.ErrDigestMismatch
 	}
 	return c.Data, nil
 }

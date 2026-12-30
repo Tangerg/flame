@@ -248,7 +248,9 @@ A `MutationJournalCleanupError` carries the confirmed outcome. Call
 
 The [HTTP transport](src/transports/http.ts) captures the endpoint, credentials
 and limits on creation. Use HTTPS for bearer credentials outside loopback.
-`maximumResponseBytes` limits ordinary response bodies including errors.
+`maximumResponseBytes` limits ordinary response bodies, including errors
+and binary downloads. The defaults are `RPC_HTTP.maximumMessageBytes` for
+documents and `RPC_HTTP.maximumContentBytes` for downloads.
 `maximumEventStreamFrameBytes` limits each SSE JSON-RPC envelope, excluding
 field prefixes and delimiters. Custom transports mark stream frames with
 `TransportMessageMetadata.streamed`.

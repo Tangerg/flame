@@ -53,9 +53,13 @@ and bytes. It computes the digest before dispatch. Preserve the upload across
 an unknown acknowledgement. `Upload.Intent` identifies the required bytes
 and metadata without persisting the bytes. Check `GetCommand` first on
 reconnect. Only a verified absence within the replay period permits a retry
-with the original key and matching input. `ReadContent` checks the complete representation
-against its length and digest. Both operations are available on the local
-Runtime and the HTTP client. A Frame backend has no direct content channel.
+with the original key and matching input.
+
+Pass the complete `protocol.Content` to `ReadContent(ctx, content)`. The local
+Runtime and HTTP client check the size and SHA-256 against that reference.
+The HTTP client accepts binary responses up to `protocol.MaximumContentBytes`
+independently of the JSON-RPC envelope limit. A Frame backend has no direct
+content channel.
 
 Typed plugin bindings capture the admitted contract by value. Replacing the
 caller's Capability cannot retarget a bound method or its delayed stream.

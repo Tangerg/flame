@@ -42,6 +42,8 @@ export const MAXIMUM_RUNTIME_EVENT_SEQUENCE = MAXIMUM_EXACT_JSON_INTEGER;
 
 export const RPC_HTTP = {
   callStatus: 200,
+  maximumMessageBytes: 134217728,
+  maximumContentBytes: 268435456,
   documentMediaType: "application/json",
   streamMediaType: "text/event-stream",
   problemMediaType: "application/problem+json",

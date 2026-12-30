@@ -44,8 +44,8 @@ func (s *Server) stageContent(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, protocol.ErrTooLarge, "upload exceeds limit")
 		return
 	}
-	data, err := io.ReadAll(io.LimitReader(r.Body, r.ContentLength+1))
-	if err != nil || int64(len(data)) != r.ContentLength {
+	data := make([]byte, r.ContentLength)
+	if _, err := io.ReadFull(r.Body, data); err != nil {
 		writeProblem(w, protocol.ErrContentInvalid, "incomplete upload")
 		return
 	}

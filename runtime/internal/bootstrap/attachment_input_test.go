@@ -205,7 +205,7 @@ func TestUploadedInputReachesTheModelAndSurvivesRestart(t *testing.T) {
 		t.Fatalf("attachment did not transfer to session history: %+v", ref)
 	}
 	reopened := connectRuntimeHTTP(t, second, 1<<20)
-	data, err := reopened.ReadContent(ctx, ref.Ref)
+	data, err := reopened.ReadContent(ctx, *ref)
 	if err != nil || string(data) != payload {
 		t.Fatalf("download after restart: %q,%v", data, err)
 	}

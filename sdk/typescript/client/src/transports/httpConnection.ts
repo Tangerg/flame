@@ -1,4 +1,9 @@
-import { HTTP_HEADERS, PROBLEM_RECOVERY, PROTOCOL_VERSION } from "@flame/runtime-client/wire";
+import {
+  HTTP_HEADERS,
+  PROBLEM_RECOVERY,
+  PROTOCOL_VERSION,
+  RPC_HTTP,
+} from "@flame/runtime-client/wire";
 import { endpointAcceptsBearer, requireRuntimeEndpoint } from "../endpoint";
 import { protocolViolation, RpcError } from "../errors";
 import { createSidecarClient } from "../sidecar";
@@ -22,6 +27,7 @@ export interface HttpConnectionConfig {
 export interface HttpConnection {
   readonly baseUrl: string;
   readonly documentLimit: number;
+  readonly contentLimit: number;
   readonly fetch: typeof fetch;
   /** Whether the connection may carry the credential of a realm it controls. */
   readonly controlsRealms: boolean;
@@ -72,6 +78,7 @@ export function createHttpConnection(config: HttpConnectionConfig): HttpConnecti
   return {
     baseUrl,
     documentLimit,
+    contentLimit: config.maximumResponseBytes ?? RPC_HTTP.maximumContentBytes,
     fetch: (input, init) => fetchImpl(input, init),
     controlsRealms: !browser && acceptsBearer,
     get scope() {
