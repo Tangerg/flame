@@ -101,9 +101,6 @@ func (f *exportFile) discard() error {
 }
 
 func (f *exportFile) publish() error {
-	if f.file == nil {
-		return os.ErrClosed
-	}
 	mode := filesystem.PrivateFileMode
 	if f.selectedVersion != nil {
 		mode = f.selectedVersion.Mode().Perm()

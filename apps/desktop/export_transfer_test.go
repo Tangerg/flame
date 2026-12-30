@@ -264,3 +264,46 @@ func TestExportLimitsRawChunkSizeEvenWithSameEncodedLength(t *testing.T) {
 		t.Fatalf("complete export: %v, %v", info, err)
 	}
 }
+
+func TestCanceledExportReleasesItsHandleBeforeCleanup(t *testing.T) {
+	const name = "export.txt"
+	dir := filepath.Join(t.TempDir(), "documents")
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	host, first := beginExport(t, filepath.Join(dir, name), 0)
+	// Make the staging path inaccessible without removing the original file.
+	if err := os.Rename(dir, dir+".saved"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(dir, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cancelErr := host.CancelFileSave(first)
+	stale := host.CancelFileSave(first)
+	_, blocked := host.BeginFileSave(name, 0)
+	if err := os.Remove(dir); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(dir+".saved", dir); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := errors.AsType[*os.PathError](cancelErr); !ok {
+		t.Errorf("cancel hid the cleanup error: %v", cancelErr)
+	}
+	if _, ok := errors.AsType[*os.PathError](blocked); !ok {
+		t.Errorf("new export should report pending cleanup: %v", blocked)
+	}
+	next, err := host.BeginFileSave(name, 0)
+	if err != nil || next == "" {
+		t.Fatalf("begin after restoring access = %q, %v", next, err)
+	}
+	requireDesktopFailure(t, stale, bridge.SaveMissing)
+	requireDesktopFailure(t, host.CancelFileSave(first), bridge.SaveMissing)
+	if err := host.FinishFileSave(next); err != nil {
+		t.Fatal(err)
+	}
+	if entries, err := os.ReadDir(dir); err != nil || len(entries) != 1 || entries[0].Name() != name {
+		t.Fatalf("export directory = %v, %v", entries, err)
+	}
+}
