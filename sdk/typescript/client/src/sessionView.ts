@@ -9,7 +9,6 @@ import type {
   SessionView,
   ViewChange,
 } from "@flame/runtime-client/wire";
-import { compareRuntimeInstants } from "./instant";
 
 /** Names the first set of records outside the requested history. */
 export function historyMismatch(
@@ -31,15 +30,16 @@ export function changeMismatch(key: SessionKey, change: ViewChange): string | un
   return historyMismatch(key, change, change.requests);
 }
 
+/** The most recent result of work done here, once the Session is idle. */
 export function latestSessionOutcome(card: SessionCard) {
-  const { session, activity, lastRootId, lastRootOutcome } = card;
-  if (
-    activity === "idle" &&
-    lastRootId &&
-    lastRootOutcome &&
-    compareRuntimeInstants(session.lastActivityAt, session.createdAt) > 0
-  ) {
-    return { runId: lastRootId, outcome: lastRootOutcome, activityAt: session.lastActivityAt };
+  const { session, activity, lastRoot } = card;
+  if (activity === "idle" && lastRoot && !lastRoot.inherited) {
+    return {
+      runId: lastRoot.id,
+      ordinal: lastRoot.ordinal,
+      outcome: lastRoot.outcome,
+      activityAt: session.lastActivityAt,
+    };
   }
 }
 
@@ -89,11 +89,7 @@ function join(earlier: ItemPage, later: ItemPage): ItemPage {
     items: mergeRevisions(earlier.items, later.items, (a, b) =>
       compareDecimal(b.ordinal, a.ordinal),
     ),
-    runs: mergeRevisions(
-      earlier.runs,
-      later.runs,
-      (a, b) => compareRuntimeInstants(a.createdAt, b.createdAt) || compareText(a.id, b.id),
-    ),
+    runs: mergeRevisions(earlier.runs, later.runs, (a, b) => compareDecimal(a.ordinal, b.ordinal)),
     inputs: mergeRevisions(unappliedInputs(earlier.inputs, later.items), later.inputs, (a, b) =>
       compareDecimal(a.delivery.sequence, b.delivery.sequence),
     ),

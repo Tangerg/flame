@@ -13,10 +13,10 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
-// Only work in the tree advances activity. Edits to metadata do not.
+// The inherited prefix belongs to another Session, even when its clock was ahead.
 const sessionActivity = `(
  SELECT sessions.*,
-    MAX(created_at, COALESCE((SELECT MAX(updated_at) FROM runs WHERE session_id = sessions.id), created_at),
+    MAX(created_at, COALESCE((SELECT MAX(updated_at) FROM runs WHERE session_id = sessions.id AND seq > sessions.inherited_through), created_at),
         COALESCE((SELECT MAX(started_at) FROM visible_model_calls WHERE session_id = sessions.id AND run_id IS NOT NULL), created_at)) AS last_activity_at
  FROM sessions
 )`

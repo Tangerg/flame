@@ -12,6 +12,7 @@ export class CurrentRootMaterial {
   static readonly idle = new CurrentRootMaterial(null);
 
   readonly runId: string | null;
+  readonly ordinal: string | null;
   readonly status: AgentRunView["status"] | "idle";
   readonly outcome: AgentRunOutcome | null;
   readonly contextTokens: number | null;
@@ -21,6 +22,7 @@ export class CurrentRootMaterial {
 
   private constructor(run: AgentRunView | null) {
     this.runId = run?.id ?? null;
+    this.ordinal = run?.ordinal ?? null;
     this.status = run?.status ?? "idle";
     this.outcome = run?.outcome ?? null;
     this.contextTokens = run?.contextTokens ?? null;

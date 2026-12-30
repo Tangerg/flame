@@ -257,7 +257,7 @@ func liveBoundary(t *testing.T, views iter.Seq[protocol.SessionView], runID stri
 	t.Helper()
 	for view := range views {
 		info := view.Info
-		if info.LastRootID == runID || waiting && info.ActiveRootID == runID && info.Activity == protocol.SessionStatusWaiting {
+		if info.LastRootID() == runID || waiting && info.ActiveRootID == runID && info.Activity == protocol.SessionStatusWaiting {
 			return view
 		}
 	}
@@ -279,7 +279,7 @@ func (f liveDeepSeekFixture) runTurn(t *testing.T, sessionID, prompt string) liv
 		return item.RunID == started.RunID && item.Kind == protocol.ItemCompaction
 	})
 	run := f.getCompletedRun(t, sessionID, started.RunID)
-	if last := view.Info.LastRootOutcome; last.Kind != run.Run.Outcome.Kind {
+	if last := view.Info.LastRoot; last == nil || last.Outcome.Kind != run.Run.Outcome.Kind {
 		t.Fatalf("session boundary disagrees with completed run: %+v, %+v", last, run.Run)
 	}
 	return liveTurn{finalText: f.finalAnswer(t, run.Run), compactionSeen: compactionSeen, run: run}

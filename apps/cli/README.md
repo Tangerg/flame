@@ -110,7 +110,10 @@ tool call returned, also when it failed, and `feedback` what the user wrote when
 they denied it. A call with the status `unknown` may have taken effect, and its
 `problem.message` says why nobody knows. Run summaries include `stopping` and
 `recovering`.
-`runs ls --json` omits usage. Where it is present, `usage.calls` counts the
+The Session picker keeps inherited failures out of its alerts. Open the
+copied transcript to inspect those outcomes.
+`runs ls --json` orders Runs by descending `ordinal`, the decimal position in
+local admission order, and omits usage. Where present, `usage.calls` counts the
 model calls of the Run. `usage.tokens` covers the `usage.reported` ones and
 `usage.cost` the `usage.priced` ones. Both are absent when they cover no call.
 Read token counts and `activeMs` as decimal strings. Cost retains the original

@@ -77,18 +77,21 @@ acknowledgement, notifications and refusals against the dispatched request.
   reconnect. Abort or return the iterator to unsubscribe.
 - `sessions.list` returns the favorite flag and its version in `card.preferences`.
   Pass that version to `sessions.setFavorite` when the user acts on the card.
-  Use `latestSessionOutcome(card)` to report the last root Run that finished in
-  this Session. It returns nothing while work is active or when the only results
-  belong to history copied into the Session.
+  `card.lastRoot` describes the most recently settled root, including inherited
+  history. Use `latestSessionOutcome(card)` to report work done in this Session.
+  It returns nothing during active work or when the last result was inherited.
+  Store its decimal `ordinal` for read markers scoped to this Runtime store.
+  Rollback preserves the retained ordinals. Restoring an archive assigns new ones.
 - Use the displayed Session's ID and history ID for `history.preview`. For a fork
   that depends on the current source settings, also pass `card.session.version`
   as `sourceVersion`. Pass that review to `history.fork`.
 - `sessions.watch({ sessionId }, signal)` returns the Session view as `result`
   and its changes as `events`. `applySessionChange(view, event.change)` returns
   the next view and `withEarlierHistory(view, ...pages)` adds consecutive
-  `items.list` pages in the default newest-first cursor order. Use
-  `client.maximumPageSize` for the largest page advertised by the supplied
-  capabilities. Without them, leave the size to Runtime. Treat views, pages and
+  `items.list` pages in the default newest-first cursor order. The view orders
+  Runs by ascending decimal `ordinal` within a history. `runs.list` returns the
+  most recently admitted first. Use `client.maximumPageSize` for the largest
+  page advertised by the supplied capabilities. Without them, leave the size to Runtime. Treat views, pages and
   changes as immutable because unchanged records and arrays are shared.
   For a single turn, pass `rootRunId` to `sessions.snapshot` or `sessions.watch`.
   It scopes history, queued inputs and previews. Continue with that `runId` and

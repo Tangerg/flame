@@ -130,7 +130,7 @@ func (l *sessionLifecycle) presentSessionUpdate(event conversation.SessionUpdate
 
 func (l *sessionLifecycle) presentSessionChange(view conversation.View, previews *transcriptView, observed time.Time) error {
 	previous := l.session
-	sameTurn := previous.Info.LastRootID == view.Info.LastRootID && previous.Info.ActiveRootID == view.Info.ActiveRootID
+	sameTurn := previous.Info.LastRootID() == view.Info.LastRootID() && previous.Info.ActiveRootID == view.Info.ActiveRootID
 	if previous.starting && !l.runs.openingVisible(view) {
 		// Keep the echo, but a competing turn ends the cleared screen.
 		previous.cleared = previous.cleared && sameTurn
@@ -145,7 +145,7 @@ func (l *sessionLifecycle) presentSessionChange(view conversation.View, previews
 		l.runs.drainQueue()
 		return nil
 	}
-	finished := previous.busy() || previous.Info.LastRootID != view.Info.LastRootID
+	finished := previous.busy() || previous.Info.LastRootID() != view.Info.LastRootID()
 	if err := l.reconcileRunSnapshot(view, previews, "", observed); err != nil {
 		return err
 	}

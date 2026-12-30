@@ -48,7 +48,7 @@ func TestProtocolCompletesAllDelegates(t *testing.T) {
 	rootRunID := started.Value.(*protocol.Started).RunID
 	observing.rootID = rootRunID
 	change := awaitBoundary(t, observing, "completed tree")
-	if last := change.Info.LastRootOutcome; last == nil || last.Kind != runoutcome.Completed {
+	if last := change.Info.LastRoot; last == nil || last.Outcome.Kind != runoutcome.Completed {
 		t.Fatalf("missing tree outcome: %+v", change.Info)
 	}
 	listed := endpoint.Invoke(ctx, delivery.RunsList, protocol.ListRunsRequest{
@@ -180,6 +180,14 @@ func TestProtocolCompletesAllDelegates(t *testing.T) {
 	summary := summaryRead.Value.(*protocol.UsageReport)
 	if summary.Totals.Tokens.Input != "8" || summary.Totals.Tokens.Output != "4" || summary.Runs != 3 || summary.Sessions != 1 {
 		t.Fatalf("summary lost process-owned usage: %+v", summary)
+	}
+	archive, err := api.exportArchive(ctx, session.ID)
+	if err != nil || len(archive.Runs) != 3 || archive.Runs[0].ID != rootRunID {
+		t.Fatalf("archive lost the delegation order: %v", err)
+	}
+	archive.Runs[0], archive.Runs[1] = archive.Runs[1], archive.Runs[0]
+	if _, err := previewArchive(ctx, endpoint, *archive, ""); !errors.Is(err, protocol.ErrArchiveInvalid) {
+		t.Fatalf("child restored ahead of its parent: %v", err)
 	}
 }
 

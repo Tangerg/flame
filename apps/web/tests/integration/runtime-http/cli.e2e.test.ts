@@ -156,7 +156,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: CLI", () => {
     const recent = await fixture.client.sessions.snapshot({ sessionId, itemLimit: 1 });
     expect(recent.items.next).toBeDefined();
     expect(recent.items.items).toMatchObject([{ runId: newest, body: { type: "deferred" } }]);
-    expect(recent.info.card.lastRootId).toEqual(newest);
+    expect(recent.info.card.lastRoot?.id).toEqual(newest);
     expect(await readItemBody(fixture.client, recent.items.items[0]!.body)).toMatchObject({
       type: "message",
       blocks: [{ kind: "text", text: largeReply }],
@@ -168,7 +168,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: CLI", () => {
       expect(result.code, result.stderr).toBe(0);
       expect(result.stdout).toContain(originalPrompt);
       expect(JSON.parse(result.stdout)).toMatchObject({
-        runs: runIds.map((id) => ({ id })),
+        runs: runIds.map((id) => ({ id, ordinal: expect.stringMatching(/^[1-9][0-9]*$/) })),
         transcript: runIds.flatMap((runId) => [{ runId }, { runId }]),
       });
     } finally {

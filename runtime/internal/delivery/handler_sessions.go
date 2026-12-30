@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
@@ -360,8 +361,10 @@ func presentCard(entry sessions.Card) protocol.SessionCard {
 		card.OpenRequests = entry.OpenRequests
 	}
 	if last := entry.LastRoot; last != nil {
-		card.LastRootID = last.ID.String()
-		card.LastRootOutcome = new(presentEnding(last.Ending))
+		card.LastRoot = &protocol.SettledRoot{
+			ID: last.ID.String(), Ordinal: strconv.FormatInt(last.Ordinal, 10),
+			Outcome: presentEnding(last.Ending), Inherited: last.ID == entry.InheritedThrough,
+		}
 	}
 	return card
 }

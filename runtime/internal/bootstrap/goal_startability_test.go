@@ -72,7 +72,7 @@ func TestGoalContinuesAfterEarlierManualQuestionIsCanceled(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if view.Info.LastRootID != latest.RunID || len(view.Items.Data) != 0 || len(view.Items.Runs) != 2 || view.Items.Runs[0].ID != goalRun {
+	if view.Info.LastRootID() != latest.RunID || len(view.Items.Data) != 0 || len(view.Items.Runs) != 2 || view.Items.Runs[0].ID != goalRun {
 		t.Fatalf("stopped Goal %q after new turn %q: got %d Runs and %d Items", goalRun, latest.RunID, len(view.Items.Runs), len(view.Items.Data))
 	}
 }

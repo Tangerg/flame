@@ -1,6 +1,5 @@
 import {
   asSessionId,
-  compareRuntimeInstants,
   isErrorType,
   latestSessionOutcome,
   type FlameClient,
@@ -45,8 +44,10 @@ export async function readRuntimeSessionSummary(
 
 async function failedChildren(client: FlameClient, card: SessionCard, signal?: AbortSignal) {
   const failures: AgentSessionChildFailure[] = [];
-  const { id, historyId, createdAt } = card.session;
-  const root = card.activeRootId ?? card.lastRootId;
+  const { id, historyId } = card.session;
+  if (!card.activeRootId && card.lastRoot?.inherited) return failures;
+  const root = card.activeRootId ?? card.lastRoot?.id;
+  if (!root) return failures;
   for await (const child of client.runs.list(
     {
       sessionId: asSessionId(id),
@@ -62,17 +63,16 @@ async function failedChildren(client: FlameClient, card: SessionCard, signal?: A
       child.rootRunId !== root ||
       !child.spawnedByItemId ||
       !child.finishedAt ||
-      !child.outcome ||
-      !child.rootRunId
+      !child.outcome
     ) {
       continue;
     }
     const type = child.outcome.kind;
     if (type !== "failed" && type !== "timedOut" && type !== "lost") continue;
-    if (compareRuntimeInstants(child.finishedAt, createdAt) < 0) continue;
     const label = child.taskLabel;
     failures.push({
       runId: child.id,
+      ordinal: child.ordinal,
       rootRunId: child.rootRunId,
       type,
       activityAt: child.finishedAt,
@@ -88,7 +88,7 @@ export async function runtimeSessionSummary(
   signal?: AbortSignal,
   known?: Workspace,
 ): Promise<AgentSessionSummary> {
-  const { session, activity, preferences, lastRootId } = card;
+  const { session, activity, preferences, lastRoot } = card;
   const workspace =
     known ??
     (session.workspaceId ? await getWorkspace(client, session.workspaceId, signal) : undefined);
@@ -98,7 +98,7 @@ export async function runtimeSessionSummary(
     id: session.id,
     historyId: session.historyId,
     isolated: session.isolated,
-    lastRootId,
+    lastRootId: lastRoot?.id,
     version: session.version,
     title: session.title,
     status: activity,
@@ -107,6 +107,7 @@ export async function runtimeSessionSummary(
     ...(latest && {
       lastRootOutcome: {
         runId: latest.runId,
+        ordinal: latest.ordinal,
         type: latest.outcome.kind,
         activityAt: latest.activityAt,
       },

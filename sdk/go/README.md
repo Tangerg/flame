@@ -112,14 +112,17 @@ session. Refresh both on `protocol.TopicPolicy`.
   flow. Human-readable messages may change.
 - To pin or unpin a Session, use the preference version from the card you
   displayed. `ListSessions` and `WatchSession` both carry it in `Preferences.Version`.
+- A card's `LastRoot` carries the ID, ordinal and outcome together. Use
+  `LastRootID()` for a command that needs only its ID. An inherited outcome
+  belongs to the copied history of a fork.
 - Use `Session.Key()` from the displayed view for `PreviewHistory`. When a fork
   depends on the current source settings, also pass that Session's `Version`
   as `SourceVersion`. Confirm the returned preview.
 - `WatchSession` returns the Session view and a stream of its changes. Use
   `SessionView.Apply` for each change. Pass earlier `ListItems` pages to
   `SessionView.Extend` in newest-first cursor order. To load a full transcript,
-  pass the consecutive pages together. The view keeps the latest revision of
-  any records it already holds. Treat views, pages and changes as immutable
+  pass the consecutive pages together. The view keeps Runs in admission order
+  and the latest revision of each record. Treat views, pages and changes as immutable
   because unchanged records and slices are shared.
   A changed history needs a new watch. On deletion, discard the view.
 - A watch may publish a Run before `StartRun` returns. Match its

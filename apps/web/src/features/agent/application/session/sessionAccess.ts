@@ -16,7 +16,7 @@ import type {
   AgentInputSettlement,
   InputTarget,
 } from "@/features/agent/application/input/inputSubmission";
-import type { ChildFailureReads, RunOutcomeRead, RunOutcomeReads } from "./outcomeReads";
+import type { ChildFailureReads, RunOutcomeReads } from "./outcomeReads";
 import type { AgentSessionChildFailure, AgentSessionSummary } from "./sessionQueries";
 import type { HiddenSessions, SessionListEntry } from "./sessionListVisibility";
 import type { SessionPlace } from "./sessionPlace";
@@ -68,7 +68,7 @@ export interface AgentSessionStatePort {
   getHiddenSessions(): HiddenSessions;
   setSessionHidden(session: SessionListEntry, hidden: boolean): boolean;
   reconcileSessionCatalog(sessions: readonly AgentSessionSummary[]): void;
-  markRunOutcomeRead(id: string, outcome: RunOutcomeRead): void;
+  markRunOutcomeRead(id: string, ordinal: string): void;
   markChildFailureRead(
     id: string,
     failure: Pick<AgentSessionChildFailure, "runId" | "rootRunId">,

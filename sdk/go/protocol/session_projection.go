@@ -98,7 +98,7 @@ func (p ItemPage) join(later ItemPage) ItemPage {
 }
 
 func compareRuns(a, b Run) int {
-	return cmp.Or(a.CreatedAt.Compare(b.CreatedAt), strings.Compare(a.ID, b.ID))
+	return compareDecimal(a.Ordinal, b.Ordinal)
 }
 
 func compareInputs(a, b InputRecord) int {

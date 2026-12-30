@@ -85,7 +85,7 @@ func (b *sessionBrowser) showCatalog(dashboard *agentDashboard) {
 // terminal starts with. Without a current session, one of them can be its
 // replacement.
 func (b *sessionBrowser) untouched(session conversation.Card) bool {
-	if b.session.missing || session.LastRootID != "" || session.Title != "" || session.Preferences.Favorite || session.Activity != protocol.SessionStatusIdle ||
+	if b.session.missing || session.LastRoot != nil || session.Title != "" || session.Preferences.Favorite || session.Activity != protocol.SessionStatusIdle ||
 		session.ID == b.session.Info.ID || b.deliveries[session.ID] != nil {
 		return false
 	}

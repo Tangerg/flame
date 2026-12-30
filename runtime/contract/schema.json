@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Flame Runtime Protocol wire types",
-  "protocolVersion": "flame.rpc.58080c5e67dfdd80751ed53d200522b0497cbd243dbbf588a91d9660dd03123a",
+  "protocolVersion": "flame.rpc.ba9b1e4e22dc4bf2d067dd5b1a0622245d162f66597ad11d35173422952a7db5",
   "$defs": {
     "AccessMode": {
       "type": "string",
@@ -762,7 +762,15 @@
         },
         "id": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
+        },
+        "inheritedThrough": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "isolated": {
           "type": "boolean"
@@ -13626,6 +13634,10 @@
           "type": "string",
           "pattern": "^[0-9a-f]{64}$"
         },
+        "ordinal": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
         "outcome": {
           "$ref": "#/$defs/Outcome"
         },
@@ -13665,6 +13677,7 @@
         "historyId",
         "id",
         "model",
+        "ordinal",
         "recovering",
         "rootRunId",
         "sessionId",
@@ -14362,11 +14375,8 @@
         "hasFailedChild": {
           "type": "boolean"
         },
-        "lastRootId": {
-          "type": "string"
-        },
-        "lastRootOutcome": {
-          "$ref": "#/$defs/Outcome"
+        "lastRoot": {
+          "$ref": "#/$defs/SettledRoot"
         },
         "openRequests": {
           "type": "integer"
@@ -14871,6 +14881,34 @@
         "skillId",
         "state",
         "version"
+      ]
+    },
+    "SettledRoot": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
+        },
+        "inherited": {
+          "type": "boolean"
+        },
+        "ordinal": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "outcome": {
+          "$ref": "#/$defs/Outcome"
+        }
+      },
+      "unevaluatedProperties": false,
+      "required": [
+        "id",
+        "inherited",
+        "ordinal",
+        "outcome"
       ]
     },
     "Setup": {

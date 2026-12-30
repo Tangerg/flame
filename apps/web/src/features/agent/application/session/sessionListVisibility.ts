@@ -1,4 +1,4 @@
-import { compareRuntimeInstants } from "@flame/runtime-client";
+import { coversRun } from "./outcomeReads";
 import type { AgentSessionSummary } from "./sessionQueries";
 
 export type SessionListEntry = Pick<AgentSessionSummary, "id" | "status" | "lastRootOutcome">;
@@ -20,5 +20,5 @@ export function isSessionHidden(session: SessionListEntry, hidden: HiddenSession
   if (session.status !== "idle" || !Object.hasOwn(hidden, session.id)) return false;
   const through = hidden[session.id];
   const outcome = session.lastRootOutcome;
-  return !outcome || (through != null && compareRuntimeInstants(outcome.activityAt, through) <= 0);
+  return !outcome || coversRun(through, outcome.ordinal);
 }

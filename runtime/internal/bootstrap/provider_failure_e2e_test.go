@@ -182,7 +182,7 @@ func TestLostModelReplyOfASubtaskLeavesTheTaskToFinish(t *testing.T) {
 		t.Fatal(err)
 	}
 	info := awaitBoundary(t, events, "the task whose subtask lost its reply").Info
-	if last := info.LastRootOutcome; last == nil || last.Kind != runoutcome.Completed {
+	if last := info.LastRoot; last == nil || last.Outcome.Kind != runoutcome.Completed {
 		t.Fatalf("a lost subtask reply ended its task: %+v", last)
 	}
 	if current := info.Current; len(current.Unresolved) != 0 || !current.Start.Allowed() {

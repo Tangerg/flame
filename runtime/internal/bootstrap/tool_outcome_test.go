@@ -211,10 +211,10 @@ func (r callingRun) stop() {
 func (r callingRun) end() *protocol.Outcome {
 	r.t.Helper()
 	info := awaitBoundary(r.t, r.events, "the Run to end").Info
-	if info.LastRootID != r.id {
+	if info.LastRootID() != r.id {
 		r.t.Fatalf("Run did not end: %s", generatedJSON(r.t, info))
 	}
-	return info.LastRootOutcome
+	return &info.LastRoot.Outcome
 }
 
 func (r callingRun) lastCall() protocol.Item {

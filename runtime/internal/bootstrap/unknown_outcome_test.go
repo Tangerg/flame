@@ -205,7 +205,7 @@ func TestCrashDuringACommandHoldsItsSession(t *testing.T) {
 		t.Fatalf("sessions after the crash = %+v", catalog.Data)
 	}
 	f.session = f.sessionInfo(catalog.Data[0].ID)
-	if last := f.session.LastRootOutcome; last == nil || last.Kind != runoutcome.Lost {
+	if last := f.session.LastRoot; last == nil || last.Outcome.Kind != runoutcome.Lost {
 		t.Fatalf("Run after the crash = %s, want lost", generatedJSON(t, f.session))
 	}
 	action := f.heldBy(f.session.ID)

@@ -242,7 +242,10 @@ func (s *SessionStores) insertFork(ctx context.Context, snapshot sessions.Histor
 	if err := s.restorePlanAndHistory(ctx, child.ID(), snapshot.Messages, replacement); err != nil {
 		return sessions.CatalogEntry{}, err
 	}
-	if err := s.restoreRuns(ctx, snapshot.Runs); err != nil {
+	if n := len(snapshot.Runs); n > 0 {
+		snapshot.InheritedThrough = snapshot.Runs[n-1].RootID()
+	}
+	if err := s.restoreRuns(ctx, snapshot); err != nil {
 		return sessions.CatalogEntry{}, err
 	}
 	if err := s.plan.RestoreBoundaries(ctx, boundaries); err != nil {
@@ -313,7 +316,7 @@ func (s *SessionStores) ApplyRestore(ctx context.Context, restore sessions.Resto
 		if err := s.restorePlanAndHistory(ctx, sessionID, snapshot.Messages, planReplacement); err != nil {
 			return sessions.Info{}, err
 		}
-		if err := s.restoreRuns(ctx, snapshot.Runs); err != nil {
+		if err := s.restoreRuns(ctx, snapshot); err != nil {
 			return sessions.Info{}, err
 		}
 		if err := s.restoreInputs(ctx, snapshot.Session.ID(), snapshot.Inputs); err != nil {
@@ -350,13 +353,18 @@ func (s *SessionStores) savePlanReplacement(ctx context.Context, sessionID ident
 	return s.plan.Save(ctx, sessionID, *replacement)
 }
 
-func (s *SessionStores) restoreRuns(ctx context.Context, restored []sessions.HistoryRun) error {
-	for _, restoring := range restored {
+func (s *SessionStores) restoreRuns(ctx context.Context, history sessions.HistorySnapshot) error {
+	for _, restoring := range history.Runs {
 		if err := s.runs.Restore(ctx, restoring); err != nil {
 			return err
 		}
 	}
-	return nil
+	// The boundary includes the copied root's children. A rollback can remove
+	// any suffix, but future admissions never reuse positions below this mark.
+	_, err := s.db.connection(ctx).ExecContext(ctx, `UPDATE sessions SET inherited_through=
+ CASE WHEN ?1='' THEN 0 ELSE (SELECT max(seq) FROM runs WHERE root_run_id=?1 AND session_id=?2) END
+ WHERE id=?2`, history.InheritedThrough, history.Session.ID())
+	return err
 }
 
 func (s *SessionStores) ApplyDelete(ctx context.Context, deletion sessions.DeletePlan) error {

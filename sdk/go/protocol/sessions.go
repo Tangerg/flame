@@ -27,15 +27,29 @@ type Session struct {
 }
 
 type SessionCard struct {
-	Session         `json:"session"`
-	Preferences     Preferences     `json:"preferences"`
-	Defaults        SessionDefaults `json:"defaults"`
-	Activity        SessionStatus   `json:"activity"`
-	ActiveRootID    string          `json:"activeRootId,omitempty"`
-	LastRootID      string          `json:"lastRootId,omitempty"`
-	LastRootOutcome *Outcome        `json:"lastRootOutcome,omitzero"`
-	OpenRequests    int             `json:"openRequests"`
-	HasFailedChild  bool            `json:"hasFailedChild"`
+	Session        `json:"session"`
+	Preferences    Preferences     `json:"preferences"`
+	Defaults       SessionDefaults `json:"defaults"`
+	Activity       SessionStatus   `json:"activity"`
+	ActiveRootID   string          `json:"activeRootId,omitempty"`
+	LastRoot       *SettledRoot    `json:"lastRoot,omitzero"`
+	OpenRequests   int             `json:"openRequests"`
+	HasFailedChild bool            `json:"hasFailedChild"`
+}
+
+type SettledRoot struct {
+	ID      string  `json:"id"`
+	Ordinal string  `json:"ordinal"`
+	Outcome Outcome `json:"outcome"`
+	// Inherited roots remain in history but do not represent new work here.
+	Inherited bool `json:"inherited"`
+}
+
+func (c SessionCard) LastRootID() string {
+	if c.LastRoot == nil {
+		return ""
+	}
+	return c.LastRoot.ID
 }
 
 type SessionInfo struct {

@@ -187,7 +187,7 @@ describe("Runtime HTTP: a Tool whose outcome is unknown", () => {
         sessionId,
         "the continued Run",
         ({ info: { card } }) =>
-          card.lastRootId === started.runId ? undefined : card.lastRootOutcome,
+          card.lastRoot?.id === started.runId ? undefined : card.lastRoot?.outcome,
       );
       expect(outcome).toMatchObject({ kind: "completed" });
     } finally {

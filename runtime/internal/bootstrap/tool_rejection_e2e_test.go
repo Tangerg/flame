@@ -176,7 +176,7 @@ func TestCrashAfterAToolRefusalLeavesTheSessionFree(t *testing.T) {
 	_, api, _ := openProtocolRuntime(t, newReplyStub("continued"))
 	ctx := t.Context()
 	session, err := api.query[*protocol.SessionInfo](ctx, "sessions.get", protocol.GetSessionRequest{SessionID: string(id)})
-	if err != nil || session.LastRootOutcome == nil || session.LastRootOutcome.Kind != runoutcome.Lost {
+	if err != nil || session.LastRoot == nil || session.LastRoot.Outcome.Kind != runoutcome.Lost {
 		t.Fatalf("the interrupted Run was not recovered: %+v, %v", session, err)
 	}
 	if len(session.Current.Unresolved) != 0 || !session.Current.Start.Allowed() {

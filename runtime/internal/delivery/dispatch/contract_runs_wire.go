@@ -34,6 +34,7 @@ func registerRunUnions(s *Shapes) {
 
 func registerRunValues(s *Shapes) {
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.Run](), Constraints: []FieldConstraint{
+		wideField("ordinal"),
 		{Field: "openingKeyDigest", Kind: ConstraintPattern, Value: framevalue.DigestPattern()},
 	}})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.StartTarget](), Constraints: append(resourceIDs("sessionId", "historyId"), FieldConstraint{Field: "condition", Kind: ConstraintNonEmpty})})

@@ -225,7 +225,7 @@ func TestLiveDeepSeekSteerAtToolBoundary(t *testing.T) {
 	}
 	shellStarted, steerSent := false, false
 	for view := range events {
-		if view.Info.LastRootID == started.RunID {
+		if view.Info.LastRootID() == started.RunID {
 			break
 		}
 		if !slices.ContainsFunc(view.Items.Data, func(item protocol.Item) bool {

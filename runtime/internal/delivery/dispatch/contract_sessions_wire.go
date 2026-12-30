@@ -34,6 +34,7 @@ func registerSessionValues(s *Shapes) {
 		GoType:      typeOf[protocol.Session](),
 		Constraints: append(resourceIDs("id", "historyId", "projectId", "workspaceId"), FieldConstraint{Field: "version", Kind: ConstraintNonEmpty}),
 	})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.SettledRoot](), Constraints: append(resourceIDs("id"), wideField("ordinal"))})
 	filters := append(resourceIDs("projectId", "workspaceId"), boundedIdentity("idPrefix", protocol.MaximumResourceIdentityCharacters)...)
 	s.valueConstraint(FieldConstraintSpec{
 		GoType:      typeOf[protocol.ListSessionsRequest](),

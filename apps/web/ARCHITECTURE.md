@@ -55,6 +55,12 @@ Native file actions require the Runtime bootstrapped by the desktop host.
 [Browser capabilities](src/platform/browserHost.ts) use downloads and browser
 permissions. Keep IPC, launch credentials and local paths behind the host.
 
+The Session card names the active root and the last settled root. A copied
+turn keeps its result in history without raising a new notification. The Web
+client records the last ordinal seen or hidden in each Session, scoped to
+the Runtime store. Rollback preserves earlier ordinals. New Runs and restored
+archives receive fresh ordinals.
+
 ## From draft to committed history
 
 1. Capture the editor, Session and model choice before asynchronous work.

@@ -85,6 +85,7 @@ func currentSchema() []string {
         )`,
 		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS sessions (
             history_id TEXT NOT NULL DEFAULT (lower(hex(randomblob(16)))),
+            inherited_through INTEGER NOT NULL DEFAULT 0 CHECK(inherited_through>=0),
             plan_only INTEGER NOT NULL DEFAULT 0 CHECK(plan_only IN (0,1)),
             plan_mode_version TEXT NOT NULL DEFAULT (lower(hex(randomblob(16)))),
 			id          TEXT    PRIMARY KEY,
@@ -119,7 +120,8 @@ func currentSchema() []string {
 		// one park would be two answers. The admission INSERT is the capabilities column's
 		// only writer, which keeps it frozen by construction.
 		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS runs (
-			run_id             TEXT    PRIMARY KEY NOT NULL,
+			seq                INTEGER PRIMARY KEY AUTOINCREMENT,
+			run_id             TEXT    NOT NULL UNIQUE,
 			session_id         TEXT    NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
 			spawned_by_item_id TEXT    CHECK (spawned_by_item_id != ''),
 			parent_run_id      TEXT    CHECK (parent_run_id != '' AND parent_run_id != run_id),
@@ -195,14 +197,12 @@ func currentSchema() []string {
 			ON runs(session_id) WHERE ` + activeRootRunPredicate,
 		`CREATE INDEX IF NOT EXISTS idx_runs_session_non_terminal
 			ON runs(session_id, state) WHERE ` + nonTerminalRunPredicate,
-		`CREATE INDEX IF NOT EXISTS idx_runs_catalog
-			ON runs(` + runCatalogOrder + `)`,
 		`CREATE INDEX IF NOT EXISTS idx_runs_session
-			ON runs(session_id, ` + runCatalogOrder + `)`,
+			ON runs(session_id, seq DESC)`,
 		`CREATE INDEX IF NOT EXISTS idx_runs_session_activity
 			ON runs(session_id, updated_at DESC)`,
 		`CREATE INDEX IF NOT EXISTS idx_runs_session_recent_root
-			ON runs(session_id, ` + runCatalogOrder + `) WHERE ` + rootRunPredicate,
+			ON runs(session_id, seq DESC) WHERE ` + rootRunPredicate,
 		`CREATE INDEX IF NOT EXISTS idx_runs_root
 			ON runs(root_run_id)`,
 		`CREATE INDEX IF NOT EXISTS idx_runs_parent

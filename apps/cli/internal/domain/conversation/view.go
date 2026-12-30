@@ -68,11 +68,11 @@ func (v View) WithEarlier(earlier ...HistoryPage) View {
 // An open tool or an unresolved effect can appear outside that page and
 // cannot prove that the intervening items and revisions are present.
 func (v View) WithLoadedHistory(previous View) View {
-	if v.Items.NextCursor == "" || previous.Info.LastRootID == "" || len(previous.Info.Current.Unresolved) > 0 {
+	if v.Items.NextCursor == "" || previous.Info.LastRoot == nil || len(previous.Info.Current.Unresolved) > 0 {
 		return v
 	}
 	for _, item := range v.Items.Data {
-		if _, loaded := previous.Blocks[item.ID]; loaded && item.RunID == previous.Info.LastRootID {
+		if _, loaded := previous.Blocks[item.ID]; loaded && item.RunID == previous.Info.LastRootID() {
 			return v.WithEarlier(HistoryPage{Items: previous.Items, Blocks: previous.Blocks})
 		}
 	}
@@ -117,7 +117,7 @@ func (v View) Roots() map[string]string {
 }
 
 func (v View) LatestRun() (protocol.Run, bool) {
-	return v.RunByID(cmp.Or(v.Info.ActiveRootID, v.Info.LastRootID))
+	return v.RunByID(cmp.Or(v.Info.ActiveRootID, v.Info.LastRootID()))
 }
 
 func (v View) ActiveRun() (protocol.Run, bool) {

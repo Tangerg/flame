@@ -132,7 +132,7 @@ func TestUnfinishedCompactionLeavesTheSessionReady(t *testing.T) {
 				}
 			}
 			info := awaitBoundary(t, events, test.name).Info
-			if last := info.LastRootOutcome; last == nil || last.Kind != test.outcome {
+			if last := info.LastRoot; last == nil || last.Outcome.Kind != test.outcome {
 				t.Fatalf("Run ended with %+v, want %s", last, test.outcome)
 			}
 			if current := info.Current; len(current.Unresolved) != 0 || !current.Start.Allowed() {

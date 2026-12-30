@@ -3,10 +3,7 @@ package sessions
 import (
 	"errors"
 	"fmt"
-	"maps"
-	"slices"
 
-	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/conversation"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/identity"
@@ -32,19 +29,37 @@ func (s HistorySnapshot) validateHistory() error {
 	if err != nil {
 		return err
 	}
+	if !s.InheritedThrough.IsZero() {
+		root := runs[s.InheritedThrough]
+		if root == nil || !root.Lineage().IsRoot() {
+			return fmt.Errorf("snapshot inherited boundary %q is not a root run", s.InheritedThrough)
+		}
+	}
 	items, err := s.validateItems(runs)
 	if err != nil {
 		return err
 	}
-	if err := validateSnapshotRunTree(runsOf(s.Runs), items); err != nil {
-		return err
+	for _, r := range s.Runs {
+		lineage := r.Lineage()
+		if lineage.IsRoot() {
+			continue
+		}
+		item, found := items[lineage.SpawnedByItemID()]
+		if !found {
+			return fmt.Errorf("snapshot run %q references unknown spawning item %q", r.ID(), lineage.SpawnedByItemID())
+		}
+		if err := item.ValidateSpawns(r.SessionID(), lineage.ParentRunID()); err != nil {
+			return fmt.Errorf("snapshot child run %q: %w", r.ID(), err)
+		}
 	}
 	return s.ValidateToolResults()
 }
 
-func (s HistorySnapshot) validateRuns() (map[identity.RunID]run.MessageMark, error) {
-	runs := make(map[identity.RunID]run.MessageMark, len(s.Runs))
-	for _, r := range s.Runs {
+func (s HistorySnapshot) validateRuns() (map[identity.RunID]*HistoryRun, error) {
+	runs := make(map[identity.RunID]*HistoryRun, len(s.Runs))
+	var root *HistoryRun
+	for i := range s.Runs {
+		r := &s.Runs[i]
 		if r.ID().IsZero() || r.SessionID() != s.Session.ID() {
 			return nil, fmt.Errorf("snapshot run %q belongs to session %q, want %q", r.ID(), r.SessionID(), s.Session.ID())
 		}
@@ -57,12 +72,25 @@ func (s HistorySnapshot) validateRuns() (map[identity.RunID]run.MessageMark, err
 		if count, known := r.MessageMark().Count(); known && count > len(s.Messages) {
 			return nil, fmt.Errorf("snapshot run %q has invalid message watermark %s", r.ID(), r.MessageMark())
 		}
-		runs[r.ID()] = r.MessageMark()
+		// Admission order puts a parent before all of its children, so a
+		// child can only name a parent already seen in the current tree.
+		if r.Lineage().IsRoot() {
+			root = r
+		} else {
+			parent := runs[r.Lineage().ParentRunID()]
+			if root == nil || root.ID() != r.RootID() || parent == nil || parent.RootID() != root.ID() {
+				return nil, fmt.Errorf("snapshot child run %q does not follow its parent in the same tree", r.ID())
+			}
+			if !root.Capabilities().ChildRuns {
+				return nil, fmt.Errorf("snapshot child run %q belongs to root %q whose run capabilities disallow child runs", r.ID(), root.ID())
+			}
+		}
+		runs[r.ID()] = r
 	}
 	return runs, nil
 }
 
-func (s HistorySnapshot) validateItems(runs map[identity.RunID]run.MessageMark) (map[identity.ItemID]transcript.Item, error) {
+func (s HistorySnapshot) validateItems(runs map[identity.RunID]*HistoryRun) (map[identity.ItemID]transcript.Item, error) {
 	items := make(map[identity.ItemID]transcript.Item, len(s.Items))
 	started := make(map[identity.RunID]struct{}, len(runs))
 	for _, item := range s.Items {
@@ -73,12 +101,12 @@ func (s HistorySnapshot) validateItems(runs map[identity.RunID]run.MessageMark) 
 			return nil, fmt.Errorf("snapshot contains duplicate item %q", item.ID())
 		}
 		items[item.ID()] = item
-		mark, found := runs[item.RunID()]
+		owner, found := runs[item.RunID()]
 		if !found {
 			return nil, fmt.Errorf("snapshot item %q references unknown run %q", item.ID(), item.RunID())
 		}
 		if item.Kind() == transcript.Compaction {
-			if limit, root := mark.Count(); root && item.Body().(transcript.CompactionBody).CoveredMessages > limit {
+			if limit, root := owner.MessageMark().Count(); root && item.Body().(transcript.CompactionBody).CoveredMessages > limit {
 				return nil, fmt.Errorf("summary %q reaches past its run", item.ID())
 			}
 		}
@@ -98,57 +126,4 @@ func (s HistorySnapshot) validateItems(runs map[identity.RunID]run.MessageMark) 
 		}
 	}
 	return items, nil
-}
-
-func validateSnapshotRunTree(runs []run.Run, items map[identity.ItemID]transcript.Item) error {
-	index := &snapshotRunTree{runByID: make(map[identity.RunID]run.Run, len(runs))}
-	for _, value := range runs {
-		index.runByID[value.ID()] = value
-	}
-	membersByRoot := make(map[identity.RunID][]run.TreeMember, len(runs))
-	for _, value := range runs {
-		if value.Lineage().IsChild() {
-			if err := index.validateChildSpawn(value, items); err != nil {
-				return err
-			}
-		}
-		root := value.RootID()
-		membersByRoot[root] = append(membersByRoot[root], value.TreeMember())
-	}
-	for _, rootRunID := range slices.SortedFunc(maps.Keys(membersByRoot), identity.RunID.Compare) {
-		if _, err := run.NewTree(rootRunID, membersByRoot[rootRunID]); err != nil {
-			return fmt.Errorf("snapshot run tree: %w", err)
-		}
-	}
-	return nil
-}
-
-type snapshotRunTree struct {
-	runByID map[identity.RunID]run.Run
-}
-
-func (s *snapshotRunTree) validateChildSpawn(
-	child run.Run,
-	items map[identity.ItemID]transcript.Item,
-) error {
-	lineage := child.Lineage()
-	parent, parentFound := s.runByID[lineage.ParentRunID()]
-	if !parentFound {
-		return fmt.Errorf("snapshot child run %q references unknown parent %q", child.ID(), lineage.ParentRunID())
-	}
-	root, rootFound := s.runByID[child.RootID()]
-	if !rootFound {
-		return fmt.Errorf("snapshot child run %q references unknown root %q", child.ID(), child.RootID())
-	}
-	if !root.Capabilities().ChildRuns {
-		return fmt.Errorf("snapshot child run %q belongs to root %q whose run capabilities disallow child runs", child.ID(), root.ID())
-	}
-	item, found := items[lineage.SpawnedByItemID()]
-	if !found {
-		return fmt.Errorf("snapshot run %q references unknown spawning item %q", child.ID(), lineage.SpawnedByItemID())
-	}
-	if err := item.ValidateSpawns(child.SessionID(), parent.ID()); err != nil {
-		return fmt.Errorf("snapshot child run %q: %w", child.ID(), err)
-	}
-	return nil
 }

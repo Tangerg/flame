@@ -671,7 +671,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
         const change = next.value.change;
         if (!change) continue;
         view = applySessionChange(view, change);
-        if (view.info.card.lastRootId === started.runId) {
+        if (view.info.card.lastRoot?.id === started.runId) {
           expect(view.items.items.find((item) => item.kind === "assistant")?.body).toMatchObject({
             type: "message",
             blocks: [{ kind: "text", text: textChunks.join("") }],

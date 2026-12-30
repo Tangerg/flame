@@ -81,6 +81,7 @@ export function run(status: Run["status"], patch: Partial<Run> = {}): Run {
   const run = {
     ...SCOPE,
     id: ROOT_RUN_ID,
+    ordinal: "1",
     rootRunId: patch.id ?? ROOT_RUN_ID,
     createdAt: CREATED_AT,
     model: { provider: "openai", model: "gpt-5.6-sol" },
@@ -2906,6 +2907,7 @@ export function projectRuntimeAgentSnapshot({
   const unresolved = unresolvedEffects(items);
   return {
     session: visualSessionSource(projectSession),
+    currentRootId: root?.id ?? null,
     annotationCount: String(annotations?.length ?? 0),
     plan,
     inputs,
@@ -2919,7 +2921,7 @@ export function projectRuntimeAgentSnapshot({
     unresolved,
     media: new Map(),
     beforeItems: earlierPage?.cursor,
-    runs: runs.map(runtimeRun),
+    runs: runs.map((entry, i) => runtimeRun({ ...entry, ordinal: String(i + 1) })),
     items: items.map((value, index) => ({
       ...value,
       ordinal: String(index + 1 + (earlierPage?.items.length ?? 0)),

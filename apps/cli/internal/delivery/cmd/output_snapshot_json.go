@@ -47,6 +47,7 @@ type sessionFrame struct {
 }
 
 type runJSONFrame struct {
+	Ordinal          string    `json:"ordinal"`
 	HistoryID        string    `json:"historyId,omitzero"`
 	ID               string    `json:"id"`
 	SessionID        string    `json:"sessionId"`
@@ -142,7 +143,8 @@ func encodeRun(run protocol.Run) runJSONFrame {
 		rootID = run.RootRunID
 	}
 	encoded := runJSONFrame{
-		ID: run.ID, SessionID: run.SessionID, HistoryID: run.HistoryID,
+		Ordinal: run.Ordinal,
+		ID:      run.ID, SessionID: run.SessionID, HistoryID: run.HistoryID,
 		SpawnedByBlockID: run.SpawnedByItemID,
 		ParentRunID:      run.ParentRunID, RootRunID: rootID,
 		Provider: run.Model.Provider, Model: run.Model.Model, ReasoningEffort: run.Model.ReasoningEffort,

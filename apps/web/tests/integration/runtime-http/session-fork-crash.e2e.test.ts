@@ -129,8 +129,9 @@ describe.each(writerFates)("independent Session fork commit whose writer %s", (f
     ]);
     expect(path).toBe(destination);
     expect(runs.items).toHaveLength(1);
-    expect(copied.info.card.lastRootId).toBe(runs.items[0]!.id);
-    expect(copied.info.card.lastRootId).not.toBe(originalRunId);
+    expect(copied.info.card.lastRoot?.id).toBe(runs.items[0]!.id);
+    expect(copied.info.card.lastRoot?.id).not.toBe(originalRunId);
+    expect(copied.info.card.lastRoot?.inherited).toBe(true);
     expect(copied.items.items).toEqual(
       expect.arrayContaining([
         expect.objectContaining({

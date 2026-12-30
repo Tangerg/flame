@@ -461,9 +461,15 @@ and follows committed work in the tree. Title edits and pinning leave
 activity unchanged. Each card carries the favorite flag and its version in
 `preferences`. Its `defaults` include their own version and any model
 or call limit the user has selected for future Runs in this Session.
-Each card also distinguishes the latest root outcome,
-current activity, open requests and child failure. Continue with `next`
-and the original filters. A moved row can disappear from a continuation.
+Each card distinguishes current activity, open requests and child failure.
+Its optional `lastRoot` carries the last settled root's ID, admission ordinal,
+outcome and whether the Session inherited that turn. A fork starts with
+no activity of its own. Copying a failure keeps the evidence without
+reporting another incident. Archives name the last inherited root in
+`session.inheritedThrough`. Rollback keeps only the retained prefix.
+
+Continue with `next` and the original filters. A moved row can disappear
+from a continuation.
 Rollback and replacement issue a new preference version, so a conversation
 whose last activity moves back does not appear twice. Rollback keeps the
 favorite choice and replacement takes it from the archive.
@@ -529,8 +535,12 @@ can appear outside the selected history.
 A change has the complete `info` and `requests` and every item, Run and input
 that is new or was revised. History grows until a reset. Pages and changes
 use the same order as the snapshot. Items have descending decimal ordinals,
-Runs are oldest first by creation time then ID, and inputs follow acceptance
-sequence. Each position identifies one record throughout the history.
+Runs have ascending decimal ordinals in local admission order, and inputs
+follow acceptance sequence. Each position identifies one record throughout
+the history. `runs.list` returns Runs in reverse admission order. Timestamps
+can repeat or move backwards. Archive Runs follow admission order, with each
+tree together and parents before children. Restore and fork assign new local
+positions in that order.
 A revision replaces the record in place. An input ends when its item enters
 the history. Earlier pages join the same way and the watch keeps them current.
 Applying a change again has no effect. A watch may coalesce several commits.

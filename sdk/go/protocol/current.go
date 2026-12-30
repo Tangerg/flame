@@ -35,6 +35,8 @@ type TriggerRef struct {
 }
 
 type Run struct {
+	// Ordinal is the position in local admission order, encoded in decimal.
+	Ordinal          string       `json:"ordinal"`
 	ID               string       `json:"id"`
 	SessionID        string       `json:"sessionId"`
 	HistoryID        string       `json:"historyId"`

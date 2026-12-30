@@ -51,9 +51,10 @@ it("keeps questions and new failures across inbox pages without duplicating copi
   });
   const copy = await runtime.history.fork(copyReview);
   const { card } = await runtime.sessions.get(asSessionId(copy.session.id));
-  expect(card.lastRootOutcome?.kind).toBe("failed");
-  expect(card.lastRootId).toBeTruthy();
-  expect(card.lastRootId).not.toBe(failedRunId);
+  expect(card.lastRoot?.outcome.kind).toBe("failed");
+  expect(card.lastRoot?.id).toBeTruthy();
+  expect(card.lastRoot?.inherited).toBe(true);
+  expect(card.lastRoot?.id).not.toBe(failedRunId);
   expect(card.session.lastActivityAt).toBe(card.session.createdAt);
 
   const newer = await runtime.sessions.create({

@@ -17,19 +17,21 @@ type Preferences struct {
 }
 
 type SettledRoot struct {
-	ID     identity.RunID
-	Ending run.Ending
+	Ordinal int64
+	ID      identity.RunID
+	Ending  run.Ending
 }
 
 type CatalogEntry struct {
-	Session        session.Session
-	HistoryID      string
-	Preferences    Preferences
-	LastActivityAt time.Time
-	ActiveRoot     *runs.ActiveRoot
-	OpenRequests   int
-	LastRoot       *SettledRoot
-	HasFailedChild bool
+	InheritedThrough identity.RunID
+	Session          session.Session
+	HistoryID        string
+	Preferences      Preferences
+	LastActivityAt   time.Time
+	ActiveRoot       *runs.ActiveRoot
+	OpenRequests     int
+	LastRoot         *SettledRoot
+	HasFailedChild   bool
 }
 
 func (e CatalogEntry) Version() string {

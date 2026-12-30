@@ -90,7 +90,9 @@ any input Item ID even if the result expired. A retired Run can no longer be
 followed. Check the original Session key on each new watch because an
 import can reuse a Run ID. `WatchSession` acknowledges with
 the Session view and then sends its changes. Apply each change with
-`SessionView.Apply`. Open a new watch after a lost stream or a changed history.
+`SessionView.Apply`. The view orders Runs by ascending decimal `Ordinal` within
+a history. `ListRuns` returns the most recently admitted first. Open a new
+watch after a lost stream or a changed history.
 Before delivering a snapshot, page or change, the client checks that each
 Item, Run and request belongs to the same Session and history. A mismatch
 returns an error matching `protocol.ErrInvalidResponse`.
@@ -99,6 +101,10 @@ Set `RootRunID` on `GetSessionSnapshotRequest` for a snapshot or watch of one
 turn's history, queued inputs and previews. Pass it as `RunID` to `ListItems`
 with the same `IncludeChildren` for earlier pages. Session information, active
 and last Run trees and open requests still describe the whole Session.
+
+The card's optional `LastRoot` keeps the most recently settled root's ID,
+ordinal and outcome together. Its `Inherited` flag distinguishes results
+copied into a fork from work done in this Session.
 
 `CancelRun` returns the outcome of a Run that ends within `WaitMs`. A reply of
 `requested` leaves the stop in force. Follow the Run to its end.

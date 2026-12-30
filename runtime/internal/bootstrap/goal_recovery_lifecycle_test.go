@@ -49,7 +49,7 @@ func TestGoalRecoversUnsettledRunBoundary(t *testing.T) {
 			after.Info.Current.Goal.Reason.RunOutcome != runoutcome.Canceled || after.Info.Current.Goal.Used.Runs != 1 {
 			t.Fatalf("Goal after restart = %+v, usage %+v; want the canceled Run charged once", after.Info.Current.Goal.Reason, after.Info.Current.Goal.Used)
 		}
-		if last := after.Info.LastRootOutcome; last == nil || last.Kind != runoutcome.Canceled || len(after.Requests) != 0 {
+		if last := after.Info.LastRoot; last == nil || last.Outcome.Kind != runoutcome.Canceled || len(after.Requests) != 0 {
 			t.Fatalf("Run after restart = %+v, interrupts = %+v; want the canceled Run and no open question", last, after.Requests)
 		}
 	})
@@ -105,7 +105,7 @@ func recoverUnsettledGoal(t *testing.T, attempted <-chan struct{}, cancelWaiting
 	}
 	recoveredRun := after.Info.ActiveRootID
 	if cancelWaiting {
-		recoveredRun = after.Info.LastRootID
+		recoveredRun = after.Info.LastRootID()
 	}
 	if after.Info.Current.Goal == nil || after.Info.Current.Goal.Status != protocol.GoalPaused || after.Info.Current.Goal.Reason == nil ||
 		recoveredRun != before.Info.ActiveRootID {

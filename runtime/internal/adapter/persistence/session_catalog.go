@@ -23,19 +23,23 @@ const catalogFailure = `EXISTS(SELECT 1 FROM runs AS child WHERE child.root_run_
 // The active tree owns current requests and child failures. Its admission
 // leaves the last settled outcome visible until the new root ends.
 const catalogQuery = `SELECT ` + sessionColumns + `,
-    history_id, favorite, preferences_version, last_activity_at,
-    active_root_id, active_segment_id, requests, last_root_id, ending, ` + catalogFailure + `
+    history_id, favorite, preferences_version, last_activity_at, inherited_root,
+    active_root_id, active_segment_id, requests, last_root_id, last_root_seq, ending, ` + catalogFailure + `
  FROM (
     SELECT s.*, p.favorite, p.version AS preferences_version,
         active.run_id AS active_root_id, active.active_segment_id, ` + pendingRequestCount + ` AS requests,
-        settled.run_id AS last_root_id, settled.ending
+        settled.run_id AS last_root_id, coalesce(settled.seq,0) AS last_root_seq, settled.ending,
+        CASE WHEN s.inherited_through>0 THEN (
+            SELECT run_id FROM runs WHERE session_id=s.id AND ` + rootRunPredicate + `
+              AND seq<=s.inherited_through ORDER BY seq DESC LIMIT 1
+        ) END AS inherited_root
     FROM ` + sessionActivity + ` AS s
     JOIN session_preferences AS p ON p.session_id = s.id
     LEFT JOIN (` + activeRoots + `) AS active ON active.session_id = s.id
     LEFT JOIN interrupts AS i ON i.root_run_id = active.run_id
     LEFT JOIN runs AS settled ON settled.run_id = (
         SELECT run_id FROM runs WHERE session_id = s.id AND ` + rootRunPredicate + `
-          AND state = '` + string(run.Finished) + `' ORDER BY ` + runCatalogOrder + ` LIMIT 1)
+          AND state = '` + string(run.Finished) + `' ORDER BY seq DESC LIMIT 1)
  ) AS catalog`
 
 func scanCatalogEntry(row scanRow) (sessions.CatalogEntry, error) {
@@ -44,9 +48,10 @@ func scanCatalogEntry(row scanRow) (sessions.CatalogEntry, error) {
 	var active runs.ActiveRoot
 	var requests sql.Null[int]
 	var last identity.RunID
+	var ordinal int64
 	var ending *runEndingRow
-	value, err := rowToSession(row, &entry.HistoryID, &entry.Preferences.Favorite, &entry.Preferences.Version, &activityAt,
-		&active.ID, &active.SegmentID, &requests, &last, runEnding.Into(&ending), &entry.HasFailedChild)
+	value, err := rowToSession(row, &entry.HistoryID, &entry.Preferences.Favorite, &entry.Preferences.Version, &activityAt, &entry.InheritedThrough,
+		&active.ID, &active.SegmentID, &requests, &last, &ordinal, runEnding.Into(&ending), &entry.HasFailedChild)
 	if err != nil {
 		return sessions.CatalogEntry{}, err
 	}
@@ -63,7 +68,7 @@ func scanCatalogEntry(row scanRow) (sessions.CatalogEntry, error) {
 		if err != nil {
 			return sessions.CatalogEntry{}, fmt.Errorf("decode ending for run %q: %w", last, err)
 		}
-		entry.LastRoot = &sessions.SettledRoot{ID: last, Ending: evidence}
+		entry.LastRoot = &sessions.SettledRoot{ID: last, Ordinal: ordinal, Ending: evidence}
 	}
 	return entry, nil
 }

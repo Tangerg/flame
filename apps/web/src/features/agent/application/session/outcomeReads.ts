@@ -1,24 +1,12 @@
-import { compareRuntimeInstants } from "@flame/runtime-client";
-import type {
-  AgentSessionChildFailure,
-  AgentSessionRootOutcome,
-  AgentSessionSummary,
-} from "./sessionQueries";
+import type { AgentSessionChildFailure, AgentSessionSummary } from "./sessionQueries";
 
-export type RunOutcomeRead = Pick<AgentSessionRootOutcome, "runId" | "activityAt">;
-export type RunOutcomeReads = Readonly<Record<string, RunOutcomeRead>> | null;
+export type RunOutcomeReads = Readonly<Record<string, string>> | null;
 export type ChildFailureRead = { rootRunId: string; runIds: readonly string[] };
 export type ChildFailureReads = Readonly<Record<string, ChildFailureRead>> | null;
 
-export function isRunOutcomeRead(
-  read: RunOutcomeRead | undefined,
-  outcome: RunOutcomeRead,
-): boolean {
-  return (
-    read !== undefined &&
-    (read.runId === outcome.runId ||
-      compareRuntimeInstants(read.activityAt, outcome.activityAt) > 0)
-  );
+/** A read or hide operation covers every Run through the displayed admission. */
+export function coversRun(through: string | null | undefined, ordinal: string): boolean {
+  return through != null && BigInt(through) >= BigInt(ordinal);
 }
 
 export function unreadChildFailures(

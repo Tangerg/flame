@@ -6,7 +6,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/dependency"
@@ -46,7 +45,7 @@ type QueryInterruptReader interface {
 type queryRunReader interface {
 	Run(ctx context.Context, runID identity.RunID) (run.Run, bool, error)
 	RunDetail(ctx context.Context, id identity.RunID) (RunDetail, error)
-	PageRuns(ctx context.Context, filter RunPageFilter, before *run.PageAnchor, limit int) ([]RunRecord, error)
+	PageRuns(ctx context.Context, filter RunPageFilter, before int64, limit int) ([]RunRecord, error)
 	RunTrees(ctx context.Context, members []identity.RunID) ([]RunRecord, error)
 }
 
@@ -175,6 +174,7 @@ type RunState struct {
 
 type RunRecord struct {
 	RunState
+	Ordinal          int64
 	Background       *project.BackgroundSource
 	OpeningItemID    identity.ItemID
 	OpeningKeyDigest string
@@ -221,16 +221,26 @@ func (c *QueryCoordinator) ListRunPage(ctx context.Context, filter RunPageFilter
 			return err
 		}
 		filters := []string{filter.SessionID.String(), filter.HistoryID, filter.RootRunID.String(), filter.ParentRunID.String(), statusFilter(filter.Statuses), strconv.FormatBool(filter.IncludeChildren)}
-		before, err := runPageAnchor(cursor, runPageNamespace, filters)
+		key, err := pagination.Decode(cursor, runPageNamespace, filters)
 		if err != nil {
 			return err
+		}
+		var before int64
+		if len(key) > 0 {
+			if len(key) != 1 {
+				return pagination.ErrInvalidCursor
+			}
+			before, err = strconv.ParseInt(key[0], 10, 64)
+			if err != nil || before <= 0 {
+				return pagination.ErrInvalidCursor
+			}
 		}
 		rows, err := c.runs.PageRuns(ctx, filter, before, size+1)
 		if err != nil {
 			return err
 		}
 		result, err = pagination.PageOf(rows, size, runPageNamespace, filters, func(record RunRecord) []string {
-			return []string{strconv.FormatInt(record.CreatedAt().UnixNano(), 10), record.ID().String()}
+			return []string{strconv.FormatInt(record.Ordinal, 10)}
 		})
 		return err
 	})
@@ -278,31 +288,4 @@ func (c *QueryCoordinator) requireRoot(ctx context.Context, runID identity.RunID
 		return fmt.Errorf("%w: run %q belongs to the tree rooted elsewhere", transcript.ErrNotRoot, runID)
 	}
 	return nil
-}
-
-// The Run identity makes the order total: two rows can share a nanosecond.
-func runPageAnchor(cursor, method string, filters []string) (*run.PageAnchor, error) {
-	anchor, err := pagination.Decode(cursor, method, filters)
-	if err != nil {
-		return nil, err
-	}
-	if len(anchor) == 0 {
-		return nil, nil
-	}
-	if len(anchor) != 2 {
-		return nil, pagination.ErrInvalidCursor
-	}
-	stamp, err := strconv.ParseInt(anchor[0], 10, 64)
-	if err != nil {
-		return nil, pagination.ErrInvalidCursor
-	}
-	runID, err := identity.ParseRun(anchor[1])
-	if err != nil {
-		return nil, pagination.ErrInvalidCursor
-	}
-	position, err := run.NewPageAnchor(time.Unix(0, stamp), runID)
-	if err != nil {
-		return nil, pagination.ErrInvalidCursor
-	}
-	return &position, nil
 }

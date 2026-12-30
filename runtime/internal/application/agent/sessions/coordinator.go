@@ -70,12 +70,13 @@ type transientState interface {
 }
 
 type HistorySnapshot struct {
-	Inputs      []InputRecord
-	Session     session.Session
-	Messages    []chat.Message
-	Items       []transcript.Item
-	Runs        []HistoryRun
-	ToolResults []transcript.ToolResultBlob
+	InheritedThrough identity.RunID
+	Inputs           []InputRecord
+	Session          session.Session
+	Messages         []chat.Message
+	Items            []transcript.Item
+	Runs             []HistoryRun
+	ToolResults      []transcript.ToolResultBlob
 }
 
 type Snapshot struct {

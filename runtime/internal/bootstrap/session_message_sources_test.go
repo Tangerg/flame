@@ -75,9 +75,9 @@ func TestSessionPreviewKeepsTheFirstTextBlockContiguous(t *testing.T) {
 			}
 			settled = true
 		}
-		if change := event.Change; change != nil && change.Info.LastRootID == started.RunID {
-			if change.Info.LastRootOutcome.Kind != runoutcome.Completed {
-				t.Fatalf("interleaved text run ended with %s", change.Info.LastRootOutcome.Kind)
+		if change := event.Change; change != nil && change.Info.LastRootID() == started.RunID {
+			if change.Info.LastRoot.Outcome.Kind != runoutcome.Completed {
+				t.Fatalf("interleaved text run ended with %s", change.Info.LastRoot.Outcome.Kind)
 			}
 			completed = true
 		}
@@ -123,7 +123,7 @@ func TestSessionPreviewKeepsTheFirstTextBlockContiguous(t *testing.T) {
 			if len(change.Items) > 0 {
 				t.Fatalf("earlier history received an Item from %s", change.Items[0].RunID)
 			}
-			if change.Info.LastRootID == later.RunID {
+			if change.Info.LastRootID() == later.RunID {
 				return
 			}
 		}
