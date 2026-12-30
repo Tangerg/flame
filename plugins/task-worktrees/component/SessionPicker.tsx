@@ -103,7 +103,7 @@ export function SessionPicker({
         (page?.items ?? []).map(({ session, preferences }) => {
           const title = session.title || t("common.untitledSession");
           return {
-            key: session.id,
+            id: session.id,
             onSelect: () => void open(session.id, title),
             children: (
               <SessionResult

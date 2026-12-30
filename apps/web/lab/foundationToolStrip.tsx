@@ -1,7 +1,7 @@
 import { ArrowLeft, ArrowRight, ExternalLink, Pin } from "@flame/icons/react";
-import { ToolStrip } from "@flame/ui";
+import { ConfirmDialog, DialogPresence, ToolStrip } from "@flame/ui";
 import * as stylex from "@stylexjs/stylex";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { foundationMessages } from "./foundationMessages";
 import { foundationStyles as styles } from "./foundationStyles";
 import { foundationViews as views } from "./foundationVariants";
@@ -12,10 +12,17 @@ export function ToolStripExample({ locale, variant, observe }: LabExampleProps) 
   const limited = variant === views.disabled.id;
   const [page, setPage] = useState(limited ? 1 : 2);
   const [pinned, pin] = useState<number>();
-  const [shared, share] = useState(variant === views.sharing.id);
+  const [shared, setShared] = useState(variant === views.sharing.id);
+  const [asking, setAsking] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
   function visit(next: number) {
     setPage(next);
     observe("page", next);
+  }
+  function share(enabled: boolean) {
+    setAsking(false);
+    setShared(enabled);
+    observe("shared", enabled);
   }
   return (
     <ToolStrip label={copy.previewTools}>
@@ -50,20 +57,28 @@ export function ToolStripExample({ locale, variant, observe }: LabExampleProps) 
         href={`./preview.html?panel=foundation&story=page-overview&locale=${locale}`}
       />
       <ToolStrip.Toggle
+        ref={trigger}
         label={copy.sharePreview}
         pressedLabel={copy.unshare}
-        confirm={{
-          description: copy.shareAudience,
-          confirmLabel: copy.shareAction,
-          cancelLabel: copy.cancel,
-        }}
+        aria-haspopup={shared ? undefined : "dialog"}
         disabled={limited}
         pressed={shared}
-        onPressedChange={(value) => {
-          share(value);
-          observe("shared", value);
-        }}
+        onPressedChange={(enabled) => (enabled ? setAsking(true) : share(false))}
       />
+      <DialogPresence>
+        {asking && (
+          <ConfirmDialog
+            open
+            title={copy.sharePreview}
+            description={copy.shareAudience}
+            confirmLabel={copy.shareAction}
+            cancelLabel={copy.cancel}
+            finalFocus={trigger}
+            onCancel={() => setAsking(false)}
+            onConfirm={() => share(true)}
+          />
+        )}
+      </DialogPresence>
     </ToolStrip>
   );
 }

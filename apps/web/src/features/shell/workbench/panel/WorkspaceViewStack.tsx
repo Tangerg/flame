@@ -1,8 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { clsx } from "clsx";
 import { useEffectEvent, useId, useLayoutEffect, useRef, useState } from "react";
-import { PanelHost } from "@flame/ui/panel";
-import { EmptyState, handoffFocus, ViewLauncher, type ViewGroup } from "@flame/ui";
+import { EmptyState, handoffFocus, PanelHost, ViewLauncher, type ViewGroup } from "@flame/ui";
 import { layout, motion } from "@flame/ui/tokens.stylex";
 import { ContentVisibility } from "@/ui/index";
 import { useWorkspace } from "@/features/workspace/public/workspace";

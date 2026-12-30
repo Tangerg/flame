@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { isAbsolute, relative, resolve, sep } from "node:path";
+import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import { rolldown } from "rolldown";
 import { parseSync } from "rolldown/utils";
 import { visitModuleRequests } from "@flame/plugin-build/imports";
@@ -10,19 +10,28 @@ import { root, run } from "./repository.mjs";
 
 const members = await workspaces();
 const packages = new Set(members.map(({ name }) => name));
-const uiRoot = resolve(root, "packages/ui") + sep;
+const uiPackage = resolve(root, "packages/ui/package.json");
+const uiSource = resolve(root, "packages/ui/src") + sep;
+const uiIndex = uiSource + "index.ts";
+const primitives =
+  /^(?:@base-ui\/|@base-ui-components\/|@floating-ui\/|react-aria-components(?:\/|$))/;
+
+// Each folder of the library is a level, and its imports only point down.
+const uiLevels = [".", "basic", "advanced"];
+function uiLevel(id) {
+  if (!id.startsWith(uiSource)) return undefined;
+  const folder = dirname(id.slice(uiSource.length));
+  const level = uiLevels.indexOf(folder);
+  if (level < 0) throw new Error(`${relative(root, id)}: unknown UI level`);
+  return level;
+}
 
 function checkControlDependency(filename, id) {
-  if (filename.startsWith(uiRoot)) return;
-  if (
-    id.startsWith("@base-ui/") ||
-    id.startsWith("@base-ui-components/") ||
-    /^react-aria-components(?:\/|$)/.test(id)
-  ) {
-    throw new Error(
-      `${relative(root, filename)}: use @flame/ui instead of ${id}`,
-    );
-  }
+  if (!primitives.test(id) || filename === uiPackage) return;
+  const level = uiLevel(filename);
+  if (uiLevels[level] === "basic") return;
+  const owner = level === undefined ? "@flame/ui" : "a basic component";
+  throw new Error(`${relative(root, filename)}: use ${owner} instead of ${id}`);
 }
 
 for (const member of members) {
@@ -112,6 +121,14 @@ const bundle = await rolldown({
         if (id === entry) return entry;
       },
       moduleParsed({ id, importedIds }) {
+        const level = id === uiIndex ? undefined : uiLevel(id);
+        for (const dependency of importedIds) {
+          if (uiLevel(dependency) > level) {
+            throw new Error(
+              `UI level above its own: ${relative(root, id)} -> ${relative(root, dependency)}`,
+            );
+          }
+        }
         const [owner] = featurePath(id);
         if (!owner) return;
         for (const dependency of importedIds) {
@@ -145,5 +162,5 @@ try {
   await bundle.close();
 }
 console.log(
-  `Checked module cycles, UI dependencies and Web feature boundaries in ${sources.size} authored modules.`,
+  `Checked module cycles, UI levels and Web feature boundaries in ${sources.size} authored modules.`,
 );

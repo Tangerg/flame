@@ -1,0 +1,95 @@
+import { useEffectEvent, useLayoutEffect, useState } from "react";
+import { dropTargetForExternal } from "@atlaskit/pragmatic-drag-and-drop/adapter/drop-target-for-external";
+import { monitorForExternal } from "@atlaskit/pragmatic-drag-and-drop/adapter/monitor-for-external";
+import type { ExternalDragPayload } from "@atlaskit/pragmatic-drag-and-drop/adapter/external-adapter-types";
+import { containsFiles } from "@atlaskit/pragmatic-drag-and-drop/utils/contains-files";
+import { getFiles } from "@atlaskit/pragmatic-drag-and-drop/utils/get-files";
+import { preventUnhandled } from "@atlaskit/pragmatic-drag-and-drop/utils/prevent-unhandled";
+import { useContentVisible } from "../content-visibility";
+import type { FileDropCue } from "./file-drop";
+
+export interface FileDropOptions extends FileDropCue {
+  owner?: { current(): boolean };
+  onFiles(files: File[]): void;
+}
+
+export function useFileDrop({
+  owner,
+  onFiles,
+  label,
+  icon,
+  refused = false,
+}: FileDropOptions) {
+  const visible = useContentVisible();
+  const deliver = useEffectEvent(onFiles);
+  const [element, ref] = useState<HTMLDivElement | null>(null);
+  const [dragging, setDragging] = useState(false);
+  useLayoutEffect(() => {
+    if (!element || !visible || owner?.current() === false) return;
+    let phase: "registering" | "listening" | "retired" = "registering";
+    let observed: ExternalDragPayload | null = null;
+    const current = () =>
+      phase !== "retired" &&
+      element.isConnected &&
+      !element.closest("[hidden], [inert]") &&
+      owner?.current() !== false;
+    const stopMonitor = monitorForExternal({
+      canMonitor(args) {
+        if (!current() || !containsFiles(args)) return false;
+        // PDD also evaluates new monitors during an active drag; that observation grants no files.
+        if (phase === "listening") observed = args.source;
+        preventUnhandled.start();
+        return true;
+      },
+      onDrop() {
+        if (phase === "retired") return;
+        observed = null;
+        setDragging(false);
+        preventUnhandled.stop();
+      },
+    });
+    phase = "listening";
+    const stopTarget = dropTargetForExternal({
+      element,
+      canDrop: (args) =>
+        current() && observed === args.source && containsFiles(args),
+      onDragEnter: () => setDragging(true),
+      onDragLeave: () => setDragging(false),
+      onDrop({ source, location }) {
+        if (
+          !current() ||
+          !observed ||
+          location.current.dropTargets[0]?.element !== element
+        ) {
+          return;
+        }
+        deliver(getFiles({ source }));
+      },
+    });
+    const view = element.ownerDocument.defaultView;
+    // Wails resets the copy effect after the adapter’s capture listeners.
+    const preserveFileDrop = (event: DragEvent) => {
+      if (
+        observed &&
+        current() &&
+        event.target instanceof Node &&
+        element.contains(event.target) &&
+        event.dataTransfer?.types.includes("Files")
+      ) {
+        event.dataTransfer.dropEffect = "copy";
+      }
+    };
+    view?.addEventListener("dragenter", preserveFileDrop);
+    view?.addEventListener("dragover", preserveFileDrop);
+    return () => {
+      phase = "retired";
+      setDragging(false);
+      view?.removeEventListener("dragenter", preserveFileDrop);
+      view?.removeEventListener("dragover", preserveFileDrop);
+      stopTarget();
+      stopMonitor();
+      preventUnhandled.stop();
+    };
+  }, [element, visible, owner, refused]);
+  return { ref, drop: dragging ? { label, icon, refused } : undefined };
+}

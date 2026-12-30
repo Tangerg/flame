@@ -1,18 +1,17 @@
 import { foundationGroups as groups } from "./foundationMessages";
 import { foundationViews as views } from "./foundationVariants";
-import type { LabStory } from "./story";
+import type { ComponentStory } from "./story";
 
-export const foundationStories: readonly LabStory[] = [
+const components: readonly Omit<ComponentStory, "kind">[] = [
   {
     id: "button",
-    kind: "basic",
     title: { en: "Button", "zh-CN": "按钮" },
     summary: {
       en: "Performs an action. Orange is kept for the one that matters most.",
       "zh-CN": "执行一个操作。橙色留给最重要的那一个。",
     },
     group: groups.controls,
-    source: "packages/ui/src/button.tsx",
+    source: "packages/ui/src/basic/button.tsx",
     fit: "content",
     variants: [views.styles, views.sizes, views.states],
     load: () =>
@@ -20,14 +19,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "split-button",
-    kind: "advanced",
     title: { en: "SplitButton", "zh-CN": "组合按钮" },
     summary: {
       en: "Run the usual command directly and find its variations in the menu beside it.",
       "zh-CN": "直接执行最常用的操作，其余做法在旁边的菜单里。",
     },
     group: groups.controls,
-    source: "packages/ui/src/split-button.tsx",
+    source: "packages/ui/src/advanced/split-button.tsx",
     fit: "content",
     variants: [
       views.editable,
@@ -40,14 +38,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "icon-only-button",
-    kind: "basic",
     title: { en: "IconButton", "zh-CN": "图标按钮" },
     summary: {
       en: "An icon in place of words, with an unread count when it needs one.",
       "zh-CN": "用图标代替文字，角上可以带未读数。",
     },
     group: groups.controls,
-    source: "packages/ui/src/button.tsx",
+    source: "packages/ui/src/basic/button.tsx",
     fit: "content",
     variants: [views.sizes, views.states],
     load: () =>
@@ -55,14 +52,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "shortcut-keys",
-    kind: "basic",
     title: { en: "ShortcutKeys", "zh-CN": "组合键" },
     summary: {
       en: "Shortcuts the way this system writes them, as keycaps or in short at the end of a row.",
       "zh-CN": "按当前系统的习惯写出快捷键，可以是键帽，也可以是行尾的简写。",
     },
     group: groups.controls,
-    source: "packages/ui/src/shortcut-keys.tsx",
+    source: "packages/ui/src/basic/shortcut-keys.tsx",
     fit: "column",
     variants: [views.styles, views.compact],
     load: () =>
@@ -70,28 +66,26 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "input",
-    kind: "basic",
     title: { en: "Input", "zh-CN": "单行输入" },
     summary: {
       en: "A line of text that says what is wrong right where it is.",
       "zh-CN": "输入一行文字，哪里不对就在哪里说明。",
     },
     group: groups.controls,
-    source: "packages/ui/src/text-field.tsx",
+    source: "packages/ui/src/basic/text-field.tsx",
     fit: "column",
     variants: [views.styles, views.states],
     load: () => import("./foundationControls").then((module) => ({ default: module.InputExample })),
   },
   {
     id: "text-area",
-    kind: "basic",
     title: { en: "TextArea", "zh-CN": "多行输入" },
     summary: {
       en: "Several lines of text in a field that grows with them.",
       "zh-CN": "输入几行文字，高度随内容增长。",
     },
     group: groups.controls,
-    source: "packages/ui/src/text-field.tsx",
+    source: "packages/ui/src/basic/text-field.tsx",
     fit: "column",
     variants: [views.styles, views.autosize, views.states],
     load: () =>
@@ -99,14 +93,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "commit-field",
-    kind: "advanced",
     title: { en: "CommitField", "zh-CN": "完成编辑后写入" },
     summary: {
       en: "Press Enter or leave the field to apply a change. Escape restores the last accepted value.",
       "zh-CN": "回车或移出焦点后写入，按 Escape 恢复上一次确认的值。",
     },
     group: groups.controls,
-    source: "packages/ui/src/commit-field.tsx",
+    source: "packages/ui/src/advanced/commit-field.tsx",
     fit: "column",
     variants: [views.singleLine, views.multiline, views.numeric, views.readOnly],
     load: () =>
@@ -114,14 +107,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "search-field",
-    kind: "basic",
     title: { en: "SearchField", "zh-CN": "搜索框" },
     summary: {
       en: "Filters as you type. Escape clears it.",
       "zh-CN": "边输入边筛选，按 Escape 清空。",
     },
     group: groups.controls,
-    source: "packages/ui/src/search-field.tsx",
+    source: "packages/ui/src/basic/search-field.tsx",
     fit: "column",
     variants: [views.editable, views.disabled],
     load: () =>
@@ -129,14 +121,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "checkbox",
-    kind: "basic",
     title: { en: "Checkbox", "zh-CN": "复选框" },
     summary: {
       en: "Ticks one thing.",
       "zh-CN": "勾选一项。",
     },
     group: groups.controls,
-    source: "packages/ui/src/checkbox.tsx",
+    source: "packages/ui/src/basic/checkbox.tsx",
     fit: "content",
     variants: [views.editable, views.disabled],
     load: () =>
@@ -144,14 +135,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "switch",
-    kind: "basic",
     title: { en: "Switch", "zh-CN": "开关" },
     summary: {
       en: "Turns something on or off at once.",
       "zh-CN": "打开或关闭一项，立即生效。",
     },
     group: groups.controls,
-    source: "packages/ui/src/switch.tsx",
+    source: "packages/ui/src/basic/switch.tsx",
     fit: "content",
     variants: [views.editable, views.disabled, views.pending],
     load: () =>
@@ -159,14 +149,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "select",
-    kind: "basic",
     title: { en: "Select", "zh-CN": "选择框" },
     summary: {
       en: "Picks one of a list, with a search when the list is long.",
       "zh-CN": "从一列选项中选一个，选项多时可以搜索。",
     },
     group: groups.controls,
-    source: "packages/ui/src/select.tsx",
+    source: "packages/ui/src/basic/select.tsx",
     fit: "content",
     variants: [views.styles, views.searched, views.disabled, views.invalid],
     load: () =>
@@ -174,14 +163,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "choice-list",
-    kind: "advanced",
     title: { en: "ChoiceList", "zh-CN": "选项列表" },
     summary: {
       en: "Options one below the other. A digit picks one, and you can write your own.",
       "zh-CN": "竖排的选项，按数字键就能选，也可以自己填写。",
     },
     group: groups.controls,
-    source: "packages/ui/src/choice-list.tsx",
+    source: "packages/ui/src/advanced/choice-list.tsx",
     fit: "column",
     variants: [views.numbered, views.multiple, views.pending],
     load: () =>
@@ -189,14 +177,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "choice-field",
-    kind: "advanced",
     title: { en: "ChoiceField", "zh-CN": "可筛选的选择项" },
     summary: {
       en: "Ticks several of many options, and keeps them while you filter.",
       "zh-CN": "从很多选项里勾选几个，筛选时已选的不会丢。",
     },
     group: groups.controls,
-    source: "packages/ui/src/choice-field.tsx",
+    source: "packages/ui/src/advanced/choice-field.tsx",
     fit: "column",
     variants: [
       views.searched,
@@ -211,14 +198,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "segmented-control",
-    kind: "basic",
     title: { en: "SegmentedControl", "zh-CN": "分段控件" },
     summary: {
       en: "Switches between a few short options.",
       "zh-CN": "在几个短选项之间切换。",
     },
     group: groups.controls,
-    source: "packages/ui/src/segmented-control.tsx",
+    source: "packages/ui/src/basic/segmented-control.tsx",
     fit: "content",
     variants: [views.editable, views.counts, views.fullWidth, views.sizes, views.disabled],
     load: () =>
@@ -228,14 +214,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "toggle-button-group",
-    kind: "basic",
     title: { en: "ToggleButtonGroup", "zh-CN": "切换按钮组" },
     summary: {
       en: "A row of options that turn on and off by themselves.",
       "zh-CN": "一排选项，各自打开或关闭。",
     },
     group: groups.controls,
-    source: "packages/ui/src/toggle-button.tsx",
+    source: "packages/ui/src/basic/toggle-button.tsx",
     fit: "content",
     variants: [views.editable, views.disabled],
     load: () =>
@@ -245,14 +230,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "tool-strip",
-    kind: "advanced",
     title: { en: "ToolStrip", "zh-CN": "操作工具栏" },
     summary: {
       en: "A row of tools to move through with the arrow keys.",
       "zh-CN": "一排工具，用方向键在它们之间移动。",
     },
     group: groups.controls,
-    source: "packages/ui/src/tool-strip.tsx",
+    source: "packages/ui/src/basic/tool-strip.tsx",
     fit: "content",
     variants: [views.plain, views.sharing, views.disabled],
     load: () =>
@@ -260,14 +244,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "number-field",
-    kind: "basic",
     title: { en: "NumberField", "zh-CN": "数字输入" },
     summary: {
       en: "Type a count or step through the range with buttons and arrow keys.",
       "zh-CN": "直接输入数量，或用按钮、方向键在范围内增减。",
     },
     group: groups.controls,
-    source: "packages/ui/src/number-field.tsx",
+    source: "packages/ui/src/basic/number-field.tsx",
     fit: "column",
     variants: [views.editable, views.disabled, views.invalid],
     load: () =>
@@ -275,14 +258,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "quantity-field",
-    kind: "advanced",
     title: { en: "QuantityField", "zh-CN": "数量输入" },
     summary: {
       en: "How many, with a total that follows.",
       "zh-CN": "填写数量，合计随之更新。",
     },
     group: groups.controls,
-    source: "packages/ui/src/number-field.tsx",
+    source: "packages/ui/src/advanced/quantity-field.tsx",
     fit: "column",
     variants: [views.integer, views.decimal, views.liveCount, views.invalid, views.disabled],
     load: () =>
@@ -290,14 +272,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "suggest-field",
-    kind: "advanced",
     title: { en: "SuggestField", "zh-CN": "带建议的输入框" },
     summary: {
       en: "Write any text, or pick one of the texts already known.",
       "zh-CN": "可以写任意文字，也可以挑一个已知的。",
     },
     group: groups.controls,
-    source: "packages/ui/src/suggest-field.tsx",
+    source: "packages/ui/src/basic/suggest-field.tsx",
     fit: "column",
     variants: [views.editable, views.disabled, views.invalid],
     load: () =>
@@ -305,14 +286,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "limited-text-field",
-    kind: "advanced",
     title: { en: "LimitedTextField", "zh-CN": "限长输入" },
     summary: {
       en: "Text with a limit, and how much of it is used.",
       "zh-CN": "有长度上限的文字，旁边写明已用多少。",
     },
     group: groups.controls,
-    source: "packages/ui/src/limited-text-field.tsx",
+    source: "packages/ui/src/advanced/limited-text-field.tsx",
     fit: "column",
     variants: [views.singleLine, views.multiline, views.invalid],
     load: () =>
@@ -320,14 +300,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "literal-field",
-    kind: "advanced",
     title: { en: "LiteralField", "zh-CN": "原样输入" },
     summary: {
       en: "An address, a path or an identifier, kept exactly as typed.",
       "zh-CN": "输入地址、路径或标识符，拼写和大小写原样保留。",
     },
     group: groups.controls,
-    source: "packages/ui/src/literal-field.tsx",
+    source: "packages/ui/src/advanced/literal-field.tsx",
     fit: "column",
     variants: [views.editable, views.withActions, views.invalid, views.readOnly],
     load: () =>
@@ -335,28 +314,26 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "code-field",
-    kind: "advanced",
     title: { en: "CodeField", "zh-CN": "代码输入" },
     summary: {
       en: "Takes a short piece of code and says what is wrong with it.",
       "zh-CN": "填一小段代码，格式不对会指出来。",
     },
     group: groups.controls,
-    source: "packages/ui/src/code-field.tsx",
+    source: "packages/ui/src/advanced/code-field.tsx",
     fit: "column",
     variants: [views.editable, views.short, views.invalid, views.readOnly],
     load: () => import("./foundationNote").then((module) => ({ default: module.CodeFieldExample })),
   },
   {
     id: "secret-field",
-    kind: "advanced",
     title: { en: "SecretField", "zh-CN": "密钥输入框" },
     summary: {
       en: "Takes a key. You can look at it for a moment; it hides again when you leave.",
       "zh-CN": "输入密钥时可以看一眼，离开就重新遮住。",
     },
     group: groups.controls,
-    source: "packages/ui/src/secret-field.tsx",
+    source: "packages/ui/src/advanced/secret-field.tsx",
     fit: "column",
     variants: [views.editable, views.stored, views.invalid, views.disabled],
     load: () =>
@@ -364,14 +341,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "saved-value-field",
-    kind: "advanced",
     title: { en: "SavedValueField", "zh-CN": "已保存值编辑" },
     summary: {
       en: "Replace a saved value or mark it for removal. Keep restores the original.",
       "zh-CN": "替换已保存的值，或标记为待移除。选择保留可撤销移除。",
     },
     group: groups.controls,
-    source: "packages/ui/src/saved-value-field.tsx",
+    source: "packages/ui/src/advanced/saved-value-field.tsx",
     fit: "column",
     variants: [views.stored, views.removeSaved, views.savedText, views.disabled],
     load: () =>
@@ -379,14 +355,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "folder-field",
-    kind: "advanced",
     title: { en: "FolderField", "zh-CN": "目录输入框" },
     summary: {
       en: "Enter any path or choose a known folder by its name or location.",
       "zh-CN": "直接输入路径，或按名称和位置查找已知目录。",
     },
     group: groups.controls,
-    source: "packages/ui/src/folder-field.tsx",
+    source: "packages/ui/src/advanced/folder-field.tsx",
     fit: "column",
     variants: [
       views.editable,
@@ -401,14 +376,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "date-time-field",
-    kind: "advanced",
     title: { en: "DateTimeField", "zh-CN": "日期和时间" },
     summary: {
       en: "Enter a day or local time within bounds, including overnight hours.",
       "zh-CN": "在范围内选择日期或本地时间，支持跨午夜时段。",
     },
     group: groups.controls,
-    source: "packages/ui/src/date-time-field.tsx",
+    source: "packages/ui/src/advanced/date-time-field.tsx",
     fit: "column",
     variants: [views.calendar, views.localTime, views.overnight, views.invalid, views.disabled],
     load: () =>
@@ -416,14 +390,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "weekday-field",
-    kind: "advanced",
     title: { en: "WeekdayField", "zh-CN": "星期选择" },
     summary: {
       en: "The days of a week, in the order the reader is used to.",
       "zh-CN": "选择每周的哪几天，从当地习惯的第一天排起。",
     },
     group: groups.controls,
-    source: "packages/ui/src/weekday-field.tsx",
+    source: "packages/ui/src/advanced/weekday-field.tsx",
     fit: "column",
     variants: [views.editable, views.disabled],
     load: () =>
@@ -431,14 +404,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "time-field",
-    kind: "advanced",
     title: { en: "TimeField", "zh-CN": "时间" },
     summary: {
       en: "Write a time of day as the clock shows it, or pick it by the half hour.",
       "zh-CN": "照着时钟的样子写时间，也可以按半小时挑选。",
     },
     group: groups.controls,
-    source: "packages/ui/src/time-field.tsx",
+    source: "packages/ui/src/advanced/time-field.tsx",
     fit: "column",
     variants: [views.editable, views.disabled],
     load: () =>
@@ -446,14 +418,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "color-sample",
-    kind: "basic",
     title: { en: "ColorSample", "zh-CN": "色样" },
     summary: {
       en: "A colour and its value, one press away from the clipboard.",
       "zh-CN": "一种颜色和它的色值，点一下就能复制。",
     },
     group: groups.controls,
-    source: "packages/ui/src/color-sample.tsx",
+    source: "packages/ui/src/basic/color-sample.tsx",
     fit: "column",
     variants: [views.copyable, views.paper, views.ink],
     load: () =>
@@ -461,14 +432,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "color-palette",
-    kind: "advanced",
     title: { en: "ColorPalette", "zh-CN": "色板" },
     summary: {
       en: "Use the arrow keys to try presets, enter a hex value, or open the system color picker.",
       "zh-CN": "用方向键选择预设色，也可以输入色值或打开系统取色器。",
     },
     group: groups.controls,
-    source: "packages/ui/src/color-palette.tsx",
+    source: "packages/ui/src/advanced/color-palette.tsx",
     fit: "content",
     variants: [views.preset, views.custom, views.wrapped],
     load: () =>
@@ -476,14 +446,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "color-field",
-    kind: "advanced",
     title: { en: "ColorField", "zh-CN": "颜色" },
     summary: {
       en: "Write a color as its hex value, or pick it from the swatch.",
       "zh-CN": "直接写十六进制色值，也可以点色块取色。",
     },
     group: groups.controls,
-    source: "packages/ui/src/color-field.tsx",
+    source: "packages/ui/src/basic/color-field.tsx",
     fit: "column",
     variants: [views.editable, views.disabled, views.invalid],
     load: () =>
@@ -491,14 +460,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "import-field",
-    kind: "advanced",
     title: { en: "ImportField", "zh-CN": "导入文件" },
     summary: {
       en: "Choose or drop one workbook. A refused drop keeps the current selection.",
       "zh-CN": "选择或拖入一个工作簿。拖入失败时保留原选择。",
     },
     group: groups.controls,
-    source: "packages/ui/src/import-field.tsx",
+    source: "packages/ui/src/advanced/import-field.tsx",
     fit: "column",
     variants: [views.plain, views.editable, views.invalid, views.disabled],
     load: () =>
@@ -506,14 +474,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "file-drop",
-    kind: "advanced",
     title: { en: "FileDrop", "zh-CN": "文件拖放" },
     summary: {
       en: "Drop a local file or choose one with the keyboard.",
       "zh-CN": "拖入本地文件，也可以用键盘选择。",
     },
     group: groups.controls,
-    source: "packages/ui/src/file-drop.tsx",
+    source: "packages/ui/src/advanced/file-drop.tsx",
     fit: "column",
     variants: [views.plain, views.dropCue, views.disabled],
     load: () =>
@@ -521,14 +488,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "file-field",
-    kind: "advanced",
     title: { en: "FileField", "zh-CN": "文件选择" },
     summary: {
       en: "Choose one file from disk, replace it, or take it out again.",
       "zh-CN": "从磁盘选择一个文件，再替换或移除它。",
     },
     group: groups.controls,
-    source: "packages/ui/src/file-field.tsx",
+    source: "packages/ui/src/basic/file-field.tsx",
     fit: "column",
     variants: [views.editable, views.disabled, views.invalid],
     load: () =>
@@ -536,14 +502,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "slider",
-    kind: "basic",
     title: { en: "Slider", "zh-CN": "滑块" },
     summary: {
       en: "A rough value in a range, by dragging or with the arrow keys.",
       "zh-CN": "拖动或用方向键，在范围内取一个大致的值。",
     },
     group: groups.controls,
-    source: "packages/ui/src/slider.tsx",
+    source: "packages/ui/src/basic/slider.tsx",
     fit: "column",
     variants: [views.continuous, views.stepped],
     load: () =>
@@ -551,14 +516,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "range-field",
-    kind: "advanced",
     title: { en: "RangeField", "zh-CN": "滑杆与精确输入" },
     summary: {
       en: "Drag for a rough value, then type the exact one.",
       "zh-CN": "先拖个大概，再输入准确的数。",
     },
     group: groups.controls,
-    source: "packages/ui/src/form.tsx",
+    source: "packages/ui/src/advanced/form.tsx",
     fit: "column",
     variants: [views.stepped, views.continuous, views.invalid, views.disabled],
     load: () =>
@@ -566,28 +530,26 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "flow",
-    kind: "advanced",
     title: { en: "Flow", "zh-CN": "路径选择" },
     summary: {
       en: "The stops of a route, which stands upright when there is no room.",
       "zh-CN": "一条路线上的各站，放不下时改为竖排。",
     },
     group: groups.controls,
-    source: "packages/ui/src/flow.tsx",
+    source: "packages/ui/src/advanced/flow.tsx",
     fit: "column",
     variants: [views.arrows, views.stops, views.disabled],
     load: () => import("./foundationPlayback").then((module) => ({ default: module.FlowExample })),
   },
   {
     id: "playback",
-    kind: "advanced",
     title: { en: "Playback", "zh-CN": "播放控制" },
     summary: {
       en: "Play a sequence, move one step or drag to a new value.",
       "zh-CN": "播放一段变化，逐步查看或拖到新位置。",
     },
     group: groups.controls,
-    source: "packages/ui/src/playback.tsx",
+    source: "packages/ui/src/advanced/playback.tsx",
     fit: "column",
     variants: [views.stepPlay, views.sweep, views.paired],
     load: () =>
@@ -595,28 +557,26 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "chip",
-    kind: "basic",
     title: { en: "Chip", "zh-CN": "状态标记" },
     summary: {
       en: "A state in one word, with a colour for how much it matters.",
       "zh-CN": "用一个词说明状态，颜色区分轻重。",
     },
     group: groups.feedback,
-    source: "packages/ui/src/chip.tsx",
+    source: "packages/ui/src/basic/chip.tsx",
     fit: "content",
     variants: [views.styles],
     load: () => import("./foundationFeedback").then((module) => ({ default: module.ChipExample })),
   },
   {
     id: "capacity-button",
-    kind: "advanced",
     title: { en: "CapacityButton", "zh-CN": "用量按钮" },
     summary: {
       en: "A small dial of how much is used. The numbers open from it.",
       "zh-CN": "一个小圆盘显示用了多少，点开看具体数字。",
     },
     group: groups.feedback,
-    source: "packages/ui/src/capacity-button.tsx",
+    source: "packages/ui/src/advanced/capacity-button.tsx",
     fit: "column",
     variants: [views.partialCapacity, views.zeroCapacity, views.fullCapacity],
     load: () =>
@@ -624,28 +584,26 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "meter",
-    kind: "advanced",
     title: { en: "Meter", "zh-CN": "用量表" },
     summary: {
       en: "How much is used, and how much is left.",
       "zh-CN": "用了多少，还剩多少。",
     },
     group: groups.feedback,
-    source: "packages/ui/src/progress-bar.tsx",
+    source: "packages/ui/src/basic/progress-bar.tsx",
     fit: "column",
     variants: [views.sizes],
     load: () => import("./foundationFeedback").then((module) => ({ default: module.MeterExample })),
   },
   {
     id: "transfer-progress",
-    kind: "advanced",
     title: { en: "TransferProgress", "zh-CN": "传输进度" },
     summary: {
       en: "How far a file has got. It can be stopped, and go on later.",
       "zh-CN": "文件传到哪里了，可以停下，也可以接着传。",
     },
     group: groups.feedback,
-    source: "packages/ui/src/transfer-progress.tsx",
+    source: "packages/ui/src/advanced/transfer-progress.tsx",
     fit: "column",
     variants: [views.running, views.stagedFile, views.lastByte],
     load: () =>
@@ -655,14 +613,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "progress",
-    kind: "basic",
     title: { en: "ProgressBar", "zh-CN": "进度条" },
     summary: {
       en: "How much of something is done.",
       "zh-CN": "一件事做到了百分之几。",
     },
     group: groups.feedback,
-    source: "packages/ui/src/progress-bar.tsx",
+    source: "packages/ui/src/basic/progress-bar.tsx",
     fit: "column",
     variants: [views.sizes],
     load: () =>
@@ -670,14 +627,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "empty-state",
-    kind: "basic",
     title: { en: "EmptyState", "zh-CN": "空状态" },
     summary: {
       en: "What to do first when there is nothing yet.",
       "zh-CN": "还没有内容时，告诉人第一步做什么。",
     },
     group: groups.feedback,
-    source: "packages/ui/src/empty-state.tsx",
+    source: "packages/ui/src/basic/empty-state.tsx",
     fit: "column",
     variants: [views.comfortable, views.compact],
     load: () =>
@@ -685,14 +641,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "status-dot",
-    kind: "basic",
     title: { en: "StatusDot", "zh-CN": "状态点" },
     summary: {
       en: "A dot for a state, with or without words.",
       "zh-CN": "用一个圆点表示状态，后面可以跟文字。",
     },
     group: groups.feedback,
-    source: "packages/ui/src/status-dot.tsx",
+    source: "packages/ui/src/basic/status-dot.tsx",
     fit: "content",
     variants: [views.states, views.dots, views.wrappedStatus],
     load: () =>
@@ -700,28 +655,26 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "notice",
-    kind: "advanced",
     title: { en: "Notice", "zh-CN": "操作提示" },
     summary: {
       en: "What happened, and what to do next.",
       "zh-CN": "说明发生了什么，并给出下一步。",
     },
     group: groups.feedback,
-    source: "packages/ui/src/notice.tsx",
+    source: "packages/ui/src/advanced/notice.tsx",
     fit: "column",
     variants: [views.info, views.warning, views.retry, views.success],
     load: () => import("./foundationAsync").then((module) => ({ default: module.NoticeExample })),
   },
   {
     id: "notice-tray",
-    kind: "advanced",
     title: { en: "NoticeTray", "zh-CN": "提示栏" },
     summary: {
       en: "Notices above a draft that leave the writing alone.",
       "zh-CN": "输入框上方的提示，不打断正在写的内容。",
     },
     group: groups.feedback,
-    source: "packages/ui/src/notice-tray.tsx",
+    source: "packages/ui/src/advanced/notice-tray.tsx",
     fit: "column",
     variants: [views.retry, views.warning, views.pending, views.restoreList, views.withField],
     load: () =>
@@ -729,14 +682,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "async-content",
-    kind: "advanced",
     title: { en: "AsyncContent", "zh-CN": "异步内容" },
     summary: {
       en: "Keep previous results available while retrying a failed read.",
       "zh-CN": "首次读取失败可以重试，刷新失败时保留上次的内容。",
     },
     group: groups.feedback,
-    source: "packages/ui/src/async-content.tsx",
+    source: "packages/ui/src/advanced/async-content.tsx",
     fit: "column",
     variants: [
       views.stale,
@@ -752,14 +704,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "skeleton-form",
-    kind: "basic",
     title: { en: "SkeletonForm", "zh-CN": "表单占位" },
     summary: {
       en: "Holds the place of a form until it is there.",
       "zh-CN": "表单出现之前，先占好它的位置。",
     },
     group: groups.feedback,
-    source: "packages/ui/src/skeleton.tsx",
+    source: "packages/ui/src/basic/skeleton.tsx",
     fit: "column",
     variants: [views.field, views.dialog],
     load: () =>
@@ -767,14 +718,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "skeleton-list",
-    kind: "basic",
     title: { en: "SkeletonList", "zh-CN": "列表占位" },
     summary: {
       en: "Holds the place of a list until it is there.",
       "zh-CN": "列表出现之前，先占好它的位置。",
     },
     group: groups.feedback,
-    source: "packages/ui/src/skeleton.tsx",
+    source: "packages/ui/src/basic/skeleton.tsx",
     fit: "column",
     variants: [views.stacked, views.compact, views.singleLine],
     load: () =>
@@ -782,14 +732,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "skeleton-text",
-    kind: "basic",
     title: { en: "SkeletonText", "zh-CN": "段落占位" },
     summary: {
       en: "Holds the place of a text until it is there.",
       "zh-CN": "文字出现之前，先占好它的位置。",
     },
     group: groups.feedback,
-    source: "packages/ui/src/skeleton.tsx",
+    source: "packages/ui/src/basic/skeleton.tsx",
     fit: "column",
     variants: [views.loading],
     load: () =>
@@ -797,28 +746,26 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "steps",
-    kind: "advanced",
     title: { en: "Steps", "zh-CN": "步骤" },
     summary: {
       en: "The steps of a task: to do, under way, done.",
       "zh-CN": "一项任务的每一步：待办、进行中、已完成。",
     },
     group: groups.feedback,
-    source: "packages/ui/src/steps.tsx",
+    source: "packages/ui/src/advanced/steps.tsx",
     fit: "column",
     variants: [views.states],
     load: () => import("./foundationFeedback").then((module) => ({ default: module.StepsExample })),
   },
   {
     id: "step-summary",
-    kind: "advanced",
     title: { en: "StepSummary", "zh-CN": "步骤摘要" },
     summary: {
       en: "The step under way. The others open from it.",
       "zh-CN": "只显示正在做的一步，点开看全部。",
     },
     group: groups.feedback,
-    source: "packages/ui/src/step-summary.tsx",
+    source: "packages/ui/src/advanced/step-summary.tsx",
     fit: "column",
     variants: [views.running, views.upcoming, views.stepFinished, views.scrolling],
     load: () =>
@@ -826,14 +773,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "tooltip",
-    kind: "basic",
     title: { en: "Tooltip", "zh-CN": "提示" },
     summary: {
       en: "A word of explanation on hover or focus.",
       "zh-CN": "悬停或聚焦时补一句说明。",
     },
     group: groups.overlays,
-    source: "packages/ui/src/tooltip.tsx",
+    source: "packages/ui/src/basic/tooltip.tsx",
     fit: "content",
     variants: [views.top, views.right, views.bottom, views.left],
     load: () =>
@@ -841,14 +787,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "popover",
-    kind: "basic",
     title: { en: "Popover", "zh-CN": "浮动面板" },
     summary: {
       en: "A little more beside a button. It closes when you press elsewhere.",
       "zh-CN": "贴着按钮展开的一小块内容，点别处就收起。",
     },
     group: groups.overlays,
-    source: "packages/ui/src/popover.tsx",
+    source: "packages/ui/src/basic/popover.tsx",
     fit: "content",
     variants: [views.bottom, views.top, views.right, views.left],
     load: () =>
@@ -856,14 +801,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "update-feed",
-    kind: "advanced",
     title: { en: "UpdateFeed", "zh-CN": "通知列表" },
     summary: {
       en: "Open a result, mark a notice as read or clear finished work.",
       "zh-CN": "打开结果、标记已读，或一次清除已结束的项目。",
     },
     group: groups.overlays,
-    source: "packages/ui/src/update-feed.tsx",
+    source: "packages/ui/src/advanced/update-feed.tsx",
     fit: "content",
     variants: [views.grouped, views.running, views.scrolling, views.empty],
     load: () =>
@@ -871,28 +815,26 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "glance",
-    kind: "advanced",
     title: { en: "Glance", "zh-CN": "概览浮层" },
     summary: {
       en: "Use the arrows to browse a group. Open a note or act on it without leaving the list.",
       "zh-CN": "用方向键浏览分组，打开笔记或直接在行尾操作。",
     },
     group: groups.overlays,
-    source: "packages/ui/src/glance.tsx",
+    source: "packages/ui/src/advanced/glance.tsx",
     fit: "content",
     variants: [views.summary, views.collapsed, views.row, views.states],
     load: () => import("./foundationGlance").then((module) => ({ default: module.GlanceExample })),
   },
   {
     id: "content-dialog",
-    kind: "basic",
     title: { en: "ContentDialog", "zh-CN": "内容弹窗" },
     summary: {
       en: "Brings something to the front, then returns you to where you were.",
       "zh-CN": "把一块内容放到眼前，看完再回来。",
     },
     group: groups.overlays,
-    source: "packages/ui/src/content-dialog.tsx",
+    source: "packages/ui/src/basic/content-dialog.tsx",
     fit: "content",
     variants: [views.trigger, views.controlled],
     load: () =>
@@ -900,14 +842,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "form-dialog",
-    kind: "advanced",
     title: { en: "FormDialog", "zh-CN": "表单弹窗" },
     summary: {
       en: "Fill in and save. A mistake takes you to the field that has it.",
       "zh-CN": "填写后保存。出错时直接回到要改的那一项。",
     },
     group: groups.overlays,
-    source: "packages/ui/src/form-dialog.tsx",
+    source: "packages/ui/src/advanced/form-dialog.tsx",
     fit: "content",
     variants: [views.md, views.sm, views.lg, views.invalid],
     load: () =>
@@ -915,14 +856,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "confirm-button",
-    kind: "advanced",
     title: { en: "ConfirmButton", "zh-CN": "确认按钮" },
     summary: {
       en: "Asks before it acts, for what cannot be undone.",
       "zh-CN": "先问一句再执行，用于不能撤销的操作。",
     },
     group: groups.overlays,
-    source: "packages/ui/src/confirm-dialog.tsx",
+    source: "packages/ui/src/advanced/confirm-dialog.tsx",
     fit: "column",
     variants: [views.confirmation, views.pending],
     load: () =>
@@ -930,14 +870,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "confirm-dialog",
-    kind: "advanced",
     title: { en: "ConfirmDialog", "zh-CN": "确认弹窗" },
     summary: {
       en: "Says what is about to happen before it does.",
       "zh-CN": "执行之前，说清楚会发生什么。",
     },
     group: groups.overlays,
-    source: "packages/ui/src/confirm-dialog.tsx",
+    source: "packages/ui/src/advanced/confirm-dialog.tsx",
     fit: "content",
     variants: [views.confirmation, views.retry, views.invalidated],
     load: () =>
@@ -945,14 +884,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "lightbox-dialog",
-    kind: "advanced",
     title: { en: "LightboxDialog", "zh-CN": "放大查看" },
     summary: {
       en: "Expand a document or a chart and return to its trigger.",
       "zh-CN": "放大文档或图表，关闭后回到原处。",
     },
     group: groups.overlays,
-    source: "packages/ui/src/lightbox-dialog.tsx",
+    source: "packages/ui/src/advanced/lightbox-dialog.tsx",
     fit: "content",
     variants: [views.document, views.figure],
     load: () =>
@@ -960,14 +898,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "suggestion-popup",
-    kind: "advanced",
     title: { en: "SuggestionPopup", "zh-CN": "输入建议" },
     summary: {
       en: "Type a filename, move through matches and insert one without leaving the field.",
       "zh-CN": "输入文件名，用方向键选择并插入匹配项，焦点留在输入框中。",
     },
     group: groups.overlays,
-    source: "packages/ui/src/suggestion-popup.tsx",
+    source: "packages/ui/src/advanced/suggestion-popup.tsx",
     fit: "column",
     variants: [views.list, views.noMatches, views.retry],
     load: () =>
@@ -975,14 +912,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "search-overlay",
-    kind: "advanced",
     title: { en: "SearchOverlay", "zh-CN": "快速查找" },
     summary: {
       en: "Finds one thing among everything. Enter opens it.",
       "zh-CN": "在所有内容里快速找到一条，回车打开。",
     },
     group: groups.overlays,
-    source: "packages/ui/src/search-overlay.tsx",
+    source: "packages/ui/src/advanced/search-overlay.tsx",
     fit: "content",
     variants: [views.grouped, views.list, views.noMatches],
     load: () =>
@@ -990,14 +926,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "reader-dialog",
-    kind: "advanced",
     title: { en: "ReaderDialog", "zh-CN": "阅读对话框" },
     summary: {
       en: "Read a passage, then decide what to do with it.",
       "zh-CN": "先读原文，再决定怎么用它。",
     },
     group: groups.overlays,
-    source: "packages/ui/src/reader-dialog.tsx",
+    source: "packages/ui/src/advanced/reader-dialog.tsx",
     fit: "content",
     variants: [views.plain, views.scrolling, views.retry],
     load: () =>
@@ -1005,14 +940,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "text-editor-dialog",
-    kind: "advanced",
     title: { en: "TextEditorDialog", "zh-CN": "长文本编辑" },
     summary: {
       en: "Room to write something long.",
       "zh-CN": "给长文字一块大地方来写。",
     },
     group: groups.overlays,
-    source: "packages/ui/src/text-editor-dialog.tsx",
+    source: "packages/ui/src/advanced/text-editor-dialog.tsx",
     fit: "column",
     variants: [views.note, views.snippet, views.invalid],
     load: () =>
@@ -1020,14 +954,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "copy-menu",
-    kind: "advanced",
     title: { en: "CopyMenu", "zh-CN": "复制菜单" },
     summary: {
       en: "Copy a note or just its title, directly or from a menu.",
       "zh-CN": "一键复制笔记，或从菜单单独复制标题。",
     },
     group: groups.overlays,
-    source: "packages/ui/src/copy-menu.tsx",
+    source: "packages/ui/src/advanced/copy-menu.tsx",
     fit: "column",
     variants: [views.menu, views.inline, views.row],
     load: () =>
@@ -1035,28 +968,26 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "more-menu",
-    kind: "advanced",
     title: { en: "MoreMenu", "zh-CN": "更多操作" },
     summary: {
       en: "Use a row’s menu to edit or clear a note.",
       "zh-CN": "从行尾菜单编辑或清空一条笔记。",
     },
     group: groups.overlays,
-    source: "packages/ui/src/more-menu.tsx",
+    source: "packages/ui/src/advanced/more-menu.tsx",
     fit: "column",
     variants: [views.row, views.pending, views.disabled],
     load: () => import("./foundationNote").then((module) => ({ default: module.MoreMenuExample })),
   },
   {
     id: "tool-button",
-    kind: "basic",
     title: { en: "ToolButton", "zh-CN": "工具按钮" },
     summary: {
       en: "A button of a toolbar. Its name shows on hover.",
       "zh-CN": "工具栏里的按钮，悬停看名称。",
     },
     group: groups.overlays,
-    source: "packages/ui/src/tool-button.tsx",
+    source: "packages/ui/src/basic/tool-button.tsx",
     fit: "column",
     variants: [views.plain, views.compact, views.wideName, views.disabled],
     load: () =>
@@ -1064,14 +995,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "insert-menu",
-    kind: "advanced",
     title: { en: "InsertMenu", "zh-CN": "插入菜单" },
     summary: {
       en: "Pick files or insert text at the saved selection.",
       "zh-CN": "选择文件或在原来的选区插入内容。",
     },
     group: groups.overlays,
-    source: "packages/ui/src/insert-menu.tsx",
+    source: "packages/ui/src/advanced/insert-menu.tsx",
     fit: "column",
     variants: [views.plain, views.withField, views.disabled],
     load: () =>
@@ -1079,28 +1009,26 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "mode-menu",
-    kind: "advanced",
     title: { en: "ModeMenu", "zh-CN": "模式选择" },
     summary: {
       en: "Switches the mode, with what each one does.",
       "zh-CN": "切换模式，每种都写明区别。",
     },
     group: groups.overlays,
-    source: "packages/ui/src/mode-menu.tsx",
+    source: "packages/ui/src/advanced/mode-menu.tsx",
     fit: "column",
     variants: [views.plain, views.withField, views.pending, views.retry],
     load: () => import("./foundationTools").then((module) => ({ default: module.ModeMenuExample })),
   },
   {
     id: "choice-menu",
-    kind: "advanced",
     title: { en: "ChoiceMenu", "zh-CN": "单选菜单" },
     summary: {
       en: "Pick an item, clear the choice or open another picker.",
       "zh-CN": "选择一项、清空选择或打开另一个选择器。",
     },
     group: groups.overlays,
-    source: "packages/ui/src/choice-menu.tsx",
+    source: "packages/ui/src/advanced/choice-menu.tsx",
     fit: "content",
     variants: [
       views.plain,
@@ -1115,14 +1043,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "ranked-catalog-picker",
-    kind: "advanced",
     title: { en: "RankedCatalogPicker", "zh-CN": "目录选择器" },
     summary: {
       en: "Picks from a long catalogue, with the recent ones first.",
       "zh-CN": "从很长的目录里挑一个，最近用过的排在前面。",
     },
     group: groups.overlays,
-    source: "packages/ui/src/catalog-picker.tsx",
+    source: "packages/ui/src/advanced/catalog-picker.tsx",
     fit: "content",
     variants: [views.grouped, views.plain, views.retry],
     load: () =>
@@ -1132,14 +1059,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "menu-actions",
-    kind: "advanced",
     title: { en: "MenuActions", "zh-CN": "菜单操作" },
     summary: {
       en: "One set of actions, from a button, a right click or Shift+F10.",
       "zh-CN": "同一组操作，点按钮、右键或按 Shift+F10 都能打开。",
     },
     group: groups.overlays,
-    source: "packages/ui/src/menu-actions.tsx",
+    source: "packages/ui/src/advanced/menu-actions.tsx",
     fit: "content",
     variants: [views.branches, views.disabled],
     load: () =>
@@ -1147,14 +1073,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "dropdown",
-    kind: "basic",
     title: { en: "Dropdown", "zh-CN": "下拉菜单" },
     summary: {
       en: "A list of actions. The dangerous ones are red.",
       "zh-CN": "点开一列操作，危险的用红色标出。",
     },
     group: groups.overlays,
-    source: "packages/ui/src/dropdown.tsx",
+    source: "packages/ui/src/basic/dropdown.tsx",
     fit: "content",
     variants: [views.editable, views.disabled],
     load: () =>
@@ -1162,14 +1087,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "disclosure",
-    kind: "basic",
     title: { en: "Disclosure", "zh-CN": "折叠内容" },
     summary: {
       en: "Read details in place, retain a draft or copy a value while collapsed.",
       "zh-CN": "就地展开详情，保留草稿，或在收起时复制内容。",
     },
     group: groups.overlays,
-    source: "packages/ui/src/disclosure.tsx",
+    source: "packages/ui/src/basic/disclosure.tsx",
     fit: "column",
     variants: [views.plain, views.row, views.retained, views.copy],
     load: () =>
@@ -1177,14 +1101,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "panel",
-    kind: "basic",
     title: { en: "Panel", "zh-CN": "面板" },
     summary: {
       en: "The frame of a page: title, filter and records.",
       "zh-CN": "一页内容的骨架：标题、筛选和记录。",
     },
     group: groups.composition,
-    source: "packages/ui/src/panel.tsx",
+    source: "packages/ui/src/basic/panel.tsx",
     fit: "reading",
     variants: [views.standalone, views.compact, views.page],
     load: () =>
@@ -1192,14 +1115,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "form",
-    kind: "advanced",
     title: { en: "Form", "zh-CN": "表单" },
     summary: {
       en: "A set of fields and one button. A mistake is shown at its field.",
       "zh-CN": "一组字段和一个提交按钮，出错时指出是哪一项。",
     },
     group: groups.composition,
-    source: "packages/ui/src/form.tsx",
+    source: "packages/ui/src/advanced/form.tsx",
     fit: "reading",
     variants: [views.editable, views.invalid],
     load: () =>
@@ -1207,14 +1129,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "theme-choice",
-    kind: "advanced",
     title: { en: "ThemeChoice", "zh-CN": "主题选择" },
     summary: {
       en: "Every theme shows its colours before you pick it.",
       "zh-CN": "每套主题先看到配色，再决定用哪个。",
     },
     group: groups.composition,
-    source: "packages/ui/src/theme-choice.tsx",
+    source: "packages/ui/src/advanced/theme-choice.tsx",
     fit: "reading",
     variants: [views.list, views.searched],
     load: () =>
@@ -1222,14 +1143,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "setting-choice",
-    kind: "advanced",
     title: { en: "SettingChoice", "zh-CN": "选项设置" },
     summary: {
       en: "Picks the value of a setting, with a search when there are many.",
       "zh-CN": "在设置里选一个值，选项多时可以搜索。",
     },
     group: groups.composition,
-    source: "packages/ui/src/setting-choice.tsx",
+    source: "packages/ui/src/advanced/setting-choice.tsx",
     fit: "reading",
     variants: [views.segmented, views.list, views.searched, views.invalid, views.disabled],
     load: () =>
@@ -1237,14 +1157,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "setting-switch",
-    kind: "advanced",
     title: { en: "SettingSwitch", "zh-CN": "开关设置" },
     summary: {
       en: "Turns a setting on or off, with another try when it was not saved.",
       "zh-CN": "打开或关闭一项设置，没存上时可以重试。",
     },
     group: groups.composition,
-    source: "packages/ui/src/form.tsx",
+    source: "packages/ui/src/advanced/form.tsx",
     fit: "content",
     variants: [views.editable, views.withActions, views.pending, views.invalid, views.disabled],
     load: () =>
@@ -1252,14 +1171,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "switch-matrix",
-    kind: "advanced",
     title: { en: "SwitchMatrix", "zh-CN": "开关矩阵" },
     summary: {
       en: "Several switches to a row, in columns.",
       "zh-CN": "一行有好几个开关时，按列对齐。",
     },
     group: groups.composition,
-    source: "packages/ui/src/switch-matrix.tsx",
+    source: "packages/ui/src/advanced/switch-matrix.tsx",
     fit: "reading",
     variants: [views.editable, views.pending, views.disabled],
     load: () =>
@@ -1267,14 +1185,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "setting-field",
-    kind: "advanced",
     title: { en: "SettingField", "zh-CN": "单项设置" },
     summary: {
       en: "Edit or restore a value beside its name.",
       "zh-CN": "在设置名称旁编辑或恢复原值。",
     },
     group: groups.composition,
-    source: "packages/ui/src/form.tsx",
+    source: "packages/ui/src/advanced/form.tsx",
     fit: "reading",
     variants: [views.editable, views.invalid, views.disabled],
     load: () =>
@@ -1282,14 +1199,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "setting-group",
-    kind: "advanced",
     title: { en: "SettingGroup", "zh-CN": "组合设置" },
     summary: {
       en: "Several switches that make one setting.",
       "zh-CN": "几个开关合成一项设置。",
     },
     group: groups.composition,
-    source: "packages/ui/src/form.tsx",
+    source: "packages/ui/src/advanced/form.tsx",
     fit: "reading",
     variants: [views.editable, views.invalid, views.disabled],
     load: () =>
@@ -1297,14 +1213,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "field-list",
-    kind: "advanced",
     title: { en: "FieldList", "zh-CN": "可增删字段" },
     summary: {
       en: "One thing to a row, added and removed at will.",
       "zh-CN": "一行一项，随时增删。",
     },
     group: groups.composition,
-    source: "packages/ui/src/field-list.tsx",
+    source: "packages/ui/src/advanced/field-list.tsx",
     fit: "column",
     variants: [views.pairs, views.plain, views.annotated, views.empty, views.disabled],
     load: () =>
@@ -1312,14 +1227,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "revision-choice",
-    kind: "advanced",
     title: { en: "RevisionChoice", "zh-CN": "版本选择" },
     summary: {
       en: "Compare changed words before choosing a version.",
       "zh-CN": "对照改动的字词，选择要保留的版本。",
     },
     group: groups.composition,
-    source: "packages/ui/src/choice-list.tsx",
+    source: "packages/ui/src/advanced/choice-list.tsx",
     fit: "column",
     variants: [views.editable, views.disabled],
     load: () =>
@@ -1329,14 +1243,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "filter-bar",
-    kind: "advanced",
     title: { en: "FilterBar", "zh-CN": "筛选栏" },
     summary: {
       en: "Choose a collection, search within it and narrow the results.",
       "zh-CN": "切换列表、搜索内容，再缩小结果范围。",
     },
     group: groups.lists,
-    source: "packages/ui/src/panel.tsx",
+    source: "packages/ui/src/advanced/filter-bar.tsx",
     fit: "column",
     variants: [views.plain, views.compact],
     load: () =>
@@ -1344,14 +1257,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "filter-menu",
-    kind: "advanced",
     title: { en: "FilterMenu", "zh-CN": "筛选菜单" },
     summary: {
       en: "Combine a single choice and an independent switch.",
       "zh-CN": "组合单选条件和独立开关。",
     },
     group: groups.lists,
-    source: "packages/ui/src/filter-menu.tsx",
+    source: "packages/ui/src/advanced/filter-menu.tsx",
     fit: "content",
     variants: [views.plain, views.filtered],
     load: () =>
@@ -1359,14 +1271,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "inline-autocomplete",
-    kind: "advanced",
     title: { en: "InlineAutocomplete", "zh-CN": "行内搜索" },
     summary: {
       en: "Navigate results from the search field and clear it to return to the original list.",
       "zh-CN": "在搜索框中用方向键选中结果，清空后返回原列表。",
     },
     group: groups.lists,
-    source: "packages/ui/src/inline-autocomplete.tsx",
+    source: "packages/ui/src/advanced/inline-autocomplete.tsx",
     fit: "column",
     variants: [views.scrolling, views.filtered, views.compact, views.noMatches],
     load: () =>
@@ -1374,14 +1285,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "shortcut-list",
-    kind: "advanced",
     title: { en: "ShortcutList", "zh-CN": "快捷键列表" },
     summary: {
       en: "Change a shortcut. A clash is named at once.",
       "zh-CN": "修改快捷键，有冲突时当场指出。",
     },
     group: groups.lists,
-    source: "packages/ui/src/shortcut-list.tsx",
+    source: "packages/ui/src/advanced/shortcut-list.tsx",
     fit: "reading",
     variants: [views.editable, views.stored],
     load: () =>
@@ -1389,14 +1299,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "search-list",
-    kind: "advanced",
     title: { en: "SearchList", "zh-CN": "搜索列表" },
     summary: {
       en: "Filter a scrolling list and clear an empty search from the results.",
       "zh-CN": "在滚动列表中搜索，从空结果处清除搜索。",
     },
     group: groups.lists,
-    source: "packages/ui/src/search-list.tsx",
+    source: "packages/ui/src/advanced/search-list.tsx",
     fit: "column",
     variants: [views.scrolling, views.noMatches],
     load: () =>
@@ -1404,14 +1313,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "text-index",
-    kind: "advanced",
     title: { en: "TextIndex", "zh-CN": "文本检索" },
     summary: {
       en: "Search long entries by text or location, then open the original in place.",
       "zh-CN": "按文字或位置查找条目，就地展开原文。",
     },
     group: groups.lists,
-    source: "packages/ui/src/text-index.tsx",
+    source: "packages/ui/src/advanced/text-index.tsx",
     fit: "column",
     variants: [views.multiline, views.resultRange],
     load: () =>
@@ -1419,14 +1327,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "record-disclosure",
-    kind: "advanced",
     title: { en: "RecordDisclosure", "zh-CN": "可展开的记录" },
     summary: {
       en: "Read an entry in place. Use its actions or retry without opening it.",
       "zh-CN": "就地展开正文，收起时仍可使用行尾操作或重试。",
     },
     group: groups.lists,
-    source: "packages/ui/src/record-disclosure.tsx",
+    source: "packages/ui/src/advanced/record-disclosure.tsx",
     fit: "column",
     variants: [views.row, views.menu, views.retry],
     load: () =>
@@ -1434,14 +1341,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "record-entry",
-    kind: "advanced",
     title: { en: "RecordEntry", "zh-CN": "可打开的记录" },
     summary: {
       en: "Open a record or use a separate action without activating the row.",
       "zh-CN": "打开记录，或单独使用行尾操作。",
     },
     group: groups.lists,
-    source: "packages/ui/src/record-entry.tsx",
+    source: "packages/ui/src/advanced/record-entry.tsx",
     fit: "column",
     variants: [views.row, views.menu, views.disabled],
     load: () =>
@@ -1449,14 +1355,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "record-time",
-    kind: "advanced",
     title: { en: "RecordTime", "zh-CN": "记录时间" },
     summary: {
       en: "A time as its place needs it. All of it shows on hover.",
       "zh-CN": "按场合写出时间，悬停看完整的。",
     },
     group: groups.lists,
-    source: "packages/ui/src/record-time.tsx",
+    source: "packages/ui/src/basic/record-time.tsx",
     fit: "content",
     variants: [views.minutes, views.seconds],
     load: () =>
@@ -1464,14 +1369,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "event-history",
-    kind: "advanced",
     title: { en: "EventHistory", "zh-CN": "活动记录" },
     summary: {
       en: "Read an event, expand a note or open the original entry.",
       "zh-CN": "直接阅读记录，展开备注或打开原文。",
     },
     group: groups.lists,
-    source: "packages/ui/src/event-history.tsx",
+    source: "packages/ui/src/advanced/event-history.tsx",
     fit: "column",
     variants: [views.minutes, views.seconds],
     load: () =>
@@ -1479,14 +1383,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "day-sections",
-    kind: "advanced",
     title: { en: "DaySections", "zh-CN": "按日分组" },
     summary: {
       en: "Records under their days.",
       "zh-CN": "把记录按日期分开。",
     },
     group: groups.lists,
-    source: "packages/ui/src/day-sections.tsx",
+    source: "packages/ui/src/advanced/day-sections.tsx",
     fit: "column",
     variants: [views.minutes, views.seconds, views.incremental],
     load: () =>
@@ -1494,14 +1397,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "record-panel",
-    kind: "advanced",
     title: { en: "RecordPanel", "zh-CN": "列表与详情" },
     summary: {
       en: "Open a row, return to it or remove it and continue at the next record.",
       "zh-CN": "从列表或链接打开详情，返回原行或移除后继续阅读。",
     },
     group: groups.lists,
-    source: "packages/ui/src/record-panel.tsx",
+    source: "packages/ui/src/advanced/record-panel.tsx",
     fit: "column",
     variants: [views.list, views.direct, views.eventList],
     load: () =>
@@ -1509,28 +1411,26 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "tile-grid",
-    kind: "basic",
     title: { en: "TileGrid", "zh-CN": "图文网格" },
     summary: {
       en: "Icons and words in a grid.",
       "zh-CN": "图标和文字排成网格。",
     },
     group: groups.lists,
-    source: "packages/ui/src/records.tsx",
+    source: "packages/ui/src/basic/records.tsx",
     fit: "reading",
     variants: [views.cards, views.unframed, views.twoColumns],
     load: () => import("./foundationLists").then((module) => ({ default: module.TileGridExample })),
   },
   {
     id: "records",
-    kind: "basic",
     title: { en: "Records", "zh-CN": "记录" },
     summary: {
       en: "Records, as a list or as cards.",
       "zh-CN": "一条条记录，可以排成列表，也可以排成卡片。",
     },
     group: groups.lists,
-    source: "packages/ui/src/records.tsx",
+    source: "packages/ui/src/basic/records.tsx",
     fit: "reading",
     variants: [views.list, views.cards],
     load: () =>
@@ -1538,14 +1438,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "folder-name",
-    kind: "basic",
     title: { en: "FolderName", "zh-CN": "文件夹名称" },
     summary: {
       en: "Folders of the same name show what tells them apart.",
       "zh-CN": "同名的文件夹会带上能区分它们的路径。",
     },
     group: groups.files,
-    source: "packages/ui/src/folder-name.tsx",
+    source: "packages/ui/src/basic/folder-name.tsx",
     fit: "column",
     variants: [views.plain, views.folderTwins, views.unicode],
     load: () =>
@@ -1553,28 +1452,26 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "file-path",
-    kind: "basic",
     title: { en: "FilePath", "zh-CN": "文件路径" },
     summary: {
       en: "Keeps the file name when there is no room. Focus shows the rest.",
       "zh-CN": "放不下时优先保留文件名，聚焦看全文。",
     },
     group: groups.files,
-    source: "packages/ui/src/file-path.tsx",
+    source: "packages/ui/src/basic/file-path.tsx",
     fit: "column",
     variants: [views.inspect, views.unicode, views.wrapped],
     load: () => import("./foundationFiles").then((module) => ({ default: module.FilePathExample })),
   },
   {
     id: "file-result",
-    kind: "basic",
     title: { en: "FileResult", "zh-CN": "文件结果" },
     summary: {
       en: "A file and its folder, on two lines when there is no room.",
       "zh-CN": "一个文件和它的目录，放不下时分成两行。",
     },
     group: groups.files,
-    source: "packages/ui/src/file-name.tsx",
+    source: "packages/ui/src/basic/file-name.tsx",
     fit: "column",
     variants: [views.duplicates, views.kinds],
     load: () =>
@@ -1582,14 +1479,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "file-matches",
-    kind: "advanced",
     title: { en: "FileMatches", "zh-CN": "文件命中行" },
     summary: {
       en: "Move through matching files and lines with the arrow keys.",
       "zh-CN": "用方向键在文件和命中行之间移动，打开对应位置。",
     },
     group: groups.files,
-    source: "packages/ui/src/file-matches.tsx",
+    source: "packages/ui/src/advanced/file-matches.tsx",
     fit: "column",
     variants: [views.grouped, views.list, views.scrolling],
     load: () =>
@@ -1597,14 +1493,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "file-changes",
-    kind: "advanced",
     title: { en: "FileChanges", "zh-CN": "改动摘要" },
     summary: {
       en: "Open a changed file, read the totals or reveal the remaining files.",
       "zh-CN": "查看改动统计，打开单个文件或展开其余文件。",
     },
     group: groups.files,
-    source: "packages/ui/src/file-changes.tsx",
+    source: "packages/ui/src/advanced/file-changes.tsx",
     fit: "column",
     variants: [views.list, views.oneFile, views.compact],
     load: () =>
@@ -1612,14 +1507,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "file-tree",
-    kind: "advanced",
     title: { en: "FileTree", "zh-CN": "文件树" },
     summary: {
       en: "Expand folders, reveal a file or return to a row after scrolling it out of view.",
       "zh-CN": "展开目录，跳到某个文件，或在卷动后回到原来的行。",
     },
     group: groups.files,
-    source: "packages/ui/src/virtual-tree.tsx",
+    source: "packages/ui/src/advanced/file-tree.tsx",
     fit: "column",
     variants: [
       views.kinds,
@@ -1633,14 +1527,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "file-filter",
-    kind: "advanced",
     title: { en: "FileFilter", "zh-CN": "文件筛选" },
     summary: {
       en: "Keep the original list in place while filtering by name and folder.",
       "zh-CN": "按目录或名称筛选文件，清除后回到原列表。",
     },
     group: groups.files,
-    source: "packages/ui/src/file-filter.tsx",
+    source: "packages/ui/src/advanced/file-filter.tsx",
     fit: "column",
     variants: [views.filtered, views.noMatches, views.retry, views.list],
     load: () =>
@@ -1648,14 +1541,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "conversation",
-    kind: "advanced",
     title: { en: "Conversation", "zh-CN": "对话" },
     summary: {
       en: "A whole conversation: messages, replies and the place to write.",
       "zh-CN": "消息、回复和输入框组成的整段对话。",
     },
     group: groups.conversation,
-    source: "packages/ui/src/conversation.tsx",
+    source: "packages/ui/src/advanced/conversation.tsx",
     fit: "reading",
     variants: [views.plain, views.held, views.replyActions],
     load: () =>
@@ -1665,14 +1557,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "reading-list",
-    kind: "advanced",
     title: { en: "ReadingList", "zh-CN": "连续阅读" },
     summary: {
       en: "More keeps arriving, and the line being read stays put.",
       "zh-CN": "内容不断增加，正在读的那一行不动。",
     },
     group: groups.conversation,
-    source: "packages/ui/src/reading-list.tsx",
+    source: "packages/ui/src/advanced/reading-list.tsx",
     fit: "column",
     variants: [views.arrivals, views.earlier],
     load: () =>
@@ -1680,14 +1571,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "latest-button",
-    kind: "basic",
     title: { en: "LatestButton", "zh-CN": "回到最新" },
     summary: {
       en: "Back to the newest, without disturbing what is being typed.",
       "zh-CN": "回到最新的内容，不影响正在输入的文字。",
     },
     group: groups.conversation,
-    source: "packages/ui/src/latest-button.tsx",
+    source: "packages/ui/src/advanced/latest-button.tsx",
     fit: "column",
     variants: [views.floating, views.inline],
     load: () =>
@@ -1695,14 +1585,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "transcript",
-    kind: "advanced",
     title: { en: "Transcript", "zh-CN": "对话记录" },
     summary: {
       en: "Read back through messages and jump to the latest reply.",
       "zh-CN": "向上回看消息，或跳到最新回复。",
     },
     group: groups.conversation,
-    source: "packages/ui/src/conversation.tsx",
+    source: "packages/ui/src/advanced/conversation.tsx",
     fit: "reading",
     variants: [views.scrolling, views.plain, views.loading],
     load: () =>
@@ -1710,14 +1599,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "sent-message",
-    kind: "advanced",
     title: { en: "SentMessage", "zh-CN": "已发消息" },
     summary: {
       en: "Read a long message, switch between summary and original, or edit in place.",
       "zh-CN": "展开长消息，在摘要与原文之间切换，或就地编辑。",
     },
     group: groups.conversation,
-    source: "packages/ui/src/sent-message.tsx",
+    source: "packages/ui/src/advanced/sent-message.tsx",
     fit: "column",
     variants: [views.folding, views.summary, views.editable],
     load: () =>
@@ -1725,14 +1613,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "message-actions",
-    kind: "advanced",
     title: { en: "MessageActions", "zh-CN": "消息操作" },
     summary: {
       en: "What can be done with a message. Most of it waits until you point at it.",
       "zh-CN": "一条消息能做的操作，大多等鼠标移上去才出现。",
     },
     group: groups.conversation,
-    source: "packages/ui/src/message-actions.tsx",
+    source: "packages/ui/src/advanced/message-actions.tsx",
     fit: "column",
     variants: [
       { id: "latest", title: { en: "Latest reply", "zh-CN": "最新回复" } },
@@ -1746,14 +1633,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "draft-box",
-    kind: "advanced",
     title: { en: "DraftBox", "zh-CN": "消息编辑框" },
     summary: {
       en: "Write with attachments and keep the actions in reach as the draft grows.",
       "zh-CN": "编辑消息和附件，长草稿滚动时操作仍在手边。",
     },
     group: groups.conversation,
-    source: "packages/ui/src/draft-box.tsx",
+    source: "packages/ui/src/advanced/draft-box.tsx",
     fit: "reading",
     variants: [
       views.plain,
@@ -1768,14 +1654,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "draft-actions",
-    kind: "advanced",
     title: { en: "DraftActions", "zh-CN": "草稿操作" },
     summary: {
       en: "Send, add to work in progress or stop without losing the next draft.",
       "zh-CN": "发送、补充内容或停止，保留下一条草稿。",
     },
     group: groups.conversation,
-    source: "packages/ui/src/draft-actions.tsx",
+    source: "packages/ui/src/advanced/draft-actions.tsx",
     fit: "column",
     variants: [
       views.plain,
@@ -1791,14 +1676,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "message-field",
-    kind: "advanced",
     title: { en: "MessageField", "zh-CN": "消息输入" },
     summary: {
       en: "Send with Enter, insert a line with Shift+Enter or stop an active task.",
       "zh-CN": "回车发送，Shift + 回车换行，或停止当前任务。",
     },
     group: groups.conversation,
-    source: "packages/ui/src/message-field.tsx",
+    source: "packages/ui/src/advanced/message-field.tsx",
     fit: "column",
     variants: [views.plain, views.running, views.held, views.pending],
     load: () =>
@@ -1808,14 +1692,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "activity-line",
-    kind: "advanced",
     title: { en: "ActivityLine", "zh-CN": "操作记录" },
     summary: {
       en: "Read a command, inspect a file or expand a failure.",
       "zh-CN": "查看命令和文件，展开失败详情。",
     },
     group: groups.conversation,
-    source: "packages/ui/src/activity-line.tsx",
+    source: "packages/ui/src/advanced/activity-line.tsx",
     fit: "column",
     variants: [views.plain, views.running, views.warning],
     load: () =>
@@ -1825,14 +1708,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "activity-text",
-    kind: "basic",
     title: { en: "ActivityText", "zh-CN": "操作内容" },
     summary: {
       en: "When there is no room, a path keeps its file name and a command its beginning.",
       "zh-CN": "放不下时，路径留住文件名，命令留住开头。",
     },
     group: groups.conversation,
-    source: "packages/ui/src/activity-text.tsx",
+    source: "packages/ui/src/basic/activity-text.tsx",
     fit: "column",
     variants: [views.compact, views.wrapped],
     load: () =>
@@ -1842,14 +1724,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "activity-fold",
-    kind: "advanced",
     title: { en: "ActivityFold", "zh-CN": "过程折叠" },
     summary: {
       en: "Steps that fold into one line when they are done.",
       "zh-CN": "做完之后，步骤收成一行，需要时再打开。",
     },
     group: groups.conversation,
-    source: "packages/ui/src/activity-fold.tsx",
+    source: "packages/ui/src/advanced/activity-fold.tsx",
     fit: "column",
     variants: [views.running, views.plain],
     load: () =>
@@ -1859,14 +1740,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "activity-link",
-    kind: "basic",
     title: { en: "ActivityLink", "zh-CN": "操作入口" },
     summary: {
       en: "Open a separate view or stop the work from its row.",
       "zh-CN": "从行内打开独立视图或停止任务。",
     },
     group: groups.conversation,
-    source: "packages/ui/src/activity-line.tsx",
+    source: "packages/ui/src/advanced/activity-line.tsx",
     fit: "reading",
     variants: [views.plain, views.running],
     load: () =>
@@ -1876,14 +1756,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "decision-bar",
-    kind: "advanced",
     title: { en: "DecisionBar", "zh-CN": "决策操作" },
     summary: {
       en: "Reject or allow, with the other choices in a menu beside it.",
       "zh-CN": "拒绝或允许，其余选择放在旁边的菜单里。",
     },
     group: groups.conversation,
-    source: "packages/ui/src/decision-bar.tsx",
+    source: "packages/ui/src/advanced/decision-bar.tsx",
     fit: "column",
     variants: [views.plain, views.pending],
     load: () =>
@@ -1891,14 +1770,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "request-card",
-    kind: "advanced",
     title: { en: "RequestCard", "zh-CN": "待答问题" },
     summary: {
       en: "Turn between questions, fold the card away or read a long request with its answers in reach.",
       "zh-CN": "切换问题、收起卡片，或在滚动长内容时直接作答。",
     },
     group: groups.conversation,
-    source: "packages/ui/src/request-card.tsx",
+    source: "packages/ui/src/advanced/request-card.tsx",
     fit: "column",
     variants: [views.paged, views.plain, views.scrolling, views.pending],
     load: () =>
@@ -1906,14 +1784,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "rating-bar",
-    kind: "advanced",
     title: { en: "RatingBar", "zh-CN": "评价操作" },
     summary: {
       en: "Rate a response or add a comment in a dialog.",
       "zh-CN": "直接评价回复，或打开对话框补充评论。",
     },
     group: groups.conversation,
-    source: "packages/ui/src/rating.tsx",
+    source: "packages/ui/src/advanced/rating.tsx",
     fit: "content",
     variants: [views.plain, views.stored, views.pending, views.warning],
     load: () =>
@@ -1921,14 +1798,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "rating-editor",
-    kind: "advanced",
     title: { en: "RatingEditor", "zh-CN": "编辑评价" },
     summary: {
       en: "Keep the comment when changing or clearing a rating.",
       "zh-CN": "更改或清除评价时保留评论。",
     },
     group: groups.conversation,
-    source: "packages/ui/src/rating.tsx",
+    source: "packages/ui/src/advanced/rating.tsx",
     fit: "column",
     variants: [views.editable, views.pending, views.readOnly],
     load: () =>
@@ -1936,11 +1812,10 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "comment-list",
-    kind: "advanced",
     title: { en: "CommentList", "zh-CN": "评论列表" },
     summary: { en: "Read a discussion and quote a message.", "zh-CN": "阅读评论，引用其中一条。" },
     group: groups.conversation,
-    source: "packages/ui/src/comment-thread.tsx",
+    source: "packages/ui/src/advanced/comment-thread.tsx",
     fit: "column",
     variants: [views.plain, views.formatted],
     load: () =>
@@ -1948,14 +1823,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "comment-thread",
-    kind: "advanced",
     title: { en: "CommentThread", "zh-CN": "评论串" },
     summary: {
       en: "Expand a thread, keep a reply and come back to it.",
       "zh-CN": "展开讨论，写一条回复，收起后再回来继续。",
     },
     group: groups.conversation,
-    source: "packages/ui/src/comment-thread.tsx",
+    source: "packages/ui/src/advanced/comment-thread.tsx",
     fit: "column",
     variants: [views.collapsed, views.retained, views.resolved],
     load: () =>
@@ -1963,14 +1837,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "comment-form",
-    kind: "advanced",
     title: { en: "CommentForm", "zh-CN": "评论表单" },
     summary: {
       en: "Write a comment, check its length and submit it from the field.",
       "zh-CN": "输入评论，检查长度，用快捷键提交。",
     },
     group: groups.conversation,
-    source: "packages/ui/src/comment-form.tsx",
+    source: "packages/ui/src/advanced/comment-form.tsx",
     fit: "column",
     variants: [views.editable, views.invalid, views.disabled],
     load: () =>
@@ -1978,14 +1851,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "attachment-chip",
-    kind: "basic",
     title: { en: "AttachmentChip", "zh-CN": "附件项" },
     summary: {
       en: "Preview an excerpt, open its source or inspect a file in progress.",
       "zh-CN": "预览摘录、打开原文，或查看文件处理状态。",
     },
     group: groups.attachments,
-    source: "packages/ui/src/attachment-chip.tsx",
+    source: "packages/ui/src/basic/attachment-chip.tsx",
     fit: "content",
     variants: [views.excerpt, views.snippet, views.states],
     load: () =>
@@ -1995,14 +1867,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "text-attachment",
-    kind: "advanced",
     title: { en: "TextAttachment", "zh-CN": "文本附件" },
     summary: {
       en: "Preview a text block, edit it or move it back into the draft.",
       "zh-CN": "预览和编辑文本块，或把内容放回草稿。",
     },
     group: groups.attachments,
-    source: "packages/ui/src/text-attachment.tsx",
+    source: "packages/ui/src/advanced/text-attachment.tsx",
     fit: "column",
     variants: [views.multiline, views.singleLine],
     load: () =>
@@ -2012,14 +1883,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "attachment-tray",
-    kind: "advanced",
     title: { en: "AttachmentTray", "zh-CN": "附件栏" },
     summary: {
       en: "Browse ready images together, remove attachments or inspect the sent layout.",
       "zh-CN": "连续浏览已就绪的图片，移除附件，或查看发送后的排列。",
     },
     group: groups.attachments,
-    source: "packages/ui/src/attachment-tray.tsx",
+    source: "packages/ui/src/advanced/attachment-tray.tsx",
     fit: "column",
     variants: [views.mixed, views.scrolling, views.sent],
     load: () =>
@@ -2029,14 +1899,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "attachment-image",
-    kind: "basic",
     title: { en: "AttachmentImage", "zh-CN": "附件图片" },
     summary: {
       en: "Compare an inline image, a small preview and a square thumbnail.",
       "zh-CN": "查看行内图片、小图和方形缩略图。",
     },
     group: groups.attachments,
-    source: "packages/ui/src/attachment-tray.tsx",
+    source: "packages/ui/src/basic/attachment-image.tsx",
     fit: "content",
     variants: [views.tile, views.compact, views.inline],
     load: () =>
@@ -2046,14 +1915,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "view-launcher",
-    kind: "advanced",
     title: { en: "ViewLauncher", "zh-CN": "视图启动器" },
     summary: {
       en: "Open a frequent view directly or browse the remaining groups.",
       "zh-CN": "直接打开常用视图，也可从更多入口选择。",
     },
     group: groups.navigation,
-    source: "packages/ui/src/view-launcher.tsx",
+    source: "packages/ui/src/advanced/view-launcher.tsx",
     fit: "column",
     variants: [views.grouped, views.plain, views.withoutPrimary, views.wideName],
     load: () =>
@@ -2061,14 +1929,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "pane-split",
-    kind: "advanced",
     title: { en: "PaneSplit", "zh-CN": "可调分栏" },
     summary: {
       en: "Drag the handle or use arrow keys. Collapse a pane and return to the draft.",
       "zh-CN": "拖动把手或用方向键调宽，收起后再展开可继续编辑。",
     },
     group: groups.navigation,
-    source: "packages/ui/src/pane-split.tsx",
+    source: "packages/ui/src/basic/pane-split.tsx",
     fit: "reading",
     variants: [views.split, views.collapsed, views.withRecords],
     load: () =>
@@ -2076,14 +1943,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "split-view",
-    kind: "advanced",
     title: { en: "SplitView", "zh-CN": "分屏视图" },
     summary: {
       en: "Edit two notes, switch the active pane or return to a single view.",
       "zh-CN": "同时编辑两份笔记，切换当前视图或收回分屏。",
     },
     group: groups.navigation,
-    source: "packages/ui/src/split-view.tsx",
+    source: "packages/ui/src/advanced/split-view.tsx",
     fit: "reading",
     variants: [views.onePane, views.split, views.extraViews],
     load: () =>
@@ -2091,14 +1957,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "content-tabs",
-    kind: "basic",
     title: { en: "ContentTabs", "zh-CN": "内容页签" },
     summary: {
       en: "Read one entry at a time and move past entries that are still loading.",
       "zh-CN": "按时间切换记录，用方向键跳过尚未就绪的页签。",
     },
     group: groups.navigation,
-    source: "packages/ui/src/content-tabs.tsx",
+    source: "packages/ui/src/basic/content-tabs.tsx",
     fit: "column",
     variants: [views.plain, views.disabled, views.loading, views.scrolling],
     load: () =>
@@ -2106,42 +1971,39 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "view-tabs",
-    kind: "advanced",
     title: { en: "ViewTabs", "zh-CN": "工作标签栏" },
     summary: {
       en: "Switch, pin, reorder and close open views without losing your place.",
       "zh-CN": "切换、固定、排序和关闭已打开的视图。",
     },
     group: groups.navigation,
-    source: "packages/ui/src/view-tabs.tsx",
+    source: "packages/ui/src/advanced/view-tabs.tsx",
     fit: "reading",
     variants: [views.plain, views.duplicates, views.scrolling, views.oneFile],
     load: () => import("./foundationViews").then((module) => ({ default: module.ViewTabsExample })),
   },
   {
     id: "view-menu",
-    kind: "advanced",
     title: { en: "ViewMenu", "zh-CN": "视图菜单" },
     summary: {
       en: "Open a view or switch among existing views.",
       "zh-CN": "打开新视图，或切换已打开的视图。",
     },
     group: groups.navigation,
-    source: "packages/ui/src/view-menu.tsx",
+    source: "packages/ui/src/advanced/view-menu.tsx",
     fit: "content",
     variants: [views.plain, views.switchViews, views.wideName],
     load: () => import("./foundationViews").then((module) => ({ default: module.ViewMenuExample })),
   },
   {
     id: "nav-list",
-    kind: "advanced",
     title: { en: "NavList", "zh-CN": "导航列表" },
     summary: {
       en: "Shows the first few destinations. The current one always stays in sight.",
       "zh-CN": "先露出前几项，当前项始终看得见。",
     },
     group: groups.navigation,
-    source: "packages/ui/src/nav-list.tsx",
+    source: "packages/ui/src/advanced/nav-list.tsx",
     fit: "column",
     variants: [views.collapsed, views.branches, views.movable],
     load: () =>
@@ -2149,14 +2011,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "nav-row",
-    kind: "basic",
     title: { en: "NavRow", "zh-CN": "导航行" },
     summary: {
       en: "Select an entry, inspect a clipped title or use its independent controls.",
       "zh-CN": "选择一项，查看被截断的标题，或单独操作两侧的按钮。",
     },
     group: groups.navigation,
-    source: "packages/ui/src/nav-row.tsx",
+    source: "packages/ui/src/basic/nav-row.tsx",
     fit: "column",
     variants: [
       views.plain,
@@ -2170,14 +2031,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "nav-group",
-    kind: "basic",
     title: { en: "NavGroup", "zh-CN": "导航分组" },
     summary: {
       en: "Collapse a collection, reopen it or add its first entry.",
       "zh-CN": "收起和展开分组，或在空分组中添加第一条记录。",
     },
     group: groups.navigation,
-    source: "packages/ui/src/nav-group.tsx",
+    source: "packages/ui/src/basic/nav-group.tsx",
     fit: "column",
     variants: [views.plain, views.collapsed, views.empty],
     load: () =>
@@ -2185,14 +2045,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "arriving-text",
-    kind: "basic",
     title: { en: "ArrivingText", "zh-CN": "标题更新" },
     summary: {
       en: "A title that changes smoothly in place.",
       "zh-CN": "标题换新时，在原位平滑过渡。",
     },
     group: groups.navigation,
-    source: "packages/ui/src/arriving-text.tsx",
+    source: "packages/ui/src/basic/arriving-text.tsx",
     fit: "content",
     variants: [views.plain],
     load: () =>
@@ -2200,14 +2059,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "jump-rail",
-    kind: "advanced",
     title: { en: "JumpRail", "zh-CN": "阅读定位条" },
     summary: {
       en: "Preview an entry with the arrow keys, press Enter to jump or drag through the marks.",
       "zh-CN": "用方向键预览，按回车跳转，也可以沿着刻度拖动。",
     },
     group: groups.navigation,
-    source: "packages/ui/src/jump-rail.tsx",
+    source: "packages/ui/src/advanced/jump-rail.tsx",
     fit: "content",
     variants: [views.compact, views.scrolling],
     load: () =>
@@ -2215,14 +2073,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "result-pager",
-    kind: "advanced",
     title: { en: "ResultPager", "zh-CN": "结果翻页" },
     summary: {
       en: "Move between sets of results and resume at the start of the new page.",
       "zh-CN": "逐页查看结果，翻页后从新一页开头继续读。",
     },
     group: groups.navigation,
-    source: "packages/ui/src/result-pager.tsx",
+    source: "packages/ui/src/advanced/result-pager.tsx",
     fit: "content",
     variants: [views.resultRange, views.cursor, views.pending],
     load: () =>
@@ -2230,14 +2087,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "page-stepper",
-    kind: "advanced",
     title: { en: "PageStepper", "zh-CN": "翻页" },
     summary: {
       en: "Enter a page number or move one page at a time.",
       "zh-CN": "按页翻动或直接输入页码。",
     },
     group: groups.navigation,
-    source: "packages/ui/src/page-stepper.tsx",
+    source: "packages/ui/src/advanced/page-stepper.tsx",
     fit: "content",
     variants: [views.compact, views.largeCount],
     load: () =>
@@ -2245,14 +2101,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "page-overview",
-    kind: "advanced",
     title: { en: "PageOverview", "zh-CN": "页面总览" },
     summary: {
       en: "Use the arrow keys to browse reviewed and selected pages.",
       "zh-CN": "用方向键浏览已查看和已选中的页面。",
     },
     group: groups.navigation,
-    source: "packages/ui/src/page-overview.tsx",
+    source: "packages/ui/src/advanced/page-overview.tsx",
     fit: "content",
     variants: [views.states, views.scrolling],
     load: () =>
@@ -2260,14 +2115,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "page-checklist",
-    kind: "advanced",
     title: { en: "PageChecklist", "zh-CN": "选页审阅" },
     summary: {
       en: "Select pages and jump to the next page still waiting for review.",
       "zh-CN": "选页，查看页码范围，跳到下一待审页。",
     },
     group: groups.navigation,
-    source: "packages/ui/src/page-checklist.tsx",
+    source: "packages/ui/src/advanced/page-checklist.tsx",
     fit: "column",
     variants: [views.multiple, views.unavailablePage, views.onePage],
     load: () =>
@@ -2275,14 +2129,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "page-links",
-    kind: "advanced",
     title: { en: "PageLinks", "zh-CN": "页码链接" },
     summary: {
       en: "Choose a page from a short list or a range menu.",
       "zh-CN": "用短列表或范围菜单选择一页。",
     },
     group: groups.navigation,
-    source: "packages/ui/src/page-links.tsx",
+    source: "packages/ui/src/advanced/page-links.tsx",
     fit: "content",
     variants: [views.compact, views.menu, views.disabled],
     load: () =>
@@ -2290,14 +2143,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "location-links",
-    kind: "advanced",
     title: { en: "LocationLinks", "zh-CN": "位置链接" },
     summary: {
       en: "Jump to named locations and find the current one in a menu.",
       "zh-CN": "直达指定位置，或在菜单中查看当前位置。",
     },
     group: groups.navigation,
-    source: "packages/ui/src/location-links.tsx",
+    source: "packages/ui/src/advanced/location-links.tsx",
     fit: "content",
     variants: [views.compact, views.menu],
     load: () =>
@@ -2305,14 +2157,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "item-stepper",
-    kind: "advanced",
     title: { en: "ItemStepper", "zh-CN": "逐项浏览" },
     summary: {
       en: "Step through a series or search by name and number.",
       "zh-CN": "逐项浏览，或按名称和数字搜索。",
     },
     group: groups.navigation,
-    source: "packages/ui/src/page-stepper.tsx",
+    source: "packages/ui/src/advanced/page-stepper.tsx",
     fit: "column",
     variants: [views.searched, views.compact],
     load: () =>
@@ -2320,14 +2171,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "context-bar",
-    kind: "basic",
     title: { en: "ContextBar", "zh-CN": "上下文栏" },
     summary: {
       en: "Where you are. Press to go elsewhere.",
       "zh-CN": "当前所在的位置，点开可以切换。",
     },
     group: groups.navigation,
-    source: "packages/ui/src/context-bar.tsx",
+    source: "packages/ui/src/basic/context-bar.tsx",
     fit: "column",
     variants: [views.editable, views.readOnly, views.wideName, views.withActions, views.empty],
     load: () =>
@@ -2335,14 +2185,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "view-switcher",
-    kind: "advanced",
     title: { en: "ViewSwitcher", "zh-CN": "视图切换" },
     summary: {
       en: "Switches between views. The ones without room go into a menu.",
       "zh-CN": "在几个视图之间切换，放不下的收进菜单。",
     },
     group: groups.navigation,
-    source: "packages/ui/src/view-switcher.tsx",
+    source: "packages/ui/src/advanced/view-switcher.tsx",
     fit: "column",
     variants: [views.scrolling, views.compact],
     load: () =>
@@ -2350,14 +2199,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "cell-jump",
-    kind: "advanced",
     title: { en: "CellJump", "zh-CN": "单元格定位" },
     summary: {
       en: "Jump to a cell or correct an invalid address on the spot.",
       "zh-CN": "输入地址到达目标单元格，在原处修正无效地址。",
     },
     group: groups.navigation,
-    source: "packages/ui/src/cell-jump.tsx",
+    source: "packages/ui/src/advanced/cell-jump.tsx",
     fit: "content",
     variants: [views.editable],
     load: () =>
@@ -2365,70 +2213,65 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "facts",
-    kind: "basic",
     title: { en: "Facts", "zh-CN": "参数列表" },
     summary: {
       en: "Names and their values.",
       "zh-CN": "一组名称和它们的值。",
     },
     group: groups.data,
-    source: "packages/ui/src/records.tsx",
+    source: "packages/ui/src/basic/records.tsx",
     fit: "reading",
     variants: [views.columns, views.rows, views.pairs],
     load: () => import("./foundationData").then((module) => ({ default: module.FactsExample })),
   },
   {
     id: "readout",
-    kind: "advanced",
     title: { en: "Readout", "zh-CN": "读数" },
     summary: {
       en: "A reading and how it changed, one press away from the clipboard.",
       "zh-CN": "一个读数和它的变化，点一下就能复制。",
     },
     group: groups.data,
-    source: "packages/ui/src/readout.tsx",
+    source: "packages/ui/src/advanced/readout.tsx",
     fit: "column",
     variants: [views.summary, views.withDetails, views.inline, views.gaps],
     load: () => import("./foundationData").then((module) => ({ default: module.ReadoutExample })),
   },
   {
     id: "stats",
-    kind: "basic",
     title: { en: "Stats", "zh-CN": "关键数字" },
     summary: {
       en: "The few numbers that matter most.",
       "zh-CN": "几个最重要的数字。",
     },
     group: groups.data,
-    source: "packages/ui/src/records.tsx",
+    source: "packages/ui/src/basic/records.tsx",
     fit: "reading",
     variants: [views.summary, views.gaps],
     load: () => import("./foundationData").then((module) => ({ default: module.StatsExample })),
   },
   {
     id: "table",
-    kind: "advanced",
     title: { en: "Table", "zh-CN": "表格" },
     summary: {
       en: "Sorts and selects. The first column stays while the rest scrolls.",
       "zh-CN": "可以排序和选择，横向滚动时首列不动。",
     },
     group: groups.data,
-    source: "packages/ui/src/table.tsx",
+    source: "packages/ui/src/advanced/table.tsx",
     fit: "reading",
     variants: [views.plain, views.scrolling],
     load: () => import("./foundationData").then((module) => ({ default: module.TableExample })),
   },
   {
     id: "value-table",
-    kind: "advanced",
     title: { en: "ValueTable", "zh-CN": "数值表" },
     summary: {
       en: "Sort the crossings, then copy one row or the whole table in the order shown.",
       "zh-CN": "调整渡轮班次的顺序，复制选中行或按当前顺序复制整表。",
     },
     group: groups.data,
-    source: "packages/ui/src/value-table.tsx",
+    source: "packages/ui/src/advanced/value-table.tsx",
     fit: "reading",
     variants: [views.copyable, views.gaps, views.plain],
     load: () =>
@@ -2436,14 +2279,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "report-table",
-    kind: "advanced",
     title: { en: "ReportTable", "zh-CN": "明细报表" },
     summary: {
       en: "Open a crossing and change the order. Compare a count of zero with a missing reading.",
       "zh-CN": "展开一班渡轮，换列排序。对比零值和缺失的读数。",
     },
     group: groups.data,
-    source: "packages/ui/src/report-table.tsx",
+    source: "packages/ui/src/advanced/report-table.tsx",
     fit: "reading",
     variants: [views.ranked, views.gaps],
     load: () =>
@@ -2451,28 +2293,26 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "cell-grid",
-    kind: "advanced",
     title: { en: "CellGrid", "zh-CN": "单元格网格" },
     summary: {
       en: "Select a range with Shift and the arrow keys. Edit in the cell or in the field above it.",
       "zh-CN": "用 Shift 和方向键扩展选区，在格内或上方的内容栏编辑。",
     },
     group: groups.data,
-    source: "packages/ui/src/cell-grid.tsx",
+    source: "packages/ui/src/advanced/cell-grid.tsx",
     fit: "reading",
     variants: [views.editable, views.lockedCells, views.scrolling, views.readOnly],
     load: () => import("./foundationData").then((module) => ({ default: module.CellGridExample })),
   },
   {
     id: "number-matrix",
-    kind: "advanced",
     title: { en: "NumberMatrix", "zh-CN": "数值表格编辑" },
     summary: {
       en: "Rename rows and columns. Leave a reading blank or submit text to find the first invalid cell.",
       "zh-CN": "可修改行列名称。数值可以留空，提交非数字内容会定位到首个错误格。",
     },
     group: groups.data,
-    source: "packages/ui/src/number-matrix.tsx",
+    source: "packages/ui/src/advanced/number-matrix.tsx",
     fit: "reading",
     variants: [views.editable, views.unnamed, views.scrolling, views.readOnly],
     load: () =>
@@ -2480,14 +2320,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "stat-switch",
-    kind: "advanced",
     title: { en: "StatSwitch", "zh-CN": "指标切换" },
     summary: {
       en: "Several totals. Pick the one to look at.",
       "zh-CN": "几个总计，选中一个看它的细节。",
     },
     group: groups.data,
-    source: "packages/ui/src/stat-switch.tsx",
+    source: "packages/ui/src/advanced/stat-switch.tsx",
     fit: "reading",
     variants: [views.states],
     load: () =>
@@ -2495,14 +2334,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "metric-trend",
-    kind: "advanced",
     title: { en: "MetricTrend", "zh-CN": "指标趋势" },
     summary: {
       en: "Switch the measure, preview a day and select it to keep its figures.",
       "zh-CN": "切换指标，移动到某天预览，选中后保留当天的读数。",
     },
     group: groups.data,
-    source: "packages/ui/src/metric-trend.tsx",
+    source: "packages/ui/src/advanced/metric-trend.tsx",
     fit: "reading",
     variants: [views.plain, views.pinnedPoint, views.singlePoint],
     load: () =>
@@ -2510,28 +2348,26 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "plot",
-    kind: "advanced",
     title: { en: "Plot", "zh-CN": "交互图表" },
     summary: {
       en: "Read a gap in a line, compare intervals and inspect a compact series.",
       "zh-CN": "查看折线的缺口、比较区间，或逐点查看紧凑图。",
     },
     group: groups.data,
-    source: "packages/ui/src/plot.tsx",
+    source: "packages/ui/src/advanced/plot.tsx",
     fit: "reading",
     variants: [views.gaps, views.intervals, views.compact],
     load: () => import("./foundationPlots").then((module) => ({ default: module.PlotExample })),
   },
   {
     id: "frame-canvas",
-    kind: "advanced",
     title: { en: "FrameCanvas", "zh-CN": "对象画布" },
     summary: {
       en: "Select a frame, move it or resize it with the pointer or keyboard.",
       "zh-CN": "选择对象，用指针或键盘移动和调整大小。",
     },
     group: groups.data,
-    source: "packages/ui/src/frame-canvas.tsx",
+    source: "packages/ui/src/advanced/frame-canvas.tsx",
     fit: "reading",
     variants: [views.editable, views.rotated, views.readOnly],
     load: () =>
@@ -2539,14 +2375,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "diagram",
-    kind: "advanced",
     title: { en: "Diagram", "zh-CN": "交互图形" },
     summary: {
       en: "Select a point on a route or move a radius or height with the keyboard.",
       "zh-CN": "选中路线上的站点，或用键盘调节半径和高度。",
     },
     group: groups.data,
-    source: "packages/ui/src/diagram.tsx",
+    source: "packages/ui/src/advanced/diagram.tsx",
     fit: "column",
     variants: [views.stops, views.radius, views.vertical],
     load: () =>
@@ -2554,14 +2389,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "inline-literal",
-    kind: "basic",
     title: { en: "InlineLiteral", "zh-CN": "行内原文" },
     summary: {
       en: "Read an identifier in a sentence or copy a value that wraps across lines.",
       "zh-CN": "查看句子中的标识符，复制折成多行的原始值。",
     },
     group: groups.reading,
-    source: "packages/ui/src/literal-block.tsx",
+    source: "packages/ui/src/basic/literal-block.tsx",
     fit: "column",
     variants: [views.inline, views.copyable, views.wrapped],
     load: () =>
@@ -2569,14 +2403,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "literal-block",
-    kind: "basic",
     title: { en: "LiteralBlock", "zh-CN": "原文片段" },
     summary: {
       en: "Inspect a command or diagnostic as written and copy its exact text.",
       "zh-CN": "按原样查看命令或诊断信息，复制时保留空白。",
     },
     group: groups.reading,
-    source: "packages/ui/src/literal-block.tsx",
+    source: "packages/ui/src/basic/literal-block.tsx",
     fit: "column",
     variants: [views.short, views.unwrapped, views.wrapped, views.retry],
     load: () =>
@@ -2584,14 +2417,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "literal-change",
-    kind: "advanced",
     title: { en: "LiteralChange", "zh-CN": "原文替换" },
     summary: {
       en: "Compare exact values, including replacement with empty text.",
       "zh-CN": "查看替换前后的原文，包括替换为空。",
     },
     group: groups.reading,
-    source: "packages/ui/src/literal-block.tsx",
+    source: "packages/ui/src/basic/literal-block.tsx",
     fit: "column",
     variants: [views.replacement, views.cleared, views.long],
     load: () =>
@@ -2599,14 +2431,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "resource-link",
-    kind: "basic",
     title: { en: "ResourceLink", "zh-CN": "资料链接" },
     summary: {
       en: "Open a named source or read its original address.",
       "zh-CN": "打开来源，或查看它的原始地址。",
     },
     group: groups.reading,
-    source: "packages/ui/src/resource-link.tsx",
+    source: "packages/ui/src/basic/resource-link.tsx",
     fit: "column",
     variants: [views.withDetails, views.plain, views.readOnly, views.inline],
     load: () =>
@@ -2614,14 +2445,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "source-details",
-    kind: "advanced",
     title: { en: "SourceDetails", "zh-CN": "原文详情" },
     summary: {
       en: "Reveal the original text and copy it with its line breaks intact.",
       "zh-CN": "展开查看原文，复制时保留原有换行。",
     },
     group: groups.reading,
-    source: "packages/ui/src/source-details.tsx",
+    source: "packages/ui/src/advanced/source-details.tsx",
     fit: "reading",
     variants: [views.short, views.long],
     load: () =>
@@ -2629,28 +2459,26 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "code-block",
-    kind: "advanced",
     title: { en: "CodeBlock", "zh-CN": "代码阅读" },
     summary: {
       en: "Read, select and copy code. Long lines can wrap.",
       "zh-CN": "阅读、选择和复制代码，长行可以换行。",
     },
     group: groups.reading,
-    source: "packages/ui/src/code-block.tsx",
+    source: "packages/ui/src/advanced/code-block.tsx",
     fit: "reading",
     variants: [views.short, views.long],
     load: () => import("./foundationReading").then((module) => ({ default: module.CodeExample })),
   },
   {
     id: "address-bar",
-    kind: "advanced",
     title: { en: "AddressBar", "zh-CN": "地址栏" },
     summary: {
       en: "Try a different opening option, edit the address or step through page history.",
       "zh-CN": "切换打开方式、修改地址或回到前一页。",
     },
     group: groups.reading,
-    source: "packages/ui/src/address-bar.tsx",
+    source: "packages/ui/src/advanced/address-bar.tsx",
     fit: "column",
     variants: [views.launch, views.ready, views.invalid, views.pending],
     load: () =>
@@ -2658,28 +2486,26 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "find-bar",
-    kind: "advanced",
     title: { en: "FindBar", "zh-CN": "页内查找" },
     summary: {
       en: "Finds words on this page, forwards and back.",
       "zh-CN": "在当前页里找文字，前后跳转。",
     },
     group: groups.reading,
-    source: "packages/ui/src/find-bar.tsx",
+    source: "packages/ui/src/advanced/find-bar.tsx",
     fit: "column",
     variants: [views.matches, views.forward, views.pending],
     load: () => import("./foundationFind").then((module) => ({ default: module.FindBarExample })),
   },
   {
     id: "code-menu",
-    kind: "advanced",
     title: { en: "CodeMenu", "zh-CN": "代码菜单" },
     summary: {
       en: "Jump to a line and change how long lines wrap.",
       "zh-CN": "跳转到行，切换长行自动换行。",
     },
     group: groups.reading,
-    source: "packages/ui/src/code-menu.tsx",
+    source: "packages/ui/src/advanced/code-menu.tsx",
     fit: "reading",
     variants: [views.line, views.short],
     load: () =>
@@ -2687,42 +2513,39 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "edit-list",
-    kind: "advanced",
     title: { en: "EditList", "zh-CN": "修改清单" },
     summary: {
       en: "Read field changes, open their targets or choose a few edits.",
       "zh-CN": "逐条查看修改，跳到对应位置或勾选需要的项目。",
     },
     group: groups.reading,
-    source: "packages/ui/src/edit-list.tsx",
+    source: "packages/ui/src/advanced/edit-list.tsx",
     fit: "column",
     variants: [views.list, views.multiple, views.incremental, views.pending],
     load: () => import("./foundationEdits").then((module) => ({ default: module.EditListExample })),
   },
   {
     id: "text-diff",
-    kind: "advanced",
     title: { en: "TextDiff", "zh-CN": "文本对比" },
     summary: {
       en: "Inspect the differences or read either complete version.",
       "zh-CN": "对照差异，切换查看前后两个完整版本。",
     },
     group: groups.reading,
-    source: "packages/ui/src/text-diff.tsx",
+    source: "packages/ui/src/advanced/text-diff.tsx",
     fit: "reading",
     variants: [views.plain, views.snippet, views.unchanged],
     load: () => import("./foundationEdits").then((module) => ({ default: module.TextDiffExample })),
   },
   {
     id: "inline-diff",
-    kind: "basic",
     title: { en: "InlineDiff", "zh-CN": "行内对比" },
     summary: {
       en: "Compare a short phrase or replace a complete passage.",
       "zh-CN": "在正文里标出改动，大段替换分行显示。",
     },
     group: groups.reading,
-    source: "packages/ui/src/text-diff.tsx",
+    source: "packages/ui/src/basic/inline-diff.tsx",
     fit: "content",
     variants: [views.plain, views.replacement, views.unchanged],
     load: () =>
@@ -2730,14 +2553,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "diff-file-list",
-    kind: "advanced",
     title: { en: "DiffFileList", "zh-CN": "改动文件列表" },
     summary: {
       en: "Open files with matching names and return to the same path.",
       "zh-CN": "按目录区分同名文件，阅读完回到原来的行。",
     },
     group: groups.reading,
-    source: "packages/ui/src/diff-files.tsx",
+    source: "packages/ui/src/advanced/diff-files.tsx",
     fit: "reading",
     variants: [views.list, views.direct],
     load: () =>
@@ -2745,14 +2567,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "diff-file-header",
-    kind: "advanced",
     title: { en: "DiffFileHeader", "zh-CN": "改动文件标题" },
     summary: {
       en: "Inspect a previous name or focus a shortened path.",
       "zh-CN": "查看旧文件名，聚焦查看完整的长路径。",
     },
     group: groups.reading,
-    source: "packages/ui/src/diff-files.tsx",
+    source: "packages/ui/src/advanced/diff-files.tsx",
     fit: "column",
     variants: [views.renamed, views.compact],
     load: () =>
@@ -2760,14 +2581,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "patch-reader",
-    kind: "advanced",
     title: { en: "PatchReader", "zh-CN": "单文件对比" },
     summary: {
       en: "Read one file, switch columns, wrap long lines or inspect a file type change.",
       "zh-CN": "阅读单个文件的补丁，切换并排对比与自动换行，查看文件类型变化。",
     },
     group: groups.reading,
-    source: "packages/ui/src/patch-reader.tsx",
+    source: "packages/ui/src/advanced/patch-reader.tsx",
     fit: "reading",
     variants: [
       views.unified,
@@ -2782,14 +2602,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "patch-preview",
-    kind: "advanced",
     title: { en: "PatchPreview", "zh-CN": "改动预览" },
     summary: {
       en: "Read a patch, collapse a file or inspect a rename.",
       "zh-CN": "阅读补丁、折起单个文件，查看改名前后的路径。",
     },
     group: groups.reading,
-    source: "packages/ui/src/file-edit.tsx",
+    source: "packages/ui/src/advanced/file-edit.tsx",
     fit: "reading",
     variants: [views.list, views.oneFile, views.inline],
     load: () =>
@@ -2797,14 +2616,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "file-edit",
-    kind: "advanced",
     title: { en: "FileEdit", "zh-CN": "编辑预览" },
     summary: {
       en: "Compare proposed text with an excerpt, a new file or unchanged text.",
       "zh-CN": "对照一段文字的修改，或查看新建和内容未变的文件。",
     },
     group: groups.reading,
-    source: "packages/ui/src/file-edit.tsx",
+    source: "packages/ui/src/advanced/file-edit.tsx",
     fit: "reading",
     variants: [views.excerpt, views.newFile, views.unchanged],
     load: () =>
@@ -2812,14 +2630,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "review-controls",
-    kind: "advanced",
     title: { en: "ReviewControls", "zh-CN": "对比工具栏" },
     summary: {
       en: "Jump to a file, put both versions side by side, fold them all.",
       "zh-CN": "跳到某个文件、左右对照、全部折起。",
     },
     group: groups.reading,
-    source: "packages/ui/src/review-controls.tsx",
+    source: "packages/ui/src/advanced/review-controls.tsx",
     fit: "reading",
     variants: [views.list, views.split, views.oneFile],
     load: () =>
@@ -2827,14 +2644,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "review-jump",
-    kind: "advanced",
     title: { en: "ReviewJump", "zh-CN": "文件跳转" },
     summary: {
       en: "Find a changed file by name or folder and move focus there.",
       "zh-CN": "按名称或目录查找改动文件，将焦点移到所选文件。",
     },
     group: groups.reading,
-    source: "packages/ui/src/review-jump.tsx",
+    source: "packages/ui/src/advanced/review-jump.tsx",
     fit: "column",
     variants: [views.list, views.scrolling],
     load: () =>
@@ -2842,14 +2658,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "review-body",
-    kind: "advanced",
     title: { en: "ReviewBody", "zh-CN": "文件对比" },
     summary: {
       en: "Every changed file in one place. A half-written comment survives the folding.",
       "zh-CN": "一次看完所有改动的文件。折起一个，写到一半的评论还在。",
     },
     group: groups.reading,
-    source: "packages/ui/src/review.tsx",
+    source: "packages/ui/src/advanced/review.tsx",
     fit: "reading",
     variants: [views.list, views.split],
     load: () =>
@@ -2857,14 +2672,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "review-note",
-    kind: "advanced",
     title: { en: "ReviewNote", "zh-CN": "行内评论" },
     summary: {
       en: "Read a comment in place or with its file and line number.",
       "zh-CN": "查看行内评论或带文件和行号的评论。",
     },
     group: groups.reading,
-    source: "packages/ui/src/review-note.tsx",
+    source: "packages/ui/src/advanced/review-note.tsx",
     fit: "column",
     variants: [views.inline, views.editable],
     load: () =>
@@ -2872,14 +2686,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "review-note-editor",
-    kind: "advanced",
     title: { en: "ReviewNoteEditor", "zh-CN": "评论编辑器" },
     summary: {
       en: "Write a comment. ⌘ Enter saves it, Esc leaves.",
       "zh-CN": "写一条评论，⌘ 回车保存，Esc 退出。",
     },
     group: groups.reading,
-    source: "packages/ui/src/review-note.tsx",
+    source: "packages/ui/src/advanced/review-note.tsx",
     fit: "column",
     variants: [views.empty, views.retained, views.pending],
     load: () =>
@@ -2887,14 +2700,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "passage-reader",
-    kind: "advanced",
     title: { en: "PassageReader", "zh-CN": "原文选段" },
     summary: {
       en: "Select text, extend a line range with Shift or follow an existing selection.",
       "zh-CN": "拖选文字、按住 Shift 扩选行，或定位到已有选段。",
     },
     group: groups.reading,
-    source: "packages/ui/src/passage-reader.tsx",
+    source: "packages/ui/src/advanced/passage-reader.tsx",
     fit: "reading",
     variants: [views.range, views.plain, views.characters],
     load: () =>
@@ -2902,14 +2714,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "selection-popover",
-    kind: "advanced",
     title: { en: "SelectionPopover", "zh-CN": "划词操作" },
     summary: {
       en: "Drag across a passage or press Shift+F10 in the reader.",
       "zh-CN": "拖选一段原文，或在原文上按 Shift+F10。",
     },
     group: groups.reading,
-    source: "packages/ui/src/selection-popover.tsx",
+    source: "packages/ui/src/advanced/selection-popover.tsx",
     fit: "column",
     variants: [views.plain, views.scrolling],
     load: () =>
@@ -2919,14 +2730,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "selection-bar",
-    kind: "advanced",
     title: { en: "SelectionBar", "zh-CN": "选区操作" },
     summary: {
       en: "Change the selection, inspect it and clear it to return to the source.",
       "zh-CN": "调整选择并查看内容，清除后回到原处。",
     },
     group: groups.reading,
-    source: "packages/ui/src/selection-bar.tsx",
+    source: "packages/ui/src/advanced/selection-bar.tsx",
     fit: "column",
     variants: [views.plain, views.disabled],
     load: () =>
@@ -2934,28 +2744,26 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "edit-bar",
-    kind: "advanced",
     title: { en: "EditBar", "zh-CN": "编辑操作栏" },
     summary: {
       en: "Undo, save or discard a draft. Saving points to the first invalid field.",
       "zh-CN": "撤销、保存或放弃草稿。保存时可定位到首个错误字段。",
     },
     group: groups.reading,
-    source: "packages/ui/src/edit-bar.tsx",
+    source: "packages/ui/src/advanced/edit-bar.tsx",
     fit: "reading",
     variants: [views.editable, views.invalid, views.pending],
     load: () => import("./foundationBlocks").then((module) => ({ default: module.EditBarExample })),
   },
   {
     id: "editor-surface",
-    kind: "basic",
     title: { en: "EditorSurface", "zh-CN": "编辑区" },
     summary: {
       en: "Undo an edit from the document or its inspector. Escape clears the selection.",
       "zh-CN": "在正文和属性栏中都能撤销编辑。按 Escape 取消选择。",
     },
     group: groups.reading,
-    source: "packages/ui/src/editor-surface.tsx",
+    source: "packages/ui/src/basic/editor-surface.tsx",
     fit: "reading",
     variants: [views.inspector, views.editorOnly],
     load: () =>
@@ -2963,14 +2771,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "block-editor",
-    kind: "advanced",
     title: { en: "BlockEditor", "zh-CN": "分段编辑" },
     summary: {
       en: "Select a paragraph, edit it in place or restore a deletion.",
       "zh-CN": "选中段落，就地编辑或恢复删除的内容。",
     },
     group: groups.reading,
-    source: "packages/ui/src/block-editor.tsx",
+    source: "packages/ui/src/advanced/block-editor.tsx",
     fit: "reading",
     variants: [views.editable, views.states, views.readOnly],
     load: () =>
@@ -2978,14 +2785,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "reading-block",
-    kind: "basic",
     title: { en: "ReadingBlock", "zh-CN": "局部阅读" },
     summary: {
       en: "Shows a part of what is long. Select all stays inside it.",
       "zh-CN": "内容太长时先显示一部分，全选只选这一块。",
     },
     group: groups.reading,
-    source: "packages/ui/src/reading-block.tsx",
+    source: "packages/ui/src/basic/reading-block.tsx",
     fit: "column",
     variants: [views.plain, views.scrolling, views.selectableText],
     load: () =>
@@ -2993,14 +2799,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "scroll-region",
-    kind: "basic",
     title: { en: "ScrollRegion", "zh-CN": "滚动阅读区" },
     summary: {
       en: "What does not fit scrolls in its own box, from the keyboard too.",
       "zh-CN": "放不下的内容在自己的框里滚动，用键盘也能滚。",
     },
     group: groups.reading,
-    source: "packages/ui/src/scroll-region.tsx",
+    source: "packages/ui/src/basic/scroll-region.tsx",
     fit: "column",
     variants: [views.inline, views.monthLinks],
     load: () =>
@@ -3008,14 +2813,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "scroll-frame",
-    kind: "basic",
     title: { en: "ScrollFrame", "zh-CN": "滚动视口" },
     summary: {
       en: "The rows scroll and their heading stays.",
       "zh-CN": "行在滚，表头不动。",
     },
     group: groups.reading,
-    source: "packages/ui/src/scroll-frame.tsx",
+    source: "packages/ui/src/basic/scroll-frame.tsx",
     fit: "column",
     variants: [views.scrolling],
     load: () =>
@@ -3023,14 +2827,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "scroll-shadow",
-    kind: "basic",
     title: { en: "ScrollShadow", "zh-CN": "滚动边缘" },
     summary: {
       en: "An edge that fades says there is more that way.",
       "zh-CN": "边缘淡出的一侧，说明那边还有内容。",
     },
     group: groups.reading,
-    source: "packages/ui/src/scroll-shadow.tsx",
+    source: "packages/ui/src/basic/scroll-shadow.tsx",
     fit: "column",
     variants: [views.sideScroll, views.downScroll],
     load: () =>
@@ -3038,14 +2841,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "table-reader",
-    kind: "advanced",
     title: { en: "TableReader", "zh-CN": "表格阅读器" },
     summary: {
       en: "Scroll to a row or column and expand the table to continue reading there.",
       "zh-CN": "滚动到一行或一列，放大表格后从原处接着读。",
     },
     group: groups.reading,
-    source: "packages/ui/src/table-reader.tsx",
+    source: "packages/ui/src/advanced/table-reader.tsx",
     fit: "reading",
     variants: [views.compact, views.wideTable, views.scrolling],
     load: () =>
@@ -3053,14 +2855,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "markdown",
-    kind: "advanced",
     title: { en: "Markdown", "zh-CN": "正文排版" },
     summary: {
       en: "Read a text that somebody wrote in Markdown, as a page or within a record.",
       "zh-CN": "阅读用 Markdown 写成的文字，可以是整页，也可以是一条记录的正文。",
     },
     group: groups.reading,
-    source: "packages/ui/src/markdown.tsx",
+    source: "packages/ui/src/advanced/markdown.tsx",
     fit: "reading",
     variants: [views.document, views.record],
     load: () =>
@@ -3068,14 +2869,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "callout",
-    kind: "basic",
     title: { en: "Callout", "zh-CN": "提示块" },
     summary: {
       en: "A part of a text that deserves attention.",
       "zh-CN": "正文里需要特别留意的一段。",
     },
     group: groups.reading,
-    source: "packages/ui/src/callout.tsx",
+    source: "packages/ui/src/basic/callout.tsx",
     fit: "content",
     variants: [views.note, views.tip, views.important, views.warning, views.caution],
     load: () =>
@@ -3083,14 +2883,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "figure-viewer",
-    kind: "advanced",
     title: { en: "FigureViewer", "zh-CN": "图形查看器" },
     summary: {
       en: "Select text in a diagram, zoom in and hold Space to drag the view.",
       "zh-CN": "选取图中文字、放大细节，或按住空格拖动图形。",
     },
     group: groups.reading,
-    source: "packages/ui/src/figure-viewer.tsx",
+    source: "packages/ui/src/advanced/figure-viewer.tsx",
     fit: "reading",
     variants: [views.sideScroll, views.downScroll],
     load: () =>
@@ -3098,28 +2897,26 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "image",
-    kind: "basic",
     title: { en: "EvidenceImage", "zh-CN": "图片" },
     summary: {
       en: "Inspect a picture up close or read its name if it cannot be displayed.",
       "zh-CN": "放大查看图片，图片损坏时仍可读到它的名称。",
     },
     group: groups.reading,
-    source: "packages/ui/src/evidence-image.tsx",
+    source: "packages/ui/src/advanced/evidence-image.tsx",
     fit: "reading",
     variants: [views.thumbnail, views.viewport, views.damaged],
     load: () => import("./foundationReading").then((module) => ({ default: module.ImageExample })),
   },
   {
     id: "async-image",
-    kind: "advanced",
     title: { en: "AsyncImage", "zh-CN": "异步图片" },
     summary: {
       en: "An image that is read when needed, with another try when that fails.",
       "zh-CN": "需要时才读取的图片，读不到可以重试。",
     },
     group: groups.reading,
-    source: "packages/ui/src/async-image.tsx",
+    source: "packages/ui/src/advanced/async-image.tsx",
     fit: "reading",
     variants: [views.ready, views.loading, views.retry, views.damaged, views.missingImage],
     load: () =>
@@ -3127,14 +2924,13 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "image-grid",
-    kind: "advanced",
     title: { en: "ImageGrid", "zh-CN": "图片网格" },
     summary: {
       en: "Thumbnails that open in full.",
       "zh-CN": "一组缩略图，点开看大图。",
     },
     group: groups.reading,
-    source: "packages/ui/src/image-grid.tsx",
+    source: "packages/ui/src/advanced/image-grid.tsx",
     fit: "reading",
     variants: [views.gallery, views.single, views.pending, views.retry],
     load: () =>
@@ -3142,17 +2938,22 @@ export const foundationStories: readonly LabStory[] = [
   },
   {
     id: "image-gallery",
-    kind: "advanced",
     title: { en: "ImageGallery", "zh-CN": "图片查看器" },
     summary: {
       en: "Look at an image up close, and go on with the arrow keys.",
       "zh-CN": "放大看图，用方向键看下一张。",
     },
     group: groups.reading,
-    source: "packages/ui/src/image-preview.tsx",
+    source: "packages/ui/src/advanced/image-preview.tsx",
     fit: "content",
     variants: [views.gallery, views.single, views.retry],
     load: () =>
       import("./foundationReading").then((module) => ({ default: module.ImageGalleryExample })),
   },
 ];
+
+/** A component stands on the shelf that its folder in the library names. */
+export const foundationStories: readonly ComponentStory[] = components.map((story) => ({
+  ...story,
+  kind: story.source.startsWith("packages/ui/src/basic/") ? "basic" : "advanced",
+}));

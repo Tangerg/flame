@@ -320,7 +320,7 @@ export function SearchOverlayExample({ locale, variant, observe }: LabExamplePro
   const [current, setCurrent] = useState<string>();
   const options = (files: string[]) =>
     files.map((path) => ({
-      key: path,
+      id: path,
       children: <FileResult path={path} />,
       onSelect() {
         setCurrent(path);
@@ -362,12 +362,12 @@ export function SearchOverlayExample({ locale, variant, observe }: LabExamplePro
           return {
             groups: [
               {
-                key: "recent",
+                id: "recent",
                 label: copy.recentFiles,
                 items: options(matches.filter((path) => recent.includes(path))),
               },
               {
-                key: "other",
+                id: "other",
                 label: copy.otherFiles,
                 items: options(matches.filter((path) => !recent.includes(path))),
               },

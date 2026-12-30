@@ -155,7 +155,7 @@ promise settles.
 | Open a view from an empty surface or menu            | `ViewLauncher` or `ViewMenu`                                                                          | Groups in priority order, a label, destinations and focus after opening                 |
 | Show where actions apply                             | `ContextBar` with `Item` and `Trigger`                                                                | Named values, full names when shortened, any choices and trailing actions               |
 | Pick files or insert at an editor selection          | `InsertMenu` with `InsertMenu.Item`                                                                   |
-| Move between nearby commands with the arrow keys     | `ToolStrip` with `Action`, `Toggle` and `Link`                                                        | Names, icons, pressed states and any confirmation before enabling                       |
+| Move between nearby commands with the arrow keys     | `ToolStrip` with `Action`, `Toggle` and `Link`                                                        | Names, icons and pressed states                                                         |
 | Choose a mode and confirm a change                   | `ModeMenu` with a `ToolButton` trigger                                                                | Applicable mode, choices, how to apply and what to announce                             |
 | Resize two adjacent work areas                       | `PaneSplit`                                                                                           | Two named panes, minimum widths, a resize label and optional layout storage             |
 | Work in two open views at once                       | `SplitView`                                                                                           | Ordered items, the active and companion values, controls and a pane per item            |
@@ -172,7 +172,7 @@ promise settles.
 | Browse matching filenames and lines                  | `FileMatches`                                                                                         | Hits, optional literal highlights and where to open a file                              |
 | Summarize a set of changed files                     | `FileChanges`                                                                                         | Counts, available file destinations and review action                                   |
 | Name a file in search results                        | `FileResult`                                                                                          | Path and kind                                                                           |
-| Browse folders and reopen a file                     | `FileTree` from `@flame/ui/virtual-tree`                                                              | Directory pages, expanded folders, current path, file marks and open actions            |
+| Browse folders and reopen a file                     | `FileTree` from `@flame/ui/file-tree`                                                                 | Directory pages, expanded folders, current path, file marks and open actions            |
 | Find a file by its name                              | `FileFilter` around the files it looks through                                                        | Query, results and what stands in for them                                              |
 | Open a page and navigate                             | `AddressBar` with an optional second opening action                                                   | Address policy, active page, history and page tools                                     |
 | Find text on a page                                  | `FindBar` in a toolbar or over the page's top corner                                                  | Matches, the one that is shown and where focus returns                                  |
@@ -625,8 +625,8 @@ Provide a label for the strip and for each action. The left and right arrows
 move among available commands. `ToolStrip.Action` runs a command and
 `ToolStrip.Link` opens a separate tab. An `icon` replaces the text with
 a labelled icon and a tooltip. `ToolStrip.Toggle` takes `pressed` from
-the caller. Give it `confirm` to ask before enabling it. Turning it off
-takes effect directly. Key a confirmation to the resource it concerns.
+the caller. To ask before enabling it, give it `aria-haspopup="dialog"` and
+open a `ConfirmDialog` that returns the focus to it.
 
 Keep text inputs and controls that need the arrow keys in a `Toolbar`,
 where each control has its own Tab stop.
@@ -683,7 +683,7 @@ Use `compact` above a file tree
 and `menu` within a popover. The selection handler receives both the
 original item and the field to come back to.
 
-Use `FileTree` from `@flame/ui/virtual-tree` in a container with a
+Use `FileTree` from `@flame/ui/file-tree` in a container with a
 bounded height. Wrap it in `FileFilter` when search covers files beyond
 the expanded folders. The tree owns arrow navigation, typeahead, virtual
 rows and the path menu. Set `currentPath` to reveal a file opened elsewhere.
@@ -1526,23 +1526,22 @@ The full path appears on hover or focus when the row runs out of room. A rename
 keeps both names visible ahead of their shared folder. Show `ReviewCounts`
 only for files with changed lines.
 
-[Panel](src/panel.tsx) sets the measure and responsive gutters. Keep identity
-in `PanelHeader`, filters and actions in `controls`, and scrolling content in
-the body. A hosted panel keeps its accessible heading when the shell presents
-the title. Let the host scroll by default. When the reader searches or changes
-sections, name what the body shows with `view`. The body, or a `Table` that
-fills it, then scrolls under the controls. Each view comes back where it was
-left and a new one starts at its top. While the next section is still being
-read, keep the name of the one on screen.
-Set `edgeToEdge` for content that scrolls itself and fills to the edge, such as
-a review. Its text starts at `layout.edgeGutter`, in line with other panels.
-Where such content alternates with a page, give the page
-`edgeToEdge="controls"`, so that the controls keep their place. An `EmptyState`
-in place of such content stands in a `PanelCenter`. What the host shows in place
-of the panel itself, while it loads or after it failed, goes in a
-`PanelStandIn` to keep the same column.
+[Panel](src/basic/panel.tsx) sets the measure and responsive gutters. Keep
+identity in `PanelHeader`, filters and actions in `controls`, and scrolling
+content in the body. A hosted panel keeps its accessible heading when the shell
+presents the title. Let the host scroll by default. When the reader searches or
+changes sections, name what the body shows with `view`. The body, or a `Table`
+that fills it, then scrolls under the controls. Each view comes back where it
+was left and a new one starts at its top. While the next section is still being
+read, keep the name of the one on screen. Set `edgeToEdge` for content that
+scrolls itself and fills to the edge, such as a review. Its text starts at
+`layout.edgeGutter`, in line with other panels. Where such content alternates
+with a page, give the page `edgeToEdge="controls"`, so that the controls keep
+their place. An `EmptyState` in place of such content stands in a
+`PanelCenter`. What the host shows in place of the panel itself, while it loads
+or after it failed, goes in a `PanelStandIn` to keep the same column.
 
-[ReadingList](src/reading-list.tsx) delegates virtualization, anchor
+[ReadingList](src/advanced/reading-list.tsx) delegates virtualization, anchor
 correction and end following to Legend. Use its handle for navigation. Stable
 keys let the list retain selected rows and rows with focus, composition or
 open portals. While `renderAll` makes every row available to a search, keep
@@ -1721,8 +1720,8 @@ measured content must keep its semantics, such as a table with a sticky header.
 For a pinned header, set `--frame-header-height` to its measured height.
 Pass the reading direction as `dir` when it differs from the interface.
 This keeps the scroll thumb and viewport moving in the same direction.
-Use [`readingRangeLayout`](src/reading-range.ts) to reveal a selection or
-search hit inside nested readers. It respects scroll padding and returns the
+Use [`readingRangeLayout`](src/advanced/reading-range.ts) to reveal a selection
+or search hit inside nested readers. It respects scroll padding and returns the
 passage bounds to the owner of the outer scrollport for final positioning.
 Inside a table it leaves room for a sticky row label beside the match.
 When following a match, observe the returned `table` as well as the
@@ -1740,17 +1739,16 @@ For a compact navigation strip, use `ScrollShadow` with `hideScrollBar` to
 fade only the edges with more items. Keep keyboard navigation and scroll the
 focused item past the fade.
 
-A separate code renderer should expose
-the lines presented to readers through the [reading text API](src/reading-text.ts).
-Capture the exact material at copy time and announce success only after the
-[clipboard operation](src/clipboard.ts) succeeds.
-Use `CopyMenu` when the values available to copy can change. Give each
-item a distinct label. A single value gets a labeled copy button, several
-share one menu, and an empty list leaves no trigger. Between other tools,
-give it an `icon` that stands for its words. Use `CopyMenu.Item`
-inside an existing `MoreMenu` or `Dropdown.Menu`. A function in `material`
-reads the current text on activation. Menu items send the outcome to the
-receipt provider even if the menu has already closed.
+A separate code renderer should expose the lines presented to readers through
+the [reading text API](src/advanced/reading-text.ts). Capture the exact
+material at copy time and announce success only after the [clipboard
+operation](src/clipboard.ts) succeeds. Use `CopyMenu` when the values available
+to copy can change. Give each item a distinct label. A single value gets a
+labeled copy button, several share one menu, and an empty list leaves no
+trigger. Between other tools, give it an `icon` that stands for its words. Use
+`CopyMenu.Item` inside an existing `MoreMenu` or `Dropdown.Menu`. A function in
+`material` reads the current text on activation. Menu items send the outcome to
+the receipt provider even if the menu has already closed.
 
 Use `CopyButton` for a persistent copy action. It confirms success in place
 and sends failures to the receipt provider. Pass a translated `copiedLabel`
@@ -1823,6 +1821,32 @@ context menu with its own interaction model.
   | Reload, run again, restore       | `Refresh`, `RotateRight`, `History` |
 
 - Respect reduced motion even for hover and selection highlights.
+
+## Add a component
+
+Each folder in `src` is a level, and imports only point down.
+
+- `basic` holds single controls, visual elements and layout primitives. No
+  other level touches Base UI, React Aria or Floating UI.
+- `advanced` holds complete tasks, such as choosing a file, reviewing changes
+  or following a conversation. They are composed of basic components.
+- Files directly in `src` are what both share: tokens, vocabulary, contexts
+  and functions. They draw no component.
+
+Use another component as a whole rather than its recipe: what should look
+like a button is a `Button`. If a task needs a behavior that no basic
+component has yet, add that component first. Keep a helper at the lowest
+level that uses it.
+
+Export components from `index.ts` alone. A subpath is for a module that hosts
+load apart or without React. The source check at the root refuses imports
+that point up:
+
+```sh
+node tooling/check-source-imports.mjs
+```
+
+Then show the component in the [Lab](../../apps/web/lab/README.md#extend).
 
 ## Verify
 

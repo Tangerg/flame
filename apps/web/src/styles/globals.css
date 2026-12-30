@@ -125,8 +125,6 @@
   --layer-resizer: 25;
   --layer-chrome-control: 30;
   --layer-notification: 40;
-  --layer-floating: 50;
-  --layer-modal: 100;
 
   --app-user-message-surface: var(--surface-secondary);
   --seam-wash: color-mix(in oklab, var(--shadow-cast) 20%, transparent);

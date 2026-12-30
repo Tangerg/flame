@@ -51,6 +51,18 @@ export const CARD_SURFACE = stylex.create({
   },
 });
 
+/** A bar that floats over what it acts on. */
+export const FLOATING_SURFACE = stylex.create({
+  face: {
+    position: "relative",
+    isolation: "isolate",
+    overflow: "hidden",
+    color: color.foreground,
+    backgroundColor: surface.floating,
+    boxShadow: "var(--overlay-shadow)",
+  },
+});
+
 /** The composer, and what it holds up for an answer: an edge and a deeper shadow. */
 export const RAISED_SURFACE = stylex.create({
   face: {

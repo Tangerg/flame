@@ -56,9 +56,9 @@ test("packed UI and icons work without the host or a StyleX compiler", async () 
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ActivityFold, ActivityLine, ActivityLink, ActivityText, Alert, AsyncContent, Button, CapacityButton, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, EventHistory, RecordTime, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, Facts, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Glance, GlanceRow, GlanceSection, Icon, ImageGrid, ImageViewport, InlineDiff, InlineLiteral, JumpRail, LatestButton, LiteralBlock, LiteralChange, MarkdownLabelsProvider, MessageField, MetricTrend, ArrivingText, NavGroup, NavRow, ViewLauncher, ViewMenu, ModeMenu, ToolButton, NoticeTray, DraftActions, DraftBox, Tabs, ViewTabs, UpdateFeed, StatusDot, NavList, FolderName, SplitView, FolderField, SecretField, ContextBar, FigureViewer, CellGrid, useCellGrid, cellAddress, cellBounds, cellInRange, FrameCanvas, ShortcutKeys, ShortcutList, shortcutLabel, BlockEditor, ColorPalette, AddressBar, RatingBar, RatingEditor, DateTimeField, useDateTimeField, InsertMenu, FileDrop, useFileDrop, FileField, ImportField, ToolStrip, AsyncImage, useAsyncImage, ConfirmButton, CodeField, SavedValueField, PageChecklist, usePageChecklist, EditorSurface, ColorSample, ThemeChoice, SettingSwitch, EditBar, ContentTabs, ReportTable, SwitchMatrix, WeekdayField, formatWeekday, ChoiceField, Readout, CopyMenu, ValueTable, SourceDetails, LimitedTextField, ResourceLink, Link, LiteralField, Input, TextArea, ResultPager, resultPage, TextAttachment, firstLineLabel, textAttachmentLabel, TextIndex, RecordExcerpt, MissingValue, NumberMatrix, useLiveCount, useNumberMatrix, PassageReader, PatchPreview, PatchReader, Playback, Popover, ProgressBar, TransferProgress, QuantityField, RangeField, useRangeField, ReadingBlock, readingViewport, useReadingState, RecordDisclosure, RecordEntry, DecisionBar, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, ScrollRegion, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, SkeletonForm, SkeletonList, SkeletonText, Slider, Stats, Steps, StepSummary, Switch, TableReader, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
 import { Brain, ThumbsUp, ThumbsDown } from '@flame/icons/react';
-import { MarkdownDocument } from './node_modules/@flame/ui/dist/markdown-renderer.js';
+import { MarkdownDocument } from './node_modules/@flame/ui/dist/advanced/markdown-renderer.js';
 import { providerDisplayName } from '@flame/ui/provider-labels';
-import { FileTree } from '@flame/ui/virtual-tree';
+import { FileTree } from '@flame/ui/file-tree';
 import assert from 'node:assert/strict';
 const h = createElement;
 assert.equal(providerDisplayName('AZUREOPENAI'), 'Azure OpenAI');
@@ -1119,14 +1119,13 @@ const strip = renderToStaticMarkup(h(ToolStrip, {label:'Page tools'},
   h(ToolStrip.Action,{label:'Next',onClick(){}}),
   h(ToolStrip.Link,{label:'Open page',icon:Brain,href:'https://example.org/'}),
   h(ToolStrip.Toggle,{label:'Live',pressed:true,pressedLabel:'Stop',onPressedChange(){}}),
-  h(ToolStrip.Toggle,{label:'Share',pressed:false,confirm:{confirmLabel:'Allow',cancelLabel:'Cancel'},onPressedChange(){}}),
+  h(ToolStrip.Toggle,{label:'Share','aria-haspopup':'dialog',pressed:false,onPressedChange(){}}),
 ));
 assert.match(strip,/role="toolbar"/);
 assert.match(strip,/aria-label="Page tools".*aria-label="Previous".*Next/);
 assert.match(strip,/<a .*aria-label="Open page".*rel="noreferrer noopener"/);
 assert.match(strip,/aria-pressed="true".*Stop/);
 assert.match(strip,/aria-haspopup="dialog".*Share/);
-assert.doesNotMatch(strip,/role="alertdialog"/);
 const toolLabel = renderToStaticMarkup(h(ToolButton, {
   label:'Field notes',detail:'Today',actionLabel:'Choose notes','aria-haspopup':'dialog',
 }));

@@ -1,4 +1,3 @@
-import type { BaseUIEvent } from "@base-ui/react/types";
 import type { KeyboardEvent } from "react";
 import { availableFocusTarget } from "./focus";
 import { isImeKey } from "./keyboard";
@@ -28,19 +27,13 @@ export function refusedControl(form: HTMLElement | null) {
   );
 }
 
-function isSubmitKey(event: KeyboardEvent) {
+export function isSubmitKey(event: KeyboardEvent) {
   return (
     event.key === "Enter" &&
     (event.metaKey || event.ctrlKey) &&
     !event.defaultPrevented &&
     !isImeKey(event.nativeEvent)
   );
-}
-
-export function allowRadioSubmit(event: BaseUIEvent<KeyboardEvent>) {
-  if (!isSubmitKey(event) || !event.currentTarget.closest("form")) return;
-  event.preventBaseUIHandler();
-  event.nativeEvent.preventDefault();
 }
 
 export function submitFromAnywhere(event: KeyboardEvent<HTMLFormElement>) {

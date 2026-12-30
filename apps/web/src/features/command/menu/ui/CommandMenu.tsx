@@ -30,7 +30,7 @@ const cmd = stylex.create({
 });
 
 interface CommandChoice {
-  key: string;
+  id: string;
   label: string;
   combo?: string;
   run: (origin?: HTMLElement) => void;
@@ -52,7 +52,7 @@ export function CommandMenu() {
   const search = useWorkbenchSearch(searchWorkbench, query);
 
   const viewRow = (id: string, title: Label): CommandChoice => ({
-    key: `view:${id}`,
+    id: `view:${id}`,
     label: t("commandMenu.view", { title: labelText(title, t) }),
     run: (origin) => openWorkspaceView(workspaceAccess, id, origin),
   });
@@ -69,7 +69,7 @@ export function CommandMenu() {
           if (lookupExtensionByKey(COMMAND, command.id) === registration) void action();
         };
       }
-      return [{ key: command.id, label: labelText(command.label, t), combo: command.combo, run }];
+      return [{ id: command.id, label: labelText(command.label, t), combo: command.combo, run }];
     }),
     ...views
       .filter((view) => view.id !== WORKSPACE_SETTINGS_VIEW)
@@ -97,7 +97,7 @@ export function CommandMenu() {
       }
       options={(term) => {
         const actions = matchCommands(choices, term).map((choice) => ({
-          key: choice.key,
+          id: choice.id,
           onSelect: choice.run,
           children: (
             <>
@@ -112,7 +112,7 @@ export function CommandMenu() {
         return {
           groups: [
             search.sessions,
-            { key: "actions", label: t("workbenchSearch.actions"), items: actions },
+            { id: "actions", label: t("workbenchSearch.actions"), items: actions },
             search.files,
           ],
         };

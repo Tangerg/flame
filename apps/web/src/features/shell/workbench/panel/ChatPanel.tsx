@@ -1,6 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { Button, PaneSplit, Tooltip, type ViewTab } from "@flame/ui";
-import { PanelHost } from "@flame/ui/panel";
+import { Button, PanelHost, PaneSplit, Tooltip, type ViewTab } from "@flame/ui";
 import { useFolderName } from "./startingPlace";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { useCommandShortcutLabel } from "@/features/command/public/shortcutOverrides";

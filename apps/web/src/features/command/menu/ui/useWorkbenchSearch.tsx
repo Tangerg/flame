@@ -118,7 +118,7 @@ export function useWorkbenchSearch(open: boolean, query: string) {
     ? catalog.matches(term, showRecents ? RECENT_SESSIONS : undefined).map((session) => {
         const project = session.project ?? (session.projectId ? t("projects.unknown") : undefined);
         return {
-          key: `session:${session.id}`,
+          id: `session:${session.id}`,
           onSelect: () => void selectSession(session.id),
           children: (
             <SessionResult
@@ -136,7 +136,7 @@ export function useWorkbenchSearch(open: boolean, query: string) {
     : [];
   const found = files.entries?.filter(({ kind }) => kind !== "directory").slice(0, FILE_ROWS);
   const fileItems = (found ?? []).map(({ path }) => ({
-    key: `file:${path}`,
+    id: `file:${path}`,
     onSelect: (origin?: HTMLElement) => void openFile(path, origin),
     children: <FileResult path={path} />,
   }));
@@ -153,11 +153,11 @@ export function useWorkbenchSearch(open: boolean, query: string) {
     pending,
     unavailable: !available || !!outcomes,
     sessions: {
-      key: "sessions",
+      id: "sessions",
       label: t(term ? "workbenchSearch.sessions" : "workbenchSearch.recent"),
       items: sessionItems,
     },
-    files: { key: "files", label: t("workbenchSearch.files"), items: fileItems },
+    files: { id: "files", label: t("workbenchSearch.files"), items: fileItems },
     notice: (
       <div {...stylex.props(styles.notice, type.uiXs)}>
         {!workspaceId && term && <div id={descriptionId}>{t("workbenchSearch.noWorkspace")}</div>}

@@ -144,10 +144,16 @@ const styles = stylex.create({
     },
   },
   dialogFull: { "@layer components": { "--dialog-scale": 1 } },
+  // WebKit can displace a scrolling list when its dialog moves during entry.
   dialogTop: {
     "@layer components": {
-      "--dialog-offset": "-0.25rem",
-      transformOrigin: "center top",
+      animationName: {
+        default: fadeIn,
+        ":is([data-ending-style])": fadeOut,
+        ':is([data-motion="off"], [data-motion="off"] *, [data-reduce-motion="true"], [data-reduce-motion="true"] *)':
+          "none",
+        "@media (prefers-reduced-motion: reduce)": "none",
+      },
     },
   },
   dialogBottom: { "@layer components": { transformOrigin: "center bottom" } },
