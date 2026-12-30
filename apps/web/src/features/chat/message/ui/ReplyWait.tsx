@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { useMessageUnderWay } from "@/features/agent/public/input";
-import { ThinkingLine } from "@/features/chat/public/tools/rendering";
+import { ThinkingLine } from "@/features/chat/tools/ui/ThinkingLine";
 
 interface WaitProps {
   /** Whether it waits for a Run that is still to start. */
