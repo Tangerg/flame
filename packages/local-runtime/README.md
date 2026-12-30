@@ -15,6 +15,9 @@ Use `disttest.TempDirectory(t)` for a disposable Runtime home or runner director
 It keeps Unix socket paths short and removes read-only plugin contents at cleanup.
 Use `disttest.OpenExistingSQLite` to inspect a database or inject a write failure
 while its owner is running. The suite must register the `sqlite` driver.
+When a test registers a SQLite function, start it with
+`if !disttest.RunSQLiteFixture(t, timeout) { return }` so the function
+cannot affect the next test in the same binary.
 
 `webassets` owns delivery of a built Web distribution for Runtime HTTP and the
 native embedded filesystem. The build policy names every public artifact and

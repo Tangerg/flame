@@ -10,6 +10,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
@@ -67,7 +68,7 @@ func TestStopDuringCallAdmission(t *testing.T) {
 		}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			if !runSQLiteFixture(t) {
+			if !disttest.RunSQLiteFixture(t, lifecycleWaitBudget(t)) {
 				return
 			}
 			home, work := t.TempDir(), t.TempDir()
@@ -217,7 +218,7 @@ func TestLaterStopOfARunningRootJoinsTheFirst(t *testing.T) {
 }
 
 func TestRootCancellationWaitsForAPauseThatIsStillSettling(t *testing.T) {
-	if !runSQLiteFixture(t) {
+	if !disttest.RunSQLiteFixture(t, lifecycleWaitBudget(t)) {
 		return
 	}
 	home := t.TempDir()
@@ -251,7 +252,7 @@ func TestRootCancellationWaitsForAPauseThatIsStillSettling(t *testing.T) {
 }
 
 func TestRootCancellationStopsTheRunItsAnswerIsResuming(t *testing.T) {
-	if !runSQLiteFixture(t) {
+	if !disttest.RunSQLiteFixture(t, lifecycleWaitBudget(t)) {
 		return
 	}
 	home := t.TempDir()
@@ -304,7 +305,7 @@ func TestRootCancellationStopsTheRunItsAnswerIsResuming(t *testing.T) {
 }
 
 func TestRefusedTerminalWriteKeepsTheStopInForce(t *testing.T) {
-	if !runSQLiteFixture(t) {
+	if !disttest.RunSQLiteFixture(t, lifecycleWaitBudget(t)) {
 		return
 	}
 	refusal := registerRunEndRefusal(t)
@@ -331,7 +332,7 @@ func TestRefusedTerminalWriteKeepsTheStopInForce(t *testing.T) {
 }
 
 func TestRefusedRootCancellationCannotOverwriteANewerWriter(t *testing.T) {
-	if !runSQLiteFixture(t) {
+	if !disttest.RunSQLiteFixture(t, lifecycleWaitBudget(t)) {
 		return
 	}
 	refusal := registerRunEndRefusal(t)

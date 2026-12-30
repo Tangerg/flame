@@ -39,6 +39,8 @@ Keep Cobra, Viper and Oolong at their delivery or adapter edges.
    queue as the original prompt, with its files and launch overrides. Each
    Start records the target and command for that attempt. Returning to the
    draft or editing the prompt gives the author the original paths again.
+   Writes commit in order. The terminal can still read the last committed
+   state while a draft saves. A successful write publishes all changes together.
 3. [Journal](internal/application/journal) records every other command before it
    is sent, and only until its end is known.
 4. [Delivery](internal/application/mutation/delivery.go) is the one way to send

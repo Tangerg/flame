@@ -11,6 +11,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
@@ -94,7 +95,7 @@ func startWaitingChild(t *testing.T, ctx context.Context, api *protocolFixture, 
 }
 
 func TestCommittedChildStopSurvivesThePreparationDeadline(t *testing.T) {
-	if !runSQLiteFixture(t) {
+	if !disttest.RunSQLiteFixture(t, lifecycleWaitBudget(t)) {
 		return
 	}
 	home := t.TempDir()

@@ -5,6 +5,7 @@ import (
 	json "encoding/json/v2"
 	"testing"
 
+	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
@@ -97,7 +98,7 @@ func TestWaitingGrandchildKeepsItsOwnerAcrossRestart(t *testing.T) {
 }
 
 func TestExecutionLogFailureSettlesTheWholeTree(t *testing.T) {
-	if !runSQLiteFixture(t) {
+	if !disttest.RunSQLiteFixture(t, lifecycleWaitBudget(t)) {
 		return
 	}
 	refusal := registerRunEndRefusal(t)

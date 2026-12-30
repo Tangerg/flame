@@ -2,6 +2,7 @@ package runtimefixture
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"path/filepath"
 	"testing"
@@ -9,9 +10,8 @@ import (
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 )
 
-// RefuseWorkbenchWrites rejects the given SQLite trigger events until the
-// returned function releases them together.
-func RefuseWorkbenchWrites(t testing.TB, ctx context.Context, directory string, events ...string) func() {
+// WorkbenchDatabase joins the terminal's open database to control a write.
+func WorkbenchDatabase(t testing.TB, directory string) *sql.DB {
 	t.Helper()
 	found, err := filepath.Glob(filepath.Join(directory, "targets", "*", "*", "terminal", "state.db"))
 	if err != nil || len(found) != 1 {
@@ -26,6 +26,14 @@ func RefuseWorkbenchWrites(t testing.TB, ctx context.Context, directory string, 
 			t.Error(err)
 		}
 	})
+	return db
+}
+
+// RefuseWorkbenchWrites rejects the given SQLite trigger events until the
+// returned function releases them together.
+func RefuseWorkbenchWrites(t testing.TB, ctx context.Context, directory string, events ...string) func() {
+	t.Helper()
+	db := WorkbenchDatabase(t, directory)
 	apply := func(statements string) {
 		t.Helper()
 		if _, err := db.ExecContext(ctx, "BEGIN IMMEDIATE;"+statements+"COMMIT;"); err != nil {
