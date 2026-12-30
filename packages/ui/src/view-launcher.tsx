@@ -24,7 +24,9 @@ const styles = stylex.create({
     gridTemplateColumns: "minmax(0, 1fr)",
     gap: space.s0_5,
     gridRowStart: 2,
-    width: "min(100%, calc(var(--spacing) * 72))",
+    // As wide as the longest row, for the rows start at the left.
+    width: "max-content",
+    maxWidth: "100%",
     animationName: appear,
     animationDuration: motion.med,
     animationTimingFunction: motion.easeState,
