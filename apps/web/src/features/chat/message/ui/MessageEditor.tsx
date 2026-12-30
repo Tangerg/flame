@@ -27,15 +27,11 @@ import { KEEPS_LINES } from "@/ui/atoms/use-step-resize";
 
 const styles = stylex.create({
   form: {
-    "--composer-editor-start": space.s4,
-    "--composer-editor-end": space.s4,
-    "--composer-editor-min-height": "1lh",
-    "--composer-editor-max-height": "min(20lh, 50dvh)",
-    "--draft-travel": "0px",
     display: "flex",
     flexDirection: "column",
     lineHeight: "var(--leading-prose)",
   },
+  text: { minHeight: "1lh", maxHeight: "min(20lh, 50dvh)" },
   warning: { marginBlockStart: space.s2 },
   footer: {
     display: "flex",
@@ -148,6 +144,7 @@ export function MessageEditor({
           }}
           onAddImages={onAddImages}
           acceptsImages={acceptsImages}
+          styles={styles.text}
         />
       </div>
       <div role="status" id={warningId}>

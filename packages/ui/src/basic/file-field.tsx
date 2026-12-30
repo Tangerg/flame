@@ -1,7 +1,7 @@
 import { Field as BaseField } from "@base-ui/react/field";
 import { Upload } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
-import { useId, useRef, type ComponentPropsWithRef } from "react";
+import { use, useId, useRef, type ComponentPropsWithRef } from "react";
 import { clsx } from "clsx";
 import { ButtonPrimitive } from "./button-primitive";
 import { formatBytes } from "../byte-size";
@@ -9,17 +9,17 @@ import { CloseButton } from "./close-button";
 import { FileIcon } from "./file-icon";
 import { Icon } from "./font-scale";
 import type { ControlProps } from "./retained-focus";
-import { selectVariants, type SelectVariants } from "./select.styles";
-import { useFieldVariant } from "../surface-context";
-import { color, type } from "../tokens.stylex";
+import { selectClasses } from "./select.styles";
+import { SurfaceContext } from "../surface-context";
+import { color, space, type } from "../tokens.stylex";
 
 const styles = stylex.create({
   root: { position: "relative", minWidth: 0 },
   trigger: {
     width: "100%",
-    paddingInlineEnd: "0.75rem",
+    paddingInlineEnd: space.s3,
   },
-  clearable: { paddingInlineEnd: "2.125rem" },
+  clearable: { paddingInlineEnd: space.s8 },
   glyph: { flexShrink: 0, color: color.muted },
   size: {
     flexShrink: 0,
@@ -27,21 +27,19 @@ const styles = stylex.create({
     fontVariantNumeric: "tabular-nums",
   },
   clear: {
-    "--close-button-size": "1.25rem",
     position: "absolute",
     insetBlock: 0,
-    insetInlineEnd: "0.375rem",
+    insetInlineEnd: space.s1_5,
+    width: space.s5,
+    height: space.s5,
     marginBlock: "auto",
   },
 });
 
-export interface FileFieldProps
-  extends
-    Omit<
-      ComponentPropsWithRef<"button">,
-      "children" | "defaultValue" | "onChange" | "type" | "value"
-    >,
-    SelectVariants {
+export interface FileFieldProps extends Omit<
+  ComponentPropsWithRef<"button">,
+  "children" | "defaultValue" | "onChange" | "type" | "value"
+> {
   value: File | undefined;
   /** Receives nothing once the user takes the file out. */
   onValueChange(file: File | undefined): void;
@@ -66,10 +64,9 @@ export function FileField({
   placeholder,
   style,
   value,
-  variant,
   ...props
 }: FileFieldProps) {
-  const slots = selectVariants({ variant: useFieldVariant(variant) });
+  const raised = use(SurfaceContext);
   const root = useRef<HTMLDivElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const valueId = useId();
@@ -102,7 +99,8 @@ export function FileField({
               if (!event.defaultPrevented) picker.current?.click();
             }}
             className={clsx(
-              slots.trigger({
+              selectClasses.trigger({
+                raised,
                 disabled: state.disabled,
                 invalid: state.valid === false,
               }),
@@ -114,7 +112,7 @@ export function FileField({
             ) : (
               <Icon glyph={Upload} size="sm" {...stylex.props(styles.glyph)} />
             )}
-            <span id={valueId} className={slots.value(!value, "file")}>
+            <span id={valueId} className={selectClasses.value(!value, "file")}>
               {value?.name ?? placeholder}
             </span>
             {value && (

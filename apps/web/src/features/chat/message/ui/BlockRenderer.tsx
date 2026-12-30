@@ -1,5 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { face, leading, space, type } from "@flame/ui/tokens.stylex";
+import { themeTransition } from "@flame/ui";
 import { AnimatePresence, motion } from "motion/react";
 import {
   type ComponentProps,
@@ -8,7 +9,6 @@ import {
   type SyntheticEvent,
   use,
 } from "react";
-import { stepEnter } from "@/lib/motion";
 import { type ContentBlock } from "@/features/agent/public/contentBlock";
 import { submittedInteraction } from "@/features/agent/public/interactionInput";
 import { messageRowKey, type Message, type ToolCall } from "@/features/agent/public/sessionView";
@@ -68,8 +68,11 @@ const styles = stylex.create({
   },
 });
 
+// The transcript fades at its edge. A row that moves without a layer of its own fades with it.
+const arrive = { initial: { top: 4 }, animate: { top: 0 }, transition: themeTransition.slow };
+
 // Between two steps the model is at it for a moment only, most of the time.
-const PAUSE_SECONDS = 0.6;
+const PAUSE = "0.6s";
 
 function renderToolBlock(
   tool: ToolCall | undefined,
@@ -382,7 +385,7 @@ export function renderMessageBlocks(
     const element = (
       <motion.div
         key={renderUnitKey(rowKey, unit)}
-        {...(isWritten ? {} : stepEnter)}
+        {...(isWritten ? {} : arrive)}
         onFocusCapture={visit}
         onPointerDownCapture={visit}
         className={
@@ -421,7 +424,7 @@ export function renderMessageBlocks(
     rendered.push({
       element: (
         <div key="next" {...stylex.props(last ? seamStep[SEAM[unitVoice(last)].process] : room)}>
-          <ThinkingLine since={restingSince} delay={last ? PAUSE_SECONDS : 0} />
+          <ThinkingLine since={restingSince} delay={last ? PAUSE : "0s"} />
         </div>
       ),
       output: false,

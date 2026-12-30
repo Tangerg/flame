@@ -33,7 +33,8 @@ import {
   surface,
   type,
 } from "../tokens.stylex";
-import { Tooltip, type TooltipActions, useClampedText } from "./tooltip";
+import { useClampedText } from "./text-clipping";
+import { Tooltip, type TooltipActions } from "./tooltip";
 import { vocab } from "../vocabulary";
 
 const rowStyles = stylex.create({
@@ -293,10 +294,7 @@ function RowLabel({
           {plain ? <ArrivingText>{children}</ArrivingText> : children}
         </span>{" "}
         {note || trailing ? (
-          <span
-            data-reveal={hasAction ? "rest" : undefined}
-            {...stylex.props(rowStyles.trailing, hasAction && AT_REST)}
-          >
+          <span {...stylex.props(rowStyles.trailing, hasAction && AT_REST)}>
             {note && (
               <span
                 dir="rtl"
@@ -451,19 +449,13 @@ export function NavRow({
   return (
     <div {...stylex.props(rowStyles.host, actionVisibility.host)}>
       {toggle && (
-        <span
-          data-reveal="hover"
-          {...stylex.props(rowStyles.leadingActionSlot, ON_APPROACH)}
-        >
+        <span {...stylex.props(rowStyles.leadingActionSlot, ON_APPROACH)}>
           <NavToggleButton toggle={toggle} />
         </span>
       )}
       {row}
       {action && (
-        <span
-          data-reveal="hover"
-          {...stylex.props(rowStyles.actionSlot, navControls.slot, ON_APPROACH)}
-        >
+        <span {...stylex.props(rowStyles.actionSlot, ON_APPROACH)}>
           {isValidElement(action) ? (
             action
           ) : (

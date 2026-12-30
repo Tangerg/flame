@@ -1,10 +1,17 @@
-import { Alert as AlertGlyph } from "@flame/icons/react";
-import { handoffFocus, Alert, Icon, Button } from "@flame/ui";
+import { Notice } from "@flame/ui";
+import { color, font, fontSize, space } from "@flame/ui/tokens.stylex";
+import * as stylex from "@stylexjs/stylex";
+import { type ErrorInfo, type ReactNode, Component } from "react";
 import { Trans, useT } from "@/lib/i18n/index";
-import { type ErrorInfo, type ReactNode, Component, useRef } from "react";
 import { FailureDetails } from "@/ui/index";
 import { failureDiagnostics } from "@/lib/diagnostics";
 import { reportPluginError } from "@/extensions/errors";
+
+const styles = stylex.create({
+  failure: { display: "flex", flexDirection: "column", gap: space.s1 },
+  reason: { color: color.muted, fontFamily: font.mono, fontSize: fontSize.code },
+});
+
 interface Props {
   plugin: string;
   label?: string;
@@ -56,35 +63,17 @@ function PluginFailure({
   onRetry: () => void;
 }) {
   const t = useT();
-  const root = useRef<HTMLDivElement>(null);
-  const retry = () => {
-    const retiring = root.current;
-    if (retiring) {
-      handoffFocus(retiring, retiring.parentElement?.closest<HTMLElement>("[tabindex]"));
-    }
-    onRetry();
-  };
   return (
-    <Alert ref={root} status="danger">
-      <Alert.Indicator>
-        <Icon glyph={AlertGlyph} size="md" />
-      </Alert.Indicator>
-      <Alert.Content>
-        <Alert.Description>
-          <div className="plugin-boundary-error">
-            <Trans
-              i18nKey="plugins.renderFailed"
-              values={{ plugin: label }}
-              components={{ strong: <strong /> }}
-            />
-            <code>{error.message}</code>
-            <FailureDetails diagnostics={failureDiagnostics(`plugin ${plugin}`, error)} />
-          </div>
-        </Alert.Description>
-      </Alert.Content>
-      <Button size="sm" variant="tertiary" onClick={retry}>
-        {t("common.retry")}
-      </Button>
-    </Alert>
+    <Notice status="danger" action={{ label: t("common.retry"), onClick: onRetry }}>
+      <div {...stylex.props(styles.failure)}>
+        <Trans
+          i18nKey="plugins.renderFailed"
+          values={{ plugin: label }}
+          components={{ strong: <strong /> }}
+        />
+        <code {...stylex.props(styles.reason)}>{error.message}</code>
+        <FailureDetails diagnostics={failureDiagnostics(`plugin ${plugin}`, error)} />
+      </div>
+    </Notice>
   );
 }

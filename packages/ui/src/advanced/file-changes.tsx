@@ -1,9 +1,11 @@
 import { PanelRight } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
 import { useState, type ReactNode, type RefCallback } from "react";
+import { controlStyles } from "../control.styles";
 import { Button } from "../basic/button";
 import { ButtonPrimitive } from "../basic/button-primitive";
 import { CARD_SURFACE } from "../control-surface";
+import { SurfaceContext } from "../surface-context";
 import { DiffFileTooltip } from "./diff-files";
 import { DiffStat } from "../basic/diff-stat";
 import { Disclosure } from "../basic/disclosure";
@@ -122,7 +124,9 @@ function ChangeRow({
               ref={ref}
               render={<ButtonPrimitive />}
               type="button"
-              className={stylex.props(fileRow.cover).className}
+              className={
+                stylex.props(fileRow.cover, controlStyles.cover).className
+              }
             >
               <FileTitle file={file} />
             </Disclosure.Trigger>
@@ -178,57 +182,59 @@ export function FileChanges({
     </ul>
   );
   return (
-    <div
-      data-slot="file-changes"
-      {...stylex.props(CARD_SURFACE.face, styles.card, type.uiMd)}
-    >
-      {files.length > 1 && (
-        <div {...stylex.props(styles.head)}>
-          <Tag {...stylex.props(styles.title)}>{title}</Tag>
-          {totals && <DiffStat {...totals} styles={type.uiSm} />}
-          {review && (
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={review.pending}
-              className={
-                stylex.props(styles.review, review.pending && styles.pending)
-                  .className
-              }
-              onClick={({ currentTarget }) => review.onOpen(currentTarget)}
-            >
-              {review.label}
-            </Button>
-          )}
-        </div>
-      )}
-      {list(remaining > 1 ? files.slice(0, SHOWN) : files)}
-      {remaining > 1 && (
-        <Disclosure open={expanded} onOpenChange={setExpanded}>
-          <Disclosure.Content>{list(files.slice(SHOWN))}</Disclosure.Content>
-          {(!expanded || lessLabel) && (
-            <Disclosure.Heading>
-              <Disclosure.Trigger
-                render={<ButtonPrimitive />}
-                data-focus-inset=""
+    <SurfaceContext value>
+      <div
+        data-slot="file-changes"
+        {...stylex.props(CARD_SURFACE.face, styles.card, type.uiMd)}
+      >
+        {files.length > 1 && (
+          <div {...stylex.props(styles.head)}>
+            <Tag {...stylex.props(styles.title)}>{title}</Tag>
+            {totals && <DiffStat {...totals} styles={type.uiSm} />}
+            {review && (
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={review.pending}
                 className={
-                  stylex.props(
-                    fileRow.row,
-                    fileRow.action,
-                    type.uiMd,
-                    vocab.muted,
-                  ).className
+                  stylex.props(styles.review, review.pending && styles.pending)
+                    .className
                 }
+                onClick={({ currentTarget }) => review.onOpen(currentTarget)}
               >
-                <Disclosure.Indicator
-                  className={stylex.props(styles.caret).className}
-                />
-                {expanded ? lessLabel : moreLabel(remaining)}
-              </Disclosure.Trigger>
-            </Disclosure.Heading>
-          )}
-        </Disclosure>
-      )}
-    </div>
+                {review.label}
+              </Button>
+            )}
+          </div>
+        )}
+        {list(remaining > 1 ? files.slice(0, SHOWN) : files)}
+        {remaining > 1 && (
+          <Disclosure open={expanded} onOpenChange={setExpanded}>
+            <Disclosure.Content>{list(files.slice(SHOWN))}</Disclosure.Content>
+            {(!expanded || lessLabel) && (
+              <Disclosure.Heading>
+                <Disclosure.Trigger
+                  render={<ButtonPrimitive />}
+                  data-focus-inset=""
+                  className={
+                    stylex.props(
+                      fileRow.row,
+                      fileRow.action,
+                      type.uiMd,
+                      vocab.muted,
+                    ).className
+                  }
+                >
+                  <Disclosure.Indicator
+                    className={stylex.props(styles.caret).className}
+                  />
+                  {expanded ? lessLabel : moreLabel(remaining)}
+                </Disclosure.Trigger>
+              </Disclosure.Heading>
+            )}
+          </Disclosure>
+        )}
+      </div>
+    </SurfaceContext>
   );
 }

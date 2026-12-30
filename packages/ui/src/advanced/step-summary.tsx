@@ -6,13 +6,13 @@ import { Icon } from "../basic/font-scale";
 import { Popover } from "../basic/popover";
 import { ReadingBlock } from "../basic/reading-block";
 import { Steps, type StepsProps } from "./steps";
-import { color, leading, space, type, weight } from "../tokens.stylex";
+import { color, layout, leading, space, type, weight } from "../tokens.stylex";
 
 const styles = stylex.create({
   summary: { minWidth: 0, padding: space.s1 },
   trigger: {
-    minInlineSize: 0,
-    minHeight: "max(2rem, var(--control-target-min))",
+    width: "100%",
+    minHeight: layout.controlHeight,
     paddingInline: space.s2,
     justifyContent: "flex-start",
     gap: space.s2,
@@ -74,7 +74,6 @@ export function StepSummary({ items, labels, onOpenChange }: StepSummaryProps) {
       <Popover onOpenChange={onOpenChange}>
         <Button
           variant="ghost"
-          fullWidth
           size="sm"
           aria-label={description ? `${description} — ${progress}` : progress}
           {...stylex.props(styles.trigger)}

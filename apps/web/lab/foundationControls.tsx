@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { Bell } from "@flame/icons/react";
 import {
   Badge,
   Button,
+  Card,
   Checkbox,
   CommitField,
   Dropdown,
@@ -34,7 +35,6 @@ import {
 import type { LabExampleProps } from "./story";
 
 const CONTROL_STATES = [views.editable, views.disabled, views.pending] as const;
-const FIELD_VARIANTS = ["primary", "secondary"] as const;
 const FOLDERS = ["orbit-notes", "orbit-notes/tasks/tidy", "design tokens"].map((path) => ({
   value: `/Users/ada/Projects/${path}`,
 }));
@@ -170,11 +170,20 @@ export function IconOnlyButtonExample({ variant, locale, observe }: LabExamplePr
 }
 
 function UnreadBadge({ count }: { count: number }) {
-  if (count === 0) return null;
+  return count > 0 && <Badge>{count}</Badge>;
+}
+
+/** A field takes its face from what it stands on. */
+function OnPageAndCard({
+  locale,
+  field,
+}: Pick<LabExampleProps, "locale"> & { field(label: string): ReactNode }) {
+  const copy = foundationMessages[locale];
   return (
-    <Badge color="accent" variant="primary" size="sm" placement="top-right">
-      {count}
-    </Badge>
+    <div {...stylex.props(styles.stack)}>
+      {field(copy.onPage)}
+      <Card>{field(copy.onCard)}</Card>
+    </div>
   );
 }
 
@@ -206,17 +215,14 @@ export function InputExample({ variant, locale, observe }: LabExampleProps) {
     );
   }
   return (
-    <div {...stylex.props(styles.stack)}>
-      {FIELD_VARIANTS.map((appearance) => (
-        <FormField key={appearance} label={appearance}>
-          <Input
-            variant={appearance}
-            value={value}
-            onChange={(event) => change(event.target.value)}
-          />
+    <OnPageAndCard
+      locale={locale}
+      field={(label) => (
+        <FormField label={label}>
+          <Input value={value} onChange={(event) => change(event.target.value)} />
         </FormField>
-      ))}
-    </div>
+      )}
+    />
   );
 }
 
@@ -259,18 +265,14 @@ export function TextAreaExample({ variant, locale, observe }: LabExampleProps) {
     );
   }
   return (
-    <div {...stylex.props(styles.stack)}>
-      {FIELD_VARIANTS.map((appearance) => (
-        <FormField key={appearance} label={appearance}>
-          <TextArea
-            variant={appearance}
-            rows={2}
-            value={value}
-            onChange={(event) => change(event.target.value)}
-          />
+    <OnPageAndCard
+      locale={locale}
+      field={(label) => (
+        <FormField label={label}>
+          <TextArea rows={2} value={value} onChange={(event) => change(event.target.value)} />
         </FormField>
-      ))}
-    </div>
+      )}
+    />
   );
 }
 
@@ -548,21 +550,19 @@ export function SelectExample({ variant, locale, observe }: LabExampleProps) {
   };
   if (variant === views.styles.id) {
     return (
-      <div {...stylex.props(styles.stack)}>
-        {FIELD_VARIANTS.map((appearance) => (
-          <div key={appearance} {...stylex.props(styles.pair)}>
-            <span {...stylex.props(styles.label)}>{appearance}</span>
+      <OnPageAndCard
+        locale={locale}
+        field={(label) => (
+          <FormField label={label}>
             <Select
-              aria-label={`${copy.status} · ${appearance}`}
               placeholder={copy.status}
-              variant={appearance}
               value={value}
               onValueChange={change}
               options={options}
             />
-          </div>
-        ))}
-      </div>
+          </FormField>
+        )}
+      />
     );
   }
   if (variant === views.searched.id) {

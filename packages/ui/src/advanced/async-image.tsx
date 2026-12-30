@@ -4,7 +4,7 @@ import { Disclosure } from "../basic/disclosure";
 import { EvidenceImage, type EvidenceImageLabels } from "./evidence-image";
 import type { PixelSize } from "./image-dimensions";
 import { ImageNotice } from "../basic/image-notice";
-import { Notice } from "./notice";
+import { Notice } from "../basic/notice";
 import { RecordBody, RecordGroup } from "../basic/records";
 import { Skeleton, SkeletonGroup } from "../basic/skeleton";
 

@@ -439,7 +439,6 @@ export function CellJumpExample({ locale, observe }: LabExampleProps) {
             buttons.current[index] = node;
           }}
           variant={value === cell ? "tertiary" : "ghost"}
-          fullWidth
           aria-current={value === cell ? "location" : undefined}
           onClick={() => select(cell)}
         >

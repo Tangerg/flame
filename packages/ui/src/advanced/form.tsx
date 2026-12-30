@@ -10,12 +10,12 @@ import {
 } from "react";
 import { clsx } from "clsx";
 import { CARD_SURFACE } from "../control-surface";
-import { descriptionVariants } from "../description.styles";
+import { controlStyles } from "../control.styles";
 import { Field } from "../basic/field";
-import { fieldErrorVariants } from "./field-error.styles";
 import { refusedControl, submitFromAnywhere } from "../form-attempt";
 import { Metadata } from "../basic/metadata";
 import { useSharedRef } from "../shared-ref";
+import { SurfaceContext } from "../surface-context";
 import { Slider } from "../basic/slider";
 import { Switch, type SwitchProps } from "../basic/switch";
 import { Input } from "../basic/text-field";
@@ -25,6 +25,8 @@ import { color, layout, space, type, weight } from "../tokens.stylex";
 const singleLineHeading =
   ':is([data-slot="form-field"]:not(:has(textarea)) > *)';
 const textAreaHeading = ':is([data-slot="form-field"]:has(textarea) > *)';
+// Labels in a row share their lines, so one that wraps moves the controls beside it too.
+const inRow = ':is([data-slot="form-row"] > *)';
 
 const styles = stylex.create({
   actions: {
@@ -36,8 +38,11 @@ const styles = stylex.create({
   },
   field: {
     display: "grid",
+    gridRow: { default: null, [inRow]: "span 2" },
     gridTemplateColumns: "minmax(0,1fr)",
+    gridTemplateRows: { default: null, [inRow]: "subgrid" },
     alignContent: "start",
+    alignSelf: { default: null, [inRow]: "stretch" },
     gap: layout.labelGap,
     minWidth: 0,
   },
@@ -102,7 +107,8 @@ const styles = stylex.create({
   },
   rangeEnd: { color: color.muted, maxWidth: "25%", flexShrink: 0 },
   // Starts under the label, not under the control's own padding.
-  fieldMessage: { margin: 0, padding: 0 },
+  fieldMessage: { margin: 0 },
+  fieldError: { color: color.dangerSoftForeground },
   form: {
     display: "grid",
     gridTemplateColumns: "minmax(0,1fr)",
@@ -342,14 +348,16 @@ export function RecordForm({
     styles.recordForm,
   );
   return (
-    <section
-      {...props}
-      ref={ref}
-      {...styled}
-      className={clsx(styled.className, className)}
-    >
-      {children}
-    </section>
+    <SurfaceContext value>
+      <section
+        {...props}
+        ref={ref}
+        {...styled}
+        className={clsx(styled.className, className)}
+      >
+        {children}
+      </section>
+    </SurfaceContext>
   );
 }
 
@@ -361,24 +369,20 @@ interface FieldMessages {
   errorRef?: Ref<HTMLDivElement>;
 }
 
-const hintProps = () => {
-  const styled = stylex.props(styles.fieldMessage);
-  return {
-    ...styled,
-    "data-slot": "description",
-    className: clsx(descriptionVariants(), styled.className),
-  };
-};
+const hintProps = () => ({
+  "data-slot": "description",
+  ...stylex.props(controlStyles.description, styles.fieldMessage),
+});
 
-const errorProps = () => {
-  const styled = stylex.props(styles.fieldMessage);
-  return {
-    ...styled,
-    "data-slot": "field-error",
-    role: "alert",
-    className: clsx(fieldErrorVariants(), styled.className),
-  };
-};
+const errorProps = () => ({
+  "data-slot": "field-error",
+  role: "alert",
+  ...stylex.props(
+    controlStyles.description,
+    styles.fieldMessage,
+    styles.fieldError,
+  ),
+});
 
 type FormFieldProps = FieldMessages & { children: ReactNode } & (
     | {

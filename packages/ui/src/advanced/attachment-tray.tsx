@@ -13,7 +13,7 @@ import {
 } from "./image-preview";
 import type { ImageSource } from "../image-view";
 import { ScrollShadow } from "../basic/scroll-shadow";
-import { selectionTransition } from "../selection-motion";
+import { themeTransition } from "../theme-motion";
 import { Spinner } from "../basic/spinner";
 import {
   color,
@@ -52,7 +52,6 @@ const styles = stylex.create({
   },
   scroll: {
     maxHeight: "calc(var(--spacing) * 44)",
-    overflowY: "auto",
     overscrollBehavior: "contain",
     marginBlockStart: "calc(var(--spacing) * -1)",
     marginInline: "calc(var(--spacing) * -1)",
@@ -76,7 +75,7 @@ const styles = stylex.create({
     inlineSize: space.s14,
     blockSize: space.s14,
     maxInlineSize: "100%",
-    borderRadius: `var(--composer-attachment-radius, ${radius.sm})`,
+    borderRadius: radius.sm,
     backgroundColor: surface.surfaceSecondary,
     outline: { "@media (forced-colors: active)": "1px solid CanvasText" },
     "--attachment-opacity": { default: "0", [REVEALED]: "1" },
@@ -136,7 +135,7 @@ function DraftPart({ children }: { children: ReactNode }) {
       initial={{ opacity: 0, scale: 0.92 }}
       animate={{ opacity: 1, scale: 1 }}
       exit={{ opacity: 0, scale: 0.92 }}
-      transition={selectionTransition}
+      transition={themeTransition.med}
     >
       {children}
     </animate.div>
@@ -164,7 +163,7 @@ function PictureTile({
         />
       ) : (
         <span role="img" aria-label={label} {...stylex.props(styles.part)}>
-          <Spinner size="sm" />
+          <Spinner />
         </span>
       )}
       {remove && (

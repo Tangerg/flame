@@ -1,17 +1,17 @@
 import { NumberField as BaseNumberField } from "@base-ui/react/number-field";
 import { Minus, Plus } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
-import type { ComponentPropsWithRef } from "react";
+import { use, type ComponentPropsWithRef } from "react";
 import { composeClassName } from "../class-name";
 import { controlStyles } from "../control.styles";
-import type { InputVariants } from "./field-control.styles";
-import { fieldGroupStyles as field } from "./field-group.styles";
-import { useFieldVariant } from "../surface-context";
+import { fieldGroup, groupInput } from "./field-group.styles";
+import { SurfaceContext } from "../surface-context";
+import { motion, space } from "../tokens.stylex";
 
 const styles = stylex.create({
   input: {
     "@layer components": {
-      paddingInlineEnd: "0.25rem",
+      paddingInlineEnd: space.s1,
       fontVariantNumeric: "tabular-nums",
     },
   },
@@ -20,11 +20,10 @@ const styles = stylex.create({
       display: "inline-flex",
       justifyContent: "center",
       alignItems: "center",
-      height: "calc(100% - 0.5rem)",
+      height: `calc(100% - 2 * ${space.s1})`,
       flexShrink: 0,
-      width: "max(var(--control-target-min, 0px), 1.75rem)",
-      borderWidth: 0,
-      borderRadius: "calc(var(--field-radius) - 0.25rem)",
+      width: `max(var(--control-target-min), ${space.s7})`,
+      borderRadius: `calc(var(--field-radius) - ${space.s1})`,
       color: {
         default: "var(--muted)",
         "@media (hover: hover)": { ":hover": "inherit" },
@@ -36,12 +35,12 @@ const styles = stylex.create({
         },
         ":active": "color-mix(in srgb, currentColor 12%, transparent)",
       },
-      outlineOffset: -2,
-      transition:
-        "background-color 150ms var(--ease-out), color 150ms var(--ease-out)",
+      transitionProperty: "background-color, color",
+      transitionDuration: motion.color,
+      transitionTimingFunction: motion.easeState,
     },
   },
-  last: { "@layer components": { marginInlineEnd: "0.25rem" } },
+  last: { "@layer components": { marginInlineEnd: space.s1 } },
 });
 
 type FieldProps = Pick<
@@ -66,8 +65,7 @@ export interface NumberFieldProps
       ComponentPropsWithRef<typeof BaseNumberField.Input>,
       keyof FieldProps | "defaultValue" | "render" | "value"
     >,
-    FieldProps,
-    Pick<InputVariants, "variant"> {
+    FieldProps {
   value: number | null;
   inputValue?: string;
   onValueChange(value: number | null): void;
@@ -80,9 +78,9 @@ const stepClass =
   ({ disabled }: { disabled: boolean }) =>
     stylex.props(
       styles.step,
+      controlStyles.ringInside,
       last && styles.last,
       disabled && controlStyles.disabled,
-      controlStyles.reduceTransition,
     ).className;
 
 /** `className` and `style` place the whole field; everything else is the input's. */
@@ -104,10 +102,9 @@ export function NumberField({
   step,
   style,
   value,
-  variant,
   ...props
 }: NumberFieldProps) {
-  const fill = useFieldVariant(variant);
+  const raised = use(SurfaceContext);
   return (
     <BaseNumberField.Root
       data-slot="number-field"
@@ -127,11 +124,11 @@ export function NumberField({
       className={composeClassName(
         (state) =>
           stylex.props(
-            field.group,
-            fill === "secondary" && field.secondary,
-            state.valid === false && field.invalidGroup,
-            state.disabled && controlStyles.disabled,
-            controlStyles.reduceTransition,
+            fieldGroup({
+              raised,
+              invalid: state.valid === false,
+              disabled: state.disabled,
+            }),
           ).className,
         className,
       )}
@@ -139,7 +136,7 @@ export function NumberField({
       <BaseNumberField.Input
         {...props}
         {...(inputValue !== undefined && { value: inputValue })}
-        {...stylex.props(field.input, styles.input)}
+        {...stylex.props(groupInput, styles.input)}
       />
       <BaseNumberField.Decrement
         aria-label={decreaseLabel}

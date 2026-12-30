@@ -114,14 +114,9 @@ function shellPlanes(layout: AppLayout, scheme: Scheme, neutral: Scale) {
     : { floor, canvas: floor, drawer: step(neutral, scheme === "light" ? 2 : 1) };
 }
 
-// Islands mark navigation's current row with neutral surface-2 and keep a hovered neighbour
-// below it; classic marks it with the accent selection.
+// Classic marks navigation's current row with the accent selection.
 const NAVIGATION_WASH: Record<AppLayout, Record<string, string>> = {
-  islands: {
-    "wash-nav-hover": "color-mix(in srgb, var(--wash-hover) 50%, transparent)",
-    "wash-nav-current": "var(--default)",
-    "wash-nav-current-hover": "var(--default)",
-  },
+  islands: {},
   classic: {
     "wash-nav-hover": "var(--wash-hover)",
     "wash-nav-current": "var(--wash-selected)",
@@ -212,12 +207,10 @@ export function paletteThemePreview(
     scheme,
     icon: theme.icon ?? SCHEME_ICON[scheme],
     order: theme.order,
-    // Overrides HeroUI's default theme variables, whose derived and status colors keep HeroUI's
-    // formulas, alongside Flame's own shell planes and reading inks.
+    // The library's theme derives every other colour from these.
     tokens: {
       accent: solid,
       "accent-foreground": onSolid,
-      "accent-line": step(accent, 7),
       "accent-strong": step(accent, 12),
 
       background: floor,
@@ -225,16 +218,10 @@ export function paletteThemePreview(
       surface: elevated,
       "surface-secondary": surface,
       "surface-tertiary": sunken,
-      overlay: elevated,
       segment,
-      "segment-foreground": text,
       default: surface2,
-      "default-foreground": text,
-      "field-background": elevated,
-      "field-foreground": text,
       "color-drawer": drawer,
       "color-dock": DOCK_PLANE[preference.layout],
-      "wash-hover": sunken,
       "wash-selected": selectionPaint((SELECTION_MIX.selected * selection) / 100),
       "wash-selected-hover": selectionPaint((SELECTION_MIX.selectedHover * selection) / 100),
       ...NAVIGATION_WASH[preference.layout],

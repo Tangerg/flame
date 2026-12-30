@@ -8,6 +8,7 @@ import {
   type ReactNode,
   type Ref,
 } from "react";
+import { controlStyles } from "../control.styles";
 import { ButtonPrimitive } from "../basic/button-primitive";
 import { caretToEnd, useFocusExit } from "../focus";
 import { Icon } from "../basic/font-scale";
@@ -107,13 +108,6 @@ const styles = stylex.create({
     minWidth: 0,
     overflowWrap: "anywhere",
     cursor: "pointer",
-    outline: {
-      default: null,
-      ":focus-visible": {
-        default: "none",
-        "@media (forced-colors: active)": "var(--focus-ring)",
-      },
-    },
   },
   editable: { cursor: "text" },
   deleted: { textDecoration: "line-through", color: color.foregroundSoft },
@@ -140,13 +134,6 @@ const styles = stylex.create({
   editor: {
     minHeight: "1lh",
     width: "100%",
-    padding: 0,
-    borderWidth: 0,
-    resize: "none",
-    boxShadow: "none",
-    backgroundColor: "transparent",
-    color: "inherit",
-    borderRadius: radius.xs,
   },
 });
 
@@ -188,6 +175,7 @@ function Entry({
   }
   return (
     <TextArea
+      face="bare"
       rows={1}
       ref={caretToEnd}
       autoFocus
@@ -343,6 +331,7 @@ export function BlockEditor({
                 onKeyDown={(event) => navigate(event, index)}
                 {...stylex.props(
                   styles.trigger,
+                  controlStyles.ringless,
                   editable && styles.editable,
                   deleted && styles.deleted,
                 )}

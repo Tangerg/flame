@@ -1,4 +1,3 @@
-import type { Scheme } from "@/lib/appearance";
 import type { VisualClient } from "./client";
 import { queryClient } from "@/lib/queryClient";
 import { type FlameClient, RpcConnectionError, type SessionCard } from "@flame/runtime-client";
@@ -42,7 +41,6 @@ import {
   sidebarFooter,
   sidebarFolders,
 } from "@/features/sidebar/index";
-import { builtinVisualStyles } from "@/features/theme/visualStyles/index";
 import flameDark from "@/features/theme/themes/flame-dark";
 import flameLight from "@/features/theme/themes/flame-light";
 import { defaultAccents } from "@/features/theme/defaultAccents";
@@ -541,7 +539,6 @@ export async function installVisualShellFixture(
   visual: VisualClient,
   runtimeClient: () => FlameClient,
   sessions: VisualShellSessions,
-  theme: Scheme,
   sidebarOpen: boolean,
   overlay: VisualShellOverlay | null = null,
   longSessionAction = false,
@@ -571,7 +568,6 @@ export async function installVisualShellFixture(
     lastSessionId: "",
   });
   visual.navigation.go({ session: state === "populated" ? ACTIVE_SESSION_ID : "" });
-  visual.theme.store.setState({ theme, visualStyle: "flame" });
   visual.workspace.layout.setState({
     sidebarCollapsed: !sidebarOpen,
     sidebarLayout: null,
@@ -585,7 +581,6 @@ export async function installVisualShellFixture(
     flameLight(visual.theme.access.preference),
     defaultAccents,
     flameDark(visual.theme.access.preference),
-    ...builtinVisualStyles,
     clientEffectPlugin(
       finderTrouble === "unread" || finderTrouble === "outdated"
         ? losingRuntime(runtimeClient(), finderTrouble === "unread" ? 0 : 1)

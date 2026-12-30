@@ -23,7 +23,7 @@ import { isImeKey } from "../keyboard";
 import { StepButton } from "./page-stepper";
 import { ScrollFrame } from "../basic/scroll-frame";
 import { useSharedRef } from "../shared-ref";
-import { SurfaceContext } from "../surface-context";
+import { DetailContext, SurfaceContext } from "../surface-context";
 import {
   color,
   leading,
@@ -396,7 +396,9 @@ export function RequestCard({
                 }
                 {...stylex.props(styles.scroller)}
               >
-                <WholeCodeContext value>{children}</WholeCodeContext>
+                <WholeCodeContext value>
+                  <DetailContext value>{children}</DetailContext>
+                </WholeCodeContext>
               </ScrollFrame>
             )}
             <DecisionBar

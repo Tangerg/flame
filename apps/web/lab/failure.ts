@@ -1,9 +1,9 @@
 import * as stylex from "@stylexjs/stylex";
 import type { CSSProperties } from "react";
 import { color, surface } from "@flame/ui/tokens.stylex";
+import { typeScaleVariables } from "@flame/ui/typography";
 import { defaultAppearance } from "@/features/theme/kit/appearance";
 import { paletteThemeContribution, type PaletteTheme } from "@/features/theme/kit/palette";
-import { uiTypeLadderCssVariables } from "@/features/theme/kit/typeLadder";
 import { addressURL, readAppearance } from "./address";
 
 export const FAILURE_TITLE_ID = "lab-failure-title";
@@ -83,7 +83,7 @@ export function failurePresentation(query: URLSearchParams) {
   if (tokens === undefined) throw new Error("lab failure palette has no color tokens");
   const variables: Record<string, string> = {
     ...Object.fromEntries(Object.entries(tokens).map(([name, value]) => [`--${name}`, value])),
-    ...uiTypeLadderCssVariables(appearance.fontSize),
+    ...typeScaleVariables(appearance.fontSize),
     "--motion-scale": appearance.motion === "off" ? "0" : "1",
   };
   const style: CSSProperties = { ...variables, colorScheme: scheme };

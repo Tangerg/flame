@@ -4,7 +4,8 @@ import { Fragment, useRef, type Ref } from "react";
 import { splitPath } from "./file-name";
 import { useSharedRef } from "../shared-ref";
 import { color } from "../tokens.stylex";
-import { Tooltip, useClampedText } from "./tooltip";
+import { useClampedText } from "./text-clipping";
+import { Tooltip } from "./tooltip";
 import { vocab } from "../vocabulary";
 
 const styles = stylex.create({

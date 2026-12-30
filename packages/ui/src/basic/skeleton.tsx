@@ -1,7 +1,101 @@
-import type { ComponentPropsWithRef, CSSProperties } from "react";
 import * as stylex from "@stylexjs/stylex";
+import type { ComponentPropsWithRef, CSSProperties } from "react";
 import { clsx } from "clsx";
-import { skeleton } from "./skeleton.styles";
+import { layout, motion, radius, space, surface } from "../tokens.stylex";
+
+const sweep = stylex.keyframes({
+  to: { transform: "translateX(calc(var(--sweep-direction) * 200%))" },
+});
+const appear = stylex.keyframes({ from: { opacity: 0 } });
+
+const styles = stylex.create({
+  block: {
+    "@layer components": {
+      "--sweep-direction": { default: 1, ":dir(rtl)": -1 },
+      position: "relative",
+      overflow: "hidden",
+      pointerEvents: "none",
+      borderRadius: radius.step2xs,
+      backgroundColor: `color-mix(in oklab, ${surface.surfaceTertiary} 70%, transparent)`,
+      "::after": {
+        content: '""',
+        position: "absolute",
+        inset: 0,
+        translate: "calc(var(--sweep-direction) * -100%) 0",
+        animationName: sweep,
+        animationDuration: "calc(2s * var(--motion-scale))",
+        animationTimingFunction: "linear",
+        animationIterationCount: "infinite",
+        backgroundImage: `linear-gradient(90deg, transparent, ${surface.surfaceTertiary}, transparent)`,
+      },
+    },
+  },
+
+  // What arrives at once is not announced by a flash of placeholders.
+  group: {
+    position: "relative",
+    animationName: appear,
+    animationDuration: motion.med,
+    animationDelay: "200ms",
+    animationFillMode: "backwards",
+  },
+  form: {
+    display: "grid",
+    gridTemplateColumns: "minmax(0,1fr)",
+    minWidth: 0,
+    maxWidth: "100%",
+  },
+  dialog: { gap: layout.sectionGap },
+  field: {
+    height: layout.labeledFieldHeight,
+    gridTemplateRows: "1fr auto",
+    gap: layout.labelGap,
+  },
+  fieldLabel: {
+    height: "0.625rem",
+    width: "min(45%,8rem)",
+    alignSelf: "center",
+    borderRadius: radius.xs,
+  },
+  control: { height: layout.controlHeight, borderRadius: radius.field },
+  actions: {
+    display: "flex",
+    justifyContent: "flex-end",
+    gap: layout.controlGap,
+  },
+  button: {
+    height: layout.controlHeight,
+    width: "3.75rem",
+    borderRadius: radius.button,
+  },
+  text: {
+    display: "flex",
+    flexDirection: "column",
+    gap: space.s2,
+    width: "32ch",
+    maxWidth: "100%",
+    paddingBlock: space.s1_5,
+  },
+  textLine: { height: "0.65em", borderRadius: radius.xs },
+  list: { display: "flex", flexDirection: "column" },
+  stackedList: { gap: space.s2, paddingBlock: space.s2 },
+  stackedRow: {
+    display: "flex",
+    flexDirection: "column",
+    gap: space.s1_5,
+    paddingBlock: space.s2,
+  },
+  row: {
+    display: "flex",
+    alignItems: "center",
+    gap: "var(--density-row-gap)",
+    height: "max(var(--density-row-height), var(--control-target-min))",
+    paddingInline: space.s2,
+  },
+  icon: { flexShrink: 0, width: 16, height: 16, borderRadius: radius.xs },
+  line: { height: 8, borderRadius: radius.xs },
+  title: { height: 10 },
+});
 
 export type SkeletonProps = ComponentPropsWithRef<"div">;
 
@@ -11,7 +105,7 @@ export function Skeleton({ className, ...props }: SkeletonProps) {
       aria-hidden="true"
       data-slot="skeleton"
       {...props}
-      className={clsx(stylex.props(skeleton.block).className, className)}
+      className={clsx(stylex.props(styles.block).className, className)}
     />
   );
 }
@@ -27,7 +121,7 @@ export function SkeletonGroup({
     <div
       role="status"
       {...props}
-      className={clsx(stylex.props(skeleton.group).className, className)}
+      className={clsx(stylex.props(styles.group).className, className)}
     >
       <span className="sr-only">{label}</span>
       {children}
@@ -49,17 +143,14 @@ export function SkeletonForm({
     <SkeletonGroup
       label={label}
       style={style}
-      {...stylex.props(
-        skeleton.form,
-        dialog ? skeleton.dialog : skeleton.field,
-      )}
+      {...stylex.props(styles.form, dialog ? styles.dialog : styles.field)}
     >
-      {!dialog && <Skeleton {...stylex.props(skeleton.fieldLabel)} />}
-      <Skeleton {...stylex.props(skeleton.control)} />
+      {!dialog && <Skeleton {...stylex.props(styles.fieldLabel)} />}
+      <Skeleton {...stylex.props(styles.control)} />
       {dialog && (
-        <div {...stylex.props(skeleton.actions)}>
-          <Skeleton {...stylex.props(skeleton.button)} />
-          <Skeleton {...stylex.props(skeleton.button)} />
+        <div {...stylex.props(styles.actions)}>
+          <Skeleton {...stylex.props(styles.button)} />
+          <Skeleton {...stylex.props(styles.button)} />
         </div>
       )}
     </SkeletonGroup>
@@ -68,11 +159,11 @@ export function SkeletonForm({
 
 export function SkeletonText({ label }: { label: string }) {
   return (
-    <SkeletonGroup label={label} {...stylex.props(skeleton.text)}>
+    <SkeletonGroup label={label} {...stylex.props(styles.text)}>
       {["100%", "88%", "62%"].map((width) => (
         <Skeleton
           key={width}
-          {...stylex.props(skeleton.textLine)}
+          {...stylex.props(styles.textLine)}
           style={{ width }}
         />
       ))}
@@ -105,25 +196,25 @@ export function SkeletonList({
   return (
     <SkeletonGroup
       label={label}
-      {...stylex.props(skeleton.list, stacked && skeleton.stackedList)}
+      {...stylex.props(styles.list, stacked && styles.stackedList)}
     >
       {Array.from({ length: count }, (_, index) => {
         const { title, detail } = WIDTHS[index % WIDTHS.length]!;
         return (
           <div
             key={index}
-            {...stylex.props(stacked ? skeleton.stackedRow : skeleton.row)}
+            {...stylex.props(stacked ? styles.stackedRow : styles.row)}
           >
             {variant === "compact" && (
-              <Skeleton {...stylex.props(skeleton.icon)} />
+              <Skeleton {...stylex.props(styles.icon)} />
             )}
             <Skeleton
-              {...stylex.props(skeleton.line, stacked && skeleton.title)}
+              {...stylex.props(styles.line, stacked && styles.title)}
               style={{ width: title }}
             />
             {stacked && (
               <Skeleton
-                {...stylex.props(skeleton.line)}
+                {...stylex.props(styles.line)}
                 style={{ width: detail }}
               />
             )}

@@ -13,22 +13,22 @@ import { Button } from "../basic/button";
 import { useContentVisible } from "../content-visibility";
 import { useFocusExit, handoffFocus } from "../focus";
 import { Icon, type IconGlyph } from "../basic/font-scale";
-import type { NoticeCommand } from "./notice";
+import type { NoticeCommand } from "../basic/notice";
 import { useNoticeActionFocus } from "../notice-focus";
 import { ScrollRegion } from "../basic/scroll-region";
-import { selectionDurationMs, useMotionDisabled } from "../selection-motion";
+import { themeTransition } from "../theme-motion";
 import { Spinner } from "../basic/spinner";
-import { color, radius, space, surface, type } from "../tokens.stylex";
+import { color, radius, space, type } from "../tokens.stylex";
 import { vocab } from "../vocabulary";
 
 const styles = stylex.create({
   viewport: {
     flexShrink: 0,
-    maxHeight: "var(--notice-tray-limit, min(40dvh, 16rem))",
     paddingBlock: 0,
     scrollPaddingBlock: space.s0_5,
     overscrollBehavior: "contain",
   },
+  limit: (maxHeight: string) => ({ maxHeight }),
   tray: {
     display: "flex",
     flexDirection: "column",
@@ -37,10 +37,8 @@ const styles = stylex.create({
     overflow: "clip",
     borderTopLeftRadius: radius.card,
     borderTopRightRadius: radius.card,
-    backgroundColor: `var(--notice-tray-background, ${surface.default})`,
+    backgroundColor: "color-mix(in oklab, var(--default) 45%, transparent)",
     color: color.foreground,
-    WebkitBackdropFilter: "var(--notice-tray-backdrop, none)",
-    backdropFilter: "var(--notice-tray-backdrop, none)",
   },
   row: { display: "grid" },
   fold: { minWidth: 0, minHeight: 0, overflow: "clip" },
@@ -71,11 +69,18 @@ const styles = stylex.create({
 
 export interface NoticeTrayProps {
   label: string;
+  /** Beyond it the notices scroll. */
+  maxHeight?: string;
   finalFocus?: RefObject<HTMLElement | null>;
   children: ReactNode;
 }
 
-function Tray({ label, finalFocus, children }: NoticeTrayProps) {
+function Tray({
+  label,
+  maxHeight = "min(40dvh, 16rem)",
+  finalFocus,
+  children,
+}: NoticeTrayProps) {
   const visible = useContentVisible();
   const viewport = useRef<HTMLDivElement>(null);
   const [occupied, setOccupied] = useState(false);
@@ -111,7 +116,7 @@ function Tray({ label, finalFocus, children }: NoticeTrayProps) {
       data-focus-inset=""
       aria-hidden={!occupied || undefined}
       tabIndex={occupied ? 0 : -1}
-      styles={styles.viewport}
+      styles={[styles.viewport, styles.limit(maxHeight)]}
     >
       <div {...stylex.props(styles.tray)}>{children}</div>
     </ScrollRegion>
@@ -127,7 +132,6 @@ interface RowProps {
 /** A row that comes and goes within an `AnimatePresence` of its owner. */
 function Fold({ children, onFocusExit }: Omit<RowProps, "shown">) {
   const present = useIsPresent();
-  const still = useMotionDisabled();
   const retainFocus = useFocusExit((row) => {
     onFocusExit?.();
     handoffFocus(row, row.closest<HTMLElement>('[data-slot="notice-tray"]'));
@@ -140,10 +144,7 @@ function Fold({ children, onFocusExit }: Omit<RowProps, "shown">) {
       initial={{ gridTemplateRows: "0fr" }}
       animate={{ gridTemplateRows: "1fr" }}
       exit={{ gridTemplateRows: "0fr" }}
-      transition={{
-        duration: still ? 0 : selectionDurationMs("med") / 1000,
-        ease: "easeOut",
-      }}
+      transition={themeTransition.med}
       {...stylex.props(styles.row)}
     >
       <div
@@ -203,7 +204,7 @@ function Message({ status, icon = Alert, action, children }: MessageProps) {
     <div data-slot="tray-notice" {...stylex.props(styles.notice)}>
       <span id={id} role="status" {...stylex.props(styles.state, type.uiSm)}>
         {status === "pending" ? (
-          <Spinner color="current" size="sm" />
+          <Spinner size="sm" />
         ) : (
           <Icon
             glyph={icon}

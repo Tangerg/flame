@@ -4,7 +4,8 @@ import { useState, type ReactNode } from "react";
 import { FileDrop } from "./file-drop";
 import { FileField, type FileFieldProps } from "../basic/file-field";
 import { FormField } from "./form";
-import { Notice } from "./notice";
+import { Notice } from "../basic/notice";
+import { SurfaceContext } from "../surface-context";
 import { layout, radius } from "../tokens.stylex";
 import { useFileDrop } from "./use-file-drop";
 
@@ -98,7 +99,11 @@ export function ImportField({
           />
         </FileDrop>
       </FormField>
-      {refusal && <Notice status="warning">{labels[refusal]}</Notice>}
+      {refusal && (
+        <SurfaceContext value>
+          <Notice status="warning">{labels[refusal]}</Notice>
+        </SurfaceContext>
+      )}
     </div>
   );
 }

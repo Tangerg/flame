@@ -1,4 +1,4 @@
 @layer theme, base, components;
 
-@import "./theme.css" layer(theme);
 @import "./document.css";
+@import "./basic/scroll-shadow.css";

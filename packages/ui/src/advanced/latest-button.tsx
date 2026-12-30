@@ -32,9 +32,11 @@ const styles = stylex.create({
     transitionDuration: motion.instant,
   },
   button: {
-    "--button-bg": surface.floating,
+    "--button-bg": surface.overlay,
+    // The text that runs on under it stays clear of its edge.
     boxShadow: {
-      ":not(:focus-visible)": "var(--latest-shadow, var(--surface-shadow))",
+      ":not(:focus-visible)":
+        "var(--surface-shadow), 0 0 6px 3px var(--color-canvas)",
     },
   },
   shown: { pointerEvents: "auto" },

@@ -1,31 +1,41 @@
 import { Toggle as BaseToggle } from "@base-ui/react/toggle";
 import { ToggleGroup as BaseToggleGroup } from "@base-ui/react/toggle-group";
-import { createContext, use, useMemo, type ComponentPropsWithRef } from "react";
+import * as stylex from "@stylexjs/stylex";
+import { createContext, use, type ComponentPropsWithRef } from "react";
 import { composeClassName } from "../class-name";
+import { space } from "../tokens.stylex";
+import { buttonClassName, type ButtonLook } from "./button.styles";
 import { usePressFeedback } from "./press-feedback";
-import {
-  toggleButtonGroupVariants,
-  type ToggleButtonGroupVariants,
-} from "./toggle-button-group.styles";
-import {
-  toggleButtonVariants,
-  type ToggleButtonVariants,
-} from "./toggle-button.styles";
 
-const GroupContext = createContext<Pick<
-  ToggleButtonVariants,
-  "size" | "fullWidth"
-> | null>(null);
+type Size = ButtonLook["size"];
 
-export interface ToggleButtonProps
-  extends ComponentPropsWithRef<typeof BaseToggle>, ToggleButtonVariants {}
+const styles = stylex.create({
+  group: {
+    "@layer components": {
+      display: "inline-flex",
+      flexWrap: "wrap",
+      alignItems: "center",
+      gap: space.s1,
+      maxWidth: "100%",
+    },
+  },
+});
+
+const GroupContext = createContext<{ size: Size } | null>(null);
+
+export interface ToggleButtonProps extends ComponentPropsWithRef<
+  typeof BaseToggle
+> {
+  isIconOnly?: boolean;
+  size?: Size;
+  variant?: "outline" | "ghost";
+}
 
 export function ToggleButton({
   className,
-  fullWidth,
   isIconOnly,
   size,
-  variant,
+  variant = "outline",
   ...props
 }: ToggleButtonProps) {
   const group = use(GroupContext);
@@ -35,26 +45,16 @@ export function ToggleButton({
       data-slot="toggle-button"
       {...props}
       {...press.events}
-      // Base UI's persistent pressed state is HeroUI's selection, independent of a held press.
-      render={(buttonProps, state) => (
-        <button
-          {...buttonProps}
-          data-pressed={undefined}
-          data-selected={state.pressed ? "" : undefined}
-        />
-      )}
       className={composeClassName(
-        (state) =>
-          toggleButtonVariants(
+        ({ disabled, pressed: selected }) =>
+          buttonClassName(
+            { isIconOnly, size: size ?? group?.size, variant },
             {
-              fullWidth,
-              isIconOnly,
-              size: size ?? group?.size,
-              variant,
+              disabled,
+              selected,
+              pressed: press.pressed,
+              crowded: group !== null,
             },
-            state,
-            group,
-            press.pressed,
           ),
         className,
       )}
@@ -62,11 +62,11 @@ export function ToggleButton({
   );
 }
 
-export interface ToggleButtonGroupProps<Value extends string>
-  extends
-    Omit<BaseToggleGroup.Props<Value>, "orientation">,
-    ToggleButtonGroupVariants {
-  size?: ToggleButtonVariants["size"];
+export interface ToggleButtonGroupProps<Value extends string> extends Omit<
+  BaseToggleGroup.Props<Value>,
+  "orientation"
+> {
+  size?: Size;
   /** Keeps one button selected, as a segmented choice does. */
   disallowEmptySelection?: boolean;
 }
@@ -74,19 +74,15 @@ export interface ToggleButtonGroupProps<Value extends string>
 /** Several toggles that belong together. The arrow keys move between them. */
 export function ToggleButtonGroup<Value extends string>({
   className,
-  fullWidth,
-  orientation,
   size,
   disallowEmptySelection,
   onValueChange,
   ...props
 }: ToggleButtonGroupProps<Value>) {
-  const state = useMemo(() => ({ size, fullWidth }), [size, fullWidth]);
   return (
-    <GroupContext value={state}>
+    <GroupContext value={{ size }}>
       <BaseToggleGroup
         data-slot="toggle-button-group"
-        orientation={orientation}
         {...props}
         onValueChange={(value, details) => {
           if (disallowEmptySelection && value.length === 0) {
@@ -96,7 +92,7 @@ export function ToggleButtonGroup<Value extends string>({
           onValueChange?.(value, details);
         }}
         className={composeClassName(
-          toggleButtonGroupVariants({ fullWidth, orientation }),
+          stylex.props(styles.group).className,
           className,
         )}
       />

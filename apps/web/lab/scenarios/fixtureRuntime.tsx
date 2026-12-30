@@ -35,7 +35,6 @@ import "@flame/ui/styles.css";
 import { LOCALE } from "@/features/i18n/public/extensionPoints";
 import { lookupExtensionByKey } from "@/extensions/selectors/extensions";
 import { selectLocale } from "@/features/i18n/application/localeSelection";
-import { uiTypeLadderCssVariables } from "@/features/theme/kit/typeLadder";
 import { APP_LAYOUTS, STREAM_REVEALS, UI_DENSITY_MODES } from "@/features/theme/kit/appearance";
 import {
   RUNTIME_AGENT_SESSION_SNAPSHOTS,
@@ -59,7 +58,6 @@ import {
   type VisualWorkspaceState,
 } from "./workspaceFixtureStates";
 import "@/styles/markdown.css";
-import "@/styles/overlays.css";
 import "@/styles/globals.css";
 import { loadPluginsForTest } from "@/test/kernel";
 import { VISUAL_NOW } from "./agentFixtureFacts";
@@ -183,7 +181,7 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
       workspaceState,
     } = fixtureSelection(query);
     const { colors, ...appearance } = fixtureAppearance(query);
-    const { theme, motionScale } = appearance;
+    const { theme } = appearance;
 
     const rootElement = document.documentElement;
 
@@ -212,24 +210,9 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
 
     const requestedLocale = query.get("locale") ?? FIXTURE_DEFAULT_LOCALE;
 
-    rootElement.dataset.theme = theme;
+    visualClient.theme.store.setState({ ...appearance, ...colors });
 
-    rootElement.style.setProperty("--motion-scale", String(motionScale));
-
-    visualClient.theme.appearance.publishMotionScale(motionScale);
-
-    if (motionScale === 0) rootElement.dataset.motion = "off";
-    else delete rootElement.dataset.motion;
-
-    if (appearance.fontSize !== undefined) {
-      for (const [property, value] of Object.entries(
-        uiTypeLadderCssVariables(appearance.fontSize),
-      )) {
-        rootElement.style.setProperty(property, value);
-      }
-    }
-
-    rootElement.dataset.visualTheme = theme;
+    visualClient.theme.start();
 
     const container = document.getElementById("root");
 
@@ -409,22 +392,16 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
 
     // Fixtures that render outside the workbench share the built-in themes.
     async function standaloneFixtureNode(): Promise<ReactNode> {
-      const [
-        { default: flameLight },
-        { default: flameDark },
-        { builtinVisualStyles },
-        { defaultAccents },
-      ] = await Promise.all([
-        import("@/features/theme/themes/flame-light"),
-        import("@/features/theme/themes/flame-dark"),
-        import("@/features/theme/visualStyles/index"),
-        import("@/features/theme/defaultAccents"),
-      ]);
+      const [{ default: flameLight }, { default: flameDark }, { defaultAccents }] =
+        await Promise.all([
+          import("@/features/theme/themes/flame-light"),
+          import("@/features/theme/themes/flame-dark"),
+          import("@/features/theme/defaultAccents"),
+        ]);
       for (const plugin of [
         flameLight(visualClient.theme.access.preference),
         flameDark(visualClient.theme.access.preference),
         defaultAccents,
-        ...builtinVisualStyles,
       ]) {
         await loadPluginsForTest(plugin);
       }
@@ -477,7 +454,6 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
           visualClient,
           () => runtimeClient,
           workspaceState,
-          theme,
           runtimeInput,
           {
             sidebarOpen,
@@ -513,7 +489,6 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
           visualClient,
           () => runtimeClient,
           sessions,
-          theme,
           sidebarOpen,
           shellOverlay,
           query.has("long-session-action"),
@@ -618,10 +593,6 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
     await selectLocale(locale);
 
     const node = await fixtureNode();
-
-    visualClient.theme.store.setState({ ...appearance, ...colors });
-
-    visualClient.theme.start();
 
     function FixturePresentation({ children }: { children: ReactNode }) {
       return (

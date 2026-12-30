@@ -1,7 +1,6 @@
 import type { ReactElement } from "react";
 import { Dropdown, type DropdownItemProps } from "../basic/dropdown";
 import { Icon, type IconGlyph } from "../basic/font-scale";
-import { Label } from "../basic/menu-text";
 
 /** An action runs immediately, takes focus after closing, or opens a submenu. */
 export type MenuAction = {
@@ -36,8 +35,7 @@ function entries(items: MenuActionsProps["items"]) {
     const row = (
       <Dropdown.Item key={id} textValue={label} {...action}>
         {icon && <Icon glyph={icon} />}
-        <Label>{label}</Label>
-        {nested && <Dropdown.SubmenuIndicator />}
+        {label}
       </Dropdown.Item>
     );
     rows.push(

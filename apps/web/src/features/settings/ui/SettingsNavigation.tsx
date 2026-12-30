@@ -30,7 +30,6 @@ import {
   HoverTrack,
   isConcealed,
   isImeKey,
-  Surface,
   Tabs,
   useContentVisible,
   useFieldVisibility,
@@ -90,7 +89,7 @@ const styles = stylex.create({
     minHeight: 0,
     minWidth: 0,
     flexDirection: "column",
-    backgroundColor: "var(--app-drawer-surface)",
+    backgroundColor: "var(--color-drawer)",
     backgroundImage: { default: null, ":is([data-paper-texture] *)": surface.texture },
   },
   wideRail: {
@@ -99,7 +98,7 @@ const styles = stylex.create({
     boxShadow: {
       default: null,
       ":is([data-layout='classic'] *)":
-        "var(--app-pane-split-end) var(--border-strong), var(--app-pane-wash-end) var(--seam-wash)",
+        "inset -0.5px 0 0 0 var(--border-strong), inset -12px 0 12px -6px var(--seam-wash)",
     },
   },
   railInset: { paddingInline: "var(--density-navigation-gutter)" },
@@ -155,6 +154,7 @@ const styles = stylex.create({
     opacity: { default: 1, ":is([data-active] *)": 0 },
   },
   page: {
+    position: "relative",
     gridColumn: 2,
     gridRow: 1,
     minHeight: 0,
@@ -163,7 +163,8 @@ const styles = stylex.create({
     borderWidth: edge.focusInset,
     borderStyle: "solid",
     borderColor: "transparent",
-    borderRadius: { default: null, ":is([data-layout='islands'] *)": "var(--app-island-radius)" },
+    borderRadius: { default: null, ":is([data-layout='islands'] *)": radius.xl },
+    outline: { ":focus-visible": "none" },
     overflowY: "auto",
     overscrollBehavior: "contain",
     scrollPaddingBlock: space.s4,
@@ -268,11 +269,9 @@ function RetainedPanel({
 
   return (
     <Tabs.Panel
-      render={<Surface />}
       ref={panelRef}
       value={item.id}
       data-slot="settings-pane"
-      data-chrome-focus=""
       aria-label={item.label}
       {...(!tabbed && { role: "region", "aria-labelledby": undefined })}
       keepMounted={visited}
@@ -435,8 +434,7 @@ export function SettingsNavigation({
   const detailTitle = detail ? items.find((item) => item.id === selectedId)?.label : undefined;
   return (
     <div ref={frame} {...stylex.props(styles.container)}>
-      <Tabs.Root
-        unstyled
+      <Tabs
         orientation="vertical"
         data-slot="settings-frame"
         value={activeId ?? null}
@@ -504,7 +502,6 @@ export function SettingsNavigation({
                 ref={listRef}
                 {...stylex.props(styles.list, styles.railInset)}
                 aria-label={ariaLabel}
-                activateOnFocus
               >
                 {railItems}
               </Tabs.List>
@@ -521,7 +518,7 @@ export function SettingsNavigation({
             onSearchPaneFocus={item.id === activeId ? onSearchPaneFocus : undefined}
           />
         ))}
-      </Tabs.Root>
+      </Tabs>
     </div>
   );
 }

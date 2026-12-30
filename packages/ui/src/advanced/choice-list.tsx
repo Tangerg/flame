@@ -18,7 +18,7 @@ import {
   type,
 } from "../tokens.stylex";
 import { Check, Pencil } from "@flame/icons/react";
-import { checkmarkClass } from "../control.styles";
+import { controlStyles } from "../control.styles";
 import { CHOICE_SURFACE } from "../control-surface";
 import {
   CheckboxGroupPrimitive,
@@ -35,9 +35,6 @@ import { Icon } from "../basic/font-scale";
 
 const activeChoice =
   ':where(:not(:disabled, [aria-disabled="true"], [data-disabled])):active';
-const motionOff =
-  ':is([data-motion="off"], [data-motion="off"] *, [data-reduce-motion="true"], [data-reduce-motion="true"] *)';
-const reducedMotion = "@media (prefers-reduced-motion: reduce)";
 
 const appear = stylex.keyframes({ from: { opacity: 0 } });
 
@@ -116,15 +113,8 @@ const styles = stylex.create({
     },
   },
   words: {
-    "--field-fill": "transparent",
-    "--field-hover-fill": "transparent",
-    "--field-focus-fill": "transparent",
-    "--field-control-shadow": "0 0 transparent",
-    "--field-focus-shadow": "0 0 transparent",
     flex: 1,
-    minWidth: 0,
     minHeight: space.s8,
-    padding: 0,
   },
   radioRow: {
     "--choice-radio-press": { default: 1, [activeChoice]: 0.95 },
@@ -143,19 +133,20 @@ const styles = stylex.create({
     alignItems: "center",
   },
   markMotion: {
-    transition:
-      "background-color 200ms var(--ease-out), border-color 200ms var(--ease-out), scale 100ms var(--ease-out)",
+    transitionProperty: "background-color, border-color, scale",
+    transitionDuration: `${motion.med}, ${motion.med}, ${motion.color}`,
+    transitionTimingFunction: motion.easeOut,
   },
   radioMark: {
-    scale: {
-      default: "var(--choice-radio-press)",
-      [motionOff]: 1,
-      [reducedMotion]: 1,
-    },
+    scale: "var(--choice-radio-press)",
   },
   radioMarkChecked: { backgroundColor: "var(--choice-radio-fill)" },
   markLayer: { gridArea: "1 / 1" },
-  ordinal: { transition: "opacity 200ms var(--ease-out)" },
+  ordinal: {
+    transitionProperty: "opacity",
+    transitionDuration: motion.med,
+    transitionTimingFunction: motion.easeOut,
+  },
   ordinalHidden: { opacity: 0 },
   dot: {
     display: "block",
@@ -164,18 +155,13 @@ const styles = stylex.create({
     backgroundColor: "currentColor",
     opacity: 0,
     scale: 14 / 6,
-    transition: "scale 200ms var(--ease-out), opacity 200ms var(--ease-out)",
+    transitionProperty: "scale, opacity",
+    transitionDuration: motion.med,
+    transitionTimingFunction: motion.easeOut,
   },
   dotChecked: {
     opacity: 1,
-    scale: {
-      default: "var(--choice-radio-dot)",
-      [motionOff]: 1,
-      [reducedMotion]: 1,
-    },
-  },
-  reduceTransition: {
-    transitionProperty: { [motionOff]: "none", [reducedMotion]: "none" },
+    scale: "var(--choice-radio-dot)",
   },
 });
 
@@ -364,12 +350,12 @@ function OwnRow({
           corner.pill,
           isWritten && CHOICE_SURFACE.selected,
           styles.markMotion,
-          styles.reduceTransition,
         )}
       >
         <Icon glyph={Pencil} size="xs" />
       </span>
       <Input
+        face="bare"
         autoComplete="off"
         aria-label={label}
         placeholder={placeholder}
@@ -430,7 +416,6 @@ function ChoiceRow({
             multiple ? CHOICE_SURFACE.square : corner.pill,
             selected && CHOICE_SURFACE.selected,
             styles.markMotion,
-            styles.reduceTransition,
             !multiple && [
               styles.radioMark,
               selected && styles.radioMarkChecked,
@@ -438,7 +423,12 @@ function ChoiceRow({
           )}
         >
           {multiple ? (
-            <span className={checkmarkClass(selected)}>
+            <span
+              {...stylex.props(
+                controlStyles.checkmark,
+                selected && controlStyles.checked,
+              )}
+            >
               <Icon glyph={Check} size="xs" />
             </span>
           ) : (
@@ -449,7 +439,6 @@ function ChoiceRow({
                     styles.markLayer,
                     styles.ordinal,
                     selected && styles.ordinalHidden,
-                    styles.reduceTransition,
                   )}
                 >
                   {ordinal}
@@ -461,7 +450,6 @@ function ChoiceRow({
                   styles.dot,
                   corner.pill,
                   selected && styles.dotChecked,
-                  styles.reduceTransition,
                 )}
               />
             </>

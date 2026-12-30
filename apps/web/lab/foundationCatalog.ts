@@ -206,7 +206,7 @@ const components: readonly Omit<ComponentStory, "kind">[] = [
     group: groups.controls,
     source: "packages/ui/src/basic/segmented-control.tsx",
     fit: "content",
-    variants: [views.editable, views.counts, views.fullWidth, views.sizes, views.disabled],
+    variants: [views.editable, views.counts, views.sizes, views.disabled],
     load: () =>
       import("./foundationFeedback").then((module) => ({
         default: module.SegmentedControlExample,

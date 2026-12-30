@@ -8,6 +8,7 @@ import {
   type Ref,
 } from "react";
 import { RadioGroupPrimitive, RadioPrimitive } from "../basic/choice-primitive";
+import { controlStyles } from "../control.styles";
 import { useFontSize } from "../basic/font-scale";
 import { readingMotion } from "../reading-motion.stylex";
 import {
@@ -36,11 +37,6 @@ const styles = stylex.create({
     paddingInline: space.s1,
     cursor: "var(--cursor-interactive)",
     borderRadius: radius.row,
-    outline: {
-      default: "none",
-      "@media (forced-colors: active)": "revert-layer",
-    },
-    boxShadow: { ":focus-visible": "inset 0 0 0 2px var(--focus)" },
     textAlign: "center",
     color: color.foregroundSoft,
     backgroundColor: {
@@ -189,6 +185,7 @@ export function Flow({
               }
               {...stylex.props(
                 styles.item,
+                controlStyles.ringInside,
                 readingMotion.highlight,
                 stacked && styles.row,
                 selected && styles.selected,

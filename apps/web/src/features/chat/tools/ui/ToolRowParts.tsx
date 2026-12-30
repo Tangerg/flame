@@ -107,7 +107,6 @@ export function useToolRowActions(
     actions.push(
       <Tooltip key="open-view">
         <Button
-          data-reveal="hover"
           data-slot="tool-open-view"
           aria-label={label}
           aria-describedby={summaryId}
@@ -128,7 +127,6 @@ export function useToolRowActions(
       <CopyButton
         key="copy"
         {...copy}
-        data-reveal="hover"
         copiedLabel={t("common.copied")}
         className={stylex.props(actionVisibility.shown).className}
       />,

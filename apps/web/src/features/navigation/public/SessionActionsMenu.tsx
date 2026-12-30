@@ -20,7 +20,6 @@ import {
   MenuActions,
   type MenuAction,
   type MenuActionsProps,
-  Separator,
   vocab,
 } from "@flame/ui";
 import {
@@ -171,7 +170,7 @@ export function SessionActionsMenu({
   const menuItems = (
     <>
       <MenuActions items={actions} />
-      <Separator />
+      <Dropdown.Separator />
       <MenuActions
         items={[
           {
@@ -186,11 +185,9 @@ export function SessionActionsMenu({
       />
     </>
   );
-  // The menu follows its Session as activity reorders the list. A submenu
-  // moving under a stationary pointer must not replace keyboard focus.
   const triggerLabel = t("session.row.more", { title });
   const more = (
-    <Dropdown highlightItemOnHover={false}>
+    <Dropdown>
       {renderTrigger ? (
         renderTrigger(triggerRef, triggerLabel)
       ) : (

@@ -1,6 +1,6 @@
 import { Combobox } from "@base-ui/react/combobox";
 import { ChevronDown } from "@flame/icons/react";
-import { useRef, useState } from "react";
+import { use, useRef, useState } from "react";
 import { composeClassName } from "../class-name";
 import { guardComboboxEnter } from "./combobox-enter";
 import { Icon } from "./font-scale";
@@ -12,9 +12,9 @@ import {
   type SelectChoiceProps,
   type SelectOption,
 } from "./select-popup";
-import { selectListClasses, selectVariants } from "./select.styles";
+import { selectClasses, selectListClasses } from "./select.styles";
 import { useSharedRef } from "../shared-ref";
-import { useFieldVariant } from "../surface-context";
+import { SurfaceContext } from "../surface-context";
 
 /** What the search above a long list says. */
 export interface SelectSearch {
@@ -36,10 +36,9 @@ export function SearchedSelect<Value extends string | number>({
   ref,
   search,
   value,
-  variant,
   ...props
 }: SelectChoiceProps<Value> & { search: SelectSearch }) {
-  const slots = selectVariants({ variant: useFieldVariant(variant) });
+  const raised = use(SurfaceContext);
   const find = useMatches();
   const [query, setQuery] = useState("");
   const [height, setHeight] = useState<number>();
@@ -74,7 +73,8 @@ export function SearchedSelect<Value extends string | number>({
         ref={useSharedRef(trigger, ref)}
         className={composeClassName(
           (state) =>
-            slots.trigger({
+            selectClasses.trigger({
+              raised,
               disabled: state.disabled,
               invalid: state.valid === false,
             }),
@@ -87,10 +87,13 @@ export function SearchedSelect<Value extends string | number>({
             aria-disabled={state.disabled || undefined}
           >
             {chosen?.preview}
-            <span className={slots.value(state.placeholder)}>
+            <span className={selectClasses.value(state.placeholder)}>
               <Combobox.Value placeholder={placeholder} />
             </span>
-            <span aria-hidden="true" className={slots.indicator(state.open)}>
+            <span
+              aria-hidden="true"
+              className={selectClasses.indicator(state.open)}
+            >
               <Icon glyph={ChevronDown} size="sm" />
             </span>
           </button>
@@ -112,7 +115,7 @@ export function SearchedSelect<Value extends string | number>({
               onKeyDown={(event) => guardComboboxEnter(event, list.current)}
               render={({ defaultValue: _defaultValue, ...input }) => (
                 <SearchBox
-                  variant="secondary"
+                  quiet
                   input={{
                     ...input,
                     placeholder: search.label,

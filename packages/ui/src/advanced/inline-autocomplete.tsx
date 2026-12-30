@@ -2,7 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { clsx } from "clsx";
 import { Fragment, useRef, type ReactNode } from "react";
 import { Autocomplete } from "../basic/autocomplete";
-import { floatingRow } from "./option-row";
+import { optionItem } from "../basic/option-item.styles";
 import type { FilterBarProps } from "./filter-bar";
 import { useSharedRef } from "../shared-ref";
 import {
@@ -16,11 +16,10 @@ import {
   weight,
 } from "../tokens.stylex";
 
-const rowHeight = "var(--density-row-height, var(--control-height-md))";
+const rowHeight = "var(--density-row-height)";
 const rowRadius = `min(${radius.field}, calc(${rowHeight} / 2))`;
-const gutter = `var(--density-navigation-gutter, ${space.s2})`;
+const gutter = "var(--density-navigation-gutter)";
 const inset = `calc(${layout.compactGutter} - ${layout.controlGap})`;
-const highlighted = ":is([data-highlighted])";
 
 // A card has an edge of its own, which lines up with the field's.
 const HOLDS_NOTICE = ":has(> [data-slot='notice'])";
@@ -70,7 +69,7 @@ const styles = stylex.create({
     alignItems: "center",
     minHeight: rowHeight,
     boxSizing: "border-box",
-    gap: `${space.s0_5} var(--density-row-gap, ${space.s2})`,
+    gap: `${space.s0_5} var(--density-row-gap)`,
     minWidth: 0,
     paddingBlock: space.s1,
     paddingInline: space.s2,
@@ -78,22 +77,18 @@ const styles = stylex.create({
     lineHeight: leading.tight,
     overflowWrap: "anywhere",
     cursor: "var(--cursor-interactive)",
-    backgroundColor: { default: null, [highlighted]: surface.navHover },
   },
+  highlighted: { backgroundColor: surface.navHover },
   current: {
     color: color.accentSoftForeground,
     fontWeight: weight.medium,
   },
   compactRow: {
-    minHeight: "var(--control-target-min, 0px)",
+    minHeight: "var(--control-target-min)",
     lineHeight: "1.25rem",
     paddingInline: inset,
     borderRadius: radius.row,
     fontWeight: weight.regular,
-  },
-  menuRow: {
-    gap: space.s2,
-    backgroundColor: { default: "transparent", [highlighted]: surface.default },
   },
   wrap: { flexWrap: "wrap" },
   heading: {
@@ -231,14 +226,17 @@ export function InlineAutocomplete<Item extends InlineResult>({
                   onClick={() => {
                     if (field.current) onSelect(item, field.current);
                   }}
-                  {...stylex.props(
-                    menu ? floatingRow("flex", "md") : [styles.row, type.uiMd],
-                    menu && styles.menuRow,
-                    current && styles.current,
-                    compact && styles.compactRow,
-                    compact && type.uiSm,
-                    !!item.context && !grouped && styles.wrap,
-                  )}
+                  className={(state) =>
+                    stylex.props(
+                      type.uiMd,
+                      menu
+                        ? optionItem(state)
+                        : [styles.row, state.highlighted && styles.highlighted],
+                      current && styles.current,
+                      compact && [styles.compactRow, type.uiSm],
+                      !!item.context && !grouped && styles.wrap,
+                    ).className
+                  }
                 >
                   {item.context ? (
                     <>

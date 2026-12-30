@@ -189,7 +189,7 @@ function Workspace({ context, locale }: PluginComponentProps) {
     <>
       {document && (
         <RecordActions>
-          {busy && <Spinner isDelayed size="sm" aria-label={busy} />}
+          {busy && <Spinner isDelayed aria-label={busy} />}
           {historical && (
             <Button
               onClick={() =>

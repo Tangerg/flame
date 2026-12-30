@@ -4,7 +4,14 @@ import { ButtonPrimitive } from "../basic/button-primitive";
 import { DiffFileTooltip } from "./diff-files";
 import { FileIcon } from "../basic/file-icon";
 import { ReviewCounts, ReviewPath, type ReviewFile } from "./review";
-import { color, motion, radius, space, surface } from "../tokens.stylex";
+import {
+  color,
+  layout,
+  motion,
+  radius,
+  space,
+  surface,
+} from "../tokens.stylex";
 import { vocab } from "../vocabulary";
 
 export const fileRow = stylex.create({
@@ -14,7 +21,7 @@ export const fileRow = stylex.create({
     gap: space.s2,
     width: "100%",
     minWidth: 0,
-    minHeight: "max(var(--control-height-md), var(--control-target-min))",
+    minHeight: layout.controlHeight,
     paddingInline: space.s2_5,
     borderWidth: 0,
     borderRadius: radius.row,
@@ -34,30 +41,12 @@ export const fileRow = stylex.create({
   // A row with controls of its own: the button covers the row and they lie above it.
   host: { position: "relative", isolation: "isolate" },
   cover: {
-    "--row-ring": {
-      default: "none",
-      ":focus-visible": "var(--focus-ring)",
-    },
     display: "flex",
     alignItems: "center",
     gap: space.s2,
     width: "100%",
     minWidth: 0,
-    padding: 0,
-    borderWidth: 0,
-    color: "inherit",
-    backgroundColor: "transparent",
-    font: "inherit",
     textAlign: "start",
-    outline: "none",
-    "::after": {
-      content: '""',
-      position: "absolute",
-      inset: 0,
-      borderRadius: "inherit",
-      outline: "var(--row-ring)",
-      outlineOffset: "var(--focus-inset-offset)",
-    },
   },
 });
 

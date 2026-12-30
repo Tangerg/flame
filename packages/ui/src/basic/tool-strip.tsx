@@ -1,10 +1,9 @@
 import { Toolbar as BaseToolbar } from "@base-ui/react/toolbar";
 import * as stylex from "@stylexjs/stylex";
 import { useState, type ReactNode, type Ref } from "react";
-import { buttonClassName, buttonVariants } from "./button.styles";
+import { buttonClassName } from "./button.styles";
 import { Icon, type IconGlyph } from "./font-scale";
 import { usePressFeedback } from "./press-feedback";
-import { toggleButtonVariants } from "./toggle-button.styles";
 import { space } from "../tokens.stylex";
 import { Tooltip } from "./tooltip";
 
@@ -54,35 +53,26 @@ function Action({
   label,
   icon,
   hint,
-  "aria-pressed": pressed,
+  "aria-pressed": selected,
   ...props
 }: ToolStripActionProps) {
   const [focused, setFocused] = useState(false);
   const hold = usePressFeedback<HTMLButtonElement>({
     onBlur: () => setFocused(false),
   });
-  const variant = { ...small, isIconOnly: !!icon };
   const button = (
     <BaseToolbar.Button
       {...props}
       {...hold.events}
       aria-label={icon ? label : undefined}
-      aria-pressed={pressed}
-      data-selected={pressed ? "" : undefined}
+      aria-pressed={selected}
       onFocus={() => setFocused(true)}
       focusableWhenDisabled={focused}
       className={({ disabled }) =>
-        pressed === undefined
-          ? buttonClassName(variant, {
-              disabled,
-              pressed: !disabled && hold.pressed,
-            })
-          : toggleButtonVariants(
-              variant,
-              { pressed, disabled },
-              null,
-              hold.pressed,
-            )
+        buttonClassName(
+          { ...small, isIconOnly: !!icon },
+          { disabled, selected, pressed: hold.pressed },
+        )
       }
     >
       {icon ? <Icon glyph={icon} /> : label}
@@ -111,7 +101,7 @@ function Link({ label, icon, href }: ToolStripLinkProps) {
         href={href}
         target="_blank"
         rel="noreferrer noopener"
-        className={buttonVariants({ ...small, isIconOnly: true })}
+        className={buttonClassName({ ...small, isIconOnly: true })}
       >
         <Icon glyph={icon} />
       </BaseToolbar.Link>

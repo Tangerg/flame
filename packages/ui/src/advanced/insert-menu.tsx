@@ -16,9 +16,9 @@ const styles = stylex.create({
   note: {
     display: "block",
     maxWidth: "40ch",
-    paddingInlineStart: `calc(${space.s2_5} + var(--icon-md, 16px) + ${space.s3})`,
-    paddingInlineEnd: space.s2_5,
-    marginBlockStart: "-0.25rem",
+    paddingInlineStart: `calc(${space.s2} + var(--icon-md) + ${space.s2})`,
+    paddingInlineEnd: space.s2,
+    marginBlockStart: `calc(-1 * ${space.s1})`,
     paddingBlockEnd: space.s2,
     fontSize: "0.925em",
     lineHeight: leading.snug,

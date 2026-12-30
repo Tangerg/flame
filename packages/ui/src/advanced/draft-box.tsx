@@ -4,22 +4,16 @@ import { RAISED_SURFACE } from "../control-surface";
 import { DraftInput } from "./draft-input";
 import { FileDrop, type FileDropCue } from "./file-drop";
 import { SkeletonText } from "../basic/skeleton";
-import { color, leading, motion, space, type } from "../tokens.stylex";
+import { color, draft, leading, motion, space, type } from "../tokens.stylex";
 import { Tooltip } from "../basic/tooltip";
 
 const compact = "@container composer (width < 480px)";
-const flat = ':is(:root[data-layout="classic"] *)';
 const writing =
-  ':has([data-slot="composer-input"]:focus, [data-slot="draft-input"]:focus, [aria-expanded="true"])';
+  ':has(:is([data-slot="draft-input"], [data-slot="draft-frame"]):focus-within, [aria-expanded="true"])';
 const choosing = ':has([data-slot="composer-controls"] [aria-expanded="true"])';
 const adding = ':has([data-slot="draft-actions"][data-follow-up])';
 const styles = stylex.create({
   surface: {
-    "--composer-fill": {
-      default:
-        "color-mix(in oklab, var(--app-composer-surface, var(--default)) 25%, var(--field-background))",
-      [writing]: "var(--field-background)",
-    },
     "--raised-edge": {
       default: "color-mix(in oklab, var(--foreground) 12%, transparent)",
       "@media (hover: hover)": {
@@ -27,28 +21,20 @@ const styles = stylex.create({
       },
     },
     "--raised-depth": {
-      default:
-        "color-mix(in oklab, var(--shadow-cast, black) 20%, transparent)",
-      [writing]:
-        "color-mix(in oklab, var(--shadow-cast, black) 30%, transparent)",
+      default: "color-mix(in oklab, var(--shadow-cast) 20%, transparent)",
+      [writing]: "color-mix(in oklab, var(--shadow-cast) 30%, transparent)",
     },
-    "--composer-placeholder-opacity": { default: null, [choosing]: 0 },
+    "--draft-placeholder": { default: null, [choosing]: 0 },
     display: "flex",
-    minHeight: "var(--composer-surface-min, 0px)",
-    maxHeight: "var(--composer-surface-limit, none)",
     flexDirection: "column",
     containerType: "inline-size",
     containerName: "composer",
     overflow: "hidden",
     backgroundColor: {
-      default: "var(--composer-fill)",
-      [flat]: "color-mix(in oklab, var(--composer-fill) 86%, transparent)",
+      default:
+        "color-mix(in oklab, var(--default) 10%, var(--field-background))",
+      [writing]: "var(--field-background)",
     },
-    WebkitBackdropFilter: {
-      default: null,
-      [flat]: "var(--composer-backdrop, none)",
-    },
-    backdropFilter: { default: null, [flat]: "var(--composer-backdrop, none)" },
     caretColor: { default: "var(--focus)", [choosing]: "transparent" },
     transitionProperty: "background-color, box-shadow",
     transitionDuration: motion.fast,
@@ -57,15 +43,15 @@ const styles = stylex.create({
       default: null,
       "@media (forced-colors: active)": {
         default: "1px solid CanvasText",
-        ':has([data-slot="composer-input"]:focus-visible, [data-slot="draft-input"]:focus-visible, [data-slot="file-drop-cue"])':
+        ':has(:is([data-slot="draft-input"], [data-slot="draft-frame"]):focus-within, [data-slot="file-drop-cue"])':
           "var(--focus-ring)",
       },
     },
   },
   editor: {
+    "--draft-inset": draft.textStart,
     "--draft-travel": {
-      default:
-        "min(var(--composer-editor-top, 14px), var(--composer-editor-bottom, 8px))",
+      default: draft.below,
       ':has([data-slot="draft-attachments"][data-occupied])': "0px",
     },
     display: "flex",
@@ -75,22 +61,19 @@ const styles = stylex.create({
     overflowY: "auto",
     overscrollBehavior: "contain",
     scrollPaddingBlock: space.s0_5,
-    paddingBlockStart: "var(--composer-editor-top, 14px)",
-    paddingBlockEnd: "var(--composer-editor-bottom, 8px)",
-    paddingInlineStart: "var(--composer-editor-start, 1rem)",
-    paddingInlineEnd: "var(--composer-editor-end, 1rem)",
+    paddingBlockStart: draft.above,
+    paddingBlockEnd: draft.below,
+    paddingInline: draft.textStart,
   },
   status: {
     flexShrink: 0,
-    paddingInlineStart: "var(--composer-editor-start, 1rem)",
-    paddingInlineEnd: "var(--composer-editor-end, 1rem)",
+    paddingInline: draft.textStart,
     paddingBottom: { default: 0, ":not(:empty)": space.s2 },
     overflowWrap: "anywhere",
     color: color.muted,
     lineHeight: leading.body,
   },
   footer: {
-    "--control-height-md": "var(--composer-control-height, 32px)",
     display: "flex",
     alignItems: "center",
     flexShrink: 0,
@@ -98,8 +81,8 @@ const styles = stylex.create({
     justifyContent: "flex-end",
     rowGap: space.s2,
     columnGap: { default: space.s2, [compact]: space.s1 },
-    paddingInline: "var(--composer-footer, 0.5rem)",
-    paddingBlockEnd: "var(--composer-footer, 0.5rem)",
+    paddingInline: draft.edge,
+    paddingBlockEnd: draft.edge,
   },
   group: {
     display: "flex",

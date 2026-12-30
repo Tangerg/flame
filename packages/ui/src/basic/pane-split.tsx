@@ -2,7 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { clsx } from "clsx";
 import { useRef, useState, type ReactElement, type ReactNode } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
-import { space, surface } from "../tokens.stylex";
+import { motion, space, surface } from "../tokens.stylex";
 
 const styles = stylex.create({
   group: {
@@ -24,7 +24,7 @@ const styles = stylex.create({
     width: 0,
     cursor: "col-resize",
     outline: "none",
-    zIndex: "var(--layer-resizer, 1)",
+    zIndex: "var(--layer-resizer)",
     color: {
       default: "var(--pane-grip, var(--border-strong))",
       ":is([data-separator=hover], [data-separator=active])":
@@ -36,7 +36,9 @@ const styles = stylex.create({
       },
     },
     forcedColorAdjust: "none",
-    transition: "color var(--polish-fast)",
+    transitionProperty: "color",
+    transitionDuration: motion.color,
+    transitionTimingFunction: motion.easeState,
     "::after": {
       content: '""',
       pointerEvents: "none",

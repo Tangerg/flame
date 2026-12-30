@@ -22,7 +22,7 @@ const styles = stylex.create({
     minWidth: 0,
     // The first color, not the room around it, stands on the column's edge.
     marginInlineStart: `calc((${space.s5} - var(--swatch-target)) / 2)`,
-    "--swatch-target": "max(2rem,var(--control-target-min,0px))",
+    "--swatch-target": layout.controlHeight,
   },
   target: {
     display: "grid",

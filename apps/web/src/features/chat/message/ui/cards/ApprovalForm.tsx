@@ -6,7 +6,6 @@ import {
   Button,
   DecisionBar,
   Dropdown,
-  Header,
   LiteralBlock,
   LiteralChange,
   MenuActions,
@@ -198,7 +197,7 @@ function Allow({
       menu={
         choice && (
           <Dropdown.Section>
-            <Header>{readCoverage(t, choice.subject)}</Header>
+            <Dropdown.Header>{readCoverage(t, choice.subject)}</Dropdown.Header>
             <MenuActions
               items={remember.map((choice) => ({
                 id: choice.id,

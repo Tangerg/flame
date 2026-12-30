@@ -15,9 +15,7 @@ const styles = stylex.create({
     padding: 0,
   },
   smallFrame: { maxInlineSize: "min(100%, calc(var(--spacing) * 60))" },
-  tileFrame: {
-    borderRadius: `var(--composer-attachment-radius, ${radius.sm})`,
-  },
+  tileFrame: { borderRadius: radius.sm },
   image: {
     display: "block",
     inlineSize: "auto",

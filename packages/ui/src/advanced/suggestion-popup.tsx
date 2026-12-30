@@ -4,15 +4,11 @@ import { createPortal } from "react-dom";
 import { layerSide, useAnchoredLayer } from "../basic/anchored-layer";
 import { Button } from "../basic/button";
 import { ButtonPrimitive } from "../basic/button-primitive";
-import { MENU_SURFACE } from "../control-surface";
+import { optionItem } from "../basic/option-item.styles";
+import { ScrollShadow } from "../basic/scroll-shadow";
 import { isImeKey } from "../keyboard";
-import { floatingRow } from "./option-row";
-import {
-  optionPopupStyles,
-  overlayMotion,
-  overlayPlacement,
-} from "../overlay.styles";
-import { color, space, type } from "../tokens.stylex";
+import { optionPopupStyles, overlayMotion } from "../overlay.styles";
+import { color, layout, space, type } from "../tokens.stylex";
 
 const styles = stylex.create({
   popup: {
@@ -21,10 +17,13 @@ const styles = stylex.create({
     minWidth: "min(14rem, var(--available-width))",
     maxWidth: "min(30rem, 90vw, var(--available-width))",
     maxHeight: "min(20rem, var(--available-height))",
-    transformOrigin: "var(--transform-origin)",
   },
   wide: { width: "min(22rem, 90vw, var(--available-width))" },
-  option: { gap: space.s2 },
+  list: {
+    minHeight: 0,
+    padding: layout.menuInset,
+    overscrollBehavior: "contain",
+  },
   description: {
     minWidth: 0,
     overflow: "hidden",
@@ -37,7 +36,7 @@ const styles = stylex.create({
     flexWrap: "wrap",
     alignItems: "center",
     gap: space.s2,
-    padding: space.s2,
+    padding: `calc(${layout.menuInset} + ${space.s2})`,
     color: color.muted,
     overflowWrap: "anywhere",
   },
@@ -178,38 +177,44 @@ export function SuggestionPopup({
         })}
         {...stylex.props(
           optionPopupStyles.surface,
-          overlayPlacement(motion.side),
           overlayMotion(motion),
-          MENU_SURFACE.content,
           styles.popup,
           wide && styles.wide,
           type.uiSm,
         )}
       >
         {hasOptions ? (
-          options.map((option, index) => (
-            <ButtonPrimitive
-              type="button"
-              role="option"
-              id={option.id}
-              key={option.id}
-              aria-selected={selectedIndex === index}
-              tabIndex={-1}
-              onPointerMove={(event) => {
-                if (event.pointerType !== "touch" && selectedIndex !== index)
-                  onHighlight(index);
-              }}
-              onClick={option.select}
-              {...stylex.props(floatingRow("flex"), styles.option, type.uiSm)}
-            >
-              {option.label}
-              {option.description && (
-                <span {...stylex.props(styles.description)}>
-                  {option.description}
-                </span>
-              )}
-            </ButtonPrimitive>
-          ))
+          <ScrollShadow
+            role="presentation"
+            size={24}
+            {...stylex.props(styles.list)}
+          >
+            {options.map((option, index) => (
+              <ButtonPrimitive
+                type="button"
+                role="option"
+                id={option.id}
+                key={option.id}
+                aria-selected={selectedIndex === index}
+                tabIndex={-1}
+                onPointerMove={(event) => {
+                  if (event.pointerType !== "touch" && selectedIndex !== index)
+                    onHighlight(index);
+                }}
+                onClick={option.select}
+                {...stylex.props(
+                  optionItem({ highlighted: selectedIndex === index }),
+                )}
+              >
+                {option.label}
+                {option.description && (
+                  <span {...stylex.props(styles.description)}>
+                    {option.description}
+                  </span>
+                )}
+              </ButtonPrimitive>
+            ))}
+          </ScrollShadow>
         ) : (
           <div {...stylex.props(styles.feedback)}>
             <span role="status">{empty}</span>

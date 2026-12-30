@@ -11,6 +11,7 @@ under [Apache-2.0](LICENSE-HeroUI).
 ```tsx
 import { Button, FontScaleProvider } from "@flame/ui";
 import { Brain } from "@flame/icons/react";
+import "@flame/ui/theme.css";
 import "@flame/ui/styles.css";
 
 <FontScaleProvider fontSize={14}>
@@ -21,10 +22,10 @@ import "@flame/ui/styles.css";
 </FontScaleProvider>;
 ```
 
-The application supplies theme, locale, font scale and motion preferences.
-Install the stylesheet once in the host. Installed components share the
-host's React and UI providers. Supply the words around Markdown texts through
-`MarkdownLabelsProvider` and clipboard feedback through `ClipboardReceiptProvider`.
+Import both stylesheets once in the host. Installed components share them
+along with the host's React and UI providers. Supply the words around Markdown
+texts through `MarkdownLabelsProvider` and clipboard feedback through
+`ClipboardReceiptProvider`.
 
 Use `FileIcon` for workspace entries. Pass the entry type for folders and
 symbolic links, and `expanded` for an open folder. The host supplies its path
@@ -43,6 +44,30 @@ borders without a word. Write `animationName`, `backgroundColor` or
 `borderBlockStartWidth` instead. An `animationName` also replaces the
 animation of a component that has one, such as a `Spinner`, so give it to an
 element around the component.
+
+## Set the theme
+
+[`theme.css`](src/theme.css) alone defines colors, type, spacing, shapes,
+control heights, focus and motion. It is complete without a host. A host
+overrides a variable in a rule on `:root` outside of any cascade layer, and
+sets what its reader prefers on the document element:
+
+| Preference         | Set                                                                                      |
+| ------------------ | ---------------------------------------------------------------------------------------- |
+| Light or dark      | `data-theme="dark"`                                                                      |
+| Interface size     | `typeScaleVariables(size)` from `@flame/ui/typography`, and the same `FontScaleProvider` |
+| Density, roundness | `--density-scale`, `--radius-scale`                                                      |
+| Motion             | `--motion-scale` and Motion's `MotionConfig`. Without motion also `data-motion="off"`    |
+| Fonts              | `--font-sans`, `--font-mono`, `--font-reading-han` for Han text in long passages         |
+
+In a window with buttons of its own, `--window-controls-gutter` is the start of
+the top edge that they take. A `Toaster` keeps clear of `--toast-top` and
+`--toast-bottom`.
+
+Components read the theme through the [tokens](src/tokens.stylex.ts), and
+scripts through `themeTransition`, `themeTiming` and `themeMs`. The variables
+that a component declares for itself are private, as are its `data-slot` names.
+If the look or place of a component has to change, give it an input.
 
 ## Name a control
 
@@ -126,6 +151,11 @@ value belongs in `action`. It moves below the input when the two do not fit.
 For individual controls inside a `FieldList`
 use `Input` or `TextArea` with `literal` and give each an accessible name.
 Keep secrets in `SecretField`.
+
+A field that stands on a card or in a dialog takes a quieter fill by itself.
+In a table cell or another place where the value reads as text until it is
+pointed at, set `face="quiet"` on `Input` or `TextArea`. Set `face="bare"`
+where the surface around it already shows the edge and the focus.
 
 Use `CodeField` for a command or configuration that must keep its spelling
 and spacing. It owns the field label, hint, error and optional action.
@@ -437,8 +467,8 @@ Show what came of a command where it was sent. A refusal about one field is
 that field's `error`; move focus there. Anything else is a `Notice` at the
 top of the dialog, after the row in its record list, or above the list in a
 `PanelFeedback`, which the panel places between its controls and scrolling
-body so the notice cannot cover the focused row. The
-`status` of a notice decides how it is announced. Give it a title only when the
+body so the notice cannot cover the focused row. It has a plane of its own on
+a page only. The `status` of a notice decides how it is announced. Give it a title only when the
 text explains it further, and the way forward as its `action`: a command, or an
 `href` that opens in the browser. Keep what was entered. A success the view
 already shows needs no notice. Read it out with an `Announcement`.
@@ -1207,8 +1237,9 @@ Give `status` an ID, refer to it from the affected action and set
 For plain text, use `DraftBox.Input` with a label and a controlled value.
 With `onSend`, Enter submits and Shift+Enter inserts a line. Without it
 Enter inserts a line. For a rich editor, pass the editor as children and
-supply `onFocusEditor` to handle a click on its padding. The editor owns
-shortcuts, selection and persistence.
+supply `onFocusEditor` to handle a click on its padding. Hold it in a
+`DraftFrame`, which grows with the text, and give the text and its placeholder
+the `draftText` styles. The editor owns shortcuts, selection and persistence.
 
 A `MessageField` includes `DraftActions`. For a custom editor, pass
 `DraftActions` its `send` command and an `onFocusExit` callback that puts
@@ -1762,8 +1793,9 @@ context menu with its own interaction model.
   code, record values and editable fields for material a user can copy. For
   plain text outside those components, put `data-copyable` on its text element.
   Keep surrounding rows, controls and layout surfaces unselectable.
-- Use native focus visibility. An inset ring fits a clipped row. Keep an
-  outset ring clear of neighboring controls. Preserve system outlines in
+- The [document styles](src/document.css) draw one focus ring around whatever
+  takes the keyboard. Put `data-focus-inset` on a pane whose rows touch or are
+  clipped, and their rings stay inside. Preserve system outlines in
   forced colors. Test fields, checked states and range positions with
   system colors in both palettes. A shadow alone disappears in this mode.
   Use [focus handoff](src/focus.ts) when removing an opener.
@@ -1799,15 +1831,15 @@ context menu with its own interaction model.
   `Input` or `TextArea` that becomes `disabled` turns read-only and keeps its
   focus, so a refused command returns the user to the field. Keep keyboard
   focus, selected value, current destination and disclosure state distinct.
-- Use [theme variables](src/theme.css) and [tokens](src/tokens.stylex.ts)
-  for fills, boundaries, spacing and typography. Hosts set `data-theme` and
-  override base variables. Shared defaults live in the `components` cascade
-  layer. Merge part overrides through the component's `styles` contract.
+- Use the [tokens](src/tokens.stylex.ts) for fills, boundaries, spacing and
+  typography. `draft` holds the measures of a message being written, for what
+  has to line up with it. Defaults that a caller may change live in the
+  `components` cascade layer.
 - Leave an icon at its default 16px in buttons, menus and rows. Use `sm`
   beside small text and in a control that sits inside a row, `xs` for a
   chevron or a close mark in a chip or tab, and `lg` for a large round action.
-  The icon package chooses the optical drawing for the
-  [size](src/icon-scale.ts).
+  Set it on `Icon`, never in a style. It follows the interface size and
+  chooses the optical drawing for the [size](src/icon-scale.ts).
 - Give one meaning one icon, and an icon one meaning.
 
   | Meaning                          | Icon                                |

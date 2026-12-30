@@ -98,7 +98,7 @@ export function useAnchoredLayer({
       ref: floating.refs.setFloating,
       style: {
         ...floating.floatingStyles,
-        zIndex: "var(--z-index-overlay)",
+        zIndex: "var(--layer-overlay)",
         visibility: isPositioned && !isAnchorHidden ? "visible" : "hidden",
         "--transform-origin": transformOrigin(placement),
       } as CSSProperties,

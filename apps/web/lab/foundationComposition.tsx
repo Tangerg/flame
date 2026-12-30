@@ -294,7 +294,7 @@ export function RecordsExample({ variant, locale, observe }: LabExampleProps) {
               }}
               title={title}
               description={text}
-              status={ready && <Chip color="success">{copy.ready}</Chip>}
+              status={ready && <Chip tone="success">{copy.ready}</Chip>}
             />
           </ListRow>
         ))}

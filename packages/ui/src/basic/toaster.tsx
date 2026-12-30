@@ -17,6 +17,7 @@ import {
   radius,
   space,
   surface,
+  toast as frame,
   type as typeStep,
   weight,
 } from "../tokens.stylex";
@@ -64,18 +65,16 @@ export function useToast() {
 }
 
 const TOAST_WIDTH = "356px";
-const BAND_TOP = "var(--notification-top, var(--surface-header-height, 0px))";
-const BAND_BOTTOM = "var(--notification-bottom, 0px)";
-const BAND_HEIGHT = `calc(100dvh - ${BAND_TOP} - ${BAND_BOTTOM})`;
-const VERTICAL_GUTTER = `min(var(--notification-gutter, 1rem), max(0px, calc((${BAND_HEIGHT} - var(--notification-min-reading-height, 4rem)) / 2)))`;
+const BAND_HEIGHT = "calc(100dvh - var(--toast-top) - var(--toast-bottom))";
+const VERTICAL_GUTTER = `min(${frame.gutter}, max(0px, calc((${BAND_HEIGHT} - ${frame.minHeight}) / 2)))`;
 
 const styles = stylex.create({
   frame: {
     position: "fixed",
-    insetInlineEnd: "var(--notification-gutter, 1rem)",
-    bottom: `calc(${BAND_BOTTOM} + ${VERTICAL_GUTTER})`,
-    zIndex: "var(--layer-notification, 40)",
-    width: `min(calc(${TOAST_WIDTH} + 2 * var(--notification-list-padding, 0.5rem)), calc(100% - 2 * var(--notification-gutter, 1rem)))`,
+    insetInlineEnd: frame.gutter,
+    bottom: `calc(var(--toast-bottom) + ${VERTICAL_GUTTER})`,
+    zIndex: "var(--layer-notification)",
+    width: `min(calc(${TOAST_WIDTH} + 2 * ${frame.listPadding}), calc(100% - 2 * ${frame.gutter}))`,
     pointerEvents: "none",
   },
   list: {
@@ -88,7 +87,7 @@ const styles = stylex.create({
     width: "100%",
     maxHeight: `max(0px, calc(${BAND_HEIGHT} - 2 * ${VERTICAL_GUTTER}))`,
     margin: 0,
-    padding: "var(--notification-list-padding, 0.5rem)",
+    padding: frame.listPadding,
     overscrollBehavior: "contain",
     listStyleType: "none",
   },
@@ -98,7 +97,7 @@ const styles = stylex.create({
   toast: {
     position: "relative",
     pointerEvents: "auto",
-    padding: "var(--notification-toast-padding, 1rem)",
+    padding: frame.padding,
     borderRadius: radius.floatingPanel,
     borderWidth: 0,
     backgroundColor: surface.card,
@@ -120,7 +119,7 @@ const styles = stylex.create({
     flex: 1,
     minWidth: 0,
     // The first line reads level with the dismiss button.
-    paddingBlockStart: "max(0px, (var(--control-height-sm, 2rem) - 1lh) / 2)",
+    paddingBlockStart: "max(0px, (var(--control-height-sm) - 1lh) / 2)",
     overflowWrap: "anywhere",
   },
   title: { fontWeight: weight.medium },

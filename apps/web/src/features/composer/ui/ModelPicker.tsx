@@ -74,9 +74,6 @@ const styles = stylex.create({
     minHeight: "var(--control-target-min)",
     maxWidth: "100%",
     paddingInline: space.s1,
-    outline: { ":focus-visible": "var(--focus-ring)" },
-    outlineOffset: "var(--focus-inset-offset)",
-    boxShadow: { ":focus-visible": "none" },
   },
 });
 

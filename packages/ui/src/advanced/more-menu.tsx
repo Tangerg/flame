@@ -9,7 +9,6 @@ import {
 } from "react";
 import { Dropdown, type DropdownItemProps } from "../basic/dropdown";
 import { Icon, type IconGlyph } from "../basic/font-scale";
-import { Label } from "../basic/menu-text";
 import { useSharedRef } from "../shared-ref";
 import { Tooltip } from "../basic/tooltip";
 
@@ -77,7 +76,7 @@ function MoreMenuItem({
       }
     >
       {icon && <Icon glyph={icon} size="md" />}
-      <Label>{label}</Label>
+      {label}
     </Dropdown.Item>
   );
 }

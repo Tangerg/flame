@@ -4,7 +4,7 @@
   ::after,
   ::backdrop {
     box-sizing: border-box;
-    border: 0 solid var(--border, currentColor);
+    border: 0 solid var(--border);
   }
 
   html {
@@ -34,7 +34,12 @@
 
   :where(h1, h2, h3, h4, h5, h6) {
     font-size: inherit;
-    font-weight: inherit;
+    font-weight: var(--fw-semibold);
+    text-wrap: balance;
+  }
+
+  :where(p, li, dd, figcaption, blockquote, summary) {
+    text-wrap: pretty;
   }
 
   :where(ul, ol, menu) {
@@ -93,6 +98,54 @@
 
   ::placeholder {
     opacity: 1;
+  }
+
+  [data-control="button"] {
+    font-family: var(--font-sans);
+    text-align: start;
+  }
+  [data-control="button"]:is(:disabled, [aria-disabled="true"]):not(
+      [data-pending]
+    ) {
+    opacity: var(--disabled-opacity);
+    cursor: var(--cursor-disabled);
+  }
+
+  ::selection {
+    color: var(--foreground);
+    background: color-mix(in oklab, var(--accent) 30%, transparent);
+  }
+
+  :where(*) {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) transparent;
+  }
+  :where(*)::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  :where(*)::-webkit-scrollbar-track,
+  :where(*)::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+  :where(*)::-webkit-scrollbar-thumb {
+    min-width: 32px;
+    min-height: 32px;
+    border: 2px solid transparent;
+    border-radius: var(--shape-pill);
+    background: var(--scrollbar-thumb);
+    background-clip: content-box;
+  }
+  :where(*)::-webkit-scrollbar-thumb:hover {
+    background-color: var(--foreground);
+  }
+  @media (forced-colors: active) {
+    :where(*) {
+      scrollbar-color: auto;
+    }
+    :where(*)::-webkit-scrollbar-thumb {
+      background-color: CanvasText;
+    }
   }
 
   :where([hidden]:not([hidden="until-found"])) {
@@ -187,39 +240,15 @@
     border-width: 0;
   }
 }
-/* Component focus styles can replace the document's default outline. */
 @layer base {
-  :focus-visible:not([data-chrome-focus]):not([contenteditable]),
-  [data-chrome-focus][aria-invalid="true"]:focus-visible:not(
-      [contenteditable]
-    ) {
+  :focus-visible {
     outline: var(--focus-ring);
-    outline-offset: var(--focus-outline-offset, var(--ring-offset-width));
+    outline-offset: var(--focus-ring-offset);
   }
-  [data-chrome-focus]:not([aria-invalid="true"]):not(
-      [data-focus-proxy]
-    ):focus-visible {
-    outline: none;
-  }
-  :is([data-focus-inset]:focus-visible, [data-focus-inset] :focus-visible):not(
-      [data-chrome-focus]
-    ):not([contenteditable]):not([data-focus-outset]) {
-    outline-offset: var(--focus-outline-offset, var(--focus-inset-offset));
-  }
-  [data-focus-proxy]:is(:focus-visible, :has(:focus-visible)) {
-    outline: var(--focus-ring);
-    outline-offset: var(--focus-outline-offset, var(--ring-offset-width));
-  }
-}
-
-/* Overlay the invalid border so focus reads as one thicker edge. */
-[data-field-control][aria-invalid="true"] {
-  --focus-outline-offset: calc(-1 * var(--control-edge-width));
-  --focus-ring: 2px solid var(--danger-soft-foreground);
-}
-@media (forced-colors: active) {
-  [data-field-control][aria-invalid="true"] {
-    --focus-ring: 2px solid Highlight;
+  /* Rows that touch, or that their pane clips, keep the ring inside. */
+  [data-focus-inset]:focus-visible,
+  [data-focus-inset] :focus-visible {
+    outline-offset: var(--focus-inset-offset);
   }
 }
 
@@ -291,14 +320,6 @@
   [data-slot="pane-split"]:not([data-resizing]) > [data-panel] {
     transition: flex-grow var(--pane-duration, var(--dur-med))
       var(--pane-ease, var(--ease-out));
-  }
-}
-
-/* A borderless record list bleeds into the gutter for row fills; a disclosure row has none,
-   so it takes the inset back to keep its mark and text on the column edge. */
-@layer components {
-  :where([data-slot="record-list"] > [data-slot="disclosure"]) {
-    padding-inline: var(--layout-row-inset);
   }
 }
 
@@ -374,13 +395,6 @@
     opacity: 1;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  [data-starting-style],
-  [data-ending-style] {
-    scale: none !important;
-    translate: none !important;
-  }
-}
 :where([data-prose]) {
   --prose-space: calc(var(--fs-prose) / 4);
   --prose-measure: 40em;
@@ -399,7 +413,7 @@
 }
 /* Han lines break between any two characters; evening them out only pulls the edge in. */
 :where([data-prose][data-han], [data-prose][data-han] :is(p, li, blockquote)) {
-  font-family: var(--font-reading-han, inherit);
+  font-family: var(--font-reading-han);
   text-wrap: wrap;
 }
 [data-trim="end"] {
@@ -1192,9 +1206,6 @@ table[data-slot="prose-table"] [data-numeric]:first-child {
     border-block-end: 1px solid CanvasText;
   }
 }
-[data-slot="button"] svg:not([data-glyph="full"]) {
-  opacity: var(--glyph-step);
-}
 
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -1224,28 +1235,7 @@ table[data-slot="prose-table"] [data-numeric]:first-child {
   }
 }
 
-:root {
-  --focus-ring: 2px solid var(--focus);
-  --focus-inset-edge: 2px;
-  --focus-inset-offset: calc(-1 * var(--focus-inset-edge));
-  --touch-target: 44px;
-  --control-target-min: 0px;
-  --control-icon-size: 1rem;
-  --field-text-size: 0.875rem;
-}
-@media (forced-colors: active) {
-  :root {
-    --focus-ring: 2px solid Highlight;
-  }
-}
-
 @media (pointer: coarse) {
-  :root {
-    --control-target-min: var(--touch-target);
-    --control-icon-size: 1.25rem;
-    /* iOS zooms into a focused field whose text is any smaller. */
-    --field-text-size: 1rem;
-  }
   :where(
     button,
     [role="button"],
@@ -1261,12 +1251,6 @@ table[data-slot="prose-table"] [data-numeric]:first-child {
   }
 }
 
-[data-slot="form-row"] > [data-slot="form-field"] {
-  grid-row: span 2;
-  grid-template-rows: subgrid;
-  align-self: stretch;
-}
-
 /* A row says it of its own buttons, not of those in a group inside it. */
 @property --ghost-hang {
   syntax: "<number>";
@@ -1278,16 +1262,4 @@ table[data-slot="prose-table"] [data-numeric]:first-child {
   syntax: "<number>";
   inherits: false;
   initial-value: 0;
-}
-
-@property --scroll-shadow-start-fade {
-  syntax: "<length>";
-  inherits: false;
-  initial-value: 0px;
-}
-
-@property --scroll-shadow-end-fade {
-  syntax: "<length>";
-  inherits: false;
-  initial-value: 0px;
 }

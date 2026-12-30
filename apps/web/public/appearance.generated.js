@@ -24,8 +24,6 @@
     }
   } catch (_) {}
   const documentRoot = document.documentElement;
-  documentRoot.dataset.visualStyle =
-    typeof state?.visualStyle === "string" && state.visualStyle ? state.visualStyle : "flame";
   documentRoot.dataset.layout = ["islands", "classic"].includes(state?.layout)
     ? state.layout
     : "islands";

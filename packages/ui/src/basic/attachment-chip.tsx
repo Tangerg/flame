@@ -2,10 +2,10 @@ import { X } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
 import { useId, useRef, useState, type ReactElement } from "react";
 import { ButtonPrimitive, type ButtonPrimitiveProps } from "./button-primitive";
-import { Chip } from "./chip";
 import { Disclosure } from "./disclosure";
 import { Icon, type IconGlyph } from "./font-scale";
 import { isImeKey } from "../keyboard";
+import { toneInk } from "../tone-ink";
 import { Popover } from "./popover";
 import { ScrollRegion } from "./scroll-region";
 import { Spinner } from "./spinner";
@@ -13,15 +13,16 @@ import {
   color,
   corner,
   face,
+  layout,
   leading,
   motion,
   radius,
   space,
   surface,
   type,
-  weight,
 } from "../tokens.stylex";
-import { Tooltip, useClampedText } from "./tooltip";
+import { useClampedText } from "./text-clipping";
+import { Tooltip } from "./tooltip";
 import { vocab } from "../vocabulary";
 
 const PRESSABLE = ":has(> :is(a, button):first-child:hover)";
@@ -29,17 +30,17 @@ const PEEKED = ":has(> [data-popup-open])";
 
 const chipStyles = stylex.create({
   chip: {
-    "--chip-bg": {
+    display: "inline-flex",
+    flexShrink: 0,
+    alignItems: "center",
+    maxWidth: "100%",
+    minHeight: layout.controlHeightSm,
+    borderRadius: radius.button,
+    backgroundColor: {
+      default: surface.default,
       [PEEKED]: surface.defaultHover,
       "@media (hover: hover)": { [PRESSABLE]: surface.defaultHover },
     },
-    maxWidth: "100%",
-    minHeight: "max(var(--control-height-sm), var(--control-target-min))",
-    borderRadius: radius.button,
-    "corner-shape": "round",
-    gap: 0,
-    padding: 0,
-    fontWeight: weight.regular,
     outline: { "@media (forced-colors: active)": "1px solid CanvasText" },
     transitionProperty: "background-color",
     transitionDuration: motion.color,
@@ -190,7 +191,7 @@ export function AttachmentChip({
   const content = (
     <>
       {action.href === undefined && action.isPending ? (
-        <Spinner size="sm" color="current" />
+        <Spinner size="sm" />
       ) : (
         <span {...stylex.props(!failed && chipStyles.mark, vocab.firstLine)}>
           <Icon glyph={icon} size="sm" />
@@ -248,11 +249,10 @@ export function AttachmentChip({
     trigger = <span {...stylex.props(face)}>{content}</span>;
   }
   return (
-    <Chip
+    <span
+      data-slot="attachment-chip"
       data-focus-inset=""
-      variant="secondary"
-      color={failed ? "danger" : "default"}
-      {...stylex.props(chipStyles.chip, type.uiSm)}
+      {...stylex.props(chipStyles.chip, type.uiSm, failed && toneInk.danger)}
     >
       {action.preview ? (
         trigger
@@ -277,7 +277,7 @@ export function AttachmentChip({
           <Tooltip.Content>{remove.label}</Tooltip.Content>
         </Tooltip>
       )}
-    </Chip>
+    </span>
   );
 }
 

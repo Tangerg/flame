@@ -3,6 +3,7 @@ import * as stylex from "@stylexjs/stylex";
 import { useRef, useState } from "react";
 import { Button } from "../basic/button";
 import { ButtonPrimitive } from "../basic/button-primitive";
+import { controlStyles } from "../control.styles";
 import { Icon } from "../basic/font-scale";
 import {
   ImageGallery,
@@ -10,7 +11,7 @@ import {
   type GalleryImage,
   type GalleryLabels,
 } from "./image-preview";
-import { Notice } from "./notice";
+import { Notice } from "../basic/notice";
 import { Tile, TileGrid } from "../basic/records";
 import { layout, radius } from "../tokens.stylex";
 
@@ -107,8 +108,7 @@ export function ImageGrid({ label, images, labels, download }: ImageGridProps) {
                 aria-haspopup="dialog"
                 aria-label={labels.preview(image.alt)}
                 onClick={(event) => show(image.id, event.currentTarget)}
-                data-focus-outset=""
-                {...stylex.props(styles.trigger)}
+                {...stylex.props(styles.trigger, controlStyles.ringOutside)}
               >
                 <img
                   src={image.src}

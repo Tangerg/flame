@@ -8,6 +8,7 @@ import { ScrollFrame } from "../basic/scroll-frame";
 import {
   color,
   face,
+  layout,
   leading,
   radius,
   space,
@@ -22,7 +23,7 @@ const styles = stylex.create({
   list: { padding: space.s1_5 },
   line: {
     gap: space.s3,
-    minHeight: "max(var(--control-height-xs), var(--control-target-min))",
+    minHeight: layout.controlHeightXs,
     paddingInlineStart: `calc(${space.s2_5} + var(--icon-md) + ${space.s2})`,
     lineHeight: leading.snug,
     color: color.muted,

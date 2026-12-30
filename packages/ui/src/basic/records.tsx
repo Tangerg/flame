@@ -1,16 +1,23 @@
 import * as stylex from "@stylexjs/stylex";
 import type { StyleXArray, StyleXStyles } from "@stylexjs/stylex";
-import type { ComponentPropsWithRef, CSSProperties, ReactNode } from "react";
+import {
+  use,
+  type ComponentPropsWithRef,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import { clsx } from "clsx";
 import {
   color,
-  leading,
   layout,
+  leading,
+  motion,
   radius,
+  rowInset,
   space,
+  surface,
   type,
   weight,
-  rowInset,
 } from "../tokens.stylex";
 import { ChevronRight } from "@flame/icons/react";
 import { useHeadingTag } from "../heading-level";
@@ -19,6 +26,7 @@ import { CARD_SURFACE } from "../control-surface";
 import { Icon, type IconGlyph } from "./font-scale";
 import { useSharedRef } from "../shared-ref";
 import { bequeathFocus } from "../focus";
+import { SurfaceContext } from "../surface-context";
 import type { Tone } from "../tone";
 import { toneInk } from "../tone-ink";
 import { literalPhrase, MarkedPhrase } from "./text-match";
@@ -46,25 +54,23 @@ const styles = stylex.create({
     gap: layout.contentGap,
     paddingInline: rowInset.inline,
     paddingBlock: layout.rowPadding,
-    borderWidth: 0,
     borderRadius: radius.row,
     color: color.foreground,
-    // HeroUI's list-box item fill marks the hovered row and, here, the current one.
     backgroundColor: {
       default: "transparent",
-      ':is([aria-current]):not([aria-current="false"])': "var(--default)",
-      ":hover": { default: null, "@media (hover: hover)": "var(--default)" },
+      ':is([aria-current]):not([aria-current="false"])': surface.default,
+      ":hover": { default: null, "@media (hover: hover)": surface.default },
     },
     transitionProperty: "background-color",
-    transitionDuration: "150ms",
-    transitionTimingFunction: "var(--ease-smooth)",
+    transitionDuration: motion.color,
+    transitionTimingFunction: motion.easeState,
   },
   // The chevron's stroke ends 5/16 before its box; push it out so the stroke, like
   // the trailing values and fills, ends on the row's text edge.
   recordChevron: {
     color: color.muted,
     alignSelf: "center",
-    marginInlineEnd: "calc(var(--icon-xs, 12px) * -0.3125)",
+    marginInlineEnd: "calc(var(--icon-xs) * -0.3125)",
   },
   group: {
     // Callers hide a truly empty group from their read state; hiding on
@@ -88,7 +94,7 @@ const styles = stylex.create({
     gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,20rem),1fr))",
   },
   underTitle: {
-    paddingInlineStart: `calc(var(--icon-md, 16px) + ${layout.contentGap})`,
+    paddingInlineStart: `calc(var(--icon-md) + ${layout.contentGap})`,
   },
   // Actions sit beside the title and description, so a tall control does not push
   // the description away from its title; in a narrow column they wrap below.
@@ -128,7 +134,7 @@ const styles = stylex.create({
     columnGap: layout.contentGap,
     rowGap: space.s1,
     minWidth: 0,
-    minHeight: "max(var(--control-height-md), var(--control-target-min))",
+    minHeight: layout.controlHeight,
   },
   meta: {
     display: "inline-flex",
@@ -736,6 +742,7 @@ export function Tile({
   visual: ReactNode;
   unframed?: boolean;
 }) {
+  const onSurface = use(SurfaceContext) || !unframed;
   const styled = stylex.props(
     !unframed && CARD_SURFACE.face,
     styles.tile,
@@ -743,16 +750,20 @@ export function Tile({
     type.uiSm,
   );
   return (
-    <article
-      {...props}
-      {...styled}
-      className={clsx(styled.className, className)}
-    >
-      <div {...stylex.props(styles.visual)}>{visual}</div>
-      {/* A tall visual must not make the text and action too tall to reveal. */}
-      <div {...stylex.props(styles.tileBody, unframed && styles.unframedBody)}>
-        {children}
-      </div>
-    </article>
+    <SurfaceContext value={onSurface}>
+      <article
+        {...props}
+        {...styled}
+        className={clsx(styled.className, className)}
+      >
+        <div {...stylex.props(styles.visual)}>{visual}</div>
+        {/* A tall visual must not make the text and action too tall to reveal. */}
+        <div
+          {...stylex.props(styles.tileBody, unframed && styles.unframedBody)}
+        >
+          {children}
+        </div>
+      </article>
+    </SurfaceContext>
   );
 }

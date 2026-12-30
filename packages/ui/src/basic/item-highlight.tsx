@@ -9,11 +9,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import {
-  reducedSelectionTransition,
-  useMotionDisabled,
-  selectionTransition,
-} from "../selection-motion";
+import { themeTransition } from "../theme-motion";
 import { radius, surface } from "../tokens.stylex";
 
 interface HoverTrack {
@@ -90,15 +86,14 @@ export function ItemHighlight({
   // Motion slides a highlight only when this differs from the last one's, and re-measures a
   // mounted one only when it changes. Tied to the item, content moving above causes no slide.
   const item = useId();
-  const still = useMotionDisabled() || selectionTransition.duration === 0;
   return (
     <anim.span
       aria-hidden
       data-slot="item-highlight"
       initial={false}
-      layoutId={still ? undefined : layoutId}
+      layoutId={layoutId}
       layoutDependency={item}
-      transition={still ? reducedSelectionTransition : selectionTransition}
+      transition={themeTransition.slow}
       {...stylex.props(highlight.fill, styles)}
     />
   );

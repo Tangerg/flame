@@ -9,7 +9,6 @@ const styles = stylex.create({
   mark: { display: "inline-grid", placeItems: "center", flexShrink: 0, color: color.muted },
   waiting: { color: color.warningSoftForeground },
   failure: { color: color.dangerSoftForeground },
-  spinner: { inlineSize: "var(--icon-sm)", blockSize: "var(--icon-sm)" },
   unread: { inlineSize: space.s1_5, blockSize: space.s1_5, backgroundColor: color.accent },
 });
 
@@ -30,7 +29,7 @@ function Glyph({ signal }: { signal: WorkSignal }) {
     case "childFailure":
       return <Icon name="circle-alert" size="sm" />;
     case "running":
-      return <Spinner color="current" size="sm" {...stylex.props(styles.spinner)} />;
+      return <Spinner size="sm" />;
     case "review":
     case "result":
       return <span {...stylex.props(styles.unread, corner.pill)} />;

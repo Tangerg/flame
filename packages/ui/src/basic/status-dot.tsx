@@ -19,7 +19,7 @@ const styles = stylex.create({
   running: {
     backgroundColor: color.accentSoftForeground,
     animationName: pulse,
-    animationDuration: "calc(1600ms * var(--motion-scale, 1))",
+    animationDuration: "calc(1600ms * var(--motion-scale))",
     animationTimingFunction: "ease-in-out",
     animationIterationCount: "infinite",
   },

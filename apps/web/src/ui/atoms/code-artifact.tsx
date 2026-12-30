@@ -155,7 +155,6 @@ export function CodeArtifact({
             labels={{ ...labels, copy: t("message.code.copyText") }}
             copyable={copyable}
             data-markdown-copy="exclude"
-            data-reveal="hover"
             className={stylex.props(styles.outputActions, actionVisibility.shown).className}
           />
         </>

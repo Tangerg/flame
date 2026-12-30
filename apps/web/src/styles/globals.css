@@ -1,3 +1,4 @@
+@import "@flame/ui/theme.css";
 @import "./presentation.generated.css";
 
 @font-face {
@@ -20,10 +21,6 @@
   src: local("PingFangSC-Semibold"), local("PingFang SC");
   unicode-range: U+2014, U+201C-201D, U+2026;
 }
-.media-edge {
-  outline: 1px solid var(--color-media-edge);
-  outline-offset: -1px;
-}
 :root {
   --font-han: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei";
   --font-sans-default:
@@ -34,6 +31,35 @@
   --font-sans: var(--font-sans-default);
   --font-reading-han: "Han Marks", var(--font-sans);
   --font-mono: var(--font-mono-default);
+
+  --window-controls-gutter: 78px;
+  --surface-header-height: 46px;
+  --toast-top: var(--surface-header-height);
+  --window-control-size: max(var(--control-height-sm), var(--control-target-min));
+  --window-header-height: max(
+    var(--surface-header-height),
+    var(--window-control-size) + 2 * var(--spacing)
+  );
+  --window-controls-centre: calc(var(--window-header-height) / 2);
+  --window-sidebar-start: max(var(--reading-gutter), var(--window-controls-gutter));
+  --window-sidebar-control-span: calc(var(--window-control-size) + var(--spacing) * 2.5);
+  --dock-control-span: calc(var(--window-control-size) * 2 + var(--spacing) * 3.5);
+  --dock-content-edge: calc(var(--layout-compact-gutter) + var(--focus-inset-edge));
+
+  --reading-gutter: 16px;
+  --reading-gutter-wide: 24px;
+  /* Forty-five Han characters at the reading size. */
+  --content-max: 736px;
+  --reading-column-max: calc(var(--content-max) + 2 * var(--reading-gutter-wide));
+
+  --density-navigation-section-gap: round(calc(14px * var(--density-scale)), 1px);
+  --density-navigation-group-gap: round(calc(2px * var(--density-scale)), 1px);
+
+  --seam-wash: color-mix(in oklab, var(--shadow-cast) 20%, transparent);
+  --boundary-emphasis: color-mix(in oklab, var(--foreground) 28%, var(--border-strong));
+
+  --layer-card: 15;
+  --layer-chrome-control: 30;
 }
 :root:lang(zh-TW) {
   --font-han: "PingFang TC", "Microsoft JhengHei";
@@ -44,95 +70,6 @@
 :root:lang(ko) {
   --font-han: "Apple SD Gothic Neo", "Malgun Gothic";
 }
-:root {
-  --color-line-soft: transparent;
-}
-
-:root {
-  --wash-step: max(3%, var(--depth-step));
-  --surface-tertiary-hover: color-mix(
-    in oklab,
-    var(--foreground) calc(var(--wash-step) * 1.25),
-    var(--surface-tertiary)
-  );
-
-  --shadow-cast: rgb(0 0 0 / 0.2);
-
-  --scrollbar-thumb-strong: var(--foreground);
-
-  --fw-regular: 400;
-  --fw-medium: 500;
-  --fw-semibold: 600;
-
-  --leading-tight: 1.15;
-  --leading-snug: 1.35;
-  --leading-body: 1.55;
-  --leading-relaxed: 1.65;
-  --leading-prose: 1.75;
-  --tracking-ui: 0em;
-  --tracking-display: normal;
-
-  --radius: var(--shape-xs);
-  --shape-2xs: calc(var(--style-shape-2xs) * var(--radius-scale));
-  --shape-xs: calc(var(--style-shape-xs) * var(--radius-scale));
-  --shape-sm: calc(var(--style-shape-sm) * var(--radius-scale));
-  --shape-md: calc(var(--style-shape-md) * var(--radius-scale));
-  --shape-lg: calc(var(--style-shape-lg) * var(--radius-scale));
-  --shape-xl: calc(var(--style-shape-xl) * var(--radius-scale));
-  --shape-composer: calc(var(--style-shape-composer) * var(--radius-scale));
-  --shape-bubble: calc(var(--style-shape-bubble) * var(--radius-scale));
-  --shape-pill: 9999px;
-
-  --button-join-seam: color-mix(in oklab, var(--accent-foreground) 20%, transparent);
-  --control-height-xl: 40px;
-  --select-min-width: 220px;
-  --composer-attachment-radius: max(
-    0px,
-    calc(var(--shape-composer) - var(--composer-editor-start))
-  );
-  --composer-control-height: 32px;
-  /* A corner action can only keep a radius up to half of its width. */
-  --composer-footer: max(
-    calc(var(--spacing) * 2),
-    calc(var(--shape-composer) - var(--composer-control-height) / 2)
-  );
-  --control-mark-size: 18px;
-  --control-thumb: #fff;
-
-  --reading-gutter: 16px;
-  --reading-gutter-wide: 24px;
-  --composer-editor-top: 14px;
-  --composer-editor-bottom: 8px;
-  --composer-editor-line-height: calc(var(--fs-prose) * var(--leading-body));
-  --composer-editor-min-height: calc(var(--composer-editor-line-height) * 1.5);
-  --composer-editor-start: calc(var(--composer-footer) + var(--spacing) * 2);
-  --composer-editor-end: calc(var(--composer-footer) + var(--spacing) * 2);
-
-  --dur-color-base: 100ms;
-  --ease-state: cubic-bezier(0.4, 0, 0.2, 1);
-
-  --dur-instant: calc(var(--dur-instant-base) * var(--motion-scale));
-  --glyph-step: 0.8;
-
-  --dur-color: calc(var(--dur-color-base) * var(--motion-scale));
-  --dur-fast: calc(var(--dur-fast-base) * var(--motion-scale));
-  --dur-med: calc(var(--dur-med-base) * var(--motion-scale));
-  --dur-slow: calc(var(--dur-slow-base) * var(--motion-scale));
-
-  --polish-fast: var(--dur-fast) var(--ease-out);
-
-  --layer-card: 15;
-  --layer-resizer: 25;
-  --layer-chrome-control: 30;
-  --layer-notification: 40;
-
-  --app-user-message-surface: var(--surface-secondary);
-  --seam-wash: color-mix(in oklab, var(--shadow-cast) 20%, transparent);
-  --boundary-emphasis: color-mix(in oklab, var(--foreground) 28%, var(--border-strong));
-  /* Forty-five Han characters at the reading size. */
-  --content-max: 736px;
-  --reading-column-max: calc(var(--content-max) + 2 * var(--reading-gutter-wide));
-}
 
 html {
   -webkit-touch-callout: none;
@@ -141,104 +78,13 @@ img,
 svg {
   -webkit-user-drag: none;
 }
+.media-edge,
 .msg-content img:not([class]) {
-  outline: 1px solid rgba(0, 0, 0, 0.1);
+  outline: 1px solid var(--color-media-edge);
   outline-offset: -1px;
-}
-[data-theme="dark"] .msg-content img:not([class]) {
-  outline-color: rgba(255, 255, 255, 0.1);
 }
 body {
   font-variant-numeric: tabular-nums;
-}
-@layer base {
-  :where(*) {
-    scrollbar-width: thin;
-    scrollbar-color: var(--scrollbar-thumb) transparent;
-  }
-
-  h1,
-  h2,
-  h3,
-  h4,
-  h5,
-  h6 {
-    font-weight: 600;
-    text-wrap: balance;
-  }
-
-  p,
-  li,
-  dd,
-  figcaption,
-  blockquote,
-  summary {
-    text-wrap: pretty;
-  }
-  [data-control="button"] {
-    border: 0 solid;
-    background-color: transparent;
-    padding: 0;
-    font-family: var(--font-sans);
-    text-align: left;
-  }
-
-  [data-control="button"]:is(:disabled, [aria-disabled="true"]):not([data-pending]) {
-    cursor: not-allowed;
-    opacity: var(--disabled-opacity);
-  }
-}
-.font-mono {
-  font-variant-numeric: tabular-nums;
-  font-feature-settings: "tnum" 1;
-}
-
-::selection {
-  background: color-mix(in oklab, var(--accent) 30%, transparent);
-  color: var(--foreground);
-}
-
-[data-theme="dark"] {
-  --wash-step: max(3%, calc(var(--depth-step) / 2));
-  --app-user-message-surface: var(--surface-tertiary);
-
-  --shadow-cast: rgb(0 0 0 / 0.55);
-  --color-media-edge: rgb(255 255 255 / 0.1);
-}
-
-* {
-  box-sizing: border-box;
-}
-
-:root {
-  --window-controls-gutter: 78px;
-  --window-header-height: max(
-    var(--surface-header-height),
-    var(--window-control-size) + 2 * var(--spacing)
-  );
-  --window-controls-centre: calc(var(--window-header-height) / 2);
-  --color-media-edge: rgb(0 0 0 / 0.1);
-  --color-media-scrim: rgb(0 0 0 / 0.55);
-  --color-media-preview: #161616;
-  --color-on-media: #ffffff;
-  --window-sidebar-start: max(var(--reading-gutter), var(--window-controls-gutter));
-  --window-control-size: max(var(--control-height-sm), var(--control-target-min));
-  --window-sidebar-control-span: calc(var(--window-control-size) + var(--spacing) * 2.5);
-  --dock-control-span: calc(var(--window-control-size) * 2 + var(--spacing) * 3.5);
-  --dock-content-edge: calc(var(--layout-compact-gutter) + var(--focus-inset-edge));
-  --dock-tab-inset: calc(var(--spacing) * 2);
-  --notification-gutter: 1rem;
-  --notification-list-padding: calc(var(--spacing) * 2);
-  --notification-toast-padding: 16px;
-  /* Keep a control row readable after the list and leading toast padding. */
-  --notification-min-reading-height: calc(
-    max(var(--control-height-md), var(--control-target-min)) + 2 *
-      var(--notification-list-padding) + var(--notification-toast-padding)
-  );
-  --notification-reading-space: calc(
-    var(--notification-min-reading-height) + 2 * var(--notification-gutter)
-  );
-  --dur-drawer: calc(var(--dur-drawer-base) * var(--motion-scale));
 }
 html,
 body,
@@ -265,15 +111,11 @@ body,
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  background: var(--app-drawer-surface);
+  background: var(--color-drawer);
 }
 
 .agent-notification-layer {
   display: contents;
-}
-
-.agent-shell[data-toasts] [data-slot="composer-overlay"] {
-  --notification-composer-clearance: var(--notification-reading-space);
 }
 
 .agent-window-sidebar-control {
@@ -319,7 +161,7 @@ body,
   min-width: 0;
   flex-direction: column;
   contain: layout paint;
-  background: var(--app-drawer-surface);
+  background: var(--color-drawer);
   --row-ink: var(--muted);
 }
 
@@ -332,13 +174,6 @@ body,
   syntax: "<color>";
   inherits: false;
   initial-value: transparent;
-}
-
-/* Resolve these expressions at the consumer; typed lengths compound native WebKit page zoom. */
-@property --notification-composer-clearance {
-  syntax: "*";
-  inherits: false;
-  initial-value: 0px;
 }
 
 .agent-content-card {
@@ -363,17 +198,17 @@ body,
 
 /* Classic: the content card meets the drawer at a seam that aiming at the rail emphasises. */
 :root[data-layout="classic"] .agent-drawer-surface {
-  box-shadow: var(--app-pane-wash-end) var(--seam-wash);
+  box-shadow: inset -12px 0 12px -6px var(--seam-wash);
 }
 
 :root[data-layout="classic"] .agent-settings-layer {
-  background: var(--app-content-surface);
+  background: var(--color-canvas);
 }
 
 :root[data-layout="classic"] .agent-content-card {
-  background: var(--app-content-surface);
+  background: var(--color-canvas);
   --shell-boundary: var(--border-strong);
-  box-shadow: var(--app-card-edge) var(--shell-boundary);
+  box-shadow: inset 0.5px 0 0 0 var(--shell-boundary);
   transition: box-shadow var(--dur-drawer) var(--ease-drawer);
 }
 
@@ -397,8 +232,8 @@ body,
   inset-block: 0;
   inset-inline-end: 0;
   inline-size: 12px;
-  border-inline-end: 0.5px solid var(--seam-line);
-  box-shadow: var(--app-pane-wash-end) var(--seam-wash);
+  border-inline-end: 0.5px solid var(--border-strong);
+  box-shadow: inset -12px 0 12px -6px var(--seam-wash);
   pointer-events: none;
 }
 
@@ -415,7 +250,7 @@ body,
 /* Islands: reading surfaces sit inset on the floor. Shared rules read --island-inset, which no
    other layout sets. */
 :root[data-layout="islands"] {
-  --island-inset: var(--app-island-gap);
+  --island-inset: calc(var(--spacing) * 2);
 }
 
 :root[data-layout="islands"] .agent-seam-rail {
@@ -442,8 +277,8 @@ body,
 /* The window controls and the pane headers share the floor above the work surfaces. */
 :root[data-layout="islands"] .agent-workspace-surface {
   margin-block-start: var(--island-inset);
-  border-radius: var(--app-island-radius);
-  background-color: var(--app-content-surface);
+  border-radius: var(--shape-xl);
+  background-color: var(--color-canvas);
   overflow: clip;
 }
 
@@ -457,7 +292,11 @@ body,
 }
 
 :root[data-layout="classic"] .agent-dock-row[data-presentation="dock"] .agent-context-dock {
-  background-color: var(--app-dock-tabstrip-surface);
+  background-color: color-mix(
+    in oklab,
+    var(--foreground) calc(var(--depth-step) * 0.75),
+    var(--color-dock)
+  );
 }
 
 .agent-surface-header {
@@ -467,7 +306,6 @@ body,
   align-items: center;
   gap: calc(var(--spacing) * 2);
   padding-inline: var(--reading-gutter);
-  background-color: var(--app-header-surface);
   -webkit-app-region: drag;
   --wails-draggable: drag;
 }
@@ -527,7 +365,7 @@ body,
 }
 
 :root[data-layout="classic"] .agent-surface-divider {
-  box-shadow: var(--app-header-edge) var(--border);
+  box-shadow: inset 0 -0.5px 0 0 var(--border);
 }
 
 .agent-surface-header[data-window-corner] {
@@ -575,13 +413,13 @@ body,
 
 @media (prefers-reduced-motion: no-preference) {
   .agent-dock-row[data-presentation="dock"] .agent-conversation-pane {
-    transition: opacity var(--polish-fast);
+    transition: opacity var(--dur-fast) var(--ease-out);
   }
 
   .agent-dock-row[data-presentation="main"][data-dock="open"] .agent-conversation-pane {
     transition:
-      opacity var(--polish-fast),
-      visibility var(--polish-fast);
+      opacity var(--dur-fast) var(--ease-out),
+      visibility var(--dur-fast) var(--ease-out);
   }
 }
 
@@ -595,15 +433,15 @@ body,
   flex-direction: column;
   overflow: hidden;
   contain: layout paint;
-  background: var(--app-dock-surface);
+  background: var(--color-dock);
 }
 
 .agent-dock-row[data-presentation="dock"] .agent-context-dock > .agent-workspace-surface {
-  background-color: var(--app-dock-surface);
+  background-color: var(--color-dock);
 }
 
 .agent-dock-row[data-presentation="dock"] .agent-context-dock {
-  transition: opacity var(--polish-fast);
+  transition: opacity var(--dur-fast) var(--ease-out);
 }
 
 .agent-dock-row[data-presentation="dock"][data-dock="collapsed"] .agent-context-dock {
@@ -628,7 +466,7 @@ body,
   background: var(--color-canvas);
 }
 
-:root[data-paper-texture] :is(.agent-drawer-surface, .agent-workspace-view, .msg-scroll-viewport),
+:root[data-paper-texture] :is(.agent-drawer-surface, .agent-workspace-view),
 :root[data-paper-texture][data-layout="classic"]
   :is(.agent-content-card, .agent-context-dock, .agent-settings-layer),
 :root[data-paper-texture][data-layout="islands"] .agent-workspace-surface,
@@ -657,7 +495,7 @@ body,
 
 .agent-surface-header.agent-dock-header {
   gap: var(--spacing);
-  padding-inline: calc(var(--dock-content-edge) - var(--dock-tab-inset)) var(--dock-control-span);
+  padding-inline: calc(var(--dock-content-edge) - var(--spacing) * 2) var(--dock-control-span);
 }
 
 .agent-index-scroll {
@@ -689,48 +527,6 @@ body,
   --wash-nav-current: transparent;
   --wash-nav-current-hover: var(--wash-nav-hover);
   --row-weight: var(--fw-medium);
-}
-
-:where(*)::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
-}
-:where(*)::-webkit-scrollbar-track,
-:where(*)::-webkit-scrollbar-corner {
-  background: transparent;
-}
-:where(*)::-webkit-scrollbar-thumb {
-  background: var(--scrollbar-thumb);
-  border-radius: var(--shape-pill);
-  border: 2px solid transparent;
-  background-clip: content-box;
-  min-height: 32px;
-  min-width: 32px;
-}
-:where(*)::-webkit-scrollbar-thumb:hover {
-  background: var(--scrollbar-thumb-strong);
-  background-clip: content-box;
-}
-
-@media (forced-colors: active) {
-  :where(*) {
-    scrollbar-color: auto;
-  }
-  :where(*)::-webkit-scrollbar-thumb {
-    background: CanvasText;
-  }
-}
-
-.msg-scroll-viewport {
-  background: var(--app-content-surface);
-  --transcript-editor-start: var(--composer-editor-start);
-  /* Centered rows use the scroll content width (100%), not the full frame (100cqi). */
-  --transcript-text-shift: calc(
-    var(--transcript-editor-start) -
-      (min(100cqi, var(--reading-column-max)) - min(100%, var(--reading-column-max))) / 2
-  );
-  scrollbar-gutter: stable both-edges;
-  overscroll-behavior: contain;
 }
 
 [data-transcript-message-id] [data-reading-focus="passage"]:focus-visible,
@@ -798,19 +594,4 @@ body,
 [data-slot="mermaid-full"] svg {
   display: block;
   margin-inline: auto;
-}
-[data-slot="provider-mark"] > svg {
-  width: 100%;
-  height: 100%;
-}
-@media (hover: none) {
-  [data-reveal="hover"] {
-    opacity: 1;
-    visibility: inherit;
-    pointer-events: auto;
-  }
-  [data-reveal="rest"] {
-    opacity: 0;
-    pointer-events: none;
-  }
 }

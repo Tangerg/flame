@@ -17,14 +17,13 @@ import { Check, ChevronLeft, CircleInfo } from "@flame/icons/react";
 import { Button } from "../basic/button";
 import { ButtonPrimitive } from "../basic/button-primitive";
 import { handoffFocus } from "../focus";
-import { floatingRow } from "./option-row";
 import { isImeKey } from "../keyboard";
-import { MENU_SURFACE } from "../control-surface";
+import { optionItem } from "../basic/option-item.styles";
 import { Popover } from "../basic/popover";
 import { SearchField } from "../basic/search-field";
 import type { Placement as OverlayPlacement } from "../basic/overlay-placement";
 import { motion } from "motion/react";
-import { selectionTransition } from "../selection-motion";
+import { themeTransition } from "../theme-motion";
 import {
   color,
   layout,
@@ -60,11 +59,9 @@ const styles = stylex.create({
   captionedLine: { flexWrap: "wrap", rowGap: space.s0_5 },
   fitRowText: { maxInlineSize: "100%" },
   caption: { flexShrink: 0, color: color.foregroundFaint },
-  mark: { flexShrink: 0, color: color.accentSoftForeground },
-
   popup: {
     "--layout-menu-inset": space.s1_5,
-    "--menu-item-radius": `max(0px, calc(${radius.floatingPanel} - ${layout.menuInset}))`,
+    padding: layout.menuInset,
     display: "flex",
     width: "max(300px, 22em)",
     maxWidth: "var(--available-width)",
@@ -103,7 +100,7 @@ const styles = stylex.create({
   },
   rankedList: {
     // Keep a choice reachable before the footer takes over the scrollport.
-    minHeight: "max(var(--control-height-md), var(--control-target-min))",
+    minHeight: layout.controlHeight,
     overscrollBehavior: "auto",
     gap: space.s0_5,
     "--catalog-info-opacity": { [hoverOnly]: "0" },
@@ -131,7 +128,6 @@ const styles = stylex.create({
   rankedItem: {
     "--button-radius": radius.menu,
     display: "grid",
-    gridTemplateColumns: "minmax(0, 1fr) auto",
     alignItems: "center",
     borderRadius: radius.menu,
   },
@@ -140,16 +136,24 @@ const styles = stylex.create({
     "--catalog-info-events": { [focusedChoiceOrDetails]: "auto" },
   },
   hoveredRow: {
-    backgroundColor: surface.hover,
+    backgroundColor: surface.default,
     "--catalog-info-opacity": "1",
     "--catalog-info-events": "auto",
   },
+  // The mark of the chosen one stands at the end, as in a menu.
   choice: {
-    fontFamily: "inherit",
-    gap: space.s2,
-    paddingInlineEnd: space.s1,
+    "--mark-room": `calc(var(--icon-md) + ${space.s2})`,
+    gridArea: "1 / 1",
+    paddingInlineEnd: `calc(${space.s2} + var(--mark-room))`,
   },
+  detailedChoice: {
+    paddingInlineEnd: `calc(${space.s2} + var(--mark-room) + var(--control-height-sm))`,
+  },
+  mark: { position: "absolute", insetInlineEnd: space.s2 },
   detailsAction: {
+    gridArea: "1 / 1",
+    justifySelf: "end",
+    marginInlineEnd: `calc(var(--icon-md) + ${space.s2})`,
     color: color.muted,
     opacity: { default: "var(--catalog-info-opacity, 1)", ":focus-visible": 1 },
     pointerEvents: {
@@ -158,9 +162,7 @@ const styles = stylex.create({
     },
   },
   insetFocus: {
-    boxShadow: { ":focus-visible": "none" },
-    outline: { ":focus-visible": "var(--focus-ring)" },
-    outlineOffset: "var(--focus-inset-offset)",
+    outlineOffset: { ":focus-visible": "var(--focus-inset-offset)" },
   },
   optionWarning: { display: "block", color: color.muted },
   footer: {
@@ -199,13 +201,6 @@ const styles = stylex.create({
     paddingBlock: `${space.s1_5} ${space.s2}`,
   },
   feedback: { display: "grid", gap: space.s1, paddingInline: space.s1 },
-  rowCurrent: {
-    backgroundColor: {
-      default: surface.selected,
-      ":is([data-highlighted]):not(:disabled, [aria-disabled=true], [data-disabled])":
-        surface.selectedHover,
-    },
-  },
 });
 
 export interface CatalogPickerItem extends Searchable {
@@ -323,7 +318,7 @@ function CatalogChoiceContents({
         )}
       </span>
       {item.active && (
-        <Icon glyph={Check} size="xs" {...stylex.props(styles.mark)} />
+        <Icon glyph={Check} size="md" {...stylex.props(styles.mark)} />
       )}
     </>
   );
@@ -461,7 +456,6 @@ export function RankedCatalogPicker<Item extends CatalogPickerItem>({
         styles.rankedItem,
         hoveredId === undefined && styles.focusedRow,
         hoveredId === item.id && styles.hoveredRow,
-        item.active && styles.rowCurrent,
       )}
     >
       <ButtonPrimitive
@@ -478,8 +472,9 @@ export function RankedCatalogPicker<Item extends CatalogPickerItem>({
           }
         }}
         {...stylex.props(
-          floatingRow(item.leading ? "pick" : "pickPlain", "md"),
+          optionItem({ highlighted: false }),
           styles.choice,
+          !!details && styles.detailedChoice,
         )}
       >
         <CatalogChoiceContents
@@ -532,7 +527,7 @@ export function RankedCatalogPicker<Item extends CatalogPickerItem>({
             ? { height: `min(${heldHeight}px, var(--available-height))` }
             : undefined
         }
-        {...stylex.props(MENU_SURFACE.content, styles.popup, type.uiMd)}
+        {...stylex.props(styles.popup, type.uiMd)}
       >
         <motion.div
           hidden={showingDetails}
@@ -540,7 +535,7 @@ export function RankedCatalogPicker<Item extends CatalogPickerItem>({
           animate={
             showingDetails ? { x: -10, opacity: 0 } : { x: 0, opacity: 1 }
           }
-          transition={selectionTransition}
+          transition={themeTransition.med}
           onFocusCapture={(event) => {
             // A stationary pointer must not highlight another row during keyboard navigation.
             if (event.target.matches(":focus-visible")) setHoveredId(undefined);
@@ -549,7 +544,6 @@ export function RankedCatalogPicker<Item extends CatalogPickerItem>({
         >
           <SearchField
             ref={searchRef}
-            variant="secondary"
             aria-label={placeholder}
             aria-controls={listId}
             clearLabel={clearLabel}
@@ -615,7 +609,7 @@ export function RankedCatalogPicker<Item extends CatalogPickerItem>({
             className={stylex.props(styles.detail).className}
             initial={{ x: 10, opacity: 0 }}
             animate={{ x: 0, opacity: 1 }}
-            transition={selectionTransition}
+            transition={themeTransition.med}
           >
             <div {...stylex.props(styles.detailHeader)}>
               <Button

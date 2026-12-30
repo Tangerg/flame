@@ -32,8 +32,8 @@ import {
   mergeRegister,
 } from "lexical";
 import * as stylex from "@stylexjs/stylex";
-import { isImeKey, useContentVisible } from "@flame/ui";
-import { color, motion, type as typeStep } from "@flame/ui/tokens.stylex";
+import { DraftFrame, draftText, isImeKey, useContentVisible } from "@flame/ui";
+import { type as typeStep } from "@flame/ui/tokens.stylex";
 import {
   $restoreContent,
   $setTextBlocks,
@@ -59,48 +59,6 @@ import { useT } from "@/lib/i18n/index";
 const TEXT_FORMAT_KEYS = ["b", "i", "u"];
 
 const styles = stylex.create({
-  host: {
-    position: "relative",
-    display: "flex",
-    flexDirection: "column",
-    justifyContent: "center",
-    flexShrink: 0,
-    // Limit travel to the surrounding padding, even across a paste or a quick reversal.
-    height: "var(--draft-height, auto)",
-    minHeight: "calc(var(--draft-height) - 2 * var(--draft-travel))",
-    maxHeight: "calc(var(--draft-height) + 2 * var(--draft-travel))",
-    marginInlineStart: "calc(-1 * var(--composer-editor-start))",
-    marginInlineEnd: "calc(-1 * var(--composer-editor-end))",
-    transitionProperty: "height",
-    transitionDuration: motion.fast,
-    transitionTimingFunction: motion.easeOut,
-  },
-  // The overlay does not size the editor, so a wrapped placeholder would run into the toolbar.
-  placeholder: {
-    position: "absolute",
-    insetBlockStart: 0,
-    insetInlineStart: "var(--composer-editor-start)",
-    insetInlineEnd: "var(--composer-editor-end)",
-    overflow: "hidden",
-    whiteSpace: "nowrap",
-    textOverflow: "ellipsis",
-    pointerEvents: "none",
-    color: color.foregroundFaint,
-    opacity: "var(--composer-placeholder-opacity, 1)",
-    transitionProperty: "opacity",
-    transitionDuration: motion.fast,
-    transitionTimingFunction: motion.easeOut,
-  },
-  editor: {
-    flexShrink: 0,
-    paddingInlineStart: "var(--composer-editor-start)",
-    paddingInlineEnd: "var(--composer-editor-end)",
-    minHeight: "var(--composer-editor-min-height)",
-    maxHeight: "var(--composer-editor-max-height, 8lh)",
-    overflowY: "auto",
-    whiteSpace: "pre-wrap",
-    overflowWrap: "anywhere",
-  },
   // A finished line keeps its break while the next one is typed.
   paragraph: { textWrap: "stable" },
 });
@@ -133,6 +91,8 @@ export interface DraftEditorProps extends DraftInput {
   placeholder: string;
   describedBy?: string;
   commands?: readonly SlashCommandSuggestion[];
+  /** How far the text grows before it scrolls. */
+  styles: stylex.StyleXStyles;
   children?: ReactNode;
 }
 
@@ -146,36 +106,11 @@ export function DraftEditor({
   placeholder,
   describedBy,
   commands = NO_COMMANDS,
+  styles: limits,
   children,
   ...input
 }: DraftEditorProps) {
-  const frame = useRef<HTMLDivElement>(null);
   const visible = useContentVisible();
-  useLayoutEffect(() => {
-    const host = frame.current;
-    const input = inputRef.current;
-    if (!visible || !host || !input) return;
-    // Fit pasted lines before their first paint. Resizing the frame also
-    // resizes the transcript, so never write inside its resize pass.
-    let pending = 0;
-    const schedule = () => {
-      if (pending) return;
-      pending = requestAnimationFrame(() => {
-        pending = 0;
-        host.style.setProperty("--draft-height", getComputedStyle(input).height);
-      });
-    };
-    const edits = new MutationObserver(schedule);
-    edits.observe(input, { subtree: true, childList: true, characterData: true });
-    const resize = new ResizeObserver(schedule);
-    resize.observe(input);
-    return () => {
-      edits.disconnect();
-      resize.disconnect();
-      cancelAnimationFrame(pending);
-      host.style.removeProperty("--draft-height");
-    };
-  }, [inputRef, visible]);
   return (
     <LexicalComposer
       initialConfig={{
@@ -193,7 +128,7 @@ export function DraftEditor({
         },
       }}
     >
-      <div ref={frame} {...stylex.props(styles.host)}>
+      <DraftFrame editor={inputRef}>
         <PlainTextPlugin
           // WebKit needs an editable DOM target when the workspace restores focus.
           // Lexical's editable listener updates its rendered prop one commit later.
@@ -206,18 +141,17 @@ export function DraftEditor({
               aria-describedby={describedBy}
               aria-placeholder={placeholder}
               placeholder={() => (
-                <span aria-hidden="true" {...stylex.props(styles.placeholder, typeStep.prose)}>
+                <span aria-hidden="true" {...stylex.props(draftText.placeholder, typeStep.prose)}>
                   {placeholder}
                 </span>
               )}
               data-slot="composer-input"
-              data-chrome-focus=""
-              {...stylex.props(styles.editor, typeStep.prose)}
+              {...stylex.props(draftText.text, limits, typeStep.prose)}
             />
           }
           ErrorBoundary={LexicalErrorBoundary}
         />
-      </div>
+      </DraftFrame>
       {children}
       <Input {...input} />
       <DraftSuggestions commands={commands} />

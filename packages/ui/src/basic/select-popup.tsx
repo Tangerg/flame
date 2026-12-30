@@ -9,13 +9,14 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
+import { Icon } from "./font-scale";
 import {
   useHiddenPopupRelease,
   useHiddenRootRetirement,
 } from "./popup-visibility";
 import { usePressFeedback } from "./press-feedback";
 import type { Searchable } from "./search-words";
-import { selectListClasses, type SelectVariants } from "./select.styles";
+import { selectListClasses } from "./select.styles";
 
 export interface SelectOption<
   Value extends string | number,
@@ -34,13 +35,10 @@ export interface SelectOption<
   disabled?: boolean;
 }
 
-export interface SelectChoiceProps<Value extends string | number>
-  extends
-    Omit<
-      ComponentPropsWithRef<"button">,
-      "children" | "onChange" | "type" | "value"
-    >,
-    SelectVariants {
+export interface SelectChoiceProps<Value extends string | number> extends Omit<
+  ComponentPropsWithRef<"button">,
+  "children" | "onChange" | "type" | "value"
+> {
   options: readonly SelectOption<Value>[];
   /** `null` shows the placeholder. */
   value: Value | null;
@@ -96,7 +94,7 @@ export function useSelectOption({
           </span>
         )}
         {state.selected && (
-          <Check aria-hidden="true" className={selectListClasses.mark} />
+          <Icon glyph={Check} className={selectListClasses.mark} />
         )}
       </div>
     ),
@@ -122,7 +120,7 @@ export function useOptionPopup(
     positioner: {
       align: "start" as const,
       sideOffset: 4,
-      style: { zIndex: "var(--z-index-overlay)" },
+      style: { zIndex: "var(--layer-overlay)" },
       render: (props: ComponentPropsWithRef<"div">, state: PopupState) => (
         <Positioner
           {...props}

@@ -33,8 +33,7 @@ function isPressedReadingTarget(
 ): boolean {
   return Boolean(
     pressed &&
-    (target.contains(pressed) ||
-      pressed.closest("label, [data-focus-proxy]")?.contains(target)),
+    (target.contains(pressed) || pressed.closest("label")?.contains(target)),
   );
 }
 

@@ -170,13 +170,9 @@ export function ConfirmDialog({
         >
           <AlertDialog.Dialog>
             <AlertDialog.Header>
-              {destructive && <AlertDialog.Icon />}
               <AlertDialog.Heading>{title}</AlertDialog.Heading>
             </AlertDialog.Header>
-            <AlertDialog.Body
-              data-destructive={destructive || undefined}
-              {...stylex.props(styles.body)}
-            >
+            <AlertDialog.Body {...stylex.props(styles.body)}>
               {(invalidated || description) && (
                 <AlertDialog.Description
                   aria-live="polite"

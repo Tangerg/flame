@@ -2,10 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { useEffectEvent, useLayoutEffect, type RefObject } from "react";
 import { radius } from "@flame/ui/tokens.stylex";
 
-const ISLAND_CORNER = {
-  default: null,
-  ":is([data-layout='islands'] *)": "var(--app-island-radius)",
-};
+const ISLAND_CORNER = { default: null, ":is([data-layout='islands'] *)": radius.xl };
 
 export const readerStyles = stylex.create({
   frame: {

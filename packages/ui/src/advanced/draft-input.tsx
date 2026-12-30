@@ -1,19 +1,18 @@
 import * as stylex from "@stylexjs/stylex";
 import type { Ref } from "react";
 import { isImeKey } from "../keyboard";
-import { color, leading, space, type } from "../tokens.stylex";
+import { color, layout, leading, space, type } from "../tokens.stylex";
 
 const inline = ':is([data-slot="message-field"] > *)';
 const styles = stylex.create({
   field: {
-    "--message-block":
-      "calc((max(var(--control-height-md, 2.25rem), var(--control-target-min, 0px)) - 1lh) / 2)",
+    "--message-block": `calc((${layout.controlHeight} - 1lh) / 2)`,
     flex: { default: "0 0 auto", [inline]: "1" },
     minWidth: 0,
     boxSizing: "border-box",
     fieldSizing: "content",
     minHeight: {
-      default: "var(--composer-editor-min-height, 1.5lh)",
+      default: "1.5lh",
       [inline]: "calc(1lh + 2 * var(--message-block))",
     },
     maxHeight: {
@@ -33,8 +32,8 @@ const styles = stylex.create({
     fontFamily: "inherit",
     lineHeight: leading.body,
     "::placeholder": {
-      color: "var(--field-placeholder, var(--muted))",
-      opacity: "var(--composer-placeholder-opacity, 1)",
+      color: "var(--field-placeholder)",
+      opacity: "var(--draft-placeholder, 1)",
     },
   },
 });

@@ -13,6 +13,7 @@ import {
   type RefObject,
 } from "react";
 import { createPortal } from "react-dom";
+import { controlStyles } from "../control.styles";
 import { useContentVisible } from "../content-visibility";
 import { HeadingLevel, useHeadingTag } from "../heading-level";
 import { Metadata } from "./metadata";
@@ -162,13 +163,6 @@ const styles = stylex.create({
     paddingBlockEnd: "var(--panel-block)",
     borderRadius: radius.row,
     // A ring around the whole page would outshout what is on it.
-    outline: {
-      default: null,
-      ":focus-visible": {
-        default: "none",
-        "@media (forced-colors: active)": "var(--focus-ring)",
-      },
-    },
     backgroundImage: {
       default: null,
       ":focus-visible": `linear-gradient(${surface.controlEdge} 0 0)`,
@@ -450,7 +444,8 @@ export function Panel({
               onScroll={onScroll}
               {...stylex.props(
                 styles.body,
-                bounded && !filled && styles.bodyViewport,
+                bounded &&
+                  !filled && [styles.bodyViewport, controlStyles.ringless],
                 filled && styles.edgeBody,
                 edgeToEdge === "controls" && styles.edgePage,
               )}

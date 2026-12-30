@@ -1,87 +1,70 @@
 import * as stylex from "@stylexjs/stylex";
-import { layout } from "../tokens.stylex";
-import { clsx, type ClassValue } from "clsx";
 import { controlStyles } from "../control.styles";
-import { joinedButtonStyles } from "./button-group.styles";
-const active = ':where(:not(:disabled, [aria-disabled="true"])):active';
-const icon =
-  ':where(*) svg:not([data-slot="spinner"] svg, [data-slot="link-icon"] svg)';
+import {
+  color,
+  fontSize,
+  layout,
+  motion,
+  radius,
+  space,
+  surface,
+  weight,
+} from "../tokens.stylex";
+
+const icon = ':where(*) svg:not([data-slot="spinner"] svg)';
+const softIcon =
+  ':where(*) svg:not([data-glyph="full"], [data-slot="spinner"] svg)';
+
+// An open menu inserts focus guards among the buttons.
+const first = ":nth-child(1 of :not([data-base-ui-focus-guard]))";
+const last = ":nth-last-child(1 of :not([data-base-ui-focus-guard]))";
+const afterFirst = ":nth-child(n + 2 of :not([data-base-ui-focus-guard]))";
+
 const styles = stylex.create({
   base: {
     "@layer components": {
       position: "relative",
       isolation: "isolate",
       display: "inline-flex",
-      width: "fit-content",
       alignItems: "center",
       justifyContent: "center",
-      gap: "0.5rem",
-      "--button-inset": "1rem",
+      gap: space.s2,
+      width: "fit-content",
       paddingInline: "var(--button-inset)",
-      borderRadius: "var(--button-radius, var(--radius-3xl))",
-      fontSize: "0.875rem",
+      borderRadius: radius.button,
+      fontSize: fontSize.uiMd,
+      fontWeight: weight.medium,
       lineHeight: "var(--control-line-height-sm)",
-      fontWeight: 500,
       textAlign: "center",
-      userSelect: "none",
-      WebkitTapHighlightColor: "transparent",
       cursor: "var(--cursor-interactive)",
-      outline: {
-        default: "none",
-        "@media (forced-colors: active)": "revert-layer",
-      },
-      transform: {
-        default: "var(--button-rest-transform, translateZ(0))",
-        [active]:
-          "var(--button-active-transform, scale(var(--button-press-scale, 0.97)))",
-      },
-      transition:
-        "transform 250ms var(--ease-smooth), background-color 100ms var(--ease-out), box-shadow 100ms var(--ease-out)",
+      color: "var(--button-fg)",
       backgroundColor: {
-        default: "var(--button-rest-bg, var(--button-bg))",
-        [active]: "var(--button-bg-pressed)",
-        "@media (hover: hover)": {
-          ":hover": "var(--button-bg-hover)",
-        },
+        default: "var(--button-bg)",
+        ":active": "var(--button-bg-hover)",
+        "@media (hover: hover)": { ":hover": "var(--button-bg-hover)" },
       },
-      color: "var(--button-fg, currentColor)",
-      willChange: {
-        [active]: "transform",
-      },
+      transform: { ":active": motion.press },
+      transitionProperty: "transform, background-color, border-color, color",
+      transitionDuration: `${motion.fast}, ${motion.color}, ${motion.color}, ${motion.color}`,
+      transitionTimingFunction: `${motion.easeOut}, ${motion.easeState}, ${motion.easeState}, ${motion.easeState}`,
       [icon]: {
+        marginInline: `calc(-1 * ${space.s0_5})`,
         pointerEvents: "none",
-        flexShrink: 0,
-        alignSelf: "center",
-        width: "var(--control-icon-size, 1rem)",
-        height: "var(--control-icon-size, 1rem)",
-        marginInline: "-0.125rem",
       },
+      // Beside its label a glyph would look bolder than the words.
+      [softIcon]: { opacity: 0.8 },
     },
   },
   sm: {
     "@layer components": {
-      "--button-size":
-        "max(var(--control-target-min, 0px), var(--control-height-sm, 2rem))",
-      "--button-press-scale": 0.98,
-      "--button-inset": "0.75rem",
-      [icon]: {
-        width: "1rem",
-        height: "1rem",
-      },
+      "--button-size": layout.controlHeightSm,
+      "--button-inset": space.s3,
     },
   },
   md: {
     "@layer components": {
       "--button-size": layout.controlHeight,
-    },
-  },
-  lg: {
-    "@layer components": {
-      "--button-size":
-        "max(var(--control-target-min, 0px), var(--control-height-lg, 2.5rem))",
-      "--button-press-scale": 0.96,
-      fontSize: "1rem",
-      lineHeight: 1.5,
+      "--button-inset": space.s4,
     },
   },
   wrapping: {
@@ -90,30 +73,23 @@ const styles = stylex.create({
       minHeight: "var(--button-size)",
       // One line makes exactly this height. Wrapped lines keep the same room around them.
       paddingBlock:
-        "max(0px, (var(--button-size) - 1lh) / 2 - var(--button-border, 0px))",
+        "max(0px, (var(--button-size) - 1lh) / 2 - var(--button-edge))",
       whiteSpace: "normal",
       overflowWrap: "break-word",
     },
   },
   iconOnly: {
     "@layer components": {
-      "--button-inset": "calc((var(--button-size) - 1rem) / 2)",
+      "--button-inset": "calc((var(--button-size) - var(--icon-md)) / 2)",
+      flexShrink: 0,
       width: "var(--button-size)",
       height: "var(--button-size)",
-      flexShrink: 0,
       paddingInline: 0,
-      paddingBlock: 0,
-      whiteSpace: "nowrap",
-    },
-  },
-  fullWidth: {
-    "@layer components": {
-      width: "100%",
     },
   },
   filled: {
     "@layer components": {
-      "--kbd-fg": "color-mix(in oklab, var(--button-fg) 75%, transparent)",
+      "--button-edge": "0px",
       outline: {
         "@media (forced-colors: active)": {
           ":not(:focus-visible)": "1px solid ButtonText",
@@ -125,137 +101,140 @@ const styles = stylex.create({
     "@layer components": {
       "--button-bg": "var(--accent)",
       "--button-bg-hover": "var(--accent-hover)",
-      "--button-bg-pressed": "var(--accent-hover)",
-      "--button-fg": "var(--accent-foreground)",
+      "--button-fg": color.accentForeground,
     },
   },
   tertiary: {
     "@layer components": {
-      "--button-bg": "var(--default)",
-      "--button-bg-hover": "var(--default-hover)",
-      "--button-bg-pressed": "var(--default-hover)",
-      "--button-fg": "var(--default-foreground)",
-    },
-  },
-  ghost: {
-    "@layer components": {
-      "--button-bg": {
-        default: "transparent",
-        '[aria-haspopup][aria-expanded="true"]': "var(--button-bg-hover)",
-      },
-      "--button-bg-hover": "var(--default)",
-      "--button-bg-pressed": "var(--default)",
-      "--button-fg": "var(--default-foreground)",
-    },
-  },
-  outline: {
-    "@layer components": {
-      "--button-bg-hover":
-        "color-mix(in srgb, var(--default) 60%, transparent)",
-      "--button-border": "1px",
-      borderWidth: "var(--button-border)",
-      borderStyle: "solid",
-      borderColor: "var(--border)",
+      "--button-bg": surface.default,
+      "--button-bg-hover": surface.defaultHover,
+      "--button-fg": color.foreground,
     },
   },
   danger: {
     "@layer components": {
       "--button-bg": "var(--danger-solid)",
       "--button-bg-hover": "var(--danger-hover)",
-      "--button-bg-pressed": "var(--danger-hover)",
       "--button-fg": "var(--danger-foreground)",
     },
   },
-  dangerSoft: {
+  "danger-soft": {
     "@layer components": {
-      "--button-bg": "var(--danger-soft)",
+      "--button-bg": surface.dangerSoft,
       "--button-bg-hover": "var(--danger-soft-hover)",
-      "--button-bg-pressed": "var(--danger-soft-hover)",
-      "--button-fg": "var(--danger-soft-foreground)",
+      "--button-fg": color.dangerSoftForeground,
     },
   },
-  joinedOutlineHorizontal: {
+  ghost: {
     "@layer components": {
-      borderInlineStartWidth: {
-        ":is(:last-child, :not(:first-child):not(:last-child))": 0,
+      "--button-edge": "0px",
+      "--button-bg": {
+        default: "transparent",
+        '[aria-haspopup][aria-expanded="true"]': "var(--button-bg-hover)",
       },
-      borderInlineEndWidth: {
-        ":is(:first-child, :not(:first-child):not(:last-child))": 0,
-      },
+      "--button-bg-hover": surface.default,
+      "--button-fg": color.foreground,
     },
   },
-  joinedOutlineVertical: {
+  outline: {
     "@layer components": {
-      borderBlockStartWidth: {
-        ":is(:last-child, :not(:first-child):not(:last-child))": 0,
-      },
-      borderBlockEndWidth: {
-        ":is(:first-child, :not(:first-child):not(:last-child))": 0,
-      },
+      "--button-edge": "1px",
+      "--button-bg-hover": `color-mix(in srgb, ${surface.default} 60%, transparent)`,
+      borderWidth: "var(--button-edge)",
+      borderStyle: "solid",
+      borderColor: surface.border,
+    },
+  },
+  selected: {
+    "@layer components": {
+      "--button-bg": surface.accentSoft,
+      "--button-bg-hover": "var(--accent-soft-hover)",
+      "--button-fg": color.accentSoftForeground,
+      borderColor: "transparent",
+    },
+  },
+  pressed: {
+    "@layer components": {
+      transform: motion.press,
+      backgroundColor: "var(--button-bg-hover)",
     },
   },
   joined: {
     "@layer components": {
-      "--button-active-transform": "none",
-      zIndex: {
-        ":focus-visible": 10,
+      alignSelf: "stretch",
+      height: "auto",
+      minHeight: "var(--button-size)",
+      transform: "none",
+      zIndex: { ":focus-visible": 1 },
+      borderStartStartRadius: { default: 0, [first]: radius.button },
+      borderEndStartRadius: { default: 0, [first]: radius.button },
+      borderStartEndRadius: { default: 0, [last]: radius.button },
+      borderEndEndRadius: { default: 0, [last]: radius.button },
+      "::before": {
+        content: { default: "none", [afterFirst]: '""' },
+        position: "absolute",
+        insetInlineStart: -1,
+        insetBlock: "25%",
+        width: 1,
+        backgroundColor: "currentcolor",
+        opacity: 0.15,
+        pointerEvents: "none",
       },
     },
   },
+  // Off for a moment, while other work ends, it does not blink.
   off: {
     "@layer components": {
-      // Off for a moment, while other work ends, it does not blink.
-      transition:
-        "transform 250ms var(--ease-smooth), background-color 150ms 150ms var(--ease-out), color 150ms 150ms var(--ease-out), opacity 150ms 150ms var(--ease-out)",
+      transitionProperty:
+        "transform, background-color, border-color, color, opacity",
+      transitionDuration: motion.fast,
+      transitionDelay: "0ms, 150ms, 150ms, 150ms, 150ms",
     },
   },
   // It still answers the pointer with its hint.
   offInReach: {
     "@layer components": {
       "--button-bg-hover": "var(--button-bg)",
+      transform: "none",
       pointerEvents: "auto",
     },
   },
-  pendingLabel: {
-    "@layer components": { opacity: 0 },
-  },
-  pendingSpinner: {
-    "@layer components": { position: "absolute", inset: 0, margin: "auto" },
-  },
-  pressed: {
-    "@layer components": {
-      "--button-rest-transform":
-        "var(--button-active-transform, scale(var(--button-press-scale, 0.97)))",
-      "--button-rest-bg": "var(--button-bg-pressed)",
-      willChange: "transform",
-    },
-  },
 });
-export const pendingLabel = stylex.props(styles.pendingLabel);
-export const pendingSpinner = stylex.props(styles.pendingSpinner);
 
-export interface ButtonVariants {
-  fullWidth?: boolean;
+export interface ButtonLook {
   isIconOnly?: boolean;
-  size?: "sm" | "md" | "lg";
+  size?: "sm" | "md";
   variant?:
     "primary" | "tertiary" | "ghost" | "outline" | "danger" | "danger-soft";
 }
+
+export interface ButtonState {
+  disabled?: boolean;
+  focusableWhenDisabled?: boolean;
+  /** At work: it takes no press, and does not look disabled. */
+  pending?: boolean;
+  /** Held down with a key or a finger. */
+  pressed?: boolean;
+  /** Switched on. */
+  selected?: boolean;
+  /** Its neighbours stand too close for a focus ring outside. */
+  crowded?: boolean;
+  /** Shares its edges with the buttons beside it. */
+  joined?: boolean;
+}
+
+/** The look of a button, for whatever element takes the press. */
 export function buttonClassName(
-  { fullWidth, isIconOnly, size = "md", variant = "primary" }: ButtonVariants,
+  { isIconOnly, size = "md", variant = "primary" }: ButtonLook,
   {
     disabled,
     focusableWhenDisabled,
     pending,
     pressed,
-    orientation,
-  }: {
-    disabled?: boolean;
-    focusableWhenDisabled?: boolean;
-    pending?: boolean;
-    pressed?: boolean;
-    orientation?: "horizontal" | "vertical";
-  } = {},
+    selected,
+    crowded,
+    joined,
+  }: ButtonState = {},
 ) {
   const isOff = disabled && !pending;
   // A button that cannot be pressed must not be the loudest one.
@@ -263,43 +242,20 @@ export function buttonClassName(
     isOff && (variant === "primary" || variant === "danger")
       ? "tertiary"
       : variant;
+  const isFilled = variant !== "ghost" && variant !== "outline";
   return stylex.props(
     styles.base,
-    controlStyles.buttonFocus,
-    variant !== "ghost" && variant !== "outline" && styles.filled,
+    crowded || joined ? controlStyles.ringInside : controlStyles.ringOutside,
     styles[size],
     isIconOnly ? styles.iconOnly : styles.wrapping,
-    fullWidth && styles.fullWidth,
-    fill === "danger-soft"
-      ? styles.dangerSoft
-      : fill === "outline"
-        ? styles.ghost
-        : styles[fill],
-    variant === "ghost" && !fullWidth && controlStyles.hangingGhost,
+    isFilled ? [styles.filled, styles[fill]] : styles.ghost,
+    variant === "ghost" && controlStyles.hangingGhost,
     variant === "outline" && styles.outline,
-    pressed && styles.pressed,
-    isOff && styles.off,
-    orientation && styles.joined,
-    orientation && joinedButtonStyles[orientation],
-    variant === "outline" &&
-      orientation === "horizontal" &&
-      styles.joinedOutlineHorizontal,
-    variant === "outline" &&
-      orientation === "vertical" &&
-      styles.joinedOutlineVertical,
-    controlStyles.reduceTransition,
-    isOff && controlStyles.disabled,
+    selected && styles.selected,
+    pressed && !disabled && styles.pressed,
+    joined && styles.joined,
+    isOff && [styles.off, controlStyles.disabled],
     isOff && focusableWhenDisabled && styles.offInReach,
     pending && controlStyles.inert,
   ).className;
-}
-export function buttonVariants({
-  class: customClass,
-  className,
-  ...options
-}: ButtonVariants & {
-  class?: ClassValue;
-  className?: ClassValue;
-} = {}) {
-  return clsx(buttonClassName(options), customClass, className);
 }

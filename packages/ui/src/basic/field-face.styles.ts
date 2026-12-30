@@ -1,0 +1,122 @@
+import * as stylex from "@stylexjs/stylex";
+import { controlStyles } from "../control.styles";
+import { color, motion, radius } from "../tokens.stylex";
+
+// A control has the focus itself, a group has it in its input.
+const FOCUSED = ":is(:focus-visible, :has(input:focus-visible))";
+
+const styles = stylex.create({
+  base: {
+    "@layer components": {
+      "--field-fill": "var(--field-background)",
+      "--field-hover-fill": "var(--field-hover)",
+      "--field-edge": "var(--field-shadow)",
+      "--field-bg": {
+        default: "var(--field-fill)",
+        "@media (hover: hover)": {
+          ":hover:not(:focus-within)": "var(--field-hover-fill)",
+        },
+      },
+      borderRadius: radius.field,
+      backgroundColor: "var(--field-bg)",
+      boxShadow: "var(--field-edge)",
+      outline: {
+        default: null,
+        [FOCUSED]: "var(--focus-ring)",
+        "@media (forced-colors: active)": {
+          default: "1px solid FieldText",
+          [FOCUSED]: "var(--focus-ring)",
+        },
+      },
+      outlineOffset: 0,
+      color: color.foreground,
+      fontSize: "var(--field-text-size)",
+      lineHeight: "var(--control-line-height-sm)",
+      transitionProperty: "background-color",
+      transitionDuration: motion.color,
+      transitionTimingFunction: motion.easeState,
+    },
+  },
+  raised: {
+    "@layer components": {
+      "--field-fill": "var(--fill)",
+      "--field-hover-fill": "var(--fill-hover)",
+      "--field-edge": "0 0 transparent",
+      "--fill-read-only": "color-mix(in oklab, var(--fill) 50%, transparent)",
+    },
+  },
+  quiet: {
+    "@layer components": {
+      "--field-fill": "transparent",
+      "--field-hover-fill": "var(--fill-hover)",
+      "--field-edge": "0 0 transparent",
+    },
+  },
+  // Paler than its neighbours and without an edge, so that nobody starts typing.
+  readOnly: {
+    "@layer components": {
+      "--field-fill": "var(--fill-read-only)",
+      "--field-hover-fill": "var(--fill-read-only)",
+      "--field-edge": "0 0 transparent",
+      cursor: "default",
+    },
+  },
+  quietReadOnly: {
+    "@layer components": {
+      "--field-hover-fill": "transparent",
+      cursor: "default",
+    },
+  },
+  invalid: {
+    "@layer components": {
+      "--field-hover-fill": "var(--field-fill)",
+      outline: {
+        default: "1px solid var(--danger)",
+        [FOCUSED]: "2px solid var(--danger)",
+      },
+    },
+  },
+  input: {
+    "@layer components": {
+      "::placeholder": { color: "var(--field-placeholder)" },
+      // Browsers paint an autofilled input, and only an inset shadow covers that.
+      ":is(:-webkit-autofill, :autofill)": {
+        boxShadow:
+          "0 0 0 1000px var(--field-bg) inset, 0 0 0 1000px var(--field-background) inset, var(--field-edge)",
+        WebkitTextFillColor: "var(--foreground)",
+        caretColor: "var(--foreground)",
+        transition: "background-color 9999s ease-in-out",
+      },
+    },
+  },
+});
+
+export const fieldInput = styles.input;
+
+export interface FieldCondition {
+  /** It stands on a card, a dialog or a popover, whose surface is the fill of a field. */
+  raised?: boolean;
+  /** It reads like the text around it until it is pointed at. */
+  quiet?: boolean;
+  readOnly?: boolean;
+  invalid?: boolean;
+  disabled?: boolean;
+}
+
+/** The look of whatever takes a value: an input, a group around one, or a button with a choice. */
+export function fieldFace({
+  raised,
+  quiet,
+  readOnly,
+  invalid,
+  disabled,
+}: FieldCondition) {
+  return [
+    styles.base,
+    raised && styles.raised,
+    quiet && styles.quiet,
+    readOnly && (quiet ? styles.quietReadOnly : styles.readOnly),
+    invalid && styles.invalid,
+    disabled && controlStyles.disabled,
+  ];
+}

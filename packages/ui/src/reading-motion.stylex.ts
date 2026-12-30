@@ -1,5 +1,4 @@
 import * as stylex from "@stylexjs/stylex";
-import { controlStyles } from "./control.styles";
 import { motion } from "./tokens.stylex";
 
 const timing = `${motion.fast} ${motion.easeState}`;
@@ -20,12 +19,17 @@ const styles = stylex.create({
     },
   },
   fraction: { "@layer components": { transition: `width ${timing}` } },
+  // Without the property a transition in flight ends too.
+  followed: {
+    "@layer components": {
+      transitionProperty: { ':is([data-reduce-motion="true"] *)': "none" },
+    },
+  },
 });
 
-// Switching the transition property off also cancels a transition in flight.
 export const readingMotion = {
-  highlight: [styles.highlight, controlStyles.reduceTransition],
-  transform: [styles.transform, controlStyles.reduceTransition],
-  sample: [styles.sample, controlStyles.reduceTransition],
-  fraction: [styles.fraction, controlStyles.reduceTransition],
+  highlight: [styles.highlight, styles.followed],
+  transform: [styles.transform, styles.followed],
+  sample: [styles.sample, styles.followed],
+  fraction: [styles.fraction, styles.followed],
 };

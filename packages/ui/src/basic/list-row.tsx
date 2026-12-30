@@ -1,9 +1,10 @@
 import * as stylex from "@stylexjs/stylex";
 import { clsx } from "clsx";
-import type { ComponentPropsWithRef } from "react";
+import { use, type ComponentPropsWithRef } from "react";
 import { CARD_SURFACE } from "../control-surface";
 import { bequeathFocus } from "../focus";
 import { useSharedRef } from "../shared-ref";
+import { DetailContext, SurfaceContext } from "../surface-context";
 import { layout, radius, rowInset } from "../tokens.stylex";
 
 const styles = stylex.create({
@@ -27,18 +28,20 @@ export function ListRow({
   ref,
   ...props
 }: ComponentPropsWithRef<"article"> & { variant?: "row" | "card" }) {
-  const styled = stylex.props(
-    styles.row,
-    variant === "card" && CARD_SURFACE.face,
-  );
+  const isCard = variant === "card";
+  const onSurface = use(SurfaceContext) || isCard;
   return (
     <article
       {...props}
       ref={useSharedRef(bequeathFocus, ref)}
-      {...styled}
-      className={clsx(styled.className, className)}
+      className={clsx(
+        stylex.props(styles.row, isCard && CARD_SURFACE.face).className,
+        className,
+      )}
     >
-      {children}
+      <SurfaceContext value={onSurface}>
+        <DetailContext value>{children}</DetailContext>
+      </SurfaceContext>
     </article>
   );
 }

@@ -23,7 +23,6 @@ function normalizeCodeFont(family: string): string {
 
 const appearancePersistSchema = z.object({
   theme: z.string(),
-  visualStyle: z.string(),
   layout: z.enum(APP_LAYOUTS),
   accent: HEX_COLOUR,
   customTheme: themeColors,
@@ -53,7 +52,6 @@ export function createAppearanceStore(storage: () => Storage) {
         ...defaultAppearance(),
 
         setTheme: (theme) => set({ theme }),
-        setVisualStyle: (visualStyle) => set({ visualStyle }),
         setLayout: (layout) => set({ layout }),
         setAccent: (accent) => set({ accent }),
         setCustomTheme: (requested) => {

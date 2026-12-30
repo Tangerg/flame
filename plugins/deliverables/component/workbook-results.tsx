@@ -383,7 +383,7 @@ export function WorkbookResults({
           </Button>
         )}
         {error === undefined && (entries ? !!selected && !active : open) && (
-          <Spinner isDelayed size="sm" aria-label={t("common.loading")} />
+          <Spinner isDelayed aria-label={t("common.loading")} />
         )}
       </Toolbar>
       {active && (

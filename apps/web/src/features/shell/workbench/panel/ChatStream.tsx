@@ -1,4 +1,3 @@
-import { clsx } from "clsx";
 import * as stylex from "@stylexjs/stylex";
 import { isConcealed, readingViewport, TranscriptLoading } from "@flame/ui";
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -287,7 +286,7 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
             {loading && (
               <div
                 data-surface-pending={openingText ? "" : undefined}
-                className={clsx("msg-scroll-viewport", stylex.props(cst.opening).className)}
+                {...stylex.props(readingColumn.viewport, cst.opening)}
               >
                 <TranscriptLoading
                   label={t("common.loading")}

@@ -1,6 +1,7 @@
 import { Input as BaseInput } from "@base-ui/react/input";
 import { Search, X } from "@flame/icons/react";
 import {
+  use,
   useRef,
   type ComponentPropsWithRef,
   type CSSProperties,
@@ -8,22 +9,22 @@ import {
 } from "react";
 import { clsx } from "clsx";
 import { CloseButton } from "./close-button";
+import { Icon } from "./font-scale";
 import { isImeKey } from "../keyboard";
 import { useRetainedFocus } from "./retained-focus";
-import {
-  searchFieldClasses,
-  type SearchFieldVariants,
-} from "./search-field.styles";
+import { searchFieldClasses } from "./search-field.styles";
 import { useSharedRef } from "../shared-ref";
-import { useFieldVariant } from "../surface-context";
+import { SurfaceContext } from "../surface-context";
 
-interface SearchBoxProps extends SearchFieldVariants {
+interface SearchBoxProps {
   /** The props of whichever input owns the text. */
   input: ComponentPropsWithRef<"input">;
   /** Empties the field on Escape and by the button `clearLabel` names. */
   onClear?(): void;
   clearLabel?: string;
   children?: ReactNode;
+  /** Leads a list of its own, wherever that stands. */
+  quiet?: boolean;
   invalid?: boolean;
   disabled?: boolean;
   className?: string;
@@ -36,12 +37,13 @@ export function SearchBox({
   onClear,
   clearLabel,
   children,
+  quiet = false,
   invalid = false,
   disabled = false,
-  variant,
   className,
   style,
 }: SearchBoxProps) {
+  const raised = use(SurfaceContext) || quiet;
   const field = useRef<HTMLInputElement>(null);
   const attach = useSharedRef(field, ref);
   const empty = !input.value;
@@ -50,15 +52,11 @@ export function SearchBox({
       data-slot="search-field"
       style={style}
       className={clsx(
-        searchFieldClasses.group({
-          variant: useFieldVariant(variant),
-          invalid,
-          disabled,
-        }),
+        searchFieldClasses.group({ raised, invalid, disabled }),
         className,
       )}
     >
-      <Search aria-hidden="true" className={searchFieldClasses.icon} />
+      <Icon glyph={Search} className={searchFieldClasses.icon} />
       <input
         {...input}
         ref={attach}
@@ -93,20 +91,17 @@ export function SearchBox({
           }}
           className={searchFieldClasses.clear(empty)}
         >
-          <X size={14} />
+          <Icon glyph={X} size="sm" />
         </CloseButton>
       )}
     </div>
   );
 }
 
-export interface SearchFieldProps
-  extends
-    Omit<
-      ComponentPropsWithRef<"input">,
-      "children" | "defaultValue" | "onChange" | "type" | "value"
-    >,
-    SearchFieldVariants {
+export interface SearchFieldProps extends Omit<
+  ComponentPropsWithRef<"input">,
+  "children" | "defaultValue" | "onChange" | "type" | "value"
+> {
   value: string;
   onValueChange(value: string): void;
   /** Names the button that empties the field; without it only Escape does. */
@@ -125,7 +120,6 @@ export function SearchField({
   placeholder,
   style,
   value,
-  variant,
   ...props
 }: SearchFieldProps) {
   const input = useRetainedFocus({ ...props, disabled });
@@ -146,7 +140,6 @@ export function SearchField({
           clearLabel={clearLabel}
           invalid={state.valid === false}
           disabled={state.disabled || disabled}
-          variant={variant}
           className={className}
           style={style}
         >

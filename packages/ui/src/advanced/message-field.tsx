@@ -21,7 +21,7 @@ const styles = stylex.create({
     borderRadius: radius.composer,
     backgroundColor: "var(--field-background)",
     boxShadow:
-      "0 0 0 1px var(--message-edge), 0 2px 8px color-mix(in oklab, var(--shadow-cast, black) 12%, transparent)",
+      "0 0 0 1px var(--message-edge), 0 2px 8px color-mix(in oklab, var(--shadow-cast) 12%, transparent)",
     cursor: "text",
     transitionProperty: "box-shadow",
     transitionDuration: motion.fast,

@@ -6,7 +6,7 @@ import {
   useState,
 } from "react";
 import type { LegendListRef } from "@legendapp/list/react";
-import { selectionDurationMs, useMotionDisabled } from "../selection-motion";
+import { themeMs, themeTiming } from "../theme-motion";
 
 export type ReadingListHandle = LegendListRef;
 
@@ -151,11 +151,7 @@ const FOLLOW_LAYOUT = {
 
 // The end moves at once. This paints the way there.
 function glide(viewport: HTMLElement, by: number) {
-  const timing = {
-    duration: selectionDurationMs("med"),
-    easing: getComputedStyle(viewport).getPropertyValue("--ease-state").trim(),
-    composite: "add",
-  } as const;
+  const timing = { ...themeTiming("med"), composite: "add" } as const;
   for (const part of viewport.firstElementChild!.children) {
     part.animate({ top: [`${by}px`, "0px"] }, timing);
   }
@@ -167,7 +163,7 @@ const LONGEST_STEP_MS = 32;
 // Scrolls to the end by a critically damped spring. Unlike a smooth scroll of the browser
 // it sets out anew in each frame, at the speed it has, for an end that keeps moving on.
 function ride(viewport: HTMLElement, onArrive: () => void): () => void {
-  const pull = (2 * Math.PI) / (1.2 * selectionDurationMs());
+  const pull = (2 * Math.PI) / (1.2 * themeMs("slow"));
   let speed = 0;
   let before = performance.now();
   // Browsers round a scroll position. The slow last steps would get lost in that.
@@ -212,7 +208,7 @@ export function useReadingEnd<T>({
   const key = data.length ? keyExtractor(last!) : undefined;
   const [committed, setCommitted] = useState(key);
   const [held, setHeld] = useState<HeldRow | null>(null);
-  const moves = !useMotionDisabled() && selectionDurationMs() > 0;
+  const moves = themeMs("slow") > 0;
   const changed = key !== undefined && key !== committed;
   const kept = keepsPlace && changed && list ? keptPlace(list, key) : undefined;
   const added = changed && !kept && isOwn?.(last!);

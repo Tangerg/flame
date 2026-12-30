@@ -4,11 +4,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { Button } from "../basic/button";
 import { useFocusExit } from "../focus";
 import { Icon, type IconGlyph } from "../basic/font-scale";
-import {
-  reducedSelectionTransition,
-  selectionTransition,
-  useMotionDisabled,
-} from "../selection-motion";
+import { themeTransition } from "../theme-motion";
 import { corner, space } from "../tokens.stylex";
 import { Tooltip } from "../basic/tooltip";
 
@@ -60,7 +56,6 @@ export function DraftActions({
 }: DraftActionsProps) {
   const action = stop ?? send;
   const release = useFocusExit(onFocusExit);
-  const still = useMotionDisabled();
   const dialog = !stop && !!send.dialogIcon;
   const follow = stop?.followUp;
 
@@ -81,9 +76,9 @@ export function DraftActions({
       {follow && (
         <motion.span
           ref={release}
-          initial={still ? false : { opacity: 0, scale: 0.95 }}
+          initial={{ opacity: 0, scale: 0.95 }}
           animate={{ opacity: 1, scale: 1 }}
-          transition={still ? reducedSelectionTransition : selectionTransition}
+          transition={themeTransition.med}
           {...stylex.props(styles.additional)}
         >
           <Button
@@ -103,11 +98,9 @@ export function DraftActions({
               <AnimatePresence initial={false}>
                 <motion.span
                   key={follow.isQueued ? "queued" : "send"}
-                  initial={still ? false : { scale: 0.8, opacity: 0.5 }}
+                  initial={{ scale: 0.8, opacity: 0.5 }}
                   animate={{ scale: 1, opacity: 1 }}
-                  transition={
-                    still ? reducedSelectionTransition : selectionTransition
-                  }
+                  transition={themeTransition.med}
                   {...stylex.props(styles.control)}
                 >
                   <Icon
@@ -148,16 +141,12 @@ export function DraftActions({
           <motion.span
             {...stylex.props(styles.control)}
             initial={
-              still
-                ? false
-                : stop
-                  ? { scale: 1.35, opacity: 0.5 }
-                  : { y: 3, scale: 0.8, opacity: 0.5 }
+              stop
+                ? { scale: 1.35, opacity: 0.5 }
+                : { y: 3, scale: 0.8, opacity: 0.5 }
             }
             animate={{ y: 0, scale: 1, opacity: 1 }}
-            transition={
-              still ? reducedSelectionTransition : selectionTransition
-            }
+            transition={themeTransition.med}
           >
             <Icon
               glyph={stop ? Stop : (send.dialogIcon ?? ArrowUp)}

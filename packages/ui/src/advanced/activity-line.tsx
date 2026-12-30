@@ -14,26 +14,27 @@ import { actionVisibility } from "../action-visibility";
 import { ActivityText, type ActivityValue } from "../basic/activity-text";
 import { ButtonPrimitive } from "../basic/button-primitive";
 import { ContentVisibility } from "../content-visibility";
+import { controlStyles } from "../control.styles";
 import { Disclosure } from "../basic/disclosure";
 import { useClippedPath } from "../basic/file-path";
 import { handoffFocus } from "../focus";
 import { Icon, type IconGlyph } from "../basic/font-scale";
-import { selectionDurationMs, useMotionDisabled } from "../selection-motion";
-import { color, leading, motion, space, type } from "../tokens.stylex";
+import { SurfaceContext } from "../surface-context";
+import { themeTiming, useMotionDisabled } from "../theme-motion";
+import { color, layout, leading, motion, space, type } from "../tokens.stylex";
 import { Tooltip } from "../basic/tooltip";
 import { toneInk } from "../tone-ink";
 import { vocab } from "../vocabulary";
 
-const HEIGHT = "max(var(--control-height-md), var(--control-target-min))";
 const NARROW = "@container activity (width < 22rem)";
 const PLAIN = "@media (forced-colors: active)";
 
 export const activityLine = stylex.create({
-  row: { minHeight: HEIGHT, lineHeight: leading.body },
+  row: { minHeight: layout.controlHeight, lineHeight: leading.body },
   // Prose takes at least the room of a line, so either can give way to the other in place.
   text: {
-    minHeight: HEIGHT,
-    paddingBlock: `calc((${HEIGHT} - 1lh) / 2)`,
+    minHeight: layout.controlHeight,
+    paddingBlock: `calc((${layout.controlHeight} - 1lh) / 2)`,
   },
   // On what a line begins with, inside its trigger.
   focusMark: {
@@ -91,15 +92,13 @@ const styles = stylex.create({
     textAlign: "start",
     gap: space.s2,
     color: "var(--activity-ink)",
-    borderWidth: 0,
-    backgroundColor: "transparent",
   },
   mark: {
     display: "grid",
     placeItems: "center",
     flexShrink: 0,
-    height: "var(--icon-md, 16px)",
-    width: "var(--icon-md, 16px)",
+    height: "var(--icon-md)",
+    width: "var(--icon-md)",
   },
   place: { position: "relative", display: "flex", minWidth: 0 },
   words: {
@@ -135,7 +134,7 @@ const styles = stylex.create({
     backgroundSize: "200% 100%",
     backgroundClip: "text",
     animationName: passing,
-    animationDuration: "calc(2200ms * var(--motion-scale, 1))",
+    animationDuration: "calc(2200ms * var(--motion-scale))",
     animationTimingFunction: "linear",
     animationIterationCount: "infinite",
   },
@@ -190,7 +189,7 @@ const styles = stylex.create({
   },
   body: {
     minWidth: 0,
-    paddingInlineStart: `calc(var(--icon-md, 16px) + ${space.s2})`,
+    paddingInlineStart: `calc(var(--icon-md) + ${space.s2})`,
     paddingBlock: space.s1_5,
   },
   path: {
@@ -279,10 +278,7 @@ function write(
   }
   const across = Math.max(from, to);
   const edge = 24;
-  const timing = {
-    duration: selectionDurationMs(),
-    easing: getComputedStyle(words).getPropertyValue("--ease-state").trim(),
-  };
+  const timing = themeTiming("slow");
   const front = (behind: string, ahead: string) => {
     const image = `linear-gradient(90deg, ${behind} ${across}px, ${ahead} ${across + edge}px)`;
     const size = `${across * 2 + edge}px 100%`;
@@ -466,7 +462,6 @@ function ActivityHeader({
           </span>
           <span
             aria-hidden
-            data-reveal={link.current ? undefined : "hover"}
             {...stylex.props(
               styles.side,
               !link.current && actionVisibility.shown,
@@ -489,8 +484,12 @@ function ActivityHeader({
   const props = {
     id: summaryId,
     "data-slot": "activity-trigger",
-    "data-chrome-focus": "",
-    ...stylex.props(styles.trigger, type.uiMd, activityLine.row),
+    ...stylex.props(
+      styles.trigger,
+      controlStyles.ringless,
+      type.uiMd,
+      activityLine.row,
+    ),
   };
   return (
     <div
@@ -577,7 +576,7 @@ export function ActivityLine({
     open ? pathOf(detail) : undefined,
   );
   return (
-    <Disclosure.Root
+    <Disclosure
       {...props}
       open={open}
       onOpenChange={onOpenChange ?? setLocal}
@@ -598,7 +597,7 @@ export function ActivityLine({
         expanded={expandable ? open : undefined}
         pathRef={pathRef}
       />
-      {notice}
+      {notice && <SurfaceContext value>{notice}</SurfaceContext>}
       {expandable && (
         <Disclosure.Content
           keepMounted
@@ -621,7 +620,7 @@ export function ActivityLine({
           </div>
         </Disclosure.Content>
       )}
-    </Disclosure.Root>
+    </Disclosure>
   );
 }
 

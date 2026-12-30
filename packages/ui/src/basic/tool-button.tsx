@@ -3,18 +3,29 @@ import * as stylex from "@stylexjs/stylex";
 import type { ComponentProps, ReactNode } from "react";
 import { composeClassName } from "../class-name";
 import { Icon } from "./font-scale";
-import { color, fontSize, motion, space, weight } from "../tokens.stylex";
+import {
+  color,
+  fontSize,
+  motion,
+  space,
+  surface,
+  weight,
+} from "../tokens.stylex";
 import { Tooltip } from "./tooltip";
 import { vocab } from "../vocabulary";
 
 const compact = "@container (width < 480px)";
 const styles = stylex.create({
   button: {
-    "--button-fg": `var(--tool-button-fg, ${color.muted})`,
+    "--button-fg": color.muted,
     minWidth: 0,
     fontSize: { default: null, "@container (width < 380px)": fontSize.uiSm },
     gap: { default: space.s1_5, [compact]: space.s1 },
     paddingInline: { default: space.s2, [compact]: space.s1 },
+  },
+  warning: {
+    "--button-fg": color.warningSoftForeground,
+    "--button-bg-hover": surface.warningSoft,
   },
   detail: {
     display: { default: null, "@container (width < 330px)": "none" },
@@ -47,6 +58,8 @@ export interface ToolButtonProps extends Omit<
   detail?: string;
   actionLabel: string;
   leading?: ReactNode;
+  /** What it stands for calls for care. */
+  tone?: "warning";
 }
 
 export function ToolButton({
@@ -54,6 +67,7 @@ export function ToolButton({
   detail,
   actionLabel,
   leading,
+  tone,
   className,
   hint,
   ...props
@@ -67,7 +81,7 @@ export function ToolButton({
     <Tooltip.Button
       {...props}
       className={composeClassName(
-        stylex.props(styles.button).className,
+        stylex.props(styles.button, tone && styles[tone]).className,
         className,
       )}
       aria-label={name}

@@ -1,32 +1,28 @@
 import * as stylex from "@stylexjs/stylex";
 import { controlStyles } from "./control.styles";
+import { fontSize, layout, motion, radius, surface } from "./tokens.stylex";
 
 export const optionPopupStyles = stylex.create({
   surface: {
     "@layer components": {
-      "--option-popup-inset": "var(--layout-menu-inset, 0.375rem)",
-      "--option-popup-row-height":
-        "max(var(--control-target-min, 0px), var(--menu-row-height, 2.25rem))",
-      // Keep the derived row radius within half of the shortest row's height.
-      "--option-popup-radius":
-        "min(var(--floating-panel-radius, calc(var(--radius-2xl) + var(--option-popup-inset))), calc(var(--option-popup-inset) + var(--option-popup-row-height) / 2))",
-      backgroundColor: "var(--overlay)",
-      borderRadius: "var(--option-popup-radius)",
+      backgroundColor: surface.overlay,
+      borderRadius: radius.floatingPanel,
       display: "flex",
       flexDirection: "column",
       overflowY: "auto",
       overscrollBehavior: "contain",
+      transformOrigin: "var(--transform-origin)",
       boxShadow: "var(--overlay-shadow)",
+      outline: "none",
+      fontSize: fontSize.uiMd,
+      lineHeight: "var(--control-line-height-sm)",
     },
   },
   // A descendant scrollbar is clipped by the rounded popup, including classic scrollbars.
   list: {
     "@layer components": {
       minHeight: 0,
-      scrollPaddingBlock: "var(--option-popup-inset)",
-      scrollbarWidth: "var(--scrollbar-width)",
-      scrollbarColor: "var(--scrollbar-color)",
-      scrollbarGutter: "var(--scrollbar-gutter)",
+      scrollPaddingBlock: layout.menuInset,
       overflowY: "auto",
       overscrollBehavior: "contain",
     },
@@ -34,206 +30,109 @@ export const optionPopupStyles = stylex.create({
 });
 
 const enter = stylex.keyframes({
-  from: {
-    opacity: 0,
-    transform: "var(--overlay-offset, translate(0)) scale(0.96)",
-  },
+  from: { opacity: 0, transform: "var(--overlay-offset) scale(0.96)" },
 });
 const exit = stylex.keyframes({
-  to: {
-    opacity: 0,
-    transform: "var(--overlay-offset, translate(0)) scale(0.96)",
-  },
+  to: { opacity: 0, transform: "var(--overlay-offset) scale(0.96)" },
 });
-const fadeIn = stylex.keyframes({
-  from: {
-    opacity: 0,
-  },
-});
-const fadeOut = stylex.keyframes({
-  to: {
-    opacity: 0,
-  },
-});
+const fadeIn = stylex.keyframes({ from: { opacity: 0 } });
+const fadeOut = stylex.keyframes({ to: { opacity: 0 } });
 const dialogEnter = stylex.keyframes({
   from: {
     opacity: 0,
-    transform: "translateY(var(--dialog-offset)) scale(var(--dialog-scale))",
+    transform: "translateY(4px) scale(var(--dialog-scale))",
   },
 });
 const dialogExit = stylex.keyframes({
-  to: {
-    opacity: 0,
-    transform: "translateY(var(--dialog-offset)) scale(var(--dialog-scale))",
-  },
+  to: { opacity: 0, transform: "translateY(4px) scale(var(--dialog-scale))" },
 });
+
+const ENDING = ":is([data-ending-style])";
 
 const styles = stylex.create({
   enter: {
     "@layer components": {
-      animationName: {
-        default: enter,
-        ':is([data-motion="off"], [data-motion="off"] *, [data-reduce-motion="true"], [data-reduce-motion="true"] *)':
-          "none",
-        "@media (prefers-reduced-motion: reduce)": "none",
-      },
-      animationDuration: "var(--dur-fast, 150ms)",
-      animationTimingFunction: "var(--ease-out)",
+      animationName: enter,
+      animationDuration: motion.fast,
+      animationTimingFunction: motion.easeOut,
     },
   },
   exit: {
     "@layer components": {
-      animationName: {
-        default: exit,
-        ':is([data-motion="off"], [data-motion="off"] *, [data-reduce-motion="true"], [data-reduce-motion="true"] *)':
-          "none",
-        "@media (prefers-reduced-motion: reduce)": "none",
-      },
-      animationDuration: "var(--dur-color, 100ms)",
-      animationTimingFunction: "var(--ease-state, ease)",
+      animationName: exit,
+      animationDuration: motion.color,
+      animationTimingFunction: motion.easeState,
       animationFillMode: "forwards",
     },
   },
-  fadeIn: {
-    "@layer components": {
-      animationName: {
-        default: fadeIn,
-        ':is([data-motion="off"], [data-motion="off"] *, [data-reduce-motion="true"], [data-reduce-motion="true"] *)':
-          "none",
-        "@media (prefers-reduced-motion: reduce)": "none",
-      },
-      animationDuration: "var(--dur-fast, 150ms)",
-      animationTimingFunction: "var(--ease-out)",
-    },
-  },
-  fadeOut: {
-    "@layer components": {
-      animationName: {
-        default: fadeOut,
-        ':is([data-motion="off"], [data-motion="off"] *, [data-reduce-motion="true"], [data-reduce-motion="true"] *)':
-          "none",
-        "@media (prefers-reduced-motion: reduce)": "none",
-      },
-      animationDuration: "var(--dur-color, 100ms)",
-      animationTimingFunction: "var(--ease-state, ease)",
-      animationFillMode: "forwards",
-    },
-  },
+  fadeIn: { "@layer components": { animationName: fadeIn } },
+  fadeOut: { "@layer components": { animationName: fadeOut } },
   dialog: {
     "@layer components": {
       "--dialog-scale": 0.98,
-      "--dialog-offset": "0.25rem",
-      animationName: {
-        default: dialogEnter,
-        ":is([data-ending-style])": dialogExit,
-        ':is([data-motion="off"], [data-motion="off"] *, [data-reduce-motion="true"], [data-reduce-motion="true"] *)':
-          "none",
-        "@media (prefers-reduced-motion: reduce)": "none",
-      },
-      animationDuration: {
-        default: "var(--dur-med, 200ms)",
-        ":is([data-ending-style])": "var(--dur-color, 100ms)",
-      },
+      animationName: { default: dialogEnter, [ENDING]: dialogExit },
+      animationDuration: { default: motion.med, [ENDING]: motion.color },
       animationTimingFunction: {
-        default: "var(--ease-out)",
-        ":is([data-ending-style])": "var(--ease-state, ease)",
+        default: motion.easeOut,
+        [ENDING]: motion.easeState,
       },
-      animationFillMode: {
-        ":is([data-ending-style])": "forwards",
-      },
+      animationFillMode: { [ENDING]: "forwards" },
+      transformOrigin: { "@media (width < 40rem)": "center bottom" },
     },
   },
   dialogFull: { "@layer components": { "--dialog-scale": 1 } },
   // WebKit can displace a scrolling list when its dialog moves during entry.
   dialogTop: {
     "@layer components": {
-      animationName: {
-        default: fadeIn,
-        ":is([data-ending-style])": fadeOut,
-        ':is([data-motion="off"], [data-motion="off"] *, [data-reduce-motion="true"], [data-reduce-motion="true"] *)':
-          "none",
-        "@media (prefers-reduced-motion: reduce)": "none",
-      },
-    },
-  },
-  dialogBottom: { "@layer components": { transformOrigin: "center bottom" } },
-  dialogAuto: {
-    "@layer components": {
-      transformOrigin: { "@media (width < 40rem)": "center bottom" },
+      animationName: { default: fadeIn, [ENDING]: fadeOut },
     },
   },
 });
 
+// A popup comes from its anchor.
+const approach = stylex.create({
+  top: { "@layer components": { "--overlay-offset": "translateY(3px)" } },
+  bottom: { "@layer components": { "--overlay-offset": "translateY(-3px)" } },
+  left: { "@layer components": { "--overlay-offset": "translateX(3px)" } },
+  right: { "@layer components": { "--overlay-offset": "translateX(-3px)" } },
+});
+const SIDES = {
+  top: approach.top,
+  bottom: approach.bottom,
+  left: approach.left,
+  right: approach.right,
+  "inline-start": approach.left,
+  "inline-end": approach.right,
+  // It lies over its anchor.
+  none: null,
+};
+
 export interface OverlayState {
   open: boolean;
-  side: string;
+  side: keyof typeof SIDES;
   instant?: string;
   transitionStatus?: "starting" | "ending" | "idle";
 }
 
-export function overlayMotion(state: OverlayState | undefined) {
-  if (state?.transitionStatus === "ending") {
-    return [controlStyles.inert, styles.exit];
+export function overlayMotion({ open, side, transitionStatus }: OverlayState) {
+  if (transitionStatus === "ending") {
+    return [controlStyles.inert, SIDES[side], styles.exit];
   }
-  return state?.open && styles.enter;
+  return open && [SIDES[side], styles.enter];
 }
 
-export type DialogPlacement = "auto" | "top" | "center" | "bottom";
-export const backdropMotion = { enter: styles.fadeIn, exit: styles.fadeOut };
+export function backdropMotion(state: {
+  open: boolean;
+  transitionStatus?: string;
+}) {
+  if (state.transitionStatus === "ending") return [styles.exit, styles.fadeOut];
+  return state.open && [styles.enter, styles.fadeIn];
+}
 
-export function dialogMotion(placement: DialogPlacement, full: boolean) {
+export function dialogMotion(placement: "auto" | "top", full: boolean) {
   return [
     styles.dialog,
     full && styles.dialogFull,
     placement === "top" && styles.dialogTop,
-    placement === "bottom" && styles.dialogBottom,
-    placement === "auto" && styles.dialogAuto,
   ];
-}
-
-const positions = stylex.create({
-  top: {
-    "@layer components": {
-      "--overlay-arrow-top": "100%",
-      "--overlay-offset": "translateY(0.1875rem)",
-    },
-  },
-  bottom: {
-    "@layer components": {
-      "--overlay-arrow-bottom": "100%",
-      "--overlay-offset": "translateY(-0.1875rem)",
-      "--overlay-arrow-rotation": "180deg",
-    },
-  },
-  left: {
-    "@layer components": {
-      "--overlay-arrow-left": "100%",
-      "--overlay-offset": "translateX(0.1875rem)",
-      "--overlay-arrow-rotation": "-90deg",
-    },
-  },
-  right: {
-    "@layer components": {
-      "--overlay-arrow-right": "100%",
-      "--overlay-offset": "translateX(-0.1875rem)",
-      "--overlay-arrow-rotation": "90deg",
-    },
-  },
-});
-
-export function overlayPlacement(side?: string) {
-  switch (side) {
-    case "top":
-      return positions.top;
-    case "bottom":
-      return positions.bottom;
-    case "left":
-    case "inline-start":
-      return positions.left;
-    case "right":
-    case "inline-end":
-      return positions.right;
-    default:
-      return undefined;
-  }
 }

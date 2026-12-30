@@ -14,16 +14,8 @@ import { ButtonPrimitive } from "../basic/button-primitive";
 import { Icon } from "../basic/font-scale";
 import { SentMessageRow } from "./message-actions";
 import { registerReadingFold } from "./reading-fold";
-import { selectionDurationMs } from "../selection-motion";
-import {
-  color,
-  corner,
-  leading,
-  motion,
-  radius,
-  space,
-  type,
-} from "../tokens.stylex";
+import { themeTiming } from "../theme-motion";
+import { color, leading, motion, radius, space, type } from "../tokens.stylex";
 
 const FOLDED_LINES = 8;
 const FOLDED_HEIGHT = `${FOLDED_LINES}lh`;
@@ -45,10 +37,15 @@ const styles = stylex.create({
     maxInlineSize: "min(100cqi, max(75cqi, 24rem))",
     paddingInline: space.s4,
     paddingBlock: space.s2_5,
+    borderRadius: radius.xl,
     color: color.foreground,
-    backgroundColor: "var(--app-user-message-surface)",
+    backgroundColor: "var(--message-surface)",
   },
-  editing: { width: "100%", maxInlineSize: "none" },
+  editing: {
+    "--draft-inset": space.s4,
+    width: "100%",
+    maxInlineSize: "none",
+  },
   words: { whiteSpace: "pre-wrap", overflowWrap: "anywhere" },
   frame: { position: "relative" },
   content: { display: "flow-root" },
@@ -102,19 +99,15 @@ const edge = (covered: number) => ({
 function resizeFold(
   element: HTMLElement,
   closing: boolean,
-  duration: number,
   running: Animation | null,
-): Animation | null {
+): Animation {
   const start = element.getBoundingClientRect();
   const reader = element.closest<HTMLElement>(
     '[data-slot="reading-list"] > [tabindex]',
   );
   const viewport = reader?.getBoundingClientRect();
   const style = getComputedStyle(element);
-  const timing = {
-    duration,
-    easing: style.getPropertyValue("--ease-state").trim(),
-  };
+  const timing = themeTiming("med");
   const line = parseFloat(style.lineHeight);
   let from = start.height;
   let covered = -parseFloat(style.marginBlockEnd) / line;
@@ -129,10 +122,10 @@ function resizeFold(
     reader.scrollBy({ top: -travel, behavior: "instant" });
     from = start.height - travel + line;
     covered = 1;
-    if (from <= limit + 1)
-      return duration ? element.animate({ opacity: [0.65, 1] }, timing) : null;
+    if (from <= limit + 1) {
+      return element.animate({ opacity: [0.65, 1] }, timing);
+    }
   }
-  if (!duration) return null;
   const visible = viewport ? viewport.bottom - start.top : element.scrollHeight;
   const end = Math.min(element.scrollHeight, Math.max(start.height, visible));
   return element.animate(
@@ -188,14 +181,7 @@ function MessageBody({
         .closest<HTMLElement>("[tabindex]")
         ?.focus({ preventScroll: true });
     if (!hasPreview) {
-      transition.current = resizeFold(
-        element,
-        expanded,
-        window.matchMedia("(prefers-reduced-motion: reduce)").matches
-          ? 0
-          : selectionDurationMs("med"),
-        transition.current,
-      );
+      transition.current = resizeFold(element, expanded, transition.current);
     }
     setExpanded(!expanded);
   }
@@ -326,11 +312,7 @@ function MessageBubble({
       data-slot="sent-message"
       tabIndex={editor ? undefined : -1}
       data-reading-focus={editor ? "group" : "passage"}
-      {...stylex.props(
-        styles.bubble,
-        corner.bubble,
-        !!editor && styles.editing,
-      )}
+      {...stylex.props(styles.bubble, !!editor && styles.editing)}
     >
       {editor || children}
     </div>

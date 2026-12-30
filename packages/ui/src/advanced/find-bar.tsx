@@ -38,16 +38,12 @@ const styles = stylex.create({
     flex: 1,
     minWidth: 0,
     height: "var(--control-height-sm)",
-    paddingBlock: 0,
     paddingInline: space.s1_5,
-    borderWidth: 0,
-    backgroundColor: "transparent",
     color: {
       default: color.foreground,
       "::placeholder": color.muted,
       ":is([aria-invalid=true])": color.dangerSoftForeground,
     },
-    fontFamily: "inherit",
     outline: "none",
   },
   count: {
@@ -166,7 +162,7 @@ export function FindBar({
         {...stylex.props(styles.count, type.uiSm)}
       >
         {pending !== undefined ? (
-          <Spinner size="sm" aria-label={pending} />
+          <Spinner aria-label={pending} />
         ) : (
           query && (status ?? `${current}/${total}`)
         )}

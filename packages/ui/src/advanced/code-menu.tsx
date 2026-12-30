@@ -6,7 +6,6 @@ import { Dropdown } from "../basic/dropdown";
 import { BarField } from "./find-bar";
 import { Icon } from "../basic/font-scale";
 import { findKeyLabel, isImeKey } from "../keyboard";
-import { Label } from "../basic/menu-text";
 import { MoreMenu } from "./more-menu";
 import { Popover } from "../basic/popover";
 import { color, radius, space, type } from "../tokens.stylex";
@@ -158,8 +157,7 @@ export function CodeMenu({
           >
             <Dropdown.Item id="wrap" textValue={wrapLabel}>
               <Icon glyph={WrapText} size="md" />
-              <Label>{wrapLabel}</Label>
-              <Dropdown.ItemIndicator placement="end" />
+              {wrapLabel}
             </Dropdown.Item>
           </Dropdown.Section>
         )}

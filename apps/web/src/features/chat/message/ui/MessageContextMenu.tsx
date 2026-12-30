@@ -8,7 +8,7 @@ import { useRuntime } from "@/features/connection/public/runtime";
 import { type Message } from "@/features/agent/public/sessionView";
 import { type ReactElement, type ReactNode, useState } from "react";
 import { iconGlyph } from "@/ui/icons/index";
-import { useCopy, ContextMenu, Separator, MenuActions } from "@flame/ui";
+import { useCopy, ContextMenu, MenuActions } from "@flame/ui";
 import {
   forkFromMessage,
   regenerateMessage,
@@ -63,7 +63,7 @@ export function MessageContextMenu({ msg, label, disabled, children }: Props) {
           {selection && (
             <>
               <SelectionItems selection={selection} />
-              <Separator />
+              <ContextMenu.Separator />
             </>
           )}
           <MessageMenuActions msg={msg} menu={menu} copyText={copyText} />

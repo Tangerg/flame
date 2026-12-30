@@ -1,6 +1,7 @@
 import { Bell, Check, Settings, Trash } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
 import { type ReactNode, useId } from "react";
+import { controlStyles } from "../control.styles";
 import { Badge } from "../basic/badge";
 import { Button } from "../basic/button";
 import { useFocusExit } from "../focus";
@@ -61,10 +62,6 @@ const styles = stylex.create({
     paddingBlock: space.s2,
     alignItems: "start",
     lineHeight: leading.body,
-    ":focus-visible": {
-      outline: "var(--focus-ring)",
-      outlineOffset: "var(--focus-inset-offset)",
-    },
   },
   result: {
     gridTemplateColumns: {
@@ -152,17 +149,7 @@ export function UpdateFeed({
         size="sm"
       >
         <Icon glyph={Bell} />
-        {unread > 0 && (
-          <Badge
-            aria-hidden
-            color="accent"
-            variant="primary"
-            size="sm"
-            placement="top-right"
-          >
-            {unread > 9 ? "9+" : unread}
-          </Badge>
-        )}
+        {unread > 0 && <Badge>{unread > 9 ? "9+" : unread}</Badge>}
       </Tooltip.Button>
       <Popover.Content
         ref={place.content}
@@ -287,6 +274,7 @@ function FeedRow({
       tabIndex={-1}
       {...stylex.props(
         styles.row,
+        controlStyles.ringInside,
         type.uiMd,
         !!action && !running && styles.result,
       )}

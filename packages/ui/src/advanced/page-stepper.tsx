@@ -29,9 +29,7 @@ const styles = stylex.create({
     boxSizing: "content-box",
     width: "calc(var(--page-digits) * 1ch)",
     height: "var(--control-height-sm)",
-    padding: 0,
     paddingInline: space.s2,
-    borderWidth: 0,
     borderRadius: radius.sm,
     backgroundColor: {
       default: surface.default,
@@ -40,10 +38,6 @@ const styles = stylex.create({
         "@media (hover: hover)": surface.defaultHover,
       },
     },
-    color: "inherit",
-    fontFamily: "inherit",
-    fontSize: "inherit",
-    fontVariantNumeric: "inherit",
     textAlign: "center",
   },
   total: {

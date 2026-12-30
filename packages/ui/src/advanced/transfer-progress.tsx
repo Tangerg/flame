@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { formatBytes } from "../byte-size";
 import { FileResult } from "../basic/file-name";
-import { type NoticeAction, NoticeControl } from "./notice";
+import { type NoticeAction, NoticeControl } from "../basic/notice";
 import { ProgressBar } from "../basic/progress-bar";
 import { color, space, type } from "../tokens.stylex";
 
@@ -81,7 +81,6 @@ export function TransferProgress({
         aria-label={filename ?? label}
         aria-valuetext={amount}
         locale={locale}
-        size="sm"
         value={received}
         max={total}
       />

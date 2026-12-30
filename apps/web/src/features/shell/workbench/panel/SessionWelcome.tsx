@@ -1,10 +1,9 @@
 import * as stylex from "@stylexjs/stylex";
 import { AnimatePresence, motion } from "motion/react";
-import { ButtonPrimitive } from "@flame/ui";
+import { ButtonPrimitive, themeTransition } from "@flame/ui";
 import { color, motion as motionToken } from "@flame/ui/tokens.stylex";
 import { Slot } from "@/extensions/host/Slot";
 import { Trans, useT } from "@/lib/i18n/index";
-import { useMotion } from "@/lib/motion";
 import { FolderPicker } from "./FolderPicker";
 import { OpeningPage, openingStyles } from "./OpeningPage";
 import { useFolderName, useStartingPlace, type StartingPlace } from "./startingPlace";
@@ -35,15 +34,14 @@ const styles = stylex.create({
 /** Fills the empty reading area. It stands clear of the composer, so starting work moves nothing. */
 export function SessionWelcome({ shown }: { shown: boolean }) {
   const place = useStartingPlace();
-  const { placementTransition, disclosureExitTransition } = useMotion();
   return (
     <AnimatePresence initial={false}>
       {shown && place && (
         <motion.div
           initial={{ opacity: 0 }}
-          animate={{ opacity: 1, transition: placementTransition }}
+          animate={{ opacity: 1, transition: themeTransition.slow }}
           // The area grows as the tray folds. Rising by as much holds the title still while it fades.
-          exit={{ opacity: 0, y: -18, transition: disclosureExitTransition }}
+          exit={{ opacity: 0, y: -18, transition: themeTransition.fast }}
           {...stylex.props(openingStyles.stage, styles.still)}
         >
           <OpeningPage title={<WelcomeTitle place={place} />}>

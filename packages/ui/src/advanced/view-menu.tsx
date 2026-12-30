@@ -4,7 +4,6 @@ import { useRef, type ReactElement, type Ref } from "react";
 import { ownsPopupFocus } from "./choice-focus";
 import { Dropdown } from "../basic/dropdown";
 import { Icon, type IconGlyph } from "../basic/font-scale";
-import { Label } from "../basic/menu-text";
 import { space, type } from "../tokens.stylex";
 import { Tooltip } from "../basic/tooltip";
 import { vocab } from "../vocabulary";
@@ -111,7 +110,7 @@ export function ViewMenu({
                 }}
               >
                 <Icon glyph={icon} {...stylex.props(vocab.muted)} />
-                <Label {...stylex.props(styles.title)}>
+                <span {...stylex.props(styles.title)}>
                   <bdi>{display?.name ?? title}</bdi>
                   {display && (
                     <bdi
@@ -120,8 +119,7 @@ export function ViewMenu({
                       {display.detail}
                     </bdi>
                   )}
-                </Label>
-                {switching && <Dropdown.ItemIndicator placement="end" />}
+                </span>
               </Dropdown.Item>
             )),
           )}

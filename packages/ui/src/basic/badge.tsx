@@ -1,63 +1,45 @@
-import { createContext, use, type ComponentPropsWithRef } from "react";
-import { clsx } from "clsx";
-import { badgeVariants, type BadgeVariants } from "./badge.styles";
-
-const BadgeContext = createContext(badgeVariants());
-
-export interface BadgeProps
-  extends Omit<ComponentPropsWithRef<"span">, "color">, BadgeVariants {}
-
-function BadgeRoot({
-  children,
-  className,
+import * as stylex from "@stylexjs/stylex";
+import type { ReactNode } from "react";
+import {
   color,
-  placement,
-  size,
-  variant,
-  ...props
-}: BadgeProps) {
-  const slots = badgeVariants({ color, placement, size, variant });
-  return (
-    <BadgeContext value={slots}>
-      <span
-        data-slot="badge"
-        {...props}
-        className={clsx(slots.base(), className)}
-      >
-        {typeof children === "string" || typeof children === "number" ? (
-          <BadgeLabel>{children}</BadgeLabel>
-        ) : (
-          children
-        )}
-      </span>
-    </BadgeContext>
-  );
-}
+  fontSize,
+  leading,
+  radius,
+  space,
+  surface,
+  weight,
+} from "../tokens.stylex";
 
-function BadgeLabel({ className, ...props }: ComponentPropsWithRef<"span">) {
-  const slots = use(BadgeContext);
-  return (
-    <span
-      data-slot="badge-label"
-      {...props}
-      className={clsx(slots.label(), className)}
-    />
-  );
-}
-
-/** Positions a badge over the element it annotates. */
-function BadgeAnchor({ className, ...props }: ComponentPropsWithRef<"span">) {
-  return (
-    <span
-      data-slot="badge-anchor"
-      {...props}
-      className={clsx(badgeVariants().anchor(), className)}
-    />
-  );
-}
-
-export const Badge = Object.assign(BadgeRoot, {
-  Root: BadgeRoot,
-  Label: BadgeLabel,
-  Anchor: BadgeAnchor,
+const styles = stylex.create({
+  badge: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    minWidth: "1rem",
+    minHeight: "1rem",
+    paddingInline: space.s0_5,
+    transform: "translate(25%, -25%)",
+    borderWidth: 1,
+    borderStyle: "solid",
+    borderColor: "var(--background)",
+    borderRadius: radius.sm,
+    backgroundClip: "padding-box",
+    backgroundColor: surface.accent,
+    color: color.accentForeground,
+    fontSize: fontSize.ui2xs,
+    fontWeight: weight.medium,
+    lineHeight: leading.snug,
+  },
 });
+
+/** A count at the corner of the control whose name says it too. */
+export function Badge({ children }: { children: ReactNode }) {
+  return (
+    <span aria-hidden {...stylex.props(styles.badge)}>
+      {children}
+    </span>
+  );
+}

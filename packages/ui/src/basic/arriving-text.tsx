@@ -14,11 +14,8 @@ const fromRight = stylex.keyframes({
 const styles = stylex.create({
   arriving: {
     animationName: { default: fromLeft, ":dir(rtl)": fromRight },
+    animationDuration: "var(--dur-slow)",
     animationTimingFunction: motion.easeOut,
-    animationDuration: {
-      default: "var(--dur-slow, 0ms)",
-      "@media (prefers-reduced-motion: reduce)": "0s",
-    },
   },
 });
 

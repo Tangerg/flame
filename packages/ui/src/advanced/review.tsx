@@ -1,5 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { useCallback, useMemo, type ReactNode } from "react";
+import { controlStyles } from "../control.styles";
 import { ButtonPrimitive } from "../basic/button-primitive";
 import { useCodeWrap } from "../code-actions";
 import { DiffFileTooltip } from "./diff-files";
@@ -105,28 +106,15 @@ const styles = stylex.create({
     gap: space.s2,
     flex: 1,
     minWidth: 0,
-    padding: 0,
-    borderWidth: 0,
-    color: "inherit",
-    backgroundColor: "transparent",
     font: "inherit",
     textAlign: "start",
   },
   // The whole header folds its file; its other controls lie above this.
   fold: {
-    "--review-ring": {
-      default: "none",
-      ":focus-visible": "var(--focus-ring)",
-    },
-    outline: "none",
     "::after": {
-      content: '""',
-      position: "absolute",
       insetBlock: space.s0_5,
       insetInline: `calc(${layout.edgeGutter} - ${space.s3})`,
       borderRadius: radius.row,
-      outline: "var(--review-ring)",
-      outlineOffset: "var(--focus-inset-offset)",
     },
   },
   icon: { flexShrink: 0, color: color.muted },
@@ -172,7 +160,7 @@ const styles = stylex.create({
   status: { flexShrink: 0, maxWidth: "50%", color: color.muted },
   // Joined to the folder by a dot of its own.
   joined: { marginInlineStart: `calc(-1 * ${space.s1})` },
-  chevron: { "--disclosure-indicator": color.muted },
+  chevron: { color: color.muted },
   loadingIcon: { width: 16, height: 16, borderRadius: radius.xs },
   loadingName: { height: 10, borderRadius: radius.xs },
 });
@@ -296,7 +284,7 @@ function ReviewFileHeader({
             <ButtonPrimitive
               aria-expanded={!collapsed}
               onClick={() => onCollapsedChange(path, !collapsed)}
-              {...stylex.props(styles.name, styles.fold)}
+              {...stylex.props(styles.name, styles.fold, controlStyles.cover)}
             >
               {label}
             </ButtonPrimitive>

@@ -15,6 +15,7 @@ import { useSharedRef } from "../shared-ref";
 import {
   color,
   font,
+  layout,
   motion,
   radius,
   space,
@@ -46,7 +47,7 @@ const styles = stylex.create({
     flex: 1,
     alignItems: "center",
     gap: space.s1,
-    minHeight: "max(var(--control-height-sm), var(--control-target-min))",
+    minHeight: layout.controlHeightSm,
     paddingInline: space.s2,
     borderRadius: radius.row,
     fontWeight: "inherit",
@@ -109,14 +110,10 @@ export function NavGroup({
       </NavRow>
     ) : null;
   return (
-    <Disclosure.Root open={open} onOpenChange={onOpenChange}>
+    <Disclosure open={open} onOpenChange={onOpenChange}>
       <div
         onPointerEnter={track?.onPointerEnter}
-        {...stylex.props(
-          styles.heading,
-          navControls.slot,
-          actionVisibility.host,
-        )}
+        {...stylex.props(styles.heading, actionVisibility.host)}
       >
         <Tag {...stylex.props(styles.title, type.uiSm)}>
           <Disclosure.Trigger
@@ -140,10 +137,7 @@ export function NavGroup({
           </Disclosure.Trigger>
         </Tag>
         {action && (
-          <span
-            data-reveal="hover"
-            {...stylex.props(vocab.line, actionVisibility.shown)}
-          >
+          <span {...stylex.props(vocab.line, actionVisibility.shown)}>
             <NavActionButton action={{ ...action, ref }} />
           </span>
         )}
@@ -151,6 +145,6 @@ export function NavGroup({
       <Disclosure.Content id={id} keepMounted inert={!open}>
         <ContentVisibility visible={open}>{children}</ContentVisibility>
       </Disclosure.Content>
-    </Disclosure.Root>
+    </Disclosure>
   );
 }

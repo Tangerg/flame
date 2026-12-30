@@ -59,7 +59,6 @@ import contextUsage from "@/features/chat/context-usage/index";
 import { messageCopy } from "@/features/chat/message-actions/index";
 import { messageEdit } from "@/features/chat/message-actions/index";
 import { messageRegenerate } from "@/features/chat/message-actions/index";
-import { builtinVisualStyles } from "@/features/theme/visualStyles/index";
 import customTheme from "@/features/theme/themes/custom-theme";
 import flameDark from "@/features/theme/themes/flame-dark";
 import flameLight from "@/features/theme/themes/flame-light";
@@ -699,7 +698,6 @@ export async function installVisualAgentFixture(
     defaultAccents,
     flameDark(visual.theme.access.preference),
     customTheme(visual.theme.access.preference),
-    ...builtinVisualStyles,
     visualAgentSessions(visual, runtimeClient, sessions),
     createProviderCatalogPlugin(runtimeClient),
     visualRuntimeStream(visual),

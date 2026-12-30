@@ -209,8 +209,7 @@ export function TooltipExample({ variant, locale, observe }: LabExampleProps) {
         <Button variant="outline" onClick={() => observe("click", "rich-tooltip")}>
           {copy.details}
         </Button>
-        <Tooltip.Content placement={placement} showArrow>
-          <Tooltip.Arrow />
+        <Tooltip.Content placement={placement}>
           <strong>{copy.title}</strong>
           <p>{copy.helpDescription}</p>
         </Tooltip.Content>

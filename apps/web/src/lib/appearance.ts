@@ -6,7 +6,6 @@ import {
   type ReactNode,
 } from "react";
 import { normalizeUiFontSize, UI_FONT_SIZE_DEFAULT_PX } from "@flame/ui/typography";
-import { DEFAULT_MOTION, type VisualStyleMotion } from "./visualStyleMotion";
 
 export const COLOR_SCHEMES = ["light", "dark"] as const;
 export type Scheme = (typeof COLOR_SCHEMES)[number];
@@ -20,7 +19,6 @@ export interface ReadingTypography {
 interface AppearanceSnapshot {
   scheme: Scheme;
   motionScale: number;
-  motion: VisualStyleMotion;
   uiFontSize: number;
   codeFontSize: number;
   readingTypography: ReadingTypography | null;
@@ -35,7 +33,6 @@ export function createAppearanceProjection() {
   let current: AppearanceSnapshot = {
     scheme: "dark",
     motionScale: 1,
-    motion: DEFAULT_MOTION,
     uiFontSize: UI_FONT_SIZE_DEFAULT_PX,
     codeFontSize: UI_FONT_SIZE_DEFAULT_PX,
     readingTypography: null,
@@ -77,9 +74,6 @@ export function createAppearanceProjection() {
     },
     publishMotionScale(next: number) {
       if (next !== current.motionScale) update({ motionScale: next });
-    },
-    publishVisualStyleMotion(next: VisualStyleMotion) {
-      if (next !== current.motion) update({ motion: next });
     },
   };
 }

@@ -50,7 +50,6 @@ import { applyWindowChrome, watchWindowChrome } from "@/app/windowChrome";
 import { disposeOnHmr } from "@/lib/hmr";
 import { StartupProvider } from "@/lib/startup";
 import "@/styles/markdown.css";
-import "@/styles/overlays.css";
 
 const root = createRoot(document.getElementById("root")!);
 

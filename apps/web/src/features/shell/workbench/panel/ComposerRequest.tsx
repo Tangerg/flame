@@ -2,7 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion, useIsPresent } from "motion/react";
 import type { Request } from "@flame/runtime-client/wire";
-import type { RequestCardHandle } from "@flame/ui";
+import { themeTransition, type RequestCardHandle } from "@flame/ui";
 import { space } from "@flame/ui/tokens.stylex";
 import type { TranscriptRow } from "@/features/agent/public/conversation";
 import { useRequestInTurn } from "@/features/agent/public/hitl";
@@ -15,7 +15,6 @@ import { useNotifications } from "@/features/notifications/public/notifier";
 import { openWorkspaceSubagentRun } from "@/features/workspace/public/navigation";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { useT } from "@/lib/i18n/index";
-import { useMotion } from "@/lib/motion";
 import { useTranscriptReveal } from "@/ui/agent/transcript-reader";
 import { useStepResize } from "@/ui/atoms/use-step-resize";
 import { TextButton, useContentVisible } from "@/ui/index";
@@ -58,7 +57,6 @@ function Asker({ request, rows }: { request: Request; rows: readonly TranscriptR
 }
 
 function Rising({ children }: { children: ReactNode }) {
-  const { disclosureTransition, disclosureExitTransition } = useMotion();
   const isPresent = useIsPresent();
   return (
     <motion.div
@@ -66,8 +64,8 @@ function Rising({ children }: { children: ReactNode }) {
       inert={!isPresent}
       initial={{ gridTemplateRows: "0fr", opacity: 0 }}
       animate={{ gridTemplateRows: "1fr", opacity: 1 }}
-      exit={{ gridTemplateRows: "0fr", opacity: 0, transition: disclosureExitTransition }}
-      transition={disclosureTransition}
+      exit={{ gridTemplateRows: "0fr", opacity: 0, transition: themeTransition.fast }}
+      transition={themeTransition.med}
       {...stylex.props(styles.row)}
     >
       <div {...stylex.props(styles.rising)}>{children}</div>

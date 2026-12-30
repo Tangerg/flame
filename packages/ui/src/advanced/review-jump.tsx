@@ -12,7 +12,6 @@ import { Tooltip } from "../basic/tooltip";
 const styles = stylex.create({
   popup: {
     "--layout-menu-inset": space.s1_5,
-    "--menu-item-radius": `max(0px, calc(${radius.floatingPanel} - ${layout.menuInset}))`,
     display: "flex",
     flexDirection: "column",
     width: "min(420px, var(--available-width))",
