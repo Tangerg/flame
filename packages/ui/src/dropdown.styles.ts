@@ -1,5 +1,4 @@
 import * as stylex from "@stylexjs/stylex";
-import { controlStyles } from "./control.styles";
 import {
   optionPopupStyles,
   overlayPlacement,
@@ -47,51 +46,6 @@ const styles = stylex.create({
       },
     },
   },
-  root: {
-    "@layer components": {
-      display: "flex",
-      flexDirection: "column",
-      gap: "0.25rem",
-    },
-  },
-  trigger: {
-    "@layer components": {
-      display: "inline-block",
-      outlineStyle: {
-        default: "none",
-        ":focus-visible": "none",
-      },
-      transition:
-        "transform 250ms var(--ease-out-quart), background-color 150ms var(--ease-smooth), box-shadow 150ms var(--ease-out)",
-      transform: {
-        default:
-          "var(--button-active-transform, var(--dropdown-trigger-transform, translateZ(0)))",
-        ':where(:not(:disabled, [aria-disabled="true"])):active':
-          "var(--button-active-transform, scale(0.97))",
-      },
-      cursor: {
-        default: "var(--cursor-interactive)",
-        ":disabled": "var(--cursor-disabled)",
-        ':is([aria-disabled="true"])': "var(--cursor-disabled)",
-      },
-      boxShadow: {
-        ":focus-visible":
-          "0 0 0 var(--ring-offset-width) var(--background), 0 0 0 calc(2px + var(--ring-offset-width)) var(--focus)",
-      },
-      opacity: {
-        ":disabled": "var(--disabled-opacity)",
-        ':is([aria-disabled="true"])': "var(--disabled-opacity)",
-      },
-      pointerEvents: {
-        ":disabled": "none",
-        ':is([aria-disabled="true"])': "none",
-        ":is([data-pending])": "none",
-      },
-    },
-  },
-  triggerPressed: {
-    "@layer components": { "--dropdown-trigger-transform": "scale(0.97)" },
-  },
 });
 export function dropdownVariants() {
   return {
@@ -102,13 +56,6 @@ export function dropdownVariants() {
         styles.popover,
         overlayPlacement(state?.side),
         overlayMotion(state),
-      ).className,
-    root: () => stylex.props(styles.root).className,
-    trigger: (pressed: boolean) =>
-      stylex.props(
-        styles.trigger,
-        pressed && styles.triggerPressed,
-        controlStyles.reduceTransition,
       ).className,
   };
 }
