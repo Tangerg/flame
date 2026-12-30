@@ -122,11 +122,10 @@ func (i *interactionSession) delegateAnswers(ctx context.Context, change treeCha
 	if len(delegates) == 0 {
 		return nil, nil
 	}
-	history, err := readExecutionHistory(ctx, i.executionTrees, change.before.head, change.before.segment.Root)
+	history, err := change.history(ctx, i.executionTrees)
 	if err != nil {
 		return nil, err
 	}
-	history.Entries = append(history.Entries, change.entries...)
 	projected, err := interaction.ProjectHistory(history, i.state.deployments.interactionRefs()...)
 	if err != nil {
 		return nil, err
