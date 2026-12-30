@@ -14,10 +14,11 @@ import {
   type FileBrowserControls,
   type WorkspaceFolderVisit,
 } from "@/features/workspace/public/fileBrowser";
-import type { InstalledViewIssue } from "@/features/plugins/public/views";
+import { type InstalledViewIssue, useInstalledViewsKnown } from "@/features/plugins/public/views";
 import { dockViewMarker, WORKSPACE_DOCK_LAUNCHER } from "@/features/workspace/public/navigation";
 import { WorkspaceViewBody } from "./WorkspaceViewBody";
 import { useT } from "@/lib/i18n/index";
+import { useHeld } from "@/lib/useHeld";
 import {
   isFileBrowser,
   soleFileBrowser,
@@ -29,6 +30,8 @@ import { paneStyles } from "./ConversationPane";
 
 // Below this the lines beside the tree get too short to read.
 const FILE_SPLIT_MIN_WIDTH = 560;
+// The first few views on offer make way for the whole list. After this they are better than none.
+const ALL_OFFERED_WITHIN_MS = 800;
 const styles = stylex.create({
   // The columns move and the tree stays, so a file slides over it and off it again.
   stack: {
@@ -106,6 +109,8 @@ export function WorkspaceViewStack({
 }) {
   const t = useT();
   const workspace = useWorkspace();
+  const allOffered = useInstalledViewsKnown();
+  const overdue = useHeld(!allOffered, ALL_OFFERED_WITHIN_MS);
   const main = presentation === "main";
   const mainViewId = main ? presentedViewId : null;
   const scopedFolder = folderVisit !== "expired" && main ? folderVisit : null;
@@ -221,7 +226,7 @@ export function WorkspaceViewStack({
             ref={launcherRef}
             label={t("dock.action.add")}
             moreLabel={t("common.more")}
-            groups={offers}
+            groups={allOffered || overdue ? offers : []}
             onOpen={workspace.navigation.addDockView}
           />
         </div>

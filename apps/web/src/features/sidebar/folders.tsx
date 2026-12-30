@@ -1,12 +1,16 @@
 import * as stylex from "@stylexjs/stylex";
-import { Disclosure, vocab, SkeletonList } from "@flame/ui";
+import { Disclosure, vocab } from "@flame/ui";
 import { AgentWorkIndexGroupList } from "@/ui/agent/index";
+import { CollectionLoading } from "@/features/sidebar/ui/CollectionLoading";
 import { CollectionSection } from "@/features/sidebar/ui/CollectionSection";
 import { FailureRow } from "@/features/sidebar/ui/FailureRow";
 import { FolderRow } from "@/features/sidebar/ui/FolderRow";
 import { SessionList } from "@/features/sidebar/ui/SessionList";
 import { useT } from "@/lib/i18n/index";
-import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
+import {
+  useRuntimeCommandsAvailable,
+  useRuntimePresence,
+} from "@/features/connection/public/serviceStatus";
 import {
   type WorkGroup,
   type WorkIndexActions,
@@ -62,7 +66,7 @@ function FoldersSection() {
   const workIndex = useSidebar().index;
   const actions = useWorkIndexActions();
   const available = useRuntimeCommandsAvailable();
-  const showRead = available || workIndex.groups !== undefined;
+  const showRead = useRuntimePresence() !== "missing" || workIndex.groups !== undefined;
   const empty = workIndex.groups?.length === 0;
 
   return (
@@ -89,7 +93,7 @@ function FoldersSection() {
             ))}
           </AgentWorkIndexGroupList>
         ) : workIndex.isLoading ? (
-          <SkeletonList count={3} variant="compact" label={t("common.loading")} />
+          <CollectionLoading count={3} variant="compact" />
         ) : (
           <FailureRow
             failure={workIndex.error}

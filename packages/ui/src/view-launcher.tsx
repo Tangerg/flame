@@ -3,8 +3,10 @@ import * as stylex from "@stylexjs/stylex";
 import type { KeyboardEvent, Ref } from "react";
 import { isImeKey } from "./keyboard";
 import { NavRow } from "./nav-row";
-import { layout, space } from "./tokens.stylex";
+import { layout, motion, space } from "./tokens.stylex";
 import { ViewMenu, type ViewGroup } from "./view-menu";
+
+const appear = stylex.keyframes({ from: { opacity: 0 } });
 
 const styles = stylex.create({
   root: {
@@ -23,6 +25,9 @@ const styles = stylex.create({
     gap: space.s0_5,
     gridRowStart: 2,
     width: "min(100%, calc(var(--spacing) * 72))",
+    animationName: appear,
+    animationDuration: motion.med,
+    animationTimingFunction: motion.easeState,
   },
 });
 

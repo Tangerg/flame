@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   installedWorkspaceViewTitle,
   installationTarget,
@@ -16,6 +17,14 @@ export type InstalledViewIssue = { title?: WorkspaceViewTitle; settingsTarget?: 
   | { kind: "disabled"; installationId: string }
   | { kind: "failed"; failure?: PackageRealizationFailure }
 );
+
+/** False until this window has heard for the first time which views are installed. */
+export function useInstalledViewsKnown(): boolean {
+  const settled = useInstalledPlugins().useSettlement() !== null;
+  const [known, setKnown] = useState(settled);
+  if (settled && !known) setKnown(true);
+  return known;
+}
 
 export function useInstalledViewIssues(): (id: string) => InstalledViewIssue | undefined {
   const settlement = useInstalledPlugins().useSettlement();

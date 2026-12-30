@@ -43,9 +43,12 @@ import {
   bindUnseenReload,
   prepareWindowExit,
 } from "@/app/pageLifecycle";
-import { DesktopStartup, FAILURE_SCOPE, RootBoundary, StartupFailure } from "@/app/Startup";
+import { FAILURE_SCOPE, RootBoundary, StartupFailure } from "@/app/Startup";
+import { startupMessages } from "@/app/browserStartup";
+import { createStartupScreen } from "@/app/startupScreen";
 import { applyWindowChrome, watchWindowChrome } from "@/app/windowChrome";
 import { disposeOnHmr } from "@/lib/hmr";
+import { StartupProvider } from "@/lib/startup";
 import "@/styles/markdown.css";
 import "@/styles/overlays.css";
 
@@ -59,6 +62,7 @@ function startClient(messages: NotificationFeed, render: (content: ReactNode) =>
     root.unmount();
   }
   const host = createClientHost();
+  const startup = createStartupScreen(document);
   const disposeExternalLinks = installExternalLinks(document, host.kind, (error, url) => {
     console.error("[desktop] external link open failed:", error);
     messages.show({
@@ -152,39 +156,46 @@ function startClient(messages: NotificationFeed, render: (content: ReactNode) =>
   const messageSave = createMessageSave(connection.client, connection.scope, host.saveFile);
   function ApplicationContext({ children }: { children: ReactNode }) {
     return (
-      <GoalProvider value={goals.access}>
-        <ThemeProvider value={theme.access}>
-          <RuntimeProvider value={connection.access}>
-            <agent.Provider>
-              <ComposerProvider value={composer.access}>
-                <WorkspaceProvider value={workspace.access}>
-                  <WorkingDirectoryProvider value={directory.access}>
-                    <ProjectsProvider value={projects.access}>
-                      <ShellsProvider value={shells}>
-                        <MessageSaveContext value={messageSave}>
-                          <NotificationProvider value={notifications.access}>
-                            <InstalledPluginsProvider value={installedPlugins.access}>
-                              {children}
-                            </InstalledPluginsProvider>
-                          </NotificationProvider>
-                        </MessageSaveContext>
-                      </ShellsProvider>
-                    </ProjectsProvider>
-                  </WorkingDirectoryProvider>
-                </WorkspaceProvider>
-              </ComposerProvider>
-            </agent.Provider>
-          </RuntimeProvider>
-        </ThemeProvider>
-      </GoalProvider>
+      <StartupProvider value={startup}>
+        <GoalProvider value={goals.access}>
+          <ThemeProvider value={theme.access}>
+            <RuntimeProvider value={connection.access}>
+              <agent.Provider>
+                <ComposerProvider value={composer.access}>
+                  <WorkspaceProvider value={workspace.access}>
+                    <WorkingDirectoryProvider value={directory.access}>
+                      <ProjectsProvider value={projects.access}>
+                        <ShellsProvider value={shells}>
+                          <MessageSaveContext value={messageSave}>
+                            <NotificationProvider value={notifications.access}>
+                              <InstalledPluginsProvider value={installedPlugins.access}>
+                                {children}
+                              </InstalledPluginsProvider>
+                            </NotificationProvider>
+                          </MessageSaveContext>
+                        </ShellsProvider>
+                      </ProjectsProvider>
+                    </WorkingDirectoryProvider>
+                  </WorkspaceProvider>
+                </ComposerProvider>
+              </agent.Provider>
+            </RuntimeProvider>
+          </ThemeProvider>
+        </GoalProvider>
+      </StartupProvider>
     );
   }
 
   let unbindExit: (() => void) | undefined;
   const renderer = new ClientRenderer({
     async initializeClientHost() {
-      if (host.kind === "desktop") render(<DesktopStartup />);
+      // The system may ask whether this app can read the folder of the local Runtime.
+      const explained =
+        host.kind === "desktop"
+          ? startup.explain(startupMessages().copy["startup.desktop"])
+          : undefined;
       await connection.initialize();
+      explained?.();
       unbindExit = await host.guardWindowExit?.((proceed) =>
         prepareWindowExit(
           proceed,

@@ -87,5 +87,5 @@ export function useWorkAttention(sessions: readonly WorkSession[]) {
       : [];
   });
   const pending = [...pendingInputs, ...failures, ...childFailures, ...pendingReviews];
-  return { pending, inputFailure, retry: inputs.refetch };
+  return { pending, isPending: inputs.isPending, inputFailure, retry: inputs.refetch };
 }

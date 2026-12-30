@@ -255,10 +255,16 @@ export async function presentationOutputs(repository = root) {
     join(repository, "apps/web/index.template.html"),
     "utf8",
   );
-  if (template.split("{{PRODUCT_NAME}}").length !== 2)
-    throw new Error("Web entry template requires one product name projection");
+  const mark = await readFile(
+    join(repository, "assets/brand/flame-mark.svg"),
+    "utf8",
+  );
+  for (const projection of ["{{PRODUCT_NAME}}", "{{PRODUCT_MARK}}"])
+    if (template.split(projection).length !== 2)
+      throw new Error(`Web entry template requires one ${projection}`);
   const html = template
     .replace("{{PRODUCT_NAME}}", escapeXML(facts.product.name))
+    .replace("{{PRODUCT_MARK}}", mark.trim())
     .replace("<!doctype html>", `<!doctype html>\n<!-- ${generated} -->`);
   const formatted = async (path, content, parser) =>
     format(content, {

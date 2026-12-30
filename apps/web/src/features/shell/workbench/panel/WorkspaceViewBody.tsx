@@ -21,6 +21,7 @@ import {
   SkeletonList,
 } from "@flame/ui";
 import { type MessageKey, useT } from "@/lib/i18n/index";
+import { useStartupHold } from "@/lib/startup";
 import { PluginBoundary } from "@/extensions/host/PluginBoundary";
 import { useRuntimeProcess } from "@/features/connection/public/runtime";
 import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
@@ -82,6 +83,16 @@ const RECOVERY_MESSAGES = {
   unverified: "plugins.problem.files",
   failed: "plugins.view.failed",
 } satisfies Record<Exclude<InstalledViewIssue["kind"], "checking">, MessageKey>;
+
+function ViewLoading({ main }: { main: boolean }) {
+  // An opening window waits for the view that fills it. The Dock fills in beside a conversation.
+  useStartupHold(main);
+  return (
+    <div data-surface-pending="" {...stylex.props(styles.pending)}>
+      <SkeletonList count={6} label={useT()("common.loading")} />
+    </div>
+  );
+}
 
 function WorkspaceViewRecovery({
   issue,
@@ -185,7 +196,6 @@ export function WorkspaceViewBody({
   onClose,
   ref,
 }: Props) {
-  const t = useT();
   const scroll = useScrollReach().props;
   const element = useRef<HTMLDivElement>(null);
   const visible = useContentVisible();
@@ -205,11 +215,7 @@ export function WorkspaceViewBody({
     [scrollRef],
   );
   useImperativeHandle(ref, () => element.current!, []);
-  const waiting = (
-    <div data-surface-pending="" {...stylex.props(styles.pending)}>
-      <SkeletonList count={6} label={t("common.loading")} />
-    </div>
-  );
+  const waiting = <ViewLoading main={presentation === "main"} />;
   return (
     <AgentDockPanel
       value={viewId}

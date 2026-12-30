@@ -4,6 +4,7 @@ import type { DraftEditorHandle } from "./DraftEditor";
 import { useNotifications } from "@/features/notifications/public/notifier";
 import { iconGlyph } from "@/ui/icons/index";
 import { useLocale, useT } from "@/lib/i18n/index";
+import { useStartupHold } from "@/lib/startup";
 import { isImageFile } from "@/features/composer/adapters/imageFiles";
 import { Slot } from "@/extensions/host/Slot";
 import { ComposerAttachments } from "./ComposerAttachments";
@@ -28,6 +29,7 @@ export function Composer({
   const composer = useComposer();
   const draftKey = composer.useDraftKey();
   const draftLoading = composer.useDraftLoading();
+  useStartupHold(draftLoading);
   const model = useComposerDeliveryModel();
   const acceptsImages = model?.acceptsInput("image") ?? false;
   const rejectingModel = model?.rejectsInput("image") ? model : undefined;

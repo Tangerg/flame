@@ -31,11 +31,12 @@ const usePendingRunInputRead = createDataQuery<PendingRunInputRead>(PENDING_RUN_
 
 export function usePendingRunInputs() {
   const generation = useRuntimeCatalogGeneration();
-  const { data, error, isError, isFetching, refetch } = usePendingRunInputRead();
+  const { data, error, isError, isFetching, isPending, refetch } = usePendingRunInputRead();
   return {
     data: data?.items,
     error,
     isFetching,
+    isPending,
     refetch,
     isCurrent: !isError && generation !== null && data?.generation === generation,
   };

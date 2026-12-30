@@ -48,6 +48,7 @@ import { useExtensionPoint } from "@/extensions/selectors/extensions";
 import { useDockLayout } from "@/features/workspace/public/sidebarDrawer";
 import { shellStyles as sh } from "@/features/shell/workbench/shellStyles";
 import { useT } from "@/lib/i18n/index";
+import { useStartupHold } from "@/lib/startup";
 import { iconGlyph } from "@/ui/icons/index";
 import { fileIconGlyph } from "@/ui/icons/fileIcon";
 import {
@@ -219,6 +220,7 @@ export function ChatPanel({ ref }: Props) {
   const activeSessionId = useActiveSessionId();
   const conversationKey = useConversationKey();
   const runtime = useRuntimePresence();
+  useStartupHold(runtime === "awaited");
   const t = useT();
   const inspection = useWorkspaceInspection();
   const settingsOpen = activeMainView === WORKSPACE_SETTINGS_VIEW;

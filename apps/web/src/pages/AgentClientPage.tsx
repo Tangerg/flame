@@ -1,5 +1,6 @@
 import { SessionWorkbenchShell } from "@/features/shell/public/SessionWorkbenchShell";
 import { useT } from "@/lib/i18n/index";
+import { useStartupArrival } from "@/lib/startup";
 import { Slot } from "@/extensions/host/Slot";
 import {
   useActiveWorkspaceViewId,
@@ -9,6 +10,7 @@ import {
 export function AgentClientPage() {
   const t = useT();
   const activeViewId = useActiveWorkspaceViewId();
+  useStartupArrival();
 
   return (
     <SessionWorkbenchShell

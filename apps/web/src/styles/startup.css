@@ -1,10 +1,70 @@
+/* The document opens with the mark, and the app is laid out behind it. */
+#startup {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  animation: startup-arrive var(--dur-med) var(--ease-state) backwards;
+  transition: opacity var(--dur-fast) var(--ease-state);
+}
+#startup > svg {
+  width: 64px;
+  height: 64px;
+}
+#startup > svg > rect {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: startup-blink calc(3.6s * var(--motion-scale)) ease-in-out 1s infinite;
+}
+#startup > p {
+  position: absolute;
+  inset-block-start: calc(50% + 56px);
+  max-width: 26rem;
+  margin: 0;
+  color: var(--muted);
+  font: var(--fs-ui-md) / var(--leading-body) var(--font-sans, system-ui, sans-serif);
+  text-align: center;
+  text-wrap: balance;
+  animation: startup-arrive var(--dur-slow) var(--ease-state) 1.2s backwards;
+}
+#startup[data-leaving] {
+  opacity: 0;
+}
+#startup + #root {
+  transition: opacity var(--dur-slow) var(--ease-state);
+}
+#startup:not([data-leaving]) + #root {
+  opacity: 0;
+  pointer-events: none;
+}
+@keyframes startup-arrive {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes startup-blink {
+  0%,
+  92%,
+  100% {
+    transform: none;
+  }
+  96% {
+    transform: scaleY(0.1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #startup,
+  #startup * {
+    animation-duration: 0s;
+  }
+}
+
 [data-slot="startup-failure"] {
   position: fixed;
   inset: 0;
   overflow: auto;
   box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
   padding: 24px;
   background: var(--color-canvas);
   color: var(--foreground);
@@ -22,20 +82,22 @@
 }
 [data-slot="startup-failure"] > div {
   width: 100%;
-  flex: 0 0 auto;
-  max-width: 36rem;
-  min-width: 0;
-  margin: auto;
+  max-width: 26rem;
+  margin: 34vh auto 0;
   overflow-wrap: anywhere;
 }
 [data-slot="startup-failure"] h1 {
-  margin: 0 0 12px;
-  font-size: var(--fs-display-md);
+  margin: 0;
+  font-size: var(--fs-display-sm);
   font-weight: 600;
   line-height: var(--leading-snug);
 }
-[data-slot="startup-failure"] :is(p, dl, details) {
-  margin: 0 0 16px;
+[data-slot="startup-failure"] :is(p, dl, button, details) {
+  margin: 12px 0 0;
+}
+[data-slot="startup-failure"] p {
+  color: var(--foreground-soft);
+  line-height: var(--leading-prose);
 }
 [data-slot="startup-failure"] dt {
   margin-top: 16px;
@@ -46,19 +108,47 @@
 }
 [data-slot="startup-failure"] ul {
   margin: 0;
-  padding-inline-start: 24px;
-  list-style: disc;
-}
-[data-slot="startup-failure"] pre {
-  white-space: pre-wrap;
+  padding: 0;
+  list-style: none;
 }
 [data-slot="startup-failure"] button {
-  padding: 6px 12px;
-  border: var(--control-edge-width) solid var(--color-control-edge);
-  border-radius: var(--style-shape-sm);
-  background: var(--overlay);
-  color: inherit;
+  min-height: var(--control-height-md);
+  padding: 6px 16px;
+  border: 0;
+  border-radius: var(--button-radius);
+  background: var(--accent);
+  color: var(--accent-foreground);
   font: inherit;
+  font-weight: 600;
+}
+[data-slot="startup-failure"] button:is(:hover, :active) {
+  background: var(--accent-hover);
+}
+[data-slot="startup-failure"] summary {
+  width: fit-content;
+  color: var(--muted);
+  list-style: none;
+}
+[data-slot="startup-failure"] summary::after {
+  content: "";
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin-inline-start: 10px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  translate: 0 -3px;
+  rotate: 45deg;
+}
+[data-slot="startup-failure"] [open] > summary::after {
+  translate: 0 0;
+  rotate: 225deg;
+}
+[data-slot="startup-failure"] pre {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font: var(--fs-ui-sm) / var(--leading-body) var(--font-mono, ui-monospace, monospace);
+  white-space: pre-wrap;
 }
 [data-slot="startup-failure"] :is(button, summary, pre):focus-visible {
   outline: 2px solid var(--focus);

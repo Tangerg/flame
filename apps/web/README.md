@@ -82,8 +82,8 @@ module-load failure on the startup page.
 
 [The HTML template](index.template.html) defines the startup document.
 [Presentation generation](../../tooling/presentation.mjs) projects the product
-identity, appearance, native packaging values, and localized startup copy.
-Edit their owners and run `make generate`.
+identity and mark, appearance, native packaging values, and localized startup
+copy. Edit their owners and run `make generate`.
 
 [The Web policy](webPolicy.mjs) defines document security headers.
 [The artifact build](webArtifacts.vite.mjs) records the policy with a complete

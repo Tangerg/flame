@@ -3,9 +3,11 @@ import * as stylex from "@stylexjs/stylex";
 import { useRef, type ComponentProps, type ReactNode } from "react";
 import { composeClassName } from "./class-name";
 import { Icon, type IconGlyph } from "./font-scale";
-import { color, radius, space, type, weight } from "./tokens.stylex";
+import { color, motion, radius, space, type, weight } from "./tokens.stylex";
 import { Tooltip, useClampedText } from "./tooltip";
 import { vocab } from "./vocabulary";
+
+const appear = stylex.keyframes({ from: { opacity: 0 } });
 
 const styles = stylex.create({
   row: {
@@ -34,6 +36,10 @@ const styles = stylex.create({
     minHeight: "var(--control-height-sm)",
     color: color.muted,
     borderRadius: radius.sm,
+    // What is read from the folder may come after the bar.
+    animationName: appear,
+    animationDuration: motion.med,
+    animationTimingFunction: motion.easeState,
   },
   trigger: {
     "--button-fg": color.muted,

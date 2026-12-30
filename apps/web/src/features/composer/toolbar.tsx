@@ -19,6 +19,7 @@ import { useActiveSessionId } from "@/features/agent/public/session";
 import { rpcErrorText } from "@/lib/rpcErrors";
 import { contributeLayout } from "@/extensions/contributeHelpers";
 import { useT } from "@/lib/i18n/index";
+import { useStartupHold } from "@/lib/startup";
 import { definePlugin } from "@/extensions/definePlugin";
 import { useComposerText } from "@/features/composer/public/draft";
 import { ModelPicker } from "@/features/composer/ui/ModelPicker";
@@ -85,8 +86,9 @@ function ApprovalMenu() {
   const runtime = useRuntime();
   const t = useT();
   const sessionId = useActiveSessionId();
-  const { data: approval } = useApprovalMode();
+  const { data: approval, isPending } = useApprovalMode();
   const sessionApproval = useSessionApprovalMode(sessionId || undefined);
+  useStartupHold(isPending || (sessionId !== "" && sessionApproval.isPending));
   if (approval === undefined) return null;
   const { mode, allowed, version } = approval;
   const scope = t("approvals.mode.scope");

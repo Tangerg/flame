@@ -18,6 +18,7 @@
     "color.js",
     "color.d.ts",
     "*.png",
+    "*.svg",
     "README.md"
   ],
   "sideEffects": false

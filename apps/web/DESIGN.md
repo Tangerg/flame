@@ -41,6 +41,12 @@ measure. An icon-only action needs an accessible name on its control.
 
 ## Workbench and navigation
 
+- Open the window in one piece. Draw the mark in the document itself, lay the
+  app out behind it and let the app take its place once nothing in the first
+  picture is still being read. Two seconds after the page is there, open it
+  anyway and let each part show its own loading state. Never hold the window
+  for models, branches or the Dock, and never claim that a list is empty
+  before it was read.
 - Keep the active Session identifiable when its list scrolls. Show pending
   decisions before routine history. Preserve the user's expansion and search
   choices across resize. A compact drawer must return focus when dismissed.

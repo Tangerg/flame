@@ -35,6 +35,7 @@ import {
 import { useNotifications } from "@/features/notifications/public/notifier";
 import { shellStyles as sh } from "@/features/shell/workbench/shellStyles";
 import { useT } from "@/lib/i18n/index";
+import { useStartupHold } from "@/lib/startup";
 import { layout, space } from "@flame/ui/tokens.stylex";
 import { useContentVisible } from "@/ui/index";
 import { useSeen } from "@/ui/atoms/use-seen";
@@ -113,6 +114,7 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
   const markdownPending = useMarkdownPending();
   const preparingText = openingText && markdownPending;
   const loading = openingText || (blank && sessionId && content === "loading");
+  useStartupHold(Boolean(loading) || (hasTranscript && !list));
   const quoted = useRevealTranscriptSource({
     rows,
     list,

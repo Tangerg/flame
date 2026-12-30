@@ -1,7 +1,7 @@
-import { SkeletonList } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
 import { useAgentSessions } from "@/features/agent/public/session";
 import { useRuntimePresence } from "@/features/connection/public/serviceStatus";
+import { CollectionLoading } from "@/features/sidebar/ui/CollectionLoading";
 import { CollectionSection } from "@/features/sidebar/ui/CollectionSection";
 import { AttentionSection } from "@/features/sidebar/ui/AttentionSection";
 import { FailureRow } from "@/features/sidebar/ui/FailureRow";
@@ -41,7 +41,7 @@ function RecentSection() {
   return (
     <CollectionSection section="recent">
       {catalog.isPending ? (
-        <SkeletonList variant="label" label={t("common.loading")} />
+        <CollectionLoading variant="label" />
       ) : catalog.data === undefined ? (
         <FailureRow
           failure={catalog.error}

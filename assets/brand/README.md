@@ -13,7 +13,9 @@ recognizable across application icons, avatars and larger illustrations.
 Use the primary logo for application icons, navigation, avatars and other compact
 surfaces. Keep the rounded silhouette and both eyes intact.
 
-[Download the transparent PNG](flame-mark.png)
+[Download the transparent PNG](flame-mark.png), or use the
+[vector tracing](flame-mark.svg) where the mark must be ready before any image
+loads. Trace it again whenever the PNG changes.
 
 ## Companion characters
 
@@ -23,7 +25,7 @@ surfaces. Keep the rounded silhouette and both eyes intact.
 | A soft, dimensional expression for product introductions and larger illustrations. | A warm, tactile expression for welcoming moments and brand storytelling. |
 | [Download PNG](flame-companion.png)                                                | [Download PNG](flame-plush.png)                                          |
 
-All three assets have transparent backgrounds. The public `@flame/brand-assets`
+All assets have transparent backgrounds. The public `@flame/brand-assets`
 package owns these originals and the brand color. The graphical client and the
 optional Brand identity settings component consume that same package.
 
