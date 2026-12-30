@@ -176,34 +176,7 @@ export function createComposer(
     moveDraft: (from, to) => {
       if (!disposed) useComposerStore.getState().moveDraft(from, to);
     },
-    captureSubmission: (sessionId) => {
-      const submission = useComposerStore.getState().captureSubmission(sessionId);
-      return {
-        ...submission,
-        claimInputDelivery: () => {
-          const delivery = submission.claimInputDelivery();
-          if (!delivery) return null;
-          return {
-            sessionId: delivery.sessionId,
-            detachDraft: () => {
-              const detached = delivery.detachDraft();
-              if (detached) presentDraft("submitted");
-              return detached;
-            },
-            settle: (action) => {
-              const changed = delivery.settle(action);
-              if (changed) presentDraft(action === "consume" ? "submitted" : undefined);
-              return changed;
-            },
-          };
-        },
-        consume: () => {
-          const consumed = submission.consume();
-          if (consumed) presentDraft("submitted");
-          return consumed;
-        },
-      };
-    },
+    captureSubmission: (sessionId) => owner.captureSubmission(presentDraft, sessionId),
     captureDraftRecovery: (sessionId) => {
       const { recover } = useComposerStore.getState().captureDraft(sessionId);
       return (input, draftId, acknowledge) => {

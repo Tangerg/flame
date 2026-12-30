@@ -11,17 +11,17 @@ import type {
   ComposerReference,
   LeadingSlashCommandEdit,
 } from "@/features/composer/domain/draft";
-export interface ComposerInputDelivery {
-  readonly sessionId: string;
-  detachDraft(): boolean;
-  settle(action: "consume" | "restore"): boolean;
-}
 
+/** A send keeps its original draft and model when the scratch page becomes a Session. */
 export interface ComposerSubmission {
   readonly sessionId: string;
   readonly draft: ComposerDraft;
   readonly model?: SessionModel;
-  claimInputDelivery(): ComposerInputDelivery | null;
+  /** Moves the original submission and subsequent edits together into the new Session. */
+  openIn(sessionId: string): boolean;
+  /** Detaches the captured draft, keeping it recoverable until its receipt arrives. */
+  beginDelivery(): boolean;
+  settle(action: "consume" | "restore"): void;
   /** Keeps a send that came too early. An edit or another page takes it back. */
   hold(): void;
   consume(): boolean;

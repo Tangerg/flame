@@ -39,15 +39,21 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
     vi.unstubAllGlobals();
   });
 
-  it("opens one Session for a first message and sends it once when the reply is lost", async () => {
+  it("sends the first message once across a lost reply and keeps edits made while opening", async () => {
     const path = await mkdtemp(join(fixture.root, "first-message-"));
     const sent: string[] = [];
+    const created = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
     let offline = false;
     const client = fixture.createRuntimeClient(async (url, init) => {
       const method = new Headers(init?.headers).get(HTTP_HEADERS.method);
       if (method === "sessions.create" || method === "runs.start") sent.push(method);
       if (offline && method === "commands.get") throw new Error("receipt lookup interrupted");
       const response = await fetch(url, init);
+      if (method === "sessions.create") {
+        created.resolve();
+        await release.promise;
+      }
       if (method === "runs.start") {
         offline = true;
         await response.arrayBuffer();
@@ -80,10 +86,15 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
       ]);
       expect(sent).toEqual([]);
       sendWebInput(web, composer, folders.access);
+      await within(created.promise, "the held Session reply");
+      expect(composer.access.captureSubmission().draft.hasInput).toBe(false);
+      const later = "E2E_RUN keep these edits in the composer";
+      composer.access.checkpoint(DraftContent.fromText(later));
+      release.resolve();
       const sessionId = asSessionId(await within(shown.promise, "the first message's Session"));
       await within(settled.promise, "the first message's delivery");
       expect(sent).toEqual(["sessions.create", "runs.start"]);
-      expect(composer.access.captureSubmission().draft.hasInput).toBe(false);
+      expect(composer.access.captureSubmission().draft.value).toBe(later);
       expect(composer.access.captureSubmission("").draft.hasInput).toBe(false);
 
       const { session } = (await fixture.client.sessions.get(sessionId)).card;
@@ -108,6 +119,7 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
         { kind: "image", data: pixel.data },
       ]);
     } finally {
+      release.resolve();
       stopDelivery();
       stopPage();
       web.dispose();

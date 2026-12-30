@@ -9,13 +9,9 @@ export interface ComposerState {
   composer: Composer;
   unassignedModel: SessionModel | undefined;
   persistenceState: ComposerPersistenceState;
-  pendingInputDeliveries: ReadonlyMap<string, InputDeliveryClaim>;
+  pendingInputDeliveries: ReadonlyMap<string, ComposerDraft>;
   /** What waits to go out. Any change to the draft makes it another draft, which does not. */
   heldDraft: ComposerDraft | null;
-}
-
-export interface InputDeliveryClaim {
-  readonly detachedDraft?: ComposerDraft;
 }
 
 /**
@@ -78,10 +74,8 @@ export class RuntimeDrafts {
   /** What the reader can copy when the drafts cannot be saved. */
   recoveryRecord() {
     let { composer } = this.current;
-    for (const [sessionId, { detachedDraft }] of this.current.pendingInputDeliveries) {
-      if (detachedDraft) {
-        composer = composer.recoverDraft(sessionId, detachedDraft, newAttachmentId) ?? composer;
-      }
+    for (const [sessionId, draft] of this.current.pendingInputDeliveries) {
+      composer = composer.recoverDraft(sessionId, draft, newAttachmentId) ?? composer;
     }
     return {
       stored:
@@ -122,7 +116,7 @@ export class RuntimeDrafts {
       this.textTouched.add(sessionId);
       // A restart before the receipt must preserve both the submitted text
       // and any subsequent typing in the saved draft.
-      const captured = next.pendingInputDeliveries.get(sessionId)?.detachedDraft;
+      const captured = next.pendingInputDeliveries.get(sessionId);
       this.dirty.set(
         sessionId,
         captured ? after.prependRecoveredInput(captured, newAttachmentId) : after,

@@ -1,12 +1,9 @@
 import { create } from "zustand";
 import type { SessionModel } from "@flame/runtime-client/wire";
 import type { DraftPart } from "@/features/agent/public/contentBlock";
-import type {
-  ComposerInputDelivery,
-  ComposerSubmission,
-} from "@/features/composer/application/state";
+import type { ComposerSubmission } from "@/features/composer/application/state";
 import type { Composer } from "@/features/composer/domain/composer";
-import type { DraftTextBlocks } from "@/features/composer/domain/composerDraft";
+import type { ComposerDraft, DraftTextBlocks } from "@/features/composer/domain/composerDraft";
 import type {
   ComposerDraftReference,
   ComposerReference,
@@ -21,7 +18,6 @@ import {
   type ComposerState,
   type DraftAuthoring,
   type DraftRecovery,
-  type InputDeliveryClaim,
 } from "./runtimeDrafts";
 
 export interface DraftCapture {
@@ -40,7 +36,6 @@ interface ComposerActions {
   setUnassignedModel(model: SessionModel | undefined): void;
   clear(): void;
   takeBackSend(): boolean;
-  captureSubmission(sessionId?: string): ComposerSubmission;
   captureDraft(sessionId?: string): DraftCapture;
   addImageFiles(files: File[]): void;
   removeAttachment(id: string): void;
@@ -49,20 +44,6 @@ interface ComposerActions {
   discardSession(sessionId: string): void;
   historyPrev(): boolean;
   historyNext(): boolean;
-}
-
-function inputDeliveries(
-  state: ComposerState,
-  sessionId: string,
-  claim?: InputDeliveryClaim,
-): ReadonlyMap<string, InputDeliveryClaim> {
-  const deliveries = new Map(state.pendingInputDeliveries);
-  if (claim) {
-    deliveries.set(sessionId, claim);
-  } else {
-    deliveries.delete(sessionId);
-  }
-  return deliveries;
 }
 
 export function createComposerStore() {
@@ -105,74 +86,86 @@ export function createComposerStore() {
     return true;
   }
 
-  function captureSubmission(sessionId: string): ComposerSubmission {
+  function moveDraft(from: string, to: string) {
+    const { composer, pendingInputDeliveries } = current.state;
+    const moved = composer.moveDraft(from, to, newAttachmentId);
+    if (moved === composer) return;
+    // Only the scratch draft becomes another Session. Moving unsent text
+    // out of a closed Session must not redirect its outstanding receipts.
+    const delivery = !from && pendingInputDeliveries.get(from);
+    const pending = new Map(pendingInputDeliveries);
+    if (delivery) {
+      pending.delete(from);
+      pending.set(to, delivery);
+    }
+    reads.move(current, from, to);
+    const text = delivery ? "replaced" : "compared";
+    current.publish(
+      {
+        composer: moved,
+        pendingInputDeliveries: pending,
+        ...(!from && { unassignedModel: undefined }),
+      },
+      { sessionId: from, text },
+      { sessionId: to, text },
+    );
+  }
+
+  function captureSubmission(
+    presentDraft: (reason?: "submitted") => void,
+    sessionId = activeSessionId(),
+  ): ComposerSubmission {
     const drafts = current;
     const captured = activation;
     const { draft } = drafts.state.composer.activate(sessionId);
     const isShown = () => drafts === current && activeSessionId() === sessionId;
-
-    function claimInputDelivery(): ComposerInputDelivery | null {
-      const { composer, pendingInputDeliveries } = drafts.state;
-      if (
-        captured !== activation ||
-        composer.activate(sessionId).draft !== draft ||
-        pendingInputDeliveries.has(sessionId)
-      ) {
-        return null;
-      }
-      let claim: InputDeliveryClaim = {};
-      const isClaimed = () =>
-        !disposed && drafts.state.pendingInputDeliveries.get(sessionId) === claim;
-      drafts.publish({
-        pendingInputDeliveries: inputDeliveries(drafts.state, sessionId, claim),
-      });
-      return {
-        sessionId,
-        detachDraft: () => {
-          if (!isClaimed()) return false;
-          const before = drafts.state.composer;
-          const composer = before.detachDraft(sessionId, draft);
-          if (before === composer) return false;
-          claim = { detachedDraft: draft };
-          drafts.publish({
-            composer,
-            pendingInputDeliveries: inputDeliveries(drafts.state, sessionId, claim),
-          });
-          return isShown();
-        },
-        settle: (action) => {
-          if (!isClaimed()) return false;
-          const before = drafts.state.composer;
-          let composer = before;
-          if (action === "consume") {
-            composer = before.consumeDraft(sessionId, draft);
-          } else if (claim.detachedDraft) {
-            composer =
-              before.recoverDraft(sessionId, claim.detachedDraft, newAttachmentId) ?? before;
-          }
-          const changed = before.activate(sessionId).draft !== composer.activate(sessionId).draft;
-          const settled = {
-            composer,
-            pendingInputDeliveries: inputDeliveries(drafts.state, sessionId),
-          };
-          if (claim.detachedDraft || changed) {
-            drafts.publish(settled, { sessionId, text: "replaced" });
-          } else {
-            drafts.publish(settled);
-          }
-          return changed && isShown();
-        },
-      };
-    }
-
     return {
-      sessionId,
+      get sessionId() {
+        return sessionId;
+      },
       draft,
       model: sessionId ? undefined : drafts.state.unassignedModel,
-      claimInputDelivery,
+      openIn: (id) => {
+        if (captured !== activation) return false;
+        const from = sessionId;
+        sessionId = id;
+        moveDraft(from, id);
+        return true;
+      },
+      beginDelivery: () => {
+        const { composer, pendingInputDeliveries } = drafts.state;
+        if (captured !== activation || pendingInputDeliveries.has(sessionId)) return false;
+        const detached = composer.detachDraft(sessionId, draft);
+        if (detached === composer) return false;
+        drafts.publish({
+          composer: detached,
+          pendingInputDeliveries: new Map(pendingInputDeliveries).set(sessionId, draft),
+        });
+        if (isShown()) presentDraft("submitted");
+        return true;
+      },
+      settle: (action) => {
+        const { composer, pendingInputDeliveries } = drafts.state;
+        if (disposed || pendingInputDeliveries.get(sessionId) !== draft) return;
+        const pending = new Map(pendingInputDeliveries);
+        pending.delete(sessionId);
+        const settled =
+          action === "consume"
+            ? composer.consumeDraft(sessionId, draft)
+            : (composer.recoverDraft(sessionId, draft, newAttachmentId) ?? composer);
+        drafts.publish(
+          { composer: settled, pendingInputDeliveries: pending },
+          { sessionId, text: "replaced" },
+        );
+        if (action === "restore" && isShown()) presentDraft();
+      },
       hold: () => {
         const { composer } = drafts.state;
-        if (composer.activeSessionId === sessionId && composer.draft === draft) {
+        if (
+          captured === activation &&
+          composer.activeSessionId === sessionId &&
+          composer.draft === draft
+        ) {
           drafts.publish({ heldDraft: draft });
         }
       },
@@ -184,7 +177,9 @@ export function createComposerStore() {
           { composer: composer.consumeDraft(sessionId, draft) },
           { sessionId, text: matches ? "replaced" : "compared" },
         );
-        return matches && composer.activeSessionId === sessionId;
+        if (!matches || !isShown()) return false;
+        presentDraft("submitted");
+        return true;
       },
     };
   }
@@ -249,7 +244,6 @@ export function createComposerStore() {
       current.publish({ heldDraft: null });
       return true;
     },
-    captureSubmission: (sessionId = activeSessionId()) => captureSubmission(sessionId),
     captureDraft: (sessionId = activeSessionId()) => captureDraft(sessionId),
     addImageFiles: (files) => {
       if (!files.length || disposed) return;
@@ -261,17 +255,7 @@ export function createComposerStore() {
       reads.cancel(current, activeSessionId(), id);
       edit((draft) => draft.removeAttachment(id));
     },
-    moveDraft: (from, to) => {
-      const { composer } = current.state;
-      const next = composer.moveDraft(from, to, newAttachmentId);
-      if (next === composer) return;
-      reads.move(current, from, to);
-      current.publish(
-        { composer: next, ...(!from && { unassignedModel: undefined }) },
-        { sessionId: from, text: "compared" },
-        { sessionId: to, text: "compared" },
-      );
-    },
+    moveDraft,
     loadSession: (sessionId) =>
       current.publish((state) => ({
         composer: state.composer.activate(sessionId),
@@ -279,11 +263,11 @@ export function createComposerStore() {
       })),
     discardSession: (sessionId) => {
       reads.cancel(current, sessionId);
+      const { composer, pendingInputDeliveries } = current.state;
+      const pending = new Map(pendingInputDeliveries);
+      pending.delete(sessionId);
       current.publish(
-        (state) => ({
-          composer: state.composer.discardSession(sessionId),
-          pendingInputDeliveries: inputDeliveries(state, sessionId),
-        }),
+        { composer: composer.discardSession(sessionId), pendingInputDeliveries: pending },
         { sessionId, text: "replaced" },
       );
     },
@@ -309,6 +293,7 @@ export function createComposerStore() {
   const unconfirmed = () => [...stores.values()].filter((drafts) => drafts.isUnconfirmed);
   return {
     store: useComposerStore,
+    captureSubmission,
     draftKey(conversationKey: string) {
       return JSON.stringify([current.runtimeStore, conversationKey]);
     },

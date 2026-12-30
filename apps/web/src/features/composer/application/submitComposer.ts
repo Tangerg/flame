@@ -1,5 +1,6 @@
 import type { AgentAccess } from "@/features/agent/public/agent";
 import type { SubmitChatInput } from "@/features/agent/public/input";
+import type { SessionFolder } from "@/features/agent/public/session";
 import type { ComposerSubmission } from "./state";
 import type { ComposerAccess } from "@/features/composer/public/composer";
 import { lookupSlashCommandOwner, SLASH_COMMAND } from "@/features/composer/public/extensionPoints";
@@ -15,7 +16,7 @@ interface SubmitDeps {
   agent: Pick<AgentAccess, "getDraftPlace" | "startDraft" | "openDraft">;
   composer: Pick<
     ComposerAccess,
-    "captureSubmission" | "captureFocus" | "captureDraftRecovery" | "takeBackSend" | "moveDraft"
+    "captureSubmission" | "captureFocus" | "captureDraftRecovery" | "takeBackSend"
   >;
   directory: Pick<WorkingDirectoryAccess, "choose">;
   sendInput: SubmitChatInput;
@@ -67,24 +68,21 @@ async function deliver(
   submission: ComposerSubmission,
   restoreFocus: () => void,
 ): Promise<void> {
-  const delivery = submission.draft.attachmentsReady && submission.claimInputDelivery();
-  if (!delivery) return;
+  const restore = composer.captureDraftRecovery(submission.sessionId);
   try {
     const pending = sendInput(submission.sessionId, submission.draft.toInput());
     if (!pending) {
-      delivery.settle("restore");
+      submission.settle("restore");
       return;
     }
-    delivery.detachDraft();
     const settlement = await pending;
-    delivery.settle("consume");
+    submission.settle("consume");
     if (settlement.status === "unknown") {
-      const restore = composer.captureDraftRecovery(submission.sessionId);
       void settlement.answered.catch(() => restore(submission.draft.toInput()));
     }
   } catch {
     // The transcript shows the failure.
-    delivery.settle("restore");
+    submission.settle("restore");
   }
   restoreFocus();
 }
@@ -105,39 +103,35 @@ export function submitComposer(deps: SubmitDeps): void {
   } else {
     composer.takeBackSend();
   }
-  if (ready !== "ready") return;
+  if (ready !== "ready" || !draft.attachmentsReady) return;
   if (sessionId) {
-    void deliver(deps, submission, composer.captureFocus());
+    const restoreFocus = composer.captureFocus();
+    if (submission.beginDelivery()) void deliver(deps, submission, restoreFocus);
     return;
   }
   const { folder, projectId } = agent.getDraftPlace() ?? {};
-  if (!folder) {
-    directory.choose({
-      confirmLabel: t("composer.action.send"),
-      chosen: (chosen) => {
-        agent.startDraft({ place: { folder: chosen, projectId } });
-        submitComposer(deps);
-      },
-    });
-    return;
-  }
-  void agent
-    .openDraft({ workspaceId: folder.workspaceId, projectId, model }, (opened) => {
-      composer.moveDraft(sessionId, opened.sessionId);
-      const moved = composer.captureSubmission(opened.sessionId);
-      if (!moved.draft.hasInput) return false;
-      const shown = opened.show();
-      const restoreFocus = shown ? composer.captureFocus() : () => undefined;
-      const start = capturedCommand(moved);
-      // A command acts on the conversation on the page. Out of sight, its text waits in the Session.
-      if (!start) {
-        void deliver(deps, moved, restoreFocus);
-      } else if (shown) {
-        runCommand(start, moved, restoreFocus);
-      }
-      return true;
-    })
-    .then((outcome) => {
-      if (outcome === "interrupted") submission.hold();
-    });
+  const open = (destination: SessionFolder) => {
+    if (!command && !submission.beginDelivery()) return;
+    if (!folder) agent.startDraft({ place: { folder: destination, projectId } });
+    void agent
+      .openDraft({ workspaceId: destination.workspaceId, projectId, model }, (opened) => {
+        if (!submission.openIn(opened.sessionId)) return false;
+        const shown = opened.show();
+        const restoreFocus = shown ? composer.captureFocus() : () => undefined;
+        // A command acts on the conversation on the page. Out of sight, its text waits in the Session.
+        if (!command) {
+          void deliver(deps, submission, restoreFocus);
+        } else if (shown) {
+          runCommand(command, submission, restoreFocus);
+        }
+        return true;
+      })
+      .then((outcome) => {
+        if (submission.sessionId) return;
+        submission.settle("restore");
+        if (outcome === "interrupted") submission.hold();
+      });
+  };
+  if (folder) open(folder);
+  else directory.choose({ confirmLabel: t("composer.action.send"), chosen: open });
 }
