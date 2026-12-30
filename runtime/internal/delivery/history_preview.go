@@ -4,8 +4,10 @@ import (
 	"context"
 	json "encoding/json/v2"
 	"errors"
+	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
+	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/identity"
@@ -79,11 +81,12 @@ func (h *handler) PreviewHistory(ctx context.Context, in protocol.HistoryProposa
 		intent.CheckoutRevision = comparison.Revision
 		intent.Evidence = review.Evidence
 	}
+	files := stagedFiles{expires: time.Now().UTC().Truncate(time.Millisecond).Add(operation.StagingLifetime)}
 	if in.NewTask {
 		if intent.TargetID != review.Workspace.ID() {
 			return nil, protocol.ErrInvalidParams
 		}
-		tree, err := h.previewForkTree(ctx, &intent)
+		tree, err := h.previewForkTree(ctx, &intent, &files)
 		if err != nil {
 			return nil, err
 		}
@@ -94,21 +97,18 @@ func (h *handler) PreviewHistory(ctx context.Context, in protocol.HistoryProposa
 		return nil, err
 	}
 	if len(roots) > maxInlineWindowBytes {
-		manifest, err := h.publishSessionContent(ctx, in.SessionKey, protocol.ContentResult, "affected-roots.json", "application/json", roots)
-		if err != nil {
-			return nil, err
-		}
+		manifest := files.add(protocol.ContentResult, "affected-roots.json", "application/json", roots)
 		out.Manifest = &manifest
 		out.AffectedRoots = []string{}
 	}
-	out.Preview, err = h.issuePreview(ctx, method, &in.SessionKey, intent)
+	out.Preview, err = h.issuePreview(ctx, method, &in.SessionKey, intent, files.parts...)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-func (h *handler) previewForkTree(ctx context.Context, intent *historyIntent) (*protocol.ForkCheckout, error) {
+func (h *handler) previewForkTree(ctx context.Context, intent *historyIntent, files *stagedFiles) (*protocol.ForkCheckout, error) {
 	source, err := h.WorkspaceDiscovery.ResolveRepository(ctx, intent.TargetID)
 	if err != nil {
 		return nil, wireBoundaryError(wireWorkspaceError(err))
@@ -124,10 +124,7 @@ func (h *handler) previewForkTree(ctx context.Context, intent *historyIntent) (*
 	if err != nil {
 		return nil, wireBoundaryError(err)
 	}
-	patch, err := h.publishSessionContent(ctx, intent.Proposal.SessionKey, protocol.ContentResult, "worktree.patch", "text/x-diff", []byte(tree.Patch))
-	if err != nil {
-		return nil, err
-	}
+	patch := files.add(protocol.ContentResult, "worktree.patch", "text/x-diff", []byte(tree.Patch))
 	intent.Task = approval
 	intent.CheckoutRevision = checkout.Revision
 	return &protocol.ForkCheckout{

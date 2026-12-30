@@ -85,7 +85,14 @@ flame sessions defaults ses_example --model "$provider/$model" --max-model-calls
 stdin after two line breaks. It waits until that input ends, so a program that
 leaves it open has to pass `/dev/null`. Without `--session`, the original acceptance
 commits the new Session and first Run together. The model-call budget covers
-that Run and its delegates and carries through resume.
+that Run and its delegates and carries through resume. If another client
+replaces the history, the command stops following the Run and exits with an
+error. A restored copy can have the same Run ID and different output.
+
+Keep `sessionId`, `historyId` and `runId` together from the `--json` result
+or the `run.snapshot` records in `--output-format streaming-json`. Use
+`flame runs show "$runId" --session "$sessionId" --history "$historyId"`
+to inspect that exact Run.
 
 An interrupt in a one-shot invocation requests Run cancellation. The process
 reports 130 for SIGINT and 143 for SIGTERM. A second interrupt exits immediately.

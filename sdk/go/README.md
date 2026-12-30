@@ -125,7 +125,9 @@ session. Refresh both on `protocol.TopicPolicy`.
 - A watch may publish a Run before `StartRun` returns. Match its
   `OpeningKeyDigest` with `identity.OpeningKeyDigest(key)` to display the
   recorded message in place of its local echo. Keep the original command
-  until the reply or its receipt confirms admission.
+  until the reply or its receipt confirms admission. After a lost reply,
+  `CommandLookup.RunAdmission` identifies the original Session history.
+  Only follow the Run in that history.
 - `GetModelRole` returns the selection version that `SetModelRole` requires.
   A nil `Model` clears a role and advances the version.
 - Follow the cursor on a page. A `protocol.List[T]` is complete. For file

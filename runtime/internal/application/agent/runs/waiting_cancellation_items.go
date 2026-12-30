@@ -21,7 +21,7 @@ func (c *Cancellations) loadWaitingCancellationItems(ctx context.Context, plan *
 	if err := validateWaitingCancellationSpawningItem(*plan, spawningItem); err != nil {
 		return err
 	}
-	parked, err := plan.pending.matchItems(itemsByID)
+	parked, err := plan.pending.matchItems(plan.target.SessionID(), itemsByID)
 	if err != nil {
 		return fmt.Errorf("runs: waiting cancellation: %w", err)
 	}

@@ -70,7 +70,7 @@ func (r *Recovery) readRecoveryTree(ctx context.Context, rootID identity.RunID, 
 			}
 			tree.pending = &pending
 			tree.observe(pending.CreatedAt)
-			tree.items, err = pending.matchItems(open)
+			tree.items, err = pending.matchItems(id, open)
 			return tree, err
 		}
 	}

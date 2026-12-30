@@ -47,12 +47,12 @@ func (b *Bundle) ExpireStagedContent(ctx context.Context) {
 	}
 }
 
-func (i *idempotencyStore) PublishContent(ctx context.Context, owner string, c operation.StagedContent, now time.Time) error {
+func (i *idempotencyStore) PublishContent(ctx context.Context, scope operation.ContentScope, now time.Time, contents ...operation.StagedContent) error {
 	return i.db.write(ctx, func(ctx context.Context) error {
 		conn := i.db.connection(ctx)
-		if c.SessionID != "" || c.HistoryID != "" {
+		if scope.SessionID != "" || scope.HistoryID != "" {
 			var current bool
-			if err := conn.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM sessions WHERE id=? AND history_id=?)`, c.SessionID, c.HistoryID).Scan(&current); err != nil {
+			if err := conn.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM sessions WHERE id=? AND history_id=?)`, scope.SessionID, scope.HistoryID).Scan(&current); err != nil {
 				return err
 			}
 			if !current {
@@ -67,18 +67,30 @@ func (i *idempotencyStore) PublishContent(ctx context.Context, owner string, c o
 		if err := conn.QueryRowContext(ctx, `SELECT COALESCE(SUM(length(data)),0), MIN(expires_at) FROM staged_content`).Scan(&used, &first); err != nil {
 			return err
 		}
-		if used+int64(len(c.Data)) > operation.StagingCapacity {
-			return operation.ErrStagingFull
+		for _, c := range contents {
+			used += int64(len(c.Data))
+			if used > operation.StagingCapacity {
+				return operation.ErrStagingFull
+			}
 		}
-		_, err := conn.ExecContext(ctx, `INSERT INTO staged_content(session_id,principal,ref,purpose,media_type,name,sha256,expires_at,data) VALUES(NULLIF(?,''),?,?,?,?,?,?,?,?)`,
-			c.SessionID, owner, c.Ref, c.Purpose, c.MediaType, c.Name, c.SHA256, c.ExpiresAt.UnixMilli(), c.Data)
-		if err == nil && (!first.Valid || c.ExpiresAt.UnixMilli() < first.Int64) {
+		earlier := false
+		for _, c := range contents {
+			_, err := conn.ExecContext(ctx, `INSERT INTO staged_content(session_id,principal,ref,purpose,media_type,name,sha256,expires_at,data) VALUES(NULLIF(?,''),?,?,?,?,?,?,?,?)`,
+				scope.SessionID, scope.Principal, c.Ref, c.Purpose, c.MediaType, c.Name, c.SHA256, c.ExpiresAt.UnixMilli(), c.Data)
+			if err != nil {
+				return err
+			}
+			if !first.Valid || c.ExpiresAt.UnixMilli() < first.Int64 {
+				earlier = true
+			}
+		}
+		if earlier {
 			select {
 			case i.earlierExpiry <- struct{}{}:
 			default:
 			}
 		}
-		return err
+		return nil
 	})
 }
 

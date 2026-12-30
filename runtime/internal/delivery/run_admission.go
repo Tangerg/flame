@@ -120,7 +120,11 @@ func (e *Endpoint) runEvidence(ctx context.Context, method *Method, params admit
 func (m *Method) runReceipt(scope, key string, record operation.CommandEvidence) *protocol.Receipt {
 	receipt := commandReceipt(scope, key, record)
 	receipt.Method = m.Meta.Name.String()
-	receipt.Refs = []protocol.Ref{{Type: "Session", ID: record.SessionID}, {Type: "Run", ID: record.RunID}}
+	receipt.Refs = []protocol.Ref{
+		{Type: "Session", ID: record.SessionID},
+		{Type: "History", ID: record.HistoryID},
+		{Type: "Run", ID: record.RunID},
+	}
 	if record.UserItemID != "" {
 		receipt.Refs = append(receipt.Refs, protocol.Ref{Type: "Item", ID: record.UserItemID})
 	}

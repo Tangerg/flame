@@ -8,6 +8,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/retry"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 // restoreSessionOutbox settles what an earlier visit sent without an answer.
@@ -32,7 +33,7 @@ func (l *sessionLifecycle) restoreSessionOutbox() {
 // reach the attached terminal or the same queue running in the background.
 func (l *sessionLifecycle) reconcileStart(id string, start workbench.PendingStart) {
 	slot := pendingRunRecoveryOperation.forTarget(id)
-	l.tasks.application(slot, l.runs.withdrawStart(start), func(_ runworkflow.Admission, result error) {
+	l.tasks.application(slot, l.runs.withdrawStart(start), func(_ protocol.RunAdmission, result error) {
 		if errors.Is(result, mutation.ErrOutcomeUnknown) {
 			l.finishStartRecovery(id, result)
 			return
@@ -99,9 +100,9 @@ func (l *sessionLifecycle) settleDeletedSteer() {
 		l.startSessionInWorkspace(l.session.Workspace.Path)
 		return
 	}
-	l.tasks.application(steerRunOperation.forTarget(id), retry.UntilReached(func(ctx context.Context) (runworkflow.Admission, error) {
+	l.tasks.application(steerRunOperation.forTarget(id), retry.UntilReached(func(ctx context.Context) (protocol.RunAdmission, error) {
 		return runworkflow.WithdrawSteer(ctx, l.runtime, steer)
-	}), func(_ runworkflow.Admission, err error) {
+	}), func(_ protocol.RunAdmission, err error) {
 		if errors.Is(err, mutation.ErrOutcomeUnknown) {
 			l.runs.fail(err)
 			return
@@ -129,9 +130,9 @@ func (r *runs) restorePendingAnswers() {
 		r.settleAnswers(pending.ID)
 		return
 	}
-	r.tasks.session(answerRunOperation, retry.UntilReached(func(ctx context.Context) (runworkflow.Admission, error) {
+	r.tasks.session(answerRunOperation, retry.UntilReached(func(ctx context.Context) (protocol.RunAdmission, error) {
 		return runworkflow.WithdrawAnswers(ctx, r.runtime, pending)
-	}), func(_ runworkflow.Admission, err error) {
+	}), func(_ protocol.RunAdmission, err error) {
 		r.settleAnswers(pending.ID)
 		if err != nil {
 			reason := "Not sent yet"

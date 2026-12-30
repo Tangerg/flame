@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -27,6 +28,9 @@ func TestForkUsesTheConfirmedSessionWorkspace(t *testing.T) {
 	selection := historyProposal(t, r.Endpoint(), parent.ID, "", protocol.HistoryFork)
 	selection.SourceVersion = parent.Version
 	request := protocol.Confirmation{Preview: reviewChange(t, r.Endpoint(), selection).Preview}
+	if hidden, err := r.Endpoint().ReadContent(t.Context(), request.Preview.ID); !errors.Is(err, delivery.ErrContentGone) || len(hidden.Data) != 0 || hidden.Ref != "" {
+		t.Fatalf("private preview lookup returned %d bytes, %v", len(hidden.Data), err)
+	}
 	moved := r.must(delivery.SessionsUpdate, protocol.UpdateSessionRequest{
 		SessionID: parent.ID, Version: parent.Version,
 		WorkspaceID: protocol.Set(testWorkspaceID(t, r.api, destination)),
@@ -97,6 +101,25 @@ func TestTaskWorktreesForkPreviewBindsHistoryHeadAndUncommittedFiles(t *testing.
 	fork := func(review *protocol.HistoryPreview, key string) protocol.OperationResult {
 		t.Helper()
 		return r.Endpoint().Invoke(t.Context(), "history.fork", protocol.Confirmation{Preview: review.Preview}, protocol.CommandOptions{IdempotencyKey: key})
+	}
+	home := cfg.stores.DataDirectory
+	execRuntimeSQL(t, home, `CREATE TRIGGER refuse_fork_preview BEFORE INSERT ON staged_content
+    WHEN NEW.purpose = 'private.history.fork' BEGIN SELECT RAISE(ABORT, 'preview refused'); END`)
+	if result := r.Endpoint().Invoke(t.Context(), previewMethod, request, protocol.CommandOptions{}); !errors.Is(result.Failure, protocol.ErrInternal) {
+		t.Fatalf("failed preview returned %v", result.Failure)
+	}
+	execRuntimeSQL(t, home, "DROP TRIGGER refuse_fork_preview")
+	db, err := persistencefixture.OpenRawSQL(home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var orphan bool
+	err = db.QueryRowContext(t.Context(), `SELECT EXISTS(SELECT 1 FROM staged_content WHERE name='worktree.patch')`).Scan(&orphan)
+	if err := errors.Join(err, db.Close()); err != nil {
+		t.Fatal(err)
+	}
+	if orphan {
+		t.Fatal("failed preview left an unreachable worktree patch")
 	}
 	stale := preview()
 	if stale.Worktree == nil || stale.Worktree.PlannedRoot.HostPath == "" {

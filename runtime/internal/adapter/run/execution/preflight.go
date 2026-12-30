@@ -30,7 +30,7 @@ func (i *InteractionExecutor) ValidateAcceptedContinuation(ctx context.Context, 
 	if _, err := i.session(ref); !errors.Is(err, runs.ErrExecutorNotLive) {
 		return err
 	}
-	return i.admitRecovery(ctx, continuation.Checkpoint.Plugins, continuation.RootModelSelection())
+	return i.admitRecovery(ctx, continuation.Checkpoint.Plugins, continuation.Root().ModelSelection)
 }
 
 func (i *InteractionExecutor) checkContinuation(ctx context.Context, continuation runs.ExecutionContinuation, answers []runs.InterruptAnswer) ([]continuationAnswer, error) {
@@ -75,8 +75,7 @@ func (cut interactionHandoff) survivors(continuation runs.ExecutionContinuation)
 		}
 		survivors[id] = member
 	}
-	root := survivors[cut.rootID]
-	if root.RunID != continuation.RootRunID || !root.ParentRunID.IsZero() {
+	if survivors[cut.rootID].RunID != continuation.Root().RunID {
 		return nil, fmt.Errorf("%w: root lineage changed", runs.ErrExecutorStateLost)
 	}
 	for id, member := range survivors {
@@ -85,7 +84,7 @@ func (cut interactionHandoff) survivors(continuation runs.ExecutionContinuation)
 		}
 		parent, _ := id.Parent()
 		owner, found := cut.progress.member(parent)
-		if !found || survivors[owner].RunID != member.ParentRunID {
+		if !found || survivors[owner].RunID != member.Lineage.ParentRunID() {
 			return nil, fmt.Errorf("%w: child lineage changed", runs.ErrExecutorStateLost)
 		}
 	}

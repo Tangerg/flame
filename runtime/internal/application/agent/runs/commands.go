@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -182,7 +183,7 @@ type ResumeCommand struct {
 	HistoryID          string
 	SetVersion         string
 	RunID              identity.RunID
-	Responses          []ResumeResponse
+	Responses          map[identity.ItemID]ResumeResponse
 	Acceptance         *CommandIdentity
 	Input              []transcript.ContentBlock
 	CallerCapabilities run.Capabilities
@@ -192,7 +193,7 @@ func (r ResumeCommand) clone() ResumeCommand {
 	if r.Acceptance != nil {
 		r.Acceptance = new(*r.Acceptance)
 	}
-	r.Responses = slices.Clone(r.Responses)
+	r.Responses = maps.Clone(r.Responses)
 	r.Input = transcript.CloneContent(r.Input)
 	r.CallerCapabilities = r.CallerCapabilities.Clone()
 	return r
@@ -222,7 +223,6 @@ func (i ResumeInput) Input() []transcript.ContentBlock {
 type ResumeResponse struct {
 	ProposalDigest   string
 	PreviewExpiresAt time.Time
-	ItemID           identity.ItemID
 	Resolution       run.InterruptResolution
 }
 

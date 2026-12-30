@@ -211,9 +211,9 @@ func (b *sessionBrowser) startAgentTurn(id string, session conversation.Session)
 				return
 			}
 			// Runtime owns the ongoing Run even when the dashboard has closed.
-			b.tasks.application(slot, func(ctx context.Context) (runworkflow.Admission, error) {
+			b.tasks.application(slot, func(ctx context.Context) (protocol.RunAdmission, error) {
 				return runworkflow.Start(ctx, b.runtime, start)
-			}, func(admitted runworkflow.Admission, err error) {
+			}, func(admitted protocol.RunAdmission, err error) {
 				b.settleAgentTurn(id, prompt, admitted, err)
 			})
 		},
@@ -229,7 +229,7 @@ func (b *sessionBrowser) recordDelivery(delivery *agentDelivery, action string, 
 	}
 }
 
-func (b *sessionBrowser) settleAgentTurn(id string, prompt authoring.Prompt, admitted runworkflow.Admission, err error) {
+func (b *sessionBrowser) settleAgentTurn(id string, prompt authoring.Prompt, admitted protocol.RunAdmission, err error) {
 	switch {
 	case errors.Is(err, mutation.ErrOutcomeUnknown):
 		b.pauseDelivery(id, err)
@@ -257,7 +257,7 @@ func (b *sessionBrowser) requeueAgentPrompt(id string, prompt authoring.PromptID
 	}, resume)
 }
 
-func (b *sessionBrowser) agentStarted(id string, prompt authoring.Prompt, admitted runworkflow.Admission) {
+func (b *sessionBrowser) agentStarted(id string, prompt authoring.Prompt, admitted protocol.RunAdmission) {
 	if prompt.Opening != nil {
 		if b.dashboardOpen() {
 			b.pane.showOpening(admitted.SessionID, prompt.Message)
@@ -374,9 +374,9 @@ func (b *sessionBrowser) retryOpening(prompt authoring.PromptID) {
 		b.startAgentTurn(id, conversation.Session{})
 		return
 	}
-	b.tasks.application(delivery.slot, retry.UntilReached(func(ctx context.Context) (runworkflow.Admission, error) {
+	b.tasks.application(delivery.slot, retry.UntilReached(func(ctx context.Context) (protocol.RunAdmission, error) {
 		return runworkflow.WithdrawStart(ctx, b.runtime, start)
-	}), func(admitted runworkflow.Admission, err error) {
+	}), func(admitted protocol.RunAdmission, err error) {
 		if err == nil || errors.Is(err, mutation.ErrOutcomeUnknown) {
 			b.settleAgentTurn(id, start.Prompt, admitted, err)
 			return

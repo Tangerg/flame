@@ -53,11 +53,12 @@ func TestExportTrajectoryReopensCompleteEvidenceThroughBinding(t *testing.T) {
 		Lifecycle:    run.Termination{Ending: run.Completed{}, FinishedAt: finishedAt},
 		Capabilities: run.Capabilities{ChildRuns: true}, ModelSelection: selection, CreatedAt: at, UpdatedAt: finishedAt,
 	}))
+	childID := testsupport.MustRunID("run_export_child")
 	child := testsupport.Must(run.Restore(run.Snapshot{
-		ID: testsupport.MustRunID("run_export_child"), SessionID: sessionID,
+		ID: childID, SessionID: sessionID,
 		Lifecycle: run.Termination{Ending: run.Canceled{}, FinishedAt: finishedAt},
 		CreatedAt: at, UpdatedAt: finishedAt,
-		ModelSelection: root.ModelSelection(), Lineage: testsupport.Must(run.NewLineage(spawnID, root.ID(), root.ID())),
+		ModelSelection: root.ModelSelection(), Lineage: testsupport.Must(run.NewLineage(childID, root.ID(), root.ID(), spawnID)),
 	}))
 	for _, value := range []run.Run{root, child} {
 		if err := db.Runs.Restore(t.Context(), sessions.HistoryRun{Run: value}); err != nil {
@@ -142,8 +143,12 @@ func TestExportTrajectoryReopensCompleteEvidenceThroughBinding(t *testing.T) {
 		notes = append(notes, accepted.ID)
 		vote.SupersedesID = accepted.ID
 	}
-	rt = restartRuntime(t, rt, cfg)
 	timeline := protocol.ListTrajectoryRequest{SessionKey: key, RunID: root.ID().String(), PageQuery: protocol.PageQuery{Limit: new(1)}}
+	first := testsupport.Must(rt.ListTrajectory(ctx, timeline))
+	if first.NextCursor == "" {
+		t.Fatal("missing trajectory continuation")
+	}
+	rt = restartRuntime(t, rt, cfg)
 	for _, kind := range []string{"item", "modelCall", "run", "toolAttempt"} {
 		page, err := rt.ListTrajectory(ctx, timeline)
 		if err != nil || len(page.Data) != 1 || page.Data[0].Kind != kind || !page.Data[0].OccurredAt.Equal(at) || page.Data[0].RunID != root.ID().String() || page.NextCursor == "" {
@@ -155,6 +160,15 @@ func TestExportTrajectoryReopensCompleteEvidenceThroughBinding(t *testing.T) {
 	rest := testsupport.Must(rt.ListTrajectory(ctx, timeline))
 	if len(rest.Data) != 100 || rest.Data[0].CallID != "model:export:001" || rest.Data[99].CallID != "model:export:100" || rest.NextCursor == "" {
 		t.Fatalf("root-only timeline = %+v", rest)
+	}
+	resumed := timeline
+	resumed.Cursor = first.NextCursor
+	resumed.Limit = new(103)
+	prior := testsupport.Must(rt.ListTrajectory(ctx, resumed))
+	if len(prior.Data) != 103 || prior.NextCursor == "" || !slices.EqualFunc(prior.Data[3:], rest.Data, func(a, b protocol.Trace) bool {
+		return a.ID == b.ID
+	}) {
+		t.Fatal("the saved trajectory cursor did not resume the same evidence after restart and a change of page size")
 	}
 	timeline.Cursor = rest.NextCursor
 	last := testsupport.Must(rt.ListTrajectory(ctx, timeline))

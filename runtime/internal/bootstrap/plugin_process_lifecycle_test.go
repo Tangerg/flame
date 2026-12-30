@@ -108,7 +108,7 @@ func TestPluginShutdownReleasesOriginalBackendAfterRunnerReturns(t *testing.T) {
 	}
 }
 
-func TestBlockedStdioPluginReleasesProcessAfterRestartAndDisable(t *testing.T) {
+func TestBlockedStdioPluginReleasesProcessOnShutdownDisableAndFailedStart(t *testing.T) {
 	cfg := testRuntimeConfig(t)
 	marker := filepath.Join(t.TempDir(), "pid")
 	source := poMCPPackage(t, backendPackage(t, fixtureBackend{Runtime: "native", Entry: fixturePluginEntry, Args: []string{"blocked", marker}}))
@@ -140,6 +140,11 @@ func TestBlockedStdioPluginReleasesProcessAfterRestartAndDisable(t *testing.T) {
 	restarted.must(delivery.PluginsList, protocol.ListPluginsRequest{}, "")
 	restarted.must(delivery.PluginsSetEnablement, restarted.enablement(installed.ID, false), fixtureCommandKey("disable"))
 	assertPluginExited(t, restartedPID, time.Now().Add(lifecycleWaitBudget(t)))
+
+	restarted.must(delivery.PluginsSetEnablement, restarted.enablement(installed.ID, true), fixtureCommandKey("reenable"))
+	stalledPID := waitPluginPID(t, marker, restartedPID, lifecycleWaitBudget(t))
+	restarted.awaitBackend(installed.ID, protocol.BackendFailed)
+	assertPluginExited(t, stalledPID, time.Now().Add(lifecycleWaitBudget(t)))
 }
 
 func waitPluginPID(t *testing.T, path string, previous int, wait time.Duration) int {

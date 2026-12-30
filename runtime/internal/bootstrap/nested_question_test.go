@@ -61,6 +61,34 @@ func TestWaitingGrandchildKeepsItsOwnerAcrossRestart(t *testing.T) {
 				t.Fatal(err)
 			}
 			_, api, _ = openProtocolRuntime(t, nestedQuestionModel())
+			direct, err := api.query[*protocol.Page[protocol.Run]](ctx, "runs.list", protocol.ListRunsRequest{
+				RootRunID: root.RunID, ParentRunID: root.RunID, IncludeChildren: true,
+			})
+			if err != nil || len(direct.Data) != 1 || direct.Data[0].ID != leaf.Run.ParentRunID {
+				t.Fatalf("direct children after restart: %+v, %v", direct, err)
+			}
+			items, err := api.query[*protocol.ItemPage](ctx, "items.list", protocol.ListItemsRequest{
+				SessionKey: question.SessionKey, RunID: leaf.Run.ParentRunID, IncludeChildren: new(true),
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var spawned, asked bool
+			for _, item := range items.Data {
+				switch item.RunID {
+				case leaf.Run.ParentRunID:
+					if item.ID == leaf.Run.SpawnedByItemID {
+						spawned = len(item.Body.ChildIDs) == 1 && item.Body.ChildIDs[0] == leaf.Run.ID
+					}
+				case leaf.Run.ID:
+					asked = asked || item.ID == question.ItemID
+				default:
+					t.Fatalf("branch included an item from Run %q", item.RunID)
+				}
+			}
+			if !spawned || !asked || len(items.Runs) != 3 {
+				t.Fatalf("reopened branch: spawning call=%t, question=%t, runs in tree=%d", spawned, asked, len(items.Runs))
+			}
 			if branch == runoutcome.Canceled {
 				if _, err := api.command[*protocol.Cancellation](ctx, "runs.cancel", cancelRequest(t, api, leaf.Run.ParentRunID, "cancel the entire branch")); err != nil {
 					t.Fatal(err)
@@ -117,7 +145,7 @@ func TestExecutionLogFailureSettlesTheWholeTree(t *testing.T) {
 	execRuntimeSQL(t, home, `CREATE TRIGGER interrupt_log BEFORE INSERT ON execution_log
 		WHEN (SELECT count(*) FROM runs) = 3
 		BEGIN SELECT RAISE(ABORT, 'execution log write refused'); END`)
-	refusal.install(t, home, "NEW.parent_run_id = '' AND NEW.ending IS NOT NULL")
+	refusal.install(t, home, "NEW.parent_run_id IS NULL AND NEW.ending IS NOT NULL")
 	_, events, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "start nested work"}}, nil)
 	if err != nil {
 		t.Fatal(err)

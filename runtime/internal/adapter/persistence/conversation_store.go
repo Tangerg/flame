@@ -33,7 +33,7 @@ func (c *ConversationStore) View(ctx context.Context, sessionID identity.Session
 		var item transcriptItemPayload
 		err := c.db.connection(ctx).QueryRowContext(ctx, `SELECT h.payload FROM history_items h
            JOIN runs r ON r.run_id = h.run_id
-           WHERE h.session_id = ? AND r.root_run_id = '' AND `+compacted+`
+           WHERE h.session_id = ? AND r.parent_run_id IS NULL AND `+compacted+`
            ORDER BY h.seq DESC LIMIT 1`, sessionID).Scan(itemPayload.Into(&item))
 		covered := 0
 		switch {

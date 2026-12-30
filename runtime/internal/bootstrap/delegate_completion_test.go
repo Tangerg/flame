@@ -284,7 +284,7 @@ func TestRepeatedChildCommitKeepsOneOutcome(t *testing.T) {
 	}
 	home := t.TempDir()
 	t.Setenv("FLAME_HOME", home)
-	const cut = "AFTER UPDATE OF ending ON runs WHEN NEW.ending IS NOT NULL AND NEW.parent_run_id != ''"
+	const cut = "AFTER UPDATE OF ending ON runs WHEN NEW.ending IS NOT NULL AND NEW.parent_run_id IS NOT NULL"
 	replayed := make(chan error, 1)
 	stores := interceptCommit(t, home, cut, func(_ context.Context, repeat func() error) error {
 		replayed <- repeat()

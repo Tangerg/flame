@@ -22,34 +22,23 @@ type ResumeAcceptance struct {
 
 func (c *Coordinator) prepareResumeAcceptance(ctx context.Context, workspaceID string, segmentID identity.SegmentID, parked parkedTree, cmd ResumeCommand) (ResumeAcceptance, error) {
 	pending, items := parked.pending, parked.items
-	interrupts, err := pending.ProjectInterrupts(items)
+	requests, err := pending.OpenRequests(cmd.SessionID, items)
 	if err != nil {
-		return ResumeAcceptance{}, fmt.Errorf("runs: project open interrupts: %w", err)
+		return ResumeAcceptance{}, fmt.Errorf("runs: read open requests: %w", err)
 	}
-	if len(interrupts) != len(cmd.Responses) {
+	if len(requests) != len(cmd.Responses) {
 		return ResumeAcceptance{}, ErrAnswersIncomplete
 	}
 	result := ResumeAcceptance{sessionID: cmd.SessionID, historyID: cmd.HistoryID, expected: pending.Clone()}
-	stamps := make(map[identity.ItemID]transcript.DecisionStamp, len(interrupts))
-	requests := make(map[identity.ItemID]OpenInterrupt, len(interrupts))
-	for _, open := range pending.Interrupts {
-		requests[open.ItemID] = open
-	}
+	stamps := make([]transcript.DecisionStamp, len(requests))
 	candidates := map[string]approval.Rule{}
-	for _, response := range cmd.Responses {
-		open, found := requests[response.ItemID]
+	for i, request := range requests {
+		response, found := cmd.Responses[request.Item.ID()]
 		if !found {
 			return ResumeAcceptance{}, ErrInterruptNotOpen
 		}
-		if _, duplicate := stamps[response.ItemID]; duplicate {
-			return ResumeAcceptance{}, ErrInvalidInterruptResponse
-		}
 		stamp := transcript.DecisionStamp{By: transcript.ResolutionOwnerUser, SegmentID: segmentID, ProposalDigest: response.ProposalDigest}
-		if open.Approval != nil {
-			prompt, err := open.Approval.Prompt(items[open.ItemID])
-			if err != nil {
-				return ResumeAcceptance{}, err
-			}
+		if prompt := request.Approval; prompt != nil {
 			answer := response.Resolution.Approval()
 			if answer == nil || stamp.ProposalDigest == "" {
 				return ResumeAcceptance{}, ErrInvalidInterruptResponse
@@ -89,16 +78,18 @@ func (c *Coordinator) prepareResumeAcceptance(ctx context.Context, workspaceID s
 				}
 			}
 		}
-		stamps[response.ItemID] = stamp
+		stamps[i] = stamp
 	}
 	at := time.Now().UTC()
-	for id, stamp := range stamps {
-		stamp.At = at
-		stamps[id] = stamp
-	}
-	result.itemChanges, err = settleResumeAnswers(interrupts, items, cmd.Responses, stamps)
-	if err != nil {
-		return ResumeAcceptance{}, err
+	result.itemChanges = make([]transcript.Replacement, len(requests))
+	for i, request := range requests {
+		id := request.Item.ID()
+		stamps[i].At = at
+		change, err := request.resolve(cmd.Responses[id].Resolution, stamps[i])
+		if err != nil {
+			return ResumeAcceptance{}, fmt.Errorf("%w: item %q: %w", ErrInvalidInterruptResponse, id, err)
+		}
+		result.itemChanges[i] = change
 	}
 	return result, nil
 }

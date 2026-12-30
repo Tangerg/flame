@@ -62,7 +62,7 @@ func TestRecoveredChildPreviewSurvivesAnUnrelatedChildStart(t *testing.T) {
 	}
 	command := testStartRequest(t, connection, session.ID, coldTailRootInput)
 	command.Options = authoring.RunOptions{Provider: "deepseek", Model: coldTailModel}
-	rootRunID := startTestRun(t, ctx, connection, command)
+	rootRunID := startTestRun(t, ctx, connection, command).RunID
 	next, stop := iter.Pull2(initial.Updates)
 	defer stop()
 	var previewRun, previewBlock, previewID string

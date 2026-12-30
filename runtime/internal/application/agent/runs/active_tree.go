@@ -22,7 +22,7 @@ func newActiveTree(rootID identity.RunID, values []run.Run) (activeTree, error) 
 		if value.State().IsTerminal() {
 			continue
 		}
-		members = append(members, run.TreeMember{RunID: value.ID(), Lineage: value.Lineage()})
+		members = append(members, value.TreeMember())
 		active[value.ID()] = value
 	}
 	topology, err := run.NewTree(rootID, members)

@@ -71,7 +71,7 @@ func TestTerminalResumesAColdDelegatedApprovalThroughTheWorkbench(t *testing.T) 
 			if err != nil {
 				t.Fatal(err)
 			}
-			follow := runworkflow.Follow{Source: connection, SessionID: session.ID, RootRunID: opened.RootRunID, Update: func(conversation.SessionUpdate) error { return nil }}
+			follow := runworkflow.Follow{Source: connection, Admission: opened, Update: func(conversation.SessionUpdate) error { return nil }}
 			snapshot, err := follow.UntilBoundary(t.Context())
 			if err != nil {
 				t.Fatal(err)
@@ -161,10 +161,10 @@ type observedAnswers struct {
 	observed  chan workbench.PendingAnswers
 }
 
-func (a *observedAnswers) RespondRun(decisions conversation.InterruptDecisions) mutation.Delivery[runworkflow.Admission] {
+func (a *observedAnswers) RespondRun(decisions conversation.InterruptDecisions) mutation.Delivery[protocol.RunAdmission] {
 	delivery := a.Connection.RespondRun(decisions)
 	send := delivery.Send
-	delivery.Send = func(ctx context.Context, id mutation.CommandID) (runworkflow.Admission, error) {
+	delivery.Send = func(ctx context.Context, id mutation.CommandID) (protocol.RunAdmission, error) {
 		if pending, found := a.workbench().PendingAnswers(a.sessionID); found && pending.ID == id {
 			a.observed <- pending
 		}

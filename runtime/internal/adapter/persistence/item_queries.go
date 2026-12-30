@@ -28,11 +28,12 @@ const settledAtSQL = `COALESCE(json_extract(h.payload,'$.finishedAt'),h.occurred
 func itemRecordSQL(columns string) string {
 	return `SELECT h.seq,h.revision,s.history_id,` + settledAtSQL + `,` + columns + `,
     COALESCE(i.seq,0),COALESCE(i.accepted_at,0),r.finished_at,r.outcome,` + inputEvidence + `,
-    (SELECT json_group_array(child.run_id ORDER BY child.created_at,child.run_id) FROM runs child WHERE child.spawned_by_item_id=h.item_id),
+    (SELECT json_group_array(child.run_id ORDER BY child.created_at,child.run_id) FROM runs child
+     WHERE child.parent_run_id=h.run_id AND child.spawned_by_item_id=h.item_id),
     CASE WHEN json_extract(h.payload,'$.kind')='compaction' THEN
         (SELECT prior.item_id FROM history_items prior JOIN runs prior_run ON prior_run.run_id=prior.run_id
          WHERE prior.session_id=h.session_id AND prior.seq<h.seq AND json_extract(prior.payload,'$.kind')!='reasoning'
-           AND (prior.run_id=h.run_id OR (r.parent_run_id='' AND prior_run.parent_run_id=''))
+           AND (prior.run_id=h.run_id OR (r.parent_run_id IS NULL AND prior_run.parent_run_id IS NULL))
          ORDER BY prior.seq DESC LIMIT 1) END
     ` + storedTranscriptFrom + `
     JOIN sessions s ON s.id=h.session_id
@@ -52,11 +53,11 @@ func (t *TranscriptStore) LastOrdinal(ctx context.Context, id identity.SessionID
 	return through, err
 }
 
-func (t *TranscriptStore) WalkItems(ctx context.Context, f sessions.ItemFilter, after sessions.ItemPosition, limit int, visit func(sessions.ItemRecord) (bool, error)) error {
+func (t *TranscriptStore) WalkItems(ctx context.Context, f sessions.ItemFilter, after sessions.ItemPosition, limit int, visit sessions.ItemConsumer) (sessions.ItemPosition, error) {
 	return t.walkItems(ctx, visibleTranscriptColumns, f, after, limit, visit)
 }
 
-func (t *TranscriptStore) walkItems(ctx context.Context, columns string, f sessions.ItemFilter, after sessions.ItemPosition, limit int, visit func(sessions.ItemRecord) (bool, error)) error {
+func (t *TranscriptStore) walkItems(ctx context.Context, columns string, f sessions.ItemFilter, after sessions.ItemPosition, limit int, visit sessions.ItemConsumer) (sessions.ItemPosition, error) {
 	query := itemRecordSQL(columns)
 	var args []any
 	if !f.SessionID.IsZero() {
@@ -74,7 +75,7 @@ func (t *TranscriptStore) walkItems(ctx context.Context, columns string, f sessi
 	if f.AfterRevision != nil {
 		wanted, err := json.Marshal(f.AfterRevision)
 		if err != nil {
-			return err
+			return sessions.ItemPosition{}, err
 		}
 		query += ` AND h.seq IN (SELECT item.seq FROM json_each(?) known
             JOIN history_items item ON item.item_id=known.key WHERE item.revision>known.value)`
@@ -87,15 +88,13 @@ func (t *TranscriptStore) walkItems(ctx context.Context, columns string, f sessi
 	}
 	if !f.RunID.IsZero() {
 		if f.IncludeChildren {
-			query += ` AND h.run_id IN (WITH RECURSIVE subtree(run_id) AS (
-                SELECT ? UNION SELECT c.run_id FROM runs c JOIN subtree p ON c.parent_run_id=p.run_id
-            ) SELECT run_id FROM subtree)`
+			query += ` AND h.run_id IN ` + runSubtree
 		} else {
 			query += " AND h.run_id=?"
 		}
 		args = append(args, f.RunID)
 	} else if !f.IncludeChildren {
-		query += " AND r.parent_run_id=''"
+		query += " AND r.parent_run_id IS NULL"
 	}
 	if len(f.Kinds) > 0 {
 		query += " AND (" + itemKindSQL + ") IN (" + placeholders(len(f.Kinds)) + ")"
@@ -110,7 +109,7 @@ func (t *TranscriptStore) walkItems(ctx context.Context, columns string, f sessi
 	if !f.ResultsOf.IsZero() {
 		wanted, err := framevalue.EncodeJSON(f.ResultsOf)
 		if err != nil {
-			return err
+			return sessions.ItemPosition{}, err
 		}
 		// A fork copies history without executing a second invocation.
 		query += " AND " + completedToolResult + " AND " + recordedTool + `=?
@@ -128,21 +127,38 @@ func (t *TranscriptStore) walkItems(ctx context.Context, columns string, f sessi
 		}
 		query += " ORDER BY h.seq" + direction
 	}
-	rows, err := t.db.connection(ctx).QueryContext(ctx, query+" LIMIT ?", append(args, limit)...)
+	if limit != sessions.UnlimitedItems {
+		query += " LIMIT ?"
+		args = append(args, limit+1)
+	}
+	rows, err := t.db.connection(ctx).QueryContext(ctx, query, args...)
 	if err != nil {
-		return fmt.Errorf("persistence: read item window: %w", err)
+		return sessions.ItemPosition{}, fmt.Errorf("persistence: read item window: %w", err)
 	}
 	defer rows.Close()
-	for rows.Next() {
+	var last sessions.ItemPosition
+	for count := 0; rows.Next(); count++ {
+		// The extra row proves there is another page. Its body may be large.
+		if count == limit {
+			return last, nil
+		}
 		row, err := readItemRecord(rows)
 		if err != nil {
-			return err
+			return sessions.ItemPosition{}, err
 		}
-		if more, err := visit(row); err != nil || !more {
-			return err
+		accepted, err := visit(row)
+		if err != nil {
+			return sessions.ItemPosition{}, err
 		}
+		if !accepted {
+			if count == 0 {
+				return sessions.ItemPosition{}, sessions.ErrItemExceedsWindow
+			}
+			return last, nil
+		}
+		last = row.Position
 	}
-	return rows.Err()
+	return sessions.ItemPosition{}, rows.Err()
 }
 
 func readItemRecord(row scanRow) (sessions.ItemRecord, error) {

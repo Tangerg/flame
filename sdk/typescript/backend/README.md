@@ -46,7 +46,9 @@ The declaration gives the Host the contribution IDs and the slots from
 providers in `requirements`, the optional `runtime` client, and the activation's
 `lifetime`. Pass `lifetime.signal` to work that lasts for the activation.
 Register each resource with `lifetime.cleanup` as you open it. Setup failures
-start closing the same resources.
+start closing the same resources. Loading the module and completing
+`onSetup` share Runtime's
+[backend startup deadline](../../../runtime/README.md#backend-startup).
 
 Bind methods and Tools on the callback's second argument, `BackendHandlers`.
 Use `handlers.implement` for a single reply and `handlers.implementStream` for

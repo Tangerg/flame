@@ -58,6 +58,7 @@ type RecoveredOpening = Exclude<RunCommandRecovery, { operation: "steer" }>;
 export function unresolvedSteer(command: RecoveredSteer): AgentUnresolvedSteer {
   return {
     idempotencyKey: command.idempotencyKey,
+    historyId: command.params.historyId,
     runId: command.params.rootRunId,
     input: pendingInput(command.params.input),
     retry: () => command.retry(),
@@ -67,10 +68,11 @@ export function unresolvedSteer(command: RecoveredSteer): AgentUnresolvedSteer {
 export function unresolvedOpening(
   command: RecoveredOpening,
   receipt: "notRecorded" | "unknown",
-  sessionId: string,
   openings: RuntimeRunOpenings,
   assertCurrent: () => void,
 ): AgentOpeningCommand {
+  const target = command.operation === "start" ? command.params.target : command.params;
+  if (!target.historyId) throw new Error("a pending session command must name its history");
   const sent = openings.sent(command.idempotencyKey)?.input;
   const input = command.operation === "start" ? pendingInput(command.params.input) : [];
   return {
@@ -93,7 +95,7 @@ export function unresolvedOpening(
       const opening: Promise<Started | Responded> = command.retry();
       return openings.follow(
         command.idempotencyKey,
-        opening.then((result) => acceptedOpening(sessionId, result)),
+        opening.then((result) => acceptedOpening(target, result)),
       );
     },
   };

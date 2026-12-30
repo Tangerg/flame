@@ -48,6 +48,31 @@ func TestSteeringARootMidDelegationLandsAfterTheChildResult(t *testing.T) {
 	}
 	options := protocol.CommandOptions{IdempotencyKey: "steer-root-mid-delegation"}
 	steer := protocol.SteerRunRequest{SessionKey: session.Key(), RootRunID: started.RunID, Condition: root.Run.Actions.Steer.Condition, Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: guidance}}}
+	other, err := api.command[*protocol.SessionInfo](ctx, delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
+		WorkspaceID: session.WorkspaceID, Title: "other session",
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		key  protocol.SessionKey
+		want error
+	}{
+		{other.Key(), protocol.ErrNotFound},
+		{protocol.SessionKey{SessionID: session.ID, HistoryID: other.HistoryID}, protocol.ErrHistoryChanged},
+	} {
+		misaddressed := steer
+		misaddressed.SessionKey = test.key
+		if _, err := api.command[*protocol.Delivery](ctx, delivery.RunsSteer, misaddressed); !errors.Is(err, test.want) {
+			t.Fatalf("steer with %+v: got %v, want %v", test.key, err, test.want)
+		}
+		if _, err := api.query[*protocol.ItemPage](ctx, delivery.ItemsList, protocol.ListItemsRequest{SessionKey: test.key, RunID: started.RunID}); !errors.Is(err, test.want) {
+			t.Fatalf("items with %+v: got %v, want %v", test.key, err, test.want)
+		}
+		if _, err := api.query[*protocol.Page[protocol.Trace]](ctx, delivery.TrajectoryList, protocol.ListTrajectoryRequest{SessionKey: test.key, RunID: started.RunID}); !errors.Is(err, test.want) {
+			t.Fatalf("trajectory with %+v: got %v, want %v", test.key, err, test.want)
+		}
+	}
 	invalid := steer
 	invalid.Condition = "invalid"
 	if failure := host.Endpoint().Invoke(ctx, delivery.RunsSteer, invalid, protocol.CommandOptions{IdempotencyKey: "steer-with-unissued-grant"}).Failure; !errors.Is(failure, protocol.ErrConditionStale) {

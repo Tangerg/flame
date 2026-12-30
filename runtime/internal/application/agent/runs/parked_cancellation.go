@@ -49,7 +49,7 @@ func (c *Cancellations) endParkedTree(ctx context.Context, values []run.Run, pen
 	if err != nil {
 		return err
 	}
-	work, err := pending.matchItems(indexItems(items))
+	work, err := pending.matchItems(tree.root.SessionID(), indexItems(items))
 	if err != nil {
 		return fmt.Errorf("runs: end waiting tree %q: %w", tree.root.ID(), err)
 	}

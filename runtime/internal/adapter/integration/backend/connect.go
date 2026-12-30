@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"runtime/debug"
 	"sync"
+	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
@@ -55,6 +56,8 @@ func (i *instance) failed() bool {
 // errReplaced ends an attempt whose plugins changed or that another attempt
 // replaced. It says nothing about the backend.
 var errReplaced = fmt.Errorf("backend: the connection attempt was replaced: %w", context.Canceled)
+
+const startTimeout = 30 * time.Second
 
 type attempt struct {
 	owner    *Backends
@@ -169,8 +172,16 @@ func (a *attempt) connect() (live *instance, err error) {
 		root: a.graph.Unit(), release: release, actor: actor, answers: b.answersOf(release),
 		distributed: a.graph.Installation().Installation.DistributionEntry() != "",
 	}
-	if started.plan, err = a.activate(ctx); err != nil {
+	plan, err := a.plan(ctx)
+	if err != nil {
 		return nil, err
+	}
+	// All callers share this attempt. Bound the backend's own startup,
+	// after its dependencies are ready and the previous instance has drained.
+	ctx, cancel := context.WithTimeout(ctx, startTimeout)
+	defer cancel()
+	if started.plan, err = b.config.Host.Activate(ctx, plan); err != nil {
+		return nil, plugins.FrameworkError(err)
 	}
 	lease, err := b.borrow(ctx, started)
 	if err != nil {
@@ -187,9 +198,7 @@ func (a *attempt) connect() (live *instance, err error) {
 	return started, nil
 }
 
-// activate starts the process of the backend with the collaborators that its
-// Graph names.
-func (a *attempt) activate(ctx context.Context) (framehost.BindingPlan, error) {
+func (a *attempt) plan(ctx context.Context) (framehost.BindingPlan, error) {
 	b, none := a.owner, framehost.BindingPlan{}
 	if err := waitFor(ctx, b.config.Ready); err != nil {
 		return none, err
@@ -211,8 +220,7 @@ func (a *attempt) activate(ctx context.Context) (framehost.BindingPlan, error) {
 	if err := b.awaitRetired(ctx, plan); err != nil {
 		return none, err
 	}
-	running, err := b.config.Host.Activate(ctx, plan)
-	return running, plugins.FrameworkError(err)
+	return plan, nil
 }
 
 // vacate ends every instance in the slot of a unit. One that a canceled attempt

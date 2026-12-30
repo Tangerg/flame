@@ -78,7 +78,7 @@ func (c *QueryCoordinator) checkTrajectory(ctx context.Context, f TrajectoryFilt
 		return err
 	}
 	if !f.RunID.IsZero() {
-		if _, err := c.RunDetail(ctx, f.RunID, f.SessionID, f.HistoryID); err != nil {
+		if _, err := c.runInSession(ctx, f.RunID, f.SessionID); err != nil {
 			return err
 		}
 	}

@@ -95,14 +95,14 @@ func (s *steerDesk) deliverSaved() {
 	}
 }
 
-func (s *steerDesk) deliver(pending workbench.PendingSteer, send func(context.Context, runworkflow.Commands, workbench.PendingSteer) (runworkflow.Admission, error)) {
+func (s *steerDesk) deliver(pending workbench.PendingSteer, send func(context.Context, runworkflow.Commands, workbench.PendingSteer) (protocol.RunAdmission, error)) {
 	s.present()
-	s.tasks.application(steerRunOperation.forTarget(pending.Target.SessionID), func(ctx context.Context) (runworkflow.Admission, error) {
+	s.tasks.application(steerRunOperation.forTarget(pending.Target.SessionID), func(ctx context.Context) (protocol.RunAdmission, error) {
 		return send(ctx, s.runtime, pending)
-	}, func(admitted runworkflow.Admission, err error) { s.settle(pending, admitted, err) })
+	}, func(admitted protocol.RunAdmission, err error) { s.settle(pending, admitted, err) })
 }
 
-func (s *steerDesk) settle(steer workbench.PendingSteer, admitted runworkflow.Admission, err error) {
+func (s *steerDesk) settle(steer workbench.PendingSteer, admitted protocol.RunAdmission, err error) {
 	id := steer.Target.SessionID
 	if errors.Is(err, mutation.ErrOutcomeUnknown) {
 		if id == s.session.Info.ID {

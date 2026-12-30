@@ -179,7 +179,7 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
           unresolvedSteers.push(unresolvedSteer(command));
         } else {
           unresolvedOpenings.push(
-            unresolvedOpening(command, observation.type, sessionId, this.runOpenings, () =>
+            unresolvedOpening(command, observation.type, this.runOpenings, () =>
               commandOwner.assertCurrent(),
             ),
           );

@@ -105,7 +105,9 @@ the SDK's `SessionView.Apply`. Review forms use the resulting Items.
 [Recovery](internal/application/agent/run/recovery.go) opens a new watch
 after a disconnect. Execution can continue while observation is disconnected.
 
-Command output follows the original Session and root. It reads the full
+Command output and ACP prompts follow the Session history and root from the
+Start admission, including after a lost reply. Check that history on every
+watch opening. A stop targets the same admission. Command output reads the full
 transcript when the first page does not hold the whole Run. The
 [terminal](internal/delivery/terminal/session_watch.go) opens the selected
 Session with `sessions.watch` and keeps that watch through idle periods,

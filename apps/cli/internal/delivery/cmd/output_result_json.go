@@ -6,7 +6,6 @@ import (
 	"io"
 	"strings"
 
-	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -28,12 +27,12 @@ type resultJSONRenderer struct {
 }
 
 type resultFrame struct {
-	Type       recordType        `json:"type"`
-	Status     string            `json:"status"`
-	Stopping   bool              `json:"stopping"`
-	Recovering bool              `json:"recovering"`
-	RunID      string            `json:"runId"`
-	SessionID  string            `json:"sessionId"`
+	Type       recordType `json:"type"`
+	Status     string     `json:"status"`
+	Stopping   bool       `json:"stopping"`
+	Recovering bool       `json:"recovering"`
+	RunID      string     `json:"runId"`
+	protocol.SessionKey
 	Text       string            `json:"text,omitzero"`
 	Images     []imageFrame      `json:"images,omitzero"`
 	Options    *runOptionsJSON   `json:"options,omitzero"`
@@ -46,7 +45,7 @@ func newResultJSONRenderer(w io.Writer) *resultJSONRenderer {
 	return &resultJSONRenderer{out: w}
 }
 
-func (r *resultJSONRenderer) Begin(opened runworkflow.Admission, options authoring.RunOptions) error {
+func (r *resultJSONRenderer) Begin(opened protocol.RunAdmission, options authoring.RunOptions) error {
 	if r.err != nil {
 		return r.err
 	}
@@ -56,8 +55,8 @@ func (r *resultJSONRenderer) Begin(opened runworkflow.Admission, options authori
 	}
 	r.phase = resultStarted
 	r.frame = resultFrame{
-		Type: recordResult, Status: string(protocol.RunStatusRunning), RunID: opened.RootRunID,
-		SessionID: opened.SessionID, Options: encodeRunOptions(options),
+		Type: recordResult, Status: string(protocol.RunStatusRunning), RunID: opened.RunID,
+		SessionKey: opened.SessionKey, Options: encodeRunOptions(options),
 	}
 	return nil
 }

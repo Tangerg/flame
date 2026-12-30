@@ -78,7 +78,8 @@ func testSteerReceiptAtModelBoundary(t *testing.T, mode protocol.ApprovalMode, r
 		}
 	}()
 	mark("start requested")
-	runID := startTestRun(t, ctx, connection, testStartRequest(t, connection, session.ID, "steer admission probe"))
+	admitted := startTestRun(t, ctx, connection, testStartRequest(t, connection, session.ID, "steer admission probe"))
+	runID := admitted.RunID
 	mark("start acknowledged; waiting for first provider")
 	t.Logf("steer accepted start: session=%s run=%s", session.ID, runID)
 	select {
@@ -114,7 +115,7 @@ func testSteerReceiptAtModelBoundary(t *testing.T, mode protocol.ApprovalMode, r
 	boundary.finishFirst.Do(func() { close(boundary.releaseFirst) })
 	if mode == protocol.ApprovalModeSafe {
 		mark("first provider released; waiting for approval stream")
-		waiting := awaitRunBoundary(t, ctx, connection, session.ID, runID)
+		waiting := awaitRunBoundary(t, ctx, connection, admitted)
 		root, active := waiting.ActiveRun()
 		if !active || root.Status != protocol.RunStatusWaiting || len(waiting.Interrupts) != 1 ||
 			slices.ContainsFunc(waiting.Transcript(), findReceiptItem) {
@@ -124,7 +125,7 @@ func testSteerReceiptAtModelBoundary(t *testing.T, mode protocol.ApprovalMode, r
 		response, err := connection.RespondRun(conversation.InterruptDecisions{{
 			Interrupt: waiting.Interrupts[0], Answer: conversation.ApprovalAnswer{Decision: protocol.DecisionAllow},
 		}}).Begin(ctx, connection.NewCommand())
-		if err != nil || response.RootRunID != runID {
+		if err != nil || response.RunID != runID {
 			t.Fatalf("response after accepted steer: %+v err=%v", response, err)
 		}
 		mark("response acknowledged")
@@ -148,7 +149,7 @@ func testSteerReceiptAtModelBoundary(t *testing.T, mode protocol.ApprovalMode, r
 	}
 	boundary.finishSecond.Do(func() { close(boundary.releaseSecond) })
 	mark("second provider released; waiting for final stream")
-	awaitRunBoundary(t, ctx, connection, session.ID, runID)
+	awaitRunBoundary(t, ctx, connection, admitted)
 	finished, err := connection.GetSession(ctx, session.ID)
 	if err != nil || !slices.ContainsFunc(finished.Transcript(), findReceiptItem) {
 		t.Fatalf("finished Run lost its applied steer Item: %v", err)
@@ -166,10 +167,10 @@ type steerRecoveryConnection struct {
 	dispatches int
 }
 
-func (r *steerRecoveryConnection) SteerRun(request authoring.SteerRun) mutation.Delivery[runworkflow.Admission] {
+func (r *steerRecoveryConnection) SteerRun(request authoring.SteerRun) mutation.Delivery[protocol.RunAdmission] {
 	delivery := r.Connection.SteerRun(request)
 	send := delivery.Send
-	delivery.Send = func(ctx context.Context, id mutation.CommandID) (runworkflow.Admission, error) {
+	delivery.Send = func(ctx context.Context, id mutation.CommandID) (protocol.RunAdmission, error) {
 		r.dispatches++
 		return send(ctx, id)
 	}
@@ -178,7 +179,7 @@ func (r *steerRecoveryConnection) SteerRun(request authoring.SteerRun) mutation.
 
 type unacknowledgedSteer struct {
 	pending   workbench.PendingSteer
-	receipt   runworkflow.Admission
+	receipt   protocol.RunAdmission
 	directory string
 }
 

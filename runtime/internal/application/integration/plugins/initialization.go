@@ -13,6 +13,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/plugin/releasecatalog"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/google/uuid"
+	"golang.org/x/sync/errgroup"
 )
 
 type distributionStore interface {
@@ -104,45 +105,52 @@ func (p DistributionPackage) Acquire(ctx context.Context, packages packages) (Ca
 // install publishes nothing unless every package is intact, and returns the
 // roles that the packages take by default.
 func (d Distribution) install(ctx context.Context, framework *FrameworkDefinitions, store Store, packages packages, added []DistributionPackage) (_ []plugin.SelectionRecord, err error) {
-	candidates := make([]distributionCandidate, 0, len(added))
+	candidates := make([]Candidate, len(added))
 	defer func() {
 		failed := err != nil
-		for _, source := range candidates {
+		for _, candidate := range candidates {
+			if candidate == nil {
+				continue
+			}
 			if failed {
-				err = errors.Join(err, source.candidate.Discard(ctx))
+				err = errors.Join(err, candidate.Discard(ctx))
 			} else {
-				err = errors.Join(err, source.candidate.Close())
+				err = errors.Join(err, candidate.Close())
 			}
 		}
 	}()
-	releases := make(map[string]plugin.Release, len(added))
-	for _, source := range added {
-		candidate, err := source.Acquire(ctx, packages)
-		if err != nil {
-			return nil, err
-		}
-		candidates = append(candidates, distributionCandidate{DistributionPackage: source, candidate: candidate})
-		releases[source.Entry.Name] = candidate.Release()
+	// Each import copies and checks a file tree. Bound open files and buffers,
+	// then publish to the host in preset order once all packages are trusted.
+	preflight, reading := errgroup.WithContext(ctx)
+	preflight.SetLimit(8)
+	for i, source := range added {
+		preflight.Go(func() error {
+			var err error
+			candidates[i], err = source.Acquire(reading, packages)
+			return err
+		})
+	}
+	if err := preflight.Wait(); err != nil {
+		return nil, err
+	}
+	releases := make(map[string]plugin.Release, len(candidates))
+	for _, candidate := range candidates {
+		release := candidate.Release()
+		releases[release.Name()] = release
 	}
 	defaults, err := d.defaults(releases)
 	if err != nil {
 		return nil, err
 	}
-	for _, source := range candidates {
-		if err := source.install(ctx, framework, store); err != nil {
+	for _, source := range added {
+		if err := source.install(ctx, framework, store, releases[source.Entry.Name]); err != nil {
 			return nil, fmt.Errorf("plugins: install distribution source %q: %w", source.Directory, err)
 		}
 	}
 	return defaults, nil
 }
 
-type distributionCandidate struct {
-	DistributionPackage
-	candidate Candidate
-}
-
-func (c distributionCandidate) install(ctx context.Context, framework *FrameworkDefinitions, store Store) error {
-	release := c.candidate.Release()
+func (c DistributionPackage) install(ctx context.Context, framework *FrameworkDefinitions, store Store, release plugin.Release) error {
 	id, err := firstPartyID(release.Name())
 	if err != nil {
 		return err

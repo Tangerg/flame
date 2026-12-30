@@ -1,117 +1,83 @@
 package bootstrap
 
 import (
-	"context"
 	"os"
 	"path/filepath"
 	"testing"
 
-	"github.com/Tangerg/flame/packages/local-runtime/disttest"
-	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
-	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
+	localruntime "github.com/Tangerg/flame/packages/local-runtime"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
-	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
-	"github.com/Tangerg/flame/runtime/internal/testsupport/pluginhost"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 func TestDistributionIsInstalledOnlyAsAWhole(t *testing.T) {
-	stores, err := persistence.Open(t.Context(), persistence.Config{DataDirectory: disttest.TempDirectory(t), ValidateDirectory: persistencefixture.UnleasedDirectory})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if err := stores.Close(); err != nil {
-			t.Error(err)
+	cfg := distributionRuntime(t, `{"packages":{"brand":true,"locale-ja":true,"locale-zh":true},"providers":[{"package":"flame.schedules","contribution":"schedules-provider"}],"workspaceTools":"read-only"}`)
+	ctx := t.Context()
+	refuse := func(problem string) {
+		t.Helper()
+		instance, err := assemble(ctx, cfg, newRuntimeLifetime(ctx, cfg.resources), buildToolEnvironment)
+		if err == nil {
+			t.Fatalf("accepted %s (close: %v)", problem, instance.Close())
 		}
-	})
-	lifetime := newRuntimeLifetime(context.Background(), nil)
-	t.Cleanup(func() {
-		if err := lifetime.awaitShutdown(context.Background()); err != nil {
-			t.Error(err)
+		received, err := cfg.stores.Installations.ReceivedPackages(ctx)
+		if err != nil || len(received) != 0 {
+			t.Fatalf("%s counts as received: %v, %v", problem, received, err)
 		}
-	})
-	definitions := pluginhost.New(t, stores)
-	packages, err := buildPluginPackages(assemblyConfig{stores: stores, deployment: testsupport.CurrentDistribution(t)}, lifetime, func(invalidation.Notice) {})
-	if err != nil {
-		t.Fatal(err)
-	}
-	catalog := filepath.Join(disttest.TempDirectory(t), "catalog")
-	if err := os.Mkdir(catalog, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	initialize := func(directory string) error {
-		preset, err := readDistributionPreset(directory)
+		installed, err := cfg.stores.Installations.List(ctx)
+		if err != nil || len(installed) != 0 {
+			t.Fatalf("%s published %d installations: %v", problem, len(installed), err)
+		}
+		content, err := os.ReadDir(filepath.Join(cfg.stores.DataDirectory, "plugins", "frame"))
 		if err != nil {
-			return err
+			t.Fatal(err)
 		}
-		bundle, err := readDistribution(t.Context(), directory, preset)
-		if err != nil {
-			return err
+		for _, entry := range content {
+			if _, err := framevalue.ParseDigest(entry.Name()); err == nil {
+				t.Fatalf("%s left unreferenced content %s", problem, entry.Name())
+			}
 		}
-		return bundle.Activate(t.Context(), definitions, stores.Installations, packages, stores.ProviderSelections, stores.PluginCompositions)
+		reopenTestStores(t, &cfg)
 	}
-	preset := filepath.Join(catalog, distributionPresetFile)
-	if err := os.WriteFile(preset, []byte(`{"packages":{"brand":true,"zz-invalid":true},"providers":[],"workspaceTools":"read-only"}`), 0o600); err != nil {
+
+	refuse("a provider outside the preset")
+	supplyDistribution(t, &cfg, `{"packages":{"brand":true,"locale-ja":true,"locale-zh":true},"providers":[],"workspaceTools":"read-only"}`)
+	source := filepath.Join(cfg.deployment.PluginDirectory(), "locale-zh")
+	manifest := filepath.Join(source, "manifest.json")
+	if err := os.Rename(manifest, manifest+".missing"); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.CopyFS(filepath.Join(catalog, "brand"), os.DirFS(filepath.Join(firstPartyPackages, "brand"))); err != nil {
+	refuse("a missing manifest")
+	if err := os.Rename(manifest+".missing", manifest); err != nil {
 		t.Fatal(err)
 	}
-	invalid := filepath.Join(catalog, "zz-invalid")
-	if err := os.Mkdir(invalid, 0o700); err != nil {
+	extra := filepath.Join(source, "unexpected.txt")
+	if err := os.WriteFile(extra, []byte("unlisted"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := initialize(catalog); err == nil {
-		t.Fatal("invalid distribution appeared initialized")
-	}
-	received, err := stores.Installations.ReceivedPackages(t.Context())
-	if err != nil || len(received) != 0 {
-		t.Fatalf("a refused distribution counts as received: %v, %v", received, err)
-	}
-	original, err := stores.Installations.List(t.Context())
-	if err != nil || len(original) != 0 {
-		t.Fatalf("preflight published installations: %d, %v", len(original), err)
-	}
-	content, err := os.ReadDir(filepath.Join(stores.DataDirectory, "plugins", "frame"))
-	if err != nil {
+	refuse("an undeclared release file")
+	if err := os.Remove(extra); err != nil {
 		t.Fatal(err)
 	}
-	for _, entry := range content {
-		if _, err := framevalue.ParseDigest(entry.Name()); err == nil {
-			t.Fatalf("preflight left unreferenced content %s", entry.Name())
+
+	check := func() {
+		t.Helper()
+		host := poMCPOpen(t, cfg)
+		defer host.close()
+		installed := listedInstallations(host)
+		if len(installed) != 3 {
+			t.Fatalf("got %d installed packages, want 3", len(installed))
+		}
+		for _, name := range []string{"flame.brand", "flame.locale.ja", "flame.locale.zh"} {
+			if _, found := installed[name]; !found {
+				t.Fatalf("missing %s", name)
+			}
 		}
 	}
-	if err := os.Remove(invalid); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(preset, []byte(`{"packages":{"brand":true},"providers":[{"package":"flame.schedules","contribution":"schedules-provider"}],"workspaceTools":"read-only"}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := initialize(catalog); err == nil {
-		t.Fatal("a distribution provider outside the catalog was accepted")
-	}
-	if installed, err := stores.Installations.List(t.Context()); err != nil || len(installed) != 0 {
-		t.Fatalf("invalid provider preset published installations: %d, %v", len(installed), err)
-	}
-	if err := os.WriteFile(preset, []byte(`{"packages":{"brand":true},"providers":[],"workspaceTools":"read-only"}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := initialize(catalog); err != nil {
-		t.Fatal(err)
-	}
-	sources, err := os.ReadDir(catalog)
-	if err != nil {
-		t.Fatal(err)
-	}
-	rows, err := stores.Installations.List(t.Context())
-	if err != nil || len(rows) != len(sources)-1 {
-		t.Fatalf("resumed catalog installed %d of %d packages: %v", len(rows), len(sources)-1, err)
-	}
-	if err := initialize(catalog); err != nil {
-		t.Fatalf("unchanged distribution did not restart: %v", err)
-	}
-	if err := initialize(filepath.Join(catalog, "absent")); err != nil {
-		t.Fatalf("missing distribution prevented use of installed releases: %v", err)
-	}
+	check()
+	reopenTestStores(t, &cfg)
+	check()
+	reopenTestStores(t, &cfg)
+	cfg.deployment = testsupport.Must(localruntime.DistributionAt(t.TempDir()))
+	cfg.distribution = testsupport.Must(readDistributionPreset(cfg.deployment.PluginDirectory()))
+	check()
 }

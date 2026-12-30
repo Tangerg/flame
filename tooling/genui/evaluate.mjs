@@ -61,7 +61,12 @@ async function score([id, expected, prompt, review, , suite], timed) {
   for await (const line of createInterface({ input: process.stdin })) {
     const event = JSON.parse(line);
     if (event.type === "run.snapshot") {
-      if (snapshot && snapshot.runId !== event.runId)
+      if (
+        snapshot &&
+        (snapshot.sessionId !== event.sessionId ||
+          snapshot.historyId !== event.historyId ||
+          snapshot.runId !== event.runId)
+      )
         throw new Error("expected one CLI run per evaluation");
       snapshot = event;
       finishedMs = elapsed();
@@ -118,7 +123,8 @@ async function score([id, expected, prompt, review, , suite], timed) {
   const { outcomeCheck } = await import("./outcomes.mjs");
   const { diagnostic, validateBlock } =
     await import("../../plugins/genui/contracts/express.ts");
-  const { sessionId, runId, outcome, status, runs, transcript } = snapshot;
+  const { sessionId, historyId, runId, outcome, status, runs, transcript } =
+    snapshot;
   const run = runs.find((run) => run.id === runId);
   const records = transcript.filter((block) => block.runId === runId);
   if (!records.some((block) => block.kind === "user" && block.text === prompt))
@@ -235,7 +241,7 @@ async function score([id, expected, prompt, review, , suite], timed) {
       compositionPassed: accepted && blocks.length === suite.blocks,
     }),
     sessionId,
-    historyId: run?.historyId,
+    historyId,
     runId,
     provider: run?.provider,
     model: run?.model,

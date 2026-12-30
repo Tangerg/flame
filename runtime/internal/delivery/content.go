@@ -94,10 +94,8 @@ func (e *Endpoint) StageContent(ctx context.Context, upload protocol.Upload, req
 			now := time.Now().UTC().Truncate(time.Millisecond)
 			value.Ref = rand.Text()
 			value.ExpiresAt = now.Add(operation.StagingLifetime)
-			if err := e.target.Store.PublishContent(ctx, operation.ContentOwner(ctx), operation.StagedContent{
-				Ref: value.Ref, Purpose: string(value.Purpose), MediaType: value.MediaType, Name: value.Name, SHA256: value.SHA256,
-				ExpiresAt: value.ExpiresAt, Data: upload.Data,
-			}, now); err != nil {
+			scope := operation.ContentScope{Principal: operation.ContentOwner(ctx)}
+			if err := e.target.Store.PublishContent(ctx, scope, now, stagedFile(value, upload.Data)); err != nil {
 				return nil, err
 			}
 			created = true
@@ -185,25 +183,46 @@ const privatePurpose = "private."
 func readStagedContent(ctx context.Context, store operation.ContentStore, ref string) (operation.StagedContent, error) {
 	c, found, err := store.ReadContent(ctx, ref, time.Now())
 	if err != nil {
-		return c, err
+		return operation.StagedContent{}, err
 	}
 	if !found || strings.HasPrefix(c.Purpose, privatePurpose) {
-		return c, ErrContentGone
+		return operation.StagedContent{}, ErrContentGone
 	}
 	return c, nil
 }
 
-func (h *handler) publishContent(ctx context.Context, purpose protocol.ContentPurpose, name, media string, data []byte) (protocol.Content, error) {
-	return h.publishSessionContent(ctx, protocol.SessionKey{}, purpose, name, media, data)
-}
-func (h *handler) publishSessionContent(ctx context.Context, source protocol.SessionKey, purpose protocol.ContentPurpose, name, media string, data []byte) (protocol.Content, error) {
-	return publishFor(ctx, h.Store, operation.ContentOwner(ctx), source, purpose, name, media, data, time.Now().UTC().Truncate(time.Millisecond).Add(operation.StagingLifetime))
+func stagedFile(file protocol.Content, data []byte) operation.StagedContent {
+	return operation.StagedContent{Ref: file.Ref, Purpose: string(file.Purpose), MediaType: file.MediaType, Name: file.Name,
+		SHA256: file.SHA256, ExpiresAt: file.ExpiresAt, Data: data}
 }
 
-func publishFor(ctx context.Context, store operation.ContentStore, owner string, source protocol.SessionKey, purpose protocol.ContentPurpose, name, media string, data []byte, expires time.Time) (protocol.Content, error) {
+func privateJSON(ref, purpose string, data []byte, expires time.Time) operation.StagedContent {
+	return operation.StagedContent{Ref: ref, Purpose: purpose, MediaType: "application/json",
+		SHA256: protocol.ContentDigest(data), ExpiresAt: expires, Data: data}
+}
+
+type stagedFiles struct {
+	expires time.Time
+	parts   []operation.StagedContent
+}
+
+func (files *stagedFiles) add(purpose protocol.ContentPurpose, name, media string, data []byte) protocol.Content {
+	file := protocol.Content{Ref: rand.Text(), Purpose: purpose, Name: name, MediaType: media,
+		SHA256: protocol.ContentDigest(data), Bytes: strconv.Itoa(len(data)), ExpiresAt: files.expires}
+	files.parts = append(files.parts, stagedFile(file, data))
+	return file
+}
+
+func (h *handler) publishContent(ctx context.Context, source protocol.SessionKey, purpose protocol.ContentPurpose, name, media string, data []byte) (protocol.Content, error) {
+	scope := operation.ContentScope{Principal: operation.ContentOwner(ctx), SessionID: source.SessionID, HistoryID: source.HistoryID}
+	return publishFor(ctx, h.Store, scope, purpose, name, media, data)
+}
+
+func publishFor(ctx context.Context, store operation.ContentStore, scope operation.ContentScope, purpose protocol.ContentPurpose, name, media string, data []byte) (protocol.Content, error) {
 	now := time.Now().UTC().Truncate(time.Millisecond)
-	ref := protocol.Content{Ref: rand.Text(), Purpose: purpose, Name: name, MediaType: media, SHA256: protocol.ContentDigest(data), Bytes: strconv.Itoa(len(data)), ExpiresAt: expires}
-	if err := store.PublishContent(ctx, owner, operation.StagedContent{SessionID: source.SessionID, HistoryID: source.HistoryID, Ref: ref.Ref, Purpose: string(purpose), Name: name, MediaType: media, SHA256: ref.SHA256, ExpiresAt: ref.ExpiresAt, Data: data}, now); err != nil {
+	files := stagedFiles{expires: now.Add(operation.StagingLifetime)}
+	ref := files.add(purpose, name, media, data)
+	if err := store.PublishContent(ctx, scope, now, files.parts...); err != nil {
 		return protocol.Content{}, err
 	}
 	return ref, nil

@@ -66,9 +66,7 @@ func (s *SessionStore) trajectoryPositions(ctx context.Context, filter sessions.
 	args := []any{filter.SessionID}
 	if !filter.RunID.IsZero() {
 		if filter.IncludeChildren {
-			query += ` AND run_id IN (WITH RECURSIVE members(id) AS (
-     SELECT ? UNION ALL SELECT r.run_id FROM runs r JOIN members m ON r.parent_run_id=m.id
-    ) SELECT id FROM members)`
+			query += ` AND run_id IN ` + runSubtree
 		} else {
 			query += ` AND run_id=?`
 		}

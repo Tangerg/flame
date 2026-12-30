@@ -86,14 +86,13 @@ func (w Watch) Events(ctx context.Context) iter.Seq2[conversation.SessionEvent, 
 // A command follows its own root until that Run ends or asks for input.
 type Follow struct {
 	Source    Observer
-	SessionID string
-	RootRunID string
+	Admission protocol.RunAdmission
 	Update    func(conversation.SessionUpdate) error
 }
 
 func (f Follow) UntilBoundary(ctx context.Context) (conversation.View, error) {
 	var view conversation.View
-	watch := Watch{Source: f.Source, SessionID: f.SessionID}
+	watch := Watch{Source: f.Source, SessionID: f.Admission.SessionID}
 	for event, err := range watch.Events(ctx) {
 		if err != nil {
 			return conversation.View{}, err
@@ -105,17 +104,20 @@ func (f Follow) UntilBoundary(ctx context.Context) (conversation.View, error) {
 		done := false
 		if update.Snapshot != nil {
 			view = *update.Snapshot
-			current, ok := view.RunByID(f.RootRunID)
+			if view.Info.Key() != f.Admission.SessionKey {
+				return conversation.View{}, fmt.Errorf("session history changed while following run %s: %w", f.Admission.RunID, protocol.ErrHistoryChanged)
+			}
+			current, ok := view.RunByID(f.Admission.RunID)
 			if !ok && view.Items.NextCursor != "" || ok && current.Status != protocol.RunStatusRunning && !view.HasWhole(current) {
 				view, err = f.Source.LoadHistory(ctx, view)
 				if err != nil {
 					return conversation.View{}, err
 				}
-				current, ok = view.RunByID(f.RootRunID)
+				current, ok = view.RunByID(f.Admission.RunID)
 				update.Snapshot = &view
 			}
 			if !ok {
-				return view, fmt.Errorf("%w: %s", conversation.ErrNotFound, f.RootRunID)
+				return view, fmt.Errorf("%w: %s", conversation.ErrNotFound, f.Admission.RunID)
 			}
 			done = current.Status != protocol.RunStatusRunning
 		}

@@ -56,13 +56,13 @@ func testStartRequest(t *testing.T, connection *Connection, sessionID, text stri
 	return authoring.StartRun{Target: target, Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: text}}}
 }
 
-func startTestRun(t *testing.T, ctx context.Context, connection *Connection, request authoring.StartRun) (rootRunID string) {
+func startTestRun(t *testing.T, ctx context.Context, connection *Connection, request authoring.StartRun) protocol.RunAdmission {
 	t.Helper()
 	admitted, err := connection.StartRun(request).Begin(ctx, connection.NewCommand())
 	if err != nil {
 		t.Fatalf("start run: %v (context cause: %v)", err, context.Cause(ctx))
 	}
-	return admitted.RootRunID
+	return admitted
 }
 
 type breakage int
@@ -108,9 +108,9 @@ func loseReplies(t *testing.T, endpoint string, lost func(*http.Request) bool) s
 	})
 }
 
-func awaitRunBoundary(t *testing.T, ctx context.Context, c *Connection, sessionID, runID string) conversation.View {
+func awaitRunBoundary(t *testing.T, ctx context.Context, c *Connection, admitted protocol.RunAdmission) conversation.View {
 	t.Helper()
-	follower := runworkflow.Follow{Source: c, SessionID: sessionID, RootRunID: runID, Update: func(conversation.SessionUpdate) error { return nil }}
+	follower := runworkflow.Follow{Source: c, Admission: admitted, Update: func(conversation.SessionUpdate) error { return nil }}
 	snapshot, err := follower.UntilBoundary(ctx)
 	if err != nil {
 		t.Fatal(err)

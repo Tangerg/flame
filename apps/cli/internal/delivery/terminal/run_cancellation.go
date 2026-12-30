@@ -58,17 +58,17 @@ func (r *runs) cancel() {
 
 // withdrawStart finds out what became of a prompt that was sent without an
 // answer, and keeps it from starting later.
-func (r *runs) withdrawStart(start workbench.PendingStart) func(context.Context) (runworkflow.Admission, error) {
-	return retry.UntilReached(func(ctx context.Context) (runworkflow.Admission, error) {
+func (r *runs) withdrawStart(start workbench.PendingStart) func(context.Context) (protocol.RunAdmission, error) {
+	return retry.UntilReached(func(ctx context.Context) (protocol.RunAdmission, error) {
 		return runworkflow.WithdrawStart(ctx, r.runtime, start)
 	})
 }
 
 func (r *runs) reconcileCanceledStart(start workbench.PendingStart) {
-	r.tasks.session(pendingRunRecoveryOperation.forTarget(r.session.Info.ID), r.withdrawStart(start), func(admitted runworkflow.Admission, err error) {
-		if err == nil && !admitted.Retired {
-			r.execution.opening = &openingReceipt{RunID: admitted.RootRunID, Prompt: start.Prompt.ID}
-			r.startCancellation(r.openingCancellation(start, admitted.RootRunID))
+	r.tasks.session(pendingRunRecoveryOperation.forTarget(r.session.Info.ID), r.withdrawStart(start), func(admitted protocol.RunAdmission, err error) {
+		if err == nil && !admitted.Retired && admitted.SessionKey == r.session.Info.Key() {
+			r.execution.opening = &openingReceipt{RunID: admitted.RunID, Prompt: start.Prompt.ID}
+			r.startCancellation(r.openingCancellation(start, admitted.RunID))
 			return
 		}
 		r.fail(r.finishWithdrawal(start.Prompt.ID, err))
@@ -223,8 +223,8 @@ func (r *runs) cancelOpeningRunNow(ownerCtx context.Context, start workbench.Pen
 	if errors.Is(err, mutation.ErrOutcomeUnknown) {
 		return err
 	}
-	if err == nil && !admitted.Retired {
-		if err := r.cancelRuntimeNow(ctx, r.openingCancellation(start, admitted.RootRunID)); err != nil {
+	if err == nil && !admitted.Retired && admitted.SessionKey == r.session.Info.Key() {
+		if err := r.cancelRuntimeNow(ctx, r.openingCancellation(start, admitted.RunID)); err != nil {
 			return err
 		}
 	}

@@ -40,7 +40,7 @@ func (r *runs) resumeInterrupts(review *interruptReview) {
 	r.prompts.restoreDraftFocus()
 	r.transcript().showAnswered()
 	r.status.active(statusWorking)
-	finish := func(_ runworkflow.Admission, failure error) {
+	finish := func(_ protocol.RunAdmission, failure error) {
 		r.settleAnswers(command.ID)
 		if failure == nil {
 			// Keep the completed review until the watch closes its requests.
@@ -52,10 +52,10 @@ func (r *runs) resumeInterrupts(review *interruptReview) {
 		}
 		r.reopenReview(review, reason+failure.Error())
 	}
-	if !r.tasks.session(answerRunOperation, func(ctx context.Context) (runworkflow.Admission, error) {
+	if !r.tasks.session(answerRunOperation, func(ctx context.Context) (protocol.RunAdmission, error) {
 		return runworkflow.Answer(ctx, r.runtime, command, decisions)
 	}, finish) {
-		finish(runworkflow.Admission{}, answerRunOperation.busy())
+		finish(protocol.RunAdmission{}, answerRunOperation.busy())
 	}
 	r.syncAnimation()
 }

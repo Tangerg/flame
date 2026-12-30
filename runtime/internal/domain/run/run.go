@@ -71,7 +71,7 @@ func Admit(draft Draft) (Run, error) {
 		return Run{}, err
 	}
 	return Run{
-		sessionID: draft.SessionID, id: draft.RunID, lineage: draft.Lineage(),
+		sessionID: draft.SessionID, id: draft.RunID, lineage: draft.Lineage,
 		modelSelection: draft.ModelSelection, goalIncarnationID: draft.GoalIncarnationID,
 		lifecycle: ActiveSegment{ID: draft.SegmentID}, capabilities: draft.Capabilities.Clone(),
 		maxModelCalls: draft.MaxModelCalls, generation: draft.Generation.Clone(),
@@ -127,9 +127,6 @@ func (r Run) Fork(sessionID identity.SessionID, id identity.RunID, lineage Linea
 	if err := sessionID.Validate(); err != nil {
 		return Run{}, fmt.Errorf("run: %w", err)
 	}
-	if err := id.Validate(); err != nil {
-		return Run{}, fmt.Errorf("run: %w", err)
-	}
 	if err := lineage.Validate(id); err != nil {
 		return Run{}, err
 	}
@@ -161,9 +158,6 @@ func (r Run) sameProgress(other Run) bool {
 }
 
 func (r Run) validateIdentity() error {
-	if err := r.id.Validate(); err != nil {
-		return fmt.Errorf("run: %w", err)
-	}
 	if err := r.sessionID.Validate(); err != nil {
 		return fmt.Errorf("run: %w", err)
 	}

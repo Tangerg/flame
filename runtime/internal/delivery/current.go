@@ -35,7 +35,7 @@ func (k actionKey) allow(ctx context.Context, method Name, parts ...string) prot
 	return protocol.Action{Condition: k.condition(ctx, method, parts...)}
 }
 
-func (k actionKey) respondAction(ctx context.Context, root sessions.RunRecord) protocol.Action {
+func (k actionKey) respondAction(ctx context.Context, root sessions.RunState) protocol.Action {
 	return k.allow(ctx, RunsRespond, root.SessionID().String(), root.HistoryID, root.ID().String(), root.RequestVersion)
 }
 
@@ -110,7 +110,7 @@ func (h *handler) presentRun(ctx context.Context, record sessions.RunRecord) pro
 	value := record.Run
 	lineage, control := value.Lineage(), h.RunStreams.ControlState(value)
 	out := protocol.Run{
-		ID: value.ID().String(), SessionID: value.SessionID().String(), HistoryID: record.HistoryID, RootRunID: lineage.TreeRootID(value.ID()).String(),
+		ID: value.ID().String(), SessionID: value.SessionID().String(), HistoryID: record.HistoryID, RootRunID: value.RootID().String(),
 		ParentRunID: lineage.ParentRunID().String(), SpawnedByItemID: lineage.SpawnedByItemID().String(), TaskLabel: record.TaskLabel,
 		OpeningItemID: record.OpeningItemID.String(), OpeningKeyDigest: record.OpeningKeyDigest,
 		GoalID: value.GoalIncarnationID().String(),
@@ -128,11 +128,11 @@ func (h *handler) presentRun(ctx context.Context, record sessions.RunRecord) pro
 	if value.State().IsTerminal() {
 		out.Outcome = new(presentOutcome(value))
 	}
-	out.Actions = h.runActions(ctx, record, out)
+	out.Actions = h.runActions(ctx, record.RunState, control)
 	return out
 }
 
-func (h *handler) runActions(ctx context.Context, record sessions.RunRecord, work protocol.Run) protocol.RunActions {
+func (h *handler) runActions(ctx context.Context, record sessions.RunState, control runs.ControlState) protocol.RunActions {
 	blocked := func(reason error) protocol.RunActions {
 		denied := unavailableAction(reason)
 		return protocol.RunActions{Steer: denied, Respond: denied, Cancel: denied}
@@ -140,11 +140,12 @@ func (h *handler) runActions(ctx context.Context, record sessions.RunRecord, wor
 	switch {
 	case record.State().IsTerminal():
 		return blocked(protocol.ErrRunFinished)
-	case work.Stopping:
+	case control.Stopping:
 		return blocked(protocol.ErrRunStopping)
 	}
-	actions := protocol.RunActions{Cancel: h.actions.cancelAction(ctx, work.Key(), work.ID, record.Lineage().IsChild())}
-	if work.Recovering {
+	key := protocol.SessionKey{SessionID: record.SessionID().String(), HistoryID: record.HistoryID}
+	actions := protocol.RunActions{Cancel: h.actions.cancelAction(ctx, key, record.ID().String(), record.Lineage().IsChild())}
+	if control.Recovering {
 		actions.Steer = unavailableAction(protocol.ErrSessionBusy)
 		actions.Respond = unavailableAction(protocol.ErrSessionBusy)
 		return actions
@@ -165,7 +166,7 @@ func (h *handler) runActions(ctx context.Context, record sessions.RunRecord, wor
 		}
 		return actions
 	}
-	actions.Steer = h.actions.steerAction(ctx, work.Key(), work.ID, record.ActiveSegmentID().String())
+	actions.Steer = h.actions.steerAction(ctx, key, record.ID().String(), record.ActiveSegmentID().String())
 	actions.Respond = unavailableAction(protocol.ErrRequestClosed)
 	return actions
 }

@@ -15,17 +15,23 @@ const (
 
 var ErrStagingFull = errors.New("content staging capacity exhausted")
 
-type StagedContent struct {
+type ContentScope struct {
+	Principal string
+
 	// HistoryID guards publication. The session owns the bytes until
 	// expiry, deletion or replacement, including across later rollbacks.
-	SessionID, HistoryID                  string
+	SessionID, HistoryID string
+}
+
+type StagedContent struct {
 	Ref, Purpose, Name, MediaType, SHA256 string
 	ExpiresAt                             time.Time
 	Data                                  []byte
 }
 
 type ContentStore interface {
-	PublishContent(context.Context, string, StagedContent, time.Time) error
+	// PublishContent commits all parts under one principal and history or none.
+	PublishContent(context.Context, ContentScope, time.Time, ...StagedContent) error
 	ContentAvailable(context.Context, string, time.Time) (bool, error)
 	ReadContent(context.Context, string, time.Time) (StagedContent, bool, error)
 }

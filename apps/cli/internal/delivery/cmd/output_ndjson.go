@@ -7,7 +7,6 @@ import (
 	"slices"
 	"time"
 
-	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -25,8 +24,8 @@ func newNDJSONRenderer(w io.Writer) *ndjsonRenderer {
 	return &ndjsonRenderer{out: w}
 }
 
-func (n *ndjsonRenderer) Begin(opened runworkflow.Admission, _ authoring.RunOptions) error {
-	n.rootID = opened.RootRunID
+func (n *ndjsonRenderer) Begin(opened protocol.RunAdmission, _ authoring.RunOptions) error {
+	n.rootID = opened.RunID
 	return n.err
 }
 
@@ -47,6 +46,7 @@ type eventRecord struct {
 	PlanVersion string                 `json:"planVersion,omitzero"`
 	RunID       string                 `json:"runId,omitzero"`
 	SessionID   string                 `json:"sessionId,omitzero"`
+	HistoryID   string                 `json:"historyId,omitzero"`
 	Transcript  []blockFrame           `json:"transcript,omitzero"`
 	Runs        []runJSONFrame         `json:"runs,omitzero"`
 	Plan        []planFrame            `json:"plan,omitzero"`
@@ -170,7 +170,8 @@ func (n *ndjsonRenderer) Update(update conversation.SessionUpdate) error {
 	}
 	n.roots = snapshot.Roots()
 	frame := eventRecord{
-		Type: recordRunSnapshot, RunID: target.ID, SessionID: snapshot.Info.ID, Status: string(target.Status),
+		Type: recordRunSnapshot, RunID: target.ID, SessionID: target.SessionID, HistoryID: target.HistoryID,
+		Status:   string(target.Status),
 		Stopping: target.Stopping, Recovering: target.Recovering, workJSON: encodeWork(target),
 		Transcript: make([]blockFrame, 0, len(snapshot.Items.Data)),
 		Runs:       make([]runJSONFrame, 0, len(snapshot.Items.Runs)),

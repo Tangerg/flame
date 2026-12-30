@@ -8,7 +8,6 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
@@ -38,8 +37,8 @@ func newTextRenderer(w io.Writer) *textRenderer {
 	}
 }
 
-func (t *textRenderer) Begin(opened runworkflow.Admission, _ authoring.RunOptions) error {
-	t.rootID = opened.RootRunID
+func (t *textRenderer) Begin(opened protocol.RunAdmission, _ authoring.RunOptions) error {
+	t.rootID = opened.RunID
 	return t.err
 }
 

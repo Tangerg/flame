@@ -39,7 +39,7 @@ func (c *Cancellations) planWaitingChildCancellation(ctx context.Context, runID 
 	if !found || target.State() != run.Waiting {
 		return waitingCancellationPlan{}, errRunMoved
 	}
-	rootID := target.Lineage().RootRunID()
+	rootID := target.RootID()
 	pending, found, err := c.interrupts.Get(ctx, rootID)
 	if err != nil {
 		return waitingCancellationPlan{}, err

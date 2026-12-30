@@ -7,13 +7,10 @@ import (
 	"mime"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
-	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/session/plan"
-	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/question"
 	"github.com/Tangerg/scope/core/content"
 )
@@ -184,75 +181,6 @@ func (t ToolInvocation) Equal(other ToolInvocation) bool {
 		return false
 	}
 	return t.Offload == nil || *t.Offload == *other.Offload
-}
-
-type Interrupt struct {
-	ItemID         identity.ItemID
-	ItemOccurredAt time.Time
-	// The Run that raised this interrupt, not the set's owner: recorded rather than
-	// derived because the derivation fails exactly when a tree has several Runs.
-	RunID  identity.RunID
-	Prompt Prompt
-}
-
-type Prompt interface {
-	Type() run.InterruptType
-	prompt()
-}
-
-func (Approval) Type() run.InterruptType { return run.InterruptApproval }
-func (Question) Type() run.InterruptType { return run.InterruptQuestion }
-
-func (Approval) prompt() {}
-func (Question) prompt() {}
-
-func (i Interrupt) Type() run.InterruptType { return i.Prompt.Type() }
-
-func (i Interrupt) Validate() error {
-	if err := i.ItemID.Validate(); err != nil {
-		return fmt.Errorf("pending interrupt: %w", err)
-	}
-	if i.ItemOccurredAt.IsZero() {
-		return errors.New("item occurrence time is required")
-	}
-	if err := i.RunID.Validate(); err != nil {
-		return fmt.Errorf("pending interrupt: %w", err)
-	}
-	switch prompt := i.Prompt.(type) {
-	case Approval:
-		return prompt.Validate()
-	case Question:
-		if err := prompt.Validate(); err != nil {
-			return err
-		}
-		if prompt.Answered() {
-			return errors.New("open question interrupt already carries an accepted answer")
-		}
-		return nil
-	default:
-		return errors.New("interrupt has no prompt")
-	}
-}
-
-type Approval struct {
-	Tool  ToolInvocation
-	Cause approval.PromptCause
-}
-
-func (a Approval) Validate() error {
-	switch {
-	case strings.TrimSpace(a.Tool.Name) == "":
-		return errors.New("approval tool name is required")
-	case a.Tool.Name != strings.TrimSpace(a.Tool.Name):
-		return errors.New("approval tool name has surrounding whitespace")
-	case a.Tool.Result != nil:
-		return errors.New("approval tool must not carry a result")
-	case a.Tool.Offload != nil:
-		return errors.New("approval tool must not carry an offload reference")
-	case !a.Cause.Valid():
-		return fmt.Errorf("approval has unknown cause %q", a.Cause)
-	}
-	return nil
 }
 
 const imageMediaTypePrefix = "image/"

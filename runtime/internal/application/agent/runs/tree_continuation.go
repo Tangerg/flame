@@ -83,7 +83,7 @@ func (t *treeContinuation) continuationMembers() (map[string]identity.RunID, []r
 		}
 		runIDs[member.RunID] = struct{}{}
 		memberOwners[member.MemberID] = member.RunID
-		members = append(members, run.TreeMember{RunID: member.RunID, Lineage: parked.Lineage()})
+		members = append(members, parked.TreeMember())
 	}
 	return memberOwners, members, nil
 }

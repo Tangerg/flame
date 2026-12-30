@@ -125,7 +125,7 @@ func (s *ExecutorCheckpointStore) InputsForDispatch(ctx context.Context, runID i
 const inputSelect = `SELECT i.seq,i.item_id,i.origin,i.accepted_at,i.blocks,r.run_id,r.outcome,r.finished_at,h.occurred_at,` + inputEvidence + `
  FROM session_inputs i JOIN runs r ON r.run_id=i.run_id
  LEFT JOIN history_items h ON h.item_id=i.item_id AND h.session_id=i.session_id AND h.run_id=i.run_id
- WHERE i.session_id=? AND r.parent_run_id=''`
+ WHERE i.session_id=? AND r.parent_run_id IS NULL`
 
 func (s *SessionStores) ReadInput(ctx context.Context, id identity.SessionID, historyID string, itemID identity.ItemID) (sessions.InputRecord, error) {
 	return scopedValue(ctx, s.readSnapshot, func(ctx context.Context) (sessions.InputRecord, error) {

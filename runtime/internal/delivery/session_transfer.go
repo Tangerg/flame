@@ -25,7 +25,7 @@ func (h *handler) commitExport(ctx context.Context, in protocol.ExportHistoryReq
 		return err
 	}
 	return outcome.complete.Commit(ctx, func(ctx context.Context) ([]byte, error) {
-		file, err := h.publishSessionContent(ctx, in.SessionKey, document.purpose, document.name, document.media, document.data)
+		file, err := h.publishContent(ctx, in.SessionKey, document.purpose, document.name, document.media, document.data)
 		if err != nil {
 			return nil, err
 		}

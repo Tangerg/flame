@@ -55,7 +55,7 @@ func (t TreeResumeDraft) Validate() error {
 		if replacement.Expected().State() != Waiting || resumed.State() != Running {
 			return fmt.Errorf("run: tree resume run %q does not move from waiting to running", resumed.ID())
 		}
-		if resumed.SessionID() != root.SessionID() || resumed.Lineage().TreeRootID(resumed.ID()) != root.ID() {
+		if resumed.SessionID() != root.SessionID() || resumed.RootID() != root.ID() {
 			return fmt.Errorf("run: tree resume run %q is outside root %q", resumed.ID(), root.ID())
 		}
 		if !resumed.UpdatedAt().Equal(root.UpdatedAt()) {

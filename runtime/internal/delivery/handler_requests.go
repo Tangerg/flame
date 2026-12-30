@@ -84,8 +84,8 @@ func (h *handler) presentRequestPage(ctx context.Context, page pagination.Page[s
 	return protocol.NewPageWithCursor(items, h.pageCursor(ctx, page.NextCursor)), nil
 }
 
-func (h *handler) answerAction(ctx context.Context, root sessions.RunRecord) protocol.Action {
-	return h.presentRun(ctx, root).Actions.Respond
+func (h *handler) answerAction(ctx context.Context, root sessions.RunState) protocol.Action {
+	return h.runActions(ctx, root, h.RunStreams.ControlState(root.Run)).Respond
 }
 
 func (h *handler) readRequest(ctx context.Context, key protocol.SessionKey, id string) (sessions.RequestRow, error) {

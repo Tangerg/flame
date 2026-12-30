@@ -20,8 +20,9 @@ func (s *SessionStore) TrajectoryExportSize(ctx context.Context, sessionID ident
 			` + storedTranscriptFrom + ` WHERE h.session_id = ?1
 		UNION ALL SELECT COUNT(*), SUM(COALESCE(octet_length(ending),0)
 			+ COALESCE(octet_length(imported_usage),0) + octet_length(capabilities)
-			+ octet_length(run_id) + octet_length(session_id) + octet_length(spawned_by_item_id)
-			+ octet_length(parent_run_id) + octet_length(root_run_id) + octet_length(reasoning_effort)
+			+ octet_length(run_id) + octet_length(session_id)
+			+ COALESCE(octet_length(spawned_by_item_id) + octet_length(parent_run_id), 0)
+			+ octet_length(root_run_id) + octet_length(reasoning_effort)
 			+ octet_length(state)
 			+ octet_length(provider) + octet_length(model)) FROM runs WHERE session_id = ?1
 		UNION ALL SELECT COUNT(*), SUM(octet_length(body)

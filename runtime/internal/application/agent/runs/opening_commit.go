@@ -128,7 +128,7 @@ func (a admissionOpening) validate() error {
 	if err := a.draft.Validate(); err != nil {
 		return fmt.Errorf("runs: opening admission: %w", err)
 	}
-	if a.draft.Lineage().IsChild() {
+	if a.draft.Lineage.IsChild() {
 		return errors.New("runs: child admission belongs to the execution tree")
 	}
 	if a.basis != nil && (a.initial != nil || a.basis.SessionID != a.draft.SessionID) {

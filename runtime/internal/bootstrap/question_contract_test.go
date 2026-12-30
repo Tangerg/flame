@@ -62,6 +62,10 @@ func TestRequestPagesKeepNanosecondsAndBreakTiesByItem(t *testing.T) {
 	slices.SortFunc(want, func(a, b protocol.Request) int {
 		return cmp.Or(a.CreatedAt.Compare(b.CreatedAt), strings.Compare(a.ItemID, b.ItemID))
 	})
+	all, err := api.query[*protocol.Page[protocol.Request]](ctx, "requests.list", protocol.ListRequestsRequest{PageQuery: protocol.PageQuery{Limit: new(len(want))}})
+	if err != nil || all.NextCursor != "" || !reflect.DeepEqual(all.Data, want) {
+		t.Fatalf("combined request page = %+v, %v, want %+v", all, err, want)
+	}
 	query := protocol.ListRequestsRequest{PageQuery: protocol.PageQuery{Limit: new(1)}}
 	for i, request := range want {
 		page, err := api.query[*protocol.Page[protocol.Request]](ctx, "requests.list", query)

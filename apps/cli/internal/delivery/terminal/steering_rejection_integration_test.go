@@ -12,7 +12,6 @@ import (
 	"testing"
 	"time"
 
-	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
@@ -490,15 +489,15 @@ func (d *heldTerminalSteerDispatch) expectRefusal(t *testing.T, ctx context.Cont
 	}
 }
 
-func (d *heldTerminalSteerDispatch) SteerRun(request authoring.SteerRun) mutation.Delivery[runworkflow.Admission] {
+func (d *heldTerminalSteerDispatch) SteerRun(request authoring.SteerRun) mutation.Delivery[protocol.RunAdmission] {
 	delivery := d.Runtime.SteerRun(request)
 	send := delivery.Send
-	delivery.Send = func(ctx context.Context, id mutation.CommandID) (runworkflow.Admission, error) {
+	delivery.Send = func(ctx context.Context, id mutation.CommandID) (protocol.RunAdmission, error) {
 		d.arrived <- request
 		select {
 		case <-d.release:
 		case <-ctx.Done():
-			return runworkflow.Admission{}, context.Cause(ctx)
+			return protocol.RunAdmission{}, context.Cause(ctx)
 		}
 		receipt, err := send(ctx, id)
 		d.result <- err

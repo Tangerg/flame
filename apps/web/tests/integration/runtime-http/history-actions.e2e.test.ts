@@ -254,6 +254,19 @@ describe("Web history actions through Runtime", () => {
       await web.connection.status.refresh();
       await expect.poll(() => Boolean(view.getSession(sessionId)?.actions)).toBe(true);
       expect(conversation().map(({ id }) => id)).toEqual(shown);
+
+      // A reconnect keeps the row. A restore can reuse every ID in another history.
+      const replacement = await restoreArchive(
+        fixture.client,
+        fixture.workspaceId,
+        await readArchive(fixture.client, sessionId),
+      );
+      await expect
+        .poll(() => view.getCurrentView().session?.historyId)
+        .toBe(replacement.session.historyId);
+      const restored = view.getCurrentView().messages.find(({ id }) => id === admission.userItemId);
+      expect(restored?.runId).toBe(admission.runId);
+      expect(restored?.localId).toBeUndefined();
     } finally {
       release.resolve();
       publishFirstPage.resolve();

@@ -85,7 +85,7 @@ func Split(runs []run.Run, position Position, id identity.RunID) (Boundary, erro
 			if current.ID() == id {
 				return Boundary{}, fmt.Errorf("%w: %q", ErrNotRoot, id)
 			}
-			root := current.Lineage().RootRunID()
+			root := current.RootID()
 			children[root] = append(children[root], current.ID())
 			continue
 		}

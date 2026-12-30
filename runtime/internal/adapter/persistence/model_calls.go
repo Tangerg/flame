@@ -22,16 +22,10 @@ type ModelCallStore struct{ db *database }
 
 func newModelCallStore(db *database) *ModelCallStore { return &ModelCallStore{db: db} }
 
-// Only a root owns a shared budget. Reading a finished child never counts later
-// sibling calls.
+// Only a root owns a shared budget.
 const treeModelCalls = `(
 SELECT COUNT(*) FROM visible_model_calls AS made
-WHERE made.run_id IN (
-	SELECT r.run_id
-	UNION ALL
-	SELECT child.run_id FROM runs AS child
-	WHERE child.root_run_id = r.run_id AND child.root_run_id != ''
-)
+WHERE made.run_id IN (SELECT run_id FROM runs WHERE root_run_id = r.run_id)
 )`
 
 // Budget follows any member to its original root, including after a restart.
@@ -42,7 +36,7 @@ func (s *ModelCallStore) Budget(ctx context.Context, member identity.RunID) (mod
 		err := s.db.connection(ctx).QueryRowContext(ctx, `
 			SELECT r.max_model_calls, CASE WHEN r.max_model_calls > 0 THEN `+treeModelCalls+` ELSE 0 END
 			FROM runs AS member
-			JOIN runs AS r ON r.run_id = COALESCE(NULLIF(member.root_run_id, ''), member.run_id)
+			JOIN runs AS r ON r.run_id = member.root_run_id
 			WHERE member.run_id = ?`, member).Scan(&budget.Limit, &budget.Used)
 		if err != nil {
 			return modelcall.Budget{}, fmt.Errorf("persistence: read the model call budget: %w", err)

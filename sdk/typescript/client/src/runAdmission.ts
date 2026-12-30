@@ -2,6 +2,7 @@ import type { WireParams } from "@flame/runtime-client/methods";
 import type {
   CommandLookup,
   Receipt,
+  SessionKey,
   Started,
   Delivery,
   Responded,
@@ -13,9 +14,8 @@ import type { RunCommand } from "./mutationJournalEntry";
 type Method = `runs.${RunCommand["operation"]}`;
 
 /** A verified command can outlive the history in which its Run was admitted. */
-export interface RunAdmission {
+export interface RunAdmission extends Readonly<SessionKey> {
   readonly status: "accepted" | "retired";
-  readonly sessionId: string;
   readonly runId: string;
   readonly userItemId?: string;
 }
@@ -54,28 +54,36 @@ export function readRunAdmission(
     return refs[0]?.id;
   };
   const sessionId = ref("Session");
+  const historyId = ref("History");
   const runId = ref("Run");
   const itemId = ref("Item");
-  if (!sessionId || !runId) mismatch("receipt.refs");
+  if (!sessionId || !historyId || !runId) mismatch("receipt.refs");
   if ("target" in params) {
-    if (params.target.kind === "existing" && params.target.sessionId !== sessionId) {
+    if (
+      params.target.kind === "existing" &&
+      (params.target.sessionId !== sessionId || params.target.historyId !== historyId)
+    ) {
       mismatch("receipt.refs");
     }
     if (!itemId) mismatch("receipt.refs");
+  } else if (params.sessionId !== sessionId || params.historyId !== historyId) {
+    mismatch("receipt.refs");
   } else if ("runId" in params) {
-    if (sessionId !== params.sessionId || runId !== params.runId || itemId) {
+    if (runId !== params.runId || itemId) {
       mismatch("receipt.refs");
     }
-  } else if (
-    sessionId !== params.sessionId ||
-    runId !== params.rootRunId ||
-    Boolean(itemId) !== Boolean(params.input?.length)
-  ) {
+  } else if (runId !== params.rootRunId || Boolean(itemId) !== Boolean(params.input?.length)) {
     mismatch("receipt.refs");
   }
   return {
     receipt,
-    admission: { status: retired ? "retired" : "accepted", sessionId, runId, userItemId: itemId },
+    admission: {
+      status: retired ? "retired" : "accepted",
+      sessionId,
+      historyId,
+      runId,
+      userItemId: itemId,
+    },
   };
 }
 
@@ -92,7 +100,7 @@ export function checkRunDelivery(
       value.sessionId !== sessionId ||
       value.runId !== runId ||
       value.userItemId !== itemId ||
-      (params.target.kind === "existing" && value.historyId !== params.target.historyId)
+      value.historyId !== admission.historyId
     ) {
       mismatch("decision.value");
     }

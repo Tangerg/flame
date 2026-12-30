@@ -14,6 +14,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/runtime/internal/domain/session/plan"
+	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/question"
 )
@@ -35,26 +36,23 @@ func (h *handler) admitResponse(ctx context.Context, in protocol.RespondRunReque
 	if len(set.Requests) != len(in.Answers) {
 		return protocol.ErrAnswersIncomplete
 	}
-	seen := make(map[string]bool, len(in.Answers))
-	responses := make([]runs.ResumeResponse, 0, len(in.Answers))
+	responses := make(map[identity.ItemID]runs.ResumeResponse, len(in.Answers))
 	for _, answer := range in.Answers {
-		if seen[answer.RequestID] {
-			return protocol.ErrAnswersIncomplete
-		}
-		seen[answer.RequestID] = true
 		itemID, err := requestItemID(answer.RequestID)
 		if err != nil {
 			return err
+		}
+		if _, duplicate := responses[itemID]; duplicate {
+			return protocol.ErrAnswersIncomplete
 		}
 		request, ok := set.ByItem(itemID)
 		if !ok {
 			return protocol.ErrRequestClosed
 		}
-		response, err := h.answer(ctx, sessions.RequestRow{Set: &set, Request: request}, action, answer)
+		responses[itemID], err = h.answer(ctx, sessions.RequestRow{Set: &set, Request: request}, action, answer)
 		if err != nil {
 			return err
 		}
-		responses = append(responses, response)
 	}
 	err = h.Runs.Resume(ctx, runs.ResumeCommand{SessionID: set.Root.SessionID(), HistoryID: in.HistoryID, SetVersion: set.Root.RequestVersion,
 		RunID: set.Root.ID(), Responses: responses, Acceptance: &intent, Input: input, CallerCapabilities: caller})
@@ -111,10 +109,10 @@ func wireResponseError(err error) error {
 }
 
 func (h *handler) answer(ctx context.Context, row sessions.RequestRow, action protocol.Action, answer protocol.Answer) (runs.ResumeResponse, error) {
-	response := runs.ResumeResponse{ItemID: row.Request.Item.ID()}
 	if row.Request.Approval != nil {
-		return h.approvalAnswer(ctx, row, action, answer, response)
+		return h.approvalAnswer(ctx, row, action, answer)
 	}
+	var response runs.ResumeResponse
 	prompt, ok := row.Request.Item.Question()
 	if !ok {
 		return response, protocol.ErrRequestClosed
@@ -134,7 +132,8 @@ func (h *handler) answer(ctx context.Context, row sessions.RequestRow, action pr
 	return response, nil
 }
 
-func (h *handler) approvalAnswer(ctx context.Context, row sessions.RequestRow, action protocol.Action, answer protocol.Answer, response runs.ResumeResponse) (runs.ResumeResponse, error) {
+func (h *handler) approvalAnswer(ctx context.Context, row sessions.RequestRow, action protocol.Action, answer protocol.Answer) (runs.ResumeResponse, error) {
+	var response runs.ResumeResponse
 	if answer.Decision != protocol.DecisionAllow && answer.Decision != protocol.DecisionDeny {
 		return response, protocol.ErrAnswerInvalid
 	}

@@ -99,7 +99,7 @@ func (p *forkSnapshotProjection) selectItems() {
 func (p *forkSnapshotProjection) copyRuns() error {
 	for _, sourceID := range p.boundary.RunIDs {
 		value := p.runByID[sourceID]
-		lineage, err := p.remapLineage(sourceID, value.Lineage())
+		lineage, err := p.remapLineage(value.Run)
 		if err != nil {
 			return err
 		}
@@ -112,20 +112,18 @@ func (p *forkSnapshotProjection) copyRuns() error {
 	return nil
 }
 
-func (p *forkSnapshotProjection) remapLineage(
-	sourceID identity.RunID,
-	lineage run.Lineage,
-) (run.Lineage, error) {
+func (p *forkSnapshotProjection) remapLineage(source run.Run) (run.Lineage, error) {
+	lineage := source.Lineage()
 	if !lineage.IsChild() {
 		return lineage, nil
 	}
 	spawnedBy, itemFound := p.itemIDs[lineage.SpawnedByItemID()]
 	parentID, parentFound := p.runIDs[lineage.ParentRunID()]
-	rootID, rootFound := p.runIDs[lineage.RootRunID()]
+	rootID, rootFound := p.runIDs[source.RootID()]
 	if !itemFound || !parentFound || !rootFound {
-		return run.Lineage{}, fmt.Errorf("sessions: fork run %q has lineage outside the selected boundary", sourceID)
+		return run.Lineage{}, fmt.Errorf("sessions: fork run %q has lineage outside the selected boundary", source.ID())
 	}
-	return run.NewLineage(spawnedBy, parentID, rootID)
+	return run.NewLineage(p.runIDs[source.ID()], rootID, parentID, spawnedBy)
 }
 
 func (p *forkSnapshotProjection) copyItems() error {

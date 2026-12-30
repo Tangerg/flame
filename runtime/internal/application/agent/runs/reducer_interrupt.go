@@ -77,9 +77,5 @@ func (r *reducer) parkInterrupt(p *parkedMember, request MemberInterruption) err
 	}
 	open.ItemID = item.ID()
 	p.interrupts = append(p.interrupts, open)
-	prompt, err := open.project(item)
-	if err != nil {
-		return err
-	}
-	return prompt.Validate()
+	return open.checkOpen(item)
 }

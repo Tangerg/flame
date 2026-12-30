@@ -180,7 +180,7 @@ type Projection interface {
 }
 
 type ItemProjection interface {
-	Items(ctx context.Context, ids []identity.ItemID) ([]transcript.Item, error)
+	ItemsByID(ctx context.Context, ids []identity.ItemID) (map[identity.ItemID]transcript.Item, error)
 	Item(ctx context.Context, itemID identity.ItemID) (transcript.Item, bool, error)
 }
 
@@ -204,7 +204,8 @@ type MemberBinding struct {
 }
 
 type ExecutionMember struct {
-	MemberBinding
+	run.TreeMember
+	MemberID       string
 	ModelSelection flamemodel.Selection
 	DrainedTools   []DrainedTool
 }
@@ -212,7 +213,6 @@ type ExecutionMember struct {
 type ExecutionContinuation struct {
 	Session           session.Session
 	ExecutorID        string
-	RootRunID         identity.RunID
 	Members           []ExecutionMember
 	Checkpoint        ExecutorCheckpoint
 	Capabilities      run.Capabilities

@@ -119,11 +119,11 @@ func currentSchema() []string {
 		// one park would be two answers. The admission INSERT is the capabilities column's
 		// only writer, which keeps it frozen by construction.
 		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS runs (
-			run_id             TEXT    PRIMARY KEY,
+			run_id             TEXT    PRIMARY KEY NOT NULL,
 			session_id         TEXT    NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
-			spawned_by_item_id TEXT    NOT NULL DEFAULT '',
-			parent_run_id      TEXT    NOT NULL DEFAULT '',
-			root_run_id        TEXT    NOT NULL DEFAULT '',
+			spawned_by_item_id TEXT    CHECK (spawned_by_item_id != ''),
+			parent_run_id      TEXT    CHECK (parent_run_id != '' AND parent_run_id != run_id),
+			root_run_id        TEXT    NOT NULL CHECK (root_run_id != ''),
 			state              TEXT    GENERATED ALWAYS AS (
 				CASE
 					WHEN ending IS NOT NULL THEN '%[3]s'
@@ -150,14 +150,11 @@ func currentSchema() []string {
 			finished_at        INTEGER NOT NULL DEFAULT 0,
 			updated_at         INTEGER NOT NULL,
 			UNIQUE (run_id, session_id),
-			CHECK (
-				(spawned_by_item_id = '' AND parent_run_id = '' AND root_run_id = '') OR
-				(spawned_by_item_id != '' AND parent_run_id != '' AND root_run_id != '' AND
-				 parent_run_id != run_id AND root_run_id != run_id)
-			),
-			CHECK (root_run_id = '' OR goal_incarnation_id = ''),
-			CHECK (root_run_id = '' OR message_mark IS NULL),
-			CHECK (root_run_id = '' OR max_model_calls = 0),
+			CHECK ((parent_run_id IS NULL) = (spawned_by_item_id IS NULL)),
+			CHECK ((parent_run_id IS NULL) = (root_run_id = run_id)),
+			CHECK (parent_run_id IS NULL OR goal_incarnation_id = ''),
+			CHECK (parent_run_id IS NULL OR message_mark IS NULL),
+			CHECK (parent_run_id IS NULL OR max_model_calls = 0),
 			CHECK (ending IS NULL OR active_segment_id = ''),
 			CHECK (ending IS NOT NULL OR imported_usage IS NULL),
 			CHECK (
@@ -207,9 +204,9 @@ func currentSchema() []string {
 		`CREATE INDEX IF NOT EXISTS idx_runs_session_recent_root
 			ON runs(session_id, ` + runCatalogOrder + `) WHERE ` + rootRunPredicate,
 		`CREATE INDEX IF NOT EXISTS idx_runs_root
-			ON runs(root_run_id) WHERE root_run_id != ''`,
+			ON runs(root_run_id)`,
 		`CREATE INDEX IF NOT EXISTS idx_runs_parent
-			ON runs(parent_run_id, spawned_by_item_id) WHERE parent_run_id != ''`,
+			ON runs(parent_run_id, spawned_by_item_id) WHERE parent_run_id IS NOT NULL`,
 		`CREATE UNIQUE INDEX IF NOT EXISTS idx_runs_commit
 			ON runs(commit_id) WHERE commit_id != ''`,
 		// The record of a call outlives the history it belongs to: only the
@@ -686,7 +683,7 @@ func currentSchema() []string {
 		// Every root outcome retires its live execution state. A committed
 		// log can still be needed to reconcile the final publication.
 		`CREATE TRIGGER IF NOT EXISTS retire_root_execution AFTER UPDATE OF ending ON runs
-			WHEN NEW.root_run_id='' AND NEW.ending IS NOT NULL BEGIN
+			WHEN NEW.parent_run_id IS NULL AND NEW.ending IS NOT NULL BEGIN
 				DELETE FROM executor_checkpoints WHERE run_id=NEW.run_id;
 				DELETE FROM interrupts WHERE root_run_id=NEW.run_id;
 				DELETE FROM accepted_continuations WHERE root_run_id=NEW.run_id;
@@ -719,7 +716,7 @@ func currentSchema() []string {
 				(SELECT i.item_id FROM session_inputs i WHERE i.run_id=NEW.run_id AND NOT EXISTS
 				 (SELECT 1 FROM model_calls m WHERE m.id=i.applied_call_id AND m.run_id=i.run_id AND m.response IS NOT NULL));
 		END`,
-		`CREATE TRIGGER IF NOT EXISTS revise_parent_item AFTER INSERT ON runs WHEN NEW.spawned_by_item_id!='' BEGIN
+		`CREATE TRIGGER IF NOT EXISTS revise_parent_item AFTER INSERT ON runs WHEN NEW.spawned_by_item_id IS NOT NULL BEGIN
 			UPDATE history_items SET revision=revision+1 WHERE item_id=NEW.spawned_by_item_id;
 		END`,
 		`CREATE INDEX IF NOT EXISTS idx_session_annotations_item ON session_annotations(item_id)`,

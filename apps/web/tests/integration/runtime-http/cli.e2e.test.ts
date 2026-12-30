@@ -55,11 +55,13 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: CLI", () => {
       try {
         const result = await within(command.done, "completion of the first CLI Run");
         expect(result, result.stderr).toMatchObject({ code: 0 });
-        const { runId, sessionId } = JSON.parse(result.stdout) as {
+        const { runId, sessionId, historyId } = JSON.parse(result.stdout) as {
           runId: string;
           sessionId: string;
+          historyId: string;
         };
         const session = await fixture.client.sessions.get(asSessionId(sessionId));
+        expect(historyId).toBe(session.card.session.historyId);
         expect(
           await realpath(await fixture.workspacePath(session.card.session.workspaceId)),
         ).toEqual(await realpath(expectedWorkspace));
@@ -244,7 +246,15 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: CLI", () => {
         "shared Run completion",
       );
       expect(result).toMatchObject({ code: 0 });
-      expect(result.stdout).toContain(run.id);
+      const snapshots = result.stdout
+        .trim()
+        .split("\n")
+        .map((line) => JSON.parse(line))
+        .filter((event) => event.type === "run.snapshot");
+      expect(snapshots.length).toBeGreaterThan(0);
+      for (const snapshot of snapshots) {
+        expect(snapshot).toMatchObject({ ...sessionKey(run), runId });
+      }
       expect(events).toMatchObject({ status: "finished", outcome: { kind: "completed" } });
       await expect(
         observer.runs.list({ sessionId: asSessionId(session.card.session.id) }),

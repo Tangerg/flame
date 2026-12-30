@@ -136,7 +136,7 @@ func (t *ToolInvocationStore) complete(ctx context.Context, sessionID identity.S
 const (
 	owningRunSQL = `runs.session_id = ? AND runs.run_id = ? AND runs.state = ? AND runs.active_segment_id = ?`
 	// Only a root Run answers the Session's conversation.
-	answeredMessageSQL = `(SELECT max(seq) FROM messages WHERE messages.session_id = runs.session_id AND runs.parent_run_id = '')`
+	answeredMessageSQL = `(SELECT max(seq) FROM messages WHERE messages.session_id = runs.session_id AND runs.parent_run_id IS NULL)`
 )
 
 func (t *ToolInvocationStore) refuse(ctx context.Context, sessionID identity.SessionID, runID identity.RunID, invocation runs.ToolInvocationCommit) error {

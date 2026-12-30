@@ -7,7 +7,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/identity"
@@ -38,6 +37,8 @@ type ItemFilter struct {
 	ResultsOf tool.Identity
 }
 
+const UnlimitedItems = -1
+
 type ItemPosition struct {
 	Ordinal   int64
 	SettledAt int64
@@ -62,6 +63,7 @@ func (r ItemRecord) Final() bool {
 	return r.Status() != transcript.ItemRunning && !r.AwaitingAcknowledgement()
 }
 
+// An ItemConsumer returns false to leave this item for the next window.
 type ItemConsumer func(ItemRecord) (bool, error)
 
 // HistoryPage is what belongs to the items of a page: the complete trees of
@@ -87,9 +89,9 @@ func (c *QueryCoordinator) Item(ctx context.Context, id identity.SessionID, hist
 			SessionID: id, HistoryID: history, AfterRevision: ItemRevisions{itemID: 0},
 			IncludeChildren: true, Order: transcript.NewestFirst,
 		}
-		err := c.transcript.WalkItems(ctx, filter, ItemPosition{}, 1, func(row ItemRecord) (bool, error) {
+		_, err := c.transcript.WalkItems(ctx, filter, ItemPosition{}, 1, func(row ItemRecord) (bool, error) {
 			item, found = row, true
-			return false, nil
+			return true, nil
 		})
 		if err != nil || found {
 			return err
@@ -109,17 +111,6 @@ func (c *QueryCoordinator) Item(ctx context.Context, id identity.SessionID, hist
 	return item, found, err
 }
 
-func (c *QueryCoordinator) checkHistory(ctx context.Context, id identity.SessionID, history string) error {
-	current, err := c.sessions.HistoryID(ctx, id)
-	if err != nil {
-		return err
-	}
-	if current != history {
-		return ErrHistoryChanged
-	}
-	return nil
-}
-
 func (c *QueryCoordinator) History(ctx context.Context, filter ItemFilter, cursor string, limit int, consume ItemConsumer) (HistoryPage, error) {
 	var page HistoryPage
 	err := c.itemScope(ctx, filter, func(ctx context.Context, filter ItemFilter) error {
@@ -135,7 +126,7 @@ func (c *QueryCoordinator) History(ctx context.Context, filter ItemFilter, curso
 			return err
 		}
 		page, err = c.around(ctx, filter, members)
-		page.NextItems = next
+		page.NextItems = next.cursor
 		return err
 	})
 	return page, err
@@ -161,41 +152,35 @@ func (c *QueryCoordinator) around(ctx context.Context, filter ItemFilter, member
 }
 
 func (c *QueryCoordinator) Items(ctx context.Context, filter ItemFilter, cursor string, limit int, consume ItemConsumer) (string, error) {
-	var next string
+	var next itemContinuation
 	err := c.itemScope(ctx, filter, func(ctx context.Context, filter ItemFilter) error {
 		var err error
 		next, err = c.readItems(ctx, filter, cursor, limit, consume)
 		return err
 	})
-	return next, err
+	return next.cursor, err
 }
 
 func (c *QueryCoordinator) itemScope(ctx context.Context, filter ItemFilter, read func(context.Context, ItemFilter) error) error {
 	return c.readSnapshot(ctx, func(ctx context.Context) error {
-		if !filter.SessionID.IsZero() {
-			current, err := c.sessions.HistoryID(ctx, filter.SessionID)
-			if err != nil {
-				return err
-			}
-			if filter.HistoryID != "" && current != filter.HistoryID {
-				return ErrHistoryChanged
-			}
-			filter.HistoryID = current
+		if err := c.bindPageHistory(ctx, filter.SessionID, &filter.HistoryID); err != nil {
+			return err
 		}
 		if !filter.RunID.IsZero() {
-			value, err := c.Run(ctx, filter.RunID)
-			if err != nil {
+			if _, err := c.runInSession(ctx, filter.RunID, filter.SessionID); err != nil {
 				return err
-			}
-			if value.SessionID() != filter.SessionID {
-				return runs.ErrNotFound
 			}
 		}
 		return read(ctx, filter)
 	})
 }
 
-func (c *QueryCoordinator) readItems(ctx context.Context, f ItemFilter, cursor string, limit int, consume ItemConsumer) (string, error) {
+type itemContinuation struct {
+	last   ItemPosition
+	cursor string
+}
+
+func (c *QueryCoordinator) readItems(ctx context.Context, f ItemFilter, cursor string, limit int, consume ItemConsumer) (itemContinuation, error) {
 	namespace := "items.list"
 	kinds := slices.Clone(f.Kinds)
 	slices.Sort(kinds)
@@ -207,7 +192,7 @@ func (c *QueryCoordinator) readItems(ctx context.Context, f ItemFilter, cursor s
 	}
 	key, err := pagination.Decode(cursor, namespace, scope)
 	if err != nil {
-		return "", err
+		return itemContinuation{}, err
 	}
 	// Descending ordinal reads are already bounded by the previous page.
 	bounded := results || f.Order == transcript.OldestFirst
@@ -215,7 +200,7 @@ func (c *QueryCoordinator) readItems(ctx context.Context, f ItemFilter, cursor s
 	if bounded && len(key) > 0 {
 		f.Through, err = strconv.ParseInt(key[len(key)-1], 10, 64)
 		if err != nil || f.Through <= 0 {
-			return "", pagination.ErrInvalidCursor
+			return itemContinuation{}, pagination.ErrInvalidCursor
 		}
 		key = key[:len(key)-1]
 	}
@@ -224,46 +209,24 @@ func (c *QueryCoordinator) readItems(ctx context.Context, f ItemFilter, cursor s
 		case results && len(key) == 2:
 			after.SettledAt, err = strconv.ParseInt(key[0], 10, 64)
 			if err != nil {
-				return "", pagination.ErrInvalidCursor
+				return itemContinuation{}, pagination.ErrInvalidCursor
 			}
 			after.ItemID, err = identity.ParseItem(key[1])
 			if err != nil {
-				return "", pagination.ErrInvalidCursor
+				return itemContinuation{}, pagination.ErrInvalidCursor
 			}
 		case !results && len(key) == 1:
 			after.Ordinal, err = strconv.ParseInt(key[0], 10, 64)
 			if err != nil || after.Ordinal <= 0 {
-				return "", pagination.ErrInvalidCursor
+				return itemContinuation{}, pagination.ErrInvalidCursor
 			}
 		default:
-			return "", pagination.ErrInvalidCursor
+			return itemContinuation{}, pagination.ErrInvalidCursor
 		}
 	}
-	var last ItemPosition
-	count := 0
-	more := false
-	err = c.transcript.WalkItems(ctx, f, after, limit+1, func(row ItemRecord) (bool, error) {
-		if count == limit {
-			more = true
-			return false, nil
-		}
-		accepted, err := consume(row)
-		if err != nil {
-			return false, err
-		}
-		if !accepted {
-			if count == 0 {
-				return false, ErrItemExceedsWindow
-			}
-			more = true
-			return false, nil
-		}
-		count++
-		last = row.Position
-		return true, nil
-	})
-	if err != nil || !more {
-		return "", err
+	last, err := c.transcript.WalkItems(ctx, f, after, limit, consume)
+	if err != nil || last.Ordinal == 0 {
+		return itemContinuation{}, err
 	}
 	key = []string{strconv.FormatInt(last.Ordinal, 10)}
 	if results {
@@ -273,10 +236,11 @@ func (c *QueryCoordinator) readItems(ctx context.Context, f ItemFilter, cursor s
 		if f.Through == 0 {
 			f.Through, err = c.transcript.LastOrdinal(ctx, f.SessionID)
 			if err != nil {
-				return "", err
+				return itemContinuation{}, err
 			}
 		}
 		key = append(key, strconv.FormatInt(f.Through, 10))
 	}
-	return pagination.Encode(namespace, scope, key)
+	cursor, err = pagination.Encode(namespace, scope, key)
+	return itemContinuation{last: last, cursor: cursor}, err
 }

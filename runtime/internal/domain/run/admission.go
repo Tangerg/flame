@@ -16,9 +16,7 @@ var ErrSessionBusy = errors.New("run: session busy")
 type Draft struct {
 	RunID             identity.RunID
 	SessionID         identity.SessionID
-	SpawnedByItemID   identity.ItemID
-	ParentRunID       identity.RunID
-	RootRunID         identity.RunID
+	Lineage           Lineage
 	SegmentID         identity.SegmentID
 	ModelSelection    flamemodel.Selection
 	GoalIncarnationID goalref.IncarnationID
@@ -32,9 +30,6 @@ type Draft struct {
 }
 
 func (d Draft) Validate() error {
-	if err := d.RunID.Validate(); err != nil {
-		return fmt.Errorf("run: %w", err)
-	}
 	if err := d.SessionID.Validate(); err != nil {
 		return fmt.Errorf("run: %w", err)
 	}
@@ -47,8 +42,7 @@ func (d Draft) Validate() error {
 	if err := instant.Validate(d.CreatedAt); err != nil {
 		return fmt.Errorf("run: %w", err)
 	}
-	lineage := d.Lineage()
-	if err := lineage.Validate(d.RunID); err != nil {
+	if err := d.Lineage.Validate(d.RunID); err != nil {
 		return err
 	}
 	if err := d.ModelSelection.ValidateExact(); err != nil {
@@ -60,13 +54,5 @@ func (d Draft) Validate() error {
 	if err := d.Capabilities.Validate(); err != nil {
 		return err
 	}
-	return validateRootOwnership(lineage, d.GoalIncarnationID, d.Capabilities, d.MaxModelCalls)
-}
-
-func (d Draft) Lineage() Lineage {
-	return Lineage{
-		spawnedByItemID: d.SpawnedByItemID,
-		parentRunID:     d.ParentRunID,
-		rootRunID:       d.RootRunID,
-	}
+	return validateRootOwnership(d.Lineage, d.GoalIncarnationID, d.Capabilities, d.MaxModelCalls)
 }

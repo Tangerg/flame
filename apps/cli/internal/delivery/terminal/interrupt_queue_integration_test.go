@@ -188,7 +188,7 @@ func startAnotherApproval(t *testing.T, ctx context.Context, conn Runtime, sourc
 	if err != nil {
 		t.Fatal(err)
 	}
-	follow := runworkflow.Follow{Source: conn, SessionID: other.ID, RootRunID: admitted.RootRunID, Update: func(conversation.SessionUpdate) error { return nil }}
+	follow := runworkflow.Follow{Source: conn, Admission: admitted, Update: func(conversation.SessionUpdate) error { return nil }}
 	if _, err := follow.UntilBoundary(ctx); err != nil {
 		t.Fatal(err)
 	}

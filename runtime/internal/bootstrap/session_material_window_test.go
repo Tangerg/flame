@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"context"
+	json "encoding/json/v2"
 	"fmt"
 	"slices"
 	"strings"
@@ -66,11 +67,27 @@ func TestSessionSnapshotReopensHistoryWithinAnItemWindow(t *testing.T) {
 	if err != nil || len(initialItems.Data) != 1 || initialItems.NextCursor == "" {
 		t.Fatalf("read first user item: %+v, %v", initialItems, err)
 	}
+	encoded, err := json.Marshal(initialItems.Data[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, budget := range []int{len(encoded), len(encoded) - 1} {
+		bounded := history
+		bounded.PageQuery = protocol.PageQuery{}
+		bounded.ItemBytes = new(budget)
+		page, err := client.ListItems(ctx, bounded)
+		if err != nil || len(page.Data) != 1 || page.Data[0].ID != initialItems.Data[0].ID || page.NextCursor == "" {
+			t.Fatalf("read first user item within %d bytes: %+v, %v", budget, page, err)
+		}
+		if deferred := page.Data[0].Body.Type == protocol.BodyDeferred; deferred != (budget < len(encoded)) {
+			t.Fatalf("item of %d bytes in a %d-byte window has body %s", len(encoded), budget, page.Data[0].Body.Type)
+		}
+	}
 	model.holdNext.Store(true)
 	newer, original := start(turns + 1)
 	waitForSignal(t, model.holding, "live model call before snapshot attachment")
 
-	history.PageQuery = protocol.PageQuery{Cursor: initialItems.NextCursor}
+	history.PageQuery = protocol.PageQuery{Cursor: initialItems.NextCursor, Limit: new(turns - 1)}
 	remainingItems, err := client.ListItems(ctx, history)
 	if err != nil || len(remainingItems.Data) != turns-1 || remainingItems.NextCursor != "" {
 		t.Fatalf("earlier history included a later opening: %+v, %v", remainingItems, err)

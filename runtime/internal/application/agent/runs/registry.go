@@ -104,7 +104,7 @@ func (s *Segments) ControlState(value run.Run) ControlState {
 	if value.State().IsTerminal() {
 		return ControlState{}
 	}
-	return s.controlState(value.ID(), value.Lineage().TreeRootID(value.ID()), value.ActiveSegmentID())
+	return s.controlState(value.ID(), value.RootID(), value.ActiveSegmentID())
 }
 
 func (s *Segments) RootControlState(root ActiveRoot) ControlState {

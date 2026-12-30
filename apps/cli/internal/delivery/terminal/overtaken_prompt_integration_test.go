@@ -96,7 +96,7 @@ func testOvertakenPrompt(t *testing.T, refuseAt protocol.RunStatus) {
 		if len(view.Items.Runs) > 1 {
 			break
 		}
-		run, ok := view.RunByID(admitted.RootRunID)
+		run, ok := view.RunByID(admitted.RunID)
 		if released || !ok || run.Status != refuseAt {
 			continue
 		}

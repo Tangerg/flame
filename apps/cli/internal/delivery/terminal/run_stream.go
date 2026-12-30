@@ -76,9 +76,9 @@ func (r *runs) startPreparedRun(prompt authoring.PromptID, prepared preparedStar
 	if err != nil {
 		return err
 	}
-	if !r.tasks.session(startRunOperation, func(ctx context.Context) (runworkflow.Admission, error) {
+	if !r.tasks.session(startRunOperation, func(ctx context.Context) (protocol.RunAdmission, error) {
 		return runworkflow.Start(ctx, r.runtime, start)
-	}, func(admitted runworkflow.Admission, err error) {
+	}, func(admitted protocol.RunAdmission, err error) {
 		switch {
 		case errors.Is(err, mutation.ErrOutcomeUnknown):
 			r.fail(err)
@@ -88,10 +88,10 @@ func (r *runs) startPreparedRun(prompt authoring.PromptID, prepared preparedStar
 				// The competing turn may have finished before this refusal arrived.
 				r.drainQueue()
 			}
-		case admitted.Retired:
+		case admitted.Retired || admitted.SessionKey != r.session.Info.Key():
 			r.fail(r.forgetStart(prompt))
 		default:
-			r.execution.opening = &openingReceipt{RunID: admitted.RootRunID, Prompt: prompt}
+			r.execution.opening = &openingReceipt{RunID: admitted.RunID, Prompt: prompt}
 			if r.closeStart(prompt) && !r.session.busy() {
 				// The watch may have already delivered the final outcome.
 				r.drainQueue()

@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
-	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
@@ -67,10 +66,7 @@ func (h *handler) admitSteer(ctx context.Context, in protocol.SteerRunRequest, i
 	if err != nil {
 		return err
 	}
-	current, err := h.Queries.RunDetail(ctx, runID, sessionID, in.HistoryID)
-	if errors.Is(err, sessions.ErrHistoryChanged) {
-		return protocol.ErrHistoryChanged
-	}
+	current, err := h.Queries.Run(ctx, runID, sessionID, in.HistoryID)
 	if err != nil {
 		return wireRunAccessError(err)
 	}
@@ -78,10 +74,10 @@ func (h *handler) admitSteer(ctx context.Context, in protocol.SteerRunRequest, i
 		return protocol.ErrInvalidParams
 	}
 	segment := current.ActiveSegmentID()
-	if err := runs.RequireRunningSegment(current.Run, segment); err != nil {
+	if err := runs.RequireRunningSegment(current, segment); err != nil {
 		return wireSteerError(err)
 	}
-	control := h.RunStreams.ControlState(current.Run)
+	control := h.RunStreams.ControlState(current)
 	if control.Stopping {
 		return protocol.ErrRunStopping
 	}

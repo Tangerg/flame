@@ -100,6 +100,8 @@ register them with `Setup.Cleanup`. The runner can terminate the process
 as soon as the activation acknowledges shutdown, before `Serve` returns.
 If registration fails, `Cleanup` releases the resource immediately.
 
+Both `Prepare` and `Activate` must return within Runtime's
+[backend startup deadline](../../../runtime/README.md#backend-startup).
 `Activate` starts owned background work only after the unit is served.
 `Setup.Background` attributes that work to the installation and is
 admitted only for a backend that declares a background contribution.

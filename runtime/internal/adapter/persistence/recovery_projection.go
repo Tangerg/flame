@@ -33,6 +33,6 @@ func (s *RecoveryStore) ListRecoveryCandidates(ctx context.Context) ([]runs.Reco
 }
 
 func (s *RecoveryStore) RecoveryTree(ctx context.Context, rootID identity.RunID) ([]run.Run, error) {
-	const target = `SELECT run_id AS tree_root_id FROM runs WHERE run_id = ? AND ` + activeRootRunPredicate + unacceptedRoot
+	const target = `SELECT root_run_id FROM runs WHERE run_id = ? AND ` + activeRootRunPredicate + unacceptedRoot
 	return s.runs.readTree(ctx, rootID, target, allowMissingPendingSet)
 }

@@ -2,6 +2,7 @@ package sessions
 
 import (
 	"context"
+	"fmt"
 	"maps"
 	"slices"
 
@@ -52,9 +53,6 @@ func (i Info) OpeningBasis() (runs.OpeningBasis, error) {
 		Project: value.Project(), ProjectRevision: i.Project.Revision(), Isolated: value.Isolated(), DefaultsVersion: value.Defaults().Version,
 	}, nil
 }
-
-// unlimited is the limit of a walk that ends with its filter.
-const unlimited = -1
 
 // A reader needs the last ordinal and only the revisions that can still
 // change. The previous active tree may have finished between two reads.
@@ -139,29 +137,27 @@ func (r *viewRead) collect(ctx context.Context) error {
 	}
 	r.view.HistoryPage, err = r.coordinator.around(ctx, history, r.members)
 	r.view.NextItems = next
-	if err != nil || info.ActiveRoot == nil {
+	if err != nil || info.ActiveRoot == nil || info.ActiveRoot.State() != run.Waiting {
 		return err
 	}
 	return r.readRequests(ctx)
 }
 
 func (r *viewRead) open(ctx context.Context, history ItemFilter) (string, error) {
-	var oldest ItemPosition
 	next, err := r.coordinator.readItems(ctx, history, "", r.request.Limit, func(row ItemRecord) (bool, error) {
 		accepted, err := r.request.Consume(row)
 		if accepted {
 			r.show(row)
-			oldest = row.Position
 		}
 		return accepted, err
 	})
-	if err != nil || next == "" {
+	if err != nil || next.cursor == "" {
 		return "", err
 	}
 	info := r.view.Info
 	if info.ActiveRoot != nil {
 		history.Active = true
-		if err := r.include(ctx, history, oldest); err != nil {
+		if err := r.include(ctx, history, next.last); err != nil {
 			return "", err
 		}
 	}
@@ -171,7 +167,7 @@ func (r *viewRead) open(ctx context.Context, history ItemFilter) (string, error)
 			unresolved[id] = 0
 		}
 	}
-	return next, r.includeKnown(ctx, unresolved)
+	return next.cursor, r.includeKnown(ctx, unresolved)
 }
 
 func (r *viewRead) follow(ctx context.Context, history ItemFilter, since ViewPosition) error {
@@ -190,11 +186,26 @@ func (r *viewRead) follow(ctx context.Context, history ItemFilter, since ViewPos
 func (r *viewRead) readRequests(ctx context.Context) error {
 	root := r.view.Info.ActiveRoot.ID
 	active := slices.IndexFunc(r.view.Runs, func(record RunRecord) bool { return record.ID() == root })
-	set, err := r.coordinator.requestSet(ctx, r.view.Runs[active])
-	r.view.Requests = set
+	if active < 0 {
+		return fmt.Errorf("sessions: missing active run %q", root)
+	}
+	record := r.view.Runs[active]
+	pending, found, err := r.coordinator.interrupts.Get(ctx, root)
 	if err != nil {
 		return err
 	}
+	if !found || len(pending.Interrupts) != record.RequiredCount {
+		return fmt.Errorf("sessions: waiting run %q lacks a complete request set", root)
+	}
+	sets, err := r.coordinator.requestSets(ctx, []RequestSource{{
+		Root: record.Run, HistoryID: record.HistoryID,
+		WorkspaceID: r.view.Info.Session.Workspace().ID(), Pending: &pending,
+	}})
+	if err != nil {
+		return err
+	}
+	set := sets[root]
+	r.view.Requests = *set
 	asked := make(ItemRevisions, len(set.Requests))
 	for _, request := range set.Requests {
 		if id := request.Item.ID(); r.view.Position.unsettled[id] == 0 {
@@ -205,10 +216,11 @@ func (r *viewRead) readRequests(ctx context.Context) error {
 }
 
 func (r *viewRead) include(ctx context.Context, filter ItemFilter, before ItemPosition) error {
-	return r.coordinator.transcript.WalkItems(ctx, filter, before, unlimited, func(row ItemRecord) (bool, error) {
+	_, err := r.coordinator.transcript.WalkItems(ctx, filter, before, UnlimitedItems, func(row ItemRecord) (bool, error) {
 		r.show(row)
 		return true, r.request.Include(row)
 	})
+	return err
 }
 
 func (r *viewRead) includeKnown(ctx context.Context, revisions ItemRevisions) error {

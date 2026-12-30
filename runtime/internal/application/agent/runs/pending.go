@@ -84,15 +84,6 @@ func (p Pending) Root() Continuation {
 	return p.Continuations[len(p.Continuations)-1]
 }
 
-func (p Pending) continuationForRun(runID identity.RunID) (Continuation, bool) {
-	for _, continuation := range p.Continuations {
-		if continuation.RunID == runID {
-			return continuation, true
-		}
-	}
-	return Continuation{}, false
-}
-
 func (p Pending) Clone() Pending {
 	p.Interrupts = slices.Clone(p.Interrupts)
 	for index := range p.Interrupts {
@@ -120,7 +111,7 @@ func (p Pending) requireRoot(expectedRootRunID identity.RunID) error {
 	return nil
 }
 
-func (p Pending) validatedMembers() (map[string]Continuation, error) {
+func (p Pending) validatedMembers() (map[string]identity.RunID, error) {
 	if err := instant.Validate(p.CreatedAt); err != nil {
 		return nil, fmt.Errorf("pending creation time: %w", err)
 	}
@@ -136,7 +127,7 @@ func (p Pending) validatedMembers() (map[string]Continuation, error) {
 		return nil, errors.New("pending set has no continuations")
 	}
 
-	members := make(map[string]Continuation, len(p.Continuations))
+	members := make(map[string]identity.RunID, len(p.Continuations))
 	runIDs := make(map[identity.RunID]struct{}, len(p.Continuations))
 	items := make(map[identity.ItemID]struct{}, len(p.Interrupts))
 	toolCalls := make(map[memberToolCallIdentity]struct{})
@@ -150,7 +141,7 @@ func (p Pending) validatedMembers() (map[string]Continuation, error) {
 		if _, duplicate := runIDs[member.RunID]; duplicate {
 			return nil, fmt.Errorf("pending set repeats run %q", member.RunID)
 		}
-		members[member.MemberID] = member
+		members[member.MemberID] = member.RunID
 		runIDs[member.RunID] = struct{}{}
 		for _, drained := range member.DrainedTools {
 			if _, duplicate := items[drained.ItemID]; duplicate {
@@ -246,13 +237,4 @@ func (d DrainedTool) validate() error {
 		return err
 	}
 	return ValidateInvocation(d.CallID)
-}
-
-func continuationForMember(continuations []Continuation, memberID string) (Continuation, bool) {
-	for _, continuation := range continuations {
-		if continuation.MemberID == memberID {
-			return continuation, true
-		}
-	}
-	return Continuation{}, false
 }

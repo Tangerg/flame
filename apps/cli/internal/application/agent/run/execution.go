@@ -20,14 +20,9 @@ var ErrViewDetached = errors.New("run observer detached")
 const cancellationTimeout = 5 * time.Second
 
 type Renderer interface {
-	Begin(Admission, authoring.RunOptions) error
+	Begin(protocol.RunAdmission, authoring.RunOptions) error
 	Update(conversation.SessionUpdate) error
 	Close() error
-}
-
-type SessionReader interface {
-	GetSession(context.Context, string) (conversation.View, error)
-	ReadSessionTranscript(context.Context, string) (conversation.View, error)
 }
 
 type Lifecycle interface {
@@ -40,7 +35,6 @@ type Lifecycle interface {
 type Runtime interface {
 	Lifecycle
 	Journal() (*journal.Journal, error)
-	SessionReader
 }
 
 type Invocation struct {
@@ -54,12 +48,12 @@ type Invocation struct {
 
 // Each one-shot invocation expresses a new intent. Retain its identity for
 // inspection after exit without copying the prompt or interactive answers.
-func (i Invocation) once(ctx context.Context, method string, delivery mutation.Delivery[Admission]) (Admission, error) {
+func (i Invocation) once(ctx context.Context, method string, delivery mutation.Delivery[protocol.RunAdmission]) (protocol.RunAdmission, error) {
 	commands, err := i.Runtime.Journal()
 	if err != nil {
-		return Admission{}, err
+		return protocol.RunAdmission{}, err
 	}
-	return commands.Reserve(journal.Write{Method: method}, func(command mutation.Command) (Admission, error) {
+	return commands.Reserve(journal.Write{Method: method}, func(command mutation.Command) (protocol.RunAdmission, error) {
 		return begin(ctx, delivery, command)
 	})
 }
@@ -106,7 +100,7 @@ func Execute(ctx context.Context, invocation Invocation) (runErr error) {
 	}
 	opened, err := invocation.once(observationCtx, "runs.start", invocation.Runtime.StartRun(request))
 	if err == nil && opened.Retired {
-		err = fmt.Errorf("%w: run %s has been removed", conversation.ErrNotFound, opened.RootRunID)
+		err = fmt.Errorf("%w: run %s has been removed", conversation.ErrNotFound, opened.RunID)
 	}
 	if err != nil {
 		if ctx.Err() != nil && !errors.Is(context.Cause(ctx), ErrViewDetached) && errors.Is(err, mutation.ErrOutcomeUnknown) {
@@ -114,19 +108,19 @@ func Execute(ctx context.Context, invocation Invocation) (runErr error) {
 		}
 		return err
 	}
-	watcher := watchCancellation(ctx, invocation, opened.SessionID, opened.RootRunID)
+	watcher := watchCancellation(ctx, invocation.Runtime, opened)
 	defer func() { runErr = errors.Join(runErr, watcher.Finish()) }()
 	if beginErr := invocation.Renderer.Begin(opened, invocation.Options); beginErr != nil {
 		return beginErr
 	}
 
-	follow := Follow{Source: invocation.Runtime, SessionID: opened.SessionID, RootRunID: opened.RootRunID, Update: invocation.Renderer.Update}
+	follow := Follow{Source: invocation.Runtime, Admission: opened, Update: invocation.Renderer.Update}
 	for {
 		snapshot, err := follow.UntilBoundary(observationCtx)
 		if err != nil {
 			return err
 		}
-		root, ok := snapshot.RunByID(opened.RootRunID)
+		root, ok := snapshot.RunByID(opened.RunID)
 		if !ok {
 			return conversation.ErrNotFound
 		}
@@ -157,11 +151,7 @@ type cancellationWatcher struct {
 	result chan error
 }
 
-func watchCancellation(
-	ctx context.Context,
-	invocation Invocation,
-	sessionID, runID string,
-) *cancellationWatcher {
+func watchCancellation(ctx context.Context, runtime Lifecycle, opened protocol.RunAdmission) *cancellationWatcher {
 	watcher := &cancellationWatcher{exit: make(chan struct{}), result: make(chan error, 1)}
 	go func() {
 		select {
@@ -172,8 +162,13 @@ func watchCancellation(
 			watcher.result <- nil
 			return
 		}
-		if err := cancelRequestedRun(ctx, invocation, sessionID, runID); err != nil {
-			watcher.result <- &CancellationError{cause: err}
+		cancelCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cancellationTimeout)
+		defer cancel()
+		_, err := runtime.CancelRun(cancelCtx, protocol.CancelRunRequest{
+			SessionKey: opened.SessionKey, RunID: opened.RunID, Reason: "CLI execution canceled",
+		})
+		if err != nil {
+			watcher.result <- &CancellationError{cause: fmt.Errorf("cancel requested run %s: %w", opened.RunID, err)}
 			return
 		}
 		watcher.result <- nil
@@ -191,24 +186,6 @@ type CancellationError struct{ cause error }
 func (c *CancellationError) Error() string { return c.cause.Error() }
 
 func (c *CancellationError) Unwrap() error { return c.cause }
-
-func cancelRequestedRun(
-	ctx context.Context,
-	invocation Invocation,
-	sessionID, runID string,
-) error {
-	cancelCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cancellationTimeout)
-	defer cancel()
-	snapshot, err := invocation.Runtime.GetSession(cancelCtx, sessionID)
-	if err != nil {
-		return err
-	}
-	_, err = invocation.Runtime.CancelRun(cancelCtx, snapshot.CancelRequest(runID, "CLI execution canceled"))
-	if err != nil {
-		return fmt.Errorf("cancel requested run %s: %w", runID, err)
-	}
-	return nil
-}
 
 type OutcomeError struct{ Outcome conversation.Outcome }
 
