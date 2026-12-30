@@ -7,7 +7,7 @@ import type { AgentSessionActions } from "@/features/agent/application/session/s
 import type { AgentStoreOwner } from "./agentStore";
 import { t } from "@/lib/i18n/index";
 import type { RuntimeRunOpenings, SentOpening } from "./runtimeRunOpenings";
-import { HISTORY_PAGE, readEarlierTurns, readShownTurns } from "./sessionHistory";
+import { readEarlierTurns, readShownTurns } from "./sessionHistory";
 import {
   applySessionChange,
   isErrorType,
@@ -172,9 +172,13 @@ export function bindAgentSession(
     };
     signal.addEventListener("abort", () => clearTimeout(pending), { once: true });
     try {
-      const watch = await client().sessions.watch({ sessionId, itemLimit: HISTORY_PAGE }, signal);
+      const runtime = client();
+      const watch = await runtime.sessions.watch(
+        { sessionId, itemLimit: runtime.maximumPageSize },
+        signal,
+      );
       const shown = store().sessions[sessionId]?.view;
-      const opening = await readShownTurns(client(), watch.result, shown, signal);
+      const opening = await readShownTurns(runtime, watch.result, shown, signal);
       if (signal.aborted) return false;
       observed = opening;
       const initial = project();
@@ -369,13 +373,13 @@ export function bindAgentSession(
     const loadEarlier: AgentSessionActions["loadEarlier"] = async (reading) => {
       const cursor = observed?.items.next;
       if (signal.aborted || !observed || !cursor) return;
-      const read = await readEarlierTurns(
+      const pages = await readEarlierTurns(
         client(),
         observed,
         reading ? AbortSignal.any([signal, reading]) : signal,
       );
       if (signal.aborted || observed.items.next !== cursor) return;
-      observed = withEarlierHistory(observed, read.items);
+      observed = withEarlierHistory(observed, ...pages);
       await project();
     };
     signal.addEventListener("abort", () => runOpening.retire(), { once: true });

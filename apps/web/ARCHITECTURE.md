@@ -76,8 +76,11 @@ permissions. Keep IPC, launch credentials and local paths behind the host.
 3. A Session change can arrive before the admission. The
    [Session binding](src/features/agent/adapters/agentSessionBinding.ts) holds
    the one view of a mounted Session. `sessions.watch` and earlier history
-   pages extend it, and the page is drawn from it without another read. Only
-   referenced content is fetched, once for each record. Commit metadata,
+   pages extend it, and the page is drawn from it without another read. A watch
+   can carry the preceding Run without any of its messages. Follow the Item
+   cursor through the last turn and any earlier turns already shown, then
+   merge the pages with the live view. Only referenced content is fetched,
+   once for each record. Commit metadata,
    details and action conditions together. A retired receipt never authorizes
    attachment to a reused Run ID. Bind forks to the history and version on the
    selected Session. Confirm the displayed preview. Rollback keeps the original

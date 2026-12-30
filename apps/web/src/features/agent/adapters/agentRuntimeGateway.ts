@@ -27,7 +27,7 @@ import type { AgentCommands } from "@/features/agent/application/agentCommandOwn
 import { readRuntimeSessionSummary, runtimeSessionSummary } from "./runtimeSessionSummary";
 
 import { RuntimeRunOpenings } from "./runtimeRunOpenings";
-import { HISTORY_PAGE, readShownTurns } from "./sessionHistory";
+import { readShownTurns } from "./sessionHistory";
 export class RuntimeAgentGateway implements AgentRuntimeGateway {
   constructor(
     private readonly runtimeClient: () => FlameClient,
@@ -133,7 +133,10 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
         baseline ??
         (await readShownTurns(
           client,
-          await client.sessions.snapshot({ sessionId: sid, itemLimit: HISTORY_PAGE }, signal),
+          await client.sessions.snapshot(
+            { sessionId: sid, itemLimit: client.maximumPageSize },
+            signal,
+          ),
           shown,
           signal,
         ));

@@ -2,64 +2,73 @@ import { type FlameClient, type SessionView, withEarlierHistory } from "@flame/r
 import type { ItemPage } from "@flame/runtime-client/wire";
 import type { AgentSessionView } from "@/features/agent/public/sessionView";
 
-/** The most that the Runtime gives at once. Its bytes bound a page as well. */
-export const HISTORY_PAGE = 500;
+function rootOf(page: ItemPage, runId: string) {
+  const run = page.runs.find(({ id }) => id === runId);
+  if (!run) throw new Error("missing Run for history Item");
+  return run.rootRunId;
+}
 
-/** The turns that were read whole. A page may end inside one, which waits for the rest of it. */
-export function wholeTurns(page: ItemPage): ItemPage {
+function partialTurn(page: ItemPage) {
   const oldest = page.next && page.items.at(-1);
-  if (!oldest) return page;
-  const root = page.runs.find(({ id }) => id === oldest.runId)?.rootRunId;
+  if (oldest) return rootOf(page, oldest.runId);
+}
+
+/** A turn cut by the page boundary stays together with its children and undelivered inputs. */
+export function wholeTurns(page: ItemPage): ItemPage {
+  const root = partialTurn(page);
+  if (!root) return page;
   const cut = new Set(page.runs.filter((run) => run.rootRunId === root).map(({ id }) => id));
   return {
     ...page,
     items: page.items.filter(({ runId }) => !cut.has(runId)),
-    runs: page.runs.filter(({ id }) => !cut.has(id)),
+    runs: page.runs.filter(({ rootRunId }) => rootRunId !== root),
+    inputs: page.inputs.filter(({ delivery }) => delivery.rootRunId !== root),
   };
 }
 
-const firstItem = ({ items }: SessionView) => wholeTurns(items).items.at(-1)?.id;
-
-/** The view with at least one more whole turn before it. */
+/** Read through the turn at the edge, or an older turn the reader had in view. */
 export async function readEarlierTurns(
   client: FlameClient,
   view: SessionView,
   signal?: AbortSignal,
-): Promise<SessionView> {
+  through = view.items.items.at(-1)?.runId,
+): Promise<ItemPage[]> {
+  const cursor = view.items.next;
+  if (!cursor || !through) return [];
+  // A snapshot carries the last settled Run even when the active turn fills
+  // the entire window. Only transcript Items establish how far we have read.
+  let root: string | undefined;
+  const complete = (page: ItemPage) => {
+    if (!root) {
+      if (!page.items.some(({ runId }) => runId === through)) return false;
+      root = rootOf(page, through);
+    }
+    return partialTurn(page) !== root;
+  };
+  if (complete(view.items)) return [];
+
   const { id: sessionId, historyId } = view.info.card.session;
-  const first = firstItem(view);
-  let read = view;
-  while (read.items.next && firstItem(read) === first) {
-    const cursor = read.items.next;
-    const page = await client.items.list(
-      { sessionId, historyId, order: "desc", cursor, limit: HISTORY_PAGE },
-      signal,
-    );
-    if (page.next === cursor) throw new Error("session history page repeated its cursor");
-    read = withEarlierHistory(read, page);
+  const pages = client.items.list(
+    { sessionId, historyId, cursor, limit: client.maximumPageSize },
+    signal,
+  );
+  const earlier: ItemPage[] = [];
+  for await (const page of pages.pages()) {
+    earlier.push(page);
+    if (complete(page)) break;
   }
-  return read;
+  return earlier;
 }
 
-/**
- * The view with its last turn whole, however long that is, and with every turn that was
- * shown of this history before. A reader may be at any of them.
- */
+/** Reopen the last turn whole, together with every turn already shown of this history. */
 export async function readShownTurns(
   client: FlameClient,
   view: SessionView,
   shown: AgentSessionView | undefined,
   signal?: AbortSignal,
 ): Promise<SessionView> {
-  const isSame = shown?.session?.historyId === view.info.card.session.historyId;
-  const [oldest] = isSame ? shown.runsById.keys() : [];
-  const reaches = ({ items }: SessionView) => {
-    const { runs } = wholeTurns(items);
-    return oldest ? runs.some(({ id }) => id === oldest) : runs.length > 0;
-  };
-  let read = view;
-  while (read.items.next && !reaches(read)) {
-    read = await readEarlierTurns(client, read, signal);
-  }
-  return read;
+  const same = shown?.session?.historyId === view.info.card.session.historyId;
+  const oldest = same ? shown.messages.find(({ runId }) => runId !== null) : undefined;
+  const through = oldest?.runId ?? view.items.items[0]?.runId;
+  return withEarlierHistory(view, ...(await readEarlierTurns(client, view, signal, through)));
 }
