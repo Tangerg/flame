@@ -48,6 +48,8 @@ and Wails failures against that projection. Rejections carry a local `code` and
   alive while the document closes its Frame Realm. Only the latest native
   request can resume that action. Leaving with an unconfirmed exit does
   not release the Runtime's protection of the original plugin installation.
+- Typed punctuation reaches the page as typed. The system setting for smart
+  punctuation would turn `--flag` into `—flag`.
 - Notification requests prompt only for an undecided OS setting. Desktop
   reads the setting again after the request. Sending requires a current grant.
 - The latest installed-view link waits for workbench navigation. Connect to

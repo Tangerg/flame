@@ -19,6 +19,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	keepTypedPunctuation()
 	var app *application.App
 	holdExit := func(resume func()) bool {
 		request, held := host.windowExit.hold(resume)
