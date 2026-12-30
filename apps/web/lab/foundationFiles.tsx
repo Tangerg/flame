@@ -7,9 +7,11 @@ import {
   type FileMatch,
   FileMatches,
   FilePath,
+  FileReference,
   FileResult,
   FormField,
   Input,
+  Prose,
   ReaderDialog,
   RecordButton,
   RecordGroup,
@@ -80,6 +82,24 @@ export function FilePathExample({ locale, variant, observe }: LabExampleProps) {
       </FormField>
       <FilePath path={path} variant={variant === views.wrapped.id ? "wrap" : "inspect"} />
     </div>
+  );
+}
+
+export function FileReferenceExample({ locale, observe }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const [keys, type] = [paths[8]!, paths[7]!];
+  return (
+    <Prose scale="message" han={locale === "zh-CN"}>
+      <p>
+        {copy.referenceKeys}
+        <FileReference path={keys} label={keys} onOpen={() => observe("open", keys.length)} />
+        {copy.referenceSizes}
+        <FileReference path={type} onOpen={() => observe("open", type.length)}>
+          {copy.referencePage}
+        </FileReference>
+        {copy.referenceEnd}
+      </p>
+    </Prose>
   );
 }
 
@@ -282,8 +302,9 @@ export function SuggestionPopupExample({ locale, variant, observe }: LabExampleP
           setOpen(true);
         }}
         onFocus={() => setOpen(true)}
-        onBlur={(event) => {
-          if (!event.relatedTarget?.closest('[data-slot="suggestion-popup"]')) setOpen(false);
+        onBlur={({ currentTarget, relatedTarget }) => {
+          const popup = document.getElementById(currentTarget.getAttribute("aria-controls") ?? "");
+          if (!popup?.contains(relatedTarget)) setOpen(false);
         }}
         onKeyDown={(event) => {
           if (isImeKey(event.nativeEvent)) return;

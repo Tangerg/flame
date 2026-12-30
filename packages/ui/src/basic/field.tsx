@@ -5,13 +5,14 @@ import {
   type ComponentPropsWithRef,
   type ReactElement,
 } from "react";
+import { FORM_FIELD } from "./form-attempt";
 
 const InField = createContext(false);
 
 function FieldRoot(props: ComponentPropsWithRef<typeof BaseField.Root>) {
   return (
     <InField value>
-      <BaseField.Root data-slot="form-field" {...props} />
+      <BaseField.Root {...FORM_FIELD} {...props} />
     </InField>
   );
 }

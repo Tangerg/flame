@@ -12,7 +12,11 @@ import { clsx } from "clsx";
 import { CARD_SURFACE } from "../control-surface";
 import { controlStyles } from "../control.styles";
 import { Field } from "../basic/field";
-import { refusedControl, submitFromAnywhere } from "../form-attempt";
+import {
+  FORM_FIELD,
+  refusedControl,
+  submitFromAnywhere,
+} from "../basic/form-attempt";
 import { Metadata } from "../basic/metadata";
 import { useSharedRef } from "../shared-ref";
 import { SurfaceContext } from "../surface-context";
@@ -701,7 +705,7 @@ function useGroupMessages(
       "aria-describedby":
         [descriptionId, message && messageId].filter(Boolean).join(" ") ||
         undefined,
-      "data-slot": "form-field",
+      ...FORM_FIELD,
       "data-invalid": invalid ? "" : undefined,
     },
     label: { id: labelId },

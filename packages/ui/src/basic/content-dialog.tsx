@@ -1,5 +1,5 @@
 import { useRef, type ReactElement, type ReactNode } from "react";
-import { firstEditableControl, FORM_FIELD_CONTROL } from "../form-attempt";
+import { firstEditableControl, FORM_FIELD_CONTROL } from "./form-attempt";
 import { Modal, type ModalContainerProps } from "./modal";
 
 export type ContentDialogProps = {

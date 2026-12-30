@@ -14,9 +14,11 @@ import { Waiting } from "@/ui/deferred";
 import {
   Button,
   EmptyState,
+  focusBar,
   handoffFocus,
   PanelStandIn,
   useContentVisible,
+  panelViewport,
   useFieldVisibility,
   useScrollReach,
   SkeletonList,
@@ -35,7 +37,7 @@ import {
   restoreWorkspaceViewFocus,
   workspaceViewAttribute,
 } from "@/features/workspace/public/viewReloadFocus";
-import { edge, layout } from "@flame/ui/tokens.stylex";
+import { layout } from "@flame/ui/tokens.stylex";
 interface Props {
   viewId: string;
   component?: ComponentType;
@@ -48,24 +50,6 @@ interface Props {
 }
 
 const styles = stylex.create({
-  viewport: {
-    display: "flex",
-    flex: 1,
-    flexDirection: "column",
-    minWidth: 0,
-    minHeight: 0,
-    overflowY: "auto",
-    overscrollBehavior: "contain",
-  },
-  insetFocusEdge: {
-    // Clip scrolling content before the reserved inset focus perimeter.
-    borderWidth: {
-      default: edge.focusInset,
-      ":has(> * > [data-edge-to-edge])": 0,
-    },
-    borderStyle: "solid",
-    borderColor: "transparent",
-  },
   actions: { display: "flex", flexWrap: "wrap", gap: layout.contentGap },
 });
 
@@ -219,7 +203,7 @@ export function WorkspaceViewBody({
       data-focus-inset=""
       data-slot="workspace-view-body"
       {...{ [workspaceViewAttribute]: viewId }}
-      {...stylex.props(styles.viewport, insetFocusEdge && styles.insetFocusEdge)}
+      {...stylex.props(focusBar.pane, panelViewport.scroller, insetFocusEdge && panelViewport.edge)}
     >
       {Body ? (
         <PluginBoundary plugin={`workspace:${viewId}`} label={title}>

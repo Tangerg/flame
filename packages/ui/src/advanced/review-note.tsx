@@ -10,7 +10,7 @@ import {
 import { Button } from "../basic/button";
 import { ButtonPrimitive } from "../basic/button-primitive";
 import { Icon } from "../basic/font-scale";
-import { bequeathFocus } from "../focus";
+import { bequeathFocus } from "../basic/record-focus";
 import { isImeKey } from "../keyboard";
 import { TextArea } from "../basic/text-field";
 import {

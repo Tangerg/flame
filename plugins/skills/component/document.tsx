@@ -74,7 +74,7 @@ function SkillText({
               <code>{instructions}</code>
             </RecordBody>
           ) : (
-            <Markdown>{instructions}</Markdown>
+            <Markdown scale="page">{instructions}</Markdown>
           )}
         </div>
       </PanelSection>

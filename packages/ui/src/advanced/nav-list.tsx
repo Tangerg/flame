@@ -10,7 +10,7 @@ import {
 import { availableFocusTarget, useFocusExit } from "../focus";
 import { NavRow, type NavRowProps } from "../basic/nav-row";
 import { themeTransition } from "../theme-motion";
-import { color, surface } from "../tokens.stylex";
+import { color, room, surface } from "../tokens.stylex";
 import { vocab } from "../vocabulary";
 
 const MENU_OPEN =
@@ -20,8 +20,8 @@ const styles = stylex.create({
   item: {
     minWidth: 0,
     userSelect: "none",
-    "--row-ink": { default: null, [MENU_OPEN]: color.foreground },
-    "--row-fill": { default: null, [MENU_OPEN]: surface.navHover },
+    [room.rowInk]: { default: null, [MENU_OPEN]: color.foreground },
+    [room.rowFill]: { default: null, [MENU_OPEN]: surface.navHover },
   },
 });
 

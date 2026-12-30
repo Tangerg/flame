@@ -2,7 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { useRef } from "react";
 import { Button } from "../basic/button";
 import { Checkbox } from "../basic/checkbox";
-import { bequeathFocus } from "../focus";
+import { bequeathFocus } from "../basic/record-focus";
 import { pageRanges } from "./page-links";
 import { PageOverview } from "./page-overview";
 import { PageStepper } from "./page-stepper";

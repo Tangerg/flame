@@ -93,10 +93,10 @@ export function MarkdownNotice({ active, onFocusExit }: { active: boolean; onFoc
   );
 }
 
-function PlainMarkdown({ text, pending }: ComponentProps<typeof MarkdownRenderer>) {
+function PlainMarkdown({ text, scale, pending }: ComponentProps<typeof MarkdownRenderer>) {
   useVisibleTextMaterial(!pending);
   return (
-    <MarkdownProse text={text} pending={pending}>
+    <MarkdownProse text={text} scale={scale} pending={pending}>
       <p {...stylex.props(styles.literal)}>{text}</p>
     </MarkdownProse>
   );

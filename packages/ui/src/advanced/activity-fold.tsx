@@ -15,6 +15,7 @@ import { ButtonPrimitive } from "../basic/button-primitive";
 import { ContentVisibility } from "../content-visibility";
 import { controlStyles } from "../control.styles";
 import { Icon } from "../basic/font-scale";
+import { closestReadingViewport } from "./reading-end";
 import { registerReadingFold } from "./reading-fold";
 import { themeTiming } from "../theme-motion";
 import { color, motion, space, type } from "../tokens.stylex";
@@ -70,8 +71,6 @@ interface Resize {
   running: readonly Animation[];
 }
 
-const READER = '[data-slot="reading-list"] > [tabindex]';
-
 // The steps stand still before the reader while what is above and below them closes in.
 // Which side moves depends on the room that is left to scroll. Only the part in view
 // takes time, so a long passage closes as fast as a short one.
@@ -85,7 +84,7 @@ function resize({ box, open, covered, running }: Resize): Animation[] {
   }
 
   const { top } = box.getBoundingClientRect();
-  const reader = box.closest<HTMLElement>(READER);
+  const reader = closestReadingViewport(box);
   const page = box.ownerDocument.documentElement;
   const view = reader?.getBoundingClientRect() ?? {
     top: 0,
@@ -161,7 +160,7 @@ export function ActivityFold({
     if (last.shown === shown) {
       // The line comes in above steps that stay open for the reader who is among them.
       if (!line) return;
-      const reader = line.closest<HTMLElement>(READER);
+      const reader = closestReadingViewport(line);
       if (
         reader &&
         line.getBoundingClientRect().top < reader.getBoundingClientRect().top

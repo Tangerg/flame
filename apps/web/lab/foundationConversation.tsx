@@ -88,7 +88,7 @@ function Notes({
             return actions ? (
               <ReplyWithActions {...actions} text={text} pinned={id === String(items.length - 1)} />
             ) : (
-              <Markdown size="sm">{text}</Markdown>
+              <Markdown>{text}</Markdown>
             );
         }
       }}

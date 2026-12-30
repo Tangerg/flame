@@ -43,7 +43,7 @@ const styles = stylex.create({
   },
   form: { display: "flex", alignItems: "flex-start", gap: space.s2 },
   token: { flex: 1, minWidth: 0 },
-  settings: { "--button-fg": color.muted, alignSelf: "center" },
+  settings: { alignSelf: "center" },
 });
 
 function TokenForm({ rejected, pending }: { rejected: boolean; pending: boolean }) {

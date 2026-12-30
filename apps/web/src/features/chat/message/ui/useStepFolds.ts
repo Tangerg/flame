@@ -1,4 +1,4 @@
-import { type ReadingListHandle, readingViewport } from "@flame/ui";
+import { hasOpenActivity, type ReadingListHandle, readingViewport } from "@flame/ui";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { TranscriptRow } from "@/features/agent/public/conversation";
 import { messageRowKey } from "@/features/agent/public/sessionView";
@@ -31,7 +31,7 @@ function areBeingRead(runId: string, list: ReadingListHandle): boolean {
   const steps = viewport.querySelectorAll(`[${STEPS_OF}="${CSS.escape(runId)}"]`);
   return [...steps].some((part) => {
     if (part.contains(activeElement) || selected?.intersectsNode(part)) return true;
-    if (part.querySelector('[data-slot="activity-trigger"][aria-expanded="true"]')) return true;
+    if (hasOpenActivity(part)) return true;
     if (isAtEnd || isFollowingEnd) return false;
     const { top, bottom } = part.getBoundingClientRect();
     return bottom > frame.top && top < frame.bottom;

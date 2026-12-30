@@ -1,7 +1,7 @@
 import { iconGlyph } from "@/ui/icons/index";
 import * as stylex from "@stylexjs/stylex";
 import { Icon } from "@/ui/index";
-import { FolderName, NavRow } from "@flame/ui";
+import { FolderName, NavRow, type NavRowProps } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
 import type { WorkFolder, WorkSignal } from "@/features/navigation/public/workIndex";
 import { color } from "@flame/ui/tokens.stylex";
@@ -20,7 +20,7 @@ export function FolderRow({
   onNewSession,
 }: {
   folder: WorkFolder;
-  active: boolean;
+  active: NavRowProps["active"];
   open: boolean;
   signal: WorkSignal | undefined;
   onToggle: () => void;

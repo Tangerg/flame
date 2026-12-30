@@ -24,6 +24,7 @@ import {
 import {
   ButtonPrimitive,
   ContentVisibility,
+  focusBar,
   InlineAutocomplete,
   Icon,
   ItemHighlight,
@@ -79,6 +80,8 @@ const styles = stylex.create({
     gridTemplateRows: "minmax(0, 1fr)",
     overflow: "hidden",
   },
+  // Its bar stands at the start of the pane.
+  bar: { "::after": { gridColumn: "-2 / -1", gridRow: 1 } },
   compact: {
     gridTemplateColumns: "minmax(0, 1fr)",
   },
@@ -164,7 +167,6 @@ const styles = stylex.create({
     borderStyle: "solid",
     borderColor: "transparent",
     borderRadius: { default: null, ":is([data-layout='islands'] *)": radius.xl },
-    outline: { ":focus-visible": "none" },
     overflowY: "auto",
     overscrollBehavior: "contain",
     scrollPaddingBlock: space.s4,
@@ -271,7 +273,6 @@ function RetainedPanel({
     <Tabs.Panel
       ref={panelRef}
       value={item.id}
-      data-slot="settings-pane"
       aria-label={item.label}
       {...(!tabbed && { role: "region", "aria-labelledby": undefined })}
       keepMounted={visited}
@@ -281,7 +282,12 @@ function RetainedPanel({
         if (event.target !== event.currentTarget && event.currentTarget.contains(event.target))
           lastField.current = event.target;
       }}
-      {...stylex.props(styles.page, compact && styles.compactBody, !active && styles.inactive)}
+      {...stylex.props(
+        focusBar.pane,
+        styles.page,
+        compact && styles.compactBody,
+        !active && styles.inactive,
+      )}
     >
       <ContentVisibility visible={active}>{item.content}</ContentVisibility>
     </Tabs.Panel>
@@ -436,12 +442,11 @@ export function SettingsNavigation({
     <div ref={frame} {...stylex.props(styles.container)}>
       <Tabs
         orientation="vertical"
-        data-slot="settings-frame"
         value={activeId ?? null}
         onValueChange={(next) => {
           if (typeof next === "string") onOpen(next);
         }}
-        {...stylex.props(styles.frame, compact && styles.compact)}
+        {...stylex.props(styles.frame, focusBar.surface, styles.bar, compact && styles.compact)}
       >
         {detailTitle &&
           titleSlot &&

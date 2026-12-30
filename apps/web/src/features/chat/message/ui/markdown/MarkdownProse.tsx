@@ -1,22 +1,22 @@
 import type { PropsWithChildren } from "react";
-import { isHanText } from "@flame/ui";
-import { MARKDOWN_COPY_ROOT } from "./markdownSelectionCopy";
+import { isHanText, Prose, type ProseProps } from "@flame/ui";
+import { MARKDOWN_ROOT } from "../messageContent";
 
 export function MarkdownProse({
   children,
   text,
+  scale,
   pending,
-}: PropsWithChildren<{ text: string; pending?: boolean }>) {
+}: PropsWithChildren<{ text: string; scale: ProseProps["scale"]; pending?: boolean }>) {
   return (
-    <div
-      {...MARKDOWN_COPY_ROOT}
-      className="md"
-      data-prose=""
-      data-han={isHanText(text) ? "" : undefined}
+    <Prose
+      {...MARKDOWN_ROOT}
+      scale={scale}
+      han={isHanText(text)}
       dir="auto"
       aria-busy={pending || undefined}
     >
       {children}
-    </div>
+    </Prose>
   );
 }

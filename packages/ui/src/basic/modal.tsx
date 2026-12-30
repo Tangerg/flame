@@ -21,7 +21,7 @@ import { clsx } from "clsx";
 import { composeClassName } from "../class-name";
 import { CloseButton, type CloseButtonProps } from "./close-button";
 import { ContentVisibilityContext } from "../content-visibility";
-import { reveal } from "../focus";
+import { reveal } from "./record-focus";
 import { isImeKey } from "../keyboard";
 import { DialogPresenceContext } from "../dialog-presence";
 import { useHiddenRootRetirement } from "./popup-visibility";

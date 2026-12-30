@@ -1,6 +1,4 @@
 import { useEffect, useState } from "react";
-import { selectCurrentRootAttention } from "@/features/agent/application/view/runTree";
-import type { AgentSessionView } from "@/features/agent/public/sessionView";
 import { SessionWorkbenchShell } from "@/features/shell/public/SessionWorkbenchShell";
 import { Slot } from "@/extensions/host/Slot";
 import { ScenarioList } from "./ScenarioList";
@@ -18,15 +16,11 @@ interface FixtureDelivery {
 
 export function VisualAgentStateFixture({
   state,
-  view,
   delivery,
 }: {
   state: VisualAgentState;
-  view: AgentSessionView;
   delivery?: FixtureDelivery;
 }) {
-  const attention = selectCurrentRootAttention(view);
-
   // A Dock layout change can remount the sidebar during a delivery.
   const [queued, setQueued] = useState(false);
   useEffect(() => {
@@ -56,12 +50,7 @@ export function VisualAgentStateFixture({
       sidebarCollapseLabel="Collapse the agent fixture sidebar"
       sidebar={sidebar}
       main={
-        <div
-          {...stylex.props(fx.contents)}
-          data-testid="agent-state"
-          data-state={state}
-          data-attention={attention.status}
-        >
+        <div {...stylex.props(fx.contents)}>
           <Slot name="app.main" />
         </div>
       }

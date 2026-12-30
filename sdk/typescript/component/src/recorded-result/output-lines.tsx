@@ -260,12 +260,7 @@ export function OutputLines({
       )}
       <ReadingList
         ref={reader}
-        className={
-          wrapped
-            ? "reading-focus-edge"
-            : "reading-focus-edge reading-unwrapped-rows"
-        }
-        style={wrapped ? { flexDirection: "column" } : undefined}
+        wrapped={wrapped}
         data={rows}
         footer={footer}
         keyExtractor={String}
@@ -309,16 +304,22 @@ export function OutputFind({
 
 export function OutputActions({
   lines,
+  quiet,
   children,
   t,
 }: {
   lines: readonly TerminalLine[];
+  quiet?: boolean;
   children?: ReactNode;
   t: Translate;
 }) {
   const copied = useCallback(() => plainText(lines), [lines]);
   return (
-    <CodeActions code={copied} labels={codeLabels(t, t("output.copy"))}>
+    <CodeActions
+      code={copied}
+      labels={codeLabels(t, t("output.copy"))}
+      quiet={quiet}
+    >
       {children}
     </CodeActions>
   );

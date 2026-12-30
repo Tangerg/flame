@@ -1,5 +1,9 @@
 import { presentedReaderLines } from "../reader-selection";
 
+const ACTION =
+  '[data-slot="button"]:not([aria-expanded]), [data-slot="message-toggle"]';
+
+/** What an element within a text is, if it is no part of the text. */
 export function readingTextPresentation(
   element: Element,
 ): "assistive" | "action" | undefined {
@@ -9,7 +13,7 @@ export function readingTextPresentation(
   ) {
     return "assistive";
   }
-  if (element.matches('[data-slot="button"]:not([aria-expanded])')) {
+  if (element.matches(ACTION)) {
     return "action";
   }
 }

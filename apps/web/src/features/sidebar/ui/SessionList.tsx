@@ -79,7 +79,7 @@ export function SessionList({
 }) {
   const t = useT();
   const locale = useLocale();
-  const pinnedVisible = useSidebar().expanded.has("pinned");
+  const { groupMark } = useSidebar();
   const qualifiers = repeatedTitleQualifiers(sessions, t, locale);
   return (
     <NavList
@@ -94,10 +94,7 @@ export function SessionList({
         <SessionRow
           session={session}
           {...qualifiers.get(session.id)}
-          active={
-            session.id === activeSessionId &&
-            !(indented && session.preferences.favorite && pinnedVisible)
-          }
+          active={session.id === activeSessionId && (indented ? groupMark : true)}
           indented={indented}
           onSelect={actions.selectSession}
         />

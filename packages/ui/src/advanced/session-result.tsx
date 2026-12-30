@@ -35,7 +35,6 @@ export function SessionResult({
           at={time}
           locale={locale}
           variant={precise ? "moment" : "relative"}
-          precision="second"
         />
       }
       description={

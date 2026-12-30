@@ -186,7 +186,7 @@ export function FileMatches({
   let row = 0;
   if (!count && !more) return null;
   return (
-    <CodeFrame styles={vocab.previewHeight}>
+    <CodeFrame styles={vocab.sourceHeight}>
       <ScrollFrame
         role="group"
         aria-label={label}

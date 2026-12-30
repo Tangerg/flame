@@ -1,5 +1,10 @@
-import type { ReadingListHandle } from "@flame/ui";
-import { isConcealed, readingRangeLayout, revealMessageFold } from "@flame/ui";
+import {
+  activityTrigger,
+  isConcealed,
+  readingRangeLayout,
+  revealMessageFold,
+  type ReadingListHandle,
+} from "@flame/ui";
 import type { TranscriptRow } from "@/features/agent/public/conversation";
 import { messageRowKey } from "@/features/agent/public/sessionView";
 import {
@@ -17,10 +22,11 @@ export function revealTranscriptRunOutcome(
   runId: string,
   signal: AbortSignal,
 ) {
+  const selector = `[data-slot="run-outcome"][data-run-id="${CSS.escape(runId)}"]`;
   return revealTranscriptTarget(
     list,
     rowKey,
-    `[data-slot="run-outcome"][data-run-id="${CSS.escape(runId)}"]`,
+    (viewport) => viewport.querySelector<HTMLElement>(selector),
     signal,
   );
 }
@@ -39,10 +45,11 @@ export function revealTranscriptRunResult(
   messageId: string,
   signal: AbortSignal,
 ) {
+  const selector = `[data-transcript-message-id="${CSS.escape(messageId)}"]`;
   return revealTranscriptTarget(
     list,
     messageId,
-    `[data-transcript-message-id="${CSS.escape(messageId)}"]`,
+    (viewport) => viewport.querySelector<HTMLElement>(selector),
     signal,
   );
 }
@@ -74,7 +81,10 @@ export async function revealTranscriptSource(
   const revealed = await revealTranscriptTarget(
     list,
     rowKey,
-    tool ? `${selector} [data-slot="activity-trigger"]` : selector,
+    (viewport) => {
+      const item = viewport.querySelector<HTMLElement>(selector);
+      return item && tool ? activityTrigger(item) : item;
+    },
     signal,
     tool ? undefined : `[${TRANSCRIPT_SESSION}]`,
   );
@@ -124,13 +134,14 @@ function selectQuote(
 async function revealTranscriptTarget(
   list: ReadingListHandle,
   rowKey: string,
-  selector: string,
+  find: (viewport: HTMLElement) => HTMLElement | null,
   signal: AbortSignal,
   focusAncestor?: string,
 ) {
   await list.scrollToKey({ key: rowKey, animated: false, viewOffset: 24 });
   if (signal.aborted) return false;
-  const target = list.getScrollableNode()?.querySelector<HTMLElement>(selector);
+  const viewport = list.getScrollableNode();
+  const target = viewport && find(viewport);
   if (!target || isConcealed(target)) return false;
   target.scrollIntoView({ block: "nearest", inline: "nearest" });
   const focus = focusAncestor ? target.closest<HTMLElement>(focusAncestor) : target;

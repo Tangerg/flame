@@ -41,11 +41,12 @@ export interface FilePathProps {
   className?: string;
 }
 
+/** A path that may break after each of its folders, but not after the slash it starts with. */
 export function pathText(path: string) {
   return path.split(/(?<=[/\\])/).map((part, index) => (
     <Fragment key={index}>
       {part}
-      {part.endsWith("/") || part.endsWith("\\") ? <wbr /> : null}
+      {/.[/\\]$/.test(part) && <wbr />}
     </Fragment>
   ));
 }

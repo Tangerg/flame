@@ -5,6 +5,7 @@ import type { FileContents } from "@pierre/diffs";
 import { useScheme } from "@/lib/appearance";
 import { clipboardCodeElement } from "@/lib/clipboard";
 import { markReaderLine, selectAllInReader, type CodeSourceProps } from "@flame/ui";
+import { room } from "@flame/ui/tokens.stylex";
 import { codeLines, columnContent, fileCodeColumn, numberLines, rowNumber } from "./pierreMarkup";
 import { CODE_RENDERING, PIERRE_APPEARANCE } from "./pierreAppearance";
 
@@ -19,7 +20,7 @@ const PLAIN_APPEARANCE = `${APPEARANCE}
 // The pinned gutter covers source text when it scrolls horizontally.
 const NUMBERED_APPEARANCE = `${APPEARANCE}
 :host { --diffs-fg-number-override: var(--muted); }
-[data-gutter] { background-color: var(--code-face); }`;
+[data-gutter] { background-color: ${room.sourceFace}; }`;
 
 const styles = stylex.create({
   // Let CodeBody scroll the full width of unwrapped source.

@@ -25,7 +25,7 @@ import { ButtonPrimitive, type ButtonPrimitiveProps } from "./button-primitive";
 import { CARD_SURFACE } from "../control-surface";
 import { Icon, type IconGlyph } from "./font-scale";
 import { useSharedRef } from "../shared-ref";
-import { bequeathFocus } from "../focus";
+import { bequeathFocus } from "./record-focus";
 import { SurfaceContext } from "../surface-context";
 import type { Tone } from "../tone";
 import { toneInk } from "../tone-ink";
@@ -209,11 +209,6 @@ const styles = stylex.create({
     textWrapStyle: "pretty",
   },
   quotation: { color: color.muted },
-  document: {
-    minWidth: 0,
-    width: "100%",
-    maxWidth: "45em",
-  },
   // A reading can live inside Markdown. Prose definition lists indent
   // definitions, but the record grid already positions each value.
   definition: { margin: 0, padding: 0 },
@@ -601,28 +596,6 @@ export function RecordBody({
     >
       {children}
     </Tag>
-  );
-}
-export function DocumentBody({
-  han,
-  size = "md",
-  children,
-}: {
-  han?: boolean;
-  /** `sm` is for a text within a record, `md` for a page to read. */
-  size?: "sm" | "md";
-  children: ReactNode;
-}) {
-  return (
-    <article
-      data-slot="document-body"
-      data-prose=""
-      data-prose-size={size === "sm" ? "sm" : undefined}
-      data-han={han ? "" : undefined}
-      {...stylex.props(styles.document, type.prose)}
-    >
-      {children}
-    </article>
   );
 }
 function visibleFact([, value]: Fact) {

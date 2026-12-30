@@ -18,6 +18,7 @@ import {
   RecordExcerpt,
   RecordGroup,
   RecordSummary,
+  ReadingSurface,
   readingViewport,
   useReadingState,
 } from "@flame/ui";
@@ -63,7 +64,6 @@ import { iconGlyph } from "@/ui/icons/index";
 import { ContentVisibility, ScrollArea, useContentVisible } from "@/ui/index";
 import { revealTranscriptRunOutcome } from "./revealTranscriptTarget";
 import { SUBAGENT_RUN, subagentOpener, SubagentStanding, useFailureSeen } from "./SubagentRow";
-import { TranscriptReadingSurface } from "./TranscriptReadingSurface";
 import { useRevealTranscriptSource } from "./useRevealTranscriptSource";
 
 const styles = stylex.create({
@@ -339,11 +339,10 @@ function SubagentPage({
     if (list && place.current?.ownerDocument.activeElement === place.current) readOn();
   }, [list]);
   return (
-    <TranscriptReadingSurface
-      containerRef={place}
+    <ReadingSurface
+      ref={place}
       reader={reader?.list ?? null}
-      visible={visible}
-      fullWidth={fullWidth}
+      widthKey={fullWidth}
       role="region"
       aria-label={subagentName(t, call)}
       tabIndex={-1}
@@ -371,6 +370,6 @@ function SubagentPage({
         isRunning={agentRunIsRunning(run)}
       />
       <AgentJumpToBottom reader={reader} placement="reader-footer" />
-    </TranscriptReadingSurface>
+    </ReadingSurface>
   );
 }

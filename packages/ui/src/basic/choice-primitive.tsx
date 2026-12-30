@@ -6,7 +6,7 @@ import type { BaseUIEvent } from "@base-ui/react/types";
 import type { KeyboardEvent, Ref } from "react";
 import { ButtonPrimitive } from "./button-primitive";
 import { FieldOption } from "./field";
-import { isSubmitKey } from "../form-attempt";
+import { isSubmitKey } from "./form-attempt";
 
 /** A name of its own wins over the one of the field around it, as on a single control. */
 function ownName(props: { "aria-label"?: string }) {

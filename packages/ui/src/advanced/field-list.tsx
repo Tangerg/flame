@@ -3,7 +3,7 @@ import * as stylex from "@stylexjs/stylex";
 import { useLayoutEffect, useRef, type Key, type ReactNode } from "react";
 import { Button } from "../basic/button";
 import { Icon } from "../basic/font-scale";
-import { firstEditableControl } from "../form-attempt";
+import { firstEditableControl } from "../basic/form-attempt";
 import { layout } from "../tokens.stylex";
 import { Tooltip } from "../basic/tooltip";
 

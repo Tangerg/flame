@@ -273,7 +273,9 @@ promise settles.
 | Act on a draft while editing                         | `EditBar`                                                                                             | Editor ref, version, status, undo, discard and primary action                           |
 | Edit a document with optional properties             | `EditorSurface` around the editing controls                                                           | Name, optional inspector, available undo and clear-selection actions                    |
 | Edit text one paragraph at a time                    | `BlockEditor`                                                                                         | Ordered blocks, a selection, translated editing cues and per-block actions              |
-| Read long content                                    | `DocumentBody` or `ReadingList`                                                                       | Stable row IDs, source material and navigation                                          |
+| Lay out a text                                       | `Prose` with `ProseHeading`, `ProseTable` and `InlineCode`                                            | Its scale, what stands in it and the level of its titles                                |
+| Name a file in a text                                | `FileReference`                                                                                       | Its path, the words for it and where it opens                                           |
+| Read through many rows                               | `ReadingList`, in a `ReadingSurface` where its width changes at once                                  | Stable row IDs, source material and navigation                                          |
 | Cite from an exact text                              | `PassageReader`, and a `SelectionBar` for what can be done with the passage                           | The text, the passage and how its place is called                                       |
 | Move between pages of results                        | `ResultPager`, `resultPage`                                                                           | Directions, loading state and a target for the new page                                 |
 | Turn the pages of a document                         | `PageStepper`                                                                                         | The page, how many there are and labels                                                 |
@@ -700,8 +702,8 @@ Pass the focused element as `owner`, and provide a unique DOM id for each
 option. Keep `selectedIndex` in sync with `onHighlight`. The popup keeps
 the active result visible and exposes it to assistive technology.
 Pass an existing `listbox` only when the editor already creates one.
-For rich text, `tokenLength` aligns the popup to the start of the match
-and `frame` keeps it outside the editing surface. Use `wide` for paths.
+For rich text, `tokenLength` aligns the popup to the start of the match.
+In a `DraftBox` the popup stays outside the box. Use `wide` for paths.
 
 Use `InlineAutocomplete` to open a result with the arrow keys and Enter
 while keeping the query in focus. Provide the field's `search` as in
@@ -867,8 +869,8 @@ use strings. A collapsed pane stays mounted and inert. Omit a pane when its
 content moves elsewhere, or set `resizeLabel` to null while covered.
 Read the saved proportions once with `defaultLayout` and store the values
 of `onLayoutCommit`. A pane slides open and shut while its content keeps the
-width it has when open. Set `--pane-duration` and `--pane-ease` around the
-split to match a slower movement beside it.
+width it has when open. Set `slide` to `drawer` for a pane that a drawer moves
+along with, and to `none` for one that takes its place at once.
 
 Use `SplitView` when one of the open views can stay beside another.
 Keep `active` and the optional `beside` in a single `SplitSelection`.
@@ -917,7 +919,8 @@ control available in its new position. Wrap related lists in the same
 
 Use `NavRow` for a destination in a navigation list. Give the current page
 `aria-current="page"`. An active ancestor can share its appearance via
-`active`. For a row that only folds its children, set `expanded`. When
+`active`. Where another row in view already stands out for the same page, set
+`active="repeated"`. For a row that only folds its children, set `expanded`. When
 the row also opens a page, give it a separate `toggle` beside its icon.
 The trailing `action` can be a single command or a menu trigger. Keep
 interactive elements out of the row label, detail and preview.
@@ -928,7 +931,9 @@ plain title heads the preview. The row's accessible description includes
 the same facts and a precise timestamp even while the preview is closed.
 Use `ArrivingText` for the same title in a heading.
 `NavGroup` shows the count when closed and keeps its children mounted.
-An empty group shows only its action, if provided.
+An empty group shows only its action, if provided. Put groups next to one
+another in one column. An open one keeps its distance from the next, and folded
+ones close up into a list.
 
 A record too long for its row opens in the place of the list with `RecordPanel`.
 Give its flex column a bounded height so the list has a viewport.
@@ -1496,9 +1501,7 @@ Select All selects that value. Copying a whole value keeps its final newline.
 Use `LiteralChange` for a proposed command or exact replacement. Give it the
 complete original and revised values. An empty string means deletion. Each
 value scrolls independently so the proposed text remains visible below a long
-original. In a bounded comparison, set `--literal-max-height` on the parent to
-limit each block or pair of values. Short values take only the space they
-need.
+original. Short values take only the space they need.
 
 `TextDiff` computes a word comparison in the reader's locale. When most
 words on both sides change, it shows the two versions on separate lines. For code it
@@ -1512,6 +1515,12 @@ out, both full versions remain readable. When the record is a choice, name the t
 values for people who cannot see the insertions and deletions.
 
 ## Panels and reading
+
+`CodeBlock` shows source under a caption that names its language. For more in
+one frame, compose `CodeFrame` from `CodeCaption`, `CodeActions` and `CodeBody`.
+A `bounded` frame scrolls what does not fit the height that its place gives to
+source. `quiet` actions show only while the pointer or the keyboard is in the
+frame, for a frame in the middle of a text.
 
 Use `CodeMenu` to share line wrapping with code blocks and reviews. The
 find and line actions run after the menu closes. The range describes the
@@ -1557,7 +1566,7 @@ The full path appears on hover or focus when the row runs out of room. A rename
 keeps both names visible ahead of their shared folder. Show `ReviewCounts`
 only for files with changed lines.
 
-[Panel](src/basic/panel.tsx) sets the measure and responsive gutters. Keep
+`Panel` sets the measure and responsive gutters. Keep
 identity in `PanelHeader`, filters and actions in `controls`, and scrolling
 content in the body. A hosted panel keeps its accessible heading when the shell
 presents the title. Let the host scroll by default. When the reader searches or
@@ -1570,12 +1579,13 @@ scrolls itself and fills to the edge, such as a review. Its text starts at
 with a page, give the page `edgeToEdge="controls"`, so that the controls keep
 their place. An `EmptyState` in place of such content stands in a
 `PanelCenter`. What the host shows in place of the panel itself, while it loads
-or after it failed, goes in a `PanelStandIn` to keep the same column.
+or after it failed, goes in a `PanelStandIn` to keep the same column. The host
+gives the element that scrolls its panels the styles of `panelViewport`.
 
-[ReadingList](src/advanced/reading-list.tsx) delegates virtualization, anchor
-correction and end following to Legend. Use its handle for navigation. Stable
-keys let the list retain selected rows and rows with focus, composition or
-open portals. While `renderAll` makes every row available to a search, keep
+`ReadingList` delegates virtualization, anchor correction and end following to
+Legend. Use its handle for navigation. Stable keys let the list retain selected
+rows and rows with focus, composition or open portals. Rows wrap unless
+`wrapped` is false. Then the list scrolls sideways too. While `renderAll` makes every row available to a search, keep
 the list mounted. Both directions of the switch preserve the visible row and
 its nested `ScrollFrame` positions, even when the search is reopened before
 the first measurement. Keep disclosure state that should survive
@@ -1604,7 +1614,14 @@ farther away, with reduced motion or with `isInstant`, for fast output that
 can outpace a glide. Place the button over the list in a positioned container
 or pass `inline` in a footer. Supply `preserveFocus` for a pointer jump from
 an active editor. Use `readingViewport(list)` to reach the scroller from
-outside the list. It returns null while a reader is unbound.
+outside the list. It returns null while a reader is unbound. An element in a
+row finds the scroller with `closestReadingViewport(element)`.
+
+Put a `ReadingSurface` around a list that gets another width at once, as when a
+panel opens beside it. Its `widthKey` changes with the width, and the passage at
+the top stays there. If the button or a draft lies over the end of the list,
+report its height with `coverReadingEnd(viewport, height)`. The text fades out
+above it, and what takes the focus stays clear of it.
 
 Use `data-reading-focus="passage"` for text that grows in place. A reader who
 can still see the passage keeps their place as more lines appear. Use
@@ -1672,23 +1689,32 @@ most likely action first. Omit unavailable actions and use `disabledReason`
 for a temporary limit. Each action receives its button to return to from
 a dialog. Set `returnFocus` to the place to resume after clearing.
 
+`Prose` sets the type, measure and rhythm of a text. Its `scale` tells a `page`
+that is read on its own, a `message` and a text within a `record` apart. Set
+`han` for a text that is mostly Han. Put the paragraphs, lists and quotations of
+the page itself into it. A `ProseHeading` looks as high as its `level` and
+stands in the outline below the title of its place. A `ProseTable` takes
+`ProseCell` and `ProseHeaderCell`, which keep a value and its unit on one line.
+Set `numeric` where the text of a cell does not tell that it is one. Use
+`InlineCode` for code in a line and `FileReference` for a file, with a `label`
+to name it or the author's own words as children.
+
 `Markdown` lays out a text as its author meant it: pass `breaks` for messages,
 where every line break counts, and `html` for a text written for GitHub or a
 similar reader. Such HTML is limited to what GitHub allows. Without `html` it
-stays part of the text, as do the tags in a prompt. Use `size="sm"` within a
-record. The author's titles take the level of their place. A remote image is a
+stays part of the text, as do the tags in a prompt. It has the scale of a record
+unless you set another `scale`. The author's titles take the level of their
+place. A remote image is a
 link to it, because loading it would tell its server who reads the text. A
 layout leaves out unused link definitions, and comments where `html` is set, so
 show the source where somebody has to approve all of a text.
 
 Use `TableReader` for an authored table that can open at a larger scale.
-Supply native table sections once. The table fills the reading width.
-The actions share the last heading when there is room on either side of its
-label. Mark numeric cells with `data-numeric` to keep the figure and its
-unit together. Mark matching numeric headings too for evenly spaced series,
-such as hours. For a series with row labels, give the first column a heading
-so the reader can reserve its width. Mark phrases with `data-words` to
-give them room to wrap between numbers. A wide table can show whole columns
+Supply native table sections once, with `ProseCell` and `ProseHeaderCell`.
+The table fills the reading width. Where its place gives it `room.table`, a wide
+one reaches past the text. The actions share the last heading when there is room
+on either side of its label. For a series with row labels, give the first column
+a heading so the reader can reserve its width. A wide table can show whole columns
 beside a short row label. Left and Right move one column at a time. Tables
 with uneven columns, links or controls scroll freely. The reader measures
 the visible body rows and carries the first visible row and trailing column
@@ -1744,13 +1770,15 @@ Use `ScrollRegion` to keep a wide formula or a row of controls within the
 page. Set `focusMode="overflow"` to skip it in the tab order while it fits.
 The region keeps a focused child in view as the window changes size.
 
-[Document styles](src/document.css) define shared prose, tables and code.
 Use `ScrollFrame` for independently scrolling code and tables. Its ref and
 focus props address the native viewport. Supply a `contentElement` when the
 measured content must keep its semantics, such as a table with a sticky header.
 For a pinned header, set `--frame-header-height` to its measured height.
 Pass the reading direction as `dir` when it differs from the interface.
 This keeps the scroll thumb and viewport moving in the same direction.
+An owner that measures its own content, as `TableReader` does, says which ways
+it scrolls with `reach`. With `endRoom`, the room that content leaves at its
+end, the rails stand beside the content and not over it.
 Use [`readingRangeLayout`](src/advanced/reading-range.ts) to reveal a selection
 or search hit inside nested readers. It respects scroll padding and returns the
 passage bounds to the owner of the outer scrollport for final positioning.
@@ -1789,8 +1817,8 @@ context menu with its own interaction model.
 
 ## Interaction and appearance
 
-- Text selection is opt-in. Use `DocumentBody`, `RecordTitle`, `RecordBody`,
-  code, record values and editable fields for material a user can copy. For
+- Text selection is opt-in. Use `Prose`, `RecordTitle`, `RecordBody`, code,
+  record values and editable fields for material a user can copy. For
   plain text outside those components, put `data-copyable` on its text element.
   Keep surrounding rows, controls and layout surfaces unselectable.
 - The [document styles](src/document.css) draw one focus ring around whatever
@@ -1799,11 +1827,16 @@ context menu with its own interaction model.
   forced colors. Test fields, checked states and range positions with
   system colors in both palettes. A shadow alone disappears in this mode.
   Use [focus handoff](src/focus.ts) when removing an opener.
+- A whole pane that takes the keyboard shows a short bar at its start, because
+  a ring around it would outshout what is in it. Put `focusBar.pane` on what
+  takes the focus and `focusBar.surface` on the positioned element around it.
+  Use `focusBar.along` where that can be taller than the view.
 - Let the innermost overlay handle Escape. A tooltip explains a control.
   Put interactive content in a popover or dialog. Give icon-only controls
   their own names even when a tooltip is present.
-- A `Popover` with `openOnHover` previews what its trigger stands for and
-  leaves the focus alone. Give it `onPress` when pressing the trigger goes
+- A `Popover.Dialog` is as wide as what it holds, up to a comfortable measure,
+  and scrolls what does not fit the window. A `Popover` with `openOnHover`
+  previews what its trigger stands for and leaves the focus alone. Give it `onPress` when pressing the trigger goes
   somewhere, and show nothing there that only a pointer could reach.
 - Give a `Dropdown.Item` its key in `shortcut`. A command that moves focus runs
   in `onAfterClose`, once the menu has let go of it.
@@ -1870,12 +1903,28 @@ like a button is a `Button`. If a task needs a behavior that no basic
 component has yet, add that component first. Keep a helper at the lowest
 level that uses it.
 
+A component keeps its `data-slot` names and the variables behind its styles to
+itself, and a level knows only the marks of its own and of those below. Give
+others what they need under a name of its own:
+
+- A choice of the caller is a prop with named values.
+- What a place gives to the parts in it is a token of
+  [`room`](src/tokens.stylex.ts), such as how high source may get. The place
+  sets it on an element and the parts read it.
+- What a part takes from the text around it is a constant such as `prose.step`.
+- What code has to find in the page is a function such as `closestPanelBody`.
+
+Write styles in the file of their component, and in a `.styles.ts` beside it
+once several files share them. CSS for what a component does not render itself,
+such as the elements of a text, stands in the folder of its owner.
+[`document.css`](src/document.css) is for the page as a whole.
+
 Export components from `index.ts` alone. A subpath is for a module that hosts
-load apart or without React. The source check at the root refuses imports
-that point up:
+load apart or without React. The source check at the root refuses imports that
+point up, and marks and variables that cross a boundary:
 
 ```sh
-node tooling/check-source-imports.mjs
+node tooling/check-source-boundaries.mjs
 ```
 
 Then show the component in the [Lab](../../apps/web/lab/README.md#extend).

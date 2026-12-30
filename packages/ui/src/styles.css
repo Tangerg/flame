@@ -2,3 +2,7 @@
 
 @import "./document.css";
 @import "./basic/scroll-shadow.css";
+@import "./basic/pane-split.css";
+@import "./basic/prose.css";
+@import "./advanced/table-reader.css";
+@import "./advanced/reading-list.css";

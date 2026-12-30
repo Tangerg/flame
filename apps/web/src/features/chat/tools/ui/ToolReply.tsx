@@ -14,7 +14,7 @@ export function ToolReply({ text }: { text: string }) {
   return (
     <CodeFrame>
       <ReadingBlock label={t("toolInspector.result")} focusMode="always" styles={styles.text}>
-        <MarkdownMessage text={text} status="complete" />
+        <MarkdownMessage scale="record" text={text} status="complete" />
       </ReadingBlock>
     </CodeFrame>
   );

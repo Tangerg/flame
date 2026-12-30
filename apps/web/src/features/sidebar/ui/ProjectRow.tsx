@@ -1,5 +1,5 @@
 import { iconGlyph } from "@/ui/icons/index";
-import { NavRow } from "@flame/ui";
+import { NavRow, type NavRowProps } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
 import type { WorkProject, WorkSignal } from "@/features/navigation/public/workIndex";
 import { WorkMark } from "./WorkMark";
@@ -16,7 +16,7 @@ export function ProjectRow({
   onNewSession,
 }: {
   project: WorkProject;
-  active: boolean;
+  active: NavRowProps["active"];
   open: boolean;
   hasSessions: boolean;
   sessionsId: string;

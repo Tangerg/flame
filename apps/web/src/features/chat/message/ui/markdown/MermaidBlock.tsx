@@ -200,7 +200,8 @@ export function MermaidBlock({ code, isWriting = false }: { code: string; isWrit
           code={fencedCode}
           labels={{ ...labels, copy: t("message.mermaid.copy") }}
           wrappable={false}
-          className={stylex.props(mb.actions, actionVisibility.shown).className}
+          quiet
+          className={stylex.props(mb.actions).className}
         >
           {drawing && (
             <FigureViewer

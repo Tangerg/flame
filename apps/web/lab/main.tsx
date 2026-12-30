@@ -3,7 +3,6 @@ import { createRoot } from "react-dom/client";
 import { disposeOnHmr } from "@/lib/hmr";
 import "@flame/ui/styles.css";
 import "@/styles/globals.css";
-import "@/styles/markdown.css";
 import "./lab.css";
 import { readAddress } from "./address";
 import { createLabEnvironment } from "./environment";

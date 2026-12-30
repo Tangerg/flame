@@ -37,7 +37,7 @@ export function ReadingBlock({
       bare={text}
       data-slot="reading-block"
       {...stylex.props(
-        vocab.previewHeight,
+        vocab.sourceHeight,
         styles.body,
         text && styles.text,
         extra,

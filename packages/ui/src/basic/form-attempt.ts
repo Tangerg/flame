@@ -1,7 +1,9 @@
 import type { KeyboardEvent } from "react";
-import { availableFocusTarget } from "./focus";
-import { isImeKey } from "./keyboard";
+import { availableFocusTarget } from "../focus";
+import { isImeKey } from "../keyboard";
 
+/** Marks a control with its label, or several under one label. */
+export const FORM_FIELD = { "data-slot": "form-field" };
 const FIELD_CONTROL =
   ':is(input,textarea,button,[tabindex]):not(:disabled,[tabindex="-1"])';
 export const FORM_FIELD_CONTROL = `[data-slot="form-field"] ${FIELD_CONTROL}`;

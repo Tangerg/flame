@@ -36,7 +36,6 @@ import { rpcErrorText } from "@/lib/rpcErrors";
 
 const styles = stylex.create({
   destination: { display: "flex", flexDirection: "column", gap: space.s2, minWidth: 0 },
-  patch: { "--code-max-height": "min(24rem, 40dvh)" },
 });
 
 type Location = "shared" | "existing" | "new";
@@ -333,15 +332,9 @@ export function SessionForkDialog({
           )}
           {proposal?.kind === "new" && proposal.patch && (
             <Disclosure summary={t("session.fork.reviewPatch")}>
-              <div {...stylex.props(styles.patch)}>
-                <CodeBlock
-                  label={t("session.fork.reviewPatch")}
-                  language="diff"
-                  labels={codeLabels}
-                >
-                  {proposal.patch}
-                </CodeBlock>
-              </div>
+              <CodeBlock label={t("session.fork.reviewPatch")} language="diff" labels={codeLabels}>
+                {proposal.patch}
+              </CodeBlock>
             </Disclosure>
           )}
         </div>

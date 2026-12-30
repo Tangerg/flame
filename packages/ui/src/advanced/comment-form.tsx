@@ -1,6 +1,6 @@
 import { useRef, type ReactNode, type Ref } from "react";
 import { Button } from "../basic/button";
-import { bequeathFocus } from "../focus";
+import { bequeathFocus } from "../basic/record-focus";
 import { Form, FormActions, FormField } from "./form";
 import { useSharedRef } from "../shared-ref";
 import { TextArea } from "../basic/text-field";

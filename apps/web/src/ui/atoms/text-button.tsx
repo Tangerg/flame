@@ -17,13 +17,13 @@ const styles = stylex.create({
   muted: {
     color: {
       default: color.muted,
-      ":hover:not(:disabled, [aria-disabled=true], [data-disabled])": color.foreground,
+      ":hover:not(:disabled, [aria-disabled=true])": color.foreground,
     },
   },
   faint: {
     color: {
       default: color.foregroundFaint,
-      ":hover:not(:disabled, [aria-disabled=true], [data-disabled])": color.foreground,
+      ":hover:not(:disabled, [aria-disabled=true])": color.foreground,
     },
   },
   danger: {
@@ -31,7 +31,7 @@ const styles = stylex.create({
     textDecorationLine: "underline",
     textDecorationColor: {
       default: "transparent",
-      ":hover:not(:disabled, [aria-disabled=true], [data-disabled])": "currentColor",
+      ":hover:not(:disabled, [aria-disabled=true])": "currentColor",
     },
   },
   inline: { borderRadius: radius.sm },
@@ -41,7 +41,7 @@ const styles = stylex.create({
     borderRadius: radius.row,
     backgroundColor: {
       default: "transparent",
-      ":hover:not(:disabled, [aria-disabled=true], [data-disabled])": surface.hover,
+      ":hover:not(:disabled, [aria-disabled=true])": surface.hover,
     },
   },
   link: {
@@ -49,7 +49,7 @@ const styles = stylex.create({
     textDecorationLine: "underline",
     textDecorationColor: {
       default: "transparent",
-      ":hover:not(:disabled, [aria-disabled=true], [data-disabled])": "currentColor",
+      ":hover:not(:disabled, [aria-disabled=true])": "currentColor",
     },
   },
 });

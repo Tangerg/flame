@@ -912,7 +912,6 @@ export async function installVisualAgentFixture(
     );
   };
   return {
-    view,
     delivery: waiting
       ? {
           label:

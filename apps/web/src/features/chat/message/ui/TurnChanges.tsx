@@ -48,7 +48,7 @@ function FileSteps({ change: { patches, path } }: { change: TurnChange }) {
           {step.revised && <span>{t("approval.settled.edited")}</span>}
         </div>
       )}
-      <div ref={body} {...stylex.props(vocab.column, vocab.previewHeight, typeStep.code)}>
+      <div ref={body} {...stylex.props(vocab.column, vocab.sourceHeight, typeStep.code)}>
         <DiffBody
           key={page}
           label={path}

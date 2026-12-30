@@ -24,7 +24,28 @@ import {
 } from "../tokens.stylex";
 import { vocab } from "../vocabulary";
 
+const SECTION =
+  ':has(~ [data-nav-group]):not(:has(+ [data-nav-group="action"]))';
+
 const styles = stylex.create({
+  // Groups that are folded, or still a single action, read as one list.
+  open: {
+    marginBlockEnd: {
+      default: 0,
+      ":has(~ [data-nav-group])": "var(--density-navigation-section-gap)",
+    },
+  },
+  action: {
+    marginBlockEnd: {
+      default: 0,
+      [SECTION]: "var(--density-navigation-section-gap)",
+    },
+  },
+  foldable: {
+    transitionProperty: "margin-block-end",
+    transitionDuration: motion.med,
+    transitionTimingFunction: motion.easeState,
+  },
   heading: {
     display: "flex",
     alignItems: "center",
@@ -69,6 +90,7 @@ export interface NavGroupProps {
   children?: ReactNode;
 }
 
+/** Rows under a title that folds them. Before a later group it keeps its distance. */
 export function NavGroup({
   label,
   open,
@@ -87,30 +109,40 @@ export function NavGroup({
     return () => {
       button.current = null;
       const page = node.ownerDocument;
-      if (page.activeElement === node)
+      if (page.activeElement === node) {
         queueMicrotask(() => {
           if (
             page.activeElement === page.body &&
             availableFocusTarget(button.current)
-          )
+          ) {
             button.current.focus({ preventScroll: true });
+          }
         });
+      }
     };
   }, []);
   const ref = useSharedRef(followAction, action?.ref);
-  if (!Children.toArray(children).length)
+  if (!Children.toArray(children).length) {
     return action ? (
       <NavRow
         ref={ref}
+        data-nav-group="action"
         icon={action.icon}
         disabled={action.disabled}
         onClick={action.onClick}
+        {...stylex.props(styles.action)}
       >
         {action.label}
       </NavRow>
     ) : null;
+  }
   return (
-    <Disclosure open={open} onOpenChange={onOpenChange}>
+    <Disclosure
+      open={open}
+      onOpenChange={onOpenChange}
+      data-nav-group=""
+      {...stylex.props(styles.foldable, open && styles.open)}
+    >
       <div
         onPointerEnter={track?.onPointerEnter}
         {...stylex.props(styles.heading, actionVisibility.host)}

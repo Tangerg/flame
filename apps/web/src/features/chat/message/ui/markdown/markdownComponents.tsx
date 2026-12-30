@@ -7,14 +7,21 @@ import { RendererFallback, useRendererChoice } from "@/features/plugins/public/r
 import type { BlockStatus, AssistantTextSource } from "@/features/agent/public/contentBlock";
 import type { renderFences } from "./streamMarkdown";
 import { type Components, type ExtraProps } from "react-markdown";
+import * as stylex from "@stylexjs/stylex";
 import {
   Callout,
+  InlineCode,
+  ProseCell,
+  ProseHeaderCell,
+  ProseHeading,
   TableReader,
   TaskListItem,
   taskListContent,
   visibleText,
   type CalloutKind,
+  type ProseLevel,
 } from "@flame/ui";
+import { space } from "@flame/ui/tokens.stylex";
 import {
   Children,
   cloneElement,
@@ -40,12 +47,19 @@ import { MermaidBlock } from "@/features/chat/message/ui/markdown/MermaidBlock";
 import { SvgArtifact } from "@/features/chat/message/ui/markdown/SvgArtifact";
 import { StreamText } from "@/ui/atoms/stream-text";
 import type { RevealedText } from "@/ui/atoms/stream-reveal";
-const WHITESPACE_ONLY = /^\s*$/;
 
-const NUMERIC_CELL =
-  /^[-+−±~≈<>≤≥]?\s*[$¥€£]?\d[\d,\u202f\u00a0]*(?:\.\d+)?\s*(?:[%×]|[a-zA-Z]{1,3}|\p{Script=Han}{1,3})?$/u;
-const WORDLESS = /^[^\p{L}\p{N}]*$/u;
-const TIME_HEADING = /^\d{1,2}:\d{2}(?::\d{2})?$/;
+const styles = stylex.create({
+  media: { maxWidth: "none", textAlign: "left" },
+  gallery: {
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "flex-start",
+    gap: space.s3,
+  },
+  picture: { width: "100%" },
+});
+
+const WHITESPACE_ONLY = /^\s*$/;
 
 type MarkdownImageElementProps = ComponentProps<typeof MarkdownImage> & {
   node?: { tagName?: string };
@@ -150,6 +164,13 @@ function MarkdownTableAdapter({ children, node }: ComponentProps<"table"> & Extr
   );
 }
 
+// A reply has no title of its own, so its first two levels stand side by side in the outline.
+const heading =
+  (level: ProseLevel) =>
+  ({ node: _node, ...props }: ComponentProps<"h2"> & ExtraProps) => (
+    <ProseHeading {...props} level={level} rank={Math.max(level, 2)} />
+  );
+
 // ReactMarkdown uses tag renderers as component types; source changes must keep their identity.
 export const markdownComponents: Components = {
   table: MarkdownTableAdapter,
@@ -178,11 +199,7 @@ export const markdownComponents: Components = {
       const galleryImages = images.map((image, index) =>
         cloneElement(image, { key: `${image.props.src ?? index}-${index}`, layout: "paragraph" }),
       );
-      return (
-        <p className="md-media-paragraph md-media-grid" data-markdown-image-grid="true">
-          {galleryImages}
-        </p>
-      );
+      return <p {...stylex.props(styles.media, styles.gallery)}>{galleryImages}</p>;
     }
     if (images?.length === 1) {
       const image = images[0]!;
@@ -190,7 +207,7 @@ export const markdownComponents: Components = {
         key: image.props.src ?? 0,
         layout: "paragraph",
       });
-      return <p className="md-media-paragraph md-media-wide-block">{paragraphImage}</p>;
+      return <p {...stylex.props(styles.media, styles.picture)}>{paragraphImage}</p>;
     }
     return (
       <p className={className} dir="auto">
@@ -198,48 +215,12 @@ export const markdownComponents: Components = {
       </p>
     );
   },
-  h1({ children, node: _node, ...props }) {
-    return (
-      <h3 {...props} dir="auto" data-prose-level="1">
-        {children}
-      </h3>
-    );
-  },
-  h2({ children, node: _node, ...props }) {
-    return (
-      <h3 {...props} dir="auto" data-prose-level="2">
-        {children}
-      </h3>
-    );
-  },
-  h3({ children, node: _node, ...props }) {
-    return (
-      <h4 {...props} dir="auto" data-prose-level="3">
-        {children}
-      </h4>
-    );
-  },
-  h4({ children, node: _node, ...props }) {
-    return (
-      <h5 {...props} dir="auto" data-prose-level="4">
-        {children}
-      </h5>
-    );
-  },
-  h5({ children, node: _node, ...props }) {
-    return (
-      <h6 {...props} dir="auto" data-prose-level="5">
-        {children}
-      </h6>
-    );
-  },
-  h6({ children, node: _node, ...props }) {
-    return (
-      <h6 {...props} dir="auto" data-prose-level="6">
-        {children}
-      </h6>
-    );
-  },
+  h1: heading(1),
+  h2: heading(2),
+  h3: heading(3),
+  h4: heading(4),
+  h5: heading(5),
+  h6: heading(6),
   ul({ children, className }) {
     return (
       <ul className={className} dir="auto">
@@ -296,13 +277,7 @@ export const markdownComponents: Components = {
     const stream = use(MarkdownStream);
     const cls = String(className ?? "");
     const match = /language-([\w+-]+)/.exec(cls);
-    if (!match) {
-      return (
-        <code className={cls} dir="ltr" data-slot="inline-code">
-          {children}
-        </code>
-      );
-    }
+    if (!match) return <InlineCode>{children}</InlineCode>;
     const lang = match[1]!.toLowerCase();
     const codeStr = String(children ?? "").replace(/\n$/, "");
     const live = codeStream(stream, node);
@@ -332,40 +307,8 @@ export const markdownComponents: Components = {
       return <SvgArtifact code={codeStr} lang={lang} />;
     return <CodeArtifact lang={lang} code={codeStr} />;
   },
-  td({ children, className, align, colSpan, rowSpan, style }) {
-    const value = visibleText(children).trim();
-    const missing = (style?.textAlign ?? align) === "right" && WORDLESS.test(value);
-    return (
-      <td
-        className={className}
-        data-numeric={missing || NUMERIC_CELL.test(value) ? "" : undefined}
-        data-words={/\s/.test(value) ? "" : undefined}
-        align={align}
-        colSpan={colSpan}
-        rowSpan={rowSpan}
-        style={style}
-        dir="auto"
-      >
-        {children}
-      </td>
-    );
-  },
-  th({ children, className, align, colSpan, rowSpan, style }) {
-    const label = visibleText(children).trim();
-    return (
-      <th
-        className={className}
-        data-numeric={NUMERIC_CELL.test(label) || TIME_HEADING.test(label) ? "" : undefined}
-        data-align={style?.textAlign ?? align}
-        align={align}
-        colSpan={colSpan}
-        rowSpan={rowSpan}
-        style={style}
-      >
-        {children}
-      </th>
-    );
-  },
+  td: ({ node: _node, ...props }) => <ProseCell {...props} />,
+  th: ({ node: _node, ...props }) => <ProseHeaderCell {...props} />,
   img({ src, alt, title, ...rest }) {
     const decided = rest as Pick<MarkdownImageElementProps, "layout" | "linked">;
     return (

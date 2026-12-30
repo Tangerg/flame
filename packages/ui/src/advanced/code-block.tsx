@@ -11,6 +11,7 @@ import {
   type ReactElement,
   type Ref,
 } from "react";
+import { actionVisibility } from "../action-visibility";
 import { ARTIFACT_SURFACE } from "./artifact-surface";
 import {
   setCodeWrap,
@@ -34,6 +35,8 @@ import {
   color,
   font,
   leading,
+  motion,
+  room,
   space,
   surface,
   type,
@@ -42,27 +45,22 @@ import {
 import { ToggleButton } from "../basic/toggle-button";
 import { Tooltip } from "../basic/tooltip";
 import { Icon } from "../basic/font-scale";
+import { vocab } from "../vocabulary";
 
 // The border keeps scrolling glyphs outside the inset focus perimeter.
 const SOURCE_EDGE = "var(--focus-inset-edge)";
 
 const styles = stylex.create({
   frame: {
-    // Pinned line numbers and changed lines paint themselves over this.
-    "--code-face": surface.card,
-    "--code-wrap-opacity": {
-      "@media (hover: hover)": { ":not(:hover, :focus-within)": 0 },
-    },
+    [room.sourceFace]: surface.card,
     display: "flex",
     flexDirection: "column",
     minWidth: 0,
     maxWidth: "100%",
     overflow: "hidden",
   },
-  wrap: { opacity: "var(--code-wrap-opacity, 1)" },
   literalFrame: {
     minHeight: 0,
-    maxHeight: "var(--code-max-height, min(36rem, 80dvh))",
     fontFamily: font.mono,
     fontVariantLigatures: "none",
     lineHeight: leading.relaxed,
@@ -98,6 +96,11 @@ const styles = stylex.create({
     maxWidth: "100%",
     marginInlineStart: "auto",
   },
+  quiet: {
+    transitionProperty: "opacity",
+    transitionDuration: motion.fast,
+    transitionTimingFunction: motion.easeState,
+  },
   code: {
     "--diffs-gap-block": "0px",
     margin: 0,
@@ -105,7 +108,6 @@ const styles = stylex.create({
     minHeight: 0,
     minWidth: 0,
     maxWidth: "100%",
-    maxHeight: "var(--code-max-height, min(28rem, 60vh))",
     overflow: "auto",
     overscrollBehavior: "contain auto",
     borderWidth: SOURCE_EDGE,
@@ -126,6 +128,10 @@ const styles = stylex.create({
   },
 });
 
+/**
+ * What source stands in. Its `quiet` actions, and the switch that wraps lines, show while the
+ * pointer or the keyboard is in it.
+ */
 export function CodeFrame({
   children,
   bounded = false,
@@ -133,14 +139,15 @@ export function CodeFrame({
   styles: extra,
   ...props
 }: Omit<ComponentPropsWithRef<"div">, "style"> & {
-  "data-slot"?: string;
+  /** Scrolls what does not fit the height that source may have here. */
   bounded?: boolean;
   styles?: stylex.StyleXArray<stylex.StyleXStyles | null | false>;
 }) {
   const styled = stylex.props(
     ARTIFACT_SURFACE.face,
+    actionVisibility.host,
     styles.frame,
-    bounded && [styles.literalFrame, type.code],
+    bounded && [vocab.sourceHeight, styles.literalFrame, type.code],
     extra,
   );
   return (
@@ -166,7 +173,7 @@ export function CodeWrapButton({
   return (
     <Tooltip>
       <ToggleButton
-        className={stylex.props(!wrapped && styles.wrap).className}
+        className={stylex.props(!wrapped && actionVisibility.shown).className}
         pressed={wrapped}
         onPressedChange={setCodeWrap}
         aria-label={label}
@@ -188,16 +195,25 @@ interface CodeActionsProps {
   copyable?: boolean;
 }
 
+/** Copies source and wraps its lines. Pass further actions as children. */
 export function CodeActions({
   code,
   labels,
   wrappable = true,
   copyable = true,
+  quiet = false,
   className,
   children,
   ...props
-}: Omit<ComponentPropsWithoutRef<"span">, "style"> & CodeActionsProps) {
-  const styled = stylex.props(styles.actions);
+}: Omit<ComponentPropsWithoutRef<"span">, "style"> &
+  CodeActionsProps & {
+    /** Shown only while the pointer or the keyboard is in the frame. */
+    quiet?: boolean;
+  }) {
+  const styled = stylex.props(
+    styles.actions,
+    quiet && [actionVisibility.shown, styles.quiet],
+  );
   return (
     <span {...props} {...styled} className={cn(styled.className, className)}>
       {children}
@@ -331,7 +347,7 @@ export function CodeBlock({
   sourceBodyRef?: Ref<HTMLDivElement>;
 }) {
   return (
-    <CodeFrame bounded data-slot="code-block" styles={ARTIFACT_SURFACE.source}>
+    <CodeFrame bounded styles={ARTIFACT_SURFACE.source}>
       <CodeCaption
         language={caption ?? language}
         code={children}

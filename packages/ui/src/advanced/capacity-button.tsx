@@ -8,8 +8,6 @@ import { gap, vocab } from "../vocabulary";
 const styles = stylex.create({
   panel: {
     width: "min(18rem, var(--available-width))",
-    maxHeight: "var(--available-height)",
-    overflowY: "auto",
     overflowWrap: "anywhere",
   },
   dial: { width: "var(--icon-md)", height: "var(--icon-md)" },

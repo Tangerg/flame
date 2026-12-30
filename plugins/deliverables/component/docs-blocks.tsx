@@ -3,6 +3,8 @@ import type { Translate } from "@flame/component-sdk";
 import {
   Button,
   Metadata,
+  ProseCell,
+  ProseTable,
   Select,
   Toolbar,
   type EditorBlock,
@@ -71,26 +73,22 @@ function blockContent(block: Exclude<BlockView, ParagraphView>, t: Translate) {
     );
   }
   return (
-    <table
-      data-slot="prose-table"
-      aria-label={t("docs.table")}
-      style={{ width: "100%" }}
-    >
+    <ProseTable aria-label={t("docs.table")}>
       <tbody>
         {block.rows.map((row, index) => (
           <tr key={index}>
             {row.map((cell, column) => (
-              <td
+              <ProseCell
                 key={column}
                 style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}
               >
                 {cell}
-              </td>
+              </ProseCell>
             ))}
           </tr>
         ))}
       </tbody>
-    </table>
+    </ProseTable>
   );
 }
 

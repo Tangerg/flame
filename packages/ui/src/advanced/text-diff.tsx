@@ -102,7 +102,7 @@ export function TextDiff(props: TextDiffProps) {
     if (language) {
       if (view === "changes") return changes;
       return (
-        <CodeFrame bounded styles={vocab.previewHeight}>
+        <CodeFrame bounded>
           <CodeBody label={label} language={language}>
             {props[view]}
           </CodeBody>

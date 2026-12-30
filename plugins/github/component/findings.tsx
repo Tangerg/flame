@@ -180,11 +180,7 @@ function FindingRow({
     made && `${t(decisionWord(made, isRecheck))} · ${made.reason}`;
   return (
     <QuotableRow
-      head={
-        <Markdown size="sm" breaks>
-          {summary}
-        </Markdown>
-      }
+      head={<Markdown breaks>{summary}</Markdown>}
       onQuote={onQuote}
       t={t}
     >

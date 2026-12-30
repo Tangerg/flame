@@ -48,7 +48,7 @@ function passageText(message: HTMLElement, selection?: StaticRange) {
     }
     if (block) separate = true;
   }
-  visit(message.querySelector('[data-slot="message-fold"]') ?? message);
+  visit(message);
   if (start !== undefined && text[start] === " ") start++;
   return { text, runs, start };
 }
