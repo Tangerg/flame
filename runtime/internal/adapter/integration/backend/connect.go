@@ -57,40 +57,38 @@ func (i *instance) failed() bool {
 var errReplaced = fmt.Errorf("backend: the connection attempt was replaced: %w", context.Canceled)
 
 type attempt struct {
-	owner *Backends
-	entry *entry
-	graph *plugins.Graph
-	// previous can still be leaving the slot.
-	previous *attempt
-	// over belongs to the lock of the owner. It is set when the attempt ended or
-	// was replaced.
-	over   bool
-	ctx    context.Context
-	cancel context.CancelFunc
-	done   chan struct{}
+	owner    *Backends
+	entry    *entry
+	graph    *plugins.Graph
+	previous <-chan struct{}
+	ctx      context.Context
+	cancel   context.CancelFunc
+	done     chan struct{}
 	// live and err are the end of the attempt once done closes.
 	live *instance
 	err  error
 }
 
-// title is what people call the plugin.
-func (a *attempt) title() string { return a.graph.Installation().Selected.Label().Title }
-
 func (b *Backends) beginLocked(current *entry, graph *plugins.Graph) *attempt {
 	ctx, cancel := context.WithCancel(b.config.Lifetime.Context())
 	started := &attempt{
-		owner: b, entry: current, graph: graph, previous: current.attempt,
+		owner: b, entry: current, graph: graph, previous: current.settled,
 		ctx: ctx, cancel: cancel, done: make(chan struct{}),
 	}
-	current.attempt, current.failed = started, false
+	current.graph, current.pending, current.settled = graph, started, started.done
 	b.publishLocked()
 	b.attempts.Go(started.run)
 	return started
 }
 
 func (a *attempt) run() {
+	if a.previous != nil {
+		<-a.previous
+	}
 	a.settle()
-	if a.err != nil {
+	// On the first start eager consumers already join this attempt. Only a
+	// successor can have consumers that ended with its predecessor.
+	if a.err != nil || a.previous == nil {
 		return
 	}
 	ctx := a.owner.config.Lifetime.Context()
@@ -103,10 +101,6 @@ func (a *attempt) settle() {
 	b := a.owner
 	defer close(a.done)
 	defer a.cancel()
-	if a.previous != nil {
-		<-a.previous.done
-		a.previous = nil
-	}
 	live, err := a.connect()
 	if err != nil && a.ctx.Err() == nil {
 		// A plugin that changed meanwhile can be the reason. Then this attempt is
@@ -130,13 +124,14 @@ func (a *attempt) publish(live *instance, err error) {
 	b, current := a.owner, a.entry
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	if a.over {
+	if current.pending != a {
 		a.err = errReplaced
 		return
 	}
-	a.over, a.live, a.err = true, live, err
+	current.pending = nil
+	a.live, a.err = live, err
 	if err != nil {
-		current.failed, current.refused = true, true
+		current.refused = true
 		b.publishLocked()
 		b.answerLocked(current, nil)
 		return
@@ -273,6 +268,9 @@ func (b *Backends) endWithdrawnLocked(current *entry) {
 	if current.live == nil || !current.live.ended() {
 		return
 	}
-	current.live, current.failed = nil, current.live.failed()
+	if !current.live.failed() {
+		current.graph = nil
+	}
+	current.live = nil
 	b.publishLocked()
 }
