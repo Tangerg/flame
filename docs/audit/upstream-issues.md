@@ -132,6 +132,27 @@ The cost grows with the log for every Delegate, not for every round.
 Remove the history read when Scope can render the answer from the ended child.
 Check a Delegate that completes, fails, is canceled and cannot start.
 
+## LibreOfficeKit workbook import on macOS
+
+The macOS x64 worker in `@deepseek-ai/libreoffice-kit-darwin-x64` 0.2.4
+can wait indefinitely for an AppKit event while opening an XLSX file.
+On macOS 15 Intel, run the [native deliverables tests](../../plugins/deliverables/backend/engine.native.test.ts)
+with the [pinned worker](../../plugins/deliverables/backend/office-release.json).
+Both [recalculating a workbook](https://github.com/Tangerg/flame/actions/runs/52659575336/job/162964221627)
+and [rendering it](https://github.com/Tangerg/flame/actions/runs/52687637069/job/163059609986)
+have hit the conversion deadline. The failure is intermittent.
+
+Both samples taken halfway to the deadline show the main thread in
+`nextEventMatchingMask` at worker offset `0x4ca6ca9`, waiting until
+`distantFuture`. The [sheet importer](https://github.com/LibreOffice/core/blob/bce0998afefdbc355585ca324285661a2170ba77/sc/source/filter/oox/workbookfragment.cxx#L322-L359)
+yields while sheets are outstanding. The [macOS event loop](https://github.com/LibreOffice/core/blob/bce0998afefdbc355585ca324285661a2170ba77/vcl/osx/salinst.cxx#L632-L662)
+can then block even in a batch worker. Limiting the thread pool still
+leaves this wait in place.
+
+Remove this entry when a published worker can complete sheet import
+without user events and both operations pass under confinement on Intel
+macOS, including the chart text and the refreshed formula cache.
+
 ## A2UI parser dependency
 
 `@a2ui/web_core@0.19.1` and `@a2ui/react@0.17.3` read Zod 3 internals and depend on
