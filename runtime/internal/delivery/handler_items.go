@@ -16,6 +16,20 @@ import (
 
 const maxInlineWindowBytes = 1 << 20
 
+// A page needs the encoded length without retaining another copy of the body.
+type itemBytes int
+
+func (n *itemBytes) Write(p []byte) (int, error) {
+	*n += itemBytes(len(p))
+	return len(p), nil
+}
+
+func itemSize(item protocol.Item) (int, error) {
+	var n itemBytes
+	err := json.MarshalWrite(&n, item)
+	return int(n), err
+}
+
 // An itemWindow presents items until its bytes are used up.
 type itemWindow struct {
 	handler   *handler
@@ -42,12 +56,12 @@ func (h *handler) itemWindow(count, bytes *int) (itemWindow, error) {
 // Even a one-byte window must advance, so its first item always gets in.
 func (w *itemWindow) consume(ctx context.Context) sessions.ItemConsumer {
 	return func(row sessions.ItemRecord) (bool, error) {
+		if w.remaining <= 0 {
+			return false, nil
+		}
 		item, size, err := w.present(ctx, row)
 		if err != nil || size > w.remaining && len(w.items) > 0 {
 			return false, err
-		}
-		if w.items == nil {
-			w.items = make([]protocol.Item, 0, w.limit)
 		}
 		return true, w.place(ctx, item, size)
 	}
@@ -66,8 +80,8 @@ func (w *itemWindow) present(ctx context.Context, row sessions.ItemRecord) (prot
 	if err != nil {
 		return protocol.Item{}, 0, err
 	}
-	encoded, err := json.Marshal(item)
-	return item, len(encoded), err
+	size, err := itemSize(item)
+	return item, size, err
 }
 
 // A body that exceeds the budget travels as a reference to its content.
@@ -82,11 +96,10 @@ func (w *itemWindow) place(ctx context.Context, item protocol.Item, size int) er
 			return err
 		}
 		item.Body = protocol.ItemBody{Type: protocol.BodyDeferred, Content: ref}
-		encoded, err := json.Marshal(item)
+		size, err = itemSize(item)
 		if err != nil {
 			return err
 		}
-		size = len(encoded)
 	}
 	w.items = append(w.items, item)
 	w.remaining -= size

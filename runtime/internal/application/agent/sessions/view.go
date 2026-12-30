@@ -53,9 +53,6 @@ func (i Info) OpeningBasis() (runs.OpeningBasis, error) {
 	}, nil
 }
 
-// unlimited is the limit of a walk that ends with its filter.
-const unlimited = -1
-
 // A reader needs the last ordinal and only the revisions that can still
 // change. The previous active tree may have finished between two reads.
 type ViewPosition struct {
@@ -146,22 +143,20 @@ func (r *viewRead) collect(ctx context.Context) error {
 }
 
 func (r *viewRead) open(ctx context.Context, history ItemFilter) (string, error) {
-	var oldest ItemPosition
 	next, err := r.coordinator.readItems(ctx, history, "", r.request.Limit, func(row ItemRecord) (bool, error) {
 		accepted, err := r.request.Consume(row)
 		if accepted {
 			r.show(row)
-			oldest = row.Position
 		}
 		return accepted, err
 	})
-	if err != nil || next == "" {
+	if err != nil || next.cursor == "" {
 		return "", err
 	}
 	info := r.view.Info
 	if info.ActiveRoot != nil {
 		history.Active = true
-		if err := r.include(ctx, history, oldest); err != nil {
+		if err := r.include(ctx, history, next.last); err != nil {
 			return "", err
 		}
 	}
@@ -171,7 +166,7 @@ func (r *viewRead) open(ctx context.Context, history ItemFilter) (string, error)
 			unresolved[id] = 0
 		}
 	}
-	return next, r.includeKnown(ctx, unresolved)
+	return next.cursor, r.includeKnown(ctx, unresolved)
 }
 
 func (r *viewRead) follow(ctx context.Context, history ItemFilter, since ViewPosition) error {
@@ -205,10 +200,11 @@ func (r *viewRead) readRequests(ctx context.Context) error {
 }
 
 func (r *viewRead) include(ctx context.Context, filter ItemFilter, before ItemPosition) error {
-	return r.coordinator.transcript.WalkItems(ctx, filter, before, unlimited, func(row ItemRecord) (bool, error) {
+	_, err := r.coordinator.transcript.WalkItems(ctx, filter, before, UnlimitedItems, func(row ItemRecord) (bool, error) {
 		r.show(row)
 		return true, r.request.Include(row)
 	})
+	return err
 }
 
 func (r *viewRead) includeKnown(ctx context.Context, revisions ItemRevisions) error {
