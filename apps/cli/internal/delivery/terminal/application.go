@@ -366,7 +366,7 @@ func (a *app) buildInterface(appearance terminalAppearance, version string) {
 	a.prompts = a.interruptForms(a.runs, a.status, func() transcriptHistory { return a.transcript.history }, nil)
 	a.prompt.interrupts = a.prompts
 	a.buildWorkspacePicker()
-	a.buildTimeline()
+	a.timeline = a.newTimelineDialog()
 	a.rollbacks = a.newRollbackPicker()
 	a.turnPicker = a.newTurnPicker()
 	a.shellPicker = a.newShellPicker()
@@ -551,11 +551,6 @@ func (a *app) terminalClosed() bool { return a.closed }
 func (a *app) currentTranscript() *transcriptView { return a.transcript }
 
 func (a *app) presentTranscript(transcript *transcriptView) *transcriptView {
-	a.timeline.dialog.Dismiss()
-	return a.replaceTranscript(transcript)
-}
-
-func (a *app) replaceTranscript(transcript *transcriptView) *transcriptView {
 	previous := a.transcript
 	a.transcript = transcript
 	a.wireTranscript(transcript)

@@ -39,9 +39,17 @@ func (m methodMeta) decodeResult(encoded []byte, parameters any) (any, error) {
 		if start.ReadyAt.IsZero() || !slices.EqualFunc(start.Topics, request.Topics, protocol.Topic.Equal) {
 			return nil, invalidRemote("catalog acknowledgement differs from requested topics")
 		}
+	case protocol.GetSessionSnapshotRequest:
+		if !value.(*protocol.SessionView).Matches(request.SessionID) {
+			return nil, invalidRemote("snapshot contains another session history")
+		}
 	case protocol.WatchSessionRequest:
-		if value.(*protocol.SessionView).Info.ID != request.SessionID {
-			return nil, invalidRemote("session watch answered with another session")
+		if !value.(*protocol.SessionView).Matches(request.SessionID) {
+			return nil, invalidRemote("session watch opened another session history")
+		}
+	case protocol.ListItemsRequest:
+		if !value.(*protocol.ItemPage).BelongsTo(request.SessionKey) {
+			return nil, invalidRemote("item page contains another session history")
 		}
 	case protocol.WatchShellRequest:
 		start := value.(*protocol.ShellStart)

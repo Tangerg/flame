@@ -3053,6 +3053,40 @@ func TestInteractiveApprovalAndCompletionPrecedeTheStartReceipt(t *testing.T) {
 	quitInteractiveSession(t, session)
 }
 
+func TestInteractiveTimelineCanForkAfterTheStartReceipt(t *testing.T) {
+	finish := make(chan struct{})
+	hosted := startPTYRuntime(t, runtimefixture.StreamReply(t, finish))
+	observer := observePTYRuntime(t, hosted.remote)
+	link := breakConnection(t, &hosted)
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 100, Rows: 28}, nil, "--notifications=false")
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	id := readPTYSession(t, observer).Info.ID
+	held, release := link.holdReply(t, "runs.start")
+	const prompt = "check the release"
+	writeTerminalInput(t, session, prompt+"\r")
+	waitForHeldRequest(t, held)
+	waitForVisibleTerminalText(t, session, "Inspecting", "f9 live")
+	writeTerminalInput(t, session, "\x07")
+	waitForVisibleTerminalText(t, session, "Timeline", prompt, "enter open")
+	writeTerminalInput(t, session, "release")
+	waitForVisibleTerminalText(t, session, "Timeline", "❯ release")
+	close(finish)
+	waitForFinishedRuns(t, observer, id, 1)
+	screen := waitForVisibleTerminalText(t, session, "All clear", "Timeline", "❯ release")
+	if strings.Contains(strings.Join(screen.Rows(), "\n"), "alt+f fork") {
+		t.Fatal("timeline offered a fork before the start was acknowledged")
+	}
+	release()
+	waitForVisibleTerminalText(t, session, "Timeline", "❯ release", "alt+f fork")
+	writeTerminalInput(t, session, "\x1b[102;3:1u")
+	waitForVisibleTerminalText(t, session, "forked the session")
+	page, err := observer.ListSessions(t.Context(), conversation.SessionQuery{})
+	if err != nil || len(page.Items) != 2 {
+		t.Fatalf("sessions after fork = %d, %v", len(page.Items), err)
+	}
+	quitInteractiveSession(t, session)
+}
+
 func TestInteractiveStopPrecedesTheStartReceipt(t *testing.T) {
 	finish := make(chan struct{})
 	hosted := startPTYRuntime(t, runtimefixture.StreamReply(t, finish))

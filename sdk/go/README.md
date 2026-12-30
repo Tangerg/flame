@@ -117,8 +117,9 @@ session. Refresh both on `protocol.TopicPolicy`.
   as `SourceVersion`. Confirm the returned preview.
 - `WatchSession` returns the Session view and a stream of its changes. Use
   `SessionView.Apply` for each change and `SessionView.Extend` for an earlier
-  page of `ListItems`. A changed history needs a new watch. On deletion,
-  discard the view.
+  page of `ListItems` in the default newest-first order. Treat views, pages and
+  changes as immutable because unchanged records and slices are shared.
+  A changed history needs a new watch. On deletion, discard the view.
 - A watch may publish a Run before `StartRun` returns. Match its
   `OpeningKeyDigest` with `identity.OpeningKeyDigest(key)` to display the
   recorded message in place of its local echo. Keep the original command

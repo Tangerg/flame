@@ -134,8 +134,7 @@ func (a *app) rollBack(argument string) error {
 		return a.lifecycle.prepareSessionRollback(argument)
 	}
 	a.readTimeline(func(history timelineHistory) {
-		entries := slices.DeleteFunc(buildTimelineEntries(history.runs, history.prompts), func(entry timelineEntry) bool { return entry.Depth > 0 })
-		a.rollbacks.show(entries)
+		a.rollbacks.show(slices.Collect(history.roots()))
 	})
 	return nil
 }

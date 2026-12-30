@@ -1,6 +1,35 @@
 import { equalJSON } from "@frame/sdk/json";
-import type { ItemPage, SessionCard, SessionView, ViewChange } from "@flame/runtime-client/wire";
+import type {
+  InputRecord,
+  Item,
+  ItemPage,
+  Request,
+  SessionKey,
+  SessionCard,
+  SessionView,
+  ViewChange,
+} from "@flame/runtime-client/wire";
 import { compareRuntimeInstants } from "./instant";
+
+/** Names the first set of records outside the requested history. */
+export function historyMismatch(
+  key: SessionKey,
+  page: Pick<ViewChange, "items" | "runs">,
+  requests?: Request[],
+) {
+  const foreign = (record: SessionKey) =>
+    record.sessionId !== key.sessionId || record.historyId !== key.historyId;
+  if (page.items?.some(foreign)) return "items";
+  if (page.runs?.some(foreign)) return "runs";
+  if (requests?.some(foreign)) return "requests";
+}
+
+/** Checks a change against the history established by the opening frame. */
+export function changeMismatch(key: SessionKey, change: ViewChange): string | undefined {
+  const { id, historyId } = change.info.card.session;
+  if (id !== key.sessionId || historyId !== key.historyId) return "info.card.session";
+  return historyMismatch(key, change, change.requests);
+}
 
 export function latestSessionOutcome(card: SessionCard) {
   const { session, activity, lastRootId, lastRootOutcome } = card;
@@ -14,28 +43,58 @@ export function latestSessionOutcome(card: SessionCard) {
   }
 }
 
+function compareText(left: string, right: string) {
+  return left === right ? 0 : left < right ? -1 : 1;
+}
+
 function compareDecimal(left: string, right: string) {
-  return left.length - right.length || (left < right ? -1 : left === right ? 0 : 1);
+  return left.length - right.length || compareText(left, right);
 }
 
-function byKey<T>(key: (record: T) => string, ...lists: readonly (readonly T[])[]): Map<string, T> {
-  return new Map(lists.flat().map((record) => [key(record), record]));
+// Both sources are ordered by stable positions. Equal positions are the
+// same record, so consume both and keep the later revision.
+function mergeRevisions<T>(older: T[], later: T[], compare: (a: T, b: T) => number): T[] {
+  if (!later.length) return older;
+  if (!older.length) return later;
+  const result: T[] = [];
+  let i = 0;
+  let j = 0;
+  while (i < older.length && j < later.length) {
+    const a = older[i]!;
+    const b = later[j]!;
+    const order = compare(a, b);
+    result.push(order < 0 ? a : b);
+    if (order <= 0) i++;
+    if (order >= 0) j++;
+  }
+  while (i < older.length) result.push(older[i++]!);
+  while (j < later.length) result.push(later[j++]!);
+  return result;
 }
 
-/** The later page wins. What it does not name stays the same object. */
+// Once a message enters history its item represents the accepted input.
+function unappliedInputs(inputs: InputRecord[], added: Item[]): InputRecord[] {
+  if (!inputs.length || !added.length) return inputs;
+  const entered = new Set<string>();
+  for (const item of added) {
+    if (item.kind === "user") entered.add(item.id);
+  }
+  return entered.size ? inputs.filter((input) => !entered.has(input.delivery.userItemId)) : inputs;
+}
+
 function join(earlier: ItemPage, later: ItemPage): ItemPage {
-  const items = byKey((item) => item.id, earlier.items, later.items);
-  const runs = byKey((run) => run.id, earlier.runs, later.runs);
-  const inputs = byKey((input) => input.delivery.userItemId, earlier.inputs, later.inputs);
   return {
-    items: [...items.values()].sort((a, b) => compareDecimal(b.ordinal, a.ordinal)),
-    runs: [...runs.values()].sort(
-      (a, b) => compareRuntimeInstants(a.createdAt, b.createdAt) || (a.id < b.id ? -1 : 1),
+    items: mergeRevisions(earlier.items, later.items, (a, b) =>
+      compareDecimal(b.ordinal, a.ordinal),
     ),
-    // A message that has entered the history is no input any more.
-    inputs: [...inputs.values()]
-      .filter((input) => !items.has(input.delivery.userItemId))
-      .sort((a, b) => compareDecimal(a.delivery.sequence, b.delivery.sequence)),
+    runs: mergeRevisions(
+      earlier.runs,
+      later.runs,
+      (a, b) => compareRuntimeInstants(a.createdAt, b.createdAt) || compareText(a.id, b.id),
+    ),
+    inputs: mergeRevisions(unappliedInputs(earlier.inputs, later.items), later.inputs, (a, b) =>
+      compareDecimal(a.delivery.sequence, b.delivery.sequence),
+    ),
     ...(earlier.next ? { next: earlier.next } : {}),
   };
 }
@@ -50,7 +109,7 @@ export function applySessionChange(view: SessionView, change: ViewChange): Sessi
   };
 }
 
-/** Returns the view with the page of history before it. */
+/** Returns the view with the preceding newest-first page of history. */
 export function withEarlierHistory(view: SessionView, earlier: ItemPage): SessionView {
   return { ...view, items: join(earlier, view.items) };
 }

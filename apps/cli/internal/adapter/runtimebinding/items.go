@@ -12,7 +12,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
@@ -48,44 +47,26 @@ func (c *Connection) ReadRunTranscript(ctx context.Context, key protocol.Session
 	return blocks, nil
 }
 
-const openingPromptRuneLimit = 400
-
 // ReadOpeningPrompts returns the start of the prompt that opened each root Run.
 // A Run that Runtime opened by itself has none.
-func (c *Connection) ReadOpeningPrompts(ctx context.Context, key protocol.SessionKey) (map[string]string, error) {
+func (c *Connection) ReadOpeningPrompts(ctx context.Context, key protocol.SessionKey) (conversation.OpeningPrompts, error) {
 	request := protocol.ListItemsRequest{
 		SessionKey: key, IncludeChildren: new(false), Kind: []protocol.ItemKind{protocol.ItemUser},
 		PageQuery: protocol.PageQuery{Limit: new(conversation.MaximumPageRows)}, Order: protocol.ItemOrderDesc,
 	}
-	prompts := make(map[string]string)
+	prompts := make(conversation.OpeningPrompts)
 	for page, err := range c.itemPages(ctx, request) {
 		if err != nil {
 			return nil, err
 		}
-		for _, item := range page.Data {
-			if err := c.resolveItemBody(ctx, &item); err != nil {
+		for i := range page.Data {
+			if err := c.resolveItemBody(ctx, &page.Data[i]); err != nil {
 				return nil, err
 			}
-			if delivery := item.Body.Delivery; delivery == nil || delivery.Origin != protocol.DeliveryOpening {
-				continue
-			}
-			prompts[item.RunID] = truncateRunes(openingPrompt(item.Body.Blocks), openingPromptRuneLimit)
 		}
+		prompts.Include(page.Data)
 	}
 	return prompts, nil
-}
-
-func openingPrompt(blocks []protocol.Block) string {
-	var prompt, files []string
-	for _, block := range blocks {
-		switch {
-		case block.Kind == protocol.BlockText:
-			prompt = append(prompt, block.Text)
-		case block.Content != nil:
-			files = append(files, "@"+cmp.Or(block.Label, block.Content.Name, string(block.Kind)))
-		}
-	}
-	return cmp.Or(strings.TrimSpace(strings.Join(prompt, "\n\n")), strings.Join(files, " "))
 }
 
 func (c *Connection) RecentAssistantReplies(ctx context.Context, key protocol.SessionKey) iter.Seq2[conversation.Block, error] {
@@ -141,9 +122,6 @@ func (c *Connection) readItemPage(ctx context.Context, request protocol.ListItem
 	page, err := c.client.ListItems(ctx, request)
 	if err != nil {
 		return nil, classifyError(err)
-	}
-	if page == nil {
-		return nil, runtimeContractViolation("list items returned a nil page")
 	}
 	if err := pages.Advance(page.NextCursor); err != nil {
 		return nil, runtimeContractViolation("list items: %v", err)
@@ -343,17 +321,4 @@ func (c *Connection) projectTool(ctx context.Context, item protocol.Item) (conve
 	}
 	tool.Problem = body.Problem.Clone()
 	return tool, tool.Validate()
-}
-
-const toolSummaryRuneLimit = 120
-
-func truncateRunes(value string, limit int) string {
-	if limit <= 0 {
-		return ""
-	}
-	if utf8.RuneCountInString(value) <= limit {
-		return value
-	}
-	runes := []rune(value)
-	return string(runes[:limit-1]) + "…"
 }

@@ -166,6 +166,13 @@ func TestRemoteSessionWatchRejectsInvalidChanges(t *testing.T) {
 		damage func(string, string) string
 	}{
 		{"wrong-session", protocol.ErrInvalidResponse, func(frame, id string) string { return strings.ReplaceAll(frame, id, "ses_different") }},
+		{"wrong-run-session", protocol.ErrInvalidResponse, func(frame, id string) string {
+			lead, runs, ok := strings.Cut(frame, `"runs":[`)
+			if !ok {
+				return frame
+			}
+			return lead + `"runs":[` + strings.Replace(runs, `"sessionId":"`+id+`"`, `"sessionId":"ses_different"`, 1)
+		}},
 		{"change-and-reset", protocol.ErrInvalidResponse, func(frame, _ string) string {
 			return strings.Replace(frame, `"change":`, `"reset":{"reason":"historyChanged"},"change":`, 1)
 		}},

@@ -199,7 +199,6 @@ func (r *runs) showRunProgress(active protocol.Run) {
 }
 
 func (r *runs) settleObservedRun() {
-	r.link.refreshOpenTimeline()
 	if r.session.busy() || r.session.outcome().Kind == "" {
 		return
 	}

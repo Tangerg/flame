@@ -3,7 +3,6 @@ package runtimebinding
 import (
 	"context"
 	"fmt"
-	"maps"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
@@ -16,7 +15,7 @@ func (c *Connection) GetSession(ctx context.Context, id string) (conversation.Vi
 	if err != nil {
 		return conversation.View{}, classifyError(err)
 	}
-	return c.openView(ctx, id, view)
+	return c.openView(ctx, view)
 }
 
 func (c *Connection) ReadSessionTranscript(ctx context.Context, id string) (conversation.View, error) {
@@ -52,35 +51,28 @@ func (c *Connection) earlierPage(ctx context.Context, key protocol.SessionKey, p
 	if err != nil {
 		return conversation.HistoryPage{}, err
 	}
-	blocks := make(map[string]conversation.Block, len(page.Data))
-	if err := c.bindItems(ctx, key, *page, blocks); err != nil {
+	blocks, err := c.bindItems(ctx, page.Data)
+	if err != nil {
 		return conversation.HistoryPage{}, err
 	}
 	return conversation.HistoryPage{Items: *page, Blocks: blocks}, nil
 }
 
-func (c *Connection) openView(ctx context.Context, id string, source *protocol.SessionView) (conversation.View, error) {
-	if source == nil || source.Info.ID != id {
-		return conversation.View{}, runtimeContractViolation("invalid snapshot for %q", id)
-	}
+func (c *Connection) openView(ctx context.Context, source *protocol.SessionView) (conversation.View, error) {
 	bound, err := c.sessionWorkspace(ctx, source.Info.WorkspaceID)
 	if err != nil {
 		return conversation.View{}, err
 	}
-	blocks := make(map[string]conversation.Block, len(source.Items.Data))
-	if err := c.bindItems(ctx, source.Info.Key(), source.Items, blocks); err != nil {
+	blocks, err := c.bindItems(ctx, source.Items.Data)
+	if err != nil {
 		return conversation.View{}, err
 	}
 	return projectView(*source, bound, blocks)
 }
 
-func projectView(source protocol.SessionView, bound workspace.Binding, blocks map[string]conversation.Block) (conversation.View, error) {
+func projectView(source protocol.SessionView, bound workspace.Binding, blocks conversation.Blocks) (conversation.View, error) {
 	view := conversation.View{SessionView: source, Workspace: bound, Blocks: blocks}
-	key := source.Info.Key()
 	for _, request := range source.Requests {
-		if request.SessionKey != key {
-			return conversation.View{}, runtimeContractViolation("request %s belongs to another session history", request.ID)
-		}
 		prompt, err := projectRequest(request, view.Blocks[request.ItemID])
 		if err != nil {
 			return conversation.View{}, err
@@ -90,26 +82,20 @@ func projectView(source protocol.SessionView, bound workspace.Binding, blocks ma
 	return view, nil
 }
 
-func (c *Connection) bindItems(ctx context.Context, key protocol.SessionKey, page protocol.ItemPage, blocks map[string]conversation.Block) error {
-	for _, run := range page.Runs {
-		if run.Key() != key {
-			return runtimeContractViolation("run %q has the wrong session history", run.ID)
+func (c *Connection) bindItems(ctx context.Context, items []protocol.Item) (conversation.Blocks, error) {
+	blocks := make(conversation.Blocks, len(items))
+	for i := range items {
+		item := &items[i]
+		if err := c.resolveItemBody(ctx, item); err != nil {
+			return nil, err
 		}
-	}
-	for i, item := range page.Data {
-		if item.SessionKey != key {
-			return runtimeContractViolation("item %s belongs to another session history", item.ID)
-		}
-		if err := c.resolveItemBody(ctx, &page.Data[i]); err != nil {
-			return err
-		}
-		block, err := c.projectItem(ctx, page.Data[i])
+		block, err := c.projectItem(ctx, *item)
 		if err != nil {
-			return err
+			return nil, err
 		}
-		blocks[item.ID] = block
+		blocks[item.ID] = &block
 	}
-	return nil
+	return blocks, nil
 }
 
 func (c *Connection) ObserveSession(ctx context.Context, id string) (conversation.Observation, error) {
@@ -119,7 +105,7 @@ func (c *Connection) ObserveSession(ctx context.Context, id string) (conversatio
 		cancel()
 		return conversation.Observation{}, classifyError(err)
 	}
-	view, err := c.openView(streamCtx, id, source)
+	view, err := c.openView(streamCtx, source)
 	if err != nil {
 		cancel()
 		return conversation.Observation{}, err
@@ -155,9 +141,8 @@ func (c *Connection) follow(ctx context.Context, bound *workspace.Binding, event
 			}
 			*bound = updated
 		}
-		page := protocol.ItemPage{Page: protocol.Page[protocol.Item]{Data: change.Items}, Runs: change.Runs}
-		blocks := make(map[string]conversation.Block, len(change.Items))
-		if err := c.bindItems(ctx, change.Info.Key(), page, blocks); err != nil {
+		blocks, err := c.bindItems(ctx, change.Items)
+		if err != nil {
 			return conversation.SessionEvent{}, err
 		}
 		resolved := *bound
@@ -166,10 +151,7 @@ func (c *Connection) follow(ctx context.Context, bound *workspace.Binding, event
 			if err != nil {
 				return conversation.View{}, runtimeContractViolation("invalid session change")
 			}
-			all := make(map[string]conversation.Block, len(source.Items.Data))
-			maps.Copy(all, view.Blocks)
-			maps.Copy(all, blocks)
-			return projectView(source, resolved, all)
+			return projectView(source, resolved, view.Blocks.With(blocks))
 		}}, nil
 	case event.Reset == nil:
 		return conversation.SessionEvent{}, runtimeContractViolation("empty session notification")

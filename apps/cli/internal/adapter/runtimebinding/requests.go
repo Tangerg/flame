@@ -28,11 +28,11 @@ func questionRecord(item protocol.Item) conversation.QuestionRecord {
 	return record
 }
 
-func projectRequest(req protocol.Request, block conversation.Block) (conversation.Interrupt, error) {
+func projectRequest(req protocol.Request, block *conversation.Block) (conversation.Interrupt, error) {
 	switch req.Kind {
 	case protocol.RequestApproval:
 		p := req.Options.Proposal
-		if p == nil || block.Tool == nil || p.Tool.Name != block.Tool.Name || p.Tool.Origin != block.Tool.Origin || !bytes.Equal(p.Arguments, block.Tool.ArgumentsJSON) {
+		if p == nil || block == nil || block.Tool == nil || p.Tool.Name != block.Tool.Name || p.Tool.Origin != block.Tool.Origin || !bytes.Equal(p.Arguments, block.Tool.ArgumentsJSON) {
 			return nil, runtimeContractViolation("approval %s does not match the displayed invocation", req.ID)
 		}
 		title := "Approve " + conversation.ToolLabel(p.Tool)

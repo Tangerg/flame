@@ -13,7 +13,6 @@ import {
   type CatalogEvent,
   type WatchRuntimeRequest,
   type CatalogStart,
-  type WatchSessionRequest,
   type SessionEvent,
   type SessionView,
   type WatchShellRequest,
@@ -21,6 +20,7 @@ import {
   type ShellStart,
 } from "@flame/runtime-client/wire";
 import { protocolViolation, RpcConnectionError } from "./errors";
+import { changeMismatch } from "./sessionView";
 
 /** Release the channel when its reader exits early, fails or cancels. */
 export function iterableOf<T>(
@@ -155,26 +155,20 @@ export function streamSession(signal?: AbortSignal) {
   const stream = eventStream(channel, signal);
   return {
     ...stream,
-    observe(start: SessionView, request: WatchSessionRequest) {
-      const { id, historyId } = start.info.card.session;
-      if (id !== request.sessionId) {
-        throw protocolViolation(
-          "session watch",
-          "$.info.card.session.id",
-          "does not match the watched session",
-        );
-      }
+    observe(start: SessionView) {
+      const { id: sessionId, historyId } = start.info.card.session;
+      const key = { sessionId, historyId };
       const end = (error?: Error) =>
         stream.fail(error ?? new RpcConnectionError("session subscription ended unexpectedly"));
       return observeNotifications(SESSIONS_WATCH_EVENT, {
         async next(event, metadata) {
-          const session = event.change?.info.card.session;
-          if (session && (session.id !== id || session.historyId !== historyId)) {
+          const mismatch = event.change && changeMismatch(key, event.change);
+          if (mismatch) {
             stream.fail(
               protocolViolation(
                 "session change",
-                "$.change.info.card.session",
-                "does not match the watched session",
+                `$.change.${mismatch}`,
+                "does not match the watched history",
                 metadata?.requestId,
               ),
             );

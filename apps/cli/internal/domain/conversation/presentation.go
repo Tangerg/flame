@@ -376,3 +376,22 @@ func ToolLabel(tool protocol.ToolID) string {
 	}
 	return tool.Name
 }
+
+// Abbreviate leaves room for the ellipsis only if the text exceeds the rune limit.
+func Abbreviate(value string, limit int) string {
+	if limit <= 0 {
+		return ""
+	}
+	if len(value) <= limit {
+		return value
+	}
+	last := 0
+	for offset := range value {
+		if limit == 0 {
+			return value[:last] + "…"
+		}
+		last = offset
+		limit--
+	}
+	return value
+}

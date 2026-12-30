@@ -15,6 +15,8 @@ import (
 	"github.com/Tangerg/scope/tools/fs"
 )
 
+const toolSummaryRuneLimit = 120
+
 // argumentSummary is what a builtin's arguments contribute to its transcript row.
 type argumentSummary struct {
 	command, path, query, text string
@@ -30,7 +32,7 @@ func summarizeToolArguments(call *conversation.ToolCall, target string) {
 	}
 	call.Command, call.Path, call.Query = summary.command, summary.path, summary.query
 	if summary.text != "" {
-		call.Summary = truncateRunes(summary.text, toolSummaryRuneLimit)
+		call.Summary = conversation.Abbreviate(summary.text, toolSummaryRuneLimit)
 	}
 }
 

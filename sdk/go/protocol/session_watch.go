@@ -8,6 +8,8 @@ type WatchSessionRequest struct {
 // ViewChange has every record that is new or has changed since the last event of
 // the watch. Info and Requests are complete. A history only grows until it is
 // replaced, which ends the watch, so a change never takes a record away.
+// Each list has the same order as in SessionView. A revision keeps its
+// position, even when the change omits unchanged neighbors.
 type ViewChange struct {
 	Info     SessionInfo   `json:"info"`
 	Items    []Item        `json:"items,omitempty"`

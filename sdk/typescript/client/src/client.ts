@@ -11,6 +11,7 @@ import {
   RpcTransportError,
 } from "./errors";
 import { isPluginDeliveryMethod } from "./request";
+import { historyMismatch } from "./sessionView";
 import { PROBLEM_CODES, STREAM_ERROR, type FailureData } from "@flame/runtime-client/wire";
 import type {
   Transport,
@@ -166,11 +167,36 @@ export interface RpcClient {
 
 type ResultDelivery = "value" | "json";
 
+// Retain only the requested identity while waiting for a response.
+function responseCheck(method: WireMethodName, params: unknown) {
+  switch (method) {
+    case "sessions.snapshot":
+    case "sessions.watch": {
+      const { sessionId } = params as WireParams<"sessions.snapshot">;
+      return (result: unknown) => {
+        const { info, items, requests } = result as WireResult<"sessions.snapshot">;
+        const { id, historyId } = info.card.session;
+        if (id !== sessionId) return "info.card.session.id";
+        const mismatch = historyMismatch({ sessionId, historyId }, items, requests);
+        if (mismatch && mismatch !== "requests") return `items.${mismatch}`;
+        return mismatch;
+      };
+    }
+    case "items.list": {
+      const { sessionId, historyId } = params as WireParams<"items.list">;
+      return (result: unknown) =>
+        historyMismatch({ sessionId, historyId }, result as WireResult<"items.list">);
+    }
+    default:
+      return wireAcknowledgementCheck(method, params);
+  }
+}
+
 interface AwaitingResponse {
   state: "awaiting";
   method: WireMethodName;
   delivery: ResultDelivery;
-  acknowledgement: ReturnType<typeof wireAcknowledgementCheck>;
+  acknowledgement: ReturnType<typeof responseCheck>;
   resolve: (value: unknown, streamed: boolean) => void;
   reject: (err: unknown) => void;
 }
@@ -525,7 +551,7 @@ export function createRpcClient(
         state: "awaiting",
         method,
         delivery,
-        acknowledgement: wireAcknowledgementCheck(method, req.params),
+        acknowledgement: responseCheck(method, req.params),
         resolve: (value, streamed) => {
           if (observe && streamed) {
             let observation: StreamObservation;

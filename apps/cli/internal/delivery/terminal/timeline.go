@@ -3,6 +3,7 @@ package terminal
 import (
 	"cmp"
 	"context"
+	"iter"
 	"slices"
 	"strings"
 
@@ -26,7 +27,7 @@ const goalRoundLabel = "Goal round"
 const forkTitleColumns = 60
 
 type timelineEntry struct {
-	Run    protocol.Run
+	Run    *protocol.Run
 	Prompt string
 	// Previous is the root before this one, or empty for the first.
 	Previous string
@@ -49,148 +50,152 @@ func (e timelineEntry) label(glyphs kit.Glyphs) string {
 
 func (e timelineEntry) detail() string {
 	age := compactRelativeAge(e.Run.CreatedAt)
-	if conversation.OutcomeOf(e.Run).Kind == runoutcome.Completed {
+	outcome := conversation.OutcomeOf(*e.Run)
+	if outcome.Kind == runoutcome.Completed {
 		return age
 	}
-	return cmp.Or(conversation.Ending(conversation.OutcomeOf(e.Run).Kind), string(e.Run.Status)) + format.Separator + age
+	return cmp.Or(conversation.Ending(outcome.Kind), string(e.Run.Status)) + format.Separator + age
 }
 
-func buildTimelineEntries(runs []protocol.Run, prompts map[string]string) []timelineEntry {
-	children := make(map[string][]protocol.Run)
-	var roots []protocol.Run
-	for _, run := range runs {
-		if run.ParentRunID == "" {
-			roots = append(roots, run)
-		} else {
-			children[run.ParentRunID] = append(children[run.ParentRunID], run)
+// A history grows until Runtime replaces it. A watch can revise the Runs
+// on the current page without changing where they belong in the full tree.
+type timelineHistory struct {
+	runs     map[string]*protocol.Run
+	children map[string][]string
+	prompts  conversation.OpeningPrompts
+}
+
+func newTimelineHistory(runs []protocol.Run, prompts conversation.OpeningPrompts) timelineHistory {
+	h := timelineHistory{
+		runs:     make(map[string]*protocol.Run, len(runs)),
+		children: make(map[string][]string),
+		prompts:  prompts,
+	}
+	h.include(runs)
+	return h
+}
+
+func (h timelineHistory) include(runs []protocol.Run) {
+	for i := range runs {
+		run := &runs[i]
+		if h.runs[run.ID] == nil {
+			h.children[run.ParentRunID] = append(h.children[run.ParentRunID], run.ID)
+		}
+		h.runs[run.ID] = run
+	}
+}
+
+func (h timelineHistory) observe(page protocol.ItemPage) {
+	h.include(page.Runs)
+	h.prompts.Include(page.Data)
+}
+
+func (h timelineHistory) roots() iter.Seq[timelineEntry] {
+	return func(yield func(timelineEntry) bool) {
+		roots := h.children[""]
+		for i, id := range slices.Backward(roots) {
+			entry := timelineEntry{Run: h.runs[id], Prompt: h.prompts[id]}
+			if i > 0 {
+				entry.Previous = roots[i-1]
+			}
+			if !yield(entry) {
+				return
+			}
 		}
 	}
-	entries := make([]timelineEntry, 0, len(runs))
-	for i, root := range slices.Backward(roots) {
-		entry := timelineEntry{Run: root, Prompt: prompts[root.ID]}
-		if i > 0 {
-			entry.Previous = roots[i-1].ID
-		}
-		entries = append(entries, entry)
-		appendTimelineDescendants(&entries, children, root.ID, 1)
+}
+
+func (h timelineHistory) entries() []timelineEntry {
+	entries := make([]timelineEntry, 0, len(h.runs))
+	for root := range h.roots() {
+		entries = append(entries, root)
+		entries = h.appendChildren(entries, root.Run.ID, 1)
 	}
 	return entries
 }
 
-func appendTimelineDescendants(entries *[]timelineEntry, children map[string][]protocol.Run, parentID string, depth int) {
-	for _, child := range children[parentID] {
-		*entries = append(*entries, timelineEntry{Run: child, Depth: depth})
-		appendTimelineDescendants(entries, children, child.ID, depth+1)
+func (h timelineHistory) appendChildren(entries []timelineEntry, parent string, depth int) []timelineEntry {
+	for _, id := range h.children[parent] {
+		entries = append(entries, timelineEntry{Run: h.runs[id], Depth: depth})
+		entries = h.appendChildren(entries, id, depth+1)
 	}
+	return entries
 }
 
 type timelineDialog struct {
 	*pickerDialog[timelineEntry]
-	keys    keymap.Map
-	runs    []protocol.Run
-	prompts map[string]string
-	live    bool
+	history timelineHistory
 }
 
-func newTimelineDialog(stack *workspaceScene, jump, fork func(timelineEntry)) *timelineDialog {
+func (a *app) newTimelineDialog() *timelineDialog {
 	t := &timelineDialog{}
-	t.keys.Bind(forkRun, input.Alt.Rune('f'))
-	t.keys.SetPressOnly(forkRun, true)
+	var keys keymap.Map
+	keys.Bind(forkRun, input.Alt.Rune('f'))
+	keys.SetPressOnly(forkRun, true)
 	t.pickerDialog = newPickerDialog(pickerDialogConfig[timelineEntry]{
-		stack: stack, title: "Timeline", verb: always[timelineEntry]("open"),
+		stack: a.stack, title: "Timeline", verb: always[timelineEntry]("open"),
 		pickerConfig: pickerConfig[timelineEntry]{
 			placeholder: "search prompts",
-			label:       func(entry timelineEntry) string { return entry.label(stack.theme.Glyphs) },
+			label:       func(entry timelineEntry) string { return entry.label(a.stack.theme.Glyphs) },
 			detail:      timelineEntry.detail,
 			key:         func(entry timelineEntry) string { return entry.Run.ID },
-			choose:      jump,
+			choose:      a.openTimelineEntry,
 		},
 		hints: func() []keyHint {
-			if _, ok := t.picker.visibleChoice(); !ok || t.live {
+			if _, ok := t.picker.visibleChoice(); !ok || a.runs.blocksAdmission() {
 				return nil
 			}
-			return []keyHint{{key: firstKey(&t.keys, forkRun), label: "fork", action: forkRun}}
+			return []keyHint{{key: firstKey(&keys, forkRun), label: "fork", action: forkRun}}
 		},
-		keys: &t.keys,
+		keys: &keys,
 		do: func(keymap.Action) bool {
-			if entry, visible := t.picker.List().PresentedCurrent(); visible && !t.live {
-				fork(entry)
+			if entry, visible := t.picker.List().PresentedCurrent(); visible && !a.runs.blocksAdmission() {
+				a.forkFromTimeline(entry)
 			}
 			return true
 		},
 		dismissed: func() {
-			t.runs, t.prompts = nil, nil
+			t.history = timelineHistory{}
 			t.picker.Reset()
-			t.present()
+			t.picker.List().SetItems(nil)
 		},
 	})
 	return t
 }
 
-func (t *timelineDialog) present() {
-	t.picker.List().SetItems(buildTimelineEntries(t.runs, t.prompts))
-}
-
-func (t *timelineDialog) show(history timelineHistory, live bool) {
-	t.runs, t.prompts, t.live = history.runs, history.prompts, live
-	t.pickerDialog.show(buildTimelineEntries(t.runs, t.prompts))
-}
-
-func (t *timelineDialog) refresh(runs []protocol.Run, turns []turnChoice, live bool) {
-	positions := make(map[string]int, len(t.runs))
-	for position, run := range t.runs {
-		positions[run.ID] = position
-	}
-	for _, run := range runs {
-		if position, found := positions[run.ID]; found {
-			t.runs[position] = run
-		} else {
-			t.runs = append(t.runs, run)
+func (a *app) openTimelineEntry(entry timelineEntry) {
+	if entry.Run.Status != protocol.RunStatusFinished && a.transcript.JumpToRun(entry.Run.ID) {
+		if err := a.shell.FocusTranscript(); err != nil {
+			warnFailed(a.status, "focus the conversation", err)
 		}
+		return
 	}
-	for _, turn := range turns {
-		if t.prompts[turn.origin.run] == "" {
-			t.prompts[turn.origin.run] = turn.prompt
-		}
-	}
-	t.live = live
-	t.present()
+	a.showSavedRunTranscript(*entry.Run)
 }
 
-func (a *app) buildTimeline() {
-	a.timeline = newTimelineDialog(a.stack,
-		func(entry timelineEntry) {
-			if entry.Run.Status != protocol.RunStatusFinished && a.transcript.JumpToRun(entry.Run.ID) {
-				if err := a.shell.FocusTranscript(); err != nil {
-					warnFailed(a.status, "focus the conversation", err)
-				}
-				return
-			}
-			a.showSavedRunTranscript(entry.Run)
-		},
-		func(entry timelineEntry) {
-			if a.runs.blocksAdmission() {
-				a.timeline.dialog.warn(errRunFirst.Error())
-				return
-			}
-			if entry.Run.Key() != a.session.Info.Key() {
-				a.timeline.dialog.warn(repeatInSession)
-				return
-			}
-			a.timeline.dialog.Dismiss()
-			label := text.Of(entry.label(a.prompt.theme.Glyphs), grid.Style{}).Truncate(forkTitleColumns, a.prompt.theme.Glyphs.Ellipsis)
-			a.lifecycle.forkSession(entry.Run.ID, "Fork from "+label.String())
-		},
-	)
+func (a *app) forkFromTimeline(entry timelineEntry) {
+	if entry.Run.Key() != a.session.Info.Key() {
+		a.timeline.dialog.warn(repeatInSession)
+		return
+	}
+	a.timeline.dialog.Dismiss()
+	label := text.Of(entry.label(a.prompt.theme.Glyphs), grid.Style{}).Truncate(forkTitleColumns, a.prompt.theme.Glyphs.Ellipsis)
+	a.lifecycle.forkSession(entry.Run.ID, "Fork from "+label.String())
 }
 
-type timelineHistory struct {
-	runs    []protocol.Run
-	prompts map[string]string
+func (t *timelineDialog) observe(page protocol.ItemPage) {
+	if !t.dialog.Open() {
+		return
+	}
+	t.history.observe(page)
+	t.picker.List().SetItems(t.history.entries())
 }
 
 func (a *app) ShowTimeline() {
-	a.readTimeline(func(history timelineHistory) { a.timeline.show(history, a.runs.blocksAdmission()) })
+	a.readTimeline(func(history timelineHistory) {
+		a.timeline.history = history
+		a.timeline.show(history.entries())
+	})
 }
 
 func (a *app) readTimeline(show func(timelineHistory)) {
@@ -202,7 +207,10 @@ func (a *app) readTimeline(show func(timelineHistory)) {
 				return timelineHistory{}, err
 			}
 			prompts, err := a.runtime.ReadOpeningPrompts(ctx, key)
-			return timelineHistory{runs: runs, prompts: prompts}, err
+			if err != nil {
+				return timelineHistory{}, err
+			}
+			return newTimelineHistory(runs, prompts), nil
 		},
 		func(history timelineHistory, err error) {
 			if err != nil {
@@ -213,18 +221,12 @@ func (a *app) readTimeline(show func(timelineHistory)) {
 				a.status.tell("this session has no runs yet")
 				return
 			}
+			history.observe(a.session.Items)
 			show(history)
 		},
 	) {
 		a.status.warn(sessionOutputOperation.busy().Error())
 	}
-}
-
-func (a *app) refreshOpenTimeline() {
-	if !a.timeline.dialog.Open() {
-		return
-	}
-	a.timeline.refresh(a.runs.session.Items.Runs, a.transcript.turns(), a.runs.blocksAdmission())
 }
 
 const shortIdentityLength = 12
