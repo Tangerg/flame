@@ -47,7 +47,7 @@ func TestAcceptedMCPDisableSurvivesCallerCancellation(t *testing.T) {
 		HandshakeMS: 5000,
 	}, fixtureCommandKey("create-before-disable"))
 	runtime.awaitTools(serverName, toolCount(1))
-	questionCrashDatabase(t, cfg.stores.DataDirectory, `CREATE TRIGGER pause_mcp_directory_acknowledgement
+	execRuntimeSQL(t, cfg.stores.DataDirectory, `CREATE TRIGGER pause_mcp_directory_acknowledgement
 		BEFORE UPDATE OF payload ON idempotency_records
 		WHEN OLD.key = '`+fixtureCommandKey("disable-once")+`'
 		BEGIN SELECT test_mcp_directory_acknowledgement(); END`)

@@ -62,3 +62,13 @@ func (i *interactionModelFailures) forget(processID scoperun.ProcessID) {
 	delete(i.byProcess, processID)
 	i.mu.Unlock()
 }
+
+func (i *interactionModelFailures) byMember() map[string]run.Failure {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	failures := make(map[string]run.Failure, len(i.byProcess))
+	for owner, failure := range i.byProcess {
+		failures[owner.String()] = failure
+	}
+	return failures
+}

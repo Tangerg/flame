@@ -52,7 +52,7 @@ func receiptCrashStores(t *testing.T, key, cut string) *persistence.Bundle {
 		t.Fatal(err)
 	}
 	stores := openProtocolStores(t)
-	questionCrashDatabase(t, stores.DataDirectory, `CREATE TRIGGER receipt_write_crash
+	execRuntimeSQL(t, stores.DataDirectory, `CREATE TRIGGER receipt_write_crash
         BEFORE UPDATE OF payload ON idempotency_records BEGIN SELECT crash_before_receipt(NEW.key); END`)
 	return stores
 }
@@ -214,7 +214,7 @@ func TestEmbeddingRoleAndItsReceiptSurviveAbruptProcessExit(t *testing.T) {
 				t.Fatalf("uncommitted clear was visible: %+v", current)
 			}
 			if phase == crashAfterCommit {
-				questionCrashDatabase(t, home, `CREATE TRIGGER refuse_repeated_embedding_change
+				execRuntimeSQL(t, home, `CREATE TRIGGER refuse_repeated_embedding_change
 					BEFORE UPDATE ON embedding_role
 					BEGIN SELECT RAISE(ABORT, 'embedding role already settled'); END`)
 			}
@@ -315,11 +315,11 @@ func TestEmbeddingRoleReadObservesCommittedSelection(t *testing.T) {
 
 func refuseCommandReceipt(t *testing.T, home string) func() {
 	t.Helper()
-	questionCrashDatabase(t, home, `CREATE TRIGGER refuse_command_receipt
+	execRuntimeSQL(t, home, `CREATE TRIGGER refuse_command_receipt
 		BEFORE UPDATE OF payload ON idempotency_records
 		BEGIN SELECT RAISE(ABORT, 'command receipt refused'); END`)
 	return func() {
 		t.Helper()
-		questionCrashDatabase(t, home, "DROP TRIGGER refuse_command_receipt")
+		execRuntimeSQL(t, home, "DROP TRIGGER refuse_command_receipt")
 	}
 }

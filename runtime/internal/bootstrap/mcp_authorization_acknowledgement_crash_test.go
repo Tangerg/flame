@@ -62,7 +62,7 @@ func TestMCPAuthorizationAcknowledgementCrashChild(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	questionCrashDatabase(t, home, `CREATE TRIGGER interrupt_mcp_authorization_acknowledgement
+	execRuntimeSQL(t, home, `CREATE TRIGGER interrupt_mcp_authorization_acknowledgement
 		BEFORE UPDATE OF payload ON idempotency_records
 		WHEN OLD.key = '`+authorizationAckCrashKey+`' AND NEW.kind = 'response'
 		BEGIN SELECT test_mcp_authorization_ack_crash(NEW.payload); END`)
@@ -200,6 +200,6 @@ func crashMCPAuthorization(t *testing.T, environment ...string) (home, runnerDir
 	remote := poMCPRemote(t, "record")
 	requireCrash(t, "TestMCPAuthorizationAcknowledgementCrashChild", append(environment, authorizationAckCrashHome+"="+home,
 		authorizationAckCrashRunner+"="+runnerDir, authorizationAckCrashRemote+"="+remote)...)
-	questionCrashDatabase(t, home, "DROP TRIGGER interrupt_mcp_authorization_acknowledgement")
+	execRuntimeSQL(t, home, "DROP TRIGGER interrupt_mcp_authorization_acknowledgement")
 	return home, runnerDir
 }

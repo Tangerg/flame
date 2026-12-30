@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	"go.opentelemetry.io/otel/trace"
 )
@@ -13,14 +14,14 @@ import (
 func (s *segmentPump) fail(err error) {
 	if s.ctx.Err() == nil && s.ownerCtx.Err() == nil {
 		trace.SpanFromContext(s.ctx).RecordError(err)
-		s.routes.abortUnfinished(err)
+		s.failure = &ExecutorFailed{Cause: err}
 	}
 }
 
 func (s *segmentPump) finish() {
 	<-s.owner.activation.done
-	if err := s.owner.activation.err; err != nil {
-		s.routes.abortUnfinished(err)
+	if err := s.owner.activation.err; err != nil && s.failure == nil {
+		s.failure = &ExecutorFailed{Cause: err}
 	}
 	// Deferred so a terminal projection that cannot complete still ends the Segment
 	// for callers waiting on the owner.
@@ -30,7 +31,10 @@ func (s *segmentPump) finish() {
 		s.segments.publications.previews.discard(s.spec.SessionID, route.runID)
 	}
 	if s.routes.root.boundary == nil {
-		s.synthesizeUnfinished()
+		if err := s.endUnfinished(); err != nil {
+			s.owner.completionErr = fmt.Errorf("runs: end unfinished tree: %w", err)
+			recordRunCleanupError(s.ownerCtx, s.owner.completionErr)
+		}
 	}
 }
 
@@ -40,57 +44,66 @@ func (s *segmentPump) releaseExecutorTree() {
 	}
 }
 
-// Children close in canonical postorder and the root only if every child did, so
-// persistence never shows a closed tree with a live descendant.
-func (s *segmentPump) synthesizeUnfinished() {
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(s.ownerCtx), runCleanupTimeout)
-	defer cancel()
+// Without an Exit append the Segment still owns every admitted member.
+// No reader may see one part of this ending without the rest.
+func (s *segmentPump) endUnfinished() error {
 	ordered, err := s.routes.unfinishedInPostorder()
-	childrenClosed := err == nil
 	if err != nil {
-		s.fail(fmt.Errorf("runs: order unfinished tree for terminal synthesis: %w", err))
+		return err
 	}
+	at := s.segments.publications.nowUTC()
+	events := make(TreeBoundary, 0, len(ordered))
+	projections := make([]routedProjection, 0, len(ordered))
 	for _, route := range ordered {
-		if route != s.routes.root {
-			childrenClosed = s.synthesizeRoute(ctx, route) && childrenClosed
+		end := s.unfinishedEnding(route)
+		end.Duration = route.activeDuration(at)
+		p, err := s.project(route, route.reducer.clone(), end)
+		if err != nil {
+			return err
 		}
+		events = append(events, *p.commit)
+		projections = append(projections, p)
 	}
-	if childrenClosed && s.routes.root.boundary == nil {
-		s.synthesizeRoute(ctx, s.routes.root)
+
+	ctx := s.ownerCtx
+	if ctx.Err() != nil {
+		var cancel context.CancelFunc
+		ctx, cancel = runCleanupContext(ctx)
+		defer cancel()
 	}
+	s.spec.admission.BeginSettlement()
+	write := func() error { return s.segments.publications.events.CommitTreeEnd(ctx, events) }
+	if err := commitRunBoundary(ctx, s.spec.SessionID, s.spec.RunID, write, retryUntilCommitted); err != nil {
+		return err
+	}
+	for _, projected := range projections {
+		s.publishCommitted(projected)
+	}
+	return nil
 }
 
-func (s *segmentPump) synthesizeRoute(ctx context.Context, route *executorRoute) bool {
-	next := route.reducer.clone()
-	var reductions reduction
-	var err error
-	if route == s.routes.root && s.deferredRootTerminal != nil {
-		reductions, err = next.reduce(s.deferredRootTerminal)
-	} else {
-		var reason string
-		if stop := s.segments.registry.cancellation(route.runID, s.spec.RunID); stop != nil {
-			reason = stop.reason
+func (s *segmentPump) unfinishedEnding(route *executorRoute) SegmentEnded {
+	if fault := s.failure; fault != nil {
+		failure, known := fault.ModelFailures[route.memberID]
+		if !known {
+			failure = run.Failure{Kind: run.FailureInternal, Detail: run.Diagnostic(fault.Cause)}
 		}
-		reductions, err = next.synthesizeTerminal(reason)
+		return SegmentEnded{Ending: run.Failed{Failure: failure}, unknownCalls: fault.UnknownCalls}
 	}
-	if err != nil {
-		s.fail(err)
-		return false
+	var canceled run.Canceled
+	if stop := s.segments.registry.cancellation(route.runID, s.spec.RunID); stop != nil {
+		canceled.Detail = stop.reason
 	}
-	p := routedProjection{route: route, next: next, reduction: reductions}
-	if err := s.publisher.publishFact(ctx, p); err != nil {
-		s.fail(err)
-		return false
-	}
-	return true
+	return SegmentEnded{Ending: canceled}
 }
 
 func (s *segmentPump) tearDownExecutor() {
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(s.ownerCtx), runCleanupTimeout)
+	ctx, cancel := runCleanupContext(s.ownerCtx)
 	defer cancel()
 	if err := s.segments.releases.Release(ctx, s.spec.executorRef()); err != nil && !errors.Is(err, ErrExecutorNotLive) {
-		s.owner.completionErr = fmt.Errorf("runs: tear down executor %q: %w", s.spec.ExecutorID, err)
-		recordRunCleanupError(ctx, s.owner.completionErr)
+		err = fmt.Errorf("runs: tear down executor %q: %w", s.spec.ExecutorID, err)
+		s.owner.completionErr = errors.Join(s.owner.completionErr, err)
+		recordRunCleanupError(ctx, err)
 	}
 }
 
@@ -112,7 +125,7 @@ func (s *segmentPump) settleMaintenanceFence() {
 		s.segments.admission.ReportUnsettled()
 		return
 	}
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(s.ownerCtx), runCleanupTimeout)
+	ctx, cancel := runCleanupContext(s.ownerCtx)
 	defer cancel()
 	finish := Finish{SessionID: s.spec.SessionID, RunID: s.spec.RunID, Workspace: s.spec.Workspace}
 	finish.ending, _ = root.boundary.Ending()

@@ -38,7 +38,7 @@ func TestPluginEnablementAcknowledgementCrashChild(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(home, pluginEnablementFixture), []byte(installed.ID), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	questionCrashDatabase(t, home, `CREATE TRIGGER interrupt_plugin_enablement_acknowledgement
+	execRuntimeSQL(t, home, `CREATE TRIGGER interrupt_plugin_enablement_acknowledgement
 		BEFORE UPDATE OF payload ON idempotency_records
 		WHEN OLD.key = '`+pluginEnablementCrashKey+`' AND NEW.kind = 'response'
 		BEGIN SELECT test_exit_before_enablement_acknowledgement(); END`)
@@ -51,7 +51,7 @@ func TestPluginEnablementCommitsWithItsOriginalAcknowledgement(t *testing.T) {
 	home, runnerDir := disttest.TempDirectory(t), disttest.TempDirectory(t)
 	testsupport.StartRecoveryRunner(t, testsupport.CurrentDistribution(t), runnerDir)
 	requireCrash(t, "TestPluginEnablementAcknowledgementCrashChild", pluginEnablementCrashHome+"="+home, pluginEnablementCrashRunner+"="+runnerDir)
-	questionCrashDatabase(t, home, "DROP TRIGGER interrupt_plugin_enablement_acknowledgement")
+	execRuntimeSQL(t, home, "DROP TRIGGER interrupt_plugin_enablement_acknowledgement")
 	savedID, err := os.ReadFile(filepath.Join(home, pluginEnablementFixture))
 	if err != nil {
 		t.Fatal(err)
@@ -91,7 +91,7 @@ func TestPluginEnablementReturnsTheDecisionAfterFrameConfirmationFails(t *testin
 	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
 	id := installExternalConnector(r).ID
-	questionCrashDatabase(t, cfg.stores.DataDirectory, `CREATE TRIGGER refuse_plugin_enablement_confirmation
+	execRuntimeSQL(t, cfg.stores.DataDirectory, `CREATE TRIGGER refuse_plugin_enablement_confirmation
 		BEFORE UPDATE OF state ON frame_submissions
 		WHEN OLD.state = 'committed' AND NEW.state = 'committed_synchronized'
 		BEGIN SELECT RAISE(ABORT, 'plugin enablement confirmation refused'); END`)
@@ -102,7 +102,7 @@ func TestPluginEnablementReturnsTheDecisionAfterFrameConfirmationFails(t *testin
 	if result.ID != id || result.Enabled {
 		t.Fatalf("enablement despite refused confirmation = %+v", result)
 	}
-	questionCrashDatabase(t, cfg.stores.DataDirectory, "DROP TRIGGER refuse_plugin_enablement_confirmation")
+	execRuntimeSQL(t, cfg.stores.DataDirectory, "DROP TRIGGER refuse_plugin_enablement_confirmation")
 	r = reopenPluginRuntime(t, r, &cfg)
 	replayed := r.must(delivery.PluginsSetEnablement, request, key).(*protocol.PluginInstallation)
 	if !reflect.DeepEqual(replayed, result) || r.pluginInstallation(id).Enabled {

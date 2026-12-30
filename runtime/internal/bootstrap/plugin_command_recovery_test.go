@@ -71,9 +71,9 @@ func TestRuntimeAsksThePluginHowAnEarlierCommandEnded(t *testing.T) {
 		installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "memory"))
 		r.awaitTool(installed.ID, "memory_search")
 		request := memoryAddRequest(r, installed.ID, testsupport.MemoryAddV3Input{Scope: testsupport.MemoryAddV3InputScopeUser, Content: "remember this once"})
-		questionCrashDatabase(t, cfg.stores.DataDirectory, `CREATE TRIGGER lose_the_end BEFORE UPDATE OF phase ON plugin_commands BEGIN SELECT RAISE(ABORT, 'the end was not recorded'); END`)
+		execRuntimeSQL(t, cfg.stores.DataDirectory, `CREATE TRIGGER lose_the_end BEFORE UPDATE OF phase ON plugin_commands BEGIN SELECT RAISE(ABORT, 'the end was not recorded'); END`)
 		r.mustFail(delivery.PluginsCall, request, key, protocol.ErrDispatchUnconfirmed)
-		questionCrashDatabase(t, cfg.stores.DataDirectory, `DROP TRIGGER lose_the_end`)
+		execRuntimeSQL(t, cfg.stores.DataDirectory, `DROP TRIGGER lose_the_end`)
 		return r, installed, &cfg, request
 	}
 	lookup := func(r *poMCPRuntime) *protocol.CommandLookup {

@@ -63,7 +63,7 @@ func recoverUnsettledGoal(t *testing.T, attempted <-chan struct{}, cancelWaiting
 	host, api, _ := openProtocolRuntime(t, model)
 	original := &poMCPRuntime{t: t, Instance: host, api: api}
 	poMCPActivate(original, filepath.Join(firstPartyPackages, "goals"))
-	questionCrashDatabase(t, home, `CREATE TRIGGER refuse_goal_pause BEFORE UPDATE OF status ON goals
+	execRuntimeSQL(t, home, `CREATE TRIGGER refuse_goal_pause BEFORE UPDATE OF status ON goals
 		BEGIN
 			SELECT test_goal_pause_attempted();
 			SELECT RAISE(ABORT, 'test interrupted Goal pause');
@@ -96,7 +96,7 @@ func recoverUnsettledGoal(t *testing.T, attempted <-chan struct{}, cancelWaiting
 		}
 	}
 	original.close()
-	questionCrashDatabase(t, home, `DROP TRIGGER refuse_goal_pause`)
+	execRuntimeSQL(t, home, `DROP TRIGGER refuse_goal_pause`)
 
 	_, recovered, _ := openProtocolRuntime(t, newReplyStub("resume the original question"))
 	after, err = recovered.query[*protocol.SessionView](ctx, "sessions.snapshot", request)

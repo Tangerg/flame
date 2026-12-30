@@ -15,6 +15,7 @@ type OpeningCommitter interface {
 
 type EventCommitter interface {
 	CommitExecutionTree(ctx context.Context, commit ExecutionTreeCommit) error
+	CommitTreeEnd(ctx context.Context, events TreeBoundary) error
 	CommitEvent(ctx context.Context, commit EventCommit) error
 }
 

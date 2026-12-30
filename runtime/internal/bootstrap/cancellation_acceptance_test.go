@@ -44,7 +44,7 @@ func TestParkedCancellationCrashHelper(t *testing.T) {
 	fixture := &protocolLifecycleFixture{t: t, home: home, ctx: t.Context(), model: model, host: host, api: api, stores: stores}
 	fixture.startAndPark(fixture.ctx)
 	request := saveCancelRequest(t, os.Getenv(cancelCrashPathEnv), cancelRequest(t, api, fixture.started.RunID, parkedCancelReason))
-	questionCrashDatabase(t, home, "CREATE TRIGGER crash_cancellation "+cancelWrites[cut]+" BEGIN SELECT test_crash_cancellation(); END")
+	execRuntimeSQL(t, home, "CREATE TRIGGER crash_cancellation "+cancelWrites[cut]+" BEGIN SELECT test_crash_cancellation(); END")
 	reply, err := stopRun(fixture.ctx, host, request, stopKey(parkedCancelKey))
 	t.Fatalf("the cancellation did not reach its %s: %+v, %v", cut, reply, err)
 }
@@ -56,7 +56,7 @@ func TestParkedCancellationSurvivesAProcessCrash(t *testing.T) {
 			t.Setenv("FLAME_HOME", home)
 			path := filepath.Join(t.TempDir(), "parked-cancellation.json")
 			requireCrash(t, "TestParkedCancellationCrashHelper", cancelCrashCutEnv+"="+cut, cancelCrashPathEnv+"="+path)
-			questionCrashDatabase(t, home, "DROP TRIGGER crash_cancellation")
+			execRuntimeSQL(t, home, "DROP TRIGGER crash_cancellation")
 
 			model := newLifecycleModel()
 			model.calls.Store(1)
@@ -106,7 +106,7 @@ func TestParkedCancellationSurvivesARefusedWrite(t *testing.T) {
 			fixture := newProtocolLifecycleFixture(t)
 			fixture.startAndPark(fixture.ctx)
 			request := cancelRequest(t, fixture.api, fixture.started.RunID, parkedCancelReason)
-			questionCrashDatabase(t, fixture.home, "CREATE TRIGGER refuse_cancellation "+cancelWrites[cut]+" BEGIN SELECT RAISE(ABORT, 'cancellation write refused'); END")
+			execRuntimeSQL(t, fixture.home, "CREATE TRIGGER refuse_cancellation "+cancelWrites[cut]+" BEGIN SELECT RAISE(ABORT, 'cancellation write refused'); END")
 			reply, err := stopRun(fixture.ctx, fixture.host, request, stopKey(parkedCancelKey))
 			failure, ok := errors.AsType[protocol.Failure](err)
 			if !ok || !errors.Is(failure, protocol.ErrInternal) || failure.Recorded() != (cut == cancelTerminalWrite) {
@@ -116,7 +116,7 @@ func TestParkedCancellationSurvivesARefusedWrite(t *testing.T) {
 			if err != nil || current.Run.Status != protocol.RunStatusWaiting || current.Run.Stopping {
 				t.Fatalf("the refused %s changed the Run: %+v, %v", cut, current, err)
 			}
-			questionCrashDatabase(t, fixture.home, "DROP TRIGGER refuse_cancellation")
+			execRuntimeSQL(t, fixture.home, "DROP TRIGGER refuse_cancellation")
 			reply, err = stopRun(fixture.ctx, fixture.host, request, stopKey(parkedCancelKey))
 			requireStopEnded(t, reply, err, request.RunID, runoutcome.Canceled, parkedCancelReason)
 		})

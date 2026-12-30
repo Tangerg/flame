@@ -62,7 +62,7 @@ func TestRecoveryKeepsEachConversationWithItsRunTree(t *testing.T) {
 		}
 	})
 	const refusal = "refuse the second tree"
-	questionCrashDatabase(t, cfg.stores.DataDirectory, `CREATE TRIGGER refuse_second_tree
+	execRuntimeSQL(t, cfg.stores.DataDirectory, `CREATE TRIGGER refuse_second_tree
 		BEFORE UPDATE OF ending ON runs
 		WHEN NEW.outcome <> '' AND EXISTS (SELECT 1 FROM runs WHERE outcome <> '')
 		BEGIN SELECT RAISE(ABORT, '`+refusal+`'); END`)
@@ -90,7 +90,7 @@ func TestRecoveryKeepsEachConversationWithItsRunTree(t *testing.T) {
 		}
 	}
 
-	questionCrashDatabase(t, cfg.stores.DataDirectory, "DROP TRIGGER refuse_second_tree")
+	execRuntimeSQL(t, cfg.stores.DataDirectory, "DROP TRIGGER refuse_second_tree")
 	if err := host.application.recoverUncertainExecutions(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -159,7 +159,7 @@ func TestRollbackAndRecoveryKeepTheEarlierExecution(t *testing.T) {
 	if err := stores.Close(); err != nil {
 		t.Fatal(err)
 	}
-	questionCrashDatabase(t, home, "DELETE FROM executor_checkpoints")
+	execRuntimeSQL(t, home, "DELETE FROM executor_checkpoints")
 	_, restarted, reopened := openProtocolRuntime(t, model)
 	lost := waitForProtocolRunTerminal(t, ctx, restarted, waiting.RunID)
 	if lost.Run.Outcome == nil || lost.Run.Outcome.Kind != runoutcome.Lost {

@@ -52,16 +52,9 @@ const (
 )
 
 // The end of a Run is the only record of how it ended and of what it left.
-func (e EventCommit) durability() boundaryDurability {
-	if e.EndsRun() {
-		return retryUntilCommitted
-	}
-	return abortOnFailure
-}
-
 func (c ExecutionTreeCommit) durability() boundaryDurability {
 	for _, event := range c.Events {
-		if event.durability() == retryUntilCommitted {
+		if event.EndsRun() {
 			return retryUntilCommitted
 		}
 	}

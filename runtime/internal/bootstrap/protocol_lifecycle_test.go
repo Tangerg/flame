@@ -93,7 +93,7 @@ func assertLostQuestion(t *testing.T, reason protocol.LossReason) {
 	parked := crashParkedProtocolRuntime(t)
 	ctx := t.Context()
 	if reason == protocol.LossWaitingStateUnavailable {
-		questionCrashDatabase(t, home, "DELETE FROM executor_checkpoints")
+		execRuntimeSQL(t, home, "DELETE FROM executor_checkpoints")
 	}
 	stores := openProtocolStores(t)
 	cfg := protocolRuntimeConfig(t, stores, newReplyStub("unused"))

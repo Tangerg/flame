@@ -2,26 +2,19 @@ package bootstrap
 
 import (
 	"context"
-	"database/sql/driver"
 	json "encoding/json/v2"
 	"errors"
 	"os"
-	"os/exec"
-	"regexp"
-	"sync"
-	"sync/atomic"
 	"testing"
 	"time"
 
-	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
-	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
-	modernsqlite "modernc.org/sqlite"
 )
 
 const (
+	canceledRun  = "NEW.outcome = 'canceled'"
 	parkCommit   = "AFTER UPDATE OF active_segment_id ON runs WHEN OLD.active_segment_id != '' AND NEW.active_segment_id = '' AND NEW.outcome = ''"
 	resumeCommit = "AFTER UPDATE OF active_segment_id ON runs WHEN OLD.active_segment_id = '' AND NEW.active_segment_id != ''"
 )
@@ -125,99 +118,4 @@ func requireStopOfRemovedRun(t *testing.T, reply *protocol.Cancellation, err err
 	if !ok || !errors.Is(failure, protocol.ErrHistoryChanged) || !failure.Recorded() {
 		t.Fatalf("recorded stop of a removed Run = %+v, %v; want history_changed", reply, err)
 	}
-}
-
-// canceledRunRefusal is a database that refuses to store a canceled Run.
-type canceledRunRefusal struct{ refused <-chan struct{} }
-
-func registerCanceledRunRefusal(t *testing.T) canceledRunRefusal {
-	t.Helper()
-	refused := make(chan struct{})
-	note := sync.OnceFunc(func() { close(refused) })
-	if err := modernsqlite.RegisterScalarFunction("test_note_refused_cancellation", 0,
-		func(*modernsqlite.FunctionContext, []driver.Value) (driver.Value, error) {
-			note()
-			return nil, nil
-		}); err != nil {
-		t.Fatal(err)
-	}
-	return canceledRunRefusal{refused}
-}
-
-func (canceledRunRefusal) install(t *testing.T, home string) {
-	t.Helper()
-	questionCrashDatabase(t, home, `CREATE TRIGGER refuse_canceled_run BEFORE UPDATE OF ending ON runs WHEN NEW.outcome = 'canceled'
-		BEGIN SELECT test_note_refused_cancellation(); SELECT RAISE(ABORT, 'canceled Run refused'); END`)
-}
-
-func (canceledRunRefusal) drop(t *testing.T, home string) {
-	t.Helper()
-	questionCrashDatabase(t, home, "DROP TRIGGER refuse_canceled_run")
-}
-
-// holdCommitReply withholds from its writer the reply to the first commit that
-// fires the trigger. Readers already see that commit.
-func holdCommitReply(t *testing.T, home, trigger string) (*persistence.Bundle, <-chan struct{}, func()) {
-	t.Helper()
-	committed, release := make(chan struct{}), make(chan struct{})
-	stores := interceptCommit(t, home, trigger, func(context.Context, func() error) error {
-		close(committed)
-		<-release
-		return nil
-	})
-	return stores, committed, sync.OnceFunc(func() { close(release) })
-}
-
-func interceptCommit(t *testing.T, home, trigger string, reply func(context.Context, func() error) error) *persistence.Bundle {
-	t.Helper()
-	var written atomic.Bool
-	if err := modernsqlite.RegisterScalarFunction("test_note_held_write", 0,
-		func(*modernsqlite.FunctionContext, []driver.Value) (driver.Value, error) {
-			written.Store(true)
-			return nil, nil
-		}); err != nil {
-		t.Fatal(err)
-	}
-	stores, err := persistence.Open(t.Context(), persistence.Config{
-		DataDirectory: home, ValidateDirectory: persistencefixture.UnleasedDirectory,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	questionCrashDatabase(t, home, "CREATE TRIGGER note_held_write "+trigger+" BEGIN SELECT test_note_held_write(); END")
-	var first sync.Once
-	transact := stores.Transactor
-	stores.Transactor = func(ctx context.Context, write func(context.Context) error) error {
-		var observed bool
-		err := transact(ctx, func(ctx context.Context) error {
-			err := write(ctx)
-			observed = written.Swap(false)
-			return err
-		})
-		if observed && err == nil {
-			first.Do(func() {
-				err = reply(ctx, func() error { return transact(ctx, write) })
-			})
-		}
-		return err
-	}
-	return stores
-}
-
-// runCancellationFixture runs the test in its own process, because the SQL
-// functions a test registers belong to the whole process.
-func runCancellationFixture(t *testing.T) bool {
-	t.Helper()
-	const fixture = "FLAME_TEST_CANCELLATION"
-	if os.Getenv(fixture) == t.Name() {
-		return true
-	}
-	ctx, cancel := context.WithTimeout(t.Context(), lifecycleWaitBudget(t))
-	defer cancel()
-	child := exec.CommandContext(ctx, os.Args[0], "-test.run=^"+regexp.QuoteMeta(t.Name())+"$", "-test.v")
-	child.Env = append(os.Environ(), fixture+"="+t.Name())
-	if out, err := child.CombinedOutput(); err != nil {
-		t.Fatalf("the cancellation fixture failed: %v\n%s", err, out)
-	}
-	return false
 }

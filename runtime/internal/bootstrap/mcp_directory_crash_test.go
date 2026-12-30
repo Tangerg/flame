@@ -38,7 +38,7 @@ func TestExternalDirectoryCrashChild(t *testing.T) {
 	host := poMCPOpen(t, cfg)
 	installExternalConnector(host)
 
-	questionCrashDatabase(t, home, `CREATE TRIGGER interrupt_mcp_grant_confirmation
+	execRuntimeSQL(t, home, `CREATE TRIGGER interrupt_mcp_grant_confirmation
 		BEFORE UPDATE OF proposal ON mcp_launch_grants
 		WHEN OLD.proposal IS NOT NULL AND NEW.proposal IS NULL
 		BEGIN SELECT test_mcp_directory_crash(); END`)
@@ -53,7 +53,7 @@ func TestMCPDirectoryRecoversTheOriginalDirectoryReceiptAfterAbruptExit(t *testi
 	remote := poMCPRemote(t, "record")
 	requireCrash(t, "TestExternalDirectoryCrashChild", directoryCrashHome+"="+home,
 		directoryCrashRunner+"="+runnerDir, directoryCrashEndpoint+"="+remote)
-	questionCrashDatabase(t, home, "DROP TRIGGER interrupt_mcp_grant_confirmation")
+	execRuntimeSQL(t, home, "DROP TRIGGER interrupt_mcp_grant_confirmation")
 
 	cfg := testRuntimeConfigAt(t, home, runnerDir)
 	restored := poMCPOpen(t, cfg)

@@ -278,7 +278,7 @@ func TestChildRunLimitHoldsThroughAPause(t *testing.T) {
 }
 
 func TestRepeatedChildCommitKeepsOneOutcome(t *testing.T) {
-	if !runCancellationFixture(t) {
+	if !runSQLiteFixture(t) {
 		return
 	}
 	home := t.TempDir()

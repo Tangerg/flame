@@ -135,7 +135,7 @@ func testRollbackAcknowledgementCrash(t *testing.T, cut string, scope protocol.R
 		"FLAME_TEST_ROLLBACK_REQUEST="+string(encoded), "FLAME_TEST_ROLLBACK_CRASH_SCOPE="+string(scope))
 	wantRuns := runsAfterRollbackCut(cut, scope)
 	if cut == receiptWrite {
-		questionCrashDatabase(t, home, "DROP TRIGGER receipt_write_crash")
+		execRuntimeSQL(t, home, "DROP TRIGGER receipt_write_crash")
 	}
 	if material != "" {
 		got, err := os.ReadFile(material)

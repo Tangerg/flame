@@ -13,7 +13,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/taskgroup"
 	"github.com/Tangerg/flame/runtime/internal/completion"
-	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/keylock"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
@@ -270,8 +269,7 @@ func (i *interactionSession) publishFact(
 ) (runs.CallAdmission, error) {
 	owner := i.lifetime.execution
 	switch fact.(type) {
-	case runs.ModelCallCompleted, runs.ModelCallFailed, runs.ToolResultCommitted, runs.ExecutionTreeSettled,
-		runs.SegmentEnded:
+	case runs.ModelCallCompleted, runs.ModelCallFailed, runs.ToolResultCommitted, runs.ExecutionTreeSettled:
 		owner = i.lifetime.releasing
 	}
 	if err := ctx.Err(); err != nil {
@@ -324,27 +322,6 @@ func (i *interactionSession) reportProjectionFailure(err error) {
 	if !releasedDuringProjection(err) {
 		i.publishProjectionFailure(err)
 	}
-}
-
-func (i *interactionSession) publishProjectionFailure(cause error) {
-	if writerFailed(cause) {
-		err := i.publishRuntimeFailure(cause)
-		if err == nil {
-			return
-		}
-		cause = errors.Join(cause, err)
-	}
-	failure := run.Failure{
-		Kind:   run.FailureInternal,
-		Detail: run.Diagnostic(cause),
-	}
-	if failure.Detail == "" {
-		failure.Detail = "executor result could not be projected"
-	}
-	i.lifetime.send(runs.ExecutorEvent{
-		MemberID: i.rootID.String(),
-		Payload:  runs.NewSegmentEnded(run.Failed{Failure: failure}, 0),
-	})
 }
 
 func (i *interactionSession) release(ctx context.Context) error {

@@ -124,7 +124,7 @@ func TestFileRollbackEndsWithARefusal(t *testing.T) {
 		t.Fatalf("a replayed checkout refusal moved the working tree: %q, %v", got, err)
 	}
 	request = reviewRollback(t, endpoint, session.ID, runIDs[0], protocol.RollbackHistoryAndFiles)
-	questionCrashDatabase(t, home, `CREATE TRIGGER file_rollback_history_refusal BEFORE DELETE ON runs
+	execRuntimeSQL(t, home, `CREATE TRIGGER file_rollback_history_refusal BEFORE DELETE ON runs
 		BEGIN SELECT RAISE(ABORT, 'test refused the rollback commit'); END`)
 	failed := fixtureCommandKey("history-stays")
 	for range 2 {
@@ -132,7 +132,7 @@ func TestFileRollbackEndsWithARefusal(t *testing.T) {
 			t.Fatalf("rollback whose history cannot be removed = %+v, %v", value, err)
 		}
 	}
-	questionCrashDatabase(t, home, "DROP TRIGGER file_rollback_history_refusal")
+	execRuntimeSQL(t, home, "DROP TRIGGER file_rollback_history_refusal")
 	if got, err := os.ReadFile(material); err != nil || string(got) != checkpoint {
 		t.Fatalf("file restore did not reach checkout before the history refusal: %q, %v", got, err)
 	}
@@ -214,12 +214,12 @@ func TestInterruptedFileRollbackEndsAtTheNextStart(t *testing.T) {
 			request := reviewRollback(t, host.Endpoint(), session.ID, started.RunID, protocol.RollbackHistoryAndFiles)
 			other := reviewRollback(t, host.Endpoint(), session.ID, started.RunID, protocol.RollbackFiles)
 			key := fixtureCommandKey("interrupted-file-rollback")
-			questionCrashDatabase(t, home, `CREATE TRIGGER withhold_rollback_receipt BEFORE UPDATE OF payload ON idempotency_records
+			execRuntimeSQL(t, home, `CREATE TRIGGER withhold_rollback_receipt BEFORE UPDATE OF payload ON idempotency_records
 				BEGIN SELECT RAISE(ABORT, 'test withheld rollback receipt'); END`)
 			if _, err := callSessionRollback(ctx, host.Endpoint(), request, key); !errors.Is(err, protocol.ErrDispatchUnconfirmed) {
 				t.Fatalf("file rollback without a stored end = %v", err)
 			}
-			questionCrashDatabase(t, home, "DROP TRIGGER withhold_rollback_receipt")
+			execRuntimeSQL(t, home, "DROP TRIGGER withhold_rollback_receipt")
 			next := protocol.StartRunRequest{Target: existingTarget(&boundary.Info), Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: "second turn"}}}
 			if _, err := host.Endpoint().Call[protocol.StartRunRequest, *protocol.Started](ctx, delivery.RunsStart, next, protocol.CommandOptions{IdempotencyKey: fixtureCommandKey("while-rollback-pending")}); !errors.Is(err, protocol.ErrSessionBusy) {
 				t.Fatalf("run over an unfinished rollback = %v", err)

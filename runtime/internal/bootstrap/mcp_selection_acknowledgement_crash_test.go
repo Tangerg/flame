@@ -52,7 +52,7 @@ func TestMCPConnectorSelectionAcknowledgementChild(t *testing.T) {
 	}
 	replacement := enableReplacementConnector(r)
 
-	questionCrashDatabase(t, home, `CREATE TRIGGER crash_before_connector_selection_acknowledgement
+	execRuntimeSQL(t, home, `CREATE TRIGGER crash_before_connector_selection_acknowledgement
 		BEFORE UPDATE OF payload ON idempotency_records
 		WHEN OLD.key = '`+selectionAckKey+`' AND NEW.payload IS NOT NULL
 		BEGIN SELECT test_connector_selection_ack_crash(NEW.payload); END`)
@@ -66,7 +66,7 @@ func TestMCPConnectorSelectionAndAcknowledgementCommitTogether(t *testing.T) {
 	home, runnerDir := disttest.TempDirectory(t), disttest.TempDirectory(t)
 	testsupport.StartRecoveryRunner(t, testsupport.CurrentDistribution(t), runnerDir)
 	requireCrash(t, "TestMCPConnectorSelectionAcknowledgementChild", selectionAckHome+"="+home, selectionAckRunner+"="+runnerDir)
-	questionCrashDatabase(t, home, "DROP TRIGGER crash_before_connector_selection_acknowledgement")
+	execRuntimeSQL(t, home, "DROP TRIGGER crash_before_connector_selection_acknowledgement")
 	payload, err := os.ReadFile(filepath.Join(home, selectionAckPayload))
 	if err != nil {
 		t.Fatal(err)
@@ -127,7 +127,7 @@ func TestMCPConnectorKeepsItsConnectionsUntilAChoiceCommits(t *testing.T) {
 	}
 	requireVisible()
 
-	questionCrashDatabase(t, cfg.stores.DataDirectory, `CREATE TRIGGER refuse_duplicate_connector_selection
+	execRuntimeSQL(t, cfg.stores.DataDirectory, `CREATE TRIGGER refuse_duplicate_connector_selection
 		BEFORE UPDATE OF choice ON plugin_provider_selections
 		WHEN NEW.choice=OLD.choice
 		BEGIN SELECT RAISE(ABORT, 'the choice was already recorded'); END`)

@@ -22,7 +22,7 @@ func TestUnsettledModelPreviewStaysIncomplete(t *testing.T) {
 		t.Fatal(err)
 	}
 	host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, incompleteObservationModel{}))
-	questionCrashDatabase(t, home, `CREATE TRIGGER refuse_interrupted_answer BEFORE INSERT ON execution_log
+	execRuntimeSQL(t, home, `CREATE TRIGGER refuse_interrupted_answer BEFORE INSERT ON execution_log
 		WHEN EXISTS (SELECT 1 FROM model_calls WHERE state = 'unknown')
 		BEGIN SELECT RAISE(ABORT, 'the interrupted answer was refused'); END`)
 	ctx, cancel := context.WithTimeout(t.Context(), 25*time.Second)
@@ -75,7 +75,7 @@ func TestUnsettledModelPreviewStaysIncomplete(t *testing.T) {
 	if err := host.Close(); err != nil {
 		t.Fatal(err)
 	}
-	questionCrashDatabase(t, home, "DROP TRIGGER refuse_interrupted_answer")
+	execRuntimeSQL(t, home, "DROP TRIGGER refuse_interrupted_answer")
 	_, reader, _ := openProtocolRuntime(t, newReplyStub("unused"))
 	finished, err := reader.query[*protocol.RunDetail](ctx, "runs.get", protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
 	if err != nil || finished.Run.Outcome == nil || finished.Run.Outcome.Kind != runoutcome.Failed {

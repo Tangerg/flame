@@ -122,7 +122,7 @@ func testSessionMutationAcknowledgementCrash(t *testing.T, method delivery.Name,
 	}
 	requireCrash(t, "TestSessionMutationAcknowledgementCrashHelper", "FLAME_TEST_SESSION_MUTATION_ACK_CUT="+cut, "FLAME_TEST_SESSION_MUTATION_ACK_INPUT="+path)
 	if cut == receiptWrite {
-		questionCrashDatabase(t, home, "DROP TRIGGER receipt_write_crash")
+		execRuntimeSQL(t, home, "DROP TRIGGER receipt_write_crash")
 	}
 
 	restarted, api, _ := openProtocolRuntime(t, newReplyStub("unused"))

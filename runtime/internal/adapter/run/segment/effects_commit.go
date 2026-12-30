@@ -43,10 +43,8 @@ func (e *Effects) commitOpening(ctx context.Context, opening runs.OpeningCommit)
 			return err
 		}
 	}
-	for _, commit := range opening.Events() {
-		if err := e.applyCommit(ctx, commit); err != nil {
-			return err
-		}
+	if err := e.applyEvents(ctx, opening.Events()); err != nil {
+		return err
 	}
 	if acceptance, present := opening.CommandAcceptance(); present {
 		if err := e.commandAcceptances.Save(ctx, acceptance); err != nil {
@@ -185,7 +183,7 @@ func (e *Effects) reconcileRunCommit(
 }
 
 func (e *Effects) CommitTreeBarrier(ctx context.Context, barrier runs.TreeBarrierCommit) error {
-	root := barrier.Root()
+	root := barrier.Events.Root()
 	err := e.runCheckpointTx(ctx, root.CommitID.String(), &barrier.Checkpoint, func(ctx context.Context) error {
 		if err := e.executorCheckpoints.SaveCheckpoint(ctx, barrier.Checkpoint); err != nil {
 			return fmt.Errorf("segment: persist tree barrier executor checkpoint: %w", err)
@@ -196,19 +194,25 @@ func (e *Effects) CommitTreeBarrier(ctx context.Context, barrier runs.TreeBarrie
 		if err := e.openInterrupt(ctx, barrier.Pending); err != nil {
 			return err
 		}
-		for _, commit := range barrier.Events {
-			if err := e.applyCommit(ctx, commit); err != nil {
-				return err
-			}
+		if err := e.applyEvents(ctx, barrier.Events); err != nil {
+			return err
 		}
 		// A checkpoint is indivisible. Validate the complete projection in
 		// the writing transaction before the tree can become visibly parked.
 		return e.checkRequests(ctx, root.SessionID, root.RunID)
 	})
-	if err == nil {
-		return nil
-	}
-	if errors.Is(err, framehost.ErrRecoveryRequired) {
+	return e.reconcileBoundary(ctx, root, err)
+}
+
+func (e *Effects) CommitTreeEnd(ctx context.Context, events runs.TreeBoundary) error {
+	err := e.tx(ctx, func(ctx context.Context) error {
+		return e.applyEvents(ctx, events)
+	})
+	return e.reconcileBoundary(ctx, events.Root(), err)
+}
+
+func (e *Effects) reconcileBoundary(ctx context.Context, root runs.EventCommit, err error) error {
+	if err == nil || errors.Is(err, framehost.ErrRecoveryRequired) {
 		return err
 	}
 	settled, settleErr := e.reconcileRunCommit(ctx, root.SessionID, root.RunID, root.SegmentID, root.CommitID)

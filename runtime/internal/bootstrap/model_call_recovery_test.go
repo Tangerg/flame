@@ -62,11 +62,11 @@ func TestModelCallCrashHelper(t *testing.T) {
 	_, api, _ := openProtocolRuntime(t, model)
 	switch point {
 	case beforeModelCall:
-		questionCrashDatabase(t, home, `CREATE TRIGGER crash_model_call BEFORE INSERT ON model_calls
+		execRuntimeSQL(t, home, `CREATE TRIGGER crash_model_call BEFORE INSERT ON model_calls
 			WHEN NEW.run_id IS NOT NULL
 			BEGIN SELECT test_exit_model_call(); END`)
 	case afterModelAnswer:
-		questionCrashDatabase(t, home, `CREATE TRIGGER crash_model_call BEFORE INSERT ON execution_log
+		execRuntimeSQL(t, home, `CREATE TRIGGER crash_model_call BEFORE INSERT ON execution_log
 			WHEN EXISTS (SELECT 1 FROM model_calls WHERE state = 'completed')
 			BEGIN SELECT test_exit_model_call(); END`)
 	}
@@ -111,7 +111,7 @@ func TestProcessExitAroundAModelCallLosesOnlyItsRun(t *testing.T) {
 			}
 			sessionID := string(recorded)
 			if test.point != duringModelCall {
-				questionCrashDatabase(t, home, "DROP TRIGGER crash_model_call")
+				execRuntimeSQL(t, home, "DROP TRIGGER crash_model_call")
 			}
 			original := modelCallsAtCrash(t, home, sessionID)
 			if len(original) != int(test.want.Calls) {

@@ -222,6 +222,15 @@ func (t TreeInterrupted) validate() error {
 	return nil
 }
 
+// ExecutorFailed reports a failure outside a committed Scope exit.
+// The producer transfers both maps to the Segment.
+type ExecutorFailed struct {
+	executorPayloadBase
+	Cause         error
+	ModelFailures map[string]run.Failure
+	UnknownCalls  map[string]string
+}
+
 type SegmentEnded struct {
 	executionFactBase
 	Ending       run.Ending

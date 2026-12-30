@@ -108,7 +108,7 @@ func TestAcceptedQuestionReceiptCrashHelper(t *testing.T) {
 	if err != nil || len(pending.Data) != 2 {
 		t.Fatalf("pending questions = %+v, %v", pending, err)
 	}
-	questionCrashDatabase(t, home, fmt.Sprintf(`CREATE TRIGGER question_receipt_crash BEFORE INSERT ON execution_log
+	execRuntimeSQL(t, home, fmt.Sprintf(`CREATE TRIGGER question_receipt_crash BEFORE INSERT ON execution_log
 		WHEN %s = %d BEGIN SELECT test_question_receipt_crash(); END`, committedAnswerCount, want))
 	request := decision(pending.Data[0], protocol.DecisionAnswer)
 	request.Answers = nil
@@ -133,25 +133,13 @@ func TestAcceptedQuestionReceiptCrashHelper(t *testing.T) {
 	t.Fatal("question receipt crash was not reached")
 }
 
-func questionCrashDatabase(t *testing.T, home, statement string) {
-	t.Helper()
-	db, err := persistencefixture.OpenRawSQL(home)
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, err = db.ExecContext(t.Context(), statement)
-	if err := errors.Join(err, db.Close()); err != nil {
-		t.Fatal(err)
-	}
-}
-
 func TestParallelQuestionsSurvivePartialAndCompleteAnswerDeliveryCrash(t *testing.T) {
 	for _, count := range []int{1, 2} {
 		t.Run(strconv.Itoa(count), func(t *testing.T) {
 			home := t.TempDir()
 			t.Setenv("FLAME_HOME", home)
 			requireCrash(t, "TestAcceptedQuestionReceiptCrashHelper", "FLAME_TEST_ACCEPTED_QUESTION_RECEIPTS="+strconv.Itoa(count))
-			questionCrashDatabase(t, home, `DROP TRIGGER question_receipt_crash`)
+			execRuntimeSQL(t, home, `DROP TRIGGER question_receipt_crash`)
 			stores, err := persistence.Open(t.Context(), persistence.Config{DataDirectory: home, ValidateDirectory: persistencefixture.UnleasedDirectory})
 			if err != nil {
 				t.Fatal(err)

@@ -1,17 +1,10 @@
 package runs
 
 import (
-	"context"
 	"fmt"
 
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 )
-
-type treePublisher struct {
-	publications *runPublications
-	rootSpec     segmentSpec
-	owner        *runTreeOwner
-}
 
 type routedProjection struct {
 	route *executorRoute
@@ -19,71 +12,65 @@ type routedProjection struct {
 	reduction
 }
 
-func (t treePublisher) prepareFact(p routedProjection) error {
-	if err := p.validateRoute(p.route, t.rootSpec.SessionID); err != nil {
-		return err
+func (s *segmentPump) project(route *executorRoute, next *reducer, fact ExecutionFact) (routedProjection, error) {
+	batch, err := next.reduce(fact)
+	if err != nil {
+		return routedProjection{}, err
 	}
-	commit := p.commit
-	if commit == nil {
-		return nil
+	if err := batch.validateRoute(route, s.spec.SessionID); err != nil {
+		return routedProjection{}, err
 	}
-	if commit.CommitID.IsZero() {
-		return fmt.Errorf("%w: execution fact has no commit identity", errReducerInvariant)
+	if batch.commit != nil {
+		if err := batch.commit.Validate(); err != nil {
+			return routedProjection{}, fmt.Errorf("runs: validate execution fact: %w", err)
+		}
 	}
-	if commit.SuspendsRun() {
-		return fmt.Errorf("%w: only the tree barrier can suspend a run", errReducerInvariant)
-	}
-	if err := commit.Validate(); err != nil {
-		return fmt.Errorf("runs: validate execution fact: %w", err)
-	}
-	return nil
+	return routedProjection{route: route, next: next, reduction: batch}, nil
 }
 
-func (t treePublisher) publishFact(ctx context.Context, p routedProjection) error {
-	if err := t.prepareFact(p); err != nil {
+func (s *segmentPump) publishFact(route *executorRoute, next *reducer, fact ExecutionFact) error {
+	p, err := s.project(route, next, fact)
+	if err != nil {
 		return err
 	}
 	if commit := p.commit; commit != nil {
-		if commit.endsRoot() {
-			t.rootSpec.admission.BeginSettlement()
-		}
-		write := func() error { return t.publications.events.CommitEvent(ctx, *commit) }
-		if err := commitRunBoundary(ctx, commit.SessionID, commit.RunID, write, commit.durability()); err != nil {
+		if err := s.segments.publications.events.CommitEvent(s.ownerCtx, *commit); err != nil {
 			return fmt.Errorf("runs: commit execution fact for run %q: %w", commit.RunID, err)
 		}
 	}
-	t.publishCommitted(p)
+	s.publishCommitted(p)
 	return nil
 }
 
-func (t treePublisher) publishCommitted(p routedProjection) {
+func (s *segmentPump) publishCommitted(p routedProjection) {
+	pub := &s.segments.publications
 	p.route.reducer = p.next
 	commit := p.commit
 	if commit != nil {
 		if len(commit.ToolInvocations) > 0 {
-			t.publications.invalidations.Notify(invalidation.InSession(invalidation.Usage, commit.SessionID, commit.RunID))
+			pub.invalidations.Notify(invalidation.InSession(invalidation.Usage, commit.SessionID, commit.RunID))
 		}
 		if len(commit.Items) != 0 {
-			t.publications.publishView(t.rootSpec.SessionID)
+			pub.publishView(s.spec.SessionID)
 		}
 		for _, write := range commit.Items {
-			t.publications.previews.settled(commit.SessionID, write.Item().ID())
+			pub.previews.settled(commit.SessionID, write.Item().ID())
 		}
 		if commit.EndsRun() {
 			p.route.settle(commit.Run)
-			t.publications.previews.discard(commit.SessionID, commit.RunID)
+			pub.previews.discard(commit.SessionID, commit.RunID)
 		}
 	}
 	if p.preview != nil {
-		t.publications.previews.publish(t.rootSpec.SessionID, p.route.runID, p.route.lineage.IsChild(), *p.preview)
+		pub.previews.publish(s.spec.SessionID, p.route.runID, p.route.lineage.IsChild(), *p.preview)
 	}
 	if p.fileChange != nil {
-		t.publications.fileChanges(*p.fileChange)
+		pub.fileChanges(*p.fileChange)
 	}
 	if commit != nil && commit.EndsRun() {
-		t.publications.publishRunMoved(t.rootSpec.SessionID, p.route.runID)
+		pub.publishRunMoved(s.spec.SessionID, p.route.runID)
 		if commit.ChargesGoal() {
-			t.publications.publishGoalMoved(t.rootSpec.SessionID)
+			pub.publishGoalMoved(s.spec.SessionID)
 		}
 	}
 }

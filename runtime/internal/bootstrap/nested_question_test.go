@@ -95,3 +95,57 @@ func TestWaitingGrandchildKeepsItsOwnerAcrossRestart(t *testing.T) {
 		})
 	}
 }
+
+func TestExecutionLogFailureSettlesTheWholeTree(t *testing.T) {
+	if !runSQLiteFixture(t) {
+		return
+	}
+	refusal := registerRunEndRefusal(t)
+	home := t.TempDir()
+	t.Setenv("FLAME_HOME", home)
+	_, api, _ := openProtocolRuntime(t, nestedQuestionModel())
+	ctx := t.Context()
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
+		WorkspaceID: testWorkspaceID(t, api, home), Title: "lost execution writer",
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Fail the writer after the grandchild is admitted, then hold the root's failure.
+	execRuntimeSQL(t, home, `CREATE TRIGGER interrupt_log BEFORE INSERT ON execution_log
+		WHEN (SELECT count(*) FROM runs) = 3
+		BEGIN SELECT RAISE(ABORT, 'execution log write refused'); END`)
+	refusal.install(t, home, "NEW.parent_run_id = '' AND NEW.ending IS NOT NULL")
+	_, events, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "start nested work"}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tree := func() []protocol.Run {
+		t.Helper()
+		page, err := api.query[*protocol.Page[protocol.Run]](ctx, "runs.list", protocol.ListRunsRequest{SessionID: session.ID, IncludeChildren: true})
+		if err != nil || len(page.Data) != 3 {
+			t.Fatalf("expected root, child and grandchild, got %+v, %v", page, err)
+		}
+		return page.Data
+	}
+	waitForSignal(t, refusal.refused, "SQLite's refusal of the root failure")
+	for _, member := range tree() {
+		if member.Status != protocol.RunStatusRunning || member.Outcome != nil {
+			t.Errorf("Run %s escaped the refused tree settlement: %s, %+v", member.ID, member.Status, member.Outcome)
+		}
+		if member.ParentRunID != "" && spawningItem(t, ctx, api, member).State != protocol.ItemOpen {
+			t.Errorf("the parent settled the call for %s before the tree committed", member.ID)
+		}
+	}
+	refusal.drop(t, home)
+	awaitBoundary(t, events, "tree after writer failure")
+	for _, member := range tree() {
+		if member.Outcome == nil || member.Outcome.Kind != runoutcome.Failed {
+			t.Errorf("Run %s after writer failure: %s, %+v", member.ID, member.Status, member.Outcome)
+		}
+		if member.ParentRunID != "" && spawningItem(t, ctx, api, member).State == protocol.ItemOpen {
+			t.Errorf("the parent still owes a result for %s", member.ID)
+		}
+	}
+}

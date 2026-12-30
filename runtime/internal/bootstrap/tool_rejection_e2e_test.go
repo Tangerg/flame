@@ -151,7 +151,7 @@ func TestToolRefusalCrashHelper(t *testing.T) {
 	if _, err := api.command[*protocol.EffectiveMode](ctx, "policy.setPlanMode", protocol.SetPlanModeRequest{SessionID: session.ID, Version: reviewedMode(t, api, session.ID).Version, Enabled: true}); err != nil {
 		t.Fatal(err)
 	}
-	questionCrashDatabase(t, home, `CREATE TRIGGER crash_tool_refusal BEFORE INSERT ON history_items
+	execRuntimeSQL(t, home, `CREATE TRIGGER crash_tool_refusal BEFORE INSERT ON history_items
 		WHEN instr(NEW.payload, 'Plan mode is read-only') > 0 BEGIN SELECT test_crash_tool_refusal(); END`)
 	_, events, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Write the file."}}, nil)
 	if err != nil {
@@ -167,7 +167,7 @@ func TestCrashAfterAToolRefusalLeavesTheSessionFree(t *testing.T) {
 	t.Setenv("FLAME_HOME", home)
 	target := filepath.Join(t.TempDir(), "session")
 	requireCrash(t, "TestToolRefusalCrashHelper", toolRefusalCrashEnv+"="+target)
-	questionCrashDatabase(t, home, "DROP TRIGGER crash_tool_refusal")
+	execRuntimeSQL(t, home, "DROP TRIGGER crash_tool_refusal")
 	id, err := os.ReadFile(target)
 	if err != nil {
 		t.Fatal(err)
