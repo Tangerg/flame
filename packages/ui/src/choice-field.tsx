@@ -1,11 +1,10 @@
-import { Combobox } from "@base-ui/react/combobox";
 import * as stylex from "@stylexjs/stylex";
 import { useState, type ReactNode, type Ref } from "react";
 import { ChoiceList, type ChoiceOption } from "./choice-list";
 import { FormField, FormGroup } from "./form";
-import { Metadata } from "./panel";
+import { Metadata } from "./metadata";
 import { SearchField } from "./search-field";
-import { rankedMatches } from "./search-words";
+import { useMatches } from "./search-words";
 import { SegmentedControl } from "./segmented-control";
 import type { SelectSearch } from "./select-search";
 import { ToggleButton, ToggleButtonGroup } from "./toggle-button";
@@ -67,10 +66,10 @@ export function ChoiceField<Value extends string>({
   search,
   empty,
 }: ChoiceFieldProps<Value>) {
-  const matcher = Combobox.useFilter();
+  const find = useMatches();
   const [query, setQuery] = useState("");
   const filtering = search && query.trim();
-  const matches = filtering ? rankedMatches(options, query, matcher) : options;
+  const matches = search ? find(options, query) : options;
   const visible = new Set(matches.map((option) => option.value));
   const hidden = filtering
     ? options.filter(
@@ -82,11 +81,7 @@ export function ChoiceField<Value extends string>({
     compact && !options.some((option) => option.description || option.disabled);
   const emptyMessage = filtering ? search.empty : empty;
   const Field = multiple || search ? FormGroup : FormField;
-  const group = {
-    ref,
-    "aria-label": name || label,
-    ...(name && { "aria-labelledby": undefined }),
-  };
+  const group = { ref, "aria-label": name || label };
   return (
     <Field label={label} hint={hint} error={error} errorRef={errorRef}>
       {search && (

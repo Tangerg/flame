@@ -2,7 +2,7 @@ import { X } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
 import type { Ref, RefObject } from "react";
 import { Button } from "./button";
-import { FLOATING_FACE } from "./floating-surface";
+import { FLOATING_SURFACE } from "./control-surface";
 import { Icon, type IconGlyph } from "./font-scale";
 import { isImeKey } from "./keyboard";
 import { motion, radius, space, type, weight } from "./tokens.stylex";
@@ -88,7 +88,7 @@ export function SelectionBar({
         event.stopPropagation();
         if (!event.repeat) clear();
       }}
-      {...stylex.props(FLOATING_FACE, styles.bar, type.uiSm)}
+      {...stylex.props(FLOATING_SURFACE.face, styles.bar, type.uiSm)}
     >
       <span {...stylex.props(styles.label)}>{label}</span>
       {actions

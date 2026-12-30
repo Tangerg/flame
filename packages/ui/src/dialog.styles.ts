@@ -5,7 +5,6 @@ import {
   dialogMotion,
   type DialogPlacement,
 } from "./overlay.styles";
-import { controlStyles } from "./control.styles";
 const styles = stylex.create({
   backdrop: {
     "@layer components": {
@@ -161,34 +160,6 @@ const styles = stylex.create({
       borderRadius: "calc(var(--radius) * 3)",
       userSelect: "none",
     },
-  },
-  trigger: {
-    "@layer components": {
-      display: "inline-block",
-      cursor: "var(--cursor-interactive)",
-      transition:
-        "transform 250ms var(--ease-out-quart), background-color 150ms var(--ease-smooth), box-shadow 150ms var(--ease-out)",
-      boxShadow: {
-        ":focus-visible":
-          "0 0 0 var(--ring-offset-width) var(--background), 0 0 0 calc(2px + var(--ring-offset-width)) var(--focus)",
-      },
-      outlineStyle: {
-        ":focus-visible": "none",
-      },
-      transform: {
-        default: "var(--dialog-trigger-transform, none)",
-        ':where(:not(:disabled, [aria-disabled="true"])):active': "scale(0.97)",
-      },
-      transitionProperty: {
-        ':is([data-motion="off"], [data-motion="off"] *, [data-reduce-motion="true"], [data-reduce-motion="true"] *)':
-          "none",
-        "@media (prefers-reduced-motion: reduce)": "none",
-      },
-      outline: "none",
-    },
-  },
-  triggerPressed: {
-    "@layer components": { "--dialog-trigger-transform": "scale(0.97)" },
   },
   alertDialog: {
     "@layer components": {
@@ -412,12 +383,6 @@ function dialogSlots({
   const full = size === "full";
   const outside = scroll === "outside";
   return {
-    trigger: (disabled: boolean, pressed: boolean) =>
-      stylex.props(
-        styles.trigger,
-        disabled && controlStyles.disabled,
-        !disabled && pressed && styles.triggerPressed,
-      ).className,
     backdrop: (state: MotionState) =>
       stylex.props(
         styles.backdrop,

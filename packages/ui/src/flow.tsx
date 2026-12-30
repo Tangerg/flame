@@ -1,5 +1,3 @@
-import { Radio } from "@base-ui/react/radio";
-import { RadioGroup } from "@base-ui/react/radio-group";
 import * as stylex from "@stylexjs/stylex";
 import {
   useId,
@@ -9,10 +7,8 @@ import {
   type ReactNode,
   type Ref,
 } from "react";
-import { ButtonPrimitive } from "./button-primitive";
+import { RadioGroupPrimitive, RadioPrimitive } from "./choice-primitive";
 import { useFontSize } from "./font-scale";
-import { FieldOption } from "./form";
-import { allowRadioSubmit } from "./form-attempt";
 import { readingMotion } from "./reading-motion.stylex";
 import {
   color,
@@ -172,73 +168,66 @@ export function Flow({
   const detail = value === null ? null : items[value - 1]?.detail;
   return (
     <div ref={root} data-slot="flow" {...stylex.props(styles.root)}>
-      <RadioGroup
+      <RadioGroupPrimitive
         ref={ref}
         aria-label={label}
-        {...(label && { "aria-labelledby": undefined })}
         value={value}
         disabled={disabled}
-        onValueChange={(next) => {
-          if (next !== null) onValueChange(next);
-        }}
+        onValueChange={onValueChange}
         {...stylex.props(styles.track, stacked && styles.stacked)}
       >
         {items.map((item, index) => {
           const step = index + 1;
           const selected = value === step;
           return (
-            <FieldOption key={step}>
-              <Radio.Root
-                onKeyDown={allowRadioSubmit}
-                value={step}
-                nativeButton
-                render={<ButtonPrimitive />}
-                aria-label={item.label}
-                aria-describedby={
-                  selected && detail != null ? description : undefined
-                }
+            <RadioPrimitive
+              key={step}
+              value={step}
+              aria-label={item.label}
+              aria-describedby={
+                selected && detail != null ? description : undefined
+              }
+              {...stylex.props(
+                styles.item,
+                readingMotion.highlight,
+                stacked && styles.row,
+                selected && styles.selected,
+                disabled && styles.disabled,
+              )}
+            >
+              <span
+                aria-hidden="true"
                 {...stylex.props(
-                  styles.item,
-                  readingMotion.highlight,
-                  stacked && styles.row,
-                  selected && styles.selected,
-                  disabled && styles.disabled,
+                  styles.index,
+                  type.uiSm,
+                  corner.pill,
+                  selected && styles.current,
                 )}
               >
+                {step}
+              </span>
+              <bdi {...stylex.props(stacked && styles.rowLabel)}>
+                {item.label}
+              </bdi>
+              {step < items.length && (
                 <span
                   aria-hidden="true"
-                  {...stylex.props(
-                    styles.index,
-                    type.uiSm,
-                    corner.pill,
-                    selected && styles.current,
-                  )}
+                  {...stylex.props(styles.line, stacked && styles.down)}
                 >
-                  {step}
+                  {connector === "arrow" && (
+                    <span
+                      {...stylex.props(
+                        styles.arrow,
+                        stacked && styles.arrowDown,
+                      )}
+                    />
+                  )}
                 </span>
-                <bdi {...stylex.props(stacked && styles.rowLabel)}>
-                  {item.label}
-                </bdi>
-                {step < items.length && (
-                  <span
-                    aria-hidden="true"
-                    {...stylex.props(styles.line, stacked && styles.down)}
-                  >
-                    {connector === "arrow" && (
-                      <span
-                        {...stylex.props(
-                          styles.arrow,
-                          stacked && styles.arrowDown,
-                        )}
-                      />
-                    )}
-                  </span>
-                )}
-              </Radio.Root>
-            </FieldOption>
+              )}
+            </RadioPrimitive>
           );
         })}
-      </RadioGroup>
+      </RadioGroupPrimitive>
       {detail != null && (
         <div id={description} {...stylex.props(styles.detail)}>
           {detail}

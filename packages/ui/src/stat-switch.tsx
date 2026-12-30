@@ -1,5 +1,3 @@
-import { Radio } from "@base-ui/react/radio";
-import { RadioGroup } from "@base-ui/react/radio-group";
 import * as stylex from "@stylexjs/stylex";
 import {
   createContext,
@@ -9,7 +7,11 @@ import {
   type ReactNode,
   type Ref,
 } from "react";
-import { ButtonPrimitive } from "./button-primitive";
+import {
+  RadioGroupPrimitive,
+  RadioPrimitive,
+  type RadioGroupPrimitiveProps,
+} from "./choice-primitive";
 import { ItemHighlight } from "./item-highlight";
 import {
   color,
@@ -91,8 +93,8 @@ interface Switch {
 const SwitchContext = createContext<Switch | null>(null);
 
 export interface StatSwitchProps<Value extends string> extends Omit<
-  RadioGroup.Props<Value>,
-  "className" | "defaultValue" | "style" | "value"
+  RadioGroupPrimitiveProps<Value>,
+  "className" | "style" | "value"
 > {
   value: Value;
 }
@@ -105,7 +107,7 @@ function StatSwitchRoot<Value extends string>({
   const chosen = useMemo(() => ({ value, layoutId }), [value, layoutId]);
   return (
     <SwitchContext value={chosen}>
-      <RadioGroup
+      <RadioGroupPrimitive
         data-slot="stat-switch"
         {...props}
         value={value}
@@ -122,7 +124,7 @@ export interface StatSwitchItemProps {
   disabled?: boolean;
   /** The figure itself. */
   children: ReactNode;
-  ref?: Ref<HTMLElement>;
+  ref?: Ref<HTMLButtonElement>;
 }
 
 function StatSwitchItem({
@@ -135,13 +137,11 @@ function StatSwitchItem({
   const chosen = use(SwitchContext);
   if (!chosen) throw new Error("a stat must render inside StatSwitch");
   return (
-    <Radio.Root
+    <RadioPrimitive
       ref={ref}
       data-slot="stat-switch-item"
       value={value}
       disabled={disabled}
-      nativeButton
-      render={<ButtonPrimitive />}
       {...stylex.props(styles.item)}
     >
       {chosen.value === value && (
@@ -149,7 +149,7 @@ function StatSwitchItem({
       )}
       <span {...stylex.props(styles.label, type.uiSm)}>{label}</span>
       <bdi {...stylex.props(type.displaySm, styles.figure)}>{children}</bdi>
-    </Radio.Root>
+    </RadioPrimitive>
   );
 }
 

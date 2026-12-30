@@ -14,8 +14,14 @@ import {
   type ReactNode,
 } from "react";
 import { useLocale, useT } from "@/lib/i18n/index";
-import { useContentVisible, EmptyState, Button, NoticeTray, SkeletonText } from "@flame/ui";
-import { PanelStandIn } from "@flame/ui/panel";
+import {
+  useContentVisible,
+  EmptyState,
+  Button,
+  NoticeTray,
+  PanelStandIn,
+  SkeletonText,
+} from "@flame/ui";
 import { RealmError } from "@frame/runtime/browser";
 import { iconGlyph } from "@/ui/icons/index";
 import { FailureDetails } from "@/ui/index";

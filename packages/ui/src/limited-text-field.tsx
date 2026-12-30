@@ -1,6 +1,6 @@
-import { Field as BaseField } from "@base-ui/react/field";
 import * as stylex from "@stylexjs/stylex";
 import type { ReactNode, Ref } from "react";
+import { Field } from "./field";
 import { FormField } from "./form";
 import { Input, TextArea } from "./text-field";
 import { color, type } from "./tokens.stylex";
@@ -78,13 +78,13 @@ export function LimitedTextField({
           >
             {length} / {maxLength}
           </span>
-          <BaseField.Description
+          <Field.Description
             render={<span />}
             role="status"
             className="sr-only"
           >
             {full && limitLabel}
-          </BaseField.Description>
+          </Field.Description>
         </>
       }
     >

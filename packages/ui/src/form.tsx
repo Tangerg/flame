@@ -1,23 +1,20 @@
-import { Field as BaseField } from "@base-ui/react/field";
 import * as stylex from "@stylexjs/stylex";
 import {
-  createContext,
-  use,
   useId,
   useLayoutEffect,
   useRef,
   useState,
   type ComponentPropsWithRef,
   type Ref,
-  type ReactElement,
   type ReactNode,
 } from "react";
 import { clsx } from "clsx";
 import { CARD_SURFACE } from "./control-surface";
 import { descriptionVariants } from "./description.styles";
+import { Field } from "./field";
 import { fieldErrorVariants } from "./field-error.styles";
 import { refusedControl, submitFromAnywhere } from "./form-attempt";
-import { Metadata } from "./panel";
+import { Metadata } from "./metadata";
 import { useSharedRef } from "./shared-ref";
 import { Slider } from "./slider";
 import { Switch, type SwitchProps } from "./switch";
@@ -409,18 +406,12 @@ export function FormField({
 }: FormFieldProps) {
   const withAction = Boolean(action);
   const name = label !== undefined && (
-    // A native label would also press the control: a select would open.
-    <BaseField.Label
-      nativeLabel={false}
-      render={<span />}
-      {...stylex.props(styles.fieldLabel, type.uiSm)}
-    >
+    <Field.Label {...stylex.props(styles.fieldLabel, type.uiSm)}>
       {label}
-    </BaseField.Label>
+    </Field.Label>
   );
   return (
-    <BaseField.Root
-      data-slot="form-field"
+    <Field
       invalid={Boolean(error)}
       {...stylex.props(styles.field, withAction && styles.fieldWithAction)}
     >
@@ -443,14 +434,8 @@ export function FormField({
       {action && (
         <div {...stylex.props(styles.fieldAction, type.uiSm)}>{action}</div>
       )}
-    </BaseField.Root>
+    </Field>
   );
-}
-
-const InField = createContext(false);
-
-export function FieldOption({ children }: { children: ReactElement }) {
-  return use(InField) ? <BaseField.Item render={children} /> : children;
 }
 
 function FieldBody({
@@ -462,7 +447,7 @@ function FieldBody({
 }: FieldMessages & { children: ReactNode; withAction?: boolean }) {
   return (
     <div {...stylex.props(styles.fieldBody, withAction && styles.withAction)}>
-      <InField value>{children}</InField>
+      {children}
       <FieldFeedback hint={hint} error={error} errorRef={errorRef} />
     </div>
   );
@@ -470,11 +455,11 @@ function FieldBody({
 
 function FieldFeedback({ hint, error, errorRef }: FieldMessages) {
   return error ? (
-    <BaseField.Error match ref={errorRef} {...errorProps()}>
+    <Field.Error ref={errorRef} {...errorProps()}>
       {error}
-    </BaseField.Error>
+    </Field.Error>
   ) : hint ? (
-    <BaseField.Description {...hintProps()}>{hint}</BaseField.Description>
+    <Field.Description {...hintProps()}>{hint}</Field.Description>
   ) : null;
 }
 
@@ -493,18 +478,14 @@ function SettingLabel({
   return (
     <div {...stylex.props(styles.settingCopy)}>
       <div {...stylex.props(styles.settingName)}>
-        <BaseField.Label
-          nativeLabel={false}
-          render={<span />}
-          {...stylex.props(styles.settingLabel, type.uiMd)}
-        >
+        <Field.Label {...stylex.props(styles.settingLabel, type.uiMd)}>
           {label}
-        </BaseField.Label>
+        </Field.Label>
       </div>
       {description && (
-        <BaseField.Description render={<Metadata />}>
+        <Field.Description render={<Metadata />}>
           {description}
-        </BaseField.Description>
+        </Field.Description>
       )}
     </div>
   );
@@ -526,8 +507,7 @@ export function SettingSwitch({
   ...control
 }: SettingSwitchProps) {
   return (
-    <BaseField.Root
-      data-slot="form-field"
+    <Field
       invalid={Boolean(error)}
       {...stylex.props(styles.setting, styles.switchSetting)}
     >
@@ -541,7 +521,7 @@ export function SettingSwitch({
           <FieldFeedback hint={hint} error={error} errorRef={errorRef} />
         </div>
       )}
-    </BaseField.Root>
+    </Field>
   );
 }
 
@@ -556,11 +536,7 @@ export function SettingField({
   children,
 }: SettingFieldProps) {
   return (
-    <BaseField.Root
-      data-slot="form-field"
-      invalid={Boolean(error)}
-      {...stylex.props(styles.setting)}
-    >
+    <Field invalid={Boolean(error)} {...stylex.props(styles.setting)}>
       <SettingLabel label={label} description={description} />
       <div {...stylex.props(styles.settingControl)}>
         <FieldBody hint={hint} error={error} errorRef={errorRef}>
@@ -575,7 +551,7 @@ export function SettingField({
           </div>
         </FieldBody>
       </div>
-    </BaseField.Root>
+    </Field>
   );
 }
 

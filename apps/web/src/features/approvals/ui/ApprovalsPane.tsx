@@ -1,7 +1,6 @@
 import { Fragment } from "react";
 import { iconGlyph } from "@/ui/icons/index";
-import { Notice } from "@flame/ui";
-import { EmptyState } from "@flame/ui/empty-state";
+import { EmptyState, Notice } from "@flame/ui";
 import { useApprovalMode } from "@/features/agent/public/approvalPolicy";
 import { useT } from "@/lib/i18n/index";
 import { failureText, isUnsupportedMethod } from "@/lib/rpcErrors";

@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, type RefObject } from "react";
 import { Button } from "./button";
 import { handoffFocus } from "./focus";
 import { StepButton } from "./page-stepper";
-import { Toolbar } from "./panel";
+import { Toolbar } from "./toolbar";
 import { color, type } from "./tokens.stylex";
 
 const styles = stylex.create({

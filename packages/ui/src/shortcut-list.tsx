@@ -18,7 +18,8 @@ import {
 import { Button } from "./button";
 import { useContentVisible } from "./content-visibility";
 import { Icon } from "./font-scale";
-import { ListRow, PanelSection } from "./panel";
+import { ListRow } from "./list-row";
+import { PanelSection } from "./panel";
 import { RecordGroup, RecordHeading, RecordMeta } from "./records";
 import { SearchList, type SearchListProps } from "./search-list";
 import { ShortcutKeys, shortcutLabel } from "./shortcut-keys";

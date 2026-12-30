@@ -1,3 +1,5 @@
+import { Combobox } from "@base-ui/react/combobox";
+
 const COMPACT_WORD_SCRIPT =
   /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
 
@@ -30,17 +32,20 @@ export interface Searchable {
   keywords?: readonly string[];
 }
 
-/** Compares text as the reader's language does. */
-export interface TextMatcher {
-  contains(text: string, sought: string): boolean;
-  startsWith(text: string, sought: string): boolean;
+/**
+ * Finds what a query names, compared as the reader's language compares text. A full
+ * name comes first, then the names and words it begins. Without a query it finds all.
+ */
+export function useMatches() {
+  const matcher = Combobox.useFilter();
+  return <Item extends Searchable>(items: readonly Item[], query: string) =>
+    query.trim() ? rankedMatches(items, query, matcher) : items;
 }
 
-/** What a query finds. A full name comes first, then the names and words it begins. */
-export function rankedMatches<Item extends Searchable>(
+function rankedMatches<Item extends Searchable>(
   items: readonly Item[],
   query: string,
-  { contains, startsWith }: TextMatcher,
+  { contains, startsWith }: ReturnType<typeof Combobox.useFilter>,
 ): Item[] {
   const terms = query.trim().split(/\s+/u);
   const phrase = terms.join(" ");

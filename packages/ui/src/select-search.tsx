@@ -5,7 +5,7 @@ import { composeClassName } from "./class-name";
 import { guardComboboxEnter } from "./combobox-enter";
 import { Icon } from "./font-scale";
 import { SearchBox } from "./search-field";
-import { rankedMatches } from "./search-words";
+import { useMatches } from "./search-words";
 import {
   useSelectOption,
   useSelectPopup,
@@ -40,7 +40,7 @@ export function SearchedSelect<Value extends string | number>({
   ...props
 }: SelectChoiceProps<Value> & { search: SelectSearch }) {
   const slots = selectVariants({ variant: useFieldVariant(variant) });
-  const matcher = Combobox.useFilter();
+  const find = useMatches();
   const [query, setQuery] = useState("");
   const [height, setHeight] = useState<number>();
   const { root, trigger, portalRef, positioner, finalFocus } = useSelectPopup();
@@ -57,9 +57,7 @@ export function SearchedSelect<Value extends string | number>({
     <Combobox.Root<Choice>
       {...root}
       items={options}
-      filteredItems={
-        query.trim() ? rankedMatches(options, query, matcher) : options
-      }
+      filteredItems={find(options, query)}
       autoHighlight
       disabled={disabled}
       inputValue={query}

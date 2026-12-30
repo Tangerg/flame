@@ -1,6 +1,6 @@
 import { SquareArrowRight, SquarePlus } from "@flame/icons/react";
 import { Button, FilePath, vocab } from "@flame/ui";
-import { FileTree, type FileTreeEntry, type FileTreeMark } from "@flame/ui/virtual-tree";
+import { FileTree, type FileTreeEntry, type FileTreeMark } from "@flame/ui/file-tree";
 import * as stylex from "@stylexjs/stylex";
 import { useLayoutEffect, useRef, useState } from "react";
 import { foundationMessages } from "./foundationMessages";

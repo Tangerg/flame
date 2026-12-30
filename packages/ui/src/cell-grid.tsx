@@ -1,4 +1,3 @@
-import { Input as BaseInput } from "@base-ui/react/input";
 import * as stylex from "@stylexjs/stylex";
 import {
   useCallback,
@@ -20,7 +19,7 @@ import {
 } from "./cell-selection";
 import { caretToEnd } from "./focus";
 import { isImeKey, isUndoKey } from "./keyboard";
-import { Metadata } from "./panel";
+import { Metadata } from "./metadata";
 import { Input } from "./text-field";
 import {
   color,
@@ -560,7 +559,7 @@ export function CellGrid({
                         )}
                       >
                         {here?.source === "cell" ? (
-                          <BaseInput
+                          <input
                             autoFocus
                             ref={caretToEnd}
                             aria-label={labelForValue}

@@ -1,5 +1,5 @@
 import { createContext, use, type ReactNode } from "react";
-import type { CodeActionLabels } from "./code-block";
+import type { CodeActionLabels } from "./code-actions";
 import type { CalloutKind } from "./markdown-syntax";
 
 /** What the application says around a text that somebody wrote in Markdown. */

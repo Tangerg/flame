@@ -34,15 +34,9 @@ import {
   type,
   weight,
 } from "./tokens.stylex";
-import { Combobox as ComboboxPrimitive } from "@base-ui/react/combobox";
-import {
-  GridList,
-  GridListHeader,
-  GridListItem,
-  GridListSection,
-} from "react-aria-components";
 import { Icon } from "./font-scale";
-import { rankedMatches, type Searchable } from "./search-words";
+import { focusGridListRow, GridList } from "./grid-list";
+import { useMatches, type Searchable } from "./search-words";
 
 const hoverOnly = "@media (hover: hover) and (not (any-pointer: coarse))";
 const focusedChoiceOrDetails =
@@ -357,17 +351,16 @@ export function RankedCatalogPicker<Item extends CatalogPickerItem>({
   const [open, setOpen] = useState(false);
   const [recentIds, setRecentIds] = useState<readonly string[]>([]);
   const [query, setQuery] = useState("");
-  const matcher = ComboboxPrimitive.useFilter();
+  const find = useMatches();
   const searching = query.trim().length > 0;
   const sections = useMemo(
     () => catalogSections(items, recentIds, recent?.label),
     [items, recentIds, recent?.label],
   );
   const results = searching
-    ? rankedMatches(
+    ? find(
         sections.flatMap((section) => section.items),
         query,
-        matcher,
       )
     : undefined;
   const listId = useId();
@@ -421,18 +414,8 @@ export function RankedCatalogPicker<Item extends CatalogPickerItem>({
       return;
     }
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-      // Enter through the row so GridList updates its focused key before focusing the child.
-      const choices = listRef.current?.querySelectorAll<HTMLElement>(
-        '[data-slot="catalog-row"]',
-      );
-      const choice =
-        event.key === "ArrowDown"
-          ? choices?.[0]
-          : choices?.[choices.length - 1];
-      if (choice) {
-        event.preventDefault();
-        choice.focus();
-      }
+      const place = event.key === "ArrowDown" ? "first" : "last";
+      if (focusGridListRow(listRef.current, place)) event.preventDefault();
     }
     if (event.key === "Enter") {
       event.preventDefault();
@@ -464,13 +447,10 @@ export function RankedCatalogPicker<Item extends CatalogPickerItem>({
   }, [open, searching, sections]);
 
   const renderItem = (item: Item, grouped = false) => (
-    <GridListItem
+    <GridList.Row
       key={item.id}
       id={item.id}
-      data-slot="catalog-row"
-      textValue={item.label}
-      focusMode="child"
-      allowsArrowNavigation
+      text={item.label}
       onPointerMove={(event) => {
         if (hoveredId !== item.id && event.pointerType !== "touch") {
           setHoveredId(item.id);
@@ -484,56 +464,47 @@ export function RankedCatalogPicker<Item extends CatalogPickerItem>({
         item.active && styles.rowCurrent,
       )}
     >
-      {({ state }) => {
-        const focusRow = () => state.selectionManager.setFocusedKey(item.id);
-        return (
-          <>
-            <ButtonPrimitive
-              onFocus={focusRow}
-              data-current={item.active ? "" : undefined}
-              data-focus-inset=""
-              title={item.label}
-              aria-current={item.active || undefined}
-              aria-description={item.warning}
-              onClick={(event) => {
-                if (!actions || event.detail === 0) {
-                  confirmChoice(item);
-                } else {
-                  onSelect(item);
-                }
-              }}
-              {...stylex.props(
-                floatingRow(item.leading ? "pick" : "pickPlain", "md"),
-                styles.choice,
-              )}
-            >
-              <CatalogChoiceContents
-                item={item}
-                caption={grouped ? undefined : item.group?.label}
-              />
-            </ButtonPrimitive>
-            {details && (
-              <Button
-                onFocus={focusRow}
-                aria-label={details.label(item)}
-                title={details.title}
-                variant="ghost"
-                isIconOnly
-                size="sm"
-                {...stylex.props(styles.detailsAction, styles.insetFocus)}
-                onClick={(event) => {
-                  detailOrigin.current = event.currentTarget;
-                  setHoveredId(undefined);
-                  setDetailId(item.id);
-                }}
-              >
-                <Icon glyph={CircleInfo} size="sm" />
-              </Button>
-            )}
-          </>
-        );
-      }}
-    </GridListItem>
+      <ButtonPrimitive
+        data-current={item.active ? "" : undefined}
+        data-focus-inset=""
+        title={item.label}
+        aria-current={item.active || undefined}
+        aria-description={item.warning}
+        onClick={(event) => {
+          if (!actions || event.detail === 0) {
+            confirmChoice(item);
+          } else {
+            onSelect(item);
+          }
+        }}
+        {...stylex.props(
+          floatingRow(item.leading ? "pick" : "pickPlain", "md"),
+          styles.choice,
+        )}
+      >
+        <CatalogChoiceContents
+          item={item}
+          caption={grouped ? undefined : item.group?.label}
+        />
+      </ButtonPrimitive>
+      {details && (
+        <Button
+          aria-label={details.label(item)}
+          title={details.title}
+          variant="ghost"
+          isIconOnly
+          size="sm"
+          {...stylex.props(styles.detailsAction, styles.insetFocus)}
+          onClick={(event) => {
+            detailOrigin.current = event.currentTarget;
+            setHoveredId(undefined);
+            setDetailId(item.id);
+          }}
+        >
+          <Icon glyph={CircleInfo} size="sm" />
+        </Button>
+      )}
+    </GridList.Row>
   );
 
   return (
@@ -574,19 +545,6 @@ export function RankedCatalogPicker<Item extends CatalogPickerItem>({
             // A stationary pointer must not highlight another row during keyboard navigation.
             if (event.target.matches(":focus-visible")) setHoveredId(undefined);
           }}
-          onKeyDownCapture={(event) => {
-            // GridList's tab navigation stops key events from its row buttons.
-            if (
-              event.key !== "Escape" ||
-              isImeKey(event.nativeEvent) ||
-              !listRef.current?.contains(event.target as Node)
-            ) {
-              return;
-            }
-            event.preventDefault();
-            event.stopPropagation();
-            changeOpen(false);
-          }}
           className={stylex.props(styles.rankedBody).className}
         >
           <SearchField
@@ -610,15 +568,14 @@ export function RankedCatalogPicker<Item extends CatalogPickerItem>({
             ref={listRef}
             id={listId}
             aria-label={label}
-            disallowTypeAhead
-            keyboardNavigationBehavior="tab"
+            onEscape={() => changeOpen(false)}
             {...stylex.props(
               styles.list,
               styles.groupedList,
               styles.rankedList,
             )}
-            renderEmptyState={() =>
-              emptyLabel == null ? null : (
+            empty={
+              emptyLabel != null && (
                 <div
                   {...stylex.props(styles.empty, styles.rankedEmpty, type.uiSm)}
                 >
@@ -632,18 +589,18 @@ export function RankedCatalogPicker<Item extends CatalogPickerItem>({
               : sections.flatMap(({ heading, items }) => {
                   if (!heading) return items.map((item) => renderItem(item));
                   return (
-                    <GridListSection
+                    <GridList.Section
                       key={heading.id}
                       id={heading.id}
                       {...stylex.props(styles.group)}
                     >
-                      <GridListHeader
+                      <GridList.Label
                         {...stylex.props(styles.groupLabel, type.uiXs)}
                       >
                         {heading.label}
-                      </GridListHeader>
+                      </GridList.Label>
                       {items.map((item) => renderItem(item, !heading.recent))}
-                    </GridListSection>
+                    </GridList.Section>
                   );
                 })}
           </GridList>

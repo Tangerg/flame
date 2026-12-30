@@ -12,25 +12,17 @@ import {
 } from "react";
 import { availableFocusTarget, isConcealed } from "./focus";
 import { ContentVisibilityContext } from "./content-visibility";
-import { useHiddenRootRetirement } from "./popup-visibility";
-import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
-import { Autocomplete } from "@base-ui/react/autocomplete";
 import { Search } from "@flame/icons/react";
 import { Icon } from "./font-scale";
-import { NoticeFocus } from "./notice";
-import { MODAL_SCRIM, modalPanel } from "./floating-surface";
+import { Autocomplete } from "./autocomplete";
+import { Modal } from "./modal";
+import { NoticeFocus } from "./notice-focus";
 import { MENU_SURFACE } from "./control-surface";
-import { color, layout, space, type, weight } from "./tokens.stylex";
+import { color, layout, radius, space, type, weight } from "./tokens.stylex";
 import { floatingRow } from "./option-row";
-import { guardComboboxEnter } from "./combobox-enter";
 const styles = stylex.create({
-  panel: {
-    display: "flex",
-    width: "min(520px, calc(100dvw - var(--layout-compact-gutter) * 2))",
-    flexDirection: "column",
-    overflow: "hidden",
-  },
-  contents: { display: "contents" },
+  place: { paddingBlockStart: space.s24 },
+  panel: { padding: 0, borderRadius: radius.floatingPanel },
   queryRow: {
     display: "flex",
     alignItems: "center",
@@ -87,13 +79,13 @@ const styles = stylex.create({
 });
 
 interface SearchOption {
-  key: string;
+  id: string;
   onSelect: (origin?: HTMLElement) => void;
   children: ReactNode;
 }
 
 interface SearchGroup {
-  key: string;
+  id: string;
   label: string;
   items: readonly SearchOption[];
 }
@@ -157,10 +149,6 @@ export function SearchOverlay({
   footer,
 }: SearchOverlayProps) {
   const owner = use(ContentVisibilityContext);
-  const retirement = useHiddenRootRetirement<
-    DialogPrimitive.Root.Actions,
-    DialogPrimitive.Root.ChangeEventDetails
-  >({ open, onOpenChange });
   const [wasOpen, setWasOpen] = useState(open);
   const [opening, setOpening] = useState(() =>
     open ? captureOpening(captureFocusReturn) : null,
@@ -200,9 +188,9 @@ export function SearchOverlay({
   }, [completion, open, opening]);
 
   return (
-    <DialogPrimitive.Root
+    <Modal
       open={open}
-      {...retirement}
+      onOpenChange={onOpenChange}
       onOpenChangeComplete={(nextOpen) => {
         if (nextOpen || open || !opening) return;
         const { origin, restore } = opening;
@@ -231,12 +219,11 @@ export function SearchOverlay({
         }
       }}
     >
-      <DialogPrimitive.Portal>
-        <DialogPrimitive.Backdrop
-          className={stylex.props(MODAL_SCRIM).className}
-        />
-        <DialogPrimitive.Popup
+      <Modal.Backdrop>
+        <Modal.Container
           ref={popupRef}
+          size="lg"
+          placement="top"
           aria-label={label}
           // Keys belong to the query, also after a press beside the results.
           onFocus={(event) => {
@@ -259,53 +246,55 @@ export function SearchOverlay({
               ? opener
               : (owner.fallbackFocus?.current ?? null);
           }}
-          {...stylex.props(modalPanel("top"), styles.panel)}
+          {...stylex.props(styles.place)}
         >
-          <NoticeFocus value={returnToQuery}>
-            <SearchOverlayContent
-              key={open ? "open" : "closed"}
-              open={open}
-              label={label}
-              placeholder={placeholder}
-              options={options}
-              query={query}
-              descriptionId={descriptionId}
-              empty={empty}
-              feedback={feedback}
-              notice={notice}
-              footer={footer}
-              queryRef={queryRef}
-              onChoose={(option) => {
-                if (!open || !opening || pending.current) return;
-                const run = option.onSelect;
-                const { origin: opener, restore } = opening;
-                const popup = popupRef.current;
-                pending.current = {
-                  completion: opening.completion,
-                  deliver: () => {
-                    const doc = popup?.ownerDocument ?? document;
-                    const active = doc.activeElement;
-                    if (
-                      (active === doc.body || popup?.contains(active)) &&
-                      opener?.isConnected &&
-                      !isConcealed(opener)
-                    ) {
-                      if (restore) {
-                        restore();
-                      } else {
-                        opener.focus({ preventScroll: true });
+          <Modal.Dialog {...stylex.props(styles.panel)}>
+            <NoticeFocus value={returnToQuery}>
+              <SearchOverlayContent
+                key={open ? "open" : "closed"}
+                open={open}
+                label={label}
+                placeholder={placeholder}
+                options={options}
+                query={query}
+                descriptionId={descriptionId}
+                empty={empty}
+                feedback={feedback}
+                notice={notice}
+                footer={footer}
+                queryRef={queryRef}
+                onChoose={(option) => {
+                  if (!open || !opening || pending.current) return;
+                  const run = option.onSelect;
+                  const { origin: opener, restore } = opening;
+                  const popup = popupRef.current;
+                  pending.current = {
+                    completion: opening.completion,
+                    deliver: () => {
+                      const doc = popup?.ownerDocument ?? document;
+                      const active = doc.activeElement;
+                      if (
+                        (active === doc.body || popup?.contains(active)) &&
+                        opener?.isConnected &&
+                        !isConcealed(opener)
+                      ) {
+                        if (restore) {
+                          restore();
+                        } else {
+                          opener.focus({ preventScroll: true });
+                        }
                       }
-                    }
-                    run(opener ?? undefined);
-                  },
-                };
-                onOpenChange(false);
-              }}
-            />
-          </NoticeFocus>
-        </DialogPrimitive.Popup>
-      </DialogPrimitive.Portal>
-    </DialogPrimitive.Root>
+                      run(opener ?? undefined);
+                    },
+                  };
+                  onOpenChange(false);
+                }}
+              />
+            </NoticeFocus>
+          </Modal.Dialog>
+        </Modal.Container>
+      </Modal.Backdrop>
+    </Modal>
   );
 }
 
@@ -341,7 +330,7 @@ function SearchOverlayContent({
       : results;
   const renderOption = (option: SearchOption, index?: number) => (
     <Autocomplete.Item
-      key={option.key}
+      key={option.id}
       value={option}
       index={index}
       {...stylex.props(floatingRow("flex", "lg"))}
@@ -352,64 +341,52 @@ function SearchOverlayContent({
   );
 
   return (
-    <Autocomplete.Root<SearchOption | SearchGroup>
-      inline={feedback == null}
-      open={open && feedback == null}
-      mode="none"
+    <Autocomplete<SearchOption | SearchGroup>
       items={items}
-      autoHighlight="always"
-      loopFocus
+      open={open && feedback == null}
       value={query}
       onValueChange={controlledQuery?.onChange ?? setInput}
-      itemToStringValue={(option) => option.key}
     >
-      <div {...stylex.props(styles.contents)}>
-        <div {...stylex.props(styles.queryRow)}>
-          <Icon glyph={Search} size="md" />
-          <Autocomplete.Input
-            ref={queryRef}
-            data-chrome-focus=""
-            autoFocus={open}
-            onKeyDown={(event) =>
-              guardComboboxEnter(
-                event,
-                open && items.length > 0 ? viewportRef.current : null,
-              )
-            }
-            placeholder={placeholder}
-            aria-label={placeholder}
-            aria-describedby={descriptionId}
-            {...stylex.props(styles.input)}
-          />
-        </div>
-        <div
-          ref={viewportRef}
-          {...stylex.props(MENU_SURFACE.content, styles.list)}
-        >
-          <div {...stylex.props(styles.notices)}>{notice}</div>
-          <Autocomplete.List aria-label={label} hidden={feedback != null}>
-            {(item: SearchGroup | SearchOption, index: number) =>
-              "items" in item ? (
-                <Autocomplete.Group key={item.key} items={item.items}>
-                  <Autocomplete.GroupLabel
-                    {...stylex.props(styles.groupLabel, type.uiXs)}
-                  >
-                    {item.label}
-                  </Autocomplete.GroupLabel>
-                  <Autocomplete.Collection>
-                    {(option: SearchOption) => renderOption(option)}
-                  </Autocomplete.Collection>
-                </Autocomplete.Group>
-              ) : (
-                renderOption(item, index)
-              )
-            }
-          </Autocomplete.List>
-          {feedback == null && items.length === 0 && empty}
-          {feedback}
-        </div>
-        {footer && <div {...stylex.props(styles.footer)}>{footer}</div>}
+      <div {...stylex.props(styles.queryRow)}>
+        <Icon glyph={Search} size="md" />
+        <Autocomplete.Input
+          ref={queryRef}
+          data-chrome-focus=""
+          autoFocus={open}
+          viewport={viewportRef}
+          placeholder={placeholder}
+          aria-label={placeholder}
+          aria-describedby={descriptionId}
+          {...stylex.props(styles.input)}
+        />
       </div>
-    </Autocomplete.Root>
+      <div
+        ref={viewportRef}
+        {...stylex.props(MENU_SURFACE.content, styles.list)}
+      >
+        <div {...stylex.props(styles.notices)}>{notice}</div>
+        <Autocomplete.List aria-label={label} hidden={feedback != null}>
+          {(item: SearchGroup | SearchOption, index: number) =>
+            "items" in item ? (
+              <Autocomplete.Group key={item.id} items={item.items}>
+                <Autocomplete.GroupLabel
+                  {...stylex.props(styles.groupLabel, type.uiXs)}
+                >
+                  {item.label}
+                </Autocomplete.GroupLabel>
+                <Autocomplete.Collection>
+                  {(option: SearchOption) => renderOption(option)}
+                </Autocomplete.Collection>
+              </Autocomplete.Group>
+            ) : (
+              renderOption(item, index)
+            )
+          }
+        </Autocomplete.List>
+        {feedback == null && items.length === 0 && empty}
+        {feedback}
+      </div>
+      {footer && <div {...stylex.props(styles.footer)}>{footer}</div>}
+    </Autocomplete>
   );
 }

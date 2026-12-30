@@ -6,7 +6,8 @@ import { type Confirmation, useActionConfirmation } from "./confirm-dialog";
 import { handoffFocus, useFocusExit } from "./focus";
 import { Icon } from "./font-scale";
 import { refusedControl } from "./form-attempt";
-import { Metadata, Toolbar } from "./panel";
+import { Metadata } from "./metadata";
+import { Toolbar } from "./toolbar";
 import { space } from "./tokens.stylex";
 import { Tooltip } from "./tooltip";
 

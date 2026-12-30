@@ -25,7 +25,6 @@ import { ContentVisibilityContext } from "./content-visibility";
 import { reveal } from "./focus";
 import { isImeKey } from "./keyboard";
 import { DialogPresenceContext } from "./dialog-presence";
-import { usePressFeedback } from "./press-feedback";
 import { useHiddenRootRetirement } from "./popup-visibility";
 import { SurfaceContext } from "./surface-context";
 import {
@@ -141,7 +140,6 @@ function dialogComponent<Variants extends DialogVariants>(
             : Children.map(children, (child) =>
                 isValidElement(child) &&
                 child.type !== Backdrop &&
-                child.type !== Trigger &&
                 child.type !== base.Trigger ? (
                   <base.Trigger
                     render={child as ReactElement<Record<string, unknown>>}
@@ -152,29 +150,6 @@ function dialogComponent<Variants extends DialogVariants>(
               )}
         </base.Root>
       </Context>
-    );
-  }
-
-  function Trigger({ className, ...props }: ComponentPropsWithRef<"div">) {
-    const { slots } = use(Context);
-    const press = usePressFeedback(props);
-    return (
-      <base.Trigger
-        nativeButton={false}
-        className={composeClassName(
-          (state) => slots.trigger(state.disabled, state.open || press.pressed),
-          className,
-        )}
-        render={
-          <div
-            role="button"
-            tabIndex={0}
-            data-slot={`${block}-trigger`}
-            {...props}
-            {...press.events}
-          />
-        }
-      />
     );
   }
 
@@ -356,7 +331,8 @@ function dialogComponent<Variants extends DialogVariants>(
   }
 
   return Object.assign(Root, {
-    Trigger,
+    /** For a trigger that is not a direct child or that needs an id. */
+    Trigger: base.Trigger,
     Backdrop,
     Container,
     Dialog,

@@ -1,4 +1,3 @@
-import { Popover as BasePopover } from "@base-ui/react/popover";
 import { ChevronDown } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
 import {
@@ -228,7 +227,7 @@ export function Glance({
       onOpenChange={onOpenChange}
       actionsRef={place.actionsRef}
     >
-      <BasePopover.Trigger ref={place.opener} render={trigger} />
+      <Popover.Trigger ref={place.opener} render={trigger} />
       <Popover.Content
         aria-label={label}
         placement="bottom end"

@@ -15,12 +15,12 @@ import {
   Button,
   EmptyState,
   handoffFocus,
+  PanelStandIn,
   useContentVisible,
   useFieldVisibility,
   useScrollReach,
   SkeletonList,
 } from "@flame/ui";
-import { PanelStandIn } from "@flame/ui/panel";
 import { type MessageKey, useT } from "@/lib/i18n/index";
 import { useStartupHold } from "@/lib/startup";
 import { PluginBoundary } from "@/extensions/host/PluginBoundary";

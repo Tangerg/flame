@@ -14,7 +14,7 @@ import {
 } from "react";
 import { DecisionBar } from "./decision-bar";
 import { ButtonPrimitive } from "./button-primitive";
-import { WholeCodeContext } from "./code-block";
+import { WholeCodeContext } from "./code-actions";
 import { RAISED_SURFACE } from "./control-surface";
 import { availableFocusTarget, isConcealed } from "./focus";
 import { Icon } from "./font-scale";

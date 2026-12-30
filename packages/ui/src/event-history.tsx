@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import type { ReactElement, ReactNode } from "react";
 import type { ClockPrecision } from "./date-time";
-import { ListRow } from "./panel";
+import { ListRow } from "./list-row";
 import { RecordDisclosure } from "./record-disclosure";
 import { RecordEntry } from "./record-entry";
 import { RecordTime } from "./record-time";

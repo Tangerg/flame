@@ -1,6 +1,7 @@
 import type { Translate } from "@flame/component-sdk";
 import { Bell, FileTerminal, Link, TextSelect } from "@flame/icons/react";
 import { ToolStrip } from "@flame/ui";
+import { ShareToggle } from "./share-toggle";
 
 /** What can be done with a terminal that has something on its screen. */
 export function TerminalTools({
@@ -70,16 +71,11 @@ export function TerminalTools({
         </>
       )}
       {share && (
-        <ToolStrip.Toggle
+        <ShareToggle
+          {...share}
           label={t("raw")}
-          pressedLabel={t("unshare")}
-          confirm={{
-            description: t("rawDetail"),
-            confirmLabel: t("share"),
-            cancelLabel: t("common.cancel"),
-          }}
-          pressed={share.isShared}
-          onPressedChange={share.onShare}
+          description={t("rawDetail")}
+          t={t}
         />
       )}
     </ToolStrip>

@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
+import { clsx } from "clsx";
 import {
-  Component,
   createContext,
   useContext,
   useLayoutEffect,
@@ -14,22 +14,19 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { useContentVisible } from "./content-visibility";
-import { CARD_SURFACE } from "./control-surface";
-import { bequeathFocus } from "./focus";
 import { HeadingLevel, useHeadingTag } from "./heading-level";
-import { NoticeFocus } from "./notice";
-import { SearchField, type SearchFieldProps } from "./search-field";
+import { Metadata } from "./metadata";
+import { NoticeFocus } from "./notice-focus";
+import { PanelBodyLayout } from "./panel-body-layout";
 import { useSharedRef } from "./shared-ref";
 import { SurfaceContext } from "./surface-context";
 import { BODY, useViewPlace, ViewsContext } from "./view-places";
-import { clsx } from "clsx";
 import {
   color,
   font,
   layout,
   leading,
   radius,
-  rowInset,
   space,
   surface,
   type,
@@ -200,44 +197,11 @@ const styles = stylex.create({
     paddingBlock: space.s1,
   },
   edgeFeedback: { marginInline: 0, paddingInline: layout.edgeGutter },
-  actions: {
-    display: "flex",
-    flexWrap: "wrap",
-    alignItems: "center",
-    gap: layout.controlGap,
-    minWidth: 0,
-  },
-  trailingActions: { "--ghost-hang-end": 1 },
   description: {
     margin: 0,
     color: color.muted,
     maxWidth: "60ch",
     textWrap: "pretty",
-  },
-  toolbar: {
-    "--ghost-hang": 1,
-    display: "flex",
-    flexWrap: "wrap",
-    alignItems: "center",
-    gap: layout.controlGap,
-    minWidth: 0,
-  },
-  toolbarWithActions: { alignItems: "start" },
-  // Wraps its own controls beside the actions, which move below it only when its
-  // widest control no longer fits next to them. Growing, not an auto margin, puts the
-  // actions on the trailing edge, so once below they start on the leading one.
-  toolbarLead: {
-    "--ghost-hang": 1,
-    display: "flex",
-    flexWrap: "wrap",
-    alignItems: "center",
-    gap: layout.controlGap,
-    flex: "1 1 0",
-    minWidth: "min-content",
-    minHeight: "max(var(--control-height-md), var(--control-target-min))",
-  },
-  toolbarActions: {
-    minHeight: "max(var(--control-height-md), var(--control-target-min))",
   },
   title: {
     margin: 0,
@@ -249,69 +213,6 @@ const styles = stylex.create({
     textWrap: "balance",
     // Focused by code to say where reading continues. It does nothing, so it draws no ring.
     outline: { default: null, ':is([tabindex="-1"])': "none" },
-  },
-  row: {
-    display: "grid",
-    gridTemplateColumns: "minmax(0,1fr)",
-    alignContent: "start",
-    gap: layout.contentGap,
-    borderRadius: radius.row,
-    paddingInline: rowInset.inline,
-    paddingBlock: layout.rowPadding,
-    minWidth: 0,
-    overflowWrap: "anywhere",
-  },
-  // The whole bar hangs by the row bleed: whichever control starts a line,
-  // after any wrap, puts its fill on the panel fill line and its glyph or text
-  // on the column edge (see RecordGroup).
-  filters: {
-    display: "flex",
-    flexWrap: "wrap",
-    alignItems: "flex-start",
-    gap: layout.controlGap,
-    minWidth: 0,
-    marginInlineStart: `calc(-1 * ${space.s3})`,
-  },
-  // Sized by its search and actions, so the filters wrap to the next line before
-  // the actions break away from the search, keeping reading and focus order.
-  filterLead: {
-    display: "flex",
-    flexWrap: "wrap",
-    alignItems: "center",
-    gap: layout.controlGap,
-    flex: "1 1 auto",
-    minWidth: 0,
-  },
-  filterSearch: { flex: "1 1 12rem", width: "12rem", minWidth: 0 },
-  hang: {
-    display: "flex",
-    minWidth: 0,
-    marginInlineStart: `calc(-1 * ${space.s3})`,
-  },
-  filterActions: {
-    display: "flex",
-    flexWrap: "wrap",
-    alignItems: "center",
-    gap: layout.controlGap,
-    flexShrink: 0,
-    maxWidth: "100%",
-  },
-  filterOptions: {
-    display: "flex",
-    flexWrap: "wrap",
-    // In the Dock a longer selection must not push the results down a row.
-    flexBasis: { default: "auto", "@container (max-width: 600px)": "100%" },
-    minHeight: "var(--control-height-md)",
-    gap: layout.controlGap,
-    alignItems: "center",
-    minWidth: 0,
-  },
-  meta: {
-    margin: 0,
-    color: color.muted,
-    minWidth: 0,
-    overflowWrap: "anywhere",
-    textWrap: "pretty",
   },
   context: { marginTop: space.s2, minWidth: 0 },
   hostedContext: { marginTop: 0 },
@@ -346,6 +247,14 @@ const styles = stylex.create({
     gap: space.s1,
     minWidth: 0,
     flex: "1 1 12rem",
+  },
+  sectionActions: {
+    "--ghost-hang-end": 1,
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: layout.controlGap,
+    minWidth: 0,
   },
   footer: {
     display: "flex",
@@ -401,268 +310,6 @@ export function PanelStandIn(
       />
     </div>
   );
-}
-
-type PanelBodyPosition = number | "end";
-
-interface PanelBodyLayoutProps {
-  viewport: RefObject<HTMLDivElement | null> | undefined;
-  scrollKey: object | undefined;
-  compact: boolean;
-  visible: boolean;
-  children: ReactNode;
-}
-
-interface PanelBodySnapshot {
-  body: HTMLDivElement;
-  position: PanelBodyPosition;
-  fromBookmark: boolean;
-}
-
-interface PanelBodyFrame {
-  width: number;
-  height: number;
-  limit: number;
-  top: number;
-}
-
-interface PanelBodyReading extends PanelBodyFrame {
-  position: PanelBodyPosition;
-}
-
-interface PanelBodyTracking {
-  body: HTMLDivElement;
-  scrollKey: object | undefined;
-  settled?: PanelBodyReading;
-  stop(): void;
-}
-
-const SCROLL_EDGE_TOLERANCE = 1;
-
-function panelBodyFrame(body: HTMLDivElement): PanelBodyFrame {
-  const {
-    clientWidth: width,
-    clientHeight: height,
-    scrollHeight,
-    scrollTop: top,
-  } = body;
-  return { width, height, limit: Math.max(0, scrollHeight - height), top };
-}
-
-function nativePanelPosition({
-  limit,
-  top,
-}: PanelBodyFrame): PanelBodyPosition {
-  if (limit === 0 || top <= 0) return 0;
-  return limit - top <= SCROLL_EDGE_TOLERANCE ? "end" : top;
-}
-
-function samePanelBodySize(left: PanelBodyFrame, right: PanelBodyFrame) {
-  return left.width === right.width && left.height === right.height;
-}
-
-function movedPanelBody(left: PanelBodyFrame, right: PanelBodyFrame) {
-  return Math.abs(left.top - right.top) > SCROLL_EDGE_TOLERANCE;
-}
-
-function positionPanelBody(
-  body: HTMLDivElement,
-  frame: PanelBodyFrame,
-  position: PanelBodyPosition,
-) {
-  const top =
-    position === "end" ? frame.limit : Math.min(position, frame.limit);
-  if (Math.abs(frame.top - top) > SCROLL_EDGE_TOLERANCE) {
-    body.scrollTo({ top, behavior: "instant" });
-  }
-}
-
-function heldPanelPosition(position: PanelBodyPosition, frame: PanelBodyFrame) {
-  return position === "end"
-    ? frame.limit === 0
-    : position > frame.limit || position - frame.top > SCROLL_EDGE_TOLERANCE;
-}
-
-function panelPositionAtSameWidth(
-  settled: PanelBodyReading,
-  frame: PanelBodyFrame,
-): PanelBodyPosition {
-  // A content change can move the end while the native offset stays put.
-  return heldPanelPosition(settled.position, settled) &&
-    !movedPanelBody(settled, frame)
-    ? settled.position
-    : nativePanelPosition(frame);
-}
-
-function panelPositionAfterReflow(
-  body: HTMLDivElement,
-  frame: PanelBodyFrame,
-  position: PanelBodyPosition,
-  fromBookmark: boolean,
-): PanelBodyPosition {
-  if (
-    position === "end" ||
-    position === 0 ||
-    (fromBookmark && position <= frame.limit)
-  ) {
-    positionPanelBody(body, frame, position);
-    return position;
-  }
-  if (fromBookmark || frame.limit === 0) return position;
-  // An interior native offset may represent the browser's reading anchor.
-  return position > frame.limit &&
-    Math.abs(frame.top - frame.limit) <= SCROLL_EDGE_TOLERANCE
-    ? position
-    : nativePanelPosition(frame);
-}
-
-class PanelBodyLayout extends Component<
-  PanelBodyLayoutProps,
-  unknown,
-  PanelBodySnapshot | null
-> {
-  private tracking?: PanelBodyTracking;
-
-  override componentDidMount() {
-    this.observeBody(null);
-  }
-
-  // Explicit presentation can clamp the old offset in the mutation phase.
-  override getSnapshotBeforeUpdate(
-    previous: PanelBodyLayoutProps,
-  ): PanelBodySnapshot | null {
-    const { viewport, scrollKey, compact, visible } = this.props;
-    if (
-      !visible ||
-      !previous.visible ||
-      previous.compact === compact ||
-      previous.viewport !== viewport ||
-      previous.scrollKey !== scrollKey
-    ) {
-      return null;
-    }
-
-    const body = viewport?.current;
-    if (!body?.isConnected) return null;
-    const frame = panelBodyFrame(body);
-    if (frame.width <= 0 || frame.height <= 0) return null;
-    const settled =
-      this.tracking?.body === body ? this.tracking.settled : undefined;
-    const position = settled
-      ? samePanelBodySize(settled, frame)
-        ? panelPositionAtSameWidth(settled, frame)
-        : settled.position
-      : nativePanelPosition(frame);
-    if (position === 0 || (scrollKey === undefined && position !== "end")) {
-      return null;
-    }
-    return {
-      body,
-      position,
-      fromBookmark: heldPanelPosition(position, frame),
-    };
-  }
-
-  override componentDidUpdate(
-    previous: PanelBodyLayoutProps,
-    _state: unknown,
-    snapshot: PanelBodySnapshot | null,
-  ) {
-    const { viewport, scrollKey, compact, visible } = this.props;
-    if (
-      this.tracking &&
-      (!visible ||
-        this.tracking.body !== viewport?.current ||
-        this.tracking.scrollKey !== scrollKey ||
-        previous.compact !== compact)
-    ) {
-      this.stopTracking();
-    }
-    this.observeBody(snapshot);
-  }
-
-  private observeBody(snapshot: PanelBodySnapshot | null) {
-    if (this.tracking || !this.props.visible) return;
-    const { viewport, scrollKey } = this.props;
-    const body = viewport?.current;
-    if (
-      !body?.isConnected ||
-      (scrollKey === undefined && snapshot?.body !== body)
-    ) {
-      return;
-    }
-
-    // A new observer for an explicit density change runs after host pane sizing.
-    let densityMove = snapshot?.body === body ? snapshot : null;
-    const observer = new ResizeObserver(() => {
-      if (this.tracking !== tracking || !body.isConnected) return;
-      const frame = panelBodyFrame(body);
-      if (frame.width <= 0 || frame.height <= 0) return;
-      const settled = tracking.settled;
-      let position = nativePanelPosition(frame);
-      if (densityMove) {
-        position = panelPositionAfterReflow(
-          body,
-          frame,
-          densityMove.position,
-          densityMove.fromBookmark,
-        );
-        densityMove = null;
-      } else if (settled && settled.width !== frame.width) {
-        position = panelPositionAfterReflow(
-          body,
-          frame,
-          settled.position,
-          heldPanelPosition(settled.position, settled),
-        );
-      } else if (settled) {
-        position = panelPositionAtSameWidth(settled, frame);
-      }
-      tracking.settled = { ...frame, top: body.scrollTop, position };
-      if (scrollKey === undefined) this.stopTracking();
-    });
-
-    const onScroll = () => {
-      const settled = tracking.settled;
-      if (!settled) return;
-      const frame = panelBodyFrame(body);
-      // The browser can report a clamp before ResizeObserver sees the new width.
-      if (!samePanelBodySize(settled, frame)) return;
-      tracking.settled = {
-        ...frame,
-        position: panelPositionAtSameWidth(settled, frame),
-      };
-    };
-
-    const tracking: PanelBodyTracking = {
-      body,
-      scrollKey,
-      stop() {
-        observer.disconnect();
-        if (scrollKey !== undefined) {
-          body.removeEventListener("scroll", onScroll);
-        }
-      },
-    };
-    this.tracking = tracking;
-    if (scrollKey !== undefined) {
-      body.addEventListener("scroll", onScroll, { passive: true });
-    }
-    observer.observe(body);
-  }
-
-  override componentWillUnmount() {
-    this.stopTracking();
-  }
-
-  private stopTracking() {
-    this.tracking?.stop();
-    this.tracking = undefined;
-  }
-
-  override render() {
-    return this.props.children;
-  }
 }
 
 export interface PanelProps extends Omit<
@@ -875,98 +522,6 @@ export function PanelHeader({
     </header>
   );
 }
-export function Toolbar({
-  children,
-  label,
-  actions,
-  ref,
-  tabIndex,
-}: {
-  children: ReactNode;
-  label: string;
-  actions?: ReactNode;
-  ref?: Ref<HTMLDivElement>;
-  tabIndex?: -1;
-}) {
-  return (
-    <div
-      ref={ref}
-      tabIndex={tabIndex}
-      role="group"
-      aria-label={label}
-      {...stylex.props(styles.toolbar, !!actions && styles.toolbarWithActions)}
-    >
-      {actions ? (
-        <>
-          <div {...stylex.props(styles.toolbarLead)}>{children}</div>
-          <div
-            {...stylex.props(
-              styles.actions,
-              styles.trailingActions,
-              styles.toolbarActions,
-            )}
-          >
-            {actions}
-          </div>
-        </>
-      ) : (
-        children
-      )}
-    </div>
-  );
-}
-export interface FilterBarProps {
-  label: string;
-  /** Chooses among several lists. It comes first, as it decides what is searched. */
-  lists?: ReactNode;
-  search: Pick<
-    SearchFieldProps,
-    | "id"
-    | "ref"
-    | "disabled"
-    | "placeholder"
-    | "value"
-    | "onValueChange"
-    | "onKeyDown"
-  > & { label: string; clearLabel: string };
-  actions?: ReactNode;
-  /** What narrows the list further. */
-  children?: ReactNode;
-}
-
-export function FilterBar({
-  label,
-  lists,
-  search: { label: searchLabel, ...query },
-  actions,
-  children,
-}: FilterBarProps) {
-  return (
-    <SurfaceContext value>
-      <div role="group" aria-label={label} {...stylex.props(styles.filters)}>
-        {lists}
-        <div {...stylex.props(styles.filterLead)}>
-          <div {...stylex.props(styles.filterSearch)}>
-            <SearchField {...query} aria-label={searchLabel} />
-          </div>
-          {actions && (
-            <div {...stylex.props(styles.filterActions)}>{actions}</div>
-          )}
-        </div>
-        {children && (
-          <div {...stylex.props(styles.filterOptions)}>{children}</div>
-        )}
-      </div>
-    </SurfaceContext>
-  );
-}
-/**
- * Starts a column with a filled control (segmented, select) so its text, not its
- * fill, sits on the column edge; the fill bleeds by the list rows' inset.
- */
-export function Hang({ children }: { children: ReactNode }) {
-  return <div {...stylex.props(styles.hang)}>{children}</div>;
-}
 export function PanelTitle({
   children,
   size = "sm",
@@ -1019,9 +574,7 @@ export function PanelSection({
             {description && <Metadata>{description}</Metadata>}
           </div>
           {actions && (
-            <div {...stylex.props(styles.actions, styles.trailingActions)}>
-              {actions}
-            </div>
+            <div {...stylex.props(styles.sectionActions)}>{actions}</div>
           )}
         </div>
       )}
@@ -1037,39 +590,4 @@ export function PanelCenter(props: ComponentPropsWithRef<"div">) {
 
 export function PanelFooter({ children }: { children: ReactNode }) {
   return <footer {...stylex.props(styles.footer)}>{children}</footer>;
-}
-
-export function ListRow({
-  children,
-  variant = "row",
-  className,
-  ref,
-  ...props
-}: ComponentPropsWithRef<"article"> & { variant?: "row" | "card" }) {
-  const styled = stylex.props(
-    styles.row,
-    variant === "card" && CARD_SURFACE.face,
-  );
-  return (
-    <article
-      {...props}
-      ref={useSharedRef(bequeathFocus, ref)}
-      {...styled}
-      className={clsx(styled.className, className)}
-    >
-      {children}
-    </article>
-  );
-}
-export function Metadata({
-  children,
-  className,
-  ...props
-}: ComponentPropsWithRef<"p">) {
-  const styled = stylex.props(styles.meta, type.uiSm);
-  return (
-    <p {...props} {...styled} className={clsx(styled.className, className)}>
-      {children}
-    </p>
-  );
 }

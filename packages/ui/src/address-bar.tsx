@@ -14,7 +14,7 @@ import { useFocusExit } from "./focus";
 import { Icon } from "./font-scale";
 import { Form, FormField } from "./form";
 import { isImeKey } from "./keyboard";
-import { Metadata } from "./panel";
+import { Metadata } from "./metadata";
 import { ToolStrip } from "./tool-strip";
 import { useSharedRef } from "./shared-ref";
 import { SplitButton } from "./split-button";

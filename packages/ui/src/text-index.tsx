@@ -1,6 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { useRef, useState } from "react";
-import { ListRow, Metadata } from "./panel";
+import { ListRow } from "./list-row";
+import { Metadata } from "./metadata";
 import { RecordDisclosure } from "./record-disclosure";
 import {
   RecordBody,

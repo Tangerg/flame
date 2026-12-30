@@ -20,18 +20,18 @@ import {
 import { Check, Pencil } from "@flame/icons/react";
 import { checkmarkClass } from "./control.styles";
 import { CHOICE_SURFACE } from "./control-surface";
-import { ButtonPrimitive } from "./button-primitive";
+import {
+  CheckboxGroupPrimitive,
+  CheckboxPrimitive,
+  RadioGroupPrimitive,
+  RadioPrimitive,
+} from "./choice-primitive";
 import { isConcealed } from "./focus";
-import { FieldOption, FormField } from "./form";
-import { allowRadioSubmit } from "./form-attempt";
+import { FormField } from "./form";
 import { RecordMeta, RecordSummary } from "./records";
 import { Input } from "./text-field";
 import { wordDiff } from "./word-diff";
 import { Icon } from "./font-scale";
-import { CheckboxGroup as CheckboxGroupPrimitive } from "@base-ui/react/checkbox-group";
-import { RadioGroup as RadioGroupPrimitive } from "@base-ui/react/radio-group";
-import { Radio as RadioPrimitive } from "@base-ui/react/radio";
-import { Checkbox as CheckboxPrimitive } from "@base-ui/react/checkbox";
 
 const activeChoice =
   ':where(:not(:disabled, [aria-disabled="true"], [data-disabled])):active';
@@ -325,11 +325,7 @@ export function ChoiceList<Value extends string>({
     <RadioGroupPrimitive
       {...shared}
       value={value[0] ?? null}
-      onValueChange={
-        pending
-          ? undefined
-          : (selected) => onValueChange(selected === null ? [] : [selected])
-      }
+      onValueChange={pending ? undefined : (next) => onValueChange([next])}
     >
       {rows}
     </RadioGroupPrimitive>
@@ -407,27 +403,25 @@ function ChoiceRow({
   disabled?: boolean;
   pending?: boolean;
 }) {
-  const className = ({ checked }: { checked: boolean }) =>
-    stylex.props(
-      styles.row,
-      checked ? styles.rowChosen : styles.rowOpen,
-      !multiple && styles.radioRow,
-    ).className ?? "";
-
-  const common = {
-    value,
-    disabled,
-    "aria-disabled": pending ? true : undefined,
-    "aria-busy": busy ? true : undefined,
-    nativeButton: true,
-    "aria-label": label,
-    "aria-description":
-      [note, description].filter(Boolean).join(" · ") || undefined,
-    render: <ButtonPrimitive ref={ref} autoFocus={autoFocus} />,
-  };
-
-  const body = (
-    <>
+  const Choice = multiple ? CheckboxPrimitive : RadioPrimitive;
+  return (
+    <Choice
+      ref={ref}
+      autoFocus={autoFocus}
+      value={value}
+      disabled={disabled}
+      aria-disabled={pending ? true : undefined}
+      aria-busy={busy ? true : undefined}
+      aria-label={label}
+      aria-description={
+        [note, description].filter(Boolean).join(" · ") || undefined
+      }
+      {...stylex.props(
+        styles.row,
+        selected ? styles.rowChosen : styles.rowOpen,
+        !multiple && styles.radioRow,
+      )}
+    >
       <span aria-hidden {...stylex.props(styles.markLine)}>
         <span
           {...stylex.props(
@@ -444,12 +438,9 @@ function ChoiceRow({
           )}
         >
           {multiple ? (
-            <CheckboxPrimitive.Indicator
-              keepMounted
-              className={({ checked }) => checkmarkClass(checked) ?? ""}
-            >
+            <span className={checkmarkClass(selected)}>
               <Icon glyph={Check} size="xs" />
-            </CheckboxPrimitive.Indicator>
+            </span>
           ) : (
             <>
               {ordinal !== undefined && (
@@ -464,17 +455,14 @@ function ChoiceRow({
                   {ordinal}
                 </span>
               )}
-              <RadioPrimitive.Indicator
-                keepMounted
-                className={({ checked }) =>
-                  stylex.props(
-                    styles.markLayer,
-                    styles.dot,
-                    corner.pill,
-                    checked && styles.dotChecked,
-                    styles.reduceTransition,
-                  ).className ?? ""
-                }
+              <span
+                {...stylex.props(
+                  styles.markLayer,
+                  styles.dot,
+                  corner.pill,
+                  selected && styles.dotChecked,
+                  styles.reduceTransition,
+                )}
               />
             </>
           )}
@@ -500,25 +488,7 @@ function ChoiceRow({
         ) : (
           <span {...stylex.props(styles.text)}>{label}</span>
         ))}
-    </>
-  );
-
-  return (
-    <FieldOption>
-      {multiple ? (
-        <CheckboxPrimitive.Root {...common} className={className}>
-          {body}
-        </CheckboxPrimitive.Root>
-      ) : (
-        <RadioPrimitive.Root
-          {...common}
-          className={className}
-          onKeyDown={allowRadioSubmit}
-        >
-          {body}
-        </RadioPrimitive.Root>
-      )}
-    </FieldOption>
+    </Choice>
   );
 }
 

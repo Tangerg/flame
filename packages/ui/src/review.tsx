@@ -1,11 +1,10 @@
-import { ChevronDown } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
 import { useCallback, useMemo, type ReactNode } from "react";
 import { ButtonPrimitive } from "./button-primitive";
-import { useCodeWrap } from "./code-block";
+import { useCodeWrap } from "./code-actions";
 import { DiffFileTooltip } from "./diff-files";
 import { DiffStat } from "./diff-stat";
-import { disclosureVariants } from "./disclosure.styles";
+import { Disclosure } from "./disclosure";
 import { FileIcon } from "./file-icon";
 import { splitPath } from "./file-name";
 import { useHeadingTag } from "./heading-level";
@@ -311,10 +310,11 @@ function ReviewFileHeader({
         <span {...stylex.props(styles.tools, done && styles.held)}>{mark}</span>
       )}
       <ReviewCounts {...file} />
-      <ChevronDown
+      <Disclosure.Indicator
+        expanded={!collapsed}
         aria-hidden="true"
         visibility={foldable ? undefined : "hidden"}
-        className={`${disclosureVariants().indicator(!collapsed)} ${stylex.props(styles.chevron).className}`}
+        {...stylex.props(styles.chevron)}
       />
     </div>
   );

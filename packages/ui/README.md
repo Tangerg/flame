@@ -155,7 +155,7 @@ promise settles.
 | Open a view from an empty surface or menu            | `ViewLauncher` or `ViewMenu`                                                                          | Groups in priority order, a label, destinations and focus after opening                 |
 | Show where actions apply                             | `ContextBar` with `Item` and `Trigger`                                                                | Named values, full names when shortened, any choices and trailing actions               |
 | Pick files or insert at an editor selection          | `InsertMenu` with `InsertMenu.Item`                                                                   |
-| Move between nearby commands with the arrow keys     | `ToolStrip` with `Action`, `Toggle` and `Link`                                                        | Names, icons, pressed states and any confirmation before enabling                       |
+| Move between nearby commands with the arrow keys     | `ToolStrip` with `Action`, `Toggle` and `Link`                                                        | Names, icons and pressed states                                                         |
 | Choose a mode and confirm a change                   | `ModeMenu` with a `ToolButton` trigger                                                                | Applicable mode, choices, how to apply and what to announce                             |
 | Resize two adjacent work areas                       | `PaneSplit`                                                                                           | Two named panes, minimum widths, a resize label and optional layout storage             |
 | Work in two open views at once                       | `SplitView`                                                                                           | Ordered items, the active and companion values, controls and a pane per item            |
@@ -172,7 +172,7 @@ promise settles.
 | Browse matching filenames and lines                  | `FileMatches`                                                                                         | Hits, optional literal highlights and where to open a file                              |
 | Summarize a set of changed files                     | `FileChanges`                                                                                         | Counts, available file destinations and review action                                   |
 | Name a file in search results                        | `FileResult`                                                                                          | Path and kind                                                                           |
-| Browse folders and reopen a file                     | `FileTree` from `@flame/ui/virtual-tree`                                                              | Directory pages, expanded folders, current path, file marks and open actions            |
+| Browse folders and reopen a file                     | `FileTree` from `@flame/ui/file-tree`                                                                 | Directory pages, expanded folders, current path, file marks and open actions            |
 | Find a file by its name                              | `FileFilter` around the files it looks through                                                        | Query, results and what stands in for them                                              |
 | Open a page and navigate                             | `AddressBar` with an optional second opening action                                                   | Address policy, active page, history and page tools                                     |
 | Find text on a page                                  | `FindBar` in a toolbar or over the page's top corner                                                  | Matches, the one that is shown and where focus returns                                  |
@@ -625,8 +625,8 @@ Provide a label for the strip and for each action. The left and right arrows
 move among available commands. `ToolStrip.Action` runs a command and
 `ToolStrip.Link` opens a separate tab. An `icon` replaces the text with
 a labelled icon and a tooltip. `ToolStrip.Toggle` takes `pressed` from
-the caller. Give it `confirm` to ask before enabling it. Turning it off
-takes effect directly. Key a confirmation to the resource it concerns.
+the caller. To ask before enabling it, give it `aria-haspopup="dialog"` and
+open a `ConfirmDialog` that returns the focus to it.
 
 Keep text inputs and controls that need the arrow keys in a `Toolbar`,
 where each control has its own Tab stop.
@@ -683,7 +683,7 @@ Use `compact` above a file tree
 and `menu` within a popover. The selection handler receives both the
 original item and the field to come back to.
 
-Use `FileTree` from `@flame/ui/virtual-tree` in a container with a
+Use `FileTree` from `@flame/ui/file-tree` in a container with a
 bounded height. Wrap it in `FileFilter` when search covers files beyond
 the expanded folders. The tree owns arrow navigation, typeahead, virtual
 rows and the path menu. Set `currentPath` to reveal a file opened elsewhere.

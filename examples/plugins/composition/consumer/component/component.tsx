@@ -6,8 +6,7 @@ import {
   type PluginComponent,
 } from "@flame/component-sdk";
 import type { Source } from "@flame/runtime-client/wire";
-import { Button } from "@flame/ui/button";
-import { Panel, PanelTitle } from "@flame/ui";
+import { Button, Panel, PanelTitle } from "@flame/ui";
 
 type Board =
   | { error: string }

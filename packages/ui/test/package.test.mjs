@@ -58,7 +58,7 @@ import { ActivityFold, ActivityLine, ActivityLink, ActivityText, Alert, AsyncCon
 import { Brain, ThumbsUp, ThumbsDown } from '@flame/icons/react';
 import { MarkdownDocument } from './node_modules/@flame/ui/dist/markdown-renderer.js';
 import { providerDisplayName } from '@flame/ui/provider-labels';
-import { FileTree } from '@flame/ui/virtual-tree';
+import { FileTree } from '@flame/ui/file-tree';
 import assert from 'node:assert/strict';
 const h = createElement;
 assert.equal(providerDisplayName('AZUREOPENAI'), 'Azure OpenAI');
@@ -1119,14 +1119,13 @@ const strip = renderToStaticMarkup(h(ToolStrip, {label:'Page tools'},
   h(ToolStrip.Action,{label:'Next',onClick(){}}),
   h(ToolStrip.Link,{label:'Open page',icon:Brain,href:'https://example.org/'}),
   h(ToolStrip.Toggle,{label:'Live',pressed:true,pressedLabel:'Stop',onPressedChange(){}}),
-  h(ToolStrip.Toggle,{label:'Share',pressed:false,confirm:{confirmLabel:'Allow',cancelLabel:'Cancel'},onPressedChange(){}}),
+  h(ToolStrip.Toggle,{label:'Share','aria-haspopup':'dialog',pressed:false,onPressedChange(){}}),
 ));
 assert.match(strip,/role="toolbar"/);
 assert.match(strip,/aria-label="Page tools".*aria-label="Previous".*Next/);
 assert.match(strip,/<a .*aria-label="Open page".*rel="noreferrer noopener"/);
 assert.match(strip,/aria-pressed="true".*Stop/);
 assert.match(strip,/aria-haspopup="dialog".*Share/);
-assert.doesNotMatch(strip,/role="alertdialog"/);
 const toolLabel = renderToStaticMarkup(h(ToolButton, {
   label:'Field notes',detail:'Today',actionLabel:'Choose notes','aria-haspopup':'dialog',
 }));

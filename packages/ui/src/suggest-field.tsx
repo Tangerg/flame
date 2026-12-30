@@ -15,7 +15,7 @@ import { fieldGroupStyles as field } from "./field-group.styles";
 import { Icon } from "./font-scale";
 import { useHiddenRootRetirement } from "./popup-visibility";
 import { useRetainedFocus } from "./retained-focus";
-import { rankedMatches } from "./search-words";
+import { useMatches } from "./search-words";
 import {
   useOptionPopup,
   useSelectOption,
@@ -72,7 +72,7 @@ export function SuggestField({
     disabled,
   });
   const fill = useFieldVariant(variant);
-  const matcher = Combobox.useFilter();
+  const find = useMatches();
   const [open, setOpen] = useState(false);
   // What stands in the field already is no search for something else.
   const [typed, setTyped] = useState(false);
@@ -81,8 +81,7 @@ export function SuggestField({
     ...suggestion,
     label: suggestion.value,
   }));
-  const offered =
-    typed && value.trim() ? rankedMatches(choices, value, matcher) : choices;
+  const offered = typed ? find(choices, value) : choices;
   const shown = open && !readOnly && offered.length > 0;
   const retirement = useHiddenRootRetirement<
     Combobox.Root.Actions,

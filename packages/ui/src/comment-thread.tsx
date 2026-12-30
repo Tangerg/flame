@@ -2,7 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { useState, type ReactNode } from "react";
 import { Disclosure } from "./disclosure";
 import { HeadingLevel } from "./heading-level";
-import { ListRow } from "./panel";
+import { ListRow } from "./list-row";
 import {
   RecordBody,
   RecordExcerpt,

@@ -1,10 +1,10 @@
-import { Radio } from "@base-ui/react/radio";
-import { RadioGroup } from "@base-ui/react/radio-group";
 import * as stylex from "@stylexjs/stylex";
 import { useId, type ReactNode, type Ref } from "react";
-import { ButtonPrimitive } from "./button-primitive";
-import { FieldOption } from "./form";
-import { allowRadioSubmit } from "./form-attempt";
+import {
+  RadioGroupPrimitive,
+  RadioPrimitive,
+  type RadioGroupPrimitiveProps,
+} from "./choice-primitive";
 import { ItemHighlight } from "./item-highlight";
 import {
   color,
@@ -109,7 +109,7 @@ export interface SegmentOption<Value extends SegmentValue> {
 }
 
 export interface SegmentedControlProps<Value extends SegmentValue> extends Pick<
-  RadioGroup.Props<Value>,
+  RadioGroupPrimitiveProps<Value>,
   "ref" | "aria-label" | "aria-labelledby" | "aria-describedby" | "disabled"
 > {
   options: readonly SegmentOption<Value>[];
@@ -132,13 +132,11 @@ export function SegmentedControl<Value extends SegmentValue>({
 }: SegmentedControlProps<Value>) {
   const layoutId = useId();
   return (
-    <RadioGroup<Value | null>
+    <RadioGroupPrimitive
       data-slot="segmented-control"
       {...group}
       value={value}
-      onValueChange={(next) => {
-        if (next !== null) onValueChange(next);
-      }}
+      onValueChange={onValueChange}
       disabled={disabled}
       {...stylex.props(
         styles.track,
@@ -150,35 +148,27 @@ export function SegmentedControl<Value extends SegmentValue>({
       {options.map((option) => {
         const selected = option.value === value;
         return (
-          <FieldOption key={`${typeof option.value}:${option.value}`}>
-            <Radio.Root
-              data-slot="segmented-control-item"
-              aria-label={option["aria-label"]}
-              onKeyDown={allowRadioSubmit}
-              value={option.value}
-              nativeButton
-              render={
-                <ButtonPrimitive
-                  ref={selected ? selectedRef : undefined}
-                  aria-labelledby={undefined}
-                />
-              }
-              {...stylex.props(
-                styles.segment,
-                size === "sm" ? type.uiSm : type.uiMd,
-                fullWidth && styles.stretch,
-                disabled && styles.inTrack,
-              )}
-            >
-              {selected && (
-                <ItemHighlight layoutId={layoutId} styles={styles.thumb} />
-              )}
-              {option.label}
-              {option.detail}
-            </Radio.Root>
-          </FieldOption>
+          <RadioPrimitive
+            key={`${typeof option.value}:${option.value}`}
+            ref={selected ? selectedRef : undefined}
+            data-slot="segmented-control-item"
+            aria-label={option["aria-label"]}
+            value={option.value}
+            {...stylex.props(
+              styles.segment,
+              size === "sm" ? type.uiSm : type.uiMd,
+              fullWidth && styles.stretch,
+              disabled && styles.inTrack,
+            )}
+          >
+            {selected && (
+              <ItemHighlight layoutId={layoutId} styles={styles.thumb} />
+            )}
+            {option.label}
+            {option.detail}
+          </RadioPrimitive>
         );
       })}
-    </RadioGroup>
+    </RadioGroupPrimitive>
   );
 }

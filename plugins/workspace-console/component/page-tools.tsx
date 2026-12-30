@@ -9,6 +9,7 @@ import {
   TextSelect,
 } from "@flame/icons/react";
 import { ToolStrip } from "@flame/ui";
+import { ShareToggle } from "./share-toggle";
 import type { PageCapture, ScreenCapture } from "./snapshot";
 
 /** What can be done with the page on show. Each browser offers its own part of it. */
@@ -93,17 +94,11 @@ export function PageTools({
         />
       )}
       {share && (
-        <ToolStrip.Toggle
-          key={share.document}
+        <ShareToggle
+          {...share}
           label={t("body")}
-          pressedLabel={t("unshare")}
-          confirm={{
-            description: t("bodyDetail"),
-            confirmLabel: t("share"),
-            cancelLabel: t("common.cancel"),
-          }}
-          pressed={share.isShared}
-          onPressedChange={share.onShare}
+          description={t("bodyDetail")}
+          t={t}
         />
       )}
     </>

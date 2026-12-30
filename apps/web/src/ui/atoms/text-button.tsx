@@ -2,8 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import type { ReactNode } from "react";
 import { clsx } from "clsx";
 import { color, motion, radius, space, surface, type } from "@flame/ui/tokens.stylex";
-import { ButtonPrimitive, type ButtonPrimitiveProps } from "@flame/ui";
-import { vocab } from "@flame/ui/vocabulary";
+import { ButtonPrimitive, vocab, type ButtonPrimitiveProps } from "@flame/ui";
 type TextButtonShape = "inline" | "row" | "link";
 
 const styles = stylex.create({

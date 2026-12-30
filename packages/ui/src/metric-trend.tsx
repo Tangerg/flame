@@ -57,7 +57,7 @@ export function MetricTrend<Value extends string, Row extends PlotRow>({
   onSelectionChange,
   readout,
 }: MetricTrendProps<Value, Row>) {
-  const chosen = useRef<HTMLElement>(null);
+  const chosen = useRef<HTMLButtonElement>(null);
   const showPlot = plot.rows.length > 1;
   function header(row: Row | undefined) {
     const { summary, metrics } = readout(row);

@@ -1,11 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { ARTIFACT_SURFACE } from "./artifact-surface";
-import {
-  CodeActions,
-  CodeBody,
-  CodeFrame,
-  type CodeActionLabels,
-} from "./code-block";
+import { CodeActions, CodeBody, CodeFrame } from "./code-block";
+import type { CodeActionLabels } from "./code-actions";
 import { Disclosure } from "./disclosure";
 
 /** A secondary text source, optionally formatted on demand from the current record. */

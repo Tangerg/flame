@@ -244,9 +244,15 @@ function DisclosureBody({
 function DisclosureIndicator({
   children,
   className,
+  expanded: own,
   ...props
-}: Omit<ComponentPropsWithRef<"svg">, "children"> & { children?: ReactNode }) {
-  const expanded = use(ExpandedContext);
+}: Omit<ComponentPropsWithRef<"svg">, "children"> & {
+  children?: ReactNode;
+  /** For a fold that is no `Disclosure`. */
+  expanded?: boolean;
+}) {
+  const inherited = use(ExpandedContext);
+  const expanded = own ?? inherited;
   const state = {
     "data-slot": "disclosure-indicator",
     "data-expanded": expanded ? "" : undefined,

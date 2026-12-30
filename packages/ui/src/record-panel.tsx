@@ -24,13 +24,8 @@ import {
 import { isImeKey } from "./keyboard";
 import { selectAllInReader } from "./reader-selection";
 import { useSharedRef } from "./shared-ref";
-import {
-  Panel,
-  PanelFeedback,
-  PanelTitle,
-  Toolbar,
-  type PanelProps,
-} from "./panel";
+import { Panel, PanelFeedback, PanelTitle, type PanelProps } from "./panel";
+import { Toolbar } from "./toolbar";
 import { layout, type, weight } from "./tokens.stylex";
 
 const styles = stylex.create({

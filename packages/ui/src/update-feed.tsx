@@ -6,7 +6,7 @@ import { Button } from "./button";
 import { useFocusExit } from "./focus";
 import { Icon } from "./font-scale";
 import { HeadingLevel, useHeadingTag } from "./heading-level";
-import { Metadata } from "./panel";
+import { Metadata } from "./metadata";
 import { Popover } from "./popover";
 import { usePopoverExit } from "./popover-exit";
 import { ScrollRegion } from "./scroll-region";

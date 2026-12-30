@@ -1619,7 +1619,7 @@ export const foundationStories: readonly LabStory[] = [
       "zh-CN": "展开目录，跳到某个文件，或在卷动后回到原来的行。",
     },
     group: groups.files,
-    source: "packages/ui/src/virtual-tree.tsx",
+    source: "packages/ui/src/file-tree.tsx",
     fit: "column",
     variants: [
       views.kinds,

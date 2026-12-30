@@ -170,7 +170,7 @@ function Sessions({
       feedback={sessions ? undefined : status}
       options={() =>
         items.map(({ id, title, path, time, workspace, repeatedTitle }) => ({
-          key: id,
+          id,
           onSelect: () => void open(id, title),
           children: (
             <SessionResult

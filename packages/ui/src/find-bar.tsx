@@ -1,7 +1,7 @@
 import { ChevronDown, ChevronUp, Search, X } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
 import type { ComponentPropsWithRef, Ref } from "react";
-import { FLOATING_FACE } from "./floating-surface";
+import { FLOATING_SURFACE } from "./control-surface";
 import { Icon, type IconGlyph } from "./font-scale";
 import { isImeKey } from "./keyboard";
 import { Spinner } from "./spinner";
@@ -140,7 +140,7 @@ export function FindBar({
         event.stopPropagation();
         onClose();
       }}
-      {...stylex.props(FLOATING_FACE, styles.bar)}
+      {...stylex.props(FLOATING_SURFACE.face, styles.bar)}
     >
       <BarField
         ref={inputRef}

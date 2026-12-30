@@ -1,19 +1,11 @@
-import {
-  createContext,
-  useContext,
-  useCallback,
-  useLayoutEffect,
-  useRef,
-  type ReactNode,
-  type RefObject,
-} from "react";
+import type { ReactNode } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { clsx } from "clsx";
 import { ExternalLink } from "@flame/icons/react";
 import { Alert, type AlertProps } from "./alert";
 import { Button, buttonVariants, type ButtonProps } from "./button";
-import { handoffFocus } from "./focus";
 import { Icon } from "./font-scale";
+import { useNoticeActionFocus, type NoticeReturn } from "./notice-focus";
 import { color, rowInset, space } from "./tokens.stylex";
 
 const UNDER_ITS_RECORD = ":is([data-slot='record-list'] > *)";
@@ -69,7 +61,7 @@ export interface NoticeCommand {
 }
 
 export type NoticeAction = {
-  finalFocus?: RefObject<HTMLElement | null> | (() => HTMLElement | null);
+  finalFocus?: NoticeReturn;
 } & (
   | (NoticeCommand & { href?: undefined })
   /** Goes on in the browser. */
@@ -117,46 +109,6 @@ export function Notice({
         {action && <NoticeControl {...action} />}
       </div>
     </Alert>
-  );
-}
-
-export const NoticeFocus = createContext<{
-  previous?: RefObject<HTMLElement | null>;
-  body: RefObject<HTMLElement | null>;
-} | null>(null);
-
-export function useNoticeActionFocus(finalFocus?: NoticeAction["finalFocus"]) {
-  const hadFocus = useRef(false);
-  const panel = useContext(NoticeFocus);
-  const destination = useRef(finalFocus);
-  useLayoutEffect(() => {
-    destination.current = finalFocus;
-  }, [finalFocus]);
-  return useCallback(
-    (action: HTMLElement | null) => {
-      if (!action) return;
-      if (hadFocus.current) action.focus({ preventScroll: true });
-      return () => {
-        hadFocus.current = action.contains(action.ownerDocument.activeElement);
-        if (!hadFocus.current) return;
-        const target = destination.current;
-        if (
-          handoffFocus(
-            action,
-            typeof target === "function" ? target() : target?.current,
-          )
-        ) {
-          return;
-        }
-        if (handoffFocus(action, panel?.previous?.current)) return;
-        if (handoffFocus(action, panel?.body.current)) return;
-        handoffFocus(
-          action,
-          action.parentElement?.closest<HTMLElement>("[tabindex]"),
-        );
-      };
-    },
-    [panel],
   );
 }
 

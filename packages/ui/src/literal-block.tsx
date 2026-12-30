@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { Fragment, use, useRef, type ComponentProps } from "react";
-import { WholeCodeContext } from "./code-block";
+import { WholeCodeContext } from "./code-actions";
 import { CopyButton } from "./copy-button";
 import { ReadingBlock } from "./reading-block";
 import { color, face, leading, space, surface, type } from "./tokens.stylex";

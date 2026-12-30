@@ -1,12 +1,13 @@
 import * as stylex from "@stylexjs/stylex";
-import { CodeWrapButton, DiffBody, type CodeActionLabels } from "./code-block";
+import type { CodeActionLabels } from "./code-actions";
+import { CodeWrapButton, DiffBody } from "./code-block";
 import {
   DiffFileHeader,
   PreviousPath,
   type DiffFileSummary,
 } from "./diff-files";
 import { DiffLayoutButton, useDiffWidth } from "./diff-layout";
-import { Metadata } from "./panel";
+import { Metadata } from "./metadata";
 import { RecordActions } from "./record-panel";
 import type { DiffSourceProps } from "./source-renderers";
 import { space } from "./tokens.stylex";

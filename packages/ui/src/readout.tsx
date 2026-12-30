@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import type { ComponentProps, ReactNode } from "react";
 import { CopyButton } from "./copy-button";
-import { Metadata } from "./panel";
+import { Metadata } from "./metadata";
 import { Facts, MissingValue, Stats } from "./records";
 import { color, space, weight } from "./tokens.stylex";
 

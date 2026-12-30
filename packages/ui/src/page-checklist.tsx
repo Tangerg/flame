@@ -6,7 +6,7 @@ import { bequeathFocus } from "./focus";
 import { pageRanges } from "./page-links";
 import { PageOverview } from "./page-overview";
 import { PageStepper } from "./page-stepper";
-import { Toolbar } from "./panel";
+import { Toolbar } from "./toolbar";
 import { RecordBody } from "./records";
 import { space } from "./tokens.stylex";
 

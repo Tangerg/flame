@@ -16,7 +16,7 @@ import {
   FileTree,
   type FileTreeDirectory,
   type FileTreeMark,
-} from "@flame/ui/virtual-tree";
+} from "@flame/ui/file-tree";
 import { useMemo, useState } from "react";
 
 const MARKS: Record<ChangeKind, Pick<FileTreeMark, "icon" | "tone">> = {

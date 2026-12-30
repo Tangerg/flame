@@ -1,4 +1,3 @@
-import { Menu as BaseMenu } from "@base-ui/react/menu";
 import { ChevronDown } from "@flame/icons/react";
 import { Children, useId, useRef, type ReactNode, type Ref } from "react";
 import { Button, type ButtonProps } from "./button";
@@ -78,7 +77,7 @@ export function SplitButton({
                 picker.onOpen();
               },
             }
-          : { render: <BaseMenu.Trigger /> })}
+          : { render: <Dropdown.Trigger /> })}
         aria-label={picker?.label ?? menuLabel}
         isPending={pending === "menu"}
         focusableWhenDisabled={props.focusableWhenDisabled}

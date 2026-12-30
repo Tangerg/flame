@@ -1,4 +1,3 @@
-import { Menu as BaseMenu } from "@base-ui/react/menu";
 import { ChevronDown } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
 import { useRef, type ReactElement, type ReactNode } from "react";
@@ -107,7 +106,7 @@ function ChoiceMenuRoot<Value extends string>({
   return (
     <Dropdown disabled={isPending}>
       {trigger ? (
-        <BaseMenu.Trigger ref={opener} render={trigger} />
+        <Dropdown.Trigger ref={opener} render={trigger} />
       ) : (
         <Button
           ref={opener}

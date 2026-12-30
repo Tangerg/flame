@@ -52,7 +52,6 @@ function PopoverRoot<Payload = unknown>({
         : Children.map(children, (child) =>
             isValidElement(child) &&
             child.type !== PopoverContent &&
-            child.type !== PopoverTrigger &&
             child.type !== BasePopover.Trigger ? (
               <BasePopover.Trigger
                 openOnHover={openOnHover}
@@ -65,24 +64,6 @@ function PopoverRoot<Payload = unknown>({
             ),
           )}
     </BasePopover.Root>
-  );
-}
-
-// Wraps content that is not a button itself, as HeroUI's trigger does.
-function PopoverTrigger({ className, ...props }: ComponentPropsWithRef<"div">) {
-  return (
-    <BasePopover.Trigger
-      nativeButton={false}
-      render={
-        <div
-          role="button"
-          tabIndex={0}
-          data-slot="popover-trigger"
-          {...props}
-          className={clsx(slots.trigger(), className)}
-        />
-      }
-    />
   );
 }
 
@@ -186,7 +167,8 @@ function PopoverArrow({
 }
 
 export const Popover = Object.assign(PopoverRoot, {
-  Trigger: PopoverTrigger,
+  /** For a trigger that is not a direct child or that needs a ref. */
+  Trigger: BasePopover.Trigger,
   Content: PopoverContent,
   Dialog: PopoverDialog,
   Heading: PopoverHeading,

@@ -5,7 +5,7 @@ import { Announcement } from "./announcement";
 import { Button } from "./button";
 import { EmptyState } from "./empty-state";
 import type { IconGlyph } from "./font-scale";
-import { FilterBar, type FilterBarProps } from "./panel";
+import { FilterBar, type FilterBarProps } from "./filter-bar";
 import { useSharedRef } from "./shared-ref";
 import { layout, space, surface } from "./tokens.stylex";
 

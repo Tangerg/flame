@@ -504,6 +504,8 @@ const parts = {
 
 export const Dropdown = Object.assign(DropdownRoot, {
   Root: DropdownRoot,
+  /** For a trigger that is not a direct child or that needs a ref. */
+  Trigger: BaseMenu.Trigger,
   ...parts,
 });
 

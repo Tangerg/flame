@@ -1,11 +1,9 @@
-import { Autocomplete } from "@base-ui/react/autocomplete";
 import * as stylex from "@stylexjs/stylex";
 import { clsx } from "clsx";
 import { Fragment, useRef, type ReactNode } from "react";
-import { guardComboboxEnter } from "./combobox-enter";
+import { Autocomplete } from "./autocomplete";
 import { floatingRow } from "./option-row";
-import type { FilterBarProps } from "./panel";
-import { SearchBox } from "./search-field";
+import type { FilterBarProps } from "./filter-bar";
 import { useSharedRef } from "./shared-ref";
 import {
   color,
@@ -174,15 +172,11 @@ export function InlineAutocomplete<Item extends InlineResult>({
     listClassName,
   );
   return (
-    <Autocomplete.Root
-      inline={hasMatches}
-      open={hasMatches}
-      mode="none"
+    <Autocomplete
       items={results}
-      autoHighlight="always"
+      open={hasMatches}
       value={search.value}
       onValueChange={search.onValueChange}
-      itemToStringValue={(result) => result.id}
     >
       <div
         {...stylex.props(
@@ -191,25 +185,17 @@ export function InlineAutocomplete<Item extends InlineResult>({
           compact && styles.compactHeader,
         )}
       >
-        <Autocomplete.Input
+        <Autocomplete.Search
           ref={attach}
-          onKeyDown={(event) => guardComboboxEnter(event, listRef.current)}
-          render={({ defaultValue: _defaultValue, ...input }) => (
-            <SearchBox
-              variant="secondary"
-              input={{
-                ...input,
-                placeholder: search.placeholder ?? search.label,
-                "aria-label": search.label,
-              }}
-              onClear={() => search.onValueChange("")}
-              clearLabel={search.clearLabel}
-              {...stylex.props(
-                !menu && styles.field,
-                menu && styles.menuField,
-                compact && styles.compactField,
-              )}
-            />
+          viewport={listRef}
+          label={search.label}
+          placeholder={search.placeholder}
+          onClear={() => search.onValueChange("")}
+          clearLabel={search.clearLabel}
+          {...stylex.props(
+            !menu && styles.field,
+            menu && styles.menuField,
+            compact && styles.compactField,
           )}
         />
       </div>
@@ -290,6 +276,6 @@ export function InlineAutocomplete<Item extends InlineResult>({
           </div>
         </div>
       )}
-    </Autocomplete.Root>
+    </Autocomplete>
   );
 }

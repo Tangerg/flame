@@ -63,7 +63,7 @@ function Search({
       empty={<EmptyState size="compact" title={localize(messages.noResults, locale)} />}
       options={(query) =>
         catalog.search(query, locale).map(({ story, variant }) => ({
-          key: story.id,
+          id: story.id,
           children: (
             <span {...stylex.props(styles.result)}>
               <span>{localize(story.title, locale)}</span>

@@ -2,18 +2,22 @@ import * as stylex from "@stylexjs/stylex";
 import { clsx as cn } from "clsx";
 import { WrapText } from "@flame/icons/react";
 import {
-  createContext,
   use,
   useImperativeHandle,
   useLayoutEffect,
   useRef,
-  useSyncExternalStore,
   type ComponentPropsWithRef,
   type ComponentPropsWithoutRef,
   type ReactElement,
   type Ref,
 } from "react";
 import { ARTIFACT_SURFACE } from "./artifact-surface";
+import {
+  setCodeWrap,
+  useCodeWrap,
+  WholeCodeContext,
+  type CodeActionLabels,
+} from "./code-actions";
 import { CopyButton } from "./copy-button";
 import { presentCodeContent } from "./reading-text";
 import { selectAllInReader } from "./reader-selection";
@@ -38,40 +42,6 @@ import {
 import { ToggleButton } from "./toggle-button";
 import { Tooltip } from "./tooltip";
 import { Icon } from "./font-scale";
-
-let wrapCode = false;
-const wrapListeners = new Set<() => void>();
-
-function subscribeWrap(listener: () => void): () => void {
-  wrapListeners.add(listener);
-  return () => wrapListeners.delete(listener);
-}
-
-const readWrap = () => wrapCode;
-
-/** Set around code that must not be read in part, such as a command to allow. */
-export const WholeCodeContext = createContext(false);
-
-export function useCodeWrap(): boolean {
-  const isWhole = use(WholeCodeContext);
-  const isWrapped = useSyncExternalStore(subscribeWrap, readWrap, readWrap);
-  return isWhole || isWrapped;
-}
-
-export function setCodeWrap(next: boolean): void {
-  if (wrapCode === next) return;
-  wrapCode = next;
-  for (const listener of wrapListeners) {
-    listener();
-  }
-}
-
-export interface CodeActionLabels {
-  copy: string;
-  copied: string;
-  wrap: string;
-  unwrap: string;
-}
 
 // The border keeps scrolling glyphs outside the inset focus perimeter.
 const SOURCE_EDGE = "var(--focus-inset-edge)";

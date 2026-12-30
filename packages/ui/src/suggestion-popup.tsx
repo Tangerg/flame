@@ -1,34 +1,29 @@
-import {
-  autoUpdate,
-  flip,
-  offset,
-  shift,
-  size,
-  useFloating,
-} from "@floating-ui/react-dom";
 import * as stylex from "@stylexjs/stylex";
 import { useId, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { layerSide, useAnchoredLayer } from "./anchored-layer";
 import { Button } from "./button";
 import { ButtonPrimitive } from "./button-primitive";
 import { MENU_SURFACE } from "./control-surface";
-import { FLOATING_PANEL } from "./floating-surface";
 import { isImeKey } from "./keyboard";
 import { floatingRow } from "./option-row";
+import {
+  optionPopupStyles,
+  overlayMotion,
+  overlayPlacement,
+} from "./overlay.styles";
 import { color, space, type } from "./tokens.stylex";
 
 const styles = stylex.create({
   popup: {
-    zIndex: "var(--layer-floating)",
-    overflow: "auto",
-    overscrollBehavior: "contain",
     boxSizing: "border-box",
     width: "max-content",
-    minWidth: "min(14rem, var(--suggestion-width, 90vw))",
-    maxWidth: "min(30rem, 90vw, var(--suggestion-width, 90vw))",
-    maxHeight: "min(20rem, var(--suggestion-height, 100dvh))",
+    minWidth: "min(14rem, var(--available-width))",
+    maxWidth: "min(30rem, 90vw, var(--available-width))",
+    maxHeight: "min(20rem, var(--available-height))",
+    transformOrigin: "var(--transform-origin)",
   },
-  wide: { width: "min(22rem, 90vw, var(--suggestion-width, 90vw))" },
+  wide: { width: "min(22rem, 90vw, var(--available-width))" },
   option: { gap: space.s2 },
   description: {
     minWidth: 0,
@@ -94,8 +89,6 @@ function anchorRect(owner: HTMLElement, frame: Element, tokenLength?: number) {
   });
 }
 
-const gap = 6;
-
 export function SuggestionPopup({
   owner,
   listbox,
@@ -120,30 +113,12 @@ export function SuggestionPopup({
     }),
     [owner, frame, tokenLength],
   );
-  const { refs, floatingStyles, isPositioned, update } = useFloating({
-    elements: { reference },
-    strategy: "fixed",
+  const { layer, placement, isPositioned, update } = useAnchoredLayer({
+    anchor: reference,
     placement: "top-start",
-    whileElementsMounted: autoUpdate,
-    middleware: [
-      offset(gap),
-      flip({ padding: gap }),
-      shift({ padding: gap }),
-      size({
-        padding: gap,
-        apply({ availableWidth, availableHeight, elements }) {
-          elements.floating.style.setProperty(
-            "--suggestion-width",
-            `${Math.max(0, availableWidth)}px`,
-          );
-          elements.floating.style.setProperty(
-            "--suggestion-height",
-            `${Math.max(0, availableHeight)}px`,
-          );
-        },
-      }),
-    ],
+    gap: 6,
   });
+  const motion = { open: isPositioned, side: layerSide(placement) };
   useLayoutEffect(() => {
     const doc = owner.ownerDocument;
     doc.addEventListener("selectionchange", update);
@@ -194,78 +169,75 @@ export function SuggestionPopup({
     return () => owner.removeEventListener("keydown", tab);
   }, [owner, hasOptions, retry]);
   const popup = (
-    <div
-      ref={refs.setFloating}
-      data-slot="suggestion-popup"
-      {...(!listbox && {
-        id,
-        role: hasOptions ? "listbox" : undefined,
-        "aria-label": label,
-      })}
-      {...stylex.props(
-        FLOATING_PANEL,
-        MENU_SURFACE.content,
-        styles.popup,
-        wide && styles.wide,
-        type.uiSm,
-      )}
-      style={{
-        ...floatingStyles,
-        visibility: isPositioned ? "visible" : "hidden",
-      }}
-      onMouseDown={(event) => event.preventDefault()}
-    >
-      {hasOptions ? (
-        options.map((option, index) => (
-          <ButtonPrimitive
-            type="button"
-            role="option"
-            id={option.id}
-            key={option.id}
-            aria-selected={selectedIndex === index}
-            tabIndex={-1}
-            onPointerMove={(event) => {
-              if (event.pointerType !== "touch" && selectedIndex !== index)
-                onHighlight(index);
-            }}
-            onClick={option.select}
-            {...stylex.props(floatingRow("flex"), styles.option, type.uiSm)}
-          >
-            {option.label}
-            {option.description && (
-              <span {...stylex.props(styles.description)}>
-                {option.description}
-              </span>
-            )}
-          </ButtonPrimitive>
-        ))
-      ) : (
-        <div {...stylex.props(styles.feedback)}>
-          <span role="status">{empty}</span>
-          {retry && (
-            <Button
-              ref={retryButton}
-              size="sm"
-              variant="ghost"
-              onKeyDown={(event) => {
-                if (
-                  event.key === "Escape" ||
-                  (event.shiftKey && event.key === "Tab")
-                ) {
-                  event.preventDefault();
-                  owner.focus({ preventScroll: true });
-                }
+    <div {...layer} data-slot="suggestion-popup">
+      <div
+        {...(!listbox && {
+          id,
+          role: hasOptions ? "listbox" : undefined,
+          "aria-label": label,
+        })}
+        {...stylex.props(
+          optionPopupStyles.surface,
+          overlayPlacement(motion.side),
+          overlayMotion(motion),
+          MENU_SURFACE.content,
+          styles.popup,
+          wide && styles.wide,
+          type.uiSm,
+        )}
+      >
+        {hasOptions ? (
+          options.map((option, index) => (
+            <ButtonPrimitive
+              type="button"
+              role="option"
+              id={option.id}
+              key={option.id}
+              aria-selected={selectedIndex === index}
+              tabIndex={-1}
+              onPointerMove={(event) => {
+                if (event.pointerType !== "touch" && selectedIndex !== index)
+                  onHighlight(index);
               }}
-              onClick={() => {
-                owner.focus({ preventScroll: true });
-                retry.run();
-              }}
+              onClick={option.select}
+              {...stylex.props(floatingRow("flex"), styles.option, type.uiSm)}
             >
-              {retry.label}
-            </Button>
-          )}
-        </div>
-      )}
+              {option.label}
+              {option.description && (
+                <span {...stylex.props(styles.description)}>
+                  {option.description}
+                </span>
+              )}
+            </ButtonPrimitive>
+          ))
+        ) : (
+          <div {...stylex.props(styles.feedback)}>
+            <span role="status">{empty}</span>
+            {retry && (
+              <Button
+                ref={retryButton}
+                size="sm"
+                variant="ghost"
+                onKeyDown={(event) => {
+                  if (
+                    event.key === "Escape" ||
+                    (event.shiftKey && event.key === "Tab")
+                  ) {
+                    event.preventDefault();
+                    owner.focus({ preventScroll: true });
+                  }
+                }}
+                onClick={() => {
+                  owner.focus({ preventScroll: true });
+                  retry.run();
+                }}
+              >
+                {retry.label}
+              </Button>
+            )}
+          </div>
+        )}
+      </div>
     </div>
   );
   const body = owner.ownerDocument.body;

@@ -1,7 +1,7 @@
 import { ListOrdered, TextSearch, WrapText } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
 import { useId, useRef, useState, type ReactNode, type RefObject } from "react";
-import { setCodeWrap, useCodeWrap } from "./code-block";
+import { setCodeWrap, useCodeWrap } from "./code-actions";
 import { Dropdown } from "./dropdown";
 import { BarField } from "./find-bar";
 import { Icon } from "./font-scale";

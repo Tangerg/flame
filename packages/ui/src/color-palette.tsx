@@ -1,11 +1,7 @@
-import { Radio } from "@base-ui/react/radio";
-import { RadioGroup } from "@base-ui/react/radio-group";
 import * as stylex from "@stylexjs/stylex";
 import type { Ref } from "react";
-import { ButtonPrimitive } from "./button-primitive";
+import { RadioGroupPrimitive, RadioPrimitive } from "./choice-primitive";
 import { ColorField } from "./color-field";
-import { FieldOption } from "./form";
-import { allowRadioSubmit } from "./form-attempt";
 import { useSharedRef } from "./shared-ref";
 import { color, corner, layout, space, surface } from "./tokens.stylex";
 
@@ -86,43 +82,33 @@ export function ColorPalette({
   return (
     <div data-slot="color-palette" {...stylex.props(styles.palette)}>
       {presets.size > 0 && (
-        <RadioGroup<string | null>
+        <RadioGroupPrimitive
           aria-label={label}
           value={selected?.value ?? null}
-          onValueChange={(next) => {
-            if (next !== null) onValueChange(next);
-          }}
+          onValueChange={onValueChange}
           {...stylex.props(styles.presets)}
         >
           {Array.from(presets.values(), (option) => (
-            <FieldOption key={option.value}>
-              <Radio.Root
-                value={option.value}
-                aria-label={option.label}
-                title={option.label}
-                onKeyDown={allowRadioSubmit}
-                nativeButton
-                render={
-                  <ButtonPrimitive
-                    ref={option === selected ? target : undefined}
-                    aria-labelledby={undefined}
-                  />
-                }
-                {...stylex.props(styles.target, corner.pill)}
-              >
-                <span
-                  aria-hidden
-                  style={{ backgroundColor: option.preview ?? option.value }}
-                  {...stylex.props(
-                    styles.swatch,
-                    corner.pill,
-                    selected === option && styles.selected,
-                  )}
-                />
-              </Radio.Root>
-            </FieldOption>
+            <RadioPrimitive
+              key={option.value}
+              ref={option === selected ? target : undefined}
+              value={option.value}
+              aria-label={option.label}
+              title={option.label}
+              {...stylex.props(styles.target, corner.pill)}
+            >
+              <span
+                aria-hidden
+                style={{ backgroundColor: option.preview ?? option.value }}
+                {...stylex.props(
+                  styles.swatch,
+                  corner.pill,
+                  selected === option && styles.selected,
+                )}
+              />
+            </RadioPrimitive>
           ))}
-        </RadioGroup>
+        </RadioGroupPrimitive>
       )}
       <ColorField
         ref={selected ? undefined : target}

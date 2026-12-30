@@ -2,7 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { ChoiceList, type ChoiceListProps } from "./choice-list";
 import { useMoreRows } from "./more-rows";
 import { RecordButton, RecordGroup, RecordSummary } from "./records";
-import { InlineDiff } from "./text-diff";
+import { InlineDiff } from "./inline-diff";
 import { layout, rowInset, space } from "./tokens.stylex";
 import { vocab } from "./vocabulary";
 

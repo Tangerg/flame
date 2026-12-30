@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { Link } from "./link";
-import { Metadata } from "./panel";
+import { Metadata } from "./metadata";
 import { RecordBody } from "./records";
 import { space } from "./tokens.stylex";
 

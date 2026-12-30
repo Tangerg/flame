@@ -75,7 +75,6 @@ export {
   type SelectProps,
   type SelectSearch,
 } from "./select";
-export { selectVariants } from "./select.styles";
 export { CodeField, type CodeFieldProps } from "./code-field";
 export { LiteralField, type LiteralFieldProps } from "./literal-field";
 export {
@@ -98,16 +97,15 @@ export {
   type ChoiceMenuOption,
 } from "./choice-menu";
 export { FilterMenu, type FilterMenuProps } from "./filter-menu";
-export { BarField, FindBar, type FindBarProps } from "./find-bar";
+export { FindBar, type FindBarProps } from "./find-bar";
 export { useFindBar, type FindBarInput } from "./use-find-bar";
+export { NumberField, type NumberFieldProps } from "./number-field";
 export {
-  NumberField,
   QuantityField,
   useLiveCount,
   type LiveCountOptions,
-  type NumberFieldProps,
   type QuantityFieldProps,
-} from "./number-field";
+} from "./quantity-field";
 export {
   SuggestField,
   type SuggestFieldProps,
@@ -165,11 +163,8 @@ export {
   type TextAttachmentLabels,
   type TextAttachmentProps,
 } from "./text-attachment";
-export {
-  AttachmentTray,
-  AttachmentImage,
-  type AttachmentEntry,
-} from "./attachment-tray";
+export { AttachmentTray, type AttachmentEntry } from "./attachment-tray";
+export { AttachmentImage } from "./attachment-image";
 export { Badge, type BadgeProps } from "./badge";
 export { Card, Surface, type CardProps, type SurfaceProps } from "./card";
 export { Disclosure, type DisclosureProps } from "./disclosure";
@@ -216,15 +211,6 @@ export {
 export { Separator, type SeparatorProps } from "./separator";
 export { type Placement as OverlayPlacement } from "./overlay-placement";
 export { type Tone } from "./tone";
-export {
-  UI_FONT_SIZE_DEFAULT_PX,
-  UI_FONT_SIZE_MIN_PX,
-  UI_FONT_SIZE_MAX_PX,
-  UI_TYPE_STEPS,
-  type UiTypeStep,
-  normalizeUiFontSize,
-} from "./typography";
-export { type IconSize, iconSizePx, iconScaleCssVariables } from "./icon-scale";
 export { type IconGlyph, FontScaleProvider, Icon } from "./font-scale";
 export { FileFilter } from "./file-filter";
 export { FileIcon, FileIconContext } from "./file-icon";
@@ -243,7 +229,7 @@ export {
   type ColorPaletteProps,
   type ColorPreset,
 } from "./color-palette";
-export { MENU_SURFACE, CARD_SURFACE } from "./control-surface";
+export { CARD_SURFACE } from "./control-surface";
 export {
   dayKey,
   formatClock,
@@ -300,18 +286,17 @@ export {
   PanelStandIn,
   Panel,
   PanelHeader,
-  Toolbar,
-  FilterBar,
-  type FilterBarProps,
-  Hang,
   PanelTitle,
   PanelSection,
   PanelCenter,
   PanelFooter,
-  ListRow,
-  Metadata,
   closestPanelBody,
 } from "./panel";
+export { Toolbar } from "./toolbar";
+export { FilterBar, type FilterBarProps } from "./filter-bar";
+export { Hang } from "./hang";
+export { ListRow } from "./list-row";
+export { Metadata } from "./metadata";
 export {
   RecordActions,
   RecordBar,
@@ -530,7 +515,8 @@ export {
   type EditItem,
   type EditLine,
 } from "./edit-list";
-export { InlineDiff, TextDiff, type TextDiffProps } from "./text-diff";
+export { InlineDiff } from "./inline-diff";
+export { TextDiff, type TextDiffProps } from "./text-diff";
 export {
   InlineLiteral,
   LiteralBlock,
@@ -636,12 +622,9 @@ export {
   CodeBody,
   CodeCaption,
   CodeFrame,
-  CodeWrapButton,
   DiffBody,
-  setCodeWrap,
-  useCodeWrap,
-  type CodeActionLabels,
 } from "./code-block";
+export { useCodeWrap, type CodeActionLabels } from "./code-actions";
 export {
   CodeHighlightProvider,
   type CodeSourceComponent,
@@ -691,7 +674,7 @@ export {
   type CopyMenuProps,
   type CopyMenuItemProps,
 } from "./copy-menu";
-export { findKeyLabel, isFindKey, isImeKey } from "./keyboard";
+export { isFindKey, isImeKey } from "./keyboard";
 export { presentedCodeIn, readingTextPresentation } from "./reading-text";
 export { readingRangeLayout, type ReadingRangePosition } from "./reading-range";
 export {
@@ -705,7 +688,6 @@ export {
   selectAllInReader,
 } from "./reader-selection";
 export {
-  markQuoteLine,
   quotedLineRangeOf,
   quotedReaderOf,
   quoteLineRangeProps,
@@ -717,7 +699,7 @@ export { Callout } from "./callout";
 export { InlineMarkdown, Markdown, type MarkdownProps } from "./markdown";
 export { MarkdownLabelsProvider, type MarkdownLabels } from "./markdown-labels";
 export { DiffStat } from "./diff-stat";
-export { vocab, gap } from "./vocabulary";
+export { vocab } from "./vocabulary";
 export { toneInk } from "./tone-ink";
 export { ARTIFACT_SURFACE } from "./artifact-surface";
 export { HoverTrack, ItemHighlight, useHoverTrackItem } from "./item-highlight";

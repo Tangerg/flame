@@ -1,6 +1,6 @@
 import { useMemo, useRef, type ComponentProps, type ReactNode } from "react";
 import { Disclosure, type DisclosureProps } from "./disclosure";
-import { NoticeFocus } from "./notice";
+import { NoticeFocus } from "./notice-focus";
 import { RecordSummary } from "./records";
 import { useSharedRef } from "./shared-ref";
 

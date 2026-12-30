@@ -1,19 +1,15 @@
 import { useCallback, useEffect, useEffectEvent, useState } from "react";
 import { AnimatePresence, motion, useIsPresent } from "motion/react";
-import {
-  autoUpdate,
-  flip,
-  hide,
-  offset,
-  shift,
-  useFloating,
-  type Placement,
-} from "@floating-ui/react-dom";
 import * as stylex from "@stylexjs/stylex";
+import {
+  layerSide,
+  useAnchoredLayer,
+  type LayerPlacement,
+} from "./anchored-layer";
 import { Button } from "./button";
+import { FLOATING_SURFACE } from "./control-surface";
 import { isConcealed } from "./focus";
 import { Icon, type IconGlyph } from "./font-scale";
-import { FLOATING_FACE, FLOATING_LAYER } from "./floating-surface";
 import { isImeKey } from "./keyboard";
 import { selectionDurationMs, useMotionDisabled } from "./selection-motion";
 import { radius, space } from "./tokens.stylex";
@@ -39,7 +35,7 @@ const styles = stylex.create({
   bar: {
     display: "flex",
     flexWrap: "wrap",
-    maxWidth: "calc(100dvw - 12px)",
+    maxWidth: "var(--available-width)",
     alignItems: "center",
     borderRadius: radius.floatingPanel,
     padding: space.s0_5,
@@ -78,7 +74,7 @@ function anchorPassage<Value>(
   // Near the edge, put the action in the gutter, clear of adjacent rows.
   const left = box.left - column.left;
   const right = column.right - box.right;
-  let placement: Placement = last ? "bottom" : "top";
+  let placement: LayerPlacement = last ? "bottom" : "top";
   if (viewport && !multiline && Math.min(left, right) <= 4 * box.height)
     placement = left <= right ? "left" : "right";
   const reference = {
@@ -109,34 +105,23 @@ function PassageActions<Value>({
   const present = useIsPresent();
   const still = useMotionDisabled();
   const { reference } = passage;
-  const collision = { boundary: passage.viewport ?? [], padding: 6 };
-  const { refs, floatingStyles, placement, isPositioned, middlewareData } =
-    useFloating({
-      elements: { reference },
-      strategy: "fixed",
-      placement: passage.placement,
-      whileElementsMounted: autoUpdate,
-      middleware: [
-        offset(({ placement }) => {
-          if (placement === "left") return Math.max(0, passage.left) + 16;
-          if (placement === "right") return Math.max(0, passage.right) + 16;
-          return 10;
-        }),
-        flip({
-          ...collision,
-          fallbackPlacements:
-            passage.placement === "left" || passage.placement === "right"
-              ? ["top", "bottom"]
-              : undefined,
-        }),
-        shift(collision),
-        hide(),
-      ],
-    });
-  const hidden = middlewareData.hide?.referenceHidden;
+  const { layer, placement, isAnchorHidden } = useAnchoredLayer({
+    anchor: reference,
+    placement: passage.placement,
+    fallbackPlacements:
+      passage.placement === "left" || passage.placement === "right"
+        ? ["top", "bottom"]
+        : undefined,
+    boundary: passage.viewport,
+    gap(placement) {
+      if (placement === "left") return Math.max(0, passage.left) + 16;
+      if (placement === "right") return Math.max(0, passage.right) + 16;
+      return 10;
+    },
+  });
   useEffect(() => {
     if (!present) return;
-    if (hidden) return dismiss();
+    if (isAnchorHidden) return dismiss();
     const controller = new AbortController();
     const { signal } = controller;
     const key = (event: KeyboardEvent) => {
@@ -151,23 +136,14 @@ function PassageActions<Value>({
     document.addEventListener("copy", dismiss, { capture: true, signal });
     document.addEventListener("selectionchange", dismiss, { signal });
     return () => controller.abort();
-  }, [present, hidden, dismiss]);
-  const x = placement === "left" ? 4 : placement === "right" ? -4 : 0;
-  const y = placement === "top" ? 4 : placement === "bottom" ? -4 : 0;
+  }, [present, isAnchorHidden, dismiss]);
+  const side = layerSide(placement);
+  const x = side === "left" ? 4 : side === "right" ? -4 : 0;
+  const y = side === "top" ? 4 : side === "bottom" ? -4 : 0;
   return (
-    <div
-      ref={refs.setFloating}
-      {...stylex.props(FLOATING_LAYER)}
-      data-slot="selection-popover"
-      inert={!present}
-      style={{
-        ...floatingStyles,
-        visibility: isPositioned && !hidden ? "visible" : "hidden",
-      }}
-      onMouseDown={(event) => event.preventDefault()}
-    >
+    <div {...layer} data-slot="selection-popover" inert={!present}>
       <motion.div
-        {...stylex.props(FLOATING_FACE, styles.bar)}
+        {...stylex.props(FLOATING_SURFACE.face, styles.bar)}
         initial={{ opacity: 0, x, y }}
         animate={{ opacity: 1, x: 0, y: 0 }}
         exit={{ opacity: 0, x: x / 2, y: y / 2 }}

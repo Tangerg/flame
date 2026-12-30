@@ -1,14 +1,15 @@
 import * as stylex from "@stylexjs/stylex";
 import { createTwoFilesPatch } from "diff";
 import { useMemo, useState, type ReactNode } from "react";
-import { diffBudget, wordDiff } from "./word-diff";
 import { CodeBody, CodeFrame } from "./code-block";
 import { CopyButton } from "./copy-button";
 import { PatchPreview } from "./file-edit";
 import { ScrollRegion } from "./scroll-region";
 import { ContentTabs } from "./content-tabs";
-import { color, space, surface, weight } from "./tokens.stylex";
+import { compareWords } from "./inline-diff";
+import { space, weight } from "./tokens.stylex";
 import { vocab } from "./vocabulary";
+import { diffBudget } from "./word-diff";
 
 const styles = stylex.create({
   root: { minWidth: 0, overflowWrap: "anywhere" },
@@ -21,27 +22,6 @@ const styles = stylex.create({
   },
   text: { whiteSpace: "pre-wrap", overflowWrap: "anywhere" },
   body: { maxHeight: "min(22rem, 60dvh)" },
-  added: {
-    color: color.successSoftForeground,
-    backgroundColor: surface.successSoft,
-    textDecorationLine: "underline",
-    textUnderlineOffset: "0.2em",
-  },
-  removed: {
-    color: color.dangerSoftForeground,
-    backgroundColor: surface.dangerSoft,
-    textDecorationLine: "line-through",
-  },
-  replacement: { marginInlineStart: "0.25em" },
-  line: { display: "block" },
-  values: {
-    display: "inline-flex",
-    maxWidth: "100%",
-    flexWrap: "wrap",
-    alignItems: "baseline",
-    verticalAlign: "baseline",
-    columnGap: space.s1_5,
-  },
 });
 
 export interface TextDiffProps {
@@ -60,86 +40,6 @@ export interface TextDiffProps {
     unchanged: string;
     tooLarge: string;
   };
-}
-
-type InlineDiffProps = Pick<TextDiffProps, "original" | "revised" | "locale">;
-
-function Replacement({
-  original,
-  revised,
-  stacked,
-}: InlineDiffProps & { stacked: boolean }) {
-  return (
-    <>
-      {original && <del {...stylex.props(styles.removed)}>{original}</del>}
-      {revised && (
-        <span {...stylex.props(stacked && styles.line)}>
-          <ins
-            {...stylex.props(
-              styles.added,
-              !!original && !stacked && styles.replacement,
-            )}
-          >
-            {revised}
-          </ins>
-        </span>
-      )}
-    </>
-  );
-}
-
-const numeric = /^[\p{N}\p{P}\p{S}]+$/u;
-
-function compareWords(
-  { original, revised, locale }: InlineDiffProps,
-  inline = false,
-) {
-  const parts = wordDiff(original, revised, locale);
-  if (
-    inline &&
-    original &&
-    revised &&
-    original !== revised &&
-    (parts?.length === 1 || (numeric.test(original) && numeric.test(revised)))
-  ) {
-    return (
-      <span {...stylex.props(styles.values)}>
-        <span>
-          <del {...stylex.props(styles.removed)}>{original}</del>
-        </span>
-        <span>
-          <ins {...stylex.props(styles.added)}>{revised}</ins>
-        </span>
-      </span>
-    );
-  }
-  return parts?.map((part, index) =>
-    typeof part === "string" ? (
-      part
-    ) : (
-      <Replacement
-        key={index}
-        {...part}
-        stacked={parts.length === 1 && !!part.original && !!part.revised}
-      />
-    ),
-  );
-}
-
-export function InlineDiff({
-  original,
-  revised,
-  locale = globalThis.document?.documentElement.lang || undefined,
-}: InlineDiffProps) {
-  const words = useMemo(
-    () => compareWords({ original, revised, locale }, true),
-    [original, revised, locale],
-  );
-  return (
-    <span dir="auto" data-copyable="" {...stylex.props(styles.text)}>
-      {words ?? <Replacement original={original} revised={revised} stacked />}
-    </span>
-  );
 }
 
 function renderChanges({

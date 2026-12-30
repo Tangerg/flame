@@ -1,8 +1,13 @@
 import { iconGlyph } from "@/ui/icons/index";
 import { useT } from "@/lib/i18n/index";
 import { failureText, isUnsupportedMethod } from "@/lib/rpcErrors";
-import { handoffFocus, Button } from "@flame/ui";
-import { EmptyState, type EmptyStateAlign, type EmptyStateSize } from "@flame/ui/empty-state";
+import {
+  handoffFocus,
+  Button,
+  EmptyState,
+  type EmptyStateAlign,
+  type EmptyStateSize,
+} from "@flame/ui";
 
 interface Props {
   failure: unknown;
