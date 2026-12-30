@@ -29,6 +29,10 @@ const styles = stylex.create({
       "max(0px, (max(var(--control-height-sm), var(--control-target-min)) - 1lh) / 2)",
   },
   block: {
+    "--literal-inset": {
+      default: space.s2_5,
+      ":is([data-slot='alert-description'] > *)": space.s1,
+    },
     display: "flex",
     alignItems: "flex-start",
     minWidth: 0,
@@ -40,21 +44,27 @@ const styles = stylex.create({
     },
     color: color.foreground,
   },
-  copy: { flexShrink: 0, paddingBlock: space.s1, paddingInlineEnd: space.s1 },
+  // Centered on the first line.
+  copy: {
+    flexShrink: 0,
+    marginBlockStart:
+      "calc(var(--literal-inset) + (1lh - var(--control-height-sm)) / 2)",
+    paddingInlineEnd: space.s1,
+  },
   content: {
     display: "block",
     minWidth: 0,
     margin: 0,
     paddingInline: { default: space.s3, [IN_DESCRIPTION]: 0 },
-    paddingBlock: { default: space.s2_5, [IN_DESCRIPTION]: space.s1 },
+    paddingBlock: `var(--literal-inset, ${space.s2_5})`,
     whiteSpace: "pre-wrap",
     overflowWrap: "anywhere",
     userSelect: "text",
   },
   raw: { whiteSpace: "pre", overflowWrap: "normal" },
+  patch: { "--literal-inset": space.s2 },
   source: {
     paddingInline: 0,
-    paddingBlock: space.s2,
     minWidth: "100%",
     width: "100%",
     lineHeight: leading.body,
@@ -72,10 +82,11 @@ const styles = stylex.create({
   insertions: { backgroundColor: surface.successSoft },
   deletions: { backgroundColor: surface.dangerSoft },
   bare: {
+    "--literal-inset": "0px",
     borderRadius: 0,
     backgroundColor: "transparent",
   },
-  flush: { paddingInline: 0, paddingBlock: 0 },
+  flush: { paddingInline: 0 },
   viewport: {
     maxHeight: "min(15rem, var(--literal-max-height, 50dvh))",
   },
@@ -274,6 +285,7 @@ export function LiteralBlock({ copy, ...props }: LiteralBlockProps) {
         WELL_SURFACE.face,
         type.code,
         styles.block,
+        props.diff && styles.patch,
         isWhole && styles.bare,
       )}
     >

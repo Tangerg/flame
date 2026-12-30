@@ -1,5 +1,6 @@
 import { X } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
+import { clsx } from "clsx";
 import { AnimatePresence, motion as animate, useIsPresent } from "motion/react";
 import type { ReactNode } from "react";
 import { ButtonPrimitive, type ButtonPrimitiveProps } from "./button-primitive";
@@ -11,6 +12,7 @@ import {
   type GalleryLabels,
 } from "./image-preview";
 import type { ImageSource } from "./image-view";
+import { scrollShadowClassName } from "./scroll-shadow.styles";
 import { selectionTransition } from "./selection-motion";
 import { Spinner } from "./spinner";
 import { color, corner, motion, radius, space, surface } from "./tokens.stylex";
@@ -42,6 +44,7 @@ const styles = stylex.create({
     overflowClipMargin: space.s1,
   },
   scroll: {
+    "--scroll-shadow-size": space.s6,
     maxHeight: "calc(var(--spacing) * 44)",
     overflowY: "auto",
     overscrollBehavior: "contain",
@@ -285,7 +288,12 @@ export function AttachmentTray({ items, labels, draft, align }: TrayProps) {
     );
   }
   const body = (
-    <div {...stylex.props(styles.tray, draft && styles.scroll)}>
+    <div
+      className={clsx(
+        draft && scrollShadowClassName({}, true),
+        stylex.props(styles.tray, draft && styles.scroll).className,
+      )}
+    >
       {row(pictures)}
       {row(files)}
     </div>

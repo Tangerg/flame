@@ -142,8 +142,9 @@ const styles = stylex.create({
   file: { minWidth: 0, fontWeight: weight.medium },
   doneFile: { fontWeight: weight.regular, color: color.muted },
   // The folder gives way first and keeps its end, the part nearest the file.
+  // A share of even a fraction of a pixel would already cut the name.
   folder: {
-    flexShrink: 1000,
+    flexShrink: 1_000_000,
     minWidth: 0,
     color: color.muted,
     textAlign: "left",

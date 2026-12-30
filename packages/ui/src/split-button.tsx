@@ -62,7 +62,8 @@ export function SplitButton({
       aria-labelledby={id}
       variant={variant}
       size={size}
-      disabled={disabled || !!pending}
+      disabled={disabled}
+      isPending={!!pending}
     >
       <Button {...props} id={id} isPending={pending === "primary"} />
       <Button

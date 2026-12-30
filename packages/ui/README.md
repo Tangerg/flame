@@ -734,7 +734,7 @@ directory of the suffix when names match. Give the full path to the row's
 the most room. Use `inspect` in a toolbar to make a clipped path focusable
 and reveal it in a tooltip. Inside another button use the compact form and
 `useClippedPath` to show the rest on expansion. Use `wrap` for the full path
-in prose or `code` in a review.
+in prose or a review.
 
 Use `SessionResult` in search and session pickers. Pass the short workspace
 name and the full path together. When two titles in one folder match, set

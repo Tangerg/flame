@@ -22,7 +22,11 @@ const styles = stylex.create({
   },
   info: { flex: "1 1 14rem" },
   name: { display: "flex", minWidth: 0, flex: "1 1 10rem" },
-  amount: { color: color.muted, fontVariantNumeric: "tabular-nums" },
+  amount: {
+    color: color.muted,
+    fontVariantNumeric: "tabular-nums",
+    whiteSpace: "nowrap",
+  },
 });
 
 export interface TransferProgressProps {
@@ -39,19 +43,6 @@ export interface TransferProgressProps {
   };
 }
 
-function amounts(locale: string, received: number, total: number) {
-  const done = formatBytes(locale, received);
-  const size = formatBytes(locale, total);
-  if (received === total || done !== size)
-    return { received: done, total: size };
-  const bytes = new Intl.NumberFormat(locale, {
-    style: "unit",
-    unit: "byte",
-    unitDisplay: "long",
-  });
-  return { received: bytes.format(received), total: bytes.format(total) };
-}
-
 export function TransferProgress({
   label,
   locale,
@@ -61,7 +52,14 @@ export function TransferProgress({
   filename,
   cancel,
 }: TransferProgressProps) {
-  const amount = formatAmount(amounts(locale, received, total));
+  const amount = formatAmount({
+    received: formatBytes(
+      locale,
+      received,
+      received < total ? "floor" : undefined,
+    ),
+    total: formatBytes(locale, total),
+  });
   return (
     <div
       data-slot="transfer-progress"

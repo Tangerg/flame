@@ -2,6 +2,8 @@ import * as stylex from "@stylexjs/stylex";
 
 const startFadeProperty: string = "--scroll-shadow-start-fade";
 const endFadeProperty: string = "--scroll-shadow-end-fade";
+/** Room at a scrolled edge that shows nothing, for a control over it. */
+const clear = "var(--scroll-shadow-clear, 0px)";
 const startFade = stylex.keyframes({
   from: { [startFadeProperty]: "0px" },
   to: { [startFadeProperty]: "var(--scroll-shadow-size)" },
@@ -54,16 +56,11 @@ const styles = stylex.create({
       "--scroll-shadow-direction": { default: "90deg", ":dir(rtl)": "270deg" },
       "--scroll-shadow-edge-gradient": {
         default: "initial",
-        ':is([data-left-scroll="true"])':
-          "270deg, #000 calc(100% - var(--scroll-shadow-size)), transparent",
-        ':is([data-left-scroll="true"]):dir(rtl)':
-          "90deg, #000 calc(100% - var(--scroll-shadow-size)), transparent",
-        ':is([data-right-scroll="true"])':
-          "90deg, #000 calc(100% - var(--scroll-shadow-size)), transparent",
-        ':is([data-right-scroll="true"]):dir(rtl)':
-          "270deg, #000 calc(100% - var(--scroll-shadow-size)), transparent",
-        ':is([data-left-right-scroll="true"])':
-          "90deg, transparent 0, #000 var(--scroll-shadow-size), #000 calc(100% - var(--scroll-shadow-size)), transparent",
+        ':is([data-left-scroll="true"])': `270deg, #000 calc(100% - var(--scroll-shadow-size)), transparent calc(100% - ${clear})`,
+        ':is([data-left-scroll="true"]):dir(rtl)': `90deg, #000 calc(100% - var(--scroll-shadow-size)), transparent calc(100% - ${clear})`,
+        ':is([data-right-scroll="true"])': `90deg, #000 calc(100% - var(--scroll-shadow-size)), transparent calc(100% - ${clear})`,
+        ':is([data-right-scroll="true"]):dir(rtl)': `270deg, #000 calc(100% - var(--scroll-shadow-size)), transparent calc(100% - ${clear})`,
+        ':is([data-left-right-scroll="true"])': `90deg, transparent ${clear}, #000 var(--scroll-shadow-size), #000 calc(100% - var(--scroll-shadow-size)), transparent calc(100% - ${clear})`,
       },
     },
   },
@@ -79,6 +76,9 @@ const styles = stylex.create({
           "var(--scroll-shadow-axis), var(--scroll-shadow-axis)",
         animationTimingFunction: "linear",
         animationFillMode: "both",
+        // It follows the reader's own scrolling, so it stays when motion is off. A
+        // duration of zero would hold it at its end.
+        animationDuration: "auto !important",
         animationRange:
           "var(--scroll-shadow-offset) calc(var(--scroll-shadow-offset) + var(--scroll-shadow-size)), calc(100% - var(--scroll-shadow-size) - var(--scroll-shadow-offset)) calc(100% - var(--scroll-shadow-offset))",
         "--scroll-shadow-auto-gradient":

@@ -1104,13 +1104,20 @@ table[data-slot="prose-table"] [data-numeric]:first-child {
   > :first-child {
   position: sticky;
   background-color: var(--column-background, var(--overlay));
-  background-image: linear-gradient(
-    var(--table-row-fill, transparent),
-    var(--table-row-fill, transparent)
-  );
+  background-image:
+    linear-gradient(var(--border), var(--border)),
+    linear-gradient(
+      var(--table-row-fill, transparent),
+      var(--table-row-fill, transparent)
+    );
+  background-repeat: no-repeat;
+  background-size:
+    1px 100%,
+    100% 100%;
 }
 /* Keep the divider on the cell. A generated child changes WebKit's
-   intrinsic width for dates that mix digits with ideographs. */
+   intrinsic width for dates that mix digits with ideographs. It stands
+   inside the edge, as the next column begins right there. */
 :is(
     [data-slot="table-reader-viewport"],
     [data-slot="table-reader-preview"]
@@ -1120,7 +1127,9 @@ table[data-slot="prose-table"] [data-numeric]:first-child {
   > tr
   > :first-child {
   left: calc(-1 * var(--cell-inset));
-  box-shadow: 1px 0 var(--border);
+  background-position:
+    right 0.25em top,
+    0 0;
 }
 :is(
     [data-slot="table-reader-viewport"],
@@ -1131,7 +1140,9 @@ table[data-slot="prose-table"] [data-numeric]:first-child {
   > tr
   > :first-child {
   right: calc(-1 * var(--cell-inset));
-  box-shadow: -1px 0 var(--border);
+  background-position:
+    left 0.25em top,
+    0 0;
 }
 [data-slot="table-reader-viewport"] > table > thead,
 [data-slot="table-reader-preview"] > table > thead {

@@ -93,7 +93,8 @@ function length(locale: string, unit: string, value: number): string {
     format = new Intl.NumberFormat(locale, {
       style: "unit",
       unit,
-      unitDisplay: "narrow",
+      // The narrow form in Chinese writes milliseconds as "ms" beside 秒.
+      unitDisplay: locale.startsWith("zh") ? "short" : "narrow",
       maximumSignificantDigits: 3,
     });
     lengthCache.set(key, format);

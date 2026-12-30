@@ -20,6 +20,7 @@ interface ButtonGroupContext {
   variant?: ButtonVariants["variant"];
   fullWidth?: boolean;
   disabled?: boolean;
+  isPending?: boolean;
 }
 
 export const ButtonGroupContext = createContext<ButtonGroupContext>({});
@@ -35,6 +36,8 @@ export interface ButtonGroupProps
   size?: ButtonVariants["size"];
   variant?: ButtonVariants["variant"];
   disabled?: boolean;
+  /** One of them is at work: the others wait for it without looking disabled. */
+  isPending?: boolean;
 }
 
 function ButtonGroupRoot({
@@ -45,6 +48,7 @@ function ButtonGroupRoot({
   size,
   variant,
   disabled,
+  isPending,
   ...props
 }: ButtonGroupProps) {
   const slots = buttonGroupVariants({ fullWidth, orientation });
@@ -57,11 +61,12 @@ function ButtonGroupRoot({
         orientation,
         fullWidth: fullWidth ?? undefined,
         disabled,
+        isPending,
       }}
     >
       <div
         role="group"
-        aria-disabled={disabled || undefined}
+        aria-disabled={disabled || isPending || undefined}
         aria-orientation={orientation ?? undefined}
         data-slot="button-group"
         {...props}

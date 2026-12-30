@@ -63,7 +63,7 @@ export function Button({
       data-control={undefined}
       data-slot="button"
       isPending={isPending}
-      disabled={disabled ?? context?.disabled}
+      disabled={disabled ?? (context?.disabled || context?.isPending)}
       className={composeClassName(
         (state) =>
           buttonClassName(
@@ -76,7 +76,7 @@ export function Button({
             {
               disabled: state.disabled,
               focusableWhenDisabled: props.focusableWhenDisabled,
-              pending: isPending,
+              pending: isPending || context?.isPending,
               pressed:
                 !state.disabled &&
                 (press.pressed ||

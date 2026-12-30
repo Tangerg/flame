@@ -13,6 +13,11 @@ import {
 import { layout } from "./tokens.stylex";
 
 const styles = stylex.create({
+  thread: {
+    display: "grid",
+    gap: layout.fieldGap,
+    gridTemplateColumns: "minmax(0, 1fr)",
+  },
   messages: {
     display: "grid",
     gap: layout.fieldGap,
@@ -97,9 +102,11 @@ export function CommentThread({
           />
         }
       >
-        {quote && <RecordBody as="blockquote">{quote}</RecordBody>}
-        <CommentList messages={messages} />
-        {children}
+        <div {...stylex.props(styles.thread)}>
+          {quote && <RecordBody as="blockquote">{quote}</RecordBody>}
+          <CommentList messages={messages} />
+          {children}
+        </div>
       </Disclosure>
     </ListRow>
   );

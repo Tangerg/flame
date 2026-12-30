@@ -202,6 +202,7 @@ const styles = stylex.create({
     maxWidth: "75ch",
     textWrapStyle: "pretty",
   },
+  quotation: { color: color.muted },
   document: {
     minWidth: 0,
     width: "100%",
@@ -588,7 +589,10 @@ export function RecordBody({
   children: ReactNode;
 }) {
   return (
-    <Tag data-copyable="" {...stylex.props(styles.body)}>
+    <Tag
+      data-copyable=""
+      {...stylex.props(styles.body, Tag === "blockquote" && styles.quotation)}
+    >
       {children}
     </Tag>
   );

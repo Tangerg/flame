@@ -229,7 +229,7 @@ const transfer = (received) => renderToStaticMarkup(h(TransferProgress, {
 }));
 assert.match(transfer(960000), /aria-valuetext="960 kB of 2.4 MB"/);
 const lastByte = transfer(2399999);
-assert.match(lastByte, /aria-valuetext="2,399,999 bytes of 2,400,000 bytes"/);
+assert.match(lastByte, /aria-valuetext="2.3 MB of 2.4 MB"/);
 assert.match(lastByte, /aria-valuenow="2399999"/);
 assert.match(lastByte, /Stop download/);
 assert.doesNotMatch(transfer(2400000), /Stop download/);

@@ -2,7 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { Button, Icon, Tooltip } from "@flame/ui";
 import { color, face, motion, space, surface, type } from "@flame/ui/tokens.stylex";
 import { Refresh } from "@flame/icons/react";
-import { lazy, Suspense, useState, type ComponentType } from "react";
+import { lazy, Suspense, useState, type ComponentType, type SyntheticEvent } from "react";
 import { ErrorBoundary } from "react-error-boundary";
 import { messages } from "../messages";
 import {
@@ -49,6 +49,7 @@ const styles = stylex.create({
   frame: {
     position: "relative",
     display: "grid",
+    gridTemplateColumns: "minmax(0, 1fr)",
     alignItems: "center",
     justifyItems: "center",
     minHeight: 320,
@@ -110,6 +111,16 @@ export function Picture({
   );
 }
 
+/** The first press settles where an example stands, so what it unfolds does not carry it away. */
+function settle({ currentTarget: box }: SyntheticEvent<HTMLElement>) {
+  const frame = box.parentElement;
+  if (!frame || box.style.alignSelf) return;
+  const top = box.getBoundingClientRect().top - frame.getBoundingClientRect().top;
+  const inset = parseFloat(getComputedStyle(frame).paddingBlockStart);
+  box.style.marginBlockStart = `${top - inset}px`;
+  box.style.alignSelf = "start";
+}
+
 /** A component in use, alone on its island. */
 export function Specimen({
   story,
@@ -151,6 +162,8 @@ export function Specimen({
           <div
             key={run}
             data-example={variantId}
+            onPointerDownCapture={settle}
+            onKeyDownCapture={settle}
             {...stylex.props(
               styles.box,
               story.fit === "column" && styles.column,

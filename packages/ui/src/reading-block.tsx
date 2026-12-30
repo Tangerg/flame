@@ -8,7 +8,7 @@ import { vocab } from "./vocabulary";
 
 const styles = stylex.create({
   body: { minWidth: 0, overscrollBehaviorX: "contain" },
-  text: { paddingInlineStart: space.s1, paddingInlineEnd: space.s3 },
+  text: { paddingInlineEnd: space.s3 },
 });
 
 export interface ReadingBlockProps {
@@ -34,6 +34,7 @@ export function ReadingBlock({
   return (
     <ScrollFrame
       ref={ref}
+      bare={text}
       data-slot="reading-block"
       {...stylex.props(
         vocab.previewHeight,

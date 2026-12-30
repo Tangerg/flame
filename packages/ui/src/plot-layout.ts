@@ -31,7 +31,10 @@ export interface PlotData<Row extends PlotRow = PlotRow> {
   formatTick?: (value: number) => string;
 }
 
-type Tick = { at: number; label: string };
+export interface PlotTick {
+  at: number;
+  label: string;
+}
 
 const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
@@ -51,7 +54,7 @@ export function* measureLabel(label: string) {
   }
 }
 
-function labelWidth(label: string) {
+export function labelWidth(label: string) {
   let total = 0;
   for (const { width } of measureLabel(label)) {
     total += width;
@@ -64,7 +67,7 @@ function numericTicks(
   count: number,
   locale?: string,
   formatTick?: (value: number) => string,
-): Tick[] {
+): PlotTick[] {
   const domain = scale.domain();
   const step = (domain[1]! - domain[0]!) / count;
   // D3 represents fractional steps as reciprocal powers of ten. For
@@ -106,7 +109,7 @@ function timeTicks(
   count: number,
   font: number,
   locale?: string,
-): Tick[] {
+): PlotTick[] {
   const [first, last] = scale.domain() as [number, number];
   const day = 86_400_000;
   const ticks = scaleUtc([first, last], [0, 1]).ticks(count).map(Number);
@@ -143,11 +146,12 @@ function timeTicks(
     label: format.format(date),
   }));
   // Labels too many or too wide for their distance leave out every other one, or more.
+  // The last one stands wholly before its point, beside half of its neighbor.
   const width = Math.max(...labels.map(({ label }) => labelWidth(label)));
   const stride = Math.ceil(
     Math.max(
       labels.length / (count + 1),
-      ((width + 1) * font) / closest(labels.map(({ at }) => at)),
+      ((1.5 * width + 0.5) * font) / closest(labels.map(({ at }) => at)),
     ),
   );
   return labels.filter((_, i) => i % stride === 0);
@@ -251,7 +255,7 @@ export function plotLayout(
   }
   const group = Math.min(step * 0.76, font * 3);
   const slot = group / Math.max(1, bars.length);
-  const labels: Tick[] = [];
+  const labels: PlotTick[] = [];
   if (axis === "category") {
     const stride = barLabels
       ? 1

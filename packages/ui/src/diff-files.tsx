@@ -102,7 +102,7 @@ export function PreviousPath({
 }: NonNullable<DiffFileSummary["previous"]>) {
   return (
     <span {...stylex.props(styles.identity)}>
-      <span>{label}</span> <FilePath variant="code" path={path} />
+      <span>{label}</span> <FilePath variant="wrap" path={path} />
     </span>
   );
 }
@@ -163,7 +163,7 @@ export function DiffFileTooltip({
       {children}
       <Tooltip.Content placement="top start">
         <span aria-hidden="true" {...stylex.props(styles.listTooltip)}>
-          <FilePath variant="code" path={path} />
+          <FilePath variant="wrap" path={path} />
           {status && !previous && <span>{status}</span>}
           {previous && (
             <PreviousPath
@@ -315,7 +315,13 @@ export function DiffFileHeader({
       {!compact &&
         (folder || file.previous || file.status || countsLines(file)) && (
           <div {...stylex.props(styles.identity)}>
-            {folder && <FilePath variant="code" path={folder} />}
+            {folder && (
+              <FilePath
+                variant="wrap"
+                path={folder}
+                className={stylex.props(styles.state, type.uiSm).className}
+              />
+            )}
             <FileState file={file} />
           </div>
         )}

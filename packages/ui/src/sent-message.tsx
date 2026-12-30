@@ -90,6 +90,15 @@ const styles = stylex.create({
   up: { rotate: "180deg" },
 });
 
+/** The edge of the text while the button has taken `covered` of its last line. */
+const edge = (covered: number) => ({
+  overflow: "clip",
+  marginBlockEnd: `${-covered}lh`,
+  clipPath: `inset(0 0 ${covered}lh)`,
+  maskImage: FADE_MASK,
+  maskSize: `100% calc(100% + ${(1 - covered) * FADE_LINES}lh)`,
+});
+
 function resizeFold(
   element: HTMLElement,
   closing: boolean,
@@ -106,20 +115,20 @@ function resizeFold(
     duration,
     easing: style.getPropertyValue("--ease-state").trim(),
   };
+  const line = parseFloat(style.lineHeight);
   let from = start.height;
-  let margin = style.marginBlockEnd;
+  let covered = -parseFloat(style.marginBlockEnd) / line;
   running?.cancel();
 
   // Bring the first page back under the button. Rewinding every page of a
   // long log would carry the button off screen. Only animate the distance
   // left after the reader has reached its scroll limit.
   if (closing && reader && viewport && start.top < viewport.top) {
-    const line = parseFloat(style.lineHeight);
     const limit = FOLDED_LINES * line;
     const travel = Math.min(reader.scrollTop, start.height - limit + line);
     reader.scrollBy({ top: -travel, behavior: "instant" });
     from = start.height - travel + line;
-    margin = "-1lh";
+    covered = 1;
     if (from <= limit + 1)
       return duration ? element.animate({ opacity: [0.65, 1] }, timing) : null;
   }
@@ -127,11 +136,13 @@ function resizeFold(
   const visible = viewport ? viewport.bottom - start.top : element.scrollHeight;
   const end = Math.min(element.scrollHeight, Math.max(start.height, visible));
   return element.animate(
-    {
-      maxHeight: [`${from}px`, closing ? FOLDED_HEIGHT : `${end}px`],
-      marginBlockEnd: [margin, closing ? "-1lh" : "0px"],
-      overflow: ["clip", "clip"],
-    },
+    [
+      { maxHeight: `${from}px`, ...edge(covered) },
+      {
+        maxHeight: closing ? FOLDED_HEIGHT : `${end}px`,
+        ...edge(closing ? 1 : 0),
+      },
+    ],
     timing,
   );
 }

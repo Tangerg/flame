@@ -196,7 +196,7 @@ function TabsList({
             className={slots?.scroller()}
             orientation={orientation}
             data-scroll-shadow-mode="controlled"
-            size={36}
+            size={40}
           >
             <div {...listProps} />
           </ScrollShadow>

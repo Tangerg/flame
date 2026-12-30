@@ -140,7 +140,7 @@ export function DraftActions({
           aria-describedby={stop ? undefined : send.descriptionId}
           aria-haspopup={dialog ? "dialog" : undefined}
           onClick={action.onClick}
-          variant={follow ? "ghost" : stop?.isAside ? "tertiary" : "primary"}
+          variant={follow || stop?.isAside ? "tertiary" : "primary"}
           isIconOnly
           size="md"
           {...stylex.props(corner.pill)}

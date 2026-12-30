@@ -82,6 +82,16 @@ export function remarkFenceNotes() {
   };
 }
 
+/** The file a fence names, as in `title="totals.ts"`, says more than its language. */
+export function fenceCaption(language = "", note = "") {
+  const named = /\b(?:title|file(?:name)?)=(?:"([^"]+)"|'([^']+)'|(\S+))/.exec(
+    note,
+  );
+  return named
+    ? (named[1] ?? named[2] ?? named[3])
+    : `${language} ${note}`.trim();
+}
+
 /** A block of HTML that is read as text keeps its lines. */
 export function remarkLiteralHtml() {
   return (tree: Root): void => {

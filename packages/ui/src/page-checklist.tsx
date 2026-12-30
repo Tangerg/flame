@@ -1,3 +1,4 @@
+import * as stylex from "@stylexjs/stylex";
 import { useRef } from "react";
 import { Button } from "./button";
 import { Checkbox } from "./checkbox";
@@ -7,6 +8,11 @@ import { PageOverview } from "./page-overview";
 import { PageStepper } from "./page-stepper";
 import { Toolbar } from "./panel";
 import { RecordBody } from "./records";
+import { space } from "./tokens.stylex";
+
+const styles = stylex.create({
+  include: { marginInlineStart: { default: space.s3, ":first-child": 0 } },
+});
 
 export interface PageChecklistOptions {
   page: number;
@@ -121,6 +127,7 @@ export function PageChecklist({
         checked={checked}
         disabled={!checked && !canAdd}
         onCheckedChange={setChecked}
+        {...stylex.props(styles.include)}
       >
         {labels.include(page, reviewed.has(page))}
       </Checkbox>

@@ -25,12 +25,14 @@ import {
   ReviewNoteEditor,
   useReviewView,
 } from "@flame/ui";
+import { space } from "@flame/ui/tokens.stylex";
 import { foundationMessages } from "./foundationMessages";
 import { foundationViews as views } from "./foundationVariants";
 import type { LabExampleProps, LabLocale } from "./story";
 
 const styles = stylex.create({
   reader: { display: "flex", flexDirection: "column", height: "min(22rem, 85dvh)", minWidth: 0 },
+  bar: { paddingInline: space.s4 },
 });
 
 const source = [
@@ -414,26 +416,28 @@ export function ReviewControlsExample({ locale, variant, observe }: LabExamplePr
   }, [view.split, collapsed, observe]);
   return (
     <div {...stylex.props(styles.reader)}>
-      <Toolbar
-        label={copy.changedFiles}
-        actions={
-          <ReviewControls
-            view={view}
-            files={files}
-            labels={{
-              jump: jumpLabels(locale),
-              split: copy.sideBySide,
-              more: copy.more,
-              find: copy.findText,
-              wrap: copy.wrapLines,
-              fold: copy.foldAll,
-              unfold: copy.unfoldAll,
-            }}
-          />
-        }
-      >
-        {copy.changedFiles}
-      </Toolbar>
+      <div {...stylex.props(styles.bar)}>
+        <Toolbar
+          label={copy.changedFiles}
+          actions={
+            <ReviewControls
+              view={view}
+              files={files}
+              labels={{
+                jump: jumpLabels(locale),
+                split: copy.sideBySide,
+                more: copy.more,
+                find: copy.findText,
+                wrap: copy.wrapLines,
+                fold: copy.foldAll,
+                unfold: copy.unfoldAll,
+              }}
+            />
+          }
+        >
+          {copy.changedFiles}
+        </Toolbar>
+      </div>
       <ReviewBody view={view} label={copy.changedFiles} files={files} />
     </div>
   );

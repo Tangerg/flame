@@ -3,18 +3,13 @@ import { clsx } from "clsx";
 import { Fragment, useRef, type Ref } from "react";
 import { splitPath } from "./file-name";
 import { useSharedRef } from "./shared-ref";
-import { color, font, type, weight } from "./tokens.stylex";
+import { color } from "./tokens.stylex";
 import { Tooltip, useClampedText } from "./tooltip";
 import { vocab } from "./vocabulary";
 
 const styles = stylex.create({
   root: { display: "flex", minWidth: 0, alignItems: "baseline" },
   wrapped: { minWidth: 0, whiteSpace: "pre-wrap", overflowWrap: "anywhere" },
-  code: {
-    fontFamily: font.mono,
-    fontVariantLigatures: "none",
-    fontWeight: weight.regular,
-  },
   muted: { color: `var(--path-folder, ${color.muted})` },
   folder: {
     minWidth: "min(1em, 20%)",
@@ -40,7 +35,7 @@ export function useClippedPath(path: string | undefined) {
 
 export interface FilePathProps {
   path: string;
-  variant?: "compact" | "inspect" | "wrap" | "code";
+  variant?: "compact" | "inspect" | "wrap";
   ref?: Ref<HTMLSpanElement>;
   className?: string;
 }
@@ -54,19 +49,13 @@ export function pathText(path: string) {
   ));
 }
 
-function WrappedPath({ path, variant, ref, className }: FilePathProps) {
+function WrappedPath({ path, ref, className }: FilePathProps) {
   const cut = path.lastIndexOf("/") + 1;
   return (
     <span
       ref={ref}
       dir="ltr"
-      className={clsx(
-        stylex.props(
-          styles.wrapped,
-          variant === "code" && [type.uiSm, styles.code, styles.muted],
-        ).className,
-        className,
-      )}
+      className={clsx(stylex.props(styles.wrapped).className, className)}
     >
       {cut > 0 && (
         <span {...stylex.props(styles.muted)}>
@@ -129,7 +118,7 @@ function InspectablePath({ path, ref, className }: FilePathProps) {
 
 export function FilePath(props: FilePathProps) {
   const { path, variant, ref } = props;
-  if (variant === "wrap" || variant === "code") {
+  if (variant === "wrap") {
     return <WrappedPath {...props} />;
   }
   const className = clsx(stylex.props(styles.root).className, props.className);

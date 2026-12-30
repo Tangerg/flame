@@ -50,7 +50,8 @@ const styles = stylex.create({
   },
   scrollerHorizontal: {
     "@layer components": {
-      scrollPaddingInline: "1.5rem",
+      "--scroll-shadow-clear": "1.25rem",
+      scrollPaddingInline: "2.5rem",
     },
   },
   scrollerVertical: {
@@ -194,8 +195,10 @@ const styles = stylex.create({
       borderRadius: 0,
     },
   },
+  // It holds the sliding indicator, which passes behind the names of the others.
   active: {
     "@layer components": {
+      zIndex: 0,
       color: "var(--segment-foreground)",
     },
   },
