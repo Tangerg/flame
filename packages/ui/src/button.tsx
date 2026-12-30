@@ -75,6 +75,7 @@ export function Button({
             },
             {
               disabled: state.disabled,
+              focusableWhenDisabled: props.focusableWhenDisabled,
               pending: isPending,
               pressed:
                 !state.disabled &&

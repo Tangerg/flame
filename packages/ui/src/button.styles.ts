@@ -224,6 +224,13 @@ const styles = stylex.create({
         "transform 250ms var(--ease-smooth), background-color 150ms 150ms var(--ease-out), color 150ms 150ms var(--ease-out), opacity 150ms 150ms var(--ease-out)",
     },
   },
+  // It still answers the pointer with its hint.
+  offInReach: {
+    "@layer components": {
+      "--button-bg-hover": "var(--button-bg)",
+      pointerEvents: "auto",
+    },
+  },
   pendingLabel: {
     "@layer components": { opacity: 0 },
   },
@@ -253,11 +260,13 @@ export function buttonClassName(
   { fullWidth, isIconOnly, size = "md", variant = "primary" }: ButtonVariants,
   {
     disabled,
+    focusableWhenDisabled,
     pending,
     pressed,
     orientation,
   }: {
     disabled?: boolean;
+    focusableWhenDisabled?: boolean;
     pending?: boolean;
     pressed?: boolean;
     orientation?: "horizontal" | "vertical";
@@ -295,6 +304,7 @@ export function buttonClassName(
       styles.joinedOutlineVertical,
     controlStyles.reduceTransition,
     isOff && controlStyles.disabled,
+    isOff && focusableWhenDisabled && styles.offInReach,
     pending && controlStyles.inert,
   ).className;
 }
