@@ -123,17 +123,9 @@ func TestInteractiveFoldedPasteKeepsOneEditAndSendsOriginalText(t *testing.T) {
 	writeTerminalInput(t, s, "earlier note\x03")
 	waitForVisibleTerminalText(t, s, "draft cleared", "Ask flame")
 	writeTerminalInput(t, s, "before !\x1b[D"+paste)
-	waitForVisibleTerminalText(t, s, "before", "Pasted 7 lines", "right expand")
-	// During a terminal write, a click must hit the same target in both
-	// frames. The stash prompt leaves the folded edit in place.
-	writeTerminalInput(t, s, "\x1b[27u")
-	screen := waitForVisibleTerminalText(t, s, "press Esc again to stash", "before", "Pasted 7 lines", "right expand")
+	screen := waitForVisibleTerminalText(t, s, "before", "Pasted 7 lines", "right expand")
 	clickTerminalLabel(t, s, screen, "Pasted 7 lines")
-	waitForVisibleTerminalText(t, s, "第四行", "last!")
-	// The editor now spans more rows. Aim the wheel at a row shared
-	// by both expanded frames, even if the selection is still painting.
-	writeTerminalInput(t, s, "\x1b[1;2D")
-	expanded := waitForVisibleTerminalText(t, s, "第四行", "last!", "esc deselect")
+	expanded := waitForVisibleTerminalText(t, s, "第四行", "last!")
 	x, y := terminalLabelCell(t, expanded, "█│")
 	writeTerminalInput(t, s, fmt.Sprintf("\x1b[<64;%d;%dM", x, y))
 	waitForVisibleTerminalText(t, s, "before 标题", "第四行")
@@ -327,8 +319,6 @@ func TestInteractiveRepeatCannotConfirmQuitOrCancelRun(t *testing.T) {
 	quitInteractiveSession(t, session)
 }
 
-// A mouse press during a redraw must be valid in both frames. Copy the
-// selection by key to verify the text and observe the writer past that frame.
 func requireDraftSelection(t *testing.T, session *ptytest.Session, want string) {
 	t.Helper()
 	writeTerminalInput(t, session, "\x1bc")
@@ -339,16 +329,16 @@ func TestInteractiveSelectionEditsCannotSendTheDraft(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 24}, nil)
 	waitForVisibleTerminalText(t, session, "Ask flame")
-	writeTerminalInput(t, session, "keep old\x1b[1;2D")
+	writeTerminalInput(t, session, "keep old\x1b[1;4D")
 	selection := waitForVisibleTerminalText(t, session, "enter replace with newline", "alt+c copy", "esc deselect")
-	requireDraftSelection(t, session, "d")
-	writeTerminalInput(t, session, "\x1b[1;4D")
 	clickTerminalLabel(t, session, selection, "alt+c copy")
 	waitForTerminalCopy(t, session, "old")
 	clickTerminalLabel(t, session, selection, "esc deselect")
 	waitForVisibleTerminalText(t, session, "keep old", "enter send")
-	writeTerminalInput(t, session, "\x1b[F\x1b[1;4D")
+	writeTerminalInput(t, session, "\x1b[F\x1b[1;2D")
 	waitForVisibleTerminalText(t, session, "enter replace with newline", "esc deselect")
+	requireDraftSelection(t, session, "d")
+	writeTerminalInput(t, session, "\x1b[1;4D")
 	writeTerminalInput(t, session, "\r新行")
 	waitForVisibleTerminalText(t, session, "keep", "新行", "enter send")
 	writeTerminalInput(t, session, "\x1b[97;9u")
@@ -434,7 +424,7 @@ func TestInteractiveExpandedPasteRetainsReadingPositionAcrossReflow(t *testing.T
 	waitForVisibleTerminalText(t, s, "Ask flame")
 	line := strings.Repeat("核对", 23)
 	batch := strings.Repeat("步骤 "+line+"\n", 8)
-	const ending = "不要改写"
+	const ending = "不要改写稿尾"
 	draft := batch + "南桥 " + line + "\n" + batch + "\t\t" + ending
 	writeTerminalInput(t, s, "\x1b[200~"+draft+"\x1b[201~")
 	waitForVisibleTerminalText(t, s, "Pasted 18 lines", "不要", "right expand")
@@ -443,10 +433,8 @@ func TestInteractiveExpandedPasteRetainsReadingPositionAcrossReflow(t *testing.T
 	}
 	waitForVisibleTerminalText(t, s, "Pasted 18 lines", "步骤", ending, "right expand", "ctrl+_ undo paste")
 	writeTerminalInput(t, s, "\x1b[C")
-	waitForVisibleTerminalText(t, s, ending, "enter send", "ctrl+x shortcuts")
-	writeTerminalInput(t, s, "稿尾")
-	expanded := waitForVisibleTerminalText(t, s, ending+"稿尾")
-	x, y := terminalLabelCell(t, expanded, "稿尾")
+	expanded := waitForVisibleTerminalText(t, s, ending, "enter send", "ctrl+x shortcuts")
+	x, y := terminalLabelCell(t, expanded, ending)
 	writeTerminalInput(t, s, strings.Repeat(fmt.Sprintf("\x1b[<64;%d;%dM", x, y), 4))
 	waitForVisibleTerminalText(t, s, "南桥 "+line)
 	if err := s.Resize(ptytest.Size{Cols: 96, Rows: 24}); err != nil {
@@ -1138,38 +1126,27 @@ func TestInteractiveCompactDraftKeepsModeAndFileActions(t *testing.T) {
 	waitForVisibleTerminalText(t, s, "Ask flame", "/ commands", "@ files", "Balanced")
 	writeTerminalInput(t, s, "/attach log.txt\r")
 	waitForVisibleTerminalText(t, s, "@log.txt", "1 attachment", "Balanced")
-	// After each layout change, keep typing before aiming at the new footer.
-	writeTerminalInput(t, s, "Check")
-	waitForVisibleTerminalText(t, s, "Check", "Balanced", "enter send")
-	writeTerminalInput(t, s, "!\x1b[D")
-	draft := waitForVisibleTerminalText(t, s, "Check!", "Balanced", "enter send")
+	writeTerminalInput(t, s, "Check the log!\x1b[D")
+	draft := waitForVisibleTerminalText(t, s, "Check the log!", "Balanced", "enter send")
 	clickTerminalLabel(t, s, draft, "Balanced")
 	waitForVisibleTerminalText(t, s, "Approval mode", "● Balanced")
 	writeTerminalInput(t, s, "\x1b[27u\x1bOQ")
-	waitForVisibleTerminalText(t, s, "Check!", "1 file", "Balanced", "shift+enter send")
-	writeTerminalInput(t, s, " the")
-	draft = waitForVisibleTerminalText(t, s, "Check the!", "1 file", "Balanced", "shift+enter send")
+	draft = waitForVisibleTerminalText(t, s, "Check the log!", "1 file", "Balanced", "shift+enter send")
 	clickTerminalLabel(t, s, draft, "1 file")
 	waitForVisibleTerminalText(t, s, "Attachments", "log.txt", "enter detach")
 	writeTerminalInput(t, s, "\x1b[27u")
-	waitForVisibleTerminalText(t, s, "Check the!", "Multiline", "shift+enter send")
-	writeTerminalInput(t, s, " log")
 	draft = waitForVisibleTerminalText(t, s, "Check the log!", "Multiline", "shift+enter send")
 	clickTerminalLabel(t, s, draft, "Multiline")
 	waitForVisibleTerminalText(t, s, "1 attachment", "enter send")
 	if err := s.Resize(ptytest.Size{Cols: 46, Rows: 12}); err != nil {
 		t.Fatal(err)
 	}
-	waitForVisibleTerminalText(t, s, "Check the log!", "deepseek-flash")
-	// Select the suffix in the resized editor. A pointer arriving during
-	// the resize write cannot safely be aimed at either layout.
-	writeTerminalInput(t, s, "\x1b[1;2C")
-	draft = waitForVisibleTerminalText(t, s, "Check the log!", "esc deselect", "deepseek-flash")
+	draft = waitForVisibleTerminalText(t, s, "Check the log!", "deepseek-flash")
 	clickTerminalLabel(t, s, draft, "deepseek-flash")
 	waitForVisibleTerminalText(t, s, "search models", "deepseek/deepseek-flash")
 	writeTerminalInput(t, s, "deepseek/deepseek-flash")
 	waitForVisibleTerminalText(t, s, "❯ deepseek/deepseek-flash", "enter choose")
-	writeTerminalInput(t, s, "\x1b[27u again!")
+	writeTerminalInput(t, s, "\x1b[27u again")
 	waitForVisibleTerminalText(t, s, "@log.txt Check the log again!", "enter send")
 	view := submitPTYTurn(t, s, observePTYRuntime(t, hosted.remote), 1)
 	requireStoredAttachments(t, hosted.remote, view.Info.ID, "LOG_DATA")

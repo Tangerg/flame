@@ -16,8 +16,8 @@ github.com/Tangerg/oolong/extensions/markdown v0.36.3 h1:CnKbhpxJD4WS6mCE9+w8Id0
 github.com/Tangerg/oolong/extensions/markdown v0.36.3/go.mod h1:FypYA/h526fW9g5M+d1Ie7qF+dRFWD6YuPpmqjNtYO4=
 github.com/Tangerg/oolong/extensions/mermaid v0.30.4 h1:wZIWXhtCdtCTFpMNKxFZJmYPv5JRNvdFGdIgUqNJUiI=
 github.com/Tangerg/oolong/extensions/mermaid v0.30.4/go.mod h1:bd1pAbQeJqtHDmq6H9mQdZgKRjmM5fzwrE4+8U0KOKk=
-github.com/Tangerg/oolong/ui v0.48.0 h1:1nI+a1ypwNmDfQdF+sitmcXR98Y+rZ+ys6xRfOqgv24=
-github.com/Tangerg/oolong/ui v0.48.0/go.mod h1:xSe0cMzFl2Pf3OrnZxSJf1WusKBL6j9SNs2fNERhsUg=
+github.com/Tangerg/oolong/ui v0.48.1-0.20261230030906-3bcd4c035b35 h1:ccAlgGRPqnD6jbM8JwCKiaRMbVG0c8Oolp8P1Egz0Mg=
+github.com/Tangerg/oolong/ui v0.48.1-0.20261230030906-3bcd4c035b35/go.mod h1:xSe0cMzFl2Pf3OrnZxSJf1WusKBL6j9SNs2fNERhsUg=
 github.com/Tangerg/scope/core v0.88.0 h1:wDofOkeTfQ4zSR+xrwgn0nUYVLzkMKqtxCJg6+TLeJM=
 github.com/Tangerg/scope/core v0.88.0/go.mod h1:1zw4lbc4i9Y+xV76Z7VoIfsKzU87GyOJ2CtCVhvTCu0=
 github.com/Tangerg/scope/httpguard v0.88.0 h1:sIVU6faJf2TyM8I8mPUuYc6NAfbMYzeXCx2KlSdUtZY=
