@@ -58,7 +58,7 @@ import {
 import { recordedImageTransport } from "./scenarios/genuiImages";
 import { reportInteraction } from "./scenarios/genuiInteraction";
 import { createLabEnvironment } from "./environment";
-import { failureSelection, FIXTURE_DEFAULT_LOCALE } from "./selection";
+import { FIXTURE_DEFAULT_LOCALE, readAppearance } from "./address";
 import { PierreCode } from "@/lib/highlight/PierreCode";
 import "@flame/ui/styles.css";
 import "@/styles/globals.css";
@@ -212,7 +212,7 @@ const blockId = "original-block";
 const interaction = reportInteraction(blockId, query.get("receipt"), lifetime.signal);
 const identity = Object.freeze({});
 const appearance = {
-  ...failureSelection(query, "fixture"),
+  ...readAppearance(query),
   locale: query.get("locale") ?? FIXTURE_DEFAULT_LOCALE,
 };
 const environment = await createLabEnvironment(appearance);

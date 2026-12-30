@@ -36,7 +36,6 @@ export default defineConfig({
     rolldownOptions: {
       input: [
         "lab/index.html",
-        "lab/preview.html",
         "lab/fixture.html",
         "lab/a2ui.html",
         "lab/native-reading.html",

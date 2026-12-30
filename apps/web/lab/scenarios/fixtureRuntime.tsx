@@ -29,7 +29,7 @@ import { isVisualMemoryState } from "./memoryArchive";
 import { definePlugin } from "@/extensions/definePlugin";
 import { createRoot } from "react-dom/client";
 import { type ReactNode } from "react";
-import { FIXTURE_DEFAULT_LOCALE, fixtureColors, fixtureTheme } from "../selection";
+import { FIXTURE_DEFAULT_LOCALE, fixtureColors, fixtureTheme } from "../address";
 import { ApplicationSurface } from "@/app/ApplicationSurface";
 import "@flame/ui/styles.css";
 import { LOCALE } from "@/features/i18n/public/extensionPoints";
@@ -37,7 +37,6 @@ import { lookupExtensionByKey } from "@/extensions/selectors/extensions";
 import { selectLocale } from "@/features/i18n/application/localeSelection";
 import { uiTypeLadderCssVariables } from "@/features/theme/kit/typeLadder";
 import { APP_LAYOUTS, STREAM_REVEALS, UI_DENSITY_MODES } from "@/features/theme/kit/appearance";
-import { VisualFoundationFixture } from "./VisualFoundationFixture";
 import {
   RUNTIME_AGENT_SESSION_SNAPSHOTS,
   type RuntimeAgentSessionSnapshot,
@@ -45,9 +44,9 @@ import {
   delegatedApprovalSnapshot,
 } from "./agentSessionSnapshots";
 import {
-  VISUAL_WORK_INDEX_STATES,
   isVisualFinderTrouble,
   isVisualShellOverlay,
+  isVisualWorkIndexState,
   type VisualShellOverlay,
   type VisualWorkIndexState,
 } from "./shellFixtureStates";
@@ -101,18 +100,16 @@ function fixtureSelection(query: URLSearchParams) {
   const requestedFixture = query.get("fixture");
 
   const fixture =
-    ["agent", "workspace", "shell", "computer", "composition", "atoms"].find(
+    ["agent", "workspace", "shell", "computer", "composition"].find(
       (kind) => kind === requestedFixture,
-    ) ?? "foundation";
+    ) ?? "agent";
 
   const requestedState = query.get("state");
 
   const state = isVisualAgentState(requestedState) ? requestedState : "running";
 
-  const workIndexState: VisualWorkIndexState = VISUAL_WORK_INDEX_STATES.includes(
-    requestedState as VisualWorkIndexState,
-  )
-    ? (requestedState as VisualWorkIndexState)
+  const workIndexState: VisualWorkIndexState = isVisualWorkIndexState(requestedState)
+    ? requestedState
     : "populated";
 
   const workspaceState: VisualWorkspaceState = isVisualWorkspaceState(requestedState)
@@ -439,36 +436,22 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
         currentRuntimeClient = composition.client;
         return composition.node;
       }
-      if (fixture === "computer") {
-        const { createComputerConsoleFixture } = await import("./computerConsoleFixture");
-        const computer = await createComputerConsoleFixture(requestedState);
-        currentRuntimeClient = computer.client;
-        await loadPluginsForTest(
-          definePlugin({
-            name: "flame.visual.computer",
-            setup(ctx) {
-              ctx.lifetime.defer(computer.close);
-            },
-          }),
-        );
-        return computer.node;
-      }
-      if (fixture === "atoms") {
-        const { VisualAtomsFixture } = await import("./VisualAtomsFixture");
-        return <VisualAtomsFixture state={requestedState} />;
-      }
-      return <VisualFoundationFixture sidebarOpen={sidebarOpen} />;
+      const { createComputerConsoleFixture } = await import("./computerConsoleFixture");
+      const computer = await createComputerConsoleFixture(requestedState);
+      currentRuntimeClient = computer.client;
+      await loadPluginsForTest(
+        definePlugin({
+          name: "flame.visual.computer",
+          setup(ctx) {
+            ctx.lifetime.defer(computer.close);
+          },
+        }),
+      );
+      return computer.node;
     }
 
     async function fixtureNode(): Promise<ReactNode> {
-      if (
-        fixture === "foundation" ||
-        fixture === "atoms" ||
-        fixture === "computer" ||
-        fixture === "composition"
-      ) {
-        return standaloneFixtureNode();
-      }
+      if (fixture === "computer" || fixture === "composition") return standaloneFixtureNode();
       if (fixture === "workspace") {
         const [
           { VisualWorkspaceFixture },
@@ -536,7 +519,7 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
           query.has("long-session-action"),
           isVisualFinderTrouble(finderTrouble) ? finderTrouble : null,
         );
-        return <VisualShellFixture state={workIndexState} />;
+        return <VisualShellFixture />;
       }
       const [{ VisualAgentStateFixture }, { installVisualAgentFixture }, { VisualShellSessions }] =
         await Promise.all([

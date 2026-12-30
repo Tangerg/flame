@@ -4,7 +4,7 @@ import { useLayoutEffect, useRef } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { type as typeStep } from "@flame/ui/tokens.stylex";
 import { useLocale } from "@/lib/i18n";
-import { LAB_INSTANCE_QUERY, scenarioSearch, SCENARIO_REQUEST } from "../selection";
+import { scenarioSearch, SCENE_REQUEST } from "../address";
 import { localize } from "../story";
 import { VISUAL_AGENT_SCENARIOS, type VisualAgentState } from "./agentFixtureStates";
 import { VISUAL_WORKSPACE_SCENARIOS, type VisualWorkspaceState } from "./workspaceFixtureStates";
@@ -29,7 +29,6 @@ export function ScenarioList({ fixture, state }: Scenario) {
       ? { en: "Agent states", "zh-CN": "智能体状态" }
       : { en: "Workspace states", "zh-CN": "工作区状态" };
   const query = new URLSearchParams(window.location.search);
-  const instanceId = query.get(LAB_INSTANCE_QUERY);
   const search = scenarioSearch(query, fixture);
   const listRef = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
@@ -67,7 +66,6 @@ export function ScenarioList({ fixture, state }: Scenario) {
           render={<a role="link" href={`?${search}&state=${id}`} />}
           onClick={(event) => {
             if (
-              !instanceId ||
               window.parent === window ||
               event.button !== 0 ||
               event.metaKey ||
@@ -79,7 +77,7 @@ export function ScenarioList({ fixture, state }: Scenario) {
             }
             event.preventDefault();
             window.parent.postMessage(
-              { type: SCENARIO_REQUEST, instanceId, fixture, state: id },
+              { type: SCENE_REQUEST, fixture, state: id },
               window.location.origin,
             );
           }}

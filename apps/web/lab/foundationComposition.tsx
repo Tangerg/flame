@@ -35,7 +35,11 @@ import type { LabExampleProps } from "./story";
 export function PanelExample({ variant, locale, observe }: LabExampleProps) {
   const copy = foundationMessages[locale];
   const [search, setSearch] = useState("");
-  const examples = [copy.trace, copy.metrics, copy.logs].filter((title) =>
+  const notes = [
+    { title: copy.bankBirds, text: copy.birdsNote, draft: true },
+    { title: copy.bankPier, text: copy.pierNote },
+    { title: copy.bankFerry, text: copy.ferryNote },
+  ].filter(({ title }) =>
     title.toLocaleLowerCase(locale).includes(search.toLocaleLowerCase(locale)),
   );
   const change = (next: string) => {
@@ -60,14 +64,14 @@ export function PanelExample({ variant, locale, observe }: LabExampleProps) {
       }
     >
       <RecordGroup variant="list">
-        {examples.map((title) => (
+        {notes.map(({ title, text, draft }) => (
           <ListRow key={title}>
-            <RecordHeading title={title} status={<Chip color="default">{copy.local}</Chip>} />
-            <Metadata>{copy.recordDescription}</Metadata>
+            <RecordHeading title={title} status={draft && <Chip>{copy.local}</Chip>} />
+            <Metadata>{text}</Metadata>
           </ListRow>
         ))}
       </RecordGroup>
-      {!examples.length && <p role="status">{copy.noMatches}</p>}
+      {!notes.length && <p role="status">{copy.noMatches}</p>}
     </Panel>
   );
   return (
@@ -104,7 +108,7 @@ export function FormExample({ variant, locale, observe }: LabExampleProps) {
         observe(nameValid ? "submit.length" : "validation", nameValid ? name.length : "name");
       }}
     >
-      <FormSection title={copy.formTitle} description={copy.formDescription}>
+      <FormSection title={copy.formTitle}>
         <FormRow>
           <FormField
             label={copy.name}
@@ -271,11 +275,16 @@ export function RevisionChoiceExample({ variant, locale, observe }: LabExamplePr
 export function RecordsExample({ variant, locale, observe }: LabExampleProps) {
   const copy = foundationMessages[locale];
   const [selected, setSelected] = useState<number | null>(null);
-  const titles = [copy.trace, copy.metrics, copy.logs];
+  const notes = [
+    { title: copy.bankBirds, text: copy.birdsNote, ready: true },
+    { title: copy.bankPier, text: copy.pierNote },
+    { title: copy.bankFerry, text: copy.ferryNote },
+  ];
+  const opened = selected === null ? undefined : notes[selected];
   return (
     <div {...stylex.props(styles.stack)}>
       <RecordGroup variant={variant === views.cards.id ? "cards" : "list"}>
-        {titles.map((title, index) => (
+        {notes.map(({ title, text, ready }, index) => (
           <ListRow key={index} variant={variant === views.cards.id ? "card" : "row"}>
             <RecordEntry
               aria-current={selected === index ? "true" : undefined}
@@ -284,15 +293,15 @@ export function RecordsExample({ variant, locale, observe }: LabExampleProps) {
                 observe("select", index);
               }}
               title={title}
-              description={copy.recordDescription}
-              status={<Chip color="success">{copy.ready}</Chip>}
+              description={text}
+              status={ready && <Chip color="success">{copy.ready}</Chip>}
             />
           </ListRow>
         ))}
       </RecordGroup>
-      {selected !== null && (
+      {opened && (
         <section aria-label={copy.recordOpened}>
-          <RecordHeading title={titles[selected]} description={copy.recordDescription} />
+          <RecordHeading title={opened.title} description={opened.text} />
           <Facts
             values={[
               [copy.owner, copy.ownerValue],

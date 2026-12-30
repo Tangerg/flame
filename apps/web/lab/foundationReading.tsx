@@ -484,7 +484,7 @@ export function ImageGridExample({ variant, locale, observe }: LabExampleProps) 
 export function ImageGalleryExample({ variant, locale, observe }: LabExampleProps) {
   const copy = foundationMessages[locale];
   const labels = imageLabels(createTranslator({}, locale));
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(false);
   const [index, setIndex] = useState(0);
   const [refused, setRefused] = useState(false);
   const images = sampleImages(locale);

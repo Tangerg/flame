@@ -249,7 +249,7 @@ export function SuggestionPopupExample({ locale, variant, observe }: LabExampleP
   const [owner, setOwner] = useState<HTMLElement | null>(null);
   const [query, setQuery] = useState(variant === views.noMatches.id ? "notes.pdf" : "");
   const [failed, setFailed] = useState(variant === views.retry.id);
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState(0);
   const options = (
     failed ? [] : paths.filter((path) => path.toLowerCase().includes(query.toLowerCase()))
@@ -267,7 +267,6 @@ export function SuggestionPopupExample({ locale, variant, observe }: LabExampleP
     <div {...stylex.props(styles.suggestion)}>
       <Input
         ref={setOwner}
-        autoFocus
         fullWidth
         role="combobox"
         aria-autocomplete="list"

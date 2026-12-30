@@ -2,24 +2,24 @@ export const VISUAL_DOCK_WIDTH_RATIO = 0.5;
 
 export const VISUAL_REVIEW_DOCK_WIDTH_RATIO = 0.36;
 
-export const VISUAL_SETTINGS_PANES = [
-  "appearance",
-  "notifications",
-  "brand",
-  "providers",
-  "approvals",
-  "mcp-servers",
-  "tools",
-  "hooks",
-  "plugins",
-  "connection",
-  "shortcuts",
+export const VISUAL_SETTINGS_SCENARIOS = [
+  { id: "appearance", title: { en: "Appearance", "zh-CN": "外观" } },
+  { id: "notifications", title: { en: "Notifications", "zh-CN": "通知" } },
+  { id: "brand", title: { en: "Brand", "zh-CN": "品牌" } },
+  { id: "providers", title: { en: "Models", "zh-CN": "模型" } },
+  { id: "approvals", title: { en: "Approvals", "zh-CN": "审批" } },
+  { id: "mcp-servers", title: { en: "MCP servers", "zh-CN": "MCP 服务器" } },
+  { id: "tools", title: { en: "Tools", "zh-CN": "工具" } },
+  { id: "hooks", title: { en: "Hooks", "zh-CN": "钩子" } },
+  { id: "plugins", title: { en: "Plugins", "zh-CN": "插件" } },
+  { id: "connection", title: { en: "Connection", "zh-CN": "连接" } },
+  { id: "shortcuts", title: { en: "Keyboard shortcuts", "zh-CN": "键盘快捷键" } },
 ] as const;
 
-export type VisualSettingsPane = (typeof VISUAL_SETTINGS_PANES)[number];
+export type VisualSettingsPane = (typeof VISUAL_SETTINGS_SCENARIOS)[number]["id"];
 
 export function isVisualSettingsPane(value: string | null): value is VisualSettingsPane {
-  return VISUAL_SETTINGS_PANES.includes(value as VisualSettingsPane);
+  return VISUAL_SETTINGS_SCENARIOS.some(({ id }) => id === value);
 }
 
 export const VISUAL_DIRECTORY_PATH = "apps";

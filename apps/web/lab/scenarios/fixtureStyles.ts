@@ -1,8 +1,8 @@
 import * as stylex from "@stylexjs/stylex";
-import { color, corner, leading, radius, space, surface, weight } from "@flame/ui/tokens.stylex";
+import { color, leading, space, weight } from "@flame/ui/tokens.stylex";
+
 export const fx = stylex.create({
   pane: { display: "flex", minHeight: 0, flex: 1, flexDirection: "column" },
-  paneRow: { display: "flex", minHeight: 0, flex: 1 },
   scroller: {
     display: "flex",
     minHeight: 0,
@@ -13,13 +13,7 @@ export const fx = stylex.create({
     paddingInline: space.s2,
     paddingTop: space.s2,
   },
-  listPad: { paddingInline: space.s2, paddingTop: space.s2 },
-  column: { display: "flex", flexDirection: "column" },
-  columnTight: { display: "flex", flexDirection: "column", gap: space.s0_5 },
-  line: { display: "flex", alignItems: "center" },
   contents: { display: "contents" },
-  fill: { flex: 1 },
-
   listHead: {
     paddingInline: space.s2,
     paddingBottom: space.s1,
@@ -33,121 +27,5 @@ export const fx = stylex.create({
     color: color.foregroundFaint,
   },
   footGap: { minHeight: space.s4 },
-
   ink: { color: color.foreground },
-  soft: { color: color.foregroundSoft },
-  muted: { color: color.muted },
-  faint: { color: color.foregroundFaint },
-  medium: { fontWeight: weight.medium },
-  semibold: { fontWeight: weight.semibold },
-  mono: { fontFamily: "var(--font-mono)", letterSpacing: 0 },
-  figures: { fontVariantNumeric: "tabular-nums" },
-  truncate: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
-  relaxed: { lineHeight: leading.relaxed },
-
-  specimenLabel: {
-    paddingInline: space.s2,
-    paddingBottom: space.s1,
-    fontWeight: weight.medium,
-    letterSpacing: "0.025em",
-    textTransform: "uppercase",
-    color: color.foregroundFaint,
-  },
-  specimenLabelFlush: {
-    fontWeight: weight.medium,
-    letterSpacing: "0.025em",
-    textTransform: "uppercase",
-    color: color.foregroundFaint,
-  },
-  card: {
-    borderRadius: radius.lg,
-    borderWidth: "1px",
-    borderStyle: "solid",
-    borderColor: surface.border,
-    backgroundColor: surface.surfaceSecondary,
-    padding: space.s4,
-  },
-  cardGrid: {
-    marginTop: space.s8,
-    display: "grid",
-    gridTemplateColumns: "repeat(2, 1fr)",
-    gap: space.s4,
-  },
-
-  measure: {
-    marginInline: "auto",
-    display: "flex",
-    width: "100%",
-    maxWidth: "var(--content-max)",
-    flex: 1,
-    flexDirection: "column",
-    paddingTop: space.s10,
-    paddingInline: {
-      default: "var(--reading-gutter)",
-      "@media (min-width: 640px)": "var(--reading-gutter-wide)",
-    },
-  },
-  heading: {
-    marginTop: space.s2,
-    fontWeight: weight.semibold,
-    lineHeight: leading.tight,
-    color: color.foreground,
-  },
-  headingLoose: {
-    marginTop: space.s4,
-    fontWeight: weight.semibold,
-    lineHeight: leading.tight,
-    color: color.foreground,
-  },
-  lede: {
-    marginTop: space.s3,
-    maxWidth: "62ch",
-    lineHeight: leading.relaxed,
-    color: color.foregroundSoft,
-  },
-  afterHeading: { marginTop: space.s2, lineHeight: leading.relaxed, color: color.muted },
-  row: { marginTop: space.s3, display: "flex", alignItems: "center", gap: space.s2 },
-  rowBaseline: {
-    marginTop: space.s3,
-    display: "flex",
-    alignItems: "flex-end",
-    gap: space.s3,
-    color: color.foreground,
-  },
-  captionRow: {
-    display: "flex",
-    alignItems: "center",
-    gap: space.s1,
-    paddingInline: space.s2,
-    paddingBottom: space.s2,
-  },
-
-  editorBox: {
-    minHeight: "4lh",
-    lineHeight: leading.relaxed,
-    color: color.foreground,
-  },
-  minRail: { minWidth: space.s2, flex: 1 },
-  minField: { minHeight: space.s8, flex: 1 },
-  hairline: { height: space.s4, flexShrink: 0 },
-
-  emptyBox: {
-    margin: "auto",
-    display: "flex",
-    maxWidth: "520px",
-    flexDirection: "column",
-    alignItems: "center",
-    paddingInline: space.s8,
-    textAlign: "center",
-  },
-  emptyGlyph: {
-    display: "grid",
-    height: space.s10,
-    width: space.s10,
-    placeItems: "center",
-    backgroundColor: surface.default,
-    color: color.muted,
-  },
 });
-
-export { corner };

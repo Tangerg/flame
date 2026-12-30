@@ -1,49 +1,57 @@
 export const businessMessages = {
-  groups: {
-    conversation: { "zh-CN": "会话与输入", en: "Conversation and input" },
-    scenarios: { "zh-CN": "完整业务场景", en: "Product scenarios" },
-  },
+  scenes: { "zh-CN": "产品场景", en: "Product scenes" },
   stories: {
     attachments: {
-      title: { "zh-CN": "输入区附件", en: "Composer attachments" },
+      title: { "zh-CN": "输入区附件", en: "ComposerAttachments" },
       summary: {
-        "zh-CN": "在窄输入区检查读取中、失败的图片与文件引用；移除后回到同一输入框。",
-        en: "Inspect reading and failed images and file references in a narrow composer; removal returns to the same input.",
+        "zh-CN": "图片读取中、读取失败和引用文件时的输入区。移除后回到同一个输入框。",
+        en: "Images being read, images that failed and file references. Removing one returns to the same input.",
       },
     },
     references: {
-      title: { "zh-CN": "引用阅读", en: "Reference reading" },
+      title: { "zh-CN": "引用来源", en: "MarkdownReferences" },
       summary: {
-        "zh-CN": "检查脚注、重复引用和返回原文的路径。",
-        en: "Inspect supporting notes, repeated references and return to the answer.",
+        "zh-CN": "从正文跳到来源说明，再回到刚才读的那一处。",
+        en: "Go from the text to its source and back to the same place.",
       },
     },
     agent: {
-      title: { "zh-CN": "Agent 场景", en: "Agent scenarios" },
+      title: { "zh-CN": "会话", en: "Sessions" },
       summary: {
-        "zh-CN": "复用已有协议快照与生产投影；内存 transport 不连接 Runtime。",
-        en: "Existing protocol snapshots and production projections over an in-memory transport; no live Runtime.",
+        "zh-CN": "会话在运行、等待、出错、停止和回看时的样子。",
+        en: "A session as it runs, waits, fails, stops and is read again.",
       },
     },
     workspace: {
-      title: { "zh-CN": "工作台场景", en: "Workspace scenarios" },
+      title: { "zh-CN": "右侧面板", en: "Right panel" },
       summary: {
-        "zh-CN": "复用真实 Dock 与安装组件，展示 Diff、Skills、Memory 等已有场景。",
-        en: "Reuse the real Dock and installed components for existing Diff, Skills, Memory and other scenes.",
+        "zh-CN": "文件改动、技能、记忆和其他插件在右侧面板里的样子。",
+        en: "File changes, skills, memory and other plugins in the right panel.",
       },
     },
     settings: {
-      title: { "zh-CN": "设置场景", en: "Settings scenarios" },
-      summary: {
-        "zh-CN": "真实设置组件使用离线数据；未建模的命令会明确拒绝。",
-        en: "Production settings consume offline data; unmodelled commands explicitly refuse execution.",
-      },
+      title: { "zh-CN": "设置", en: "Settings" },
+      summary: { "zh-CN": "设置里的每一页。", en: "Every page of the settings." },
     },
     shell: {
-      title: { "zh-CN": "工作索引场景", en: "Work index scenarios" },
+      title: { "zh-CN": "侧栏", en: "Sidebar" },
       summary: {
-        "zh-CN": "使用现有 Sidebar 投影检查已加载、空态、加载与失败。",
-        en: "Inspect populated, empty, loading and failed states through existing Sidebar projections.",
+        "zh-CN": "有会话、没有会话、加载中和加载失败时的侧栏。",
+        en: "The sidebar with sessions, without any, while loading and after a failure.",
+      },
+    },
+    computer: {
+      title: { "zh-CN": "计算机控制台", en: "Computer console" },
+      summary: {
+        "zh-CN": "查看并接管正在操作的桌面。",
+        en: "Watch a desktop being used, and take over.",
+      },
+    },
+    composition: {
+      title: { "zh-CN": "插件外框", en: "Plugin frames" },
+      summary: {
+        "zh-CN": "插件给界面加上一层或多层外框。",
+        en: "One or more frames that plugins add around the interface.",
       },
     },
   },
