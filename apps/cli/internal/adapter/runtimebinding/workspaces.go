@@ -246,7 +246,7 @@ func (c *Connection) Search(ctx context.Context, request workspace.SearchRequest
 	}
 	value, err := c.client.SearchFiles(ctx, protocol.SearchFilesRequest{
 		WorkspaceID: root.ID, Query: request.Query, In: protocol.SearchContent, Directory: path,
-		PageQuery: protocol.PageQuery{Limit: new(pagination.MaximumPageSize)},
+		PageQuery: protocol.PageQuery{Limit: &c.discovery.Limits.PageSize},
 	})
 	if err != nil {
 		return protocol.Search{}, classifyError(err)
@@ -346,12 +346,12 @@ func (c *Connection) Files(ctx context.Context, request workspace.FilesRequest) 
 		page, err := c.client.ListFiles(ctx, protocol.ListFilesRequest{
 			WorkspaceID: root.ID, Directory: path, Glob: request.Glob,
 			Recursive: request.Recursive, IncludeIgnored: request.IncludeIgnored,
-			PageQuery: protocol.PageQuery{Limit: new(pagination.MaximumPageSize), Cursor: pages.Cursor()},
+			PageQuery: protocol.PageQuery{Limit: &c.discovery.Limits.PageSize, Cursor: pages.Cursor()},
 		})
 		if err != nil {
 			return workspace.FileListing{}, classifyError(err)
 		}
-		if err := validateFilePage(page, pages.Cursor(), pagination.MaximumPageSize); err != nil {
+		if err := validateFilePage(page, pages.Cursor(), c.discovery.Limits.PageSize); err != nil {
 			return workspace.FileListing{}, err
 		}
 		result.Entries = append(result.Entries, page.Data...)

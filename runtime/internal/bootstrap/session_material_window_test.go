@@ -97,6 +97,7 @@ func TestSessionSnapshotReopensHistoryWithinAnItemWindow(t *testing.T) {
 	live := &sessionObservation{view: attached, changes: stream, cancel: cancel, rootID: newer.RunID}
 	release()
 	var openedOldestRun bool
+	var earlier []protocol.ItemPage
 	for before := attached.Items.NextCursor; before != ""; {
 		page, err := client.ListItems(t.Context(), protocol.ListItemsRequest{SessionKey: session.Key(), IncludeChildren: new(false),
 			Order: protocol.ItemOrderDesc, ItemReadWindow: window, PageQuery: protocol.PageQuery{Cursor: before},
@@ -116,14 +117,16 @@ func TestSessionSnapshotReopensHistoryWithinAnItemWindow(t *testing.T) {
 			}
 			seen[item.ID] = struct{}{}
 		}
+		earlier = append(earlier, *page)
 		before = page.NextCursor
 	}
 	if len(seen) != turns*2+1 || !openedOldestRun {
 		t.Fatalf("history continuation yielded %d Items with oldest Run %t, want %d Items through oldest Run", len(seen), openedOldestRun, turns*2+1)
 	}
 	awaitBoundary(t, original, "original live observation")
+	settled := awaitBoundary(t, live, "bounded snapshot observation")
 	var liveMessages int
-	for _, completed := range awaitBoundary(t, live, "bounded snapshot observation").Items.Data {
+	for _, completed := range settled.Items.Data {
 		if completed.Kind == protocol.ItemAssistant && completed.State == protocol.ItemSettled && completed.RunID == newer.RunID {
 			if _, duplicate := seen[completed.ID]; duplicate {
 				t.Fatalf("live completion crossed the captured transcript boundary: %s", completed.ID)
@@ -133,6 +136,20 @@ func TestSessionSnapshotReopensHistoryWithinAnItemWindow(t *testing.T) {
 	}
 	if liveMessages != 1 {
 		t.Fatalf("attached stream delivered %d assistant completions, want one", liveMessages)
+	}
+	full := settled.Extend(earlier...).Items
+	if full.NextCursor != "" || len(full.Data) != len(seen)+liveMessages || len(full.Runs) != turns+1 {
+		t.Fatalf("reassembled history has %d items, %d runs and cursor %q", len(full.Data), len(full.Runs), full.NextCursor)
+	}
+	for i := 1; i < len(full.Data); i++ {
+		if protocol.CompareItems(full.Data[i-1], full.Data[i]) <= 0 {
+			t.Fatalf("history repeated or reversed items %s and %s", full.Data[i-1].ID, full.Data[i].ID)
+		}
+	}
+	for _, id := range append(completedRuns, newer.RunID) {
+		if !slices.ContainsFunc(full.Runs, func(r protocol.Run) bool { return r.ID == id && r.Status == protocol.RunStatusFinished }) {
+			t.Fatalf("reassembled history lost the completion of %s", id)
+		}
 	}
 	current, err := client.GetSessionSnapshot(t.Context(), read)
 	if err != nil || len(current.Items.Data) == 0 || current.Items.Data[0].RunID != newer.RunID {

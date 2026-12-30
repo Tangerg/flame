@@ -44,10 +44,22 @@ type HistoryPage struct {
 	Blocks Blocks
 }
 
-// WithEarlier keeps revisions received while the page was in flight.
-func (v View) WithEarlier(earlier HistoryPage) View {
-	v.SessionView = v.SessionView.Extend(earlier.Items)
-	v.Blocks = earlier.Blocks.With(v.Blocks)
+// WithEarlier keeps revisions received while the pages were in flight.
+func (v View) WithEarlier(earlier ...HistoryPage) View {
+	if len(earlier) == 0 {
+		return v
+	}
+	pages := make([]protocol.ItemPage, len(earlier))
+	for i, p := range earlier {
+		pages[i] = p.Items
+	}
+	v.SessionView = v.SessionView.Extend(pages...)
+	blocks := make(Blocks, len(v.Items.Data))
+	for _, p := range slices.Backward(earlier) {
+		maps.Copy(blocks, p.Blocks)
+	}
+	maps.Copy(blocks, v.Blocks)
+	v.Blocks = blocks
 	return v
 }
 
