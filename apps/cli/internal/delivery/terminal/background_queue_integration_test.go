@@ -14,22 +14,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func refuseStartRetirement(t *testing.T, ctx context.Context, directory string) func() {
-	t.Helper()
-	db := inspectSessionWorkbench(t, directory)
-	if _, err := db.ExecContext(ctx, `CREATE TRIGGER keep_starts
-		BEFORE DELETE ON starts
-		BEGIN SELECT RAISE(ABORT, 'start retirement refused'); END`); err != nil {
-		t.Fatal(err)
-	}
-	return func() {
-		t.Helper()
-		if _, err := db.ExecContext(ctx, "DROP TRIGGER keep_starts"); err != nil {
-			t.Fatal(err)
-		}
-	}
-}
-
 func TestBackgroundQueueRecordsTheStartBeforeSendingTheNextPrompt(t *testing.T) {
 	for _, result := range []string{"accepted", "overtaken"} {
 		t.Run(result, func(t *testing.T) {
@@ -66,7 +50,7 @@ func TestBackgroundQueueRecordsTheStartBeforeSendingTheNextPrompt(t *testing.T) 
 			})
 			invokeTerminalAction(t, host, "/new")
 			host.Shows(t, "Quick actions")
-			resumeWrites := refuseStartRetirement(t, ctx, directory)
+			resumeWrites := runtimefixture.RefuseWorkbenchWrites(t, ctx, directory, "DELETE ON starts")
 			respond()
 			before := prompts[:2]
 			want := prompts
@@ -152,7 +136,7 @@ func TestReopenedQueueKeepsTheStartLookupUntilItCanBeSaved(t *testing.T) {
 			host, _, store := runUIFromConfig(t, config)
 			host.Shows(t, "❯ "+prompts[0])
 			awaitSessionRead(t, ctx, reads, "the pending Start")
-			resumeWrites := refuseStartRetirement(t, ctx, directory)
+			resumeWrites := runtimefixture.RefuseWorkbenchWrites(t, ctx, directory, "DELETE ON starts")
 			close(release)
 			host.Shows(t, "could not record your prompt")
 			invokeTerminalAction(t, host, prompts[1])

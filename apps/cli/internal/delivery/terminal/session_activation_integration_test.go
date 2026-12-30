@@ -10,6 +10,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/core/input"
 )
@@ -64,12 +65,7 @@ func TestFailedSessionActivationKeepsDraftsAndTheOriginalRollbackReceipt(t *test
 	host, stop, currentStore := runUIFromConfig(t, config)
 	defer stop()
 	host.Shows(t, baseline)
-	database := inspectSessionWorkbench(t, directory)
-	if _, err := database.ExecContext(ctx, `CREATE TRIGGER refuse_rollback_consumption
-		BEFORE DELETE ON restorations
-		BEGIN SELECT RAISE(ABORT, 'rollback receipt consumption refused'); END`); err != nil {
-		t.Fatal(err)
-	}
+	resumeWrites := runtimefixture.RefuseWorkbenchWrites(t, ctx, directory, "DELETE ON restorations")
 	if !host.Send(input.Key{Code: input.Character, Rune: 'r', Mods: input.Ctrl}) {
 		t.Fatal("terminal refused to open Sessions")
 	}
@@ -96,9 +92,7 @@ func TestFailedSessionActivationKeepsDraftsAndTheOriginalRollbackReceipt(t *test
 	}
 	assertUnchanged(currentStore())
 	stop()
-	if _, err := database.ExecContext(ctx, "DROP TRIGGER refuse_rollback_consumption"); err != nil {
-		t.Fatal(err)
-	}
+	resumeWrites()
 	reopened, err := openTestWorkbench(t, directory)
 	if err != nil {
 		t.Fatal(err)

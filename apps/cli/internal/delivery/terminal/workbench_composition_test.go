@@ -1,9 +1,6 @@
 package terminal
 
 import (
-	"database/sql"
-	"net/url"
-	"path/filepath"
 	"sync/atomic"
 	"testing"
 
@@ -40,23 +37,4 @@ func persistentTestWorkbench(directory string) func() (*workbench.Store, error) 
 	return func() (*workbench.Store, error) {
 		return localstate.Root(directory).OpenWorkbench(settings.Runtime{Endpoint: "http://127.0.0.1:1"}, "terminal-test")
 	}
-}
-
-func inspectSessionWorkbench(t *testing.T, directory string) *sql.DB {
-	t.Helper()
-	found, err := filepath.Glob(filepath.Join(directory, "targets", "*", "*", "terminal", "state.db"))
-	if err != nil || len(found) != 1 {
-		t.Fatalf("workbench databases = %q, %v", found, err)
-	}
-	address := url.URL{Scheme: "file", Path: filepath.ToSlash(found[0]), RawQuery: "mode=rw"}
-	database, err := sql.Open("sqlite", address.String())
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if err := database.Close(); err != nil {
-			t.Error(err)
-		}
-	})
-	return database
 }

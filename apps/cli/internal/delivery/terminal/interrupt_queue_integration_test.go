@@ -49,12 +49,7 @@ func TestTerminalResumesTheQueueWhenAnswerRetirementRecovers(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 	defer cancel()
-	db := inspectSessionWorkbench(t, directory)
-	if _, err := db.ExecContext(ctx, `CREATE TRIGGER keep_answers
-		BEFORE DELETE ON answers
-		BEGIN SELECT RAISE(ABORT, 'answer retirement refused'); END`); err != nil {
-		t.Fatal(err)
-	}
+	resumeWrites := runtimefixture.RefuseWorkbenchWrites(t, ctx, directory, "DELETE ON answers")
 	host.Press(input.Enter)
 	host.Shows(t, "could not record your answers")
 	view := waitForPromptOrder(t, ctx, conn, source.ID, prompts[:1])
@@ -71,9 +66,7 @@ func TestTerminalResumesTheQueueWhenAnswerRetirementRecovers(t *testing.T) {
 	if _, pending := store().PendingAnswers(source.ID); !pending {
 		t.Fatal("the failed retirement lost the answer")
 	}
-	if _, err := db.ExecContext(ctx, "DROP TRIGGER keep_answers"); err != nil {
-		t.Fatal(err)
-	}
+	resumeWrites()
 	host.Hides(t, "could not record your answers")
 	host.Shows(t, "Check the release notes.")
 	waitForPromptOrder(t, ctx, conn, source.ID, prompts)

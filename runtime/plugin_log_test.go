@@ -2,7 +2,6 @@ package runtime
 
 import (
 	"bytes"
-	"database/sql"
 	"errors"
 	"os"
 	"os/exec"
@@ -12,6 +11,7 @@ import (
 	"testing"
 
 	localruntime "github.com/Tangerg/flame/packages/local-runtime"
+	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/plugin/process"
@@ -83,7 +83,7 @@ func TestPluginLogHoldsOnlyWhatWentWrong(t *testing.T) {
 		}
 	}
 	for _, file := range databases("reports.db") {
-		db, err := sql.Open("sqlite", file)
+		db, err := disttest.OpenExistingSQLite(file)
 		if err != nil {
 			t.Fatal(err)
 		}

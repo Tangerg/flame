@@ -8,6 +8,7 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/runtimebinding"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/core/input"
 )
@@ -28,14 +29,9 @@ func TestTerminalKeepsTheOriginalReplacementWhenLocalActivationFails(t *testing.
 	}
 	host.Shows(t, draftText)
 
-	database := inspectSessionWorkbench(t, directory)
 	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 	defer cancel()
-	if _, err := database.ExecContext(ctx, `CREATE TRIGGER refuse_workspace_write
-		BEFORE INSERT ON workspaces
-		BEGIN SELECT RAISE(ABORT, 'workspace write refused'); END`); err != nil {
-		t.Fatal(err)
-	}
+	resumeWrites := runtimefixture.RefuseWorkbenchWrites(t, ctx, directory, "INSERT ON workspaces")
 	if err := connection.DeleteSession(ctx, source.Deletion()); err != nil {
 		t.Fatal(err)
 	}
@@ -58,9 +54,7 @@ func TestTerminalKeepsTheOriginalReplacementWhenLocalActivationFails(t *testing.
 	}
 	host.Shows(t, "open a session before sending a prompt")
 	host.Shows(t, draftText)
-	if _, err := database.ExecContext(ctx, "DROP TRIGGER refuse_workspace_write"); err != nil {
-		t.Fatal(err)
-	}
+	resumeWrites()
 	if !host.Send(input.Key{Code: input.Character, Rune: 'r', Mods: input.Ctrl}) {
 		t.Fatal("terminal refused to open Sessions")
 	}

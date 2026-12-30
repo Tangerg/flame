@@ -1,33 +1,12 @@
 package main
 
 import (
-	"database/sql"
-	"net/url"
-	"path/filepath"
 	"testing"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
+	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
 )
-
-func inspectWorkbenchDatabase(t *testing.T, directory string) *sql.DB {
-	t.Helper()
-	found, err := filepath.Glob(filepath.Join(directory, "targets", "*", "*", "terminal", "state.db"))
-	if err != nil || len(found) != 1 {
-		t.Fatalf("workbench databases = %q, %v", found, err)
-	}
-	address := url.URL{Scheme: "file", Path: filepath.ToSlash(found[0]), RawQuery: "mode=rw"}
-	database, err := sql.Open("sqlite", address.String())
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if err := database.Close(); err != nil {
-			t.Error(err)
-		}
-	})
-	return database
-}
 
 func TestDraftTransferDoesNotPublishHalfOfAMove(t *testing.T) {
 	const source = "ses_transfer_source"
@@ -60,12 +39,7 @@ func TestDraftTransferDoesNotPublishHalfOfAMove(t *testing.T) {
 	}
 	activation := workbench.SessionActivation{SessionID: destination, WorkspacePath: t.TempDir()}.
 		TransferringDraftFrom(source, remaining)
-	database := inspectWorkbenchDatabase(t, directory)
-	if _, err := database.Exec(`CREATE TRIGGER refuse_source_write
-		BEFORE UPDATE ON drafts WHEN old.key = '` + source + `'
-		BEGIN SELECT RAISE(ABORT, 'source draft write refused'); END`); err != nil {
-		t.Fatal(err)
-	}
+	resumeWrites := runtimefixture.RefuseWorkbenchWrites(t, t.Context(), directory, "UPDATE ON drafts WHEN old.key = '"+source+"'")
 	if _, err := store.ActivateSession(activation); err == nil {
 		t.Fatal("transfer succeeded without updating its source")
 	}
@@ -74,9 +48,7 @@ func TestDraftTransferDoesNotPublishHalfOfAMove(t *testing.T) {
 	if err := store.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := database.Exec(`DROP TRIGGER refuse_source_write`); err != nil {
-		t.Fatal(err)
-	}
+	resumeWrites()
 	store = openPersistentWorkbench(t, directory)
 	assertDraft(store, source, moving)
 	assertDraft(store, destination, before)

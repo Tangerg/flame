@@ -7,6 +7,7 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
+	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
 	"github.com/Tangerg/oolong/ui/core/input"
 )
 
@@ -31,12 +32,7 @@ func TestAutosaveRetriesSameDraftAfterWriteFailure(t *testing.T) {
 	host, stop, currentStore := runUIFromConfig(t, config)
 	defer stop()
 	host.Shows(t, baseline)
-	database := inspectSessionWorkbench(t, directory)
-	if _, err := database.ExecContext(ctx, `CREATE TRIGGER refuse_draft_write
-		BEFORE UPDATE ON drafts
-		BEGIN SELECT RAISE(ABORT, 'draft write refused'); END`); err != nil {
-		t.Fatal(err)
-	}
+	resumeWrites := runtimefixture.RefuseWorkbenchWrites(t, ctx, directory, "UPDATE ON drafts")
 	replaceDraft := func() {
 		t.Helper()
 		if !host.Send(input.Key{Code: input.Character, Rune: 'a', Mods: input.Alt}) || !host.Type("/browse ") {
@@ -50,9 +46,7 @@ func TestAutosaveRetriesSameDraftAfterWriteFailure(t *testing.T) {
 	if draft, _ := currentStore().Draft(source.ID); draft.Text != baseline {
 		t.Fatalf("failed autosave changed the stored draft to %q", draft.Text)
 	}
-	if _, err := database.ExecContext(ctx, "DROP TRIGGER refuse_draft_write"); err != nil {
-		t.Fatal(err)
-	}
+	resumeWrites()
 	replaceDraft()
 	host.Until(t, "the same draft to be saved after the write failure", func() bool {
 		draft, _ := currentStore().Draft(source.ID)
