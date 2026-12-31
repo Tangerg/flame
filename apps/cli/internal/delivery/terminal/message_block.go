@@ -266,7 +266,7 @@ func (m *markdownBlock) folded() text.Line {
 // label stands for the message while its body is out of view.
 func (m *markdownBlock) label() string {
 	first, _, _ := strings.Cut(strings.TrimSpace(m.Source()), "\n")
-	return statusLineText(headingMark.ReplaceAllString(first, ""))
+	return reading.OneLine(headingMark.ReplaceAllString(first, ""))
 }
 
 // foldReport leaves one line of a long reply that was written for another

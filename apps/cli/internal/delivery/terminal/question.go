@@ -6,7 +6,9 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/control"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/reading"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/question"
@@ -24,7 +26,7 @@ type questionnaire struct {
 	title     string
 	responses []questionResponse
 	current   int
-	sheet     *decisionSheet
+	sheet     *control.Sheet
 	form      *questionForm
 }
 
@@ -142,7 +144,7 @@ func (q *questionnaire) Title() string {
 	if header := q.Current().field.Header; header != "" {
 		title += format.Separator + header
 	}
-	return statusLineText(title)
+	return reading.OneLine(title)
 }
 
 // collect returns the responses with the edits in the visible form.
@@ -246,7 +248,7 @@ func (p *interruptPrompts) prepareQuestionField() {
 		},
 		Scope: p.Theme.Scope(),
 	})
-	form.pane = newConfirmationContent(p.Theme, p.questionContent(review), form.Form)
+	form.pane = control.NewContentForm(p.Theme, p.questionContent(review), form.Form)
 	review.form = form
 	review.sheet = p.newDecisionSheet(decisionSheetConfig{
 		title: review.Title(), content: form.pane.Element(), form: func() *kit.Form { return form.Form },
@@ -256,9 +258,9 @@ func (p *interruptPrompts) prepareQuestionField() {
 			}
 			return ""
 		},
-		footer: form.pane.footer, hiddenAnswer: form.hiddenAnswer,
+		footer: form.pane.Footer, hiddenAnswer: form.hiddenAnswer,
 		keys:  func(key input.Key) bool { return p.questionKey(form, key) },
-		hints: func() []keyHint { return p.questionHints(form) },
+		hints: func() []control.Hint { return p.questionHints(form) },
 		write: func(event input.Event) bool { return p.write(review.sheet.Dialog, form.choices, event) },
 		leave: func() {
 			switch {

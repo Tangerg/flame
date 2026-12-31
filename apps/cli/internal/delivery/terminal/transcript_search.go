@@ -5,6 +5,7 @@ import (
 	"image"
 	"strings"
 
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/control"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/reading"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/grid"
@@ -352,7 +353,7 @@ type liveSearch struct {
 	tasks      taskRunner
 }
 
-func newLiveSearch(stack *workspaceScene, theme kit.Theme, tasks taskRunner, shell *shellView, to notices) *liveSearch {
+func newLiveSearch(stack *control.Stack, theme kit.Theme, tasks taskRunner, shell *shellView, to control.Notices) *liveSearch {
 	transcript := func() *transcriptView { return shell.transcript }
 	p := &liveSearch{transcript: transcript, tasks: tasks}
 	p.findBar = newFindBar(stack, theme, findConfig{
@@ -365,7 +366,7 @@ func newLiveSearch(stack *workspaceScene, theme kit.Theme, tasks taskRunner, she
 			view := transcript()
 			switch {
 			case view.search.Query() == "":
-				shell.prompt.showNotice(promptNotice{receipt: clearedSearch, detail: "search cleared"}, noticeReadingTime)
+				shell.prompt.showNotice(promptNotice{receipt: clearedSearch, detail: "search cleared"}, control.NoticeTime)
 			case view.search.problem != nil:
 				warnFailed(to, searchConversation, view.search.problem)
 			default:

@@ -10,6 +10,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/question"
+	"github.com/dustin/go-humanize"
 )
 
 // Separator joins inline metadata wherever the CLI presents it.
@@ -77,10 +78,6 @@ func Ago(at time.Time) string {
 	return strconv.Itoa(amount) + unit + " ago"
 }
 
-func Thousands(value int64) string {
-	return Digits(strconv.FormatInt(value, 10))
-}
-
 func Digits(digits string) string {
 	if digits == "" {
 		return ""
@@ -146,7 +143,7 @@ func Usage(usage protocol.UsageSummary) string {
 		parts = append(parts, Amount(*cost))
 	}
 	if usage.Calls > 0 {
-		parts = append(parts, "calls "+Thousands(usage.Calls))
+		parts = append(parts, "calls "+humanize.Comma(usage.Calls))
 	}
 	return strings.Join(parts, "  ")
 }

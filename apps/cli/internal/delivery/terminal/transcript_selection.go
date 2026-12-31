@@ -201,7 +201,7 @@ func (a *app) quoteSelection() {
 func (a *app) insertQuote(value string) {
 	value = strings.TrimRight(value, "\n")
 	if strings.TrimSpace(value) == "" {
-		a.status.warn("select text or a message to quote")
+		a.status.Warn("select text or a message to quote")
 		return
 	}
 	if !a.focusPrompt() {

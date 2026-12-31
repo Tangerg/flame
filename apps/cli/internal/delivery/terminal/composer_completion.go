@@ -7,6 +7,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/control"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/keymap"
@@ -23,25 +24,25 @@ const commandDetailColumn = 21
 // candidateRow lists commands in columns and leaves the details of files at the
 // right edge.
 func (c *promptCompletion) candidateRow(view base.RowView, row base.Row[base.Candidate]) {
-	painter := candidateRow{theme: c.theme, paths: true}
+	painter := control.CandidateRow{Theme: c.theme, Paths: true}
 	if name, command := strings.CutPrefix(row.Item.DisplayLabel(), commandPrefix); command {
-		painter.paths, painter.column, painter.aside = false, commandDetailColumn, text.Line{{Text: c.commands.shortcut(name)}}
+		painter.Paths, painter.Column, painter.Aside = false, commandDetailColumn, text.Line{{Text: c.commands.shortcut(name)}}
 		if row.Selected {
-			painter.usage = c.commands.arguments(name).Usage()
+			painter.Usage = c.commands.arguments(name).Usage()
 		}
 		// A Run can start or end while the suggestions are open.
 		if detail := c.detail(name); detail != row.Item.Detail {
 			row.Item.Detail, row.Item.DetailMatches = detail, nil
 		}
 	}
-	painter.paint(view, row)
+	painter.Paint(view, row)
 }
 
 // completedEditor is an editor with the suggestions for the text at its cursor.
 type completedEditor struct {
 	*kit.Editor
-	popup    *base.Completion
-	viewport *scene.Snapshot[draftViewport]
+	popup *base.Completion
+	view  *control.EditorView
 }
 
 // promptCompletion suggests commands and files to the editors of one composer.
@@ -63,7 +64,7 @@ type promptCompletionConfig struct {
 	mention   func() (fileCompletion, error)
 	commands  *commandCatalog
 	theme     kit.Theme
-	notices   notices
+	notices   control.Notices
 	search    func(query string) commandMatches
 	detail    func(name string) string
 }
@@ -80,13 +81,13 @@ type fileCompletion struct {
 }
 
 // findingFiles stands beside the keys until there is something to choose.
-var findingFiles = keyHint{label: "finding files"}
+var findingFiles = control.Hint{Label: "finding files"}
 
 func newPromptCompletion(cfg promptCompletionConfig) *promptCompletion {
 	c := &promptCompletion{promptCompletionConfig: cfg, choices: base.DefaultCompletionKeys()}
 	c.choices.Bind(base.Accept, input.Chord{Code: input.Enter})
 	c.panel = kit.NewPanel(kit.PanelConfig{
-		Scope: quietFrame(c.theme).Scope(), Frame: kit.Frame{Border: topRule, Padding: layout.Symmetric(0, 1)},
+		Scope: control.QuietFrame(c.theme).Scope(), Frame: kit.Frame{Border: topRule, Padding: layout.Symmetric(0, 1)},
 		Title: func() string {
 			if token, ok := c.editor.popup.Token(); ok && token.Trigger.Prefix == fileCompletionPrefix {
 				return " " + c.filesTitle() + " "
@@ -110,7 +111,7 @@ func (c *promptCompletion) equip(editor *kit.Editor) completedEditor {
 					err = files.accept(candidate.Text, token)
 				}
 				if err != nil {
-					c.notices.warn(err.Error())
+					c.notices.Warn(err.Error())
 				}
 				return
 			}
@@ -121,7 +122,7 @@ func (c *promptCompletion) equip(editor *kit.Editor) completedEditor {
 			draft.Replace(token.Line, token.Start, token.End, value)
 		},
 	})
-	return completedEditor{Editor: editor, popup: popup, viewport: new(scene.Snapshot[draftViewport])}
+	return completedEditor{Editor: editor, popup: popup, view: &control.EditorView{}}
 }
 
 // present shows the suggestions of the composer's current editor.
@@ -191,7 +192,7 @@ func (c *promptCompletion) lookupFiles(token base.Token, deliver func([]base.Can
 	if err != nil || files.folder == (fileFolder{}) {
 		deliver(nil)
 		if err != nil {
-			c.notices.warn(err.Error())
+			c.notices.Warn(err.Error())
 		}
 		return
 	}
@@ -209,7 +210,7 @@ func (c *promptCompletion) lookupFiles(token base.Token, deliver func([]base.Can
 	case known.err != nil:
 		warnFailed(c.notices, "list the files", known.err)
 	case len(candidates) == 0 && limit != "":
-		c.notices.tell("no matches in " + limit)
+		c.notices.Tell("no matches in " + limit)
 	}
 }
 
@@ -323,7 +324,7 @@ func (c *promptCompletion) submit(action keymap.Action) bool {
 func (c *promptCompletion) commandSelection(token base.Token) (selected base.Candidate, verb string, run bool) {
 	selected, ok := c.editor.popup.Current()
 	editor := c.editor.Controller()
-	if !ok || token.Trigger.Prefix != commandPrefix || editor.Cursor().Compare(draftEnd(editor.Text())) != 0 {
+	if !ok || token.Trigger.Prefix != commandPrefix || editor.Cursor().Compare(control.TextEnd(editor.Text())) != 0 {
 		return selected, "complete", false
 	}
 	if c.commands.arguments(selected.Text).Required() {
@@ -344,30 +345,30 @@ func (c *promptCompletion) area(available image.Rectangle) image.Rectangle {
 }
 
 func (c *promptCompletion) acceptKey() string {
-	if key := firstKey(c.keys, agentSwitch); key != "" {
+	if key := control.FirstKey(c.keys, agentSwitch); key != "" {
 		return key
 	}
-	if key := firstKey(c.choices, base.Accept, c.keys); key != "" {
+	if key := control.FirstKey(c.choices, base.Accept, c.keys); key != "" {
 		return key
 	}
-	return firstKey(c.keys, sendPrompt)
+	return control.FirstKey(c.keys, sendPrompt)
 }
 
 // Only distinguish completion from submission when the keys do different things.
-func (c *promptCompletion) hints() []keyHint {
+func (c *promptCompletion) hints() []control.Hint {
 	token, _ := c.editor.popup.Token()
 	if token.Trigger.Prefix == fileCompletionPrefix {
 		files, _ := c.files()
-		return []keyHint{{key: c.acceptKey(), label: files.hint}}
+		return []control.Hint{{Key: c.acceptKey(), Label: files.hint}}
 	}
 	selected, verb, run := c.commandSelection(token)
-	send := firstKey(c.keys, sendPrompt)
-	hints := []keyHint{{key: send, label: verb}}
+	send := control.FirstKey(c.keys, sendPrompt)
+	hints := []control.Hint{{Key: send, Label: verb}}
 	if !run {
 		return hints
 	}
 	if key := c.acceptKey(); key != send && (selected.Text != token.Query || c.commands.arguments(selected.Text).TakesInput()) {
-		hints = append(hints, keyHint{key: key, label: "complete"})
+		hints = append(hints, control.Hint{Key: key, Label: "complete"})
 	}
 	return hints
 }

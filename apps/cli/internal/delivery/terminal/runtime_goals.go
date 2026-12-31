@@ -170,7 +170,7 @@ func (g *goalScreens) changeGoal(text wording, change func(context.Context) erro
 			warnFailed(g, text.do, err)
 			return
 		}
-		g.tell(text.done)
+		g.Tell(text.done)
 	})
 	if !started {
 		return goalOperation.busy()

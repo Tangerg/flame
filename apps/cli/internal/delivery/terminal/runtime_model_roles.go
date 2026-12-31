@@ -61,7 +61,7 @@ func (m *modelConfigScreens) SetModelRole(kind models.RoleKind, argument string)
 				warnFailed(m, "read the "+string(kind)+" model", labelErr)
 				return
 			}
-			m.tell("the " + string(kind) + " model is now " + label)
+			m.Tell("the " + string(kind) + " model is now " + label)
 		},
 	)
 	if !started {

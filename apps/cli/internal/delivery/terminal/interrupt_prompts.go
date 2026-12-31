@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/control"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/reading"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/builtin"
@@ -40,7 +41,7 @@ type interruptPrompts struct {
 	approvalOverride *conversation.ToolArgumentOverride
 	approvalEditor   *argumentsEditor
 	approvalPane     approvalPane
-	approvalDialog   *decisionSheet
+	approvalDialog   *control.Sheet
 
 	questionnaire *questionnaire
 	summary       *reviewSummary
@@ -48,14 +49,14 @@ type interruptPrompts struct {
 
 type interruptPromptsConfig struct {
 	run      interruptRun
-	notices  notices
+	notices  control.Notices
 	remember func() settings.RememberPreference
 	preview  func(context.Context, conversation.Approval, conversation.ApprovalAnswer) (*protocol.ApprovalPreview, error)
 	tasks    taskRunner
 	confirm  *confirmPrompt
 	runs     func() transcriptHistory
 	held     heldReviews
-	stack    *workspaceScene
+	stack    *control.Stack
 	reading.Look
 	clipboard program.Clipboard
 	shell     *shellView
@@ -82,12 +83,12 @@ func newInterruptPrompts(cfg interruptPromptsConfig) *interruptPrompts {
 		form: func() *kit.Form { return p.approvalPane.form },
 		shortTitle: func(width int) string {
 			if a := p.approval; a != nil && a.Tool != nil && text.Width(a.Title) > width {
-				return statusLineText(a.Tool.Name)
+				return reading.OneLine(a.Tool.Name)
 			}
 			return ""
 		},
 		hiddenAnswer: func(width int) string {
-			if c := p.approvalPane.choice; c != nil && !c.rows.shows(c.Selected()) {
+			if c := p.approvalPane.choice; c != nil && !c.rows.Shows(c.Selected()) {
 				return strings.ToLower(c.action().compact(c.edited, width))
 			}
 			return ""
@@ -122,7 +123,7 @@ func (p *interruptPrompts) returnToForm(dialog *base.Dialog) {
 		p.leaving = []string{"back"}
 	case p.leaveReview != nil:
 		p.leaving = []string{"dashboard"}
-	case p.stack.hasModal() || p.shell.PromptFocused() && !p.shell.promptIdle():
+	case p.stack.HasModal() || p.shell.PromptFocused() && !p.shell.promptIdle():
 		p.leaving = []string{"back"}
 	default:
 		p.leaving = []string{"read chat", "chat"}
@@ -136,7 +137,7 @@ func (p *interruptPrompts) park(dialog *base.Dialog) {
 		return
 	}
 	dialog.Pause()
-	if !p.stack.hasModal() && p.shell.PromptFocused() && p.shell.promptIdle() {
+	if !p.stack.HasModal() && p.shell.PromptFocused() && p.shell.promptIdle() {
 		if err := p.shell.FocusTranscript(); err != nil {
 			warnFailed(p.notices, "focus the conversation", err)
 		}
@@ -153,7 +154,7 @@ func (s reviewShortcut) hint(key string, room int) string {
 	if key == "" {
 		return s.label
 	}
-	return fitPromptLabel(room, key+" "+s.label, key+" open", s.label, key)
+	return control.FitLabel(room, key+" "+s.label, key+" open", s.label, key)
 }
 
 func (p *interruptPrompts) shortcut() reviewShortcut {
@@ -175,7 +176,7 @@ func (p *interruptPrompts) parked() bool {
 }
 
 // sheet is the form of the current step.
-func (p *interruptPrompts) sheet() *decisionSheet {
+func (p *interruptPrompts) sheet() *control.Sheet {
 	switch {
 	case p.approval != nil:
 		return p.approvalDialog
@@ -205,11 +206,11 @@ func (p *interruptPrompts) requestLabel(room int) string {
 		if _, ok := p.questionnaire.request.(conversation.PlanReview); ok {
 			return p.questionnaire.Title()
 		}
-		return statusLineText(p.questionnaire.Current().field.Prompt)
+		return reading.OneLine(p.questionnaire.Current().field.Prompt)
 	}
 	label := p.approvalPane.title
 	if p.approvalOverride != nil {
-		return fitPromptLabel(room, statusLineText(label+" · edited arguments"), "edited arguments", "edited")
+		return control.FitLabel(room, reading.OneLine(label+" · edited arguments"), "edited arguments", "edited")
 	}
 	if call := p.approval.Tool; call != nil {
 		_, total := p.review.Position()
@@ -225,13 +226,13 @@ func (p *interruptPrompts) requestLabel(room int) string {
 	}
 	risk := string(p.approval.Risk)
 	if room < text.Width(risk+" risk · ")+preview {
-		return fitPromptLabel(room, risk+" risk", risk)
+		return control.FitLabel(room, risk+" risk", risk)
 	}
-	return statusLineText(risk + " risk · " + label)
+	return reading.OneLine(risk + " risk · " + label)
 }
 
 func (p *interruptPrompts) restoreDraftFocus() {
-	if p.stack.hasModal() {
+	if p.stack.HasModal() {
 		return
 	}
 	if err := p.shell.FocusPrompt(); err != nil {
@@ -311,7 +312,7 @@ func (p *interruptPrompts) open(interrupts []conversation.Interrupt) bool {
 	p.review = review
 	// A digit or Enter intended for the draft must never select a scope or
 	// answer a new request. Dashboard reviews are opened explicitly.
-	if p.leaveReview == nil && (p.stack.hasModal() || p.shell.TranscriptFocused() || !p.shell.promptIdle()) {
+	if p.leaveReview == nil && (p.stack.HasModal() || p.shell.TranscriptFocused() || !p.shell.promptIdle()) {
 		p.prepareCurrentInterrupt()
 	} else {
 		p.openCurrentInterrupt()

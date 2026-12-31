@@ -6,7 +6,9 @@ import (
 	"image"
 	"slices"
 
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/control"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/reading"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/goalworkflow"
@@ -43,13 +45,13 @@ func previewSession(snapshot conversation.View, unsent authoring.Message, presen
 	for _, interrupt := range snapshot.Interrupts {
 		title := history.requestTitle(interrupt, theme.Glyphs)
 		request := requestPreview{heading: kit.Split{
-			Start: text.Of(statusLineText(title), theme.Warning),
+			Start: text.Of(reading.OneLine(title), theme.Warning),
 			Gap:   2, Ellipsis: theme.Glyphs.Ellipsis,
 		}}
 		if approval, ok := interrupt.(conversation.Approval); ok {
 			request.heading.End = text.Of(approvalRisk(approval.Risk), theme.Warning)
-			request.actionWidth = text.Width(statusLineText(approval.Heading()))
-			request.tool = text.Of(statusLineText(approval.Tool.Name), theme.Warning)
+			request.actionWidth = text.Width(reading.OneLine(approval.Heading()))
+			request.tool = text.Of(reading.OneLine(approval.Tool.Name), theme.Warning)
 			request.command = text.Of(text.Printable(text.SingleLine(toolLabel(*approval.Tool))), theme.Text)
 		}
 		preview.requests = append(preview.requests, request)
@@ -88,7 +90,7 @@ func previewSession(snapshot conversation.View, unsent authoring.Message, presen
 	}
 	usage := latest.Usage
 	if usage.Calls > 0 {
-		preview.stats = joinStatusLabels(countedNoun(int(usage.Calls), "model call"), compactUsageLabel(usage, presentation.Theme.Glyphs))
+		preview.stats = control.JoinLabels(countedNoun(int(usage.Calls), "model call"), compactUsageLabel(usage, presentation.Theme.Glyphs))
 	}
 	if children > 0 {
 		add(fmt.Sprintf("%d/%d subagents active", active, children), theme.Muted)
@@ -138,8 +140,8 @@ func previewSession(snapshot conversation.View, unsent authoring.Message, presen
 }
 
 func (p *sessionPreview) attend(theme kit.Theme, value string, style grid.Style) {
-	notice := kit.NewParagraph(statusLineText(value), style)
-	notice.MaxRows, notice.Ellipsis = noticeMaxRows, theme.Glyphs.Ellipsis
+	notice := kit.NewParagraph(reading.OneLine(value), style)
+	notice.MaxRows, notice.Ellipsis = control.NoticeRows, theme.Glyphs.Ellipsis
 	p.attention = append(p.attention, notice)
 }
 
@@ -193,7 +195,7 @@ func (s *sessionCenterPane) facts(session conversation.Card) string {
 	if s.preview == nil {
 		return session.DefaultModel().Model
 	}
-	return joinStatusLabels(session.DefaultModel().Model, s.preview.stats)
+	return control.JoinLabels(session.DefaultModel().Model, s.preview.stats)
 }
 
 func (s *sessionCenterPane) previewLine(value string, style grid.Style) kit.Split {
@@ -203,7 +205,7 @@ func (s *sessionCenterPane) previewLine(value string, style grid.Style) kit.Spli
 // activity is what the current session last did. gap sets its parts apart.
 func (s *sessionCenterPane) activity(gap kit.Gap, space image.Point) kit.Stack {
 	if s.previewFailed != nil {
-		return kit.Stack{newWarning("could not load the preview: "+s.previewFailed.Error()).paragraph(s.theme, "", s.theme.Text)}
+		return kit.Stack{control.NewWarning("could not load the preview: "+s.previewFailed.Error()).Paragraph(s.theme, "", s.theme.Text)}
 	}
 	if s.preview == nil {
 		return nil
@@ -249,9 +251,9 @@ func (s *sessionCenterPane) activity(gap kit.Gap, space image.Point) kit.Stack {
 
 // caption is the preview below a list, whose row already has the title.
 func (s *sessionCenterPane) caption(session conversation.Card, width int) kit.Stack {
-	inset := previewInset(s.theme.Glyphs)
+	inset := control.PreviewInset(s.theme.Glyphs)
 	facts := s.facts(session)
-	place := fitWorkspace(session.Workspace, max(width-inset-text.Width(facts)-columnGap, 0), s.theme.Glyphs.Ellipsis)
-	rows := append(kit.Stack{s.previewLine(joinStatusLabels(facts, place), s.theme.Subtle)}, s.activity(0, image.Pt(width-inset, sessionPreviewRows-1))...)
+	place := fitWorkspace(session.Workspace, max(width-inset-text.Width(facts)-control.ColumnGap, 0), s.theme.Glyphs.Ellipsis)
+	rows := append(kit.Stack{s.previewLine(control.JoinLabels(facts, place), s.theme.Subtle)}, s.activity(0, image.Pt(width-inset, sessionPreviewRows-1))...)
 	return kit.Stack{kit.Indent{Body: rows, Left: inset}}
 }

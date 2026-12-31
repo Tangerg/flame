@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/control"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
@@ -13,14 +14,14 @@ type workspaceScreens struct {
 	screenHost
 	service Workspaces
 	names   *fileNames
-	changes *pickerDialog[changeChoice]
+	changes *control.PickerDialog[changeChoice]
 	// changed is the workspace that changes lists.
 	changed string
-	files   *pickerDialog[protocol.FileEntry]
+	files   *control.PickerDialog[protocol.FileEntry]
 	// listed is what files shows, and entries are what is in there.
 	listed  workspace.FilesRequest
 	entries []protocol.FileEntry
-	matches *pickerDialog[protocol.Match]
+	matches *control.PickerDialog[protocol.Match]
 	// searched is what matches answers.
 	searched workspace.SearchRequest
 }
@@ -63,7 +64,7 @@ func (w *workspaceScreens) ShowWorkspaceDiff(root, argument string) error {
 	return nil
 }
 
-func (w *workspaceScreens) showDiff(request workspace.DiffRequest, list *dialogFrame) {
+func (w *workspaceScreens) showDiff(request workspace.DiffRequest, list *control.Dialog) {
 	w.reader.show(&readerQuery{subject: subjectOf("the diff", " of ", request.Path), list: list,
 		read: func(ctx context.Context) (readerDocument, error) {
 			diff, err := w.service.Diff(ctx, request)

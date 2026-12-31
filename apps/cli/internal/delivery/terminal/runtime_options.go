@@ -9,6 +9,7 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/integration/models"
 	"github.com/Tangerg/flame/apps/cli/internal/application/retry"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/control"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
@@ -25,7 +26,7 @@ type runOptionScreens struct {
 	service   Runtime
 	options   *authoring.RunOptions
 	lifecycle *sessionLifecycle
-	picker    *pickerDialog[protocol.ModelInfo]
+	picker    *control.PickerDialog[protocol.ModelInfo]
 
 	observing           func() bool
 	displayOptions      func() authoring.RunOptions
@@ -42,23 +43,23 @@ func (o *runOptionScreens) buildModelPicker() {
 	theme := o.theme
 	o.keys.Bind(manageProviders, input.Alt.Rune('p'))
 	o.keys.SetPressOnly(manageProviders, true)
-	o.picker = newPickerDialog(pickerDialogConfig[protocol.ModelInfo]{
-		stack: o.stack, title: modelsTitle, verb: always[protocol.ModelInfo]("choose"),
-		pickerConfig: pickerConfig[protocol.ModelInfo]{
-			placeholder: "search models",
-			label:       func(model protocol.ModelInfo) string { return cmp.Or(model.Name, model.Model) },
-			aside:       func(model protocol.ModelInfo) text.Line { return text.Line{{Text: modelID(model)}} },
-			detail: func(model protocol.ModelInfo) string {
+	o.picker = control.NewPickerDialog(control.PickerDialogConfig[protocol.ModelInfo]{
+		Stack: o.stack, Title: modelsTitle, Verb: control.Always[protocol.ModelInfo]("choose"),
+		PickerConfig: control.PickerConfig[protocol.ModelInfo]{
+			Placeholder: "search models",
+			Label:       func(model protocol.ModelInfo) string { return cmp.Or(model.Name, model.Model) },
+			Aside:       func(model protocol.ModelInfo) text.Line { return text.Line{{Text: modelID(model)}} },
+			Detail: func(model protocol.ModelInfo) string {
 				if model.Deprecated {
 					return "deprecated"
 				}
 				return ""
 			},
-			key: func(model protocol.ModelInfo) string { return model.Provider + "\x00" + model.Model },
-			indicator: func(model protocol.ModelInfo) text.Line {
+			Key: func(model protocol.ModelInfo) string { return model.Provider + "\x00" + model.Model },
+			Indicator: func(model protocol.ModelInfo) text.Line {
 				return chosenMark(theme, o.isCurrentModel(model))
 			},
-			empty: func() string {
+			Empty: func() string {
 				switch {
 				case o.tasks.operations.Active(modelCatalogOperation):
 					return "Loading models" + theme.Glyphs.Ellipsis
@@ -69,17 +70,17 @@ func (o *runOptionScreens) buildModelPicker() {
 				}
 				return ""
 			},
-			preview: func(model protocol.ModelInfo, width int) kit.Stack {
+			Preview: func(model protocol.ModelInfo, width int) kit.Stack {
 				return modelPreview(theme, model, width)
 			},
-			choose: o.selectSessionModel,
+			Choose: o.selectSessionModel,
 		},
-		hints: func() []keyHint {
-			return []keyHint{{key: firstKey(&o.keys, manageProviders), label: "providers", action: manageProviders}}
+		Hints: func() []control.Hint {
+			return []control.Hint{{Key: control.FirstKey(&o.keys, manageProviders), Label: "providers", Action: manageProviders}}
 		},
-		keys: &o.keys,
-		do: func(keymap.Action) bool {
-			o.picker.dialog.Dismiss()
+		Keys: &o.keys,
+		Do: func(keymap.Action) bool {
+			o.picker.Dialog.Dismiss()
 			o.showProviders()
 			return true
 		},
@@ -89,10 +90,10 @@ func (o *runOptionScreens) buildModelPicker() {
 func modelID(model protocol.ModelInfo) string { return model.Provider + "/" + model.Model }
 
 func modelPreview(theme kit.Theme, model protocol.ModelInfo, width int) kit.Stack {
-	room := width - previewInset(theme.Glyphs)
-	facts := previewLines(factLines(theme, modelFacts(model), room), theme.Glyphs)
+	room := width - control.PreviewInset(theme.Glyphs)
+	facts := control.PreviewLines(factLines(theme, modelFacts(model), room), theme.Glyphs)
 	id := text.Of(modelID(model), theme.Strong)
-	if showsAside(width, id.Width()) {
+	if control.ShowsAside(width, id.Width()) {
 		return facts
 	}
 	// Put the model on a line of its own when splitting the name would
@@ -104,7 +105,7 @@ func modelPreview(theme kit.Theme, model protocol.ModelInfo, width int) kit.Stac
 			kit.Split{Start: text.Of(model.Model, theme.Strong)},
 		}
 	} else {
-		for _, row := range id.Preview(width, minPreviewRows, theme.Glyphs.Ellipsis) {
+		for _, row := range id.Preview(width, control.MinPreviewRows, theme.Glyphs.Ellipsis) {
 			heading = append(heading, kit.Split{Start: row})
 		}
 	}
@@ -133,8 +134,8 @@ func (a *app) refreshModels() {
 }
 
 // catalogNotices is the open list of the catalog, or else the page.
-func (a *app) catalogNotices() notices {
-	for _, dialog := range []*dialogFrame{a.screens.options.picker.dialog, a.screens.modelConfig.page.dialog} {
+func (a *app) catalogNotices() control.Notices {
+	for _, dialog := range []*control.Dialog{a.screens.options.picker.Dialog, a.screens.modelConfig.page.Dialog} {
 		if dialog.Open() {
 			return dialog
 		}
@@ -181,37 +182,37 @@ func (a *app) refreshSessionModel() {
 		return
 	}
 	if densityForShell(a.loop.Size()).usesMinimalPrompt() {
-		a.status.tell("Using " + a.displayOptions().Model)
+		a.status.Tell("Using " + a.displayOptions().Model)
 		return
 	}
-	a.prompt.showNotice(promptNotice{modelChanged: true}, noticeReadingTime)
+	a.prompt.showNotice(promptNotice{modelChanged: true}, control.NoticeTime)
 }
 
 func (o *runOptionScreens) ChooseModel() {
 	if o.observing() {
-		o.warn(errRunFirst.Error())
+		o.Warn(errRunFirst.Error())
 		return
 	}
 	if len(o.catalog.Providers) > 0 && !o.catalog.Connected() {
 		o.showProviders()
 		return
 	}
-	o.picker.show(o.catalog.Models)
+	o.picker.Show(o.catalog.Models)
 	o.selectCurrentModel()
 	o.refreshModels()
 }
 
 func (o *runOptionScreens) selectCurrentModel() {
 	if index := slices.IndexFunc(o.catalog.Models, o.isCurrentModel); index >= 0 {
-		o.picker.picker.List().Select(index)
+		o.picker.Picker.List().Select(index)
 	}
 }
 
 func (o *runOptionScreens) presentModels() {
-	if !o.picker.dialog.Open() {
+	if !o.picker.Dialog.Open() {
 		return
 	}
-	picker := o.picker.picker
+	picker := o.picker.Picker
 	first := picker.List().Len() == 0 && picker.Query().Empty()
 	picker.List().SetItems(o.catalog.Models)
 	if first {

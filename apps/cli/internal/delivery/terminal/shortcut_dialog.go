@@ -5,6 +5,7 @@ import (
 	"image"
 	"slices"
 
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/control"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/input"
@@ -28,36 +29,36 @@ type shortcutDefinition struct {
 }
 
 func (a *app) ShowShortcuts() {
-	guide := newShortcutGuide(pickerDialogConfig[shortcutRow]{stack: a.stack, title: "Shortcuts"}, a.showShortcutHint)
-	a.inputDialog = guide.dialog
-	guide.show(a.shortcutRows())
+	guide := newShortcutGuide(control.PickerDialogConfig[shortcutRow]{Stack: a.stack, Title: "Shortcuts"}, a.showShortcutHint)
+	a.inputDialog = guide.Dialog
+	guide.Show(a.shortcutRows())
 }
 
 func (a *app) showShortcutHint(label string) {
 	space := image.Pt(a.loop.Size())
 	width := a.shell.bounds(space).Dx() - a.prompt.box.Overhead().X
 	if densityForShell(space.X, space.Y).usesMinimalPrompt() || text.Width(label)+2 > width {
-		a.status.tell(label)
+		a.status.Tell(label)
 		return
 	}
 	a.flashPrompt(label)
 }
 
-func newShortcutGuide(config pickerDialogConfig[shortcutRow], hint func(string)) *pickerDialog[shortcutRow] {
-	var guide *pickerDialog[shortcutRow]
-	config.verb = always[shortcutRow]("show hint")
-	config.pickerConfig = pickerConfig[shortcutRow]{
-		placeholder: "search keys or actions", column: shortcutDetailColumn, followSelection: true,
-		label: func(row shortcutRow) string { return row.key },
-		detail: func(row shortcutRow) string {
-			if guide.picker.Query().Empty() {
+func newShortcutGuide(config control.PickerDialogConfig[shortcutRow], hint func(string)) *control.PickerDialog[shortcutRow] {
+	var guide *control.PickerDialog[shortcutRow]
+	config.Verb = control.Always[shortcutRow]("show hint")
+	config.PickerConfig = control.PickerConfig[shortcutRow]{
+		Placeholder: "search keys or actions", Column: shortcutDetailColumn, FollowSelection: true,
+		Label: func(row shortcutRow) string { return row.key },
+		Detail: func(row shortcutRow) string {
+			if guide.Picker.Query().Empty() {
 				return row.description
 			}
 			return row.description + format.Separator + row.area
 		},
-		aside:   func(row shortcutRow) text.Line { return text.Line{{Text: row.others}} },
-		heading: func(row shortcutRow) (string, bool) { return row.area, row.key == "" },
-		choose: func(row shortcutRow) {
+		Aside:   func(row shortcutRow) text.Line { return text.Line{{Text: row.others}} },
+		Heading: func(row shortcutRow) (string, bool) { return row.area, row.key == "" },
+		Choose: func(row shortcutRow) {
 			keys := row.key
 			if row.others != "" {
 				keys += " / " + row.others
@@ -65,28 +66,28 @@ func newShortcutGuide(config pickerDialogConfig[shortcutRow], hint func(string))
 			hint(keys + format.Separator + row.description)
 		},
 	}
-	guide = newPickerDialog(config)
+	guide = control.NewPickerDialog(config)
 	return guide
 }
 
 func (a *app) showAgentShortcuts(d *agentDashboard) {
-	var guide *pickerDialog[shortcutRow]
+	var guide *control.PickerDialog[shortcutRow]
 	keys := &keymap.Map{}
 	keys.Bind(base.Close, input.Chord{Rune: '?'})
 	keys.Bind(base.Close, input.Shift.Rune('?'))
 	keys.SetPressOnly(base.Close, true)
-	guide = newShortcutGuide(pickerDialogConfig[shortcutRow]{
-		stack: a.stack, title: "Agent shortcuts", keys: keys,
-		do: func(keymap.Action) bool {
-			if !guide.picker.Query().Empty() {
+	guide = newShortcutGuide(control.PickerDialogConfig[shortcutRow]{
+		Stack: a.stack, Title: "Agent shortcuts", Keys: keys,
+		Do: func(keymap.Action) bool {
+			if !guide.Picker.Query().Empty() {
 				return false
 			}
-			guide.dialog.Dismiss()
+			guide.Dialog.Dismiss()
 			return true
 		},
 	}, a.sessions.pane.showShortcutHint)
-	d.inputDialog = guide.dialog
-	guide.show(d.shortcutRows())
+	d.inputDialog = guide.Dialog
+	guide.Show(d.shortcutRows())
 }
 
 func (s *sessionCenterPane) showShortcutHint(label string) {
@@ -95,8 +96,8 @@ func (s *sessionCenterPane) showShortcutHint(label string) {
 		editor = s.dashboard.editor.Controller()
 	}
 	lease, at := editor.Element().KeyboardLease(), editor.Target()
-	hint := newNotice(label)
-	hint.valid = func() bool { return lease.Valid() && at.Current(editor) }
+	hint := control.NewNotice(label)
+	hint.Valid = func() bool { return lease.Valid() && at.Current(editor) }
 	s.show(hint)
 }
 
@@ -128,7 +129,7 @@ func (d *agentDashboard) shortcutRows() []shortcutRow {
 	}
 	add(showDashboard, "Return to the conversation")
 	group("List")
-	literal(firstKey(pickerKeys(), base.Activate), "Open the selected agent")
+	literal(control.FirstKey(control.PickerKeys(), base.Activate), "Open the selected agent")
 	if d.vim {
 		literal("j/k", "Move through the list")
 		literal("i", "Reply or review")

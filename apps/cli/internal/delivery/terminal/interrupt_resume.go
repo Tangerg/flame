@@ -9,6 +9,7 @@ import (
 	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/reading"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/base"
@@ -179,7 +180,7 @@ func (e approvalPreviewError) Error() string {
 	if errors.Is(e.cause, protocol.ErrEditForbidden) {
 		return "only the values in the editable fields can be changed"
 	}
-	return "could not preview this decision: " + statusLineText(e.cause.Error())
+	return "could not preview this decision: " + reading.OneLine(e.cause.Error())
 }
 
 func approvalPreviewContent(preview *protocol.ApprovalPreview, edited bool, err error) (string, error) {
@@ -187,7 +188,7 @@ func approvalPreviewContent(preview *protocol.ApprovalPreview, edited bool, err 
 	case err != nil:
 		return "", approvalPreviewError{err}
 	case len(preview.Conflicts) > 0:
-		return "", fmt.Errorf("conflicting approval rules · %s", statusLineText(strings.Join(preview.Conflicts, ", ")))
+		return "", fmt.Errorf("conflicting approval rules · %s", reading.OneLine(strings.Join(preview.Conflicts, ", ")))
 	}
 	proposal := preview.Proposal
 	arguments := prettyJSON(proposal.Arguments)

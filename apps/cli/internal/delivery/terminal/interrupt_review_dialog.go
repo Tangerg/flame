@@ -5,7 +5,9 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/control"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/reading"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/oolong/ui/base"
@@ -27,7 +29,7 @@ var (
 // reviewSummary asks for the last confirmation before a group of decisions is
 // sent together.
 type reviewSummary struct {
-	sheet *decisionSheet
+	sheet *control.Sheet
 	form  *questionForm
 }
 
@@ -56,12 +58,12 @@ func (p *interruptPrompts) openInterruptSummary() {
 		},
 		Scope: p.Theme.Scope(),
 	})
-	form.pane = newConfirmationContent(p.Theme, p.reviewContent(review), form.Form)
+	form.pane = control.NewContentForm(p.Theme, p.reviewContent(review), form.Form)
 	summary.sheet = p.newDecisionSheet(decisionSheetConfig{
 		title: "Review decisions", content: form.pane.Element(), form: func() *kit.Form { return form.Form },
-		footer: form.pane.footer, hiddenAnswer: form.hiddenAnswer,
+		footer: form.pane.Footer, hiddenAnswer: form.hiddenAnswer,
 		keys:  func(key input.Key) bool { return p.questionKey(form, key) },
-		hints: form.pane.hints,
+		hints: form.pane.Hints,
 		leave: func() {
 			if current() {
 				p.backInterrupt()
@@ -158,7 +160,7 @@ func (p *interruptPrompts) reviewedPlan(request conversation.PlanReview, answer 
 }
 
 func (p *interruptPrompts) reviewedRequest(label string) grid.Drawable {
-	return kit.Label{Text: statusLineText(label), Style: p.Theme.Muted, Ellipsis: p.Theme.Glyphs.Ellipsis}
+	return kit.Label{Text: reading.OneLine(label), Style: p.Theme.Muted, Ellipsis: p.Theme.Glyphs.Ellipsis}
 }
 
 func reviewedAnswer(body grid.Drawable) grid.Drawable {

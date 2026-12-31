@@ -16,6 +16,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/pluginview"
 	"github.com/Tangerg/flame/apps/cli/internal/application/retry"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/control"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/failure"
 	"github.com/Tangerg/flame/sdk/go/extension"
@@ -38,7 +39,7 @@ type pluginScreens struct {
 	viewsChanged func()
 	views        []pluginview.View
 	open         *openPluginView
-	dialog       *dialogFrame
+	dialog       *control.Dialog
 }
 
 type openPluginView struct {
@@ -59,7 +60,7 @@ func (p *pluginScreens) loadPluginViews() {
 				return
 			}
 			if len(result.Problems) > 0 {
-				p.warn(errors.Join(result.Problems...).Error())
+				p.Warn(errors.Join(result.Problems...).Error())
 			}
 			p.views = result.Views
 			if p.open != nil && !p.viewAvailable(p.open.view) {
@@ -121,10 +122,10 @@ func (p *pluginScreens) registerViewCommands(host *app) {
 				err = runHostAction(argument)
 			}
 			if err != nil {
-				p.warn(err.Error())
+				p.Warn(err.Error())
 			}
 		}, available); err != nil {
-			p.warn(err.Error())
+			p.Warn(err.Error())
 		}
 	}
 }
@@ -380,7 +381,7 @@ func (p *pluginScreens) startPluginViewAction(view pluginview.View, here pluginv
 				return
 			}
 			if err := p.preparePluginViewAction(view, here, action, row, row.Text(view.List.Key)); err != nil {
-				p.warn(err.Error())
+				p.Warn(err.Error())
 			}
 		},
 	) {
@@ -469,7 +470,7 @@ func pluginViewSlot(view pluginview.View, action protocol.PluginTerminalAction, 
 
 func (p *pluginScreens) runPluginViewAction(view pluginview.View, here pluginview.Context, action protocol.PluginTerminalAction, row pluginview.Row, key string, form map[string]string) {
 	if err := p.requireView(view); err != nil {
-		p.warn(err.Error())
+		p.Warn(err.Error())
 		return
 	}
 	started := p.tasks.announcing(p, strings.ToLower(action.Title)+format.Separator+view.Title).application(pluginViewOperation,
@@ -490,15 +491,15 @@ func (p *pluginScreens) runPluginViewAction(view pluginview.View, here pluginvie
 				if open, ok := errors.AsType[*journal.Unanswered](err); ok {
 					problem, err = unconfirmedAction(action, open.Entry.ID), open.Cause
 				}
-				p.warn(problem + ": " + err.Error())
+				p.Warn(problem + ": " + err.Error())
 				return
 			}
-			p.tell(view.Title + format.Separator + strings.ToLower(action.Title) + " done")
+			p.Tell(view.Title + format.Separator + strings.ToLower(action.Title) + " done")
 			p.reader.reload()
 		},
 	)
 	if !started {
-		p.warn(pluginViewOperation.busy().Error())
+		p.Warn(pluginViewOperation.busy().Error())
 	}
 }
 
@@ -518,12 +519,12 @@ func (p *pluginScreens) openPluginViewForm(view pluginview.View, action protocol
 				options = []string{"true", "false"}
 			}
 			choice := base.NewSelect(base.SelectConfig[string]{Initial: field.Initial, OptionsConfig: base.OptionsConfig[string]{
-				Items: base.Options(options...), MaxRows: pluginChoiceRows, Row: drawOption[string](p.theme),
+				Items: base.Options(options...), MaxRows: pluginChoiceRows, Row: control.DrawOption[string](p.theme),
 			}})
 			values = append(values, func(entered map[string]string) { entered[field.Path] = choice.Value() })
 			controls = append(controls, base.NewField(base.FieldConfig{Label: field.Title, Control: choice}))
 		default:
-			editor, control := lineField(field.Title, base.EditorConfig{Initial: field.Initial, Clipboard: p.clipboard}, nil)
+			editor, entry := control.LineField(field.Title, base.EditorConfig{Initial: field.Initial, Clipboard: p.clipboard}, nil)
 			initial := editor.Revision()
 			values = append(values, func(entered map[string]string) {
 				// Re-entering the same path deliberately selects the folder now at that path.
@@ -531,23 +532,23 @@ func (p *pluginScreens) openPluginViewForm(view pluginview.View, action protocol
 					entered[field.Path] = editor.Text()
 				}
 			})
-			controls = append(controls, control)
+			controls = append(controls, entry)
 		}
 	}
 	title := action.Title + format.Separator + view.Title
 	if key != "" {
 		title += format.Separator + key
 	}
-	var dialog *dialogFrame
+	var dialog *control.Dialog
 	dismiss := func() {
 		if p.dialog == dialog {
 			dialog.Dismiss()
 			p.dialog = nil
 		}
 	}
-	dialog = p.stack.form(formDialogConfig{
-		title: title, submit: func() string { return "submit" }, leave: "cancel", closeRequest: dismiss,
-		FormConfig: base.FormConfig{Fields: controls, Gap: formGap, Submit: func(base.SubmissionID) (scene.ActionState, error) {
+	dialog = p.stack.Form(control.FormConfig{
+		Title: title, Fields: controls, Verb: func() string { return "submit" }, Leave: "cancel", CloseRequest: dismiss,
+		Submit: func(base.SubmissionID) (scene.ActionState, error) {
 			if p.dialog != dialog || !p.session.context.current(generation) {
 				return scene.Unchanged, nil
 			}
@@ -561,7 +562,7 @@ func (p *pluginScreens) openPluginViewForm(view pluginview.View, action protocol
 			dismiss()
 			submit(entered)
 			return scene.Applied, nil
-		}},
+		},
 	})
 	p.dialog = dialog
 	dialog.Show()

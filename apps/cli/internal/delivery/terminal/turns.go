@@ -6,6 +6,8 @@ import (
 	"slices"
 	"time"
 
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/control"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/reading"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/text"
@@ -80,18 +82,18 @@ func (t *transcriptView) turns() []turnChoice {
 	return turns
 }
 
-func (a *app) newTurnPicker() *pickerDialog[turnChoice] {
-	return newPickerDialog(pickerDialogConfig[turnChoice]{
-		stack: a.stack, title: "Jump to turn", verb: always[turnChoice]("jump"),
-		pickerConfig: pickerConfig[turnChoice]{
-			placeholder: "search recent prompts",
-			label:       func(turn turnChoice) string { return statusLineText(turn.prompt) },
-			detail:      func(turn turnChoice) string { return compactRelativeAge(turn.at) },
-			preview: func(turn turnChoice, width int) kit.Stack {
+func (a *app) newTurnPicker() *control.PickerDialog[turnChoice] {
+	return control.NewPickerDialog(control.PickerDialogConfig[turnChoice]{
+		Stack: a.stack, Title: "Jump to turn", Verb: control.Always[turnChoice]("jump"),
+		PickerConfig: control.PickerConfig[turnChoice]{
+			Placeholder: "search recent prompts",
+			Label:       func(turn turnChoice) string { return reading.OneLine(turn.prompt) },
+			Detail:      func(turn turnChoice) string { return compactRelativeAge(turn.at) },
+			Preview: func(turn turnChoice, width int) kit.Stack {
 				return a.transcript.previewTurn(turn, width)
 			},
-			previewRows: turnPreviewRows,
-			choose:      func(turn turnChoice) { a.goToTurn(turn.origin) },
+			PreviewRows: turnPreviewRows,
+			Choose:      func(turn turnChoice) { a.goToTurn(turn.origin) },
 		},
 	})
 }
@@ -121,10 +123,10 @@ func (t *transcriptView) previewTurn(turn turnChoice, width int) kit.Stack {
 		}
 	}
 	if !found {
-		return previewLines([]text.Line{text.Of("No longer in the conversation on screen", t.Theme.Warning)}, t.Theme.Glyphs)
+		return control.PreviewLines([]text.Line{text.Of("No longer in the conversation on screen", t.Theme.Warning)}, t.Theme.Glyphs)
 	}
 	var preview kit.Stack
-	if text.Width(statusLineText(turn.prompt)) > width-turnDetailWidth {
+	if text.Width(reading.OneLine(turn.prompt)) > width-turnDetailWidth {
 		preview = append(preview, newPromptExcerpt(t.Theme, turn.prompt))
 	}
 	if last != nil {
@@ -136,11 +138,11 @@ func (t *transcriptView) previewTurn(turn turnChoice, width int) kit.Stack {
 func (a *app) showTurns() {
 	choices := a.transcript.turns()
 	if len(choices) == 0 {
-		a.status.tell("there are no prompts on this page · " + firstKey(a.keys.application, showTimeline) + " for saved runs")
+		a.status.Tell("there are no prompts on this page · " + control.FirstKey(a.keys.application, showTimeline) + " for saved runs")
 		return
 	}
 	slices.Reverse(choices)
-	a.turnPicker.show(choices)
+	a.turnPicker.Show(choices)
 }
 
 func (a *app) goToTurn(origin entryOrigin) {
@@ -157,7 +159,7 @@ func (a *app) goToTurn(origin entryOrigin) {
 			return
 		}
 	}
-	a.status.tell("that prompt has left this page · " + firstKey(a.keys.application, showTimeline) + " for saved runs")
+	a.status.Tell("that prompt has left this page · " + control.FirstKey(a.keys.application, showTimeline) + " for saved runs")
 }
 
 func (t *transcriptView) alignTurn(id base.BlockID) {

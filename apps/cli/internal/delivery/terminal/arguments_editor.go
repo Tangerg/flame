@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/control"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/input"
@@ -16,7 +17,7 @@ import (
 const saveArguments keymap.Action = "save-arguments"
 
 type argumentsEditor struct {
-	dialog  *dialogFrame
+	dialog  *control.Dialog
 	text    *base.Editor
 	initial string
 	// leaving is set while the next key that closes the editor discards the
@@ -45,19 +46,18 @@ func (p *interruptPrompts) openApprovalArgumentEditor() {
 	var shortcuts keymap.Map
 	shortcuts.Bind(saveArguments, input.Ctrl.Rune('s'))
 	shortcuts.SetPressOnly(saveArguments, true)
-	e.dialog = p.stack.dialog(dialogConfig{
-		title:   "Edit tool arguments",
-		content: base.NewShortcuts(base.ShortcutsConfig{Content: editor.Element(), Keys: &shortcuts, First: true, Do: save}).Element(),
-		columns: dialogColumns, rows: dialogRows, fitted: true,
-		hints: func() []keyHint {
-			return []keyHint{{key: firstKey(&shortcuts, saveArguments), label: "save", action: saveArguments}}
+	e.dialog = p.stack.Dialog(control.DialogConfig{
+		Title:   "Edit tool arguments",
+		Content: base.NewShortcuts(base.ShortcutsConfig{Content: editor.Element(), Keys: &shortcuts, First: true, Do: save}).Element(),
+		Hints: func() []control.Hint {
+			return []control.Hint{{Key: control.FirstKey(&shortcuts, saveArguments), Label: "save", Action: saveArguments}}
 		},
-		act: func(action keymap.Action) { save(action) }, leave: "cancel", closeRequest: e.close,
-		dismissed: func() { p.approvalEditor = nil },
+		Act: func(action keymap.Action) { save(action) }, Leave: "cancel", CloseRequest: e.close,
+		Dismissed: func() { p.approvalEditor = nil },
 	})
 	session.Subscribe(func(base.ChangeMap) {
 		e.leaving = false
-		e.dialog.tell("")
+		e.dialog.Tell("")
 	})
 	p.approvalEditor = e
 	e.dialog.Show()
@@ -66,7 +66,7 @@ func (p *interruptPrompts) openApprovalArgumentEditor() {
 func (e *argumentsEditor) close() {
 	if !e.leaving && e.text.Text() != e.initial {
 		e.leaving = true
-		e.dialog.tell("Press again to discard your changes")
+		e.dialog.Tell("Press again to discard your changes")
 		return
 	}
 	e.dialog.Dismiss()
@@ -81,7 +81,7 @@ func (p *interruptPrompts) saveArguments(e *argumentsEditor) {
 	override, err := conversation.ParseToolArgumentOverride([]byte(value))
 	if err != nil {
 		e.leaving = false
-		e.dialog.warn(argumentsProblem(value, err))
+		e.dialog.Warn(argumentsProblem(value, err))
 		return
 	}
 	e.dialog.Dismiss()

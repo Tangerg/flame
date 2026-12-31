@@ -10,7 +10,9 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/agent/session"
 	"github.com/Tangerg/flame/apps/cli/internal/application/extensions"
 	"github.com/Tangerg/flame/apps/cli/internal/application/journal"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/control"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/reading"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -38,11 +40,11 @@ func (l *sessionLifecycle) prepareSessionImport(path string, admitted func() boo
 				return
 			}
 			if !admitted() {
-				l.status.warn("not imported, its plugin view is gone")
+				l.status.Warn("not imported, its plugin view is gone")
 				return
 			}
 			current := prepared.Current
-			title := cmp.Or(statusLineText(prepared.Title), "Untitled")
+			title := cmp.Or(reading.OneLine(prepared.Title), "Untitled")
 			detail := title + "\n" + countedNoun(prepared.Turns, "turn") + format.Separator + "exported " + format.Ago(prepared.ExportedAt)
 			var actions []confirmAction
 			for _, original := range prepared.Originals {
@@ -99,7 +101,7 @@ func (l *sessionLifecycle) exportSession(argument string, admitted func() bool) 
 				return
 			}
 			if !admitted() {
-				l.status.warn("not exported, its plugin view is gone")
+				l.status.Warn("not exported, its plugin view is gone")
 				return
 			}
 			l.publishSession(workspace, title, filename, document)
@@ -121,21 +123,21 @@ func (l *sessionLifecycle) publishSession(workspace, title, filename string, doc
 		},
 	)
 	if !started {
-		l.status.warn(sessionOutputOperation.busy().Error())
+		l.status.Warn(sessionOutputOperation.busy().Error())
 	}
 }
 
-func tellPublication(to notices, result sessionartifact.Publication) {
+func tellPublication(to control.Notices, result sessionartifact.Publication) {
 	exported := "exported the session to " + result.Path
 	switch {
 	case !result.Committed():
 		warnFailed(to, exportSession, result.Err)
 	case result.State == sessionartifact.Visible:
-		to.warn(exported + ", but the disk may not keep it: " + result.Err.Error())
+		to.Warn(exported + ", but the disk may not keep it: " + result.Err.Error())
 	case result.Err != nil:
-		to.warn(exported + ", but could not clean up: " + result.Err.Error())
+		to.Warn(exported + ", but could not clean up: " + result.Err.Error())
 	default:
-		to.tell(exported)
+		to.Tell(exported)
 	}
 }
 

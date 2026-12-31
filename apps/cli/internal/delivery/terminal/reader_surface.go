@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/retry"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/control"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/reading"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/grid"
@@ -24,12 +26,12 @@ type readerQuery struct {
 	available func() bool
 	// list is the one that the document is opened from, and that is there again
 	// after it.
-	list *dialogFrame
+	list *control.Dialog
 }
 
 // place is where to say what became of the query. A list stays until there is a
 // document to read.
-func (q *readerQuery) place(page notices) notices {
+func (q *readerQuery) place(page control.Notices) control.Notices {
 	if q.list != nil && q.list.Open() {
 		return q.list
 	}
@@ -62,19 +64,19 @@ type readerSurface struct {
 	documentOperation operationSlot
 	watchOperation    operationSlot
 	catalog           CatalogChanges
-	notices           notices
+	notices           control.Notices
 }
 
 type readerSurfaceConfig struct {
 	after        func(time.Duration, func()) func()
 	catalog      CatalogChanges
 	presentation blockPresentation
-	stack        *workspaceScene
+	stack        *control.Stack
 	loop         *program.Runtime
 	followShell  func(string, string)
 	confirmShell func(keymap.Action)
 	tasks        taskRunner
-	notices      notices
+	notices      control.Notices
 }
 
 func newReaderSurface(cfg readerSurfaceConfig) *readerSurface {
@@ -101,10 +103,10 @@ func newReaderSurface(cfg readerSurfaceConfig) *readerSurface {
 			if r.pane.prose {
 				columns = readingColumns
 			}
-			return []image.Rectangle{pageColumn(space.Point, columns)}
+			return []image.Rectangle{control.PageColumn(space.Point, columns)}
 		},
 	})
-	r.dialog = cfg.stack.page(base.DialogConfig{
+	r.dialog = cfg.stack.Page(base.DialogConfig{
 		Content: column.Element(), Dismissed: r.releaseDocument, CloseRequest: r.pane.leave,
 	})
 	r.pane.title, r.pane.close = r.dialog.Title, r.dismiss
@@ -126,7 +128,7 @@ func (r *readerSurface) show(query *readerQuery) {
 		case err != nil:
 			warnFailed(place, "load "+query.subject, err)
 		case query.available != nil && !query.available():
-			place.warn(query.subject + " is no longer available")
+			place.Warn(query.subject + " is no longer available")
 		default:
 			r.open(query, document)
 		}
@@ -138,7 +140,7 @@ func (r *readerSurface) forget() { r.tasks.operations.Cancel(r.documentOperation
 
 func (r *readerSurface) open(query *readerQuery, document readerDocument) {
 	r.releaseDocument()
-	r.notices.tell("")
+	r.notices.Tell("")
 	r.shown = query
 	r.replace(document, &readerPlacement{})
 	if document.details != nil {
@@ -236,7 +238,7 @@ func (r *readerSurface) restoreSource(entry *transcriptEntry) {
 
 func (r *readerSurface) replace(document readerDocument, placement *readerPlacement) {
 	r.pane.replace(document, placement)
-	r.dialog.SetTitle(cmp.Or(statusLineText(document.Title), "Entry"))
+	r.dialog.SetTitle(cmp.Or(reading.OneLine(document.Title), "Entry"))
 }
 
 func (r *readerSurface) showing(query *readerQuery) bool {
@@ -340,7 +342,7 @@ func (a *app) readEntry(entry *transcriptEntry, mode readerMode) {
 	}
 	target := entry.readerTarget(a.transcript.readerWidth(), mode)
 	if target == nil {
-		a.status.tell("there is nothing to read here")
+		a.status.Tell("there is nothing to read here")
 		return
 	}
 	selected := a.transcript.entries[a.transcript.selectedID()] == entry

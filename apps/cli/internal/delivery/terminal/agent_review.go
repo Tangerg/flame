@@ -48,7 +48,7 @@ func (a *app) reviewAgentInterrupts(d *agentDashboard) {
 		return
 	}
 	if slot := agentReviewOperation.forTarget(b.pane.previewID); b.tasks.operations.Active(slot) {
-		b.warn(slot.busy().Error())
+		b.Warn(slot.busy().Error())
 		return
 	}
 	preview := b.pane.preview
@@ -62,7 +62,7 @@ func (a *app) reviewAgentInterrupts(d *agentDashboard) {
 		return
 	}
 	if _, pending := b.workbench.PendingAnswers(b.pane.previewID); pending {
-		b.warn("open this session to review your saved answers")
+		b.Warn("open this session to review your saved answers")
 		return
 	}
 	target := &agentReview{browser: b, source: preview.view, cancel: a.stopAgentRun}
@@ -83,7 +83,7 @@ func (b *sessionBrowser) finishOpeningReview() {
 		return
 	}
 	if !request.ready(preview) {
-		b.tell("the request is no longer waiting")
+		b.Tell("the request is no longer waiting")
 		return
 	}
 	d.review()
@@ -96,9 +96,9 @@ func (b *sessionBrowser) closeAgentReview() {
 	}
 }
 
-func (r *agentReview) tell(message string) { r.browser.tell(message) }
+func (r *agentReview) Tell(message string) { r.browser.Tell(message) }
 
-func (r *agentReview) warn(message string) { r.browser.warn(message) }
+func (r *agentReview) Warn(message string) { r.browser.Warn(message) }
 
 func (r *agentReview) fail(err error) {
 	r.browser.closeAgentReview()
@@ -120,11 +120,11 @@ func (r *agentReview) resumeInterrupts(review *interruptReview) {
 		if err != nil {
 			warnFailed(r, "send your decisions", err)
 		} else {
-			r.tell("")
+			r.Tell("")
 		}
 		b.refreshOpenCatalog()
 	}) {
-		r.warn(slot.busy().Error())
+		r.Warn(slot.busy().Error())
 	}
 }
 

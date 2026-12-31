@@ -1,6 +1,8 @@
 package reading
 
 import (
+	"strings"
+
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/kit"
@@ -64,4 +66,9 @@ func DrawRows(view grid.View, rows []text.Row) {
 	for y := visible.Min.Y; y < min(visible.Max.Y, len(rows)); y++ {
 		rows[y].Content.Draw(view, rows[y].Offset, y)
 	}
+}
+
+// OneLine is text for a row that has no room for a second one.
+func OneLine(value string) string {
+	return text.Printable(strings.Join(strings.Fields(value), " "))
 }

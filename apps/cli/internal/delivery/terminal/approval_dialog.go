@@ -6,7 +6,9 @@ import (
 	"image"
 	"strings"
 
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/control"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/reading"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/base"
@@ -46,7 +48,7 @@ type approvalPane struct {
 	scrolls  bool
 	gap      int
 	inspect  func()
-	notices  notices
+	notices  control.Notices
 	leave    func()
 }
 
@@ -149,14 +151,14 @@ func (a *approvalPane) replacePreview(blocks kit.Stack) {
 // verdict names the decision in force once it has scrolled away. The link leads
 // to the opposite decision when that is out of view.
 func (a *approvalPane) verdict(width int) (decision, link text.Line, opposite approvalAction) {
-	if a.choice != nil && !a.choice.rows.shows(a.choice.Selected()) {
+	if a.choice != nil && !a.choice.rows.Shows(a.choice.Selected()) {
 		decision = a.decision()
 	}
 	opposite, link = a.oppositeOnce()
-	room := max(width-a.risk.Width()-choiceGap, 0)
+	room := max(width-a.risk.Width()-control.ChoiceGap, 0)
 	decision = decision.Truncate(room, a.theme.Glyphs.Ellipsis)
 	if len(decision) != 0 && len(link) != 0 {
-		room -= choiceGap
+		room -= control.ChoiceGap
 	}
 	if a.merged || decision.Width()+link.Width() > room {
 		link = nil
@@ -169,7 +171,7 @@ func (a *approvalPane) verdictWidth(width int) int {
 	used := 0
 	for _, line := range []text.Line{decision, link} {
 		if len(line) != 0 {
-			used += line.Width() + choiceGap
+			used += line.Width() + control.ChoiceGap
 		}
 	}
 	return used
@@ -189,7 +191,7 @@ func (a *approvalPane) drawHeading(frame scene.Frame) {
 		x -= link.Width()
 		shortcut = approvalShortcut{approvalOffer{a.choice, opposite}, grid.Area(x, 0, link.Width(), 1)}
 		link.Draw(frame.View, x, 0)
-		x -= choiceGap
+		x -= control.ChoiceGap
 	}
 	a.shortcut.Stage(frame, shortcut)
 	decision.Draw(frame.View, x-decision.Width(), 0)
@@ -220,7 +222,7 @@ func (a *approvalPane) oppositeOnce() (approvalAction, text.Line) {
 	for i := range a.choice.Len() {
 		other, _ := a.choice.At(i)
 		if other.decision != "" && other.decision != chosen.decision && other.remember == "" {
-			if a.choice.rows.shows(i) {
+			if a.choice.rows.Shows(i) {
 				return approvalAction{}, nil
 			}
 			label := strings.ToLower(other.heading(a.theme, a.edited).String())
@@ -327,7 +329,7 @@ func (a *approvalPane) drawPreview(frame scene.Frame) {
 	}
 	if total > rows {
 		start := window.BodyFrom - window.Content.StartRow()
-		position = text.Of(" "+visibleRows(start, rows, total), a.theme.Muted)
+		position = text.Of(" "+control.RowsShown(start, rows, total), a.theme.Muted)
 	}
 	if original.Width()+position.Width() > width {
 		position = nil
@@ -350,7 +352,7 @@ func (p *interruptPrompts) fitApproval(width, limit int) (complete bool) {
 	case spare < preview+choices:
 		choices = min(max(spare-1, 1), compactApprovalRows)
 	}
-	a.choice.rows.fit(choices)
+	a.choice.rows.Fit(choices)
 	return complete
 }
 
@@ -420,12 +422,12 @@ func (p *interruptPrompts) prepareApproval(approval conversation.Approval, previ
 	p.approvalPane.summary = text.Of(format.ApprovalReasons(approval.Reasons), p.Theme.Text)
 	detail := []text.Line{append(p.approvalPane.risk.Clone(), p.approvalPane.summary...)}
 	if problem := p.review.submissionFailure; problem != "" {
-		p.approvalPane.summary = text.Of(statusLineText(problem), p.Theme.Danger)
+		p.approvalPane.summary = text.Of(reading.OneLine(problem), p.Theme.Danger)
 		detail = append(detail, p.approvalPane.summary)
 	}
 	p.approvalPane.detail.SetText(detail)
 	p.setApprovalPreview()
-	p.approvalDialog.SetTitle(statusLineText(p.approvalPane.title))
+	p.approvalDialog.SetTitle(reading.OneLine(p.approvalPane.title))
 }
 
 func (p *interruptPrompts) approvalSummary() string {
@@ -433,7 +435,7 @@ func (p *interruptPrompts) approvalSummary() string {
 	if err := p.approvalPane.form.Controller().Error(); err != nil {
 		problem = err.Error()
 		if errors.Is(err, protocol.ErrEditForbidden) {
-			problem += "\nEditable values · " + statusLineText(strings.Join(p.approval.EditablePaths, ", "))
+			problem += "\nEditable values · " + reading.OneLine(strings.Join(p.approval.EditablePaths, ", "))
 		}
 	}
 	return strings.Join(nonEmptyStrings([]string{

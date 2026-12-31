@@ -138,7 +138,7 @@ func (s *skillScreens) changeSkillState(text wording, name string, state protoco
 				warnFailed(s, text.do+name, err)
 				return
 			}
-			s.tell(text.done + name)
+			s.Tell(text.done + name)
 		},
 	)
 	if !started {
@@ -249,15 +249,15 @@ func (s *skillScreens) decideSkillProposal(proposal protocol.SkillProposal, verd
 			}
 			switch {
 			case result.Problem != nil:
-				s.warn(text.done + ", but could not publish it: " + failure.Explain(result.Problem))
+				s.Warn(text.done + ", but could not publish it: " + failure.Explain(result.Problem))
 			case result.Decision == protocol.PublicationApproved && result.State != protocol.PublicationPublished:
-				s.tell(text.done + ", its publication is " + string(result.State))
+				s.Tell(text.done + ", its publication is " + string(result.State))
 			default:
-				s.tell(text.done)
+				s.Tell(text.done)
 			}
 		},
 	)
 	if !started {
-		s.warn(skillOperation.busy().Error())
+		s.Warn(skillOperation.busy().Error())
 	}
 }

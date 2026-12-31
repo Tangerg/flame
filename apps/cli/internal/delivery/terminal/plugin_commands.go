@@ -26,7 +26,7 @@ func (e *localExtensions) registerCommands(catalog *commandCatalog) {
 			},
 			nil,
 		); err != nil {
-			e.status.warn(err.Error())
+			e.status.Warn(err.Error())
 		}
 	}
 }
@@ -71,11 +71,11 @@ func (e *localExtensions) ReloadPlugin(id string) {
 	}
 	switch len(failed) {
 	case 0:
-		e.status.tell("reloaded the plugin " + id)
+		e.status.Tell("reloaded the plugin " + id)
 	case 1:
 		warnFailed(e.status, "reload the plugin "+failed[0].PluginID, failed[0].Err)
 	default:
-		e.status.warn(fmt.Sprintf("%d plugins did not reload · /plugins for details", len(failed)))
+		e.status.Warn(fmt.Sprintf("%d plugins did not reload · /plugins for details", len(failed)))
 	}
 }
 
@@ -94,5 +94,5 @@ func (e *localExtensions) UnloadPlugin(id string) {
 		warnFailed(e.status, unload, err)
 		return
 	}
-	e.status.tell("unloaded the plugin " + id)
+	e.status.Tell("unloaded the plugin " + id)
 }

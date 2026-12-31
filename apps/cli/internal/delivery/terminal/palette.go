@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/extensions"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/control"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/text"
@@ -13,12 +14,12 @@ import (
 func (a *app) chooseCommand(item base.Candidate) {
 	name := item.Text
 	if err := a.commands.refusal(name, a); err != nil {
-		a.status.warn(err.Error())
+		a.status.Warn(err.Error())
 		return
 	}
 	if a.commands.arguments(name).Required() {
 		if !a.composer.Controller().Empty() {
-			a.status.warn("/" + name + " needs arguments, stash or send the draft first")
+			a.status.Warn("/" + name + " needs arguments, stash or send the draft first")
 			return
 		}
 		a.composer.Controller().SetText("/" + name + " ")
@@ -29,28 +30,28 @@ func (a *app) chooseCommand(item base.Candidate) {
 }
 
 func (a *app) showCommandPalette() {
-	a.palette.search()
+	a.palette.Search()
 }
 
-func (a *app) newCommandPalette(title string, catalog *commandCatalog, choose func(base.Candidate)) *pickerDialog[base.Candidate] {
-	return newPickerDialog(pickerDialogConfig[base.Candidate]{
-		stack: a.stack, title: title,
-		verb: func(item base.Candidate) string {
+func (a *app) newCommandPalette(title string, catalog *commandCatalog, choose func(base.Candidate)) *control.PickerDialog[base.Candidate] {
+	return control.NewPickerDialog(control.PickerDialogConfig[base.Candidate]{
+		Stack: a.stack, Title: title,
+		Verb: func(item base.Candidate) string {
 			if catalog.arguments(item.Text).Required() {
 				return "add arguments"
 			}
 			return "run"
 		},
-		pickerConfig: pickerConfig[base.Candidate]{
-			placeholder: "search commands", column: commandDetailColumn, choose: choose,
-			source: func(_ context.Context, query string, deliver func(base.Matches[base.Candidate])) {
+		PickerConfig: control.PickerConfig[base.Candidate]{
+			Placeholder: "search commands", Column: commandDetailColumn, Choose: choose,
+			Source: func(_ context.Context, query string, deliver func(base.Matches[base.Candidate])) {
 				deliver(base.Matches[base.Candidate]{Items: catalog.choices(query, a)})
 			},
-			label:   base.Candidate.DisplayLabel,
-			detail:  func(item base.Candidate) string { return item.Detail },
-			aside:   func(item base.Candidate) text.Line { return text.Line{{Text: catalog.shortcut(item.Text)}} },
-			matched: func(item base.Candidate) ([]int, []int) { return item.LabelMatches, item.DetailMatches },
-			heading: func(item base.Candidate) (string, bool) { return item.Label, item.Text == "" },
+			Label:   base.Candidate.DisplayLabel,
+			Detail:  func(item base.Candidate) string { return item.Detail },
+			Aside:   func(item base.Candidate) text.Line { return text.Line{{Text: catalog.shortcut(item.Text)}} },
+			Matched: func(item base.Candidate) ([]int, []int) { return item.LabelMatches, item.DetailMatches },
+			Heading: func(item base.Candidate) (string, bool) { return item.Label, item.Text == "" },
 		},
 	})
 }

@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/reading"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
@@ -101,7 +102,7 @@ func (a *app) raiseAttention(signal attentionSignal) {
 
 func (a *app) setWindowTitle() {
 	title := "flame"
-	if name := statusLineText(a.session.Info.Title); name != "" {
+	if name := reading.OneLine(a.session.Info.Title); name != "" {
 		title += " — " + name
 	}
 	if marker := a.attention.Marker(); marker != "" {
@@ -119,7 +120,7 @@ func (a *app) announceAway(asking *protocol.SessionCard) {
 	if asking == nil {
 		return
 	}
-	message := cmp.Or(statusLineText(asking.Title), "1 session") + " needs your input"
+	message := cmp.Or(reading.OneLine(asking.Title), "1 session") + " needs your input"
 	a.raiseAttention(attentionSignal{priority: attentionInformational, marker: "action required", notification: message})
 }
 

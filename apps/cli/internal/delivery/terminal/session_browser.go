@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/control"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
@@ -22,9 +23,9 @@ import (
 type sessionBrowser struct {
 	pane                  *sessionCenterPane
 	dialog                modal
-	renameDialog          *dialogFrame
-	openings              *pickerDialog[authoring.Prompt]
-	worktrees             *pickerDialog[worktreeChoice]
+	renameDialog          *control.Dialog
+	openings              *control.PickerDialog[authoring.Prompt]
+	worktrees             *control.PickerDialog[worktreeChoice]
 	review                *interruptPrompts
 	catalogIntent         sessionCatalogIntent
 	catalogRefreshPending bool
@@ -38,13 +39,13 @@ type sessionBrowser struct {
 	workbench    *workbench.Store
 	session      *sessionState
 	tasks        taskRunner
-	stack        *workspaceScene
+	stack        *control.Stack
 	confirm      *confirmPrompt
 	theme        kit.Theme
 	clipboard    program.Clipboard
 	presentation func() blockPresentation
 
-	notices  notices
+	notices  control.Notices
 	switchTo func(string)
 	// A nil update refreshes the count without another notification.
 	awaited func(*protocol.SessionCard)
@@ -66,16 +67,16 @@ func (b *sessionBrowser) showCatalog(dashboard *agentDashboard) {
 		b.switchTo(session.ID)
 	})
 	if dashboard != nil {
-		pane.picker = newPicker(b.theme, rows)
-		b.dialog = b.stack.page(base.DialogConfig{Title: dashboardTitle, Content: pane.page(), Dismissed: b.stopCatalogReads})
+		pane.picker = control.NewPicker(b.theme, rows)
+		b.dialog = b.stack.Page(base.DialogConfig{Title: dashboardTitle, Content: pane.page(), Dismissed: b.stopCatalogReads})
 	} else {
-		rows.preview = func(row sessionRow, width int) kit.Stack { return pane.caption(*row.card, width) }
-		rows.previewRows = sessionPreviewRows
-		sessions := newPickerDialog(pickerDialogConfig[sessionRow]{
-			pickerConfig: rows, stack: b.stack, title: "Sessions", verb: always[sessionRow]("open"),
-			hints: pane.hints, keys: pane.keys, do: pane.act, dismissed: b.stopCatalogReads,
+		rows.Preview = func(row sessionRow, width int) kit.Stack { return pane.caption(*row.card, width) }
+		rows.PreviewRows = sessionPreviewRows
+		sessions := control.NewPickerDialog(control.PickerDialogConfig[sessionRow]{
+			PickerConfig: rows, Stack: b.stack, Title: "Sessions", Verb: control.Always[sessionRow]("open"),
+			Hints: pane.hints, Keys: pane.keys, Do: pane.act, Dismissed: b.stopCatalogReads,
 		})
-		pane.picker, pane.sheet, b.dialog = sessions.picker, sessions.dialog, sessions.dialog
+		pane.picker, pane.sheet, b.dialog = sessions.Picker, sessions.Dialog, sessions.Dialog
 	}
 	pane.watch()
 	b.loadSessionCatalog(openSessionCatalog)
@@ -106,11 +107,11 @@ func (b *sessionBrowser) unsent(id string) authoring.Message {
 func (b *sessionBrowser) dismiss() {
 	b.closeAgentReview()
 	if b.worktrees != nil {
-		b.worktrees.dialog.Dismiss()
+		b.worktrees.Dialog.Dismiss()
 		b.worktrees = nil
 	}
 	if b.openings != nil {
-		b.openings.dialog.Dismiss()
+		b.openings.Dialog.Dismiss()
 		b.openings = nil
 	}
 	b.dismissCatalog()
@@ -120,11 +121,11 @@ func (b *sessionBrowser) dismiss() {
 	}
 }
 
-func (b *sessionBrowser) tell(message string) { b.place().tell(message) }
+func (b *sessionBrowser) Tell(message string) { b.place().Tell(message) }
 
-func (b *sessionBrowser) warn(message string) { b.place().warn(message) }
+func (b *sessionBrowser) Warn(message string) { b.place().Warn(message) }
 
-func (b *sessionBrowser) place() notices {
+func (b *sessionBrowser) place() control.Notices {
 	if b.dialog != nil && b.dialog.Open() {
 		return b.pane
 	}
@@ -157,9 +158,9 @@ func (b *sessionBrowser) rename(session conversation.Card, title string) {
 }
 
 func (b *sessionBrowser) openSessionRename(session conversation.Card) {
-	title, field := lineField("Title", base.EditorConfig{Initial: session.Title, Clipboard: b.clipboard}, requiredText)
+	title, field := control.LineField("Title", base.EditorConfig{Initial: session.Title, Clipboard: b.clipboard}, control.Required)
 	title.SelectAll()
-	var dialog *dialogFrame
+	var dialog *control.Dialog
 	leave := func() {
 		if b.renameDialog == dialog {
 			dialog.Dismiss()
@@ -194,13 +195,13 @@ func (b *sessionBrowser) openSessionRename(session conversation.Card) {
 		case b.renameFromCenter(session, trimmed, settled):
 			dialog.Dismiss()
 		default:
-			dialog.warn(sessionTitleOperation.busy().Error())
+			dialog.Warn(sessionTitleOperation.busy().Error())
 		}
 		return scene.Applied, nil
 	}
-	dialog = b.stack.form(formDialogConfig{
-		title: "Rename session", submit: func() string { return "rename" }, leave: "cancel", closeRequest: leave,
-		FormConfig: base.FormConfig{Fields: []*base.Field{field}, Submit: submit},
+	dialog = b.stack.Form(control.FormConfig{
+		Title: "Rename session", Fields: []*base.Field{field}, Verb: func() string { return "rename" }, Submit: submit,
+		Leave: "cancel", CloseRequest: leave,
 	})
 	b.renameDialog = dialog
 	dialog.Show()
@@ -208,11 +209,11 @@ func (b *sessionBrowser) openSessionRename(session conversation.Card) {
 
 func (b *sessionBrowser) openSessionDelete(session conversation.Card) {
 	if session.ID == b.session.Info.ID {
-		b.warn("open another session before you delete this one")
+		b.Warn("open another session before you delete this one")
 		return
 	}
 	if b.deliveries[session.ID] != nil {
-		b.warn("wait for the replies on their way before you delete this session")
+		b.Warn("wait for the replies on their way before you delete this session")
 		return
 	}
 	b.confirm.ask("Delete this session permanently?", "Delete", b.pane.title(session), func() { b.deleteSessionFromCenter(session) })
@@ -236,7 +237,7 @@ func (b *sessionBrowser) updateSessionFromCenter[T any](slot operationSlot, writ
 		},
 	)
 	if !started {
-		b.warn(slot.busy().Error())
+		b.Warn(slot.busy().Error())
 	}
 	return started
 }
@@ -258,12 +259,12 @@ func (b *sessionBrowser) deleteSessionFromCenter(reviewed conversation.Card) {
 			b.forgetAway(id)
 			b.refreshOpenCatalog()
 			if err := b.workbench.ForgetSession(id); err != nil {
-				b.warn("the session is deleted, but its local drafts are not: " + err.Error())
+				b.Warn("the session is deleted, but its local drafts are not: " + err.Error())
 			}
 		},
 	)
 	if !started {
-		b.warn(slot.busy().Error())
+		b.Warn(slot.busy().Error())
 	}
 }
 
@@ -276,4 +277,12 @@ func compactRelativeAge(at time.Time) string {
 		return "now"
 	}
 	return strconv.Itoa(amount) + unit
+}
+
+// modal is a dialog of any look.
+type modal interface {
+	Show() bool
+	Open() bool
+	Foreground() bool
+	Dismiss() bool
 }

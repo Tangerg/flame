@@ -3,6 +3,7 @@ package terminal
 import (
 	"image"
 
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/control"
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/keymap"
@@ -45,9 +46,9 @@ func (a *app) statusRow() scene.Element {
 				return event.Result(false)
 			}
 			target, _ := event.Read(&shown, func(controls []statusControl) statusTarget {
-				for _, control := range controls {
-					if mouse.Pos.In(control.area) {
-						return control.statusTarget
+				for _, shown := range controls {
+					if mouse.Pos.In(shown.area) {
+						return shown.statusTarget
 					}
 				}
 				return statusTarget{}
@@ -63,10 +64,10 @@ func (a *app) statusRow() scene.Element {
 // statusKeys stand at the right end. The state keeps some cells beside each.
 func (a *app) statusKeys(width int) (placed []statusKey, room int) {
 	room = width
-	place := func(hint keyHint, state int, target statusTarget) bool {
-		line := hint.line(a.status.theme)
+	place := func(hint control.Hint, state int, target statusTarget) bool {
+		line := hint.Line(a.status.theme)
 		used := line.Width()
-		gap := min(controlGap, room-used-state)
+		gap := min(control.HintGap, room-used-state)
 		if used == 0 || gap < 2 {
 			return false
 		}
@@ -80,11 +81,11 @@ func (a *app) statusKeys(width int) (placed []statusKey, room int) {
 		stop := statusTarget{action: cancelRun, run: current.runID(), condition: current.cancelCondition()}
 		const minimumState = 10
 		shownKey := false
-		if key := firstKey(a.keys.application, cancelRun); key != "" && !a.cancelClearsDraft() {
-			shownKey = place(keyHint{key: key, label: "stop"}, minimumState, stop)
+		if key := control.FirstKey(a.keys.application, cancelRun); key != "" && !a.cancelClearsDraft() {
+			shownKey = place(control.Hint{Key: key, Label: "stop"}, minimumState, stop)
 		}
 		if !shownKey && a.settings.UI.Mouse && a.canStop() {
-			place(keyHint{label: "[stop]"}, minimumState, stop)
+			place(control.Hint{Label: "[stop]"}, minimumState, stop)
 		}
 	}
 	if a.runs.stoppable() && !a.prompts.parked() {
@@ -93,7 +94,7 @@ func (a *app) statusKeys(width int) (placed []statusKey, room int) {
 		}
 	}
 	if running := a.shellPicker.running(); running > 0 {
-		place(keyHint{label: "[" + countedNoun(running, "shell") + "]"}, 24, statusTarget{action: openShells})
+		place(control.Hint{Label: "[" + countedNoun(running, "shell") + "]"}, 24, statusTarget{action: openShells})
 	}
 	return placed, room
 }
@@ -128,7 +129,7 @@ func (a *app) drawStatusRow(view grid.View) []statusControl {
 	used, cost := a.status.draw(view, room, finding, atEnd)
 	if receipt != "" && right-used >= 2 {
 		if edge < width {
-			right -= min(controlGap, (right-used)/2)
+			right -= min(control.HintGap, (right-used)/2)
 		}
 		view.Text(right, 0, receipt, a.status.theme.Muted)
 	}
@@ -136,7 +137,7 @@ func (a *app) drawStatusRow(view grid.View) []statusControl {
 	if stopped := a.activity.stoppedAt(); stopped != "" && !finding && !a.shell.sidebar.visible(image.Pt(a.loop.Size())) {
 		at := statusTextColumn
 		if used > 0 {
-			at = used + controlGap
+			at = used + control.HintGap
 		}
 		line := text.Of(stopped, a.status.theme.Muted).Truncate(max(room-at, 0), a.status.theme.Glyphs.Ellipsis)
 		add(grid.Area(at, 0, line.Draw(view, at, 0), 1), showPlan)

@@ -23,7 +23,7 @@ func (a *app) recordLatestFeedback(source protocol.Source, argument string) erro
 				warnFailed(a.status, "record the feedback", err)
 				return
 			}
-			a.status.tell("recorded the feedback")
+			a.status.Tell("recorded the feedback")
 		},
 	) {
 		return feedbackOperation.busy()

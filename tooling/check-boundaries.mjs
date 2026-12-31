@@ -120,7 +120,7 @@ const imports = run(
 
 // What the terminal's screens are built from may use Oolong, and nothing of Flame
 // but the parts listed here.
-const terminalParts = { reading: [] };
+const terminalParts = { reading: [], control: ["reading"] };
 const parts = run(
   "go",
   [

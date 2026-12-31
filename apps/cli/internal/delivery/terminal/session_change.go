@@ -9,6 +9,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/retry"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/reading"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -43,7 +44,7 @@ type sessionChangeReceipt struct {
 }
 
 func (r sessionChangeReceipt) summary() string {
-	if title := statusLineText(r.title); title != "" {
+	if title := reading.OneLine(r.title); title != "" {
 		return r.action + format.Separator + title
 	}
 	return r.action
@@ -89,14 +90,14 @@ func (l *sessionLifecycle) openSession(id, doing string) {
 		if err != nil {
 			stop()
 			if receipt := l.session.change.receipt; receipt != nil {
-				l.status.warn(receipt.summary() + " · could not open it: " + err.Error())
+				l.status.Warn(receipt.summary() + " · could not open it: " + err.Error())
 			} else {
 				warnFailed(l.status, "open the session", err)
 			}
 		} else {
 			l.watchSession(opened.Observation, stop)
 			if len(opened.unconfirmed) != 0 {
-				l.status.warn(strings.Join(opened.unconfirmed, format.Separator))
+				l.status.Warn(strings.Join(opened.unconfirmed, format.Separator))
 			}
 		}
 		l.finishSessionChange()
@@ -120,15 +121,15 @@ func (l *sessionLifecycle) runSessionChange[T any](text wording, kind sessionCha
 
 func (l *sessionLifecycle) beginSessionChange(action string, kind sessionChangeKind) bool {
 	if kind == editSession && l.runs.observing() {
-		l.status.warn(errRunFirst.Error())
+		l.status.Warn(errRunFirst.Error())
 		return false
 	}
 	if err := l.runs.detachBlocker(); err != nil {
-		l.status.warn(err.Error())
+		l.status.Warn(err.Error())
 		return false
 	}
 	if l.tasks.operations.Active(sessionChangeOperation) {
-		l.status.warn(sessionChangeOperation.busy().Error())
+		l.status.Warn(sessionChangeOperation.busy().Error())
 		return false
 	}
 	l.tasks.operations.Cancel(runtimeStatusOperation)
@@ -179,7 +180,7 @@ func (r *runs) detachBlocker() error {
 
 func (l *sessionLifecycle) runSessionChangeStep[T any](doing string, work func(context.Context) (T, error), apply func(T, error)) {
 	settle := func(result T, err error) {
-		l.status.tell("")
+		l.status.Tell("")
 		apply(result, err)
 	}
 	if !l.tasks.announcing(l.status, doing).sessionSettlement(sessionChangeOperation, work, settle) {
@@ -196,9 +197,9 @@ func (l *sessionLifecycle) cancelSessionChange() bool {
 		stop()
 	}
 	if receipt := l.session.change.receipt; receipt == nil {
-		l.status.tell("stopped waiting for the session change")
+		l.status.Tell("stopped waiting for the session change")
 	} else {
-		l.status.tell(receipt.summary() + " · not opened")
+		l.status.Tell(receipt.summary() + " · not opened")
 	}
 	l.finishSessionChange()
 	l.runs.drainQueue()

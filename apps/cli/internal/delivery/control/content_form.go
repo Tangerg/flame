@@ -1,4 +1,4 @@
-package terminal
+package control
 
 import (
 	"fmt"
@@ -13,31 +13,31 @@ import (
 	"github.com/Tangerg/oolong/ui/kit"
 )
 
-// confirmationContentPane keeps a form in place below content of any length.
-type confirmationContentPane struct {
-	theme           kit.Theme
+// ContentForm keeps a form in place below content of any length.
+type ContentForm struct {
+	Theme           kit.Theme
 	viewport        *base.Viewport
 	form            *kit.Form
 	scrolls         bool
-	positionOnFrame bool
+	PositionOnFrame bool
 	group           *scene.Group
 }
 
 // The row below the content also says how much of it is out of view.
-const contentFooterRows = 1
+const ContentFooterRows = 1
 
-var scrollHint = keyHint{key: "pgup/pgdn", label: "scroll"}
+var ScrollHint = Hint{Key: "pgup/pgdn", Label: "scroll"}
 
-func newConfirmationContent(theme kit.Theme, content grid.Drawable, form *kit.Form) *confirmationContentPane {
-	p := &confirmationContentPane{
-		theme: theme, form: form,
+func NewContentForm(theme kit.Theme, content grid.Drawable, form *kit.Form) *ContentForm {
+	p := &ContentForm{
+		Theme: theme, form: form,
 		viewport: base.NewViewport(base.ViewportConfig{Content: scene.NewElement(scene.Passive(content))}),
 	}
 	p.viewport.Element().SetFocusable(func() bool { return false })
 	p.group = scene.NewGroup(scene.GroupConfig{
 		Items: []scene.Item{{Element: p.viewport.Element()}, {Element: form.Element()}},
 		Element: scene.ElementConfig{
-			Measure: layout.MeasureRows(p.HeightForWidth), Paint: p.drawPosition, Shortcut: onKey(p.scroll),
+			Measure: layout.MeasureRows(p.HeightForWidth), Paint: p.drawPosition, Shortcut: OnKey(p.scroll),
 		},
 		Layout: func(space scene.Space, _ []scene.Item) []image.Rectangle {
 			rows := p.contentRows(space.Point)
@@ -51,33 +51,33 @@ func newConfirmationContent(theme kit.Theme, content grid.Drawable, form *kit.Fo
 	return p
 }
 
-func (p *confirmationContentPane) Element() scene.Element { return p.group.Element() }
+func (p *ContentForm) Element() scene.Element { return p.group.Element() }
 
-func (p *confirmationContentPane) HeightForWidth(width int) int {
-	return p.viewport.HeightForWidth(width) + contentFooterRows + p.form.HeightForWidth(width)
+func (p *ContentForm) HeightForWidth(width int) int {
+	return p.viewport.HeightForWidth(width) + ContentFooterRows + p.form.HeightForWidth(width)
 }
 
-func (p *confirmationContentPane) gap() int {
-	if p.positionOnFrame {
+func (p *ContentForm) gap() int {
+	if p.PositionOnFrame {
 		return 0
 	}
-	return contentFooterRows
+	return ContentFooterRows
 }
 
-func (p *confirmationContentPane) contentRows(space image.Point) int {
+func (p *ContentForm) contentRows(space image.Point) int {
 	return max(space.Y-p.gap()-p.form.HeightForWidth(space.X), min(space.Y, 1))
 }
 
-func visibleRows(start, rows, total int) string {
+func RowsShown(start, rows, total int) string {
 	if rows == 1 {
 		return fmt.Sprintf("%d/%d", start+1, total)
 	}
 	return fmt.Sprintf("%d–%d/%d", start+1, min(start+rows, total), total)
 }
 
-func (p *confirmationContentPane) drawPosition(frame scene.Frame) {
+func (p *ContentForm) drawPosition(frame scene.Frame) {
 	width, height := frame.Size()
-	if p.positionOnFrame {
+	if p.PositionOnFrame {
 		return
 	}
 	rows, total := p.contentRows(image.Pt(width, height)), p.viewport.HeightForWidth(width)
@@ -85,13 +85,13 @@ func (p *confirmationContentPane) drawPosition(frame scene.Frame) {
 		return
 	}
 	start := p.viewport.Scroll().Resolve(total, rows)
-	kit.Split{End: text.Of(visibleRows(start, rows, total), p.theme.Muted)}.
+	kit.Split{End: text.Of(RowsShown(start, rows, total), p.Theme.Muted)}.
 		Draw(frame.View.Sub(grid.Area(0, rows, width, 1)))
 }
 
 // The border paints before the viewport lays out, including after a resize.
-func (p *confirmationContentPane) footer(space image.Point) string {
-	if !p.positionOnFrame {
+func (p *ContentForm) Footer(space image.Point) string {
+	if !p.PositionOnFrame {
 		return ""
 	}
 	rows, total := p.contentRows(space), p.viewport.HeightForWidth(space.X)
@@ -99,12 +99,12 @@ func (p *confirmationContentPane) footer(space image.Point) string {
 		return ""
 	}
 	start := p.viewport.Scroll().Resolve(total, rows)
-	label := " " + visibleRows(start, rows, total) + " "
+	label := " " + RowsShown(start, rows, total) + " "
 	key := "pgdn"
 	if start+rows == total {
 		key = "pgup"
 	}
-	for _, hint := range []string{scrollHint.key, key} {
+	for _, hint := range []string{ScrollHint.Key, key} {
 		if text.Width(label+hint+" ") <= space.X {
 			return label + hint + " "
 		}
@@ -112,15 +112,15 @@ func (p *confirmationContentPane) footer(space image.Point) string {
 	return label
 }
 
-// hints names the keys that reach what is out of view.
-func (p *confirmationContentPane) hints() []keyHint {
-	if !p.scrolls || p.positionOnFrame {
+// Hints names the keys that reach what is out of view.
+func (p *ContentForm) Hints() []Hint {
+	if !p.scrolls || p.PositionOnFrame {
 		return nil
 	}
-	return []keyHint{scrollHint}
+	return []Hint{ScrollHint}
 }
 
-func (p *confirmationContentPane) scroll(key input.Key) bool {
+func (p *ContentForm) scroll(key input.Key) bool {
 	switch {
 	case key.Is(input.PageUp, 0):
 		return p.viewport.Do(base.ScrollPageUp)

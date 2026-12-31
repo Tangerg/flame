@@ -91,8 +91,8 @@ func (r *readerPane) clickControls(shown *scene.Snapshot[readerControls]) func(s
 func (r *readerPane) do(action keymap.Action) bool {
 	r.selection.Done()
 	r.clearCopyNotice()
-	if r.said.read() {
-		r.tell("")
+	if r.said.Read() {
+		r.Tell("")
 	}
 	// The footer already asks for a new selection. Extending from two
 	// intact endpoints must not accept changed text between them.

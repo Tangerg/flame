@@ -171,7 +171,7 @@ func (t *toolBlock) heading() kit.Disclosure {
 		header = t.rowHeader(row)
 		if t.expanded && row.call.Builtin() == builtin.Shell && row.call.Command != "" {
 			// The command itself opens the details.
-			header.label = cmp.Or(statusLineText(row.call.Summary), "Shell")
+			header.label = cmp.Or(reading.OneLine(row.call.Summary), "Shell")
 		}
 	} else {
 		header = t.groupHeader()
@@ -271,7 +271,7 @@ func (t *toolBlock) rowPreview(row *toolRow, replayed int) kit.Stack {
 	}
 	switch {
 	case toolDenied(call):
-		feedback := statusLineText(call.Feedback)
+		feedback := reading.OneLine(call.Feedback)
 		if feedback == "" {
 			return nil
 		}
@@ -282,7 +282,7 @@ func (t *toolBlock) rowPreview(row *toolRow, replayed int) kit.Stack {
 		// The user knows why.
 		return nil
 	case call.Problem != nil && row.log == nil:
-		reason := statusLineText(call.Reply())
+		reason := reading.OneLine(call.Reply())
 		if reason == "" {
 			return nil
 		}
@@ -451,7 +451,7 @@ func (t *toolBlock) rowHeader(row *toolRow) toolHeader {
 	}
 	if page := row.call.OutputPage; page != nil {
 		if row.call.Status == conversation.ToolOK && page.ShellID != "" && page.Status != "" && row.call.ExitCode == nil {
-			status, statusStyle, settled = statusLineText(page.Status), t.Theme.Info, false
+			status, statusStyle, settled = reading.OneLine(page.Status), t.Theme.Info, false
 			if row.call.Builtin() == builtin.Shell {
 				status = "background"
 			}
@@ -557,7 +557,7 @@ func (t *toolBlock) logDocument() readerDocument {
 	row := &t.rows[0]
 	header := t.rowHeader(row)
 	if row.call.Command != "" && row.call.Summary != "" {
-		header.label = statusLineText(row.call.Summary)
+		header.label = reading.OneLine(row.call.Summary)
 	}
 	document := row.log.document(t.Theme, header.label, header.status, t.running())
 	document.alternate = "details"

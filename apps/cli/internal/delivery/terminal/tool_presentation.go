@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/reading"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
 	"github.com/Tangerg/flame/sdk/go/builtin"
@@ -113,7 +114,7 @@ func toolLabel(call conversation.ToolCall) string {
 	switch category {
 	case builtin.CategoryShell:
 		if call.Summary != "" && call.Command != "" && call.Summary != call.Command && strings.Contains(call.Command, "\n") {
-			return statusLineText(call.Summary)
+			return reading.OneLine(call.Summary)
 		}
 		primary := toolPrimary(call.Command, call.Summary)
 		if primary == "" {
@@ -225,7 +226,7 @@ func invocationPreview(name builtin.Name, arguments []byte) []toolSection {
 		if json.Unmarshal(arguments, &request) == nil && request.Command != "" {
 			title := commandSection
 			if request.Description != "" && request.Description != request.Command {
-				title += format.Separator + statusLineText(request.Description)
+				title += format.Separator + reading.OneLine(request.Description)
 			}
 			return []toolSection{{Title: title, Language: codeLanguageBash, Text: request.Command}}
 		}

@@ -3,6 +3,7 @@ package terminal
 import (
 	"image"
 
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/control"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/input"
@@ -12,18 +13,15 @@ import (
 )
 
 const (
-	promptPaneMinRows   = 3
-	promptPaneMaxRows   = composerMaxRows + 2
-	compactShellColumns = 80
-	wideShellColumns    = 160
-	spacedShellRows     = 24
-	tallShellRows       = 30
-	shellGutters        = 4
-	sidebarGap          = 2
-	readingColumns      = 120
-	sidebarColumns      = 30
-	sidebarMinWidth     = 120
-	autoSidebarWidth    = shellGutters + readingColumns + sidebarGap + sidebarColumns
+	promptPaneMinRows = 3
+	promptPaneMaxRows = composerMaxRows + 2
+	wideShellColumns  = 160
+	tallShellRows     = 30
+	sidebarGap        = 2
+	readingColumns    = 120
+	sidebarColumns    = 30
+	sidebarMinWidth   = 120
+	autoSidebarWidth  = control.Gutters + readingColumns + sidebarGap + sidebarColumns
 )
 
 const (
@@ -183,7 +181,7 @@ func (a *app) hintPanel() scene.Element {
 				entry  *transcriptEntry
 			}
 			target, _ := event.Read(&hints, func(shown promptHints) hintTarget {
-				action := controlAt(shown.controls, mouse.Pos)
+				action := control.ActionAt(shown.controls, mouse.Pos)
 				if action == shown.guide {
 					return hintTarget{action: action, guide: true}
 				}
@@ -272,25 +270,9 @@ func (a *app) planPanel() scene.Element {
 	})
 }
 
-// pageColumn centers up to columns of the terminal between its gutters.
-func pageColumn(space image.Point, columns int) image.Rectangle {
-	gutters := min(shellGutters, max(0, space.X-compactShellColumns))
-	width := min(space.X-gutters, columns)
-	return grid.Area((space.X-width)/2, 0, width, space.Y)
-}
-
 // pageMargin frames the page once its text has rows to spare.
 func pageMargin(rows int) int {
 	if rows < tallShellRows {
-		return 0
-	}
-	return 1
-}
-
-// rowGap sets the conversation and the composer apart from the rows around
-// them.
-func rowGap(rows int) int {
-	if rows < spacedShellRows {
 		return 0
 	}
 	return 1
@@ -336,7 +318,7 @@ func (s *shellView) bounds(space image.Point) image.Rectangle {
 	if s.sidebar == sidebarAuto && !s.sidebar.visible(space) {
 		columns = readingColumns
 	}
-	return pageColumn(space, columns)
+	return control.PageColumn(space, columns)
 }
 
 // shellClaims is what else wants the editor's place: the search bar takes it, a
@@ -412,7 +394,7 @@ type shellGaps struct {
 // The composer and the text get breathing room first; taller shells also
 // frame the workbench and separate its other regions.
 func gapsForShell(space image.Point) shellGaps {
-	gaps := shellGaps{margin: textMargin(space.X), page: pageMargin(space.Y), text: rowGap(space.Y)}
+	gaps := shellGaps{margin: textMargin(space.X), page: pageMargin(space.Y), text: control.RowGap(space.Y)}
 	if !densityForShell(space.X, space.Y).hidesOptionalPanes() {
 		gaps.chat = 1
 	}

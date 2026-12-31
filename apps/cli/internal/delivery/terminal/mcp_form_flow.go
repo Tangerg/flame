@@ -3,6 +3,7 @@ package terminal
 import (
 	"context"
 
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/control"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/base"
 )
@@ -45,7 +46,7 @@ type mcpFormFlow struct {
 	step         mcpFormStep
 	secretFields []*base.Editor
 	state        mcpFormState
-	dialog       *dialogFrame
+	dialog       *control.Dialog
 }
 
 func newMCPFormFlow(mode mcpFormMode, server protocol.MCPServer) *mcpFormFlow {

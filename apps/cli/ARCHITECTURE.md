@@ -17,6 +17,7 @@ resolves the product root and local connection defaults.
 | [Cobra commands](internal/delivery/cmd)            | Parse command input, select output and exit status, and keep diagnostics separate from machine-readable stdout. |
 | [Terminal](internal/delivery/terminal)             | Route input to the visible target, edit drafts, review decisions and present the current conversation.          |
 | [Reading](internal/delivery/reading)               | Lay out documents, prose, code and the page that shows them while they grow, on Oolong alone.                   |
+| [Controls](internal/delivery/control)              | Present dialogs, pickers, forms, decision sheets, notices and key hints in one look.                            |
 | [Agent Client Protocol](internal/delivery/acp)     | Translate editor sessions, turns, permissions and cancellation over stdio.                                      |
 | [Runtime binding](internal/adapter/runtimebinding) | Negotiate capabilities, translate protocol values and failures, and own HTTP and stream lifetimes.              |
 
@@ -24,10 +25,10 @@ Application workflows declare the Runtime capabilities they use. Domain types
 own local decisions such as queue order and how to present a tool result.
 Use public protocol types directly when they already express the needed value.
 Keep Cobra, Viper and Oolong at their delivery or adapter edges.
-Terminal presentation is layered: Oolong supplies general controls, the reading
-parts build what Flame needs on them, and the terminal decides what to show.
-A part imports nothing else of Flame, so every screen gets one style and a
-change stays in one place. `tooling/check-boundaries.mjs` keeps this direction.
+Terminal presentation is layered: Oolong supplies general widgets, the reading
+and control parts build what Flame needs on them, and the terminal decides what
+to show. Controls use reading, and neither imports anything else of Flame, so
+every screen gets one style and a change stays in one place. `tooling/check-boundaries.mjs` keeps this direction.
 
 ## From draft to accepted command
 
@@ -210,7 +211,7 @@ editor. If the user has already written a draft, keep the input in history.
   Runtime waits for the previous execution to release its Session. If a
   competing Run wins admission, the dashboard observes that Run before
   dispatching again. Other refusals keep the prompt for review.
-- [Pickers](internal/delivery/terminal/picker.go) use the rows drawn by
+- [Pickers](internal/delivery/control/picker.go) use the rows drawn by
   Oolong in the current frame to display the visible range and the actions
   available on the selected row. An action resolves its target with
   `PresentedCurrent` against the frame the user saw. Scrolling a list
@@ -266,7 +267,7 @@ editor. If the user has already written a draft, keep the input in history.
   its natural row count still covers the full draft. Only a visible editor
   with overflow takes the wheel. Its marker uses the same Oolong scroll
   controller and fits in the padding, keeping the text width stable as
-  the draft grows. Each [draft viewport](internal/delivery/terminal/draft_viewport.go)
+  the draft grows. Each [editor view](internal/delivery/control/editor.go)
   keeps the revision and geometry of its last full editor frame. The
   shell and dashboard measure the available rows before painting. On
   resize or when a warning takes space, the editor uses Oolong's caret
@@ -414,7 +415,7 @@ editor. If the user has already written a draft, keep the input in history.
   approval form holds the choice, feedback and argument override until
   submission. The heading shortcut selects a one-time answer through the
   displayed form after checking the field identity and revision. The
-  [decision sheet](internal/delivery/terminal/decision_sheet.go) binds
+  [decision sheet](internal/delivery/control/sheet.go) binds
   its clickable hints to the displayed form and the revisions of its
   controls, including the editor for feedback or a custom answer. The
   primary action keeps the decision it would submit in view. The return
