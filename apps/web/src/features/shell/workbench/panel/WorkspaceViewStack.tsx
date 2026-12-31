@@ -5,13 +5,13 @@ import {
   focusBar,
   handoffFocus,
   PanelHost,
+  Retained,
   ViewLauncher,
   vocab,
   type ViewGroup,
 } from "@flame/ui";
 import { layout, motion } from "@flame/ui/tokens.stylex";
 import { plane } from "@/ui/agent/planes";
-import { ContentVisibility } from "@/ui/index";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import {
   FileBrowserContext,
@@ -33,7 +33,6 @@ import {
 } from "@/features/workspace/public/views";
 import { shellStyles as sh } from "@/features/shell/workbench/shellStyles";
 import type { InspectionFocus } from "./workspacePresentation";
-import { paneStyles } from "./ConversationPane";
 
 // Below this the lines beside the tree get too short to read.
 const FILE_SPLIT_MIN_WIDTH = 560;
@@ -59,16 +58,12 @@ const styles = stylex.create({
     gridColumn: "1 / 2",
     gridRow: "1 / 2",
     minWidth: "var(--tree-width)",
-    transitionProperty: "visibility",
-    transitionDuration: motion.med,
   },
   readerColumn: {
     gridColumn: "2 / 3",
     gridRow: "1 / 2",
     minWidth: "calc(100cqi - var(--tree-width))",
   },
-  // What the Dock shows stays in sight while the Dock fades.
-  leaving: { transitionProperty: "visibility", transitionDuration: motion.fast },
   empty: { padding: layout.compactGutter },
 });
 
@@ -84,7 +79,6 @@ function ExpiredFolder() {
 export function WorkspaceViewStack({
   presentation,
   tabbed,
-  shown,
   presentedViewId,
   addressable,
   mountedViewIds,
@@ -101,7 +95,6 @@ export function WorkspaceViewStack({
   presentation: "main" | "dock";
   /** The Dock's tabs head the view, so the view answers to its tab. */
   tabbed: boolean;
-  shown: boolean;
   presentedViewId: string | null;
   addressable: boolean;
   mountedViewIds: ReadonlySet<string>;
@@ -121,6 +114,9 @@ export function WorkspaceViewStack({
   const overdue = useHeld(!allOffered, ALL_OFFERED_WITHIN_MS);
   const main = presentation === "main";
   const mainViewId = main ? presentedViewId : null;
+  // A closed Dock presents nothing, and what it showed is still in it on its way out.
+  const [last, setLast] = useState({ presented: presentedViewId, shown: presentedViewId });
+  const shownViewId = presentedViewId ?? last.shown;
   const scopedFolder = folderVisit !== "expired" && main ? folderVisit : null;
   const expiredFolder = main && folderVisit === "expired";
   const preferredBrowserId = scopedFolder?.browserId;
@@ -131,9 +127,8 @@ export function WorkspaceViewStack({
     : soleFileBrowser(viewsById.values())?.id;
   const readingFile =
     browserViewId !== undefined &&
-    shown &&
-    presentedViewId !== null &&
-    fileViewIds.has(presentedViewId) &&
+    shownViewId !== null &&
+    fileViewIds.has(shownViewId) &&
     !expiredFolder;
   const stack = useRef<HTMLDivElement>(null);
   const browser = useRef<HTMLDivElement>(null);
@@ -142,16 +137,15 @@ export function WorkspaceViewStack({
   const [splitFit, setSplitFit] = useState<{ presentation: typeof presentation; fits: boolean }>();
   // The tree stays beside a file that was opened from it. Otherwise it is as the reader left it.
   const [browserOpen, setBrowserOpen] = useState(false);
-  const [lastViewId, setLastViewId] = useState(presentedViewId);
-  if (lastViewId !== presentedViewId) {
-    setLastViewId(presentedViewId);
-    if (readingFile && lastViewId === browserViewId) setBrowserOpen(true);
+  if (last.presented !== presentedViewId) {
+    setLast({ presented: presentedViewId, shown: shownViewId });
+    if (readingFile && last.presented === browserViewId) setBrowserOpen(true);
   }
   // A full-pane measurement must not squeeze the reader into two columns during a Dock handoff.
   const fitsFileSplit = splitFit?.presentation === presentation && splitFit.fits;
   const inColumns = readingFile && fitsFileSplit;
   const split = inColumns && browserOpen;
-  const browsing = shown && presentedViewId !== null && presentedViewId === browserViewId;
+  const browsing = shownViewId !== null && shownViewId === browserViewId;
 
   const measured = useEffectEvent((element: HTMLElement) => {
     const fits = element.clientWidth >= FILE_SPLIT_MIN_WIDTH;
@@ -171,12 +165,12 @@ export function WorkspaceViewStack({
   });
   useLayoutEffect(() => {
     const element = stack.current;
-    if (!element || !shown) return;
+    if (!element) return;
     // A layout effect can still see the outgoing pane's width during the handoff.
     const observer = new ResizeObserver(() => measured(element));
     observer.observe(element);
     return () => observer.disconnect();
-  }, [presentation, shown]);
+  }, [presentation]);
 
   const fileBrowser: FileBrowserControls | null =
     readingFile && browserViewId
@@ -211,6 +205,7 @@ export function WorkspaceViewStack({
   return (
     <div
       ref={stack}
+      data-focus-bar=""
       {...stylex.props(
         sh.anchor,
         plane.work,
@@ -221,7 +216,7 @@ export function WorkspaceViewStack({
         browsing && styles.browsing,
       )}
     >
-      {presentedViewId === WORKSPACE_DOCK_LAUNCHER && (
+      {shownViewId === WORKSPACE_DOCK_LAUNCHER && (
         <div
           ref={main ? mainViewRef : undefined}
           tabIndex={main ? -1 : undefined}
@@ -243,16 +238,16 @@ export function WorkspaceViewStack({
         const companion = split && isBrowser;
         const folderAtView =
           viewId === scopedFolder?.browserId || viewId === "file" ? scopedFolder : null;
-        const visible = companion || (viewId === presentedViewId && shown);
+        const visible = companion || viewId === shownViewId;
         const file = fileViewIds.has(viewId);
         const title = viewTitle(viewId);
         return (
-          <div
+          <Retained
             key={viewId}
             ref={isBrowser ? browser : undefined}
             id={isBrowser ? browserRegion : undefined}
-            inert={!visible}
-            aria-hidden={!visible || undefined}
+            shown={visible}
+            slide={inColumns && isBrowser ? "panel" : "none"}
             {...dockViewMarker(addressable ? viewId : undefined)}
             {...(companion ? { [fileBrowserCompanionAttribute]: "" } : {})}
             {...stylex.props(
@@ -260,44 +255,40 @@ export function WorkspaceViewStack({
               focusBar.surface,
               inColumns && isBrowser && styles.treeColumn,
               inColumns && file && visible && [styles.readerColumn, vocab.ground],
-              !visible && paneStyles.inactiveView,
-              !shown && styles.leaving,
             )}
           >
-            <ContentVisibility visible={visible} fallbackFocus={presentationRef}>
-              <PanelHost density={main && !companion ? "page" : "compact"}>
-                <FileBrowserContext value={file && visible ? fileBrowser : null}>
-                  <WorkspaceFolderContext value={folderAtView}>
-                    <FileReaderViewContext value={viewId}>
-                      <WorkspaceViewBody
-                        ref={viewId === mainViewId ? mainViewRef : undefined}
-                        viewId={viewId}
-                        component={
-                          expiredFolder && viewId === mainViewId
-                            ? ExpiredFolder
-                            : viewsById.get(viewId)?.component
+            <PanelHost density={main && !companion ? "page" : "compact"}>
+              <FileBrowserContext value={file && visible ? fileBrowser : null}>
+                <WorkspaceFolderContext value={folderAtView}>
+                  <FileReaderViewContext value={viewId}>
+                    <WorkspaceViewBody
+                      ref={viewId === mainViewId ? mainViewRef : undefined}
+                      viewId={viewId}
+                      component={
+                        expiredFolder && viewId === mainViewId
+                          ? ExpiredFolder
+                          : viewsById.get(viewId)?.component
+                      }
+                      title={title}
+                      issue={issues.get(viewId)}
+                      presentation={companion ? "companion" : tabbed ? "dock" : presentation}
+                      onClose={(origin) => {
+                        const navigation = workspace.navigation;
+                        handoffFocus(origin, presentationRef.current);
+                        if (navigation.activeViewId() === viewId) navigation.closeView(viewId);
+                        if (
+                          folderAtView === null &&
+                          navigation.dock().tabs.some((tab) => tab.viewId === viewId)
+                        ) {
+                          navigation.closeDockView(viewId);
                         }
-                        title={title}
-                        issue={issues.get(viewId)}
-                        presentation={companion ? "companion" : tabbed ? "dock" : presentation}
-                        onClose={(origin) => {
-                          const navigation = workspace.navigation;
-                          handoffFocus(origin, presentationRef.current);
-                          if (navigation.activeViewId() === viewId) navigation.closeView(viewId);
-                          if (
-                            folderAtView === null &&
-                            navigation.dock().tabs.some((tab) => tab.viewId === viewId)
-                          ) {
-                            navigation.closeDockView(viewId);
-                          }
-                        }}
-                      />
-                    </FileReaderViewContext>
-                  </WorkspaceFolderContext>
-                </FileBrowserContext>
-              </PanelHost>
-            </ContentVisibility>
-          </div>
+                      }}
+                    />
+                  </FileReaderViewContext>
+                </WorkspaceFolderContext>
+              </FileBrowserContext>
+            </PanelHost>
+          </Retained>
         );
       })}
     </div>

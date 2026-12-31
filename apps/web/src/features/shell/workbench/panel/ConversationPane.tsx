@@ -1,8 +1,8 @@
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import * as stylex from "@stylexjs/stylex";
-import { use, type KeyboardEvent, type ReactNode, type Ref, type RefObject } from "react";
-import { ContentVisibility, focusBar, Tooltip } from "@flame/ui";
-import { motion, room } from "@flame/ui/tokens.stylex";
+import { use, type KeyboardEvent, type ReactNode, type Ref } from "react";
+import { focusBar, Tooltip } from "@flame/ui";
+import { room } from "@flame/ui/tokens.stylex";
 import { AgentSurfaceHeader, HeaderEnd } from "@/ui/agent/index";
 import { plane } from "@/ui/agent/planes";
 import { windowBar } from "@/ui/agent/shell.stylex";
@@ -54,7 +54,7 @@ function ConversationContent({ runtime, sessionId, fullWidth }: ConversationCont
           </>
         )}
       </AgentSurfaceHeader>
-      <div {...stylex.props(sh.paneNarrow, plane.work, focusBar.surface)}>
+      <div data-focus-bar="" {...stylex.props(sh.paneNarrow, plane.work, focusBar.surface)}>
         {runtime === "reached" && (
           <>
             <ChatStream fullWidth={fullWidth} />
@@ -69,24 +69,18 @@ function ConversationContent({ runtime, sessionId, fullWidth }: ConversationCont
 
 export function ConversationPane({
   ref,
-  hidden,
   belowHeader,
-  fallbackFocus,
   ...content
 }: ConversationContentProps & {
   ref: Ref<HTMLDivElement>;
-  hidden: boolean;
   /** Another view's header stands above the panes and takes over this one's room. */
   belowHeader: boolean;
-  fallbackFocus: RefObject<HTMLElement | null>;
 }) {
   const t = useT();
   const corner = use(HeaderEnd);
   return (
     <div
       ref={ref}
-      inert={hidden}
-      aria-hidden={hidden || undefined}
       tabIndex={-1}
       role="region"
       aria-label={t("shell.region.conversation")}
@@ -96,20 +90,14 @@ export function ConversationPane({
         sh.paneNarrow,
         focusBar.pane,
         paneStyles.conversation,
-        hidden && [
-          paneStyles.inactiveView,
-          paneStyles.coveredConversation,
-          belowHeader && paneStyles.belowHeader,
-        ],
+        belowHeader && paneStyles.belowHeader,
       )}
     >
-      <ContentVisibility visible={!hidden} fallbackFocus={fallbackFocus}>
-        <Tooltip.Provider>
-          <HeaderEnd value={content.fullWidth ? corner : "free"}>
-            <ConversationContent {...content} />
-          </HeaderEnd>
-        </Tooltip.Provider>
-      </ContentVisibility>
+      <Tooltip.Provider>
+        <HeaderEnd value={content.fullWidth ? corner : "free"}>
+          <ConversationContent {...content} />
+        </HeaderEnd>
+      </Tooltip.Provider>
     </div>
   );
 }
@@ -154,22 +142,15 @@ export function FullPaneHeader({
   );
 }
 
-export const paneStyles = stylex.create({
+const paneStyles = stylex.create({
   conversation: {
     height: "100%",
     containerType: "inline-size",
     containerName: "conversation",
-    transitionProperty: "opacity",
-    transitionDuration: motion.fast,
-    transitionTimingFunction: motion.easeOut,
   },
-  coveredConversation: { opacity: 0, transitionProperty: "opacity, visibility" },
   belowHeader: {
     marginBlockStart: `calc(-1 * ${windowBar.height})`,
     height: `calc(100% + ${windowBar.height})`,
-    transitionProperty: "none",
   },
   find: { minWidth: 0, maxWidth: "100%", [room.barShadow]: "var(--field-shadow)" },
-  // Removing layout makes WebKit reset the retained scrollport's reading position.
-  inactiveView: { visibility: "hidden" },
 });

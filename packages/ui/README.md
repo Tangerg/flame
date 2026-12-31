@@ -188,6 +188,8 @@ promise settles.
 | Move between nearby commands with the arrow keys     | `ToolStrip` with `Action`, `Toggle` and `Link`                                                        | Names, icons and pressed states                                                         |
 | Choose a mode and confirm a change                   | `ModeMenu` with a `ToolButton` trigger                                                                | Applicable mode, choices, how to apply and what to announce                             |
 | Resize two adjacent work areas                       | `PaneSplit`                                                                                           | Two named panes, minimum widths, a resize label and optional layout storage             |
+| Keep a page that another one covers                  | `Retained`                                                                                            | Which page is shown and how the next one arrives                                        |
+| Bring navigation in over a narrow window             | `Drawer`                                                                                              | Whether it is open, its label, the button that opens it and the one that closes it      |
 | Work in two open views at once                       | `SplitView`                                                                                           | Ordered items, the active and companion values, controls and a pane per item            |
 | Switch between open views in a narrow space          | `ViewSwitcher` adds a menu of all views when the buttons no longer fit                                | Full names, optional status, active view, group and menu labels                         |
 | Show or reassign keyboard shortcuts                  | `ShortcutKeys` for one binding, `ShortcutList` for groups                                             | Key combinations, translated labels and a callback to resolve ownership                 |
@@ -868,13 +870,19 @@ to return to a draft or focus the selected tab.
 
 Use `PaneSplit` for two adjacent work areas with a shared resize handle.
 Give each `PaneSplit.Pane` a stable id. Numeric sizes are pixels, percentages
-use strings. A collapsed pane stays mounted and inert. Omit a pane when its
+use strings. A collapsed pane is `Retained`. Omit a pane when its
 content moves elsewhere, or set `resizeLabel` to null while covered.
 Read the saved proportions once with `defaultLayout` and store the values
 of `onLayoutCommit`. A pane slides open and shut while its content keeps the
 width it has when open. Set `slide` to `drawer` for a pane that a drawer moves
 along with, and to `none` for one that takes its place at once. Where the panes
 stand apart, set `room.paneGrip` around the split to center its bar in the gap.
+
+Put what a reader comes back to, such as the page under a settings window, in
+`Retained`. While it is not `shown` it takes no focus and costs next to nothing,
+and it returns with its drafts and where it was scrolled to. Set `slide` to the
+motion of what takes its place, so that it stays in sight until then. Name in
+`fallbackFocus` what takes the focus of a dialog that closes along with it.
 
 Use `SplitView` when one of the open views can stay beside another.
 Keep `active` and the optional `beside` in a single `SplitSelection`.
@@ -885,8 +893,11 @@ puts the second pane below the first.
 
 Splitting opens the next item or, at the end, the one before it. With
 only one view, `add.create` adds a new item and returns its value.
-Switching keeps every pane mounted. Use `useContentVisible` inside a pane
-to pause work and release any open overlays while it is hidden.
+Switching keeps every pane mounted.
+
+`useContentVisible` tells a component whether what holds it is shown. Use it to
+pause work and to release any open overlays. An animation without an end rests
+with `vocab.paused` meanwhile, as the browser would go on drawing it.
 
 Use `ContentTabs` when one item has several named panels. Use stable,
 unique values. The list skips disabled items. While the requested panel
@@ -1852,7 +1863,8 @@ context menu with its own interaction model.
   Use [focus handoff](src/focus.ts) when removing an opener.
 - A whole pane that takes the keyboard shows a short bar at its start, because
   a ring around it would outshout what is in it. Put `focusBar.pane` on what
-  takes the focus and `focusBar.surface` on the positioned element around it.
+  takes the focus and `focusBar.surface` on the positioned element around it. On
+  an element that stands inside of it, `focusBar.surface` needs `data-focus-bar`.
 - Let the innermost overlay handle Escape. A tooltip explains a control and
   leaves the key to what the control stands on.
   Put interactive content in a popover or dialog. Give icon-only controls
@@ -1964,6 +1976,21 @@ Write styles in the file of their component, and in a `.styles.ts` beside it
 once several files share them. CSS for what a component does not render itself,
 such as the elements of a text, stands in the folder of its owner.
 [`document.css`](src/document.css) is for the page as a whole.
+
+A change of state should make the browser style only what it changes. In a
+window that shows a long conversation, the rest is what makes a pointer lag.
+
+- A style that waits for the state of something around it names its own element
+  as well: `:is([data-row]:hover [data-row-end])`. With `*` in that place, a
+  pointer that moves anywhere has whole rows styled again.
+- A small control keeps the state to itself and hands it to its parts in a
+  variable. What comes in on approach has
+  [`actionVisibility`](src/action-visibility.ts).
+- What depends on the width of a container is asked on one element, such as a
+  table for its rows, and handed on in a variable.
+- A `:has()` stands after a name, as in `[data-list]:has(hr)`. Alone, it makes
+  the whole page wait for what it looks for. To the left of a `+` a tag does not
+  count as a name, so give that element an attribute.
 
 A custom property written by its name belongs to the files of one folder that
 start with the same word, such as `reading-*`. What more of them share is

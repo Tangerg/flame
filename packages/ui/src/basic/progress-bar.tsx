@@ -2,8 +2,10 @@ import { Meter as BaseMeter } from "@base-ui/react/meter";
 import { Progress as BaseProgress } from "@base-ui/react/progress";
 import * as stylex from "@stylexjs/stylex";
 import type { ReactNode } from "react";
+import { useContentVisible } from "../content-visibility";
 import { readingMotion } from "../reading-motion.stylex";
 import { fontSize, radius, space, surface, weight } from "../tokens.stylex";
+import { vocab } from "../vocabulary";
 
 const sweep = stylex.keyframes({
   from: { transform: "translateX(calc(var(--progress-direction) * -100%))" },
@@ -57,6 +59,11 @@ const figure = stylex.props(styles.value).className;
 const track = stylex.props(styles.track).className;
 const measured = stylex.props(styles.fill, readingMotion.fraction).className;
 const unmeasured = stylex.props(styles.fill, styles.indeterminate).className;
+const resting = stylex.props(
+  styles.fill,
+  styles.indeterminate,
+  vocab.paused,
+).className;
 
 /** A label heads the bar beside the value; a bar without one names itself for assistive technology. */
 type Name =
@@ -76,6 +83,7 @@ export type ProgressBarProps = Reading & {
 
 /** How far work has come. */
 export function ProgressBar({ label, ...props }: ProgressBarProps) {
+  const isSeen = useContentVisible();
   return (
     <BaseProgress.Root data-slot="progress-bar" {...props} className={root}>
       {label && (
@@ -86,8 +94,12 @@ export function ProgressBar({ label, ...props }: ProgressBarProps) {
       )}
       <BaseProgress.Track className={track}>
         <BaseProgress.Indicator
-          className={(state) =>
-            state.status === "indeterminate" ? unmeasured : measured
+          className={({ status }) =>
+            status !== "indeterminate"
+              ? measured
+              : isSeen
+                ? unmeasured
+                : resting
           }
         />
       </BaseProgress.Track>

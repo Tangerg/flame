@@ -11,7 +11,6 @@ import {
 import { createPortal } from "react-dom";
 import {
   BackButton,
-  ContentVisibility,
   focusBar,
   HeadingLevel,
   HoverTrack,
@@ -22,6 +21,7 @@ import {
   Panel,
   PanelTitle,
   panelViewport,
+  Retained,
   Tabs,
   useContentVisible,
   useFieldVisibility,
@@ -86,16 +86,21 @@ const styles = stylex.create({
   },
   pages: {
     display: "grid",
-    position: "relative",
     minWidth: 0,
     minHeight: 0,
     gridTemplateColumns: "minmax(0, 1fr)",
     gridTemplateRows: "minmax(0, 1fr)",
   },
-  page: { gridArea: "1 / 1", scrollPaddingBlock: space.s4 },
+  kept: {
+    gridArea: "1 / 1",
+    display: "flex",
+    position: "relative",
+    minWidth: 0,
+    minHeight: 0,
+  },
+  page: { scrollPaddingBlock: space.s4 },
   column: { "--layout-page-width": layout.readingWidth, "--layout-section-gap": space.s8 },
   sections: { display: "flex", flexDirection: "column", gap: layout.sectionGap, minWidth: 0 },
-  hidden: { visibility: "hidden" },
 });
 
 function useCompact() {
@@ -112,65 +117,59 @@ function useCompact() {
   return { frame, compact };
 }
 
-/** An opened page keeps its drafts and its place while another one shows. */
-function RetainedPage({
-  item: { id, label, content },
-  active,
-  titled,
-  takesFocus,
-  onFocusTaken,
-}: {
+interface PageProps {
   item: SettingsItem;
-  active: boolean;
   titled: boolean;
   takesFocus: boolean;
   onFocusTaken?: () => void;
-}) {
+}
+
+/** An opened page keeps its drafts and its place while another one shows. */
+function RetainedPage({ active, ...page }: PageProps & { active: boolean }) {
   const [opened, setOpened] = useState(active);
   if (active && !opened) setOpened(true);
+  if (!opened) return null;
+  return (
+    <Retained shown={active} {...stylex.props(focusBar.surface, styles.kept)}>
+      <OpenedPage {...page} />
+    </Retained>
+  );
+}
+
+function OpenedPage({ item: { id, label, content }, titled, takesFocus, onFocusTaken }: PageProps) {
   const page = useRef<HTMLDivElement>(null);
   const visible = useContentVisible();
-  useFieldVisibility(page, active);
+  useFieldVisibility(page);
   useLayoutEffect(() => {
     const element = page.current;
-    if (!element || !visible || !active || !takesFocus) return;
+    if (!element || !visible || !takesFocus) return;
     if (!element.contains(element.ownerDocument.activeElement)) {
       element.focus({ preventScroll: true });
     }
     onFocusTaken?.();
-  }, [active, onFocusTaken, takesFocus, visible]);
-
+  }, [onFocusTaken, takesFocus, visible]);
   return (
     <Tabs.Panel
       ref={page}
       value={id}
       aria-label={label}
-      keepMounted={opened}
+      keepMounted
       hidden={false}
-      aria-hidden={!active || undefined}
-      {...stylex.props(
-        focusBar.pane,
-        panelViewport.scroller,
-        panelViewport.edge,
-        styles.page,
-        !active && styles.hidden,
-      )}
+      {...stylex.props(focusBar.pane, panelViewport.scroller, panelViewport.edge, styles.page)}
     >
-      <ContentVisibility visible={active}>
-        <HeadingLevel value={1}>
-          <Panel
-            label={label}
-            header={
-              <PanelTitle size="md" className={titled ? undefined : "sr-only"}>
-                {label}
-              </PanelTitle>
-            }
-            {...stylex.props(styles.column)}
-          >
-            <div {...stylex.props(styles.sections)}>{content}</div>
-          </Panel>
-        </HeadingLevel>
-      </ContentVisibility>
+      <HeadingLevel value={1}>
+        <Panel
+          label={label}
+          header={
+            <PanelTitle size="md" className={titled ? undefined : "sr-only"}>
+              {label}
+            </PanelTitle>
+          }
+          {...stylex.props(styles.column)}
+        >
+          <div {...stylex.props(styles.sections)}>{content}</div>
+        </Panel>
+      </HeadingLevel>
     </Tabs.Panel>
   );
 }
@@ -247,80 +246,78 @@ export function SettingsNavigation({
             </>,
             titleSlot,
           )}
-        <AgentRail
-          ref={rail}
-          data-settings-rail=""
-          inert={covering !== undefined}
-          onKeyDown={(event: KeyboardEvent) => {
-            // The window's own Escape passes over fields.
-            if (
-              event.key !== "Escape" ||
-              event.target !== searchInput.current ||
-              event.defaultPrevented ||
-              event.repeat ||
-              isImeKey(event.nativeEvent)
-            ) {
-              return;
-            }
-            event.preventDefault();
-            search.onDismiss();
-          }}
-          {...stylex.props(styles.rail, compact && styles.compactPart, covering && styles.hidden)}
+        <Retained
+          shown={covering === undefined}
+          {...stylex.props(styles.rail, compact && styles.compactPart)}
         >
-          <InlineAutocomplete
-            label={ariaLabel}
-            search={{
-              ref: searchInput,
-              label: search.placeholder,
-              value: search.value,
-              onValueChange: search.onValueChange,
-              clearLabel: search.clearLabel,
+          <AgentRail
+            ref={rail}
+            data-settings-rail=""
+            onKeyDown={(event: KeyboardEvent) => {
+              // The window's own Escape passes over fields.
+              if (
+                event.key !== "Escape" ||
+                event.target !== searchInput.current ||
+                event.defaultPrevented ||
+                event.repeat ||
+                isImeKey(event.nativeEvent)
+              ) {
+                return;
+              }
+              event.preventDefault();
+              search.onDismiss();
             }}
-            currentId={selectedEntryId}
-            results={search.results}
-            empty={search.noResults}
-            onSelect={(item) => item.open()}
           >
-            <Tabs.List
-              activateOnFocus={!compact}
-              loopFocus={false}
-              aria-label={ariaLabel}
-              {...stylex.props(vocab.scroller, styles.list)}
+            <InlineAutocomplete
+              label={ariaLabel}
+              search={{
+                ref: searchInput,
+                label: search.placeholder,
+                value: search.value,
+                onValueChange: search.onValueChange,
+                clearLabel: search.clearLabel,
+              }}
+              currentId={selectedEntryId}
+              results={search.results}
+              empty={search.noResults}
+              onSelect={(item) => item.open()}
             >
-              <HoverTrack>
-                {groups.map((group) => (
-                  <NavGroup key={group.id} label={group.label}>
-                    {group.items.map((item) => (
-                      <Tabs.Tab
-                        key={item.id}
-                        value={item.id}
-                        data-settings-page={item.id}
-                        render={(tab, { active }) => (
-                          <NavRow
-                            {...tab}
-                            icon={iconGlyph(item.icon)}
-                            active={active}
-                            trailing={compact && <Icon name="chevron-right" size="xs" />}
-                          >
-                            {item.label}
-                          </NavRow>
-                        )}
-                      />
-                    ))}
-                  </NavGroup>
-                ))}
-              </HoverTrack>
-            </Tabs.List>
-          </InlineAutocomplete>
-        </AgentRail>
-        <div
-          {...stylex.props(
-            plane.work,
-            focusBar.surface,
-            styles.pages,
-            compact ? styles.compactPart : seam.start,
-            activeId === undefined && styles.hidden,
-          )}
+              <Tabs.List
+                activateOnFocus={!compact}
+                loopFocus={false}
+                aria-label={ariaLabel}
+                {...stylex.props(vocab.scroller, styles.list)}
+              >
+                <HoverTrack>
+                  {groups.map((group) => (
+                    <NavGroup key={group.id} label={group.label}>
+                      {group.items.map((item) => (
+                        <Tabs.Tab
+                          key={item.id}
+                          value={item.id}
+                          data-settings-page={item.id}
+                          render={(tab, { active }) => (
+                            <NavRow
+                              {...tab}
+                              icon={iconGlyph(item.icon)}
+                              active={active}
+                              trailing={compact && <Icon name="chevron-right" size="xs" />}
+                            >
+                              {item.label}
+                            </NavRow>
+                          )}
+                        />
+                      ))}
+                    </NavGroup>
+                  ))}
+                </HoverTrack>
+              </Tabs.List>
+            </InlineAutocomplete>
+          </AgentRail>
+        </Retained>
+        <Retained
+          shown={activeId !== undefined}
+          {...stylex.props(plane.work, styles.pages, compact ? styles.compactPart : seam.start)}
         >
           {items.map((item) => {
             const active = item.id === activeId;
@@ -336,7 +333,7 @@ export function SettingsNavigation({
               />
             );
           })}
-        </div>
+        </Retained>
       </Tabs>
     </div>
   );

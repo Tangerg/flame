@@ -1,6 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { useId, type ComponentPropsWithRef } from "react";
 import { clsx } from "clsx";
+import { useContentVisible } from "../content-visibility";
 import { vocab } from "../vocabulary";
 
 const spin = stylex.keyframes({ to: { transform: "rotate(360deg)" } });
@@ -48,6 +49,7 @@ export function Spinner({
   ...props
 }: SpinnerProps) {
   const id = useId();
+  const isSeen = useContentVisible();
   const labeled =
     props["aria-label"] != null || props["aria-labelledby"] != null;
   return (
@@ -57,7 +59,8 @@ export function Spinner({
       data-slot="spinner"
       {...props}
       className={clsx(
-        stylex.props(styles.root, sizes[size]).className,
+        stylex.props(styles.root, sizes[size], !isSeen && vocab.paused)
+          .className,
         className,
       )}
     >

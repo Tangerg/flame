@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { use, type ComponentProps, type ReactNode, type Ref } from "react";
 import { focusBar, Tabs, Tooltip, ViewTabs } from "@flame/ui";
-import { motion, room, space } from "@flame/ui/tokens.stylex";
+import { room, space } from "@flame/ui/tokens.stylex";
 import { seam } from "./planes";
 import { shell, windowBar } from "./shell.stylex";
 import { HeaderEnd, HeaderStart } from "./surface-header";
@@ -40,17 +40,9 @@ const styles = stylex.create({
   beside: {
     marginInlineStart: shell.gap,
     width: `calc(100% - ${shell.gap})`,
-    transitionProperty: "opacity",
-    transitionDuration: motion.fast,
-    transitionTimingFunction: motion.easeOut,
   },
   // Its header is gone, and what is below keeps its place while it fades.
-  closed: {
-    paddingBlockStart: windowBar.height,
-    visibility: "hidden",
-    opacity: 0,
-    transitionProperty: "opacity, visibility",
-  },
+  closed: { paddingBlockStart: windowBar.height },
 });
 
 /** The views beside the conversation, or the one that takes the place of both. */
