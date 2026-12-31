@@ -16,6 +16,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/mcpconnector"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
+	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 	"github.com/google/uuid"
 )
@@ -149,8 +150,7 @@ func currentSchema() []string {
 			`+runGeneration.Definition()+`,
 			message_mark       INTEGER CHECK (message_mark IS NULL OR message_mark >= 0),
 			created_at         INTEGER NOT NULL,
-			finished_at        INTEGER NOT NULL DEFAULT 0,
-			updated_at         INTEGER NOT NULL,
+			updated_at         INTEGER NOT NULL CHECK (updated_at >= created_at),
 			UNIQUE (run_id, session_id),
 			CHECK ((parent_run_id IS NULL) = (spawned_by_item_id IS NULL)),
 			CHECK ((parent_run_id IS NULL) = (root_run_id = run_id)),
@@ -248,7 +248,7 @@ func currentSchema() []string {
 			oneOf("state", modelcall.State("").Values()...), oneOf("state", modelcall.Completed, modelcall.Failed), modelcall.Started),
 		`CREATE INDEX IF NOT EXISTS idx_model_calls_run ON model_calls(run_id) WHERE run_id IS NOT NULL AND request IS NOT NULL`,
 		`CREATE INDEX IF NOT EXISTS idx_model_calls_session ON model_calls(session_id, started_at, id)`,
-		`CREATE INDEX IF NOT EXISTS idx_model_calls_time ON model_calls(started_at, id)`,
+		`CREATE INDEX IF NOT EXISTS idx_model_calls_time ON model_calls(started_at)`,
 		`CREATE INDEX IF NOT EXISTS idx_model_calls_open ON model_calls(run_id) WHERE finished_at IS NULL`,
 		`CREATE VIEW IF NOT EXISTS visible_model_calls AS SELECT * FROM model_calls WHERE request IS NOT NULL`,
 		`CREATE TRIGGER IF NOT EXISTS retire_run_exchanges BEFORE DELETE ON runs BEGIN ` +
@@ -432,7 +432,8 @@ func currentSchema() []string {
             ` + providerChoice.Definition() + `
         )`,
 		`CREATE TABLE IF NOT EXISTS run_maintenance (
-			run_id TEXT PRIMARY KEY REFERENCES runs(run_id) ON DELETE CASCADE
+			seq INTEGER PRIMARY KEY,
+			run_id TEXT NOT NULL UNIQUE REFERENCES runs(run_id) ON DELETE CASCADE
 		)`,
 		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS plugin_commands (
 			id TEXT NOT NULL PRIMARY KEY CHECK (length(id) BETWEEN 1 AND 256),
@@ -682,13 +683,19 @@ func currentSchema() []string {
 		checkpointPluginsSchema(),
 		`CREATE INDEX IF NOT EXISTS idx_executor_checkpoint_plugin_installation
 			ON executor_checkpoint_plugins(installation_id)`,
-		// Every root outcome retires its live execution state. A committed
-		// log can still be needed to reconcile the final publication.
-		`CREATE TRIGGER IF NOT EXISTS retire_root_execution AFTER UPDATE OF ending ON runs
-			WHEN NEW.parent_run_id IS NULL AND NEW.ending IS NOT NULL BEGIN
+		// Only a live root settles inputs and queues maintenance. Restoring a
+		// finished Run inserts its history without repeating those effects.
+		// Keep the log until the final publication is reconciled.
+		`CREATE TRIGGER IF NOT EXISTS settle_root_run AFTER UPDATE OF ending ON runs
+			WHEN NEW.parent_run_id IS NULL AND OLD.ending IS NULL AND NEW.ending IS NOT NULL BEGIN
 				DELETE FROM executor_checkpoints WHERE run_id=NEW.run_id;
 				DELETE FROM interrupts WHERE root_run_id=NEW.run_id;
 				DELETE FROM accepted_continuations WHERE root_run_id=NEW.run_id;
+				UPDATE history_items SET revision=revision+1 WHERE item_id IN
+					(SELECT i.item_id FROM session_inputs i WHERE i.run_id=NEW.run_id AND NOT EXISTS
+					 (SELECT 1 FROM model_calls m WHERE m.id=i.applied_call_id AND m.run_id=i.run_id AND m.response IS NOT NULL));
+				INSERT INTO run_maintenance(run_id)
+					SELECT NEW.run_id WHERE NEW.outcome='` + string(runoutcome.Completed) + `';
 			END`,
 		// A retained item keeps its annotations across rollbacks. Reusing an
 		// archived ID must never resurrect a deleted item's observations.
@@ -711,12 +718,6 @@ func currentSchema() []string {
 		 WHEN OLD.response IS NULL AND NEW.response IS NOT NULL BEGIN
 			UPDATE history_items SET revision=revision+1 WHERE item_id IN
 				(SELECT item_id FROM session_inputs WHERE applied_call_id=NEW.id AND run_id=NEW.run_id);
-		END`,
-		`CREATE TRIGGER IF NOT EXISTS revise_settled_inputs AFTER UPDATE OF finished_at ON runs
-		 WHEN OLD.finished_at=0 AND NEW.finished_at!=0 BEGIN
-			UPDATE history_items SET revision=revision+1 WHERE item_id IN
-				(SELECT i.item_id FROM session_inputs i WHERE i.run_id=NEW.run_id AND NOT EXISTS
-				 (SELECT 1 FROM model_calls m WHERE m.id=i.applied_call_id AND m.run_id=i.run_id AND m.response IS NOT NULL));
 		END`,
 		`CREATE TRIGGER IF NOT EXISTS revise_parent_item AFTER INSERT ON runs WHEN NEW.spawned_by_item_id IS NOT NULL BEGIN
 			UPDATE history_items SET revision=revision+1 WHERE item_id=NEW.spawned_by_item_id;

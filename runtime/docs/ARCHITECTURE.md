@@ -183,10 +183,14 @@ reports a conflict. Clients observe committed state through `sessions.watch`.
 The public boundary exposes the Session history and Run. Segment identities
 stay within the execution lifecycle.
 
-A root Run that completes owes its [maintenance](../internal/adapter/integration/pluginservices/run_maintenance.go)
-from the same commit on. Runtime tells the enabled plugins about one Run after
-the other while the Session already continues. A restart resumes with the first
-Run that is still owed.
+A Run's final update is its finish time. Its ending settles outstanding
+inputs. Every timestamp in the supported range is valid, including the Unix
+epoch. Restoring history imports the outcome without replaying that transition.
+
+A completed root Run enters the [maintenance queue](../internal/adapter/integration/pluginservices/run_maintenance.go)
+in the same commit. Runtime notifies enabled plugins in commit order while
+Sessions continue. A restart resumes at the first outstanding entry. Neither
+the start order of concurrent Runs nor a clock correction can reorder it.
 
 An execution tree's durable head identifies the exact committed batch. Two
 writers can propose different records at the same position in one epoch. A

@@ -27,8 +27,8 @@ func (r Replacement) Resume(segmentID identity.SegmentID, resumedAt time.Time) (
 	return r.advance(r.state.Resume(segmentID, resumedAt))
 }
 
-func (r Replacement) Terminate(termination Termination) (Replacement, error) {
-	return r.advance(r.state.Terminate(termination))
+func (r Replacement) Terminate(termination Termination, at time.Time) (Replacement, error) {
+	return r.advance(r.state.Terminate(termination, at))
 }
 
 func (r Replacement) WithMessageMark(messageMark int) (Replacement, error) {

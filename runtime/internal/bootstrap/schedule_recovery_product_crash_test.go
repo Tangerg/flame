@@ -20,7 +20,7 @@ import (
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
-	"github.com/Tangerg/flame/runtime/internal/domain/modelcall"
+	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
@@ -138,21 +138,19 @@ func TestScheduleCreateRecoversAcrossSIGKILLCuts(t *testing.T) {
 			if err != nil || !recorded || !confirmed.Equal(acceptance) {
 				t.Fatalf("recovery changed opening identity: %+v,%v", confirmed, err)
 			}
-			recoveredRun, found, err := stores.Runs.Run(t.Context(), confirmed.RunID)
-			if err != nil || !found {
+			recoveredRun, err := stores.Runs.RunDetail(t.Context(), confirmed.RunID)
+			if err != nil {
 				t.Fatalf("recovered Run is missing: %v", err)
 			}
-			wantCalls, calls := 3, 0
+			wantCalls := int64(3)
 			if cut.Inconclusive() {
 				wantCalls = 2
 			}
-			if err := stores.ModelCalls.Visit(t.Context(), acceptance.SessionID, time.Time{}, time.Now(), func(call modelcall.Record) error {
-				if call.RunID == recoveredRun.ID() {
-					calls++
-				}
-				return nil
-			}); err != nil || calls != wantCalls {
-				t.Fatalf("the recovered Run made %d model calls, want %d: %v", calls, wantCalls, err)
+			charges, _, err := stores.ModelCalls.Usage(t.Context(), sessions.UsageFilter{
+				SessionID: acceptance.SessionID, RunID: recoveredRun.ID(), Until: time.Now(),
+			}, 0, 0)
+			if err != nil || charges.Totals.Calls != wantCalls || recoveredRun.Usage.Calls != wantCalls {
+				t.Fatalf("ledger recorded %d calls and recovered Run reported %d, want %d: %v", charges.Totals.Calls, recoveredRun.Usage.Calls, wantCalls, err)
 			}
 			finalHead, found, err := stores.ExecutorCheckpoints.LoadExecutionTree(t.Context(), originalHead.RunID)
 			if err != nil {

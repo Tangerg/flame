@@ -7,7 +7,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/sdk/go/identity"
-	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	"github.com/Tangerg/scope/core/chat"
 )
 
@@ -142,29 +141,14 @@ func (e *Effects) applyRun(ctx context.Context, commit runs.EventCommit) error {
 	case run.Waiting:
 		return e.runState.Suspend(ctx, *commit.Run, commit.SegmentID, commit.CommitID)
 	case run.Finished:
-		return e.terminalize(ctx, commit)
+		finished, err := e.finishedRun(ctx, *commit.Run)
+		if err != nil {
+			return err
+		}
+		return e.runState.TerminalizeEvent(ctx, finished, commit.SegmentID, commit.CommitID)
 	default:
 		return fmt.Errorf("segment: unknown run state %q", commit.Run.State())
 	}
-}
-
-func (e *Effects) terminalize(ctx context.Context, commit runs.EventCommit) error {
-	finished, err := e.finishedRun(ctx, *commit.Run)
-	if err != nil {
-		return err
-	}
-	if err := e.runState.TerminalizeEvent(ctx, finished, commit.SegmentID, commit.CommitID); err != nil {
-		return err
-	}
-	if finished.Lineage().IsChild() {
-		return nil
-	}
-	if ending, ok := finished.Ending(); ok && ending.Outcome() == runoutcome.Completed {
-		if err := e.runState.OweMaintenance(ctx, finished.ID()); err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 func (e *Effects) finishedRun(ctx context.Context, record run.Run) (run.Run, error) {

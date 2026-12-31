@@ -5,7 +5,6 @@ import (
 	"math"
 
 	"github.com/Tangerg/scope/core/chat"
-	"github.com/samber/lo"
 )
 
 // A Budget is a snapshot of the calls charged to one limit. It reserves no
@@ -38,36 +37,6 @@ type Summary struct {
 	Priced    int64
 	Tokens    Tokens
 	Cost      Cost
-}
-
-func (s Summary) Add(call Result) (Summary, error) {
-	if err := call.Validate(); err != nil {
-		return Summary{}, err
-	}
-	s.Calls++
-	switch call.State {
-	case Completed:
-		s.Completed++
-	case Failed:
-		s.Failed++
-	case Unknown:
-		s.Unknown++
-	}
-	if call.Usage == nil {
-		return s, nil
-	}
-	s.Reported++
-	var err error
-	if s.Tokens, err = s.Tokens.add(*call.Usage); err != nil {
-		return Summary{}, err
-	}
-	if _, priced := call.Cost.NanoUSD(); priced {
-		s.Priced++
-		if s.Cost, err = s.Cost.add(call.Cost); err != nil {
-			return Summary{}, err
-		}
-	}
-	return s, nil
 }
 
 func (s Summary) Settled() bool { return s.Completed+s.Failed+s.Unknown == s.Calls }
@@ -107,25 +76,6 @@ func (t Tokens) Validate() error {
 		InputTokens: t.Input, OutputTokens: t.Output, ReasoningTokens: &t.Reasoning,
 		CacheReadInputTokens: &t.CacheRead, CacheWriteInputTokens: &t.CacheWrite,
 	}.Validate()
-}
-
-func (t Tokens) add(usage chat.Usage) (Tokens, error) {
-	for _, count := range []struct {
-		total *int64
-		value int64
-	}{
-		{&t.Input, usage.InputTokens},
-		{&t.Output, usage.OutputTokens},
-		{&t.Reasoning, lo.FromPtr(usage.ReasoningTokens)},
-		{&t.CacheRead, lo.FromPtr(usage.CacheReadInputTokens)},
-		{&t.CacheWrite, lo.FromPtr(usage.CacheWriteInputTokens)},
-	} {
-		if count.value > math.MaxInt64-*count.total {
-			return Tokens{}, errors.New("modelcall: token count overflows")
-		}
-		*count.total += count.value
-	}
-	return t, nil
 }
 
 // Cost is an estimate from the provider's list prices. Its zero value means that
@@ -172,11 +122,4 @@ func (c Cost) OptionalUSD() *float64 {
 		return nil
 	}
 	return new(float64(c.nanoUSD) / nanoPerUSD)
-}
-
-func (c Cost) add(price Cost) (Cost, error) {
-	if price.nanoUSD > math.MaxInt64-c.nanoUSD {
-		return Cost{}, errors.New("modelcall: cost overflows")
-	}
-	return Cost{nanoUSD: c.nanoUSD + price.nanoUSD, known: true}, nil
 }

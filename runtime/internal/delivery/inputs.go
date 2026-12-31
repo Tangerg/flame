@@ -83,7 +83,7 @@ func presentDelivery(input sessions.InputRecord) protocol.Delivery {
 			delivery.Observation = protocol.ObservationNotIncluded
 		}
 	case protocol.InputNotApplied:
-		delivery.ResolvedAt = input.RootFinishedAt
+		delivery.ResolvedAt = input.RootUpdatedAt
 		delivery.Reason = input.RejectionReason()
 		delivery.Observation = protocol.ObservationNotIncluded
 	}

@@ -55,7 +55,6 @@ type Config struct {
 	RunStreams       *runs.Segments
 	Queries          *sessions.QueryCoordinator
 	Projects         *projects.Coordinator
-	Usage            *sessions.UsageReporter
 	Feedback         *feedback.Recorder
 
 	FileChanges  func(func(workspace.FileChangeNotice))
@@ -108,7 +107,6 @@ func (c Config) validate() error {
 		"run streams":              c.RunStreams,
 		"queries":                  c.Queries,
 		"projects":                 c.Projects,
-		"usage":                    c.Usage,
 		"feedback":                 c.Feedback,
 		"goals":                    c.Goals,
 		"workspace files":          c.WorkspaceFiles,

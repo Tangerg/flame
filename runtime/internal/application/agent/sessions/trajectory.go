@@ -26,7 +26,13 @@ type TrajectoryEntry interface {
 
 type TrajectoryRun struct{ RunRecord }
 
-type TrajectoryModelCall struct{ modelcall.Record }
+type TrajectoryModelCall struct {
+	ID        string
+	StartedAt time.Time
+	RunID     identity.RunID
+	Model     string
+	State     modelcall.State
+}
 
 type TrajectoryItem struct{ Item ItemRecord }
 

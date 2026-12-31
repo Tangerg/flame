@@ -122,7 +122,7 @@ func (s *ExecutorCheckpointStore) InputsForDispatch(ctx context.Context, runID i
 	})
 }
 
-const inputSelect = `SELECT i.seq,i.item_id,i.origin,i.accepted_at,i.blocks,r.run_id,r.outcome,r.finished_at,h.occurred_at,` + inputEvidence + `
+const inputSelect = `SELECT i.seq,i.item_id,i.origin,i.accepted_at,i.blocks,r.run_id,r.outcome,r.updated_at,h.occurred_at,` + inputEvidence + `
  FROM session_inputs i JOIN runs r ON r.run_id=i.run_id
  LEFT JOIN history_items h ON h.item_id=i.item_id AND h.session_id=i.session_id AND h.run_id=i.run_id
  WHERE i.session_id=? AND r.parent_run_id IS NULL`
@@ -170,19 +170,17 @@ func (s *SessionStores) listInputs(ctx context.Context, query string, args ...an
 
 func scanInput(row scanRow) (sessions.InputRecord, error) {
 	var input sessions.InputRecord
-	var at, end int64
+	var at, updated int64
 	var applied sql.NullInt64
 	if err := row.Scan(&input.Sequence, &input.ItemID, &input.Body.Origin, &at, inputBlocks.Into(&input.Body.Content),
-		&input.RootRunID, &input.Outcome, &end, &applied, &input.Evidence); err != nil {
+		&input.RootRunID, &input.Outcome, &updated, &applied, &input.Evidence); err != nil {
 		return sessions.InputRecord{}, err
 	}
 	if err := input.Body.Validate(); err != nil {
 		return sessions.InputRecord{}, fmt.Errorf("persistence: decode input %q: %w", input.ItemID, err)
 	}
 	input.AcceptedAt = time.Unix(0, at).UTC()
-	if end != 0 {
-		input.RootFinishedAt = time.Unix(0, end).UTC()
-	}
+	input.RootUpdatedAt = time.Unix(0, updated).UTC()
 	if applied.Valid {
 		input.AppliedAt = time.Unix(0, applied.Int64).UTC()
 	}

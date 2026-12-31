@@ -195,7 +195,7 @@ func TestScopeRootCompletionIsAtomicAfterProcessExit(t *testing.T) {
 	}
 }
 
-func assertRootCompletionAtCrash(t *testing.T, home string, original protocol.Started, cut string) modelcall.Record {
+func assertRootCompletionAtCrash(t *testing.T, home string, original protocol.Started, cut string) crashCall {
 	t.Helper()
 	committed := cut != rootCompletionTx
 	if got := scopeRootCompleted(readWaitingChildScopeLog(t, home)); got != committed {

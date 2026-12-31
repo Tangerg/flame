@@ -341,8 +341,8 @@ func (r *RunStore) requireAdvance(ctx context.Context, operation string, state r
 	return nil
 }
 
-// The Plan boundary and Goal receipt share this terminal CAS so recovery sees
-// the Run outcome and its downstream inputs together.
+// The Plan boundary and Goal receipt share the outcome's transaction.
+// Recovery must never observe one without the other.
 func (r *RunStore) finish(ctx context.Context, value run.Run, marker *runCommitMarker, fence string, fenceArgs ...any) error {
 	ending, finished := value.Ending()
 	if !finished {
@@ -351,9 +351,9 @@ func (r *RunStore) finish(ctx context.Context, value run.Run, marker *runCommitM
 	commitSegmentID, commitID := marker.databaseValues()
 	query := `UPDATE runs SET
 		   active_segment_id = '', commit_segment_id = ?, commit_id = ?,
-		   ending = ?, active_duration_ns = ?, message_mark = ?, finished_at = ?, updated_at = ?
+		   ending = ?, active_duration_ns = ?, message_mark = ?, updated_at = ?
 		 WHERE session_id = ? AND run_id = ? AND ` + fence
-	args := []any{commitSegmentID, commitID, runEnding.Of(new(newRunEndingRow(ending))), value.ActiveDuration(), messageMarkValue(value.MessageMark()), value.FinishedAt().UTC().UnixNano(), value.UpdatedAt().UTC().UnixNano(), value.SessionID(), value.ID()}
+	args := []any{commitSegmentID, commitID, runEnding.Of(new(newRunEndingRow(ending))), value.ActiveDuration(), messageMarkValue(value.MessageMark()), value.UpdatedAt().UnixNano(), value.SessionID(), value.ID()}
 	args = append(args, fenceArgs...)
 	return r.db.write(ctx, func(ctx context.Context) error {
 		res, err := r.db.connection(ctx).ExecContext(ctx, query, args...)
@@ -398,12 +398,12 @@ func (r *RunStore) Restore(ctx context.Context, value sessions.HistoryRun) error
 		   run_id, session_id, spawned_by_item_id, parent_run_id, root_run_id,
 		   provider, model, reasoning_effort, goal_incarnation_id,
 		   ending, active_duration_ns, imported_usage,
-		   capabilities, max_model_calls,generation, message_mark, created_at, finished_at, updated_at)
-		 VALUES (?, ?, NULLIF(?, ''), NULLIF(?, ''), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		   capabilities, max_model_calls,generation, message_mark, created_at, updated_at)
+		 VALUES (?, ?, NULLIF(?, ''), NULLIF(?, ''), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			row.ID, row.SessionID, row.SpawnedByItemID, row.ParentRunID, row.RootRunID,
 			row.Provider, row.Model, row.ReasoningEffort, row.GoalIncarnationID,
 			runEnding.Of(row.Ending), row.ActiveDurationNS, importedUsage.Of(new(newRunUsageRow(value.Usage))),
-			runCapabilities.Of(row.Capabilities), row.MaxModelCalls, runGeneration.Of(row.Generation), row.MessageMark, row.CreatedAt, row.FinishedAt, row.UpdatedAt)
+			runCapabilities.Of(row.Capabilities), row.MaxModelCalls, runGeneration.Of(row.Generation), row.MessageMark, row.CreatedAt, row.UpdatedAt)
 		if isUniqueViolation(err) {
 			return fmt.Errorf("%w: run %q already exists", run.ErrIdentityConflict, row.ID)
 		}

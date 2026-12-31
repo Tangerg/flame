@@ -52,6 +52,7 @@ type ModelCall struct {
 
 type modelCallReader interface {
 	Get(context.Context, string) (ModelCall, bool, error)
+	Usage(ctx context.Context, filter UsageFilter, offset, limit int) (UsageSnapshot, []UsageBucket, error)
 }
 
 func (c *QueryCoordinator) ModelCall(ctx context.Context, sessionID identity.SessionID, historyID, id string) (ModelCall, bool, error) {

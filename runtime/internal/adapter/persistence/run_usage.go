@@ -91,3 +91,8 @@ func (r runUsageRow) usage() (sessions.RunUsage, error) {
 	}
 	return usage, usage.Validate()
 }
+
+func (r runUsageRow) summary() (modelcall.Summary, error) {
+	usage, err := r.usage()
+	return usage.Summary, err
+}

@@ -135,9 +135,8 @@ func TestExistingWorkflowsRetainTheirOriginalAuthors(t *testing.T) {
 		}
 		finished, err := started.Replace().Terminate(run.Termination{
 			Ending:      run.Failed{Failure: run.Failure{Kind: run.FailureInternal}},
-			FinishedAt:  now.Add(time.Second),
 			MessageMark: run.MessageMarkAt(0),
-		})
+		}, now.Add(time.Second))
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -123,7 +123,7 @@ func scanRunRow(row scanRow, pendingPolicy pendingReadPolicy, extra ...any) (run
 		&r.Provider, &r.Model, &r.ReasoningEffort, &r.GoalIncarnationID, runEnding.Into(&r.Ending),
 		&r.ActiveDurationNS,
 		runCapabilities.Into(&r.Capabilities), &r.MaxModelCalls, runGeneration.Into(&r.Generation),
-		&r.MessageMark, &r.CreatedAt, &r.FinishedAt, &r.UpdatedAt, &r.HasPending,
+		&r.MessageMark, &r.CreatedAt, &r.UpdatedAt, &r.HasPending,
 	}
 	if err := row.Scan(append(columns, extra...)...); err != nil {
 		return run.Run{}, fmt.Errorf("read run %q: %w", r.ID, err)
@@ -161,7 +161,6 @@ type runRow struct {
 	Generation        run.Generation
 	MessageMark       sql.NullInt64
 	CreatedAt         int64
-	FinishedAt        int64
 	UpdatedAt         int64
 	HasPending        bool
 }
@@ -180,7 +179,7 @@ func newTerminalRunRow(value run.Run) (runRow, error) {
 		ActiveDurationNS: int64(value.ActiveDuration()), Capabilities: value.Capabilities(),
 		MaxModelCalls: value.MaxModelCalls(), Generation: value.Generation(),
 		MessageMark: messageMarkValue(value.MessageMark()),
-		CreatedAt:   value.CreatedAt().UnixNano(), FinishedAt: value.FinishedAt().UnixNano(), UpdatedAt: value.UpdatedAt().UnixNano(),
+		CreatedAt:   value.CreatedAt().UnixNano(), UpdatedAt: value.UpdatedAt().UnixNano(),
 	}, nil
 }
 
@@ -219,13 +218,10 @@ func (r runRow) lifecycle() (run.Lifecycle, error) {
 		if err != nil {
 			return nil, fmt.Errorf("decode ending: %w", err)
 		}
-		return run.Termination{
-			Ending:     ending,
-			FinishedAt: time.Unix(0, r.FinishedAt).UTC(), MessageMark: decodeMessageMark(r.MessageMark),
-		}, nil
+		return run.Termination{Ending: ending, MessageMark: decodeMessageMark(r.MessageMark)}, nil
 	}
-	if r.FinishedAt != 0 || r.MessageMark.Valid {
-		return nil, errors.New("an open run stores terminal facts")
+	if r.MessageMark.Valid {
+		return nil, errors.New("an open run stores a message watermark")
 	}
 	if !r.ActiveSegmentID.IsZero() {
 		return run.ActiveSegment{ID: r.ActiveSegmentID}, nil

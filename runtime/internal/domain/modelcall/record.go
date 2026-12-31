@@ -76,14 +76,6 @@ func (r Record) Validate() error {
 	return instant.Validate(r.FinishedAt)
 }
 
-// Model is the one that answered, or the requested one when no answer names it.
-func (r Record) Model() string {
-	if r.ServedModel != "" {
-		return r.ServedModel
-	}
-	return r.Selection.Model()
-}
-
 // Outcome is how a call ended for the one who made it.
 type Outcome struct {
 	// Response is nil when no usable answer arrived.

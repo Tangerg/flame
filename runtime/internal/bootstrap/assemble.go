@@ -181,7 +181,6 @@ func buildAssemblyCore(
 				Invalidations:          policy.invalidations.observe,
 				Queries:                readServices.queries,
 				Projects:               projectCoordinator,
-				Usage:                  readServices.usage,
 				Feedback:               readServices.feedback,
 				WorkspaceFiles:         readServices.workspaceFiles,
 				WorkspaceVCS:           readServices.workspaceVCS,

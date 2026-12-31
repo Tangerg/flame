@@ -69,7 +69,6 @@ type RunStore interface {
 	RecordWaitingRunCommit(ctx context.Context, sessionID identity.SessionID, runID identity.RunID, commitID runs.CommitID) error
 	TerminalizeEvent(ctx context.Context, r run.Run, segmentID identity.SegmentID, commitID runs.CommitID) error
 	RecordProjectBackground(context.Context, run.Draft, project.BackgroundSource) error
-	OweMaintenance(ctx context.Context, rootRunID identity.RunID) error
 	ResultPublicationCommitted(ctx context.Context, sessionID identity.SessionID, runID identity.RunID, segmentID identity.SegmentID, receipt runs.ResultReceipt) (bool, error)
 	runs.ToolResultPublications
 	RunCommitCommitted(ctx context.Context, sessionID identity.SessionID, runID identity.RunID, segmentID identity.SegmentID, commitID runs.CommitID) (bool, error)

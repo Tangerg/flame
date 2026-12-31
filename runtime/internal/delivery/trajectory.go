@@ -105,7 +105,7 @@ func (h *handler) trajectory(ctx context.Context, f sessions.TrajectoryFilter, e
 				}
 			case sessions.TrajectoryModelCall:
 				row.RunID, row.CallID = source.RunID.String(), pos.ID
-				row.Summary = source.Model() + " · " + string(modelCallStates.mustWire(source.State))
+				row.Summary = source.Model + " · " + string(modelCallStates.mustWire(source.State))
 				row.Evidence = []protocol.Ref{{Type: "ModelCall", ID: pos.ID}}
 				if export {
 					call, found, err := h.Queries.ModelCall(ctx, f.SessionID, f.HistoryID, pos.ID)
