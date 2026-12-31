@@ -122,12 +122,20 @@ func textPattern(field, value string, pattern *regexp.Regexp) FieldError {
 
 func uniqueItems[T any](field string, values []T) FieldError {
 	seen := make(map[string]bool, len(values))
+	// Wire strings have no custom codecs. Decoded text already compares
+	// equivalent escape spellings equally.
+	isText := reflect.TypeFor[T]().Kind() == reflect.String
 	for _, value := range values {
-		encoded, err := json.Marshal(value, json.Deterministic(true))
-		if err != nil {
-			return FieldError{Field: WirePointer(field), Detail: "must contain only JSON values"}
+		var key string
+		if isText {
+			key = reflect.ValueOf(value).String()
+		} else {
+			encoded, err := json.Marshal(value, json.Deterministic(true))
+			if err != nil {
+				return FieldError{Field: WirePointer(field), Detail: "must contain only JSON values"}
+			}
+			key = string(encoded)
 		}
-		key := string(encoded)
 		if seen[key] {
 			return FieldError{Field: WirePointer(field), Detail: "must not repeat a value"}
 		}

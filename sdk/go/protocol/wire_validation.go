@@ -44,12 +44,12 @@ func wireShapeName(owner reflect.Type) string {
 	return "wire value"
 }
 
-func enumViolation(value reflect.Value, path jsontext.Pointer) FieldError {
+func enumViolation(value reflect.Value) string {
 	values, closed := WireEnumValues(value.Type())
 	if !closed || slices.Contains(values, value.String()) {
-		return FieldError{}
+		return ""
 	}
-	return FieldError{Field: path, Detail: "must be one of " + strings.Join(values, ", ")}
+	return "must be one of " + strings.Join(values, ", ")
 }
 
 type wireObject struct {
@@ -73,7 +73,7 @@ func (o wireObject) validate(nested []FieldError) []FieldError {
 }
 
 func (o wireObject) eventVariant() FieldError {
-	if len(o.members.objects[o.path].fields) != 1 {
+	if o.members.objects[o.path].count != 1 {
 		return FieldError{Detail: "must contain exactly one event variant"}
 	}
 	return FieldError{}
