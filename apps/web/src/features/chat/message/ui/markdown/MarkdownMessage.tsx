@@ -1,11 +1,18 @@
-import { use, useLayoutEffect, useMemo, useState } from "react";
+import { use, useLayoutEffect, useState } from "react";
 import type { ProseProps } from "@flame/ui";
 import { useAppearance } from "@/features/theme/public/appearance";
 import { TranscriptReaders } from "@/features/chat/message/ui/TranscriptReaders";
+import { currentText, type LiveText } from "@/lib/liveText";
 import { StreamPacer, useStreamReveal, type StreamUnit } from "@/ui/atoms/stream-reveal";
 import type { AssistantTextSource, BlockStatus } from "@/features/agent/public/contentBlock";
-import { renderFences, streamingMarkdown } from "./streamMarkdown";
+import { AssistantFences } from "./markdownComponents";
 import { MarkdownBody } from "./MarkdownPresentation";
+import {
+  renderFences,
+  renderFencesEnd,
+  streamingMarkdown,
+  type RenderFence,
+} from "./streamMarkdown";
 
 export function markdownStreamId(itemId: string | undefined, assistant?: AssistantTextSource) {
   return assistant
@@ -30,7 +37,7 @@ export function MarkdownMessage({
   itemId,
   assistant,
 }: {
-  text: string;
+  text: string | LiveText;
   scale: ProseProps["scale"];
   status: BlockStatus;
   itemId?: string;
@@ -38,31 +45,15 @@ export function MarkdownMessage({
 }) {
   const readers = use(TranscriptReaders);
   const streams = readers?.streams;
-  const fences = useMemo(() => readers?.fences ?? new Map<string, object>(), [readers]);
-  const streaming = status === "running";
+  const [ownFences] = useState(() => new Map<string, RenderFence>());
+  const streaming = typeof text !== "string";
   const streamId = markdownStreamId(itemId, assistant);
-  const render = useMemo(
-    () =>
-      assistant && {
-        source: assistant,
-        ...renderFences(text, (start, language) => {
-          const key = JSON.stringify([streamId, start, language]);
-          let identity = fences.get(key);
-          if (!identity) {
-            identity = Object.freeze({});
-            fences.set(key, identity);
-          }
-          return identity;
-        }),
-        status,
-      },
-    [assistant, text, status, streamId, fences],
-  );
   const mode = useAppearance((settings) => settings.streamReveal);
   const [pacer] = useState(() => {
-    const existing = streamId && streams?.get(streamId);
-    if (existing && text.startsWith(existing.view.text)) return existing;
-    return new StreamPacer(streaming && streamId ? "" : text, streaming);
+    const known = streamId ? streams?.get(streamId) : undefined;
+    if (known && !known.isBehind && currentText(text).startsWith(known.view.text)) return known;
+    // Only what begins in front of the reader comes from its first word on.
+    return new StreamPacer(text, streaming && streamId && !known ? "" : undefined);
   });
   useLayoutEffect(() => {
     if (!streamId || !streams) return;
@@ -71,11 +62,19 @@ export function MarkdownMessage({
   }, [streamId, streams, streaming, pacer]);
   const view = useStreamReveal(
     text,
-    streaming,
     mode === "smooth" && streamId ? smoothUnit : "letter",
     pacer,
-    render?.through,
+    assistant && renderFencesEnd,
   );
+  const fences = assistant && {
+    source: assistant,
+    status,
+    blocks: renderFences(view.text, readers?.fences ?? ownFences, streamId),
+  };
   const pending = streaming || view.text !== text;
-  return <MarkdownBody {...view} scale={scale} pending={pending} render={render} />;
+  return (
+    <AssistantFences value={fences}>
+      <MarkdownBody view={view} scale={scale} pending={pending} isAnswer={!!assistant} />
+    </AssistantFences>
+  );
 }

@@ -53,6 +53,21 @@ export interface TableLayout {
 
 export const FITS: TableLayout = { share: SHOWS_ALL, fit: FREE, rows: null };
 
+/** Whether values name its columns, such as hours or years, all but the first. */
+function isSeries(table: HTMLTableElement) {
+  const cells = [...(table.tHead?.rows[0]?.cells ?? [])];
+  return (
+    cells.length > 2 &&
+    cells.slice(1).every((cell) => cell.hasAttribute("data-numeric"))
+  );
+}
+
+/** The title right above a table shares its line with the actions of the table. */
+function titleAbove(frame: HTMLElement) {
+  const before = frame.previousElementSibling;
+  return before?.matches("[data-prose] > [data-prose-level]") ? before : null;
+}
+
 /** In a narrower column, a table keeps the width of its words and scrolls. */
 const NARROW_PX = 384;
 /** How wide a column of words is at least. */
@@ -87,6 +102,7 @@ export function trackTable(
   let fit: ReturnType<typeof columnFit> | undefined;
   let told = FITS;
   let place: { top: number; end: number } | undefined;
+  let title: Element | null = null;
   let from = { left: 0, top: 0 };
   let text = "";
   let stopFollowing: (() => void) | undefined;
@@ -117,23 +133,34 @@ export function trackTable(
   // The actions take only empty space in the last heading. Moving them must not change the
   // width of any column.
   const headingPlace = (): typeof place => {
-    const { across, down } = told.share;
     const header = table.tHead?.getBoundingClientRect();
     const toolbar = actions.getBoundingClientRect();
-    if (across < 1 || down < 1 || !header || header.height < toolbar.height)
-      return;
+    if (!header || header.height < toolbar.height) return;
     const { direction } = getComputedStyle(frame);
     const end = headerActionInset(table, direction, toolbar.width);
     if (end === undefined) return;
     return { top: (header.height - toolbar.height) / 2, end };
   };
 
+  const giveTitle = (next: Element | null) => {
+    if (next === title) return;
+    title?.removeAttribute("data-table-title");
+    next?.setAttribute("data-table-title", "");
+    title = next;
+  };
+
   const settle: Measure = () => {
-    const next = headingPlace();
+    const { across, down } = told.share;
+    const isWhole = across === 1 && down === 1;
+    const next = isWhole ? headingPlace() : undefined;
+    const above = isWhole && !next ? titleAbove(frame) : null;
     const settleRows = rows.measure(from);
-    if (next?.top === place?.top && next?.end === place?.end) return settleRows;
+    const isSame =
+      next?.top === place?.top && next?.end === place?.end && above === title;
+    if (isSame) return settleRows;
     return () => {
       place = next;
+      giveTitle(above);
       frame.toggleAttribute("data-table-actions", next !== undefined);
       actions.style.marginBlockStart = next ? `${next.top}px` : "";
       actions.style.marginInlineEnd = next ? `${next.end}px` : "";
@@ -229,7 +256,10 @@ export function trackTable(
     };
   };
 
-  const observe = () => onResize([frame, table, actions], measure);
+  const observe = () => {
+    table.toggleAttribute("data-series", isSeries(table));
+    return onResize([frame, table, actions], measure);
+  };
   let stop = observe();
   return {
     /** Looks again after its cells have changed. */
@@ -244,6 +274,7 @@ export function trackTable(
     },
     stop() {
       stop();
+      giveTitle(null);
       stopFollowing?.();
       rows.stop();
     },

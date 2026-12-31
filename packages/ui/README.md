@@ -2008,6 +2008,10 @@ window that shows a long conversation, the rest is what makes a pointer lag.
 - A `:has()` stands after a name, as in `[data-list]:has(hr)`. Alone, it makes
   the whole page wait for what it looks for. To the left of a `+` a tag does not
   count as a name, so give that element an attribute.
+- In a text, a `:has()` looks into its element and never at a sibling. With
+  `:has(+ …)` a word that comes in at the end has every block before it styled
+  again. Let the part that knows mark its neighbour, as a table does with the
+  title above it.
 - A `*` to the right of a `+` names its place, as in
   `:where([data-prose] > *):where([data-title] + *)`. Alone, it has the whole
   page styled again whenever an element comes or goes.

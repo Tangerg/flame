@@ -5,7 +5,7 @@ import {
 } from "@/features/chat/public/assistantBlocks";
 import { RendererFallback, useRendererChoice } from "@/features/plugins/public/renderers";
 import type { BlockStatus, AssistantTextSource } from "@/features/agent/public/contentBlock";
-import type { renderFences } from "./streamMarkdown";
+import type { RenderFence } from "./streamMarkdown";
 import { type Components, type ExtraProps } from "react-markdown";
 import * as stylex from "@stylexjs/stylex";
 import {
@@ -97,10 +97,11 @@ function imagesDeferToTheLink(children: ReactNode): ReactNode {
   });
 }
 
-export type AssistantMarkdown = ReturnType<typeof renderFences> & {
-  source: AssistantTextSource;
-  status: BlockStatus;
-};
+/** The fences of an answer that plugins draw, by their places in it. */
+export const AssistantFences = createContext<
+  | { source: AssistantTextSource; status: BlockStatus; blocks: ReadonlyMap<number, RenderFence> }
+  | undefined
+>(undefined);
 
 function AssistantFence(props: AssistantBlockProps) {
   const renderers = useExtensionPoint(ASSISTANT_BLOCK_RENDERER);
@@ -124,10 +125,12 @@ function AssistantFence(props: AssistantBlockProps) {
   );
 }
 
+/** What is coming in a block of the text. There is nothing of it in one that is complete. */
 export const MarkdownStream = createContext<{
   view: RevealedText;
+  /** Where the code begins that is being written, and all of it that the text has just as it is. */
   codeStart?: number;
-  render?: AssistantMarkdown;
+  code?: string;
   inTable?: boolean;
 } | null>(null);
 
@@ -142,14 +145,6 @@ function TablePreview({ children, navigation }: TableReaderPreviewProps) {
 function MarkdownTable({ children, node }: ComponentProps<"table"> & ExtraProps) {
   const t = useT();
   const stream = use(MarkdownStream);
-  if (!stream) throw new Error("markdown: table source requires its reading owner");
-  const markdownSource = stream.view.text;
-  const start = node?.position?.start.offset;
-  const end = node?.position?.end.offset;
-  const tableSource =
-    typeof start === "number" && typeof end === "number"
-      ? markdownSource.slice(start, end)
-      : markdownSource;
   return (
     <TableReader
       labels={{
@@ -163,12 +158,12 @@ function MarkdownTable({ children, node }: ComponentProps<"table"> & ExtraProps)
       copy={{
         label: t("message.table.copy"),
         copiedLabel: t("common.copied"),
-        material: tableSource,
+        material: node?.data?.source ?? "",
         write: copyRichText,
       }}
       Preview={TablePreview}
     >
-      <MarkdownStream value={{ ...stream, inTable: true }}>{children}</MarkdownStream>
+      <MarkdownStream value={stream && { ...stream, inTable: true }}>{children}</MarkdownStream>
     </TableReader>
   );
 }
@@ -180,18 +175,16 @@ function heading(level: ProseLevel) {
   };
 }
 
-function MarkdownSpan({ className, node, ...props }: ComponentProps<"span"> & ExtraProps) {
+function ArrivingText({ text, offset }: { text: string; offset: number }) {
   const stream = use(MarkdownStream);
+  if (!stream) return text;
+  return <StreamText text={text} offset={offset} view={stream.view} together={stream.inTable} />;
+}
+
+function MarkdownSpan({ className, node, ...props }: ComponentProps<"span"> & ExtraProps) {
   const offset = node?.properties.dataStreamOffset;
-  if (stream && typeof offset === "number" && typeof props.children === "string") {
-    return (
-      <StreamText
-        text={props.children}
-        offset={offset}
-        view={stream.view}
-        together={stream.inTable}
-      />
-    );
+  if (typeof offset === "number" && typeof props.children === "string") {
+    return <ArrivingText text={props.children} offset={offset} />;
   }
   return className?.split(/\s+/).includes("katex-display") ? (
     <MarkdownMath className={className} {...props} />
@@ -268,52 +261,81 @@ function MarkdownQuote({
   return <blockquote dir="auto">{children}</blockquote>;
 }
 
-function MarkdownPre({ children, node }: ComponentProps<"pre"> & ExtraProps) {
+/** The code of a fence, and the stream it comes with while it is written. */
+function useFence(children: ReactNode, node: ExtraProps["node"]) {
   const stream = use(MarkdownStream);
+  const read = String(children ?? "").replace(/\n$/, "");
+  const offset = stream?.codeStart;
+  if (offset === undefined || (node?.position?.end.offset ?? 0) < offset) return { code: read };
+  return { code: stream!.code ?? read, stream: { view: stream!.view, offset } };
+}
+
+function PlainFence({ children, node }: { children: ReactNode } & ExtraProps) {
+  return <CodeArtifact lang="text" {...useFence(children, node)} />;
+}
+
+function MarkdownPre({ children }: ComponentProps<"pre"> & ExtraProps) {
   const child = Children.toArray(children)[0];
   if (
     Children.count(children) === 1 &&
-    isValidElement<{
-      children?: ReactNode;
-      className?: string;
-      node?: { tagName?: string };
-    }>(child) &&
+    isValidElement<ComponentProps<"code"> & ExtraProps>(child) &&
     child.props.node?.tagName === "code" &&
     !child.props.className
   ) {
-    const code = String(child.props.children ?? "").replace(/\n$/, "");
-    return <CodeArtifact lang="text" code={code} stream={codeStream(stream, node)} />;
+    return <PlainFence node={child.props.node}>{child.props.children}</PlainFence>;
   }
   return <>{children}</>;
 }
 
-function MarkdownCode({ className, children, node }: ComponentProps<"code"> & ExtraProps) {
-  const stream = use(MarkdownStream);
-  const language = FENCE_LANGUAGE.exec(className ?? "")?.[1]?.toLowerCase();
-  if (!language) return <InlineCode>{children}</InlineCode>;
-  const code = String(children ?? "").replace(/\n$/, "");
-  const live = codeStream(stream, node);
-  const start = node?.properties.dataFenceStart;
-  const render = stream?.render;
-  const fence = typeof start === "number" ? render?.blocks.get(start) : undefined;
-  if (fence && render && fence.language === language) {
-    const { source, status } = render;
-    const id = `${source.block}:${start}`;
-    return (
-      <AssistantFence
-        key={id}
-        source={source}
-        input={Object.freeze({ id, status, ...fence })}
-        fallback={<CodeArtifact lang="text" code={code} stream={live} />}
-      />
-    );
-  }
-  if (language === "mermaid") return <MermaidBlock code={code} isWriting={!!live} />;
-  if (live) return <CodeArtifact lang={language} code={code} stream={live} />;
+type FenceProps = ReturnType<typeof useFence> & { language: string };
+
+function CodeFence({ language, code, stream }: FenceProps) {
+  if (language === "mermaid") return <MermaidBlock code={code} isWriting={!!stream} />;
+  if (stream) return <CodeArtifact lang={language} code={code} stream={stream} />;
   if (language === "svg" || (MARKUP.has(language) && SVG_SOURCE.test(code))) {
     return <SvgArtifact code={code} lang={language} />;
   }
   return <CodeArtifact lang={language} code={code} />;
+}
+
+function PluginFence({ start, ...props }: FenceProps & { start: number }) {
+  const fences = use(AssistantFences);
+  const fence = fences?.blocks.get(start);
+  if (!fences || fence?.language !== props.language) return <CodeFence {...props} />;
+  const { source, status } = fences;
+  const id = `${source.block}:${start}`;
+  return (
+    <AssistantFence
+      key={id}
+      source={source}
+      input={Object.freeze({ id, status, ...fence })}
+      fallback={<CodeArtifact lang="text" code={props.code} stream={props.stream} />}
+    />
+  );
+}
+
+function LanguageFence({
+  language,
+  children,
+  node,
+}: { language: string; children: ReactNode } & ExtraProps) {
+  const fence = useFence(children, node);
+  const start = node?.properties.dataFenceStart;
+  return typeof start === "number" ? (
+    <PluginFence start={start} language={language} {...fence} />
+  ) : (
+    <CodeFence language={language} {...fence} />
+  );
+}
+
+function MarkdownCode({ className, children, node }: ComponentProps<"code"> & ExtraProps) {
+  const language = FENCE_LANGUAGE.exec(className ?? "")?.[1]?.toLowerCase();
+  if (!language) return <InlineCode>{children}</InlineCode>;
+  return (
+    <LanguageFence language={language} node={node}>
+      {children}
+    </LanguageFence>
+  );
 }
 
 function MarkdownCell({ node: _node, ...props }: ComponentProps<"td"> & ExtraProps) {
@@ -391,13 +413,3 @@ export const markdownComponents: Components = {
   img: MarkdownPicture,
   a: MarkdownLink,
 };
-
-function codeStream(
-  stream: { view: RevealedText; codeStart?: number } | null,
-  node: ExtraProps["node"],
-) {
-  if (stream?.codeStart === undefined || (node?.position?.end.offset ?? 0) < stream.codeStart) {
-    return undefined;
-  }
-  return { view: stream.view, offset: stream.codeStart };
-}

@@ -6,10 +6,7 @@ import { tableColumnCount } from "./streamMarkdown";
  * A model can miscount the separator cells. Only reconsider paragraphs rejected
  * by GFM, leaving authored tables, code fences and nested examples alone.
  */
-export function remarkTableColumns(
-  this: Processor,
-  { pending }: { pending: boolean },
-): Transformer<Root> {
+export function remarkTableColumns(this: Processor): Transformer<Root> {
   return (tree, file) => {
     const source = file.toString();
     let lines: string[] | undefined;
@@ -30,7 +27,7 @@ export function remarkTableColumns(
       const width = tableColumnCount(header);
       if (width < 2 || Math.abs(tableColumnCount(rule) - width) !== 1) continue;
       // GFM silently drops excess cells. Never guess when the data disagrees.
-      const streaming = pending && end.offset === source.length;
+      const streaming = file.data.pending && end.offset === source.length;
       const consistent = rows.every((row, index) => {
         if (!row.trimStart().startsWith("|")) return false;
         const count = tableColumnCount(row);

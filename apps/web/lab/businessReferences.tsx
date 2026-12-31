@@ -1,4 +1,4 @@
-import { MarkdownRenderer } from "@/features/chat/message/ui/markdown/MarkdownRenderer";
+import { MarkdownMessage } from "@/features/chat/message/ui/markdown/MarkdownMessage";
 import { businessMessages as messages } from "./businessMessages";
 import { businessVariant, referenceVariants } from "./businessVariants";
 import { localize, type LabExampleProps } from "./story";
@@ -11,8 +11,9 @@ export function ReferencesExample({ variant, locale }: LabExampleProps) {
     locale,
   );
   return (
-    <MarkdownRenderer
+    <MarkdownMessage
       scale="message"
+      status="complete"
       text={`${answer}\n\n[^来源]: ${note.replaceAll("\n\n", "\n\n    ")}`}
     />
   );

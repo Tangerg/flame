@@ -1,3 +1,4 @@
+import { writtenText } from "@/features/agent/public/contentBlock";
 import type { TranscriptRow } from "@/features/agent/public/conversation";
 import { changedFiles } from "@/features/agent/public/messagePresentation";
 import type { CurrentRootMaterial } from "@/features/agent/public/run";
@@ -110,21 +111,19 @@ export function formatTaskHandoff(
   const reply = turn.findLast(
     ({ message }) => message.role === "assistant" && message.phase === "final",
   );
-  const request = opening?.message.blocks.find(
-    (block) => block.kind === "text" && block.text.trim(),
-  );
-  if (opening && request?.kind === "text") {
+  const request = opening?.message.blocks.map(writtenText).find((text) => text?.trim());
+  if (opening && request) {
     const source = transcriptSourceHref({
       kind: "message",
       sessionId: session.id,
       itemId: opening.message.id,
     });
-    lines.push(`${t("taskOverview.handoff.request")} · ${excerpt(request.text)}`, `<${source}>`);
+    lines.push(`${t("taskOverview.handoff.request")} · ${excerpt(request)}`, `<${source}>`);
   }
   const answer = reply?.message.blocks.find(
     (block) => block.kind === "text" && block.status === "complete" && block.text.trim(),
   );
-  if (answer?.kind === "text") {
+  if (answer?.kind === "text" && answer.status === "complete") {
     lines.push(`${t("taskOverview.handoff.reply")} · ${excerpt(answer.text)}`);
     if (answer.itemId) {
       lines.push(

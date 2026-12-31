@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import type { TranscriptRailInput, TranscriptRailMessage } from "@flame/component-sdk";
 import { readingViewport, useMotionDisabled, type ReadingListHandle } from "@flame/ui";
+import { writtenText } from "@/features/agent/public/contentBlock";
 import { useActiveConversationMessages } from "@/features/agent/public/conversation";
 import { submittedInteraction } from "@/features/agent/public/interactionInput";
 import { messageRowKey } from "@/features/agent/public/sessionView";
@@ -77,7 +78,7 @@ export function InstalledTranscriptRail(props: InstalledComponentProps) {
           createdAt: message.createdAt,
           text: submission
             ? [submission.action]
-            : message.blocks.flatMap((block) => (block.kind === "text" ? [block.text] : [])),
+            : message.blocks.flatMap((block) => writtenText(block) ?? []),
         };
       }),
     [records],

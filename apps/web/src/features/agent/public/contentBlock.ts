@@ -1,4 +1,5 @@
 import type { Content, ItemBody } from "@flame/runtime-client/wire";
+import type { LiveText } from "@/lib/liveText";
 
 /** A file reads from the current history or carries its own bytes after rollback. */
 export type DraftFile = { kind: "attachment"; label: string } & (
@@ -34,19 +35,16 @@ export interface AssistantTextSource {
   readonly block: number;
 }
 
-export type BlockStatus = "running" | "complete" | "incomplete";
+export type WrittenStatus = "complete" | "incomplete";
+export type BlockStatus = "running" | WrittenStatus;
 
 /** What a person is asked, and how it was resolved. It waits until it is. */
 export type QuestionBody = Extract<ItemBody, { type: "question" | "planReview" }>;
 
 interface ContentBlockMap {
-  text: {
-    kind: "text";
-    text: string;
-    assistant?: AssistantTextSource;
-    status: BlockStatus;
-    itemId?: string;
-  };
+  text: { kind: "text"; assistant?: AssistantTextSource; itemId?: string } & (
+    { status: "running"; text: LiveText } | { status: WrittenStatus; text: string }
+  );
   image: { kind: "image"; mime: string; data: string; label?: string; itemId?: string };
   restricted: { kind: "restricted"; part: "reference" | "tool"; itemId: string };
   attachment: DraftFile & { itemId?: string };
@@ -57,3 +55,8 @@ interface ContentBlockMap {
 }
 
 export type ContentBlock = ContentBlockMap[keyof ContentBlockMap];
+
+/** The words of a text that is no longer being written. */
+export function writtenText(block: ContentBlock): string | undefined {
+  return block.kind === "text" && block.status !== "running" ? block.text : undefined;
+}

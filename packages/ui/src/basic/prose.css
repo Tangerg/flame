@@ -402,10 +402,6 @@
 :where([data-prose="message"]) > :where(hr) {
   margin-block: calc(var(--prose-space) * 6);
 }
-/* The title after a break already opens a section. */
-[data-prose="message"] > hr:has(+ [data-prose-level]) {
-  display: none;
-}
 :where([data-prose]) :where(strong, b) {
   color: var(--foreground-bright);
   font-weight: var(--fw-semibold);

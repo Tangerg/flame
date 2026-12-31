@@ -1,31 +1,63 @@
 import type { PreviewDelta, PreviewEnd } from "@flame/runtime-client";
 import { assistantTurn } from "@/features/agent/application/session/sessionSnapshot";
 import type { AgentSessionView, Message } from "@/features/agent/public/sessionView";
+import type { LiveText } from "@/lib/liveText";
 
+/** What a Run is writing now, until the history has it. */
 export interface SessionPreview {
   readonly runId: string;
   readonly itemId: string;
   readonly channel: PreviewDelta["channel"];
-  readonly text: string;
+  readonly text: LiveText;
+}
+
+class IncomingText implements LiveText {
+  readonly #readers = new Set<() => void>();
+  #received = "";
+  #told = "";
+
+  append(text: string) {
+    this.#received += text;
+  }
+
+  read() {
+    return this.#told;
+  }
+
+  subscribe(changed: () => void) {
+    this.#readers.add(changed);
+    return () => {
+      this.#readers.delete(changed);
+    };
+  }
+
+  tell() {
+    if (this.#told === this.#received) return;
+    this.#told = this.#received;
+    for (const changed of this.#readers) {
+      changed();
+    }
+  }
 }
 
 interface Draft extends SessionPreview {
+  readonly text: IncomingText;
   bytes: bigint;
-  text: string;
   frozen: boolean;
 }
 
 export class SessionPreviews {
   readonly #drafts = new Map<string, Draft>();
   readonly #utf8 = new TextEncoder();
+  #published: readonly SessionPreview[] = [];
 
   append({ previewId, runId, itemId, channel, offset, text }: PreviewDelta) {
     const draft = this.#drafts.get(previewId) ?? {
       runId,
       itemId,
       channel,
+      text: new IncomingText(),
       bytes: 0n,
-      text: "",
       frozen: false,
     };
     if (draft.frozen) return false;
@@ -34,7 +66,7 @@ export class SessionPreviews {
       draft.frozen = true;
       return false;
     }
-    draft.text += text;
+    draft.text.append(text);
     draft.bytes += BigInt(this.#utf8.encode(text).byteLength);
     return true;
   }
@@ -49,13 +81,20 @@ export class SessionPreviews {
     }
   }
 
-  snapshot(): SessionPreview[] {
-    return Array.from(this.#drafts.values(), ({ itemId, runId, channel, text }) => ({
-      itemId,
-      runId,
-      channel,
-      text,
-    }));
+  /**
+   * Tells the readers of each text what has come for it. The list is the same one until a text
+   * begins or ends, so that nothing else follows what is written.
+   */
+  publish(): readonly SessionPreview[] {
+    for (const { text } of this.#drafts.values()) {
+      text.tell();
+    }
+    const drafts = Array.from(this.#drafts.values()).filter(({ text }) => text.read() !== "");
+    const last = this.#published;
+    if (drafts.length !== last.length || drafts.some((draft, index) => draft !== last[index])) {
+      this.#published = drafts;
+    }
+    return this.#published;
   }
 }
 
@@ -77,12 +116,12 @@ export function withSessionPreviews(view: AgentSessionView, previews: readonly S
   for (const draft of previews) {
     const { itemId, runId, channel, text } = draft;
     const run = view.runsById.get(runId);
-    if (!text || run?.status !== "running" || superseded(view, draft)) continue;
+    if (run?.status !== "running" || superseded(view, draft)) continue;
     if (channel === "output") {
       const tool = view.toolCalls[itemId];
       if (tool && tool.runId === runId) {
         tools ??= { ...view.toolCalls };
-        tools[itemId] = { ...tool, result: text };
+        tools[itemId] = { ...tool, output: text };
       }
       continue;
     }

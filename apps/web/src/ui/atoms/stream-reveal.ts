@@ -3,6 +3,7 @@ import { cancelFrame, frame } from "motion";
 import { useLayoutEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import { useMotionScale } from "@/lib/appearance";
+import { currentText, type LiveText } from "@/lib/liveText";
 
 const CHARACTERS_PER_SECOND = 110;
 const BUFFER_SECONDS = 0.4;
@@ -44,23 +45,31 @@ export class StreamPacer {
   private finishBy = 0;
   private ends: number[] = [];
   private consumed = 0;
+  private text: string | LiveText;
   private source: string;
-  private live: boolean;
 
-  constructor(text: string, live: boolean) {
-    this.view = plain(text);
-    this.source = text;
-    this.live = live;
+  /** Begins with SHOWN of the text in view. */
+  constructor(text: string | LiveText, shown = currentText(text)) {
+    this.view = plain(shown);
+    this.text = text;
+    this.source = currentText(text);
   }
 
-  get receivedText() {
-    return this.source;
+  private get live() {
+    return typeof this.text !== "string";
   }
 
-  receive(text: string, live: boolean, now: number, animate = true, through = 0) {
-    const append = animate && (this.live || this.finishBy > 0) && text.startsWith(this.source);
+  /** Whether more of the text has come than it was told of, as when nobody showed it. */
+  get isBehind() {
+    return currentText(this.text) !== this.source;
+  }
+
+  receive(text: string | LiveText, now: number, animate = true, through = 0) {
+    const source = currentText(text);
+    const live = typeof text !== "string";
+    const append = animate && (this.live || this.finishBy > 0) && source.startsWith(this.source);
     if (!append) {
-      if (this.view.text !== text || this.view.arrivals.length) this.view = plain(text);
+      if (this.view.text !== source || this.view.arrivals.length) this.view = plain(source);
       this.credit = 0;
       this.rate = CHARACTERS_PER_SECOND;
       this.finishBy = 0;
@@ -69,14 +78,14 @@ export class StreamPacer {
     } else if (this.live) {
       this.finishBy = now + FINISH_MS;
     }
-    this.live = live;
-    this.source = text;
+    this.text = text;
+    this.source = source;
     this.ends = [];
     this.consumed = 0;
-    if (this.view.text.length < through) this.view = plain(text.slice(0, through));
+    if (this.view.text.length < through) this.view = plain(source.slice(0, through));
     const start = this.view.text.length;
-    if (start === text.length) return;
-    for (const { index, segment } of graphemes.segment(text.slice(start))) {
+    if (start === source.length) return;
+    for (const { index, segment } of graphemes.segment(source.slice(start))) {
       this.ends.push(start + index + segment.length);
     }
   }
@@ -172,35 +181,58 @@ function stepOf(
   return step;
 }
 
-const inactive = () => false;
-const active = () => !document.hidden && document.hasFocus();
+type Activity = "active" | "inactive" | "hidden";
+const windowActivity = (): Activity =>
+  document.hidden ? "hidden" : document.hasFocus() ? "active" : "inactive";
+const resting = (): Activity => "inactive";
 const idle = () => () => {};
+const nowhere = () => 0;
 
 /** Paces prose while keeping the source through a mounted renderer immediately available. */
 export function useStreamReveal(
-  text: string,
-  live: boolean,
+  text: string | LiveText,
   unit: UnitChoice,
   pacer: StreamPacer,
-  through = 0,
-) {
+  /** How far a text goes that a renderer needs whole. */
+  through: (source: string) => number = nowhere,
+): RevealedText {
   const visible = useContentVisible();
   const scale = useMotionScale();
   const [view, setView] = useState(pacer.view);
+  const live = typeof text !== "string";
+  const arriving = live || view.text !== text || view.arrivals.length > 0;
+  const activity = useSyncExternalStore(
+    arriving ? watchActivity : idle,
+    arriving ? windowActivity : resting,
+  );
   // WebKit can suspend animation frames while the transport keeps delivering text.
-  const pacing = visible && scale > 0 && (live || view.text !== text || view.arrivals.length > 0);
-  const animate = useSyncExternalStore(pacing ? watchActivity : idle, pacing ? active : inactive);
+  const animate = visible && scale > 0 && activity === "active";
+  // What nobody sees come is shown once somebody does.
+  const waits = live && (!visible || activity === "hidden");
 
   const tick = useMemo(() => stepOf(pacer, unit, FADE_MS * scale, setView), [pacer, unit, scale]);
 
   useLayoutEffect(() => () => cancelFrame(tick), [tick, animate]);
   useLayoutEffect(() => {
-    pacer.receive(text, live, performance.now(), animate, through);
+    if (waits) return;
+    function receive(paced: boolean) {
+      const source = currentText(text);
+      const shown = pacer.view;
+      pacer.receive(text, performance.now(), paced, through(source));
+      if (pacer.view !== shown) setView(pacer.view);
+      if (pacer.view.text !== source || pacer.view.arrivals.length) frame.update(tick);
+    }
+    // The pacer of a row that moved has gone on since this one was drawn.
     setView(pacer.view);
-    if (pacer.view.text !== text || pacer.view.arrivals.length) frame.update(tick);
-  }, [pacer, text, live, animate, tick, through]);
+    receive(animate && !pacer.isBehind);
+    if (typeof text !== "string") return text.subscribe(() => receive(animate));
+  }, [pacer, text, waits, animate, tick, through]);
 
   // A renderer already has the new fence body. Expose the corresponding
   // Markdown in this commit instead of parsing the previous prefix first.
-  return view.text.length < through ? plain(text.slice(0, through)) : view;
+  if (typeof text === "string" && view.text !== text) {
+    const needed = through(text);
+    if (view.text.length < needed) return plain(text.slice(0, needed));
+  }
+  return view;
 }

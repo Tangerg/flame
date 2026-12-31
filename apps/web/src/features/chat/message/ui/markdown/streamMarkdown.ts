@@ -5,7 +5,8 @@ import { rewriteTextNodes } from "./rewriteTextNodes";
 interface MarkdownTail {
   markdown: string;
   literal?: boolean;
-  codeStart?: number;
+  /** The code of a fence that is still open. */
+  code?: { start: number; text: string };
 }
 
 // A line that has only opened a block. It waits for its text: "-" alone would also turn the line
@@ -59,45 +60,48 @@ export function tableColumnCount(row: string) {
     .split("|").length;
 }
 
-/**
- * Markdown owns nesting. Offsets in the source index start at the line,
- * while the parser reports the opening marker after any indentation.
- */
-export function rehypeAssistantFences() {
-  return (tree: Root) => {
-    for (const block of tree.children) {
-      if (block.type !== "element" || block.tagName !== "pre") continue;
-      const code = block.children[0];
-      const start = block.position?.start;
-      if (code?.type === "element" && code.tagName === "code" && start?.offset !== undefined) {
-        code.properties.dataFenceStart = start.offset - start.column + 1;
-      }
-    }
-  };
+/** A fence that a plugin draws. */
+export interface RenderFence {
+  /** Stays the same while the fence is written. */
+  identity: object;
+  language: string;
+  /** As much of its body as is sure to be part of it. */
+  text: string;
+  closed: boolean;
 }
 
-/** Pairs each renderable fence with a stable identity and the body prefix safe to publish. */
+/** How far a text goes with the last fence that a plugin draws. */
+export function renderFencesEnd(source: string): number {
+  let end = 0;
+  for (const { language, body, close } of markdownFences(source)) {
+    if (language && body <= source.length) end = close?.end ?? source.length;
+  }
+  return end;
+}
+
+/**
+ * The fences plugins draw, by the place of each. A fence is the same object as in KNOWN until
+ * something new comes for it.
+ */
 export function renderFences(
   source: string,
-  identity: (start: number, language: string) => object,
-) {
-  const blocks = new Map<
-    number,
-    { identity: object; language: string; text: string; closed: boolean }
-  >();
-  let through = 0;
+  known: Map<string, RenderFence>,
+  streamId = "",
+): ReadonlyMap<number, RenderFence> {
+  const blocks = new Map<number, RenderFence>();
   for (const { language, marker, start, body, close } of markdownFences(source)) {
     if (!language || body > source.length) continue;
-    const end = close?.start ?? openBodyEnd(source, marker);
-    blocks.set(start, {
-      identity: identity(start, language),
-      language,
-      text: source.slice(body, end),
-      closed: !!close,
-    });
-    through = close?.end ?? source.length;
+    const text = source.slice(body, close?.start ?? openBodyEnd(source, marker));
+    const closed = !!close;
+    const key = JSON.stringify([streamId, start, language]);
+    let fence = known.get(key);
+    if (fence?.text !== text || fence.closed !== closed) {
+      fence = { identity: fence?.identity ?? Object.freeze({}), language, text, closed };
+      known.set(key, fence);
+    }
+    blocks.set(start, fence);
   }
-  return { blocks, through };
+  return blocks;
 }
 
 /** Only the parser sees provisional delimiters. Clipboard and item offsets use the source. */
@@ -115,11 +119,9 @@ export function streamingMarkdown(source: string): MarkdownTail {
     if ((!fence.language || fence.body > source.length) && source.indexOf("\n", fence.body) < 0) {
       return { markdown: source.slice(0, fence.start), literal: true };
     }
-    return {
-      markdown: source.slice(0, openBodyEnd(source, fence.marker)),
-      codeStart: fence.body,
-      literal: true,
-    };
+    const markdown = source.slice(0, openBodyEnd(source, fence.marker));
+    const text = markdown.slice(fence.body).replace(/\n$/, "");
+    return { markdown, code: { start: fence.body, text }, literal: true };
   }
   const paragraphBreak = source.lastIndexOf("\n\n");
   const start = Math.max(blockStart, paragraphBreak < 0 ? 0 : paragraphBreak + 2);
@@ -147,31 +149,29 @@ export function streamingMarkdown(source: string): MarkdownTail {
   return closeInline(source, start);
 }
 
-/** Maps newly revealed text to source positions, leaving independently rendered content alone. */
-export function rehypeStreamText(first: number, source: string) {
-  return (tree: Root) => {
-    rewriteTextNodes(
-      tree,
-      (node) => node.tagName === "pre" || node.tagName === "math" || node.tagName === "svg",
-      (value, parent, node) => {
-        const inline = parent.type === "element" && parent.tagName === "code";
-        // Inline code has a position on the enclosing element, including its backticks.
-        let offset = node.position?.start.offset;
-        if (inline && offset === undefined && parent.position) {
-          const start = parent.position.start.offset;
-          if (start !== undefined) offset = source.indexOf(value, start);
-        }
-        if (offset === undefined || offset < 0 || offset + value.length <= first || !value.trim()) {
-          return null;
-        }
-        const span: Element = {
-          type: "element",
-          tagName: "span",
-          properties: { dataStreamOffset: offset },
-          children: [node],
-        };
-        return [span];
-      },
-    );
-  };
+/** Marks the text that has just come with its place, leaving independently rendered content alone. */
+export function markArrivals(tree: Root, first: number, source: string) {
+  rewriteTextNodes(
+    tree,
+    (node) => node.tagName === "pre" || node.tagName === "math" || node.tagName === "svg",
+    (value, parent, node) => {
+      const inline = parent.type === "element" && parent.tagName === "code";
+      // Inline code has a position on the enclosing element, including its backticks.
+      let offset = node.position?.start.offset;
+      if (inline && offset === undefined && parent.position) {
+        const start = parent.position.start.offset;
+        if (start !== undefined) offset = source.indexOf(value, start);
+      }
+      if (offset === undefined || offset < 0 || offset + value.length <= first || !value.trim()) {
+        return null;
+      }
+      const span: Element = {
+        type: "element",
+        tagName: "span",
+        properties: { dataStreamOffset: offset },
+        children: [node],
+      };
+      return [span];
+    },
+  );
 }

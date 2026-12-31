@@ -16,6 +16,7 @@ import type {
   DeliveryOrigin,
 } from "@flame/runtime-client/wire";
 import type { ContentBlock } from "./contentBlock";
+import type { LiveText } from "@/lib/liveText";
 
 export type { AgentMessagePhase, AgentRunStatus };
 
@@ -35,6 +36,8 @@ export type ToolCall = Mutable<Omit<CapturedToolResult, "changes" | "range">> & 
   title?: string;
   /** When it began to run. The wait for a decision on it came before. */
   startedAt?: number;
+  /** What it has put out so far, while it runs. */
+  output?: LiveText;
   category?: ToolCategory;
   changes?: Mutable<RecordedFileChange>[];
   range?: Mutable<NonNullable<CapturedToolResult["range"]>>;

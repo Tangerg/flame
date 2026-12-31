@@ -4,6 +4,7 @@ import { NoticeTray, vocab } from "@flame/ui";
 import { radius, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { useAgentDependencies } from "@/features/agent/application/agentContext";
 import { steerInputFeedback } from "@/features/agent/application/view/steerInputFeedback";
+import { writtenText } from "@/features/agent/public/contentBlock";
 import { useActiveSessionId } from "@/features/agent/public/session";
 import { messageRowKey } from "@/features/agent/public/sessionView";
 import { SteerInputStatus } from "./SteerInputStatus";
@@ -62,11 +63,9 @@ export function SteerInputs() {
                     );
                   }
                   const text =
-                    block.kind === "text"
-                      ? block.text
-                      : block.kind === "reference" || block.kind === "attachment"
-                        ? block.label
-                        : "";
+                    block.kind === "reference" || block.kind === "attachment"
+                      ? block.label
+                      : writtenText(block);
                   return text ? (
                     <span key={index} {...stylex.props(vocab.truncate)}>
                       {text}

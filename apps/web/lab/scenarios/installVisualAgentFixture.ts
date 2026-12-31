@@ -890,7 +890,7 @@ export async function installVisualAgentFixture(
   const deliver = (update: VisualUpdate) => () => {
     if ("delta" in update) {
       previews.append(update.delta);
-      store.setPreviews(VISUAL_SESSION_ID, previews.snapshot());
+      store.setPreviews(VISUAL_SESSION_ID, previews.publish());
       return;
     }
     store.setPreviews(VISUAL_SESSION_ID, []);

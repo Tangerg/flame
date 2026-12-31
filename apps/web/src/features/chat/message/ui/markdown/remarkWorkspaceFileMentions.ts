@@ -1,3 +1,4 @@
+/// <reference types="remark-parse" />
 import type { Extension as FromMarkdownExtension } from "mdast-util-from-markdown";
 import type { Code, Extension, State, Tokenizer } from "micromark-util-types";
 import type { Processor } from "unified";
@@ -6,13 +7,6 @@ import { parseWorkspaceFileMention } from "@/features/agent/public/fileRefs";
 declare module "micromark-util-types" {
   interface TokenTypeMap {
     workspaceFileMention: "workspaceFileMention";
-  }
-}
-
-declare module "unified" {
-  interface Data {
-    micromarkExtensions?: Extension[];
-    fromMarkdownExtensions?: FromMarkdownExtension[];
   }
 }
 

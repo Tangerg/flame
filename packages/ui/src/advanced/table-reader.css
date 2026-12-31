@@ -7,10 +7,7 @@
   margin-inline: calc(-1 * var(--table-bleed));
 }
 /* A title over a table shares its line with the two icon actions. Overflow needs its own labeled row. */
-[data-prose]
-  > [data-prose-level]:has(
-    + [data-slot="table-reader"]:not([data-clipped], [data-table-actions])
-  ) {
+[data-prose] > [data-prose-level][data-table-title] {
   --table-action-size: max(var(--control-height-sm), var(--control-target-min));
   --table-action-space: calc(2 * var(--table-action-size) + 3 * var(--spacing));
   min-block-size: var(--table-action-size);
@@ -18,16 +15,11 @@
   /* A title with dir=auto can read in the opposite direction from its table. */
   padding-right: var(--table-action-space);
 }
-[data-prose]:dir(rtl)
-  > [data-prose-level]:has(
-    + [data-slot="table-reader"]:not([data-clipped], [data-table-actions])
-  ) {
+[data-prose]:dir(rtl) > [data-prose-level][data-table-title] {
   padding-right: 0;
   padding-left: var(--table-action-space);
 }
-[data-prose]
-  > [data-prose-level]
-  + [data-slot="table-reader"]:not([data-clipped], [data-table-actions]) {
+[data-table-title] + [data-slot="table-reader"] {
   --table-caption-gap: calc(2 * var(--table-gap));
   --table-actions-lift: calc(-100% - var(--table-caption-gap));
   margin-block-start: var(--table-caption-gap);
@@ -105,9 +97,7 @@
 /* Numeric series can share narrower gutters. Keep short dates and names together. */
 [data-slot="table-reader"]:not([data-narrow])
   [data-slot="table-reader-viewport"]
-  > table:has(> thead th:nth-child(3)):not(
-    :has(> thead th:not(:first-child, [data-numeric]))
-  ) {
+  > table[data-series] {
   /* Reserve the label before the first data row arrives. */
   & > :is(thead, tbody) > tr > :is(th, td):first-child:not([data-numeric]) {
     min-inline-size: 5em;

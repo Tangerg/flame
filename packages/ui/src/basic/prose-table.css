@@ -77,7 +77,8 @@
     border-end-end-radius: var(--shape-sm);
   }
   /* One or two shaded rows read as a selection, not as a reading aid. */
-  :where(tbody:has(> tr:nth-child(3))) > &:nth-child(odd) > :is(th, td) {
+  &:nth-child(odd):where(:nth-child(n + 3), :nth-last-child(n + 3))
+    > :is(th, td) {
     --table-row-fill: var(--default-soft);
     background-color: var(--table-row-fill);
   }

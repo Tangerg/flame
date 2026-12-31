@@ -1,3 +1,4 @@
+import { writtenText } from "@/features/agent/public/contentBlock";
 import type { Message } from "@/features/agent/public/sessionView";
 
 /**
@@ -5,7 +6,5 @@ import type { Message } from "@/features/agent/public/sessionView";
  * Rendered plain text comes from selecting it, which the Markdown copy owner handles.
  */
 export function messageCopyText(msg: Message): string {
-  return msg.blocks
-    .flatMap((block) => (block.kind === "text" && block.text ? [block.text] : []))
-    .join("\n\n");
+  return msg.blocks.flatMap((block) => writtenText(block) || []).join("\n\n");
 }
