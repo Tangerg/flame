@@ -24,6 +24,7 @@ type Look struct {
 	// cannot show so small a step.
 	Code grid.Style
 
+	formulas latex.Glyphs
 	document markdown.Look
 }
 
@@ -51,7 +52,7 @@ func NewLook(terminal program.Environment) (Look, error) {
 		theme.Accent.FG = grid.RGBColor(175, 62, 12)
 		theme.Info.FG = theme.Info.FG.Blend(ground.FG, 0.2)
 	}
-	look := Look{Syntax: syntax}
+	look := Look{Syntax: syntax, formulas: latex.GlyphsFor(terminal.Locale())}
 	if ground.FG.Default() || ground.BG.Default() {
 		theme.Subtle.FG = theme.Subtle.FG.Blend(theme.Text.FG, 0.25)
 		theme.Muted.FG = theme.Muted.FG.Blend(theme.Text.FG, 0.35)
@@ -93,8 +94,8 @@ func neutralText(ground grid.Ground, contrast, limit float64) grid.Color {
 	background := luminance(ground.BG.RGB())
 	for share := 0.0; share < limit; share += 0.01 {
 		color := ground.BG.Blend(ground.FG, share)
-		text := luminance(color.RGB())
-		if (max(text, background)+0.05)/(min(text, background)+0.05) >= contrast {
+		foreground := luminance(color.RGB())
+		if (max(foreground, background)+0.05)/(min(foreground, background)+0.05) >= contrast {
 			return color
 		}
 	}
@@ -126,8 +127,7 @@ func (l Look) markdown(locale string) markdown.Look {
 	}
 	document.RenderCode = l.fence
 	document.RenderMath = func(_ context.Context, source string, _ grid.Drawable) (grid.Drawable, error) {
-		formula := latex.Render(source, latex.Look{Text: theme.Text, Rule: theme.Subtle, Error: theme.Danger, Glyphs: latex.GlyphsFor(locale)})
-		return formula, formula.Err()
+		return l.equation(source), nil
 	}
 	return document
 }

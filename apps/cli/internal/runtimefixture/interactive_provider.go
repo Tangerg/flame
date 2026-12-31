@@ -31,6 +31,12 @@ func StreamReply(t *testing.T, resume <-chan struct{}) http.HandlerFunc {
 				next = "`\n\n"
 				break
 			}
+			if strings.Contains(string(message.Content), "derive the mean") {
+				first = "**注意：**误差 $\\varepsilon_i$ 来自 \\(N_0\\) 次采样，每次 $5。\n\n" +
+					"```mermaid\nflowchart LR\n  A[采样] --> B[平均]\n```\n\n\\[ m = \\frac{s}{n} \\]\n\n下一步是 **加"
+				next = "权**。\n\n"
+				break
+			}
 			if strings.Contains(string(message.Content), "trace a long investigation") {
 				first = "Initial evidence\n\n" + strings.Repeat("- Reviewing the previous result and checking 中文换行\n", 12) + "\nInspecting"
 				break

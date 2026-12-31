@@ -945,9 +945,13 @@ session. An answer that never left opens again in its form for you to submit.
   `/copy-last` copies the latest
   saved reply with text. Installed views appear under their admitted commands.
 
-Oolong renders Markdown, display math, and completed Mermaid diagrams. Mermaid
-images require Kitty graphics and known cell geometry. Other terminals show
-the source. Scripted output preserves the original content.
+Oolong renders Markdown, formulas, and completed Mermaid diagrams. A diagram is
+drawn with characters, or as an image in a terminal with Kitty graphics and
+known cell geometry. Formulas can be written as `$…$`, `\(…\)`, `$$…$$`, and
+`\[…\]`. A diagram or formula that cannot be drawn, or is wider than the window,
+shows its source, and `r` in the reader shows the source of the whole reply. A
+live reply waits with a mark such as `**`, a formula, or a table row until it is
+complete. Scripted output preserves the original content.
 
 ## Agent Client Protocol
 

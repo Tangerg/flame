@@ -20,17 +20,22 @@ type sections struct {
 	width          int
 	cjk            bool
 	rule, rail     text.Span
+	boxes          [2]text.Span
 	heading, label grid.Style
 }
 
 func newSections(look *Look, doc *markdown.Snapshot, previous *sections) *sections {
 	blocks := doc.Blocks()
 	page := &sections{
-		doc:     doc,
-		body:    make(kit.Stack, len(blocks)),
-		blocks:  make([]section, len(blocks)),
-		rule:    text.Span{Text: look.Theme.Glyphs.Rule, Style: look.Theme.Divider, BreakBefore: true},
-		rail:    text.Span{Text: " " + look.Theme.Glyphs.Vertical.String() + " ", Style: look.Theme.Divider, BreakBefore: true},
+		doc:    doc,
+		body:   make(kit.Stack, len(blocks)),
+		blocks: make([]section, len(blocks)),
+		rule:   text.Span{Text: look.Theme.Glyphs.Rule, Style: look.Theme.Divider, BreakBefore: true},
+		rail:   text.Span{Text: " " + look.Theme.Glyphs.Vertical.String() + " ", Style: look.Theme.Divider, BreakBefore: true},
+		boxes: [2]text.Span{
+			{Text: look.document.Glyphs.Unchecked + " ", Style: look.document.Marker},
+			{Text: look.document.Glyphs.Checked + " ", Style: look.document.Marker},
+		},
 		heading: look.Theme.Strong,
 		label:   look.Theme.Muted,
 	}
@@ -103,7 +108,7 @@ func (p *sections) layout(width int) {
 		if height >= 4 {
 			s.rows = s.tableRows(top)
 		}
-		if s.rows == nil && (width > proseColumns || p.cjk && height > 1) {
+		if s.rows == nil {
 			s.rows, s.margins = s.proseRows(top)
 		}
 		top = s.end
@@ -146,8 +151,12 @@ func (s *section) Draw(view grid.View) {
 				}
 			}
 		}
+		row := s.rows[y]
+		if margin.box.Text != "" {
+			box := text.Line{margin.box}
+			box.Draw(view, row.Offset-box.Width(), y)
+		}
 		if margin.columns < width {
-			row := s.rows[y]
 			row.Content.Draw(view, row.Offset, y)
 		}
 	}

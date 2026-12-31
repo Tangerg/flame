@@ -37,14 +37,17 @@ func sentenceEnd(s string) bool {
 
 // Markdown projects the text without list markers or quotation bars.
 // Keep the original row and the columns the document still paints.
+// The box of a task stands in the place of its bullet.
 type margin struct {
 	source, columns int
+	box             text.Span
 }
 
 func (s *section) proseRows(top int) ([]text.Row, []margin) {
 	p := s.page
 	layout := p.doc.RowSequence(p.width)
 	reflow := false
+	prose := p.width > proseColumns || p.cjk && s.end-top > 1
 	for i := top; i < s.end; i++ {
 		row := layout.At(i)
 		if row.SourceLine != 0 {
@@ -53,7 +56,7 @@ func (s *section) proseRows(top int) ([]text.Row, []margin) {
 		if len(row.Content) > 0 && p.tableColumns(row.Content) > 0 {
 			return nil, nil
 		}
-		if row.Joined || p.width > proseColumns && row.Content.Width() > proseColumns {
+		if prose && (row.Joined || p.width > proseColumns && row.Content.Width() > proseColumns) || p.task(row) {
 			reflow = true
 		}
 	}
@@ -72,9 +75,15 @@ func (s *section) proseRows(top int) ([]text.Row, []margin) {
 	}
 	for start, group := range paragraphs(rows) {
 		columns := width
+		var box text.Span
+		before := len(out)
+		if p.task(group[0]) {
+			box = group[0].Content[0]
+			group[0].Content = group[0].Content[1:]
+		}
 		// Only Markdown uses source line numbers to distinguish code.
 		// A plain prompt numbers all its lines.
-		if group[0].SourceLine != 0 {
+		if group[0].SourceLine != 0 || !prose {
 			out = append(out, group...)
 		} else {
 			out, columns = appendParagraph(out, group, width, proseColumns)
@@ -84,9 +93,20 @@ func (s *section) proseRows(top int) ([]text.Row, []margin) {
 			for i := range len(out) - len(margins) {
 				margins = append(margins, margin{source: start + min(i, len(group)-1), columns: columns})
 			}
+			if box.Text != "" {
+				first := &margins[len(margins)-(len(out)-before)]
+				first.box, first.columns = box, group[0].Offset
+			}
 		}
 	}
 	return out, margins
+}
+
+// task reports a row that starts with the box of a task. A box wider than a
+// bullet stays in the text.
+func (p *sections) task(row text.Row) bool {
+	return row.SourceLine == 0 && row.Offset > 1 && len(row.Content) > 1 &&
+		slices.Contains(p.boxes[:], row.Content[0]) && text.Width(row.Content[0].Text) == 2
 }
 
 // Rejoin only soft wraps within the same indentation. The resulting

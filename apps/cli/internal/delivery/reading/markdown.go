@@ -16,6 +16,7 @@ import (
 type Markdown struct {
 	look   *Look
 	render markdown.IncrementalRenderer
+	given  projection
 	source string
 	live   bool
 	doc    *markdown.Snapshot
@@ -24,7 +25,7 @@ type Markdown struct {
 }
 
 func (l Look) Markdown() Markdown {
-	return Markdown{look: &l, render: l.document.Incremental()}
+	return Markdown{look: &l, render: l.document.Incremental(), given: projection{glyphs: l.formulas}}
 }
 
 // Write replaces the source. More of a live document is still to come.
@@ -33,7 +34,11 @@ func (m *Markdown) Write(ctx context.Context, source string, live bool) {
 		return
 	}
 	m.source, m.live = source, live
-	doc, err := m.render(ctx, displayed(source, live), m.doc)
+	shown := m.given.read(source, live)
+	if m.given.fence != "" {
+		ctx = context.WithValue(ctx, growing{}, shown)
+	}
+	doc, err := m.render(ctx, shown, m.doc)
 	m.failed = err
 	m.set(doc)
 }
@@ -43,7 +48,7 @@ func (m *Markdown) set(doc *markdown.Snapshot) {
 	previous := m.page
 	m.page = nil
 	// Keep the snapshot's own rendering when there is nothing to reflow.
-	if cjk := containsCJK(m.source); cjk || len(m.source) > proseColumns || strings.Contains(m.source, "|") {
+	if cjk := containsCJK(m.source); cjk || len(m.source) > proseColumns || strings.ContainsAny(m.source, "|[") {
 		m.page = newSections(m.look, doc, previous)
 		m.page.cjk = cjk
 	}

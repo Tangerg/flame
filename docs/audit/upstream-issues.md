@@ -334,3 +334,53 @@ The [connection form](../../apps/cli/internal/delivery/terminal/runtime_provider
 checks its answers when it is submitted and gives the first problem in the notice
 of the dialog. Give the checks back to the fields when the form no longer repeats
 them, then submit the empty form.
+
+## Oolong formulas
+
+`latex` v0.31.8 refuses a formula with `\left`, `\right`, `\big`, `\text`,
+`\mathrm`, `\boldsymbol`, `\le`, `\ge`, `\iff`, `\implies`, `\bmod`, `\pmod`,
+`\tag`, an accent such as `\hat`, or any environment. Every script takes a row of
+its own, so `H_0` is two rows high and cannot stand in a sentence. `markdown`
+v0.36.3 reads only `$$` alone on a line and has no hook for a formula in the
+text or for `\[`. Models write most of their formulas in these forms.
+
+Flame [rewrites the formulas](../../apps/cli/internal/delivery/reading/formula.go)
+into what `latex` accepts and sets those in a sentence itself. It splits aligned
+[equations](../../apps/cli/internal/delivery/reading/equation.go) into rows.
+`cases` and matrices still show their source.
+
+Move these rules out of Flame when `latex` knows the macros, can lay out a formula
+on one row, and `markdown` passes on formulas in the text. Check
+`$$f(x) = \begin{cases} x^2 & x > 0 \\ 0 & \text{otherwise} \end{cases}$$` and a
+table cell with `$|x|_2 \le 1$`.
+
+## Oolong emphasis beside Chinese punctuation
+
+`markdown` v0.36.3 follows CommonMark, which looks for a space or punctuation
+outside a closing mark that has punctuation inside. `**注意：**后面` and
+`这是**“引用”**说明` therefore show their asterisks. Chinese, Japanese and Korean
+write no space there.
+
+Flame puts an empty comment between the mark and the letter in the
+[source for Oolong](../../apps/cli/internal/delivery/reading/inline.go). Remove it
+when both examples are bold without it.
+
+## Oolong task lists
+
+`markdown` v0.36.3 draws the bullet of a list and then the box of a task, as in
+`• ○ write the test`. Nothing in its look leaves out one of the two for tasks only.
+
+Flame [draws the box in the place of the bullet](../../apps/cli/internal/delivery/reading/prose.go)
+and takes it out of the text. Remove this when a task has one sign.
+
+## Oolong unknown code languages
+
+`highlight` v0.28.6 asks Chroma for the language of a block and, for a name that
+Chroma does not have, compares it with the file patterns of all lexers. That takes
+4 ms, against 2 to 10 µs for a known name. `Lines` does it again for every
+update, so a streaming block in an unknown language pays it with each delta. Chroma
+then guesses a language from the text and colors it accordingly.
+
+Flame passes Mermaid sources as plain text. Other unknown names still take the
+slow way. Remove this entry when an unknown name is remembered and shown without
+colors.

@@ -332,12 +332,15 @@ editor. If the user has already written a draft, keep the input in history.
   and the full width of code blocks. This keeps markers out of copied
   text. A stream can reuse complete sections within Oolong's shared row
   prefix at the same width.
-  While a reply streams, the rendered view holds a possible fence marker
-  at the end of the text and waits for code before showing a new top-level
-  code block. A final update releases any remaining literal text even when
-  no more bytes arrive. The same Markdown projection labels top-level
-  `<language> render` fences as interactive blocks. The source reader and
-  machine output retain the complete answer.
+  Oolong is given a [projection of the source](internal/delivery/reading/source.go):
+  formulas and emphasis in the forms that it reads, a label for a top-level
+  `<language> render` fence, and in a live reply only the marks, table rows,
+  formulas and code blocks that are certain. Finished lines are projected
+  once. A final update releases any remaining literal text even when no more
+  bytes arrive. The source reader and machine output retain the complete
+  answer. A [diagram](internal/delivery/reading/diagram.go) or
+  [equation](internal/delivery/reading/equation.go) draws itself for each
+  width and falls back to its source where it does not fit.
   Oolong accepts navigation while a scan is pending and keeps a revealed
   match in view on resize until the reader scrolls away. During a rescan
   the previous count and visible highlights can be painted together for

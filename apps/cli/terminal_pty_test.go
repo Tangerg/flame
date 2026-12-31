@@ -1443,6 +1443,28 @@ func TestInteractiveQuotingLiveCodeLeavesOutThePartialFence(t *testing.T) {
 	quitInteractiveSession(t, s)
 }
 
+func TestInteractiveReplyShowsFormulasAndDiagramsWithoutTheirMarkup(t *testing.T) {
+	resume := make(chan struct{})
+	hosted := startPTYRuntime(t, runtimefixture.StreamReply(t, resume))
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 94, Rows: 40}, nil)
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	writeTerminalInput(t, session, "derive the mean\r")
+	live := waitForVisibleTerminalText(t, session, "注意：误差 εᵢ 来自 N₀ 次采样，每次 $5。", "│ 采样 │", "m = ───", "下一步是 加", "writing")
+	shown := strings.Join(live.Rows(), "\n")
+	for _, markup := range []string{"**", "$\\", "\\(", "\\[", "frac", "flowchart", "```"} {
+		if strings.Contains(shown, markup) {
+			t.Fatalf("a live reply showed the markup %q:\n%s", markup, shown)
+		}
+	}
+	close(resume)
+	waitForVisibleTerminalText(t, session, "completed", "下一步是 加权。")
+	writeTerminalInput(t, session, "\tv")
+	waitForVisibleTerminalText(t, session, "r source", "│ 采样 │")
+	writeTerminalInput(t, session, "r")
+	waitForVisibleTerminalText(t, session, "Markdown", `$\varepsilon_i$`, "flowchart LR", `\[ m = \frac{s}{n} \]`)
+	quitInteractiveSession(t, session)
+}
+
 func TestInteractiveStreamingReplyKeepsEarlierEvidenceAccessible(t *testing.T) {
 	resume := make(chan struct{})
 	hosted := startPTYRuntime(t, runtimefixture.StreamReply(t, resume))
