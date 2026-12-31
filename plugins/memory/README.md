@@ -68,10 +68,12 @@ Only a complete JSON array of fact strings is accepted. An empty array means
 no facts. An invalid reply ends as `invalid_facts` without advancing
 the ledger or consuming pending curation work.
 
-Curation can prune only automatic proposals whose exact revisions appeared
-in its input. Human edits, pins, rejections and records outside the input
-budget remain protected. Model work happens outside the transaction.
-Publication commits the item changes and watermark together.
+When the model repeats an input memory, it keeps that record in place.
+An edit or deletion during curation therefore survives the reply. Curation
+can withdraw only unpinned proposals whose exact revisions appeared in
+its input. New proposals respect the target's capacity, existing facts
+and rejections. Model work happens outside the transaction. Publication
+commits the item changes and watermark together.
 
 ## Storage and development
 

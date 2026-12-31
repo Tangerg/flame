@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
@@ -22,7 +23,12 @@ import (
 // them together, and what a person wrote stays as it is.
 func TestMemoryKeepsLearnedFactsUntilTheyCanBeProposed(t *testing.T) {
 	const windowed, window = "claude-memory-test", 14_000
-	script := &memoryLearningScript{facts: []string{"Run the linter before every commit.", "Release from the main branch."}}
+	script := &memoryLearningScript{
+		facts:    []string{"Run the linter before every commit.", "Release from the main branch."},
+		curating: make(chan struct{}), resume: make(chan struct{}),
+	}
+	resume := sync.OnceFunc(func() { close(script.resume) })
+	defer resume()
 	cfg := testRuntimeConfig(t)
 	cfg.modelProviders = scriptedProviders{model: chat.ModelFunc(script.Call), facts: &catalog.Model{
 		ID: windowed, ToolCall: true, Limits: catalog.Limits{MaxInputTokens: window},
@@ -44,7 +50,8 @@ func TestMemoryKeepsLearnedFactsUntilTheyCanBeProposed(t *testing.T) {
 
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Learn from compacted Runs"}}, fixtureCommandKey("session")).(*protocol.SessionInfo)
 	options := &protocol.RunOptions{Model: &protocol.SessionModel{Provider: cfg.defaultSelection.Provider(), Model: windowed}}
-	for range script.facts {
+	run := func() {
+		t.Helper()
 		started, events, err := r.api.startObserved(t.Context(), session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Check the workspace."}}, options)
 		if err != nil {
 			t.Fatal(err)
@@ -56,9 +63,13 @@ func TestMemoryKeepsLearnedFactsUntilTheyCanBeProposed(t *testing.T) {
 			t.Fatalf("Run did not complete: %+v", finished)
 		}
 	}
+	for range script.facts {
+		run()
+	}
 	proposed()
-	learned := map[string]bool{}
-	rows := readMemoryPage(r, memory.ID, testsupport.MemoryListV3Input{Scope: testsupport.MemoryListV3InputScopeProject, Cwd: cfg.defaultWorkspacePath}).Rows
+	learned := map[string]*testsupport.MemoryListV3OutputItem{}
+	query := testsupport.MemoryListV3Input{Scope: testsupport.MemoryListV3InputScopeProject, Cwd: cfg.defaultWorkspacePath}
+	rows := readMemoryPage(r, memory.ID, query).Rows
 	for _, row := range rows {
 		if row.Id == testsupport.MemoryListV3OutputItemID(authored.Id) {
 			if generatedJSON(t, row) != generatedJSON(t, authored) {
@@ -69,23 +80,50 @@ func TestMemoryKeepsLearnedFactsUntilTheyCanBeProposed(t *testing.T) {
 		if row.Status != testsupport.MemoryListV3OutputItemStatusPending || row.Origin != testsupport.MemoryListV3OutputItemOriginAuto {
 			t.Fatalf("a learned fact skipped the review: %+v", row)
 		}
-		learned[row.Content] = true
+		learned[row.Content] = row
 	}
-	if len(rows) != 3 || !learned[script.facts[0]] || !learned[script.facts[1]] {
+	first, second := learned[script.facts[0]], learned[script.facts[1]]
+	if len(rows) != 3 || first == nil || second == nil {
 		t.Fatalf("Memory proposed %+v", rows)
+	}
+
+	run()
+	waitForSignal(t, script.curating, "curation of both pending facts")
+	edit := memoryRequest(r, memory.ID, testsupport.MemoryUpdateV3Method, testsupport.MemoryUpdateV3Input{
+		Id: testsupport.MemoryUpdateV3InputItemID(first.Id), ExpectedRevision: first.Revision, Content: new("Run the formatter before every commit."),
+	})
+	edited := pluginOutput[testsupport.MemoryUpdateV3Output](r, edit, fixtureCommandKey("correct-fact"))
+	remove := memoryRequest(r, memory.ID, testsupport.MemoryDeleteV3Method, testsupport.MemoryDeleteV3Input{
+		Id: testsupport.MemoryDeleteV3InputItemID(second.Id), ExpectedRevision: second.Revision,
+	})
+	pluginOutput[testsupport.MemoryDeleteV3Output](r, remove, fixtureCommandKey("forget-fact"))
+	published := watchPluginData(r, memory.source("memory-operations"))
+	resume()
+	published()
+
+	rows = readMemoryPage(r, memory.ID, query).Rows
+	got := map[string]*testsupport.MemoryListV3OutputItem{}
+	for _, row := range rows {
+		got[row.Content] = row
+	}
+	fresh := got["Tag releases."]
+	if len(rows) != 3 || fresh == nil || fresh.Status != testsupport.MemoryListV3OutputItemStatusPending || fresh.Origin != testsupport.MemoryListV3OutputItemOriginAuto ||
+		generatedJSON(t, got[authored.Content]) != generatedJSON(t, authored) || generatedJSON(t, got[edited.Content]) != generatedJSON(t, edited) {
+		t.Fatalf("curation after a correction and deletion = %s", generatedJSON(t, rows))
 	}
 }
 
-// memoryLearningScript fills the context in every Run and learns one fact from
-// each. Its first attempt to curate them is not the JSON that Memory asks for.
+// memoryLearningScript fills the context in every Run. Its first curation reply is
+// malformed. Its third echoes both facts after a person has changed them.
 // Conversations and Memory each call it one request at a time.
 type memoryLearningScript struct {
 	facts                []string
+	curating, resume     chan struct{}
 	conversation         int
 	extracted, curations int
 }
 
-func (s *memoryLearningScript) Call(_ context.Context, request *chat.Request) (*chat.Response, error) {
+func (s *memoryLearningScript) Call(ctx context.Context, request *chat.Request) (*chat.Response, error) {
 	if len(request.Tools) != 0 {
 		s.conversation++
 		if s.conversation%2 == 1 {
@@ -98,6 +136,9 @@ func (s *memoryLearningScript) Call(_ context.Context, request *chat.Request) (*
 		return completedTextResponse(longContextCompactionSummary), nil
 	case strings.HasPrefix(prompt, "Extract durable facts from a coding-agent conversation"):
 		s.extracted++
+		if s.extracted == len(s.facts)+1 {
+			return completedTextResponse(`["Tag releases.", "Test.", "Build.", "Check.", "Review.", "Format.", "Publish.", "Verify."]`), nil
+		}
 		if s.extracted > len(s.facts) {
 			return nil, errors.New("Memory learned from a Run without compaction")
 		}
@@ -110,6 +151,15 @@ func (s *memoryLearningScript) Call(_ context.Context, request *chat.Request) (*
 		for _, fact := range s.facts {
 			if !strings.Contains(request.Messages[1].Text(), fact) {
 				return nil, fmt.Errorf("curation lost %q", fact)
+			}
+		}
+		if s.curations == 3 {
+			close(s.curating)
+			select {
+			case <-s.resume:
+				return completedTextResponse(fmt.Sprintf(`[%q, %q, "Tag releases."]`, s.facts[0], s.facts[1])), nil
+			case <-ctx.Done():
+				return nil, ctx.Err()
 			}
 		}
 		return completedTextResponse(fmt.Sprintf("[%q, %q]", s.facts[0], s.facts[1])), nil

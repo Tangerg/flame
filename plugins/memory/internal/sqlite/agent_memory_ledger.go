@@ -123,7 +123,7 @@ func (a *AgentMemoryStore) State(ctx context.Context, project string) (agentmemo
 	return result, err
 }
 
-func (a *AgentMemoryStore) Reconcile(
+func (a *AgentMemoryStore) Publish(
 	ctx context.Context,
 	publication agentmemory.Publication,
 ) (published bool, err error) {
@@ -161,7 +161,7 @@ func (a *AgentMemoryStore) Reconcile(
 			published = false
 			return nil
 		}
-		if err := a.reconcileItems(ctx, publication); err != nil {
+		if err := a.publishItems(ctx, publication); err != nil {
 			return err
 		}
 		published = true

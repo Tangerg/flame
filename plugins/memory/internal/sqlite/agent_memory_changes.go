@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+
 	"github.com/Tangerg/flame/plugins/memory/internal/agentmemory"
 )
 
@@ -44,7 +45,7 @@ func (a *AgentMemoryStore) Delete(ctx context.Context, item agentmemory.Item) er
 	if err != nil {
 		return fmt.Errorf("sqlite: delete agent memory: %w", err)
 	}
-	return affectedOne(result, "delete")
+	return affectedOne(result, "delete", agentmemory.ErrNotFound)
 }
 
 func (a *AgentMemoryStore) Replace(ctx context.Context, item agentmemory.Item, previousRevision uint64) error {
@@ -60,7 +61,7 @@ func (a *AgentMemoryStore) Replace(ctx context.Context, item agentmemory.Item, p
 	if err != nil {
 		return fmt.Errorf("sqlite: replace agent memory item: %w", err)
 	}
-	if err := affectedOne(result, "replace"); err != nil {
+	if err := affectedOne(result, "replace", agentmemory.ErrNotFound); err != nil {
 		return err
 	}
 	if item.Status() == agentmemory.StatusRejected {
@@ -83,13 +84,13 @@ func (a *AgentMemoryStore) pruneRejectedItems(ctx context.Context, preserved age
 	return nil
 }
 
-func affectedOne(result sql.Result, op string) error {
+func affectedOne(result sql.Result, op string, unchanged error) error {
 	n, err := result.RowsAffected()
 	if err != nil {
 		return fmt.Errorf("sqlite: inspect agent memory %s: %w", op, err)
 	}
 	if n == 0 {
-		return agentmemory.ErrNotFound
+		return unchanged
 	}
 	return nil
 }

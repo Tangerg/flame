@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -31,7 +30,7 @@ type CurationStore interface {
 	AppendLedger(context.Context, agentmemory.FactBatch) (int64, error)
 	PendingLedger(ctx context.Context, project string, watermark int64, limit int) ([]agentmemory.LedgerFact, error)
 	State(ctx context.Context, project string) (agentmemory.State, error)
-	GenerationItems(ctx context.Context, project string) ([]agentmemory.Item, error)
+	CurationItems(ctx context.Context, project string) ([]agentmemory.Item, error)
 }
 
 type MemoryConsolidator struct {
@@ -122,43 +121,23 @@ func (m *MemoryConsolidator) prepareCuration(ctx context.Context, project string
 }
 
 func (m *MemoryConsolidator) currentMemory(ctx context.Context, project string) (string, []agentmemory.Item, error) {
-	items, err := m.memory.GenerationItems(ctx, project)
+	items, err := m.memory.CurationItems(ctx, project)
 	if err != nil {
 		return "", nil, err
 	}
-	slices.SortFunc(items, func(a, b agentmemory.Item) int {
-		if a.Pinned() != b.Pinned() {
-			if a.Pinned() {
-				return -1
-			}
-			return 1
-		}
-		if order := b.UpdatedAt().Compare(a.UpdatedAt()); order != 0 {
-			return order
-		}
-		return strings.Compare(b.ID().String(), a.ID().String())
-	})
 	var b strings.Builder
-	var observed []agentmemory.Item
-	for _, item := range items {
-		if item.Origin() != agentmemory.OriginAuto || item.Status() == agentmemory.StatusRejected {
-			continue
-		}
-		lineBytes := len(item.Content()) + 2
-		if b.Len() > 0 {
-			lineBytes++
-		}
-		if b.Len()+lineBytes > memoryCurationCurrentBytes {
-			break
-		}
-		if b.Len() > 0 {
+	for index, item := range items {
+		start := b.Len()
+		if index > 0 {
 			b.WriteByte('\n')
 		}
 		b.WriteString("- ")
 		b.WriteString(item.Content())
-		observed = append(observed, item)
+		if b.Len() > memoryCurationCurrentBytes {
+			return b.String()[:start], items[:index], nil
+		}
 	}
-	return b.String(), observed, nil
+	return b.String(), items, nil
 }
 
 func boundedLedgerPrefix(facts []agentmemory.LedgerFact, budget int) []agentmemory.LedgerFact {
@@ -218,10 +197,10 @@ remain useful.`
 
 	var input strings.Builder
 	input.WriteString("Current memory:\n")
-	if strings.TrimSpace(current) == "" {
+	if current == "" {
 		input.WriteString("(empty)\n")
 	} else {
-		input.WriteString(strings.TrimSpace(current))
+		input.WriteString(current)
 		input.WriteByte('\n')
 	}
 	input.WriteString("\nNew ledger facts:\n")

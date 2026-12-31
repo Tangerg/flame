@@ -65,7 +65,7 @@ func (l learner) learn(ctx context.Context, sessionID string) error {
 	if err != nil || publication == nil {
 		return err
 	}
-	published, err := l.store.Reconcile(ctx, *publication)
+	published, err := l.store.Publish(ctx, *publication)
 	if err != nil || !published {
 		return err
 	}

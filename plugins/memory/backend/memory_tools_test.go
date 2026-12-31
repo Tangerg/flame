@@ -174,7 +174,7 @@ func TestMemoryToolsReviewProposalsAndFenceTheCapturedProject(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if published, err := store.Reconcile(t.Context(), publication); err != nil || !published {
+	if published, err := store.Publish(t.Context(), publication); err != nil || !published {
 		t.Fatalf("publish proposals: %v, %v", published, err)
 	}
 	listed, _ := callMemoryModelTool(t, owner, project, "proposals", listMemoriesTool, listMemoryArgs{Scope: agentmemory.ScopeProject})
