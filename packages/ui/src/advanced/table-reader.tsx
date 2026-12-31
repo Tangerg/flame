@@ -87,7 +87,7 @@ const styles = stylex.create({
   },
   reveal: {
     "@media (hover: hover)": {
-      ':not([data-slot="table-reader"]:is(:hover, :focus-within) > *, [data-prose-level]:hover + [data-slot="table-reader"] > *)':
+      ':not([data-slot="table-reader"]:is(:hover, :focus-within) > [data-on-approach], [data-prose-level]:hover + [data-slot="table-reader"] > [data-on-approach])':
         {
           opacity: 0,
           pointerEvents: "none",
@@ -416,6 +416,7 @@ export function TableReader({
       <div
         ref={actionsRef}
         data-slot="table-reader-actions"
+        data-on-approach=""
         {...stylex.props(
           styles.actions,
           reachable ? styles.clipped : styles.reveal,

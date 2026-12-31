@@ -45,6 +45,8 @@ export const vocab = stylex.create({
     animationDelay: motion.wait,
     animationFillMode: "backwards",
   },
+  // For a motion without an end, while nobody sees it.
+  paused: { animationPlayState: "paused" },
   line: { display: "flex", alignItems: "center", gap: space.s2 },
   lineTight: { display: "flex", alignItems: "center", gap: space.s1_5 },
   firstLine: {

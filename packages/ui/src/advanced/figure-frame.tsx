@@ -57,14 +57,17 @@ export function FigureFrame({
   return (
     <div
       data-slot="figure-frame"
+      data-approach=""
       {...stylex.props(
         styles.frame,
         width !== undefined && styles.drawn(width),
-        actionVisibility.host,
       )}
     >
       {actions && (
-        <span {...stylex.props(styles.actions, actionVisibility.shown)}>
+        <span
+          data-on-approach=""
+          {...stylex.props(styles.actions, actionVisibility.shown)}
+        >
           {actions}
         </span>
       )}

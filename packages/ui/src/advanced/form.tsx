@@ -24,9 +24,6 @@ import { Input } from "../basic/text-field";
 import type { useRangeField } from "./use-range-field";
 import { color, layout, space, type, weight } from "../tokens.stylex";
 
-const singleLineHeading =
-  ':is([data-slot="form-field"]:not(:has(textarea)) > *)';
-const textAreaHeading = ':is([data-slot="form-field"]:has(textarea) > *)';
 // Labels in a row share their lines, so one that wraps moves the controls beside it too.
 const inRow = ':is([data-slot="form-row"] > *)';
 
@@ -49,6 +46,12 @@ const styles = stylex.create({
     minWidth: 0,
   },
   fieldWithAction: {
+    // A text area has its name and the action above it, on a line as tall as the name.
+    "--form-heading": { default: "100%", ":has(textarea)": "auto" },
+    "--form-action-margin": {
+      default: "0px",
+      ":has(textarea)": "calc((1lh - var(--control-height-md)) / 2)",
+    },
     display: "flex",
     flexWrap: "wrap",
     justifyContent: "space-between",
@@ -64,7 +67,7 @@ const styles = stylex.create({
   },
   fieldLabel: {
     gridColumn: "1 / -1",
-    flexBasis: { default: "auto", [singleLineHeading]: "100%" },
+    flexBasis: "var(--form-heading, auto)",
     justifySelf: "start",
     overflowWrap: "anywhere",
     color: color.foregroundSoft,
@@ -72,7 +75,7 @@ const styles = stylex.create({
   },
   fieldHeading: {
     display: "flex",
-    flexBasis: { default: "auto", [singleLineHeading]: "100%" },
+    flexBasis: "var(--form-heading, auto)",
     justifyContent: "space-between",
     gridColumn: "1 / -1",
     alignItems: "baseline",
@@ -83,15 +86,11 @@ const styles = stylex.create({
     flexBasis: { default: "10em", ":has(textarea)": "100%" },
     order: { default: 0, ":has(textarea)": 1 },
   },
-  // Beside a text area's name, it leaves the line as tall as the name.
   fieldAction: {
     "--ghost-hang-end": 1,
     minWidth: 0,
     maxWidth: "100%",
-    marginBlock: {
-      default: 0,
-      [textAreaHeading]: "calc((1lh - var(--control-height-md)) / 2)",
-    },
+    marginBlock: "var(--form-action-margin)",
   },
   rangeLine: {
     display: "flex",

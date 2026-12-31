@@ -1,5 +1,4 @@
 import * as stylex from "@stylexjs/stylex";
-import { approach } from "../approach.stylex";
 import {
   color,
   font,
@@ -16,10 +15,27 @@ const inset = space.s2;
 const corner = `min(${radius.row}, calc(${height} / 2))`;
 const actionInset = `calc((${height} - var(--control-height-xs)) / 2)`;
 
+// The icon of a tab stands where its close button comes in under a pointer, and the grip when
+// the keyboard is on it.
+const GRIPPED = ":has([data-view-tab-grip]:focus)";
+const POINTED = ":hover:not(:has([data-view-tab-grip]:focus))";
+
 export const tabStyles = stylex.create({
   tab: {
     "--tab-measure": "6",
     "--tab-pin": "0px",
+    "--tab-icon": {
+      default: 1,
+      "@media (hover: hover)": { default: 1, [GRIPPED]: 0, [POINTED]: 0 },
+    },
+    "--tab-close": {
+      default: 1,
+      "@media (hover: hover)": { default: 0, [POINTED]: 1 },
+    },
+    "--tab-close-visibility": {
+      default: null,
+      "@media (hover: hover)": { default: "hidden", [POINTED]: "visible" },
+    },
     position: "relative",
     display: "flex",
     height,
@@ -58,16 +74,10 @@ export const tabStyles = stylex.create({
   qualifiedTab: { "--tab-measure": "10" },
   pinnedTab: { "--tab-pin": `calc(var(--icon-xs) + ${space.s1})` },
   tabIcon: {
-    "@media (hover: hover)": {
-      opacity: `calc(1 - ${approach.pointer})`,
-      transitionProperty: "opacity",
-      transitionDuration: motion.color,
-      transitionTimingFunction: motion.easeState,
-      visibility: {
-        default: null,
-        ":is([data-view-tab]:has([data-view-tab-grip]:focus) *)": "hidden",
-      },
-    },
+    opacity: "var(--tab-icon)",
+    transitionProperty: "opacity",
+    transitionDuration: motion.color,
+    transitionTimingFunction: motion.easeState,
   },
   indicator: { backgroundColor: surface.current },
   label: {
@@ -109,18 +119,10 @@ export const tabStyles = stylex.create({
     pointerEvents: { default: "none", ":focus": "auto" },
   },
   tabClose: {
-    [approach.pointerVisibility]: {
-      default: null,
-      ":is([data-view-tab-grip]:focus ~ *)": "hidden",
-    },
-    "@media (hover: hover)": {
-      pointerEvents: {
-        default: null,
-        ":is([data-view-tab]:not(:hover) *)": "none",
-      },
-      transition:
-        "opacity var(--dur-color) var(--ease-state), visibility var(--dur-color), background-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out)",
-    },
+    opacity: "var(--tab-close)",
+    visibility: "var(--tab-close-visibility, inherit)",
+    transition:
+      "opacity var(--dur-color) var(--ease-state), visibility var(--dur-color), background-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out)",
     position: { default: null, "@media (hover: hover)": "absolute" },
     insetInlineStart: {
       default: null,

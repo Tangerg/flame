@@ -326,11 +326,8 @@ export function GlanceRow({
     <div
       ref={keepFocusInGlance}
       data-slot="glance-row"
-      {...stylex.props(
-        actionVisibility.host,
-        styles.row,
-        onPress && !disabled && styles.pressable,
-      )}
+      data-approach=""
+      {...stylex.props(styles.row, onPress && !disabled && styles.pressable)}
     >
       {onPress ? (
         <ButtonPrimitive
@@ -357,6 +354,7 @@ export function GlanceRow({
           {meta && (
             <span
               id={metaId}
+              data-on-approach=""
               {...stylex.props(
                 Boolean(actions) && actionVisibility.displaced,
                 styles.meta,
@@ -368,7 +366,10 @@ export function GlanceRow({
             </span>
           )}
           {actions && (
-            <span {...stylex.props(styles.actions, actionVisibility.shown)}>
+            <span
+              data-on-approach=""
+              {...stylex.props(styles.actions, actionVisibility.shown)}
+            >
               {actions}
             </span>
           )}

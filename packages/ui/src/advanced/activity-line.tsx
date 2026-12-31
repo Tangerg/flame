@@ -13,7 +13,7 @@ import {
 import { actionVisibility } from "../action-visibility";
 import { ActivityText, type ActivityValue } from "../basic/activity-text";
 import { ButtonPrimitive } from "../basic/button-primitive";
-import { ContentVisibility } from "../content-visibility";
+import { ContentVisibility, useContentVisible } from "../content-visibility";
 import { controlStyles } from "../control.styles";
 import { Disclosure } from "../basic/disclosure";
 import { useClippedPath } from "../basic/file-path";
@@ -38,7 +38,11 @@ const NARROW = "@container activity (width < 22rem)";
 const PLAIN = "@media (forced-colors: active)";
 
 export const activityLine = stylex.create({
-  row: { minHeight: layout.controlHeight, lineHeight: leading.body },
+  row: {
+    "--activity-focus": { default: 0, ":focus-visible": 1 },
+    minHeight: layout.controlHeight,
+    lineHeight: leading.body,
+  },
   // Prose takes at least the room of a line, so either can give way to the other in place.
   text: {
     minHeight: layout.controlHeight,
@@ -59,10 +63,7 @@ export const activityLine = stylex.create({
         default: "var(--focus)",
         "@media (forced-colors: active)": "Highlight",
       },
-      opacity: {
-        default: 0,
-        ":is([data-slot='activity-trigger']:focus-visible > *)": 1,
-      },
+      opacity: "var(--activity-focus)",
     },
   },
 });
@@ -386,14 +387,16 @@ function LineWords({
   pathRef,
 }: Words & { wrap?: boolean; pathRef?: Ref<HTMLSpanElement> }) {
   const still = useMotionDisabled();
+  const isSeen = useContentVisible();
   return (
     <>
       <span
-        ref={active && !still ? inStep : undefined}
+        ref={active && !still && isSeen ? inStep : undefined}
         data-active={active || undefined}
         {...stylex.props(
           styles.subject,
           active && (still ? styles.activeStill : styles.active),
+          !isSeen && vocab.paused,
         )}
       >
         <span
@@ -480,6 +483,7 @@ function ActivityHeader({
           </span>
           <span
             aria-hidden
+            data-on-approach=""
             {...stylex.props(
               styles.side,
               !link.current && actionVisibility.shown,
@@ -508,11 +512,8 @@ function ActivityHeader({
   return (
     <div
       data-slot="activity-header"
-      {...stylex.props(
-        styles.header,
-        actionVisibility.host,
-        link?.current && styles.current,
-      )}
+      data-approach=""
+      {...stylex.props(styles.header, link?.current && styles.current)}
     >
       <Tooltip canOpen={clipped}>
         {link ? (
@@ -546,6 +547,7 @@ function ActivityHeader({
         >
           {actions && (
             <div
+              data-on-approach=""
               {...stylex.props(
                 styles.actions,
                 !link?.current && actionVisibility.shown,

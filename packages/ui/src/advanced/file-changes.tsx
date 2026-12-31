@@ -92,13 +92,8 @@ function ChangeRow({
   return (
     <Disclosure defaultOpen={preview.defaultOpen}>
       <div
-        {...stylex.props(
-          fileRow.row,
-          fileRow.action,
-          fileRow.host,
-          actionVisibility.host,
-          type.uiMd,
-        )}
+        data-approach=""
+        {...stylex.props(fileRow.row, fileRow.action, fileRow.host, type.uiMd)}
       >
         <Disclosure.Heading className={stylex.props(styles.name).className}>
           <DiffFileTooltip file={file}>
@@ -116,6 +111,7 @@ function ChangeRow({
         </Disclosure.Heading>
         {action && (
           <span
+            data-on-approach=""
             {...stylex.props(
               styles.open,
               actionVisibility.shown,

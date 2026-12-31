@@ -1,7 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { clsx } from "clsx";
 import type { ComponentPropsWithRef } from "react";
-import { actionVisibility } from "../action-visibility";
 import { focusBar, focusBarAlong } from "../focus-bar";
 import { layout, space } from "../tokens.stylex";
 
@@ -53,9 +52,9 @@ export function MessageFrame({
       tabIndex={-1}
       {...props}
       data-slot="message-frame"
+      data-approach={sent ? undefined : ""}
       className={clsx(
         stylex.props(
-          !sent && actionVisibility.host,
           focusBar.pane,
           focusBarAlong.self,
           focusBarAlong.passages,

@@ -41,7 +41,7 @@ import { vocab } from "../vocabulary";
 
 // A menu about the row is open: its own, that of a command in it, or one at the pointer.
 const MENU_OPEN =
-  ":is([aria-haspopup][aria-expanded=true], :has([aria-haspopup][aria-expanded=true]), [data-popup-open] *)";
+  ":is([aria-haspopup][aria-expanded=true], :has([aria-haspopup][aria-expanded=true]), [data-popup-open] [data-approach])";
 
 const rowStyles = stylex.create({
   held: {
@@ -163,10 +163,7 @@ const rowStyles = stylex.create({
   },
   actionColumn: {
     flexShrink: 0,
-    inlineSize: {
-      default: `calc(${space.s6} * ${approach.shown})`,
-      "@media (hover: none)": space.s6,
-    },
+    inlineSize: `calc(${space.s6} * ${approach.shown})`,
   },
   note: {
     maxInlineSize: "14ch",
@@ -237,6 +234,7 @@ function RowGlyph({
   const glyph = <Icon glyph={icon} />;
   return (
     <span
+      data-on-approach=""
       {...stylex.props(
         displaced && actionVisibility.displaced,
         rowStyles.glyph,
@@ -296,6 +294,7 @@ function RowLabel({
         </span>{" "}
         {note || trailing || hint ? (
           <span
+            data-on-approach=""
             {...stylex.props(
               rowStyles.trailing,
               hasAction && actionVisibility.displaced,
@@ -313,14 +312,21 @@ function RowLabel({
               <span {...stylex.props(rowStyles.mark)}>{trailing}</span>
             )}
             {hint && (
-              <span {...stylex.props(rowStyles.mark, actionVisibility.shown)}>
+              <span
+                data-on-approach=""
+                {...stylex.props(rowStyles.mark, actionVisibility.shown)}
+              >
                 {hint}
               </span>
             )}
           </span>
         ) : (
           hasAction && (
-            <span aria-hidden {...stylex.props(rowStyles.actionColumn)} />
+            <span
+              aria-hidden
+              data-on-approach=""
+              {...stylex.props(actionVisibility.told, rowStyles.actionColumn)}
+            />
           )
         )}
       </span>{" "}
@@ -381,7 +387,7 @@ export function NavRow({
     tone === "failed" && rowStyles.failed,
     active === "repeated" && rowStyles.repeated,
     track ? rowStyles.tracked : null,
-    !wrapped && [rowStyles.held, actionVisibility.host],
+    !wrapped && rowStyles.held,
   );
   const button = (
     <ButtonPrimitive
@@ -400,6 +406,7 @@ export function NavRow({
         track?.onPointerEnter();
       }}
       data-slot="nav-row"
+      data-approach={wrapped ? undefined : ""}
       className={clsx(skin.className, className)}
     >
       {track?.hovered && <ItemHighlight layoutId={track.layoutId} />}
@@ -458,11 +465,10 @@ export function NavRow({
   if (!wrapped) return row;
 
   return (
-    <div
-      {...stylex.props(rowStyles.host, rowStyles.held, actionVisibility.host)}
-    >
+    <div data-approach="" {...stylex.props(rowStyles.host, rowStyles.held)}>
       {toggle && (
         <span
+          data-on-approach=""
           {...stylex.props(rowStyles.leadingActionSlot, actionVisibility.shown)}
         >
           <NavToggleButton toggle={toggle} />
@@ -470,7 +476,10 @@ export function NavRow({
       )}
       {row}
       {action && (
-        <span {...stylex.props(rowStyles.actionSlot, actionVisibility.shown)}>
+        <span
+          data-on-approach=""
+          {...stylex.props(rowStyles.actionSlot, actionVisibility.shown)}
+        >
           {isValidElement(action) ? (
             action
           ) : (

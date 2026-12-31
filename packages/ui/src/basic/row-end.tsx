@@ -39,7 +39,10 @@ export function RowEnd({ actions, controls }: RowEndProps) {
   return (
     <div {...stylex.props(styles.end)}>
       {actions && (
-        <div {...stylex.props(styles.actions, actionVisibility.shown)}>
+        <div
+          data-on-approach=""
+          {...stylex.props(styles.actions, actionVisibility.shown)}
+        >
           {actions}
         </div>
       )}

@@ -11,7 +11,6 @@ import {
   space,
   surface,
 } from "../tokens.stylex";
-import { toggle } from "./markers.stylex";
 import { usePressFeedback } from "./press-feedback";
 import { Spinner } from "./spinner";
 
@@ -25,6 +24,23 @@ const styles = stylex.create({
         default: 1,
         ':not([aria-disabled="true"], [aria-readonly="true"]):active':
           motion.pressThumb,
+      },
+      // The track shows what the pointer and the keyboard do to the whole control.
+      "--switch-track": {
+        default: surface.default,
+        ":is(:hover, :active)": `color-mix(in oklab, ${surface.default}, transparent 20%)`,
+      },
+      "--switch-ring": {
+        default: "none",
+        ":focus-visible": "var(--focus-ring)",
+        "@media (forced-colors: active)": {
+          default: "1px solid ButtonText",
+          ":focus-visible": "var(--focus-ring)",
+        },
+      },
+      "--switch-ring-offset": {
+        default: "0px",
+        ":focus-visible": "var(--focus-ring-offset)",
       },
       display: "flex",
       flexShrink: 0,
@@ -42,9 +58,15 @@ const styles = stylex.create({
     "@layer components": { "--switch-thumb-scale": motion.pressThumb },
   },
   pending: { "@layer components": { cursor: "progress" } },
+  checked: {
+    "@layer components": {
+      "--switch-track": {
+        default: surface.accent,
+        ":is(:hover, :active)": "var(--accent-hover)",
+      },
+    },
+  },
   track: {
-    "--track": surface.default,
-    "--track-hover": `color-mix(in oklab, ${surface.default}, transparent 20%)`,
     position: "relative",
     display: "flex",
     flexShrink: 0,
@@ -52,30 +74,12 @@ const styles = stylex.create({
     width: "2.5rem",
     height: trackHeight,
     borderRadius: radius.sm,
-    backgroundColor: {
-      default: "var(--track)",
-      [stylex.when.ancestor(":hover", toggle)]: "var(--track-hover)",
-      [stylex.when.ancestor(":active", toggle)]: "var(--track-hover)",
-    },
-    outline: {
-      default: null,
-      [stylex.when.ancestor(":focus-visible", toggle)]: "var(--focus-ring)",
-      "@media (forced-colors: active)": {
-        default: "1px solid ButtonText",
-        [stylex.when.ancestor(":focus-visible", toggle)]: "var(--focus-ring)",
-      },
-    },
-    outlineOffset: {
-      [stylex.when.ancestor(":focus-visible", toggle)]:
-        "var(--focus-ring-offset)",
-    },
+    backgroundColor: "var(--switch-track)",
+    outline: "var(--switch-ring)",
+    outlineOffset: "var(--switch-ring-offset)",
     transitionProperty: "background-color",
     transitionDuration: motion.med,
     transitionTimingFunction: motion.easeState,
-  },
-  checkedTrack: {
-    "--track": surface.accent,
-    "--track-hover": "var(--accent-hover)",
   },
   thumb: {
     position: "relative",
@@ -150,8 +154,8 @@ export function Switch({
       className={composeClassName(
         (state) =>
           stylex.props(
-            toggle,
             styles.root,
+            state.checked && styles.checked,
             controlStyles.label,
             !!children && styles.labeled,
             press.pressed &&
@@ -165,7 +169,7 @@ export function Switch({
       )}
       render={(root, { checked, disabled: off }) => (
         <span {...root}>
-          <span {...stylex.props(styles.track, checked && styles.checkedTrack)}>
+          <span {...stylex.props(styles.track)}>
             <span
               {...stylex.props(
                 styles.thumb,

@@ -15,7 +15,7 @@ const styles = stylex.create({
     color: color.muted,
     visibility: {
       default: "hidden",
-      ':is([data-slot="form-field"]:focus-within *)': "visible",
+      ':is([data-slot="form-field"]:focus-within [data-text-limit])': "visible",
     },
   },
 });
@@ -73,6 +73,7 @@ export function LimitedTextField({
         <>
           <span
             aria-hidden
+            data-text-limit=""
             dir="ltr"
             {...stylex.props(styles.count, type.uiXs, !full && styles.quiet)}
           >

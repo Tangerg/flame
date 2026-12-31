@@ -2,11 +2,9 @@ import * as stylex from "@stylexjs/stylex";
 import { approach } from "./approach.stylex";
 import { motion } from "./tokens.stylex";
 
-const ENGAGED =
-  ":is(:focus-visible, :has(:focus-visible, [data-pending], [aria-haspopup][aria-expanded=true]))" as const;
-
-const COMES = { default: 0, ":hover": 1, [ENGAGED]: 1 } as const;
-const GOES = { default: 1, ":hover": 0, [ENGAGED]: 0 } as const;
+// Nobody is at the nearest host: a reader at one is at all that hold it.
+const AWAY =
+  ":is([data-approach]:not(:hover, :focus-visible, :has(:focus-visible, [data-pending], [aria-haspopup][aria-expanded=true])) [data-on-approach])";
 
 const fade = {
   transitionProperty: "opacity",
@@ -14,41 +12,33 @@ const fade = {
   transitionTimingFunction: motion.easeState,
 } as const;
 
-/** The `host` is what the reader approaches. Put the others around its parts, not on a button. */
+/**
+ * What the reader approaches carries `data-approach`. A part that comes in then, or gives way,
+ * carries `data-on-approach` beside one of these; put them around a button, not on it.
+ */
 export const actionVisibility = stylex.create({
-  host: {
-    [approach.shown]: COMES,
-    [approach.events]: { default: "none", ":hover": "auto", [ENGAGED]: "auto" },
-    [approach.rest]: GOES,
-    [approach.restEvents]: {
-      default: "auto",
-      ":hover": "none",
-      [ENGAGED]: "none",
-    },
-    [approach.pointer]: { default: 0, ":hover": 1 },
-    [approach.pointerVisibility]: { default: "hidden", ":hover": "visible" },
-  },
   shown: {
     ...fade,
-    opacity: { default: approach.shown, "@media (hover: none)": 1 },
+    opacity: { default: 1, [AWAY]: { default: 0, "@media (hover: none)": 1 } },
     pointerEvents: {
-      default: approach.events,
-      "@media (hover: none)": "auto",
+      default: "auto",
+      [AWAY]: { default: "none", "@media (hover: none)": "auto" },
     },
   },
-  pointerAffordance: {
-    opacity: { default: approach.pointer, "@media (hover: none)": 1 },
-    visibility: {
-      default: approach.pointerVisibility,
-      "@media (hover: none)": "inherit",
-    },
-  },
+  // A pointer on it would be a pointer on its host, so it never meets one.
   displaced: {
     ...fade,
-    opacity: { default: approach.rest, "@media (hover: none)": 0 },
-    pointerEvents: {
-      default: approach.restEvents,
-      "@media (hover: none)": "none",
+    opacity: { default: 0, [AWAY]: { default: 1, "@media (hover: none)": 0 } },
+    pointerEvents: "none",
+  },
+  told: {
+    [approach.shown]: {
+      default: 1,
+      [AWAY]: { default: 0, "@media (hover: none)": 1 },
+    },
+    [approach.events]: {
+      default: "auto",
+      [AWAY]: { default: "none", "@media (hover: none)": "auto" },
     },
   },
 });

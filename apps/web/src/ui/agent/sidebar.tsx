@@ -44,7 +44,9 @@ export function AgentSidebar({ label, children }: { label: string; children: Rea
       data-focus-inset=""
       {...stylex.props(focusBar.pane, styles.sidebar)}
     >
-      <AgentRail {...stylex.props(focusBar.surface)}>{children}</AgentRail>
+      <AgentRail data-focus-bar="" {...stylex.props(focusBar.surface)}>
+        {children}
+      </AgentRail>
     </aside>
   );
 }

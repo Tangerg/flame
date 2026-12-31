@@ -1,6 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
 import { useMemo, useRef, type ComponentProps, type ReactNode } from "react";
-import { actionVisibility } from "../action-visibility";
 import { Disclosure, type DisclosureProps } from "../basic/disclosure";
 import { bequeathFocus } from "../basic/record-focus";
 import { recordRow } from "../basic/record-row.styles";
@@ -75,7 +74,7 @@ export function RecordDisclosure({
       {...disclosure}
       ref={useSharedRef(bequeathFocus, ref)}
       data-record-disclosure=""
-      className={stylex.props(actionVisibility.host).className}
+      data-approach=""
     >
       <div {...stylex.props(recordRow.row, recordRow.opens)}>
         <Disclosure.Heading {...stylex.props(recordRow.subject)}>

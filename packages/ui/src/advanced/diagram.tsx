@@ -91,16 +91,21 @@ const styles = stylex.create({
   title: { fontWeight: weight.medium },
   canvas: { width: "100%", maxHeight: "24rem", display: "block" },
   handle: {
+    "--diagram-focus": { default: 0, ":focus-visible": 1 },
     cursor: { default: "grab", ":active": "grabbing" },
     touchAction: "none",
     color: color.accentSoftForeground,
     outline: "none",
   },
   disabled: { cursor: "default", touchAction: "auto" },
-  control: { cursor: "pointer", outline: "none" },
+  control: {
+    "--diagram-focus": { default: 0, ":focus-visible": 1 },
+    cursor: "pointer",
+    outline: "none",
+  },
   focus: {
     pointerEvents: "none",
-    opacity: { default: 0, ":is(:focus-visible > *)": 1 },
+    opacity: "var(--diagram-focus)",
     stroke: {
       default: "var(--focus)",
       "@media (forced-colors: active)": "Highlight",

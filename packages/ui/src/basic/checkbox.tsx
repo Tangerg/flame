@@ -5,13 +5,22 @@ import type { ComponentPropsWithRef, ReactNode } from "react";
 import { composeClassName } from "../class-name";
 import { controlStyles } from "../control.styles";
 import { color, edge, layout, motion, radius, surface } from "../tokens.stylex";
-import { checkbox } from "./markers.stylex";
 
 const corner = `calc(${radius.xs} * 0.75)`;
 
 const styles = stylex.create({
   root: {
     "@layer components": {
+      // The box shows what the pointer and the keyboard do to the whole control.
+      "--checkbox-fill": {
+        default: surface.accent,
+        ":hover": "var(--accent-hover)",
+      },
+      "--checkbox-ink": color.accentForeground,
+      "--checkbox-ring": {
+        default: "none",
+        ":focus-visible": "var(--focus-ring)",
+      },
       display: "flex",
       alignItems: "center",
       gap: layout.contentGap,
@@ -22,9 +31,13 @@ const styles = stylex.create({
       outline: "none",
     },
   },
+  invalid: {
+    "@layer components": {
+      "--checkbox-fill": "var(--danger)",
+      "--checkbox-ink": "var(--danger-foreground)",
+    },
+  },
   box: {
-    "--mark": surface.accent,
-    "--mark-hover": "var(--accent-hover)",
     position: "relative",
     display: "inline-grid",
     placeItems: "center",
@@ -37,9 +50,7 @@ const styles = stylex.create({
     borderWidth: edge.control,
     borderColor: surface.controlEdge,
     backgroundColor: surface.canvas,
-    outline: {
-      [stylex.when.ancestor(":focus-visible", checkbox)]: "var(--focus-ring)",
-    },
+    outline: "var(--checkbox-ring)",
     outlineOffset: "var(--focus-ring-offset)",
     transitionProperty: "background-color, border-color",
     transitionDuration: motion.color,
@@ -49,10 +60,7 @@ const styles = stylex.create({
       position: "absolute",
       inset: 0,
       borderRadius: `calc(${corner} - ${edge.control})`,
-      backgroundColor: {
-        default: "var(--mark)",
-        [stylex.when.ancestor(":hover", checkbox)]: "var(--mark-hover)",
-      },
+      backgroundColor: "var(--checkbox-fill)",
       opacity: 0,
       scale: 0.7,
       transitionProperty: "opacity, scale, background-color",
@@ -61,23 +69,11 @@ const styles = stylex.create({
       pointerEvents: "none",
     },
   },
+  edged: { borderColor: "var(--checkbox-fill)" },
   marked: {
-    borderColor: {
-      default: "var(--mark)",
-      [stylex.when.ancestor(":hover", checkbox)]: "var(--mark-hover)",
-    },
-    backgroundColor: {
-      default: "var(--mark)",
-      [stylex.when.ancestor(":hover", checkbox)]: "var(--mark-hover)",
-    },
-    color: color.accentForeground,
+    backgroundColor: "var(--checkbox-fill)",
+    color: "var(--checkbox-ink)",
     "::before": { opacity: 1, scale: 1 },
-  },
-  invalid: { borderColor: "var(--danger)" },
-  invalidMarked: {
-    "--mark": "var(--danger)",
-    "--mark-hover": "var(--danger)",
-    color: "var(--danger-foreground)",
   },
   // Both marks share the box, so one can take over from the other.
   glyph: { gridArea: "1 / 1", position: "relative" },
@@ -106,8 +102,8 @@ export function Checkbox({ children, className, ...props }: CheckboxProps) {
       className={composeClassName(
         (state) =>
           stylex.props(
-            checkbox,
             styles.root,
+            state.valid === false && styles.invalid,
             controlStyles.label,
             state.disabled && controlStyles.disabled,
           ).className,
@@ -120,9 +116,8 @@ export function Checkbox({ children, className, ...props }: CheckboxProps) {
             <span
               {...stylex.props(
                 styles.box,
+                (marked || valid === false) && styles.edged,
                 marked && styles.marked,
-                valid === false &&
-                  (marked ? styles.invalidMarked : styles.invalid),
               )}
             >
               <Check
