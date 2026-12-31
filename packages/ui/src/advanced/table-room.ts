@@ -152,8 +152,8 @@ export function trackTable(
   const settle: Measure = () => {
     const { across, down } = told.share;
     const isWhole = across === 1 && down === 1;
-    const next = isWhole ? headingPlace() : undefined;
-    const above = isWhole && !next ? titleAbove(frame) : null;
+    const above = isWhole ? titleAbove(frame) : null;
+    const next = isWhole && !above ? headingPlace() : undefined;
     const settleRows = rows.measure(from);
     const isSame =
       next?.top === place?.top && next?.end === place?.end && above === title;

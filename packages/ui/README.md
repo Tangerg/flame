@@ -1752,8 +1752,9 @@ over the corner on approach.
 Use `TableReader` for an authored table that can open at a larger scale.
 Supply native table sections once, with `ProseCell` and `ProseHeaderCell`.
 The table fills the reading width. Where its place sets `room.wideMargin`, a wide
-one reaches past the text. The actions share the last heading when there is room
-on either side of its label. For a series with row labels, give the first column
+one reaches past the text. The actions stand at the end of a title right above
+the table. Without one they share the last heading when there is room on either
+side of its label. For a series with row labels, give the first column
 a heading so the reader can reserve its width. A wide table can show whole columns
 beside a short row label. Left and Right move one column at a time. Tables
 with uneven columns, links or controls scroll freely. The reader measures
