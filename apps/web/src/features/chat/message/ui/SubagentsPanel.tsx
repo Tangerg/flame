@@ -62,7 +62,7 @@ import { useWorkspace } from "@/features/workspace/public/workspace";
 import { useT } from "@/lib/i18n/index";
 import { AgentJumpToBottom } from "@/ui/agent/index";
 import { readingGutter } from "@/ui/agent/shell.stylex";
-import { useTranscriptReveal } from "@/ui/agent/transcript-reader";
+import { useTranscriptActions, useTranscriptReveal } from "@/ui/agent/transcript-reader";
 import { iconGlyph } from "@/ui/icons/index";
 import { useContentVisible } from "@/ui/index";
 import { revealTranscriptRunOutcome } from "./revealTranscriptTarget";
@@ -305,20 +305,22 @@ function SubagentPage({ subagent, fullWidth }: { subagent: Subagent; fullWidth: 
   const place = useRef<HTMLDivElement>(null);
   useFailureSeen(place, run, visible && reader?.atEnd === true);
 
-  const [reveal, setReveal] = useTranscriptReveal();
+  const reveal = useTranscriptReveal();
+  const transcript = useTranscriptActions();
   const wanted =
     reveal?.kind === "childFailure" && reveal.runId === childRunId ? reveal : undefined;
   const lastRow = rows.at(-1);
   const rowKey = lastRow && messageRowKey(lastRow.message);
   useEffect(() => {
-    if (!visible || !wanted || !setReveal || !rowKey || !list) return;
+    if (!visible || !wanted || !transcript || !rowKey || !list) return;
     const attempt = new AbortController();
     const settle = () => {
-      if (!attempt.signal.aborted) setReveal((current) => (current === wanted ? null : current));
+      if (attempt.signal.aborted) return;
+      transcript.setReveal((current) => (current === wanted ? null : current));
     };
     void revealTranscriptRunOutcome(list, rowKey, childRunId, attempt.signal).then(settle, settle);
     return () => attempt.abort();
-  }, [visible, wanted, setReveal, rowKey, list, childRunId]);
+  }, [visible, wanted, transcript, rowKey, list, childRunId]);
 
   // The keyboard scrolls the list, not the page around it. Until its first placement the list
   // would take the focus for the wish to stay where it is.

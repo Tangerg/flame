@@ -6,19 +6,18 @@ import { openWorkspaceSubagentRun, useSetWorkspaceToolExpanded } from "./navigat
 import { useWorkspace } from "./workspace";
 import { useShowTranscript } from "./useShowTranscript";
 import { useT } from "@/lib/i18n/index";
-import { useTranscriptReveal } from "@/ui/agent/transcript-reader";
+import { useTranscriptActions } from "@/ui/agent/transcript-reader";
 import type { TranscriptSource } from "@/ui/agent/transcript-source";
 
 /** Everything a source can be shown in. */
 function usePlaces() {
-  const [, reveal] = useTranscriptReveal();
   return {
     agent: useAgent(),
     workspace: useWorkspace(),
     messages: useNotifications().messages,
     showTranscript: useShowTranscript(),
     expandTool: useSetWorkspaceToolExpanded(),
-    reveal,
+    transcript: useTranscriptActions(),
     t: useT(),
   };
 }
@@ -37,7 +36,7 @@ async function openSource(
     messages,
     showTranscript,
     expandTool,
-    reveal,
+    transcript,
     t,
   }: ReturnType<typeof usePlaces>,
   source: Source,
@@ -68,7 +67,7 @@ async function openSource(
       });
       return;
     }
-    if (!reveal) {
+    if (!transcript) {
       messages.notify("info", t("reference.sourceUnavailable"));
       return;
     }
@@ -78,7 +77,7 @@ async function openSource(
       showTranscript(source.sessionId);
     }
     if (source.kind === "tool") expandTool(source.itemId, true);
-    reveal({ kind: "quote", sessionId: source.sessionId, source, text: quote });
+    transcript.setReveal({ kind: "quote", sessionId: source.sessionId, source, text: quote });
   } catch {
     if (!signal.aborted) messages.notify("error", t("reference.sourceUnavailable"));
   }

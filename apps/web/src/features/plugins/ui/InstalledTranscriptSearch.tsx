@@ -15,7 +15,7 @@ import {
   MESSAGE_CONTENT_SELECTOR,
 } from "@/features/chat/public/message/rendering";
 import { useT } from "@/lib/i18n/index";
-import { useRequestCompleteTranscript, useTranscriptReader } from "@/ui/agent/transcript-reader";
+import { useTranscriptActions, useTranscriptReader } from "@/ui/agent/transcript-reader";
 import { tupleKey } from "@/lib/tupleKey";
 import { RenderingComponent, type InstalledComponentProps } from "./InstalledComponent";
 
@@ -76,10 +76,11 @@ export function InstalledTranscriptSearch(props: InstalledComponentProps) {
   const reader = useTranscriptReader();
   const list = reader?.list;
   const scrollport = readingViewport(list);
-  const requestComplete = useRequestCompleteTranscript();
+  const sessionId = reader?.sessionId;
+  const transcript = useTranscriptActions();
   const input = useMemo<TranscriptSearchInput | null>(
     () =>
-      list && scrollport && requestComplete
+      sessionId && list && scrollport && transcript
         ? {
             scrollport,
             closeLabel,
@@ -87,15 +88,16 @@ export function InstalledTranscriptSearch(props: InstalledComponentProps) {
             literalSource: presentedCodeIn(scrollport),
             presentationOf: readingTextPresentation,
             isDiagramText: isMermaidDiagramText,
-            requestComplete,
+            requestComplete: (hasSearchAnchor) =>
+              transcript.requestComplete(sessionId, hasSearchAnchor),
             expandFold: revealMessageFold,
             ...transcriptSearchNavigation(list, scrollport),
             prefersAnimatedReveal: () => !still,
           }
         : null,
-    [still, closeLabel, list, requestComplete, scrollport],
+    [still, closeLabel, list, sessionId, transcript, scrollport],
   );
-  if (!visible || !reader?.sessionId || !input) return null;
+  if (!visible || !reader || !input) return null;
   return (
     <RenderingComponent
       key={tupleKey(reader.sessionId, reader.historyId)}

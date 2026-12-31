@@ -3,7 +3,7 @@ import { type ReadingListHandle, useContentVisible } from "@flame/ui";
 import type { TranscriptRow } from "@/features/agent/public/conversation";
 import { useNotifications } from "@/features/notifications/public/notifier";
 import { useT } from "@/lib/i18n/index";
-import { useTranscriptReveal } from "@/ui/agent/transcript-reader";
+import { useTranscriptActions, useTranscriptReveal } from "@/ui/agent/transcript-reader";
 import type { TranscriptSource } from "@/ui/agent/transcript-source";
 import {
   revealTranscriptRunResult,
@@ -32,7 +32,8 @@ export function useRevealTranscriptSource({
   const visible = useContentVisible();
   const t = useT();
   const { messages } = useNotifications();
-  const [reveal, setReveal] = useTranscriptReveal();
+  const reveal = useTranscriptReveal();
+  const transcript = useTranscriptActions();
   const quote =
     reveal?.kind === "quote" && reveal.source.childRunId === childRunId ? reveal : undefined;
   const result = reveal?.kind === "runResult" && childRunId === undefined ? reveal : undefined;
@@ -45,7 +46,7 @@ export function useRevealTranscriptSource({
   const load = history?.load;
 
   useEffect(() => {
-    if (!visible || !request || !setReveal || !list) return;
+    if (!visible || !request || !transcript || !list) return;
     if (!rowKey && cursor && status !== "failed") {
       if (status === "idle") load?.();
       return;
@@ -53,7 +54,7 @@ export function useRevealTranscriptSource({
     const attempt = new AbortController();
     const settle = (shown: boolean) => {
       if (attempt.signal.aborted) return;
-      setReveal((current) => (current === request ? null : current));
+      transcript.setReveal((current) => (current === request ? null : current));
       if (!shown) {
         messages.notify(
           "info",
@@ -70,7 +71,20 @@ export function useRevealTranscriptSource({
       settle(false);
     }
     return () => attempt.abort();
-  }, [visible, request, quote, result, setReveal, list, rowKey, cursor, status, load, messages, t]);
+  }, [
+    visible,
+    request,
+    quote,
+    result,
+    transcript,
+    list,
+    rowKey,
+    cursor,
+    status,
+    load,
+    messages,
+    t,
+  ]);
 
   return quote && rowKey ? quote.source : undefined;
 }

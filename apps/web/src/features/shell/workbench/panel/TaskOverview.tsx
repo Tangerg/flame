@@ -15,7 +15,7 @@ import { useLocale, useT } from "@/lib/i18n/index";
 import { Icon } from "@/ui/index";
 import { iconGlyph } from "@/ui/icons/index";
 import { Slot } from "@/extensions/host/Slot";
-import { useTranscriptReveal } from "@/ui/agent/transcript-reader";
+import { useTranscriptActions } from "@/ui/agent/transcript-reader";
 import {
   unreadChildFailures,
   useActiveSession,
@@ -127,7 +127,7 @@ function Overview({ session }: { session: AgentSessionSummary }) {
   const locale = useLocale();
   const workspace = useWorkspace();
   const showTranscript = useShowTranscript();
-  const [, setReveal] = useTranscriptReveal();
+  const transcript = useTranscriptActions();
   const openRequest = useOpenRequest();
 
   const failureReads = useChildFailureReads();
@@ -216,7 +216,7 @@ function Overview({ session }: { session: AgentSessionSummary }) {
               title={title}
               meta={t("agent.runTree.status.error")}
               onPress={(origin) => {
-                setReveal?.({ kind: "childFailure", sessionId: session.id, runId });
+                transcript?.setReveal({ kind: "childFailure", sessionId: session.id, runId });
                 openWorkspaceSubagentRun(workspace, runId, origin);
               }}
             />
@@ -228,10 +228,10 @@ function Overview({ session }: { session: AgentSessionSummary }) {
               label={describeRunFailure(t, failure.outcome).headline}
               title={describeRunFailure(t, failure.outcome).headline}
               onPress={
-                hasRunOutcomeDetails(failure.outcome) && setReveal
+                hasRunOutcomeDetails(failure.outcome) && transcript
                   ? () => {
                       showTranscript(session.id);
-                      setReveal({
+                      transcript.setReveal({
                         kind: "runOutcome",
                         sessionId: session.id,
                         runId: failure.runId,
