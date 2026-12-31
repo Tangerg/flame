@@ -607,6 +607,9 @@ func currentSchema() []string {
 			expires_at INTEGER NOT NULL,
 			data BLOB NOT NULL
 		)`,
+		// The quota query reads sizes and expiry without visiting the blob pages.
+		`CREATE INDEX IF NOT EXISTS idx_staged_content_expiry ON staged_content(expires_at, length(data))`,
+		`CREATE INDEX IF NOT EXISTS idx_staged_content_session ON staged_content(session_id) WHERE session_id IS NOT NULL`,
 		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS idempotency_records (
 			key          TEXT PRIMARY KEY,
 			kind         TEXT NOT NULL CHECK (kind IN ('%[1]s','%[2]s','%[3]s','%[9]s','%[10]s')),
