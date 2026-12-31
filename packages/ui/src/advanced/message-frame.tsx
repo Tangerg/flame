@@ -21,7 +21,6 @@ const styles = stylex.create({
   },
   sent: {
     alignItems: "flex-end",
-    containerType: "inline-size",
     "::before": {
       marginInlineEnd: `calc(-1 * ${space.s2_5})`,
       translate: `0 ${space.s2}`,

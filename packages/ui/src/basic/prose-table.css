@@ -14,7 +14,6 @@
 ) {
   --cell-inset: calc(var(--fs-prose) * 0.75);
   margin-inline: calc(-1 * var(--cell-inset));
-  container: prose-table / inline-size;
 }
 :where([data-slot="prose-table"]) :is(th, td) {
   padding-inline: var(--cell-inset, calc(var(--fs-prose) * 0.75));
@@ -35,6 +34,8 @@
   border-block-end: 1px solid var(--border);
 }
 :where([data-slot="prose-table"]) th:not([scope="row"]) {
+  /* A short heading keeps its room beside a long column. */
+  min-inline-size: 4em;
   padding-block: calc(var(--fs-prose) * 0.375) calc(var(--fs-prose) * 0.5);
   vertical-align: bottom;
 }
@@ -55,12 +56,6 @@
 }
 :where([data-slot="prose-table"]:dir(rtl)) > tbody > tr > td:dir(ltr) {
   text-align: right;
-}
-@container prose-table (width < 36rem) {
-  /* Leave three em for short headings and measurements beside a long column. */
-  :where([data-slot="prose-table"]) th:not([scope="row"]) {
-    min-inline-size: 4em;
-  }
 }
 :where([data-slot="prose-table"]) td code {
   overflow-wrap: break-word;

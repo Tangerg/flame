@@ -8,7 +8,7 @@ import { foundationViews as views } from "./foundationVariants";
 import type { LabExampleProps } from "./story";
 
 const styles = stylex.create({
-  tools: { containerType: "inline-size", minWidth: 0 },
+  tools: { minWidth: 0 },
   compact: { width: "12rem", maxWidth: "100%" },
   row: { display: "flex", minWidth: 0, alignItems: "center" },
 });

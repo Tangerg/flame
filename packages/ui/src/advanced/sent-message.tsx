@@ -25,18 +25,12 @@ const FADE_LINES = 3;
 const FADE_MASK = `linear-gradient(to bottom, #000 calc(100% - ${FADE_LINES}lh), transparent calc(100% - 1lh))`;
 
 const styles = stylex.create({
-  sent: {
-    display: "flex",
-    flexDirection: "column",
-    alignItems: "flex-end",
-    containerType: "inline-size",
-    lineHeight: leading.body,
-  },
+  sent: { lineHeight: leading.body },
   bubble: {
     position: "relative",
     zIndex: 1,
     minWidth: 0,
-    maxInlineSize: "min(100cqi, max(75cqi, 24rem))",
+    maxInlineSize: "100%",
     paddingInline: space.s4,
     paddingBlock: space.s2_5,
     borderRadius: radius.xl,
@@ -46,7 +40,6 @@ const styles = stylex.create({
   editing: {
     [draftPlace.inset]: space.s4,
     width: "100%",
-    maxInlineSize: "none",
   },
   words: { whiteSpace: "pre-wrap", overflowWrap: "anywhere" },
   frame: { position: "relative" },

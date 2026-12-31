@@ -34,7 +34,6 @@ import { Tooltip } from "../basic/tooltip";
 import { toneInk } from "../tone-ink";
 import { vocab } from "../vocabulary";
 
-const NARROW = "@container activity (width < 22rem)";
 const PLAIN = "@media (forced-colors: active)";
 
 export const activityLine = stylex.create({
@@ -90,8 +89,6 @@ const styles = stylex.create({
     display: "flex",
     minWidth: 0,
     alignItems: "center",
-    containerType: "inline-size",
-    containerName: "activity",
     "--activity-ink": { default: color.muted, ":hover": color.foreground },
     "--activity-detail": {
       default: color.foregroundFaint,
@@ -126,13 +123,16 @@ const styles = stylex.create({
     display: "flex",
     minWidth: 0,
     alignItems: "center",
-    flexWrap: { default: "nowrap", [NARROW]: "wrap" },
+    flexWrap: "wrap",
     gap: space.s2,
     rowGap: 0,
   },
+  // It gives way to the status down to this much, then the status goes below.
   subject: {
     display: "flex",
+    flex: "1 1 8rem",
     minWidth: 0,
+    maxWidth: "max-content",
     alignItems: "center",
     gap: space.s2,
   },
@@ -182,8 +182,9 @@ const styles = stylex.create({
   note: {
     minWidth: 0,
     flex: "1 1 0",
+    // Nothing of it on a line that is less than 21rem wide.
+    maxWidth: "clamp(0px, (100% - 21rem) * 999, 100%)",
     color: color.foregroundFaint,
-    display: { default: "block", [NARROW]: "none" },
   },
   side: {
     display: "flex",

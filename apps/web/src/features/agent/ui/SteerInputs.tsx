@@ -9,32 +9,25 @@ import { messageRowKey } from "@/features/agent/public/sessionView";
 import { SteerInputStatus } from "./SteerInputStatus";
 import { Icon } from "@/ui/index";
 
-const NARROW = "@container (max-width: 448px)";
-
 const si = stylex.create({
-  place: { containerType: "inline-size" },
   row: {
-    display: "grid",
-    gridTemplateColumns: {
-      default: "auto minmax(0, 1fr) fit-content(60%)",
-      [NARROW]: "auto minmax(0, 1fr)",
-    },
+    display: "flex",
     alignItems: "center",
-    columnGap: space.s2,
-    rowGap: space.s1,
+    gap: space.s2,
     minHeight: "max(calc(var(--spacing) * 6), var(--control-target-min))",
     paddingInline: space.s3,
     paddingBlock: { default: space.s1, "@media (max-height: 27rem)": space.s0_5 },
   },
-  input: { display: "flex", alignItems: "center", gap: space.s1_5 },
-  status: {
+  // The status goes below once it would leave too little of the words.
+  body: {
     display: "flex",
-    alignItems: "center",
+    flex: 1,
     flexWrap: "wrap",
-    minWidth: 0,
-    gap: space.s2,
-    gridColumn: { default: "auto", [NARROW]: 2 },
+    alignItems: "center",
+    columnGap: space.s2,
+    rowGap: space.s1,
   },
+  input: { display: "flex", flex: "1 1 10rem", alignItems: "center", gap: space.s1_5 },
   image: { blockSize: "18px", inlineSize: "auto", borderRadius: radius.sm },
 });
 
@@ -49,13 +42,13 @@ export function SteerInputs() {
     <AnimatePresence key={sessionId} initial={false}>
       {inputs.map((message) => (
         <NoticeTray.Fold key={messageRowKey(message)}>
-          <div {...stylex.props(si.place)}>
-            <div role="status" {...stylex.props(si.row, typeStep.uiMd)}>
-              <Icon
-                name="arrow-up"
-                size="md"
-                className={stylex.props(vocab.hold, vocab.muted).className}
-              />
+          <div role="status" {...stylex.props(si.row, typeStep.uiMd)}>
+            <Icon
+              name="arrow-up"
+              size="md"
+              className={stylex.props(vocab.hold, vocab.muted).className}
+            />
+            <div {...stylex.props(si.body, vocab.min)}>
               <span {...stylex.props(si.input, vocab.min)}>
                 {message.blocks.map((block, index) => {
                   if (block.kind === "image") {
@@ -81,13 +74,11 @@ export function SteerInputs() {
                   ) : null;
                 })}
               </span>
-              <div {...stylex.props(si.status)}>
-                <SteerInputStatus
-                  feedback={steerInputFeedback(message)}
-                  messageId={message.id}
-                  reason={message.steer?.reason}
-                />
-              </div>
+              <SteerInputStatus
+                feedback={steerInputFeedback(message)}
+                messageId={message.id}
+                reason={message.steer?.reason}
+              />
             </div>
           </div>
         </NoticeTray.Fold>

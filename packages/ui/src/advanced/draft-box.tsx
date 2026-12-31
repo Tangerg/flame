@@ -11,11 +11,11 @@ import { SuggestionFrameContext } from "./suggestion-popup";
 import { color, draft, leading, motion, space, type } from "../tokens.stylex";
 import { Tooltip } from "../basic/tooltip";
 
-const compact = "@container composer (width < 480px)";
 const writing =
   ':has(:is([data-slot="draft-input"], [data-slot="draft-frame"]):focus-within, [aria-expanded="true"])';
 const choosing = ':has([data-slot="composer-controls"] [aria-expanded="true"])';
 const adding = ':has([data-slot="draft-actions"][data-follow-up])';
+
 const styles = stylex.create({
   surface: {
     [raised.edge]: {
@@ -31,8 +31,6 @@ const styles = stylex.create({
     [draftPlace.placeholder]: { default: null, [choosing]: 0 },
     display: "flex",
     flexDirection: "column",
-    containerType: "inline-size",
-    containerName: "composer",
     overflow: "hidden",
     backgroundColor: {
       default:
@@ -81,19 +79,20 @@ const styles = stylex.create({
     display: "flex",
     alignItems: "center",
     flexShrink: 0,
-    flexWrap: { default: "nowrap", [compact]: "wrap", [adding]: "wrap" },
+    flexWrap: "wrap",
     justifyContent: "flex-end",
-    rowGap: space.s2,
-    columnGap: { default: space.s2, [compact]: space.s1 },
+    gap: space.s2,
     paddingInline: draft.edge,
     paddingBlockEnd: draft.edge,
   },
+  // Its labels get shorter down to this much, then the second group goes below.
   group: {
     display: "flex",
+    flex: "1 1 8rem",
     alignItems: "center",
     minWidth: 0,
-    maxWidth: "100%",
-    gap: { default: space.s2, [compact]: space.s1 },
+    maxWidth: "max-content",
+    gap: space.s2,
   },
   controls: { marginInlineEnd: "auto" },
   actions: {

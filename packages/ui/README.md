@@ -669,7 +669,6 @@ Keep text inputs and controls that need the arrow keys in a `Toolbar`,
 where each control has its own Tab stop.
 
 Use a `ToolButton` to keep a value and a short detail together in a toolbar.
-Give the toolbar an inline size container so the detail can yield to the name.
 For a popup, the full value and the action label remain in the accessible name.
 
 `ModeMenu` shows what applies here in its trigger. Its check marks the
@@ -737,8 +736,8 @@ Keep the function for a reader that can outlive a row. It returns true
 when the tree has taken focus, even while waiting for the row.
 
 Use `FileResult` for file suggestions in a `SearchOverlay`, `FileFilter` or
-composer. The filename comes first, the folder moves below it in a narrow
-list, and the accessible name gives the full path. Use `FileName` when the
+composer. The filename comes first, the folder gives way to it, and the
+accessible name gives the full path. Use `FileName` when the
 row already has an icon. Pass `FileFilter` an undefined `paths` while idle
 and an empty list for a completed search without matches. A failed search
 offers a retry that returns focus to the query.
@@ -1209,9 +1208,8 @@ view. A pressed rating keeps its neighbors visible too. Use
 `useMessageActionsActive()` is true.
 
 Pass the same buttons as `actions` to `SentMessage`. Compose `SentMessage.Row`,
-`SentMessage.Bubble` and `SentMessage.Body` for rich messages inside an
-inline-size container. On the row, set `editing` to give the editor the whole
-width and hide the actions. Keep
+`SentMessage.Bubble` and `SentMessage.Body` for rich messages. On the row, set
+`editing` to give the editor the whole width and hide the actions. Keep
 attachments outside the body so they stay visible. Pass the active `editor`
 to the bubble for a full-width draft. If a row can leave the render window,
 record each message's expansion in `onExpandedChange` and restore it with

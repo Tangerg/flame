@@ -13,7 +13,6 @@ import { space } from "../tokens.stylex";
 import { vocab } from "../vocabulary";
 import { Tooltip } from "../basic/tooltip";
 
-const room = "@container (min-width: 18rem)";
 const fine = "@media (hover: hover) and (pointer: fine)";
 const secondary =
   ':where(*):not(:has([aria-pressed="true"])) button:not([data-slot="message-actions"] > :first-child)';
@@ -21,20 +20,15 @@ const outdent = "calc((var(--control-height-sm) - var(--icon-sm)) / -2)";
 
 const styles = stylex.create({
   sent: {
-    display: "flex",
-    flexDirection: "column",
+    display: "grid",
+    gridTemplateAreas: '"actions message"',
+    gridTemplateColumns: `fit-content(calc(28% + ${space.s2})) fit-content(max(75%, 24rem))`,
     alignItems: "end",
-    maxInlineSize: "100%",
-    gap: space.s2,
+    justifyContent: "end",
+    inlineSize: "100%",
     isolation: "isolate",
   },
-  alongside: {
-    display: { default: "flex", [room]: "grid" },
-    gridTemplateAreas: '"actions message"',
-    gridTemplateColumns: "fit-content(28cqi) minmax(0, max-content)",
-    justifyItems: "end",
-  },
-  editing: { alignItems: "stretch", width: "100%" },
+  editing: { display: "block" },
   content: {
     gridArea: "message",
     display: "flex",
@@ -58,9 +52,9 @@ const styles = stylex.create({
   end: {
     gridArea: "actions",
     justifyContent: "flex-end",
-    maxInlineSize: "100%",
-    marginBlockEnd: { default: 0, [room]: space.s1 },
-    marginInlineEnd: { default: outdent, [room]: 0 },
+    minWidth: 0,
+    marginBlockEnd: space.s1,
+    marginInlineEnd: space.s2,
   },
 });
 
@@ -74,14 +68,13 @@ export function useMessageActionsActive() {
 export interface MessageActionsProps {
   children: ReactNode;
   pinned?: boolean;
-  align?: "start" | "end";
 }
 
-function MessageActionsRoot({
+function ActionRow({
   children,
   pinned = false,
-  align = "start",
-}: MessageActionsProps) {
+  align,
+}: MessageActionsProps & { align: "start" | "end" }) {
   const [pointed, setPointed] = useState(false);
   const [focused, setFocused] = useState(false);
   return (
@@ -101,12 +94,16 @@ function MessageActionsRoot({
         pinned
           ? [actionVisibility.told, styles.pinned, vocab.appear]
           : actionVisibility.shown,
-        align === "end" ? styles.end : styles.start,
+        styles[align],
       )}
     >
       <Active value={pinned || pointed || focused}>{children}</Active>
     </Tooltip.ButtonGroup>
   );
+}
+
+function MessageActionsRoot(props: MessageActionsProps) {
+  return <ActionRow {...props} align="start" />;
 }
 
 export interface MessageActionButtonProps extends Pick<
@@ -151,16 +148,10 @@ export function SentMessageRow({
   return (
     <div
       data-approach=""
-      {...stylex.props(
-        styles.sent,
-        !!actions && !editing && styles.alongside,
-        editing && styles.editing,
-      )}
+      {...stylex.props(styles.sent, editing && styles.editing)}
     >
       <div {...stylex.props(styles.content)}>{children}</div>
-      {actions && !editing && (
-        <MessageActions align="end">{actions}</MessageActions>
-      )}
+      {actions && !editing && <ActionRow align="end">{actions}</ActionRow>}
     </div>
   );
 }

@@ -28,7 +28,7 @@ import { useRuntime } from "@/features/connection/public/runtime";
 import { runtimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
 
 const styles = stylex.create({
-  permission: { maxWidth: "min(50cqi, 16rem)" },
+  permission: { maxWidth: "16rem" },
 });
 
 function AddToMessageMenu() {
