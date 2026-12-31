@@ -618,9 +618,11 @@ export interface FakeProvider {
   close(): Promise<void>;
 }
 
-function writeModels(response: ServerResponse) {
+function writeModels(response: ServerResponse, ids = ["e2e-model"]) {
   response.writeHead(200, { "Content-Type": "application/json" });
-  response.end(JSON.stringify({ object: "list", data: [{ id: "e2e-model", object: "model" }] }));
+  response.end(
+    JSON.stringify({ object: "list", data: ids.map((id) => ({ id, object: "model" })) }),
+  );
 }
 
 async function writeEmbeddings(request: IncomingMessage, response: ServerResponse) {
@@ -687,11 +689,11 @@ async function holdAtGate(gate: ProviderGate, body: FakeChatRequest, response: S
   return true;
 }
 
-export type ModelCatalogFault = 401 | 404 | "invalid";
+export type ModelCatalogResponse = 401 | 404 | string[];
 
 export async function startFakeProvider(
   currentGate: () => ProviderGate | undefined,
-  modelCatalogFault?: () => Promise<ModelCatalogFault | undefined>,
+  modelCatalog?: () => Promise<ModelCatalogResponse | undefined>,
 ): Promise<FakeProvider> {
   let providerCalls = 0;
   const answerChat = async (request: IncomingMessage, response: ServerResponse) => {
@@ -714,16 +716,11 @@ export async function startFakeProvider(
   const provider = createHttpServer(async (request, response) => {
     try {
       if (request.method === "GET" && request.url?.endsWith("/models")) {
-        const fault = await modelCatalogFault?.();
-        if (fault === "invalid") {
-          response.writeHead(200, { "Content-Type": "application/json" });
-          response.end(
-            JSON.stringify({ object: "list", data: [{ id: "invalid model\n", object: "model" }] }),
-          );
-        } else if (fault) {
-          writeInjectedFailure(response, fault);
+        const catalog = await modelCatalog?.();
+        if (typeof catalog === "number") {
+          writeInjectedFailure(response, catalog);
         } else {
-          writeModels(response);
+          writeModels(response, catalog);
         }
       } else if (request.method === "POST" && request.url?.endsWith("/embeddings")) {
         await writeEmbeddings(request, response);

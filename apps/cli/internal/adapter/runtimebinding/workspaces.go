@@ -37,7 +37,7 @@ func (c *Connection) Resolve(ctx context.Context, path string) (workspace.Bindin
 }
 
 func (c *Connection) ListWorkspaces(ctx context.Context) ([]protocol.Workspace, error) {
-	return catalogItems(func(q protocol.PageQuery) (*protocol.Page[protocol.Workspace], error) {
+	return c.catalogItems(func(q protocol.PageQuery) (*protocol.Page[protocol.Workspace], error) {
 		return c.client.ListWorkspaces(ctx, protocol.ListWorkspacesRequest{PageQuery: q})
 	}, func(w protocol.Workspace) string { return w.ID })
 }
@@ -71,7 +71,7 @@ func (c *Connection) ListTaskWorktrees(ctx context.Context, path string) (worksp
 		return out, nil
 	}
 	out.Source, out.Revision = source, checkout.Revision
-	tasks, err := catalogItems(func(q protocol.PageQuery) (*protocol.Page[protocol.TaskTree], error) {
+	tasks, err := c.catalogItems(func(q protocol.PageQuery) (*protocol.Page[protocol.TaskTree], error) {
 		page, err := c.client.ListTasks(ctx, protocol.ListTasksRequest{SourceID: source.ID, PageQuery: q})
 		if err != nil {
 			return nil, err
@@ -135,7 +135,7 @@ func (c *Connection) gitWorkspace(ctx context.Context, path string) (string, err
 
 func (c *Connection) changes(ctx context.Context, workspaceID string, mode protocol.ComparisonMode) (*protocol.Changes, error) {
 	var result protocol.Changes
-	files, err := catalogItems(func(q protocol.PageQuery) (*protocol.Page[protocol.FileChange], error) {
+	files, err := c.catalogItems(func(q protocol.PageQuery) (*protocol.Page[protocol.FileChange], error) {
 		page, err := c.client.ListChanges(ctx, protocol.ListChangesRequest{
 			WorkspaceID: workspaceID, Mode: mode, Revision: result.Comparison.Revision, PageQuery: q,
 		})

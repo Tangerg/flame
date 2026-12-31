@@ -31,7 +31,7 @@ import { removeFixtureDirectory } from "./fixtureDirectory";
 import {
   startFakeProvider,
   type FakeProvider,
-  type ModelCatalogFault,
+  type ModelCatalogResponse,
   type ProviderGate,
 } from "./fakeProvider";
 import {
@@ -120,12 +120,12 @@ export function useRuntimeFixture({
   packages,
   isolationUnavailable: defaultIsolationUnavailable = false,
   instructions,
-  modelCatalogFault,
+  modelCatalog,
 }: {
   packages: readonly string[] | "all";
   instructions?: string;
   isolationUnavailable?: boolean;
-  modelCatalogFault?: () => Promise<ModelCatalogFault | undefined>;
+  modelCatalog?: () => Promise<ModelCatalogResponse | undefined>;
 }) {
   const environmentRoot = inject("runtimeHttpEnvironmentRoot");
   // Each Runtime needs its own store. Suite names can exceed the Unix socket
@@ -486,7 +486,7 @@ export function useRuntimeFixture({
         `---\nname: ${managedSkillName}\ndescription: Exercise the real Runtime skill lifecycle.\n---\n\nRun the Runtime HTTP E2E suite.\n`,
       );
     }
-    provider = await startFakeProvider(() => providerGate, modelCatalogFault);
+    provider = await startFakeProvider(() => providerGate, modelCatalog);
     providerBaseUrl = provider.baseUrl;
 
     await startRunnerProcess(readyBefore);

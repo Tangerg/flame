@@ -193,6 +193,12 @@ confirms a file change.
 
 ## Installed providers
 
+`readConfiguredModelCatalog(client, signal)` collects enabled models from
+configured providers and reports discovery failures by provider. Each new
+page can contact the provider again. The client and its workbench projection
+expose `maximumPageSize` so full catalog reads can use the largest advertised
+page while still following the cursor through empty pages.
+
 `plugins.setManagement` updates the installation's startup policy.
 `bindings.roles` and `bindings.compositions` expose the saved `choice` and
 currently `resolved` source. Send exact candidates and the observed version

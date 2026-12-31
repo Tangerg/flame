@@ -7,7 +7,7 @@ import (
 )
 
 func (c *Connection) ListTools(ctx context.Context, workspaceID string) ([]protocol.Tool, error) {
-	return catalogItems(func(page protocol.PageQuery) (*protocol.Page[protocol.Tool], error) {
+	return c.catalogItems(func(page protocol.PageQuery) (*protocol.Page[protocol.Tool], error) {
 		return c.client.ListTools(ctx, protocol.ListToolsRequest{PageQuery: page, WorkspaceID: workspaceID})
 	}, func(tool protocol.Tool) string { return tool.Name })
 }

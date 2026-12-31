@@ -11,13 +11,13 @@ import (
 )
 
 func (c *Connection) Servers(ctx context.Context) ([]protocol.MCPServer, error) {
-	return catalogItems(func(page protocol.PageQuery) (*protocol.Page[protocol.MCPServer], error) {
+	return c.catalogItems(func(page protocol.PageQuery) (*protocol.Page[protocol.MCPServer], error) {
 		return c.client.ListMCPServers(ctx, protocol.ListMCPServersRequest{PageQuery: page})
 	}, func(server protocol.MCPServer) string { return server.Name })
 }
 
 func (c *Connection) Executables(ctx context.Context) ([]protocol.Executable, error) {
-	return catalogItems(func(page protocol.PageQuery) (*protocol.Page[protocol.Executable], error) {
+	return c.catalogItems(func(page protocol.PageQuery) (*protocol.Page[protocol.Executable], error) {
 		return c.client.ListExecutables(ctx, page)
 	}, func(program protocol.Executable) string { return program.ID })
 }

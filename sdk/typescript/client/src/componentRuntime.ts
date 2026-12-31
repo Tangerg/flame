@@ -92,6 +92,9 @@ function workbenchRuntime(client: FlameClient) {
     skills: client.skills,
     mcp: client.mcp,
     rules: client.rules,
+    get maximumPageSize() {
+      return client.maximumPageSize;
+    },
     providers: client.providers,
     models: client.models,
     usage: client.usage,
