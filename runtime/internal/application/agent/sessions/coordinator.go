@@ -7,6 +7,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/dependency"
+	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	"github.com/Tangerg/flame/runtime/internal/domain/project"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
@@ -35,7 +36,7 @@ type projectReader interface {
 }
 
 type modelAdmitter interface {
-	AdmitSelection(ctx context.Context, selection flamemodel.Selection) error
+	AdmitSelection(ctx context.Context, selection flamemodel.Selection, origin modelref.ChatOrigin) error
 }
 
 type planBoundaries interface {

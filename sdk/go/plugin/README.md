@@ -32,10 +32,20 @@ remain local to each binding. Use `BindMethod` when implementing a descriptor
 published by a different owner.
 
 For a shared descriptor, run `go run github.com/Tangerg/flame/sdk/go/cmd/flame-sdk contract NAME`.
-The supported names are `model-input`, `model-selection`, `research-artifact`,
+The supported names are `model-input`, `model-selection`, `model-provider`, `research-artifact`,
 `run-context` and `run-maintenance`. Consumers and providers package their own
 copy of the same public descriptor. The selected provider retains document bytes and
 checks access to the requested Project and revision.
+
+Use [modelprovider/adapter](modelprovider/adapter) to expose Scope clients.
+Pass each published profile and its chat, embedding, discovery and verification
+functions to `adapter.NewCatalog`. Publish the catalog IDs with the package
+and serve `Catalog.Unit()` from the native backend. Runtime supplies the
+connection on each request. A fixed endpoint refuses overrides, a closed
+catalog admits only its published model IDs, and an interactive-only profile
+excludes automatic work. Omitting verification reports an unsupported check
+without making a request. See [Providers](../../../plugins/providers/README.md)
+and [Coding Plan](../../../plugins/coding-plan/README.md).
 
 `plugins.contract` describes each operation's audience, callable state and
 budget. The host reserves whole contracts or individual methods during
@@ -99,6 +109,9 @@ every member of every declared contribution. Acquire resources here and
 register them with `Setup.Cleanup`. The runner can terminate the process
 as soon as the activation acknowledges shutdown, before `Serve` returns.
 If registration fails, `Cleanup` releases the resource immediately.
+When shutdown interrupts registration, a successful release reports
+cancellation. Return the error so the runner can distinguish cancellation
+from a failed release.
 
 Both `Prepare` and `Activate` must return within Runtime's
 [backend startup deadline](../../../runtime/README.md#backend-startup).

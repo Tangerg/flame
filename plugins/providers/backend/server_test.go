@@ -14,6 +14,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/plugin/backendtest"
 	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
+	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider/adapter"
 	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	"github.com/Tangerg/scope/core/chat"
@@ -24,7 +25,7 @@ import (
 // openProvider prepares the production unit in this process.
 func openProvider(t *testing.T) frame.Service {
 	t.Helper()
-	unit, err := newUnit(gateway{http: newModelHTTPClient()})
+	unit, err := declare(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -33,7 +34,7 @@ func openProvider(t *testing.T) frame.Service {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return prepared.Exports[contribution]
+	return prepared.Exports[adapter.Contribution]
 }
 
 func providerContext(t *testing.T) context.Context {

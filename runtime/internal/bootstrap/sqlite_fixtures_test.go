@@ -33,7 +33,7 @@ func simulateParkedClockCorrection(t *testing.T, home string) {
 	t.Helper()
 	execRuntimeSQL(t, home, fmt.Sprintf(`
     UPDATE runs SET updated_at = updated_at + %[1]d WHERE state = 'waiting';
-    UPDATE history_items SET occurred_at = occurred_at + %[1]d WHERE json_extract(payload, '$.status') = 'running';`, int64(24*time.Hour)))
+    UPDATE history_items SET occurred_at = occurred_at + %[1]d WHERE status = 'running';`, int64(24*time.Hour)))
 }
 
 // The effect was dispatched after admission but before the process stopped.

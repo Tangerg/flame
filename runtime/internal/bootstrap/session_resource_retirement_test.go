@@ -16,6 +16,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/application/ownership"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/infra/git"
@@ -487,7 +488,7 @@ func TestCommittedResourceRetirementCrashRecovery(t *testing.T) {
 
 type acceptedModelSelections struct{}
 
-func (acceptedModelSelections) AdmitSelection(context.Context, flamemodel.Selection) error {
+func (acceptedModelSelections) AdmitSelection(context.Context, flamemodel.Selection, modelref.ChatOrigin) error {
 	return nil
 }
 

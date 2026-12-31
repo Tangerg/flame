@@ -70,6 +70,10 @@ call has one.
   receipt left the end open, and an external MCP server after a request that was
   sent and never answered.
 
+`items.results` pages successful Tool calls by finish time and Item ID.
+A fork copies the visible Item. Only the Session with the completed invocation
+contributes a result, so a copy never counts as a second execution.
+
 A Run that ends leaves some calls without a result.
 [`UnansweredToolCall`](../internal/application/agent/runs/unanswered_tool_call.go)
 says how they ended, for the transcript and for the model.

@@ -1,9 +1,12 @@
 package runtimebinding
 
 import (
+	"bytes"
 	"context"
 	json "encoding/json/v2"
 	"errors"
+	"image"
+	"image/png"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -177,4 +180,63 @@ func TestRollbackRecoveryUsesTheOriginalReceiptAfterMoreRuns(t *testing.T) {
 		t.Fatalf("edited %d draft bytes, error %v; want shortened draft", len(ready.Draft.Text), err)
 	}
 	startRun(ready.Draft.Text)
+}
+
+func TestRollbackResendsTheRecordedAttachments(t *testing.T) {
+	configureRecordingModel(t)
+	ctx := t.Context()
+	workspace := t.TempDir()
+	connection := openIntegrationRuntime(t, workspace)
+	created, err := connection.CreateSession(ctx, workspace)
+	if err != nil {
+		t.Fatal(err)
+	}
+	run := func(input []protocol.InputBlock) {
+		t.Helper()
+		req := testStartRequest(t, connection, created.ID, "Read the attachments.")
+		req.Input = append(req.Input, input...)
+		admitted := startTestRun(t, ctx, connection, req)
+		awaitRunBoundary(t, ctx, connection, admitted)
+	}
+	stage := func(name, media string, data []byte) *protocol.Content {
+		t.Helper()
+		c, err := connection.stage(ctx, protocol.Upload{Purpose: protocol.ContentAttachment, Name: name, MediaType: media, Data: data})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return c
+	}
+	file := stage("record.bin", "application/octet-stream", []byte{0, 0xff, 1})
+	var picture bytes.Buffer
+	if err := png.Encode(&picture, image.NewRGBA(image.Rect(0, 0, 2, 2))); err != nil {
+		t.Fatal(err)
+	}
+	diagram := stage("plot.png", "image/png", picture.Bytes())
+	input := []protocol.InputBlock{
+		{Kind: protocol.InputAttachment, Ref: file.Ref, SHA256: file.SHA256},
+		{Kind: protocol.InputImage, Ref: diagram.Ref, SHA256: diagram.SHA256, Alt: "quarterly sales"},
+	}
+	run(input)
+	review, err := connection.ReviewRollback(ctx, created.Key(), "", protocol.RollbackHistory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rolled, err := connection.RollbackSession(review).Begin(ctx, connection.NewCommand())
+	if err != nil {
+		t.Fatal(err)
+	}
+	attachments, err := connection.CaptureAttachments(ctx, rolled.Opening, retry.Once)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(attachments) != len(input) {
+		t.Fatalf("recovered attachments = %+v", attachments)
+	}
+	for i, original := range input {
+		original.Ref = rolled.Opening.Attachments[i].DraftRef
+		if attachments[i] != original {
+			t.Fatalf("recovered attachment = %+v, want %+v", attachments[i], original)
+		}
+	}
+	run(attachments)
 }

@@ -40,7 +40,7 @@ func (i *InteractionExecutor) StageRoot(
 		return runs.ExecutorRef{}, err
 	}
 	if start.Options != nil && start.Options.MaxOutputTokens != nil {
-		selected, err := i.config.ChatResolver.ResolveChat(ctx, flamemodel.Interaction, start.ModelSelection)
+		selected, err := i.config.ChatResolver.ResolveChat(ctx, flamemodel.Interaction, start.ModelSelection, start.ChatOrigin)
 		if err != nil {
 			return runs.ExecutorRef{}, fmt.Errorf("execution: resolve interaction chat: %w", err)
 		}
@@ -127,7 +127,7 @@ func (i *InteractionExecutor) restoreInteraction(ctx context.Context, ref runs.E
 	// A cold resume must be able to load its provider before consuming the
 	// answer. The next request still resolves its own release and connection.
 	start := checkpoint.restoredStart(continuation)
-	if _, err := i.config.ChatResolver.ResolveChat(ctx, flamemodel.Interaction, start.ModelSelection); err != nil {
+	if _, err := i.config.ChatResolver.ResolveChat(ctx, flamemodel.Interaction, start.ModelSelection, start.ChatOrigin); err != nil {
 		return nil, restorationError(err)
 	}
 	session, err := i.assembleInteraction(ctx, ref, start, checkpoint)

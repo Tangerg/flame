@@ -1,0 +1,15 @@
+export const es: Record<string, string> = {
+  "explain": "Los mensajes interactivos cuentan para el límite de tu plan de ChatGPT.",
+  "usage": "Gestionar uso",
+  "connected": "Plan de ChatGPT activo. Selecciona un modelo de ChatGPT para empezar.",
+  "use": "Usar el plan de ChatGPT",
+  "signOut": "Cerrar sesión",
+  "local": "Abre el enlace en el equipo que ejecuta Flame y vuelve tras autorizarlo.",
+  "continue": "Continuar con ChatGPT",
+  "again": "Volver a entrar como {{label}}",
+  "add": "Añadir otra cuenta",
+  "signIn": "Iniciar sesión",
+  "revocation": "Sesión local cerrada. No se confirmó la revocación remota. Desconecta Flame en los ajustes de ChatGPT.",
+  "refresh": "Actualizar",
+  "declined": "Acceso caducado o denegado. Inténtalo de nuevo.",
+};

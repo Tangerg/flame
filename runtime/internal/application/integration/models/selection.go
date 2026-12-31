@@ -9,6 +9,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/provider"
+	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
 	"github.com/Tangerg/scope/core/chat"
@@ -67,6 +68,10 @@ func (e *SelectionError) Reason() string {
 		return "no enabled plugin serves " + name
 	case errors.Is(e.Cause, ErrEmbeddingUnsupported):
 		return name + " has no embedding models"
+	case errors.Is(e.Cause, modelref.ErrInteractiveOnly):
+		return name + " only supports interactive conversations"
+	case errors.Is(e.Cause, modelprovider.ErrUnlistedModel):
+		return e.Selection.Model() + " is not in the catalog of " + name
 	case errors.Is(e.Cause, flamemodel.ErrUnsupported):
 		return e.Selection.Model() + " does not offer the reasoning effort " + e.Selection.ReasoningEffort()
 	}
@@ -80,8 +85,13 @@ func (e *SelectionError) Reason() string {
 }
 
 // AdmitSelection refuses a chat model that no request could use now.
-func (c *Coordinator) AdmitSelection(ctx context.Context, selection flamemodel.Selection) error {
-	return c.admit(ctx, selection, func(profile modelprovider.Profile) error { return AdmitEffort(selection, profile) })
+func (c *Coordinator) AdmitSelection(ctx context.Context, selection flamemodel.Selection, origin modelref.ChatOrigin) error {
+	return c.admit(ctx, selection, func(profile modelprovider.Profile) error {
+		if err := origin.Admit(profile.InteractiveOnly); err != nil {
+			return err
+		}
+		return AdmitChat(selection, profile)
+	})
 }
 
 func (c *Coordinator) admitEmbedding(ctx context.Context, selection flamemodel.Selection) error {
@@ -110,12 +120,15 @@ func (c *Coordinator) admit(ctx context.Context, selection flamemodel.Selection,
 	return nil
 }
 
-// AdmitEffort refuses a reasoning effort that the published facts of the model
+// AdmitChat refuses unlisted models in a closed catalog and any reasoning effort that the published facts of the model
 // rule out. An endpoint can offer private models that nobody publishes facts about.
-func AdmitEffort(selection flamemodel.Selection, profile modelprovider.Profile) error {
+func AdmitChat(selection flamemodel.Selection, profile modelprovider.Profile) error {
 	effort := selection.ReasoningEffort()
-	facts, published := profile.Model(selection.Model())
-	if effort == "" || !published || facts.Reasoning.Supported && slices.Contains(facts.Reasoning.Levels, effort) {
+	facts, err := profile.ChatModel(selection.Model())
+	if err != nil {
+		return err
+	}
+	if effort == "" || facts == nil || facts.Reasoning.Supported && slices.Contains(facts.Reasoning.Levels, effort) {
 		return nil
 	}
 	return fmt.Errorf("%w: reasoning effort %q (available: %v)", flamemodel.ErrUnsupported, effort, facts.Reasoning.Levels)

@@ -80,7 +80,7 @@ export function useMemory(context: WorkbenchContext, t: Translate) {
     context,
     [contributionTopic(context)],
     async (signal) => {
-      const items = new Map<string, MemoryItem>();
+      const items: MemoryItem[] = [];
       let cursor = "";
       do {
         const page = await operations.query(
@@ -88,12 +88,10 @@ export function useMemory(context: WorkbenchContext, t: Translate) {
           { ...owner, cursor },
           signal,
         );
-        for (const item of page.rows) {
-          items.set(item.id, item);
-        }
+        items.push(...page.rows);
         cursor = page.nextCursor;
       } while (cursor);
-      return [...items.values()];
+      return items;
     },
     { subject },
   );

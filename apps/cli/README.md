@@ -329,8 +329,9 @@ shortcut cannot confirm a second action or carry it into a new control.
 Terminals sending identical bytes for repeated presses cannot distinguish
 these gestures.
 
-If `/attach <path>` fails, edit the path in place and try again. This
-also works in Agent Dashboard. The inline label shortens long paths,
+A draft can attach up to 16 local text files or images, each up to
+20 MiB. If `/attach <path>` fails, edit the path in place and try again.
+This also works in Agent Dashboard. The inline label shortens long paths,
 keeping the filename in view. In the main composer, press `Alt+X` and
 filter by any part of the name. Press `Tab` to read the full local path
 or the name of a restored file. Press `y` there to copy it or `Esc` to
@@ -872,7 +873,7 @@ A prompt keeps the model override in effect when you wrote it, even
 when you reopen the queue with a different override. Without one the
 session chooses its model when the Run starts.
 If the upload expires, review the files and edit the prompt to send them
-again. Sending from the draft reads the files again.
+again. Sending from the draft reads local files again.
 
 The terminal delivers queued replies after you close the dashboard. If you
 quit it, accepted Runs continue in Runtime and the queue stays in its
@@ -884,7 +885,10 @@ session. An answer that never left opens again in its form for you to submit.
   it. In a saved Run, press `r` for tool arguments, times, results and the run
   ID. `/rollback` lists the same prompts to go back to before one of them. You
   then choose whether to restore the conversation, the files or both. The first
-  removed prompt returns to the draft. `/rollback <run-id|all> [scope]` names
+  removed prompt returns to the draft. Runtime keeps its attachments
+  available for one hour unless the source session is deleted or replaced.
+  The CLI can resubmit those files without downloading them. They do not
+  count against the local file limit. `/rollback <run-id|all> [scope]` names
   the last Run to keep instead. If another client replaces the history, wait
   for the new conversation before browsing, forking or rolling back. A fork
   uses the workspace and project shown when you request it. Use

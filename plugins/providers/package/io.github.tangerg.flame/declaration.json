@@ -11,13 +11,13 @@
     "de": "Modellanbieter"
   },
   "localizedDescriptions": {
-    "zh": "连接模型服务，并为不同用途选择模型。",
-    "zh-TW": "連接模型服務，並為不同用途選擇模型。",
-    "ja": "モデルのサービスに接続し、用途ごとにモデルを選びます。",
-    "ko": "모델 서비스를 연결하고 용도별로 모델을 고릅니다.",
-    "es": "Conecta servicios de modelos y elige un modelo para cada fin.",
-    "fr": "Connecte les services de modèles et choisit un modèle pour chaque usage.",
-    "de": "Verbindet Modelldienste und legt für jeden Zweck ein Modell fest."
+    "zh": "通过 Scope 连接对话和嵌入模型服务。",
+    "zh-TW": "透過 Scope 連接對話和嵌入模型服務。",
+    "ja": "Scope を介してチャットと埋め込みのモデルに接続します。",
+    "ko": "Scope를 통해 채팅 및 임베딩 모델에 연결합니다.",
+    "es": "Conecta modelos de chat e incrustación mediante Scope.",
+    "fr": "Connecte les modèles de discussion et de plongement via Scope.",
+    "de": "Verbindet Chat- und Embedding-Modelle über Scope."
   },
   "backend": {
     "runtime": "native",
@@ -49,26 +49,6 @@
       "key": "AZURE_DEPLOYMENTS",
       "required": false,
       "secret": false
-    }
-  ],
-  "components": [
-    {
-      "id": "settings",
-      "title": "Model providers",
-      "localizedTitles": {
-        "zh": "模型提供方",
-        "zh-TW": "模型供應商",
-        "de": "Modellanbieter",
-        "fr": "Fournisseurs de modèles",
-        "es": "Proveedores de modelos",
-        "ja": "モデルプロバイダー",
-        "ko": "모델 제공자"
-      },
-      "scope": "client",
-      "placement": "settingsPane",
-      "settingsIntent": "model-providers",
-      "entry": "io.github.tangerg.flame/components/component.js",
-      "export": "Providers"
     }
   ],
   "contributions": [

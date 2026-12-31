@@ -7,6 +7,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/application/workspace"
+	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
@@ -128,7 +129,7 @@ func (c *Coordinator) admitModel(ctx context.Context, model flamemodel.Selection
 	if !model.Configured() {
 		return nil
 	}
-	if err := c.models.AdmitSelection(ctx, model); err != nil {
+	if err := c.models.AdmitSelection(ctx, model, modelref.DirectConversation); err != nil {
 		return fmt.Errorf("sessions: model selection is not admitted: %w", err)
 	}
 	return nil

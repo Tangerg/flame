@@ -1,0 +1,15 @@
+export const fr: Record<string, string> = {
+  "explain": "Les conversations interactives comptent dans les limites de votre forfait ChatGPT.",
+  "usage": "Gérer l’utilisation",
+  "connected": "Forfait ChatGPT actif. Sélectionnez un modèle ChatGPT pour démarrer.",
+  "use": "Utiliser le forfait ChatGPT",
+  "signOut": "Se déconnecter",
+  "local": "Ouvrez le lien sur l’ordinateur qui exécute Flame et revenez après autorisation.",
+  "continue": "Continuer avec ChatGPT",
+  "again": "Se reconnecter avec {{label}}",
+  "add": "Ajouter un autre compte",
+  "signIn": "Se connecter",
+  "revocation": "Déconnexion locale effectuée. Révocation à distance non confirmée. Déconnectez Flame dans les paramètres ChatGPT.",
+  "refresh": "Actualiser",
+  "declined": "Autorisation expirée ou refusée. Réessayez.",
+};

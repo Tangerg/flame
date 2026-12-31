@@ -217,8 +217,8 @@ func resolveAttachments(ctx context.Context, workspace string, paths []string) (
 		if _, duplicate := seen[item.Path]; duplicate {
 			continue
 		}
-		if len(out) >= authoring.MaxMessageAttachments {
-			return nil, fmt.Errorf("at most %d unique attachments are allowed", authoring.MaxMessageAttachments)
+		if len(out) >= authoring.MaxLocalAttachments {
+			return nil, fmt.Errorf("at most %d unique attachments are allowed", authoring.MaxLocalAttachments)
 		}
 		seen[item.Path] = struct{}{}
 		out = append(out, authoring.PlacedAttachment{Attachment: item, SpaceAfter: true})

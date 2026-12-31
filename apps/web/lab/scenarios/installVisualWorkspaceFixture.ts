@@ -41,7 +41,7 @@ import type {
 } from "@flame/component-sdk";
 import brandDeclaration from "../../../../plugins/brand/package/io.github.tangerg.flame/declaration.json";
 import mcpDeclaration from "../../../../plugins/mcp/package/io.github.tangerg.flame/declaration.json";
-import providersDeclaration from "../../../../plugins/providers/package/io.github.tangerg.flame/declaration.json";
+import providersDeclaration from "../../../../plugins/model-settings/package/io.github.tangerg.flame/declaration.json";
 import hooksDeclaration from "../../../../plugins/hooks/package/io.github.tangerg.flame/declaration.json";
 import toolsDeclaration from "../../../../plugins/tools/package/io.github.tangerg.flame/declaration.json";
 import notificationsDeclaration from "../../../../plugins/notifications/package/io.github.tangerg.flame/declaration.json";
@@ -233,7 +233,7 @@ const CustomThemeEditor = Object.values(
 )[0]!.CustomThemeEditor;
 const Providers = Object.values(
   import.meta.glob<{ Providers: ComponentDefinition }>(
-    "../../../../plugins/providers/package/io.github.tangerg.flame/components/component.js",
+    "../../../../plugins/model-settings/package/io.github.tangerg.flame/components/component.js",
     { eager: true },
   ),
 )[0]!.Providers;
@@ -552,13 +552,13 @@ function workspaceDataPlugin(
       const providersSources = visualComponentProps(
         runtimeClient(),
         providersLifetime,
-        "providers",
+        "model-settings",
       );
       const ProviderSettings = visualEntry(Providers, providersSources);
       const providersPane = publishedComponent(providersDeclaration, "settings");
       providersLifetime.add(
         SETTINGS_PANE,
-        installedSettingsPane("providers", providersPane, () =>
+        installedSettingsPane("model-settings", providersPane, () =>
           createElement(InstalledComponent, {
             ...providersSources,
             scope: "client",

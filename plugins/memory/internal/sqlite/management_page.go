@@ -4,10 +4,8 @@ import (
 	"context"
 	"fmt"
 	"strconv"
-	"time"
 
 	"github.com/Tangerg/flame/plugins/memory/internal/agentmemory"
-	"github.com/Tangerg/flame/sdk/go/instant"
 	"github.com/Tangerg/flame/sdk/go/pagination"
 )
 
@@ -31,20 +29,27 @@ func (a *AgentMemoryStore) ListPage(ctx context.Context, scope agentmemory.Scope
 	}
 	query := `SELECT ` + agentMemoryItemColumns + ` FROM agent_memory_items WHERE ` + visibleMemoryTarget
 	args := []any{scope.String(), project}
+	var through string
 	if len(key) > 0 {
 		anchor, err := managementAnchor(key)
 		if err != nil {
 			return empty, err
 		}
-		query += ` AND (status, pinned, updated_at, id) < (?, ?, ?, ?)`
+		through = key[4]
+		query += ` AND (status, pinned, updated_at, id) < (?, ?, ?, ?) AND updated_at <= ?`
 		args = append(args, anchor...)
 	}
 	query += ` ORDER BY ` + managementOrder + ` LIMIT ?`
 	args = append(args, limit+1)
 	var items []agentmemory.Item
 	err = a.db.RunReadSnapshot(ctx, func(ctx context.Context) error {
-		if _, err := a.countVisibleItems(ctx, scope, project); err != nil {
-			return err
+		// Unpinning or approving a fact can move it past an earlier page.
+		if len(key) == 0 {
+			_, latest, err := a.visibleItems(ctx, scope, project)
+			if err != nil {
+				return err
+			}
+			through = strconv.FormatInt(latest, 10)
 		}
 		rows, err := a.db.Executor(ctx).QueryContext(ctx, query, args...)
 		if err != nil {
@@ -64,25 +69,32 @@ func (a *AgentMemoryStore) ListPage(ctx context.Context, scope agentmemory.Scope
 		return empty, err
 	}
 	return pagination.PageOf(items, limit, managementNamespace, filters, func(item agentmemory.Item) []string {
-		return []string{item.Status().String(), strconv.FormatBool(item.Pinned()), item.UpdatedAt().UTC().Format(time.RFC3339Nano), item.ID().String()}
+		return []string{
+			item.Status().String(), strconv.FormatBool(item.Pinned()),
+			strconv.FormatInt(item.UpdatedAt().UnixNano(), 10), item.ID().String(), through,
+		}
 	})
 }
 
 func managementAnchor(key []string) ([]any, error) {
-	if len(key) != 4 || (key[0] != agentmemory.StatusActive.String() && key[0] != agentmemory.StatusPending.String()) {
+	if len(key) != 5 || (key[0] != agentmemory.StatusActive.String() && key[0] != agentmemory.StatusPending.String()) {
 		return nil, pagination.ErrInvalidCursor
 	}
 	pinned, err := strconv.ParseBool(key[1])
 	if err != nil || strconv.FormatBool(pinned) != key[1] {
 		return nil, pagination.ErrInvalidCursor
 	}
-	updated, err := time.Parse(time.RFC3339Nano, key[2])
-	if err != nil || updated.IsZero() || instant.Validate(updated) != nil {
+	updated, err := strconv.ParseInt(key[2], 10, 64)
+	if err != nil {
 		return nil, pagination.ErrInvalidCursor
 	}
 	id, err := agentmemory.ParseItemID(key[3])
 	if err != nil {
 		return nil, pagination.ErrInvalidCursor
 	}
-	return []any{key[0], boolToInt(pinned), updated.UnixNano(), id.String()}, nil
+	through, err := strconv.ParseInt(key[4], 10, 64)
+	if err != nil || through < updated {
+		return nil, pagination.ErrInvalidCursor
+	}
+	return []any{key[0], boolToInt(pinned), updated, id.String(), through}, nil
 }

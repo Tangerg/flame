@@ -1,0 +1,15 @@
+export const zhTW: Record<string, string> = {
+  "explain": "互動對話會使用你的 ChatGPT 方案，並計入用量限制。",
+  "usage": "管理用量",
+  "connected": "已啟用 ChatGPT 方案。選擇 ChatGPT 模型即可開始對話。",
+  "use": "使用 ChatGPT 方案",
+  "signOut": "登出",
+  "local": "請在執行 Flame 的電腦上開啟登入連結，授權後回到這裡。",
+  "continue": "使用 ChatGPT 繼續",
+  "again": "重新登入 {{label}}",
+  "add": "新增其他帳號",
+  "signIn": "登入",
+  "revocation": "已在本機登出，無法確認遠端撤銷。請在 ChatGPT 設定中中斷 Flame 連線。",
+  "refresh": "重新整理",
+  "declined": "登入已過期或未獲授權，請重試。",
+};

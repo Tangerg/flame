@@ -1,0 +1,51 @@
+[
+  {
+    "name": "flame.model-provider/count.v1",
+    "kind": "query",
+    "target": "installation",
+    "description": "Count the input tokens of one complete chat request, only for a provider whose profile offers token counting.",
+    "input": "schema.json#/$defs/CountV1Input",
+    "output": "schema.json#/$defs/CountV1Output"
+  },
+  {
+    "name": "flame.model-provider/embed.v1",
+    "kind": "command",
+    "target": "installation",
+    "description": "Execute one embedding exchange and preserve the complete provider response with its vector space.",
+    "input": "schema.json#/$defs/EmbedV1Input",
+    "output": "schema.json#/$defs/EmbedV1Output"
+  },
+  {
+    "name": "flame.model-provider/profiles.v1",
+    "kind": "query",
+    "target": "installation",
+    "description": "Read policies and published model facts for the requested providers hosted by this adapter.",
+    "input": "schema.json#/$defs/ProfilesV1Input",
+    "output": "schema.json#/$defs/ProfilesV1Output"
+  },
+  {
+    "name": "flame.model-provider/remote-models.v1",
+    "kind": "query",
+    "target": "installation",
+    "description": "Read model identities from the exact configured provider endpoint.",
+    "input": "schema.json#/$defs/RemoteModelsV1Input",
+    "output": "schema.json#/$defs/RemoteModelsV1Output"
+  },
+  {
+    "name": "flame.model-provider/stream.v1",
+    "kind": "command",
+    "target": "installation",
+    "description": "Answer one chat request with the provider's own deltas, and bind their complete response to the final receipt.",
+    "input": "schema.json#/$defs/StreamV1Input",
+    "output": "schema.json#/$defs/StreamV1Output",
+    "stream": "schema.json#/$defs/StreamV1Chunk"
+  },
+  {
+    "name": "flame.model-provider/verify.v1",
+    "kind": "query",
+    "target": "installation",
+    "description": "Prove the exact configured connection authenticates with its provider.",
+    "input": "schema.json#/$defs/VerifyV1Input",
+    "output": "schema.json#/$defs/VerifyV1Output"
+  }
+]

@@ -294,11 +294,9 @@ func currentSchema() []string {
 			string(runs.ToolInvocationRefused),
 		),
 		`CREATE INDEX IF NOT EXISTS idx_tool_invocations_session
-			ON tool_invocations(session_id, started_at, call_id, segment_id)`,
+			ON tool_invocations(session_id, state, item_id)`,
 		`CREATE INDEX IF NOT EXISTS idx_tool_invocations_run
 			ON tool_invocations(run_id, segment_id)`,
-		fmt.Sprintf(`CREATE INDEX IF NOT EXISTS idx_tool_invocations_open
-			ON tool_invocations(session_id) WHERE state = '%s'`, string(runs.ToolInvocationStarted)),
 		`CREATE UNIQUE INDEX IF NOT EXISTS idx_tool_invocations_result
 			ON tool_invocations(call_id) WHERE result_digest IS NOT NULL`,
 		`CREATE INDEX IF NOT EXISTS idx_tool_invocations_message
@@ -386,6 +384,9 @@ func currentSchema() []string {
 			run_id      TEXT    NOT NULL,
 			item_id     TEXT    NOT NULL UNIQUE,
 			occurred_at INTEGER NOT NULL,
+			kind        TEXT    GENERATED ALWAYS AS (json_extract(payload, '$.kind')) STORED NOT NULL,
+			status      TEXT    GENERATED ALWAYS AS (json_extract(payload, '$.status')) STORED NOT NULL,
+			tool_finished_at INTEGER GENERATED ALWAYS AS (json_extract(payload, '$.finishedAt')) VIRTUAL,
 			` + itemPayload.Definition() + `,
 			UNIQUE (item_id, session_id),
 			FOREIGN KEY (run_id, session_id) REFERENCES runs(run_id, session_id) ON DELETE CASCADE
@@ -394,10 +395,12 @@ func currentSchema() []string {
 			ON history_items(session_id, seq)`,
 		`CREATE INDEX IF NOT EXISTS idx_history_items_run
 			ON history_items(run_id, seq)`,
+		`CREATE INDEX IF NOT EXISTS idx_history_items_active
+            ON history_items(run_id, seq) WHERE ` + activeItemCandidates,
 		`CREATE INDEX IF NOT EXISTS idx_history_items_compaction
             ON history_items(session_id, seq) WHERE ` + compacted,
 		`CREATE INDEX IF NOT EXISTS idx_history_items_tool_results
-			ON history_items(` + recordedTool + `, seq) WHERE ` + completedToolResult,
+			ON history_items(` + recordedTool + `, tool_finished_at, item_id) WHERE ` + completedToolResult,
 		`CREATE INDEX IF NOT EXISTS idx_history_items_unknown_outcome
 			ON history_items(session_id, seq) WHERE ` + unknownOutcome,
 		`CREATE TABLE IF NOT EXISTS providers (
@@ -607,6 +610,9 @@ func currentSchema() []string {
 			expires_at INTEGER NOT NULL,
 			data BLOB NOT NULL
 		)`,
+		// The quota query reads sizes and expiry without visiting the blob pages.
+		`CREATE INDEX IF NOT EXISTS idx_staged_content_expiry ON staged_content(expires_at, length(data))`,
+		`CREATE INDEX IF NOT EXISTS idx_staged_content_session ON staged_content(session_id) WHERE session_id IS NOT NULL`,
 		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS idempotency_records (
 			key          TEXT PRIMARY KEY,
 			kind         TEXT NOT NULL CHECK (kind IN ('%[1]s','%[2]s','%[3]s','%[9]s','%[10]s')),

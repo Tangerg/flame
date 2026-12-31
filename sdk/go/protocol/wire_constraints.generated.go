@@ -4369,14 +4369,12 @@ func (r RuntimeLimits) validateWire(object wireObject) []FieldError {
 		positiveNumber("waitMs", r.WaitMs),
 		positiveNumber("heartbeatMs", r.HeartbeatMs),
 		positiveNumber("receiptMs", r.ReceiptMs),
-		positiveNumber("draftMs", r.DraftMs),
 		positiveNumber("stagingMs", r.StagingMs),
 		positiveNumber("maxStreams", r.MaxStreams),
 		maximumNumber("waitMs", r.WaitMs, 9223372036854),
 		maximumNumber("heartbeatMs", r.HeartbeatMs, 9223372036854),
 		maximumNumber("receiptMs", r.ReceiptMs, 9223372036854),
 		maximumNumber("stagingMs", r.StagingMs, 9223372036854),
-		maximumNumber("draftMs", r.DraftMs, 9223372036854),
 		textPattern("archiveBytes", r.ArchiveBytes, wirePattern4),
 	)
 	return violations

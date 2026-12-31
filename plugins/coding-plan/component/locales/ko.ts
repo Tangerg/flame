@@ -1,0 +1,15 @@
+export const ko: Record<string, string> = {
+  "explain": "대화에 ChatGPT 요금제가 적용되며 사용량 한도에 포함됩니다.",
+  "usage": "사용량 관리",
+  "connected": "ChatGPT 요금제를 사용 중입니다. ChatGPT 모델을 선택하여 대화를 시작하세요.",
+  "use": "ChatGPT 요금제 사용",
+  "signOut": "로그아웃",
+  "local": "Flame을 실행하는 컴퓨터에서 로그인 링크를 열고 승인 후 돌아오세요.",
+  "continue": "ChatGPT로 계속하기",
+  "again": "{{label}} 계정으로 다시 로그인",
+  "add": "다른 계정 추가",
+  "signIn": "로그인",
+  "revocation": "로컬에서 로그아웃했습니다. 원격 취소가 확인되지 않았으니 ChatGPT 설정에서 Flame 연결을 해제하세요.",
+  "refresh": "새로고침",
+  "declined": "로그인이 만료되었거나 거부되었습니다. 다시 시도하세요.",
+};

@@ -3,7 +3,6 @@ package persistence
 import (
 	"context"
 	"fmt"
-	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
@@ -51,22 +50,7 @@ func (s *RecoveryStore) ListOpenToolInvocations(ctx context.Context, id identity
 }
 
 func (s *RecoveryStore) OpenItems(ctx context.Context, sessionID identity.SessionID) ([]transcript.Item, error) {
-	return s.transcript.listMatching(ctx, activeRunItems+` AND json_extract(h.payload,'$.status')=?`, sessionID, transcript.ItemRunning)
-}
-
-func (s *RecoveryStore) LatestItemTime(ctx context.Context, id identity.SessionID) (time.Time, error) {
-	const query = `SELECT MAX(` + settledAtSQL + `) FROM history_items h WHERE ` + activeRunItems
-	db := s.transcript.db
-	return scopedValue(ctx, db.read, func(ctx context.Context) (time.Time, error) {
-		var latest *int64
-		if err := db.connection(ctx).QueryRowContext(ctx, query, id).Scan(&latest); err != nil {
-			return time.Time{}, fmt.Errorf("persistence: read latest item time: %w", err)
-		}
-		if latest == nil {
-			return time.Time{}, nil
-		}
-		return time.Unix(0, *latest).UTC(), nil
-	})
+	return s.transcript.listMatching(ctx, `h.run_id IN `+activeRunIDs+` AND `+runningItem, sessionID)
 }
 
 func (s *RecoveryStore) UnpublishedToolResults(ctx context.Context, sessionID identity.SessionID, runID identity.RunID) ([]chat.ToolResult, error) {

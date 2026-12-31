@@ -28,7 +28,6 @@ const (
 	ContentModule     ContentPurpose = "module"
 	ContentFile       ContentPurpose = "file"
 	ContentResult     ContentPurpose = "result"
-	ContentDraft      ContentPurpose = "draft"
 	ContentContract   ContentPurpose = "contract"
 )
 

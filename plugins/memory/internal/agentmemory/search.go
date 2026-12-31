@@ -13,116 +13,97 @@ const bm25Smoothing = 0.5
 
 const searchOverfetch = 3
 
-func Rank(query string, queryVector []float32, items []Item, topK int) []Item {
+// Query compares one search text with a corpus in a single embedding space.
+type Query struct {
+	Text       string
+	Vector     []float32
+	Embeddings map[string][]float32
+}
+
+func (q Query) Rank(items []Item, topK int) []Item {
 	if topK <= 0 || len(items) == 0 {
 		return nil
 	}
-	keyword := keywordRanked(query, items, topK*searchOverfetch)
-	var vector []Item
-	if len(queryVector) != 0 {
-		vector = topKByCosine(queryVector, items, topK*searchOverfetch)
+	scores := make([]float64, len(items))
+	scoreKeywords(q.Text, items, scores)
+	order := ranked(scores)
+	if norm := vectorNorm(q.Vector); norm > 0 {
+		for i := range items {
+			scores[i] = cosineSim(q.Vector, norm, q.Embeddings[items[i].Content()])
+		}
+		semantic := ranked(scores)
+		switch {
+		case len(order) == 0:
+			order = semantic
+		case len(semantic) > 0:
+			order = fuseByRank(items, order, semantic, topK*searchOverfetch)
+		}
 	}
-	return fuseByRank(keyword, vector, topK)
+	out := make([]Item, min(topK, len(order)))
+	for i := range out {
+		out[i] = items[order[i]]
+	}
+	return out
 }
 
-func keywordRanked(query string, items []Item, limit int) []Item {
+func scoreKeywords(query string, items []Item, scores []float64) {
 	terms := tokenize(query)
 	if len(terms) == 0 {
-		return nil
-	}
-	type scored struct {
-		item  Item
-		score float64
+		return
 	}
 	contents := make([]string, len(items))
-	for index, item := range items {
-		contents[index] = strings.ToLower(item.Content())
+	for i := range items {
+		contents[i] = strings.ToLower(items[i].Content())
 	}
-	weights := make([]float64, len(terms))
-	for index, term := range terms {
-		documents := 0
-		for _, content := range contents {
+	// The weight is known only after counting every document with this term.
+	hits := make([]int, 0, len(items))
+	for _, term := range terms {
+		hits = hits[:0]
+		for i, content := range contents {
 			if strings.Contains(content, term) {
-				documents++
+				hits = append(hits, i)
 			}
 		}
-		weights[index] = math.Log(1 + (float64(len(items)-documents)+bm25Smoothing)/(float64(documents)+bm25Smoothing))
-	}
-	ranked := make([]scored, 0, len(items))
-	for itemIndex, item := range items {
-		content := contents[itemIndex]
-		var score float64
-		for index, term := range terms {
-			if strings.Contains(content, term) {
-				score += weights[index]
-			}
-		}
-		if score == 0 {
+		if len(hits) == 0 {
 			continue
 		}
-		ranked = append(ranked, scored{item: item, score: score})
-	}
-	slices.SortStableFunc(ranked, func(a, b scored) int { return cmp.Compare(b.score, a.score) })
-	return capItems(ranked, limit, func(s scored) Item { return s.item })
-}
-
-func topKByCosine(query []float32, items []Item, limit int) []Item {
-	qn := vectorNorm(query)
-	if qn == 0 {
-		return nil
-	}
-	type scored struct {
-		item  Item
-		score float64
-	}
-	ranked := make([]scored, 0, len(items))
-	for _, item := range items {
-		score := cosineSim(query, qn, item.embedding)
-		if score <= 0 {
-			continue
+		weight := math.Log(1 + (float64(len(items)-len(hits))+bm25Smoothing)/(float64(len(hits))+bm25Smoothing))
+		for _, i := range hits {
+			scores[i] += weight
 		}
-		ranked = append(ranked, scored{item: item, score: score})
 	}
-	slices.SortStableFunc(ranked, func(a, b scored) int { return cmp.Compare(b.score, a.score) })
-	return capItems(ranked, limit, func(s scored) Item { return s.item })
 }
 
-func capItems[T any](ranked []T, limit int, pick func(T) Item) []Item {
-	out := make([]Item, 0, min(limit, len(ranked)))
-	for i := 0; i < len(ranked) && i < limit; i++ {
-		out = append(out, pick(ranked[i]))
+func ranked(scores []float64) []int {
+	order := make([]int, 0, len(scores))
+	for i, score := range scores {
+		if score > 0 {
+			order = append(order, i)
+		}
 	}
-	return out
+	slices.SortStableFunc(order, func(a, b int) int { return cmp.Compare(scores[b], scores[a]) })
+	return order
 }
 
-func fuseByRank(keyword, vector []Item, topK int) []Item {
+func fuseByRank(items []Item, keyword, semantic []int, limit int) []int {
 	const rrfK = 60.0
-	score := make(map[ItemID]float64)
-	item := make(map[ItemID]Item)
-	for _, list := range [][]Item{keyword, vector} {
-		for rank, it := range list {
-			score[it.ID()] += 1.0 / (rrfK + float64(rank+1))
-			item[it.ID()] = it
+	scores := make([]float64, len(items))
+	var order []int
+	for _, list := range [][]int{keyword, semantic} {
+		for rank, i := range list[:min(len(list), limit)] {
+			if scores[i] == 0 {
+				order = append(order, i)
+			}
+			scores[i] += 1.0 / (rrfK + float64(rank+1))
 		}
 	}
-	ids := make([]ItemID, 0, len(score))
-	for id := range score {
-		ids = append(ids, id)
-	}
-	slices.SortFunc(ids, func(a, b ItemID) int {
-		if d := cmp.Compare(score[b], score[a]); d != 0 {
+	slices.SortFunc(order, func(a, b int) int {
+		if d := cmp.Compare(scores[b], scores[a]); d != 0 {
 			return d
 		}
-		return cmp.Compare(a.String(), b.String())
+		return cmp.Compare(items[a].ID().String(), items[b].ID().String())
 	})
-	out := make([]Item, 0, min(topK, len(ids)))
-	for _, id := range ids {
-		if len(out) >= topK {
-			break
-		}
-		out = append(out, item[id])
-	}
-	return out
+	return order
 }
 
 func vectorNorm(v []float32) float64 {

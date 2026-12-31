@@ -12,8 +12,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-const draftLifetime = operation.StagingLifetime
-
 func (h *handler) HistoryOperation(ctx context.Context, in protocol.HistoryOperationRequest) (*protocol.Maintenance, error) {
 	id, err := sessionParameter(in.SessionID)
 	if err != nil {
@@ -95,9 +93,9 @@ func encodeRollback(ctx context.Context, content operation.ContentStore, owner s
 	if opening := result.Opening; opening != nil {
 		scope := operation.ContentScope{Principal: owner, SessionID: out.Maintenance.SessionID, HistoryID: out.Maintenance.HistoryID}
 		now := time.Now().UTC().Truncate(time.Millisecond)
-		files := stagedFiles{expires: now.Add(draftLifetime)}
+		files := stagedFiles{expires: now.Add(operation.StagingLifetime)}
 		project := itemProjection{reference: func(_ context.Context, _ protocol.SessionKey, _ string, _ int, data []byte, media, name string) (*protocol.Content, error) {
-			ref := files.add(protocol.ContentDraft, name, media, data)
+			ref := files.add(protocol.ContentAttachment, name, media, data)
 			return &ref, nil
 		}}
 		blocks, err := project.blocks(ctx, protocol.SessionKey{}, opening.ItemID.String(), opening.Body.Content)

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/modelcall"
+	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	frame "github.com/Tangerg/frame/sdk/go"
 	"github.com/Tangerg/scope/core/chat"
@@ -29,10 +30,13 @@ func NewJournaledChats(models ChatModels, journal *CallJournal) (*JournaledChats
 	return &JournaledChats{models: models, journal: journal}, nil
 }
 
-func (j *JournaledChats) ResolveChat(ctx context.Context, use flamemodel.Use, selection flamemodel.Selection) (Chat, error) {
+func (j *JournaledChats) ResolveChat(ctx context.Context, use flamemodel.Use, selection flamemodel.Selection, origin modelref.ChatOrigin) (Chat, error) {
 	resolved, err := j.models.ResolveChat(ctx, selection)
 	if err != nil {
 		return Chat{}, err
+	}
+	if err := origin.Admit(resolved.config.Provider.InteractiveOnly); err != nil {
+		return Chat{}, SelectionFailure(selection, err)
 	}
 	resolved.config.Streamer = &journaledChat{
 		journaledModel: journaledModel{journal: j.journal, use: use, selection: selection, profile: resolved.config.Provider.Profile},

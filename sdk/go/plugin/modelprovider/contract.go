@@ -59,6 +59,8 @@ var (
 )
 
 type Profile struct {
+	InteractiveOnly  bool                      `json:"interactiveOnly,omitzero"`
+	CatalogOnly      bool                      `json:"catalogOnly,omitzero"`
 	ID               string                    `json:"id"`
 	Authentication   Authentication            `json:"authentication"`
 	Endpoint         flamemodel.EndpointPolicy `json:"endpoint,omitzero"`
@@ -110,6 +112,17 @@ func (p Profile) AdmitEndpoint(baseURL string) error {
 	}
 }
 
+func (p Profile) Clone() Profile {
+	p.Models = slices.Clone(p.Models)
+	for index, model := range p.Models {
+		p.Models[index] = model.Clone()
+	}
+	if p.Embedding != nil {
+		p.Embedding = new(*p.Embedding)
+	}
+	return p
+}
+
 func (p Profile) Validate() error {
 	if _, err := flamemodel.NewProviderIdentity(p.ID); err != nil {
 		return err
@@ -119,6 +132,12 @@ func (p Profile) Validate() error {
 	}
 	if err := p.Endpoint.Validate(); err != nil {
 		return err
+	}
+	if p.EndpointRequired && p.Endpoint.FixedURL != "" {
+		return errors.New("model provider: a fixed endpoint cannot require an override")
+	}
+	if p.CatalogOnly && p.ModelSource != BundledModels {
+		return errors.New("model provider: closed catalog requires bundled models")
 	}
 	if err := p.validateDefaultModels(); err != nil {
 		return err
@@ -161,8 +180,26 @@ func (p Profile) validateCatalog() error {
 		}
 		seen[model.ID] = struct{}{}
 	}
+	if _, ok := seen[p.DefaultModel]; p.CatalogOnly && !ok {
+		return errors.New("model provider: default model is absent from the closed catalog")
+	}
 	return nil
 }
+
+// ChatModel returns the exact facts published by this provider. Compatible
+// endpoints may admit a private model without public metadata.
+func (p Profile) ChatModel(id string) (*catalog.Model, error) {
+	if entry, found := p.Model(id); found {
+		model := entry.Clone()
+		return &model, nil
+	}
+	if p.CatalogOnly {
+		return nil, fmt.Errorf("%w: %q for %q", ErrUnlistedModel, id, p.ID)
+	}
+	return nil, nil
+}
+
+var ErrUnlistedModel = fmt.Errorf("%w: model is not in the provider catalog", flamemodel.ErrUnsupported)
 
 type Connection struct {
 	Provider string `json:"provider"`
@@ -211,6 +248,19 @@ func (r EmbeddingRequest) Validate() error {
 	_, err := flamemodel.NewIdentity(r.Request.Options.Model)
 	return errors.Join(r.Connection.Validate(), err, r.Request.Validate())
 }
+
+// VerificationError describes an unsuccessful connection check. Unlike a
+// generation failure, it carries no execution or retry evidence.
+type VerificationError string
+
+const (
+	VerificationUnsupported VerificationError = "verification_unsupported"
+	CredentialRejected      VerificationError = VerificationError(InvalidCredentials)
+	NotEntitled             VerificationError = "not_entitled"
+	QuotaExhausted          VerificationError = "quota_exhausted"
+)
+
+func (e VerificationError) Error() string { return string(e) }
 
 type FailureKind string
 

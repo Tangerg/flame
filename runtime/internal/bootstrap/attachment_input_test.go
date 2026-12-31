@@ -316,7 +316,8 @@ func TestHistoryBoundariesKeepTheSelectedTurnsAndTheirAttachments(t *testing.T) 
 		t.Fatal(err)
 	}
 	if result.Draft == nil || result.Draft.RunID != second.RunID || result.Draft.OpeningItemID != second.UserItemID ||
-		len(result.Draft.Blocks) != 2 || result.Draft.Blocks[1].Content == nil || result.Draft.Blocks[1].Content.Name != "second.txt" {
+		len(result.Draft.Blocks) != 2 || result.Draft.Blocks[1].Content == nil || result.Draft.Blocks[1].Content.Name != "second.txt" ||
+		result.Draft.Blocks[1].Content.Purpose != protocol.ContentAttachment {
 		t.Fatalf("restored draft: %+v", result.Draft)
 	}
 }

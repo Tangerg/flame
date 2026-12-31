@@ -184,7 +184,6 @@ func (ContentPurpose) wireEnumValues() []string {
 		string(ContentModule),
 		string(ContentFile),
 		string(ContentResult),
-		string(ContentDraft),
 		string(ContentContract),
 	}
 }
@@ -655,6 +654,9 @@ func (ProbeState) wireEnumValues() []string {
 		string(ProbeReachable),
 		string(ProbeNotConfigured),
 		string(ProbeInvalidCredentials),
+		string(ProbeUnsupported),
+		string(ProbeNotEntitled),
+		string(ProbeQuotaExhausted),
 		string(ProbeTimedOut),
 		string(ProbeFailed),
 	}

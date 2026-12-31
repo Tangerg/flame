@@ -1,0 +1,15 @@
+export const zh: Record<string, string> = {
+  "explain": "交互对话使用你的 ChatGPT 套餐，并计入用量限制。",
+  "usage": "管理用量",
+  "connected": "已启用 ChatGPT 套餐。选择 ChatGPT 模型即可开始对话。",
+  "use": "使用 ChatGPT 套餐",
+  "signOut": "退出登录",
+  "local": "请在运行 Flame 的电脑上打开登录链接，授权后回到这里。",
+  "continue": "使用 ChatGPT 继续",
+  "again": "重新登录 {{label}}",
+  "add": "添加其他账号",
+  "signIn": "登录",
+  "revocation": "已在本地退出，未能确认远端撤销。请在 ChatGPT 设置中断开 Flame。",
+  "refresh": "刷新",
+  "declined": "登录已过期或未获授权，请重试。",
+};

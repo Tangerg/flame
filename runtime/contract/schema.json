@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Flame Runtime Protocol wire types",
-  "protocolVersion": "flame.rpc.df283ff22fd3b222c27daed5574bc94eb4aded268a9bea539e54ac32b2446c7f",
+  "protocolVersion": "flame.rpc.1cb1b493e1ead07f9b0c42eb71c335120bc9a07c9914a2b2345ad26f9e7a0131",
   "$defs": {
     "AccessMode": {
       "type": "string",
@@ -2594,7 +2594,6 @@
         "module",
         "file",
         "result",
-        "draft",
         "contract"
       ]
     },
@@ -3226,6 +3225,9 @@
           "type": "string"
         },
         "example": {
+          "type": "string"
+        },
+        "fixedUrl": {
           "type": "string"
         },
         "requiredSuffix": {
@@ -10937,6 +10939,9 @@
         "reachable",
         "notConfigured",
         "invalidCredentials",
+        "unsupported",
+        "notEntitled",
+        "quotaExhausted",
         "timedOut",
         "failed"
       ]
@@ -11106,6 +11111,9 @@
         },
         "endpointPolicy": {
           "$ref": "#/$defs/EndpointPolicy"
+        },
+        "interactiveOnly": {
+          "type": "boolean"
         },
         "source": {
           "$ref": "#/$defs/Source"
@@ -13895,11 +13903,6 @@
           "type": "integer",
           "minimum": 1
         },
-        "draftMs": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 9223372036854
-        },
         "frameBytes": {
           "type": "integer",
           "minimum": 1
@@ -13955,7 +13958,6 @@
       "required": [
         "archiveBytes",
         "batchSize",
-        "draftMs",
         "frameBytes",
         "heartbeatMs",
         "maxStreams",

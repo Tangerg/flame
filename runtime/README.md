@@ -136,6 +136,9 @@ Runtime gives it 30 seconds to start, activate and list its Tools. Callers
 share one startup attempt. If it times out, Runtime retires the instance and
 reports `failed` in `backends.list`. The next use can start it again.
 This deadline ends when the backend is ready. Calls have their own lifetimes.
+On shutdown Runtime withdraws pending starts before Frame retires the
+instances. A withdrawn start does not count as a failed backend. Runtime
+waits for startup work and process watchers before releasing the store.
 
 ## Serve the browser application
 
@@ -698,10 +701,15 @@ History changes require an idle session. Resolve any waiting request or
 cancel its Run before previewing a change. For a rollback that removes
 history, the preview's `openingItemId` identifies the first discarded
 opening, if any. Until the draft expires, the original command receipt
-recovers that same draft even after a restart. Read the operation state via
-`history.operation`. A restored input is never sent automatically. While a
-rollback is `restoring`, the session takes no other work. It always ends as
-`committed` or `failed`.
+recovers that same draft even after a restart. Its files have purpose
+`attachment`. The original caller can submit their `ref` and `sha256`
+directly as input until the draft's `expiresAt`. The draft and files
+share the staging lifetime (`limits.stagingMs`). Deleting or replacing
+the session revokes them together.
+
+Read the operation state via `history.operation`. A restored input is
+never sent automatically. While a rollback is `restoring`, the session
+takes no other work. It always ends as `committed` or `failed`.
 
 Each root Run owns its execution log. Removing a Run through rollback
 or replacement also removes that log. If recovery must abandon a Run,

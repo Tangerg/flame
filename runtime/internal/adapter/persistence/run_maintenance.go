@@ -31,7 +31,7 @@ func (r *RunStore) DueMaintenance(ctx context.Context) (run.CompletedWork, bool,
 		), EXISTS (
 		    SELECT 1 FROM history_items AS item
 		     WHERE item.session_id = root.session_id AND item.run_id = root.run_id
-		       AND json_extract(item.payload, '$.kind') = ?
+		       AND item.kind = ?
 		)
 		FROM run_maintenance AS due JOIN runs AS root USING (run_id)
 		ORDER BY due.seq LIMIT 1`,

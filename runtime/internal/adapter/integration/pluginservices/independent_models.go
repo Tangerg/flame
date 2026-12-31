@@ -23,7 +23,7 @@ type modelRole interface {
 }
 
 type chatModels interface {
-	ResolveChat(context.Context, flamemodel.Use, flamemodel.Selection) (modeladapter.Chat, error)
+	ResolveChat(context.Context, flamemodel.Use, flamemodel.Selection, modelref.ChatOrigin) (modeladapter.Chat, error)
 }
 
 // IndependentModels performs the model exchanges no conversation makes: a
@@ -94,7 +94,7 @@ func (m *IndependentModels) exchange(ctx context.Context, use flamemodel.Use, pr
 		telemetry.ProviderIDKey.String(selection.Provider()),
 		telemetry.ModelKey.String(selection.Model()),
 	)
-	selected, err := m.chats.ResolveChat(ctx, use, selection)
+	selected, err := m.chats.ResolveChat(ctx, use, selection, modelref.Automated)
 	if err != nil {
 		return nil, fmt.Errorf("%s model: %w", use, err)
 	}

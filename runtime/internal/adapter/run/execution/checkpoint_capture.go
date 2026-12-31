@@ -59,6 +59,7 @@ func (i *interactionSession) captureCheckpointPayload(
 	})
 
 	wire := interactionCheckpointPayloadWire{
+		ChatOrigin:   i.start.ChatOrigin,
 		Composition:  i.composition,
 		ToolGroups:   i.state.deployments.captureToolGroups(),
 		ToolCalls:    recoverable,

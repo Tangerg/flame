@@ -25,13 +25,13 @@ func TestListRemoteModelsBlocksCredentialRedirectAcrossOrigins(t *testing.T) {
 	}))
 	t.Cleanup(source.Close)
 
-	endpoints := gateway{http: newModelHTTPClient()}
+	endpoints, err := providers(nil)
 	connection := modelprovider.Connection{Provider: string(providerAnthropicCompatible), APIKey: "test-key", BaseURL: source.URL}
-	profile, to, err := endpoints.admit(connection, connection)
+
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := endpoints.advertisedModels(t.Context(), profile, to); !errors.Is(err, httpguard.ErrOriginNotAllowed) {
+	if _, err := endpoints.RemoteModels(t.Context(), connection); !errors.Is(err, httpguard.ErrOriginNotAllowed) {
 		t.Fatalf("ListRemoteModels error = %v, want Scope origin refusal", err)
 	}
 	if targetHit.Load() {

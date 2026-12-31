@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/plugins/memory/internal/agentmemory"
-	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 )
 
 func newMemoryItemID() agentmemory.ItemID {
@@ -104,94 +103,67 @@ func (a *AgentMemoryStore) insertItem(ctx context.Context, item agentmemory.Item
 
 const agentMemoryItemColumns = `id, scope, project, content, origin, status, pinned, session_id, day, created_at, updated_at, revision`
 
-type itemColumns struct {
-	snapshot                 agentmemory.ItemSnapshot
-	id, scope, origin, state string
-	pinned                   int
-	createdAt, updatedAt     int64
-}
-
-// The destinations follow agentMemoryItemColumns; a query may append its own columns after them.
-func (c *itemColumns) targets() []any {
-	return []any{&c.id, &c.scope, &c.snapshot.Project, &c.snapshot.Content, &c.origin, &c.state,
-		&c.pinned, &c.snapshot.SessionID, &c.snapshot.Day, &c.createdAt, &c.updatedAt, &c.snapshot.Revision}
-}
-
-func (c *itemColumns) decode() (agentmemory.ItemSnapshot, error) {
-	snapshot := c.snapshot
-	var err error
-	snapshot.ID, err = agentmemory.ParseItemID(c.id)
-	if err != nil {
-		return agentmemory.ItemSnapshot{}, fmt.Errorf("sqlite: decode agent memory item identity %q: %w", c.id, err)
-	}
-	snapshot.Scope, err = agentmemory.ParseScope(c.scope)
-	if err != nil {
-		return agentmemory.ItemSnapshot{}, fmt.Errorf("sqlite: decode agent memory item %q scope: %w", snapshot.ID, err)
-	}
-	snapshot.Origin, err = agentmemory.ParseOrigin(c.origin)
-	if err != nil {
-		return agentmemory.ItemSnapshot{}, fmt.Errorf("sqlite: decode agent memory item %q origin: %w", snapshot.ID, err)
-	}
-	snapshot.Status, err = agentmemory.ParseStatus(c.state)
-	if err != nil {
-		return agentmemory.ItemSnapshot{}, fmt.Errorf("sqlite: decode agent memory item %q status: %w", snapshot.ID, err)
-	}
-	snapshot.Pinned = c.pinned != 0
-	snapshot.CreatedAt = time.Unix(0, c.createdAt).UTC()
-	snapshot.UpdatedAt = time.Unix(0, c.updatedAt).UTC()
-	return snapshot, nil
-}
-
 func scanItem(row scanRow) (agentmemory.Item, error) {
-	var columns itemColumns
-	if err := row.Scan(columns.targets()...); err != nil {
+	var values struct {
+		item                     agentmemory.ItemSnapshot
+		id, scope, origin, state string
+		pinned                   int
+		createdAt, updatedAt     int64
+	}
+	snapshot := &values.item
+	if err := row.Scan(&values.id, &values.scope, &snapshot.Project, &snapshot.Content, &values.origin, &values.state,
+		&values.pinned, &snapshot.SessionID, &snapshot.Day, &values.createdAt, &values.updatedAt, &snapshot.Revision); err != nil {
 		return agentmemory.Item{}, fmt.Errorf("sqlite: scan agent memory item: %w", err)
 	}
-	snapshot, err := columns.decode()
+	var err error
+	snapshot.ID, err = agentmemory.ParseItemID(values.id)
 	if err != nil {
-		return agentmemory.Item{}, err
+		return agentmemory.Item{}, fmt.Errorf("sqlite: decode agent memory item identity %q: %w", values.id, err)
 	}
-	return restoreItem(snapshot)
-}
-
-func restoreItem(snapshot agentmemory.ItemSnapshot) (agentmemory.Item, error) {
-	item, err := agentmemory.RestoreItem(snapshot)
+	snapshot.Scope, err = agentmemory.ParseScope(values.scope)
+	if err != nil {
+		return agentmemory.Item{}, fmt.Errorf("sqlite: decode agent memory item %q scope: %w", values.id, err)
+	}
+	snapshot.Origin, err = agentmemory.ParseOrigin(values.origin)
+	if err != nil {
+		return agentmemory.Item{}, fmt.Errorf("sqlite: decode agent memory item %q origin: %w", values.id, err)
+	}
+	snapshot.Status, err = agentmemory.ParseStatus(values.state)
+	if err != nil {
+		return agentmemory.Item{}, fmt.Errorf("sqlite: decode agent memory item %q status: %w", values.id, err)
+	}
+	snapshot.Pinned = values.pinned != 0
+	snapshot.CreatedAt = time.Unix(0, values.createdAt).UTC()
+	snapshot.UpdatedAt = time.Unix(0, values.updatedAt).UTC()
+	item, err := agentmemory.RestoreItem(*snapshot)
 	if err != nil {
 		return agentmemory.Item{}, fmt.Errorf("sqlite: decode invalid agent memory item %q: %w", snapshot.ID, err)
 	}
 	return item, nil
 }
 
-func (a *AgentMemoryStore) SearchCorpus(ctx context.Context, project string) ([]agentmemory.Item, error) {
-	var result []agentmemory.Item
+const activeMemoryTarget = `status = 'active' AND (
+	(scope = 'project' AND project = ?) OR (scope = 'user' AND project = '')
+)`
+
+func (a *AgentMemoryStore) ActiveItems(ctx context.Context, project string, pinnedOnly bool) ([]agentmemory.Item, error) {
+	if err := agentmemory.ValidateTarget(agentmemory.ScopeProject, project); err != nil {
+		return nil, err
+	}
+	query := `SELECT ` + agentMemoryItemColumns + ` FROM agent_memory_items WHERE ` + activeMemoryTarget
+	if pinnedOnly {
+		query += ` AND pinned = 1`
+	}
+	var items []agentmemory.Item
 	err := a.db.RunReadSnapshot(ctx, func(ctx context.Context) error {
-		if _, err := memoryPartition(agentmemory.ScopeProject, project); err != nil {
-			return err
-		}
-		rows, err := a.db.Executor(ctx).QueryContext(ctx,
-			`SELECT `+agentMemoryItemColumns+`, embedding_space, embedding
-		 FROM agent_memory_items
-		 WHERE status = 'active' AND (
-		       (scope = 'project' AND project = ?) OR
-		       (scope = 'user' AND project = '')
-		 )
-		 LIMIT ?`, project, 2*agentmemory.MaxVisiblePerTarget+1)
+		rows, err := a.db.Executor(ctx).QueryContext(ctx, query+` LIMIT ?`, project, 2*agentmemory.MaxVisiblePerTarget+1)
 		if err != nil {
 			return fmt.Errorf("sqlite: list agent memory items for search: %w", err)
 		}
-		defer func() { _ = rows.Close() }()
-		var items []agentmemory.Item
+		defer rows.Close()
 		visibleByScope := make(map[agentmemory.Scope]int, 2)
 		for rows.Next() {
-			var columns itemColumns
-			if scanErr := rows.Scan(append(columns.targets(), &columns.snapshot.EmbeddingSpace, (*pluginstorage.Vector)(&columns.snapshot.Embedding))...); scanErr != nil {
-				return fmt.Errorf("sqlite: scan agent memory item: %w", scanErr)
-			}
-			snapshot, err := columns.decode()
-			if err != nil {
-				return err
-			}
-			item, err := restoreItem(snapshot)
+			item, err := scanItem(rows)
 			if err != nil {
 				return err
 			}
@@ -201,13 +173,9 @@ func (a *AgentMemoryStore) SearchCorpus(ctx context.Context, project string) ([]
 			}
 			items = append(items, item)
 		}
-		if err := rows.Err(); err != nil {
-			return fmt.Errorf("sqlite: iterate agent memory items: %w", err)
-		}
-		result = items
-		return nil
+		return rows.Err()
 	})
-	return result, err
+	return items, err
 }
 
 func (a *AgentMemoryStore) Get(ctx context.Context, id agentmemory.ItemID) (agentmemory.Item, bool, error) {
@@ -228,31 +196,20 @@ func (a *AgentMemoryStore) Get(ctx context.Context, id agentmemory.ItemID) (agen
 	return storedItem, foundItem, err
 }
 
-func (a *AgentMemoryStore) countVisibleItems(
-	ctx context.Context,
-	scope agentmemory.Scope,
-	project string,
-) (int, error) {
-	var result int
-	err := a.db.RunReadSnapshot(ctx, func(ctx context.Context) error {
-		token, err := memoryPartition(scope, project)
-		if err != nil {
-			return err
-		}
-		var count int
-		if err := a.db.Executor(ctx).QueryRowContext(ctx, `
-		SELECT count(*) FROM agent_memory_items
-		WHERE `+visibleMemoryTarget,
-			token, project).Scan(&count); err != nil {
-			return fmt.Errorf("sqlite: count visible agent memory items: %w", err)
-		}
-		if count > agentmemory.MaxVisiblePerTarget {
-			return fmt.Errorf("sqlite: agent memory target exceeds its complete-list bound of %d", agentmemory.MaxVisiblePerTarget)
-		}
-		result = count
-		return nil
-	})
-	return result, err
+func (a *AgentMemoryStore) visibleItems(ctx context.Context, scope agentmemory.Scope, project string) (count int, latest int64, err error) {
+	token, err := memoryPartition(scope, project)
+	if err != nil {
+		return 0, 0, err
+	}
+	err = a.db.Executor(ctx).QueryRowContext(ctx, `SELECT count(*), COALESCE(max(updated_at), 0)
+		FROM agent_memory_items WHERE `+visibleMemoryTarget, token, project).Scan(&count, &latest)
+	if err != nil {
+		return 0, 0, fmt.Errorf("sqlite: read visible memory bounds: %w", err)
+	}
+	if count > agentmemory.MaxVisiblePerTarget {
+		return 0, 0, fmt.Errorf("sqlite: agent memory target exceeds its complete-list bound of %d", agentmemory.MaxVisiblePerTarget)
+	}
+	return count, latest, nil
 }
 
 func memoryPartition(scope agentmemory.Scope, project string) (string, error) {

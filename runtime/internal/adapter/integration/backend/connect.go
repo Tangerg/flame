@@ -80,7 +80,7 @@ func (b *Backends) beginLocked(current *entry, graph *plugins.Graph) *attempt {
 	}
 	current.graph, current.pending, current.settled = graph, started, started.done
 	b.publishLocked()
-	b.attempts.Go(started.run)
+	b.work.Go(started.run)
 	return started
 }
 
@@ -117,10 +117,10 @@ func (a *attempt) settle() {
 	// Nothing else knows the process that an attempt without success started.
 	if err := b.vacate(a.graph.Unit()); err != nil {
 		a.err = errors.Join(a.err, err)
+	} else if errors.Is(a.err, context.Canceled) {
+		return
 	}
-	if !errors.Is(a.err, context.Canceled) {
-		slog.ErrorContext(a.ctx, "backend: could not start", telemetry.InstallationID(a.entry.id), telemetry.Error(a.err))
-	}
+	slog.ErrorContext(a.ctx, "backend: could not start", telemetry.InstallationID(a.entry.id), telemetry.Error(a.err))
 }
 
 func (a *attempt) publish(live *instance, err error) {
@@ -140,8 +140,7 @@ func (a *attempt) publish(live *instance, err error) {
 		return
 	}
 	current.live = live
-	b.watchers.Add(1)
-	go b.watch(current, live)
+	b.work.Go(func() { b.watch(current, live) })
 	b.publishLocked()
 	b.answerLocked(current, live.answers)
 	current.refused = false
@@ -256,7 +255,6 @@ func (b *Backends) awaitRetired(ctx context.Context, plan framehost.BindingPlan)
 // watch withdraws the Tools of an instance as soon as it ends. Its callers can
 // hold their Use for longer.
 func (b *Backends) watch(current *entry, live *instance) {
-	defer b.watchers.Done()
 	ctx := b.config.Lifetime.Context()
 	if waitFor(ctx, live.Withdrawn) != nil {
 		return

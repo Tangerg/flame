@@ -1,0 +1,15 @@
+export const en: Record<string, string> = {
+  "explain": "Eligible interactive messages use your ChatGPT plan and count toward its usage limits.",
+  "usage": "Manage usage",
+  "connected": "Using ChatGPT plan. Select a ChatGPT model to start a conversation.",
+  "use": "Use ChatGPT plan",
+  "signOut": "Sign out",
+  "local": "Open the sign-in link on the computer running Flame. Return here after approval.",
+  "continue": "Continue with ChatGPT",
+  "again": "Sign in again as {{label}}",
+  "add": "Add another account",
+  "signIn": "Sign in",
+  "revocation": "Signed out locally. Remote revocation was not confirmed. Disconnect Flame in ChatGPT settings.",
+  "refresh": "Refresh",
+  "declined": "Sign-in expired or was declined. Please try again.",
+};

@@ -74,7 +74,6 @@ export const VISUAL_CAPABILITIES: ServerCapabilities = {
     batchSize: 64,
     maxStreams: 128,
     heartbeatMs: 15000,
-    draftMs: 3600000,
     waitMs: 30000,
     requestBytes: 4194304,
     archiveBytes: "67108864",

@@ -11,6 +11,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/ownership"
 	"github.com/Tangerg/flame/runtime/internal/completion"
 	"github.com/Tangerg/flame/runtime/internal/dependency"
+	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/keylock"
@@ -90,8 +91,8 @@ func NewOpenings(deps OpeningDependencies) (*Openings, error) {
 	}, nil
 }
 
-func (o *Openings) AdmitSelection(ctx context.Context, selection flamemodel.Selection) error {
-	if err := o.models.AdmitSelection(ctx, selection); err != nil {
+func (o *Openings) AdmitSelection(ctx context.Context, selection flamemodel.Selection, origin modelref.ChatOrigin) error {
+	if err := o.models.AdmitSelection(ctx, selection, origin); err != nil {
 		return fmt.Errorf("runs: admit model selection: %w", err)
 	}
 	return nil
@@ -230,7 +231,7 @@ func (o *Openings) startRoot(ctx context.Context, cmd StartCommand) (result Star
 		return StartResult{}, err
 	}
 	if selected != draft.ModelSelection {
-		if err := o.AdmitSelection(ctx, selected); err != nil {
+		if err := o.AdmitSelection(ctx, selected, draft.ChatOrigin); err != nil {
 			return StartResult{}, err
 		}
 		draft.ModelSelection = selected
@@ -343,6 +344,7 @@ func (o *Openings) prepareRootStart(
 		cmd.MaxModelCalls = cmd.backgroundLimit
 	}
 	draft := RootExecutionStart{
+		ChatOrigin:               cmd.chatOrigin(),
 		ModelSelection:           effectiveSelection,
 		Options:                  cmd.Options,
 		InterruptTypes:           cmd.Capabilities.InterruptTypes,
@@ -386,7 +388,7 @@ func (o *Openings) resolveSessionSelection(
 	if err := effective.ValidateExact(); err != nil {
 		return session.Session{}, flamemodel.Selection{}, fmt.Errorf("runs: effective model selection: %w", err)
 	}
-	if err := o.AdmitSelection(ctx, effective); err != nil {
+	if err := o.AdmitSelection(ctx, effective, cmd.chatOrigin()); err != nil {
 		return session.Session{}, flamemodel.Selection{}, err
 	}
 	return sess, effective, nil

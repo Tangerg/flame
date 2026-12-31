@@ -9,8 +9,8 @@ import (
 )
 
 const (
-	MaxMessageAttachments = 16
-	MaxMessageTextBytes   = 4 << 20
+	MaxLocalAttachments = 16
+	MaxMessageTextBytes = 4 << 20
 )
 
 // PlacedAttachment records a file occurrence at a byte boundary in the
@@ -44,12 +44,9 @@ func (m Message) ValidateDraft() error {
 	if m.IsEmpty() {
 		return errors.New("message is empty")
 	}
-	if len(m.Attachments) > MaxMessageAttachments {
-		return fmt.Errorf("message has %d attachments; limit is %d", len(m.Attachments), MaxMessageAttachments)
-	}
 	ids := make(map[string]struct{}, len(m.Attachments))
 	paths := make(map[string]struct{}, len(m.Attachments))
-	last := 0
+	last, local := 0, 0
 	for i, attachment := range m.Attachments {
 		if attachment.Offset < last || attachment.Offset > len(m.Text) || attachment.Offset < len(m.Text) && !utf8.RuneStart(m.Text[attachment.Offset]) {
 			return fmt.Errorf("message attachment %d: invalid text position", i+1)
@@ -60,6 +57,12 @@ func (m Message) ValidateDraft() error {
 		}
 		if (strings.TrimSpace(attachment.Path) == "") == (attachment.DraftRef == "") || (attachment.DraftRef == "") != (attachment.Digest == "") {
 			return fmt.Errorf("message attachment %d: expected one file or restored draft reference", i+1)
+		}
+		if attachment.DraftRef == "" {
+			local++
+			if local > MaxLocalAttachments {
+				return fmt.Errorf("a message can attach at most %d local files", MaxLocalAttachments)
+			}
 		}
 		if _, duplicate := paths[attachment.SourceKey()]; duplicate {
 			return &AlreadyAttached{Name: attachment.Name}

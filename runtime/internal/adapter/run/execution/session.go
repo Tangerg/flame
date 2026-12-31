@@ -43,7 +43,7 @@ type interactionSession struct {
 }
 
 func (i *interactionSession) resolveChat(ctx context.Context) (modeladapter.Chat, error) {
-	return i.chatResolver.ResolveChat(ctx, flamemodel.Interaction, i.start.ModelSelection)
+	return i.chatResolver.ResolveChat(ctx, flamemodel.Interaction, i.start.ModelSelection, i.start.ChatOrigin)
 }
 
 // mu guards every field. The process and the deployments are set once, before the

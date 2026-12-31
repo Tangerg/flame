@@ -1310,7 +1310,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     state: ref(() => CHECKS.DecisionState),
     value: ref(() => CHECKS.Content),
   }, ["receipt", "state", "value"]),
-  ContentPurpose: enumOf(["attachment", "restore", "package", "archive", "trajectory", "module", "file", "result", "draft", "contract"]),
+  ContentPurpose: enumOf(["attachment", "restore", "package", "archive", "trajectory", "module", "file", "result", "contract"]),
   ContractDoc: object({
     content: ref(() => CHECKS.Content),
     signatures: array(ref(() => CHECKS.Signature)),
@@ -1455,6 +1455,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   EndpointPolicy: object({
     appendsPath: text(),
     example: text(),
+    fixedUrl: text(),
     requiredSuffix: text(),
   }, ["example"]),
   Executable: object({
@@ -3768,7 +3769,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   Probe: object({
     state: ref(() => CHECKS.ProbeState),
   }, ["state"]),
-  ProbeState: enumOf(["reachable", "notConfigured", "invalidCredentials", "timedOut", "failed"]),
+  ProbeState: enumOf(["reachable", "notConfigured", "invalidCredentials", "unsupported", "notEntitled", "quotaExhausted", "timedOut", "failed"]),
   Project: object({
     archived: flag(),
     createdAt: text(),
@@ -3806,6 +3807,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     embeddingCapable: flag(),
     endpoint: ref(() => CHECKS.ProviderEndpoint),
     endpointPolicy: ref(() => CHECKS.EndpointPolicy),
+    interactiveOnly: flag(),
     source: ref(() => CHECKS.Source),
   }, ["credentialRequired", "embeddingCapable", "endpoint", "source"]),
   Publication: allOf([
@@ -4603,7 +4605,6 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   RuntimeLimits: object({
     archiveBytes: allOf([text(), pattern("^(0|[1-9][0-9]*)$")]),
     batchSize: allOf([integer(), minimum("1")]),
-    draftMs: allOf([integer(), minimum("1"), maximum("9223372036854")]),
     frameBytes: allOf([integer(), minimum("1")]),
     heartbeatMs: allOf([integer(), minimum("1"), maximum("9223372036854")]),
     maxStreams: allOf([integer(), minimum("1")]),
@@ -4615,7 +4616,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     uploadBytes: record(text()),
     waitMs: allOf([integer(), minimum("1"), maximum("9223372036854")]),
     windowBytes: allOf([integer(), minimum("1")]),
-  }, ["archiveBytes", "batchSize", "draftMs", "frameBytes", "heartbeatMs", "maxStreams", "pageSize", "receiptMs", "requestBytes", "responseBytes", "stagingMs", "uploadBytes", "waitMs", "windowBytes"]),
+  }, ["archiveBytes", "batchSize", "frameBytes", "heartbeatMs", "maxStreams", "pageSize", "receiptMs", "requestBytes", "responseBytes", "stagingMs", "uploadBytes", "waitMs", "windowBytes"]),
   ScriptCall: object({
     arguments: record(anything()),
     error: text(),

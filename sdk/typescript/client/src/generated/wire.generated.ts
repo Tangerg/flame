@@ -9,7 +9,7 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "flame.rpc.df283ff22fd3b222c27daed5574bc94eb4aded268a9bea539e54ac32b2446c7f";
+export const PROTOCOL_VERSION = "flame.rpc.1cb1b493e1ead07f9b0c42eb71c335120bc9a07c9914a2b2345ad26f9e7a0131";
 
 // The maximum length of one opaque pagination cursor on the public wire.
 export const MAXIMUM_PAGINATION_CURSOR_CHARACTERS = 65536;
@@ -841,7 +841,7 @@ export interface ContentDecision {
   value: Content;
 }
 
-export type ContentPurpose = "attachment" | "restore" | "package" | "archive" | "trajectory" | "module" | "file" | "result" | "draft" | "contract";
+export type ContentPurpose = "attachment" | "restore" | "package" | "archive" | "trajectory" | "module" | "file" | "result" | "contract";
 
 export interface ContractDoc {
   content?: Content;
@@ -985,6 +985,7 @@ export interface EffectiveMode {
 export interface EndpointPolicy {
   appendsPath?: string;
   example: string;
+  fixedUrl?: string;
   requiredSuffix?: string;
 }
 
@@ -2309,7 +2310,7 @@ export interface Probe {
   state: ProbeState;
 }
 
-export type ProbeState = "reachable" | "notConfigured" | "invalidCredentials" | "timedOut" | "failed";
+export type ProbeState = "reachable" | "notConfigured" | "invalidCredentials" | "unsupported" | "notEntitled" | "quotaExhausted" | "timedOut" | "failed";
 
 export interface Project {
   archived: boolean;
@@ -2354,6 +2355,7 @@ export interface ProviderProfile {
   embeddingCapable: boolean;
   endpoint: ProviderEndpoint;
   endpointPolicy?: EndpointPolicy;
+  interactiveOnly?: boolean;
   source: Source;
 }
 
@@ -2823,7 +2825,6 @@ export interface RuntimeInfo {
 export interface RuntimeLimits {
   archiveBytes: string;
   batchSize: number;
-  draftMs: number;
   frameBytes: number;
   heartbeatMs: number;
   maxStreams: number;
@@ -3593,7 +3594,7 @@ export const WIRE_ENUMS = {
   ComponentPlacement: ["workspaceChangesAction", "sharedClientEffect", "sessionSummary", "export", "workspaceView", "projectView", "settingsPane", "customThemeEditor", "clientEffect", "messageAction", "composerStatus", "goalEditor", "transcriptRail", "transcriptSearch", "sessionAction", "fileRenderer", "toolResultRenderer", "assistantBlockRenderer"],
   ComponentResource: ["files", "changes", "repositories", "tasks", "taskSessions"],
   ComponentScope: ["installation", "workspace", "session", "client", "file", "toolResult"],
-  ContentPurpose: ["attachment", "restore", "package", "archive", "trajectory", "module", "file", "result", "draft", "contract"],
+  ContentPurpose: ["attachment", "restore", "package", "archive", "trajectory", "module", "file", "result", "contract"],
   DecisionState: ["done", "pending", "failed", "unconfirmed", "retired"],
   DeliveryOrigin: ["opening", "response", "steer"],
   DependencyState: ["satisfied", "optionalEmpty", "missing"],
@@ -3654,7 +3655,7 @@ export const WIRE_ENUMS = {
   PointOrdering: ["canonicalKeys", "explicitList"],
   PreviewChannel: ["text", "output"],
   PreviewEndReason: ["settled", "discarded"],
-  ProbeState: ["reachable", "notConfigured", "invalidCredentials", "timedOut", "failed"],
+  ProbeState: ["reachable", "notConfigured", "invalidCredentials", "unsupported", "notEntitled", "quotaExhausted", "timedOut", "failed"],
   ProposalStatus: ["open", "approved", "rejected"],
   ProviderConnectionSource: ["saved", "managed", "launch"],
   ProviderEndpoint: ["fixed", "configurable", "required"],

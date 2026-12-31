@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"maps"
 	"slices"
 	"strings"
 
@@ -12,20 +13,20 @@ import (
 )
 
 type ReadStore interface {
-	SearchCorpus(ctx context.Context, project string) ([]agentmemory.Item, error)
-	SetEmbeddings(ctx context.Context, updates []agentmemory.EmbeddingUpdate) error
+	ActiveItems(ctx context.Context, project string, pinnedOnly bool) ([]agentmemory.Item, error)
+	Embeddings(ctx context.Context, project, space string) (map[string][]float32, error)
+	SetEmbeddings(ctx context.Context, items []agentmemory.Item, space string, updates map[string][]float32) error
 }
 
-// Embeddings are vectors of one space. Vectors of different spaces cannot be
-// compared.
 type Embeddings struct {
 	Space   string
 	Vectors [][]float32
 }
 
+// Embed returns one vector for each text, in order, from a single model.
 type Embed func(context.Context, []string) (Embeddings, error)
 
-// ErrNoEmbeddings says that the user has chosen no model for embeddings.
+// ErrNoEmbeddings means the user has no embedding model configured.
 var ErrNoEmbeddings = errors.New("memory: no embedding model is chosen")
 
 type ReadModel struct {
@@ -43,142 +44,85 @@ func NewReadModel(store ReadStore, embed Embed) (*ReadModel, error) {
 const recallTopK = 5
 
 func (r *ReadModel) ContextItems(ctx context.Context, project, query string) (pinned, recalled []agentmemory.Item, err error) {
-	items, err := r.store.SearchCorpus(ctx, project)
+	items, err := r.store.ActiveItems(ctx, project, query == "")
 	if err != nil {
 		return nil, nil, err
 	}
-	var recallCorpus []agentmemory.Item
+	others := items[:0]
 	for _, item := range items {
 		if item.Pinned() {
 			pinned = append(pinned, item)
 		} else {
-			recallCorpus = append(recallCorpus, item)
+			others = append(others, item)
 		}
 	}
 	// The prefix stays stable when a note's edit time changes.
 	slices.SortFunc(pinned, func(a, b agentmemory.Item) int { return strings.Compare(a.ID().String(), b.ID().String()) })
-	if query != "" {
-		recalled = r.rank(ctx, query, recallCorpus, recallTopK)
-	}
-	return pinned, recalled, nil
+	recalled, err = r.rank(ctx, project, query, others, recallTopK)
+	return pinned, recalled, err
 }
 
 func (r *ReadModel) Search(ctx context.Context, project, query string, topK int) ([]agentmemory.Item, error) {
-	if topK <= 0 {
+	items, err := r.store.ActiveItems(ctx, project, false)
+	if err != nil {
+		return nil, err
+	}
+	return r.rank(ctx, project, query, items, topK)
+}
+
+func (r *ReadModel) rank(ctx context.Context, project, text string, items []agentmemory.Item, topK int) ([]agentmemory.Item, error) {
+	if len(items) == 0 {
 		return nil, nil
 	}
-	if err := agentmemory.ValidateTarget(agentmemory.ScopeProject, project); err != nil {
-		return nil, err
+	query := agentmemory.Query{Text: text}
+	embedded, err := r.embed(ctx, []string{text})
+	if err != nil {
+		if !errors.Is(err, ErrNoEmbeddings) {
+			warnSemanticDegraded(ctx, "embed search query", err)
+		}
+		return query.Rank(items, topK), nil
 	}
-	items, err := r.store.SearchCorpus(ctx, project)
+	query.Vector = embedded.Vectors[0]
+	query.Embeddings, err = r.store.Embeddings(ctx, project, embedded.Space)
 	if err != nil {
 		return nil, err
 	}
-	return r.rank(ctx, query, items, topK), nil
+	r.fillMissing(ctx, embedded.Space, query, items)
+	return query.Rank(items, topK), nil
 }
 
-func (r *ReadModel) rank(ctx context.Context, query string, items []agentmemory.Item, topK int) []agentmemory.Item {
-	if len(items) == 0 {
-		return nil
-	}
-	semantic, ok := r.embedQuery(ctx, query)
-	if !ok {
-		return agentmemory.Rank(query, nil, items, topK)
-	}
-	r.refreshEmbeddings(ctx, semantic, items)
-	return agentmemory.Rank(query, semantic.vector, items, topK)
-}
-
-type semanticQuery struct {
-	space  string
-	vector []float32
-}
-
-func (r *ReadModel) embedQuery(ctx context.Context, query string) (semanticQuery, bool) {
-	embedded, err := r.embed(ctx, []string{query})
-	if errors.Is(err, ErrNoEmbeddings) {
-		return semanticQuery{}, false
-	}
-	if err != nil {
-		warnSemanticDegraded(ctx, "embed search query", err)
-		return semanticQuery{}, false
-	}
-	if len(embedded.Vectors) != 1 || !usableVector(embedded.Vectors[0], 0) {
-		return semanticQuery{}, false
-	}
-	return semanticQuery{space: embedded.Space, vector: embedded.Vectors[0]}, true
-}
-
-func (r *ReadModel) refreshEmbeddings(ctx context.Context, semantic semanticQuery, items []agentmemory.Item) {
-	stale := make([]int, 0, len(items))
-	texts := make([]string, 0, len(items))
-	for index := range items {
-		space, vector, cached := items[index].Embedding()
-		if cached && space == semantic.space && usableVector(vector, len(semantic.vector)) {
+func (r *ReadModel) fillMissing(ctx context.Context, space string, query agentmemory.Query, items []agentmemory.Item) {
+	// Preserve request order and embed shared user and project text once.
+	updates := make(map[string][]float32)
+	var missing []string
+	for _, item := range items {
+		text := item.Content()
+		if _, queued := updates[text]; queued || len(query.Embeddings[text]) == len(query.Vector) {
 			continue
 		}
-		items[index] = items[index].WithoutEmbedding()
-		stale = append(stale, index)
-		texts = append(texts, items[index].Content())
+		updates[text] = nil
+		missing = append(missing, text)
 	}
-	if len(stale) == 0 {
+	if len(missing) == 0 {
 		return
 	}
-	embedded, err := r.embed(ctx, texts)
-	if err == nil && embedded.Space != semantic.space {
+	embedded, err := r.embed(ctx, missing)
+	if err == nil && (embedded.Space != space || len(embedded.Vectors[0]) != len(query.Vector)) {
 		err = errors.New("the embedding model changed during the search")
 	}
 	if err != nil {
 		warnSemanticDegraded(ctx, "embed search corpus", err)
 		return
 	}
-	if len(embedded.Vectors) != len(stale) {
-		return
+	for i, text := range missing {
+		updates[text] = embedded.Vectors[i]
 	}
-	updates, ok := buildEmbeddingUpdates(items, stale, semantic, embedded.Vectors)
-	if !ok {
-		return
-	}
-	for offset, index := range stale {
-		cached, err := items[index].WithEmbedding(updates[offset])
-		if err != nil {
-			return
-		}
-		items[index] = cached
-	}
-	if err := r.store.SetEmbeddings(ctx, updates); err != nil {
+	maps.Copy(query.Embeddings, updates)
+	if err := r.store.SetEmbeddings(ctx, items, space, updates); err != nil {
 		warnSemanticDegraded(ctx, "cache corpus embeddings", err)
 	}
 }
 
-// Semantic ranking only enhances lexical search, so its failures are reported and never fail a search.
 func warnSemanticDegraded(ctx context.Context, stage string, err error) {
 	slog.WarnContext(ctx, "memory: semantic search degraded", "stage", stage, "error", err)
-}
-
-func buildEmbeddingUpdates(
-	items []agentmemory.Item,
-	stale []int,
-	semantic semanticQuery,
-	vectors [][]float32,
-) ([]agentmemory.EmbeddingUpdate, bool) {
-	updates := make([]agentmemory.EmbeddingUpdate, 0, len(stale))
-	for offset, index := range stale {
-		if !usableVector(vectors[offset], len(semantic.vector)) {
-			return nil, false
-		}
-		update, err := agentmemory.NewEmbeddingUpdate(items[index], semantic.space, vectors[offset])
-		if err != nil {
-			return nil, false
-		}
-		updates = append(updates, update)
-	}
-	return updates, true
-}
-
-func usableVector(vector []float32, dimension int) bool {
-	if len(vector) == 0 || dimension > 0 && len(vector) != dimension {
-		return false
-	}
-	return agentmemory.ValidateEmbeddingVector(vector) == nil
 }

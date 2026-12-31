@@ -68,18 +68,21 @@ func openingDraft(draft protocol.RestoredDraft) (authoring.Message, error) {
 			message.Text += part.Label + " " + part.URL
 		case protocol.BlockImage, protocol.BlockAttachment:
 			c := part.Content
-			if c == nil || c.Purpose != protocol.ContentDraft {
-				return authoring.Message{}, runtimeContractViolation("rollback attachment has no draft authority")
+			if c == nil || c.Purpose != protocol.ContentAttachment {
+				return authoring.Message{}, runtimeContractViolation("rollback attachment cannot be used as input")
 			}
 			size, err := strconv.ParseInt(c.Bytes, 10, 64)
 			if err != nil {
 				return authoring.Message{}, runtimeContractViolation("rollback attachment has no size: %v", err)
 			}
-			kind := protocol.InputAttachment
-			if part.Kind == protocol.BlockImage {
-				kind = protocol.InputImage
+			file := authoring.Attachment{
+				ID: draft.ID + "." + c.Ref, Kind: protocol.InputAttachment,
+				Name: cmp.Or(c.Name, part.Label, "attachment"), MIMEType: c.MediaType, Size: size,
+				DraftRef: c.Ref, Digest: c.SHA256,
 			}
-			file := authoring.Attachment{ID: draft.ID + "." + c.Ref, Kind: kind, Name: cmp.Or(c.Name, part.Label, "attachment"), MIMEType: c.MediaType, Size: size, DraftRef: c.Ref, Digest: c.SHA256}
+			if part.Kind == protocol.BlockImage {
+				file.Kind, file.Alt = protocol.InputImage, part.Label
+			}
 			message.Attachments = append(message.Attachments, authoring.PlacedAttachment{Attachment: file, Offset: len(message.Text)})
 		default:
 			return authoring.Message{}, runtimeContractViolation("unsupported opening draft block %q", part.Kind)

@@ -1,0 +1,130 @@
+{
+  "composition": "collection",
+  "methods": [
+    {
+      "description": "List local ChatGPT registrations and the current session reference.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "kind": "query",
+      "name": "flame.coding-plan/accounts.v1",
+      "output": {
+        "$defs": {
+          "Registration": {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "label"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "active": {
+            "type": "string"
+          },
+          "pending": {
+            "type": "boolean"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "registrations": {
+            "items": {
+              "$ref": "#/$defs/Registration"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "registrations",
+          "active",
+          "reference",
+          "pending"
+        ],
+        "type": "object"
+      },
+      "target": "installation"
+    },
+    {
+      "description": "Prepare a one-time browser sign-in for a new or saved ChatGPT account.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "registration": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "registration"
+        ],
+        "type": "object"
+      },
+      "kind": "query",
+      "name": "flame.coding-plan/authorize.v1",
+      "output": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "type": "object"
+      },
+      "target": "installation"
+    },
+    {
+      "description": "End the selected session locally and report whether remote revocation was confirmed.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "reference": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "reference"
+        ],
+        "type": "object"
+      },
+      "kind": "command",
+      "name": "flame.coding-plan/sign-out.v1",
+      "output": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "revoked": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "revoked"
+        ],
+        "type": "object"
+      },
+      "target": "installation"
+    }
+  ],
+  "protocol": "io.github.tangerg.flame/plugin/2",
+  "reference": "flame.coding-plan.account.v1",
+  "scope": "installation"
+}

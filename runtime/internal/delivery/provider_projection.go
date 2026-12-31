@@ -15,10 +15,14 @@ func presentProvider(info models.ProviderSummary) protocol.Provider {
 	if profile := info.Profile; profile != nil {
 		out.Profile = &protocol.ProviderProfile{
 			Source: presentBindingSource(profile.Implementation.Source), Endpoint: protocol.EndpointFixed,
+			InteractiveOnly:    profile.InteractiveOnly,
 			CredentialRequired: profile.Authentication == modelprovider.KeyRequired, EmbeddingCapable: profile.Embedding != nil,
 		}
 		if profile.Embedding != nil && profile.Embedding.DefaultModel != "" {
 			out.Profile.DefaultEmbeddingModel = new(profile.Embedding.DefaultModel)
+		}
+		if profile.Endpoint.FixedURL != "" {
+			out.Profile.EndpointPolicy = new(profile.Endpoint)
 		}
 		if profile.Endpoint.Example != "" {
 			out.Profile.EndpointPolicy = new(profile.Endpoint)

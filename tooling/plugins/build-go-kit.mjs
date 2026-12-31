@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { devNull, tmpdir } from "node:os";
 import { join, posix } from "node:path";
 import { localGoEnvironment, proxyEnvironment } from "../go-modules.mjs";
 
@@ -123,7 +123,7 @@ export async function prepareGoKit({
     GOSUMDB: "off",
     GOFLAGS: "-mod=vendor",
   };
-  for (const command of ["generate", "test", "build"]) {
-    run([command, "./..."], vendorEnv);
-  }
+  run(["generate", "./..."], vendorEnv);
+  run(["test", "./..."], vendorEnv);
+  run(["build", "-o", devNull, "./..."], vendorEnv);
 }

@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "AccountsV1Input": {
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object"
+    },
+    "AccountsV1Output": {
+      "additionalProperties": false,
+      "properties": {
+        "active": {
+          "type": "string"
+        },
+        "pending": {
+          "type": "boolean"
+        },
+        "reference": {
+          "type": "string"
+        },
+        "registrations": {
+          "items": {
+            "$ref": "#/$defs/Registration"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "registrations",
+        "active",
+        "reference",
+        "pending"
+      ],
+      "type": "object"
+    },
+    "AuthorizeV1Input": {
+      "additionalProperties": false,
+      "properties": {
+        "registration": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "registration"
+      ],
+      "type": "object"
+    },
+    "AuthorizeV1Output": {
+      "additionalProperties": false,
+      "properties": {
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "url"
+      ],
+      "type": "object"
+    },
+    "Registration": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "label"
+      ],
+      "type": "object"
+    },
+    "SignOutV1Input": {
+      "additionalProperties": false,
+      "properties": {
+        "reference": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "reference"
+      ],
+      "type": "object"
+    },
+    "SignOutV1Output": {
+      "additionalProperties": false,
+      "properties": {
+        "revoked": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "revoked"
+      ],
+      "type": "object"
+    }
+  }
+}

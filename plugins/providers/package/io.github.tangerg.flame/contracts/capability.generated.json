@@ -1357,6 +1357,9 @@
               "example": {
                 "type": "string"
               },
+              "fixedUrl": {
+                "type": "string"
+              },
               "requiredSuffix": {
                 "type": "string"
               }
@@ -1441,6 +1444,9 @@
                 ],
                 "type": "string"
               },
+              "catalogOnly": {
+                "type": "boolean"
+              },
               "defaultModel": {
                 "type": "string"
               },
@@ -1455,6 +1461,9 @@
               },
               "id": {
                 "type": "string"
+              },
+              "interactiveOnly": {
+                "type": "boolean"
               },
               "modelSource": {
                 "enum": [

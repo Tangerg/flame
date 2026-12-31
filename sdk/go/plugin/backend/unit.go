@@ -43,12 +43,20 @@ type Setup struct {
 }
 
 // Cleanup releases a resource before the activation acknowledges shutdown.
-// If registration fails, it releases the resource immediately.
+// If registration fails, it releases the resource immediately. A clean
+// release during shutdown reports cancellation to the runner.
 func (s Setup) Cleanup(name string, release func() error) error {
-	if _, err := s.Lifetime.Cleanup(name, release); err != nil {
-		return errors.Join(err, release())
+	_, err := s.Lifetime.Cleanup(name, release)
+	if err == nil {
+		return nil
 	}
-	return nil
+	if releaseErr := release(); releaseErr != nil {
+		return errors.Join(err, releaseErr)
+	}
+	if errors.Is(err, frame.ErrClosed) {
+		return errors.Join(err, context.Canceled)
+	}
+	return err
 }
 
 func (s Setup) Source(contribution string, contract *plugincontract.Capability) protocol.Source {
