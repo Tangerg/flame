@@ -246,8 +246,7 @@ func (g *GoalStore) usage(ctx context.Context, sessionID identity.SessionID, inc
 	if err != nil {
 		return goal.Usage{}, fmt.Errorf("persistence: read goal usage: %w", err)
 	}
-	usage, err := calls.usage()
-	used.Summary = usage.Summary
+	used.Summary, err = calls.summary()
 	return used, err
 }
 

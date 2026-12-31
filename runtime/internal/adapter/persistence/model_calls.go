@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"slices"
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
@@ -154,118 +153,55 @@ func (db *database) abandonModelCalls(ctx context.Context, at time.Time, reason,
 	return nil
 }
 
-const callResultColumns = `m.state, m.served_model, m.input_tokens, m.output_tokens, m.reasoning_tokens, m.cache_read_tokens, m.cache_write_tokens, m.cost_nano_usd`
-
-type callResultRow struct {
-	state, servedModel string
-	input, output      *int64
-	usage              chat.Usage
-	costNanoUSD        *int64
-}
-
-func (r *callResultRow) columns() []any {
-	return []any{&r.state, &r.servedModel, &r.input, &r.output, &r.usage.ReasoningTokens, &r.usage.CacheReadInputTokens, &r.usage.CacheWriteInputTokens, &r.costNanoUSD}
-}
-
-func (r *callResultRow) result() (modelcall.Result, error) {
-	result := modelcall.Result{State: modelcall.State(r.state), ServedModel: r.servedModel}
-	if r.input != nil && r.output != nil {
-		r.usage.InputTokens, r.usage.OutputTokens = *r.input, *r.output
-		result.Usage = &r.usage
-	}
-	var err error
-	result.Cost, err = modelcall.RestoreCost(r.costNanoUSD)
-	return result, err
-}
-
-const modelCallColumns = `m.id, m.kind, m.use, m.origin, m.provider, m.model, m.reasoning_effort,
-	COALESCE(m.session_id, ''), COALESCE(m.run_id, ''), COALESCE(m.project_id, ''),
-	m.started_at, m.finished_at, m.first_output_ns, m.failure, ` + callResultColumns
-
-func scanModelCall(row scanRow, further ...any) (modelcall.Record, error) {
-	var record modelcall.Record
-	var result callResultRow
-	var provider, model, effort string
-	var startedAt int64
-	var finishedAt, firstOutput sql.NullInt64
-	columns := []any{&record.ID, &record.Kind, &record.Use, &record.Origin, &provider, &model, &effort,
-		&record.SessionID, &record.RunID, &record.ProjectID, &startedAt, &finishedAt, &firstOutput, &record.Failure}
-	if err := row.Scan(slices.Concat(columns, result.columns(), further)...); err != nil {
-		return modelcall.Record{}, fmt.Errorf("persistence: scan model call: %w", err)
-	}
-	var err error
-	if record.Selection, err = flamemodel.NewWithReasoningEffort(provider, model, effort); err != nil {
-		return modelcall.Record{}, fmt.Errorf("persistence: model call %q: %w", record.ID, err)
-	}
-	if record.Result, err = result.result(); err != nil {
-		return modelcall.Record{}, fmt.Errorf("persistence: model call %q: %w", record.ID, err)
-	}
-	record.StartedAt = time.Unix(0, startedAt).UTC()
-	if finishedAt.Valid {
-		record.FinishedAt = time.Unix(0, finishedAt.Int64).UTC()
-	}
-	if firstOutput.Valid {
-		record.FirstOutput = new(time.Duration(firstOutput.Int64))
-	}
-	if err := record.Validate(); err != nil {
-		return modelcall.Record{}, fmt.Errorf("persistence: model call %q: %w", record.ID, err)
-	}
-	return record, nil
-}
-
-func (s *ModelCallStore) visit(ctx context.Context, query string, args []any, yield func(modelcall.Record) error) error {
-	err := s.db.eachRow(ctx, query, args, func(row scanRow) error {
-		record, err := scanModelCall(row)
-		if err != nil {
-			return err
-		}
-		return yield(record)
-	})
-	if err != nil {
-		return fmt.Errorf("persistence: read model calls: %w", err)
-	}
-	return nil
-}
-
-func (s *ModelCallStore) Visit(ctx context.Context, sessionID identity.SessionID, since, until time.Time, yield func(modelcall.Record) error) error {
-	if err := instant.Validate(since, until); err != nil {
-		return err
-	}
-	query := `SELECT ` + modelCallColumns + ` FROM model_calls AS m WHERE m.started_at < ?`
-	args := []any{until.UTC().UnixNano()}
-	if !sessionID.IsZero() {
-		query += ` AND m.session_id = ?`
-		args = append(args, sessionID)
-	}
-	if !since.IsZero() {
-		query += ` AND m.started_at >= ?`
-		args = append(args, since.UTC().UnixNano())
-	}
-	return s.db.read(ctx, func(ctx context.Context) error {
-		return s.visit(ctx, query+` ORDER BY m.started_at, m.id`, args, yield)
-	})
-}
-
 func (s *ModelCallStore) Get(ctx context.Context, id string) (sessions.ModelCall, bool, error) {
 	return scopedPair(ctx, s.db.read, func(ctx context.Context) (sessions.ModelCall, bool, error) {
 		var call sessions.ModelCall
-		var request string
-		var response sql.NullString
-		row := s.db.connection(ctx).QueryRowContext(ctx, `SELECT `+modelCallColumns+`, m.request, m.response FROM visible_model_calls AS m WHERE m.id = ?`, id)
-		record, err := scanModelCall(row, &request, &response)
+		var provider, model, effort string
+		var request, response []byte
+		var started int64
+		var finished, input, output, cost *int64
+		var usage chat.Usage
+		err := s.db.connection(ctx).QueryRowContext(ctx, `
+          SELECT id,kind,use,origin,provider,model,reasoning_effort,
+                 session_id,run_id,project_id,
+                 started_at,finished_at,first_output_ns,failure,state,served_model,
+                 input_tokens,output_tokens,reasoning_tokens,cache_read_tokens,cache_write_tokens,
+                 cost_nano_usd,request,response
+            FROM visible_model_calls WHERE id = ?`, id).Scan(
+			&call.ID, &call.Kind, &call.Use, &call.Origin, &provider, &model, &effort,
+			&call.SessionID, &call.RunID, &call.ProjectID,
+			&started, &finished, &call.FirstOutput, &call.Failure, &call.State, &call.ServedModel,
+			&input, &output, &usage.ReasoningTokens, &usage.CacheReadInputTokens, &usage.CacheWriteInputTokens,
+			&cost, &request, &response)
 		if errors.Is(err, sql.ErrNoRows) {
 			return call, false, nil
 		}
 		if err != nil {
-			return call, false, err
+			return sessions.ModelCall{}, false, fmt.Errorf("persistence: read model call %q: %w", id, err)
 		}
-		call.Record = record
-		call.Exchange.Request, err = framevalue.ParseJSON([]byte(request))
-		if err == nil && response.Valid {
-			call.Exchange.Response, err = framevalue.ParseJSON([]byte(response.String))
+		call.StartedAt = time.Unix(0, started).UTC()
+		if finished != nil {
+			call.FinishedAt = time.Unix(0, *finished).UTC()
+		}
+		if input != nil && output != nil {
+			usage.InputTokens, usage.OutputTokens = *input, *output
+			call.Usage = &usage
+		}
+		if call.Selection, err = flamemodel.NewWithReasoningEffort(provider, model, effort); err != nil {
+			return sessions.ModelCall{}, false, fmt.Errorf("persistence: model call %q: %w", id, err)
+		}
+		if call.Cost, err = modelcall.RestoreCost(cost); err != nil {
+			return sessions.ModelCall{}, false, fmt.Errorf("persistence: model call %q: %w", id, err)
+		}
+		if err := call.Validate(); err != nil {
+			return sessions.ModelCall{}, false, fmt.Errorf("persistence: model call %q: %w", id, err)
+		}
+		call.Exchange.Request, err = framevalue.ParseJSON(request)
+		if err == nil && response != nil {
+			call.Exchange.Response, err = framevalue.ParseJSON(response)
 		}
 		if err != nil {
-			return call, false, fmt.Errorf("persistence: read the exchange of model call %q: %w", id, err)
+			return sessions.ModelCall{}, false, fmt.Errorf("persistence: read the exchange of model call %q: %w", id, err)
 		}
 		return call, true, nil
 	})

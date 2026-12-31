@@ -108,6 +108,13 @@ func TestProtocolSessionUsageKeepsCompleteProviderModelIdentities(t *testing.T) 
 	if summary.Sessions != 1 || summary.Runs != 0 {
 		t.Fatalf("Sessions and Runs of the calls = %+v", summary)
 	}
+	selected := report(protocol.UsageReportRequest{Provider: providers[0], Model: model})
+	if len(selected.Data) != 0 || selected.Totals.Calls != 1 || selected.Sessions != 1 || selected.Runs != 0 || selected.Totals.Tokens == nil || selected.Totals.Tokens.Input != "10" {
+		t.Fatalf("usage filtered by served model: %+v", selected)
+	}
+	if other := report(protocol.UsageReportRequest{Provider: providers[0], Model: "requested"}); other.Totals.Calls != 0 {
+		t.Fatalf("charged both requested and served models: %+v", other)
+	}
 	query.Limit = new(1)
 	first := report(query)
 	if len(first.Data) != 1 || first.NextCursor == "" || !reflect.DeepEqual(first.Totals, summary.Totals) {
@@ -133,4 +140,68 @@ func TestProtocolSessionUsageKeepsCompleteProviderModelIdentities(t *testing.T) 
 	if excluded := report(query); excluded.Totals != (protocol.UsageSummary{}) || len(excluded.Data) != 0 {
 		t.Fatalf("exclusive upper bound: %+v", excluded)
 	}
+}
+
+func TestUsageDaysAndContinuationsFollowTheSelectedCalls(t *testing.T) {
+	cfg := testRuntimeConfig(t)
+	runtime := poMCPOpen(t, cfg)
+	ctx := t.Context()
+	request, err := chat.NewRequest(chat.NewUserMessage(chat.NewTextPart("measure")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	document, err := modelcall.ChatRequest(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	start := func(id string, at time.Time) modelcall.Call {
+		t.Helper()
+		call := modelcall.Call{ID: id, Kind: modelcall.Chat, Use: flamemodel.Independent, Origin: extension.Human, Selection: testsupport.MustModelSelection("provider", "requested"), StartedAt: at}
+		if err := cfg.stores.ModelCalls.Start(ctx, call, document); err != nil {
+			t.Fatal(err)
+		}
+		return call
+	}
+	query := protocol.UsageReportRequest{Provider: "provider", Model: "requested", GroupBy: []protocol.UsageDimension{protocol.UsageDay}}
+	report := func() *protocol.UsageReport {
+		t.Helper()
+		return runtime.must(delivery.UsageReport, query, "").(*protocol.UsageReport)
+	}
+
+	// The first midnight in Los Angeles is still on standard time.
+	// The following day begins 23 hours later.
+	midnight := time.Date(2024, time.March, 10, 8, 0, 0, 0, time.UTC)
+	next := midnight.Add(23 * time.Hour)
+	first := start("before", midnight.Add(-time.Nanosecond))
+	second := start("at", midnight)
+	start("late", next.Add(-time.Nanosecond))
+	start("after", next)
+	query.Zone = "America/Los_Angeles"
+	page := report()
+	if len(page.Data) != 3 ||
+		page.Data[0].Day != "2024-03-09" || page.Data[0].Calls != 1 ||
+		page.Data[1].Day != "2024-03-10" || page.Data[1].Calls != 2 ||
+		page.Data[2].Day != "2024-03-11" || page.Data[2].Calls != 1 {
+		t.Fatalf("days across clock change: %+v", page)
+	}
+	query.Limit = new(1)
+	query.Cursor = report().NextCursor
+	if query.Cursor == "" {
+		t.Fatal("missing usage continuation")
+	}
+	if err := cfg.stores.ModelCalls.Settle(ctx, first, modelcall.Outcome{FailureConfirmed: true, Failure: "refused", FinishedAt: midnight}); err != nil {
+		t.Fatal(err)
+	}
+	runtime.mustFail(delivery.UsageReport, query, "", protocol.ErrCursorInvalid)
+	query.Cursor = ""
+	query.Cursor = report().NextCursor
+	if page := report(); len(page.Data) != 1 || page.Data[0].Day != "2024-03-10" || page.Totals.Failed != 1 {
+		t.Fatalf("unchanged continuation: %+v", page)
+	}
+	// Replacing one open call preserves every total and bucket.
+	if err := cfg.stores.ModelCalls.Discard(ctx, second); err != nil {
+		t.Fatal(err)
+	}
+	start("replacement", midnight)
+	runtime.mustFail(delivery.UsageReport, query, "", protocol.ErrCursorInvalid)
 }

@@ -604,14 +604,18 @@ After acknowledgement, `stream.error` ends any of the four streams. Honor
 On loss of access, discard the protected projection. An interrupted plugin
 command is resolved through `commands.get` using its original key.
 
-`usage.report` reads a half-open time range. Filter by project, Session,
-Run, provider or model and supply the dimensions in `groupBy`. `use` separates
-the conversation, background work and plugins. Daily buckets use the requested
-time zone. Decimal strings preserve token counts and charges. `reported` and
-`priced` say how many of the `calls` the tokens and the cost cover. A
-continuation refuses changed evidence so totals and buckets cannot span two
-observations. The record of a model call survives transcript rewrites, without
-what it sent and received. Copying or restoring a Session preserves historical
+`usage.report` reads a half-open time range. Filter by project, Session, Run,
+provider, or provider/model pair. Filtering and grouping use the model named
+in the answer, falling back to the requested model when none is reported.
+Use `groupBy` to select dimensions. `use` separates the conversation,
+background work and plugins. Daily buckets follow the requested time zone
+across changes of offset. Decimal strings preserve token counts and charges.
+`reported` and `priced` say how many calls the tokens and the cost cover.
+A continuation keeps the observation time and rejects changes to the selected
+calls, including the settlement or withdrawal of an open call.
+
+The record of a model call survives transcript rewrites, without what it sent
+and received. Copying or restoring a Session preserves historical
 usage for context without charging again. A Run's `contextTokens` is the input
 size of its last interaction that reported usage, in request order. A later
 call with no usage leaves that size unchanged. A completed automation keeps the

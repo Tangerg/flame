@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/domain/modelcall"
@@ -44,7 +45,11 @@ func (h *handler) UsageReport(ctx context.Context, in protocol.UsageReportReques
 	if in.Model != "" && flamemodel.ValidateSelection(in.Provider, in.Model, "") != nil {
 		return nil, protocol.ErrInvalidParams
 	}
-	filter := sessions.UsageFilter{SessionID: sessionID, ProjectID: projectID, RunID: runID, Provider: in.Provider, Model: in.Model, Zone: in.Zone}
+	zone, err := time.LoadLocation(in.Zone)
+	if err != nil {
+		return nil, protocol.ErrRangeInvalid
+	}
+	filter := sessions.UsageFilter{SessionID: sessionID, ProjectID: projectID, RunID: runID, Provider: in.Provider, Model: in.Model, Zone: zone}
 	if in.From != nil {
 		if in.From.IsZero() {
 			return nil, protocol.ErrRangeInvalid
@@ -68,14 +73,14 @@ func (h *handler) UsageReport(ctx context.Context, in protocol.UsageReportReques
 	if err != nil {
 		return nil, err
 	}
-	report, err := h.Usage.Report(ctx, filter, limit, position)
+	report, err := h.Queries.UsageReport(ctx, filter, limit, position)
 	if errors.Is(err, sessions.ErrUsageRange) {
 		return nil, protocol.ErrRangeInvalid
 	}
 	if err != nil {
 		return nil, wireSessionError(wirePageError(err))
 	}
-	out := &protocol.UsageReport{ObservedAt: report.ObservedAt, Until: report.Until, Zone: report.Zone,
+	out := &protocol.UsageReport{ObservedAt: report.ObservedAt, Until: report.Until, Zone: zone.String(),
 		Totals: presentUsage(report.Totals), Sessions: report.Sessions, Runs: report.Runs,
 		Page: *protocol.NewPageWithCursor(make([]protocol.UsageBucket, len(report.Page.Rows)), h.pageCursor(ctx, report.Page.NextCursor))}
 	if in.From != nil {

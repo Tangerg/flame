@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"context"
+	"database/sql"
 	"database/sql/driver"
 	"errors"
 	"os"
@@ -12,9 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/domain/modelcall"
-	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
@@ -181,22 +180,44 @@ func TestProcessExitAroundAModelCallLosesOnlyItsRun(t *testing.T) {
 	}
 }
 
-func modelCallsAtCrash(t *testing.T, home, sessionID string) []modelcall.Record {
+type crashCall struct {
+	ID                    string
+	State                 modelcall.State
+	StartedAt, FinishedAt time.Time
+}
+
+// Inspect the evidence before opening the Runtime can settle interrupted calls.
+func modelCallsAtCrash(t *testing.T, home, sessionID string) []crashCall {
 	t.Helper()
-	stores, err := persistence.Open(t.Context(), persistence.Config{DataDirectory: home, ValidateDirectory: persistencefixture.UnleasedDirectory})
+	db, err := persistencefixture.OpenRawSQL(home)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() {
-		if err := stores.Close(); err != nil {
+		if err := db.Close(); err != nil {
 			t.Error(err)
 		}
 	}()
-	var calls []modelcall.Record
-	if err := stores.ModelCalls.Visit(t.Context(), testsupport.MustSessionID(sessionID), time.Time{}, time.Now(), func(call modelcall.Record) error {
+	rows, err := db.QueryContext(t.Context(), `SELECT id,state,started_at,finished_at FROM model_calls WHERE session_id=? ORDER BY seq`, sessionID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	var calls []crashCall
+	for rows.Next() {
+		var call crashCall
+		var at int64
+		var end sql.NullInt64
+		if err := rows.Scan(&call.ID, &call.State, &at, &end); err != nil {
+			t.Fatal(err)
+		}
+		call.StartedAt = time.Unix(0, at).UTC()
+		if end.Valid {
+			call.FinishedAt = time.Unix(0, end.Int64).UTC()
+		}
 		calls = append(calls, call)
-		return nil
-	}); err != nil {
+	}
+	if err := rows.Err(); err != nil {
 		t.Fatal(err)
 	}
 	return calls

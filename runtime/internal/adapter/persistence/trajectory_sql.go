@@ -122,10 +122,15 @@ func (s *SessionStore) readTrajectoryGroup(ctx context.Context, kind sessions.Tr
 		}
 		return err
 	case sessions.TrajectoryKindModelCall:
-		query = `SELECT ` + modelCallColumns + ` FROM visible_model_calls AS m WHERE m.id`
+		query = `SELECT m.id,m.started_at,m.run_id,` + effectiveModel + `,m.state FROM visible_model_calls m WHERE m.id`
 		scan = func(row scanRow) (sessions.TrajectoryEntry, error) {
-			value, err := scanModelCall(row)
-			return sessions.TrajectoryModelCall{Record: value}, err
+			var call sessions.TrajectoryModelCall
+			var started int64
+			if err := row.Scan(&call.ID, &started, &call.RunID, &call.Model, &call.State); err != nil {
+				return nil, err
+			}
+			call.StartedAt = time.Unix(0, started).UTC()
+			return call, nil
 		}
 	case sessions.TrajectoryKindItem:
 		query = itemRecordSQL(visibleTranscriptColumns) + ` AND h.item_id`

@@ -19,7 +19,6 @@ type readServices struct {
 	workspaceDiscovery *workspace.Discovery
 	workspaceWatch     *workspace.Watch
 	queries            *sessions.QueryCoordinator
-	usage              *sessions.UsageReporter
 	feedback           *feedback.Recorder
 }
 
@@ -63,18 +62,12 @@ func buildReadServices(
 	if err != nil {
 		return readServices{}, fmt.Errorf("runtime: construct session queries: %w", err)
 	}
-	usage, err := sessions.NewUsageReporter(sessions.UsageDependencies{
-		Source: cfg.stores.ModelCalls, Now: time.Now,
-	})
-	if err != nil {
-		return readServices{}, fmt.Errorf("runtime: construct usage reporter: %w", err)
-	}
 	recorder, err := feedback.NewRecorder(execution.tools.pluginCalls, cfg.stores.Annotations, time.Now, publish)
 	if err != nil {
 		return readServices{}, fmt.Errorf("runtime: construct feedback recorder: %w", err)
 	}
 	return readServices{
 		workspaceFiles: workspaceFiles, workspaceVCS: workspaceVCS, workspaceDiscovery: workspaceDiscovery, workspaceWatch: workspaceWatch,
-		queries: queries, usage: usage, feedback: recorder,
+		queries: queries, feedback: recorder,
 	}, nil
 }

@@ -248,7 +248,7 @@ func currentSchema() []string {
 			oneOf("state", modelcall.State("").Values()...), oneOf("state", modelcall.Completed, modelcall.Failed), modelcall.Started),
 		`CREATE INDEX IF NOT EXISTS idx_model_calls_run ON model_calls(run_id) WHERE run_id IS NOT NULL AND request IS NOT NULL`,
 		`CREATE INDEX IF NOT EXISTS idx_model_calls_session ON model_calls(session_id, started_at, id)`,
-		`CREATE INDEX IF NOT EXISTS idx_model_calls_time ON model_calls(started_at, id)`,
+		`CREATE INDEX IF NOT EXISTS idx_model_calls_time ON model_calls(started_at)`,
 		`CREATE INDEX IF NOT EXISTS idx_model_calls_open ON model_calls(run_id) WHERE finished_at IS NULL`,
 		`CREATE VIEW IF NOT EXISTS visible_model_calls AS SELECT * FROM model_calls WHERE request IS NOT NULL`,
 		`CREATE TRIGGER IF NOT EXISTS retire_run_exchanges BEFORE DELETE ON runs BEGIN ` +
