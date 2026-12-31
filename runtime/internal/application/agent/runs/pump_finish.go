@@ -30,12 +30,12 @@ func (s *segmentPump) finish() {
 	for _, route := range s.routes.byMember {
 		s.segments.publications.previews.discard(s.spec.SessionID, route.runID)
 	}
-	if s.routes.root.boundary == nil {
+	if s.routes.root.boundary == nil && s.owner.completionErr == nil {
 		if err := s.endUnfinished(); err != nil {
 			s.owner.completionErr = fmt.Errorf("runs: end unfinished tree: %w", err)
-			recordRunCleanupError(s.ownerCtx, s.owner.completionErr)
 		}
 	}
+	recordRunCleanupError(s.ownerCtx, s.owner.completionErr)
 }
 
 func (s *segmentPump) releaseExecutorTree() {
@@ -62,15 +62,10 @@ func (s *segmentPump) endUnfinished() error {
 		projections = append(projections, p)
 	}
 
-	ctx := s.ownerCtx
-	if ctx.Err() != nil {
-		var cancel context.CancelFunc
-		ctx, cancel = runCleanupContext(ctx)
-		defer cancel()
-	}
 	s.spec.admission.BeginSettlement()
-	write := func() error { return s.segments.publications.events.CommitTreeEnd(ctx, events) }
-	if err := commitRunBoundary(ctx, s.spec.SessionID, s.spec.RunID, write, retryUntilCommitted); err != nil {
+	if err := s.commitBoundary(events, func(ctx context.Context) error {
+		return s.segments.publications.events.CommitTreeEnd(ctx, events)
+	}); err != nil {
 		return err
 	}
 	for _, projected := range projections {
