@@ -16,10 +16,7 @@ import {
   weight,
 } from "../tokens.stylex";
 
-const rowHeight = "var(--density-row-height)";
-const rowRadius = `min(${radius.field}, calc(${rowHeight} / 2))`;
 const gutter = "var(--density-navigation-gutter)";
-const inset = `calc(${layout.compactGutter} - ${layout.controlGap})`;
 
 // A card has an edge of its own, which lines up with the field's.
 const HOLDS_NOTICE = ":has(> [data-slot='notice'])";
@@ -36,14 +33,6 @@ const styles = stylex.create({
     paddingInline: layout.controlGap,
     paddingBlockStart: layout.controlGap,
     paddingBlockEnd: 0,
-  },
-  field: { borderRadius: rowRadius, "--search-field-inset": space.s2 },
-  menuField: { borderRadius: radius.menu },
-  compactField: {
-    "--control-height-md": "var(--control-height-sm)",
-    "--field-text-size": "var(--fs-ui-sm)",
-    "--search-field-inset": inset,
-    borderRadius: radius.row,
   },
   list: {
     minHeight: 0,
@@ -67,13 +56,13 @@ const styles = stylex.create({
   row: {
     display: "flex",
     alignItems: "center",
-    minHeight: rowHeight,
+    minHeight: "var(--density-row-height)",
     boxSizing: "border-box",
     gap: `${space.s0_5} var(--density-row-gap)`,
     minWidth: 0,
     paddingBlock: space.s1,
     paddingInline: space.s2,
-    borderRadius: rowRadius,
+    borderRadius: radius.row,
     lineHeight: leading.tight,
     overflowWrap: "anywhere",
     cursor: "var(--cursor-interactive)",
@@ -86,8 +75,6 @@ const styles = stylex.create({
   compactRow: {
     minHeight: "var(--control-target-min)",
     lineHeight: "1.25rem",
-    paddingInline: inset,
-    borderRadius: radius.row,
     fontWeight: weight.regular,
   },
   wrap: { flexWrap: "wrap" },
@@ -99,7 +86,6 @@ const styles = stylex.create({
     fontWeight: weight.medium,
     overflowWrap: "anywhere",
   },
-  compactHeading: { paddingInline: inset },
   context: {
     minWidth: 0,
     maxWidth: "100%",
@@ -114,10 +100,7 @@ const styles = stylex.create({
     overflowWrap: "anywhere",
   },
   menuStatus: { textAlign: "center", paddingBlock: space.s4 },
-  compactStatus: {
-    paddingInline: { default: inset, [HOLDS_NOTICE]: 0 },
-    paddingBlock: 0,
-  },
+  compactStatus: { paddingBlock: 0 },
 });
 
 export interface InlineResult {
@@ -187,11 +170,7 @@ export function InlineAutocomplete<Item extends InlineResult>({
           placeholder={search.placeholder}
           onClear={() => search.onValueChange("")}
           clearLabel={search.clearLabel}
-          {...stylex.props(
-            !menu && styles.field,
-            menu && styles.menuField,
-            compact && styles.compactField,
-          )}
+          size={compact ? "sm" : "md"}
         />
       </div>
       {results === undefined ? (
@@ -209,11 +188,7 @@ export function InlineAutocomplete<Item extends InlineResult>({
                 {grouped && first && (
                   <div
                     aria-hidden="true"
-                    {...stylex.props(
-                      styles.heading,
-                      type.uiXs,
-                      compact && styles.compactHeading,
-                    )}
+                    {...stylex.props(styles.heading, type.uiXs)}
                   >
                     {item.context}
                   </div>

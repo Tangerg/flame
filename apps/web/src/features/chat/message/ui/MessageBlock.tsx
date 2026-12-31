@@ -41,10 +41,9 @@ import {
 } from "@/features/chat/message/ui/messageVisibleMaterial";
 import { KEEPS_LINES, useStepResize } from "@/ui/atoms/use-step-resize";
 import {
-  actionVisibility,
   Button,
-  focusBar,
   MessageActions,
+  MessageFrame,
   quoteSourceProps,
   SentMessage,
   Unfold,
@@ -288,21 +287,13 @@ function MessageBlockInner({
   const actions = actionsVisibility !== "absent" && <Slot name="message.actions" />;
   const awaitsActions = !isUser && isLast && !actions && (isRunning || closesReply);
   const messageColumn = (
-    <div
+    <MessageFrame
       ref={columnRef}
-      tabIndex={-1}
+      sent={isUser}
+      awaitsActions={awaitsActions}
       data-transcript-message-id={msg.id}
       {...transcriptSourceScope(sessionId, ctx.childRunId)}
       {...focusReclaim}
-      {...stylex.props(
-        !isUser && actionVisibility.host,
-        focusBar.pane,
-        focusBar.along,
-        focusBar.passages,
-        messageStyles.column,
-        isUser && messageStyles.columnUser,
-        awaitsActions && messageStyles.roomForActions,
-      )}
     >
       {(!steps || steps.leads || steps.open) && (
         <h2 className={clsx("sr-only", stylex.props(messageStyles.unselectable).className)}>
@@ -346,7 +337,7 @@ function MessageBlockInner({
           )}
         </>
       )}
-    </div>
+    </MessageFrame>
   );
 
   return (

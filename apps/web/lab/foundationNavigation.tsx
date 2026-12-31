@@ -438,7 +438,7 @@ export function CellJumpExample({ locale, observe }: LabExampleProps) {
           ref={(node) => {
             buttons.current[index] = node;
           }}
-          variant={value === cell ? "tertiary" : "ghost"}
+          variant="ghost"
           aria-current={value === cell ? "location" : undefined}
           onClick={() => select(cell)}
         >

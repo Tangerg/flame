@@ -7,7 +7,7 @@ import { EmptyState } from "../basic/empty-state";
 import type { IconGlyph } from "../basic/font-scale";
 import { FilterBar, type FilterBarProps } from "./filter-bar";
 import { useSharedRef } from "../shared-ref";
-import { layout, space, surface } from "../tokens.stylex";
+import { layout, room, space, surface } from "../tokens.stylex";
 
 const styles = stylex.create({
   list: {
@@ -28,7 +28,7 @@ const styles = stylex.create({
     paddingBlock: space.s2,
     // At rest the controls start where the content does.
     marginBlockStart: `calc(-1 * ${space.s2})`,
-    backgroundColor: surface.canvas,
+    backgroundColor: room.ground,
     backgroundImage: {
       default: null,
       ":is([data-paper-texture] *)": surface.texture,

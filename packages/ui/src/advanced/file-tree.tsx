@@ -42,11 +42,6 @@ const styles = stylex.create({
   name: { display: "flex", minWidth: 0 },
   extension: { flexShrink: 0, maxInlineSize: "40%" },
   mark: { display: "grid" },
-  more: {
-    color: color.muted,
-    fontSize: "inherit",
-    fontWeight: weight.regular,
-  },
   loading: { width: "40%", height: 8 },
   statuses: {
     "--ghost-hang": 1,
@@ -178,8 +173,8 @@ function DirectoryFeedback({
   ) : action ? (
     <Button
       variant="ghost"
-      size="sm"
-      className={stylex.props(styles.more).className}
+      tone="muted"
+      size="xs"
       isPending={busy}
       onClick={(e) => run(e.currentTarget)}
     >

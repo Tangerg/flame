@@ -13,6 +13,7 @@ import { flushSync } from "react-dom";
 import { ButtonPrimitive } from "../basic/button-primitive";
 import { Icon } from "../basic/font-scale";
 import { SentMessageRow } from "./message-actions";
+import { draftPlace } from "./draft.stylex";
 import { closestReadingViewport } from "./reading-end";
 import { registerReadingFold } from "./reading-fold";
 import { themeTiming } from "../theme-motion";
@@ -43,7 +44,7 @@ const styles = stylex.create({
     backgroundColor: "var(--message-surface)",
   },
   editing: {
-    "--draft-inset": space.s4,
+    [draftPlace.inset]: space.s4,
     width: "100%",
     maxInlineSize: "none",
   },

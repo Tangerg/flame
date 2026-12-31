@@ -1,0 +1,157 @@
+:where([data-slot="prose-table"]) {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: auto;
+  font-size: var(--fs-prose);
+  line-height: var(--leading-prose);
+  text-align: start;
+}
+/* Cell text keeps the prose edges; row fills reach past them. */
+:where([data-prose], [data-prose] details)
+  > :where(:has(> [data-slot="prose-table"])) {
+  --cell-inset: calc(var(--fs-prose) * 0.75);
+  margin-inline: calc(-1 * var(--cell-inset));
+}
+:where([data-slot="prose-table"]) :is(th, td) {
+  padding-inline: var(--cell-inset, calc(var(--fs-prose) * 0.75));
+  text-align: start;
+  vertical-align: top;
+  white-space: normal;
+}
+:where([data-slot="prose-table"]) th {
+  color: var(--muted);
+  font-weight: var(--fw-semibold);
+  overflow-wrap: normal;
+}
+/* Short tables have no stripes to connect the columns across a wide page. */
+:where([data-slot="prose-table"]):not(:has(> tbody > tr:nth-child(3)))
+  > thead
+  > tr:last-child
+  > th {
+  border-block-end: 1px solid var(--border);
+}
+:where([data-slot="prose-table"]) th:not([scope="row"]) {
+  padding-block: calc(var(--fs-prose) * 0.375) calc(var(--fs-prose) * 0.5);
+  vertical-align: bottom;
+}
+:where([data-slot="prose-table"]) :is(th[scope="row"], td) {
+  padding-block: calc(var(--fs-prose) * 0.625);
+}
+:where([data-slot="prose-table"]) td {
+  overflow-wrap: break-word;
+}
+:where([data-slot="prose-table"]) [data-numeric] {
+  min-width: calc(3ch + var(--spacing) * 6);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+/* Keep the cell's reading direction while aligning it with its column. */
+:where([data-slot="prose-table"]:dir(ltr)) > tbody > tr > td:dir(rtl) {
+  text-align: left;
+}
+:where([data-slot="prose-table"]:dir(rtl)) > tbody > tr > td:dir(ltr) {
+  text-align: right;
+}
+@container (max-width: 600px) {
+  :where([data-prose], [data-prose] details)
+    > :where(:has(> [data-slot="prose-table"])) {
+    --cell-inset: calc(var(--fs-prose) / 2);
+    /* Leave three em for short headings and measurements beside a long column. */
+    & th:not([scope="row"]) {
+      min-inline-size: 4em;
+    }
+  }
+}
+:where([data-slot="prose-table"]) td code {
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+:where([data-slot="prose-table"]) :is(th, td) > code {
+  padding: 0;
+  background: transparent;
+  color: inherit;
+}
+
+:where([data-slot="prose-table"]) tbody > tr {
+  > :first-child {
+    border-start-start-radius: var(--shape-sm);
+    border-end-start-radius: var(--shape-sm);
+  }
+  > :last-child {
+    border-start-end-radius: var(--shape-sm);
+    border-end-end-radius: var(--shape-sm);
+  }
+  /* One or two shaded rows read as a selection, not as a reading aid. */
+  :where(tbody:has(> tr:nth-child(3))) > &:nth-child(odd) > :is(th, td) {
+    --table-row-fill: var(--default-soft);
+    background-color: var(--table-row-fill);
+  }
+  @media (hover: hover) {
+    &:hover > :is(th, td) {
+      --table-row-fill: var(--default);
+      background-color: var(--table-row-fill);
+    }
+  }
+}
+@media (forced-colors: active) {
+  :where([data-slot="prose-table"])
+    :is(thead > tr, tbody > tr:not(:last-child))
+    > :is(th, td) {
+    border-radius: 0;
+    border-block-end: 1px solid CanvasText;
+  }
+}
+/* What stays in view while the table scrolls covers the rows and columns that pass beneath it. */
+[data-slot="prose-table"][data-pinned-header] > thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  background-color: var(--table-ground);
+}
+@media (forced-colors: none) {
+  /* WebKit counts a protruding header pseudo-element in the scroll height. */
+  [data-overflow-y-start]
+    > [data-slot="prose-table"][data-pinned-header]
+    > thead {
+    box-shadow: 0 7px 7px -3px var(--table-ground);
+  }
+}
+[data-slot="prose-table"][data-pinned-column]
+  > :is(thead, tbody)
+  > tr
+  > :first-child {
+  position: sticky;
+  background-color: var(--table-ground);
+  background-image:
+    linear-gradient(var(--border), var(--border)),
+    linear-gradient(
+      var(--table-row-fill, transparent),
+      var(--table-row-fill, transparent)
+    );
+  background-repeat: no-repeat;
+  background-size:
+    1px 100%,
+    100% 100%;
+}
+/* Keep the divider on the cell. A generated child changes WebKit's
+   intrinsic width for dates that mix digits with ideographs. It stands
+   inside the edge, as the next column begins right there. */
+[data-slot="prose-table"][data-pinned-column]:dir(ltr)
+  > :is(thead, tbody)
+  > tr
+  > :first-child {
+  left: 0;
+  background-position:
+    right 0.25em top,
+    0 0;
+}
+[data-slot="prose-table"][data-pinned-column]:dir(rtl)
+  > :is(thead, tbody)
+  > tr
+  > :first-child {
+  right: 0;
+  background-position:
+    left 0.25em top,
+    0 0;
+}

@@ -14,6 +14,7 @@ import { Disclosure } from "../basic/disclosure";
 import { controlStyles } from "../control.styles";
 import { Icon } from "../basic/font-scale";
 import { ScrollFrame } from "../basic/scroll-frame";
+import { frame } from "../basic/scroll-frame.stylex";
 import { ScrollRegion } from "../basic/scroll-region";
 import {
   color,
@@ -28,8 +29,6 @@ import {
 } from "../tokens.stylex";
 import { useViewPlace } from "../view-places";
 
-const scrolledInline = ":is([data-overflow-x-start])";
-const scrolledBlock = ":is([data-overflow-y-start])";
 // Narrower than this, a pinned column would leave too little room for the others.
 const canPin = "@container table (min-width: 22rem)";
 const stacked = "@container control-table (width < 25rem)";
@@ -46,32 +45,13 @@ const styles = stylex.create({
     containerName: "table",
     containerType: "inline-size",
     paddingBlockStart: 0,
-    // Leaves the last row clear of the horizontal scrollbar.
-    paddingBlockEnd: { default: 0, ":is([data-has-overflow-x])": space.s2 },
+    paddingBlockEnd: frame.railRoom,
     // WebKit can paint past overflow at a fractional sticky-header edge.
     clipPath: "inset(0)",
-    // The surface behind a table varies, so its sticky cells paint only while they cover others.
-    "--cover": {
-      default: "transparent",
-      [scrolledInline]: surface.canvas,
-      [scrolledBlock]: surface.canvas,
-    },
-    "--edge-inline": {
-      default: "transparent",
-      [scrolledInline]: surface.separator,
-    },
-    "--edge-block": {
-      default: "transparent",
-      [scrolledBlock]: surface.separator,
-    },
   },
   controls: { containerName: "control-table" },
   fields: {
     "--field-column-width": "clamp(5.5rem, 33cqi, 7.5rem)",
-    "--pinned-field-width": {
-      default: "0px",
-      [canPin]: "var(--field-column-width)",
-    },
   },
   header: {
     position: { default: null, [stacked]: "absolute" },
@@ -133,8 +113,8 @@ const styles = stylex.create({
     wordBreak: "keep-all",
     color: color.muted,
     fontWeight: weight.medium,
-    backgroundColor: "var(--cover)",
-    boxShadow: "0 1px 0 var(--edge-block)",
+    backgroundColor: frame.cover,
+    boxShadow: `0 1px 0 ${frame.headerEdge}`,
   },
   // The bar is placed against its cell, pinned or not.
   pinned: {
@@ -146,25 +126,25 @@ const styles = stylex.create({
     zIndex: { default: null, [canPin]: 1 },
     backgroundColor: {
       default: null,
-      ":first-child": { default: null, [canPin]: "var(--cover)" },
+      ":first-child": { default: null, [canPin]: frame.cover },
     },
     boxShadow: {
       default: null,
       ":first-child": {
         default: null,
-        [canPin]: "1px 0 0 var(--edge-inline)",
+        [canPin]: `1px 0 0 ${frame.columnEdge}`,
       },
     },
   },
   pinnedColumn: {
     position: "sticky",
     zIndex: { default: 2, [canPin]: 3 },
-    backgroundColor: "var(--cover)",
+    backgroundColor: frame.cover,
     boxShadow: {
-      default: "0 1px 0 var(--edge-block)",
+      default: `0 1px 0 ${frame.headerEdge}`,
       ":first-child": {
         default: null,
-        [canPin]: "0 1px 0 var(--edge-block), 1px 0 0 var(--edge-inline)",
+        [canPin]: `0 1px 0 ${frame.headerEdge}, 1px 0 0 ${frame.columnEdge}`,
       },
     },
   },

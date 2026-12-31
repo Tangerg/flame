@@ -1,11 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { useRef, type RefObject } from "react";
-import { StatusDot, ActivityLink, actionVisibility, isConcealed, toneInk } from "@flame/ui";
-import {
-  isAgentRunFailure,
-  useCurrentRootMaterial,
-  useRunCancellationPending,
-} from "@/features/agent/public/run";
+import { StatusDot, ActivityLink, isConcealed, toneInk } from "@flame/ui";
+import { isAgentRunFailure, useCurrentRootMaterial } from "@/features/agent/public/run";
 import { agentRunIsFinished, agentRunIsRunning } from "@/features/agent/public/runPresentation";
 import { useMarkChildFailureRead } from "@/features/agent/public/session";
 import type { AgentRunView } from "@/features/agent/public/sessionView";
@@ -74,7 +70,6 @@ export function SubagentRow({ subagent }: { subagent: Subagent }) {
   const workspace = useWorkspace();
   const { run, call } = subagent;
   const current = useShownSubagentRunId() === run.id;
-  const stopping = useRunCancellationPending(run.id);
   // Out of reach, nobody can tell whether it goes on.
   const away = useRuntimeAway();
   const atWork = agentRunIsRunning(run);
@@ -92,11 +87,7 @@ export function SubagentRow({ subagent }: { subagent: Subagent }) {
       current={current}
       onOpen={(origin) => openWorkspaceSubagentRun(workspace, run.id, origin)}
       actions={
-        agentRunIsFinished(run) ? undefined : (
-          <span {...stylex.props(!stopping && !current && actionVisibility.shown)}>
-            <SubagentStopButton run={run} runLabel={name} />
-          </span>
-        )
+        agentRunIsFinished(run) ? undefined : <SubagentStopButton run={run} runLabel={name} />
       }
     />
   );

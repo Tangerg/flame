@@ -4,44 +4,35 @@ import { useEffect, useRef, type RefObject } from "react";
 import { Button } from "../basic/button";
 import { Icon } from "../basic/font-scale";
 import { Popover } from "../basic/popover";
+import { popup } from "../basic/popup.stylex";
 import { ReadingBlock } from "../basic/reading-block";
 import { Steps, type StepsProps } from "./steps";
-import { color, layout, leading, space, type, weight } from "../tokens.stylex";
+import { vocab } from "../vocabulary";
+import { color, leading, space, type, weight } from "../tokens.stylex";
 
 const styles = stylex.create({
   summary: { minWidth: 0, padding: space.s1 },
-  trigger: {
-    width: "100%",
-    minHeight: layout.controlHeight,
-    paddingInline: space.s2,
-    justifyContent: "flex-start",
-    gap: space.s2,
-    fontWeight: weight.regular,
-  },
-  icon: { color: color.muted, marginInline: 0 },
+  trigger: { width: "100%" },
   text: {
+    flex: 1,
     minInlineSize: 0,
     overflow: "hidden",
+    textAlign: "start",
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
+    fontWeight: weight.regular,
   },
   position: {
     flexShrink: 0,
     fontVariantNumeric: "tabular-nums",
+    fontWeight: weight.regular,
     color: color.muted,
   },
-  open: {
-    marginInlineStart: "auto",
-    marginInlineEnd: space.s1,
-    color: color.muted,
-  },
-  popup: { padding: space.s1_5 },
+  popup: { width: `clamp(24rem, ${popup.triggerWidth}, 32rem)` },
   reader: {
     position: "relative",
-    width:
-      "min(max(24rem, var(--anchor-width, 0px) - 0.75rem), 32rem, var(--available-width) - 0.75rem)",
-    maxHeight: "min(21rem, var(--available-height) - 0.75rem)",
-    padding: space.s2_5,
+    maxHeight: "21rem",
+    padding: space.s4,
     lineHeight: leading.body,
     overscrollBehavior: "contain",
   },
@@ -74,14 +65,12 @@ export function StepSummary({ items, labels, onOpenChange }: StepSummaryProps) {
       <Popover onOpenChange={onOpenChange}>
         <Button
           variant="ghost"
-          size="sm"
           aria-label={description ? `${description} — ${progress}` : progress}
           {...stylex.props(styles.trigger)}
         >
           <Icon
             glyph={index < 0 ? CircleCheck : ListChecks}
-            size="md"
-            {...stylex.props(styles.icon)}
+            {...stylex.props(vocab.muted)}
           />
           <bdi {...stylex.props(styles.text)}>{description || progress}</bdi>
           {description && (
@@ -93,22 +82,21 @@ export function StepSummary({ items, labels, onOpenChange }: StepSummaryProps) {
               {index + 1}/{total}
             </bdi>
           )}
-          <Icon glyph={ChevronUp} size="xs" {...stylex.props(styles.open)} />
+          <Icon glyph={ChevronUp} size="xs" {...stylex.props(vocab.muted)} />
         </Button>
         <Popover.Content
           placement="top start"
           aria-label={labels.title}
           initialFocus={viewport}
+          {...stylex.props(styles.popup)}
         >
-          <Popover.Dialog {...stylex.props(styles.popup)}>
-            <StepReader
-              ref={viewport}
-              items={items}
-              label={complete}
-              statusLabel={labels.status}
-              index={index}
-            />
-          </Popover.Dialog>
+          <StepReader
+            ref={viewport}
+            items={items}
+            label={complete}
+            statusLabel={labels.status}
+            index={index}
+          />
         </Popover.Content>
       </Popover>
     </div>

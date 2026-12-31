@@ -1,0 +1,4 @@
+/* The bar beside the message says it. */
+[data-slot="message-frame"] [data-reading-focus="passage"]:focus-visible {
+  outline: none;
+}

@@ -8,13 +8,10 @@ import { Icon } from "../basic/font-scale";
 import { findKeyLabel, isImeKey } from "../keyboard";
 import { MoreMenu } from "./more-menu";
 import { Popover } from "../basic/popover";
-import { color, radius, space, type } from "../tokens.stylex";
+import { color, space, type } from "../tokens.stylex";
 
 const styles = stylex.create({
-  bar: {
-    borderRadius: radius.floatingPanel,
-    width: "min(13rem, var(--available-width))",
-  },
+  bar: { width: "13rem" },
   form: {
     display: "flex",
     alignItems: "center",
@@ -64,7 +61,6 @@ function LinePicker({
       <Popover.Content
         anchor={anchor}
         placement="bottom end"
-        offset={6}
         aria-label={jump.label}
         finalFocus={() => {
           jump.onReturnFocus();

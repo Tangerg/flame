@@ -2,7 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { readingMotion } from "../reading-motion.stylex";
 import { useFontSize } from "../basic/font-scale";
-import { color, surface, weight } from "../tokens.stylex";
+import { color, room, weight } from "../tokens.stylex";
 import type { Tone } from "../tone";
 
 type Point = { x: number; y: number };
@@ -599,7 +599,7 @@ function Handle({
       <circle
         r={6 * unit}
         fill="currentColor"
-        stroke={surface.canvas}
+        stroke={room.ground}
         strokeWidth={2 * unit}
       />
     </g>

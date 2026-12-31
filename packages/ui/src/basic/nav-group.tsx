@@ -162,8 +162,8 @@ export function NavGroup({
               glyph={ChevronDown}
               size="xs"
               {...stylex.props(
-                navControls.chevron,
                 open ? actionVisibility.shown : navControls.closed,
+                navControls.chevron,
               )}
             />
           </Disclosure.Trigger>

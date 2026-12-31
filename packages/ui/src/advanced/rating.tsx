@@ -7,7 +7,7 @@ import { FormField } from "./form";
 import { RecordSummary } from "../basic/records";
 import { TextArea } from "../basic/text-field";
 import { ToggleButton, ToggleButtonGroup } from "../basic/toggle-button";
-import { color, layout, space, surface } from "../tokens.stylex";
+import { color, layout, space } from "../tokens.stylex";
 import { Tooltip } from "../basic/tooltip";
 
 const styles = stylex.create({
@@ -17,10 +17,6 @@ const styles = stylex.create({
     minWidth: 0,
     flexWrap: "wrap",
     gap: space.s0_5,
-  },
-  selected: {
-    backgroundColor: surface.accentSoft,
-    color: color.accentSoftForeground,
   },
   warning: {
     color: color.warningSoftForeground,
@@ -96,7 +92,6 @@ export function RatingBar<Value extends string>({
           disabled={readOnly || busy}
           isPending={pendingValue === option.value}
           onClick={(event) => onRate(option.value, event.currentTarget)}
-          {...stylex.props(value === option.value && styles.selected)}
         >
           <Icon glyph={option.icon} />
         </Tooltip.Button>

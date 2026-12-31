@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useRef, useState, type ComponentProps } from "react";
 import { companion, mark, plush } from "@flame/brand-assets";
 import { codeLabels, createTranslator, imageLabels } from "@flame/component-sdk";
 import {
@@ -12,12 +12,14 @@ import {
   CodeBlock,
   copyText,
   EvidenceImage,
+  FigureFrame,
   FigureViewer,
   ImageGallery,
   ImageGrid,
   ImageViewport,
   Markdown,
   PageStepper,
+  Prose,
   ProseCell,
   ProseHeaderCell,
   SourceDetails,
@@ -276,10 +278,17 @@ export function CalloutExample({ variant, locale }: LabExampleProps) {
   );
 }
 
-export function FigureViewerExample({ variant, locale }: LabExampleProps) {
+const isTall = (variant: string) => variant === views.downScroll.id;
+const routeWidth = (variant: string) => (isTall(variant) ? 280 : 1040);
+
+function RouteDrawing({
+  variant,
+  locale,
+  ...drawing
+}: Pick<LabExampleProps, "variant" | "locale"> & Pick<ComponentProps<"svg">, "className">) {
   const copy = foundationMessages[locale];
-  const vertical = variant === views.downScroll.id;
-  const width = vertical ? 280 : 1040;
+  const vertical = isTall(variant);
+  const width = routeWidth(variant);
   const height = vertical ? 728 : 280;
   const stops = [
     [copy.flowDock, "08:10", 100, 180],
@@ -289,69 +298,96 @@ export function FigureViewerExample({ variant, locale }: LabExampleProps) {
   ] as const;
   const line =
     "M100 180 H240 Q270 180 300 150 L350 100 Q370 80 400 80 H520 Q550 80 580 110 L620 150 Q650 180 680 180 H940";
-  function route(preview: boolean) {
-    return (
-      <svg
-        width={width}
-        height={height}
-        viewBox={`0 0 ${width} ${height}`}
-        role="img"
-        aria-label={copy.flowRoute}
-        {...stylex.props(preview && styles.route)}
+  return (
+    <svg
+      {...drawing}
+      width={width}
+      height={height}
+      viewBox={`0 0 ${width} ${height}`}
+      role="img"
+      aria-label={copy.flowRoute}
+    >
+      <g
+        transform={vertical ? "matrix(0 0.7 1 0 0 0)" : undefined}
+        fill="none"
+        strokeLinecap="round"
       >
-        <g
-          transform={vertical ? "matrix(0 0.7 1 0 0 0)" : undefined}
-          fill="none"
-          strokeLinecap="round"
-        >
-          <path d={line} stroke={surface.accentSoft} strokeWidth={28} />
-          <path d={line} stroke={color.accent} strokeWidth={5} />
-        </g>
-        {stops.map(([stop, time, along, across]) => {
-          const left = across > width / 2;
-          const x = vertical ? (left ? -34 : 34) : 0;
-          return (
-            <g
-              key={stop}
-              textAnchor={vertical ? (left ? "end" : "start") : "middle"}
-              transform={
-                vertical ? `translate(${across} ${along * 0.7})` : `translate(${along} ${across})`
-              }
-            >
-              <circle r="12" fill={surface.canvas} stroke={color.accent} strokeWidth={5} />
-              <text x={x} y={vertical ? -3 : -34} fontSize={26} fill={color.foreground}>
-                {stop}
-              </text>
-              <text x={x} y={vertical ? 26 : 49} fontSize={22} fill={color.muted}>
-                {time}
-              </text>
-            </g>
-          );
-        })}
-      </svg>
-    );
-  }
+        <path d={line} stroke={surface.accentSoft} strokeWidth={28} />
+        <path d={line} stroke={color.accent} strokeWidth={5} />
+      </g>
+      {stops.map(([stop, time, along, across]) => {
+        const left = across > width / 2;
+        const x = vertical ? (left ? -34 : 34) : 0;
+        return (
+          <g
+            key={stop}
+            textAnchor={vertical ? (left ? "end" : "start") : "middle"}
+            transform={
+              vertical ? `translate(${across} ${along * 0.7})` : `translate(${along} ${across})`
+            }
+          >
+            <circle r="12" fill={surface.canvas} stroke={color.accent} strokeWidth={5} />
+            <text x={x} y={vertical ? -3 : -34} fontSize={26} fill={color.foreground}>
+              {stop}
+            </text>
+            <text x={x} y={vertical ? 26 : 49} fontSize={22} fill={color.muted}>
+              {time}
+            </text>
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+function RouteViewer(view: Pick<LabExampleProps, "variant" | "locale">) {
+  const copy = foundationMessages[view.locale];
+  return (
+    <FigureViewer
+      label={copy.flowRoute}
+      labels={{
+        open: copy.figureOpen,
+        pan: copy.figurePan,
+        close: copy.close,
+        fit: copy.figureFit,
+        zoomIn: copy.figureIn,
+        zoomOut: copy.figureOut,
+        actualSize: imageLabels(createTranslator({}, view.locale)).actualSize,
+      }}
+    >
+      <RouteDrawing {...view} />
+    </FigureViewer>
+  );
+}
+
+export function FigureViewerExample({ variant, locale }: LabExampleProps) {
+  const view = { variant, locale };
   return (
     <div {...stylex.props(styles.stack)}>
       <div {...stylex.props(styles.row)}>
-        {copy.flowRoute}
-        <FigureViewer
-          label={copy.flowRoute}
-          labels={{
-            open: copy.figureOpen,
-            pan: copy.figurePan,
-            close: copy.close,
-            fit: copy.figureFit,
-            zoomIn: copy.figureIn,
-            zoomOut: copy.figureOut,
-            actualSize: imageLabels(createTranslator({}, locale)).actualSize,
-          }}
-        >
-          {route(false)}
-        </FigureViewer>
+        {foundationMessages[locale].flowRoute}
+        <RouteViewer {...view} />
       </div>
-      {route(true)}
+      <RouteDrawing {...view} {...stylex.props(styles.route)} />
     </div>
+  );
+}
+
+export function FigureFrameExample({ variant, locale }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const view = { variant, locale };
+  return (
+    <Prose scale="message">
+      <p>{copy.readerBody}</p>
+      <FigureFrame
+        label={copy.flowRoute}
+        width={routeWidth(variant)}
+        actions={<RouteViewer {...view} />}
+      >
+        <RouteDrawing {...view} />
+      </FigureFrame>
+      <p>{copy.calloutBody}</p>
+    </Prose>
   );
 }
 

@@ -1,10 +1,12 @@
 import * as stylex from "@stylexjs/stylex";
+import { OVERLAY_SURFACE } from "../control-surface";
 import { controlStyles } from "../control.styles";
 import {
   optionPopupStyles,
   overlayMotion,
   type OverlayState,
-} from "../overlay.styles";
+} from "./overlay.styles";
+import { popup } from "./popup.stylex";
 import {
   color,
   fontSize,
@@ -18,9 +20,9 @@ import { optionItem } from "./option-item.styles";
 const styles = stylex.create({
   popover: {
     "@layer components": {
-      minWidth: "min(13.75rem, 100%, calc(100svw - 2rem))",
-      maxWidth: "min(100%, calc(100svw - 2rem))",
-      maxHeight: "var(--available-height)",
+      minWidth: `min(13.75rem, ${popup.width})`,
+      maxWidth: `min(24rem, ${popup.width})`,
+      maxHeight: popup.height,
     },
   },
   menu: {
@@ -71,11 +73,13 @@ const styles = stylex.create({
 });
 
 export const dropdownClasses = {
-  popover: (state: OverlayState) =>
+  popover: (state: OverlayState, instantExit?: boolean) =>
     stylex.props(
+      OVERLAY_SURFACE.face,
       optionPopupStyles.surface,
       styles.popover,
-      overlayMotion(state),
+      !(instantExit && state.transitionStatus === "ending") &&
+        overlayMotion(state),
     ).className,
   menu: stylex.props(styles.menu, optionPopupStyles.list).className,
   section: stylex.props(styles.section).className,

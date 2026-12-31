@@ -11,7 +11,7 @@ import { Icon } from "./font-scale";
 import type { ControlProps } from "./retained-focus";
 import { selectClasses } from "./select.styles";
 import { SurfaceContext } from "../surface-context";
-import { color, space, type } from "../tokens.stylex";
+import { color, layout, space, type } from "../tokens.stylex";
 
 const styles = stylex.create({
   root: { position: "relative", minWidth: 0 },
@@ -19,7 +19,9 @@ const styles = stylex.create({
     width: "100%",
     paddingInlineEnd: space.s3,
   },
-  clearable: { paddingInlineEnd: space.s8 },
+  clearable: {
+    paddingInlineEnd: `calc(${layout.controlHeightXs} + 2 * ${space.s1})`,
+  },
   glyph: { flexShrink: 0, color: color.muted },
   size: {
     flexShrink: 0,
@@ -29,9 +31,7 @@ const styles = stylex.create({
   clear: {
     position: "absolute",
     insetBlock: 0,
-    insetInlineEnd: space.s1_5,
-    width: space.s5,
-    height: space.s5,
+    insetInlineEnd: space.s1,
     marginBlock: "auto",
   },
 });

@@ -12,19 +12,12 @@ import { Popover } from "../basic/popover";
 import { usePopoverExit } from "../basic/popover-exit";
 import { ScrollRegion } from "../basic/scroll-region";
 import { StatusDot, type StatusDotState } from "../basic/status-dot";
-import { color, leading, radius, space, type, weight } from "../tokens.stylex";
+import { color, leading, space, type, weight } from "../tokens.stylex";
 import { Tooltip } from "../basic/tooltip";
 import { vocab } from "../vocabulary";
 
 const styles = stylex.create({
-  panel: {
-    display: "flex",
-    flexDirection: "column",
-    overflow: "hidden",
-    width: "min(23rem, var(--available-width))",
-    maxHeight: "min(30rem, var(--available-height))",
-    borderRadius: radius.floatingPanel,
-  },
+  panel: { width: "23rem" },
   header: { paddingInline: space.s3, paddingBlock: space.s2, flexShrink: 0 },
   title: {
     flex: 1,
@@ -36,6 +29,7 @@ const styles = stylex.create({
   empty: { paddingInline: space.s3, paddingBlockEnd: space.s4 },
   reader: {
     minHeight: 0,
+    maxHeight: "28rem",
     overscrollBehavior: "contain",
     paddingBlockStart: 0,
     paddingBlockEnd: space.s2,

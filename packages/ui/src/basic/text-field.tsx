@@ -2,10 +2,7 @@ import { Field as BaseField } from "@base-ui/react/field";
 import { Input as BaseInput } from "@base-ui/react/input";
 import { use, type ComponentPropsWithRef, type CSSProperties } from "react";
 import { composeClassName } from "../class-name";
-import {
-  fieldControlClassName,
-  type InputLayout,
-} from "./field-control.styles";
+import { fieldControlClassName, type InputLayout } from "./text-field.styles";
 import { useRetainedFocus, type ControlProps } from "./retained-focus";
 import { SurfaceContext } from "../surface-context";
 

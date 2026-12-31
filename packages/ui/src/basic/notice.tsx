@@ -16,7 +16,7 @@ import { toneInk } from "../tone-ink";
 import {
   color,
   fontSize,
-  rowInset,
+  room,
   space,
   surface,
   weight,
@@ -37,7 +37,7 @@ const styles = stylex.create({
     alignItems: "flex-start",
     gap: space.s2,
     width: { default: "100%", [UNDER_ITS_RECORD]: "auto" },
-    marginInline: { default: null, [UNDER_ITS_RECORD]: rowInset.inline },
+    marginInline: { default: null, [UNDER_ITS_RECORD]: room.rowInset },
     marginBlock: { default: null, [UNDER_ITS_RECORD]: space.s2 },
     color: color.foreground,
     fontSize: fontSize.uiMd,

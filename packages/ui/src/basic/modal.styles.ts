@@ -1,13 +1,13 @@
 import * as stylex from "@stylexjs/stylex";
 import type { Dialog } from "@base-ui/react/dialog";
-import { backdropMotion, dialogMotion } from "../overlay.styles";
+import { OVERLAY_SURFACE } from "../control-surface";
+import { backdropMotion, dialogMotion } from "./overlay.styles";
 import {
   color,
   fontSize,
   layout,
   radius,
   space,
-  surface,
   weight,
 } from "../tokens.stylex";
 
@@ -44,7 +44,7 @@ const styles = stylex.create({
   // The room above gives way once the dialog needs all of the height.
   containerHeld: {
     "@layer components": {
-      "::before": { content: "", flex: "0 1 var(--dialog-room)" },
+      "::before": { content: "", flex: "0 1 var(--modal-room)" },
     },
   },
   dialog: {
@@ -58,8 +58,6 @@ const styles = stylex.create({
       overflow: "clip",
       padding: space.s6,
       borderRadius: radius.floatingPanel,
-      backgroundColor: surface.overlay,
-      boxShadow: "var(--overlay-shadow)",
       outline: "none",
       pointerEvents: "auto",
     },
@@ -95,7 +93,7 @@ const styles = stylex.create({
       gap: space.s3,
       paddingInlineEnd: {
         default: 0,
-        ':is([data-slot="modal-close-trigger"] + *)': space.s6,
+        ":is([data-modal-close] + *)": space.s6,
       },
     },
   },
@@ -146,10 +144,10 @@ const styles = stylex.create({
   },
 });
 
-export type DialogSize = "sm" | "md" | "lg" | "xl" | "full";
+export type ModalSize = "sm" | "md" | "lg" | "xl" | "full";
 
-export interface DialogLayout {
-  size: DialogSize;
+export interface ModalLayout {
+  size: ModalSize;
   placement: "auto" | "top";
   /** The top edge stays where it is. */
   isHeld: boolean;
@@ -157,10 +155,10 @@ export interface DialogLayout {
 
 type MotionState = Pick<Dialog.Popup.State, "open" | "transitionStatus">;
 
-export const dialogClasses = {
+export const modalClasses = {
   backdrop: (state: MotionState) =>
     stylex.props(styles.backdrop, backdropMotion(state)).className,
-  container: (state: MotionState, { size, placement, isHeld }: DialogLayout) =>
+  container: (state: MotionState, { size, placement, isHeld }: ModalLayout) =>
     stylex.props(
       styles.container,
       size === "full" && styles.containerFull,
@@ -168,8 +166,9 @@ export const dialogClasses = {
       (state.open || state.transitionStatus === "ending") &&
         dialogMotion(placement, size === "full"),
     ).className,
-  dialog: ({ size, placement, isHeld }: DialogLayout) =>
+  dialog: ({ size, placement, isHeld }: ModalLayout) =>
     stylex.props(
+      OVERLAY_SURFACE.face,
       styles.dialog,
       placement === "auto" && styles.auto,
       styles[size],

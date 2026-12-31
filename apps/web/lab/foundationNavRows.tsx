@@ -11,6 +11,7 @@ import {
   NavGroup,
   NavList,
   NavRow,
+  ShortcutKeys,
   vocab,
 } from "@flame/ui";
 import { foundationMessages } from "./foundationMessages";
@@ -67,6 +68,7 @@ export function NavRowExample({ locale, variant, observe }: LabExampleProps) {
   const entries = notes(locale);
   const journal = copy.readerJournal.split("\n\n").map((entry) => entry.split("\n"));
   const preview = variant === views.navPreview.id;
+  const hint = variant === views.withHint.id;
   if (variant === views.wideName.id || preview) entries[0] = copy.navLongNote;
   for (let i = 0; i < created; i++) {
     entries.push(copy.readerTitle + " " + (i + 1));
@@ -135,7 +137,8 @@ export function NavRowExample({ locale, variant, observe }: LabExampleProps) {
                   }
                 : undefined
             }
-            note={preview ? undefined : journal[i]?.[0]}
+            note={preview || hint ? undefined : journal[i]?.[0]}
+            hint={hint && <ShortcutKeys combo={`Mod+${i + 1}`} compact />}
           >
             {entry}
           </NavRow>

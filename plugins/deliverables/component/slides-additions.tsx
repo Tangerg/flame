@@ -92,7 +92,7 @@ function Additions({
       <Button variant="tertiary" disabled={disabled}>
         {label}
       </Button>
-      <Dropdown.Popover placement="bottom start" aria-label={label}>
+      <Dropdown.Popover aria-label={label}>
         <Dropdown.Menu>
           <MenuActions items={items} />
         </Dropdown.Menu>

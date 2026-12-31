@@ -26,18 +26,14 @@ import { isImeKey } from "../keyboard";
 import { DialogPresenceContext } from "../dialog-presence";
 import { useHiddenRootRetirement } from "./popup-visibility";
 import { OverlayContent } from "../surface-context";
-import {
-  dialogClasses,
-  type DialogLayout,
-  type DialogSize,
-} from "./dialog.styles";
+import { modalClasses, type ModalLayout, type ModalSize } from "./modal.styles";
 
 interface Dismissal {
   isDismissable: boolean;
   isKeyboardDismissDisabled: boolean;
 }
 
-const LayoutContext = createContext<DialogLayout>({
+const LayoutContext = createContext<ModalLayout>({
   size: "md",
   placement: "auto",
   isHeld: false,
@@ -62,8 +58,8 @@ export interface ModalContainerProps extends Omit<
   ComponentPropsWithRef<typeof BaseDialog.Popup>,
   "render"
 > {
-  placement?: DialogLayout["placement"];
-  size?: DialogSize;
+  placement?: ModalLayout["placement"];
+  size?: ModalSize;
 }
 
 /** What Base UI's two dialogs have in common: each takes only handles of its own kind. */
@@ -165,7 +161,7 @@ function dialogComponent(
           <BaseDialog.Viewport
             data-slot={`${block}-backdrop`}
             {...props}
-            className={composeClassName(dialogClasses.backdrop, className)}
+            className={composeClassName(modalClasses.backdrop, className)}
           >
             {children}
           </BaseDialog.Viewport>
@@ -216,7 +212,7 @@ function dialogComponent(
                 )
         }
         className={composeClassName(
-          (state) => dialogClasses.container(state, layout),
+          (state) => modalClasses.container(state, layout),
           className,
         )}
         render={(popup, state) => (
@@ -225,7 +221,7 @@ function dialogComponent(
               onPointerDownCapture: hold,
               onKeyDownCapture: hold,
               style: {
-                "--dialog-room": isHeld && `${room}px`,
+                "--modal-room": isHeld && `${room}px`,
               } as CSSProperties,
             })}
             // A second press while the dialog leaves must not send its command again.
@@ -245,7 +241,7 @@ function dialogComponent(
         <div
           data-slot={`${block}-dialog`}
           {...props}
-          className={clsx(dialogClasses.dialog(layout), className)}
+          className={clsx(modalClasses.dialog(layout), className)}
         />
       </OverlayContent>
     );
@@ -275,7 +271,7 @@ function dialogComponent(
       <BaseDialog.Title
         data-slot={`${block}-heading`}
         {...props}
-        className={composeClassName(dialogClasses.heading, className)}
+        className={composeClassName(modalClasses.heading, className)}
       />
     );
   }
@@ -286,11 +282,11 @@ function dialogComponent(
     Backdrop,
     Container,
     Dialog,
-    Header: part("header", dialogClasses.header),
+    Header: part("header", modalClasses.header),
     Heading,
     Description: BaseDialog.Description,
-    Body: part("body", dialogClasses.body),
-    Footer: part("footer", dialogClasses.footer),
+    Body: part("body", modalClasses.body),
+    Footer: part("footer", modalClasses.footer),
   });
 }
 
@@ -345,9 +341,9 @@ function CloseTrigger({ className, ...props }: CloseButtonProps) {
     <BaseDialog.Close
       render={
         <CloseButton
-          data-slot="modal-close-trigger"
+          data-modal-close=""
           {...props}
-          className={composeClassName(dialogClasses.closeTrigger, className)}
+          className={composeClassName(modalClasses.closeTrigger, className)}
         />
       }
     />

@@ -59,7 +59,7 @@ function CopyMenuRoot({ label, copiedLabel, items, icon }: CopyMenuProps) {
           <Icon glyph={ChevronDown} size="xs" />
         </Button>
       )}
-      <Dropdown.Popover placement="bottom start">
+      <Dropdown.Popover>
         <Dropdown.Menu aria-label={label}>
           {items.map((item) => (
             <CopyMenuItem key={item.label} {...item} />

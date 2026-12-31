@@ -1,8 +1,10 @@
 import * as stylex from "@stylexjs/stylex";
 import { useId, useRef, type ReactElement, type ReactNode } from "react";
 import { Modal, type ModalContainerProps } from "../basic/modal";
+import { MEDIA_SURFACE } from "../control-surface";
 import { scrollReaderWithLocalArrow } from "../reader-selection";
 import { ScrollRegion } from "../basic/scroll-region";
+import { lightbox } from "./lightbox-dialog.stylex";
 import { layout, space, surface } from "../tokens.stylex";
 
 const styles = stylex.create({
@@ -23,7 +25,7 @@ const styles = stylex.create({
   documentHeader: {
     position: "relative",
     flexShrink: 0,
-    paddingInlineStart: space.s6,
+    paddingInlineStart: `calc(${layout.controlGap} + ${lightbox.documentInset})`,
     // The dialog leaves its edges to the document, so the close button stands on this line.
     paddingInlineEnd: space.s12,
     paddingBlockEnd: layout.contentGap,
@@ -48,12 +50,12 @@ const styles = stylex.create({
     outline: "none",
     overscrollBehavior: "contain",
     marginInline: layout.controlGap,
-    "--document-inset": `calc(${space.s6} - ${layout.controlGap})`,
-    paddingInline: "var(--document-inset)",
+    paddingInline: lightbox.documentInset,
     paddingBlockEnd: space.s6,
     scrollPaddingBlock: layout.controlGap,
   },
-  media: { padding: 0, backgroundColor: surface.mediaField },
+  edgeToEdge: { paddingInline: 0 },
+  media: { padding: 0 },
 });
 
 interface LightboxBaseProps extends Pick<
@@ -81,6 +83,8 @@ export type LightboxDialogProps = LightboxBaseProps &
         closeLabel: string;
         contentLabel: string;
         contentDirection?: "ltr" | "rtl";
+        /** Set for content that keeps its own words clear of the edges. */
+        edgeToEdge?: boolean;
         prepareDocument?: (viewport: HTMLDivElement | null) => void;
       }
   );
@@ -130,7 +134,12 @@ export function LightboxDialog(props: LightboxDialogProps) {
               onKeyDown={onKeyDown}
             >
               <Modal.Dialog
-                {...stylex.props(styles.dialog, styles[kind], extra)}
+                {...stylex.props(
+                  styles.dialog,
+                  styles[kind],
+                  kind === "media" && MEDIA_SURFACE.field,
+                  extra,
+                )}
               >
                 {props.kind === "document" ? (
                   <>
@@ -143,7 +152,10 @@ export function LightboxDialog(props: LightboxDialogProps) {
                       dir={props.contentDirection}
                       label={props.contentLabel}
                       data-focus-inset=""
-                      styles={styles.documentBody}
+                      styles={[
+                        styles.documentBody,
+                        props.edgeToEdge && styles.edgeToEdge,
+                      ]}
                       onKeyDown={(event) => {
                         if (
                           event.key === "ArrowUp" ||

@@ -1,5 +1,6 @@
 import type { Select } from "@base-ui/react/select";
 import * as stylex from "@stylexjs/stylex";
+import { OVERLAY_SURFACE } from "../control-surface";
 import { controlStyles } from "../control.styles";
 import { fieldFace, type FieldCondition } from "./field-face.styles";
 import { optionItem } from "./option-item.styles";
@@ -7,8 +8,9 @@ import {
   optionPopupStyles,
   overlayMotion,
   type OverlayState,
-} from "../overlay.styles";
-import { color, layout, motion, radius, space, type } from "../tokens.stylex";
+} from "./overlay.styles";
+import { popup } from "./popup.stylex";
+import { color, layout, motion, space, type } from "../tokens.stylex";
 
 // A list keeps its text and marks on the edges of its trigger.
 const TEXT_START = `calc(${space.s3} - ${layout.menuInset})`;
@@ -61,31 +63,29 @@ const styles = stylex.create({
   openIndicator: { "@layer components": { rotate: "180deg" } },
   popup: {
     "@layer components": {
-      minWidth: "var(--anchor-width)",
+      minWidth: popup.triggerWidth,
       // A long option wraps instead of drawing the list across the window.
-      maxWidth: "min(26rem, var(--available-width))",
-      maxHeight: "var(--available-height)",
+      maxWidth: `min(26rem, ${popup.width})`,
+      maxHeight: popup.height,
     },
   },
   // Holds its width while options come and go.
   searchedPopup: {
     "@layer components": {
-      width: "max(var(--anchor-width), min(20rem, var(--available-width)))",
+      width: `max(${popup.triggerWidth}, min(20rem, ${popup.width}))`,
       maxWidth: "none",
-      maxHeight: "min(24rem, var(--available-height))",
+      maxHeight: `min(24rem, ${popup.height})`,
     },
   },
   // Stands beside a text that is being written, not in its place.
   shortPopup: {
     "@layer components": {
-      maxHeight: "min(16rem, var(--available-height))",
+      maxHeight: `min(16rem, ${popup.height})`,
     },
   },
   search: {
     flexShrink: 0,
     margin: layout.menuInset,
-    borderRadius: radius.menu,
-    "--search-field-inset": TEXT_START,
   },
   list: {
     "@layer components": {
@@ -162,6 +162,7 @@ export const selectClasses = {
 export const selectListClasses = {
   popup: (state: OverlayState, kind?: "searched" | "short") =>
     stylex.props(
+      OVERLAY_SURFACE.face,
       optionPopupStyles.surface,
       styles.popup,
       kind === "searched" && styles.searchedPopup,

@@ -15,6 +15,7 @@ import {
   color,
   fontSize,
   radius,
+  room,
   space,
   surface,
   weight,
@@ -377,7 +378,7 @@ function Datum({
                 : v.highlighted
                   ? color.warningSoftForeground
                   : active
-                    ? surface.canvas
+                    ? room.ground
                     : "none"
             }
             strokeWidth={2}

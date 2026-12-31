@@ -1,36 +1,35 @@
 import * as stylex from "@stylexjs/stylex";
 import { fieldGroup, groupInput } from "./field-group.styles";
 import type { FieldCondition } from "./field-face.styles";
-import { motion, space } from "../tokens.stylex";
+import { fontSize, layout, motion, radius, space } from "../tokens.stylex";
 
 const styles = stylex.create({
-  // On a raised surface the fill and the darker glyph show the focus.
-  quiet: {
+  sm: {
     "@layer components": {
-      "--field-fill": {
-        default: "var(--fill)",
-        ":focus-within": "var(--fill-hover)",
-      },
-      "--search-icon-ink": { ":focus-within": "var(--foreground)" },
-      outline: {
-        default: null,
-        "@media (forced-colors: active)": {
-          default: "1px solid FieldText",
-          ":focus-within": "var(--focus-ring)",
-        },
-      },
+      height: layout.controlHeightSm,
+      fontSize: fontSize.uiSm,
     },
   },
+  leading: { "@layer components": { borderRadius: radius.menu } },
   icon: {
     "@layer components": {
       pointerEvents: "none",
-      color: "var(--search-icon-ink, var(--field-placeholder))",
-      marginInlineStart: "var(--search-field-inset, calc(var(--spacing) * 3))",
+      color: "var(--field-placeholder)",
+      marginInlineStart: space.s3,
       transitionProperty: "color",
       transitionDuration: motion.color,
       transitionTimingFunction: motion.easeState,
     },
   },
+  litIcon: {
+    "@layer components": {
+      color: {
+        default: "var(--field-placeholder)",
+        ":is(:focus-within > *)": "var(--foreground)",
+      },
+    },
+  },
+  leadingIcon: { "@layer components": { marginInlineStart: space.s2 } },
   input: {
     "@layer components": {
       paddingInlineStart: space.s2,
@@ -39,17 +38,29 @@ const styles = stylex.create({
     },
   },
   clearableInput: { "@layer components": { paddingInlineEnd: space.s2 } },
-  clear: { width: space.s5, height: space.s5, marginInlineEnd: space.s2 },
+  clear: { marginInlineEnd: space.s1 },
   nothingToClear: { opacity: 0 },
 });
 
+export interface SearchLook {
+  size?: "sm" | "md";
+  /** The rows of a list follow below it: it starts where their text does and has their corners. */
+  leadsList?: boolean;
+}
+
 export const searchFieldClasses = {
-  group: (condition: FieldCondition) =>
+  group: ({ size, leadsList }: SearchLook, condition: FieldCondition) =>
     stylex.props(
-      fieldGroup(condition),
-      condition.raised && !condition.invalid && styles.quiet,
+      fieldGroup({ ...condition, shaded: true }),
+      size === "sm" && styles.sm,
+      leadsList && styles.leading,
     ).className,
-  icon: stylex.props(styles.icon).className,
+  icon: ({ leadsList }: SearchLook, { raised, invalid }: FieldCondition) =>
+    stylex.props(
+      styles.icon,
+      raised && !invalid && styles.litIcon,
+      leadsList && styles.leadingIcon,
+    ).className,
   input: (clearable: boolean) =>
     stylex.props(groupInput, styles.input, clearable && styles.clearableInput)
       .className,

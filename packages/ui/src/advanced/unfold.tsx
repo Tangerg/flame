@@ -3,10 +3,16 @@ import { themeTiming } from "../theme-motion";
 
 export function unfold(element: HTMLElement) {
   const style = getComputedStyle(element);
+  // The gap that its column adds for it opens along.
+  const { rowGap } = getComputedStyle(element.parentElement!);
   element.animate(
     {
       height: ["0px", style.height],
       paddingBlock: ["0px", style.paddingBlock],
+      marginBlockStart: [
+        `${-(parseFloat(rowGap) || 0)}px`,
+        style.marginBlockStart,
+      ],
       overflowY: ["clip", "clip"],
     },
     themeTiming("med"),

@@ -20,6 +20,7 @@ import { handoffFocus } from "../focus";
 import { isImeKey } from "../keyboard";
 import { optionItem } from "../basic/option-item.styles";
 import { Popover } from "../basic/popover";
+import { popup } from "../basic/popup.stylex";
 import { SearchField } from "../basic/search-field";
 import type { Placement as OverlayPlacement } from "../basic/overlay-placement";
 import { motion } from "motion/react";
@@ -42,12 +43,7 @@ const focusedChoiceOrDetails = ":has(:focus-visible, button:focus)";
 
 const styles = stylex.create({
   hideWhenEmpty: { display: { default: null, ":empty": "none" } },
-  search: {
-    flexShrink: 0,
-    borderRadius: radius.menu,
-    "--search-field-inset": space.s2,
-  },
-
+  search: { flexShrink: 0 },
   rowText: { minWidth: 0, overflowWrap: "anywhere" },
   rowLine: {
     display: "flex",
@@ -59,16 +55,9 @@ const styles = stylex.create({
   fitRowText: { maxInlineSize: "100%" },
   caption: { flexShrink: 0, color: color.foregroundFaint },
   popup: {
-    "--layout-menu-inset": space.s1_5,
     padding: layout.menuInset,
-    display: "flex",
     width: "max(300px, 22em)",
-    maxWidth: "var(--available-width)",
-    maxHeight:
-      "min(max(320px, 23em) + var(--control-target-min), var(--available-height))",
-    flexDirection: "column",
-    overflow: "hidden",
-    borderRadius: radius.floatingPanel,
+    maxHeight: `min(max(320px, 23em) + var(--control-target-min), ${popup.height})`,
   },
   rankedBody: {
     display: { default: "flex", ":is([hidden])": "none" },
@@ -125,7 +114,6 @@ const styles = stylex.create({
     userSelect: "none",
   },
   rankedItem: {
-    "--button-radius": radius.menu,
     display: "grid",
     alignItems: "center",
     borderRadius: radius.menu,
@@ -146,26 +134,21 @@ const styles = stylex.create({
     paddingInlineEnd: `calc(${space.s2} + var(--mark-room))`,
   },
   detailedChoice: {
-    paddingInlineEnd: `calc(${space.s2} + var(--mark-room) + var(--control-height-sm))`,
+    paddingInlineEnd: `calc(${space.s2} + var(--mark-room) + ${layout.controlHeightXs})`,
   },
   mark: { position: "absolute", insetInlineEnd: space.s2 },
   detailsAction: {
     gridArea: "1 / 1",
     justifySelf: "end",
     marginInlineEnd: `calc(var(--icon-md) + ${space.s2})`,
-    color: color.muted,
     opacity: { default: "var(--catalog-info-opacity, 1)", ":focus-visible": 1 },
     pointerEvents: {
       default: "var(--catalog-info-events, auto)",
       ":focus-visible": "auto",
     },
   },
-  insetFocus: {
-    outlineOffset: { ":focus-visible": "var(--focus-inset-offset)" },
-  },
   optionWarning: { display: "block", color: color.muted },
   footer: {
-    "--button-radius": radius.menu,
     display: "flex",
     alignItems: "center",
     justifyContent: "space-between",
@@ -183,9 +166,10 @@ const styles = stylex.create({
   detailHeader: {
     display: "flex",
     alignItems: "center",
-    gap: space.s2,
+    gap: space.s1_5,
     flexShrink: 0,
-    paddingInlineEnd: space.s2,
+    paddingBlock: space.s0_5,
+    paddingInline: `${space.s0_5} ${space.s2}`,
   },
   detailTitle: {
     margin: 0,
@@ -486,9 +470,10 @@ export function RankedCatalogPicker<Item extends CatalogPickerItem>({
           aria-label={details.label(item)}
           title={details.title}
           variant="ghost"
+          tone="muted"
           isIconOnly
-          size="sm"
-          {...stylex.props(styles.detailsAction, styles.insetFocus)}
+          size="xs"
+          {...stylex.props(styles.detailsAction)}
           onClick={(event) => {
             detailOrigin.current = event.currentTarget;
             setHoveredId(undefined);
@@ -521,11 +506,9 @@ export function RankedCatalogPicker<Item extends CatalogPickerItem>({
         finalFocus={finalFocus}
         aria-label={label}
         placement={placement}
-        style={
-          heldHeight && searching && !showingDetails
-            ? { height: `min(${heldHeight}px, var(--available-height))` }
-            : undefined
-        }
+        style={{
+          height: searching && !showingDetails ? heldHeight : undefined,
+        }}
         {...stylex.props(styles.popup, type.uiMd)}
       >
         <motion.div
@@ -549,6 +532,7 @@ export function RankedCatalogPicker<Item extends CatalogPickerItem>({
             value={query}
             onValueChange={updateQuery}
             onKeyDown={navigateFromSearch}
+            leadsList
             {...stylex.props(styles.search)}
           />
           <div
@@ -613,12 +597,11 @@ export function RankedCatalogPicker<Item extends CatalogPickerItem>({
             <div {...stylex.props(styles.detailHeader)}>
               <Button
                 ref={detailBackRef}
-                {...stylex.props(styles.insetFocus)}
                 aria-label={details.backLabel}
                 title={details.backLabel}
                 variant="ghost"
                 isIconOnly
-                size="sm"
+                size="xs"
                 onClick={() => setDetailId(undefined)}
               >
                 <Icon glyph={ChevronLeft} size="sm" />

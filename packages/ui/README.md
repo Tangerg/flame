@@ -238,6 +238,7 @@ promise settles.
 | Edit code, commands or literal configuration         | `CodeField`                                                                                           | Value, field feedback and optional keyboard submission                                  |
 | Add or edit a record                                 | `FormDialog`, or `TextEditorDialog` for one text                                                      | Values, the command and what became of it                                               |
 | Open a control that owns its actions                 | `ContentDialog`                                                                                       | Trigger or open state, content and dismissal policy                                     |
+| Show a drawing within a text                         | `FigureFrame`                                                                                         | The drawing as an `svg`, its natural width, its name and commands over its corner       |
 | Enlarge and pan a diagram                            | `FigureViewer`                                                                                        | A natural-size figure with selectable text, its name and translated controls            |
 | Enlarge a chart or document                          | `LightboxDialog`                                                                                      | The chart and controls, or a document and its name                                      |
 | Cite a resource or link out in text                  | `ResourceLink`, `Link.External`                                                                       | Original address, optional title and note                                               |
@@ -310,6 +311,7 @@ promise settles.
 | Write a message with attachments, tools and a status | `DraftBox`, `DraftBox.Input`                                                                          | Draft value or rich editor, attachments, commands and drop policy                       |
 | Send, add to a reply or stop work                    | `DraftActions`                                                                                        | Commands, readiness, shortcuts and how to return to the draft                           |
 | Talk with an agent                                   | `Conversation` with a `Transcript` and a `MessageField`                                               | What was said and done, the draft and its commands                                      |
+| Hold a message of a conversation                     | `MessageFrame` around its text and `MessageActions`                                                   | Whose message it is and whether its actions are yet to come                             |
 | Attach a file or a passage                           | `AttachmentChip`                                                                                      | Name, icon, preview, destination and removal                                            |
 | Edit an attached text block                          | `TextAttachment`, `textAttachmentLabel`                                                               | Saved text, localized counts and editor actions                                         |
 | Group pictures and named attachments                 | `AttachmentTray` with `AttachmentImage` and `AttachmentChip`                                          | Stable IDs, pictures, content, localized actions and announcements                      |
@@ -522,7 +524,8 @@ editable field. A touch on the trigger focuses the dialog itself. Name the
 close button with `closeLabel`. Allow a press outside with `isDismissable`
 only if closing that way keeps user input.
 
-Put `FigureViewer` beside a diagram's caption. It supplies the expand
+Put `FigureViewer` beside a diagram's caption, or among the `actions` of the
+`FigureFrame` that holds the drawing within a text. It supplies the expand
 button and opens a second rendering of the figure. Use distinct IDs for
 SVG fragments in the two copies. Start with a natural width and height,
 so the viewer can fit the drawing without enlarging a small one. It
@@ -533,7 +536,8 @@ pan temporarily or switch on the hand tool.
 Use `LightboxDialog` for a larger view of the same content. A figure supplies
 its own controls and way to close. For a document, give the scrolling region
 a `contentLabel` and the close button a `closeLabel`. The region receives
-focus and handles vertical arrow keys.
+focus and handles vertical arrow keys. Set `edgeToEdge` for a document that
+keeps its own words clear of the edges.
 
 `ReaderDialog` opens on the reading area. A string preserves line breaks.
 Pass children for structured results and `source` for a file or page address.
@@ -922,8 +926,9 @@ Use `NavRow` for a destination in a navigation list. Give the current page
 `active`. Where another row in view already stands out for the same page, set
 `active="repeated"`. For a row that only folds its children, set `expanded`. When
 the row also opens a page, give it a separate `toggle` beside its icon.
-The trailing `action` can be a single command or a menu trigger. Keep
-interactive elements out of the row label, detail and preview.
+The trailing `action` can be a single command or a menu trigger. A `hint`, such
+as the keys for the row, comes in at its end on approach. Keep interactive
+elements out of the row label, detail, hint and preview.
 
 A text label reveals itself on overflow. For a richer preview, supply
 `preview.facts` and an optional `time` with an ISO value and locale. A
@@ -1148,8 +1153,9 @@ text or an `ActivityValue` with `kind` set to `path`, `machine` or `prose`.
 Use `ActivityText` to present the same values elsewhere. The line adds a
 disclosure only when it has children. A clipped path appears in full above the
 opened result. Pass `open` and `onOpenChange` together when a transcript owns
-the expanded items. Place independent controls in `actions` and an action
-failure in `notice`, so either remains reachable while collapsed. One `active`
+the expanded items. The commands in `actions` come in on approach. Put what has
+to stay in view, such as the way to stop the work, in `controls`, and a failure
+of either in `notice`. A collapsed line keeps them within reach. One `active`
 line can go through several steps. Change its words and icon in place and the
 new words are written over the last ones.
 
@@ -1159,8 +1165,7 @@ close stand still while what follows them moves up. Set `reveal` to open them
 at once for a passage that is about to be shown, and `searchable` to keep
 closed steps where a search finds them. Use `ActivityLink` for work with a
 separate view. Its `onOpen` receives the button that should regain focus when
-that view closes. `actionVisibility.shown` on a secondary control reveals it
-on hover, keyboard focus and touch.
+that view closes.
 
 Give `SentMessage` the full text and translated `labels` for opening and
 closing long messages. A short `preview` can stand in for the text until it
@@ -1168,12 +1173,15 @@ opens. Search reads only the original. Use `revealMessageFold(frame, range)`
 on the `[data-slot="message-fold"]` around a match before measuring the
 destination. A match already above the fade keeps the fold closed.
 
-For replies, put `MessageActions` inside the `actionVisibility.host` of the reply.
-Keep the row in flow so it can appear without shifting the text. Set `pinned`
-on the latest settled reply to keep its first button visible. A pressed rating
-keeps its neighbors visible too. Use `MessageActions.Button` for individual
-commands, `CopyButton` for text and `RatingBar` for feedback. Expensive action
-details can subscribe while `useMessageActionsActive()` is true.
+Hold each message in a `MessageFrame`, with its `MessageActions` below the text.
+The keyboard reaches a message as a whole, and its actions come in on approach.
+Set `sent` for what the reader wrote. Set `awaitsActions` while a reply is still
+being written, so that its end stays where it is once they are there. Set
+`pinned` on the actions of the latest settled reply to keep the first button in
+view. A pressed rating keeps its neighbors visible too. Use
+`MessageActions.Button` for individual commands, `CopyButton` for text and
+`RatingBar` for feedback. Expensive action details can subscribe while
+`useMessageActionsActive()` is true.
 
 Pass the same buttons as `actions` to `SentMessage`. Compose `SentMessage.Row`,
 `SentMessage.Bubble` and `SentMessage.Body` for rich messages inside an
@@ -1709,6 +1717,11 @@ link to it, because loading it would tell its server who reads the text. A
 layout leaves out unused link definitions, and comments where `html` is set, so
 show the source where somebody has to approve all of a text.
 
+Use `FigureFrame` for a drawing within a text. Give it the natural `width` of
+the drawing. A wide one reaches past the text as far as its place gives it
+`room.figure`, then shrinks a little, then scrolls. Its `actions` come in over
+the corner on approach.
+
 Use `TableReader` for an authored table that can open at a larger scale.
 Supply native table sections once, with `ProseCell` and `ProseHeaderCell`.
 The table fills the reading width. Where its place gives it `room.table`, a wide
@@ -1773,7 +1786,11 @@ The region keeps a focused child in view as the window changes size.
 Use `ScrollFrame` for independently scrolling code and tables. Its ref and
 focus props address the native viewport. Supply a `contentElement` when the
 measured content must keep its semantics, such as a table with a sticky header.
-For a pinned header, set `--frame-header-height` to its measured height.
+Set `pinnedHeader` or `pinnedStart` for a table whose headings or first column
+stay in view. The frame measures them and keeps clear of them whatever a search
+or the keyboard brings into view. Set `wholeColumns` when each step of its
+scroll ends on a column. A `ProseTable` pins the same parts with `pinnedHeader`
+and `pinnedColumn`.
 Pass the reading direction as `dir` when it differs from the interface.
 This keeps the scroll thumb and viewport moving in the same direction.
 An owner that measures its own content, as `TableReader` does, says which ways
@@ -1830,14 +1847,16 @@ context menu with its own interaction model.
 - A whole pane that takes the keyboard shows a short bar at its start, because
   a ring around it would outshout what is in it. Put `focusBar.pane` on what
   takes the focus and `focusBar.surface` on the positioned element around it.
-  Use `focusBar.along` where that can be taller than the view.
 - Let the innermost overlay handle Escape. A tooltip explains a control.
   Put interactive content in a popover or dialog. Give icon-only controls
   their own names even when a tooltip is present.
-- A `Popover.Dialog` is as wide as what it holds, up to a comfortable measure,
-  and scrolls what does not fit the window. A `Popover` with `openOnHover`
-  previews what its trigger stands for and leaves the focus alone. Give it `onPress` when pressing the trigger goes
-  somewhere, and show nothing there that only a pointer could reach.
+- Popups stand at one distance from their controls and never outgrow the room
+  beside them. A `Popover.Dialog` is as wide as what it holds, up to a
+  comfortable measure, and scrolls the rest. Give a popup a width only where its
+  content has none of its own.
+- A `Popover` with `openOnHover` previews what its trigger stands for and leaves
+  the focus alone. Give it `onPress` when pressing the trigger goes somewhere,
+  and show nothing there that only a pointer could reach.
 - Give a `Dropdown.Item` its key in `shortcut`. A command that moves focus runs
   in `onAfterClose`, once the menu has let go of it.
 - Use `Tooltip.Button` for a short action hint. It shares the button's
@@ -1850,9 +1869,18 @@ context menu with its own interaction model.
   as the second argument. Set `triggerId` to move the open preview.
 - Choose a button's height with `size` alone. One line makes exactly that
   height, with or without an icon or a border, so neighbors line up. A field
-  of one line is as tall as an `md` button. Sizes follow the pointer: a coarse
-  one enlarges every control in [document styles](src/document.css). The
-  window's width only changes the layout.
+  of one line is as tall as an `md` button. `xs` is for a button inside a row, a
+  tab or a field. Sizes follow the pointer: a coarse one enlarges every control
+  in [document styles](src/document.css). The window's width only changes the
+  layout.
+- The props of a button choose the rest of its look. `raised` floats over what
+  scrolls beneath it. `tone` gives a borderless button the ink of the text around
+  it, of the accent or of a warning. `shape="pill"` rounds its ends, and
+  `fullWidth` fills the cell it stands in. One that is switched on, with
+  `aria-pressed`, takes the accent. One that stands for the place where the
+  reader is, with `aria-current`, stays neutral.
+- Set `leadsList` on a `SearchField` with the rows of a list right below it. Its
+  text then starts where theirs does.
 - Preserve focus while a button is pending. `Button` centers its spinner over
   a plain text label while retaining the label's width and accessible name.
   Most work ends before the spinner shows. Use the control's disabled
@@ -1910,7 +1938,8 @@ others what they need under a name of its own:
 - A choice of the caller is a prop with named values.
 - What a place gives to the parts in it is a token of
   [`room`](src/tokens.stylex.ts), such as how high source may get. The place
-  sets it on an element and the parts read it.
+  sets it on an element and the parts read it. Whatever paints a plane sets
+  `room.ground` to its color, which covers what passes beneath a pinned part.
 - What a part takes from the text around it is a constant such as `prose.step`.
 - What code has to find in the page is a function such as `closestPanelBody`.
 
@@ -1918,6 +1947,11 @@ Write styles in the file of their component, and in a `.styles.ts` beside it
 once several files share them. CSS for what a component does not render itself,
 such as the elements of a text, stands in the folder of its owner.
 [`document.css`](src/document.css) is for the page as a whole.
+
+A custom property written by its name belongs to the files of one folder that
+start with the same word, such as `reading-*`. What more of them share is
+declared in a `.stylex.ts` file. The variables and state attributes of Base UI
+stay in `basic`, which passes measures on under names such as `popup.width`.
 
 Export components from `index.ts` alone. A subpath is for a module that hosts
 load apart or without React. The source check at the root refuses imports that

@@ -216,8 +216,8 @@ function SortableTabRow({
             tabIndex={0}
             variant="ghost"
             isIconOnly
-            {...stylex.props(styles.tabAction, styles.sortHandle)}
-            size="sm"
+            size="xs"
+            {...stylex.props(styles.sortHandle)}
           >
             <Icon glyph={GripHorizontal} size="xs" />
           </Button>
@@ -230,13 +230,10 @@ function SortableTabRow({
           tabIndex={-1}
           onClick={(event) => onClose(event.currentTarget)}
           variant="ghost"
+          tone="muted"
           isIconOnly
-          {...stylex.props(
-            styles.tabAction,
-            styles.tabClose,
-            actionVisibility.pointerAffordance,
-          )}
-          size="sm"
+          size="xs"
+          {...stylex.props(styles.tabClose, actionVisibility.pointerAffordance)}
         >
           <Icon glyph={X} size="xs" />
         </Button>
@@ -325,7 +322,7 @@ function TabLabel({
           </Tabs.Tab>
         }
       />
-      <Tooltip.Content placement="bottom" offset={6}>
+      <Tooltip.Content placement="bottom">
         {file ? <FilePath path={file.path} variant="wrap" /> : tab.title}
       </Tooltip.Content>
     </Tooltip>

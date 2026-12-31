@@ -25,9 +25,7 @@ const si = stylex.create({
   },
   trigger: {
     "--ghost-hang": 1,
-    gap: space.s1_5,
     minWidth: 0,
-    textAlign: "start",
   },
   title: {
     minWidth: 0,

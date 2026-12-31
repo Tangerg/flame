@@ -20,7 +20,12 @@ import { Icon } from "./font-scale";
 import { Kbd } from "./kbd";
 import { useKeptSelection } from "./kept-selection";
 import { usePressFeedback } from "./press-feedback";
-import { positionerPlacement, type Placement } from "./overlay-placement";
+import {
+  atPointer,
+  besideItem,
+  besideTrigger,
+  type Placement,
+} from "./overlay-placement";
 import {
   useHiddenPopupRelease,
   useHiddenRootRetirement,
@@ -41,10 +46,20 @@ const SelectionContext = createContext<Selection>({
   toggle() {},
 });
 
-// A context menu places only its own popup at the pointer; its submenus open from their items.
-const PositionerContext = createContext<
-  typeof BaseMenu.Positioner | typeof BaseContextMenu.Positioner
->(BaseMenu.Positioner);
+const UNDER_TRIGGER = {
+  Positioner: BaseMenu.Positioner,
+  position: besideTrigger("bottom start"),
+};
+const AT_POINTER = {
+  Positioner: BaseContextMenu.Positioner,
+  position: atPointer,
+};
+const BESIDE_ITEM = { Positioner: BaseMenu.Positioner, position: besideItem };
+
+/** Where the next popup opens. A context menu's submenus open from their items. */
+const PlaceContext = createContext<
+  typeof UNDER_TRIGGER | typeof AT_POINTER | typeof BESIDE_ITEM
+>(UNDER_TRIGGER);
 
 const SubmenuContext = createContext(false);
 
@@ -87,7 +102,7 @@ function DropdownRoot<Payload = unknown>({
   const props = { ...ownProps, ...events };
   const retirement = useHiddenRootRetirement(props);
   return (
-    <PositionerContext value={BaseMenu.Positioner}>
+    <PlaceContext value={UNDER_TRIGGER}>
       <HandoffContext value={handoff}>
         <BaseMenu.Root {...props} {...retirement}>
           {typeof children === "function"
@@ -105,21 +120,27 @@ function DropdownRoot<Payload = unknown>({
               )}
         </BaseMenu.Root>
       </HandoffContext>
-    </PositionerContext>
+    </PlaceContext>
   );
 }
 
-type PositionerProps = BaseMenu.Positioner.Props;
+type MenuPlace =
+  | { placement?: Placement; at?: undefined }
+  | {
+      placement?: undefined;
+      /** A point of the window to open at, as a context menu does. */
+      at: { x: number; y: number };
+    };
 
-export interface DropdownPopoverProps extends Omit<
+export type DropdownPopoverProps = Omit<
   ComponentPropsWithRef<typeof BaseMenu.Popup>,
   "children"
-> {
-  children: ReactNode;
-  placement?: Placement;
-  offset?: number;
-  anchor?: PositionerProps["anchor"];
-}
+> &
+  MenuPlace & {
+    children: ReactNode;
+    /** Is gone at once, for a choice that goes on in the text it came from. */
+    instantExit?: boolean;
+  };
 
 // Lives as long as the popup, which the popover's root outlives.
 function SelectionKeeper() {
@@ -131,23 +152,21 @@ function DropdownPopover({
   children,
   className,
   placement,
-  offset,
-  anchor,
+  at,
+  instantExit,
   finalFocus,
   ...props
 }: DropdownPopoverProps) {
-  const Positioner = use(PositionerContext);
+  const { Positioner, position } = use(PlaceContext);
   const handoff = use(HandoffContext);
   const { visible, portalRef } = useHiddenPopupRelease();
-  const position = placement ? positionerPlacement(placement) : undefined;
   return (
     <BaseMenu.Portal ref={portalRef}>
       <Positioner
-        side={position?.side}
-        align={position?.align}
-        sideOffset={offset ?? 8}
-        anchor={anchor}
-        style={{ zIndex: "var(--layer-overlay)" }}
+        {...(placement ? besideTrigger(placement) : at ? atPointer : position)}
+        anchor={
+          at && { getBoundingClientRect: () => new DOMRect(at.x, at.y, 0, 0) }
+        }
       >
         <BaseMenu.Popup
           data-slot="dropdown-popover"
@@ -159,12 +178,13 @@ function DropdownPopover({
               ? finalFocus.current
               : (finalFocus ?? true);
           }}
-          className={composeClassName(dropdownClasses.popover, className)}
+          className={composeClassName(
+            (state) => dropdownClasses.popover(state, instantExit),
+            className,
+          )}
         >
           <SelectionKeeper />
-          <PositionerContext value={BaseMenu.Positioner}>
-            {children}
-          </PositionerContext>
+          <PlaceContext value={BESIDE_ITEM}>{children}</PlaceContext>
         </BaseMenu.Popup>
       </Positioner>
     </BaseMenu.Portal>
@@ -450,11 +470,11 @@ function ContextMenuRoot(ownProps: ContextMenuProps) {
   const props = { ...ownProps, ...events };
   const retirement = useHiddenRootRetirement(props);
   return (
-    <PositionerContext value={BaseContextMenu.Positioner}>
+    <PlaceContext value={AT_POINTER}>
       <HandoffContext value={handoff}>
         <BaseContextMenu.Root {...props} {...retirement} />
       </HandoffContext>
-    </PositionerContext>
+    </PlaceContext>
   );
 }
 

@@ -13,7 +13,7 @@ import {
   leading,
   motion,
   radius,
-  rowInset,
+  room,
   space,
   surface,
   type,
@@ -42,7 +42,7 @@ const styles = stylex.create({
   recordActions: {
     "--ghost-hang-end": 1,
     flexShrink: 0,
-    paddingInlineEnd: rowInset.inline,
+    paddingInlineEnd: room.rowInset,
   },
   recordButton: {
     display: "flex",
@@ -52,7 +52,7 @@ const styles = stylex.create({
     justifyContent: "start",
     alignItems: "start",
     gap: layout.contentGap,
-    paddingInline: rowInset.inline,
+    paddingInline: room.rowInset,
     paddingBlock: layout.rowPadding,
     borderRadius: radius.row,
     color: color.foreground,
@@ -87,7 +87,7 @@ const styles = stylex.create({
     gap: 0,
     // The list has no visible card, so row text sits on the column's edge and
     // row fills (hover, current) bleed into the gutter instead of indenting it.
-    "--layout-row-inset": space.s3,
+    [room.rowInset]: space.s3,
     marginInline: `calc(-1 * ${space.s3})`,
   },
   cards: {

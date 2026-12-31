@@ -5,20 +5,13 @@ import { FileIcon } from "../basic/file-icon";
 import { Icon } from "../basic/font-scale";
 import { InlineAutocomplete } from "./inline-autocomplete";
 import { Popover } from "../basic/popover";
+import { popup } from "../basic/popup.stylex";
 import { ReviewCounts, ReviewPath, type ReviewFile } from "./review";
-import { color, layout, radius, space } from "../tokens.stylex";
+import { color } from "../tokens.stylex";
 import { Tooltip } from "../basic/tooltip";
 
 const styles = stylex.create({
-  popup: {
-    "--layout-menu-inset": space.s1_5,
-    display: "flex",
-    flexDirection: "column",
-    width: "min(420px, var(--available-width))",
-    maxHeight: "min(400px, var(--available-height))",
-    overflow: "hidden",
-    borderRadius: radius.floatingPanel,
-  },
+  popup: { width: "26rem", maxHeight: `min(25rem, ${popup.height})` },
   icon: { flexShrink: 0, color: color.muted },
 });
 
@@ -95,7 +88,6 @@ export function ReviewJump({
       <Popover.Content
         aria-label={labels.open}
         placement="bottom end"
-        offset={6}
         initialFocus={input}
         finalFocus={() => !jumped.current}
         {...stylex.props(styles.popup)}

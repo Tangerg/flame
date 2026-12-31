@@ -3,7 +3,6 @@ import * as stylex from "@stylexjs/stylex";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Button } from "../basic/button";
 import { Icon } from "../basic/font-scale";
-import { vocab } from "../vocabulary";
 
 const styles = stylex.create({
   // A line of its own under the rows, whose text it stands in line with.
@@ -45,7 +44,7 @@ export function useMoreRows<Item extends object>(
           <Button
             size="sm"
             variant="ghost"
-            {...stylex.props(vocab.muted)}
+            tone="muted"
             onClick={() =>
               setPage({ start: limit, end: limit + (options.step ?? Infinity) })
             }

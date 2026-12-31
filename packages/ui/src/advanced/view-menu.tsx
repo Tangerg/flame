@@ -9,7 +9,6 @@ import { Tooltip } from "../basic/tooltip";
 import { vocab } from "../vocabulary";
 
 const styles = stylex.create({
-  menu: { maxWidth: "min(24rem, var(--available-width))" },
   start: { marginBlockStart: space.s2 },
   title: {
     minWidth: 0,
@@ -82,7 +81,6 @@ export function ViewMenu({
         ref={popup}
         placement={switching ? "bottom end" : "bottom start"}
         aria-label={label}
-        {...stylex.props(styles.menu)}
         finalFocus={() => {
           const button = opener.current;
           if (!ownsPopupFocus(button, popup.current)) return false;

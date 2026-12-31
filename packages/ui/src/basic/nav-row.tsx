@@ -11,6 +11,7 @@ import {
 } from "react";
 import { clsx } from "clsx";
 import { actionVisibility } from "../action-visibility";
+import { approach } from "../approach.stylex";
 import { ArrivingText } from "./arriving-text";
 import { ButtonPrimitive, type ButtonPrimitiveProps } from "./button-primitive";
 import { Icon, type IconGlyph } from "./font-scale";
@@ -39,7 +40,15 @@ import { useClampedText } from "./text-clipping";
 import { Tooltip, type TooltipActions } from "./tooltip";
 import { vocab } from "../vocabulary";
 
+// A menu about the row is open: its own, that of a command in it, or one at the pointer.
+const MENU_OPEN =
+  ":is([aria-haspopup][aria-expanded=true], :has([aria-haspopup][aria-expanded=true]), [data-popup-open] *)";
+
 const rowStyles = stylex.create({
+  held: {
+    [room.rowInk]: { default: null, [MENU_OPEN]: color.foreground },
+    [room.rowFill]: { default: null, [MENU_OPEN]: surface.navHover },
+  },
   base: {
     display: "flex",
     width: "100%",
@@ -115,11 +124,6 @@ const rowStyles = stylex.create({
     color: color.foreground,
     fontWeight: weight.medium,
   },
-  fade: {
-    transitionProperty: "opacity",
-    transitionDuration: motion.fast,
-    transitionTimingFunction: motion.easeState,
-  },
   glyph: {
     display: "flex",
     flexShrink: 0,
@@ -165,7 +169,7 @@ const rowStyles = stylex.create({
   actionColumn: {
     flexShrink: 0,
     inlineSize: {
-      default: "calc(var(--spacing) * 6 * var(--reveal, 1))",
+      default: `calc(${space.s6} * ${approach.shown})`,
       "@media (hover: none)": space.s6,
     },
   },
@@ -199,10 +203,6 @@ const rowStyles = stylex.create({
   },
 });
 
-const AT_REST = [actionVisibility.displaced, rowStyles.fade] as const;
-
-const ON_APPROACH = [actionVisibility.shown, rowStyles.fade] as const;
-
 export type NavRowProps = Omit<
   ButtonPrimitiveProps,
   "children" | "className" | "aria-expanded"
@@ -216,6 +216,8 @@ export type NavRowProps = Omit<
   note?: string;
   detail?: ReactNode;
   trailing?: ReactNode;
+  /** Comes in at its end on approach: the keys for it, or the sign of a menu. */
+  hint?: ReactNode;
   action?: NavAction | ReactElement | false;
   indent?: "none" | "nested";
   tone?: "row" | "faint" | "failed";
@@ -241,9 +243,9 @@ function RowGlyph({
   return (
     <span
       {...stylex.props(
+        displaced && actionVisibility.displaced,
         rowStyles.glyph,
         stacked && rowStyles.glyphStacked,
-        displaced && actionVisibility.displaced,
       )}
     >
       {expanded === undefined ? (
@@ -272,6 +274,7 @@ function RowLabel({
   clipped,
   note,
   trailing,
+  hint,
   hasAction,
   detail,
   children,
@@ -280,6 +283,7 @@ function RowLabel({
   clipped: boolean;
   note: string | undefined;
   trailing: ReactNode;
+  hint: ReactNode;
   hasAction: boolean;
   detail: ReactNode;
   children: ReactNode;
@@ -304,8 +308,13 @@ function RowLabel({
         >
           {plain ? <ArrivingText>{children}</ArrivingText> : children}
         </span>{" "}
-        {note || trailing ? (
-          <span {...stylex.props(rowStyles.trailing, hasAction && AT_REST)}>
+        {note || trailing || hint ? (
+          <span
+            {...stylex.props(
+              rowStyles.trailing,
+              hasAction && actionVisibility.displaced,
+            )}
+          >
             {note && (
               <span
                 dir="rtl"
@@ -316,6 +325,11 @@ function RowLabel({
             )}
             {trailing && (
               <span {...stylex.props(rowStyles.mark)}>{trailing}</span>
+            )}
+            {hint && (
+              <span {...stylex.props(rowStyles.mark, actionVisibility.shown)}>
+                {hint}
+              </span>
             )}
           </span>
         ) : (
@@ -340,6 +354,7 @@ export function NavRow({
   note,
   detail,
   trailing,
+  hint,
   toggle,
   action,
   indent = "none",
@@ -380,7 +395,7 @@ export function NavRow({
     tone === "failed" && rowStyles.failed,
     active === "repeated" && rowStyles.repeated,
     track ? rowStyles.tracked : null,
-    !wrapped && actionVisibility.host,
+    !wrapped && [rowStyles.held, actionVisibility.host],
   );
   const button = (
     <ButtonPrimitive
@@ -415,6 +430,7 @@ export function NavRow({
         clipped={clipped}
         note={note}
         trailing={trailing}
+        hint={hint}
         hasAction={Boolean(action)}
         detail={detail}
       >
@@ -439,10 +455,7 @@ export function NavRow({
         delay={500}
       >
         {button}
-        <Tooltip.Content
-          placement={preview ? "right start" : "right"}
-          offset={8}
-        >
+        <Tooltip.Content placement={preview ? "right start" : "right"}>
           {preview ? (
             <NavPreview title={text} preview={preview} />
           ) : (
@@ -459,15 +472,19 @@ export function NavRow({
   if (!wrapped) return row;
 
   return (
-    <div {...stylex.props(rowStyles.host, actionVisibility.host)}>
+    <div
+      {...stylex.props(rowStyles.host, rowStyles.held, actionVisibility.host)}
+    >
       {toggle && (
-        <span {...stylex.props(rowStyles.leadingActionSlot, ON_APPROACH)}>
+        <span
+          {...stylex.props(rowStyles.leadingActionSlot, actionVisibility.shown)}
+        >
           <NavToggleButton toggle={toggle} />
         </span>
       )}
       {row}
       {action && (
-        <span {...stylex.props(rowStyles.actionSlot, ON_APPROACH)}>
+        <span {...stylex.props(rowStyles.actionSlot, actionVisibility.shown)}>
           {isValidElement(action) ? (
             action
           ) : (

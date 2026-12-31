@@ -7,7 +7,7 @@ import { Icon } from "../basic/font-scale";
 import { horizontalPlacement } from "../basic/scroll-region";
 import { ScrollShadow } from "../basic/scroll-shadow";
 import { ToggleButton, ToggleButtonGroup } from "../basic/toggle-button";
-import { color, layout, space, surface } from "../tokens.stylex";
+import { layout, space } from "../tokens.stylex";
 import { Tooltip } from "../basic/tooltip";
 
 const styles = stylex.create({
@@ -22,16 +22,6 @@ const styles = stylex.create({
   strip: { width: "max-content", padding: space.s1, display: "flex" },
   tab: {
     maxWidth: `calc(100cqi - ${layout.controlHeightSm} - 2 * ${space.s4})`,
-    "--button-fg": {
-      default: color.muted,
-      "@media (hover: hover)": { ":hover": color.foreground },
-    },
-  },
-  // Marked as a tab is: it says where the reader is, not what was chosen.
-  current: {
-    "--button-bg": surface.default,
-    "--button-bg-hover": surface.default,
-    "--button-fg": color.foreground,
   },
   title: {
     minWidth: 0,
@@ -82,10 +72,7 @@ export function ViewSwitcher({
       const target =
         focused && content.contains(focused) ? focused : selected.current;
       if (!target) return;
-      const padding = parseFloat(
-        getComputedStyle(scroller).scrollPaddingInlineStart,
-      );
-      const { displacement } = horizontalPlacement(scroller, target, padding);
+      const { displacement } = horizontalPlacement(scroller, target);
       if (displacement) scroller.scrollLeft += displacement;
     };
     const observer = new ResizeObserver(measure);
@@ -120,10 +107,7 @@ export function ViewSwitcher({
                 variant="ghost"
                 value={item.value}
                 title={item.label}
-                {...stylex.props(
-                  styles.tab,
-                  item.value === value && styles.current,
-                )}
+                {...stylex.props(styles.tab)}
               >
                 <bdi {...stylex.props(styles.title)}>{item.label}</bdi>
                 {item.detail}
@@ -144,7 +128,6 @@ export function ViewSwitcher({
         </Tooltip.Button>
         <Dropdown.Popover
           placement="bottom end"
-          offset={6}
           finalFocus={() => (overflow ? true : selected.current)}
         >
           <Dropdown.Menu aria-label={allLabel}>

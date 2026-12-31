@@ -10,6 +10,7 @@ import { Button } from "../basic/button";
 import { FLOATING_SURFACE } from "../control-surface";
 import { isConcealed } from "../focus";
 import { Icon, type IconGlyph } from "../basic/font-scale";
+import { popup } from "../basic/popup.stylex";
 import { isImeKey } from "../keyboard";
 import { themeTransition } from "../theme-motion";
 import { radius, space } from "../tokens.stylex";
@@ -35,16 +36,12 @@ const styles = stylex.create({
   bar: {
     display: "flex",
     flexWrap: "wrap",
-    maxWidth: "var(--available-width)",
+    maxWidth: popup.width,
     alignItems: "center",
     borderRadius: radius.floatingPanel,
     padding: space.s0_5,
   },
-  action: {
-    gap: space.s1_5,
-    paddingInline: space.s2_5,
-    overflowWrap: "anywhere",
-  },
+  action: { overflowWrap: "anywhere" },
 });
 
 function anchorPassage<Value>(

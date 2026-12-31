@@ -10,20 +10,9 @@ import {
 import { availableFocusTarget, useFocusExit } from "../focus";
 import { NavRow, type NavRowProps } from "../basic/nav-row";
 import { themeTransition } from "../theme-motion";
-import { color, room, surface } from "../tokens.stylex";
 import { vocab } from "../vocabulary";
 
-const MENU_OPEN =
-  ":has([data-popup-open], [aria-haspopup][aria-expanded=true])";
-
-const styles = stylex.create({
-  item: {
-    minWidth: 0,
-    userSelect: "none",
-    [room.rowInk]: { default: null, [MENU_OPEN]: color.foreground },
-    [room.rowFill]: { default: null, [MENU_OPEN]: surface.navHover },
-  },
-});
+const styles = stylex.create({ item: { minWidth: 0, userSelect: "none" } });
 
 const ROW = '[data-slot="nav-row"]';
 function findRow(scope: HTMLElement, id: string) {
@@ -44,9 +33,7 @@ function followItem(item: HTMLDivElement | null) {
     if (
       !id ||
       !scope ||
-      (!item.contains(page.activeElement) &&
-        !item.matches(MENU_OPEN) &&
-        !item.hasAttribute("data-engaged"))
+      (!item.contains(page.activeElement) && !item.hasAttribute("data-engaged"))
     ) {
       return;
     }

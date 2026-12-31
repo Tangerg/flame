@@ -6,8 +6,8 @@ import { readingMotion } from "../reading-motion.stylex";
 import { fontSize, radius, space, surface, weight } from "../tokens.stylex";
 
 const sweep = stylex.keyframes({
-  from: { transform: "translateX(calc(var(--sweep-direction) * -100%))" },
-  to: { transform: "translateX(calc(var(--sweep-direction) * 350%))" },
+  from: { transform: "translateX(calc(var(--progress-direction) * -100%))" },
+  to: { transform: "translateX(calc(var(--progress-direction) * 350%))" },
 });
 
 const styles = stylex.create({
@@ -42,7 +42,7 @@ const styles = stylex.create({
     backgroundColor: surface.accent,
   },
   indeterminate: {
-    "--sweep-direction": { default: 1, ":dir(rtl)": -1 },
+    "--progress-direction": { default: 1, ":dir(rtl)": -1 },
     width: "40%",
     animationName: sweep,
     animationDuration: "calc(1500ms * var(--motion-scale))",

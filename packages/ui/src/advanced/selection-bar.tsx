@@ -5,7 +5,7 @@ import { Button } from "../basic/button";
 import { FLOATING_SURFACE } from "../control-surface";
 import { Icon, type IconGlyph } from "../basic/font-scale";
 import { isImeKey } from "../keyboard";
-import { motion, radius, space, type, weight } from "../tokens.stylex";
+import { motion, radius, room, space, type, weight } from "../tokens.stylex";
 import { Tooltip } from "../basic/tooltip";
 
 const appear = stylex.keyframes({
@@ -16,7 +16,7 @@ const styles = stylex.create({
   bar: {
     position: "sticky",
     // As far from the edge while the body scrolls as at its end.
-    insetBlockEnd: "var(--panel-block, 0px)",
+    insetBlockEnd: room.panelBlock,
     zIndex: 5,
     alignSelf: "center",
     flexShrink: 0,

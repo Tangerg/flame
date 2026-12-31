@@ -4,14 +4,14 @@ import { clsx } from "clsx";
 import { layout, motion, radius, space, surface } from "../tokens.stylex";
 
 const sweep = stylex.keyframes({
-  to: { transform: "translateX(calc(var(--sweep-direction) * 200%))" },
+  to: { transform: "translateX(calc(var(--skeleton-direction) * 200%))" },
 });
 const appear = stylex.keyframes({ from: { opacity: 0 } });
 
 const styles = stylex.create({
   block: {
     "@layer components": {
-      "--sweep-direction": { default: 1, ":dir(rtl)": -1 },
+      "--skeleton-direction": { default: 1, ":dir(rtl)": -1 },
       position: "relative",
       overflow: "hidden",
       pointerEvents: "none",
@@ -21,7 +21,7 @@ const styles = stylex.create({
         content: '""',
         position: "absolute",
         inset: 0,
-        translate: "calc(var(--sweep-direction) * -100%) 0",
+        translate: "calc(var(--skeleton-direction) * -100%) 0",
         animationName: sweep,
         animationDuration: "calc(2s * var(--motion-scale))",
         animationTimingFunction: "linear",

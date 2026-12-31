@@ -10,14 +10,12 @@ const styles = stylex.create({
   input: {
     minWidth: 0,
     paddingInline: space.s1_5,
-    scrollMarginInline: space.s1,
     textOverflow: "ellipsis",
   },
   heading: { fontWeight: weight.medium },
   numberColumn: {
     textAlign: "end",
     fontVariantNumeric: "tabular-nums",
-    scrollMarginInlineStart: `calc(var(--pinned-field-width) + ${space.s1})`,
   },
   cell: { contain: "inline-size" },
 });

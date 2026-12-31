@@ -5,20 +5,15 @@ import { Button } from "../basic/button";
 import { Icon } from "../basic/font-scale";
 import { isImeKey } from "../keyboard";
 import { Popover } from "../basic/popover";
-import { color, radius, space, surface, type, weight } from "../tokens.stylex";
+import { color, radius, space, type } from "../tokens.stylex";
 import { Tooltip } from "../basic/tooltip";
 
 const columns = 5;
 const styles = stylex.create({
-  popup: {
-    display: "flex",
-    flexDirection: "column",
-    width: "min(20rem, var(--available-width))",
-    maxHeight: "min(24rem, var(--available-height))",
-    borderRadius: radius.floatingPanel,
-    overflow: "hidden",
-  },
+  popup: { width: "20rem" },
   grid: {
+    minHeight: 0,
+    maxHeight: "22rem",
     overflowY: "auto",
     overscrollBehavior: "contain",
     padding: space.s2,
@@ -29,20 +24,7 @@ const styles = stylex.create({
     gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
     gap: space.s1,
     paddingBlock: space.s0_5,
-  },
-  page: {
-    width: "100%",
-    minWidth: 0,
-    height: space.s10,
-    gap: 0,
-    padding: 0,
-    borderRadius: radius.sm,
     fontVariantNumeric: "tabular-nums",
-  },
-  current: {
-    backgroundColor: surface.accentSoft,
-    color: color.accentSoftForeground,
-    fontWeight: weight.semibold,
   },
   check: { color: color.successSoftForeground, flexShrink: 0 },
   mark: {
@@ -139,7 +121,7 @@ export function PageOverview({
           aria-current={number === page ? "page" : undefined}
           aria-describedby={description || undefined}
           variant="ghost"
-          size="sm"
+          fullWidth
           onKeyDown={(event) => navigate(event, number)}
           onFocus={(event) => {
             setCursor(number);
@@ -149,7 +131,6 @@ export function PageOverview({
             setCursor(null);
             if (number !== page) onPageChange(number);
           }}
-          {...stylex.props(styles.page, number === page && styles.current)}
         >
           {number}
           {done && (
@@ -178,7 +159,6 @@ export function PageOverview({
       </Tooltip.Button>
       <Popover.Content
         aria-label={labels.open}
-        offset={6}
         initialFocus={() => buttons.current[page]}
         {...stylex.props(styles.popup)}
       >

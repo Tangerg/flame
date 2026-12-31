@@ -13,7 +13,7 @@ const components: readonly Omit<ComponentStory, "kind">[] = [
     group: groups.controls,
     source: "packages/ui/src/basic/button.tsx",
     fit: "content",
-    variants: [views.styles, views.sizes, views.states],
+    variants: [views.styles, views.sizes, views.states, views.inks, views.shapes, views.marks],
     load: () =>
       import("./foundationControls").then((module) => ({ default: module.ButtonExample })),
   },
@@ -2036,6 +2036,7 @@ const components: readonly Omit<ComponentStory, "kind">[] = [
     variants: [
       views.plain,
       views.withDetails,
+      views.withHint,
       views.navPreview,
       views.branches,
       views.wideName,
@@ -2894,6 +2895,20 @@ const components: readonly Omit<ComponentStory, "kind">[] = [
     variants: [views.note, views.tip, views.important, views.warning, views.caution],
     load: () =>
       import("./foundationReading").then((module) => ({ default: module.CalloutExample })),
+  },
+  {
+    id: "figure-frame",
+    title: { en: "FigureFrame", "zh-CN": "正文插图" },
+    summary: {
+      en: "A drawing between paragraphs. One that does not fit reaches past the text, then scrolls.",
+      "zh-CN": "段落之间的图形。放不下时先伸到正文两侧，再滚动。",
+    },
+    group: groups.reading,
+    source: "packages/ui/src/advanced/figure-frame.tsx",
+    fit: "reading",
+    variants: [views.sideScroll, views.downScroll],
+    load: () =>
+      import("./foundationReading").then((module) => ({ default: module.FigureFrameExample })),
   },
   {
     id: "figure-viewer",

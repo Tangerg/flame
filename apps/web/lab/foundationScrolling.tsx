@@ -10,7 +10,7 @@ import {
   ScrollRegion,
   ScrollShadow,
 } from "@flame/ui";
-import { space, surface } from "@flame/ui/tokens.stylex";
+import { space } from "@flame/ui/tokens.stylex";
 import { foundationMessages } from "./foundationMessages";
 import { foundationStyles } from "./foundationStyles";
 import { foundationViews as views } from "./foundationVariants";
@@ -29,7 +29,6 @@ const styles = stylex.create({
   row: { display: "flex", width: "max-content", gap: space.s1, padding: space.s2 },
   strip: { scrollPaddingInline: space.s10, maxWidth: "100%" },
   table: { maxHeight: "16rem" },
-  head: { position: "sticky", top: 0, backgroundColor: surface.canvas },
 });
 
 export function ReadingBlockExample({ variant, locale, observe }: LabExampleProps) {
@@ -69,8 +68,8 @@ function MonthButtons({ locale, observe }: LabExampleProps) {
     <Button
       key={month}
       size="sm"
-      aria-pressed={picked === i}
-      variant={picked === i ? "tertiary" : "ghost"}
+      variant="ghost"
+      aria-current={picked === i}
       onClick={() => {
         setPicked(i);
         observe("month", i + 1);
@@ -115,10 +114,10 @@ export function ScrollFrameExample({ locale }: LabExampleProps) {
       role="region"
       aria-label={copy.ferryTraffic}
       pinnedHeader
-      contentElement={<ProseTable />}
+      contentElement={<ProseTable pinnedHeader />}
       {...stylex.props(styles.table)}
     >
-      <thead {...stylex.props(styles.head)}>
+      <thead>
         <tr>
           <ProseHeaderCell scope="col">{copy.month}</ProseHeaderCell>
           <ProseHeaderCell scope="col">{copy.passengers}</ProseHeaderCell>

@@ -472,13 +472,6 @@ body,
   user-select: none;
 }
 
-/* A wide diagram shrinks only while its labels stay legible, then scrolls. */
-[data-slot="mermaid-stage"] svg {
-  height: auto;
-  max-width: 100%;
-  min-width: calc(var(--diagram-width, 0px) * 0.8);
-  margin-inline: auto;
-}
 [data-slot="mermaid-full"] svg {
   display: block;
   margin-inline: auto;

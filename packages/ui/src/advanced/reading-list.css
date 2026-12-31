@@ -48,7 +48,7 @@
   min-block-size: 0;
 }
 [data-reading-focus="passage"]:focus-visible {
-  outline: var(--passage-ring, var(--focus-ring));
+  outline: var(--focus-ring);
 }
 
 /* Keep the last measured frame until the new reader can paint in its place. */

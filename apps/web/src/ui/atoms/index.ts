@@ -8,6 +8,5 @@ export { SectionLabel } from "@/ui/atoms/section-label";
 
 export { CodeArtifact } from "@/ui/atoms/code-artifact";
 export { useCodeActionLabels } from "@/ui/atoms/codeActionLabels";
-export { TextButton } from "@/ui/atoms/text-button";
 
 export { chevron } from "@/ui/atoms/chevron";

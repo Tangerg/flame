@@ -33,13 +33,7 @@ const styles = stylex.create({
     animationDelay: "250ms",
     animationFillMode: "forwards",
   },
-  action: {
-    minWidth: 0,
-    maxWidth: "calc(100% + var(--hang-start, 0px) + var(--hang-end, 0px))",
-    flexShrink: 1,
-    textAlign: "center",
-    overflowWrap: "anywhere",
-  },
+  action: { minWidth: 0, overflowWrap: "anywhere" },
 });
 
 export interface DecisionBarProps {

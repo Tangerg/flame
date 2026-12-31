@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { actionVisibility } from "../action-visibility";
 import { Button } from "../basic/button";
 import { ButtonPrimitive } from "../basic/button-primitive";
 import { Icon } from "../basic/font-scale";
@@ -43,13 +44,6 @@ const styles = stylex.create({
     textAlign: "start",
   },
   card: {
-    "--review-approach": {
-      default: 1,
-      "@media (hover: hover)": {
-        default: 1,
-        ":not(:hover, :has(:focus-visible))": 0,
-      },
-    },
     display: "flex",
     alignItems: "start",
     gap: space.s1,
@@ -84,14 +78,7 @@ const styles = stylex.create({
   },
   written: { whiteSpace: "pre-wrap" },
   detail: { color: color.muted },
-  remove: {
-    flexShrink: 0,
-    margin: space.s1,
-    opacity: "var(--review-approach)",
-    transitionProperty: "opacity",
-    transitionDuration: motion.fast,
-    transitionTimingFunction: motion.easeState,
-  },
+  remove: { flexShrink: 0, margin: space.s1 },
   editor: {
     display: "grid",
     minWidth: 0,
@@ -156,7 +143,7 @@ export function ReviewNote({
   }, []);
   return (
     <div data-slot="review-note" {...stylex.props(styles.place, type.uiMd)}>
-      <div {...stylex.props(styles.card)}>
+      <div {...stylex.props(actionVisibility.host, styles.card)}>
         <ButtonPrimitive
           ref={note}
           onClick={(event) => onEdit(event.currentTarget)}
@@ -168,7 +155,7 @@ export function ReviewNote({
           <span {...stylex.props(styles.written)}>{children}</span>
         </ButtonPrimitive>
         {removal && (
-          <span {...stylex.props(styles.remove)}>
+          <span {...stylex.props(styles.remove, actionVisibility.shown)}>
             <Tooltip.Button
               aria-label={removal.label}
               variant="ghost"

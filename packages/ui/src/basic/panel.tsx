@@ -14,7 +14,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { useContentVisible } from "../content-visibility";
-import { focusBar } from "../focus-bar";
+import { focusBar, focusBarAlong } from "../focus-bar";
 import { HeadingLevel, useHeadingTag } from "../heading-level";
 import { Metadata } from "./metadata";
 import { NoticeFocus } from "../notice-focus";
@@ -29,6 +29,7 @@ import {
   layout,
   leading,
   radius,
+  room,
   space,
   surface,
   type,
@@ -70,13 +71,13 @@ const styles = stylex.create({
       default: layout.pageGutter,
       "@container (max-width: 600px)": layout.compactGutter,
     },
-    "--panel-block": layout.pageBlock,
-    paddingBlock: "var(--panel-block)",
+    [room.panelBlock]: layout.pageBlock,
+    paddingBlock: room.panelBlock,
   },
   compactContent: {
     gap: layout.contentGap,
     paddingInline: layout.compactGutter,
-    "--panel-block": layout.compactGutter,
+    [room.panelBlock]: layout.compactGutter,
   },
   viewportPanel: {
     display: "flex",
@@ -98,7 +99,7 @@ const styles = stylex.create({
     minHeight: 0,
     gap: 0,
     paddingInline: 0,
-    "--panel-block": 0,
+    [room.panelBlock]: "0px",
   },
   edgeHeader: { paddingInline: layout.edgeGutter },
   edgeControls: {
@@ -161,7 +162,7 @@ const styles = stylex.create({
     marginBlockStart: `calc(-1 * ${space.s1})`,
     paddingBlockStart: space.s1,
     // Its last line runs out under the panel's edge and rests above it.
-    paddingBlockEnd: "var(--panel-block)",
+    paddingBlockEnd: room.panelBlock,
     borderRadius: radius.row,
     "::before": {
       insetBlockStart: space.s2,
@@ -461,7 +462,7 @@ export function Panel({
                 bounded &&
                   !filled && [
                     focusBar.pane,
-                    focusBar.along,
+                    focusBarAlong.self,
                     styles.bodyViewport,
                   ],
                 filled && styles.edgeBody,

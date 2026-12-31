@@ -3,6 +3,7 @@ import * as stylex from "@stylexjs/stylex";
 import { type KeyboardEvent, type ReactNode, type Ref, type RefObject } from "react";
 import { clsx } from "clsx";
 import { ContentVisibility, focusBar, Tooltip } from "@flame/ui";
+import { room } from "@flame/ui/tokens.stylex";
 import { AgentSurfaceHeader } from "@/ui/agent/index";
 import {
   sessionDisplayTitle,
@@ -170,7 +171,7 @@ export const paneStyles = stylex.create({
     marginBlockStart: "calc(-1 * var(--window-header-height))",
     height: "calc(100% + var(--window-header-height))",
   },
-  find: { minWidth: 0, maxWidth: "100%", "--overlay-shadow": "var(--field-shadow)" },
+  find: { minWidth: 0, maxWidth: "100%", [room.barShadow]: "var(--field-shadow)" },
   // Removing layout makes WebKit reset the retained scrollport's reading position.
   inactiveView: { visibility: "hidden" },
 });

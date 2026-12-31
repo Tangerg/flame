@@ -71,7 +71,7 @@ function SelectionContextMenu() {
         if (!opened) setMenu(null);
       }}
     >
-      <Dropdown.Popover anchor={{ getBoundingClientRect: () => new DOMRect(menu.x, menu.y, 0, 0) }}>
+      <Dropdown.Popover at={menu}>
         <Dropdown.Menu>
           <SelectionItems selection={menu.selection} />
         </Dropdown.Menu>

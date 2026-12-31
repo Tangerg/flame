@@ -24,7 +24,8 @@ import {
 } from "../tokens.stylex";
 import { Button, type ButtonProps } from "./button";
 import { Kbd } from "./kbd";
-import { positionerPlacement, type Placement } from "./overlay-placement";
+import { besideTrigger, type Placement } from "./overlay-placement";
+import { popup } from "./popup.stylex";
 import {
   useHiddenPopupRelease,
   useHiddenRootRetirement,
@@ -36,10 +37,10 @@ const OPEN_DELAY_MS = 420;
 const styles = stylex.create({
   popup: {
     "@layer components": {
-      maxWidth: "min(20rem, var(--available-width))",
+      maxWidth: `min(20rem, ${popup.width})`,
       paddingBlock: space.s1_5,
       paddingInline: space.s2_5,
-      transformOrigin: "var(--transform-origin)",
+      transformOrigin: popup.origin,
       borderRadius: radius.sm,
       backgroundColor: surface.overlay,
       boxShadow: "var(--overlay-shadow)",
@@ -140,26 +141,20 @@ export interface TooltipContentProps extends Omit<
 > {
   children: ReactNode;
   placement?: Placement;
-  offset?: number;
 }
 
 function TooltipContent({
   children,
   className,
   placement = "top",
-  offset = 6,
   ...props
 }: TooltipContentProps) {
   const { portalRef } = useHiddenPopupRelease();
-  const { side, align } = positionerPlacement(placement);
   return (
     <BaseTooltip.Portal ref={portalRef}>
       <BaseTooltip.Positioner
-        side={side}
-        align={align}
-        sideOffset={offset}
+        {...besideTrigger(placement)}
         collisionPadding={10}
-        style={{ zIndex: "var(--layer-overlay)" }}
       >
         <BaseTooltip.Popup
           role="tooltip"

@@ -55,8 +55,9 @@ function clipEdges(element: Element, visible = false): Edges {
     const y = element.scrollTop;
     clip.left = Math.min(clip.left, left + Math.max(0, x));
     clip.right = Math.max(clip.right, right - Math.max(0, width - x));
-    if (!style.getPropertyValue("--frame-header-height"))
+    if (!element.hasAttribute("data-pinned-header")) {
       clip.top = Math.min(clip.top, top + Math.max(0, y));
+    }
     clip.bottom = Math.max(
       clip.bottom,
       bottom - Math.max(0, element.scrollHeight - element.clientHeight - y),

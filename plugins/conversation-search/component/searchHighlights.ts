@@ -140,7 +140,7 @@ export class SearchHighlights {
       [this.#all]:
         `background-color: ${surface.match}; color: ${color.foreground};`,
       [this.#active]:
-        `background-color: ${color.accent}; color: ${color.accentForeground}; text-decoration-line: underline; text-decoration-style: double;`,
+        `background-color: ${color.accent}; color: ${color.accentForeground};`,
     };
     this.#styleCode = source.styleHighlights(this.#rules);
   }

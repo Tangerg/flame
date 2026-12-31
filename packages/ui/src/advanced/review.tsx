@@ -1,5 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { useCallback, useMemo, type ReactNode } from "react";
+import { actionVisibility } from "../action-visibility";
+import { approach } from "../approach.stylex";
 import { controlStyles } from "../control.styles";
 import { ButtonPrimitive } from "../basic/button-primitive";
 import { useCodeWrap } from "../code-actions";
@@ -50,11 +52,6 @@ const styles = stylex.create({
     minHeight: 0,
   },
   header: {
-    "--review-approach": {
-      "@media (hover: hover)": {
-        ":not(:hover, :has(:focus-visible))": 0,
-      },
-    },
     position: "relative",
     isolation: "isolate",
     display: "flex",
@@ -149,14 +146,17 @@ const styles = stylex.create({
     display: "flex",
     alignItems: "center",
     flexShrink: 0,
-    maxWidth: "calc(var(--review-approach, 1) * 8rem)",
-    marginInlineStart: `calc((var(--review-approach, 1) - 1) * ${space.s2})`,
-    opacity: "var(--review-approach, 1)",
-    transitionProperty: "opacity",
-    transitionDuration: motion.fast,
-    transitionTimingFunction: motion.easeState,
   },
-  held: { maxWidth: "none", marginInlineStart: 0, opacity: 1 },
+  revealed: {
+    maxWidth: {
+      default: `calc(${approach.shown} * 8rem)`,
+      "@media (hover: none)": "8rem",
+    },
+    marginInlineStart: {
+      default: `calc((${approach.shown} - 1) * ${space.s2})`,
+      "@media (hover: none)": 0,
+    },
+  },
   status: { flexShrink: 0, maxWidth: "50%", color: color.muted },
   // Joined to the folder by a dot of its own.
   joined: { marginInlineStart: `calc(-1 * ${space.s1})` },
@@ -164,6 +164,8 @@ const styles = stylex.create({
   loadingIcon: { width: 16, height: 16, borderRadius: radius.xs },
   loadingName: { height: 10, borderRadius: radius.xs },
 });
+
+const REVEALED = [actionVisibility.shown, styles.revealed] as const;
 
 const LOADING_NAMES = ["38%", "52%", "30%"];
 
@@ -276,7 +278,12 @@ function ReviewFileHeader({
   return (
     <div
       data-slot="review-file"
-      {...stylex.props(styles.header, foldable && styles.foldable, type.uiMd)}
+      {...stylex.props(
+        actionVisibility.host,
+        styles.header,
+        foldable && styles.foldable,
+        type.uiMd,
+      )}
     >
       <Tag {...stylex.props(styles.heading)}>
         <DiffFileTooltip file={file}>
@@ -293,9 +300,11 @@ function ReviewFileHeader({
           )}
         </DiffFileTooltip>
       </Tag>
-      {actions && <span {...stylex.props(styles.tools)}>{actions}</span>}
+      {actions && (
+        <span {...stylex.props(styles.tools, REVEALED)}>{actions}</span>
+      )}
       {mark && (
-        <span {...stylex.props(styles.tools, done && styles.held)}>{mark}</span>
+        <span {...stylex.props(styles.tools, !done && REVEALED)}>{mark}</span>
       )}
       <ReviewCounts {...file} />
       <Disclosure.Indicator

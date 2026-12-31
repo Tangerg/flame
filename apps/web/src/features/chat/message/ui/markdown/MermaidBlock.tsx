@@ -9,14 +9,7 @@ import {
   useRef,
   useState,
 } from "react";
-import {
-  actionVisibility,
-  ActivityLine,
-  CodeActions,
-  FigureViewer,
-  ScrollFrame,
-  useContentVisible,
-} from "@flame/ui";
+import { ActivityLine, CodeActions, FigureFrame, FigureViewer, useContentVisible } from "@flame/ui";
 import { useRuntimeAway } from "@/features/connection/public/serviceStatus";
 import { CodeArtifact } from "@/ui/index";
 import { iconGlyph } from "@/ui/icons/index";
@@ -25,7 +18,7 @@ import { useReadingTypography } from "@/lib/appearance";
 import { useT } from "@/lib/i18n/index";
 import { useStartupHold } from "@/lib/startup";
 import { clsx } from "clsx";
-import { motion, radius, space, surface } from "@flame/ui/tokens.stylex";
+import { motion, space } from "@flame/ui/tokens.stylex";
 import { artifactMargin } from "@/ui/atoms/artifact-frame";
 import { useStepResize } from "@/ui/atoms/use-step-resize";
 import { knownDiagramSize } from "./diagramSize";
@@ -39,37 +32,9 @@ import {
 
 const appear = stylex.keyframes({ from: { opacity: 0 } });
 
-// It takes the free room beside the text before its labels get smaller.
-const figureWidth = "max(100%, min(var(--diagram-width, 0px), var(--figure-room, 0px)))";
-
 const mb = stylex.create({
   sourceText: { whiteSpace: "pre-wrap" },
   pending: { height: space.s24 },
-  figure: {
-    position: "relative",
-    width: figureWidth,
-    marginInline: `calc((100% - ${figureWidth}) / 2)`,
-  },
-  natural: (width: number) => ({ "--diagram-width": `${width}px` }),
-  // They lie over the drawing, which can reach into the corner.
-  actions: {
-    position: "absolute",
-    zIndex: 1,
-    insetBlockStart: space.s1,
-    insetInlineEnd: space.s1,
-    borderRadius: radius.button,
-    backgroundColor: surface.card,
-    transitionProperty: "opacity",
-    transitionDuration: motion.fast,
-    transitionTimingFunction: motion.easeOut,
-  },
-  // A tall diagram scrolls within its block like code, so the reply after it stays near.
-  stage: {
-    maxHeight: "min(36rem, 70dvh)",
-    overscrollBehavior: "contain auto",
-    // Room for the scrollbar.
-    paddingBlockEnd: { ":is([data-has-overflow-x])": space.s3 },
-  },
   late: {
     animationName: appear,
     animationDuration: motion.med,
@@ -80,7 +45,7 @@ const mb = stylex.create({
 // Diagram text is SVG, positioned by coordinates rather than text flow.
 export function isMermaidDiagramText(element: Element): element is SVGTextElement {
   return (
-    element instanceof SVGTextElement && element.closest('[data-slot="mermaid-stage"]') !== null
+    element instanceof SVGTextElement && element.closest('[data-slot="mermaid-drawing"]') !== null
   );
 }
 
@@ -194,52 +159,48 @@ export function MermaidBlock({ code, isWriting = false }: { code: string; isWrit
       data-markdown-copy-text={fencedCode}
       {...stylex.props(artifactMargin)}
     >
-      <div {...stylex.props(mb.figure, size && mb.natural(size.width), actionVisibility.host)}>
-        <CodeActions
-          data-markdown-copy="exclude"
-          code={fencedCode}
-          labels={{ ...labels, copy: t("message.mermaid.copy") }}
-          wrappable={false}
-          quiet
-          className={stylex.props(mb.actions).className}
-        >
-          {drawing && (
-            <FigureViewer
-              label={t("markdown.diagram")}
-              labels={{
-                open: t("message.mermaid.enlarge"),
-                close: t("common.close"),
-                pan: t("message.mermaid.pan"),
-                zoomOut: t("message.mermaid.zoomOut"),
-                zoomIn: t("message.mermaid.zoomIn"),
-                fit: t("message.mermaid.fit"),
-                actualSize: t("message.media.centerActualSize"),
-              }}
-            >
-              <ExpandedDiagram svg={drawing.svg} />
-            </FigureViewer>
-          )}
-        </CodeActions>
-        {size ? (
-          <ScrollFrame
-            ref={stage}
-            role="img"
-            aria-label={t("markdown.diagram")}
-            dir="ltr"
-            data-slot="mermaid-stage"
-            data-focus-inset=""
-            className={stylex.props(mb.stage).className}
+      <FigureFrame
+        label={t("markdown.diagram")}
+        width={size?.width}
+        stageRef={stage}
+        actions={
+          <CodeActions
+            data-markdown-copy="exclude"
+            code={fencedCode}
+            labels={{ ...labels, copy: t("message.mermaid.copy") }}
+            wrappable={false}
           >
-            {svg ? (
-              <div {...stylex.props(isLate && mb.late)} dangerouslySetInnerHTML={{ __html: svg }} />
-            ) : (
-              <svg {...size} viewBox={`0 0 ${size.width} ${size.height}`} />
+            {drawing && (
+              <FigureViewer
+                label={t("markdown.diagram")}
+                labels={{
+                  open: t("message.mermaid.enlarge"),
+                  close: t("common.close"),
+                  pan: t("message.mermaid.pan"),
+                  zoomOut: t("message.mermaid.zoomOut"),
+                  zoomIn: t("message.mermaid.zoomIn"),
+                  fit: t("message.mermaid.fit"),
+                  actualSize: t("message.media.centerActualSize"),
+                }}
+              >
+                <ExpandedDiagram svg={drawing.svg} />
+              </FigureViewer>
             )}
-          </ScrollFrame>
+          </CodeActions>
+        }
+      >
+        {svg ? (
+          <div
+            data-slot="mermaid-drawing"
+            {...stylex.props(isLate && mb.late)}
+            dangerouslySetInnerHTML={{ __html: svg }}
+          />
+        ) : size ? (
+          <svg {...size} viewBox={`0 0 ${size.width} ${size.height}`} />
         ) : (
           <div {...stylex.props(mb.pending)} />
         )}
-      </div>
+      </FigureFrame>
       <span className="sr-only">{t("message.mermaid.source")}</span>
       <pre className={clsx("sr-only", stylex.props(mb.sourceText).className)}>{code}</pre>
     </div>

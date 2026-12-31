@@ -209,9 +209,19 @@ const sharedVariables = names(
   ),
   /(?:@property\s+|^\s*)(--[a-z][\w-]*)/gm,
 );
-// Base UI measures these for its parts, and Pierre reads the last ones.
-const foreignVariable =
-  /^--(?:anchor|available|collapsible-panel|drawer-swipe|scroll-area|toast-swipe|diffs)-|^--transform-origin$/;
+// Base UI gives these to its parts, which only the basic level is made of.
+const primitiveVariable =
+  /^--(?:anchor|available|collapsible-panel|drawer-swipe|scroll-area|toast-swipe)-|^--transform-origin$/;
+const primitiveState =
+  /\bdata-(?:popup-open|panel-open|highlighted|hovering|scrolling|anchor-hidden|(?:starting|ending)-style|has-overflow-[xy]|overflow-[xy]-(?:start|end))\b/g;
+// Pierre reads these.
+const foreignVariable = (name) =>
+  primitiveVariable.test(name) || name.startsWith("--diffs-");
+
+// Files that start with the same word are one family. What families share is declared in a
+// `.stylex.ts` file, which TypeScript follows to every use.
+const family = (file) => relative(root, file).replace(/[-.][^/]*$/, "");
+const variableFamilies = new Map();
 
 const crossings = [];
 for (const [file, text] of uiTexts) {
@@ -221,9 +231,30 @@ for (const [file, text] of uiTexts) {
     }
   }
   for (const variable of usedVariables(text)) {
-    if (!definedVariables.has(variable) && !foreignVariable.test(variable)) {
+    if (!definedVariables.has(variable) && !foreignVariable(variable)) {
       crossings.push(`${relative(root, file)}: nothing here sets ${variable}`);
     }
+  }
+  const mentioned = names(text, /(?<![\w-])(--[a-z][\w-]*)/g);
+  if (uiLevels[uiLevel(file)] !== "basic") {
+    const primitive = [
+      ...[...mentioned].filter((variable) => primitiveVariable.test(variable)),
+      ...(text.match(primitiveState) ?? []),
+    ];
+    for (const name of primitive) {
+      crossings.push(`${relative(root, file)}: ${name} is for the basic level`);
+    }
+  }
+  if (file.endsWith(".stylex.ts")) continue;
+  for (const variable of mentioned) {
+    if (sharedVariables.has(variable) || foreignVariable(variable)) continue;
+    const families = variableFamilies.get(variable) ?? new Set();
+    variableFamilies.set(variable, families.add(family(file)));
+  }
+}
+for (const [variable, families] of variableFamilies) {
+  if (families.size > 1) {
+    crossings.push(`${variable} is shared by ${[...families].join(" and ")}`);
   }
 }
 for (const [file, text] of otherTexts) {
@@ -236,7 +267,7 @@ for (const [file, text] of otherTexts) {
     if (
       definedVariables.has(variable) &&
       !sharedVariables.has(variable) &&
-      !foreignVariable.test(variable)
+      !foreignVariable(variable)
     ) {
       crossings.push(
         `${relative(root, file)}: ${variable} is private to @flame/ui`,

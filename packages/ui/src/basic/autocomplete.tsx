@@ -58,10 +58,12 @@ function AutocompleteSearch({
   placeholder = label,
   onClear,
   clearLabel,
+  size,
   ...place
 }: Results &
   Pick<ComponentPropsWithRef<"input">, "ref" | "className" | "style"> & {
     label: string;
+    size?: "sm" | "md";
     placeholder?: string;
     onClear(): void;
     clearLabel: string;
@@ -73,7 +75,8 @@ function AutocompleteSearch({
       render={({ defaultValue: _defaultValue, ...input }) => (
         <SearchBox
           {...place}
-          quiet
+          size={size}
+          leadsList
           input={{ ...input, placeholder, "aria-label": label }}
           onClear={onClear}
           clearLabel={clearLabel}

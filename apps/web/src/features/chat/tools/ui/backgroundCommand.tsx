@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import type { ReactNode } from "react";
-import { actionVisibility, Button, Icon, Tooltip, vocab } from "@flame/ui";
+import { type ActivityLineProps, Button, Icon, Tooltip, vocab } from "@flame/ui";
 import { builtinToolName } from "@/features/agent/public/messagePresentation";
 import type { ToolCall } from "@/features/agent/public/sessionView";
 import { ToolStatusMarks } from "./ToolRowParts";
@@ -18,13 +18,14 @@ import { iconGlyph } from "@/ui/icons/index";
 /** What the row of a command says once the command runs on by itself. */
 export function useBackgroundCommand(
   tool: ToolCall,
-): { status?: ReactNode; controls?: ReactNode } | undefined {
+): Pick<ActivityLineProps, "status" | "actions" | "controls"> | undefined {
   const page = builtinToolName(tool) === "shell" ? tool.outputPage : undefined;
   const shell = useSessionShell(page?.shellId);
   if (!shell) return undefined;
   return {
     status: page?.status === "still running" ? <BackgroundStatus shell={shell} /> : undefined,
-    controls: <BackgroundControls shell={shell} />,
+    actions: <OpenOutput shell={shell} />,
+    controls: shellIsRunning(shell) && <ShellStopButton shell={shell} />,
   };
 }
 
@@ -44,26 +45,22 @@ function BackgroundStatus({ shell }: { shell: SessionShell }) {
   );
 }
 
-function BackgroundControls({ shell }: { shell: SessionShell }) {
+function OpenOutput({ shell }: { shell: SessionShell }) {
   const t = useT();
   const workspace = useWorkspace();
   const label = t("shells.open");
   return (
-    <>
-      <Tooltip>
-        <Button
-          aria-label={`${label} · ${shell.title}`}
-          onClick={({ currentTarget }) => openShellOutput(workspace, shell, currentTarget)}
-          className={stylex.props(actionVisibility.shown).className}
-          variant="ghost"
-          isIconOnly
-          size="sm"
-        >
-          <Icon glyph={iconGlyph("panel-r")} />
-        </Button>
-        <Tooltip.Content>{label}</Tooltip.Content>
-      </Tooltip>
-      {shellIsRunning(shell) && <ShellStopButton shell={shell} />}
-    </>
+    <Tooltip>
+      <Button
+        aria-label={`${label} · ${shell.title}`}
+        onClick={({ currentTarget }) => openShellOutput(workspace, shell, currentTarget)}
+        variant="ghost"
+        isIconOnly
+        size="sm"
+      >
+        <Icon glyph={iconGlyph("panel-r")} />
+      </Button>
+      <Tooltip.Content>{label}</Tooltip.Content>
+    </Tooltip>
   );
 }

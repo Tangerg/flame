@@ -470,7 +470,7 @@ export function useHandoff(
       ) : (
         <Dropdown>
           <Button variant="ghost">{trigger}</Button>
-          <Dropdown.Popover placement="bottom start">
+          <Dropdown.Popover>
             <Dropdown.Menu>
               <MenuActions
                 items={(["ask", "suggest", "change"] as const).map(

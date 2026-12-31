@@ -2,7 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion, useIsPresent } from "motion/react";
 import type { Request } from "@flame/runtime-client/wire";
-import { themeTransition, type RequestCardHandle } from "@flame/ui";
+import { ButtonPrimitive, Link, themeTransition, type RequestCardHandle } from "@flame/ui";
 import { space } from "@flame/ui/tokens.stylex";
 import type { TranscriptRow } from "@/features/agent/public/conversation";
 import { useRequestInTurn } from "@/features/agent/public/hitl";
@@ -17,7 +17,7 @@ import { useWorkspace } from "@/features/workspace/public/workspace";
 import { useT } from "@/lib/i18n/index";
 import { useTranscriptReveal } from "@/ui/agent/transcript-reader";
 import { useStepResize } from "@/ui/atoms/use-step-resize";
-import { TextButton, useContentVisible } from "@/ui/index";
+import { useContentVisible } from "@/ui/index";
 import { useReadingKeys } from "./useReadingKeys";
 
 const styles = stylex.create({
@@ -47,12 +47,16 @@ function Asker({ request, rows }: { request: Request; rows: readonly TranscriptR
     [rows, runId],
   );
   return (
-    <TextButton
-      size="sm"
-      onClick={({ currentTarget }) => openWorkspaceSubagentRun(workspace, runId, currentTarget)}
+    <Link
+      quiet
+      render={
+        <ButtonPrimitive
+          onClick={({ currentTarget }) => openWorkspaceSubagentRun(workspace, runId, currentTarget)}
+        />
+      }
     >
       {subagentName(t, call)}
-    </TextButton>
+    </Link>
   );
 }
 

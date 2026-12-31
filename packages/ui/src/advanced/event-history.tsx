@@ -11,10 +11,10 @@ import {
   RecordMeta,
   RecordSummary,
 } from "../basic/records";
-import { layout, rowInset } from "../tokens.stylex";
+import { layout, room } from "../tokens.stylex";
 
 const styles = stylex.create({
-  body: { paddingInline: rowInset.inline, paddingBlockEnd: layout.rowPadding },
+  body: { paddingInline: room.rowInset, paddingBlockEnd: layout.rowPadding },
 });
 
 export type HistoryEvent = {

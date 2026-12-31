@@ -9,31 +9,36 @@ import {
 } from "react";
 import { clsx } from "clsx";
 import { composeClassName } from "../class-name";
-import { positionerPlacement, type Placement } from "./overlay-placement";
+import { besideTrigger, type Placement } from "./overlay-placement";
 import {
   useHiddenPopupRelease,
   useHiddenRootRetirement,
 } from "./popup-visibility";
 import { controlStyles } from "../control.styles";
-import { overlayMotion } from "../overlay.styles";
+import { overlayMotion } from "./overlay.styles";
+import { popup } from "./popup.stylex";
+import { OVERLAY_SURFACE } from "../control-surface";
 import { OverlayContent } from "../surface-context";
-import { fontSize, radius, space, surface } from "../tokens.stylex";
+import { fontSize, radius, space } from "../tokens.stylex";
 
 const styles = stylex.create({
+  // Its parts stand one above the other, and the one that scrolls gives way.
   popup: {
     "@layer components": {
-      transformOrigin: "var(--transform-origin)",
+      display: "flex",
+      flexDirection: "column",
+      maxWidth: popup.width,
+      maxHeight: popup.height,
+      overflow: "hidden",
+      transformOrigin: popup.origin,
       borderRadius: radius.floatingPanel,
-      backgroundColor: surface.overlay,
-      boxShadow: "var(--overlay-shadow)",
       fontSize: fontSize.uiMd,
       lineHeight: "var(--control-line-height-sm)",
     },
   },
   dialog: {
     "@layer components": {
-      maxWidth: "min(28rem, var(--available-width))",
-      maxHeight: "var(--available-height)",
+      maxWidth: "28rem",
       overflowY: "auto",
       overscrollBehavior: "contain",
       padding: space.s4,
@@ -99,7 +104,6 @@ export interface PopoverContentProps extends Omit<
 > {
   children: ReactNode;
   placement?: Placement;
-  offset?: number;
   anchor?: PositionerProps["anchor"];
 }
 
@@ -107,22 +111,14 @@ function PopoverContent({
   children,
   className,
   placement = "bottom",
-  offset = 8,
   anchor,
   finalFocus,
   ...props
 }: PopoverContentProps) {
   const { visible, portalRef } = useHiddenPopupRelease();
-  const { side, align } = positionerPlacement(placement);
   return (
     <BasePopover.Portal ref={portalRef}>
-      <BasePopover.Positioner
-        side={side}
-        align={align}
-        sideOffset={offset}
-        anchor={anchor}
-        style={{ zIndex: "var(--layer-overlay)" }}
-      >
+      <BasePopover.Positioner {...besideTrigger(placement)} anchor={anchor}>
         <BasePopover.Popup
           data-slot="popover"
           {...props}
@@ -131,6 +127,7 @@ function PopoverContent({
           className={composeClassName(
             (state) =>
               stylex.props(
+                OVERLAY_SURFACE.face,
                 styles.popup,
                 controlStyles.ringless,
                 overlayMotion(state),

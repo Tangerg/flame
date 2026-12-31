@@ -37,7 +37,7 @@ export function ToolButtonExample({ locale, variant, observe }: LabExampleProps)
             actionLabel={copy.toolLocation}
             disabled={disabled}
           />
-          <Dropdown.Popover placement="bottom start" aria-label={copy.toolLocation}>
+          <Dropdown.Popover aria-label={copy.toolLocation}>
             <Dropdown.Menu>
               <ChoiceMenu.Group
                 label={copy.toolLocation}

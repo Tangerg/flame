@@ -31,6 +31,9 @@ function useLate(isPending: boolean | undefined): boolean {
 const isOn = (value: unknown) =>
   value === true || value === "" || value === "true";
 
+const isCurrent = (value: ButtonPrimitiveProps["aria-current"]) =>
+  !!value && value !== "false";
+
 export interface ButtonProps extends ButtonPrimitiveProps, ButtonLook {
   "data-pressed"?: string | boolean;
 }
@@ -41,6 +44,9 @@ export function Button({
   isPending,
   size,
   variant,
+  tone,
+  shape,
+  fullWidth,
   children,
   disabled,
   ...props
@@ -64,8 +70,13 @@ export function Button({
       className={composeClassName(
         (state) =>
           buttonClassName(
-            { isIconOnly, size, variant },
+            { isIconOnly, size, variant, tone, shape, fullWidth },
             {
+              mark: isOn(props["aria-pressed"])
+                ? "on"
+                : isCurrent(props["aria-current"])
+                  ? "current"
+                  : undefined,
               disabled: state.disabled,
               focusableWhenDisabled: props.focusableWhenDisabled,
               pending: isPending || group?.isPending,

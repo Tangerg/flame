@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import {
   fieldFace,
-  fieldInput,
+  groupedInput,
   type FieldCondition,
 } from "./field-face.styles";
 import { layout, space } from "../tokens.stylex";
@@ -18,9 +18,6 @@ const styles = stylex.create({
   },
   input: {
     "@layer components": {
-      // The group has the edge and the ring.
-      "--field-edge": "0 0 transparent",
-      outline: "none",
       flex: "1 1 0%",
       minWidth: "var(--control-target-min)",
       height: "100%",
@@ -35,4 +32,4 @@ export const fieldGroup = (condition: FieldCondition) => [
   styles.group,
 ];
 
-export const groupInput = [fieldInput, styles.input];
+export const groupInput = [groupedInput, styles.input];
