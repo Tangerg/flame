@@ -3,7 +3,6 @@ package delivery
 import (
 	"cmp"
 	"context"
-	"fmt"
 	"slices"
 	"time"
 
@@ -11,6 +10,8 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/annotation"
+	"github.com/Tangerg/flame/runtime/internal/domain/modelcall"
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/pagination"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -42,134 +43,117 @@ func (h *handler) ListTrajectory(ctx context.Context, in protocol.ListTrajectory
 	if err != nil {
 		return nil, wirePageError(err)
 	}
-	f := sessions.TrajectoryFilter{SessionID: id, HistoryID: in.HistoryID, RunID: runID, IncludeChildren: in.IncludeChildren, ItemID: item, Kind: sessions.TrajectoryKind(in.Kind)}
+	f := sessions.TrajectoryFilter{
+		SessionID: id, HistoryID: in.HistoryID, RunID: runID, ItemID: item, Kind: sessions.TrajectoryKind(in.Kind),
+		IncludeChildren: runID.IsZero() || in.IncludeChildren,
+	}
 	if in.Cursor != "" {
 		if err := h.Queries.CheckTrajectory(ctx, f); err != nil {
 			return nil, wireItemScopeError(err)
 		}
 	}
 	return frozenPage(ctx, h, in.SessionKey, TrajectoryList, f, in.Cursor, size, func() ([]protocol.Trace, error) {
-		projection, err := h.trajectory(ctx, f, false)
-		if err != nil {
+		view := trajectoryView{out: protocol.Trajectory{SessionKey: in.SessionKey}, items: h.items()}
+		if err := h.Queries.ListTrajectory(ctx, f, &view); err != nil {
 			return nil, wireItemScopeError(err)
 		}
-		return projection.Entries, nil
+		view.sortTimeline()
+		return view.out.Entries, nil
 	})
 }
 
-func (h *handler) trajectory(ctx context.Context, f sessions.TrajectoryFilter, export bool) (*protocol.Trajectory, error) {
-	out := &protocol.Trajectory{Format: protocol.TrajectoryFormat, Revision: protocol.Version, SessionKey: protocol.SessionKey{SessionID: f.SessionID.String(), HistoryID: f.HistoryID}}
-	_, delegated := operation.ActorFrom(ctx)
-	notes := make(map[string][]annotation.Entry)
-	tools := make(map[string][]runs.OwnedToolAttempt)
-	blobs := archiveBlobs{}
-	// Only live Runs need the registry. Preserve their places across batches
-	// and read their controls together after the walk.
-	var live []sessions.RunRecord
-	var positions []int
-	projection := h.items()
-	if export {
-		projection.reference = blobs.reference
-	}
-	err := h.Queries.WalkTrajectory(ctx, f, export, func(ctx context.Context, batch sessions.TrajectoryBatch) error {
-		if out.ObservedAt.IsZero() {
-			out.ObservedAt = time.Now().UTC()
-		}
-		for _, note := range batch.Annotations {
-			if !delegated {
-				id := note.Subject.ItemID.String()
-				notes[id] = append(notes[id], note)
-			}
-		}
-		for _, tool := range batch.Tools {
-			id := tool.ItemID.String()
-			tools[id] = append(tools[id], tool)
-		}
-		for _, entry := range batch.Entries {
-			pos := entry.Position()
-			kind := string(pos.Kind)
-			row := protocol.Trace{ID: kind + ":" + pos.ID, Kind: kind, SessionID: out.SessionID, OccurredAt: pos.OccurredAt}
-			switch source := entry.(type) {
-			case sessions.TrajectoryRun:
-				row.RunID = pos.ID
-				row.Summary = string(presentRunStatus(source.State()))
-				row.Evidence = []protocol.Ref{{Type: "Run", ID: pos.ID}}
-				if export {
-					if source.State().IsTerminal() {
-						out.Runs = append(out.Runs, h.presentRun(ctx, source.RunRecord, runs.ControlState{}))
-					} else {
-						positions = append(positions, len(out.Runs))
-						live = append(live, source.RunRecord)
-						out.Runs = append(out.Runs, protocol.Run{})
-					}
-				}
-			case sessions.TrajectoryModelCall:
-				row.RunID, row.CallID = source.RunID.String(), pos.ID
-				row.Summary = source.Model + " · " + string(modelCallStates.mustWire(source.State))
-				row.Evidence = []protocol.Ref{{Type: "ModelCall", ID: pos.ID}}
-				if export {
-					call, found, err := h.Queries.ModelCall(ctx, f.SessionID, f.HistoryID, pos.ID)
-					if err == nil && !found {
-						err = fmt.Errorf("delivery: model call %q left its trajectory", pos.ID)
-					}
-					if err != nil {
-						return err
-					}
-					value, err := presentModelCall(ctx, out.SessionKey, call, blobs.exchange)
-					if err != nil {
-						return err
-					}
-					out.Calls = append(out.Calls, *value)
-				}
-			case sessions.TrajectoryItem:
-				item, err := projection.publicItem(ctx, source.Item)
-				if err != nil {
-					return err
-				}
-				row.RunID, row.ItemID = item.RunID, item.ID
-				row.Summary = string(item.Kind) + " · " + string(item.State)
-				row.Evidence = []protocol.Ref{{Type: "Item", ID: item.ID}}
-				row.Effects = item.Body.Effects
-				row.EvidenceDigest = item.EvidenceDigest
-				// The ledger is linked to the retained item. An old observation
-				// names its own evidence, even after its provider is withdrawn.
-				if item.Body.Type != protocol.BodyRestricted {
-					for _, note := range notes[item.ID] {
-						value, err := presentAnnotation(note)
-						if err != nil {
-							return err
-						}
-						row.Annotations = append(row.Annotations, *value)
-					}
-				}
-				for _, attempt := range tools[item.ID] {
-					id := protocol.ContentDigest([]byte(attempt.CallID + "\x00" + attempt.SegmentID.String()))
-					kind := string(sessions.TrajectoryKindToolAttempt)
-					out.Entries = append(out.Entries, protocol.Trace{ID: kind + ":" + id, Kind: kind, SessionID: out.SessionID, RunID: row.RunID, ItemID: item.ID, OccurredAt: attempt.StartedAt, Summary: string(attempt.State), Evidence: row.Evidence})
-				}
-				if f.Kind == sessions.TrajectoryKindToolAttempt {
-					continue
-				}
-				if export {
-					out.Items = append(out.Items, item)
-				}
-			default:
-				return fmt.Errorf("delivery: unexpected trajectory evidence %T", entry)
-			}
-			out.Entries = append(out.Entries, row)
-		}
-		return nil
-	})
-	if err != nil {
-		return nil, err
-	}
-	controls := h.runControls(live)
-	for i, record := range live {
-		out.Runs[positions[i]] = h.presentRun(ctx, record, controls[record.ID()])
-	}
-	slices.SortFunc(out.Entries, func(a, b protocol.Trace) int {
+type trajectoryView struct {
+	out   protocol.Trajectory
+	items itemProjection
+}
+
+func (v *trajectoryView) sortTimeline() {
+	slices.SortFunc(v.out.Entries, func(a, b protocol.Trace) int {
 		return cmp.Or(a.OccurredAt.Compare(b.OccurredAt), cmp.Compare(a.ID, b.ID))
 	})
-	out.Blobs = blobs.values
-	return out, nil
+}
+
+func (v *trajectoryView) TraceRun(id identity.RunID, at time.Time, state run.State) {
+	key := id.String()
+	kind := string(sessions.TrajectoryKindRun)
+	v.out.Entries = append(v.out.Entries, protocol.Trace{
+		ID: kind + ":" + key, Kind: kind, SessionID: v.out.SessionID, RunID: key,
+		OccurredAt: at, Summary: string(presentRunStatus(state)),
+		Evidence: []protocol.Ref{{Type: "Run", ID: key}},
+	})
+}
+
+func (v *trajectoryView) TraceCall(id string, owner identity.RunID, at time.Time, model string, state modelcall.State) {
+	kind := string(sessions.TrajectoryKindModelCall)
+	v.out.Entries = append(v.out.Entries, protocol.Trace{
+		ID: kind + ":" + id, Kind: kind, SessionID: v.out.SessionID, RunID: owner.String(), CallID: id,
+		OccurredAt: at, Summary: model + " · " + string(modelCallStates.mustWire(state)),
+		Evidence: []protocol.Ref{{Type: "ModelCall", ID: id}},
+	})
+}
+
+func (v *trajectoryView) TraceAttempt(attempt runs.OwnedToolAttempt) {
+	key := protocol.ContentDigest([]byte(attempt.CallID + "\x00" + attempt.SegmentID.String()))
+	kind := string(sessions.TrajectoryKindToolAttempt)
+	id := attempt.ItemID.String()
+	v.out.Entries = append(v.out.Entries, protocol.Trace{
+		ID: kind + ":" + key, Kind: kind, SessionID: v.out.SessionID, RunID: attempt.RunID.String(), ItemID: id,
+		OccurredAt: attempt.StartedAt, Summary: string(attempt.State),
+		Evidence: []protocol.Ref{{Type: "Item", ID: id}},
+	})
+}
+
+func (v *trajectoryView) TraceItem(ctx context.Context, source sessions.ItemRecord, notes []annotation.Entry) error {
+	item, err := v.items.publicItem(ctx, source)
+	if err != nil {
+		return err
+	}
+	kind := string(sessions.TrajectoryKindItem)
+	row := protocol.Trace{
+		ID: kind + ":" + item.ID, Kind: kind, SessionID: v.out.SessionID, RunID: item.RunID, ItemID: item.ID,
+		OccurredAt: source.OccurredAt(), Summary: string(item.Kind) + " · " + string(item.State),
+		Evidence: []protocol.Ref{{Type: "Item", ID: item.ID}}, Effects: item.Body.Effects, EvidenceDigest: item.EvidenceDigest,
+	}
+	// An observation names the original evidence, even after its provider is withdrawn.
+	if _, delegated := operation.ActorFrom(ctx); !delegated && item.Body.Type != protocol.BodyRestricted {
+		for _, note := range notes {
+			value, err := presentAnnotation(note)
+			if err != nil {
+				return err
+			}
+			row.Annotations = append(row.Annotations, *value)
+		}
+	}
+	v.out.Entries = append(v.out.Entries, row)
+	if v.out.Format == protocol.TrajectoryFormat {
+		v.out.Items = append(v.out.Items, item)
+	}
+	return nil
+}
+
+type trajectoryExport struct {
+	trajectoryView
+	handler      *handler
+	blobs        archiveBlobs
+	throughRunID string
+}
+
+func (x *trajectoryExport) ExportRun(ctx context.Context, record sessions.RunRecord) {
+	// The session is claimed idle for the entire export.
+	source := x.handler.presentRun(ctx, record, runs.ControlState{})
+	if source.ParentRunID == "" {
+		x.throughRunID = source.ID
+	}
+	x.out.Runs = append(x.out.Runs, source)
+	x.TraceRun(record.ID(), record.Run.CreatedAt(), record.State())
+}
+
+func (x *trajectoryExport) ExportCall(ctx context.Context, call sessions.ModelCall) error {
+	value, err := presentModelCall(ctx, x.out.SessionKey, call, x.blobs.exchange)
+	if err != nil {
+		return err
+	}
+	x.out.Calls = append(x.out.Calls, *value)
+	x.TraceCall(call.ID, call.RunID, call.StartedAt, cmp.Or(call.ServedModel, call.Selection.Model()), call.State)
+	return nil
 }

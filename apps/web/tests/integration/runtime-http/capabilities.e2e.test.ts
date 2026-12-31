@@ -14,7 +14,7 @@ import { faultUnaryResponse } from "./transportFaults";
 import { MemoryMutationStorage } from "./mutationStorage";
 
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: capability conditions", () => {
-  const fixture = useRuntimeFixture("capabilities", {
+  const fixture = useRuntimeFixture({
     packages: ["providers"],
     isolationUnavailable: true,
   });
@@ -193,7 +193,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: capability conditions", () => 
 });
 
 describe.skipIf(process.platform !== "darwin")("Runtime replay after capability loss", () => {
-  const fixture = useRuntimeFixture("capability-replay", { packages: ["providers"] });
+  const fixture = useRuntimeFixture({ packages: ["providers"] });
 
   const restartRuntime = async (isolationUnavailable: boolean) => {
     await fixture.stopRuntimeProcess();

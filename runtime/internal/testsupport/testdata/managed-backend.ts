@@ -28,6 +28,7 @@ backend.onSetup(({ runtime, lifetime }, handlers) => {
   if (!runtime) throw new Error("fixture: the Runtime import is required");
   const db = Database.open(join(dataDirectory(), "probe.db"), [
     Commands.schema,
+    "CREATE TABLE records(name TEXT PRIMARY KEY)",
   ]);
   lifetime.cleanup(() => db.close(), "probe receipts");
   const commands = new Commands(db);
@@ -43,6 +44,39 @@ backend.onSetup(({ runtime, lifetime }, handlers) => {
         signal: context.signal,
         invocation: context.invocation,
       });
+    },
+  );
+  handlers.implement(
+    contract.portable.method("fixture.record"),
+    (value) => value as string,
+    async (context, name) => {
+      const record = { name, saved: 0 };
+      const save = (): unknown => {
+        db.prepare("INSERT INTO records VALUES (?)").run(name);
+        record.saved = Number(
+          db.prepare("SELECT count(*) AS n FROM records").get()!.n,
+        );
+        if (name === "missing") return undefined;
+        if (name === "wrong") return { name };
+        return record;
+      };
+      let answer: unknown;
+      switch (name) {
+        case "external":
+          answer = await commands.perform(context, async (admit) => {
+            admit();
+            return save();
+          });
+          break;
+        case "prepared":
+          answer = await commands.invokeAfter(context, async () => name, save);
+          break;
+        default:
+          answer = commands.invoke(context, save);
+      }
+      // The backend can still change its working copy after committing.
+      record.name = "changed after commit";
+      return answer;
     },
   );
   handlers.commandTool(

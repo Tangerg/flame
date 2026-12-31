@@ -12,7 +12,7 @@ import { managedSkillName, useRuntimeFixture } from "./fixture";
 import { replayAfterCommitLoss } from "./transportFaults";
 
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: configuration commits after lost responses", () => {
-  const fixture = useRuntimeFixture("lost-config-responses", {
+  const fixture = useRuntimeFixture({
     packages: ["mcp", "providers", "skills"],
   });
 

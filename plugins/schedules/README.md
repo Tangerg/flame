@@ -40,8 +40,11 @@ For an immediate run, use `schedules_run` with the inspected ID. The typed
 operation is `flame.schedules/runNow.v2`. Its Session and Run IDs prove
 acceptance. Read the Run to check completion.
 
-`latestRun` names the newest Run that the schedule started. `latestRefusal` says
-why its newest firing did not start one, until a later firing does.
+Definitions are listed in creation order, newest first. `latestRun` names the
+most recent firing that started a Run. `latestRefusal` says why the newest
+settled firing did not start one, until a later firing does. The order is
+fixed when the backend saves the definition or captures the firing. Clock
+corrections and delayed replies do not reorder them.
 
 ## Restart and uncertain delivery
 
@@ -62,8 +65,17 @@ instructions, model selection, workspace and caller, so later edits do not
 change it. Every [attempt](backend/runs.go) to start it has the same key.
 Runtime accepts a Session and Run together, assigns their identities and
 answers a repeated attempt with the Run that it already started. The Run or the
-refusal then replaces the capture, which ends the firing once. The catalog and
-the receipt of the requesting command both read that end.
+refusal replaces the capture. The catalog and the receipt of the requesting
+command both read that end.
+
+Pausing or deleting a schedule replaces the pending automatic capture with
+the command that withdrew it. Runtime retires the original opening key so a
+request still in transit cannot create a Session after confirmation. If
+Runtime already admitted the Run, the plugin records that Run instead. A
+missing reply leaves the command unconfirmed. The worker continues the same
+withdrawal on its next scan or restart. While a pause awaits confirmation,
+further edits and deletion return `withdrawal_pending`. Manual runs keep
+their own keys and are independent of the pause.
 
 A refusal, such as a missing workspace, model or project, ends the firing and
 lets the next occurrence use the current definition. A temporary problem, an

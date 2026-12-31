@@ -51,6 +51,7 @@ const REVISION_CONFLICT = "revision";
 const REFUSED: Readonly<Record<string, string>> = {
   [REVISION_CONFLICT]: "refused.changed",
   not_found: "refused.gone",
+  withdrawal_pending: "refused.pausing",
 };
 const REFUSED_FIELDS: Readonly<Record<string, keyof Fields>> = {
   instructions: "instructions",
@@ -79,7 +80,7 @@ export function useSchedules(
   const unconfirmed = command?.state === "recoverable" ? command : undefined;
 
   async function listed(signal: AbortSignal) {
-    const items = new Map<string, Schedule>();
+    const items: Schedule[] = [];
     let cursor = "";
     do {
       const page = await operations.query(
@@ -87,12 +88,10 @@ export function useSchedules(
         { cursor, projectId },
         signal,
       );
-      for (const item of page.rows) {
-        items.set(item.id, item);
-      }
+      items.push(...page.rows);
       cursor = page.nextCursor;
     } while (cursor);
-    return [...items.values()];
+    return items;
   }
   const reading = useRuntimeSnapshot(
     context,

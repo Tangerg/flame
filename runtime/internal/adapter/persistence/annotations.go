@@ -9,7 +9,6 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/domain/annotation"
 	"github.com/Tangerg/flame/sdk/go/extension"
-	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/sqljson"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
@@ -81,8 +80,7 @@ func (s *annotationStore) requireAbsent(ctx context.Context, e annotation.Entry)
 const (
 	annotationColumns = `command_id,installation,release,contribution,contract,contract_digest,
 		session_id,run_id,item_id,history_id,digest,component,position,content,created_at_ns,supersedes_id`
-	selectAnnotations          = `SELECT ` + annotationColumns + ` FROM session_annotations`
-	sessionAnnotationPredicate = `session_id = ?1`
+	selectAnnotations = `SELECT ` + annotationColumns + ` FROM session_annotations`
 )
 
 func scanAnnotation(row interface{ Scan(...any) error }) (annotation.Entry, error) {
@@ -96,23 +94,4 @@ func scanAnnotation(row interface{ Scan(...any) error }) (annotation.Entry, erro
 	}
 	e.CreatedAt, e.SupersedesID = time.Unix(0, createdAt).UTC(), supersedes.String
 	return e, e.Validate()
-}
-
-func (s *annotationStore) ListSession(ctx context.Context, sessionID identity.SessionID) ([]annotation.Entry, error) {
-	return scopedValue(ctx, s.db.read, func(ctx context.Context) ([]annotation.Entry, error) {
-		rows, err := s.db.connection(ctx).QueryContext(ctx, selectAnnotations+` WHERE `+sessionAnnotationPredicate+` ORDER BY created_at_ns,command_id`, sessionID)
-		if err != nil {
-			return nil, err
-		}
-		defer rows.Close()
-		entries := make([]annotation.Entry, 0)
-		for rows.Next() {
-			entry, err := scanAnnotation(rows)
-			if err != nil {
-				return nil, err
-			}
-			entries = append(entries, entry)
-		}
-		return entries, rows.Err()
-	})
 }

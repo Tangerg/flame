@@ -19,10 +19,10 @@ import {
 } from "./observation";
 
 describe("CLI Workbench Runtime ownership", () => {
-  const original = useRuntimeFixture("cli-workbench-original", {
+  const original = useRuntimeFixture({
     packages: ["providers", "plans"],
   });
-  const replacement = useRuntimeFixture("cli-workbench-replacement", {
+  const replacement = useRuntimeFixture({
     packages: ["providers", "plans"],
   });
 

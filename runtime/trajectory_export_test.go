@@ -221,6 +221,26 @@ func TestExportTrajectoryReopensCompleteEvidenceThroughBinding(t *testing.T) {
 	if len(attempts) != 2 || attempts[0].ID == attempts[1].ID || attempts[0].Summary != "incomplete" || attempts[1].Summary != "completed" || attempts[0].ItemID != spawnID.String() {
 		t.Fatalf("tool attempt history = %+v", attempts)
 	}
+	// A Session includes the whole tree. A Run includes only itself by
+	// default. An item filter narrows either scope without changing it.
+	byItem := protocol.ListTrajectoryRequest{SessionKey: key, Kind: "item", ItemID: item.ID}
+	visible := testsupport.Must(rt.ListTrajectory(ctx, byItem))
+	if len(visible.Data) != 1 || visible.Data[0].RunID != child.ID().String() || len(visible.Data[0].Annotations) != len(notes) {
+		t.Fatalf("child item in session: %+v", visible)
+	}
+	byItem.RunID = root.ID().String()
+	if unrelated := testsupport.Must(rt.ListTrajectory(ctx, byItem)); len(unrelated.Data) != 0 {
+		t.Fatalf("child in root-only item query: %+v", unrelated)
+	}
+	byItem.IncludeChildren = true
+	if branch := testsupport.Must(rt.ListTrajectory(ctx, byItem)); len(branch.Data) != 1 || branch.Data[0].ID != visible.Data[0].ID {
+		t.Fatalf("child missing from root subtree: %+v", branch)
+	}
+	byItem.Kind = "modelCall"
+	if other := testsupport.Must(rt.ListTrajectory(ctx, byItem)); len(other.Data) != 0 {
+		t.Fatalf("a model call matched an item: %+v", other)
+	}
+
 	staged := testsupport.Must(rt.StageContent(ctx, protocol.Upload{Purpose: "restore", Key: rand.Text(), Scope: testsupport.Must(rt.Discover(ctx)).Scope, Data: data, MediaType: "application/json"}))
 	if _, err := rt.PreviewRestore(ctx, protocol.PreviewRestoreRequest{Mode: protocol.RestoreCreate, Ref: staged.Value.Ref, SHA256: staged.Value.SHA256, WorkspaceID: info.WorkspaceID}); !errors.Is(err, protocol.ErrArchiveInvalid) {
 		t.Fatalf("restore a trajectory: %v", err)

@@ -89,6 +89,7 @@ export const zhTW: Record<string, string> = {
   "refused.cwd": "無法使用這個資料夾。請填寫現有資料夾的完整路徑。",
   "refused.modelSelection": "這個模型或思考強度無法使用，請重新選擇。",
   "refused.changed": "這個排程剛剛被變更。請看過最新內容後再試。",
+  "refused.pausing": "請等暫停生效後再編輯或刪除這個排程。",
   "refused.gone": "這個排程已不存在。",
   "said.saved": "排程已儲存。",
   "said.deleted": "排程已刪除。",

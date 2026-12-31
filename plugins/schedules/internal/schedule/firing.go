@@ -12,8 +12,8 @@ import (
 	"github.com/samber/lo"
 )
 
-// ErrPending reports a firing that Runtime has not decided yet.
-var ErrPending = errors.New("schedule: the run has not started yet")
+// ErrPending reports a firing whose outcome is not yet known.
+var ErrPending = errors.New("schedule: the firing has no confirmed outcome yet")
 
 type RunReference struct {
 	SessionID string `json:"sessionId"`
@@ -31,17 +31,18 @@ type Capture struct {
 	Invocation framecall.Invocation `json:"invocation"`
 }
 
-// FiringSnapshot holds exactly one of Capture, Run and Refusal. They state that
-// the firing is pending, started a Run, or was refused.
+// A firing has one pending action (Capture or WithdrawnBy) or one outcome
+// (Run or Refusal). Retirement removes a withdrawn occurrence.
 type FiringSnapshot struct {
 	Version    string
 	ScheduleID string
 	// DueAt is empty for a requested run.
-	DueAt   time.Time
-	FiredAt time.Time
-	Capture *Capture
-	Run     *RunReference
-	Refusal *protocol.FailureData
+	DueAt       time.Time
+	FiredAt     time.Time
+	Capture     *Capture
+	WithdrawnBy string
+	Run         *RunReference
+	Refusal     *protocol.FailureData
 }
 
 // Firing is one start of a schedule, either an occurrence of its recurrence or
@@ -59,13 +60,17 @@ func RestoreFiring(state FiringSnapshot) (Firing, error) {
 	if state.FiredAt.IsZero() || state.FiredAt.Before(state.DueAt) {
 		return Firing{}, errors.New("schedule: a firing cannot precede its due time")
 	}
-	if lo.Count([]bool{state.Capture != nil, state.Run != nil, state.Refusal != nil}, true) != 1 {
-		return Firing{}, errors.New("schedule: a firing is pending, started or refused")
+	if lo.Count([]bool{state.Capture != nil, state.WithdrawnBy != "", state.Run != nil, state.Refusal != nil}, true) != 1 {
+		return Firing{}, errors.New("schedule: a firing needs exactly one pending action or outcome")
 	}
 	var err error
 	switch {
 	case state.Capture != nil:
 		err = errors.Join(state.Capture.Execution.validate(), extension.ValidateInvocation(state.Capture.Invocation))
+	case state.WithdrawnBy != "":
+		if state.DueAt.IsZero() {
+			return Firing{}, errors.New("schedule: only automatic occurrences can be withdrawn")
+		}
 	case state.Run != nil:
 		err = state.Run.Validate()
 	default:
@@ -111,8 +116,10 @@ func (f Firing) Version() string          { return f.state.Version }
 func (f Firing) ScheduleID() string       { return f.state.ScheduleID }
 func (f Firing) Requested() bool          { return f.state.DueAt.IsZero() }
 
-// Pending returns the work of a firing that has not ended.
-func (f Firing) Pending() (Capture, bool) {
+func (f Firing) Withdrawing() bool { return f.state.WithdrawnBy != "" }
+
+// Captured returns the work a firing can still dispatch.
+func (f Firing) Captured() (Capture, bool) {
 	if f.state.Capture == nil {
 		return Capture{}, false
 	}
@@ -136,9 +143,10 @@ func (f Firing) Start(run RunReference) (Firing, error) { return f.end(&run, nil
 func (f Firing) Refuse(problem protocol.FailureData) (Firing, error) { return f.end(nil, &problem) }
 
 func (f Firing) end(run *RunReference, refusal *protocol.FailureData) (Firing, error) {
-	if f.state.Capture == nil {
-		return Firing{}, errors.New("schedule: the firing has already ended")
+	if f.state.Capture == nil && (run == nil || !f.Withdrawing()) {
+		return Firing{}, errors.New("schedule: the firing cannot accept this outcome")
 	}
-	f.state.Capture, f.state.Run, f.state.Refusal = nil, run, refusal
+	f.state.Capture, f.state.WithdrawnBy = nil, ""
+	f.state.Run, f.state.Refusal = run, refusal
 	return RestoreFiring(f.state)
 }

@@ -36,7 +36,7 @@ function observeResolutions(client: FlameClient) {
 }
 
 describe("Schedules commands over Runtime HTTP", () => {
-  const fixture = useRuntimeFixture("schedules", { packages: ["providers", "schedules"] });
+  const fixture = useRuntimeFixture({ packages: ["providers", "schedules"] });
 
   const bindView = async (runtime: FlameClient, signal: AbortSignal, componentId = "schedules") => {
     const installed = await fixture.packageNamed("flame.schedules");
@@ -200,9 +200,7 @@ describe("Schedules commands over Runtime HTTP", () => {
         cursor: first.nextCursor,
         projectId: project.id,
       });
-      expect(new Set([...first.rows, ...second.rows].map(({ id }) => id))).toEqual(
-        new Set([created[0], created[2]]),
-      );
+      expect([...first.rows, ...second.rows].map(({ id }) => id)).toEqual([created[2], created[0]]);
       expect(second.nextCursor).toBe("");
     } finally {
       lifetime.abort();

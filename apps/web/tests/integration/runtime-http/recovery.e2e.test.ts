@@ -89,7 +89,7 @@ function cachedSessionSummary(sessionId: string) {
 
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", () => {
   // Bound startup work to the owners exercised at the crash boundaries.
-  const fixture = useRuntimeFixture("recovery", {
+  const fixture = useRuntimeFixture({
     packages: ["goals", "memory", "plans", "providers", "schedules", "skills"],
   });
 

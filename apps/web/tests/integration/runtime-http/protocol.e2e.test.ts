@@ -50,7 +50,7 @@ import { MemoryMutationStorage } from "./mutationStorage";
 describe("Go Runtime ↔ HTTP ↔ clients: store admission", () => {
   // Moving the store also withdraws the runner socket. Keep provider process
   // recovery outside this comparison of the shared admission boundary.
-  const fixture = useRuntimeFixture("store-admission", { packages: [] });
+  const fixture = useRuntimeFixture({ packages: [] });
 
   it("agrees on global admission across readiness, Web, SDK and CLI when the store moves", async () => {
     const sidecar = createSidecarClient({ baseUrl: fixture.baseUrl });
@@ -94,7 +94,7 @@ describe("Go Runtime ↔ HTTP ↔ clients: store admission", () => {
 });
 
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
-  const fixture = useRuntimeFixture("protocol", { packages: ["providers", "schedules"] });
+  const fixture = useRuntimeFixture({ packages: ["providers", "schedules"] });
 
   it("distinguishes an invalid plugin installation from one without retained uses", async () => {
     const plugins = fixture.client.plugins;

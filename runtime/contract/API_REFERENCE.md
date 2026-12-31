@@ -4,7 +4,7 @@
 > declarations to change this reference. The adjacent JSON files carry the
 > machine-readable contract.
 
-Protocol `flame.rpc.ba9b1e4e22dc4bf2d067dd5b1a0622245d162f66597ad11d35173422952a7db5` · 131 methods
+Protocol `flame.rpc.be0b8792c8bd352f43e8783142f7fec98ee20fd6fd4e6f8627be372eb4a53d2b` · 131 methods
 
 ## Methods
 
@@ -1336,6 +1336,8 @@ enforced by a validator — a frame-local check cannot see the whole system.
   - maintained by: `health.ready`, `runtime.describe`, `content.stage`, `content.read`
 - **`history_evidence_survives_author_changes`** — Item evidence and recorded annotations retain their identity when a role changes. A new observation must verify its subject and active source at commit.
   - maintained by: `sessions.watch`, `items.list`, `trajectory.list`, `feedback.record`
+- **`trajectory_preserves_recording_order`** — Only timeline entries follow wall time and ID. Trajectory exports keep Runs, Items and model calls in recording order. The last admitted root determines throughRunId even when the clock moves back.
+  - maintained by: `history.export`, `trajectory.list`
 - **`distribution_management_is_installation_scoped`** — Startup reconciles enrolled installations against the local distribution without resetting enablement, manual pins, staged releases, removals or binding choices. Selecting a release from a source the installation does not follow pins it. Management changes apply on the next startup.
   - maintained by: `plugins.list`, `plugins.setManagement`, `plugins.select`, `plugins.stage`, `plugins.track`, `plugins.uninstall`
 - **`binding_choices_outlive_releases`** — Roles and ordered members choose an installation, contribution and accepted contract digest. A new call captures the resolved source. Disappearance or changed authority never selects a substitute or redirects an earlier capture.

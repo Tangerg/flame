@@ -1,5 +1,6 @@
 import { releaseID, type InstalledPackage } from "@/features/plugins/adapters/packages";
 import { spawn } from "node:child_process";
+import { mkdtempSync } from "node:fs";
 import { appendFile, mkdir, writeFile, copyFile, cp, link, readFile } from "node:fs/promises";
 import { createConnection } from "node:net";
 import { join } from "node:path";
@@ -115,24 +116,21 @@ export function rpcCommandKey(body: BodyInit | null | undefined): string | null 
   return params._command?.key ?? null;
 }
 
-export function useRuntimeFixture(
-  suite: string,
-  {
-    packages,
-    isolationUnavailable: defaultIsolationUnavailable = false,
-    instructions,
-    modelCatalogFault,
-  }: {
-    packages: readonly string[] | "all";
-    instructions?: string;
-    isolationUnavailable?: boolean;
-    modelCatalogFault?: () => Promise<ModelCatalogFault | undefined>;
-  },
-) {
+export function useRuntimeFixture({
+  packages,
+  isolationUnavailable: defaultIsolationUnavailable = false,
+  instructions,
+  modelCatalogFault,
+}: {
+  packages: readonly string[] | "all";
+  instructions?: string;
+  isolationUnavailable?: boolean;
+  modelCatalogFault?: () => Promise<ModelCatalogFault | undefined>;
+}) {
   const environmentRoot = inject("runtimeHttpEnvironmentRoot");
-  // Each suite owns a fresh Runtime, so its workspace and durable state start
-  // empty; they stay out of the shared distribution beside the executables.
-  const suiteRoot = join(environmentRoot, "suites", suite);
+  // Each Runtime needs its own store. Suite names can exceed the Unix socket
+  // path limit or collide with another fixture in the same run.
+  const suiteRoot = mkdtempSync(join(environmentRoot, "suite-"));
   const root = join(suiteRoot, "workspace");
   const runtimeHome = join(suiteRoot, "home");
   const runtimeData = join(suiteRoot, "runtime-data");

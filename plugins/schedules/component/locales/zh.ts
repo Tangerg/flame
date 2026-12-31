@@ -89,6 +89,7 @@ export const zh: Record<string, string> = {
   "refused.cwd": "无法使用这个文件夹。请填写现有文件夹的完整路径。",
   "refused.modelSelection": "这个模型或思考强度不可用，请重新选择。",
   "refused.changed": "这个定时任务刚刚被更改。请看过最新内容后再试。",
+  "refused.pausing": "请等暂停生效后再编辑或删除这个定时任务。",
   "refused.gone": "这个定时任务已不存在。",
   "said.saved": "定时任务已保存。",
   "said.deleted": "定时任务已删除。",

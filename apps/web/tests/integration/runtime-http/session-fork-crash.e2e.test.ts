@@ -9,7 +9,7 @@ import { crashAfterGit, crashAt, gitIn, holdTaskWriter, writerFates } from "./gi
 import { awaitRun } from "./observation";
 
 describe.each(writerFates)("independent Session fork commit whose writer %s", (fate) => {
-  const fixture = useRuntimeFixture(`fork-crash-${fate}`, { packages: ["providers"] });
+  const fixture = useRuntimeFixture({ packages: ["providers"] });
 
   const file = "tracked.txt";
   const approved = "approved for fork\n";
@@ -158,7 +158,7 @@ describe.each(writerFates)("independent Session fork commit whose writer %s", (f
 });
 
 describe("independent Session fork admission", () => {
-  const fixture = useRuntimeFixture("fork-launch", { packages: [] });
+  const fixture = useRuntimeFixture({ packages: [] });
   const file = "tracked.txt";
   const approved = "approved for the original fork\n";
 

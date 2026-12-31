@@ -15,7 +15,7 @@ import {
 import { defaultTestDeadlineMilliseconds, within } from "./observation";
 
 describe("task worktree creation", () => {
-  const fixture = useRuntimeFixture("creation-crash", { packages: [] });
+  const fixture = useRuntimeFixture({ packages: [] });
 
   async function createSource() {
     const source = await mkdtemp(join(fixture.root, "source-"));

@@ -42,6 +42,68 @@ func TestAutomaticScheduleDispatchUsesItsCapturedProject(t *testing.T) {
 	})
 }
 
+func TestScheduleCatalogKeepsCreationAndFiringOrderWhenTheClockMovesBack(t *testing.T) {
+	cfg := testRuntimeConfig(t)
+	r := poMCPOpen(t, cfg)
+	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "schedules"))
+	r.awaitTool(installed.ID, "schedules_list")
+	create := func(title string) string {
+		t.Helper()
+		saved := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{
+			Locator: &testsupport.SchedulesCreateV2InputLocator{Kind: "default"},
+			Title:   title, Instructions: "Review this workspace.", Cron: "0 9 * * *", TimeZone: "UTC",
+		}), fixtureCommandKey("save-"+title))
+		return saved.Id
+	}
+	first := create("first")
+	request := scheduleRunRequest(r, first)
+	before := readScheduleRun(r, request, fixtureCommandKey("first-run"))
+	waitForProtocolRunTerminal(t, t.Context(), r.api, before.RunId)
+	r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, false), fixtureCommandKey("stop-clock"))
+	// The machine clock was a day ahead when the first schedule ran.
+	db := openScheduleDatabase(t, cfg, installed.ID)
+	ahead := time.Now().Add(24 * time.Hour).UnixMilli()
+	if _, err := db.ExecContext(t.Context(), "UPDATE schedules SET created_at=? WHERE id=?", ahead, first); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.ExecContext(t.Context(), "UPDATE firings SET fired_at=? WHERE run_id=?", ahead, before.RunId); err != nil {
+		t.Fatal(err)
+	}
+	r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, true), fixtureCommandKey("resume-clock"))
+	r.awaitTool(installed.ID, "schedules_list")
+	second := create("second")
+	after := readScheduleRun(r, request, fixtureCommandKey("next-run"))
+	waitForProtocolRunTerminal(t, t.Context(), r.api, after.RunId)
+	list := func(cursor *string) *testsupport.SchedulesListV2Output {
+		t.Helper()
+		query := r.selectedRequest("schedules", testsupport.SchedulesListV2Method, testsupport.SchedulesListV2Input{Cursor: cursor, Limit: generatedNumber(t, "1")})
+		return pluginOutput[testsupport.SchedulesListV2Output](r, query, "")
+	}
+	page := list(nil)
+	if len(page.Rows) != 1 || page.NextCursor == "" {
+		t.Fatalf("first schedule page: %+v", page)
+	}
+	rest := list(&page.NextCursor)
+	if len(rest.Rows) != 1 || rest.NextCursor != "" {
+		t.Fatalf("last schedule page: %+v", rest)
+	}
+	older, newer := rest.Rows[0], page.Rows[0]
+	if newer.Id != second || older.Id != first {
+		t.Fatalf("schedule order = %s, %s, want %s, %s", newer.Id, older.Id, second, first)
+	}
+	if run := older.LatestRun; run == nil || run.RunId != after.RunId || run.SessionId != after.SessionId {
+		t.Errorf("latest scheduled run = %+v, want %+v", run, after)
+	}
+
+	for _, row := range []*testsupport.SchedulesListing{older, newer} {
+		readScheduleDeletion(r, scheduleDeleteRequest(r, row.Id, row.Revision), fixtureCommandKey("remove-"+row.Id))
+	}
+	create("third")
+	if remaining := list(&page.NextCursor); len(remaining.Rows) != 0 || remaining.NextCursor != "" {
+		t.Fatalf("an earlier cursor picked up a new definition: %+v", remaining)
+	}
+}
+
 func TestUnavailableScheduleWorkspaceDoesNotBlockItsNextOccurrence(t *testing.T) {
 	cfg := testRuntimeConfig(t)
 	r := poMCPOpen(t, cfg)
@@ -93,6 +155,10 @@ func TestUnavailableScheduleWorkspaceDoesNotBlockItsNextOccurrence(t *testing.T)
 		Locator: &testsupport.SchedulesUpdateV2InputLocator{Kind: "root", RootId: &replacement},
 	}), "repair-schedule-workspace")
 	setEnabled(false, "stop-before-next-firing")
+	// A later success must clear this refusal even if the wall clock moves back.
+	if _, err := db.ExecContext(t.Context(), "UPDATE firings SET fired_at=? WHERE schedule_id=?", time.Now().Add(24*time.Hour).UnixMilli(), saved.Id); err != nil {
+		t.Fatal(err)
+	}
 	started := scan(second, "scan-next-firing-with-repaired-workspace")
 	if started.LatestRun == nil || started.LatestRefusal != nil {
 		t.Fatalf("the next occurrence did not start: %+v", started)

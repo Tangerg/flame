@@ -5,6 +5,7 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
@@ -62,17 +63,20 @@ func (h *handler) exportTrajectory(ctx context.Context, id identity.SessionID, i
 		return err
 	}
 	defer release()
-	trace, err := h.trajectory(ctx, sessions.TrajectoryFilter{SessionID: id, HistoryID: in.HistoryID, RootsOnly: in.IncludeChildren == nil || !*in.IncludeChildren}, true)
-	if err != nil {
+	x := trajectoryExport{handler: h}
+	x.out = protocol.Trajectory{Format: protocol.TrajectoryFormat, Revision: protocol.Version, SessionKey: in.SessionKey}
+	x.items = h.items()
+	x.items.reference = x.blobs.reference
+	children := in.IncludeChildren != nil && *in.IncludeChildren
+	if err := h.Queries.ExportTrajectory(ctx, id, in.HistoryID, children, &x); err != nil {
 		return err
 	}
-	out.CreatedAt = trace.ObservedAt
-	for _, r := range trace.Runs {
-		if r.ParentRunID == "" {
-			out.ThroughRunID = r.ID
-		}
-	}
-	data, err := encodeExport(trace)
+	x.out.ObservedAt = time.Now().UTC()
+	x.sortTimeline()
+	x.out.Blobs = x.blobs.values
+	out.CreatedAt = x.out.ObservedAt
+	out.ThroughRunID = x.throughRunID
+	data, err := encodeExport(&x.out)
 	if err != nil {
 		return err
 	}

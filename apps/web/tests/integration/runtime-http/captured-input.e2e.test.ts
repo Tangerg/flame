@@ -26,7 +26,7 @@ import {
 } from "./webSessionFixture";
 
 describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
-  const fixture = useRuntimeFixture("captured-input", { packages: ["plans", "providers"] });
+  const fixture = useRuntimeFixture({ packages: ["plans", "providers"] });
 
   beforeEach(() => {
     vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) =>

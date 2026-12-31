@@ -4,10 +4,10 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
-	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
 const (
@@ -15,71 +15,42 @@ const (
 	terminalCommitRetryMaximum = 5 * time.Second
 )
 
-type terminalCommitRetry struct {
-	next time.Duration
-}
-
-func (r *terminalCommitRetry) wait(ctx context.Context) error {
-	delay := r.advance()
-	timer := time.NewTimer(delay)
-	defer timer.Stop()
-	select {
-	case <-timer.C:
-		return nil
-	case <-ctx.Done():
-		return context.Cause(ctx)
+// Shutdown stops execution. Give a terminal write already in progress
+// the same cleanup window as an interrupted tree, or its original outcome
+// can be replaced by a synthetic cancellation.
+func (s *segmentPump) commitBoundary(events []EventCommit, write func(context.Context) error) error {
+	if !slices.ContainsFunc(events, EventCommit.EndsRun) {
+		return write(s.ownerCtx)
 	}
-}
-
-func (r *terminalCommitRetry) advance() time.Duration {
-	if r.next <= 0 {
-		r.next = terminalCommitRetryBase
-		return r.next
-	}
-	if r.next >= terminalCommitRetryMaximum/2 {
-		r.next = terminalCommitRetryMaximum
-		return r.next
-	}
-	r.next *= 2
-	return r.next
-}
-
-type boundaryDurability uint8
-
-const (
-	abortOnFailure boundaryDurability = iota
-	retryUntilCommitted
-)
-
-// The end of a Run is the only record of how it ended and of what it left.
-func (c ExecutionTreeCommit) durability() boundaryDurability {
-	for _, event := range c.Events {
-		if event.EndsRun() {
-			return retryUntilCommitted
-		}
-	}
-	return abortOnFailure
-}
-
-func commitRunBoundary(ctx context.Context, sessionID identity.SessionID, runID identity.RunID, write func() error, durability boundaryDurability) error {
-	retry := terminalCommitRetry{}
-	reported := false
+	ctx := s.ownerCtx
+	var cleanup context.CancelFunc
+	var delay time.Duration
+	var err error
 	for {
-		err := write()
-		if err == nil || durability == abortOnFailure {
+		if ctx.Err() != nil {
+			if cleanup != nil {
+				// No second ending can stand in for the one we could not commit.
+				s.owner.completionErr = errors.Join(err, context.Cause(ctx))
+				return s.owner.completionErr
+			}
+			ctx, cleanup = runCleanupContext(ctx)
+			defer cleanup()
+		}
+		err = write(ctx)
+		// A stale predecessor cannot become current again.
+		if err == nil || errors.Is(err, ErrExecutionTreeWriterConflict) || errors.Is(err, ErrExecutionTreeCommitConflict) {
 			return err
 		}
-		// A stale predecessor cannot become current again. The executor must
-		// observe the refusal to release this writer and settle its Run.
-		if errors.Is(err, ErrExecutionTreeWriterConflict) || errors.Is(err, ErrExecutionTreeCommitConflict) {
-			return err
+		if ctx.Err() != nil {
+			continue
 		}
-		if !reported {
-			slog.ErrorContext(ctx, "runs: boundary commit failed, retrying until it commits", telemetry.SessionID(sessionID), telemetry.RunID(runID), telemetry.Error(err))
-			reported = true
+		if delay == 0 {
+			slog.ErrorContext(ctx, "runs: boundary commit failed, retrying", telemetry.SessionID(s.spec.SessionID), telemetry.RunID(s.spec.RunID), telemetry.Error(err))
 		}
-		if waitErr := retry.wait(ctx); waitErr != nil {
-			return errors.Join(err, waitErr)
+		delay = min(terminalCommitRetryMaximum, max(terminalCommitRetryBase, 2*delay))
+		select {
+		case <-time.After(delay):
+		case <-ctx.Done():
 		}
 	}
 }

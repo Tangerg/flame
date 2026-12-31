@@ -1,6 +1,7 @@
 package runs
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"time"
@@ -32,8 +33,9 @@ func (s *segmentPump) commitExecutionTree(tree ExecutionTreeSettled) error {
 		s.routes.mu.Lock()
 		defer s.routes.mu.Unlock()
 	}
-	write := func() error { return s.segments.publications.events.CommitExecutionTree(s.ownerCtx, commit) }
-	if err := commitRunBoundary(s.ownerCtx, s.spec.SessionID, s.spec.RunID, write, commit.durability()); err != nil {
+	if err := s.commitBoundary(commit.Events, func(ctx context.Context) error {
+		return s.segments.publications.events.CommitExecutionTree(ctx, commit)
+	}); err != nil {
 		return err
 	}
 	for _, child := range tree.Children {

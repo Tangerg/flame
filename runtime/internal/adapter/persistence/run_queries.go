@@ -98,6 +98,15 @@ const runRecordColumns = runColumns + `, r.seq,
 // Pages are newest first. Whole trees are read in admission order.
 func (db *database) runRecords(ctx context.Context, clause string, pageSize int, args ...any) ([]sessions.RunRecord, error) {
 	var records []sessions.RunRecord
+	if err := db.eachRunRecord(ctx, clause, pageSize, args, func(record sessions.RunRecord) {
+		records = append(records, record)
+	}); err != nil {
+		return nil, err
+	}
+	return records, nil
+}
+
+func (db *database) eachRunRecord(ctx context.Context, clause string, pageSize int, args []any, visit func(sessions.RunRecord)) error {
 	order := ` ORDER BY r.seq`
 	if pageSize > 0 {
 		order = ` ORDER BY r.seq DESC LIMIT ?`
@@ -107,13 +116,13 @@ func (db *database) runRecords(ctx context.Context, clause string, pageSize int,
     FROM runs AS r `+runRecordJoins+runUsageJoin+` `+clause+` GROUP BY r.seq`+order, args, func(row scanRow) error {
 		record, err := scanRunRecord(row)
 		if err == nil {
-			records = append(records, record)
+			visit(record)
 		}
 		return err
 	}); err != nil {
-		return nil, fmt.Errorf("persistence: read runs: %w", err)
+		return fmt.Errorf("persistence: read runs: %w", err)
 	}
-	return records, nil
+	return nil
 }
 
 func idList[ID identity.RunID | identity.ItemID](ids []ID) (string, error) {

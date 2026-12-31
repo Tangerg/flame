@@ -97,3 +97,78 @@ func TestStopDuringTheNaturalEndReportsHowTheRunEnded(t *testing.T) {
 		t.Fatalf("a new key did not report the deleted Run: %+v, %v", stopped, err)
 	}
 }
+
+func TestShutdownDuringARefusedCompletion(t *testing.T) {
+	for _, test := range []struct {
+		name         string
+		resumeWrites bool
+		want         runoutcome.Kind
+	}{
+		{"storage_recovers_during_shutdown", true, runoutcome.Completed},
+		{"storage_recovers_after_shutdown", false, runoutcome.Lost},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			if !disttest.RunSQLiteFixture(t, lifecycleWaitBudget(t)) {
+				return
+			}
+			home := t.TempDir()
+			t.Setenv("FLAME_HOME", home)
+			refusal := registerRunEndRefusal(t)
+
+			// Another model call tells us when shutdown reaches active executions.
+			const active = "Keep running until shutdown"
+			entered, canceled := make(chan struct{}), make(chan struct{})
+			reply := newReplyStub(rootCompletionReply)
+			model := chat.ModelFunc(func(ctx context.Context, request *chat.Request) (*chat.Response, error) {
+				if requestContainsText(request, active) {
+					close(entered)
+					<-ctx.Done()
+					close(canceled)
+					return nil, ctx.Err()
+				}
+				return reply.Call(ctx, request)
+			})
+			host, api, _ := openProtocolRuntime(t, model)
+			ctx := t.Context()
+			start := func(title string) protocol.GetRunRequest {
+				t.Helper()
+				session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
+					WorkspaceID: testWorkspaceID(t, api, home), Title: title,
+				}})
+				if err != nil {
+					t.Fatal(err)
+				}
+				started, _, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: title}}, nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				return protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID}
+			}
+			start(active)
+			waitForSignal(t, entered, "the active model")
+			refusal.install(t, home, "NEW.outcome = 'completed'")
+			finishing := start("Finish before shutdown")
+			waitForSignal(t, refusal.refused, "the completed Run's first terminal write")
+			stopped := make(chan error, 1)
+			go func() { stopped <- host.Close() }()
+			waitForSignal(t, canceled, "shutdown cancellation of the active model")
+			if test.resumeWrites {
+				refusal.drop(t, home)
+			}
+			if err := <-stopped; err != nil {
+				t.Fatal(err)
+			}
+			if !test.resumeWrites {
+				refusal.drop(t, home)
+			}
+			_, cold, _ := openProtocolRuntime(t, newReplyStub("no new request"))
+			detail, err := cold.query[*protocol.RunDetail](ctx, "runs.get", finishing)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if outcome := detail.Run.Outcome; outcome == nil || outcome.Kind != test.want {
+				t.Fatalf("recovered outcome = %+v, want %s", outcome, test.want)
+			}
+		})
+	}
+}

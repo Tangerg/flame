@@ -5,7 +5,7 @@ import { useRuntimeFixture } from "./fixture";
 import { providerTarget } from "./observation";
 
 describe("Runtime managed credentials", () => {
-  const fixture = useRuntimeFixture("managed-credentials", { packages: ["providers", "mcp"] });
+  const fixture = useRuntimeFixture({ packages: ["providers", "mcp"] });
 
   it("keeps references bound to their recipient across restarts and product updates", async () => {
     const readProvider = async () =>

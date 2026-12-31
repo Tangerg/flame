@@ -108,7 +108,7 @@ function worktreePanel(runtime: FlameClient) {
 }
 
 describe("Go Runtime ↔ HTTP: Git command receipts", () => {
-  const fixture = useRuntimeFixture("git-receipts", { packages: ["providers"] });
+  const fixture = useRuntimeFixture({ packages: ["providers"] });
 
   it("reads committed Git receipts while Git is unavailable", async () => {
     const source = join(fixture.root, "source");
@@ -329,7 +329,7 @@ describe("Go Runtime ↔ HTTP: Git command receipts", () => {
 });
 
 describe("Approved file history", () => {
-  const fixture = useRuntimeFixture("approved-file", { packages: ["providers"] });
+  const fixture = useRuntimeFixture({ packages: ["providers"] });
 
   it("reopens the approved lines after a restart even when the original patch named the same file and hunk", async () => {
     const { client } = fixture;
@@ -401,7 +401,7 @@ describe("Approved file history", () => {
 });
 
 describe("Git file identity in workspace and task reviews", () => {
-  const fixture = useRuntimeFixture("patch-review", { packages: [] });
+  const fixture = useRuntimeFixture({ packages: [] });
 
   it("reviews and stages the exact Git files across mode, name and type changes", async () => {
     const source = join(fixture.root, "patch-files");
@@ -470,7 +470,7 @@ describe("Git file identity in workspace and task reviews", () => {
 });
 
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
-  const fixture = useRuntimeFixture("workspace", {
+  const fixture = useRuntimeFixture({
     packages: ["filewatch", "hooks", "providers", "task-worktrees"],
   });
 

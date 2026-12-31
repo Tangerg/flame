@@ -153,56 +153,60 @@ func (db *database) abandonModelCalls(ctx context.Context, at time.Time, reason,
 	return nil
 }
 
-func (s *ModelCallStore) Get(ctx context.Context, id string) (sessions.ModelCall, bool, error) {
+const selectModelCall = `SELECT id,kind,use,origin,provider,model,reasoning_effort,
+     session_id,run_id,project_id,
+     started_at,finished_at,first_output_ns,failure,state,served_model,
+     input_tokens,output_tokens,reasoning_tokens,cache_read_tokens,cache_write_tokens,
+     cost_nano_usd,request,response FROM visible_model_calls m`
+
+func (s *ModelCallStore) Get(ctx context.Context, sessionID identity.SessionID, id string) (sessions.ModelCall, bool, error) {
 	return scopedPair(ctx, s.db.read, func(ctx context.Context) (sessions.ModelCall, bool, error) {
-		var call sessions.ModelCall
-		var provider, model, effort string
-		var request, response []byte
-		var started int64
-		var finished, input, output, cost *int64
-		var usage chat.Usage
-		err := s.db.connection(ctx).QueryRowContext(ctx, `
-          SELECT id,kind,use,origin,provider,model,reasoning_effort,
-                 session_id,run_id,project_id,
-                 started_at,finished_at,first_output_ns,failure,state,served_model,
-                 input_tokens,output_tokens,reasoning_tokens,cache_read_tokens,cache_write_tokens,
-                 cost_nano_usd,request,response
-            FROM visible_model_calls WHERE id = ?`, id).Scan(
-			&call.ID, &call.Kind, &call.Use, &call.Origin, &provider, &model, &effort,
-			&call.SessionID, &call.RunID, &call.ProjectID,
-			&started, &finished, &call.FirstOutput, &call.Failure, &call.State, &call.ServedModel,
-			&input, &output, &usage.ReasoningTokens, &usage.CacheReadInputTokens, &usage.CacheWriteInputTokens,
-			&cost, &request, &response)
+		call, err := scanModelCall(s.db.connection(ctx).QueryRowContext(ctx, selectModelCall+` WHERE session_id=? AND id=?`, sessionID, id))
 		if errors.Is(err, sql.ErrNoRows) {
-			return call, false, nil
+			return sessions.ModelCall{}, false, nil
 		}
-		if err != nil {
-			return sessions.ModelCall{}, false, fmt.Errorf("persistence: read model call %q: %w", id, err)
-		}
-		call.StartedAt = time.Unix(0, started).UTC()
-		if finished != nil {
-			call.FinishedAt = time.Unix(0, *finished).UTC()
-		}
-		if input != nil && output != nil {
-			usage.InputTokens, usage.OutputTokens = *input, *output
-			call.Usage = &usage
-		}
-		if call.Selection, err = flamemodel.NewWithReasoningEffort(provider, model, effort); err != nil {
-			return sessions.ModelCall{}, false, fmt.Errorf("persistence: model call %q: %w", id, err)
-		}
-		if call.Cost, err = modelcall.RestoreCost(cost); err != nil {
-			return sessions.ModelCall{}, false, fmt.Errorf("persistence: model call %q: %w", id, err)
-		}
-		if err := call.Validate(); err != nil {
-			return sessions.ModelCall{}, false, fmt.Errorf("persistence: model call %q: %w", id, err)
-		}
-		call.Exchange.Request, err = framevalue.ParseJSON(request)
-		if err == nil && response != nil {
-			call.Exchange.Response, err = framevalue.ParseJSON(response)
-		}
-		if err != nil {
-			return sessions.ModelCall{}, false, fmt.Errorf("persistence: read the exchange of model call %q: %w", id, err)
-		}
-		return call, true, nil
+		return call, err == nil, err
 	})
+}
+
+func scanModelCall(row scanRow) (sessions.ModelCall, error) {
+	var call sessions.ModelCall
+	var provider, model, effort string
+	var request, response []byte
+	var started int64
+	var finished, input, output, cost *int64
+	var usage chat.Usage
+	err := row.Scan(&call.ID, &call.Kind, &call.Use, &call.Origin, &provider, &model, &effort,
+		&call.SessionID, &call.RunID, &call.ProjectID,
+		&started, &finished, &call.FirstOutput, &call.Failure, &call.State, &call.ServedModel,
+		&input, &output, &usage.ReasoningTokens, &usage.CacheReadInputTokens, &usage.CacheWriteInputTokens,
+		&cost, &request, &response)
+	if err != nil {
+		return sessions.ModelCall{}, fmt.Errorf("persistence: read model call: %w", err)
+	}
+	call.StartedAt = time.Unix(0, started).UTC()
+	if finished != nil {
+		call.FinishedAt = time.Unix(0, *finished).UTC()
+	}
+	if input != nil && output != nil {
+		usage.InputTokens, usage.OutputTokens = *input, *output
+		call.Usage = &usage
+	}
+	if call.Selection, err = flamemodel.NewWithReasoningEffort(provider, model, effort); err != nil {
+		return sessions.ModelCall{}, fmt.Errorf("persistence: model call %q: %w", call.ID, err)
+	}
+	if call.Cost, err = modelcall.RestoreCost(cost); err != nil {
+		return sessions.ModelCall{}, fmt.Errorf("persistence: model call %q: %w", call.ID, err)
+	}
+	if err := call.Validate(); err != nil {
+		return sessions.ModelCall{}, fmt.Errorf("persistence: model call %q: %w", call.ID, err)
+	}
+	call.Exchange.Request, err = framevalue.ParseJSON(request)
+	if err == nil && response != nil {
+		call.Exchange.Response, err = framevalue.ParseJSON(response)
+	}
+	if err != nil {
+		return sessions.ModelCall{}, fmt.Errorf("persistence: read the exchange of model call %q: %w", call.ID, err)
+	}
+	return call, nil
 }

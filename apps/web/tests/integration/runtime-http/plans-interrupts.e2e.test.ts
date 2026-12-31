@@ -36,7 +36,7 @@ import { useRuntimeFixture } from "./fixture";
 import { createProviderGate } from "./fakeProvider";
 
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Plans and interrupts", () => {
-  const fixture = useRuntimeFixture("plans-interrupts", { packages: ["plans", "providers"] });
+  const fixture = useRuntimeFixture({ packages: ["plans", "providers"] });
 
   it("publishes the Plan with the Session and announces its change", async () => {
     const plans = await fixture.packageNamed("flame.plans");

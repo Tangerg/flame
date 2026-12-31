@@ -1,6 +1,7 @@
 package bootstrap
 
 import (
+	json "encoding/json/v2"
 	"errors"
 	"os"
 	"os/exec"
@@ -129,6 +130,35 @@ func TestSessionHistoryKeepsAdmissionOrderWhenTheClockMovesBack(t *testing.T) {
 	page, err = client.ListRuns(ctx, list)
 	if err != nil || len(page.Data) != 1 || page.NextCursor != "" || page.Data[0].ID != first {
 		t.Errorf("continuation did not return the earlier Run: %v", err)
+	}
+	exported, err := client.ExportHistory(ctx, protocol.ExportHistoryRequest{
+		SessionKey: snapshot.Info.Key(), Format: protocol.ExportTrajectory,
+	}, protocol.CommandOptions{IdempotencyKey: fixtureCommandKey("clock-trajectory")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if exported.ThroughRunID != last {
+		t.Errorf("trajectory through %q, want last admitted root %q", exported.ThroughRunID, last)
+	}
+	data, err := client.ReadContent(ctx, exported.File)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var trace protocol.Trajectory
+	if err := json.Unmarshal(data, &trace, json.RejectUnknownMembers(true)); err != nil {
+		t.Fatal(err)
+	}
+	if len(trace.Runs) != 2 || trace.Runs[0].ID != first || trace.Runs[1].ID != last {
+		t.Errorf("trajectory changed admission order: %v", trace.Runs)
+	}
+	var timeline []string
+	for _, entry := range trace.Entries {
+		if entry.Kind == "run" {
+			timeline = append(timeline, entry.RunID)
+		}
+	}
+	if len(timeline) != 2 || timeline[0] != last || timeline[1] != first {
+		t.Errorf("clock correction lost from timeline: %v", timeline)
 	}
 	roundtrip, err := api.exportArchive(ctx, session.ID)
 	if err != nil || len(roundtrip.Runs) != 2 || roundtrip.Runs[1].ID != last || !roundtrip.Runs[1].StartedAt.Equal(original.Runs[1].StartedAt) {

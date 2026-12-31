@@ -13,7 +13,7 @@ import {
 import { managedSkillName, useRuntimeFixture } from "./fixture";
 
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: managed skills", () => {
-  const fixture = useRuntimeFixture("managed-skills", { packages: ["providers", "skills"] });
+  const fixture = useRuntimeFixture({ packages: ["providers", "skills"] });
 
   it("keeps published files after changing the proposal author, disabling both installations and restarting", async () => {
     const { bindings, skills, sessions, runs, plugins } = fixture.client;
@@ -114,7 +114,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: managed skills", () => {
 });
 
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: skills", () => {
-  const fixture = useRuntimeFixture("skills", { packages: ["filewatch", "providers", "skills"] });
+  const fixture = useRuntimeFixture({ packages: ["filewatch", "providers", "skills"] });
 
   it("reconciles skill archive and restore through the skills topic", async () => {
     const workspaceId = await fixture.resolveWorkspaceId(fixture.root);

@@ -50,7 +50,7 @@ func buildReadServices(
 		return readServices{}, fmt.Errorf("runtime: build workspace git watch: %w", err)
 	}
 	queries, err := sessions.NewQueryCoordinator(sessions.QueryDependencies{
-		Material: sessionStores, Annotations: cfg.stores.Annotations, ToolAttempts: cfg.stores.ToolInvocations,
+		Material:          sessionStores,
 		WaitForSettlement: admissions.WaitForSettlement,
 		ReadSnapshot:      cfg.stores.ReadSnapshot,
 		ModelCalls:        cfg.stores.ModelCalls,

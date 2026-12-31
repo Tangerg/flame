@@ -65,6 +65,10 @@ func (s *segmentPump) processEvent(event ExecutorEvent) bool {
 		refuseEvent(event.Payload, ErrFinished)
 		return true
 	}
+	if err := s.owner.completionErr; err != nil {
+		refuseEvent(event.Payload, err)
+		return true
+	}
 	if err := event.Validate(); err != nil {
 		refuseEvent(event.Payload, err)
 		s.fail(err)

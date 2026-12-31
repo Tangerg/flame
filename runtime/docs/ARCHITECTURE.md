@@ -166,6 +166,10 @@ admission release, so a later resumption cannot change its observed boundary.
 Validate the entire write before retrying a terminal transaction. A newer
 execution writer or a different predecessor permanently rejects the batch.
 Return that conflict to Scope so it can stop the displaced writer.
+If shutdown interrupts an in-flight terminal write or its retry, the Segment
+uses its bounded cleanup window to finish the same write. If the window
+expires, leave the tree to ownership recovery. A second ending would turn
+an unconfirmed result into a cancellation or an executor failure.
 
 A stop is [accepted](../internal/application/agent/runs/cancellation.go) like
 any other Run command: who asked to stop which Run, and why. One cancellation

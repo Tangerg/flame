@@ -96,6 +96,8 @@ export const ko: Record<string, string> = {
     "이 모델 또는 추론 강도는 사용할 수 없습니다. 다시 선택하세요.",
   "refused.changed":
     "그사이 이 스케줄이 변경되었습니다. 최신 내용을 확인한 뒤 다시 시도하세요.",
+  "refused.pausing":
+    "일시 중지가 확인된 후에 이 스케줄을 수정하거나 삭제하세요.",
   "refused.gone": "이 스케줄은 더 이상 없습니다.",
   "said.saved": "스케줄이 저장되었습니다.",
   "said.deleted": "스케줄이 삭제되었습니다.",

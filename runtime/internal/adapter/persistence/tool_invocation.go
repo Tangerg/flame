@@ -19,38 +19,45 @@ func newToolInvocationStore(db *database) *ToolInvocationStore {
 }
 
 func (t *ToolInvocationStore) ListOpenToolInvocations(ctx context.Context, sessionID identity.SessionID) ([]runs.OwnedToolAttempt, error) {
-	return t.attempts(ctx, `session_id = ? AND state = ?`, sessionID, string(runs.ToolInvocationStarted))
-}
-
-func (t *ToolInvocationStore) ListSession(ctx context.Context, sessionID identity.SessionID) ([]runs.OwnedToolAttempt, error) {
-	return t.attempts(ctx, `session_id = ? AND started_at IS NOT NULL`, sessionID)
-}
-
-func (t *ToolInvocationStore) attempts(ctx context.Context, selection string, args ...any) ([]runs.OwnedToolAttempt, error) {
 	return scopedValue(ctx, t.db.read, func(ctx context.Context) ([]runs.OwnedToolAttempt, error) {
 		var attempts []runs.OwnedToolAttempt
-		err := t.db.eachRow(ctx, `
-			SELECT session_id, run_id, segment_id, call_id, source_call_id, effect, item_id, state, started_at, finished_at
-			  FROM tool_invocations WHERE `+selection+` ORDER BY started_at, call_id, segment_id`, args, func(row scanRow) error {
-			var attempt runs.OwnedToolAttempt
-			var startedAt int64
-			var finishedAt sql.NullInt64
-			if err := row.Scan(&attempt.SessionID, &attempt.RunID, &attempt.SegmentID, &attempt.CallID, &attempt.SourceCallID,
-				&attempt.Effect, &attempt.ItemID, &attempt.State, &startedAt, &finishedAt); err != nil {
-				return err
-			}
-			attempt.StartedAt = time.Unix(0, startedAt).UTC()
-			if finishedAt.Valid {
-				attempt.FinishedAt = time.Unix(0, finishedAt.Int64).UTC()
-			}
+		const open = " WHERE session_id = ? AND state = ? ORDER BY started_at, call_id, segment_id"
+		args := []any{sessionID, string(runs.ToolInvocationStarted)}
+		err := t.db.eachToolAttempt(ctx, open, args, func(attempt runs.OwnedToolAttempt) {
 			attempts = append(attempts, attempt)
-			return attempt.Validate()
 		})
 		if err != nil {
-			return nil, fmt.Errorf("persistence: read tool invocations: %w", err)
+			return nil, err
 		}
 		return attempts, nil
 	})
+}
+
+func (db *database) eachToolAttempt(ctx context.Context, selection string, args []any, visit func(runs.OwnedToolAttempt)) error {
+	err := db.eachRow(ctx, `
+        SELECT session_id, run_id, segment_id, call_id, source_call_id, effect, item_id, state, started_at, finished_at
+        FROM tool_invocations`+selection, args, func(row scanRow) error {
+		var attempt runs.OwnedToolAttempt
+		var startedAt int64
+		var finishedAt sql.NullInt64
+		if err := row.Scan(&attempt.SessionID, &attempt.RunID, &attempt.SegmentID, &attempt.CallID, &attempt.SourceCallID,
+			&attempt.Effect, &attempt.ItemID, &attempt.State, &startedAt, &finishedAt); err != nil {
+			return err
+		}
+		attempt.StartedAt = time.Unix(0, startedAt).UTC()
+		if finishedAt.Valid {
+			attempt.FinishedAt = time.Unix(0, finishedAt.Int64).UTC()
+		}
+		if err := attempt.Validate(); err != nil {
+			return err
+		}
+		visit(attempt)
+		return nil
+	})
+	if err != nil {
+		return fmt.Errorf("persistence: read tool invocations: %w", err)
+	}
+	return nil
 }
 
 func (t *ToolInvocationStore) RecordToolInvocation(ctx context.Context, sessionID identity.SessionID, runID identity.RunID, invocation runs.ToolInvocationCommit) error {

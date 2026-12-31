@@ -94,6 +94,8 @@ export const es: Record<string, string> = {
     "Este modelo o intensidad de razonamiento no está disponible. Elige otro.",
   "refused.changed":
     "Esta programación cambió entretanto. Revisa la versión más reciente e inténtalo de nuevo.",
+  "refused.pausing":
+    "Espera a que se confirme la pausa antes de editar o eliminar esta programación.",
   "refused.gone": "Esta programación ya no existe.",
   "said.saved": "Programación guardada.",
   "said.deleted": "Programación eliminada.",

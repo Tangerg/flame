@@ -157,61 +157,86 @@ func (u *Unconfirmed) Error() string { return u.Message }
 
 func (*Unconfirmed) Is(target error) bool { return target == frame.ErrOutcomeUnknown }
 
-type replyEnvelope[T any] struct {
-	Value       T              `json:"value,omitzero"`
-	Failure     *frame.Refusal `json:"failure,omitzero"`
-	Unconfirmed *Unconfirmed   `json:"unconfirmed,omitzero"`
+type replyEnvelope struct {
+	Value       framevalue.JSON `json:"value,omitzero"`
+	Failure     *frame.Refusal  `json:"failure,omitzero"`
+	Unconfirmed *Unconfirmed    `json:"unconfirmed,omitzero"`
 }
 
-// EncodedReply holds only the immutable envelope validated for T.
+// EncodedReply keeps the immutable outcome. A typed decoder may normalize
+// the value, so a Frame command returns the original JSON it validated.
 type EncodedReply[T any] struct {
-	// Make explicit conversions between different result types illegal too.
+	// Prevent conversions between results with different codecs.
 	_        [0]*T
 	document framevalue.JSON
+	output   framevalue.JSON
 }
 
 func (r EncodedReply[T]) JSON() framevalue.JSON { return r.document }
 
-func (r EncodedReply[T]) Decode() (T, error) { return DecodeReply[T](r.document.Bytes()) }
+func (r EncodedReply[T]) Decode() (T, error) {
+	if r.output.String() == "" {
+		return DecodeReply[T](r.document.Bytes())
+	}
+	return decodeResult[T](r.output)
+}
+
+func decodeResult[T any](output framevalue.JSON) (T, error) {
+	var result T
+	if raw, ok := any(&result).(*framevalue.JSON); ok {
+		*raw = output
+	} else if err := framevalue.DecodeValue(output.Bytes(), &result, "plugin: reply value"); err != nil {
+		return result, errors.Join(frame.ErrOutcomeUnknown, err)
+	}
+	return result, nil
+}
+
+// ForMethod checks a successful result against the command's portable contract.
+func (r EncodedReply[T]) ForMethod(method frame.Method) (EncodedReply[framevalue.JSON], error) {
+	if r.output.String() != "" {
+		if err := method.ValidateOutput(r.output); err != nil {
+			return EncodedReply[framevalue.JSON]{}, err
+		}
+	}
+	return EncodedReply[framevalue.JSON]{document: r.document, output: r.output}, nil
+}
 
 // EncodeReply retains how a command ended. An error that asserts
 // frame.ErrOutcomeUnknown leaves its effect unconfirmed, and any other error
 // ends it as failed.
 func EncodeReply[T any](value T, end error) (EncodedReply[T], error) {
-	document, err := framevalue.EncodeJSON(envelopeOf(&value, end))
+	var envelope replyEnvelope
+	if end == nil {
+		output, err := framevalue.EncodeJSON(&value)
+		if err != nil {
+			return EncodedReply[T]{}, errors.Join(frame.ErrOutcomeUnknown, err)
+		}
+		// A custom codec may emit a value its own reader cannot recover.
+		if _, err := decodeResult[T](output); err != nil {
+			return EncodedReply[T]{}, err
+		}
+		envelope.Value = output
+	} else if unconfirmed, ok := errors.AsType[*Unconfirmed](end); ok {
+		envelope.Unconfirmed = unconfirmed
+	} else if errors.Is(end, frame.ErrOutcomeUnknown) {
+		envelope.Unconfirmed = &Unconfirmed{Message: Failed(end).Message}
+	} else {
+		envelope.Failure = Failed(end)
+	}
+	document, err := framevalue.EncodeJSON(envelope)
 	if err != nil {
 		return EncodedReply[T]{}, errors.Join(frame.ErrOutcomeUnknown, err)
 	}
-	reply := EncodedReply[T]{document: document}
-	// A custom codec may emit a value its own reader cannot recover.
-	if end == nil {
-		if _, err := reply.Decode(); err != nil {
-			return EncodedReply[T]{}, err
-		}
-	}
-	return reply, nil
-}
-
-func envelopeOf[T any](value *T, end error) replyEnvelope[*T] {
-	if end == nil {
-		return replyEnvelope[*T]{Value: value}
-	}
-	if unconfirmed, ended := errors.AsType[*Unconfirmed](end); ended {
-		return replyEnvelope[*T]{Unconfirmed: unconfirmed}
-	}
-	if errors.Is(end, frame.ErrOutcomeUnknown) {
-		return replyEnvelope[*T]{Unconfirmed: &Unconfirmed{Message: Failed(end).Message}}
-	}
-	return replyEnvelope[*T]{Failure: Failed(end)}
+	return EncodedReply[T]{document: document, output: envelope.Value}, nil
 }
 
 func DecodeReply[T any](data []byte) (T, error) {
 	var zero T
-	var decoded replyEnvelope[jsontext.Value]
+	var decoded replyEnvelope
 	if err := framevalue.DecodeValue(data, &decoded, "plugin: reply"); err != nil {
 		return zero, errors.Join(frame.ErrOutcomeUnknown, err)
 	}
-	if lo.Count([]bool{len(decoded.Value) != 0, decoded.Failure != nil, decoded.Unconfirmed != nil}, true) != 1 {
+	if lo.Count([]bool{decoded.Value.String() != "", decoded.Failure != nil, decoded.Unconfirmed != nil}, true) != 1 {
 		return zero, fmt.Errorf("%w: plugin: reply requires exactly one end", frame.ErrOutcomeUnknown)
 	}
 	if decoded.Unconfirmed != nil {
@@ -223,9 +248,5 @@ func DecodeReply[T any](data []byte) (T, error) {
 		}
 		return zero, decoded.Failure
 	}
-	var result T
-	if err := framevalue.DecodeValue(decoded.Value, &result, "plugin: reply value"); err != nil {
-		return zero, errors.Join(frame.ErrOutcomeUnknown, err)
-	}
-	return result, nil
+	return decodeResult[T](decoded.Value)
 }
