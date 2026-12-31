@@ -41,7 +41,9 @@ An optional provider capability remains separate from the ordinary chat contract
 ## Verification and toolchains
 
 Use the Go version declared in `go.work` and the Node and npm versions
-accepted by the root `engines` constraints. CI [installs](.github/actions/toolchain/action.yml)
+accepted by the root `devEngines`; npm refuses to run anything under older ones.
+With nvm, `nvm install` in the repository and then `npm install --global npm@12.2.3`
+bring both. CI [installs](.github/actions/toolchain/action.yml)
 the Node release that distributions carry and one pinned npm. Desktop uses the exact
 Wails v3 version selected in its module; macOS
 is the supported native verification and distribution platform.
