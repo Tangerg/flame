@@ -136,6 +136,9 @@ Runtime gives it 30 seconds to start, activate and list its Tools. Callers
 share one startup attempt. If it times out, Runtime retires the instance and
 reports `failed` in `backends.list`. The next use can start it again.
 This deadline ends when the backend is ready. Calls have their own lifetimes.
+On shutdown Runtime withdraws pending starts before Frame retires the
+instances. A withdrawn start does not count as a failed backend. Runtime
+waits for startup work and process watchers before releasing the store.
 
 ## Serve the browser application
 

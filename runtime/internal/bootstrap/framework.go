@@ -59,6 +59,9 @@ func (f *frameworkComposition) close(ctx context.Context) error {
 	if f.pool != nil {
 		f.pool.BeginShutdown()
 	}
+	if f.backends != nil {
+		f.backends.BeginShutdown()
+	}
 	// Installed transports can exit only after Frame releases their consumers.
 	// The first Host observation can still be waiting for consumer exit proofs.
 	observation, hostErr := f.host.Close(ctx)
@@ -66,14 +69,14 @@ func (f *frameworkComposition) close(ctx context.Context) error {
 	closing := f.owner.BeginClose(frame.ErrClosed)
 	windowsErr := f.awaitWindows(ctx, closing)
 	_, releaseErr := closing.WaitReleased(ctx)
-	var backendsErr, poolErr error
 	if f.backends != nil {
-		backendsErr = f.backends.Shutdown(ctx)
+		f.backends.Wait()
 	}
+	var poolErr error
 	if f.pool != nil {
 		poolErr = f.pool.Shutdown(ctx)
 	}
-	return errors.Join(hostFailure, windowsErr, releaseErr, backendsErr, poolErr)
+	return errors.Join(hostFailure, windowsErr, releaseErr, poolErr)
 }
 
 // awaitWindows lets open windows prove their exits. One that stays silent is

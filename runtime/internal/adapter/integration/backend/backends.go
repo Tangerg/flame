@@ -58,12 +58,10 @@ type Backends struct {
 	scopeMu sync.Mutex
 	scope   framehost.ScopeGrant
 
-	mu       sync.Mutex
-	entries  map[identity.InstallationID]*entry
-	sink     func([]Tool) bool
-	closed   bool
-	attempts sync.WaitGroup
-	watchers sync.WaitGroup
+	mu      sync.Mutex
+	entries map[identity.InstallationID]*entry // nil after shutdown starts
+	sink    func([]Tool) bool
+	work    sync.WaitGroup
 }
 
 type entry struct {
@@ -229,7 +227,7 @@ func (b *Backends) joinHeld(graphs plugins.Graphs, id identity.InstallationID) (
 	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	if b.closed {
+	if b.entries == nil {
 		return nil, nil, errClosed
 	}
 	current := b.entryLocked(id)
@@ -282,7 +280,7 @@ func (b *Backends) Restart(ctx context.Context, id identity.InstallationID) erro
 	// The new attempt fills the same slot.
 	occupants := b.occupants(graph.Unit())
 	b.mu.Lock()
-	if b.closed {
+	if b.entries == nil {
 		b.mu.Unlock()
 		return errClosed
 	}
@@ -342,30 +340,20 @@ func (b *Backends) join(ctx context.Context, id identity.InstallationID) (*insta
 	return b.joinHeld(graphs, id)
 }
 
-// Shutdown stops new attempts, retires the live instances and joins the
-// attempts and watchers still running.
-func (b *Backends) Shutdown(ctx context.Context) error {
+// BeginShutdown withdraws the catalog before Frame starts closing the Host.
+// Frame owns retirement of all its instances, including unfinished starts.
+func (b *Backends) BeginShutdown() {
 	b.mu.Lock()
-	var ended []*instance
-	if !b.closed {
-		b.closed = true
-		for _, current := range b.entries {
-			ended = append(ended, current.withdrawLocked())
-		}
-		b.publishToolsLocked()
+	defer b.mu.Unlock()
+	for _, current := range b.entries {
+		current.withdrawLocked()
 	}
-	b.mu.Unlock()
-	for _, live := range ended {
-		b.retire(ctx, live)
-	}
-	done := make(chan struct{})
-	go func() {
-		b.attempts.Wait()
-		b.watchers.Wait()
-		close(done)
-	}()
-	return waitFor(ctx, done)
+	b.entries = nil
+	b.publishToolsLocked()
 }
+
+// Wait joins the attempts and watchers after the Host has begun closing.
+func (b *Backends) Wait() { b.work.Wait() }
 
 func (b *Backends) retire(ctx context.Context, ended *instance) {
 	if ended == nil {

@@ -2,6 +2,9 @@ package bootstrap
 
 import (
 	"context"
+	"errors"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -37,10 +40,10 @@ func TestEnabledPluginCannotBlockRuntimeManagementAfterRestart(t *testing.T) {
 				return first.activate(source, name).ID
 			}
 			blocked, healthy := activate("blocked", reviews), activate("healthy", echoBackend(t, "ping"))
-			waitStartupSignal(t, entered, "initial blocked connection")
+			waitForSignal(t, entered, "initial blocked connection")
 			first.close()
 			reopenTestStores(t, &cfg)
-			waitStartupSignal(t, settled, "initial connection retirement")
+			waitForSignal(t, settled, "initial connection retirement")
 
 			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 			defer cancel()
@@ -55,19 +58,19 @@ func TestEnabledPluginCannotBlockRuntimeManagementAfterRestart(t *testing.T) {
 			}()
 			api := bindTestEndpoint(t, host)
 			restarted := &poMCPRuntime{t: t, Instance: host, api: api}
-			waitStartupSignal(t, entered, "restarted blocked connection")
+			waitForSignal(t, entered, "restarted blocked connection")
 			page := restarted.must(delivery.PluginsList, protocol.ListPluginsRequest{}, "").(*protocol.Page[protocol.PluginInstallation])
 			if len(page.Data) != 2 {
 				t.Fatalf("plugin management became unavailable: %+v", page.Data)
 			}
 			restarted.awaitTools(healthy, onlyTool("ping"))
 			restarted.must(delivery.BackendsRestart, protocol.RestartBackendRequest{InstallationID: blocked}, fixtureCommandKey("restart"))
-			waitStartupSignal(t, settled, "replaced connection retirement")
-			waitStartupSignal(t, entered, "replacement connection")
+			waitForSignal(t, settled, "replaced connection retirement")
+			waitForSignal(t, entered, "replacement connection")
 			restarted.awaitBackend(blocked, protocol.BackendStarting)
 			cancel()
 			restarted.must(delivery.PluginsSetEnablement, restarted.enablement(blocked, false), fixtureCommandKey("disable"))
-			waitStartupSignal(t, settled, "disabled connection retirement")
+			waitForSignal(t, settled, "disabled connection retirement")
 			if offered := restarted.toolsFrom(blocked); len(offered) != 0 {
 				t.Fatalf("a disabled plugin offers tools: %+v", offered)
 			}
@@ -78,11 +81,47 @@ func TestEnabledPluginCannotBlockRuntimeManagementAfterRestart(t *testing.T) {
 	}
 }
 
-func waitStartupSignal(t *testing.T, signal <-chan struct{}, phase string) {
-	t.Helper()
-	select {
-	case <-signal:
-	case <-time.After(lifecycleWaitBudget(t)):
-		t.Fatalf("%s did not settle", phase)
+func TestShutdownDuringBackendResourceAcquisition(t *testing.T) {
+	for _, want := range []error{context.Canceled, os.ErrNotExist} {
+		t.Run(want.Error(), func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "pending")
+			acquired := make(chan struct{})
+			result := make(chan error, 1)
+			served := serveTestBackend(t, backend.Unit{Prepare: func(_ context.Context, setup backend.Setup) (backend.Prepared, error) {
+				if err := os.Mkdir(path, 0o700); err != nil {
+					return backend.Prepared{}, err
+				}
+				close(acquired)
+				<-setup.Lifetime.Context().Done()
+				err := setup.Cleanup("pending directory", func() error { return os.Remove(path) })
+				result <- err
+				return backend.Prepared{}, err
+			}})
+			host := poMCPOpen(t, testRuntimeConfig(t))
+			source := poMCPPackage(t, testPackage(t, "pending-resource", map[string]any{"backend": served}))
+			authorPluginPackage(t, source)
+			host.activate(source, "pending-resource")
+			waitForSignal(t, acquired, "backend resource acquisition")
+			if want == os.ErrNotExist {
+				if err := os.Remove(path); err != nil {
+					t.Fatal(err)
+				}
+			}
+			host.close()
+			select {
+			case err := <-result:
+				if want == os.ErrNotExist && errors.Is(err, context.Canceled) {
+					t.Fatalf("shutdown concealed a release error: %v", err)
+				}
+				if !errors.Is(err, want) {
+					t.Fatalf("cleanup during shutdown returned %v, want %v", err, want)
+				}
+			case <-time.After(lifecycleWaitBudget(t)):
+				t.Fatal("backend did not finish releasing the pending resource")
+			}
+			if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
+				t.Fatalf("pending resource survived shutdown: %v", err)
+			}
+		})
 	}
 }

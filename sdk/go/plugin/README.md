@@ -99,6 +99,9 @@ every member of every declared contribution. Acquire resources here and
 register them with `Setup.Cleanup`. The runner can terminate the process
 as soon as the activation acknowledges shutdown, before `Serve` returns.
 If registration fails, `Cleanup` releases the resource immediately.
+When shutdown interrupts registration, a successful release reports
+cancellation. Return the error so the runner can distinguish cancellation
+from a failed release.
 
 Both `Prepare` and `Activate` must return within Runtime's
 [backend startup deadline](../../../runtime/README.md#backend-startup).
