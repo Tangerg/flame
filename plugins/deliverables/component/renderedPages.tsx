@@ -15,7 +15,6 @@ import {
   Metadata,
   RecordGroup,
   RecordMeta,
-  RecordDisclosure,
   SegmentedControl,
   imageSizeFromBytes,
 } from "@flame/ui";
@@ -249,14 +248,22 @@ export function RenderedPages({
       )}
       {hasRenderErrors && checks}
       {count > 0 && (
-        <RecordDisclosure
+        <Disclosure
           open={open}
           onOpenChange={setOpen}
           tabIndex={-1}
           aria-label={t("review.title")}
-          title={t("review.title")}
-          status={draft && <RecordMeta>{t("draft.title")}</RecordMeta>}
-          time={t("review.progress", { done: reviewed.size, total: count })}
+          summary={
+            <>
+              {t("review.title")}
+              {draft && <RecordMeta>{t("draft.title")}</RecordMeta>}
+            </>
+          }
+          controls={
+            <RecordMeta>
+              {t("review.progress", { done: reviewed.size, total: count })}
+            </RecordMeta>
+          }
         >
           <ReviewForm
             value={value}
@@ -281,7 +288,7 @@ export function RenderedPages({
             }
             t={t}
           />
-        </RecordDisclosure>
+        </Disclosure>
       )}
       <Disclosure summary={t("preview.details")}>
         {!hasRenderErrors && checks}

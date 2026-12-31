@@ -301,20 +301,29 @@ export function createWorkspaceNavigation(
     });
   }
 
+  function openSettings(
+    pane?: string | null,
+    { origin, target = null }: Pick<WorkspaceViewOpen, "origin" | "target"> = {},
+  ): void {
+    const location = navigation.get();
+    if (location.view !== WORKSPACE_SETTINGS_VIEW) settingsVisits.begin(location, pane, origin);
+    navigation.go({
+      view: WORKSPACE_SETTINGS_VIEW,
+      ...(pane !== undefined && { settings: pane, target }),
+    });
+  }
+
   function openView(
     id: string,
     { origin, target, source, placement }: WorkspaceViewOpen = {},
     subagent?: string | null,
   ): void {
-    const location = navigation.get();
     if (id === WORKSPACE_SETTINGS_VIEW) {
-      if (location.view !== id) settingsVisits.begin(location, origin);
-      if (location.view !== id || target !== undefined) {
-        navigation.go({ view: id, ...(target !== undefined ? { target } : {}) });
-      }
+      openSettings(undefined, { origin });
       return;
     }
 
+    const location = navigation.get();
     const dock = registeredView(id)?.dock;
     const filling = dockFills(location);
     const shown =
@@ -520,14 +529,7 @@ export function createWorkspaceNavigation(
     },
     activeViewId: () => navigation.get().view,
     dock: dockSnapshot,
-    setSettingsPane: (pane) => {
-      const location = navigation.get();
-      navigation.go({
-        settings: pane,
-        ...(location.view === WORKSPACE_SETTINGS_VIEW &&
-          pane !== location.settings && { target: null }),
-      });
-    },
+    openSettings,
     focusFile: (path) => useContextDockStore.getState().focusFile(path),
     openFile: (
       path,

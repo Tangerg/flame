@@ -30,7 +30,7 @@ const styles = stylex.create({
   waiting: {
     animationName: stepBack,
     animationDuration: motion.med,
-    animationDelay: "250ms",
+    animationDelay: motion.wait,
     animationFillMode: "forwards",
   },
   action: { minWidth: 0, overflowWrap: "anywhere" },

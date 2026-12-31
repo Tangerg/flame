@@ -1,6 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { clsx } from "clsx";
 import { use, type ComponentPropsWithRef } from "react";
+import { actionVisibility } from "../action-visibility";
 import { CARD_SURFACE } from "../control-surface";
 import { bequeathFocus } from "./record-focus";
 import { useSharedRef } from "../shared-ref";
@@ -35,7 +36,11 @@ export function ListRow({
       {...props}
       ref={useSharedRef(bequeathFocus, ref)}
       className={clsx(
-        stylex.props(styles.row, isCard && CARD_SURFACE.face).className,
+        stylex.props(
+          styles.row,
+          actionVisibility.host,
+          isCard && CARD_SURFACE.face,
+        ).className,
         className,
       )}
     >

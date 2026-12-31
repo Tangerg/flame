@@ -1,9 +1,8 @@
 import type { Policy, EffectiveMode, Rule } from "@flame/runtime-client/wire";
 import { createDataQuery, createParameterizedDataQuery } from "@/extensions/dataQuery";
 
-export interface ApprovalRulesQuery {
-  sessionId?: string;
-}
+/** The rules that apply in a Session, or in a folder before a Session works there. */
+export type ApprovalRulesQuery = { sessionId: string } | { workspaceId: string | undefined };
 
 export type { Rule };
 

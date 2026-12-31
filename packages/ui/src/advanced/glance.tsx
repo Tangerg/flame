@@ -18,6 +18,7 @@ import { ButtonPrimitive } from "../basic/button-primitive";
 import { availableFocusTarget, handoffFocus } from "../focus";
 import { Icon, type IconGlyph } from "../basic/font-scale";
 import { useHeadingTag } from "../heading-level";
+import { rowByKey } from "../keyboard";
 import { Popover } from "../basic/popover";
 import { usePopoverExit } from "../basic/popover-exit";
 import { Spinner } from "../basic/spinner";
@@ -94,9 +95,9 @@ const styles = stylex.create({
       ":is(:disabled, [aria-disabled=true])": "not-allowed",
     },
     opacity: { default: 1, ":disabled": "var(--disabled-opacity)" },
-    "::after": { borderRadius: radius.menu },
+    borderRadius: radius.menu,
   },
-  icon: { flexShrink: 0, color: color.muted },
+  icon: { color: color.muted },
   label: { flex: 1, minWidth: 0 },
   end: {
     display: "grid",
@@ -138,15 +139,6 @@ export function useInGlance(): boolean {
 const PRESS = "data-glance-press";
 
 function moveBetweenRows(event: KeyboardEvent<HTMLElement>) {
-  if (
-    event.defaultPrevented ||
-    event.altKey ||
-    event.metaKey ||
-    event.ctrlKey
-  ) {
-    return;
-  }
-  if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
   const rows = [
     ...event.currentTarget.querySelectorAll<HTMLElement>(`[${PRESS}]`),
   ].filter(availableFocusTarget);
@@ -154,12 +146,7 @@ function moveBetweenRows(event: KeyboardEvent<HTMLElement>) {
     .closest('[data-slot="glance-row"]')
     ?.querySelector<HTMLElement>(`[${PRESS}]`);
   const at = held ? rows.indexOf(held) : -1;
-  const next = {
-    ArrowDown: rows[Math.min(at + 1, rows.length - 1)],
-    ArrowUp: at < 0 ? rows.at(-1) : rows[Math.max(at - 1, 0)],
-    Home: rows[0],
-    End: rows.at(-1),
-  }[event.key];
+  const next = rows[rowByKey(event, at, rows.length) ?? -1];
   if (!next) return;
   event.preventDefault();
   next.focus();

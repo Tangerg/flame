@@ -1,7 +1,6 @@
 import { useAgent } from "@/features/agent/public/agent";
-import * as stylex from "@stylexjs/stylex";
 import { wasGenerationRetired } from "@/lib/asyncOwnership";
-import { Button, ChoiceList, Disclosure, Facts, PanelSection, SkeletonList } from "@flame/ui";
+import { ChoiceList, Disclosure, Facts, PanelSection, SkeletonList } from "@flame/ui";
 import {
   APPROVAL_MODE_LABEL_KEY,
   describeApprovalMode,
@@ -15,9 +14,6 @@ import { runtimeCommandsAvailable } from "@/features/connection/public/serviceSt
 import { APPROVAL_FIELDS, useSettingsField } from "@/features/settings/public/fieldFocus";
 import { useLocale, useT } from "@/lib/i18n/index";
 import { useId, useState } from "react";
-const m = stylex.create({
-  heading: { "--ghost-hang": 1, width: "fit-content", maxWidth: "100%" },
-});
 
 export function ModeSection({ approval }: { approval: Policy | undefined }) {
   const t = useT();
@@ -91,16 +87,11 @@ function ModeChoices({
           if (next !== undefined) onChange(next);
         }}
       />
-      <Disclosure>
-        <Disclosure.Heading {...stylex.props(m.heading)}>
-          <Disclosure.Trigger render={<Button variant="ghost" tone="muted" size="sm" />}>
-            {t("approvals.mode.permissions", { mode: t(APPROVAL_MODE_LABEL_KEY[mode]) })}
-            <Disclosure.Indicator />
-          </Disclosure.Trigger>
-        </Disclosure.Heading>
-        <Disclosure.Content>
-          <Facts layout="rows" values={describeApprovalModeGates(currentGates, t, locale)} />
-        </Disclosure.Content>
+      <Disclosure
+        detail
+        summary={t("approvals.mode.permissions", { mode: t(APPROVAL_MODE_LABEL_KEY[mode]) })}
+      >
+        <Facts layout="rows" values={describeApprovalModeGates(currentGates, t, locale)} />
       </Disclosure>
       <output className="sr-only">
         {pending !== null && `${t(APPROVAL_MODE_LABEL_KEY[pending])} · ${applying}`}

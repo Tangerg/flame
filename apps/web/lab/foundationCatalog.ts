@@ -1095,7 +1095,7 @@ const components: readonly Omit<ComponentStory, "kind">[] = [
     group: groups.overlays,
     source: "packages/ui/src/basic/disclosure.tsx",
     fit: "column",
-    variants: [views.plain, views.row, views.retained, views.copy],
+    variants: [views.plain, views.withDetails, views.retained, views.copy],
     load: () =>
       import("./foundationOverlays").then((module) => ({ default: module.DisclosureExample })),
   },
@@ -1149,7 +1149,7 @@ const components: readonly Omit<ComponentStory, "kind">[] = [
       "zh-CN": "在设置里选一个值，选项多时可以搜索。",
     },
     group: groups.composition,
-    source: "packages/ui/src/advanced/setting-choice.tsx",
+    source: "packages/ui/src/advanced/setting.tsx",
     fit: "reading",
     variants: [views.segmented, views.list, views.searched, views.invalid, views.disabled],
     load: () =>
@@ -1163,8 +1163,8 @@ const components: readonly Omit<ComponentStory, "kind">[] = [
       "zh-CN": "打开或关闭一项设置，没存上时可以重试。",
     },
     group: groups.composition,
-    source: "packages/ui/src/advanced/form.tsx",
-    fit: "content",
+    source: "packages/ui/src/advanced/setting.tsx",
+    fit: "reading",
     variants: [views.editable, views.withActions, views.pending, views.invalid, views.disabled],
     load: () =>
       import("./foundationSettings").then((module) => ({ default: module.SettingSwitchExample })),
@@ -1191,7 +1191,7 @@ const components: readonly Omit<ComponentStory, "kind">[] = [
       "zh-CN": "在设置名称旁编辑或恢复原值。",
     },
     group: groups.composition,
-    source: "packages/ui/src/advanced/form.tsx",
+    source: "packages/ui/src/advanced/setting.tsx",
     fit: "reading",
     variants: [views.editable, views.invalid, views.disabled],
     load: () =>
@@ -1201,11 +1201,11 @@ const components: readonly Omit<ComponentStory, "kind">[] = [
     id: "setting-group",
     title: { en: "SettingGroup", "zh-CN": "组合设置" },
     summary: {
-      en: "Several switches that make one setting.",
-      "zh-CN": "几个开关合成一项设置。",
+      en: "Several controls that make one setting.",
+      "zh-CN": "几个控件合成一项设置。",
     },
     group: groups.composition,
-    source: "packages/ui/src/advanced/form.tsx",
+    source: "packages/ui/src/advanced/setting.tsx",
     fit: "reading",
     variants: [views.editable, views.invalid, views.disabled],
     load: () =>
@@ -2054,7 +2054,7 @@ const components: readonly Omit<ComponentStory, "kind">[] = [
     group: groups.navigation,
     source: "packages/ui/src/basic/nav-group.tsx",
     fit: "column",
-    variants: [views.plain, views.collapsed, views.empty],
+    variants: [views.plain, views.collapsed, views.empty, views.alwaysOpen],
     load: () =>
       import("./foundationNavRows").then((module) => ({ default: module.NavGroupExample })),
   },

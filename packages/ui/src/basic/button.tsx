@@ -1,32 +1,26 @@
 import * as stylex from "@stylexjs/stylex";
-import { use, useEffect, useState } from "react";
+import { use } from "react";
 import { composeClassName } from "../class-name";
 import { ButtonGroupContext } from "./button-group";
 import { ButtonPrimitive, type ButtonPrimitiveProps } from "./button-primitive";
 import { buttonClassName, type ButtonLook } from "./button.styles";
 import { usePressFeedback } from "./press-feedback";
 import { Spinner } from "./spinner";
+import { motion } from "../tokens.stylex";
 
-// Most work ends sooner than a spinner can be read.
-const SPINNER_AFTER_MS = 250;
+const leave = stylex.keyframes({ to: { opacity: 0 } });
 
 const styles = stylex.create({
-  pendingLabel: { opacity: 0 },
-  pendingSpinner: { position: "absolute", inset: 0, margin: "auto" },
+  // Its place is kept, for the spinner that comes over it.
+  replaced: {
+    display: "inline-flex",
+    animationName: leave,
+    animationDuration: motion.instant,
+    animationDelay: motion.wait,
+    animationFillMode: "forwards",
+  },
+  spinner: { position: "absolute", inset: 0, margin: "auto" },
 });
-
-function useLate(isPending: boolean | undefined): boolean {
-  const [isLate, setLate] = useState(false);
-  useEffect(() => {
-    if (!isPending) return;
-    const timer = setTimeout(() => setLate(true), SPINNER_AFTER_MS);
-    return () => {
-      clearTimeout(timer);
-      setLate(false);
-    };
-  }, [isPending]);
-  return !!isPending && isLate;
-}
 
 const isOn = (value: unknown) =>
   value === true || value === "" || value === "true";
@@ -55,10 +49,8 @@ export function Button({
   const press = usePressFeedback(props);
   // A trigger stays pressed for as long as its popup is open, which `aria-expanded` shows.
   const held = isOn(props["data-pressed"]) && !isOn(props["aria-expanded"]);
-  const isLate = useLate(isPending);
-  const isLabel = !isIconOnly && typeof children === "string";
-  // A spinner beside other content comes at once, because it takes room of its own.
-  const spins = isIconOnly || isLabel ? isLate : isPending;
+  // Beside other content a spinner takes room of its own, so it comes at once.
+  const replaces = isIconOnly || typeof children === "string";
   return (
     <ButtonPrimitive
       {...props}
@@ -87,10 +79,15 @@ export function Button({
         className,
       )}
     >
-      {spins && <Spinner {...stylex.props(isLabel && styles.pendingSpinner)} />}
-      {spins && isLabel ? (
-        <span {...stylex.props(styles.pendingLabel)}>{children}</span>
-      ) : spins && isIconOnly ? null : (
+      {isPending && (
+        <Spinner
+          isDelayed={replaces}
+          {...stylex.props(replaces && styles.spinner)}
+        />
+      )}
+      {isPending && replaces ? (
+        <span {...stylex.props(styles.replaced)}>{children}</span>
+      ) : (
         children
       )}
     </ButtonPrimitive>

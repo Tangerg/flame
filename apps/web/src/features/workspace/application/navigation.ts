@@ -1,7 +1,6 @@
 import { useWorkspace, type WorkspaceAccess } from "@/features/workspace/public/workspace";
 import { lookupExtensionPoint } from "@/extensions/selectors/extensions";
 import { WORKSPACE_VIEW } from "@/features/workspace/public/views";
-import { WORKSPACE_SETTINGS_VIEW } from "@/lib/navigation";
 import type {
   WorkspaceChatPresentation,
   WorkspaceDockTab,
@@ -188,10 +187,9 @@ export function openWorkspaceSettingsPane(
   workspaceAccess: WorkspaceAccess,
   pane: string,
   origin?: HTMLElement,
-  target: string | null = null,
+  target?: string | null,
 ): void {
-  workspaceAccess.navigation.setSettingsPane(pane);
-  workspaceAccess.navigation.openView(WORKSPACE_SETTINGS_VIEW, { origin, target });
+  workspaceAccess.navigation.openSettings(pane, { origin, target });
 }
 
 export function openWorkspaceViewAtPath(

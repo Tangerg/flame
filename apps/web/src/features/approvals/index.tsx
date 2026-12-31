@@ -1,6 +1,6 @@
 import { deferred } from "@/ui/deferred";
 import { definePlugin } from "@/extensions/definePlugin";
-import { registerSettingsPane } from "@/features/settings/public/registerSettingsPane";
+import { SETTINGS_PANE } from "@/features/settings/public/panes";
 import { APPROVALS_PANE } from "@/features/settings/public/paneIDs";
 import { APPROVAL_FIELDS } from "@/features/settings/public/fieldFocus";
 const ApprovalsPane = deferred(() =>
@@ -12,12 +12,13 @@ const ApprovalsPane = deferred(() =>
 export default definePlugin({
   name: "flame.builtin.approvals-pane",
   setup(ctx) {
-    registerSettingsPane(ctx.contributions, {
+    ctx.contributions.add(SETTINGS_PANE, {
       id: APPROVALS_PANE,
       label: "settings.pane.approvals",
       searchFields: Object.values(APPROVAL_FIELDS),
+      icon: "shield-check",
       group: "agent",
-      order: 55,
+      order: 1,
       component: ApprovalsPane,
     });
   },

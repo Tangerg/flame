@@ -72,7 +72,7 @@ var placements = map[extension.ComponentPlacement]placement{
 	},
 	extension.ComponentPlacementSettingsPane: {
 		scopes:  slices.Concat(clientScope, workspaceScope, installationScope),
-		members: []string{"material", "settingsIntent"},
+		members: []string{"settingsIntent"},
 	},
 	extension.ComponentPlacementWorkspaceChangesAction: {scopes: workspaceScope, members: []string{"targetView"}},
 	extension.ComponentPlacementProjectView:            {scopes: clientScope},

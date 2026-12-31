@@ -44,7 +44,6 @@ function PatchSection({
   file: PatchFile;
   children?: ReactNode;
 }) {
-  const label = <FileLabel file={file} />;
   if (!children) {
     return (
       <DiffFileTooltip file={file}>
@@ -53,7 +52,7 @@ function PatchSection({
           data-focus-inset=""
           {...stylex.props(styles.heading, type.uiMd)}
         >
-          {label}
+          <FileLabel file={file} />
         </div>
       </DiffFileTooltip>
     );
@@ -70,8 +69,7 @@ function PatchSection({
               stylex.props(styles.heading, fileRow.action, type.uiMd).className
             }
           >
-            {label}
-            <Disclosure.Indicator />
+            <FileLabel file={file} mark={<Disclosure.Indicator />} />
           </Disclosure.Trigger>
         </DiffFileTooltip>
       </Disclosure.Heading>

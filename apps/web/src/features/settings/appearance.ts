@@ -1,6 +1,6 @@
 import { deferred } from "@/ui/deferred";
 import { definePlugin } from "@/extensions/definePlugin";
-import { registerSettingsPane } from "@/features/settings/public/registerSettingsPane";
+import { SETTINGS_PANE } from "@/features/settings/public/panes";
 import { APPEARANCE_FIELDS } from "@/features/settings/public/fieldFocus";
 import { APPEARANCE_PANE } from "@/features/settings/public/paneIDs";
 import type { MessageKey } from "@/lib/i18n/index";
@@ -27,7 +27,7 @@ const AppearancePane = deferred(() =>
 export default definePlugin({
   name: "flame.builtin.appearance",
   setup(ctx) {
-    registerSettingsPane(ctx.contributions, {
+    ctx.contributions.add(SETTINGS_PANE, {
       id: APPEARANCE_PANE,
       label: "settings.pane.appearance",
       keywords: [
@@ -40,6 +40,7 @@ export default definePlugin({
         const options = searchOptions[key];
         return options ? { key, keywords: options.map(({ label }) => label) } : key;
       }),
+      icon: "palette",
       group: "general",
       order: 0,
       component: AppearancePane,

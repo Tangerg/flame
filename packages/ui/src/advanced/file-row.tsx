@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import type { RefCallback } from "react";
+import type { ReactNode, RefCallback } from "react";
 import { ButtonPrimitive } from "../basic/button-primitive";
 import { DiffFileTooltip } from "./diff-files";
 import { FileIcon } from "../basic/file-icon";
@@ -46,6 +46,7 @@ export const fileRow = stylex.create({
     gap: space.s2,
     width: "100%",
     minWidth: 0,
+    borderRadius: radius.row,
     textAlign: "start",
   },
 });
@@ -55,7 +56,13 @@ export type FileSummary = Pick<
   "path" | "previous" | "status" | "added" | "removed"
 >;
 
-export function FileTitle({ file }: { file: FileSummary }) {
+export interface FileLabelProps {
+  file: FileSummary;
+  /** Follows the name, for a file that folds. */
+  mark?: ReactNode;
+}
+
+export function FileTitle({ file, mark }: FileLabelProps) {
   return (
     <>
       <FileIcon
@@ -63,16 +70,16 @@ export function FileTitle({ file }: { file: FileSummary }) {
         size="md"
         {...stylex.props(vocab.muted, vocab.hold)}
       />
-      <ReviewPath {...file} />
+      <ReviewPath {...file} mark={mark} />
     </>
   );
 }
 
-export function FileLabel({ file }: { file: FileSummary }) {
+export function FileLabel(props: FileLabelProps) {
   return (
     <>
-      <FileTitle file={file} />
-      <ReviewCounts {...file} />
+      <FileTitle {...props} />
+      <ReviewCounts {...props.file} />
     </>
   );
 }

@@ -114,7 +114,7 @@ export function DeliverableResult({
               ? t("link.descriptionUnavailable")
               : t("common.loading")
         }
-        actions={
+        controls={
           open && (
             <Button
               aria-label={

@@ -112,11 +112,7 @@ export { GlyphSwap } from "./basic/glyph-swap";
 export { Hang } from "./basic/hang";
 export { ImageNotice } from "./basic/image-notice";
 export { InlineDiff } from "./basic/inline-diff";
-export {
-  HoverTrack,
-  ItemHighlight,
-  useHoverTrackItem,
-} from "./basic/item-highlight";
+export { HoverTrack } from "./basic/item-highlight";
 export { Kbd, type KbdProps } from "./basic/kbd";
 export { Link, type LinkProps } from "./basic/link";
 export { ListRow } from "./basic/list-row";
@@ -486,11 +482,6 @@ export {
   Form,
   RecordForm,
   FormField,
-  SettingField,
-  type SettingFieldProps,
-  SettingSwitch,
-  type SettingSwitchProps,
-  SettingGroup,
   FormGroup,
   RangeField,
   type RangeFieldProps,
@@ -753,7 +744,12 @@ export { SessionResult } from "./advanced/session-result";
 export {
   SettingChoice,
   type SettingChoiceProps,
-} from "./advanced/setting-choice";
+  SettingField,
+  type SettingFieldProps,
+  SettingGroup,
+  SettingSwitch,
+  type SettingSwitchProps,
+} from "./advanced/setting";
 export {
   ShortcutList,
   type ShortcutItem,

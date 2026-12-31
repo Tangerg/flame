@@ -128,7 +128,7 @@ import { contributionsTo } from "@/extensions/kernel";
 import { READY_HANDLER } from "@/extensions/lifecycle";
 import { contributeLayout } from "@/extensions/contributeHelpers";
 import { SETTINGS_PANE } from "@/features/settings/public/panes";
-import { settingsGroupForIntent } from "@/features/settings/public/intent";
+import { installedSettingsPane } from "@/features/settings/public/intent";
 import { SHORTCUT } from "@/features/command/public/commands";
 import { WORKSPACE_VIEW, workspaceViewDestination } from "@/features/workspace/public/views";
 import { definePlugin } from "@/extensions/definePlugin";
@@ -538,20 +538,17 @@ function workspaceDataPlugin(
       const brandSources = visualComponentProps(runtimeClient(), brandLifetime, "brand");
       const saveBrandFile = createBrowserHost().saveFile;
       const brandPane = publishedComponent(brandDeclaration, "brand");
-      brandLifetime.add(SETTINGS_PANE, {
-        id: "brand",
-        label: { text: brandPane.title },
-        localizedTitles: brandPane.localizedTitles,
-        keywords: [{ text: brandPane.title }, { text: brandPane.id }],
-        group: settingsGroupForIntent(undefined),
-        component: () =>
+      brandLifetime.add(
+        SETTINGS_PANE,
+        installedSettingsPane("brand", brandPane, () =>
           createElement(InstalledComponent, {
             ...brandSources,
             scope: "client",
             entry: Brand,
             saveFile: saveBrandFile,
           }),
-      });
+        ),
+      );
       const providersLifetime = ctx.contributions.child("visual-providers");
       const providersSources = visualComponentProps(
         runtimeClient(),
@@ -560,64 +557,48 @@ function workspaceDataPlugin(
       );
       const ProviderSettings = visualEntry(Providers, providersSources);
       const providersPane = publishedComponent(providersDeclaration, "settings");
-      providersLifetime.add(SETTINGS_PANE, {
-        id: "providers",
-        label: { text: providersPane.title },
-        localizedTitles: providersPane.localizedTitles,
-        keywords: [{ text: providersPane.title }, { text: providersPane.id }],
-        material: "providers",
-        intent: "model-providers",
-        group: settingsGroupForIntent("model-providers"),
-        component: () =>
+      providersLifetime.add(
+        SETTINGS_PANE,
+        installedSettingsPane("providers", providersPane, () =>
           createElement(InstalledComponent, {
             ...providersSources,
             scope: "client",
             entry: ProviderSettings,
           }),
-      });
+        ),
+      );
       const mcpLifetime = ctx.contributions.child("visual-mcp");
       const mcpSources = visualComponentProps(runtimeClient(), mcpLifetime, "mcp");
       const MCPSettingsView = visualEntry(MCPServers, mcpSources);
       const mcpPane = publishedComponent(mcpDeclaration, "settings");
-      mcpLifetime.add(SETTINGS_PANE, {
-        id: "mcp-servers",
-        label: { text: mcpPane.title },
-        localizedTitles: mcpPane.localizedTitles,
-        keywords: [{ text: mcpPane.title }, { text: mcpPane.id }],
-        intent: "mcp-servers",
-        group: settingsGroupForIntent("mcp-servers"),
-        component: () =>
+      mcpLifetime.add(
+        SETTINGS_PANE,
+        installedSettingsPane("mcp-servers", mcpPane, () =>
           createElement(InstalledComponent, {
             ...mcpSources,
             scope: "client",
             entry: MCPSettingsView,
           }),
-      });
+        ),
+      );
       const toolsLifetime = ctx.contributions.child("visual-tools");
       const toolsSources = visualComponentProps(runtimeClient(), toolsLifetime, "tools");
       const toolsPane = publishedComponent(toolsDeclaration, "settings");
-      toolsLifetime.add(SETTINGS_PANE, {
-        id: "tools",
-        label: { text: toolsPane.title },
-        localizedTitles: toolsPane.localizedTitles,
-        keywords: [{ text: toolsPane.title }, { text: toolsPane.id }],
-        intent: "tools",
-        group: settingsGroupForIntent("tools"),
-        component: () =>
+      toolsLifetime.add(
+        SETTINGS_PANE,
+        installedSettingsPane("tools", toolsPane, () =>
           createElement(InstalledComponent, { ...toolsSources, scope: "client", entry: Tools }),
-      });
+        ),
+      );
       const hooksLifetime = ctx.contributions.child("visual-hooks");
       const hooksSources = visualComponentProps(runtimeClient(), hooksLifetime, "hooks");
       const hooksPane = publishedComponent(hooksDeclaration, "settings");
-      hooksLifetime.add(SETTINGS_PANE, {
-        id: "hooks",
-        label: { text: hooksPane.title },
-        localizedTitles: hooksPane.localizedTitles,
-        keywords: [{ text: hooksPane.title }, { text: hooksPane.id }],
-        group: settingsGroupForIntent(undefined),
-        component: () =>
+      hooksLifetime.add(
+        SETTINGS_PANE,
+        installedSettingsPane("hooks", hooksPane, () =>
           createElement(InstalledComponent, { ...hooksSources, scope: "client", entry: Hooks }),
-      });
+        ),
+      );
       const notificationsLifetime = ctx.contributions.child("visual-notifications");
       const notificationsSources = visualComponentProps(
         runtimeClient(),
@@ -628,21 +609,16 @@ function workspaceDataPlugin(
         notificationsDeclaration,
         "notification-settings",
       );
-      notificationsLifetime.add(SETTINGS_PANE, {
-        id: "notifications",
-        label: { text: notificationsPane.title },
-        localizedTitles: notificationsPane.localizedTitles,
-        keywords: [{ text: notificationsPane.title }, { text: notificationsPane.id }],
-        material: "notifications",
-        intent: "notifications",
-        group: settingsGroupForIntent("notifications"),
-        component: () =>
+      notificationsLifetime.add(
+        SETTINGS_PANE,
+        installedSettingsPane("notifications", notificationsPane, () =>
           createElement(InstalledComponent, {
             ...notificationsSources,
             scope: "installation",
             entry: NotificationSettings,
           }),
-      });
+        ),
+      );
       function addView(
         declaration: Parameters<typeof publishedComponent>[0],
         id: string,

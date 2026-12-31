@@ -7,7 +7,6 @@ import {
   type WorkbenchContext,
 } from "@flame/component-sdk";
 import {
-  ListRow,
   Notice,
   PageLinks,
   PanelSection,
@@ -94,7 +93,7 @@ function ReviewRow({
       ref={row}
       disabled={!views}
       onOpen={(opener) => open(opened, opener)}
-      actions={
+      controls={
         pages &&
         pages.length > 1 && (
           <PageLinks
@@ -236,22 +235,20 @@ function ProjectReviews({
       );
     }
     return (
-      <ListRow key={id}>
-        <RecordDisclosure {...summary}>
-          <RecordGroup variant="list">
-            {notices.map((item) => (
-              <ReviewRow
-                key={recordKey(item.opened.part, item.opened.id)}
-                item={item}
-                projectId={id}
-                context={context}
-                locale={locale}
-                t={t}
-              />
-            ))}
-          </RecordGroup>
-        </RecordDisclosure>
-      </ListRow>
+      <RecordDisclosure key={id} {...summary}>
+        <RecordGroup variant="list">
+          {notices.map((item) => (
+            <ReviewRow
+              key={recordKey(item.opened.part, item.opened.id)}
+              item={item}
+              projectId={id}
+              context={context}
+              locale={locale}
+              t={t}
+            />
+          ))}
+        </RecordGroup>
+      </RecordDisclosure>
     );
   });
   const failures = new Set(

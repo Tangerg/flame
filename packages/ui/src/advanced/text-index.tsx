@@ -27,7 +27,6 @@ const styles = stylex.create({
 export interface TextIndexProps {
   items: readonly { id: string; text: string }[];
   locale: string;
-  pageSize?: number;
   labels: Record<PageDirection, string> & {
     search: string;
     clear: string;
@@ -37,12 +36,7 @@ export interface TextIndexProps {
 }
 
 /** A local search over addressable text, with the full original behind each excerpt. */
-export function TextIndex({
-  items,
-  locale,
-  pageSize = 25,
-  labels,
-}: TextIndexProps) {
+export function TextIndex({ items, locale, labels }: TextIndexProps) {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
   const first = useRef<HTMLElement>(null);
@@ -52,7 +46,7 @@ export function TextIndex({
       ? items.filter(({ id, text }) => phrase.test(id + " " + text))
       : items,
     page,
-    size: pageSize,
+    size: 25,
     locale,
     first,
     onPageChange: setPage,
@@ -72,32 +66,26 @@ export function TextIndex({
         <RecordGroup variant="list">
           {shown.map(({ id, text }, index) => {
             const address = <RecordExcerpt query={search}>{id}</RecordExcerpt>;
-            const readable = !!text.trim();
             const target =
               index === 0
                 ? (node: HTMLElement | null) => {
                     first.current = node;
                   }
                 : undefined;
-            return (
-              <ListRow
+            return text.trim() ? (
+              <RecordDisclosure
                 key={id}
-                ref={readable ? undefined : target}
-                tabIndex={!readable && index === 0 ? -1 : undefined}
+                triggerRef={target}
+                title={<RecordExcerpt query={search}>{text}</RecordExcerpt>}
+                description={address}
               >
-                {readable ? (
-                  <RecordDisclosure
-                    triggerRef={target}
-                    title={<RecordExcerpt query={search}>{text}</RecordExcerpt>}
-                    description={address}
-                  >
-                    <RecordBody>
-                      <MarkedPhrase text={text} phrase={phrase} />
-                    </RecordBody>
-                  </RecordDisclosure>
-                ) : (
-                  <RecordSummary title={address} />
-                )}
+                <RecordBody>
+                  <MarkedPhrase text={text} phrase={phrase} />
+                </RecordBody>
+              </RecordDisclosure>
+            ) : (
+              <ListRow key={id} ref={target} tabIndex={target && -1}>
+                <RecordSummary title={address} />
               </ListRow>
             );
           })}

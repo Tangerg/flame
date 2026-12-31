@@ -142,6 +142,7 @@ export const foundationViews = {
   sweep: { id: "sweep", title: { en: "Continuous motion", "zh-CN": "连续播放" } },
   paired: { id: "paired", title: { en: "Two controls", "zh-CN": "两组控制" } },
   collapsed: { id: "collapsed", title: { en: "Collapsed", "zh-CN": "收起" } },
+  alwaysOpen: { id: "always-open", title: { en: "Always open", "zh-CN": "始终展开" } },
   resolved: { id: "resolved", title: { en: "Resolved", "zh-CN": "已解决" } },
   formatted: { id: "formatted", title: { en: "Formatted", "zh-CN": "带格式" } },
   incremental: { id: "incremental", title: { en: "Show more", "zh-CN": "分批展开" } },

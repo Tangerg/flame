@@ -108,13 +108,13 @@ const styles = stylex.create({
   },
   // The whole header folds its file; its other controls lie above this.
   fold: {
+    borderRadius: radius.row,
     "::after": {
       insetBlock: space.s0_5,
       insetInline: `calc(${layout.edgeGutter} - ${space.s3})`,
-      borderRadius: radius.row,
     },
   },
-  icon: { flexShrink: 0, color: color.muted },
+  icon: { color: color.muted },
   path: {
     display: "flex",
     alignItems: "baseline",
@@ -160,7 +160,7 @@ const styles = stylex.create({
   status: { flexShrink: 0, maxWidth: "50%", color: color.muted },
   // Joined to the folder by a dot of its own.
   joined: { marginInlineStart: `calc(-1 * ${space.s1})` },
-  chevron: { color: color.muted },
+  mark: { alignSelf: "center", marginInlineStart: `calc(-1 * ${space.s1})` },
   loadingIcon: { width: 16, height: 16, borderRadius: radius.xs },
   loadingName: { height: 10, borderRadius: radius.xs },
 });
@@ -170,7 +170,16 @@ const REVEALED = [actionVisibility.shown, styles.revealed] as const;
 const LOADING_NAMES = ["38%", "52%", "30%"];
 
 /** Names a file, with whatever else there is to know about it. */
-export function ReviewPath({ path, previous, status, done }: ReviewFile) {
+export function ReviewPath({
+  path,
+  previous,
+  status,
+  done,
+  mark,
+}: ReviewFile & {
+  /** Follows the name, for a file that folds. */
+  mark?: ReactNode;
+}) {
   const { name, folder } = splitPath(path);
   const source = previous && splitPath(previous.path);
   const sameFolder = source?.folder === folder;
@@ -243,6 +252,7 @@ export function ReviewPath({ path, previous, status, done }: ReviewFile) {
             {status}
           </span>
         )}
+        {mark && <span {...stylex.props(vocab.line, styles.mark)}>{mark}</span>}
       </span>
     </>
   );
@@ -272,7 +282,10 @@ function ReviewFileHeader({
   const label = (
     <>
       <FileIcon path={path} size="md" {...stylex.props(styles.icon)} />
-      <ReviewPath {...file} />
+      <ReviewPath
+        {...file}
+        mark={foldable && <Disclosure.Indicator expanded={!collapsed} />}
+      />
     </>
   );
   return (
@@ -307,12 +320,6 @@ function ReviewFileHeader({
         <span {...stylex.props(styles.tools, !done && REVEALED)}>{mark}</span>
       )}
       <ReviewCounts {...file} />
-      <Disclosure.Indicator
-        expanded={!collapsed}
-        aria-hidden="true"
-        visibility={foldable ? undefined : "hidden"}
-        {...stylex.props(styles.chevron)}
-      />
     </div>
   );
 }

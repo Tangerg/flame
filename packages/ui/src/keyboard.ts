@@ -1,8 +1,40 @@
+import type { KeyboardEvent as ReactKeyboardEvent } from "react";
+
 export function isImeKey(event: {
   isComposing?: boolean;
   keyCode: number;
 }): boolean {
   return event.isComposing === true || event.keyCode === 229;
+}
+
+/**
+ * Where the arrow keys, Home and End lead in a column of rows, seen from row `at`. From
+ * outside the rows, which is -1, up leads to the last one. Given how many rows make a `page`,
+ * the page keys lead somewhere too.
+ */
+export function rowByKey(
+  event: ReactKeyboardEvent,
+  at: number,
+  rows: number,
+  page?: number,
+): number | undefined {
+  if (
+    event.defaultPrevented ||
+    event.altKey ||
+    event.ctrlKey ||
+    event.metaKey ||
+    isImeKey(event.nativeEvent)
+  ) {
+    return;
+  }
+  const row = {
+    ArrowUp: at < 0 ? rows - 1 : at - 1,
+    ArrowDown: at + 1,
+    Home: 0,
+    End: rows - 1,
+    ...(page && { PageUp: at - page, PageDown: at + page }),
+  }[event.key];
+  return row === undefined ? row : Math.max(0, Math.min(row, rows - 1));
 }
 
 export function isUndoKey(event: KeyboardEvent): boolean {

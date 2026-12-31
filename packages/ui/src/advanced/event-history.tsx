@@ -56,13 +56,11 @@ export function EventHistory({
             <div key={id} role="listitem">
               {onOpen ? (
                 <RecordEntry {...summary} onOpen={onOpen} />
+              ) : details ? (
+                <RecordDisclosure {...summary}>{details}</RecordDisclosure>
               ) : (
                 <ListRow>
-                  {details ? (
-                    <RecordDisclosure {...summary}>{details}</RecordDisclosure>
-                  ) : (
-                    <RecordSummary {...summary} />
-                  )}
+                  <RecordSummary {...summary} />
                 </ListRow>
               )}
               {body && (

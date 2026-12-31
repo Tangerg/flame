@@ -55,7 +55,10 @@ const styles = stylex.create({
     outlineOffset: "var(--focus-inset-offset)",
     backgroundColor: {
       default: surface.surfaceSecondary,
-      ":hover": { default: null, "@media (hover: hover)": surface.hover },
+      ":hover": {
+        default: null,
+        "@media (hover: hover)": surface.surfaceTertiary,
+      },
     },
     transitionProperty: "background-color",
     transitionDuration: motion.color,

@@ -12,7 +12,7 @@ import { Tooltip } from "../basic/tooltip";
 
 const styles = stylex.create({
   popup: { width: "26rem", maxHeight: `min(25rem, ${popup.height})` },
-  icon: { flexShrink: 0, color: color.muted },
+  icon: { color: color.muted },
 });
 
 const fileName = (path: string) => path.slice(path.lastIndexOf("/") + 1);

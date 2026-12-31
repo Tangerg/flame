@@ -1,7 +1,6 @@
 import { codeLabels, type Translate } from "@flame/component-sdk";
 import {
   CodeBlock,
-  Disclosure,
   Facts,
   formatDuration,
   InlineLiteral,
@@ -9,10 +8,10 @@ import {
   ListRow,
   Metadata,
   PanelSection,
+  RecordDisclosure,
   RecordGroup,
   RecordHeading,
   RecordMeta,
-  RecordSummary,
 } from "@flame/ui";
 import type { Recheck, Version, Work } from "./operations";
 
@@ -144,27 +143,21 @@ export function CheckList({
           .map((check) => <CheckRow key={check.key} check={check} t={t} />),
       )}
       {fine.length > 0 && (
-        <ListRow>
-          <Disclosure
-            summary={
-              <RecordSummary title={t("checks.fine", { count: fine.length })} />
-            }
-          >
-            <Facts
-              layout="rows"
-              values={fine.map(({ name, word, url, local }) => [
-                name,
-                url ? (
-                  <Link.External href={url} quiet>
-                    {word}
-                  </Link.External>
-                ) : (
-                  [word, local?.duration].filter(Boolean).join(" · ")
-                ),
-              ])}
-            />
-          </Disclosure>
-        </ListRow>
+        <RecordDisclosure title={t("checks.fine", { count: fine.length })}>
+          <Facts
+            layout="rows"
+            values={fine.map(({ name, word, url, local }) => [
+              name,
+              url ? (
+                <Link.External href={url} quiet>
+                  {word}
+                </Link.External>
+              ) : (
+                [word, local?.duration].filter(Boolean).join(" · ")
+              ),
+            ])}
+          />
+        </RecordDisclosure>
       )}
     </RecordGroup>
   );
@@ -223,34 +216,28 @@ function CheckRow({ check, t }: { check: Check; t: Translate }) {
     );
   }
   return (
-    <ListRow>
-      <Disclosure
-        summary={
-          <RecordSummary
-            title={name}
-            status={status}
-            description={<InlineLiteral>{local.command}</InlineLiteral>}
-          />
-        }
+    <RecordDisclosure
+      title={name}
+      status={status}
+      description={<InlineLiteral>{local.command}</InlineLiteral>}
+    >
+      <CodeBlock
+        label={t("check.output")}
+        caption={t("check.output")}
+        labels={codeLabels(t)}
       >
-        <CodeBlock
-          label={t("check.output")}
-          caption={t("check.output")}
-          labels={codeLabels(t)}
-        >
-          {local.output}
-        </CodeBlock>
-        {local.outputIsCut && <Metadata>{t("output.cut")}</Metadata>}
-        {local.exitCode !== undefined && (
-          <Facts
-            layout="rows"
-            values={[
-              [t("fact.exitCode"), String(local.exitCode)],
-              [t("fact.duration"), local.duration],
-            ]}
-          />
-        )}
-      </Disclosure>
-    </ListRow>
+        {local.output}
+      </CodeBlock>
+      {local.outputIsCut && <Metadata>{t("output.cut")}</Metadata>}
+      {local.exitCode !== undefined && (
+        <Facts
+          layout="rows"
+          values={[
+            [t("fact.exitCode"), String(local.exitCode)],
+            [t("fact.duration"), local.duration],
+          ]}
+        />
+      )}
+    </RecordDisclosure>
   );
 }

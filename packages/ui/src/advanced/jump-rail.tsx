@@ -9,7 +9,7 @@ import {
   type PointerEvent,
 } from "react";
 import { ButtonPrimitive } from "../basic/button-primitive";
-import { isImeKey } from "../keyboard";
+import { rowByKey } from "../keyboard";
 import { ScrollShadow } from "../basic/scroll-shadow";
 import { Tooltip } from "../basic/tooltip";
 import {
@@ -122,48 +122,16 @@ export interface JumpRailProps {
 }
 
 function markerForKey(event: KeyboardEvent<HTMLDivElement>) {
-  if (
-    event.defaultPrevented ||
-    event.altKey ||
-    event.ctrlKey ||
-    event.metaKey ||
-    event.shiftKey ||
-    isImeKey(event.nativeEvent)
-  ) {
-    return;
-  }
   const button = event.target;
   if (!(button instanceof HTMLButtonElement)) return;
   const strip = event.currentTarget;
   const markers = Array.from(strip.querySelectorAll("button"));
   const index = markers.indexOf(button);
-  let next: number;
-  switch (event.key) {
-    case "ArrowUp":
-      next = index - 1;
-      break;
-    case "ArrowDown":
-      next = index + 1;
-      break;
-    case "Home":
-      next = 0;
-      break;
-    case "End":
-      next = markers.length - 1;
-      break;
-    case "PageUp":
-    case "PageDown": {
-      const page = Math.max(
-        1,
-        Math.floor(strip.clientHeight / button.offsetHeight) - 1,
-      );
-      next = index + (event.key === "PageUp" ? -page : page);
-      break;
-    }
-    default:
-      return;
-  }
-  return markers[Math.max(0, Math.min(next, markers.length - 1))];
+  const page = Math.max(
+    1,
+    Math.floor(strip.clientHeight / button.offsetHeight) - 1,
+  );
+  return markers[rowByKey(event, index, markers.length, page) ?? -1];
 }
 
 function reveal(strip: HTMLElement, target: HTMLButtonElement) {

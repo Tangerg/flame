@@ -3,17 +3,21 @@ import { labelText, useLocale, type Label, type MessageKey } from "@/lib/i18n/in
 import { localizedText } from "@flame/component-sdk";
 import { defineExtensionPoint } from "@/extensions/contracts";
 import { useExtensionPoint } from "@/extensions/selectors/extensions";
+import type { IconName } from "@/ui/icons/index";
 
 type SettingsSearchField = MessageKey | { key: MessageKey; keywords: readonly MessageKey[] };
 
+/** The parts of the settings, in their order. */
+export const SETTINGS_GROUPS = ["general", "agent", "extensions"] as const;
+
 export interface SettingsPaneSpec {
   id: string;
-  material?: string;
   intent?: string;
   label: Label;
   localizedTitles?: Readonly<Record<string, string>>;
+  icon: IconName;
+  group: (typeof SETTINGS_GROUPS)[number];
   order?: number;
-  group?: string;
   keywords?: readonly Label[];
   searchFields?: readonly SettingsSearchField[];
   component: ComponentType;

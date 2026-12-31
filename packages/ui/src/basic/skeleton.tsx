@@ -1,12 +1,12 @@
 import * as stylex from "@stylexjs/stylex";
 import type { ComponentPropsWithRef, CSSProperties } from "react";
 import { clsx } from "clsx";
-import { layout, motion, radius, space, surface } from "../tokens.stylex";
+import { layout, radius, space, surface } from "../tokens.stylex";
+import { vocab } from "../vocabulary";
 
 const sweep = stylex.keyframes({
   to: { transform: "translateX(calc(var(--skeleton-direction) * 200%))" },
 });
-const appear = stylex.keyframes({ from: { opacity: 0 } });
 
 const styles = stylex.create({
   block: {
@@ -30,15 +30,7 @@ const styles = stylex.create({
       },
     },
   },
-
-  // What arrives at once is not announced by a flash of placeholders.
-  group: {
-    position: "relative",
-    animationName: appear,
-    animationDuration: motion.med,
-    animationDelay: "200ms",
-    animationFillMode: "backwards",
-  },
+  group: { position: "relative" },
   form: {
     display: "grid",
     gridTemplateColumns: "minmax(0,1fr)",
@@ -121,7 +113,10 @@ export function SkeletonGroup({
     <div
       role="status"
       {...props}
-      className={clsx(stylex.props(styles.group).className, className)}
+      className={clsx(
+        stylex.props(styles.group, vocab.appearLate).className,
+        className,
+      )}
     >
       <span className="sr-only">{label}</span>
       {children}

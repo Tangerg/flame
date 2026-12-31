@@ -3,7 +3,7 @@ import { unavailableComponentNotifications } from "@/test/unavailableNotificatio
 import { useLocale } from "@/lib/i18n/index";
 import type { PluginComponent, WorkbenchContext } from "@flame/component-sdk";
 import * as stylex from "@stylexjs/stylex";
-import { ScrollArea } from "@/ui/index";
+import { vocab } from "@flame/ui";
 import { AgentWorkspaceView } from "@/ui/agent/index";
 import {
   HTTP_HEADERS,
@@ -767,9 +767,9 @@ export async function createComputerConsoleFixture(requestedState: string | null
     node: (
       <div {...stylex.props(styles.frame)}>
         <AgentWorkspaceView>
-          <ScrollArea>
+          <div {...stylex.props(vocab.scroller)}>
             <ConsoleFixture Computer={Computer} context={context} />
-          </ScrollArea>
+          </div>
         </AgentWorkspaceView>
       </div>
     ),

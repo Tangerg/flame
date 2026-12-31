@@ -22,8 +22,9 @@ export default function createShortcutsPlugin(workspaceAccess: WorkspaceAccess) 
         id: SHORTCUTS_PANE,
         label: "settings.pane.shortcuts",
         keywords: ["composer.key.sendDesc", "composer.key.newlineDesc"],
+        icon: "keyboard",
         group: "general",
-        order: 10,
+        order: 3,
         component: ShortcutsPane,
       });
 

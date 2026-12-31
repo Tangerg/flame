@@ -1,5 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
-import { color, font, room, space, weight } from "./tokens.stylex";
+import { color, font, motion, room, space, weight } from "./tokens.stylex";
+
+const appear = stylex.keyframes({ from: { opacity: 0 } });
 
 export const vocab = stylex.create({
   fill: { minWidth: 0, flex: 1 },
@@ -8,6 +10,26 @@ export const vocab = stylex.create({
   min: { minWidth: 0 },
   sourceHeight: { maxHeight: room.source },
   column: { display: "flex", flexDirection: "column" },
+  // Has what the rest of its column leaves over, and scrolls.
+  scroller: {
+    flex: 1,
+    minHeight: 0,
+    overflowY: "auto",
+    overscrollBehavior: "contain",
+  },
+  appear: {
+    animationName: appear,
+    animationDuration: motion.med,
+    animationTimingFunction: motion.easeState,
+  },
+  // Tells about a wait, once it has lasted.
+  appearLate: {
+    animationName: appear,
+    animationDuration: motion.med,
+    animationTimingFunction: motion.easeState,
+    animationDelay: motion.wait,
+    animationFillMode: "backwards",
+  },
   line: { display: "flex", alignItems: "center", gap: space.s2 },
   lineTight: { display: "flex", alignItems: "center", gap: space.s1_5 },
   firstLine: {
@@ -15,6 +37,7 @@ export const vocab = stylex.create({
     height: "1lh",
     flexShrink: 0,
     alignItems: "center",
+    alignSelf: "start",
   },
 
   afterLine: { marginTop: space.s1_5 },

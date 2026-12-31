@@ -19,7 +19,7 @@ export function ShortcutKeysExample({ locale, variant }: LabExampleProps) {
           <ListRow key={combo}>
             <RecordHeading
               title={label}
-              actions={<ShortcutKeys combo={combo} compact={variant === views.compact.id} />}
+              controls={<ShortcutKeys combo={combo} compact={variant === views.compact.id} />}
             />
           </ListRow>
         ))}

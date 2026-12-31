@@ -1,6 +1,6 @@
 import { deferred } from "@/ui/deferred";
 import { definePlugin } from "@/extensions/definePlugin";
-import { registerSettingsPane } from "@/features/settings/public/registerSettingsPane";
+import { SETTINGS_PANE } from "@/features/settings/public/panes";
 import { CONNECTION_PANE } from "@/features/settings/public/paneIDs";
 import { CONNECTION_FIELDS } from "@/features/settings/public/fieldFocus";
 const ConnectionPane = deferred(() =>
@@ -9,20 +9,21 @@ const ConnectionPane = deferred(() =>
   ),
 );
 
+const MODES = ["settings.connection.direct", "settings.connection.registerRemote"] as const;
+
 export default definePlugin({
   name: "flame.builtin.connection-settings",
   setup(ctx) {
-    registerSettingsPane(ctx.contributions, {
+    ctx.contributions.add(SETTINGS_PANE, {
       id: CONNECTION_PANE,
       label: "settings.pane.connection",
       keywords: ["settings.connection.title"],
       searchFields: Object.values(CONNECTION_FIELDS).map((key) =>
-        key === CONNECTION_FIELDS.mode
-          ? { key, keywords: ["settings.connection.direct", "settings.connection.registerRemote"] }
-          : key,
+        key === CONNECTION_FIELDS.mode ? { key, keywords: MODES } : key,
       ),
+      icon: "network",
       group: "general",
-      order: 5,
+      order: 4,
       component: ConnectionPane,
     });
   },

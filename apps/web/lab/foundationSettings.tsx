@@ -1,12 +1,13 @@
+import * as stylex from "@stylexjs/stylex";
 import { useRef, useState } from "react";
 import {
   Button,
   Input,
+  Select,
   SettingChoice,
   SettingField,
   SettingGroup,
   SettingSwitch,
-  Switch,
   SwitchMatrix,
 } from "@flame/ui";
 import { foundationMessages } from "./foundationMessages";
@@ -210,27 +211,31 @@ export function SettingFieldExample({ variant, locale, observe }: LabExampleProp
   );
 }
 
+const styles = stylex.create({ half: { flex: "1 1 0", minWidth: 0 } });
+
 export function SettingGroupExample({ variant, locale, observe }: LabExampleProps) {
   const copy = foundationMessages[locale];
-  const [days, setDays] = useState(variant === views.invalid.id ? [] : [6, 0]);
+  const [hours, setHours] = useState({ start: 9, end: variant === views.invalid.id ? 8 : 18 });
+  const labels = { start: copy.workingHoursStart, end: copy.workingHoursEnd };
   return (
     <SettingGroup
-      label={copy.quietDays}
-      description={copy.muteReminders}
-      error={days.length === 0 && copy.chooseQuietDay}
+      label={copy.workingHours}
+      description={copy.workingHoursNote}
+      error={hours.end <= hours.start && copy.endAfterStart}
     >
-      {[6, 0].map((day) => (
-        <Switch
-          key={day}
-          checked={days.includes(day)}
+      {(["start", "end"] as const).map((side) => (
+        <Select
+          key={side}
+          aria-label={labels[side]}
           disabled={variant === views.disabled.id}
-          onCheckedChange={(checked) => {
-            setDays(checked ? [...days, day] : days.filter((item) => item !== day));
-            observe(weekday(locale, day), checked);
+          options={Array.from({ length: 24 }, (_, hour) => ({ value: hour, label: `${hour}:00` }))}
+          value={hours[side]}
+          onValueChange={(hour) => {
+            setHours({ ...hours, [side]: hour });
+            observe(side, hour);
           }}
-        >
-          {weekday(locale, day)}
-        </Switch>
+          {...stylex.props(styles.half)}
+        />
       ))}
     </SettingGroup>
   );

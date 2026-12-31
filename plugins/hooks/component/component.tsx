@@ -136,7 +136,7 @@ function FolderHooks({
                   <RecordHeading
                     title={t("trust")}
                     description={t("trust.sub")}
-                    actions={
+                    controls={
                       <Switch
                         ref={toggle}
                         aria-label={t("trust")}

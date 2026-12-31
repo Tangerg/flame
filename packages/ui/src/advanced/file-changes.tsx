@@ -1,4 +1,4 @@
-import { PanelRight } from "@flame/icons/react";
+import { ChevronDown, ChevronUp, PanelRight } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
 import { useState, type ReactNode, type RefCallback } from "react";
 import { actionVisibility } from "../action-visibility";
@@ -46,11 +46,6 @@ const styles = stylex.create({
   },
   review: { marginInlineStart: "auto" },
   files: { margin: 0, padding: 0, listStyle: "none" },
-  caret: {
-    marginInlineStart: 0,
-    width: "var(--icon-md)",
-    height: "var(--icon-md)",
-  },
   name: { flex: 1, minWidth: 0 },
   open: { position: "relative" },
   pending: { visibility: "hidden" },
@@ -115,7 +110,7 @@ function ChangeRow({
                 stylex.props(fileRow.cover, controlStyles.cover).className
               }
             >
-              <FileTitle file={file} />
+              <FileTitle file={file} mark={<Disclosure.Indicator />} />
             </Disclosure.Trigger>
           </DiffFileTooltip>
         </Disclosure.Heading>
@@ -142,7 +137,6 @@ function ChangeRow({
           </span>
         )}
         <ReviewCounts {...file} />
-        <Disclosure.Indicator />
       </div>
       <Disclosure.Content>{preview.content}</Disclosure.Content>
     </Disclosure>
@@ -216,9 +210,7 @@ export function FileChanges({
                     ).className
                   }
                 >
-                  <Disclosure.Indicator
-                    className={stylex.props(styles.caret).className}
-                  />
+                  <Icon glyph={expanded ? ChevronUp : ChevronDown} />
                   {expanded ? lessLabel : moreLabel(remaining)}
                 </Disclosure.Trigger>
               </Disclosure.Heading>

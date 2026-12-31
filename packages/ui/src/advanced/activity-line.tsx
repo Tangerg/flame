@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { ChevronDown, PanelRight } from "@flame/icons/react";
+import { PanelRight } from "@flame/icons/react";
 import { clsx } from "clsx";
 import {
   useId,
@@ -190,15 +190,7 @@ const styles = stylex.create({
     marginInlineEnd:
       "calc(var(--spacing) + (var(--control-height-sm) - var(--icon-md)) / 2)",
   },
-  chevron: {
-    flexShrink: 0,
-    marginInlineStart: `calc(-1 * ${space.s1})`,
-    color: color.foregroundFaint,
-    transitionProperty: "rotate",
-    transitionDuration: motion.fast,
-    transitionTimingFunction: motion.easeState,
-  },
-  closed: { rotate: "-90deg" },
+  fold: { marginInlineStart: `calc(-1 * ${space.s1})` },
   end: {
     display: { default: "flex", ":empty": "none" },
     alignItems: "center",
@@ -498,11 +490,7 @@ function ActivityHeader({
         </>
       ) : (
         expanded !== undefined && (
-          <Icon
-            glyph={ChevronDown}
-            size="xs"
-            {...stylex.props(styles.chevron, !expanded && styles.closed)}
-          />
+          <Disclosure.Indicator {...stylex.props(styles.fold)} />
         )
       )}
     </>

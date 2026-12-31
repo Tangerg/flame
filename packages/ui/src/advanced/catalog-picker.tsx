@@ -37,6 +37,7 @@ import {
 import { Icon } from "../basic/font-scale";
 import { focusGridListRow, GridList } from "../basic/grid-list";
 import { useMatches, type Searchable } from "../basic/search-words";
+import { vocab } from "../vocabulary";
 
 const hoverOnly = "@media (hover: hover) and (not (any-pointer: coarse))";
 const focusedChoiceOrDetails = ":has(:focus-visible, button:focus)";
@@ -61,12 +62,8 @@ const styles = stylex.create({
   },
   rankedBody: {
     display: { default: "flex", ":is([hidden])": "none" },
-    flex: 1,
     flexDirection: "column",
     gap: space.s1,
-    minHeight: 0,
-    overflowY: "auto",
-    overscrollBehavior: "contain",
   },
   empty: {
     paddingInline: space.s2,
@@ -74,13 +71,7 @@ const styles = stylex.create({
     textAlign: "center",
     color: color.foregroundFaint,
   },
-  list: {
-    minHeight: 0,
-    flex: 1,
-    overflowY: "auto",
-    overscrollBehavior: "contain",
-    scrollPaddingBlock: layout.menuInset,
-  },
+  list: { scrollPaddingBlock: layout.menuInset },
   groupedList: {
     display: "flex",
     flexDirection: "column",
@@ -522,7 +513,7 @@ export function RankedCatalogPicker<Item extends CatalogPickerItem>({
             // A stationary pointer must not highlight another row during keyboard navigation.
             if (event.target.matches(":focus-visible")) setHoveredId(undefined);
           }}
-          className={stylex.props(styles.rankedBody).className}
+          className={stylex.props(vocab.scroller, styles.rankedBody).className}
         >
           <SearchField
             ref={searchRef}
@@ -547,6 +538,7 @@ export function RankedCatalogPicker<Item extends CatalogPickerItem>({
             aria-label={label}
             onEscape={() => changeOpen(false)}
             {...stylex.props(
+              vocab.scroller,
               styles.list,
               styles.groupedList,
               styles.rankedList,

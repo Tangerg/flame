@@ -9,14 +9,14 @@ import {
 import { actionVisibility } from "../action-visibility";
 import { approach } from "../approach.stylex";
 import { Icon, type IconGlyph } from "../basic/font-scale";
-import { motion, space } from "../tokens.stylex";
+import { space } from "../tokens.stylex";
+import { vocab } from "../vocabulary";
 import { Tooltip } from "../basic/tooltip";
 
 const room = "@container (min-width: 18rem)";
 const fine = "@media (hover: hover) and (pointer: fine)";
 const secondary =
   ':where(*):not(:has([aria-pressed="true"])) button:not([data-slot="message-actions"] > :first-child)';
-const appear = stylex.keyframes({ from: { opacity: 0 } });
 const outdent = "calc((var(--control-height-sm) - var(--icon-sm)) / -2)";
 
 const styles = stylex.create({
@@ -49,9 +49,6 @@ const styles = stylex.create({
     flexShrink: 0,
   },
   pinned: {
-    animationName: appear,
-    animationDuration: motion.fast,
-    animationTimingFunction: motion.easeState,
     [fine]: {
       opacity: { [secondary]: approach.shown },
       pointerEvents: { [secondary]: approach.events },
@@ -101,6 +98,7 @@ function MessageActionsRoot({
       {...stylex.props(
         styles.row,
         pinned ? styles.pinned : actionVisibility.shown,
+        pinned && vocab.appear,
         align === "end" ? styles.end : styles.start,
       )}
     >

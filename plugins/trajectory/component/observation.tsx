@@ -6,6 +6,7 @@ import {
   Facts,
   Metadata,
   RecordBody,
+  RecordDisclosure,
   RecordGroup,
   RecordMeta,
 } from "@flame/ui";
@@ -14,7 +15,7 @@ import type { ObservationRow } from "./evidence";
 import { problems, recordedFacts, unobserved } from "./findings";
 import type { Formatters } from "./format";
 import { recordKey, type RecordEntry } from "./recordFacts";
-import { ObservationSummary } from "./summary";
+import { summaryOf } from "./summary";
 
 interface EvidenceScrollPosition {
   row: ObservationRow;
@@ -113,7 +114,7 @@ function OpenedObservation({
 }: ObservationProps) {
   const facts = recordedFacts(entry, t, fmt);
   return (
-    <RecordGroup underTitle>
+    <RecordGroup>
       {problems(entry.row, t).map((message, index) => (
         <RecordBody key={index}>{message}</RecordBody>
       ))}
@@ -129,14 +130,13 @@ export function Observation(props: ObservationProps) {
   const { entry, records, t, fmt } = props;
   const key = recordKey(entry.row);
   return (
-    <Disclosure
+    <RecordDisclosure
+      {...summaryOf(entry.row, t, fmt)}
+      time={props.time}
       open={records.get(key) !== undefined}
       onOpenChange={(open) => records.setOpen(key, open)}
-      summary={
-        <ObservationSummary time={props.time} row={entry.row} t={t} fmt={fmt} />
-      }
     >
       <OpenedObservation {...props} />
-    </Disclosure>
+    </RecordDisclosure>
   );
 }

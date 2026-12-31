@@ -46,6 +46,11 @@ export function createNavigationHooks(
       return shownFolderVisit({ view, target }, folder);
     },
     useSettingsPaneTarget: () => navigation.use((location) => location.settings),
+    useSettingsPaneRequested: () =>
+      navigation.use((location) => {
+        const requested = settingsVisits.at(location)?.pane;
+        return typeof requested === "string" && requested === location.settings;
+      }),
     useSettingsSourceViewId: () =>
       navigation.use((location) => settingsVisits.at(location)?.view ?? null),
     useViewTarget: (id) => navigation.use((location) => shownTarget(id, location)),

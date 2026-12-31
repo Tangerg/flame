@@ -46,10 +46,9 @@ export interface StepSummaryProps {
     progress(current: number, total: number): string;
     complete(done: number, total: number): string;
   };
-  onOpenChange?(open: boolean): void;
 }
 
-export function StepSummary({ items, labels, onOpenChange }: StepSummaryProps) {
+export function StepSummary({ items, labels }: StepSummaryProps) {
   const viewport = useRef<HTMLDivElement>(null);
   const total = items.length;
   if (!total) return null;
@@ -62,7 +61,7 @@ export function StepSummary({ items, labels, onOpenChange }: StepSummaryProps) {
   const progress = index < 0 ? complete : labels.progress(index + 1, total);
   return (
     <div data-slot="step-summary" {...stylex.props(styles.summary)}>
-      <Popover onOpenChange={onOpenChange}>
+      <Popover>
         <Button
           variant="ghost"
           aria-label={description ? `${description} — ${progress}` : progress}

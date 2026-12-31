@@ -21,6 +21,7 @@ import {
   ReadingSurface,
   readingViewport,
   useReadingState,
+  vocab,
 } from "@flame/ui";
 import { layout, space } from "@flame/ui/tokens.stylex";
 import {
@@ -61,7 +62,7 @@ import { useT } from "@/lib/i18n/index";
 import { AgentJumpToBottom } from "@/ui/agent/index";
 import { useTranscriptReveal } from "@/ui/agent/transcript-reader";
 import { iconGlyph } from "@/ui/icons/index";
-import { ContentVisibility, ScrollArea, useContentVisible } from "@/ui/index";
+import { ContentVisibility, useContentVisible } from "@/ui/index";
 import { revealTranscriptRunOutcome } from "./revealTranscriptTarget";
 import { SUBAGENT_RUN, subagentOpener, SubagentStanding, useFailureSeen } from "./SubagentRow";
 import { useRevealTranscriptSource } from "./useRevealTranscriptSource";
@@ -201,7 +202,7 @@ export function SubagentsPanel() {
       <div {...stylex.props(styles.pages)}>
         <Activity key={sessionId} mode={selectedId ? "hidden" : "visible"}>
           {subagents.length > 0 ? (
-            <ScrollArea>
+            <div {...stylex.props(vocab.scroller)}>
               <div {...stylex.props(styles.list, fullWidth && styles.pageList)}>
                 <RecordGroup
                   variant="list"
@@ -217,7 +218,7 @@ export function SubagentsPanel() {
                   ))}
                 </RecordGroup>
               </div>
-            </ScrollArea>
+            </div>
           ) : (
             !loading && (
               <PanelCenter>
@@ -278,9 +279,9 @@ function FailedRun({ run, outcome }: { run: AgentRunView; outcome: AgentRunFailu
   const place = useRef<HTMLDivElement>(null);
   useFailureSeen(place, run, useContentVisible());
   return (
-    <ScrollArea className={stylex.props(styles.failure).className}>
+    <div {...stylex.props(vocab.scroller, styles.failure)}>
       <RootRunOutcome ref={place} runId={run.id} outcome={outcome} />
-    </ScrollArea>
+    </div>
   );
 }
 

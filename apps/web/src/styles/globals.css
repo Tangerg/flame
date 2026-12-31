@@ -265,7 +265,7 @@ body,
   overflow: clip;
 }
 
-:root[data-layout="islands"] .agent-dock-row .agent-context-dock {
+:root[data-layout="islands"] .agent-context-dock {
   background-color: transparent;
 }
 
@@ -441,12 +441,6 @@ body,
   background-image: var(--surface-texture, none);
 }
 
-/* The Settings detail pane owns its fill and corners. */
-:root[data-layout="islands"] .agent-settings-layer > .agent-context-dock {
-  margin-block-start: var(--island-inset);
-  background: transparent;
-}
-
 @media (forced-colors: active) {
   :root {
     --surface-texture: none !important;
@@ -460,11 +454,6 @@ body,
 .agent-surface-header.agent-dock-header {
   gap: var(--spacing);
   padding-inline: calc(var(--dock-content-edge) - var(--spacing) * 2) var(--dock-control-span);
-}
-
-.agent-index-scroll {
-  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent);
-  mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent);
 }
 
 [data-markdown-copy="exclude"] {

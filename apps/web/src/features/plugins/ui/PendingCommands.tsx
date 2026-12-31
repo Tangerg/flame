@@ -125,7 +125,7 @@ function ComponentCommandRow({
       <RecordHeading
         title={name}
         description={command.operation ?? command.method}
-        actions={
+        controls={
           !acknowledge && (
             <Button
               variant="tertiary"
@@ -195,7 +195,7 @@ function PluginCommandRow({
       <RecordHeading
         title={name}
         description={isPending && isDisabled && t("plugins.commands.disabled")}
-        actions={
+        controls={
           isPending && (
             <>
               <Button variant="ghost" {...button("retire")}>

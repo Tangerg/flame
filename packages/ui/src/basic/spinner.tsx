@@ -1,10 +1,9 @@
 import * as stylex from "@stylexjs/stylex";
 import { useId, type ComponentPropsWithRef } from "react";
 import { clsx } from "clsx";
-import { motion } from "../tokens.stylex";
+import { vocab } from "../vocabulary";
 
 const spin = stylex.keyframes({ to: { transform: "rotate(360deg)" } });
-const appear = stylex.keyframes({ from: { opacity: 0 } });
 
 const styles = stylex.create({
   root: {
@@ -17,12 +16,6 @@ const styles = stylex.create({
       animationTimingFunction: "linear",
       animationIterationCount: "infinite",
     },
-  },
-  delayed: {
-    animationName: appear,
-    animationDuration: motion.med,
-    animationDelay: "250ms",
-    animationFillMode: "backwards",
   },
 });
 const sizes = stylex.create({
@@ -40,7 +33,7 @@ const sizes = stylex.create({
 export interface SpinnerProps extends ComponentPropsWithRef<"span"> {
   /** That of the icon it stands in for. */
   size?: keyof typeof sizes;
-  /** Out of sight at first: most work ends sooner than a spinner can be read. */
+  /** Out of sight until the wait has lasted. */
   isDelayed?: boolean;
 }
 
@@ -71,7 +64,7 @@ export function Spinner({
       <svg
         aria-hidden
         viewBox="0 0 24 24"
-        {...stylex.props(isDelayed && styles.delayed)}
+        {...stylex.props(isDelayed && vocab.appearLate)}
       >
         <defs>
           <linearGradient

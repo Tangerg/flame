@@ -2,10 +2,20 @@ import { Button, Drawer, focusBar, Icon } from "@flame/ui";
 import { color, room } from "@flame/ui/tokens.stylex";
 import * as stylex from "@stylexjs/stylex";
 import { clsx } from "clsx";
-import type { ReactNode } from "react";
+import type { ComponentPropsWithRef, ReactNode } from "react";
 import { iconGlyph } from "@/ui/icons/index";
 
 const styles = stylex.create({ surface: { [room.rowInk]: color.muted } });
+
+/** The floor that navigation stands on, beside the work. */
+export function AgentDrawerSurface({ className, ...props }: ComponentPropsWithRef<"div">) {
+  return (
+    <div
+      {...props}
+      className={clsx("agent-drawer-surface", stylex.props(styles.surface).className, className)}
+    />
+  );
+}
 
 export function AgentSidebar({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -15,14 +25,7 @@ export function AgentSidebar({ label, children }: { label: string; children: Rea
       tabIndex={-1}
       data-focus-inset=""
     >
-      <div
-        className={clsx(
-          "agent-drawer-surface",
-          stylex.props(styles.surface, focusBar.surface).className,
-        )}
-      >
-        {children}
-      </div>
+      <AgentDrawerSurface {...stylex.props(focusBar.surface)}>{children}</AgentDrawerSurface>
     </aside>
   );
 }

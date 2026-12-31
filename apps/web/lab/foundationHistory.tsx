@@ -7,7 +7,6 @@ import {
   EventHistory,
   Facts,
   RecordTime,
-  ListRow,
   Notice,
   MoreMenu,
   PanelHeader,
@@ -55,10 +54,16 @@ export function TextIndexExample({ locale, variant }: LabExampleProps) {
   const copy = foundationMessages[locale];
   const items =
     variant === views.resultRange.id
-      ? copy.readerJournal.split("\n\n").map((entry) => {
-          const [id, text] = entry.split("\n");
-          return { id: id!, text: text! };
-        })
+      ? [6, 7, 8, 9].flatMap((day) =>
+          copy.readerJournal.split("\n\n").map((entry) => {
+            const [time, text] = entry.split("\n");
+            const date = new Date(2026, 4, day).toLocaleDateString(locale, {
+              month: "short",
+              day: "numeric",
+            });
+            return { id: `${date} ${time}`, text: text! };
+          }),
+        )
       : [
           { id: copy.readerTitle, text: copy.readerJournal },
           ...fieldNotes(locale).map(({ title, body }) => ({ id: title, text: body })),
@@ -67,7 +72,6 @@ export function TextIndexExample({ locale, variant }: LabExampleProps) {
     <TextIndex
       locale={locale}
       items={items}
-      pageSize={variant === views.resultRange.id ? 3 : items.length}
       labels={{
         search: copy.searchNotes,
         clear: copy.clear,
@@ -216,49 +220,46 @@ export function RecordDisclosureExample(props: LabExampleProps) {
     <>
       <RecordGroup variant="list">
         {notes.map(({ id, title, body, at }) => (
-          <ListRow key={id}>
-            <RecordDisclosure
-              title={title}
-              time={!withActions && <RecordTime at={at} locale={props.locale} variant="clock" />}
-              onOpenChange={(open) => props.observe(open ? "open" : "close", id)}
-              actions={
-                withActions && (
-                  <>
-                    <Switch
-                      aria-label={copy.enableNotifications + " · " + title}
-                      onCheckedChange={(enabled) => props.observe("notifications." + id, enabled)}
-                    />
-                    <MoreMenu label={copy.more + " · " + title}>
-                      <MoreMenu.Item
-                        icon={Trash}
-                        label={copy.removeItem}
-                        onClick={() => remove(id)}
-                      />
-                    </MoreMenu>
-                  </>
-                )
-              }
-              notice={
-                failed &&
-                id === "pier" && (
-                  <Notice
-                    status="warning"
-                    action={{
-                      label: copy.retryRead,
-                      onClick: () => {
-                        setFailed(false);
-                        props.observe("retry", id);
-                      },
-                    }}
-                  >
-                    {copy.readerFailure}
-                  </Notice>
-                )
-              }
-            >
-              <RecordBody>{body}</RecordBody>
-            </RecordDisclosure>
-          </ListRow>
+          <RecordDisclosure
+            key={id}
+            title={title}
+            time={!withActions && <RecordTime at={at} locale={props.locale} variant="clock" />}
+            onOpenChange={(open) => props.observe(open ? "open" : "close", id)}
+            actions={
+              withActions && (
+                <MoreMenu label={copy.more + " · " + title}>
+                  <MoreMenu.Item icon={Trash} label={copy.removeItem} onClick={() => remove(id)} />
+                </MoreMenu>
+              )
+            }
+            controls={
+              withActions && (
+                <Switch
+                  aria-label={copy.enableNotifications + " · " + title}
+                  onCheckedChange={(enabled) => props.observe("notifications." + id, enabled)}
+                />
+              )
+            }
+            notice={
+              failed &&
+              id === "pier" && (
+                <Notice
+                  status="warning"
+                  action={{
+                    label: copy.retryRead,
+                    onClick: () => {
+                      setFailed(false);
+                      props.observe("retry", id);
+                    },
+                  }}
+                >
+                  {copy.readerFailure}
+                </Notice>
+              )
+            }
+          >
+            <RecordBody>{body}</RecordBody>
+          </RecordDisclosure>
         ))}
       </RecordGroup>
       {reset}

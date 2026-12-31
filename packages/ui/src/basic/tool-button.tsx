@@ -26,7 +26,6 @@ const styles = stylex.create({
   },
   chevron: {
     color: color.foregroundFaint,
-    flexShrink: 0,
     transitionProperty: "rotate",
     transitionDuration: motion.fast,
     transitionTimingFunction: motion.easeOut,

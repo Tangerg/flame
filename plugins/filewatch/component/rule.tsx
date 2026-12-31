@@ -115,7 +115,7 @@ export function Rule({
           )
         }
         description={<RecordExcerpt>{trigger.instructions}</RecordExcerpt>}
-        actions={
+        controls={
           <>
             <Button
               ref={mainRef}

@@ -24,7 +24,7 @@ import {
   vocab,
 } from "@flame/ui";
 import { providerDisplayName } from "@flame/ui/provider-labels";
-import { color, motion, space, type as typeStep } from "@flame/ui/tokens.stylex";
+import { color, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { openWorkspaceSettingsPane } from "@/features/workspace/public/navigation";
 import { useSettingsPaneForIntent } from "@/features/settings/public/intent";
@@ -36,13 +36,11 @@ import { useComposer } from "@/features/composer/public/composer";
 import { useComposerChoiceOrigin } from "./choiceOrigin";
 import { modelPickerDetails } from "./ModelPickerDetails";
 
-const appear = stylex.keyframes({ from: { opacity: 0 } });
 // After this it is better to offer the choice without the name of the model.
 const NAME_WITHIN_MS = 800;
 
 const styles = stylex.create({
   unnamed: { visibility: "hidden" },
-  named: { animationName: appear, animationDuration: motion.med },
   unavailable: {
     color: color.muted,
     overflowWrap: "anywhere",
@@ -298,7 +296,7 @@ export function ModelPicker() {
       trigger={
         <ToolButton
           {...popup.trigger}
-          {...stylex.props(!namedAtOnce && (naming && !overdue ? styles.unnamed : styles.named))}
+          {...stylex.props(!namedAtOnce && (naming && !overdue ? styles.unnamed : vocab.appear))}
           actionLabel={detail ? t("composer.modelOptions") : switchLabel}
           detail={detail}
           disabled={disabled}

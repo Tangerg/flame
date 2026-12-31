@@ -16,7 +16,6 @@ import type { MutationPromise } from "@flame/runtime-client";
 import type { Topic } from "@flame/runtime-client/wire";
 import { Wrench } from "@flame/icons/react";
 import {
-  ListRow,
   Notice,
   PanelSection,
   SearchList,
@@ -268,45 +267,43 @@ function SourceRow({
 }) {
   const off = tools.filter(({ enabled }) => !enabled).length;
   return (
-    <ListRow>
-      <RecordDisclosure
-        key={String(isFound)}
-        defaultOpen={isFound}
-        title={title}
-        status={
-          <RecordMeta>
-            <span>{t("count", { count: tools.length })}</span>
-            {off > 0 && <span>{t("off", { count: off })}</span>}
-          </RecordMeta>
-        }
-      >
-        <SwitchMatrix
-          label={t("label", { source: title })}
-          name={t("tool")}
-          rows={tools}
-          identify={(tool) => {
-            const title = titleOf(tool);
-            return {
-              id: tool.name,
-              title,
-              meta: words(title) !== words(tool.name) ? tool.name : undefined,
-              description: tool.description,
-            };
-          }}
-          columns={COLUMNS.map((id) => ({ id, label: t(id) }))}
-          control={(tool, name) => {
-            const key = switchKey(name, tool);
-            const phase = switches.unsettled.get(key)?.phase;
-            return {
-              ref: (element) => switches.control(key, element),
-              label: t(`${name}.aria`, { tool: titleOf(tool) }),
-              checked: SWITCHES[name].isOn(tool),
-              disabled: phase !== undefined && phase !== "refused",
-              onCheckedChange: (on) => switches.turn(name, tool, on),
-            };
-          }}
-        />
-      </RecordDisclosure>
-    </ListRow>
+    <RecordDisclosure
+      key={String(isFound)}
+      defaultOpen={isFound}
+      title={title}
+      status={
+        <RecordMeta>
+          <span>{t("count", { count: tools.length })}</span>
+          {off > 0 && <span>{t("off", { count: off })}</span>}
+        </RecordMeta>
+      }
+    >
+      <SwitchMatrix
+        label={t("label", { source: title })}
+        name={t("tool")}
+        rows={tools}
+        identify={(tool) => {
+          const title = titleOf(tool);
+          return {
+            id: tool.name,
+            title,
+            meta: words(title) !== words(tool.name) ? tool.name : undefined,
+            description: tool.description,
+          };
+        }}
+        columns={COLUMNS.map((id) => ({ id, label: t(id) }))}
+        control={(tool, name) => {
+          const key = switchKey(name, tool);
+          const phase = switches.unsettled.get(key)?.phase;
+          return {
+            ref: (element) => switches.control(key, element),
+            label: t(`${name}.aria`, { tool: titleOf(tool) }),
+            checked: SWITCHES[name].isOn(tool),
+            disabled: phase !== undefined && phase !== "refused",
+            onCheckedChange: (on) => switches.turn(name, tool, on),
+          };
+        }}
+      />
+    </RecordDisclosure>
   );
 }

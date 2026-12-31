@@ -15,6 +15,7 @@ import {
   type,
   weight,
 } from "../tokens.stylex";
+import { vocab } from "../vocabulary";
 
 const gutter = "var(--density-navigation-gutter)";
 
@@ -35,11 +36,7 @@ const styles = stylex.create({
     paddingBlockEnd: 0,
   },
   list: {
-    minHeight: 0,
     minWidth: 0,
-    flex: 1,
-    overflowY: "auto",
-    overscrollBehavior: "contain",
     paddingInline: gutter,
     paddingBlockEnd: space.s6,
   },
@@ -67,7 +64,7 @@ const styles = stylex.create({
     overflowWrap: "anywhere",
     cursor: "var(--cursor-interactive)",
   },
-  highlighted: { backgroundColor: surface.navHover },
+  highlighted: { backgroundColor: surface.hover },
   current: {
     color: color.accentSoftForeground,
     fontWeight: weight.medium,
@@ -143,6 +140,7 @@ export function InlineAutocomplete<Item extends InlineResult>({
   const menu = variant === "menu";
   const list = clsx(
     stylex.props(
+      vocab.scroller,
       styles.list,
       menu && styles.menuList,
       compact && styles.compactList,

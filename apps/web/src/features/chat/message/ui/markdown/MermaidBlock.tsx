@@ -9,7 +9,14 @@ import {
   useRef,
   useState,
 } from "react";
-import { ActivityLine, CodeActions, FigureFrame, FigureViewer, useContentVisible } from "@flame/ui";
+import {
+  ActivityLine,
+  CodeActions,
+  FigureFrame,
+  FigureViewer,
+  useContentVisible,
+  vocab,
+} from "@flame/ui";
 import { useRuntimeAway } from "@/features/connection/public/serviceStatus";
 import { CodeArtifact } from "@/ui/index";
 import { iconGlyph } from "@/ui/icons/index";
@@ -18,7 +25,7 @@ import { useReadingTypography } from "@/lib/appearance";
 import { useT } from "@/lib/i18n/index";
 import { useStartupHold } from "@/lib/startup";
 import { clsx } from "clsx";
-import { motion, space } from "@flame/ui/tokens.stylex";
+import { space } from "@flame/ui/tokens.stylex";
 import { artifactMargin } from "@/ui/atoms/artifact-frame";
 import { useStepResize } from "@/ui/atoms/use-step-resize";
 import { knownDiagramSize } from "./diagramSize";
@@ -30,16 +37,9 @@ import {
   type RenderedMermaidSvg,
 } from "./mermaid";
 
-const appear = stylex.keyframes({ from: { opacity: 0 } });
-
 const mb = stylex.create({
   sourceText: { whiteSpace: "pre-wrap" },
   pending: { height: space.s24 },
-  late: {
-    animationName: appear,
-    animationDuration: motion.med,
-    animationTimingFunction: motion.easeState,
-  },
 });
 
 // Diagram text is SVG, positioned by coordinates rather than text flow.
@@ -192,7 +192,7 @@ export function MermaidBlock({ code, isWriting = false }: { code: string; isWrit
         {svg ? (
           <div
             data-slot="mermaid-drawing"
-            {...stylex.props(isLate && mb.late)}
+            {...stylex.props(isLate && vocab.appear)}
             dangerouslySetInnerHTML={{ __html: svg }}
           />
         ) : size ? (

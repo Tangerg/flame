@@ -33,7 +33,7 @@ const styles = stylex.create({
     animationDuration: motion.fast,
     animationTimingFunction: motion.easeOut,
   },
-  icon: { flexShrink: 0, color: color.muted },
+  icon: { color: color.muted },
   input: {
     flex: 1,
     minWidth: 0,

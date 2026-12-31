@@ -1,14 +1,14 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { failureText, type Translate } from "@flame/component-sdk";
 import {
   EditList,
   ConfirmDialog,
   DialogPresence,
   Disclosure,
-  ListRow,
   Metadata,
   Notice,
   RecordBody,
+  RecordExcerpt,
   RecordGroup,
   RecordMeta,
   RecordDisclosure,
@@ -106,14 +106,14 @@ function SuggestedEdits<T, Operation>({
   const restorable = suggestion.status === "adopted" && !published && !inDraft;
   const awaitingSource =
     source === undefined && suggestion.revision === live.viewed;
-  const author = t(`comments.author.${suggestion.author.origin}`);
   return (
     <RecordGroup>
-      <RecordMeta>
-        {author}
-        <RecordTime at={suggestion.createdAt} locale={locale} />
-      </RecordMeta>
-      {pending && suggestion.note && <RecordBody>{suggestion.note}</RecordBody>}
+      {!pending && (
+        <RecordMeta>
+          {t(`comments.author.${suggestion.author.origin}`)}
+          <RecordTime at={suggestion.createdAt} locale={locale} />
+        </RecordMeta>
+      )}
       {source !== undefined ? (
         <EditList
           label={suggestion.note || t("suggestions.actions")}
@@ -239,14 +239,10 @@ function SuggestionRow<T, Operation>(props: RowProps<T, Operation>) {
   const { state, live, suggestion, dateTime, t } = props;
   const locale = dateTime.resolvedOptions().locale;
   const pending = suggestion.status === "pending";
-  const row = useRef<HTMLElement>(null);
   const summary = useRef<HTMLButtonElement>(null);
-  useLayoutEffect(() => {
-    const record = row.current;
-    if (record && record.ownerDocument.activeElement === record) {
-      summary.current?.focus({ preventScroll: true });
-    }
-  }, [pending]);
+  // It stands open until it is settled, unless the reader closed it.
+  const [chosen, choose] = useState<boolean>();
+  const open = chosen ?? pending;
   const [decision, decide] = useState<Decision<Operation>>();
   const { openedFrom, finalFocus } = useFocusReturn();
   const disabled = live.locked;
@@ -273,54 +269,50 @@ function SuggestionRow<T, Operation>(props: RowProps<T, Operation>) {
       },
     );
   }
-  const body = (
-    <SuggestedEdits
-      {...props}
-      disabled={disabled}
-      apply={(trigger, choices, draft) => {
-        handoffFocus(trigger, summary.current ?? row.current);
-        apply(choices, draft);
-      }}
-      confirm={(trigger, next) => {
-        openedFrom(trigger, summary.current ?? row.current ?? trigger);
-        decide(next);
-      }}
-    />
-  );
+  const { note } = suggestion;
+  const name = note || t("suggestions.actions");
+  const excerpt = open ? name : <RecordExcerpt>{name}</RecordExcerpt>;
   return (
-    <ListRow
-      ref={row}
-      tabIndex={-1}
-      aria-label={suggestion.note || t("suggestions.actions")}
-    >
-      {pending ? (
-        body
-      ) : (
-        <RecordDisclosure
-          triggerRef={summary}
-          title={
-            suggestion.status === "dismissed"
-              ? t("suggestions.dismissed")
-              : t("suggestions.chosen", {
-                  items: choiceRanges(suggestion.chosen, locale),
-                })
-          }
-          description={suggestion.note}
-          time={<RecordTime at={suggestion.settledAt} locale={locale} />}
-        >
-          {body}
-        </RecordDisclosure>
-      )}
+    <>
+      <RecordDisclosure
+        open={open}
+        onOpenChange={(next) => choose(next === pending ? undefined : next)}
+        triggerRef={summary}
+        {...(pending
+          ? {
+              title: excerpt,
+              description: t(`comments.author.${suggestion.author.origin}`),
+              time: <RecordTime at={suggestion.createdAt} locale={locale} />,
+            }
+          : {
+              title:
+                suggestion.status === "dismissed"
+                  ? t("suggestions.dismissed")
+                  : t("suggestions.chosen", {
+                      items: choiceRanges(suggestion.chosen, locale),
+                    }),
+              description: note && excerpt,
+              time: <RecordTime at={suggestion.settledAt} locale={locale} />,
+            })}
+      >
+        <SuggestedEdits
+          {...props}
+          disabled={disabled}
+          apply={(trigger, choices, draft) => {
+            handoffFocus(trigger, summary.current);
+            apply(choices, draft);
+          }}
+          confirm={(trigger, next) => {
+            openedFrom(trigger, summary.current ?? trigger);
+            decide(next);
+          }}
+        />
+      </RecordDisclosure>
       <DialogPresence>
         {decision && (
           <ConfirmDialog
             open
-            finalFocus={() => {
-              const target = finalFocus();
-              return target === row.current && summary.current
-                ? summary.current
-                : target;
-            }}
+            finalFocus={finalFocus}
             destructive
             title={t(
               !decision.replace
@@ -339,13 +331,12 @@ function SuggestionRow<T, Operation>(props: RowProps<T, Operation>) {
             disabled={disabled || changed}
             onCancel={() => decide(undefined)}
             onConfirm={() => {
-              const target = summary.current ?? row.current;
-              if (target) openedFrom(target);
+              if (summary.current) openedFrom(summary.current);
               decide(undefined);
               apply(decision.chosen, decision.replace?.draft);
             }}
           >
-            {suggestion.note && <RecordBody>{suggestion.note}</RecordBody>}
+            {note && <RecordBody>{note}</RecordBody>}
             {changed && (
               <Notice status="warning">
                 {t(
@@ -358,7 +349,7 @@ function SuggestionRow<T, Operation>(props: RowProps<T, Operation>) {
           </ConfirmDialog>
         )}
       </DialogPresence>
-    </ListRow>
+    </>
   );
 }
 

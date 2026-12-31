@@ -31,7 +31,7 @@ const PEEKED = ":has(> [data-popup-open])";
 
 const chipStyles = stylex.create({
   chip: {
-    [room.ghostFill]: surface.hover,
+    [room.ghostFill]: surface.defaultHover,
     display: "inline-flex",
     flexShrink: 0,
     alignItems: "center",
@@ -165,9 +165,11 @@ export function AttachmentChip({
       {action.href === undefined && action.isPending ? (
         <Spinner size="sm" />
       ) : (
-        <span {...stylex.props(!failed && chipStyles.mark, vocab.firstLine)}>
-          <Icon glyph={icon} size="sm" />
-        </span>
+        <Icon
+          glyph={icon}
+          size="sm"
+          {...stylex.props(!failed && chipStyles.mark)}
+        />
       )}
       <span id={valueId} {...stylex.props(chipStyles.value)}>
         <span ref={valueRef} {...stylex.props(vocab.truncate)}>

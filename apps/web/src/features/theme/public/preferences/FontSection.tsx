@@ -17,7 +17,7 @@ import { APPEARANCE_FIELDS, useSettingsField } from "@/features/settings/public/
 import { space } from "@flame/ui/tokens.stylex";
 
 const styles = stylex.create({
-  font: { flex: "1 1 10rem", minWidth: 0 },
+  font: { flex: 1, minWidth: 0 },
   size: { flex: "0 0 auto", width: `calc(${space.s6} * 4)` },
 });
 

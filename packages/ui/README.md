@@ -257,7 +257,7 @@ promise settles.
 | Keep a short navigation list current                 | `NavList` with `NavRow`                                                                               | Stable IDs, current ID, initial row count and labels to expand or collapse              |
 | Browse a compact navigation list                     | `NavGroup` and `NavRow`                                                                               | Open groups, active destination, optional preview and independent actions               |
 | Navigate to a record                                 | `RecordEntry`                                                                                         | Destination, history and sibling actions                                                |
-| Read a record in place                               | `ListRow` with a `RecordDisclosure`                                                                   | Expanded content and any retained editor state                                          |
+| Read a record in place                               | `RecordDisclosure` in a `RecordGroup`                                                                 | Expanded content and any retained editor state                                          |
 | Review updates from a button                         | `UpdateFeed`, `StatusDot`                                                                             | Ordered groups, unread labels, read and clear actions and where each result opens       |
 | Show how things stand without leaving the page       | `Glance` with `GlanceSection` and `GlanceRow`                                                         | What each row says, where it leads and what can be done from it                         |
 | Follow a text that grows at its end                  | `ReadingList` with a `LatestButton`                                                                   | The lines, and whether the reader is at the end                                         |
@@ -446,9 +446,9 @@ other switches stay available and only this one waits. Keep its checked
 value and any refusal or recovery with the owner of the setting.
 
 Use `SettingSwitch` for a named on/off setting. A separate action such as
-a preview can sit beside it. The name stays next to the switch at narrow
-widths, with a full line for feedback. Return a pending change to `Switch`
-through `onCheckedChange` and keep the value with its owner.
+a preview can sit beside it. The name and its messages stay next to the
+switch at every width. Return a pending change to `Switch` through
+`onCheckedChange` and keep the value with its owner.
 
 Use `SettingField` for one other control beside its name, and `SettingGroup`
 for several controls that keep their own names. All four take a description
@@ -486,10 +486,9 @@ while reconnecting. All messages are polite and describe their own action. For
 several recoveries, give `List` stable IDs and mark only the active action
 pending. A `Row` can hold related controls with their own semantics. Let
 `shown` fold it away, or use `Fold` for the rows of an `AnimatePresence` of
-your own. The tray takes focus when a focused row leaves and yields it to
-`finalFocus` or the enclosing region when empty. Use `onFocusExit` on an
-`Item` or `Row` to return directly to the editor when the focused notice
-closes.
+your own. The tray takes focus when a focused row leaves and yields it to the
+enclosing region when empty. Use `onFocusExit` on an `Item` or `Row` to return
+directly to the editor when the focused notice closes.
 
 Pass `AsyncContent` an `undefined` value until the first read completes. Set
 `loading` to the placeholder that fits the content, such as `SkeletonList` or
@@ -800,7 +799,7 @@ matching row, focus returns to the search field.
 
 Use `TextIndex` to search a local collection of text entries. Each
 `id` is both a stable key and a location the reader can search for.
-Set `pageSize` for the number of entries to show together. A new search
+It shows 25 entries at a time. A new search
 starts on the first page. A match across lines keeps the original spacing
 when expanded. An empty entry shows just its location.
 
@@ -978,9 +977,13 @@ so a neighboring record can take over if that row disappears. A matching
 in the list controls, pass its ref as `row`. Those controls mount again when
 the record closes.
 
-Use `actions` to put secondary controls beside the button. They get their own
-keyboard stops. When a focused row leaves the list, the next record takes focus
-or, at the end of the list, the previous one. `LocationLinks` shows up to three
+A list has three kinds of rows. A `ListRow` is something that stands there, a
+`RecordEntry` or a `RecordButton` opens a page and a `RecordDisclosure` opens in
+place. The last two are rows themselves: the whole row takes the press, so
+neither goes into a `ListRow`. At the end of all three, `actions` come in on
+approach, and `controls` such as a switch, the one command of the row or a value
+stay at the edge. Each gets its own keyboard stop. When a focused row leaves the
+list, the next record takes focus or, at the end of the list, the previous one. `LocationLinks` shows up to three
 destinations directly. With more, the group label or a short summary opens a
 menu. `onOpen` receives the selected ID and the trigger after the menu closes.
 For a page-by-page review, share a `usePageChecklist` result between
@@ -1118,24 +1121,26 @@ The child receives `(record, time)`. Pass `time` to `RecordEntry` or `RecordDisc
 to show the clock at the end of the title line. The day and clock both come
 from `at`. Set `precision="second"` for events close together. Elsewhere
 `formatMoment` includes the date unless that is today. Write how long it took
-with `formatDuration`. When a row with an `icon` opens in place, wrap
-what it opens in `<RecordGroup underTitle>`. The icons then mark where each
-record starts.
+with `formatDuration`.
 
 For a record that opens in place, use `RecordDisclosure`. It takes the
-same title, description, time and status as `RecordEntry`. Put switches
-and menus in `actions` and place feedback in `notice` so both remain
-available while the body is closed. A focused notice action that leaves
-hands focus back to the record unless it has a destination of its own.
+same title, description, time, status and icon as `RecordEntry`, and what it
+opens starts in line with the title. Its `actions`,
+`controls` and `notice` remain available while the body is closed. A focused
+notice action that leaves hands focus back to the record unless it has a
+destination of its own.
 
-Give a `Disclosure` its `summary` and put what it opens in its children.
-The optional `actions` sit beside the heading and wrap together.
+Give a `Disclosure` a few words as its `summary` and put what it opens in its
+children. It is no row of a list.
+The optional `controls` sit beside the heading and wrap together.
 Use `keepMounted` to retain an editor or a reading position while it is closed.
 Use `triggerRef` to bring the heading into focus from a link or action.
 Compose the parts for a custom trigger. In that case, pass `keepMounted`
 to `Disclosure.Content`.
 A `Disclosure` among the content of another, or below the text of a record,
-reads as a detail of it, so what is rarely needed can wait there.
+reads as a detail of it, so what is rarely needed can wait there. Set `detail`
+where it tells more about lines that no such part holds. A fold of your own
+takes the same mark, `Disclosure.Indicator`, right after its words.
 
 ## Conversations
 
@@ -1913,6 +1918,15 @@ context menu with its own interaction model.
   | Back to the list, leave the page | `BackButton`, `ArrowLeft`           |
   | Reload, run again, restore       | `Refresh`, `RotateRight`, `History` |
 
+- One mark says what a press does. A `›` after the words opens them in place and
+  points down once they are open. At the end of a row it leads to a page. A
+  button with a `⌄` at its end opens a list over the page.
+- Whatever lies under the pointer in a list, a table or a tree takes
+  `surface.hover`. It lets the plane beneath it through, so a part that covers
+  others needs a ground of its own. The current one takes `surface.navCurrent`.
+- What comes into place by itself fades in with `vocab.appear`. Words and marks
+  about a wait take `vocab.appearLate`, because most waits end before they could
+  be read.
 - Respect reduced motion even for hover and selection highlights.
 
 ## Add a component

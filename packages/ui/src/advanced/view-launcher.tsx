@@ -1,12 +1,11 @@
 import { Ellipsis } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
 import type { KeyboardEvent, Ref } from "react";
-import { isImeKey } from "../keyboard";
+import { rowByKey } from "../keyboard";
 import { NavRow } from "../basic/nav-row";
-import { layout, motion, space } from "../tokens.stylex";
+import { layout, space } from "../tokens.stylex";
+import { vocab } from "../vocabulary";
 import { ViewMenu, type ViewGroup } from "./view-menu";
-
-const appear = stylex.keyframes({ from: { opacity: 0 } });
 
 const styles = stylex.create({
   root: {
@@ -27,38 +26,19 @@ const styles = stylex.create({
     // As wide as the longest row, for the rows start at the left.
     width: "max-content",
     maxWidth: "100%",
-    animationName: appear,
-    animationDuration: motion.med,
-    animationTimingFunction: motion.easeState,
   },
 });
 
 function moveFocus(event: KeyboardEvent<HTMLElement>) {
-  const { target, currentTarget: list, key } = event;
-  if (
-    event.altKey ||
-    event.ctrlKey ||
-    event.metaKey ||
-    isImeKey(event.nativeEvent) ||
-    !list.contains(target as Node)
-  ) {
-    return;
-  }
   const rows = Array.from(
-    list.querySelectorAll<HTMLButtonElement>('[data-slot="nav-row"]'),
+    event.currentTarget.querySelectorAll<HTMLElement>('[data-slot="nav-row"]'),
   );
-  const at = rows.findIndex((row) => row === target);
-  if (at < 0) return;
-  const next = {
-    ArrowDown: at + 1,
-    ArrowUp: at - 1,
-    Home: 0,
-    End: rows.length - 1,
-  }[key];
+  const at = rows.findIndex((row) => row === event.target);
+  const next = at < 0 ? undefined : rowByKey(event, at, rows.length);
   if (next === undefined) return;
   event.preventDefault();
   event.stopPropagation();
-  rows[(next + rows.length) % rows.length]?.focus();
+  rows[next]!.focus();
 }
 
 export interface ViewLauncherProps {
@@ -83,7 +63,7 @@ export function ViewLauncher({
       <nav
         aria-label={label}
         onKeyDownCapture={moveFocus}
-        {...stylex.props(styles.list)}
+        {...stylex.props(styles.list, vocab.appear)}
       >
         {first.map(({ id, title, icon }, index) => (
           <NavRow

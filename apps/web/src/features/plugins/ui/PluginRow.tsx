@@ -2,7 +2,6 @@ import { useRef, type Ref } from "react";
 import { isErrorType } from "@flame/runtime-client";
 import {
   Button,
-  ListRow,
   MoreMenu,
   Notice,
   RecordExcerpt,
@@ -119,116 +118,107 @@ export function PluginRow({
     return setPluginEnabled(operations, installation, next);
   };
   return (
-    <ListRow tabIndex={-1}>
-      <RecordDisclosure
-        open={isExpanded}
-        onOpenChange={onExpandedChange}
-        triggerRef={triggerRef}
-        title={name}
-        status={
-          (isOwn || errors.length > 0) && (
-            <>
-              {isOwn && <RecordMeta>{selected.packageVersion}</RecordMeta>}
-              {errors.length > 0 && (
-                <RecordMeta tone="danger">
-                  {t("plugins.errors", { count: errors.length })}
-                </RecordMeta>
-              )}
-            </>
-          )
-        }
-        description={
-          isExpanded
-            ? description
-            : description && <RecordExcerpt lines={1}>{description}</RecordExcerpt>
-        }
-        actions={
+    <RecordDisclosure
+      tabIndex={-1}
+      open={isExpanded}
+      onOpenChange={onExpandedChange}
+      triggerRef={triggerRef}
+      title={name}
+      status={
+        (isOwn || errors.length > 0) && (
           <>
-            {update && (
-              <Button
-                variant="tertiary"
-                size="sm"
-                disabled={held}
-                onClick={(event) => {
-                  if (update.choice) void stageRelease(operations, installation, update.choice);
-                  onTask("update", event.currentTarget);
-                }}
-              >
-                {update.version && update.version !== selected.packageVersion
-                  ? t("plugins.updateTo", { version: update.version })
-                  : t("plugins.update")}
-              </Button>
+            {isOwn && <RecordMeta>{selected.packageVersion}</RecordMeta>}
+            {errors.length > 0 && (
+              <RecordMeta tone="danger">{t("plugins.errors", { count: errors.length })}</RecordMeta>
             )}
-            <Switch
-              ref={toggle}
-              aria-label={t("plugins.enable.title", { name })}
-              checked={enabled}
+          </>
+        )
+      }
+      description={
+        isExpanded
+          ? description
+          : description && <RecordExcerpt lines={1}>{description}</RecordExcerpt>
+      }
+      actions={
+        <MoreMenu ref={menu} label={actions}>
+          {onOpenView && <MoreMenu.Item label={t("plugins.open")} onAfterClose={onOpenView} />}
+          {onOpenSettings && (
+            <MoreMenu.Item label={t("plugins.openSettings")} onAfterClose={onOpenSettings} />
+          )}
+          {configurable && (
+            <MoreMenu.Item
+              label={t("plugins.configure")}
               disabled={held}
-              onCheckedChange={setEnabled}
+              onAfterClose={(opener) => onTask("configure", opener)}
             />
-            <MoreMenu ref={menu} label={actions}>
-              {onOpenView && <MoreMenu.Item label={t("plugins.open")} onAfterClose={onOpenView} />}
-              {onOpenSettings && (
-                <MoreMenu.Item label={t("plugins.openSettings")} onAfterClose={onOpenSettings} />
-              )}
-              {configurable && (
-                <MoreMenu.Item
-                  label={t("plugins.configure")}
-                  disabled={held}
-                  onAfterClose={(opener) => onTask("configure", opener)}
-                />
-              )}
-              {(backend === "running" || backend === "failed") && (
-                <MoreMenu.Item
-                  label={t("plugins.restart")}
-                  disabled={held}
-                  onAfterClose={restart}
-                />
-              )}
-              <MoreMenu.Item
-                label={t("plugins.replace")}
-                disabled={held}
-                onAfterClose={(opener) => onTask("replace", opener)}
-              />
-              <MoreMenu.Item
-                label={t("plugins.uninstall")}
-                variant="danger"
-                disabled={held}
-                onAfterClose={(opener) => onTask("uninstall", opener)}
-              />
-            </MoreMenu>
-          </>
-        }
-        notice={
-          <>
-            {!isInDialog && (
-              <CommandNotice
-                command={command}
-                remedy={
-                  command?.phase === "refused" && isErrorType(command.error, "config_invalid")
-                    ? {
-                        label: t("plugins.configure"),
-                        onClick: () => onTask("configure", menu.current!),
-                      }
-                    : undefined
-                }
-              />
-            )}
-            {isNew && !enabled && !command && (
-              <Notice action={{ label: t("plugins.enable"), onClick: () => void setEnabled(true) }}>
-                {t("plugins.installed.next")}
-              </Notice>
-            )}
-            <PluginProblem
-              plugin={plugin}
-              backend={backend}
-              onRestart={held ? undefined : restart}
+          )}
+          {(backend === "running" || backend === "failed") && (
+            <MoreMenu.Item label={t("plugins.restart")} disabled={held} onAfterClose={restart} />
+          )}
+          <MoreMenu.Item
+            label={t("plugins.replace")}
+            disabled={held}
+            onAfterClose={(opener) => onTask("replace", opener)}
+          />
+          <MoreMenu.Item
+            label={t("plugins.uninstall")}
+            variant="danger"
+            disabled={held}
+            onAfterClose={(opener) => onTask("uninstall", opener)}
+          />
+        </MoreMenu>
+      }
+      controls={
+        <>
+          {update && (
+            <Button
+              variant="tertiary"
+              size="sm"
+              disabled={held}
+              onClick={(event) => {
+                if (update.choice) void stageRelease(operations, installation, update.choice);
+                onTask("update", event.currentTarget);
+              }}
+            >
+              {update.version && update.version !== selected.packageVersion
+                ? t("plugins.updateTo", { version: update.version })
+                : t("plugins.update")}
+            </Button>
+          )}
+          <Switch
+            ref={toggle}
+            aria-label={t("plugins.enable.title", { name })}
+            checked={enabled}
+            disabled={held}
+            onCheckedChange={setEnabled}
+          />
+        </>
+      }
+      notice={
+        <>
+          {!isInDialog && (
+            <CommandNotice
+              command={command}
+              remedy={
+                command?.phase === "refused" && isErrorType(command.error, "config_invalid")
+                  ? {
+                      label: t("plugins.configure"),
+                      onClick: () => onTask("configure", menu.current!),
+                    }
+                  : undefined
+              }
             />
-          </>
-        }
-      >
-        <PluginDetails plugin={plugin} operations={operations} errors={errors} isHeld={held} />
-      </RecordDisclosure>
-    </ListRow>
+          )}
+          {isNew && !enabled && !command && (
+            <Notice action={{ label: t("plugins.enable"), onClick: () => void setEnabled(true) }}>
+              {t("plugins.installed.next")}
+            </Notice>
+          )}
+          <PluginProblem plugin={plugin} backend={backend} onRestart={held ? undefined : restart} />
+        </>
+      }
+    >
+      <PluginDetails plugin={plugin} operations={operations} errors={errors} isHeld={held} />
+    </RecordDisclosure>
   );
 }

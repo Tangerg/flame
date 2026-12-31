@@ -8,6 +8,7 @@ import { Icon, type IconGlyph } from "../basic/font-scale";
 import { Spinner } from "../basic/spinner";
 import { color, leading, motion, space, type, weight } from "../tokens.stylex";
 import { ToolButton } from "../basic/tool-button";
+import { vocab } from "../vocabulary";
 
 const styles = stylex.create({
   stack: { display: "grid", placeItems: "center", flexShrink: 0 },
@@ -24,13 +25,7 @@ const styles = stylex.create({
     gap: space.s2,
     paddingBlock: space.s2,
   },
-  icon: {
-    display: "grid",
-    height: "1lh",
-    placeItems: "center",
-    color: color.muted,
-    flexShrink: 0,
-  },
+  icon: { color: color.muted },
   text: {
     minWidth: 0,
     maxWidth: "42ch",
@@ -171,7 +166,9 @@ export function ModeMenu<Value extends string>({
                     disabled={pending}
                     {...stylex.props(styles.row)}
                   >
-                    <span {...stylex.props(styles.icon, type.uiMd)}>
+                    <span
+                      {...stylex.props(vocab.firstLine, styles.icon, type.uiMd)}
+                    >
                       <Icon glyph={option.icon} />
                     </span>
                     <span {...stylex.props(styles.text)}>

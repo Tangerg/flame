@@ -188,6 +188,8 @@ const usedVariables = (text) =>
     /var\(\s*(--[a-z][\w-]*)|["'`](--[a-z][\w-]*)["'`]|(?:^|[\s;{])(--[a-z][\w-]*)\s*:/gm,
   );
 
+const mentionedVariables = (text) => names(text, /(?<![\w-])(--[a-z][\w-]*)/g);
+
 const markLevels = new Map();
 for (const [file, text] of uiTexts) {
   for (const mark of givenMarks(text)) {
@@ -224,6 +226,21 @@ const family = (file) => relative(root, file).replace(/[-.][^/]*$/, "");
 const variableFamilies = new Map();
 
 const crossings = [];
+for (const [file, text] of texts) {
+  if (uiLevels[uiLevel(file)] === "basic") continue;
+  if (file === import.meta.filename) continue;
+  const primitive = [
+    ...[...mentionedVariables(text)].filter((name) =>
+      primitiveVariable.test(name),
+    ),
+    ...(text.match(primitiveState) ?? []),
+  ];
+  for (const name of primitive) {
+    crossings.push(
+      `${relative(root, file)}: ${name} is for the basic level of @flame/ui`,
+    );
+  }
+}
 for (const [file, text] of uiTexts) {
   for (const mark of soughtMarks(text)) {
     if (!(markLevels.get(mark) <= uiLevel(file))) {
@@ -235,18 +252,8 @@ for (const [file, text] of uiTexts) {
       crossings.push(`${relative(root, file)}: nothing here sets ${variable}`);
     }
   }
-  const mentioned = names(text, /(?<![\w-])(--[a-z][\w-]*)/g);
-  if (uiLevels[uiLevel(file)] !== "basic") {
-    const primitive = [
-      ...[...mentioned].filter((variable) => primitiveVariable.test(variable)),
-      ...(text.match(primitiveState) ?? []),
-    ];
-    for (const name of primitive) {
-      crossings.push(`${relative(root, file)}: ${name} is for the basic level`);
-    }
-  }
   if (file.endsWith(".stylex.ts")) continue;
-  for (const variable of mentioned) {
+  for (const variable of mentionedVariables(text)) {
     if (sharedVariables.has(variable) || foreignVariable(variable)) continue;
     const families = variableFamilies.get(variable) ?? new Set();
     variableFamilies.set(variable, families.add(family(file)));

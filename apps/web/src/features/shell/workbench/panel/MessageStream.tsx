@@ -13,13 +13,11 @@ import type { TranscriptRow } from "@/features/agent/public/conversation";
 import { useComposer } from "@/features/composer/public/composer";
 import { useCallback, useMemo, useState } from "react";
 import { useCurrentRootMaterial } from "@/features/agent/public/run";
-import { color, motion, space } from "@flame/ui/tokens.stylex";
-import { handoffFocus, ButtonPrimitive, Link, Spinner, useReadingState } from "@flame/ui";
+import { space } from "@flame/ui/tokens.stylex";
+import { handoffFocus, ButtonPrimitive, Link, Spinner, useReadingState, vocab } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
 import { useHistoryLoading } from "./historyLoading";
 import { useReadingPlace } from "./readingPlaces";
-
-const appear = stylex.keyframes({ from: { opacity: 0 } });
 
 const ms = stylex.create({
   start: { paddingBlockStart: space.s4 },
@@ -36,15 +34,7 @@ const ms = stylex.create({
     blockSize: space.s6,
     paddingBlockStart: space.s6,
   },
-  // Most of it is there before the reader could see this.
-  loading: {
-    display: "flex",
-    color: color.muted,
-    animationName: appear,
-    animationDuration: motion.med,
-    animationDelay: "400ms",
-    animationFillMode: "backwards",
-  },
+  loading: { display: "flex" },
 });
 
 interface Props {
@@ -97,7 +87,7 @@ export function MessageStream({ rows, ctx, sessionId, historyId, hasEarlier }: P
             )}
           >
             {hasEarlier && status === "loading" && (
-              <span {...stylex.props(ms.loading)}>
+              <span {...stylex.props(ms.loading, vocab.muted, vocab.appearLate)}>
                 <Spinner aria-label={t("common.loading")} />
               </span>
             )}

@@ -159,14 +159,14 @@
     --fill-hover: color-mix(in oklab, var(--foreground) 7%, transparent);
     --fill-read-only: var(--fill);
 
-    --wash-hover: var(--surface-tertiary);
+    /* What lies under the pointer in a list. It shades whatever plane the list stands on. */
+    --wash-hover: color-mix(in srgb, var(--default) 50%, transparent);
     --wash-selected: color-mix(in srgb, var(--accent) 10%, var(--color-canvas));
     --wash-selected-hover: color-mix(
       in srgb,
       var(--accent) 15%,
       var(--color-canvas)
     );
-    --wash-nav-hover: color-mix(in srgb, var(--wash-hover) 50%, transparent);
     --wash-nav-current: var(--default);
     --wash-nav-current-hover: var(--default);
 

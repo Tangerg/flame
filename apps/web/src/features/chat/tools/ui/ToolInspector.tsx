@@ -11,15 +11,14 @@ import { type ToolCall } from "@/features/agent/public/sessionView";
 import { useToolSource } from "@/features/plugins/public/tools";
 import { CodeArtifact, useContentVisible } from "@/ui/index";
 import { originalFileProposal } from "./FileProposal";
-import { ButtonPrimitive, Disclosure, vocab, isConcealed } from "@flame/ui";
-import { Icon } from "@/ui/icons/index";
-import { chevron } from "@/ui/atoms/chevron";
+import { Disclosure, vocab, isConcealed } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
 import {
   toolInspectorModel,
   type ToolInspectorBody,
 } from "@/features/chat/tools/application/toolInspectorModel";
-import { color, motion, radius, space, type as typeStep, weight } from "@flame/ui/tokens.stylex";
+import { radius, space, type as typeStep } from "@flame/ui/tokens.stylex";
+
 const ti = stylex.create({
   body: {
     display: "flex",
@@ -30,20 +29,6 @@ const ti = stylex.create({
   },
   result: { minWidth: 0, borderRadius: radius.lg },
   empty: { margin: 0 },
-  trigger: {
-    display: "inline-flex",
-    alignItems: "center",
-    gap: space.s1,
-    borderRadius: radius.sm,
-    paddingBlock: space.s0_5,
-    fontWeight: weight.regular,
-    color: { default: color.muted, ":hover": color.foreground },
-    transitionProperty: "color",
-    transitionDuration: motion.color,
-    transitionTimingFunction: motion.easeState,
-  },
-  indicator: { display: "flex", color: color.foregroundFaint },
-  section: { paddingBlockStart: space.s1 },
   notice: {
     display: "inline-flex",
     flexWrap: "wrap",
@@ -53,39 +38,6 @@ const ti = stylex.create({
   },
   reason: { margin: 0, whiteSpace: "pre-wrap", overflowWrap: "anywhere" },
 });
-
-export function InspectorSection({
-  label,
-  collapsedLabel,
-  defaultOpen = false,
-  children,
-}: {
-  label: ReactNode;
-  collapsedLabel?: ReactNode;
-  defaultOpen?: boolean;
-  children: ReactNode;
-}) {
-  const [open, setOpen] = useState(defaultOpen);
-  return (
-    <Disclosure open={open} onOpenChange={setOpen}>
-      <Disclosure.Heading>
-        <Disclosure.Trigger
-          render={<ButtonPrimitive />}
-          type="button"
-          className={stylex.props(ti.trigger, typeStep.uiSm).className}
-        >
-          {open ? label : (collapsedLabel ?? label)}
-          <span {...stylex.props(chevron.base, ti.indicator, !open && chevron.shut)}>
-            <Icon name="chevron-down" size="xs" />
-          </span>
-        </Disclosure.Trigger>
-      </Disclosure.Heading>
-      <Disclosure.Content>
-        <div {...stylex.props(ti.section)}>{children}</div>
-      </Disclosure.Content>
-    </Disclosure>
-  );
-}
 
 function ToolSource({
   body,
@@ -125,8 +77,8 @@ function UnconfirmedTool({ tool, children }: { tool: ToolCall; children: ReactNo
   );
   if (!tool.reason && !children) return summary;
   return (
-    <InspectorSection
-      label={
+    <Disclosure
+      summary={
         <>
           {summary}
           {details}
@@ -141,7 +93,7 @@ function UnconfirmedTool({ tool, children }: { tool: ToolCall; children: ReactNo
         )}
         {children}
       </div>
-    </InspectorSection>
+    </Disclosure>
   );
 }
 
@@ -233,9 +185,7 @@ export function ToolInspector({
     (edited || builtinToolName(tool) === undefined || tool.status !== "ok") &&
     model.args.text !== "";
   const original =
-    tool.editedArgs &&
-    preview &&
-    originalFileProposal(builtinToolName(tool), tool.args, t);
+    tool.editedArgs && preview && originalFileProposal(builtinToolName(tool), tool.args, t);
   const argumentsLabel = t(
     original
       ? "approval.args.original"
@@ -256,14 +206,14 @@ export function ToolInspector({
   const approvedLabel = t("toolInspector.approvedArguments");
   const approved = tool.editedArgs &&
     (!preview || toolFileChanges(tool).some((file) => !file.patch)) && (
-      <InspectorSection label={approvedLabel}>
+      <Disclosure summary={approvedLabel}>
         <ToolSource
           body={{ text: prettyJSON(tool.editedArgs), isJson: true }}
           running={false}
           label={approvedLabel}
           copyable
         />
-      </InspectorSection>
+      </Disclosure>
     );
   const result = (
     <>
@@ -296,18 +246,18 @@ export function ToolInspector({
   return (
     <div {...stylex.props(ti.body, typeStep.uiMd)}>
       {collapseResult && resultPanel ? (
-        <InspectorSection label={resultLabel}>{resultPanel}</InspectorSection>
+        <Disclosure summary={resultLabel}>{resultPanel}</Disclosure>
       ) : (
         resultPanel
       )}
       {approved}
       {args && (
-        <InspectorSection
-          label={argumentsLabel}
+        <Disclosure
+          summary={argumentsLabel}
           defaultOpen={!edited && !hasResult && !tool.readWithoutLines && children === undefined}
         >
           {args}
-        </InspectorSection>
+        </Disclosure>
       )}
     </div>
   );

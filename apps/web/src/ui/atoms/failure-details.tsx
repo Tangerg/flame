@@ -7,7 +7,7 @@ export function FailureDetails({ diagnostics }: { diagnostics: string }) {
   return (
     <Disclosure
       summary={label}
-      actions={
+      controls={
         <CopyButton
           showLabel
           material={diagnostics}

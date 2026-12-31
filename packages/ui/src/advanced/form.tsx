@@ -1,6 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
 import {
-  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -10,18 +9,17 @@ import {
 } from "react";
 import { clsx } from "clsx";
 import { CARD_SURFACE } from "../control-surface";
-import { controlStyles } from "../control.styles";
 import { Field } from "../basic/field";
 import {
-  FORM_FIELD,
-  refusedControl,
-  submitFromAnywhere,
-} from "../basic/form-attempt";
+  FieldFeedback,
+  useGroupMessages,
+  type FieldMessages,
+} from "./field-messages";
+import { refusedControl, submitFromAnywhere } from "../basic/form-attempt";
 import { Metadata } from "../basic/metadata";
 import { useSharedRef } from "../shared-ref";
 import { SurfaceContext } from "../surface-context";
 import { Slider } from "../basic/slider";
-import { Switch, type SwitchProps } from "../basic/switch";
 import { Input } from "../basic/text-field";
 import type { useRangeField } from "./use-range-field";
 import { color, layout, space, type, weight } from "../tokens.stylex";
@@ -110,9 +108,6 @@ const styles = stylex.create({
     fontVariantNumeric: "tabular-nums",
   },
   rangeEnd: { color: color.muted, maxWidth: "25%", flexShrink: 0 },
-  // Starts under the label, not under the control's own padding.
-  fieldMessage: { margin: 0 },
-  fieldError: { color: color.dangerSoftForeground },
   form: {
     display: "grid",
     gridTemplateColumns: "minmax(0,1fr)",
@@ -159,55 +154,6 @@ const styles = stylex.create({
   compactRow: {
     gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,8rem),1fr))",
   },
-  setting: {
-    display: "flex",
-    flexWrap: "wrap",
-    alignItems: "start",
-    columnGap: layout.fieldGap,
-    rowGap: layout.labelGap,
-    minWidth: 0,
-  },
-  switchSetting: {
-    display: "grid",
-    gridTemplateColumns: "minmax(0,14rem) minmax(min-content,1fr)",
-  },
-  switchMessage: { gridColumn: "1 / -1" },
-  // All but the last of what is left goes to the control, so the controls of a
-  // list share an edge. Where both do not fit, the name takes a line of its own.
-  settingCopy: { flex: "1 1 14rem", minWidth: 0, overflowWrap: "anywhere" },
-  settingControl: { flex: "999 1 16rem", minWidth: 0 },
-  // Name and control share a line however tall the control is.
-  settingName: {
-    display: "flex",
-    alignItems: "center",
-    minHeight: "var(--control-height-md)",
-  },
-  settingLabel: { color: color.foreground, fontWeight: weight.medium },
-  // A control that fills its line stays near its name. One that needs more for
-  // what it shows, such as a row of segments, takes it.
-  settingLine: {
-    display: "grid",
-    gridTemplateColumns: "minmax(min(100%,20rem),max-content)",
-    alignContent: "center",
-    minHeight: "var(--control-height-md)",
-  },
-  settingWithAction: {
-    gridTemplateColumns: "minmax(0,20rem) max-content",
-    alignItems: "center",
-    columnGap: layout.controlGap,
-    justifyContent: "start",
-  },
-  settingControls: {
-    display: "flex",
-    flexWrap: "wrap",
-    alignItems: "center",
-    gap: layout.controlGap,
-    minHeight: "var(--control-height-md)",
-    minWidth: 0,
-    maxWidth: "20rem",
-  },
-  // Each control stands closer to its own name than to the next one.
-  settingControlGroup: { columnGap: space.s6 },
   formSection: { margin: 0, padding: 0, borderWidth: 0, minWidth: 0 },
   legend: {
     padding: 0,
@@ -365,29 +311,6 @@ export function RecordForm({
   );
 }
 
-interface FieldMessages {
-  /** What the control expects. */
-  hint?: ReactNode;
-  /** What to correct. It takes the hint's line. */
-  error?: ReactNode;
-  errorRef?: Ref<HTMLDivElement>;
-}
-
-const hintProps = () => ({
-  "data-slot": "description",
-  ...stylex.props(controlStyles.description, styles.fieldMessage),
-});
-
-const errorProps = () => ({
-  "data-slot": "field-error",
-  role: "alert",
-  ...stylex.props(
-    controlStyles.description,
-    styles.fieldMessage,
-    styles.fieldError,
-  ),
-});
-
 type FormFieldProps = FieldMessages & { children: ReactNode } & (
     | {
         label: string;
@@ -457,145 +380,6 @@ function FieldBody({
     <div {...stylex.props(styles.fieldBody, withAction && styles.withAction)}>
       {children}
       <FieldFeedback hint={hint} error={error} errorRef={errorRef} />
-    </div>
-  );
-}
-
-function FieldFeedback({ hint, error, errorRef }: FieldMessages) {
-  return error ? (
-    <Field.Error ref={errorRef} {...errorProps()}>
-      {error}
-    </Field.Error>
-  ) : hint ? (
-    <Field.Description {...hintProps()}>{hint}</Field.Description>
-  ) : null;
-}
-
-export interface SettingFieldProps extends FieldMessages {
-  label: string;
-  /** What the setting is for. */
-  description?: ReactNode;
-  action?: ReactNode;
-  children: ReactNode;
-}
-
-function SettingLabel({
-  label,
-  description,
-}: Pick<SettingFieldProps, "label" | "description">) {
-  return (
-    <div {...stylex.props(styles.settingCopy)}>
-      <div {...stylex.props(styles.settingName)}>
-        <Field.Label {...stylex.props(styles.settingLabel, type.uiMd)}>
-          {label}
-        </Field.Label>
-      </div>
-      {description && (
-        <Field.Description render={<Metadata />}>
-          {description}
-        </Field.Description>
-      )}
-    </div>
-  );
-}
-
-export type SettingSwitchProps = Omit<SettingFieldProps, "children"> &
-  Pick<SwitchProps, "ref" | "disabled"> & {
-    checked: boolean;
-    onCheckedChange: NonNullable<SwitchProps["onCheckedChange"]>;
-  };
-
-export function SettingSwitch({
-  label,
-  description,
-  error,
-  hint,
-  errorRef,
-  action,
-  ...control
-}: SettingSwitchProps) {
-  return (
-    <Field
-      invalid={Boolean(error)}
-      {...stylex.props(styles.setting, styles.switchSetting)}
-    >
-      <SettingLabel label={label} description={description} />
-      <div {...stylex.props(styles.settingControls)}>
-        <Switch {...control} />
-        {action}
-      </div>
-      {(error || hint) && (
-        <div {...stylex.props(styles.switchMessage)}>
-          <FieldFeedback hint={hint} error={error} errorRef={errorRef} />
-        </div>
-      )}
-    </Field>
-  );
-}
-
-/** A `FormField` in a list of settings: each applies at once, beside its name. */
-export function SettingField({
-  label,
-  description,
-  hint,
-  error,
-  errorRef,
-  action,
-  children,
-}: SettingFieldProps) {
-  return (
-    <Field invalid={Boolean(error)} {...stylex.props(styles.setting)}>
-      <SettingLabel label={label} description={description} />
-      <div {...stylex.props(styles.settingControl)}>
-        <FieldBody hint={hint} error={error} errorRef={errorRef}>
-          <div
-            {...stylex.props(
-              styles.settingLine,
-              !!action && styles.settingWithAction,
-            )}
-          >
-            {children}
-            {action}
-          </div>
-        </FieldBody>
-      </div>
-    </Field>
-  );
-}
-
-/** A `FormGroup` in a list of settings: several controls beside one name. */
-export function SettingGroup({
-  label,
-  description,
-  hint,
-  error,
-  errorRef,
-  children,
-}: Omit<SettingFieldProps, "action">) {
-  const group = useGroupMessages({ error, hint, errorRef }, description);
-  return (
-    <div {...group.root} {...stylex.props(styles.setting)}>
-      <div {...stylex.props(styles.settingCopy)}>
-        <div {...stylex.props(styles.settingName)}>
-          <span
-            {...group.label}
-            {...stylex.props(styles.settingLabel, type.uiMd)}
-          >
-            {label}
-          </span>
-        </div>
-        {description && (
-          <Metadata id={group.descriptionId}>{description}</Metadata>
-        )}
-      </div>
-      <div {...stylex.props(styles.settingControl, styles.fieldBody)}>
-        <div
-          {...stylex.props(styles.settingControls, styles.settingControlGroup)}
-        >
-          {children}
-        </div>
-        {group.message}
-      </div>
     </div>
   );
 }
@@ -686,37 +470,4 @@ export function RangeField({
       {group.message}
     </div>
   );
-}
-
-function useGroupMessages(
-  { error, hint, errorRef }: FieldMessages,
-  description?: ReactNode,
-) {
-  const message = error || hint;
-  const invalid = Boolean(error);
-  const labelId = useId();
-  const messageId = useId();
-  const descriptionId = description ? `${labelId}-description` : undefined;
-  return {
-    descriptionId,
-    root: {
-      role: "group",
-      "aria-labelledby": labelId,
-      "aria-describedby":
-        [descriptionId, message && messageId].filter(Boolean).join(" ") ||
-        undefined,
-      ...FORM_FIELD,
-      "data-invalid": invalid ? "" : undefined,
-    },
-    label: { id: labelId },
-    message: message && (
-      <div
-        ref={invalid ? errorRef : undefined}
-        id={messageId}
-        {...(invalid ? errorProps() : hintProps())}
-      >
-        {message}
-      </div>
-    ),
-  } as const;
 }
