@@ -9,7 +9,10 @@ import (
 	"github.com/Tangerg/flame/sdk/go/pagination"
 )
 
-var errWorkspaceUnavailable = errkind.New("schedules: workspace is unavailable")
+var (
+	errWorkspaceUnavailable = errkind.New("schedules: workspace is unavailable")
+	errWithdrawalPending    = errkind.New("schedules: wait for the previous pause to be confirmed before changing this schedule")
+)
 
 func classify(err error) (string, bool) {
 	switch {
@@ -23,6 +26,8 @@ func classify(err error) (string, bool) {
 		return "invalid_id", true
 	case errors.Is(err, schedule.ErrInvalidProject):
 		return "invalid_project", true
+	case errors.Is(err, errWithdrawalPending):
+		return "withdrawal_pending", true
 	case errors.Is(err, schedule.ErrRevisionConflict):
 		return "revision", true
 	case errors.Is(err, pagination.ErrInvalidCursor):

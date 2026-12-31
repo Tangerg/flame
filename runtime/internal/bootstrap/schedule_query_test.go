@@ -23,7 +23,7 @@ func awaitRecoveredScheduleRun(r *poMCPRuntime, installed *installedFixture, run
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
 	topic := protocol.Topic{Name: protocol.TopicContribution, Source: new(installed.source("schedules-provider"))}
-	page := awaitRuntimeState(t, ctx, r.api, topic, "recovered manual schedule", func(context.Context) (*testsupport.SchedulesListV2Output, error) {
+	page := awaitRuntimeState(t, ctx, r.api, topic, "recovered schedule", func(context.Context) (*testsupport.SchedulesListV2Output, error) {
 		return readSchedulePage(r), nil
 	}, func(page *testsupport.SchedulesListV2Output) bool {
 		return len(page.Rows) == 1 && page.Rows[0].LatestRun != nil

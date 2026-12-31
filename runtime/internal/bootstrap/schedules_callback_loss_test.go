@@ -1,6 +1,7 @@
 package bootstrap
 
 import (
+	"cmp"
 	"context"
 	json "encoding/json/v2"
 	"errors"
@@ -9,6 +10,7 @@ import (
 	"reflect"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
@@ -186,4 +188,119 @@ func TestSchedulesReconcilesLostCoreOpeningBeforePrivateAcknowledgement(t *testi
 	}
 	read.ProjectID = r.must("projects.create", protocol.CreateProjectRequest{Name: "Other"}, fixtureCommandKey("other")).(*protocol.Project).ID
 	r.mustFail(delivery.ProjectsGetBackground, read, "", protocol.ErrCursorInvalid)
+}
+
+func activateDueSchedule(r *poMCPRuntime, cfg assemblyConfig) (*installedFixture, *testsupport.SchedulesCreateV2Output) {
+	t := r.t
+	t.Helper()
+	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "schedules"))
+	r.awaitTool(installed.ID, "schedules_list")
+	saved := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{
+		Locator: &testsupport.SchedulesCreateV2InputLocator{Kind: "default"},
+		Enabled: true, Title: "Daily review", Instructions: "Review the workspace.", Cron: "0 9 * * *", TimeZone: "UTC",
+	}), fixtureCommandKey("save-schedule"))
+	r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, false), fixtureCommandKey("stop-before-due"))
+	db := openScheduleDatabase(t, cfg, installed.ID)
+	makeScheduleDue(t, db, saved.Id, time.Now().UTC().Truncate(time.Minute).Add(-time.Minute))
+	r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, true), fixtureCommandKey("start-due"))
+	r.awaitTool(installed.ID, "schedules_list")
+	return installed, saved
+}
+
+func TestPausingAScheduleKeepsAnOpeningWhoseReplyWasLost(t *testing.T) {
+	cfg := testRuntimeConfig(t)
+	// The backend can learn the outcome only after its next activation.
+	fault := newLostOpeningFault()
+	r := poMCPOpenWithHostFault(t, cfg, fault.wrap)
+	installed, saved := activateDueSchedule(r, cfg)
+	var started protocol.Started
+	select {
+	case started = <-fault.opening:
+	case <-time.After(10 * time.Second):
+		t.Fatal("due occurrence did not reach Runtime")
+	}
+	key := fixtureCommandKey("pause-after-opening")
+	pause := scheduleUpdateRequest(r, testsupport.SchedulesUpdateV2Input{
+		Id: saved.Id, ExpectedRevision: saved.Revision, Enabled: new(false),
+	})
+	r.mustFail(delivery.PluginsCall, pause, key, protocol.ErrDispatchUnconfirmed)
+	lookup := func() *protocol.CommandLookup {
+		return r.must(delivery.CommandsGet, protocol.GetCommandRequest{Key: key}, "").(*protocol.CommandLookup)
+	}
+	if found := lookup(); found.Outcome != protocol.DecisionUnconfirmed || found.Decision != nil {
+		t.Fatalf("unresolved pause returned a receipt: %+v", found)
+	}
+	waitForProtocolRunTerminal(t, t.Context(), r.api, started.RunID)
+	r = reopenPluginRuntime(t, r, &cfg)
+	awaitRecoveredScheduleRun(r, installed, started.RunID)
+	if found := lookup(); found.Outcome != protocol.DecisionDone || found.Decision == nil {
+		t.Fatalf("pause did not settle with the recovered Run: %+v", found)
+	}
+	if page := readSchedulePage(r); len(page.Rows) != 1 || page.Rows[0].NextRunAt != nil || page.Rows[0].Revision == saved.Revision {
+		t.Fatalf("recovered pause did not change the schedule: %+v", page)
+	}
+}
+
+func TestDeletingAScheduleStopsAnOpeningStillOnItsWay(t *testing.T) {
+	testScheduleWithdrawal(t, false)
+}
+
+func TestDeletionCannotOvertakeAnUnconfirmedPause(t *testing.T) {
+	testScheduleWithdrawal(t, true)
+}
+
+func testScheduleWithdrawal(t *testing.T, offline bool) {
+	t.Helper()
+	cfg := testRuntimeConfig(t)
+	sent, release, answered := make(chan struct{}), make(chan struct{}), make(chan struct{})
+	r := poMCPOpenWithHostFault(t, cfg, func(next hostEndpoint) hostEndpoint {
+		return hostEndpointFunc(func(ctx context.Context, invocation frame.Invocation, emit frame.Send[framevalue.JSON]) (framevalue.JSON, error) {
+			switch delivery.Name(invocation.Member()) {
+			case delivery.CommandsRetire:
+				if offline {
+					return framevalue.JSON{}, io.ErrClosedPipe
+				}
+			case delivery.RunsStart:
+				close(sent)
+				defer close(answered)
+				select {
+				case <-release:
+				case <-ctx.Done():
+					return framevalue.JSON{}, ctx.Err()
+				}
+			}
+			return next.InvokeFrame(ctx, invocation, emit)
+		})
+	})
+	installed, saved := activateDueSchedule(r, cfg)
+	waitForSignal(t, sent, "dispatch of the scheduled opening")
+	if offline {
+		pause := scheduleUpdateRequest(r, testsupport.SchedulesUpdateV2Input{
+			Id: saved.Id, ExpectedRevision: saved.Revision, Enabled: new(false),
+		})
+		r.mustFail(delivery.PluginsCall, pause, fixtureCommandKey("pause-offline"), protocol.ErrDispatchUnconfirmed)
+		paused := readSchedulePage(r).Rows[0]
+		refusal := r.pluginRefusal(scheduleDeleteRequest(r, paused.Id, paused.Revision), fixtureCommandKey("delete-while-offline"))
+		if refusal.Code != "withdrawal_pending" {
+			t.Fatalf("second command overtook the pending pause: %+v", refusal)
+		}
+	} else {
+		r.mustPluginCall(scheduleDeleteRequest(r, saved.Id, saved.Revision), fixtureCommandKey("delete-before-opening"))
+	}
+	close(release)
+	waitForSignal(t, answered, "delayed opening to reach Runtime")
+	page := r.must(delivery.SessionsList, protocol.ListSessionsRequest{}, "").(*protocol.Page[protocol.SessionCard])
+	if offline {
+		if len(page.Data) != 1 {
+			t.Fatalf("held opening never reached Runtime: %+v", page.Data)
+		}
+		card := page.Data[0]
+		awaitRecoveredScheduleRun(r, installed, cmp.Or(card.ActiveRootID, card.LastRootID()))
+		settled := r.must(delivery.CommandsGet, protocol.GetCommandRequest{Key: fixtureCommandKey("pause-offline")}, "").(*protocol.CommandLookup)
+		if settled.Outcome != protocol.DecisionDone {
+			t.Fatalf("confirmed opening did not settle the pause: %+v", settled)
+		}
+	} else if len(page.Data) != 0 {
+		t.Fatalf("the withdrawn opening still created a Session: %+v", page.Data)
+	}
 }

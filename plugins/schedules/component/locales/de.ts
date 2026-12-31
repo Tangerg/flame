@@ -95,6 +95,8 @@ export const de: Record<string, string> = {
     "Dieses Modell oder diese Denkintensität ist nicht verfügbar. Wähle neu.",
   "refused.changed":
     "Dieser Zeitplan wurde inzwischen geändert. Prüfe die neueste Version und versuche es erneut.",
+  "refused.pausing":
+    "Warte, bis die Pause bestätigt ist, bevor du diesen Zeitplan änderst oder löschst.",
   "refused.gone": "Dieser Zeitplan existiert nicht mehr.",
   "said.saved": "Zeitplan gespeichert.",
   "said.deleted": "Zeitplan gelöscht.",

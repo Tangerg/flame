@@ -64,23 +64,31 @@ func (s *ScheduleStore) change(ctx context.Context, id, statement string, args .
 	})
 }
 
-func (s *ScheduleStore) Get(ctx context.Context, id string) (schedule.Schedule, error) {
+// Get reads the definition and whether its last change is still waiting
+// for Runtime. A manual run does not have to wait for an automatic one.
+func (s *ScheduleStore) Get(ctx context.Context, id string) (schedule.Schedule, bool, error) {
 	if err := schedule.ValidateID(id); err != nil {
-		return schedule.Schedule{}, err
+		return schedule.Schedule{}, false, err
 	}
-	var result schedule.Schedule
+	const query = `SELECT ` + scheduleColumns + `, EXISTS (
+		SELECT 1 FROM firings WHERE schedule_id = schedules.id AND ` + waitingOccurrence + ` AND withdrawn_by IS NOT NULL
+	) FROM schedules WHERE id = ?`
+	var scheduled schedule.Schedule
+	var withdrawing bool
 	err := s.db.Read(ctx, func(reader framesqlite.Reader) error {
 		var err error
-		result, err = scanSchedule(reader.QueryRowContext(ctx, `SELECT `+scheduleColumns+` FROM schedules WHERE id = ?`, id).Scan)
+		scheduled, err = scanSchedule(func(columns ...any) error {
+			return reader.QueryRowContext(ctx, query, id).Scan(append(columns, &withdrawing)...)
+		})
 		return err
 	})
 	if errors.Is(err, sql.ErrNoRows) {
-		return schedule.Schedule{}, schedule.ErrNotFound
+		return schedule.Schedule{}, false, schedule.ErrNotFound
 	}
 	if err != nil {
-		return schedule.Schedule{}, fmt.Errorf("sqlite: read schedule %q: %w", id, err)
+		return schedule.Schedule{}, false, fmt.Errorf("sqlite: read schedule %q: %w", id, err)
 	}
-	return result, nil
+	return scheduled, withdrawing, nil
 }
 
 // Due lists the schedules whose occurrence can be captured now.

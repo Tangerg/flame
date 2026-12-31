@@ -33,8 +33,8 @@ func Schema() []string {
 		)`, exactint.First().Value(), exactint.Maximum),
 		`CREATE INDEX IF NOT EXISTS schedules_project_catalog ON schedules(project_id)`,
 		`CREATE INDEX IF NOT EXISTS schedules_due ON schedules(` + dueOrder + `) WHERE next_run_at IS NOT NULL`,
-		// The end replaces the capture, so a firing cannot end twice. No firing
-		// is captured before the database belongs to a Runtime store.
+		// Withdrawing an automatic occurrence drops the right to start it.
+		// The row stays until Runtime rules out or confirms a prior start.
 		`CREATE TABLE IF NOT EXISTS firings (
 			seq INTEGER PRIMARY KEY,
 			version TEXT NOT NULL UNIQUE,
@@ -43,17 +43,19 @@ func Schema() []string {
 			due_at INTEGER CHECK(due_at IS NULL OR version = schedule_id || ':' || due_at),
 			fired_at INTEGER NOT NULL CHECK(due_at IS NULL OR fired_at >= due_at),
 			` + firingCapture.Definition() + `,
+			withdrawn_by TEXT REFERENCES commands(id) CHECK(withdrawn_by IS NULL OR due_at IS NOT NULL),
 			session_id TEXT UNIQUE,
 			run_id TEXT UNIQUE,
 			` + firingRefusal.Definition() + `,
 			CHECK((session_id IS NULL) = (run_id IS NULL)),
-			CHECK((capture IS NOT NULL) + (run_id IS NOT NULL) + (refusal IS NOT NULL) = 1)
+			CHECK((capture IS NOT NULL) + (withdrawn_by IS NOT NULL) + (run_id IS NOT NULL) + (refusal IS NOT NULL) = 1)
 		)`,
-		`CREATE INDEX IF NOT EXISTS firings_pending ON firings(seq) WHERE capture IS NOT NULL`,
+		`CREATE UNIQUE INDEX IF NOT EXISTS firings_withdrawn_by ON firings(withdrawn_by) WHERE withdrawn_by IS NOT NULL`,
+		`CREATE INDEX IF NOT EXISTS firings_pending ON firings(seq) WHERE ` + unsettled,
 		// An occurrence that has to wait holds back the next one, instead of
 		// piling up with every tick.
 		`CREATE UNIQUE INDEX IF NOT EXISTS firings_waiting_occurrence ON firings(schedule_id) WHERE ` + waitingOccurrence,
-		`CREATE INDEX IF NOT EXISTS firings_ended ON firings(schedule_id) WHERE capture IS NULL`,
+		`CREATE INDEX IF NOT EXISTS firings_ended ON firings(schedule_id) WHERE ` + ended,
 		`CREATE INDEX IF NOT EXISTS firings_started ON firings(schedule_id) WHERE run_id IS NOT NULL`,
 	}
 }

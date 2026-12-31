@@ -95,6 +95,8 @@ export const en: Record<string, string> = {
     "This model or reasoning effort isn’t available. Choose another one.",
   "refused.changed":
     "This schedule changed in the meantime. Check the latest version and try again.",
+  "refused.pausing":
+    "Wait for the pause to be confirmed before editing or deleting this schedule.",
   "refused.gone": "This schedule no longer exists.",
   "said.saved": "Schedule saved.",
   "said.deleted": "Schedule deleted.",

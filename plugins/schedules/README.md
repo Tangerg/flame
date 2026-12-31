@@ -65,8 +65,17 @@ instructions, model selection, workspace and caller, so later edits do not
 change it. Every [attempt](backend/runs.go) to start it has the same key.
 Runtime accepts a Session and Run together, assigns their identities and
 answers a repeated attempt with the Run that it already started. The Run or the
-refusal then replaces the capture, which ends the firing once. The catalog and
-the receipt of the requesting command both read that end.
+refusal replaces the capture. The catalog and the receipt of the requesting
+command both read that end.
+
+Pausing or deleting a schedule replaces the pending automatic capture with
+the command that withdrew it. Runtime retires the original opening key so a
+request still in transit cannot create a Session after confirmation. If
+Runtime already admitted the Run, the plugin records that Run instead. A
+missing reply leaves the command unconfirmed. The worker continues the same
+withdrawal on its next scan or restart. While a pause awaits confirmation,
+further edits and deletion return `withdrawal_pending`. Manual runs keep
+their own keys and are independent of the pause.
 
 A refusal, such as a missing workspace, model or project, ends the firing and
 lets the next occurrence use the current definition. A temporary problem, an

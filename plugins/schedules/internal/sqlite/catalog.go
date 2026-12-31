@@ -25,7 +25,7 @@ const (
 		LEFT JOIN firings AS started ON started.seq = (
 			SELECT max(seq) FROM firings WHERE schedule_id = schedules.id AND run_id IS NOT NULL)
 		LEFT JOIN firings AS refused ON refused.refusal IS NOT NULL AND refused.seq = (
-			SELECT max(seq) FROM firings WHERE schedule_id = schedules.id AND capture IS NULL)`
+			SELECT max(seq) FROM firings WHERE schedule_id = schedules.id AND ` + ended + `)`
 )
 
 func (s *ScheduleStore) Page(ctx context.Context, projectID, cursor string, requested pagination.RequestedLimit) (pagination.Page[schedule.Listing], error) {

@@ -9,7 +9,6 @@ import (
 	"github.com/Tangerg/flame/plugins/schedules/internal/wire"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
-	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/timezone"
 	frame "github.com/Tangerg/frame/sdk/go"
@@ -55,7 +54,7 @@ type createScheduleArgs struct {
 	TimeZone        string            `json:"time_zone,omitempty" jsonschema_description:"IANA time zone, such as Asia/Shanghai. Defaults to this computer's time zone."`
 }
 
-func modelTools(schedules definitions, firings *runs) ([]pluginsdk.Tool, error) {
+func modelTools(schedules *scheduler) ([]pluginsdk.Tool, error) {
 	list, listErr := pluginsdk.NewQueryTool(pluginsdk.ToolConfig{Name: listSchedulesTool, Title: "List schedules", Description: listSchedulesDescription}, schedules.list)
 	create, createErr := pluginsdk.NewCommandTool(pluginsdk.ToolConfig{Name: createScheduleTool, Title: "Create a schedule", Description: createScheduleDescription}, pluginsdk.ToolCommand[createScheduleArgs, schedule.Snapshot]{
 		Method: wire.Create,
@@ -74,9 +73,11 @@ func modelTools(schedules definitions, firings *runs) ([]pluginsdk.Tool, error) 
 	update, updateErr := pluginsdk.NewCommandTool(pluginsdk.ToolConfig{Name: updateScheduleTool, Title: "Update a schedule", Description: updateScheduleDescription}, pluginsdk.ToolCommand[wire.UpdateInput, schedule.Snapshot]{
 		Method: wire.Update, Execute: schedules.update,
 	})
-	remove, removeErr := pluginstorage.CommandTool(schedules.db, pluginsdk.ToolConfig{Name: deleteScheduleTool, Title: "Delete a schedule", Description: deleteScheduleDescription}, wire.Delete, classify, schedules.remove)
+	remove, removeErr := pluginsdk.NewCommandTool(pluginsdk.ToolConfig{Name: deleteScheduleTool, Title: "Delete a schedule", Description: deleteScheduleDescription}, pluginsdk.ToolCommand[wire.DeleteInput, wire.DeleteResult]{
+		Method: wire.Delete, Execute: schedules.remove,
+	})
 	run, runErr := pluginsdk.NewCommandTool(pluginsdk.ToolConfig{Name: runScheduleTool, Title: "Run a schedule now", Description: runScheduleDescription}, pluginsdk.ToolCommand[wire.ItemInput, schedule.RunReference]{
-		Method: wire.RunNow, Execute: firings.request,
+		Method: wire.RunNow, Execute: schedules.request,
 	})
 	return []pluginsdk.Tool{list, create, update, remove, run}, errors.Join(listErr, createErr, updateErr, removeErr, runErr)
 }

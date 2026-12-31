@@ -96,6 +96,8 @@ export const fr: Record<string, string> = {
     "Ce modèle ou cette intensité de raisonnement n’est pas disponible. Choisissez-en un autre.",
   "refused.changed":
     "Cette planification a changé entre-temps. Vérifiez la dernière version et réessayez.",
+  "refused.pausing":
+    "Attendez la confirmation de la pause avant de modifier ou de supprimer cette planification.",
   "refused.gone": "Cette planification n’existe plus.",
   "said.saved": "Planification enregistrée.",
   "said.deleted": "Planification supprimée.",

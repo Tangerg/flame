@@ -28,15 +28,14 @@ func newUnit(data string) (backend.Unit, error) {
 				return backend.Prepared{}, err
 			}
 			store := sqlite.NewScheduleStore(db)
-			schedules := definitions{db: db, store: store, runtime: setup.Runtime}
-			firings := &runs{db: db, store: store, setup: setup, source: setup.Source(contribution, contracts.Capability)}
+			schedules := &scheduler{db: db, store: store, setup: setup, source: setup.Source(contribution, contracts.Capability)}
 
 			list, listErr := contracts.List.ImplementQuery(schedules.list)
 			create, createErr := contracts.Create.ImplementInvocation(schedules.create)
 			update, updateErr := contracts.Update.ImplementInvocation(schedules.update)
-			remove, removeErr := pluginstorage.CommandImplementation(db, contracts.Delete, classify, schedules.remove)
-			run, runErr := contracts.RunNow.ImplementInvocation(firings.request)
-			tools, toolsErr := modelTools(schedules, firings)
+			remove, removeErr := contracts.Delete.ImplementInvocation(schedules.remove)
+			run, runErr := contracts.RunNow.ImplementInvocation(schedules.request)
+			tools, toolsErr := modelTools(schedules)
 			if err := errors.Join(listErr, createErr, updateErr, removeErr, runErr, toolsErr); err != nil {
 				return backend.Prepared{}, err
 			}
@@ -53,10 +52,10 @@ func newUnit(data string) (backend.Unit, error) {
 					if err != nil {
 						return err
 					}
-					if err := firings.connect(calling); err != nil {
+					if err := schedules.connect(calling); err != nil {
 						return err
 					}
-					return setup.Lifetime.Go(setup.Lifetime.Context(), firings.work)
+					return setup.Lifetime.Go(setup.Lifetime.Context(), schedules.work)
 				},
 			}, nil
 		},

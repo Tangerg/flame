@@ -51,6 +51,7 @@ const REVISION_CONFLICT = "revision";
 const REFUSED: Readonly<Record<string, string>> = {
   [REVISION_CONFLICT]: "refused.changed",
   not_found: "refused.gone",
+  withdrawal_pending: "refused.pausing",
 };
 const REFUSED_FIELDS: Readonly<Record<string, keyof Fields>> = {
   instructions: "instructions",
