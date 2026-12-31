@@ -9,7 +9,7 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "flame.rpc.be0b8792c8bd352f43e8783142f7fec98ee20fd6fd4e6f8627be372eb4a53d2b";
+export const PROTOCOL_VERSION = "flame.rpc.df283ff22fd3b222c27daed5574bc94eb4aded268a9bea539e54ac32b2446c7f";
 
 // The maximum length of one opaque pagination cursor on the public wire.
 export const MAXIMUM_PAGINATION_CURSOR_CHARACTERS = 65536;
@@ -1073,6 +1073,11 @@ export interface FileEntry {
   modifiedAt?: string;
   path: string;
   version: string;
+}
+
+export interface FileFocus {
+  before?: number;
+  line: number;
 }
 
 export type FileKind = "file" | "directory" | "symlink";
@@ -2374,16 +2379,7 @@ export interface Range {
   start: string;
 }
 
-export interface ReadFileRequest {
-  byteLimit?: number;
-  firstLine?: number;
-  fromEnd?: boolean;
-  lineCount?: number;
-  mode: ReadMode;
-  path: string;
-  version?: string;
-  workspaceId: string;
-}
+export type ReadFileRequest = { byteLimit?: number; firstLine?: number; focus?: FileFocus; fromEnd?: boolean; lineCount?: number; mode: ReadMode; path: string; version?: string; workspaceId: string } & ({ focus?: never } | { firstLine?: never; lineCount?: never });
 
 export type ReadMode = "text" | "raw";
 

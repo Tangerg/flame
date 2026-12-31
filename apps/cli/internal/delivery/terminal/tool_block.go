@@ -676,7 +676,7 @@ func renderToolSections(p blockPresentation, sections []toolSection, detail tool
 		if detail == inlineToolDetail {
 			value, truncated = truncateToolDetail(value)
 		}
-		if strings.TrimSpace(value) == "" {
+		if section.FirstLine == 0 && strings.TrimSpace(value) == "" {
 			continue
 		}
 		untitled := section.Language == codeLanguageBash

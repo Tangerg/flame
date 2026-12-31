@@ -21,8 +21,7 @@ const (
 	// file without line endings out of the row.
 	excerptLead  = 24
 	excerptBytes = 512
-	// linesBefore are read above a place that is too far down in its file to
-	// read it from the start.
+	// Prefer some context above the selected line in a large file.
 	linesBefore = 200
 )
 

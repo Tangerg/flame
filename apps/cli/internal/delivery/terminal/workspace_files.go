@@ -232,26 +232,26 @@ func (w *workspaceScreens) ReadWorkspaceFile(root, argument string) error {
 func (w *workspaceScreens) readFile(root string, place filePlace, list *dialogFrame) {
 	w.reader.show(&readerQuery{subject: place.path, list: list, read: func(ctx context.Context) (readerDocument, error) {
 		request := workspace.ReadRequest{Workspace: root, Path: place.path, Version: place.version}
-		content, err := w.service.Read(ctx, request)
-		if err == nil && content.More && place.line > content.LastLine() {
-			request.FirstLine = max(place.line-linesBefore, 1)
-			content, err = w.service.Read(ctx, request)
+		if place.line > 0 {
+			request.Focus = &protocol.FileFocus{Line: place.line, Before: linesBefore}
 		}
+		content, err := w.service.Read(ctx, request)
 		if err != nil {
 			return readerDocument{}, err
 		}
-		document := readerDocument{
-			Title: content.Path,
-			start: readingStart{line: max(place.line-content.FirstLine, 0), query: place.query},
+		document := readerDocument{Title: content.Path}
+		var absence string
+		switch {
+		case content.FirstLine == 0:
+			absence = "Line " + format.Thousands(int64(max(place.line, 1))) + " is too long to show here."
+		case content.FirstLine == 1 && content.Text == "" && !content.More:
+			absence = "This file has no text."
 		}
-		if strings.TrimSpace(content.Text) == "" {
-			absence := "This file has no text."
-			if content.More {
-				absence = "Line " + format.Thousands(int64(max(request.FirstLine, 1))) + " is too long to show here."
-			}
+		if absence != "" {
 			document.Sections = []toolSection{{Style: toolSectionParagraph, Text: absence}}
 			return document, nil
 		}
+		document.start = readingStart{line: max(place.line-content.FirstLine, 0), query: place.query}
 		document.Detail = fileWindow(content)
 		document.Sections = []toolSection{{
 			Style: toolSectionCode, Language: path.Base(content.Path), Text: content.Text,
@@ -262,7 +262,7 @@ func (w *workspaceScreens) readFile(root string, place filePlace, list *dialogFr
 }
 
 func fileWindow(content workspace.FileContent) string {
-	last := content.LastLine()
+	last := content.LastLine
 	if content.FirstLine == 1 && !content.More {
 		return countedNoun(last, "line")
 	}

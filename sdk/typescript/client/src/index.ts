@@ -53,6 +53,7 @@ export type {
   ToolResultRuntime,
   WorkspaceRuntime,
   FileComponentRuntime,
+  FileSource,
 } from "./componentRuntime";
 export { HTTP_ENDPOINTS, PROTOCOL_VERSION } from "@flame/runtime-client/wire";
 export type {
@@ -186,6 +187,7 @@ export type {
   Match,
   FilePaths,
   FileRead,
+  FileFocus,
   ListFilePathsRequest,
   ListFilesRequest,
   ReadFileRequest,

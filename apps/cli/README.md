@@ -918,7 +918,8 @@ session. An answer that never left opens again in its form for you to submit.
   case. `Enter` opens the folder, or the file at that line, and `b` goes back to
   the list. If a matched file has changed, search again before opening that
   line. `/read <path>:<line>` opens a file at a line.
-  A long file opens in parts, and its title names the command for the next one.
+  A long file opens in parts with up to 200 lines above the requested line.
+  Its title names the command for the next part.
 - `/tools` lists every tool under the plugin or MCP server that provides it, and
   `/tools <name|source>` reads full descriptions and schemas. Both say why a
   source offers nothing and which command helps. `/tool <name> disable` keeps a

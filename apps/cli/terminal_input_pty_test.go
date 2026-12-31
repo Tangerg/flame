@@ -18,6 +18,32 @@ import (
 	"github.com/Tangerg/oolong/ui/uitest/ptytest"
 )
 
+func TestInteractiveReadOpensTheRequestedLineBeyondTheFirstWindow(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	path := filepath.Join(hosted.workspace, "log.txt")
+	if err := os.WriteFile(path, []byte(strings.Repeat("x", (1<<20)+1)+"\nRIGHT_LINE\nnext"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 111, Rows: 29}, nil)
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	writeTerminalInput(t, session, "/read log.txt:2\r")
+	waitForVisibleTerminalText(t, session, "2│ RIGHT_LINE", "3│ next")
+	quitInteractiveSession(t, session)
+}
+
+func TestInteractiveReadKeepsTheServedLastLine(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	path := filepath.Join(hosted.workspace, "code.txt")
+	if err := os.WriteFile(path, []byte("start\r\n\r\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 111, Rows: 29}, nil)
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	writeTerminalInput(t, session, "/read code.txt:3\r")
+	waitForVisibleTerminalText(t, session, "3 lines", "1│ start", "3│")
+	quitInteractiveSession(t, session)
+}
+
 func TestInteractiveSearchOpensTheRequestedLineOfRenderedText(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 	path := filepath.Join(hosted.workspace, "source.txt")

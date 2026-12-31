@@ -137,8 +137,11 @@ session. Refresh both on `protocol.TopicPolicy`.
   when the page is empty. On `protocol.ErrCursorInvalid`, discard the
   partial result and request the first page again. A `protocol.List[T]`
   is complete.
-- For file reads, continue from the actual served coordinates. For a visual
-  diff keep the manifest, patch, baseline and truncation from the same response.
+- To open a line, pass `Focus: &protocol.FileFocus{Line: n, Before: 200}`
+  with `Mode: protocol.ReadText`. Use `FirstLine` for a fixed start instead.
+  Continue from the actual served coordinates.
+- For a visual diff keep the manifest, patch, baseline and truncation from
+  the same response.
 - Match a Tool by its `ToolID`: `InstallationID` and `Name` for a Tool of a plugin,
   `Server` and `Name` for one of an MCP server. The name that the model calls it
   by can carry a suffix.

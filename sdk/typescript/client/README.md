@@ -67,6 +67,9 @@ acknowledgement, notifications and refusals against the dispatched request.
   continuation. Editing a returned page's `next` cannot redirect iteration.
   Returning `false` from an `autoPagingEach` visitor stops on the current
   page without reserving another request.
+- To open a line with `files.read`, use `mode: "text"` and
+  `focus: { line: n, before: 200 }`. Use `firstLine` for a fixed start
+  instead. Pass the returned `version` to continue on the same file.
 - Use `client.queryJSON(method, params, { signal })` for unary evidence that
   must preserve numeric lexemes, wide integers and absent fields. Read and
   write exact values with `parseJSON` and `stringifyJSON` from `@frame/sdk/json`.

@@ -24,8 +24,9 @@ func registerWorkspaceConditions(s *Shapes) {
 	}})
 
 	s.constraint(ObjectConstraintSpec{GoType: typeOf[protocol.ReadFileRequest](), Rules: []ConditionalRule{
-		{When: whenEquals("mode", string(protocol.ReadRaw)), Forbidden: []string{"firstLine", "lineCount", "byteLimit", "fromEnd"}},
-		{When: []delivery.FieldCondition{{Field: "fromEnd", Operator: delivery.OperatorTrue}}, Forbidden: []string{"firstLine"}},
+		{When: whenEquals("mode", string(protocol.ReadRaw)), Forbidden: []string{"firstLine", "focus", "lineCount", "byteLimit", "fromEnd"}},
+		{When: []delivery.FieldCondition{{Field: "fromEnd", Operator: delivery.OperatorTrue}}, Forbidden: []string{"firstLine", "focus"}},
+		{When: whenPresent("focus"), Forbidden: []string{"firstLine", "lineCount"}},
 	}})
 	s.constraint(ObjectConstraintSpec{GoType: typeOf[protocol.FileRead](), Rules: []ConditionalRule{
 		{RequiredAny: []string{"text", "file"}},
@@ -71,6 +72,9 @@ func registerWorkspaceValues(s *Shapes) {
 	nonEmpty[protocol.FileChange](s, "id", "path")
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.DiffRow](), Constraints: []FieldConstraint{
 		{Field: "leftLine", Kind: ConstraintPositive}, {Field: "rightLine", Kind: ConstraintPositive},
+	}})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.FileFocus](), Constraints: []FieldConstraint{
+		{Field: "line", Kind: ConstraintPositive}, {Field: "before", Kind: ConstraintNonNegative},
 	}})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ReadFileRequest](), Constraints: []FieldConstraint{
 		{Field: "workspaceId", Kind: ConstraintNonEmpty}, {Field: "path", Kind: ConstraintNonEmpty}, {Field: "firstLine", Kind: ConstraintPositive}, {Field: "lineCount", Kind: ConstraintPositive}, {Field: "byteLimit", Kind: ConstraintPositive},

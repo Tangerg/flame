@@ -87,6 +87,42 @@ func TestWorkspaceFileWindowsAndRawSnapshot(t *testing.T) {
 	}
 }
 
+func TestWorkspaceFileWindowKeepsTheRequestedLine(t *testing.T) {
+	root := t.TempDir()
+	const source = "\ufefftoo-long\r\nabcd\r\n猫\r\nz\r\nend"
+	if err := os.WriteFile(filepath.Join(root, "lines.txt"), []byte(source), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r := poMCPOpen(t, testRuntimeConfig(t))
+	req := protocol.ReadFileRequest{
+		WorkspaceID: testWorkspaceID(t, r.api, root), Path: "lines.txt", Mode: protocol.ReadText,
+		Focus: &protocol.FileFocus{Line: 3, Before: 200}, ByteLimit: new(7),
+	}
+	read := func() (*protocol.FileRead, error) {
+		return r.api.query[*protocol.FileRead](t.Context(), "files.read", req)
+	}
+	window, err := read()
+	if err != nil || window.Text == nil || *window.Text != "猫\r\nz" || window.FirstLine != 3 || window.LastLine != 4 ||
+		window.Range != (protocol.Range{Start: "19", End: "25"}) || !window.Truncated || window.SHA256 != fmt.Sprintf("%x", sha256.Sum256([]byte(source))) {
+		t.Fatalf("focus lost to earlier or later lines: %+v %v", window, err)
+	}
+	req.Focus = &protocol.FileFocus{Line: 1}
+	empty, err := read()
+	if err != nil || empty.Text == nil || *empty.Text != "" || empty.FirstLine != 0 || empty.LastLine != 0 || !empty.Truncated || empty.Range != (protocol.Range{Start: "3", End: "3"}) {
+		t.Fatalf("oversized focus: %+v %v", empty, err)
+	}
+	req.Focus.Line = 5
+	req.ByteLimit = nil
+	whole, err := read()
+	if err != nil || whole.Text == nil || *whole.Text != strings.TrimPrefix(source, "\ufeff") || whole.FirstLine != 1 || whole.LastLine != 5 || whole.Truncated {
+		t.Fatalf("small file: %+v %v", whole, err)
+	}
+	req.Focus.Line = 6
+	if _, err := read(); !errors.Is(err, protocol.ErrInvalidParams) {
+		t.Fatalf("missing line: %v", err)
+	}
+}
+
 func TestWorkspaceFileVersionsFollowTheSelectedDirectory(t *testing.T) {
 	root := t.TempDir()
 	if err := os.Mkdir(filepath.Join(root, "docs"), 0700); err != nil {

@@ -848,6 +848,15 @@ inspected path even if it was deleted. A regular file's opaque `version` binds
 its resolved path and filesystem metadata. A read also returns `sha256` for
 the entire source, including when it serves only a range.
 
+`files.read` in text mode serves whole lines. Use `firstLine` for a fixed
+start or `fromEnd` for a tail, optionally with `lineCount`. To open a
+particular line, use `focus: { line, before }` instead. Lines start at one.
+If the source fits the byte limit, the entire file is served. Otherwise
+Runtime keeps up to `before` preceding lines (default zero), the requested
+line and as many following lines as fit. A missing line is invalid.
+If the requested line alone exceeds the limit the window is truncated,
+with empty text and no line numbers. The default is 1 MiB, capped at 8 MiB.
+
 `workspaces.resolve` accepts a `locator` with kind `default`, `hostPath` for
 an absolute host path, or `root` with a previously authorized `rootId` and an
 optional relative path. Use `repository` with a `rootId` to bind the Git

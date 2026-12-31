@@ -51,15 +51,23 @@ type ListFilePathsRequest struct {
 	Directory   string `json:"directory,omitempty"`
 }
 
+// FileFocus selects a line to open. Before is the preferred number of
+// preceding lines when the file is too large for a single window.
+type FileFocus struct {
+	Line   int `json:"line"`
+	Before int `json:"before,omitzero"`
+}
+
 type ReadFileRequest struct {
-	WorkspaceID string   `json:"workspaceId"`
-	Path        string   `json:"path"`
-	Version     string   `json:"version,omitempty"`
-	Mode        ReadMode `json:"mode"`
-	FirstLine   *int     `json:"firstLine,omitzero"`
-	LineCount   *int     `json:"lineCount,omitzero"`
-	ByteLimit   *int     `json:"byteLimit,omitzero"`
-	FromEnd     bool     `json:"fromEnd,omitzero"`
+	WorkspaceID string     `json:"workspaceId"`
+	Path        string     `json:"path"`
+	Version     string     `json:"version,omitempty"`
+	Mode        ReadMode   `json:"mode"`
+	FirstLine   *int       `json:"firstLine,omitzero"`
+	Focus       *FileFocus `json:"focus,omitzero"`
+	LineCount   *int       `json:"lineCount,omitzero"`
+	ByteLimit   *int       `json:"byteLimit,omitzero"`
+	FromEnd     bool       `json:"fromEnd,omitzero"`
 }
 
 type SearchFilesRequest struct {

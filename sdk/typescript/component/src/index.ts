@@ -21,6 +21,7 @@ import {
   RpcStreamError,
   type FlameClient,
   type FileComponentRuntime,
+  type FileSource,
   type SessionRuntime,
   type ToolResultRuntime,
   type WorkbenchRuntime,
@@ -178,11 +179,7 @@ export interface CapturedWorkspaceFiles {
 }
 
 export interface CapturedFile {
-  readonly source: Readonly<{
-    workspaceId: string;
-    path: string;
-    version: string;
-  }>;
+  readonly source: FileSource;
   readonly path: string;
   readonly content: string;
   readonly startLine: number;

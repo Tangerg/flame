@@ -1,4 +1,8 @@
-import type { ComponentContext, ComponentResource } from "@flame/runtime-client/wire";
+import type {
+  ComponentContext,
+  ComponentResource,
+  ReadFileRequest,
+} from "@flame/runtime-client/wire";
 import type { WireMethodName } from "@flame/runtime-client/methods";
 import type { ComponentClient, FlameClient } from "./sdk";
 
@@ -177,20 +181,24 @@ export function componentRuntime(client: ComponentClient, target: ComponentConte
 }
 export type ComponentAccess = ReturnType<typeof componentRuntime>;
 
-export function fileComponentRuntime(
-  client: FlameClient,
-  source: { readonly workspaceId: string; readonly path: string; readonly version: string },
-) {
+/** The file and version captured when the host granted access. */
+export interface FileSource {
+  readonly workspaceId: string;
+  readonly path: string;
+  readonly version: string;
+}
+
+// Project each read variant separately so a focus still excludes a fixed range.
+type FileReadOptions<Request> = {
+  [Key in keyof Request as Exclude<Key, keyof FileSource>]: Request[Key];
+};
+
+export function fileComponentRuntime(client: FlameClient, source: FileSource) {
   const { workspaceId, path, version } = source;
   return Object.freeze({
     files: Object.freeze({
-      read: (
-        request: Omit<
-          Parameters<FlameClient["files"]["read"]>[0],
-          "workspaceId" | "path" | "version"
-        >,
-        signal?: AbortSignal,
-      ) => client.files.read({ ...request, workspaceId, path, version }, signal),
+      read: (request: FileReadOptions<ReadFileRequest>, signal?: AbortSignal) =>
+        client.files.read({ ...request, workspaceId, path, version }, signal),
     }),
     content: Object.freeze({ read: client.content.read }),
   });

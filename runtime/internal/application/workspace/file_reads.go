@@ -116,8 +116,10 @@ type FileReadPlan struct {
 	Path                           string
 	Version                        string
 	MaxBytes, FirstLine, LineCount int
-	FromEnd                        bool
-	Mode                           FileReadMode
+	// For a focused window, FirstLine is the preferred start if the file does not fit.
+	FocusLine int
+	FromEnd   bool
+	Mode      FileReadMode
 }
 
 type FileReadResult struct {
@@ -273,7 +275,9 @@ func (f *Files) Read(ctx context.Context, root session.Workspace, input FileRead
 	if input.Path == "" {
 		return FileReadResult{}, ErrPathRequired
 	}
-	if input.FirstLine < 0 || input.LineCount < 0 || input.FromEnd && input.FirstLine > 0 {
+	if input.FirstLine < 0 || input.LineCount < 0 ||
+		input.FocusLine != 0 && input.FocusLine < input.FirstLine ||
+		input.FromEnd && (input.FirstLine != 0 || input.FocusLine != 0) {
 		return FileReadResult{}, ErrInvalidFileRange
 	}
 	if input.MaxBytes < 0 {
