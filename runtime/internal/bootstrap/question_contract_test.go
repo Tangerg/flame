@@ -20,7 +20,7 @@ import (
 	"github.com/Tangerg/scope/core/chat"
 )
 
-func TestRequestPagesKeepNanosecondsAndBreakTiesByItem(t *testing.T) {
+func TestRequestPagesFilterByOwnerAndOrderByNanosecondsThenItem(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("FLAME_HOME", home)
 	ctx := t.Context()
@@ -66,6 +66,25 @@ func TestRequestPagesKeepNanosecondsAndBreakTiesByItem(t *testing.T) {
 	if err != nil || all.NextCursor != "" || !reflect.DeepEqual(all.Data, want) {
 		t.Fatalf("combined request page = %+v, %v, want %+v", all, err, want)
 	}
+
+	selected, other := want[0], want[1]
+	bySession := protocol.ListRequestsRequest{
+		SessionID: selected.SessionID, HistoryID: selected.HistoryID, Kind: selected.Kind,
+	}
+	current, err := api.query[*protocol.Page[protocol.Request]](ctx, "requests.list", bySession)
+	if err != nil || current.NextCursor != "" || !reflect.DeepEqual(current.Data, []protocol.Request{selected}) {
+		t.Fatalf("session request page = %+v, %v, want %+v", current, err, selected)
+	}
+	bySession.RootRunID = other.RootRunID
+	empty, err := api.query[*protocol.Page[protocol.Request]](ctx, "requests.list", bySession)
+	if err != nil || empty.NextCursor != "" || len(empty.Data) != 0 {
+		t.Fatalf("another session's root matched: %+v, %v", empty, err)
+	}
+	foreign := protocol.GetRequestRequest{SessionKey: selected.SessionKey, RequestID: other.ID}
+	if _, err := api.query[*protocol.Request](ctx, "requests.get", foreign); !errors.Is(err, protocol.ErrRequestClosed) {
+		t.Fatalf("another session's request was visible: %v", err)
+	}
+
 	query := protocol.ListRequestsRequest{PageQuery: protocol.PageQuery{Limit: new(1)}}
 	for i, request := range want {
 		page, err := api.query[*protocol.Page[protocol.Request]](ctx, "requests.list", query)
