@@ -15,7 +15,7 @@ import { watchCatalog, within } from "./observation";
 import { openWebSession } from "./webSessionFixture";
 
 describe("Runtime process shutdown over HTTP", () => {
-  const fixture = useRuntimeFixture("http-drain", { packages: [] });
+  const fixture = useRuntimeFixture({ packages: [] });
 
   it("drains HTTP requests and returns active session observation to connection recovery", async () => {
     const client = fixture.client;

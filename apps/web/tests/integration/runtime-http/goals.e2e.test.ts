@@ -6,7 +6,7 @@ import { installationTarget } from "@/features/plugins/adapters/packages";
 import { useRuntimeFixture } from "./fixture";
 
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Goals", () => {
-  const fixture = useRuntimeFixture("goals", { packages: ["goals", "providers"] });
+  const fixture = useRuntimeFixture({ packages: ["goals", "providers"] });
 
   it("fences every Goal mutation to the incarnation observed by its caller", async () => {
     const session = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });

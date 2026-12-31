@@ -9,7 +9,7 @@ import { awaitRun, within, answerText, sessionKey, waitingSet } from "./observat
 import { useRuntimeFixture } from "./fixture";
 
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: CLI", () => {
-  const fixture = useRuntimeFixture("cli", { packages: ["providers"] });
+  const fixture = useRuntimeFixture({ packages: ["providers"] });
   const sessionIDs = async () =>
     (await fixture.client.sessions.list().autoPagingToArray())
       .map(({ session: { id } }) => id)

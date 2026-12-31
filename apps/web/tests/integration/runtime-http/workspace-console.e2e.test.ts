@@ -103,7 +103,7 @@ function connect(url: string, origin: string, surface: Surface) {
 }
 
 describe("Workspace Console through the installed package", () => {
-  const fixture = useRuntimeFixture("workspace-console", {
+  const fixture = useRuntimeFixture({
     packages: ["providers", "workspace-console"],
   });
 

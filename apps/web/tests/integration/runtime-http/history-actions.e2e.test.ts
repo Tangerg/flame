@@ -36,7 +36,7 @@ function withLongOpenings(archive: Archive, openings: readonly string[]): Archiv
 }
 
 describe("Web history actions through Runtime", () => {
-  const fixture = useRuntimeFixture("history-actions", { packages: ["providers"] });
+  const fixture = useRuntimeFixture({ packages: ["providers"] });
 
   it("refuses a replacement preview that lost the identity of the session it would overwrite", async () => {
     const { card } = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });

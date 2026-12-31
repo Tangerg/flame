@@ -36,7 +36,7 @@ const operations = (["apply", "release"] as const).flatMap((operation) =>
 describe.each(operations)(
   "Git worktree $operation receipt after Runtime exit while its writer $fate",
   ({ operation, fate }) => {
-    const fixture = useRuntimeFixture(`git-${operation}-${fate}`, { packages: [] });
+    const fixture = useRuntimeFixture({ packages: [] });
     const proposed = "handed off\n";
     let git: ReturnType<typeof gitIn>;
     let task: TaskTree;
@@ -95,7 +95,7 @@ describe.each(operations)(
 );
 
 describe("worktree handoff after the writer exits", () => {
-  const fixture = useRuntimeFixture("index-change", { packages: [] });
+  const fixture = useRuntimeFixture({ packages: [] });
 
   it(
     "rejects a handoff when new work is staged during recovery",
@@ -151,7 +151,7 @@ describe("worktree handoff after the writer exits", () => {
 });
 
 describe("Git worktree removal that stopped halfway", () => {
-  const fixture = useRuntimeFixture("git-half-removed", { packages: [] });
+  const fixture = useRuntimeFixture({ packages: [] });
 
   async function stopHalfway(name: string) {
     const { git, task, path } = await openTask(fixture, name);

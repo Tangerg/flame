@@ -49,7 +49,7 @@ function patchSSEEnvelope(frame: string, fields: Record<string, JSONValue>): str
 }
 
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
-  const fixture = useRuntimeFixture("runs", {
+  const fixture = useRuntimeFixture({
     packages: ["feedback", "plans", "providers", "trajectory", "tool-results"],
   });
 

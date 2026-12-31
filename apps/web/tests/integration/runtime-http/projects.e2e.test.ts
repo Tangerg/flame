@@ -25,7 +25,7 @@ import { readRuntimeSessionSummaries } from "@/features/agent/adapters/runtimeSe
 import { WORKSPACE_FOLDERS_KEY } from "@/features/workspace/public/queries";
 
 describe("Go Runtime ↔ HTTP ↔ Web Projects", () => {
-  const fixture = useRuntimeFixture("projects", { packages: ["github", "providers"] });
+  const fixture = useRuntimeFixture({ packages: ["github", "providers"] });
 
   it("starts a Project Session in its most recently active folder", async () => {
     const project = await fixture.client.projects.create({ name: "Workspace activity precision" });
@@ -352,7 +352,7 @@ describe("Go Runtime ↔ HTTP ↔ Web Projects", () => {
 });
 
 describe("Go Runtime with an empty plugin distribution", () => {
-  const fixture = useRuntimeFixture("empty-distribution", { packages: [], instructions: "" });
+  const fixture = useRuntimeFixture({ packages: [], instructions: "" });
 
   it("lets an empty Session survive a refused Run without an installed model provider", async () => {
     expect((await fixture.client.plugins.list()).items).toEqual([]);

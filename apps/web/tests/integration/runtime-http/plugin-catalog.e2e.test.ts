@@ -35,7 +35,7 @@ import { within } from "./observation";
 import { openWebSession } from "./webSessionFixture";
 
 describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
-  const fixture = useRuntimeFixture("plugin-catalog", {
+  const fixture = useRuntimeFixture({
     packages: ["memory", "project-background", "trajectory"],
   });
 

@@ -7,7 +7,7 @@ import { useRuntimeFixture } from "./fixture";
 import { within } from "./observation";
 
 describe("Go CLI ↔ HTTP Runtime: session fork settlement", () => {
-  const fixture = useRuntimeFixture("cli-fork", { packages: ["providers"] });
+  const fixture = useRuntimeFixture({ packages: ["providers"] });
 
   it("replays the original fork when the CLI exits before receiving the acknowledgement", async () => {
     const parent = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });

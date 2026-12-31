@@ -6,7 +6,7 @@ import { createProviderGate } from "./fakeProvider";
 import { useRuntimeFixture } from "./fixture";
 import { answerText, awaitRun, waitingSet, within } from "./observation";
 
-const fixture = useRuntimeFixture("work-inbox", { packages: ["providers"] });
+const fixture = useRuntimeFixture({ packages: ["providers"] });
 
 it("keeps questions and new failures across inbox pages without duplicating copied failures", async () => {
   const runtime = fixture.client;

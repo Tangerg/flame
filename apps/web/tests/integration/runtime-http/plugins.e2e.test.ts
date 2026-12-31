@@ -63,7 +63,7 @@ import {
 import { rpcCommandKey, useRuntimeFixture } from "./fixture";
 
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: selection changes", () => {
-  const fixture = useRuntimeFixture("role-changes", {
+  const fixture = useRuntimeFixture({
     packages: ["skills", "hooks", "feedback", "providers", "goals", "plans", "code-mode"],
   });
 
@@ -186,7 +186,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: selection changes", () => {
 });
 
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: installed contributions", () => {
-  const fixture = useRuntimeFixture("requirements", {
+  const fixture = useRuntimeFixture({
     packages: ["knowledgebase", "deliverables"],
   });
 
@@ -261,7 +261,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: installed contributions", () =
 });
 
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
-  const fixture = useRuntimeFixture("plugins", { packages: "all" });
+  const fixture = useRuntimeFixture({ packages: "all" });
 
   function reopenHost(storage: MemoryMutationStorage) {
     return createFlameClient(
@@ -1534,7 +1534,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
 });
 
 describe("Plugin installations with outstanding window executions", () => {
-  const fixture = useRuntimeFixture("window-retention", { packages: ["usage"] });
+  const fixture = useRuntimeFixture({ packages: ["usage"] });
 
   it("retains a closed window across SIGKILL until each original execution delivers its own late proof", async () => {
     const bundled = await fixture.packageNamed("flame.usage");

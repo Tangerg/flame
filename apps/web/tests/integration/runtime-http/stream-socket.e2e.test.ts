@@ -14,7 +14,7 @@ const connectionsPerBrowser = 6;
 const sessions = { topics: [{ name: "sessions" as const }] };
 
 describe("Go Runtime ↔ WebSocket ↔ TypeScript SDK: a window's streams", () => {
-  const fixture = useRuntimeFixture("stream-socket", { packages: [] });
+  const fixture = useRuntimeFixture({ packages: [] });
 
   it("refuses a page from an origin this Runtime does not serve", async () => {
     const url = fixture.baseUrl.replace(/^http/u, "ws") + HTTP_ENDPOINTS.streams.path;

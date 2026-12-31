@@ -23,7 +23,7 @@ import { openWebConversation, sendWebInput } from "./webSessionFixture";
 const refused = { data: { code: "effect_unresolved", recorded: false } };
 
 describe("Runtime HTTP: a Tool whose outcome is unknown", () => {
-  const fixture = useRuntimeFixture("unknown-outcome", {
+  const fixture = useRuntimeFixture({
     packages: ["goals", "mcp", "providers"],
   });
   const arrivals = () => join(fixture.root, "tool-call-arrived");

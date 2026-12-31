@@ -118,7 +118,7 @@ async function serveMCP(admit: (request: IncomingMessage, method: string) => Pro
 }
 
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
-  const fixture = useRuntimeFixture("mcp", { packages: ["mcp", "providers"] });
+  const fixture = useRuntimeFixture({ packages: ["mcp", "providers"] });
 
   it("keeps MCP edits and actions bound to the observed configuration", async () => {
     const name = "http-e2e-stale-configuration";

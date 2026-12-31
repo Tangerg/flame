@@ -36,7 +36,7 @@ import {
 import { MemoryMutationStorage } from "./mutationStorage";
 
 const distributionInstructions = "You assist with the team's research and reporting.";
-const fixture = useRuntimeFixture("runtime-credentials", {
+const fixture = useRuntimeFixture({
   packages: ["goals", "memory", "providers", "schedules"],
   instructions: distributionInstructions,
 });
@@ -304,7 +304,7 @@ async function connect(
 }
 
 describe("desktop Runtime replacement", () => {
-  const next = useRuntimeFixture("host-replacement", { packages: [] });
+  const next = useRuntimeFixture({ packages: [] });
 
   it("admits a host replacement without rebinding readers of the previous store", async () => {
     const { fetch } = globalThis;

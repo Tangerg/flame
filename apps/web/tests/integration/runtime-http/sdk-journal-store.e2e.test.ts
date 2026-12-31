@@ -51,8 +51,8 @@ const memorySubmissions = [
 
 describe("SDK mutation journal Runtime ownership", () => {
   const packages = ["memory"];
-  const original = useRuntimeFixture("journal-original", { packages });
-  const replacement = useRuntimeFixture("journal-replacement", { packages });
+  const original = useRuntimeFixture({ packages });
+  const replacement = useRuntimeFixture({ packages });
 
   async function memoryBinding(runtime: typeof original): Promise<PluginCommandBinding> {
     const installation = await runtime.packageNamed("flame.memory");

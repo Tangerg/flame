@@ -15,7 +15,7 @@ import { readLists } from "../../../../../plugins/knowledgebase/component/useLis
 import { useRuntimeFixture } from "./fixture";
 import { providerTarget } from "./observation";
 
-const fixture = useRuntimeFixture("research", { packages: ["knowledgebase", "providers"] });
+const fixture = useRuntimeFixture({ packages: ["knowledgebase", "providers"] });
 
 const NOTICE = "提前 90 天书面通知 🙂";
 const SUPPORT = "Support answers within a day.";

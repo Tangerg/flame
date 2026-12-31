@@ -7,7 +7,7 @@ import { gitIn, holdGitStep, holdTaskWriter, taskOpening, taskKey } from "./gitC
 import { defaultTestDeadlineMilliseconds, within } from "./observation";
 
 describe("task worktree release", () => {
-  const fixture = useRuntimeFixture("release-head", { packages: [] });
+  const fixture = useRuntimeFixture({ packages: [] });
 
   async function createWorktree() {
     const source = await mkdtemp(join(fixture.root, "release-source-"));

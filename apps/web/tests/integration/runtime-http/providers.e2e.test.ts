@@ -36,7 +36,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: providers", () => {
   let holdProbe:
     { entered: PromiseWithResolvers<void>; gate: PromiseWithResolvers<void> } | undefined;
   let catalogFailure: ModelCatalogFault | undefined;
-  const fixture = useRuntimeFixture("providers", {
+  const fixture = useRuntimeFixture({
     packages: ["providers"],
     modelCatalogFault: async () => {
       catalogReads++;

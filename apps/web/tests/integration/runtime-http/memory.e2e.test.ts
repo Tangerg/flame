@@ -23,7 +23,7 @@ import { nextInvalidation, watchCatalog, within } from "./observation";
 import { faultUnaryResponse } from "./transportFaults";
 
 describe("Memory commands over Runtime HTTP", () => {
-  const fixture = useRuntimeFixture("memory", { packages: ["memory", "providers"] });
+  const fixture = useRuntimeFixture({ packages: ["memory", "providers"] });
 
   async function openMemory() {
     const installation = await fixture.packageNamed("flame.memory");

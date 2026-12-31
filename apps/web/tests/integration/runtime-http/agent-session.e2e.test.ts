@@ -51,7 +51,7 @@ const handBack: Parameters<AgentAccess["resendRunMessage"]>[2]["handBack"] = () 
 };
 
 describe("Web agent Session recovery over Runtime HTTP", () => {
-  const fixture = useRuntimeFixture("agent-session-recovery", {
+  const fixture = useRuntimeFixture({
     packages: ["providers", "trajectory", "goals"],
   });
 
