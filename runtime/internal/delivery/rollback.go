@@ -124,7 +124,7 @@ func encodeRollback(ctx context.Context, content operation.ContentStore, owner s
 	return encodeAtomicResult(method, out)
 }
 
-const draftPurpose = privatePurpose + "draft"
+const draftPurpose = operation.PrivatePurpose + "draft"
 
 func discloseDraft(ctx context.Context, store operation.ContentStore, result *protocol.RollbackResult) error {
 	draft := result.Draft

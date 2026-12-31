@@ -52,7 +52,7 @@ func wireDependencyError(err error) error {
 	case errors.Is(err, sessions.ErrHistoryChanged):
 		return protocol.ErrHistoryChanged
 	case errors.Is(err, operation.ErrStagingFull):
-		return protocol.ErrOperationLimited
+		return protocol.ErrQuotaExceeded
 	case errors.Is(err, plugin.ErrStale):
 		return protocol.ErrConditionStale
 	case errors.Is(err, plugin.ErrUnavailable):

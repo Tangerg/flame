@@ -11,6 +11,10 @@ import (
 const (
 	StagingLifetime = time.Hour
 	StagingCapacity = 256 << 20
+
+	// Private content cannot be read through a client file reference.
+	PrivatePurpose = "private."
+	PageBlock      = PrivatePurpose + "page-block"
 )
 
 var ErrStagingFull = errors.New("content staging capacity exhausted")
@@ -31,6 +35,7 @@ type StagedContent struct {
 
 type ContentStore interface {
 	// PublishContent commits all parts under one principal and history or none.
+	// Publishing the same page block renews its lifetime and counts it once.
 	PublishContent(context.Context, ContentScope, time.Time, ...StagedContent) error
 	ContentAvailable(context.Context, string, time.Time) (bool, error)
 	ReadContent(context.Context, string, time.Time) (StagedContent, bool, error)
