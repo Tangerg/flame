@@ -267,7 +267,7 @@ try {
       dependencies,
       devDependencies,
       overrides: rootManifest.overrides,
-      engines: rootManifest.engines,
+      devEngines: rootManifest.devEngines,
     };
     await writeFile(join(output, ".npmrc"), frozen.read(".npmrc"));
     await writeFile(

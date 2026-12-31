@@ -6,7 +6,7 @@ require (
 	cloud.google.com/go v0.123.0 // indirect
 	cloud.google.com/go/auth v0.24.8 // indirect
 	cloud.google.com/go/compute/metadata v0.10.0 // indirect
-	github.com/Tangerg/go-sdk v1.9.1-scope.16 // indirect
+	github.com/Tangerg/go-sdk v1.9.1-scope.17 // indirect
 	github.com/Tangerg/scope/otel v0.88.0 // indirect
 	github.com/Tangerg/sse v0.5.0 // indirect
 	github.com/anthropics/anthropic-sdk-go/v2 v2.27.0 // indirect

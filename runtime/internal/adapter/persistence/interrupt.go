@@ -136,7 +136,9 @@ func (s *InterruptStore) RequestIndex(ctx context.Context, filter sessions.Reque
 		var conditions []string
 		var args []any
 		if !filter.SessionID.IsZero() {
-			conditions = append(conditions, "h.session_id=?")
+			// Only the active root can own prompts. Filtering by history_items.session_id
+			// makes SQLite expand pending sets once per history item.
+			conditions = append(conditions, `i.root_run_id=(SELECT run_id FROM (`+activeRoots+`) WHERE session_id=?)`)
 			args = append(args, filter.SessionID)
 		}
 		if !filter.RootRunID.IsZero() {

@@ -31,7 +31,7 @@ require (
 
 require (
 	codeberg.org/go-latex/latex v0.3.0 // indirect
-	github.com/Tangerg/go-sdk v1.9.1-scope.16 // indirect
+	github.com/Tangerg/go-sdk v1.9.1-scope.17 // indirect
 	github.com/Tangerg/scope/core v0.88.0 // indirect
 	github.com/Tangerg/scope/jsonschema v0.88.0 // indirect
 	github.com/Tangerg/sse v0.5.0 // indirect

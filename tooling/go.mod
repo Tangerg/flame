@@ -4,7 +4,7 @@ go 1.27.5
 
 require (
 	github.com/Microsoft/go-winio v0.6.4 // indirect
-	github.com/Tangerg/go-sdk v1.9.1-scope.16 // indirect
+	github.com/Tangerg/go-sdk v1.9.1-scope.17 // indirect
 	github.com/Tangerg/scope/agent v0.88.0 // indirect
 	github.com/Tangerg/scope/core v0.88.0 // indirect
 	github.com/Tangerg/scope/httpguard v0.88.0 // indirect

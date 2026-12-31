@@ -51,6 +51,9 @@ to create a project in a new absolute directory. The
 | Go | The author's module, generator tools, vendor tree and SDK dependency at the commit's pseudo-version |
 | TypeScript | The compiler, SDK and UI packages as needed, a project lock and host binaries for `flame-sdk` and `pluginpack` |
 
+Projects with npm scripts inherit the frozen revision's Node and npm requirements
+in `package.json` under `devEngines`.
+
 The release plan identifies the backend and component sources. Those sources
 and the declared TypeScript contracts remain production entry points even
 when tests import them. The exporter puts packages used only by tests and

@@ -4,7 +4,7 @@ go 1.27.5
 
 require (
 	github.com/Tangerg/frame v0.32.2
-	github.com/Tangerg/go-sdk v1.9.1-scope.16
+	github.com/Tangerg/go-sdk v1.9.1-scope.17
 	github.com/Tangerg/scope/core v0.88.0
 	github.com/Tangerg/scope/httpguard v0.88.0
 	github.com/Tangerg/scope/jsonschema v0.88.0

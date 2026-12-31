@@ -10,7 +10,7 @@ require (
 )
 
 require (
-	github.com/Tangerg/go-sdk v1.9.1-scope.16 // indirect
+	github.com/Tangerg/go-sdk v1.9.1-scope.17 // indirect
 	github.com/Tangerg/scope/httpguard v0.88.0 // indirect
 	github.com/Tangerg/sse v0.5.0 // indirect
 	github.com/bahlo/generic-list-go v0.2.0 // indirect
