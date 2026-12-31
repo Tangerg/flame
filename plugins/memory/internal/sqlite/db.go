@@ -19,7 +19,7 @@ func Schema() []string {
 			captured_at INTEGER NOT NULL,
 			UNIQUE(project, digest)
 		)`, agentmemory.MaxContentCharacters),
-		`CREATE INDEX IF NOT EXISTS idx_agent_memory_ledger_project
+		`CREATE UNIQUE INDEX IF NOT EXISTS idx_agent_memory_ledger_project
 			ON agent_memory_ledger(project, seq)`,
 		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS agent_memory_items (
 			id         TEXT    PRIMARY KEY CHECK (
@@ -63,9 +63,10 @@ func Schema() []string {
 		`CREATE INDEX IF NOT EXISTS idx_agent_memory_items_management
 			ON agent_memory_items(project, ` + managementOrder + `)`,
 		`CREATE TABLE IF NOT EXISTS agent_memory_state (
-			project    TEXT    PRIMARY KEY,
-			watermark  INTEGER NOT NULL DEFAULT 0,
-			updated_at INTEGER NOT NULL DEFAULT 0
+			project    TEXT    NOT NULL PRIMARY KEY,
+			watermark  INTEGER NOT NULL,
+			updated_at INTEGER NOT NULL,
+			FOREIGN KEY (project, watermark) REFERENCES agent_memory_ledger(project, seq)
 		)`,
 	}
 }

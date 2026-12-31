@@ -39,33 +39,30 @@ func (a *AgentMemoryStore) publishItems(ctx context.Context, publication agentme
 	return nil
 }
 
-func (a *AgentMemoryStore) CurationItems(ctx context.Context, project string) ([]agentmemory.Item, error) {
-	if err := agentmemory.ValidateProject(project); err != nil {
-		return nil, err
+const priorityOrder = `pinned DESC, updated_at DESC, id DESC`
+
+func (a *AgentMemoryStore) curationItems(ctx context.Context, input *coordination.CurationInput) error {
+	// Each status is ordered in the management index. Merge those scans so a
+	// small prompt can stop without first sorting every memory's full text.
+	const byStatus = `SELECT ` + agentMemoryItemColumns + ` FROM agent_memory_items
+		WHERE project = ?1 AND origin = 'auto' AND status = `
+	rows, err := a.db.Executor(ctx).QueryContext(ctx,
+		byStatus+`'active' UNION ALL `+byStatus+`'pending' ORDER BY `+priorityOrder+` LIMIT ?`,
+		input.Project, agentmemory.MaxVisiblePerTarget)
+	if err != nil {
+		return fmt.Errorf("sqlite: list memories for curation: %w", err)
 	}
-	var items []agentmemory.Item
-	err := a.db.RunReadSnapshot(ctx, func(ctx context.Context) error {
-		rows, err := a.db.Executor(ctx).QueryContext(ctx,
-			`SELECT `+agentMemoryItemColumns+` FROM agent_memory_items
-			 WHERE `+visibleMemoryTarget+` AND origin = 'auto'
-			 ORDER BY pinned DESC, updated_at DESC, id DESC LIMIT ?`, project, agentmemory.MaxVisiblePerTarget+1)
+	defer rows.Close()
+	for rows.Next() {
+		item, err := scanItem(rows)
 		if err != nil {
-			return fmt.Errorf("sqlite: list memories for curation: %w", err)
+			return err
 		}
-		defer rows.Close()
-		for rows.Next() {
-			item, err := scanItem(rows)
-			if err != nil {
-				return err
-			}
-			items = append(items, item)
+		if !input.AddItem(item) {
+			break
 		}
-		if len(items) > agentmemory.MaxVisiblePerTarget {
-			return errors.New("sqlite: agent memory target exceeds its visible limit")
-		}
-		return rows.Err()
-	})
-	return items, err
+	}
+	return rows.Err()
 }
 
 func (a *AgentMemoryStore) Insert(ctx context.Context, item agentmemory.Item) error {

@@ -64,6 +64,12 @@ already continue meanwhile. New facts first enter a ledger. Curation turns the
 first ones into proposals at once, and later ones when eight wait or a day has
 passed.
 
+One read snapshot supplies the last published position, new facts and
+current memories. Each request includes up to 128 new facts within 256 KiB
+and up to 96 KiB of automatic memories, pinned first and then newest first.
+Only whole entries fit. Publication advances to the last fact sent to
+the model. The next batch starts with the first unsent fact.
+
 Only a complete JSON array of fact strings is accepted. An empty array means
 no facts. An invalid reply ends as `invalid_facts` without advancing
 the ledger or consuming pending curation work.
@@ -73,7 +79,8 @@ An edit or deletion during curation therefore survives the reply. Curation
 can withdraw only unpinned proposals whose exact revisions appeared in
 its input. New proposals respect the target's capacity, existing facts
 and rejections. Model work happens outside the transaction. Publication
-commits the item changes and watermark together.
+commits the item changes and watermark together. The watermark references
+a ledger entry in the same project.
 
 ## Storage and development
 

@@ -163,14 +163,14 @@ func TestMemoryToolsReviewProposalsAndFenceTheCapturedProject(t *testing.T) {
 		t.Fatal(err)
 	}
 	proposals := []string{"proposal to approve", "proposal to reject"}
-	if _, err := store.AppendLedger(t.Context(), agentmemory.FactBatch{Project: canonical, SessionID: sessionID, Facts: proposals, CapturedAt: now}); err != nil {
+	if err := store.AppendLedger(t.Context(), agentmemory.FactBatch{Project: canonical, SessionID: sessionID, Facts: proposals, CapturedAt: now}); err != nil {
 		t.Fatal(err)
 	}
-	facts, err := store.PendingLedger(t.Context(), canonical, 0, len(proposals))
-	if err != nil || len(facts) != len(proposals) {
-		t.Fatalf("pending proposals=%+v, %v", facts, err)
+	input, err := store.Curation(t.Context(), canonical, now)
+	if err != nil || input == nil || input.FactCount() != len(proposals) {
+		t.Fatalf("pending proposals=%+v, %v", input, err)
 	}
-	publication, err := agentmemory.NewPublication(canonical, agentmemory.State{}, facts[len(facts)-1].Sequence, nil, proposals, now)
+	publication, err := input.Publication(proposals, now)
 	if err != nil {
 		t.Fatal(err)
 	}

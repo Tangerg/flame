@@ -13,7 +13,7 @@ const (
 	managementNamespace = "agentMemory.management"
 	visibleMemoryTarget = `project = ? AND status IN ('active','pending')`
 	// Pending sorts ahead of active. Rejected tombstones are outside the visible set.
-	managementOrder = `status DESC, pinned DESC, updated_at DESC, id DESC`
+	managementOrder = `status DESC, ` + priorityOrder
 )
 
 func (a *AgentMemoryStore) ListPage(ctx context.Context, project, cursor string, requested pagination.RequestedLimit) (pagination.Page[agentmemory.Item], error) {
