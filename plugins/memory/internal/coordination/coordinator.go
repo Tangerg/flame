@@ -20,11 +20,11 @@ var ErrInvalidInput = errkind.New("memory: invalid input")
 
 type Store interface {
 	Get(ctx context.Context, id agentmemory.ItemID) (agentmemory.Item, bool, error)
-	ListPage(ctx context.Context, scope agentmemory.Scope, project, cursor string, limit pagination.RequestedLimit) (pagination.Page[agentmemory.Item], error)
+	ListPage(ctx context.Context, project, cursor string, limit pagination.RequestedLimit) (pagination.Page[agentmemory.Item], error)
 	PrepareReview(ctx context.Context, id agentmemory.ItemID, expectedRevision uint64, decision agentmemory.ReviewDecision, now time.Time) (management.Mutation, error)
 	PrepareUpdate(ctx context.Context, id agentmemory.ItemID, expectedRevision uint64, content *agentmemory.Content, pinned *bool, now time.Time) (management.Mutation, error)
 	PrepareDelete(ctx context.Context, id agentmemory.ItemID, expectedRevision uint64) (management.Mutation, error)
-	PrepareAdd(ctx context.Context, scope agentmemory.Scope, project string, content agentmemory.Content, now time.Time) (management.Mutation, error)
+	PrepareAdd(ctx context.Context, project string, content agentmemory.Content, now time.Time) (management.Mutation, error)
 }
 
 type Config struct {
@@ -49,7 +49,7 @@ func New(cfg Config) (*Coordinator, error) {
 }
 
 func (c *Coordinator) Item(ctx context.Context, scope agentmemory.Scope, location Location, id string) (agentmemory.Item, error) {
-	project, err := c.project(scope, location)
+	project, err := location.target(scope)
 	if err != nil {
 		return agentmemory.Item{}, err
 	}
@@ -61,7 +61,7 @@ func (c *Coordinator) Item(ctx context.Context, scope agentmemory.Scope, locatio
 	if err != nil {
 		return agentmemory.Item{}, err
 	}
-	if !found || item.Scope() != scope || item.Project() != project || item.ValidateVisible() != nil {
+	if !found || item.Project() != project || item.ValidateVisible() != nil {
 		return agentmemory.Item{}, agentmemory.ErrNotFound
 	}
 	return item, nil
@@ -103,7 +103,7 @@ func (c *Coordinator) PrepareDelete(ctx context.Context, id string, expectedRevi
 }
 
 func (c *Coordinator) PrepareAdd(ctx context.Context, scope agentmemory.Scope, location Location, content string) (management.Mutation, error) {
-	project, err := c.project(scope, location)
+	project, err := location.target(scope)
 	if err != nil {
 		return management.Mutation{}, err
 	}
@@ -111,24 +111,7 @@ func (c *Coordinator) PrepareAdd(ctx context.Context, scope agentmemory.Scope, l
 	if err != nil {
 		return management.Mutation{}, ErrInvalidInput.Wrap(err)
 	}
-	return c.store.PrepareAdd(ctx, scope, project, parsed, c.now())
-}
-
-func (c *Coordinator) project(scope agentmemory.Scope, location Location) (string, error) {
-	if err := scope.Validate(); err != nil {
-		return "", ErrInvalidInput.Wrap(err)
-	}
-	if scope == agentmemory.ScopeUser {
-		return "", nil
-	}
-	project, err := location.ProjectTarget()
-	if err != nil {
-		return "", err
-	}
-	if err := agentmemory.ValidateTarget(scope, project); err != nil {
-		return "", err
-	}
-	return project, nil
+	return c.store.PrepareAdd(ctx, project, parsed, c.now())
 }
 
 // Location is where a caller works: its Flame Project when its Session has one,
@@ -136,6 +119,16 @@ func (c *Coordinator) project(scope agentmemory.Scope, location Location) (strin
 type Location struct {
 	CWD     string
 	Project string
+}
+
+func (l Location) target(scope agentmemory.Scope) (string, error) {
+	if err := scope.Validate(); err != nil {
+		return "", ErrInvalidInput.Wrap(err)
+	}
+	if scope == agentmemory.ScopeUser {
+		return "", nil
+	}
+	return l.ProjectTarget()
 }
 
 // ProjectTarget keys project-scoped memory by the Flame Project when present, so a

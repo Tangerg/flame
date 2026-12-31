@@ -22,7 +22,7 @@ func NewPublication(
 	contents []string,
 	now time.Time,
 ) (Publication, error) {
-	if err := ValidateTarget(ScopeProject, project); err != nil {
+	if err := ValidateProject(project); err != nil {
 		return Publication{}, err
 	}
 	state, err := expected.advance(through, now)
@@ -75,7 +75,7 @@ func (s State) advance(through int64, now time.Time) (State, error) {
 }
 
 func validateGenerationItem(project string, item Item) error {
-	if item.scope != ScopeProject || item.project != project {
+	if item.project != project {
 		return errors.New("agentmemory: generation item belongs to another target")
 	}
 	return nil

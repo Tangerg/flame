@@ -43,8 +43,6 @@ type Item struct {
 	Origin    agentmemory.Origin `json:"origin"`
 	Status    agentmemory.Status `json:"status"`
 	Pinned    bool               `json:"pinned"`
-	SessionID string             `json:"sessionId"`
-	Day       string             `json:"day"`
 	CreatedAt time.Time          `json:"createdAt"`
 	UpdatedAt time.Time          `json:"updatedAt"`
 }
@@ -52,7 +50,7 @@ type Item struct {
 func NewItem(item agentmemory.Item) Item {
 	return Item{
 		ID: item.ID(), Revision: item.Revision(), Scope: item.Scope(), Project: item.Project(), Content: item.Content(),
-		Origin: item.Origin(), Status: item.Status(), Pinned: item.Pinned(), SessionID: item.SessionID().String(), Day: item.Day(),
+		Origin: item.Origin(), Status: item.Status(), Pinned: item.Pinned(),
 		CreatedAt: item.CreatedAt(), UpdatedAt: item.UpdatedAt(),
 	}
 }

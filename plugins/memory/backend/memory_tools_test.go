@@ -19,6 +19,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/plugin/backendtest"
 	"github.com/Tangerg/flame/sdk/go/plugin/process"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
+	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	toolcontract "github.com/Tangerg/scope/core/tool"
@@ -187,6 +188,15 @@ func TestMemoryToolsReviewProposalsAndFenceTheCapturedProject(t *testing.T) {
 	firstPage := memoryToolValue[memoryPage](t, first)
 	if len(firstPage.Memories) != 1 || firstPage.Memories[0].ID != page.Memories[0].ID || firstPage.NextCursor == "" {
 		t.Fatalf("first pending proposal: %+v", firstPage)
+	}
+	for _, target := range []wire.ListInput{
+		{Scope: agentmemory.ScopeUser, CWD: project, Cursor: firstPage.NextCursor},
+		{Scope: agentmemory.ScopeProject, CWD: other, Cursor: firstPage.NextCursor},
+	} {
+		_, err := callMemory(t.Context(), owner, owner.contracts.List, "", target)
+		if refusal, ok := frame.RefusalOf(err); !ok || refusal.Code != "cursor" {
+			t.Fatalf("continuing outside the original memory target %+v: %v", target, err)
+		}
 	}
 	second, err := callMemory(t.Context(), owner, owner.contracts.List, "", wire.ListInput{
 		Scope: active.Scope, CWD: project, Limit: new(1), Cursor: firstPage.NextCursor,

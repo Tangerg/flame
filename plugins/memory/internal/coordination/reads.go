@@ -15,9 +15,9 @@ type ListInput struct {
 }
 
 func (c *Coordinator) List(ctx context.Context, input ListInput) (pagination.Page[agentmemory.Item], error) {
-	project, err := c.project(input.Scope, input.Location)
+	project, err := input.Location.target(input.Scope)
 	if err != nil {
 		return pagination.Page[agentmemory.Item]{}, err
 	}
-	return c.store.ListPage(ctx, input.Scope, project, input.Cursor, input.Limit)
+	return c.store.ListPage(ctx, project, input.Cursor, input.Limit)
 }

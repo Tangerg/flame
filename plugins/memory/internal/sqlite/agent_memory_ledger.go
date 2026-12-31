@@ -53,7 +53,7 @@ func (a *AgentMemoryStore) AppendLedger(ctx context.Context, batch agentmemory.F
 func (a *AgentMemoryStore) PendingLedger(ctx context.Context, project string, watermark int64, limit int) ([]agentmemory.LedgerFact, error) {
 	var result []agentmemory.LedgerFact
 	err := a.db.RunReadSnapshot(ctx, func(ctx context.Context) error {
-		if err := agentmemory.ValidateTarget(agentmemory.ScopeProject, project); err != nil {
+		if err := agentmemory.ValidateProject(project); err != nil {
 			return err
 		}
 		if watermark < 0 {
@@ -97,7 +97,7 @@ func (a *AgentMemoryStore) PendingLedger(ctx context.Context, project string, wa
 func (a *AgentMemoryStore) State(ctx context.Context, project string) (agentmemory.State, error) {
 	var result agentmemory.State
 	err := a.db.RunReadSnapshot(ctx, func(ctx context.Context) error {
-		if err := agentmemory.ValidateTarget(agentmemory.ScopeProject, project); err != nil {
+		if err := agentmemory.ValidateProject(project); err != nil {
 			return err
 		}
 		var st agentmemory.State

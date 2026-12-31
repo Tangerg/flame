@@ -56,9 +56,6 @@
           "format": "date-time",
           "type": "string"
         },
-        "day": {
-          "type": "string"
-        },
         "id": {
           "$ref": "#/$defs/AddV3OutputItemID"
         },
@@ -87,9 +84,6 @@
           ],
           "type": "string"
         },
-        "sessionId": {
-          "type": "string"
-        },
         "status": {
           "enum": [
             "active",
@@ -112,8 +106,6 @@
         "origin",
         "status",
         "pinned",
-        "sessionId",
-        "day",
         "createdAt",
         "updatedAt"
       ],
@@ -216,9 +208,6 @@
           "format": "date-time",
           "type": "string"
         },
-        "day": {
-          "type": "string"
-        },
         "id": {
           "$ref": "#/$defs/ListV3OutputItemID"
         },
@@ -247,9 +236,6 @@
           ],
           "type": "string"
         },
-        "sessionId": {
-          "type": "string"
-        },
         "status": {
           "enum": [
             "active",
@@ -272,8 +258,6 @@
         "origin",
         "status",
         "pinned",
-        "sessionId",
-        "day",
         "createdAt",
         "updatedAt"
       ],
@@ -350,9 +334,6 @@
           "format": "date-time",
           "type": "string"
         },
-        "day": {
-          "type": "string"
-        },
         "id": {
           "$ref": "#/$defs/UpdateV3OutputItemID"
         },
@@ -381,9 +362,6 @@
           ],
           "type": "string"
         },
-        "sessionId": {
-          "type": "string"
-        },
         "status": {
           "enum": [
             "active",
@@ -406,8 +384,6 @@
         "origin",
         "status",
         "pinned",
-        "sessionId",
-        "day",
         "createdAt",
         "updatedAt"
       ],

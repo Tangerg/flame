@@ -27,7 +27,7 @@ func (a *AgentMemoryStore) PrepareUpdate(ctx context.Context, id agentmemory.Ite
 		return management.New(current, nil), nil
 	}
 	if item.Content() != current.Content() {
-		existing, found, err := a.itemByDigest(ctx, item.Scope(), item.Project(), agentmemory.Digest(item.Content()))
+		existing, found, err := a.itemByDigest(ctx, item.Project(), agentmemory.Digest(item.Content()))
 		if err != nil {
 			return management.Mutation{}, err
 		}
@@ -55,7 +55,7 @@ func (a *AgentMemoryStore) PrepareReview(ctx context.Context, id agentmemory.Ite
 	return management.New(replacement, func(ctx context.Context) error {
 		result, err := a.db.Executor(ctx).ExecContext(ctx,
 			`UPDATE agent_memory_items SET status = ?, updated_at = ?, revision = ? WHERE id = ? AND revision = ? AND status = 'pending'`,
-			replacement.Status().String(), replacement.UpdatedAt().UnixNano(), replacement.Revision(), id.String(), expectedRevision)
+			replacement.Status(), replacement.UpdatedAt().UnixNano(), replacement.Revision(), id.String(), expectedRevision)
 		if err != nil {
 			return fmt.Errorf("sqlite: review agent memory item: %w", err)
 		}
@@ -74,10 +74,10 @@ func (a *AgentMemoryStore) pruneRejectedItems(ctx context.Context, preserved age
 		DELETE FROM agent_memory_items
 		WHERE id IN (
 			SELECT id FROM agent_memory_items
-			WHERE scope = ? AND project = ? AND status = 'rejected' AND id != ?
+			WHERE project = ? AND status = 'rejected' AND id != ?
 			ORDER BY updated_at DESC, id DESC
 			LIMIT -1 OFFSET ?
-		)`, preserved.Scope().String(), preserved.Project(), preserved.ID().String(), agentmemory.MaxRejectedPerTarget-1); err != nil {
+		)`, preserved.Project(), preserved.ID().String(), agentmemory.MaxRejectedPerTarget-1); err != nil {
 		return fmt.Errorf("sqlite: prune rejected agent memory items: %w", err)
 	}
 	return nil
@@ -104,8 +104,8 @@ func (a *AgentMemoryStore) PrepareDelete(ctx context.Context, id agentmemory.Ite
 	}), nil
 }
 
-func (a *AgentMemoryStore) PrepareAdd(ctx context.Context, scope agentmemory.Scope, project string, content agentmemory.Content, now time.Time) (management.Mutation, error) {
-	existing, found, err := a.itemByDigest(ctx, scope, project, content.Digest())
+func (a *AgentMemoryStore) PrepareAdd(ctx context.Context, project string, content agentmemory.Content, now time.Time) (management.Mutation, error) {
+	existing, found, err := a.itemByDigest(ctx, project, content.Digest())
 	if err != nil {
 		return management.Mutation{}, err
 	}
@@ -113,7 +113,7 @@ func (a *AgentMemoryStore) PrepareAdd(ctx context.Context, scope agentmemory.Sco
 		return management.New(existing, nil), nil
 	}
 	if !found || existing.Status() == agentmemory.StatusRejected {
-		visible, _, err := a.visibleItems(ctx, scope, project)
+		visible, _, err := a.visibleItems(ctx, project)
 		if err != nil {
 			return management.Mutation{}, err
 		}
@@ -130,7 +130,7 @@ func (a *AgentMemoryStore) PrepareAdd(ctx context.Context, scope agentmemory.Sco
 			return a.replaceItem(ctx, item)
 		}), nil
 	}
-	item, err := agentmemory.NewUserItem(newMemoryItemID(), scope, project, content, now)
+	item, err := agentmemory.NewUserItem(newMemoryItemID(), project, content, now)
 	if err != nil {
 		return management.Mutation{}, err
 	}
@@ -143,17 +143,14 @@ func (a *AgentMemoryStore) replaceItem(ctx context.Context, item agentmemory.Ite
 	result, err := a.db.Executor(ctx).ExecContext(ctx, `
 		UPDATE agent_memory_items
 		SET content = ?1, digest = ?2, origin = ?, status = ?, pinned = ?,
-			session_id = ?, day = ?,
 			embedding_space = CASE WHEN digest <> ?2 THEN '' ELSE embedding_space END,
 			embedding = CASE WHEN digest <> ?2 THEN x'' ELSE embedding END, updated_at = ?, revision = ?
 		WHERE id = ?`,
 		item.Content(),
 		agentmemory.Digest(item.Content()),
-		item.Origin().String(),
-		item.Status().String(),
-		boolToInt(item.Pinned()),
-		item.SessionID(),
-		item.Day(),
+		item.Origin(),
+		item.Status(),
+		item.Pinned(),
 		item.UpdatedAt().UTC().UnixNano(),
 		item.Revision(),
 		item.ID().String(),
@@ -164,17 +161,13 @@ func (a *AgentMemoryStore) replaceItem(ctx context.Context, item agentmemory.Ite
 	return affectedOne(result, "replace")
 }
 
-func (a *AgentMemoryStore) itemByDigest(ctx context.Context, scope agentmemory.Scope, project, digest string) (agentmemory.Item, bool, error) {
+func (a *AgentMemoryStore) itemByDigest(ctx context.Context, project, digest string) (agentmemory.Item, bool, error) {
 	var storedItem agentmemory.Item
 	var foundItem bool
 	err := a.db.RunReadSnapshot(ctx, func(ctx context.Context) error {
-		token, err := memoryPartition(scope, project)
-		if err != nil {
-			return err
-		}
 		item, err := scanItem(a.db.Executor(ctx).QueryRowContext(ctx,
-			`SELECT `+agentMemoryItemColumns+` FROM agent_memory_items WHERE scope = ? AND project = ? AND digest = ?`,
-			token, project, digest))
+			`SELECT `+agentMemoryItemColumns+` FROM agent_memory_items WHERE project = ? AND digest = ?`,
+			project, digest))
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil
 		}

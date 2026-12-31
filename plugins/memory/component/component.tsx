@@ -95,7 +95,6 @@ export function Memory({ context, locale }: PluginComponentProps) {
           shown={shown}
           filters={filters}
           memory={memory}
-          context={context}
           locale={locale}
           feedback={beside && { id: beside.id, notice }}
           open={open}

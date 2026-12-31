@@ -51,14 +51,13 @@ type memoryView struct {
 	Origin    agentmemory.Origin `json:"origin"`
 	Status    agentmemory.Status `json:"status"`
 	Pinned    bool               `json:"pinned"`
-	SessionID string             `json:"session_id,omitzero"`
 	UpdatedAt time.Time          `json:"updated_at"`
 }
 
 func viewMemory(item agentmemory.Item) memoryView {
 	return memoryView{ID: item.ID().String(), Revision: item.Revision(), Scope: item.Scope(), Project: item.Project(),
 		Content: item.Content(), Origin: item.Origin(), Status: item.Status(), Pinned: item.Pinned(),
-		SessionID: item.SessionID().String(), UpdatedAt: item.UpdatedAt()}
+		UpdatedAt: item.UpdatedAt()}
 }
 
 func viewMemories(items []agentmemory.Item) []memoryView {

@@ -16,6 +16,11 @@ Directory memories do not automatically enter a Project. The model cannot
 supply a different target. The component uses the selected Session's Project
 or folder.
 
+The target determines the scope. An empty target is user memory. A Project
+ID or canonical workspace path identifies project memory. The extraction
+ledger keeps the source Session and capture day. A fact proposed from
+several conversations has no single source Session.
+
 Use `memory_search` for active facts and `memory_list` to inspect active
 and pending records. With the user's corresponding intent, `memory_add`,
 `memory_update`, `memory_delete` and `memory_review` use the same operations

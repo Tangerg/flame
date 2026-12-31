@@ -52,7 +52,7 @@ func NewMemoryConsolidator(memory CurationStore, model chat.Model) (*MemoryConso
 
 // Prepare keeps the facts of a conversation and curates those that are due.
 func (m *MemoryConsolidator) Prepare(ctx context.Context, sessionID identity.SessionID, project, transcript string) (*agentmemory.Publication, error) {
-	if err := agentmemory.ValidateTarget(agentmemory.ScopeProject, project); err != nil {
+	if err := agentmemory.ValidateProject(project); err != nil {
 		return nil, ErrInvalidInput.Wrap(err)
 	}
 	now := time.Now()

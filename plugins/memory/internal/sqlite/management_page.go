@@ -11,24 +11,24 @@ import (
 
 const (
 	managementNamespace = "agentMemory.management"
-	visibleMemoryTarget = `scope = ? AND project = ? AND status IN ('active','pending')`
+	visibleMemoryTarget = `project = ? AND status IN ('active','pending')`
 	// Pending sorts ahead of active. Rejected tombstones are outside the visible set.
 	managementOrder = `status DESC, pinned DESC, updated_at DESC, id DESC`
 )
 
-func (a *AgentMemoryStore) ListPage(ctx context.Context, scope agentmemory.Scope, project, cursor string, requested pagination.RequestedLimit) (pagination.Page[agentmemory.Item], error) {
+func (a *AgentMemoryStore) ListPage(ctx context.Context, project, cursor string, requested pagination.RequestedLimit) (pagination.Page[agentmemory.Item], error) {
 	var empty pagination.Page[agentmemory.Item]
 	limit, err := requested.Resolve(agentmemory.MaxManagementPageItems)
 	if err != nil {
 		return empty, err
 	}
-	filters := []string{scope.String(), project}
+	filters := []string{project}
 	key, err := pagination.Decode(cursor, managementNamespace, filters)
 	if err != nil {
 		return empty, err
 	}
 	query := `SELECT ` + agentMemoryItemColumns + ` FROM agent_memory_items WHERE ` + visibleMemoryTarget
-	args := []any{scope.String(), project}
+	args := []any{project}
 	var through string
 	if len(key) > 0 {
 		anchor, err := managementAnchor(key)
@@ -45,7 +45,7 @@ func (a *AgentMemoryStore) ListPage(ctx context.Context, scope agentmemory.Scope
 	err = a.db.RunReadSnapshot(ctx, func(ctx context.Context) error {
 		// Unpinning or approving a fact can move it past an earlier page.
 		if len(key) == 0 {
-			_, latest, err := a.visibleItems(ctx, scope, project)
+			_, latest, err := a.visibleItems(ctx, project)
 			if err != nil {
 				return err
 			}
@@ -96,5 +96,5 @@ func managementAnchor(key []string) ([]any, error) {
 	if err != nil || through < updated {
 		return nil, pagination.ErrInvalidCursor
 	}
-	return []any{key[0], boolToInt(pinned), updated, id.String(), through}, nil
+	return []any{key[0], pinned, updated, id.String(), through}, nil
 }

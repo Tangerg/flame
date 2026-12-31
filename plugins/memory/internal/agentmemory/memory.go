@@ -86,39 +86,18 @@ const (
 	ScopeUser    Scope = "user"
 )
 
-func (s Scope) valid() bool {
-	return slices.Contains(s.JSONSchemaEnum(), string(s))
-}
-
 func (s Scope) Validate() error {
-	if !s.valid() {
+	if !slices.Contains(s.JSONSchemaEnum(), string(s)) {
 		return fmt.Errorf("agentmemory: invalid scope %q", s)
 	}
 	return nil
 }
 
-func (s Scope) String() string { return string(s) }
-
 func (Scope) JSONSchemaEnum() []string { return []string{string(ScopeProject), string(ScopeUser)} }
 
-func ParseScope(value string) (Scope, error) {
-	scope := Scope(value)
-	return scope, scope.Validate()
-}
-
-func ValidateTarget(scope Scope, project string) error {
-	if err := scope.Validate(); err != nil {
-		return err
-	}
-	switch scope {
-	case ScopeProject:
-		if strings.TrimSpace(project) == "" {
-			return errors.New("agentmemory: project scope requires a project")
-		}
-	case ScopeUser:
-		if project != "" {
-			return errors.New("agentmemory: user scope forbids a project")
-		}
+func ValidateProject(project string) error {
+	if strings.TrimSpace(project) == "" {
+		return errors.New("agentmemory: project scope requires a project")
 	}
 	return nil
 }
@@ -131,12 +110,8 @@ const (
 	StatusRejected Status = "rejected"
 )
 
-func (s Status) valid() bool {
-	return slices.Contains(s.JSONSchemaEnum(), string(s))
-}
-
 func (s Status) validate() error {
-	if !s.valid() {
+	if !slices.Contains(s.JSONSchemaEnum(), string(s)) {
 		return fmt.Errorf("agentmemory: invalid status %q", s)
 	}
 	return nil
@@ -148,11 +123,6 @@ func (Status) JSONSchemaEnum() []string {
 	return []string{string(StatusActive), string(StatusPending), string(StatusRejected)}
 }
 
-func ParseStatus(value string) (Status, error) {
-	status := Status(value)
-	return status, status.validate()
-}
-
 type Origin string
 
 const (
@@ -160,25 +130,14 @@ const (
 	OriginUser Origin = "user"
 )
 
-func (o Origin) valid() bool {
-	return slices.Contains(o.JSONSchemaEnum(), string(o))
-}
-
 func (o Origin) validate() error {
-	if !o.valid() {
+	if !slices.Contains(o.JSONSchemaEnum(), string(o)) {
 		return fmt.Errorf("agentmemory: invalid origin %q", o)
 	}
 	return nil
 }
 
-func (o Origin) String() string { return string(o) }
-
 func (Origin) JSONSchemaEnum() []string { return []string{string(OriginAuto), string(OriginUser)} }
-
-func ParseOrigin(value string) (Origin, error) {
-	origin := Origin(value)
-	return origin, origin.validate()
-}
 
 type ReviewDecision string
 
