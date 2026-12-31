@@ -97,7 +97,7 @@ func (t *TranscriptStore) TraceItems(ctx context.Context, f sessions.TrajectoryF
 		const visible = ` AND started_at IS NOT NULL AND EXISTS (
             SELECT 1 FROM history_items h
             WHERE h.item_id = tool_invocations.item_id AND h.session_id = tool_invocations.session_id
-              AND h.run_id = tool_invocations.run_id AND json_extract(h.payload,'$.kind') != 'reasoning')`
+              AND h.run_id = tool_invocations.run_id AND h.kind != 'reasoning')`
 		if err := t.db.eachToolAttempt(ctx, where+visible, args, dst.TraceAttempt); err != nil {
 			return err
 		}

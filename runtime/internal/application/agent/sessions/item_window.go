@@ -40,9 +40,9 @@ type ItemFilter struct {
 const UnlimitedItems = -1
 
 type ItemPosition struct {
-	Ordinal   int64
-	SettledAt int64
-	ItemID    identity.ItemID
+	Ordinal    int64
+	FinishedAt int64
+	ItemID     identity.ItemID
 }
 
 type ItemRecord struct {
@@ -208,7 +208,7 @@ func (c *QueryCoordinator) readItems(ctx context.Context, f ItemFilter, cursor s
 	if key != nil {
 		switch {
 		case results && len(key) == 2:
-			after.SettledAt, err = strconv.ParseInt(key[0], 10, 64)
+			after.FinishedAt, err = strconv.ParseInt(key[0], 10, 64)
 			if err != nil {
 				return itemContinuation{}, pagination.ErrInvalidCursor
 			}
@@ -231,7 +231,7 @@ func (c *QueryCoordinator) readItems(ctx context.Context, f ItemFilter, cursor s
 	}
 	key = []string{strconv.FormatInt(last.Ordinal, 10)}
 	if results {
-		key = []string{strconv.FormatInt(last.SettledAt, 10), last.ItemID.String()}
+		key = []string{strconv.FormatInt(last.FinishedAt, 10), last.ItemID.String()}
 	}
 	if bounded {
 		if f.Through == 0 {

@@ -256,15 +256,15 @@ func (t *TranscriptStore) forkTranscript(ctx context.Context, id identity.Sessio
 	return items, bodies, err
 }
 
-const activeRunItems = `h.run_id IN (SELECT run_id FROM runs WHERE session_id=? AND ` + nonTerminalRunPredicate + `)`
+const (
+	activeRunIDs         = `(SELECT run_id FROM runs WHERE session_id=? AND ` + nonTerminalRunPredicate + `)`
+	runningItem          = `status = '` + string(transcript.ItemRunning) + `'`
+	activeItemCandidates = runningItem + ` OR kind = '` + string(transcript.UserMessage) + `'`
 
-const recordedTool = `json_extract(payload, '$.tool.identity')`
-
-const unknownOutcome = `json_extract(payload, '$.failure.kind') = '` + string(tool.FailureUnknown) + `'`
-
-const completedToolResult = `json_extract(payload, '$.kind') = 'toolCall'
-	AND json_extract(payload, '$.status') = 'completed'
-	AND json_type(payload, '$.failure') IS NULL`
+	recordedTool        = `json_extract(payload, '$.tool.identity')`
+	completedToolResult = `kind = 'toolCall' AND status = 'completed'`
+	unknownOutcome      = `kind = 'toolCall' AND json_extract(payload, '$.failure.kind') = '` + string(tool.FailureUnknown) + `'`
+)
 
 func (t *TranscriptStore) listMatching(ctx context.Context, filter string, args ...any) ([]transcript.Item, error) {
 	return scopedValue(ctx, t.db.read, func(ctx context.Context) ([]transcript.Item, error) {

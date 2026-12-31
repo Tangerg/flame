@@ -15,7 +15,7 @@ import (
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
-const itemKindSQL = `CASE json_extract(h.payload,'$.kind')
+const itemKindSQL = `CASE h.kind
     WHEN 'userMessage' THEN 'user'
     WHEN 'agentMessage' THEN 'assistant'
     WHEN 'toolCall' THEN 'tool'
@@ -23,22 +23,20 @@ const itemKindSQL = `CASE json_extract(h.payload,'$.kind')
     WHEN 'compaction' THEN 'compaction'
     END`
 
-const settledAtSQL = `COALESCE(json_extract(h.payload,'$.finishedAt'),h.occurred_at)`
-
 func itemRecordSQL(columns string) string {
-	return `SELECT h.seq,h.revision,s.history_id,` + settledAtSQL + `,` + columns + `,
+	return `SELECT h.seq,h.revision,s.history_id,` + columns + `,
     COALESCE(i.seq,0),COALESCE(i.accepted_at,0),r.updated_at,r.outcome,` + inputEvidence + `,
     (SELECT json_group_array(child.run_id ORDER BY child.seq) FROM runs child
      WHERE child.parent_run_id=h.run_id AND child.spawned_by_item_id=h.item_id),
-    CASE WHEN json_extract(h.payload,'$.kind')='compaction' THEN
+    CASE WHEN h.kind='compaction' THEN
         (SELECT prior.item_id FROM history_items prior JOIN runs prior_run ON prior_run.run_id=prior.run_id
-         WHERE prior.session_id=h.session_id AND prior.seq<h.seq AND json_extract(prior.payload,'$.kind')!='reasoning'
+         WHERE prior.session_id=h.session_id AND prior.seq<h.seq AND prior.kind!='reasoning'
            AND (prior.run_id=h.run_id OR (r.parent_run_id IS NULL AND prior_run.parent_run_id IS NULL))
          ORDER BY prior.seq DESC LIMIT 1) END
     ` + storedTranscriptFrom + `
     JOIN sessions s ON s.id=h.session_id
     JOIN runs r ON r.run_id=h.run_id
-    WHERE json_extract(h.payload,'$.kind')!='reasoning'`
+    WHERE h.kind!='reasoning'`
 }
 
 func (t *TranscriptStore) LastOrdinal(ctx context.Context, id identity.SessionID) (int64, error) {
@@ -82,9 +80,11 @@ func (t *TranscriptStore) walkItems(ctx context.Context, columns string, f sessi
 		args = append(args, string(wanted))
 	}
 	if f.Active {
-		query += ` AND ` + activeRunItems + ` AND (
-            json_extract(h.payload,'$.status')=? OR (i.item_id IS NOT NULL AND ` + inputEvidence + `!=?))`
-		args = append(args, f.SessionID, transcript.ItemRunning, sessions.InputIncluded)
+		// Read the active runs' open items and inputs before joining their bodies.
+		query += ` AND h.seq IN (
+            SELECT seq FROM history_items WHERE run_id IN ` + activeRunIDs + ` AND (` + activeItemCandidates + `)
+        ) AND (i.item_id IS NULL OR ` + inputEvidence + `!=?)`
+		args = append(args, f.SessionID, sessions.InputIncluded)
 	}
 	if !f.RunID.IsZero() {
 		if f.IncludeChildren {
@@ -116,10 +116,10 @@ func (t *TranscriptStore) walkItems(ctx context.Context, columns string, f sessi
             AND EXISTS (SELECT 1 FROM tool_invocations t WHERE t.item_id=h.item_id AND t.session_id=h.session_id AND t.state=?)`
 		args = append(args, wanted.String(), runs.ToolInvocationCompleted)
 		if !after.ItemID.IsZero() {
-			query += " AND (" + settledAtSQL + ",h.item_id)" + comparison + "(?,?)"
-			args = append(args, after.SettledAt, after.ItemID)
+			query += " AND (h.tool_finished_at,h.item_id)" + comparison + "(?,?)"
+			args = append(args, after.FinishedAt, after.ItemID)
 		}
-		query += " ORDER BY " + settledAtSQL + direction + ",h.item_id" + direction
+		query += " ORDER BY h.tool_finished_at" + direction + ",h.item_id" + direction
 	} else {
 		if after.Ordinal != 0 {
 			query += " AND h.seq" + comparison + "?"
@@ -167,7 +167,7 @@ func readItemRecord(row scanRow) (sessions.ItemRecord, error) {
 	var input sessions.InputRecord
 	var accepted, updated int64
 	var children string
-	values := []any{&out.Position.Ordinal, &out.Revision, &out.HistoryID, &out.Position.SettledAt}
+	values := []any{&out.Position.Ordinal, &out.Revision, &out.HistoryID}
 	values = append(values, stored.fields()...)
 	values = append(values, &stored.displayBody, &input.Sequence, &accepted, &updated, &input.Outcome, &input.Evidence, &children, &out.ThroughItemID)
 	if err := row.Scan(values...); err != nil {
@@ -192,6 +192,9 @@ func readItemRecord(row scanRow) (sessions.ItemRecord, error) {
 		input.RootUpdatedAt = time.Unix(0, updated).UTC()
 		out.Delivery = &input
 	case transcript.ToolCall:
+		if stored.Payload.FinishedAt != nil {
+			out.Position.FinishedAt = *stored.Payload.FinishedAt
+		}
 		if err := framevalue.DecodeValue(jsontext.Value(children), &out.Children, "children"); err != nil {
 			return out, err
 		}

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
@@ -25,7 +24,6 @@ type RecoveryStore interface {
 	ListRecoveryCandidates(context.Context) ([]RecoveryCandidate, error)
 	RecoveryTree(context.Context, identity.RunID) ([]run.Run, error)
 	Pending(context.Context, identity.RunID) (Pending, bool, error)
-	LatestItemTime(context.Context, identity.SessionID) (time.Time, error)
 	SessionByID(ctx context.Context, sessionID identity.SessionID) (session.Session, error)
 	CheckpointReader
 	CommitRecovery(ctx context.Context, commit RecoveryCommit) error
@@ -131,13 +129,6 @@ func (r *Recovery) reconcileTrees(ctx context.Context) error {
 			}
 		}
 		if lost {
-			latest, err := r.store.LatestItemTime(ctx, candidate.SessionID)
-			if err != nil {
-				return err
-			}
-			if latest.After(at) {
-				at = latest
-			}
 			ending := run.Lost{Loss: run.Loss{Reason: reason}}
 			change, err := tree.terminate(ctx, r.store, ending, at, tree.items, tree.attempts)
 			if err != nil {

@@ -21,7 +21,7 @@ func newConversationStore(db *database) *ConversationStore {
 	return &ConversationStore{db: db}
 }
 
-const compacted = `json_extract(payload, '$.kind') = '` + string(transcript.Compaction) + `'`
+const compacted = `kind = '` + string(transcript.Compaction) + `'`
 
 // View selects only a root's summary. Deleting its Run deletes that item,
 // so an earlier branch automatically sees the last summary it actually kept.
