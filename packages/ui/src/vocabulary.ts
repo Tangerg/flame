@@ -1,5 +1,13 @@
 import * as stylex from "@stylexjs/stylex";
-import { color, font, motion, room, space, weight } from "./tokens.stylex";
+import {
+  color,
+  font,
+  motion,
+  room,
+  space,
+  surface,
+  weight,
+} from "./tokens.stylex";
 
 const appear = stylex.keyframes({ from: { opacity: 0 } });
 
@@ -9,6 +17,13 @@ export const vocab = stylex.create({
   hold: { flexShrink: 0 },
   min: { minWidth: 0 },
   sourceHeight: { maxHeight: room.source },
+  // The plane of its place once more, for a part that covers what passes beneath it.
+  ground: { backgroundColor: room.ground, backgroundImage: surface.texture },
+  // Keeps a picture apart from a plane of its own color.
+  mediaEdge: {
+    outline: "1px solid var(--color-media-edge)",
+    outlineOffset: "-1px",
+  },
   column: { display: "flex", flexDirection: "column" },
   // Has what the rest of its column leaves over, and scrolls.
   scroller: {

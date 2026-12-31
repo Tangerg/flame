@@ -40,6 +40,7 @@ import {
 const mb = stylex.create({
   sourceText: { whiteSpace: "pre-wrap" },
   pending: { height: space.s24 },
+  expanded: { display: "grid", justifyContent: "safe center" },
 });
 
 // Diagram text is SVG, positioned by coordinates rather than text flow.
@@ -213,9 +214,9 @@ function ExpandedDiagram({ svg }: { svg: RenderedMermaidSvg }) {
   const displayed = useMemo(() => copyMermaidSvg(svg, `viewer-${id}`), [svg, id]);
   return (
     <div
-      data-slot="mermaid-full"
       role="img"
       aria-label={t("markdown.diagram")}
+      {...stylex.props(mb.expanded)}
       dangerouslySetInnerHTML={{ __html: displayed }}
     />
   );

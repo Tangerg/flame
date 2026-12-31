@@ -133,13 +133,7 @@ export function installDocumentAppearance<T extends AppearancePreference>(
   }
 
   function applyPaperTexture(preference: AppearancePreference): void {
-    const root = document.documentElement;
-    if (preference.paperTexture === "off") {
-      root.removeAttribute("data-paper-texture");
-    } else {
-      root.dataset.paperTexture = preference.paperTexture;
-    }
-    root.style.setProperty(
+    document.documentElement.style.setProperty(
       "--surface-texture",
       paperTextureImage(
         preference.paperTexture,

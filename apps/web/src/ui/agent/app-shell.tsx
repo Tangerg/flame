@@ -1,10 +1,13 @@
 import * as stylex from "@stylexjs/stylex";
-import { type ReactNode, createContext, useContext, useMemo, useState } from "react";
+import { createContext, use, useState, type ReactNode } from "react";
 import { ContentVisibility, PaneSplit } from "@flame/ui";
 import { room } from "@flame/ui/tokens.stylex";
-import { clsx } from "clsx";
+import { plane, seam } from "./planes";
+import { shell, windowBar } from "./shell.stylex";
 import { AgentCompactSidebar, AgentSidebar } from "./sidebar";
-import { AgentDrawerToggle } from "./surface-header";
+import { HeaderStart } from "./surface-header";
+import { AgentSidebarToggle } from "./window-buttons";
+
 interface AgentAppShellProps {
   sidebar?: ReactNode;
   sidebarLabel: string;
@@ -23,33 +26,36 @@ interface AgentAppShellProps {
 }
 
 const styles = stylex.create({
-  // The floor between the two islands is the end of the sidebar's pane.
-  seam: { [room.paneGrip]: "calc(var(--island-inset, 0px) / -2)" },
-  content: {
+  window: {
+    [room.paneGrip]: `calc(${shell.gap} / -2)`,
     position: "relative",
     display: "flex",
-    height: "100%",
-    minHeight: 0,
-    minWidth: 0,
-    flex: 1,
-    zIndex: "var(--layer-card)",
+    width: "100%",
+    height: "100dvh",
+    overflow: "hidden",
   },
-  drawer: { height: "100%" },
-  hidden: { visibility: "hidden" },
+  sidebar: { height: "100%" },
+  covered: { visibility: "hidden" },
+  main: {
+    display: "flex",
+    height: "100%",
+    paddingInlineEnd: shell.gap,
+    paddingBlockEnd: shell.gap,
+    isolation: "isolate",
+    transitionProperty: "padding-inline-start",
+    transitionDuration: "var(--dur-drawer)",
+    transitionTimingFunction: "var(--ease-drawer)",
+  },
+  // Beside the sidebar, its own margin is the floor between the two.
+  atEdge: { paddingInlineStart: shell.gap },
+  messages: { "--toast-top": windowBar.height, display: "contents" },
 });
 
-const AgentShellContext = createContext<{
-  shell: HTMLDivElement | null;
-  notificationLayer: HTMLDivElement | null;
-}>({ shell: null, notificationLayer: null });
-
-export function useAgentShellElement() {
-  return useContext(AgentShellContext).shell;
-}
+const NotificationLayer = createContext<HTMLDivElement | null>(null);
 
 /** The element notifications render into and read their free band from. */
 export function useAgentNotificationLayer() {
-  return useContext(AgentShellContext).notificationLayer;
+  return use(NotificationLayer);
 }
 
 export function AgentAppShell({
@@ -68,38 +74,25 @@ export function AgentAppShell({
   main,
   overlay,
 }: AgentAppShellProps) {
-  const [shell, setShell] = useState<HTMLDivElement | null>(null);
   const [notificationLayer, setNotificationLayer] = useState<HTMLDivElement | null>(null);
-  const elements = useMemo(() => ({ shell, notificationLayer }), [shell, notificationLayer]);
   const hasSidebar = sidebar !== undefined;
   const showSidebar = hasSidebar && !sidebarCovered;
   const dockedSidebar = hasSidebar && !compactSidebar;
+  const beside = dockedSidebar && sidebarOpen;
+  const button = compactSidebar ? "drawer" : sidebarOpen ? "free" : "sidebar";
+  const corner = showSidebar ? button : "system";
 
   return (
-    <div
-      ref={setShell}
-      className="agent-shell"
-      data-sidebar={
-        showSidebar
-          ? compactSidebar
-            ? "compact"
-            : sidebarOpen
-              ? "expanded"
-              : "collapsed"
-          : "absent"
-      }
-    >
-      <AgentShellContext.Provider value={elements}>
+    <div {...stylex.props(plane.floor, styles.window)}>
+      <NotificationLayer value={notificationLayer}>
         {dockedSidebar && showSidebar && (
-          <div className="agent-window-sidebar-control">
-            <AgentDrawerToggle
-              collapsed={!sidebarOpen}
-              onToggle={() => onSidebarChange(!sidebarOpen)}
-              expandLabel={sidebarExpandLabel}
-              collapseLabel={sidebarCollapseLabel}
-              shortcut={sidebarShortcut}
-            />
-          </div>
+          <AgentSidebarToggle
+            collapsed={!sidebarOpen}
+            onClick={() => onSidebarChange(!sidebarOpen)}
+            expandLabel={sidebarExpandLabel}
+            collapseLabel={sidebarCollapseLabel}
+            shortcut={sidebarShortcut}
+          />
         )}
         {hasSidebar && compactSidebar && (
           <AgentCompactSidebar
@@ -108,6 +101,7 @@ export function AgentAppShell({
             covered={sidebarCovered}
             expandLabel={sidebarExpandLabel}
             collapseLabel={sidebarCollapseLabel}
+            shortcut={sidebarShortcut}
             onOpenChange={onSidebarChange}
           >
             {sidebar}
@@ -115,7 +109,6 @@ export function AgentAppShell({
         )}
         <PaneSplit
           resizeLabel={sidebarCovered ? null : sidebarResizeLabel}
-          handleClassName={clsx("agent-seam-rail", stylex.props(styles.seam).className)}
           slide={dockedSidebar ? "drawer" : "none"}
           defaultLayout={sidebarLayout}
           onLayoutCommit={onLayoutChanged}
@@ -132,7 +125,7 @@ export function AgentAppShell({
               <div
                 inert={sidebarCovered}
                 aria-hidden={sidebarCovered || undefined}
-                {...stylex.props(styles.drawer, sidebarCovered && styles.hidden)}
+                {...stylex.props(seam.end, styles.sidebar, sidebarCovered && styles.covered)}
               >
                 <ContentVisibility visible={!sidebarCovered}>
                   <AgentSidebar label={sidebarLabel}>{sidebar}</AgentSidebar>
@@ -141,13 +134,15 @@ export function AgentAppShell({
             </PaneSplit.Pane>
           )}
           <PaneSplit.Pane id="main" minSize={compactSidebar ? 0 : 440}>
-            <div {...stylex.props(styles.content)}>{main}</div>
+            <div {...stylex.props(styles.main, !beside && styles.atEdge)}>
+              <HeaderStart value={corner}>{main}</HeaderStart>
+            </div>
           </PaneSplit.Pane>
         </PaneSplit>
         {overlay}
         {/* Band insets change with the composer; published here, they restyle only notifications. */}
-        <div ref={setNotificationLayer} className="agent-notification-layer" />
-      </AgentShellContext.Provider>
+        <div ref={setNotificationLayer} {...stylex.props(styles.messages)} />
+      </NotificationLayer>
     </div>
   );
 }

@@ -26,6 +26,7 @@ type WorkspaceWindowExit =
   { kind: "close"; onClose: () => void } | { kind: "return"; label: string; onReturn: () => void };
 
 export function WorkspaceWindowHeader({
+  place,
   title,
   titleHint,
   titleSlotRef,
@@ -34,6 +35,7 @@ export function WorkspaceWindowHeader({
   onKeyDown,
   children,
 }: {
+  place: "page" | "settings";
   title: string;
   titleHint?: string;
   titleSlotRef?: Ref<HTMLDivElement>;
@@ -45,7 +47,7 @@ export function WorkspaceWindowHeader({
   const t = useT();
   return (
     <AgentSurfaceHeader
-      corner="window"
+      place={place}
       data-slot="workspace-window-header"
       data-workbench-close="view"
       onKeyDown={onKeyDown}

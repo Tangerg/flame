@@ -1,7 +1,7 @@
 import type { Scheme } from "@/lib/appearance";
 import type { Label } from "@/lib/i18n/index";
 import type { ColorThemeSpec } from "@/features/theme/public/types";
-import type { AppLayout, AppearancePreference } from "./appearance";
+import type { AppearancePreference } from "./appearance";
 import { interpolate, rgbColor } from "./color";
 import {
   WCAG_AA_TEXT,
@@ -100,39 +100,6 @@ const PLANE_STEP: Record<
   dark: { surface: 3, sunken: 4, divider: 4, border: 5, borderStrong: 7 },
 };
 
-function liftedPlane(scheme: Scheme, neutral: Scale): string {
-  return scheme === "light" ? mixOklab("#ffffff", step(neutral, 1), 85) : step(neutral, 2);
-}
-
-// The declared background is the window floor. Islands lift the reading plane one plane toward
-// the light so content outranks the floor the drawer shares; classic reads on the floor itself
-// and recedes the drawer by a plane in light.
-function shellPlanes(layout: AppLayout, scheme: Scheme, neutral: Scale) {
-  const floor = step(neutral, 1);
-  return layout === "islands"
-    ? { floor, canvas: liftedPlane(scheme, neutral), drawer: floor }
-    : { floor, canvas: floor, drawer: step(neutral, scheme === "light" ? 2 : 1) };
-}
-
-// Classic marks navigation's current row with the accent selection.
-const NAVIGATION_WASH: Record<AppLayout, Record<string, string>> = {
-  islands: {},
-  classic: {
-    "wash-nav-current": "var(--wash-selected)",
-    "wash-nav-current-hover": "var(--wash-selected-hover)",
-  },
-};
-
-// Classic recedes an attached Dock slightly below the reading plane it borders.
-const DOCK_PLANE: Record<AppLayout, string> = {
-  islands: "var(--color-canvas)",
-  classic: "color-mix(in oklab, var(--color-canvas) 25%, var(--surface-secondary))",
-};
-
-function elevatedPlane(scheme: Scheme, neutral: Scale): string {
-  return scheme === "light" ? liftedPlane(scheme, neutral) : step(neutral, PLANE_STEP.dark.surface);
-}
-
 export function paletteThemeContribution(
   ...args: Parameters<typeof paletteThemePreview>
 ): ColorThemeSpec {
@@ -143,7 +110,7 @@ export function paletteThemePreview(
   theme: PaletteTheme,
   preferredAccent: string,
   contrast: number,
-  preference: Pick<AppearancePreference, "layout" | "paperTexture" | "paperTextureStrength">,
+  preference: Pick<AppearancePreference, "paperTexture" | "paperTextureStrength">,
 ) {
   const { scheme, palette } = theme;
   const background = palette.background ?? SCHEME_BASE[scheme].background;
@@ -152,20 +119,23 @@ export function paletteThemePreview(
   const separation = 0.6 + 1.6 * (Math.min(100, Math.max(0, contrast)) / 100);
   const planes = PLANE_STEP[scheme];
   const neutral = neutralScale(background, foreground, scheme, separation, planes.sunken);
-  const { floor, canvas, drawer } = shellPlanes(preference.layout, scheme, neutral);
+  const floor = step(neutral, 1);
   const surface = step(neutral, planes.surface);
-  const elevated = elevatedPlane(scheme, neutral);
   const sunken = step(neutral, planes.sunken);
-  // Only the canvas, drawer and surface carry paper; their worst-case painted planes join the
+  // What is read stands one step nearer the light than the floor of the window. The raised planes
+  // share that step in light and take another one in dark.
+  const canvas = scheme === "light" ? mixOklab("#ffffff", floor, 85) : step(neutral, 2);
+  const elevated = scheme === "light" ? canvas : surface;
+  // Only the canvas, floor and surface carry paper; their worst-case painted planes join the
   // legibility checks so every ink derived below stays readable over the texture.
   const paperPlanes = paperTextureBackgrounds(
     preference.paperTexture,
     preference.paperTextureStrength,
     scheme,
-    [canvas, drawer, surface],
+    [canvas, floor, surface],
   );
   const textPlanes = [sunken, elevated, ...paperPlanes];
-  const backgrounds = [canvas, drawer, surface, elevated, sunken, ...paperPlanes];
+  const backgrounds = [canvas, floor, surface, elevated, sunken, ...paperPlanes];
   const scale = (color: string) => {
     const solid = solidFill(color);
     const washedPlanes = backgrounds.map((plane) => compositeColor(solid, plane, WASH_OPACITY));
@@ -219,11 +189,8 @@ export function paletteThemePreview(
       "surface-tertiary": sunken,
       segment,
       default: surface2,
-      "color-drawer": drawer,
-      "color-dock": DOCK_PLANE[preference.layout],
       "wash-selected": selectionPaint((SELECTION_MIX.selected * selection) / 100),
       "wash-selected-hover": selectionPaint((SELECTION_MIX.selectedHover * selection) / 100),
-      ...NAVIGATION_WASH[preference.layout],
 
       foreground: text,
       "foreground-bright": mixOklab(text, scheme === "dark" ? "#ffffff" : "#000000", 80),

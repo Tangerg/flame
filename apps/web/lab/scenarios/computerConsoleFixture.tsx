@@ -4,7 +4,6 @@ import { useLocale } from "@/lib/i18n/index";
 import type { PluginComponent, WorkbenchContext } from "@flame/component-sdk";
 import * as stylex from "@stylexjs/stylex";
 import { vocab } from "@flame/ui";
-import { AgentWorkspaceView } from "@/ui/agent/index";
 import {
   HTTP_HEADERS,
   PLUGINS_STREAM_EVENT,
@@ -766,11 +765,9 @@ export async function createComputerConsoleFixture(requestedState: string | null
   return {
     node: (
       <div {...stylex.props(styles.frame)}>
-        <AgentWorkspaceView>
-          <div {...stylex.props(vocab.scroller)}>
-            <ConsoleFixture Computer={Computer} context={context} />
-          </div>
-        </AgentWorkspaceView>
+        <div {...stylex.props(vocab.scroller)}>
+          <ConsoleFixture Computer={Computer} context={context} />
+        </div>
       </div>
     ),
     client,

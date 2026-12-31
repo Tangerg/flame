@@ -1,123 +1,102 @@
 import * as stylex from "@stylexjs/stylex";
-import { iconGlyph } from "@/ui/icons/index";
-import type { ComponentPropsWithoutRef, MouseEvent } from "react";
-import { focusedDraft } from "@/ui/agent/draft-focus";
-import { clsx } from "clsx";
-import { Tooltip, Icon, GlyphSwap } from "@flame/ui";
-type AgentHeaderCorner = "window" | "drawer";
+import { createContext, use, type ComponentPropsWithoutRef } from "react";
+import { layout, space } from "@flame/ui/tokens.stylex";
+import { readingGutter, shell, windowBar } from "./shell.stylex";
 
 const styles = stylex.create({
-  rightEdge: { transform: "scaleX(-1)" },
+  bar: {
+    // The window moves with it. `globals.css` keeps the controls in it from doing so.
+    "--wails-draggable": "drag",
+    display: "flex",
+    height: windowBar.height,
+    flexShrink: 0,
+    alignItems: "center",
+    gap: space.s2,
+    transitionProperty: "padding-inline",
+    transitionDuration: "var(--dur-drawer)",
+    transitionTimingFunction: "var(--ease-drawer)",
+  },
 });
 
-interface AgentSurfaceHeaderProps extends ComponentPropsWithoutRef<"div"> {
-  divider?: boolean;
-  corner?: AgentHeaderCorner;
+// Beside those buttons the work starts one gap from the edge of the window.
+const afterSidebarButton = `calc(${windowBar.afterSidebarButton} - ${shell.gap})`;
+
+const starts = stylex.create({
+  free: { "--header-start": "0px" },
+  system: { "--header-start": `calc(var(--window-controls-gutter) - ${shell.gap})` },
+  sidebar: { "--header-start": afterSidebarButton },
+  // The same button of a narrow window, where the sidebar opens over the work.
+  drawer: { "--header-start": afterSidebarButton, transitionProperty: "none" },
+});
+
+const ends = stylex.create({
+  free: { "--header-end": "0px" },
+  dock: { "--header-end": windowBar.dockButtons },
+});
+
+/** The buttons of the window in the corner where a header starts, which it makes room for. */
+export const HeaderStart = createContext<keyof typeof starts>("free");
+/** The buttons of the window in the corner where a header ends. */
+export const HeaderEnd = createContext<keyof typeof ends>("free");
+
+const pageEnd = {
+  default: `max(${layout.compactGutter}, var(--header-end))`,
+  "@media (min-width: 640px)": `max(${layout.pageGutter}, var(--header-end))`,
+};
+
+/** Each starts where the text below it does, unless the buttons of the window stand there. */
+const places = stylex.create({
+  conversation: {
+    height: "auto",
+    minHeight: windowBar.height,
+    paddingInlineStart: {
+      default: `max(${readingGutter.narrow}, var(--header-start))`,
+      "@container conversation (min-width: 640px)": `max(${readingGutter.wide}, var(--header-start))`,
+    },
+    paddingInlineEnd: {
+      default: `max(${readingGutter.narrow}, var(--header-end))`,
+      "@container conversation (min-width: 640px)": `max(${readingGutter.wide}, var(--header-end))`,
+    },
+  },
+  page: {
+    paddingInlineStart: {
+      default: `max(${layout.compactGutter}, var(--header-start))`,
+      "@media (min-width: 640px)": `max(${layout.pageGutter}, var(--header-start))`,
+    },
+    paddingInlineEnd: pageEnd,
+  },
+  settings: {
+    paddingInlineStart: `max(calc(var(--density-navigation-gutter) + ${space.s2}), var(--header-start))`,
+    paddingInlineEnd: pageEnd,
+  },
+  dock: {
+    gap: space.s1,
+    paddingInlineStart: `max(calc(${layout.edgeGutter} - ${space.s2}), var(--header-start))`,
+    paddingInlineEnd: "var(--header-end)",
+  },
+});
+
+const CONVERSATION = "data-conversation-header";
+
+/** Whether the element is a part of the conversation's own search, which stands in its header. */
+export function inConversationFind(element: Element): boolean {
+  return element.closest(`[${CONVERSATION}] [role="search"]`) !== null;
 }
 
+/** The part of the window's bar over a plane. Without a place it is the bare strip. */
 export function AgentSurfaceHeader({
-  divider = true,
-  corner,
-  className,
-  children,
+  place,
   ...props
-}: AgentSurfaceHeaderProps) {
+}: Omit<ComponentPropsWithoutRef<"div">, "className" | "style"> & {
+  place?: keyof typeof places;
+}) {
+  const start = use(HeaderStart);
+  const end = use(HeaderEnd);
   return (
     <div
       {...props}
-      data-window-corner={corner === "window" ? "" : undefined}
-      className={clsx(
-        "agent-surface-header",
-        corner === "drawer" && "agent-drawer-header",
-        divider && "agent-surface-divider",
-        className,
-      )}
-    >
-      {children}
-    </div>
-  );
-}
-
-function focusedInput(button: HTMLElement) {
-  const active = button.ownerDocument.activeElement;
-  return active instanceof HTMLElement && active.closest('.agent-conversation-pane [role="search"]')
-    ? active
-    : focusedDraft(button);
-}
-
-// A pointer toggle should leave typing and Find navigation uninterrupted.
-function retainInputFocus(event: MouseEvent<HTMLElement>) {
-  if (event.button === 0 && focusedInput(event.currentTarget)) event.preventDefault();
-}
-
-export function AgentDockToggle({
-  open,
-  onToggle,
-  showLabel,
-  hideLabel,
-  shortcut,
-}: {
-  open: boolean;
-  onToggle: (button: HTMLElement, input: HTMLElement | null) => void;
-  showLabel: string;
-  hideLabel: string;
-  shortcut?: string;
-}) {
-  return (
-    <Tooltip.Button
-      shortcut={shortcut}
-      placement="bottom end"
-      aria-expanded={open}
-      aria-label={open ? hideLabel : showLabel}
-      onMouseDown={retainInputFocus}
-      onClick={({ currentTarget }) => onToggle(currentTarget, focusedInput(currentTarget))}
-      variant="ghost"
-      isIconOnly
-      size="sm"
-    >
-      <GlyphSwap
-        rest={<Icon glyph={iconGlyph("panel-r")} />}
-        hover={
-          <Icon
-            glyph={iconGlyph(open ? "sidebar-close" : "sidebar-open")}
-            size="md"
-            {...stylex.props(styles.rightEdge)}
-          />
-        }
-      />
-    </Tooltip.Button>
-  );
-}
-
-export function AgentDrawerToggle({
-  collapsed,
-  onToggle,
-  expandLabel,
-  collapseLabel,
-  shortcut,
-}: {
-  collapsed: boolean;
-  onToggle: () => void;
-  expandLabel: string;
-  collapseLabel: string;
-  shortcut?: string;
-}) {
-  return (
-    <Tooltip.Button
-      shortcut={shortcut}
-      placement="bottom start"
-      aria-expanded={!collapsed}
-      aria-label={collapsed ? expandLabel : collapseLabel}
-      onMouseDown={retainInputFocus}
-      onClick={onToggle}
-      variant="ghost"
-      isIconOnly
-      size="sm"
-    >
-      <GlyphSwap
-        rest={<Icon glyph={iconGlyph("panel-l")} />}
-        hover={<Icon glyph={iconGlyph(collapsed ? "sidebar-open" : "sidebar-close")} size="md" />}
-      />
-    </Tooltip.Button>
+      {...(place === "conversation" ? { [CONVERSATION]: "" } : {})}
+      {...stylex.props(styles.bar, starts[start], ends[end], place && places[place])}
+    />
   );
 }

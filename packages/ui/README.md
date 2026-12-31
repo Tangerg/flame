@@ -873,7 +873,8 @@ content moves elsewhere, or set `resizeLabel` to null while covered.
 Read the saved proportions once with `defaultLayout` and store the values
 of `onLayoutCommit`. A pane slides open and shut while its content keeps the
 width it has when open. Set `slide` to `drawer` for a pane that a drawer moves
-along with, and to `none` for one that takes its place at once.
+along with, and to `none` for one that takes its place at once. Where the panes
+stand apart, set `room.paneGrip` around the split to center its bar in the gap.
 
 Use `SplitView` when one of the open views can stay beside another.
 Keep `active` and the optional `beside` in a single `SplitSelection`.
@@ -1579,7 +1580,7 @@ The full path appears on hover or focus when the row runs out of room. A rename
 keeps both names visible ahead of their shared folder. Show `ReviewCounts`
 only for files with changed lines.
 
-`Panel` sets the measure and responsive gutters. Keep
+`Panel` sets the measure and responsive gutters, on the plane of its place. Keep
 identity in `PanelHeader`, filters and actions in `controls`, and scrolling
 content in the body. A hosted panel keeps its accessible heading when the shell
 presents the title. Let the host scroll by default. When the reader searches or
@@ -1852,7 +1853,8 @@ context menu with its own interaction model.
 - A whole pane that takes the keyboard shows a short bar at its start, because
   a ring around it would outshout what is in it. Put `focusBar.pane` on what
   takes the focus and `focusBar.surface` on the positioned element around it.
-- Let the innermost overlay handle Escape. A tooltip explains a control.
+- Let the innermost overlay handle Escape. A tooltip explains a control and
+  leaves the key to what the control stands on.
   Put interactive content in a popover or dialog. Give icon-only controls
   their own names even when a tooltip is present.
 - Popups stand at one distance from their controls and never outgrow the room
@@ -1923,7 +1925,7 @@ context menu with its own interaction model.
   button with a `⌄` at its end opens a list over the page.
 - Whatever lies under the pointer in a list, a table or a tree takes
   `surface.hover`. It lets the plane beneath it through, so a part that covers
-  others needs a ground of its own. The current one takes `surface.navCurrent`.
+  others needs a ground of its own. The current one takes `surface.current`.
 - What comes into place by itself fades in with `vocab.appear`. Words and marks
   about a wait take `vocab.appearLate`, because most waits end before they could
   be read.
@@ -1953,7 +1955,8 @@ others what they need under a name of its own:
 - What a place gives to the parts in it is a token of
   [`room`](src/tokens.stylex.ts), such as how high source may get. The place
   sets it on an element and the parts read it. Whatever paints a plane sets
-  `room.ground` to its color, which covers what passes beneath a pinned part.
+  `room.ground` to its color. A part that covers others paints that plane once
+  more with `vocab.ground`, and the rest of the content paints none.
 - What a part takes from the text around it is a constant such as `prose.step`.
 - What code has to find in the page is a function such as `closestPanelBody`.
 

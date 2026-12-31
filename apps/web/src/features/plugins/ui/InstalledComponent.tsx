@@ -15,12 +15,12 @@ import {
 } from "react";
 import { useLocale, useT } from "@/lib/i18n/index";
 import {
-  useContentVisible,
   EmptyState,
   Button,
   NoticeTray,
   PanelStandIn,
   SkeletonText,
+  usePlacement,
 } from "@flame/ui";
 import { RealmError } from "@frame/runtime/browser";
 import { iconGlyph } from "@/ui/icons/index";
@@ -94,6 +94,7 @@ import {
   createComposerSlashHintRegistration,
   createTextSelectionActionRegistration,
 } from "@/features/plugins/adapters/clientCommands";
+import { useSayReload } from "@/features/plugins/public/reloadMessage";
 import {
   createComponentNotifications,
   createComponentSettlementSubscription,
@@ -180,7 +181,7 @@ function ComponentRecovery({
   reload?: () => Promise<void>;
 }) {
   const t = useT();
-  const visible = useContentVisible();
+  const { density, visibility } = usePlacement();
   const runtimeStore = useRuntimeProcess()?.storeNamespace;
   const [pending, setPending] = useState(false);
   const [reloadError, setReloadError] = useState<string>();
@@ -198,14 +199,13 @@ function ComponentRecovery({
     }
   };
   const reloadRequired = failure.kind === "reload_required";
+  const isView = density !== null;
+  useSayReload(reloadRequired && reload !== undefined && isView && visibility.visible);
   const diagnostics = [failure.kind === "render" ? failure.diagnostics : undefined, reloadError]
     .filter(Boolean)
     .join("\n\n");
   return (
-    <PanelStandIn
-      role={reloadRequired && !reloadError ? "status" : "alert"}
-      data-slot={reloadRequired && visible && reload ? "installed-component-reload" : undefined}
-    >
+    <PanelStandIn role={reloadRequired && !reloadError ? "status" : "alert"}>
       <EmptyState
         align="start"
         title={t(reloadRequired ? "window.reload.panels" : "plugins.view.failed")}

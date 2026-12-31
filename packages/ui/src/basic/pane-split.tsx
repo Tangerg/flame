@@ -1,5 +1,4 @@
 import * as stylex from "@stylexjs/stylex";
-import { clsx } from "clsx";
 import { useRef, useState, type ReactElement, type ReactNode } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import { motion, room, space, surface } from "../tokens.stylex";
@@ -14,6 +13,8 @@ const styles = stylex.create({
   },
   end: { display: "flex", justifyContent: "flex-end" },
   content: {
+    // What the place around a split says of its bar goes for this one alone.
+    [room.paneGrip]: "0px",
     flexShrink: 0,
     width: "100%",
     minWidth: "var(--pane-held-width, 0px)",
@@ -93,7 +94,6 @@ type Layout = Record<string, number>;
 export interface PaneSplitProps {
   children: [Slot, Slot];
   resizeLabel: string | null;
-  handleClassName?: string;
   /**
    * How a pane opens and closes. A `drawer` moves with what the window shows above it, and
    * `none` changes the page at once.
@@ -112,7 +112,6 @@ function heldShare(before: number, after: number) {
 function PaneSplitRoot({
   children: [first, second],
   resizeLabel,
-  handleClassName,
   slide = "panel",
   defaultLayout,
   onLayoutCommit,
@@ -153,13 +152,7 @@ function PaneSplitRoot({
     >
       {first}
       {handleLabel && (
-        <Separator
-          aria-label={handleLabel}
-          className={clsx(
-            stylex.props(styles.handle).className,
-            handleClassName,
-          )}
-        />
+        <Separator aria-label={handleLabel} {...stylex.props(styles.handle)} />
       )}
       {second}
     </Group>

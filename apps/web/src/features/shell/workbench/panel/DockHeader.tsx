@@ -48,9 +48,7 @@ export function DockHeader({
   const t = useT();
   return (
     <AgentSurfaceHeader
-      divider={false}
-      corner={filling ? "window" : undefined}
-      className="agent-dock-header"
+      place="dock"
       onPointerDownCapture={({ currentTarget, target }) => {
         // Capture before the press moves focus. Events from a menu portal belong to that visit.
         if (!currentTarget.contains(target as Node)) return;

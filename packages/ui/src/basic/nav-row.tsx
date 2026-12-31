@@ -76,12 +76,10 @@ const rowStyles = stylex.create({
     },
     backgroundColor: {
       default: room.rowFill,
-      ":hover:not(:disabled, [aria-disabled=true], [data-disabled])":
+      ":hover:not(:disabled, [aria-disabled=true], [data-disabled], [data-active])":
         surface.hover,
-      ":focus-visible": surface.hover,
-      ":is([data-active])": surface.navCurrent,
-      ":is([data-active]):is(:hover:not(:disabled, [aria-disabled=true], [data-disabled]), :focus-visible)":
-        surface.navCurrentHover,
+      ":focus-visible:where(:not([data-active]))": surface.hover,
+      ":is([data-active])": surface.current,
     },
     transitionProperty: "background-color, color",
     transitionDuration: motion.color,
@@ -91,12 +89,10 @@ const rowStyles = stylex.create({
     backgroundColor: {
       default: room.rowFill,
       ":not([data-active]):has(> [data-slot=item-highlight])": "transparent",
-      ":hover:not(:disabled, [aria-disabled=true], [data-disabled])":
+      ":hover:not(:disabled, [aria-disabled=true], [data-disabled], [data-active])":
         "transparent",
-      ":focus-visible": surface.hover,
-      ":is([data-active])": surface.navCurrent,
-      ":is([data-active]):is(:hover:not(:disabled, [aria-disabled=true], [data-disabled]), :focus-visible)":
-        surface.navCurrent,
+      ":focus-visible:where(:not([data-active]))": surface.hover,
+      ":is([data-active])": surface.current,
     },
     position: "relative",
     isolation: "isolate",

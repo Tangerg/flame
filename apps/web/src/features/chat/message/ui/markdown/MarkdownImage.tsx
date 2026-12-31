@@ -1,10 +1,9 @@
 import * as stylex from "@stylexjs/stylex";
 import { useMemo, useState } from "react";
-import { clsx } from "clsx";
 import { useT } from "@/lib/i18n/index";
 
 import { ImagePreviewGallery } from "@/features/chat/message/ui/ImagePreviewGallery";
-import { ImageNotice, ButtonPrimitive } from "@flame/ui";
+import { ImageNotice, ButtonPrimitive, vocab } from "@flame/ui";
 import { radius, space } from "@flame/ui/tokens.stylex";
 import { inlineImageSize, isInlineImage } from "@/lib/inlineImage";
 const mi = stylex.create({
@@ -73,10 +72,7 @@ export function MarkdownImage({
         height={size?.height}
         decoding="async"
         onError={() => setFailedSource(src)}
-        className={clsx(
-          "media-edge",
-          stylex.props(mi.image, layout === "paragraph" ? mi.wide : mi.measured).className,
-        )}
+        {...stylex.props(vocab.mediaEdge, mi.image, layout === "paragraph" ? mi.wide : mi.measured)}
       />
     );
   }
@@ -106,7 +102,7 @@ export function MarkdownImage({
             height={size?.height}
             decoding="async"
             onError={() => setFailedSource(src)}
-            className={clsx("media-edge", stylex.props(mi.image).className)}
+            {...stylex.props(vocab.mediaEdge, mi.image)}
           />
         </ButtonPrimitive>
       )}

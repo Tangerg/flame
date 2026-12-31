@@ -2,7 +2,6 @@ import { visualPackage } from "./componentSnapshots";
 import type { ReactNode } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { vocab } from "@flame/ui";
-import { AgentWorkspaceView } from "@/ui/agent/index";
 import type { WorkbenchContext } from "@flame/component-sdk";
 import type {
   PluginClientComponent,
@@ -130,21 +129,19 @@ export async function createCompositionFixture(
     client: runtime,
     node: (
       <div {...stylex.props(styles.frame)}>
-        <AgentWorkspaceView>
-          <div {...stylex.props(vocab.scroller)}>
-            <RenderingComponent
-              entry={Board}
-              component={reference}
-              process={process}
-              compose={compositions.renderer(lifetime, [reference])}
-              saveFile={async () => "requested"}
-              runtime={runtime}
-              binding={undefined}
-              lifetime={lifetime}
-              resources={lifetime.lifetime.signal}
-            />
-          </div>
-        </AgentWorkspaceView>
+        <div {...stylex.props(vocab.scroller)}>
+          <RenderingComponent
+            entry={Board}
+            component={reference}
+            process={process}
+            compose={compositions.renderer(lifetime, [reference])}
+            saveFile={async () => "requested"}
+            runtime={runtime}
+            binding={undefined}
+            lifetime={lifetime}
+            resources={lifetime.lifetime.signal}
+          />
+        </div>
       </div>
     ),
   };

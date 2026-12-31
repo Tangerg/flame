@@ -31,7 +31,6 @@ import {
   radius,
   room,
   space,
-  surface,
   type,
   weight,
 } from "../tokens.stylex";
@@ -45,11 +44,6 @@ const styles = stylex.create({
     minHeight: "100%",
     flexShrink: 0,
     color: color.foreground,
-    backgroundColor: surface.canvas,
-    backgroundImage: {
-      default: null,
-      ":is([data-paper-texture] *)": surface.texture,
-    },
     fontFamily: font.sans,
     lineHeight: leading.body,
     minWidth: 0,
@@ -136,11 +130,6 @@ const styles = stylex.create({
     flexDirection: "column",
     gap: layout.contentGap,
     paddingBlock: layout.controlGap,
-    backgroundColor: surface.canvas,
-    backgroundImage: {
-      default: null,
-      ":is([data-paper-texture] *)": surface.texture,
-    },
     minWidth: 0,
   },
   compactControls: { paddingBlock: 0 },

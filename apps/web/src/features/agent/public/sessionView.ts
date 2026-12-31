@@ -4,7 +4,6 @@ import type {
   ToolCategory,
   RunStatus as AgentRunStatus,
 } from "@/foundation/protocolValues.generated";
-export type { AgentMessagePhase, AgentRunStatus };
 import type { CapturedToolResult, RecordedFileChange } from "@flame/component-sdk";
 import type {
   Action,
@@ -17,6 +16,9 @@ import type {
   DeliveryOrigin,
 } from "@flame/runtime-client/wire";
 import type { ContentBlock } from "./contentBlock";
+
+export type { AgentMessagePhase, AgentRunStatus };
+
 type MessageRole = "user" | "assistant" | "system";
 
 export type { PlanStep } from "@flame/runtime-client/wire";

@@ -1,5 +1,4 @@
 import * as stylex from "@stylexjs/stylex";
-import { clsx } from "clsx";
 import {
   use,
   useEffectEvent,
@@ -28,9 +27,10 @@ import {
   useFieldVisibility,
   vocab,
 } from "@flame/ui";
-import { layout, space, surface } from "@flame/ui/tokens.stylex";
+import { layout, space } from "@flame/ui/tokens.stylex";
 import { SettingsWindowTitleSlot } from "@/features/settings/public/windowTitle";
-import { AgentDrawerSurface } from "@/ui/agent/index";
+import { AgentRail } from "@/ui/agent/index";
+import { plane, seam } from "@/ui/agent/planes";
 import { Icon, iconGlyph, type IconName } from "@/ui/icons/index";
 
 interface SettingsItem {
@@ -91,14 +91,6 @@ const styles = stylex.create({
     minHeight: 0,
     gridTemplateColumns: "minmax(0, 1fr)",
     gridTemplateRows: "minmax(0, 1fr)",
-    backgroundColor: surface.canvas,
-    backgroundImage: { default: null, ":is([data-paper-texture] *)": surface.texture },
-  },
-  seam: {
-    boxShadow: {
-      default: null,
-      ":is([data-layout='classic'] *)": "inset 0.5px 0 0 0 var(--border-strong)",
-    },
   },
   page: { gridArea: "1 / 1", scrollPaddingBlock: space.s4 },
   column: { "--layout-page-width": layout.readingWidth, "--layout-section-gap": space.s8 },
@@ -255,7 +247,7 @@ export function SettingsNavigation({
             </>,
             titleSlot,
           )}
-        <AgentDrawerSurface
+        <AgentRail
           ref={rail}
           data-settings-rail=""
           inert={covering !== undefined}
@@ -320,16 +312,14 @@ export function SettingsNavigation({
               </HoverTrack>
             </Tabs.List>
           </InlineAutocomplete>
-        </AgentDrawerSurface>
+        </AgentRail>
         <div
-          className={clsx(
-            "agent-workspace-surface",
-            stylex.props(
-              focusBar.surface,
-              styles.pages,
-              compact ? styles.compactPart : styles.seam,
-              activeId === undefined && styles.hidden,
-            ).className,
+          {...stylex.props(
+            plane.work,
+            focusBar.surface,
+            styles.pages,
+            compact ? styles.compactPart : seam.start,
+            activeId === undefined && styles.hidden,
           )}
         >
           {items.map((item) => {

@@ -32,7 +32,7 @@ export function VisualAgentStateFixture({
   }, [queued, delivery]);
   const sidebar = (
     <div data-fixture-chrome="" {...stylex.props(fx.pane)}>
-      <AgentSurfaceHeader corner="drawer" divider={false} />
+      <AgentSurfaceHeader />
       {delivery && (
         <Button disabled={queued} onClick={() => setQueued(true)} variant="tertiary" size="sm">
           {delivery.label}

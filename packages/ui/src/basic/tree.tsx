@@ -46,9 +46,8 @@ const styles = stylex.create({
   },
   empty: { paddingInline: layout.controlGap },
   row: { marginInline: layout.controlGap, borderRadius: radius.row },
-  current: { backgroundColor: surface.navCurrent },
+  current: { backgroundColor: surface.current },
   hover: { backgroundColor: surface.hover },
-  hoverCurrent: { backgroundColor: surface.navCurrentHover },
   line: {
     display: "grid",
     gridTemplateColumns: "var(--icon-sm) minmax(0, 1fr) auto",
@@ -357,8 +356,7 @@ function TreeRow({
       className={({ isHovered }) =>
         stylex.props(
           styles.row,
-          isCurrent && styles.current,
-          isHovered && (isCurrent ? styles.hoverCurrent : styles.hover),
+          isCurrent ? styles.current : isHovered && styles.hover,
         ).className ?? ""
       }
       render={(item) =>

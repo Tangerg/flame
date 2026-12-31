@@ -41,6 +41,7 @@ import { useNotifications } from "@/features/notifications/public/notifier";
 import { useExtensionPoint } from "@/extensions/selectors/extensions";
 import { writeToClipboard } from "@/lib/clipboard";
 import { useLocale, useT } from "@/lib/i18n/index";
+import { closestSidebar } from "@/ui/agent/index";
 import { Icon } from "@/ui/index";
 import { iconGlyph } from "@/ui/icons/index";
 
@@ -127,7 +128,7 @@ export function SessionActionsMenu({
       disabled: !available || session.status !== "idle",
       onClick: () => {
         const row = finalFocus?.current;
-        const sidebar = row?.closest<HTMLElement>(".agent-drawer");
+        const sidebar = row && closestSidebar(row);
         if (!setSessionHidden(session, !hidden)) return;
         if (!hidden) messages.show({ level: "success", message: t("session.hidden.notice") });
         if (sidebar) {

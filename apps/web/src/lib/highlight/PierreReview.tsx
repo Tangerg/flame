@@ -19,6 +19,7 @@ import {
   type ReviewSourceFile,
   type ReviewSourceProps,
 } from "@flame/ui";
+import { room } from "@flame/ui/tokens.stylex";
 import { useCodeFontSize, useScheme } from "@/lib/appearance";
 import { renderCodeFind } from "./CodeFind";
 import { focusReader, readerStyles, useReaderRegion } from "./codeReader";
@@ -42,7 +43,7 @@ const SEPARATOR_HEIGHT = 28;
 const appearance = `${DIFF_APPEARANCE}
 ${FIND_APPEARANCE}
 :host {
-  --diffs-bg: var(--color-canvas);
+  --diffs-bg: ${room.ground};
   --diffs-line-height: var(--code-row);
   --diffs-annotation-bg: var(--diffs-bg);
   --diffs-bg-context-gutter-override: var(--diffs-bg);

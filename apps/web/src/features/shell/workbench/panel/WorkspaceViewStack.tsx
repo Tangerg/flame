@@ -1,5 +1,4 @@
 import * as stylex from "@stylexjs/stylex";
-import { clsx } from "clsx";
 import { useEffectEvent, useId, useLayoutEffect, useRef, useState } from "react";
 import {
   EmptyState,
@@ -7,9 +6,11 @@ import {
   handoffFocus,
   PanelHost,
   ViewLauncher,
+  vocab,
   type ViewGroup,
 } from "@flame/ui";
 import { layout, motion } from "@flame/ui/tokens.stylex";
+import { plane } from "@/ui/agent/planes";
 import { ContentVisibility } from "@/ui/index";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import {
@@ -46,7 +47,6 @@ const styles = stylex.create({
     gridTemplateColumns: "0px minmax(0, 1fr)",
     gridTemplateRows: "minmax(0, 1fr)",
     containerType: "inline-size",
-    overflowX: "clip",
     transitionProperty: "grid-template-columns",
     transitionDuration: motion.med,
     transitionTimingFunction: motion.easeOut,
@@ -67,6 +67,8 @@ const styles = stylex.create({
     gridRow: "1 / 2",
     minWidth: "calc(100cqi - var(--tree-width))",
   },
+  // What the Dock shows stays in sight while the Dock fades.
+  leaving: { transitionProperty: "visibility", transitionDuration: motion.fast },
   empty: { padding: layout.compactGutter },
 });
 
@@ -209,16 +211,14 @@ export function WorkspaceViewStack({
   return (
     <div
       ref={stack}
-      className={clsx(
-        "agent-workspace-surface",
-        stylex.props(
-          sh.anchor,
-          focusBar.surface,
-          styles.stack,
-          main && styles.mainStack,
-          fitsFileSplit && browserOpen && styles.browserOpen,
-          browsing && styles.browsing,
-        ).className,
+      {...stylex.props(
+        sh.anchor,
+        plane.work,
+        focusBar.surface,
+        styles.stack,
+        main && styles.mainStack,
+        fitsFileSplit && browserOpen && styles.browserOpen,
+        browsing && styles.browsing,
       )}
     >
       {presentedViewId === WORKSPACE_DOCK_LAUNCHER && (
@@ -259,8 +259,9 @@ export function WorkspaceViewStack({
               sh.overlay,
               focusBar.surface,
               inColumns && isBrowser && styles.treeColumn,
-              inColumns && file && visible && styles.readerColumn,
+              inColumns && file && visible && [styles.readerColumn, vocab.ground],
               !visible && paneStyles.inactiveView,
+              !shown && styles.leaving,
             )}
           >
             <ContentVisibility visible={visible} fallbackFocus={presentationRef}>
