@@ -9,19 +9,43 @@ import {
   type ComponentType,
   type ReactNode,
   type Ref,
-  type RefObject,
 } from "react";
 import { ScrollRegion } from "../basic/scroll-region";
 
-export interface CodeSourceProps {
-  source: string;
-  language: string;
-  /** The numbers of its first and last line. Without them no line is numbered. */
-  lineRange?: { start: number; end: number };
-  wrapped?: boolean;
-  selectionContentRef?: RefObject<Element | null>;
-  onContentRendered?(host: Element, content: Element | null): void;
+/** What a part of code is. A part that is none of them is plain. */
+export type SyntaxKind =
+  | "comment"
+  | "keyword"
+  | "string"
+  | "parameter"
+  | "function"
+  | "link"
+  | "inserted"
+  | "deleted";
+
+/** Where a part stands in its line, in UTF-16 units. */
+export interface SyntaxPart {
+  readonly start: number;
+  readonly end: number;
+  readonly kind: SyntaxKind;
 }
+
+/** Tells the parts of one source, which can still be growing. */
+export interface SyntaxReading {
+  /** Reads on where `source` continues what was read before, or else from its start. */
+  read(source: string): void;
+  /**
+   * The parts of each line, as far as they are known by now. No part reaches beyond its line. A
+   * line keeps its list while others follow.
+   */
+  linesOf(source: string): readonly (readonly SyntaxPart[])[];
+  subscribe(changed: () => void): () => void;
+  /** Ends the reading. It begins again with the next `read`. */
+  close(): void;
+}
+
+/** Nothing for a language that the host does not know. */
+export type OpenSyntax = (language: string) => SyntaxReading | undefined;
 
 export interface DiffLineRange {
   side: "before" | "after";
@@ -90,21 +114,12 @@ export interface ReviewSourceProps {
   initialPosition?(): ReviewPosition | undefined;
 }
 
-export type CodeSourceComponent = ComponentType<CodeSourceProps>;
 export type DiffSourceComponent = ComponentType<DiffSourceProps>;
 export type ReviewSourceComponent = ComponentType<ReviewSourceProps>;
 
 export const literalSourceStyles = stylex.create({
   wrapped: { whiteSpace: "pre-wrap", overflowWrap: "anywhere" },
 });
-
-function PlainCodeSource({ source }: CodeSourceProps) {
-  return (
-    <pre>
-      <code>{source}</code>
-    </pre>
-  );
-}
 
 function PlainDiffSource({ patch, label, wrapped }: DiffSourceProps) {
   return (
@@ -159,34 +174,33 @@ function PlainReviewSource({
 }
 
 interface Renderers {
-  code: CodeSourceComponent;
+  openSyntax?: OpenSyntax;
   diff: DiffSourceComponent;
   review: ReviewSourceComponent;
 }
 
-// The host owns syntax highlighting, its themes and its worker pool. Packages
-// present source through these slots instead of bundling a second highlighter.
+// The host reads languages and compares files. Packages show source through
+// these slots instead of bundling a second highlighter.
 const SourceRenderers = createContext<Renderers>({
-  code: PlainCodeSource,
   diff: PlainDiffSource,
   review: PlainReviewSource,
 });
 
 export function CodeHighlightProvider({
-  code,
+  openSyntax,
   diff,
   review,
   children,
 }: Renderers & { children: ReactNode }) {
   const renderers = useMemo(
-    () => ({ code, diff, review }),
-    [code, diff, review],
+    () => ({ openSyntax, diff, review }),
+    [openSyntax, diff, review],
   );
   return <SourceRenderers value={renderers}>{children}</SourceRenderers>;
 }
 
-export function useCodeSource(): CodeSourceComponent {
-  return use(SourceRenderers).code;
+export function useOpenSyntax(): OpenSyntax | undefined {
+  return use(SourceRenderers).openSyntax;
 }
 
 export function useDiffSource(): DiffSourceComponent {

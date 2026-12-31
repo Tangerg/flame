@@ -1,7 +1,6 @@
 import { useMemo } from "react";
 import type { TranscriptSearchInput } from "@flame/component-sdk";
 import {
-  presentedCodeIn,
   readingRow,
   readingViewport,
   readingTextPresentation,
@@ -85,7 +84,6 @@ export function InstalledTranscriptSearch(props: InstalledComponentProps) {
             scrollport,
             closeLabel,
             messageSelector: MESSAGE_CONTENT_SELECTOR,
-            literalSource: presentedCodeIn(scrollport),
             presentationOf: readingTextPresentation,
             isDiagramText: isMermaidDiagramText,
             requestComplete: (hasSearchAnchor) =>

@@ -36,7 +36,7 @@ import {
 } from "@/features/chat/public/tools/rendering";
 import { changesByMessage, type TurnChange } from "@/features/chat/message/application/turnChanges";
 import { markdownStreamId } from "./markdown/MarkdownMessage";
-import type { RenderFence } from "./markdown/streamMarkdown";
+import type { RenderFences } from "./markdown/streamMarkdown";
 import type { UnitSeam } from "@/features/chat/message/application/renderUnitRhythm";
 import { foldsSteps, rowSeam, type RowSteps } from "./BlockRenderer";
 import { SearchableSteps, TranscriptReaders } from "./TranscriptReaders";
@@ -289,7 +289,7 @@ export function MessageTranscript({
   );
   const [readers] = useState(() => ({
     streams: noteStreams(rows),
-    fences: new Map<string, RenderFence>(),
+    fences: new Map<string, RenderFences>(),
     expandedPrompts: new Set<string>(),
   }));
   const { streams } = readers;

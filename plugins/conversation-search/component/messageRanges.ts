@@ -96,22 +96,6 @@ function collectTextFlows(
       return;
     }
 
-    const sourceLines = reader.literalSource.linesAt(element);
-    if (sourceLines !== undefined) {
-      endFlow();
-      for (const sourceLine of sourceLines) {
-        const texts = sourceLine.ownerDocument.createTreeWalker(
-          sourceLine,
-          NodeFilter.SHOW_TEXT,
-        );
-        for (let text = texts.nextNode(); text; text = texts.nextNode()) {
-          flow.push({ node: text as Text, collapseSpace: false });
-        }
-        endFlow();
-      }
-      return;
-    }
-
     const line = reader.isDiagramText(element)
       ? { y: element.getAttribute("y") }
       : diagramLine;
@@ -247,11 +231,7 @@ export function observeMessageChanges(
     attributes: true,
     attributeFilter: ["hidden", "inert", "class", "style"],
   });
-  const unsubscribe = reader.literalSource.subscribe(changed);
-  return () => {
-    observer.disconnect();
-    unsubscribe();
-  };
+  return () => observer.disconnect();
 }
 
 function changesMessage(record: MutationRecord, selector: string): boolean {

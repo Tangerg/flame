@@ -20,6 +20,13 @@ export function ClipboardReceiptProvider({
 }) {
   return createElement(Receipt, { value: onReceipt }, children);
 }
+/** Code as a block of its own, for places that take rich text. */
+export function clipboardCode(text: string): HTMLPreElement {
+  const block = document.createElement("pre");
+  block.dir = "ltr";
+  block.appendChild(document.createElement("code")).textContent = text;
+  return block;
+}
 export async function copyText(text: string): Promise<boolean> {
   if (!text || !navigator.clipboard) return false;
   try {

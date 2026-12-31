@@ -24,15 +24,14 @@ function FadeIn({ born, text }: { born: number; text: string }) {
 export function StreamText({
   text,
   offset,
-  view,
+  arrivals,
   together,
 }: {
   text: string;
   offset: number;
-  view: RevealedText;
+  arrivals: RevealedText["arrivals"];
   together?: boolean;
 }) {
-  const { arrivals } = view;
   const end = offset + text.length;
   if (!arrivals.length || end <= arrivals[0]!.start) return text;
   if (together) {

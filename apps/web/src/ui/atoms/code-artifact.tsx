@@ -1,6 +1,13 @@
 import * as stylex from "@stylexjs/stylex";
 import { useEffect, useState, type ReactNode, type Ref } from "react";
-import { ARTIFACT_SURFACE, CodeActions, CodeBody, CodeCaption, CodeFrame } from "@flame/ui";
+import {
+  ARTIFACT_SURFACE,
+  CodeActions,
+  CodeBody,
+  CodeCaption,
+  CodeFrame,
+  type ArrivingCode,
+} from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
 import { edge, prose, space } from "@flame/ui/tokens.stylex";
 import { artifactFrame } from "@/ui/atoms/artifact-frame";
@@ -15,7 +22,8 @@ interface Props {
   copyable?: boolean;
   ref?: Ref<HTMLDivElement>;
   sourceBodyRef?: Ref<HTMLDivElement>;
-  stream?: { view: RevealedText; offset: number };
+  /** What is coming in while it is written, and where in the text the code begins. */
+  stream?: { arrivals: RevealedText["arrivals"]; offset: number };
 }
 
 const previewButtonFocus = 'button[data-message-image-preview-trigger="true"]:focus-visible';
@@ -42,12 +50,6 @@ const styles = stylex.create({
     [`${previewFocus} > ${previewButtonFocus}`]: { outline: "none" },
   },
   compact: { maxHeight: "calc(var(--spacing) * 60)" },
-  stream: {
-    display: "block",
-    // The highlighted lines that replace it start as far below the edge.
-    paddingBlock: "var(--diffs-gap-block, 8px)",
-    whiteSpace: "inherit",
-  },
 });
 
 // A capped block would otherwise stream its newest lines below its fold.
@@ -72,6 +74,20 @@ function useStreamTail(live: boolean) {
     };
   }, [live, body]);
   return setBody;
+}
+
+/** The words of the code that are still coming in. */
+function arrivingCode({
+  arrivals,
+  offset,
+}: NonNullable<Props["stream"]>): ArrivingCode | undefined {
+  const [first] = arrivals;
+  return (
+    first && {
+      from: first.start - offset,
+      draw: (text, at) => <StreamText text={text} offset={offset + at} arrivals={arrivals} />,
+    }
+  );
 }
 
 export function CodeArtifact({
@@ -104,15 +120,10 @@ export function CodeArtifact({
       ref={stream ? followTail : sourceBodyRef}
       label={scrollLabel ?? t(plainOutput ? "message.code.textContent" : "message.code.content")}
       language={plainOutput ? "text" : lang === "svg" ? "xml" : lang}
+      arriving={stream && arrivingCode(stream)}
       styles={scrollLabel !== undefined && styles.compact}
     >
-      {stream ? (
-        <code {...stylex.props(styles.stream)}>
-          <StreamText text={code} offset={stream.offset} view={stream.view} />
-        </code>
-      ) : (
-        code
-      )}
+      {code}
     </CodeBody>
   );
   return (
@@ -125,7 +136,8 @@ export function CodeArtifact({
       aria-busy={stream ? true : undefined}
       data-variant={isPreview ? "preview" : "code"}
       data-markdown-copy="code-block"
-      data-markdown-copy-text={code}
+      // A preview does not show its source.
+      data-markdown-copy-text={isPreview ? code : undefined}
       styles={[
         artifactFrame.frame,
         !isPreview && ARTIFACT_SURFACE.source,

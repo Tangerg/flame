@@ -27,9 +27,10 @@ changes nothing but its speed. It passes over a function that
   of the component or chain the promise.
 - names other dependencies by hand than those it reads.
 
-A compiled component keeps what a call returned until its arguments change.
-Read an object that changes in place from an effect or with
-`useSyncExternalStore`. One that has to draw from such an object, like the
+A compiled component keeps what a call returned until its arguments change, and
+then takes the result for a new object. If a function returns the same one on
+purpose, make it a hook. Read an object that changes in place from an effect or
+with `useSyncExternalStore`. One that has to draw from such an object, like the
 model of another library, starts with `"use no memo"`.
 
 ## Verify

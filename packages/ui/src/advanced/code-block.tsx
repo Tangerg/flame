@@ -3,17 +3,16 @@ import { clsx as cn } from "clsx";
 import { WrapText } from "@flame/icons/react";
 import {
   use,
-  useImperativeHandle,
   useLayoutEffect,
   useRef,
   type ComponentPropsWithRef,
   type ComponentPropsWithoutRef,
-  type ReactElement,
   type ReactNode,
   type Ref,
 } from "react";
 import { actionVisibility } from "../action-visibility";
 import { ARTIFACT_SURFACE } from "./artifact-surface";
+import { clipboardCode } from "../clipboard";
 import {
   setCodeWrap,
   useCodeWrap,
@@ -21,15 +20,14 @@ import {
   type CodeActionLabels,
 } from "../code-actions";
 import { CopyButton } from "../basic/copy-button";
-import { presentCodeContent } from "./reading-text";
-import { selectAllInReader } from "../reader-selection";
+import { copyReaderSelection, selectAllInReader } from "../reader-selection";
 import { trackHorizontalScroll } from "../basic/scroll-region";
 import { ScrollFrame } from "../basic/scroll-frame";
+import { useSharedRef } from "../shared-ref";
+import { CodeLines, type ArrivingCode } from "./code-lines";
 import {
   literalSourceStyles,
-  useCodeSource,
   useDiffSource,
-  type CodeSourceProps,
   type DiffSourceProps,
 } from "./source-renderers";
 import {
@@ -107,7 +105,6 @@ const styles = stylex.create({
     lineHeight: leading.relaxed,
   },
   code: {
-    "--diffs-gap-block": "0px",
     margin: 0,
     flex: "1 1 auto",
     minHeight: 0,
@@ -165,7 +162,7 @@ export function CodeFrame({
   return (
     <div
       data-slot="code-frame"
-      data-approach=""
+      data-approach="text"
       {...props}
       {...styled}
       className={cn(styled.className, className)}
@@ -173,7 +170,7 @@ export function CodeFrame({
       {children}
       {actions && (
         <span
-          data-on-approach=""
+          data-on-approach="text"
           {...stylex.props(
             vocab.ground,
             type.code,
@@ -198,7 +195,7 @@ export function CodeWrapButton({
   if (use(WholeCodeContext)) return null;
   return (
     <span
-      data-on-approach=""
+      data-on-approach="text"
       {...stylex.props(vocab.line, !wrapped && actionVisibility.shown)}
     >
       <Tooltip>
@@ -243,7 +240,7 @@ export function CodeActions({
   const styled = stylex.props(styles.actions, quiet && actionVisibility.shown);
   return (
     <span
-      data-on-approach=""
+      data-on-approach="text"
       {...props}
       {...styled}
       className={cn(styled.className, className)}
@@ -296,22 +293,24 @@ export function CodeBody({
   children,
   label,
   language = "text",
-  lineRange,
+  firstLine,
+  arriving,
   styles: extra,
   ref,
 }: {
-  children: string | ReactElement;
+  children: string;
   label: string;
   language?: string;
-  lineRange?: CodeSourceProps["lineRange"];
+  /** The number of its first line. Without it no line is numbered. */
+  firstLine?: number;
+  /** The end of source that is still being written. */
+  arriving?: ArrivingCode;
   styles?: stylex.StyleXArray<stylex.StyleXStyles | null | false>;
   ref?: Ref<HTMLDivElement>;
 }) {
   const wrapped = useCodeWrap();
-  const Source = useCodeSource();
-  const selectionContentRef = useRef<Element | null>(null);
+  const source = useRef<HTMLElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
-  useImperativeHandle(ref, () => viewport.current!, []);
   useLayoutEffect(() => {
     const body = viewport.current;
     if (wrapped || !body) return;
@@ -319,39 +318,39 @@ export function CodeBody({
   }, [wrapped]);
   return (
     <ScrollFrame
-      ref={viewport}
+      ref={useSharedRef(viewport, ref)}
       dir="ltr"
       label={label}
       focusMode="always"
       data-slot="code-body"
       data-focus-inset=""
       data-wrap={wrapped}
-      onKeyDown={(event) => {
-        selectAllInReader(
-          event,
-          selectionContentRef.current ?? event.currentTarget,
-        );
+      onKeyDown={(event) => selectAllInReader(event, source.current!)}
+      onCopy={(event) => {
+        const copied = copyReaderSelection(event, children, source.current!);
+        if (copied === children) {
+          event.clipboardData.setData(
+            "text/html",
+            clipboardCode(copied).outerHTML,
+          );
+        }
       }}
       {...stylex.props(
         styles.code,
-        lineRange && styles.numbered,
+        firstLine !== undefined && styles.numbered,
         type.code,
         wrapped && literalSourceStyles.wrapped,
         extra,
       )}
     >
-      {typeof children === "string" ? (
-        <Source
-          source={children}
-          language={language}
-          lineRange={lineRange}
-          wrapped={wrapped}
-          selectionContentRef={selectionContentRef}
-          onContentRendered={presentCodeContent}
-        />
-      ) : (
-        children
-      )}
+      <CodeLines
+        ref={source}
+        source={children}
+        language={language}
+        firstLine={firstLine}
+        wrapped={wrapped}
+        arriving={arriving}
+      />
     </ScrollFrame>
   );
 }

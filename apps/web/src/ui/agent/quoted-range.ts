@@ -1,18 +1,17 @@
-import { presentedCodeIn, readingTextPresentation } from "@flame/ui";
+import { readingTextPresentation } from "@flame/ui";
 
-// Selection inserts whitespace between cells, paragraphs and code lines.
+// Selection inserts whitespace between cells and paragraphs.
 // Keep those boundaries, but join inline formatting within a word.
 const BLOCK = "br,p,li,pre,td,th,h1,h2,h3,h4,h5,h6";
 const phrase = (quote: string) => quote.trim().replace(/\s+/gu, " ");
 
 function passageText(message: HTMLElement, selection?: StaticRange) {
-  const code = presentedCodeIn(message);
   const runs: { node: Text; offset: number; at: number }[] = [];
   let text = "";
   let separate = false;
   let start: number | undefined;
 
-  function visit(node: Node, codeLine = false) {
+  function visit(node: Node) {
     if (node instanceof Text) {
       let end = 0;
       for (const word of node.data.matchAll(/\S+/gu)) {
@@ -38,13 +37,12 @@ function passageText(message: HTMLElement, selection?: StaticRange) {
       node.matches("style,script,[hidden],[inert]")
     )
       return;
-    const block = codeLine || node.matches(BLOCK);
+    const block = node.matches(BLOCK);
     if (block) separate = true;
-    const lines = code.linesAt(node);
-    for (const child of lines ?? node.childNodes) {
+    for (const child of node.childNodes) {
       if (node === selection?.startContainer && child === node.childNodes[selection.startOffset])
         start = text.length;
-      visit(child, !!lines);
+      visit(child);
     }
     if (block) separate = true;
   }
@@ -82,7 +80,7 @@ export function quotedRange(
     const end = at + wanted.length;
     const first = runs.findLast((run) => run.at <= at);
     const last = runs.findLast((run) => run.at < end);
-    if (!first || !last || first.node.getRootNode() !== last.node.getRootNode()) return;
+    if (!first || !last) return;
     const range = message.ownerDocument.createRange();
     range.setStart(first.node, first.offset + at - first.at);
     range.setEnd(last.node, last.offset + end - last.at);

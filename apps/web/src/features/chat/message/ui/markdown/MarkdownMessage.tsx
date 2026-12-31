@@ -11,7 +11,7 @@ import {
   renderFences,
   renderFencesEnd,
   streamingMarkdown,
-  type RenderFence,
+  type RenderFences,
 } from "./streamMarkdown";
 
 export function markdownStreamId(itemId: string | undefined, assistant?: AssistantTextSource) {
@@ -30,6 +30,16 @@ function smoothUnit(shown: string): StreamUnit {
   return streamingMarkdown(shown).literal ? "letter" : "word";
 }
 
+/**
+ * The fences that plugins draw, the same object until one of them changes. It has to be a hook: of a
+ * plain call the compiler assumes that it returns something new for each text.
+ */
+function useRenderFences(text: string, streamId?: string): RenderFences {
+  const shared = use(TranscriptReaders)?.fences;
+  const [own] = useState(() => new Map<string, RenderFences>());
+  return renderFences(text, shared ?? own, streamId);
+}
+
 export function MarkdownMessage({
   text,
   scale,
@@ -43,9 +53,7 @@ export function MarkdownMessage({
   itemId?: string;
   assistant?: AssistantTextSource;
 }) {
-  const readers = use(TranscriptReaders);
-  const streams = readers?.streams;
-  const [ownFences] = useState(() => new Map<string, RenderFence>());
+  const streams = use(TranscriptReaders)?.streams;
   const streaming = typeof text !== "string";
   const streamId = markdownStreamId(itemId, assistant);
   const mode = useAppearance((settings) => settings.streamReveal);
@@ -66,11 +74,8 @@ export function MarkdownMessage({
     pacer,
     assistant && renderFencesEnd,
   );
-  const fences = assistant && {
-    source: assistant,
-    status,
-    blocks: renderFences(view.text, readers?.fences ?? ownFences, streamId),
-  };
+  const blocks = useRenderFences(assistant ? view.text : "", streamId);
+  const fences = assistant && { source: assistant, status, blocks };
   const pending = streaming || view.text !== text;
   return (
     <AssistantFences value={fences}>

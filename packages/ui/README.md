@@ -1556,6 +1556,11 @@ scrolls what does not fit the height that its place gives to source. `quiet`
 actions in a caption show only on approach too, for a frame in the middle of a
 text.
 
+Source stands there in the ink of the text at once, also while it is being
+written. Its colors come from the host: `openSyntax` of `CodeHighlightProvider`
+tells what the parts of each line are, as soon as it has read them. Coloring
+moves no line, and the lines stay the same when the source is complete.
+
 Use `CodeMenu` to share line wrapping with code blocks and reviews. The
 find and line actions run after the menu closes. The range describes the
 lines on screen. The reader can fetch a different part for any positive

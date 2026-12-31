@@ -19,7 +19,14 @@ import {
 import type { Translate } from "@/lib/i18n/index";
 import { isInlineImage } from "@/lib/inlineImage";
 import type { RevealedText } from "@/ui/atoms/stream-reveal";
-import { markdownComponents, MarkdownStream } from "./markdownComponents";
+import {
+  fenceCode,
+  fenceText,
+  markdownComponents,
+  MarkdownFence,
+  MarkdownStream,
+  type BlockStream,
+} from "./markdownComponents";
 import { rehypeFileRefs } from "./rehypeFileRefs";
 import { remarkDataTables } from "./remarkDataTables";
 import { remarkSyntax } from "./remarkSyntax";
@@ -62,7 +69,7 @@ export interface MarkdownInput extends MarkdownSetting {
 interface MarkdownReading {
   input: MarkdownInput;
   processor: ReturnType<typeof markdownProcessor>;
-  blocks: readonly ReactElement<ComponentProps<typeof MarkdownStream>>[];
+  blocks: readonly ReactElement<ComponentProps<typeof MarkdownBlock>>[];
   /** How many of the blocks stay as they are, whatever comes, and where the next one begins. */
   final: number;
   from: number;
@@ -192,24 +199,10 @@ function standsAlone(before: RootContent | undefined, block: RootContent, text: 
   );
 }
 
-function fenceOf(block: RootContent | undefined) {
-  if (!isElement(block, "pre")) return;
-  const code = block.children[0];
-  return code?.type === "element" ? code : undefined;
-}
-
-/** A plugin may draw a fence with a note on it. Such a fence is known by its place. */
-function markFence(block: RootContent) {
-  const fence = fenceOf(block);
-  if (fence?.data?.meta) fence.properties.dataFenceStart = startOf(block);
-}
-
 /** The code of a fence that stands at the edge, where each line of it is read as it was written. */
 function codeIn(block: RootContent | undefined) {
-  const fence = fenceOf(block);
-  if (!fence || block?.position?.start.column !== 1) return;
-  const text = fence.children[0];
-  return text?.type === "text" ? text.value.replace(/\n$/, "") : "";
+  const code = fenceCode(block);
+  return code && block?.position?.start.column === 1 ? fenceText(code) : undefined;
 }
 
 const AS_ELEMENTS = {
@@ -222,7 +215,35 @@ const AS_ELEMENTS = {
   passNode: true,
 } as const;
 
-const BREAK: RootContent = { type: "text", value: "\n" };
+/** One block of a text, with the break before it. */
+function MarkdownBlock({
+  node,
+  opensText,
+  stream,
+}: {
+  node: RootContent;
+  opensText: boolean;
+  stream?: BlockStream;
+}) {
+  const code = fenceCode(node);
+  return (
+    <>
+      {!opensText && "\n"}
+      {code ? (
+        // A plugin may draw a fence with a note on it.
+        <MarkdownFence
+          code={code}
+          stream={stream}
+          start={code.data?.meta ? startOf(node) : undefined}
+        />
+      ) : (
+        <MarkdownStream value={stream}>
+          {toJsxRuntime({ type: "root", children: [node] }, AS_ELEMENTS)}
+        </MarkdownStream>
+      )}
+    </>
+  );
+}
 
 const isSameSetting = (a: MarkdownSetting, b: MarkdownSetting) =>
   a.prefix === b.prefix && a.dataTables === b.dataTables && a.t === b.t;
@@ -237,8 +258,8 @@ function readTail(
   kept: MarkdownReading["blocks"] = [],
   from = 0,
 ): MarkdownReading {
-  const { view, pending } = input;
-  const { text, arrivals } = view;
+  const { pending } = input;
+  const { text, arrivals } = input.view;
   const rest = text.slice(from);
   const { markdown, code } = pending ? streamingMarkdown(rest) : { markdown: rest };
   const file = new VFile({ value: markdown, data: { from, pending } });
@@ -262,16 +283,19 @@ function readTail(
   const codeStart = code && from + code.start;
   const isLiteral = !!code && codeIn(nodes.at(-1)) === code.text;
   const stream =
-    code || arrivals.length ? { view, codeStart, code: isLiteral ? code.text : undefined } : null;
+    code || arrivals.length
+      ? { arrivals, codeStart, code: isLiteral ? code.text : undefined }
+      : undefined;
   const blocks = nodes.map((node, index) => {
-    const opensText = !kept.length && !index;
     const isWritten = !!code && index === nodes.length - 1;
     const isAtRest = !isWritten && !!node.position && node.position.end.offset! <= arrived;
-    markFence(node);
     return (
-      <MarkdownStream key={startOf(node) ?? "end"} value={isAtRest ? null : stream}>
-        {toJsxRuntime({ type: "root", children: opensText ? [node] : [BREAK, node] }, AS_ELEMENTS)}
-      </MarkdownStream>
+      <MarkdownBlock
+        key={startOf(node) ?? "end"}
+        node={node}
+        opensText={!kept.length && !index}
+        stream={isAtRest ? undefined : stream}
+      />
     );
   });
   return {
@@ -293,12 +317,8 @@ function growCode(input: MarkdownInput, before: MarkdownReading): MarkdownReadin
   if (!pending || codeStart === undefined || !last) return;
   const { code } = streamingMarkdown(view.text.slice(from));
   if (!code || from + code.start !== codeStart) return;
-  const stream = { view, codeStart, code: code.text };
-  return {
-    ...before,
-    input,
-    blocks: [...blocks.slice(0, -1), cloneElement(last, { value: stream })],
-  };
+  const stream = { arrivals: view.arrivals, codeStart, code: code.text };
+  return { ...before, input, blocks: [...blocks.slice(0, -1), cloneElement(last, { stream })] };
 }
 
 /** Reads a text, going on from what was read of it BEFORE. Text comes at its end only. */

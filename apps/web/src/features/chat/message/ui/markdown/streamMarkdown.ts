@@ -70,6 +70,11 @@ export interface RenderFence {
   closed: boolean;
 }
 
+/** The fences of a text that plugins draw, by the place of each. */
+export type RenderFences = ReadonlyMap<number, RenderFence>;
+
+const NO_FENCES: RenderFences = new Map();
+
 /** How far a text goes with the last fence that a plugin draws. */
 export function renderFencesEnd(source: string): number {
   let end = 0;
@@ -80,28 +85,35 @@ export function renderFencesEnd(source: string): number {
 }
 
 /**
- * The fences plugins draw, by the place of each. A fence is the same object as in KNOWN until
- * something new comes for it.
+ * The fences plugins draw in a text. KNOWN holds what was read last of each text: a fence, and all
+ * of them together, are the same objects until something new comes for one.
  */
 export function renderFences(
   source: string,
-  known: Map<string, RenderFence>,
+  known: Map<string, RenderFences>,
   streamId = "",
-): ReadonlyMap<number, RenderFence> {
-  const blocks = new Map<number, RenderFence>();
+): RenderFences {
+  const before = known.get(streamId) ?? NO_FENCES;
+  const fences = new Map<number, RenderFence>();
   for (const { language, marker, start, body, close } of markdownFences(source)) {
     if (!language || body > source.length) continue;
     const text = source.slice(body, close?.start ?? openBodyEnd(source, marker));
     const closed = !!close;
-    const key = JSON.stringify([streamId, start, language]);
-    let fence = known.get(key);
+    let fence = before.get(start);
+    if (fence?.language !== language) fence = undefined;
     if (fence?.text !== text || fence.closed !== closed) {
       fence = { identity: fence?.identity ?? Object.freeze({}), language, text, closed };
-      known.set(key, fence);
     }
-    blocks.set(start, fence);
+    fences.set(start, fence);
   }
-  return blocks;
+  if (
+    fences.size === before.size &&
+    fences.entries().every(([start, fence]) => before.get(start) === fence)
+  ) {
+    return before;
+  }
+  known.set(streamId, fences);
+  return fences;
 }
 
 /** Only the parser sees provisional delimiters. Clipboard and item offsets use the source. */

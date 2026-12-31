@@ -1,7 +1,16 @@
 import { registerCustomCSSVariableTheme } from "@pierre/diffs";
-import { codeSyntaxColors } from "@flame/ui";
+import { codeInk } from "@flame/ui";
+import { TOKEN_KINDS } from "./tokenKinds";
 
-registerCustomCSSVariableTheme("flame-code", codeSyntaxColors);
+const plain = "var(--foreground)";
+
+registerCustomCSSVariableTheme("flame-code", {
+  foreground: plain,
+  background: "var(--surface-tertiary)",
+  "token-constant": plain,
+  "token-punctuation": plain,
+  ...Object.fromEntries(Object.entries(TOKEN_KINDS).map(([token, kind]) => [token, codeInk[kind]])),
+});
 export const CODE_RENDERING = { preferredHighlighter: "shiki-js" as const, theme: "flame-code" };
 
 /** A view that places rows before drawing them needs their exact height. */
@@ -13,6 +22,7 @@ export const PIERRE_APPEARANCE = `:host {
   --diffs-header-font-family: var(--font-sans);
   --diffs-font-size: var(--fs-code);
   --diffs-line-height: var(--leading-relaxed);
+  --diffs-tab-size: 4;
 }
 [data-code] {
   font-variant-ligatures: none;

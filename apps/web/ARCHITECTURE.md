@@ -140,6 +140,8 @@ repair the rest where it begins. Measure before and after.
   whenever its list changes.
 - Keep state beside what draws it. Hand out state and commands in two contexts, so
   that a control which only acts is not drawn along with every change.
+- Pass what changes with every word as a prop. When the value of a context changes,
+  React searches everything below it for readers, finished paragraphs as well.
 - Read what changes in place in an effect or through `useSyncExternalStore`.
   While rendering, a method is asked once for each object.
 
@@ -147,8 +149,10 @@ An answer that is being written would draw the conversation again with every
 word if its text went through the state above it. Its block holds a
 [`LiveText`](src/lib/liveText.ts) instead, and only the part that shows the words
 listens to it. The [Markdown reader](src/features/chat/message/ui/markdown/readMarkdown.tsx)
-keeps the blocks that are finished and parses the open end alone. The last
-words of a long answer must take no more time than its first ones.
+keeps the blocks that are finished and parses the open end alone. Code is
+[read in a worker](src/lib/highlight/syntax.ts), which goes on from the last line
+that was complete, so it has its colors while it is written. The last words of a
+long answer must take no more time than its first ones.
 
 The [shared UI](../../packages/ui/README.md#add-a-component) has the rules for
 styles, measurements and motion.

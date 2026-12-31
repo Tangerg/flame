@@ -1,5 +1,4 @@
-import { readingTextPresentation } from "@flame/ui";
-import { clipboardCodeElement } from "@/lib/clipboard";
+import { clipboardCode, readingTextPresentation } from "@flame/ui";
 import { MARKDOWN_SELECTOR } from "../messageContent";
 
 const COPY_ATTR = "data-markdown-copy";
@@ -59,8 +58,7 @@ function sanitizeFragment(fragment: DocumentFragment): void {
     if (element.matches(EXCLUDED_SELECTOR) || readingTextPresentation(element)) element.remove();
   }
   for (const block of Array.from(fragment.querySelectorAll(`[${COPY_ATTR}="code-block"]`))) {
-    const text = block.getAttribute(COPY_TEXT_ATTR) ?? block.textContent ?? "";
-    block.replaceWith(clipboardCodeElement(fragment.ownerDocument, text));
+    block.replaceWith(clipboardCode(block.getAttribute(COPY_TEXT_ATTR) ?? block.textContent));
   }
   for (const mention of fragment.querySelectorAll(`[${COPY_ATTR}="file-mention"]`)) {
     mention.replaceWith(mention.getAttribute(COPY_TEXT_ATTR) ?? mention.textContent ?? "");
@@ -81,9 +79,10 @@ function markdownSelectionPayload(
     const kind = startBlock.getAttribute(COPY_ATTR);
     if (kind === "exclude") return null;
     if (kind === "code-block") {
-      const plainText = startBlock.getAttribute(COPY_TEXT_ATTR) ?? range.toString();
-      const htmlText = clipboardCodeElement(root.ownerDocument, plainText).outerHTML;
-      return { plainText, htmlText };
+      const plainText = startBlock.getAttribute(COPY_TEXT_ATTR);
+      // Code copies what is selected of it.
+      if (plainText === null) return null;
+      return { plainText, htmlText: clipboardCode(plainText).outerHTML };
     }
     if (kind === "file-mention") fileMention = startBlock;
   }
