@@ -35,7 +35,7 @@ func (p *interruptPrompts) openApprovalArgumentEditor() {
 	// A session of its own puts the caret at the top of the text.
 	session := base.NewEditSession(base.EditSessionConfig{Initial: initial})
 	editor := kit.NewEditor(kit.EditorConfig{
-		Behavior: base.EditorConfig{Session: session, Keys: keys, Clipboard: p.clipboard}, Scope: p.theme.Scope(),
+		Behavior: base.EditorConfig{Session: session, Keys: keys, Clipboard: p.clipboard}, Scope: p.Theme.Scope(),
 	})
 	e := &argumentsEditor{text: editor.Controller(), initial: initial}
 	save := func(keymap.Action) bool {

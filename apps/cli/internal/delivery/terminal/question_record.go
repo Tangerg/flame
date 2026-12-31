@@ -2,6 +2,7 @@ package terminal
 
 import (
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/reading"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/core/grid"
@@ -31,7 +32,7 @@ func newQuestionRecord(theme kit.Theme, record conversation.QuestionRecord) *not
 			continue
 		}
 		if answer := format.Answer(record.Values[i]); answer != "" {
-			note.Stack = append(note.Stack, newMarkedText(mark, answer, theme.Text))
+			note.Stack = append(note.Stack, reading.NewMarked(mark, answer, theme.Text))
 		} else {
 			beside("Skipped", theme.Subtle)
 		}
@@ -39,7 +40,7 @@ func newQuestionRecord(theme kit.Theme, record conversation.QuestionRecord) *not
 	if verdict := record.Verdict(); record.Decision == "" {
 		beside(verdict, theme.Subtle)
 	} else if verdict != "" {
-		note.Stack = append(note.Stack, newMarkedText(mark, verdict, theme.Text))
+		note.Stack = append(note.Stack, reading.NewMarked(mark, verdict, theme.Text))
 	}
 	return note
 }

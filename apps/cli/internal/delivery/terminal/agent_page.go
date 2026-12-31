@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"image"
 
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/reading"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/grid"
@@ -177,7 +178,7 @@ func (s *sessionCenterPane) drawDashboardHeader(view grid.View) {
 	}
 }
 
-func (d *agentDashboard) noticeText() markedText {
+func (d *agentDashboard) noticeText() reading.Marked {
 	return d.said.current().paragraph(d.theme, "", d.theme.Text)
 }
 

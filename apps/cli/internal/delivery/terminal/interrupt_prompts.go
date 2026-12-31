@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/reading"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -55,7 +56,7 @@ type interruptPromptsConfig struct {
 	runs     func() transcriptHistory
 	held     heldReviews
 	stack    *workspaceScene
-	terminalAppearance
+	reading.Look
 	clipboard program.Clipboard
 	shell     *shellView
 	reader    *readerSurface
@@ -72,7 +73,7 @@ func newInterruptPrompts(cfg interruptPromptsConfig) *interruptPrompts {
 	p.keys.Bind(reviewDetails, input.Ctrl.Rune('f'))
 	p.keys.SetPressOnly(reviewDetails, true)
 	p.approvalPane = approvalPane{
-		theme: p.theme, detail: kit.NewParagraph("", p.theme.Text),
+		theme: p.Theme, detail: kit.NewParagraph("", p.Theme.Text),
 		inspect: p.showReviewDetails, notices: p.notices,
 	}
 	p.approvalPane.initialize()
@@ -93,7 +94,7 @@ func newInterruptPrompts(cfg interruptPromptsConfig) *interruptPrompts {
 		},
 		footer: func(space image.Point) string {
 			if c := p.approvalPane.choice; c != nil {
-				return c.scopeLabel(space.X, p.theme.Glyphs.Taken)
+				return c.scopeLabel(space.X, p.Theme.Glyphs.Taken)
 			}
 			return ""
 		},

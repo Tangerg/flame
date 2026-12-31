@@ -70,7 +70,7 @@ func (a *app) openShell(sh protocol.Shell) {
 	title := statusLineText(sh.Title)
 	r := a.reader
 	loading := readerDocument{Title: title, Detail: "loading", live: true,
-		body: kit.Stack{kit.NewParagraph("Reading command output…", r.pane.theme.Muted)}}
+		body: kit.Stack{kit.NewParagraph("Reading command output…", r.pane.Theme.Muted)}}
 	r.open(nil, loading)
 	r.pane.mode = readerOutput
 	r.returnTo(a.reopenShells)
@@ -121,7 +121,7 @@ func (a *app) followShell(id, title string) {
 	shell := &shellReading{ref: protocol.ShellKey{SessionID: a.session.Info.ID, ShellID: id}}
 	r := a.reader
 	r.shell = shell
-	theme := a.appearance.theme
+	theme := a.look.Theme
 	log := shellLog{decoder: text.Decoder{Base: theme.Text}}
 	// A shell can outlive its Run. Keep following until the document closes
 	// or the reader replaces it.
@@ -183,7 +183,7 @@ func (r *readerSurface) receiveShellOutput(log *shellLog, title string, page con
 	case page.Exit != nil && page.Exit.Problem != nil:
 		status = "incomplete · " + statusLineText(failure.Explain(page.Exit.Problem))
 	}
-	doc := log.document(r.pane.theme, title, status, live)
+	doc := log.document(r.pane.Theme, title, status, live)
 	switch {
 	case err != nil && r.source != nil && len(log.lines) == 0:
 		// The recorded page outlives a released handle or a Runtime restart.

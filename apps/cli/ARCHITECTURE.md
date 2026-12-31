@@ -16,6 +16,7 @@ resolves the product root and local connection defaults.
 | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
 | [Cobra commands](internal/delivery/cmd)            | Parse command input, select output and exit status, and keep diagnostics separate from machine-readable stdout. |
 | [Terminal](internal/delivery/terminal)             | Route input to the visible target, edit drafts, review decisions and present the current conversation.          |
+| [Reading](internal/delivery/reading)               | Lay out documents, prose, code and the page that shows them while they grow, on Oolong alone.                   |
 | [Agent Client Protocol](internal/delivery/acp)     | Translate editor sessions, turns, permissions and cancellation over stdio.                                      |
 | [Runtime binding](internal/adapter/runtimebinding) | Negotiate capabilities, translate protocol values and failures, and own HTTP and stream lifetimes.              |
 
@@ -23,6 +24,10 @@ Application workflows declare the Runtime capabilities they use. Domain types
 own local decisions such as queue order and how to present a tool result.
 Use public protocol types directly when they already express the needed value.
 Keep Cobra, Viper and Oolong at their delivery or adapter edges.
+Terminal presentation is layered: Oolong supplies general controls, the reading
+parts build what Flame needs on them, and the terminal decides what to show.
+A part imports nothing else of Flame, so every screen gets one style and a
+change stays in one place. `tooling/check-boundaries.mjs` keeps this direction.
 
 ## From draft to accepted command
 
@@ -300,6 +305,14 @@ editor. If the user has already written a draft, keep the input in history.
   rows for drawing and text selection. Its measured height separates clicks
   on the fold from clicks on the output. Search and whole-entry copies
   wrap shortened lines without changing the disclosure state.
+  The [reading page](internal/delivery/reading/page.go) decides
+  before each frame how many rows the conversation fills. Oolong keeps the
+  scroll position. The page draws the transcript in fewer rows than the
+  window has and leaves the rest free, so the end of a short turn can stand
+  above the bottom. While the reader follows the end, rows that fold leave
+  their space free instead of pulling the text down. A streamed reply takes
+  the view along until its start reaches the upper third. Every scroll
+  command goes through the page, because only it knows about the free rows.
   The transcript paints before the header and composer so the pinned
   prompt and remaining row count come from the same visible window.
   Opening the reader preserves the selected entry without scrolling the
@@ -309,10 +322,10 @@ editor. If the user has already written a draft, keep the input in history.
   In the full reply, each top-level Markdown block has its own Oolong
   text coordinates. Rewrapping a table can change its projected text
   without invalidating a selection or a match in the next code block.
-  The conversation and reader use the same [Markdown layout](internal/delivery/terminal/reader_markdown.go).
+  The conversation and reader show the same [document](internal/delivery/reading/markdown.go).
   A top-level grid that splits cell values across padded rows can use
   Oolong's labeled records instead. For submitted prompts and
-  [CJK prose](internal/delivery/terminal/prose.go), Unicode line breaks
+  [CJK prose](internal/delivery/reading/prose.go), Unicode line breaks
   are candidates at Oolong cluster boundaries. The resulting rows carry
   the text and spacing for both drawing and selection. Within lists and
   quotations the original document still draws the margin on each line

@@ -10,6 +10,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/grid"
+	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/keymap"
 	"github.com/Tangerg/oolong/ui/core/program"
 	"github.com/Tangerg/oolong/ui/core/scene"
@@ -88,10 +89,10 @@ func newReaderSurface(cfg readerSurfaceConfig) *readerSurface {
 				frame.Fill(frame.Bounds(), grid.Style{})
 			},
 			Handle: func(event scene.Event) scene.EventResult {
-				if r.pane.find.bar.Alive() {
-					return event.Result(false)
-				}
-				return scrollFromMargin(event, r.pane.content)
+				// The centered column leaves part of the terminal outside its
+				// pointer targets.
+				mouse, ok := event.Input().(input.Mouse)
+				return event.Result(ok && !r.pane.find.bar.Alive() && r.pane.scroll.HandleWheel(mouse))
 			},
 		},
 		Items: []scene.Item{{Element: layers.Element()}},
@@ -107,7 +108,7 @@ func newReaderSurface(cfg readerSurfaceConfig) *readerSurface {
 		Content: column.Element(), Dismissed: r.releaseDocument, CloseRequest: r.pane.leave,
 	})
 	r.pane.title, r.pane.close = r.dialog.Title, r.dismiss
-	r.pane.find = newFindBar(cfg.stack, cfg.presentation.theme, findConfig{
+	r.pane.find = newFindBar(cfg.stack, cfg.presentation.Theme, findConfig{
 		title: "Find in the reader", clipboard: r.pane.clipboard, notices: cfg.notices, reader: layers,
 		target: func() (*readingSearch, *base.Transcript) {
 			return &r.pane.search, r.pane.content

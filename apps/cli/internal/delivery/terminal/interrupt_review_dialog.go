@@ -54,9 +54,9 @@ func (p *interruptPrompts) openInterruptSummary() {
 				return scene.Applied, p.settleReview(form.single.Value())
 			},
 		},
-		Scope: p.theme.Scope(),
+		Scope: p.Theme.Scope(),
 	})
-	form.pane = newConfirmationContent(p.theme, p.reviewContent(review), form.Form)
+	form.pane = newConfirmationContent(p.Theme, p.reviewContent(review), form.Form)
 	summary.sheet = p.newDecisionSheet(decisionSheetConfig{
 		title: "Review decisions", content: form.pane.Element(), form: func() *kit.Form { return form.Form },
 		footer: form.pane.footer, hiddenAnswer: form.hiddenAnswer,
@@ -92,7 +92,7 @@ func (p *interruptPrompts) settleReview(choice questionChoice) error {
 func (p *interruptPrompts) reviewContent(review *interruptReview) kit.Stack {
 	var content kit.Stack
 	if failure := review.submissionFailure; failure != "" {
-		content = kit.Stack{kit.NewParagraph(failure, p.theme.Danger)}
+		content = kit.Stack{kit.NewParagraph(failure, p.Theme.Danger)}
 	}
 	for _, decision := range review.decisions {
 		if len(content) > 0 {
@@ -129,11 +129,11 @@ func (p *interruptPrompts) reviewedApproval(request conversation.Approval, answe
 			}
 		}
 	}
-	verdict := approvalAction{decision: answer.Decision, remember: answer.Remember}.heading(p.theme, edited)
+	verdict := approvalAction{decision: answer.Decision, remember: answer.Remember}.heading(p.Theme, edited)
 	content := kit.Stack{p.reviewedRequest(label), reviewedAnswer(text.NewBlock(text.BlockConfig{Lines: []text.Line{verdict}, Wrap: true}))}
 	for _, detail := range []string{arguments, strings.TrimSpace(answer.Reason)} {
 		if detail != "" {
-			content = append(content, reviewedAnswer(kit.NewParagraph(detail, p.theme.Text)))
+			content = append(content, reviewedAnswer(kit.NewParagraph(detail, p.Theme.Text)))
 		}
 	}
 	return content
@@ -142,9 +142,9 @@ func (p *interruptPrompts) reviewedApproval(request conversation.Approval, answe
 func (p *interruptPrompts) reviewedQuestion(request conversation.Question, answer conversation.QuestionAnswer) kit.Stack {
 	content := make(kit.Stack, 0, 2*len(request.Fields))
 	for index, field := range request.Fields {
-		given, style := format.Answer(answer.Values[index]), p.theme.Text
+		given, style := format.Answer(answer.Values[index]), p.Theme.Text
 		if given == "" {
-			given, style = "Skipped", p.theme.Muted
+			given, style = "Skipped", p.Theme.Muted
 		}
 		content = append(content, p.reviewedRequest(field.Prompt), reviewedAnswer(kit.NewParagraph(given, style)))
 	}
@@ -154,11 +154,11 @@ func (p *interruptPrompts) reviewedQuestion(request conversation.Question, answe
 func (p *interruptPrompts) reviewedPlan(request conversation.PlanReview, answer conversation.PlanAnswer) kit.Stack {
 	chosen := slices.IndexFunc(planOptions, func(option questionOption) bool { return option.value.value == string(answer.Decision) })
 	given := strings.Join(nonEmptyStrings([]string{planOptions[chosen].label, answer.Reason}), format.Separator)
-	return kit.Stack{p.reviewedRequest(request.Heading()), reviewedAnswer(kit.NewParagraph(given, p.theme.Text))}
+	return kit.Stack{p.reviewedRequest(request.Heading()), reviewedAnswer(kit.NewParagraph(given, p.Theme.Text))}
 }
 
 func (p *interruptPrompts) reviewedRequest(label string) grid.Drawable {
-	return kit.Label{Text: statusLineText(label), Style: p.theme.Muted, Ellipsis: p.theme.Glyphs.Ellipsis}
+	return kit.Label{Text: statusLineText(label), Style: p.Theme.Muted, Ellipsis: p.Theme.Glyphs.Ellipsis}
 }
 
 func reviewedAnswer(body grid.Drawable) grid.Drawable {

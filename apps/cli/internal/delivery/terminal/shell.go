@@ -102,7 +102,7 @@ func (m sidebarMode) visible(space image.Point) bool {
 func (a *app) newShellView(version string) *shellView {
 	s := &shellView{transcript: a.transcript, prompt: a.prompt}
 	banner := &brandBanner{
-		theme: a.appearance.theme, version: version, keys: a.keys.application,
+		theme: a.look.Theme, version: version, keys: a.keys.application,
 		noModel:    func() bool { return a.missingProvider() != "" },
 		noProvider: func() bool { return !a.catalog.Connected() },
 	}
@@ -113,7 +113,7 @@ func (a *app) newShellView(version string) *shellView {
 		FocusChanged: func(has bool) { s.transcript.Focus(has) },
 		Preview: func(event scene.Event) scene.EventResult {
 			mouse, ok := event.Input().(input.Mouse)
-			if ok && mouse.Action == input.WheelUp {
+			if ok && (mouse.Action == input.WheelUp || mouse.Action == input.WheelDown) {
 				return s.transcript.wheel(event)
 			}
 			// A repaint can overtake a press that still targets this pane.
@@ -375,6 +375,7 @@ func (s *shellView) prepare(space image.Point, claims shellClaims) {
 		areas[statusPane].Min.Y = areas[chatPane].Min.Y
 	}
 	s.areas = areas
+	s.transcript.page.Lay(areas[chatPane].Size())
 	if claims.finding {
 		return
 	}
@@ -540,7 +541,7 @@ func (s *shellView) FocusTranscript() error  { return s.pane.Element().RequestFo
 
 func (s *shellView) promptIdle() bool {
 	// Paging through earlier output can leave the caret in an empty prompt.
-	return s.prompt.composer.Controller().Empty() && s.transcript.scroll.FollowingEnd()
+	return s.prompt.composer.Controller().Empty() && (s.transcript.scroll.FollowingEnd() || s.transcript.page.Waiting())
 }
 
 func (s *shellView) SetTranscript(transcript *transcriptView) error {

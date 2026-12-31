@@ -372,8 +372,13 @@ An automatically discovered workspace file cannot bind voice input.
 Use `Ctrl+T` or `/jump` to search recent prompts and jump directly to a turn.
 On taller terminals the picker previews the highlighted turn's latest reply,
 even when it is folded.
-When a prompt scrolls out of view, its first line stays in the header,
-even while a reply is arriving. Click it to return to the start of the turn.
+A prompt you send goes to the top of the conversation and the reply is
+written into the free rows below it. The text stays where it is until they
+are full, also when output folds. After that the conversation follows new
+output. A long reply stops with its first line in view so you can read it
+from the start. `Ctrl+End` takes you to the end and follows from there.
+When a prompt scrolls out of view, its first line stays in the header.
+Click it to return to the start of the turn.
 By default the conversation uses up to 120 columns. At 156 columns and
 17 rows or more, a sidebar opens beside the conversation without narrowing
 it. Click a recent prompt to read it, or click the heading to search.
@@ -941,8 +946,8 @@ session. An answer that never left opens again in its form for you to submit.
   saved reply with text. Installed views appear under their admitted commands.
 
 Oolong renders Markdown, display math, and completed Mermaid diagrams. Mermaid
-images require Kitty graphics and known cell geometry. Other terminals retain
-the source and a diagnostic. Scripted output preserves the original content.
+images require Kitty graphics and known cell geometry. Other terminals show
+the source. Scripted output preserves the original content.
 
 ## Agent Client Protocol
 

@@ -82,7 +82,7 @@ func (a *app) newTranscript(readingHistory bool) *transcriptView {
 	if readingHistory {
 		retain = keepLoadedHistory
 	}
-	transcript := newTranscriptView(a.appearance, retain, a.transcript.details, &a.media)
+	transcript := newTranscriptView(a.look, retain, a.transcript.details, &a.media)
 	transcript.promptMargin = a.transcript.promptMargin
 	return transcript
 }

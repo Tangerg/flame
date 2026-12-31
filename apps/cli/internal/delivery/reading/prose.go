@@ -1,4 +1,4 @@
-package terminal
+package reading
 
 import (
 	"iter"
@@ -10,7 +10,6 @@ import (
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/link"
 	"github.com/Tangerg/oolong/ui/core/text"
-	"github.com/Tangerg/oolong/ui/kit"
 	"github.com/rivo/uniseg"
 )
 
@@ -36,70 +35,13 @@ func sentenceEnd(s string) bool {
 	return cjkRune(r) && unicode.Is(unicode.Sentence_Terminal, mark)
 }
 
-func (m *userMessageBlock) promptText(source string) *promptParagraph {
-	return &promptParagraph{paragraph: m.paragraph(source, m.theme.Text), reflow: containsCJK(source)}
-}
-
-type promptParagraph struct {
-	paragraph *kit.Paragraph
-	reflow    bool
-	width     int
-	rows      []text.Row
-}
-
-func (p *promptParagraph) display(width int) []text.Row {
-	if !p.reflow {
-		return nil
-	}
-	if width != p.width {
-		p.width = width
-		lines := p.paragraph.Rows(width)
-		p.rows = make([]text.Row, 0, len(lines))
-		for _, group := range paragraphs(lines) {
-			// A submitted line that fits can keep the layout the author typed.
-			p.rows, _ = appendParagraph(p.rows, group, width, width)
-		}
-	}
-	return p.rows
-}
-
-func (p *promptParagraph) HeightForWidth(width int) int {
-	if rows := p.display(width); rows != nil {
-		return len(rows)
-	}
-	return p.paragraph.HeightForWidth(width)
-}
-
-func (p *promptParagraph) Rows(width int) []text.Row {
-	if rows := p.display(width); rows != nil {
-		return text.CloneRows(rows)
-	}
-	return p.paragraph.Rows(width)
-}
-
-func (p *promptParagraph) Draw(view grid.View) {
-	width, _ := view.Size()
-	if rows := p.display(width); rows != nil {
-		drawRows(view, rows)
-		return
-	}
-	p.paragraph.Draw(view)
-}
-
-func drawRows(view grid.View, rows []text.Row) {
-	visible := view.Visible()
-	for y := visible.Min.Y; y < min(visible.Max.Y, len(rows)); y++ {
-		rows[y].Content.Draw(view, rows[y].Offset, y)
-	}
-}
-
 // Markdown projects the text without list markers or quotation bars.
 // Keep the original row and the columns the document still paints.
-type proseMargin struct {
+type margin struct {
 	source, columns int
 }
 
-func (s *markdownSection) proseRows(top int) ([]text.Row, []proseMargin) {
+func (s *section) proseRows(top int) ([]text.Row, []margin) {
 	p := s.page
 	layout := p.doc.RowSequence(p.width)
 	reflow := false
@@ -124,9 +66,9 @@ func (s *markdownSection) proseRows(top int) ([]text.Row, []proseMargin) {
 	}
 	width := p.width
 	out := make([]text.Row, 0, len(rows))
-	var margins []proseMargin
+	var margins []margin
 	if slices.ContainsFunc(rows, func(row text.Row) bool { return row.Offset != 0 }) {
-		margins = make([]proseMargin, 0, len(rows))
+		margins = make([]margin, 0, len(rows))
 	}
 	for start, group := range paragraphs(rows) {
 		columns := width
@@ -140,7 +82,7 @@ func (s *markdownSection) proseRows(top int) ([]text.Row, []proseMargin) {
 		if margins != nil {
 			// Extra rows share the last source row's quotation bars.
 			for i := range len(out) - len(margins) {
-				margins = append(margins, proseMargin{source: start + min(i, len(group)-1), columns: columns})
+				margins = append(margins, margin{source: start + min(i, len(group)-1), columns: columns})
 			}
 		}
 	}

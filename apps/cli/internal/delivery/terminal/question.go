@@ -224,7 +224,7 @@ func (p *interruptPrompts) prepareQuestion(request conversation.Interrupt, previ
 	if review == nil {
 		review = newQuestionnaire(request, previous)
 	}
-	review.title = p.runs().requestTitle(request, p.theme.Glyphs)
+	review.title = p.runs().requestTitle(request, p.Theme.Glyphs)
 	p.questionnaire = review
 	p.prepareQuestionField()
 }
@@ -244,9 +244,9 @@ func (p *interruptPrompts) prepareQuestionField() {
 				return scene.Applied, nil
 			},
 		},
-		Scope: p.theme.Scope(),
+		Scope: p.Theme.Scope(),
 	})
-	form.pane = newConfirmationContent(p.theme, p.questionContent(review), form.Form)
+	form.pane = newConfirmationContent(p.Theme, p.questionContent(review), form.Form)
 	review.form = form
 	review.sheet = p.newDecisionSheet(decisionSheetConfig{
 		title: review.Title(), content: form.pane.Element(), form: func() *kit.Form { return form.Form },
@@ -280,14 +280,14 @@ func (p *interruptPrompts) prepareQuestionField() {
 func (p *interruptPrompts) questionContent(review *questionnaire) kit.Stack {
 	var content kit.Stack
 	if failure := p.review.submissionFailure; failure != "" {
-		content = kit.Stack{kit.NewParagraph(failure, p.theme.Danger), kit.Gap(1)}
+		content = kit.Stack{kit.NewParagraph(failure, p.Theme.Danger), kit.Gap(1)}
 	}
 	if request, ok := review.request.(conversation.PlanReview); ok {
-		theme := p.theme
+		theme := p.Theme
 		theme.Glyphs.Free = theme.Glyphs.Bullet // The choices below use the open mark.
 		return append(content, planSteps(theme, request.Plan.Steps)...)
 	}
-	return append(content, kit.NewParagraph(review.Current().field.Prompt, p.theme.Strong))
+	return append(content, kit.NewParagraph(review.Current().field.Prompt, p.Theme.Strong))
 }
 
 func (p *interruptPrompts) openQuestionField() {

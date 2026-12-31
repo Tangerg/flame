@@ -79,7 +79,7 @@ func (a *app) drawSidebar(view grid.View) []sidebarTarget {
 		return nil
 	}
 	t := a.transcript
-	theme := t.theme
+	theme := t.Theme
 	for y := range h {
 		view.Text(0, y, theme.Glyphs.Vertical.String(), theme.Divider)
 	}
@@ -147,7 +147,7 @@ func (a *app) showWorkspaceChanges() {
 
 func (a *app) drawChangedFiles(view grid.View, rows []sidebarTarget) {
 	w, _ := view.Size()
-	theme := a.appearance.theme
+	theme := a.look.Theme
 	files := a.header.changes
 	title := fmt.Sprintf("Changes  %d", len(files))
 	kit.Split{Start: text.Of(title, theme.Heading), End: text.Of("/changes", theme.Accent)}.Draw(view.Sub(grid.Area(0, 0, w, 1)))

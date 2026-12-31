@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/reading"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
@@ -291,7 +292,7 @@ func planSteps(theme kit.Theme, items []protocol.PlanStep) kit.Stack {
 		if item.Status == protocol.PlanStatusCompleted {
 			style = theme.Muted
 		}
-		steps = append(steps, newMarkedText(text.Of(mark+" ", markStyle), item.Description, style))
+		steps = append(steps, reading.NewMarked(text.Of(mark+" ", markStyle), item.Description, style))
 	}
 	return steps
 }
@@ -490,7 +491,7 @@ func (s *statusView) live() bool { return s.offline || s.phase == statusActive }
 
 // said is the notice, or else the problem that lasts. The search bar reports
 // its own count, so it stands in for a notice as well.
-func (s *statusView) said(finding bool) (markedText, bool) {
+func (s *statusView) said(finding bool) (reading.Marked, bool) {
 	latest := s.notice.current()
 	if latest.empty() || finding {
 		latest = newWarning(s.problem)

@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"image"
 
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/reading"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/input"
@@ -154,7 +155,7 @@ func (d *dialogFrame) arrange(space scene.Space, _ []scene.Item) []image.Rectang
 	}
 }
 
-func (d *dialogFrame) said() markedText { return d.notice.paragraph(d.theme, "", d.theme.Text) }
+func (d *dialogFrame) said() reading.Marked { return d.notice.paragraph(d.theme, "", d.theme.Text) }
 
 // noticeRows is the height of the notice and of the gap that sets it apart from
 // the keys.

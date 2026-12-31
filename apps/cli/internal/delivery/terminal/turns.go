@@ -34,6 +34,22 @@ func (t *transcriptView) userTurn(id base.BlockID) (*userMessageBlock, bool) {
 	return block, ok && t.history.root(entry.origin.run)
 }
 
+// ownPrompt reports a prompt that the user wrote. One without a block is still
+// an echo of what was sent.
+func (t *transcriptView) ownPrompt(id base.BlockID) bool {
+	block, ok := t.userTurn(id)
+	return ok && block.speaker == selfSpeaker
+}
+
+func (t *transcriptView) lastPrompt() base.BlockID {
+	for i := t.content.Len() - 1; i >= 0; i-- {
+		if id := t.content.ItemAt(i).ID(); t.ownPrompt(id) {
+			return id
+		}
+	}
+	return 0
+}
+
 func (t *transcriptView) pinnedTurn(window base.TranscriptView) turnChoice {
 	first, row, ok := window.Content.At(window.BodyFrom)
 	if !ok {
@@ -105,11 +121,11 @@ func (t *transcriptView) previewTurn(turn turnChoice, width int) kit.Stack {
 		}
 	}
 	if !found {
-		return previewLines([]text.Line{text.Of("No longer in the conversation on screen", t.theme.Warning)}, t.theme.Glyphs)
+		return previewLines([]text.Line{text.Of("No longer in the conversation on screen", t.Theme.Warning)}, t.Theme.Glyphs)
 	}
 	var preview kit.Stack
 	if text.Width(statusLineText(turn.prompt)) > width-turnDetailWidth {
-		preview = append(preview, newPromptExcerpt(t.theme, turn.prompt))
+		preview = append(preview, newPromptExcerpt(t.Theme, turn.prompt))
 	}
 	if last != nil {
 		preview = append(preview, last)
@@ -147,7 +163,7 @@ func (a *app) goToTurn(origin entryOrigin) {
 func (t *transcriptView) alignTurn(id base.BlockID) {
 	t.content.SetCurrent(id)
 	t.selection.Clear()
-	t.content.RestoreReading(base.ReadingAnchor{}, id)
+	t.page.Show(id)
 }
 
 func (a *app) toggleSidebar() {

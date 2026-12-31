@@ -36,7 +36,7 @@ type requestPreview struct {
 }
 
 func previewSession(snapshot conversation.View, unsent authoring.Message, presentation blockPresentation) (*sessionPreview, error) {
-	theme := presentation.theme
+	theme := presentation.Theme
 	preview := &sessionPreview{view: snapshot}
 	add := func(value string, style grid.Style) { preview.attend(theme, value, style) }
 	history := indexRuns(snapshot.Items.Runs)
@@ -88,7 +88,7 @@ func previewSession(snapshot conversation.View, unsent authoring.Message, presen
 	}
 	usage := latest.Usage
 	if usage.Calls > 0 {
-		preview.stats = joinStatusLabels(countedNoun(int(usage.Calls), "model call"), compactUsageLabel(usage, presentation.theme.Glyphs))
+		preview.stats = joinStatusLabels(countedNoun(int(usage.Calls), "model call"), compactUsageLabel(usage, presentation.Theme.Glyphs))
 	}
 	if children > 0 {
 		add(fmt.Sprintf("%d/%d subagents active", active, children), theme.Muted)

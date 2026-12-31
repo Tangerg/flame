@@ -35,8 +35,12 @@ func (t *transcriptView) echoPrompt(message authoring.Message) {
 		block.Attachments = append(block.Attachments, file.Attachment)
 	}
 	if err := t.appendCompleted(block); err != nil {
-		t.Append(presentError(t.theme, err.Error()))
+		t.Append(presentError(t.Theme, err.Error()))
 	}
+	if !t.Focused() {
+		t.content.ClearCurrent()
+	}
+	t.page.Open(t.lastPrompt())
 }
 
 func (t *transcriptView) endTurn(runID string) {

@@ -1450,11 +1450,15 @@ func TestInteractiveStreamingReplyKeepsEarlierEvidenceAccessible(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	const prompt = "trace a long investigation"
 	writeTerminalInput(t, session, prompt+"\r")
-	live := waitForVisibleTerminalText(t, session, "Inspecting", "writing", "ctrl+c stop")
+	live := waitForVisibleTerminalText(t, session, "❯ "+prompt, "Initial evidence", "below", "writing", "ctrl+c stop")
+	if strings.Contains(strings.Join(live.Rows(), "\n"), "Inspecting") {
+		t.Fatal("a long reply ran past its start before the reader followed it")
+	}
+	clickTerminalLabel(t, session, live, "below")
+	live = waitForVisibleTerminalText(t, session, "↑ "+prompt, "Inspecting")
 	if strings.Count(strings.Join(live.Rows(), "\n"), "Reviewing") < 3 {
 		t.Fatal("the streaming reply hid earlier steps that fit above the newest one")
 	}
-	waitForVisibleTerminalText(t, session, "↑ "+prompt, "Inspecting")
 	writeTerminalInput(t, session, "draft\x1b\r第二行\x1b\r保留!\x1b[D")
 	screen := waitForVisibleTerminalText(t, session, "第二行", "保留!", "f9 live")
 	clickTerminalLabel(t, session, screen, "f9 live")
@@ -1513,6 +1517,8 @@ func TestInteractiveWideMarginsScrollTheCurrentDocument(t *testing.T) {
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 188, Rows: 18}, nil)
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "trace a long investigation\r")
+	waitForVisibleTerminalText(t, session, "Initial evidence", "below", "writing", "f9 live")
+	writeTerminalInput(t, session, "\x1b[1;5F")
 	waitForVisibleTerminalText(t, session, "Inspecting", "writing", "f9 live")
 	writeTerminalInput(t, session, "\x1b[<64;4;8M")
 	reading := waitForVisibleTerminalText(t, session, "below", "ctrl+end")

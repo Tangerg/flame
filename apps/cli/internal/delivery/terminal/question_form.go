@@ -44,7 +44,7 @@ func (p *interruptPrompts) newQuestionForm(review *questionnaire) *questionForm 
 		form.remarked = offeredQuestionChoice(string(protocol.DecisionRejectPlan))
 	case response.field.Kind == question.Text:
 		line.Placeholder = "Leave empty to skip"
-		answer := kit.NewEditor(kit.EditorConfig{Behavior: line, Scope: p.theme.Scope(), Prompt: kit.Glyphs.Prompt})
+		answer := kit.NewEditor(kit.EditorConfig{Behavior: line, Scope: p.Theme.Scope(), Prompt: kit.Glyphs.Prompt})
 		form.words, form.field = answer.Controller(), base.NewField(base.FieldConfig{Control: promptedAnswer{answer}})
 		return form
 	case response.field.AllowCustom:
@@ -57,7 +57,7 @@ func (p *interruptPrompts) newQuestionForm(review *questionnaire) *questionForm 
 		form.worded = customQuestionChoice()
 	}
 	if form.worded != (questionChoice{}) {
-		line.Look = p.theme
+		line.Look = p.Theme
 		form.words = base.NewEditor(line)
 		form.words.Session().Subscribe(func(base.ChangeMap) { form.adoptWords() })
 	}
@@ -81,7 +81,7 @@ func (a promptedAnswer) Revision() uint64 { return a.Controller().Revision() }
 // offer lists the options of a question. What follows their labels shares a
 // column, so the choices compare down one.
 func (p *interruptPrompts) offer(form *questionForm, response questionResponse, options []questionOption) {
-	keys, free, taken := base.DefaultListKeys(), p.theme.Glyphs.Free, p.theme.Glyphs.Taken
+	keys, free, taken := base.DefaultListKeys(), p.Theme.Glyphs.Free, p.Theme.Glyphs.Taken
 	multiple := response.field.Kind == question.Multi
 	if multiple {
 		keys, free, taken = base.DefaultMultiSelectKeys(), "[ ]", "[x]"
@@ -96,7 +96,7 @@ func (p *interruptPrompts) offer(form *questionForm, response questionResponse, 
 		return mark + max(min(widest, width/2-mark), text.Width(items[row].Label))
 	}}
 	config := base.OptionsConfig[questionChoice]{
-		Items: items, Keys: keys, Look: p.theme, Row: p.questionRow(rows, options, free, taken),
+		Items: items, Keys: keys, Look: p.Theme, Row: p.questionRow(rows, options, free, taken),
 	}
 	if multiple {
 		form.multiple = base.NewMultiSelect(base.MultiSelectConfig[questionChoice]{Initial: response.taken, OptionsConfig: config})
@@ -109,12 +109,12 @@ func (p *interruptPrompts) offer(form *questionForm, response questionResponse, 
 		form.single = base.NewSelect(base.SelectConfig[questionChoice]{Initial: response.taken[0], OptionsConfig: config})
 		rows.choiceRows = form.single
 	}
-	rows.mount(p.theme)
+	rows.mount(p.Theme)
 	form.options, form.choices, form.field = options, rows, base.NewField(base.FieldConfig{Control: rows})
 }
 
 func (p *interruptPrompts) questionRow(rows *wordedChoices, options []questionOption, free, taken string) base.RowPainter[base.Option[questionChoice]] {
-	theme := p.theme
+	theme := p.Theme
 	return func(view base.RowView, row base.Row[base.Option[questionChoice]]) {
 		width, _ := view.Size()
 		view = rows.labelView(view, row.At)

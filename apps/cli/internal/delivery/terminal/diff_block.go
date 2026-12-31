@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/reading"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/text"
@@ -13,12 +14,12 @@ import (
 )
 
 // newDiff draws changed source and says how many further rows were left out.
-func newDiff(look terminalAppearance, path string, rows []protocol.DiffRow, hidden int) kit.Stack {
+func newDiff(look reading.Look, path string, rows []protocol.DiffRow, hidden int) kit.Stack {
 	highest := 0
 	for _, row := range rows {
 		highest = max(highest, row.LeftLine, row.RightLine)
 	}
-	p, omission := diffPainter{terminalAppearance: look, language: filepath.Base(path)}, look.theme.Glyphs.Ellipsis
+	p, omission := diffPainter{Look: look, language: filepath.Base(path)}, look.Theme.Glyphs.Ellipsis
 	if highest > 0 {
 		p.numbers = max(len(strconv.Itoa(highest)), text.Width(omission))
 	}
@@ -49,7 +50,7 @@ func newDiff(look terminalAppearance, path string, rows []protocol.DiffRow, hidd
 const coloredRows = 500
 
 type diffPainter struct {
-	terminalAppearance
+	reading.Look
 	language string
 	// numbers is the width of the line numbers. Without any it is zero.
 	numbers int
@@ -64,7 +65,7 @@ func (p diffPainter) block(lines ...diffLine) *diffBlock {
 }
 
 func (p diffPainter) line(kind protocol.DiffRowKind, number, mark string, source text.Line) diffLine {
-	style := p.diffStyle(kind)
+	style := diffStyle(p.Look, kind)
 	if p.numbers > 0 {
 		number = strings.Repeat(" ", p.numbers-text.Width(number)) + number + " "
 	}
@@ -72,19 +73,19 @@ func (p diffPainter) line(kind protocol.DiffRowKind, number, mark string, source
 }
 
 func (p diffPainter) note(number, label string) diffLine {
-	return p.line(protocol.DiffRowHunk, number, "", text.Of(label, p.diffStyle(protocol.DiffRowHunk)))
+	return p.line(protocol.DiffRowHunk, number, "", text.Of(label, diffStyle(p.Look, protocol.DiffRowHunk)))
 }
 
 func (p diffPainter) source(rows []protocol.DiffRow) *diffBlock {
 	block := p.block()
 	at := make([]int, len(rows))
 	for i, row := range rows {
-		mark, number, style := " ", row.RightLine, p.theme.Context
+		mark, number, style := " ", row.RightLine, p.Theme.Context
 		switch row.Kind {
 		case protocol.DiffRowAdded:
-			mark, style = "+", p.diffStyle(row.Kind)
+			mark, style = "+", diffStyle(p.Look, row.Kind)
 		case protocol.DiffRowDeleted:
-			mark, number, style = "-", row.LeftLine, p.diffStyle(row.Kind)
+			mark, number, style = "-", row.LeftLine, diffStyle(p.Look, row.Kind)
 		}
 		label := ""
 		if number > 0 {
@@ -98,7 +99,7 @@ func (p diffPainter) source(rows []protocol.DiffRow) *diffBlock {
 	}
 	// Without a band behind it, a changed line keeps one color instead, which
 	// is all that sets it apart.
-	if !p.code.BG.Default() {
+	if !p.Code.BG.Default() {
 		block.color = func() {
 			for i, line := range p.syntaxColors(rows) {
 				block.lines[at[i]].source = line
@@ -123,8 +124,8 @@ func (p diffPainter) syntaxColors(rows []protocol.DiffRow) []text.Line {
 		if len(source) == 0 {
 			continue
 		}
-		for i, line := range p.syntax.Lines(p.language, strings.Join(source, "\n")) {
-			band := grid.Style{BG: p.diffStyle(rows[shown[i]].Kind).BG}
+		for i, line := range p.Syntax.Lines(p.language, strings.Join(source, "\n")) {
+			band := grid.Style{BG: diffStyle(p.Look, rows[shown[i]].Kind).BG}
 			for j := range line {
 				line[j].Style = band.Merge(line[j].Style)
 			}
@@ -142,17 +143,17 @@ func hunkHeading(header string) string {
 	return text.Printable(strings.TrimSpace(heading))
 }
 
-func (a terminalAppearance) diffStyle(kind protocol.DiffRowKind) grid.Style {
+func diffStyle(look reading.Look, kind protocol.DiffRowKind) grid.Style {
 	var style grid.Style
 	switch kind {
 	case protocol.DiffRowAdded:
-		style = a.theme.Added
+		style = look.Theme.Added
 	case protocol.DiffRowDeleted:
-		style = a.theme.Removed
+		style = look.Theme.Removed
 	default:
-		return a.theme.Subtle.Merge(a.code)
+		return look.Theme.Subtle.Merge(look.Code)
 	}
-	if a.code.BG.Default() {
+	if look.Code.BG.Default() {
 		style.BG = grid.Color{}
 	}
 	return style

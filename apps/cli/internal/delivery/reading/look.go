@@ -1,45 +1,57 @@
-package terminal
+// Package reading lays out what people read in the terminal: documents that an
+// agent writes, text that a person typed, source code, and the page that shows
+// them while they grow. It builds on Oolong and knows of no session or run.
+package reading
 
 import (
+	"context"
 	"fmt"
 	"math"
 
 	"github.com/Tangerg/oolong/extensions/highlight"
+	"github.com/Tangerg/oolong/extensions/latex"
+	"github.com/Tangerg/oolong/extensions/markdown"
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/program"
 	"github.com/Tangerg/oolong/ui/kit"
 )
 
-type terminalAppearance struct {
-	theme  kit.Theme
-	syntax highlight.Renderer
-	// code is the ground of source blocks. It is empty in a terminal that
+// Look is how text reads on one terminal's own colors.
+type Look struct {
+	Theme  kit.Theme
+	Syntax highlight.Renderer
+	// Code is the ground of source blocks. It is empty in a terminal that
 	// cannot show so small a step.
-	code grid.Style
+	Code grid.Style
+
+	document markdown.Look
 }
+
+// flame is the color of the brand mark.
+var flame = grid.RGBColor(251, 110, 48)
 
 const codeGroundShare = 0.05
 
-func newTerminalAppearance(loop *program.Runtime) (terminalAppearance, error) {
-	ground, depth := loop.Environment().Ground(), loop.Environment().Color()
+func NewLook(terminal program.Environment) (Look, error) {
+	ground, depth := terminal.Ground(), terminal.Color()
 	scheme := highlight.Scheme("github-dark")
 	if ground.Light() {
 		scheme = "github"
 	}
 	syntax, err := highlight.New(scheme)
 	if err != nil {
-		return terminalAppearance{}, fmt.Errorf("terminal appearance: %w", err)
+		return Look{}, fmt.Errorf("terminal look: %w", err)
 	}
-	theme := kit.Suited(ground, loop.Environment().Locale())
+	theme := kit.Suited(ground, terminal.Locale())
 	if depth == grid.NoColor {
 		theme.Selection = grid.Style{Attr: grid.Reverse}
 	}
-	theme.Accent.FG = flameOrange
+	theme.Accent.FG = flame
 	if ground.Light() {
 		theme.Accent.FG = grid.RGBColor(175, 62, 12)
 		theme.Info.FG = theme.Info.FG.Blend(ground.FG, 0.2)
 	}
-	appearance := terminalAppearance{syntax: syntax}
+	look := Look{Syntax: syntax}
 	if ground.FG.Default() || ground.BG.Default() {
 		theme.Subtle.FG = theme.Subtle.FG.Blend(theme.Text.FG, 0.25)
 		theme.Muted.FG = theme.Muted.FG.Blend(theme.Text.FG, 0.35)
@@ -47,20 +59,21 @@ func newTerminalAppearance(loop *program.Runtime) (terminalAppearance, error) {
 		theme.Subtle.FG = neutralText(ground, subtleContrast, subtleShareLimit)
 		theme.Muted.FG = neutralText(ground, mutedContrast, mutedShareLimit)
 		if depth != grid.NoColor && depth != grid.Depth16 {
-			appearance.code.BG = ground.BG.Blend(ground.FG, codeGroundShare)
+			look.Code.BG = ground.BG.Blend(ground.FG, codeGroundShare)
 		}
 	}
 	theme.Context.FG = theme.Muted.FG
 	// Text is written on the terminal's own background. A raised surface would
 	// show only between the words of a dialog, so clear what it covers instead.
 	theme.Surface = grid.Style{FG: theme.Muted.FG}
-	appearance.theme = theme
-	return appearance, nil
+	look.Theme = theme
+	look.document = look.markdown(terminal.Locale())
+	return look, nil
 }
 
-// searchedTheme makes the current match of a search stand out from the others.
+// SearchedTheme makes the current match of a search stand out from the others.
 // They have the band of a selection, and it would only get another text color.
-func searchedTheme(theme kit.Theme) kit.Theme {
+func SearchedTheme(theme kit.Theme) kit.Theme {
 	theme.Accent = theme.Selection.Merge(theme.Accent).Merge(grid.Style{Attr: grid.Bold | grid.Underline})
 	return theme
 }
@@ -98,4 +111,23 @@ func luminance(color grid.RGB) float64 {
 		return math.Pow((value+0.055)/1.055, 2.4)
 	}
 	return 0.2126*linear(color.R) + 0.7152*linear(color.G) + 0.0722*linear(color.B)
+}
+
+func (l Look) markdown(locale string) markdown.Look {
+	theme := l.Theme
+	heading := theme.Heading.Merge(theme.Info)
+	document := markdown.Look{
+		Text: theme.Text, Headings: []grid.Style{heading.Merge(grid.Style{Attr: grid.Underline}), heading, theme.Heading},
+		Strong: theme.Strong, Emphasis: grid.Style{Attr: grid.Italic},
+		Struck: theme.Muted, Code: theme.Info,
+		Link: theme.Accent, Quote: theme.Text, Rail: theme.Divider,
+		Marker: theme.Muted, Rule: theme.Divider,
+		Glyphs: markdown.GlyphsFor(locale),
+	}
+	document.RenderCode = l.fence
+	document.RenderMath = func(_ context.Context, source string, _ grid.Drawable) (grid.Drawable, error) {
+		formula := latex.Render(source, latex.Look{Text: theme.Text, Rule: theme.Subtle, Error: theme.Danger, Glyphs: latex.GlyphsFor(locale)})
+		return formula, formula.Err()
+	}
+	return document
 }

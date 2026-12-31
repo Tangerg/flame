@@ -362,7 +362,7 @@ func (p *interruptPrompts) setApprovalForm(initial approvalAction, feedback stri
 		scope = protocol.ApprovalRuleScope(p.remember())
 	}
 	reason := base.NewEditor(base.EditorConfig{
-		SingleLine: true, Initial: feedback, Placeholder: "Feedback (optional)", Clipboard: p.clipboard, Look: p.theme,
+		SingleLine: true, Initial: feedback, Placeholder: "Feedback (optional)", Clipboard: p.clipboard, Look: p.Theme,
 	})
 	choice := newApprovalChoices(&p.approvalPane, approval, initial, scope, reason)
 	form := kit.NewForm(kit.FormConfig{
@@ -376,7 +376,7 @@ func (p *interruptPrompts) setApprovalForm(initial approvalAction, feedback stri
 				return p.answerApproval(choice.action(), id)
 			},
 		},
-		Scope: p.theme.Scope(),
+		Scope: p.Theme.Scope(),
 	})
 	p.approvalPane.setForm(form, choice, reason, func() {
 		if !p.backInterrupt() {
@@ -408,19 +408,19 @@ func (p *interruptPrompts) prepareApproval(approval conversation.Approval, previ
 	}
 	p.approvalOverride = entry.override
 	p.setApprovalForm(entry.action, entry.feedback)
-	p.approvalPane.title = p.runs().requestTitle(approval, p.theme.Glyphs)
-	riskStyle := p.theme.Subtle
+	p.approvalPane.title = p.runs().requestTitle(approval, p.Theme.Glyphs)
+	riskStyle := p.Theme.Subtle
 	switch approval.Risk {
 	case protocol.RiskMedium:
-		riskStyle = p.theme.Warning
+		riskStyle = p.Theme.Warning
 	case protocol.RiskHigh, protocol.RiskCritical:
-		riskStyle = p.theme.Danger
+		riskStyle = p.Theme.Danger
 	}
 	p.approvalPane.risk = text.Of(approvalRisk(approval.Risk)+"  ", riskStyle)
-	p.approvalPane.summary = text.Of(format.ApprovalReasons(approval.Reasons), p.theme.Text)
+	p.approvalPane.summary = text.Of(format.ApprovalReasons(approval.Reasons), p.Theme.Text)
 	detail := []text.Line{append(p.approvalPane.risk.Clone(), p.approvalPane.summary...)}
 	if problem := p.review.submissionFailure; problem != "" {
-		p.approvalPane.summary = text.Of(statusLineText(problem), p.theme.Danger)
+		p.approvalPane.summary = text.Of(statusLineText(problem), p.Theme.Danger)
 		detail = append(detail, p.approvalPane.summary)
 	}
 	p.approvalPane.detail.SetText(detail)
@@ -444,7 +444,7 @@ func (p *interruptPrompts) approvalSummary() string {
 func (p *interruptPrompts) setApprovalPreview() {
 	pane := &p.approvalPane
 	pane.preview = p.approvalPreview()
-	presentation := blockPresentation{terminalAppearance: p.terminalAppearance}
+	presentation := blockPresentation{Look: p.Look}
 	var blocks kit.Stack
 	for _, section := range pane.preview.shown {
 		if section.Language == codeLanguageBash {

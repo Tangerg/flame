@@ -4,6 +4,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/reading"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
@@ -22,7 +23,7 @@ func newOutcomeBlock(presentation blockPresentation, run *protocol.Run) *outcome
 	if summary == "" {
 		return nil
 	}
-	theme := presentation.theme
+	theme := presentation.Theme
 	mark, style := text.Of("! ", theme.Warning), theme.Text
 	switch kind := run.Outcome.Kind; kind {
 	case runoutcome.Failed, runoutcome.Lost:
@@ -30,7 +31,7 @@ func newOutcomeBlock(presentation blockPresentation, run *protocol.Run) *outcome
 	case runoutcome.Canceled, runoutcome.TimedOut:
 		mark, style = text.Of(theme.Glyphs.Free+" ", outcomeStyle(theme, kind)), theme.Muted
 	}
-	return &outcomeBlock{Stack: kit.Stack{newMarkedText(mark, summary, style)}, run: run}
+	return &outcomeBlock{Stack: kit.Stack{reading.NewMarked(mark, summary, style)}, run: run}
 }
 
 func (b *outcomeBlock) readerDocument() readerDocument {

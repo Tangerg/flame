@@ -238,7 +238,7 @@ func (t *transcriptView) selectedText() (string, error) {
 	}
 	switch block := t.selectedBlock().(type) {
 	case *markdownBlock:
-		return printableSource(block.source), nil
+		return printableSource(block.Source()), nil
 	case *userMessageBlock:
 		return printableSource(block.source), nil
 	case *toolBlock:
@@ -302,11 +302,11 @@ func (e *transcriptEntry) readerTarget(width int, mode readerMode) readerTarget 
 		if mode == readerSource {
 			return readerDocument{
 				Title:    e.title(assistantSpeaker) + " · Markdown",
-				Sections: []toolSection{{Style: toolSectionCode, Text: block.source}},
-				live:     block.streaming, alternate: "rendered",
+				Sections: []toolSection{{Style: toolSectionCode, Text: block.Source()}},
+				live:     block.Live(), alternate: "rendered",
 			}
 		}
-		return readerDocument{Title: e.title(assistantSpeaker), body: block.readerBody(), prose: true, live: block.streaming, alternate: "source"}
+		return readerDocument{Title: e.title(assistantSpeaker), body: block.Sections(), prose: true, live: block.Live(), alternate: "source"}
 	case *userMessageBlock:
 		return readerDocument{Title: e.title(block.speaker), Sections: []toolSection{{Style: toolSectionCode, Text: block.source}}}
 	}

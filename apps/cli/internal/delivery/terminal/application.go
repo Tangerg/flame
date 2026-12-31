@@ -12,6 +12,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/pluginview"
 	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/reading"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/oolong/ui/base"
@@ -121,10 +122,10 @@ type app struct {
 	keys            keyRouter
 	attention       attentionCenter
 
-	closed     bool
-	closeErr   error
-	appearance terminalAppearance
-	media      transcriptMedia
+	closed   bool
+	closeErr error
+	look     reading.Look
+	media    transcriptMedia
 }
 
 type appConfig struct {
@@ -148,7 +149,7 @@ type appConfig struct {
 }
 
 func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
-	appearance, err := newTerminalAppearance(loop)
+	look, err := reading.NewLook(loop.Environment())
 	if err != nil {
 		return nil, err
 	}
@@ -161,18 +162,18 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 		session: &sessionState{View: cfg.snapshot, context: newSessionContextLease()},
 
 		operations:     newOperationOwner(scope.Context()),
-		queueView:      newQueueView(appearance.theme),
+		queueView:      newQueueView(look.Theme),
 		queue:          cfg.queue,
 		workbench:      cfg.workbench,
 		localDirectory: cfg.localDirectory,
 		settings:       cfg.settings.Clone(),
 		options:        cfg.options,
-		appearance:     appearance,
+		look:           look,
 		attention:      newAttentionCenter(),
 		heldReviews:    make(heldReviews),
 		keys:           keyRouter{keyBindings: cfg.keyBindings},
 	}
-	a.stack = newWorkspaceScene(appearance.theme, a.handleKey, a.observeInput, func() { a.sessions.tell("") })
+	a.stack = newWorkspaceScene(look.Theme, a.handleKey, a.observeInput, func() { a.sessions.tell("") })
 	a.operations.onFailure = loop.Quit
 	cfg.keyBindings.setResolver(func(delay time.Duration, resolve func()) func() {
 		return a.after(delay, func() {
@@ -180,9 +181,9 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 			a.prompt.Element().Invalidate()
 		})
 	})
-	a.header = &sessionHeader{theme: appearance.theme, session: a.session}
-	a.activity = &activityView{theme: appearance.theme, session: a.session}
-	a.status = &statusView{theme: appearance.theme, session: a.session, doing: idleActivity}
+	a.header = &sessionHeader{theme: look.Theme, session: a.session}
+	a.activity = &activityView{theme: look.Theme, session: a.session}
+	a.status = &statusView{theme: look.Theme, session: a.session, doing: idleActivity}
 	a.runs = &runs{
 		runtime: cfg.runtime, workbench: cfg.workbench, queue: cfg.queue,
 		session: a.session, every: a.every, setProgress: a.setProgress,
@@ -207,18 +208,18 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 		diagramTheme = "flexoki"
 	}
 	a.media = transcriptMedia{runtime: loop, diagramTheme: diagramTheme}
-	a.transcript = newTranscriptView(appearance, cfg.settings.UI.TranscriptRetain, cfg.settings.UI.ToolDetails, &a.media)
+	a.transcript = newTranscriptView(look, cfg.settings.UI.TranscriptRetain, cfg.settings.UI.ToolDetails, &a.media)
 	a.extensions = &localExtensions{
 		host: cfg.pluginHost, issues: cfg.pluginIssues, tasks: a.tasks,
 		session: a.session, localDirectory: cfg.localDirectory.Path, status: a.status,
 		commandsChanged: a.registerCommands,
 	}
-	a.configureCompletion(appearance, sessionWorkspace)
+	a.configureCompletion(look, sessionWorkspace)
 	a.composer.completedEditor = a.newPromptEditor()
 	installDraft(a.composer.Controller(), cfg.initialDraft)
-	a.confirm = &confirmPrompt{stack: a.stack, theme: appearance.theme, session: a.session}
-	a.buildSessionPicker(appearance.theme)
-	a.buildInterface(appearance, cfg.clientVersion)
+	a.confirm = &confirmPrompt{stack: a.stack, theme: look.Theme, session: a.session}
+	a.buildSessionPicker(look.Theme)
+	a.buildInterface(look, cfg.clientVersion)
 	a.prompt.bindEditor()
 	a.runs.prompts, a.runs.queueEditor, a.runs.composer = a.prompts, a.queueEditor, a.composer
 	a.steering = &steerDesk{
@@ -291,14 +292,14 @@ func (a *app) setProgress(progress term.Progress) {
 }
 
 func (a *app) newPromptEditor() completedEditor {
-	appearance := a.appearance
+	look := a.look
 	editor := kit.NewEditor(kit.EditorConfig{
 		Behavior: base.EditorConfig{
 			Session:   newDraftSession(a.status),
 			Keys:      a.keys.editor,
 			Clipboard: a.loop.Clipboard(),
 		},
-		Scope:  appearance.theme.Scope(),
+		Scope:  look.Theme.Scope(),
 		Prompt: kit.Glyphs.Prompt,
 	})
 	editor.Controller().Element().SetPaint(func(frame scene.Frame) {
@@ -307,11 +308,11 @@ func (a *app) newPromptEditor() completedEditor {
 	return a.completion.equip(editor)
 }
 
-func (a *app) configureCompletion(appearance terminalAppearance, workspace func() string) {
+func (a *app) configureCompletion(look reading.Look, workspace func() string) {
 	a.completion = newPromptCompletion(promptCompletionConfig{
 		editor: &a.composer.composerContent, keys: a.keys.application, names: a.names,
 		workspace: workspace, mention: a.composer.attachMention,
-		commands: &a.commands, theme: appearance.theme, notices: a.status,
+		commands: &a.commands, theme: look.Theme, notices: a.status,
 		search: func(query string) commandMatches { return a.commands.search(query, a, commandDetail) },
 		detail: func(name string) string { return a.commands.detail(name, a) },
 	})
@@ -321,13 +322,13 @@ func (a *app) interruptForms(run interruptRun, to notices, history func() transc
 	return newInterruptPrompts(interruptPromptsConfig{
 		run: run, notices: to, runs: history, remember: func() settings.RememberPreference { return a.settings.Approval.Remember },
 		tasks: a.tasks, preview: a.runtime.PreviewApproval, confirm: a.confirm,
-		held: a.heldReviews, stack: a.stack, terminalAppearance: a.appearance,
+		held: a.heldReviews, stack: a.stack, Look: a.look,
 		clipboard: a.loop.Clipboard(), shell: a.shell, reader: a.reviewReader, leaveReview: leave,
 	})
 }
 
-func (a *app) buildInterface(appearance terminalAppearance, version string) {
-	theme := appearance.theme
+func (a *app) buildInterface(look reading.Look, version string) {
+	theme := look.Theme
 	a.prompt = newPromptView(theme, &a.keys, a.composer, a.displayOptions())
 	a.prompt.mouse = a.settings.UI.Mouse
 	a.prompt.actions = a.runs.promptActions

@@ -50,8 +50,8 @@ type decisionSheetConfig struct {
 
 func (p *interruptPrompts) newDecisionSheet(config decisionSheetConfig) *decisionSheet {
 	s := &decisionSheet{}
-	frameTheme := p.theme
-	frameTheme.Subtle = p.theme.Strong
+	frameTheme := p.Theme
+	frameTheme.Subtle = p.Theme.Strong
 	s.panel = kit.NewPanel(kit.PanelConfig{
 		Scope: frameTheme.Scope(), Content: config.content, Frame: sheetFrame(0),
 		Title: func() string {
@@ -70,7 +70,7 @@ func (p *interruptPrompts) newDecisionSheet(config decisionSheetConfig) *decisio
 			return config.footer(box.InnerRect(s.area.Size()).Size())
 		},
 	})
-	hints := keyHintRow(p.theme, func(width int) ([]keyHint, keyHint) {
+	hints := keyHintRow(p.Theme, func(width int) ([]keyHint, keyHint) {
 		submit := keyHint{key: firstKey(p.keys, base.Submit), label: "submit", action: base.Submit}
 		if label := config.hiddenAnswer(max(0, width-text.Width(submit.key)-1)); label != "" {
 			submit.awaits = true
@@ -103,7 +103,7 @@ func (p *interruptPrompts) newDecisionSheet(config decisionSheetConfig) *decisio
 		return version
 	}
 	order := scene.NewElement(scene.ElementConfig{Paint: func(frame scene.Frame) {
-		text.Of(p.order(), p.theme.Muted).Draw(frame.View, 0, 0)
+		text.Of(p.order(), p.Theme.Muted).Draw(frame.View, 0, 0)
 	}})
 	body := scene.NewGroup(scene.GroupConfig{
 		Items: []scene.Item{{Element: s.panel.Element()}, {Element: order}, {Element: scene.NewElement(hints)}},
@@ -139,7 +139,7 @@ func (p *interruptPrompts) newDecisionSheet(config decisionSheetConfig) *decisio
 		Layers: p.stack.Layers, Title: config.title, Content: p.stack.layer(body.Element()), CloseRequest: config.leave,
 	}
 	if p.leaveReview != nil {
-		dialog.Backdrop = func(frame scene.Frame) { p.theme.Scrim.Over(frame.View) }
+		dialog.Backdrop = func(frame scene.Frame) { p.Theme.Scrim.Over(frame.View) }
 	}
 	s.Dialog = base.NewDialog(dialog)
 	return s

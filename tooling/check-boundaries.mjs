@@ -118,6 +118,40 @@ const imports = run(
   .trim()
   .split("\n");
 
+// What the terminal's screens are built from may use Oolong, and nothing of Flame
+// but the parts listed here.
+const terminalParts = { reading: [] };
+const parts = run(
+  "go",
+  [
+    "list",
+    "-f",
+    '{{.ImportPath}} {{join .Imports " "}}',
+    ...Object.keys(terminalParts).map(
+      (part) => `./apps/cli/internal/delivery/${part}/...`,
+    ),
+  ],
+  root,
+  { ...process.env, GOWORK: join(root, "go.work") },
+  true,
+)
+  .toString()
+  .trim()
+  .split("\n");
+for (const row of parts) {
+  const [source, ...dependencies] = row.split(" ");
+  const [delivery, part] = source.split(/(?<=\/internal\/delivery\/)/);
+  const allowed = [part, ...terminalParts[part]].map((name) => delivery + name);
+  for (const target of dependencies) {
+    if (
+      [...directories.keys()].some((path) => target.startsWith(path + "/")) &&
+      !allowed.includes(target)
+    ) {
+      throw new Error(`terminal part points outward: ${source} -> ${target}`);
+    }
+  }
+}
+
 const wire =
   members.find(({ directory }) => relative(root, directory) === sdk).manifest
     .Module.Path + "/protocol";
@@ -151,5 +185,5 @@ for (const row of imports) {
   }
 }
 console.log(
-  `Checked ${members.length} Go module boundaries and inward imports in ${imports.length} core packages.`,
+  `Checked ${members.length} Go module boundaries and inward imports in ${imports.length} core packages and ${parts.length} terminal parts.`,
 );

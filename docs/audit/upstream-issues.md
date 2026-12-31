@@ -241,7 +241,7 @@ A run of Chinese text without spaces also wraps as one word. When it does not
 fit beside the Latin word before it, the whole run moves down and the row above
 ends early, so mixed prose has a ragged right edge.
 
-Flame [reflows prose](../../apps/cli/internal/delivery/terminal/prose.go)
+Flame [reflows prose](../../apps/cli/internal/delivery/reading/prose.go)
 in submitted prompts and top-level Markdown paragraphs. It uses Unicode
 line breaks within Oolong's styled rows. Oolong still places the input
 caret, list markers, quotation bars and code.

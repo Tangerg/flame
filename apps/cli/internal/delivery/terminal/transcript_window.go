@@ -1,6 +1,7 @@
 package terminal
 
 import (
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/reading"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/kit"
 )
@@ -8,9 +9,12 @@ import (
 func (t *transcriptView) restoreReading(previous *transcriptView, source *transcriptEntry) *transcriptEntry {
 	var replacement *transcriptEntry
 	retained := make(map[entryOrigin]base.BlockID, previous.content.Len())
+	var echo base.BlockID
 	for _, id := range previous.content.BlockIDs() {
 		if origin := previous.entries[id].origin; origin.block != "" {
 			retained[origin] = id
+		} else if previous.ownPrompt(id) {
+			echo = id
 		}
 	}
 	searching := previous.search.Query() != ""
@@ -18,6 +22,10 @@ func (t *transcriptView) restoreReading(previous *transcriptView, source *transc
 	for _, id := range t.content.BlockIDs() {
 		current := t.entries[id]
 		oldID, found := retained[current.origin]
+		if !found && echo != 0 && t.ownPrompt(id) {
+			// The echo gives way to the prompt that the Runtime recorded.
+			oldID, found, echo = echo, true, 0
+		}
 		if found {
 			targets[oldID] = id
 			old := previous.entries[oldID]
@@ -49,7 +57,22 @@ func (t *transcriptView) restoreReading(previous *transcriptView, source *transc
 	t.search.selectAfterScan = previous.search.selectAfterScan
 	t.search.preview = previous.search.preview
 	t.search.preview.remap(targets)
+	t.page.Restore(previous.page, targets)
+	if prompt := t.lastPrompt(); previous.scroll.FollowingEnd() && t.arrivedLast(prompt, targets) {
+		t.page.Open(prompt)
+	}
 	return replacement
+}
+
+// arrivedLast reports a prompt that comes after everything that a former view
+// already had.
+func (t *transcriptView) arrivedLast(prompt base.BlockID, retained map[base.BlockID]base.BlockID) bool {
+	for _, id := range retained {
+		if id >= prompt {
+			return false
+		}
+	}
+	return prompt != 0
 }
 
 func snapshotTranscriptEntry(entry *transcriptEntry) *transcriptEntry {
@@ -80,10 +103,18 @@ func (t *transcriptView) resetWindow() {
 			Key: "conversation-window", KeepCompleted: t.retain,
 			Retired: t.retire, Gesture: t.handleGesture,
 		},
-		Scope: searchedTheme(t.theme).Scope(),
+		Scope: reading.SearchedTheme(t.Theme).Scope(),
 	})
 	t.surface, t.content = view, view.Controller()
 	t.scroll, t.selection = t.content.Scroll(), t.content.Selection()
+	t.page = reading.NewPage(reading.PageConfig{
+		Content: t.content,
+		Gap:     func(id base.BlockID) int { return t.entries[id].lead.gap },
+		Reply: func(id base.BlockID) bool {
+			_, ok := t.entries[id].content.(*markdownBlock)
+			return ok
+		},
+	})
 	view.Element().SetFocusable(func() bool { return false })
 	if t.pane != nil {
 		t.mount(t.pane)

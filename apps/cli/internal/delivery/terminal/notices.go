@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/journal"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/reading"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/text"
@@ -82,7 +83,7 @@ func (n notice) current() notice {
 func (n notice) read() bool { return time.Since(n.since) >= noticeReadingTime }
 
 // drawNotice ends the text where the view ends, and says so.
-func drawNotice(view grid.View, said markedText) {
+func drawNotice(view grid.View, said reading.Marked) {
 	if _, height := view.Size(); height > 0 {
 		said.MaxRows = min(said.MaxRows, height)
 		said.Draw(view)
@@ -90,12 +91,12 @@ func drawNotice(view grid.View, said markedText) {
 }
 
 // paragraph marks a warning. Anything else has the lead in place of the mark.
-func (n notice) paragraph(theme kit.Theme, lead string, style grid.Style) markedText {
+func (n notice) paragraph(theme kit.Theme, lead string, style grid.Style) reading.Marked {
 	mark := text.Of(lead, style)
 	if n.warning {
 		mark, style = text.Of("! ", theme.Danger), theme.Text
 	}
-	said := newMarkedText(mark, statusLineText(n.message), style)
+	said := reading.NewMarked(mark, statusLineText(n.message), style)
 	said.MaxRows, said.Ellipsis = noticeMaxRows, theme.Glyphs.Ellipsis
 	return said
 }

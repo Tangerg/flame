@@ -107,7 +107,7 @@ func TestInteractiveApprovalLeavesTheQueuedPasteForTheNextTurn(t *testing.T) {
 	writeTerminalInput(t, s, "\t")
 	waitForVisibleTerminalText(t, s, "╭─ Approve ", "printf original", "esc back")
 	writeTerminalInput(t, s, "\r")
-	waitForVisibleTerminalText(t, s, "item 你好", "enter send", "next!")
+	waitForVisibleTerminalText(t, s, "Checklist", "completed", "enter send", "next!")
 	writeTerminalInput(t, s, " turn")
 	waitForVisibleTerminalText(t, s, "next turn!")
 	snapshot := readPTYSession(t, connection)
@@ -141,7 +141,7 @@ func TestInteractiveApprovalDoesNotTakeTheNextMessage(t *testing.T) {
 	writeTerminalInput(t, s, "\t")
 	waitForVisibleTerminalText(t, s, "╭─ Approve ", "● 1. Allow once")
 	writeTerminalInput(t, s, "\r")
-	waitForVisibleTerminalText(t, s, "item 你好", "for later", "enter send")
+	waitForVisibleTerminalText(t, s, "Checklist", "completed", "for later", "enter send")
 	snapshot := readPTYSession(t, connection)
 	messages := submittedUserTexts(snapshot)
 	if len(snapshot.Items.Runs) != 2 || len(snapshot.Interrupts) != 0 || !slices.Equal(messages, []string{prompt, next}) {

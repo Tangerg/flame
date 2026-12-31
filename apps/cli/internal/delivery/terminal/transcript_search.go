@@ -5,6 +5,7 @@ import (
 	"image"
 	"strings"
 
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/reading"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/keymap"
@@ -120,7 +121,7 @@ func (d *searchDisplay) hold(view base.TranscriptView, theme kit.Theme) bool {
 			return false
 		}
 	}
-	theme = searchedTheme(theme)
+	theme = reading.SearchedTheme(theme)
 	for _, m := range d.marks {
 		style := theme.Selection
 		if m.index == d.current {

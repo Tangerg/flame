@@ -238,6 +238,6 @@ func (a *app) announceStartup(notices ...string) {
 	case 1:
 		a.status.tell(notices[0])
 	default:
-		a.transcript.Append(newNoteBlock(a.transcript.theme, "startup", strings.Join(notices, "\n"), a.transcript.theme.Text))
+		a.transcript.Append(newNoteBlock(a.transcript.Theme, "startup", strings.Join(notices, "\n"), a.transcript.Theme.Text))
 	}
 }

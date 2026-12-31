@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/reading"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/grid"
@@ -201,7 +202,7 @@ func (r *readerPane) replace(document readerDocument, placement *readerPlacement
 			key := readerSectionKey{title: section.Title, style: section.Style}
 			counts[key]++
 			key.ordinal = counts[key]
-			shown := readerSection{key: key, body: newReaderSectionBlock(r.theme, section, block)}
+			shown := readerSection{key: key, body: newReaderSectionBlock(r.Theme, section, block)}
 			if section.Style == toolSectionChange {
 				shown.change = &section.Change
 			}
@@ -209,7 +210,7 @@ func (r *readerPane) replace(document readerDocument, placement *readerPlacement
 		}
 	}
 	if len(blocks) == 0 {
-		blocks = append(blocks, readerSection{body: &kit.Entry{Theme: r.theme, Body: kit.NewParagraph("No content is available for this entry.", r.theme.Text)}})
+		blocks = append(blocks, readerSection{body: &kit.Entry{Theme: r.Theme, Body: kit.NewParagraph("No content is available for this entry.", r.Theme.Text)}})
 	}
 	r.resetContent(blocks, *placement)
 }
@@ -238,7 +239,7 @@ func (r *readerPane) resetContent(blocks []readerSection, placement readerPlacem
 			Key: "reader-window", MaxItems: max(len(blocks), 1), Keys: r.keys,
 			Gesture: r.handleGesture,
 		},
-		Scope: searchedTheme(r.theme).Scope(),
+		Scope: reading.SearchedTheme(r.Theme).Scope(),
 	})
 	r.surface, r.content = view, view.Controller()
 	r.scroll, r.selection = r.content.Scroll(), r.content.Selection()
@@ -303,7 +304,7 @@ func (r *readerPane) layout(space image.Point) []image.Rectangle {
 
 // notice takes the gap above the keys when it fits there, which keeps the text
 // in place.
-func (r *readerPane) notice(width int) markedText {
+func (r *readerPane) notice(width int) reading.Marked {
 	shown := r.said
 	switch {
 	case !shown.empty():
@@ -313,9 +314,9 @@ func (r *readerPane) notice(width int) markedText {
 		shown = newWarning("could not search this page: " + r.search.problem.Error())
 	case r.stopCopyNotice != nil:
 		// A wrapped confirmation could move the selected row outside the viewport.
-		return newMarkedText(nil, fitPromptLabel(width, copiedToClipboard, "copied"), r.theme.Muted)
+		return reading.NewMarked(nil, fitPromptLabel(width, copiedToClipboard, "copied"), r.Theme.Muted)
 	}
-	return shown.paragraph(r.theme, "", r.theme.Text)
+	return shown.paragraph(r.Theme, "", r.Theme.Text)
 }
 
 func (r *readerPane) tell(message string) { r.say(newNotice(message)) }
@@ -342,7 +343,7 @@ func (r *readerPane) heading(width int) (kit.Stack, int) {
 	row := func(line text.Line) (kit.Stack, int) {
 		return kit.Stack{kit.Split{Start: line}}, line.Width()
 	}
-	title, ellipsis := text.Of(r.title(), r.theme.Strong), r.theme.Glyphs.Ellipsis
+	title, ellipsis := text.Of(r.title(), r.Theme.Strong), r.Theme.Glyphs.Ellipsis
 	if r.detail == "" {
 		return row(title.Truncate(width, ellipsis))
 	}
@@ -350,11 +351,11 @@ func (r *readerPane) heading(width int) (kit.Stack, int) {
 	if r.mode == readerOutput || title.Width() <= room && !strings.Contains(r.detail, "\n") {
 		label := statusLineText(r.detail)
 		title = title.Truncate(max(room, width/3), ellipsis)
-		detail := text.Of(label, r.theme.Subtle).Truncate(max(0, width-controlGap-title.Width()), ellipsis)
+		detail := text.Of(label, r.Theme.Subtle).Truncate(max(0, width-controlGap-title.Width()), ellipsis)
 		gap := text.Of(strings.Repeat(" ", controlGap), grid.Style{})
 		return row(slices.Concat(title, gap, detail))
 	}
-	name, detail := kit.NewParagraph(r.title(), r.theme.Strong), kit.NewParagraph(r.detail, r.theme.Subtle)
+	name, detail := kit.NewParagraph(r.title(), r.Theme.Strong), kit.NewParagraph(r.detail, r.Theme.Subtle)
 	name.MaxRows, name.Ellipsis = 2, ellipsis
 	detail.MaxRows, detail.Ellipsis = r.detailRows, ellipsis
 	return kit.Stack{name, detail}, width
@@ -371,7 +372,7 @@ func (r *readerPane) drawHeading(frame scene.Frame) {
 		if len(header.controls) > 0 {
 			width = header.controls[0].area.Min.X - controlGap
 		}
-		count := text.Of(format.Separator+countedNoun(r.outputLines, "line"), r.theme.Subtle)
+		count := text.Of(format.Separator+countedNoun(r.outputLines, "line"), r.Theme.Subtle)
 		if used+count.Width() <= width {
 			count.Draw(frame.View, used, 0)
 		}
@@ -388,7 +389,7 @@ func (r *readerPane) drawKeptSearch(view grid.View, room int) readerControls {
 	width, _ := view.Size()
 	search := r.searchHint(query, width, width/3)
 	clearHint := keyHint{key: firstKey(r.keys, clearSearch), label: "clear", action: clearSearch}
-	used := search.line(r.theme).Width() + controlGap + clearHint.line(r.theme).Width()
+	used := search.line(r.Theme).Width() + controlGap + clearHint.line(r.Theme).Width()
 	if used > room {
 		return readerControls{}
 	}
@@ -403,7 +404,7 @@ func (r *readerPane) drawKeptSearch(view grid.View, room int) readerControls {
 	shown := readerControls{footerControls: footerControls{query: query}, readerSelection: r.selected()}
 	x := width - used
 	for _, hint := range append(hints, clearHint) {
-		x += hint.draw(view, r.theme, x, &shown.controls) + controlGap
+		x += hint.draw(view, r.Theme, x, &shown.controls) + controlGap
 	}
 	return shown
 }
@@ -414,7 +415,7 @@ func (r *readerPane) matchSteps(room, gap int) ([]keyHint, int) {
 	}
 	prev := keyHint{key: firstKey(r.keys, previousMatch), label: "prev", action: previousMatch}
 	next := keyHint{key: firstKey(r.keys, nextMatch), label: "next", action: nextMatch}
-	used := prev.line(r.theme).Width() + next.line(r.theme).Width() + 2*gap
+	used := prev.line(r.Theme).Width() + next.line(r.Theme).Width() + 2*gap
 	if used > room {
 		return nil, 0
 	}
@@ -424,7 +425,7 @@ func (r *readerPane) matchSteps(room, gap int) ([]keyHint, int) {
 func (r *readerPane) drawBody(frame scene.Frame) {
 	_, r.rows = frame.Size()
 	r.window = r.surface.Draw(frame)
-	r.search.shown(frame, r.content, r.window, r.rows, r.theme)
+	r.search.shown(frame, r.content, r.window, r.rows, r.Theme)
 }
 
 func reviewShortcutStyle(theme kit.Theme) grid.Style {
@@ -457,12 +458,12 @@ func (r *readerPane) drawFooter(frame scene.Frame) {
 		matchWidth = text.Width(firstKey(r.keys, searchTranscript)+" ") + r.search.countWidth()
 	}
 	// A kept search needs a way back to the query even beside a review.
-	closeWidth := closing.line(r.theme).Width()
+	closeWidth := closing.line(r.Theme).Width()
 	reserve := closeWidth
 	if matchWidth > 0 {
 		reserve = max(reserve, text.Width(closing.key)+controlGap/2+matchWidth)
 	}
-	width := shown.review.draw(frame.View, r.theme, reserve, &shown.controls)
+	width := shown.review.draw(frame.View, r.Theme, reserve, &shown.controls)
 	gap, closeRoom := controlGap, width
 	if matchWidth > 0 {
 		gap = min(controlGap, max(1, width-text.Width(closing.key)-matchWidth))
@@ -473,7 +474,7 @@ func (r *readerPane) drawFooter(frame scene.Frame) {
 	}
 	hints, guide := r.hints(shown, header, width, gap, closing)
 	keys := frame.View.Sub(grid.Area(0, 0, width, 1))
-	shown.controls = append(shown.controls, drawKeyHints(keys, r.theme, hints, guide, gap)...)
+	shown.controls = append(shown.controls, drawKeyHints(keys, r.Theme, hints, guide, gap)...)
 	r.footer.Stage(frame, shown)
 }
 
@@ -502,7 +503,7 @@ func (r *readerPane) progress(shown readerControls, room int) keyHint {
 
 	follow := keyHint{key: firstKey(r.keys, base.ScrollBottom), label: "follow", action: base.ScrollBottom}
 	if last >= total {
-		if follow.line(r.theme).Width() > room {
+		if follow.line(r.Theme).Width() > room {
 			follow.key = ""
 		}
 		return follow
@@ -510,9 +511,9 @@ func (r *readerPane) progress(shown readerControls, room int) keyHint {
 	// Leave room for all digits so the follow key stays put near the end.
 	count := fmt.Sprintf("%*d below", len(strconv.Itoa(total)), total-last)
 	if text.Width(count) > room {
-		count = fmt.Sprintf("%s %d", r.theme.Glyphs.Descending, total-last)
+		count = fmt.Sprintf("%s %d", r.Theme.Glyphs.Descending, total-last)
 	}
-	if follow.line(r.theme).Width()+controlGap+text.Width(count) <= room {
+	if follow.line(r.Theme).Width()+controlGap+text.Width(count) <= room {
 		follow.label += strings.Repeat(" ", controlGap) + count
 	} else {
 		follow.key, follow.label = "", count
@@ -547,7 +548,7 @@ func (r *readerPane) selectionGuide(shown readerControls, last, room int) keyHin
 		return keyHint{label: label}
 	}
 	show := keyHint{key: firstKey(r.keys, readerSelect), label: "show " + label, action: readerSelect}
-	if show.line(r.theme).Width() > room {
+	if show.line(r.Theme).Width() > room {
 		show.label = "show"
 	}
 	return show
@@ -555,10 +556,10 @@ func (r *readerPane) selectionGuide(shown readerControls, last, room int) keyHin
 
 func (r *readerPane) hints(shown, header readerControls, width, gap int, closing keyHint) ([]keyHint, keyHint) {
 	hints := []keyHint{closing}
-	room := max(0, width-closing.line(r.theme).Width()-gap)
+	room := max(0, width-closing.line(r.Theme).Width()-gap)
 	progress := func() keyHint {
 		guide := r.progress(shown, room)
-		if guide.line(r.theme).Width() > room {
+		if guide.line(r.Theme).Width() > room {
 			return keyHint{}
 		}
 		return guide
@@ -580,7 +581,7 @@ func (r *readerPane) hints(shown, header readerControls, width, gap int, closing
 		// The pause indicator must not displace actions on the selected rows.
 		if r.resume != nil {
 			for _, h := range hints[1:] {
-				rest := room - h.line(r.theme).Width() - gap
+				rest := room - h.line(r.Theme).Width() - gap
 				if rest < text.Width("paused") {
 					break
 				}
@@ -596,7 +597,7 @@ func (r *readerPane) hints(shown, header readerControls, width, gap int, closing
 	if showQuery {
 		search := r.searchHint(shown.query, room, width/3)
 		hints = append(hints, search)
-		room = max(0, room-search.line(r.theme).Width()-gap)
+		room = max(0, room-search.line(r.Theme).Width()-gap)
 	}
 	stepsAt := len(hints)
 	if showQuery {
@@ -612,11 +613,11 @@ func (r *readerPane) hints(shown, header readerControls, width, gap int, closing
 	// Reserve the live controls and offer both steps on the same row.
 	if shown.query != "" && !slices.ContainsFunc(header.controls, func(c footerControl) bool { return c.action == nextMatch }) {
 		space := room + gap
-		if size := guide.line(r.theme).Width(); size > 0 {
+		if size := guide.line(r.Theme).Width(); size > 0 {
 			space -= size + min(gap, controlGap/2)
 		}
 		for _, h := range hints[stepsAt:] {
-			space -= h.line(r.theme).Width() + gap
+			space -= h.line(r.Theme).Width() + gap
 		}
 		steps, _ := r.matchSteps(space, gap)
 		hints = slices.Insert(hints, stepsAt, steps...)
@@ -644,7 +645,7 @@ func (r *readerPane) searchHint(query string, room, maxQuery int) keyHint {
 	case r.search.display == nil:
 		hint.label = "finding"
 		if text.Width(hint.label) > room {
-			hint.label = r.theme.Glyphs.Ellipsis
+			hint.label = r.Theme.Glyphs.Ellipsis
 		}
 	case r.search.problem != nil:
 		hint.label = "failed"
@@ -652,7 +653,7 @@ func (r *readerPane) searchHint(query string, room, maxQuery int) keyHint {
 		hint.label, _ = r.search.display.position(room)
 	}
 	if limit := min(maxQuery, room-text.Width(hint.label)-2); limit > 0 {
-		shown := text.Of(statusLineText(query), grid.Style{}).Truncate(limit, r.theme.Glyphs.Ellipsis)
+		shown := text.Of(statusLineText(query), grid.Style{}).Truncate(limit, r.Theme.Glyphs.Ellipsis)
 		hint.label = shown.String() + "  " + hint.label
 	}
 	return hint

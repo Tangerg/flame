@@ -2,8 +2,6 @@ package terminal
 
 import (
 	"cmp"
-	"context"
-	"errors"
 	"fmt"
 	"regexp"
 	"slices"
@@ -11,16 +9,12 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/reading"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
-	"github.com/Tangerg/oolong/extensions/latex"
-	"github.com/Tangerg/oolong/extensions/markdown"
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/kit"
 	"github.com/dustin/go-humanize"
-	"github.com/yuin/goldmark/ast"
-	"github.com/yuin/goldmark/parser"
-	goldtext "github.com/yuin/goldmark/text"
 )
 
 type userMessageBlock struct {
@@ -31,7 +25,7 @@ type userMessageBlock struct {
 	marker       text.Line
 	words, files kit.Stack
 	// brief is the text without blank lines.
-	brief   *promptParagraph
+	brief   *reading.Paragraph
 	details entryDisclosure
 	// margin is the empty part of the surface above and below the prompt.
 	margin int
@@ -150,6 +144,12 @@ func onSurface(theme kit.Theme, surface grid.Style) kit.Theme {
 	return theme
 }
 
+func (m *userMessageBlock) promptText(source string) *reading.Paragraph {
+	paragraph := reading.NewParagraph(source, m.theme.Text)
+	paragraph.Indent, paragraph.Ellipsis = m.marker.Width(), m.theme.Glyphs.Ellipsis
+	return paragraph
+}
+
 func (m *userMessageBlock) paragraph(source string, style grid.Style) *kit.Paragraph {
 	paragraph := kit.NewParagraph(source, style)
 	paragraph.Indent, paragraph.Ellipsis = m.marker.Width(), m.theme.Glyphs.Ellipsis
@@ -216,7 +216,7 @@ func (m *userMessageBlock) Draw(view grid.View) {
 
 // Take both ends of the same layout so a soft wrap cannot move the handle.
 type promptEdge struct {
-	whole *promptParagraph
+	whole *reading.Paragraph
 	last  bool
 }
 
@@ -244,121 +244,20 @@ func (e promptEdge) Draw(view grid.View) {
 
 // markdownBlock is what an agent wrote.
 type markdownBlock struct {
-	theme      kit.Theme
-	details    entryDisclosure
-	streaming  bool
-	doc        *markdown.Snapshot
-	page       *markdownPage
-	source     string
-	render     markdown.IncrementalRenderer
-	diagnostic error
+	reading.Markdown
+	theme   kit.Theme
+	details entryDisclosure
 }
 
-func newMarkdownBlock(theme kit.Theme, look markdown.Look) *markdownBlock {
-	return &markdownBlock{theme: theme, render: look.Incremental(), details: disclosureExpanded}
+func newMarkdownBlock(look reading.Look) *markdownBlock {
+	return &markdownBlock{Markdown: look.Markdown(), theme: look.Theme, details: disclosureExpanded}
 }
 
-func (m *markdownBlock) setSource(ctx context.Context, source string) {
-	m.source = source
-	doc, err := m.render(ctx, m.displayMarkdown(), m.doc)
-	m.diagnostic = err
-	m.setDocument(doc)
-}
-
-func (m *markdownBlock) setDocument(doc *markdown.Snapshot) {
-	m.doc = doc
-	previous := m.page
-	m.page = nil
-	// Keep the snapshot's own rendering when there is nothing to reflow.
-	if cjk := containsCJK(m.source); cjk || len(m.source) > proseColumns || strings.Contains(m.source, "|") {
-		m.page = m.markdownPage(doc.Blocks())
-		m.page.cjk = cjk
-		// An unmeasured update has no rows to reuse. Do not retain a chain
-		// of earlier snapshots if several deltas arrive before the next draw.
-		if previous != nil && previous.width > 0 && previous.doc != m.doc {
-			m.page.previous = previous
-		}
-	}
-}
-
-var (
-	assistantBlocks = parser.NewParser(parser.WithBlockParsers(parser.DefaultBlockParsers()...))
-	headingMark     = regexp.MustCompile(`^#{1,6}[ \t]+`)
-	bareFenceLine   = regexp.MustCompile("^ {0,3}(`+|~+)$")
-	renderInfo      = regexp.MustCompile(`^([a-z0-9][a-z0-9_+-]*)[ \t]+render$`)
-)
-
-// A split fence would scroll the page for a row of backticks, then scroll
-// back on the next delta. Wait for the rest of a marker-only line. If the
-// last nonblank line could be an opener, let the parser decide below.
-func liveMarkdown(source string) (shown string, possibleOpener int) {
-	start := strings.LastIndexByte(source, '\n') + 1
-	if bareFenceLine.MatchString(source[start:]) {
-		source = source[:start]
-	}
-	tail := strings.TrimRight(source, " \t\r\n")
-	start = strings.LastIndexByte(tail, '\n') + 1
-	line := strings.TrimLeft(tail[start:], " ")
-	if strings.HasPrefix(line, "```") || strings.HasPrefix(line, "~~~") {
-		return source, start
-	}
-	return source, len(source)
-}
-
-// Oolong passes only the first word of the info string to RenderCode.
-// Project the display here so the reader and clipboard keep the full source.
-func (m *markdownBlock) displayMarkdown() string {
-	source, opener := m.source, len(m.source)
-	if m.streaming {
-		source, opener = liveMarkdown(source)
-	}
-	if opener == len(source) && !strings.Contains(source, "render") {
-		return source
-	}
-	raw := []byte(source)
-	document := assistantBlocks.Parse(goldtext.NewReader(raw))
-	var out strings.Builder
-	from := 0
-	for node := document.FirstChild(); node != nil; node = node.NextSibling() {
-		fence, ok := node.(*ast.FencedCodeBlock)
-		if !ok {
-			continue
-		}
-		// A marker inside a longer code example is literal text.
-		if fence.Pos() >= opener {
-			source = source[:opener]
-			break
-		}
-		if fence.Info == nil {
-			continue
-		}
-		match := renderInfo.FindSubmatch(fence.Info.Segment.Value(raw))
-		if match == nil {
-			continue
-		}
-		out.WriteString(source[from:fence.Pos()])
-		fmt.Fprintf(&out, "*Interactive block · %s · open in Web or Desktop*", match[1])
-		// Goldmark counts only body lines. A streaming fence may end before its closer.
-		from = fence.Pos()
-		for range fence.Lines().Len() + 2 {
-			end := strings.IndexByte(source[from:], '\n')
-			if end < 0 {
-				return out.String()
-			}
-			from += end + 1
-		}
-		out.WriteByte('\n')
-	}
-	if out.Len() == 0 {
-		return source
-	}
-	out.WriteString(source[from:])
-	return out.String()
-}
+var headingMark = regexp.MustCompile(`^#{1,6}[ \t]+`)
 
 func (m *markdownBlock) folded() text.Line {
 	line := text.Of(m.theme.Glyphs.Collapsed+" "+m.label(), m.theme.Muted)
-	if lines := strings.Count(strings.TrimSpace(m.source), "\n") + 1; m.source != "" {
+	if lines := strings.Count(strings.TrimSpace(m.Source()), "\n") + 1; m.Source() != "" {
 		line = append(line, text.Of("  "+countedNoun(lines, "line"), m.theme.Subtle)...)
 	}
 	return line
@@ -366,20 +265,16 @@ func (m *markdownBlock) folded() text.Line {
 
 // label stands for the message while its body is out of view.
 func (m *markdownBlock) label() string {
-	first, _, _ := strings.Cut(strings.TrimSpace(m.source), "\n")
+	first, _, _ := strings.Cut(strings.TrimSpace(m.Source()), "\n")
 	return statusLineText(headingMark.ReplaceAllString(first, ""))
 }
 
 // foldReport leaves one line of a long reply that was written for another
 // agent. The conversation continues with what that agent made of it.
 func (m *markdownBlock) foldReport() {
-	if strings.Count(strings.TrimSpace(m.source), "\n") >= messagePreviewRows {
+	if strings.Count(strings.TrimSpace(m.Source()), "\n") >= messagePreviewRows {
 		m.details = disclosureCollapsed
 	}
-}
-
-func (m *markdownBlock) report(err error) {
-	m.diagnostic = errors.Join(m.diagnostic, err)
 }
 
 const (
@@ -388,7 +283,7 @@ const (
 )
 
 func (m *markdownBlock) insetBody(width int) kit.Indent {
-	return kit.Indent{Body: m.body(), Left: min(messageInset, width/minimalShellWidth)}
+	return kit.Indent{Body: m.Body(), Left: min(messageInset, width/minimalShellWidth)}
 }
 
 func (m *markdownBlock) previewRows(width int) int {
@@ -440,27 +335,6 @@ func (t messageTail) Rows(width int) []text.Row {
 	return tail
 }
 
-func (m *markdownBlock) body() kit.Stack {
-	var blocks kit.Stack
-	if m.page != nil {
-		blocks = m.page.body
-	} else if m.doc != nil {
-		blocks = kit.Stack{m.doc}
-	}
-	return m.withDiagnostic(blocks)
-}
-
-func (m *markdownBlock) withDiagnostic(blocks kit.Stack) kit.Stack {
-	if m.diagnostic != nil {
-		var lines []text.Line
-		for line := range strings.SplitSeq(m.diagnostic.Error(), "\n") {
-			lines = append(lines, text.Of(line, m.theme.Danger))
-		}
-		blocks = append(blocks, text.NewBlock(text.BlockConfig{Lines: lines, Wrap: true}))
-	}
-	return blocks
-}
-
 func (m *markdownBlock) HeightForWidth(width int) int { return m.view(width).HeightForWidth(width) }
 func (m *markdownBlock) Draw(view grid.View) {
 	width, _ := view.Size()
@@ -468,27 +342,8 @@ func (m *markdownBlock) Draw(view grid.View) {
 }
 func (m *markdownBlock) Rows(width int) []text.Row { return m.view(width).Rows(width) }
 
-func markdownLook(appearance terminalAppearance, locale string) markdown.Look {
-	theme := appearance.theme
-	heading := theme.Heading.Merge(theme.Info)
-	look := markdown.Look{
-		Text: theme.Text, Headings: []grid.Style{heading.Merge(grid.Style{Attr: grid.Underline}), heading, theme.Heading},
-		Strong: theme.Strong, Emphasis: grid.Style{Attr: grid.Italic},
-		Struck: theme.Muted, Code: theme.Info,
-		Link: theme.Accent, Quote: theme.Text, Rail: theme.Divider,
-		Marker: theme.Muted, Rule: theme.Divider,
-		Glyphs: markdown.GlyphsFor(locale),
-	}
-	look.RenderCode = markdownFences(appearance)
-	look.RenderMath = func(_ context.Context, source string, _ grid.Drawable) (grid.Drawable, error) {
-		formula := latex.Render(source, latex.Look{Text: theme.Text, Rule: theme.Subtle, Error: theme.Danger, Glyphs: latex.GlyphsFor(locale)})
-		return formula, formula.Err()
-	}
-	return look
-}
-
 func presentError(theme kit.Theme, message string) grid.Drawable {
-	return &noteBlock{label: "Error", Stack: kit.Stack{newMarkedText(text.Of("! ", theme.Danger), message, theme.Text)}}
+	return &noteBlock{label: "Error", Stack: kit.Stack{reading.NewMarked(text.Of("! ", theme.Danger), message, theme.Text)}}
 }
 
 // noteBlock is a labelled statement about the conversation rather than part of it.
