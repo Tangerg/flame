@@ -22,11 +22,12 @@ type reducerConfig struct {
 	Opened    run.Run
 	Workspace session.Workspace
 	Isolated  bool
-	Now       func() time.Time
 }
 
 type reducer struct {
 	cfg                  reducerConfig
+	origin               time.Time
+	startedAt            time.Time
 	resume               resumeBinding
 	modelCall            *modelCall
 	toolCallIDs          map[string]struct{}
@@ -38,6 +39,7 @@ type reducer struct {
 func newReducer(cfg reducerConfig) *reducer {
 	return &reducer{
 		cfg:         cfg,
+		origin:      cfg.Opened.UpdatedAt(),
 		toolCallIDs: make(map[string]struct{}), toolPositions: make(map[toolPosition]string), tools: make(map[string]*openTool),
 	}
 }
@@ -170,7 +172,7 @@ func (r *reducer) endSegment(ended SegmentEnded) (reduction, error) {
 	if err := r.abandonTools(&out, ending, ended.unknownCalls); err != nil {
 		return reduction{}, fmt.Errorf("%w: abandon tools: %w", errReducerInvariant, err)
 	}
-	terminal, err := r.finishedRun(ending, ended.Duration)
+	terminal, err := r.finishedRun(ending)
 	if err != nil {
 		return reduction{}, fmt.Errorf("%w: segment end: %w", errExecutorContract, err)
 	}
@@ -178,10 +180,24 @@ func (r *reducer) endSegment(ended SegmentEnded) (reduction, error) {
 	return out, nil
 }
 
-func (r *reducer) now() time.Time {
-	now := r.cfg.Now().UTC()
-	if opened := r.cfg.Opened.UpdatedAt(); now.Before(opened) {
-		return opened
+// The origin is a wall timestamp at or after all committed starts.
+// Only monotonic time since activation counts as work.
+func (r *reducer) start(at time.Time) {
+	if at.After(r.origin) {
+		r.origin = at.UTC()
 	}
-	return now
+	r.startedAt = at
+}
+
+func (r *reducer) clock() (time.Time, time.Duration) {
+	if r.startedAt.IsZero() {
+		return r.origin, 0
+	}
+	elapsed := time.Since(r.startedAt)
+	return r.origin.Add(elapsed), elapsed
+}
+
+func (r *reducer) now() time.Time {
+	at, _ := r.clock()
+	return at
 }

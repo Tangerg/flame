@@ -3,7 +3,6 @@ package runs
 import (
 	"context"
 	"fmt"
-	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
@@ -12,16 +11,9 @@ import (
 
 type recoveryTree struct {
 	activeTree
-	latest   time.Time
 	items    unsettledItems
 	pending  *Pending
 	attempts []OwnedToolAttempt
-}
-
-func (t *recoveryTree) observe(at time.Time) {
-	if at.After(t.latest) {
-		t.latest = at
-	}
 }
 
 func (r *Recovery) readRecoveryTree(ctx context.Context, rootID identity.RunID, values []run.Run) (recoveryTree, error) {
@@ -30,19 +22,11 @@ func (r *Recovery) readRecoveryTree(ctx context.Context, rootID identity.RunID, 
 		return recoveryTree{}, err
 	}
 	tree := recoveryTree{activeTree: active}
-	for _, member := range active.runsByID {
-		tree.observe(member.UpdatedAt())
-	}
 	id := tree.root.SessionID()
 	items, err := r.store.OpenItems(ctx, id)
 	if err != nil {
 		return recoveryTree{}, err
 	}
-	latest, err := r.store.LatestItemTime(ctx, id)
-	if err != nil {
-		return recoveryTree{}, err
-	}
-	tree.observe(latest)
 	open := indexItems(items)
 	tree.attempts, err = r.store.ListOpenToolInvocations(ctx, id)
 	if err != nil {
@@ -57,7 +41,6 @@ func (r *Recovery) readRecoveryTree(ctx context.Context, rootID identity.RunID, 
 		if !found || item.RunID() != owner.ID() || item.Kind() != transcript.ToolCall {
 			return recoveryTree{}, fmt.Errorf("tool invocation %q has no running item %q", attempt.CallID, attempt.ItemID)
 		}
-		tree.observe(attempt.StartedAt)
 	}
 	if tree.root.State() == run.Waiting {
 		pending, found, err := r.store.Pending(ctx, rootID)
@@ -69,7 +52,6 @@ func (r *Recovery) readRecoveryTree(ctx context.Context, rootID identity.RunID, 
 				return recoveryTree{}, err
 			}
 			tree.pending = &pending
-			tree.observe(pending.CreatedAt)
 			tree.items, err = pending.matchItems(id, open)
 			return tree, err
 		}

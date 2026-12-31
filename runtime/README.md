@@ -507,8 +507,10 @@ before considering another request. Restart and observation never replay a
 request. A request that an adapter proves never left the client has no record.
 
 `runs.get.localCallsUsed` counts the model calls admitted in this store for
-the Run. Archive restore keeps the historical usage and active time. It imports
-no provider charges. Read `usage.report` for the local accounting ledger.
+the Run. `activeMs` sums elapsed work recorded at each pause or finish. Waiting
+for an answer and time offline add nothing. Archive restore keeps historical
+usage and active time. It imports no provider charges. Read `usage.report` for
+the local accounting ledger.
 
 `sessions.setFavorite` takes `sessionId`, the observed card’s `preferences.version`
 as `version` and the desired `favorite` boolean. The preference and command receipt

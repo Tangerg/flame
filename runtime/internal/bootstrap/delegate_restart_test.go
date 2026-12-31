@@ -334,6 +334,7 @@ func TestProtocolCancelsOneWaitingSiblingAndAnswersTheOther(t *testing.T) {
 	if len(pending.Data) != 2 || len(openingEvents.Requests) != 2 {
 		t.Fatalf("waiting sibling barrier = %+v, change=%+v", pending, openingEvents.Requests)
 	}
+	simulateParkedClockCorrection(t, home)
 	canceledRunID := pending.Data[0].RunID
 	if _, err := api.command[*protocol.Cancellation](ctx, "runs.cancel", cancelRequest(t, api, canceledRunID, "skip one sibling")); err != nil {
 		t.Fatal(err)

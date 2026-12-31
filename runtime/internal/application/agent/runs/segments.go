@@ -3,7 +3,6 @@ package runs
 import (
 	"context"
 	"errors"
-	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/application/ownership"
@@ -44,7 +43,6 @@ type SegmentDependencies struct {
 	Runs          Projection
 	ToolAttempts  openToolInvocationReader
 	Admissions    *ownership.Gate
-	Now           func() time.Time
 	Invalidations invalidation.Publish
 }
 
@@ -65,7 +63,6 @@ func NewSegments(deps SegmentDependencies) (*Segments, error) {
 		"run projection":              deps.Runs,
 		"open tool invocation reader": deps.ToolAttempts,
 		"admission gate":              deps.Admissions,
-		"clock":                       deps.Now,
 		"invalidations":               deps.Invalidations,
 	}); err != nil {
 		return nil, err
@@ -82,7 +79,7 @@ func NewSegments(deps SegmentDependencies) (*Segments, error) {
 		runs:         deps.Runs,
 		toolAttempts: deps.ToolAttempts,
 		admission:    deps.Admissions,
-		publications: newRunPublications(deps.Publication, deps.Invalidations, deps.Now),
+		publications: newRunPublications(deps.Publication, deps.Invalidations),
 	}, nil
 }
 

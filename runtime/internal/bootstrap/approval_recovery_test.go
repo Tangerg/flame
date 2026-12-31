@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -621,6 +622,7 @@ func TestProtocolRemembersEditedApprovalAfterWaitingRestart(t *testing.T) {
 	if err := first.Close(); err != nil {
 		t.Fatal(err)
 	}
+	simulateParkedClockCorrection(t, home)
 	restarted, api, _ := openProtocolRuntime(t, model)
 	pending, err := api.query[*protocol.Page[protocol.Request]](ctx, "requests.list", protocol.ListRequestsRequest{RootRunID: started.RunID})
 	if err != nil || len(pending.Data) != 1 {
@@ -635,6 +637,26 @@ func TestProtocolRemembersEditedApprovalAfterWaitingRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	awaitBoundary(t, events, "edited approval after restart")
+	archive, err := api.exportArchive(ctx, session.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(archive.ToolResults) != 1 || archive.ToolResults[0].ItemID != pending.Data[0].ItemID {
+		t.Fatalf("missing approved tool result in archive: %d results", len(archive.ToolResults))
+	}
+	var invocation struct {
+		DurationNS int64 `json:"durationNs,string"`
+	}
+	if err := json.Unmarshal(archive.ToolResults[0].Invocation, &invocation); err != nil {
+		t.Fatal(err)
+	}
+	if len(archive.Runs) != 1 {
+		t.Fatalf("approved command appeared in %d Runs", len(archive.Runs))
+	}
+	active, err := strconv.ParseInt(archive.Runs[0].ActiveMS, 10, 64)
+	if err != nil || invocation.DurationNS <= 0 || time.Duration(invocation.DurationNS).Milliseconds() > active || active >= (24*time.Hour).Milliseconds() {
+		t.Fatalf("approved command took %d ns in %q active ms across a 24-hour clock correction", invocation.DurationNS, archive.Runs[0].ActiveMS)
+	}
 	if content, err := os.ReadFile(filepath.Join(home, "approved.txt")); err != nil || string(content) != "approved" {
 		t.Fatalf("confirmed command did not execute: %q, %v", content, err)
 	}

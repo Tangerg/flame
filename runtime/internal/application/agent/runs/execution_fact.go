@@ -7,7 +7,6 @@ import (
 	"maps"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
@@ -236,11 +235,11 @@ type SegmentEnded struct {
 	executionFactBase
 	Ending       run.Ending
 	unknownCalls map[string]string
-	Duration     time.Duration
 }
 
-func NewSegmentEnded(ending run.Ending, duration time.Duration) SegmentEnded {
-	return SegmentEnded{Ending: ending, Duration: duration}
+// Each Run records unknown outcomes only for calls it owns.
+func NewSegmentEnded(ending run.Ending, unknownCalls map[string]string) SegmentEnded {
+	return SegmentEnded{Ending: ending, unknownCalls: maps.Clone(unknownCalls)}
 }
 
 // AppliedUserInput is an accepted input in the model request's mailbox order.
@@ -261,11 +260,4 @@ func (t ToolPresentation) clone() ToolPresentation {
 	}
 	t.MutatedPaths = slices.Clone(t.MutatedPaths)
 	return t
-}
-
-// WithUnknownCalls adds why Tool calls of the tree have an unknown outcome, by
-// call ID. The Run that owns a call records its reason.
-func (s SegmentEnded) WithUnknownCalls(reasons map[string]string) SegmentEnded {
-	s.unknownCalls = maps.Clone(reasons)
-	return s
 }

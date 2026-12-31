@@ -2,7 +2,6 @@ package runs
 
 import (
 	"fmt"
-	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 )
@@ -29,7 +28,7 @@ func (s *segmentPump) publishTreeBarrier(barrier TreeInterrupted) error {
 	if s.owner.canceling() {
 		return nil
 	}
-	commit, err := s.reduceTreeBarrier(barrier, pub.nowUTC())
+	commit, err := s.reduceTreeBarrier(barrier)
 	if err != nil {
 		return err
 	}
@@ -45,7 +44,7 @@ func (s *segmentPump) publishTreeBarrier(barrier TreeInterrupted) error {
 	return nil
 }
 
-func (s *segmentPump) reduceTreeBarrier(barrier TreeInterrupted, boundaryAt time.Time) (TreeBarrierCommit, error) {
+func (s *segmentPump) reduceTreeBarrier(barrier TreeInterrupted) (TreeBarrierCommit, error) {
 	routes := s.routes
 	if err := barrier.checkpoint.ValidateOwnership(routes.root.memberID, s.spec.SessionID); err != nil {
 		return TreeBarrierCommit{}, fmt.Errorf("executor tree interrupt checkpoint ownership: %w", err)
@@ -62,7 +61,7 @@ func (s *segmentPump) reduceTreeBarrier(barrier TreeInterrupted, boundaryAt time
 	commit := TreeBarrierCommit{
 		Checkpoint: barrier.checkpoint,
 		Pending: Pending{
-			ExecutorID: s.spec.ExecutorID, CreatedAt: boundaryAt,
+			ExecutorID:    s.spec.ExecutorID,
 			Continuations: make([]Continuation, 0, len(activeRoutes)),
 		},
 		Events: make(TreeBoundary, 0, len(activeRoutes)),
@@ -71,7 +70,7 @@ func (s *segmentPump) reduceTreeBarrier(barrier TreeInterrupted, boundaryAt time
 	for _, route := range activeRoutes {
 		next := route.reducer.clone()
 		memberID := route.memberID
-		parked, err := next.park(interruptionsByMemberID[memberID], route.activeDuration(boundaryAt))
+		parked, err := next.park(interruptionsByMemberID[memberID])
 		if err != nil {
 			return TreeBarrierCommit{}, fmt.Errorf("park run %q: %w", route.runID, err)
 		}

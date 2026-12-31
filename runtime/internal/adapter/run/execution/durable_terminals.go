@@ -30,13 +30,11 @@ func (i *interactionSession) terminalFacts(change treeChange) ([]runs.ExecutorEv
 			}
 			children = append(children, exit.Process)
 		}
-		process, found := change.before.inspection.Process(exit.Process)
-		if !found {
+		if _, found := change.before.inspection.Process(exit.Process); !found {
 			return nil, nil, fmt.Errorf("execution: process %s exited without a committed start", exit.Process)
 		}
-		duration := i.segmentClock.duration(process.StartedAt, exit.At)
-		ended := runs.NewSegmentEnded(i.endingForProcess(exit.Process, exit.Termination), duration)
-		facts = append(facts, runs.ExecutorEvent{MemberID: exit.Process.String(), Payload: ended.WithUnknownCalls(unknown)})
+		ended := runs.NewSegmentEnded(i.endingForProcess(exit.Process, exit.Termination), unknown)
+		facts = append(facts, runs.ExecutorEvent{MemberID: exit.Process.String(), Payload: ended})
 	}
 	return facts, children, nil
 }

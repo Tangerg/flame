@@ -51,13 +51,10 @@ func (s *segmentPump) endUnfinished() error {
 	if err != nil {
 		return err
 	}
-	at := s.segments.publications.nowUTC()
 	events := make(TreeBoundary, 0, len(ordered))
 	projections := make([]routedProjection, 0, len(ordered))
 	for _, route := range ordered {
-		end := s.unfinishedEnding(route)
-		end.Duration = route.activeDuration(at)
-		p, err := s.project(route, route.reducer.clone(), end)
+		p, err := s.project(route, route.reducer.clone(), s.unfinishedEnding(route))
 		if err != nil {
 			return err
 		}

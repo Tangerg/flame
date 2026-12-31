@@ -1,8 +1,6 @@
 package runs
 
 import (
-	"time"
-
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/sdk/go/identity"
@@ -15,13 +13,11 @@ type runPublications struct {
 	barriers      TreeBarrierCommitter
 	fileChanges   func(workspace.FileChangeNotice)
 	invalidations invalidation.Publish
-	now           func() time.Time
 }
 
 func newRunPublications(
 	projection PublicationPorts,
 	invalidations invalidation.Publish,
-	now func() time.Time,
 ) runPublications {
 	return runPublications{
 		openings:      projection.Openings,
@@ -29,11 +25,8 @@ func newRunPublications(
 		barriers:      projection.Barriers,
 		fileChanges:   projection.FileChanges,
 		invalidations: invalidations,
-		now:           now,
 	}
 }
-
-func (r *runPublications) nowUTC() time.Time { return r.now().UTC() }
 
 // A restored Segment changes the actions available to observers even if
 // the durable Run itself has not changed.

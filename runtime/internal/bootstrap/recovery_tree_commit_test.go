@@ -22,14 +22,16 @@ func TestRecoveryKeepsEachConversationWithItsRunTree(t *testing.T) {
 	cfg := testRuntimeConfig(t)
 	ctx := t.Context()
 	openedAt := time.Now().UTC()
+	ahead := openedAt.Add(24 * time.Hour)
 	type abandonedTree struct {
 		sessionID identity.SessionID
 		rootID    identity.RunID
 		callID    string
+		opened    time.Time
 	}
 	trees := []abandonedTree{
-		{testsupport.MustSessionID("ses_recovery_first"), testsupport.MustRunID("run_recovery_first"), "call-first"},
-		{testsupport.MustSessionID("ses_recovery_second"), testsupport.MustRunID("run_recovery_second"), "call-second"},
+		{testsupport.MustSessionID("ses_recovery_first"), testsupport.MustRunID("run_recovery_first"), "call-first", ahead},
+		{testsupport.MustSessionID("ses_recovery_second"), testsupport.MustRunID("run_recovery_second"), "call-second", openedAt},
 	}
 	for _, tree := range trees {
 		owner := testsupport.Must(session.New(session.Draft{
@@ -42,7 +44,7 @@ func TestRecoveryKeepsEachConversationWithItsRunTree(t *testing.T) {
 		if err := cfg.stores.Runs.Admit(ctx, run.Draft{
 			RunID: tree.rootID, SessionID: tree.sessionID,
 			SegmentID:      testsupport.MustSegmentID("seg_" + tree.callID),
-			ModelSelection: owner.Defaults().Selection, CreatedAt: openedAt,
+			ModelSelection: owner.Defaults().Selection, CreatedAt: tree.opened,
 		}); err != nil {
 			t.Fatal(err)
 		}
@@ -100,6 +102,12 @@ func TestRecoveryKeepsEachConversationWithItsRunTree(t *testing.T) {
 		mark, known := root.MessageMark().Count()
 		if !lost || len(messages) != openMessageCount+1 || !known || mark != len(messages) {
 			t.Fatalf("recovery left inconsistent Run %q: %s, mark %s, messages %d", root.ID(), root.State(), root.MessageMark(), len(messages))
+		}
+		if root.FinishedAt().Before(tree.opened) {
+			t.Errorf("Run %s ended at %s before it opened at %s", tree.rootID, root.FinishedAt(), tree.opened)
+		}
+		if tree.opened.Equal(openedAt) && !root.FinishedAt().Before(ahead) {
+			t.Errorf("Run %s inherited the other tree's future clock: %s", tree.rootID, root.FinishedAt())
 		}
 		closure := messages[openMessageCount]
 		if closure.Role != chat.RoleTool || len(closure.Parts) != 1 ||

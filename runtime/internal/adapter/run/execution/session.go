@@ -7,7 +7,6 @@ import (
 	"log/slog"
 	"sync"
 	"sync/atomic"
-	"time"
 
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
@@ -39,7 +38,6 @@ type interactionSession struct {
 	composition        interactionComposition
 	chatResolver       InteractionChatResolver
 	callComposition    interactionCallComposition
-	segmentClock       interactionSegmentClock
 	telemetry          *otelagent.Observer
 	observations       *taskgroup.Group
 }
@@ -119,18 +117,6 @@ func (i *InteractionExecutor) newSession(
 		callComposition: config.CallComposition,
 		buildID:         i.buildID, start: start,
 	}
-}
-
-func interactionSegmentDuration(
-	processStartedAt time.Time,
-	segmentStartedAt time.Time,
-	finishedAt time.Time,
-) time.Duration {
-	startedAt := processStartedAt
-	if segmentStartedAt.After(startedAt) {
-		startedAt = segmentStartedAt
-	}
-	return max(finishedAt.Sub(startedAt), 0)
 }
 
 func (i *interactionState) attachObserver(ctx context.Context) (func(), bool) {

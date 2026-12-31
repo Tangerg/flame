@@ -48,7 +48,6 @@ func (c *subtreeClaim) Apply(ctx context.Context, disposition runs.WaitingSubtre
 	default:
 		// Open projection before the parent's next model request can consume
 		// the canceled child's result in the replacement Segment.
-		session.segmentClock.start()
 		session.state.continueExecution()
 	}
 	close(c.done)

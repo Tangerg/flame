@@ -48,6 +48,7 @@ func TestAssemblyPreservesParkedQuestionAcrossCrashLikeRestart(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("FLAME_HOME", home)
 	parked := crashParkedProtocolRuntime(t)
+	simulateParkedClockCorrection(t, home)
 
 	model := newLifecycleModel()
 	model.calls.Store(1)

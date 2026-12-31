@@ -222,6 +222,7 @@ func TestAcceptedContinuationSurvivesAbruptRestart(t *testing.T) {
 
 func TestAcceptedContinuationDoesNotRepeatAnUnacknowledgedTool(t *testing.T) {
 	home, stores := acceptedCrashStores(t, crashAtToolSettlement)
+	correctClockDuringInvocation(t, home)
 	bindings, err := stores.AcceptedContinuations.List(t.Context())
 	if err != nil || len(bindings) != 1 {
 		t.Fatalf("accepted continuation count=%d, error=%v", len(bindings), err)

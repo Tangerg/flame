@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
@@ -53,7 +54,8 @@ func (c *Cancellations) endParkedTree(ctx context.Context, values []run.Run, pen
 	if err != nil {
 		return fmt.Errorf("runs: end waiting tree %q: %w", tree.root.ID(), err)
 	}
-	change, err := tree.terminate(ctx, c.terminations, ending, c.segments.publications.nowUTC(), work, nil)
+	at := treeTime(slices.Values(values))
+	change, err := tree.terminate(ctx, c.terminations, ending, at, work, nil)
 	if err != nil {
 		return err
 	}

@@ -5,7 +5,6 @@ import (
 	"crypto/rand"
 	"errors"
 	"slices"
-	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/sdk/go/identity"
@@ -132,17 +131,12 @@ type ExecutionTreeSettled struct {
 	Steers []PreparedSteer
 	executionFactBase
 	Update   ExecutionTreeUpdate
-	Children []ChildRunStart
+	Children []MemberBinding
 	Facts    []ExecutorEvent
 }
 
 func (e ExecutionTreeSettled) AdvancesHeadOnly() bool {
 	return len(e.Facts) == 0 && len(e.Children) == 0 && len(e.Steers) == 0
-}
-
-type ChildRunStart struct {
-	MemberBinding
-	At time.Time
 }
 
 type ExecutionTreeCommit struct {

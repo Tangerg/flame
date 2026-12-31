@@ -3,6 +3,7 @@ package runs
 import (
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 )
@@ -45,7 +46,7 @@ func (s *segmentPump) commitExecutionTree(tree ExecutionTreeSettled) error {
 	return nil
 }
 
-func (s *segmentPump) stageChildPublications(children []ChildRunStart, commit *ExecutionTreeCommit) (map[string]*executorRoute, error) {
+func (s *segmentPump) stageChildPublications(children []MemberBinding, commit *ExecutionTreeCommit) (map[string]*executorRoute, error) {
 	if len(children) == 0 {
 		return nil, nil
 	}
@@ -68,15 +69,15 @@ func (s *segmentPump) stageChildPublications(children []ChildRunStart, commit *E
 		draft := run.Draft{
 			RunID: child.RunID, SessionID: s.spec.SessionID, SegmentID: newSegmentID(),
 			Lineage:        lineage,
-			ModelSelection: parent.reducer.cfg.Opened.ModelSelection(), CreatedAt: child.At,
+			ModelSelection: parent.reducer.cfg.Opened.ModelSelection(), CreatedAt: parent.reducer.now(),
 		}
 		opened, err := run.Admit(draft)
 		if err != nil {
 			return nil, fmt.Errorf("runs: admit child member %q: %w", child.MemberID, err)
 		}
 		commit.Children = append(commit.Children, draft)
-		route := s.segments.newRoute(s.spec, child.MemberID, opened)
-		route.segmentStartedAt = child.At
+		route := s.spec.newRoute(child.MemberID, opened)
+		route.reducer.start(time.Now())
 		started[child.MemberID] = route
 	}
 	return started, nil
