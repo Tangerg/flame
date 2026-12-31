@@ -40,8 +40,11 @@ For an immediate run, use `schedules_run` with the inspected ID. The typed
 operation is `flame.schedules/runNow.v2`. Its Session and Run IDs prove
 acceptance. Read the Run to check completion.
 
-`latestRun` names the newest Run that the schedule started. `latestRefusal` says
-why its newest firing did not start one, until a later firing does.
+Definitions are listed in creation order, newest first. `latestRun` names the
+most recent firing that started a Run. `latestRefusal` says why the newest
+settled firing did not start one, until a later firing does. The order is
+fixed when the backend saves the definition or captures the firing. Clock
+corrections and delayed replies do not reorder them.
 
 ## Restart and uncertain delivery
 

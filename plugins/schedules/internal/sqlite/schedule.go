@@ -85,34 +85,44 @@ func (s *ScheduleStore) Get(ctx context.Context, id string) (schedule.Schedule, 
 
 // Due lists the schedules whose occurrence can be captured now.
 func (s *ScheduleStore) Due(ctx context.Context, now time.Time) ([]schedule.Schedule, error) {
-	return query(ctx, s.db, "list due schedules", scanSchedule, `SELECT `+scheduleColumns+` FROM schedules
-		WHERE next_run_at <= ? AND NOT EXISTS (SELECT 1 FROM firings WHERE schedule_id = schedules.id AND `+waitingOccurrence+`)
-		ORDER BY `+dueOrder, now.UnixMilli())
+	const query = `SELECT ` + scheduleColumns + ` FROM schedules
+		WHERE next_run_at <= ? AND NOT EXISTS (SELECT 1 FROM firings WHERE schedule_id = schedules.id AND ` + waitingOccurrence + `)
+		ORDER BY ` + dueOrder
+	var due []schedule.Schedule
+	err := s.each(ctx, "list due schedules", query, []any{now.UnixMilli()}, func(row scan) error {
+		scheduled, err := scanSchedule(row)
+		if err != nil {
+			return err
+		}
+		due = append(due, scheduled)
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return due, nil
 }
 
 type scan = func(...any) error
 
-func query[T any](ctx context.Context, db framesqlite.Database, operation string, read func(scan) (T, error), statement string, args ...any) ([]T, error) {
-	values := []T{}
-	err := db.Read(ctx, func(reader framesqlite.Reader) error {
+func (s *ScheduleStore) each(ctx context.Context, operation, statement string, args []any, visit func(scan) error) error {
+	err := s.db.Read(ctx, func(reader framesqlite.Reader) error {
 		rows, err := reader.QueryContext(ctx, statement, args...)
 		if err != nil {
 			return err
 		}
 		defer rows.Close()
 		for rows.Next() {
-			value, err := read(rows.Scan)
-			if err != nil {
+			if err := visit(rows.Scan); err != nil {
 				return err
 			}
-			values = append(values, value)
 		}
 		return rows.Err()
 	})
 	if err != nil {
-		return nil, fmt.Errorf("sqlite: %s: %w", operation, err)
+		return fmt.Errorf("sqlite: %s: %w", operation, err)
 	}
-	return values, nil
+	return nil
 }
 
 func nullableMillis(value time.Time) any {

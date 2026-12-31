@@ -65,23 +65,17 @@ func (s *ScheduleStore) Capture(ctx context.Context, firing schedule.Firing) err
 // Pending names every firing that has not ended, the oldest first.
 func (s *ScheduleStore) Pending(ctx context.Context) ([]string, error) {
 	var versions []string
-	err := s.db.Read(ctx, func(reader framesqlite.Reader) error {
-		rows, err := reader.QueryContext(ctx, `SELECT version FROM firings WHERE capture IS NOT NULL ORDER BY fired_at, rowid`)
-		if err != nil {
+	const query = "SELECT version FROM firings WHERE capture IS NOT NULL ORDER BY seq"
+	err := s.each(ctx, "list pending firings", query, nil, func(row scan) error {
+		var version string
+		if err := row(&version); err != nil {
 			return err
 		}
-		defer rows.Close()
-		for rows.Next() {
-			var version string
-			if err := rows.Scan(&version); err != nil {
-				return err
-			}
-			versions = append(versions, version)
-		}
-		return rows.Err()
+		versions = append(versions, version)
+		return nil
 	})
 	if err != nil {
-		return nil, fmt.Errorf("sqlite: list pending firings: %w", err)
+		return nil, err
 	}
 	return versions, nil
 }
