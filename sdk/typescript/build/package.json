@@ -5,16 +5,20 @@
   "exports": {
     "./backend": "./backend.mjs",
     "./component": "./component.mjs",
-    "./imports": "./imports.mjs"
+    "./imports": "./imports.mjs",
+    "./react": "./react.mjs"
   },
   "files": [
     "backend.mjs",
     "component.mjs",
     "compile.mjs",
     "imports.mjs",
+    "react.mjs",
     "README.md"
   ],
   "dependencies": {
+    "@babel/core": "^8.1.9",
+    "babel-plugin-react-compiler": "1.0.0",
     "rolldown": "^1.6.0"
   },
   "peerDependencies": {
