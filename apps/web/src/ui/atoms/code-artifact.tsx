@@ -23,20 +23,7 @@ const previewFocus = `:has(> ${previewButtonFocus})`;
 
 const styles = stylex.create({
   embedded: { marginBlock: 0 },
-  outputFrame: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    marginBlock: `calc(${prose.step} * 3)`,
-  },
-  outputBody: {
-    paddingBlockStart: `calc(${space.s3} - var(--focus-inset-edge))`,
-    paddingBlockEnd: `calc(${space.s3} - var(--focus-inset-edge))`,
-  },
-  outputActions: {
-    flexShrink: 0,
-    paddingBlock: space.s2,
-    paddingInlineEnd: space.s2,
-  },
+  output: { marginBlock: `calc(${prose.step} * 3)` },
   previewBody: {
     display: "grid",
     minHeight: 0,
@@ -102,6 +89,12 @@ export function CodeArtifact({
   const followTail = useStreamTail(stream !== undefined);
   const isPreview = preview !== undefined;
   const plainOutput = !isPreview && (lang === "text" || lang === "plaintext" || lang === "txt");
+  const commands = {
+    "data-markdown-copy": "exclude",
+    code,
+    copyable,
+    labels: plainOutput ? { ...labels, copy: t("message.code.copyText") } : labels,
+  };
   const body = isPreview ? (
     <div data-slot="code-preview-body" data-focus-inset="" {...stylex.props(styles.previewBody)}>
       {preview}
@@ -111,7 +104,7 @@ export function CodeArtifact({
       ref={stream ? followTail : sourceBodyRef}
       label={scrollLabel ?? t(plainOutput ? "message.code.textContent" : "message.code.content")}
       language={plainOutput ? "text" : lang === "svg" ? "xml" : lang}
-      styles={[scrollLabel !== undefined && styles.compact, plainOutput && styles.outputBody]}
+      styles={scrollLabel !== undefined && styles.compact}
     >
       {stream ? (
         <code {...stylex.props(styles.stream)}>
@@ -136,35 +129,13 @@ export function CodeArtifact({
       styles={[
         artifactFrame.frame,
         !isPreview && ARTIFACT_SURFACE.source,
-        plainOutput && styles.outputFrame,
+        plainOutput && styles.output,
         scrollLabel !== undefined && styles.embedded,
       ]}
+      actions={plainOutput && <CodeActions {...commands} />}
     >
-      {plainOutput ? (
-        <>
-          {body}
-          <CodeActions
-            code={code}
-            labels={{ ...labels, copy: t("message.code.copyText") }}
-            copyable={copyable}
-            quiet
-            data-markdown-copy="exclude"
-            className={stylex.props(styles.outputActions).className}
-          />
-        </>
-      ) : (
-        <>
-          <CodeCaption
-            data-markdown-copy="exclude"
-            language={lang}
-            code={code}
-            labels={labels}
-            wrappable={!isPreview}
-            copyable={copyable}
-          />
-          {body}
-        </>
-      )}
+      {!plainOutput && <CodeCaption {...commands} language={lang} wrappable={!isPreview} />}
+      {body}
     </CodeFrame>
   );
 }

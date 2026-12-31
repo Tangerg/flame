@@ -45,6 +45,7 @@ import { MarkdownImage } from "@/features/chat/message/ui/markdown/MarkdownImage
 import { MarkdownMath } from "@/features/chat/message/ui/markdown/MarkdownMath";
 import { MermaidBlock } from "@/features/chat/message/ui/markdown/MermaidBlock";
 import { SvgArtifact } from "@/features/chat/message/ui/markdown/SvgArtifact";
+import { artifactMargin } from "@/ui/atoms/artifact-frame";
 import { StreamText } from "@/ui/atoms/stream-text";
 import type { RevealedText } from "@/ui/atoms/stream-reveal";
 
@@ -118,10 +119,10 @@ function AssistantFence(props: AssistantBlockProps) {
   }
   const Block = renderer.component;
   return (
-    <>
+    <div {...stylex.props(artifactMargin)}>
       {control}
       <Block key={renderer.id} {...props} />
-    </>
+    </div>
   );
 }
 

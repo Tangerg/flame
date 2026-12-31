@@ -9,6 +9,7 @@ import {
   type ComponentPropsWithRef,
   type ComponentPropsWithoutRef,
   type ReactElement,
+  type ReactNode,
   type Ref,
 } from "react";
 import { actionVisibility } from "../action-visibility";
@@ -34,8 +35,9 @@ import {
 import {
   color,
   font,
+  layout,
   leading,
-  motion,
+  radius,
   space,
   type,
   weight,
@@ -47,9 +49,11 @@ import { vocab } from "../vocabulary";
 
 // The border keeps scrolling glyphs outside the inset focus perimeter.
 const SOURCE_EDGE = "var(--focus-inset-edge)";
+const OPENS_FRAME = ":is([data-slot='code-frame'] > :first-child > *)";
 
 const styles = stylex.create({
   frame: {
+    position: "relative",
     display: "flex",
     flexDirection: "column",
     minWidth: 0,
@@ -93,6 +97,15 @@ const styles = stylex.create({
     maxWidth: "100%",
     marginInlineStart: "auto",
   },
+  // Centered on the first line, which can reach beneath them.
+  corner: {
+    position: "absolute",
+    zIndex: 1,
+    insetBlockStart: `calc(${space.s3} + (1lh - ${layout.controlHeightSm}) / 2)`,
+    insetInlineEnd: space.s2,
+    borderRadius: radius.button,
+    lineHeight: leading.relaxed,
+  },
   code: {
     "--diffs-gap-block": "0px",
     margin: 0,
@@ -106,8 +119,14 @@ const styles = stylex.create({
     borderColor: "transparent",
     whiteSpace: "pre",
     paddingInline: `calc(${space.s4} - ${SOURCE_EDGE})`,
-    paddingBlockStart: 0,
-    paddingBlockEnd: `calc(${space.s4} - ${SOURCE_EDGE})`,
+    paddingBlockStart: {
+      default: 0,
+      [OPENS_FRAME]: `calc(${space.s3} - ${SOURCE_EDGE})`,
+    },
+    paddingBlockEnd: {
+      default: `calc(${space.s4} - ${SOURCE_EDGE})`,
+      [OPENS_FRAME]: `calc(${space.s3} - ${SOURCE_EDGE})`,
+    },
     fontFamily: font.mono,
     fontVariantLigatures: "none",
     lineHeight: leading.relaxed,
@@ -125,11 +144,14 @@ const styles = stylex.create({
  */
 export function CodeFrame({
   children,
+  actions,
   bounded = false,
   className,
   styles: extra,
   ...props
 }: Omit<ComponentPropsWithRef<"div">, "style"> & {
+  /** Commands over its corner, shown on approach, for source without a caption. */
+  actions?: ReactNode;
   /** Scrolls what does not fit the height that source may have here. */
   bounded?: boolean;
   styles?: stylex.StyleXArray<stylex.StyleXStyles | null | false>;
@@ -149,6 +171,19 @@ export function CodeFrame({
       className={cn(styled.className, className)}
     >
       {children}
+      {actions && (
+        <span
+          data-on-approach=""
+          {...stylex.props(
+            vocab.ground,
+            type.code,
+            styles.corner,
+            actionVisibility.shown,
+          )}
+        >
+          {actions}
+        </span>
+      )}
     </div>
   );
 }
@@ -342,13 +377,14 @@ export function CodeBlock({
   labels: CodeActionLabels;
   sourceBodyRef?: Ref<HTMLDivElement>;
 }) {
+  const name = caption ?? language;
   return (
-    <CodeFrame bounded styles={ARTIFACT_SURFACE.source}>
-      <CodeCaption
-        language={caption ?? language}
-        code={children}
-        labels={labels}
-      />
+    <CodeFrame
+      bounded
+      actions={!name && <CodeActions code={children} labels={labels} />}
+      styles={ARTIFACT_SURFACE.source}
+    >
+      {name && <CodeCaption language={name} code={children} labels={labels} />}
       <CodeBody ref={sourceBodyRef} label={label} language={language || "text"}>
         {children}
       </CodeBody>

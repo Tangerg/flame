@@ -1547,11 +1547,14 @@ values for people who cannot see the insertions and deletions.
 
 ## Panels and reading
 
-`CodeBlock` shows source under a caption that names its language. For more in
-one frame, compose `CodeFrame` from `CodeCaption`, `CodeActions` and `CodeBody`.
-A `bounded` frame scrolls what does not fit the height that its place gives to
-source. `quiet` actions show only while the pointer or the keyboard is in the
-frame, for a frame in the middle of a text.
+`CodeBlock` shows source under a caption that names its language. Source
+without a name has no caption: its actions come over the corner of the frame
+while the pointer or the keyboard is in it. For more in one frame, compose
+`CodeFrame` from `CodeCaption`, `CodeActions` and `CodeBody`. Without a
+caption, give the actions to the frame itself with `actions`. A `bounded` frame
+scrolls what does not fit the height that its place gives to source. `quiet`
+actions in a caption show only on approach too, for a frame in the middle of a
+text.
 
 Use `CodeMenu` to share line wrapping with code blocks and reviews. The
 find and line actions run after the menu closes. The range describes the
