@@ -60,7 +60,6 @@
   color: inherit;
   letter-spacing: inherit;
 }
-/* With `* + *` here, an element removed anywhere has all that is in its parent styled again. */
 :where([data-prose], [data-prose] details) > :where(:not(:first-child)) {
   margin-block-start: calc(var(--prose-space) * 4);
 }
@@ -128,7 +127,10 @@
   margin-block-start: calc(var(--prose-space) * 7);
   font-size: round(calc(var(--fs-prose) * 1.125), 1px);
 }
-:where([data-prose], [data-prose] details) > :where([data-prose-level] + *) {
+/* Without the place in front of `+ *`, an element that comes or goes has all of its parent styled again. */
+:where([data-prose] > *, [data-prose] details > *):where(
+  [data-prose-level] + *
+) {
   margin-block-start: 0;
 }
 :where([data-prose]) :where([data-literal]) {
