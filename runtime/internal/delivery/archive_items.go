@@ -364,7 +364,7 @@ func (b blobReader) input(value protocol.InputRecord, r run.Run) (sessions.Input
 		return rec, err
 	}
 	rec.ItemID, rec.RootRunID, rec.AcceptedAt = item, r.ID(), d.AcceptedAt
-	rec.RootFinishedAt = r.FinishedAt()
+	rec.RootUpdatedAt = r.UpdatedAt()
 	rec.Outcome, _ = r.Outcome()
 	rec.Sequence, err = archiveNumber(d.Sequence)
 	if err != nil || d.AcceptedAt.IsZero() {

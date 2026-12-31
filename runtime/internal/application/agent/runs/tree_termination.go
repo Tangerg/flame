@@ -72,8 +72,8 @@ func (t activeTree) terminate(
 	for _, id := range t.topology.Postorder() {
 		member := t.runsByID[id]
 		replacement, err := member.Replace().Terminate(run.Termination{
-			Ending: ending, FinishedAt: at, MessageMark: member.Lineage().MessageMark(mark),
-		})
+			Ending: ending, MessageMark: member.Lineage().MessageMark(mark),
+		}, at)
 		if err != nil {
 			return TreeTermination{}, fmt.Errorf("runs: end run %q: %w", id, err)
 		}

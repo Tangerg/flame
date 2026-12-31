@@ -28,9 +28,7 @@ func (p waitingCancellationPlan) cancellation(
 		TerminalItems: items,
 	}
 	for _, member := range p.targetSubtree {
-		change, err := member.Replace().Terminate(run.Termination{
-			Ending: run.Canceled{Detail: reason}, FinishedAt: finishedAt,
-		})
+		change, err := member.Replace().Terminate(run.Termination{Ending: run.Canceled{Detail: reason}}, finishedAt)
 		if err != nil {
 			return waitingSubtreeCancellationState{}, fmt.Errorf("runs: cancel waiting run %q: %w", member.ID(), err)
 		}

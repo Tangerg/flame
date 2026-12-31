@@ -219,7 +219,7 @@ func (f *retirementFixture) insertSessionWithRun(t *testing.T, sessionID, title,
 	}
 	finished := testsupport.Must(run.Restore(run.Snapshot{
 		ID: testsupport.MustRunID(runID), SessionID: owner.ID(), ModelSelection: owner.Defaults().Selection,
-		Lifecycle: run.Termination{Ending: run.Completed{}, FinishedAt: at, MessageMark: run.MessageMarkAt(0)},
+		Lifecycle: run.Termination{Ending: run.Completed{}, MessageMark: run.MessageMarkAt(0)},
 		CreatedAt: at, UpdatedAt: at,
 	}))
 	if err := f.db.Runs.Restore(t.Context(), sessions.HistoryRun{Run: finished}); err != nil {

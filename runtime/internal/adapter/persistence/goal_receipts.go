@@ -42,10 +42,10 @@ func (g *GoalStore) PendingGoalRun(ctx context.Context, sessionID identity.Sessi
 		var outcome string
 		var occurred int64
 		err := g.db.connection(ctx).QueryRowContext(ctx, `SELECT r.run_id,r.session_id,r.goal_incarnation_id,receipt.expected_revision,
-			receipt.parked_segment_id,r.outcome,COALESCE(receipt.parked_at,r.finished_at) AS occurred_at
+			receipt.parked_segment_id,r.outcome,COALESCE(receipt.parked_at,r.updated_at)
 		FROM goal_run_receipts receipt JOIN runs r ON r.run_id=receipt.run_id
 		WHERE r.session_id=?
-		ORDER BY occurred_at,r.run_id LIMIT 1`, sessionID).
+		ORDER BY r.seq LIMIT 1`, sessionID).
 			Scan(&r.RunID, &r.SessionID, &incarnation, &r.Revision, &parkedSegmentID, &outcome, &occurred)
 		if errors.Is(err, sql.ErrNoRows) {
 			return goal.RunReceipt{}, false, nil

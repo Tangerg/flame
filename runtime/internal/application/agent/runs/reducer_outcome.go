@@ -22,7 +22,7 @@ func (r *reducer) finishedRun(ending run.Ending) (run.Run, error) {
 	if err != nil {
 		return run.Run{}, err
 	}
-	return worked.Terminate(run.Termination{Ending: ending, FinishedAt: at})
+	return worked.Terminate(run.Termination{Ending: ending}, at)
 }
 
 // settledEnding is lost for a Run that leaves a call without a known outcome,

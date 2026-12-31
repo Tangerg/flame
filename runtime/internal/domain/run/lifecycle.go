@@ -1,10 +1,6 @@
 package run
 
-import (
-	"time"
-
-	"github.com/Tangerg/flame/sdk/go/identity"
-)
+import "github.com/Tangerg/flame/sdk/go/identity"
 
 type State string
 
@@ -32,14 +28,9 @@ type Parked struct{}
 
 type Termination struct {
 	Ending      Ending
-	FinishedAt  time.Time
 	MessageMark MessageMark
 }
 
 func (ActiveSegment) state() State { return Running }
 func (Parked) state() State        { return Waiting }
 func (Termination) state() State   { return Finished }
-
-func (t Termination) equal(other Termination) bool {
-	return t.Ending == other.Ending && t.FinishedAt.Equal(other.FinishedAt) && t.MessageMark == other.MessageMark
-}

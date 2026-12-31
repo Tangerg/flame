@@ -33,19 +33,19 @@ const (
 )
 
 type InputRecord struct {
-	ItemID         identity.ItemID
-	RootRunID      identity.RunID
-	Sequence       int64
-	Body           transcript.UserMessageBody
-	AcceptedAt     time.Time
-	AppliedAt      time.Time
-	RootFinishedAt time.Time
-	Outcome        runoutcome.Kind
-	Evidence       InputEvidence
+	ItemID        identity.ItemID
+	RootRunID     identity.RunID
+	Sequence      int64
+	Body          transcript.UserMessageBody
+	AcceptedAt    time.Time
+	AppliedAt     time.Time
+	RootUpdatedAt time.Time
+	Outcome       runoutcome.Kind
+	Evidence      InputEvidence
 }
 
 func (i InputRecord) AwaitingResponse() bool {
-	return i.Evidence != InputIncluded && i.RootFinishedAt.IsZero()
+	return i.Evidence != InputIncluded && i.Outcome == ""
 }
 
 // A receipt proves admission. Only a committed user Item proves application.
@@ -54,7 +54,7 @@ func (i InputRecord) Disposition() InputDisposition {
 	if !i.AppliedAt.IsZero() {
 		return AppliedInput
 	}
-	if !i.RootFinishedAt.IsZero() {
+	if i.Outcome != "" {
 		return NotAppliedInput
 	}
 	return PendingInput

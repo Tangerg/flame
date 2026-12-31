@@ -27,7 +27,7 @@ const settledAtSQL = `COALESCE(json_extract(h.payload,'$.finishedAt'),h.occurred
 
 func itemRecordSQL(columns string) string {
 	return `SELECT h.seq,h.revision,s.history_id,` + settledAtSQL + `,` + columns + `,
-    COALESCE(i.seq,0),COALESCE(i.accepted_at,0),r.finished_at,r.outcome,` + inputEvidence + `,
+    COALESCE(i.seq,0),COALESCE(i.accepted_at,0),r.updated_at,r.outcome,` + inputEvidence + `,
     (SELECT json_group_array(child.run_id ORDER BY child.seq) FROM runs child
      WHERE child.parent_run_id=h.run_id AND child.spawned_by_item_id=h.item_id),
     CASE WHEN json_extract(h.payload,'$.kind')='compaction' THEN
@@ -165,11 +165,11 @@ func readItemRecord(row scanRow) (sessions.ItemRecord, error) {
 	var out sessions.ItemRecord
 	var stored storedTranscriptRow
 	var input sessions.InputRecord
-	var accepted, finished int64
+	var accepted, updated int64
 	var children string
 	values := []any{&out.Position.Ordinal, &out.Revision, &out.HistoryID, &out.Position.SettledAt}
 	values = append(values, stored.fields()...)
-	values = append(values, &stored.displayBody, &input.Sequence, &accepted, &finished, &input.Outcome, &input.Evidence, &children, &out.ThroughItemID)
+	values = append(values, &stored.displayBody, &input.Sequence, &accepted, &updated, &input.Outcome, &input.Evidence, &children, &out.ThroughItemID)
 	if err := row.Scan(values...); err != nil {
 		return out, fmt.Errorf("persistence: scan item record %q: %w", stored.ItemID, err)
 	}
@@ -189,9 +189,7 @@ func readItemRecord(row scanRow) (sessions.ItemRecord, error) {
 		input.Body = transcript.UserMessageBody{Origin: stored.inputOrigin, Content: *stored.inputBlocks}
 		input.AcceptedAt = time.Unix(0, accepted).UTC()
 		input.AppliedAt = item.OccurredAt()
-		if finished != 0 {
-			input.RootFinishedAt = time.Unix(0, finished).UTC()
-		}
+		input.RootUpdatedAt = time.Unix(0, updated).UTC()
 		out.Delivery = &input
 	case transcript.ToolCall:
 		if err := framevalue.DecodeValue(jsontext.Value(children), &out.Children, "children"); err != nil {

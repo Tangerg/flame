@@ -136,7 +136,7 @@ func (r Run) Fork(sessionID identity.SessionID, id identity.RunID, lineage Linea
 }
 
 func (r Run) Equal(other Run) bool {
-	return r.sameIdentity(other) && r.sameProgress(other) &&
+	return r.sameIdentity(other) && r.lifecycle == other.lifecycle && r.activeDuration == other.activeDuration &&
 		r.createdAt.Equal(other.createdAt) && r.updatedAt.Equal(other.updatedAt)
 }
 
@@ -144,17 +144,6 @@ func (r Run) sameIdentity(other Run) bool {
 	return r.sessionID == other.sessionID && r.id == other.id && r.lineage == other.lineage &&
 		r.modelSelection.Equal(other.modelSelection) && r.goalIncarnationID == other.goalIncarnationID &&
 		r.capabilities.Equal(other.capabilities) && r.maxModelCalls == other.maxModelCalls && r.generation.Equal(other.generation)
-}
-
-func (r Run) sameProgress(other Run) bool {
-	if r.activeDuration != other.activeDuration {
-		return false
-	}
-	if terminal, ok := r.lifecycle.(Termination); ok {
-		otherTerminal, ok := other.lifecycle.(Termination)
-		return ok && terminal.equal(otherTerminal)
-	}
-	return r.lifecycle == other.lifecycle
 }
 
 func (r Run) validateIdentity() error {
@@ -201,21 +190,11 @@ func (r Run) withTermination(t Termination) (Run, error) {
 		return Run{}, err
 	}
 	switch {
-	case t.FinishedAt.IsZero():
-		return Run{}, errors.New("run: terminal run has no finish time")
-	case t.FinishedAt.Before(r.createdAt):
-		return Run{}, errors.New("run: finish time precedes creation")
-	case r.updatedAt.Before(t.FinishedAt):
-		return Run{}, errors.New("run: update time precedes finish")
 	case t.MessageMark.known && t.MessageMark.count < 0:
 		return Run{}, fmt.Errorf("run: terminal run has message watermark %s", t.MessageMark)
 	case t.MessageMark.known && r.lineage.IsChild():
 		return Run{}, errors.New("run: child carries the conversation watermark its root owns")
 	}
-	if err := instant.Validate(t.FinishedAt); err != nil {
-		return Run{}, fmt.Errorf("run: %w", err)
-	}
-	t.FinishedAt = t.FinishedAt.UTC()
 	r.lifecycle = t
 	return r, nil
 }
@@ -257,7 +236,7 @@ func (r Run) Resume(segmentID identity.SegmentID, resumedAt time.Time) (Run, err
 	return r, nil
 }
 
-func (r Run) Terminate(termination Termination) (Run, error) {
+func (r Run) Terminate(termination Termination, at time.Time) (Run, error) {
 	switch state := r.State(); state {
 	case Running:
 	case Waiting:
@@ -269,10 +248,10 @@ func (r Run) Terminate(termination Termination) (Run, error) {
 	default:
 		return Run{}, fmt.Errorf("run: cannot terminate %s run", state)
 	}
-	if !termination.FinishedAt.IsZero() && termination.FinishedAt.Before(r.updatedAt) {
-		return Run{}, errors.New("run: finish time precedes last update")
+	if err := r.validateTransitionTime(at); err != nil {
+		return Run{}, err
 	}
-	r.updatedAt = termination.FinishedAt.UTC()
+	r.updatedAt = at.UTC()
 	return r.withTermination(termination)
 }
 
@@ -332,6 +311,13 @@ func (r Run) termination() Termination {
 	return terminal
 }
 
+func (r Run) FinishedAt() time.Time {
+	if r.State().IsTerminal() {
+		return r.updatedAt
+	}
+	return time.Time{}
+}
+
 func (r Run) Outcome() (runoutcome.Kind, bool) {
 	ending, ok := r.Ending()
 	if !ok {
@@ -368,7 +354,6 @@ func (r Run) Generation() Generation { return r.generation.Clone() }
 
 func (r Run) MaxModelCalls() int64     { return r.maxModelCalls }
 func (r Run) CreatedAt() time.Time     { return r.createdAt }
-func (r Run) FinishedAt() time.Time    { return r.termination().FinishedAt }
 func (r Run) UpdatedAt() time.Time     { return r.updatedAt }
 func (r Run) MessageMark() MessageMark { return r.termination().MessageMark }
 

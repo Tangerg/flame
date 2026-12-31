@@ -1,7 +1,9 @@
 package bootstrap
 
 import (
+	"context"
 	json "encoding/json/v2"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"sync"
@@ -51,8 +53,12 @@ func TestSessionContinuesWhileAnInstalledPluginMaintainsItsRuns(t *testing.T) {
 	working := make(chan struct{})
 	finish := sync.OnceFunc(func() { close(working) })
 	trace, told := serveMaintenanceTrace(t, func() { <-working })
-	t.Cleanup(finish)
+	defer finish()
+	gate, release := context.WithCancel(t.Context())
+	defer release()
+	model := &materialWindowModel{reply: newReplyStub("done"), holding: make(chan struct{}), release: gate.Done()}
 	cfg := testRuntimeConfig(t)
+	cfg.modelProviders = scriptedProviders{model: model}
 	runtime := poMCPOpen(t, cfg)
 	runtime.startWorkers()
 	contract, err := runmaintenance.Contract()
@@ -60,15 +66,18 @@ func TestSessionContinuesWhileAnInstalledPluginMaintainsItsRuns(t *testing.T) {
 		t.Fatal(err)
 	}
 	installed := installCallContributor(t, runtime, fixturePath("call-contributor"), "completed-run", trace, contract)
-	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Installed Run maintenance"}}, fixtureCommandKey("maintenance-session")).(*protocol.SessionInfo)
-	run := func(key string) runmaintenance.CompletedRun {
+	session := func(key string) string {
 		t.Helper()
-		id := runtime.runText(session.ID, "Finish the session.", fixtureCommandKey(key))
+		return runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: key}}, fixtureCommandKey(key)).(*protocol.SessionInfo).ID
+	}
+	main, other := session("maintenance-session"), session("other-session")
+	completed := func(sessionID, id string) runmaintenance.CompletedRun {
+		t.Helper()
 		finished := runtime.must(delivery.RunsGet, getRunRequest(t, runtime.api, id), "").(*protocol.RunDetail).Run
 		if finished.Outcome == nil || finished.Outcome.Kind != runoutcome.Completed {
 			t.Fatalf("Run did not complete: %+v", finished)
 		}
-		return runmaintenance.CompletedRun{RunID: id, SessionID: session.ID, FinishedAt: finished.FinishedAt}
+		return runmaintenance.CompletedRun{RunID: id, SessionID: sessionID, FinishedAt: finished.FinishedAt}
 	}
 	requireTold := func(completed runmaintenance.CompletedRun, observed runmaintenance.CompletedRun) {
 		t.Helper()
@@ -77,15 +86,31 @@ func TestSessionContinuesWhileAnInstalledPluginMaintainsItsRuns(t *testing.T) {
 		}
 	}
 
+	run := func(key string) runmaintenance.CompletedRun {
+		t.Helper()
+		return completed(main, runtime.runText(main, "Finish the session.", fixtureCommandKey(key)))
+	}
 	first := run("first")
 	requireTold(first, told())
+
+	// While the first notice is blocked, let two Runs finish in reverse
+	// admission order, with the clock moving backwards between completions.
+	model.holdNext.Store(true)
+	slow := runtime.startText(other, "Finish last.", fixtureCommandKey("slow"))
+	waitForSignal(t, model.holding, "concurrent Run")
 	second := run("second")
+	second.FinishedAt = second.FinishedAt.Add(24 * time.Hour)
+	execRuntimeSQL(t, cfg.stores.DataDirectory, fmt.Sprintf(`UPDATE runs SET updated_at = %d WHERE run_id = '%s'`, second.FinishedAt.UnixNano(), second.RunID))
+	release()
+	awaitBoundary(t, slow, "slow")
+	third := completed(other, slow.rootID)
 	finish()
 	requireTold(second, told())
+	requireTold(third, told())
 	runtime = reopenPluginRuntime(t, runtime, &cfg)
 	runtime.startWorkers()
-	third := run("third")
-	requireTold(third, told())
+	fourth := run("fourth")
+	requireTold(fourth, told())
 
 	method, err := runmaintenance.CompleteMethod()
 	if err != nil {

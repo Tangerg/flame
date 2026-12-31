@@ -13,25 +13,14 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
-// OweMaintenance joins the transaction that completes a root Run, so the work
-// after it is due from the moment the Run is known to have completed.
-func (r *RunStore) OweMaintenance(ctx context.Context, runID identity.RunID) error {
-	return r.db.write(ctx, func(ctx context.Context) error {
-		if _, err := r.db.connection(ctx).ExecContext(ctx, `INSERT INTO run_maintenance (run_id) VALUES (?)`, runID); err != nil {
-			return fmt.Errorf("persistence: owe maintenance for run %q: %w", runID, err)
-		}
-		return nil
-	})
-}
-
-// DueMaintenance finds the Run that completed first among those whose
-// maintenance is still due.
+// A completion enters the queue in its terminal transaction. Concurrent
+// Sessions can finish out of admission order, even with a steady wall clock.
 func (r *RunStore) DueMaintenance(ctx context.Context) (run.CompletedWork, bool, error) {
 	return scopedPair(ctx, r.db.read, func(ctx context.Context) (run.CompletedWork, bool, error) {
 		var work run.CompletedWork
 		var finished int64
 		err := r.db.connection(ctx).QueryRowContext(ctx, `
-		SELECT root.run_id, root.session_id, root.finished_at, (
+		SELECT root.run_id, root.session_id, root.updated_at, (
 		    SELECT COUNT(*)
 		      FROM tool_invocations AS attempt
 		     WHERE attempt.session_id = root.session_id AND attempt.state = ?
@@ -45,7 +34,7 @@ func (r *RunStore) DueMaintenance(ctx context.Context) (run.CompletedWork, bool,
 		       AND json_extract(item.payload, '$.kind') = ?
 		)
 		FROM run_maintenance AS due JOIN runs AS root USING (run_id)
-		ORDER BY root.finished_at, root.run_id LIMIT 1`,
+		ORDER BY due.seq LIMIT 1`,
 			string(runs.ToolInvocationCompleted), string(transcript.Compaction),
 		).Scan(&work.RunID, &work.SessionID, &finished, &work.ToolCalls, &work.Compacted)
 		if errors.Is(err, sql.ErrNoRows) {

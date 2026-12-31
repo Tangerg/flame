@@ -67,7 +67,7 @@ func restoreArchiveRun(sessionID identity.SessionID, in protocol.ArchiveRun) (se
 	if err != nil {
 		return empty, err
 	}
-	termination := run.Termination{Ending: ending, FinishedAt: in.EndedAt, MessageMark: mark}
+	termination := run.Termination{Ending: ending, MessageMark: mark}
 	usage, err := restoreArchiveUsage(in)
 	if err != nil {
 		return empty, err
