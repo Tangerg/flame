@@ -17,10 +17,12 @@ The transport also distinguishes local pre-send rejection from a lost reply,
 reports HTTP status, scopes OAuth token acquisition to each request and
 rejects repeated pagination cursors. Its SSE reader preserves committed
 cursor updates and resets across reconnects, bounds each wire block and
-closes the response stream as soon as the call finishes. The JSON-RPC decoder checks envelope
-shape and required error fields before decoding payloads. Return to the
-released SDK when upstream supports these guarantees and the MCP integration
-checks pass.
+closes the response stream as soon as the call finishes. The JSON-RPC
+decoder checks the envelope and required error fields, and keeps payloads
+intact when the caller reuses the input buffer. HTTP and stdio reject a
+whole batch with duplicate call IDs before delivering any member.
+Return to the released SDK when upstream supports these guarantees and
+the MCP integration checks pass.
 
 ## Frame claims of a stored release
 
