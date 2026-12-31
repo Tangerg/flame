@@ -28,8 +28,7 @@ import (
 const maxListedEntries = 100_000
 
 type Resolver struct {
-	root     string
-	maxBytes int64
+	root string
 }
 
 func New(root string) (*Resolver, error) {
@@ -37,7 +36,7 @@ func New(root string) (*Resolver, error) {
 	if err != nil {
 		return nil, fmt.Errorf("could not use the folder %s: %w", root, localfile.Unusable(err))
 	}
-	return &Resolver{root: canonical, maxBytes: authoring.MaxAttachmentBytes}, nil
+	return &Resolver{root: canonical}, nil
 }
 
 func (r *Resolver) Resolve(ctx context.Context, input string) (authoring.Attachment, error) {
@@ -63,7 +62,7 @@ func (r *Resolver) inspect(input string) (string, fs.FileInfo, []byte, error) {
 	if err != nil {
 		return "", nil, nil, err
 	}
-	file, err := filesystem.At(canonical).Open(r.maxBytes)
+	file, err := filesystem.At(canonical).Open(authoring.MaxLocalAttachmentBytes)
 	if err != nil {
 		return "", nil, nil, err
 	}

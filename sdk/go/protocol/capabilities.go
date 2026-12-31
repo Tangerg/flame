@@ -18,7 +18,6 @@ type RuntimeLimits struct {
 	WaitMs        int               `json:"waitMs"`
 	HeartbeatMs   int64             `json:"heartbeatMs"`
 	ReceiptMs     int64             `json:"receiptMs"`
-	DraftMs       int64             `json:"draftMs"`
 	UploadBytes   map[string]string `json:"uploadBytes"`
 	StagingMs     int64             `json:"stagingMs"`
 	ArchiveBytes  string            `json:"archiveBytes"`

@@ -9,7 +9,7 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "flame.rpc.df283ff22fd3b222c27daed5574bc94eb4aded268a9bea539e54ac32b2446c7f";
+export const PROTOCOL_VERSION = "flame.rpc.bc4fb97f07ea587d6f58b737e2fab80222f6192d31c778424656b80a534d6456";
 
 // The maximum length of one opaque pagination cursor on the public wire.
 export const MAXIMUM_PAGINATION_CURSOR_CHARACTERS = 65536;
@@ -841,7 +841,7 @@ export interface ContentDecision {
   value: Content;
 }
 
-export type ContentPurpose = "attachment" | "restore" | "package" | "archive" | "trajectory" | "module" | "file" | "result" | "draft" | "contract";
+export type ContentPurpose = "attachment" | "restore" | "package" | "archive" | "trajectory" | "module" | "file" | "result" | "contract";
 
 export interface ContractDoc {
   content?: Content;
@@ -2823,7 +2823,6 @@ export interface RuntimeInfo {
 export interface RuntimeLimits {
   archiveBytes: string;
   batchSize: number;
-  draftMs: number;
   frameBytes: number;
   heartbeatMs: number;
   maxStreams: number;
@@ -3593,7 +3592,7 @@ export const WIRE_ENUMS = {
   ComponentPlacement: ["workspaceChangesAction", "sharedClientEffect", "sessionSummary", "export", "workspaceView", "projectView", "settingsPane", "customThemeEditor", "clientEffect", "messageAction", "composerStatus", "goalEditor", "transcriptRail", "transcriptSearch", "sessionAction", "fileRenderer", "toolResultRenderer", "assistantBlockRenderer"],
   ComponentResource: ["files", "changes", "repositories", "tasks", "taskSessions"],
   ComponentScope: ["installation", "workspace", "session", "client", "file", "toolResult"],
-  ContentPurpose: ["attachment", "restore", "package", "archive", "trajectory", "module", "file", "result", "draft", "contract"],
+  ContentPurpose: ["attachment", "restore", "package", "archive", "trajectory", "module", "file", "result", "contract"],
   DecisionState: ["done", "pending", "failed", "unconfirmed", "retired"],
   DeliveryOrigin: ["opening", "response", "steer"],
   DependencyState: ["satisfied", "optionalEmpty", "missing"],

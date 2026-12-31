@@ -106,7 +106,7 @@ func RuntimeLimits() protocol.RuntimeLimits {
 		RequestBytes: MaxRPCBodyBytes, ResponseBytes: protocol.MaximumMessageBytes, FrameBytes: protocol.MaximumMessageBytes,
 		PageSize: pagination.MaximumPageSize, WindowBytes: maxInlineWindowBytes, BatchSize: protocol.MaxAnswerBatch,
 		WaitMs: protocol.MaxCommandWaitMs, HeartbeatMs: StreamHeartbeat.Milliseconds(), ReceiptMs: operation.ReplayRetention.Milliseconds(),
-		DraftMs: draftLifetime.Milliseconds(), StagingMs: operation.StagingLifetime.Milliseconds(), UploadBytes: uploadLimits(),
+		StagingMs: operation.StagingLifetime.Milliseconds(), UploadBytes: uploadLimits(),
 		ArchiveBytes: strconv.Itoa(protocol.MaximumArchiveBytes), MaxStreams: MaxStreams,
 	}
 }

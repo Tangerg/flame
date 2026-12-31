@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
-	"strconv"
 	"unicode/utf8"
 
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/filesystem/localfile"
@@ -48,16 +47,13 @@ func (c *Connection) CaptureAttachments(ctx context.Context, message authoring.M
 		if err := context.Cause(ctx); err != nil {
 			return nil, err
 		}
-		var data []byte
-		var err error
 		if attachment.DraftRef != "" {
-			ref := &protocol.Content{Ref: attachment.DraftRef, Bytes: strconv.FormatInt(attachment.Size, 10), SHA256: attachment.Digest}
-			data, err = transfers.Do(ctx, func(ctx context.Context) ([]byte, error) {
-				return c.readContent(ctx, ref)
+			blocks = append(blocks, protocol.InputBlock{
+				Kind: attachment.Kind, Ref: attachment.DraftRef, SHA256: attachment.Digest, Alt: attachment.Alt,
 			})
-		} else {
-			data, err = localfile.Read(ctx, attachment.Path, authoring.MaxAttachmentBytes)
+			continue
 		}
+		data, err := localfile.Read(ctx, attachment.Path, authoring.MaxLocalAttachmentBytes)
 		if err != nil {
 			return nil, unattached(attachment, err)
 		}

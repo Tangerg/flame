@@ -34,8 +34,10 @@ Keep Cobra, Viper and Oolong at their delivery or adapter edges.
    and the start, steer or rollback that a session has sent. A prompt has one
    identity from the queue to its Run. A waiting prompt can still refer to a
    path. Each upload reads the local file once. Reconnecting retries only
-   the interrupted transfer with those bytes. Uploaded references belong to
-   the prompt across attempts. A steer that missed its Run joins the
+   the interrupted transfer with those bytes. A file restored by rollback
+   already has an input reference and digest. Capture uses them directly,
+   preserving the image description. The same references stay with the
+   prompt across attempts. A steer that missed its Run joins the
    queue as the original prompt, with its files and launch overrides. Each
    Start records the target and command for that attempt. Returning to the
    draft or editing the prompt gives the author the original paths again.

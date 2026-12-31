@@ -10,7 +10,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-const MaxAttachmentBytes int64 = 20 << 20
+const MaxLocalAttachmentBytes int64 = 20 << 20
 
 type Attachment struct {
 	ID       string             `json:"id"`
@@ -19,6 +19,7 @@ type Attachment struct {
 	Path     string             `json:"path"`
 	DraftRef string             `json:"draftRef"`
 	Digest   string             `json:"digest"`
+	Alt      string             `json:"alt,omitzero"`
 	MIMEType string             `json:"mimeType"`
 	Size     int64              `json:"size"`
 }
@@ -39,8 +40,8 @@ func (a Attachment) Validate() error {
 	}
 	if a.Size < 0 {
 		problems = append(problems, errors.New("size is negative"))
-	} else if a.Size > MaxAttachmentBytes {
-		problems = append(problems, fmt.Errorf("size exceeds %d bytes", MaxAttachmentBytes))
+	} else if a.Path != "" && a.Size > MaxLocalAttachmentBytes {
+		problems = append(problems, fmt.Errorf("size exceeds %d bytes", MaxLocalAttachmentBytes))
 	}
 	if err := errors.Join(problems...); err != nil {
 		return fmt.Errorf("attachment: %w", err)

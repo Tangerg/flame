@@ -235,7 +235,7 @@ func TestStoppedSteersThatCannotShareADraftStayInHistory(t *testing.T) {
 	defer cancel()
 	files := t.TempDir()
 	var sent []authoring.Message
-	for i, count := range []int{authoring.MaxMessageAttachments, 1} {
+	for i, count := range []int{authoring.MaxLocalAttachments, 1} {
 		for j := range count {
 			name := fmt.Sprintf("notes-%d-%d.txt", i, j)
 			path := filepath.Join(files, name)

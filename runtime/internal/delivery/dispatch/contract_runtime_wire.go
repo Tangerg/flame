@@ -40,10 +40,10 @@ func registerRuntimeValues(s *Shapes) {
 	nonEmpty[protocol.Actor](s, "id")
 	nonEmpty[protocol.Root](s, "id", "label")
 	var limits []FieldConstraint
-	for _, field := range []string{"requestBytes", "responseBytes", "frameBytes", "pageSize", "windowBytes", "batchSize", "waitMs", "heartbeatMs", "receiptMs", "draftMs", "stagingMs", "maxStreams"} {
+	for _, field := range []string{"requestBytes", "responseBytes", "frameBytes", "pageSize", "windowBytes", "batchSize", "waitMs", "heartbeatMs", "receiptMs", "stagingMs", "maxStreams"} {
 		limits = append(limits, FieldConstraint{Field: field, Kind: ConstraintPositive})
 	}
-	for _, field := range []string{"waitMs", "heartbeatMs", "receiptMs", "stagingMs", "draftMs"} {
+	for _, field := range []string{"waitMs", "heartbeatMs", "receiptMs", "stagingMs"} {
 		limits = append(limits, FieldConstraint{Field: field, Kind: ConstraintMaximum, Limit: duration.MaxMilliseconds})
 	}
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.RuntimeLimits](), Constraints: append(limits, wideField("archiveBytes"))})

@@ -1310,7 +1310,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     state: ref(() => CHECKS.DecisionState),
     value: ref(() => CHECKS.Content),
   }, ["receipt", "state", "value"]),
-  ContentPurpose: enumOf(["attachment", "restore", "package", "archive", "trajectory", "module", "file", "result", "draft", "contract"]),
+  ContentPurpose: enumOf(["attachment", "restore", "package", "archive", "trajectory", "module", "file", "result", "contract"]),
   ContractDoc: object({
     content: ref(() => CHECKS.Content),
     signatures: array(ref(() => CHECKS.Signature)),
@@ -4603,7 +4603,6 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   RuntimeLimits: object({
     archiveBytes: allOf([text(), pattern("^(0|[1-9][0-9]*)$")]),
     batchSize: allOf([integer(), minimum("1")]),
-    draftMs: allOf([integer(), minimum("1"), maximum("9223372036854")]),
     frameBytes: allOf([integer(), minimum("1")]),
     heartbeatMs: allOf([integer(), minimum("1"), maximum("9223372036854")]),
     maxStreams: allOf([integer(), minimum("1")]),
@@ -4615,7 +4614,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     uploadBytes: record(text()),
     waitMs: allOf([integer(), minimum("1"), maximum("9223372036854")]),
     windowBytes: allOf([integer(), minimum("1")]),
-  }, ["archiveBytes", "batchSize", "draftMs", "frameBytes", "heartbeatMs", "maxStreams", "pageSize", "receiptMs", "requestBytes", "responseBytes", "stagingMs", "uploadBytes", "waitMs", "windowBytes"]),
+  }, ["archiveBytes", "batchSize", "frameBytes", "heartbeatMs", "maxStreams", "pageSize", "receiptMs", "requestBytes", "responseBytes", "stagingMs", "uploadBytes", "waitMs", "windowBytes"]),
   ScriptCall: object({
     arguments: record(anything()),
     error: text(),

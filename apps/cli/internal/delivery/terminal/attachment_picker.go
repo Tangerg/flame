@@ -8,7 +8,6 @@ import (
 	"unicode"
 
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
-	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/keymap"
@@ -87,7 +86,7 @@ func (a *app) showAttachments() error {
 	theme := a.stack.theme
 	var picker *pickerDialog[composerAttachment]
 	picker = newPickerDialog(pickerDialogConfig[composerAttachment]{
-		stack: a.stack, title: fmt.Sprintf("Attachments · %d/%d", len(files), authoring.MaxMessageAttachments),
+		stack: a.stack, title: fmt.Sprintf("Attachments · %d", len(files)),
 		verb: always[composerAttachment]("detach"),
 		pickerConfig: pickerConfig[composerAttachment]{
 			placeholder: "search attached files",

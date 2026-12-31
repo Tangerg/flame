@@ -4,7 +4,7 @@
 > declarations to change this reference. The adjacent JSON files carry the
 > machine-readable contract.
 
-Protocol `flame.rpc.df283ff22fd3b222c27daed5574bc94eb4aded268a9bea539e54ac32b2446c7f` · 131 methods
+Protocol `flame.rpc.bc4fb97f07ea587d6f58b737e2fab80222f6192d31c778424656b80a534d6456` · 131 methods
 
 ## Methods
 
@@ -1196,14 +1196,12 @@ TypeScript validator from this single registry projection.
 | `RuntimeLimits` | `waitMs` | `positive` |
 | `RuntimeLimits` | `heartbeatMs` | `positive` |
 | `RuntimeLimits` | `receiptMs` | `positive` |
-| `RuntimeLimits` | `draftMs` | `positive` |
 | `RuntimeLimits` | `stagingMs` | `positive` |
 | `RuntimeLimits` | `maxStreams` | `positive` |
 | `RuntimeLimits` | `waitMs` | `maximum(9223372036854)` |
 | `RuntimeLimits` | `heartbeatMs` | `maximum(9223372036854)` |
 | `RuntimeLimits` | `receiptMs` | `maximum(9223372036854)` |
 | `RuntimeLimits` | `stagingMs` | `maximum(9223372036854)` |
-| `RuntimeLimits` | `draftMs` | `maximum(9223372036854)` |
 | `RuntimeLimits` | `archiveBytes` | `pattern("^(0|[1-9][0-9]*)$")` |
 | `WatchRuntimeRequest` | `topics` | `nonEmptyItems` |
 | `WatchRuntimeRequest` | `topics` | `maxItems(32)` |

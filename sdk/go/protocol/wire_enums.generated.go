@@ -184,7 +184,6 @@ func (ContentPurpose) wireEnumValues() []string {
 		string(ContentModule),
 		string(ContentFile),
 		string(ContentResult),
-		string(ContentDraft),
 		string(ContentContract),
 	}
 }
