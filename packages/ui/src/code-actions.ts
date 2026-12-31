@@ -22,7 +22,7 @@ export const WholeCodeContext = createContext(false);
 
 export function useCodeWrap(): boolean {
   const isWhole = use(WholeCodeContext);
-  const isWrapped = useSyncExternalStore(subscribeWrap, readWrap, readWrap);
+  const isWrapped = useSyncExternalStore(subscribeWrap, readWrap);
   return isWhole || isWrapped;
 }
 

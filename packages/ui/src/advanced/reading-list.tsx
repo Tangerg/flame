@@ -609,7 +609,6 @@ export function ReadingList<T>({
       [list],
     ),
     () => list?.getState().isFollowingEnd ?? false,
-    () => false,
   );
   const currentList = useRef<ReadingListHandle | null>(null);
   const resumeFollowing = useRef<ReadingListHandle | null>(null);

@@ -13,7 +13,7 @@ import {
 } from "react";
 import { composeClassName } from "../class-name";
 import { controlStyles } from "../control.styles";
-import { focusFollowsKeys } from "../keyboard";
+import { useFocusFollowsKeys } from "../keyboard";
 import {
   color,
   fontSize,
@@ -92,6 +92,7 @@ function TooltipRoot({
   canOpen,
   actionsRef,
 }: TooltipProps) {
+  const focusFollowsKeys = useFocusFollowsKeys();
   const retirement = useHiddenRootRetirement<
     TooltipActions,
     BaseTooltip.Root.ChangeEventDetails

@@ -7,7 +7,7 @@ export const LOCALE_STORAGE_KEY = "flame.locale";
 export function initialLocale(): Locale {
   const stored = withLocalStorage((storage) => storage.getItem(LOCALE_STORAGE_KEY));
   if (stored) return stored;
-  return browserLocale(typeof navigator === "undefined" ? "" : navigator.language);
+  return browserLocale(navigator.language);
 }
 
 export function browserLocale(language: string): Locale {

@@ -98,8 +98,7 @@ export function compareWords(
 }
 
 export function InlineDiff({ original, revised, locale }: InlineDiffProps) {
-  const language =
-    locale ?? (globalThis.document?.documentElement.lang || undefined);
+  const language = locale ?? (document.documentElement.lang || undefined);
   const words = useMemo(
     () => compareWords({ original, revised, locale: language }, true),
     [original, revised, language],

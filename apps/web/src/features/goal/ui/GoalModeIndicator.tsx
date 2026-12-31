@@ -19,8 +19,7 @@ function SessionGoalModeIndicator({ sessionId }: { sessionId: string }) {
   const t = useT();
   const composer = useComposer();
   const owner = useGoalAccess().submissions;
-  const readSubmission = () => owner.snapshot(sessionId);
-  const snapshot = useSyncExternalStore(owner.subscribe, readSubmission, readSubmission);
+  const snapshot = useSyncExternalStore(owner.subscribe, () => owner.snapshot(sessionId));
   const slash = parseComposerSlashCommand(composer.useText());
 
   useEffect(

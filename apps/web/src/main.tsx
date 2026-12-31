@@ -13,6 +13,7 @@ import { createAgent } from "@/features/agent/adapters/agent";
 import { createComposer } from "@/features/composer/adapters/composerStatePorts";
 import { ComposerProvider } from "@/features/composer/public/composer";
 import { createWorkspace } from "@/features/workspace/adapters/workspace";
+import { awaitReloadFocus } from "@/features/workspace/public/viewReloadFocus";
 import { WorkspaceProvider } from "@/features/workspace/public/workspace";
 import { createWorkingDirectoryPicker } from "@/features/navigation/adapters/workingDirectorySelection";
 import { WorkingDirectoryProvider } from "@/features/navigation/public/workingDirectory";
@@ -33,7 +34,7 @@ import { createRuntimeConnection } from "@/features/connection/adapters/runtimeC
 import { createBuiltinPlugins } from "@/app/builtinPlugins";
 import { createClientHost } from "@/platform/clientHost";
 import { installExternalLinks } from "@/platform/externalLinks";
-import { prepareLanguage, t } from "@/lib/i18n/index";
+import { followLanguage, prepareLanguage, t } from "@/lib/i18n/index";
 import { WindowNotifications } from "@/features/notifications/toaster/window";
 import type { NotificationFeed } from "@/features/notifications/public/notifications";
 import { ClientRenderer } from "@/app/renderer";
@@ -304,6 +305,8 @@ function startClient(messages: NotificationFeed, render: (content: ReactNode) =>
   };
 }
 
+awaitReloadFocus(window);
+const forgetLanguage = followLanguage(document);
 await prepareLanguage().catch((error: unknown) => {
   console.error("[desktop] built-in language unavailable:", error);
 });
@@ -313,4 +316,7 @@ root.render(
     <WindowNotifications start={startClient} />
   </RootBoundary>,
 );
-disposeOnHmr(() => root.unmount());
+disposeOnHmr(() => {
+  forgetLanguage();
+  root.unmount();
+});

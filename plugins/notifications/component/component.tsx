@@ -188,17 +188,15 @@ export function NotificationSettings({
         checked={preferences.value.completionSound}
         onCheckedChange={(value) => change("completionSound", value)}
         action={
-          typeof AudioContext !== "undefined" && (
-            <Button
-              size="sm"
-              variant="ghost"
-              isPending={playing}
-              onClick={preview}
-            >
-              <Icon glyph={Play} />
-              {t("settings.preview")}
-            </Button>
-          )
+          <Button
+            size="sm"
+            variant="ghost"
+            isPending={playing}
+            onClick={preview}
+          >
+            <Icon glyph={Play} />
+            {t("settings.preview")}
+          </Button>
         }
       />
     </PanelSection>

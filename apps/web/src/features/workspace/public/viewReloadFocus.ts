@@ -27,13 +27,19 @@ function readReloadFocus(window: Window): ReloadFocus | undefined {
   }
 }
 
-let reloadFocus = typeof window === "undefined" ? undefined : readReloadFocus(window);
-const initialInput = reloadFocus && new AbortController();
+let reloadFocus: ReloadFocus | undefined;
+let initialInput: AbortController | undefined;
+
 function finishReloadFocus() {
   reloadFocus = undefined;
   initialInput?.abort();
 }
-if (initialInput) {
+
+/** Called as the window starts. What the reader does before the view is back ends the wait for it. */
+export function awaitReloadFocus(window: Window): void {
+  reloadFocus = readReloadFocus(window);
+  if (!reloadFocus) return;
+  initialInput = new AbortController();
   const options = { capture: true, signal: initialInput.signal };
   window.addEventListener("pointerdown", finishReloadFocus, options);
   window.addEventListener("keydown", finishReloadFocus, options);

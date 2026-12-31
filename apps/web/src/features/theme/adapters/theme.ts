@@ -6,7 +6,7 @@ import { installDocumentAppearance } from "./documentAppearance";
 import type { ThemeAccess } from "@/features/theme/application/themeAccess";
 
 export function createTheme(document: Document, window: Window) {
-  const store = createAppearanceStore(() => window.localStorage);
+  const store = createAppearanceStore();
   const system = createSystemAppearance(window.matchMedia("(prefers-color-scheme: dark)"));
   const appearance = createAppearanceProjection();
   const access: ThemeAccess = {

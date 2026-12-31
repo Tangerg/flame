@@ -39,7 +39,7 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
     packages: ["memory", "project-background", "trajectory"],
   });
 
-  beforeEach(() => sessionStorage.clear());
+  beforeEach(() => localStorage.clear());
 
   function createCatalog(client: () => FlameClient) {
     const workspace = createWorkspace(
@@ -47,8 +47,7 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
       { kind: "web", openPath: async () => false, revealPath: async () => false },
       () => false,
     );
-    // Node's localStorage requires a file, while this fixture needs only per-test storage.
-    const appearance = createAppearanceStore(() => sessionStorage);
+    const appearance = createAppearanceStore();
     const namespace = fixture.discovery.scope;
     const installed = createInstalledPlugins(
       {

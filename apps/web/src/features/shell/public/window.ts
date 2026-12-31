@@ -33,7 +33,6 @@ export class WindowTitle implements WindowService {
   }
 
   #publish(): void {
-    if (typeof document === "undefined") return;
     const activity = this.#working ? "● " : "";
     const badge = this.#badge > 0 ? `(${this.#badge}) ` : "";
     document.title = `${activity}${badge}${this.#title}`;

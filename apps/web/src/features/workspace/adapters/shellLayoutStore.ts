@@ -7,7 +7,7 @@ const STORAGE_KEY = "flame.panel-layout";
 const COMPACT_SIDEBAR_QUERY = "(max-width: 760px)";
 
 export function compactSidebarMatches(): boolean {
-  return typeof window !== "undefined" && window.matchMedia(COMPACT_SIDEBAR_QUERY).matches;
+  return window.matchMedia(COMPACT_SIDEBAR_QUERY).matches;
 }
 
 function subscribeCompactSidebar(listener: () => void): () => void {

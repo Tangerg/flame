@@ -71,12 +71,15 @@ export async function prepareLanguage(): Promise<void> {
   i18next.addResourceBundle(initial, "translation", messages);
 }
 
-function syncHtmlLang(loc: Locale): void {
-  if (typeof document === "undefined") return;
-  document.documentElement.lang = localeToBcp47(loc);
+/** The page says which language it is in, now and after each change of it. */
+export function followLanguage({ documentElement }: Document): () => void {
+  const say = () => {
+    documentElement.lang = localeToBcp47(getLocale());
+  };
+  say();
+  i18next.on("languageChanged", say);
+  return () => i18next.off("languageChanged", say);
 }
-
-syncHtmlLang(initial);
 
 function getLocale(): Locale {
   return i18next.language ?? i18next.resolvedLanguage ?? "en";
@@ -92,7 +95,6 @@ export function setLocale(loc: Locale): void {
   if (loc === getLocale()) return;
   void i18next.changeLanguage(loc);
   dropProvisionalLocale();
-  syncHtmlLang(loc);
   rememberActiveDictionary(loc);
 }
 

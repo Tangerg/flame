@@ -32,6 +32,5 @@ const beginnings = {
 
 /** When the running minute or day began, for what is said relative to now. */
 export function useNow(unit: keyof typeof beginnings): number {
-  const read = beginnings[unit];
-  return useSyncExternalStore(subscribe, read, read);
+  return useSyncExternalStore(subscribe, beginnings[unit]);
 }

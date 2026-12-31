@@ -33,11 +33,7 @@ export function InteractionFeedback({
   trigger?: RefObject<HTMLButtonElement | null>;
   t: Translate;
 }) {
-  const view = useSyncExternalStore(
-    controller.subscribe,
-    controller.snapshot,
-    controller.snapshot,
-  );
+  const view = useSyncExternalStore(controller.subscribe, controller.snapshot);
   const result = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     const button = trigger?.current;

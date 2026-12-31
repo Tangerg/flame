@@ -80,7 +80,6 @@ export function useInteractions(external = true) {
   return useSyncExternalStore(
     current?.subscribe ?? disconnected,
     current?.snapshot ?? offline,
-    current?.snapshot ?? offline,
   );
 }
 

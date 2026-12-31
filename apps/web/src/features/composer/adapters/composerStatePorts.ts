@@ -228,11 +228,7 @@ export function createComposer(
     useAddImageFiles: () => useComposerStore((state) => state.addImageFiles),
     captureImageIntake,
     useImageIntake: () => {
-      const source = useSyncExternalStore(
-        subscribeInputScope,
-        () => inputScope,
-        () => inputScope,
-      );
+      const source = useSyncExternalStore(subscribeInputScope, () => inputScope);
       return useMemo(() => captureImageIntake(source), [source]);
     },
     useRemoveAttachment: () => useComposerStore((state) => state.removeAttachment),

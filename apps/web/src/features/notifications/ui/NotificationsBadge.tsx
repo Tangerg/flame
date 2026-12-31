@@ -20,7 +20,7 @@ export function NotificationsBadge() {
   const workspace = useWorkspace();
   const settingsPane = useSettingsPaneForIntent("notifications");
   const { messages } = useNotifications();
-  const log = useSyncExternalStore(messages.subscribe, messages.snapshot, messages.snapshot);
+  const log = useSyncExternalStore(messages.subscribe, messages.snapshot);
   const now = useNow("minute");
   const operations: FeedEntry[] = [];
   const notices: FeedEntry[] = [];

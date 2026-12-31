@@ -8,8 +8,6 @@ import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import { build, createServer } from "vite";
 import { parse } from "parse5";
-import * as stylex from "@stylexjs/stylex";
-import { vocab } from "@flame/ui";
 import { STYLEX_CONDITIONS, stylexPlugin } from "./stylex.vite.mjs";
 import { webArtifacts } from "./webArtifacts.vite.mjs";
 import { NONCE_PLACEHOLDER, WEB_POLICY_FILE, documentResponse } from "./webPolicy.mjs";
@@ -232,7 +230,12 @@ test("shared and application atomic styles are published once by the same compil
     .filter((file) => file.type === "asset" && file.fileName.endsWith(".css"))
     .map((file) => file.source)
     .join("\n");
-  const classes = stylex.props(vocab.column).className.split(" ");
+  const code = Object.values(files)
+    .filter((file) => file.type === "chunk")
+    .map((file) => file.code)
+    .join("\n");
+  const classes = code.match(/\bcolumn: \{[^}]*\}/)[0].match(/\bx[\da-z]{5,}/g);
+  assert(classes.length > 1);
   for (const name of classes) {
     assert.equal(css.match(new RegExp(`\\.${name}\\b`, "g"))?.length, 1, name);
   }

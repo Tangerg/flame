@@ -20,6 +20,7 @@ export default defineConfig({
   },
   test: {
     globals: true,
+    execArgv: ["--localstorage-file=:memory:"],
     projects: [
       {
         extends: true,

@@ -1966,6 +1966,10 @@ like a button is a `Button`. If a task needs a behavior that no basic
 component has yet, add that component first. Keep a helper at the lowest
 level that uses it.
 
+Components run in a browser window and nowhere else, so they never ask whether
+there is one. A module does nothing while it loads: what listens to the page
+starts in an effect.
+
 A component keeps its `data-slot` names and the variables behind its styles to
 itself, and a level knows only the marks of its own and of those below. Give
 others what they need under a name of its own:

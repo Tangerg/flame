@@ -119,8 +119,7 @@ export function Showcase({ environment }: { environment: LabEnvironment }) {
   }, [environment, theme, locale, motion, fontSize]);
   useEffect(() => {
     document.title = `${title} · Flame`;
-    document.documentElement.lang = locale;
-  }, [title, locale]);
+  }, [title]);
   useHotkeys([{ hotkey: SEARCH_KEYS, callback: () => setSearching(true) }]);
 
   return (

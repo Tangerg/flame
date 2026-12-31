@@ -3,7 +3,6 @@ const noteDuration = 0.3;
 
 export async function playCompletionChime(signal: AbortSignal): Promise<void> {
   signal.throwIfAborted();
-  if (typeof AudioContext === "undefined") return;
   const audio = new AudioContext();
   const failures: unknown[] = [];
   let cleanup = () => {};
