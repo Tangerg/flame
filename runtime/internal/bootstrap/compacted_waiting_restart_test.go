@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/sdk/go/builtin"
@@ -40,7 +41,7 @@ func TestCompactedRunKeepsItsQuestionAndUsageAcrossRestart(t *testing.T) {
 		})
 		return chat.NewResponse(response.Message, response.FinishReason, &chat.ResponseMetadata{Model: "claude-test", Usage: &chat.Usage{InputTokens: waitingContext, OutputTokens: 10}})
 	})
-	first, api, _ := openLongContextRuntime(t, opening)
+	first, api, stores := openLongContextRuntime(t, opening)
 	activateContinuityCompaction(t, first)
 	ctx := t.Context()
 	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
@@ -57,6 +58,11 @@ func TestCompactedRunKeepsItsQuestionAndUsageAcrossRestart(t *testing.T) {
 	if summary, found := compactionSummary(opened); !found || summary != longContextCompactionSummary {
 		t.Fatalf("compaction summary = %q, found=%t", summary, found)
 	}
+	// Simulate a clock correction across restart without changing elapsed times.
+	const ahead = int64(24 * time.Hour)
+	execRuntimeSQL(t, stores.DataDirectory, fmt.Sprintf(`UPDATE model_calls
+    SET started_at = started_at + %[1]d, finished_at = finished_at + %[1]d
+    WHERE run_id IS NOT NULL`, ahead))
 	readRun := protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID}
 	readInterrupts := protocol.ListRequestsRequest{RootRunID: started.RunID}
 	waiting, err := api.query[*protocol.RunDetail](ctx, "runs.get", readRun)

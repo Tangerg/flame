@@ -209,10 +209,11 @@ func currentSchema() []string {
 			ON runs(parent_run_id, spawned_by_item_id) WHERE parent_run_id IS NOT NULL`,
 		`CREATE UNIQUE INDEX IF NOT EXISTS idx_runs_commit
 			ON runs(commit_id) WHERE commit_id != ''`,
-		// The record of a call outlives the history it belongs to: only the
-		// exchange itself is retired with that history.
+		// Admission order survives clock changes. Retiring the history clears
+		// the exchange but leaves the charge in the ledger.
 		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS model_calls (
-			id TEXT PRIMARY KEY,
+			seq INTEGER PRIMARY KEY,
+			id TEXT NOT NULL UNIQUE,
 			kind TEXT NOT NULL CHECK (%[1]s),
 			use TEXT NOT NULL CHECK (%[2]s),
 			origin TEXT NOT NULL,
@@ -227,24 +228,25 @@ func currentSchema() []string {
 			finished_at INTEGER,
 			first_output_ns INTEGER CHECK (first_output_ns IS NULL OR (first_output_ns >= 0 AND finished_at IS NOT NULL)),
 			served_model TEXT NOT NULL DEFAULT '',
-			input_tokens INTEGER CHECK (input_tokens IS NULL OR %[4]s),
-			output_tokens INTEGER,
-			reasoning_tokens INTEGER,
-			cache_read_tokens INTEGER,
-			cache_write_tokens INTEGER,
+			input_tokens INTEGER CHECK (input_tokens >= 0),
+			output_tokens INTEGER CHECK (output_tokens >= 0),
+			reasoning_tokens INTEGER CHECK (reasoning_tokens BETWEEN 0 AND output_tokens),
+			cache_read_tokens INTEGER CHECK (cache_read_tokens BETWEEN 0 AND input_tokens),
+			cache_write_tokens INTEGER CHECK (cache_write_tokens BETWEEN 0 AND input_tokens - COALESCE(cache_read_tokens, 0)),
 			cost_nano_usd INTEGER CHECK (cost_nano_usd >= 0),
 			request TEXT CHECK (json_valid(request)),
 			response TEXT CHECK (response IS NULL OR (json_valid(response) AND %[4]s)),
 			failure TEXT NOT NULL DEFAULT '',
 			CHECK (session_id IS NOT NULL OR (run_id IS NULL AND request IS NULL)),
 			CHECK (request IS NOT NULL OR (response IS NULL AND failure = '')),
+			CHECK (input_tokens IS NULL OR %[4]s),
 			CHECK ((input_tokens IS NULL) = (output_tokens IS NULL)),
 			CHECK (input_tokens IS NOT NULL OR COALESCE(reasoning_tokens, cache_read_tokens, cache_write_tokens, cost_nano_usd) IS NULL),
 			CHECK ((state = '%[5]s') = (finished_at IS NULL)),
 			CHECK (finished_at IS NULL OR finished_at >= started_at)
 		)`, oneOf("kind", modelcall.Kind("").Values()...), oneOf("use", flamemodel.Interaction, flamemodel.Utility, flamemodel.Independent),
 			oneOf("state", modelcall.State("").Values()...), oneOf("state", modelcall.Completed, modelcall.Failed), modelcall.Started),
-		`CREATE INDEX IF NOT EXISTS idx_model_calls_run ON model_calls(run_id, started_at, id) WHERE run_id IS NOT NULL`,
+		`CREATE INDEX IF NOT EXISTS idx_model_calls_run ON model_calls(run_id) WHERE run_id IS NOT NULL AND request IS NOT NULL`,
 		`CREATE INDEX IF NOT EXISTS idx_model_calls_session ON model_calls(session_id, started_at, id)`,
 		`CREATE INDEX IF NOT EXISTS idx_model_calls_time ON model_calls(started_at, id)`,
 		`CREATE INDEX IF NOT EXISTS idx_model_calls_open ON model_calls(run_id) WHERE finished_at IS NULL`,

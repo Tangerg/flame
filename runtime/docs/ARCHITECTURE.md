@@ -125,8 +125,13 @@ The [execution adapter](../internal/adapter/run/execution) binds those facts to
 Scope's Program, Effect log and checkpoints. A Scope Effect identifies work in
 a tree. Every request that leaves for a model has [one record](../internal/domain/modelcall)
 under the ID of the operation that makes it, and all [usage](../internal/domain/modelcall/usage.go)
-is added up from these records. The end of a Run also ends its calls that are
-still open, so what a finished Run used never changes. Replacing or deleting a
+is added up from these records. The journal orders calls at admission.
+A Run's context size follows the last interaction in that order that reported
+usage. The wall clock dates the ledger and the trajectory. A monotonic clock
+measures time to first output and time to settlement.
+
+The end of a Run also ends its calls that are still open, so what a finished
+Run used never changes. Replacing or deleting a
 history removes what its calls sent and received at once. A late title or
 utility result still settles its original charge, with no authority to
 repopulate the retired history.

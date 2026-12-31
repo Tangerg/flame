@@ -95,30 +95,23 @@ const runRecordColumns = runColumns + `, r.seq,
     COALESCE((SELECT trim(json_extract(payload, '$.tool.arguments.summary')) FROM history_items
         WHERE item_id=r.spawned_by_item_id AND json_type(payload, '$.tool.arguments.summary')='text'), '')`
 
-// runRecords reads the Runs that clause picks, with what their model calls used.
-func (db *database) runRecords(ctx context.Context, clause string, args ...any) ([]sessions.RunRecord, error) {
+// Pages are newest first. Whole trees are read in admission order.
+func (db *database) runRecords(ctx context.Context, clause string, pageSize int, args ...any) ([]sessions.RunRecord, error) {
 	var records []sessions.RunRecord
-	if err := db.eachRow(ctx, `SELECT `+runRecordColumns+` FROM runs AS r `+runRecordJoins+` `+clause, args, func(row scanRow) error {
+	order := ` ORDER BY r.seq`
+	if pageSize > 0 {
+		order = ` ORDER BY r.seq DESC LIMIT ?`
+		args = append(args, pageSize)
+	}
+	if err := db.eachRow(ctx, `SELECT `+runRecordColumns+`, `+runUsageColumns+`
+    FROM runs AS r `+runRecordJoins+runUsageJoin+` `+clause+` GROUP BY r.seq`+order, args, func(row scanRow) error {
 		record, err := scanRunRecord(row)
-		records = append(records, record)
+		if err == nil {
+			records = append(records, record)
+		}
 		return err
 	}); err != nil {
 		return nil, fmt.Errorf("persistence: read runs: %w", err)
-	}
-	ids := make([]identity.RunID, len(records))
-	for i, record := range records {
-		ids[i] = record.ID()
-	}
-	members, err := idList(ids)
-	if err != nil {
-		return nil, err
-	}
-	usage, err := db.runUsage(ctx, `r.run_id IN (SELECT value FROM json_each(?))`, members)
-	if err != nil {
-		return nil, err
-	}
-	for i := range records {
-		records[i].Usage = usage[records[i].ID()]
 	}
 	return records, nil
 }
@@ -133,7 +126,7 @@ func scanRunRecord(row scanRow) (sessions.RunRecord, error) {
 	var err error
 	var source project.BackgroundSource
 	var projectID, openingKey string
-	v.Run, err = scanRunRow(row, requirePendingSet, &v.Ordinal,
+	v.Run, v.Usage, err = scanRunWithUsage(row, &v.Ordinal,
 		&projectID, &source.InstallationID, &source.Release, &source.Contribution, &source.Contract, &source.ContractDigest, &source.Name, &source.ID, &source.Version, &source.Title,
 		&v.RequestVersion, &v.RequiredCount, &v.HistoryID, &v.OpeningItemID, &openingKey, &v.TaskLabel)
 	if err == nil && openingKey != "" && !v.OpeningItemID.IsZero() {
@@ -148,7 +141,7 @@ func scanRunRecord(row scanRow) (sessions.RunRecord, error) {
 
 func (r *RunStore) RunDetail(ctx context.Context, id identity.RunID) (sessions.RunDetail, error) {
 	return scopedValue(ctx, r.db.read, func(ctx context.Context) (sessions.RunDetail, error) {
-		records, err := r.db.runRecords(ctx, `WHERE r.run_id=?`, id)
+		records, err := r.db.runRecords(ctx, `WHERE r.run_id=?`, 0, id)
 		if err != nil {
 			return sessions.RunDetail{}, err
 		}
@@ -202,7 +195,7 @@ func (r *RunStore) PageRuns(ctx context.Context, filter sessions.RunPageFilter, 
 		if len(conditions) > 0 {
 			clause = `WHERE ` + strings.Join(conditions, ` AND `)
 		}
-		return r.db.runRecords(ctx, clause+` ORDER BY r.seq DESC LIMIT ?`, append(args, limit)...)
+		return r.db.runRecords(ctx, clause, limit, args...)
 	})
 }
 
@@ -214,8 +207,7 @@ func (r *RunStore) RunTrees(ctx context.Context, members []identity.RunID) ([]se
 	}
 	return scopedValue(ctx, r.db.read, func(ctx context.Context) ([]sessions.RunRecord, error) {
 		return r.db.runRecords(ctx, `WHERE r.root_run_id IN (
-			SELECT root_run_id FROM runs WHERE run_id IN (SELECT value FROM json_each(?)))
-			ORDER BY r.seq`, list)
+			SELECT root_run_id FROM runs WHERE run_id IN (SELECT value FROM json_each(?)))`, 0, list)
 	})
 }
 
@@ -310,20 +302,14 @@ func (r *RunStore) History(ctx context.Context, id identity.SessionID) ([]sessio
 }
 
 func (r *RunStore) historyThrough(ctx context.Context, id identity.SessionID, last int64) ([]sessions.HistoryRun, error) {
-	const selected = `r.session_id=? AND r.seq<=?`
-	usage, err := r.db.runUsage(ctx, selected, id, last)
-	if err != nil {
-		return nil, err
-	}
-	history := make([]sessions.HistoryRun, 0, len(usage))
-	err = r.db.eachRow(ctx, `SELECT `+runColumns+` FROM runs r `+runReadJoins+`
-  WHERE `+selected+` ORDER BY r.seq`, []any{id, last}, func(row scanRow) error {
-		value, err := scanRun(row)
-		if err != nil {
-			return err
+	var history []sessions.HistoryRun
+	err := r.db.eachRow(ctx, `SELECT `+runColumns+`, `+runUsageColumns+` FROM runs r `+runReadJoins+runUsageJoin+`
+    WHERE r.session_id = ? AND r.seq <= ? GROUP BY r.seq ORDER BY r.seq`, []any{id, last}, func(row scanRow) error {
+		value, usage, err := scanRunWithUsage(row)
+		if err == nil {
+			history = append(history, sessions.HistoryRun{Run: value, Usage: usage})
 		}
-		history = append(history, sessions.HistoryRun{Run: value, Usage: usage[value.ID()]})
-		return nil
+		return err
 	})
 	if err != nil {
 		return nil, fmt.Errorf("persistence: list runs: %w", err)

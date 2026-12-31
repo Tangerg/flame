@@ -13,7 +13,7 @@ import (
 // RunUsage is what the model calls of one Run used.
 type RunUsage struct {
 	modelcall.Summary
-	// ContextTokens is what the conversation itself last sent to the model.
+	// ContextTokens is the input size of the last interaction that reported usage.
 	ContextTokens int64
 }
 

@@ -610,7 +610,9 @@ time zone. Decimal strings preserve token counts and charges. `reported` and
 continuation refuses changed evidence so totals and buckets cannot span two
 observations. The record of a model call survives transcript rewrites, without
 what it sent and received. Copying or restoring a Session preserves historical
-usage for context without charging again. A completed automation keeps the
+usage for context without charging again. A Run's `contextTokens` is the input
+size of its last interaction that reported usage, in request order. A later
+call with no usage leaves that size unchanged. A completed automation keeps the
 recorded destination of its original admission even if that Run later leaves
 the transcript.
 

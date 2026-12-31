@@ -63,9 +63,10 @@ func (m journaledModel) begin(ctx context.Context, request modelcall.Request) (m
 	if !found {
 		return modelcall.Call{}, errCallerRequired
 	}
+	// Keep the monotonic reading for first output and settlement. The store encodes UTC.
 	call := modelcall.Call{
 		ID: caller.ID, Kind: request.Kind(), Use: m.use, Origin: caller.Origin, Selection: m.selection,
-		SessionID: executionctx.SessionID(ctx), RunID: executionctx.RunID(ctx), StartedAt: time.Now().UTC(),
+		SessionID: executionctx.SessionID(ctx), RunID: executionctx.RunID(ctx), StartedAt: time.Now(),
 	}
 	return call, m.journal.committed(call, m.journal.store.Start(ctx, call, request))
 }

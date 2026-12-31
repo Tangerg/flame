@@ -1,62 +1,52 @@
 package persistence
 
 import (
-	"context"
-	"fmt"
-
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/domain/modelcall"
-	"github.com/Tangerg/flame/sdk/go/identity"
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/flame/sdk/go/sqljson"
 )
 
 var importedUsage = sqljson.New[runUsageRow]("imported_usage").OrNull()
 
-const contextTokens = `(SELECT input_tokens FROM model_calls
-	WHERE run_id = r.run_id AND use = '` + string(flamemodel.Interaction) + `' AND input_tokens IS NOT NULL
-	ORDER BY started_at DESC, id DESC LIMIT 1)`
+// SQLite's integer SUM checks overflow. NULL means no price was reported,
+// whereas zero is a known price. Counting m.seq excludes empty left joins.
+const callTotals = `count(m.seq),
+    count(*) FILTER (WHERE m.state = '` + string(modelcall.Completed) + `'),
+    count(*) FILTER (WHERE m.state = '` + string(modelcall.Failed) + `'),
+    count(*) FILTER (WHERE m.state = '` + string(modelcall.Unknown) + `'),
+    count(m.input_tokens), count(m.cost_nano_usd),
+    COALESCE(sum(m.input_tokens), 0), COALESCE(sum(m.output_tokens), 0), COALESCE(sum(m.reasoning_tokens), 0),
+    COALESCE(sum(m.cache_read_tokens), 0), COALESCE(sum(m.cache_write_tokens), 0), sum(m.cost_nano_usd)`
 
-// runUsage adds up the model calls of the Runs r that selection picks.
-func (db *database) runUsage(ctx context.Context, selection string, args ...any) (map[identity.RunID]sessions.RunUsage, error) {
-	usage := make(map[identity.RunID]sessions.RunUsage)
-	if err := db.eachRow(ctx, `SELECT r.run_id, r.imported_usage, COALESCE(`+contextTokens+`, 0) FROM runs AS r WHERE `+selection, args, func(row scanRow) error {
-		var id identity.RunID
-		var imported *runUsageRow
-		var used sessions.RunUsage
-		err := row.Scan(&id, importedUsage.Into(&imported), &used.ContextTokens)
-		if err == nil && imported != nil {
-			used, err = imported.usage()
-		}
-		usage[id] = used
-		return err
-	}); err != nil {
-		return nil, fmt.Errorf("persistence: read run usage: %w", err)
-	}
-	if err := db.eachRow(ctx, `SELECT r.run_id, `+callResultColumns+`
-		FROM runs AS r JOIN model_calls AS m ON m.run_id = r.run_id
-		WHERE r.imported_usage IS NULL AND (`+selection+`)`, args, func(row scanRow) error {
-		var id identity.RunID
-		result, err := scanCallResult(row, &id)
-		if err != nil {
-			return err
-		}
-		used := usage[id]
-		used.Summary, err = used.Add(result)
-		usage[id] = used
-		return err
-	}); err != nil {
-		return nil, fmt.Errorf("persistence: add up run usage: %w", err)
-	}
-	return usage, nil
+func (r *runUsageRow) totalColumns(prefix ...any) []any {
+	return append(prefix, &r.Calls, &r.Completed, &r.Failed, &r.Unknown, &r.Reported, &r.Priced,
+		&r.Input, &r.Output, &r.Reasoning, &r.CacheRead, &r.CacheWrite, &r.CostNanoUSD)
 }
 
-func scanCallResult(row scanRow, leading ...any) (modelcall.Result, error) {
-	var result callResultRow
-	if err := row.Scan(append(leading, result.columns()...)...); err != nil {
-		return modelcall.Result{}, err
+// Both the totals and the latest interaction read only the Run's own
+// live calls. An imported Run can share its ID with retired charges.
+const currentRunCall = `m.run_id = r.run_id AND m.request IS NOT NULL AND r.imported_usage IS NULL`
+const runUsageJoin = ` LEFT JOIN model_calls m ON ` + currentRunCall
+const runUsageColumns = `r.imported_usage,
+    COALESCE((SELECT m.input_tokens FROM model_calls m WHERE ` + currentRunCall + `
+        AND m.use = '` + string(flamemodel.Interaction) + `' AND m.input_tokens IS NOT NULL
+        ORDER BY m.seq DESC LIMIT 1), 0), ` + callTotals
+
+func scanRunWithUsage(row scanRow, extra ...any) (run.Run, sessions.RunUsage, error) {
+	var local runUsageRow
+	var imported *runUsageRow
+	extra = append(extra, importedUsage.Into(&imported), &local.ContextTokens)
+	value, err := scanRunRow(row, requirePendingSet, local.totalColumns(extra...)...)
+	if err != nil {
+		return value, sessions.RunUsage{}, err
 	}
-	return result.result()
+	if imported != nil {
+		local = *imported
+	}
+	used, err := local.usage()
+	return value, used, err
 }
 
 type runUsageRow struct {

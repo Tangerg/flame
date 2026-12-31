@@ -236,24 +236,19 @@ func (g *GoalStore) restore(ctx context.Context, snapshot goal.Snapshot) (goal.G
 }
 
 func (g *GoalStore) usage(ctx context.Context, sessionID identity.SessionID, incarnationID goalref.IncarnationID) (goal.Usage, error) {
-	const charged = `FROM runs AS root WHERE root.session_id = ? AND root.goal_incarnation_id = ? AND root.state = ?`
-	args := []any{sessionID, incarnationID.String(), string(run.Finished)}
 	var used goal.Usage
-	if err := g.db.connection(ctx).QueryRowContext(ctx, `SELECT COUNT(*) `+charged, args...).Scan(&used.Runs); err != nil {
-		return goal.Usage{}, fmt.Errorf("persistence: count goal runs: %w", err)
-	}
-	err := g.db.eachRow(ctx, `SELECT `+callResultColumns+` FROM model_calls AS m WHERE m.run_id IN (
-		SELECT run_id FROM runs WHERE root_run_id IN (SELECT root.run_id `+charged+`))`, args, func(row scanRow) error {
-		result, err := scanCallResult(row)
-		if err == nil {
-			used.Summary, err = used.Add(result)
-		}
-		return err
-	})
+	var calls runUsageRow
+	err := g.db.connection(ctx).QueryRowContext(ctx, `SELECT count(DISTINCT root.seq), `+callTotals+`
+    FROM runs root JOIN runs member ON member.root_run_id = root.run_id
+    LEFT JOIN visible_model_calls m ON m.run_id = member.run_id
+    WHERE root.session_id = ? AND root.goal_incarnation_id = ? AND root.state = ?`,
+		sessionID, incarnationID.String(), string(run.Finished)).Scan(calls.totalColumns(&used.Runs)...)
 	if err != nil {
-		return goal.Usage{}, fmt.Errorf("persistence: add up goal usage: %w", err)
+		return goal.Usage{}, fmt.Errorf("persistence: read goal usage: %w", err)
 	}
-	return used, nil
+	usage, err := calls.usage()
+	used.Summary = usage.Summary
+	return used, err
 }
 
 func (g *GoalStore) recordEnd(ctx context.Context, expected goal.Version, cause goal.EndCause, at time.Time) (bool, error) {

@@ -115,7 +115,7 @@ func (s *SessionStore) readTrajectoryGroup(ctx context.Context, kind sessions.Tr
 	var scan func(scanRow) (sessions.TrajectoryEntry, error)
 	switch kind {
 	case sessions.TrajectoryKindRun:
-		records, err := s.db.runRecords(ctx, `WHERE r.run_id IN (`+placeholders(len(ids))+`)`, ids...)
+		records, err := s.db.runRecords(ctx, `WHERE r.run_id IN (`+placeholders(len(ids))+`)`, 0, ids...)
 		for _, record := range records {
 			entry := sessions.TrajectoryRun{RunRecord: record}
 			evidence[entry.Position()] = entry

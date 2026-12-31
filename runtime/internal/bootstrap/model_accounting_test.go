@@ -61,10 +61,13 @@ func TestRunUsageCountsTheCallWhoseAnswerWasLost(t *testing.T) {
 	if err := host.Close(); err != nil {
 		t.Fatal(err)
 	}
-	_, reader, _ := openProtocolRuntime(t, newReplyStub("unused"))
+	reopened, reader, _ := openProtocolRuntime(t, newReplyStub("unused"))
 	restored, err := reader.query[*protocol.RunDetail](ctx, "runs.get", protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
 	if err != nil || !reflect.DeepEqual(restored.Run.Usage, want) {
 		t.Fatalf("restart changed what the Run used: %+v, %v", restored, err)
+	}
+	if finished.Run.ContextTokens != "7" || restored.Run.ContextTokens != "7" {
+		t.Fatalf("lost answer displaced the last reported context: before %q, after restart %q", finished.Run.ContextTokens, restored.Run.ContextTokens)
 	}
 	t.Run("imported_Run_keeps_what_its_archive_says", func(t *testing.T) {
 		archive, err := reader.exportArchive(ctx, session.ID)
@@ -77,6 +80,18 @@ func TestRunUsageCountsTheCallWhoseAnswerWasLost(t *testing.T) {
 			Cost:   &protocol.Money{Currency: "USD", Amount: "0"},
 		}
 		archive.Runs[0].Usage = free
+		archive.Runs[0].ContextTokens = ""
+		if _, err := restoreArchive(ctx, reopened.Endpoint(), *archive); err != nil {
+			t.Fatal(err)
+		}
+		replaced, err := reader.query[*protocol.RunDetail](ctx, "runs.get", getRunRequest(t, reader, started.RunID))
+		if err != nil || !reflect.DeepEqual(replaced.Run.Usage, free) || replaced.Run.ContextTokens != "" || replaced.LocalCallsUsed != 0 {
+			t.Fatalf("replaced Run inherited local calls: %+v, %v", replaced, err)
+		}
+		ledger, err := reader.query[*protocol.UsageReport](ctx, "usage.report", protocol.UsageReportRequest{SessionID: session.ID})
+		if err != nil || !reflect.DeepEqual(ledger.Totals, want) {
+			t.Fatalf("replacing history changed the original charge: %+v, %v", ledger, err)
+		}
 		t.Setenv("FLAME_HOME", t.TempDir())
 		destination, reader, _ := openProtocolRuntime(t, newReplyStub("unused"))
 		if _, err := restoreArchive(ctx, destination.Endpoint(), *archive); err != nil {
