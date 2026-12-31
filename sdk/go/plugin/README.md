@@ -164,9 +164,13 @@ The backend keeps how each command ended next to the data that the command
 changed. The same identity and input return the original end; a changed input
 under that identity is `frame.ErrConflict`. `EncodeReply(value, end)` seals an
 end in an immutable `EncodedReply[T]`, before the owner commits the effect. It
-verifies that a result can be read back as `T`. `reply.JSON()` is what a store
-keeps, and `DecodeReply[T]` reads exactly one `value`, `failure` or `unconfirmed`
-from it. Use `framevalue.JSON` for nullable output. A pointer denotes omission,
+verifies that a result can be read back as `T`. A store retains `reply.JSON()`.
+A contributed command uses `reply.ForMethod(method)` to validate its result
+before the write and return the stored JSON even when a Go decoder normalizes
+the value. A failure or unconfirmed outcome has no result to validate.
+
+`DecodeReply[T]` reads exactly one `value`, `failure` or `unconfirmed` from the
+receipt. Use `framevalue.JSON` for nullable output. A pointer denotes omission,
 and a missing required field cannot become a zero value during replay.
 [`plugin/sqlite`](sqlite/README.md) does all of this for a private SQLite file.
 

@@ -27,7 +27,15 @@ func TestManagedNodeInstalledOperationAndOrdinaryToolUseTheirCallingHost(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
-	contract, err := plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: "flame.fixture.usage", Composition: plugincontract.Collection, Scope: extension.ScopeInstallation}, method.Method())
+	type receipt struct {
+		Name  string `json:"name"`
+		Saved int    `json:"saved"`
+	}
+	record, err := frame.NewTypedMethod[string, receipt](frame.MethodConfig{Name: "fixture.record", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Record an entry and return its name and ordinal."})
+	if err != nil {
+		t.Fatal(err)
+	}
+	contract, err := plugincontract.NewCapability(plugincontract.CapabilityConfig{Reference: "flame.fixture.usage", Composition: plugincontract.Collection, Scope: extension.ScopeInstallation}, method.Method(), record.Method())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,6 +89,21 @@ func TestManagedNodeInstalledOperationAndOrdinaryToolUseTheirCallingHost(t *test
 	summary := pluginOutput[protocol.UsageReport](r, request, "")
 	if summary.ObservedAt.IsZero() || summary.From == nil {
 		t.Fatalf("managed operation did not reach Core: %+v", summary)
+	}
+	store := func(name string) protocol.CallPluginRequest {
+		return installationCall(installed, "probe", record.Method().Name(), generatedJSON(t, name).String())
+	}
+	for i, name := range []string{"plain", "prepared", "external"} {
+		result := pluginOutput[receipt](r, store(name), fixtureCommandKey(name))
+		if result.Name != name || result.Saved != i+1 {
+			t.Errorf("command %q returned %+v", name, result)
+		}
+	}
+	for _, name := range []string{"missing", "wrong"} {
+		r.pluginRefusal(store(name), fixtureCommandKey(name))
+	}
+	if final := pluginOutput[receipt](r, store("next"), fixtureCommandKey("next")); final.Saved != 4 || final.Name != "next" {
+		t.Fatalf("a rejected reply committed its write: %+v", final)
 	}
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Managed Tool"}}, fixtureCommandKey("session")).(*protocol.SessionInfo)
 	runID := r.runText(session.ID, "Read accounting with the managed tool.", fixtureCommandKey("run"))

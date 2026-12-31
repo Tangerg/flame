@@ -148,8 +148,14 @@ Statements are synchronous, and a `transaction` cannot return a promise.
 | `invokeAfter` | First needs slow work without an effect, which a repeated one skips |
 | `perform`     | Has an effect that the database cannot undo                         |
 
-A command of the first two kinds commits together with its receipt. One that
-failed or was interrupted never took effect. `perform` hands `admit` to the
+A command of the first two kinds commits together with its receipt. Its result
+must be a JSON value. A contributed method also checks it against its output
+schema before the transaction commits. The caller receives the same snapshot
+as a later reader, even if the backend then edits its working copy. A command
+that failed or was interrupted never took effect. A custom store can use
+`originalCommand(context).captureResult(value)` to capture the same snapshot.
+
+`perform` hands `admit` to the
 command, which calls it right before its effect can begin. From then on only a
 value or a `Refusal` tells how the command ended.
 

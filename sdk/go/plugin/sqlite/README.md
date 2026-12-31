@@ -22,9 +22,9 @@ one cleanup with `Setup.Cleanup` to finish the sessions and close the database.
 
 A `CommandPlan[R]` is an end together with the write that goes with it.
 `NewCommandPlan(result, apply)` ends with a result, `NewFailurePlan(end, apply)`
-without one. The reply is encoded first, and only if it decodes as `R` again.
-Then the write and the reply commit in one transaction or not at all. Every
-command ends through a plan:
+without one. A result must be readable as `R` before the write starts. The
+write and the encoded reply commit together. A failure plan can record the
+failed attempt in the same transaction. Every command ends through a plan.
 
 | Function      | Use it for                                                                    |
 | ------------- | ----------------------------------------------------------------------------- |
@@ -33,8 +33,10 @@ command ends through a plan:
 | `Perform`     | An effect that the database cannot undo, such as a request to another service |
 | `Once`        | Slow work before one of the others that a repeated command must skip          |
 
-`CommandImplementation` serves `Invoke` as a method of a contract, and
-`CommandTool` serves it as a Tool.
+Use `CommandImplementation` for a contributed method. It checks the encoded
+result against the method's output schema before committing. The first call
+and a repeat both return the JSON from the receipt. `CommandTool` serves
+`Invoke` as a Tool and projects the typed result for the model.
 
 `Invoke` decides and applies in one transaction. An interrupted command never
 took effect and leaves no row, so its caller can send it again. The decision runs

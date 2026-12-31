@@ -37,14 +37,6 @@ func NewFailurePlan[R any](end error, apply func(context.Context) error) (Comman
 	return CommandPlan[R]{reply: reply, apply: apply}, err
 }
 
-func (p CommandPlan[R]) validateOutput(method frame.Method) error {
-	value, err := pluginsdk.DecodeReply[framevalue.JSON](p.reply.JSON().Bytes())
-	if err != nil {
-		return err
-	}
-	return method.ValidateOutput(value)
-}
-
 // Invoke decides a command and applies it in one transaction with its receipt,
 // so a command that was interrupted or failed never took effect.
 func Invoke[R any](ctx context.Context, db framesqlite.Database, command frame.Invocation, classify pluginsdk.Classifier, prepare func(context.Context) (CommandPlan[R], error)) (R, error) {
@@ -162,13 +154,18 @@ func CommandImplementation[P, R any](db framesqlite.Database, method frame.Typed
 	if !db.Valid() || prepare == nil || definition.Kind() != frame.Command {
 		return frame.Implementation{}, errors.New("managed plugin: database, command method and command preparation are required")
 	}
-	return method.ImplementInvocation(func(ctx context.Context, command frame.Invocation, input P) (R, error) {
-		return Invoke(ctx, db, command, classify, func(ctx context.Context) (CommandPlan[R], error) {
+	wire, err := frame.BindTypedMethod[P, framevalue.JSON](definition)
+	if err != nil {
+		return frame.Implementation{}, err
+	}
+	return wire.ImplementInvocation(func(ctx context.Context, command frame.Invocation, input P) (framevalue.JSON, error) {
+		return Invoke(ctx, db, command, classify, func(ctx context.Context) (CommandPlan[framevalue.JSON], error) {
 			plan, err := prepare(ctx, input)
 			if err != nil {
-				return CommandPlan[R]{}, err
+				return CommandPlan[framevalue.JSON]{}, err
 			}
-			return plan, plan.validateOutput(definition)
+			reply, err := plan.reply.ForMethod(definition)
+			return CommandPlan[framevalue.JSON]{reply: reply, apply: plan.apply}, err
 		})
 	})
 }

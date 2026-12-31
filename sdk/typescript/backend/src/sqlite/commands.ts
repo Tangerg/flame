@@ -49,7 +49,7 @@ export class Commands implements ReceiptStore {
     const reply = this.#db.transaction((): CommandReply => {
       const earlier = this.#earlier(command);
       if (earlier) return earlier;
-      const reply = { value: apply() };
+      const reply = { value: command.captureResult(apply()) };
       this.#insert(command, reply);
       return reply;
     });
@@ -87,15 +87,14 @@ export class Commands implements ReceiptStore {
     let admitted = false;
     let reply: CommandReply;
     try {
-      reply = {
-        value: await run((record) => {
-          this.#db.transaction(() => {
-            this.#insert(command);
-            record?.();
-          });
-          admitted = true;
-        }),
-      };
+      const value = await run((record) => {
+        this.#db.transaction(() => {
+          this.#insert(command);
+          record?.();
+        });
+        admitted = true;
+      });
+      reply = { value: command.captureResult(value) };
     } catch (cause) {
       if (!admitted || !(cause instanceof Refusal)) throw cause;
       reply = failureReply(cause);

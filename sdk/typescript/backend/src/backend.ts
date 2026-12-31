@@ -112,6 +112,8 @@ export interface CallContext {
 
 export interface CommandEvidence extends ReceiptRequest {
   readonly input: string;
+  /** Captures the wire value a store can commit with this command. */
+  readonly captureResult: Method["admitOutput"];
 }
 
 export type ReceiptRequest = ReadonlyWire<MethodInputs["receipt"]>;
@@ -238,10 +240,14 @@ export function requirementSlot(
   return contribution + "/" + requirement;
 }
 
+// A Tool retains the value before its result function projects it for the model.
+const captureToolValue = compileSchema({});
+
 function callContext(
   frame: FrameCallContext<unknown>,
   method: string,
   input: unknown,
+  captureResult: Method["admitOutput"],
   execution?: Execution,
 ): CallContext {
   const { signal, commandID: id } = frame;
@@ -253,6 +259,7 @@ function callContext(
     method,
     input: canonical,
     inputDigest: digest,
+    captureResult,
   });
   return Object.freeze({ signal, invocation, command, execution });
 }
@@ -467,7 +474,7 @@ class BackendHandlers {
     this.#methods.set(name, {
       method,
       invoke: async (input, frame) => {
-        const context = callContext(frame, name, input);
+        const context = callContext(frame, name, input, method.admitOutput);
         const call = () => run(context, decode(input), frame);
         if (context.command) return this.#command(context, call);
         context.signal.throwIfAborted();
@@ -663,7 +670,13 @@ class BackendHandlers {
         cause instanceof Error ? cause.message : "invalid Tool arguments",
       );
     }
-    const context = callContext(frame, call.name, admitted, call.execution);
+    const context = callContext(
+      frame,
+      call.name,
+      admitted,
+      captureToolValue,
+      call.execution,
+    );
     if ("command" in tool) {
       return commandResult(tool, () =>
         this.#command(context, () => tool.command.execute(context, admitted)),
