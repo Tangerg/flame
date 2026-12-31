@@ -54,7 +54,7 @@ export function FileDropExample({ locale, variant, observe }: LabExampleProps) {
     icon: refused ? Alert : Upload,
     label: refused ? copy.dropLocked : copy.boxDropping,
   };
-  const target = useFileDrop({
+  const { ref, drop } = useFileDrop({
     ...cue,
     onFiles(files) {
       setPreview(false);
@@ -70,11 +70,7 @@ export function FileDropExample({ locale, variant, observe }: LabExampleProps) {
   return (
     <div {...stylex.props(foundationStyles.stack)}>
       <FormField label={copy.dropTarget} error={error}>
-        <FileDrop
-          ref={target.ref}
-          drop={preview ? cue : target.drop}
-          {...stylex.props(styles.target)}
-        >
+        <FileDrop ref={ref} drop={preview ? cue : drop} {...stylex.props(styles.target)}>
           <FileField
             locale={locale}
             value={value}

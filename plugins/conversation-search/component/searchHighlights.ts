@@ -1,10 +1,6 @@
 import type { TranscriptSearchInput } from "@flame/component-sdk";
 import { color, surface } from "@flame/ui/tokens.stylex";
 
-const HIGHLIGHTS_AVAILABLE =
-  typeof CSS !== "undefined" &&
-  "highlights" in CSS &&
-  typeof Highlight === "function";
 const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
 const diagramMarkers = new WeakSet<Node>();
 
@@ -159,7 +155,6 @@ export class SearchHighlights {
     this.#clearRanges();
     const active = ranges[activeIndex];
     if (active) this.#diagram = paintDiagramMatch(active, isDiagramText);
-    if (!HIGHLIGHTS_AVAILABLE) return;
     this.#styleCode(ranges);
 
     const inactive = ranges.filter((_, index) => index !== activeIndex);
@@ -177,7 +172,6 @@ export class SearchHighlights {
   #clearRanges(): void {
     this.#diagram?.remove();
     this.#diagram = null;
-    if (!HIGHLIGHTS_AVAILABLE) return;
     CSS.highlights.delete(this.#all);
     CSS.highlights.delete(this.#active);
   }

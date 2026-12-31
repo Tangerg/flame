@@ -45,7 +45,7 @@ const _paired: Paired<AppearancePreference, z.infer<typeof appearancePersistSche
 
 void _paired;
 
-export function createAppearanceStore(storage: () => Storage) {
+export function createAppearanceStore() {
   return createStore<AppearancePreference & AppearanceEdit>()(
     persist(
       (set, get) => ({
@@ -79,7 +79,7 @@ export function createAppearanceStore(storage: () => Storage) {
       }),
       {
         name: APPEARANCE_STORAGE_KEY,
-        storage: createJSONStorage(storage),
+        storage: createJSONStorage(() => localStorage),
         merge: rehydrateOrDefault(APPEARANCE_STORAGE_KEY, appearancePersistSchema),
       },
     ),

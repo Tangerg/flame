@@ -343,31 +343,27 @@ function useWriting(line: string, words: Words) {
   const still = useMotionDisabled();
   const wordsRef = useRef<HTMLSpanElement>(null);
   const replacedRef = useRef<HTMLSpanElement>(null);
-  const shown = useRef(words);
-  useLayoutEffect(() => {
-    shown.current = words;
-  });
+  const shown = useRef({ line, words });
+  // The words came in just now, on a line at work or in place of others.
   const [writing, setWriting] = useState<{
-    line: string;
-    // They came in just now, on a line at work or in place of others.
-    isWritten: boolean;
     replaced?: { line: string; words: Words };
-  }>({ line, isWritten: !!words.active });
-  if (writing.line !== line) {
-    setWriting({
-      line,
-      isWritten: true,
-      replaced: { line: writing.line, words: shown.current },
-    });
-  }
-  const { isWritten, replaced } = writing;
+  } | null>(words.active ? {} : null);
   useLayoutEffect(() => {
-    if (!isWritten || still) return;
+    const replaced = shown.current;
+    shown.current = { line, words };
+    if (replaced.line !== line) setWriting({ replaced });
+  });
+  useLayoutEffect(() => {
+    if (!writing || still) return;
     return write(wordsRef.current!, replacedRef.current, () =>
-      setWriting({ line, isWritten }),
+      setWriting(null),
     );
-  }, [line, isWritten, still]);
-  return { wordsRef, replacedRef, replaced: still ? undefined : replaced };
+  }, [writing, still]);
+  return {
+    wordsRef,
+    replacedRef,
+    replaced: still ? undefined : writing?.replaced,
+  };
 }
 
 // Lines that take over from one another keep the light moving evenly.

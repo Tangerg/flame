@@ -98,7 +98,7 @@ function activeTabOffset(element: HTMLElement) {
 }
 
 export function ViewTabStrip({
-  viewport,
+  viewport: viewportRef,
   tabs,
   selectedId,
   overflowMenu,
@@ -116,7 +116,7 @@ export function ViewTabStrip({
   const tabOrder = JSON.stringify(tabs.map(({ id }) => id));
 
   useLayoutEffect(() => {
-    const root = viewport.current;
+    const root = viewportRef.current;
     const strip = stripRef.current;
     if (!visible || !root || !strip || strip.hidden) return;
     if (root.ownerDocument.activeElement === root)
@@ -171,10 +171,10 @@ export function ViewTabStrip({
       root.removeEventListener("pointerdown", interrupt);
       root.removeEventListener("wheel", wheel);
     };
-  }, [viewport, tabOrder, visible]);
+  }, [viewportRef, tabOrder, visible]);
 
   useLayoutEffect(() => {
-    const root = viewport.current;
+    const root = viewportRef.current;
     if (!root || !selectedId) return;
     const from = root.scrollLeft;
     const to = activeTabOffset(root);
@@ -196,7 +196,7 @@ export function ViewTabStrip({
     };
     follow();
     return () => cancelAnimationFrame(scrollFrame.current);
-  }, [viewport, selectedId]);
+  }, [viewportRef, selectedId]);
 
   return (
     <div
@@ -207,7 +207,7 @@ export function ViewTabStrip({
     >
       {/* Keep focus here while navigation chooses the successor of a closed tab. */}
       <div
-        ref={viewport}
+        ref={viewportRef}
         tabIndex={-1}
         data-slot="view-tab-viewport"
         {...stylex.props(styles.viewport)}

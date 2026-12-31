@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { createRoot, hydrateRoot } from "react-dom/client";
+import { createRoot } from "react-dom/client";
 import { Fragment, jsx, jsxs } from "react/jsx-runtime";
 import { jsxDEV } from "react/jsx-dev-runtime";
 import {
@@ -12,7 +12,7 @@ import {
 import { validateWire } from "@flame/runtime-client/validation";
 import { isJSONNumber, parseJSON, stringifyJSON } from "@frame/sdk/json";
 
-export { createPortal, createRoot, hydrateRoot, jsx, jsxDEV, jsxs, useEffect, useState };
+export { createPortal, createRoot, jsx, jsxDEV, jsxs, useEffect, useState };
 export const sharedFragment = React.Fragment === Fragment;
 
 export function inspect(unknown, failure, value) {

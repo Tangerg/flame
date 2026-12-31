@@ -187,7 +187,7 @@ promise settles.
 | Pick files or insert at an editor selection          | `InsertMenu` with `InsertMenu.Item`                                                                   |
 | Move between nearby commands with the arrow keys     | `ToolStrip` with `Action`, `Toggle` and `Link`                                                        | Names, icons and pressed states                                                         |
 | Choose a mode and confirm a change                   | `ModeMenu` with a `ToolButton` trigger                                                                | Applicable mode, choices, how to apply and what to announce                             |
-| Resize two adjacent work areas                       | `PaneSplit`                                                                                           | Two named panes, minimum widths, a resize label and optional layout storage             |
+| Resize two adjacent work areas                       | `PaneSplit`                                                                                           | The area at the side with its limits, what the main one keeps and a resize label        |
 | Keep a page that another one covers                  | `Retained`                                                                                            | Which page is shown and how the next one arrives                                        |
 | Bring navigation in over a narrow window             | `Drawer`                                                                                              | Whether it is open, its label, the button that opens it and the one that closes it      |
 | Work in two open views at once                       | `SplitView`                                                                                           | Ordered items, the active and companion values, controls and a pane per item            |
@@ -868,15 +868,17 @@ tab can come back into sight. Keep the full name in `title` and use
 `display` to distinguish similar names on two lines. Use `finalFocus`
 to return to a draft or focus the selected tab.
 
-Use `PaneSplit` for two adjacent work areas with a shared resize handle.
-Give each `PaneSplit.Pane` a stable id. Numeric sizes are pixels, percentages
-use strings. A collapsed pane is `Retained`. Omit a pane when its
-content moves elsewhere, or set `resizeLabel` to null while covered.
-Read the saved proportions once with `defaultLayout` and store the values
-of `onLayoutCommit`. A pane slides open and shut while its content keeps the
-width it has when open. Set `slide` to `drawer` for a pane that a drawer moves
-along with, and to `none` for one that takes its place at once. Where the panes
-stand apart, set `room.paneGrip` around the split to center its bar in the gap.
+Use `PaneSplit` for a work area with another one at its side. The main area is
+its `children`. The `side` stands at the start or end `edge` and has a width of
+its own in pixels, so it stays as it is when the window changes and gives way
+once the main area is down to `minMainWidth`. Store the width that
+`onWidthCommit` reports. A double click on the handle reports null, which
+stands for `defaultWidth`. `shows` names what can be seen, and the rest is
+`Retained`. Both areas take their new places in one step, so a long text wraps
+once. Set `slide` to `drawer` for a side that stays where it is while the main
+area moves over it. Omit the `side` when its content moves elsewhere, and set
+`resizeLabel` to null while something covers the split. Where the areas stand
+apart, set `room.paneGrip` around the split to center its bar in the gap.
 
 Put what a reader comes back to, such as the page under a settings window, in
 `Retained`. While it is not `shown` it takes no focus and costs next to nothing,
@@ -1105,9 +1107,10 @@ at the start after a successful turn, pass `start={{ page, first }}` with
 the displayed page index and a ref to the first row or search field.
 Focus only moves when it is still on the pager.
 
-For a local search use `resultPage({ items, page, size, locale, first, onPageChange })`.
+For a local search use `resultPage({ items, page, size, locale, onPageChange })`.
 Reset the zero-based page on a new query. Render its `items` and spread
-`controls` on `ResultPager` for a compact range and arrows. A function in
+`controls` on `ResultPager` for a compact range and arrows, with the `page` it
+returns in `start`. A function in
 `items` receives the number of matches needed through the next result.
 The pager needs no total and disappears on a single page.
 
@@ -1134,6 +1137,11 @@ to show the clock at the end of the title line. The day and clock both come
 from `at`. Set `precision="second"` for events close together. Elsewhere
 `formatMoment` includes the date unless that is today. Write how long it took
 with `formatDuration`.
+
+A window stays open for days. `RecordTime` and `DaySections` keep up with the
+clock by themselves. `formatMoment`, `formatDay` and `formatRelative` take
+`now`: pass `useNow("day")`, or `useNow("minute")` for `formatRelative`, so the
+text around them is written again when it stops being true.
 
 For a record that opens in place, use `RecordDisclosure`. It takes the
 same title, description, time, status and icon as `RecordEntry`, and what it
@@ -1735,13 +1743,13 @@ layout leaves out unused link definitions, and comments where `html` is set, so
 show the source where somebody has to approve all of a text.
 
 Use `FigureFrame` for a drawing within a text. Give it the natural `width` of
-the drawing. A wide one reaches past the text as far as its place gives it
-`room.figure`, then shrinks a little, then scrolls. Its `actions` come in over
-the corner on approach.
+the drawing. A wide one reaches past the text up to `room.wideMargin` from the
+edge of its list, then shrinks a little, then scrolls. Its `actions` come in
+over the corner on approach.
 
 Use `TableReader` for an authored table that can open at a larger scale.
 Supply native table sections once, with `ProseCell` and `ProseHeaderCell`.
-The table fills the reading width. Where its place gives it `room.table`, a wide
+The table fills the reading width. Where its place sets `room.wideMargin`, a wide
 one reaches past the text. The actions share the last heading when there is room
 on either side of its label. For a series with row labels, give the first column
 a heading so the reader can reserve its width. A wide table can show whole columns
@@ -1750,9 +1758,10 @@ with uneven columns, links or controls scroll freely. The reader measures
 the visible body rows and carries the first visible row and trailing column
 into the preview.
 Pass the original text to `copy.material`. A custom `copy.write` receives that
-text and the rendered table HTML. Wrap the preview with `renderPreview` when
-a link can move to another view. Pass its `origin` along and call `onOpen`
-when that view takes focus. Use `Table` for sorting and row controls.
+text and the rendered table HTML. Give a `Preview` component to go around the
+table in the dialog when a link can move to another view. Pass the `origin` of
+its `navigation` along and call `onOpen` when that view takes focus. Use
+`Table` for sorting and row controls.
 
 Use `EditBar` beside an editor or in a record’s footer. Keep it mounted
 and pass the current draft version as `target` (a stable identifier or an
@@ -1959,6 +1968,10 @@ like a button is a `Button`. If a task needs a behavior that no basic
 component has yet, add that component first. Keep a helper at the lowest
 level that uses it.
 
+Components run in a browser window and nowhere else, so they never ask whether
+there is one. A module does nothing while it loads: what listens to the page
+starts in an effect.
+
 A component keeps its `data-slot` names and the variables behind its styles to
 itself, and a level knows only the marks of its own and of those below. Give
 others what they need under a name of its own:
@@ -1986,11 +1999,25 @@ window that shows a long conversation, the rest is what makes a pointer lag.
 - A small control keeps the state to itself and hands it to its parts in a
   variable. What comes in on approach has
   [`actionVisibility`](src/action-visibility.ts).
-- What depends on the width of a container is asked on one element, such as a
-  table for its rows, and handed on in a variable.
+- No size container stands around anything long. Whenever one changes its width,
+  WebKit styles all of its content again, which made up most of each frame in
+  which a pane moved. Write what follows the width as a length, such as
+  `clamp(16px, 100% - 616px, 24px)`, ask the window for heights, and tell a
+  single element what it has to know with `onResize`.
 - A `:has()` stands after a name, as in `[data-list]:has(hr)`. Alone, it makes
   the whole page wait for what it looks for. To the left of a `+` a tag does not
   count as a name, so give that element an attribute.
+- A `*` to the right of a `+` names its place, as in
+  `:where([data-prose] > *):where([data-title] + *)`. Alone, it has the whole
+  page styled again whenever an element comes or goes.
+
+Read the layout after a change of size with `onResize`. It lets every part of
+the page read before the first one writes, so all of them share one layout. A
+part with an observer of its own has the browser lay out a long text once more.
+
+Name both sides in `transition-property`, as in
+`margin-inline-start, margin-inline-end`. WebKit skips `margin-inline` and the
+like, and what should move jumps.
 
 A custom property written by its name belongs to the files of one folder that
 start with the same word, such as `reading-*`. What more of them share is

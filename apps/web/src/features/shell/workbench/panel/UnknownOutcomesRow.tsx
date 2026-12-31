@@ -170,13 +170,11 @@ function Acknowledge({
     const page = button.ownerDocument;
     const focus = page.activeElement;
     setPending(true);
-    try {
-      const accepted = await acknowledge({ sessionId, historyId, effectIds });
-      if (!accepted || agent.getActiveSessionId() !== sessionId) return;
-      if (page.activeElement === focus) composer.focus();
-    } finally {
-      setPending(false);
-    }
+    const accepted = await acknowledge({ sessionId, historyId, effectIds }).finally(() =>
+      setPending(false),
+    );
+    if (!accepted || agent.getActiveSessionId() !== sessionId) return;
+    if (page.activeElement === focus) composer.focus();
   };
 
   return (

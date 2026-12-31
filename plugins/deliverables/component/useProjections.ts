@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useState } from "react";
 import { useContextState, type WorkbenchContext } from "@flame/component-sdk";
 import { stringifyJSON } from "@frame/sdk/json";
 import type { MethodInputs, MethodOutputs } from "./methods.generated";
@@ -29,10 +29,7 @@ export function useProjections(
   operations: DeliverableOperations,
   signal: AbortSignal,
 ) {
-  const requests = useMemo(
-    () => new Map<ViewMethod, AbortController>(),
-    [context],
-  );
+  const [requests] = useState(() => new Map<ViewMethod, AbortController>());
   const [projections, setProjections] = useContextState<Projections>(context);
 
   const query = useCallback(

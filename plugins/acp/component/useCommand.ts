@@ -1,14 +1,8 @@
-import {
-  useEffect,
-  useEffectEvent,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import {
   mutationSettlementIsUnknown,
   useContextState,
+  useOriginalCommand,
   type WorkbenchContext,
 } from "@flame/component-sdk";
 import type {
@@ -35,10 +29,7 @@ export function useCommand<M extends CommandMethod>(
 ) {
   type Output = MethodOutputs[M];
   const author = useMemo(() => operations.authoring(work), [operations, work]);
-  useSyncExternalStore(author.subscribeCommands, author.commandsVersion);
-  const original = context.signal.aborted
-    ? undefined
-    : author.originalCommand();
+  const original = useOriginalCommand(context, author);
   const lost = original?.state === "recoverable" ? original : undefined;
   const [error, setError] = useContextState<unknown>(context);
   const [checking, setChecking] = useState(false);

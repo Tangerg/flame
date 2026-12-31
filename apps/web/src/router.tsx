@@ -68,11 +68,7 @@ export function createAppNavigation() {
 
   const historyNavigator: Navigator = {
     get: readLocation,
-    use: (select) =>
-      useSyncExternalStore(
-        (onChange) => history.subscribe(onChange),
-        () => select(readLocation()),
-      ),
+    useLocation: (select) => useSyncExternalStore(history.subscribe, () => select(readLocation())),
     subscribe(listener) {
       let previous = readLocation();
       return history.subscribe(() => {

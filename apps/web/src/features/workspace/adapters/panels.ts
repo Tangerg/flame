@@ -29,13 +29,13 @@ export function createPanels(useShellLayoutStore: ShellLayoutStore) {
         setOpen: compact ? setCompactSidebarOpen : useShellLayoutStore.getState().setSidebarOpen,
       };
     },
-    useSidebarLayout: () => ({
-      layout: useShellLayoutStore((state) => state.sidebarLayout),
-      save: useShellLayoutStore((state) => state.saveSidebarLayout),
+    useSidebarWidth: () => ({
+      width: useShellLayoutStore((state) => state.sidebarWidth),
+      save: useShellLayoutStore((state) => state.saveSidebarWidth),
     }),
-    useDockLayout: () => ({
-      layout: useShellLayoutStore((state) => state.dockLayout),
-      save: useShellLayoutStore((state) => state.saveDockLayout),
+    useDockWidth: () => ({
+      width: useShellLayoutStore((state) => state.dockWidth),
+      save: useShellLayoutStore((state) => state.saveDockWidth),
     }),
     toggleSidebar: () => {
       if (compactSidebarMatches()) {

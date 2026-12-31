@@ -115,11 +115,10 @@ function Sessions({
     page: requested,
     size: PAGE_SIZE,
     locale,
-    first: input,
     onPageChange: (page) => onSearch({ query, page }),
   });
   const status = <SnapshotStatus snapshot={read} failed={t("failed")} t={t} />;
-  const open = async (id: string, title: string) => {
+  const open = (id: string, title: string) => {
     const refuse = (reason: string, missing?: string) => {
       if (!signal.aborted) {
         onSearch(
@@ -128,13 +127,12 @@ function Sessions({
         );
       }
     };
-    try {
-      if ((await openSession?.(id)) === "missing") {
-        refuse(t("common.sessionMissing"), id);
-      }
-    } catch (error) {
-      refuse(failureText(error, t));
-    }
+    void openSession?.(id).then(
+      (outcome) => {
+        if (outcome === "missing") refuse(t("common.sessionMissing"), id);
+      },
+      (error: unknown) => refuse(failureText(error, t)),
+    );
   };
 
   return (
@@ -171,7 +169,7 @@ function Sessions({
       options={() =>
         items.map(({ id, title, path, time, workspace, repeatedTitle }) => ({
           id,
-          onSelect: () => void open(id, title),
+          onSelect: () => open(id, title),
           children: (
             <SessionResult
               title={title}
@@ -189,6 +187,7 @@ function Sessions({
           <ResultPager
             label={t("label")}
             labels={pageLabels(t)}
+            start={{ page, first: input }}
             {...controls}
           />
         )

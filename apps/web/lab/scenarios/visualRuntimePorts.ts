@@ -16,6 +16,7 @@ export const visualRuntimeStream = (visual: VisualClient) =>
         () => ({
           endpoint: "https://visual.flame.test",
         }),
+        visual.endpointChanged,
       );
       visual.bindEndpoint(configuration);
       return { scope: visual.scope, stream: visual.stream };

@@ -34,7 +34,7 @@ try {
     import { inspect } from "./component.js";
     import { MutationLookupError, OperationFailure } from "@flame/runtime-client";
     import { ExactNumber } from "@frame/sdk/json";
-    export { createPortal, createRoot, hydrateRoot, jsx, jsxDEV, jsxs, sharedFragment, useEffect, useState } from "./component.js";
+    export { createPortal, createRoot, jsx, jsxDEV, jsxs, sharedFragment, useEffect, useState } from "./component.js";
     export function inspectHostValues() {
       const { decoded, ...result } = inspect(
         new MutationLookupError(new Error("reply unavailable")),
@@ -66,7 +66,6 @@ try {
   assert.deepEqual(Object.keys(consumer).sort(), [
     "createPortal",
     "createRoot",
-    "hydrateRoot",
     "inspectHostValues",
     "jsx",
     "jsxDEV",

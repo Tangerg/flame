@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useComposer } from "@/features/composer/public/composer";
 import { useWorkspaceFolders } from "@/features/workspace/public/queries";
-import { useActiveWorkspaceViewId, useWorkspaceDock } from "@/features/workspace/public/navigation";
+import { useWorkspace } from "@/features/workspace/public/workspace";
 import { useProjects } from "@/features/projects/public/projects";
 import {
   resolvedWorkspaceId,
@@ -17,7 +17,12 @@ import { buildWorkIndex } from "./buildWorkIndex";
 import { useSessionReviews } from "./sessionReviews";
 
 export function useWorkIndex(): WorkIndex {
-  const folders = useWorkspaceFolders();
+  const {
+    data: folders,
+    isError: isFoldersError,
+    error: foldersError,
+    refetch: refetchFolders,
+  } = useWorkspaceFolders();
   const projects = useProjects();
   const sessions = useAgentSessions();
   const readOutcomes = useRunOutcomeReads();
@@ -25,9 +30,7 @@ export function useWorkIndex(): WorkIndex {
   const hiddenSessions = useHiddenSessions();
   const activeSessionId = useActiveSessionId();
   const workspace = useActiveSessionWorkspace();
-  const dock = useWorkspaceDock();
-  // A Session's own Dock can fill the workspace without leaving the Session.
-  const inSession = useActiveWorkspaceViewId() === null || dock.filling;
+  const isSessionShown = useWorkspace().navigation.useSessionShown();
   const reviews = useSessionReviews();
   const unsent = useComposer().useSessionsWithInput();
 
@@ -39,7 +42,7 @@ export function useWorkIndex(): WorkIndex {
     // Only their Sessions tell what a folder or a Project holds.
     const settled = !sessions.isPending;
     return buildWorkIndex({
-      folders: settled ? folders.data : undefined,
+      folders: settled ? folders : undefined,
       projects: settled ? projects.data : undefined,
       sessions: sessions.data,
       keptSessions: new Set([activeSessionId, ...unsent]),
@@ -49,7 +52,7 @@ export function useWorkIndex(): WorkIndex {
       pendingReviews,
     });
   }, [
-    folders.data,
+    folders,
     projects.data,
     sessions.data,
     sessions.isPending,
@@ -60,14 +63,27 @@ export function useWorkIndex(): WorkIndex {
     childFailureReads,
     reviews,
   ]);
-  const { groups } = content;
 
-  return {
-    ...content,
-    activeSessionId: inSession ? activeSessionId : "",
-    activeWorkspaceId: inSession && activeSessionId ? resolvedWorkspaceId(workspace) : undefined,
-    isLoading: groups === undefined && !folders.isError,
-    error: folders.isError && groups === undefined ? folders.error : undefined,
-    retry: () => void folders.refetch(),
-  };
+  const shownSessionId = isSessionShown ? activeSessionId : "";
+  const activeWorkspaceId = shownSessionId ? resolvedWorkspaceId(workspace) : undefined;
+  const isUnread = content.groups === undefined;
+  return useMemo(
+    () => ({
+      ...content,
+      activeSessionId: shownSessionId,
+      activeWorkspaceId,
+      isLoading: isUnread && !isFoldersError,
+      error: isUnread && isFoldersError ? foldersError : undefined,
+      retry: () => void refetchFolders(),
+    }),
+    [
+      content,
+      shownSessionId,
+      activeWorkspaceId,
+      isUnread,
+      isFoldersError,
+      foldersError,
+      refetchFolders,
+    ],
+  );
 }

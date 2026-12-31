@@ -49,6 +49,7 @@ export function bindRuntimeEndpointConfiguration(
   ctx: EndpointBindings,
   replaceConnection: ReplaceRuntimeEndpoint,
   bootstrap: () => RuntimeEndpointTarget,
+  onChange: () => void,
 ) {
   let preferences: ConnectionPreferences | null = readPreferences(ctx.storage.get(STORAGE_KEY));
   ctx.lifetime.defer(() => {
@@ -88,12 +89,14 @@ export function bindRuntimeEndpointConfiguration(
         trusted: next.trusted ?? null,
       });
     }
-    if (replacesConnection) {
-      replaceConnection(() => {
-        preferences = next;
-      });
-    } else {
+    const apply = () => {
       preferences = next;
+      onChange();
+    };
+    if (replacesConnection) {
+      replaceConnection(apply);
+    } else {
+      apply();
     }
     return replacesConnection;
   }

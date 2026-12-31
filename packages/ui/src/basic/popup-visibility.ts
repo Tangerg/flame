@@ -11,6 +11,16 @@ interface PopupConnection {
   phase: "active" | "retiring" | "retired";
 }
 
+/** Ends a connection, also when the owner of the popup fails to close it. */
+function retire(connection: PopupConnection, close: () => void) {
+  connection.phase = "retiring";
+  try {
+    close();
+  } finally {
+    connection.phase = "retired";
+  }
+}
+
 export function useHiddenRootRetirement<
   Actions extends { close: () => void },
   Details extends { isCanceled: boolean; cancel: () => void },
@@ -28,23 +38,20 @@ export function useHiddenRootRetirement<
   useLayoutEffect(() => {
     if (open !== undefined) openIntent.current = { open };
   }, [open]);
-  const retire = useEffectEvent((scope: PopupConnection) => {
-    scope.phase = "retiring";
-    try {
+  const disconnect = useEffectEvent((scope: PopupConnection) =>
+    retire(scope, () => {
       if (openIntent.current.open) actions.current?.close();
-    } finally {
-      scope.phase = "retired";
-    }
-  });
+    }),
+  );
   useLayoutEffect(() => {
     if (!visible) return;
     const scope: PopupConnection = { phase: "active" };
     connection.current = scope;
-    return () => retire(scope);
+    return () => disconnect(scope);
   }, [visible]);
   // Controlled props can introduce another open intent while the owner remains hidden.
   const retireHidden = useEffectEvent(() => {
-    if (!visible) retire(connection.current);
+    if (!visible) disconnect(connection.current);
   });
   useLayoutEffect(() => retireHidden(), [open, actions]);
   return {

@@ -113,10 +113,11 @@ export function UpdateFeed({
   onRead,
   onClear,
 }: UpdateFeedProps) {
-  const place = usePopoverExit();
+  const { opener, content, actionsRef, initialFocus, finalFocus, leave } =
+    usePopoverExit();
   const Heading = useHeadingTag();
   const exit = useFocusExit(() =>
-    place.content.current?.focus({ preventScroll: true }),
+    content.current?.focus({ preventScroll: true }),
   );
   const shown = groups.filter((group) => group.entries.length > 0);
   let unread = 0;
@@ -128,15 +129,15 @@ export function UpdateFeed({
     }
   }
   function open(action: FeedAction) {
-    const origin = place.opener.current;
+    const origin = opener.current;
     if (!origin) return;
-    place.leave();
+    leave();
     action.onOpen(origin);
   }
   return (
-    <Popover actionsRef={place.actionsRef}>
+    <Popover actionsRef={actionsRef}>
       <Tooltip.Button
-        ref={place.opener}
+        ref={opener}
         aria-label={labels.trigger(unread)}
         variant="ghost"
         isIconOnly
@@ -146,10 +147,10 @@ export function UpdateFeed({
         {unread > 0 && <Badge>{unread > 9 ? "9+" : unread}</Badge>}
       </Tooltip.Button>
       <Popover.Content
-        ref={place.content}
+        ref={content}
         placement="top start"
-        initialFocus={place.initialFocus}
-        finalFocus={place.finalFocus}
+        initialFocus={initialFocus}
+        finalFocus={finalFocus}
         aria-label={labels.title}
         className={stylex.props(styles.panel).className}
       >
@@ -177,7 +178,7 @@ export function UpdateFeed({
               size="sm"
               isIconOnly
               onClick={() => {
-                place.content.current?.focus({ preventScroll: true });
+                content.current?.focus({ preventScroll: true });
                 onClear();
               }}
             >

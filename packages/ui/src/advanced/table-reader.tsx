@@ -6,6 +6,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type ComponentType,
   type ReactNode,
   type RefObject,
 } from "react";
@@ -17,6 +18,7 @@ import { LightboxDialog } from "./lightbox-dialog";
 import { lightbox } from "./lightbox-dialog.stylex";
 import { Prose } from "../basic/prose";
 import { ProseTable } from "../basic/prose-table";
+import { reading } from "./reading.stylex";
 import { ScrollFrame } from "../basic/scroll-frame";
 import { hasScrollRange, useScrollReach } from "../scroll-reach";
 import {
@@ -50,7 +52,8 @@ const styles = stylex.create({
     rowGap: "var(--table-gap)",
     width: {
       default: "calc(100% + 2 * var(--table-bleed, 0px))",
-      ":is([data-wide])": `max(100% + 2 * var(--table-bleed, 0px), ${room.table})`,
+      // It keeps its start in line with the text and grows at its end.
+      ":is([data-wide])": `max(100% + 2 * var(--table-bleed, 0px), (100% + ${reading.width}) / 2 - ${room.wideMargin})`,
     },
     minWidth: 0,
     minHeight: "var(--table-min-height, 0px)",
@@ -235,6 +238,9 @@ function TablePreview({
   );
 }
 
+const isSameRange = (from: RowRange | null, to: RowRange | null) =>
+  from?.count === to?.count && from?.range === to?.range;
+
 export interface TableReaderProps {
   children: ReactNode;
   labels: {
@@ -254,20 +260,23 @@ export interface TableReaderProps {
       htmlText?: string;
     }) => Promise<boolean>;
   };
-  renderPreview?: (
-    table: ReactNode,
-    navigation: {
-      origin: RefObject<HTMLButtonElement | null>;
-      onOpen(): void;
-    },
-  ) => ReactNode;
+  /** Goes around the table in the dialog, for links that leave it. */
+  Preview?: ComponentType<TableReaderPreviewProps>;
+}
+
+export interface TableReaderPreviewProps {
+  children: ReactNode;
+  navigation: {
+    origin: RefObject<HTMLButtonElement | null>;
+    onOpen(): void;
+  };
 }
 
 export function TableReader({
   children,
   labels,
   copy,
-  renderPreview,
+  Preview,
 }: TableReaderProps) {
   const visible = useContentVisible();
   const tableRef = useRef<HTMLTableElement>(null);
@@ -281,24 +290,23 @@ export function TableReader({
   const [shown, setShown] = useState<RowRange | null>(null);
   const track = useCallback(
     (node: HTMLElement) => {
-      const room = trackTableRoom(node);
-      const reading = trackTableScroll(
+      const width = trackTableRoom(node);
+      const rows = trackTableScroll(
         node,
         (next) => {
-          setShown((prev) =>
-            prev?.count === next?.count && prev?.range === next?.range
-              ? prev
-              : next,
-          );
+          setShown((prev) => (isSameRange(prev, next) ? prev : next));
         },
         direction === "rtl" ? -1 : 1,
       );
       return {
         measure() {
-          room.measure();
-          reading.measure();
+          width.measure();
+          rows.measure();
         },
-        disconnect: reading.disconnect,
+        disconnect() {
+          width.disconnect();
+          rows.disconnect();
+        },
       };
     },
     [direction],
@@ -469,15 +477,21 @@ export function TableReader({
             </Button>
           }
         >
-          {renderPreview
-            ? renderPreview(previewContent, {
+          {Preview ? (
+            <Preview
+              navigation={{
                 origin: expandRef,
                 onOpen: () => {
                   pendingPreview.current = null;
                   setPreview("navigated");
                 },
-              })
-            : previewContent}
+              }}
+            >
+              {previewContent}
+            </Preview>
+          ) : (
+            previewContent
+          )}
         </LightboxDialog>
         <CopyButton
           material={copy.material}

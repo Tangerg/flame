@@ -1,10 +1,11 @@
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useMemo, useState } from "react";
 import {
   bindOperations,
   contributionTopic,
   failureText,
   mutationSettlementIsUnknown,
   OperationFailure,
+  useCommands,
   useContextState,
   useRuntimeSnapshot,
   type Translate,
@@ -50,13 +51,10 @@ export function useReportArchive(context: BoundContext, t: Translate) {
   }>(context);
   const [said, setSaid] = useContextState<string>(context);
   const [checking, setChecking] = useState(false);
-  useSyncExternalStore(
-    operations.subscribeCommands,
-    operations.commandsVersion,
-  );
-  const [command] = context.signal.aborted
-    ? []
-    : operations.commands(METHODS.capture, METHODS.delete);
+  const [command] = useCommands(context, operations, [
+    METHODS.capture,
+    METHODS.delete,
+  ]);
   const unconfirmed = command?.state === "recoverable" ? command : undefined;
   const unanswered = unconfirmed !== undefined || checking;
 

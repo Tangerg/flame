@@ -46,25 +46,25 @@ export function focusReader(reader: HTMLElement | null): void {
 }
 
 /** The view creates its own scroller, which becomes the region that takes the keyboard. */
-export function useReaderRegion(reader: RefObject<HTMLElement | null>, label: string): void {
+export function useReaderRegion(readerRef: RefObject<HTMLElement | null>, label: string): void {
   useLayoutEffect(() => {
-    const node = reader.current;
+    const node = readerRef.current;
     if (!node) return;
     node.tabIndex = 0;
     node.setAttribute("role", "region");
     node.setAttribute("aria-label", label);
-  }, [reader, label]);
+  }, [readerRef, label]);
 }
 
 /** Lets a page take the keys as it appears. */
 export function useReaderArrival(
-  reader: RefObject<HTMLElement | null>,
+  readerRef: RefObject<HTMLElement | null>,
   takesFocus: ((page: HTMLElement) => boolean) | undefined,
 ): void {
   const arrive = useEffectEvent((page: HTMLElement) => {
     if (takesFocus?.(page)) focusReader(page);
   });
   useLayoutEffect(() => {
-    if (reader.current) arrive(reader.current);
-  }, [reader]);
+    if (readerRef.current) arrive(readerRef.current);
+  }, [readerRef]);
 }

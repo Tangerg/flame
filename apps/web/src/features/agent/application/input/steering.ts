@@ -68,7 +68,7 @@ export function steerRunningTurn(
         if (owner.isCurrent()) {
           agentAccess.notifications.notify(
             "error",
-            rpcErrorText(error) ?? t("session.error.steer"),
+            rpcErrorText(t, error) ?? t("session.error.steer"),
             { source: "session" },
           );
         }
@@ -212,7 +212,7 @@ function observeSteer(
             if (owner.isCurrent()) {
               agentAccess.notifications.notify(
                 "error",
-                rpcErrorText(error) ?? t("session.error.steer"),
+                rpcErrorText(t, error) ?? t("session.error.steer"),
                 { source: "session" },
               );
             }

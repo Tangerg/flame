@@ -1,4 +1,4 @@
-import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
+import { beforeEach, expect, it, onTestFinished } from "vitest";
 import { startKernel, stopKernel } from "@/extensions/bootstrap";
 import { createWorkspace } from "@/features/workspace/adapters/workspace";
 import { createBrowserHost } from "@/platform/browserHost";
@@ -7,11 +7,7 @@ import { fileView } from "@/features/workspace/views";
 import { createMemoryNavigator } from "@/test/memoryNavigator";
 
 beforeEach(async () => {
-  vi.stubGlobal("localStorage", sessionStorage);
-  onTestFinished(() => {
-    sessionStorage.clear();
-    vi.unstubAllGlobals();
-  });
+  onTestFinished(() => localStorage.clear());
   const host = await startKernel([fileView]);
   onTestFinished(() => stopKernel(host));
 });

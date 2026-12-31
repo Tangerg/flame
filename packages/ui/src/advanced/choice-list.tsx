@@ -475,7 +475,7 @@ export function RevisionChoice({
 }) {
   const sides = { mine, theirs };
   const values = ["mine", "theirs"] as const;
-  const locale = globalThis.document?.documentElement.lang || undefined;
+  const locale = document.documentElement.lang || undefined;
   const parts = useMemo(
     () => wordDiff(theirs.text, mine.text, locale),
     [theirs.text, mine.text, locale],

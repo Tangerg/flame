@@ -100,9 +100,10 @@ export interface WorkspaceFileFocusSnapshot {
   readonly revision: bigint;
 }
 
-export interface WorkspacePanelLayout {
-  layout: Readonly<Record<string, number>> | null;
-  save(layout: Record<string, number>): void;
+/** The width of a panel in pixels, or null for the one it comes with. */
+export interface WorkspacePanelWidth {
+  width: number | null;
+  save(width: number | null): void;
 }
 
 export interface WorkspaceDrawer {
@@ -123,12 +124,16 @@ export interface WorkspaceDockSnapshot {
 
 export interface WorkspaceNavigationPort {
   useActiveViewId(): string | null;
+  /** Whether the window shows the Session rather than a view of its own. */
+  useSessionShown(): boolean;
   useDock(): WorkspaceDockSnapshot;
   useInspection(): WorkspaceInspection | null;
   useMaterialLinkSource(): string | null;
   returnFromInspection(inspection: WorkspaceInspection): boolean;
   useFileFocus(): WorkspaceFileFocusSnapshot;
   useSubagentRunId(): string | null;
+  /** The subagent whose page shows right now. The panel remembers its page while it is out of sight. */
+  useShownSubagentRunId(): string | null;
   openSubagentRun(runId: string | null, origin?: HTMLElement): void;
   useFileViewer(viewId: string, folderVisitId?: string): WorkspaceFileViewer | null;
   useViewMemory(folderVisitId?: string): WorkspaceViewMemory;
@@ -155,8 +160,8 @@ export interface WorkspaceNavigationPort {
   useExpandedToolIds(): Set<string>;
   useSetToolExpanded(): (id: string, expanded: boolean) => void;
   useSidebarDrawer(): WorkspaceDrawer;
-  useSidebarLayout(): WorkspacePanelLayout;
-  useDockLayout(): WorkspacePanelLayout;
+  useSidebarWidth(): WorkspacePanelWidth;
+  useDockWidth(): WorkspacePanelWidth;
   toggleSidebar(): void;
   closeCompactSidebar(): void;
   selectChat(presentation?: WorkspaceChatPresentation): void;

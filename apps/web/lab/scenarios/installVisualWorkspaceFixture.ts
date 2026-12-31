@@ -146,8 +146,7 @@ import { installVisualAgentFixture } from "./installVisualAgentFixture";
 import { VISUAL_PROJECTS } from "./scheduleSnapshot";
 import { loadPluginsForTest } from "@/test/kernel";
 import {
-  VISUAL_DOCK_WIDTH_RATIO,
-  VISUAL_REVIEW_DOCK_WIDTH_RATIO,
+  NARROW_DOCK_PX,
   type VisualWorkspaceState,
   type VisualSettingsPane,
   VISUAL_DIRECTORY_PATH,
@@ -919,13 +918,6 @@ function visualFileViewer(state: VisualWorkspaceState) {
   return { path: ACTIVE_DIFF_FILE, line: 6 };
 }
 
-// The review scenario gives the dock its wider share; the launcher keeps the default layout.
-function visualDockLayout(state: VisualWorkspaceState) {
-  if (state === "dock-launcher") return null;
-  const dock = state === "dock-review" ? VISUAL_REVIEW_DOCK_WIDTH_RATIO : VISUAL_DOCK_WIDTH_RATIO;
-  return { dock: dock * 100, conversation: (1 - dock) * 100 };
-}
-
 export async function installVisualWorkspaceFixture(
   visual: VisualClient,
   runtimeClient: () => FlameClient,
@@ -1002,8 +994,8 @@ export async function installVisualWorkspaceFixture(
   });
   visual.workspace.layout.setState({
     sidebarCollapsed: !sidebarOpen,
-    sidebarLayout: null,
-    dockLayout: visualDockLayout(state),
+    sidebarWidth: null,
+    dockWidth: state === "dock-review" ? NARROW_DOCK_PX : null,
   });
 
   await loadVisualPlugins([
@@ -1020,14 +1012,4 @@ export async function installVisualWorkspaceFixture(
     createWorkspaceEventsPlugin(visual.agent.access, visual.runtime.capabilities, runtimeClient),
     visualFileRenderers(runtimeClient),
   ]);
-
-  const root = document.documentElement;
-  root.dataset.visualDockWidthCommits = "0";
-
-  visual.workspace.layout.subscribe((next, previous) => {
-    if (next.dockLayout === previous.dockLayout) return;
-    root.dataset.visualDockWidthCommits = String(
-      Number(root.dataset.visualDockWidthCommits ?? "0") + 1,
-    );
-  });
 }

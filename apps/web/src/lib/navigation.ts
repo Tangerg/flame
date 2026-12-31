@@ -25,7 +25,7 @@ export type LocationPatch = Partial<AppLocation>;
 
 export interface Navigator {
   get(): AppLocation;
-  use<T>(select: (location: AppLocation) => T): T;
+  useLocation<T>(select: (location: AppLocation) => T): T;
   subscribe(listener: (location: AppLocation, previous: AppLocation) => void): () => void;
   go(patch: LocationPatch, options?: { replace?: boolean }): void;
   /** The location the patch would produce, as an absolute URL. */

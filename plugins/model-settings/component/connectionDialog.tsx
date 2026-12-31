@@ -16,7 +16,7 @@ import {
 import { providerDisplayName } from "@flame/ui/provider-labels";
 import { ProviderEdit, type ProviderFields } from "./edit";
 import { CommandFeedback } from "./feedback";
-import type { ProviderSettings } from "./settings";
+import { isHeld, type ProviderSettings } from "./settings";
 
 function addressHint(
   { provider: { profile }, fields, destination }: ProviderEdit,
@@ -63,8 +63,8 @@ export function ConnectionDialog({
   const { id, profile } = provider;
   const edit = new ProviderEdit(provider, changes);
   const { fields, problems } = edit;
-  const isHeld = settings.isHeld(id);
   const command = commands.get(id);
+  const held = isHeld(command);
   const refusal = command?.phase === "refused" ? command.error : undefined;
   const refusesKey = isErrorType(refusal, "secret_invalid");
   const refusesAddress = isErrorType(refusal, "endpoint_forbidden");
@@ -107,7 +107,7 @@ export function ConnectionDialog({
         showLabel={t("common.secret.show")}
         hideLabel={t("common.secret.hide")}
         value={fields.apiKey}
-        disabled={isHeld}
+        disabled={held}
         onChange={({ currentTarget }) => change("apiKey", currentTarget.value)}
       />
     </FormField>
@@ -119,7 +119,7 @@ export function ConnectionDialog({
       {...addressMessage()}
       inputMode="url"
       placeholder={profile?.endpointPolicy?.example}
-      disabled={isHeld}
+      disabled={held}
       value={fields.baseUrl}
       onValueChange={(value) => change("baseUrl", value)}
     />
@@ -148,7 +148,7 @@ export function ConnectionDialog({
       submitLabel={t(configured ? "common.save" : "providers.connect")}
       cancelLabel={t("common.cancel")}
       isPending={command?.phase === "running"}
-      disabled={isHeld}
+      disabled={held}
       finalFocus={finalFocus}
       onSubmit={async () => {
         if (!edit.isValid) {

@@ -76,16 +76,23 @@ interface MatchGroup {
   path: string;
   line?: number;
   lines: { line?: number; text: string }[];
+  /** The place of the file among all rows. Its lines follow it. */
+  row: number;
 }
 
 function groupedHits(hits: readonly FileMatch[]) {
   const files = new Map<string, MatchGroup>();
   for (const { path, line, text } of hits) {
-    const file: MatchGroup = files.get(path) ?? { path, line, lines: [] };
+    const file = files.get(path) ?? { path, line, lines: [], row: 0 };
     files.set(path, file);
     if (text !== undefined) file.lines.push({ line, text: text.trim() });
   }
-  return [...files.values()];
+  let count = 0;
+  for (const file of files.values()) {
+    file.row = count;
+    count += 1 + file.lines.length;
+  }
+  return { files: [...files.values()], count };
 }
 
 const rowsOf = (group: Element) => [
@@ -163,12 +170,10 @@ export function FileMatches({
   more,
   onOpen,
 }: FileMatchesProps) {
-  const files = useMemo(() => groupedHits(hits), [hits]);
+  const { files, count } = useMemo(() => groupedHits(hits), [hits]);
   const words = useMemo(() => matchWords(highlight), [highlight]);
   const [position, setPosition] = useState(0);
-  const count = files.reduce((total, file) => total + 1 + file.lines.length, 0);
   const active = Math.min(position, count - 1);
-  let row = 0;
   if (!count && !more) return null;
   return (
     <CodeFrame styles={vocab.sourceHeight}>
@@ -186,19 +191,19 @@ export function FileMatches({
         contentElement={<div role="presentation" style={{ minWidth: 0 }} />}
         {...stylex.props(styles.list, type.uiMd)}
       >
-        {files.map(({ path, line, lines }) => {
+        {files.map(({ path, line, lines, row }) => {
           const width = `${Math.max(...lines.map(({ line }) => String(line ?? "").length), 1)}ch`;
           return (
             <div key={path} role="group" aria-label={path}>
               <FileRow
                 file={{ path }}
-                tabIndex={row++ === active ? 0 : -1}
+                tabIndex={row === active ? 0 : -1}
                 onOpen={(origin) => onOpen(path, line, origin)}
               />
               {lines.map(({ line, text }, index) => (
                 <Tooltip key={index} canOpen={clipped}>
                   <ButtonPrimitive
-                    tabIndex={row++ === active ? 0 : -1}
+                    tabIndex={row + 1 + index === active ? 0 : -1}
                     aria-label={line === undefined ? text : `${line} ${text}`}
                     onClick={({ currentTarget }) =>
                       onOpen(path, line, currentTarget)

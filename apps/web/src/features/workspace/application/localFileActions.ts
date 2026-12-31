@@ -17,7 +17,7 @@ async function runLocalFileAction(
     if (await action()) return { ok: true };
     description = t("file.localUnavailable");
   } catch (error) {
-    description = failureText(error, "");
+    description = failureText(t, error, "");
   }
   const title = t(failedTitle, { path });
   const message = description ? `${title}\n${description}` : title;

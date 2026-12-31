@@ -1,7 +1,6 @@
-import { Button, CodeBlock, PanelSection } from "@flame/ui";
+import { Button, CodeBlock, formatClock, PanelSection } from "@flame/ui";
 import { usePluginErrorStore, type PluginError, type PluginErrorSource } from "@/extensions/errors";
-import { formatClock } from "@/lib/i18n/relativeTime";
-import { useT, type MessageKey } from "@/lib/i18n/index";
+import { useLocale, useT, type MessageKey } from "@/lib/i18n/index";
 import { useCodeActionLabels } from "@/ui/index";
 
 const SOURCES: Record<PluginErrorSource, MessageKey> = {
@@ -22,6 +21,7 @@ export function PluginErrors({
   areNamed?: boolean;
 }) {
   const t = useT();
+  const locale = useLocale();
   const labels = useCodeActionLabels();
   const clearFor = usePluginErrorStore((state) => state.clearFor);
   return (
@@ -45,7 +45,7 @@ export function PluginErrors({
         <CodeBlock
           key={id}
           label={message}
-          caption={[areNamed && plugin, t(SOURCES[source]), formatClock(timestamp)]
+          caption={[areNamed && plugin, t(SOURCES[source]), formatClock(locale, timestamp)]
             .filter(Boolean)
             .join(" · ")}
           labels={labels}

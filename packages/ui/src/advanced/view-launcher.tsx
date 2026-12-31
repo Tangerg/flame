@@ -80,11 +80,7 @@ export function ViewLauncher({
             label={moreLabel}
             groups={more}
             onOpen={(id) => onOpen(id)}
-            trigger={(button) => (
-              <NavRow ref={button} icon={Ellipsis}>
-                {moreLabel}
-              </NavRow>
-            )}
+            trigger={<NavRow icon={Ellipsis}>{moreLabel}</NavRow>}
           />
         )}
       </nav>

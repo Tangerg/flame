@@ -27,6 +27,7 @@ import {
   RecordGroup,
   RecordMeta,
   RecordPanel,
+  useNow,
 } from "@flame/ui";
 import { ResearchInbox, useInboxProjects } from "./researchInbox";
 import {
@@ -296,6 +297,7 @@ function RunReview({
     return page.items.find(({ id }) => id === runId) ?? null;
   });
   const { open, opening, failure } = useSessionOpener(context, t);
+  const today = useNow("day");
   const run = reading.value;
   const state = runAttention(run?.outcome);
   const problem = outcomeDetail(t, run?.outcome);
@@ -339,12 +341,12 @@ function RunReview({
               [t("project"), project],
               [
                 t("inboxStarted"),
-                formatMoment(locale, run.createdAt, "second"),
+                formatMoment(locale, run.createdAt, today, "second"),
               ],
               [
                 t("inboxFinished"),
                 run.finishedAt &&
-                  formatMoment(locale, run.finishedAt, "second"),
+                  formatMoment(locale, run.finishedAt, today, "second"),
               ],
               [t("inboxActive"), formatDuration(locale, Number(run.activeMs))],
               [

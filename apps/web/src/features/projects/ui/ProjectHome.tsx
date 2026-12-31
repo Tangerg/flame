@@ -32,7 +32,6 @@ import { space } from "@flame/ui/tokens.stylex";
 const styles = stylex.create({
   header: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: space.s3 },
   actions: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: space.s1 },
-  actionIcon: { display: { default: "block", "@container (max-width: 360px)": "none" } },
 });
 
 type ProjectEdit =
@@ -82,21 +81,19 @@ function LoadedProjectHome({ project }: { project: ProjectSummary }) {
   const dirty =
     instructions !== null && instructions.text.trim() !== instructions.project.instructions.trim();
 
-  const run = async (action: ProjectAction, change: () => Promise<unknown>) => {
+  const run = (action: ProjectAction, change: () => Promise<unknown>) => {
     if (pending !== null) return;
     setPending(action);
     setError(null);
-    try {
-      await change();
-    } catch (cause) {
-      setError({ action, message: rpcErrorText(cause) ?? t("projects.error.save") });
-    } finally {
-      setPending(null);
-    }
+    void change()
+      .catch((cause: unknown) =>
+        setError({ action, message: rpcErrorText(t, cause) ?? t("projects.error.save") }),
+      )
+      .finally(() => setPending(null));
   };
   const saveInstructions = () => {
     if (!dirty || !instructions) return;
-    void run("instructions", async () => {
+    run("instructions", async () => {
       await access.commands.update(instructions.project, {
         instructions: instructions.text.trim(),
       });
@@ -114,7 +111,7 @@ function LoadedProjectHome({ project }: { project: ProjectSummary }) {
             <PanelTitle size="lg">{project.name}</PanelTitle>
             <div {...stylex.props(styles.actions)}>
               <Button variant="primary" size="sm" onClick={() => actions.startSession(project.id)}>
-                <Icon name="plus" size="sm" {...stylex.props(styles.actionIcon)} />
+                <Icon name="plus" size="sm" />
                 {t("projects.home.newSession")}
               </Button>
               {browser && (
@@ -135,7 +132,7 @@ function LoadedProjectHome({ project }: { project: ProjectSummary }) {
                   variant="tertiary"
                   size="sm"
                 >
-                  <Icon name="folder-open" size="sm" {...stylex.props(styles.actionIcon)} />
+                  <Icon name="folder-open" size="sm" />
                   {t("projects.home.browseFiles")}
                 </Button>
               )}
@@ -159,7 +156,7 @@ function LoadedProjectHome({ project }: { project: ProjectSummary }) {
                 <MoreMenu.Item
                   label={project.archived ? t("projects.home.restore") : t("projects.home.archive")}
                   onClick={() =>
-                    void run("archival", () =>
+                    run("archival", () =>
                       access.commands.update(project, { archived: !project.archived }),
                     )
                   }

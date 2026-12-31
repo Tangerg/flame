@@ -5,6 +5,7 @@ import {
   WORKSPACE_DOCK_LAUNCHER,
   WORKSPACE_SETTINGS_VIEW,
 } from "@/features/workspace/public/navigation";
+import type { PaneSplitProps } from "@flame/ui";
 import type { RuntimePresence } from "@/features/connection/public/serviceStatus";
 import type { Translate } from "@/lib/i18n/index";
 import { useInspectionFocus } from "./useInspectionFocus";
@@ -68,9 +69,10 @@ function dockTabValue(presentedViewId: string | null): string | null {
   return presentedViewId === WORKSPACE_DOCK_LAUNCHER ? null : presentedViewId;
 }
 
-function panelLayout(main: boolean, dockVisible: boolean): "main" | "dock" | "closed" {
-  if (main) return "main";
-  return dockVisible ? "dock" : "closed";
+/** The conversation is the main part of the split, and the Dock its side. */
+function panes(main: boolean, dockVisible: boolean): PaneSplitProps["shows"] {
+  if (main) return "side";
+  return dockVisible ? "both" : "main";
 }
 
 // Where the dock can sit: it needs an open view, and a main view or a too-narrow
@@ -135,7 +137,7 @@ export function workspacePresentation({
     // The launcher is no tab of its own, so the Dock tabs show no selection for it.
     dockTabValue: dockTabValue(fullPaneViewId ?? dock.activeViewId),
     viewsReady,
-    panelLayout: panelLayout(main, dockVisible),
+    panes: panes(main, dockVisible),
     // Another view over the whole workspace has a header of its own.
     dockHeaderShown: main ? dockFills : dockVisible,
     dockControlShown: viewsReady && (!main || dockFills),

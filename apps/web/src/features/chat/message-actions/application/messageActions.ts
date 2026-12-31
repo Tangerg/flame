@@ -17,7 +17,7 @@ import {
 export type { RollbackScope };
 
 function reportRollbackError(notifications: NotificationFeed, err: unknown): void {
-  const copy = rpcErrorText(err);
+  const copy = rpcErrorText(t, err);
   if (!copy) console.error("[message] rollback failed:", err);
   notifications.notify("error", copy ?? t("session.error.rollback"), { source: "session" });
 }
@@ -89,7 +89,7 @@ export async function resendRun(
       case "handedBack":
         notifications.notify(
           result.refusal ? "error" : "info",
-          (result.refusal && rpcErrorText(result.refusal.error)) ??
+          (result.refusal && rpcErrorText(t, result.refusal.error)) ??
             t("session.regenerate.notReady"),
           { source: "session" },
         );

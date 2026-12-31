@@ -62,7 +62,7 @@ export function ServerDialog({
   const key = server ? serverKey(server.name) : ADD;
   const edit = state.drafts.get(key) ?? MCPServerEdit.of(server);
   const { fields, problems } = edit;
-  const isBusy = settings.busy(key);
+  const isBusy = state.held.has(key);
   const changed =
     !isBusy && editing && editing.latest?.version !== edit.original?.version;
   const review = changed && editing.latest && edit.onto(editing.latest);

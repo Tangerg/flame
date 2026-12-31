@@ -45,7 +45,8 @@ export function Composer({
     rejectingModel && hasImages
       ? t("composer.attachImage.compatibility", { model: rejectingModel.label })
       : undefined;
-  const warning = imageWarning ?? (waiting ? undefined : (describeFailureCode(reason) ?? reason));
+  const warning =
+    imageWarning ?? (waiting ? undefined : (describeFailureCode(t, reason) ?? reason));
   const readiness = useSendReadiness(Boolean(warning));
   const inputRef = useRef<HTMLDivElement>(null);
   const editor = useRef<DraftEditorHandle>(null);

@@ -3,6 +3,7 @@ import { type ClockPrecision, dayKey, formatDayHeading } from "../date-time";
 import { PanelSection } from "../basic/panel";
 import { RecordTime } from "../basic/record-time";
 import { RecordGroup } from "../basic/records";
+import { useNow } from "../now";
 
 export function DaySections<T>({
   records,
@@ -17,6 +18,7 @@ export function DaySections<T>({
   precision?: ClockPrecision;
   children(record: T, time: ReactElement): ReactNode;
 }) {
+  const today = useNow("day");
   const days = Map.groupBy(
     records.map((record) => ({ record, instant: at(record) })),
     ({ instant }) => dayKey(instant),
@@ -24,7 +26,7 @@ export function DaySections<T>({
   return Array.from(days, ([day, entries]) => (
     <PanelSection
       key={day}
-      title={formatDayHeading(locale, entries[0]!.instant)}
+      title={formatDayHeading(locale, entries[0]!.instant, today)}
     >
       <RecordGroup variant="list">
         {entries.map(({ record, instant }) =>

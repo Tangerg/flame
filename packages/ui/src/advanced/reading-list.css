@@ -16,6 +16,12 @@
   inherits: false;
   initial-value: 0px;
 }
+/* Told to a wide part of a text, whose own parts need not know. */
+@property --reading-width {
+  syntax: "*";
+  inherits: false;
+  initial-value: 0px;
+}
 .reading-viewport {
   /* Keyboard focus stays clear of the button without masking the rows beside it. */
   scroll-padding-block: var(--layout-reading-fade)

@@ -62,13 +62,14 @@ export function SessionActionsMenu({
   session,
   displayName,
   renderTarget,
-  renderTrigger,
+  trigger,
   finalFocus,
 }: {
   session: SessionTarget;
   displayName?: string;
   renderTarget: (more: ReactElement) => ReactElement;
-  renderTrigger?: (ref: RefObject<HTMLButtonElement | null>, label: string) => ReactElement;
+  /** Opens the menu in place of the three dots, and gets its name. */
+  trigger?: ReactElement;
   finalFocus?: RefObject<HTMLElement | null>;
 }) {
   const t = useT();
@@ -189,8 +190,8 @@ export function SessionActionsMenu({
   const triggerLabel = t("session.row.more", { title });
   const more = (
     <Dropdown>
-      {renderTrigger ? (
-        renderTrigger(triggerRef, triggerLabel)
+      {trigger ? (
+        <Dropdown.Trigger ref={triggerRef} aria-label={triggerLabel} render={trigger} />
       ) : (
         <Button
           ref={triggerRef}

@@ -1,5 +1,12 @@
 import * as stylex from "@stylexjs/stylex";
-import { ReadingList, type ReadingListHandle, type ReadingPlace } from "@flame/ui";
+import {
+  dayKey,
+  formatDay,
+  ReadingList,
+  type ReadingListHandle,
+  type ReadingPlace,
+  useNow,
+} from "@flame/ui";
 import {
   memo,
   useCallback,
@@ -15,8 +22,7 @@ import { type TranscriptRow } from "@/features/agent/public/conversation";
 import { messageRowKey, type Message } from "@/features/agent/public/sessionView";
 import { useAgentSessionSummary } from "@/features/agent/public/session";
 import { useComposer } from "@/features/composer/public/composer";
-import { dayKey, formatDay } from "@/lib/i18n/relativeTime";
-import { useT } from "@/lib/i18n/index";
+import { useLocale, useT } from "@/lib/i18n/index";
 import { color, space, type, weight } from "@flame/ui/tokens.stylex";
 import { type BlockCtx } from "@/features/chat/message/ui/blockContext";
 import { messageStyles } from "@/features/chat/message/ui/messageStyles";
@@ -60,8 +66,7 @@ interface Props {
 }
 
 function DaySeparator({ createdAt }: { createdAt?: string }) {
-  useT();
-  const label = formatDay(createdAt);
+  const label = formatDay(useLocale(), createdAt, useNow("day"));
   if (!label) return null;
   return <div {...stylex.props(rc.box, rc.gutter, styles.day, type.uiSm)}>{label}</div>;
 }
@@ -283,16 +288,17 @@ export function MessageTranscript({
     ),
     [ctx, sessionId, isRunning, standaloneToolResult, folds.setOpen],
   );
-  const [streams] = useState(() => snapshotStreams(rows));
+  const [readers] = useState(() => ({
+    streams: snapshotStreams(rows),
+    fences: new Map<string, object>(),
+    expandedPrompts: new Set<string>(),
+  }));
+  const { streams } = readers;
   useEffect(() => {
     // An offscreen row can finish without mounting its final text reader.
     if (isRunning) snapshotStreams(rows, streams);
     else streams.clear();
   }, [isRunning, rows, streams]);
-  const readers = useMemo(
-    () => ({ streams, fences: new Map<string, object>(), expandedPrompts: new Set<string>() }),
-    [sessionId, session?.historyId, streams],
-  );
   const followChanged = useCallback(
     (reader: ReadingListHandle, atEnd: boolean | undefined) => {
       list.current = reader;

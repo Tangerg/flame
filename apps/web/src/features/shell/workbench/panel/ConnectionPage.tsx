@@ -7,7 +7,7 @@ import {
   endpointRejectionText,
   type RuntimeEndpointRejection,
 } from "@/features/connection/public/endpoint";
-import { useRuntime } from "@/features/connection/public/runtime";
+import { useRuntime, useRuntimeEndpoint } from "@/features/connection/public/runtime";
 import { runtimeAddressLabel } from "@/features/connection/public/runtimeLocation";
 import { useRuntimeServiceStatus } from "@/features/connection/public/serviceStatus";
 import { CONNECTION_PANE } from "@/features/settings/public/paneIDs";
@@ -97,14 +97,14 @@ function Connecting() {
 export function ConnectionPage() {
   const t = useT();
   const workspace = useWorkspace();
-  const { endpoint } = useRuntime();
+  const current = useRuntimeEndpoint((endpoint) => endpoint.currentRuntimeEndpoint());
+  const hasToken = useRuntimeEndpoint((endpoint) => endpoint.hasRuntimeAccessToken());
   const service = useRuntimeServiceStatus();
   const pending = service.phase === "checking";
   // An attempt someone started leaves the page as it is until its answer is in.
   const [failure, setFailure] = useState(service.failure);
   if (!pending && failure !== service.failure) setFailure(service.failure);
 
-  const current = endpoint.currentRuntimeEndpoint();
   const onThisComputer = isLoopbackEndpoint(current);
   const address = <bdi dir="ltr">{runtimeAddressLabel(current)}</bdi>;
   const command = (text: string) => (
@@ -146,7 +146,7 @@ export function ConnectionPage() {
           onThisComputer ? t("runtime.connection.token.body") : address,
           <>
             {onThisComputer && command(TOKEN_COMMAND)}
-            <TokenForm rejected={endpoint.hasRuntimeAccessToken()} pending={pending} />
+            <TokenForm rejected={hasToken} pending={pending} />
           </>,
         );
       case "incompatible":

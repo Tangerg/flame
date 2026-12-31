@@ -20,7 +20,12 @@ import {
 import { clsx } from "clsx";
 import { composeClassName } from "../class-name";
 import { CloseButton, type CloseButtonProps } from "./close-button";
-import { ContentVisibilityContext } from "../content-visibility";
+import {
+  useContentVisible,
+  useFallbackFocus,
+  VisibleContext,
+  type FallbackFocus,
+} from "../content-visibility";
 import { reveal } from "./record-focus";
 import { isImeKey } from "../keyboard";
 import { DialogPresenceContext } from "../dialog-presence";
@@ -145,19 +150,15 @@ function dialogComponent(
     isKeyboardDismissDisabled = defaultDismissal.isKeyboardDismissDisabled,
     ...props
   }: ModalBackdropProps) {
-    const owner = use(ContentVisibilityContext);
+    const isOwnerVisible = useContentVisible();
     const setDismissal = use(DismissalContext);
     useLayoutEffect(
       () => setDismissal({ isDismissable, isKeyboardDismissDisabled }),
       [setDismissal, isDismissable, isKeyboardDismissDisabled],
     );
-    const visibility = useMemo(
-      () => ({ visible: true, fallbackFocus: owner.fallbackFocus }),
-      [owner.fallbackFocus],
-    );
     return (
       <BaseDialog.Portal keepMounted={keepMounted}>
-        <ContentVisibilityContext value={keepMounted ? owner : visibility}>
+        <VisibleContext value={!keepMounted || isOwnerVisible}>
           <BaseDialog.Viewport
             data-slot={`${block}-backdrop`}
             {...props}
@@ -165,7 +166,7 @@ function dialogComponent(
           >
             {children}
           </BaseDialog.Viewport>
-        </ContentVisibilityContext>
+        </VisibleContext>
       </BaseDialog.Portal>
     );
   }
@@ -178,7 +179,8 @@ function dialogComponent(
     finalFocus,
     ...props
   }: ModalContainerProps) {
-    const owner = use(ContentVisibilityContext);
+    const isOwnerVisible = useContentVisible();
+    const fallbackFocus = useFallbackFocus();
     // A dialog opens in the middle. From the first press or key on its top edge stays
     // where it is, so that content which comes and goes moves nothing above it.
     const [room, setRoom] = useState<number>();
@@ -202,14 +204,10 @@ function dialogComponent(
         data-slot={`${block}-container`}
         {...props}
         finalFocus={
-          owner.visible
+          isOwnerVisible
             ? shownFinalFocus(finalFocus)
             : (closeType) =>
-                hiddenOwnerFinalFocus(
-                  finalFocus,
-                  closeType,
-                  owner.fallbackFocus,
-                )
+                hiddenOwnerFinalFocus(finalFocus, closeType, fallbackFocus)
         }
         className={composeClassName(
           (state) => modalClasses.container(state, layout),
@@ -309,7 +307,7 @@ function shownFinalFocus(finalFocus: FinalFocus): FinalFocus {
 function hiddenOwnerFinalFocus(
   finalFocus: FinalFocus,
   closeType: CloseType,
-  fallbackFocus: RefObject<HTMLElement | null> | undefined,
+  fallbackFocus: FallbackFocus,
 ): HTMLElement | false | undefined {
   if (finalFocus === false) return false;
   let target: HTMLElement | null = null;
@@ -322,7 +320,7 @@ function hiddenOwnerFinalFocus(
     target = finalFocus.current;
   }
   if (target && isShown(target)) return target;
-  return fallbackFocus?.current ?? false;
+  return fallbackFocus() ?? false;
 }
 
 function isShown(element: HTMLElement): boolean {

@@ -74,11 +74,10 @@ import { lookupExtensionPoint } from "@/extensions/selectors/extensions";
 import { WORKSPACE_VIEW } from "@/features/workspace/public/views";
 import { type RuntimeProcess } from "@/features/connection/public/services";
 import {
-  useRuntime,
   useRuntimeCatalogGeneration,
   useRuntimeProcess,
 } from "@/features/connection/public/runtime";
-import { runtimeLocationLabel } from "@/features/connection/public/runtimeLocation";
+import { useRuntimeLocationLabel } from "@/features/connection/public/runtimeLocation";
 import { useSubmitCapturedAgentInput } from "@/features/agent/public/input";
 import {
   type ComposerAccess,
@@ -181,26 +180,24 @@ function ComponentRecovery({
   reload?: () => Promise<void>;
 }) {
   const t = useT();
-  const { density, visibility } = usePlacement();
+  const { density, visible } = usePlacement();
   const runtimeStore = useRuntimeProcess()?.storeNamespace;
   const [pending, setPending] = useState(false);
   const [reloadError, setReloadError] = useState<string>();
-  const retry = async (origin: HTMLElement) => {
+  const retry = (origin: HTMLElement) => {
     if (!reload || pending) return;
     const cancelFocusReturn = rememberWorkspaceViewReload(origin, runtimeStore);
     setPending(true);
-    try {
-      await reload();
-    } catch (error) {
-      cancelFocusReturn?.();
-      setReloadError(failureDiagnostics("installed component reload", error));
-    } finally {
-      setPending(false);
-    }
+    void reload()
+      .catch((error: unknown) => {
+        cancelFocusReturn?.();
+        setReloadError(failureDiagnostics("installed component reload", error));
+      })
+      .finally(() => setPending(false));
   };
   const reloadRequired = failure.kind === "reload_required";
   const isView = density !== null;
-  useSayReload(reloadRequired && reload !== undefined && isView && visibility.visible);
+  useSayReload(reloadRequired && reload !== undefined && isView && visible);
   const diagnostics = [failure.kind === "render" ? failure.diagnostics : undefined, reloadError]
     .filter(Boolean)
     .join("\n\n");
@@ -216,7 +213,7 @@ function ComponentRecovery({
               size="sm"
               variant="tertiary"
               isPending={pending}
-              onClick={(event) => void retry(event.currentTarget)}
+              onClick={(event) => retry(event.currentTarget)}
             >
               {t("window.reload")}
             </Button>
@@ -643,7 +640,6 @@ export function RenderingComponent(
 ) {
   const locale = useLocale();
   const t = useT();
-  const runtimeAccess = useRuntime();
   const agent = useAgent();
   const openRequest = useOpenRequest();
   const notificationAccess = useNotifications();
@@ -675,8 +671,7 @@ export function RenderingComponent(
     saveFile,
     placement,
   } = props;
-  const runtimeLabel =
-    placement === "settingsPane" ? runtimeLocationLabel(runtimeAccess, process, t) : undefined;
+  const runtimeLabel = useRuntimeLocationLabel(placement === "settingsPane" ? process : undefined);
   const instance = useMemo(
     () =>
       new ComponentInstance({
@@ -826,27 +821,19 @@ function WorkspaceComponent(props: InstalledComponentProps) {
   const sessionId = useActiveSessionId();
   const conversationKey = useConversationKey();
   const selection = useActiveSessionWorkspace();
-  const focus = useWorkspaceFileFocus();
+  const { path, revision } = useWorkspaceFileFocus();
   const active = useActiveSessionProject();
   const folder = use(WorkspaceFolderContext);
   const folderVisitId = folder?.id;
   const workspaceId = folder?.workspaceId ?? resolvedWorkspaceId(selection);
   const cwd = folder?.cwd ?? resolvedWorkspaceCwd(selection);
-  const focusPath = folder ? "" : focus.path;
-  const focusRevision = folder ? 0n : focus.revision;
+  const focus = useMemo(
+    () => (folderVisitId === undefined ? { path, revision } : undefined),
+    [folderVisitId, path, revision],
+  );
   const workspace = useMemo(
-    () =>
-      cwd && workspaceId
-        ? {
-            workspaceId,
-            hostPath: cwd,
-            focus:
-              folderVisitId === undefined
-                ? { path: focusPath, revision: focusRevision }
-                : undefined,
-          }
-        : undefined,
-    [workspaceId, cwd, focusPath, focusRevision, folderVisitId],
+    () => (cwd && workspaceId ? { workspaceId, hostPath: cwd, focus } : undefined),
+    [workspaceId, cwd, focus],
   );
   if (!workspace || (!folder && active.pending)) {
     return isWorkspaceResolving(selection) || active.pending ? (
@@ -861,7 +848,7 @@ function WorkspaceComponent(props: InstalledComponentProps) {
     folderVisitId ??
     (changesAction
       ? tupleKey(workspace.workspaceId, conversationKey)
-      : tupleKey(workspace.workspaceId, focus.revision.toString(), focus.path));
+      : tupleKey(workspace.workspaceId, revision.toString(), path));
   const project = folder ? undefined : active.project;
   return (
     <RenderingComponent

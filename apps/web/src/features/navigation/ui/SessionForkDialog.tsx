@@ -31,7 +31,7 @@ import { useRuntimeCapability } from "@/features/connection/public/capabilities"
 import { useComposer } from "@/features/composer/public/composer";
 import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
 import { useWorkIndexActions } from "@/features/navigation/public/workIndex";
-import { useT } from "@/lib/i18n";
+import { useT, type Translate } from "@/lib/i18n";
 import { rpcErrorText } from "@/lib/rpcErrors";
 
 const styles = stylex.create({
@@ -52,9 +52,9 @@ interface ReviewError {
   action?: "reopen" | "check";
 }
 
-function reviewError(failure: unknown, fallback: string): ReviewError {
+function reviewError(t: Translate, failure: unknown, fallback: string): ReviewError {
   return {
-    message: rpcErrorText(failure) ?? fallback,
+    message: rpcErrorText(t, failure) ?? fallback,
     action:
       isErrorType(failure, "history_changed") || isErrorType(failure, "version_conflict")
         ? "reopen"
@@ -112,7 +112,7 @@ export function SessionForkDialog({
       },
       (failure: unknown) => {
         if (!request.signal.aborted) {
-          setError(reviewError(failure, t("session.fork.locationError")));
+          setError(reviewError(t, failure, t("session.fork.locationError")));
         }
       },
     );
@@ -156,7 +156,61 @@ export function SessionForkDialog({
   const canSubmit =
     check || (available && Boolean(destination && (selectedWorktree || proposal)) && !locked);
 
-  const apply = async () => {
+  const fork = async () => {
+    if (selectedWorktree && workspaceId) {
+      const worktrees = await listWorktrees(workspaceId);
+      const current = worktrees.find((tree) => tree.id === selectedWorktree.id);
+      if (
+        current?.workspaceId !== selectedWorktree.workspaceId ||
+        current.path !== selectedWorktree.path
+      ) {
+        setReview({ kind: "existing", worktrees });
+        setExistingId(null);
+        setError({ message: t("session.fork.worktreeChanged") });
+        return;
+      }
+      const folder = { workspaceId: current.workspaceId, path: current.path };
+      onClosed.current = () => actions.startSessionInFolder(folder, projectId);
+    } else if (proposal) {
+      await confirm(proposal.review);
+    } else {
+      return;
+    }
+    setOpen(false);
+  };
+
+  const explain = (failure: unknown) => {
+    if (
+      proposal &&
+      (mutationSettlementIsUnknown(failure) || failure instanceof MutationJournalOwnershipError)
+    ) {
+      setError({
+        message: t(
+          proposal.kind === "new" ? "session.unfinished.worktree" : "session.unfinished.fork",
+        ),
+        action: "check",
+      });
+    } else if (isErrorType(failure, "workspace_changed")) {
+      setReview(undefined);
+      setError(
+        location === "shared"
+          ? { message: t("session.fork.folderChanged"), action: "reopen" }
+          : { message: t("session.fork.worktreeChanged") },
+      );
+    } else {
+      const problem = reviewError(t, failure, t("session.error.fork"));
+      if (
+        problem.action === "reopen" ||
+        isErrorType(failure, "preview_changed") ||
+        isErrorType(failure, "preview_expired")
+      ) {
+        setReview(undefined);
+      }
+      setError(problem);
+    }
+  };
+
+  const apply = () => {
     if (!canSubmit) return;
     if (check) {
       onClosed.current = () => {
@@ -168,59 +222,9 @@ export function SessionForkDialog({
     }
     setSubmitting(true);
     setError(undefined);
-    try {
-      if (selectedWorktree && workspaceId) {
-        const worktrees = await listWorktrees(workspaceId);
-        const current = worktrees.find((tree) => tree.id === selectedWorktree.id);
-        if (
-          current?.workspaceId !== selectedWorktree.workspaceId ||
-          current.path !== selectedWorktree.path
-        ) {
-          setReview({ kind: "existing", worktrees });
-          setExistingId(null);
-          setError({ message: t("session.fork.worktreeChanged") });
-          return;
-        }
-        const folder = { workspaceId: current.workspaceId, path: current.path };
-        onClosed.current = () => actions.startSessionInFolder(folder, projectId);
-      } else if (proposal) {
-        await confirm(proposal.review);
-      } else {
-        return;
-      }
-      setOpen(false);
-    } catch (failure) {
-      if (
-        proposal &&
-        (mutationSettlementIsUnknown(failure) || failure instanceof MutationJournalOwnershipError)
-      ) {
-        setError({
-          message: t(
-            proposal.kind === "new" ? "session.unfinished.worktree" : "session.unfinished.fork",
-          ),
-          action: "check",
-        });
-      } else if (isErrorType(failure, "workspace_changed")) {
-        setReview(undefined);
-        setError(
-          location === "shared"
-            ? { message: t("session.fork.folderChanged"), action: "reopen" }
-            : { message: t("session.fork.worktreeChanged") },
-        );
-      } else {
-        const problem = reviewError(failure, t("session.error.fork"));
-        if (
-          problem.action === "reopen" ||
-          isErrorType(failure, "preview_changed") ||
-          isErrorType(failure, "preview_expired")
-        ) {
-          setReview(undefined);
-        }
-        setError(problem);
-      }
-    } finally {
-      setSubmitting(false);
-    }
+    void fork()
+      .catch(explain)
+      .finally(() => setSubmitting(false));
   };
 
   const failure = check
@@ -252,7 +256,7 @@ export function SessionForkDialog({
             : "session.fork.confirm",
       )}
       cancelLabel={t(check ? "common.close" : "common.cancel")}
-      onSubmit={() => void apply()}
+      onSubmit={apply}
       disabled={!canSubmit}
       isPending={submitting}
       feedback={

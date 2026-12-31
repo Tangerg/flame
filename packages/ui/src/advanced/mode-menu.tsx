@@ -78,7 +78,13 @@ export function ModeMenu<Value extends string>({
   onApply,
 }: ModeMenuProps<Value>) {
   const id = useId();
-  const popup = useChoiceFocus(origin);
+  const {
+    trigger: opener,
+    popupRef,
+    onOpenChange,
+    captureResume,
+    finalFocus,
+  } = useChoiceFocus(origin);
   const [pending, setPending] = useState(false);
   const [receipt, setReceipt] = useState<string>();
   useEffect(() => {
@@ -89,25 +95,21 @@ export function ModeMenu<Value extends string>({
 
   async function apply(next: Value) {
     if (pending || disabled) return;
-    const resume = popup.captureResume();
+    const resume = captureResume();
     setReceipt(undefined);
     setPending(true);
-    try {
-      const message = await onApply(next);
-      if (message) {
-        setReceipt(message);
-        resume();
-      }
-    } finally {
-      setPending(false);
+    const message = await onApply(next).finally(() => setPending(false));
+    if (message) {
+      setReceipt(message);
+      resume();
     }
   }
 
   return (
     <>
-      <Dropdown onOpenChange={popup.onOpenChange}>
+      <Dropdown onOpenChange={onOpenChange}>
         <ToolButton
-          {...popup.trigger}
+          {...opener}
           label={trigger.label}
           actionLabel={trigger.actionLabel}
           hint={receipt || trigger.hint}
@@ -138,8 +140,8 @@ export function ModeMenu<Value extends string>({
         />
         <Dropdown.Popover
           placement="top start"
-          ref={popup.popupRef}
-          finalFocus={popup.finalFocus}
+          ref={popupRef}
+          finalFocus={finalFocus}
           aria-label={label}
         >
           <Dropdown.Menu>

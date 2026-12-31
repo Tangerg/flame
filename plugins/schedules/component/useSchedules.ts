@@ -1,4 +1,4 @@
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useMemo, useState } from "react";
 import {
   contributionTopic,
   failureText,
@@ -7,6 +7,7 @@ import {
   OperationFailure,
   problemText,
   useContextState,
+  useOriginalCommand,
   useRuntimeSnapshot,
   type Translate,
   type WorkbenchContext,
@@ -70,13 +71,7 @@ export function useSchedules(
   projectId?: string,
 ) {
   const operations = useMemo(() => bindScheduleOperations(context), [context]);
-  useSyncExternalStore(
-    operations.subscribeCommands,
-    operations.commandsVersion,
-  );
-  const command = context.signal.aborted
-    ? undefined
-    : operations.originalCommand();
+  const command = useOriginalCommand(context, operations);
   const unconfirmed = command?.state === "recoverable" ? command : undefined;
 
   async function listed(signal: AbortSignal) {

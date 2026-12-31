@@ -57,20 +57,20 @@ export function useApprovalArgsEditor(
     setDraft(next);
   }
 
-  function edit() {
-    if (direct) {
-      change(direct);
-    } else {
-      editAll();
-    }
-  }
-
   function editAll() {
     if (!editable) return;
     const fields = { ...args };
     if (draft && draft.kind !== "json") fields[draft.kind] = draft.text;
     if (fixedPath !== undefined) delete fields.path;
     change({ kind: "json", text: prettyJSON(fields) });
+  }
+
+  function edit() {
+    if (direct) {
+      change(direct);
+    } else {
+      editAll();
+    }
   }
 
   const value = useMemo(() => {

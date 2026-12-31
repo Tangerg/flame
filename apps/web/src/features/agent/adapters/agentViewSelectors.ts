@@ -34,20 +34,21 @@ import type {
 import type { AgentStoreOwner } from "./agentStore";
 import type { AgentOpeningCommand } from "@/features/agent/application/runtimeGateway";
 const NO_OPENING_COMMANDS: readonly AgentOpeningCommand[] = [];
+const NO_GENERATION = 0n;
 
 export function createAgentViewSelectors(
   useAgentStore: AgentStoreOwner["store"],
   navigation: Navigator,
 ) {
   function useAgentOpeningCommands(): readonly AgentOpeningCommand[] {
-    const sessionId = navigation.use((location) => location.session);
+    const sessionId = navigation.useLocation((location) => location.session);
     return useAgentStore(
       (state) => state.sessions[sessionId]?.openingCommands ?? NO_OPENING_COMMANDS,
     );
   }
 
   function useActiveAgentView<T>(select: (view: AgentSessionView) => T): T {
-    const sessionId = navigation.use((location) => location.session);
+    const sessionId = navigation.useLocation((location) => location.session);
     return useAgentStore((state) =>
       select(state.sessions[sessionId]?.view ?? EMPTY_AGENT_SESSION_VIEW),
     );
@@ -97,7 +98,7 @@ export function createAgentViewSelectors(
   }
 
   function useActiveEntry(select: (entry: AgentSessionViewEntry) => boolean): boolean {
-    const sessionId = navigation.use((location) => location.session);
+    const sessionId = navigation.useLocation((location) => location.session);
     return useAgentStore((state) => {
       const entry = state.sessions[sessionId];
       return entry !== undefined && select(entry);
@@ -133,12 +134,12 @@ export function createAgentViewSelectors(
   }
 
   function useSessionActions(): AgentSessionActions | null {
-    const sessionId = navigation.use((location) => location.session);
+    const sessionId = navigation.useLocation((location) => location.session);
     return useAgentStore((state) => state.sessions[sessionId]?.actions ?? null);
   }
 
   function useInputTarget() {
-    const sessionId = navigation.use((location) => location.session);
+    const sessionId = navigation.useLocation((location) => location.session);
     return useAgentStore(useShallow((state) => selectInputTarget(state.sessions[sessionId])));
   }
 
@@ -164,7 +165,7 @@ export function createAgentViewSelectors(
   }
 
   function useTranscriptRows(): readonly TranscriptRow[] {
-    const sessionId = navigation.use((location) => location.session);
+    const sessionId = navigation.useLocation((location) => location.session);
     const selectRows = useMemo(() => {
       const projection = new TranscriptRowsProjection(sessionId);
       return (state: AgentStoreState): readonly TranscriptRow[] => projection.select(state);
@@ -173,7 +174,7 @@ export function createAgentViewSelectors(
   }
 
   function useAgentProblem(): DisplayedSessionProblem | null {
-    const sessionId = navigation.use((location) => location.session);
+    const sessionId = navigation.useLocation((location) => location.session);
     return useAgentStore(
       useShallow((state) => {
         const entry = state.sessions[sessionId];
@@ -183,12 +184,12 @@ export function createAgentViewSelectors(
   }
 
   function useAgentSharedMaterial<T = unknown>(path?: string): AgentProjectionMaterial<T> {
-    const sessionId = navigation.use((location) => location.session);
+    const sessionId = navigation.useLocation((location) => location.session);
     return useAgentStore(
       useShallow((state) => {
         const entry = state.sessions[sessionId];
         return {
-          generation: entry?.generation ?? 0n,
+          generation: entry?.generation ?? NO_GENERATION,
           value: selectFromShared<T>(entry?.view.shared ?? EMPTY_AGENT_SESSION_VIEW.shared, path),
         };
       }),

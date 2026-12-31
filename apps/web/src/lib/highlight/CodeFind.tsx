@@ -11,9 +11,10 @@ function CodeFind({
 }) {
   const t = useT();
   const { text, matchCount, currentMatchIndex } = useSearchState(search);
+  const { panelRef, setState, navigate, close } = search;
   return (
     <FindBar
-      ref={search.panelRef}
+      ref={panelRef}
       inputRef={inputRef}
       labels={{
         find: t("find.label"),
@@ -22,11 +23,11 @@ function CodeFind({
         close: t("common.close"),
       }}
       query={text}
-      onQueryChange={(next) => search.setState({ text: next })}
+      onQueryChange={(next) => setState({ text: next })}
       current={currentMatchIndex === undefined ? 0 : currentMatchIndex + 1}
       total={matchCount}
-      onMove={search.navigate}
-      onClose={search.close}
+      onMove={navigate}
+      onClose={close}
     />
   );
 }

@@ -59,17 +59,12 @@ export function createTranslator(
     ...inLocale(COMMON, locale),
     ...inLocale(catalogs, locale),
   };
-  const plural =
-    typeof Intl !== "undefined" && "PluralRules" in Intl
-      ? new Intl.PluralRules(locale)
-      : undefined;
-  const numbers =
-    typeof Intl !== "undefined" ? new Intl.NumberFormat(locale) : undefined;
+  const plural = new Intl.PluralRules(locale);
+  const numbers = new Intl.NumberFormat(locale);
   return (key, params) => {
     let lookup = key;
     if (params && typeof params.count === "number") {
-      const category = plural ? plural.select(params.count) : "other";
-      const suffixed = `${key}_${category}`;
+      const suffixed = `${key}_${plural.select(params.count)}`;
       lookup =
         active[suffixed] !== undefined || base[suffixed] !== undefined
           ? suffixed
@@ -86,7 +81,7 @@ export function createTranslator(
       ? template.replace(/\{\{(\w+)\}\}/g, (whole, name: string) => {
           if (!(name in params)) return whole;
           const value = params[name];
-          return typeof value === "number" && numbers
+          return typeof value === "number"
             ? numbers.format(value)
             : String(value);
         })

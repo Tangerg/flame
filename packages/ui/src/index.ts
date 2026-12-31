@@ -31,6 +31,7 @@ export {
   visibleText,
   type CalloutKind,
 } from "./markdown-syntax";
+export { useNow } from "./now";
 export {
   copyReaderSelection,
   markReaderLine,
@@ -41,6 +42,7 @@ export {
   scrollReaderWithLocalArrow,
   selectAllInReader,
 } from "./reader-selection";
+export { onResize, type Measure } from "./resize";
 export { useScrollReach } from "./scroll-reach";
 export {
   themeMs,
@@ -138,11 +140,7 @@ export { NavRow, type NavRowProps } from "./basic/nav-row";
 export { Notice, type NoticeAction, type NoticeProps } from "./basic/notice";
 export { NumberField, type NumberFieldProps } from "./basic/number-field";
 export type { Placement as OverlayPlacement } from "./basic/overlay-placement";
-export {
-  PaneSplit,
-  type PaneSplitProps,
-  type PaneSplitPaneProps,
-} from "./basic/pane-split";
+export { PaneSplit, type PaneSplitProps } from "./basic/pane-split";
 export {
   PanelFeedback,
   PanelHost,
@@ -667,6 +665,7 @@ export {
   readingRangeLayout,
   type ReadingRangePosition,
 } from "./advanced/reading-range";
+export { useScrollbarRoom } from "./advanced/reading-scrollbar";
 export {
   ReadingSurface,
   type ReadingSurfaceProps,
@@ -807,7 +806,11 @@ export {
   type SortDirection,
   type TableProps,
 } from "./advanced/table";
-export { TableReader, type TableReaderProps } from "./advanced/table-reader";
+export {
+  TableReader,
+  type TableReaderPreviewProps,
+  type TableReaderProps,
+} from "./advanced/table-reader";
 export {
   TextAttachment,
   textAttachmentLabel,

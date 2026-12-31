@@ -7,10 +7,9 @@ import {
   PanelHost,
   Retained,
   ViewLauncher,
-  vocab,
   type ViewGroup,
 } from "@flame/ui";
-import { layout, motion } from "@flame/ui/tokens.stylex";
+import { layout } from "@flame/ui/tokens.stylex";
 import { plane } from "@/ui/agent/planes";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import {
@@ -39,31 +38,17 @@ const FILE_SPLIT_MIN_WIDTH = 560;
 // The first few views on offer make way for the whole list. After this they are better than none.
 const ALL_OFFERED_WITHIN_MS = 800;
 const styles = stylex.create({
-  // The columns move and the tree stays, so a file slides over it and off it again.
   stack: {
     "--tree-width": "13rem",
     display: "grid",
     gridTemplateColumns: "0px minmax(0, 1fr)",
     gridTemplateRows: "minmax(0, 1fr)",
-    containerType: "inline-size",
-    transitionProperty: "grid-template-columns",
-    transitionDuration: motion.med,
-    transitionTimingFunction: motion.easeOut,
   },
   mainStack: { "--tree-width": "15rem" },
-  browserOpen: { gridTemplateColumns: "var(--tree-width) minmax(0, 1fr)" },
-  browsing: { gridTemplateColumns: "100% minmax(0, 1fr)", transitionProperty: "none" },
+  split: { gridTemplateColumns: "var(--tree-width) minmax(0, 1fr)" },
   // WebKit resets the reader's scroll offset if the overlay switches to in-flow layout.
-  treeColumn: {
-    gridColumn: "1 / 2",
-    gridRow: "1 / 2",
-    minWidth: "var(--tree-width)",
-  },
-  readerColumn: {
-    gridColumn: "2 / 3",
-    gridRow: "1 / 2",
-    minWidth: "calc(100cqi - var(--tree-width))",
-  },
+  treeColumn: { gridColumn: "1 / 2", gridRow: "1 / 2", minWidth: "var(--tree-width)" },
+  readerColumn: { gridColumn: "2 / 3", gridRow: "1 / 2" },
   empty: { padding: layout.compactGutter },
 });
 
@@ -145,7 +130,6 @@ export function WorkspaceViewStack({
   const fitsFileSplit = splitFit?.presentation === presentation && splitFit.fits;
   const inColumns = readingFile && fitsFileSplit;
   const split = inColumns && browserOpen;
-  const browsing = shownViewId !== null && shownViewId === browserViewId;
 
   const measured = useEffectEvent((element: HTMLElement) => {
     const fits = element.clientWidth >= FILE_SPLIT_MIN_WIDTH;
@@ -212,8 +196,7 @@ export function WorkspaceViewStack({
         focusBar.surface,
         styles.stack,
         main && styles.mainStack,
-        fitsFileSplit && browserOpen && styles.browserOpen,
-        browsing && styles.browsing,
+        split && styles.split,
       )}
     >
       {shownViewId === WORKSPACE_DOCK_LAUNCHER && (
@@ -247,14 +230,13 @@ export function WorkspaceViewStack({
             ref={isBrowser ? browser : undefined}
             id={isBrowser ? browserRegion : undefined}
             shown={visible}
-            slide={inColumns && isBrowser ? "panel" : "none"}
             {...dockViewMarker(addressable ? viewId : undefined)}
             {...(companion ? { [fileBrowserCompanionAttribute]: "" } : {})}
             {...stylex.props(
               sh.overlay,
               focusBar.surface,
               inColumns && isBrowser && styles.treeColumn,
-              inColumns && file && visible && [styles.readerColumn, vocab.ground],
+              inColumns && file && visible && styles.readerColumn,
             )}
           >
             <PanelHost density={main && !companion ? "page" : "compact"}>

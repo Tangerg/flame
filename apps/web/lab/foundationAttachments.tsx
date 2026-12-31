@@ -213,7 +213,7 @@ export function AttachmentTrayExample({ variant, locale, observe }: LabExamplePr
   const labels = imageLabels(createTranslator({}, locale));
   const draft = variant !== views.sent.id;
   const overflow = variant === views.scrolling.id;
-  const restore = useRef<HTMLElement>(null);
+  const [restore, setRestore] = useState<HTMLElement | null>(null);
   const [removed, setRemoved] = useState<string[]>([]);
   function remove(id: string, name?: string) {
     if (!draft) return;
@@ -221,7 +221,7 @@ export function AttachmentTrayExample({ variant, locale, observe }: LabExamplePr
       label: name ? copy.removeItem + " " + name : copy.removeItem,
       onClick: () => {
         flushSync(() => setRemoved((ids) => [...ids, id]));
-        restore.current?.focus({ preventScroll: true });
+        restore?.focus({ preventScroll: true });
         observe("remove", id);
       },
     };
@@ -296,7 +296,7 @@ export function AttachmentTrayExample({ variant, locale, observe }: LabExamplePr
         <Button
           size="sm"
           variant="ghost"
-          ref={restore}
+          ref={setRestore}
           disabled={removed.length === 0}
           onClick={() => {
             setRemoved([]);

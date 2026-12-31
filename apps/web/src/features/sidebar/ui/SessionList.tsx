@@ -1,4 +1,4 @@
-import { NavList, dayKey, formatClock, formatDay } from "@flame/ui";
+import { NavList, dayKey, formatClock, formatDay, useNow } from "@flame/ui";
 import { workspaceLabels } from "@flame/ui/workspace-labels";
 import { SessionRow } from "./SessionRow";
 import { useSidebar } from "./SidebarProvider";
@@ -33,13 +33,18 @@ function distinctFolderLabels(sessions: readonly WorkSession[]): string[] | unde
   return new Set(names).size === names.length ? names : undefined;
 }
 
-function activityLabel(session: WorkSession, locale: string): string {
-  return dayKey(session.time) === dayKey(Date.now())
+function activityLabel(session: WorkSession, locale: string, now: number): string {
+  return dayKey(session.time) === dayKey(now)
     ? formatClock(locale, session.time)
-    : formatDay(locale, session.time);
+    : formatDay(locale, session.time, now);
 }
 
-function repeatedTitleQualifiers(sessions: readonly WorkSession[], t: Translate, locale: string) {
+function repeatedTitleQualifiers(
+  sessions: readonly WorkSession[],
+  t: Translate,
+  locale: string,
+  now: number,
+) {
   const byTitle = new Map<string, WorkSession[]>();
   for (const session of sessions) {
     const title = sessionDisplayTitle(t, session.title);
@@ -60,7 +65,10 @@ function repeatedTitleQualifiers(sessions: readonly WorkSession[], t: Translate,
     const labels = distinctProjects ?? distinctFolderLabels(matches);
     matches.forEach((session, index) => {
       const detail = labels?.[index];
-      qualifiers.set(session.id, detail ? { detail } : { note: activityLabel(session, locale) });
+      qualifiers.set(
+        session.id,
+        detail ? { detail } : { note: activityLabel(session, locale, now) },
+      );
     });
   }
   return qualifiers;
@@ -80,7 +88,7 @@ export function SessionList({
   const t = useT();
   const locale = useLocale();
   const { groupMark } = useSidebar();
-  const qualifiers = repeatedTitleQualifiers(sessions, t, locale);
+  const qualifiers = repeatedTitleQualifiers(sessions, t, locale, useNow("day"));
   return (
     <NavList
       items={sessions}

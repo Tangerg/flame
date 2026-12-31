@@ -55,11 +55,7 @@ export function createMemoryNavigator(
 
   return {
     get: current,
-    use: (select) =>
-      useSyncExternalStore(
-        (onChange) => subscribe(() => onChange()),
-        () => select(current()),
-      ),
+    useLocation: (select) => useSyncExternalStore(subscribe, () => select(current())),
     subscribe,
     go(patch: LocationPatch, options) {
       commit(applyPatch(current(), patch), options?.replace === true);

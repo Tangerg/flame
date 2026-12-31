@@ -180,6 +180,23 @@ function MarkdownCode({ node, children }: ComponentProps<"pre"> & ExtraProps) {
   );
 }
 
+function MarkdownTable({
+  node,
+  ...props
+}: ComponentProps<"table"> & ExtraProps) {
+  const { table } = useMarkdownLabels();
+  return (
+    <ScrollRegion
+      label={table}
+      focusMode="overflow"
+      data-focus-inset=""
+      styles={styles.tableRegion}
+    >
+      <ProseTable {...props} {...linesOf(node)} />
+    </ScrollRegion>
+  );
+}
+
 // The parser makes elements of these, so each keeps its identity as the text changes.
 const document: Components = {
   p: block("p"),
@@ -222,19 +239,7 @@ const document: Components = {
       <blockquote dir="auto">{children}</blockquote>
     );
   },
-  table({ node, ...props }) {
-    const { table } = useMarkdownLabels();
-    return (
-      <ScrollRegion
-        label={table}
-        focusMode="overflow"
-        data-focus-inset=""
-        styles={styles.tableRegion}
-      >
-        <ProseTable {...props} {...linesOf(node)} />
-      </ScrollRegion>
-    );
-  },
+  table: MarkdownTable,
   summary: ({ children }) => (
     <summary>
       {children}

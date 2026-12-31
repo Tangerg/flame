@@ -143,11 +143,7 @@ export function FullPaneHeader({
 }
 
 const paneStyles = stylex.create({
-  conversation: {
-    height: "100%",
-    containerType: "inline-size",
-    containerName: "conversation",
-  },
+  conversation: { height: "100%" },
   belowHeader: {
     marginBlockStart: `calc(-1 * ${windowBar.height})`,
     height: `calc(100% + ${windowBar.height})`,

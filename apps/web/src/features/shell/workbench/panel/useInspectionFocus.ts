@@ -330,23 +330,28 @@ export function useInspectionFocus({
   }, [conversationKey, fullPaneViewId, dockFills, dockVisible, showingLauncher, presentationRef]);
 
   // Settings keeps the underlying controls mounted so its captured focus can return.
-  const inspectionReturn =
-    inspection && inspection.viewId === materialViewId
-      ? {
-          inspection,
-          onReturn() {
-            const activeElement = inspection.origin.ownerDocument.activeElement;
-            const destination = resolveInspectionReturn(
-              inspection,
-              workspaceAccess.navigation.dock().tabs,
-            );
-            returningRef.current = { inspection, destination, activeElement, conversationKey };
-            if (!returnFromWorkspaceInspection(workspaceAccess, inspection)) {
-              returningRef.current = null;
-            }
-          },
-        }
-      : undefined;
+  const inspected = inspection && inspection.viewId === materialViewId ? inspection : null;
+  const inspectionReturn = inspected
+    ? {
+        inspection: inspected,
+        onReturn() {
+          const activeElement = inspected.origin.ownerDocument.activeElement;
+          const destination = resolveInspectionReturn(
+            inspected,
+            workspaceAccess.navigation.dock().tabs,
+          );
+          returningRef.current = {
+            inspection: inspected,
+            destination,
+            activeElement,
+            conversationKey,
+          };
+          if (!returnFromWorkspaceInspection(workspaceAccess, inspected)) {
+            returningRef.current = null;
+          }
+        },
+      }
+    : undefined;
   const requestComposerFocus = (
     focus = focusComposerTarget.bind(null, composerAccess),
     source?: "reference",
@@ -381,30 +386,33 @@ export function useInspectionFocus({
     composerRequest.current = request;
     setComposerRender(request.completion);
   };
-  const { navigation } = workspaceAccess;
-  const besideConversation =
-    dockFills && dockAvailable ? navigation.fillWithDock.bind(navigation, false) : undefined;
-  const leaveMaterial =
-    besideConversation ??
-    returnToTaskSource ??
-    inspectionReturn?.onReturn ??
-    (showingLauncher || dockFills ? collapseWorkspaceDock.bind(null, workspaceAccess) : undefined);
-  const onMaterialKeyDown =
-    !settingsOpen && leaveMaterial
-      ? (event: KeyboardEvent<HTMLElement>) => {
-          if (
-            event.key !== "Escape" ||
-            event.defaultPrevented ||
-            isImeKey(event.nativeEvent) ||
-            !event.currentTarget.contains(event.target as Node)
-          ) {
-            return;
-          }
-          event.preventDefault();
-          event.stopPropagation();
-          leaveMaterial();
-        }
-      : undefined;
+  const leavable =
+    !settingsOpen && (dockFills || showingLauncher || !!taskSource || inspected !== null);
+  const leaveMaterial = () => {
+    if (dockFills && dockAvailable) {
+      workspaceAccess.navigation.fillWithDock(false);
+    } else if (returnToTaskSource) {
+      returnToTaskSource();
+    } else if (inspectionReturn) {
+      inspectionReturn.onReturn();
+    } else {
+      collapseWorkspaceDock(workspaceAccess);
+    }
+  };
+  const onMaterialKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    if (
+      !leavable ||
+      event.key !== "Escape" ||
+      event.defaultPrevented ||
+      isImeKey(event.nativeEvent) ||
+      !event.currentTarget.contains(event.target as Node)
+    ) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    leaveMaterial();
+  };
 
   return {
     workspaceLayerRef,

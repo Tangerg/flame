@@ -91,15 +91,10 @@ const styles = stylex.create({
     flexDirection: "column",
     flex: 1,
     minHeight: 0,
-    containerType: "inline-size",
-    containerName: "conversation",
     "--transcript-jump-gap": space.s4,
   },
   // In the Dock the transcript starts on the Dock's text edge, not the conversation's.
-  dockGutter: {
-    [readingGutter.narrow]: layout.edgeGutter,
-    [readingGutter.wide]: layout.edgeGutter,
-  },
+  dockGutter: { [readingGutter.inline]: layout.edgeGutter },
   edge: { height: space.s3 },
   failure: { padding: layout.edgeGutter },
 });

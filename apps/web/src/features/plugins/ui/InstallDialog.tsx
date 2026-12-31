@@ -29,7 +29,7 @@ export function InstallDialog({
   const t = useT();
   const [choice, setChoice] = useState<PackageChoice>();
   const [isolated, setIsolated] = useState(false);
-  const isolation = useSettingsField(REQUIRE_ISOLATION_FIELD);
+  const { ref: isolationRef, label: isolationLabel } = useSettingsField(REQUIRE_ISOLATION_FIELD);
   const isRunning = command?.phase === "running";
   const isHeld = isRunning || command?.phase === "unanswered";
   return (
@@ -59,7 +59,7 @@ export function InstallDialog({
         }}
       />
       <Checkbox
-        ref={isolation.ref}
+        ref={isolationRef}
         checked={isolated}
         disabled={isHeld}
         onCheckedChange={(next) => {
@@ -67,7 +67,7 @@ export function InstallDialog({
           onEdit();
         }}
       >
-        {isolation.label}
+        {isolationLabel}
       </Checkbox>
     </FormDialog>
   );

@@ -1,14 +1,18 @@
 import * as stylex from "@stylexjs/stylex";
 import { clsx } from "clsx";
-import type { ReactNode } from "react";
+import {
+  createContext,
+  use,
+  useLayoutEffect,
+  useState,
+  type ReactNode,
+} from "react";
 import { LatestButton } from "./latest-button";
 import { ReadingList, useReadingState } from "./reading-list";
+import { useScrollbarRoom } from "./reading-scrollbar";
 import { Retained } from "../basic/retained";
 import { Skeleton, SkeletonGroup } from "../basic/skeleton";
 import { layout, leading, radius, space, type } from "../tokens.stylex";
-
-const besides = (width: string) =>
-  `max(${layout.edgeGutter}, (${width} - ${layout.readingWidth}) / 2)`;
 
 const holdsNotice = ":has(> [data-slot='notice'])";
 
@@ -21,13 +25,9 @@ const styles = stylex.create({
     minWidth: 0,
   },
   // Lines stay short enough to read however wide the panel is.
-  column: { minWidth: 0, paddingInline: besides("100%") },
-  // The scroller keeps room for a scrollbar at its end. The talk stays in line with the
-  // dock all the same.
-  row: {
+  column: {
     minWidth: 0,
-    paddingInlineStart: besides("100cqi"),
-    paddingInlineEnd: `calc(${besides("100cqi")} - (100cqi - 100%))`,
+    paddingInline: `max(${layout.edgeGutter}, (100% - ${layout.readingWidth}) / 2)`,
   },
   header: {
     display: { default: null, ":empty": "none" },
@@ -57,7 +57,8 @@ const styles = stylex.create({
     paddingBlockStart: space.s2,
     paddingBlockEnd: layout.compactGutter,
   },
-  transcript: { position: "relative", containerType: "inline-size" },
+  transcript: { position: "relative" },
+  viewport: { scrollbarGutter: "stable both-edges" },
   loading: {
     gap: "calc(1lh - 0.65em)",
     paddingBlockStart: space.s4,
@@ -72,6 +73,8 @@ const styles = stylex.create({
   },
   loadingLine: { height: "0.65em", borderRadius: radius.xs },
 });
+
+const ScrollbarRoom = createContext<(room: number) => void>(() => {});
 
 /**
  * A talk with an agent over the dock its reader answers in. It fills an
@@ -89,11 +92,12 @@ export function Conversation({
   /** A `Transcript`, or what stands there until something was said. */
   children: ReactNode;
 }) {
+  const [scrollbarRoom, setScrollbarRoom] = useState(0);
   return (
     <div data-slot="conversation" {...stylex.props(styles.fill)}>
       <div {...stylex.props(styles.places)}>
         <Retained shown={!instead} {...stylex.props(styles.fill, styles.place)}>
-          {children}
+          <ScrollbarRoom value={setScrollbarRoom}>{children}</ScrollbarRoom>
         </Retained>
         {instead && (
           <div {...stylex.props(styles.fill, styles.place)}>{instead}</div>
@@ -102,6 +106,7 @@ export function Conversation({
       <div
         data-slot="conversation-dock"
         {...stylex.props(styles.column, styles.dock)}
+        style={{ marginInline: scrollbarRoom / 2 }}
       >
         {dock}
       </div>
@@ -148,12 +153,19 @@ export function Transcript<T>({
   latestLabel,
 }: TranscriptProps<T>) {
   const [reader, follow] = useReadingState();
+  const scrollbarRoom = useScrollbarRoom(reader?.list);
+  const tellRoom = use(ScrollbarRoom);
+  useLayoutEffect(() => {
+    tellRoom(scrollbarRoom);
+    return () => tellRoom(0);
+  }, [tellRoom, scrollbarRoom]);
   const last = items.at(-1);
   return (
     <div {...stylex.props(styles.fill, styles.transcript)}>
       <ReadingList
         role="group"
         label={label}
+        className={stylex.props(styles.viewport).className}
         data={items}
         keyExtractor={keyOf}
         onFollowChange={follow}
@@ -161,13 +173,13 @@ export function Transcript<T>({
         keepsStart={(item) => partOf(item) === "reply"}
         header={
           header && (
-            <div {...stylex.props(styles.row, styles.header)}>{header}</div>
+            <div {...stylex.props(styles.column, styles.header)}>{header}</div>
           )
         }
         footer={
           <div
             {...stylex.props(
-              styles.row,
+              styles.column,
               gapBetween(last && partOf(last), "activity"),
               styles.footer,
             )}
@@ -178,7 +190,7 @@ export function Transcript<T>({
         renderItem={(item, index) => (
           <div
             {...stylex.props(
-              styles.row,
+              styles.column,
               gapBetween(
                 index > 0 ? partOf(items[index - 1]!) : undefined,
                 partOf(item),

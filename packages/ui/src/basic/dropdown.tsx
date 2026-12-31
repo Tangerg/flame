@@ -368,7 +368,7 @@ function DropdownItem({
   ...props
 }: DropdownItemProps) {
   const selection = use(SelectionContext);
-  const handoff = use(HandoffContext);
+  const handoffRef = use(HandoffContext);
   const submenu = use(SubmenuContext);
   const press = usePressFeedback(props);
   const key = submenu || selection.mode === "none" ? undefined : id;
@@ -380,7 +380,7 @@ function DropdownItem({
     ...press.events,
     onClick(event: Parameters<NonNullable<typeof onClick>>[0]) {
       onClick?.(event);
-      if (onAfterClose) handoff.current = { run: onAfterClose };
+      if (onAfterClose) handoffRef.current = { run: onAfterClose };
     },
     onMouseEnter(event: Parameters<NonNullable<typeof onMouseEnter>>[0]) {
       onMouseEnter?.(event);

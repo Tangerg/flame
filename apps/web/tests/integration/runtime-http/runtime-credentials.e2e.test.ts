@@ -41,15 +41,12 @@ const fixture = useRuntimeFixture({
   instructions: distributionInstructions,
 });
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  localStorage.clear();
+  vi.unstubAllGlobals();
+});
 
 it("dispatches both commands after the desktop host supplies its local credential", async () => {
-  const browserStorage = new Map<string, string>();
-  vi.stubGlobal("localStorage", {
-    getItem: (key: string) => browserStorage.get(key) ?? null,
-    setItem: (key: string, value: string) => browserStorage.set(key, value),
-    removeItem: (key: string) => browserStorage.delete(key),
-  });
   const endpoint = fixture.baseUrl;
   const localToken = fixture.localToken;
   if (!localToken) throw new Error("the Runtime did not create its local credential");

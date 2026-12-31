@@ -3,6 +3,7 @@ import { type NotificationFeed } from "@/features/notifications/public/notificat
 import { WindowNotifications } from "@/features/notifications/toaster/window";
 import { bindClientPageLifecycle } from "@/app/pageLifecycle";
 import { installMarkdownCopy } from "@/features/chat/message/ui/markdown/markdownSelectionCopy";
+import { followLanguage } from "@/lib/i18n/index";
 import { createVisualClient } from "./client";
 import { disposeOnHmr } from "@/lib/hmr";
 import { createFlameClient, type FlameClient } from "@flame/runtime-client";
@@ -575,7 +576,7 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
       );
       visualClient.workspace.layout.setState({
         sidebarCollapsed: !sidebarOpen,
-        sidebarLayout: null,
+        sidebarWidth: null,
       });
       return <VisualAgentStateFixture state={state} delivery={delivery} />;
     }
@@ -661,8 +662,10 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
 }
 
 root.render(<WindowNotifications start={startFixture} />);
+const forgetLanguage = followLanguage(document);
 const disposeMarkdownCopy = installMarkdownCopy(document);
 const unmount = () => {
+  forgetLanguage();
   disposeMarkdownCopy();
   root.unmount();
 };

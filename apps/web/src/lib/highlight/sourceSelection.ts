@@ -116,8 +116,13 @@ export class SourceSelection {
   private pressed = false;
   /** Where the selection of the pointer that is still down has started. */
   private origin: Place | undefined;
+  private source = "";
+  private firstLine = 1;
 
-  constructor(private readonly reading: () => { source: string; firstLine: number }) {}
+  opened(source: string, firstLine: number): void {
+    this.source = source;
+    this.firstLine = firstLine;
+  }
 
   connect(host: HTMLElement): () => void {
     const document = host.ownerDocument;
@@ -158,9 +163,9 @@ export class SourceSelection {
   }
 
   selected(): SelectedSource | undefined {
-    if (!this.span) return undefined;
-    const { source, firstLine } = this.reading();
-    const { start, end } = this.span;
+    const { span, source, firstLine } = this;
+    if (!span) return undefined;
+    const { start, end } = span;
     const text = source.slice(sourceOffset(source, start), sourceOffset(source, end));
     if (text === "") return undefined;
     const startLine = firstLine + start.line;

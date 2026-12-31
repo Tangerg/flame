@@ -34,14 +34,12 @@ export function resultPage<Item>({
   items,
   page: requested,
   size,
-  first,
   locale,
   onPageChange,
 }: {
   items: readonly Item[] | ((limit: number) => readonly Item[]);
   page: number;
   size: number;
-  first: RefObject<HTMLElement | null>;
   locale: string;
   onPageChange(page: number): void;
 }) {
@@ -70,7 +68,6 @@ export function resultPage<Item>({
         end > offset + 1
           ? numbers.formatRange(offset + 1, end)
           : numbers.format(end),
-      start: { page, first },
       onMove(direction: PageDirection) {
         if (direction === "previous" ? previous : next) {
           onPageChange(page + (direction === "previous" ? -1 : 1));

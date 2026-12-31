@@ -1,9 +1,12 @@
-import { failureText } from "./rpcErrors";
 import { useLayoutEffect, useRef, useState } from "react";
+import { useT } from "./i18n/index";
+import { failureText } from "./rpcErrors";
+
 export type AsyncFeedback =
   { state: "idle" | "busy" } | { state: "ok" } | { state: "error"; reason: string };
 
 export function useAsyncFeedback(materialGeneration?: unknown) {
+  const t = useT();
   const generation = useRef(materialGeneration);
   const lease = useRef<object>({});
   const [material, setMaterial] = useState<{ generation: unknown; feedback: AsyncFeedback }>(
@@ -37,24 +40,20 @@ export function useAsyncFeedback(materialGeneration?: unknown) {
     fallback: string,
     ignoreError?: (error: unknown) => boolean,
   ) => {
-    const admittedLease = (lease.current = {});
+    const admittedLease = {};
+    lease.current = admittedLease;
     const admittedGeneration = generation.current;
     publish({ state: "busy" });
-    try {
-      const r = await op();
-      if (lease.current !== admittedLease || !Object.is(generation.current, admittedGeneration)) {
-        return;
-      }
-      publish(r.ok ? { state: "ok" } : { state: "error", reason: r.error ?? fallback });
-    } catch (error) {
-      if (lease.current !== admittedLease || !Object.is(generation.current, admittedGeneration)) {
-        return;
-      }
-      if (ignoreError?.(error)) {
-        publish({ state: "idle" });
-        return;
-      }
-      fail(failureText(error, fallback));
+    const settled = await Promise.try(op).then(
+      ({ ok, error }): AsyncFeedback =>
+        ok ? { state: "ok" } : { state: "error", reason: error ?? fallback },
+      (error: unknown): AsyncFeedback =>
+        ignoreError?.(error)
+          ? { state: "idle" }
+          : { state: "error", reason: failureText(t, error, fallback) },
+    );
+    if (lease.current === admittedLease && Object.is(generation.current, admittedGeneration)) {
+      publish(settled);
     }
   };
 

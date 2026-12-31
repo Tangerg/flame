@@ -33,10 +33,9 @@ export class CommandBatch {
     return this.#cursor.phase === "observing";
   }
 
-  someRemainingResource(matches: (resource: string) => boolean) {
-    return this.steps
-      .slice(this.#cursor.index)
-      .some(({ resource }) => matches(resource));
+  /** What its next steps change. */
+  get remaining(): string[] {
+    return this.steps.slice(this.#cursor.index).map(({ resource }) => resource);
   }
 
   observe(context: SettingsContext) {

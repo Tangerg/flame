@@ -12,7 +12,12 @@ import {
   valueText,
 } from "../contracts/records";
 import { sourceRecords } from "../contracts/projections";
-import { isDraftPath, rowFields } from "../contracts/surfaceData";
+import type { Operation } from "../contracts/operations";
+import {
+  isDraftPath,
+  operationResultPath,
+  rowFields,
+} from "../contracts/surfaceData";
 import { useDisplay, useInteractions, usePreference } from "./display";
 
 type DataRow = {
@@ -118,6 +123,12 @@ function HiddenSelection({
 
 type RenderRows = (view: RowView) => React.ReactNode;
 
+function sourceOf(operations: ReadonlyMap<string, Operation>, path: string) {
+  return [...operations.values()].find(({ id }) =>
+    path.startsWith(operationResultPath(id) + "/"),
+  )?.binding;
+}
+
 function SourcedRows({
   context,
   resolved,
@@ -133,11 +144,13 @@ function SourcedRows({
     source?: SourceView,
   ) => React.ReactNode;
 }) {
+  "use no memo"; // The SDK's records change in place.
   const { dataContext, componentModel } = context;
   const source = useSignalValue(dataContext.dataModel.getSignal(resolved));
   const [inspecting, inspect] = useState(false);
   const { t } = useDisplay();
-  const binding = useInteractions(inspecting)?.sourceOf(resolved);
+  const operations = useInteractions(inspecting)?.operations;
+  const binding = operations && sourceOf(operations, resolved);
   const expression = componentModel.properties.rows;
   const derived = expression?.["@call"] !== undefined;
   // React props contain copies. Resolve against the SDK's current records
@@ -247,6 +260,7 @@ function RowResults({
   source?: SourceView;
   render: (view: RowView) => React.ReactNode;
 }) {
+  "use no memo"; // The SDK's records change in place.
   const { t, readOnly, edit } = useDisplay();
   const selected = valueText(selection?.value);
   if (!Array.isArray(data)) return <Metadata>{t("data.unavailable")}</Metadata>;

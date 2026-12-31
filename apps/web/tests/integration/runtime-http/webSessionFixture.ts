@@ -21,7 +21,7 @@ import { invalidateWorkspaceEvent } from "@/features/workspace/adapters/queryInv
 import { subscribeRuntimeWorkspaceEvents } from "@/features/workspace/adapters/runtimeWorkspaceEvents";
 import type { TopicName } from "@flame/runtime-client/wire";
 
-import { onTestFinished, vi } from "vitest";
+import { onTestFinished } from "vitest";
 import { within } from "./observation";
 
 /** Delay the old watch without holding responses to other HTTP requests. */
@@ -95,12 +95,7 @@ export async function openWebConversation(
   sessionId: string,
   present?: Parameters<typeof openWebSession>[2],
 ) {
-  // Node keeps localStorage only in a file.
-  vi.stubGlobal("localStorage", sessionStorage);
-  onTestFinished(() => {
-    sessionStorage.clear();
-    vi.unstubAllGlobals();
-  });
+  onTestFinished(() => localStorage.clear());
   const web = openWebSession(client, sessionId, present);
   const sidecar = createSidecarClient({ baseUrl });
   web.connection.start(runtimeServiceInspector({ endpoint: baseUrl, client, sidecar }));

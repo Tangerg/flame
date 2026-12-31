@@ -338,7 +338,7 @@ function TreeRow({
   isCurrent,
   isBusy,
   onOpen,
-  render = (row) => row,
+  render,
   ...props
 }: TreeRowProps) {
   const own = useRef<HTMLDivElement>(null);
@@ -359,16 +359,17 @@ function TreeRow({
           isCurrent ? styles.current : isHovered && styles.hover,
         ).className ?? ""
       }
-      render={(item) =>
-        render(
+      render={(item) => {
+        const line = (
           <div
             {...item}
             data-slot="tree-row"
             aria-describedby={description}
             aria-current={isCurrent || undefined}
-          />,
-        )
-      }
+          />
+        );
+        return render ? render(line) : line;
+      }}
       onAction={
         onOpen &&
         (() => {

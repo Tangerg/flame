@@ -20,6 +20,7 @@ import {
   RecordMeta,
   RecordDisclosure,
   Switch,
+  useNow,
 } from "@flame/ui";
 import { providerDisplayName } from "@flame/ui/provider-labels";
 import { effortName } from "./effort";
@@ -91,6 +92,7 @@ function ScheduleRow({
   const name = nameOf(item);
   const more = t("actions.more", { name });
   const { nextRunAt, latestRun, latestRefusal, modelSelection } = item;
+  const today = useNow("day");
   const project = projectOf(item);
   const starting =
     sent?.id === item.id &&
@@ -110,7 +112,7 @@ function ScheduleRow({
           <span>{repeatInZone(item, locale, t)}</span>
           {nextRunAt !== undefined && (
             <time dateTime={nextRunAt}>
-              {t("next", { time: formatMoment(locale, nextRunAt) })}
+              {t("next", { time: formatMoment(locale, nextRunAt, today) })}
             </time>
           )}
           {project && <span>{project}</span>}
@@ -158,7 +160,7 @@ function ScheduleRow({
                 <Notice
                   status="warning"
                   title={t("run.refused", {
-                    time: formatMoment(locale, latestRefusal.firedAt),
+                    time: formatMoment(locale, latestRefusal.firedAt, today),
                   })}
                 >
                   {problemText(latestRefusal, t)}

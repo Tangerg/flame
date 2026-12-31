@@ -115,16 +115,16 @@ export function SuggestionPopup({
   retry,
 }: SuggestionPopupProps) {
   const id = useId();
-  const frame = use(SuggestionFrameContext);
+  const frameRef = use(SuggestionFrameContext);
   const active =
     selectedIndex === null ? undefined : options[selectedIndex]?.id;
   const reference = useMemo(
     () => ({
       contextElement: owner,
       getBoundingClientRect: () =>
-        anchorRect(owner, frame?.current ?? owner, tokenLength),
+        anchorRect(owner, frameRef?.current ?? owner, tokenLength),
     }),
-    [owner, frame, tokenLength],
+    [owner, frameRef, tokenLength],
   );
   const { layer, placement, isPositioned, update } = useAnchoredLayer({
     anchor: reference,

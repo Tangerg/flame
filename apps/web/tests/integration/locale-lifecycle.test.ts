@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
+import { afterEach, expect, it, onTestFinished } from "vitest";
 import { startKernel, stopKernel } from "@/extensions/bootstrap";
 import { definePlugin } from "@/extensions/definePlugin";
 import { contributionsTo } from "@/extensions/kernel";
@@ -19,20 +19,15 @@ const revisedChinese = { "common.copied": "复制完成" };
 const french = { "common.copied": "Copié" };
 const chineseOffered = new Set(["zh"]);
 
-beforeEach(() => {
-  vi.stubGlobal("localStorage", sessionStorage);
-});
-
 afterEach(() => {
   setLocale("en");
   retireProvisionalLocale(new Set());
-  sessionStorage.clear();
-  vi.unstubAllGlobals();
+  localStorage.clear();
 });
 
 it("remembers a chosen language that is already active", () => {
   setLocale("en");
-  sessionStorage.clear();
+  localStorage.clear();
   setLocale("en");
   expect(localStorage.getItem(LOCALE_STORAGE_KEY)).toBe("en");
 });

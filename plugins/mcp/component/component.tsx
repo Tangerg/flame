@@ -251,9 +251,9 @@ function McpServersPane({
             cancelLabel={t("common.cancel")}
             destructive
             isPending={state.commands.get(concerned)?.phase === "running"}
-            disabled={settings.busy(concerned)}
+            disabled={state.held.has(concerned)}
             invalidated={
-              !settings.busy(concerned) &&
+              !state.held.has(concerned) &&
               confirmationIssue(
                 t,
                 task.server.version,

@@ -13,7 +13,7 @@ export function searchWithWordSegmentation<Result>(
   }
 
   const segmenter = new Intl.Segmenter(
-    globalThis.document?.documentElement.lang || undefined,
+    document.documentElement.lang || undefined,
     { granularity: "word" },
   );
   const words = terms.flatMap((term) =>

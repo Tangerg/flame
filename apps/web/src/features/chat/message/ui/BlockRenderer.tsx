@@ -66,12 +66,8 @@ const styles = stylex.create({
     gridTemplateColumns: "minmax(0, 1fr)",
   },
   literal: { whiteSpace: "pre-wrap", overflowWrap: "anywhere", lineHeight: leading.body },
-  // A figure or a table that does not fit the text uses the free room beside it. The figure
-  // stays centered and clear of the rail, and the table keeps its start edge.
-  reply: {
-    [room.figure]: `calc(100cqi - 2 * ${space.s14})`,
-    [room.table]: `calc((100cqi + 100%) / 2 - ${space.s8})`,
-  },
+  // A figure or a table that does not fit the text uses the free room beside it, clear of the rail.
+  reply: { [room.wideMargin]: space.s14 },
 });
 
 // The transcript fades at its edge. A row that moves without a layer of its own fades with it.

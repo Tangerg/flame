@@ -19,11 +19,6 @@ const PIECE = new RegExp(
   `(?<end>[${CLOSE}](?=[${CLOSE}${OPEN}]))|(?<start>(?<=[${OPEN}]|^)[${OPEN}])|(?<keep>\\d ${UNIT})`,
   "gu",
 );
-// WebKit has no text-spacing-trim. Where it exists, a second trim would overlap the marks.
-const trims =
-  typeof CSS !== "undefined" &&
-  !CSS.supports("text-spacing-trim", "trim-start");
-
 type Point = { line: number; column: number; offset?: number };
 type TextNode = {
   type: "text";
@@ -50,6 +45,8 @@ function part({ position }: TextNode, value: string, index: number): TextNode {
 
 /** Closes the gap between neighbouring full-width marks and keeps a quantity with its unit. */
 export function rehypeTypesetting() {
+  // WebKit has no text-spacing-trim. Where it exists, a second trim would overlap the marks.
+  const trims = !CSS.supports("text-spacing-trim", "trim-start");
   return (tree: Parameters<typeof visit>[0]): void => {
     visit(tree, (node, index, parent) => {
       const { tagName } = node as { tagName?: string };

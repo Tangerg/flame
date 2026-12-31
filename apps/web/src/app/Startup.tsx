@@ -48,16 +48,12 @@ export function StartupFailure({
   const [pending, setPending] = useState(false);
   const [closeFailure, setCloseFailure] = useState<{ error: unknown }>();
   useLayoutEffect(() => leaveStartupScreen(document), []);
-  const retry = async () => {
+  const retry = () => {
     if (pending) return;
     setPending(true);
-    try {
-      await reload();
-    } catch (failure) {
-      setCloseFailure({ error: failure });
-    } finally {
-      setPending(false);
-    }
+    void reload()
+      .catch((failure: unknown) => setCloseFailure({ error: failure }))
+      .finally(() => setPending(false));
   };
   return (
     <main role="alert" {...stylex.props(styles.page)}>
@@ -65,13 +61,7 @@ export function StartupFailure({
         <h1 {...stylex.props(styles.title, type.displaySm)}>{t("startup.failed.title")}</h1>
         <p {...stylex.props(styles.body, type.uiMd)}>{failureMessage(error)}</p>
         <div {...stylex.props(styles.actions)}>
-          <Button
-            variant="primary"
-            isPending={pending}
-            onClick={() => {
-              void retry();
-            }}
-          >
+          <Button variant="primary" isPending={pending} onClick={retry}>
             {t("common.retry")}
           </Button>
         </div>

@@ -43,22 +43,34 @@ function decode(text: string | null): unknown {
   }
 }
 
-class KeptRecords<T> {
+interface KeptRecords<T> {
+  get(id: string): { value: T | undefined; issue?: KeptStateIssue<T> };
+  update(id: string, mutate: (current: T | undefined) => T | undefined): void;
+}
+
+class KeptStore<T> {
   readonly #observed = new Map<string, Copy<T>>();
   readonly #prefix: string;
   readonly #parse: (kept: unknown) => T | undefined;
-  #version = 0;
+  #records: KeptRecords<T>;
 
   constructor(prefix: string, parse: (kept: unknown) => T | undefined) {
     this.#prefix = prefix;
     this.#parse = parse;
+    this.#records = this.#handOut();
   }
 
-  version = () => this.#version;
+  // What a component reads must change its identity with its content, or React
+  // keeps what was derived from the older content.
+  #handOut(): KeptRecords<T> {
+    return { get: (id) => this.#get(id), update: this.update };
+  }
+
+  records = () => this.#records;
 
   subscribe = (listener: () => void) => {
     const changed = () => {
-      this.#version++;
+      this.#records = this.#handOut();
       listener();
     };
     const external = (event: StorageEvent) => {
@@ -109,7 +121,7 @@ class KeptRecords<T> {
     return copy;
   }
 
-  get(id: string) {
+  #get(id: string) {
     const key = this.#prefix + id;
     const { value, pending, problem } = this.#current(key);
     const issue = problem && {
@@ -120,7 +132,7 @@ class KeptRecords<T> {
     return { value, issue };
   }
 
-  update(id: string, mutate: (current: T | undefined) => T | undefined) {
+  update: KeptRecords<T>["update"] = (id, mutate) => {
     const key = this.#prefix + id;
     // Never adopt an unread value as the baseline for an edit made against an empty field.
     const current = this.#observed.get(key) ?? this.#current(key);
@@ -128,7 +140,7 @@ class KeptRecords<T> {
     if (Object.is(value, current.value)) return;
     this.#persist(key, current, value);
     localChanges.dispatchEvent(new Event(this.#prefix));
-  }
+  };
 
   #retry(key: string) {
     const current = this.#current(key);
@@ -175,9 +187,8 @@ export function useKeptRecords<T>(
   prefix: string,
   parse: (kept: unknown) => T | undefined,
 ) {
-  const [records] = useState(() => new KeptRecords(prefix, parse));
-  useSyncExternalStore(records.subscribe, records.version);
-  return records;
+  const [store] = useState(() => new KeptStore(prefix, parse));
+  return useSyncExternalStore(store.subscribe, store.records);
 }
 
 /** State kept on this device for the plugin installation. The view captures its key and parser on mount. */
@@ -188,21 +199,21 @@ export function useKeptState<T>(
   name: string,
   parse: (kept: unknown) => T | undefined,
 ) {
-  const records = useKeptRecords(
+  const { get, update } = useKeptRecords(
     ["flame.view", installationId, componentId, name].join("."),
     parse,
   );
-  const { value, issue } = records.get("");
+  const { value, issue } = get("");
   const setValue = useCallback(
     (next: SetStateAction<T | undefined>) => {
-      records.update(
+      update(
         "",
         typeof next === "function"
           ? (next as (current: T | undefined) => T | undefined)
           : () => next,
       );
     },
-    [records],
+    [update],
   );
   return [value, setValue, issue] as const;
 }

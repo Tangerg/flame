@@ -9,6 +9,7 @@ const reactModules = new Set([
   "react-dom/client",
   "react/jsx-runtime",
   "react/jsx-dev-runtime",
+  "react/compiler-runtime",
 ]);
 const defaultModules = new Set(["react", "react-dom", "react-dom/client"]);
 

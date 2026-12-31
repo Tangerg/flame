@@ -68,10 +68,10 @@ export function RatingBar<Value extends string>({
   description,
   pendingValue,
   readOnly,
-  comment,
+  comment: { label: commentLabel, state, ref, isPending, onOpen },
 }: RatingBarProps<Value>) {
-  const busy = pendingValue !== undefined || comment.isPending;
-  const warning = comment.state === "warning";
+  const busy = pendingValue !== undefined || isPending;
+  const warning = state === "warning";
   return (
     <div
       role="group"
@@ -97,23 +97,19 @@ export function RatingBar<Value extends string>({
         </Tooltip.Button>
       ))}
       <Tooltip.Button
-        ref={comment.ref}
-        aria-label={comment.label}
+        ref={ref}
+        aria-label={commentLabel}
         aria-haspopup="dialog"
         size="sm"
         isIconOnly
         variant="ghost"
         disabled={busy}
-        isPending={comment.isPending}
-        onClick={(event) => comment.onOpen(event.currentTarget)}
+        isPending={isPending}
+        onClick={(event) => onOpen(event.currentTarget)}
       >
         <Icon
           glyph={
-            warning
-              ? MessageAlert
-              : comment.state === "empty"
-                ? MessagePlus
-                : Message
+            warning ? MessageAlert : state === "empty" ? MessagePlus : Message
           }
           {...stylex.props(warning && styles.warning)}
         />

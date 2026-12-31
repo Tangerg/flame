@@ -27,13 +27,13 @@ function FolderDialog({
     <FormDialog
       open
       title={t("session.directory.title")}
-      description={elsewhere && <RuntimeLocation endpoint={endpoint} onThisComputer={false} />}
+      description={elsewhere && <RuntimeLocation endpoint={endpoint} />}
       feedback={
         error &&
         error.kind !== "folder" && (
           <Notice status="danger">
             {error.kind === "request"
-              ? (rpcErrorText(error.cause) ?? t("runtime.connection.unavailable"))
+              ? (rpcErrorText(t, error.cause) ?? t("runtime.connection.unavailable"))
               : t("session.error.chooseWorkingDirectory")}
           </Notice>
         )

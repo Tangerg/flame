@@ -10,7 +10,7 @@ export function ComposerPersistenceNotice() {
   const composer = useComposer();
   const persistence = composer.usePersistenceState();
   const t = useT();
-  const copyDrafts = useCopy(composer.getRecoveryDrafts(), t("composer.persistence.copy"));
+  const copyDrafts = useCopy(composer.getRecoveryDrafts, t("composer.persistence.copy"));
   const loading = persistence.status === "loading";
   const loadingLong = useHeld(loading, LOADING_WORTH_SAYING_MS);
 

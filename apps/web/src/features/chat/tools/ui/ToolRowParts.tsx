@@ -99,7 +99,7 @@ export function useToolRowActions(
           reportPluginError(owner, "command", error, `tool view opener: ${opener.id}`);
           return {
             ok: false,
-            error: `${t("toolAction.failed", { action: label })} ${failureText(error, String(error))}`,
+            error: `${t("toolAction.failed", { action: label })} ${failureText(t, error, String(error))}`,
           };
         }
       }, label);

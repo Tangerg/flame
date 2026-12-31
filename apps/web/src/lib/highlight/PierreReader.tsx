@@ -64,6 +64,22 @@ export interface SourceReader {
 
 let revision = 0;
 
+/** One content of a file. The view draws an item again once its version is another. */
+function fileItem(
+  path: string,
+  contents: string,
+  sourceKey: string,
+  firstLine: number,
+): CodeViewFileItem {
+  revision += 1;
+  return {
+    id: path,
+    type: "file",
+    version: revision,
+    file: { name: path, contents, cacheKey: JSON.stringify([path, sourceKey, firstLine]) },
+  };
+}
+
 /** Reads one file. It draws only the lines near the view, so its length does not matter. */
 export function PierreReader({
   ref,
@@ -98,28 +114,14 @@ export function PierreReader({
   const viewer = useRef<CodeViewHandle<undefined, undefined>>(null);
   const reader = useRef<HTMLDivElement>(null);
   const { start: firstLine, end: lastLine } = lines;
-  const items = useMemo<CodeViewFileItem[]>(
-    () => [
-      {
-        id: path,
-        type: "file",
-        version: ++revision,
-        file: {
-          name: path,
-          contents: source,
-          cacheKey: JSON.stringify([path, sourceKey, firstLine]),
-        },
-      },
-    ],
+  const items = useMemo(
+    () => [fileItem(path, source, sourceKey, firstLine)],
     [path, source, sourceKey, firstLine],
   );
 
-  const reading = useRef({ source, firstLine });
-  const [selection] = useState(() => new SourceSelection(() => reading.current));
-  useLayoutEffect(() => {
-    reading.current = { source, firstLine };
-  });
+  const [selection] = useState(() => new SourceSelection());
   useLayoutEffect(() => selection.connect(frame.current!), [selection]);
+  useLayoutEffect(() => selection.opened(source, firstLine), [selection, source, firstLine]);
   useReaderRegion(reader, path);
   useReaderArrival(reader, takesFocus);
 

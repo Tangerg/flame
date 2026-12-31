@@ -14,6 +14,7 @@
 ) {
   --cell-inset: calc(var(--fs-prose) * 0.75);
   margin-inline: calc(-1 * var(--cell-inset));
+  container: prose-table / inline-size;
 }
 :where([data-slot="prose-table"]) :is(th, td) {
   padding-inline: var(--cell-inset, calc(var(--fs-prose) * 0.75));
@@ -55,15 +56,10 @@
 :where([data-slot="prose-table"]:dir(rtl)) > tbody > tr > td:dir(ltr) {
   text-align: right;
 }
-@container (max-width: 600px) {
-  :where(:is([data-prose], [data-prose] details) > *):where(
-    :has(> [data-slot="prose-table"])
-  ) {
-    --cell-inset: calc(var(--fs-prose) / 2);
-    /* Leave three em for short headings and measurements beside a long column. */
-    & th:not([scope="row"]) {
-      min-inline-size: 4em;
-    }
+@container prose-table (width < 36rem) {
+  /* Leave three em for short headings and measurements beside a long column. */
+  :where([data-slot="prose-table"]) th:not([scope="row"]) {
+    min-inline-size: 4em;
   }
 }
 :where([data-slot="prose-table"]) td code {

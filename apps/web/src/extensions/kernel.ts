@@ -43,5 +43,5 @@ export function contributionsTo<T>(point: ExtensionPoint<T>): Readable<Contribut
 
 export function useContributions<T>(point: ExtensionPoint<T>): Contributions<T> {
   const view = contributionsTo(point);
-  return useSyncExternalStore(view.subscribe, view.get, () => NOTHING);
+  return useSyncExternalStore(view.subscribe, view.get);
 }

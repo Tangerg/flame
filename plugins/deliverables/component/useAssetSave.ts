@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useRef } from "react";
 import { useContextState, type WorkbenchContext } from "@flame/component-sdk";
 import { ASSET_MIME } from "../contracts/media";
 import { METHODS } from "../contracts/methods";
@@ -34,20 +34,15 @@ export function useAssetSave(
     received: number;
     total: number;
   }>(context);
-  const saving = useMemo(
-    () => ({
-      active: false,
-      controller: undefined as AbortController | undefined,
-    }),
-    [context],
-  );
+  const saving = useRef<{ active: boolean; controller?: AbortController }>({
+    active: false,
+  });
 
   const save = useCallback(
     async ({ asset, filename }: ReturnType<typeof preparedFile>) => {
-      if (signal.aborted || saving.active) return;
+      if (signal.aborted || saving.current.active) return;
       const controller = new AbortController();
-      saving.controller = controller;
-      saving.active = true;
+      saving.current = { active: true, controller };
       const lifetime = AbortSignal.any([signal, controller.signal]);
       setTransfer({
         filename,
@@ -64,7 +59,7 @@ export function useAssetSave(
           },
         );
         lifetime.throwIfAborted();
-        saving.controller = undefined;
+        saving.current.controller = undefined;
         const result = await context.saveFile({
           filename,
           mime: asset.mime,
@@ -84,17 +79,16 @@ export function useAssetSave(
           }
         }
       } finally {
-        saving.active = false;
-        saving.controller = undefined;
+        saving.current = { active: false };
         if (!signal.aborted) setTransfer(undefined);
       }
     },
-    [context, operations, saving, setTransfer, signal, tell],
+    [context, operations, setTransfer, signal, tell],
   );
 
   return {
     save,
     transfer,
-    cancelTransfer: () => saving.controller?.abort(),
+    cancelTransfer: () => saving.current.controller?.abort(),
   };
 }

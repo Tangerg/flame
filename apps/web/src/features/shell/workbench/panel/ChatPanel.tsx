@@ -41,7 +41,7 @@ import {
   type WorkspaceViewSpec,
 } from "@/features/workspace/public/views";
 import { useExtensionPoint } from "@/extensions/selectors/extensions";
-import { useDockLayout } from "@/features/workspace/public/sidebarDrawer";
+import { useDockWidth } from "@/features/workspace/public/sidebarDrawer";
 import { shellStyles as sh } from "@/features/shell/workbench/shellStyles";
 import { useT } from "@/lib/i18n/index";
 import { useStartupHold } from "@/lib/startup";
@@ -106,50 +106,71 @@ const RESTS_AFTER_MS = 250;
 // Capacity commits can resize body portals and start ancestor observers, so while the row
 // changes its size it publishes its allocation from animation frames before ResizeObserver
 // delivery.
+function observeAllocation(row: HTMLElement, publish: (allocation: number | null) => void) {
+  const view = row.ownerDocument.defaultView!;
+  const measure = () =>
+    fitDockAllocation(
+      row.getBoundingClientRect().width,
+      Number.parseFloat(view.getComputedStyle(row).columnGap),
+    );
+  let current = measure();
+  let frame = 0;
+  let resizedAt = 0;
+  let retired = false;
+  publish(current);
+  const sample = () => {
+    if (retired) return;
+    frame = 0;
+    const next = measure();
+    if (next !== current) {
+      const capacityChanged = (next === null) !== (current === null);
+      current = next;
+      if (capacityChanged) {
+        flushSync(() => publish(next));
+      } else {
+        publish(next);
+      }
+    }
+    if (!retired && view.performance.now() - resizedAt < RESTS_AFTER_MS) {
+      frame = view.requestAnimationFrame(sample);
+    }
+  };
+  const resized = new ResizeObserver(() => {
+    resizedAt = view.performance.now();
+    frame ||= view.requestAnimationFrame(sample);
+  });
+  resized.observe(row);
+  return () => {
+    retired = true;
+    resized.disconnect();
+    view.cancelAnimationFrame(frame);
+  };
+}
+
 function useDockAllocation() {
   const [allocation, setAllocation] = useState<number | null>();
-  const dockRowRef = useCallback((row: HTMLDivElement | null) => {
-    if (!row) return;
-    const view = row.ownerDocument.defaultView!;
-    const measure = () =>
-      fitDockAllocation(
-        row.getBoundingClientRect().width,
-        Number.parseFloat(view.getComputedStyle(row).columnGap),
-      );
-    let current = measure();
-    let frame = 0;
-    let resizedAt = 0;
-    let retired = false;
-    setAllocation(current);
-    const sample = () => {
-      if (retired) return;
-      frame = 0;
-      const next = measure();
-      if (next !== current) {
-        const capacityChanged = (next === null) !== (current === null);
-        current = next;
-        if (capacityChanged) {
-          flushSync(() => setAllocation(next));
-        } else {
-          setAllocation(next);
-        }
-      }
-      if (!retired && view.performance.now() - resizedAt < RESTS_AFTER_MS) {
-        frame = view.requestAnimationFrame(sample);
-      }
-    };
-    const resized = new ResizeObserver(() => {
-      resizedAt = view.performance.now();
-      frame ||= view.requestAnimationFrame(sample);
-    });
-    resized.observe(row);
-    return () => {
-      retired = true;
-      resized.disconnect();
-      view.cancelAnimationFrame(frame);
-    };
-  }, []);
+  const dockRowRef = useCallback(
+    (row: HTMLDivElement | null) => (row ? observeAllocation(row, setAllocation) : undefined),
+    [],
+  );
   return [allocation, dockRowRef] as const;
+}
+
+/** The views by their id, with one more for each file that is read. */
+function viewsWithReaders(
+  views: readonly WorkspaceViewSpec[],
+  fileReaders: ReturnType<typeof useWorkspaceDock>["fileReaders"],
+): ReadonlyMap<string, WorkspaceViewSpec> {
+  const byId = new Map(views.map((view) => [view.id, view]));
+  const fileView = byId.get("file");
+  if (!fileView) return byId;
+  const titles = workspaceFileViewTitles(
+    Array.from(fileReaders.values(), ({ viewer }) => viewer.intent.path),
+  );
+  for (const [id, { viewer }] of fileReaders) {
+    byId.set(id, { ...fileView, id, ...titles.get(viewer.intent.path) });
+  }
+  return byId;
 }
 
 function useDockTabs(
@@ -212,7 +233,7 @@ export function ChatPanel({ ref }: Props) {
   const settingsSourceViewId = workspaceAccess.navigation.useSettingsSourceViewId();
   const dock = useWorkspaceDock();
   const views = useExtensionPoint(WORKSPACE_VIEW);
-  const { layout: dockLayout, save: saveDockLayout } = useDockLayout();
+  const dockWidth = useDockWidth();
   const [settingsTitleSlot, setSettingsTitleSlot] = useState<HTMLDivElement | null>(null);
   const activeSessionId = useActiveSessionId();
   const conversationKey = useConversationKey();
@@ -223,16 +244,7 @@ export function ChatPanel({ ref }: Props) {
   const settingsOpen = activeMainView === WORKSPACE_SETTINGS_VIEW;
   // Settings covers the source presentation while its layout stays in place.
   const workspaceMainViewId = settingsOpen ? settingsSourceViewId : activeMainView;
-  const viewsById = new Map(views.map((view) => [view.id, view]));
-  const fileView = viewsById.get("file");
-  if (fileView) {
-    const titles = workspaceFileViewTitles(
-      Array.from(dock.fileReaders.values(), ({ viewer }) => viewer.intent.path),
-    );
-    for (const [id, { viewer }] of dock.fileReaders) {
-      viewsById.set(id, { ...fileView, id, ...titles.get(viewer.intent.path) });
-    }
-  }
+  const viewsById = viewsWithReaders(views, dock.fileReaders);
   const viewDocks = (id: string) => viewsById.get(id)?.dock !== undefined;
   const [dockAllocation, dockRowRef] = useDockAllocation();
   const dockAvailable = typeof dockAllocation === "number";
@@ -244,7 +256,7 @@ export function ChatPanel({ ref }: Props) {
     fullPaneViewId,
     presentation,
     presentedViewId,
-    panelLayout,
+    panes,
     dockHeaderShown,
     dockControlShown,
     dockTabValue,
@@ -317,6 +329,62 @@ export function ChatPanel({ ref }: Props) {
     };
   const panelTitle = (id: string) => describePanel(id).label;
   const dockTabs = useDockTabs(dock.tabs, viewsById, dock.fileReaders, describePanel);
+  const dockViews = viewsReady && (
+    <Fragment key={conversationKey}>
+      <AgentContextDock
+        presentation={presentation}
+        open={dockVisible}
+        value={dockTabValue}
+        onValueChange={(id) => {
+          if (id !== null) workspaceAccess.navigation.selectDockView(id);
+        }}
+        ref={dockRef}
+        {...(presentation === "main" && !dockFills
+          ? { role: "presentation" }
+          : {
+              tabIndex: -1,
+              "aria-label":
+                dock.activeViewId && dock.activeViewId !== WORKSPACE_DOCK_LAUNCHER
+                  ? panelTitle(dock.activeViewId)
+                  : t("dock.tabs.label"),
+            })}
+        data-focus-inset=""
+        data-workbench-close={presentation === "main" || dockVisible ? "view" : undefined}
+        onKeyDown={onMaterialKeyDown}
+      >
+        {dockHeaderShown && (
+          <DockHeader
+            tabs={dockTabs}
+            offers={offers}
+            filling={dockFills}
+            canFill={dockAvailable && dock.tabs.length > 0}
+            fallbackFocus={() => conversationRef.current}
+            returnAction={
+              returnToTaskSource || returnsWithinTab(inspectionReturn, dock.tabs)
+                ? materialReturn
+                : undefined
+            }
+          />
+        )}
+        <WorkspaceViewStack
+          presentation={presentation}
+          tabbed={dockFills || presentation === "dock"}
+          presentedViewId={presentedViewId}
+          addressable={dockAddressable}
+          mountedViewIds={mountedViewIds}
+          mainViewRef={settingsOpen ? undefined : mainViewRef}
+          launcherRef={launcherRef}
+          presentationRef={presentationRef}
+          offers={offers}
+          viewsById={viewsById}
+          fileViewIds={new Set(["file", ...dock.fileReaders.keys()])}
+          viewTitle={panelTitle}
+          issues={issues}
+          folderVisit={folderVisit}
+        />
+      </AgentContextDock>
+    </Fragment>
+  );
   return (
     <AgentWorkArea label={t("shell.region.workspace")} onFocusCapture={yieldDraftToReading}>
       <Retained
@@ -362,89 +430,23 @@ export function ChatPanel({ ref }: Props) {
             }
           >
             <PaneSplit
+              edge="end"
+              shows={panes}
+              side={dockViews}
+              width={dockWidth.width}
+              defaultWidth={DOCK_DEFAULT_PX}
+              minWidth={dockAllocation ?? 0}
+              minMainWidth={CONVERSATION_READING_MIN_PX}
+              onWidthCommit={dockWidth.save}
               resizeLabel={t("dock.action.resize")}
-              slide={presentation === "main" && !dockFills ? "none" : "panel"}
-              defaultLayout={dockLayout}
-              onLayoutCommit={saveDockLayout}
             >
-              <PaneSplit.Pane
-                id="conversation"
-                minSize={CONVERSATION_READING_MIN_PX}
-                collapsed={panelLayout === "main"}
-              >
-                <ConversationPane
-                  ref={conversationRef}
-                  belowHeader={presentation === "main" && !dockFills}
-                  fullWidth={!dockVisible}
-                  runtime={runtime}
-                  sessionId={activeSessionId}
-                />
-              </PaneSplit.Pane>
-              <PaneSplit.Pane
-                id="dock"
-                defaultSize={DOCK_DEFAULT_PX}
-                minSize={panelLayout === "main" ? "100%" : (dockAllocation ?? 0)}
-                collapsed={panelLayout === "closed"}
-              >
-                {viewsReady && (
-                  <Fragment key={conversationKey}>
-                    <AgentContextDock
-                      presentation={presentation}
-                      open={dockVisible}
-                      value={dockTabValue}
-                      onValueChange={(id) => {
-                        if (id !== null) workspaceAccess.navigation.selectDockView(id);
-                      }}
-                      ref={dockRef}
-                      {...(presentation === "main" && !dockFills
-                        ? { role: "presentation" }
-                        : {
-                            tabIndex: -1,
-                            "aria-label":
-                              dock.activeViewId && dock.activeViewId !== WORKSPACE_DOCK_LAUNCHER
-                                ? panelTitle(dock.activeViewId)
-                                : t("dock.tabs.label"),
-                          })}
-                      data-focus-inset=""
-                      data-workbench-close={
-                        presentation === "main" || dockVisible ? "view" : undefined
-                      }
-                      onKeyDown={onMaterialKeyDown}
-                    >
-                      {dockHeaderShown && (
-                        <DockHeader
-                          tabs={dockTabs}
-                          offers={offers}
-                          filling={dockFills}
-                          canFill={dockAvailable && dock.tabs.length > 0}
-                          fallbackFocus={() => conversationRef.current}
-                          returnAction={
-                            returnToTaskSource || returnsWithinTab(inspectionReturn, dock.tabs)
-                              ? materialReturn
-                              : undefined
-                          }
-                        />
-                      )}
-                      <WorkspaceViewStack
-                        presentation={presentation}
-                        tabbed={dockFills || presentation === "dock"}
-                        presentedViewId={presentedViewId}
-                        addressable={dockAddressable}
-                        mountedViewIds={mountedViewIds}
-                        mainViewRef={settingsOpen ? undefined : mainViewRef}
-                        launcherRef={launcherRef}
-                        presentationRef={presentationRef}
-                        offers={offers}
-                        viewsById={viewsById}
-                        fileViewIds={new Set(["file", ...dock.fileReaders.keys()])}
-                        viewTitle={panelTitle}
-                        issues={issues}
-                        folderVisit={folderVisit}
-                      />
-                    </AgentContextDock>
-                  </Fragment>
-                )}
-              </PaneSplit.Pane>
+              <ConversationPane
+                ref={conversationRef}
+                belowHeader={presentation === "main" && !dockFills}
+                fullWidth={!dockVisible}
+                runtime={runtime}
+                sessionId={activeSessionId}
+              />
             </PaneSplit>
           </AgentDockRow>
         </ReloadMessageScope>

@@ -2,7 +2,6 @@ import * as stylex from "@stylexjs/stylex";
 import { clsx } from "clsx";
 import type { ComponentPropsWithRef, RefObject } from "react";
 import { ContentVisibility } from "../content-visibility";
-import { motion } from "../tokens.stylex";
 
 const skip = stylex.keyframes({
   from: { contentVisibility: "hidden" },
@@ -25,10 +24,6 @@ const REST = "100ms";
 
 const slides = stylex.create({
   none: { transitionDuration: "0s", animationDelay: REST },
-  panel: {
-    transitionDuration: motion.med,
-    animationDelay: `calc(${motion.med} + ${REST})`,
-  },
   drawer: {
     transitionDuration: "var(--dur-drawer)",
     animationDelay: `calc(var(--dur-drawer) + ${REST})`,

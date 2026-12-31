@@ -23,7 +23,7 @@ export function useGoalAccess(): GoalAccess {
 
 export function useGoalCommands(): Pick<GoalCommands, "update" | "clear" | "stop" | "resume"> {
   const { commands } = useGoalAccess();
-  const scope = useSyncExternalStore(commands.subscribe, commands.capture, commands.capture);
+  const scope = useSyncExternalStore(commands.subscribe, commands.capture);
   return useMemo(() => {
     const requireScope = () => {
       if (!scope) throw new GenerationRetiredError(GOAL_COMMAND_SCOPE);

@@ -74,7 +74,7 @@ export function ApprovalForm({ request, asker, note, handle }: RequestFormProps<
   }
   const parts = said.filter(Boolean);
   const failureCode = failure && runtimeFailure(failure.error)?.code;
-  const failureText = failure && (rpcErrorText(failure.error) ?? t("approval.preview.failed"));
+  const failureText = failure && (rpcErrorText(t, failure.error) ?? t("approval.preview.failed"));
   const isWrongEdit =
     step === "edit" && (failureCode === "edit_forbidden" || failureCode === "invalid_params");
   const problem = review?.conflicts.length

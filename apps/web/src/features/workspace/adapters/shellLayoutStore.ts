@@ -7,7 +7,7 @@ const STORAGE_KEY = "flame.panel-layout";
 const COMPACT_SIDEBAR_QUERY = "(max-width: 760px)";
 
 export function compactSidebarMatches(): boolean {
-  return typeof window !== "undefined" && window.matchMedia(COMPACT_SIDEBAR_QUERY).matches;
+  return window.matchMedia(COMPACT_SIDEBAR_QUERY).matches;
 }
 
 function subscribeCompactSidebar(listener: () => void): () => void {
@@ -22,14 +22,15 @@ export function useCompactSidebar(): boolean {
 
 interface ShellLayoutState {
   sidebarCollapsed: boolean;
-  sidebarLayout: Record<string, number> | null;
-  dockLayout: Record<string, number> | null;
+  /** Pixels, once the reader chose them. */
+  sidebarWidth: number | null;
+  dockWidth: number | null;
 }
 
 const shellLayoutPersistSchema = z.object({
   sidebarCollapsed: z.boolean(),
-  sidebarLayout: z.record(z.string(), z.number().min(0).max(100)).nullable(),
-  dockLayout: z.record(z.string(), z.number().min(0).max(100)).nullable(),
+  sidebarWidth: z.number().positive().nullable(),
+  dockWidth: z.number().positive().nullable(),
 });
 
 const _paired: Paired<ShellLayoutState, z.infer<typeof shellLayoutPersistSchema>> = true;
@@ -38,8 +39,8 @@ void _paired;
 
 interface ShellLayoutActions {
   setSidebarOpen: (open: boolean) => void;
-  saveSidebarLayout: (layout: Record<string, number>) => void;
-  saveDockLayout: (layout: Record<string, number>) => void;
+  saveSidebarWidth: (width: number | null) => void;
+  saveDockWidth: (width: number | null) => void;
 }
 
 export function createShellLayoutStore() {
@@ -47,12 +48,12 @@ export function createShellLayoutStore() {
     persist(
       (set) => ({
         sidebarCollapsed: false,
-        sidebarLayout: null,
-        dockLayout: null,
+        sidebarWidth: null,
+        dockWidth: null,
 
         setSidebarOpen: (open) => set({ sidebarCollapsed: !open }),
-        saveSidebarLayout: (sidebarLayout) => set({ sidebarLayout }),
-        saveDockLayout: (dockLayout) => set({ dockLayout }),
+        saveSidebarWidth: (sidebarWidth) => set({ sidebarWidth }),
+        saveDockWidth: (dockWidth) => set({ dockWidth }),
       }),
       {
         name: STORAGE_KEY,

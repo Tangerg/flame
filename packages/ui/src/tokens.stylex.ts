@@ -139,9 +139,9 @@ export const prose = stylex.defineConsts({
 
 /** What a place gives to the parts in it. */
 export const room = stylex.defineVars({
-  // How wide a figure or a table may get that does not fit the text around it.
-  figure: "0px",
-  table: "0px",
+  // How near a figure or a table that does not fit the text may come to the edge of the list it
+  // is read in. By default it stays in line with the text.
+  wideMargin: "100vw",
   // The plane that content stands on, for a part that covers what passes beneath it.
   ground: "var(--color-canvas)",
   // How round the corners of that plane are, for a part that fills it.

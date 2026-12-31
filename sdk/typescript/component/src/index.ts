@@ -71,6 +71,7 @@ export { CursorPager } from "./cursorPager";
 export { useKeptState, useKeptRecords, type KeptStateIssue } from "./keptState";
 export { KeptStateNotice } from "./keptStateNotice";
 export { CommandActivity } from "./commandActivity";
+export { useCommands, useOriginalCommand } from "./commands";
 export { bindOperations } from "./operations";
 export {
   codeLabels,
@@ -735,6 +736,20 @@ export function isComponentDefinition(
     "create" in value &&
     typeof value.create === "function"
   );
+}
+
+const lifetimeKeys = new WeakMap<AbortSignal, string>();
+
+/** A React key for a view that has to start anew with each lifetime. */
+export function lifetimeKey({
+  signal,
+}: Pick<ComponentLifetime, "signal">): string {
+  let key = lifetimeKeys.get(signal);
+  if (key === undefined) {
+    key = crypto.randomUUID();
+    lifetimeKeys.set(signal, key);
+  }
+  return key;
 }
 
 // A retired callback must not overwrite state from another capture or subject.

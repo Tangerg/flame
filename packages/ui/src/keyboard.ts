@@ -1,4 +1,4 @@
-import type { KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useEffect, type KeyboardEvent as ReactKeyboardEvent } from "react";
 
 export function isImeKey(event: {
   isComposing?: boolean;
@@ -59,14 +59,23 @@ const FOCUS_KEYS = new Set([
 ]);
 
 let lastKey = "";
-if (typeof window !== "undefined") {
-  window.addEventListener("keydown", ({ key }) => (lastKey = key), true);
-  window.addEventListener("pointerdown", () => (lastKey = ""), true);
+const noteKey = ({ key }: KeyboardEvent) => {
+  lastKey = key;
+};
+const forgetKey = () => {
+  lastKey = "";
+};
+// Every caller adds the same two listeners, of which the window keeps one each.
+function followKeys() {
+  window.addEventListener("keydown", noteKey, true);
+  window.addEventListener("pointerdown", forgetKey, true);
 }
+const focusFollowsKeys = () => FOCUS_KEYS.has(lastKey);
 
-/** Whether the focus goes where someone takes it, not to where a closed popup gives it back. */
-export function focusFollowsKeys(): boolean {
-  return FOCUS_KEYS.has(lastKey);
+/** Tells whether the focus goes where someone takes it, not to where a closed popup gives it back. */
+export function useFocusFollowsKeys(): () => boolean {
+  useEffect(followKeys, []);
+  return focusFollowsKeys;
 }
 
 const onMac = () => /mac/i.test(navigator.platform);

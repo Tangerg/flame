@@ -14,15 +14,10 @@ export function clipboardCodeElement(document: Document, text: string): HTMLPreE
 }
 
 export async function copyRichText({ plainText, htmlText }: RichClipboardText): Promise<boolean> {
-  if (!plainText || typeof navigator === "undefined" || !navigator.clipboard) return false;
-  const clipboard = navigator.clipboard;
+  const { clipboard } = navigator;
+  if (!plainText || !clipboard) return false;
   try {
-    if (
-      htmlText &&
-      "write" in clipboard &&
-      typeof clipboard.write === "function" &&
-      typeof ClipboardItem !== "undefined"
-    ) {
+    if (htmlText) {
       await clipboard.write([
         new ClipboardItem({
           "text/plain": new Blob([plainText], { type: "text/plain" }),

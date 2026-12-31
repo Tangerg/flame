@@ -2,8 +2,7 @@ import { Briefcase, Folder, GitBranch, Server, X } from "@flame/icons/react";
 import { ChoiceMenu, ContextBar, FolderName, NoticeTray } from "@flame/ui";
 import { useAgent } from "@/features/agent/public/agent";
 import { useComposer } from "@/features/composer/public/composer";
-import { useRuntime } from "@/features/connection/public/runtime";
-import { runtimeLocationLabel } from "@/features/connection/public/runtimeLocation";
+import { useRuntimeLocationLabel } from "@/features/connection/public/runtimeLocation";
 import { useProjects } from "@/features/projects/public/projects";
 import { useT } from "@/lib/i18n/index";
 import { FolderPicker } from "./FolderPicker";
@@ -21,10 +20,10 @@ export function ComposerEnvironment({ shown }: { shown: boolean }) {
 
 function EnvironmentRow({ place }: { place: StartingPlace }) {
   const t = useT();
-  const runtime = useRuntime();
   const { folder, projectId, fixed } = place;
   const name = useFolderName(folder?.workspaceId, folder?.path, folder?.kind);
   const { elsewhere, branch } = useSessionEnvironment(folder?.workspaceId);
+  const location = useRuntimeLocationLabel(elsewhere);
   return (
     <ContextBar label={t("session.environment.label")} inset>
       {!fixed ? (
@@ -61,12 +60,8 @@ function EnvironmentRow({ place }: { place: StartingPlace }) {
           value={branch.detached ? `${branch.detached} ${branch.name}` : branch.name}
         />
       )}
-      {elsewhere && (
-        <ContextBar.Item
-          icon={Server}
-          label={t("connection.location.label")}
-          value={runtimeLocationLabel(runtime, elsewhere, t)}
-        />
+      {location && (
+        <ContextBar.Item icon={Server} label={t("connection.location.label")} value={location} />
       )}
     </ContextBar>
   );

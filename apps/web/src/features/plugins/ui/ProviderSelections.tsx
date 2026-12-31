@@ -48,7 +48,7 @@ export function ProviderSelections({
           roles.error
             ? {
                 staleTitle: t("common.outOfDate"),
-                message: failureText(roles.error, t("common.failed")),
+                message: failureText(t, roles.error, t("common.failed")),
                 retry: {
                   label: t("common.retry"),
                   onClick: () => void roles.refetch(),

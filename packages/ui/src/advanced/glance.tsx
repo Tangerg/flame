@@ -174,24 +174,21 @@ export function Glance({
   open,
   onOpenChange,
 }: GlanceProps) {
-  const place = usePopoverExit();
+  const { opener, content, actionsRef, initialFocus, finalFocus, leave } =
+    usePopoverExit();
   return (
-    <Popover
-      open={open}
-      onOpenChange={onOpenChange}
-      actionsRef={place.actionsRef}
-    >
-      <Popover.Trigger ref={place.opener} render={trigger} />
+    <Popover open={open} onOpenChange={onOpenChange} actionsRef={actionsRef}>
+      <Popover.Trigger ref={opener} render={trigger} />
       <Popover.Content
         aria-label={label}
         placement="bottom end"
-        initialFocus={place.initialFocus}
-        finalFocus={place.finalFocus}
+        initialFocus={initialFocus}
+        finalFocus={finalFocus}
         className={stylex.props(styles.popup).className}
       >
-        <GlanceContext value={place}>
+        <GlanceContext value={{ opener, leave }}>
           <div
-            ref={place.content}
+            ref={content}
             data-slot="glance"
             tabIndex={-1}
             onKeyDown={moveBetweenRows}

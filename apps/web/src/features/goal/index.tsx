@@ -87,7 +87,7 @@ export function createGoalPlugin(
         reportUnsupportedAttachments: () =>
           notifications.notify("error", t("goal.error.attachmentsUnsupported")),
         reportStartError: (error) =>
-          notifications.notify("error", rpcErrorText(error) ?? t("goal.error.start")),
+          notifications.notify("error", rpcErrorText(t, error) ?? t("goal.error.start")),
         retired: wasGenerationRetired,
       });
       ctx.contributions.add(

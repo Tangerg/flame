@@ -13,7 +13,11 @@ import { LexicalComposer } from "@lexical/react/LexicalComposer";
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
 import { ContentEditable } from "@lexical/react/LexicalContentEditable";
 import { PlainTextPlugin } from "@lexical/react/LexicalPlainTextPlugin";
-import { createEmptyHistoryState, HistoryPlugin } from "@lexical/react/LexicalHistoryPlugin";
+import {
+  createEmptyHistoryState,
+  HistoryPlugin,
+  type HistoryState,
+} from "@lexical/react/LexicalHistoryPlugin";
 import { OnChangePlugin } from "@lexical/react/LexicalOnChangePlugin";
 import { LexicalErrorBoundary } from "@lexical/react/LexicalErrorBoundary";
 import {
@@ -30,6 +34,7 @@ import {
   PASTE_COMMAND,
   isExactShortcutMatch,
   mergeRegister,
+  type LexicalEditor,
 } from "lexical";
 import * as stylex from "@stylexjs/stylex";
 import { DraftFrame, draftText, isImeKey, useContentVisible } from "@flame/ui";
@@ -159,6 +164,14 @@ export function DraftEditor({
   );
 }
 
+/** Lexical's first update needs an existing entry to make it undoable. */
+function recordStart(history: HistoryState, editor: LexicalEditor) {
+  const editorState = editor.getEditorState();
+  if (history.current === null && !editorState.isEmpty()) {
+    history.current = { editor, editorState };
+  }
+}
+
 function Input({ ref, currentDraft, onChange, onKey, onAddImages, acceptsImages }: DraftInput) {
   const [editor] = useLexicalComposerContext();
   useImperativeHandle(
@@ -190,12 +203,7 @@ function Input({ ref, currentDraft, onChange, onKey, onAddImages, acceptsImages 
   const lastContent = useRef<DraftContent | null>(null);
   const lastBlocks = useRef(readTextBlocks(editor.getEditorState()));
   const [history] = useState(createEmptyHistoryState);
-  useEffect(() => {
-    const initial = editor.getEditorState();
-    // Lexical's first update needs an existing entry to make it undoable.
-    if (history.current === null && !initial.isEmpty())
-      history.current = { editor, editorState: initial };
-  }, [editor, history]);
+  useEffect(() => recordStart(history, editor), [editor, history]);
   // Return focus in the reveal commit. On hide Lexical still needs to observe
   // blur from the workspace's focus handoff before it stops listening.
   useLayoutEffect(() => {

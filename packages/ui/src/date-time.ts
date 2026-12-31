@@ -29,8 +29,8 @@ function relative(
 }
 
 // This year goes without saying.
-const dayOf = (d: Date): Intl.DateTimeFormatOptions => ({
-  year: d.getFullYear() === new Date().getFullYear() ? undefined : "numeric",
+const dayOf = (d: Date, now: number): Intl.DateTimeFormatOptions => ({
+  year: d.getFullYear() === new Date(now).getFullYear() ? undefined : "numeric",
   month: "short",
   day: "numeric",
 });
@@ -76,11 +76,12 @@ export function formatFullMoment(
 export function formatMoment(
   locale: string,
   input: string | number | Date | undefined | null,
+  now: number,
   precision: ClockPrecision = "minute",
 ): string {
   const d = parse(input);
   if (!d) return "";
-  const day = dayKey(d) === dayKey(new Date()) ? undefined : dayOf(d);
+  const day = dayKey(d) === dayKey(now) ? undefined : dayOf(d, now);
   return dateTime(locale, d, { ...day, ...clockOf(precision) });
 }
 
@@ -136,23 +137,25 @@ export function dayKey(
 export function formatDay(
   locale: string,
   input: string | number | Date | undefined | null,
+  now: number,
 ): string {
   const d = parse(input);
-  return d ? dateTime(locale, d, dayOf(d)) : "";
+  return d ? dateTime(locale, d, dayOf(d, now)) : "";
 }
 
 /** A day as a heading. The last two go by their names. */
 export function formatDayHeading(
   locale: string,
   input: string | number | Date | undefined | null,
+  now: number,
 ): string {
   const day = dayKey(input);
   const since = [0, 1].find((days) => {
-    const date = new Date();
+    const date = new Date(now);
     date.setDate(date.getDate() - days);
     return dayKey(date) === day;
   });
-  if (since === undefined) return formatDay(locale, input);
+  if (since === undefined) return formatDay(locale, input, now);
   const name = relative(locale, -since, "day");
   return name.charAt(0).toLocaleUpperCase(locale) + name.slice(1);
 }
@@ -160,11 +163,11 @@ export function formatDayHeading(
 export function formatRelative(
   locale: string,
   input: string | number | Date | undefined | null,
+  now: number,
 ): string {
   const d = parse(input);
   if (!d) return "";
 
-  const now = Date.now();
   const diffMs = now - d.getTime();
   const diffSec = Math.floor(diffMs / 1000);
   const diffMin = Math.floor(diffSec / 60);
@@ -175,5 +178,5 @@ export function formatRelative(
   if (diffMin < 60) return relative(locale, -diffMin, "minute");
   if (diffHour < 24) return relative(locale, -diffHour, "hour");
   if (diffDay < 7) return relative(locale, -diffDay, "day");
-  return formatDay(locale, d);
+  return formatDay(locale, d, now);
 }

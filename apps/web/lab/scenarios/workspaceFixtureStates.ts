@@ -1,6 +1,4 @@
-export const VISUAL_DOCK_WIDTH_RATIO = 0.5;
-
-export const VISUAL_REVIEW_DOCK_WIDTH_RATIO = 0.36;
+export const NARROW_DOCK_PX = 440;
 
 export const VISUAL_SETTINGS_SCENARIOS = [
   { id: "appearance", title: { en: "Appearance", "zh-CN": "外观" } },

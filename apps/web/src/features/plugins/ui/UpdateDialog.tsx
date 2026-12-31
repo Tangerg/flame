@@ -59,7 +59,7 @@ export function UpdateDialog({
     choice &&
     !isStaged &&
     command?.phase === "refused" &&
-    failureText(command.error, t("common.failed"));
+    failureText(t, command.error, t("common.failed"));
 
   async function choose(next: PackageChoice | undefined) {
     setChoice(next);
@@ -120,7 +120,7 @@ export function UpdateDialog({
             isPending: next.isFetching,
           }}
         >
-          {failureText(next.error, t("common.failed"))}
+          {failureText(t, next.error, t("common.failed"))}
         </Notice>
       )}
       {waiting && changes && (

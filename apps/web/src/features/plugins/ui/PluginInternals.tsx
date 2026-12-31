@@ -38,7 +38,7 @@ function Requirements({ contribution }: { contribution: PluginContribution }) {
           status="warning"
           action={{ label: t("common.retry"), onClick: () => void bindings.refetch() }}
         >
-          {failureText(bindings.error, t("common.failed"))}
+          {failureText(t, bindings.error, t("common.failed"))}
         </Notice>
       )}
       <RecordGroup variant="list">

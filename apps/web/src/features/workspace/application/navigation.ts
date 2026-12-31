@@ -4,7 +4,7 @@ import { WORKSPACE_VIEW } from "@/features/workspace/public/views";
 import type {
   WorkspaceChatPresentation,
   WorkspaceDockTab,
-  WorkspacePanelLayout,
+  WorkspacePanelWidth,
   WorkspaceDrawer,
   WorkspaceDockSnapshot,
   WorkspaceFileFocusSnapshot,
@@ -107,16 +107,16 @@ export function useSidebarDrawer(): WorkspaceDrawer {
   return workspaceAccess.navigation.useSidebarDrawer();
 }
 
-export function useSidebarLayout(): WorkspacePanelLayout {
+export function useSidebarWidth(): WorkspacePanelWidth {
   const workspaceAccess = useWorkspace();
 
-  return workspaceAccess.navigation.useSidebarLayout();
+  return workspaceAccess.navigation.useSidebarWidth();
 }
 
-export function useDockLayout(): WorkspacePanelLayout {
+export function useDockWidth(): WorkspacePanelWidth {
   const workspaceAccess = useWorkspace();
 
-  return workspaceAccess.navigation.useDockLayout();
+  return workspaceAccess.navigation.useDockWidth();
 }
 
 export function toggleWorkspaceSidebar(workspaceAccess: WorkspaceAccess): void {
@@ -217,12 +217,8 @@ export function useWorkspaceSubagentRunId(): string | null {
   return workspaceAccess.navigation.useSubagentRunId();
 }
 
-/** The subagent whose page shows right now. The panel remembers its page while it is out of sight. */
 export function useShownSubagentRunId(): string | null {
-  const mainViewId = useActiveWorkspaceViewId();
-  const dock = useWorkspaceDock();
-  const runId = useWorkspaceSubagentRunId();
-  return (mainViewId ?? dock.activeViewId) === "subagents" ? runId : null;
+  return useWorkspace().navigation.useShownSubagentRunId();
 }
 
 export function openWorkspaceSubagentRun(

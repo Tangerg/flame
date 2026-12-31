@@ -4,7 +4,6 @@ import { use, useSyncExternalStore } from "react";
 type Pace = "fast" | "med" | "slow";
 
 function read(name: string): string {
-  if (typeof document === "undefined") return "";
   return getComputedStyle(document.documentElement)
     .getPropertyValue(name)
     .trim();
@@ -55,7 +54,7 @@ function prefersReduced() {
 /** For what works differently without motion. A mere duration is 0 then by itself. */
 export function useMotionDisabled() {
   const { reducedMotion, skipAnimations } = use(MotionConfigContext);
-  const system = useSyncExternalStore(subscribe, prefersReduced, () => true);
+  const system = useSyncExternalStore(subscribe, prefersReduced);
   return (
     !!skipAnimations ||
     reducedMotion === "always" ||

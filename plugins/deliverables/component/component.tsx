@@ -12,6 +12,7 @@ import {
   KeptStateNotice,
   type PluginComponentProps,
   failureText,
+  lifetimeKey,
   useTranslator,
 } from "@flame/component-sdk";
 import {
@@ -32,6 +33,7 @@ import {
   SkeletonText,
   Spinner,
   useFocusReturn,
+  useNow,
 } from "@flame/ui";
 import { DocumentDialog } from "./documentDialog";
 import { ExportDialog } from "./exportDialog";
@@ -171,11 +173,13 @@ function Workspace({ context, locale }: PluginComponentProps) {
     renderTarget !== undefined || document?.revision.format === "pdf";
   const historical =
     document && document.revision.id !== document.document.head;
+  const today = useNow("day");
   const version = document
     ? revisionLabel(
         state.history?.value?.known.get(document.revision.id) ??
           document.revision,
         locale,
+        today,
         t,
       )
     : "";
@@ -565,6 +569,7 @@ function ViewedRevision({
 }
 
 export function Deliverables({ context, locale }: PluginComponentProps) {
-  const instance = useMemo(() => crypto.randomUUID(), [context.signal]);
-  return <Workspace key={instance} context={context} locale={locale} />;
+  return (
+    <Workspace key={lifetimeKey(context)} context={context} locale={locale} />
+  );
 }

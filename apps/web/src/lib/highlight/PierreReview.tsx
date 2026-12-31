@@ -269,16 +269,17 @@ export function PierreReview({
   renderNote,
   subject,
   comment,
-  position,
+  initialPosition,
 }: ReviewSourceProps) {
   const scheme = useScheme();
   const visible = useContentVisible();
   const rowHeight = codeRowHeight(useCodeFontSize());
   const [source] = useState(() => new ReviewItems());
+  const [start] = useState(() => initialPosition?.()?.anchor as ScrollAnchor | undefined);
   const items = useMemo(() => source.read(files), [source, files]);
   const viewer = useRef<Viewer>(null);
   const reader = useRef<HTMLDivElement>(null);
-  const place = useRef(position?.anchor as ScrollAnchor | undefined);
+  const place = useRef(start);
   const folding = useRef<string>(undefined);
   const pressed = useRef<string>(undefined);
   const select = useRef(comment?.select);

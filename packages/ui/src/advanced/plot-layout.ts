@@ -282,7 +282,7 @@ export function plotLayout(
     right,
     intervals,
     labelCapacity: left / font - labelPadding + 0.01,
-    y,
+    y: (value: number): number => y(value),
     centers,
     step,
     slot,

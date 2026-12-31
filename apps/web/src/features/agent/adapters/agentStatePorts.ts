@@ -159,7 +159,7 @@ export function createAgentState(
   }
   const state: AgentSessionStatePort = {
     ...draft.port,
-    useActiveSessionId: () => navigation.use((location) => location.session),
+    useActiveSessionId: () => navigation.useLocation((location) => location.session),
     useRunOutcomeReads: () => useAgentSessionStore((state) => state.readOutcomes),
     useChildFailureReads: () => useAgentSessionStore((state) => state.readChildFailures),
     useHiddenSessions: () => useAgentSessionStore((state) => state.hiddenSessions),
@@ -213,7 +213,7 @@ export function createAgentState(
     useCurrentRootRun,
     useToolCalls,
     useActiveRun: (runId) => {
-      const sessionId = navigation.use((location) => location.session);
+      const sessionId = navigation.useLocation((location) => location.session);
       return useAgentStore((state) =>
         runId ? (state.sessions[sessionId]?.view.runsById.get(runId) ?? null) : null,
       );

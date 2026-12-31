@@ -32,9 +32,24 @@ type Foreground =
   | { status: "checking"; recovery: RecoveryView }
   | { status: "review"; review: Review };
 
+type Shown =
+  Foreground | { status: "unknown"; recoveries: readonly RecoveryView[] };
+
+/** Everything a component may read, replaced whole with each change. */
 type InteractionView = Readonly<
-  Foreground | { status: "unknown"; recoveries: readonly RecoveryView[] }
+  Shown & {
+    operations?: ReadonlyMap<string, Operation>;
+    /** No other action may start. */
+    blocked: boolean;
+  }
 >;
+
+const BUSY: ReadonlySet<Shown["status"]> = new Set([
+  "running",
+  "checking",
+  "review",
+  "unknown",
+]);
 
 const initializing = { status: "running" } as const;
 
@@ -56,7 +71,7 @@ export class InteractionController {
   readonly #surface: SurfaceModel;
   readonly #listeners = new Set<() => void>();
   #foreground: Foreground = initializing;
-  #view: InteractionView = initializing;
+  #view: InteractionView = { ...initializing, blocked: true };
   #commandIntents = new Map<string, string>();
   constructor(
     context: SessionComponentContext,
@@ -98,24 +113,6 @@ export class InteractionController {
     };
   };
 
-  sourceOf(path: string) {
-    if (!this.#operations) return;
-    return [...this.#operations.values()].find(({ id }) =>
-      path.startsWith(operationResultPath(id) + "/"),
-    )?.binding;
-  }
-
-  get blocked(): boolean {
-    return (
-      !this.#operations ||
-      this.#signal.aborted ||
-      this.#view.status === "running" ||
-      this.#view.status === "checking" ||
-      this.#view.status === "review" ||
-      this.#view.status === "unknown"
-    );
-  }
-
   #publish(view: Foreground): void {
     this.#foreground = view;
     this.#project();
@@ -124,7 +121,7 @@ export class InteractionController {
   #project = (): void => {
     if (this.#signal.aborted) return;
     const foreground = this.#foreground;
-    let view: InteractionView;
+    let view: Shown;
     const input = this.#context.interaction?.pending();
     if (foreground.status === "checking") {
       view = foreground;
@@ -162,7 +159,11 @@ export class InteractionController {
         view = { status: "failed", error };
       }
     }
-    this.#view = view;
+    this.#view = {
+      ...view,
+      operations: this.#operations,
+      blocked: !this.#operations || BUSY.has(view.status),
+    };
     for (const listener of this.#listeners) {
       listener();
     }
@@ -219,7 +220,7 @@ export class InteractionController {
     context,
     userMessage: message,
   }: ActionPayload): Promise<void> {
-    if (this.blocked) return;
+    if (this.#signal.aborted || this.#view.blocked) return;
     await this.#guard(async () => {
       if (surfaceId !== this.#surface.id) {
         throw new Error("genui: action belongs to another surface");

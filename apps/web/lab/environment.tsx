@@ -8,6 +8,7 @@ import { defaultAppearance } from "@/features/theme/kit/appearance";
 import { i18nPlugin } from "@/features/i18n/index";
 import { LOCALE } from "@/features/i18n/public/extensionPoints";
 import { selectLocale } from "@/features/i18n/application/localeSelection";
+import { followLanguage } from "@/lib/i18n/index";
 import { lookupExtensionByKey } from "@/extensions/selectors/extensions";
 import { loadPluginsForTest, resetKernelForTest } from "@/test/kernel";
 import { visualLocalePackages } from "./scenarios/localePackages";
@@ -39,6 +40,7 @@ export async function createLabEnvironment(initial: EnvironmentAppearance) {
   }
 
   await update(initial);
+  const forgetLanguage = followLanguage(document);
   const disposeMarkdownCopy = installMarkdownCopy(document);
 
   return {
@@ -53,6 +55,7 @@ export async function createLabEnvironment(initial: EnvironmentAppearance) {
     async dispose() {
       if (disposed) return;
       disposed = true;
+      forgetLanguage();
       disposeMarkdownCopy();
       theme.dispose();
       await resetKernelForTest();

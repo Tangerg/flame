@@ -49,6 +49,22 @@ export function PointInspection({
   ));
 }
 
+function pointRequest(
+  installation: InstalledPackage,
+  { id, scope }: PluginPoint,
+  reference: string,
+  attributes: string,
+  order: string,
+) {
+  return checkRequest("bindings.point", {
+    owner: releaseID(installation),
+    pointId: id,
+    target: { scope, reference },
+    attributes: parseJSON(attributes),
+    ...(order.trim() ? { order: parseJSON(order) } : {}),
+  });
+}
+
 function InspectPoint({
   installation,
   point,
@@ -87,26 +103,21 @@ function InspectPoint({
       pending: true,
     }));
     try {
-      const request = checkRequest("bindings.point", {
-        owner: releaseID(installation),
-        pointId: point.id,
-        target: { scope: point.scope, reference },
-        attributes: parseJSON(attributes),
-        ...(order.trim() ? { order: parseJSON(order) } : {}),
-      });
+      const request = pointRequest(installation, point, reference, attributes, order);
       const result = await operations.track(() => operations.bindings.point(request, signal));
       if (!signal.aborted) {
         setRead({ operations, accepted: { request, bindings: result.matches }, pending: false });
       }
-    } catch (error) {
-      if (!signal.aborted) {
-        setRead((previous) => ({
-          operations,
-          accepted: previous?.operations === operations ? previous.accepted : undefined,
-          pending: false,
-          error: failureText(error, error instanceof Error ? error.message : t("common.failed")),
-        }));
-      }
+    } catch (failure) {
+      if (signal.aborted) return;
+      const reason = failure instanceof Error ? failure.message : t("common.failed");
+      const error = failureText(t, failure, reason);
+      setRead((previous) => ({
+        operations,
+        accepted: previous?.operations === operations ? previous.accepted : undefined,
+        pending: false,
+        error,
+      }));
     }
   }
 

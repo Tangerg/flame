@@ -182,8 +182,8 @@ export function useSelectPopup() {
 function Positioner({
   open,
   anchorHidden,
-  detached,
-  actions,
+  detached: detachedRef,
+  actions: actionsRef,
   ...props
 }: ComponentPropsWithRef<"div"> &
   PopupState & {
@@ -194,9 +194,9 @@ function Positioner({
   const positioned = props.style?.opacity !== 0;
   useLayoutEffect(() => {
     if (!open || !positioned) return;
-    detached.current = anchorHidden;
-    if (anchorHidden) actions.current?.close();
-  }, [open, positioned, anchorHidden, detached, actions]);
+    detachedRef.current = anchorHidden;
+    if (anchorHidden) actionsRef.current?.close();
+  }, [open, positioned, anchorHidden, detachedRef, actionsRef]);
   return (
     <div {...props} hidden={props.hidden || (positioned && anchorHidden)} />
   );

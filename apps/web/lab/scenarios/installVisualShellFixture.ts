@@ -570,7 +570,7 @@ export async function installVisualShellFixture(
   visual.navigation.go({ session: state === "populated" ? ACTIVE_SESSION_ID : "" });
   visual.workspace.layout.setState({
     sidebarCollapsed: !sidebarOpen,
-    sidebarLayout: null,
+    sidebarWidth: null,
   });
 
   await loadPluginsForTest(

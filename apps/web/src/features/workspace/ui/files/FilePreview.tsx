@@ -86,26 +86,24 @@ function takesFocus(page: HTMLElement): boolean {
   );
 }
 
-/** A document grows while it is drawn, so its place is taken once it is long enough. */
-function useDocumentPlace(place: WorkspaceFilePlace) {
-  const visible = useContentVisible();
-  const port = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const host = port.current;
-    const top = place.rendered;
-    if (!visible || !host || !top) return;
-    const observer = new ResizeObserver(() => {
-      if (host.scrollHeight - host.clientHeight < top) return;
-      observer.disconnect();
-      host.scrollTop = top;
-    });
-    observer.observe(host.firstElementChild!);
-    return () => observer.disconnect();
-  }, [visible, place]);
-  const onScroll = () => {
-    if (visible && port.current) place.rendered = port.current.scrollTop;
+/** Returns to where a document was left, and records where it is left again. */
+function keepPlace(host: HTMLElement, place: WorkspaceFilePlace) {
+  const top = place.rendered;
+  // A document grows while it is drawn, so its place is taken once it is long enough.
+  const observer = new ResizeObserver(() => {
+    if (host.scrollHeight - host.clientHeight < top!) return;
+    observer.disconnect();
+    host.scrollTop = top!;
+  });
+  if (top) observer.observe(host.firstElementChild!);
+  const record = () => {
+    place.rendered = host.scrollTop;
   };
-  return { port, onScroll };
+  host.addEventListener("scroll", record, { passive: true });
+  return () => {
+    observer.disconnect();
+    host.removeEventListener("scroll", record);
+  };
 }
 
 function RenderedDocument({
@@ -121,7 +119,11 @@ function RenderedDocument({
   place: WorkspaceFilePlace;
   quote: Record<string, string | number>;
 }) {
-  const { port, onScroll } = useDocumentPlace(place);
+  const visible = useContentVisible();
+  const port = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (visible) return keepPlace(port.current!, place);
+  }, [visible, place]);
   useReaderArrival(port, takesFocus);
   return (
     <div
@@ -129,7 +131,6 @@ function RenderedDocument({
       tabIndex={0}
       role="region"
       aria-label={file.path}
-      onScroll={onScroll}
       onKeyDown={(event) => {
         selectAllInReader(event);
         scrollReaderWithForeignSelection(event, "vertical");
@@ -192,10 +193,7 @@ export function FilePreview({
     read.showAs("source");
   };
 
-  const lines = useMemo(
-    () => file && { start: file.startLine, end: file.endLine },
-    [file?.startLine, file?.endLine],
-  );
+  const lines = file && { start: file.startLine, end: file.endLine };
   const quote = file && fileQuoteSourceProps(path, file.version, folder ? undefined : sessionId);
   const source = file && lines && quote && file.content !== "" && (
     <PierreReader

@@ -132,15 +132,11 @@ export function Switch({
 }: SwitchProps) {
   const press = usePressFeedback(props);
   const [pending, setPending] = useState(false);
-  async function change(checked: boolean) {
+  function change(checked: boolean) {
     const settlement = onCheckedChange?.(checked);
     if (!(settlement instanceof Promise)) return;
     setPending(true);
-    try {
-      await settlement;
-    } finally {
-      setPending(false);
-    }
+    void settlement.finally(() => setPending(false));
   }
   return (
     <BaseSwitch.Root
@@ -150,7 +146,7 @@ export function Switch({
       {...press.events}
       disabled={disabled && !pending}
       readOnly={pending}
-      onCheckedChange={(checked) => void change(checked)}
+      onCheckedChange={change}
       className={composeClassName(
         (state) =>
           stylex.props(

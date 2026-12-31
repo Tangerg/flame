@@ -48,7 +48,7 @@ export function PackageSourceField({
             isPending: catalog.isFetching,
           }}
         >
-          {failureText(catalog.error, t("common.failed"))}
+          {failureText(t, catalog.error, t("common.failed"))}
         </Notice>
       )}
       <ImportField

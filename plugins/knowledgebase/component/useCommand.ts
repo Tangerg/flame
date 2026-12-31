@@ -1,7 +1,8 @@
-import { useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   mutationSettlementIsUnknown,
   useContextState,
+  useOriginalCommand,
   type WorkbenchContext,
 } from "@flame/component-sdk";
 import type { MethodInputs } from "../package/io.github.tangerg.flame/contracts/methods.generated";
@@ -32,10 +33,7 @@ export function useCommand(
     () => operations.authoring(`research/${projectId}`),
     [operations, projectId],
   );
-  useSyncExternalStore(author.subscribeCommands, author.commandsVersion);
-  const original = context.signal.aborted
-    ? undefined
-    : author.originalCommand();
+  const original = useOriginalCommand(context, author);
   const lost = original?.state === "recoverable" ? original : undefined;
   const [error, setError] = useContextState<unknown>(context);
   const [checking, setChecking] = useState(false);

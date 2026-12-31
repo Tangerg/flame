@@ -1,11 +1,4 @@
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Button,
   EmptyState,
@@ -19,6 +12,7 @@ import {
 } from "@flame/ui";
 import {
   bindOperations,
+  useCommands,
   useContextState,
   contributionTopic,
   watchRuntimeTopics,
@@ -101,13 +95,9 @@ function ReviewsBoard({ context }: { context: BoundContext }) {
     key: string;
     text: string;
   }>();
-  useSyncExternalStore(
-    operations.subscribeCommands,
-    operations.commandsVersion,
-  );
+  const commands = useCommands(context, operations, [updateMethod]);
   const readCommands = () =>
     context.signal.aborted ? [] : operations.commands(updateMethod);
-  const commands = readCommands();
   const locked = analyzing || commands.length > 0;
   const recoverable = commands.filter(
     (command) => command.state === "recoverable",

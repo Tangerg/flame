@@ -34,7 +34,7 @@ const styles = stylex.create({
     flexDirection: "column",
     paddingBlockEnd: space.s2,
     // Leave the resting draft and Stop visible when both can fit.
-    maxHeight: `min(var(--composer-available-height) - var(--composer-floor-padding), max(15rem, var(--composer-frame-height, 100cqh) * 0.56))`,
+    maxHeight: `min(var(--composer-available-height) - var(--composer-floor-padding), max(15rem, var(--composer-frame-height, 100dvh) * 0.56))`,
   },
 });
 

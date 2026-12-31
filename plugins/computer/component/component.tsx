@@ -1,5 +1,6 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import {
+  lifetimeKey,
   SnapshotStatus,
   type PluginComponentProps,
   useTranslator,
@@ -83,6 +84,7 @@ function Console({ context, locale }: PluginComponentProps) {
 }
 
 export function Computer({ context, locale }: PluginComponentProps) {
-  const instance = useMemo(() => crypto.randomUUID(), [context.signal]);
-  return <Console key={instance} context={context} locale={locale} />;
+  return (
+    <Console key={lifetimeKey(context)} context={context} locale={locale} />
+  );
 }

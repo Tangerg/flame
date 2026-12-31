@@ -5,6 +5,7 @@ import { isDeepStrictEqual } from "node:util";
 import { Visitor } from "rolldown/utils";
 import profile from "@flame/component-sdk/profile" with { type: "json" };
 import { compile } from "./compile.mjs";
+import { compileReact } from "./react.mjs";
 
 const trailingSpace = /[ \t]+\r?\n/;
 
@@ -47,6 +48,7 @@ async function compileComponent(input, filename) {
       define: { "process.env.NODE_ENV": JSON.stringify("production") },
     },
     plugins: [
+      compileReact(),
       {
         name: "flame-component-text",
         async resolveId(source, importer) {

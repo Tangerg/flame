@@ -36,7 +36,7 @@ export function DataError({ failure, onRetry, title, sub, size, align }: Props) 
       icon={iconGlyph("alert")}
       tone="danger"
       title={title ?? t("dataView.error.title")}
-      sub={sub ?? failureText(failure, t("rpcError.unreachable"))}
+      sub={sub ?? failureText(t, failure, t("rpcError.unreachable"))}
       size={size}
       align={align}
       action={

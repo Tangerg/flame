@@ -52,6 +52,8 @@ interface Snapshot {
   launch: Read<{ programs: Executable[]; workspaces: Workspace[] }>;
   drafts: ReadonlyMap<string, MCPServerEdit>;
   commands: ReadonlyMap<string, Command>;
+  /** Everything a command under way or without an answer still changes. */
+  held: ReadonlySet<string>;
   feedback: ReadonlyMap<string, Feedback>;
   probing: Pick<ReadonlySet<string>, "has">;
   authorizations: ReadonlyMap<string, AuthorizationObservation>;
@@ -76,6 +78,7 @@ const initial = (): SettingsState => ({
   launch: { phase: "loading" },
   drafts: new Map(),
   commands: new Map(),
+  held: new Set(),
   feedback: new Map(),
   probing: new Map(),
   authorizations: new Map(),
@@ -304,7 +307,7 @@ export class MCPSettings {
 
   async test(context: SettingsContext, key: string, draft: MCPServerEdit) {
     this.#assert(context);
-    if (this.busy(key) || this.#snapshot.probing.has(key)) return;
+    if (this.#isTaken(key)) return;
     const request = draft.toTest();
     if (!request) {
       this.#feedback(key, { kind: "untested" });
@@ -369,16 +372,9 @@ export class MCPSettings {
     );
     return this.#start(context, IMPORT, this.#import);
   }
-  /** Its last command got no answer, which holds back the next one. */
-  unanswered(server: string): boolean {
-    return this.#snapshot.commands.get(serverKey(server))?.phase === "unknown";
-  }
-  busy(resource: string): boolean {
-    return [...this.#snapshot.commands].some(
-      ([key, { batch }]) =>
-        key === resource ||
-        batch.someRemainingResource((name) => name === resource),
-    );
+  #isTaken(resource: string): boolean {
+    const { held, probing } = this.#snapshot;
+    return held.has(resource) || probing.has(resource);
   }
   recover(context: SettingsContext, key: string) {
     this.#assert(context);
@@ -392,12 +388,7 @@ export class MCPSettings {
     this.#assert(context);
     if (
       batch.complete ||
-      this.busy(key) ||
-      this.#snapshot.probing.has(key) ||
-      batch.someRemainingResource(
-        (resource) =>
-          this.busy(resource) || this.#snapshot.probing.has(resource),
-      )
+      [key, ...batch.remaining].some((resource) => this.#isTaken(resource))
     ) {
       return Promise.resolve(false);
     }
@@ -548,7 +539,10 @@ export class MCPSettings {
     } else {
       commands.delete(key);
     }
-    this.#snapshot = { ...this.#snapshot, commands };
+    const held = new Set(
+      [...commands].flatMap(([key, { batch }]) => [key, ...batch.remaining]),
+    );
+    this.#snapshot = { ...this.#snapshot, commands, held };
     this.#publish();
   }
   #feedback(key: string, value?: Feedback) {

@@ -26,10 +26,11 @@ import { useT, type MessageKey } from "@/lib/i18n/index";
 import {
   endpointRejectionText,
   useRuntime,
+  type RuntimeEndpointChange,
   type RuntimeEndpointRejection,
 } from "@/features/connection/public/endpoint";
-import { useRuntimeProcess } from "@/features/connection/public/runtime";
-import { runtimeLocationLabel } from "@/features/connection/public/runtimeLocation";
+import { useRuntimeEndpoint, useRuntimeProcess } from "@/features/connection/public/runtime";
+import { useRuntimeLocationLabel } from "@/features/connection/public/runtimeLocation";
 import {
   CONNECTION_FIELDS,
   SettingsFieldFocus,
@@ -146,31 +147,26 @@ interface ConnectionFailure {
 
 export function ConnectionPane() {
   const runtime = useRuntime();
-  const {
-    applyRuntimeEndpoint,
-    currentRuntimeEndpoint,
-    matchesCurrentRuntimeEndpoint,
-    resetRuntimeEndpoint,
-    defaultRuntimeEndpoint,
-    usesDefaultRuntimeConnection,
-    hasRuntimeAccessToken,
-    trustedRuntime,
-    trustRuntime,
-    forgetTrustedRuntime,
-  } = runtime.endpoint;
+  const { applyRuntimeEndpoint, resetRuntimeEndpoint, trustRuntime, forgetTrustedRuntime } =
+    runtime.endpoint;
   const t = useT();
-  const appliedEndpoint = currentRuntimeEndpoint();
+  const appliedEndpoint = useRuntimeEndpoint((endpoint) => endpoint.currentRuntimeEndpoint());
+  const defaultEndpoint = useRuntimeEndpoint((endpoint) => endpoint.defaultRuntimeEndpoint());
+  const usingDefaultConnection = useRuntimeEndpoint((endpoint) =>
+    endpoint.usesDefaultRuntimeConnection(),
+  );
+  const tokenStored = useRuntimeEndpoint((endpoint) => endpoint.hasRuntimeAccessToken());
+  const profile = useRuntimeEndpoint((endpoint) => endpoint.trustedRuntime());
   const process = useRuntimeProcess();
-  const appliedLabel =
-    process?.endpoint === appliedEndpoint
-      ? runtimeLocationLabel(runtime, process, t)
-      : appliedEndpoint;
-  const defaultEndpoint = defaultRuntimeEndpoint();
-  const usingDefaultConnection = usesDefaultRuntimeConnection();
-  const profile = trustedRuntime();
+  const location = useRuntimeLocationLabel(
+    process?.endpoint === appliedEndpoint ? process : undefined,
+  );
   const service = useRuntimeServiceStatus();
   const [mode, setMode] = useState<ConnectionMode>("direct");
   const [url, setUrl] = useState(appliedEndpoint);
+  const editingCurrentEndpoint = useRuntimeEndpoint((endpoint) =>
+    endpoint.matchesCurrentRuntimeEndpoint(url),
+  );
   // null keeps the current address's token; an empty string removes it.
   const [tokenDraft, setTokenDraft] = useState<string | null>(null);
   const [name, setName] = useState(profile?.name ?? "");
@@ -186,11 +182,11 @@ export function ConnectionPane() {
   useLayoutEffect(() => {
     if (openRegistration) setMode("registered");
   }, [openRegistration]);
-  const modeField = useSettingsField<HTMLButtonElement>(CONNECTION_FIELDS.mode);
-  const urlField = useSettingsField<HTMLInputElement>(CONNECTION_FIELDS.url);
-  const tokenField = useSettingsField<HTMLInputElement>(CONNECTION_FIELDS.token);
-  const remoteNameField = useSettingsField<HTMLInputElement>(CONNECTION_FIELDS.remoteName);
-  const knownStoreField = useSettingsField<HTMLInputElement>(CONNECTION_FIELDS.knownStore);
+  const { ref: modeRef } = useSettingsField<HTMLButtonElement>(CONNECTION_FIELDS.mode);
+  const { ref: urlRef } = useSettingsField<HTMLInputElement>(CONNECTION_FIELDS.url);
+  const { ref: tokenRef } = useSettingsField<HTMLInputElement>(CONNECTION_FIELDS.token);
+  const { ref: remoteNameRef } = useSettingsField<HTMLInputElement>(CONNECTION_FIELDS.remoteName);
+  const { ref: knownStoreRef } = useSettingsField<HTMLInputElement>(CONNECTION_FIELDS.knownStore);
 
   const dirty = url.trim() !== appliedEndpoint || tokenDraft !== null;
   const canReset = dirty || !usingDefaultConnection;
@@ -203,10 +199,11 @@ export function ConnectionPane() {
       : null;
   const tokenError = error === "invalid_token" || error === "token_required" ? error : null;
   const actionError = !urlError && !tokenError ? error : null;
-  const invalidField = tokenError ? tokenField.ref : urlError ? urlField.ref : null;
+  const invalidField = tokenError ? "token" : urlError ? "url" : null;
 
   useLayoutEffect(() => {
-    const input = invalidField?.current;
+    if (!invalidField) return;
+    const input = (invalidField === "token" ? tokenRef : urlRef).current;
     if (
       input &&
       failure?.submittedFrom === input.ownerDocument.activeElement &&
@@ -214,56 +211,41 @@ export function ConnectionPane() {
     ) {
       input.focus();
     }
-  }, [failure, invalidField]);
+  }, [failure, invalidField, tokenRef, urlRef]);
 
+  const register = () => {
+    setRegistering(true);
+    return trustRuntime(url, name, knownStore, tokenDraft ?? undefined).finally(() =>
+      setRegistering(false),
+    );
+  };
   const submit = async (submittedFrom: Element | null) => {
     if (registering || !canSubmit) return;
     setFailure(null);
-    if (registration) setRegistering(true);
-    try {
-      const result = registration
-        ? await trustRuntime(url, name, knownStore, tokenDraft ?? undefined)
-        : applyRuntimeEndpoint(url, tokenDraft ?? undefined);
-      if (result.kind === "rejected") {
-        setFailure({ reason: result.reason, submittedFrom });
-        return;
-      }
-      setUrl(result.endpoint);
-      setTokenDraft(null);
-      setKnownStore("");
-    } finally {
-      if (registration) setRegistering(false);
-    }
-  };
-
-  const reset = () => {
-    const result = resetRuntimeEndpoint();
+    const result = registration
+      ? await register()
+      : applyRuntimeEndpoint(url, tokenDraft ?? undefined);
     if (result.kind === "rejected") {
-      setFailure({ reason: result.reason });
+      setFailure({ reason: result.reason, submittedFrom });
       return;
     }
     setUrl(result.endpoint);
     setTokenDraft(null);
-    setName(profile?.name ?? "");
     setKnownStore("");
-    setFailure(null);
-    setMode("direct");
-    urlField.ref.current?.focus();
   };
 
-  const forget = () => {
-    const result = forgetTrustedRuntime();
-    if (result.kind === "rejected") {
-      setFailure({ reason: result.reason });
-      return;
-    }
-    setUrl(result.endpoint);
+  const fill = (next: ConnectionMode, endpoint: string, remoteName: string) => {
+    setMode(next);
+    setUrl(endpoint);
+    setName(remoteName);
     setTokenDraft(null);
-    setName("");
     setKnownStore("");
     setFailure(null);
-    setMode("direct");
-    urlField.ref.current?.focus();
+    urlRef.current?.focus();
+  };
+  const startOver = (result: RuntimeEndpointChange, remoteName: string) => {
+    if (result.kind === "rejected") setFailure({ reason: result.reason });
+    else fill("direct", result.endpoint, remoteName);
   };
 
   const updateTokenDraft = (value: string | null) => {
@@ -273,8 +255,6 @@ export function ConnectionPane() {
     }
   };
 
-  const tokenStored = hasRuntimeAccessToken();
-  const editingCurrentEndpoint = matchesCurrentRuntimeEndpoint(url);
   const tokenStoredForDraft = editingCurrentEndpoint && tokenStored;
   const tokenProblem = runtimeTokenProblem(service, tokenStored);
   const draftTokenProblem = editingCurrentEndpoint && tokenDraft === null ? tokenProblem : null;
@@ -287,13 +267,9 @@ export function ConnectionPane() {
         ? "settings.connection.tokenRemovalPending"
         : "settings.connection.tokenPending";
 
-  const refresh = async () => {
+  const refresh = () => {
     setRefreshing(true);
-    try {
-      await runtime.status.refresh();
-    } finally {
-      setRefreshing(false);
-    }
+    void runtime.status.refresh().finally(() => setRefreshing(false));
   };
 
   return (
@@ -302,10 +278,10 @@ export function ConnectionPane() {
         <RuntimeServiceStatus
           service={service}
           endpoint={appliedEndpoint}
-          label={appliedLabel}
+          label={location ?? appliedEndpoint}
           refusal={runtimeRefusal(service, tokenStored)}
           refreshing={refreshing}
-          onRefresh={() => void refresh()}
+          onRefresh={refresh}
         />
       </PanelSection>
       <PanelSection title={t("settings.connection.configure")}>
@@ -320,7 +296,7 @@ export function ConnectionPane() {
             void submit(event.currentTarget.ownerDocument.activeElement);
           }}
         >
-          <FormField label={modeField.label}>
+          <FormField label={t(CONNECTION_FIELDS.mode)}>
             <SegmentedControl
               disabled={registering}
               value={registration ? "registered" : "direct"}
@@ -328,7 +304,7 @@ export function ConnectionPane() {
                 setMode(next);
                 setFailure(null);
               }}
-              selectedRef={modeField.ref}
+              selectedRef={modeRef}
               options={[
                 { value: "direct", label: t("settings.connection.direct") },
                 { value: "registered", label: t("settings.connection.registerRemote") },
@@ -336,22 +312,23 @@ export function ConnectionPane() {
             />
           </FormField>
           <LiteralField
-            label={urlField.label}
+            label={t(CONNECTION_FIELDS.url)}
             error={urlError && endpointRejectionText(urlError, t)}
-            ref={urlField.ref}
+            ref={urlRef}
             id="runtime-base-url"
             inputMode="url"
             value={url}
             onValueChange={(next) => {
               setUrl(next);
-              if (urlError || tokenError === "token_required" || actionError === "trust_failed")
+              if (urlError || tokenError === "token_required" || actionError === "trust_failed") {
                 setFailure(null);
+              }
             }}
             placeholder={defaultEndpoint}
             disabled={registering}
           />
           <FormField
-            label={tokenField.label}
+            label={t(CONNECTION_FIELDS.token)}
             hint={<span aria-live="polite">{t(tokenHint)}</span>}
             error={
               tokenError
@@ -360,7 +337,7 @@ export function ConnectionPane() {
             }
           >
             <SecretField
-              ref={tokenField.ref}
+              ref={tokenRef}
               id="runtime-local-token"
               showLabel={t("common.secret.show")}
               hideLabel={t("common.secret.hide")}
@@ -377,8 +354,8 @@ export function ConnectionPane() {
           {registration && (
             <FormRow>
               <LimitedTextField
-                label={remoteNameField.label}
-                ref={remoteNameField.ref}
+                label={t(CONNECTION_FIELDS.remoteName)}
+                ref={remoteNameRef}
                 value={name}
                 onValueChange={(next) => {
                   setName(next);
@@ -389,8 +366,8 @@ export function ConnectionPane() {
                 disabled={registering}
               />
               <LiteralField
-                label={knownStoreField.label}
-                ref={knownStoreField.ref}
+                label={t(CONNECTION_FIELDS.knownStore)}
+                ref={knownStoreRef}
                 value={knownStore}
                 onValueChange={(next) => {
                   setKnownStore(next);
@@ -410,7 +387,12 @@ export function ConnectionPane() {
             auxiliaryAction={
               <>
                 {canReset && (
-                  <Button type="button" disabled={registering} onClick={reset} variant="ghost">
+                  <Button
+                    type="button"
+                    disabled={registering}
+                    onClick={() => startOver(resetRuntimeEndpoint(), profile?.name ?? "")}
+                    variant="ghost"
+                  >
                     {t("settings.connection.reset")}
                   </Button>
                 )}
@@ -455,15 +437,7 @@ export function ConnectionPane() {
                 <Button
                   type="button"
                   disabled={registering}
-                  onClick={() => {
-                    setUrl(profile.endpoint);
-                    setName(profile.name);
-                    setTokenDraft(null);
-                    setKnownStore("");
-                    setFailure(null);
-                    setMode("registered");
-                    urlField.ref.current?.focus();
-                  }}
+                  onClick={() => fill("registered", profile.endpoint, profile.name)}
                   variant="tertiary"
                   size="sm"
                 >
@@ -472,7 +446,7 @@ export function ConnectionPane() {
                 <Button
                   type="button"
                   disabled={registering}
-                  onClick={forget}
+                  onClick={() => startOver(forgetTrustedRuntime(), "")}
                   variant="ghost"
                   size="sm"
                 >
