@@ -17,7 +17,7 @@ export function authorReadme({ plugin, revision, native, scripts }) {
   }
   if (scripts) {
     paragraphs.push(
-      "Install JavaScript dependencies from the project lock, which references packed public SDKs and registry dependencies.",
+      "Use the Node and npm versions in `package.json` under `devEngines`. Install JavaScript dependencies from the project lock, which references packed public SDKs and registry dependencies.",
     );
     commands.push(
       "npm ci --ignore-scripts",

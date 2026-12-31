@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import {
   mkdtemp,
   mkdir,
@@ -11,6 +12,7 @@ import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { existsSync } from "node:fs";
 import { spawnSync } from "node:child_process";
+import repository from "../package.json" with { type: "json" };
 import { root, run } from "./repository.mjs";
 import { workspaceGoEnvironment } from "./go-modules.mjs";
 import { stageNode } from "./node-companion.mjs";
@@ -232,7 +234,14 @@ try {
     }
     const packagePath = join(project, "package.json");
     if (existsSync(packagePath)) {
-      const { scripts } = JSON.parse(await readFile(packagePath, "utf8"));
+      const { scripts, devEngines } = JSON.parse(
+        await readFile(packagePath, "utf8"),
+      );
+      assert.deepEqual(
+        devEngines,
+        repository.devEngines,
+        `${name} must keep the repository's Node and npm requirements`,
+      );
       const npmCommands = [
         ["ci", "--ignore-scripts", "--offline"],
         ...(managed ? [["run", "generate"]] : []),
