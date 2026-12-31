@@ -307,10 +307,10 @@ export function CellGrid({
     row: Math.max(1, Math.min(row, rows)),
     column: Math.max(1, Math.min(column, columns)),
   });
-  function begin(text = current.input ?? current.text) {
-    if (canEdit && !current.lock) {
-      edit({ address: active, text, source: "cell" });
-    }
+  function begin(typed?: string) {
+    if (!canEdit || current.lock) return;
+    const text = typed ?? current.input ?? current.text;
+    edit({ address: active, text, source: "cell" });
   }
   function commit(next?: CellPoint) {
     const value = grid.takeEntry();

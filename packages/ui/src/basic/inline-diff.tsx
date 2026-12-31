@@ -97,14 +97,12 @@ export function compareWords(
   );
 }
 
-export function InlineDiff({
-  original,
-  revised,
-  locale = globalThis.document?.documentElement.lang || undefined,
-}: InlineDiffProps) {
+export function InlineDiff({ original, revised, locale }: InlineDiffProps) {
+  const language =
+    locale ?? (globalThis.document?.documentElement.lang || undefined);
   const words = useMemo(
-    () => compareWords({ original, revised, locale }, true),
-    [original, revised, locale],
+    () => compareWords({ original, revised, locale: language }, true),
+    [original, revised, language],
   );
   return (
     <span dir="auto" data-copyable="" {...stylex.props(styles.text)}>

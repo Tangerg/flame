@@ -86,8 +86,8 @@ export interface ReviewSourceProps {
   /** The lines a note is being written about. */
   subject?: { path: string; lines: DiffLineRange };
   comment?: { label: string; select(path: string, lines: DiffLineRange): void };
-  /** Where reading starts. Later changes do not move the reader. */
-  position?: ReviewPosition;
+  /** Where reading starts, asked once as the review appears. */
+  initialPosition?(): ReviewPosition | undefined;
 }
 
 export type CodeSourceComponent = ComponentType<CodeSourceProps>;

@@ -1,4 +1,5 @@
-import { useCallback, useRef, useState, type RefObject } from "react";
+import { useCallback, useRef, useState, type Ref } from "react";
+import { useSharedRef } from "../shared-ref";
 import { useDiffWidth } from "./diff-layout";
 import type {
   ReviewPosition,
@@ -17,10 +18,9 @@ export function useReviewView({
   reader: externalReader,
 }: {
   initial?: Partial<ReviewBookmark>;
-  reader?: RefObject<ReviewReader | null>;
+  reader?: Ref<ReviewReader>;
 } = {}) {
-  const localReader = useRef<ReviewReader>(null);
-  const reader = externalReader ?? localReader;
+  const reader = useRef<ReviewReader>(null);
   const position = useRef(initial?.position);
   const pendingNote = useRef<string>(undefined);
   const [preferSplit, setSplit] = useState(initial?.split ?? false);
@@ -29,16 +29,15 @@ export function useReviewView({
     () => initial?.folds ?? new Map(),
   );
 
-  const attach = useCallback(
-    (source: ReviewReader | null) => {
-      reader.current = source;
-      return () => {
-        position.current = source?.position();
-        reader.current = null;
-      };
-    },
-    [reader],
-  );
+  const keep = useCallback((source: ReviewReader | null) => {
+    reader.current = source;
+    return () => {
+      position.current = source?.position();
+      reader.current = null;
+    };
+  }, []);
+  const attach = useSharedRef(keep, externalReader);
+  const initialPosition = useCallback(() => position.current, []);
 
   const fold = useCallback((path: string, collapsed: boolean | undefined) => {
     setFolds((current) => {
@@ -64,7 +63,7 @@ export function useReviewView({
   return {
     reader,
     attach,
-    position,
+    initialPosition,
     measure,
     canSplit,
     split: canSplit && preferSplit,

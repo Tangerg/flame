@@ -90,7 +90,8 @@ export interface InsertMenuProps {
 }
 
 function Menu({ label, origin, files, children }: InsertMenuProps) {
-  const popup = useChoiceFocus(origin);
+  const { trigger, popupRef, onOpenChange, finalFocus } =
+    useChoiceFocus(origin);
   const pending = useRef<Insertion | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const receive = useRef<typeof files.onFiles | null>(null);
@@ -113,12 +114,12 @@ function Menu({ label, origin, files, children }: InsertMenuProps) {
       />
       <Dropdown
         onOpenChange={(open) => {
-          popup.onOpenChange(open);
+          onOpenChange(open);
           if (open) pending.current = null;
         }}
       >
         <Tooltip.Button
-          {...popup.trigger}
+          {...trigger}
           aria-label={label}
           variant="ghost"
           isIconOnly
@@ -127,13 +128,13 @@ function Menu({ label, origin, files, children }: InsertMenuProps) {
           <Icon glyph={Plus} size="lg" data-glyph="full" />
         </Tooltip.Button>
         <Dropdown.Popover
-          ref={popup.popupRef}
+          ref={popupRef}
           placement="top start"
           instantExit
           finalFocus={() => {
             const insert = pending.current;
             pending.current = null;
-            return insert ? !insert() : popup.finalFocus();
+            return insert ? !insert() : finalFocus();
           }}
         >
           <Dropdown.Menu>

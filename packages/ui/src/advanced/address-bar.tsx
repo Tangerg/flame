@@ -105,6 +105,20 @@ export type AddressBarProps = {
     }
 );
 
+function CloseButton({ label, ...props }: AddressControls["close"]) {
+  return (
+    <Tooltip.Button
+      {...props}
+      size="sm"
+      variant="ghost"
+      isIconOnly
+      aria-label={label}
+    >
+      <Icon glyph={SquareStop} />
+    </Tooltip.Button>
+  );
+}
+
 function Navigation({
   title,
   back,
@@ -230,16 +244,7 @@ export function AddressBar({
               >
                 {submitLabel}
               </Button>
-              <Tooltip.Button
-                ref={controls.close.ref}
-                size="sm"
-                variant="ghost"
-                isIconOnly
-                aria-label={controls.close.label}
-                onClick={controls.close.onClick}
-              >
-                <Icon glyph={SquareStop} />
-              </Tooltip.Button>
+              <CloseButton {...controls.close} />
             </div>
           </FormField>
         ) : (

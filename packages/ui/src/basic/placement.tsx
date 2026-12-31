@@ -1,8 +1,10 @@
 import { use, useMemo, type ReactNode } from "react";
 import {
-  ContentVisibility,
-  ContentVisibilityContext,
-  type ContentVisibilityValue,
+  FallbackFocusContext,
+  useContentVisible,
+  useFallbackFocus,
+  VisibleContext,
+  type FallbackFocus,
 } from "../content-visibility";
 import { HeadingLevel, useHeadingLevel } from "../heading-level";
 import { PanelHost, usePanelHostDensity, type PanelDensity } from "./panel";
@@ -15,7 +17,8 @@ import { DetailContext, SurfaceContext } from "../surface-context";
  */
 export interface Placement {
   density: PanelDensity | null;
-  visibility: ContentVisibilityValue;
+  visible: boolean;
+  fallbackFocus: FallbackFocus;
   headingLevel: number;
   onSurface: boolean;
   isDetail: boolean;
@@ -23,13 +26,21 @@ export interface Placement {
 
 export function usePlacement(): Placement {
   const density = usePanelHostDensity();
-  const visibility = use(ContentVisibilityContext);
+  const visible = useContentVisible();
+  const fallbackFocus = useFallbackFocus();
   const headingLevel = useHeadingLevel();
   const onSurface = use(SurfaceContext);
   const isDetail = use(DetailContext);
   return useMemo(
-    () => ({ density, visibility, headingLevel, onSurface, isDetail }),
-    [density, visibility, headingLevel, onSurface, isDetail],
+    () => ({
+      density,
+      visible,
+      fallbackFocus,
+      headingLevel,
+      onSurface,
+      isDetail,
+    }),
+    [density, visible, fallbackFocus, headingLevel, onSurface, isDetail],
   );
 }
 
@@ -41,16 +52,17 @@ export function Placed({
   children: ReactNode;
 }) {
   const content = (
-    <ContentVisibility
-      visible={placement.visibility.visible}
-      fallbackFocus={placement.visibility.fallbackFocus}
-    >
-      <SurfaceContext value={placement.onSurface}>
-        <DetailContext value={placement.isDetail}>
-          <HeadingLevel value={placement.headingLevel}>{children}</HeadingLevel>
-        </DetailContext>
-      </SurfaceContext>
-    </ContentVisibility>
+    <VisibleContext value={placement.visible}>
+      <FallbackFocusContext value={placement.fallbackFocus}>
+        <SurfaceContext value={placement.onSurface}>
+          <DetailContext value={placement.isDetail}>
+            <HeadingLevel value={placement.headingLevel}>
+              {children}
+            </HeadingLevel>
+          </DetailContext>
+        </SurfaceContext>
+      </FallbackFocusContext>
+    </VisibleContext>
   );
   return placement.density ? (
     <PanelHost density={placement.density}>{content}</PanelHost>

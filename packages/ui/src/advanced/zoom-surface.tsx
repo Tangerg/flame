@@ -1,5 +1,11 @@
 import * as stylex from "@stylexjs/stylex";
-import { useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
+import {
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  type ReactNode,
+  type Ref,
+} from "react";
 import {
   TransformComponent,
   TransformWrapper,
@@ -101,14 +107,13 @@ type SurfaceProps = {
   | {
       hand: boolean;
       header: ReactNode;
-      focusRef: RefObject<HTMLElement | null>;
+      focusRef: Ref<HTMLElement>;
     }
 );
 
 export function ZoomSurface(props: SurfaceProps) {
   const camera = useRef<ReactZoomPanPinchContentRef>(null);
   const image = "image" in props ? props.image : undefined;
-  const focusRef = "focusRef" in props ? props.focusRef : undefined;
   const hand = "hand" in props && props.hand;
   const select = !image && !hand;
   const userSelect = select ? "text" : "none";
@@ -119,6 +124,11 @@ export function ZoomSurface(props: SurfaceProps) {
     "data-slot": image ? "image-camera" : "figure-camera",
     "data-focus-inset": "",
   } as const;
+  useImperativeHandle(
+    "focusRef" in props ? props.focusRef : undefined,
+    () => camera.current!.instance.wrapperComponent!,
+    [],
+  );
   useLayoutEffect(() => {
     const controls = camera.current;
     if (!controls) return;
@@ -128,7 +138,6 @@ export function ZoomSurface(props: SurfaceProps) {
       setup,
     } = controls.instance;
     if (!port || !content) return;
-    if (focusRef) focusRef.current = port;
     let previousFit: number | undefined;
     const resize = () => {
       if (
@@ -154,11 +163,8 @@ export function ZoomSurface(props: SurfaceProps) {
     observer.observe(port);
     observer.observe(content);
     resize();
-    return () => {
-      observer.disconnect();
-      if (focusRef) focusRef.current = null;
-    };
-  }, [image?.src, image?.width, image?.height, focusRef]);
+    return () => observer.disconnect();
+  }, [image?.src, image?.width, image?.height]);
   return (
     <TransformWrapper
       ref={camera}

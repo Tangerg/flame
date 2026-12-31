@@ -24,6 +24,7 @@ import {
   type NavToggle,
 } from "./nav-controls";
 import { navDescription, NavPreview, type NavRowPreview } from "./nav-preview";
+import { useNow } from "../now";
 import {
   color,
   leading,
@@ -360,7 +361,8 @@ export function NavRow({
   const track = useHoverTrackItem();
   const text = typeof children === "string" ? children : undefined;
   const descriptionId = useId();
-  const description = details && navDescription(details);
+  const today = useNow("day");
+  const description = details && navDescription(details, today);
   const preview = description ? details : undefined;
   const labelRef = useRef<HTMLSpanElement>(null);
   const tooltipActions = useRef<TooltipActions>(null);

@@ -638,9 +638,10 @@ export function ReadingList<T>({
   const foldingRows = useRef<ResizeObserver | null>(null);
   const measureRow = useCallback((row: HTMLElement | null) => {
     if (!row) return;
-    foldingRows.current ??= observeFoldingRows(currentList);
-    foldingRows.current.observe(row);
-    return () => foldingRows.current?.unobserve(row);
+    const rows = foldingRows.current ?? observeFoldingRows(currentList);
+    foldingRows.current = rows;
+    rows.observe(row);
+    return () => rows.unobserve(row);
   }, []);
   const renderedAll = useRef(renderAll);
   const [selected, setSelected] = useState<string[]>([]);
@@ -710,7 +711,8 @@ export function ReadingList<T>({
     // opposite directions during a single layout. Publish the settled edge.
     let frame: number | undefined;
     const settle = () => {
-      frame ??= requestAnimationFrame(() => {
+      if (frame !== undefined) return;
+      frame = requestAnimationFrame(() => {
         frame = undefined;
         publish(list, isAtEnd(list));
       });

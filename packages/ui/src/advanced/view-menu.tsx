@@ -1,6 +1,6 @@
 import { ChevronDown, Plus } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
-import { useRef, type ReactElement, type Ref } from "react";
+import { useRef, type ReactElement } from "react";
 import { ownsPopupFocus } from "./choice-focus";
 import { Dropdown } from "../basic/dropdown";
 import { Icon, type IconGlyph } from "../basic/font-scale";
@@ -36,7 +36,7 @@ export interface ViewMenuProps {
     opener: HTMLButtonElement,
     opened: boolean,
   ): HTMLElement | boolean;
-  trigger?(ref: Ref<HTMLButtonElement>): ReactElement;
+  trigger?: ReactElement;
 }
 
 export function ViewMenu({
@@ -60,7 +60,7 @@ export function ViewMenu({
       }}
     >
       {trigger ? (
-        trigger(opener)
+        <Dropdown.Trigger ref={opener} render={trigger} />
       ) : (
         <Tooltip.Button
           ref={opener}

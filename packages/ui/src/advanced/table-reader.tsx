@@ -6,6 +6,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type ComponentType,
   type ReactNode,
   type RefObject,
 } from "react";
@@ -235,6 +236,9 @@ function TablePreview({
   );
 }
 
+const isSameRange = (from: RowRange | null, to: RowRange | null) =>
+  from?.count === to?.count && from?.range === to?.range;
+
 export interface TableReaderProps {
   children: ReactNode;
   labels: {
@@ -254,20 +258,23 @@ export interface TableReaderProps {
       htmlText?: string;
     }) => Promise<boolean>;
   };
-  renderPreview?: (
-    table: ReactNode,
-    navigation: {
-      origin: RefObject<HTMLButtonElement | null>;
-      onOpen(): void;
-    },
-  ) => ReactNode;
+  /** Goes around the table in the dialog, for links that leave it. */
+  Preview?: ComponentType<TableReaderPreviewProps>;
+}
+
+export interface TableReaderPreviewProps {
+  children: ReactNode;
+  navigation: {
+    origin: RefObject<HTMLButtonElement | null>;
+    onOpen(): void;
+  };
 }
 
 export function TableReader({
   children,
   labels,
   copy,
-  renderPreview,
+  Preview,
 }: TableReaderProps) {
   const visible = useContentVisible();
   const tableRef = useRef<HTMLTableElement>(null);
@@ -285,11 +292,7 @@ export function TableReader({
       const reading = trackTableScroll(
         node,
         (next) => {
-          setShown((prev) =>
-            prev?.count === next?.count && prev?.range === next?.range
-              ? prev
-              : next,
-          );
+          setShown((prev) => (isSameRange(prev, next) ? prev : next));
         },
         direction === "rtl" ? -1 : 1,
       );
@@ -469,15 +472,21 @@ export function TableReader({
             </Button>
           }
         >
-          {renderPreview
-            ? renderPreview(previewContent, {
+          {Preview ? (
+            <Preview
+              navigation={{
                 origin: expandRef,
                 onOpen: () => {
                   pendingPreview.current = null;
                   setPreview("navigated");
                 },
-              })
-            : previewContent}
+              }}
+            >
+              {previewContent}
+            </Preview>
+          ) : (
+            previewContent
+          )}
         </LightboxDialog>
         <CopyButton
           material={copy.material}

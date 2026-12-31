@@ -1105,9 +1105,10 @@ at the start after a successful turn, pass `start={{ page, first }}` with
 the displayed page index and a ref to the first row or search field.
 Focus only moves when it is still on the pager.
 
-For a local search use `resultPage({ items, page, size, locale, first, onPageChange })`.
+For a local search use `resultPage({ items, page, size, locale, onPageChange })`.
 Reset the zero-based page on a new query. Render its `items` and spread
-`controls` on `ResultPager` for a compact range and arrows. A function in
+`controls` on `ResultPager` for a compact range and arrows, with the `page` it
+returns in `start`. A function in
 `items` receives the number of matches needed through the next result.
 The pager needs no total and disappears on a single page.
 
@@ -1134,6 +1135,11 @@ to show the clock at the end of the title line. The day and clock both come
 from `at`. Set `precision="second"` for events close together. Elsewhere
 `formatMoment` includes the date unless that is today. Write how long it took
 with `formatDuration`.
+
+A window stays open for days. `RecordTime` and `DaySections` keep up with the
+clock by themselves. `formatMoment`, `formatDay` and `formatRelative` take
+`now`: pass `useNow("day")`, or `useNow("minute")` for `formatRelative`, so the
+text around them is written again when it stops being true.
 
 For a record that opens in place, use `RecordDisclosure`. It takes the
 same title, description, time, status and icon as `RecordEntry`, and what it
@@ -1750,9 +1756,10 @@ with uneven columns, links or controls scroll freely. The reader measures
 the visible body rows and carries the first visible row and trailing column
 into the preview.
 Pass the original text to `copy.material`. A custom `copy.write` receives that
-text and the rendered table HTML. Wrap the preview with `renderPreview` when
-a link can move to another view. Pass its `origin` along and call `onOpen`
-when that view takes focus. Use `Table` for sorting and row controls.
+text and the rendered table HTML. Give a `Preview` component to go around the
+table in the dialog when a link can move to another view. Pass the `origin` of
+its `navigation` along and call `onOpen` when that view takes focus. Use
+`Table` for sorting and row controls.
 
 Use `EditBar` beside an editor or in a record’s footer. Keep it mounted
 and pass the current draft version as `target` (a stable identifier or an

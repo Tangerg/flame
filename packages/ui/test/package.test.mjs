@@ -72,15 +72,14 @@ for (const [name, size] of Object.entries(typeScaleVariables())) {
 }
 function Visibility() { return h('output', null, useContentVisible() ? 'content-visible' : 'content-hidden'); }
 const pagerTurns=[];
-const pageOptions={page:1,size:3,first:{current:null},locale:'en',onPageChange:page=>pagerTurns.push(page)};
+const pageOptions={page:1,size:3,locale:'en',onPageChange:page=>pagerTurns.push(page)};
 const matchedItems=['A','B','C','D','E','F','G','H'];
 const resultSlice=resultPage({...pageOptions,items:limit=>{
   assert.equal(limit,7);
   return matchedItems.slice(0,limit);
 }});
 assert.deepEqual(resultSlice.items,['D','E','F']);
-assert.equal(resultSlice.controls.start.page,1);
-assert.equal(resultSlice.controls.start.first,pageOptions.first);
+assert.equal(resultSlice.page,1);
 assert.ok(resultSlice.controls.previous && resultSlice.controls.next);
 resultSlice.controls.onMove('previous');
 resultSlice.controls.onMove('next');

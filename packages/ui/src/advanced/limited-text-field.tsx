@@ -49,12 +49,11 @@ export function LimitedTextField({
   placeholder,
   disabled,
   readOnly,
-  ...control
+  rows,
+  ref,
 }: LimitedTextFieldProps) {
   const length =
-    control.rows === undefined
-      ? value.length
-      : value.replace(/\r\n/g, "\n").length;
+    rows === undefined ? value.length : value.replace(/\r\n/g, "\n").length;
   const full = length >= maxLength;
   const props = {
     value,
@@ -89,17 +88,17 @@ export function LimitedTextField({
         </>
       }
     >
-      {control.rows === undefined ? (
+      {rows === undefined ? (
         <Input
           {...props}
-          ref={control.ref}
+          ref={ref}
           onChange={(event) => onValueChange(event.currentTarget.value)}
         />
       ) : (
         <TextArea
           {...props}
-          rows={control.rows}
-          ref={control.ref}
+          rows={rows}
+          ref={ref}
           onChange={(event) => onValueChange(event.currentTarget.value)}
         />
       )}

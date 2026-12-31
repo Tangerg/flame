@@ -227,7 +227,8 @@ export function PassageReader({
   }
 
   function extendTo(line: number) {
-    const from = (anchor.current ??= passage?.firstLine ?? line);
+    const from = anchor.current ?? passage?.firstLine ?? line;
+    anchor.current = from;
     choose({
       firstLine: Math.min(from, line),
       lastLine: Math.max(from, line),

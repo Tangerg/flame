@@ -11,7 +11,7 @@ import {
   useState,
 } from "react";
 import { availableFocusTarget, isConcealed } from "../focus";
-import { ContentVisibilityContext } from "../content-visibility";
+import { useFallbackFocus } from "../content-visibility";
 import { Search } from "@flame/icons/react";
 import { Icon } from "../basic/font-scale";
 import { Autocomplete } from "../basic/autocomplete";
@@ -156,7 +156,7 @@ export function SearchOverlay({
   notice,
   footer,
 }: SearchOverlayProps) {
-  const owner = use(ContentVisibilityContext);
+  const fallbackFocus = useFallbackFocus();
   const [wasOpen, setWasOpen] = useState(open);
   const [opening, setOpening] = useState(() =>
     open ? captureOpening(captureFocusReturn) : null,
@@ -250,9 +250,7 @@ export function SearchOverlay({
             ) {
               return false;
             }
-            return availableFocusTarget(opener)
-              ? opener
-              : (owner.fallbackFocus?.current ?? null);
+            return availableFocusTarget(opener) ? opener : fallbackFocus();
           }}
           {...stylex.props(styles.place)}
         >

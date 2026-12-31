@@ -123,16 +123,16 @@ function SelectedTabIndicator({
   ref: externalRef,
   ...props
 }: ComponentPropsWithRef<"span">) {
-  const previousIndicator = use(PreviousIndicatorContext);
+  const previousRef = use(PreviousIndicatorContext);
   const ref = useRef<HTMLSpanElement>(null);
   useImperativeHandle(externalRef, () => ref.current!, []);
 
   useLayoutEffect(() => {
     const indicator = ref.current;
     const list = indicator?.closest<HTMLElement>('[role="tablist"]');
-    if (!indicator || !list || !previousIndicator) return;
-    const previous = previousIndicator.current;
-    previousIndicator.current = null;
+    if (!indicator || !list || !previousRef) return;
+    const previous = previousRef.current;
+    previousRef.current = null;
     const css = getComputedStyle(indicator);
     if (
       previous?.list === list &&
@@ -163,14 +163,12 @@ function SelectedTabIndicator({
         list,
         getComputedStyle(indicator),
       );
-      previousIndicator.current = position;
+      previousRef.current = position;
       queueMicrotask(() => {
-        if (previousIndicator.current === position) {
-          previousIndicator.current = null;
-        }
+        if (previousRef.current === position) previousRef.current = null;
       });
     };
-  }, [previousIndicator]);
+  }, [previousRef]);
 
   return (
     <span

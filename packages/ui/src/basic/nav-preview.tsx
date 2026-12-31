@@ -47,12 +47,12 @@ const styles = stylex.create({
   text: { minInlineSize: 0, overflowWrap: "anywhere", whiteSpace: "pre-wrap" },
 });
 
-export function navDescription({ time, facts }: NavRowPreview) {
+export function navDescription({ time, facts }: NavRowPreview, today: number) {
   const values = facts.map((fact) => fact.value);
   if (time) {
     const { locale, value } = time;
     values.push(
-      `${formatDay(locale, value)} ${formatClock(locale, value)}`.trim(),
+      `${formatDay(locale, value, today)} ${formatClock(locale, value)}`.trim(),
     );
   }
   return values.filter(Boolean).join(" — ");

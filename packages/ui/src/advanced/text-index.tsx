@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { useRef, useState } from "react";
+import { useRef, useState, type RefCallback } from "react";
 import { ListRow } from "../basic/list-row";
 import { Metadata } from "../basic/metadata";
 import { RecordDisclosure } from "./record-disclosure";
@@ -35,20 +35,61 @@ export interface TextIndexProps {
   };
 }
 
+/** One text. Without words to unfold it is a plain row, which only the pager focuses. */
+function TextRow({
+  ref,
+  id,
+  text,
+  query,
+  phrase,
+}: {
+  ref?: RefCallback<HTMLElement>;
+  id: string;
+  text: string;
+  query: string;
+  phrase: RegExp | undefined;
+}) {
+  const address = <RecordExcerpt query={query}>{id}</RecordExcerpt>;
+  if (!text.trim()) {
+    return (
+      <ListRow ref={ref} tabIndex={ref && -1}>
+        <RecordSummary title={address} />
+      </ListRow>
+    );
+  }
+  return (
+    <RecordDisclosure
+      triggerRef={ref}
+      title={<RecordExcerpt query={query}>{text}</RecordExcerpt>}
+      description={address}
+    >
+      <RecordBody>
+        <MarkedPhrase text={text} phrase={phrase} />
+      </RecordBody>
+    </RecordDisclosure>
+  );
+}
+
 /** A local search over addressable text, with the full original behind each excerpt. */
 export function TextIndex({ items, locale, labels }: TextIndexProps) {
   const [search, setSearch] = useState("");
-  const [page, setPage] = useState(0);
+  const [requested, setPage] = useState(0);
   const first = useRef<HTMLElement>(null);
+  const takeFirst = (row: HTMLElement | null) => {
+    first.current = row;
+  };
   const phrase = literalPhrase(search);
-  const { items: shown, controls } = resultPage({
+  const {
+    items: shown,
+    page,
+    controls,
+  } = resultPage({
     items: phrase
       ? items.filter(({ id, text }) => phrase.test(id + " " + text))
       : items,
-    page,
+    page: requested,
     size: 25,
     locale,
-    first,
     onPageChange: setPage,
   });
   return (
@@ -64,36 +105,26 @@ export function TextIndex({ items, locale, labels }: TextIndexProps) {
       />
       {shown.length ? (
         <RecordGroup variant="list">
-          {shown.map(({ id, text }, index) => {
-            const address = <RecordExcerpt query={search}>{id}</RecordExcerpt>;
-            const target =
-              index === 0
-                ? (node: HTMLElement | null) => {
-                    first.current = node;
-                  }
-                : undefined;
-            return text.trim() ? (
-              <RecordDisclosure
-                key={id}
-                triggerRef={target}
-                title={<RecordExcerpt query={search}>{text}</RecordExcerpt>}
-                description={address}
-              >
-                <RecordBody>
-                  <MarkedPhrase text={text} phrase={phrase} />
-                </RecordBody>
-              </RecordDisclosure>
-            ) : (
-              <ListRow key={id} ref={target} tabIndex={target && -1}>
-                <RecordSummary title={address} />
-              </ListRow>
-            );
-          })}
+          {shown.map(({ id, text }, index) => (
+            <TextRow
+              key={id}
+              ref={index === 0 ? takeFirst : undefined}
+              id={id}
+              text={text}
+              query={search}
+              phrase={phrase}
+            />
+          ))}
         </RecordGroup>
       ) : (
         <Metadata role="status">{labels.empty}</Metadata>
       )}
-      <ResultPager label={labels.pages} labels={labels} {...controls} />
+      <ResultPager
+        label={labels.pages}
+        labels={labels}
+        start={{ page, first }}
+        {...controls}
+      />
     </div>
   );
 }

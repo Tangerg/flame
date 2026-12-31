@@ -353,7 +353,7 @@ export function ReviewBody({
   ReviewSourceProps,
   | "ref"
   | "layout"
-  | "position"
+  | "initialPosition"
   | "files"
   | "wrapped"
   | "headerHeight"
@@ -366,7 +366,7 @@ export function ReviewBody({
   /** Where the reader keeps track of a file. It stays in view once done. */
   mark?(file: ReviewFile): ReactNode;
 }) {
-  const { fold, isCollapsed } = view;
+  const { attach, fold, initialPosition, isCollapsed, measure, split } = view;
   const files = useMemo(
     () =>
       sourceFiles.map((file) => ({ ...file, collapsed: isCollapsed(file) })),
@@ -395,12 +395,12 @@ export function ReviewBody({
     [byPath, actions, mark, fold],
   );
   return (
-    <div ref={view.measure} {...stylex.props(styles.viewport)}>
+    <div ref={measure} {...stylex.props(styles.viewport)}>
       <Source
         {...source}
-        ref={view.attach}
-        position={view.position.current}
-        layout={view.split ? "split" : "unified"}
+        ref={attach}
+        initialPosition={initialPosition}
+        layout={split ? "split" : "unified"}
         files={files}
         wrapped={wrapped}
         headerHeight={HEADER_HEIGHT}

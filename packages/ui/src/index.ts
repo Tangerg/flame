@@ -31,6 +31,7 @@ export {
   visibleText,
   type CalloutKind,
 } from "./markdown-syntax";
+export { useNow } from "./now";
 export {
   copyReaderSelection,
   markReaderLine,
@@ -807,7 +808,11 @@ export {
   type SortDirection,
   type TableProps,
 } from "./advanced/table";
-export { TableReader, type TableReaderProps } from "./advanced/table-reader";
+export {
+  TableReader,
+  type TableReaderPreviewProps,
+  type TableReaderProps,
+} from "./advanced/table-reader";
 export {
   TextAttachment,
   textAttachmentLabel,

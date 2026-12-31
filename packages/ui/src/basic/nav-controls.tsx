@@ -18,18 +18,22 @@ export interface NavToggle {
   onToggle(): void;
 }
 
-export function NavActionButton({ action }: { action: NavAction }) {
+export function NavActionButton({
+  action: { label, icon, onClick, disabled, ref },
+}: {
+  action: NavAction;
+}) {
   return (
     <Tooltip.Button
-      ref={action.ref}
-      aria-label={action.label}
-      disabled={action.disabled}
-      onClick={action.onClick}
+      ref={ref}
+      aria-label={label}
+      disabled={disabled}
+      onClick={onClick}
       variant="ghost"
       size="xs"
       isIconOnly
     >
-      <Icon glyph={action.icon} size="sm" />
+      <Icon glyph={icon} size="sm" />
     </Tooltip.Button>
   );
 }

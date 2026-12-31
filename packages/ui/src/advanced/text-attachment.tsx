@@ -68,19 +68,20 @@ export interface TextAttachmentProps {
 export function TextAttachment({
   text,
   labels,
-  label = textAttachmentLabel(text, labels),
+  label,
   captureFocusReturn,
   onSave,
   onRemove,
   onMove,
   focusAfterMove,
 }: TextAttachmentProps) {
+  const { name, size } = label ?? textAttachmentLabel(text, labels);
   const [draft, setDraft] = useState<string | null>(null);
   const editing = draft !== null;
   const empty = !draft?.trim();
   const exit = useRef<(() => void) | null>(null);
   const restore = useRef<(() => void) | null>(null);
-  function close(returnFocus = restore.current) {
+  function close(returnFocus: (() => void) | null) {
     if (exit.current) return;
     const origin = document.activeElement;
     exit.current = () => {
@@ -102,15 +103,18 @@ export function TextAttachment({
     <>
       <AttachmentChip
         icon={FileText}
-        detail={label.size}
+        detail={size}
         hint={labels.hint}
         preview={{ text }}
         onOpen={(trigger) => {
           exit.current = null;
-          restore.current ??= () => {
-            if (availableFocusTarget(trigger))
-              trigger.focus({ preventScroll: true });
-          };
+          if (!restore.current) {
+            restore.current = () => {
+              if (availableFocusTarget(trigger)) {
+                trigger.focus({ preventScroll: true });
+              }
+            };
+          }
           setDraft(text);
         }}
         onPointerDownCapture={() => {
@@ -121,7 +125,7 @@ export function TextAttachment({
         }}
         remove={{ label: labels.remove, onClick: onRemove }}
       >
-        {label.name}
+        {name}
       </AttachmentChip>
       <DialogPresence>
         {editing && (
@@ -145,10 +149,10 @@ export function TextAttachment({
             }}
             finalFocus={false}
             onSubmit={() => {
-              close();
+              close(restore.current);
               onSave(draft);
             }}
-            onClose={() => close()}
+            onClose={() => close(restore.current)}
           />
         )}
       </DialogPresence>
