@@ -182,6 +182,24 @@ func runtimeGlob(ctx context.Context, files workspaceadapter.FileBrowser, root s
 	return response, nil
 }
 
+func grepPattern(expression string) (workspace.LineSearch, error) {
+	if regexp.QuoteMeta(expression) == expression {
+		return workspace.LiteralSearch(expression, true), nil
+	}
+	pattern, err := regexp.Compile(expression)
+	if err != nil {
+		return nil, fmt.Errorf("toolset: invalid grep pattern: %w", err)
+	}
+	return func(line []byte) (int, int) {
+		hit := pattern.FindIndex(line)
+		if hit == nil {
+			return 0, 0
+		}
+		start := utf8.RuneCount(line[:hit[0]]) + 1
+		return start, start + utf8.RuneCount(line[hit[0]:hit[1]])
+	}, nil
+}
+
 func runtimeGrep(ctx context.Context, files workspaceadapter.FileBrowser, root session.Workspace, request runtimeGrepRequest) (runtimeSearchResponse, error) {
 	if cause := frame.ContextError(ctx); cause != nil {
 		return runtimeSearchResponse{}, cause
@@ -189,9 +207,9 @@ func runtimeGrep(ctx context.Context, files workspaceadapter.FileBrowser, root s
 	if err := validateRuntimeSearchText(request.Pattern, maxRuntimeSearchPatternBytes, "grep pattern"); err != nil {
 		return runtimeSearchResponse{}, err
 	}
-	pattern, err := regexp.Compile(request.Pattern)
+	find, err := grepPattern(request.Pattern)
 	if err != nil {
-		return runtimeSearchResponse{}, fmt.Errorf("toolset: invalid grep pattern: %w", err)
+		return runtimeSearchResponse{}, err
 	}
 	scope, err := runtimeSearchPath(root.Path(), request.Path)
 	if err != nil {
@@ -199,7 +217,7 @@ func runtimeGrep(ctx context.Context, files workspaceadapter.FileBrowser, root s
 	}
 	limit := lo.FromPtrOr(request.MaxResults, workspace.DefaultGrepLimit)
 	result, err := files.Grep(ctx, root, workspace.GrepPlan{
-		Path: scope, Pattern: pattern, Limit: limit, ScanAll: request.ScanAll,
+		Path: scope, Find: find, Limit: limit, ScanAll: request.ScanAll,
 	})
 	if err != nil {
 		return runtimeSearchResponse{}, fmt.Errorf("toolset: grep workspace: %w", err)

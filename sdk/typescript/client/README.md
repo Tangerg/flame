@@ -59,8 +59,10 @@ You can reuse the input object while opening the stream. The SDK checks the
 acknowledgement, notifications and refusals against the dispatched request.
 
 - Catalogs return `items`. On a cursor query, pass `next` back as `cursor`
-  until `next` is absent, even when a page is empty. For directory listings keep the same root, path
-  and ignore options. A changed directory invalidates the continuation.
+  until `next` is absent, even when a page is empty. Keep the query and
+  filters unchanged. If the server reports `cursor_invalid`, discard the
+  partial result and start a new query. A changed directory invalidates
+  the continuation of its listing.
   Await a query for its first page, or iterate it to follow the captured
   continuation. Editing a returned page's `next` cannot redirect iteration.
   Returning `false` from an `autoPagingEach` visitor stops on the current

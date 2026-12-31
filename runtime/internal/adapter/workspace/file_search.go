@@ -9,7 +9,6 @@ import (
 	"math"
 	"path"
 	"slices"
-	"unicode/utf8"
 
 	"github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
@@ -29,7 +28,7 @@ func (b FileBrowser) Grep(ctx context.Context, root session.Workspace, input wor
 	if cause := frame.ContextError(ctx); cause != nil {
 		return workspace.GrepResult{}, cause
 	}
-	if input.Pattern == nil || input.Limit <= 0 || input.Limit > workspace.MaxGrepLimit {
+	if input.Find == nil || input.Limit <= 0 || input.Limit > workspace.MaxGrepLimit {
 		return workspace.GrepResult{}, workspace.ErrInvalidGrepQuery
 	}
 	scope, err := resolveFileSelection(root, input.Path)
@@ -136,9 +135,10 @@ func (g *workspaceGrep) scanPath(logical string) (bool, error) {
 	name, info := found.path, found.info
 	if g.plan.Names {
 		g.result.Coverage.ScannedFiles++
-		if g.plan.Pattern.MatchString(path.Base(logical)) {
+		base := path.Base(logical)
+		if start, _ := g.plan.Find([]byte(base)); start != 0 {
 			if len(g.result.Matches) < g.plan.Limit {
-				g.result.Matches = append(g.result.Matches, workspace.GrepMatch{Path: logical, Text: path.Base(logical), Version: entry.Version})
+				g.result.Matches = append(g.result.Matches, workspace.GrepMatch{Path: logical, Text: base, Version: entry.Version})
 			} else if g.result.Next == nil {
 				g.result.Next = &workspace.SearchPosition{Index: g.index}
 			}
@@ -254,8 +254,8 @@ func grepFile(
 		if number <= after {
 			return nil
 		}
-		hit := input.Pattern.FindIndex(line)
-		if hit == nil {
+		start, end := input.Find(line)
+		if start == 0 {
 			return nil
 		}
 		result.total++
@@ -268,9 +268,8 @@ func grepFile(
 			result.exhausted = true
 			return nil
 		}
-		column := utf8.RuneCount(line[:hit[0]]) + 1
 		result.matches = append(result.matches, workspace.GrepMatch{
-			StartColumn: column, EndColumn: column + utf8.RuneCount(line[hit[0]:hit[1]]),
+			StartColumn: start, EndColumn: end,
 			Path: name, LineNumber: number, Text: string(line),
 		})
 		result.materialBytes += rowBytes

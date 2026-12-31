@@ -8,8 +8,10 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
+	"github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -152,6 +154,58 @@ func TestWorkspaceFileSearchResumesAtTheFirstUnservedLine(t *testing.T) {
 	req.Cursor = first.NextCursor
 	if _, err := r.api.query[*protocol.Search](ctx, "files.search", req); !errors.Is(err, protocol.ErrWorkspaceChanged) {
 		t.Fatalf("stale continuation: %v", err)
+	}
+}
+
+func TestWorkspaceSearchCanContinueAtTheQueryLimit(t *testing.T) {
+	root := t.TempDir()
+	query := strings.Repeat("q", workspace.MaxGrepQueryBytes)
+	if err := os.WriteFile(filepath.Join(root, "hits.txt"), []byte(query+"\n"+query+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r := poMCPOpen(t, testRuntimeConfig(t))
+	req := protocol.SearchFilesRequest{WorkspaceID: testWorkspaceID(t, r.api, root), In: protocol.SearchContent, Query: query, CaseSensitive: true, PageQuery: protocol.PageQuery{Limit: new(1)}}
+	search := func() (*protocol.Search, error) {
+		return r.api.query[*protocol.Search](t.Context(), "files.search", req)
+	}
+	first, err := search()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(first.Data) != 1 || first.Data[0].Span == nil || first.Data[0].Span.StartLine != 1 || first.NextCursor == "" {
+		t.Fatal("missing first match or continuation")
+	}
+	req.Cursor = first.NextCursor
+	req.Query = query[:len(query)-1]
+	if _, err = search(); !errors.Is(err, protocol.ErrCursorInvalid) {
+		t.Fatalf("cursor accepted for another query: %v", err)
+	}
+	req.Query = query
+	last, err := search()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(last.Data) != 1 || last.Data[0].Span == nil || last.Data[0].Span.StartLine != 2 || last.NextCursor != "" {
+		t.Fatal("did not finish at the second match")
+	}
+}
+
+func TestWorkspaceSearchReportsOriginalColumnsAcrossCaseVariants(t *testing.T) {
+	root := t.TempDir()
+	const text = "🙂KkKſΣ!\n"
+	if err := os.WriteFile(filepath.Join(root, "source.txt"), []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r := poMCPOpen(t, testRuntimeConfig(t))
+	found, err := r.api.query[*protocol.Search](t.Context(), "files.search", protocol.SearchFilesRequest{
+		WorkspaceID: testWorkspaceID(t, r.api, root), In: protocol.SearchContent, Query: "kksς",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := protocol.Span{StartLine: 1, EndLine: 1, StartColumn: 3, EndColumn: 7}
+	if len(found.Data) != 1 || found.Data[0].Span == nil || *found.Data[0].Span != want || found.Data[0].Excerpt != strings.TrimSuffix(text, "\n") {
+		t.Fatalf("case-folded search changed the source span: %+v", found.Data)
 	}
 }
 

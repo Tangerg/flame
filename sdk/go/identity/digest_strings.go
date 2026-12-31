@@ -1,7 +1,6 @@
 package identity
 
 import (
-	"io"
 	"strconv"
 
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
@@ -9,8 +8,12 @@ import (
 
 func DigestStrings(fields ...string) framevalue.Digest {
 	h := framevalue.NewDigester()
+	var prefix []byte
 	for _, field := range fields {
-		_, _ = io.WriteString(h, strconv.Itoa(len(field))+":"+field)
+		prefix = strconv.AppendInt(prefix[:0], int64(len(field)), 10)
+		prefix = append(prefix, ':')
+		_, _ = h.Write(prefix)
+		_, _ = h.Write([]byte(field))
 	}
 	return h.Digest()
 }

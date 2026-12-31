@@ -133,9 +133,12 @@ session. Refresh both on `protocol.TopicPolicy`.
   Only follow the Run in that history.
 - `GetModelRole` returns the selection version that `SetModelRole` requires.
   A nil `Model` clears a role and advances the version.
-- Follow the cursor on a page. A `protocol.List[T]` is complete. For file
-  reads, continue from the actual served coordinates. For a visual diff keep
-  the manifest, patch, baseline and truncation from the same response.
+- Follow each page's opaque cursor with the same query and filters, even
+  when the page is empty. On `protocol.ErrCursorInvalid`, discard the
+  partial result and request the first page again. A `protocol.List[T]`
+  is complete.
+- For file reads, continue from the actual served coordinates. For a visual
+  diff keep the manifest, patch, baseline and truncation from the same response.
 - Match a Tool by its `ToolID`: `InstallationID` and `Name` for a Tool of a plugin,
   `Server` and `Name` for one of an MCP server. The name that the model calls it
   by can carry a suffix.

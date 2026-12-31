@@ -1,14 +1,13 @@
-// Tokens anchor on the previous page's last sort key, never an offset or element
-// id: an offset shifts under inserts, and an id anchor must be located and fails
-// once its row is deleted. A token also carries its query namespace so a cursor
-// from another query or filter set is rejected instead of skipping or repeating
-// rows.
+// Package pagination binds a continuation key to the query that produced it.
+// Use the last sort key for live rows, or a revision and offset for a
+// snapshot that rejects changes between pages.
 package pagination
 
 import (
+	"encoding/base64"
+	json "encoding/json/v2"
 	"errors"
 	"fmt"
-	"slices"
 
 	"github.com/Tangerg/flame/sdk/go/errkind"
 	"github.com/Tangerg/flame/sdk/go/identity"
@@ -28,34 +27,34 @@ type Page[T any] struct {
 }
 
 type token struct {
-	Namespace string   `json:"n"`
-	Filters   []string `json:"f,omitempty"`
-	Key       []string `json:"k"`
+	Query string   `json:"q"`
+	Key   []string `json:"k"`
 }
 
-// filters include the sort direction, since a cursor from an ascending page cannot
-// continue a descending one.
-func Encode(namespace string, filters []string, key []string) (string, error) {
+// A query can be larger than the entire cursor. Only its identity, including
+// filter order and sort direction, is needed to continue.
+func queryID(namespace string, filters []string) string {
+	return identity.DigestStrings(append([]string{namespace}, filters...)...).String()
+}
+
+func Encode(namespace string, filters, key []string) (string, error) {
 	if namespace == "" {
 		return "", fmt.Errorf("%w: namespace is required", ErrInvalidCursorMaterial)
 	}
 	if len(key) == 0 {
 		return "", fmt.Errorf("%w: key is required", ErrInvalidCursorMaterial)
 	}
-	if !rawMaterialFits(namespace, filters, key) {
+	if !rawMaterialFits(key) {
 		return "", ErrCursorTooLarge
 	}
-	encoded, err := EncodeToken(token{
-		Namespace: namespace,
-		Filters:   slices.Clone(filters), Key: slices.Clone(key),
-	}, identity.MaximumCursorCharacters)
+	payload, err := json.Marshal(token{Query: queryID(namespace, filters), Key: key})
 	if err != nil {
-		if errors.Is(err, ErrTokenTooLarge) {
-			return "", ErrCursorTooLarge
-		}
 		return "", ErrInvalidCursorMaterial.Wrap(fmt.Errorf("encode: %w", err))
 	}
-	return encoded, nil
+	if base64.RawURLEncoding.EncodedLen(len(payload)) > identity.MaximumCursorCharacters {
+		return "", ErrCursorTooLarge
+	}
+	return base64.RawURLEncoding.EncodeToString(payload), nil
 }
 
 func Decode(cursor, namespace string, filters []string) ([]string, error) {
@@ -68,40 +67,29 @@ func Decode(cursor, namespace string, filters []string) ([]string, error) {
 	if len(cursor) > identity.MaximumCursorCharacters {
 		return nil, ErrInvalidCursor.Wrap(ErrCursorTooLarge)
 	}
-	var decoded token
-	if err := DecodeToken(cursor, identity.MaximumCursorCharacters, &decoded); err != nil {
+	payload, err := base64.RawURLEncoding.DecodeString(cursor)
+	if err != nil {
 		return nil, ErrInvalidCursor
 	}
-	if decoded.Namespace != namespace ||
-		!slices.Equal(decoded.Filters, filters) || len(decoded.Key) == 0 {
+	var decoded token
+	if err := json.Unmarshal(payload, &decoded, json.RejectUnknownMembers(true)); err != nil {
+		return nil, ErrInvalidCursor
+	}
+	if len(decoded.Key) == 0 || decoded.Query != queryID(namespace, filters) {
 		return nil, ErrInvalidCursor
 	}
 	return decoded.Key, nil
 }
 
-// The check is deliberately a lower bound; escaping can make the token larger, which
-// the exact encoded-size check catches afterward.
-func rawMaterialFits(namespace string, groups ...[]string) bool {
-	remaining := identity.MaximumCursorCharacters
-	consume := func(size int) bool {
-		if size < 0 || size > remaining {
+// Reject oversized input before allocating the encoded key. Escaping and
+// base64 overhead count toward the final cursor limit too.
+func rawMaterialFits(key []string) bool {
+	remaining := identity.MaximumCursorCharacters - len(key)
+	for _, k := range key {
+		if len(k) > remaining {
 			return false
 		}
-		remaining -= size
-		return true
-	}
-	if !consume(len(namespace)) {
-		return false
-	}
-	for _, group := range groups {
-		if !consume(len(group)) {
-			return false
-		}
-		for _, value := range group {
-			if !consume(len(value)) {
-				return false
-			}
-		}
+		remaining -= len(k)
 	}
 	return true
 }

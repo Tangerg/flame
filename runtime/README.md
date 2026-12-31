@@ -870,6 +870,11 @@ shell or giving a plugin a workspace path, Runtime checks that the path still
 names the captured directory. An isolated Run binds its private copy separately.
 These checks cannot pin a pathname while another process opens it.
 
+`files.search` matches literal text in file names or contents. It ignores case
+by Unicode simple folding unless `caseSensitive` is set. Content matches give
+the first occurrence per line in one-based Unicode code point columns with an
+exclusive end. Keep the query and filters unchanged across pages.
+
 Workspace content search opens candidate files as needed under one captured
 root. Its `remainingPaths` coverage counts uninspected catalog paths, including
 tracked paths whose current existence has yet to be checked. A file or folder
