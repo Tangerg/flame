@@ -2,17 +2,15 @@ package delivery
 
 import (
 	"context"
-	"crypto/rand"
 	json "encoding/json/v2"
 	"slices"
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
+	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/pagination"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
-
-const frozenPurpose = privatePurpose + "page-block"
 
 type frozenCursor struct {
 	Filter string `json:"filter"`
@@ -59,7 +57,7 @@ func frozenPage[T any](ctx context.Context, s *handler, source protocol.SessionK
 			if err != nil {
 				return nil, err
 			}
-			if !found || content.Purpose != frozenPurpose {
+			if !found || content.Purpose != operation.PageBlock {
 				return nil, protocol.ErrCursorExpired
 			}
 			var block frozenBlock[T]
@@ -89,26 +87,25 @@ func frozenPage[T any](ctx context.Context, s *handler, source protocol.SessionK
 
 func freezeRows[T any](ctx context.Context, store operation.ContentStore, source protocol.SessionKey, rows []T) (string, error) {
 	now := time.Now().UTC()
-	first := rand.Text()
-	ref := first
+	scope := operation.ContentScope{Principal: operation.ContentOwner(ctx), SessionID: source.SessionID, HistoryID: source.HistoryID}
+	// A block identifies its entire unread suffix. Build from the end so
+	// the next reference is already part of the bytes we name.
+	var next string
 	var parts []operation.StagedContent
 	for len(rows) > 0 {
-		count := min(len(rows), pagination.DefaultPageSize)
-		block := frozenBlock[T]{Rows: rows[:count]}
-		rows = rows[count:]
-		if len(rows) > 0 {
-			block.Next = rand.Text()
-		}
+		start := max(0, len(rows)-pagination.DefaultPageSize)
+		block := frozenBlock[T]{Rows: rows[start:], Next: next}
 		data, err := json.Marshal(block, json.Deterministic(true))
 		if err != nil {
 			return "", err
 		}
-		parts = append(parts, privateJSON(ref, frozenPurpose, data, now.Add(operation.StagingLifetime)))
-		ref = block.Next
+		part := privateJSON("", operation.PageBlock, data, now.Add(operation.StagingLifetime))
+		part.Ref = identity.DigestStrings(part.Purpose, scope.Principal, scope.SessionID, scope.HistoryID, part.SHA256).String()
+		parts = append(parts, part)
+		next, rows = part.Ref, rows[:start]
 	}
-	scope := operation.ContentScope{Principal: operation.ContentOwner(ctx), SessionID: source.SessionID, HistoryID: source.HistoryID}
 	if err := store.PublishContent(ctx, scope, now, parts...); err != nil {
 		return "", err
 	}
-	return first, nil
+	return next, nil
 }

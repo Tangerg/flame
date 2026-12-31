@@ -104,14 +104,12 @@ func (e *Endpoint) StageContent(ctx context.Context, upload protocol.Upload, req
 		})
 	})
 	switch {
-	case errors.Is(err, operation.ErrStagingFull):
-		return decision, false, protocol.ErrQuotaExceeded
 	case errors.Is(err, frame.ErrConflict):
 		return decision, false, e.commandFailure(ctx, key, toFailure(err))
 	case errors.Is(err, operation.ErrInProgress):
 		return decision, false, protocol.ErrCommandProcessing
 	case err != nil:
-		return decision, false, err
+		return decision, false, wireDependencyError(err)
 	}
 	if created {
 		e.target.Store.CommandsChanged()
@@ -175,16 +173,12 @@ func (h *handler) readContent(ctx context.Context, ref string) (operation.Staged
 	return readStagedContent(ctx, h.Store, ref, "")
 }
 
-// privatePurpose starts the purpose of stored content that no client may read by
-// its reference.
-const privatePurpose = "private."
-
 func readStagedContent(ctx context.Context, store operation.ContentStore, ref string, only protocol.ContentPurpose) (operation.StagedContent, error) {
 	c, found, err := store.ReadContent(ctx, ref, time.Now())
 	if err != nil {
 		return operation.StagedContent{}, err
 	}
-	if !found || strings.HasPrefix(c.Purpose, privatePurpose) {
+	if !found || strings.HasPrefix(c.Purpose, operation.PrivatePurpose) {
 		return operation.StagedContent{}, protocol.ErrContentGone
 	}
 	if only != "" && c.Purpose != string(only) {

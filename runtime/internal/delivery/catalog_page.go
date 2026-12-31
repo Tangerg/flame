@@ -2,6 +2,7 @@ package delivery
 
 import (
 	"context"
+	"maps"
 	"slices"
 
 	"github.com/Tangerg/flame/sdk/go/pagination"
@@ -15,29 +16,23 @@ func catalogPage[T any](ctx context.Context, s *handler, rows []T, method Name, 
 	if err != nil {
 		return nil, wirePageError(err)
 	}
-	byID := make(map[string]T, len(rows))
-	for _, row := range rows {
-		id := key(row)
-		if _, duplicate := byID[id]; duplicate {
-			return nil, protocol.ErrInternal
-		}
-		byID[id] = row
+	byID := make(map[string]int, len(rows))
+	for i, row := range rows {
+		byID[key(row)] = i
+	}
+	if len(byID) != len(rows) {
+		return nil, protocol.ErrInternal
 	}
 	ids, err := frozenPage(ctx, s, protocol.SessionKey{}, method, filters, q.Cursor, size, func() ([]string, error) {
-		keys := make([]string, len(rows))
-		for i, row := range rows {
-			keys[i] = key(row)
-		}
-		slices.Sort(keys)
-		return keys, nil
+		return slices.Sorted(maps.Keys(byID)), nil
 	})
 	if err != nil {
 		return nil, err
 	}
 	items := make([]T, 0, len(ids.Data))
 	for _, id := range ids.Data {
-		if row, ok := byID[id]; ok {
-			items = append(items, row)
+		if i, ok := byID[id]; ok {
+			items = append(items, rows[i])
 		}
 	}
 	return protocol.NewPageWithCursor(items, ids.NextCursor), nil

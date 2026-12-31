@@ -13,7 +13,7 @@ import (
 
 const previewLifetime = 5 * time.Minute
 
-func previewPurpose(method Name) string { return privatePurpose + string(method) }
+func previewPurpose(method Name) string { return operation.PrivatePurpose + string(method) }
 
 // preview binds what was reviewed to its caller and method. Only they may submit it.
 func (k actionKey) preview(ctx context.Context, method Name, id string, expiresAt time.Time, reviewed ...string) protocol.Preview {

@@ -67,14 +67,27 @@ func (i *idempotencyStore) PublishContent(ctx context.Context, scope operation.C
 		if err := conn.QueryRowContext(ctx, `SELECT COALESCE(SUM(length(data)),0), MIN(expires_at) FROM staged_content`).Scan(&used, &first); err != nil {
 			return err
 		}
+		earlier := false
 		for _, c := range contents {
+			if c.Purpose == operation.PageBlock {
+				result, err := conn.ExecContext(ctx, `UPDATE staged_content SET expires_at = MAX(expires_at, ?)
+					WHERE ref=? AND principal=? AND session_id IS NULLIF(?,'') AND purpose=? AND sha256=?`,
+					c.ExpiresAt.UnixMilli(), c.Ref, scope.Principal, scope.SessionID, c.Purpose, c.SHA256)
+				if err != nil {
+					return err
+				}
+				renewed, err := result.RowsAffected()
+				if err != nil {
+					return err
+				}
+				if renewed != 0 {
+					continue
+				}
+			}
 			used += int64(len(c.Data))
 			if used > operation.StagingCapacity {
 				return operation.ErrStagingFull
 			}
-		}
-		earlier := false
-		for _, c := range contents {
 			_, err := conn.ExecContext(ctx, `INSERT INTO staged_content(session_id,principal,ref,purpose,media_type,name,sha256,expires_at,data)
 				VALUES(NULLIF(?,''),?,?,?,?,?,?,?,COALESCE(?, X''))`,
 				scope.SessionID, scope.Principal, c.Ref, c.Purpose, c.MediaType, c.Name, c.SHA256, c.ExpiresAt.UnixMilli(), c.Data)

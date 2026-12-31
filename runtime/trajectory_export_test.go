@@ -170,6 +170,9 @@ func TestExportTrajectoryReopensCompleteEvidenceThroughBinding(t *testing.T) {
 	}) {
 		t.Fatal("the saved trajectory cursor did not resume the same evidence after restart and a change of page size")
 	}
+	if prior.NextCursor != rest.NextCursor {
+		t.Fatal("the same remaining evidence acquired a second cursor after restart")
+	}
 	timeline.Cursor = rest.NextCursor
 	last := testsupport.Must(rt.ListTrajectory(ctx, timeline))
 	if len(last.Data) != 1 || last.Data[0].Kind != "toolAttempt" || last.NextCursor != "" {

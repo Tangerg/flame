@@ -573,6 +573,9 @@ continuation rechecks membership, visibility and current values. Follow
 catalog has its own ordering. A trajectory cursor keeps the original evidence
 snapshot for its history. While the cursor is valid, clients can replay it
 after a Runtime restart or change the page size without shifting the next row.
+Repeated reads by the same caller in the same history share identical unread
+blocks. Only new blocks count against the staging limit. Requests that need
+more space return `quota_exceeded` until space becomes available.
 
 Omit unused IDs in catalog filters. An explicit empty resource ID is
 invalid and cannot remove a filter or broaden a subscription.
