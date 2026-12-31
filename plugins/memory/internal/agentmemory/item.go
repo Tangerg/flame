@@ -3,9 +3,6 @@ package agentmemory
 import (
 	"errors"
 	"fmt"
-	"math"
-	"slices"
-	"strings"
 	"time"
 
 	"github.com/Tangerg/flame/sdk/go/exactint"
@@ -26,45 +23,22 @@ type Item struct {
 	day       string
 	createdAt time.Time
 	updatedAt time.Time
-
-	// Vectors from different model configurations cannot share a coordinate system.
-	embeddingSpace string
-	embedding      []float32
 }
 
 type ItemSnapshot struct {
-	ID             ItemID
-	Revision       uint64
-	Scope          Scope
-	Project        string
-	Content        string
-	Origin         Origin
-	Status         Status
-	Pinned         bool
-	SessionID      identity.SessionID
-	Day            string
-	CreatedAt      time.Time
-	UpdatedAt      time.Time
-	EmbeddingSpace string
-	Embedding      []float32
+	ID        ItemID
+	Revision  uint64
+	Scope     Scope
+	Project   string
+	Content   string
+	Origin    Origin
+	Status    Status
+	Pinned    bool
+	SessionID identity.SessionID
+	Day       string
+	CreatedAt time.Time
+	UpdatedAt time.Time
 }
-
-type ItemChange struct {
-	item Item
-	kind itemChangeKind
-}
-
-type itemChangeKind uint8
-
-const (
-	itemUnchanged itemChangeKind = iota
-	itemMetadataChanged
-	itemContentAuthored
-)
-
-func (c ItemChange) Item() Item              { return c.item }
-func (c ItemChange) Changed() bool           { return c.kind != itemUnchanged }
-func (c ItemChange) DiscardsEmbedding() bool { return c.kind == itemContentAuthored }
 
 func RestoreItem(snapshot ItemSnapshot) (Item, error) {
 	revision, err := exactint.Restore(snapshot.Revision)
@@ -76,7 +50,6 @@ func RestoreItem(snapshot ItemSnapshot) (Item, error) {
 		origin: snapshot.Origin, status: snapshot.Status, pinned: snapshot.Pinned,
 		sessionID: snapshot.SessionID, day: snapshot.Day,
 		createdAt: snapshot.CreatedAt.UTC(), updatedAt: snapshot.UpdatedAt.UTC(),
-		embeddingSpace: snapshot.EmbeddingSpace, embedding: slices.Clone(snapshot.Embedding),
 	}
 	if err := item.validate(); err != nil {
 		return Item{}, err
@@ -97,77 +70,6 @@ func (i Item) Day() string                   { return i.day }
 func (i Item) CreatedAt() time.Time          { return i.createdAt }
 func (i Item) UpdatedAt() time.Time          { return i.updatedAt }
 
-func (i Item) Embedding() (string, []float32, bool) {
-	if i.embeddingSpace == "" {
-		return "", nil, false
-	}
-	return i.embeddingSpace, slices.Clone(i.embedding), true
-}
-
-type EmbeddingUpdate struct {
-	ItemID        ItemID
-	ContentDigest string
-	Space         string
-	Vector        []float32
-}
-
-func NewEmbeddingUpdate(item Item, space string, vector []float32) (EmbeddingUpdate, error) {
-	if err := validateEmbedding(space, vector); err != nil {
-		return EmbeddingUpdate{}, err
-	}
-	return EmbeddingUpdate{
-		ItemID:        item.id,
-		ContentDigest: Digest(item.content),
-		Space:         space,
-		Vector:        slices.Clone(vector),
-	}, nil
-}
-
-func (i Item) WithEmbedding(update EmbeddingUpdate) (Item, error) {
-	if update.ItemID != i.id || update.ContentDigest != Digest(i.content) {
-		return Item{}, errors.New("agentmemory: embedding update belongs to other item content")
-	}
-	if err := validateEmbedding(update.Space, update.Vector); err != nil {
-		return Item{}, err
-	}
-	i.embeddingSpace, i.embedding = update.Space, slices.Clone(update.Vector)
-	return i, nil
-}
-
-func (i Item) WithoutEmbedding() Item {
-	i.embeddingSpace, i.embedding = "", nil
-	return i
-}
-
-func (e EmbeddingUpdate) Validate() error {
-	if err := e.ItemID.validate(); err != nil {
-		return err
-	}
-	if strings.TrimSpace(e.ContentDigest) == "" {
-		return errors.New("agentmemory: embedding content digest is required")
-	}
-	return validateEmbedding(e.Space, e.Vector)
-}
-
-func validateEmbedding(space string, vector []float32) error {
-	if space == "" || strings.TrimSpace(space) != space {
-		return errors.New("agentmemory: embedding space is required without surrounding whitespace")
-	}
-	return ValidateEmbeddingVector(vector)
-}
-
-func ValidateEmbeddingVector(vector []float32) error {
-	if len(vector) == 0 {
-		return errors.New("agentmemory: embedding vector is required")
-	}
-	for _, value := range vector {
-		if math.IsNaN(float64(value)) || math.IsInf(float64(value), 0) {
-			return errors.New("agentmemory: embedding vector must be finite")
-		}
-	}
-	return nil
-}
-
 func NewProposal(id ItemID, project string, content Content, now time.Time) (Item, error) {
 	return newItem(id, ScopeProject, project, content, OriginAuto, StatusPending, now)
 }
@@ -176,34 +78,34 @@ func NewUserItem(id ItemID, scope Scope, project string, content Content, now ti
 	return newItem(id, scope, project, content, OriginUser, StatusActive, now)
 }
 
-func (i Item) ActivateFromUser(content Content, now time.Time) (ItemChange, error) {
+func (i Item) ActivateFromUser(content Content, now time.Time) (Item, error) {
 	if i.status == StatusActive {
-		return ItemChange{}, errors.New("agentmemory: active item cannot be activated again")
+		return Item{}, errors.New("agentmemory: active item cannot be activated again")
 	}
 	now = now.UTC()
 	if now.IsZero() || now.Before(i.updatedAt) {
-		return ItemChange{}, errors.New("agentmemory: activation time precedes current item")
+		return Item{}, errors.New("agentmemory: activation time precedes current item")
 	}
 	if err := instant.Validate(now); err != nil {
-		return ItemChange{}, fmt.Errorf("agentmemory: activation time: %w", err)
+		return Item{}, fmt.Errorf("agentmemory: activation time: %w", err)
 	}
 	revision, err := i.revision.Next()
 	if err != nil {
-		return ItemChange{}, err
+		return Item{}, err
 	}
 	i.revision = revision
 	i = i.withUserContent(content.text, now)
 	i.pinned = false
 	i.updatedAt = now
-	return ItemChange{item: i, kind: itemContentAuthored}, nil
+	return i, nil
 }
 
-func (i Item) Edit(expectedRevision uint64, content *Content, pinned *bool, now time.Time) (ItemChange, error) {
+func (i Item) Edit(expectedRevision uint64, content *Content, pinned *bool, now time.Time) (Item, error) {
 	if err := i.CheckRevision(expectedRevision); err != nil {
-		return ItemChange{}, err
+		return Item{}, err
 	}
 	if err := i.ValidateVisible(); err != nil {
-		return ItemChange{}, err
+		return Item{}, err
 	}
 	canonicalContent := i.content
 	if content != nil {
@@ -212,30 +114,28 @@ func (i Item) Edit(expectedRevision uint64, content *Content, pinned *bool, now 
 	contentChanged := canonicalContent != i.content
 	pinChanged := pinned != nil && i.pinned != *pinned
 	if !contentChanged && !pinChanged {
-		return ItemChange{item: i}, nil
+		return i, nil
 	}
 	now = now.UTC()
 	if now.IsZero() || now.Before(i.updatedAt) {
-		return ItemChange{}, errors.New("agentmemory: edit time precedes current item")
+		return Item{}, errors.New("agentmemory: edit time precedes current item")
 	}
 	if err := instant.Validate(now); err != nil {
-		return ItemChange{}, fmt.Errorf("agentmemory: edit time: %w", err)
+		return Item{}, fmt.Errorf("agentmemory: edit time: %w", err)
 	}
 	revision, err := i.revision.Next()
 	if err != nil {
-		return ItemChange{}, err
+		return Item{}, err
 	}
 	i.revision = revision
-	kind := itemMetadataChanged
 	if contentChanged {
 		i = i.withUserContent(canonicalContent, now)
-		kind = itemContentAuthored
 	}
 	if pinChanged {
 		i.pinned = *pinned
 	}
 	i.updatedAt = now
-	return ItemChange{item: i, kind: kind}, nil
+	return i, nil
 }
 
 func (i Item) withUserContent(content string, now time.Time) Item {
@@ -244,8 +144,6 @@ func (i Item) withUserContent(content string, now time.Time) Item {
 	i.status = StatusActive
 	i.sessionID = identity.SessionID{}
 	i.day = now.Format(time.DateOnly)
-	i.embeddingSpace = ""
-	i.embedding = nil
 	return i
 }
 
@@ -332,13 +230,7 @@ func (i Item) validate() error {
 	if i.origin == OriginUser && i.status != StatusActive {
 		return errors.New("agentmemory: user-authored item must be active")
 	}
-	if err := i.validateTimestamps(); err != nil {
-		return err
-	}
-	if i.embeddingSpace == "" && len(i.embedding) == 0 {
-		return nil
-	}
-	return validateEmbedding(i.embeddingSpace, i.embedding)
+	return i.validateTimestamps()
 }
 
 func (i Item) validateTimestamps() error {

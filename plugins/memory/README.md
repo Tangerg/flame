@@ -42,8 +42,12 @@ with `memory_search`.
 
 Search combines keyword ranking with the user's embedding model. Latin words
 and overlapping pairs of Chinese or Japanese characters provide lexical
-matches. Without an embedding model, or when it fails, keyword results remain.
-A storage failure is an error.
+matches. User and project facts with identical text share one embedding
+during a search and keep their own IDs and revisions. Pinning preserves the
+cached vector. Editing the text invalidates it.
+
+Without an embedding model, or when it fails, keyword results remain.
+A storage read failure is an error.
 
 ## What is learned
 

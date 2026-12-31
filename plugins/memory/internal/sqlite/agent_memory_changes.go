@@ -9,7 +9,6 @@ import (
 
 	"github.com/Tangerg/flame/plugins/memory/internal/agentmemory"
 	"github.com/Tangerg/flame/plugins/memory/internal/management"
-	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 )
 
 func (a *AgentMemoryStore) PrepareUpdate(ctx context.Context, id agentmemory.ItemID, expectedRevision uint64, content *agentmemory.Content, pinned *bool, now time.Time) (management.Mutation, error) {
@@ -20,14 +19,13 @@ func (a *AgentMemoryStore) PrepareUpdate(ctx context.Context, id agentmemory.Ite
 	if !found {
 		return management.Mutation{}, agentmemory.ErrNotFound
 	}
-	change, err := current.Edit(expectedRevision, content, pinned, now)
+	item, err := current.Edit(expectedRevision, content, pinned, now)
 	if err != nil {
 		return management.Mutation{}, err
 	}
-	if !change.Changed() {
+	if item.Revision() == current.Revision() {
 		return management.New(current, nil), nil
 	}
-	item := change.Item()
 	if item.Content() != current.Content() {
 		existing, found, err := a.itemByDigest(ctx, item.Scope(), item.Project(), agentmemory.Digest(item.Content()))
 		if err != nil {
@@ -38,7 +36,7 @@ func (a *AgentMemoryStore) PrepareUpdate(ctx context.Context, id agentmemory.Ite
 		}
 	}
 	return management.New(item, func(ctx context.Context) error {
-		return a.replaceItem(ctx, change)
+		return a.replaceItem(ctx, item)
 	}), nil
 }
 
@@ -124,12 +122,12 @@ func (a *AgentMemoryStore) PrepareAdd(ctx context.Context, scope agentmemory.Sco
 		}
 	}
 	if found {
-		change, err := existing.ActivateFromUser(content, now)
+		item, err := existing.ActivateFromUser(content, now)
 		if err != nil {
 			return management.Mutation{}, err
 		}
-		return management.New(change.Item(), func(ctx context.Context) error {
-			return a.replaceItem(ctx, change)
+		return management.New(item, func(ctx context.Context) error {
+			return a.replaceItem(ctx, item)
 		}), nil
 	}
 	item, err := agentmemory.NewUserItem(newMemoryItemID(), scope, project, content, now)
@@ -141,18 +139,13 @@ func (a *AgentMemoryStore) PrepareAdd(ctx context.Context, scope agentmemory.Sco
 	}), nil
 }
 
-func (a *AgentMemoryStore) replaceItem(
-	ctx context.Context,
-	change agentmemory.ItemChange,
-) error {
-	item := change.Item()
-	discardEmbedding := boolToInt(change.DiscardsEmbedding())
+func (a *AgentMemoryStore) replaceItem(ctx context.Context, item agentmemory.Item) error {
 	result, err := a.db.Executor(ctx).ExecContext(ctx, `
 		UPDATE agent_memory_items
-		SET content = ?, digest = ?, origin = ?, status = ?, pinned = ?,
+		SET content = ?1, digest = ?2, origin = ?, status = ?, pinned = ?,
 			session_id = ?, day = ?,
-			embedding_space = CASE WHEN ? THEN '' ELSE embedding_space END,
-			embedding = CASE WHEN ? THEN x'' ELSE embedding END, updated_at = ?, revision = ?
+			embedding_space = CASE WHEN digest <> ?2 THEN '' ELSE embedding_space END,
+			embedding = CASE WHEN digest <> ?2 THEN x'' ELSE embedding END, updated_at = ?, revision = ?
 		WHERE id = ?`,
 		item.Content(),
 		agentmemory.Digest(item.Content()),
@@ -161,8 +154,6 @@ func (a *AgentMemoryStore) replaceItem(
 		boolToInt(item.Pinned()),
 		item.SessionID(),
 		item.Day(),
-		discardEmbedding,
-		discardEmbedding,
 		item.UpdatedAt().UTC().UnixNano(),
 		item.Revision(),
 		item.ID().String(),
@@ -205,32 +196,4 @@ func affectedOne(result sql.Result, op string) error {
 		return agentmemory.ErrNotFound
 	}
 	return nil
-}
-
-// A late vector must not attach to edited or inactive content, so cache writes match the exact digest.
-func (a *AgentMemoryStore) SetEmbeddings(ctx context.Context, updates []agentmemory.EmbeddingUpdate) error {
-	if len(updates) == 0 {
-		return nil
-	}
-	seen := make(map[agentmemory.ItemID]struct{}, len(updates))
-	for _, update := range updates {
-		if err := update.Validate(); err != nil {
-			return fmt.Errorf("sqlite: invalid agent memory embedding update: %w", err)
-		}
-		if _, duplicate := seen[update.ItemID]; duplicate {
-			return fmt.Errorf("sqlite: duplicate agent memory embedding update %q", update.ItemID)
-		}
-		seen[update.ItemID] = struct{}{}
-	}
-	return a.db.RunInTx(ctx, func(ctx context.Context) error {
-		for _, update := range updates {
-			if _, err := a.db.Executor(ctx).ExecContext(ctx,
-				`UPDATE agent_memory_items SET embedding_space = ?, embedding = ?
-				 WHERE id = ? AND digest = ? AND status = 'active'`,
-				update.Space, pluginstorage.Vector(update.Vector), update.ItemID.String(), update.ContentDigest); err != nil {
-				return fmt.Errorf("sqlite: set agent memory embedding: %w", err)
-			}
-		}
-		return nil
-	})
 }

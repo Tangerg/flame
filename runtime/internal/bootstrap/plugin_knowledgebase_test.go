@@ -104,7 +104,7 @@ func TestKnowledgeBaseInstalledEntriesShareRetrievalAndLeaveConversationWithCore
 	}
 	session := runTask("", fixtureCommandKey("apple-guide"), "Find the apple guide.")
 	toolJSON, err := framevalue.ParseJSON([]byte(kb.toolOutput.Load().(string)))
-	if err != nil || toolJSON.String() != string(typed.Output) || !kb.sawContext.Load() || !kb.embeddedUserInput.Load() {
+	if err != nil || toolJSON.String() != string(typed.Output) || !kb.sawContext.Load() || kb.timesEmbedded("Find the apple guide.") == 0 {
 		t.Fatalf("installed typed/Tool/context entrances diverged: typed=%s tool=%s context=%v error=%v", typed.Output, toolJSON.String(), kb.sawContext.Load(), err)
 	}
 	items := r.must(delivery.ItemsList, protocol.ListItemsRequest{SessionKey: session.Key(), Order: protocol.ItemOrderAsc}, "")
@@ -175,16 +175,16 @@ func knowledgeChatText(value jsontext.Value) (string, error) {
 // tool, and every turn records the reference material and retrieved results
 // it was given, keyed by the user task.
 type knowledgeProvider struct {
-	t                 *testing.T
-	embeddings        atomic.Int32
-	embeddedUserInput atomic.Bool
-	toolName          atomic.Value
-	toolArguments     string
-	sawContext        atomic.Bool
-	toolOutput        atomic.Value
-	mu                sync.Mutex
-	referenced        map[string]string
-	retrieved         map[string]string
+	t             *testing.T
+	embeddings    atomic.Int32
+	embeddedTexts map[string]int
+	toolName      atomic.Value
+	toolArguments string
+	sawContext    atomic.Bool
+	toolOutput    atomic.Value
+	mu            sync.Mutex
+	referenced    map[string]string
+	retrieved     map[string]string
 }
 
 type knowledgeChatRequest struct {
@@ -292,6 +292,12 @@ func (p *knowledgeProvider) nextCall(input knowledgeChatRequest) map[string]any 
 	return map[string]any{"index": 0, "id": call.ID, "type": "function", "function": map[string]string{"name": call.Name, "arguments": call.Arguments}}
 }
 
+func (p *knowledgeProvider) timesEmbedded(text string) int {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.embeddedTexts[text]
+}
+
 func (p *knowledgeProvider) serveEmbeddings(w http.ResponseWriter, request *http.Request) {
 	var input struct {
 		Input []string `json:"input"`
@@ -302,11 +308,14 @@ func (p *knowledgeProvider) serveEmbeddings(w http.ResponseWriter, request *http
 		return
 	}
 	p.embeddings.Add(1)
-	for _, text := range input.Input {
-		if text == "Find the apple guide." {
-			p.embeddedUserInput.Store(true)
-		}
+	p.mu.Lock()
+	if p.embeddedTexts == nil {
+		p.embeddedTexts = make(map[string]int)
 	}
+	for _, text := range input.Input {
+		p.embeddedTexts[text]++
+	}
+	p.mu.Unlock()
 	data := make([]map[string]any, len(input.Input))
 	for i := range data {
 		data[i] = map[string]any{"object": "embedding", "index": i, "embedding": []float64{1, 0}}
