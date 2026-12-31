@@ -10,6 +10,7 @@ import { isWireStreamingMethodName, WIRE_METHOD_POLICY } from "@flame/runtime-cl
 import {
   type CallPluginRequest,
   type CommandDecision,
+  type DiscoverResponse,
   HTTP_ENDPOINTS,
   HTTP_HEADERS,
   PROTOCOL_VERSION,
@@ -33,7 +34,7 @@ import type {
   Transport,
   TransportEvent,
   TransportRequest,
-  TransportMessageMetadata,
+  TransportResponseMetadata,
   TransportSendOptions,
 } from "../transport";
 import { isExpectedAbort } from "./body";
@@ -53,7 +54,7 @@ interface AnsweredCall {
   readonly msg: TransportRequest;
   readonly key: string | undefined;
   readonly span: Span;
-  readonly metadata: TransportMessageMetadata;
+  readonly metadata: TransportResponseMetadata;
   readonly signal: AbortSignal;
   readonly awaitConsumption: boolean;
 }
@@ -132,15 +133,14 @@ export function createHttpTransport(config: HttpTransportConfig): Transport {
     const headers: Record<string, string> = {
       [HTTP_HEADERS.contentType]: RPC_HTTP.documentMediaType,
       [HTTP_HEADERS.method]: method,
+      [HTTP_HEADERS.revision]: PROTOCOL_VERSION,
       Accept: isWireStreamingMethodName(method)
         ? `${RPC_HTTP.streamMediaType}, ${RPC_HTTP.documentMediaType}`
         : RPC_HTTP.documentMediaType,
     };
     connection.bindScope(options.scope);
     const { scope } = connection;
-    if (!scope && method !== "runtime.describe") {
-      throw new TypeError("RPC requires a negotiated Runtime scope");
-    }
+    if (scope) headers[HTTP_HEADERS.scope] = scope;
     if (options.realmCredential !== undefined) {
       if (!connection.controlsRealms || !scope) {
         throw new TypeError("Realm control requires the original trusted connection");
@@ -158,7 +158,9 @@ export function createHttpTransport(config: HttpTransportConfig): Transport {
     const { method } = msg;
     const signal = untilClosed(caller);
 
-    const build = method === "runtime.describe" ? await connection.publicBuild(signal) : undefined;
+    // A saved store is a constraint, never proof that this endpoint was
+    // authenticated. Only a negotiated capability set supplies options.scope.
+    if (!connection.scopeConfirmed && !options.scope) await connection.checkRevision(signal);
     const headers = rpcHeaders(method, options);
     const body = requestBody(msg, options);
     const span = tracer.startSpan(`rpc ${method}`, {
@@ -190,7 +192,7 @@ export function createHttpTransport(config: HttpTransportConfig): Transport {
     span.setAttribute("rpc.http.status_code", res.status);
     const requestId = res.headers.get(HTTP_HEADERS.requestId) ?? undefined;
     if (requestId) span.setAttribute("flame.request_id", requestId);
-    return acceptResponse(res, headers[HTTP_HEADERS.scope], build, {
+    return acceptResponse(res, headers[HTTP_HEADERS.scope], {
       msg,
       key: options.command?.key,
       span,
@@ -203,7 +205,6 @@ export function createHttpTransport(config: HttpTransportConfig): Transport {
   async function acceptResponse(
     res: Response,
     requestedScope: string | undefined,
-    build: string | undefined,
     call: AnsweredCall,
   ): Promise<void> {
     if (!res.ok) return acceptDocument(res, call);
@@ -223,28 +224,7 @@ export function createHttpTransport(config: HttpTransportConfig): Transport {
     if (mediaType !== RPC_HTTP.documentMediaType) {
       return refuseResponse(res, call, "must use application/json for a JSON-RPC document");
     }
-    if (build === undefined) return acceptDocument(res, call);
-    const { requestId } = call.metadata;
-    const metadata: TransportMessageMetadata = {
-      requestId,
-      confirmDiscovery(description) {
-        if (
-          (connection.scope && connection.scope !== confirmed) ||
-          description.scope !== confirmed ||
-          description.revision !== PROTOCOL_VERSION ||
-          description.build !== build
-        ) {
-          throw protocolViolation(
-            "runtime.describe",
-            "$",
-            "Discovery disagrees with the HTTP connection",
-            requestId,
-          );
-        }
-        connection.bindScope(confirmed);
-      },
-    };
-    return acceptDocument(res, { ...call, metadata });
+    return acceptDocument(res, call);
   }
 
   // The stream's response and events are delivered by the drain, which the
@@ -315,6 +295,25 @@ export function createHttpTransport(config: HttpTransportConfig): Transport {
     return { ...inbound, result: decisionValue(decision) };
   }
 
+  function confirmDiscovery(res: Response, result: unknown, requestId?: string): void {
+    const confirmed = res.headers.get(HTTP_HEADERS.scope);
+    const description = result as Partial<DiscoverResponse> | null;
+    if (
+      !confirmed ||
+      (connection.scopeConfirmed && connection.scope !== confirmed) ||
+      description?.scope !== confirmed ||
+      description.revision !== PROTOCOL_VERSION
+    ) {
+      throw protocolViolation(
+        "runtime.describe",
+        "$",
+        "Discovery disagrees with the HTTP connection",
+        requestId,
+      );
+    }
+    connection.bindScope(confirmed);
+  }
+
   async function acceptDocument(res: Response, call: AnsweredCall): Promise<void> {
     const { msg, span, metadata, signal } = call;
     let inbound: RpcResponse;
@@ -329,6 +328,9 @@ export function createHttpTransport(config: HttpTransportConfig): Transport {
       );
       if (!res.ok) throw httpFailure(text, res);
       inbound = projectDecision(readRPCDocument(text, metadata.requestId), call);
+      if (msg.method === "runtime.describe" && inbound.id === msg.id && "result" in inbound) {
+        confirmDiscovery(res, inbound.result, metadata.requestId);
+      }
     } catch (error) {
       endSpan(span, error);
       throw error;
@@ -399,7 +401,7 @@ export function createHttpTransport(config: HttpTransportConfig): Transport {
     close,
     content: createContentTransfer(connection, untilClosed, activeSends),
     get needsDiscovery() {
-      return !connection.scope;
+      return !connection.scopeConfirmed;
     },
   };
 }

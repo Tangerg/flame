@@ -4,6 +4,7 @@ import { ButtonPrimitive } from "../basic/button-primitive";
 import { controlStyles } from "../control.styles";
 import { ImageNotice } from "../basic/image-notice";
 import type { ImageSource } from "../image-view";
+import { vocab } from "../vocabulary";
 import { ImagePreview, type ImagePreviewLabels } from "./image-preview";
 
 export interface EvidenceImageLabels extends ImagePreviewLabels {
@@ -28,8 +29,6 @@ const styles = stylex.create({
     maxWidth: "100%",
     maxHeight: "20rem",
     objectFit: "contain",
-    outline: "1px solid var(--color-media-edge)",
-    outlineOffset: "-1px",
   },
 });
 
@@ -90,7 +89,7 @@ function Preview({
             decoding={decoding}
             onLoad={onLoad}
             onError={onError ?? (() => setFailed(true))}
-            {...stylex.props(styles.image)}
+            {...stylex.props(vocab.mediaEdge, styles.image)}
           />
         </ButtonPrimitive>
       }

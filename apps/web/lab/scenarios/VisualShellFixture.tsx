@@ -2,7 +2,7 @@ import { useT } from "@/lib/i18n/index";
 import { Slot } from "@/extensions/host/Slot";
 import { SidebarPanel } from "@/features/sidebar/public/SidebarPanel";
 import { SessionWorkbenchShell } from "@/features/shell/public/SessionWorkbenchShell";
-import { AgentContentCard, AgentSurfaceHeader } from "@/ui/agent/index";
+import { AgentSurfaceHeader, AgentWorkArea } from "@/ui/agent/index";
 
 export function VisualShellFixture() {
   const t = useT();
@@ -14,9 +14,9 @@ export function VisualShellFixture() {
       sidebarCollapseLabel={t("sidebar.action.collapse")}
       sidebar={<SidebarPanel />}
       main={
-        <AgentContentCard label="Shell and Work Index visual fixture">
-          <AgentSurfaceHeader corner="window" />
-        </AgentContentCard>
+        <AgentWorkArea label="Shell and Work Index visual fixture">
+          <AgentSurfaceHeader place="page" />
+        </AgentWorkArea>
       }
       overlay={<Slot name="app.overlay" />}
     />

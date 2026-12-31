@@ -7,13 +7,14 @@ import {
 } from "@/features/navigation/public/SessionActionsMenu";
 import { ArrivingText, Button, Tooltip, useClampedText, vocab } from "@flame/ui";
 import { color, space, type as typeStep, weight } from "@flame/ui/tokens.stylex";
+import { windowBar } from "@/ui/agent/shell.stylex";
 import { Icon } from "@/ui/icons/index";
 
 const si = stylex.create({
   header: {
     display: "flex",
     flex: "1 1 9rem",
-    minHeight: "var(--window-header-height)",
+    minHeight: windowBar.height,
     minWidth: 0,
     alignItems: "center",
   },

@@ -38,19 +38,17 @@ export async function withRuntime<T>(
 A browser window opens one `createStreamSocket(baseUrl)` and passes it as
 `streams` to every transport it creates, those of its components included.
 Otherwise each open stream takes one of the browser's six connections, and the
-next request waits. Close the socket with its clients when the host changes.
-A disconnected socket can reconnect, but a closed socket cannot reopen.
+next request waits. Close the socket after its clients.
 
 Use the [public API](src/index.ts) for typed calls. The package also exports
 `wire`, `methods`, `validation`, `testing` and `testing/samples/*`. Edit the
 Runtime registry, protocol types or original samples and run `make generate`
 in the Flame repository to change generated contracts.
 
-HTTP discovery checks `GET /info` before sending credentials. The public build
-and revision must match the authenticated reply. Only a complete, valid
-reply can bind the connection. A saved scope constrains discovery, including
-when the first operation reads content. Supply a capability set only for
-the same endpoint and principal that returned it.
+A client without previously negotiated capabilities checks `GET /info` before
+authenticated discovery. A saved scope restricts the expected store and cannot
+substitute for discovery. Supply a capability set only for the same endpoint
+and principal that returned it.
 
 ## Read and observe
 

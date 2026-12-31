@@ -10,8 +10,6 @@
   --surface-tertiary: #eaeaea;
   --segment: #fdfdfd;
   --default: #e6e6e6;
-  --color-drawer: #f5f5f5;
-  --color-dock: var(--color-canvas);
   --wash-selected: color-mix(in srgb, var(--accent) 10%, var(--color-canvas));
   --wash-selected-hover: color-mix(in srgb, var(--accent) 15%, var(--color-canvas));
   --foreground: #1b1b1b;
@@ -50,8 +48,6 @@
   --surface-tertiary: #242424;
   --segment: #474747;
   --default: #2c2c2c;
-  --color-drawer: #0f0f0f;
-  --color-dock: var(--color-canvas);
   --wash-selected: color-mix(in srgb, var(--accent) 7.7%, var(--color-canvas));
   --wash-selected-hover: color-mix(in srgb, var(--accent) 11.55%, var(--color-canvas));
   --foreground: #eeeeee;

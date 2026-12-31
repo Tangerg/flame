@@ -7,7 +7,8 @@ import { EmptyState } from "../basic/empty-state";
 import type { IconGlyph } from "../basic/font-scale";
 import { FilterBar, type FilterBarProps } from "./filter-bar";
 import { useSharedRef } from "../shared-ref";
-import { layout, room, space, surface } from "../tokens.stylex";
+import { layout, space } from "../tokens.stylex";
+import { vocab } from "../vocabulary";
 
 const styles = stylex.create({
   list: {
@@ -28,11 +29,6 @@ const styles = stylex.create({
     paddingBlock: space.s2,
     // At rest the controls start where the content does.
     marginBlockStart: `calc(-1 * ${space.s2})`,
-    backgroundColor: room.ground,
-    backgroundImage: {
-      default: null,
-      ":is([data-paper-texture] *)": surface.texture,
-    },
   },
   feedback: {
     display: { default: "grid", ":empty": "none" },
@@ -86,7 +82,7 @@ export function SearchList({
         }
       }}
     >
-      <div ref={pinned} {...stylex.props(styles.controls)}>
+      <div ref={pinned} {...stylex.props(vocab.ground, styles.controls)}>
         <FilterBar
           label={label}
           search={{ ...search, ref }}

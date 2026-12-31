@@ -23,7 +23,7 @@ function WorkspaceStateSidebar({
 }) {
   return (
     <div data-fixture-chrome="" {...stylex.props(fx.pane)}>
-      <AgentSurfaceHeader corner="drawer" divider={false} />
+      <AgentSurfaceHeader />
       <ScenarioList fixture="workspace" state={state} />
       <div {...stylex.props(fx.footGap)} />
       {directoryState === "refresh-error" && (

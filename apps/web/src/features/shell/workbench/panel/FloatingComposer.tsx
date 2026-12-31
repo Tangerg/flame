@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { NoticeTray } from "@flame/ui";
+import { NoticeTray, useToastsPresent } from "@flame/ui";
 import { useRef, type ReactNode, type RefObject } from "react";
 import { retainDraftFocus } from "@/ui/agent/index";
 import { useT } from "@/lib/i18n/index";
@@ -20,7 +20,7 @@ const LINE = "var(--fs-prose) * var(--leading-body)";
 
 const fc = stylex.create({
   overlay: {
-    "--composer-message-room": { default: "0px", ":is([data-toasts] *)": toast.room },
+    "--composer-message-room": "0px",
     "--composer-available-height": `calc(var(--composer-frame-height, 100cqh) - var(--composer-transcript-gap) - ${layout.controlHeight} - 1rem - var(--composer-message-room))`,
     "--composer-floor-padding": {
       default: space.s3,
@@ -42,6 +42,8 @@ const fc = stylex.create({
     maxHeight: "var(--composer-available-height)",
     flexDirection: "column",
   },
+  // Messages over the window can still be read above a long draft.
+  belowMessages: { "--composer-message-room": toast.room },
   holder: {
     pointerEvents: "auto",
     position: "relative",
@@ -118,8 +120,13 @@ export function FloatingComposer({
   newSession: boolean;
   children: ReactNode;
 }) {
+  const messages = useToastsPresent();
   return (
-    <div ref={overlayRef} data-slot="composer-overlay" {...stylex.props(rc.box, fc.overlay)}>
+    <div
+      ref={overlayRef}
+      data-slot="composer-overlay"
+      {...stylex.props(rc.box, fc.overlay, messages && fc.belowMessages)}
+    >
       <div {...stylex.props(rc.gutter, fc.floor)}>
         {jump}
         <div data-slot="composer-scrollport" {...stylex.props(fc.holder)}>

@@ -20,7 +20,7 @@ import {
   type FlameClient,
   type SessionId,
 } from "@flame/runtime-client";
-import { HTTP_ENDPOINTS, HTTP_HEADERS } from "@flame/runtime-client/wire";
+import { HTTP_HEADERS } from "@flame/runtime-client/wire";
 import { startKernel, stopKernel } from "@/extensions/bootstrap";
 import { DATA_PROVIDER } from "@/extensions/dataProvider";
 import { parameterizedQuery } from "@/extensions/dataQuery";
@@ -819,10 +819,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
   }, 30_000);
 
   it("shares one Runtime inspection with a refresh triggered by checking", async () => {
-    const requests: string[] = [];
+    let requests = 0;
     const client = fixture.createRuntimeClient((input, init) => {
-      const method = new Headers(init?.headers).get(HTTP_HEADERS.method);
-      requests.push(method ?? new URL(String(input)).pathname);
+      requests += 1;
       return fetch(input, init);
     });
     const connection = createRuntimeConnectionProjection();
@@ -831,12 +830,14 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       connection.dispose();
       await client.close();
     });
-    connection.start(runtimeServiceInspector({ endpoint: fixture.baseUrl, client, sidecar }));
+    connection.start(
+      runtimeServiceInspector(() => ({ endpoint: fixture.baseUrl, client, sidecar })),
+    );
     await connection.status.refresh();
     const initial = connection.stream.connectionGeneration();
     expect(initial).not.toBeNull();
 
-    requests.length = 0;
+    requests = 0;
     let nested: Promise<void> | undefined;
     const stop = connection.store.subscribe(({ service }) => {
       if (service.phase !== "checking") return;
@@ -846,7 +847,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     const refresh = connection.status.refresh();
     await Promise.all([refresh, nested]);
     expect(nested).toBeDefined();
-    expect(requests).toEqual([HTTP_ENDPOINTS.info.path, "runtime.describe"]);
+    expect(requests).toBe(1);
     expect(connection.stream.connectionGeneration()).toBe(initial);
   });
 
@@ -863,7 +864,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     });
     const connection = createRuntimeConnectionProjection();
     const sidecar = createSidecarClient({ baseUrl: fixture.baseUrl });
-    connection.start(runtimeServiceInspector({ endpoint: fixture.baseUrl, client, sidecar }));
+    connection.start(
+      runtimeServiceInspector(() => ({ endpoint: fixture.baseUrl, client, sidecar })),
+    );
     onTestFinished(async () => {
       release.resolve();
       connection.dispose();
@@ -947,7 +950,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     const web = openWebSession(client, "");
     const access = web.agent.access;
     const sidecar = createSidecarClient({ baseUrl: fixture.baseUrl });
-    web.connection.start(runtimeServiceInspector({ endpoint: fixture.baseUrl, client, sidecar }));
+    web.connection.start(
+      runtimeServiceInspector(() => ({ endpoint: fixture.baseUrl, client, sidecar })),
+    );
     const importOwner = new AbortController();
     const { signal } = importOwner;
     const importer = createSessionImport(async ({ existingTitle, originals, review, folder }) => {

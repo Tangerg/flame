@@ -162,8 +162,6 @@ export interface RpcClient {
     params: WireParams<M>,
     options?: Pick<RpcCallOptions, "signal">,
   ): Promise<string>;
-  /** Resolves the store for RPC calls and content on the same transport. */
-  requestScope(signal?: AbortSignal): string | undefined | Promise<string>;
   close(): Promise<void>;
 }
 
@@ -278,17 +276,10 @@ function settleResult(
     return;
   }
   try {
-    const value = readMethodResult(
-      entry.method,
-      result,
-      entry.acknowledgement,
-      entry.delivery,
-      requestId,
+    entry.resolve(
+      readMethodResult(entry.method, result, entry.acknowledgement, entry.delivery, requestId),
+      streamed,
     );
-    if (entry.method === "runtime.describe") {
-      metadata?.confirmDiscovery?.(result as WireResult<"runtime.describe">);
-    }
-    entry.resolve(value, streamed);
   } catch (error) {
     entry.reject(error);
   }
@@ -501,12 +492,6 @@ export function createRpcClient(
     }
   }
 
-  function requestScope(signal?: AbortSignal) {
-    const scope = negotiatedScope?.();
-    if (scope || !transport.needsDiscovery) return scope;
-    return call("runtime.describe", {}, { signal }).then((discovery) => discovery.scope);
-  }
-
   async function request<M extends WireMethodName>(
     method: M,
     params: WireParams<M>,
@@ -525,11 +510,7 @@ export function createRpcClient(
         throw new TypeError(`Invalid command options: ${violations[0]?.detail}`);
       }
     }
-    // An already scoped host.seal must reach fetch before the page can go away.
-    const owner =
-      method === "runtime.describe" ? negotiatedScope?.() : requestScope(callOptions.signal);
-    const scope = owner instanceof Promise ? await owner : owner;
-    requireOpen();
+    const scope = negotiatedScope?.();
     if (
       scope !== undefined &&
       callOptions.idempotencyNamespace !== undefined &&
@@ -538,6 +519,10 @@ export function createRpcClient(
       throw new TypeError("Command belongs to a different runtime scope");
     }
     const expectedScope = scope ?? callOptions.idempotencyNamespace;
+    if (method !== "runtime.describe" && !scope && transport.needsDiscovery) {
+      await request("runtime.describe", {}, { signal: callOptions.signal });
+      requireOpen();
+    }
     const id = (++lastRequestId).toString();
     const req: TransportRequest = {
       jsonrpc: JSONRPC_VERSION,
@@ -656,5 +641,5 @@ export function createRpcClient(
     return closePromise;
   }
 
-  return { call, callJSON, requestScope, close };
+  return { call, callJSON, close };
 }

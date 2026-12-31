@@ -54,11 +54,11 @@ describe("Go Runtime ↔ HTTP ↔ clients: store admission", () => {
 
   it("agrees on global admission across readiness, Web, SDK and CLI when the store moves", async () => {
     const sidecar = createSidecarClient({ baseUrl: fixture.baseUrl });
-    const inspector = runtimeServiceInspector({
+    const inspector = runtimeServiceInspector(() => ({
       endpoint: fixture.baseUrl,
       client: fixture.client,
       sidecar,
-    });
+    }));
     const signal = new AbortController().signal;
     const original = await inspector.inspect(signal);
     const moved = join(fixture.suiteRoot, "displaced-store");
@@ -141,98 +141,6 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
     await expect(stale.json()).resolves.toMatchObject({
       error: { data: { code: "history_changed" } },
     });
-  });
-
-  it("requires a valid discovery before trusting a saved scope", async () => {
-    const traffic: string[] = [];
-    let incomplete = true;
-    const client = createFlameClient(
-      createHttpTransport({
-        baseUrl: fixture.baseUrl,
-        expectedScope: fixture.discovery.scope,
-        localToken: fixture.localToken,
-        async fetch(input, init) {
-          const method = new Headers(init?.headers).get(HTTP_HEADERS.method);
-          traffic.push(method ?? new URL(String(input)).pathname);
-          const response = await fetch(input, init);
-          if (!incomplete || method !== "runtime.describe") return response;
-          incomplete = false;
-          const reply = (await response.json()) as { result: Record<string, unknown> };
-          delete reply.result.limits;
-          return Response.json(reply, { headers: response.headers });
-        },
-      }),
-    );
-    onTestFinished(() => client.close());
-    await expect(client.runtime.describe()).rejects.toBeInstanceOf(RpcProtocolError);
-    await client.sessions.list();
-    expect(traffic).toEqual([
-      HTTP_ENDPOINTS.info.path,
-      "runtime.describe",
-      HTTP_ENDPOINTS.info.path,
-      "runtime.describe",
-      "sessions.list",
-    ]);
-  });
-
-  it("authenticates the store before reading content with just a saved scope", async () => {
-    const data = new TextEncoder().encode("content on the original store");
-    const { value } = await fixture.client.content.stage({
-      purpose: "attachment",
-      mediaType: "text/plain",
-      data,
-    });
-    const calls: string[] = [];
-    const client = createFlameClient(
-      createHttpTransport({
-        baseUrl: fixture.baseUrl,
-        expectedScope: fixture.discovery.scope,
-        localToken: fixture.localToken,
-        async fetch(input, init) {
-          const method = new Headers(init?.headers).get(HTTP_HEADERS.method);
-          calls.push(method ?? new URL(String(input)).pathname);
-          return fetch(input, init);
-        },
-      }),
-    );
-    onTestFinished(() => client.close());
-    await expect(client.content.read(value)).resolves.toEqual(data);
-    expect(calls.slice(0, 2)).toEqual([HTTP_ENDPOINTS.info.path, "runtime.describe"]);
-    await client.sessions.list();
-    expect(calls.filter((call) => call === "runtime.describe")).toHaveLength(1);
-  });
-
-  it("inspects one public build for each Web connection check", async () => {
-    let publicReads = 0;
-    let changed = false;
-    const config = {
-      baseUrl: fixture.baseUrl,
-      async fetch(input, init) {
-        const response = await fetch(input, init);
-        if (new URL(String(input)).pathname !== HTTP_ENDPOINTS.info.path) return response;
-        publicReads++;
-        if (!changed) return response;
-        const info = (await response.json()) as object;
-        return Response.json({ ...info, build: "different-build" }, { headers: response.headers });
-      },
-    } satisfies { baseUrl: string; fetch: typeof fetch };
-    const client = createFlameClient(
-      createHttpTransport({ ...config, localToken: fixture.localToken }),
-    );
-    onTestFinished(() => client.close());
-    const sidecar = createSidecarClient(config);
-    const inspector = runtimeServiceInspector({
-      endpoint: config.baseUrl,
-      client,
-      sidecar,
-    });
-    const signal = new AbortController().signal;
-    const inspection = await inspector.inspect(signal);
-    expect(inspection.service.server).toEqual({ name: "flame", version: fixture.discovery.build });
-    expect(publicReads).toBe(1);
-    changed = true;
-    await expect(inspector.inspect(signal)).rejects.toBeInstanceOf(RpcProtocolError);
-    expect(publicReads).toBe(2);
   });
 
   it("checks public information before sending saved credentials to a different revision", async () => {
@@ -662,9 +570,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
     const unsupportedMediaType = 415;
     let original: { requestId: string; body: object } | undefined;
     const client = fixture.createRuntimeClient(async (input, init) => {
-      if (original || new URL(String(input)).pathname !== HTTP_ENDPOINTS.rpc.path) {
-        return fetch(input, init);
-      }
+      if (original) return fetch(input, init);
       const headers = new Headers(init?.headers);
       headers.set(HTTP_HEADERS.contentType, "text/plain");
       const response = await fetch(input, { ...init, headers });
@@ -858,7 +764,6 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
           params: { topics: [{ name: "sessions" }] },
         },
         controller.signal,
-        { scope: fixture.discovery.scope },
       );
       const stream = transport.recv()[Symbol.asyncIterator]();
       await expect(

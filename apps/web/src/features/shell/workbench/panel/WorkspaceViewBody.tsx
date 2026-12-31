@@ -28,7 +28,7 @@ import { useStartupHold } from "@/lib/startup";
 import { PluginBoundary } from "@/extensions/host/PluginBoundary";
 import { useRuntimeProcess } from "@/features/connection/public/runtime";
 import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
-import { AgentDockPanel } from "@/ui/agent/context-dock";
+import { AgentDockPanel } from "@/ui/agent/index";
 import { type InstalledViewIssue, useEnableViewPlugin } from "@/features/plugins/public/views";
 import { PLUGINS_PANE } from "@/features/settings/public/paneIDs";
 import { openWorkspaceSettingsPane } from "@/features/workspace/public/navigation";

@@ -1,10 +1,11 @@
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import * as stylex from "@stylexjs/stylex";
-import { type KeyboardEvent, type ReactNode, type Ref, type RefObject } from "react";
-import { clsx } from "clsx";
+import { use, type KeyboardEvent, type ReactNode, type Ref, type RefObject } from "react";
 import { ContentVisibility, focusBar, Tooltip } from "@flame/ui";
-import { room } from "@flame/ui/tokens.stylex";
-import { AgentSurfaceHeader } from "@/ui/agent/index";
+import { motion, room } from "@flame/ui/tokens.stylex";
+import { AgentSurfaceHeader, HeaderEnd } from "@/ui/agent/index";
+import { plane } from "@/ui/agent/planes";
+import { windowBar } from "@/ui/agent/shell.stylex";
 import {
   sessionDisplayTitle,
   useAgentSessions,
@@ -43,7 +44,7 @@ function ConversationContent({ runtime, sessionId, fullWidth }: ConversationCont
   useStartupHold(runtime === "reached" && unnamed);
   return (
     <>
-      <AgentSurfaceHeader corner="window" className="agent-conversation-header">
+      <AgentSurfaceHeader place="conversation">
         {runtime === "reached" && (
           <>
             {!unnamed && (
@@ -53,12 +54,7 @@ function ConversationContent({ runtime, sessionId, fullWidth }: ConversationCont
           </>
         )}
       </AgentSurfaceHeader>
-      <div
-        className={clsx(
-          "agent-workspace-surface",
-          stylex.props(sh.paneNarrow, focusBar.surface).className,
-        )}
-      >
+      <div {...stylex.props(sh.paneNarrow, plane.work, focusBar.surface)}>
         {runtime === "reached" && (
           <>
             <ChatStream fullWidth={fullWidth} />
@@ -85,6 +81,7 @@ export function ConversationPane({
   fallbackFocus: RefObject<HTMLElement | null>;
 }) {
   const t = useT();
+  const corner = use(HeaderEnd);
   return (
     <div
       ref={ref}
@@ -95,23 +92,22 @@ export function ConversationPane({
       aria-label={t("shell.region.conversation")}
       data-workbench-close="conversation"
       data-focus-inset=""
-      className={clsx(
-        "agent-conversation-pane",
-        stylex.props(
-          sh.paneNarrow,
-          focusBar.pane,
-          paneStyles.conversation,
-          hidden && [
-            paneStyles.inactiveView,
-            paneStyles.coveredConversation,
-            belowHeader && paneStyles.belowHeader,
-          ],
-        ).className,
+      {...stylex.props(
+        sh.paneNarrow,
+        focusBar.pane,
+        paneStyles.conversation,
+        hidden && [
+          paneStyles.inactiveView,
+          paneStyles.coveredConversation,
+          belowHeader && paneStyles.belowHeader,
+        ],
       )}
     >
       <ContentVisibility visible={!hidden} fallbackFocus={fallbackFocus}>
         <Tooltip.Provider>
-          <ConversationContent {...content} />
+          <HeaderEnd value={content.fullWidth ? corner : "free"}>
+            <ConversationContent {...content} />
+          </HeaderEnd>
         </Tooltip.Provider>
       </ContentVisibility>
     </div>
@@ -124,7 +120,6 @@ export function FullPaneHeader({
   viewId,
   title,
   titleHint,
-  titleSlotRef,
   returnAction,
   onKeyDown,
   dockAvailable,
@@ -133,7 +128,6 @@ export function FullPaneHeader({
   viewId: string;
   title: string;
   titleHint?: string;
-  titleSlotRef?: Ref<HTMLDivElement>;
   returnAction?: { label: string; onReturn: () => void };
   onKeyDown?: (event: KeyboardEvent<HTMLElement>) => void;
   dockAvailable: boolean;
@@ -142,9 +136,9 @@ export function FullPaneHeader({
   const workspaceAccess = useWorkspace();
   return (
     <WorkspaceWindowHeader
+      place="page"
       title={title}
       titleHint={titleHint}
-      titleSlotRef={titleSlotRef}
       exit={
         returnAction
           ? { kind: "return", ...returnAction }
@@ -165,11 +159,15 @@ export const paneStyles = stylex.create({
     height: "100%",
     containerType: "inline-size",
     containerName: "conversation",
+    transitionProperty: "opacity",
+    transitionDuration: motion.fast,
+    transitionTimingFunction: motion.easeOut,
   },
-  coveredConversation: { opacity: 0 },
+  coveredConversation: { opacity: 0, transitionProperty: "opacity, visibility" },
   belowHeader: {
-    marginBlockStart: "calc(-1 * var(--window-header-height))",
-    height: "calc(100% + var(--window-header-height))",
+    marginBlockStart: `calc(-1 * ${windowBar.height})`,
+    height: `calc(100% + ${windowBar.height})`,
+    transitionProperty: "none",
   },
   find: { minWidth: 0, maxWidth: "100%", [room.barShadow]: "var(--field-shadow)" },
   // Removing layout makes WebKit reset the retained scrollport's reading position.

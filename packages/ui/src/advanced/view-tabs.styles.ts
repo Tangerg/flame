@@ -69,7 +69,7 @@ export const tabStyles = stylex.create({
       },
     },
   },
-  indicator: { backgroundColor: surface.navCurrent },
+  indicator: { backgroundColor: surface.current },
   label: {
     display: "inline-flex",
     height: "100%",

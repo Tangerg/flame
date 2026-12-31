@@ -71,45 +71,6 @@ func TestRuntimeClients(t *testing.T) {
 		}
 	})
 
-	t.Run("only_a_matching_public_build_establishes_the_scope", func(t *testing.T) {
-		var reads atomic.Int32
-		proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if r.URL.Path != protocol.InfoPath || reads.Add(1) == 2 {
-				host.Handler().ServeHTTP(w, r)
-				return
-			}
-			captured := httptest.NewRecorder()
-			host.Handler().ServeHTTP(captured, r)
-			var info protocol.RuntimeInfo
-			if err := json.Unmarshal(captured.Body.Bytes(), &info); err != nil {
-				t.Error(err)
-				http.Error(w, "invalid info", http.StatusInternalServerError)
-				return
-			}
-			info.Build += "-replaced"
-			w.Header().Set("Content-Type", protocol.RPCDocumentMediaType)
-			if err := json.MarshalWrite(w, info); err != nil {
-				t.Error(err)
-			}
-		}))
-		t.Cleanup(proxy.Close)
-		client := remoteTestClient(t, proxy.URL)
-		reject := func() {
-			t.Helper()
-			if value, err := client.Discover(t.Context()); value != nil || !errors.Is(err, protocol.ErrInvalidResponse) {
-				t.Fatalf("discovery from a different build: %+v, %v", value, err)
-			}
-		}
-		reject()
-		if _, err := client.ListSessions(t.Context(), protocol.ListSessionsRequest{}); err != nil {
-			t.Fatal(err)
-		}
-		if got := reads.Load(); got != 2 {
-			t.Fatalf("public reads after rejected discovery = %d, want 2", got)
-		}
-		reject()
-	})
-
 	t.Run("respond_acknowledgement_must_match_the_requested_input", func(t *testing.T) {
 		testResponseAcknowledgements(t, host.Handler(), discovery.Scope)
 	})

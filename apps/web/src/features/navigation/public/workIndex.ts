@@ -1,19 +1,8 @@
 import type { ComponentType } from "react";
 import { defineExtensionPoint } from "@/extensions/contracts";
-import { useExtensionPoint } from "@/extensions/selectors/extensions";
-interface WorkIndexItemSpec {
-  id: string;
-  order?: number;
-  component: ComponentType;
-}
-const WORK_INDEX_ITEM = defineExtensionPoint<WorkIndexItemSpec>({
-  id: "flame.workIndex.item",
-  keying: "single",
-});
-export function useWorkIndexItems(): WorkIndexItemSpec[] {
-  return useExtensionPoint(WORK_INDEX_ITEM);
-}
 import type { Contributor } from "@/extensions/definePlugin";
+import { useExtensionPoint } from "@/extensions/selectors/extensions";
+
 export {
   startNewSession,
   useWorkIndexActions,
@@ -35,6 +24,21 @@ export {
   sessionIsWaiting,
   sessionSignal,
 } from "@/features/navigation/domain/workIndex";
+
+interface WorkIndexItemSpec {
+  id: string;
+  order?: number;
+  component: ComponentType;
+}
+
+const WORK_INDEX_ITEM = defineExtensionPoint<WorkIndexItemSpec>({
+  id: "flame.workIndex.item",
+  keying: "single",
+});
+
+export function useWorkIndexItems(): WorkIndexItemSpec[] {
+  return useExtensionPoint(WORK_INDEX_ITEM);
+}
 
 export function contributeWorkIndexItem(ctx: Contributor, item: WorkIndexItemSpec): void {
   ctx.add(WORK_INDEX_ITEM, item);

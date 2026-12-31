@@ -60,6 +60,7 @@ import {
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { useT } from "@/lib/i18n/index";
 import { AgentJumpToBottom } from "@/ui/agent/index";
+import { readingGutter } from "@/ui/agent/shell.stylex";
 import { useTranscriptReveal } from "@/ui/agent/transcript-reader";
 import { iconGlyph } from "@/ui/icons/index";
 import { ContentVisibility, useContentVisible } from "@/ui/index";
@@ -95,8 +96,8 @@ const styles = stylex.create({
   },
   // In the Dock the transcript starts on the Dock's text edge, not the conversation's.
   dockGutter: {
-    "--reading-gutter": layout.edgeGutter,
-    "--reading-gutter-wide": layout.edgeGutter,
+    [readingGutter.narrow]: layout.edgeGutter,
+    [readingGutter.wide]: layout.edgeGutter,
   },
   // Keeping the layout box preserves WebKit's retained scroll position.
   inactiveReader: { visibility: "hidden" },

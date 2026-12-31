@@ -2,6 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import type { SelectSearch } from "../basic/select";
 import { SettingChoice, type SettingChoiceProps } from "./setting";
 import { corner, radius, space } from "../tokens.stylex";
+import { vocab } from "../vocabulary";
 
 const styles = stylex.create({
   swatch: {
@@ -12,8 +13,6 @@ const styles = stylex.create({
     flexShrink: 0,
     overflow: "hidden",
     borderRadius: radius.step2xs,
-    outline: "1px solid var(--color-media-edge)",
-    outlineOffset: "-1px",
   },
   pane: {
     position: "absolute",
@@ -57,7 +56,7 @@ function Preview({ colors }: Pick<ThemeOption<string>, "colors">) {
       style={{
         backgroundColor: "accent" in colors ? colors.background : undefined,
       }}
-      {...stylex.props(styles.swatch)}
+      {...stylex.props(vocab.mediaEdge, styles.swatch)}
     >
       {"accent" in colors ? (
         <>

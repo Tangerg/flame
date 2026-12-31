@@ -9,7 +9,11 @@ const styles = stylex.create({
     maskImage: "linear-gradient(to bottom, #000 calc(100% - 20px), transparent)",
   },
   sections: { display: "flex", flexDirection: "column" },
-  group: { display: "flex", flexDirection: "column", gap: "var(--density-navigation-group-gap)" },
+  group: {
+    display: "flex",
+    flexDirection: "column",
+    gap: "round(calc(2px * var(--density-scale)), 1px)",
+  },
   footer: {
     display: "flex",
     alignItems: "center",

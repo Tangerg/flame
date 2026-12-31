@@ -22,7 +22,7 @@ import {
   SkeletonList,
   vocab,
 } from "@flame/ui";
-import { color, layout, space, surface, type } from "@flame/ui/tokens.stylex";
+import { color, layout, space, type } from "@flame/ui/tokens.stylex";
 import { PluginBoundary } from "@/extensions/host/PluginBoundary";
 import { useExtensionPoint } from "@/extensions/selectors/extensions";
 import {
@@ -64,7 +64,7 @@ const styles = stylex.create({
   },
   reading: { position: "relative", display: "flex", flex: 1, minHeight: 0, minWidth: 0 },
   // A renderer can put the source anywhere in its page, and the source needs all of the room.
-  instead: { position: "absolute", inset: 0, display: "flex", backgroundColor: surface.canvas },
+  instead: { position: "absolute", inset: 0, display: "flex" },
   part: {
     display: "flex",
     alignItems: "center",
@@ -262,7 +262,7 @@ export function FilePreview({
               content: file.content,
               startLine: file.startLine,
               totalLines: file.endLine,
-              fallback: <div {...stylex.props(styles.instead)}>{source}</div>,
+              fallback: <div {...stylex.props(vocab.ground, styles.instead)}>{source}</div>,
             }}
           />
         ) : (

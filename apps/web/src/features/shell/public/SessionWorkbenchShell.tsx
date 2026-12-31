@@ -6,7 +6,7 @@ import { SessionDialogHost } from "@/features/navigation/public/SessionActionsMe
 import { isConcealed } from "@flame/ui";
 import { SidebarProvider } from "@/features/sidebar/public/SidebarPanel";
 import { useSidebarDrawer, useSidebarLayout } from "@/features/workspace/public/sidebarDrawer";
-import { AgentAppShell } from "@/ui/agent/index";
+import { AgentAppShell, shownSidebar, sidebarToggle } from "@/ui/agent/index";
 import { TranscriptReaderProvider } from "@/ui/agent/transcript-reader";
 
 type SessionWorkbenchShellProps = Omit<
@@ -28,9 +28,7 @@ export function SessionWorkbenchShell(props: SessionWorkbenchShellProps) {
 
   function returnToSession(origin: HTMLElement, id: string) {
     const doc = origin.ownerDocument;
-    if (drawer.collapsed) {
-      return doc.querySelector<HTMLButtonElement>(".agent-window-sidebar-control button") ?? false;
-    }
+    if (drawer.collapsed) return sidebarToggle(doc) ?? false;
     if (origin.isConnected && !isConcealed(origin)) return origin;
     const session = CSS.escape(id);
     const matches = doc.querySelectorAll<HTMLButtonElement>(
@@ -41,7 +39,7 @@ export function SessionWorkbenchShell(props: SessionWorkbenchShellProps) {
     return (
       visible.find((row) => row.hasAttribute("data-group-session") === grouped) ??
       visible[0] ??
-      doc.querySelector<HTMLElement>(".agent-drawer") ??
+      shownSidebar(doc) ??
       false
     );
   }

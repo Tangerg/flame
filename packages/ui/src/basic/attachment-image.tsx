@@ -2,6 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { ButtonPrimitive, type ButtonPrimitiveProps } from "./button-primitive";
 import type { ImageSource } from "../image-view";
 import { radius, space } from "../tokens.stylex";
+import { vocab } from "../vocabulary";
 
 const styles = stylex.create({
   frame: {
@@ -24,8 +25,6 @@ const styles = stylex.create({
     maxInlineSize: "100%",
     borderRadius: "inherit",
     objectFit: "contain",
-    outline: "1px solid var(--color-media-edge)",
-    outlineOffset: "-1px",
   },
   smallImage: { maxBlockSize: "calc(var(--spacing) * 36)" },
   tileImage: {
@@ -63,6 +62,7 @@ export function AttachmentImage({
         decoding="async"
         onError={onImageError}
         {...stylex.props(
+          vocab.mediaEdge,
           styles.image,
           size === "small" && styles.smallImage,
           size === "tile" && styles.tileImage,

@@ -61,11 +61,6 @@ const styles = stylex.create({
     height: HEADER_HEIGHT,
     paddingInline: layout.edgeGutter,
     color: color.foreground,
-    backgroundColor: surface.canvas,
-    backgroundImage: {
-      default: null,
-      ":is([data-paper-texture] *)": surface.texture,
-    },
     fontFamily: font.sans,
     lineHeight: leading.snug,
     userSelect: "none",
@@ -293,6 +288,7 @@ function ReviewFileHeader({
       data-slot="review-file"
       {...stylex.props(
         actionVisibility.host,
+        vocab.ground,
         styles.header,
         foldable && styles.foldable,
         type.uiMd,

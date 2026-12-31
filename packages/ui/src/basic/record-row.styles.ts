@@ -34,7 +34,7 @@ export const recordRow = stylex.create({
       ":hover": { default: null, "@media (hover: hover)": surface.hover },
     },
   },
-  current: { backgroundColor: surface.navCurrent },
+  current: { backgroundColor: surface.current },
   subject: { flex: "1 1 12rem", minWidth: 0 },
   // What belongs to a row with an icon starts in line with its title.
   underTitle: {

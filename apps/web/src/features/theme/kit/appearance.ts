@@ -7,7 +7,7 @@ export type UiDensity = (typeof UI_DENSITY_MODES)[number];
 
 export const DEFAULT_UI_DENSITY: UiDensity = "comfortable";
 
-/** Islands inset the reading surfaces from a darker window floor; classic joins them at a seam. */
+/** Islands leave the floor of the window between what is read; classic joins it at a seam. */
 export const APP_LAYOUTS = ["islands", "classic"] as const;
 
 export type AppLayout = (typeof APP_LAYOUTS)[number];

@@ -42,16 +42,14 @@ from that receipt would cancel reads already started by the observation.
 On a new connection, invalidate the old reads before releasing the new ones.
 The [connection](src/features/connection/adapters/runtimeConnection.ts) keeps
 one [stream socket](../../sdk/typescript/client/README.md) for the window and
-its components. Replacing the process or credential retires the client and
-socket together, even when the URL stays the same.
+its components, so the number of open views never holds up a request.
 
 Capture a client once per logical read, including every page. A feed reconnect
 can continue the same command against its original store. Selecting a target
-withdraws the previous scope until discovery verifies the new one. Each check
-uses a fresh client constrained by any saved store. A different store at the
-same host URL retires the old scope without rebinding existing readers. A late
-reply can settle its original request without publishing into the new view.
-Credential failures go to Connection for sign-in and Session recovery.
+withdraws the previous scope until discovery verifies the new one. A different
+store at the same URL also retires the old scope. A late reply can settle its
+original request without publishing into the new view. Credential failures go
+to Connection for sign-in and Session recovery.
 
 Native file actions require the Runtime bootstrapped by the desktop host.
 [Browser capabilities](src/platform/browserHost.ts) use downloads and browser

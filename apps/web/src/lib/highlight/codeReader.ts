@@ -1,8 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { useEffectEvent, useLayoutEffect, type RefObject } from "react";
-import { radius } from "@flame/ui/tokens.stylex";
-
-const ISLAND_CORNER = { default: null, ":is([data-layout='islands'] *)": radius.xl };
+import { radius, room } from "@flame/ui/tokens.stylex";
 
 export const readerStyles = stylex.create({
   frame: {
@@ -19,8 +17,8 @@ export const readerStyles = stylex.create({
         inset: 0,
         zIndex: 2,
         borderRadius: radius.xs,
-        borderEndStartRadius: ISLAND_CORNER,
-        borderEndEndRadius: ISLAND_CORNER,
+        borderEndStartRadius: `max(${radius.xs}, ${room.groundCorner})`,
+        borderEndEndRadius: `max(${radius.xs}, ${room.groundCorner})`,
         outline: "var(--focus-ring)",
         outlineOffset: "var(--focus-inset-offset)",
         pointerEvents: "none",
@@ -36,9 +34,9 @@ export const readerStyles = stylex.create({
     overflowY: "auto",
     overscrollBehavior: "contain",
     outline: "none",
-    // Clipped by the island alone, its corners flash black in Chromium.
-    borderEndStartRadius: ISLAND_CORNER,
-    borderEndEndRadius: ISLAND_CORNER,
+    // Clipped by the plane alone, its corners flash black in Chromium.
+    borderEndStartRadius: room.groundCorner,
+    borderEndEndRadius: room.groundCorner,
   },
 });
 

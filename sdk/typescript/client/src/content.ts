@@ -3,7 +3,6 @@ import { MutationLookupError, mutationSettlementIsUnknown, refusalRegistration }
 import type { DispatchPhase } from "./durableMutationJournal";
 import type { MutationJournal } from "./mutationJournal";
 import type { Transport, ContentUpload } from "./transport";
-import type { RpcClient } from "./client";
 import type { WireCallPath } from "./wireCallPath";
 import { contentDigest, verifyUpload } from "./request";
 import { OperationFailure, RpcProtocolError, RpcTransportError } from "./errors";
@@ -18,12 +17,10 @@ export function contentClient(
   content: Transport["content"],
   journal: MutationJournal,
   wire: WireCallPath,
-  requestScope: RpcClient["requestScope"],
+  scope: () => string | undefined,
 ) {
   return {
-    async read(source: Content, signal?: AbortSignal) {
-      return content.read({ ...source }, signal, await requestScope(signal));
-    },
+    read: (source: Content, signal?: AbortSignal) => content.read(source, signal, scope()),
     pending: () => journal.pendingUploads(),
     async stage(upload: ContentUpload, signal?: AbortSignal): Promise<ContentDecision> {
       signal?.throwIfAborted();

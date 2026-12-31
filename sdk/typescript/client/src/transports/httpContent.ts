@@ -50,7 +50,7 @@ export function createContentTransfer(
       if (!scope) throw new TypeError("Content requires a negotiated Runtime scope");
       return run({ scope, signal });
     };
-    const task = connection.scope ? start() : connection.publicBuild(signal).then(start);
+    const task = connection.scopeConfirmed ? start() : connection.checkRevision(signal).then(start);
     active.add(task);
     try {
       return await task;
@@ -65,7 +65,11 @@ export function createContentTransfer(
     own: Record<string, string>,
     body?: ContentBody,
   ) {
-    const headers = connection.headers(own);
+    const headers = connection.headers({
+      [HTTP_HEADERS.revision]: PROTOCOL_VERSION,
+      [HTTP_HEADERS.scope]: scope,
+      ...own,
+    });
     signal.throwIfAborted();
     body?.beforeDispatch?.();
     const response = await connection.fetch(baseUrl + path, {

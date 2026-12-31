@@ -2,7 +2,6 @@ import {
   createFlameClient,
   createHttpTransport,
   createStreamSocket,
-  RpcConnectionError,
   RpcStreamError,
 } from "@flame/runtime-client";
 import { HTTP_ENDPOINTS } from "@flame/runtime-client/wire";
@@ -28,21 +27,6 @@ describe("Go Runtime ↔ WebSocket ↔ TypeScript SDK: a window's streams", () =
     };
     await expect(open(fixture.baseUrl)).resolves.toBe("open");
     await expect(open("https://elsewhere.example")).resolves.toBe("closed");
-  });
-
-  it("keeps a late subscriber off a retired window socket", async () => {
-    const streams = createStreamSocket(fixture.baseUrl);
-    const panel = createFlameClient(
-      createHttpTransport({ baseUrl: fixture.baseUrl, localToken: fixture.localToken, streams }),
-      { capabilities: () => fixture.discovery },
-    );
-    try {
-      streams.close();
-      await expect(panel.runtime.watch(sessions)).rejects.toBeInstanceOf(RpcConnectionError);
-    } finally {
-      await panel.close();
-      streams.close();
-    }
   });
 
   it("carries more streams than a browser has connections and ends each on its own", async () => {

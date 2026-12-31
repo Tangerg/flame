@@ -8,18 +8,21 @@ with their draft intact. Browser and Wails use the same layout.
 | --- | --- |
 | Theme colors, readable ink and contrast | [Scale](src/features/theme/kit/scale.ts) and [palette](src/features/theme/kit/palette.ts) |
 | Type, spacing, density, shapes and motion | [Theme of Flame UI](../../packages/ui/src/theme.css) |
-| Window, Dock and reading measures | [Region geometry](src/styles/globals.css) |
+| Planes of the window, its bar and the reading margin | [Shell](src/ui/agent/shell.stylex.ts) |
 | Shared fields, actions, menus and documents | [Flame UI](../../packages/ui/README.md) |
 | Icon geometry and optical sizes | [Flame icons](../../packages/icons/README.md) |
 | Session, navigation and recovery state | [Client architecture](ARCHITECTURE.md) |
 
 ## Boundary roles
 
-**Islands** places the window toolbar and navigation on one canvas. Gaps
-separate the rounded reading surfaces below. Resize grips appear in those
-gaps on hover, focus or drag. **Classic** keeps the reading plane flush against
-the drawer and uses a seam for the Dock. The regions draw these edges. A
-feature drawing its own separator can double the seam.
+The window is a floor with the work lying on it. The floor carries navigation,
+and Settings and the workspace are laid out the same way. **Islands** rounds
+the planes of the work, leaves a strip of floor between them and stands their
+headers on it. Resize grips appear in those strips on hover, focus or drag.
+**Classic** lays the same planes edge to edge, headers included, with one
+hairline where two of them meet. [A plane](src/ui/agent/planes.ts) paints itself
+and draws its own edge. A feature that paints its page again, or separates it
+from its neighbour, doubles both.
 
 Within each region, group related material by spacing. Use a filled surface
 for independently readable records, a recessed fill for fields and an overlay

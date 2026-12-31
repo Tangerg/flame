@@ -134,10 +134,8 @@ function connect(url: string, closed: () => void): StreamSocket {
 export function createStreamSocket(baseUrl: string): StreamSocket {
   const url = requireRuntimeEndpoint(baseUrl).replace(/^http/u, "ws") + HTTP_ENDPOINTS.streams.path;
   let connection: StreamSocket | undefined;
-  let closed = false;
   return {
     open(request) {
-      if (closed) return Promise.reject(new Error("The Runtime stream socket is closed"));
       if (!connection) {
         const opened = connect(url, () => {
           if (connection === opened) connection = undefined;
@@ -146,9 +144,6 @@ export function createStreamSocket(baseUrl: string): StreamSocket {
       }
       return connection.open(request);
     },
-    close() {
-      closed = true;
-      connection?.close();
-    },
+    close: () => connection?.close(),
   };
 }

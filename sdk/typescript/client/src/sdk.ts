@@ -69,7 +69,7 @@ export function createFlameClient(
     },
     componentCommands: componentCommands(mutationStorage, scope, methods.commands),
     close,
-    content: contentClient(transport.content, mutationJournal, wire, rpc.requestScope),
+    content: contentClient(transport.content, mutationJournal, wire, scope),
     queryJSON: wire.queryJSON,
   };
 }

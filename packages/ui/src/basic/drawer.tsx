@@ -58,7 +58,6 @@ interface DrawerProps {
   onOpenChange(open: boolean): void;
   trigger: ReactElement | null;
   closeButton: ReactElement;
-  controlClassName?: string;
   children: ReactNode;
 }
 
@@ -68,7 +67,6 @@ export function Drawer({
   onOpenChange,
   trigger,
   closeButton,
-  controlClassName,
   children,
 }: DrawerProps) {
   const opener = useRef<HTMLButtonElement>(null);
@@ -86,11 +84,7 @@ export function Drawer({
         onOpenChange(next);
       }}
     >
-      {trigger && (
-        <div className={controlClassName}>
-          <BaseDrawer.Trigger ref={opener} render={trigger} />
-        </div>
-      )}
+      {trigger && <BaseDrawer.Trigger ref={opener} render={trigger} />}
       <BaseDrawer.Portal {...stylex.props(styles.layer)} keepMounted>
         <BaseDrawer.Backdrop
           {...stylex.props(styles.screen, styles.backdrop)}
@@ -111,9 +105,7 @@ export function Drawer({
                 : false;
             }}
           >
-            <div className={controlClassName}>
-              <BaseDrawer.Close ref={close} render={closeButton} />
-            </div>
+            <BaseDrawer.Close ref={close} render={closeButton} />
             <ContentVisibility visible={open} fallbackFocus={opener}>
               <OverlayContent>{children}</OverlayContent>
             </ContentVisibility>

@@ -17,6 +17,7 @@ import {
   useCodeWrap,
   useContentVisible,
 } from "@flame/ui";
+import { room, surface } from "@flame/ui/tokens.stylex";
 import { useCodeFontSize, useScheme } from "@/lib/appearance";
 import { renderCodeFind } from "./CodeFind";
 import { focusReader, readerStyles, useReaderArrival, useReaderRegion } from "./codeReader";
@@ -38,8 +39,8 @@ ${FIND_APPEARANCE}
   background-color: transparent;
 }
 [data-gutter] {
-  background-color: var(--color-canvas);
-  background-image: var(--surface-texture, none);
+  background-color: ${room.ground};
+  background-image: ${surface.texture};
 }
 [data-column-number] {
   padding-left: calc(2ch + var(--focus-inset-edge));

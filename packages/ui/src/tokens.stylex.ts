@@ -51,8 +51,7 @@ export const surface = stylex.defineVars({
   hover: "var(--wash-hover)",
   selected: "var(--wash-selected)",
   selectedHover: "var(--wash-selected-hover)",
-  navCurrent: "var(--wash-nav-current)",
-  navCurrentHover: "var(--wash-nav-current-hover)",
+  current: "var(--wash-current)",
   card: "var(--surface)",
   mediaScrim: "var(--color-media-scrim)",
   mediaField: "var(--color-media-preview)",
@@ -145,6 +144,8 @@ export const room = stylex.defineVars({
   table: "0px",
   // The plane that content stands on, for a part that covers what passes beneath it.
   ground: "var(--color-canvas)",
+  // How round the corners of that plane are, for a part that fills it.
+  groundCorner: "0px",
   // How high source may get before it scrolls, and the shade that sets it apart from its ground.
   source: "min(24rem, 60dvh)",
   sourceFill: "var(--surface-secondary)",

@@ -15,7 +15,6 @@ import {
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { FilePreview } from "./FilePreview";
 import { useT } from "@/lib/i18n/index";
-import { AgentWorkspaceView } from "@/ui/agent/index";
 import { iconGlyph } from "@/ui/icons/index";
 import { Icon } from "@/ui/index";
 
@@ -54,37 +53,35 @@ export function FileWorkspace() {
   const expanded = browser?.disclosure?.expanded;
   const browseLabel = t(expanded ? "file.browser.hide" : "file.browser.show");
   return (
-    <AgentWorkspaceView>
-      <FilePreview
-        key={workspace.status === "ready" ? workspace.workspaceId : workspace.status}
-        workspace={workspace}
-        viewer={viewer}
-        onOpen={locally(openLocalFile)}
-        onReveal={locally(revealLocalPath)}
-        navigation={
-          browse ? (
-            <Tooltip.Button
-              ref={browser.trigger}
-              aria-label={browseLabel}
-              aria-expanded={expanded}
-              aria-controls={browser.disclosure?.controls}
-              onClick={({ currentTarget }) => browser.activate(currentTarget)}
-              variant="ghost"
-              size="sm"
-              isIconOnly
-            >
-              <Icon name={expanded ? "sidebar-close" : "sidebar-open"} />
-            </Tooltip.Button>
-          ) : (
-            !inspecting && (
-              <BackButton
-                label={t("dock.tabs.close", { title: t("workspace.view.title.filePreview") })}
-                onClick={() => navigation.closeFile(viewId, folder?.id)}
-              />
-            )
+    <FilePreview
+      key={workspace.status === "ready" ? workspace.workspaceId : workspace.status}
+      workspace={workspace}
+      viewer={viewer}
+      onOpen={locally(openLocalFile)}
+      onReveal={locally(revealLocalPath)}
+      navigation={
+        browse ? (
+          <Tooltip.Button
+            ref={browser.trigger}
+            aria-label={browseLabel}
+            aria-expanded={expanded}
+            aria-controls={browser.disclosure?.controls}
+            onClick={({ currentTarget }) => browser.activate(currentTarget)}
+            variant="ghost"
+            size="sm"
+            isIconOnly
+          >
+            <Icon name={expanded ? "sidebar-close" : "sidebar-open"} />
+          </Tooltip.Button>
+        ) : (
+          !inspecting && (
+            <BackButton
+              label={t("dock.tabs.close", { title: t("workspace.view.title.filePreview") })}
+              onClick={() => navigation.closeFile(viewId, folder?.id)}
+            />
           )
-        }
-      />
-    </AgentWorkspaceView>
+        )
+      }
+    />
   );
 }

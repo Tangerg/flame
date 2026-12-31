@@ -100,6 +100,8 @@ function TooltipRoot({
     actionsRef,
     onOpenChange: (next, details) => {
       const { reason, trigger } = details;
+      // The key is meant for the surface the button stands on.
+      if (reason === "escape-key") details.allowPropagation();
       if (
         next &&
         ((reason === "trigger-focus" && !focusFollowsKeys()) ||
