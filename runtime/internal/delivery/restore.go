@@ -49,14 +49,11 @@ func (h *handler) PreviewRestore(ctx context.Context, in protocol.PreviewRestore
 
 func (h *handler) restoreSnapshot(ctx context.Context, in protocol.PreviewRestoreRequest) (sessions.Snapshot, error) {
 	var zero sessions.Snapshot
-	stored, err := readStagedContent(ctx, h.Store, in.Ref)
-	if errors.Is(err, ErrContentGone) {
-		return zero, protocol.ErrContentGone
-	}
+	stored, err := readStagedContent(ctx, h.Store, in.Ref, "")
 	if err != nil {
 		return zero, err
 	}
-	if stored.Purpose != string(protocol.ContentRestore) || stored.SHA256 != in.SHA256 || protocol.ContentDigest(stored.Data) != in.SHA256 {
+	if stored.Purpose != string(protocol.ContentRestore) || stored.SHA256 != in.SHA256 {
 		return zero, protocol.ErrArchiveInvalid
 	}
 	art, err := loadArchive(stored.Data)

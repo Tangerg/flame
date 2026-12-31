@@ -28,7 +28,7 @@ func TestForkUsesTheConfirmedSessionWorkspace(t *testing.T) {
 	selection := historyProposal(t, r.Endpoint(), parent.ID, "", protocol.HistoryFork)
 	selection.SourceVersion = parent.Version
 	request := protocol.Confirmation{Preview: reviewChange(t, r.Endpoint(), selection).Preview}
-	if hidden, err := r.Endpoint().ReadContent(t.Context(), request.Preview.ID); !errors.Is(err, delivery.ErrContentGone) || len(hidden.Data) != 0 || hidden.Ref != "" {
+	if hidden, err := r.Endpoint().ReadContent(t.Context(), request.Preview.ID); !errors.Is(err, protocol.ErrContentGone) || len(hidden.Data) != 0 || hidden.Ref != "" {
 		t.Fatalf("private preview lookup returned %d bytes, %v", len(hidden.Data), err)
 	}
 	moved := r.must(delivery.SessionsUpdate, protocol.UpdateSessionRequest{
@@ -237,5 +237,27 @@ func TestTaskForkUsesTheCheckoutContainingTheSessionDirectory(t *testing.T) {
 	current := r.must(delivery.SessionsGet, protocol.GetSessionRequest{SessionID: parent.ID}, "").(*protocol.SessionInfo)
 	if current.WorkspaceID != parent.WorkspaceID {
 		t.Fatalf("parent moved to %q", current.WorkspaceID)
+	}
+}
+
+func TestStoredReviewKeepsItsPrivateBytes(t *testing.T) {
+	cfg := testRuntimeConfig(t)
+	r := poMCPOpen(t, cfg)
+	parent := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{
+		SessionDestination: protocol.SessionDestination{Title: "Parent"},
+	}, fixtureCommandKey("private-preview-session")).(*protocol.SessionInfo)
+	request := protocol.Confirmation{Preview: reviewFork(t, r.Endpoint(), parent.ID, "", "", false).Preview}
+	r.close()
+	execRuntimeSQL(t, cfg.stores.DataDirectory, `UPDATE staged_content SET data=CAST(data || ' ' AS BLOB) WHERE purpose='private.history.fork'`)
+	reopenTestStores(t, &cfg)
+	r = poMCPOpen(t, cfg)
+	hidden, err := r.Endpoint().ReadContent(t.Context(), request.Preview.ID)
+	if !errors.Is(err, protocol.ErrContentGone) || len(hidden.Data) != 0 || hidden.Ref != "" {
+		t.Errorf("private review exposed as %v", err)
+	}
+	r.mustFail("history.fork", request, fixtureCommandKey("damaged-preview-fork"), protocol.ErrInternal)
+	page, err := r.api.query[*protocol.Page[protocol.SessionCard]](t.Context(), "sessions.list", protocol.ListSessionsRequest{})
+	if err != nil || len(page.Data) != 1 || page.Data[0].ID != parent.ID {
+		t.Fatalf("changed review produced a fork: %+v %v", page, err)
 	}
 }

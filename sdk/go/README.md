@@ -87,6 +87,10 @@ session. Refresh both on `protocol.TopicPolicy`.
 
 ## Preserve evidence across calls
 
+For a content upload, nil and zero-length data both represent an empty file.
+Read with the complete returned `protocol.Content`. Both local and remote
+reads report `protocol.ErrContentGone` for an unavailable reference.
+
 - Capture the original request and key before submitting a command. Explicit
   keys must carry at least 128 random bits in 22–128 ASCII letters, digits,
   underscores or hyphens. `crypto/rand.Text()` produces a suitable key.

@@ -304,7 +304,9 @@ blocked before admission has no accepted receipt.
 
 `POST /content` receives the bytes, `Idempotency-Key`, `Flame-Purpose`,
 `Flame-SHA256`, media type and length. The optional `Flame-Filename` is
-a percent-encoded file name. The upload and receipt share a commit.
+a percent-encoded file name. Runtime verifies the sender's digest before
+committing the upload and receipt together. An empty body has the same
+identity as a nil or zero-length slice in Go.
 The same key binds RPC and content commands. A contended upload can return
 HTTP 503 with `command_processing` and no claim about registration. Look up
 the original key. A conflicting intent and a retired key both return 409
@@ -313,7 +315,9 @@ identify the same resources in `receipt.refs`, even without a result body.
 `GET /content/{ref}` rechecks authority before cache validators or a
 single byte range. Go callers pass the complete `protocol.Content` to
 `ReadContent` so both bindings verify the bytes against the original reference.
-Staging expires independently of receipt retention.
+Runtime checks staged bytes against the stored digest before using them,
+including for attachments and private review data. Staging expires
+independently of receipt retention.
 Runtime checks the persisted deadlines at startup and wakes for the
 next expiry even when no further uploads arrive. Cleanup leaves command
 evidence and content retained by other owners intact.

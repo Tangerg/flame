@@ -117,10 +117,7 @@ func (h *handler) packageInput(ctx context.Context, in protocol.PackageSource) (
 	}
 	input := plugins.PackageInput{Source: plugin.PackageSource{CatalogID: in.CatalogID, EntryID: in.EntryID, Ref: in.Ref, SHA256: digest}}
 	if in.Kind == protocol.PackageUpload {
-		content, err := readStagedContent(ctx, h.Store, in.Ref)
-		if errors.Is(err, ErrContentGone) {
-			return input, protocol.ErrContentGone
-		}
+		content, err := readStagedContent(ctx, h.Store, in.Ref, "")
 		if err != nil {
 			return input, err
 		}

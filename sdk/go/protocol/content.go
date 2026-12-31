@@ -1,8 +1,6 @@
 package protocol
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"mime"
 	"strconv"
@@ -10,6 +8,8 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 // MaximumContentBytes bounds a complete binary response, including plugin
@@ -76,6 +76,5 @@ func (c Content) MatchesRepresentation(size int64, digest string) bool {
 }
 
 func ContentDigest(data []byte) string {
-	sum := sha256.Sum256(data)
-	return hex.EncodeToString(sum[:])
+	return framevalue.Hash(data).String()
 }

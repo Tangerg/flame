@@ -102,15 +102,15 @@ func (h *handler) readExchangeContent(ctx context.Context, ref string) (operatio
 	var empty operation.StagedContent
 	var source exchangeSource
 	if _, delegated := operation.ActorFrom(ctx); delegated || !h.openReference(ctx, exchangePrefix, ref, &source) || !componentHistory(ctx, source.SessionKey, "") {
-		return empty, ErrContentGone
+		return empty, protocol.ErrContentGone
 	}
 	id, err := identity.ParseSession(source.SessionID)
 	if err != nil {
-		return empty, ErrContentGone
+		return empty, protocol.ErrContentGone
 	}
 	call, found, err := h.Queries.ModelCall(ctx, id, source.HistoryID, source.CallID)
 	if errors.Is(err, session.ErrNotFound) || errors.Is(err, sessions.ErrHistoryChanged) || err == nil && !found {
-		return empty, ErrContentGone
+		return empty, protocol.ErrContentGone
 	}
 	if err != nil {
 		return empty, err
@@ -120,7 +120,7 @@ func (h *handler) readExchangeContent(ctx context.Context, ref string) (operatio
 		return empty, err
 	}
 	if protocol.ContentDigest(data) != source.Digest {
-		return empty, ErrContentGone
+		return empty, protocol.ErrContentGone
 	}
 	return operation.StagedContent{Ref: ref, Data: data, MediaType: exchangeMediaType, SHA256: source.Digest, Purpose: string(protocol.ContentResult)}, nil
 }

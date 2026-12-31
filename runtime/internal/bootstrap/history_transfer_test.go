@@ -52,7 +52,7 @@ func previewArchive(ctx context.Context, endpoint *delivery.Endpoint, archive pr
 	if err != nil {
 		return nil, err
 	}
-	staged, _, err := endpoint.StageContent(ctx, protocol.Upload{Purpose: "restore", MediaType: "application/json", Scope: endpoint.Scope(ctx), Key: rand.Text(), Data: data}, rand.Text(), protocol.ContentDigest(data))
+	staged, _, err := endpoint.StageContent(ctx, protocol.Upload{Purpose: "restore", MediaType: "application/json", Scope: endpoint.Scope(ctx), Key: rand.Text(), Data: data}, rand.Text(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -112,7 +112,7 @@ func TestTrajectoryBudgetIncludesAdmittedInputs(t *testing.T) {
 		Scope: endpoint.Scope(ctx), Key: fixtureCommandKey("original"), Purpose: protocol.ContentAttachment,
 		MediaType: "image/png", Data: make([]byte, encodedSize*3/4),
 	}
-	picture, _, err := endpoint.StageContent(ctx, image, image.Key, protocol.ContentDigest(image.Data))
+	picture, _, err := endpoint.StageContent(ctx, image, image.Key, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

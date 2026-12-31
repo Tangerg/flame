@@ -21,7 +21,7 @@ func TestRejectedArchiveExpiresWithoutAnotherUpload(t *testing.T) {
 	stage := func(key string, data string) protocol.Content {
 		t.Helper()
 		upload := protocol.Upload{Scope: r.Endpoint().Scope(ctx), Key: key, Purpose: protocol.ContentRestore, MediaType: "application/json", Data: []byte(data)}
-		result, created, err := r.Endpoint().StageContent(ctx, upload, key, protocol.ContentDigest(upload.Data))
+		result, created, err := r.Endpoint().StageContent(ctx, upload, key, nil)
 		if err != nil || !created || result.Value.ExpiresAt.IsZero() {
 			t.Fatalf("stage %s = %+v, %v", key, result.Value, err)
 		}
@@ -67,7 +67,7 @@ func TestRejectedArchiveExpiresWithoutAnotherUpload(t *testing.T) {
 		case <-time.After(20 * time.Millisecond):
 		}
 	}
-	if _, err := r.Endpoint().ReadContent(ctx, old.Ref); !errors.Is(err, delivery.ErrContentGone) {
+	if _, err := r.Endpoint().ReadContent(ctx, old.Ref); !errors.Is(err, protocol.ErrContentGone) {
 		t.Fatalf("expired content: %v", err)
 	}
 	if current, err := r.Endpoint().ReadContent(ctx, other.Ref); err != nil || string(current.Data) != "{}" {

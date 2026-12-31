@@ -19,13 +19,6 @@ import (
 const MaxRPCBodyBytes = 4 << 20
 const stageMethod Name = "content.stage"
 
-var (
-	ErrInvalidContent   = errors.New("invalid content metadata or size")
-	ErrDigestMismatch   = errors.New("content digest mismatch")
-	ErrContentGone      = errors.New("content unavailable")
-	ErrPurposeForbidden = errors.New("content purpose is not allowed")
-)
-
 var uploadBytes = map[protocol.ContentPurpose]int64{
 	protocol.ContentRestore:    protocol.MaximumArchiveBytes,
 	protocol.ContentPackage:    distribution.DefaultLimits().MaxArchiveBytes,
@@ -42,7 +35,9 @@ func uploadLimits() map[string]string {
 	return limits
 }
 
-func (e *Endpoint) StageContent(ctx context.Context, upload protocol.Upload, requestID, digest string) (protocol.ContentDecision, bool, error) {
+// A remote sender supplies a digest to verify across the transfer. An
+// in-process caller has only the original bytes.
+func (e *Endpoint) StageContent(ctx context.Context, upload protocol.Upload, requestID string, sentDigest *string) (protocol.ContentDecision, bool, error) {
 	var decision protocol.ContentDecision
 	ctx, release, err := e.admit(ctx)
 	if err != nil {
@@ -50,28 +45,34 @@ func (e *Endpoint) StageContent(ctx context.Context, upload protocol.Upload, req
 	}
 	defer release()
 	if operation.GrantFrom(ctx) != nil {
-		return decision, false, ErrPurposeForbidden
+		return decision, false, protocol.ErrPurposeForbidden
 	}
 	ctx, err = e.authorizeBrowser(ctx, stageMethod, nil)
 	if err != nil {
-		return decision, false, ErrPurposeForbidden
+		return decision, false, protocol.ErrPurposeForbidden
 	}
 	if upload.Scope != e.Scope(ctx) {
 		return decision, false, protocol.ErrScopeMismatch
 	}
 	limit := UploadLimit(upload.Purpose)
 	if limit == 0 {
-		return decision, false, ErrPurposeForbidden
+		return decision, false, protocol.ErrPurposeForbidden
 	}
-	if validateLookupKey(upload.Key) != nil || requestID == "" || int64(len(upload.Data)) > limit {
-		return decision, false, ErrInvalidContent
+	if requestID == "" {
+		return decision, false, protocol.ErrContentInvalid
+	}
+	if int64(len(upload.Data)) > limit {
+		return decision, false, protocol.ErrTooLarge
+	}
+	if err := validateLookupKey(upload.Key); err != nil {
+		return decision, false, err
 	}
 	value, err := upload.Intent()
 	if err != nil {
-		return decision, false, ErrInvalidContent
+		return decision, false, err
 	}
-	if value.SHA256 != digest {
-		return decision, false, ErrDigestMismatch
+	if sentDigest != nil && value.SHA256 != *sentDigest {
+		return decision, false, protocol.ErrDigestMismatch
 	}
 	encoded, err := json.Marshal(value, json.Deterministic(true))
 	if err != nil {
@@ -103,6 +104,8 @@ func (e *Endpoint) StageContent(ctx context.Context, upload protocol.Upload, req
 		})
 	})
 	switch {
+	case errors.Is(err, operation.ErrStagingFull):
+		return decision, false, protocol.ErrQuotaExceeded
 	case errors.Is(err, frame.ErrConflict):
 		return decision, false, e.commandFailure(ctx, key, toFailure(err))
 	case errors.Is(err, operation.ErrInProgress):
@@ -148,21 +151,17 @@ func (e *Endpoint) ReadContent(ctx context.Context, ref string) (operation.Stage
 	}
 	ctx, err = e.authorizeBrowser(ctx, name, nil)
 	if err != nil {
-		return operation.StagedContent{}, ErrContentGone
+		return operation.StagedContent{}, protocol.ErrContentGone
 	}
 	return e.target.readContent(ctx, ref)
 }
 
 func (h *handler) readContent(ctx context.Context, ref string) (operation.StagedContent, error) {
 	if b, ok := operation.ComponentFrom(ctx); ok && b.Effective.Scope == extension.ComponentScopeFile {
-		content, err := readStagedContent(ctx, h.Store, ref)
-		if err == nil && content.Purpose != string(protocol.ContentFile) {
-			return operation.StagedContent{}, ErrContentGone
-		}
-		return content, err
+		return readStagedContent(ctx, h.Store, ref, protocol.ContentFile)
 	}
 	if operation.GrantFrom(ctx) != nil {
-		return readStagedContent(ctx, h.Store, ref)
+		return readStagedContent(ctx, h.Store, ref, "")
 	}
 	if strings.HasPrefix(ref, assetPrefix) {
 		return h.readAssetContent(ctx, ref)
@@ -173,22 +172,43 @@ func (h *handler) readContent(ctx context.Context, ref string) (operation.Staged
 	if strings.HasPrefix(ref, itemContentPrefix) {
 		return h.readItemContent(ctx, ref)
 	}
-	return readStagedContent(ctx, h.Store, ref)
+	return readStagedContent(ctx, h.Store, ref, "")
 }
 
 // privatePurpose starts the purpose of stored content that no client may read by
 // its reference.
 const privatePurpose = "private."
 
-func readStagedContent(ctx context.Context, store operation.ContentStore, ref string) (operation.StagedContent, error) {
+func readStagedContent(ctx context.Context, store operation.ContentStore, ref string, only protocol.ContentPurpose) (operation.StagedContent, error) {
 	c, found, err := store.ReadContent(ctx, ref, time.Now())
 	if err != nil {
 		return operation.StagedContent{}, err
 	}
 	if !found || strings.HasPrefix(c.Purpose, privatePurpose) {
-		return operation.StagedContent{}, ErrContentGone
+		return operation.StagedContent{}, protocol.ErrContentGone
+	}
+	if only != "" && c.Purpose != string(only) {
+		return operation.StagedContent{}, protocol.ErrContentGone
+	}
+	if err := verifyStagedContent(c); err != nil {
+		return operation.StagedContent{}, err
 	}
 	return c, nil
+}
+
+// Check the bytes only after the caller has established access to the reference.
+func verifyStagedContent(c operation.StagedContent) error {
+	if protocol.ContentDigest(c.Data) != c.SHA256 {
+		return runtimeProduced("invalid content", errors.New("stored bytes differ from their digest"))
+	}
+	return nil
+}
+
+func decodePrivateJSON(c operation.StagedContent, target any) error {
+	if err := verifyStagedContent(c); err != nil {
+		return err
+	}
+	return decodeStoredJSON(c.Data, target)
 }
 
 func stagedFile(file protocol.Content, data []byte) operation.StagedContent {

@@ -155,7 +155,7 @@ func (h *handler) decodeRunInput(ctx context.Context, blocks []protocol.InputBlo
 		case protocol.InputImage, protocol.InputAttachment:
 			value, err := h.readContent(ctx, block.Ref)
 			if err != nil {
-				if errors.Is(err, ErrContentGone) {
+				if errors.Is(err, protocol.ErrContentGone) {
 					return nil, protocol.ErrInputInvalid
 				}
 				return nil, err

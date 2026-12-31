@@ -148,8 +148,8 @@ func discloseDraft(ctx context.Context, store operation.ContentStore, result *pr
 		result.Unavailable = protocol.DraftRemoved
 		return nil
 	}
-	if stored.Purpose != draftPurpose || !stored.ExpiresAt.Equal(draft.ExpiresAt) || stored.SHA256 != protocol.ContentDigest(stored.Data) {
+	if stored.Purpose != draftPurpose || !stored.ExpiresAt.Equal(draft.ExpiresAt) {
 		return operation.ErrOutcomeConflict
 	}
-	return decodeStoredJSON(stored.Data, &draft.Blocks)
+	return decodePrivateJSON(stored, &draft.Blocks)
 }

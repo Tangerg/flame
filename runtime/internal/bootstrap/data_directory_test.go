@@ -160,7 +160,7 @@ func TestDataDirectoryRejectsAReplacementWhileLeased(t *testing.T) {
 	if _, err := endpoint.ReadContent(ctx, "missing"); !errors.Is(err, protocol.ErrUnavailable) {
 		t.Fatalf("content admission after replacement: %v", err)
 	}
-	if _, _, err := endpoint.StageContent(ctx, protocol.Upload{}, "", ""); !errors.Is(err, protocol.ErrUnavailable) {
+	if _, _, err := endpoint.StageContent(ctx, protocol.Upload{}, "", nil); !errors.Is(err, protocol.ErrUnavailable) {
 		t.Fatalf("upload admission after replacement: %v", err)
 	}
 	if err := os.Remove(directory); err != nil {

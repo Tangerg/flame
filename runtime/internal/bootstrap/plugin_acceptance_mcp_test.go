@@ -250,7 +250,7 @@ func (r *poMCPRuntime) packageSource(path string) protocol.PackageSource {
 func (r *poMCPRuntime) uploadPackage(data []byte) protocol.PackageSource {
 	r.t.Helper()
 	endpoint := r.Endpoint()
-	staged, _, err := endpoint.StageContent(r.t.Context(), protocol.Upload{Scope: endpoint.Scope(r.t.Context()), Key: rand.Text(), Purpose: "package", MediaType: "application/zip", Data: data}, rand.Text(), protocol.ContentDigest(data))
+	staged, _, err := endpoint.StageContent(r.t.Context(), protocol.Upload{Scope: endpoint.Scope(r.t.Context()), Key: rand.Text(), Purpose: "package", MediaType: "application/zip", Data: data}, rand.Text(), nil)
 	if err != nil {
 		r.t.Fatal(err)
 	}

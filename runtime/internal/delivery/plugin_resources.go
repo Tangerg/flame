@@ -78,21 +78,21 @@ func (h *handler) readAssetContent(ctx context.Context, ref string) (operation.S
 	var claim assetSource
 	var empty operation.StagedContent
 	if !h.openReference(ctx, assetPrefix, ref, &claim) || claim.Proof != identity.DigestStrings(pluginbrowser.FromContext(ctx).Use).String() {
-		return empty, ErrContentGone
+		return empty, protocol.ErrContentGone
 	}
 	asset, err := h.componentAsset(ctx, claim.Asset)
 	if errors.Is(err, protocol.ErrBindingStale) || errors.Is(err, protocol.ErrReleaseUnavailable) || errors.Is(err, protocol.ErrAssetForbidden) {
-		return empty, ErrContentGone
+		return empty, protocol.ErrContentGone
 	}
 	if err != nil {
 		return empty, err
 	}
 	if asset.Digest.String() != claim.Digest {
-		return empty, ErrContentGone
+		return empty, protocol.ErrContentGone
 	}
 	data, err := h.Plugins.ReadAsset(ctx, asset)
 	if errors.Is(err, plugin.ErrStale) {
-		return empty, ErrContentGone
+		return empty, protocol.ErrContentGone
 	}
 	if err != nil {
 		return empty, err

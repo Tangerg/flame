@@ -92,7 +92,7 @@ func TestRunNamesTheContentThatItsModelDoesNotRead(t *testing.T) {
 	}}
 	r := poMCPOpen(t, cfg)
 	image := protocol.Upload{Scope: r.Endpoint().Scope(t.Context()), Key: fixtureCommandKey("picture"), Purpose: protocol.ContentAttachment, MediaType: "image/png", Data: []byte("a slide")}
-	picture, _, err := r.Endpoint().StageContent(t.Context(), image, image.Key, protocol.ContentDigest(image.Data))
+	picture, _, err := r.Endpoint().StageContent(t.Context(), image, image.Key, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,6 +109,43 @@ func TestRunNamesTheContentThatItsModelDoesNotRead(t *testing.T) {
 	if ended.Outcome == nil || ended.Outcome.Problem == nil || ended.Outcome.Problem.Code != protocol.ProblemModelUnavailable ||
 		ended.Outcome.Problem.Message != "model anthropic/claude-test is not usable: claude-test does not accept image input" {
 		t.Fatalf("Run with a picture = %+v, problem = %+v", ended, ended.Outcome.Problem)
+	}
+}
+
+func TestDamagedAttachmentCannotStartARun(t *testing.T) {
+	cfg := testRuntimeConfig(t)
+	ctx := t.Context()
+	r := poMCPOpen(t, cfg)
+	upload := protocol.Upload{
+		Scope: r.Endpoint().Scope(ctx), Key: fixtureCommandKey("archived-attachment"), Purpose: protocol.ContentAttachment,
+		MediaType: "text/plain", Name: "note.txt", Data: []byte("original"),
+	}
+	sent, _, err := r.Endpoint().StageContent(ctx, upload, upload.Key, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.close()
+	execRuntimeSQL(t, cfg.stores.DataDirectory, `UPDATE staged_content SET data=CAST('modified' AS BLOB) WHERE name='note.txt'`)
+	reopenTestStores(t, &cfg)
+	r = poMCPOpen(t, cfg)
+	if got, err := r.Endpoint().ReadContent(ctx, sent.Value.Ref); !errors.Is(err, protocol.ErrInternal) || len(got.Data) != 0 {
+		t.Errorf("read damaged attachment: %d bytes, %v", len(got.Data), err)
+	}
+	_, err = r.api.command[*protocol.Started](ctx, "runs.start", protocol.StartRunRequest{
+		Target: protocol.StartTarget{
+			Kind:    protocol.StartNew,
+			Opening: &protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Read an attachment"}},
+		},
+		Input: []protocol.InputBlock{
+			{Kind: protocol.InputText, Text: "Read the note."},
+			{Kind: protocol.InputAttachment, Ref: sent.Value.Ref, SHA256: sent.Value.SHA256},
+		},
+	})
+	if !errors.Is(err, protocol.ErrInternal) {
+		t.Errorf("start with damaged bytes: %v", err)
+	}
+	if page, err := r.api.query[*protocol.Page[protocol.SessionCard]](ctx, "sessions.list", protocol.ListSessionsRequest{}); err != nil || len(page.Data) != 0 {
+		t.Fatalf("damaged input created a session: %+v %v", page, err)
 	}
 }
 
@@ -147,19 +184,19 @@ func TestUploadedInputReachesTheModelAndSurvivesRestart(t *testing.T) {
 	}
 	actor := delegateActor("00000000-0000-0000-0000-000000000001")
 	delegated := operation.WithActor(ctx, actor)
-	if _, err := first.Endpoint().ReadContent(delegated, upload.Value.Ref); !errors.Is(err, delivery.ErrContentGone) {
+	if _, err := first.Endpoint().ReadContent(delegated, upload.Value.Ref); !errors.Is(err, protocol.ErrContentGone) {
 		t.Fatalf("another principal could resolve the uploaded input: %v", err)
 	}
 	independent := protocol.Upload{Scope: first.Endpoint().Scope(t.Context()), Key: upload.Receipt.Key, Purpose: "attachment", MediaType: "text/plain", Data: []byte("private")}
-	if _, _, err := first.Endpoint().StageContent(delegated, independent, "wrong-scope", protocol.ContentDigest(independent.Data)); !errors.Is(err, protocol.ErrScopeMismatch) {
+	if _, _, err := first.Endpoint().StageContent(delegated, independent, "wrong-scope", nil); !errors.Is(err, protocol.ErrScopeMismatch) {
 		t.Fatalf("accepted the owner's scope for a delegated upload: %v", err)
 	}
 	independent.Scope = first.Endpoint().Scope(delegated)
-	other, created, err := first.Endpoint().StageContent(delegated, independent, "delegated-upload", protocol.ContentDigest(independent.Data))
+	other, created, err := first.Endpoint().StageContent(delegated, independent, "delegated-upload", nil)
 	if err != nil || !created || other.Receipt.Scope != independent.Scope || other.Value.Ref == upload.Value.Ref {
 		t.Fatalf("delegated upload shared owner's idempotency key: %+v, %v", other, err)
 	}
-	if _, err := first.Endpoint().ReadContent(ctx, other.Value.Ref); !errors.Is(err, delivery.ErrContentGone) {
+	if _, err := first.Endpoint().ReadContent(ctx, other.Value.Ref); !errors.Is(err, protocol.ErrContentGone) {
 		t.Fatalf("owner could read delegated upload: %v", err)
 	}
 	input := []protocol.InputBlock{
@@ -225,7 +262,7 @@ func TestHistoryBoundariesKeepTheSelectedTurnsAndTheirAttachments(t *testing.T) 
 		t.Helper()
 		input := []protocol.InputBlock{{Kind: protocol.InputText, Text: "read " + name}}
 		upload := protocol.Upload{Scope: e.Scope(ctx), Key: fixtureCommandKey("input-" + name), Purpose: protocol.ContentAttachment, MediaType: "text/plain", Name: name + ".txt", Data: []byte(name)}
-		staged, _, err := e.StageContent(ctx, upload, upload.Key, protocol.ContentDigest(upload.Data))
+		staged, _, err := e.StageContent(ctx, upload, upload.Key, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
