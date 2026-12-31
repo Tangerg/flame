@@ -1,0 +1,26 @@
+[
+  {
+    "name": "flame.coding-plan/accounts.v1",
+    "kind": "query",
+    "target": "installation",
+    "description": "List local ChatGPT registrations and the current session reference.",
+    "input": "schema.json#/$defs/AccountsV1Input",
+    "output": "schema.json#/$defs/AccountsV1Output"
+  },
+  {
+    "name": "flame.coding-plan/authorize.v1",
+    "kind": "query",
+    "target": "installation",
+    "description": "Prepare a one-time browser sign-in for a new or saved ChatGPT account.",
+    "input": "schema.json#/$defs/AuthorizeV1Input",
+    "output": "schema.json#/$defs/AuthorizeV1Output"
+  },
+  {
+    "name": "flame.coding-plan/sign-out.v1",
+    "kind": "command",
+    "target": "installation",
+    "description": "End the selected session locally and report whether remote revocation was confirmed.",
+    "input": "schema.json#/$defs/SignOutV1Input",
+    "output": "schema.json#/$defs/SignOutV1Output"
+  }
+]

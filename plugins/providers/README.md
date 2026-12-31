@@ -24,7 +24,8 @@ connections remain live.
    resolved against the exact admitted provider release and endpoint for
    chat, embeddings, discovery and probes. Unlinking removes the reference
    without deleting the operator’s key.
-2. Open the `model-providers` settings entry to connect a provider and choose
+2. Enable [Model settings](../model-settings/README.md) and open its
+   `model-providers` entry to connect a provider and choose
    the utility and embedding models. A saved connection takes the place of the
    one in the launch configuration, which applies again once it is removed. See
    [Runtime configuration](../../runtime/config/config.example.yaml).

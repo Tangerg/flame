@@ -45,6 +45,7 @@ type ProviderProfile struct {
 	Source                Source                     `json:"source"`
 	Endpoint              ProviderEndpoint           `json:"endpoint"`
 	EndpointPolicy        *flamemodel.EndpointPolicy `json:"endpointPolicy,omitzero"`
+	InteractiveOnly       bool                       `json:"interactiveOnly,omitzero"`
 	CredentialRequired    bool                       `json:"credentialRequired"`
 	EmbeddingCapable      bool                       `json:"embeddingCapable"`
 	DefaultEmbeddingModel *string                    `json:"defaultEmbeddingModel,omitzero"`
@@ -95,6 +96,9 @@ const (
 	ProbeReachable          ProbeState = "reachable"
 	ProbeNotConfigured      ProbeState = "notConfigured"
 	ProbeInvalidCredentials ProbeState = "invalidCredentials"
+	ProbeUnsupported        ProbeState = "unsupported"
+	ProbeNotEntitled        ProbeState = "notEntitled"
+	ProbeQuotaExhausted     ProbeState = "quotaExhausted"
 	ProbeTimedOut           ProbeState = "timedOut"
 	ProbeFailed             ProbeState = "failed"
 )

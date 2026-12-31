@@ -10,6 +10,12 @@ func tellProviderProbe(to notices, provider string, outcome protocol.ProbeState)
 		to.tell(provider + " is reachable")
 	case protocol.ProbeNotConfigured:
 		to.warn(provider + " is not set up yet")
+	case protocol.ProbeUnsupported:
+		to.warn(provider + " has no connection test")
+	case protocol.ProbeNotEntitled:
+		to.warn("This subscription does not include " + provider)
+	case protocol.ProbeQuotaExhausted:
+		to.warn("The quota for " + provider + " is exhausted")
 	case protocol.ProbeInvalidCredentials:
 		to.warn(provider + " rejected the API key")
 	case protocol.ProbeTimedOut:

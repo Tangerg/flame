@@ -5,7 +5,7 @@ import (
 	"net/http"
 
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
-	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
+	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider/adapter"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/models/alibaba"
 	"github.com/Tangerg/scope/models/anthropic"
@@ -49,46 +49,44 @@ var (
 	azureMount     = flamemodel.EndpointPolicy{Example: azureGateway, RequiredSuffix: azureAPIPath}
 )
 
-var providers = mustProviderCatalog(
-	bundledProvider(providerAnthropic, anthropicMount, defaultAnthropicModel, buildAnthropic),
-	bundledProvider(providerOpenAI, apiMount, defaultOpenAIModel, once(openai.NewResponses)).
-		withEmbedding(defaultOpenAIEmbeddingModel, once(openai.NewEmbeddingModel)),
-	bundledProvider(providerGoogle, googleMount, google.ModelGemini36Flash, plain(google.NewChat)).
-		withEmbedding(google.ModelGeminiEmbedding2, plain(google.NewEmbeddingModel)),
-	bundledProvider(providerMoonshot, apiMount, moonshot.ModelK3, once(moonshot.NewChatCompletions)),
-	bundledProvider(providerDeepSeek, apiMount, deepseek.ModelFlash, once(deepseek.NewChatCompletions)),
-	bundledProvider(providerAlibaba, apiMount, alibaba.ModelQwen37Plus, once(alibaba.NewChatCompletions)).
-		withEmbedding(alibaba.ModelEmbeddingV4, once(alibaba.NewEmbeddingModel)),
-	bundledProvider(providerFireworks, apiMount, fireworks.ModelGLM53, once(fireworks.NewChatCompletions)),
-	bundledProvider(providerGroq, apiMount, groq.ModelGPTOSS20B, once(groq.NewChatCompletions)),
-	bundledProvider(providerHuggingface, apiMount, huggingface.ModelGPTOSS120B, once(huggingface.NewChatCompletions)),
-	bundledProvider(providerMinimax, apiMount, minimax.ModelM3, once(minimax.NewChatCompletions)),
-	bundledProvider(providerMistral, apiMount, mistral.ModelSmall, plain(mistral.NewChat)).
-		withEmbedding(mistral.ModelEmbed, plain(mistral.NewEmbeddingModel)),
-	bundledProvider(providerOpenRouter, apiMount, openrouter.ModelAuto, buildOpenRouter),
-	endpointProvider(providerPerplexity, apiMount, providerEndpoint, once(perplexity.NewResponses)),
-	bundledProvider(providerTogether, apiMount, together.ModelGLM53, once(together.NewChatCompletions)),
-	bundledProvider(providerXAI, apiMount, xai.ModelGrok45, once(xai.NewChatCompletions)),
-	bundledProvider(providerXiaomi, apiMount, xiaomi.ModelV26Pro, once(xiaomi.NewChatCompletions)),
-	bundledProvider(providerZhipu, apiMount, zhipu.ModelGLM54, once(zhipu.NewChatCompletions)).
-		withEmbedding(zhipu.ModelEmbedding3, once(zhipu.NewEmbeddingModel)),
+func providers(deployments azureDeployments) (adapter.Catalog, error) {
+	definitions := []adapter.Definition{
+		bundledProvider(providerAnthropic, anthropicMount, defaultAnthropicModel, buildAnthropic),
+		withEmbedding(bundledProvider(providerOpenAI, apiMount, defaultOpenAIModel, once(openai.NewResponses)), defaultOpenAIEmbeddingModel, once(openai.NewEmbeddingModel)),
+		withEmbedding(bundledProvider(providerGoogle, googleMount, google.ModelGemini36Flash, plain(google.NewChat)), google.ModelGeminiEmbedding2, plain(google.NewEmbeddingModel)),
+		bundledProvider(providerMoonshot, apiMount, moonshot.ModelK3, once(moonshot.NewChatCompletions)),
+		bundledProvider(providerDeepSeek, apiMount, deepseek.ModelFlash, once(deepseek.NewChatCompletions)),
+		withEmbedding(bundledProvider(providerAlibaba, apiMount, alibaba.ModelQwen37Plus, once(alibaba.NewChatCompletions)), alibaba.ModelEmbeddingV4, once(alibaba.NewEmbeddingModel)),
+		bundledProvider(providerFireworks, apiMount, fireworks.ModelGLM53, once(fireworks.NewChatCompletions)),
+		bundledProvider(providerGroq, apiMount, groq.ModelGPTOSS20B, once(groq.NewChatCompletions)),
+		bundledProvider(providerHuggingface, apiMount, huggingface.ModelGPTOSS120B, once(huggingface.NewChatCompletions)),
+		bundledProvider(providerMinimax, apiMount, minimax.ModelM3, once(minimax.NewChatCompletions)),
+		withEmbedding(bundledProvider(providerMistral, apiMount, mistral.ModelSmall, plain(mistral.NewChat)), mistral.ModelEmbed, plain(mistral.NewEmbeddingModel)),
+		bundledProvider(providerOpenRouter, apiMount, openrouter.ModelAuto, buildOpenRouter),
+		endpointProvider(providerPerplexity, apiMount, providerEndpoint, once(perplexity.NewResponses)),
+		bundledProvider(providerTogether, apiMount, together.ModelGLM53, once(together.NewChatCompletions)),
+		bundledProvider(providerXAI, apiMount, xai.ModelGrok45, once(xai.NewChatCompletions)),
+		bundledProvider(providerXiaomi, apiMount, xiaomi.ModelV26Pro, once(xiaomi.NewChatCompletions)),
+		withEmbedding(bundledProvider(providerZhipu, apiMount, zhipu.ModelGLM54, once(zhipu.NewChatCompletions)), zhipu.ModelEmbedding3, once(zhipu.NewEmbeddingModel)),
 
-	// Azure: the base URL is the complete per-resource /openai/v1 endpoint;
-	// the model id is a deployment name. Both are user-supplied.
-	endpointProvider(providerAzureOpenAI, azureMount, userEndpoint, buildAzureOpenAI).
-		withEmbedding("", buildAzureOpenAIEmbedding),
+		// Azure: the base URL is the complete per-resource /openai/v1 endpoint;
+		// the model id is a deployment name. Both are user-supplied.
+		withEmbedding(endpointProvider(providerAzureOpenAI, azureMount, userEndpoint, buildAzureOpenAI), "", buildAzureOpenAIEmbedding),
 
-	endpointProvider(providerOpenAICompatible, apiMount, userEndpoint, buildOpenAICompatible),
-	endpointProvider(providerAnthropicCompatible, anthropicMount, userEndpoint, buildAnthropicCompatible),
-)
-
-// target is whom a client calls, and the HTTP client it shares with all others.
-type target struct {
-	modelprovider.Connection
-	http *http.Client
+		endpointProvider(providerOpenAICompatible, apiMount, userEndpoint, buildOpenAICompatible),
+		endpointProvider(providerAnthropicCompatible, anthropicMount, userEndpoint, buildAnthropicCompatible),
+	}
+	for i, d := range definitions {
+		if d.Profile.ID == string(providerAzureOpenAI) {
+			definitions[i].Discover = func(_ context.Context, client adapter.Client) ([]string, error) {
+				return deployments.forEndpoint(client.BaseURL)
+			}
+		}
+	}
+	return adapter.NewCatalog(definitions...)
 }
 
-type build[Client any] func(context.Context, target) (Client, error)
+type build[Client any] func(context.Context, adapter.Client) (Client, error)
 
 // singleAttempt keeps a provider library from repeating a request, so that every
 // attempt reaches Flame's records and accounting.
@@ -102,8 +100,8 @@ func once[Client, Options any, Config ~struct {
 	HTTPClient     *http.Client
 	MaxRetries     *int
 }](construct func(context.Context, Config) (Client, error)) build[Client] {
-	return func(ctx context.Context, to target) (Client, error) {
-		return construct(ctx, Config{APIKey: to.APIKey, BaseURL: to.BaseURL, HTTPClient: to.http, MaxRetries: singleAttempt()})
+	return func(ctx context.Context, to adapter.Client) (Client, error) {
+		return construct(ctx, Config{APIKey: to.APIKey, BaseURL: to.BaseURL, HTTPClient: to.HTTPClient, MaxRetries: singleAttempt()})
 	}
 }
 
@@ -114,8 +112,8 @@ func plain[Client, Options any, Config ~struct {
 	BaseURL        string
 	HTTPClient     *http.Client
 }](construct func(context.Context, Config) (Client, error)) build[Client] {
-	return func(ctx context.Context, to target) (Client, error) {
-		return construct(ctx, Config{APIKey: to.APIKey, BaseURL: to.BaseURL, HTTPClient: to.http})
+	return func(ctx context.Context, to adapter.Client) (Client, error) {
+		return construct(ctx, Config{APIKey: to.APIKey, BaseURL: to.BaseURL, HTTPClient: to.HTTPClient})
 	}
 }
 
@@ -129,7 +127,7 @@ type anthropicCacheControl struct {
 
 const anthropicEphemeralCache = "ephemeral"
 
-func buildAnthropic(ctx context.Context, to target) (*anthropicprotocol.Messages, error) {
+func buildAnthropic(ctx context.Context, to adapter.Client) (*anthropicprotocol.Messages, error) {
 	var defaults chat.Options
 	if err := defaults.Extensions.Set(anthropicprotocol.RequestExtensionKey, anthropicRequestFields{
 		CacheControl: anthropicCacheControl{Type: anthropicEphemeralCache},
@@ -137,13 +135,13 @@ func buildAnthropic(ctx context.Context, to target) (*anthropicprotocol.Messages
 		return nil, err
 	}
 	return anthropic.NewMessages(ctx, anthropic.MessagesConfig{
-		APIKey: to.APIKey, DefaultOptions: defaults, BaseURL: to.BaseURL, HTTPClient: to.http, MaxRetries: singleAttempt(),
+		APIKey: to.APIKey, DefaultOptions: defaults, BaseURL: to.BaseURL, HTTPClient: to.HTTPClient, MaxRetries: singleAttempt(),
 	})
 }
 
-func buildAnthropicCompatible(ctx context.Context, to target) (*anthropicprotocol.Messages, error) {
+func buildAnthropicCompatible(ctx context.Context, to adapter.Client) (*anthropicprotocol.Messages, error) {
 	return anthropicprotocol.NewMessages(ctx, anthropicprotocol.MessagesConfig{
-		APIKey: to.APIKey, BaseURL: to.BaseURL, HTTPClient: to.http, MaxRetries: singleAttempt(),
+		APIKey: to.APIKey, BaseURL: to.BaseURL, HTTPClient: to.HTTPClient, MaxRetries: singleAttempt(),
 	}, anthropicprotocol.Dialect{
 		Provider:         string(providerAnthropicCompatible),
 		Revision:         anthropicprotocol.MessagesRevision20230601,
@@ -153,27 +151,27 @@ func buildAnthropicCompatible(ctx context.Context, to target) (*anthropicprotoco
 	})
 }
 
-func buildOpenRouter(ctx context.Context, to target) (*chat.StreamModel, error) {
+func buildOpenRouter(ctx context.Context, to adapter.Client) (*chat.StreamModel, error) {
 	return openrouter.NewChatCompletions(ctx, openrouter.ChatCompletionsConfig{
-		APIKey: to.APIKey, BaseURL: to.BaseURL, HTTPClient: to.http, MaxRetries: singleAttempt(),
+		APIKey: to.APIKey, BaseURL: to.BaseURL, HTTPClient: to.HTTPClient, MaxRetries: singleAttempt(),
 	})
 }
 
-func buildAzureOpenAI(ctx context.Context, to target) (*openaiprotocol.ChatCompletions, error) {
-	return azureopenai.NewChatCompletions(ctx, azureopenai.ChatCompletionsConfig{Config: to.azure(), MaxRetries: singleAttempt()})
+func buildAzureOpenAI(ctx context.Context, to adapter.Client) (*openaiprotocol.ChatCompletions, error) {
+	return azureopenai.NewChatCompletions(ctx, azureopenai.ChatCompletionsConfig{Config: azureConfig(to), MaxRetries: singleAttempt()})
 }
 
-func buildAzureOpenAIEmbedding(ctx context.Context, to target) (*openaiprotocol.EmbeddingModel, error) {
-	return azureopenai.NewEmbeddingModel(ctx, azureopenai.EmbeddingModelConfig{Config: to.azure(), MaxRetries: singleAttempt()})
+func buildAzureOpenAIEmbedding(ctx context.Context, to adapter.Client) (*openaiprotocol.EmbeddingModel, error) {
+	return azureopenai.NewEmbeddingModel(ctx, azureopenai.EmbeddingModelConfig{Config: azureConfig(to), MaxRetries: singleAttempt()})
 }
 
-func (t target) azure() azureopenai.Config {
-	return azureopenai.Config{APIKey: t.APIKey, BaseURL: t.BaseURL, HTTPClient: t.http}
+func azureConfig(t adapter.Client) azureopenai.Config {
+	return azureopenai.Config{APIKey: t.APIKey, BaseURL: t.BaseURL, HTTPClient: t.HTTPClient}
 }
 
-func buildOpenAICompatible(ctx context.Context, to target) (*openaiprotocol.ChatCompletions, error) {
+func buildOpenAICompatible(ctx context.Context, to adapter.Client) (*openaiprotocol.ChatCompletions, error) {
 	return openaiprotocol.NewChatCompletions(ctx, openaiprotocol.ChatModelConfig{
-		APIKey: to.APIKey, BaseURL: to.BaseURL, HTTPClient: to.http, MaxRetries: singleAttempt(),
+		APIKey: to.APIKey, BaseURL: to.BaseURL, HTTPClient: to.HTTPClient, MaxRetries: singleAttempt(),
 	}, openaiprotocol.DialectConfig{
 		Provider:           string(providerOpenAICompatible),
 		TokenLimitField:    openaiprotocol.TokenLimitMaxCompletionTokens,

@@ -43,6 +43,9 @@ const (
 	ProviderTestSucceeded          ProviderTestOutcome = "succeeded"
 	ProviderTestNotConfigured      ProviderTestOutcome = "not_configured"
 	ProviderTestFailed             ProviderTestOutcome = "failed"
+	ProviderTestUnsupported        ProviderTestOutcome = "unsupported"
+	ProviderTestNotEntitled        ProviderTestOutcome = "not_entitled"
+	ProviderTestQuotaExhausted     ProviderTestOutcome = "quota_exhausted"
 	ProviderTestInvalidCredentials ProviderTestOutcome = "invalid_credentials"
 	ProviderTestTimedOut           ProviderTestOutcome = "timeout"
 )
@@ -195,6 +198,12 @@ func (c *Coordinator) TestProvider(ctx context.Context, id, version, model strin
 		switch {
 		case errors.Is(probeErr, context.DeadlineExceeded):
 			return ProviderTestTimedOut, nil
+		case errors.Is(probeErr, modelprovider.VerificationUnsupported):
+			return ProviderTestUnsupported, nil
+		case errors.Is(probeErr, modelprovider.NotEntitled):
+			return ProviderTestNotEntitled, nil
+		case errors.Is(probeErr, modelprovider.QuotaExhausted):
+			return ProviderTestQuotaExhausted, nil
 		case errors.Is(probeErr, ErrProviderCredentialsRejected):
 			return ProviderTestInvalidCredentials, nil
 		}

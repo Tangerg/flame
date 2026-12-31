@@ -9,6 +9,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
+	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/sdk/go/builtin"
 	scoperun "github.com/Tangerg/scope/agent/run"
@@ -16,6 +17,7 @@ import (
 )
 
 type interactionCheckpointPayloadWire struct {
+	ChatOrigin      modelref.ChatOrigin            `json:"chatOrigin,omitzero"`
 	RestrictedTools *[]builtin.Name                `json:"restrictedTools,omitzero"`
 	Composition     interactionComposition         `json:"composition"`
 	ToolGroups      map[tool.Group]toolset.Capture `json:"toolGroups"`
@@ -26,6 +28,7 @@ type interactionCheckpointPayloadWire struct {
 }
 
 type interactionCheckpointState struct {
+	chatOrigin       modelref.ChatOrigin
 	restrictedTools  *tool.Restrictions
 	plugins          []plugin.Dependency
 	composition      interactionComposition
@@ -40,6 +43,7 @@ type interactionCheckpointState struct {
 
 func (i interactionCheckpointState) restoredStart(continuation runs.ExecutionContinuation) runs.RootExecutionStart {
 	return runs.RootExecutionStart{
+		ChatOrigin: i.chatOrigin,
 		ExecutionScope: runs.ExecutionScope{
 			SessionID: continuation.Session.ID(), Workspace: continuation.Session.Workspace(),
 			Project: continuation.Session.Project(), GoalIncarnationID: continuation.GoalIncarnationID,
@@ -100,6 +104,7 @@ func (w interactionCheckpointPayloadWire) restore() (interactionCheckpointState,
 		return interactionCheckpointState{}, err
 	}
 	state := interactionCheckpointState{
+		chatOrigin:  w.ChatOrigin,
 		composition: w.Composition, toolGroups: w.ToolGroups, handoff: handoff,
 		instructions: w.Instructions, options: w.Options.Clone(),
 		recoverableCalls: recoverableCalls,

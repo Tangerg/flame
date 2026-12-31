@@ -1,0 +1,15 @@
+export const de: Record<string, string> = {
+  "explain": "Interaktive Nachrichten werden auf das Nutzungslimit deines ChatGPT-Abos angerechnet.",
+  "usage": "Nutzung verwalten",
+  "connected": "ChatGPT-Abo aktiv. Wähle ein ChatGPT-Modell für deine Unterhaltung.",
+  "use": "ChatGPT-Abo nutzen",
+  "signOut": "Abmelden",
+  "local": "Öffne den Link auf dem Computer, auf dem Flame läuft, und kehre nach der Freigabe zurück.",
+  "continue": "Mit ChatGPT fortfahren",
+  "again": "Als {{label}} erneut anmelden",
+  "add": "Weiteres Konto hinzufügen",
+  "signIn": "Anmelden",
+  "revocation": "Lokal abgemeldet. Der Widerruf wurde nicht bestätigt. Trenne Flame in den ChatGPT-Einstellungen.",
+  "refresh": "Aktualisieren",
+  "declined": "Anmeldung abgelaufen oder abgelehnt. Versuche es erneut.",
+};

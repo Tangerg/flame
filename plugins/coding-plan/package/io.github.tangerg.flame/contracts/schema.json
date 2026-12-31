@@ -1,0 +1,3125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "CoordinatesFloat64": {
+      "items": {
+        "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+        "minimum": -179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+        "type": "number"
+      },
+      "minItems": 1,
+      "type": "array"
+    },
+    "CountV1Input": {
+      "additionalProperties": false,
+      "properties": {
+        "connection": {
+          "$ref": "#/$defs/CountV1InputConnection"
+        },
+        "request": {
+          "$ref": "#/$defs/CountV1InputRequest"
+        }
+      },
+      "required": [
+        "connection",
+        "request"
+      ],
+      "type": "object"
+    },
+    "CountV1InputBlock": {
+      "$ref": "#/$defs/CountV1InputWireBlock",
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "properties": {
+                "kind": {
+                  "const": "text"
+                },
+                "media": false
+              },
+              "required": [
+                "kind",
+                "text"
+              ]
+            },
+            {
+              "properties": {
+                "citations": false,
+                "kind": {
+                  "const": "media"
+                },
+                "text": false
+              },
+              "required": [
+                "kind",
+                "media"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "CountV1InputCitation": {
+      "additionalProperties": false,
+      "properties": {
+        "quote": {
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/CountV1InputCitationSource"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "source"
+      ],
+      "type": "object"
+    },
+    "CountV1InputCitationSource": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "properties": {
+                "kind": {
+                  "const": "uri"
+                },
+                "value": {
+                  "format": "resource-uri"
+                }
+              },
+              "required": [
+                "kind",
+                "value"
+              ]
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "reference"
+                }
+              },
+              "required": [
+                "kind",
+                "value"
+              ]
+            }
+          ]
+        }
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "uri",
+            "reference"
+          ],
+          "type": "string"
+        },
+        "value": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "value"
+      ],
+      "type": "object"
+    },
+    "CountV1InputConnection": {
+      "additionalProperties": false,
+      "properties": {
+        "apiKey": {
+          "type": "string"
+        },
+        "baseUrl": {
+          "type": "string"
+        },
+        "provider": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "provider"
+      ],
+      "type": "object"
+    },
+    "CountV1InputDefinition": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "effect": {
+          "enum": [
+            "",
+            "idempotent",
+            "safe"
+          ],
+          "type": "string"
+        },
+        "input_schema": {
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object"
+            }
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "output_schema": {
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object"
+            }
+          ]
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "input_schema"
+      ],
+      "type": "object"
+    },
+    "CountV1InputExtensions": {
+      "$ref": "#/$defs/CountV1InputMap"
+    },
+    "CountV1InputMap": {
+      "anyOf": [
+        {
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "CountV1InputMedia": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "metadata": {
+          "$ref": "#/$defs/CountV1InputMap"
+        },
+        "mime": {
+          "format": "media-type",
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/CountV1InputSource"
+        }
+      },
+      "required": [
+        "source"
+      ],
+      "type": "object"
+    },
+    "CountV1InputMessage": {
+      "additionalProperties": false,
+      "properties": {
+        "metadata": {
+          "$ref": "#/$defs/CountV1InputMap"
+        },
+        "parts": {
+          "items": {
+            "$ref": "#/$defs/CountV1InputPart"
+          },
+          "type": "array"
+        },
+        "role": {
+          "enum": [
+            "system",
+            "user",
+            "assistant",
+            "tool"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "role",
+        "parts"
+      ],
+      "type": "object"
+    },
+    "CountV1InputOptions": {
+      "$ref": "#/$defs/CountV1InputWireOptions",
+      "allOf": [
+        {
+          "properties": {
+            "frequency_penalty": {
+              "maximum": 2,
+              "minimum": -2
+            },
+            "presence_penalty": {
+              "maximum": 2,
+              "minimum": -2
+            },
+            "temperature": {
+              "maximum": 2,
+              "minimum": 0
+            },
+            "top_p": {
+              "maximum": 1,
+              "minimum": 0
+            }
+          }
+        }
+      ]
+    },
+    "CountV1InputOutput": {
+      "additionalProperties": false,
+      "properties": {
+        "content": {
+          "items": {
+            "$ref": "#/$defs/CountV1InputBlock"
+          },
+          "type": "array"
+        },
+        "details": true
+      },
+      "type": "object"
+    },
+    "CountV1InputOutputFormat": {
+      "$ref": "#/$defs/CountV1InputWireOutputFormat",
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "properties": {
+                "description": false,
+                "name": false,
+                "schema": false,
+                "type": {
+                  "const": "text"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            },
+            {
+              "properties": {
+                "description": false,
+                "name": false,
+                "schema": false,
+                "type": {
+                  "const": "json"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            },
+            {
+              "properties": {
+                "type": {
+                  "const": "json_schema"
+                }
+              },
+              "required": [
+                "type",
+                "name",
+                "schema"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "CountV1InputPart": {
+      "$ref": "#/$defs/CountV1InputWirePart",
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "properties": {
+                "kind": {
+                  "const": "text"
+                },
+                "media": false,
+                "reasoning_state": false,
+                "tool_call": false,
+                "tool_discovery": false,
+                "tool_result": false
+              },
+              "required": [
+                "kind",
+                "text"
+              ]
+            },
+            {
+              "properties": {
+                "citations": false,
+                "kind": {
+                  "const": "media"
+                },
+                "reasoning_state": false,
+                "text": false,
+                "tool_call": false,
+                "tool_discovery": false,
+                "tool_result": false
+              },
+              "required": [
+                "kind",
+                "media"
+              ]
+            },
+            {
+              "properties": {
+                "citations": false,
+                "kind": {
+                  "const": "reasoning"
+                },
+                "media": false,
+                "tool_call": false,
+                "tool_discovery": false,
+                "tool_result": false
+              },
+              "required": [
+                "kind",
+                "text"
+              ]
+            },
+            {
+              "properties": {
+                "citations": false,
+                "kind": {
+                  "const": "reasoning"
+                },
+                "media": false,
+                "tool_call": false,
+                "tool_discovery": false,
+                "tool_result": false
+              },
+              "required": [
+                "kind",
+                "reasoning_state"
+              ]
+            },
+            {
+              "properties": {
+                "citations": false,
+                "kind": {
+                  "const": "tool_call"
+                },
+                "media": false,
+                "reasoning_state": false,
+                "text": false,
+                "tool_discovery": false,
+                "tool_result": false
+              },
+              "required": [
+                "kind",
+                "tool_call"
+              ]
+            },
+            {
+              "properties": {
+                "citations": false,
+                "kind": {
+                  "const": "tool_result"
+                },
+                "media": false,
+                "reasoning_state": false,
+                "text": false,
+                "tool_call": false,
+                "tool_discovery": false
+              },
+              "required": [
+                "kind",
+                "tool_result"
+              ]
+            },
+            {
+              "properties": {
+                "citations": false,
+                "kind": {
+                  "const": "tool_discovery"
+                },
+                "media": false,
+                "reasoning_state": false,
+                "text": false,
+                "tool_call": false,
+                "tool_result": false
+              },
+              "required": [
+                "kind",
+                "tool_discovery"
+              ]
+            },
+            {
+              "properties": {
+                "citations": false,
+                "kind": {
+                  "const": "refusal"
+                },
+                "media": false,
+                "reasoning_state": false,
+                "tool_call": false,
+                "tool_discovery": false,
+                "tool_result": false
+              },
+              "required": [
+                "kind",
+                "text"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "CountV1InputRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "messages": {
+          "items": {
+            "$ref": "#/$defs/CountV1InputMessage"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "options": {
+          "$ref": "#/$defs/CountV1InputOptions"
+        },
+        "tool_choice": {
+          "$ref": "#/$defs/CountV1InputToolChoice"
+        },
+        "tool_discovery": {
+          "$ref": "#/$defs/CountV1InputToolDiscovery"
+        },
+        "tools": {
+          "items": {
+            "$ref": "#/$defs/CountV1InputDefinition"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "messages"
+      ],
+      "type": "object"
+    },
+    "CountV1InputSource": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "properties": {
+                "kind": {
+                  "const": "bytes"
+                },
+                "ref": false,
+                "uri": false
+              },
+              "required": [
+                "kind",
+                "bytes"
+              ]
+            },
+            {
+              "properties": {
+                "bytes": false,
+                "kind": {
+                  "const": "uri"
+                },
+                "ref": false,
+                "uri": {
+                  "format": "resource-uri"
+                }
+              },
+              "required": [
+                "kind",
+                "uri"
+              ]
+            },
+            {
+              "properties": {
+                "bytes": false,
+                "kind": {
+                  "const": "reference"
+                },
+                "uri": false
+              },
+              "required": [
+                "kind",
+                "ref"
+              ]
+            }
+          ]
+        }
+      ],
+      "properties": {
+        "bytes": {
+          "contentEncoding": "base64",
+          "format": "base64",
+          "minLength": 1,
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "bytes",
+            "uri",
+            "reference"
+          ],
+          "type": "string"
+        },
+        "ref": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "uri": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object"
+    },
+    "CountV1InputToolCall": {
+      "additionalProperties": false,
+      "properties": {
+        "arguments": {
+          "type": "string"
+        },
+        "id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "name": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "CountV1InputToolChoice": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "properties": {
+                "mode": {
+                  "const": "auto"
+                },
+                "name": false
+              },
+              "required": [
+                "mode"
+              ]
+            },
+            {
+              "properties": {
+                "mode": {
+                  "const": "none"
+                },
+                "name": false,
+                "parallelism": false
+              },
+              "required": [
+                "mode"
+              ]
+            },
+            {
+              "properties": {
+                "mode": {
+                  "const": "required"
+                },
+                "name": false
+              },
+              "required": [
+                "mode"
+              ]
+            },
+            {
+              "properties": {
+                "mode": {
+                  "const": "named"
+                }
+              },
+              "required": [
+                "mode",
+                "name"
+              ]
+            }
+          ]
+        }
+      ],
+      "properties": {
+        "mode": {
+          "enum": [
+            "auto",
+            "none",
+            "required",
+            "named"
+          ],
+          "type": "string"
+        },
+        "name": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "parallelism": {
+          "enum": [
+            "",
+            "allow",
+            "single"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "mode"
+      ],
+      "type": "object"
+    },
+    "CountV1InputToolDiscovery": {
+      "additionalProperties": false,
+      "properties": {
+        "deferred": {
+          "items": {
+            "$ref": "#/$defs/CountV1InputDefinition"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "groups": {
+          "items": {
+            "$ref": "#/$defs/CountV1InputToolGroup"
+          },
+          "type": "array"
+        },
+        "mode": {
+          "enum": [
+            "hosted",
+            "client"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "mode",
+        "deferred"
+      ],
+      "type": "object"
+    },
+    "CountV1InputToolDiscoveryItem": {
+      "additionalProperties": false,
+      "properties": {
+        "is_error": {
+          "type": "boolean"
+        },
+        "kind": {
+          "enum": [
+            "call",
+            "output"
+          ],
+          "type": "string"
+        },
+        "loaded": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "wire": true
+      },
+      "required": [
+        "provider",
+        "kind",
+        "wire"
+      ],
+      "type": "object"
+    },
+    "CountV1InputToolDiscoveryResult": {
+      "additionalProperties": false,
+      "properties": {
+        "loaded": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "CountV1InputToolGroup": {
+      "additionalProperties": false,
+      "properties": {
+        "aliases": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "description": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "tools": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "description",
+        "tools"
+      ],
+      "type": "object"
+    },
+    "CountV1InputToolResult": {
+      "additionalProperties": false,
+      "properties": {
+        "discovery": {
+          "$ref": "#/$defs/CountV1InputToolDiscoveryResult"
+        },
+        "id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "is_error": {
+          "type": "boolean"
+        },
+        "name": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "output": {
+          "$ref": "#/$defs/CountV1InputOutput"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "output"
+      ],
+      "type": "object"
+    },
+    "CountV1InputWireBlock": {
+      "additionalProperties": false,
+      "properties": {
+        "citations": {
+          "items": {
+            "$ref": "#/$defs/CountV1InputCitation"
+          },
+          "type": "array"
+        },
+        "kind": {
+          "enum": [
+            "text",
+            "media"
+          ],
+          "type": "string"
+        },
+        "media": {
+          "$ref": "#/$defs/CountV1InputMedia"
+        },
+        "metadata": {
+          "$ref": "#/$defs/CountV1InputMap"
+        },
+        "text": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object"
+    },
+    "CountV1InputWireOptions": {
+      "additionalProperties": false,
+      "properties": {
+        "extensions": {
+          "$ref": "#/$defs/CountV1InputExtensions"
+        },
+        "frequency_penalty": {
+          "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "minimum": -179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "type": "number"
+        },
+        "max_output_tokens": {
+          "maximum": 9223372036854775807,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "model": {
+          "type": "string"
+        },
+        "output_format": {
+          "$ref": "#/$defs/CountV1InputOutputFormat"
+        },
+        "presence_penalty": {
+          "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "minimum": -179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "type": "number"
+        },
+        "reasoning_effort": {
+          "type": "string"
+        },
+        "stop": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "temperature": {
+          "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "minimum": -179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "type": "number"
+        },
+        "top_k": {
+          "maximum": 9223372036854775807,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "top_p": {
+          "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "minimum": -179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
+    "CountV1InputWireOutputFormat": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "name": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "schema": {
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object"
+            }
+          ]
+        },
+        "type": {
+          "enum": [
+            "text",
+            "json",
+            "json_schema"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    "CountV1InputWirePart": {
+      "additionalProperties": false,
+      "properties": {
+        "citations": {
+          "items": {
+            "$ref": "#/$defs/CountV1InputCitation"
+          },
+          "type": "array"
+        },
+        "kind": {
+          "enum": [
+            "text",
+            "media",
+            "reasoning",
+            "tool_call",
+            "tool_result",
+            "tool_discovery",
+            "refusal"
+          ],
+          "type": "string"
+        },
+        "media": {
+          "$ref": "#/$defs/CountV1InputMedia"
+        },
+        "metadata": {
+          "$ref": "#/$defs/CountV1InputMap"
+        },
+        "reasoning_state": {
+          "contentEncoding": "base64",
+          "format": "base64",
+          "minLength": 1,
+          "type": "string"
+        },
+        "text": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "tool_call": {
+          "$ref": "#/$defs/CountV1InputToolCall"
+        },
+        "tool_discovery": {
+          "$ref": "#/$defs/CountV1InputToolDiscoveryItem"
+        },
+        "tool_result": {
+          "$ref": "#/$defs/CountV1InputToolResult"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object"
+    },
+    "CountV1Output": {
+      "additionalProperties": false,
+      "properties": {
+        "count": {
+          "maximum": 9223372036854775807,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "failure": {
+          "$ref": "#/$defs/CountV1OutputFailure"
+        }
+      },
+      "type": "object"
+    },
+    "CountV1OutputFailure": {
+      "additionalProperties": false,
+      "properties": {
+        "execution": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "internal",
+            "canceled",
+            "timeout",
+            "invalid_credentials",
+            "insufficient_balance",
+            "rate_limited",
+            "provider_rejected",
+            "provider_unavailable"
+          ],
+          "type": "string"
+        },
+        "retryAfterMillis": {
+          "maximum": 9223372036854775807,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "kind",
+        "execution"
+      ],
+      "type": "object"
+    },
+    "Digest": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "EmbedV1Input": {
+      "additionalProperties": false,
+      "properties": {
+        "connection": {
+          "$ref": "#/$defs/EmbedV1InputConnection"
+        },
+        "request": {
+          "$ref": "#/$defs/EmbedV1InputRequest"
+        }
+      },
+      "required": [
+        "connection",
+        "request"
+      ],
+      "type": "object"
+    },
+    "EmbedV1InputConnection": {
+      "additionalProperties": false,
+      "properties": {
+        "apiKey": {
+          "type": "string"
+        },
+        "baseUrl": {
+          "type": "string"
+        },
+        "provider": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "provider"
+      ],
+      "type": "object"
+    },
+    "EmbedV1InputExtensions": {
+      "$ref": "#/$defs/EmbedV1InputMap"
+    },
+    "EmbedV1InputMap": {
+      "anyOf": [
+        {
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "EmbedV1InputOptions": {
+      "additionalProperties": false,
+      "properties": {
+        "dimensions": {
+          "maximum": 9223372036854775807,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "extensions": {
+          "$ref": "#/$defs/EmbedV1InputExtensions"
+        },
+        "model": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "EmbedV1InputRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "options": {
+          "$ref": "#/$defs/EmbedV1InputOptions"
+        },
+        "texts": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "required": [
+        "texts"
+      ],
+      "type": "object"
+    },
+    "EmbedV1Output": {
+      "additionalProperties": false,
+      "properties": {
+        "failure": {
+          "$ref": "#/$defs/EmbedV1OutputFailure"
+        },
+        "response": {
+          "$ref": "#/$defs/Response"
+        },
+        "space": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "EmbedV1OutputFailure": {
+      "additionalProperties": false,
+      "properties": {
+        "execution": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "internal",
+            "canceled",
+            "timeout",
+            "invalid_credentials",
+            "insufficient_balance",
+            "rate_limited",
+            "provider_rejected",
+            "provider_unavailable"
+          ],
+          "type": "string"
+        },
+        "retryAfterMillis": {
+          "maximum": 9223372036854775807,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "kind",
+        "execution"
+      ],
+      "type": "object"
+    },
+    "EmbedV1OutputMap": {
+      "anyOf": [
+        {
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "EmbedV1OutputOutput": {
+      "additionalProperties": false,
+      "properties": {
+        "embedding": {
+          "$ref": "#/$defs/CoordinatesFloat64"
+        },
+        "metadata": {
+          "$ref": "#/$defs/EmbedV1OutputMap"
+        }
+      },
+      "required": [
+        "embedding"
+      ],
+      "type": "object"
+    },
+    "EmbedV1OutputResponseMetadata": {
+      "additionalProperties": false,
+      "properties": {
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "extra": {
+          "$ref": "#/$defs/EmbedV1OutputMap"
+        },
+        "model": {
+          "type": "string"
+        },
+        "usage": {
+          "$ref": "#/$defs/EmbedV1OutputUsage"
+        }
+      },
+      "required": [
+        "model"
+      ],
+      "type": "object"
+    },
+    "EmbedV1OutputUsage": {
+      "additionalProperties": false,
+      "properties": {
+        "input_tokens": {
+          "maximum": 9223372036854775807,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "input_tokens"
+      ],
+      "type": "object"
+    },
+    "EmbeddingProfile": {
+      "additionalProperties": false,
+      "properties": {
+        "defaultModel": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "EndpointPolicy": {
+      "additionalProperties": false,
+      "properties": {
+        "appendsPath": {
+          "type": "string"
+        },
+        "example": {
+          "type": "string"
+        },
+        "fixedUrl": {
+          "type": "string"
+        },
+        "requiredSuffix": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "example"
+      ],
+      "type": "object"
+    },
+    "Limits": {
+      "additionalProperties": false,
+      "properties": {
+        "context_window": {
+          "maximum": 9223372036854775807,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "max_input_tokens": {
+          "maximum": 9223372036854775807,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "max_output_tokens": {
+          "maximum": 9223372036854775807,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "Modalities": {
+      "additionalProperties": false,
+      "properties": {
+        "input": {
+          "items": {
+            "enum": [
+              "text",
+              "image",
+              "audio",
+              "video",
+              "pdf"
+            ],
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "output": {
+          "items": {
+            "enum": [
+              "text",
+              "image",
+              "audio",
+              "video",
+              "pdf"
+            ],
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "Model": {
+      "additionalProperties": false,
+      "properties": {
+        "deprecated": {
+          "type": "boolean"
+        },
+        "display_name": {
+          "type": "string"
+        },
+        "id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "knowledge_cutoff": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "last_updated": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "limits": {
+          "$ref": "#/$defs/Limits"
+        },
+        "modalities": {
+          "$ref": "#/$defs/Modalities"
+        },
+        "pricing": {
+          "$ref": "#/$defs/PricingSchedule"
+        },
+        "reasoning": {
+          "$ref": "#/$defs/Reasoning"
+        },
+        "release_date": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "structured_output": {
+          "type": "boolean"
+        },
+        "tool_call": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
+    "PartDelta": {
+      "$ref": "#/$defs/WirePartDelta",
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "properties": {
+                "citation": false,
+                "kind": {
+                  "const": "text"
+                },
+                "media": false,
+                "reasoning_state": false,
+                "tool_call": false,
+                "tool_discovery": false
+              },
+              "required": [
+                "kind",
+                "text"
+              ]
+            },
+            {
+              "properties": {
+                "citation": false,
+                "kind": {
+                  "const": "media"
+                },
+                "reasoning_state": false,
+                "text": false,
+                "tool_call": false,
+                "tool_discovery": false
+              },
+              "required": [
+                "kind",
+                "media"
+              ]
+            },
+            {
+              "properties": {
+                "citation": false,
+                "kind": {
+                  "const": "reasoning"
+                },
+                "media": false,
+                "tool_call": false,
+                "tool_discovery": false
+              },
+              "required": [
+                "kind",
+                "text"
+              ]
+            },
+            {
+              "properties": {
+                "citation": false,
+                "kind": {
+                  "const": "reasoning"
+                },
+                "media": false,
+                "tool_call": false,
+                "tool_discovery": false
+              },
+              "required": [
+                "kind",
+                "reasoning_state"
+              ]
+            },
+            {
+              "properties": {
+                "citation": false,
+                "kind": {
+                  "const": "tool_call"
+                },
+                "media": false,
+                "reasoning_state": false,
+                "text": false,
+                "tool_discovery": false
+              },
+              "required": [
+                "kind",
+                "tool_call"
+              ]
+            },
+            {
+              "properties": {
+                "citation": false,
+                "kind": {
+                  "const": "tool_discovery"
+                },
+                "media": false,
+                "reasoning_state": false,
+                "text": false,
+                "tool_call": false
+              },
+              "required": [
+                "kind",
+                "tool_discovery"
+              ]
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "citation"
+                },
+                "media": false,
+                "reasoning_state": false,
+                "text": false,
+                "tool_call": false,
+                "tool_discovery": false
+              },
+              "required": [
+                "kind",
+                "citation"
+              ]
+            },
+            {
+              "properties": {
+                "citation": false,
+                "kind": {
+                  "const": "refusal"
+                },
+                "media": false,
+                "reasoning_state": false,
+                "tool_call": false,
+                "tool_discovery": false
+              },
+              "required": [
+                "kind",
+                "text"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "Pricing": {
+      "additionalProperties": false,
+      "properties": {
+        "cache_read_per_1m": {
+          "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "minimum": 0,
+          "type": "number"
+        },
+        "cache_write_per_1m": {
+          "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "minimum": 0,
+          "type": "number"
+        },
+        "input_per_1m": {
+          "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "minimum": 0,
+          "type": "number"
+        },
+        "output_per_1m": {
+          "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "minimum": 0,
+          "type": "number"
+        },
+        "threshold": {
+          "maximum": 9223372036854775807,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "input_per_1m",
+        "output_per_1m"
+      ],
+      "type": "object"
+    },
+    "PricingSchedule": {
+      "items": {
+        "$ref": "#/$defs/Pricing"
+      },
+      "type": "array"
+    },
+    "Profile": {
+      "additionalProperties": false,
+      "properties": {
+        "authentication": {
+          "enum": [
+            "keyRequired",
+            "keyOptional"
+          ],
+          "type": "string"
+        },
+        "catalogOnly": {
+          "type": "boolean"
+        },
+        "defaultModel": {
+          "type": "string"
+        },
+        "embedding": {
+          "$ref": "#/$defs/EmbeddingProfile"
+        },
+        "endpoint": {
+          "$ref": "#/$defs/EndpointPolicy"
+        },
+        "endpointRequired": {
+          "type": "boolean"
+        },
+        "id": {
+          "type": "string"
+        },
+        "interactiveOnly": {
+          "type": "boolean"
+        },
+        "modelSource": {
+          "enum": [
+            "bundled",
+            "endpoint"
+          ],
+          "type": "string"
+        },
+        "models": {
+          "items": {
+            "$ref": "#/$defs/Model"
+          },
+          "type": "array"
+        },
+        "tokenCounting": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "authentication",
+        "endpointRequired",
+        "modelSource",
+        "tokenCounting",
+        "models"
+      ],
+      "type": "object"
+    },
+    "ProfilesV1Input": {
+      "additionalProperties": false,
+      "properties": {
+        "providers": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "providers"
+      ],
+      "type": "object"
+    },
+    "ProfilesV1Output": {
+      "items": {
+        "$ref": "#/$defs/Profile"
+      },
+      "type": "array"
+    },
+    "Reasoning": {
+      "additionalProperties": false,
+      "properties": {
+        "default_level": {
+          "type": "string"
+        },
+        "levels": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "supported": {
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "RemoteModelsV1Input": {
+      "additionalProperties": false,
+      "properties": {
+        "apiKey": {
+          "type": "string"
+        },
+        "baseUrl": {
+          "type": "string"
+        },
+        "provider": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "provider"
+      ],
+      "type": "object"
+    },
+    "RemoteModelsV1Output": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "Response": {
+      "additionalProperties": false,
+      "properties": {
+        "metadata": {
+          "$ref": "#/$defs/EmbedV1OutputResponseMetadata"
+        },
+        "outputs": {
+          "items": {
+            "$ref": "#/$defs/EmbedV1OutputOutput"
+          },
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "required": [
+        "outputs"
+      ],
+      "type": "object"
+    },
+    "StreamV1Chunk": {
+      "additionalProperties": false,
+      "properties": {
+        "finish_reason": {
+          "enum": [
+            "stop",
+            "length",
+            "tool_calls",
+            "content_filter",
+            "refusal",
+            "other"
+          ],
+          "type": "string"
+        },
+        "message_metadata": {
+          "$ref": "#/$defs/StreamV1ChunkMap"
+        },
+        "metadata": {
+          "$ref": "#/$defs/StreamV1ChunkResponseMetadata"
+        },
+        "parts": {
+          "items": {
+            "$ref": "#/$defs/PartDelta"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "StreamV1ChunkCitation": {
+      "additionalProperties": false,
+      "properties": {
+        "quote": {
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/StreamV1ChunkCitationSource"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "source"
+      ],
+      "type": "object"
+    },
+    "StreamV1ChunkCitationSource": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "properties": {
+                "kind": {
+                  "const": "uri"
+                },
+                "value": {
+                  "format": "resource-uri"
+                }
+              },
+              "required": [
+                "kind",
+                "value"
+              ]
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "reference"
+                }
+              },
+              "required": [
+                "kind",
+                "value"
+              ]
+            }
+          ]
+        }
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "uri",
+            "reference"
+          ],
+          "type": "string"
+        },
+        "value": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "value"
+      ],
+      "type": "object"
+    },
+    "StreamV1ChunkMap": {
+      "anyOf": [
+        {
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "StreamV1ChunkMedia": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "metadata": {
+          "$ref": "#/$defs/StreamV1ChunkMap"
+        },
+        "mime": {
+          "format": "media-type",
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/StreamV1ChunkSource"
+        }
+      },
+      "required": [
+        "source"
+      ],
+      "type": "object"
+    },
+    "StreamV1ChunkResponseMetadata": {
+      "additionalProperties": false,
+      "properties": {
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "extra": {
+          "$ref": "#/$defs/StreamV1ChunkMap"
+        },
+        "id": {
+          "type": "string"
+        },
+        "model": {
+          "type": "string"
+        },
+        "native_finish_reason": {
+          "type": "string"
+        },
+        "usage": {
+          "$ref": "#/$defs/StreamV1ChunkUsage"
+        }
+      },
+      "type": "object"
+    },
+    "StreamV1ChunkSource": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "properties": {
+                "kind": {
+                  "const": "bytes"
+                },
+                "ref": false,
+                "uri": false
+              },
+              "required": [
+                "kind",
+                "bytes"
+              ]
+            },
+            {
+              "properties": {
+                "bytes": false,
+                "kind": {
+                  "const": "uri"
+                },
+                "ref": false,
+                "uri": {
+                  "format": "resource-uri"
+                }
+              },
+              "required": [
+                "kind",
+                "uri"
+              ]
+            },
+            {
+              "properties": {
+                "bytes": false,
+                "kind": {
+                  "const": "reference"
+                },
+                "uri": false
+              },
+              "required": [
+                "kind",
+                "ref"
+              ]
+            }
+          ]
+        }
+      ],
+      "properties": {
+        "bytes": {
+          "contentEncoding": "base64",
+          "format": "base64",
+          "minLength": 1,
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "bytes",
+            "uri",
+            "reference"
+          ],
+          "type": "string"
+        },
+        "ref": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "uri": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object"
+    },
+    "StreamV1ChunkToolDiscoveryItem": {
+      "additionalProperties": false,
+      "properties": {
+        "is_error": {
+          "type": "boolean"
+        },
+        "kind": {
+          "enum": [
+            "call",
+            "output"
+          ],
+          "type": "string"
+        },
+        "loaded": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "wire": true
+      },
+      "required": [
+        "provider",
+        "kind",
+        "wire"
+      ],
+      "type": "object"
+    },
+    "StreamV1ChunkUsage": {
+      "additionalProperties": false,
+      "properties": {
+        "cache_read_input_tokens": {
+          "maximum": 9223372036854775807,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "cache_write_input_tokens": {
+          "maximum": 9223372036854775807,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "input_tokens": {
+          "maximum": 9223372036854775807,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "output_tokens": {
+          "maximum": 9223372036854775807,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "reasoning_tokens": {
+          "maximum": 9223372036854775807,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "StreamV1Input": {
+      "additionalProperties": false,
+      "properties": {
+        "connection": {
+          "$ref": "#/$defs/StreamV1InputConnection"
+        },
+        "request": {
+          "$ref": "#/$defs/StreamV1InputRequest"
+        }
+      },
+      "required": [
+        "connection",
+        "request"
+      ],
+      "type": "object"
+    },
+    "StreamV1InputBlock": {
+      "$ref": "#/$defs/StreamV1InputWireBlock",
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "properties": {
+                "kind": {
+                  "const": "text"
+                },
+                "media": false
+              },
+              "required": [
+                "kind",
+                "text"
+              ]
+            },
+            {
+              "properties": {
+                "citations": false,
+                "kind": {
+                  "const": "media"
+                },
+                "text": false
+              },
+              "required": [
+                "kind",
+                "media"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "StreamV1InputCitation": {
+      "additionalProperties": false,
+      "properties": {
+        "quote": {
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/StreamV1InputCitationSource"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "source"
+      ],
+      "type": "object"
+    },
+    "StreamV1InputCitationSource": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "properties": {
+                "kind": {
+                  "const": "uri"
+                },
+                "value": {
+                  "format": "resource-uri"
+                }
+              },
+              "required": [
+                "kind",
+                "value"
+              ]
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "reference"
+                }
+              },
+              "required": [
+                "kind",
+                "value"
+              ]
+            }
+          ]
+        }
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "uri",
+            "reference"
+          ],
+          "type": "string"
+        },
+        "value": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "value"
+      ],
+      "type": "object"
+    },
+    "StreamV1InputConnection": {
+      "additionalProperties": false,
+      "properties": {
+        "apiKey": {
+          "type": "string"
+        },
+        "baseUrl": {
+          "type": "string"
+        },
+        "provider": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "provider"
+      ],
+      "type": "object"
+    },
+    "StreamV1InputDefinition": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "effect": {
+          "enum": [
+            "",
+            "idempotent",
+            "safe"
+          ],
+          "type": "string"
+        },
+        "input_schema": {
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object"
+            }
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "output_schema": {
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object"
+            }
+          ]
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "input_schema"
+      ],
+      "type": "object"
+    },
+    "StreamV1InputExtensions": {
+      "$ref": "#/$defs/StreamV1InputMap"
+    },
+    "StreamV1InputMap": {
+      "anyOf": [
+        {
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "StreamV1InputMedia": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "metadata": {
+          "$ref": "#/$defs/StreamV1InputMap"
+        },
+        "mime": {
+          "format": "media-type",
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/StreamV1InputSource"
+        }
+      },
+      "required": [
+        "source"
+      ],
+      "type": "object"
+    },
+    "StreamV1InputMessage": {
+      "additionalProperties": false,
+      "properties": {
+        "metadata": {
+          "$ref": "#/$defs/StreamV1InputMap"
+        },
+        "parts": {
+          "items": {
+            "$ref": "#/$defs/StreamV1InputPart"
+          },
+          "type": "array"
+        },
+        "role": {
+          "enum": [
+            "system",
+            "user",
+            "assistant",
+            "tool"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "role",
+        "parts"
+      ],
+      "type": "object"
+    },
+    "StreamV1InputOptions": {
+      "$ref": "#/$defs/StreamV1InputWireOptions",
+      "allOf": [
+        {
+          "properties": {
+            "frequency_penalty": {
+              "maximum": 2,
+              "minimum": -2
+            },
+            "presence_penalty": {
+              "maximum": 2,
+              "minimum": -2
+            },
+            "temperature": {
+              "maximum": 2,
+              "minimum": 0
+            },
+            "top_p": {
+              "maximum": 1,
+              "minimum": 0
+            }
+          }
+        }
+      ]
+    },
+    "StreamV1InputOutput": {
+      "additionalProperties": false,
+      "properties": {
+        "content": {
+          "items": {
+            "$ref": "#/$defs/StreamV1InputBlock"
+          },
+          "type": "array"
+        },
+        "details": true
+      },
+      "type": "object"
+    },
+    "StreamV1InputOutputFormat": {
+      "$ref": "#/$defs/StreamV1InputWireOutputFormat",
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "properties": {
+                "description": false,
+                "name": false,
+                "schema": false,
+                "type": {
+                  "const": "text"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            },
+            {
+              "properties": {
+                "description": false,
+                "name": false,
+                "schema": false,
+                "type": {
+                  "const": "json"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            },
+            {
+              "properties": {
+                "type": {
+                  "const": "json_schema"
+                }
+              },
+              "required": [
+                "type",
+                "name",
+                "schema"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "StreamV1InputPart": {
+      "$ref": "#/$defs/StreamV1InputWirePart",
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "properties": {
+                "kind": {
+                  "const": "text"
+                },
+                "media": false,
+                "reasoning_state": false,
+                "tool_call": false,
+                "tool_discovery": false,
+                "tool_result": false
+              },
+              "required": [
+                "kind",
+                "text"
+              ]
+            },
+            {
+              "properties": {
+                "citations": false,
+                "kind": {
+                  "const": "media"
+                },
+                "reasoning_state": false,
+                "text": false,
+                "tool_call": false,
+                "tool_discovery": false,
+                "tool_result": false
+              },
+              "required": [
+                "kind",
+                "media"
+              ]
+            },
+            {
+              "properties": {
+                "citations": false,
+                "kind": {
+                  "const": "reasoning"
+                },
+                "media": false,
+                "tool_call": false,
+                "tool_discovery": false,
+                "tool_result": false
+              },
+              "required": [
+                "kind",
+                "text"
+              ]
+            },
+            {
+              "properties": {
+                "citations": false,
+                "kind": {
+                  "const": "reasoning"
+                },
+                "media": false,
+                "tool_call": false,
+                "tool_discovery": false,
+                "tool_result": false
+              },
+              "required": [
+                "kind",
+                "reasoning_state"
+              ]
+            },
+            {
+              "properties": {
+                "citations": false,
+                "kind": {
+                  "const": "tool_call"
+                },
+                "media": false,
+                "reasoning_state": false,
+                "text": false,
+                "tool_discovery": false,
+                "tool_result": false
+              },
+              "required": [
+                "kind",
+                "tool_call"
+              ]
+            },
+            {
+              "properties": {
+                "citations": false,
+                "kind": {
+                  "const": "tool_result"
+                },
+                "media": false,
+                "reasoning_state": false,
+                "text": false,
+                "tool_call": false,
+                "tool_discovery": false
+              },
+              "required": [
+                "kind",
+                "tool_result"
+              ]
+            },
+            {
+              "properties": {
+                "citations": false,
+                "kind": {
+                  "const": "tool_discovery"
+                },
+                "media": false,
+                "reasoning_state": false,
+                "text": false,
+                "tool_call": false,
+                "tool_result": false
+              },
+              "required": [
+                "kind",
+                "tool_discovery"
+              ]
+            },
+            {
+              "properties": {
+                "citations": false,
+                "kind": {
+                  "const": "refusal"
+                },
+                "media": false,
+                "reasoning_state": false,
+                "tool_call": false,
+                "tool_discovery": false,
+                "tool_result": false
+              },
+              "required": [
+                "kind",
+                "text"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "StreamV1InputRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "messages": {
+          "items": {
+            "$ref": "#/$defs/StreamV1InputMessage"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "options": {
+          "$ref": "#/$defs/StreamV1InputOptions"
+        },
+        "tool_choice": {
+          "$ref": "#/$defs/StreamV1InputToolChoice"
+        },
+        "tool_discovery": {
+          "$ref": "#/$defs/StreamV1InputToolDiscovery"
+        },
+        "tools": {
+          "items": {
+            "$ref": "#/$defs/StreamV1InputDefinition"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "messages"
+      ],
+      "type": "object"
+    },
+    "StreamV1InputSource": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "properties": {
+                "kind": {
+                  "const": "bytes"
+                },
+                "ref": false,
+                "uri": false
+              },
+              "required": [
+                "kind",
+                "bytes"
+              ]
+            },
+            {
+              "properties": {
+                "bytes": false,
+                "kind": {
+                  "const": "uri"
+                },
+                "ref": false,
+                "uri": {
+                  "format": "resource-uri"
+                }
+              },
+              "required": [
+                "kind",
+                "uri"
+              ]
+            },
+            {
+              "properties": {
+                "bytes": false,
+                "kind": {
+                  "const": "reference"
+                },
+                "uri": false
+              },
+              "required": [
+                "kind",
+                "ref"
+              ]
+            }
+          ]
+        }
+      ],
+      "properties": {
+        "bytes": {
+          "contentEncoding": "base64",
+          "format": "base64",
+          "minLength": 1,
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "bytes",
+            "uri",
+            "reference"
+          ],
+          "type": "string"
+        },
+        "ref": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "uri": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object"
+    },
+    "StreamV1InputToolCall": {
+      "additionalProperties": false,
+      "properties": {
+        "arguments": {
+          "type": "string"
+        },
+        "id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "name": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "StreamV1InputToolChoice": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "properties": {
+                "mode": {
+                  "const": "auto"
+                },
+                "name": false
+              },
+              "required": [
+                "mode"
+              ]
+            },
+            {
+              "properties": {
+                "mode": {
+                  "const": "none"
+                },
+                "name": false,
+                "parallelism": false
+              },
+              "required": [
+                "mode"
+              ]
+            },
+            {
+              "properties": {
+                "mode": {
+                  "const": "required"
+                },
+                "name": false
+              },
+              "required": [
+                "mode"
+              ]
+            },
+            {
+              "properties": {
+                "mode": {
+                  "const": "named"
+                }
+              },
+              "required": [
+                "mode",
+                "name"
+              ]
+            }
+          ]
+        }
+      ],
+      "properties": {
+        "mode": {
+          "enum": [
+            "auto",
+            "none",
+            "required",
+            "named"
+          ],
+          "type": "string"
+        },
+        "name": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "parallelism": {
+          "enum": [
+            "",
+            "allow",
+            "single"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "mode"
+      ],
+      "type": "object"
+    },
+    "StreamV1InputToolDiscovery": {
+      "additionalProperties": false,
+      "properties": {
+        "deferred": {
+          "items": {
+            "$ref": "#/$defs/StreamV1InputDefinition"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "groups": {
+          "items": {
+            "$ref": "#/$defs/StreamV1InputToolGroup"
+          },
+          "type": "array"
+        },
+        "mode": {
+          "enum": [
+            "hosted",
+            "client"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "mode",
+        "deferred"
+      ],
+      "type": "object"
+    },
+    "StreamV1InputToolDiscoveryItem": {
+      "additionalProperties": false,
+      "properties": {
+        "is_error": {
+          "type": "boolean"
+        },
+        "kind": {
+          "enum": [
+            "call",
+            "output"
+          ],
+          "type": "string"
+        },
+        "loaded": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "wire": true
+      },
+      "required": [
+        "provider",
+        "kind",
+        "wire"
+      ],
+      "type": "object"
+    },
+    "StreamV1InputToolDiscoveryResult": {
+      "additionalProperties": false,
+      "properties": {
+        "loaded": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "StreamV1InputToolGroup": {
+      "additionalProperties": false,
+      "properties": {
+        "aliases": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "description": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "tools": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "description",
+        "tools"
+      ],
+      "type": "object"
+    },
+    "StreamV1InputToolResult": {
+      "additionalProperties": false,
+      "properties": {
+        "discovery": {
+          "$ref": "#/$defs/StreamV1InputToolDiscoveryResult"
+        },
+        "id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "is_error": {
+          "type": "boolean"
+        },
+        "name": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "output": {
+          "$ref": "#/$defs/StreamV1InputOutput"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "output"
+      ],
+      "type": "object"
+    },
+    "StreamV1InputWireBlock": {
+      "additionalProperties": false,
+      "properties": {
+        "citations": {
+          "items": {
+            "$ref": "#/$defs/StreamV1InputCitation"
+          },
+          "type": "array"
+        },
+        "kind": {
+          "enum": [
+            "text",
+            "media"
+          ],
+          "type": "string"
+        },
+        "media": {
+          "$ref": "#/$defs/StreamV1InputMedia"
+        },
+        "metadata": {
+          "$ref": "#/$defs/StreamV1InputMap"
+        },
+        "text": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object"
+    },
+    "StreamV1InputWireOptions": {
+      "additionalProperties": false,
+      "properties": {
+        "extensions": {
+          "$ref": "#/$defs/StreamV1InputExtensions"
+        },
+        "frequency_penalty": {
+          "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "minimum": -179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "type": "number"
+        },
+        "max_output_tokens": {
+          "maximum": 9223372036854775807,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "model": {
+          "type": "string"
+        },
+        "output_format": {
+          "$ref": "#/$defs/StreamV1InputOutputFormat"
+        },
+        "presence_penalty": {
+          "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "minimum": -179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "type": "number"
+        },
+        "reasoning_effort": {
+          "type": "string"
+        },
+        "stop": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "temperature": {
+          "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "minimum": -179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "type": "number"
+        },
+        "top_k": {
+          "maximum": 9223372036854775807,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "top_p": {
+          "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "minimum": -179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
+    "StreamV1InputWireOutputFormat": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "name": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "schema": {
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object"
+            }
+          ]
+        },
+        "type": {
+          "enum": [
+            "text",
+            "json",
+            "json_schema"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    "StreamV1InputWirePart": {
+      "additionalProperties": false,
+      "properties": {
+        "citations": {
+          "items": {
+            "$ref": "#/$defs/StreamV1InputCitation"
+          },
+          "type": "array"
+        },
+        "kind": {
+          "enum": [
+            "text",
+            "media",
+            "reasoning",
+            "tool_call",
+            "tool_result",
+            "tool_discovery",
+            "refusal"
+          ],
+          "type": "string"
+        },
+        "media": {
+          "$ref": "#/$defs/StreamV1InputMedia"
+        },
+        "metadata": {
+          "$ref": "#/$defs/StreamV1InputMap"
+        },
+        "reasoning_state": {
+          "contentEncoding": "base64",
+          "format": "base64",
+          "minLength": 1,
+          "type": "string"
+        },
+        "text": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "tool_call": {
+          "$ref": "#/$defs/StreamV1InputToolCall"
+        },
+        "tool_discovery": {
+          "$ref": "#/$defs/StreamV1InputToolDiscoveryItem"
+        },
+        "tool_result": {
+          "$ref": "#/$defs/StreamV1InputToolResult"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object"
+    },
+    "StreamV1Output": {
+      "additionalProperties": false,
+      "properties": {
+        "failure": {
+          "$ref": "#/$defs/StreamV1OutputFailure"
+        },
+        "responseDigest": {
+          "$ref": "#/$defs/Digest"
+        }
+      },
+      "type": "object"
+    },
+    "StreamV1OutputFailure": {
+      "additionalProperties": false,
+      "properties": {
+        "execution": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "internal",
+            "canceled",
+            "timeout",
+            "invalid_credentials",
+            "insufficient_balance",
+            "rate_limited",
+            "provider_rejected",
+            "provider_unavailable"
+          ],
+          "type": "string"
+        },
+        "retryAfterMillis": {
+          "maximum": 9223372036854775807,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "kind",
+        "execution"
+      ],
+      "type": "object"
+    },
+    "ToolCallDelta": {
+      "additionalProperties": false,
+      "properties": {
+        "arguments": {
+          "type": "string"
+        },
+        "id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "name": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "VerifyV1Input": {
+      "additionalProperties": false,
+      "properties": {
+        "apiKey": {
+          "type": "string"
+        },
+        "baseUrl": {
+          "type": "string"
+        },
+        "provider": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "provider"
+      ],
+      "type": "object"
+    },
+    "VerifyV1Output": {
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object"
+    },
+    "WirePartDelta": {
+      "additionalProperties": false,
+      "properties": {
+        "citation": {
+          "$ref": "#/$defs/StreamV1ChunkCitation"
+        },
+        "index": {
+          "maximum": 9223372036854775807,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "kind": {
+          "enum": [
+            "text",
+            "media",
+            "reasoning",
+            "tool_call",
+            "tool_discovery",
+            "citation",
+            "refusal"
+          ],
+          "type": "string"
+        },
+        "media": {
+          "$ref": "#/$defs/StreamV1ChunkMedia"
+        },
+        "metadata": {
+          "$ref": "#/$defs/StreamV1ChunkMap"
+        },
+        "reasoning_state": {
+          "contentEncoding": "base64",
+          "format": "base64",
+          "minLength": 1,
+          "type": "string"
+        },
+        "text": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "tool_call": {
+          "$ref": "#/$defs/ToolCallDelta"
+        },
+        "tool_discovery": {
+          "$ref": "#/$defs/StreamV1ChunkToolDiscoveryItem"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object"
+    }
+  }
+}

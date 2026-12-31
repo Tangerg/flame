@@ -11,6 +11,7 @@ import (
 )
 
 type EndpointPolicy struct {
+	FixedURL       string `json:"fixedUrl,omitzero"`
 	Example        string `json:"example"`
 	AppendsPath    string `json:"appendsPath,omitzero"`
 	RequiredSuffix string `json:"requiredSuffix,omitzero"`
@@ -20,6 +21,13 @@ var ErrEndpointOverride = errors.New("model provider: invalid endpoint override"
 
 func (p EndpointPolicy) Validate() error {
 	if p == (EndpointPolicy{}) {
+		return nil
+	}
+	if p.FixedURL != "" {
+		endpoint, err := httpguard.ParseEndpoint(p.FixedURL)
+		if err != nil || endpoint.URL().Scheme != "https" || endpoint.HasQuery() || endpoint.HasFragment() || p.Example != "" || p.AppendsPath != "" || p.RequiredSuffix != "" {
+			return errors.New("model provider: fixed HTTPS endpoint cannot have override rules")
+		}
 		return nil
 	}
 	if p.Example == "" || p.AppendsPath != "" && p.RequiredSuffix != "" {
@@ -38,6 +46,9 @@ func (p EndpointPolicy) Validate() error {
 func (p EndpointPolicy) ValidateOverride(raw string) error {
 	if raw == "" {
 		return nil
+	}
+	if p.FixedURL != "" {
+		return ErrEndpointOverride
 	}
 	endpoint, err := httpguard.ParseEndpoint(raw)
 	if err != nil || endpoint.HasFragment() || endpoint.HasQuery() {

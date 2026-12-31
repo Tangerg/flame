@@ -8,7 +8,7 @@ import {
   symlink,
   writeFile,
 } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { devNull, tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { existsSync } from "node:fs";
 import { spawnSync } from "node:child_process";
@@ -146,6 +146,7 @@ try {
     "memory",
     "guardrails",
     "providers",
+    "coding-plan",
     "usagereports",
     "deliverables",
   ]) {
@@ -207,14 +208,9 @@ try {
         project,
         env,
       );
-      for (const command of ["test", "generate", "build"]) {
-        isolated(
-          command === "test" ? callbackPolicy : policy,
-          ["go", command, "./..."],
-          project,
-          env,
-        );
-      }
+      isolated(callbackPolicy, ["go", "test", "./..."], project, env);
+      isolated(policy, ["go", "generate", "./..."], project, env);
+      isolated(policy, ["go", "build", "-o", devNull, "./..."], project, env);
     }
     if (managed) {
       if (existsSync(join(project, "go.mod"))) {

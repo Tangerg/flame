@@ -99,6 +99,8 @@ func (m *modelConfigScreens) buildProviderPage() {
 
 func providerVerb(provider protocol.Provider) string {
 	switch {
+	case provider.ID == "chatgpt" && (!provider.Configured || provider.Enabled):
+		return "sign-in help"
 	case !provider.Configured:
 		return "connect"
 	case !provider.Enabled:
@@ -210,6 +212,8 @@ func (m *modelConfigScreens) openProvider(provider protocol.Provider) {
 		m.change(protocol.UpdateProviderRequest{Provider: provider.ID, Version: provider.Version, Enabled: new(true)},
 			wording{doing: "turning on " + provider.ID, do: "turn on " + provider.ID},
 			func() { m.proceed(needed, provider.ID+" is turned on") })
+	case provider.ID == "chatgpt":
+		m.tell("Manage ChatGPT sign-in in Settings → ChatGPT")
 	default:
 		m.openConnection(provider)
 	}
@@ -265,6 +269,9 @@ func (m *modelConfigScreens) proceed(needed bool, done string) {
 // removal says what goes with a saved connection. There is none to remove
 // otherwise.
 func removal(provider protocol.Provider) string {
+	if provider.ID == "chatgpt" && provider.Profile != nil {
+		return ""
+	}
 	switch provider.ConnectionSource {
 	case protocol.ProviderConnectionSaved:
 		if provider.Credential.Configured {
@@ -397,7 +404,11 @@ func (f *providerForm) request() (request protocol.UpdateProviderRequest, change
 func (m *modelConfigScreens) openConnection(provider protocol.Provider) {
 	f := &providerForm{id: provider.ID, needed: provider.ID == m.missing(), catalog: m.catalog}
 	var keyField, addressField *base.Field
-	f.key, keyField = lineField("API key", base.EditorConfig{Mask: "•", Placeholder: keyPlaceholder(provider), Clipboard: m.clipboard}, nil)
+	keyLabel := "API key"
+	if provider.ID == "opencode-go" {
+		keyLabel += " · disable Use balance to prevent extra charges"
+	}
+	f.key, keyField = lineField(keyLabel, base.EditorConfig{Mask: "•", Placeholder: keyPlaceholder(provider), Clipboard: m.clipboard}, nil)
 	address := ""
 	if provider.BaseURL != nil {
 		address = *provider.BaseURL
@@ -424,6 +435,12 @@ func (m *modelConfigScreens) openConnection(provider protocol.Provider) {
 	title, verb := "Connect "+provider.ID, "connect"
 	if provider.Configured {
 		title, verb = "Connection to "+provider.ID, "save"
+	}
+	if provider.Profile.InteractiveOnly {
+		title += " · interactive only"
+	}
+	if policy := provider.Profile.EndpointPolicy; policy != nil && policy.FixedURL != "" {
+		title += " · " + policy.FixedURL
 	}
 	submit := func() string {
 		if f.unproven {

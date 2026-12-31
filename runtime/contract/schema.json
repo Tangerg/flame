@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Flame Runtime Protocol wire types",
-  "protocolVersion": "flame.rpc.bc4fb97f07ea587d6f58b737e2fab80222f6192d31c778424656b80a534d6456",
+  "protocolVersion": "flame.rpc.1cb1b493e1ead07f9b0c42eb71c335120bc9a07c9914a2b2345ad26f9e7a0131",
   "$defs": {
     "AccessMode": {
       "type": "string",
@@ -3225,6 +3225,9 @@
           "type": "string"
         },
         "example": {
+          "type": "string"
+        },
+        "fixedUrl": {
           "type": "string"
         },
         "requiredSuffix": {
@@ -10936,6 +10939,9 @@
         "reachable",
         "notConfigured",
         "invalidCredentials",
+        "unsupported",
+        "notEntitled",
+        "quotaExhausted",
         "timedOut",
         "failed"
       ]
@@ -11105,6 +11111,9 @@
         },
         "endpointPolicy": {
           "$ref": "#/$defs/EndpointPolicy"
+        },
+        "interactiveOnly": {
+          "type": "boolean"
         },
         "source": {
           "$ref": "#/$defs/Source"

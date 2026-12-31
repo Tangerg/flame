@@ -9,7 +9,7 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "flame.rpc.bc4fb97f07ea587d6f58b737e2fab80222f6192d31c778424656b80a534d6456";
+export const PROTOCOL_VERSION = "flame.rpc.1cb1b493e1ead07f9b0c42eb71c335120bc9a07c9914a2b2345ad26f9e7a0131";
 
 // The maximum length of one opaque pagination cursor on the public wire.
 export const MAXIMUM_PAGINATION_CURSOR_CHARACTERS = 65536;
@@ -985,6 +985,7 @@ export interface EffectiveMode {
 export interface EndpointPolicy {
   appendsPath?: string;
   example: string;
+  fixedUrl?: string;
   requiredSuffix?: string;
 }
 
@@ -2309,7 +2310,7 @@ export interface Probe {
   state: ProbeState;
 }
 
-export type ProbeState = "reachable" | "notConfigured" | "invalidCredentials" | "timedOut" | "failed";
+export type ProbeState = "reachable" | "notConfigured" | "invalidCredentials" | "unsupported" | "notEntitled" | "quotaExhausted" | "timedOut" | "failed";
 
 export interface Project {
   archived: boolean;
@@ -2354,6 +2355,7 @@ export interface ProviderProfile {
   embeddingCapable: boolean;
   endpoint: ProviderEndpoint;
   endpointPolicy?: EndpointPolicy;
+  interactiveOnly?: boolean;
   source: Source;
 }
 
@@ -3653,7 +3655,7 @@ export const WIRE_ENUMS = {
   PointOrdering: ["canonicalKeys", "explicitList"],
   PreviewChannel: ["text", "output"],
   PreviewEndReason: ["settled", "discarded"],
-  ProbeState: ["reachable", "notConfigured", "invalidCredentials", "timedOut", "failed"],
+  ProbeState: ["reachable", "notConfigured", "invalidCredentials", "unsupported", "notEntitled", "quotaExhausted", "timedOut", "failed"],
   ProposalStatus: ["open", "approved", "rejected"],
   ProviderConnectionSource: ["saved", "managed", "launch"],
   ProviderEndpoint: ["fixed", "configurable", "required"],

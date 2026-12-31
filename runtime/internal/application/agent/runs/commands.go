@@ -15,6 +15,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/automation/goalref"
+	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
@@ -104,6 +105,13 @@ type StartCommand struct {
 	Acceptance        *CommandIdentity
 	restrictedTools   *tool.Restrictions
 	backgroundLimit   int64
+}
+
+func (c StartCommand) chatOrigin() modelref.ChatOrigin {
+	if c.Actor != nil || !c.GoalIncarnationID.IsZero() {
+		return modelref.Automated
+	}
+	return modelref.DirectConversation
 }
 
 func (c StartCommand) clone() StartCommand {

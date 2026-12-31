@@ -1455,6 +1455,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   EndpointPolicy: object({
     appendsPath: text(),
     example: text(),
+    fixedUrl: text(),
     requiredSuffix: text(),
   }, ["example"]),
   Executable: object({
@@ -3768,7 +3769,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   Probe: object({
     state: ref(() => CHECKS.ProbeState),
   }, ["state"]),
-  ProbeState: enumOf(["reachable", "notConfigured", "invalidCredentials", "timedOut", "failed"]),
+  ProbeState: enumOf(["reachable", "notConfigured", "invalidCredentials", "unsupported", "notEntitled", "quotaExhausted", "timedOut", "failed"]),
   Project: object({
     archived: flag(),
     createdAt: text(),
@@ -3806,6 +3807,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     embeddingCapable: flag(),
     endpoint: ref(() => CHECKS.ProviderEndpoint),
     endpointPolicy: ref(() => CHECKS.EndpointPolicy),
+    interactiveOnly: flag(),
     source: ref(() => CHECKS.Source),
   }, ["credentialRequired", "embeddingCapable", "endpoint", "source"]),
   Publication: allOf([

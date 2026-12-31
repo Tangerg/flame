@@ -1,6 +1,6 @@
 # `flame.model-provider.v1`
 
-Contract digest: `a81b83866b18813b74220b1558aef0c6f693b5342053c6b7abc29fd449f89408`
+Contract digest: `66be6d1db6c7a97f3a383aa4f3e44581101efa739e4e5f69a20977cb1938662e`
 
 | Method | Kind | Target | Description |
 | --- | --- | --- | --- |

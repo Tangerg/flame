@@ -1,0 +1,11 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "flame.coding-plan",
+  "version": "1.3.0",
+  "description": "Use ChatGPT sign-in and dedicated subscription keys for interactive coding with Kimi, MiniMax, Qwen, Ark and other model gateways.",
+  "extensions": {
+    "io.github.tangerg.flame": {
+      "declaration": "io.github.tangerg.flame/declaration.json"
+    }
+  }
+}

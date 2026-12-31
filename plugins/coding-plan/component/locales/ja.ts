@@ -1,0 +1,15 @@
+export const ja: Record<string, string> = {
+  "explain": "対話には ChatGPT プランが適用され、利用上限にカウントされます。",
+  "usage": "利用状況を管理",
+  "connected": "ChatGPT プランを使用中です。ChatGPT モデルを選んで会話を始めてください。",
+  "use": "ChatGPT プランを使う",
+  "signOut": "ログアウト",
+  "local": "Flame が動作する端末でリンクを開き、認証後にここに戻ってください。",
+  "continue": "ChatGPT で続ける",
+  "again": "{{label}} で再ログイン",
+  "add": "別のアカウントを追加",
+  "signIn": "ログイン",
+  "revocation": "端末からログアウトしました。失効を確認できないため、ChatGPT 設定で Flame を切断してください。",
+  "refresh": "更新",
+  "declined": "認証が期限切れか拒否されました。再試行してください。",
+};

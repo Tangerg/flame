@@ -8,12 +8,12 @@ import {
 } from "@flame/runtime-client";
 import type { WireMethodName } from "@flame/runtime-client/methods";
 import { HTTP_HEADERS } from "@flame/runtime-client/wire";
-import { ProviderEdit } from "../../../../../plugins/providers/component/edit";
+import { ProviderEdit } from "../../../../../plugins/model-settings/component/edit";
 import {
   previousTest,
   ProviderSettings,
   testOf,
-} from "../../../../../plugins/providers/component/settings";
+} from "../../../../../plugins/model-settings/component/settings";
 import {
   readRuntimeSessionSummaries,
   readRuntimeSessionSummary,
@@ -37,7 +37,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: providers", () => {
     { entered: PromiseWithResolvers<void>; gate: PromiseWithResolvers<void> } | undefined;
   let catalogFailure: ModelCatalogFault | undefined;
   const fixture = useRuntimeFixture({
-    packages: ["providers"],
+    packages: ["providers", "coding-plan", "model-settings"],
     modelCatalogFault: async () => {
       catalogReads++;
       if (holdProbe) {
@@ -53,6 +53,167 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: providers", () => {
       ...(await providerTarget(fixture.client, "anthropic")),
       credential: { op: "set", value: "catalog-test-key" },
     });
+  });
+
+  async function setPlanKey(provider: string, value?: string) {
+    const { client } = fixture;
+    await client.providers.update({
+      ...(await providerTarget(client, provider)),
+      enabled: value !== undefined,
+      credential: value === undefined ? { op: "clear" } : { op: "set", value },
+    });
+  }
+
+  it("keeps the Kimi subscription separate from Moonshot in the shared model picker", async ({
+    signal,
+  }) => {
+    const { client } = fixture;
+    const provider = "kimi-code-cn";
+    await setPlanKey(provider, "test-subscription-key");
+    try {
+      const data = await client.providers.list({}, signal).autoPagingToArray();
+      expect(data.find((item) => item.id === provider)).toMatchObject({
+        configured: true,
+        profile: {
+          interactiveOnly: true,
+          endpoint: "fixed",
+          endpointPolicy: { fixedUrl: "https://api.kimi.com/coding/v1" },
+        },
+      });
+      expect(data.find((item) => item.id === "moonshot")?.configured).toBe(false);
+      const { models } = await readModelCatalog(client, signal);
+      const plan = models.filter((entry) => entry.provider === provider);
+      expect(plan.map((entry) => entry.id).sort()).toEqual(["k3.1-pro", "k3.2-flash"]);
+      for (const entry of plan) {
+        expect(entry.reasoningLevels).toEqual(["low", "high", "max"]);
+        expect(entry.toolUse).toBe(true);
+      }
+    } finally {
+      await setPlanKey(provider);
+    }
+  });
+
+  it("keeps Token Plan credentials on the purchased platform and reports unavailable verification", async ({
+    signal,
+  }) => {
+    const { client } = fixture;
+    const provider = "qwen-token-plan-cn";
+    await setPlanKey(provider, "sk-sp-local-fixture");
+    try {
+      const data = await client.providers.list({}, signal).autoPagingToArray();
+      const configured = data.filter((entry) => entry.configured).map((entry) => entry.id);
+      expect(configured).toContain(provider);
+      for (const other of ["alibaba-token-plan-cn", "qwen-token-plan-global", "alibaba"]) {
+        expect(data.find((entry) => entry.id === other)?.configured).toBe(false);
+      }
+      await expect(
+        client.providers.test(await providerTarget(client, provider), signal),
+      ).resolves.toEqual({
+        state: "unsupported",
+      });
+      const { models } = await readModelCatalog(client, signal);
+      expect(models).toContainEqual(
+        expect.objectContaining({ provider, id: "qwen3.8-flash", toolUse: true }),
+      );
+    } finally {
+      await setPlanKey(provider);
+    }
+  });
+
+  it("keeps coding subscriptions separate from ordinary API keys and other regions in the model picker", async ({
+    signal,
+  }) => {
+    const { client } = fixture;
+    const plans = [
+      ["zhipu-coding-plan", "test-glm", "glm-5.4"],
+      ["minimax-m-plan-cn", "sk-cp-test", "MiniMax-M4"],
+      ["xiaomi-token-plan-sgp", "ttp-test", "mimo-v2.6-pro"],
+      ["stepfun-step-plan-global", "test-step", "step-5"],
+    ] as const;
+    try {
+      for (const [provider, value] of plans) {
+        await setPlanKey(provider, value);
+      }
+      const data = await client.providers.list({}, signal).autoPagingToArray();
+      for (const id of [
+        "zhipu",
+        "zai-coding-plan",
+        "minimax",
+        "minimax-m-plan-global",
+        "xiaomi",
+        "xiaomi-token-plan-cn",
+        "xiaomi-token-plan-ams",
+        "stepfun-step-plan-cn",
+      ]) {
+        expect(data.find((entry) => entry.id === id)?.configured).toBe(false);
+      }
+      const { models } = await readModelCatalog(client, signal);
+      for (const [provider, , id] of plans) {
+        const selected = models.find((model) => model.provider === provider && model.id === id);
+        expect(selected).toMatchObject({ default: false, toolUse: true });
+        expect(selected?.acceptsInput("image")).toBe(true);
+      }
+    } finally {
+      for (const [provider] of plans) {
+        await setPlanKey(provider);
+      }
+    }
+  });
+
+  it("keeps team, agent and legacy subscriptions isolated in the shared picker", async ({
+    signal,
+  }) => {
+    const { client } = fixture;
+    const plans = [
+      ["baidu-token-plan-team", "team-key", "glm-5.3", "baidu-token-plan-personal"],
+      ["jdcloud-token-plan-personal", "pk-test", "maas-token-latest", "jdcloud-token-plan-team"],
+      ["byteplus-agent-plan", "agent-key", "dola-seed-2.1-turbo", "byteplus-coding-plan"],
+      ["alibaba-coding-plan-global", "sk-sp-old", "qwen3.7-plus", "alibaba-token-plan-cn"],
+      ["tencent-token-plan-enterprise-cn", "seat-key", "auto", "tencent-token-plan-cn"],
+    ] as const;
+    try {
+      for (const [provider, value] of plans) {
+        await setPlanKey(provider, value);
+      }
+      const data = await client.providers.list({}, signal).autoPagingToArray();
+      const { models } = await readModelCatalog(client, signal);
+      for (const [provider, , id, other] of plans) {
+        expect(data.find((p) => p.id === provider)).toMatchObject({
+          configured: true,
+          profile: { interactiveOnly: true },
+        });
+        expect(data.find((p) => p.id === other)?.configured).toBe(false);
+        expect(models).toContainEqual(expect.objectContaining({ provider, id, toolUse: true }));
+      }
+    } finally {
+      for (const [provider] of plans) {
+        await setPlanKey(provider);
+      }
+    }
+  });
+
+  it("rejects ordinary keys on the ChatGPT plan without contacting OpenAI", async ({ signal }) => {
+    const { client } = fixture;
+    const provider = "chatgpt";
+    const data = await client.providers.list({}, signal).autoPagingToArray();
+    expect(data.find((p) => p.id === provider)).toMatchObject({
+      configured: false,
+      profile: {
+        interactiveOnly: true,
+        endpoint: "fixed",
+        endpointPolicy: { fixedUrl: "https://api.openai.com/v1" },
+      },
+    });
+    await setPlanKey(provider, "sk-ordinary");
+    try {
+      await expect(
+        client.providers.test(await providerTarget(client, provider), signal),
+      ).resolves.toEqual({
+        state: "invalidCredentials",
+      });
+    } finally {
+      await setPlanKey(provider);
+    }
   });
 
   it("keeps a retired key closed when its original probe arrives late", async () => {

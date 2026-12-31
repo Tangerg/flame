@@ -654,6 +654,9 @@ func (ProbeState) wireEnumValues() []string {
 		string(ProbeReachable),
 		string(ProbeNotConfigured),
 		string(ProbeInvalidCredentials),
+		string(ProbeUnsupported),
+		string(ProbeNotEntitled),
+		string(ProbeQuotaExhausted),
 		string(ProbeTimedOut),
 		string(ProbeFailed),
 	}

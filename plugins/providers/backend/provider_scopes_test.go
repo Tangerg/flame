@@ -6,18 +6,18 @@ import (
 	json "encoding/json/v2"
 	"flag"
 	"os"
-	"slices"
+
 	"testing"
 )
 
 var writeProviderScopes = flag.Bool("write-provider-scopes", false, "regenerate the packaged model adapter scope resource")
 
 func TestPublishedProviderScopes(t *testing.T) {
-	ids := make([]string, 0, len(providers.profiles))
-	for _, profile := range providers.profiles {
-		ids = append(ids, profile.metadata.ID)
+	catalog, err := providers(nil)
+	if err != nil {
+		t.Fatal(err)
 	}
-	slices.Sort(ids)
+	ids := catalog.IDs()
 	expected, err := json.Marshal(ids, jsontext.WithIndent("  "))
 	if err != nil {
 		t.Fatal(err)

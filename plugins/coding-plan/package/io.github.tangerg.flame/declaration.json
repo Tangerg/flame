@@ -1,0 +1,39 @@
+{
+  "protocol": "io.github.tangerg.flame/plugin/2",
+  "title": "Coding Plan",
+  "localizedDescriptions": {
+    "zh": "登录 ChatGPT 或使用 Kimi、MiniMax、千问、火山方舟等平台的订阅密钥进行交互式编程。",
+    "zh-TW": "登入 ChatGPT 或使用 Kimi、MiniMax、千問、火山方舟等平台的訂閱金鑰進行互動式程式設計。",
+    "ja": "ChatGPT にログインするか、Kimi、MiniMax、Qwen、Ark などのサブスクリプションキーを使って対話形式でコードを書けます。",
+    "ko": "ChatGPT에 로그인하거나 Kimi, MiniMax, Qwen, Ark 등의 구독 키로 대화형 코딩을 할 수 있습니다.",
+    "es": "Programa de forma interactiva con tu cuenta de ChatGPT o con claves de suscripción de Kimi, MiniMax, Qwen, Ark y otros servicios.",
+    "fr": "Programmez en mode interactif avec votre compte ChatGPT ou une clé d’abonnement à Kimi, MiniMax, Qwen, Ark ou un autre service.",
+    "de": "Nutze für interaktives Programmieren dein ChatGPT-Konto oder einen Abo-Schlüssel von Kimi, MiniMax, Qwen, Ark oder einem anderen Dienst."
+  },
+  "backend": {
+    "runtime": "native",
+    "entry": "bin/coding-plan"
+  },
+  "contributions": [
+    {
+      "id": "model-provider",
+      "modelProviders": "io.github.tangerg.flame/model-providers.generated.json",
+      "contract": "io.github.tangerg.flame/contracts/capability.generated.json"
+    },
+    {
+      "id": "account",
+      "contract": "io.github.tangerg.flame/account/capability.generated.json"
+    }
+  ],
+  "components": [
+    {
+      "id": "chatgpt",
+      "title": "ChatGPT",
+      "scope": "client",
+      "placement": "settingsPane",
+      "contribution": "account",
+      "entry": "io.github.tangerg.flame/components/component.js",
+      "export": "ChatGPT"
+    }
+  ]
+}

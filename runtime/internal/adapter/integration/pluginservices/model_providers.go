@@ -243,6 +243,10 @@ func connectionFailure(err error) error {
 	if !refused {
 		return err
 	}
+	switch reason := modelprovider.VerificationError(refusal.Code); reason {
+	case modelprovider.VerificationUnsupported, modelprovider.NotEntitled, modelprovider.QuotaExhausted:
+		return errors.Join(reason, err)
+	}
 	switch modelprovider.FailureKind(refusal.Code) {
 	case modelprovider.InvalidCredentials:
 		return errors.Join(models.ErrProviderCredentialsRejected, err)

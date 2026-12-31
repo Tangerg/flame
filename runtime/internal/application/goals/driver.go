@@ -17,6 +17,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/automation/goal"
 	"github.com/Tangerg/flame/runtime/internal/domain/automation/goalref"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
+	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/sdk/go/goalworkflow"
@@ -36,7 +37,7 @@ var (
 
 type AutonomousRuns interface {
 	WaitSessionStartable(ctx context.Context, sessionID identity.SessionID) error
-	AdmitSelection(ctx context.Context, selection flamemodel.Selection) error
+	AdmitSelection(ctx context.Context, selection flamemodel.Selection, origin modelref.ChatOrigin) error
 	Start(ctx context.Context, cmd runs.StartCommand) (runs.StartResult, error)
 }
 
@@ -153,7 +154,7 @@ func (d *Driver) Start(ctx context.Context, command StartCommand, complete opera
 		}
 	}
 	if command.Selection.Configured() {
-		if err := d.runs.AdmitSelection(ctx, command.Selection); err != nil {
+		if err := d.runs.AdmitSelection(ctx, command.Selection, modelref.Automated); err != nil {
 			return err
 		}
 	}

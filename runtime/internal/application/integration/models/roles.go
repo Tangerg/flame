@@ -40,7 +40,9 @@ func (c *Coordinator) SetRole(ctx context.Context, kind RoleKind, next modelref.
 	var admit func(context.Context, flamemodel.Selection) error
 	switch kind {
 	case Utility:
-		store, admit = c.utilityRole, c.AdmitSelection
+		store, admit = c.utilityRole, func(ctx context.Context, selection flamemodel.Selection) error {
+			return c.AdmitSelection(ctx, selection, modelref.Automated)
+		}
 	case Embedding:
 		store, admit = c.embeddingRole, c.admitEmbedding
 	default:

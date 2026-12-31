@@ -97,6 +97,9 @@ func wireModelProviderError(err error) error {
 var providerStates = wireVocabulary[models.ProviderTestOutcome, protocol.ProbeState]{
 	{models.ProviderTestSucceeded, protocol.ProbeReachable},
 	{models.ProviderTestNotConfigured, protocol.ProbeNotConfigured},
+	{models.ProviderTestUnsupported, protocol.ProbeUnsupported},
+	{models.ProviderTestNotEntitled, protocol.ProbeNotEntitled},
+	{models.ProviderTestQuotaExhausted, protocol.ProbeQuotaExhausted},
 	{models.ProviderTestInvalidCredentials, protocol.ProbeInvalidCredentials},
 	{models.ProviderTestTimedOut, protocol.ProbeTimedOut},
 	{models.ProviderTestFailed, protocol.ProbeFailed},

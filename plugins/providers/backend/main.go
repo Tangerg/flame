@@ -11,7 +11,11 @@ func declare(_ string) (backend.Unit, error) {
 	if err != nil {
 		return backend.Unit{}, err
 	}
-	return newUnit(gateway{http: newModelHTTPClient(), deployments: deployments})
+	catalog, err := providers(deployments)
+	if err != nil {
+		return backend.Unit{}, err
+	}
+	return catalog.Unit()
 }
 
 func main() { backend.Main(declare) }

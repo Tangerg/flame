@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/automation/goalref"
+	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/conversation"
@@ -45,7 +46,7 @@ type WorkingContextComposer interface {
 }
 
 type modelAdmitter interface {
-	AdmitSelection(ctx context.Context, selection flamemodel.Selection) error
+	AdmitSelection(ctx context.Context, selection flamemodel.Selection, origin modelref.ChatOrigin) error
 }
 
 type WorkingContextInput struct {
@@ -185,6 +186,7 @@ type ItemProjection interface {
 }
 
 type RootExecutionStart struct {
+	ChatOrigin modelref.ChatOrigin
 	ExecutionScope
 	RunID                    identity.RunID
 	RestrictedTools          *tool.Restrictions

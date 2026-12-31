@@ -51,7 +51,7 @@ func NewChat(config ChatConfig) (Chat, error) {
 	if config.Provider.ID != config.Selection.Provider() {
 		return Chat{}, fmt.Errorf("model: %s cannot use the profile of %q", config.Selection, config.Provider.ID)
 	}
-	if err := models.AdmitEffort(config.Selection, config.Provider.Profile); err != nil {
+	if err := models.AdmitChat(config.Selection, config.Provider.Profile); err != nil {
 		return Chat{}, SelectionFailure(config.Selection, err)
 	}
 	facts, _ := config.Provider.Model(config.Selection.Model())

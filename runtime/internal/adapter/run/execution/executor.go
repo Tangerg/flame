@@ -12,6 +12,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/taskgroup"
 	"github.com/Tangerg/flame/runtime/internal/dependency"
+	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/sdk/go/identity"
@@ -32,7 +33,7 @@ const (
 )
 
 type InteractionChatResolver interface {
-	ResolveChat(context.Context, flamemodel.Use, flamemodel.Selection) (modeladapter.Chat, error)
+	ResolveChat(context.Context, flamemodel.Use, flamemodel.Selection, modelref.ChatOrigin) (modeladapter.Chat, error)
 	// Pending names the plugin that a call to the model would have to wait for.
 	Pending(context.Context, flamemodel.Selection) error
 }

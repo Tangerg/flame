@@ -28,7 +28,12 @@ import (
 
 func activateModelProviders(r *poMCPRuntime) *installedFixture {
 	r.t.Helper()
-	installed := r.installAndInspect(filepath.Join(firstPartyPackages, "providers"), fixtureCommandKey("provider-install"))
+	return activateProviderPackage(r, filepath.Join(firstPartyPackages, "providers"))
+}
+
+func activateProviderPackage(r *poMCPRuntime, source string) *installedFixture {
+	r.t.Helper()
+	installed := r.installAndInspect(source, fixtureCommandKey("provider-install"))
 	r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, true), fixtureCommandKey("provider-enable"))
 	installed = r.pluginInstallation(installed.ID)
 	for _, contribution := range installed.Details.Contributions {
