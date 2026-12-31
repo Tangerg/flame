@@ -228,31 +228,20 @@ func (a *AgentMemoryStore) Get(ctx context.Context, id agentmemory.ItemID) (agen
 	return storedItem, foundItem, err
 }
 
-func (a *AgentMemoryStore) countVisibleItems(
-	ctx context.Context,
-	scope agentmemory.Scope,
-	project string,
-) (int, error) {
-	var result int
-	err := a.db.RunReadSnapshot(ctx, func(ctx context.Context) error {
-		token, err := memoryPartition(scope, project)
-		if err != nil {
-			return err
-		}
-		var count int
-		if err := a.db.Executor(ctx).QueryRowContext(ctx, `
-		SELECT count(*) FROM agent_memory_items
-		WHERE `+visibleMemoryTarget,
-			token, project).Scan(&count); err != nil {
-			return fmt.Errorf("sqlite: count visible agent memory items: %w", err)
-		}
-		if count > agentmemory.MaxVisiblePerTarget {
-			return fmt.Errorf("sqlite: agent memory target exceeds its complete-list bound of %d", agentmemory.MaxVisiblePerTarget)
-		}
-		result = count
-		return nil
-	})
-	return result, err
+func (a *AgentMemoryStore) visibleItems(ctx context.Context, scope agentmemory.Scope, project string) (count int, latest int64, err error) {
+	token, err := memoryPartition(scope, project)
+	if err != nil {
+		return 0, 0, err
+	}
+	err = a.db.Executor(ctx).QueryRowContext(ctx, `SELECT count(*), COALESCE(max(updated_at), 0)
+		FROM agent_memory_items WHERE `+visibleMemoryTarget, token, project).Scan(&count, &latest)
+	if err != nil {
+		return 0, 0, fmt.Errorf("sqlite: read visible memory bounds: %w", err)
+	}
+	if count > agentmemory.MaxVisiblePerTarget {
+		return 0, 0, fmt.Errorf("sqlite: agent memory target exceeds its complete-list bound of %d", agentmemory.MaxVisiblePerTarget)
+	}
+	return count, latest, nil
 }
 
 func memoryPartition(scope agentmemory.Scope, project string) (string, error) {

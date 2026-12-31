@@ -6,10 +6,10 @@ recalled later.
 
 ## Scope and review
 
-| Scope | Where the fact is available |
-| --- | --- |
-| User | Across the user's work |
-| Project | The Session's captured Flame Project, even when another Project uses the same repository |
+| Scope                           | Where the fact is available                                                                    |
+| ------------------------------- | ---------------------------------------------------------------------------------------------- |
+| User                            | Across the user's work                                                                         |
+| Project                         | The Session's captured Flame Project, even when another Project uses the same repository       |
 | Project scope without a Project | The granted workspace directory. Moving execution into an isolated worktree keeps this target. |
 
 Directory memories do not automatically enter a Project. The model cannot
@@ -21,6 +21,11 @@ and pending records. With the user's corresponding intent, `memory_add`,
 `memory_update`, `memory_delete` and `memory_review` use the same operations
 as the management view. Update and review take an `item` with the observed
 scope, ID and revision. Delete takes that item directly.
+
+The list shows pending proposals first, then active facts. Within each
+group pinned items come first. A cursor keeps the first page's upper
+bound on update time. Unpinning a fact or approving a proposal while
+paging cannot make it appear twice. Start a new list to see changes.
 
 Adding the same text in one target returns the active record unchanged
 (`changed: false`) or activates the matching pending or rejected proposal.

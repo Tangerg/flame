@@ -115,7 +115,7 @@ func (a *AgentMemoryStore) PrepareAdd(ctx context.Context, scope agentmemory.Sco
 		return management.New(existing, nil), nil
 	}
 	if !found || existing.Status() == agentmemory.StatusRejected {
-		visible, err := a.countVisibleItems(ctx, scope, project)
+		visible, _, err := a.visibleItems(ctx, scope, project)
 		if err != nil {
 			return management.Mutation{}, err
 		}
