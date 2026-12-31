@@ -1975,7 +1975,8 @@ level that uses it.
 
 Components run in a browser window and nowhere else, so they never ask whether
 there is one. A module does nothing while it loads: what listens to the page
-starts in an effect.
+starts in an effect. A [compiler](../../sdk/typescript/build/README.md#react-components)
+keeps what they compute, so they cache nothing by hand to save work.
 
 A component keeps its `data-slot` names and the variables behind its styles to
 itself, and a level knows only the marks of its own and of those below. Give
@@ -2019,6 +2020,9 @@ window that shows a long conversation, the rest is what makes a pointer lag.
 - A `*` to the right of a `+` names its place, as in
   `:where([data-prose] > *):where([data-title] + *)`. Alone, it has the whole
   page styled again whenever an element comes or goes.
+- What moves without an end, such as the light over a running line, changes
+  only its `transform` or `opacity`. A moving gradient is painted anew in every
+  frame, for as long as the line runs.
 
 Read the layout after a change of size with `onResize`. It lets every part of
 the page read before the first one writes, so all of them share one layout. A

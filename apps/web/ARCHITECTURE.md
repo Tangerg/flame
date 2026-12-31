@@ -125,6 +125,34 @@ archives receive fresh ordinals.
 The [HTTP suite](tests/integration/runtime-http/) exercises lost responses,
 rewrites, interruption and recovery against disposable Runtime processes.
 
+## Rendering
+
+The React Compiler [compiles](../../sdk/typescript/build/README.md#react-components)
+the app, the shared UI and the components of plugins, so what a component computes
+is kept until something that it reads has changed. Leave that work to it and
+repair the rest where it begins. Measure before and after.
+
+- Cache nothing by hand to save work. A `useMemo` or `useCallback` that stays
+  keeps an identity: for an effect that depends on it, for an instance that
+  outlives a render, or for a library that compares it.
+- Make each row of a list a component of its own, whose props are plain values or
+  records that keep their identity. The elements of a `map` are all new
+  whenever its list changes.
+- Keep state beside what draws it. Hand out state and commands in two contexts, so
+  that a control which only acts is not drawn along with every change.
+- Read what changes in place in an effect or through `useSyncExternalStore`.
+  While rendering, a method is asked once for each object.
+
+An answer that is being written would draw the conversation again with every
+word if its text went through the state above it. Its block holds a
+[`LiveText`](src/lib/liveText.ts) instead, and only the part that shows the words
+listens to it. The [Markdown reader](src/features/chat/message/ui/markdown/readMarkdown.tsx)
+keeps the blocks that are finished and parses the open end alone. The last
+words of a long answer must take no more time than its first ones.
+
+The [shared UI](../../packages/ui/README.md#add-a-component) has the rules for
+styles, measurements and motion.
+
 ## Navigation and persistence
 
 The URL selects the Session, main view, Dock location and Settings pane.
