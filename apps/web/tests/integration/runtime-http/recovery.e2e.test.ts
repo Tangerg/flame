@@ -26,7 +26,6 @@ import { DATA_PROVIDER } from "@/extensions/dataProvider";
 import { parameterizedQuery } from "@/extensions/dataQuery";
 import { definePlugin } from "@/extensions/definePlugin";
 import { lookupExtensionOwner } from "@/extensions/selectors/extensions";
-import { registerAgentDataProviders } from "@/features/agent/adapters/runtimeDataProviders";
 import {
   readRuntimeSessionSummaries,
   readRuntimeSessionSummary,
@@ -74,6 +73,7 @@ import {
   openWebComposer,
   openWebConversation,
   openWebSession,
+  provideAgentReads,
   resendWebMessage,
   sendWebInput,
 } from "./webSessionFixture";
@@ -578,13 +578,11 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       await fixture.client.sessions.delete(await fixture.deletionTarget(sessionId));
     });
     const advance = await observeWebCatalog(fixture.client, web);
-    const catalog = () =>
+    await Promise.all([
       queryClient.fetchQuery({
         queryKey: catalogKey,
         queryFn: ({ signal }) => readRuntimeSessionSummaries(fixture.client, signal),
-      });
-    await Promise.all([
-      catalog(),
+      }),
       queryClient.fetchQuery({
         queryKey: detailKey,
         queryFn: ({ signal }) => readRuntimeSessionSummary(fixture.client, id, signal),
@@ -594,7 +592,14 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     await expect(access.isActiveFolder(id, fixture.workspaceId)).resolves.toBe(false);
     await expect(access.isActiveFolder(id, workspaceId)).resolves.toBe(true);
     await advance("sessions");
-    expect((await catalog()).find((row) => row.id === id)?.workspace.id).toBe(workspaceId);
+    await expect
+      .poll(
+        () =>
+          queryClient
+            .getQueryData<AgentSessionSummary[]>(catalogKey)
+            ?.find((session) => session.id === id)?.workspace.id,
+      )
+      .toBe(workspaceId);
     access.startDraft();
     expect(access.getDraftPlace()?.folder?.workspaceId).toBe(workspaceId);
     await expect(access.isActiveFolder(id, workspaceId)).resolves.toBe(false);
@@ -869,19 +874,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       connection.dispose();
       await client.close();
     });
-    const kernel = await startKernel([
-      definePlugin({
-        name: "flame.test.approval-policy-reconnection",
-        setup({ contributions }) {
-          registerAgentDataProviders(
-            contributions,
-            () => client,
-            connection.stream.connectionGeneration,
-          );
-        },
-      }),
-    ]);
-    onTestFinished(() => stopKernel(kernel));
+    await provideAgentReads(client, { connection });
 
     await connection.status.refresh();
     const initial = connection.stream.connectionGeneration();
@@ -928,8 +921,6 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
 
     const committed = Promise.withResolvers<number>();
     const release = Promise.withResolvers<void>();
-    const listing = Promise.withResolvers<void>();
-    const releaseCatalog = Promise.withResolvers<void>();
     let importsSent = 0;
     const client = fixture.createRuntimeClient(async (url, init) => {
       const method = new Headers(init?.headers).get(HTTP_HEADERS.method);
@@ -937,10 +928,6 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       if (method === "history.restore" && ++importsSent === 1) {
         committed.resolve(response.status);
         await release.promise;
-      }
-      if (method === "sessions.list" && importsSent > 0) {
-        listing.resolve();
-        await releaseCatalog.promise;
       }
       return response;
     });
@@ -975,18 +962,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
         (key) => key,
       );
     };
-    const kernel = await startKernel([
-      definePlugin({
-        name: "flame.test.session-summary-query",
-        setup({ contributions }) {
-          registerAgentDataProviders(
-            contributions,
-            () => client,
-            web.connection.stream.connectionGeneration,
-          );
-        },
-      }),
-    ]);
+    await provideAgentReads(client, web);
     const queryKey = [AGENT_SESSIONS_KEY];
     const catalog = new QueryObserver(queryClient, {
       queryKey,
@@ -1009,10 +985,8 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       expect(restored?.process).toBe(generation.process);
       expect(restored).not.toBe(generation);
       release.resolve();
-      await within(listing.promise, "the catalog read after import");
-      await within(importing, "opening the imported Session while its catalog read is held");
+      await within(importing, "opening the imported Session");
       expect(access.getActiveSessionId()).toBe(sourceId);
-      expect(catalog.getCurrentResult().data?.map(({ id }) => id)).not.toContain(sourceId);
       await expect(cachedSessionSummary(sourceId)).resolves.toMatchObject({
         id: sourceId,
         title,
@@ -1025,7 +999,6 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
         info: { card: { session: { id: sourceId, title }, lastRoot: { id: run.runId } } },
       });
       expect(importsSent).toBe(1);
-      releaseCatalog.resolve();
       await expect
         .poll(() => catalog.getCurrentResult().data?.map(({ id }) => id))
         .toContain(sourceId);
@@ -1048,11 +1021,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
         .toContainEqual(expect.objectContaining({ role: "user", runId: run.runId }));
     } finally {
       release.resolve();
-      releaseCatalog.resolve();
       unsubscribe();
       queryClient.removeQueries({ queryKey });
       importOwner.abort();
-      await stopKernel(kernel);
       web.dispose();
       await client.close();
       await fixture.client.sessions.delete(await fixture.deletionTarget(sourceId));

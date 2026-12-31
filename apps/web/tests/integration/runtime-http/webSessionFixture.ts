@@ -1,6 +1,7 @@
 import { createSidecarClient, type FlameClient } from "@flame/runtime-client";
 import { composeAgent } from "@/features/agent/adapters/agent";
 import { bindAgentSession } from "@/features/agent/adapters/agentSessionBinding";
+import { registerAgentDataProviders } from "@/features/agent/adapters/runtimeDataProviders";
 import { submitAgentInput } from "@/features/agent/application/input/submitAgentInput";
 import { createRuntimeConnectionProjection } from "@/features/connection/adapters/runtimeConnectionProjection";
 import { runtimeServiceInspector } from "@/features/connection/adapters/runtimeServiceInspector";
@@ -15,6 +16,8 @@ import {
 } from "@/features/chat/message-actions/public/messageActions";
 import { NotificationFeed } from "@/features/notifications/public/notifications";
 import type { RuntimeConnectionGeneration } from "@/features/connection/public/services";
+import { startKernel, stopKernel } from "@/extensions/bootstrap";
+import { definePlugin } from "@/extensions/definePlugin";
 import { createMemoryNavigator } from "@/test/memoryNavigator";
 
 import { invalidateWorkspaceEvent } from "@/features/workspace/adapters/queryInvalidation";
@@ -198,10 +201,32 @@ export async function resendWebMessage(
   });
 }
 
+/** Lets the reads of the app go through this client. */
+export async function provideAgentReads(
+  client: FlameClient,
+  { connection }: Pick<ReturnType<typeof openWebSession>, "connection">,
+) {
+  const kernel = await startKernel([
+    definePlugin({
+      name: "flame.test.agent-reads",
+      setup({ contributions }) {
+        registerAgentDataProviders(
+          contributions,
+          () => client,
+          connection.stream.connectionGeneration,
+        );
+      },
+    }),
+  ]);
+  onTestFinished(() => stopKernel(kernel));
+}
+
+/** The app's reads and the changes that keep them current. */
 export async function observeWebCatalog(
   client: FlameClient,
   web: ReturnType<typeof openWebSession>,
 ) {
+  await provideAgentReads(client, web);
   const stop = new AbortController();
   const changes = await subscribeRuntimeWorkspaceEvents(() => client, [], stop.signal);
   const events = changes[Symbol.asyncIterator]();

@@ -97,9 +97,10 @@ function atOrBelow(path: string, parent: string): boolean {
 const TOPIC_INVALIDATIONS = {
   workspace: ["checkout", "filesChanged", "fileList", "fileRead"],
   workspaces: ["folders"],
-  sessions: ["sessions"],
-  requests: ["agentSessionProjection", "pendingRunInputs"],
-  runs: ["agentSessionProjection"],
+  // Comes with every change of its runs and requests too, which name their Run alone.
+  sessions: ["sessions", "agentSessionProjection"],
+  requests: ["pendingRunInputs"],
+  runs: [],
   settings: ["agentSessionProjection"],
   goals: ["agentSessionProjection"],
   plan: ["agentSessionProjection"],

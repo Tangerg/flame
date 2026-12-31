@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useComposer } from "@/features/composer/public/composer";
 import { useWorkspaceFolders } from "@/features/workspace/public/queries";
 import { useWorkspace } from "@/features/workspace/public/workspace";
@@ -13,7 +13,7 @@ import {
   useAgentSessions,
 } from "@/features/agent/public/session";
 import type { WorkIndex } from "@/features/navigation/domain/workIndex";
-import { buildWorkIndex } from "./buildWorkIndex";
+import { buildWorkIndex, shareUnchanged } from "./buildWorkIndex";
 import { useSessionReviews } from "./sessionReviews";
 
 export function useWorkIndex(): WorkIndex {
@@ -34,7 +34,7 @@ export function useWorkIndex(): WorkIndex {
   const reviews = useSessionReviews();
   const unsent = useComposer().useSessionsWithInput();
 
-  const content = useMemo(() => {
+  const built = useMemo(() => {
     const pendingReviews = new Map<string, number>();
     for (const { sessionId } of reviews) {
       pendingReviews.set(sessionId, (pendingReviews.get(sessionId) ?? 0) + 1);
@@ -64,26 +64,21 @@ export function useWorkIndex(): WorkIndex {
     reviews,
   ]);
 
+  const [shared, setShared] = useState({ built, content: built });
+  if (shared.built !== built) {
+    setShared({ built, content: shareUnchanged(shared.content, built) });
+  }
+  const { content } = shared;
+
   const shownSessionId = isSessionShown ? activeSessionId : "";
   const activeWorkspaceId = shownSessionId ? resolvedWorkspaceId(workspace) : undefined;
   const isUnread = content.groups === undefined;
-  return useMemo(
-    () => ({
-      ...content,
-      activeSessionId: shownSessionId,
-      activeWorkspaceId,
-      isLoading: isUnread && !isFoldersError,
-      error: isUnread && isFoldersError ? foldersError : undefined,
-      retry: () => void refetchFolders(),
-    }),
-    [
-      content,
-      shownSessionId,
-      activeWorkspaceId,
-      isUnread,
-      isFoldersError,
-      foldersError,
-      refetchFolders,
-    ],
-  );
+  return {
+    ...content,
+    activeSessionId: shownSessionId,
+    activeWorkspaceId,
+    isLoading: isUnread && !isFoldersError,
+    error: isUnread && isFoldersError ? foldersError : undefined,
+    retry: () => void refetchFolders(),
+  };
 }
