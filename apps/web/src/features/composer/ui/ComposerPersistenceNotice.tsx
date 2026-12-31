@@ -1,8 +1,7 @@
-import { Notice, useCopy } from "@flame/ui";
+import { ButtonPrimitive, Link, Notice, useCopy } from "@flame/ui";
 import { useComposer } from "@/features/composer/public/composer";
 import { useT } from "@/lib/i18n/index";
 import { useHeld } from "@/lib/useHeld";
-import { TextButton } from "@/ui/index";
 
 // The editor's place is held from the start, and drafts are usually back within a frame or two.
 const LOADING_WORTH_SAYING_MS = 1_000;
@@ -55,9 +54,7 @@ export function ComposerPersistenceNotice() {
       {retry && (
         <>
           {" "}
-          <TextButton tone="accent" shape="link" onClick={copy.onClick}>
-            {copy.label}
-          </TextButton>
+          <Link render={<ButtonPrimitive onClick={copy.onClick} />}>{copy.label}</Link>
         </>
       )}
     </Notice>

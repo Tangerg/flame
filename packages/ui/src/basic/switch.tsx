@@ -21,7 +21,7 @@ const thumbWidth = "1.375rem";
 const styles = stylex.create({
   root: {
     "@layer components": {
-      "--thumb-scale": {
+      "--switch-thumb-scale": {
         default: 1,
         ':not([aria-disabled="true"], [aria-readonly="true"]):active':
           motion.pressThumb,
@@ -38,7 +38,9 @@ const styles = stylex.create({
     },
   },
   labeled: { "@layer components": { flexShrink: 1 } },
-  pressed: { "@layer components": { "--thumb-scale": motion.pressThumb } },
+  pressed: {
+    "@layer components": { "--switch-thumb-scale": motion.pressThumb },
+  },
   pending: { "@layer components": { cursor: "progress" } },
   track: {
     "--track": surface.default,
@@ -88,7 +90,7 @@ const styles = stylex.create({
     boxShadow: "var(--field-shadow)",
     outline: { "@media (forced-colors: active)": "2px solid ButtonText" },
     outlineOffset: { "@media (forced-colors: active)": -2 },
-    scale: "var(--thumb-scale)",
+    scale: "var(--switch-thumb-scale)",
     transitionProperty: "inset-inline-start, scale",
     transitionDuration: `${motion.med}, ${motion.fast}`,
     transitionTimingFunction: `${motion.easeOut}, ${motion.easeState}`,

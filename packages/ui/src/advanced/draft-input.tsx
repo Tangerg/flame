@@ -1,6 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import type { Ref } from "react";
 import { isImeKey } from "../keyboard";
+import { draftPlace } from "./draft.stylex";
 import { color, layout, leading, space, type } from "../tokens.stylex";
 
 // Its first line stands level with the buttons beside it.
@@ -19,7 +20,7 @@ const styles = stylex.create({
     lineHeight: leading.body,
     "::placeholder": {
       color: "var(--field-placeholder)",
-      opacity: "var(--draft-placeholder, 1)",
+      opacity: draftPlace.placeholder,
     },
   },
   block: { flex: "0 0 auto", minHeight: "1.5lh", maxHeight: "8lh" },

@@ -21,7 +21,15 @@ import { handoffFocus } from "../focus";
 import { Icon, type IconGlyph } from "../basic/font-scale";
 import { SurfaceContext } from "../surface-context";
 import { themeTiming, useMotionDisabled } from "../theme-motion";
-import { color, layout, leading, motion, space, type } from "../tokens.stylex";
+import {
+  color,
+  layout,
+  leading,
+  motion,
+  room,
+  space,
+  type,
+} from "../tokens.stylex";
 import { Tooltip } from "../basic/tooltip";
 import { toneInk } from "../tone-ink";
 import { vocab } from "../vocabulary";
@@ -137,7 +145,7 @@ const styles = stylex.create({
   // One light runs over all the words.
   active: {
     "--activity-detail": { default: "transparent", [PLAIN]: "CanvasText" },
-    "--path-folder": "var(--activity-detail)",
+    [room.folderInk]: "var(--activity-detail)",
     color: { default: "transparent", [PLAIN]: "CanvasText" },
     backgroundImage: {
       default: `linear-gradient(90deg, var(--activity-ink) 35%, ${color.foreground} 50%, var(--activity-ink) 65%)`,
@@ -191,7 +199,7 @@ const styles = stylex.create({
     transitionTimingFunction: motion.easeState,
   },
   closed: { rotate: "-90deg" },
-  actions: {
+  end: {
     display: { default: "flex", ":empty": "none" },
     alignItems: "center",
     flexShrink: 0,
@@ -199,6 +207,7 @@ const styles = stylex.create({
     paddingInlineStart: space.s0_5,
     paddingInlineEnd: space.s2,
   },
+  actions: { display: "flex", alignItems: "center", gap: space.s0_5 },
   body: {
     minWidth: 0,
     paddingInlineStart: `calc(var(--icon-md) + ${space.s2})`,
@@ -224,7 +233,10 @@ interface Heading {
   active?: boolean;
   status?: ReactNode;
   tone?: Tone;
+  /** Commands on it, shown on approach. */
   actions?: ReactNode;
+  /** What stays in view at its end, such as the way to stop it. */
+  controls?: ReactNode;
   summaryId?: string;
 }
 
@@ -244,6 +256,7 @@ export interface ActivityLinkProps extends FrameProps {
   active?: boolean;
   status?: ReactNode;
   current?: boolean;
+  /** Commands on it, shown on approach and while its page is open. */
   actions?: ReactNode;
   onOpen(origin: HTMLElement): void;
 }
@@ -423,6 +436,7 @@ function ActivityHeader({
   active = false,
   status,
   actions,
+  controls,
   tone = "default",
   summaryId,
   expanded,
@@ -536,13 +550,23 @@ function ActivityHeader({
           </span>
         </Tooltip.Content>
       </Tooltip>
-      {actions && (
+      {(actions || controls) && (
         <div
           ref={leaveToLine}
           data-focus-inset=""
-          {...stylex.props(styles.actions)}
+          {...stylex.props(styles.end)}
         >
-          {actions}
+          {actions && (
+            <div
+              {...stylex.props(
+                styles.actions,
+                !link?.current && actionVisibility.shown,
+              )}
+            >
+              {actions}
+            </div>
+          )}
+          {controls}
         </div>
       )}
     </div>
@@ -571,6 +595,7 @@ export function ActivityLine({
   tone = "default",
   status,
   actions,
+  controls,
   summaryId,
   notice,
   open: controlled,
@@ -605,6 +630,7 @@ export function ActivityLine({
         tone={tone}
         status={status}
         actions={actions}
+        controls={controls}
         summaryId={id}
         expanded={expandable ? open : undefined}
         pathRef={pathRef}

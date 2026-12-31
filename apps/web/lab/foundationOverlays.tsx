@@ -347,7 +347,7 @@ export function MenuActionsExample({ variant, locale, observe }: LabExampleProps
               {note}
               <Icon glyph={ChevronDown} size="xs" />
             </Button>
-            <Dropdown.Popover placement="bottom start" aria-label={note}>
+            <Dropdown.Popover aria-label={note}>
               <Dropdown.Menu>{actions}</Dropdown.Menu>
             </Dropdown.Popover>
           </Dropdown>
@@ -394,7 +394,7 @@ export function DropdownExample({ variant, locale, observe }: LabExampleProps) {
         <Button variant="tertiary" disabled={variant === views.disabled.id}>
           {copy.actions}
         </Button>
-        <Dropdown.Popover placement="bottom start" aria-label={copy.actions}>
+        <Dropdown.Popover aria-label={copy.actions}>
           <Dropdown.Menu>
             <Dropdown.Item onClick={() => select("open")}>{copy.open}</Dropdown.Item>
             <Dropdown.Item onClick={() => select("duplicate")}>{copy.duplicate}</Dropdown.Item>

@@ -3,7 +3,7 @@ import { iconGlyph } from "@/ui/icons/index";
 import * as stylex from "@stylexjs/stylex";
 import type { ToolCall } from "@/features/agent/public/sessionView";
 import { builtinToolName, type ToolDetail } from "@/features/agent/public/messagePresentation";
-import { actionVisibility, vocab, Button, CopyButton, Tooltip, Icon } from "@flame/ui";
+import { vocab, Button, CopyButton, Tooltip, Icon } from "@flame/ui";
 import { useMemo, type ReactNode } from "react";
 import { useT, labelText, type Translate } from "@/lib/i18n/index";
 import { useAsyncFeedback } from "@/lib/useAsyncFeedback";
@@ -111,7 +111,6 @@ export function useToolRowActions(
           aria-label={label}
           aria-describedby={summaryId}
           onClick={({ currentTarget }) => open(currentTarget)}
-          className={stylex.props(actionVisibility.shown).className}
           variant="ghost"
           isIconOnly
           size="sm"
@@ -123,14 +122,7 @@ export function useToolRowActions(
     );
   }
   if (copy) {
-    actions.push(
-      <CopyButton
-        key="copy"
-        {...copy}
-        copiedLabel={t("common.copied")}
-        className={stylex.props(actionVisibility.shown).className}
-      />,
-    );
+    actions.push(<CopyButton key="copy" {...copy} copiedLabel={t("common.copied")} />);
   }
   return { actions, feedback };
 }

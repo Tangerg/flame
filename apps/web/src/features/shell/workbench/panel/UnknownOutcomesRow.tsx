@@ -18,7 +18,7 @@ import { useRuntimeCommandsAvailable } from "@/features/connection/public/servic
 import { useToolSource } from "@/features/plugins/public/tools";
 import { useOpenReferenceSource } from "@/features/workspace/public/useOpenReferenceSource";
 import { useT } from "@/lib/i18n/index";
-import { Icon, TextButton } from "@/ui/index";
+import { Icon } from "@/ui/index";
 
 const styles = stylex.create({
   review: {
@@ -45,7 +45,15 @@ const styles = stylex.create({
     paddingInlineStart: space.s4,
     listStyle: "none",
   },
-  source: { paddingInline: space.s2, textAlign: "start" },
+  source: { width: "100%" },
+  action: {
+    display: "flex",
+    alignItems: "center",
+    flex: 1,
+    minWidth: 0,
+    gap: space.s1_5,
+    textAlign: "start",
+  },
   secondary: { maxWidth: "44%", flexShrink: 2 },
   confirm: { gridRow: 1, gridColumn: 2 },
 });
@@ -93,12 +101,12 @@ export function UnknownOutcomesRow() {
             return (
               <li key={effect.id}>
                 <Tooltip canOpen={isClipped}>
-                  <TextButton
-                    size="xs"
-                    shape="row"
+                  <Button
+                    variant="ghost"
+                    tone="muted"
+                    size="sm"
                     aria-label={name}
-                    data-focus-inset=""
-                    className={stylex.props(styles.source).className}
+                    {...stylex.props(styles.source)}
                     onClick={({ currentTarget }) =>
                       void openSource(
                         { kind: "tool", sessionId, itemId: effect.id, childRunId },
@@ -106,17 +114,19 @@ export function UnknownOutcomesRow() {
                       )
                     }
                   >
-                    {origin && (
-                      <bdi {...stylex.props(styles.secondary, vocab.truncate)}>{origin}</bdi>
-                    )}
-                    <ActivityText value={label} styles={detail ? styles.secondary : vocab.ink} />
-                    {detail && <ActivityText value={detail} styles={vocab.ink} />}
+                    <span {...stylex.props(styles.action, typeStep.uiSm)}>
+                      {origin && (
+                        <bdi {...stylex.props(styles.secondary, vocab.truncate)}>{origin}</bdi>
+                      )}
+                      <ActivityText value={label} styles={detail ? styles.secondary : vocab.ink} />
+                      {detail && <ActivityText value={detail} styles={vocab.ink} />}
+                    </span>
                     <Icon
                       name="chevron-right"
                       size="xs"
                       className={stylex.props(vocab.hold).className}
                     />
-                  </TextButton>
+                  </Button>
                   <Tooltip.Content placement="top start">
                     <span dir="auto" aria-hidden="true">
                       {name}

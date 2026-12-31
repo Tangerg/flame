@@ -21,13 +21,16 @@ const styles = stylex.create({
   },
 });
 
-const GroupContext = createContext<{ size: Size } | null>(null);
+const GroupContext = createContext<{
+  size: Size;
+  /** One of them is always chosen. */
+  isChoice: boolean;
+} | null>(null);
 
-export interface ToggleButtonProps extends ComponentPropsWithRef<
-  typeof BaseToggle
-> {
-  isIconOnly?: boolean;
-  size?: Size;
+export interface ToggleButtonProps
+  extends
+    ComponentPropsWithRef<typeof BaseToggle>,
+    Pick<ButtonLook, "isIconOnly" | "size" | "fullWidth"> {
   variant?: "outline" | "ghost";
 }
 
@@ -35,11 +38,14 @@ export function ToggleButton({
   className,
   isIconOnly,
   size,
+  fullWidth,
   variant = "outline",
   ...props
 }: ToggleButtonProps) {
   const group = use(GroupContext);
   const press = usePressFeedback(props);
+  // Borderless, the choices of a row read like the tabs of a page.
+  const isTab = !!group?.isChoice && variant === "ghost";
   return (
     <BaseToggle
       data-slot="toggle-button"
@@ -48,10 +54,16 @@ export function ToggleButton({
       className={composeClassName(
         ({ disabled, pressed: selected }) =>
           buttonClassName(
-            { isIconOnly, size: size ?? group?.size, variant },
             {
+              isIconOnly,
+              size: size ?? group?.size,
+              fullWidth,
+              variant,
+              tone: isTab ? "muted" : undefined,
+            },
+            {
+              mark: selected ? (isTab ? "current" : "on") : undefined,
               disabled,
-              selected,
               pressed: press.pressed,
               crowded: group !== null,
             },
@@ -76,14 +88,18 @@ export function ToggleButtonGroup<Value extends string>({
   className,
   size,
   disallowEmptySelection,
+  multiple,
   onValueChange,
   ...props
 }: ToggleButtonGroupProps<Value>) {
   return (
-    <GroupContext value={{ size }}>
+    <GroupContext
+      value={{ size, isChoice: !!disallowEmptySelection && !multiple }}
+    >
       <BaseToggleGroup
         data-slot="toggle-button-group"
         {...props}
+        multiple={multiple}
         onValueChange={(value, details) => {
           if (disallowEmptySelection && value.length === 0) {
             details.cancel();

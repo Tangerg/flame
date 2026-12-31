@@ -5,7 +5,7 @@ import { CARD_SURFACE } from "../control-surface";
 import { bequeathFocus } from "./record-focus";
 import { useSharedRef } from "../shared-ref";
 import { DetailContext, SurfaceContext } from "../surface-context";
-import { layout, radius, rowInset } from "../tokens.stylex";
+import { layout, radius, room } from "../tokens.stylex";
 
 const styles = stylex.create({
   row: {
@@ -14,7 +14,7 @@ const styles = stylex.create({
     alignContent: "start",
     gap: layout.contentGap,
     borderRadius: radius.row,
-    paddingInline: rowInset.inline,
+    paddingInline: room.rowInset,
     paddingBlock: layout.rowPadding,
     minWidth: 0,
     overflowWrap: "anywhere",

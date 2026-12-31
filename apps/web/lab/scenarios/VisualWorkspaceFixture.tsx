@@ -1,4 +1,4 @@
-import { TextButton } from "@/ui/index";
+import { Button } from "@flame/ui";
 import { Slot } from "@/extensions/host/Slot";
 import { AppToaster } from "@/features/notifications/toaster/index";
 import { useActiveWorkspaceViewId } from "@/features/workspace/public/navigation";
@@ -28,12 +28,14 @@ function WorkspaceStateSidebar({
       <div {...stylex.props(fx.footGap)} />
       {directoryState === "refresh-error" && (
         <div {...stylex.props(fx.listFoot, fx.ink)}>
-          <TextButton
+          <Button
+            variant="ghost"
             tone="accent"
+            size="sm"
             onClick={() => window.dispatchEvent(new Event(VISUAL_DIRECTORY_CHANGED_EVENT))}
           >
             Notify {VISUAL_DIRECTORY_PATH} change
-          </TextButton>
+          </Button>
         </div>
       )}
     </div>

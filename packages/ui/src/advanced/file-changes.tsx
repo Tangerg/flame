@@ -1,6 +1,7 @@
 import { PanelRight } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
 import { useState, type ReactNode, type RefCallback } from "react";
+import { actionVisibility } from "../action-visibility";
 import { controlStyles } from "../control.styles";
 import { Button } from "../basic/button";
 import { ButtonPrimitive } from "../basic/button-primitive";
@@ -14,7 +15,7 @@ import { Icon } from "../basic/font-scale";
 import { useHeadingTag } from "../heading-level";
 import { useNewRowFocus } from "./more-rows";
 import { ReviewCounts } from "./review";
-import { color, motion, space, type, weight } from "../tokens.stylex";
+import { color, space, type, weight } from "../tokens.stylex";
 import { Tooltip } from "../basic/tooltip";
 import { vocab } from "../vocabulary";
 
@@ -28,6 +29,7 @@ const styles = stylex.create({
     padding: space.s1_5,
   },
   head: {
+    "--ghost-hang-end": 1,
     display: "flex",
     alignItems: "center",
     flexWrap: "wrap",
@@ -42,30 +44,15 @@ const styles = stylex.create({
     color: color.foreground,
     overflowWrap: "anywhere",
   },
-  // Its fill ends where the fills of the rows below do.
-  review: {
-    marginInlineStart: "auto",
-    marginInlineEnd: `calc(-1 * ${space.s2_5})`,
-  },
+  review: { marginInlineStart: "auto" },
   files: { margin: 0, padding: 0, listStyle: "none" },
   caret: {
     marginInlineStart: 0,
     width: "var(--icon-md)",
     height: "var(--icon-md)",
   },
-  row: {
-    "--show-file-action": {
-      "@media (hover: hover)": { ":not(:hover, :has(:focus-visible))": 0 },
-    },
-  },
   name: { flex: 1, minWidth: 0 },
-  open: {
-    position: "relative",
-    opacity: "var(--show-file-action, 1)",
-    transitionProperty: "opacity",
-    transitionDuration: motion.color,
-    transitionTimingFunction: motion.easeState,
-  },
+  open: { position: "relative" },
   pending: { visibility: "hidden" },
 });
 
@@ -114,7 +101,7 @@ function ChangeRow({
           fileRow.row,
           fileRow.action,
           fileRow.host,
-          styles.row,
+          actionVisibility.host,
           type.uiMd,
         )}
       >
@@ -133,22 +120,26 @@ function ChangeRow({
           </DiffFileTooltip>
         </Disclosure.Heading>
         {action && (
-          <Tooltip.Button
-            aria-label={action.label}
-            aria-description={file.path}
-            data-focus-inset=""
-            variant="ghost"
-            size="sm"
-            isIconOnly
-            disabled={action.pending}
-            className={
-              stylex.props(styles.open, action.pending && styles.pending)
-                .className
-            }
-            onClick={({ currentTarget }) => action.onOpen(currentTarget)}
+          <span
+            {...stylex.props(
+              styles.open,
+              actionVisibility.shown,
+              action.pending && styles.pending,
+            )}
           >
-            <Icon glyph={PanelRight} size="sm" />
-          </Tooltip.Button>
+            <Tooltip.Button
+              aria-label={action.label}
+              aria-description={file.path}
+              data-focus-inset=""
+              variant="ghost"
+              size="sm"
+              isIconOnly
+              disabled={action.pending}
+              onClick={({ currentTarget }) => action.onOpen(currentTarget)}
+            >
+              <Icon glyph={PanelRight} size="sm" />
+            </Tooltip.Button>
+          </span>
         )}
         <ReviewCounts {...file} />
         <Disclosure.Indicator />

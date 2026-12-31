@@ -1,0 +1,7 @@
+/* A wide drawing shrinks only while its words stay legible, then scrolls. */
+[data-slot="figure-stage"] svg {
+  height: auto;
+  max-width: 100%;
+  min-width: calc(var(--figure-width, 0px) * 0.8);
+  margin-inline: auto;
+}

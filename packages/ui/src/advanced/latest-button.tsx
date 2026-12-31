@@ -6,7 +6,7 @@ import { handoffFocus } from "../focus";
 import { Icon } from "../basic/font-scale";
 import { readingViewport, takeToEnd } from "./reading-end";
 import type { ReadingState } from "./reading-list";
-import { corner, motion, space, surface } from "../tokens.stylex";
+import { corner, motion, room, space } from "../tokens.stylex";
 import { Tooltip } from "../basic/tooltip";
 
 const styles = stylex.create({
@@ -31,14 +31,8 @@ const styles = stylex.create({
     opacity: 0,
     transitionDuration: motion.instant,
   },
-  button: {
-    "--button-bg": surface.overlay,
-    // The text that runs on under it stays clear of its edge.
-    boxShadow: {
-      ":not(:focus-visible)":
-        "var(--surface-shadow), 0 0 6px 3px var(--color-canvas)",
-    },
-  },
+  // The text that runs on under the button stays clear of its edge.
+  halo: { display: "flex", boxShadow: `0 0 6px 3px ${room.ground}` },
   shown: { pointerEvents: "auto" },
 });
 
@@ -74,34 +68,38 @@ export function LatestButton({
         !visible && styles.hidden,
       )}
     >
-      <Tooltip disabled={!visible}>
-        <Button
-          ref={button}
-          type="button"
-          aria-label={label}
-          variant="tertiary"
-          isIconOnly
-          inert={!visible}
-          onMouseDown={(event) => {
-            if (event.button === 0 && preserveFocus?.(event.currentTarget)) {
-              event.preventDefault();
-            }
-          }}
-          onClick={({ currentTarget }) => {
-            if (!visible || !list) return;
-            const viewport = readingViewport(list);
-            if (!viewport) return;
-            if (!preserveFocus?.(currentTarget)) {
-              viewport.focus({ preventScroll: true });
-            }
-            takeToEnd(list, { isInstant });
-          }}
-          {...stylex.props(corner.pill, styles.button, visible && styles.shown)}
-        >
-          <Icon glyph={ArrowDown} size="lg" />
-        </Button>
-        <Tooltip.Content>{label}</Tooltip.Content>
-      </Tooltip>
+      <span
+        {...stylex.props(corner.pill, styles.halo, visible && styles.shown)}
+      >
+        <Tooltip disabled={!visible}>
+          <Button
+            ref={button}
+            type="button"
+            aria-label={label}
+            variant="raised"
+            shape="pill"
+            isIconOnly
+            inert={!visible}
+            onMouseDown={(event) => {
+              if (event.button === 0 && preserveFocus?.(event.currentTarget)) {
+                event.preventDefault();
+              }
+            }}
+            onClick={({ currentTarget }) => {
+              if (!visible || !list) return;
+              const viewport = readingViewport(list);
+              if (!viewport) return;
+              if (!preserveFocus?.(currentTarget)) {
+                viewport.focus({ preventScroll: true });
+              }
+              takeToEnd(list, { isInstant });
+            }}
+          >
+            <Icon glyph={ArrowDown} size="lg" />
+          </Button>
+          <Tooltip.Content>{label}</Tooltip.Content>
+        </Tooltip>
+      </span>
     </div>
   );
 }

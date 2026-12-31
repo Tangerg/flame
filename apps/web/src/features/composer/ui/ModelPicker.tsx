@@ -43,8 +43,6 @@ const NAME_WITHIN_MS = 800;
 const styles = stylex.create({
   unnamed: { visibility: "hidden" },
   named: { animationName: appear, animationDuration: motion.med },
-  configureAction: { paddingInline: space.s2, gap: space.s1_5 },
-  secondaryAction: { color: color.muted },
   unavailable: {
     color: color.muted,
     overflowWrap: "anywhere",
@@ -73,7 +71,6 @@ const styles = stylex.create({
     minWidth: "max(2rem, var(--control-target-min))",
     minHeight: "var(--control-target-min)",
     maxWidth: "100%",
-    paddingInline: space.s1,
   },
 });
 
@@ -170,9 +167,9 @@ export function ModelPicker() {
       aria-label={refreshLabel}
       onClick={() => void refetch()}
       variant={readFailed ? "tertiary" : "ghost"}
+      tone={readFailed ? undefined : "muted"}
       isIconOnly={!readFailed}
       size="sm"
-      {...stylex.props(!readFailed && styles.secondaryAction)}
       isPending={isFetching}
     >
       <Icon name="refresh" />
@@ -252,9 +249,11 @@ export function ModelPicker() {
                     key={level}
                     value={level}
                     variant="ghost"
-                    className={stylex.props(styles.level, typeStep.uiSm).className}
+                    {...stylex.props(styles.level)}
                   >
-                    <span {...stylex.props(vocab.truncate)}>{reasoningEffortLabel(level, t)}</span>
+                    <span {...stylex.props(vocab.truncate, typeStep.uiSm)}>
+                      {reasoningEffortLabel(level, t)}
+                    </span>
                   </ToggleButton>
                 ))}
               </ToggleButtonGroup>
@@ -262,12 +261,8 @@ export function ModelPicker() {
           )}
           <Button
             variant={emptyCatalog ? "tertiary" : "ghost"}
+            tone={emptyCatalog ? undefined : "muted"}
             size="sm"
-            {...stylex.props(
-              styles.configureAction,
-              !emptyCatalog && styles.secondaryAction,
-              typeStep.uiSm,
-            )}
             onClick={() =>
               openWorkspaceSettingsPane(
                 workspace,
@@ -277,7 +272,7 @@ export function ModelPicker() {
             }
           >
             <Icon name="settings" size="sm" />
-            {configureLabel}
+            <span {...stylex.props(typeStep.uiSm)}>{configureLabel}</span>
           </Button>
           {readFailed ? (
             refreshButton

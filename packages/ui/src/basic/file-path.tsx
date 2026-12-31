@@ -3,7 +3,7 @@ import { clsx } from "clsx";
 import { Fragment, useRef, type Ref } from "react";
 import { splitPath } from "./file-name";
 import { useSharedRef } from "../shared-ref";
-import { color } from "../tokens.stylex";
+import { room } from "../tokens.stylex";
 import { useClampedText } from "./text-clipping";
 import { Tooltip } from "./tooltip";
 import { vocab } from "../vocabulary";
@@ -11,7 +11,7 @@ import { vocab } from "../vocabulary";
 const styles = stylex.create({
   root: { display: "flex", minWidth: 0, alignItems: "baseline" },
   wrapped: { minWidth: 0, whiteSpace: "pre-wrap", overflowWrap: "anywhere" },
-  muted: { color: `var(--path-folder, ${color.muted})` },
+  muted: { color: room.folderInk },
   folder: {
     minWidth: "min(1em, 20%)",
     maxWidth: "max-content",

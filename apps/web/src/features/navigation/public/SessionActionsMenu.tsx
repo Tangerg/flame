@@ -203,7 +203,7 @@ export function SessionActionsMenu({
           <Icon name="more" size="sm" />
         </Button>
       )}
-      <Dropdown.Popover placement="bottom start" aria-label={title}>
+      <Dropdown.Popover aria-label={title}>
         <Dropdown.Menu>{menuItems}</Dropdown.Menu>
       </Dropdown.Popover>
     </Dropdown>

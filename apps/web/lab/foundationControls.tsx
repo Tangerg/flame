@@ -4,6 +4,7 @@ import { Bell } from "@flame/icons/react";
 import {
   Badge,
   Button,
+  type ButtonProps,
   Card,
   Checkbox,
   CommitField,
@@ -28,6 +29,7 @@ import {
 import { foundationMessages } from "./foundationMessages";
 import { foundationStyles as styles } from "./foundationStyles";
 import {
+  foundationButtonInks,
   foundationButtonVariants,
   foundationControlSizes,
   foundationViews as views,
@@ -43,47 +45,44 @@ const OWNER_ANSWERS_MS = 2000;
 
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-export function ButtonExample({ variant, locale, observe }: LabExampleProps) {
-  const copy = foundationMessages[locale];
-  if (variant === views.sizes.id) {
-    return (
-      <div {...stylex.props(styles.row, styles.comparison)}>
-        {foundationControlSizes.map((size) => (
-          <div key={size} {...stylex.props(styles.pair)}>
-            <span {...stylex.props(styles.label)}>{size}</span>
-            <Button size={size} variant="primary" onClick={() => observe("click", size)}>
-              {copy.continue}
-            </Button>
-          </div>
-        ))}
-      </div>
-    );
+/** The looks of a button that a variant compares, by the name of what tells them apart. */
+function buttonLooks({ variant, locale }: LabExampleProps): Record<string, ButtonProps> {
+  switch (variant) {
+    case views.sizes.id:
+      return Object.fromEntries(foundationControlSizes.map((size) => [size, { size }]));
+    case views.states.id:
+      return {
+        [views.editable.title[locale]]: {},
+        [views.disabled.title[locale]]: { disabled: true },
+        [views.pending.title[locale]]: { isPending: true },
+      };
+    case views.inks.id:
+      return Object.fromEntries(
+        foundationButtonInks.map((tone) => [tone, { variant: "ghost", tone }]),
+      );
+    case views.shapes.id:
+      return {
+        pill: { variant: "raised", shape: "pill" },
+        fullWidth: { variant: "tertiary", fullWidth: true },
+      };
+    case views.marks.id:
+      return {
+        "aria-pressed": { variant: "ghost", "aria-pressed": true },
+        "aria-current": { variant: "ghost", "aria-current": true },
+      };
+    default:
+      return Object.fromEntries(foundationButtonVariants.map((look) => [look, { variant: look }]));
   }
-  if (variant === views.states.id) {
-    return (
-      <div {...stylex.props(styles.row, styles.comparison)}>
-        {CONTROL_STATES.map((state) => (
-          <div key={state.id} {...stylex.props(styles.pair)}>
-            <span {...stylex.props(styles.label)}>{state.title[locale]}</span>
-            <Button
-              disabled={state.id === views.disabled.id}
-              onClick={() => observe("click", state.id)}
-              variant="primary"
-              isPending={state.id === views.pending.id}
-            >
-              {copy.continue}
-            </Button>
-          </div>
-        ))}
-      </div>
-    );
-  }
+}
+
+export function ButtonExample(props: LabExampleProps) {
+  const copy = foundationMessages[props.locale];
   return (
     <div {...stylex.props(styles.row, styles.comparison)}>
-      {foundationButtonVariants.map((appearance) => (
-        <div key={appearance} {...stylex.props(styles.pair)}>
-          <span {...stylex.props(styles.label)}>{appearance}</span>
-          <Button variant={appearance} onClick={() => observe("click", appearance)}>
+      {Object.entries(buttonLooks(props)).map(([name, look]) => (
+        <div key={name} {...stylex.props(styles.pair, look.fullWidth && styles.popup)}>
+          <span {...stylex.props(styles.label)}>{name}</span>
+          <Button {...look} onClick={() => props.observe("click", name)}>
             {copy.continue}
           </Button>
         </div>
@@ -116,30 +115,26 @@ export function SplitButtonExample({ variant, locale, observe }: LabExampleProps
 export function IconOnlyButtonExample({ variant, locale, observe }: LabExampleProps) {
   const copy = foundationMessages[locale];
   const [unread, setUnread] = useState(UNREAD_NOTIFICATIONS);
-  const activate = (detail: string) => {
-    setUnread((current) => (current === 0 ? UNREAD_NOTIFICATIONS : 0));
-    observe("click", detail);
-  };
   if (variant === views.states.id) {
     return (
       <div {...stylex.props(styles.row, styles.comparison)}>
         {CONTROL_STATES.map((state) => (
           <div key={state.id} {...stylex.props(styles.pair)}>
             <span {...stylex.props(styles.label)}>{state.title[locale]}</span>
-            <Tooltip>
-              <Button
-                aria-label={copy.notifications}
-                disabled={state.id === views.disabled.id}
-                onClick={() => activate(state.id)}
-                variant="ghost"
-                isIconOnly
-                isPending={state.id === views.pending.id}
-              >
-                <Icon glyph={Bell} />
-                <UnreadBadge count={unread} />
-              </Button>
-              <Tooltip.Content>{copy.notifications}</Tooltip.Content>
-            </Tooltip>
+            <Tooltip.Button
+              aria-label={copy.notifications}
+              disabled={state.id === views.disabled.id}
+              onClick={() => {
+                setUnread(unread === 0 ? UNREAD_NOTIFICATIONS : 0);
+                observe("click", state.id);
+              }}
+              variant="ghost"
+              isIconOnly
+              isPending={state.id === views.pending.id}
+            >
+              <Icon glyph={Bell} />
+              {unread > 0 && <Badge>{unread}</Badge>}
+            </Tooltip.Button>
           </div>
         ))}
       </div>
@@ -150,27 +145,19 @@ export function IconOnlyButtonExample({ variant, locale, observe }: LabExamplePr
       {foundationControlSizes.map((size) => (
         <div key={size} {...stylex.props(styles.pair)}>
           <span {...stylex.props(styles.label)}>{size}</span>
-          <Tooltip>
-            <Button
-              aria-label={copy.notifications}
-              onClick={() => activate(size)}
-              variant="ghost"
-              isIconOnly
-              size={size}
-            >
-              <Icon glyph={Bell} />
-              <UnreadBadge count={unread} />
-            </Button>
-            <Tooltip.Content>{copy.notifications}</Tooltip.Content>
-          </Tooltip>
+          <Tooltip.Button
+            aria-label={copy.notifications}
+            onClick={() => observe("click", size)}
+            variant="ghost"
+            isIconOnly
+            size={size}
+          >
+            <Icon glyph={Bell} />
+          </Tooltip.Button>
         </div>
       ))}
     </div>
   );
-}
-
-function UnreadBadge({ count }: { count: number }) {
-  return count > 0 && <Badge>{count}</Badge>;
 }
 
 /** A field takes its face from what it stands on. */

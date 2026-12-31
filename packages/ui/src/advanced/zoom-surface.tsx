@@ -9,7 +9,7 @@ import {
 } from "react-zoom-pan-pinch";
 import { FitToView, ZoomIn, ZoomOut } from "@flame/icons/react";
 import { themeMs } from "../theme-motion";
-import { color, space, type as typeStep } from "../tokens.stylex";
+import { space, type as typeStep } from "../tokens.stylex";
 import { Tooltip } from "../basic/tooltip";
 import { Icon } from "../basic/font-scale";
 import type { ImageSource, ImageViewportLabels } from "../image-view";
@@ -40,33 +40,17 @@ const styles = stylex.create({
     minWidth: space.s16,
   },
 });
-export const mediaButton = stylex.create({
-  tray: {
-    "--button-fg": color.onMedia,
-    "--button-bg-hover": `color-mix(in srgb, ${color.onMedia} 12%, transparent)`,
-  },
-});
 
-export function ZoomControls({
-  labels,
-  media = false,
-}: {
-  labels: ImageViewportLabels;
-  media?: boolean;
-}) {
+export function ZoomControls({ labels }: { labels: ImageViewportLabels }) {
   const controls = useControls();
   const scale = useTransformComponent(({ state }) => state.scale);
   const { minScale, maxScale } = controls.instance.setup;
   const percentage = Math.round(scale * 100) + "%";
-  const button = {
-    variant: "ghost",
-    ...stylex.props(media && mediaButton.tray),
-  } as const;
 
   return (
     <div {...stylex.props(styles.controls, typeStep.uiSm)}>
       <Tooltip.Button
-        {...button}
+        variant="ghost"
         aria-label={labels.zoomOut}
         disabled={scale <= minScale}
         onClick={() => void controls.zoomOut(undefined, themeMs("slow"))}
@@ -75,16 +59,16 @@ export function ZoomControls({
         <Icon glyph={ZoomOut} />
       </Tooltip.Button>
       <Tooltip.Button
-        {...button}
+        variant="ghost"
         aria-label={percentage + ", " + labels.actualSize}
         hint={labels.actualSize}
         onClick={() => void controls.centerView(1, themeMs("slow"))}
-        {...stylex.props(media && mediaButton.tray, styles.zoomReset)}
+        {...stylex.props(styles.zoomReset)}
       >
         {percentage}
       </Tooltip.Button>
       <Tooltip.Button
-        {...button}
+        variant="ghost"
         aria-label={labels.zoomIn}
         disabled={scale >= maxScale}
         onClick={() => void controls.zoomIn(undefined, themeMs("slow"))}
@@ -93,7 +77,7 @@ export function ZoomControls({
         <Icon glyph={ZoomIn} />
       </Tooltip.Button>
       <Tooltip.Button
-        {...button}
+        variant="ghost"
         aria-label={labels.fit}
         onClick={() =>
           void controls.fitToView({

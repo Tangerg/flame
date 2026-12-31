@@ -1,9 +1,9 @@
 import * as stylex from "@stylexjs/stylex";
+import { approach } from "../approach.stylex";
 import {
   color,
   font,
   fontSize,
-  layout,
   motion,
   radius,
   space,
@@ -59,7 +59,7 @@ export const tabStyles = stylex.create({
   pinnedTab: { "--tab-pin": `calc(var(--icon-xs) + ${space.s1})` },
   tabIcon: {
     "@media (hover: hover)": {
-      opacity: "calc(1 - var(--reveal-pointer))",
+      opacity: `calc(1 - ${approach.pointer})`,
       transitionProperty: "opacity",
       transitionDuration: motion.color,
       transitionTimingFunction: motion.easeState,
@@ -91,10 +91,6 @@ export const tabStyles = stylex.create({
     color: color.muted,
     fontWeight: weight.regular,
   },
-  tabAction: {
-    "--button-size": layout.controlHeightXs,
-    borderRadius: `max(0px, calc(${corner} - ${actionInset}))`,
-  },
   // The keyboard grip uses the close button's slot so selection never resizes a tab.
   sortHandle: {
     position: "absolute",
@@ -113,7 +109,7 @@ export const tabStyles = stylex.create({
     pointerEvents: { default: "none", ":focus": "auto" },
   },
   tabClose: {
-    "--reveal-visibility": {
+    [approach.pointerVisibility]: {
       default: null,
       ":is([data-view-tab-grip]:focus ~ *)": "hidden",
     },
@@ -131,7 +127,6 @@ export const tabStyles = stylex.create({
       "@media (hover: hover)": actionInset,
     },
     marginInlineEnd: { default: actionInset, "@media (hover: hover)": 0 },
-    "--button-fg": color.muted,
   },
   badge: {
     flexShrink: 0,

@@ -36,9 +36,7 @@ import {
   font,
   leading,
   motion,
-  room,
   space,
-  surface,
   type,
   weight,
 } from "../tokens.stylex";
@@ -52,7 +50,6 @@ const SOURCE_EDGE = "var(--focus-inset-edge)";
 
 const styles = stylex.create({
   frame: {
-    [room.sourceFace]: surface.card,
     display: "flex",
     flexDirection: "column",
     minWidth: 0,
@@ -95,11 +92,6 @@ const styles = stylex.create({
     minWidth: 0,
     maxWidth: "100%",
     marginInlineStart: "auto",
-  },
-  quiet: {
-    transitionProperty: "opacity",
-    transitionDuration: motion.fast,
-    transitionTimingFunction: motion.easeState,
   },
   code: {
     "--diffs-gap-block": "0px",
@@ -171,20 +163,21 @@ export function CodeWrapButton({
   const label = wrapped ? labels.unwrap : labels.wrap;
   if (use(WholeCodeContext)) return null;
   return (
-    <Tooltip>
-      <ToggleButton
-        className={stylex.props(!wrapped && actionVisibility.shown).className}
-        pressed={wrapped}
-        onPressedChange={setCodeWrap}
-        aria-label={label}
-        variant="ghost"
-        isIconOnly
-        size="sm"
-      >
-        <Icon glyph={WrapText} />
-      </ToggleButton>
-      <Tooltip.Content>{label}</Tooltip.Content>
-    </Tooltip>
+    <span {...stylex.props(vocab.line, !wrapped && actionVisibility.shown)}>
+      <Tooltip>
+        <ToggleButton
+          pressed={wrapped}
+          onPressedChange={setCodeWrap}
+          aria-label={label}
+          variant="ghost"
+          isIconOnly
+          size="sm"
+        >
+          <Icon glyph={WrapText} />
+        </ToggleButton>
+        <Tooltip.Content>{label}</Tooltip.Content>
+      </Tooltip>
+    </span>
   );
 }
 
@@ -210,10 +203,7 @@ export function CodeActions({
     /** Shown only while the pointer or the keyboard is in the frame. */
     quiet?: boolean;
   }) {
-  const styled = stylex.props(
-    styles.actions,
-    quiet && [actionVisibility.shown, styles.quiet],
-  );
+  const styled = stylex.props(styles.actions, quiet && actionVisibility.shown);
   return (
     <span {...props} {...styled} className={cn(styled.className, className)}>
       {children}

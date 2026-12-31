@@ -13,12 +13,11 @@ import { Button } from "../basic/button";
 import { useFocusReturn } from "../basic/record-focus";
 import type { ImageSource, ImageViewportLabels } from "../image-view";
 import { ImageViewport, isImageCameraTarget } from "./image-viewport";
-import { mediaButton } from "./zoom-surface";
 import { isImeKey } from "../keyboard";
 import { LightboxDialog, type LightboxDialogProps } from "./lightbox-dialog";
 import { Notice } from "../basic/notice";
 import { ScrollRegion } from "../basic/scroll-region";
-import { color, radius, space, surface, type } from "../tokens.stylex";
+import { radius, space, surface, type } from "../tokens.stylex";
 import { Tooltip } from "../basic/tooltip";
 import { Icon, type IconGlyph } from "../basic/font-scale";
 
@@ -77,7 +76,6 @@ const styles = stylex.create({
     minWidth: 0,
     minHeight: 0,
     flexDirection: "column",
-    color: color.onMedia,
   },
   header: {
     display: "flex",
@@ -206,11 +204,7 @@ export function ImageGallery({
       pages.onIndexChange(index);
   }
 
-  const control = {
-    variant: "ghost",
-    isIconOnly: true,
-    ...stylex.props(mediaButton.tray),
-  } as const;
+  const control = { variant: "ghost", isIconOnly: true } as const;
   return (
     <LightboxDialog {...dialog} onKeyDown={navigate} title={label} kind="media">
       <div {...stylex.props(styles.frame)}>

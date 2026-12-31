@@ -42,7 +42,7 @@ function entries(items: MenuActionsProps["items"]) {
       nested ? (
         <Dropdown.SubmenuTrigger key={id}>
           {row}
-          <Dropdown.Popover placement="right top" aria-label={label}>
+          <Dropdown.Popover aria-label={label}>
             <Dropdown.Menu>{nested}</Dropdown.Menu>
           </Dropdown.Popover>
         </Dropdown.SubmenuTrigger>

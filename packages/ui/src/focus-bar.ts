@@ -34,12 +34,15 @@ export const focusBar = stylex.create({
       },
     },
   },
-  // On what can be taller than the view. The bar stays in sight. Its owner places the `::before`
-  // in the margin and takes its height back out of the flow.
-  along: { ":focus-visible": { "::before": along } },
-  // The same for a passage in it.
+});
+
+/**
+ * On what can be taller than the view. The bar stays in sight. Its owner places the `::before`
+ * in the margin and takes its height back out of the flow.
+ */
+export const focusBarAlong = stylex.create({
+  self: { ":focus-visible": { "::before": along } },
   passages: {
-    "--passage-ring": "none",
     ':has([data-reading-focus="passage"]:focus-visible)': { "::before": along },
   },
 });

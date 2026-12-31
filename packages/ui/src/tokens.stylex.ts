@@ -139,16 +139,30 @@ export const prose = stylex.defineConsts({
 
 /** What a place gives to the parts in it. */
 export const room = stylex.defineVars({
-  // How wide a table may get that does not fit the text around it.
+  // How wide a figure or a table may get that does not fit the text around it.
+  figure: "0px",
   table: "0px",
-  // How high source may get before it scrolls, and what it stands on.
+  // The plane that content stands on, for a part that covers what passes beneath it.
+  ground: "var(--color-canvas)",
+  // How high source may get before it scrolls, and the shade that sets it apart from its ground.
   source: "min(24rem, 60dvh)",
-  sourceFace: "var(--color-canvas)",
+  sourceFill: "var(--surface-secondary)",
+  // The shadow of a bar that floats. Among the controls of a header it is that of a field.
+  barShadow: "var(--overlay-shadow)",
   // Where the bar between two panes stands, measured from their edge.
   paneGrip: "0px",
+  // What a panel keeps free above and below its content.
+  panelBlock: "0px",
+  // From the edge of a row to its words. A list without a card of its own narrows it.
+  rowInset: "var(--layout-card-padding)",
   // The rows of a navigation at rest.
   rowInk: "var(--foreground)",
   rowFill: "transparent",
+  // The words of a borderless button, and its fill under the pointer.
+  ghostInk: "var(--foreground)",
+  ghostFill: "var(--default)",
+  // The folder in front of the name of a file.
+  folderInk: "var(--muted)",
 });
 
 export const corner = stylex.create({
@@ -193,11 +207,6 @@ export const face = stylex.create({
     fontVariantLigatures: "none",
     textAutospace: "no-autospace",
   },
-});
-
-// Row padding reads this so a list without a visible card can narrow it (see RecordGroup).
-export const rowInset = stylex.defineConsts({
-  inline: "var(--layout-row-inset, var(--layout-card-padding))",
 });
 
 const controlHeight =

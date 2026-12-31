@@ -51,7 +51,7 @@ import { PierreReader, type SourceReader } from "@/lib/highlight/PierreReader";
 import { useT } from "@/lib/i18n/index";
 import { fileExtension, workspaceFilePath } from "@/lib/path";
 import { iconGlyph } from "@/ui/icons/index";
-import { DataError, fileIconName, ScrollArea, TextButton } from "@/ui/index";
+import { DataError, fileIconName, ScrollArea } from "@/ui/index";
 
 const styles = stylex.create({
   notices: {
@@ -67,7 +67,7 @@ const styles = stylex.create({
   part: {
     display: "flex",
     alignItems: "center",
-    gap: space.s4,
+    gap: space.s2,
     flexShrink: 0,
     paddingInline: layout.edgeGutter,
     paddingBlock: space.s2,
@@ -317,12 +317,19 @@ export function FilePreview({
         <div {...stylex.props(styles.part, type.uiSm)}>
           <span>{fileRangeText(t, file)}</span>
           {file.startLine > 1 && (
-            <TextButton onClick={() => read.openPart()}>{t("file.part.start")}</TextButton>
+            <Button variant="ghost" tone="muted" size="xs" onClick={() => read.openPart()}>
+              {t("file.part.start")}
+            </Button>
           )}
           {file.moreAfter && (
-            <TextButton onClick={() => read.openPart(file.endLine + 1)}>
+            <Button
+              variant="ghost"
+              tone="muted"
+              size="xs"
+              onClick={() => read.openPart(file.endLine + 1)}
+            >
               {t("file.part.next")}
-            </TextButton>
+            </Button>
           )}
         </div>
       )}

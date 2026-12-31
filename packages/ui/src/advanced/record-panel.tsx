@@ -29,7 +29,7 @@ import {
   type PanelProps,
 } from "../basic/panel";
 import { Toolbar } from "../basic/toolbar";
-import { layout, type, weight } from "../tokens.stylex";
+import { layout, room, type, weight } from "../tokens.stylex";
 
 const styles = stylex.create({
   list: {
@@ -44,7 +44,7 @@ const styles = stylex.create({
     display: { default: "block", ":empty": "none" },
     flexShrink: 0,
     minWidth: 0,
-    paddingBlockEnd: "var(--panel-block)",
+    paddingBlockEnd: room.panelBlock,
   },
   heading: {
     "--ghost-hang": 1,

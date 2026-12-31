@@ -1,6 +1,8 @@
 import * as stylex from "@stylexjs/stylex";
 import { useRef, type ReactNode, type Ref } from "react";
 import { RAISED_SURFACE } from "../control-surface";
+import { raised } from "../control-surface.stylex";
+import { draftPlace } from "./draft.stylex";
 import { DraftInput } from "./draft-input";
 import { FileDrop, type FileDropCue } from "./file-drop";
 import { useSharedRef } from "../shared-ref";
@@ -16,17 +18,17 @@ const choosing = ':has([data-slot="composer-controls"] [aria-expanded="true"])';
 const adding = ':has([data-slot="draft-actions"][data-follow-up])';
 const styles = stylex.create({
   surface: {
-    "--raised-edge": {
-      default: "color-mix(in oklab, var(--foreground) 12%, transparent)",
+    [raised.edge]: {
+      default: null,
       "@media (hover: hover)": {
         ":hover": "color-mix(in oklab, var(--foreground) 16%, transparent)",
       },
     },
-    "--raised-depth": {
-      default: "color-mix(in oklab, var(--shadow-cast) 20%, transparent)",
+    [raised.shadow]: {
+      default: null,
       [writing]: "color-mix(in oklab, var(--shadow-cast) 30%, transparent)",
     },
-    "--draft-placeholder": { default: null, [choosing]: 0 },
+    [draftPlace.placeholder]: { default: null, [choosing]: 0 },
     display: "flex",
     flexDirection: "column",
     containerType: "inline-size",
@@ -51,8 +53,8 @@ const styles = stylex.create({
     },
   },
   editor: {
-    "--draft-inset": draft.textStart,
-    "--draft-travel": {
+    [draftPlace.inset]: draft.textStart,
+    [draftPlace.travel]: {
       default: draft.below,
       ':has([data-slot="draft-attachments"][data-occupied])': "0px",
     },

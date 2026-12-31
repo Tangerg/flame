@@ -1,8 +1,12 @@
 @layer theme, base, components;
 
 @import "./document.css";
+@import "./basic/scroll-frame.css";
 @import "./basic/scroll-shadow.css";
 @import "./basic/pane-split.css";
 @import "./basic/prose.css";
+@import "./basic/prose-table.css";
 @import "./advanced/table-reader.css";
 @import "./advanced/reading-list.css";
+@import "./advanced/message-frame.css";
+@import "./advanced/figure-frame.css";

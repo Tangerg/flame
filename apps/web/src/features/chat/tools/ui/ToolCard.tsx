@@ -92,13 +92,14 @@ export function ToolCard({
           ),
         })}
         actions={
-          background?.controls || actions.length > 0 ? (
+          (background || actions.length > 0) && (
             <>
-              {background?.controls}
+              {background?.actions}
               {actions}
             </>
-          ) : undefined
+          )
         }
+        controls={background?.controls}
         notice={
           feedback.state === "error" && (
             <Notice status="danger" aria-describedby={summaryId}>

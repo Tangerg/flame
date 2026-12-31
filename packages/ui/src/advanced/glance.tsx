@@ -12,6 +12,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
+import { actionVisibility } from "../action-visibility";
 import { controlStyles } from "../control.styles";
 import { ButtonPrimitive } from "../basic/button-primitive";
 import { availableFocusTarget, handoffFocus } from "../focus";
@@ -34,25 +35,15 @@ import type { Tone } from "../tone";
 import { toneInk } from "../tone-ink";
 import { vocab } from "../vocabulary";
 
-const ENGAGED = ":has(:focus-visible, [data-pending])" as const;
-
 const styles = stylex.create({
-  popup: {
-    "--layout-menu-inset": space.s1_5,
-    display: "flex",
-    flexDirection: "column",
-    width: "min(22rem, var(--available-width))",
-    maxHeight: "min(40rem, var(--available-height))",
-    overflow: "hidden",
-    borderRadius: radius.floatingPanel,
-  },
+  popup: { width: "22rem" },
   list: {
     display: "flex",
     flexDirection: "column",
-    flex: 1,
     gap: space.s2,
     minWidth: 0,
     minHeight: 0,
+    maxHeight: "40rem",
     padding: layout.menuInset,
     overflowY: "auto",
     overscrollBehavior: "contain",
@@ -68,9 +59,6 @@ const styles = stylex.create({
     fontWeight: weight.medium,
   },
   row: {
-    "--row-meta": { default: "1", ":hover": "0", [ENGAGED]: "0" },
-    "--row-actions": { default: "0", ":hover": "1", [ENGAGED]: "1" },
-    "--row-events": { default: "none", ":hover": "auto", [ENGAGED]: "auto" },
     position: "relative",
     display: "flex",
     alignItems: "center",
@@ -125,9 +113,6 @@ const styles = stylex.create({
     fontVariantNumeric: "tabular-nums",
     pointerEvents: "none",
   },
-  givesWay: {
-    opacity: { default: "var(--row-meta)", "@media (hover: none)": 0 },
-  },
   actions: {
     gridArea: "1 / 1",
     position: "relative",
@@ -135,11 +120,6 @@ const styles = stylex.create({
     alignItems: "center",
     // A borderless icon button ends its glyph, not its fill, on the row's text edge.
     marginInlineEnd: `calc(-1 * ${space.s1})`,
-    opacity: { default: "var(--row-actions)", "@media (hover: none)": 1 },
-    pointerEvents: {
-      default: "var(--row-events)",
-      "@media (hover: none)": "auto",
-    },
   },
 });
 
@@ -218,7 +198,6 @@ export function Glance({
       <Popover.Content
         aria-label={label}
         placement="bottom end"
-        offset={6}
         initialFocus={place.initialFocus}
         finalFocus={place.finalFocus}
         className={stylex.props(styles.popup).className}
@@ -360,7 +339,11 @@ export function GlanceRow({
     <div
       ref={keepFocusInGlance}
       data-slot="glance-row"
-      {...stylex.props(styles.row, onPress && !disabled && styles.pressable)}
+      {...stylex.props(
+        actionVisibility.host,
+        styles.row,
+        onPress && !disabled && styles.pressable,
+      )}
     >
       {onPress ? (
         <ButtonPrimitive
@@ -388,16 +371,20 @@ export function GlanceRow({
             <span
               id={metaId}
               {...stylex.props(
+                Boolean(actions) && actionVisibility.displaced,
                 styles.meta,
                 vocab.truncate,
                 type.uiSm,
-                Boolean(actions) && styles.givesWay,
               )}
             >
               {meta}
             </span>
           )}
-          {actions && <span {...stylex.props(styles.actions)}>{actions}</span>}
+          {actions && (
+            <span {...stylex.props(styles.actions, actionVisibility.shown)}>
+              {actions}
+            </span>
+          )}
         </span>
       )}
     </div>

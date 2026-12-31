@@ -71,7 +71,11 @@ function Action({
       className={({ disabled }) =>
         buttonClassName(
           { ...small, isIconOnly: !!icon },
-          { disabled, selected, pressed: hold.pressed },
+          {
+            mark: selected ? "on" : undefined,
+            disabled,
+            pressed: hold.pressed,
+          },
         )
       }
     >

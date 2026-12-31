@@ -52,6 +52,22 @@ const styles = stylex.create({
       "--field-edge": "0 0 transparent",
     },
   },
+  // Its fill shows the focus.
+  shaded: {
+    "@layer components": {
+      "--field-fill": {
+        default: "var(--fill)",
+        ":focus-within": "var(--fill-hover)",
+      },
+      outline: {
+        default: "none",
+        "@media (forced-colors: active)": {
+          default: "1px solid FieldText",
+          ":focus-within": "var(--focus-ring)",
+        },
+      },
+    },
+  },
   // Paler than its neighbours and without an edge, so that nobody starts typing.
   readOnly: {
     "@layer components": {
@@ -89,15 +105,23 @@ const styles = stylex.create({
       },
     },
   },
+  grouped: {
+    "@layer components": { "--field-edge": "0 0 transparent", outline: "none" },
+  },
 });
 
 export const fieldInput = styles.input;
+
+/** An input whose group has the edge and the ring. */
+export const groupedInput = [styles.input, styles.grouped];
 
 export interface FieldCondition {
   /** It stands on a card, a dialog or a popover, whose surface is the fill of a field. */
   raised?: boolean;
   /** It reads like the text around it until it is pointed at. */
   quiet?: boolean;
+  /** On a raised surface it shows the focus with its fill instead of a ring. */
+  shaded?: boolean;
   readOnly?: boolean;
   invalid?: boolean;
   disabled?: boolean;
@@ -107,6 +131,7 @@ export interface FieldCondition {
 export function fieldFace({
   raised,
   quiet,
+  shaded,
   readOnly,
   invalid,
   disabled,
@@ -114,6 +139,7 @@ export function fieldFace({
   return [
     styles.base,
     raised && styles.raised,
+    raised && shaded && !invalid && styles.shaded,
     quiet && styles.quiet,
     readOnly && (quiet ? styles.quietReadOnly : styles.readOnly),
     invalid && styles.invalid,

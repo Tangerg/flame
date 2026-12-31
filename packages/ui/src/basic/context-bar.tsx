@@ -3,7 +3,7 @@ import * as stylex from "@stylexjs/stylex";
 import { useRef, type ComponentProps, type ReactNode } from "react";
 import { composeClassName } from "../class-name";
 import { Icon, type IconGlyph } from "./font-scale";
-import { color, motion, radius, space, type, weight } from "../tokens.stylex";
+import { color, motion, radius, space, type } from "../tokens.stylex";
 import { useClampedText } from "./text-clipping";
 import { Tooltip } from "./tooltip";
 import { vocab } from "../vocabulary";
@@ -27,12 +27,12 @@ const styles = stylex.create({
       ":only-child": "100%",
       "@container (width < 22rem)": "100%",
     },
-    gap: space.s1_5,
-    paddingInline: space.s2,
   },
   item: {
     display: "flex",
     alignItems: "center",
+    gap: space.s1_5,
+    paddingInline: space.s2,
     minHeight: "var(--control-height-sm)",
     color: color.muted,
     borderRadius: radius.sm,
@@ -41,11 +41,6 @@ const styles = stylex.create({
     animationDuration: motion.med,
     animationTimingFunction: motion.easeState,
   },
-  trigger: {
-    "--button-fg": color.muted,
-    fontWeight: weight.regular,
-  },
-  choose: { "--button-fg": color.accentSoftForeground },
 });
 
 export interface ContextBarProps {
@@ -106,7 +101,14 @@ function Item({ icon, label, value, fullValue }: ItemProps) {
 
 interface TriggerProps extends Omit<
   ComponentProps<typeof Tooltip.Button>,
-  "size" | "variant" | "isIconOnly" | "hint" | "shortcut"
+  | "size"
+  | "variant"
+  | "tone"
+  | "shape"
+  | "isIconOnly"
+  | "fullWidth"
+  | "hint"
+  | "shortcut"
 > {
   icon: IconGlyph;
   prompt?: boolean;
@@ -125,23 +127,15 @@ function Trigger({
       {...props}
       hint={title}
       variant="ghost"
+      tone={prompt ? "accent" : "muted"}
       size="sm"
       className={composeClassName(
-        stylex.props(
-          styles.entry,
-          styles.trigger,
-          type.uiSm,
-          prompt && styles.choose,
-        ).className,
+        stylex.props(styles.entry).className,
         className,
       )}
     >
       <Icon glyph={icon} size="sm" {...stylex.props(vocab.hold)} />
-      {typeof children === "string" ? (
-        <bdi {...stylex.props(vocab.truncate)}>{children}</bdi>
-      ) : (
-        children
-      )}
+      <bdi {...stylex.props(vocab.truncate, type.uiSm)}>{children}</bdi>
       {props["aria-haspopup"] === "menu" && (
         <Icon
           glyph={ChevronDown}

@@ -5,6 +5,9 @@ export const foundationViews = {
   styles: { id: "styles", title: { en: "Styles", "zh-CN": "样式对照" } },
   sizes: { id: "sizes", title: { en: "Sizes", "zh-CN": "尺寸对照" } },
   states: { id: "states", title: { en: "States", "zh-CN": "状态对照" } },
+  inks: { id: "inks", title: { en: "Ink", "zh-CN": "文字颜色" } },
+  shapes: { id: "shapes", title: { en: "Shapes", "zh-CN": "形状" } },
+  marks: { id: "marks", title: { en: "On and current", "zh-CN": "开启与当前位置" } },
   preset: { id: "preset", title: { en: "Preset", "zh-CN": "预设色" } },
   paper: { id: "white", title: { en: "White", "zh-CN": "白色" } },
   ink: { id: "charcoal", title: { en: "Charcoal", "zh-CN": "炭灰" } },
@@ -161,6 +164,7 @@ export const foundationViews = {
     title: { en: "With RecordPanel", "zh-CN": "列表与详情 RecordPanel" },
   },
   withActions: { id: "actions", title: { en: "With actions", "zh-CN": "带操作" } },
+  withHint: { id: "hint", title: { en: "Hint on approach", "zh-CN": "靠近时提示" } },
   range: { id: "range", title: { en: "Several lines", "zh-CN": "多行" } },
   characters: { id: "characters", title: { en: "Part of a line", "zh-CN": "行内选段" } },
   pinnedPoint: { id: "selected-day", title: { en: "Selected day", "zh-CN": "已选日期" } },
@@ -214,15 +218,22 @@ export const foundationViews = {
 export const foundationButtonVariants = [
   "primary",
   "tertiary",
+  "raised",
   "outline",
   "ghost",
   "danger",
   "danger-soft",
 ] as const satisfies readonly NonNullable<ButtonProps["variant"]>[];
 
-export const foundationControlSizes = ["sm", "md"] as const satisfies readonly NonNullable<
+export const foundationControlSizes = ["xs", "sm", "md"] as const satisfies readonly NonNullable<
   ButtonProps["size"]
 >[];
+
+export const foundationButtonInks = [
+  "muted",
+  "accent",
+  "warning",
+] as const satisfies readonly NonNullable<ButtonProps["tone"]>[];
 
 export const foundationTones = [
   "default",

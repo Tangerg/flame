@@ -1,5 +1,4 @@
 // Shared by every component.
-export { actionVisibility } from "./action-visibility";
 export { focusBar } from "./focus-bar";
 export { formatBytes } from "./byte-size";
 export {
@@ -172,13 +171,11 @@ export {
 export {
   InlineCode,
   Prose,
-  ProseCell,
-  ProseHeaderCell,
   ProseHeading,
-  ProseTable,
   type ProseLevel,
   type ProseProps,
 } from "./basic/prose";
+export { ProseCell, ProseHeaderCell, ProseTable } from "./basic/prose-table";
 export {
   ProviderGlyphContext,
   ProviderIcon,
@@ -452,6 +449,7 @@ export {
   type EvidenceImageLabels,
 } from "./advanced/evidence-image";
 export { FieldList, type FieldListProps } from "./advanced/field-list";
+export { FigureFrame, type FigureFrameProps } from "./advanced/figure-frame";
 export { FigureViewer, type FigureViewerProps } from "./advanced/figure-viewer";
 export {
   FileChanges,
@@ -579,6 +577,7 @@ export {
   type MessageActionButtonProps,
 } from "./advanced/message-actions";
 export { MessageField, type MessageFieldProps } from "./advanced/message-field";
+export { MessageFrame } from "./advanced/message-frame";
 export { MetricTrend, type MetricTrendProps } from "./advanced/metric-trend";
 export {
   ModeMenu,

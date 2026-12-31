@@ -20,7 +20,7 @@ const PLAIN_APPEARANCE = `${APPEARANCE}
 // The pinned gutter covers source text when it scrolls horizontally.
 const NUMBERED_APPEARANCE = `${APPEARANCE}
 :host { --diffs-fg-number-override: var(--muted); }
-[data-gutter] { background-color: ${room.sourceFace}; }`;
+[data-gutter] { background-color: ${room.ground}; }`;
 
 const styles = stylex.create({
   // Let CodeBody scroll the full width of unwrapped source.

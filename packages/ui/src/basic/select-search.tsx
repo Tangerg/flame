@@ -115,7 +115,7 @@ export function SearchedSelect<Value extends string | number>({
               onKeyDown={(event) => guardComboboxEnter(event, list.current)}
               render={({ defaultValue: _defaultValue, ...input }) => (
                 <SearchBox
-                  quiet
+                  leadsList
                   input={{
                     ...input,
                     placeholder: search.label,

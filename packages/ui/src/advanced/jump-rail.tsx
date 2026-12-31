@@ -389,11 +389,7 @@ export function JumpRail({
           );
         })}
         {item && (
-          <Tooltip.Content
-            placement="end"
-            offset={4}
-            {...stylex.props(styles.preview)}
-          >
+          <Tooltip.Content placement="end" {...stylex.props(styles.preview)}>
             <span dir="auto" {...stylex.props(styles.title)}>
               {item.title || itemLabel(previewIndex + 1)}
             </span>

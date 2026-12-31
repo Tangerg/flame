@@ -18,10 +18,6 @@ const styles = stylex.create({
     },
     gap: space.s1,
   },
-  day: {
-    width: "100%",
-    paddingInline: 0,
-  },
 });
 
 /** Uses the same Sunday-based numbering in every time zone. */
@@ -70,7 +66,7 @@ export function WeekdayField({
               key={day}
               value={String(day)}
               aria-label={formatWeekday(locale, day, "long")}
-              {...stylex.props(styles.day)}
+              fullWidth
             >
               {formatWeekday(locale, day, "short")}
             </ToggleButton>

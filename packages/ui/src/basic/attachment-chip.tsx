@@ -7,16 +7,17 @@ import { Icon, type IconGlyph } from "./font-scale";
 import { isImeKey } from "../keyboard";
 import { toneInk } from "../tone-ink";
 import { Popover } from "./popover";
+import { popup } from "./popup.stylex";
 import { ScrollRegion } from "./scroll-region";
 import { Spinner } from "./spinner";
 import {
   color,
-  corner,
   face,
   layout,
   leading,
   motion,
   radius,
+  room,
   space,
   surface,
   type,
@@ -30,6 +31,7 @@ const PEEKED = ":has(> [data-popup-open])";
 
 const chipStyles = stylex.create({
   chip: {
+    [room.ghostFill]: surface.hover,
     display: "inline-flex",
     flexShrink: 0,
     alignItems: "center",
@@ -72,52 +74,21 @@ const chipStyles = stylex.create({
     textDecoration: "none",
   },
   mark: { color: color.muted },
-  closeBox: {
-    display: "grid",
-    height: space.s6,
-    width: space.s6,
-    flexShrink: 0,
-    placeItems: "center",
-    marginInlineEnd: space.s0_5,
-    borderWidth: 0,
-    padding: 0,
-    backgroundColor: {
-      default: "transparent",
-      "@media (hover: hover)": { ":hover": surface.hover },
-    },
-    color: {
-      default: color.muted,
-      "@media (hover: hover)": { ":hover": color.foreground },
-    },
-    transitionProperty: "background-color, color",
-    transitionDuration: motion.fast,
-    transitionTimingFunction: motion.easeState,
-  },
+  close: { marginInlineEnd: space.s0_5 },
 });
+
 const styles = stylex.create({
-  card: {
-    display: "flex",
-    flexDirection: "column",
-    width: "max-content",
-    maxWidth: "min(24rem, var(--available-width))",
-    maxHeight: "min(16rem, var(--available-height))",
-    overflow: "hidden",
-  },
-  codeCard: { maxWidth: "min(36rem, var(--available-width))" },
-  quoteCard: { width: "24rem", maxHeight: "var(--available-height)" },
-  quote: {
-    maxHeight: "16rem",
-    minHeight: 0,
-    paddingBlockEnd: space.s1,
-    tabSize: "6em",
-  },
+  card: { width: "max-content", maxWidth: `min(24rem, ${popup.width})` },
+  codeCard: { maxWidth: `min(36rem, ${popup.width})` },
+  quoteCard: { width: "24rem" },
+  quote: { paddingBlockEnd: space.s1, tabSize: "6em" },
   details: {
     flexShrink: 0,
     paddingInline: space.s4,
     paddingBlockEnd: space.s2,
   },
   notes: {
-    maxHeight: "min(12rem, 0.42 * var(--available-height))",
+    maxHeight: `min(12rem, 0.42 * ${popup.height})`,
     whiteSpace: "pre-wrap",
     overflowWrap: "anywhere",
     color: color.foregroundSoft,
@@ -130,6 +101,8 @@ const styles = stylex.create({
     color: color.muted,
   },
   text: {
+    minHeight: 0,
+    maxHeight: "16rem",
     paddingBlock: space.s3,
     paddingInline: space.s4,
     color: color.foregroundSoft,
@@ -184,7 +157,6 @@ export function AttachmentChip({
   ...action
 }: AttachmentChipProps) {
   const valueId = useId();
-  const closeLabelId = valueId + "-close";
   const valueRef = useRef<HTMLSpanElement>(null);
   const clipped = useClampedText(valueRef, children);
   const tip = clipped ? children : hint;
@@ -263,19 +235,19 @@ export function AttachmentChip({
         </Tooltip>
       )}
       {remove && (
-        <Tooltip>
-          <ButtonPrimitive
-            {...stylex.props(chipStyles.closeBox, corner.pill)}
-            onClick={remove.onClick}
-            aria-labelledby={closeLabelId + " " + valueId}
-          >
-            <Icon glyph={X} size="xs" />
-            <span id={closeLabelId} className="sr-only">
-              {remove.label}
-            </span>
-          </ButtonPrimitive>
-          <Tooltip.Content>{remove.label}</Tooltip.Content>
-        </Tooltip>
+        <Tooltip.Button
+          aria-label={`${remove.label} ${children}`}
+          hint={remove.label}
+          variant="ghost"
+          tone="muted"
+          size="xs"
+          shape="pill"
+          isIconOnly
+          onClick={remove.onClick}
+          {...stylex.props(chipStyles.close)}
+        >
+          <Icon glyph={X} size="xs" />
+        </Tooltip.Button>
       )}
     </span>
   );
@@ -296,7 +268,7 @@ function PreviewButton({
 }) {
   const { text, origin, code, details } = preview;
   const [open, setOpen] = useState(false);
-  const popup = useRef<HTMLDivElement>(null);
+  const card = useRef<HTMLDivElement>(null);
   return (
     <Popover openOnHover onPress={onOpen} open={open} onOpenChange={setOpen}>
       <ButtonPrimitive
@@ -318,16 +290,16 @@ function PreviewButton({
           }
           event.preventDefault();
           if (open) {
-            popup.current?.focus();
+            card.current?.focus();
           } else {
             setOpen(true);
           }
         }}
       />
       <Popover.Content
-        ref={popup}
+        ref={card}
         tabIndex={-1}
-        initialFocus={onOpen ? popup : undefined}
+        initialFocus={onOpen ? card : undefined}
         placement="top start"
         aria-label={label}
         {...stylex.props(

@@ -1,6 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
 import { useContentVisible } from "../content-visibility";
+import { draftPlace } from "./draft.stylex";
 import { color, motion } from "../tokens.stylex";
 
 const styles = stylex.create({
@@ -12,9 +13,9 @@ const styles = stylex.create({
     flexShrink: 0,
     // It moves within the padding around it only, even across a paste or a quick reversal.
     height: "var(--draft-height, auto)",
-    minHeight: "calc(var(--draft-height) - 2 * var(--draft-travel, 0px))",
-    maxHeight: "calc(var(--draft-height) + 2 * var(--draft-travel, 0px))",
-    marginInline: "calc(-1 * var(--draft-inset, 0px))",
+    minHeight: `calc(var(--draft-height) - 2 * ${draftPlace.travel})`,
+    maxHeight: `calc(var(--draft-height) + 2 * ${draftPlace.travel})`,
+    marginInline: `calc(-1 * ${draftPlace.inset})`,
     transitionProperty: "height",
     transitionDuration: motion.fast,
     transitionTimingFunction: motion.easeOut,
@@ -25,7 +26,7 @@ const styles = stylex.create({
 export const draftText = stylex.create({
   text: {
     flexShrink: 0,
-    paddingInline: "var(--draft-inset, 0px)",
+    paddingInline: draftPlace.inset,
     outline: "none",
     overflowY: "auto",
     whiteSpace: "pre-wrap",
@@ -35,13 +36,13 @@ export const draftText = stylex.create({
   placeholder: {
     position: "absolute",
     insetBlockStart: 0,
-    insetInline: "var(--draft-inset, 0px)",
+    insetInline: draftPlace.inset,
     overflow: "hidden",
     whiteSpace: "nowrap",
     textOverflow: "ellipsis",
     pointerEvents: "none",
     color: color.foregroundFaint,
-    opacity: "var(--draft-placeholder, 1)",
+    opacity: draftPlace.placeholder,
     transitionProperty: "opacity",
     transitionDuration: motion.fast,
     transitionTimingFunction: motion.easeOut,

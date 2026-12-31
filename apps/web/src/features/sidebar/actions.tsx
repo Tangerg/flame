@@ -5,7 +5,7 @@ import { useRef } from "react";
 import { formatHotkey, parseHotkey } from "@tanstack/hotkeys";
 import { PLUGINS_PANE } from "@/features/settings/public/paneIDs";
 import { Icon } from "@/ui/index";
-import { NavRow, actionVisibility, HoverTrack, Kbd, vocab, Dropdown, MenuActions } from "@flame/ui";
+import { NavRow, HoverTrack, Kbd, vocab, Dropdown, MenuActions } from "@flame/ui";
 import { useLocale, useT } from "@/lib/i18n/index";
 import { useWorkIndexActions } from "@/features/navigation/public/workIndex";
 import { openWorkspaceSettingsPane } from "@/features/workspace/public/navigation";
@@ -46,13 +46,12 @@ function ResourcesMenu() {
     >
       <NavRow
         icon={iconGlyph("library")}
-        trailing={<Icon name="chevron-down" size="xs" {...stylex.props(actionVisibility.shown)} />}
+        hint={<Icon name="chevron-down" size="xs" />}
         ref={trigger}
       >
         {t("sidebar.action.resources")}
       </NavRow>
       <Dropdown.Popover
-        placement="bottom start"
         finalFocus={() => workspace.navigation.activeViewId() === openedFrom.current}
       >
         <Dropdown.Menu>
@@ -110,13 +109,7 @@ function SidebarActions() {
         }}
         aria-haspopup="dialog"
         aria-keyshortcuts={hotkey && !("code" in hotkey) ? formatHotkey(hotkey) : undefined}
-        trailing={
-          shortcut && (
-            <Kbd variant="light" {...stylex.props(actionVisibility.shown)}>
-              {shortcut}
-            </Kbd>
-          )
-        }
+        hint={shortcut && <Kbd variant="light">{shortcut}</Kbd>}
       >
         {t("sidebar.action.search")}
       </NavRow>

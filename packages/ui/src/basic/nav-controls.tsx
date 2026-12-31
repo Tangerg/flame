@@ -3,15 +3,9 @@ import { ChevronDown } from "@flame/icons/react";
 import type { Ref } from "react";
 import { Icon, type IconGlyph } from "./font-scale";
 import { Tooltip } from "./tooltip";
-import { layout, motion, radius, space } from "../tokens.stylex";
+import { motion } from "../tokens.stylex";
 
 export const navControls = stylex.create({
-  // Lies inside a row, whose corners it follows.
-  button: {
-    "--button-size": layout.controlHeightXs,
-    borderRadius: `calc(${radius.row} - ${space.s1})`,
-    outlineOffset: { ":focus-visible": 0 },
-  },
   chevron: {
     flexShrink: 0,
     transitionProperty: "rotate, opacity",
@@ -44,9 +38,8 @@ export function NavActionButton({ action }: { action: NavAction }) {
       disabled={action.disabled}
       onClick={action.onClick}
       variant="ghost"
-      size="sm"
+      size="xs"
       isIconOnly
-      {...stylex.props(navControls.button)}
     >
       <Icon glyph={action.icon} size="sm" />
     </Tooltip.Button>
@@ -61,9 +54,8 @@ export function NavToggleButton({ toggle }: { toggle: NavToggle }) {
       aria-expanded={toggle.open}
       onClick={toggle.onToggle}
       variant="ghost"
-      size="sm"
+      size="xs"
       isIconOnly
-      {...stylex.props(navControls.button)}
     >
       <Icon
         glyph={ChevronDown}

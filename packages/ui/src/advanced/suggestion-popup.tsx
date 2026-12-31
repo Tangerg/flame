@@ -14,20 +14,22 @@ import { layerSide, useAnchoredLayer } from "../basic/anchored-layer";
 import { Button } from "../basic/button";
 import { ButtonPrimitive } from "../basic/button-primitive";
 import { optionItem } from "../basic/option-item.styles";
+import { optionPopupStyles, overlayMotion } from "../basic/overlay.styles";
+import { popup } from "../basic/popup.stylex";
 import { ScrollShadow } from "../basic/scroll-shadow";
 import { isImeKey } from "../keyboard";
-import { optionPopupStyles, overlayMotion } from "../overlay.styles";
+import { OVERLAY_SURFACE } from "../control-surface";
 import { color, layout, space, type } from "../tokens.stylex";
 
 const styles = stylex.create({
   popup: {
     boxSizing: "border-box",
     width: "max-content",
-    minWidth: "min(14rem, var(--available-width))",
-    maxWidth: "min(30rem, 90vw, var(--available-width))",
-    maxHeight: "min(20rem, var(--available-height))",
+    minWidth: `min(14rem, ${popup.width})`,
+    maxWidth: `min(30rem, ${popup.width})`,
+    maxHeight: `min(20rem, ${popup.height})`,
   },
-  wide: { width: "min(22rem, 90vw, var(--available-width))" },
+  wide: { width: "22rem" },
   list: {
     minHeight: 0,
     padding: layout.menuInset,
@@ -188,6 +190,7 @@ export function SuggestionPopup({
           "aria-label": label,
         })}
         {...stylex.props(
+          OVERLAY_SURFACE.face,
           optionPopupStyles.surface,
           overlayMotion(motion),
           styles.popup,

@@ -10,6 +10,7 @@ import {
   type RefObject,
 } from "react";
 import { Icon } from "./font-scale";
+import { besideTrigger } from "./overlay-placement";
 import {
   useHiddenPopupRelease,
   useHiddenRootRetirement,
@@ -118,9 +119,7 @@ export function useOptionPopup(
     detached,
     portalRef,
     positioner: {
-      align: "start" as const,
-      sideOffset: 4,
-      style: { zIndex: "var(--layer-overlay)" },
+      ...besideTrigger("bottom start"),
       render: (props: ComponentPropsWithRef<"div">, state: PopupState) => (
         <Positioner
           {...props}

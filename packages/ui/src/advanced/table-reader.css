@@ -1,6 +1,6 @@
 /* In a text, the words of a table start and end on its edges, and the row fills reach past them. */
 [data-prose] [data-slot="table-reader"] {
-  margin-block: calc(var(--prose-space) * 4);
+  margin-block: calc(var(--table-gap) * 4);
 }
 :is([data-prose], [data-prose] li) > [data-slot="table-reader"] {
   --table-bleed: calc(var(--fs-ui-md) / 2);
@@ -28,7 +28,7 @@
 [data-prose]
   > [data-prose-level]
   + [data-slot="table-reader"]:not([data-clipped], [data-table-actions]) {
-  --table-caption-gap: calc(2 * var(--prose-space));
+  --table-caption-gap: calc(2 * var(--table-gap));
   --table-actions-lift: calc(-100% - var(--table-caption-gap));
   margin-block-start: var(--table-caption-gap);
 }
@@ -140,15 +140,16 @@
 [data-slot="table-reader-preview"] > table {
   min-width: max-content;
 }
-[data-slot="table-reader-preview"]
-  > table
-  > :is(thead, tbody)
-  > tr
-  > :not(:first-child, :last-child) {
-  padding-inline: 0.5em;
+[data-slot="table-reader-preview"] > table > :is(thead, tbody) > tr {
+  > * {
+    padding-inline: 0.5em;
+  }
+  /* The words of the outer columns stand in line with the title. */
+  > :is(:first-child, :last-child) {
+    padding-inline: var(--table-edge);
+  }
 }
 [data-slot="table-reader-viewport"][data-whole-columns] {
-  --frame-end: 0px;
   scroll-snap-type: x proximity;
 }
 /* WebKit only snaps to cells in view, even with a sticky header. */
@@ -158,77 +159,4 @@
   > tr
   > :not(:first-child) {
   scroll-snap-align: none end;
-}
-[data-slot="table-reader-viewport"][data-pinned-column] {
-  --frame-start: 0px;
-  --cell-inset: 0px;
-  --column-background: var(--color-canvas);
-}
-:is(
-    [data-slot="table-reader-viewport"],
-    [data-slot="table-reader-preview"]
-  )[data-pinned-column]
-  > table
-  > :is(thead, tbody)
-  > tr
-  > :first-child {
-  position: sticky;
-  background-color: var(--column-background, var(--overlay));
-  background-image:
-    linear-gradient(var(--border), var(--border)),
-    linear-gradient(
-      var(--table-row-fill, transparent),
-      var(--table-row-fill, transparent)
-    );
-  background-repeat: no-repeat;
-  background-size:
-    1px 100%,
-    100% 100%;
-}
-/* Keep the divider on the cell. A generated child changes WebKit's
-   intrinsic width for dates that mix digits with ideographs. It stands
-   inside the edge, as the next column begins right there. */
-:is(
-    [data-slot="table-reader-viewport"],
-    [data-slot="table-reader-preview"]
-  )[data-pinned-column]
-  > table:dir(ltr)
-  > :is(thead, tbody)
-  > tr
-  > :first-child {
-  left: calc(-1 * var(--cell-inset));
-  background-position:
-    right 0.25em top,
-    0 0;
-}
-:is(
-    [data-slot="table-reader-viewport"],
-    [data-slot="table-reader-preview"]
-  )[data-pinned-column]
-  > table:dir(rtl)
-  > :is(thead, tbody)
-  > tr
-  > :first-child {
-  right: calc(-1 * var(--cell-inset));
-  background-position:
-    left 0.25em top,
-    0 0;
-}
-[data-slot="table-reader-viewport"] > table > thead,
-[data-slot="table-reader-preview"] > table > thead {
-  position: sticky;
-  inset-block-start: 0;
-  z-index: 1;
-}
-[data-slot="table-reader-viewport"] > table > thead {
-  background-color: var(--color-canvas);
-}
-@media (forced-colors: none) {
-  /* WebKit counts a protruding header pseudo-element in the scroll height. */
-  [data-slot="table-reader-viewport"][data-overflow-y-start] > table > thead {
-    box-shadow: 0 7px 7px -3px var(--color-canvas);
-  }
-}
-[data-slot="table-reader-preview"] > table > thead {
-  background-color: var(--overlay);
 }

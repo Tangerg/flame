@@ -3,8 +3,9 @@ import * as stylex from "@stylexjs/stylex";
 import { useRef, type ReactElement, type ReactNode } from "react";
 import { ContentVisibility } from "../content-visibility";
 import { isImeKey } from "../keyboard";
+import { OVERLAY_SURFACE } from "../control-surface";
 import { OverlayContent } from "../surface-context";
-import { radius, surface } from "../tokens.stylex";
+import { radius } from "../tokens.stylex";
 
 const styles = stylex.create({
   layer: {
@@ -36,8 +37,6 @@ const styles = stylex.create({
       width: "min(20rem, calc(100% - 3rem))",
       borderStartEndRadius: radius.floatingPanel,
       borderEndEndRadius: radius.floatingPanel,
-      backgroundColor: surface.overlay,
-      boxShadow: "var(--overlay-shadow)",
       overflow: "clip",
       pointerEvents: "auto",
       touchAction: "pan-y",
@@ -99,7 +98,7 @@ export function Drawer({
         <BaseDrawer.Viewport {...stylex.props(styles.screen, styles.viewport)}>
           <BaseDrawer.Popup
             ref={popup}
-            {...stylex.props(styles.panel)}
+            {...stylex.props(OVERLAY_SURFACE.face, styles.panel)}
             aria-label={label}
             initialFocus={close}
             finalFocus={() => {

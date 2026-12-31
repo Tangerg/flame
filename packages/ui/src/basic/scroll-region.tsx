@@ -46,11 +46,7 @@ interface HorizontalFrame {
   targetWidth: number;
 }
 
-export function horizontalPlacement(
-  region: HTMLElement,
-  target: Element,
-  padding = 0,
-) {
+export function horizontalPlacement(region: HTMLElement, target: Element) {
   const bounds = target.getBoundingClientRect();
   const frame: HorizontalFrame = {
     clientWidth: region.clientWidth,
@@ -65,8 +61,17 @@ export function horizontalPlacement(
     return { frame, displacement: null };
   const style = getComputedStyle(target);
   const ring = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
-  const before = padding + Math.max(ring, parseFloat(style.scrollMarginLeft));
-  const after = padding + Math.max(ring, parseFloat(style.scrollMarginRight));
+  const port = getComputedStyle(region);
+  const before = Math.max(
+    ring,
+    (parseFloat(port.scrollPaddingLeft) || 0) +
+      parseFloat(style.scrollMarginLeft),
+  );
+  const after = Math.max(
+    ring,
+    (parseFloat(port.scrollPaddingRight) || 0) +
+      parseFloat(style.scrollMarginRight),
+  );
   const room = Math.max(0, region.clientWidth - bounds.width);
   const scale = before + after > room ? room / (before + after) : 1;
   const start = region.getBoundingClientRect().left + region.clientLeft;

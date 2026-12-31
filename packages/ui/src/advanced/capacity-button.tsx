@@ -6,10 +6,7 @@ import { Tooltip } from "../basic/tooltip";
 import { gap, vocab } from "../vocabulary";
 
 const styles = stylex.create({
-  panel: {
-    width: "min(18rem, var(--available-width))",
-    overflowWrap: "anywhere",
-  },
+  panel: { width: "18rem", overflowWrap: "anywhere" },
   dial: { width: "var(--icon-md)", height: "var(--icon-md)" },
 });
 

@@ -1,6 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import type { ReactNode } from "react";
-import { color, radius, space, surface } from "../tokens.stylex";
+import { MEDIA_SURFACE } from "../control-surface";
+import { radius, space } from "../tokens.stylex";
 import type { ImageSource, ImageViewportLabels } from "../image-view";
 import { ZoomControls, ZoomSurface } from "./zoom-surface";
 
@@ -11,7 +12,6 @@ const styles = stylex.create({
     flex: 1,
     minWidth: 0,
     minHeight: 0,
-    backgroundColor: surface.mediaField,
   },
   image: {
     display: "block",
@@ -29,7 +29,6 @@ const styles = stylex.create({
     rowGap: space.s1,
     paddingBlockStart: space.s1,
     paddingBlockEnd: space.s3,
-    color: color.onMedia,
   },
 });
 
@@ -53,14 +52,14 @@ export function ImageViewport({
   navigation?: ReactNode;
 }) {
   return (
-    <div {...stylex.props(styles.frame)}>
+    <div {...stylex.props(MEDIA_SURFACE.field, styles.frame)}>
       <ZoomSurface
         image={image}
         label={label}
         footer={
           <div {...stylex.props(styles.tray)}>
             {navigation}
-            <ZoomControls labels={labels} media />
+            <ZoomControls labels={labels} />
           </div>
         }
       >

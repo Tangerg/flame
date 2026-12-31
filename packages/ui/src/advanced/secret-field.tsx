@@ -6,7 +6,7 @@ import { Icon } from "../basic/font-scale";
 import { isImeKey } from "../keyboard";
 import { useSharedRef } from "../shared-ref";
 import { Input, type InputProps } from "../basic/text-field";
-import { color, space } from "../tokens.stylex";
+import { layout, space } from "../tokens.stylex";
 import { Tooltip } from "../basic/tooltip";
 
 const styles = stylex.create({
@@ -19,10 +19,9 @@ const styles = stylex.create({
   action: {
     position: "absolute",
     insetInlineEnd: space.s1,
-    "--button-fg": color.muted,
   },
   withAction: {
-    paddingInlineEnd: "calc(var(--control-height-sm) + 2 * var(--spacing))",
+    paddingInlineEnd: `calc(${layout.controlHeightXs} + 2 * ${space.s1})`,
   },
 });
 
@@ -109,8 +108,9 @@ export function SecretField({
         <Tooltip.Button
           aria-label={revealed ? hideLabel : showLabel}
           variant="ghost"
+          tone="muted"
           isIconOnly
-          size="sm"
+          size="xs"
           type="button"
           onMouseDown={(event) => {
             if (event.button === 0) event.preventDefault();

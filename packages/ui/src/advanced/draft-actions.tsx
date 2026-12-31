@@ -5,7 +5,7 @@ import { Button } from "../basic/button";
 import { useFocusExit } from "../focus";
 import { Icon, type IconGlyph } from "../basic/font-scale";
 import { themeTransition } from "../theme-motion";
-import { corner, space } from "../tokens.stylex";
+import { space } from "../tokens.stylex";
 import { Tooltip } from "../basic/tooltip";
 
 const styles = stylex.create({
@@ -17,11 +17,7 @@ const styles = stylex.create({
   },
   control: { display: "flex", flexShrink: 0 },
   additional: { display: "flex", minWidth: 0, marginInlineEnd: space.s2 },
-  follow: {
-    paddingInline: space.s3,
-    gap: space.s1_5,
-    overflowWrap: "anywhere",
-  },
+  follow: { overflowWrap: "anywhere" },
 });
 
 export interface DraftAction {
@@ -91,8 +87,8 @@ export function DraftActions({
             onMouseDown={(event) => event.preventDefault()}
             onClick={send.onClick}
             variant={stop.isAside ? "tertiary" : "primary"}
-            size="md"
-            {...stylex.props(corner.pill, styles.follow)}
+            shape="pill"
+            {...stylex.props(styles.follow)}
           >
             {!send.isPending && (
               <AnimatePresence initial={false}>
@@ -135,8 +131,7 @@ export function DraftActions({
           onClick={action.onClick}
           variant={follow || stop?.isAside ? "tertiary" : "primary"}
           isIconOnly
-          size="md"
-          {...stylex.props(corner.pill)}
+          shape="pill"
         >
           <motion.span
             {...stylex.props(styles.control)}

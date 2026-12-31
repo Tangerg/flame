@@ -84,13 +84,13 @@ const styles = stylex.create({
       boxShadow: "var(--field-shadow)",
       outline: { "@media (forced-colors: active)": "2px solid ButtonText" },
       outlineOffset: { "@media (forced-colors: active)": -2 },
-      scale: "var(--thumb-scale, 1)",
+      scale: "var(--slider-thumb-scale, 1)",
       transitionProperty: "scale",
       transitionDuration: motion.fast,
       transitionTimingFunction: motion.easeState,
     },
   },
-  dragging: { cursor: "grabbing", "--thumb-scale": motion.pressThumb },
+  dragging: { cursor: "grabbing", "--slider-thumb-scale": motion.pressThumb },
   resting: { cursor: "default" },
 });
 

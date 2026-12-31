@@ -9,15 +9,15 @@ import { color } from "../tokens.stylex";
 import { vocab } from "../vocabulary";
 
 const styles = stylex.create({
-  picker: { width: "min(20rem, calc(100svw - 2rem))" },
+  picker: { width: "20rem" },
   current: {
     minWidth: 0,
     overflow: "hidden",
     whiteSpace: "nowrap",
     textOverflow: "ellipsis",
   },
+  label: { flex: "1 1 auto", minWidth: 0 },
   detail: {
-    marginInlineStart: "auto",
     color: color.muted,
     fontVariantNumeric: "tabular-nums",
     overflowWrap: "anywhere",
@@ -81,7 +81,9 @@ function ChoiceGroup<Value extends string>({
           onAfterClose={onAfterClose}
         >
           {icon && <Icon glyph={icon} {...stylex.props(vocab.muted)} />}
-          {option.content ?? <bdi>{option.label}</bdi>}
+          <bdi {...stylex.props(styles.label)}>
+            {option.content ?? option.label}
+          </bdi>
           {option.detail != null && (
             <bdi {...stylex.props(styles.detail)}>{option.detail}</bdi>
           )}
@@ -123,7 +125,6 @@ function ChoiceMenuRoot<Value extends string>({
       )}
       <Dropdown.Popover
         placement={placement}
-        offset={6}
         aria-label={group.label}
         {...stylex.props(action && styles.picker)}
       >

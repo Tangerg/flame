@@ -14,7 +14,9 @@ import { useContentVisible } from "../content-visibility";
 import { CopyButton } from "../basic/copy-button";
 import { Icon } from "../basic/font-scale";
 import { LightboxDialog } from "./lightbox-dialog";
-import { Prose, ProseTable } from "../basic/prose";
+import { lightbox } from "./lightbox-dialog.stylex";
+import { Prose } from "../basic/prose";
+import { ProseTable } from "../basic/prose-table";
 import { ScrollFrame } from "../basic/scroll-frame";
 import { hasScrollRange, useScrollReach } from "../scroll-reach";
 import {
@@ -28,7 +30,7 @@ import {
   type RowRange,
   type TablePosition,
 } from "./table-viewport";
-import { color, fontSize, motion, room, space } from "../tokens.stylex";
+import { color, fontSize, motion, prose, room, space } from "../tokens.stylex";
 import { Tooltip } from "../basic/tooltip";
 
 // Rewrapping the last column when a table starts to scroll could keep it scrolling even after
@@ -44,7 +46,8 @@ const styles = stylex.create({
       ":is([data-clipped])": "auto minmax(0, 1fr)",
     },
     alignItems: "start",
-    rowGap: `var(--prose-space, ${space.s1})`,
+    "--table-gap": { default: space.s1, ":is([data-prose] *)": prose.step },
+    rowGap: "var(--table-gap)",
     width: {
       default: "calc(100% + 2 * var(--table-bleed, 0px))",
       ":is([data-wide])": `max(100% + 2 * var(--table-bleed, 0px), ${room.table})`,
@@ -113,28 +116,52 @@ const styles = stylex.create({
     },
   },
   preview: {
-    "--cell-inset": "var(--document-inset)",
+    "--table-edge": lightbox.documentInset,
     width: "max-content",
-    minWidth: "calc(100% + 2 * var(--cell-inset))",
-    marginInline: "calc(-1 * var(--cell-inset))",
+    minWidth: "100%",
   },
 });
 
-function useRowLabels(
+interface ColumnFit {
+  /** The first column names the rows and leaves room for the others beside it. */
+  pinned: boolean;
+  /** A whole number of the others takes up that room. */
+  whole: boolean;
+}
+
+const FREE: ColumnFit = { pinned: false, whole: false };
+
+function useColumnFit(
   tableRef: RefObject<HTMLTableElement | null>,
   children: ReactNode,
   enabled = true,
-) {
+): ColumnFit {
+  const [fit, setFit] = useState(FREE);
   useLayoutEffect(() => {
-    if (!enabled) return;
+    const settle = ({ pinned, whole }: ColumnFit) =>
+      setFit((prev) =>
+        prev.pinned === pinned && prev.whole === whole
+          ? prev
+          : { pinned, whole },
+      );
     const table = tableRef.current;
     const frame = table?.parentElement;
     const port = frame?.closest<HTMLElement>('[role="region"]');
     const columns = Array.from(table?.tHead?.rows[0]?.cells ?? []);
     const first = columns[0];
-    if (!table || !frame || !port || !first || columns.length < 3) return;
-    // Don't leave links or a whole column behind the row labels.
-    if (table.querySelector("a, button, input, [tabindex]")) return;
+    if (
+      !enabled ||
+      !table ||
+      !frame ||
+      !port ||
+      !first ||
+      columns.length < 3 ||
+      // Don't leave links or a whole column behind the row labels.
+      table.querySelector("a, button, input, [tabindex]")
+    ) {
+      settle(FREE);
+      return;
+    }
     // Use sizes from before distributing spare space. Reusing the widened
     // values would keep a scrollbar after the table fits again.
     const natural = table.offsetWidth;
@@ -142,11 +169,7 @@ function useRowLabels(
     const unit = hasScrollRange(natural, port.clientWidth)
       ? numericColumnWidth(values)
       : 0;
-    const release = () => {
-      frame.style.removeProperty("--table-value-width");
-      delete frame.dataset.pinnedColumn;
-      frame.removeAttribute("data-whole-columns");
-    };
+    const release = () => frame.style.removeProperty("--table-value-width");
     const measure = () => {
       const width = port.clientWidth;
       const label = first.offsetWidth;
@@ -158,8 +181,11 @@ function useRowLabels(
         (unit
           ? unit <= available
           : columns.every((cell) => cell.offsetWidth <= available));
-      if (!fits) return release();
-      frame.toggleAttribute("data-pinned-column", true);
+      if (!fits) {
+        release();
+        settle(FREE);
+        return;
+      }
       if (unit) {
         // Preserve fractional space. Rounding both widths independently
         // can make WebKit snap the first column a pixel past the edge.
@@ -171,12 +197,10 @@ function useRowLabels(
       }
       // A mixed-width table must be free to reveal any part of a cell.
       const step = width / Math.round(width / label);
-      frame.toggleAttribute(
-        "data-whole-columns",
-        frame === port &&
-          (unit > 0 ||
-            columns.every((cell) => Math.abs(cell.offsetWidth - step) < 1)),
-      );
+      const whole =
+        unit > 0 ||
+        columns.every((cell) => Math.abs(cell.offsetWidth - step) < 1);
+      settle({ pinned: true, whole });
     };
     measure();
     const resize = new ResizeObserver(measure);
@@ -187,6 +211,7 @@ function useRowLabels(
       release();
     };
   }, [enabled, tableRef, children]);
+  return fit;
 }
 
 function TablePreview({
@@ -196,14 +221,16 @@ function TablePreview({
   tableRef: RefObject<HTMLTableElement | null>;
   children: ReactNode;
 }) {
-  useRowLabels(tableRef, children);
+  const { pinned } = useColumnFit(tableRef, children);
   return (
     <Prose
       scale="message"
       data-slot="table-reader-preview"
       {...stylex.props(styles.preview)}
     >
-      <ProseTable ref={tableRef}>{children}</ProseTable>
+      <ProseTable ref={tableRef} pinnedHeader pinnedColumn={pinned}>
+        {children}
+      </ProseTable>
     </Prose>
   );
 }
@@ -282,7 +309,7 @@ export function TableReader({
     vertical,
   } = useScrollReach(visible ? track : undefined, "content");
   const reachable = scroll.tabIndex === 0;
-  useRowLabels(tableRef, children, visible && horizontal);
+  const fit = useColumnFit(tableRef, children, visible && horizontal);
   const rows = vertical ? shown : null;
   const rowCountId = useId();
   const expandLabel = reachable ? labels.viewFull : labels.expand;
@@ -305,10 +332,6 @@ export function TableReader({
       const cell = table.querySelector(":scope > tbody > tr > :is(td, th)");
       const toolbar = actions.getBoundingClientRect();
       const header = head?.getBoundingClientRect();
-      root.style.setProperty(
-        "--frame-header-height",
-        `${header?.height ?? 0}px`,
-      );
       const style = getComputedStyle(root);
       // Overlay only empty space in the last heading. Moving the buttons
       // must not change the width of any column.
@@ -361,7 +384,6 @@ export function TableReader({
       root.style.removeProperty("--table-min-height");
       root.style.removeProperty("--table-action-inset");
       root.style.removeProperty("--table-actions-offset");
-      root.style.removeProperty("--frame-header-height");
     };
   }, [visible, reachable]);
 
@@ -419,6 +441,7 @@ export function TableReader({
           finalFocus={preview !== "navigated"}
           title={labels.preview}
           kind="document"
+          edgeToEdge
           closeLabel={labels.close}
           contentLabel={labels.content}
           contentDirection={direction}
@@ -470,15 +493,20 @@ export function TableReader({
         {...scroll}
         dir={direction}
         pinnedHeader
+        pinnedStart={fit.pinned}
+        wholeColumns={fit.whole}
         reach={{ horizontal, vertical }}
         endRoom={CELL_INSET}
-        contentElement={<ProseTable ref={tableRef} />}
+        contentElement={
+          <ProseTable ref={tableRef} pinnedHeader pinnedColumn={fit.pinned} />
+        }
         data-slot="table-reader-viewport"
         {...stylex.props(styles.viewport)}
         role={reachable ? "region" : undefined}
         aria-label={reachable ? labels.content : undefined}
         aria-describedby={rows ? rowCountId : undefined}
         data-column-range={horizontal ? "" : undefined}
+        data-whole-columns={fit.whole ? "" : undefined}
         data-focus-inset={reachable ? "" : undefined}
         onKeyDown={(event) => handleTableKeyDown(event, tableRef.current)}
       >

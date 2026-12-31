@@ -7,11 +7,11 @@ import { DiffFileTooltip } from "./diff-files";
 import { Disclosure } from "../basic/disclosure";
 import { splitPath } from "../basic/file-name";
 import { FileLabel, fileRow, type FileSummary } from "./file-row";
-import { font, space, surface, type } from "../tokens.stylex";
+import { font, room, space, surface, type } from "../tokens.stylex";
 import { vocab } from "../vocabulary";
 
 const styles = stylex.create({
-  frame: { backgroundColor: surface.canvas },
+  frame: { [room.ground]: surface.canvas, backgroundColor: surface.canvas },
   heading: {
     display: "flex",
     width: "100%",

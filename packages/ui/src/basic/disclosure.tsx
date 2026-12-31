@@ -20,6 +20,7 @@ import {
   fontSize,
   layout,
   motion,
+  room,
   space,
   weight,
 } from "../tokens.stylex";
@@ -34,7 +35,7 @@ const styles = stylex.create({
       position: "relative",
       // The rows of a list bleed their fills into the gutter. This one has no fill, so it
       // takes the inset back to keep its text on the edge of the column.
-      paddingInline: { default: null, [RECORD]: "var(--layout-row-inset)" },
+      paddingInline: { default: null, [RECORD]: room.rowInset },
     },
   },
   bar: {

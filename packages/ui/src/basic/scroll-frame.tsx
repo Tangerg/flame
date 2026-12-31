@@ -2,18 +2,27 @@ import { DirectionProvider } from "@base-ui/react/direction-provider";
 import { ScrollArea } from "@base-ui/react/scroll-area";
 import * as stylex from "@stylexjs/stylex";
 import { clsx } from "clsx";
-import type { ComponentPropsWithRef, ReactElement } from "react";
+import {
+  useLayoutEffect,
+  useRef,
+  type ComponentPropsWithRef,
+  type ReactElement,
+} from "react";
 import {
   isReaderKey,
   scrollReaderWithForeignSelection,
   scrollReaderWithLocalArrow,
 } from "../reader-selection";
+import { useSharedRef } from "../shared-ref";
+import { frame as told } from "./scroll-frame.stylex";
 import { scrollWithHorizontalArrow } from "./scroll-region";
-import { color, motion, radius, space } from "../tokens.stylex";
+import { color, motion, radius, room, space, surface } from "../tokens.stylex";
 
 const inlineEdge = "20px";
 const blockEdge = "16px";
 const railWidth = "12px";
+const scrolledInline = ":is([data-overflow-x-start])";
+const scrolledBlock = ":is([data-overflow-y-start])";
 const inlineFade = `linear-gradient(var(--frame-direction), transparent, #000 min(var(--frame-start), var(--scroll-area-overflow-x-start, 0px)), #000 calc(100% - min(var(--frame-end), var(--scroll-area-overflow-x-end, 0px))), transparent)`;
 const blockFade = `linear-gradient(to bottom, transparent, #000 min(var(--frame-top), var(--scroll-area-overflow-y-start, 0px)), #000 calc(100% - min(${blockEdge}, var(--scroll-area-overflow-y-end, 0px))), transparent)`;
 
@@ -52,7 +61,24 @@ const styles = stylex.create({
     "--frame-start": inlineEdge,
     "--frame-end": inlineEdge,
     "--frame-top": blockEdge,
-    // Leave a revealed word clear of the fade and any pinned content.
+    [told.railRoom]: {
+      default: "0px",
+      ":is([data-has-overflow-x])": railWidth,
+    },
+    [told.cover]: {
+      default: "transparent",
+      [scrolledInline]: room.ground,
+      [scrolledBlock]: room.ground,
+    },
+    [told.headerEdge]: {
+      default: "transparent",
+      [scrolledBlock]: surface.separator,
+    },
+    [told.columnEdge]: {
+      default: "transparent",
+      [scrolledInline]: surface.separator,
+    },
+    // Leave a revealed word clear of the fade and of a pinned header.
     scrollPaddingInlineStart: {
       ":is([data-has-overflow-x])": "var(--frame-start)",
     },
@@ -60,8 +86,7 @@ const styles = stylex.create({
       ":is([data-has-overflow-x])": "var(--frame-end)",
     },
     scrollPaddingBlockStart: {
-      ":is([data-has-overflow-y])":
-        "var(--frame-header-height, var(--frame-top))",
+      ":is([data-has-overflow-y])": "var(--frame-header, var(--frame-top))",
     },
     scrollPaddingBlockEnd: { ":is([data-has-overflow-y])": blockEdge },
     maskComposite: "intersect",
@@ -73,6 +98,7 @@ const styles = stylex.create({
   },
   pinnedHeader: { "--frame-top": "0px" },
   pinnedStart: { "--frame-start": "0px" },
+  wholeColumns: { "--frame-end": "0px" },
   // Without it the last row in view would lie under the lower rail.
   strip: {
     borderBlockEndWidth: railWidth,
@@ -132,6 +158,25 @@ const styles = stylex.create({
   },
 });
 
+// A first column may be pinned only where the frame is wide enough.
+function measurePinned(viewport: HTMLElement) {
+  const table = viewport.querySelector("table");
+  if (!table) return;
+  const resize = new ResizeObserver(() => {
+    const label = table.tBodies[0]?.rows[0]?.cells[0];
+    const isPinned = label && getComputedStyle(label).position === "sticky";
+    const { style } = viewport;
+    style.setProperty("--frame-header", `${table.tHead?.offsetHeight ?? 0}px`);
+    style.setProperty(
+      "--frame-label",
+      isPinned ? `${label.offsetWidth}px` : "",
+    );
+  });
+  resize.observe(viewport);
+  resize.observe(table);
+  return () => resize.disconnect();
+}
+
 // Keep the viewport as the public scroll and focus target. Only the painted
 // thumb changes thickness, so dragging never changes the hit area or layout.
 export function ScrollFrame({
@@ -143,8 +188,10 @@ export function ScrollFrame({
   bare,
   pinnedHeader,
   pinnedStart,
+  wholeColumns,
   reach,
   endRoom,
+  ref,
   ...viewport
 }: ComponentPropsWithRef<"div"> & {
   contentElement?: ReactElement;
@@ -152,9 +199,11 @@ export function ScrollFrame({
   bare?: boolean;
   /** Replaces the viewport's own element. */
   render?: ScrollArea.Viewport.Props["render"];
-  /** Set for each edge whose content stays in view, which must not fade. */
+  /** Set for each part of its table that stays in view. */
   pinnedHeader?: boolean;
   pinnedStart?: boolean;
+  /** Set while it scrolls by whole columns, so that none is cut off at its end. */
+  wholeColumns?: boolean;
   /** Which ways it scrolls, where its owner has measured that. */
   reach?: { horizontal: boolean; vertical: boolean };
   /**
@@ -163,10 +212,17 @@ export function ScrollFrame({
    */
   endRoom?: string;
 }) {
+  const own = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (own.current && (pinnedHeader || pinnedStart)) {
+      return measurePinned(own.current);
+    }
+  }, [pinnedHeader, pinnedStart]);
   const port = stylex.props(
     styles.viewport,
     pinnedHeader && styles.pinnedHeader,
     pinnedStart && styles.pinnedStart,
+    wholeColumns && styles.wholeColumns,
     !!endRoom && reach?.horizontal && reach.vertical && styles.strip,
   );
   const overflow = {
@@ -188,7 +244,9 @@ export function ScrollFrame({
     >
       <ScrollArea.Viewport
         {...viewport}
+        ref={useSharedRef(own, ref)}
         data-reading-scroll=""
+        data-pinned-header={pinnedHeader ? "" : undefined}
         className={clsx(port.className, className)}
         style={reach ? { ...style, ...overflow } : style}
         onKeyDown={(event) => {

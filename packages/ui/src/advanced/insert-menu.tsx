@@ -4,14 +4,10 @@ import { createContext, use, useId, useRef, type ReactNode } from "react";
 import { useChoiceFocus, type ChoiceOrigin } from "./choice-focus";
 import { Dropdown } from "../basic/dropdown";
 import { Icon, type IconGlyph } from "../basic/font-scale";
-import { color, corner, leading, space } from "../tokens.stylex";
+import { color, leading, space } from "../tokens.stylex";
 import { Tooltip } from "../basic/tooltip";
-import { vocab } from "../vocabulary";
 
 const styles = stylex.create({
-  popup: {
-    animationName: { default: null, ":is([data-ending-style])": "none" },
-  },
   label: { minWidth: 0, overflowWrap: "anywhere" },
   note: {
     display: "block",
@@ -126,15 +122,14 @@ function Menu({ label, origin, files, children }: InsertMenuProps) {
           aria-label={label}
           variant="ghost"
           isIconOnly
-          size="md"
-          {...stylex.props(corner.pill, vocab.hold)}
+          shape="pill"
         >
           <Icon glyph={Plus} size="lg" data-glyph="full" />
         </Tooltip.Button>
         <Dropdown.Popover
           ref={popup.popupRef}
           placement="top start"
-          {...stylex.props(styles.popup)}
+          instantExit
           finalFocus={() => {
             const insert = pending.current;
             pending.current = null;

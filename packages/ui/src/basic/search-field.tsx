@@ -1,5 +1,5 @@
 import { Input as BaseInput } from "@base-ui/react/input";
-import { Search, X } from "@flame/icons/react";
+import { Search } from "@flame/icons/react";
 import {
   use,
   useRef,
@@ -12,19 +12,17 @@ import { CloseButton } from "./close-button";
 import { Icon } from "./font-scale";
 import { isImeKey } from "../keyboard";
 import { useRetainedFocus } from "./retained-focus";
-import { searchFieldClasses } from "./search-field.styles";
+import { searchFieldClasses, type SearchLook } from "./search-field.styles";
 import { useSharedRef } from "../shared-ref";
 import { SurfaceContext } from "../surface-context";
 
-interface SearchBoxProps {
+interface SearchBoxProps extends SearchLook {
   /** The props of whichever input owns the text. */
   input: ComponentPropsWithRef<"input">;
   /** Empties the field on Escape and by the button `clearLabel` names. */
   onClear?(): void;
   clearLabel?: string;
   children?: ReactNode;
-  /** Leads a list of its own, wherever that stands. */
-  quiet?: boolean;
   invalid?: boolean;
   disabled?: boolean;
   className?: string;
@@ -37,13 +35,15 @@ export function SearchBox({
   onClear,
   clearLabel,
   children,
-  quiet = false,
+  size,
+  leadsList = false,
   invalid = false,
   disabled = false,
   className,
   style,
 }: SearchBoxProps) {
-  const raised = use(SurfaceContext) || quiet;
+  const raised = use(SurfaceContext) || leadsList;
+  const look = { size, leadsList };
   const field = useRef<HTMLInputElement>(null);
   const attach = useSharedRef(field, ref);
   const empty = !input.value;
@@ -52,11 +52,14 @@ export function SearchBox({
       data-slot="search-field"
       style={style}
       className={clsx(
-        searchFieldClasses.group({ raised, invalid, disabled }),
+        searchFieldClasses.group(look, { raised, invalid, disabled }),
         className,
       )}
     >
-      <Icon glyph={Search} className={searchFieldClasses.icon} />
+      <Icon
+        glyph={Search}
+        className={searchFieldClasses.icon(look, { raised, invalid })}
+      />
       <input
         {...input}
         ref={attach}
@@ -90,18 +93,19 @@ export function SearchBox({
             field.current?.focus();
           }}
           className={searchFieldClasses.clear(empty)}
-        >
-          <Icon glyph={X} size="sm" />
-        </CloseButton>
+        />
       )}
     </div>
   );
 }
 
-export interface SearchFieldProps extends Omit<
-  ComponentPropsWithRef<"input">,
-  "children" | "defaultValue" | "onChange" | "type" | "value"
-> {
+export interface SearchFieldProps
+  extends
+    Omit<
+      ComponentPropsWithRef<"input">,
+      "children" | "defaultValue" | "onChange" | "size" | "type" | "value"
+    >,
+    SearchLook {
   value: string;
   onValueChange(value: string): void;
   /** Names the button that empties the field; without it only Escape does. */
@@ -116,8 +120,10 @@ export function SearchField({
   className,
   clearLabel,
   disabled = false,
+  leadsList,
   onValueChange,
   placeholder,
+  size,
   style,
   value,
   ...props
@@ -138,6 +144,8 @@ export function SearchField({
           input={element}
           onClear={() => onValueChange("")}
           clearLabel={clearLabel}
+          size={size}
+          leadsList={leadsList}
           invalid={state.valid === false}
           disabled={state.disabled || disabled}
           className={className}

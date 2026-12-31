@@ -4,7 +4,6 @@ import { Button } from "../basic/button";
 import { Form, FormField } from "./form";
 import { Popover } from "../basic/popover";
 import { Input } from "../basic/text-field";
-import { layout, radius } from "../tokens.stylex";
 import { Tooltip } from "../basic/tooltip";
 
 const styles = stylex.create({
@@ -16,13 +15,7 @@ const styles = stylex.create({
     whiteSpace: "nowrap",
     fontVariantNumeric: "tabular-nums",
   },
-  popup: {
-    width: "min(21rem, var(--available-width))",
-    maxHeight: "var(--available-height)",
-    overflowY: "auto",
-    padding: layout.compactGutter,
-    borderRadius: radius.floatingPanel,
-  },
+  panel: { width: "21rem" },
 });
 
 export function CellJump({
@@ -63,43 +56,43 @@ export function CellJump({
       <Popover.Content
         aria-label={labels.field}
         placement="bottom start"
-        offset={6}
         initialFocus={input}
         finalFocus={() => !jumped.current}
-        {...stylex.props(styles.popup)}
       >
-        <Form
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (entry === undefined) return;
-            const issue = onJump(entry.trim());
-            if (issue) {
-              setError(issue);
-              return;
-            }
-            jumped.current = true;
-            setEntry(undefined);
-          }}
-        >
-          <FormField
-            label={labels.field}
-            error={error}
-            action={<Button type="submit">{labels.go}</Button>}
+        <Popover.Dialog {...stylex.props(styles.panel)}>
+          <Form
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (entry === undefined) return;
+              const issue = onJump(entry.trim());
+              if (issue) {
+                setError(issue);
+                return;
+              }
+              jumped.current = true;
+              setEntry(undefined);
+            }}
           >
-            <Input
-              ref={input}
-              dir="ltr"
-              autoComplete="off"
-              spellCheck={false}
-              value={entry ?? address}
-              onFocus={(event) => event.currentTarget.select()}
-              onChange={(event) => {
-                setEntry(event.target.value);
-                setError(undefined);
-              }}
-            />
-          </FormField>
-        </Form>
+            <FormField
+              label={labels.field}
+              error={error}
+              action={<Button type="submit">{labels.go}</Button>}
+            >
+              <Input
+                ref={input}
+                dir="ltr"
+                autoComplete="off"
+                spellCheck={false}
+                value={entry ?? address}
+                onFocus={(event) => event.currentTarget.select()}
+                onChange={(event) => {
+                  setEntry(event.target.value);
+                  setError(undefined);
+                }}
+              />
+            </FormField>
+          </Form>
+        </Popover.Dialog>
       </Popover.Content>
     </Popover>
   );

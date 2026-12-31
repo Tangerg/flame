@@ -7,6 +7,7 @@ import {
   type ReactNode,
 } from "react";
 import { actionVisibility } from "../action-visibility";
+import { approach } from "../approach.stylex";
 import { Icon, type IconGlyph } from "../basic/font-scale";
 import { motion, space } from "../tokens.stylex";
 import { Tooltip } from "../basic/tooltip";
@@ -46,17 +47,14 @@ const styles = stylex.create({
     display: "flex",
     flexWrap: "wrap",
     flexShrink: 0,
-    transitionProperty: "opacity",
-    transitionDuration: motion.fast,
-    transitionTimingFunction: motion.easeState,
   },
   pinned: {
     animationName: appear,
     animationDuration: motion.fast,
     animationTimingFunction: motion.easeState,
     [fine]: {
-      opacity: { [secondary]: "var(--reveal, 1)" },
-      pointerEvents: { [secondary]: "var(--reveal-events, auto)" },
+      opacity: { [secondary]: approach.shown },
+      pointerEvents: { [secondary]: approach.events },
     },
   },
   start: { marginInlineStart: outdent },

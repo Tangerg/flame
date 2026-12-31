@@ -44,7 +44,7 @@ function MoreMenuRoot({
       >
         <Icon glyph={Ellipsis} />
       </Tooltip.Button>
-      <Dropdown.Popover placement="bottom end" offset={6}>
+      <Dropdown.Popover placement="bottom end">
         <Dropdown.Menu aria-label={label}>
           <TriggerContext value={trigger}>{children}</TriggerContext>
         </Dropdown.Menu>

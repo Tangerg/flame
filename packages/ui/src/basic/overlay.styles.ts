@@ -1,18 +1,17 @@
 import * as stylex from "@stylexjs/stylex";
-import { controlStyles } from "./control.styles";
-import { fontSize, layout, motion, radius, surface } from "./tokens.stylex";
+import { controlStyles } from "../control.styles";
+import { fontSize, layout, motion, radius } from "../tokens.stylex";
+import { popup } from "./popup.stylex";
 
 export const optionPopupStyles = stylex.create({
   surface: {
     "@layer components": {
-      backgroundColor: surface.overlay,
       borderRadius: radius.floatingPanel,
       display: "flex",
       flexDirection: "column",
       overflowY: "auto",
       overscrollBehavior: "contain",
-      transformOrigin: "var(--transform-origin)",
-      boxShadow: "var(--overlay-shadow)",
+      transformOrigin: popup.origin,
       outline: "none",
       fontSize: fontSize.uiMd,
       lineHeight: "var(--control-line-height-sm)",

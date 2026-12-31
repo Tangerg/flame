@@ -69,7 +69,7 @@ const styles = stylex.create({
   // A figure or a table that does not fit the text uses the free room beside it. The figure
   // stays centered and clear of the rail, and the table keeps its start edge.
   reply: {
-    "--figure-room": `calc(100cqi - 2 * ${space.s14})`,
+    [room.figure]: `calc(100cqi - 2 * ${space.s14})`,
     [room.table]: `calc((100cqi + 100%) / 2 - ${space.s8})`,
   },
 });

@@ -53,7 +53,7 @@ const styles = stylex.create({
 });
 
 const appearance = `${DIFF_APPEARANCE}
-:host { --diffs-bg: ${room.sourceFace}; }
+:host { --diffs-bg: ${room.ground}; }
 [data-separator=line-info-basic] {
   block-size: 1lh;
 }`;

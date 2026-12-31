@@ -26,10 +26,33 @@ const ALIGN: Record<Edge, Align> = {
   end: "end",
 };
 
-export function positionerPlacement(placement: Placement): {
-  side: Side;
-  align: Align;
-} {
+const LAYER = { zIndex: "var(--layer-overlay)" };
+
+/** Every popup stands at the same distance from the control that opens it. */
+export function besideTrigger(placement: Placement) {
   const [side, cross] = placement.split(" ") as [Edge, Edge | undefined];
-  return { side: SIDE[side], align: cross ? ALIGN[cross] : "center" };
+  return {
+    side: SIDE[side],
+    align: cross ? ALIGN[cross] : "center",
+    sideOffset: 6,
+    style: LAYER,
+  };
 }
+
+/** A context menu opens with the pointer at its corner, just outside of the first row. */
+export const atPointer = {
+  side: "bottom",
+  align: "start",
+  sideOffset: -5,
+  alignOffset: 2,
+  style: LAYER,
+} as const;
+
+/** A submenu clears the inset of its menu, and its first row is level with the item. */
+export const besideItem = {
+  side: "inline-end",
+  align: "start",
+  sideOffset: 8,
+  alignOffset: -4,
+  style: LAYER,
+} as const;

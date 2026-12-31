@@ -3,35 +3,25 @@ import * as stylex from "@stylexjs/stylex";
 import type { ComponentProps, ReactNode } from "react";
 import { composeClassName } from "../class-name";
 import { Icon } from "./font-scale";
-import {
-  color,
-  fontSize,
-  motion,
-  space,
-  surface,
-  weight,
-} from "../tokens.stylex";
+import { color, fontSize, motion, space } from "../tokens.stylex";
 import { Tooltip } from "./tooltip";
 import { vocab } from "../vocabulary";
 
 const compact = "@container (width < 480px)";
 const styles = stylex.create({
+  // It shares a narrow row with others.
   button: {
-    "--button-fg": color.muted,
     minWidth: 0,
-    fontSize: { default: null, "@container (width < 380px)": fontSize.uiSm },
-    gap: { default: space.s1_5, [compact]: space.s1 },
+    gap: { default: null, [compact]: space.s1 },
     paddingInline: { default: space.s2, [compact]: space.s1 },
   },
-  warning: {
-    "--button-fg": color.warningSoftForeground,
-    "--button-bg-hover": surface.warningSoft,
+  label: {
+    fontSize: { default: null, "@container (width < 380px)": fontSize.uiSm },
   },
   detail: {
     display: { default: null, "@container (width < 330px)": "none" },
     color: color.muted,
     fontSize: fontSize.uiSm,
-    fontWeight: weight.regular,
     maxWidth: "12ch",
   },
   chevron: {
@@ -49,7 +39,10 @@ export interface ToolButtonProps extends Omit<
   | "children"
   | "size"
   | "variant"
+  | "tone"
+  | "shape"
   | "isIconOnly"
+  | "fullWidth"
   | "aria-label"
   | "aria-labelledby"
   | "title"
@@ -81,16 +74,20 @@ export function ToolButton({
     <Tooltip.Button
       {...props}
       className={composeClassName(
-        stylex.props(styles.button, tone && styles[tone]).className,
+        stylex.props(styles.button).className,
         className,
       )}
       aria-label={name}
       hint={hint ?? (popup ? value : actionLabel)}
       variant="ghost"
+      tone={tone ?? "muted"}
       size="md"
     >
       {leading}
-      <bdi data-slot="tool-button-label" {...stylex.props(vocab.truncate)}>
+      <bdi
+        data-slot="tool-button-label"
+        {...stylex.props(vocab.truncate, styles.label)}
+      >
         {label}
       </bdi>
       {detail && (

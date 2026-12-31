@@ -3,7 +3,7 @@ import { ChoiceList, type ChoiceListProps } from "./choice-list";
 import { useMoreRows } from "./more-rows";
 import { RecordButton, RecordGroup, RecordSummary } from "../basic/records";
 import { InlineDiff } from "../basic/inline-diff";
-import { layout, rowInset, space } from "../tokens.stylex";
+import { layout, room, space } from "../tokens.stylex";
 import { vocab } from "../vocabulary";
 
 export interface EditLine {
@@ -39,7 +39,7 @@ export type EditListProps<Target = never> = {
 );
 
 const styles = stylex.create({
-  row: { paddingInline: rowInset.inline, paddingBlock: layout.rowPadding },
+  row: { paddingInline: room.rowInset, paddingBlock: layout.rowPadding },
   line: { display: "flex", alignItems: "baseline", gap: space.s1_5 },
 });
 

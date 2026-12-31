@@ -45,14 +45,8 @@ import {
 import { markQuoteLine, quoteLineRangeProps } from "./quote-source";
 import { ScrollRegion } from "../basic/scroll-region";
 import { TaskListItem } from "../basic/task-list-item";
-import {
-  InlineCode,
-  ProseCell,
-  ProseHeaderCell,
-  ProseHeading,
-  ProseTable,
-  type ProseLevel,
-} from "../basic/prose";
+import { InlineCode, ProseHeading, type ProseLevel } from "../basic/prose";
+import { ProseCell, ProseHeaderCell, ProseTable } from "../basic/prose-table";
 import { color, fontSize } from "../tokens.stylex";
 import { rehypeTypesetting } from "./typesetting";
 

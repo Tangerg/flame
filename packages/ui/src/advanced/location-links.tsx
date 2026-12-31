@@ -4,7 +4,7 @@ import { useRef } from "react";
 import { Button } from "../basic/button";
 import { Dropdown } from "../basic/dropdown";
 import { Icon } from "../basic/font-scale";
-import { space } from "../tokens.stylex";
+import { layout, space } from "../tokens.stylex";
 import { Tooltip } from "../basic/tooltip";
 
 const styles = stylex.create({
@@ -18,10 +18,8 @@ const styles = stylex.create({
     fontVariantNumeric: "tabular-nums",
   },
   target: {
-    fontVariantNumeric: "tabular-nums",
+    minWidth: layout.controlHeightSm,
     overflowWrap: "anywhere",
-    paddingInline: space.s1_5,
-    minWidth: "var(--control-height-sm)",
   },
 });
 
@@ -54,7 +52,7 @@ export function LocationLinks<Id extends string | number>({
           <Tooltip.Button
             key={item.id}
             size="sm"
-            variant={item.current ? "tertiary" : "ghost"}
+            variant="ghost"
             aria-label={item.label}
             aria-current={item.current}
             disabled={disabled}
@@ -81,7 +79,7 @@ export function LocationLinks<Id extends string | number>({
         {summary ?? label}
         <Icon glyph={ChevronDown} size="xs" />
       </Button>
-      <Dropdown.Popover placement="bottom start">
+      <Dropdown.Popover>
         <Dropdown.Menu aria-label={label}>
           {items.map((item) => (
             <Dropdown.Item

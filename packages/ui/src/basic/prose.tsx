@@ -2,7 +2,6 @@ import * as stylex from "@stylexjs/stylex";
 import { clsx } from "clsx";
 import type { ComponentPropsWithRef } from "react";
 import { useHeadingLevel } from "../heading-level";
-import { visibleText } from "../markdown-syntax";
 import { room, type } from "../tokens.stylex";
 
 const styles = stylex.create({
@@ -63,49 +62,4 @@ export function ProseHeading({
 /** Code within a line of a text. */
 export function InlineCode(props: ComponentPropsWithRef<"code">) {
   return <code dir="ltr" {...props} data-slot="inline-code" />;
-}
-
-/** A table that belongs to a text. Its rows are told apart by their fill. */
-export function ProseTable(props: ComponentPropsWithRef<"table">) {
-  return <table dir="auto" {...props} data-slot="prose-table" />;
-}
-
-const VALUE =
-  /^[-+−±~≈<>≤≥]?\s*[$¥€£]?\d[\d,\u202f\u00a0]*(?:\.\d+)?\s*(?:[%×]|[a-zA-Z]{1,3}|\p{Script=Han}{1,3})?$/u;
-const TIME = /^\d{1,2}:\d{2}(?::\d{2})?$/;
-const WORDLESS = /^[^\p{L}\p{N}]*$/u;
-
-type ProseCellProps<Tag extends "td" | "th"> = ComponentPropsWithRef<Tag> & {
-  /** Whether it holds a value, which stays on one line. Its text decides when this is unset. */
-  numeric?: boolean;
-};
-
-const mark = (isSet: boolean) => (isSet ? "" : undefined);
-
-/** A cell of a `ProseTable`. */
-export function ProseCell({ numeric, ...props }: ProseCellProps<"td">) {
-  const text = visibleText(props.children).trim();
-  // A dash or a sign in a column of values stands for one.
-  const isMissing =
-    (props.style?.textAlign ?? props.align) === "right" && WORDLESS.test(text);
-  return (
-    <td
-      dir="auto"
-      {...props}
-      data-numeric={mark(numeric ?? (isMissing || VALUE.test(text)))}
-      data-words={mark(/\s/.test(text))}
-    />
-  );
-}
-
-/** Names a column of a `ProseTable`, or a row with `scope="row"`. */
-export function ProseHeaderCell({ numeric, ...props }: ProseCellProps<"th">) {
-  const text = visibleText(props.children).trim();
-  return (
-    <th
-      {...props}
-      data-numeric={mark(numeric ?? (VALUE.test(text) || TIME.test(text)))}
-      data-align={props.style?.textAlign ?? props.align}
-    />
-  );
 }

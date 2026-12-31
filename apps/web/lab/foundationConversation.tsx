@@ -1,5 +1,5 @@
 import { createTranslator } from "@flame/component-sdk";
-import { CircleAlert, FileText, Terminal, Bot, Stop, Pencil } from "@flame/icons/react";
+import { CircleAlert, FileText, Terminal, Bot, PanelRight, Stop, Pencil } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
 import { useRef, useState } from "react";
 import {
@@ -10,11 +10,11 @@ import {
   ReaderDialog,
   Icon,
   Tooltip,
-  actionVisibility,
   activityLine,
   Button,
   Conversation,
   MessageActions,
+  MessageFrame,
   CopyButton,
   isImeKey,
   Markdown,
@@ -35,7 +35,6 @@ import { foundationViews as views } from "./foundationVariants";
 import type { LabExampleProps, LabLocale } from "./story";
 
 const layout = stylex.create({
-  reply: { display: "flex", flexDirection: "column", gap: "0.5rem" },
   reader: { display: "flex", flexDirection: "column", minWidth: 0, height: "min(23rem, 85dvh)" },
   message: {
     containerType: "inline-size",
@@ -313,7 +312,7 @@ function ReplyWithActions({
 }: LabExampleProps & { text: string; pinned: boolean }) {
   const { locale, variant } = props;
   return (
-    <div {...stylex.props(layout.reply, actionVisibility.host)}>
+    <MessageFrame>
       <span data-copyable="">{text}</span>
       <MessageActions pinned={pinned}>
         <CopyButton
@@ -326,7 +325,7 @@ function ReplyWithActions({
           variant={variant === "rated" ? views.stored.id : views.plain.id}
         />
       </MessageActions>
-    </div>
+    </MessageFrame>
   );
 }
 
@@ -349,15 +348,33 @@ export function MessageActionsExample(props: LabExampleProps) {
   );
 }
 
-export function ActivityLineExample({ locale, variant }: LabExampleProps) {
+export function ActivityLineExample({ locale, variant, observe }: LabExampleProps) {
   const copy = foundationMessages[locale];
+  const [running, setRunning] = useState(variant === views.running.id);
   if (variant === views.running.id) {
     return (
       <ActivityLine
         icon={FileText}
         detail={{ kind: "path", value: file }}
-        label={copy.readingNotes}
-        active
+        label={running ? copy.readingNotes : copy.readNotes}
+        active={running}
+        status={running ? undefined : copy.taskStopped}
+        controls={
+          running && (
+            <Tooltip.Button
+              aria-label={copy.stopText}
+              isIconOnly
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                setRunning(false);
+                observe("running", false);
+              }}
+            >
+              <Icon glyph={Stop} />
+            </Tooltip.Button>
+          )
+        }
       />
     );
   }
@@ -376,7 +393,22 @@ export function ActivityLineExample({ locale, variant }: LabExampleProps) {
   }
   return (
     <>
-      <ActivityLine icon={FileText} detail={{ kind: "path", value: file }} label={copy.readNotes}>
+      <ActivityLine
+        icon={FileText}
+        detail={{ kind: "path", value: file }}
+        label={copy.readNotes}
+        actions={
+          <Tooltip.Button
+            aria-label={copy.open}
+            isIconOnly
+            size="sm"
+            variant="ghost"
+            onClick={() => observe("open", file)}
+          >
+            <Icon glyph={PanelRight} />
+          </Tooltip.Button>
+        }
+      >
         <RecordBody>{copy.readerBody}</RecordBody>
       </ActivityLine>
       <ActivityLine
@@ -487,7 +519,6 @@ export function ActivityLinkExample({ variant, locale, observe }: LabExampleProp
               isIconOnly
               size="sm"
               variant="ghost"
-              className={stylex.props(actionVisibility.shown).className}
               onClick={() => {
                 setRunning(false);
                 observe("running", false);

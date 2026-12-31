@@ -1,0 +1,16 @@
+/* What is pinned is never covered, so a control in it is not scrolled clear of it. */
+[data-pinned-header]
+  > table
+  > thead
+  :is(a, button, input, select, textarea, [tabindex]) {
+  scroll-margin-block-start: calc(-1 * var(--frame-header, 0px));
+}
+/* With padding instead, typing in the pinned column would scroll the others back. */
+[data-pinned-header]
+  > table
+  > :is(thead, tbody)
+  > tr
+  > :not(:first-child)
+  :is(a, button, input, select, textarea, [tabindex]) {
+  scroll-margin-inline-start: calc(var(--frame-label, 0px) + var(--spacing));
+}

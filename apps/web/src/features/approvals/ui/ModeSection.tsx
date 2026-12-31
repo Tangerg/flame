@@ -15,9 +15,7 @@ import { runtimeCommandsAvailable } from "@/features/connection/public/serviceSt
 import { APPROVAL_FIELDS, useSettingsField } from "@/features/settings/public/fieldFocus";
 import { useLocale, useT } from "@/lib/i18n/index";
 import { useId, useState } from "react";
-import { color, leading } from "@flame/ui/tokens.stylex";
 const m = stylex.create({
-  muted: { color: color.muted, lineHeight: leading.body },
   heading: { "--ghost-hang": 1, width: "fit-content", maxWidth: "100%" },
 });
 
@@ -95,9 +93,7 @@ function ModeChoices({
       />
       <Disclosure>
         <Disclosure.Heading {...stylex.props(m.heading)}>
-          <Disclosure.Trigger
-            render={<Button variant="ghost" size="sm" {...stylex.props(m.muted)} />}
-          >
+          <Disclosure.Trigger render={<Button variant="ghost" tone="muted" size="sm" />}>
             {t("approvals.mode.permissions", { mode: t(APPROVAL_MODE_LABEL_KEY[mode]) })}
             <Disclosure.Indicator />
           </Disclosure.Trigger>
