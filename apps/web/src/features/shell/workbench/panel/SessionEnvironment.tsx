@@ -5,7 +5,7 @@ import { useExtensionPoint } from "@/extensions/selectors/extensions";
 import type { AgentSessionSummary } from "@/features/agent/public/session";
 import { useCommandAction } from "@/features/command/public/commandAction";
 import { useRuntimeCapability } from "@/features/connection/public/capabilities";
-import { useRuntimeProcess } from "@/features/connection/public/runtime";
+import { useOnThisComputer, useRuntimeProcess } from "@/features/connection/public/runtime";
 import { RuntimeLocation } from "@/features/connection/public/runtimeLocation";
 import { openWorkspaceViewInDock } from "@/features/workspace/public/navigation";
 import { useWorkspaceCheckout } from "@/features/workspace/public/queries";
@@ -16,9 +16,9 @@ import { Icon, iconGlyph } from "@/ui/icons/index";
 
 export function useSessionEnvironment(workspaceId?: string) {
   const t = useT();
-  const { local } = useWorkspace();
   const process = useRuntimeProcess();
-  const onThisComputer = process !== null && local.available();
+  const local = useOnThisComputer();
+  const onThisComputer = process !== null && local;
   const elsewhere =
     process && !onThisComputer && !isLoopbackEndpoint(process.endpoint) ? process : undefined;
   const canReadGit = useRuntimeCapability("git");
@@ -75,7 +75,7 @@ export function EnvironmentRows({
         meta={
           !available
             ? t("folder.row.missing")
-            : elsewhere && <RuntimeLocation endpoint={elsewhere.endpoint} onThisComputer={false} />
+            : elsewhere && <RuntimeLocation endpoint={elsewhere.endpoint} />
         }
         actions={
           available &&

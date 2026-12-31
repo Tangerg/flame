@@ -73,6 +73,7 @@ export function createVisualClient(runtimeClient: () => FlameClient, messages: N
       throw new Error("Visual Runtime endpoint is not bound");
     },
   };
+  const endpointListeners = new Set<() => void>();
   const stream: RuntimeStream = {
     process: () => projection.store.getState().process,
     connectionGeneration: () => projection.store.getState().connection,
@@ -86,29 +87,35 @@ export function createVisualClient(runtimeClient: () => FlameClient, messages: N
     status: projection.status,
     connection: stream,
     localWorkspaceAvailable: () => false,
-    endpoint: createRuntimeEndpoint({
-      read: () => configuration.read(),
-      defaultTarget: () => configuration.defaultTarget(),
-      usesHostCredential: () => configuration.usesHostCredential(),
-      reset: () => {
-        const changed = configuration.reset();
-        if (changed) {
-          for (const listener of replacements) {
-            listener();
+    endpoint: createRuntimeEndpoint(
+      {
+        read: () => configuration.read(),
+        defaultTarget: () => configuration.defaultTarget(),
+        usesHostCredential: () => configuration.usesHostCredential(),
+        reset: () => {
+          const changed = configuration.reset();
+          if (changed) {
+            for (const listener of replacements) {
+              listener();
+            }
           }
-        }
-        return changed;
-      },
-      replace: (next) => {
-        const changed = configuration.replace(next);
-        if (changed) {
-          for (const listener of replacements) {
-            listener();
+          return changed;
+        },
+        replace: (next) => {
+          const changed = configuration.replace(next);
+          if (changed) {
+            for (const listener of replacements) {
+              listener();
+            }
           }
-        }
-        return changed;
+          return changed;
+        },
       },
-    }),
+      (listener) => {
+        endpointListeners.add(listener);
+        return () => endpointListeners.delete(listener);
+      },
+    ),
   };
   const agent = composeAgent(runtimeClient, navigation, stream, scope, messages);
   agent.dependencies = {
@@ -206,6 +213,11 @@ export function createVisualClient(runtimeClient: () => FlameClient, messages: N
     Wrapper,
     bindEndpoint(next: RuntimeEndpointConfiguration) {
       configuration = next;
+    },
+    endpointChanged() {
+      for (const listener of endpointListeners) {
+        listener();
+      }
     },
     async dispose() {
       goals.dispose();

@@ -44,10 +44,10 @@ export function AttachedRows({
   align?: "end";
 }) {
   const t = useT();
-  let number = 0;
-  const parts = items.map(({ id, block }) => {
+  const pictures = items.filter(({ block }) => block.kind === "image");
+  const parts = items.map((item) => {
+    const { id, block } = item;
     if (block.kind !== "image") return { id, content: <AttachedChip block={block} /> };
-    number++;
     return {
       id,
       picture: true,
@@ -55,7 +55,7 @@ export function AttachedRows({
         <ImageBlock
           mime={block.mime}
           data={block.data}
-          name={block.label || t("message.image.numbered", { index: number })}
+          name={block.label || t("message.image.numbered", { index: pictures.indexOf(item) + 1 })}
           size={size}
         />
       ),

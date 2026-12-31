@@ -42,12 +42,12 @@ export function StreamText({
     return born === undefined ? text : <FadeIn born={born} text={text} />;
   }
   const pieces = [text.slice(0, Math.max(0, arrivals[0]!.start - offset))] as React.ReactNode[];
-  for (const [index, { start, at }] of arrivals.entries()) {
-    const from = Math.max(start, offset);
+  for (const [index, run] of arrivals.entries()) {
+    const from = Math.max(run.start, offset);
     const to = Math.min(arrivals[index + 1]?.start ?? end, end);
     if (from >= to) continue;
     const part = text.slice(from - offset, to - offset);
-    pieces.push(part.trim() ? <FadeIn key={from} born={at} text={part} /> : part);
+    pieces.push(part.trim() ? <FadeIn key={from} born={run.at} text={part} /> : part);
   }
   return pieces;
 }

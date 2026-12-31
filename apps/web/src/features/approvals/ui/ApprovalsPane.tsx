@@ -27,7 +27,7 @@ export function ApprovalsPane() {
           status="danger"
           action={{ label: t("common.retry"), onClick: () => void refetch() }}
         >
-          {failureText(error, t("approvals.error.loadMode"))}
+          {failureText(t, error, t("approvals.error.loadMode"))}
         </Notice>
       ) : (
         <ModeSection approval={approval} />

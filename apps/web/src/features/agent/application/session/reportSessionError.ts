@@ -11,7 +11,7 @@ export function reportSessionError(
 ): void {
   console.error(`[session] ${action} failed:`, error);
   notifications.notify("error", t(`session.error.${action}`), {
-    description: rpcErrorText(error),
+    description: rpcErrorText(t, error),
     source: "session",
   });
 }

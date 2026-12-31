@@ -82,21 +82,19 @@ function LoadedProjectHome({ project }: { project: ProjectSummary }) {
   const dirty =
     instructions !== null && instructions.text.trim() !== instructions.project.instructions.trim();
 
-  const run = async (action: ProjectAction, change: () => Promise<unknown>) => {
+  const run = (action: ProjectAction, change: () => Promise<unknown>) => {
     if (pending !== null) return;
     setPending(action);
     setError(null);
-    try {
-      await change();
-    } catch (cause) {
-      setError({ action, message: rpcErrorText(cause) ?? t("projects.error.save") });
-    } finally {
-      setPending(null);
-    }
+    void change()
+      .catch((cause: unknown) =>
+        setError({ action, message: rpcErrorText(t, cause) ?? t("projects.error.save") }),
+      )
+      .finally(() => setPending(null));
   };
   const saveInstructions = () => {
     if (!dirty || !instructions) return;
-    void run("instructions", async () => {
+    run("instructions", async () => {
       await access.commands.update(instructions.project, {
         instructions: instructions.text.trim(),
       });
@@ -159,7 +157,7 @@ function LoadedProjectHome({ project }: { project: ProjectSummary }) {
                 <MoreMenu.Item
                   label={project.archived ? t("projects.home.restore") : t("projects.home.archive")}
                   onClick={() =>
-                    void run("archival", () =>
+                    run("archival", () =>
                       access.commands.update(project, { archived: !project.archived }),
                     )
                   }

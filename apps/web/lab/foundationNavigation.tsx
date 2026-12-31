@@ -122,11 +122,14 @@ export function ResultPagerExample({ locale, variant, observe }: LabExampleProps
   const copy = foundationMessages[locale];
   const [page, setPage] = useState(0);
   const first = useRef<HTMLElement>(null);
-  const { items, controls } = resultPage({
+  const {
+    items,
+    page: shown,
+    controls,
+  } = resultPage({
     items: copy.readerJournal.split("\n\n"),
     page,
     size: 2,
-    first,
     locale,
     onPageChange(next) {
       setPage(next);
@@ -148,6 +151,7 @@ export function ResultPagerExample({ locale, variant, observe }: LabExampleProps
       </RecordGroup>
       <ResultPager
         {...controls}
+        start={{ page: shown, first }}
         range={variant === views.resultRange.id ? controls.range : undefined}
         label={copy.page}
         labels={{ previous: copy.previousPage, next: copy.nextPage }}

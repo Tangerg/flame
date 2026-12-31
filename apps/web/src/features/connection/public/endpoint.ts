@@ -1,6 +1,9 @@
 import type { RuntimeEndpointRejection } from "@/features/connection/application/runtimeEndpoint";
 import type { MessageKey, Translate } from "@/lib/i18n/index";
-export type { RuntimeEndpointRejection } from "@/features/connection/application/runtimeEndpoint";
+export type {
+  RuntimeEndpointChange,
+  RuntimeEndpointRejection,
+} from "@/features/connection/application/runtimeEndpoint";
 export { useRuntime } from "@/features/connection/public/runtime";
 
 const REJECTIONS: Record<RuntimeEndpointRejection, MessageKey> = {

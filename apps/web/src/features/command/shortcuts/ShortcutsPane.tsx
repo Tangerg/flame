@@ -15,7 +15,8 @@ export function ShortcutsPane() {
   const fixed = useExtensionPoint(SHORTCUT);
   const composerBindings = useExtensionPoint(COMPOSER_KEY_BINDING);
   const overrides = useShortcutOverrides((state) => state.overrides);
-  const { editShortcut, resetAll } = useShortcutOverrides.getState();
+  const editShortcut = useShortcutOverrides((state) => state.editShortcut);
+  const resetAll = useShortcutOverrides((state) => state.resetAll);
   const rows = useMemo<ShortcutItem[]>(
     () =>
       [

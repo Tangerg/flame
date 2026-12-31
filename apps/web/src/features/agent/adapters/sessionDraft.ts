@@ -64,7 +64,7 @@ export function createSessionDraft(
     },
     useDraftOpening: () => useStore((state) => state.draftOpening !== null),
     useObservedSessionId: () => {
-      const active = navigation.use((location) => location.session);
+      const active = navigation.useLocation((location) => location.session);
       return useStore((state) => state.draftOpening?.sessionId) ?? active;
     },
     conversationKey: (sessionId) =>

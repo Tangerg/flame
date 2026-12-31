@@ -1,7 +1,6 @@
 import { useSyncExternalStore } from "react";
-import { UpdateFeed, type FeedEntry, type StatusDotState } from "@flame/ui";
-import { useT } from "@/lib/i18n/index";
-import { formatRelative } from "@/lib/i18n/relativeTime";
+import { formatRelative, UpdateFeed, useNow, type FeedEntry, type StatusDotState } from "@flame/ui";
+import { useLocale, useT } from "@/lib/i18n/index";
 import { useNotifications } from "@/features/notifications/public/notifier";
 import { useSettingsPaneForIntent } from "@/features/settings/public/intent";
 import { PLUGINS_PANE } from "@/features/settings/public/paneIDs";
@@ -17,16 +16,18 @@ const LEVEL_STATE: Record<NotificationLevel, StatusDotState> = {
 
 export function NotificationsBadge() {
   const t = useT();
+  const locale = useLocale();
   const workspace = useWorkspace();
   const settingsPane = useSettingsPaneForIntent("notifications");
   const { messages } = useNotifications();
   const log = useSyncExternalStore(messages.subscribe, messages.snapshot, messages.snapshot);
+  const now = useNow("minute");
   const operations: FeedEntry[] = [];
   const notices: FeedEntry[] = [];
   for (const { id, read, level, message, timestamp, operation } of log.toReversed()) {
     const item = { id, read, title: message, state: LEVEL_STATE[level] };
     if (!operation) {
-      notices.push({ ...item, time: formatRelative(timestamp) });
+      notices.push({ ...item, time: formatRelative(locale, timestamp, now) });
       continue;
     }
     const { action, pending, detail, scope } = operation;

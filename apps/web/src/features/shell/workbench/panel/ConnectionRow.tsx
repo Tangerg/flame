@@ -2,7 +2,7 @@ import { NoticeTray } from "@flame/ui";
 import { useMessageUnderWay } from "@/features/agent/public/input";
 import { useStopHeld } from "@/features/agent/public/run";
 import { useComposer } from "@/features/composer/public/composer";
-import { useRuntime } from "@/features/connection/public/runtime";
+import { useRuntimeEndpoint } from "@/features/connection/public/runtime";
 import {
   runtimeRefusal,
   useRuntimeAway,
@@ -20,7 +20,8 @@ const WORTH_CHECKING_MS = 10_000;
 export function ConnectionRow() {
   const t = useT();
   const workspace = useWorkspace();
-  const { endpoint } = useRuntime();
+  const address = useRuntimeEndpoint((endpoint) => endpoint.currentRuntimeEndpoint());
+  const hasToken = useRuntimeEndpoint((endpoint) => endpoint.hasRuntimeAccessToken());
   const sendHeld = useComposer().useSendHeld();
   const underWay = useMessageUnderWay();
   const stopHeld = useStopHeld();
@@ -29,12 +30,12 @@ export function ConnectionRow() {
     : sendHeld || underWay
       ? "runtime.connection.sendsLater"
       : null;
-  const refusal = runtimeRefusal(useRuntimeServiceStatus(), endpoint.hasRuntimeAccessToken());
+  const refusal = runtimeRefusal(useRuntimeServiceStatus(), hasToken);
   const away = useRuntimeAway();
   const lasting = useHeld(away, WORTH_CHECKING_MS);
   const outdated =
     refusal === "runtime.connection.incompatible" &&
-    new URL(endpoint.currentRuntimeEndpoint()).origin === window.location.origin;
+    new URL(address).origin === window.location.origin;
   return (
     <NoticeTray.Item
       shown={away}

@@ -32,6 +32,15 @@ export function dockFills({ view, dock, target }: AppLocation): boolean {
   return view !== null && view === dock && folderVisitId(target) === undefined;
 }
 
+/** The Dock belongs to the Session, so the Session stays shown while its Dock fills the workspace. */
+export function sessionShown(location: AppLocation): boolean {
+  return location.view === null || dockFills(location);
+}
+
+export function shownSubagentRunId({ view, dock, subagent }: AppLocation): string | null {
+  return (view ?? dock) === "subagents" ? subagent : null;
+}
+
 export function shownTarget(id: string, location: AppLocation) {
   return (location.view ?? location.dock) === id ? location.target : null;
 }

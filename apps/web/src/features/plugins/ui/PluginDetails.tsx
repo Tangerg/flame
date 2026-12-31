@@ -64,7 +64,7 @@ function UpdatePolicy({
             isPending: catalog.isFetching,
           }}
         >
-          {failureText(catalog.error, t("common.failed"))}
+          {failureText(t, catalog.error, t("common.failed"))}
         </Notice>
       )}
       {options.length > 1 && (

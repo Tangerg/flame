@@ -22,7 +22,7 @@ export function CommandNotice({
       <Notice status="danger" title={title} action={remedy}>
         {isErrorType(command.error, "version_conflict")
           ? t("plugins.refused.changed")
-          : failureText(command.error, t("common.failed"))}
+          : failureText(t, command.error, t("common.failed"))}
       </Notice>
     );
   }
@@ -37,7 +37,7 @@ export function CommandNotice({
         isPending: command.isChecking,
       }}
     >
-      {failureText(command.error, t("common.failed"))}
+      {failureText(t, command.error, t("common.failed"))}
     </Notice>
   );
 }

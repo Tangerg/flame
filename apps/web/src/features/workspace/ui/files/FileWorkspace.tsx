@@ -1,12 +1,14 @@
 import { use } from "react";
 import { BackButton, EmptyState, Tooltip } from "@flame/ui";
 import { useActiveSessionWorkspace } from "@/features/agent/public/session";
+import { useOnThisComputer } from "@/features/connection/public/runtime";
 import { useNotifications } from "@/features/notifications/public/notifier";
 import { openLocalFile, revealLocalPath } from "@/features/workspace/application/localFileActions";
 import {
   FileBrowserContext,
   FileReaderViewContext,
   WorkspaceFolderContext,
+  type FileBrowserControls,
 } from "@/features/workspace/public/fileBrowser";
 import {
   inspectionSourceViewId,
@@ -18,11 +20,35 @@ import { useT } from "@/lib/i18n/index";
 import { iconGlyph } from "@/ui/icons/index";
 import { Icon } from "@/ui/index";
 
+function BrowserToggle({
+  browser: { trigger, disclosure, activate },
+}: {
+  browser: FileBrowserControls;
+}) {
+  const t = useT();
+  const expanded = disclosure?.expanded;
+  return (
+    <Tooltip.Button
+      ref={trigger}
+      aria-label={t(expanded ? "file.browser.hide" : "file.browser.show")}
+      aria-expanded={expanded}
+      aria-controls={disclosure?.controls}
+      onClick={({ currentTarget }) => activate(currentTarget)}
+      variant="ghost"
+      size="sm"
+      isIconOnly
+    >
+      <Icon name={expanded ? "sidebar-close" : "sidebar-open"} />
+    </Tooltip.Button>
+  );
+}
+
 export function FileWorkspace() {
   const t = useT();
   const { messages } = useNotifications();
   const workspaceAccess = useWorkspace();
-  const { navigation, local } = workspaceAccess;
+  const { navigation } = workspaceAccess;
+  const onThisComputer = useOnThisComputer();
   const viewId = use(FileReaderViewContext);
   const browser = use(FileBrowserContext);
   const folder = use(WorkspaceFolderContext);
@@ -44,14 +70,12 @@ export function FileWorkspace() {
 
   const cwd = workspace.status === "ready" ? workspace.cwd : undefined;
   const locally = (action: typeof openLocalFile) =>
-    cwd !== undefined && local.available()
+    cwd !== undefined && onThisComputer
       ? () =>
           void action(messages, workspaceAccess, cwd, path).then((result) => {
             if (!result.ok) messages.show({ level: "error", message: result.error });
           })
       : undefined;
-  const expanded = browser?.disclosure?.expanded;
-  const browseLabel = t(expanded ? "file.browser.hide" : "file.browser.show");
   return (
     <FilePreview
       key={workspace.status === "ready" ? workspace.workspaceId : workspace.status}
@@ -61,18 +85,7 @@ export function FileWorkspace() {
       onReveal={locally(revealLocalPath)}
       navigation={
         browse ? (
-          <Tooltip.Button
-            ref={browser.trigger}
-            aria-label={browseLabel}
-            aria-expanded={expanded}
-            aria-controls={browser.disclosure?.controls}
-            onClick={({ currentTarget }) => browser.activate(currentTarget)}
-            variant="ghost"
-            size="sm"
-            isIconOnly
-          >
-            <Icon name={expanded ? "sidebar-close" : "sidebar-open"} />
-          </Tooltip.Button>
+          <BrowserToggle browser={browser} />
         ) : (
           !inspecting && (
             <BackButton

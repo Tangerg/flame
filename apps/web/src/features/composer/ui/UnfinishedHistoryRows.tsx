@@ -31,38 +31,38 @@ export function UnfinishedHistoryRows() {
   );
 }
 
+/** What a session has left unfinished, read again only once the journal has changed. */
+function unfinishedIn(agent: AgentAccess, sessionId: string) {
+  let read: UnfinishedOperation[] | { error: unknown } | undefined;
+  return {
+    subscribe(notify: () => void) {
+      // The journal can change between the first render and subscription.
+      read = undefined;
+      return agent.subscribePending(() => {
+        read = undefined;
+        notify();
+      });
+    },
+    snapshot() {
+      if (read) return read;
+      try {
+        read = agent.pendingHistory(sessionId);
+      } catch (error) {
+        read = { error };
+      }
+      return read;
+    },
+  };
+}
+
 function UnfinishedHistory({ sessionId }: { sessionId: string }) {
   const t = useT();
   const agent = useAgent();
   const composer = useComposer();
   const { messages } = useNotifications();
   const [recovering, setRecovering] = useState<UnfinishedOperation>();
-  const read = useMemo(() => {
-    const list = () => agent.pendingHistory(sessionId);
-    let pending: UnfinishedOperation[] | undefined;
-    let failure: { error: unknown } | undefined;
-    return {
-      subscribe(notify: () => void) {
-        // The journal can change between the first render and subscription.
-        pending = undefined;
-        failure = undefined;
-        return agent.subscribePending(() => {
-          pending = undefined;
-          failure = undefined;
-          notify();
-        });
-      },
-      snapshot() {
-        if (failure) return failure;
-        try {
-          return (pending ??= list());
-        } catch (error) {
-          return (failure = { error });
-        }
-      },
-    };
-  }, [agent, sessionId]);
-  const pending = useSyncExternalStore(read.subscribe, read.snapshot);
+  const history = useMemo(() => unfinishedIn(agent, sessionId), [agent, sessionId]);
+  const pending = useSyncExternalStore(history.subscribe, history.snapshot);
   const unfinished = "error" in pending ? [] : [...pending];
   if (recovering && !unfinished.some(({ key }) => key === recovering.key)) {
     unfinished.unshift(recovering);
@@ -72,33 +72,33 @@ function UnfinishedHistory({ sessionId }: { sessionId: string }) {
   if ("error" in pending) {
     return (
       <NoticeTray.Item>
-        {rpcErrorText(pending.error) ?? t("session.unfinished.unreadable")}
+        {rpcErrorText(t, pending.error) ?? t("session.unfinished.unreadable")}
       </NoticeTray.Item>
     );
   }
 
-  const recover = async (operation: UnfinishedOperation) => {
-    setRecovering(operation);
-    try {
-      const deliver = composer.captureDraftRecovery(sessionId);
-      const { userInput, openingItemId, draftId, acknowledge, forkedId } =
-        await operation.recover();
-      if (userInput) {
-        const edited = openingItemId && composer.messageDrafts.discard(openingItemId);
-        const input = edited ? withSavedContents(edited.toInput(), userInput) : userInput;
-        if (!deliver(input, draftId, acknowledge)) {
-          messages.notify("info", t("session.unfinished.draftKept"));
-        } else if (agent.getActiveSessionId() === sessionId) {
-          composer.focus();
-        }
-      } else if (!forkedId) {
-        messages.notify("info", t("session.regenerate.noInput"));
+  const takeBack = async (operation: UnfinishedOperation) => {
+    const deliver = composer.captureDraftRecovery(sessionId);
+    const { userInput, openingItemId, draftId, acknowledge, forkedId } = await operation.recover();
+    if (userInput) {
+      const edited = openingItemId && composer.messageDrafts.discard(openingItemId);
+      const input = edited ? withSavedContents(edited.toInput(), userInput) : userInput;
+      if (!deliver(input, draftId, acknowledge)) {
+        messages.notify("info", t("session.unfinished.draftKept"));
+      } else if (agent.getActiveSessionId() === sessionId) {
+        composer.focus();
       }
-    } catch (error) {
-      messages.notify("error", rpcErrorText(error) ?? t("session.unfinished.failed"));
-    } finally {
-      setRecovering(undefined);
+    } else if (!forkedId) {
+      messages.notify("info", t("session.regenerate.noInput"));
     }
+  };
+  const recover = (operation: UnfinishedOperation) => {
+    setRecovering(operation);
+    void takeBack(operation)
+      .catch((error: unknown) => {
+        messages.notify("error", rpcErrorText(t, error) ?? t("session.unfinished.failed"));
+      })
+      .finally(() => setRecovering(undefined));
   };
 
   const notices = unfinished.map((operation) => ({
@@ -109,7 +109,7 @@ function UnfinishedHistory({ sessionId }: { sessionId: string }) {
       ),
       isPending: recovering?.key === operation.key,
       disabled: recovering !== undefined && recovering.key !== operation.key,
-      onClick: () => void recover(operation),
+      onClick: () => recover(operation),
     },
     message: t(
       operation.kind === "rollback"

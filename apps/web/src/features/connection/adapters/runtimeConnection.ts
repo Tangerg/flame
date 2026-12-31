@@ -47,6 +47,12 @@ async function withProbe<T>(
 export function createRuntimeConnection(host: ClientHost, storage: MutationJournalStorage) {
   const projection = createRuntimeConnectionProjection();
   let configuration: ReturnType<typeof bindRuntimeEndpointConfiguration> | null = null;
+  const endpointListeners = new Set<() => void>();
+  const endpointChanged = () => {
+    for (const listener of endpointListeners) {
+      listener();
+    }
+  };
   const endpoint = createRuntimeEndpoint(
     {
       read: () => configuration?.read() ?? bootstrap().runtime,
@@ -62,6 +68,10 @@ export function createRuntimeConnection(host: ClientHost, storage: MutationJourn
         if (!configuration) throw new Error("Runtime endpoint is not ready");
         return configuration.reset();
       },
+    },
+    (onChange) => {
+      endpointListeners.add(onChange);
+      return () => endpointListeners.delete(onChange);
     },
     {
       read: () => configuration?.profile(),
@@ -130,6 +140,7 @@ export function createRuntimeConnection(host: ClientHost, storage: MutationJourn
     const observation = await host.bootstrap();
     if (closed || lease !== bootstrapLease || signal?.aborted) return false;
     hostBootstrap = observation;
+    endpointChanged();
     return true;
   };
   const target = (): RuntimeEndpointTarget => configuration?.read() ?? bootstrap().runtime;
@@ -214,6 +225,7 @@ export function createRuntimeConnection(host: ClientHost, storage: MutationJourn
           void owner.replaceEndpoint(commit);
         },
         () => bootstrap().runtime,
+        endpointChanged,
       );
       configuration = binding;
       const owner = projection.start({

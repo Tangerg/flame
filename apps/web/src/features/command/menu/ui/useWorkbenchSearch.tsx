@@ -78,7 +78,7 @@ export function useWorkbenchSearch(open: boolean, query: string) {
     connection.process() === process && runtimeCommandsAvailable(runtime);
   const warn = (message: string, description?: string) =>
     messages.notify("warn", message, { source: "search", description });
-  const selectSession = async (id: string) => {
+  const selectSession = (id: string) => {
     if (!currentRuntime()) {
       warn(t("workbenchSearch.scopeChanged"));
       return;
@@ -87,16 +87,17 @@ export function useWorkbenchSearch(open: boolean, query: string) {
     const unsubscribe = connection.subscribeConnection(() => {
       if (!currentRuntime()) request.abort();
     });
-    try {
-      const outcome = await agent.openExistingAgentSession(id, request.signal);
-      if (outcome === "missing") warn(t("workbenchSearch.sessionUnavailable"));
-    } catch (error) {
-      if (!request.signal.aborted) {
-        warn(t("workbenchSearch.sessionUnavailable"), failureMessage(error));
-      }
-    } finally {
-      unsubscribe();
-    }
+    void agent
+      .openExistingAgentSession(id, request.signal)
+      .then((outcome) => {
+        if (outcome === "missing") warn(t("workbenchSearch.sessionUnavailable"));
+      })
+      .catch((error: unknown) => {
+        if (!request.signal.aborted) {
+          warn(t("workbenchSearch.sessionUnavailable"), failureMessage(error));
+        }
+      })
+      .finally(unsubscribe);
   };
   const currentFolder = async () => {
     if (!workspaceId || !currentRuntime()) return false;
@@ -119,7 +120,7 @@ export function useWorkbenchSearch(open: boolean, query: string) {
         const project = session.project ?? (session.projectId ? t("projects.unknown") : undefined);
         return {
           id: `session:${session.id}`,
-          onSelect: () => void selectSession(session.id),
+          onSelect: () => selectSession(session.id),
           children: (
             <SessionResult
               title={session.title}

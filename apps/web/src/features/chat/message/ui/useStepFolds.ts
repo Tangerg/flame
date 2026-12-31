@@ -1,5 +1,5 @@
 import { hasOpenActivity, type ReadingListHandle, readingViewport } from "@flame/ui";
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffectEvent, useLayoutEffect, useMemo, useState } from "react";
 import type { TranscriptRow } from "@/features/agent/public/conversation";
 import { messageRowKey } from "@/features/agent/public/sessionView";
 import { useAppearance } from "@/features/theme/public/appearance";
@@ -76,14 +76,13 @@ export function useStepFolds(
     if (revealed) setOpen(revealed, true);
   }, [revealed, setOpen]);
 
-  const settle = useRef(setOpen);
-  settle.current = setOpen;
+  const keepOpen = useEffectEvent((runId: string) => setOpen(runId, true));
   useLayoutEffect(() => {
     const working = runsAtWork(rows);
     if (working.size === atWork.size && [...working].every((runId) => atWork.has(runId))) return;
     for (const runId of atWork) {
       if (!working.has(runId) && list.current && areBeingRead(runId, list.current)) {
-        settle.current(runId, true);
+        keepOpen(runId);
       }
     }
     setAtWork(working);

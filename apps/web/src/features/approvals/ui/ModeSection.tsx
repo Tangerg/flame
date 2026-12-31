@@ -59,13 +59,9 @@ function ModeChoices({
 
   const onChange = (next: ApprovalMode) => {
     if (pending !== null || next === mode || !runtimeCommandsAvailable(runtime)) return;
-    modeAction.run(async () => {
+    modeAction.run(() => {
       setPending(next);
-      try {
-        await agentAccess.setApprovalMode({ mode: next, version });
-      } finally {
-        setPending(null);
-      }
+      return agentAccess.setApprovalMode({ mode: next, version }).finally(() => setPending(null));
     });
   };
   return (

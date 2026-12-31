@@ -73,18 +73,12 @@ export function SessionIdentity({ session, title }: Props): ReactElement {
           workspaceId: session.workspace.id,
         }}
         renderTarget={header}
-        renderTrigger={(ref, name) => (
-          <Button
-            ref={ref}
-            aria-label={name}
-            variant="ghost"
-            size="sm"
-            {...stylex.props(si.trigger)}
-          >
+        trigger={
+          <Button variant="ghost" size="sm" {...stylex.props(si.trigger)}>
             {label}
             <Icon name="chevron-down" size="sm" {...stylex.props(vocab.muted)} />
           </Button>
-        )}
+        }
       />
     </SessionDialogHost>
   );

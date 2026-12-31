@@ -9,8 +9,10 @@ import { APPEARANCE_FIELDS, useSettingsField } from "@/features/settings/public/
 
 export function PaperTextureSection() {
   const t = useT();
-  const textureField = useSettingsField(APPEARANCE_FIELDS.paperTexture);
-  const strengthField = useSettingsField(APPEARANCE_FIELDS.textureStrength);
+  const { ref: textureRef, label: textureLabel } = useSettingsField(APPEARANCE_FIELDS.paperTexture);
+  const { ref: strengthRef, label: strengthLabel } = useSettingsField(
+    APPEARANCE_FIELDS.textureStrength,
+  );
   const paperTexture = useAppearance((s) => s.paperTexture);
   const strength = useAppearance((s) => s.paperTextureStrength);
   const { setPaperTexture, setPaperTextureStrength } = useAppearanceEdit();
@@ -21,10 +23,10 @@ export function PaperTextureSection() {
       <SettingChoice
         segmented
         ref={(control) => {
-          textureField.ref.current = control;
-          if (!hasTexture) strengthField.ref.current = control;
+          textureRef.current = control;
+          if (!hasTexture) strengthRef.current = control;
         }}
-        label={textureField.label}
+        label={textureLabel}
         options={PAPER_TEXTURES.map((value) => ({
           value,
           label: t(`settings.paperTexture.${value}`),
@@ -33,10 +35,10 @@ export function PaperTextureSection() {
         onValueChange={setPaperTexture}
       />
       {hasTexture && (
-        <SettingField label={strengthField.label}>
+        <SettingField label={strengthLabel}>
           <Slider
             ref={(input) => {
-              strengthField.ref.current = input;
+              strengthRef.current = input;
             }}
             value={strength}
             min={1}

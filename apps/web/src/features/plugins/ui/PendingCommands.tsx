@@ -50,7 +50,7 @@ function originalPlugin(
 }
 
 const causeText = (error: unknown, t: Translate) =>
-  failureText((error instanceof Error && error.cause) || error, t("common.failed"));
+  failureText(t, (error instanceof Error && error.cause) || error, t("common.failed"));
 
 function OperationDetails({ details, output }: { details: unknown; output?: string }) {
   const t = useT();
@@ -99,16 +99,14 @@ function ComponentCommandRow({
   const [isChecking, setChecking] = useState(false);
   const { evidence, acknowledge } = observation ?? {};
 
-  async function check() {
+  function check() {
     setChecking(true);
     setFailure(undefined);
-    try {
-      setObservation(await operations.pendingCommands.check(command));
-    } catch (error) {
-      setFailure({ error });
-    } finally {
-      setChecking(false);
-    }
+    void operations.pendingCommands
+      .check(command)
+      .then(setObservation)
+      .catch((error: unknown) => setFailure({ error }))
+      .finally(() => setChecking(false));
   }
 
   function dismiss() {
@@ -132,7 +130,7 @@ function ComponentCommandRow({
               size="sm"
               disabled={operations.signal.aborted}
               isPending={isChecking}
-              onClick={() => void check()}
+              onClick={check}
             >
               {t("common.checkResult")}
             </Button>

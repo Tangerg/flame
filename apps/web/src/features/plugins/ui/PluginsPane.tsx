@@ -19,8 +19,8 @@ import {
   useFocusReturn,
 } from "@flame/ui";
 import { usePluginErrorStore } from "@/extensions/errors";
-import { useRuntime, useRuntimeProcess } from "@/features/connection/public/runtime";
-import { runtimeLocationLabel } from "@/features/connection/public/runtimeLocation";
+import { useOnThisComputer, useRuntimeProcess } from "@/features/connection/public/runtime";
+import { useRuntimeLocationLabel } from "@/features/connection/public/runtimeLocation";
 import { useNotifications } from "@/features/notifications/public/notifier";
 import type { PackageChoice } from "@/features/plugins/adapters/packageSource";
 import {
@@ -97,8 +97,8 @@ function InstalledPlugins({ operations }: { operations: PackageOperations }) {
   const t = useT();
   const locale = useLocale();
   const workspace = useWorkspace();
-  const runtime = useRuntime();
-  const process = useRuntimeProcess();
+  const onThisComputer = useOnThisComputer();
+  const location = useRuntimeLocationLabel(useRuntimeProcess());
   const { messages } = useNotifications();
   const settlement = useInstalledPlugins().useSettlement();
   const installed = usePackages();
@@ -216,7 +216,7 @@ function InstalledPlugins({ operations }: { operations: PackageOperations }) {
         settle?.({
           level: "warn",
           message: t("plugins.install.failed"),
-          detail: failureText(state.error, "") || undefined,
+          detail: failureText(t, state.error, "") || undefined,
         });
       }
       if (state?.phase === "unanswered") {
@@ -288,7 +288,7 @@ function InstalledPlugins({ operations }: { operations: PackageOperations }) {
               ? {
                   title: t("plugins.unread"),
                   staleTitle: t("common.outOfDate"),
-                  message: failureText(installed.error, t("common.failed")),
+                  message: failureText(t, installed.error, t("common.failed")),
                   retry: {
                     label: t("common.retry"),
                     onClick: settlement?.failure?.retry ?? (() => void installed.refetch()),
@@ -309,7 +309,7 @@ function InstalledPlugins({ operations }: { operations: PackageOperations }) {
               isPending: backends.isFetching,
             }}
           >
-            {failureText(backends.error, t("common.failed"))}
+            {failureText(t, backends.error, t("common.failed"))}
           </Notice>
         )}
 
@@ -404,11 +404,7 @@ function InstalledPlugins({ operations }: { operations: PackageOperations }) {
             key={concerned.kind}
             installation={latest.installation}
             name={latest.name}
-            runtime={
-              process && !runtime.localWorkspaceAvailable()
-                ? runtimeLocationLabel(runtime, process, t)
-                : undefined
-            }
+            runtime={onThisComputer ? undefined : location}
             enables={concerned.kind === "enable"}
             command={command}
             finalFocus={finalFocus}

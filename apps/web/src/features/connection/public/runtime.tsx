@@ -31,6 +31,18 @@ export function useRuntime(): RuntimeAccess {
   return value;
 }
 
+/** A fact of the address this window is set to, read again whenever that changes. */
+export function useRuntimeEndpoint<T>(read: (endpoint: RuntimeEndpoint) => T): T {
+  const { endpoint } = useRuntime();
+  return useSyncExternalStore(endpoint.subscribe, () => read(endpoint));
+}
+
+/** Whether the Runtime works with the files of this computer. */
+export function useOnThisComputer(): boolean {
+  const { endpoint, localWorkspaceAvailable } = useRuntime();
+  return useSyncExternalStore(endpoint.subscribe, localWorkspaceAvailable);
+}
+
 /** The Runtime process this window shows, whether or not a connection to it is up. */
 export function useRuntimeProcess(): RuntimeProcess | null {
   const { connection } = useRuntime();

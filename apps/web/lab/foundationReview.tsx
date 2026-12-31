@@ -458,10 +458,10 @@ function useComment({ locale, variant, observe }: LabExampleProps, editor = fals
   const view = useReviewView({ initial: { split: variant === views.split.id } });
   const [saved, setSaved] = useState(editor ? "" : copy.commentExample);
   const [editing, setEditing] = useState(editor);
-  const draft = useRef(variant === views.empty.id ? "" : copy.commentExample);
+  const [draft, setDraft] = useState(variant === views.empty.id ? "" : copy.commentExample);
   const detail = variant === views.editable.id ? "src/trips/speed.ts:1" : undefined;
   function edit() {
-    draft.current = saved;
+    setDraft(saved);
     view.focusNote(noteId);
     setEditing(true);
     observe("edit");
@@ -474,7 +474,7 @@ function useComment({ locale, variant, observe }: LabExampleProps, editor = fals
   const note = editing ? (
     <ReviewNoteEditor
       savedText={saved}
-      text={draft.current}
+      text={draft}
       detail={detail}
       labels={{
         field: copy.commentLabel,
@@ -485,7 +485,7 @@ function useComment({ locale, variant, observe }: LabExampleProps, editor = fals
       isPending={variant === views.pending.id}
       takesFocus={view.takesFocus(noteId)}
       onTextChange={(text) => {
-        draft.current = text;
+        setDraft(text);
         observe("textChange", text.length);
       }}
       onSave={(text) => {

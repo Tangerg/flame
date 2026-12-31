@@ -27,26 +27,21 @@ export function ProjectNameDialog({
   const [name, setName] = useState(project?.name ?? "");
   const trimmed = name.trim();
   const [save, setSave] = useState<SaveState>({ kind: "editing" });
+  const write = async (): Promise<ProjectCreationResult | { kind: "renamed" }> => {
+    if (project) {
+      await access.commands.update(project, { name: trimmed });
+      return { kind: "renamed" };
+    }
+    return save.kind === "unconfirmed" ? save.retry() : access.commands.create(trimmed);
+  };
   const submit = async () => {
     setSave({ kind: "saving" });
-    let createdId: string | undefined;
-    try {
-      if (project) {
-        await access.commands.update(project, { name: trimmed });
-      } else {
-        const creation =
-          save.kind === "unconfirmed" ? await save.retry() : await access.commands.create(trimmed);
-        if (creation.kind === "unconfirmed") {
-          setSave(creation);
-          return;
-        }
-        createdId = creation.id;
-      }
-    } catch (error) {
-      setSave({ kind: "editing", error });
+    const outcome = await write().catch((error: unknown) => ({ kind: "editing" as const, error }));
+    if (outcome.kind === "editing" || outcome.kind === "unconfirmed") {
+      setSave(outcome);
       return;
     }
-    if (createdId) onCreated?.(createdId);
+    if (outcome.kind === "created") onCreated?.(outcome.id);
     onClose();
   };
   return (
@@ -58,7 +53,9 @@ export function ProjectNameDialog({
           <Notice status="warning">{t("projects.create.unconfirmed")}</Notice>
         ) : (
           "error" in save && (
-            <Notice status="danger">{rpcErrorText(save.error) ?? t("projects.error.save")}</Notice>
+            <Notice status="danger">
+              {rpcErrorText(t, save.error) ?? t("projects.error.save")}
+            </Notice>
           )
         )
       }

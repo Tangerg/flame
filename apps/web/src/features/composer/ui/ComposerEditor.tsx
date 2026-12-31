@@ -66,7 +66,7 @@ function ComposerBinding({ draftKey }: { draftKey: string }) {
       let blurredSelection: RangeSelection | null = null;
       // An attachment-only change leaves the editor's ranges intact.
       const releaseText = editor.registerTextContentListener(() => {
-        revision++;
+        revision += 1;
         blurredSelection = null;
       });
       const releaseBlur = editor.registerCommand(

@@ -58,6 +58,7 @@ export type RuntimeEndpointChange =
 
 export function createRuntimeEndpoint(
   configuration: RuntimeEndpointConfiguration,
+  subscribe: (onChange: () => void) => () => void,
   trusted?: TrustedRuntimeConfiguration,
 ) {
   const endpointInput = (input: string) => input.trim() || configuration.defaultTarget().endpoint;
@@ -179,6 +180,7 @@ export function createRuntimeEndpoint(
   }
 
   return {
+    subscribe,
     currentRuntimeEndpoint: () => configuration.read().endpoint,
     matchesCurrentRuntimeEndpoint: (input: string) =>
       normalizeRuntimeEndpoint(endpointInput(input)) === configuration.read().endpoint,

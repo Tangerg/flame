@@ -217,12 +217,8 @@ export function useWorkspaceSubagentRunId(): string | null {
   return workspaceAccess.navigation.useSubagentRunId();
 }
 
-/** The subagent whose page shows right now. The panel remembers its page while it is out of sight. */
 export function useShownSubagentRunId(): string | null {
-  const mainViewId = useActiveWorkspaceViewId();
-  const dock = useWorkspaceDock();
-  const runId = useWorkspaceSubagentRunId();
-  return (mainViewId ?? dock.activeViewId) === "subagents" ? runId : null;
+  return useWorkspace().navigation.useShownSubagentRunId();
 }
 
 export function openWorkspaceSubagentRun(

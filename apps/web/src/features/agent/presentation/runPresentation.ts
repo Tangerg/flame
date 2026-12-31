@@ -34,7 +34,7 @@ interface Description {
 }
 
 function describeProblem(t: Translate, { code, message }: AgentProblem): Description {
-  const named = describeFailureCode(code);
+  const named = describeFailureCode(t, code);
   return named
     ? { headline: named, detail: message }
     : { headline: message ?? t("runError.unknown") };

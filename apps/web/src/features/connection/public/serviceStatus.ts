@@ -1,5 +1,5 @@
 import type { RuntimeServiceSnapshot } from "@/features/connection/application/runtimeService";
-import { type RuntimeAccess, useRuntime, useRuntimeProcess } from "./runtime";
+import { type RuntimeAccess, useRuntime, useRuntimeEndpoint, useRuntimeProcess } from "./runtime";
 import { runtimeServiceAcceptsCommands } from "@/features/connection/application/runtimeCommandAvailability";
 import { useHeld } from "@/lib/useHeld";
 export type {
@@ -26,12 +26,12 @@ export type RuntimePresence = "reached" | "awaited" | "missing";
 const FIRST_ANSWER_MS = 800;
 
 export function useRuntimePresence(): RuntimePresence {
-  const { endpoint } = useRuntime();
   const service = useRuntimeServiceStatus();
+  const hasToken = useRuntimeEndpoint((endpoint) => endpoint.hasRuntimeAccessToken());
   const reached = useRuntimeProcess() !== null;
   const late = useHeld(!reached, FIRST_ANSWER_MS);
   if (reached) return "reached";
-  return late || runtimeRefusal(service, endpoint.hasRuntimeAccessToken()) ? "missing" : "awaited";
+  return late || runtimeRefusal(service, hasToken) ? "missing" : "awaited";
 }
 export function useRuntimeCommandsAvailable(): boolean {
   return runtimeServiceAcceptsCommands(useRuntimeServiceStatus());

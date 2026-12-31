@@ -123,12 +123,16 @@ export interface WorkspaceDockSnapshot {
 
 export interface WorkspaceNavigationPort {
   useActiveViewId(): string | null;
+  /** Whether the window shows the Session rather than a view of its own. */
+  useSessionShown(): boolean;
   useDock(): WorkspaceDockSnapshot;
   useInspection(): WorkspaceInspection | null;
   useMaterialLinkSource(): string | null;
   returnFromInspection(inspection: WorkspaceInspection): boolean;
   useFileFocus(): WorkspaceFileFocusSnapshot;
   useSubagentRunId(): string | null;
+  /** The subagent whose page shows right now. The panel remembers its page while it is out of sight. */
+  useShownSubagentRunId(): string | null;
   openSubagentRun(runId: string | null, origin?: HTMLElement): void;
   useFileViewer(viewId: string, folderVisitId?: string): WorkspaceFileViewer | null;
   useViewMemory(folderVisitId?: string): WorkspaceViewMemory;

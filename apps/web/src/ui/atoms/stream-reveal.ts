@@ -154,6 +154,24 @@ function watchActivity(changed: () => void) {
   };
 }
 
+/** Shows the words of one frame, and asks for the next while more of them wait. */
+function stepOf(
+  pacer: StreamPacer,
+  unit: UnitChoice,
+  duration: number,
+  show: (view: RevealedText) => void,
+) {
+  function step({ timestamp, delta }: { timestamp: number; delta: number }) {
+    const previous = pacer.view;
+    const pending = pacer.advance(timestamp, delta, unit, duration);
+    // Commit this frame before the list measures it. A deferred commit can
+    // add another line inside ResizeObserver and leave the tail a frame behind.
+    if (previous !== pacer.view) flushSync(() => show(pacer.view));
+    if (pending) frame.update(step);
+  }
+  return step;
+}
+
 const inactive = () => false;
 const active = () => !document.hidden && document.hasFocus();
 const idle = () => () => {};
@@ -173,17 +191,7 @@ export function useStreamReveal(
   const pacing = visible && scale > 0 && (live || view.text !== text || view.arrivals.length > 0);
   const animate = useSyncExternalStore(pacing ? watchActivity : idle, pacing ? active : inactive);
 
-  const tick = useMemo(() => {
-    function update({ timestamp, delta }: { timestamp: number; delta: number }) {
-      const previous = pacer.view;
-      const pending = pacer.advance(timestamp, delta, unit, FADE_MS * scale);
-      // Commit this frame before the list measures it. A deferred commit can
-      // add another line inside ResizeObserver and leave the tail a frame behind.
-      if (previous !== pacer.view) flushSync(() => setView(pacer.view));
-      if (pending) frame.update(update);
-    }
-    return update;
-  }, [pacer, unit, scale]);
+  const tick = useMemo(() => stepOf(pacer, unit, FADE_MS * scale, setView), [pacer, unit, scale]);
 
   useLayoutEffect(() => () => cancelFrame(tick), [tick, animate]);
   useLayoutEffect(() => {

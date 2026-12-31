@@ -106,50 +106,71 @@ const RESTS_AFTER_MS = 250;
 // Capacity commits can resize body portals and start ancestor observers, so while the row
 // changes its size it publishes its allocation from animation frames before ResizeObserver
 // delivery.
+function observeAllocation(row: HTMLElement, publish: (allocation: number | null) => void) {
+  const view = row.ownerDocument.defaultView!;
+  const measure = () =>
+    fitDockAllocation(
+      row.getBoundingClientRect().width,
+      Number.parseFloat(view.getComputedStyle(row).columnGap),
+    );
+  let current = measure();
+  let frame = 0;
+  let resizedAt = 0;
+  let retired = false;
+  publish(current);
+  const sample = () => {
+    if (retired) return;
+    frame = 0;
+    const next = measure();
+    if (next !== current) {
+      const capacityChanged = (next === null) !== (current === null);
+      current = next;
+      if (capacityChanged) {
+        flushSync(() => publish(next));
+      } else {
+        publish(next);
+      }
+    }
+    if (!retired && view.performance.now() - resizedAt < RESTS_AFTER_MS) {
+      frame = view.requestAnimationFrame(sample);
+    }
+  };
+  const resized = new ResizeObserver(() => {
+    resizedAt = view.performance.now();
+    frame ||= view.requestAnimationFrame(sample);
+  });
+  resized.observe(row);
+  return () => {
+    retired = true;
+    resized.disconnect();
+    view.cancelAnimationFrame(frame);
+  };
+}
+
 function useDockAllocation() {
   const [allocation, setAllocation] = useState<number | null>();
-  const dockRowRef = useCallback((row: HTMLDivElement | null) => {
-    if (!row) return;
-    const view = row.ownerDocument.defaultView!;
-    const measure = () =>
-      fitDockAllocation(
-        row.getBoundingClientRect().width,
-        Number.parseFloat(view.getComputedStyle(row).columnGap),
-      );
-    let current = measure();
-    let frame = 0;
-    let resizedAt = 0;
-    let retired = false;
-    setAllocation(current);
-    const sample = () => {
-      if (retired) return;
-      frame = 0;
-      const next = measure();
-      if (next !== current) {
-        const capacityChanged = (next === null) !== (current === null);
-        current = next;
-        if (capacityChanged) {
-          flushSync(() => setAllocation(next));
-        } else {
-          setAllocation(next);
-        }
-      }
-      if (!retired && view.performance.now() - resizedAt < RESTS_AFTER_MS) {
-        frame = view.requestAnimationFrame(sample);
-      }
-    };
-    const resized = new ResizeObserver(() => {
-      resizedAt = view.performance.now();
-      frame ||= view.requestAnimationFrame(sample);
-    });
-    resized.observe(row);
-    return () => {
-      retired = true;
-      resized.disconnect();
-      view.cancelAnimationFrame(frame);
-    };
-  }, []);
+  const dockRowRef = useCallback(
+    (row: HTMLDivElement | null) => (row ? observeAllocation(row, setAllocation) : undefined),
+    [],
+  );
   return [allocation, dockRowRef] as const;
+}
+
+/** The views by their id, with one more for each file that is read. */
+function viewsWithReaders(
+  views: readonly WorkspaceViewSpec[],
+  fileReaders: ReturnType<typeof useWorkspaceDock>["fileReaders"],
+): ReadonlyMap<string, WorkspaceViewSpec> {
+  const byId = new Map(views.map((view) => [view.id, view]));
+  const fileView = byId.get("file");
+  if (!fileView) return byId;
+  const titles = workspaceFileViewTitles(
+    Array.from(fileReaders.values(), ({ viewer }) => viewer.intent.path),
+  );
+  for (const [id, { viewer }] of fileReaders) {
+    byId.set(id, { ...fileView, id, ...titles.get(viewer.intent.path) });
+  }
+  return byId;
 }
 
 function useDockTabs(
@@ -223,16 +244,7 @@ export function ChatPanel({ ref }: Props) {
   const settingsOpen = activeMainView === WORKSPACE_SETTINGS_VIEW;
   // Settings covers the source presentation while its layout stays in place.
   const workspaceMainViewId = settingsOpen ? settingsSourceViewId : activeMainView;
-  const viewsById = new Map(views.map((view) => [view.id, view]));
-  const fileView = viewsById.get("file");
-  if (fileView) {
-    const titles = workspaceFileViewTitles(
-      Array.from(dock.fileReaders.values(), ({ viewer }) => viewer.intent.path),
-    );
-    for (const [id, { viewer }] of dock.fileReaders) {
-      viewsById.set(id, { ...fileView, id, ...titles.get(viewer.intent.path) });
-    }
-  }
+  const viewsById = viewsWithReaders(views, dock.fileReaders);
   const viewDocks = (id: string) => viewsById.get(id)?.dock !== undefined;
   const [dockAllocation, dockRowRef] = useDockAllocation();
   const dockAvailable = typeof dockAllocation === "number";

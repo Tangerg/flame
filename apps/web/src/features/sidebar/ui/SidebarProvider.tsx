@@ -58,14 +58,14 @@ export function SidebarProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  function toggle(key: Disclosure) {
+  const toggle = (key: Disclosure) => {
     setExpanded((current) => {
       if (!current.has(key)) return reveal(current, key);
       const next = new Set(current);
       next.delete(key);
       return next;
     });
-  }
+  };
 
   let list: Section | undefined;
   if (active) {

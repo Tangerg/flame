@@ -67,7 +67,7 @@ function ApplyingRules({ query }: { query: ApprovalRulesQuery }) {
       await agent.forgetRules(chosen);
     } catch (cause) {
       if (wasGenerationRetired(cause)) return undefined;
-      reason = failureText(cause, reason);
+      reason = failureText(t, cause, reason);
     }
     const listed = await refetch();
     if (!listed.isSuccess) return { kind: "incomplete", text: t("approvals.remove.unconfirmed") };
@@ -120,7 +120,7 @@ function ApplyingRules({ query }: { query: ApprovalRulesQuery }) {
           status="danger"
           action={{ label: t("common.retry"), onClick: () => void refetch() }}
         >
-          {failureText(error, t("dataView.error.title"))}
+          {failureText(t, error, t("dataView.error.title"))}
         </Notice>
       ) : isPending ? (
         <SkeletonList label={t("common.loading")} />

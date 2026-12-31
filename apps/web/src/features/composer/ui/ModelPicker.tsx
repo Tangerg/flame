@@ -8,7 +8,7 @@ import { failureText } from "@/lib/rpcErrors";
 import { tupleKey } from "@/lib/tupleKey";
 import * as stylex from "@stylexjs/stylex";
 import { useMemo, useState } from "react";
-import { useT } from "@/lib/i18n/index";
+import { useLocale, useT } from "@/lib/i18n/index";
 import { useHeld } from "@/lib/useHeld";
 import { Icon } from "@/ui/index";
 import {
@@ -75,6 +75,7 @@ const styles = stylex.create({
 export function ModelPicker() {
   const providersPane = useSettingsPaneForIntent("model-providers");
   const t = useT();
+  const locale = useLocale();
   const workspace = useWorkspace();
   const { data: catalog, isPending, isError, isFetching, refetch } = useModelCatalog();
   const models = catalog?.models;
@@ -189,7 +190,7 @@ export function ModelPicker() {
         label: ({ label }) => t("composer.model.details", { model: label }),
         title: t("composer.model.details.action"),
         backLabel: t("composer.model.details.back"),
-        render: ({ model }) => modelPickerDetails(model, t),
+        render: ({ model }) => modelPickerDetails(model, locale, t),
       }}
       label={switchLabel}
       placeholder={t("composer.model.search.placeholder")}
@@ -214,7 +215,8 @@ export function ModelPicker() {
           ) : (
             catalog?.failures.map(({ provider, error }) => (
               <Notice key={provider} status="warning">
-                {providerDisplayName(provider)} · {failureText(error, t("composer.models.error"))}
+                {providerDisplayName(provider)} ·{" "}
+                {failureText(t, error, t("composer.models.error"))}
               </Notice>
             ))
           )}
