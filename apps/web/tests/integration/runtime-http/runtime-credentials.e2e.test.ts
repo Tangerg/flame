@@ -5,9 +5,10 @@ import {
   asSessionId,
   createFlameClient,
   createHttpTransport,
+  RpcTransportError,
 } from "@flame/runtime-client";
 import { HTTP_HEADERS, HTTP_ENDPOINTS } from "@flame/runtime-client/wire";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { startKernel, stopKernel } from "@/extensions/bootstrap";
 import { definePlugin } from "@/extensions/definePlugin";
 import { PluginStorageError } from "@/extensions/storage";
@@ -22,7 +23,16 @@ import { createMemoryNavigator } from "@/test/memoryNavigator";
 import { createBrowserHost } from "@/platform/browserHost";
 import { createProviderGate } from "./fakeProvider";
 import { useRuntimeFixture } from "./fixture";
-import { awaitRun, within, waitingSet, onlyApproval, response, sessionKey } from "./observation";
+import {
+  awaitRun,
+  within,
+  waitingSet,
+  onlyApproval,
+  response,
+  sessionKey,
+  openCatalog,
+  nextSingleSessionChange,
+} from "./observation";
 import { MemoryMutationStorage } from "./mutationStorage";
 
 const distributionInstructions = "You assist with the team's research and reporting.";
@@ -292,6 +302,64 @@ async function connect(
     },
   };
 }
+
+describe("desktop Runtime replacement", () => {
+  const next = useRuntimeFixture("host-replacement", { packages: [] });
+
+  it("admits a host replacement without rebinding readers of the previous store", async () => {
+    const { fetch } = globalThis;
+    const runtime = { endpoint: fixture.baseUrl, localToken: fixture.localToken };
+    // Only new connections move. A socket opened before the replacement
+    // continues to reach the original Runtime.
+    let serving = fixture;
+    const address = new URL(runtime.endpoint).host;
+    function route(input: string | URL) {
+      const url = new URL(input);
+      if (url.host === address) url.host = new URL(serving.baseUrl).host;
+      return url;
+    }
+    vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) =>
+      fetch(route(input instanceof Request ? input.url : input), init),
+    );
+    vi.stubGlobal(
+      "WebSocket",
+      class extends WebSocket {
+        constructor(input: string | URL) {
+          super(route(input));
+        }
+      },
+    );
+    const window = await connect("desktop", { runtime });
+    try {
+      await window.access.status.refresh();
+      const original = window.client();
+      expect((await original.runtime.describe()).scope).toBe(fixture.discovery.scope);
+      const sessions = { topics: [{ name: "sessions" as const }] };
+      const previous = await openCatalog(original, sessions);
+      await previous.close();
+      expect(next.discovery.scope).not.toBe(fixture.discovery.scope);
+      serving = next;
+      runtime.localToken = next.localToken;
+      await window.access.status.refresh();
+      expect(window.access.status.snapshot()).toMatchObject({ phase: "ready", failure: null });
+      expect(window.stream.connectionGeneration()?.process.storeNamespace).toBe(
+        next.discovery.scope,
+      );
+      const current = window.client();
+      expect((await current.runtime.describe()).scope).toBe(next.discovery.scope);
+      await expect(original.sessions.list()).rejects.toBeInstanceOf(RpcTransportError);
+      const replacement = await openCatalog(current, sessions);
+      try {
+        const created = await next.client.sessions.create({ workspaceId: next.workspaceId });
+        await nextSingleSessionChange(replacement.events, "sessions", created.card.session.id);
+      } finally {
+        await replacement.close();
+      }
+    } finally {
+      await window.close();
+    }
+  });
+});
 
 it("tells a window of another release that the versions differ before it sends a request", async () => {
   const { fetch } = globalThis;

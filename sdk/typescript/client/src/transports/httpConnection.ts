@@ -31,13 +31,11 @@ export interface HttpConnection {
   readonly fetch: typeof fetch;
   /** Whether the connection may carry the credential of a realm it controls. */
   readonly controlsRealms: boolean;
-  /** The confirmed scope, or the expected one until the Runtime has confirmed any. */
+  /** A saved scope constrains discovery and cannot authorize a request. */
   readonly scope: string | undefined;
-  readonly scopeConfirmed: boolean;
-  /** Settles the scope once, and refuses to change it afterwards. */
   bindScope(negotiated: string | undefined): void;
-  checkRevision(signal: AbortSignal): Promise<void>;
-  /** Adds the credentials of the connection to the headers of one request. */
+  publicBuild(signal: AbortSignal): Promise<string>;
+  /** Adds the connection's protocol revision, scope constraint and credentials. */
   headers(own: Record<string, string>): Record<string, string>;
 }
 
@@ -73,7 +71,7 @@ export function createHttpConnection(config: HttpConnectionConfig): HttpConnecti
   }
   const fetchImpl = config.fetch ?? globalThis.fetch.bind(globalThis);
   let confirmedScope: string | undefined;
-  const currentScope = () => confirmedScope ?? expectedScope;
+  const scopeConstraint = () => confirmedScope ?? expectedScope;
 
   return {
     baseUrl,
@@ -82,20 +80,17 @@ export function createHttpConnection(config: HttpConnectionConfig): HttpConnecti
     fetch: (input, init) => fetchImpl(input, init),
     controlsRealms: !browser && acceptsBearer,
     get scope() {
-      return currentScope();
-    },
-    get scopeConfirmed() {
-      return confirmedScope !== undefined;
+      return confirmedScope;
     },
     bindScope(negotiated) {
-      const expected = currentScope();
+      const expected = scopeConstraint();
       if (negotiated !== undefined && expected !== undefined && negotiated !== expected) {
         throw new TypeError("Connection belongs to a different runtime scope");
       }
       confirmedScope ??= negotiated;
     },
-    async checkRevision(signal) {
-      const { product, revision } = await info.info(signal);
+    async publicBuild(signal) {
+      const { product, revision, build } = await info.info(signal);
       if (product !== "flame") throw protocolViolation("Runtime info", "product", "must be flame");
       if (revision !== PROTOCOL_VERSION) {
         throw new RpcError({
@@ -105,9 +100,12 @@ export function createHttpConnection(config: HttpConnectionConfig): HttpConnecti
           recorded: false,
         });
       }
+      return build;
     },
     headers(own) {
-      const headers: Record<string, string> = { ...own };
+      const headers: Record<string, string> = { ...own, [HTTP_HEADERS.revision]: PROTOCOL_VERSION };
+      const scope = scopeConstraint();
+      if (scope) headers[HTTP_HEADERS.scope] = scope;
       if (localToken) headers[HTTP_HEADERS.authorization] = `Bearer ${localToken}`;
       if (browser) {
         headers[HTTP_HEADERS.realmCredential] = browser.credential;

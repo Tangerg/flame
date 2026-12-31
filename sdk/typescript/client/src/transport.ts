@@ -1,4 +1,9 @@
-import type { CommandIn, Content, ContentDecision } from "@flame/runtime-client/wire";
+import type {
+  CommandIn,
+  Content,
+  ContentDecision,
+  DiscoverResponse,
+} from "@flame/runtime-client/wire";
 import type { JSONRPC_VERSION, RpcId, RpcMessage } from "./rpcMessage";
 import type { WireMethodName } from "@flame/runtime-client/methods";
 
@@ -17,6 +22,10 @@ export interface TransportResponseMetadata {
 
 export interface TransportMessageMetadata extends TransportResponseMetadata {
   readonly streamed?: boolean;
+  /** Pins a discovery only after the pending call accepts its entire result. */
+  readonly confirmDiscovery?: (
+    info: Pick<DiscoverResponse, "scope" | "revision" | "build">,
+  ) => void;
 }
 
 export type TransportEvent =

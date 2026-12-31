@@ -1295,9 +1295,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     const renamed = Promise.withResolvers<void>();
     const modelChange = Promise.withResolvers<void>();
     const failures: unknown[] = [];
-    web.connection.start(
-      runtimeServiceInspector(() => ({ endpoint: fixture.baseUrl, client, sidecar })),
-    );
+    web.connection.start(runtimeServiceInspector({ endpoint: fixture.baseUrl, client, sidecar }));
     const stop = startWorkspaceEventSubscription({
       stream: web.connection.stream,
       retireReadModels: () => retireWorkspaceReadModels(web.agent.access),

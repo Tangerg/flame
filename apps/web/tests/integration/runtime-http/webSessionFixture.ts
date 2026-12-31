@@ -103,7 +103,7 @@ export async function openWebConversation(
   });
   const web = openWebSession(client, sessionId, present);
   const sidecar = createSidecarClient({ baseUrl });
-  web.connection.start(runtimeServiceInspector(() => ({ endpoint: baseUrl, client, sidecar })));
+  web.connection.start(runtimeServiceInspector({ endpoint: baseUrl, client, sidecar }));
   web.agent.start();
   await web.connection.status.refresh();
   const composer = openWebComposer(web, sessionId);

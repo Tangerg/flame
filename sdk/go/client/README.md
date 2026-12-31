@@ -14,10 +14,11 @@ The server's admission and lifecycle handlers
 remain private. `client.ErrClosed` describes a closed transport owner;
 `runtime.ErrClosed` describes a closed in-process host.
 
-Before sending credentials the client checks the public `GET /info` revision.
-Authenticated calls carry that compiled revision in `Flame-Revision`. The client
-binds to the scope confirmed by `runtime.describe` for its lifetime, even if
-the caller already supplied an intended command scope.
+Each HTTP discovery checks the public `GET /info` revision before sending
+credentials. Authenticated calls carry that compiled revision in `Flame-Revision`.
+The build must match the public response. The client binds to the scope
+confirmed by `runtime.describe` for its lifetime, even if the caller already
+supplied an intended command scope.
 
 `StageContent` preserves a verified, recorded HTTP refusal as a
 `protocol.Failure`. An admission refusal applies only to this delivery:

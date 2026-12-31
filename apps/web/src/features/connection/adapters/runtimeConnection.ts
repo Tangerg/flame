@@ -1,8 +1,8 @@
 import type { ClientBootstrap, ClientHost } from "@/platform/host";
 import { GenerationRetiredError } from "@/lib/asyncOwnership";
-import { tupleKey } from "@/lib/tupleKey";
 import {
   createRuntimeEndpoint,
+  sameRuntimeTarget,
   type RuntimeEndpointTarget,
 } from "@/features/connection/application/runtimeEndpoint";
 import { bindRuntimeEndpointConfiguration } from "./runtimeEndpointConfiguration";
@@ -15,7 +15,6 @@ import {
   type FlameClient,
   type BrowserUse,
   type MutationJournalStorage,
-  type SidecarClient,
   type StreamSocket,
   createHttpTransport,
   createFlameClient,
@@ -24,6 +23,27 @@ import {
   createSidecarClient,
   createStreamSocket,
 } from "@flame/runtime-client";
+
+// Inspection can establish a new store. A client used for commands stays
+// pinned to the store that admitted it for the rest of its lifetime.
+async function withProbe<T>(
+  target: RuntimeEndpointTarget,
+  inspect: (client: FlameClient) => Promise<T>,
+): Promise<T> {
+  const client = createFlameClient(
+    createHttpTransport({
+      baseUrl: target.endpoint,
+      localToken: target.localToken,
+      expectedScope: target.expectedScope,
+    }),
+  );
+  try {
+    return await inspect(client);
+  } finally {
+    await client.close();
+  }
+}
+
 export function createRuntimeConnection(host: ClientHost, storage: MutationJournalStorage) {
   const projection = createRuntimeConnectionProjection();
   let configuration: ReturnType<typeof bindRuntimeEndpointConfiguration> | null = null;
@@ -52,21 +72,10 @@ export function createRuntimeConnection(host: ClientHost, storage: MutationJourn
       },
       forget: () => configuration?.forget() ?? false,
       async probe(target, signal) {
-        const discover = async (selected: RuntimeEndpointTarget) => {
-          const client = createFlameClient(
-            createHttpTransport({
-              baseUrl: selected.endpoint,
-              localToken: selected.localToken,
-              expectedScope: selected.expectedScope,
-            }),
-          );
-          try {
-            return (await client.runtime.describe(signal)).scope;
-          } finally {
-            await client.close();
-          }
-        };
+        const discover = (selected: RuntimeEndpointTarget) =>
+          withProbe(selected, async (client) => (await client.runtime.describe(signal)).scope);
         if (target.expectedScope) return discover(target);
+        // Verify a scoped request, including browser preflight, before saving a new address.
         const store = await discover(target);
         if (!store) throw new Error("Runtime did not report its store");
         return discover({ ...target, expectedScope: store });
@@ -84,11 +93,10 @@ export function createRuntimeConnection(host: ClientHost, storage: MutationJourn
     },
   };
   let shared: {
-    signature: string;
+    target: RuntimeEndpointTarget;
     client: FlameClient;
+    streams: StreamSocket;
   } | null = null;
-  let sidecar: { endpoint: string; client: SidecarClient } | null = null;
-  let streaming: { endpoint: string; socket: StreamSocket } | null = null;
   const retiring = new Set<Promise<void>>();
   const retirementFailures: unknown[] = [];
   let hostBootstrap: ClientBootstrap | null = null;
@@ -98,7 +106,10 @@ export function createRuntimeConnection(host: ClientHost, storage: MutationJourn
   const assertOpen = () => {
     if (closed) throw new Error("Runtime connection is closed");
   };
-  const retire = (client: FlameClient) => {
+  const retire = () => {
+    if (!shared) return;
+    const { client, streams } = shared;
+    shared = null;
     let closing!: Promise<void>;
     closing = client
       .close()
@@ -107,6 +118,7 @@ export function createRuntimeConnection(host: ClientHost, storage: MutationJourn
       })
       .finally(() => retiring.delete(closing));
     retiring.add(closing);
+    streams.close();
   };
   const bootstrap = (): ClientBootstrap => {
     assertOpen();
@@ -121,42 +133,37 @@ export function createRuntimeConnection(host: ClientHost, storage: MutationJourn
     return true;
   };
   const target = (): RuntimeEndpointTarget => configuration?.read() ?? bootstrap().runtime;
-  // The host and every component stream over one socket.
-  const streamsAt = (endpoint: string) => {
-    if (streaming?.endpoint === endpoint) return streaming.socket;
-    streaming?.socket.close();
-    const socket = createStreamSocket(endpoint);
-    streaming = { endpoint, socket };
-    return socket;
+  const retireChanged = (selected: RuntimeEndpointTarget) => {
+    if (shared && !sameRuntimeTarget(shared.target, selected)) retire();
   };
-  const clientAt = ({ endpoint: baseUrl, localToken, expectedScope }: RuntimeEndpointTarget) => {
+  const connectionAt = (selected: RuntimeEndpointTarget) => {
     assertOpen();
-    const signature = tupleKey(baseUrl, localToken ?? "", expectedScope ?? "");
-    if (shared?.signature === signature) return shared.client;
-    if (shared) retire(shared.client);
+    retireChanged(selected);
+    if (shared) return shared;
+    const { endpoint: baseUrl, localToken, expectedScope } = selected;
+    const streams = createStreamSocket(baseUrl);
     const client = createFlameClient(
-      createHttpTransport({ baseUrl, localToken, expectedScope, streams: streamsAt(baseUrl) }),
+      createHttpTransport({
+        baseUrl,
+        localToken,
+        expectedScope,
+        streams,
+      }),
       { capabilities: projection.capabilities.current, mutationStorage: storage },
     );
-    shared = { signature, client };
-    return client;
-  };
-  const sidecarAt = (endpoint: string) => {
-    assertOpen();
-    if (sidecar?.endpoint === endpoint) return sidecar.client;
-    const client = createSidecarClient({ baseUrl: endpoint });
-    sidecar = { endpoint, client };
-    return client;
+    shared = { target: { ...selected }, client, streams };
+    return shared;
   };
   return {
-    client: () => clientAt(target()),
+    client: () => connectionAt(target()).client,
     async openBrowserRealmClient(
       generation: RuntimeConnectionGeneration,
       browser?: BrowserUse,
       source?: import("@flame/component-sdk").ComponentReference,
       signal?: AbortSignal,
     ): Promise<FlameClient | ComponentClient> {
-      const { endpoint, localToken } = target();
+      const selected = target();
+      const { endpoint, localToken } = selected;
       const capabilities = projection.capabilities.current();
       if (
         projection.stream.connectionGeneration() !== generation ||
@@ -165,6 +172,7 @@ export function createRuntimeConnection(host: ClientHost, storage: MutationJourn
       ) {
         throw new GenerationRetiredError("browser_realm");
       }
+      const { streams } = connectionAt(selected);
       if (source) {
         if (!browser) throw new TypeError("Component acquisition requires an active browser use");
         const client = await connectComponentClient(
@@ -172,7 +180,7 @@ export function createRuntimeConnection(host: ClientHost, storage: MutationJourn
             baseUrl: endpoint,
             localToken,
             browser,
-            streams: streamsAt(endpoint),
+            streams,
           }),
           capabilities,
           source,
@@ -190,7 +198,7 @@ export function createRuntimeConnection(host: ClientHost, storage: MutationJourn
           localToken,
           expectedScope: generation.process.storeNamespace,
           browser,
-          streams: streamsAt(endpoint),
+          streams,
         }),
         { capabilities: () => capabilities, mutationStorage: storage },
       );
@@ -208,28 +216,35 @@ export function createRuntimeConnection(host: ClientHost, storage: MutationJourn
         () => bootstrap().runtime,
       );
       configuration = binding;
-      const inspector = runtimeServiceInspector(() => {
-        const selected = target();
-        return {
-          endpoint: selected.endpoint,
-          client: clientAt(selected),
-          sidecar: sidecarAt(selected.endpoint),
-        };
-      });
       const owner = projection.start({
         async inspect(signal) {
           if (binding.usesHostCredential() && !(await readHost(signal))) {
             signal.throwIfAborted();
             throw new GenerationRetiredError("host_bootstrap");
           }
-          return inspector.inspect(signal);
+          const selected = target();
+          retireChanged(selected);
+          return withProbe(selected, (client) => {
+            const endpoint = selected.endpoint;
+            const sidecar = createSidecarClient({ baseUrl: endpoint });
+            return runtimeServiceInspector({ endpoint, client, sidecar }).inspect(signal);
+          });
         },
+      });
+      const unsubscribe = projection.store.subscribe(({ process }, previous) => {
+        // A socket can still reach the previous process at the same URL.
+        // First discovery has no predecessor and can race the first read.
+        if (previous.process && previous.process !== process) retire();
       });
       return {
         owner,
         dispose() {
+          unsubscribe();
           owner.dispose();
-          if (configuration === binding) configuration = null;
+          if (configuration === binding) {
+            configuration = null;
+            retire();
+          }
         },
       };
     },
@@ -247,11 +262,8 @@ export function createRuntimeConnection(host: ClientHost, storage: MutationJourn
       configuration = null;
       bootstrapLease = {};
       hostBootstrap = null;
-      if (shared) retire(shared.client);
-      shared = null;
-      sidecar = null;
+      retire();
       disposal = Promise.all(retiring).then(() => {
-        streaming?.socket.close();
         if (retirementFailures.length) {
           throw new AggregateError(retirementFailures, "Runtime connection cleanup failed");
         }
