@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"maps"
 	"slices"
 
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
@@ -73,16 +72,14 @@ func (c *Coordinator) ListProviders(ctx context.Context, filter string) ([]Provi
 	if err != nil {
 		return nil, err
 	}
-	byID := make(map[string]provider.Provider, len(entries))
-	for _, entry := range entries {
-		byID[entry.ID()] = entry
-		if _, known := offers[entry.ID()]; !known {
-			offers[entry.ID()] = Offer{}
-		}
-	}
 	out := make([]ProviderSummary, 0, len(offers))
-	for _, id := range slices.Sorted(maps.Keys(offers)) {
-		out = append(out, providerSummary(id, offers[id], byID[id]))
+	for _, entry := range entries {
+		id := entry.ID()
+		out = append(out, providerSummary(id, offers[id], entry))
+		delete(offers, id)
+	}
+	for id, offer := range offers {
+		out = append(out, providerSummary(id, offer, provider.Provider{}))
 	}
 	return out, nil
 }
