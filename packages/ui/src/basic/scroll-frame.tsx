@@ -158,11 +158,15 @@ const styles = stylex.create({
   },
 });
 
-// A first column may be pinned only where the frame is wide enough.
+const RESTS_AFTER_MS = 100;
+
+// Every cell inherits what is measured here, so a table that changes its size is measured
+// once it rests.
 function measurePinned(viewport: HTMLElement) {
   const table = viewport.querySelector("table");
   if (!table) return;
-  const resize = new ResizeObserver(() => {
+  const measure = () => {
+    // A first column may be pinned only where the frame is wide enough.
     const label = table.tBodies[0]?.rows[0]?.cells[0];
     const isPinned = label && getComputedStyle(label).position === "sticky";
     const { style } = viewport;
@@ -171,10 +175,18 @@ function measurePinned(viewport: HTMLElement) {
       "--frame-label",
       isPinned ? `${label.offsetWidth}px` : "",
     );
+  };
+  let rest = 0;
+  const resize = new ResizeObserver(() => {
+    window.clearTimeout(rest);
+    rest = window.setTimeout(measure, RESTS_AFTER_MS);
   });
   resize.observe(viewport);
   resize.observe(table);
-  return () => resize.disconnect();
+  return () => {
+    resize.disconnect();
+    window.clearTimeout(rest);
+  };
 }
 
 // Keep the viewport as the public scroll and focus target. Only the painted

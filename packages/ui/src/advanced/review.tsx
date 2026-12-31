@@ -143,14 +143,8 @@ const styles = stylex.create({
     flexShrink: 0,
   },
   revealed: {
-    maxWidth: {
-      default: `calc(${approach.shown} * 8rem)`,
-      "@media (hover: none)": "8rem",
-    },
-    marginInlineStart: {
-      default: `calc((${approach.shown} - 1) * ${space.s2})`,
-      "@media (hover: none)": 0,
-    },
+    maxWidth: `calc(${approach.shown} * 8rem)`,
+    marginInlineStart: `calc((${approach.shown} - 1) * ${space.s2})`,
   },
   status: { flexShrink: 0, maxWidth: "50%", color: color.muted },
   // Joined to the folder by a dot of its own.
@@ -160,7 +154,11 @@ const styles = stylex.create({
   loadingName: { height: 10, borderRadius: radius.xs },
 });
 
-const REVEALED = [actionVisibility.shown, styles.revealed] as const;
+const REVEALED = [
+  actionVisibility.told,
+  actionVisibility.shown,
+  styles.revealed,
+] as const;
 
 const LOADING_NAMES = ["38%", "52%", "30%"];
 
@@ -286,8 +284,8 @@ function ReviewFileHeader({
   return (
     <div
       data-slot="review-file"
+      data-approach=""
       {...stylex.props(
-        actionVisibility.host,
         vocab.ground,
         styles.header,
         foldable && styles.foldable,
@@ -310,10 +308,17 @@ function ReviewFileHeader({
         </DiffFileTooltip>
       </Tag>
       {actions && (
-        <span {...stylex.props(styles.tools, REVEALED)}>{actions}</span>
+        <span data-on-approach="" {...stylex.props(styles.tools, REVEALED)}>
+          {actions}
+        </span>
       )}
       {mark && (
-        <span {...stylex.props(styles.tools, !done && REVEALED)}>{mark}</span>
+        <span
+          data-on-approach=""
+          {...stylex.props(styles.tools, !done && REVEALED)}
+        >
+          {mark}
+        </span>
       )}
       <ReviewCounts {...file} />
     </div>

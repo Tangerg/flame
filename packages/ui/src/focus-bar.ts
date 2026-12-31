@@ -23,9 +23,9 @@ const along = { ...bar, position: "sticky", inlineSize: 2 } as const;
  */
 export const focusBar = stylex.create({
   pane: { outline: { default: null, ":focus-visible": "none" } },
-  // Around a pane that scrolls, or on what stands in one. It has to be positioned.
+  // Around a pane, or with `data-focus-bar` on what stands in one. It has to be positioned.
   surface: {
-    ":is(:has(> :focus-visible), :focus-visible > *)": {
+    ":is(:has(> :focus-visible), :focus-visible > [data-focus-bar])": {
       "::after": {
         ...bar,
         position: "absolute",

@@ -137,7 +137,6 @@ export function CodeFrame({
 }) {
   const styled = stylex.props(
     ARTIFACT_SURFACE.face,
-    actionVisibility.host,
     styles.frame,
     bounded && [vocab.sourceHeight, styles.literalFrame, type.code],
     extra,
@@ -145,6 +144,7 @@ export function CodeFrame({
   return (
     <div
       data-slot="code-frame"
+      data-approach=""
       {...props}
       {...styled}
       className={cn(styled.className, className)}
@@ -163,7 +163,10 @@ export function CodeWrapButton({
   const label = wrapped ? labels.unwrap : labels.wrap;
   if (use(WholeCodeContext)) return null;
   return (
-    <span {...stylex.props(vocab.line, !wrapped && actionVisibility.shown)}>
+    <span
+      data-on-approach=""
+      {...stylex.props(vocab.line, !wrapped && actionVisibility.shown)}
+    >
       <Tooltip>
         <ToggleButton
           pressed={wrapped}
@@ -205,7 +208,12 @@ export function CodeActions({
   }) {
   const styled = stylex.props(styles.actions, quiet && actionVisibility.shown);
   return (
-    <span {...props} {...styled} className={cn(styled.className, className)}>
+    <span
+      data-on-approach=""
+      {...props}
+      {...styled}
+      className={cn(styled.className, className)}
+    >
       {children}
       {wrappable && <CodeWrapButton labels={labels} />}
       {copyable && (

@@ -204,6 +204,7 @@ export {
   Tile,
 } from "./basic/records";
 export { ResourceLink, type ResourceLinkProps } from "./basic/resource-link";
+export { Retained, type RetainedProps } from "./basic/retained";
 export { ScrollFrame } from "./basic/scroll-frame";
 export {
   ScrollRegion,

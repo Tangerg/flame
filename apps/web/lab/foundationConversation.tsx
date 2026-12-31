@@ -1,5 +1,6 @@
 import { createTranslator } from "@flame/component-sdk";
 import { CircleAlert, FileText, Terminal, Bot, PanelRight, Stop, Pencil } from "@flame/icons/react";
+import { space } from "@flame/ui/tokens.stylex";
 import * as stylex from "@stylexjs/stylex";
 import { useRef, useState } from "react";
 import {
@@ -22,6 +23,8 @@ import {
   RecordBody,
   DecisionBar,
   RequestCard,
+  ScrollRegion,
+  SegmentedControl,
   SentMessage,
   TextArea,
   Transcript,
@@ -36,6 +39,7 @@ import type { LabExampleProps, LabLocale } from "./story";
 
 const layout = stylex.create({
   reader: { display: "flex", flexDirection: "column", minWidth: 0, height: "min(23rem, 85dvh)" },
+  notes: { paddingInline: space.s4 },
   message: {
     containerType: "inline-size",
     display: "flex",
@@ -131,6 +135,7 @@ export function ConversationExample(props: LabExampleProps) {
   const copy = foundationMessages[locale];
   const [items, setItems] = useState(() => messages(copy));
   const [held, hold] = useState(variant === views.held.id);
+  const [page, setPage] = useState<"talk" | "notes">("talk");
   const [value, setValue] = useState("");
   const field = useRef<HTMLTextAreaElement>(null);
   function answer(allow: boolean) {
@@ -142,8 +147,32 @@ export function ConversationExample(props: LabExampleProps) {
   return (
     <div {...stylex.props(layout.reader)}>
       <Conversation
+        instead={
+          page === "notes" && (
+            <ScrollRegion label={copy.readerTitle}>
+              <div {...stylex.props(layout.notes)}>
+                <RecordBody>{copy.readerJournal}</RecordBody>
+              </div>
+            </ScrollRegion>
+          )
+        }
         dock={
           <>
+            {variant === views.instead.id && (
+              <SegmentedControl
+                size="sm"
+                aria-label={copy.conversationTitle}
+                value={page}
+                options={[
+                  { value: "talk", label: copy.conversationTitle },
+                  { value: "notes", label: copy.readerTitle },
+                ]}
+                onValueChange={(next) => {
+                  setPage(next);
+                  observe("page", next);
+                }}
+              />
+            )}
             {held && (
               <RequestCard
                 question={copy.requestShare}

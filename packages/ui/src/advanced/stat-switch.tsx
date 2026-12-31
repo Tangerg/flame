@@ -44,6 +44,14 @@ const styles = stylex.create({
     paddingInline: space.s3,
     borderRadius: radius.row,
     textAlign: "start",
+    color: {
+      default: color.muted,
+      ':is([aria-checked="true"])': color.foreground,
+      ':not([aria-disabled="true"]):hover': {
+        default: null,
+        "@media (hover: hover)": color.foreground,
+      },
+    },
     cursor: {
       default: "var(--cursor-interactive)",
       ':is([aria-disabled="true"])': "default",
@@ -59,14 +67,6 @@ const styles = stylex.create({
     outlineOffset: -2,
   },
   label: {
-    color: {
-      default: color.muted,
-      ':is([aria-checked="true"] > *)': color.foreground,
-      ':is(:hover:not([aria-disabled="true"]) > *)': {
-        default: null,
-        "@media (hover: hover)": color.foreground,
-      },
-    },
     lineHeight: leading.snug,
     overflowWrap: "anywhere",
   },

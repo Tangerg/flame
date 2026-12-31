@@ -87,6 +87,7 @@ function MessageActionsRoot({
   return (
     <Tooltip.ButtonGroup
       data-slot="message-actions"
+      data-on-approach=""
       placement={align === "end" ? "top end" : "top"}
       onPointerEnter={() => setPointed(true)}
       onPointerLeave={() => setPointed(false)}
@@ -97,8 +98,9 @@ function MessageActionsRoot({
       }}
       {...stylex.props(
         styles.row,
-        pinned ? styles.pinned : actionVisibility.shown,
-        pinned && vocab.appear,
+        pinned
+          ? [actionVisibility.told, styles.pinned, vocab.appear]
+          : actionVisibility.shown,
         align === "end" ? styles.end : styles.start,
       )}
     >
@@ -148,8 +150,8 @@ export function SentMessageRow({
 }) {
   return (
     <div
+      data-approach=""
       {...stylex.props(
-        actionVisibility.host,
         styles.sent,
         !!actions && !editing && styles.alongside,
         editing && styles.editing,

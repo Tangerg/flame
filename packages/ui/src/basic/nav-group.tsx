@@ -165,8 +165,9 @@ function FoldingGroup({
       {...stylex.props(styles.foldable, open && styles.open)}
     >
       <div
+        data-approach=""
         onPointerEnter={track?.onPointerEnter}
-        {...stylex.props(styles.heading, actionVisibility.host)}
+        {...stylex.props(styles.heading)}
       >
         <Tag {...stylex.props(styles.title, type.uiSm)}>
           <Disclosure.Trigger
@@ -179,13 +180,19 @@ function FoldingGroup({
             {!open && count !== undefined && count > 0 && (
               <span {...stylex.props(styles.count)}>{count}</span>
             )}
-            <span {...stylex.props(vocab.line, open && actionVisibility.shown)}>
+            <span
+              data-on-approach=""
+              {...stylex.props(vocab.line, open && actionVisibility.shown)}
+            >
               <Disclosure.Indicator />
             </span>
           </Disclosure.Trigger>
         </Tag>
         {action && (
-          <span {...stylex.props(vocab.line, actionVisibility.shown)}>
+          <span
+            data-on-approach=""
+            {...stylex.props(vocab.line, actionVisibility.shown)}
+          >
             <NavActionButton action={{ ...action, ref }} />
           </span>
         )}

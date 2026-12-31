@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { Button, focusBar, PaneSplit, Tabs, Tooltip, type ViewTab } from "@flame/ui";
+import { Button, focusBar, PaneSplit, Retained, Tabs, Tooltip, type ViewTab } from "@flame/ui";
 import { useFolderName } from "./startingPlace";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { useCommandShortcutLabel } from "@/features/command/public/shortcutOverrides";
@@ -16,7 +16,6 @@ import {
   type Ref,
 } from "react";
 import { flushSync } from "react-dom";
-import { ContentVisibility } from "@/ui/index";
 import { AgentContextDock, AgentDockRow, AgentDockToggle, AgentWorkArea } from "@/ui/agent/index";
 import { plane } from "@/ui/agent/planes";
 import { shell } from "@/ui/agent/shell.stylex";
@@ -59,7 +58,6 @@ import {
   workspaceFileViewTitles,
 } from "@/features/shell/workbench/panel/useWorkspaceViewTitles";
 import {
-  applyComposerReadingLimit,
   returnAction,
   returnsWithinTab,
   workspacePresentation,
@@ -67,9 +65,9 @@ import {
 import {
   ConversationPane,
   FullPaneHeader,
-  paneStyles,
 } from "@/features/shell/workbench/panel/ConversationPane";
 import { DockHeader } from "@/features/shell/workbench/panel/DockHeader";
+import { yieldDraftToReading } from "@/features/shell/workbench/panel/FloatingComposer";
 import { WorkspaceViewStack } from "@/features/shell/workbench/panel/WorkspaceViewStack";
 import {
   TaskOverview,
@@ -320,184 +318,173 @@ export function ChatPanel({ ref }: Props) {
   const panelTitle = (id: string) => describePanel(id).label;
   const dockTabs = useDockTabs(dock.tabs, viewsById, dock.fileReaders, describePanel);
   return (
-    <AgentWorkArea label={t("shell.region.workspace")} onFocusCapture={applyComposerReadingLimit}>
-      <ContentVisibility visible={!settingsOpen} fallbackFocus={presentationRef}>
-        <div
-          ref={workspaceLayerRef}
-          inert={settingsOpen}
-          aria-hidden={settingsOpen || undefined}
-          {...stylex.props(sh.paneNarrow, settingsOpen && paneStyles.inactiveView)}
-        >
-          {fullPaneViewId !== null && !dockFills && (
-            <FullPaneHeader
-              viewId={fullPaneViewId}
-              title={folderName ?? panelTitle(fullPaneViewId)}
-              titleHint={folder?.cwd}
-              dockAvailable={folderVisit === null && dockAvailable && viewDocks(fullPaneViewId)}
-              returnAction={materialReturn}
-              onKeyDown={onMaterialKeyDown}
-            >
-              {folder && <StartFolderSession folder={folder} />}
-            </FullPaneHeader>
-          )}
-          <ReloadMessageScope>
-            <AgentDockRow
-              ref={dockRowRef}
-              controls={
-                dockControlShown && (
-                  <>
-                    {activeSessionId && <TaskOverview ref={taskOverview} />}
-                    <AgentDockToggle
-                      open={dockVisible || dockFills}
-                      shortcut={dockShortcut}
-                      onToggle={(button, input) => {
-                        if (dockAvailable) {
-                          toggleWorkspaceDock(workspaceAccess, input ? undefined : button);
-                        } else {
-                          toggleWorkspaceDock(workspaceAccess, input ?? button, "when-narrow");
-                        }
-                      }}
-                      showLabel={t("dock.action.show")}
-                      hideLabel={t("dock.action.hide")}
-                    />
-                  </>
-                )
-              }
-            >
-              <PaneSplit
-                resizeLabel={t("dock.action.resize")}
-                slide={presentation === "main" && !dockFills ? "none" : "panel"}
-                defaultLayout={dockLayout}
-                onLayoutCommit={saveDockLayout}
-              >
-                <PaneSplit.Pane
-                  id="conversation"
-                  minSize={CONVERSATION_READING_MIN_PX}
-                  collapsed={panelLayout === "main"}
-                >
-                  <ConversationPane
-                    ref={conversationRef}
-                    hidden={presentation === "main"}
-                    belowHeader={!dockFills}
-                    fullWidth={!dockVisible}
-                    fallbackFocus={presentationRef}
-                    runtime={runtime}
-                    sessionId={activeSessionId}
-                  />
-                </PaneSplit.Pane>
-                <PaneSplit.Pane
-                  id="dock"
-                  defaultSize={DOCK_DEFAULT_PX}
-                  minSize={panelLayout === "main" ? "100%" : (dockAllocation ?? 0)}
-                  collapsed={panelLayout === "closed"}
-                >
-                  {viewsReady && (
-                    <Fragment key={conversationKey}>
-                      <AgentContextDock
-                        presentation={presentation}
-                        open={dockVisible}
-                        value={dockTabValue}
-                        onValueChange={(id) => {
-                          if (id !== null) workspaceAccess.navigation.selectDockView(id);
-                        }}
-                        ref={dockRef}
-                        {...(presentation === "main" && !dockFills
-                          ? { role: "presentation" }
-                          : {
-                              tabIndex: -1,
-                              "aria-label":
-                                dock.activeViewId && dock.activeViewId !== WORKSPACE_DOCK_LAUNCHER
-                                  ? panelTitle(dock.activeViewId)
-                                  : t("dock.tabs.label"),
-                            })}
-                        data-focus-inset=""
-                        data-workbench-close={
-                          presentation === "main" || dockVisible ? "view" : undefined
-                        }
-                        onKeyDown={onMaterialKeyDown}
-                      >
-                        {dockHeaderShown && (
-                          <DockHeader
-                            tabs={dockTabs}
-                            offers={offers}
-                            filling={dockFills}
-                            canFill={dockAvailable && dock.tabs.length > 0}
-                            fallbackFocus={() => conversationRef.current}
-                            returnAction={
-                              returnToTaskSource || returnsWithinTab(inspectionReturn, dock.tabs)
-                                ? materialReturn
-                                : undefined
-                            }
-                          />
-                        )}
-                        <WorkspaceViewStack
-                          presentation={presentation}
-                          tabbed={dockFills || presentation === "dock"}
-                          shown={presentation === "main" || dockVisible}
-                          presentedViewId={presentedViewId}
-                          addressable={dockAddressable}
-                          mountedViewIds={mountedViewIds}
-                          mainViewRef={settingsOpen ? undefined : mainViewRef}
-                          launcherRef={launcherRef}
-                          presentationRef={presentationRef}
-                          offers={offers}
-                          viewsById={viewsById}
-                          fileViewIds={new Set(["file", ...dock.fileReaders.keys()])}
-                          viewTitle={panelTitle}
-                          issues={issues}
-                          folderVisit={folderVisit}
-                        />
-                      </AgentContextDock>
-                    </Fragment>
-                  )}
-                </PaneSplit.Pane>
-              </PaneSplit>
-            </AgentDockRow>
-          </ReloadMessageScope>
-        </div>
-      </ContentVisibility>
-      {settingsMounted && (
-        <ContentVisibility visible={settingsOpen} fallbackFocus={presentationRef}>
-          <div
-            ref={settingsLayerRef}
-            inert={!settingsOpen}
-            aria-hidden={!settingsOpen || undefined}
-            onKeyDown={handleSettingsFind}
-            data-workbench-close="view"
-            {...stylex.props(
-              plane.floor,
-              styles.settingsLayer,
-              !settingsOpen && paneStyles.inactiveView,
-            )}
+    <AgentWorkArea label={t("shell.region.workspace")} onFocusCapture={yieldDraftToReading}>
+      <Retained
+        ref={workspaceLayerRef}
+        shown={!settingsOpen}
+        fallbackFocus={presentationRef}
+        {...stylex.props(sh.paneNarrow)}
+      >
+        {fullPaneViewId !== null && !dockFills && (
+          <FullPaneHeader
+            viewId={fullPaneViewId}
+            title={folderName ?? panelTitle(fullPaneViewId)}
+            titleHint={folder?.cwd}
+            dockAvailable={folderVisit === null && dockAvailable && viewDocks(fullPaneViewId)}
+            returnAction={materialReturn}
+            onKeyDown={onMaterialKeyDown}
           >
-            <WorkspaceWindowHeader
-              place="settings"
-              title={t("settings.title")}
-              titleSlotRef={setSettingsTitleSlot}
-              exit={{
-                kind: "close",
-                onClose: () => closeWorkspaceView(workspaceAccess, WORKSPACE_SETTINGS_VIEW),
-              }}
-            />
-            <Tabs
-              key={conversationKey}
-              value={WORKSPACE_SETTINGS_VIEW}
-              data-focus-inset=""
-              {...stylex.props(sh.paneNarrow, focusBar.surface)}
+            {folder && <StartFolderSession folder={folder} />}
+          </FullPaneHeader>
+        )}
+        <ReloadMessageScope>
+          <AgentDockRow
+            ref={dockRowRef}
+            controls={
+              dockControlShown && (
+                <>
+                  {activeSessionId && <TaskOverview ref={taskOverview} />}
+                  <AgentDockToggle
+                    open={dockVisible || dockFills}
+                    shortcut={dockShortcut}
+                    onToggle={(button, input) => {
+                      if (dockAvailable) {
+                        toggleWorkspaceDock(workspaceAccess, input ? undefined : button);
+                      } else {
+                        toggleWorkspaceDock(workspaceAccess, input ?? button, "when-narrow");
+                      }
+                    }}
+                    showLabel={t("dock.action.show")}
+                    hideLabel={t("dock.action.hide")}
+                  />
+                </>
+              )
+            }
+          >
+            <PaneSplit
+              resizeLabel={t("dock.action.resize")}
+              slide={presentation === "main" && !dockFills ? "none" : "panel"}
+              defaultLayout={dockLayout}
+              onLayoutCommit={saveDockLayout}
             >
-              <SettingsWindowTitleSlot.Provider value={settingsTitleSlot}>
-                <WorkspaceViewBody
-                  ref={settingsOpen ? mainViewRef : undefined}
-                  viewId={WORKSPACE_SETTINGS_VIEW}
-                  component={viewsById.get(WORKSPACE_SETTINGS_VIEW)?.component}
-                  title={t("settings.title")}
-                  presentation="main"
-                  insetFocusEdge={false}
+              <PaneSplit.Pane
+                id="conversation"
+                minSize={CONVERSATION_READING_MIN_PX}
+                collapsed={panelLayout === "main"}
+              >
+                <ConversationPane
+                  ref={conversationRef}
+                  belowHeader={presentation === "main" && !dockFills}
+                  fullWidth={!dockVisible}
+                  runtime={runtime}
+                  sessionId={activeSessionId}
                 />
-              </SettingsWindowTitleSlot.Provider>
-            </Tabs>
-          </div>
-        </ContentVisibility>
+              </PaneSplit.Pane>
+              <PaneSplit.Pane
+                id="dock"
+                defaultSize={DOCK_DEFAULT_PX}
+                minSize={panelLayout === "main" ? "100%" : (dockAllocation ?? 0)}
+                collapsed={panelLayout === "closed"}
+              >
+                {viewsReady && (
+                  <Fragment key={conversationKey}>
+                    <AgentContextDock
+                      presentation={presentation}
+                      open={dockVisible}
+                      value={dockTabValue}
+                      onValueChange={(id) => {
+                        if (id !== null) workspaceAccess.navigation.selectDockView(id);
+                      }}
+                      ref={dockRef}
+                      {...(presentation === "main" && !dockFills
+                        ? { role: "presentation" }
+                        : {
+                            tabIndex: -1,
+                            "aria-label":
+                              dock.activeViewId && dock.activeViewId !== WORKSPACE_DOCK_LAUNCHER
+                                ? panelTitle(dock.activeViewId)
+                                : t("dock.tabs.label"),
+                          })}
+                      data-focus-inset=""
+                      data-workbench-close={
+                        presentation === "main" || dockVisible ? "view" : undefined
+                      }
+                      onKeyDown={onMaterialKeyDown}
+                    >
+                      {dockHeaderShown && (
+                        <DockHeader
+                          tabs={dockTabs}
+                          offers={offers}
+                          filling={dockFills}
+                          canFill={dockAvailable && dock.tabs.length > 0}
+                          fallbackFocus={() => conversationRef.current}
+                          returnAction={
+                            returnToTaskSource || returnsWithinTab(inspectionReturn, dock.tabs)
+                              ? materialReturn
+                              : undefined
+                          }
+                        />
+                      )}
+                      <WorkspaceViewStack
+                        presentation={presentation}
+                        tabbed={dockFills || presentation === "dock"}
+                        presentedViewId={presentedViewId}
+                        addressable={dockAddressable}
+                        mountedViewIds={mountedViewIds}
+                        mainViewRef={settingsOpen ? undefined : mainViewRef}
+                        launcherRef={launcherRef}
+                        presentationRef={presentationRef}
+                        offers={offers}
+                        viewsById={viewsById}
+                        fileViewIds={new Set(["file", ...dock.fileReaders.keys()])}
+                        viewTitle={panelTitle}
+                        issues={issues}
+                        folderVisit={folderVisit}
+                      />
+                    </AgentContextDock>
+                  </Fragment>
+                )}
+              </PaneSplit.Pane>
+            </PaneSplit>
+          </AgentDockRow>
+        </ReloadMessageScope>
+      </Retained>
+      {settingsMounted && (
+        <Retained
+          ref={settingsLayerRef}
+          shown={settingsOpen}
+          fallbackFocus={presentationRef}
+          onKeyDown={handleSettingsFind}
+          data-workbench-close="view"
+          {...stylex.props(plane.floor, styles.settingsLayer)}
+        >
+          <WorkspaceWindowHeader
+            place="settings"
+            title={t("settings.title")}
+            titleSlotRef={setSettingsTitleSlot}
+            exit={{
+              kind: "close",
+              onClose: () => closeWorkspaceView(workspaceAccess, WORKSPACE_SETTINGS_VIEW),
+            }}
+          />
+          <Tabs
+            key={conversationKey}
+            value={WORKSPACE_SETTINGS_VIEW}
+            data-focus-inset=""
+            {...stylex.props(sh.paneNarrow, focusBar.surface)}
+          >
+            <SettingsWindowTitleSlot.Provider value={settingsTitleSlot}>
+              <WorkspaceViewBody
+                ref={settingsOpen ? mainViewRef : undefined}
+                viewId={WORKSPACE_SETTINGS_VIEW}
+                component={viewsById.get(WORKSPACE_SETTINGS_VIEW)?.component}
+                title={t("settings.title")}
+                presentation="main"
+                insetFocusEdge={false}
+              />
+            </SettingsWindowTitleSlot.Provider>
+          </Tabs>
+        </Retained>
       )}
     </AgentWorkArea>
   );

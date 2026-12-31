@@ -1563,7 +1563,7 @@ const components: readonly Omit<ComponentStory, "kind">[] = [
     group: groups.conversation,
     source: "packages/ui/src/advanced/conversation.tsx",
     fit: "reading",
-    variants: [views.plain, views.held, views.replyActions],
+    variants: [views.plain, views.held, views.replyActions, views.instead],
     load: () =>
       import("./foundationConversation").then((module) => ({
         default: module.ConversationExample,
@@ -1954,6 +1954,32 @@ const components: readonly Omit<ComponentStory, "kind">[] = [
     variants: [views.split, views.collapsed, views.withRecords],
     load: () =>
       import("./foundationSplit").then((module) => ({ default: module.PaneSplitExample })),
+  },
+  {
+    id: "retained",
+    title: { en: "Retained", "zh-CN": "保留的页面" },
+    summary: {
+      en: "Scroll a note or change it, go to the other one and come back to it as it was.",
+      "zh-CN": "滚动或修改一份笔记，切到另一份再回来，一切都停在原处。",
+    },
+    group: groups.navigation,
+    source: "packages/ui/src/basic/retained.tsx",
+    fit: "column",
+    variants: [views.plain],
+    load: () => import("./foundationSplit").then((module) => ({ default: module.RetainedExample })),
+  },
+  {
+    id: "drawer",
+    title: { en: "Drawer", "zh-CN": "抽屉" },
+    summary: {
+      en: "Brings the way around in from the side and leaves the page where it was.",
+      "zh-CN": "从侧边滑出导航，原来的页面留在原处。",
+    },
+    group: groups.navigation,
+    source: "packages/ui/src/basic/drawer.tsx",
+    fit: "content",
+    variants: [views.plain],
+    load: () => import("./foundationSplit").then((module) => ({ default: module.DrawerExample })),
   },
   {
     id: "split-view",

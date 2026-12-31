@@ -2,10 +2,10 @@ import * as stylex from "@stylexjs/stylex";
 import type { ReactNode } from "react";
 import { motion } from "../tokens.stylex";
 
-const FOCUSED =
-  ':is(:is(button, [role="button"]):not(:disabled, [aria-disabled="true"]):focus-visible *)';
-const HOVERED =
-  ':is(:is(button, [role="button"]):not(:disabled, [aria-disabled="true"]):hover *)';
+const BUTTON =
+  ':is(button, [role="button"]):not(:disabled, [aria-disabled="true"])';
+const FOCUSED = `:is(${BUTTON}:focus-visible [data-glyph-swap])`;
+const HOVERED = `:is(${BUTTON}:hover [data-glyph-swap])`;
 
 const styles = stylex.create({
   root: { display: "inline-grid" },
@@ -41,8 +41,12 @@ export function GlyphSwap({
 }) {
   return (
     <span {...stylex.props(styles.root)}>
-      <span {...stylex.props(styles.glyph, styles.rest)}>{rest}</span>
-      <span {...stylex.props(styles.glyph, styles.hover)}>{hover}</span>
+      <span data-glyph-swap="" {...stylex.props(styles.glyph, styles.rest)}>
+        {rest}
+      </span>
+      <span data-glyph-swap="" {...stylex.props(styles.glyph, styles.hover)}>
+        {hover}
+      </span>
     </span>
   );
 }

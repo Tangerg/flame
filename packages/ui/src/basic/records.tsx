@@ -19,7 +19,6 @@ import {
 import { ChevronRight } from "@flame/icons/react";
 import { useHeadingTag } from "../heading-level";
 import { ButtonPrimitive, type ButtonPrimitiveProps } from "./button-primitive";
-import { actionVisibility } from "../action-visibility";
 import { controlStyles } from "../control.styles";
 import { CARD_SURFACE } from "../control-surface";
 import { Icon, type IconGlyph } from "./font-scale";
@@ -533,7 +532,7 @@ export function RecordButton({
   );
   if (isRow) return button;
   return (
-    <div ref={bequeathFocus} {...stylex.props(row, actionVisibility.host)}>
+    <div ref={bequeathFocus} data-approach="" {...stylex.props(row)}>
       {button}
       <RowEnd actions={actions} controls={controls} />
     </div>

@@ -20,6 +20,7 @@ import {
   RecordSummary,
   ReadingSurface,
   readingViewport,
+  Retained,
   useReadingState,
   vocab,
 } from "@flame/ui";
@@ -63,7 +64,7 @@ import { AgentJumpToBottom } from "@/ui/agent/index";
 import { readingGutter } from "@/ui/agent/shell.stylex";
 import { useTranscriptReveal } from "@/ui/agent/transcript-reader";
 import { iconGlyph } from "@/ui/icons/index";
-import { ContentVisibility, useContentVisible } from "@/ui/index";
+import { useContentVisible } from "@/ui/index";
 import { revealTranscriptRunOutcome } from "./revealTranscriptTarget";
 import { SUBAGENT_RUN, subagentOpener, SubagentStanding, useFailureSeen } from "./SubagentRow";
 import { useRevealTranscriptSource } from "./useRevealTranscriptSource";
@@ -84,11 +85,11 @@ const styles = stylex.create({
     flex: 1,
     minHeight: 0,
   },
+  page: { position: "absolute", inset: 0, display: "flex", flexDirection: "column" },
   reader: {
-    position: "absolute",
-    inset: 0,
     display: "flex",
     flexDirection: "column",
+    flex: 1,
     minHeight: 0,
     containerType: "inline-size",
     containerName: "conversation",
@@ -99,13 +100,11 @@ const styles = stylex.create({
     [readingGutter.narrow]: layout.edgeGutter,
     [readingGutter.wide]: layout.edgeGutter,
   },
-  // Keeping the layout box preserves WebKit's retained scroll position.
-  inactiveReader: { visibility: "hidden" },
   edge: { height: space.s3 },
   failure: { padding: layout.edgeGutter },
 });
 
-const PAGE = '[data-slot="subagent-page"]:not([inert])';
+const PAGE = '[data-slot="subagent-page"]:not([inert] *)';
 
 // Focus is the panel's to move while it rests on the panel, around it, or where the panel was
 // opened from.
@@ -232,13 +231,13 @@ export function SubagentsPanel() {
           .filter(({ run }) => visitedRunIds.has(run.id))
           .sort((left, right) => left.run.id.localeCompare(right.run.id))
           .map((subagent) => (
-            <ContentVisibility visible={subagent.run.id === selectedId} key={subagent.run.id}>
-              <SubagentPage
-                subagent={subagent}
-                active={subagent.run.id === selectedId}
-                fullWidth={fullWidth}
-              />
-            </ContentVisibility>
+            <Retained
+              key={subagent.run.id}
+              shown={subagent.run.id === selectedId}
+              {...stylex.props(styles.page)}
+            >
+              <SubagentPage subagent={subagent} fullWidth={fullWidth} />
+            </Retained>
           ))}
         {unloaded && failure && <FailedRun run={unloaded} outcome={failure} />}
         {selectedId && !selected && !failure && !loading && (
@@ -287,15 +286,7 @@ function FailedRun({ run, outcome }: { run: AgentRunView; outcome: AgentRunFailu
 }
 
 /** What a subagent was told, did and came to. */
-function SubagentPage({
-  subagent,
-  active,
-  fullWidth,
-}: {
-  subagent: Subagent;
-  active: boolean;
-  fullWidth: boolean;
-}) {
+function SubagentPage({ subagent, fullWidth }: { subagent: Subagent; fullWidth: boolean }) {
   const t = useT();
   const visible = useContentVisible();
   const { run, messages, call, facts } = subagent;
@@ -317,7 +308,7 @@ function SubagentPage({
   );
 
   const place = useRef<HTMLDivElement>(null);
-  useFailureSeen(place, run, active && visible && reader?.atEnd === true);
+  useFailureSeen(place, run, visible && reader?.atEnd === true);
 
   const [reveal, setReveal] = useTranscriptReveal();
   const wanted =
@@ -325,14 +316,14 @@ function SubagentPage({
   const lastRow = rows.at(-1);
   const rowKey = lastRow && messageRowKey(lastRow.message);
   useEffect(() => {
-    if (!active || !visible || !wanted || !setReveal || !rowKey || !list) return;
+    if (!visible || !wanted || !setReveal || !rowKey || !list) return;
     const attempt = new AbortController();
     const settle = () => {
       if (!attempt.signal.aborted) setReveal((current) => (current === wanted ? null : current));
     };
     void revealTranscriptRunOutcome(list, rowKey, childRunId, attempt.signal).then(settle, settle);
     return () => attempt.abort();
-  }, [active, visible, wanted, setReveal, rowKey, list, childRunId]);
+  }, [visible, wanted, setReveal, rowKey, list, childRunId]);
 
   // The keyboard scrolls the list, not the page around it. Until its first placement the list
   // would take the focus for the wish to stay where it is.
@@ -349,16 +340,10 @@ function SubagentPage({
       aria-label={subagentName(t, call)}
       tabIndex={-1}
       data-slot="subagent-page"
-      inert={!active}
-      aria-hidden={!active || undefined}
       onFocus={({ target, currentTarget }) => {
         if (target === currentTarget) readOn();
       }}
-      {...stylex.props(
-        styles.reader,
-        !fullWidth && styles.dockGutter,
-        !active && styles.inactiveReader,
-      )}
+      {...stylex.props(styles.reader, !fullWidth && styles.dockGutter)}
     >
       <MessageTranscript
         initialEndLayoutReady

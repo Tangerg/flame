@@ -1,9 +1,9 @@
 import * as stylex from "@stylexjs/stylex";
 import { clsx } from "clsx";
 import type { ReactNode } from "react";
-import { ContentVisibility } from "../content-visibility";
 import { LatestButton } from "./latest-button";
 import { ReadingList, useReadingState } from "./reading-list";
+import { Retained } from "../basic/retained";
 import { Skeleton, SkeletonGroup } from "../basic/skeleton";
 import { layout, leading, radius, space, type } from "../tokens.stylex";
 
@@ -39,7 +39,15 @@ const styles = stylex.create({
   close: { paddingBlockStart: { default: space.s2, [holdsNotice]: space.s3 } },
   apart: { paddingBlockStart: space.s4 },
   farApart: { paddingBlockStart: space.s6 },
-  behind: { display: "none" },
+  // Both have the same room, so the talk is not laid out anew behind the other.
+  places: {
+    display: "grid",
+    gridTemplateColumns: "minmax(0, 1fr)",
+    gridTemplateRows: "minmax(0, 1fr)",
+    flex: 1,
+    minHeight: 0,
+  },
+  place: { gridArea: "1 / 1" },
   dock: {
     display: "flex",
     flexDirection: "column",
@@ -81,15 +89,16 @@ export function Conversation({
   /** A `Transcript`, or what stands there until something was said. */
   children: ReactNode;
 }) {
-  const isBehind = Boolean(instead);
   return (
     <div data-slot="conversation" {...stylex.props(styles.fill)}>
-      <ContentVisibility visible={!isBehind}>
-        <div {...stylex.props(styles.fill, isBehind && styles.behind)}>
+      <div {...stylex.props(styles.places)}>
+        <Retained shown={!instead} {...stylex.props(styles.fill, styles.place)}>
           {children}
-        </div>
-      </ContentVisibility>
-      {instead}
+        </Retained>
+        {instead && (
+          <div {...stylex.props(styles.fill, styles.place)}>{instead}</div>
+        )}
+      </div>
       <div
         data-slot="conversation-dock"
         {...stylex.props(styles.column, styles.dock)}

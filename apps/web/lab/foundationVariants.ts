@@ -175,6 +175,10 @@ export const foundationViews = {
   folding: { id: "folding", title: { en: "Long message", "zh-CN": "长消息" } },
   held: { id: "held", title: { en: "Waiting for an answer", "zh-CN": "等待回答" } },
   summary: { id: "summary", title: { en: "Summary", "zh-CN": "摘要" } },
+  instead: {
+    id: "instead",
+    title: { en: "Something else in its place", "zh-CN": "换看其他内容" },
+  },
   running: { id: "running", title: { en: "In progress", "zh-CN": "进行中" } },
   multiple: { id: "multiple", title: { en: "Multiple selection", "zh-CN": "多选" } },
   unavailablePage: {

@@ -278,6 +278,7 @@ function ShortcutRow({
                 <Icon
                   glyph={row.combo ? Pencil : Plus}
                   size="sm"
+                  data-on-approach=""
                   {...stylex.props(actionVisibility.shown)}
                 />
                 {row.combo && <ShortcutKeys combo={row.combo} id={keysId} />}

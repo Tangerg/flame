@@ -1,4 +1,3 @@
-import type { FocusEvent } from "react";
 import {
   resolveInspectionReturn,
   useWorkspaceDock,
@@ -7,7 +6,6 @@ import {
   WORKSPACE_SETTINGS_VIEW,
 } from "@/features/workspace/public/navigation";
 import type { RuntimePresence } from "@/features/connection/public/serviceStatus";
-import { composerFocusRegion } from "./FloatingComposer";
 import type { Translate } from "@/lib/i18n/index";
 import { useInspectionFocus } from "./useInspectionFocus";
 
@@ -49,18 +47,6 @@ function returnLabel(
   return returnTitle
     ? t("dock.action.returnToView", { view: returnTitle })
     : t("dock.action.returnToConversation");
-}
-
-export function applyComposerReadingLimit({ currentTarget, target }: FocusEvent<HTMLElement>) {
-  // Portaled menus keep their opener's reading context through native focus handoffs.
-  if (!currentTarget.contains(target)) return;
-  const region = composerFocusRegion(target);
-  // Jump and the notices act on the current frame without changing its editing or reading budget.
-  if (region === "overlay") return;
-  currentTarget.style.setProperty(
-    "--composer-height-share",
-    region === "editing" ? "1" : "calc(1 / 3)",
-  );
 }
 
 export type InspectionFocus = ReturnType<typeof useInspectionFocus>;

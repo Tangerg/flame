@@ -1,6 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import type { ComponentPropsWithRef, CSSProperties } from "react";
 import { clsx } from "clsx";
+import { useContentVisible } from "../content-visibility";
 import { layout, radius, space, surface } from "../tokens.stylex";
 import { vocab } from "../vocabulary";
 
@@ -29,6 +30,9 @@ const styles = stylex.create({
         backgroundImage: `linear-gradient(90deg, transparent, ${surface.surfaceTertiary}, transparent)`,
       },
     },
+  },
+  resting: {
+    "@layer components": { "::after": { animationPlayState: "paused" } },
   },
   group: { position: "relative" },
   form: {
@@ -92,12 +96,16 @@ const styles = stylex.create({
 export type SkeletonProps = ComponentPropsWithRef<"div">;
 
 export function Skeleton({ className, ...props }: SkeletonProps) {
+  const isSeen = useContentVisible();
   return (
     <div
       aria-hidden="true"
       data-slot="skeleton"
       {...props}
-      className={clsx(stylex.props(styles.block).className, className)}
+      className={clsx(
+        stylex.props(styles.block, !isSeen && styles.resting).className,
+        className,
+      )}
     />
   );
 }

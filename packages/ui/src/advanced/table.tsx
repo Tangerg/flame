@@ -30,9 +30,9 @@ import {
 import { useViewPlace } from "../view-places";
 import { vocab } from "../vocabulary";
 
-// Narrower than this, a pinned column would leave too little room for the others.
-const canPin = "@container table (min-width: 22rem)";
+const crowded = "@container table (width < 22rem)";
 const stacked = "@container control-table (width < 25rem)";
+const controls = ':is([data-table-layout="controls"] *)';
 const fields = ':is([data-table-layout="fields"] *)';
 
 const styles = stylex.create({
@@ -64,7 +64,19 @@ const styles = stylex.create({
   block: { display: { default: null, [stacked]: "block" } },
   // Row text sits on the column's edge; fills and bars reach into the gutter.
   bleed: { marginInline: `calc(-1 * ${space.s3})` },
+  // What depends on the width is asked here once. Asked by every row, it would style all of
+  // them again at each step of a drag.
   table: {
+    // A pinned column would leave the others too little room.
+    "--table-pin": { default: "0", [crowded]: "auto" },
+    [frame.columnEdge]: { default: null, [crowded]: "transparent" },
+    // Names take less than half of what is in view.
+    "--table-name": {
+      default: "36ch",
+      "@container table (30rem <= width < 40rem)": "26ch",
+      "@container table (22rem <= width < 30rem)": "20ch",
+      [crowded]: "16ch",
+    },
     width: "100%",
     borderCollapse: "separate",
     borderSpacing: 0,
@@ -119,34 +131,21 @@ const styles = stylex.create({
   },
   // The bar is placed against its cell, pinned or not.
   pinned: {
-    position: {
-      default: "relative",
-      ":first-child": { default: null, [canPin]: "sticky" },
-    },
-    insetInlineStart: { default: "auto", [canPin]: 0 },
-    zIndex: { default: null, [canPin]: 1 },
-    backgroundColor: {
-      default: null,
-      ":first-child": { default: null, [canPin]: frame.cover },
-    },
+    position: "sticky",
+    insetInlineStart: { default: "auto", ":first-child": "var(--table-pin)" },
+    zIndex: 1,
+    backgroundColor: { default: null, ":first-child": frame.cover },
     boxShadow: {
       default: null,
-      ":first-child": {
-        default: null,
-        [canPin]: `1px 0 0 ${frame.columnEdge}`,
-      },
+      ":first-child": `1px 0 0 ${frame.columnEdge}`,
     },
   },
   pinnedColumn: {
-    position: "sticky",
-    zIndex: { default: 2, [canPin]: 3 },
+    zIndex: 3,
     backgroundColor: frame.cover,
     boxShadow: {
       default: `0 1px 0 ${frame.headerEdge}`,
-      ":first-child": {
-        default: null,
-        [canPin]: `0 1px 0 ${frame.headerEdge}, 1px 0 0 ${frame.columnEdge}`,
-      },
+      ":first-child": `0 1px 0 ${frame.headerEdge}, 1px 0 0 ${frame.columnEdge}`,
     },
   },
   rowHeader: { isolation: "isolate", maxWidth: "none" },
@@ -154,16 +153,25 @@ const styles = stylex.create({
   name: {
     display: "block",
     width: { default: "max-content", [fields]: "auto" },
-    maxWidth: { default: "min(36ch, 45cqi)", [fields]: "none" },
+    maxWidth: { default: "var(--table-name)", [fields]: "none" },
     overflowWrap: "anywhere",
   },
   fluidHeader: { width: "100%", minWidth: { default: "16ch", [stacked]: 0 } },
   fluidName: { flexGrow: 1, width: "auto", maxWidth: "none" },
   row: {
     "--row-fill": "transparent",
-    display: { default: null, [stacked]: "flex" },
-    flexWrap: { default: null, [stacked]: "wrap" },
-    paddingBlockEnd: { default: null, [stacked]: space.s2 },
+    display: {
+      default: null,
+      [controls]: { default: null, [stacked]: "flex" },
+    },
+    flexWrap: {
+      default: null,
+      [controls]: { default: null, [stacked]: "wrap" },
+    },
+    paddingBlockEnd: {
+      default: null,
+      [controls]: { default: null, [stacked]: space.s2 },
+    },
   },
   actionable: {
     "--row-fill": {
@@ -243,6 +251,12 @@ const styles = stylex.create({
   },
   // The arrow and the ring stand in the cell's padding, so a column is no wider than its heading.
   sort: {
+    "--table-arrow": {
+      default: 0,
+      ":is([aria-sort] > *)": 1,
+      ":focus-visible": 1,
+      ":hover": { default: null, "@media (hover: hover)": 1 },
+    },
     display: "inline-flex",
     alignItems: "center",
     gap: space.s1,
@@ -278,12 +292,7 @@ const styles = stylex.create({
     paddingInlineEnd: space.s1,
   },
   arrow: {
-    opacity: {
-      default: 0,
-      ":is([aria-sort] *)": 1,
-      ":is(:focus-visible > *)": 1,
-      ":is(:hover > *)": { default: null, "@media (hover: hover)": 1 },
-    },
+    opacity: "var(--table-arrow)",
     rotate: { default: null, ':is([aria-sort="ascending"] *)': "180deg" },
     transitionProperty: "opacity, rotate",
     transitionDuration: motion.color,

@@ -53,7 +53,7 @@
     > table
     > tbody
     > tr
-    > td:not([data-numeric], tr + tr > :empty) {
+    > td:not([data-numeric], tr:not(:first-child) > :empty) {
     /* Fit a whole number of regular columns at either end of a wide table. */
     min-inline-size: 7em;
     min-inline-size: calc(100cqi / max(1, round(100cqi / 7em, 1)));
@@ -112,7 +112,7 @@
       :has(> thead th:not(:first-child, [data-numeric]))
     ) {
     /* Reserve the label before the first data row arrives. */
-    & > :is(thead, tbody) > tr > :first-child:not([data-numeric]) {
+    & > :is(thead, tbody) > tr > :is(th, td):first-child:not([data-numeric]) {
       min-inline-size: 5em;
     }
     & > tbody > tr > td:not([data-numeric]) {

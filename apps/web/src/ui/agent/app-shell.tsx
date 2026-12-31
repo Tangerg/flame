@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { createContext, use, useState, type ReactNode } from "react";
-import { ContentVisibility, PaneSplit } from "@flame/ui";
+import { PaneSplit, Retained } from "@flame/ui";
 import { room } from "@flame/ui/tokens.stylex";
 import { plane, seam } from "./planes";
 import { shell, windowBar } from "./shell.stylex";
@@ -35,7 +35,6 @@ const styles = stylex.create({
     overflow: "hidden",
   },
   sidebar: { height: "100%" },
-  covered: { visibility: "hidden" },
   main: {
     display: "flex",
     height: "100%",
@@ -122,15 +121,9 @@ export function AgentAppShell({
               collapsed={!sidebarOpen}
               align="end"
             >
-              <div
-                inert={sidebarCovered}
-                aria-hidden={sidebarCovered || undefined}
-                {...stylex.props(seam.end, styles.sidebar, sidebarCovered && styles.covered)}
-              >
-                <ContentVisibility visible={!sidebarCovered}>
-                  <AgentSidebar label={sidebarLabel}>{sidebar}</AgentSidebar>
-                </ContentVisibility>
-              </div>
+              <Retained shown={!sidebarCovered} {...stylex.props(seam.end, styles.sidebar)}>
+                <AgentSidebar label={sidebarLabel}>{sidebar}</AgentSidebar>
+              </Retained>
             </PaneSplit.Pane>
           )}
           <PaneSplit.Pane id="main" minSize={compactSidebar ? 0 : 440}>

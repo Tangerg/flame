@@ -75,15 +75,13 @@ const styles = stylex.create({
       ":has(> [data-slot='notice'])": space.s1,
     },
   },
+  // Its name is closer to its own rows than to the group before.
+  group: { ":not(:first-child)": { marginBlockStart: space.s1_5 } },
   groupLabel: {
     color: color.muted,
     fontWeight: weight.medium,
     paddingInline: space.s2,
-    // Closer to its own rows than to the group before.
-    paddingBlockStart: {
-      default: space.s3,
-      ":is(:first-child > *)": space.s1_5,
-    },
+    paddingBlockStart: space.s1_5,
     paddingBlockEnd: space.s1,
   },
 });
@@ -376,7 +374,11 @@ function SearchOverlayContent({
         <Autocomplete.List aria-label={label} hidden={feedback != null}>
           {(item: SearchGroup | SearchOption, index: number) =>
             "items" in item ? (
-              <Autocomplete.Group key={item.id} items={item.items}>
+              <Autocomplete.Group
+                key={item.id}
+                items={item.items}
+                {...stylex.props(styles.group)}
+              >
                 <Autocomplete.GroupLabel
                   {...stylex.props(styles.groupLabel, type.uiXs)}
                 >

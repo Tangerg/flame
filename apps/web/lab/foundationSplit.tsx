@@ -1,6 +1,20 @@
 import * as stylex from "@stylexjs/stylex";
-import { Button, PaneSplit, SplitView, TextArea, type SplitSelection } from "@flame/ui";
-import { space } from "@flame/ui/tokens.stylex";
+import { FileText, X } from "@flame/icons/react";
+import {
+  Button,
+  Drawer,
+  HoverTrack,
+  Icon,
+  NavRow,
+  PaneSplit,
+  Retained,
+  SegmentedControl,
+  SplitView,
+  TextArea,
+  vocab,
+  type SplitSelection,
+} from "@flame/ui";
+import { layout, space } from "@flame/ui/tokens.stylex";
 import { useState } from "react";
 import { RecordPanelExample } from "./foundationHistory";
 import { foundationMessages } from "./foundationMessages";
@@ -18,6 +32,16 @@ const styles = stylex.create({
     gap: space.s2,
     height: "min(20rem, 84dvh)",
   },
+  pages: { display: "grid", width: "100%", height: "min(16rem, 60dvh)" },
+  page: { display: "flex", gridArea: "1 / 1", minHeight: 0 },
+  drawer: {
+    display: "flex",
+    flexDirection: "column",
+    gap: space.s2,
+    paddingInline: layout.controlGap,
+    paddingBlockStart: space.s14,
+  },
+  close: { position: "absolute", insetBlockStart: space.s3, insetInlineEnd: space.s3 },
   note: {
     display: "flex",
     height: "100%",
@@ -68,6 +92,91 @@ export function PaneSplitExample({ locale, variant, observe }: LabExampleProps) 
         </PaneSplit.Pane>
       </PaneSplit>
     </div>
+  );
+}
+
+export function RetainedExample({ locale, observe }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const pages = [copy.bankFerry, copy.bankPier];
+  const [page, setPage] = useState(copy.bankFerry);
+  return (
+    <div {...stylex.props(styles.pair)}>
+      <SegmentedControl
+        aria-label={copy.readerTitle}
+        value={page}
+        options={pages.map((name) => ({ value: name, label: name }))}
+        onValueChange={(name) => {
+          setPage(name);
+          observe("page", name);
+        }}
+      />
+      <div {...stylex.props(styles.pages)}>
+        {pages.map((name) => (
+          <Retained key={name} shown={page === name} {...stylex.props(styles.page)}>
+            <TextArea
+              aria-label={name}
+              defaultValue={copy.readerJournal}
+              fullWidth
+              rows={3}
+              {...stylex.props(styles.editor)}
+            />
+          </Retained>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function DrawerExample({ locale, observe }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const names = [copy.bankFerry, copy.bankPier, copy.bankBirds];
+  const [open, setOpen] = useState(false);
+  const [current, setCurrent] = useState(copy.bankFerry);
+  return (
+    <Drawer
+      label={copy.splitNotes}
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        observe("open", next);
+      }}
+      trigger={
+        <Button size="sm" variant="tertiary">
+          {copy.splitNotes}
+        </Button>
+      }
+      closeButton={
+        <Button
+          size="sm"
+          variant="ghost"
+          isIconOnly
+          aria-label={copy.close}
+          {...stylex.props(styles.close)}
+        >
+          <Icon glyph={X} />
+        </Button>
+      }
+    >
+      <div {...stylex.props(styles.drawer)}>
+        <HoverTrack styles={vocab.column}>
+          {names.map((name) => (
+            <NavRow
+              key={name}
+              icon={FileText}
+              active={current === name}
+              aria-current={current === name ? "page" : undefined}
+              onClick={() => {
+                setCurrent(name);
+                setOpen(false);
+                observe("page", name);
+              }}
+            >
+              {name}
+            </NavRow>
+          ))}
+        </HoverTrack>
+      </div>
+    </Drawer>
   );
 }
 

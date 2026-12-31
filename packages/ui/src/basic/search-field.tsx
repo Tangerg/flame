@@ -56,10 +56,7 @@ export function SearchBox({
         className,
       )}
     >
-      <Icon
-        glyph={Search}
-        className={searchFieldClasses.icon(look, { raised, invalid })}
-      />
+      <Icon glyph={Search} className={searchFieldClasses.icon(look)} />
       <input
         {...input}
         ref={attach}

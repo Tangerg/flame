@@ -16,7 +16,7 @@ const styles = stylex.create({
   defaultTitle: {
     display: {
       default: null,
-      ":is([data-slot='workspace-window-title-slot']:not(:empty) + *)": "none",
+      ":is([data-slot='workspace-window-title-slot']:not(:empty) + [data-window-title])": "none",
     },
   },
   actions: { display: "flex", alignItems: "center", flexShrink: 0, gap: space.s0_5 },
@@ -61,6 +61,7 @@ export function WorkspaceWindowHeader({
         />
       )}
       <span
+        data-window-title=""
         title={titleHint ?? title}
         {...stylex.props(styles.title, styles.defaultTitle, vocab.truncate, typeStep.uiMd)}
       >

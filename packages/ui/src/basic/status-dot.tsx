@@ -1,6 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { clsx } from "clsx";
 import type { ReactNode } from "react";
+import { useContentVisible } from "../content-visibility";
 import { color, corner, space, type } from "../tokens.stylex";
 import { vocab } from "../vocabulary";
 
@@ -51,6 +52,7 @@ export function StatusDot({
   className,
   children,
 }: StatusDotProps) {
+  const isSeen = useContentVisible();
   const inline = children != null;
   const dot = (
     <span
@@ -65,6 +67,7 @@ export function StatusDot({
           styles.dot,
           corner.pill,
           styles[state],
+          !isSeen && vocab.paused,
           inline && styles.firstLine,
         ).className,
         !inline && className,

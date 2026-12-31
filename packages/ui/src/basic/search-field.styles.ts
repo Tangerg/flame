@@ -11,22 +11,19 @@ const styles = stylex.create({
     },
   },
   leading: { "@layer components": { borderRadius: radius.menu } },
+  lit: {
+    "@layer components": {
+      "--search-icon": { default: null, ":focus-within": "var(--foreground)" },
+    },
+  },
   icon: {
     "@layer components": {
       pointerEvents: "none",
-      color: "var(--field-placeholder)",
+      color: "var(--search-icon, var(--field-placeholder))",
       marginInlineStart: space.s3,
       transitionProperty: "color",
       transitionDuration: motion.color,
       transitionTimingFunction: motion.easeState,
-    },
-  },
-  litIcon: {
-    "@layer components": {
-      color: {
-        default: "var(--field-placeholder)",
-        ":is(:focus-within > *)": "var(--foreground)",
-      },
     },
   },
   leadingIcon: { "@layer components": { marginInlineStart: space.s2 } },
@@ -52,15 +49,12 @@ export const searchFieldClasses = {
   group: ({ size, leadsList }: SearchLook, condition: FieldCondition) =>
     stylex.props(
       fieldGroup({ ...condition, shaded: true }),
+      condition.raised && !condition.invalid && styles.lit,
       size === "sm" && styles.sm,
       leadsList && styles.leading,
     ).className,
-  icon: ({ leadsList }: SearchLook, { raised, invalid }: FieldCondition) =>
-    stylex.props(
-      styles.icon,
-      raised && !invalid && styles.litIcon,
-      leadsList && styles.leadingIcon,
-    ).className,
+  icon: ({ leadsList }: SearchLook) =>
+    stylex.props(styles.icon, leadsList && styles.leadingIcon).className,
   input: (clearable: boolean) =>
     stylex.props(groupInput, styles.input, clearable && styles.clearableInput)
       .className,

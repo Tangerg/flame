@@ -146,7 +146,7 @@ export function ReviewNote({
   }, []);
   return (
     <div data-slot="review-note" {...stylex.props(styles.place, type.uiMd)}>
-      <div {...stylex.props(actionVisibility.host, styles.card)}>
+      <div data-approach="" {...stylex.props(styles.card)}>
         <ButtonPrimitive
           ref={note}
           onClick={(event) => onEdit(event.currentTarget)}
@@ -158,7 +158,10 @@ export function ReviewNote({
           <span {...stylex.props(styles.written)}>{children}</span>
         </ButtonPrimitive>
         {removal && (
-          <span {...stylex.props(styles.remove, actionVisibility.shown)}>
+          <span
+            data-on-approach=""
+            {...stylex.props(styles.remove, actionVisibility.shown)}
+          >
             <Tooltip.Button
               aria-label={removal.label}
               variant="ghost"

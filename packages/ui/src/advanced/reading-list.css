@@ -57,14 +57,17 @@
   animation-timing-function: step-end;
 }
 
+/* The place comes first here: a bare `:has()` is tried on every element of the page, and each
+   change of focus or of a menu then styles all of it again. */
+
 /* Legend can retain an inline min-width measured while a hidden list returns.
    Rows must still wrap to the current viewport when it narrows. */
-.reading-list-content > :has([data-reading-key]) {
+:is(.reading-list-content > *):has([data-reading-key]) {
   min-inline-size: 0 !important;
 }
 /* Legend paint-contains each row, which clips card edges and focus rings at
    the row boundary. Windowing already bounds the painted rows. */
-.reading-list-content :has(> [data-reading-key]) {
+:is(.reading-list-content > * > *):has(> [data-reading-key]) {
   contain: layout style !important;
 }
 /* What glides to its place at the end adds nothing to scroll to. */
@@ -79,6 +82,6 @@
   overscroll-behavior-x: contain;
 }
 /* A layout-contained Legend item must fit its row before the viewport can scroll it. */
-[data-unwrapped] > .reading-viewport :has(> [data-reading-key]) {
+:is([data-unwrapped] .reading-list-content > * > *):has(> [data-reading-key]) {
   min-inline-size: max-content;
 }

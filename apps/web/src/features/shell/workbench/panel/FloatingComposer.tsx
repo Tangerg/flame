@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { NoticeTray, useToastsPresent } from "@flame/ui";
-import { useRef, type ReactNode, type RefObject } from "react";
+import { useRef, type FocusEvent, type ReactNode, type RefObject } from "react";
 import { retainDraftFocus } from "@/ui/agent/index";
 import { useT } from "@/lib/i18n/index";
 import { Slot } from "@/extensions/host/Slot";
@@ -101,12 +101,26 @@ function ComposerNotices({ newSession }: { newSession: boolean }) {
   );
 }
 
-export function composerFocusRegion(target: Element): "editing" | "overlay" | null {
-  if (target.closest('[data-slot="composer-request"], [data-slot="composer-notices"]')) {
+const OVERLAY = "[data-slot=composer-overlay]";
+
+function focusRegion(target: Element): "editing" | "overlay" | null {
+  if (target.closest("[data-slot=composer-request], [data-slot=composer-notices]")) {
     return "overlay";
   }
-  if (target.closest('[data-slot="composer-scrollport"]')) return "editing";
-  return target.closest('[data-slot="composer-overlay"]') ? "overlay" : null;
+  if (target.closest("[data-slot=composer-scrollport]")) return "editing";
+  return target.closest(OVERLAY) ? "overlay" : null;
+}
+
+/** For the work area: a long draft gives way while the focus is on something beside it. */
+export function yieldDraftToReading({ currentTarget, target }: FocusEvent<HTMLElement>) {
+  // Portaled menus keep their opener's reading context through native focus handoffs.
+  if (!currentTarget.contains(target)) return;
+  const region = focusRegion(target);
+  // Jump and the notices act on the current frame without changing its editing or reading budget.
+  if (region === "overlay") return;
+  currentTarget
+    .querySelector<HTMLElement>(OVERLAY)
+    ?.style.setProperty("--composer-height-share", region === "editing" ? "1" : "calc(1 / 3)");
 }
 
 export function FloatingComposer({

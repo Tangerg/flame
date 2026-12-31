@@ -34,7 +34,6 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { actionVisibility } from "../action-visibility";
 import { Button } from "../basic/button";
 import { useContentVisible } from "../content-visibility";
 import { controlStyles } from "../control.styles";
@@ -192,7 +191,6 @@ function SortableTabRow({
         }
       }}
       {...stylex.props(
-        actionVisibility.host,
         styles.tab,
         tab.file && styles.fileTab,
         Boolean(tab.display) && styles.qualifiedTab,
@@ -233,7 +231,7 @@ function SortableTabRow({
           tone="muted"
           isIconOnly
           size="xs"
-          {...stylex.props(styles.tabClose, actionVisibility.pointerAffordance)}
+          {...stylex.props(styles.tabClose)}
         >
           <Icon glyph={X} size="xs" />
         </Button>
