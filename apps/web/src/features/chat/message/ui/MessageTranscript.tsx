@@ -55,7 +55,8 @@ interface Props {
   isRunning: boolean;
   listRef?: Ref<ReadingListHandle>;
   header?: ReactNode;
-  footer?: ReactNode;
+  /** Stays free below the last row. */
+  endRoom: string;
   renderAll?: boolean;
   initialEndLayoutReady?: boolean;
   initialPlace?: ReadingPlace;
@@ -238,7 +239,7 @@ export function MessageTranscript({
   isRunning,
   listRef,
   header,
-  footer,
+  endRoom,
   renderAll,
   initialEndLayoutReady,
   initialPlace,
@@ -319,7 +320,7 @@ export function MessageTranscript({
             keyExtractor={itemKey}
             label={t("chat.conversation")}
             header={header}
-            footer={footer}
+            endRoom={endRoom}
             renderAll={renderAll}
             initialEndLayoutReady={initialEndLayoutReady}
             initialPlace={initialPlace}

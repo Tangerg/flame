@@ -1642,12 +1642,13 @@ the end of a row in `Unfold`, so the list glides along instead of making room
 at once.
 
 `useReadingState()` returns a reader and a callback for `onFollowChange`. Pass
-the reader to `LatestButton`. The button appears once the reader has moved
-away from the end. It glides over up to two views and goes at once from
-farther away, with reduced motion or with `isInstant`, for fast output that
-can outpace a glide. Place the button over the list in a positioned container
-or pass `inline` in a footer. Supply `preserveFocus` for a pointer jump from
-an active editor. Use `readingViewport(list)` to reach the scroller from
+the reader to `LatestButton`. The button appears once there is something to
+read below the view. Give the free room under the last row as `endRoom`, so
+that it does not count. The button glides over up to two views and goes at
+once from farther away, with reduced motion or with `isInstant`, for fast
+output that can outpace a glide. Place it over the list in a positioned
+container or pass `inline` in a footer. Supply `preserveFocus` for a pointer
+jump from an active editor. Use `readingViewport(list)` to reach the scroller from
 outside the list. It returns null while a reader is unbound. An element in a
 row finds the scroller with `closestReadingViewport(element)`.
 

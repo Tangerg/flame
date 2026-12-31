@@ -347,7 +347,7 @@ function SubagentPage({ subagent, fullWidth }: { subagent: Subagent; fullWidth: 
         maintainScrollAtEndThreshold={0}
         onFollowChange={follow}
         header={<div aria-hidden="true" {...stylex.props(styles.edge)} />}
-        footer={<div aria-hidden="true" {...stylex.props(styles.edge)} />}
+        endRoom={space.s3}
         rows={rows}
         ctx={ctx}
         sessionId={sessionId}

@@ -33,7 +33,7 @@ const styles = stylex.create({
     display: { default: null, ":empty": "none" },
     paddingBlock: `${space.s3} ${space.s2}`,
   },
-  footer: { paddingBlockEnd: space.s4 },
+  footer: { display: { default: null, ":empty": "none" } },
   first: { paddingBlockStart: space.s2 },
   joined: { paddingBlockStart: { default: null, [holdsNotice]: space.s3 } },
   close: { paddingBlockStart: { default: space.s2, [holdsNotice]: space.s3 } },
@@ -187,6 +187,7 @@ export function Transcript<T>({
             {footer}
           </div>
         }
+        endRoom={space.s4}
         renderItem={(item, index) => (
           <div
             {...stylex.props(
